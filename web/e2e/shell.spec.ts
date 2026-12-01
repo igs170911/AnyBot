@@ -50,8 +50,8 @@ test("theme_change_persists_per_device", async ({ page, browser, context }) => {
 test("save_screenshots", async ({ browser, context }) => {
   await login(context);
   const shots: [string, number, number, string][] = [
-    ["chat-desktop", 1440, 900, "#/"],
-    ["chat-mobile", 390, 844, "#/"],
+    ["shell-desktop", 1440, 900, "#/"],
+    ["shell-mobile", 390, 844, "#/"],
     ["manage-system", 1440, 900, "#/manage/system"],
   ];
   for (const [name, width, height, hash] of shots) {
