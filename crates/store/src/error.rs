@@ -61,6 +61,18 @@ pub enum Error {
     /// A stored secret does not decrypt with the master key.
     #[error("解不開已存的秘密 {0}")]
     SecretUnreadable(i64),
+    /// Another Bot that is not deleted already has this name.
+    #[error("已經有叫 {0} 的 Bot")]
+    BotNameTaken(String),
+    /// No such Bot.
+    #[error("找不到這個 Bot")]
+    NoSuchBot(i64),
+    /// More than one main model and three fallbacks.
+    #[error("最多一個主要模型加三個備援")]
+    TooManyModels,
+    /// A model refers to a service that does not exist.
+    #[error("找不到服務 {0}")]
+    NoSuchProvider(i64),
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,

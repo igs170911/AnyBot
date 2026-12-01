@@ -1,6 +1,7 @@
 //! SQLite storage: one database file, forward-only migrations, an event table.
 
 mod auth;
+mod bots;
 mod db;
 mod error;
 mod events;
@@ -12,6 +13,7 @@ mod settings;
 mod test_support;
 
 pub use auth::Device;
+pub use bots::{Bot, BotModel, NewBot};
 pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};

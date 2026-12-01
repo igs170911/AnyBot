@@ -1,0 +1,83 @@
+//! Tests of Bot storage.
+
+use anybot_core::face_from_name;
+
+use crate::test_support::temp_dir;
+use crate::{Db, Error, NewBot, NewProvider};
+
+fn new_bot(name: &str) -> NewBot {
+    NewBot {
+        name: name.into(),
+        description: String::new(),
+        instructions: String::new(),
+        face: face_from_name(name),
+        pinned: true,
+        sort: None,
+    }
+}
+
+#[tokio::test]
+async fn bot_name_is_unique_ignoring_case() {
+    let db = Db::open(&temp_dir("bot-unique")).unwrap();
+    let a = db.create_bot(new_bot("Ann")).await.unwrap();
+    let err = db.create_bot(new_bot("ANN")).await.unwrap_err();
+    assert_eq!(err.to_string(), "已經有叫 ANN 的 Bot");
+    // a deleted Bot frees its name; restoring then clashes
+    assert!(db.delete_bot(a.id).await.unwrap());
+    let b = db.create_bot(new_bot("ann")).await.unwrap();
+    assert!(matches!(
+        db.restore_bot(a.id).await,
+        Err(Error::BotNameTaken(_))
+    ));
+    assert!(db.delete_bot(b.id).await.unwrap());
+    assert!(db.restore_bot(a.id).await.unwrap().is_some());
+    // renaming onto another live name is refused
+    db.create_bot(new_bot("Bob")).await.unwrap();
+    let mut rename = new_bot("bob");
+    rename.sort = Some(3);
+    assert!(db.update_bot(a.id, rename).await.is_err());
+}
+
+#[tokio::test]
+async fn models_and_events() {
+    let db = Db::open(&temp_dir("bot-models")).unwrap();
+    let bot = db.create_bot(new_bot("Cy")).await.unwrap();
+    let p = db
+        .add_provider(NewProvider {
+            name: "p".into(),
+            protocol: "openai".into(),
+            base_url: "http://x/v1".into(),
+        })
+        .await
+        .unwrap();
+    let m = |rank, provider_id| crate::BotModel {
+        rank,
+        provider_id,
+        model: "m".into(),
+        thinking: "auto".into(),
+    };
+    assert!(matches!(
+        db.set_bot_models(bot.id, vec![m(0, 999)]).await,
+        Err(Error::NoSuchProvider(999))
+    ));
+    assert!(
+        db.set_bot_models(bot.id, vec![m(0, p.id), m(1, p.id)])
+            .await
+            .unwrap()
+    );
+    assert_eq!(db.get_bot_models(bot.id).await.unwrap().len(), 2);
+    assert!(db.set_bot_models(bot.id, vec![]).await.unwrap());
+    assert!(db.get_bot_models(bot.id).await.unwrap().is_empty());
+    let kinds: Vec<String> = db
+        .read_since(0, 100)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|e| e.data.kind)
+        .filter(|k| k.starts_with("bot."))
+        .collect();
+    assert_eq!(
+        kinds,
+        ["bot.created", "bot.models_changed", "bot.models_changed"]
+    );
+}

@@ -1,0 +1,327 @@
+//! Bots: name, instructions, face, and the models each one uses.
+
+#[cfg(test)]
+mod tests;
+
+use anybot_core::Face;
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde_json::json;
+
+use crate::error::{Error, Result};
+use crate::events::insert_in;
+use crate::settings::now_ms;
+use crate::{Db, NewEvent};
+
+/// A Bot as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bot {
+    /// Row id.
+    pub id: i64,
+    /// Unique among Bots that are not deleted, ignoring case.
+    pub name: String,
+    /// One short line.
+    pub description: String,
+    /// What the Bot is told to be.
+    pub instructions: String,
+    /// Pixel face.
+    pub face: Face,
+    /// Shown in the left rail.
+    pub pinned: bool,
+    /// Order in lists, smallest first.
+    pub sort: i64,
+    /// Creation time, milliseconds since the Unix epoch.
+    pub created_ms: i64,
+    /// When it was deleted, if it was.
+    pub deleted_ms: Option<i64>,
+}
+
+/// Editable fields of a Bot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewBot {
+    /// Name; must not be taken.
+    pub name: String,
+    /// One short line.
+    pub description: String,
+    /// Instructions.
+    pub instructions: String,
+    /// Pixel face.
+    pub face: Face,
+    /// Shown in the left rail.
+    pub pinned: bool,
+    /// Order in lists; `None` puts a new Bot last.
+    pub sort: Option<i64>,
+}
+
+/// One model a Bot may use; rank 0 is the main one, 1 to 3 are fallbacks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BotModel {
+    /// 0 for main, 1 to 3 for fallbacks.
+    pub rank: i64,
+    /// The service it lives on.
+    pub provider_id: i64,
+    /// Model id as the service names it.
+    pub model: String,
+    /// `auto`, `fast`, `balanced` or `deep`.
+    pub thinking: String,
+}
+
+const COLUMNS: &str =
+    "id, name, description, instructions, face_json, pinned, sort, created_ms, deleted_ms";
+
+fn from_row(r: &Row<'_>) -> rusqlite::Result<Bot> {
+    let face: String = r.get(4)?;
+    let face = serde_json::from_str(&face)
+        .ok()
+        .and_then(|v| Face::from_json(&v).ok())
+        .unwrap_or_else(|| anybot_core::face_from_name(""));
+    Ok(Bot {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        description: r.get(2)?,
+        instructions: r.get(3)?,
+        face,
+        pinned: r.get::<_, i64>(5)? != 0,
+        sort: r.get(6)?,
+        created_ms: r.get(7)?,
+        deleted_ms: r.get(8)?,
+    })
+}
+
+fn load(conn: &Connection, id: i64) -> Result<Option<Bot>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {COLUMNS} FROM bots WHERE id = ?1"),
+            [id],
+            from_row,
+        )
+        .optional()?)
+}
+
+fn name_taken(conn: &Connection, name: &str, except: i64) -> Result<bool> {
+    Ok(conn
+        .query_row(
+            "SELECT 1 FROM bots WHERE name = ?1 COLLATE NOCASE AND deleted_ms IS NULL AND id != ?2",
+            params![name, except],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Append an event about a Bot in its own transaction.
+fn log(conn: &mut Connection, kind: &str, id: i64, body: serde_json::Value) -> Result<u64> {
+    let tx = conn.transaction()?;
+    let mut e = NewEvent::new(kind, "user", body.to_string());
+    e.bot_id = Some(id);
+    let (seq, _) = insert_in(&tx, &e)?;
+    tx.commit()?;
+    Ok(seq)
+}
+
+impl Db {
+    /// Bots in list order; deleted ones only if `deleted` is set.
+    pub async fn list_bots(&self, deleted: bool) -> Result<Vec<Bot>> {
+        self.read(move |conn| {
+            let sql = format!(
+                "SELECT {COLUMNS} FROM bots WHERE (deleted_ms IS NOT NULL) = ?1 ORDER BY sort, id"
+            );
+            let mut stmt = conn.prepare_cached(&sql)?;
+            let rows = stmt.query_map([deleted], from_row)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
+    /// One Bot, deleted or not.
+    pub async fn get_bot(&self, id: i64) -> Result<Option<Bot>> {
+        self.read(move |conn| load(conn, id)).await
+    }
+
+    /// Add a Bot.
+    pub async fn create_bot(&self, b: NewBot) -> Result<Bot> {
+        self.write(move |conn| {
+            if name_taken(conn, &b.name, 0)? {
+                return Err(Error::BotNameTaken(b.name));
+            }
+            let sort = match b.sort {
+                Some(s) => s,
+                None => conn.query_row("SELECT COALESCE(MAX(sort) + 1, 0) FROM bots", [], |r| {
+                    r.get(0)
+                })?,
+            };
+            conn.execute(
+                "INSERT INTO bots (name, description, instructions, face_json, pinned, sort, created_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    b.name,
+                    b.description,
+                    b.instructions,
+                    b.face.to_json().to_string(),
+                    b.pinned,
+                    sort,
+                    now_ms()
+                ],
+            )?;
+            let id = conn.last_insert_rowid();
+            log(conn, "bot.created", id, json!({ "bot_id": id, "name": b.name }))?;
+            load(conn, id)?.ok_or(Error::NoSuchBot(id))
+        })
+        .await
+    }
+
+    /// Replace the editable fields of a Bot. `None` if there is no such Bot.
+    pub async fn update_bot(&self, id: i64, b: NewBot) -> Result<Option<Bot>> {
+        self.write(move |conn| {
+            let Some(old) = load(conn, id)? else {
+                return Ok(None);
+            };
+            if old.deleted_ms.is_none() && name_taken(conn, &b.name, id)? {
+                return Err(Error::BotNameTaken(b.name));
+            }
+            conn.execute(
+                "UPDATE bots SET name = ?1, description = ?2, instructions = ?3, face_json = ?4,
+                   pinned = ?5, sort = ?6 WHERE id = ?7",
+                params![
+                    b.name,
+                    b.description,
+                    b.instructions,
+                    b.face.to_json().to_string(),
+                    b.pinned,
+                    b.sort.unwrap_or(old.sort),
+                    id
+                ],
+            )?;
+            let body = json!({
+                "bot_id": id,
+                "name": b.name,
+                "fields": changed_fields(&old, &b),
+            });
+            log(conn, "bot.changed", id, body)?;
+            load(conn, id)
+        })
+        .await
+    }
+
+    /// Delete a Bot but keep its row, so it can be restored. `false` if there
+    /// is no such live Bot.
+    pub async fn delete_bot(&self, id: i64) -> Result<bool> {
+        self.write(move |conn| {
+            let n = conn.execute(
+                "UPDATE bots SET deleted_ms = ?1 WHERE id = ?2 AND deleted_ms IS NULL",
+                params![now_ms(), id],
+            )?;
+            if n > 0 {
+                let name = load(conn, id)?.map(|b| b.name).unwrap_or_default();
+                log(
+                    conn,
+                    "bot.deleted",
+                    id,
+                    json!({ "bot_id": id, "name": name }),
+                )?;
+            }
+            Ok(n > 0)
+        })
+        .await
+    }
+
+    /// Bring a deleted Bot back. Refused if its name was taken meanwhile.
+    /// `None` if there is no such deleted Bot.
+    pub async fn restore_bot(&self, id: i64) -> Result<Option<Bot>> {
+        self.write(move |conn| {
+            let Some(bot) = load(conn, id)?.filter(|b| b.deleted_ms.is_some()) else {
+                return Ok(None);
+            };
+            if name_taken(conn, &bot.name, id)? {
+                return Err(Error::BotNameTaken(bot.name));
+            }
+            conn.execute("UPDATE bots SET deleted_ms = NULL WHERE id = ?1", [id])?;
+            log(
+                conn,
+                "bot.restored",
+                id,
+                json!({ "bot_id": id, "name": bot.name }),
+            )?;
+            load(conn, id)
+        })
+        .await
+    }
+
+    /// The Bot's models, main first.
+    pub async fn get_bot_models(&self, id: i64) -> Result<Vec<BotModel>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT rank, provider_id, model, thinking FROM bot_models WHERE bot_id = ?1 ORDER BY rank",
+            )?;
+            let rows = stmt.query_map([id], |r| {
+                Ok(BotModel {
+                    rank: r.get(0)?,
+                    provider_id: r.get(1)?,
+                    model: r.get(2)?,
+                    thinking: r.get(3)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
+    /// Replace the whole set of models: the first is the main one, up to three
+    /// more are fallbacks. Every service must exist. `false` if no such Bot.
+    pub async fn set_bot_models(&self, id: i64, models: Vec<BotModel>) -> Result<bool> {
+        if models.len() > 4 {
+            return Err(Error::TooManyModels);
+        }
+        self.write(move |conn| {
+            if load(conn, id)?.is_none() {
+                return Ok(false);
+            }
+            for m in &models {
+                let known = conn
+                    .query_row(
+                        "SELECT 1 FROM providers WHERE id = ?1",
+                        [m.provider_id],
+                        |_| Ok(()),
+                    )
+                    .optional()?;
+                if known.is_none() {
+                    return Err(Error::NoSuchProvider(m.provider_id));
+                }
+            }
+            let tx = conn.transaction()?;
+            tx.execute("DELETE FROM bot_models WHERE bot_id = ?1", [id])?;
+            for (rank, m) in (0_i64..).zip(&models) {
+                tx.execute(
+                    "INSERT INTO bot_models (bot_id, rank, provider_id, model, thinking)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![id, rank, m.provider_id, m.model, m.thinking],
+                )?;
+            }
+            let mut e = NewEvent::new(
+                "bot.models_changed",
+                "user",
+                json!({ "bot_id": id, "count": models.len() }).to_string(),
+            );
+            e.bot_id = Some(id);
+            insert_in(&tx, &e)?;
+            tx.commit()?;
+            Ok(true)
+        })
+        .await
+    }
+}
+
+fn changed_fields(old: &Bot, new: &NewBot) -> Vec<&'static str> {
+    let mut v = Vec::new();
+    let mut note = |differs: bool, name| {
+        if differs {
+            v.push(name);
+        }
+    };
+    note(old.name != new.name, "name");
+    note(old.description != new.description, "description");
+    note(old.instructions != new.instructions, "instructions");
+    note(old.face != new.face, "face");
+    note(old.pinned != new.pinned, "pinned");
+    note(new.sort.is_some_and(|s| s != old.sort), "sort");
+    v
+}
