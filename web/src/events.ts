@@ -5,16 +5,6 @@ import type { ServerEvent } from "./api";
 export type Link = "connecting" | "online" | "reconnecting";
 export type EventsState = { link: Link; latest: ServerEvent[] };
 
-/** The server names each SSE message after the event kind, so each kind
- * needs its own listener. */
-const KINDS = [
-  "test",
-  "setting.changed",
-  "auth.setup",
-  "auth.login",
-  "auth.logout",
-  "device.revoked",
-];
 const KEEP = 10;
 const RETRY_MS = 2000;
 
@@ -51,7 +41,7 @@ function open() {
       retry = window.setTimeout(open, RETRY_MS);
     }
   };
-  for (const k of KINDS) es.addEventListener(k, onMessage);
+  es.onmessage = onMessage;
 }
 
 export function startEvents() {

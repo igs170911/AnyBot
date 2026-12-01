@@ -66,7 +66,6 @@ pub fn event_json(e: &Event) -> Value {
 fn to_sse(e: &Event) -> sse::Event {
     sse::Event::default()
         .id(e.seq.to_string())
-        .event(e.data.kind.clone())
         .data(event_json(e).to_string())
 }
 

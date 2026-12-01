@@ -11,7 +11,6 @@ use super::Client;
 /// One parsed SSE message.
 struct Msg {
     id: u64,
-    event: String,
     data: Value,
 }
 
@@ -73,7 +72,6 @@ fn parse(frame: &str) -> Option<Msg> {
     };
     Some(Msg {
         id: field("id:")?.parse().ok()?,
-        event: field("event:")?,
         data: serde_json::from_str(&field("data:")?).ok()?,
     })
 }
@@ -104,8 +102,11 @@ async fn reconnect_resends_missed() {
     assert_eq!(res.headers()[header::CONTENT_TYPE], "text/event-stream");
     let mut sse = Sse::new(res.into_body());
     let first = sse.take(2).await;
-    assert_eq!(first[0].event, "auth.setup");
-    assert_eq!((first[1].id, first[1].event.as_str()), (a, "test"));
+    assert_eq!(first[0].data["kind"], "auth.setup");
+    assert_eq!(
+        (first[1].id, first[1].data["kind"].as_str()),
+        (a, Some("test"))
+    );
     assert_eq!(first[1].data["body"], json!({"text": "one"}));
     assert_eq!(first[1].data["actor"], "you");
 

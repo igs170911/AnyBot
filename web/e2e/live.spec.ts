@@ -32,21 +32,28 @@ test("offline_then_online_catches_up", async ({ browser }) => {
     await openDiagnostics(page);
     await expect(page.getByText("重新連線中…")).toHaveCount(0);
 
+    // Keep the page from reconnecting until the event is written, so the
+    // only way it can get the event is the replay after reconnecting.
+    await page.route("**/api/events*", (route) => route.abort());
     await server.stop();
     await expect(page.getByText("重新連線中…")).toBeVisible({
       timeout: 20_000,
     });
 
     server = await startServer(dir);
-    const text = `重啟後 ${Date.now()}`;
+    const text = `斷線時 ${Date.now()}`;
     const sent = await mine.request.post(`${server.url}/api/test-event`, {
       data: { client_id: "e2e-restart", text },
     });
     expect(sent.ok()).toBe(true);
+    const list = page.getByRole("list", { name: "最近事件" });
+    await page.waitForTimeout(3000);
+    await expect(list).not.toContainText(text);
+
+    await page.unroute("**/api/events*");
     await expect(page.getByText("重新連線中…")).toHaveCount(0, {
       timeout: 30_000,
     });
-    const list = page.getByRole("list", { name: "最近事件" });
     await expect(list).toContainText(text, { timeout: 30_000 });
     await expect(list.locator("li", { hasText: text })).toHaveCount(1);
     await mine.close();
