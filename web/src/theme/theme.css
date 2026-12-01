@@ -1,0 +1,62 @@
+:root,
+:root[data-theme="light"] {
+  --paper: #faf9f6;
+  --ink: #25221f;
+  --sub: #8a847c;
+  --line: #e9e5de;
+  --raise: #f2efe9;
+  --acc: #c06244;
+  --amber: #c9932e;
+  --amberbg: #fbf4e6;
+  --ok: #2e7d3f;
+  --bad: #b42a2a;
+  --card: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --paper: #1e1d1b;
+  --ink: #f2f0eb;
+  --sub: #9a958d;
+  --line: #33312d;
+  --raise: #2a2825;
+  --acc: #d88366;
+  --amber: #d9a441;
+  --amberbg: #2e2719;
+  --ok: #6fb97d;
+  --bad: #e26e6e;
+  --card: #262522;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.6;
+}
+
+.serif {
+  font-family: "Noto Serif CJK TC", "Noto Serif TC", serif;
+  font-size: 15.5px;
+  line-height: 1.85;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
