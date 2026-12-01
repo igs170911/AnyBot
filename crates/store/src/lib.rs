@@ -3,6 +3,7 @@
 mod error;
 mod events;
 mod migrate;
+mod settings;
 
 #[cfg(test)]
 mod tests;
@@ -17,6 +18,7 @@ use rusqlite::Connection;
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
 pub use migrate::{MIGRATIONS, Migration};
+pub use settings::{Source, Target, ViewCtx};
 
 use writer::{Readers, Writer};
 

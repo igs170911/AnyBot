@@ -42,6 +42,18 @@ pub enum Error {
         /// Error of the restore.
         restore: String,
     },
+    /// A setting value was refused.
+    #[error("{0}")]
+    Setting(#[from] anybot_core::SettingError),
+    /// The target does not fit the setting's scope.
+    #[error("這個設定不能放在這裡：{0}")]
+    BadTarget(String),
+    /// Stored JSON could not be read or written.
+    #[error("json: {0}")]
+    Json(#[from] serde_json::Error),
+    /// No such event, or it is not a setting change.
+    #[error("找不到這筆設定變更：{0}")]
+    NoSuchChange(u64),
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,

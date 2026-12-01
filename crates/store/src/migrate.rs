@@ -17,10 +17,16 @@ pub struct Migration {
 }
 
 /// All migrations, in order. Version N means the first N were applied.
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    name: "0001_events",
-    sql: include_str!("../migrations/0001_events.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        name: "0001_events",
+        sql: include_str!("../migrations/0001_events.sql"),
+    },
+    Migration {
+        name: "0002_settings",
+        sql: include_str!("../migrations/0002_settings.sql"),
+    },
+];
 
 /// Apply the connection pragmas shared by all connections.
 pub(crate) fn set_pragmas(conn: &Connection) -> Result<()> {

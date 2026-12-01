@@ -38,7 +38,9 @@ dependencies = [
 name = "anybot-store"
 version = "0.1.0"
 dependencies = [
+ "anybot-core",
  "rusqlite",
+ "serde_json",
  "thiserror",
  "tokio",
 ]

@@ -243,3 +243,85 @@ async fn append_is_under_1ms() {
         "median {median:?}"
     );
 }
+
+mod settings {
+    use super::temp_dir;
+    use crate::{Db, Error, Source, Target, ViewCtx};
+    use serde_json::json;
+
+    fn bot(id: i64) -> ViewCtx {
+        ViewCtx {
+            bot: Some(id),
+            device: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn bot_value_wins_over_default() {
+        let db = Db::open(&temp_dir("set-layers")).unwrap();
+        let k = "bot.max_steps";
+        assert_eq!(
+            db.get_setting(k, bot(1)).await.unwrap(),
+            (json!(8000), Source::Builtin)
+        );
+        db.set_setting(k, Target::Default, json!(500))
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_setting(k, bot(1)).await.unwrap(),
+            (json!(500), Source::Default)
+        );
+        db.set_setting(k, Target::Bot(1), json!(20)).await.unwrap();
+        assert_eq!(
+            db.get_setting(k, bot(1)).await.unwrap(),
+            (json!(20), Source::Bot)
+        );
+        assert_eq!(
+            db.get_setting(k, bot(2)).await.unwrap(),
+            (json!(500), Source::Default)
+        );
+        let dev = ViewCtx {
+            bot: None,
+            device: Some("d1".into()),
+        };
+        let t = "appearance.theme";
+        db.set_setting(t, Target::System, json!("dark"))
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_setting(t, dev.clone()).await.unwrap(),
+            (json!("dark"), Source::System)
+        );
+        db.set_setting(t, Target::Device("d1".into()), json!("light"))
+            .await
+            .unwrap();
+        assert_eq!(
+            db.get_setting(t, dev).await.unwrap(),
+            (json!("light"), Source::Device)
+        );
+    }
+
+    #[tokio::test]
+    async fn out_of_range_is_refused() {
+        let db = Db::open(&temp_dir("set-refuse")).unwrap();
+        let err = db
+            .set_setting("server.port", Target::System, json!(80))
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), "超出範圍：1024～65535");
+        let bad_target = db
+            .set_setting("server.port", Target::Bot(1), json!(8080))
+            .await;
+        assert!(matches!(bad_target, Err(Error::BadTarget(_))));
+        let got = db
+            .get_setting("server.port", ViewCtx::default())
+            .await
+            .unwrap();
+        assert_eq!(got, (json!(7700), Source::Builtin));
+        let conn = rusqlite::Connection::open(db.path()).unwrap();
+        let n: i64 = conn
+            .query_row("SELECT count(*) FROM settings", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
+    }
+}
