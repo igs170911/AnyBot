@@ -224,3 +224,22 @@ async fn broadcast_happens_after_commit() {
     db.append(e).await.unwrap();
     assert!(rx.try_recv().is_err());
 }
+
+#[tokio::test]
+#[ignore = "perf: run with `make perf`"]
+async fn append_is_under_1ms() {
+    let db = Db::open(&temp_dir("perf")).unwrap();
+    let mut times = Vec::new();
+    for n in 0..1000 {
+        let start = std::time::Instant::now();
+        db.append(ev(n)).await.unwrap();
+        times.push(start.elapsed());
+    }
+    times.sort_unstable();
+    let median = times[times.len() / 2];
+    println!("append median: {median:?}");
+    assert!(
+        median < std::time::Duration::from_millis(1),
+        "median {median:?}"
+    );
+}

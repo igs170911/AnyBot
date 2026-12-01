@@ -1,4 +1,4 @@
-.PHONY: check-fast check test file-size web-check run
+.PHONY: perf check-fast check test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -21,3 +21,6 @@ file-size:
 run:
 	cd web && { [ -d node_modules ] || npm ci; } && npm run build
 	cargo run -p anybot-app -- --data target/dev-data
+
+perf:
+	cargo test --release -p anybot-store -- --ignored --nocapture
