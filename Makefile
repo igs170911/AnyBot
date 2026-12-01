@@ -1,4 +1,4 @@
-.PHONY: hooks e2e perf check-fast check test file-size web-check run
+.PHONY: hooks stop e2e perf check-fast check test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -30,3 +30,6 @@ perf:
 
 hooks:
 	ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
+
+stop:
+	./scripts/stop.sh
