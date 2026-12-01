@@ -1,5 +1,11 @@
+import { Diagnostics } from "./Diagnostics";
 import { ThemeCard } from "./ThemeCard";
 
 export function SystemPage() {
-  return <ThemeCard />;
+  return (
+    <>
+      <ThemeCard />
+      <Diagnostics />
+    </>
+  );
 }
