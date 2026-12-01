@@ -47,6 +47,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 ## 五、關卡
 
+**commit 前一定自動跑 `make check-fast`**：clone 下來後先跑一次 `make hooks`，之後檢查沒過就 commit 不進去。不准用 `--no-verify` 跳過。
+
 一直開著（`make check-fast`，2 分鐘內跑完）：
 - rustfmt、clippy `-D warnings`（不准 unwrap、expect、panic；函式最多 80 行）
 - 測試

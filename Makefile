@@ -1,4 +1,4 @@
-.PHONY: e2e perf check-fast check test file-size web-check run
+.PHONY: hooks e2e perf check-fast check test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -27,3 +27,6 @@ e2e:
 
 perf:
 	cargo test --release -p anybot-store -- --ignored --nocapture
+
+hooks:
+	ln -sf ../../scripts/pre-commit .git/hooks/pre-commit

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuse a commit unless `make check-fast` is green (AGENTS.md 第五節).
+# Install once with `make hooks`.
+exec make check-fast
