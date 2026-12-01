@@ -77,6 +77,17 @@ pub enum Item {
         error: Option<TurnError>,
         /// Notes such as a model switch.
         notes: Vec<String>,
+        /// The group member who answered, in a group chat.
+        speaker: Option<i64>,
+    },
+    /// A line of the chat itself, such as the hand-off limit being reached.
+    Notice {
+        /// Seq of the event.
+        seq: u64,
+        /// Time, milliseconds since the Unix epoch.
+        at_ms: i64,
+        /// What the line says.
+        text: String,
     },
 }
 
@@ -84,7 +95,7 @@ impl Item {
     /// Seq used to order items.
     pub fn seq(&self) -> u64 {
         match self {
-            Self::User { seq, .. } | Self::Bot { seq, .. } => *seq,
+            Self::User { seq, .. } | Self::Bot { seq, .. } | Self::Notice { seq, .. } => *seq,
         }
     }
 }
@@ -127,6 +138,7 @@ fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
         output: None,
         error: None,
         notes: Vec::new(),
+        speaker: None,
     }
 }
 
@@ -142,6 +154,14 @@ pub fn project(events: &[Event]) -> Vec<Item> {
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
                 client_id: e.data.client_id.clone(),
+            });
+            continue;
+        }
+        if e.data.kind == "chat.notice" {
+            items.push(Item::Notice {
+                seq: e.seq,
+                at_ms: e.at_ms,
+                text: text_of(&body(e)),
             });
             continue;
         }
@@ -172,6 +192,7 @@ fn apply(item: &mut Item, e: &Event) {
         output,
         error,
         notes,
+        speaker,
         ..
     } = item
     else {
@@ -183,6 +204,7 @@ fn apply(item: &mut Item, e: &Event) {
         "turn.started" => {
             *provider_id = b.get("provider_id").and_then(Value::as_i64);
             *model = b.get("model").and_then(Value::as_str).map(str::to_owned);
+            *speaker = b.get("speaker").and_then(Value::as_i64);
         }
         "text.delta" => text.push_str(&text_of(&b)),
         "text.done" => {

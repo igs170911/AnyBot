@@ -121,7 +121,7 @@ async fn threads_do_not_mix() {
             .iter()
             .filter_map(|i| match i {
                 Item::User { text, .. } => Some(text.as_str()),
-                Item::Bot { .. } => None,
+                Item::Bot { .. } | Item::Notice { .. } => None,
             })
             .collect();
         assert_eq!(said, [own]);

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anybot_store::Thread;
 
 use crate::agent::{Active, Agent};
-use crate::turn;
+use crate::group;
 
 /// Ends the runner's registration even if the task panics.
 struct Registration {
@@ -28,7 +28,7 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
         active: active.clone(),
     };
     loop {
-        if let Err(e) = turn::run(&agent, &thread, &active).await {
+        if let Err(e) = group::run(&agent, &thread, &active).await {
             eprintln!("對話錯誤：{e}");
         }
         agent.start_title(&thread);

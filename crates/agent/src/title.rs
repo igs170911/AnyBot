@@ -107,14 +107,14 @@ impl Agent {
     /// title. `None` if anything goes wrong.
     async fn ask_title(&self, thread: &Thread, question: &str, answer: &str) -> Option<String> {
         let db = self.db();
-        let main = db
-            .get_bot_models(thread.bot_id)
-            .await
-            .ok()?
-            .into_iter()
-            .next()?;
+        // A group chat has no model: its first member's is used.
+        let titler = match db.get_bot(thread.bot_id).await.ok()? {
+            Some(b) if b.kind == "group" => *db.group_members(b.id).await.ok()?.first()?,
+            _ => thread.bot_id,
+        };
+        let main = db.get_bot_models(titler).await.ok()?.into_iter().next()?;
         let ctx = ViewCtx {
-            bot: Some(thread.bot_id),
+            bot: Some(titler),
             device: None,
         };
         let (setting, _) = db.get_setting("bot.summary_model", ctx).await.ok()?;

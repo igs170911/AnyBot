@@ -12,7 +12,8 @@ use tokio::sync::watch;
 
 use crate::agent::{Active, Agent};
 use crate::error::Result;
-use crate::prompt::build_messages;
+use crate::group::Voice;
+use crate::prompt::{GroupView, build_group_messages, build_messages};
 
 /// Most events taken from the stream in one go before writing.
 const BATCH: usize = 64;
@@ -22,6 +23,17 @@ enum Ended {
     Done,
     Stopped,
     Failed(ProviderError),
+}
+
+/// How a turn ended, for the group round that ran it.
+#[derive(Debug, Default)]
+pub(crate) struct Outcome {
+    /// What was answered.
+    pub text: String,
+    /// Whether the answer is complete (not stopped, not failed).
+    pub done: bool,
+    /// Whether the user stopped it.
+    pub stopped: bool,
 }
 
 struct Turn<'a> {
@@ -36,6 +48,9 @@ struct Turn<'a> {
     /// Whether anything of the answer has been shown, thinking included.
     output_started: bool,
     usage: Usage,
+    /// The group member answering, in a group chat.
+    speaker: Option<i64>,
+    outcome: Outcome,
 }
 
 fn thinking_of(s: &str) -> Thinking {
@@ -67,10 +82,17 @@ fn model_ref(m: &BotModel) -> Value {
     json!({ "provider_id": m.provider_id, "model": m.model })
 }
 
-/// Run one turn of the thread to its end.
-pub(crate) async fn run(agent: &Agent, thread: &Thread, active: &Active) -> Result<()> {
+/// Run one turn of the thread to its end. In a group chat `voice` says which
+/// member answers; the Bot's own instructions and models are used otherwise.
+pub(crate) async fn run(
+    agent: &Agent,
+    thread: &Thread,
+    active: &Active,
+    voice: Option<&Voice>,
+) -> Result<Outcome> {
     let db = agent.db();
     let id = db.next_turn_id(thread.id).await?;
+    let who = voice.map_or(thread.bot_id, |v| v.member.id);
     let mut turn = Turn {
         agent,
         thread,
@@ -81,14 +103,30 @@ pub(crate) async fn run(agent: &Agent, thread: &Thread, active: &Active) -> Resu
         text: String::new(),
         output_started: false,
         usage: Usage::default(),
+        speaker: voice.map(|v| v.member.id),
+        outcome: Outcome::default(),
     };
-    let bot = db.get_bot(thread.bot_id).await?;
-    let instructions = bot.map(|b| b.instructions).unwrap_or_default();
-    turn.messages = build_messages(&instructions, &agent.prompt_history(thread).await?);
-    let models = db.get_bot_models(thread.bot_id).await?;
+    let history = agent.prompt_history(thread).await?;
+    turn.messages = match voice {
+        Some(v) => {
+            let view = GroupView {
+                me: v.member.id,
+                names: &v.names,
+            };
+            build_group_messages(&v.instructions(), &history, &view)
+        }
+        None => {
+            let bot = db.get_bot(thread.bot_id).await?;
+            let instructions = bot.map(|b| b.instructions).unwrap_or_default();
+            build_messages(&instructions, &history)
+        }
+    };
+    let models = db.get_bot_models(who).await?;
     let result = turn.go(candidates(agent, models)).await;
     db.touch_thread(thread.id).await?;
-    result
+    result?;
+    turn.outcome.text = std::mem::take(&mut turn.text);
+    Ok(turn.outcome)
 }
 
 /// Models in rank order, leaving out the ones resting after a failure
@@ -103,7 +141,10 @@ fn candidates(agent: &Agent, models: Vec<BotModel>) -> Vec<BotModel> {
 }
 
 impl Turn<'_> {
-    async fn emit(&self, kind: &str, body: Value) -> Result<u64> {
+    async fn emit(&self, kind: &str, mut body: Value) -> Result<u64> {
+        if let (Some(who), true) = (self.speaker, matches!(kind, "turn.started" | "text.done")) {
+            body["speaker"] = json!(who);
+        }
         self.agent.note(self.thread, self.id, kind, body).await
     }
 
@@ -127,8 +168,14 @@ impl Turn<'_> {
             };
             self.log_call(m, began, error_kind).await?;
             match ended {
-                Ended::Done => return self.finish("done", m).await,
-                Ended::Stopped => return self.finish("stopped", m).await,
+                Ended::Done => {
+                    self.outcome.done = true;
+                    return self.finish("done", m).await;
+                }
+                Ended::Stopped => {
+                    self.outcome.stopped = true;
+                    return self.finish("stopped", m).await;
+                }
                 Ended::Failed(e) => {
                     let next = models.get(i + 1);
                     let reason = switch_reason(e.kind).filter(|_| !self.output_started);

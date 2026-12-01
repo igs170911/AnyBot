@@ -5,6 +5,7 @@ mod agent;
 mod cooldown;
 mod error;
 mod gateway;
+mod group;
 mod interject;
 mod manage;
 mod projection;
