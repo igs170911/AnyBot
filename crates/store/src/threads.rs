@@ -1,7 +1,13 @@
 //! Threads (one conversation of a Bot) and reading their events back.
 
+mod list;
+mod manage;
+mod search;
 #[cfg(test)]
 mod tests;
+
+pub use list::ThreadRow;
+pub use search::SearchHit;
 
 use rusqlite::{OptionalExtension, Row, params};
 
@@ -10,6 +16,15 @@ use crate::events::{COLUMNS, from_row};
 use crate::settings::now_ms;
 use crate::{Db, Event};
 
+/// Where a forked thread's history comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ForkLink {
+    /// The thread it was forked from.
+    pub thread_id: i64,
+    /// Messages up to and including this seq were copied over.
+    pub seq: u64,
+}
+
 /// A conversation of one Bot.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thread {
@@ -17,30 +32,54 @@ pub struct Thread {
     pub id: i64,
     /// The Bot it belongs to.
     pub bot_id: i64,
-    /// Title; empty until one is given.
-    pub title: String,
+    /// Title made by the model; empty until it has one.
+    pub title_auto: String,
+    /// Title given by the user; wins over the automatic one.
+    pub title_custom: Option<String>,
     /// Creation time, milliseconds since the Unix epoch.
     pub created_ms: i64,
     /// Last activity, milliseconds since the Unix epoch.
     pub updated_ms: i64,
     /// When it was archived, if it was.
     pub archived_ms: Option<i64>,
+    /// When it was deleted, if it was. Its events stay.
+    pub deleted_ms: Option<i64>,
+    /// The thread it was forked from, if any.
+    pub forked_from: Option<ForkLink>,
 }
 
-const THREAD_COLUMNS: &str = "id, bot_id, title, created_ms, updated_ms, archived_ms";
+impl Thread {
+    /// The title to show: the user's, else the automatic one; empty if none.
+    pub fn title(&self) -> &str {
+        self.title_custom
+            .as_deref()
+            .filter(|t| !t.is_empty())
+            .unwrap_or(&self.title_auto)
+    }
+}
 
-fn thread_row(r: &Row<'_>) -> rusqlite::Result<Thread> {
+pub(crate) const THREAD_COLUMNS: &str = "id, bot_id, title_auto, title_custom, created_ms, updated_ms, archived_ms, deleted_ms, forked_from_thread, forked_from_seq";
+
+pub(crate) fn thread_row(r: &Row<'_>) -> rusqlite::Result<Thread> {
+    let from: Option<i64> = r.get(8)?;
+    let seq: Option<i64> = r.get(9)?;
     Ok(Thread {
         id: r.get(0)?,
         bot_id: r.get(1)?,
-        title: r.get(2)?,
-        created_ms: r.get(3)?,
-        updated_ms: r.get(4)?,
-        archived_ms: r.get(5)?,
+        title_auto: r.get(2)?,
+        title_custom: r.get(3)?,
+        created_ms: r.get(4)?,
+        updated_ms: r.get(5)?,
+        archived_ms: r.get(6)?,
+        deleted_ms: r.get(7)?,
+        forked_from: from.map(|thread_id| ForkLink {
+            thread_id,
+            seq: to_seq(seq.unwrap_or(0)),
+        }),
     })
 }
 
-fn to_seq(n: i64) -> u64 {
+pub(crate) fn to_seq(n: i64) -> u64 {
     u64::try_from(n).unwrap_or(0)
 }
 
@@ -50,35 +89,19 @@ fn from_seq(n: u64) -> i64 {
 }
 
 impl Db {
-    /// The Bot's thread, created on first access. `None` if there is no
-    /// such Bot.
+    /// The Bot's most recent thread that is neither archived nor deleted,
+    /// created if there is none. `None` if there is no such Bot.
     pub async fn thread_for_bot(&self, bot_id: i64) -> Result<Option<Thread>> {
         self.write(move |conn| {
-            let known = conn
-                .query_row("SELECT 1 FROM bots WHERE id = ?1", [bot_id], |_| Ok(()))
-                .optional()?;
-            if known.is_none() {
-                return Ok(None);
-            }
             let sql = format!(
-                "SELECT {THREAD_COLUMNS} FROM threads WHERE bot_id = ?1 AND archived_ms IS NULL ORDER BY id LIMIT 1"
+                "SELECT {THREAD_COLUMNS} FROM threads
+                 WHERE bot_id = ?1 AND archived_ms IS NULL AND deleted_ms IS NULL
+                 ORDER BY updated_ms DESC, id DESC LIMIT 1"
             );
             if let Some(t) = conn.query_row(&sql, [bot_id], thread_row).optional()? {
                 return Ok(Some(t));
             }
-            let now = now_ms();
-            conn.execute(
-                "INSERT INTO threads (bot_id, created_ms, updated_ms) VALUES (?1, ?2, ?2)",
-                params![bot_id, now],
-            )?;
-            let id = conn.last_insert_rowid();
-            Ok(conn
-                .query_row(
-                    &format!("SELECT {THREAD_COLUMNS} FROM threads WHERE id = ?1"),
-                    [id],
-                    thread_row,
-                )
-                .optional()?)
+            manage::insert_thread(conn, bot_id)
         })
         .await
     }

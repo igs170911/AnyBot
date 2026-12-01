@@ -48,7 +48,7 @@ fn thread_view(t: &Thread, running: bool) -> Value {
     json!({
         "id": t.id,
         "bot_id": t.bot_id,
-        "title": t.title,
+        "title": t.title(),
         "running": running,
     })
 }

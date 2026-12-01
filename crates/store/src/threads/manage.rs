@@ -1,0 +1,157 @@
+//! Making, renaming, archiving and deleting threads.
+
+use rusqlite::{Connection, OptionalExtension, params};
+use serde_json::{Value, json};
+
+use super::{THREAD_COLUMNS, Thread, thread_row};
+use crate::error::{Error, Result};
+use crate::events::insert_in;
+use crate::settings::now_ms;
+use crate::{Db, NewEvent};
+
+/// Longest custom title, in characters.
+pub const MAX_TITLE_CHARS: usize = 40;
+
+/// Insert a thread for a Bot that exists and is not deleted.
+pub(super) fn insert_thread(conn: &mut Connection, bot_id: i64) -> Result<Option<Thread>> {
+    let known = conn
+        .query_row(
+            "SELECT 1 FROM bots WHERE id = ?1 AND deleted_ms IS NULL",
+            [bot_id],
+            |_| Ok(()),
+        )
+        .optional()?;
+    if known.is_none() {
+        return Ok(None);
+    }
+    let now = now_ms();
+    conn.execute(
+        "INSERT INTO threads (bot_id, created_ms, updated_ms) VALUES (?1, ?2, ?2)",
+        params![bot_id, now],
+    )?;
+    load(conn, conn.last_insert_rowid())
+}
+
+pub(super) fn load(conn: &Connection, id: i64) -> Result<Option<Thread>> {
+    Ok(conn
+        .query_row(
+            &format!("SELECT {THREAD_COLUMNS} FROM threads WHERE id = ?1"),
+            [id],
+            thread_row,
+        )
+        .optional()?)
+}
+
+/// Run `change` on the thread and log `kind` in one transaction. `None` if
+/// the thread does not exist or is deleted.
+fn changed(
+    conn: &mut Connection,
+    id: i64,
+    kind: &str,
+    body: Value,
+    change: &str,
+    args: &[&dyn rusqlite::ToSql],
+) -> Result<Option<Thread>> {
+    let tx = conn.transaction()?;
+    let Some(t) = load(&tx, id)?.filter(|t| t.deleted_ms.is_none()) else {
+        return Ok(None);
+    };
+    tx.execute(change, args)?;
+    let mut e = NewEvent::new(kind, "user", body.to_string());
+    e.bot_id = Some(t.bot_id);
+    e.thread_id = Some(id);
+    insert_in(&tx, &e)?;
+    let out = load(&tx, id)?;
+    tx.commit()?;
+    Ok(out)
+}
+
+/// A custom title as stored: trimmed, one line, at most 40 characters.
+fn clean_title(title: &str) -> Result<Option<String>> {
+    let t = title.trim();
+    if t.chars().count() > MAX_TITLE_CHARS || t.contains(['\n', '\r']) {
+        return Err(Error::BadTitle);
+    }
+    Ok((!t.is_empty()).then(|| t.to_owned()))
+}
+
+impl Db {
+    /// A new, empty thread for the Bot. `None` if there is no such Bot.
+    pub async fn create_thread(&self, bot_id: i64) -> Result<Option<Thread>> {
+        self.write(move |conn| insert_thread(conn, bot_id)).await
+    }
+
+    /// Set (or with an empty title, clear) the title the user gave.
+    /// `None` if there is no such thread.
+    pub async fn rename_thread(&self, id: i64, title: &str) -> Result<Option<Thread>> {
+        let custom = clean_title(title)?;
+        self.write(move |conn| {
+            let body = json!({ "title": custom });
+            changed(
+                conn,
+                id,
+                "thread.renamed",
+                body,
+                "UPDATE threads SET title_custom = ?2 WHERE id = ?1",
+                &[&id, &custom],
+            )
+        })
+        .await
+    }
+
+    /// Store the model's title and log `thread.titled`.
+    pub async fn set_auto_title(&self, id: i64, title: &str) -> Result<Option<Thread>> {
+        let title = title.to_owned();
+        self.write(move |conn| {
+            let body = json!({ "title": title });
+            changed(
+                conn,
+                id,
+                "thread.titled",
+                body,
+                "UPDATE threads SET title_auto = ?2 WHERE id = ?1",
+                &[&id, &title],
+            )
+        })
+        .await
+    }
+
+    /// Archive or restore a thread. `None` if there is no such thread.
+    pub async fn set_archived(&self, id: i64, archived: bool) -> Result<Option<Thread>> {
+        self.write(move |conn| {
+            let at = archived.then(now_ms);
+            let kind = if archived {
+                "thread.archived"
+            } else {
+                "thread.restored"
+            };
+            changed(
+                conn,
+                id,
+                kind,
+                json!({}),
+                "UPDATE threads SET archived_ms = ?2 WHERE id = ?1",
+                &[&id, &at],
+            )
+        })
+        .await
+    }
+
+    /// Delete a thread from lists and search. Its events stay. `false` if
+    /// there is no such thread.
+    pub async fn delete_thread(&self, id: i64) -> Result<bool> {
+        self.write(move |conn| {
+            let at = now_ms();
+            let done = changed(
+                conn,
+                id,
+                "thread.deleted",
+                json!({}),
+                "UPDATE threads SET deleted_ms = ?2 WHERE id = ?1",
+                &[&id, &at],
+            )?;
+            Ok(done.is_some())
+        })
+        .await
+    }
+}

@@ -110,7 +110,27 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
             e.client_id
         ],
     )?;
-    Ok((u64::try_from(tx.last_insert_rowid()).unwrap_or(0), true))
+    let seq = u64::try_from(tx.last_insert_rowid()).unwrap_or(0);
+    index_text(tx, seq, e)?;
+    Ok((seq, true))
+}
+
+/// Add the text of a chat message or a finished reply to the search index,
+/// in the transaction of the event itself.
+fn index_text(tx: &Transaction<'_>, seq: u64, e: &NewEvent) -> Result<()> {
+    let (Some(thread), "chat.user" | "text.done") = (e.thread_id, e.kind.as_str()) else {
+        return Ok(());
+    };
+    let text = serde_json::from_str::<serde_json::Value>(&e.body)
+        .ok()
+        .and_then(|v| v.get("text").and_then(|t| t.as_str()).map(str::to_owned));
+    if let Some(text) = text.filter(|t| !t.trim().is_empty()) {
+        tx.execute(
+            "INSERT INTO chat_fts (text, thread_id, seq) VALUES (?1, ?2, ?3)",
+            params![text, thread, seq],
+        )?;
+    }
+    Ok(())
 }
 
 pub(crate) fn from_row(r: &Row<'_>) -> rusqlite::Result<Event> {

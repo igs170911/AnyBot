@@ -76,6 +76,9 @@ pub enum Error {
     /// Bots still use this service, so it cannot be deleted.
     #[error("這些 Bot 還在用這個服務：{}。先幫它們換模型", .0.join("、"))]
     ProviderInUse(Vec<String>),
+    /// A custom thread title is too long or has several lines.
+    #[error("標題最多 40 個字，不能換行")]
+    BadTitle,
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,
