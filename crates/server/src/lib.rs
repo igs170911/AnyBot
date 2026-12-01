@@ -3,6 +3,7 @@
 mod auth;
 mod devices;
 mod error;
+mod events;
 mod guard;
 mod listen;
 mod lockout;
@@ -42,6 +43,7 @@ fn api_router(state: AppState) -> Router<AppState> {
     Router::new()
         .merge(auth::routes())
         .merge(devices::routes())
+        .merge(events::routes())
         .layer(axum::middleware::from_fn_with_state(state, guard::guard))
 }
 

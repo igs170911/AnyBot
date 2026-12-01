@@ -2,6 +2,8 @@
 
 use std::sync::{Arc, Mutex};
 
+use std::future::Future;
+
 use anybot_store::Db;
 use tokio::sync::watch;
 
@@ -40,5 +42,14 @@ impl AppState {
     /// Tell long-lived responses (SSE) to finish.
     pub(crate) fn begin_shutdown(&self) {
         let _ = self.shutdown.send(true);
+    }
+
+    /// Resolves when shutdown begins.
+    pub(crate) fn shutting_down(&self) -> impl Future<Output = ()> + Send + 'static {
+        let mut rx = self.shutdown.subscribe();
+        async move {
+            // The sender lives as long as any state clone, so Err cannot happen.
+            let _ = rx.wait_for(|v| *v).await;
+        }
     }
 }

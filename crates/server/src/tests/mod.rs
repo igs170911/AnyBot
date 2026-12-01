@@ -2,6 +2,7 @@
 
 mod auth;
 mod devices;
+mod events;
 mod guard;
 mod static_files;
 
@@ -101,6 +102,22 @@ impl Client {
             headers,
             json,
         }
+    }
+
+    /// Send a GET and hand back the live response, for streams.
+    pub async fn open(&self, path: &str, extra: &[(&str, &str)]) -> axum::response::Response {
+        let mut req = Request::builder().uri(path);
+        if let Some(c) = &self.cookie {
+            req = req.header(header::COOKIE, format!("{COOKIE}={c}"));
+        }
+        for (k, v) in extra {
+            req = req.header(*k, *v);
+        }
+        self.app
+            .clone()
+            .oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
     }
 
     pub async fn get(&mut self, path: &str) -> Reply {
