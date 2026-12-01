@@ -332,3 +332,7 @@
 .actions.spread {
   flex-wrap: nowrap;
 }
+
+.actions.spread .btn {
+  white-space: nowrap;
+}

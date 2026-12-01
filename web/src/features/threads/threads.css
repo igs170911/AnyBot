@@ -27,11 +27,22 @@
   color: var(--sub);
 }
 
-.search-results {
+.search-panel {
   position: absolute;
   top: calc(100% + 6px);
-  left: 0;
   right: 0;
+  z-index: 30;
+  width: 212px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.search-results {
   z-index: 30;
   max-height: 60vh;
   overflow-y: auto;
@@ -255,4 +266,20 @@
 .thread-new:hover,
 .thread-foot:hover {
   background: var(--paper);
+}
+
+.thread-menu {
+  position: relative;
+}
+
+.thread-menu .thread-pop {
+  right: 0;
+  top: calc(100% + 4px);
+}
+
+.dialog-input {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 8px 12px;
 }

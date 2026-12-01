@@ -6,6 +6,7 @@ import { ManageShell } from "./features/manage/ManageShell";
 import { Shell } from "./features/shell/Shell";
 import { Search } from "./features/threads/Search";
 import { ThreadList } from "./features/threads/ThreadList";
+import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { type AuthState, api } from "./lib/api";
 
 export function App() {
@@ -49,7 +50,12 @@ export function App() {
           seq={seq}
         />
       )}
-      title={(bot, thread) => <ChatTitle bot={bot} threadId={thread} />}
+      title={(_bot, thread) => (
+        <ChatTitle
+          threadId={thread}
+          menu={thread === undefined ? null : <ThreadMenu threadId={thread} />}
+        />
+      )}
       manage={(item, sub) => <ManageShell item={item} sub={sub} />}
     />
   );

@@ -11,6 +11,7 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const text = q.trim();
@@ -36,57 +37,75 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
   }, [q]);
 
   const name = (id: number) => bots.find((b) => b.id === id)?.name ?? "";
+  const shut = () => {
+    setQ("");
+    setOpen(false);
+  };
   return (
     <div className="search">
-      <label className="search-box">
-        <SearchIcon size={15} />
-        <input
-          type="search"
-          aria-label="搜尋對話"
-          placeholder="搜尋"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setQ("");
-          }}
-        />
-        {q ? (
-          <button
-            type="button"
-            aria-label="清除搜尋"
-            className="search-clear"
-            onClick={() => setQ("")}
-          >
-            <X size={14} />
-          </button>
-        ) : null}
-      </label>
-      {hits !== null || error ? (
-        <ul className="search-results" aria-label="搜尋結果">
-          {error ? <li className="error">{error}</li> : null}
-          {hits?.length === 0 ? (
-            <li className="sub empty-hit">沒有找到</li>
-          ) : null}
-          {hits?.map((h) => (
-            <li key={`${h.thread_id}-${h.seq}`}>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label="搜尋"
+        aria-expanded={open}
+        onClick={() => (open ? shut() : setOpen(true))}
+      >
+        <SearchIcon size={18} />
+      </button>
+      {open ? (
+        <div className="search-panel">
+          <label className="search-box">
+            <SearchIcon size={15} />
+            <input
+              type="search"
+              aria-label="搜尋對話"
+              placeholder="搜尋"
+              ref={(el) => el?.focus()}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") shut();
+              }}
+            />
+            {q ? (
               <button
                 type="button"
-                className="hit"
-                onClick={() => {
-                  setQ("");
-                  close();
-                  go(`#/chat/${h.bot_id}/${h.thread_id}/${h.seq}`);
-                }}
+                aria-label="清除搜尋"
+                className="search-clear"
+                onClick={() => setQ("")}
               >
-                <span className="hit-where">
-                  {name(h.bot_id)}
-                  {h.thread_title ? ` · ${h.thread_title}` : ""}
-                </span>
-                <span className="hit-text">{h.snippet}</span>
+                <X size={14} />
               </button>
-            </li>
-          ))}
-        </ul>
+            ) : null}
+          </label>
+          {hits !== null || error ? (
+            <ul className="search-results" aria-label="搜尋結果">
+              {error ? <li className="error">{error}</li> : null}
+              {hits?.length === 0 ? (
+                <li className="sub empty-hit">沒有找到</li>
+              ) : null}
+              {hits?.map((h) => (
+                <li key={`${h.thread_id}-${h.seq}`}>
+                  <button
+                    type="button"
+                    className="hit"
+                    onClick={() => {
+                      shut();
+                      close();
+                      go(`#/chat/${h.bot_id}/${h.thread_id}/${h.seq}`);
+                    }}
+                  >
+                    <span className="hit-where">
+                      {name(h.bot_id)}
+                      {h.thread_title ? ` · ${h.thread_title}` : ""}
+                    </span>
+                    <span className="hit-text">{h.snippet}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

@@ -75,6 +75,7 @@ test("search_jumps_to_message", async ({ page, context }) => {
     await say(page, "完全不同的話題");
     await expect(reply(page)).toHaveText("你好，這是回答");
     // two characters, in another thread
+    await rail(page).getByRole("button", { name: "搜尋" }).click();
     await page.getByLabel("搜尋對話").fill("天氣");
     const hit = page
       .getByRole("list", { name: "搜尋結果" })
@@ -87,6 +88,8 @@ test("search_jumps_to_message", async ({ page, context }) => {
     await expect(page.locator(".msg-row.marked")).toContainText(
       "今天的天氣真好",
     );
+    await expect(page.getByLabel("搜尋對話")).toHaveCount(0);
+    await rail(page).getByRole("button", { name: "搜尋" }).click();
     await expect(page.getByLabel("搜尋對話")).toHaveValue("");
     await page.getByLabel("搜尋對話").fill("沒有這句話");
     await expect(page.getByText("沒有找到")).toBeVisible();
@@ -261,7 +264,7 @@ test("rail_with_many_bots_keeps_threads_visible", async ({ page, context }) => {
     const grid = r.locator(".pinned-grid");
     await expect(grid.getByRole("link", { name: "夥伴03" })).toBeVisible();
     await expect(grid.getByRole("link", { name: "夥伴09" })).toHaveCount(0);
-    const list = r.locator(".bot-list");
+    const list = r.locator(".rail-groups");
     await expect(list.getByRole("link", { name: "夥伴09" })).toBeVisible();
     await expect(list.getByRole("link", { name: "活躍" })).toContainText(
       "你好，這是回答",
@@ -269,23 +272,24 @@ test("rail_with_many_bots_keeps_threads_visible", async ({ page, context }) => {
     // the open Bot's conversations stay on screen
     await expect(r.locator(".threads")).toBeInViewport({ ratio: 1 });
     await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
-    // header: thread title, with the Bot's name as secondary text
-
+    // header: only the thread title and its menu
     const top = page.locator(".top");
     await expect(top.locator(".title")).toHaveText("測試標題");
-    await expect(top.locator(".bot-name")).toHaveText("活躍");
-    // pin from the list, unpin from the grid
+    await expect(top.locator(".bot-name")).toHaveCount(0);
+    // pin from the row menu, unpin from the grid cell menu
     await list.locator(".bot-row", { hasText: "夥伴09" }).hover();
-    await r.getByRole("button", { name: "釘選 夥伴09" }).click();
+    await r.getByRole("button", { name: "夥伴09 選項" }).click();
+    await r.getByRole("menuitem", { name: "釘選", exact: true }).click();
     await expect(grid.getByRole("link", { name: "夥伴09" })).toBeVisible();
     await grid.locator("li", { hasText: "夥伴09" }).hover();
-    await r.getByRole("button", { name: "取消釘選 夥伴09" }).click();
+    await r.getByRole("button", { name: "夥伴09 選項" }).click();
+    await r.getByRole("menuitem", { name: "取消釘選" }).click();
     await expect(grid.getByRole("link", { name: "夥伴09" })).toHaveCount(0);
     // collapsing is remembered
     await r.getByRole("button", { name: /^Bot/ }).click();
     await expect(list.getByRole("link")).toHaveCount(0);
     await page.reload();
-    await expect(r.locator(".bot-list-head")).toBeVisible();
+    await expect(r.locator(".group-head").first()).toBeVisible();
     await expect(list.getByRole("link")).toHaveCount(0);
     await r.getByRole("button", { name: /^Bot/ }).click();
     await expect(list.getByRole("link", { name: "夥伴09" })).toBeVisible();

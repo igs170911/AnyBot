@@ -1,9 +1,20 @@
-import { Activity, Brain, FileOutput, Settings, Workflow } from "lucide-react";
-import type { ComponentType, ReactNode } from "react";
-import { BotFace } from "../../avatar/BotFace";
-import type { Bot } from "../../lib/api";
+import {
+  Activity,
+  Brain,
+  FileOutput,
+  Plus,
+  Settings,
+  Workflow,
+} from "lucide-react";
+import { type ComponentType, type ReactNode, useState } from "react";
+import type { Bot, Group } from "../../lib/api";
 import { go } from "../../lib/router";
-import { BotList, UnpinButton } from "./BotList";
+import { BotGroups } from "./BotGroups";
+import type { NewGroup } from "./BotMenu";
+import { PinnedCell } from "./BotRow";
+import { GroupNameDialog } from "./GroupNameDialog";
+import { usePopover } from "./usePopover";
+import "./shell.css";
 
 export const VIEWS: {
   id: string;
@@ -16,61 +27,62 @@ export const VIEWS: {
   { id: "activity", label: "活動", Icon: Activity },
 ];
 
-function PinnedBots(props: {
-  bots: Bot[];
-  current?: number;
-  changed: () => void;
-}) {
-  const { bots, current, changed } = props;
-  const pinned = bots.filter((b) => b.pinned);
-  if (pinned.length === 0) {
-    return bots.length === 0 ? (
-      <div className="pinned">
-        <span className="sub">還沒有 Bot</span>
-      </div>
-    ) : null;
-  }
+function AddMenu({ newGroup }: { newGroup: NewGroup }) {
+  const pop = usePopover();
   return (
-    <div className="pinned">
-      <ul className="pinned-grid">
-        {pinned.map((b) => (
-          <li key={b.id}>
-            <UnpinButton bot={b} changed={changed} />
-            <a
-              href={`#/chat/${b.id}`}
-              title={b.name}
-              aria-label={b.name}
-              aria-current={b.id === current ? "page" : undefined}
-            >
-              <BotFace face={b.face} scale={3} />
-              <span className="name">{b.name}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
+    <div ref={pop.ref} className="add-menu">
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label="新增"
+        aria-expanded={pop.open}
+        onClick={() => pop.setOpen(!pop.open)}
+      >
+        <Plus size={18} />
+      </button>
+      {pop.open ? (
+        <div className="rail-pop" style={pop.style} role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              pop.setOpen(false);
+              go("#/manage/bot/new");
+            }}
+          >
+            新增 Bot
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              pop.setOpen(false);
+              newGroup(() => {});
+            }}
+          >
+            新增分區
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-export function Rail({
-  view,
-  bots,
-  current,
-  changed,
-  open,
-  close,
-  search,
-  threads,
-}: {
+export function Rail(props: {
   search?: ReactNode;
   threads?: ReactNode;
   view: string;
   bots: Bot[];
+  groups: Group[];
   current?: number;
   changed: () => void;
   open: boolean;
   close: () => void;
 }) {
+  const { bots, groups, current, changed, open, close } = props;
+  const [naming, setNaming] = useState<((g: Group) => void) | null>(null);
+  const newGroup: NewGroup = (then) => setNaming(() => then);
+  const pinned = bots.filter((b) => b.pinned);
   return (
     <>
       {open && (
@@ -82,40 +94,81 @@ export function Rail({
         />
       )}
       <nav className={`rail${open ? " open" : ""}`} aria-label="側邊欄">
-        {search}
-        <PinnedBots bots={bots} current={current} changed={changed} />
-        <BotList
-          bots={bots.filter((b) => !b.pinned)}
+        <div className="rail-tools">
+          {props.search}
+          <AddMenu newGroup={newGroup} />
+        </div>
+        {bots.length === 0 ? (
+          <p className="sub rail-empty">還沒有 Bot</p>
+        ) : (
+          <ul className="pinned-grid">
+            {pinned.map((b) => (
+              <PinnedCell
+                key={b.id}
+                bot={b}
+                groups={groups}
+                changed={changed}
+                newGroup={newGroup}
+                current={current}
+              />
+            ))}
+          </ul>
+        )}
+        {props.threads}
+        <BotGroups
+          bots={bots}
+          groups={groups}
           current={current}
           changed={changed}
+          newGroup={newGroup}
         />
-        {threads}
-        <ul className="entries">
-          {VIEWS.map(({ id, label, Icon }) => (
-            <li key={id}>
-              <a
-                href={`#/${id}`}
-                className={view === id ? "on" : ""}
-                onClick={close}
-              >
-                <Icon size={18} />
-                {label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          className="manage-link"
-          onClick={() => {
-            close();
-            go("#/manage/bot");
-          }}
-        >
-          <Settings size={18} />
-          管理
-        </button>
+        <div className="rail-bottom">
+          <ul className="entries">
+            {VIEWS.map(({ id, label, Icon }) => (
+              <li key={id}>
+                <a
+                  href={`#/${id}`}
+                  className={props.view === id ? "on" : ""}
+                  onClick={close}
+                >
+                  <Icon size={18} />
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div className="rail-foot">
+            <span className="me">
+              <i className="me-dot" aria-hidden="true">
+                你
+              </i>
+              你
+            </span>
+            <button
+              type="button"
+              className="manage-link"
+              onClick={() => {
+                close();
+                go("#/manage/bot");
+              }}
+            >
+              <Settings size={18} />
+              管理
+            </button>
+          </div>
+        </div>
       </nav>
+      {naming ? (
+        <GroupNameDialog
+          close={() => setNaming(null)}
+          made={(g) => {
+            const then = naming;
+            setNaming(null);
+            changed();
+            then(g);
+          }}
+        />
+      ) : null}
     </>
   );
 }

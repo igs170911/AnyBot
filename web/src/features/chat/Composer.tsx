@@ -76,7 +76,7 @@ export function Composer(props: {
       ) : (
         <button
           type="button"
-          className="round dark"
+          className={`round${has ? " dark" : ""}`}
           aria-label="送出"
           disabled={!has || props.disabled}
           onClick={() => submit("queue")}

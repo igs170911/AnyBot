@@ -1,0 +1,132 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { api, type Bot, type Group } from "../../lib/api";
+import type { NewGroup } from "./BotMenu";
+import { BotRow } from "./BotRow";
+import { GroupHead } from "./GroupHead";
+import {
+  groupKey,
+  LOOSE,
+  readCollapsed,
+  saveCollapsed,
+  sectionsOf,
+} from "./railState";
+
+/** A block that takes a Bot row dropped on it and moves the Bot into `groupId`. */
+function DropZone({
+  groupId,
+  changed,
+  label,
+  children,
+}: {
+  groupId: number | null;
+  changed: () => void;
+  label: string;
+  children: ReactNode;
+}) {
+  const [over, setOver] = useState(false);
+  return (
+    <section
+      className={`bot-group${over ? " drop" : ""}`}
+      aria-label={label}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("text/bot-id")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const id = Number(e.dataTransfer.getData("text/bot-id"));
+        if (!Number.isInteger(id)) return;
+        api
+          .updateBot(id, { group_id: groupId })
+          .then(changed)
+          .catch(() => {});
+      }}
+    >
+      {children}
+    </section>
+  );
+}
+
+/** The Bots that are not pinned: loose ones first under "Bot", then each section. */
+export function BotGroups(props: {
+  bots: Bot[];
+  groups: Group[];
+  current?: number;
+  changed: () => void;
+  newGroup: NewGroup;
+}) {
+  const { bots, groups, current, changed, newGroup } = props;
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const sections = sectionsOf(bots, groups);
+  const flip = (key: string) => {
+    const next = new Set(collapsed);
+    if (!next.delete(key)) next.add(key);
+    saveCollapsed(next);
+    setCollapsed(next);
+  };
+  const rows = (list: Bot[]) => (
+    <ul>
+      {list.map((b) => (
+        <BotRow
+          key={b.id}
+          bot={b}
+          groups={groups}
+          changed={changed}
+          newGroup={newGroup}
+          current={current}
+        />
+      ))}
+    </ul>
+  );
+  return (
+    <div className="rail-groups">
+      {sections.loose.length > 0 && (
+        <DropZone groupId={null} changed={changed} label="Bot">
+          <div className="group-head">
+            <button
+              type="button"
+              className="group-toggle"
+              aria-expanded={!collapsed.has(LOOSE)}
+              onClick={() => flip(LOOSE)}
+            >
+              {collapsed.has(LOOSE) ? (
+                <ChevronRight size={14} />
+              ) : (
+                <ChevronDown size={14} />
+              )}
+              Bot
+            </button>
+          </div>
+          {!collapsed.has(LOOSE) && rows(sections.loose)}
+        </DropZone>
+      )}
+      {sections.groups.map(({ group, bots: inside }, i) => {
+        const key = groupKey(group.id);
+        const folded = collapsed.has(key);
+        return (
+          <DropZone
+            key={group.id}
+            groupId={group.id}
+            changed={changed}
+            label={group.name}
+          >
+            <GroupHead
+              group={group}
+              count={inside.length}
+              collapsed={folded}
+              toggle={() => flip(key)}
+              first={i === 0}
+              last={i === groups.length - 1}
+              changed={changed}
+            />
+            {!folded && rows(inside)}
+          </DropZone>
+        );
+      })}
+    </div>
+  );
+}

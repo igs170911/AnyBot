@@ -122,13 +122,20 @@ fn name_taken(conn: &Connection, name: &str, except: i64) -> Result<bool> {
 }
 
 /// Append an event about a Bot in its own transaction.
-fn log(conn: &mut Connection, kind: &str, id: i64, body: serde_json::Value) -> Result<u64> {
+fn log(
+    conn: &mut Connection,
+    notify: &tokio::sync::broadcast::Sender<u64>,
+    kind: &str,
+    id: i64,
+    body: serde_json::Value,
+) -> Result<()> {
     let tx = conn.transaction()?;
     let mut e = NewEvent::new(kind, "user", body.to_string());
     e.bot_id = Some(id);
     let (seq, _) = insert_in(&tx, &e)?;
     tx.commit()?;
-    Ok(seq)
+    let _ = notify.send(seq);
+    Ok(())
 }
 
 impl Db {
@@ -152,6 +159,7 @@ impl Db {
 
     /// Add a Bot.
     pub async fn create_bot(&self, b: NewBot) -> Result<Bot> {
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             if name_taken(conn, &b.name, 0)? {
                 return Err(Error::BotNameTaken(b.name));
@@ -178,7 +186,7 @@ impl Db {
                 ],
             )?;
             let id = conn.last_insert_rowid();
-            log(conn, "bot.created", id, json!({ "bot_id": id, "name": b.name }))?;
+            log(conn, &notify, "bot.created", id, json!({ "bot_id": id, "name": b.name }))?;
             load(conn, id)?.ok_or(Error::NoSuchBot(id))
         })
         .await
@@ -186,6 +194,7 @@ impl Db {
 
     /// Replace the editable fields of a Bot. `None` if there is no such Bot.
     pub async fn update_bot(&self, id: i64, b: NewBot) -> Result<Option<Bot>> {
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let Some(old) = load(conn, id)? else {
                 return Ok(None);
@@ -213,7 +222,7 @@ impl Db {
                 "name": b.name,
                 "fields": changed_fields(&old, &b),
             });
-            log(conn, "bot.changed", id, body)?;
+            log(conn, &notify, "bot.changed", id, body)?;
             load(conn, id)
         })
         .await
@@ -222,6 +231,7 @@ impl Db {
     /// Delete a Bot but keep its row, so it can be restored. `false` if there
     /// is no such live Bot.
     pub async fn delete_bot(&self, id: i64) -> Result<bool> {
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let n = conn.execute(
                 "UPDATE bots SET deleted_ms = ?1 WHERE id = ?2 AND deleted_ms IS NULL",
@@ -231,6 +241,7 @@ impl Db {
                 let name = load(conn, id)?.map(|b| b.name).unwrap_or_default();
                 log(
                     conn,
+                    &notify,
                     "bot.deleted",
                     id,
                     json!({ "bot_id": id, "name": name }),
@@ -244,6 +255,7 @@ impl Db {
     /// Bring a deleted Bot back. Refused if its name was taken meanwhile.
     /// `None` if there is no such deleted Bot.
     pub async fn restore_bot(&self, id: i64) -> Result<Option<Bot>> {
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let Some(bot) = load(conn, id)?.filter(|b| b.deleted_ms.is_some()) else {
                 return Ok(None);
@@ -254,6 +266,7 @@ impl Db {
             conn.execute("UPDATE bots SET deleted_ms = NULL WHERE id = ?1", [id])?;
             log(
                 conn,
+                &notify,
                 "bot.restored",
                 id,
                 json!({ "bot_id": id, "name": bot.name }),
@@ -288,6 +301,7 @@ impl Db {
         if models.len() > 4 {
             return Err(Error::TooManyModels);
         }
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             if load(conn, id)?.is_none() {
                 return Ok(false);
@@ -319,8 +333,9 @@ impl Db {
                 json!({ "bot_id": id, "count": models.len() }).to_string(),
             );
             e.bot_id = Some(id);
-            insert_in(&tx, &e)?;
+            let (seq, _) = insert_in(&tx, &e)?;
             tx.commit()?;
+            let _ = notify.send(seq);
             Ok(true)
         })
         .await

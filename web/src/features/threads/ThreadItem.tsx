@@ -26,7 +26,7 @@ function Status({ t, current }: { t: ChatThread; current: boolean }) {
   }
 }
 
-function Menu(props: {
+export function ThreadPop(props: {
   t: ChatThread;
   actions: ThreadActions;
   edit: () => void;
@@ -132,7 +132,7 @@ export function ThreadItem(props: {
         </button>
       )}
       {menu ? (
-        <Menu
+        <ThreadPop
           t={t}
           actions={actions}
           edit={() => setEditing(true)}

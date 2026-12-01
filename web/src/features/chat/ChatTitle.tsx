@@ -1,12 +1,18 @@
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { BotFace } from "../../avatar/BotFace";
-import { api, type Bot } from "../../lib/api";
+import { api } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 
 const RENAMES = new Set(["thread.titled", "thread.renamed"]);
 
-/** The chat header: the thread's title after the Bot's face, the Bot's name smaller. */
-export function ChatTitle({ bot, threadId }: { bot: Bot; threadId?: number }) {
+/** The chat header: the thread's title, and whatever `menu` the page puts at the right. */
+export function ChatTitle({
+  threadId,
+  menu,
+}: {
+  threadId?: number;
+  menu?: ReactNode;
+}) {
   const [title, setTitle] = useState("");
   useEffect(() => {
     setTitle("");
@@ -23,9 +29,9 @@ export function ChatTitle({ bot, threadId }: { bot: Bot; threadId?: number }) {
   }, [threadId]);
   return (
     <>
-      <BotFace face={bot.face} scale={2} />
       <span className="title">{title || "新對話"}</span>
-      <span className="sub bot-name">{bot.name}</span>
+      <span className="grow" />
+      {menu}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { Composer } from "./Composer";
 import { itemFor, moodOf } from "./chatState";
 import { Messages } from "./Messages";
 import { useChat } from "./useChat";
+import { useMood } from "./useMood";
 import "./chat.css";
 
 const MOOD_LABEL = {
@@ -33,7 +34,7 @@ export function ChatView({
 }) {
   const chat = useChat(bot.id, threadId);
   const { state } = chat;
-  const mood = moodOf(state);
+  const mood = useMood(moodOf(state));
   const following = useRef(true);
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);

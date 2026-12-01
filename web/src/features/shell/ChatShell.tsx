@@ -1,6 +1,12 @@
 import { Menu } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { api, type Bot } from "../../lib/api";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { Rail, VIEWS } from "./Rail";
 
@@ -24,18 +30,29 @@ export function ChatShell(props: {
 }) {
   const [open, setOpen] = useState(false);
   const [bots, setBots] = useState<Bot[] | null>(null);
+  const [groups, setGroups] = useState<Group[]>([]);
+  // Answers can arrive out of order: only the newest request may set state.
+  const latest = useRef(0);
   const reload = useCallback(() => {
+    const mine = ++latest.current;
+    const fresh = () => mine === latest.current;
     api
       .bots()
-      .then(setBots)
+      .then((b) => fresh() && setBots(b))
       .catch(() => setBots((old) => old ?? []));
+    api
+      .groups()
+      .then((g) => fresh() && setGroups(g))
+      .catch(() => {});
   }, []);
   useEffect(reload, [reload]);
-  // The compact Bot list is ordered by activity: look again when a message lands.
+  // Look again when a message lands (activity order) or a Bot or section changes.
   useEffect(
     () =>
       onServerEvent((ev) => {
-        if (ev.kind === "text.done" || ev.kind === "chat.user") reload();
+        const k = ev.kind;
+        if (k === "text.done" || k === "chat.user") reload();
+        if (k.startsWith("bot.") || k.startsWith("group.")) reload();
       }),
     [reload],
   );
@@ -54,6 +71,7 @@ export function ChatShell(props: {
       <Rail
         view={props.view}
         bots={bots ?? []}
+        groups={groups}
         current={props.botId}
         changed={reload}
         open={open}

@@ -117,6 +117,8 @@ export type Bot = {
   face: Face;
   pinned: boolean;
   sort: number;
+  /** The rail section it sits in; null for none. */
+  group_id: number | null;
   deleted: boolean;
   /** Only in the list, when the Bot has any message. */
   last_active_ms?: number;
@@ -130,8 +132,12 @@ export type BotModelRef = {
 export type BotModels = { main: BotModelRef | null; fallbacks: BotModelRef[] };
 export type BotDetail = Bot & { models: BotModels };
 export type BotPatch = Partial<
-  Pick<Bot, "name" | "description" | "instructions" | "face" | "pinned">
+  Pick<
+    Bot,
+    "name" | "description" | "instructions" | "face" | "pinned" | "group_id"
+  >
 >;
+export type Group = { id: number; name: string; sort: number };
 export type BotTemplate = {
   id: string;
   label: string;
@@ -229,6 +235,15 @@ export const api = {
       `/bots${deleted ? "?deleted=true" : ""}`,
     ).then((r) => r.bots),
   bot: (id: number) => request<BotDetail>("GET", `/bots/${id}`),
+  groups: () =>
+    request<{ groups: Group[] }>("GET", "/groups").then((r) => r.groups),
+  createGroup: (name: string) => request<Group>("POST", "/groups", { name }),
+  renameGroup: (id: number, name: string) =>
+    request<Group>("PUT", `/groups/${id}`, { name }),
+  moveGroup: (id: number, move: "up" | "down") =>
+    request<{ groups: Group[] }>("PUT", `/groups/${id}`, { move }),
+  deleteGroup: (id: number) =>
+    request<{ ok: boolean }>("DELETE", `/groups/${id}`),
   botTemplates: () =>
     request<{ templates: BotTemplate[] }>("GET", "/bot-templates").then(
       (r) => r.templates,

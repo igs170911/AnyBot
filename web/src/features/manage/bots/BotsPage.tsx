@@ -7,10 +7,10 @@ import { BotPage } from "./BotPage";
 import { NewBotDialog } from "./NewBotDialog";
 import "./bots.css";
 
-function Grid() {
+function Grid({ openNew }: { openNew: boolean }) {
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [gone, setGone] = useState<Bot[]>([]);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(openNew);
   const [error, setError] = useState("");
 
   const reload = useCallback(async () => {
@@ -79,7 +79,10 @@ function Grid() {
       )}
       {adding && (
         <NewBotDialog
-          close={() => setAdding(false)}
+          close={() => {
+            setAdding(false);
+            if (openNew) go("#/manage/bot");
+          }}
           created={(id) => go(`#/manage/bot/${id}`)}
         />
       )}
@@ -88,11 +91,11 @@ function Grid() {
 }
 
 export function BotsPage({ sub }: { sub?: string }) {
-  if (sub) return <BotPage key={sub} who={sub} />;
+  if (sub && sub !== "new") return <BotPage key={sub} who={sub} />;
   return (
     <>
       <h1>Bot</h1>
-      <Grid />
+      <Grid key={sub} openNew={sub === "new"} />
     </>
   );
 }

@@ -1,0 +1,117 @@
+import { MoreHorizontal } from "lucide-react";
+import { BotFace } from "../../avatar/BotFace";
+import type { Bot, Group } from "../../lib/api";
+import { BotMenu, type NewGroup } from "./BotMenu";
+import { usePopover } from "./usePopover";
+
+type Shared = {
+  groups: Group[];
+  changed: () => void;
+  newGroup: NewGroup;
+  current?: number;
+};
+
+/** One Bot in a section: face, name, last line; the "..." menu or a right click opens its menu. */
+export function BotRow({
+  bot,
+  groups,
+  changed,
+  newGroup,
+  current,
+}: Shared & { bot: Bot }) {
+  const pop = usePopover<HTMLLIElement>();
+  return (
+    <li
+      ref={pop.ref}
+      className="bot-row"
+      draggable
+      onDragStart={(e) => e.dataTransfer.setData("text/bot-id", String(bot.id))}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        pop.setOpen(true);
+      }}
+    >
+      <a
+        href={`#/chat/${bot.id}`}
+        aria-label={bot.name}
+        aria-current={bot.id === current ? "page" : undefined}
+      >
+        <BotFace face={bot.face} scale={2} />
+        <span className="bot-row-text">
+          <span className="name">{bot.name}</span>
+          {bot.last_line ? (
+            <span className="sub last-line">{bot.last_line}</span>
+          ) : null}
+        </span>
+      </a>
+      <button
+        type="button"
+        className="more-btn"
+        aria-label={`${bot.name} 選項`}
+        aria-expanded={pop.open}
+        onClick={() => pop.setOpen(!pop.open)}
+      >
+        <MoreHorizontal size={15} />
+      </button>
+      {pop.open ? (
+        <BotMenu
+          bot={bot}
+          groups={groups}
+          changed={changed}
+          newGroup={newGroup}
+          close={() => pop.setOpen(false)}
+          style={pop.style}
+        />
+      ) : null}
+    </li>
+  );
+}
+
+/** A cell of the pinned grid. */
+export function PinnedCell({
+  bot,
+  groups,
+  changed,
+  newGroup,
+  current,
+}: Shared & { bot: Bot }) {
+  const pop = usePopover<HTMLLIElement>();
+  return (
+    <li
+      ref={pop.ref}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        pop.setOpen(true);
+      }}
+    >
+      <a
+        href={`#/chat/${bot.id}`}
+        title={bot.name}
+        aria-label={bot.name}
+        aria-current={bot.id === current ? "page" : undefined}
+      >
+        <BotFace face={bot.face} scale={3} />
+        <span className="name">{bot.name}</span>
+      </a>
+      <button
+        type="button"
+        className="more-btn"
+        aria-label={`${bot.name} 選項`}
+        aria-expanded={pop.open}
+        onClick={() => pop.setOpen(!pop.open)}
+      >
+        <MoreHorizontal size={15} />
+      </button>
+      {pop.open ? (
+        <BotMenu
+          bot={bot}
+          groups={groups}
+          changed={changed}
+          newGroup={newGroup}
+          close={() => pop.setOpen(false)}
+          style={pop.style}
+        />
+      ) : null}
+    </li>
+  );
+}

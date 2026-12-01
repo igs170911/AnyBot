@@ -73,10 +73,16 @@ fn name_taken(conn: &Connection, name: &str, except: i64) -> Result<bool> {
 }
 
 /// Append an event about a section in its own transaction.
-fn log(conn: &mut Connection, kind: &str, body: serde_json::Value) -> Result<()> {
+fn log(
+    conn: &mut Connection,
+    notify: &tokio::sync::broadcast::Sender<u64>,
+    kind: &str,
+    body: serde_json::Value,
+) -> Result<()> {
     let tx = conn.transaction()?;
-    insert_in(&tx, &NewEvent::new(kind, "user", body.to_string()))?;
+    let (seq, _) = insert_in(&tx, &NewEvent::new(kind, "user", body.to_string()))?;
     tx.commit()?;
+    let _ = notify.send(seq);
     Ok(())
 }
 
@@ -89,6 +95,7 @@ impl Db {
     /// Add a section after the others.
     pub async fn create_group(&self, name: &str) -> Result<Group> {
         let name = checked(name)?;
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             if name_taken(conn, &name, 0)? {
                 return Err(Error::GroupNameTaken);
@@ -105,6 +112,7 @@ impl Db {
             let id = conn.last_insert_rowid();
             log(
                 conn,
+                &notify,
                 "group.created",
                 json!({ "group_id": id, "name": name }),
             )?;
@@ -116,6 +124,7 @@ impl Db {
     /// Rename a section. `None` if there is no such section.
     pub async fn rename_group(&self, id: i64, name: &str) -> Result<Option<Group>> {
         let name = checked(name)?;
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             if load(conn, id)?.is_none() {
                 return Ok(None);
@@ -129,6 +138,7 @@ impl Db {
             )?;
             log(
                 conn,
+                &notify,
                 "group.renamed",
                 json!({ "group_id": id, "name": name }),
             )?;
@@ -140,6 +150,7 @@ impl Db {
     /// Swap a section with its neighbour above (`up`) or below. Does nothing
     /// at the end of the list. `false` if there is no such section.
     pub async fn move_group(&self, id: i64, up: bool) -> Result<bool> {
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let groups = all(conn)?;
             let Some(at) = groups.iter().position(|g| g.id == id) else {
@@ -161,8 +172,10 @@ impl Db {
             )?;
             let dir = if up { "up" } else { "down" };
             let body = json!({ "group_id": id, "move": dir });
-            insert_in(&tx, &NewEvent::new("group.moved", "user", body.to_string()))?;
+            let e = NewEvent::new("group.moved", "user", body.to_string());
+            let (seq, _) = insert_in(&tx, &e)?;
             tx.commit()?;
+            let _ = notify.send(seq);
             Ok(true)
         })
         .await
@@ -171,18 +184,21 @@ impl Db {
     /// Delete a section; its Bots stay, without a section. `false` if there
     /// is no such section.
     pub async fn delete_group(&self, id: i64) -> Result<bool> {
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let tx = conn.transaction()?;
             tx.execute("UPDATE bots SET group_id = NULL WHERE group_id = ?1", [id])?;
             let n = tx.execute("DELETE FROM bot_groups WHERE id = ?1", [id])?;
+            let mut seq = None;
             if n > 0 {
                 let body = json!({ "group_id": id });
-                insert_in(
-                    &tx,
-                    &NewEvent::new("group.deleted", "user", body.to_string()),
-                )?;
+                let e = NewEvent::new("group.deleted", "user", body.to_string());
+                seq = Some(insert_in(&tx, &e)?.0);
             }
             tx.commit()?;
+            if let Some(seq) = seq {
+                let _ = notify.send(seq);
+            }
             Ok(n > 0)
         })
         .await
