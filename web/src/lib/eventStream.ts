@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { ServerEvent } from "./api";
+import { api, type ServerEvent } from "./api";
 
 /** One shared server-sent-events connection for the whole page. */
 export type Link = "connecting" | "online" | "reconnecting";
@@ -13,6 +13,24 @@ let source: EventSource | null = null;
 let retry: number | undefined;
 let lastSeq = 0;
 const listeners = new Set<() => void>();
+
+let markStarted: () => void = () => {};
+let started = newStarted();
+
+function newStarted(): Promise<void> {
+  return new Promise((resolve) => {
+    markStarted = resolve;
+  });
+}
+
+/**
+ * Resolves once the stream's start point (the server's newest seq) is fixed.
+ * A view that loads history must wait for this first: what it loads is then at
+ * least as new as the start point, so no event falls between the two.
+ */
+export function eventsStarted(): Promise<void> {
+  return started;
+}
 
 function set(next: Partial<EventsState>) {
   state = { ...state, ...next };
@@ -36,9 +54,7 @@ function onMessage(m: MessageEvent) {
 }
 
 function open() {
-  const es = new EventSource(
-    lastSeq > 0 ? `/api/events?since=${lastSeq}` : "/api/events",
-  );
+  const es = new EventSource(`/api/events?since=${lastSeq}`);
   source = es;
   es.onopen = () => set({ link: "online" });
   es.onerror = () => {
@@ -53,12 +69,38 @@ function open() {
   es.onmessage = onMessage;
 }
 
+async function begin(gen: object) {
+  for (;;) {
+    try {
+      const { seq } = await api.eventsTail();
+      if (gen !== current) return;
+      lastSeq = seq;
+      open();
+      markStarted();
+      return;
+    } catch {
+      if (gen !== current) return;
+      set({ link: "reconnecting" });
+      await new Promise((r) => {
+        retry = window.setTimeout(r, RETRY_MS);
+      });
+      if (gen !== current) return;
+    }
+  }
+}
+
+let current: object | null = null;
+
+/** Start from the newest event: history comes from each view's own API. */
 export function startEvents() {
-  if (source) return;
-  open();
+  if (current) return;
+  current = {};
+  void begin(current);
 }
 
 export function stopEvents() {
+  current = null;
+  started = newStarted();
   window.clearTimeout(retry);
   source?.close();
   source = null;

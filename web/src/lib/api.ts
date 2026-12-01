@@ -273,6 +273,7 @@ export const api = {
       `/threads/${threadId}/messages`,
       { client_id: clientId, text, mode },
     ),
+  eventsTail: () => request<{ seq: number }>("GET", "/events/tail"),
   stopThread: (threadId: number) =>
     request<{ stopped: boolean }>("POST", `/threads/${threadId}/stop`),
   cancelQueued: (threadId: number, seq: number) =>

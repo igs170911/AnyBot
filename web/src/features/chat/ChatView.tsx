@@ -43,7 +43,11 @@ export function ChatView({ bot }: { bot: Bot }) {
           {chat.ready && state.items.length === 0 ? (
             <p className="sub hello">跟 {bot.name} 說點什麼吧</p>
           ) : null}
-          <Messages items={state.items} />
+          <Messages
+            items={state.items}
+            pending={state.pending}
+            onRetry={(id) => chat.retry(id)}
+          />
           <div
             ref={(el) => {
               if (el && following.current) el.scrollIntoView({ block: "end" });

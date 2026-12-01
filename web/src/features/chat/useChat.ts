@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ChatThread, type ServerEvent } from "../../lib/api";
-import { freshId, onServerEvent } from "../../lib/eventStream";
+import { eventsStarted, freshId, onServerEvent } from "../../lib/eventStream";
 import {
+  addPending,
   applyEvent,
   type ChatState,
   emptyChat,
   fromPage,
+  type PendingMessage,
   prepend,
+  setPendingFailed,
 } from "./chatState";
 
 function message(e: unknown): string {
@@ -35,6 +38,9 @@ export function useChat(botId: number) {
         setState((s) => applyEvent(s, ev));
     });
     (async () => {
+      // The stream's start point is fixed before the history is read, so the
+      // history is never older than the first event the stream delivers.
+      await eventsStarted();
       const t = await api.thread(botId);
       const page = await api.messages(t.id);
       if (!alive) return;
@@ -60,10 +66,25 @@ export function useChat(botId: number) {
     }
   }, []);
 
-  const send = (text: string, mode: "queue" | "now") =>
-    thread
-      ? guard(() => api.sendMessage(thread.id, freshId(), text, mode))
-      : Promise.resolve();
+  const post = async (threadId: number, m: PendingMessage) => {
+    setState((s) => setPendingFailed(s, m.clientId, false));
+    try {
+      // Stays shown until its event arrives, so there is no gap or flicker.
+      await api.sendMessage(threadId, m.clientId, m.text, m.mode);
+    } catch {
+      setState((s) => setPendingFailed(s, m.clientId, true));
+    }
+  };
+  const send = (text: string, mode: "queue" | "now") => {
+    if (!thread) return Promise.resolve();
+    const m = { clientId: freshId(), text, mode, failed: false };
+    setState((s) => addPending(s, m));
+    return post(thread.id, m);
+  };
+  const retry = (clientId: string) => {
+    const m = state.pending.find((p) => p.clientId === clientId);
+    return thread && m ? post(thread.id, m) : Promise.resolve();
+  };
   const stop = () => (thread ? guard(() => api.stopThread(thread.id)) : null);
   const cancel = (seq: number) =>
     thread ? guard(() => api.cancelQueued(thread.id, seq)) : null;
@@ -83,6 +104,7 @@ export function useChat(botId: number) {
     error,
     ready: thread !== null,
     send,
+    retry,
     stop,
     cancel,
     promote,

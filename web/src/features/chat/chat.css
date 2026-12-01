@@ -132,3 +132,23 @@
   color: var(--acc);
   font-size: 12.5px;
 }
+
+.bubble.pending {
+  opacity: 0.5;
+}
+
+.bubble.failed {
+  color: var(--bad);
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.bubble .retry {
+  margin-left: 10px;
+  font: inherit;
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}

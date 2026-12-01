@@ -34,6 +34,7 @@ type Item = Result<sse::Event, Infallible>;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/events", get(stream))
+        .route("/events/tail", get(tail))
         .route("/test-event", post(test_event))
 }
 
@@ -136,6 +137,11 @@ async fn pump(
             }
         }
     }
+}
+
+/// The seq of the newest event: a fresh page starts its stream here.
+async fn tail(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    Ok(Json(json!({ "seq": state.db().tail_seq().await? })))
 }
 
 async fn test_event(

@@ -228,3 +228,19 @@ async fn revoked_device_sse_closes() {
     .await;
     assert!(ended.is_ok(), "stream still open after revoke");
 }
+
+#[tokio::test]
+async fn tail_then_since_sends_only_new_events() {
+    let mut c = login().await;
+    post(&mut c, "a", "old").await;
+    let r = c.get("/api/events/tail").await;
+    assert_eq!(r.status, StatusCode::OK);
+    let tail = r.json["seq"].as_u64().unwrap();
+    assert_eq!(tail, post(&mut c, "b", "x").await - 1);
+    let res = c.open(&format!("/api/events?since={tail}"), &[]).await;
+    let mut sse = Sse::new(res.into_body());
+    assert_eq!(sse.next().await.data["body"], json!({"text": "x"}));
+    assert!(sse.quiet().await);
+    let live = post(&mut c, "c", "new").await;
+    assert_eq!(sse.next().await.id, live);
+}

@@ -159,6 +159,16 @@ impl Db {
         self.inner.notify.subscribe()
     }
 
+    /// Seq of the newest event; 0 if there is none.
+    pub async fn tail_seq(&self) -> Result<u64> {
+        self.read(move |conn| {
+            let n: i64 =
+                conn.query_row("SELECT COALESCE(MAX(seq), 0) FROM events", [], |r| r.get(0))?;
+            Ok(u64::try_from(n).unwrap_or(0))
+        })
+        .await
+    }
+
     /// Events with `seq` greater than `seq`, ascending, at most `limit`.
     pub async fn read_since(&self, seq: u64, limit: u32) -> Result<Vec<Event>> {
         self.read(move |conn| {

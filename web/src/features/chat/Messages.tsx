@@ -1,5 +1,5 @@
 import type { ChatItem } from "../../lib/api";
-import { metaLine } from "./chatState";
+import { metaLine, type PendingMessage } from "./chatState";
 
 type BotItem = Extract<ChatItem, { kind: "bot" }>;
 
@@ -26,7 +26,12 @@ function Reply({ item }: { item: BotItem }) {
   );
 }
 
-export function Messages({ items }: { items: ChatItem[] }) {
+export function Messages(props: {
+  items: ChatItem[];
+  pending: PendingMessage[];
+  onRetry: (clientId: string) => void;
+}) {
+  const { items, pending, onRetry } = props;
   return (
     <>
       {items.map((i) =>
@@ -38,6 +43,23 @@ export function Messages({ items }: { items: ChatItem[] }) {
           <Reply key={`b${i.turn_id}`} item={i} />
         ),
       )}
+      {pending.map((p) => (
+        <div
+          key={`p${p.clientId}`}
+          className={p.failed ? "bubble failed" : "bubble pending"}
+        >
+          {p.text}
+          {p.failed ? (
+            <button
+              type="button"
+              className="retry"
+              onClick={() => onRetry(p.clientId)}
+            >
+              重送
+            </button>
+          ) : null}
+        </div>
+      ))}
     </>
   );
 }

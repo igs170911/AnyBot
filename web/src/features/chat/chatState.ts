@@ -5,10 +5,19 @@ import type {
   ServerEvent,
 } from "../../lib/api";
 
+/** A message the user just sent that the server has not confirmed yet. */
+export type PendingMessage = {
+  clientId: string;
+  text: string;
+  mode: "queue" | "now";
+  failed: boolean;
+};
+
 /** What the chat view shows, kept up to date from the event stream. */
 export type ChatState = {
   items: ChatItem[];
   queue: QueuedMessage[];
+  pending: PendingMessage[];
   running: boolean;
   /** Events up to this seq are already included. */
   lastSeq: number;
@@ -19,6 +28,7 @@ export type ChatState = {
 export const emptyChat: ChatState = {
   items: [],
   queue: [],
+  pending: [],
   running: false,
   lastSeq: 0,
   hasMore: false,
@@ -29,10 +39,39 @@ export function fromPage(p: MessagesPage): ChatState {
   return {
     items: p.items,
     queue: p.queue,
+    pending: [],
     running: p.running,
     lastSeq: p.last_seq,
     hasMore: p.has_more,
     nextBefore: p.next_before,
+  };
+}
+
+/** Show a message at once, before the server has confirmed it. */
+export function addPending(state: ChatState, m: PendingMessage): ChatState {
+  const rest = state.pending.filter((p) => p.clientId !== m.clientId);
+  return { ...state, pending: [...rest, m] };
+}
+
+/** The POST failed (`failed`) or is being tried again (`!failed`). */
+export function setPendingFailed(
+  state: ChatState,
+  clientId: string,
+  failed: boolean,
+): ChatState {
+  return {
+    ...state,
+    pending: state.pending.map((p) =>
+      p.clientId === clientId ? { ...p, failed } : p,
+    ),
+  };
+}
+
+/** The POST succeeded; the event will normally have removed it already. */
+export function dropPending(state: ChatState, clientId: string): ChatState {
+  return {
+    ...state,
+    pending: state.pending.filter((p) => p.clientId !== clientId),
   };
 }
 
@@ -89,7 +128,13 @@ function turnEnded(
 }
 
 /** Apply one live event of this thread; events already included are skipped. */
-export function applyEvent(state: ChatState, ev: ServerEvent): ChatState {
+export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
+  const ev = input;
+  const confirmed =
+    ev.client_id !== null &&
+    (ev.kind === "chat.user" || ev.kind === "interject.queued");
+  if (confirmed && state.pending.some((p) => p.clientId === ev.client_id))
+    state = dropPending(state, ev.client_id ?? "");
   if (ev.seq <= state.lastSeq) return state;
   const b = (ev.body ?? {}) as Body;
   const next = { ...state, lastSeq: ev.seq };
