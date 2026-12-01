@@ -6,7 +6,7 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::retry::Backoff;
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Request};
-use crate::{Anthropic, OpenAi};
+use crate::{Acp, Anthropic, OpenAi};
 
 /// A client for a service, chosen by protocol name.
 #[derive(Debug, Clone)]
@@ -15,6 +15,8 @@ pub enum Service {
     OpenAi(OpenAi),
     /// `anthropic`: the Messages API.
     Anthropic(Anthropic),
+    /// `acp`: an external agent started as a program.
+    Acp(Acp),
 }
 
 impl Service {
@@ -39,6 +41,7 @@ impl Service {
         match self {
             Self::OpenAi(c) => c.chat(req),
             Self::Anthropic(c) => c.chat(req),
+            Self::Acp(c) => c.chat(req),
         }
     }
 
@@ -47,6 +50,7 @@ impl Service {
         match self {
             Self::OpenAi(c) => c.list_models().await,
             Self::Anthropic(c) => c.list_models().await,
+            Self::Acp(c) => c.list_models().await,
         }
     }
 }

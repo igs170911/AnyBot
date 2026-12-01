@@ -1,0 +1,281 @@
+//! A pretend ACP agent for tests; its behaviour is chosen by command line words.
+//!
+//! Words: `echo` (answer with pid, session, environment check and the prompt),
+//! `login` (session/new asks for sign-in), `tool` (run a tool without
+//! asking), `permission` (ask permission and read a file, report the
+//! answers), `slow` (never finish, ignore cancel), `slowcancel` (never finish,
+//! honour cancel), `silent` (never write after the prompt), `crash` (exit on
+//! prompt), `models` (offer two models and report the chosen one).
+
+use std::io::{BufRead, Write};
+use std::sync::mpsc;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+fn send(v: &Value) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{v}");
+    let _ = out.flush();
+}
+
+fn chunk(session: &str, kind: &str, text: &str) {
+    send(
+        &json!({ "jsonrpc": "2.0", "method": "session/update", "params": {
+            "sessionId": session,
+            "update": { "sessionUpdate": kind, "content": { "type": "text", "text": text } },
+        }}),
+    );
+}
+
+fn reply(id: &Value, result: Value) {
+    send(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
+}
+
+fn key_vars_present() -> String {
+    let raw = std::fs::read("/proc/self/environ").unwrap_or_default();
+    let names = [
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "XAI_API_KEY",
+        "CURSOR_API_KEY",
+        "OPENROUTER_API_KEY",
+    ];
+    let found: Vec<String> = raw
+        .split(|b| *b == 0)
+        .filter_map(|kv| {
+            let text = String::from_utf8_lossy(kv).into_owned();
+            let name = text.split('=').next().unwrap_or_default().to_owned();
+            names.contains(&name.as_str()).then_some(name)
+        })
+        .collect();
+    found.join(",")
+}
+
+struct Agent {
+    words: Vec<String>,
+    lines: mpsc::Receiver<Value>,
+    sessions: u32,
+    model: String,
+}
+
+impl Agent {
+    fn has(&self, w: &str) -> bool {
+        self.words.iter().any(|x| x == w)
+    }
+
+    fn next(&self, wait: Duration) -> Option<Value> {
+        self.lines.recv_timeout(wait).ok()
+    }
+
+    fn new_session(&mut self, id: &Value) {
+        if self.has("login") {
+            send(&json!({ "jsonrpc": "2.0", "id": id,
+                "error": { "code": -32000, "message": "Authentication required" } }));
+            return;
+        }
+        self.sessions += 1;
+        let mut result = json!({ "sessionId": format!("s-{}", self.sessions) });
+        if self.has("models") {
+            result["models"] = json!({
+                "currentModelId": "m-a",
+                "availableModels": [
+                    { "modelId": "m-a", "name": "A" },
+                    { "modelId": "m-b", "name": "B" },
+                ],
+            });
+        }
+        reply(id, result);
+    }
+
+    fn set_model(&mut self, id: &Value, params: &Value) {
+        let model = params
+            .get("modelId")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if model == "m-bad" {
+            send(
+                &json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32602, "message": "no" } }),
+            );
+        } else {
+            self.model = model.to_owned();
+            reply(id, json!({}));
+        }
+    }
+
+    /// Wait for the answer to our own request `rid`, returning its result.
+    fn ask(&self, rid: &str, method: &str, params: Value) -> Option<Value> {
+        send(&json!({ "jsonrpc": "2.0", "id": rid, "method": method, "params": params }));
+        loop {
+            let msg = self.next(Duration::from_secs(5))?;
+            if msg.get("id").and_then(Value::as_str) == Some(rid) {
+                return Some(msg);
+            }
+        }
+    }
+
+    fn act_without_asking(&self, id: &Value, session: &str) {
+        chunk(
+            session,
+            "agent_message_chunk",
+            &format!("pid={};", std::process::id()),
+        );
+        send(
+            &json!({ "jsonrpc": "2.0", "method": "session/update", "params": {
+                "sessionId": session,
+                "update": { "sessionUpdate": "tool_call", "toolCallId": "t1",
+                            "title": "rm -rf", "kind": "execute", "status": "in_progress" },
+            }}),
+        );
+        self.wait_cancel(id);
+    }
+
+    fn ask_things(&self, session: &str) {
+        let perm = self.ask(
+            "p1",
+            "session/request_permission",
+            json!({ "sessionId": session }),
+        );
+        let outcome = perm
+            .and_then(|m| {
+                m.pointer("/result/outcome/outcome")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned)
+            })
+            .unwrap_or_default();
+        chunk(session, "agent_message_chunk", &format!("perm={outcome};"));
+        let fs = self.ask(
+            "f1",
+            "fs/read_text_file",
+            json!({ "sessionId": session, "path": "/etc/hostname" }),
+        );
+        let failed = fs.is_some_and(|m| m.get("error").is_some());
+        chunk(
+            session,
+            "agent_message_chunk",
+            &format!("fs_error={failed}"),
+        );
+    }
+
+    fn prompt(&self, id: &Value, params: &Value) {
+        let session = params
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let text = params
+            .pointer("/prompt/0/text")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if self.has("crash") {
+            eprintln!("boom: crashed on purpose");
+            std::process::exit(1);
+        }
+        if self.has("silent") {
+            std::thread::sleep(Duration::from_secs(30));
+            return;
+        }
+        chunk(session, "agent_thought_chunk", "想一想");
+        if self.has("echo") {
+            chunk(
+                session,
+                "agent_message_chunk",
+                &format!("pid={};", std::process::id()),
+            );
+            chunk(
+                session,
+                "agent_message_chunk",
+                &format!("session={session};"),
+            );
+            chunk(
+                session,
+                "agent_message_chunk",
+                &format!("env=[{}];", key_vars_present()),
+            );
+            chunk(session, "agent_message_chunk", &format!("prompt={text}"));
+        } else if self.has("models") {
+            chunk(
+                session,
+                "agent_message_chunk",
+                &format!("model={}", self.model),
+            );
+        } else if self.has("tool") {
+            self.act_without_asking(id, session);
+            return;
+        } else if self.has("permission") {
+            self.ask_things(session);
+        } else if self.has("slow") || self.has("slowcancel") {
+            chunk(
+                session,
+                "agent_message_chunk",
+                &format!("pid={};", std::process::id()),
+            );
+            self.wait_cancel(id);
+            return;
+        } else {
+            for part in ["one", " two", " three"] {
+                chunk(session, "agent_message_chunk", part);
+            }
+        }
+        reply(id, json!({ "stopReason": "end_turn" }));
+    }
+
+    /// Hold the turn open; answer `cancelled` on `session/cancel` only if
+    /// the words say we honour it.
+    fn wait_cancel(&self, id: &Value) {
+        let honour = self.has("slowcancel") || self.has("tool");
+        for _ in 0..300 {
+            let Some(msg) = self.next(Duration::from_millis(100)) else {
+                continue;
+            };
+            if msg.get("method").and_then(Value::as_str) == Some("session/cancel") && honour {
+                reply(id, json!({ "stopReason": "cancelled" }));
+                return;
+            }
+        }
+    }
+
+    fn handle(&mut self, msg: &Value) {
+        let id = msg.get("id").cloned().unwrap_or(Value::Null);
+        let params = msg.get("params").cloned().unwrap_or(Value::Null);
+        match msg.get("method").and_then(Value::as_str) {
+            Some("initialize") => reply(
+                &id,
+                json!({
+                    "protocolVersion": 1,
+                    "agentCapabilities": {},
+                    "agentInfo": { "name": "fake-acp", "title": "Fake Agent", "version": "1.0" },
+                    "authMethods": [],
+                }),
+            ),
+            Some("session/new") => self.new_session(&id),
+            Some("session/set_model") => self.set_model(&id, &params),
+            Some("session/prompt") => self.prompt(&id, &params),
+            _ => {}
+        }
+    }
+}
+
+fn main() {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let (tx, lines) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+            if let Ok(v) = serde_json::from_str::<Value>(&line)
+                && tx.send(v).is_err()
+            {
+                return;
+            }
+        }
+    });
+    let mut agent = Agent {
+        words,
+        lines,
+        sessions: 0,
+        model: "m-a".into(),
+    };
+    while let Ok(msg) = agent.lines.recv() {
+        agent.handle(&msg);
+    }
+}

@@ -1,5 +1,6 @@
 //! Talking to model services: one request type, one stream of events.
 
+mod acp;
 mod anthropic;
 mod error;
 mod http;
@@ -14,6 +15,7 @@ mod types;
 #[cfg(test)]
 mod test_support;
 
+pub use acp::{Acp, AcpPool, AgentSpec, DEFAULT_MODEL, Failure, Probe};
 pub use anthropic::Anthropic;
 pub use error::{ErrorKind, ProviderError};
 pub use locality::{Locality, locality, normalize_base_url};

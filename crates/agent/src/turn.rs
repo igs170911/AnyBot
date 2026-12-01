@@ -208,6 +208,7 @@ impl Turn<'_> {
             tools: Vec::new(),
             thinking: thinking_of(&m.thinking),
             max_tokens: None,
+            session: None,
         };
         let gateway = self.agent.inner.gateway.clone();
         let started = tokio::select! {
@@ -266,7 +267,10 @@ impl Turn<'_> {
                 Event::Error { kind, message } => {
                     end = Some(Ended::Failed(ProviderError { kind, message }));
                 }
-                Event::ThinkingDelta { .. } | Event::ToolCall { .. } => {}
+                Event::ThinkingDelta { .. }
+                | Event::ToolCall { .. }
+                | Event::Notice { .. }
+                | Event::Note { .. } => {}
             }
             if end.is_some() {
                 break;

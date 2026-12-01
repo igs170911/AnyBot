@@ -82,6 +82,9 @@ pub struct Request {
     pub thinking: Thinking,
     /// Upper bound for the answer length.
     pub max_tokens: Option<u32>,
+    /// Which conversation this belongs to. Only external agents look at it:
+    /// they keep one running program per conversation.
+    pub session: Option<String>,
 }
 
 impl Request {
@@ -93,6 +96,7 @@ impl Request {
             tools: Vec::new(),
             thinking: Thinking::Auto,
             max_tokens: None,
+            session: None,
         }
     }
 }
@@ -157,6 +161,18 @@ pub enum Event {
         cache_read: u64,
         /// Input tokens stored into cache.
         cache_write: u64,
+    },
+    /// A line for the chat itself, not part of the answer (an external agent
+    /// was stopped for acting without asking).
+    Notice {
+        /// What to tell the user.
+        text: String,
+    },
+    /// A small remark about this answer, shown with it (for example that the
+    /// chosen model could not be used).
+    Note {
+        /// What to tell the user.
+        text: String,
     },
     /// The answer is complete.
     Done {

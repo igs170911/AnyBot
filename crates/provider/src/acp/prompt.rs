@@ -1,0 +1,96 @@
+//! The text sent to the agent for one turn.
+
+use crate::types::{Message, Part, Request, Role};
+
+fn text_of(m: &Message) -> String {
+    m.content
+        .iter()
+        .map(|Part::Text(t)| t.as_str())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn label(role: Role) -> &'static str {
+    match role {
+        Role::Assistant => "助手",
+        Role::User | Role::System => "使用者",
+    }
+}
+
+/// The prompt for `req`. The agent remembers earlier turns of its session,
+/// so once `primed` only the new user message goes. The first prompt starts
+/// with the Bot's instructions, then the earlier conversation if another
+/// model held it so far, then the new message. `None` if there is nothing
+/// new to say.
+pub(super) fn text(req: &Request, primed: bool) -> Option<String> {
+    let msgs = &req.messages;
+    let split = msgs
+        .iter()
+        .rposition(|m| m.role != Role::User)
+        .map_or(0, |i| i + 1);
+    let (before, new) = msgs.split_at(split);
+    let new: Vec<String> = new.iter().map(text_of).collect();
+    let new = new.join("\n");
+    if new.trim().is_empty() {
+        return None;
+    }
+    if primed {
+        return Some(new);
+    }
+    let mut out = String::new();
+    let instructions: Vec<String> = before
+        .iter()
+        .filter(|m| m.role == Role::System)
+        .map(text_of)
+        .collect();
+    if !instructions.is_empty() {
+        out.push_str(&format!("[指示]\n{}\n\n", instructions.join("\n")));
+    }
+    let history: Vec<String> = before
+        .iter()
+        .filter(|m| m.role != Role::System)
+        .map(|m| format!("{}：{}", label(m.role), text_of(m)))
+        .collect();
+    if !history.is_empty() {
+        out.push_str(&format!("[先前的對話]\n{}\n\n", history.join("\n")));
+    }
+    out.push_str(&new);
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text;
+    use crate::types::{Message, Request, Role};
+
+    fn req(msgs: Vec<Message>) -> Request {
+        let mut r = Request::ask("default", "");
+        r.messages = msgs;
+        r
+    }
+
+    #[test]
+    fn first_prompt_has_instructions_then_history_then_the_new_message() {
+        let r = req(vec![
+            Message::text(Role::System, "你是小幫手"),
+            Message::text(Role::User, "嗨"),
+            Message::text(Role::Assistant, "你好"),
+            Message::text(Role::User, "今天呢"),
+        ]);
+        assert_eq!(
+            text(&r, false).unwrap(),
+            "[指示]\n你是小幫手\n\n[先前的對話]\n使用者：嗨\n助手：你好\n\n今天呢"
+        );
+        assert_eq!(text(&r, true).unwrap(), "今天呢");
+    }
+
+    #[test]
+    fn a_new_conversation_sends_no_history_section() {
+        let r = req(vec![Message::text(Role::User, "嗨")]);
+        assert_eq!(text(&r, false).unwrap(), "嗨");
+        assert_eq!(
+            text(&req(vec![Message::text(Role::Assistant, "x")]), true),
+            None
+        );
+    }
+}

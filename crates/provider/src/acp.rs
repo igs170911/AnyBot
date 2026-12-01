@@ -1,0 +1,226 @@
+//! External agents: programs on this computer that speak the Agent Client
+//! Protocol, used here for chatting only (level C).
+
+mod command;
+mod handshake;
+mod pool;
+mod prompt;
+mod turn;
+mod wire;
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use tokio::sync::mpsc;
+
+use crate::error::{ErrorKind, ProviderError};
+use crate::timeouts::Timeouts;
+use crate::types::{Event, Request};
+pub use handshake::Probe;
+pub use pool::AcpPool;
+use wire::Peer;
+
+/// The model id every agent has: whatever it starts with.
+pub const DEFAULT_MODEL: &str = "default";
+
+/// How to start one agent and how to talk about it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentSpec {
+    /// Tells this service apart from others in the pool.
+    pub key: String,
+    /// Name shown to the user, e.g. `Claude Code`.
+    pub name: String,
+    /// The whole start command line.
+    pub command: String,
+    /// What to run on the host to sign in.
+    pub login: String,
+}
+
+/// Why an agent could not be started.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    /// The program is not installed.
+    Missing,
+    /// The agent is not signed in.
+    Login,
+    /// Anything else, in words.
+    Failed(String),
+}
+
+impl AgentSpec {
+    /// The program name, for messages.
+    fn program(&self) -> String {
+        command::split(&self.command)
+            .into_iter()
+            .next()
+            .unwrap_or_default()
+    }
+
+    /// The error a chat shows for `f`.
+    pub fn error(&self, f: Failure) -> ProviderError {
+        match f {
+            Failure::Missing => ProviderError {
+                kind: ErrorKind::Unreachable,
+                message: format!("主機上找不到 {} 指令", self.program()),
+            },
+            Failure::Login => turn::login_error(self),
+            Failure::Failed(message) => ProviderError {
+                kind: ErrorKind::Other,
+                message,
+            },
+        }
+    }
+}
+
+/// A running program with its session.
+pub(crate) struct Live {
+    peer: Peer,
+    session_id: String,
+    models: Vec<String>,
+    model: Option<String>,
+    /// The first prompt (instructions, earlier talk) has been sent.
+    primed: bool,
+    /// When it last finished something; for the idle reaper.
+    last: tokio::time::Instant,
+}
+
+/// An external agent as a model service. Cheap to clone.
+#[derive(Debug, Clone)]
+pub struct Acp {
+    spec: AgentSpec,
+    /// Folder holding one empty working folder per conversation.
+    dir: PathBuf,
+    pool: AcpPool,
+    wait: Duration,
+}
+
+impl Acp {
+    /// A client for `spec`. Working folders are made under `dir`; running
+    /// programs are kept in `pool`; the start-up steps wait at most
+    /// `timeouts.first_token`.
+    pub fn new(spec: AgentSpec, dir: PathBuf, pool: AcpPool, timeouts: Timeouts) -> Self {
+        Self {
+            spec,
+            dir,
+            pool,
+            wait: timeouts.first_token,
+        }
+    }
+
+    /// Start the agent, open a session and ask what it offers; the program
+    /// is ended again afterwards.
+    pub async fn probe(&self) -> Result<Probe, Failure> {
+        let cwd = self.dir.join("_probe");
+        let mut started = handshake::start(&self.spec, &cwd, self.wait).await?;
+        started.peer.kill().await;
+        Ok(started.probe)
+    }
+
+    /// The model ids offered: `default` first, then what the agent lists.
+    pub async fn list_models(&self) -> Result<Vec<String>, ProviderError> {
+        let probe = self.probe().await.map_err(|f| self.spec.error(f))?;
+        let mut all = vec![DEFAULT_MODEL.to_owned()];
+        all.extend(probe.models.into_iter().filter(|m| m != DEFAULT_MODEL));
+        Ok(all)
+    }
+
+    /// Ask the agent. With `req.session` the program and session are kept
+    /// for the next call; without, they end with this answer.
+    pub fn chat(&self, req: &Request) -> mpsc::Receiver<Event> {
+        let (tx, rx) = mpsc::channel(32);
+        let me = self.clone();
+        let req = req.clone();
+        tokio::spawn(async move {
+            if let Err(e) = me.answer(&req, &tx).await {
+                let _ = tx.send(Event::error(e)).await;
+            }
+        });
+        rx
+    }
+
+    fn cwd(&self, session: Option<&str>) -> PathBuf {
+        let name: String = session
+            .unwrap_or("_once")
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        self.dir.join(name)
+    }
+
+    async fn answer(&self, req: &Request, tx: &mpsc::Sender<Event>) -> Result<(), ProviderError> {
+        let key = req
+            .session
+            .as_ref()
+            .map(|s| format!("{}|{}|{s}", self.spec.key, self.spec.command));
+        let slot = match key.as_deref().and_then(|k| self.pool.get(k)) {
+            Some(slot) => slot,
+            None => {
+                let started =
+                    handshake::start(&self.spec, &self.cwd(req.session.as_deref()), self.wait)
+                        .await
+                        .map_err(|f| self.spec.error(f))?;
+                let live = Live {
+                    peer: started.peer,
+                    session_id: started.session_id,
+                    models: started.probe.models,
+                    model: started.probe.current_model,
+                    primed: false,
+                    last: tokio::time::Instant::now(),
+                };
+                match &key {
+                    Some(k) => self.pool.put(k, live),
+                    None => std::sync::Arc::new(tokio::sync::Mutex::new(live)),
+                }
+            }
+        };
+        let mut live = slot.lock().await;
+        if !live.peer.alive() && live.primed {
+            // The program died between turns: start over in this slot.
+            let started =
+                handshake::start(&self.spec, &self.cwd(req.session.as_deref()), self.wait)
+                    .await
+                    .map_err(|f| self.spec.error(f))?;
+            live.peer = started.peer;
+            live.session_id = started.session_id;
+            live.models = started.probe.models;
+            live.model = started.probe.current_model;
+            live.primed = false;
+        }
+        self.choose_model(&mut live, &req.model, tx).await;
+        let text =
+            prompt::text(req, live.primed).ok_or_else(|| ProviderError::new(ErrorKind::Other))?;
+        live.primed = true;
+        let ended = turn::run(&mut live, &self.spec, &text, tx, self.pool.idle()).await;
+        live.last = tokio::time::Instant::now();
+        if !ended.keep || key.is_none() {
+            live.peer.kill().await;
+            if let Some(k) = &key {
+                self.pool.remove(k);
+            }
+        }
+        Ok(())
+    }
+
+    /// Switch the session to `model` if it differs and the agent offers it;
+    /// on failure keep the current one and say so.
+    async fn choose_model(&self, live: &mut Live, model: &str, tx: &mpsc::Sender<Event>) {
+        if model == DEFAULT_MODEL || live.model.as_deref() == Some(model) || live.models.is_empty()
+        {
+            return;
+        }
+        let ok = live.models.iter().any(|m| m == model)
+            && handshake::set_model(&mut live.peer, &live.session_id, model, self.wait).await;
+        if ok {
+            live.model = Some(model.to_owned());
+        } else {
+            let text = format!("這個 Agent 換不了模型 {model}，用的是預設");
+            let _ = tx.send(Event::Note { text }).await;
+        }
+    }
+}
