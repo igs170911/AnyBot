@@ -2,13 +2,14 @@
 
 use std::time::Instant;
 
-use axum::extract::State;
+use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::json;
+use std::net::{IpAddr, SocketAddr};
 
 use crate::error::ApiError;
 use crate::password::{MIN_PASSWORD_CHARS, hash_password, verify_password};
@@ -87,10 +88,12 @@ async fn setup(
 
 async fn login(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(body): Json<LoginBody>,
 ) -> Result<Response, ApiError> {
-    if let Some(secs) = locked_for(&state) {
+    let ip = peer.ip();
+    if let Some(secs) = locked_for(&state, ip) {
         return Err(ApiError::locked(secs));
     }
     let Some(phc) = state.db().password_hash().await? else {
@@ -101,14 +104,13 @@ async fn login(
         .await
         .map_err(|_| ApiError::internal())?;
     if !ok {
-        let mut lockout = state.lockout();
-        lockout.failed(Instant::now());
-        return Err(match lockout.remaining(Instant::now()) {
+        let left = state.lockout().failed(ip, Instant::now());
+        return Err(match left {
             Some(secs) => ApiError::locked(secs),
             None => ApiError::new(StatusCode::UNAUTHORIZED, "密碼不對"),
         });
     }
-    state.lockout().succeeded();
+    state.lockout().succeeded(ip);
     let (id, token) = start_session(&state, &headers, &body.device_name).await?;
     log(
         &state,
@@ -119,6 +121,6 @@ async fn login(
     with_cookie(&session::set_cookie(&token), json!({ "device_id": id }))
 }
 
-fn locked_for(state: &AppState) -> Option<u64> {
-    state.lockout().remaining(Instant::now())
+fn locked_for(state: &AppState, ip: IpAddr) -> Option<u64> {
+    state.lockout().remaining(ip, Instant::now())
 }

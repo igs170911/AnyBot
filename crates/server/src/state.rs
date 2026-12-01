@@ -5,16 +5,17 @@ use std::sync::{Arc, Mutex};
 use std::future::Future;
 
 use anybot_store::Db;
-use tokio::sync::watch;
+use tokio::sync::{broadcast, watch};
 
-use crate::lockout::Lockout;
+use crate::lockout::Lockouts;
 
 /// Cheap to clone; every handler gets one.
 #[derive(Debug, Clone)]
 pub struct AppState {
     pub(crate) db: Db,
-    lockout: Arc<Mutex<Lockout>>,
+    lockout: Arc<Mutex<Lockouts>>,
     shutdown: watch::Sender<bool>,
+    revoked: broadcast::Sender<String>,
 }
 
 impl AppState {
@@ -22,8 +23,9 @@ impl AppState {
     pub fn new(db: Db) -> Self {
         Self {
             db,
-            lockout: Arc::new(Mutex::new(Lockout::default())),
+            lockout: Arc::new(Mutex::new(Lockouts::default())),
             shutdown: watch::channel(false).0,
+            revoked: broadcast::channel(64).0,
         }
     }
 
@@ -33,10 +35,22 @@ impl AppState {
     }
 
     /// The login lockout counter.
-    pub(crate) fn lockout(&self) -> std::sync::MutexGuard<'_, Lockout> {
+    pub(crate) fn lockout(&self) -> std::sync::MutexGuard<'_, Lockouts> {
         self.lockout
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Revoke a device; its open streams are told to close.
+    pub(crate) async fn revoke_device(&self, id: &str) -> Result<bool, anybot_store::Error> {
+        let found = self.db.revoke_device(id).await?;
+        let _ = self.revoked.send(id.to_owned());
+        Ok(found)
+    }
+
+    /// Ids of devices revoked from now on.
+    pub(crate) fn revocations(&self) -> broadcast::Receiver<String> {
+        self.revoked.subscribe()
     }
 
     /// Tell long-lived responses (SSE) to finish.

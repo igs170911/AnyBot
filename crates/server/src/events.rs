@@ -3,7 +3,9 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
+use anybot_store::Device;
 use anybot_store::{Event, NewEvent};
+use axum::Extension;
 use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
@@ -70,6 +72,7 @@ fn to_sse(e: &Event) -> sse::Event {
 
 async fn stream(
     State(state): State<AppState>,
+    Extension(device): Extension<Device>,
     headers: HeaderMap,
     Query(q): Query<StreamQuery>,
 ) -> impl IntoResponse {
@@ -79,14 +82,21 @@ async fn stream(
         .and_then(|v| v.trim().parse().ok());
     let start = from_header.or(q.since).unwrap_or(0);
     let (tx, rx) = mpsc::channel(QUEUE);
-    tokio::spawn(pump(state, start, tx));
+    let revoked = state.revocations();
+    tokio::spawn(pump(state, device.id, revoked, start, tx));
     Sse::new(ReceiverStream::new(rx)).keep_alive(KeepAlive::new().interval(KEEP_ALIVE))
 }
 
 /// Send every event after `last`: first what is stored, then what arrives.
 /// Always reading back from the database by seq means a lagging broadcast
 /// receiver can neither skip nor repeat an event.
-async fn pump(state: AppState, mut last: u64, tx: mpsc::Sender<Item>) {
+async fn pump(
+    state: AppState,
+    device_id: String,
+    mut revoked: broadcast::Receiver<String>,
+    mut last: u64,
+    tx: mpsc::Sender<Item>,
+) {
     // Subscribe before reading so nothing appended in between is missed.
     let mut wake = state.db().subscribe();
     let stop = state.shutting_down();
@@ -110,6 +120,12 @@ async fn pump(state: AppState, mut last: u64, tx: mpsc::Sender<Item>) {
             tokio::select! {
                 () = &mut stop => return,
                 () = tx.closed() => return,
+                gone = revoked.recv() => match gone {
+                    Ok(id) if id != device_id => {}
+                    // Revoked, or too many revocations to tell: close; a
+                    // reconnect is checked against the database again.
+                    _ => return,
+                },
                 got = wake.recv() => match got {
                     Ok(seq) if seq <= last => {}
                     Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => break,

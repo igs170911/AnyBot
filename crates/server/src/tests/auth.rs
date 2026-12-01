@@ -82,3 +82,23 @@ async fn wrong_password_locks_after_5() {
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS);
     assert!(other.cookie.is_none());
 }
+
+#[tokio::test]
+async fn lockout_is_per_ip() {
+    let mut owner = Client::fresh("lockout-ip");
+    owner
+        .post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    let mut attacker = owner.another().at_ip([10, 0, 0, 99]);
+    let bad = json!({"password": "nope-nope", "device_name": "x"});
+    for _ in 0..5 {
+        attacker.post("/api/auth/login", bad.clone()).await;
+    }
+    let r = attacker.post("/api/auth/login", bad).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS);
+
+    let mut other = owner.another();
+    let good = json!({"password": "longenough", "device_name": "phone"});
+    let r = other.post("/api/auth/login", good).await;
+    assert_eq!(r.status, StatusCode::OK);
+}

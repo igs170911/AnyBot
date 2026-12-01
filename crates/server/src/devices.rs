@@ -32,7 +32,7 @@ async fn logout(
     State(state): State<AppState>,
     Extension(device): Extension<Device>,
 ) -> Result<Response, ApiError> {
-    state.db().revoke_device(&device.id).await?;
+    state.revoke_device(&device.id).await?;
     log(&state, "auth.logout", json!({ "device_id": device.id })).await?;
     clearing(json!({ "ok": true }))
 }
@@ -65,7 +65,7 @@ async fn revoke(
     Extension(me): Extension<Device>,
     Path(id): Path<String>,
 ) -> Result<Response, ApiError> {
-    if !state.db().revoke_device(&id).await? {
+    if !state.revoke_device(&id).await? {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "找不到這個裝置"));
     }
     log(

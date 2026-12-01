@@ -188,3 +188,40 @@ async fn events_need_login() {
         .await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn revoked_device_sse_closes() {
+    let mut x = login().await;
+    let mut y = x.another();
+    let r = y
+        .post(
+            "/api/auth/login",
+            json!({"password": "longenough", "device_name": "y"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let x_id = x.get("/api/devices").await.json["devices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["current"] == true)
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    let mut body = x.open("/api/events", &[]).await.into_body();
+    // wait until the stream is live
+    let _ = tokio::time::timeout(Duration::from_millis(200), body.frame()).await;
+
+    let r = y
+        .send(Method::DELETE, &format!("/api/devices/{x_id}"), None, &[])
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+
+    let ended = tokio::time::timeout(Duration::from_secs(1), async {
+        while body.frame().await.is_some() {}
+    })
+    .await;
+    assert!(ended.is_ok(), "stream still open after revoke");
+}

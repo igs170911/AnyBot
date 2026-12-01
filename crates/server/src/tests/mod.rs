@@ -6,8 +6,11 @@ mod events;
 mod guard;
 mod static_files;
 
+use std::net::SocketAddr;
+
 use axum::Router;
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use http_body_util::BodyExt;
 use serde_json::Value;
@@ -21,6 +24,7 @@ pub struct Client {
     app: Router,
     pub db: anybot_store::Db,
     pub cookie: Option<String>,
+    pub peer: SocketAddr,
 }
 
 pub struct Reply {
@@ -35,6 +39,7 @@ impl Client {
             app: router(AppState::new(db.clone())),
             db,
             cookie: None,
+            peer: SocketAddr::from(([192, 168, 1, 10], 5000)),
         }
     }
 
@@ -56,7 +61,14 @@ impl Client {
             app: self.app.clone(),
             db: self.db.clone(),
             cookie: None,
+            peer: self.peer,
         }
+    }
+
+    /// The same client, connecting from another address.
+    pub fn at_ip(mut self, ip: [u8; 4]) -> Self {
+        self.peer = SocketAddr::from((ip, 5000));
+        self
     }
 
     pub async fn send(
@@ -67,6 +79,7 @@ impl Client {
         extra: &[(&str, &str)],
     ) -> Reply {
         let mut req = Request::builder().method(method).uri(path);
+        req = req.extension(ConnectInfo(self.peer));
         if let Some(c) = &self.cookie {
             req = req.header(header::COOKIE, format!("{COOKIE}={c}"));
         }
@@ -107,6 +120,7 @@ impl Client {
     /// Send a GET and hand back the live response, for streams.
     pub async fn open(&self, path: &str, extra: &[(&str, &str)]) -> axum::response::Response {
         let mut req = Request::builder().uri(path);
+        req = req.extension(ConnectInfo(self.peer));
         if let Some(c) = &self.cookie {
             req = req.header(header::COOKIE, format!("{COOKIE}={c}"));
         }
