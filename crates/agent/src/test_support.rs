@@ -32,6 +32,8 @@ pub fn temp_db(name: &str) -> Db {
 pub enum Step {
     Text(&'static str),
     Wait(Duration),
+    /// Wait until the test calls `notify_one` on it.
+    Gate(Arc<tokio::sync::Notify>),
     /// Never send anything more, never close.
     Hang,
     Usage(u64, u64),
@@ -80,6 +82,10 @@ impl Gateway for Fake {
                         Step::Text(t) => Event::TextDelta { text: t.into() },
                         Step::Wait(d) => {
                             tokio::time::sleep(d).await;
+                            continue;
+                        }
+                        Step::Gate(n) => {
+                            n.notified().await;
                             continue;
                         }
                         Step::Hang => {

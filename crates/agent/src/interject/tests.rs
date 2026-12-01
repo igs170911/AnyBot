@@ -145,3 +145,98 @@ async fn duplicate_client_id_once() {
     assert_eq!(k.iter().filter(|k| *k == "chat.user").count(), 1);
     assert_eq!(k.iter().filter(|k| *k == "turn.started").count(), 1);
 }
+
+#[tokio::test]
+async fn running_flag_matches_turn_events() {
+    let s = setup("running-flag", 1).await;
+    let gate = std::sync::Arc::new(tokio::sync::Notify::new());
+    s.fake.script(
+        1,
+        vec![Step::Text("好"), Step::Gate(gate.clone()), Step::Done],
+    );
+    let first = send(&s, "a", "一", SendMode::Queue).await;
+    assert!(!first.queued);
+    // Registered before send returned, so before any turn event can exist.
+    assert!(s.agent.is_running(s.thread));
+    wait_for(&s.db, s.thread, "turn.started", 1).await;
+    assert!(s.agent.is_running(s.thread));
+    // A second quick send queues behind the running turn.
+    let second = send(&s, "b", "二", SendMode::Queue).await;
+    assert!(second.queued);
+    assert_eq!(
+        kinds(&s.db, s.thread)
+            .await
+            .iter()
+            .filter(|k| *k == "turn.started")
+            .count(),
+        1
+    );
+    gate.notify_one();
+    // Whenever a page says idle, every turn in it has ended and the queued
+    // message has become its own turn.
+    let mut polls = 0u32;
+    loop {
+        let page = s.agent.messages(s.thread, None, 50).await.unwrap();
+        let running_bot = page.items.iter().any(|i| {
+            matches!(
+                i,
+                Item::Bot {
+                    status: crate::projection::Status::Running,
+                    ..
+                }
+            )
+        });
+        if !page.running {
+            assert!(
+                !running_bot,
+                "idle page with a running turn: {:?}",
+                page.items
+            );
+            if kinds(&s.db, s.thread)
+                .await
+                .iter()
+                .filter(|k| *k == "turn.ended")
+                .count()
+                == 2
+            {
+                break;
+            }
+        }
+        polls += 1;
+        assert!(polls < 200_000, "turns never ended");
+        if page.running && polls.is_multiple_of(50) {
+            gate.notify_one();
+        }
+        tokio::task::yield_now().await;
+    }
+    assert!(!s.agent.is_running(s.thread));
+}
+
+/// Many short turns polled from another thread: an idle page must never
+/// show a turn that is still running.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn idle_page_never_shows_a_running_turn() {
+    let s = setup("idle-page", 1).await;
+    s.fake.script(1, vec![Step::Done]);
+    for n in 0..60 {
+        let sent = send(&s, &format!("m{n}"), "嗨", SendMode::Queue).await;
+        assert!(!sent.queued);
+        for _ in 0..100_000 {
+            let page = s.agent.messages(s.thread, None, 50).await.unwrap();
+            let open = page.items.iter().any(|i| {
+                matches!(
+                    i,
+                    Item::Bot {
+                        status: crate::projection::Status::Running,
+                        ..
+                    }
+                )
+            });
+            if !page.running {
+                assert!(!open, "idle page with a running turn: {:?}", page.items);
+                break;
+            }
+        }
+        assert!(!s.agent.is_running(s.thread));
+    }
+}

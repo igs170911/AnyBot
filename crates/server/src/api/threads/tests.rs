@@ -75,9 +75,10 @@ async fn send_checks_input_and_a_bot_without_models_fails_the_turn() {
     assert_eq!(again.json["duplicate"], true);
     assert_eq!(again.json["seq"], r.json["seq"]);
     let mut page = Value::Null;
-    for _ in 0..200 {
+    for _ in 0..1000 {
         page = c.get(&url).await.json;
-        if page["running"] == false && page["items"].as_array().map(Vec::len) == Some(2) {
+        let items = page["items"].as_array().map_or(0, Vec::len);
+        if page["running"] == false && items == 2 && page["items"][1]["status"] != "running" {
             break;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;

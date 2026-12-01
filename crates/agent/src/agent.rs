@@ -169,6 +169,11 @@ impl Agent {
         limit: u32,
     ) -> Result<MessagesPage> {
         self.thread(thread_id).await?;
+        // Sampled before the events are read: a runner is unregistered only
+        // after its `turn.ended` is stored, so `running == false` here means
+        // the events read below are complete. Sampling it afterwards could
+        // pair a page that ends mid-turn with an already idle thread.
+        let running = self.is_running(thread_id);
         let db = self.db();
         let upto = db.thread_last_seq(thread_id).await?;
         let before = before.map_or(upto + 1, |b| b.min(upto + 1));
@@ -199,7 +204,7 @@ impl Agent {
         Ok(MessagesPage {
             items: project(&all),
             queue: queue_of(&inter),
-            running: self.is_running(thread_id),
+            running,
             has_more,
             next_before,
             last_seq: upto,
