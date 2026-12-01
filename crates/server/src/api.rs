@@ -2,6 +2,7 @@
 
 mod bots;
 mod events;
+mod groups;
 mod providers;
 mod search;
 mod settings;
@@ -21,6 +22,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(auth::routes())
         .merge(bots::routes())
         .merge(events::routes())
+        .merge(groups::routes())
         .merge(settings::routes())
         .merge(providers::routes())
         .merge(try_it::routes())

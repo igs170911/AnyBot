@@ -79,6 +79,15 @@ pub enum Error {
     /// A custom thread title is too long or has several lines.
     #[error("標題最多 40 個字，不能換行")]
     BadTitle,
+    /// A rail section name is empty or longer than 20 characters.
+    #[error("分區名稱要 1 到 20 個字")]
+    BadGroupName,
+    /// Another rail section already has this name.
+    #[error("已經有叫這個名字的分區")]
+    GroupNameTaken,
+    /// No such rail section.
+    #[error("找不到這個分區")]
+    NoSuchGroup(i64),
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,

@@ -174,6 +174,7 @@ pub async fn setup(name: &str, providers: usize) -> Setup {
             face: anybot_core::face_from_name("測試"),
             pinned: true,
             sort: None,
+            group_id: None,
         })
         .await
         .unwrap()

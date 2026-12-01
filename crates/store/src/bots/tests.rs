@@ -13,6 +13,7 @@ fn new_bot(name: &str) -> NewBot {
         face: face_from_name(name),
         pinned: true,
         sort: None,
+        group_id: None,
     }
 }
 

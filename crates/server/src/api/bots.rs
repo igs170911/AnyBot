@@ -34,7 +34,9 @@ fn not_found() -> ApiError {
 fn map_error(e: Error) -> ApiError {
     match e {
         Error::BotNameTaken(_) => ApiError::conflict(e.to_string()),
-        Error::TooManyModels | Error::NoSuchProvider(_) => ApiError::bad_request(e.to_string()),
+        Error::TooManyModels | Error::NoSuchProvider(_) | Error::NoSuchGroup(_) => {
+            ApiError::bad_request(e.to_string())
+        }
         other => other.into(),
     }
 }
@@ -48,6 +50,7 @@ fn view(b: &Bot) -> Value {
         "face": b.face.to_json(),
         "pinned": b.pinned,
         "sort": b.sort,
+        "group_id": b.group_id,
         "deleted": b.deleted_ms.is_some(),
     })
 }
@@ -151,6 +154,7 @@ async fn create(
             face,
             pinned: first,
             sort: None,
+            group_id: None,
         })
         .await
         .map_err(map_error)?;
@@ -178,6 +182,13 @@ struct UpdateBody {
     face: Option<Value>,
     pinned: Option<bool>,
     sort: Option<i64>,
+    /// Absent keeps the section, `null` takes the Bot out of it.
+    #[serde(default, deserialize_with = "present")]
+    group_id: Option<Option<i64>>,
+}
+
+fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<i64>>, D::Error> {
+    Option::<i64>::deserialize(d).map(Some)
 }
 
 /// Fields not in the body keep their stored value.
@@ -204,6 +215,7 @@ fn merged(old: &Bot, b: UpdateBody) -> Result<NewBot, ApiError> {
         face,
         pinned: b.pinned.unwrap_or(old.pinned),
         sort: Some(b.sort.unwrap_or(old.sort)),
+        group_id: b.group_id.unwrap_or(old.group_id),
     })
 }
 

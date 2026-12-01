@@ -33,6 +33,8 @@ pub struct Bot {
     pub created_ms: i64,
     /// When it was deleted, if it was.
     pub deleted_ms: Option<i64>,
+    /// The rail section it sits in, if any.
+    pub group_id: Option<i64>,
 }
 
 /// Editable fields of a Bot.
@@ -50,6 +52,8 @@ pub struct NewBot {
     pub pinned: bool,
     /// Order in lists; `None` puts a new Bot last.
     pub sort: Option<i64>,
+    /// The rail section it sits in; must exist.
+    pub group_id: Option<i64>,
 }
 
 /// One model a Bot may use; rank 0 is the main one, 1 to 3 are fallbacks.
@@ -65,8 +69,7 @@ pub struct BotModel {
     pub thinking: String,
 }
 
-const COLUMNS: &str =
-    "id, name, description, instructions, face_json, pinned, sort, created_ms, deleted_ms";
+const COLUMNS: &str = "id, name, description, instructions, face_json, pinned, sort, created_ms, deleted_ms, group_id";
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<Bot> {
     let face: String = r.get(4)?;
@@ -84,6 +87,7 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<Bot> {
         sort: r.get(6)?,
         created_ms: r.get(7)?,
         deleted_ms: r.get(8)?,
+        group_id: r.get(9)?,
     })
 }
 
@@ -95,6 +99,15 @@ fn load(conn: &Connection, id: i64) -> Result<Option<Bot>> {
             from_row,
         )
         .optional()?)
+}
+
+/// A Bot may only be put into a section that exists.
+fn check_group(conn: &Connection, group_id: Option<i64>) -> Result<()> {
+    let Some(g) = group_id else { return Ok(()) };
+    let found = conn
+        .query_row("SELECT 1 FROM bot_groups WHERE id = ?1", [g], |_| Ok(()))
+        .optional()?;
+    found.ok_or(Error::NoSuchGroup(g))
 }
 
 fn name_taken(conn: &Connection, name: &str, except: i64) -> Result<bool> {
@@ -143,6 +156,7 @@ impl Db {
             if name_taken(conn, &b.name, 0)? {
                 return Err(Error::BotNameTaken(b.name));
             }
+            check_group(conn, b.group_id)?;
             let sort = match b.sort {
                 Some(s) => s,
                 None => conn.query_row("SELECT COALESCE(MAX(sort) + 1, 0) FROM bots", [], |r| {
@@ -150,8 +164,8 @@ impl Db {
                 })?,
             };
             conn.execute(
-                "INSERT INTO bots (name, description, instructions, face_json, pinned, sort, created_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO bots (name, description, instructions, face_json, pinned, sort, created_ms, group_id)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![
                     b.name,
                     b.description,
@@ -159,7 +173,8 @@ impl Db {
                     b.face.to_json().to_string(),
                     b.pinned,
                     sort,
-                    now_ms()
+                    now_ms(),
+                    b.group_id
                 ],
             )?;
             let id = conn.last_insert_rowid();
@@ -178,9 +193,10 @@ impl Db {
             if old.deleted_ms.is_none() && name_taken(conn, &b.name, id)? {
                 return Err(Error::BotNameTaken(b.name));
             }
+            check_group(conn, b.group_id)?;
             conn.execute(
                 "UPDATE bots SET name = ?1, description = ?2, instructions = ?3, face_json = ?4,
-                   pinned = ?5, sort = ?6 WHERE id = ?7",
+                   pinned = ?5, sort = ?6, group_id = ?7 WHERE id = ?8",
                 params![
                     b.name,
                     b.description,
@@ -188,6 +204,7 @@ impl Db {
                     b.face.to_json().to_string(),
                     b.pinned,
                     b.sort.unwrap_or(old.sort),
+                    b.group_id,
                     id
                 ],
             )?;
@@ -323,5 +340,6 @@ fn changed_fields(old: &Bot, new: &NewBot) -> Vec<&'static str> {
     note(old.face != new.face, "face");
     note(old.pinned != new.pinned, "pinned");
     note(new.sort.is_some_and(|s| s != old.sort), "sort");
+    note(old.group_id != new.group_id, "group");
     v
 }

@@ -87,6 +87,7 @@ async fn bot_settings_by_bot_and_default() {
             face: anybot_core::face_from_name("Ann"),
             pinned: true,
             sort: None,
+            group_id: None,
         })
         .await
         .unwrap();

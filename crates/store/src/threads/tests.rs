@@ -11,6 +11,7 @@ async fn bot(db: &Db, name: &str) -> i64 {
         face: anybot_core::face_from_name(name),
         pinned: true,
         sort: None,
+        group_id: None,
     })
     .await
     .unwrap()
