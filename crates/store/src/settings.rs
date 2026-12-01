@@ -6,8 +6,12 @@ use anybot_core::{Scope, SettingDef, SettingError};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
-use crate::Db;
 use crate::error::{Error, Result};
+use crate::events::insert_in;
+use crate::{Db, NewEvent};
+
+/// Event kind logged for every settings change.
+pub const CHANGED: &str = "setting.changed";
 
 /// Whose value a write or reset is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -151,11 +155,97 @@ impl Db {
         .await
     }
 
-    /// Validate and store a value. Nothing is written if it is refused.
-    pub async fn set_setting(&self, key: &str, target: Target, value: Value) -> Result<()> {
+    /// Validate and store a value, logging a `setting.changed` event in the
+    /// same transaction. Nothing is written if it is refused. Returns the
+    /// seq of the event.
+    pub async fn set_setting(
+        &self,
+        key: &str,
+        target: Target,
+        value: Value,
+        actor: &str,
+    ) -> Result<u64> {
         check_write(key, &target, Some(&value))?;
-        let key = key.to_owned();
-        self.write(move |conn| upsert_row(conn, &key, &target, &value))
-            .await
+        let seq = self.change(key, target, Some(value), actor).await?;
+        seq.ok_or(Error::WriterGone)
+    }
+
+    /// Remove a stored value so the next layer shows through. Returns the
+    /// event seq, or `None` if there was nothing to remove.
+    pub async fn reset_setting(
+        &self,
+        key: &str,
+        target: Target,
+        actor: &str,
+    ) -> Result<Option<u64>> {
+        check_write(key, &target, None)?;
+        self.change(key, target, None, actor).await
+    }
+
+    /// Put back the value a logged change replaced. This is itself logged.
+    pub async fn revert_setting(&self, seq: u64, actor: &str) -> Result<Option<u64>> {
+        let found = self.read_since(seq.saturating_sub(1), 1).await?;
+        let ev = found
+            .into_iter()
+            .find(|e| e.seq == seq && e.data.kind == CHANGED)
+            .ok_or(Error::NoSuchChange(seq))?;
+        let body: Value = serde_json::from_str(&ev.data.body)?;
+        let text = |k: &str| body.get(k).and_then(Value::as_str).map(str::to_owned);
+        let (key, scope) = (text("key").ok_or(Error::NoSuchChange(seq))?, text("scope"));
+        let owner = text("owner").unwrap_or_default();
+        let target = match scope.as_deref() {
+            Some("system") => Target::System,
+            Some("default") => Target::Default,
+            Some("bot") => Target::Bot(owner.parse().map_err(|_| Error::NoSuchChange(seq))?),
+            Some("device") => Target::Device(owner),
+            _ => return Err(Error::NoSuchChange(seq)),
+        };
+        match body.get("before").filter(|v| !v.is_null()) {
+            Some(v) => self
+                .set_setting(&key, target, v.clone(), actor)
+                .await
+                .map(Some),
+            None => self.reset_setting(&key, target, actor).await,
+        }
+    }
+
+    async fn change(
+        &self,
+        key: &str,
+        target: Target,
+        after: Option<Value>,
+        actor: &str,
+    ) -> Result<Option<u64>> {
+        let (key, actor) = (key.to_owned(), actor.to_owned());
+        let notify = self.inner.notify.clone();
+        self.write(move |conn| {
+            let tx = conn.transaction()?;
+            let before = read_row(&tx, &key, &target)?;
+            match &after {
+                Some(v) => upsert_row(&tx, &key, &target, v)?,
+                None if before.is_none() => return Ok(None),
+                None => {
+                    let (scope, owner) = target.parts();
+                    tx.execute(
+                        "DELETE FROM settings WHERE scope = ?1 AND owner = ?2 AND key = ?3",
+                        params![scope, owner, key],
+                    )?;
+                }
+            }
+            let (scope, owner) = target.parts();
+            let body = serde_json::json!({
+                "key": key, "scope": scope, "owner": owner,
+                "before": before, "after": after,
+            });
+            let mut event = NewEvent::new(CHANGED, actor, body.to_string());
+            if let Target::Bot(id) = &target {
+                event.bot_id = Some(*id);
+            }
+            let (seq, _) = insert_in(&tx, &event)?;
+            tx.commit()?;
+            let _ = notify.send(seq);
+            Ok(Some(seq))
+        })
+        .await
     }
 }

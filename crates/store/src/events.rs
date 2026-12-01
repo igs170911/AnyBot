@@ -2,7 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, OptionalExtension, Row, params};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
 use crate::Db;
 use crate::error::Result;
@@ -70,6 +70,13 @@ fn now_ms() -> i64 {
 /// Returns the seq and whether a new row was written.
 fn insert(conn: &mut Connection, e: &NewEvent) -> Result<(u64, bool)> {
     let tx = conn.transaction()?;
+    let out = insert_in(&tx, e)?;
+    tx.commit()?;
+    Ok(out)
+}
+
+/// Insert inside a transaction the caller commits.
+pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool)> {
     if let Some(cid) = &e.client_id {
         let found: Option<i64> = tx
             .query_row("SELECT seq FROM events WHERE client_id = ?1", [cid], |r| {
@@ -96,9 +103,7 @@ fn insert(conn: &mut Connection, e: &NewEvent) -> Result<(u64, bool)> {
             e.client_id
         ],
     )?;
-    let seq = tx.last_insert_rowid();
-    tx.commit()?;
-    Ok((u64::try_from(seq).unwrap_or(0), true))
+    Ok((u64::try_from(tx.last_insert_rowid()).unwrap_or(0), true))
 }
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<Event> {

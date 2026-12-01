@@ -264,14 +264,16 @@ mod settings {
             db.get_setting(k, bot(1)).await.unwrap(),
             (json!(8000), Source::Builtin)
         );
-        db.set_setting(k, Target::Default, json!(500))
+        db.set_setting(k, Target::Default, json!(500), "t")
             .await
             .unwrap();
         assert_eq!(
             db.get_setting(k, bot(1)).await.unwrap(),
             (json!(500), Source::Default)
         );
-        db.set_setting(k, Target::Bot(1), json!(20)).await.unwrap();
+        db.set_setting(k, Target::Bot(1), json!(20), "t")
+            .await
+            .unwrap();
         assert_eq!(
             db.get_setting(k, bot(1)).await.unwrap(),
             (json!(20), Source::Bot)
@@ -285,14 +287,14 @@ mod settings {
             device: Some("d1".into()),
         };
         let t = "appearance.theme";
-        db.set_setting(t, Target::System, json!("dark"))
+        db.set_setting(t, Target::System, json!("dark"), "t")
             .await
             .unwrap();
         assert_eq!(
             db.get_setting(t, dev.clone()).await.unwrap(),
             (json!("dark"), Source::System)
         );
-        db.set_setting(t, Target::Device("d1".into()), json!("light"))
+        db.set_setting(t, Target::Device("d1".into()), json!("light"), "t")
             .await
             .unwrap();
         assert_eq!(
@@ -305,12 +307,12 @@ mod settings {
     async fn out_of_range_is_refused() {
         let db = Db::open(&temp_dir("set-refuse")).unwrap();
         let err = db
-            .set_setting("server.port", Target::System, json!(80))
+            .set_setting("server.port", Target::System, json!(80), "t")
             .await
             .unwrap_err();
         assert_eq!(err.to_string(), "超出範圍：1024～65535");
         let bad_target = db
-            .set_setting("server.port", Target::Bot(1), json!(8080))
+            .set_setting("server.port", Target::Bot(1), json!(8080), "t")
             .await;
         assert!(matches!(bad_target, Err(Error::BadTarget(_))));
         let got = db
@@ -323,5 +325,70 @@ mod settings {
             .query_row("SELECT count(*) FROM settings", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 0);
+    }
+}
+
+mod settings_log {
+    use super::temp_dir;
+    use crate::{Db, Source, Target, ViewCtx};
+    use serde_json::{Value, json};
+
+    #[tokio::test]
+    async fn change_is_logged_and_revertible() {
+        let db = Db::open(&temp_dir("set-log")).unwrap();
+        let k = "bot.max_steps";
+        let first = db
+            .set_setting(k, Target::Bot(7), json!(30), "alice")
+            .await
+            .unwrap();
+        let second = db
+            .set_setting(k, Target::Bot(7), json!(40), "bob")
+            .await
+            .unwrap();
+        let events = db.read_since(0, 10).await.unwrap();
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[1].data.kind, "setting.changed");
+        assert_eq!(events[1].data.actor, "bob");
+        let body: Value = serde_json::from_str(&events[1].data.body).unwrap();
+        assert_eq!(body["before"], json!(30));
+        assert_eq!(body["after"], json!(40));
+        assert_eq!(body["scope"], json!("bot"));
+        assert_eq!(body["owner"], json!("7"));
+        let ctx = ViewCtx {
+            bot: Some(7),
+            device: None,
+        };
+        db.revert_setting(second, "carol").await.unwrap();
+        assert_eq!(
+            db.get_setting(k, ctx.clone()).await.unwrap(),
+            (json!(30), Source::Bot)
+        );
+        // Reverting the first change (before = null) removes the row again.
+        db.revert_setting(first, "carol").await.unwrap();
+        assert_eq!(
+            db.get_setting(k, ctx.clone()).await.unwrap(),
+            (json!(8000), Source::Builtin)
+        );
+        // Reset of a missing row logs nothing; reset of a present row does.
+        assert_eq!(
+            db.reset_setting(k, Target::Bot(7), "x").await.unwrap(),
+            None
+        );
+        db.set_setting(k, Target::Bot(7), json!(5), "x")
+            .await
+            .unwrap();
+        assert!(
+            db.reset_setting(k, Target::Bot(7), "x")
+                .await
+                .unwrap()
+                .is_some()
+        );
+        let last = db.read_since(0, 100).await.unwrap().pop().unwrap();
+        let body: Value = serde_json::from_str(&last.data.body).unwrap();
+        assert_eq!(
+            (body["before"].clone(), body["after"].clone()),
+            (json!(5), Value::Null)
+        );
+        assert!(db.revert_setting(9999, "x").await.is_err());
     }
 }
