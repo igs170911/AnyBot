@@ -1,0 +1,191 @@
+//! Requests and the unified stream events.
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::error::ErrorKind;
+
+/// Who wrote a message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Role {
+    /// Instructions to the model.
+    System,
+    /// The person.
+    User,
+    /// The model.
+    Assistant,
+}
+
+/// One piece of a message.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Part {
+    /// Plain text. Images will be added here later.
+    Text(String),
+}
+
+/// One message of the conversation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Message {
+    /// Who wrote it.
+    pub role: Role,
+    /// What it says.
+    pub content: Vec<Part>,
+}
+
+impl Message {
+    /// A message of one text part.
+    pub fn text(role: Role, text: impl Into<String>) -> Self {
+        Self {
+            role,
+            content: vec![Part::Text(text.into())],
+        }
+    }
+}
+
+/// A function the model may call.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tool {
+    /// Function name.
+    pub name: String,
+    /// What it does, for the model.
+    pub description: String,
+    /// JSON schema of the arguments.
+    pub parameters: Value,
+}
+
+/// How hard the model should think.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Thinking {
+    /// Leave it to the service.
+    #[default]
+    Auto,
+    /// As little as possible.
+    Fast,
+    /// A middle amount.
+    Balanced,
+    /// As much as it takes.
+    Deep,
+}
+
+/// A request to a model.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Request {
+    /// Model id as the service names it.
+    pub model: String,
+    /// The conversation so far.
+    pub messages: Vec<Message>,
+    /// Functions the model may call.
+    pub tools: Vec<Tool>,
+    /// Thinking level.
+    pub thinking: Thinking,
+    /// Upper bound for the answer length.
+    pub max_tokens: Option<u32>,
+}
+
+impl Request {
+    /// A request with one user message and defaults for the rest.
+    pub fn ask(model: impl Into<String>, text: impl Into<String>) -> Self {
+        Self {
+            model: model.into(),
+            messages: vec![Message::text(Role::User, text)],
+            tools: Vec::new(),
+            thinking: Thinking::Auto,
+            max_tokens: None,
+        }
+    }
+}
+
+/// Token counts of one call.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct Usage {
+    /// Tokens read.
+    pub input: u64,
+    /// Tokens written.
+    pub output: u64,
+    /// Input tokens served from cache.
+    pub cache_read: u64,
+    /// Input tokens stored into cache.
+    pub cache_write: u64,
+}
+
+/// Why the model stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DoneReason {
+    /// Finished its answer.
+    Stop,
+    /// Hit the length limit.
+    Length,
+    /// Wants tools run.
+    ToolCalls,
+    /// Anything else, or not said.
+    Other,
+}
+
+/// One thing that happens while a model answers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    /// A piece of the answer.
+    TextDelta {
+        /// The new text.
+        text: String,
+    },
+    /// A piece of the model's reasoning.
+    ThinkingDelta {
+        /// The new text.
+        text: String,
+    },
+    /// A complete tool call.
+    ToolCall {
+        /// Call id.
+        id: String,
+        /// Function name.
+        name: String,
+        /// Arguments as JSON text.
+        args_json: String,
+    },
+    /// Token counts.
+    Usage {
+        /// Tokens read.
+        input: u64,
+        /// Tokens written.
+        output: u64,
+        /// Input tokens served from cache.
+        cache_read: u64,
+        /// Input tokens stored into cache.
+        cache_write: u64,
+    },
+    /// The answer is complete.
+    Done {
+        /// Why it stopped.
+        reason: DoneReason,
+    },
+    /// The call failed.
+    Error {
+        /// What went wrong.
+        kind: ErrorKind,
+        /// Short message for the user.
+        message: String,
+    },
+}
+
+impl Event {
+    /// An error event.
+    pub fn error(e: crate::ProviderError) -> Self {
+        Self::Error {
+            kind: e.kind,
+            message: e.message,
+        }
+    }
+
+    /// Whether this event shows the model has started answering.
+    pub fn is_output(&self) -> bool {
+        matches!(
+            self,
+            Self::TextDelta { .. } | Self::ThinkingDelta { .. } | Self::ToolCall { .. }
+        )
+    }
+}

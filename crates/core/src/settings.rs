@@ -144,6 +144,42 @@ pub static SETTINGS: &[SettingDef] = &[
         },
     },
     SettingDef {
+        key: "provider.connect_timeout_s",
+        label: "連線等待（秒）",
+        help: "連上模型服務最多等幾秒。",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 600,
+            default: 15,
+        },
+    },
+    SettingDef {
+        key: "provider.first_token_timeout_s",
+        label: "等第一個字（秒）",
+        help: "送出問題後最多等幾秒，模型還沒開始回就放棄。",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 3600,
+            default: 120,
+        },
+    },
+    SettingDef {
+        key: "provider.idle_timeout_s",
+        label: "中途停頓（秒）",
+        help: "模型開始回答後，停頓超過幾秒就當作斷線。",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 3600,
+            default: 35,
+        },
+    },
+    SettingDef {
         key: "appearance.theme",
         label: "外觀",
         help: "淺色、深色，或跟著裝置。",
