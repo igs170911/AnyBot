@@ -193,3 +193,34 @@ async fn append_with_same_client_id_stores_once() {
     assert_eq!(got[0].data.thread_id, Some(7));
     assert_eq!(got[0].data.client_id.as_deref(), Some("c-1"));
 }
+
+#[tokio::test]
+async fn broadcast_happens_after_commit() {
+    let db = Db::open(&temp_dir("broadcast")).unwrap();
+    let mut rx = db.subscribe();
+    let writer = {
+        let db = db.clone();
+        tokio::spawn(async move {
+            for n in 0..50 {
+                db.append(ev(n)).await.unwrap();
+            }
+        })
+    };
+    for _ in 0..50 {
+        let seq = rx.recv().await.unwrap();
+        let got = db.read_since(seq - 1, 1).await.unwrap();
+        assert_eq!(
+            got.first().map(|e| e.seq),
+            Some(seq),
+            "seq {seq} not visible yet"
+        );
+    }
+    writer.await.unwrap();
+    // A de-duplicated append announces nothing.
+    let mut e = ev(99);
+    e.client_id = Some("same".into());
+    let seq = db.append(e.clone()).await.unwrap();
+    assert_eq!(rx.recv().await.unwrap(), seq);
+    db.append(e).await.unwrap();
+    assert!(rx.try_recv().is_err());
+}

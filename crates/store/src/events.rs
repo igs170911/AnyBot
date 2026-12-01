@@ -67,7 +67,8 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-fn insert(conn: &mut Connection, e: &NewEvent) -> Result<u64> {
+/// Returns the seq and whether a new row was written.
+fn insert(conn: &mut Connection, e: &NewEvent) -> Result<(u64, bool)> {
     let tx = conn.transaction()?;
     if let Some(cid) = &e.client_id {
         let found: Option<i64> = tx
@@ -76,7 +77,7 @@ fn insert(conn: &mut Connection, e: &NewEvent) -> Result<u64> {
             })
             .optional()?;
         if let Some(seq) = found {
-            return Ok(u64::try_from(seq).unwrap_or(0));
+            return Ok((u64::try_from(seq).unwrap_or(0), false));
         }
     }
     tx.execute(
@@ -97,7 +98,7 @@ fn insert(conn: &mut Connection, e: &NewEvent) -> Result<u64> {
     )?;
     let seq = tx.last_insert_rowid();
     tx.commit()?;
-    Ok(u64::try_from(seq).unwrap_or(0))
+    Ok((u64::try_from(seq).unwrap_or(0), true))
 }
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<Event> {
@@ -122,7 +123,22 @@ impl Db {
     /// Store an event and return its seq. A repeated `client_id` returns the
     /// seq of the event already stored.
     pub async fn append(&self, event: NewEvent) -> Result<u64> {
-        self.write(move |conn| insert(conn, &event)).await
+        let notify = self.inner.notify.clone();
+        self.write(move |conn| {
+            let (seq, inserted) = insert(conn, &event)?;
+            // The transaction is committed here, so readers can already see it.
+            if inserted {
+                let _ = notify.send(seq);
+            }
+            Ok(seq)
+        })
+        .await
+    }
+
+    /// Receive the seq of every event appended from now on. The seq is sent
+    /// only after the event is committed.
+    pub fn subscribe(&self) -> tokio::sync::broadcast::Receiver<u64> {
+        self.inner.notify.subscribe()
     }
 
     /// Events with `seq` greater than `seq`, ascending, at most `limit`.

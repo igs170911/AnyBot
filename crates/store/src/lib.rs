@@ -32,6 +32,7 @@ struct Inner {
     version: u32,
     writer: Writer,
     readers: Readers,
+    notify: tokio::sync::broadcast::Sender<u64>,
 }
 
 impl Db {
@@ -50,6 +51,7 @@ impl Db {
             inner: Arc::new(Inner {
                 writer: Writer::start(write_conn)?,
                 readers: Readers::new(path.clone()),
+                notify: tokio::sync::broadcast::channel(1024).0,
                 path,
                 version,
             }),
