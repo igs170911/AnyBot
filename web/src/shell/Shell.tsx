@@ -1,14 +1,21 @@
 import { Menu } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api";
 import { ManageShell } from "../manage/ManageShell";
 import { useRoute } from "../router";
+import { applyTheme, isThemeChoice } from "../theme/theme";
 import { Rail, VIEWS } from "./Rail";
 
-export function Shell({ onLoggedOut }: { onLoggedOut: () => void }) {
+export function Shell(_: { onLoggedOut: () => void }) {
   const route = useRoute();
   const [open, setOpen] = useState(false);
-  if (route.page === "manage")
-    return <ManageShell item={route.item} onLoggedOut={onLoggedOut} />;
+  useEffect(() => {
+    api
+      .getSetting("appearance.theme")
+      .then((r) => applyTheme(isThemeChoice(r.value) ? r.value : "system"))
+      .catch(() => {});
+  }, []);
+  if (route.page === "manage") return <ManageShell item={route.item} />;
   const title = VIEWS.find((v) => v.id === route.view)?.label ?? "";
   return (
     <div className="app">

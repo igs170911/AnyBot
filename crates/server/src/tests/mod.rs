@@ -4,6 +4,7 @@ mod auth;
 mod devices;
 mod events;
 mod guard;
+mod settings;
 mod static_files;
 
 use std::net::SocketAddr;
