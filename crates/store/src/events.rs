@@ -1,0 +1,140 @@
+//! The event table: append and read back.
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::Db;
+use crate::error::Result;
+
+/// Format version written into `v` for new events.
+pub const EVENT_FORMAT: u32 = 1;
+
+/// An event about to be stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewEvent {
+    /// Bot the event belongs to, if any.
+    pub bot_id: Option<i64>,
+    /// Thread the event belongs to, if any.
+    pub thread_id: Option<i64>,
+    /// Turn within the thread, if any.
+    pub turn_id: Option<i64>,
+    /// Step within the turn, if any.
+    pub step: Option<i64>,
+    /// What happened, e.g. `message`.
+    pub kind: String,
+    /// Who caused it, e.g. `user` or `bot`.
+    pub actor: String,
+    /// JSON text with the details.
+    pub body: String,
+    /// Format version of `body`.
+    pub v: u32,
+    /// Caller-chosen id; appending the same id twice stores one event.
+    pub client_id: Option<String>,
+}
+
+impl NewEvent {
+    /// An event with only the required fields.
+    pub fn new(kind: impl Into<String>, actor: impl Into<String>, body: impl Into<String>) -> Self {
+        Self {
+            bot_id: None,
+            thread_id: None,
+            turn_id: None,
+            step: None,
+            kind: kind.into(),
+            actor: actor.into(),
+            body: body.into(),
+            v: EVENT_FORMAT,
+            client_id: None,
+        }
+    }
+}
+
+/// A stored event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Event {
+    /// Position in the log, strictly increasing.
+    pub seq: u64,
+    /// Time of append, milliseconds since the Unix epoch.
+    pub at_ms: i64,
+    /// The stored fields.
+    pub data: NewEvent,
+}
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+fn insert(conn: &mut Connection, e: &NewEvent) -> Result<u64> {
+    let tx = conn.transaction()?;
+    if let Some(cid) = &e.client_id {
+        let found: Option<i64> = tx
+            .query_row("SELECT seq FROM events WHERE client_id = ?1", [cid], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        if let Some(seq) = found {
+            return Ok(u64::try_from(seq).unwrap_or(0));
+        }
+    }
+    tx.execute(
+        "INSERT INTO events (at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v, client_id)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        params![
+            now_ms(),
+            e.bot_id,
+            e.thread_id,
+            e.turn_id,
+            e.step,
+            e.kind,
+            e.actor,
+            e.body,
+            e.v,
+            e.client_id
+        ],
+    )?;
+    let seq = tx.last_insert_rowid();
+    tx.commit()?;
+    Ok(u64::try_from(seq).unwrap_or(0))
+}
+
+fn from_row(r: &Row<'_>) -> rusqlite::Result<Event> {
+    Ok(Event {
+        seq: r.get(0)?,
+        at_ms: r.get(1)?,
+        data: NewEvent {
+            bot_id: r.get(2)?,
+            thread_id: r.get(3)?,
+            turn_id: r.get(4)?,
+            step: r.get(5)?,
+            kind: r.get(6)?,
+            actor: r.get(7)?,
+            body: r.get(8)?,
+            v: r.get(9)?,
+            client_id: r.get(10)?,
+        },
+    })
+}
+
+impl Db {
+    /// Store an event and return its seq. A repeated `client_id` returns the
+    /// seq of the event already stored.
+    pub async fn append(&self, event: NewEvent) -> Result<u64> {
+        self.write(move |conn| insert(conn, &event)).await
+    }
+
+    /// Events with `seq` greater than `seq`, ascending, at most `limit`.
+    pub async fn read_since(&self, seq: u64, limit: u32) -> Result<Vec<Event>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT seq, at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v, client_id
+                 FROM events WHERE seq > ?1 ORDER BY seq LIMIT ?2",
+            )?;
+            let rows = stmt.query_map(params![seq, limit], from_row)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+}

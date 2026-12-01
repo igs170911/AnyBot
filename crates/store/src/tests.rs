@@ -145,3 +145,51 @@ async fn concurrent_writes_never_lock() {
     all.dedup();
     assert_eq!(all.len(), 1600, "seqs must be unique");
 }
+
+fn ev(n: usize) -> crate::NewEvent {
+    crate::NewEvent::new("message", "user", format!("{{\"n\":{n}}}"))
+}
+
+#[tokio::test]
+async fn events_are_ordered_by_seq() {
+    let db = Db::open(&temp_dir("ordered")).unwrap();
+    let mut seqs = Vec::new();
+    for n in 0..20 {
+        seqs.push(db.append(ev(n)).await.unwrap());
+    }
+    assert!(seqs.windows(2).all(|w| w[0] < w[1]));
+    let got = db.read_since(0, 100).await.unwrap();
+    assert_eq!(got.iter().map(|e| e.seq).collect::<Vec<_>>(), seqs);
+    assert_eq!(got[3].data.body, "{\"n\":3}");
+    assert_eq!(got[3].data.v, 1);
+    assert_eq!(db.read_since(0, 5).await.unwrap().len(), 5);
+}
+
+#[tokio::test]
+async fn read_since_returns_only_newer() {
+    let db = Db::open(&temp_dir("since")).unwrap();
+    let mut seqs = Vec::new();
+    for n in 0..5 {
+        seqs.push(db.append(ev(n)).await.unwrap());
+    }
+    let got = db.read_since(seqs[1], 100).await.unwrap();
+    assert_eq!(got.iter().map(|e| e.seq).collect::<Vec<_>>(), seqs[2..]);
+    assert!(db.read_since(seqs[4], 100).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn append_with_same_client_id_stores_once() {
+    let db = Db::open(&temp_dir("dedup")).unwrap();
+    let mut e = ev(1);
+    e.client_id = Some("c-1".into());
+    e.thread_id = Some(7);
+    let first = db.append(e.clone()).await.unwrap();
+    let again = db.append(e).await.unwrap();
+    assert_eq!(first, again);
+    let other = db.append(ev(2)).await.unwrap();
+    assert!(other > first);
+    let got = db.read_since(0, 100).await.unwrap();
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0].data.thread_id, Some(7));
+    assert_eq!(got[0].data.client_id.as_deref(), Some("c-1"));
+}

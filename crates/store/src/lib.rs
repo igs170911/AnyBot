@@ -1,6 +1,7 @@
 //! SQLite storage: one database file, forward-only migrations, an event table.
 
 mod error;
+mod events;
 mod migrate;
 
 #[cfg(test)]
@@ -14,6 +15,7 @@ use std::sync::Arc;
 use rusqlite::Connection;
 
 pub use error::{Error, Result};
+pub use events::{Event, NewEvent};
 pub use migrate::{MIGRATIONS, Migration};
 
 use writer::{Readers, Writer};
@@ -65,7 +67,7 @@ impl Db {
     }
 
     /// Run `f` on the single write connection, in order with all other writes.
-    pub async fn write<T, F>(&self, f: F) -> Result<T>
+    pub(crate) async fn write<T, F>(&self, f: F) -> Result<T>
     where
         T: Send + 'static,
         F: FnOnce(&mut Connection) -> Result<T> + Send + 'static,
@@ -74,7 +76,7 @@ impl Db {
     }
 
     /// Run `f` on a read-only connection.
-    pub async fn read<T, F>(&self, f: F) -> Result<T>
+    pub(crate) async fn read<T, F>(&self, f: F) -> Result<T>
     where
         T: Send + 'static,
         F: FnOnce(&Connection) -> Result<T> + Send + 'static,
