@@ -116,7 +116,6 @@ export function BotGroups(props: {
           >
             <GroupHead
               group={group}
-              count={inside.length}
               collapsed={folded}
               toggle={() => flip(key)}
               first={i === 0}

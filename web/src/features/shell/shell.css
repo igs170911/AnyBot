@@ -34,8 +34,6 @@
 
 .pinned-grid {
   list-style: none;
-  max-height: 360px;
-  overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
@@ -112,13 +110,29 @@
   }
 }
 
-.rail > .rail-groups {
-  flex: 1 1 0;
-  min-height: 96px;
-  overflow-y: auto;
+.rail-groups {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.rail {
+  overflow: hidden;
+  padding: 16px 0 0;
+}
+
+.rail > .rail-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 12px 12px;
+}
+
+.rail-scroll > * {
+  flex: none;
 }
 
 .bot-group {
@@ -251,24 +265,16 @@
   border-left: 2px solid var(--line);
 }
 
-.rail-bottom {
-  margin-top: auto;
-  padding-bottom: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .entries a.on {
   background: var(--paper);
   font-weight: 600;
 }
 
 .rail-foot {
+  padding: 8px 16px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 4px;
 }
 
 .me {

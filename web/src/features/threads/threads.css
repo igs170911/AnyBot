@@ -102,8 +102,6 @@
 
 .thread-list {
   list-style: none;
-  max-height: 34vh;
-  overflow-y: auto;
 }
 
 .thread-row {

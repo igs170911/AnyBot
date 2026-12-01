@@ -6,7 +6,6 @@ import { usePopover } from "./usePopover";
 /** The small title of a section: click folds it; the "..." menu manages it. */
 export function GroupHead({
   group,
-  count,
   collapsed,
   toggle,
   first,
@@ -14,7 +13,6 @@ export function GroupHead({
   changed,
 }: {
   group: Group;
-  count: number;
   collapsed: boolean;
   toggle: () => void;
   first: boolean;
@@ -92,7 +90,6 @@ export function GroupHead({
         >
           {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
           {group.name}
-          <span className="sub">{count}</span>
         </button>
       )}
       <button

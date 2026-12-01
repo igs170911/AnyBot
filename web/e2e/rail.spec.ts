@@ -106,10 +106,10 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
     expect(await order(page)).toEqual([
       "Bot",
       "雜務",
-      "工作2",
+      "工作",
       "程式",
       "客服",
-      "家1",
+      "家",
       "本機",
     ]);
     // the title bar has only the thread title and a menu
@@ -189,7 +189,7 @@ test("move_collapse_delete_and_other_tab", async ({ browser }) => {
     await page.getByRole("menuitem", { name: "上移" }).click();
     await expect
       .poll(() => order(page))
-      .toEqual(expect.arrayContaining(["家0", "事務2"]));
+      .toEqual(expect.arrayContaining(["家", "事務"]));
 
     // delete: the Bots come back to the "Bot" block
     await section(page, "事務").locator(".group-head").hover();

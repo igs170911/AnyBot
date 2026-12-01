@@ -1,6 +1,7 @@
 import { MoreHorizontal } from "lucide-react";
 import { BotFace } from "../../avatar/BotFace";
 import type { Bot, Group } from "../../lib/api";
+import { plainText } from "../../lib/plainText";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import { usePopover } from "./usePopover";
 
@@ -36,11 +37,11 @@ export function BotRow({
         aria-label={bot.name}
         aria-current={bot.id === current ? "page" : undefined}
       >
-        <BotFace face={bot.face} scale={2} />
+        <BotFace face={bot.face} scale={1.5} />
         <span className="bot-row-text">
           <span className="name">{bot.name}</span>
           {bot.last_line ? (
-            <span className="sub last-line">{bot.last_line}</span>
+            <span className="sub last-line">{plainText(bot.last_line)}</span>
           ) : null}
         </span>
       </a>

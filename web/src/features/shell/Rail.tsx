@@ -20,11 +20,13 @@ export const VIEWS: {
   id: string;
   label: string;
   Icon: ComponentType<{ size?: number }>;
+  /** Shown in the rail only once the feature exists; the routes stay. */
+  ready: boolean;
 }[] = [
-  { id: "memory", label: "記憶", Icon: Brain },
-  { id: "outputs", label: "產出", Icon: FileOutput },
-  { id: "automation", label: "自動化", Icon: Workflow },
-  { id: "activity", label: "活動", Icon: Activity },
+  { id: "memory", label: "記憶", Icon: Brain, ready: false },
+  { id: "outputs", label: "產出", Icon: FileOutput, ready: false },
+  { id: "automation", label: "自動化", Icon: Workflow, ready: false },
+  { id: "activity", label: "活動", Icon: Activity, ready: false },
 ];
 
 function AddMenu({ newGroup }: { newGroup: NewGroup }) {
@@ -94,37 +96,37 @@ export function Rail(props: {
         />
       )}
       <nav className={`rail${open ? " open" : ""}`} aria-label="側邊欄">
-        <div className="rail-tools">
-          {props.search}
-          <AddMenu newGroup={newGroup} />
-        </div>
-        {bots.length === 0 ? (
-          <p className="sub rail-empty">還沒有 Bot</p>
-        ) : (
-          <ul className="pinned-grid">
-            {pinned.map((b) => (
-              <PinnedCell
-                key={b.id}
-                bot={b}
-                groups={groups}
-                changed={changed}
-                newGroup={newGroup}
-                current={current}
-              />
-            ))}
-          </ul>
-        )}
-        {props.threads}
-        <BotGroups
-          bots={bots}
-          groups={groups}
-          current={current}
-          changed={changed}
-          newGroup={newGroup}
-        />
-        <div className="rail-bottom">
+        <div className="rail-scroll">
+          <div className="rail-tools">
+            {props.search}
+            <AddMenu newGroup={newGroup} />
+          </div>
+          {bots.length === 0 ? (
+            <p className="sub rail-empty">還沒有 Bot</p>
+          ) : (
+            <ul className="pinned-grid">
+              {pinned.map((b) => (
+                <PinnedCell
+                  key={b.id}
+                  bot={b}
+                  groups={groups}
+                  changed={changed}
+                  newGroup={newGroup}
+                  current={current}
+                />
+              ))}
+            </ul>
+          )}
+          {props.threads}
+          <BotGroups
+            bots={bots}
+            groups={groups}
+            current={current}
+            changed={changed}
+            newGroup={newGroup}
+          />
           <ul className="entries">
-            {VIEWS.map(({ id, label, Icon }) => (
+            {VIEWS.filter((v) => v.ready).map(({ id, label, Icon }) => (
               <li key={id}>
                 <a
                   href={`#/${id}`}
@@ -137,25 +139,25 @@ export function Rail(props: {
               </li>
             ))}
           </ul>
-          <div className="rail-foot">
-            <span className="me">
-              <i className="me-dot" aria-hidden="true">
-                你
-              </i>
+        </div>
+        <div className="rail-foot">
+          <span className="me">
+            <i className="me-dot" aria-hidden="true">
               你
-            </span>
-            <button
-              type="button"
-              className="manage-link"
-              onClick={() => {
-                close();
-                go("#/manage/bot");
-              }}
-            >
-              <Settings size={18} />
-              管理
-            </button>
-          </div>
+            </i>
+            你
+          </span>
+          <button
+            type="button"
+            className="manage-link"
+            onClick={() => {
+              close();
+              go("#/manage/bot");
+            }}
+          >
+            <Settings size={18} />
+            管理
+          </button>
         </div>
       </nav>
       {naming ? (
