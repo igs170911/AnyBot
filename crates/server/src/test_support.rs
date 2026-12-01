@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use anybot_store::Db;
+use anybot_store::{Db, FileSource, Vault};
 use std::net::SocketAddr;
 
 use axum::Router;
@@ -29,6 +29,12 @@ pub fn temp_db(name: &str) -> Db {
     Db::open(&dir).unwrap()
 }
 
+/// A vault whose master key is a file next to the database (never the real keyring).
+pub fn vault_of(db: &Db) -> Vault {
+    let dir = db.path().parent().unwrap_or_else(|| Path::new("."));
+    Vault::new(std::sync::Arc::new(FileSource::new(dir)))
+}
+
 /// A fake browser: remembers the session cookie like a cookie jar.
 pub struct Client {
     app: Router,
@@ -47,7 +53,7 @@ pub struct Reply {
 impl Client {
     pub fn new(db: anybot_store::Db) -> Self {
         Self {
-            app: router(AppState::new(db.clone())),
+            app: router(AppState::new(db.clone(), vault_of(&db))),
             db,
             cookie: None,
             peer: SocketAddr::from(([192, 168, 1, 10], 5000)),

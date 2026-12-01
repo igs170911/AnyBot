@@ -15,7 +15,7 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 
-use super::providers::{client, not_found};
+use super::providers::{not_found, saved_client};
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -97,7 +97,7 @@ async fn try_it(
     let (out, stream) = mpsc::channel(16);
     let db = state.db().clone();
     let started = Instant::now();
-    let c = client(&state, &p.protocol, &p.base_url).await;
+    let c = saved_client(&state, &p).await;
     tokio::spawn(async move {
         let mut tally = Tally::default();
         match c {

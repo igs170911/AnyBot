@@ -77,7 +77,7 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
         );
         anybot_server::serve(
             listener,
-            anybot_server::AppState::new(db.clone()),
+            anybot_server::AppState::new(db.clone(), anybot_store::Vault::for_data_dir(dir)),
             stop_signal(),
         )
         .await

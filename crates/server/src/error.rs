@@ -51,7 +51,13 @@ impl ApiError {
 impl From<anybot_store::Error> for ApiError {
     fn from(e: anybot_store::Error) -> Self {
         eprintln!("資料庫錯誤：{e}");
-        Self::internal()
+        match e {
+            // These explain what the user must fix and never contain a secret.
+            anybot_store::Error::MasterKey(_) | anybot_store::Error::SecretUnreadable(_) => {
+                Self::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+            }
+            _ => Self::internal(),
+        }
     }
 }
 

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::future::Future;
 
 use anybot_provider::Backoff;
-use anybot_store::Db;
+use anybot_store::{Db, Vault};
 use tokio::sync::{broadcast, watch};
 
 use crate::auth::Lockouts;
@@ -14,6 +14,7 @@ use crate::auth::Lockouts;
 #[derive(Debug, Clone)]
 pub struct AppState {
     pub(crate) db: Db,
+    vault: Vault,
     lockout: Arc<Mutex<Lockouts>>,
     shutdown: watch::Sender<bool>,
     revoked: broadcast::Sender<String>,
@@ -21,10 +22,11 @@ pub struct AppState {
 }
 
 impl AppState {
-    /// State on top of an opened database.
-    pub fn new(db: Db) -> Self {
+    /// State on top of an opened database and the vault for its secrets.
+    pub fn new(db: Db, vault: Vault) -> Self {
         Self {
             db,
+            vault,
             lockout: Arc::new(Mutex::new(Lockouts::default())),
             shutdown: watch::channel(false).0,
             revoked: broadcast::channel(64).0,
@@ -47,6 +49,11 @@ impl AppState {
     /// The database.
     pub fn db(&self) -> &Db {
         &self.db
+    }
+
+    /// Sealed secrets (service keys).
+    pub fn vault(&self) -> &Vault {
+        &self.vault
     }
 
     /// The login lockout counter.

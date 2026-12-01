@@ -1,5 +1,7 @@
 //! Tests of the model-service API and the try-it stream.
 
+mod keys;
+
 use axum::Router;
 use axum::http::{Method, StatusCode, header};
 use axum::routing::{get, post};
@@ -42,7 +44,7 @@ async fn login(name: &str) -> Client {
     c
 }
 
-async fn put(c: &mut Client, id: i64, b: Value) -> crate::test_support::Reply {
+pub(super) async fn put(c: &mut Client, id: i64, b: Value) -> crate::test_support::Reply {
     let path = format!("/api/providers/{id}");
     c.send(Method::PUT, &path, Some(b), &[]).await
 }
@@ -126,7 +128,6 @@ async fn provider_input_is_checked() {
         body("x", "not a url"),
         body("x", "http://<host>:11434/v1"),
         json!({"name": "x", "protocol": "foo", "base_url": "http://a.b"}),
-        json!({"name": "x", "base_url": "http://a.b", "key": "sk-secret"}),
     ] {
         assert_eq!(
             c.post("/api/providers", bad).await.status,

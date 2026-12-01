@@ -25,7 +25,7 @@ use sse::Parser;
 const VERSION: &str = "2023-06-01";
 
 /// One Anthropic service. Cheap to clone.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Anthropic {
     base: String,
     key: Option<String>,
@@ -34,9 +34,18 @@ pub struct Anthropic {
     backoff: Backoff,
 }
 
+impl std::fmt::Debug for Anthropic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Anthropic")
+            .field("base", &self.base)
+            .field("key", &self.key.as_ref().map(|_| "已設定"))
+            .finish_non_exhaustive()
+    }
+}
+
 impl Anthropic {
     /// A client for `base_url` (e.g. `https://api.anthropic.com`; the
-    /// `/v1/...` paths are added here).
+    /// `/v1/...` paths are added here, a trailing `/v1` is dropped).
     pub fn new(
         base_url: &str,
         api_key: Option<String>,
@@ -48,7 +57,10 @@ impl Anthropic {
             .build()
             .map_err(|_| ProviderError::new(ErrorKind::Other))?;
         Ok(Self {
-            base: base_url.trim_end_matches('/').to_owned(),
+            base: base_url
+                .trim_end_matches('/')
+                .trim_end_matches("/v1")
+                .to_owned(),
             key: api_key,
             http,
             timeouts,

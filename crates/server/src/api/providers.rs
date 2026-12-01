@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use anybot_provider::{ErrorKind, Locality, OpenAi, ProviderError, Timeouts};
+use anybot_provider::{ErrorKind, Locality, ProviderError, Service, Timeouts};
 use anybot_store::{NewProvider, Provider, ViewCtx};
 use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
@@ -29,7 +29,18 @@ struct Body {
     #[serde(default = "openai")]
     protocol: String,
     base_url: String,
+    /// New key; empty or missing leaves the stored key alone.
     key: Option<String>,
+    /// Forget the stored key.
+    #[serde(default)]
+    clear_key: bool,
+}
+
+/// What a save does to the service's key.
+enum KeyChange {
+    Keep,
+    Set(String),
+    Clear,
 }
 
 fn openai() -> String {
@@ -41,6 +52,7 @@ struct AddressBody {
     base_url: String,
     #[serde(default = "openai")]
     protocol: String,
+    key: Option<String>,
 }
 
 fn view(p: &Provider) -> Value {
@@ -62,11 +74,16 @@ fn view(p: &Provider) -> Value {
     })
 }
 
-/// Check the fields of a request body; keys are not supported yet.
-fn checked(body: Body) -> Result<NewProvider, ApiError> {
-    if body.key.as_deref().is_some_and(|k| !k.is_empty()) {
-        return Err(ApiError::bad_request("目前只支援不需要金鑰的服務"));
-    }
+/// Check the fields of a request body.
+fn checked(body: Body) -> Result<(NewProvider, KeyChange), ApiError> {
+    let key = body.key.as_deref().map(str::trim).unwrap_or_default();
+    let change = if !key.is_empty() {
+        KeyChange::Set(key.to_owned())
+    } else if body.clear_key {
+        KeyChange::Clear
+    } else {
+        KeyChange::Keep
+    };
     let name = body.name.trim().to_owned();
     if name.is_empty() || name.chars().count() > 60 {
         return Err(ApiError::bad_request("名稱要 1 到 60 個字"));
@@ -76,11 +93,12 @@ fn checked(body: Body) -> Result<NewProvider, ApiError> {
     }
     let base_url = anybot_provider::normalize_base_url(&body.base_url)
         .ok_or_else(|| ApiError::bad_request("網址要是 http:// 或 https:// 開頭的完整網址"))?;
-    Ok(NewProvider {
+    let fields = NewProvider {
         name,
         protocol: body.protocol,
         base_url,
-    })
+    };
+    Ok((fields, change))
 }
 
 async fn list(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
@@ -94,7 +112,20 @@ async fn create(
     State(state): State<AppState>,
     Json(body): Json<Body>,
 ) -> Result<Json<Value>, ApiError> {
-    let p = state.db().add_provider(checked(body)?).await?;
+    let (fields, change) = checked(body)?;
+    let name = fields.name.clone();
+    let p = state.db().add_provider(fields).await?;
+    if let KeyChange::Set(key) = change
+        && let Err(e) = state
+            .vault()
+            .set_provider_key(state.db(), p.id, &name, &key)
+            .await
+    {
+        // Do not leave a service behind that the user thinks has a key.
+        state.db().delete_provider(p.id).await?;
+        return Err(e.into());
+    }
+    let p = state.db().get_provider(p.id).await?.ok_or_else(not_found)?;
     Ok(Json(view(&p)))
 }
 
@@ -103,8 +134,22 @@ async fn update(
     Path(id): Path<i64>,
     Json(body): Json<Body>,
 ) -> Result<Json<Value>, ApiError> {
-    if !state.db().update_provider(id, checked(body)?).await? {
+    let (fields, change) = checked(body)?;
+    let name = fields.name.clone();
+    if !state.db().update_provider(id, fields).await? {
         return Err(not_found());
+    }
+    match change {
+        KeyChange::Keep => {}
+        KeyChange::Clear => {
+            state.db().clear_provider_key(id).await?;
+        }
+        KeyChange::Set(key) => {
+            state
+                .vault()
+                .set_provider_key(state.db(), id, &name, &key)
+                .await?;
+        }
     }
     let p = state.db().get_provider(id).await?.ok_or_else(not_found)?;
     Ok(Json(view(&p)))
@@ -129,7 +174,7 @@ async fn templates() -> Json<Value> {
     let t = |name: &str, base_url: &str, protocol: &str| json!({ "name": name, "base_url": base_url, "protocol": protocol });
     Json(json!({ "templates": [
         t("OpenAI", "https://api.openai.com/v1", "openai"),
-        t("Claude", "https://api.anthropic.com/v1", "anthropic"),
+        t("Claude", "https://api.anthropic.com", "anthropic"),
         t("xAI", "https://api.x.ai/v1", "openai"),
         t("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "openai"),
         t("OpenRouter", "https://openrouter.ai/api/v1", "openai"),
@@ -157,22 +202,34 @@ pub async fn timeouts(state: &AppState) -> Result<Timeouts, ApiError> {
     }))
 }
 
-/// A client for the service at `base_url`, or the reason there is none.
+/// A client for the service at `base_url`, sending `key` (if any) to that
+/// address only.
 pub async fn client(
     state: &AppState,
     protocol: &str,
     base_url: &str,
-) -> Result<OpenAi, ProviderError> {
-    if protocol != "openai" {
-        return Err(ProviderError {
-            kind: ErrorKind::Unsupported,
-            message: "Claude 協定還沒支援".to_owned(),
-        });
-    }
+    key: Option<String>,
+) -> Result<Service, ProviderError> {
     let t = timeouts(state)
         .await
         .map_err(|_| ProviderError::new(ErrorKind::Other))?;
-    OpenAi::new(base_url, None, t, state.backoff())
+    Service::new(protocol, base_url, key, t, state.backoff())
+}
+
+/// A client for a saved service, with its key decrypted just for this call.
+pub async fn saved_client(state: &AppState, p: &Provider) -> Result<Service, ProviderError> {
+    let key = match p.key_secret_id {
+        Some(id) => state
+            .vault()
+            .reveal_for_request(state.db(), id)
+            .await
+            .map_err(|e| ProviderError {
+                kind: ErrorKind::AuthInvalid,
+                message: e.to_string(),
+            })?,
+        None => None,
+    };
+    client(state, &p.protocol, &p.base_url, key).await
 }
 
 fn outcome(r: Result<Vec<String>, ProviderError>) -> Value {
@@ -189,7 +246,14 @@ async fn test_address(
 ) -> Result<Json<Value>, ApiError> {
     let base = anybot_provider::normalize_base_url(&body.base_url)
         .ok_or_else(|| ApiError::bad_request("網址要是 http:// 或 https:// 開頭的完整網址"))?;
-    let result = match client(&state, &body.protocol, &base).await {
+    let result = match client(
+        &state,
+        &body.protocol,
+        &base,
+        body.key.filter(|k| !k.trim().is_empty()),
+    )
+    .await
+    {
         Ok(c) => c.list_models().await,
         Err(e) => Err(e),
     };
@@ -202,7 +266,7 @@ async fn test_saved(
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
     let p = state.db().get_provider(id).await?.ok_or_else(not_found)?;
-    let result = match client(&state, &p.protocol, &p.base_url).await {
+    let result = match saved_client(&state, &p).await {
         Ok(c) => c.list_models().await,
         Err(e) => Err(e),
     };

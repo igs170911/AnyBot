@@ -115,6 +115,17 @@ async fn provider_key_set_replace_clear() {
     );
     assert_eq!(vault.reveal_for_request(&db, again).await.unwrap(), None);
     assert!(!vault.set_provider_key(&db, 999, "x", "v").await.unwrap());
+    // deleting a service deletes its key too
+    vault
+        .set_provider_key(&db, p.id, "x", "three")
+        .await
+        .unwrap();
+    assert!(db.delete_provider(p.id).await.unwrap());
+    let left: i64 = db
+        .read(|c| Ok(c.query_row("SELECT COUNT(*) FROM secrets", [], |r| r.get(0))?))
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }
 
 #[cfg(unix)]

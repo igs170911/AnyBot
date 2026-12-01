@@ -21,7 +21,7 @@ use tokio::sync::Mutex;
 use crate::Db;
 use crate::error::{Error, Result};
 use crate::settings::now_ms;
-pub use key_source::{Key, KeySource, Standard};
+pub use key_source::{FileSource, Key, KeySource, Standard};
 
 const NONCE_LEN: usize = 12;
 
