@@ -1,0 +1,199 @@
+import type {
+  ChatItem,
+  MessagesPage,
+  QueuedMessage,
+  ServerEvent,
+} from "../../lib/api";
+
+/** What the chat view shows, kept up to date from the event stream. */
+export type ChatState = {
+  items: ChatItem[];
+  queue: QueuedMessage[];
+  running: boolean;
+  /** Events up to this seq are already included. */
+  lastSeq: number;
+  hasMore: boolean;
+  nextBefore: number | null;
+};
+
+export const emptyChat: ChatState = {
+  items: [],
+  queue: [],
+  running: false,
+  lastSeq: 0,
+  hasMore: false,
+  nextBefore: null,
+};
+
+export function fromPage(p: MessagesPage): ChatState {
+  return {
+    items: p.items,
+    queue: p.queue,
+    running: p.running,
+    lastSeq: p.last_seq,
+    hasMore: p.has_more,
+    nextBefore: p.next_before,
+  };
+}
+
+/** Put an older page in front of what is shown. */
+export function prepend(state: ChatState, p: MessagesPage): ChatState {
+  const have = new Set(state.items.map((i) => i.seq));
+  const older = p.items.filter((i) => !have.has(i.seq));
+  return {
+    ...state,
+    items: [...older, ...state.items],
+    hasMore: p.has_more,
+    nextBefore: p.next_before,
+  };
+}
+
+type Body = Record<string, unknown>;
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const num = (v: unknown) => (typeof v === "number" ? v : null);
+
+function mapTurn(
+  items: ChatItem[],
+  turn: number | null,
+  f: (b: Extract<ChatItem, { kind: "bot" }>) => ChatItem,
+): ChatItem[] {
+  return items.map((i) => (i.kind === "bot" && i.turn_id === turn ? f(i) : i));
+}
+
+function switchNote(b: Body): string {
+  const to = (b.to ?? {}) as Body;
+  return `${str(b.reason)}，改用 ${str(to.model)}`;
+}
+
+function turnEnded(
+  item: Extract<ChatItem, { kind: "bot" }>,
+  b: Body,
+): ChatItem {
+  const reason = str(b.reason);
+  const usage = (b.usage ?? {}) as Body;
+  const status =
+    reason === "failed" ? "failed" : reason === "stopped" ? "stopped" : "done";
+  return {
+    ...item,
+    status,
+    duration_ms: num(b.duration_ms),
+    input: num(usage.input),
+    output: num(usage.output),
+    model: str(b.model) || item.model,
+    error:
+      status === "failed"
+        ? { kind: str(b.error_kind) || null, message: str(b.message) }
+        : null,
+  };
+}
+
+/** Apply one live event of this thread; events already included are skipped. */
+export function applyEvent(state: ChatState, ev: ServerEvent): ChatState {
+  if (ev.seq <= state.lastSeq) return state;
+  const b = (ev.body ?? {}) as Body;
+  const next = { ...state, lastSeq: ev.seq };
+  switch (ev.kind) {
+    case "chat.user":
+      return {
+        ...next,
+        items: [
+          ...state.items,
+          { kind: "user", seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
+        ],
+      };
+    case "interject.queued":
+      return {
+        ...next,
+        queue: [
+          ...state.queue,
+          { seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
+        ],
+      };
+    case "interject.cancelled":
+    case "interject.promoted":
+      return {
+        ...next,
+        queue: state.queue.filter((q) => q.seq !== num(b.queue_seq)),
+      };
+    case "turn.started":
+      return {
+        ...next,
+        running: true,
+        items: [
+          ...state.items,
+          {
+            kind: "bot",
+            turn_id: ev.turn_id ?? 0,
+            seq: ev.seq,
+            at_ms: ev.at_ms,
+            text: "",
+            status: "running",
+            interrupted: false,
+            model: str(b.model) || null,
+            duration_ms: null,
+            input: null,
+            output: null,
+            error: null,
+            notes: [],
+          },
+        ],
+      };
+    case "text.delta":
+      return {
+        ...next,
+        items: mapTurn(state.items, ev.turn_id, (i) => ({
+          ...i,
+          text: i.text + str(b.text),
+        })),
+      };
+    case "text.done":
+      return {
+        ...next,
+        items: mapTurn(state.items, ev.turn_id, (i) => ({
+          ...i,
+          text: str(b.text),
+          interrupted: b.interrupted === true,
+        })),
+      };
+    case "model.switched":
+      return {
+        ...next,
+        items: mapTurn(state.items, ev.turn_id, (i) => ({
+          ...i,
+          model: str((b.to as Body | undefined)?.model) || i.model,
+          notes: [...i.notes, switchNote(b)],
+        })),
+      };
+    case "turn.ended":
+      return {
+        ...next,
+        running: false,
+        items: mapTurn(state.items, ev.turn_id, (i) => turnEnded(i, b)),
+      };
+    default:
+      return next;
+  }
+}
+
+export type FaceMood = "idle" | "think" | "type" | "done" | "fail";
+
+/** How the Bot's face looks above the input. */
+export function moodOf(state: ChatState): FaceMood {
+  const last = [...state.items].reverse().find((i) => i.kind === "bot");
+  if (last?.kind !== "bot") return "idle";
+  if (last.status === "running") return last.text === "" ? "think" : "type";
+  if (last.status === "done") return "done";
+  if (last.status === "failed") return "fail";
+  return "idle";
+}
+
+export function metaLine(i: Extract<ChatItem, { kind: "bot" }>): string {
+  const parts: string[] = [];
+  if (i.model) parts.push(i.model);
+  if (i.duration_ms !== null)
+    parts.push(`${(i.duration_ms / 1000).toFixed(1)} 秒`);
+  if (i.input !== null || i.output !== null)
+    parts.push(`${(i.input ?? 0) + (i.output ?? 0)} token`);
+  return parts.join(" · ");
+}

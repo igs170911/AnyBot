@@ -1,5 +1,6 @@
 import { PixelBot } from "./PixelBot";
 import { ACCESSORIES, type Accessory, SHAPES, type Shape } from "./pix";
+import type { State } from "./states";
 
 export type FaceData = {
   shape: string;
@@ -20,16 +21,19 @@ export function BotFace({
   face,
   scale = 4,
   title,
+  state,
 }: {
   face: FaceData;
   scale?: number;
   title?: string;
+  state?: State;
 }) {
   return (
     <PixelBot
       shape={asShape(face.shape)}
       accessory={asAccessory(face.accessory)}
       color={face.color}
+      state={state}
       scale={scale}
       title={title}
     />

@@ -48,6 +48,43 @@ export type ServerEvent = {
   actor: string;
   body: unknown;
   client_id: string | null;
+  thread_id: number | null;
+  turn_id: number | null;
+};
+
+export type TurnStatus = "running" | "done" | "stopped" | "failed";
+/** One entry of a conversation, as the server projects it from events. */
+export type ChatItem =
+  | { kind: "user"; seq: number; at_ms: number; text: string }
+  | {
+      kind: "bot";
+      turn_id: number;
+      seq: number;
+      at_ms: number;
+      text: string;
+      status: TurnStatus;
+      interrupted: boolean;
+      model: string | null;
+      duration_ms: number | null;
+      input: number | null;
+      output: number | null;
+      error: { kind: string | null; message: string } | null;
+      notes: string[];
+    };
+export type QueuedMessage = { seq: number; at_ms: number; text: string };
+export type MessagesPage = {
+  items: ChatItem[];
+  queue: QueuedMessage[];
+  running: boolean;
+  has_more: boolean;
+  next_before: number | null;
+  last_seq: number;
+};
+export type ChatThread = {
+  id: number;
+  bot_id: number;
+  title: string;
+  running: boolean;
 };
 
 export type Face = { shape: string; accessory: string | null; color: string };
@@ -218,6 +255,33 @@ export const api = {
       protocol,
       key,
     }),
+  thread: (botId: number) =>
+    request<ChatThread>("GET", `/bots/${botId}/thread`),
+  messages: (threadId: number, before?: number) =>
+    request<MessagesPage>(
+      "GET",
+      `/threads/${threadId}/messages${before === undefined ? "" : `?before=${before}`}`,
+    ),
+  sendMessage: (
+    threadId: number,
+    clientId: string,
+    text: string,
+    mode: "queue" | "now",
+  ) =>
+    request<{ seq: number; queued: boolean; duplicate: boolean }>(
+      "POST",
+      `/threads/${threadId}/messages`,
+      { client_id: clientId, text, mode },
+    ),
+  stopThread: (threadId: number) =>
+    request<{ stopped: boolean }>("POST", `/threads/${threadId}/stop`),
+  cancelQueued: (threadId: number, seq: number) =>
+    request<{ ok: boolean }>(
+      "POST",
+      `/threads/${threadId}/queue/${seq}/cancel`,
+    ),
+  promoteQueued: (threadId: number, seq: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${threadId}/queue/${seq}/now`),
   testEvent: (clientId: string, text: string) =>
     request<{ seq: number }>("POST", "/test-event", {
       client_id: clientId,

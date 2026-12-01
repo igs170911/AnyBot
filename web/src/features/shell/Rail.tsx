@@ -1,7 +1,7 @@
 import { Activity, Brain, FileOutput, Settings, Workflow } from "lucide-react";
-import { type ComponentType, useEffect, useState } from "react";
+import type { ComponentType } from "react";
 import { BotFace } from "../../avatar/BotFace";
-import { api, type Bot } from "../../lib/api";
+import type { Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 
 export const VIEWS: {
@@ -15,15 +15,8 @@ export const VIEWS: {
   { id: "activity", label: "活動", Icon: Activity },
 ];
 
-function PinnedBots() {
-  const [bots, setBots] = useState<Bot[] | null>(null);
-  useEffect(() => {
-    api
-      .bots()
-      .then(setBots)
-      .catch(() => setBots([]));
-  }, []);
-  const pinned = bots?.filter((b) => b.pinned) ?? [];
+function PinnedBots({ bots, current }: { bots: Bot[]; current?: number }) {
+  const pinned = bots.filter((b) => b.pinned);
   return (
     <div className="pinned">
       {pinned.length === 0 ? (
@@ -33,9 +26,10 @@ function PinnedBots() {
           {pinned.map((b) => (
             <li key={b.id}>
               <a
-                href={`#/manage/bot/${b.id}`}
+                href={`#/chat/${b.id}`}
                 title={b.name}
                 aria-label={b.name}
+                aria-current={b.id === current ? "page" : undefined}
               >
                 <BotFace face={b.face} scale={3} />
                 <span className="name">{b.name}</span>
@@ -50,10 +44,14 @@ function PinnedBots() {
 
 export function Rail({
   view,
+  bots,
+  current,
   open,
   close,
 }: {
   view: string;
+  bots: Bot[];
+  current?: number;
   open: boolean;
   close: () => void;
 }) {
@@ -68,7 +66,7 @@ export function Rail({
         />
       )}
       <nav className={`rail${open ? " open" : ""}`} aria-label="側邊欄">
-        <PinnedBots />
+        <PinnedBots bots={bots} current={current} />
         <ul className="entries">
           {VIEWS.map(({ id, label, Icon }) => (
             <li key={id}>

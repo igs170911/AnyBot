@@ -1,0 +1,134 @@
+.chat {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 16px 0;
+}
+
+.chat-col {
+  max-width: 740px;
+  margin: 0 auto;
+}
+
+.bubble {
+  width: fit-content;
+  max-width: 85%;
+  margin: 14px 0 14px auto;
+  padding: 10px 16px;
+  border-radius: 20px;
+  background: var(--raise);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reply {
+  margin: 14px 0 22px;
+}
+
+.reply .text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reply .note {
+  color: var(--amber);
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+
+.reply .meta {
+  margin-top: 6px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+
+.hello {
+  text-align: center;
+  margin: 40px 0;
+}
+
+.older {
+  display: block;
+  margin: 8px auto;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+
+.chat-foot {
+  padding: 4px 16px 14px;
+}
+
+.mood {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding-left: 4px;
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 8px 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--card);
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  padding: 7px 0;
+  max-height: 200px;
+  line-height: 1.5;
+}
+
+.round {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.round.dark {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.round:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.queued {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+
+.queued button {
+  color: var(--acc);
+  font-size: 12.5px;
+}

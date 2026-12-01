@@ -19,9 +19,18 @@ function set(next: Partial<EventsState>) {
   for (const l of listeners) l();
 }
 
+const taps = new Set<(e: ServerEvent) => void>();
+
+/** Call `fn` with every event that arrives from now on; returns the way to stop. */
+export function onServerEvent(fn: (e: ServerEvent) => void): () => void {
+  taps.add(fn);
+  return () => taps.delete(fn);
+}
+
 function onMessage(m: MessageEvent) {
   const ev = JSON.parse(String(m.data)) as ServerEvent;
   lastSeq = Math.max(lastSeq, ev.seq);
+  for (const t of taps) t(ev);
   if (state.latest.some((e) => e.seq === ev.seq)) return;
   set({ latest: [ev, ...state.latest].slice(0, KEEP) });
 }

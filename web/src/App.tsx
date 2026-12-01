@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthPage } from "./features/auth/AuthPage";
+import { ChatView } from "./features/chat/ChatView";
 import { ManageShell } from "./features/manage/ManageShell";
 import { Shell } from "./features/shell/Shell";
 import { type AuthState, api } from "./lib/api";
@@ -31,6 +32,7 @@ export function App() {
   return (
     <Shell
       onLoggedOut={refresh}
+      chat={(bot) => <ChatView key={bot.id} bot={bot} />}
       manage={(item, sub) => <ManageShell item={item} sub={sub} />}
     />
   );

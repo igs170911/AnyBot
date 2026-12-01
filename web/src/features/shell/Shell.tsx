@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from "react";
-import { api } from "../../lib/api";
+import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
 import { useRoute } from "../../lib/router";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
@@ -9,6 +9,7 @@ import { ReconnectBar } from "./ReconnectBar";
 export function Shell(props: {
   onLoggedOut: () => void;
   manage: (item: string, sub?: string) => ReactNode;
+  chat: (bot: Bot) => ReactNode;
 }) {
   const route = useRoute();
   useEffect(() => {
@@ -27,7 +28,7 @@ export function Shell(props: {
       {route.page === "manage" ? (
         props.manage(route.item, route.sub)
       ) : (
-        <ChatShell view={route.view} />
+        <ChatShell view={route.view} botId={route.bot} chat={props.chat} />
       )}
     </>
   );
