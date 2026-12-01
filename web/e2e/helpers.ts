@@ -62,12 +62,21 @@ const usage = `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 3, 
  * A fake OpenAI-compatible service. A question containing 慢 gets one piece,
  * then a pause of `pause` ms, then the rest; any other question gets a
  * two-piece answer. A question containing 排版 gets `rich` (Markdown) in two
- * pieces. With `fail` it always answers 401.
+ * pieces. With `fail` it always answers 401. With `say` every other question
+ * gets exactly that text (a group member can then name another with @), after
+ * `delay` ms. `models` lists the model name of each request, in order.
  */
 export async function fakeService(
-  opts: { pause?: number; fail?: boolean; rich?: string } = {},
+  opts: {
+    pause?: number;
+    fail?: boolean;
+    rich?: string;
+    say?: string;
+    delay?: number;
+  } = {},
 ) {
   const asked: string[] = [];
+  const models: string[] = [];
   const server = createServer((req, res) => {
     if (req.url === "/v1/models") {
       res.setHeader("Content-Type", "application/json");
@@ -86,6 +95,7 @@ export async function fakeService(
         return;
       }
       const body = JSON.parse(raw) as {
+        model?: string;
         max_tokens?: number;
         messages: { role: string; content: unknown }[];
       };
@@ -99,7 +109,18 @@ export async function fakeService(
       const last = body.messages.filter((m) => m.role === "user").at(-1);
       const text = JSON.stringify(last?.content ?? "");
       asked.push(text);
+      models.push(body.model ?? "");
       res.setHeader("Content-Type", "text/event-stream");
+      const say = opts.say;
+      if (say !== undefined && !text.includes("慢")) {
+        const timer = setTimeout(() => {
+          res.write(chunk(say));
+          res.write(usage);
+          res.end("data: [DONE]\n\n");
+        }, opts.delay ?? 300);
+        res.on("close", () => clearTimeout(timer));
+        return;
+      }
       if (opts.rich && text.includes("排版")) {
         const half = Math.floor(opts.rich.length / 2);
         res.write(chunk(opts.rich.slice(0, half)));
@@ -126,6 +147,7 @@ export async function fakeService(
   return {
     url: `http://127.0.0.1:${port}/v1`,
     asked,
+    models,
     stop: () => {
       server.closeAllConnections();
       return new Promise<void>((r) => server.close(() => r()));
@@ -140,6 +162,7 @@ export async function makeBot(
   context: BrowserContext,
   name: string,
   svcs: Fake[],
+  model = "m",
 ) {
   const ids: number[] = [];
   for (const [i, s] of svcs.entries()) {
@@ -152,7 +175,7 @@ export async function makeBot(
   const bot = (await b.json()) as { id: number };
   const ref = (provider_id: number) => ({
     provider_id,
-    model: "m",
+    model,
     thinking: "auto",
   });
   const m = await context.request.put(`/api/bots/${bot.id}/models`, {

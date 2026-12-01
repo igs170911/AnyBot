@@ -1,11 +1,13 @@
 import { useEffect, useRef } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { ChatFace } from "../../avatar/ChatFace";
 import { api, type Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 import { Composer } from "./Composer";
-import { itemFor, moodOf } from "./chatState";
+import { itemFor, moodOf, nowAnswering } from "./chatState";
 import { Messages } from "./Messages";
 import { useChat } from "./useChat";
+import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
 import "./chat.css";
 
@@ -33,8 +35,12 @@ export function ChatView({
   seq?: number;
 }) {
   const chat = useChat(bot.id, threadId);
+  const { everyone, members } = useMembers(bot);
+  const isGroup = bot.kind === "group";
   const { state } = chat;
   const mood = useMood(moodOf(state));
+  const answering = nowAnswering(state);
+  const speaker = members.find((m) => m.id === answering?.speaker);
   const following = useRef(true);
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);
@@ -106,6 +112,7 @@ export function ChatView({
               <div className="inherited">
                 <Messages
                   items={state.inherited}
+                  members={members}
                   pending={[]}
                   onRetry={() => {}}
                 />
@@ -123,6 +130,7 @@ export function ChatView({
           ) : null}
           <Messages
             items={state.items}
+            members={members}
             pending={state.pending}
             onRetry={(id) => chat.retry(id)}
             onFork={fork}
@@ -137,12 +145,24 @@ export function ChatView({
       <div className="chat-foot">
         <div className="chat-col">
           <div className="mood" aria-live="polite">
-            <BotFace
-              face={bot.face}
-              scale={3}
-              state={mood === "idle" ? undefined : mood}
-            />
-            <b>{MOOD_LABEL[mood]}</b>
+            {isGroup && !speaker ? (
+              <ChatFace bot={bot} bots={everyone} scale={3} />
+            ) : (
+              <BotFace
+                face={(speaker ?? bot).face}
+                scale={3}
+                state={mood === "idle" ? undefined : mood}
+              />
+            )}
+            <b>
+              {speaker
+                ? `${speaker.name} 正在回答${
+                    answering?.nth != null && answering.total != null
+                      ? `（${answering.nth}/${answering.total}）`
+                      : ""
+                  }`
+                : MOOD_LABEL[mood]}
+            </b>
           </div>
           {state.queued ? (
             <p className="sub waiting-note">排隊中，前面的對話結束就輪到這個</p>
@@ -150,6 +170,7 @@ export function ChatView({
           {chat.error ? <p className="error">{chat.error}</p> : null}
           <Composer
             botName={bot.name}
+            group={isGroup ? { chat: bot, members } : undefined}
             running={state.running || state.queued}
             disabled={!chat.ready}
             onSend={(t, m) => chat.send(t, m)}

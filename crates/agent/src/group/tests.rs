@@ -139,6 +139,19 @@ async fn without_a_mention_every_member_answers_in_order() {
     wait_for(&c.db, c.thread, "turn.ended", 3).await;
     c.wait_idle().await;
     assert_eq!(c.speakers().await, ["甲", "乙", "丙"]);
+    let page = c.agent.messages(c.thread, None, 100).await.unwrap();
+    let places: Vec<_> = page
+        .items
+        .iter()
+        .filter_map(|i| match i {
+            Item::Bot { nth, total, .. } => Some((*nth, *total)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        places,
+        [(Some(1), Some(3)), (Some(2), Some(3)), (Some(3), Some(3))]
+    );
     // the second member's prompt carries the first one's answer
     let calls = c.fake.calls();
     let second = &calls.iter().find(|(p, _)| *p == 2).unwrap().1;

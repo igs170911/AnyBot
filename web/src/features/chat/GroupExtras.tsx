@@ -1,0 +1,69 @@
+import { Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { Bot } from "../../lib/api";
+
+/** The composer's ＋: its first line names the members and opens the group's settings. */
+export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+  return (
+    <span ref={box} className="composer-plus">
+      <button
+        type="button"
+        className="round"
+        aria-label="更多"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Plus size={18} />
+      </button>
+      {open ? (
+        <span className="composer-pop" role="menu">
+          <a role="menuitem" href={`#/manage/bot/${chat.id}`}>
+            成員：{members.map((m) => m.name).join("、")}
+          </a>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** The members matching what follows the `@`, to pick with the arrow keys. */
+export function MentionList({
+  matches,
+  active,
+  pick,
+}: {
+  matches: Bot[];
+  active: number;
+  pick: (b: Bot) => void;
+}) {
+  return (
+    <ul className="mention-list" aria-label="成員">
+      {matches.map((m, i) => (
+        <li key={m.id}>
+          <button
+            type="button"
+            className={i === active ? "on" : ""}
+            tabIndex={-1}
+            aria-current={i === active}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              pick(m);
+            }}
+          >
+            {m.name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

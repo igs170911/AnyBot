@@ -79,6 +79,10 @@ pub enum Item {
         notes: Vec<String>,
         /// The group member who answered, in a group chat.
         speaker: Option<i64>,
+        /// Place in a group round: which answer this is (from 1).
+        nth: Option<u32>,
+        /// How many answers the round planned when this one started.
+        total: Option<u32>,
     },
     /// A line of the chat itself, such as the hand-off limit being reached.
     Notice {
@@ -139,6 +143,8 @@ fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
         error: None,
         notes: Vec::new(),
         speaker: None,
+        nth: None,
+        total: None,
     }
 }
 
@@ -193,6 +199,8 @@ fn apply(item: &mut Item, e: &Event) {
         error,
         notes,
         speaker,
+        nth,
+        total,
         ..
     } = item
     else {
@@ -205,6 +213,13 @@ fn apply(item: &mut Item, e: &Event) {
             *provider_id = b.get("provider_id").and_then(Value::as_i64);
             *model = b.get("model").and_then(Value::as_str).map(str::to_owned);
             *speaker = b.get("speaker").and_then(Value::as_i64);
+            let place = |k: &str| {
+                b.get(k)
+                    .and_then(Value::as_u64)
+                    .and_then(|n| u32::try_from(n).ok())
+            };
+            *nth = place("nth");
+            *total = place("total");
         }
         "text.delta" => text.push_str(&text_of(&b)),
         "text.done" => {

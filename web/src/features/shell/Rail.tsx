@@ -7,7 +7,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
-import type { Bot, Group } from "../../lib/api";
+import { api, type Bot, type Group } from "../../lib/api";
 import { go } from "../../lib/router";
 import { BotGroups } from "./BotGroups";
 import type { NewGroup } from "./BotMenu";
@@ -29,8 +29,27 @@ export const VIEWS: {
   { id: "activity", label: "活動", Icon: Activity, ready: false },
 ];
 
-function AddMenu({ newGroup }: { newGroup: NewGroup }) {
+function AddMenu({
+  newGroup,
+  changed,
+}: {
+  newGroup: NewGroup;
+  changed: () => void;
+}) {
   const pop = usePopover();
+  const [error, setError] = useState("");
+  // Like the old app: no dialog, the group is made at once and its settings open.
+  const newChat = async () => {
+    setError("");
+    try {
+      const g = await api.createGroupChat();
+      pop.setOpen(false);
+      changed();
+      go(`#/manage/bot/${g.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "建不起來");
+    }
+  };
   return (
     <div ref={pop.ref} className="add-menu">
       <button
@@ -54,6 +73,9 @@ function AddMenu({ newGroup }: { newGroup: NewGroup }) {
           >
             新增 Bot
           </button>
+          <button type="button" role="menuitem" onClick={() => void newChat()}>
+            群組聊天
+          </button>
           <button
             type="button"
             role="menuitem"
@@ -64,6 +86,7 @@ function AddMenu({ newGroup }: { newGroup: NewGroup }) {
           >
             新增分區
           </button>
+          {error ? <p className="error rail-pop-error">{error}</p> : null}
         </div>
       ) : null}
     </div>
@@ -99,7 +122,7 @@ export function Rail(props: {
         <div className="rail-scroll">
           <div className="rail-tools">
             {props.search}
-            <AddMenu newGroup={newGroup} />
+            <AddMenu newGroup={newGroup} changed={changed} />
           </div>
           {bots.length === 0 ? (
             <p className="sub rail-empty">還沒有 Bot</p>
@@ -109,6 +132,7 @@ export function Rail(props: {
                 <PinnedCell
                   key={b.id}
                   bot={b}
+                  bots={bots}
                   groups={groups}
                   changed={changed}
                   newGroup={newGroup}

@@ -195,7 +195,19 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
             output: null,
             error: null,
             notes: [],
+            speaker: num(b.speaker),
+            nth: num(b.nth),
+            total: num(b.total),
           },
+        ],
+      };
+    case "chat.notice":
+      return {
+        ...next,
+        running: false,
+        items: [
+          ...state.items,
+          { kind: "notice", seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
         ],
       };
     case "text.delta":
@@ -224,15 +236,34 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
           notes: [...i.notes, switchNote(b)],
         })),
       };
-    case "turn.ended":
-      return {
-        ...next,
-        running: false,
-        items: mapTurn(state.items, ev.turn_id, (i) => turnEnded(i, b, ev.seq)),
-      };
+    case "turn.ended": {
+      const items = mapTurn(state.items, ev.turn_id, (i) =>
+        turnEnded(i, b, ev.seq),
+      );
+      return { ...next, running: moreToCome(items, ev.turn_id), items };
+    }
     default:
       return next;
   }
+}
+
+/** In a group round another member answers right after this turn, so the chat stays busy. */
+function moreToCome(items: ChatItem[], turn: number | null): boolean {
+  const t = items.find((i) => i.kind === "bot" && i.turn_id === turn);
+  if (t?.kind !== "bot" || t.status === "stopped") return false;
+  return t.nth !== null && t.total !== null && t.nth < t.total;
+}
+
+/** The answer being written now: who it is and where it stands in the round. */
+export function nowAnswering(state: ChatState) {
+  const last = [...state.items].reverse().find((i) => i.kind === "bot");
+  if (
+    last?.kind !== "bot" ||
+    last.status !== "running" ||
+    last.speaker === null
+  )
+    return null;
+  return { speaker: last.speaker, nth: last.nth, total: last.total };
 }
 
 export type FaceMood = "idle" | "think" | "type" | "done" | "fail";
@@ -262,4 +293,13 @@ export function itemFor(items: ChatItem[], seq: number): ChatItem | undefined {
   let found: ChatItem | undefined;
   for (const i of items) if (i.seq <= seq) found = i;
   return found;
+}
+
+/** Whether each reply opens with its member's face and name: the first of a run by the same member. */
+export function speakerTags(items: ChatItem[]): boolean[] {
+  return items.map((i, at) => {
+    if (i.kind !== "bot" || i.speaker === null) return false;
+    const before = items[at - 1];
+    return !(before?.kind === "bot" && before.speaker === i.speaker);
+  });
 }

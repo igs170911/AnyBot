@@ -74,6 +74,7 @@ export function BotGroups(props: {
         <BotRow
           key={b.id}
           bot={b}
+          bots={bots}
           groups={groups}
           changed={changed}
           newGroup={newGroup}

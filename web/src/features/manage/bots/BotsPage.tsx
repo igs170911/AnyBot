@@ -1,6 +1,6 @@
 import { Plus, SlidersHorizontal, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { BotFace } from "../../../avatar/BotFace";
+import { ChatFace } from "../../../avatar/ChatFace";
 import { ApiError, api, type Bot } from "../../../lib/api";
 import { go } from "../../../lib/router";
 import { BotPage } from "./BotPage";
@@ -47,7 +47,7 @@ function Grid({ openNew }: { openNew: boolean }) {
           {bots.map((b) => (
             <li key={b.id}>
               <a className="tile" href={`#/manage/bot/${b.id}`}>
-                <BotFace face={b.face} scale={5} />
+                <ChatFace bot={b} bots={bots} scale={5} />
                 <span>{b.name}</span>
               </a>
             </li>

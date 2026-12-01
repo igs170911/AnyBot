@@ -26,6 +26,9 @@ pub(crate) struct Voice {
     pub group_name: String,
     /// Every member as `(id, name)`, in speaking order.
     pub names: Vec<(i64, String)>,
+    /// Which answer of the round this is (from 1) and how many are planned now.
+    pub nth: usize,
+    pub total: usize,
 }
 
 impl Voice {
@@ -103,6 +106,7 @@ async fn round(agent: &Agent, thread: &Thread, active: &Active, chat: &Bot) -> R
         named.into()
     };
     let mut handoffs = 0;
+    let mut nth = 0;
     while let Some(next) = queue.pop_front() {
         if *active.stop.borrow() {
             return Ok(());
@@ -110,10 +114,13 @@ async fn round(agent: &Agent, thread: &Thread, active: &Active, chat: &Bot) -> R
         let Some(member) = members.iter().find(|b| b.id == next) else {
             continue;
         };
+        nth += 1;
         let voice = Voice {
             member: member.clone(),
             group_name: chat.name.clone(),
             names: names.clone(),
+            nth,
+            total: nth + queue.len(),
         };
         let out = turn::run(agent, thread, active, Some(&voice)).await?;
         if out.stopped {

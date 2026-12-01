@@ -7,7 +7,9 @@ import {
   itemFor,
   metaLine,
   moodOf,
+  nowAnswering,
   setPendingFailed,
+  speakerTags,
 } from "./chatState";
 import { keyAction } from "./keys";
 
@@ -149,5 +151,42 @@ describe("jump target", () => {
     expect(itemFor(items, 1)).toBeUndefined();
     expect(itemFor(items, 15)?.seq).toBe(10);
     expect(itemFor(items, 99)?.seq).toBe(20);
+  });
+});
+
+describe("group chat", () => {
+  const started = (turn: number, speaker: number, nth: number, total: number) =>
+    ev("turn.started", { speaker, nth, total }, turn);
+
+  it("group_turns_carry_the_speaker_and_stay_busy_until_the_last", () => {
+    let s = applyEvent(emptyChat, started(1, 7, 1, 2));
+    expect(nowAnswering(s)).toEqual({ speaker: 7, nth: 1, total: 2 });
+    s = applyEvent(s, ev("turn.ended", { reason: "done", usage: {} }, 1));
+    // another member answers next: no gap in the busy state
+    expect(s.running).toBe(true);
+    expect(nowAnswering(s)).toBeNull();
+    s = applyEvent(s, started(2, 8, 2, 2));
+    s = applyEvent(s, ev("turn.ended", { reason: "done", usage: {} }, 2));
+    expect(s.running).toBe(false);
+  });
+
+  it("a_stopped_group_turn_ends_the_round", () => {
+    let s = applyEvent(emptyChat, started(1, 7, 1, 3));
+    s = applyEvent(s, ev("turn.ended", { reason: "stopped", usage: {} }, 1));
+    expect(s.running).toBe(false);
+  });
+
+  it("the_hand_off_limit_leaves_a_line_and_ends_the_round", () => {
+    let s = applyEvent(emptyChat, started(1, 7, 1, 2));
+    s = applyEvent(s, ev("chat.notice", { text: "交棒太多次，先停在這裡" }));
+    expect(s.running).toBe(false);
+    expect(s.items.at(-1)).toMatchObject({ kind: "notice" });
+  });
+
+  it("only_the_first_reply_of_a_run_by_one_member_is_labelled", () => {
+    let s = applyEvent(emptyChat, started(1, 7, 1, 3));
+    s = applyEvent(s, started(2, 7, 2, 3));
+    s = applyEvent(s, started(3, 8, 3, 3));
+    expect(speakerTags(s.items)).toEqual([true, false, true]);
   });
 });

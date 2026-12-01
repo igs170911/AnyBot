@@ -129,3 +129,15 @@
 .toggle:focus-visible {
   outline: 2px solid var(--acc);
 }
+
+.face-stack {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+
+.face-stack-item {
+  position: absolute;
+  display: block;
+  line-height: 0;
+}

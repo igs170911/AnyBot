@@ -1,17 +1,19 @@
 import { GitBranch, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
-import type { ChatItem } from "../../lib/api";
+import { BotFace } from "../../avatar/BotFace";
+import type { Bot, ChatItem } from "../../lib/api";
 import { CopyButton } from "../../ui/markdown/CopyButton";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
-import { metaLine, type PendingMessage } from "./chatState";
+import { metaLine, type PendingMessage, speakerTags } from "./chatState";
 
 type BotItem = Extract<ChatItem, { kind: "bot" }>;
 
-function Reply({ item }: { item: BotItem }) {
+function Reply({ item, who }: { item: BotItem; who?: Bot }) {
   const meta = metaLine(item);
   return (
     <div className="reply">
+      {who ? <Speaker who={who} /> : null}
       {item.notes.map((n) => (
         <p key={n} className="note">
           {n}
@@ -35,6 +37,15 @@ function Reply({ item }: { item: BotItem }) {
         </p>
       ) : null}
     </div>
+  );
+}
+
+function Speaker({ who }: { who: Bot }) {
+  return (
+    <p className="speaker">
+      <BotFace face={who.face} scale={2} />
+      <b>{who.name}</b>
+    </p>
   );
 }
 
@@ -77,12 +88,19 @@ export function Messages(props: {
   onRetry: (clientId: string) => void;
   /** Start a new thread from the message ending at this seq; not offered if missing. */
   onFork?: (seq: number) => void;
+  /** The members of a group chat, to label who answered. */
+  members?: Bot[];
 }) {
-  const { items, pending, onRetry, onFork } = props;
+  const { items, pending, onRetry, onFork, members = [] } = props;
+  const tags = speakerTags(items);
   return (
     <>
-      {items.map((i) =>
-        i.kind === "user" ? (
+      {items.map((i, at) =>
+        i.kind === "notice" ? (
+          <p key={`n${i.seq}`} className="notice" data-seq={i.seq}>
+            {i.text}
+          </p>
+        ) : i.kind === "user" ? (
           <div key={`u${i.seq}`} className="msg-row user" data-seq={i.seq}>
             {onFork ? <MessageMenu onFork={() => onFork(i.seq)} /> : null}
             <div className="bubble">
@@ -91,7 +109,12 @@ export function Messages(props: {
           </div>
         ) : (
           <div key={`b${i.turn_id}`} className="msg-row" data-seq={i.seq}>
-            <Reply item={i} />
+            <Reply
+              item={i}
+              who={
+                tags[at] ? members.find((m) => m.id === i.speaker) : undefined
+              }
+            />
             {onFork && i.status !== "running" ? (
               <MessageMenu onFork={() => onFork(i.end_seq)} />
             ) : null}

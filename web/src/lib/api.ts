@@ -71,7 +71,14 @@ export type ChatItem =
       output: number | null;
       error: { kind: string | null; message: string } | null;
       notes: string[];
-    };
+      /** The group member who answered, in a group chat. */
+      speaker: number | null;
+      /** Place in a group round: this answer's number and how many are planned. */
+      nth: number | null;
+      total: number | null;
+    }
+  /** A line of the chat itself, e.g. the hand-off limit being reached. */
+  | { kind: "notice"; seq: number; at_ms: number; text: string };
 export type QueuedMessage = { seq: number; at_ms: number; text: string };
 export type MessagesPage = {
   items: ChatItem[];
@@ -120,6 +127,10 @@ export type Bot = {
   /** The rail section it sits in; null for none. */
   group_id: number | null;
   deleted: boolean;
+  /** `group` is a group chat: it has members and no model of its own. */
+  kind: "bot" | "group";
+  /** Group chat members in speaking order; empty for a Bot. */
+  members: number[];
   /** Only in the list, when the Bot has any message. */
   last_active_ms?: number;
   last_line?: string;
@@ -253,6 +264,10 @@ export const api = {
   updateBot: (id: number, patch: BotPatch) =>
     request<BotDetail>("PUT", `/bots/${id}`, patch),
   deleteBot: (id: number) => request<{ ok: boolean }>("DELETE", `/bots/${id}`),
+  /** A group chat with the first three Bots; the server refuses with fewer than two. */
+  createGroupChat: () => request<BotDetail>("POST", "/bots", { kind: "group" }),
+  setGroupMembers: (id: number, members: number[]) =>
+    request<{ members: number[] }>("PUT", `/bots/${id}/members`, { members }),
   restoreBot: (id: number) => request<BotDetail>("POST", `/bots/${id}/restore`),
   setBotModels: (id: number, models: BotModels) =>
     request<BotModels>("PUT", `/bots/${id}/models`, models),

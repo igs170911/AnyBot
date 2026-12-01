@@ -13,6 +13,8 @@ const bot = (id: number, over: Partial<Bot> = {}): Bot => ({
   sort: id,
   group_id: null,
   deleted: false,
+  kind: "bot",
+  members: [],
   ...over,
 });
 const group = (id: number): Group => ({ id, name: `g${id}`, sort: id });

@@ -1,11 +1,13 @@
 import { MoreHorizontal } from "lucide-react";
-import { BotFace } from "../../avatar/BotFace";
+import { ChatFace } from "../../avatar/ChatFace";
 import type { Bot, Group } from "../../lib/api";
 import { plainText } from "../../lib/plainText";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import { usePopover } from "./usePopover";
 
 type Shared = {
+  /** Every Bot, to find a group chat's members. */
+  bots: Bot[];
   groups: Group[];
   changed: () => void;
   newGroup: NewGroup;
@@ -15,6 +17,7 @@ type Shared = {
 /** One Bot in a section: face, name, last line; the "..." menu or a right click opens its menu. */
 export function BotRow({
   bot,
+  bots,
   groups,
   changed,
   newGroup,
@@ -37,7 +40,7 @@ export function BotRow({
         aria-label={bot.name}
         aria-current={bot.id === current ? "page" : undefined}
       >
-        <BotFace face={bot.face} scale={1.5} />
+        <ChatFace bot={bot} bots={bots} scale={1.5} />
         <span className="bot-row-text">
           <span className="name">{bot.name}</span>
           {bot.last_line ? (
@@ -71,6 +74,7 @@ export function BotRow({
 /** A cell of the pinned grid. */
 export function PinnedCell({
   bot,
+  bots,
   groups,
   changed,
   newGroup,
@@ -91,7 +95,7 @@ export function PinnedCell({
         aria-label={bot.name}
         aria-current={bot.id === current ? "page" : undefined}
       >
-        <BotFace face={bot.face} scale={3} />
+        <ChatFace bot={bot} bots={bots} scale={3} />
         <span className="name">{bot.name}</span>
       </a>
       <button

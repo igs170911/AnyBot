@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
-import { ApiError, api, type BotDetail, type BotPatch } from "../../../lib/api";
+import {
+  ApiError,
+  api,
+  type Bot,
+  type BotDetail,
+  type BotPatch,
+} from "../../../lib/api";
 import { go } from "../../../lib/router";
 import { AbilityCards } from "./AbilityCards";
 import { AdvancedCard } from "./AdvancedCard";
 import { BackLink, BotHeader, DefaultHeader } from "./BotHeader";
 import { useBotSettings } from "./botSettings";
 import { FaceDialog } from "./FaceDialog";
+import { GroupMembers } from "./GroupMembers";
 import { ModelCard } from "./ModelCard";
 
 function Instructions({
@@ -47,6 +54,19 @@ function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
       {error && <p className="msg bad">{error}</p>}
     </>
   );
+}
+
+/** What only a group chat has: who is in it. */
+function GroupBody({ chat }: { chat: BotDetail }) {
+  const [bots, setBots] = useState<Bot[] | null>(null);
+  useEffect(() => {
+    api
+      .bots()
+      .then(setBots)
+      .catch(() => setBots([]));
+  }, []);
+  if (!bots) return null;
+  return <GroupMembers chat={chat.id} bots={bots} initial={chat.members} />;
 }
 
 function DeleteDialog({
@@ -122,15 +142,20 @@ export function BotPage({ who }: { who: string }) {
         />
       )}
       {error && <p className="msg bad">{error}</p>}
-      {bot && (
+      {bot?.kind === "group" && <GroupBody chat={bot} />}
+      {bot && bot.kind !== "group" && (
         <Instructions
           key={bot.instructions}
           value={bot.instructions}
           save={(instructions) => void save({ instructions })}
         />
       )}
-      {bot && <ModelCard id={bot.id} initial={bot.models} />}
-      {(isDefault || bot) && <Cards who={who} isDefault={isDefault} />}
+      {bot && bot.kind !== "group" && (
+        <ModelCard id={bot.id} initial={bot.models} />
+      )}
+      {(isDefault || (bot && bot.kind !== "group")) && (
+        <Cards who={who} isDefault={isDefault} />
+      )}
       {face && bot && (
         <FaceDialog
           face={bot.face}

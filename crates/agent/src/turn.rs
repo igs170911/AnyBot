@@ -50,6 +50,8 @@ struct Turn<'a> {
     usage: Usage,
     /// The group member answering, in a group chat.
     speaker: Option<i64>,
+    /// Place in the round, as `(nth, total)`.
+    place: Option<(usize, usize)>,
     outcome: Outcome,
 }
 
@@ -104,6 +106,7 @@ pub(crate) async fn run(
         output_started: false,
         usage: Usage::default(),
         speaker: voice.map(|v| v.member.id),
+        place: voice.map(|v| (v.nth, v.total)),
         outcome: Outcome::default(),
     };
     let history = agent.prompt_history(thread).await?;
@@ -144,6 +147,10 @@ impl Turn<'_> {
     async fn emit(&self, kind: &str, mut body: Value) -> Result<u64> {
         if let (Some(who), true) = (self.speaker, matches!(kind, "turn.started" | "text.done")) {
             body["speaker"] = json!(who);
+        }
+        if let (Some((nth, total)), "turn.started") = (self.place, kind) {
+            body["nth"] = json!(nth);
+            body["total"] = json!(total);
         }
         self.agent.note(self.thread, self.id, kind, body).await
     }
