@@ -1,4 +1,10 @@
-import { ChevronDown, ChevronRight, Cpu, Plus } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Cpu,
+  Plus,
+  SquareTerminal,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type Locality, type Provider } from "../../../lib/api";
 import { AddServiceDialog } from "./AddServiceDialog";
@@ -20,20 +26,20 @@ function host(url: string): string {
 }
 
 function Status({ p }: { p: Provider }) {
-  if (p.mode === "agent" && p.last_test_ok)
+  if (p.mode === "agent" && p.test_state) {
+    const text = {
+      ok: "可以用",
+      login: "沒登入",
+      missing: "沒安裝",
+      error: "出錯了",
+    }[p.test_state];
     return (
       <span className="status">
-        <i className="dot ok" />
-        可以用 · C 級
+        <i className={p.test_state === "ok" ? "dot ok" : "dot bad"} />
+        {text}
       </span>
     );
-  if (p.mode === "agent" && p.last_test_ok === false)
-    return (
-      <span className="status">
-        <i className="dot bad" />
-        不能用
-      </span>
-    );
+  }
   if (p.last_test_ok === null) return <span className="status">還沒測試</span>;
   if (p.last_test_ok)
     return (
@@ -88,11 +94,15 @@ export function ModelsPage() {
                 aria-expanded={open === p.id}
                 onClick={() => setOpen(open === p.id ? null : p.id)}
               >
-                <Cpu size={18} />
+                {p.mode === "agent" ? (
+                  <SquareTerminal size={18} />
+                ) : (
+                  <Cpu size={18} />
+                )}
                 <b>{p.name}</b>
                 <span className="meta">
                   {LOCALITY[p.locality]} ·{" "}
-                  {p.mode === "agent" ? "外接 Agent" : host(p.base_url)}
+                  {p.mode === "agent" ? "訂閱" : host(p.base_url)}
                 </span>
                 <Status p={p} />
                 {open === p.id ? (

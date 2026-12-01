@@ -82,6 +82,7 @@ fn view(p: &Provider) -> Value {
         "mode": p.mode,
         "agent_kind": p.agent_kind,
         "launch": p.launch,
+        "test_state": p.test_state,
         "command": kind.map(|k| p.launch.as_deref().unwrap_or(k.command)),
         "login": kind.map(|k| k.login),
         "id": p.id,

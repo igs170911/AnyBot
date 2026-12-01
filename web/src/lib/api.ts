@@ -170,6 +170,8 @@ export type Provider = {
   agent_kind: string | null;
   /** The start command the user changed; null means the default. */
   launch: string | null;
+  /** What the last test of an agent found. */
+  test_state: "ok" | "missing" | "login" | "error" | null;
   /** The command that is run, for an external agent. */
   command: string | null;
   /** What to run on the host to sign in, for an external agent. */

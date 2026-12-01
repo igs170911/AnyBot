@@ -27,6 +27,9 @@ pub struct Provider {
     /// The whole start command when the user changed it; `None` means the
     /// default of the kind.
     pub launch: Option<String>,
+    /// What the last test of an external agent found: `ok`, `missing`,
+    /// `login` or `error`.
+    pub test_state: Option<String>,
     /// Secret holding the key, if any.
     pub key_secret_id: Option<i64>,
     /// Model ids from the last successful test.
@@ -73,7 +76,7 @@ impl NewProvider {
 }
 
 const COLUMNS: &str = "id, name, protocol, base_url, key_secret_id, models_json, last_test_ok, \
-     created_ms, mode, agent_kind, launch";
+     created_ms, mode, agent_kind, launch, test_state";
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
     let models: String = r.get(5)?;
@@ -89,6 +92,7 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
         mode: r.get(8)?,
         agent_kind: r.get(9)?,
         launch: r.get(10)?,
+        test_state: r.get(11)?,
     })
 }
 
@@ -167,6 +171,7 @@ impl Db {
             let n = conn.execute(
                 "UPDATE providers SET
                    models_json = CASE WHEN base_url = ?3 AND launch IS ?5 THEN models_json ELSE '[]' END,
+                   test_state = CASE WHEN base_url = ?3 AND launch IS ?5 THEN test_state ELSE NULL END,
                    last_test_ok = CASE WHEN base_url = ?3 AND launch IS ?5 THEN last_test_ok ELSE NULL END,
                    name = ?1, protocol = ?2, base_url = ?3, launch = ?5
                  WHERE id = ?4",
@@ -213,6 +218,28 @@ impl Db {
             conn.execute("DELETE FROM providers WHERE id = ?1", [id])?;
             log(conn, "provider.removed", id, &name)?;
             Ok(true)
+        })
+        .await
+    }
+
+    /// Record a test of an external agent: its state and, when it works, its
+    /// models.
+    pub async fn record_agent_test(
+        &self,
+        id: i64,
+        state: &str,
+        models: Option<Vec<String>>,
+    ) -> Result<()> {
+        let state = state.to_owned();
+        self.write(move |conn| {
+            let ok = models.is_some();
+            let models = serde_json::to_string(&models.unwrap_or_default())?;
+            conn.execute(
+                "UPDATE providers SET test_state = ?1, last_test_ok = ?2,
+                   models_json = CASE WHEN ?2 = 1 THEN ?3 ELSE models_json END WHERE id = ?4",
+                params![state, i64::from(ok), models, id],
+            )?;
+            Ok(())
         })
         .await
     }

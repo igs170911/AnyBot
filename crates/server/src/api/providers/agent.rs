@@ -60,7 +60,8 @@ pub(super) async fn test(state: &AppState, p: &Provider) -> Result<Json<Value>, 
         Ok(Err(f)) => (failed(&acp, f), None),
         Err(_) => (answer("error", None, "Agent 60 秒內沒有回答"), None),
     };
-    state.db().record_provider_test(p.id, models).await?;
+    let verdict = out["state"].as_str().unwrap_or("error");
+    state.db().record_agent_test(p.id, verdict, models).await?;
     Ok(Json(out))
 }
 

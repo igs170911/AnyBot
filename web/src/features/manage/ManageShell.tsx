@@ -50,7 +50,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
             </li>
           ))}
         </ul>
-        <label className="search">
+        <label className="manage-search">
           <Search size={15} />
           <input
             type="search"

@@ -20,6 +20,7 @@ test("agent_chat_only", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/#/manage/models");
   await page.getByRole("button", { name: "加服務" }).click();
+  await page.getByLabel("外接 Agent", { exact: true }).check();
   await expect(page.getByText("第一次會下載轉接器")).toHaveCount(2);
 
   await addAgent(page, /^Claude Code/, "no-such-agent-xyz --acp");
@@ -40,9 +41,17 @@ test("agent_chat_only", async ({ page, context }) => {
   );
   await page.screenshot({ path: `${SCREENS}/agents.png` });
   await page.getByRole("button", { name: "完成" }).click();
-  await expect(page.getByRole("button", { name: /Gemini CLI/ })).toContainText(
-    "可以用 · C 級",
-  );
+  const row = page.locator(".service-row", { hasText: "Gemini CLI" });
+  await expect(row).toContainText("雲端 · 訂閱");
+  await expect(row).toContainText("可以用");
+  await expect(
+    page.locator(".service-row", { hasText: "Codex" }),
+  ).toContainText("沒登入");
+  await expect(
+    page.locator(".service-row", { hasText: "Claude Code" }),
+  ).toContainText("沒安裝");
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SCREENS}/models.png` });
 
   const list = (await (await context.request.get("/api/providers")).json()) as {
     providers: { id: number; name: string }[];

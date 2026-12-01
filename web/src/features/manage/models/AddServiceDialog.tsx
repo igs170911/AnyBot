@@ -25,6 +25,7 @@ export function AddServiceDialog({
   const [result, setResult] = useState<TestResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [way, setWay] = useState<"api" | "agent">("api");
 
   useEffect(() => {
     api
@@ -32,12 +33,6 @@ export function AddServiceDialog({
       .then(setTemplates)
       .catch(() => setError("讀不到範本"));
   }, []);
-
-  // Adding agents keeps the dialog open; the list behind it refreshes on close.
-  const [agentAdded, setAgentAdded] = useState(false);
-  function onAgentAdded() {
-    setAgentAdded(true);
-  }
 
   function pick(label: string) {
     setChosen(label);
@@ -82,82 +77,92 @@ export function AddServiceDialog({
           加服務
         </h2>
         <Segmented
-          label="範本"
-          value={chosen}
-          options={templates.map((t) => ({ value: t.name, label: t.name }))}
-          onChange={pick}
+          label="加入方式"
+          value={way}
+          options={[
+            { value: "api", label: "API" },
+            { value: "agent", label: "外接 Agent" },
+          ]}
+          onChange={setWay}
         />
-        <label className="field">
-          <span>名稱</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>網址</span>
-          <input
-            className="mono"
-            value={url}
-            placeholder="http://主機:11434/v1"
-            onChange={(e) => {
-              setUrl(e.target.value);
-              setResult(null);
-            }}
-          />
-        </label>
-        <label className="field">
-          <span>金鑰</span>
-          <input
-            type="password"
-            autoComplete="off"
-            value={key}
-            placeholder="不需要金鑰就留空"
-            onChange={(e) => {
-              setKey(e.target.value);
-              setResult(null);
-            }}
-          />
-        </label>
-        <div className="test-row">
-          <button
-            type="button"
-            className="btn"
-            disabled={busy || !url}
-            onClick={test}
-          >
-            <RefreshCw size={15} />
-            測試連線
-          </button>
-          {result?.ok === true && (
-            <span className="msg ok">
-              <CircleCheck size={16} />
-              連上了，找到 {result.models.length} 個模型
-            </span>
-          )}
-          {result?.ok === false && (
-            <span className="msg bad">
-              <CircleAlert size={16} />
-              {result.error.message}
-            </span>
-          )}
-        </div>
-        {error && <p className="msg bad">{error}</p>}
-        <AgentCards onAdded={onAgentAdded} />
-        <div className="actions">
-          <button
-            type="button"
-            className="btn"
-            onClick={agentAdded ? onAdded : onClose}
-          >
-            {agentAdded ? "完成" : "取消"}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !name.trim() || !url.trim()}
-            onClick={add}
-          >
-            加入
-          </button>
-        </div>
+        {way === "agent" ? (
+          <AgentCards onClose={onClose} onFinish={onAdded} />
+        ) : (
+          <>
+            <Segmented
+              label="範本"
+              value={chosen}
+              options={templates.map((t) => ({ value: t.name, label: t.name }))}
+              onChange={pick}
+            />
+            <label className="field">
+              <span>名稱</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>網址</span>
+              <input
+                className="mono"
+                value={url}
+                placeholder="http://主機:11434/v1"
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  setResult(null);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span>金鑰</span>
+              <input
+                type="password"
+                autoComplete="off"
+                value={key}
+                placeholder="不需要金鑰就留空"
+                onChange={(e) => {
+                  setKey(e.target.value);
+                  setResult(null);
+                }}
+              />
+            </label>
+            <div className="test-row">
+              <button
+                type="button"
+                className="btn"
+                disabled={busy || !url}
+                onClick={test}
+              >
+                <RefreshCw size={15} />
+                測試連線
+              </button>
+              {result?.ok === true && (
+                <span className="msg ok">
+                  <CircleCheck size={16} />
+                  連上了，找到 {result.models.length} 個模型
+                </span>
+              )}
+              {result?.ok === false && (
+                <span className="msg bad">
+                  <CircleAlert size={16} />
+                  {result.error.message}
+                </span>
+              )}
+            </div>
+            {error && <p className="msg bad">{error}</p>}
+            <div className="actions">
+              <button type="button" className="btn" onClick={onClose}>
+                取消
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={busy || !name.trim() || !url.trim()}
+                onClick={add}
+              >
+                加入
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

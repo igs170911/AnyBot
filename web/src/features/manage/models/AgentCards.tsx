@@ -23,7 +23,14 @@ function Result({ r }: { r: AgentTest }) {
 }
 
 /** The second row of the add dialog: one card per external agent. */
-export function AgentCards({ onAdded }: { onAdded: () => void }) {
+export function AgentCards({
+  onClose,
+  onFinish,
+}: {
+  onClose: () => void;
+  onFinish: () => void;
+}) {
+  const [added, setAdded] = useState(false);
   const [agents, setAgents] = useState<AgentTemplate[]>([]);
   const [chosen, setChosen] = useState<string | null>(null);
   const [launch, setLaunch] = useState("");
@@ -57,7 +64,7 @@ export function AgentCards({ onAdded }: { onAdded: () => void }) {
       });
       const r = await api.testAgent(p.id);
       setResults((all) => ({ ...all, [a.kind]: r }));
-      onAdded();
+      setAdded(true);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "加不進去");
     } finally {
@@ -67,7 +74,6 @@ export function AgentCards({ onAdded }: { onAdded: () => void }) {
 
   return (
     <section className="agents" aria-label="外接 Agent">
-      <h3>外接 Agent</h3>
       <p className="meta">用你在這台主機上已經登入的訂閱聊天，只聊天。</p>
       <div className="agent-cards">
         {agents.map((a) => {
@@ -82,7 +88,8 @@ export function AgentCards({ onAdded }: { onAdded: () => void }) {
             >
               <Terminal size={16} />
               <b>{a.name}</b>
-              {r ? <Result r={r} /> : a.downloads && <i>第一次會下載轉接器</i>}
+              {r ? <Result r={r} /> : <i>還沒加入</i>}
+              {!r && a.downloads && <i>第一次會下載轉接器</i>}
               {r && r.state !== "ok" && (
                 <small>
                   {r.state === "login"
@@ -107,17 +114,26 @@ export function AgentCards({ onAdded }: { onAdded: () => void }) {
               />
             </label>
           </details>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !launch.trim()}
-            onClick={() => add(current)}
-          >
-            加入並測試
-          </button>
         </div>
       )}
       {error && <p className="msg bad">{error}</p>}
+      <div className="actions">
+        <button
+          type="button"
+          className="btn"
+          onClick={added ? onFinish : onClose}
+        >
+          {added ? "完成" : "取消"}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || !current || !launch.trim()}
+          onClick={() => current && add(current)}
+        >
+          加入並測試
+        </button>
+      </div>
     </section>
   );
 }
