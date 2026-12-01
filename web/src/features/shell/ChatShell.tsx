@@ -9,6 +9,7 @@ import {
 import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { Rail, VIEWS } from "./Rail";
+import { useAnswering } from "./useAnswering";
 
 export type RailSlots = {
   search: (ctx: { bots: Bot[]; close: () => void }) => ReactNode;
@@ -29,6 +30,7 @@ export function ChatShell(props: {
   title: (bot: Bot, thread?: number) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const answering = useAnswering();
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
   // Answers can arrive out of order: only the newest request may set state.
@@ -71,6 +73,7 @@ export function ChatShell(props: {
       <Rail
         view={props.view}
         bots={bots ?? []}
+        answering={answering}
         groups={groups}
         current={props.botId}
         changed={reload}

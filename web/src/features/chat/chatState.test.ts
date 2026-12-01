@@ -25,6 +25,7 @@ const ev = (
   actor: "bot",
   body,
   client_id: null,
+  bot_id: 1,
   thread_id: 1,
   turn_id: turn,
 });

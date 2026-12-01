@@ -13,6 +13,7 @@ import { BotGroups } from "./BotGroups";
 import type { NewGroup } from "./BotMenu";
 import { PinnedCell } from "./BotRow";
 import { GroupNameDialog } from "./GroupNameDialog";
+import type { Answering } from "./useAnswering";
 import { usePopover } from "./usePopover";
 import "./shell.css";
 
@@ -98,13 +99,14 @@ export function Rail(props: {
   threads?: ReactNode;
   view: string;
   bots: Bot[];
+  answering: Answering;
   groups: Group[];
   current?: number;
   changed: () => void;
   open: boolean;
   close: () => void;
 }) {
-  const { bots, groups, current, changed, open, close } = props;
+  const { bots, answering, groups, current, changed, open, close } = props;
   const [naming, setNaming] = useState<((g: Group) => void) | null>(null);
   const newGroup: NewGroup = (then) => setNaming(() => then);
   const pinned = bots.filter((b) => b.pinned);
@@ -133,6 +135,7 @@ export function Rail(props: {
                   key={b.id}
                   bot={b}
                   bots={bots}
+                  answering={answering}
                   groups={groups}
                   changed={changed}
                   newGroup={newGroup}
@@ -144,6 +147,7 @@ export function Rail(props: {
           {props.threads}
           <BotGroups
             bots={bots}
+            answering={answering}
             groups={groups}
             current={current}
             changed={changed}

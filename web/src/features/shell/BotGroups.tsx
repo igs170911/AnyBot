@@ -11,6 +11,7 @@ import {
   saveCollapsed,
   sectionsOf,
 } from "./railState";
+import type { Answering } from "./useAnswering";
 
 /** A block that takes a Bot row dropped on it and moves the Bot into `groupId`. */
 function DropZone({
@@ -54,12 +55,13 @@ function DropZone({
 /** The Bots that are not pinned: loose ones first under "Bot", then each section. */
 export function BotGroups(props: {
   bots: Bot[];
+  answering: Answering;
   groups: Group[];
   current?: number;
   changed: () => void;
   newGroup: NewGroup;
 }) {
-  const { bots, groups, current, changed, newGroup } = props;
+  const { bots, answering, groups, current, changed, newGroup } = props;
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const sections = sectionsOf(bots, groups);
   const flip = (key: string) => {
@@ -75,6 +77,7 @@ export function BotGroups(props: {
           key={b.id}
           bot={b}
           bots={bots}
+          answering={answering}
           groups={groups}
           changed={changed}
           newGroup={newGroup}

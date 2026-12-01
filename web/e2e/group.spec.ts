@@ -76,7 +76,7 @@ test("create_from_plus_menu_tick_and_order_members_then_chat", async ({
   browser,
 }) => {
   const { server, ctx } = await start(browser, "group-main");
-  const { svcs } = await members(
+  const { svcs, ids } = await members(
     ctx,
     ["我是甲", "我是乙", "我是丙"],
     [0, 1500, 0],
@@ -118,6 +118,14 @@ test("create_from_plus_menu_tick_and_order_members_then_chat", async ({
     await say(page, "大家好");
     // 乙 is slow: the status bar names who is answering and where in the round
     await expect(page.locator(".mood")).toContainText("乙 正在回答（2/3）");
+    // one face of the answering member above the input, never the stack
+    await expect(page.locator(".mood svg")).toHaveCount(1);
+    await expect(page.locator(".mood .face-stack")).toHaveCount(0);
+    // the rail's stack puts that member in front
+    await expect(rail.locator(".face-stack").first()).toHaveAttribute(
+      "data-front",
+      String(ids[1]),
+    );
     await expect(page.locator(".reply .text")).toHaveText([
       "我是甲",
       "我是乙",

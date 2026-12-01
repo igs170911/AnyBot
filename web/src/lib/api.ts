@@ -50,6 +50,7 @@ export type ServerEvent = {
   client_id: string | null;
   thread_id: number | null;
   turn_id: number | null;
+  bot_id: number | null;
 };
 
 export type TurnStatus = "running" | "done" | "stopped" | "failed";

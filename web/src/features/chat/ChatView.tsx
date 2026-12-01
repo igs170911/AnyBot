@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { BotFace } from "../../avatar/BotFace";
-import { ChatFace } from "../../avatar/ChatFace";
 import { api, type Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 import { Composer } from "./Composer";
@@ -35,12 +34,22 @@ export function ChatView({
   seq?: number;
 }) {
   const chat = useChat(bot.id, threadId);
-  const { everyone, members } = useMembers(bot);
+  const { members } = useMembers(bot);
   const isGroup = bot.kind === "group";
   const { state } = chat;
   const mood = useMood(moodOf(state));
   const answering = nowAnswering(state);
+  const lastSpeaker = [...state.items]
+    .reverse()
+    .find((i) => i.kind === "bot" && i.speaker !== null);
   const speaker = members.find((m) => m.id === answering?.speaker);
+  // The face above the input is one member's: who is answering, else who spoke last.
+  const shown =
+    speaker ??
+    members.find(
+      (m) => lastSpeaker?.kind === "bot" && m.id === lastSpeaker.speaker,
+    ) ??
+    members[0];
   const following = useRef(true);
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);
@@ -145,15 +154,11 @@ export function ChatView({
       <div className="chat-foot">
         <div className="chat-col">
           <div className="mood" aria-live="polite">
-            {isGroup && !speaker ? (
-              <ChatFace bot={bot} bots={everyone} scale={3} />
-            ) : (
-              <BotFace
-                face={(speaker ?? bot).face}
-                scale={3}
-                state={mood === "idle" ? undefined : mood}
-              />
-            )}
+            <BotFace
+              face={(isGroup ? shown : undefined)?.face ?? bot.face}
+              scale={3}
+              state={mood === "idle" ? undefined : mood}
+            />
             <b>
               {speaker
                 ? `${speaker.name} 正在回答${
