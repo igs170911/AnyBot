@@ -107,6 +107,10 @@ fn check_timezone(s: &str) -> Result<(), SettingError> {
     }
 }
 
+fn any_text(_: &str) -> Result<(), SettingError> {
+    Ok(())
+}
+
 /// All settings.
 pub static SETTINGS: &[SettingDef] = &[
     SettingDef {
@@ -202,6 +206,91 @@ pub static SETTINGS: &[SettingDef] = &[
             default: 8000,
         },
     },
+    SettingDef {
+        key: "bot.tools.files",
+        label: "檔案",
+        help: "允許 Bot 讀寫電腦上的檔案。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Bool { default: false },
+    },
+    SettingDef {
+        key: "bot.tools.browser",
+        label: "瀏覽器",
+        help: "允許 Bot 開網頁、查資料。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Bool { default: false },
+    },
+    SettingDef {
+        key: "bot.tools.screen",
+        label: "螢幕",
+        help: "允許 Bot 看螢幕、操作滑鼠鍵盤。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Bool { default: false },
+    },
+    SettingDef {
+        key: "bot.permission_mode",
+        label: "權限",
+        help: "全部都問、照規則、或全部允許。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Choice {
+            options: &["ask_all", "rules", "allow_all"],
+            default: "rules",
+        },
+    },
+    SettingDef {
+        key: "bot.max_threads",
+        label: "同時對話數",
+        help: "同一個 Bot 同時最多進行幾個對話。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 10,
+            default: 3,
+        },
+    },
+    SettingDef {
+        key: "bot.stuck_action",
+        label: "卡住時",
+        help: "模型一直失敗時：問我、換備援、或停下。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Choice {
+            options: &["ask", "switch", "stop"],
+            default: "ask",
+        },
+    },
+    SettingDef {
+        key: "bot.summary_model",
+        label: "摘要用的模型",
+        help: "整理長對話時用的模型；留空表示跟 Bot 一樣。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Text {
+            default: "",
+            validate: any_text,
+        },
+    },
+    SettingDef {
+        key: "bot.memory_curate",
+        label: "整理記憶",
+        help: "對話結束後讓 Bot 自己整理要記住的事。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Bool { default: true },
+    },
+    SettingDef {
+        key: "bot.post_check",
+        label: "事後檢查",
+        help: "做完後再檢查一次結果。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Bool { default: false },
+    },
 ];
 
 /// Look a setting up by key.
@@ -271,6 +360,20 @@ mod tests {
             assert!(!d.label.is_empty() && !d.help.is_empty(), "{}", d.key);
             assert_eq!(validate(d.key, &d.default_value()), Ok(()), "{}", d.key);
         }
+    }
+
+    #[test]
+    fn permission_mode_is_validated() {
+        for ok in ["ask_all", "rules", "allow_all"] {
+            assert_eq!(validate("bot.permission_mode", &json!(ok)), Ok(()));
+        }
+        assert!(validate("bot.permission_mode", &json!("yolo")).is_err());
+        assert!(validate("bot.permission_mode", &json!(1)).is_err());
+        assert!(validate("bot.max_threads", &json!(0)).is_err());
+        assert!(validate("bot.max_threads", &json!(11)).is_err());
+        assert_eq!(validate("bot.max_threads", &json!(10)), Ok(()));
+        assert!(validate("bot.stuck_action", &json!("ask")).is_ok());
+        assert!(validate("bot.tools.files", &json!("yes")).is_err());
     }
 
     #[test]

@@ -141,3 +141,41 @@ async fn change_is_logged_and_revertible() {
     );
     assert!(db.revert_setting(9999, "x").await.is_err());
 }
+
+#[tokio::test]
+async fn bot_setting_falls_back_to_default() {
+    let db = Db::open(&temp_dir("set-bot-fallback")).unwrap();
+    let k = "bot.tools.files";
+    let own = |id| ViewCtx {
+        bot: Some(id),
+        device: None,
+    };
+    assert_eq!(
+        db.get_setting(k, own(1)).await.unwrap(),
+        (json!(false), Source::Builtin)
+    );
+    db.set_setting(k, Target::Default, json!(true), "t")
+        .await
+        .unwrap();
+    assert_eq!(
+        db.get_setting(k, own(1)).await.unwrap(),
+        (json!(true), Source::Default)
+    );
+    db.set_setting(k, Target::Bot(1), json!(false), "t")
+        .await
+        .unwrap();
+    assert_eq!(
+        db.get_setting(k, own(1)).await.unwrap(),
+        (json!(false), Source::Bot)
+    );
+    db.reset_setting(k, Target::Bot(1), "t").await.unwrap();
+    assert_eq!(
+        db.get_setting(k, own(1)).await.unwrap(),
+        (json!(true), Source::Default)
+    );
+    assert!(
+        db.set_setting(k, Target::System, json!(true), "t")
+            .await
+            .is_err()
+    );
+}
