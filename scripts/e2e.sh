@@ -12,6 +12,9 @@ cargo build -p anybot-app || exit 1
 
 rm -rf "$data" "$root/target/screens"
 mkdir -p "$data" "$root/target/screens"
+# A master key file in the throwaway data dir, so the run never touches the
+# real OS keyring (the server uses master.key when it exists).
+(umask 077; od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$data/master.key")
 "$root/target/debug/anybot" --data "$data" >"$log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null' EXIT

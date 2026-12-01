@@ -66,6 +66,10 @@ export type ProviderInput = {
   name: string;
   protocol: string;
   base_url: string;
+  /** New key; empty or missing leaves the stored key alone. */
+  key?: string;
+  /** Forget the stored key. */
+  clear_key?: boolean;
 };
 export type ProviderTemplate = ProviderInput;
 export type TestResult =
@@ -138,12 +142,18 @@ export const api = {
       "/providers/templates",
     ).then((r) => r.templates),
   addProvider: (p: ProviderInput) => request<Provider>("POST", "/providers", p),
+  updateProvider: (id: number, p: ProviderInput) =>
+    request<Provider>("PUT", `/providers/${id}`, p),
   deleteProvider: (id: number) =>
     request<{ ok: boolean }>("DELETE", `/providers/${id}`),
   testProvider: (id: number) =>
     request<TestResult>("POST", `/providers/${id}/test`),
-  testAddress: (base_url: string, protocol: string) =>
-    request<TestResult>("POST", "/providers/test", { base_url, protocol }),
+  testAddress: (base_url: string, protocol: string, key?: string) =>
+    request<TestResult>("POST", "/providers/test", {
+      base_url,
+      protocol,
+      key,
+    }),
   testEvent: (clientId: string, text: string) =>
     request<{ seq: number }>("POST", "/test-event", {
       client_id: clientId,

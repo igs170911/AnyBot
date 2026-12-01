@@ -61,3 +61,102 @@ test("try_streams_answer", async ({ page, context }) => {
     await fake.stop();
   }
 });
+
+const CANARY = "sk-ant-e2e-canary-42";
+
+const sse = (type: string, data: object) =>
+  `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+
+/** A fake Anthropic service: wants `x-api-key`, streams a two-part answer. */
+async function fakeAnthropic() {
+  const keys: (string | undefined)[] = [];
+  const server = createServer((req, res) => {
+    const key = req.headers["x-api-key"];
+    keys.push(typeof key === "string" ? key : undefined);
+    if (key !== CANARY) {
+      res.statusCode = 401;
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({
+          type: "error",
+          error: { type: "authentication_error", message: "bad key" },
+        }),
+      );
+      return;
+    }
+    if (req.url?.startsWith("/v1/models")) {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ data: [{ id: "claude-tiny" }] }));
+      return;
+    }
+    res.setHeader("Content-Type", "text/event-stream");
+    res.write(
+      sse("message_start", {
+        message: { usage: { input_tokens: 3, output_tokens: 1 } },
+      }),
+    );
+    res.write(
+      sse("content_block_delta", {
+        index: 0,
+        delta: { type: "text_delta", text: "你好，" },
+      }),
+    );
+    setTimeout(() => {
+      res.write(
+        sse("content_block_delta", {
+          index: 0,
+          delta: { type: "text_delta", text: "我是 Claude" },
+        }),
+      );
+      res.write(
+        sse("message_delta", {
+          delta: { stop_reason: "end_turn" },
+          usage: { output_tokens: 4 },
+        }),
+      );
+      res.end(sse("message_stop", {}));
+    }, 1000);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    keys,
+    stop: () => new Promise<void>((r) => server.close(() => r())),
+  };
+}
+
+test("anthropic_try_streams_answer", async ({ page, context }) => {
+  const fake = await fakeAnthropic();
+  try {
+    await login(context);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/#/manage/models");
+    await page.getByRole("button", { name: "加服務" }).click();
+    await page.getByLabel("Claude", { exact: true }).check();
+    await expect(page.getByLabel("網址")).toHaveValue(
+      "https://api.anthropic.com",
+    );
+    await page.getByLabel("網址").fill(fake.url);
+    await page.getByLabel("金鑰").fill(CANARY);
+    await expect(page.getByLabel("金鑰")).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "測試連線" }).click();
+    await expect(page.getByText("連上了，找到 1 個模型")).toBeVisible();
+    await page.getByRole("button", { name: "加入", exact: true }).click();
+
+    await page.getByRole("button", { name: /Claude/ }).click();
+    await expect(page.getByText("已設定 ••••")).toBeVisible();
+    await expect(page.getByRole("button", { name: "換一把" })).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(CANARY);
+    await page.screenshot({ path: `${SCREENS}/models-key.png` });
+
+    await page.getByLabel("問題").fill("嗨");
+    await page.getByRole("button", { name: "試問一句" }).click();
+    const answer = page.locator(".answer");
+    await expect(answer).toHaveText("你好，");
+    await expect(answer).toHaveText("你好，我是 Claude");
+    expect(fake.keys.every((k) => k === CANARY)).toBe(true);
+  } finally {
+    await fake.stop();
+  }
+});

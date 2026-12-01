@@ -101,6 +101,7 @@
 }
 
 .panel-actions,
+.key-row,
 .test-row,
 .try-row,
 .actions {
@@ -118,12 +119,19 @@
 
 .try-row input,
 .try-row select,
+.key-row input,
 .field input {
   padding: 8px 12px;
   border: 0;
   border-radius: 12px;
   background: var(--raise);
   color: var(--ink);
+}
+
+.key-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .try-row input {

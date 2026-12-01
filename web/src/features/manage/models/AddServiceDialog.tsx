@@ -20,6 +20,7 @@ export function AddServiceDialog({
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [protocol, setProtocol] = useState("openai");
+  const [key, setKey] = useState("");
   const [result, setResult] = useState<TestResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,7 +46,7 @@ export function AddServiceDialog({
     setBusy(true);
     setResult(null);
     try {
-      setResult(await api.testAddress(url, protocol));
+      setResult(await api.testAddress(url, protocol, key));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "測試失敗");
     } finally {
@@ -57,7 +58,7 @@ export function AddServiceDialog({
     setBusy(true);
     setError("");
     try {
-      const p = await api.addProvider({ name, protocol, base_url: url });
+      const p = await api.addProvider({ name, protocol, base_url: url, key });
       await api.testProvider(p.id);
       onAdded();
     } catch (e) {
@@ -97,7 +98,16 @@ export function AddServiceDialog({
         </label>
         <label className="field">
           <span>金鑰</span>
-          <input disabled placeholder="目前只支援不用金鑰的服務" />
+          <input
+            type="password"
+            autoComplete="off"
+            value={key}
+            placeholder="不需要金鑰就留空"
+            onChange={(e) => {
+              setKey(e.target.value);
+              setResult(null);
+            }}
+          />
         </label>
         <div className="test-row">
           <button
