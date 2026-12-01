@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from "react";
 
-/** Hash routes: `#/` is the chat shell, `#/manage/<item>` the settings. */
+/** Hash routes: `#/` is the chat shell, `#/manage/<item>[/<sub>]` the settings. */
 export type Route =
   | { page: "chat"; view: string }
-  | { page: "manage"; item: string };
+  | { page: "manage"; item: string; sub?: string };
 
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  if (parts[0] === "manage") return { page: "manage", item: parts[1] ?? "bot" };
+  if (parts[0] === "manage")
+    return { page: "manage", item: parts[1] ?? "bot", sub: parts[2] };
   return { page: "chat", view: parts[0] ?? "" };
 }
 

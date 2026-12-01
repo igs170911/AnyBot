@@ -1,6 +1,7 @@
 import { Activity, Brain, FileOutput, Settings, Workflow } from "lucide-react";
-import type { ComponentType } from "react";
-import { PixelBot } from "../../avatar/PixelBot";
+import { type ComponentType, useEffect, useState } from "react";
+import { BotFace } from "../../avatar/BotFace";
+import { api, type Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 
 export const VIEWS: {
@@ -13,6 +14,38 @@ export const VIEWS: {
   { id: "automation", label: "自動化", Icon: Workflow },
   { id: "activity", label: "活動", Icon: Activity },
 ];
+
+function PinnedBots() {
+  const [bots, setBots] = useState<Bot[] | null>(null);
+  useEffect(() => {
+    api
+      .bots()
+      .then(setBots)
+      .catch(() => setBots([]));
+  }, []);
+  const pinned = bots?.filter((b) => b.pinned) ?? [];
+  return (
+    <div className="pinned">
+      {pinned.length === 0 ? (
+        <span className="sub">還沒有 Bot</span>
+      ) : (
+        <ul className="pinned-grid">
+          {pinned.map((b) => (
+            <li key={b.id}>
+              <a
+                href={`#/manage/bot/${b.id}`}
+                title={b.name}
+                aria-label={b.name}
+              >
+                <BotFace face={b.face} scale={3} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export function Rail({
   view,
@@ -34,10 +67,7 @@ export function Rail({
         />
       )}
       <nav className={`rail${open ? " open" : ""}`} aria-label="側邊欄">
-        <div className="pinned">
-          <PixelBot shape="blob" color="#c06244" state="idle" scale={4} />
-          <span className="sub">還沒有 Bot</span>
-        </div>
+        <PinnedBots />
         <ul className="entries">
           {VIEWS.map(({ id, label, Icon }) => (
             <li key={id}>

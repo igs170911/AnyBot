@@ -31,7 +31,7 @@ export function App() {
   return (
     <Shell
       onLoggedOut={refresh}
-      manage={(item) => <ManageShell item={item} />}
+      manage={(item, sub) => <ManageShell item={item} sub={sub} />}
     />
   );
 }

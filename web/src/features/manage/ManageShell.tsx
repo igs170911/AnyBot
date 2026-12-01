@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { type ComponentType, useState } from "react";
+import { BotsPage } from "./bots/BotsPage";
 import { ModelsPage } from "./models/ModelsPage";
 import { SystemPage } from "./system/SystemPage";
 
@@ -25,7 +26,7 @@ export const ITEMS: {
   { id: "system", label: "系統", Icon: SlidersHorizontal },
 ];
 
-export function ManageShell({ item }: { item: string }) {
+export function ManageShell({ item, sub }: { item: string; sub?: string }) {
   const [query, setQuery] = useState("");
   const current = ITEMS.find((i) => i.id === item) ?? ITEMS[0];
   return (
@@ -62,7 +63,11 @@ export function ManageShell({ item }: { item: string }) {
       </nav>
       <main className="main manage-main">
         <div className="col">
-          <h1>{current?.label}</h1>
+          {current?.id === "bot" ? (
+            <BotsPage sub={sub} />
+          ) : (
+            <h1>{current?.label}</h1>
+          )}
           {current?.id === "system" ? (
             <SystemPage />
           ) : current?.id === "models" ? (

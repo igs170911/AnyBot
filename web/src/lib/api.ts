@@ -50,6 +50,36 @@ export type ServerEvent = {
   client_id: string | null;
 };
 
+export type Face = { shape: string; accessory: string | null; color: string };
+export type Bot = {
+  id: number;
+  name: string;
+  description: string;
+  instructions: string;
+  face: Face;
+  pinned: boolean;
+  sort: number;
+  deleted: boolean;
+};
+export type BotModelRef = {
+  provider_id: number;
+  model: string;
+  thinking: string;
+};
+export type BotModels = { main: BotModelRef | null; fallbacks: BotModelRef[] };
+export type BotDetail = Bot & { models: BotModels };
+export type BotPatch = Partial<
+  Pick<Bot, "name" | "description" | "instructions" | "face" | "pinned">
+>;
+export type BotTemplate = {
+  id: string;
+  label: string;
+  description: string;
+  face: Face;
+};
+/** A Bot setting as one Bot (or the shared default) sees it. */
+export type BotSettings = Record<string, SettingValue>;
+
 export type Locality = "local" | "lan" | "cloud";
 export type Provider = {
   id: number;
@@ -132,6 +162,40 @@ export const api = {
     request<SettingValue>("PUT", `/settings/${encodeURIComponent(key)}`, {
       value,
     }),
+  bots: (deleted = false) =>
+    request<{ bots: Bot[] }>(
+      "GET",
+      `/bots${deleted ? "?deleted=true" : ""}`,
+    ).then((r) => r.bots),
+  bot: (id: number) => request<BotDetail>("GET", `/bots/${id}`),
+  botTemplates: () =>
+    request<{ templates: BotTemplate[] }>("GET", "/bot-templates").then(
+      (r) => r.templates,
+    ),
+  createBot: (name: string, template: string) =>
+    request<BotDetail>("POST", "/bots", { name, template }),
+  updateBot: (id: number, patch: BotPatch) =>
+    request<BotDetail>("PUT", `/bots/${id}`, patch),
+  deleteBot: (id: number) => request<{ ok: boolean }>("DELETE", `/bots/${id}`),
+  restoreBot: (id: number) => request<BotDetail>("POST", `/bots/${id}/restore`),
+  setBotModels: (id: number, models: BotModels) =>
+    request<BotModels>("PUT", `/bots/${id}/models`, models),
+  /** `who` is a Bot id, or `default` for the settings shared by all Bots. */
+  botSettings: (who: string) =>
+    request<{ settings: BotSettings }>("GET", `/settings?bot=${who}`).then(
+      (r) => r.settings,
+    ),
+  putBotSetting: (who: string, key: string, value: unknown) =>
+    request<SettingValue>(
+      "PUT",
+      `/settings/${encodeURIComponent(key)}?bot=${who}`,
+      { value },
+    ),
+  resetBotSetting: (who: string, key: string) =>
+    request<SettingValue>(
+      "DELETE",
+      `/settings/${encodeURIComponent(key)}?bot=${who}`,
+    ),
   providers: () =>
     request<{ providers: Provider[] }>("GET", "/providers").then(
       (r) => r.providers,

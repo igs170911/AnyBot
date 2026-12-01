@@ -8,7 +8,7 @@ import { ReconnectBar } from "./ReconnectBar";
 
 export function Shell(props: {
   onLoggedOut: () => void;
-  manage: (item: string) => ReactNode;
+  manage: (item: string, sub?: string) => ReactNode;
 }) {
   const route = useRoute();
   useEffect(() => {
@@ -25,7 +25,7 @@ export function Shell(props: {
     <>
       <ReconnectBar />
       {route.page === "manage" ? (
-        props.manage(route.item)
+        props.manage(route.item, route.sub)
       ) : (
         <ChatShell view={route.view} />
       )}
