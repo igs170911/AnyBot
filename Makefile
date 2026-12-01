@@ -1,4 +1,4 @@
-.PHONY: check-fast check test file-size
+.PHONY: check-fast check test file-size run
 
 MAX_LINES ?= 500
 
@@ -14,3 +14,7 @@ test:
 
 file-size:
 	@git ls-files -co --exclude-standard '*.rs' '*.ts' '*.tsx' | xargs -r wc -l | awk -v m=$(MAX_LINES) '$$2 != "total" && $$1 > m { print "over " m " lines: " $$2; bad = 1 } END { exit bad }'
+
+run:
+	cd web && { [ -d node_modules ] || npm ci; } && npm run build
+	cargo run -p anybot-app -- --data target/dev-data

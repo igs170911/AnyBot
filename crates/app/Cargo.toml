@@ -17,3 +17,4 @@ anybot-store = { path = "../store" }
 anybot-server = { path = "../server" }
 dirs = "7.0.0"
 lexopt = "0.3.2"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "signal"] }

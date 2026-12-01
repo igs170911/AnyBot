@@ -32,13 +32,28 @@ where
             };
             let opened = data_dir::open(&dir)?;
             println!(
-                "{} 資料夾：{}",
+                "{} 資料夾：{}，網址 http://{}",
                 anybot_core::PRODUCT_NAME,
-                opened.path().display()
+                opened.path().display(),
+                anybot_server::LISTEN_ADDR
             );
-            Ok(())
+            serve_forever()
         }
     }
+}
+
+/// Start the HTTP server and block until it stops.
+fn serve_forever() -> Result<(), String> {
+    let addr = anybot_server::LISTEN_ADDR
+        .parse()
+        .map_err(|e| format!("監聽位址不正確：{e}"))?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| format!("無法啟動執行環境：{e}"))?;
+    runtime
+        .block_on(anybot_server::serve(addr))
+        .map_err(|e| format!("伺服器停止：{e}"))
 }
 
 #[cfg(test)]
@@ -47,6 +62,6 @@ mod tests {
     fn workspace_builds() {
         assert_eq!(anybot_core::PRODUCT_NAME, "AnyBot");
         assert_eq!(anybot_store::name(), "store");
-        assert_eq!(anybot_server::name(), "server");
+        assert!(anybot_server::LISTEN_ADDR.ends_with(":7700"));
     }
 }
