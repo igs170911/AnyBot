@@ -3,6 +3,7 @@
 mod api;
 mod auth;
 mod error;
+mod gateway;
 mod listen;
 mod state;
 mod static_files;

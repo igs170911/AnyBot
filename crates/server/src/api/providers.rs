@@ -3,8 +3,8 @@
 #[cfg(test)]
 mod tests;
 
-use anybot_provider::{ErrorKind, Locality, ProviderError, Service, Timeouts};
-use anybot_store::{NewProvider, Provider, ViewCtx};
+use anybot_provider::{Backoff, ErrorKind, Locality, ProviderError, Service, Timeouts};
+use anybot_store::{Db, NewProvider, Provider, Vault, ViewCtx};
 use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
@@ -185,13 +185,18 @@ async fn templates() -> Json<Value> {
 
 /// The time limits from the settings.
 pub async fn timeouts(state: &AppState) -> Result<Timeouts, ApiError> {
+    Ok(timeouts_of(state.db()).await?)
+}
+
+/// The time limits from the settings in `db`.
+pub async fn timeouts_of(db: &Db) -> Result<Timeouts, anybot_store::Error> {
     let mut values = Vec::new();
     for key in [
         anybot_provider::CONNECT_KEY,
         anybot_provider::FIRST_TOKEN_KEY,
         anybot_provider::IDLE_KEY,
     ] {
-        let (v, _) = state.db().get_setting(key, ViewCtx::default()).await?;
+        let (v, _) = db.get_setting(key, ViewCtx::default()).await?;
         values.push((key, v));
     }
     Ok(Timeouts::from_lookup(|k| {
@@ -218,10 +223,19 @@ pub async fn client(
 
 /// A client for a saved service, with its key decrypted just for this call.
 pub async fn saved_client(state: &AppState, p: &Provider) -> Result<Service, ProviderError> {
+    saved_client_of(state.db(), state.vault(), state.backoff(), p).await
+}
+
+/// [`saved_client`] without the whole state.
+pub async fn saved_client_of(
+    db: &Db,
+    vault: &Vault,
+    backoff: Backoff,
+    p: &Provider,
+) -> Result<Service, ProviderError> {
     let key = match p.key_secret_id {
-        Some(id) => state
-            .vault()
-            .reveal_for_request(state.db(), id)
+        Some(id) => vault
+            .reveal_for_request(db, id)
             .await
             .map_err(|e| ProviderError {
                 kind: ErrorKind::AuthInvalid,
@@ -229,7 +243,10 @@ pub async fn saved_client(state: &AppState, p: &Provider) -> Result<Service, Pro
             })?,
         None => None,
     };
-    client(state, &p.protocol, &p.base_url, key).await
+    let t = timeouts_of(db)
+        .await
+        .map_err(|_| ProviderError::new(ErrorKind::Other))?;
+    Service::new(&p.protocol, &p.base_url, key, t, backoff)
 }
 
 fn outcome(r: Result<Vec<String>, ProviderError>) -> Value {

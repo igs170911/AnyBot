@@ -4,9 +4,12 @@ mod bots;
 mod events;
 mod providers;
 mod settings;
+mod threads;
 mod try_it;
 
 use axum::Router;
+
+pub use providers::saved_client_of;
 
 use crate::auth;
 use crate::state::AppState;
@@ -20,5 +23,6 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(settings::routes())
         .merge(providers::routes())
         .merge(try_it::routes())
+        .merge(threads::routes())
         .layer(axum::middleware::from_fn_with_state(state, auth::guard))
 }

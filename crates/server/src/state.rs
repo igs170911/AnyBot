@@ -4,11 +4,18 @@ use std::sync::{Arc, Mutex};
 
 use std::future::Future;
 
+use anybot_agent::Agent;
 use anybot_provider::Backoff;
 use anybot_store::{Db, Vault};
 use tokio::sync::{broadcast, watch};
 
 use crate::auth::Lockouts;
+use crate::gateway::SavedServices;
+
+fn make_agent(db: &Db, vault: &Vault, backoff: Backoff) -> Agent {
+    let gateway = SavedServices::new(db.clone(), vault.clone(), backoff);
+    Agent::new(db.clone(), Arc::new(gateway))
+}
 
 /// Cheap to clone; every handler gets one.
 #[derive(Debug, Clone)]
@@ -19,18 +26,21 @@ pub struct AppState {
     shutdown: watch::Sender<bool>,
     revoked: broadcast::Sender<String>,
     backoff: Backoff,
+    agent: Agent,
 }
 
 impl AppState {
     /// State on top of an opened database and the vault for its secrets.
     pub fn new(db: Db, vault: Vault) -> Self {
+        let backoff = Backoff::default();
         Self {
+            agent: make_agent(&db, &vault, backoff),
             db,
             vault,
             lockout: Arc::new(Mutex::new(Lockouts::default())),
             shutdown: watch::channel(false).0,
             revoked: broadcast::channel(64).0,
-            backoff: Backoff::default(),
+            backoff,
         }
     }
 
@@ -38,12 +48,18 @@ impl AppState {
     #[must_use]
     pub fn with_backoff(mut self, backoff: Backoff) -> Self {
         self.backoff = backoff;
+        self.agent = make_agent(&self.db, &self.vault, backoff);
         self
     }
 
     /// Waiting rules for retrying model calls.
     pub(crate) fn backoff(&self) -> Backoff {
         self.backoff
+    }
+
+    /// The conversation engine.
+    pub(crate) fn agent(&self) -> &Agent {
+        &self.agent
     }
 
     /// The database.

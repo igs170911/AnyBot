@@ -1,0 +1,116 @@
+//! Tests of the chat API.
+
+use std::time::Duration;
+
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+
+use crate::test_support::Client;
+
+async fn login(name: &str) -> Client {
+    let mut c = Client::fresh(name);
+    let r = c
+        .post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    c
+}
+
+async fn bot(c: &mut Client) -> i64 {
+    let r = c.post("/api/bots", json!({"name": "小聊"})).await;
+    assert_eq!(r.status, StatusCode::OK);
+    r.json["id"].as_i64().unwrap()
+}
+
+#[tokio::test]
+async fn chat_needs_login() {
+    let mut c = Client::fresh("chat_login");
+    assert_eq!(
+        c.get("/api/bots/1/thread").await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    let r = c
+        .post(
+            "/api/threads/1/messages",
+            json!({"client_id": "a", "text": "x"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn thread_is_made_once_per_bot() {
+    let mut c = login("chat_thread").await;
+    let b = bot(&mut c).await;
+    let t1 = c.get(&format!("/api/bots/{b}/thread")).await;
+    let t2 = c.get(&format!("/api/bots/{b}/thread")).await;
+    assert_eq!(t1.status, StatusCode::OK);
+    assert_eq!(t1.json["id"], t2.json["id"]);
+    assert_eq!(t1.json["running"], false);
+    assert_eq!(
+        c.get("/api/bots/999/thread").await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn send_checks_input_and_a_bot_without_models_fails_the_turn() {
+    let mut c = login("chat_send").await;
+    let b = bot(&mut c).await;
+    let t = c.get(&format!("/api/bots/{b}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let url = format!("/api/threads/{t}/messages");
+    let r = c.post(&url, json!({"client_id": "", "text": "x"})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = c.post(&url, json!({"client_id": "a", "text": "  "})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = c
+        .post(&url, json!({"client_id": "a", "text": "你好"}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let again = c
+        .post(&url, json!({"client_id": "a", "text": "你好"}))
+        .await;
+    assert_eq!(again.json["duplicate"], true);
+    assert_eq!(again.json["seq"], r.json["seq"]);
+    let mut page = Value::Null;
+    for _ in 0..200 {
+        page = c.get(&url).await.json;
+        if page["running"] == false && page["items"].as_array().map(Vec::len) == Some(2) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(page["items"][0]["kind"], "user");
+    assert_eq!(page["items"][1]["status"], "failed");
+    assert_eq!(page["items"][1]["error"]["kind"], "no_model");
+    assert_eq!(page["has_more"], false);
+}
+
+#[tokio::test]
+async fn unknown_thread_and_queue_item_are_not_found() {
+    let mut c = login("chat_404").await;
+    assert_eq!(
+        c.get("/api/threads/99/messages").await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        c.post("/api/threads/99/stop", json!({})).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let b = bot(&mut c).await;
+    let t = c.get(&format!("/api/bots/{b}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let stop = c.post(&format!("/api/threads/{t}/stop"), json!({})).await;
+    assert_eq!(stop.json["stopped"], false);
+    let r = c
+        .post(&format!("/api/threads/{t}/queue/5/cancel"), json!({}))
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+    let r = c
+        .post(&format!("/api/threads/{t}/queue/5/now"), json!({}))
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+}
