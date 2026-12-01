@@ -38,6 +38,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-agent"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-provider",
+ "anybot-store",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "anybot-app"
 version = "0.1.0"
 dependencies = [
@@ -74,6 +87,7 @@ dependencies = [
 name = "anybot-server"
 version = "0.1.0"
 dependencies = [
+ "anybot-agent",
  "anybot-core",
  "anybot-provider",
  "anybot-store",

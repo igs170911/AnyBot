@@ -1,0 +1,282 @@
+//! One turn: call the Bot's models in order, stream the answer into events.
+
+#[cfg(test)]
+mod tests;
+
+use std::time::Instant;
+
+use anybot_provider::{ErrorKind, Event, Message, ProviderError, Request, Thinking, Usage};
+use anybot_store::{BotModel, Thread};
+use serde_json::{Value, json};
+use tokio::sync::watch;
+
+use crate::agent::{Active, Agent};
+use crate::error::Result;
+use crate::prompt::build_messages;
+
+/// Most events taken from the stream in one go before writing.
+const BATCH: usize = 64;
+
+/// How one call to a model ended.
+enum Ended {
+    Done,
+    Stopped,
+    Failed(ProviderError),
+}
+
+struct Turn<'a> {
+    agent: &'a Agent,
+    thread: &'a Thread,
+    id: i64,
+    started: Instant,
+    messages: Vec<Message>,
+    stop: watch::Receiver<bool>,
+    /// Text written so far.
+    text: String,
+    /// Whether anything of the answer has been shown, thinking included.
+    output_started: bool,
+    usage: Usage,
+}
+
+fn thinking_of(s: &str) -> Thinking {
+    match s {
+        "fast" => Thinking::Fast,
+        "balanced" => Thinking::Balanced,
+        "deep" => Thinking::Deep,
+        _ => Thinking::Auto,
+    }
+}
+
+/// Short reason shown when a model is given up on, if its failure allows a
+/// switch.
+fn switch_reason(kind: ErrorKind) -> Option<&'static str> {
+    match kind {
+        ErrorKind::AuthInvalid => Some("金鑰不能用"),
+        ErrorKind::QuotaExceeded => Some("額度用完了"),
+        ErrorKind::Unreachable => Some("連不上服務"),
+        ErrorKind::Temporary => Some("服務暫時沒空"),
+        _ => None,
+    }
+}
+
+fn ms(since: Instant) -> u64 {
+    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+}
+
+fn model_ref(m: &BotModel) -> Value {
+    json!({ "provider_id": m.provider_id, "model": m.model })
+}
+
+/// Run one turn of the thread to its end.
+pub(crate) async fn run(agent: &Agent, thread: &Thread, active: &Active) -> Result<()> {
+    let db = agent.db();
+    let id = db.next_turn_id(thread.id).await?;
+    let mut turn = Turn {
+        agent,
+        thread,
+        id,
+        started: Instant::now(),
+        messages: Vec::new(),
+        stop: active.stop.subscribe(),
+        text: String::new(),
+        output_started: false,
+        usage: Usage::default(),
+    };
+    let bot = db.get_bot(thread.bot_id).await?;
+    let instructions = bot.map(|b| b.instructions).unwrap_or_default();
+    turn.messages = build_messages(&instructions, &db.thread_history(thread.id).await?);
+    let models = db.get_bot_models(thread.bot_id).await?;
+    let result = turn.go(candidates(agent, models)).await;
+    db.touch_thread(thread.id).await?;
+    result
+}
+
+/// Models in rank order, leaving out the ones resting after a failure
+/// (unless all of them are).
+fn candidates(agent: &Agent, models: Vec<BotModel>) -> Vec<BotModel> {
+    let ready: Vec<BotModel> = models
+        .iter()
+        .filter(|m| !agent.inner.cooldown.is_cooling(m.provider_id, &m.model))
+        .cloned()
+        .collect();
+    if ready.is_empty() { models } else { ready }
+}
+
+impl Turn<'_> {
+    async fn emit(&self, kind: &str, body: Value) -> Result<u64> {
+        self.agent.note(self.thread, self.id, kind, body).await
+    }
+
+    async fn go(&mut self, models: Vec<BotModel>) -> Result<()> {
+        let Some(first) = models.first() else {
+            self.emit("turn.started", json!({})).await?;
+            let e = ProviderError {
+                kind: ErrorKind::Other,
+                message: "這個 Bot 還沒有設定模型".into(),
+            };
+            return self.finish_failed("no_model", &e.message).await;
+        };
+        self.emit("turn.started", model_ref(first)).await?;
+        for (i, m) in models.iter().enumerate() {
+            self.usage = Usage::default();
+            let began = Instant::now();
+            let ended = self.attempt(m).await?;
+            let error_kind = match &ended {
+                Ended::Failed(e) => Some(e.kind.name()),
+                _ => None,
+            };
+            self.log_call(m, began, error_kind).await?;
+            match ended {
+                Ended::Done => return self.finish("done", m).await,
+                Ended::Stopped => return self.finish("stopped", m).await,
+                Ended::Failed(e) => {
+                    let next = models.get(i + 1);
+                    let reason = switch_reason(e.kind).filter(|_| !self.output_started);
+                    let (Some(next), Some(reason)) = (next, reason) else {
+                        return self.finish_failed(e.kind.name(), &e.message).await;
+                    };
+                    self.agent.inner.cooldown.put(m.provider_id, &m.model);
+                    let body = json!({
+                        "from": model_ref(m), "to": model_ref(next), "reason": reason,
+                    });
+                    self.emit("model.switched", body).await?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Call one model and write what it says as it says it.
+    async fn attempt(&mut self, m: &BotModel) -> Result<Ended> {
+        let req = Request {
+            model: m.model.clone(),
+            messages: self.messages.clone(),
+            tools: Vec::new(),
+            thinking: thinking_of(&m.thinking),
+            max_tokens: None,
+        };
+        let gateway = self.agent.inner.gateway.clone();
+        let started = tokio::select! {
+            biased;
+            _ = self.stop.wait_for(|v| *v) => return Ok(Ended::Stopped),
+            r = gateway.chat(m.provider_id, req) => r,
+        };
+        let mut rx = match started {
+            Ok(rx) => rx,
+            Err(e) => return Ok(Ended::Failed(e)),
+        };
+        loop {
+            let first = tokio::select! {
+                biased;
+                _ = self.stop.wait_for(|v| *v) => return Ok(Ended::Stopped),
+                e = rx.recv() => e,
+            };
+            let Some(first) = first else {
+                return Ok(Ended::Done);
+            };
+            let mut batch = vec![first];
+            while batch.len() < BATCH
+                && let Ok(next) = rx.try_recv()
+            {
+                batch.push(next);
+            }
+            if let Some(end) = self.handle(batch).await? {
+                return Ok(end);
+            }
+        }
+    }
+
+    /// Write a batch of events; joins neighbouring text pieces into one
+    /// event. Returns how the call ended, if this batch ended it.
+    async fn handle(&mut self, batch: Vec<Event>) -> Result<Option<Ended>> {
+        let mut pending = String::new();
+        let mut end = None;
+        for ev in batch {
+            self.output_started |= ev.is_output();
+            match ev {
+                Event::TextDelta { text } => pending.push_str(&text),
+                Event::Usage {
+                    input,
+                    output,
+                    cache_read,
+                    cache_write,
+                } => {
+                    self.usage = Usage {
+                        input,
+                        output,
+                        cache_read,
+                        cache_write,
+                    };
+                }
+                Event::Done { .. } => end = Some(Ended::Done),
+                Event::Error { kind, message } => {
+                    end = Some(Ended::Failed(ProviderError { kind, message }));
+                }
+                Event::ThinkingDelta { .. } | Event::ToolCall { .. } => {}
+            }
+            if end.is_some() {
+                break;
+            }
+        }
+        self.write_text(pending).await?;
+        Ok(end)
+    }
+
+    async fn write_text(&mut self, text: String) -> Result<()> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        self.emit("text.delta", json!({ "text": text })).await?;
+        self.text.push_str(&text);
+        Ok(())
+    }
+
+    async fn log_call(&self, m: &BotModel, began: Instant, error_kind: Option<&str>) -> Result<()> {
+        let u = self.usage;
+        let body = json!({
+            "provider_id": m.provider_id,
+            "model": m.model,
+            "input": u.input,
+            "output": u.output,
+            "cache_read": u.cache_read,
+            "cache_write": u.cache_write,
+            "duration_ms": ms(began),
+            "error_kind": error_kind,
+        });
+        self.emit("model.call", body).await?;
+        Ok(())
+    }
+
+    async fn finish(&self, reason: &str, m: &BotModel) -> Result<()> {
+        let stopped = reason == "stopped";
+        if !stopped || !self.text.is_empty() {
+            let body = json!({ "text": self.text, "interrupted": stopped });
+            self.emit("text.done", body).await?;
+        }
+        let body = json!({
+            "reason": reason,
+            "usage": self.usage,
+            "duration_ms": ms(self.started),
+            "provider_id": m.provider_id,
+            "model": m.model,
+        });
+        self.emit("turn.ended", body).await?;
+        Ok(())
+    }
+
+    async fn finish_failed(&self, error_kind: &str, message: &str) -> Result<()> {
+        if !self.text.is_empty() {
+            let body = json!({ "text": self.text, "interrupted": true });
+            self.emit("text.done", body).await?;
+        }
+        let body = json!({
+            "reason": "failed",
+            "error_kind": error_kind,
+            "message": message,
+            "usage": self.usage,
+            "duration_ms": ms(self.started),
+        });
+        self.emit("turn.ended", body).await?;
+        Ok(())
+    }
+}

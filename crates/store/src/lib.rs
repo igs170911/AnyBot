@@ -8,6 +8,7 @@ mod events;
 mod providers;
 mod secrets;
 mod settings;
+mod threads;
 
 #[cfg(test)]
 mod test_support;
@@ -20,6 +21,7 @@ pub use events::{Event, NewEvent};
 pub use providers::{NewProvider, Provider};
 pub use secrets::{FileSource, KeySource, Vault};
 pub use settings::{Source, Target, ViewCtx};
+pub use threads::Thread;
 
 /// Name of the storage layer, used to prove the crate links.
 pub fn name() -> &'static str {

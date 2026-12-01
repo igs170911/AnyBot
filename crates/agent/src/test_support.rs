@@ -1,0 +1,205 @@
+//! Helpers for the tests of this crate: a temp database, a scripted fake
+//! gateway, and event builders.
+
+use std::collections::HashMap;
+use std::future::Future;
+use std::path::Path;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use anybot_provider::{DoneReason, ErrorKind, Event, ProviderError, Request};
+use anybot_store::{Db, NewBot, NewEvent};
+use tokio::sync::mpsc;
+
+use crate::{Agent, Gateway};
+
+static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+/// A fresh database under `target/`.
+pub fn temp_db(name: &str) -> Db {
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/agent-tests")
+        .join(format!("{name}-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    Db::open(&dir).unwrap()
+}
+
+/// One step of a scripted answer.
+#[derive(Clone)]
+pub enum Step {
+    Text(&'static str),
+    Wait(Duration),
+    /// Never send anything more, never close.
+    Hang,
+    Usage(u64, u64),
+    Done,
+    Fail(ErrorKind),
+}
+
+/// What a scripted service does with each call, by provider id.
+#[derive(Default)]
+pub struct Fake {
+    scripts: Mutex<HashMap<i64, Vec<Step>>>,
+    /// Requests seen, as (provider id, request).
+    pub seen: Mutex<Vec<(i64, Request)>>,
+}
+
+impl Fake {
+    pub fn script(&self, provider: i64, steps: Vec<Step>) {
+        self.scripts.lock().unwrap().insert(provider, steps);
+    }
+
+    pub fn calls(&self) -> Vec<(i64, Request)> {
+        self.seen.lock().unwrap().clone()
+    }
+}
+
+impl Gateway for Fake {
+    fn chat(
+        &self,
+        provider_id: i64,
+        req: Request,
+    ) -> Pin<Box<dyn Future<Output = Result<mpsc::Receiver<Event>, ProviderError>> + Send + '_>>
+    {
+        self.seen.lock().unwrap().push((provider_id, req));
+        let steps = self
+            .scripts
+            .lock()
+            .unwrap()
+            .get(&provider_id)
+            .cloned()
+            .unwrap_or_else(|| vec![Step::Text("好"), Step::Done]);
+        Box::pin(async move {
+            let (tx, rx) = mpsc::channel(16);
+            tokio::spawn(async move {
+                for s in steps {
+                    let ev = match s {
+                        Step::Text(t) => Event::TextDelta { text: t.into() },
+                        Step::Wait(d) => {
+                            tokio::time::sleep(d).await;
+                            continue;
+                        }
+                        Step::Hang => {
+                            tokio::time::sleep(Duration::from_secs(600)).await;
+                            continue;
+                        }
+                        Step::Usage(i, o) => Event::Usage {
+                            input: i,
+                            output: o,
+                            cache_read: 0,
+                            cache_write: 0,
+                        },
+                        Step::Done => Event::Done {
+                            reason: DoneReason::Stop,
+                        },
+                        Step::Fail(k) => Event::error(ProviderError::new(k)),
+                    };
+                    if tx.send(ev).await.is_err() {
+                        return;
+                    }
+                }
+            });
+            Ok(rx)
+        })
+    }
+}
+
+/// A database, a fake gateway, an agent, and a Bot with models on the
+/// given provider ids (the first is the main model). Providers are real rows.
+pub struct Setup {
+    pub db: Db,
+    pub fake: Arc<Fake>,
+    pub agent: Agent,
+    pub bot: i64,
+    pub thread: i64,
+}
+
+pub async fn setup(name: &str, providers: usize) -> Setup {
+    let db = temp_db(name);
+    let fake = Arc::new(Fake::default());
+    let agent = Agent::new(db.clone(), fake.clone());
+    let mut models = Vec::new();
+    for i in 0..providers {
+        let p = db
+            .add_provider(anybot_store::NewProvider {
+                name: format!("服務{i}"),
+                protocol: "openai".into(),
+                base_url: "http://127.0.0.1:1".into(),
+            })
+            .await
+            .unwrap();
+        models.push(anybot_store::BotModel {
+            rank: 0,
+            provider_id: p.id,
+            model: format!("m{i}"),
+            thinking: "auto".into(),
+        });
+    }
+    let bot = db
+        .create_bot(NewBot {
+            name: "測試".into(),
+            description: String::new(),
+            instructions: "你是測試".into(),
+            face: anybot_core::face_from_name("測試"),
+            pinned: true,
+            sort: None,
+        })
+        .await
+        .unwrap()
+        .id;
+    db.set_bot_models(bot, models).await.unwrap();
+    let thread = db.thread_for_bot(bot).await.unwrap().unwrap().id;
+    Setup {
+        db,
+        fake,
+        agent,
+        bot,
+        thread,
+    }
+}
+
+/// An event of a thread.
+pub fn ev(thread: i64, turn: Option<i64>, kind: &str, body: serde_json::Value) -> NewEvent {
+    let mut e = NewEvent::new(kind, "bot", body.to_string());
+    e.thread_id = Some(thread);
+    e.turn_id = turn;
+    e
+}
+
+/// Kinds of all events of the thread, in order (no deltas).
+pub async fn kinds(db: &Db, thread: i64) -> Vec<String> {
+    db.thread_history(thread)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|e| e.data.kind)
+        .collect()
+}
+
+/// Wait until the thread has an event of `kind` in count `n`.
+pub async fn wait_for(db: &Db, thread: i64, kind: &str, n: usize) {
+    for _ in 0..400 {
+        let got = kinds(db, thread).await;
+        if got.iter().filter(|k| *k == kind).count() >= n {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let got = kinds(db, thread).await;
+    unreachable!("timed out waiting for {n} x {kind}; have {got:?}");
+}
+
+/// Wait until the first turn has stored some text.
+pub async fn wait_delta(s: &Setup) {
+    for _ in 0..400 {
+        let d = s.db.turn_deltas(s.thread, 1, u64::MAX).await.unwrap();
+        if !d.is_empty() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    unreachable!("no text arrived");
+}

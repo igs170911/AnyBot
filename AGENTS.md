@@ -89,6 +89,8 @@ crates/
     migrations/NNNN_名稱.sql   一版一檔，只往前
     src/db/                    開檔、遷移、唯一寫入者
     src/<領域>.rs              一個領域一個檔：events、settings、auth、providers…
+  agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話）
+    src/<主題>.rs              projection、prompt、turn、interject、runner…
   provider/  模型服務
     src/<協定>/                openai/、anthropic/、acp/，各自一個資料夾
     tests/fixtures/            錄好的回應
@@ -106,7 +108,7 @@ web/e2e/<功能>.spec.ts
 scripts/     建置和測試用的腳本
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `provider`、`store` → `core`。`store` 和 `provider` 互不依賴。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent` → `provider`、`store` → `core`。`store` 和 `provider` 互不依賴。網頁只透過 `lib/api` 打伺服器。
 
 **Rust 的寫法**
 - 模組有好幾個檔案時，用 `名稱.rs` 加上 `名稱/` 資料夾，不用 `mod.rs`（clippy 的 `mod_module_files` 會擋）。

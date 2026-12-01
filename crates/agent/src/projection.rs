@@ -1,0 +1,252 @@
+//! The chat view as a projection of thread events.
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
+
+use anybot_store::Event;
+use serde::Serialize;
+use serde_json::Value;
+
+/// How a Bot reply stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    /// Still being written.
+    Running,
+    /// Finished.
+    Done,
+    /// Cut short by the user.
+    Stopped,
+    /// Ended by an error.
+    Failed,
+}
+
+/// Why a turn failed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TurnError {
+    /// Error kind name, e.g. `quota_exceeded`.
+    pub kind: Option<String>,
+    /// Short message for the user.
+    pub message: String,
+}
+
+/// One entry of the conversation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Item {
+    /// A message from the person.
+    User {
+        /// Seq of the event.
+        seq: u64,
+        /// Time, milliseconds since the Unix epoch.
+        at_ms: i64,
+        /// What was said.
+        text: String,
+        /// The sender's id for it, if any.
+        client_id: Option<String>,
+    },
+    /// A reply of the Bot.
+    Bot {
+        /// Turn number within the thread.
+        turn_id: i64,
+        /// Seq of the first event of the turn.
+        seq: u64,
+        /// Time of that event.
+        at_ms: i64,
+        /// The text so far, or all of it.
+        text: String,
+        /// How it stands.
+        status: Status,
+        /// Whether the text was cut short.
+        interrupted: bool,
+        /// Service used last.
+        provider_id: Option<i64>,
+        /// Model used last.
+        model: Option<String>,
+        /// How long the turn took.
+        duration_ms: Option<u64>,
+        /// Input tokens.
+        input: Option<u64>,
+        /// Output tokens.
+        output: Option<u64>,
+        /// The error, when failed.
+        error: Option<TurnError>,
+        /// Notes such as a model switch.
+        notes: Vec<String>,
+    },
+}
+
+impl Item {
+    /// Seq used to order items.
+    pub fn seq(&self) -> u64 {
+        match self {
+            Self::User { seq, .. } | Self::Bot { seq, .. } => *seq,
+        }
+    }
+}
+
+/// A message waiting for the running turn to end.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct QueuedItem {
+    /// Seq of the `interject.queued` event; names the item.
+    pub seq: u64,
+    /// Time queued.
+    pub at_ms: i64,
+    /// What was said.
+    pub text: String,
+}
+
+fn body(e: &Event) -> Value {
+    serde_json::from_str(&e.data.body).unwrap_or(Value::Null)
+}
+
+fn text_of(v: &Value) -> String {
+    v.get("text")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
+    Item::Bot {
+        turn_id,
+        seq,
+        at_ms,
+        text: String::new(),
+        status: Status::Running,
+        interrupted: false,
+        provider_id: None,
+        model: None,
+        duration_ms: None,
+        input: None,
+        output: None,
+        error: None,
+        notes: Vec::new(),
+    }
+}
+
+/// Project events (oldest first) into conversation items. Text deltas are
+/// added up until the turn's `text.done` replaces them.
+pub fn project(events: &[Event]) -> Vec<Item> {
+    let mut items: Vec<Item> = Vec::new();
+    let mut by_turn: HashMap<i64, usize> = HashMap::new();
+    for e in events {
+        if e.data.kind == "chat.user" {
+            items.push(Item::User {
+                seq: e.seq,
+                at_ms: e.at_ms,
+                text: text_of(&body(e)),
+                client_id: e.data.client_id.clone(),
+            });
+            continue;
+        }
+        let Some(turn) = e.data.turn_id else { continue };
+        let at = *by_turn.entry(turn).or_insert_with(|| {
+            items.push(bot_item(e.seq, e.at_ms, turn));
+            items.len() - 1
+        });
+        if let Some(item) = items.get_mut(at) {
+            apply(item, e);
+        }
+    }
+    items
+}
+
+fn apply(item: &mut Item, e: &Event) {
+    let Item::Bot {
+        text,
+        status,
+        interrupted,
+        provider_id,
+        model,
+        duration_ms,
+        input,
+        output,
+        error,
+        notes,
+        ..
+    } = item
+    else {
+        return;
+    };
+    let b = body(e);
+    let num = |key: &str| b.get(key).and_then(Value::as_u64);
+    match e.data.kind.as_str() {
+        "turn.started" => {
+            *provider_id = b.get("provider_id").and_then(Value::as_i64);
+            *model = b.get("model").and_then(Value::as_str).map(str::to_owned);
+        }
+        "text.delta" => text.push_str(&text_of(&b)),
+        "text.done" => {
+            *text = text_of(&b);
+            *interrupted = b.get("interrupted").and_then(Value::as_bool) == Some(true);
+        }
+        "model.switched" => {
+            if let Some(to) = b.get("to") {
+                *provider_id = to.get("provider_id").and_then(Value::as_i64);
+                *model = to.get("model").and_then(Value::as_str).map(str::to_owned);
+            }
+            notes.push(switch_note(&b));
+        }
+        "turn.ended" => {
+            *status = match b.get("reason").and_then(Value::as_str) {
+                Some("stopped") => Status::Stopped,
+                Some("failed") => Status::Failed,
+                _ => Status::Done,
+            };
+            *duration_ms = num("duration_ms");
+            let usage = b.get("usage").cloned().unwrap_or(Value::Null);
+            *input = usage.get("input").and_then(Value::as_u64);
+            *output = usage.get("output").and_then(Value::as_u64);
+            if *status == Status::Failed {
+                *error = Some(TurnError {
+                    kind: b
+                        .get("error_kind")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    message: b
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned(),
+                });
+            }
+        }
+        _ => {}
+    }
+}
+
+fn switch_note(b: &Value) -> String {
+    let name = |side: &str| {
+        b.get(side)
+            .and_then(|v| v.get("model"))
+            .and_then(Value::as_str)
+            .unwrap_or("?")
+            .to_owned()
+    };
+    let reason = b.get("reason").and_then(Value::as_str).unwrap_or_default();
+    format!("{}，改用 {}", reason, name("to"))
+}
+
+/// Messages queued and neither cancelled nor sent, oldest first, from the
+/// thread's `interject.*` events.
+pub fn queue_of(events: &[Event]) -> Vec<QueuedItem> {
+    let mut out: Vec<QueuedItem> = Vec::new();
+    for e in events {
+        match e.data.kind.as_str() {
+            "interject.queued" => out.push(QueuedItem {
+                seq: e.seq,
+                at_ms: e.at_ms,
+                text: text_of(&body(e)),
+            }),
+            "interject.cancelled" | "interject.promoted" => {
+                let gone = body(e).get("queue_seq").and_then(Value::as_u64);
+                out.retain(|q| Some(q.seq) != gone);
+            }
+            _ => {}
+        }
+    }
+    out
+}

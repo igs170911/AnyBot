@@ -1,0 +1,62 @@
+//! Tests of prompt assembly.
+
+use anybot_provider::{Part, Role};
+use anybot_store::Event;
+use serde_json::json;
+
+use super::build_messages;
+use crate::test_support::ev;
+
+fn stored(seq: u64, kind: &str, body: serde_json::Value) -> Event {
+    Event {
+        seq,
+        at_ms: 0,
+        data: ev(1, Some(1), kind, body),
+    }
+}
+
+fn texts(m: &anybot_provider::Message) -> Vec<&str> {
+    m.content
+        .iter()
+        .filter_map(|p| match p {
+            Part::Text(t) => Some(t.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn prompt_has_instructions_and_history() {
+    let events = vec![
+        stored(1, "chat.user", json!({ "text": "你好" })),
+        stored(2, "text.delta", json!({ "text": "不算" })),
+        stored(
+            3,
+            "text.done",
+            json!({ "text": "嗨", "interrupted": false }),
+        ),
+        stored(4, "interject.queued", json!({ "text": "排隊中" })),
+        stored(5, "chat.user", json!({ "text": "再一句" })),
+    ];
+    let m = build_messages("你是小幫手", &events);
+    let roles: Vec<Role> = m.iter().map(|x| x.role).collect();
+    assert_eq!(
+        roles,
+        [Role::System, Role::User, Role::Assistant, Role::User]
+    );
+    assert_eq!(texts(&m[0]), ["你是小幫手"]);
+    assert_eq!(texts(&m[1]), ["你好"]);
+    assert_eq!(texts(&m[2]), ["嗨"]);
+    assert_eq!(texts(&m[3]), ["再一句"]);
+}
+
+#[test]
+fn consecutive_user_messages_share_one_message_and_empty_instructions_are_skipped() {
+    let events = vec![
+        stored(1, "chat.user", json!({ "text": "一" })),
+        stored(2, "chat.user", json!({ "text": "二" })),
+    ];
+    let m = build_messages("  ", &events);
+    assert_eq!(m.len(), 1);
+    assert_eq!(texts(&m[0]), ["一", "二"]);
+}

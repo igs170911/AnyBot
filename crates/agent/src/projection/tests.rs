@@ -1,0 +1,154 @@
+//! Tests of the chat projection.
+
+use anybot_store::Event;
+use serde_json::{Value, json};
+
+use super::{Item, Status, project, queue_of};
+use crate::test_support::ev;
+
+fn stored(seq: u64, turn: Option<i64>, kind: &str, body: Value) -> Event {
+    Event {
+        seq,
+        at_ms: 1000 + i64::try_from(seq).unwrap(),
+        data: ev(1, turn, kind, body),
+    }
+}
+
+#[test]
+fn messages_are_projected_from_events() {
+    let events = vec![
+        stored(1, None, "chat.user", json!({ "text": "問" })),
+        stored(
+            2,
+            Some(1),
+            "turn.started",
+            json!({ "provider_id": 3, "model": "a" }),
+        ),
+        stored(
+            3,
+            Some(1),
+            "model.switched",
+            json!({
+                "from": { "provider_id": 3, "model": "a" },
+                "to": { "provider_id": 4, "model": "b" },
+                "reason": "金鑰不能用"
+            }),
+        ),
+        stored(
+            4,
+            Some(1),
+            "text.done",
+            json!({ "text": "答", "interrupted": false }),
+        ),
+        stored(
+            5,
+            Some(1),
+            "turn.ended",
+            json!({
+                "reason": "done", "duration_ms": 1500,
+                "usage": { "input": 10, "output": 20 }
+            }),
+        ),
+        stored(6, None, "chat.user", json!({ "text": "再問" })),
+        stored(
+            7,
+            Some(2),
+            "turn.started",
+            json!({ "provider_id": 4, "model": "b" }),
+        ),
+        stored(8, Some(2), "text.delta", json!({ "text": "半" })),
+        stored(9, Some(2), "text.delta", json!({ "text": "句" })),
+    ];
+    let items = project(&events);
+    assert_eq!(items.len(), 4);
+    assert!(matches!(&items[0], Item::User { text, .. } if text == "問"));
+    match &items[1] {
+        Item::Bot {
+            text,
+            status,
+            model,
+            duration_ms,
+            input,
+            output,
+            notes,
+            seq,
+            ..
+        } => {
+            assert_eq!(text, "答");
+            assert_eq!(*status, Status::Done);
+            assert_eq!(model.as_deref(), Some("b"));
+            assert_eq!(*duration_ms, Some(1500));
+            assert_eq!((*input, *output), (Some(10), Some(20)));
+            assert_eq!(notes, &["金鑰不能用，改用 b".to_owned()]);
+            assert_eq!(*seq, 2);
+        }
+        other => unreachable!("{other:?}"),
+    }
+    match &items[3] {
+        Item::Bot { text, status, .. } => {
+            assert_eq!(text, "半句");
+            assert_eq!(*status, Status::Running);
+        }
+        other => unreachable!("{other:?}"),
+    }
+}
+
+#[test]
+fn failed_and_stopped_turns_keep_their_state() {
+    let events = vec![
+        stored(
+            1,
+            Some(1),
+            "text.done",
+            json!({ "text": "半", "interrupted": true }),
+        ),
+        stored(
+            2,
+            Some(1),
+            "turn.ended",
+            json!({ "reason": "stopped", "usage": {} }),
+        ),
+        stored(
+            3,
+            Some(2),
+            "turn.ended",
+            json!({
+                "reason": "failed", "error_kind": "quota_exceeded", "message": "額度用完了"
+            }),
+        ),
+    ];
+    let items = project(&events);
+    assert!(matches!(
+        &items[0],
+        Item::Bot {
+            status: Status::Stopped,
+            interrupted: true,
+            ..
+        }
+    ));
+    match &items[1] {
+        Item::Bot {
+            status: Status::Failed,
+            error: Some(e),
+            ..
+        } => {
+            assert_eq!(e.kind.as_deref(), Some("quota_exceeded"));
+            assert_eq!(e.message, "額度用完了");
+        }
+        other => unreachable!("{other:?}"),
+    }
+}
+
+#[test]
+fn queue_drops_cancelled_and_promoted() {
+    let events = vec![
+        stored(1, None, "interject.queued", json!({ "text": "a" })),
+        stored(2, None, "interject.queued", json!({ "text": "b" })),
+        stored(3, None, "interject.queued", json!({ "text": "c" })),
+        stored(4, None, "interject.cancelled", json!({ "queue_seq": 1 })),
+        stored(5, None, "interject.promoted", json!({ "queue_seq": 3 })),
+    ];
+    let q = queue_of(&events);
+    assert_eq!(q.len(), 1);
+    assert_eq!((q[0].seq, q[0].text.as_str()), (2, "b"));
+}

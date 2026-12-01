@@ -1,0 +1,282 @@
+//! The agent handle: threads, reading messages, stopping.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+use anybot_store::{Db, Event, NewEvent, Thread};
+use serde::Serialize;
+use serde_json::{Value, json};
+use tokio::sync::watch;
+
+use crate::cooldown::Cooldown;
+use crate::error::{Error, Result};
+use crate::gateway::Gateway;
+use crate::projection::{Item, QueuedItem, Status, project, queue_of};
+
+/// How long a model that failed is skipped.
+const COOLDOWN: Duration = Duration::from_secs(600);
+
+/// A running thread: its stop switch and the queued items to send first.
+#[derive(Debug)]
+pub(crate) struct Active {
+    pub(crate) stop: watch::Sender<bool>,
+    pub(crate) first: Mutex<Vec<u64>>,
+}
+
+pub(crate) struct Inner {
+    pub(crate) db: Db,
+    pub(crate) gateway: Arc<dyn Gateway>,
+    pub(crate) cooldown: Cooldown,
+    active: Mutex<HashMap<i64, Arc<Active>>>,
+    locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+}
+
+/// Cheap to clone; shared by the HTTP handlers and the runner tasks.
+#[derive(Clone)]
+pub struct Agent {
+    pub(crate) inner: Arc<Inner>,
+}
+
+/// One page of a thread for the chat view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct MessagesPage {
+    /// Conversation items, oldest first.
+    pub items: Vec<Item>,
+    /// Messages waiting for the running turn to end.
+    pub queue: Vec<QueuedItem>,
+    /// Whether a turn is running now.
+    pub running: bool,
+    /// Whether older items exist.
+    pub has_more: bool,
+    /// Pass as `before` to get the next older page.
+    pub next_before: Option<u64>,
+    /// Seq up to which the page is complete; live events after it are new.
+    pub last_seq: u64,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl std::fmt::Debug for Agent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Agent")
+    }
+}
+
+impl Agent {
+    /// An agent working on `db`, calling models through `gateway`.
+    pub fn new(db: Db, gateway: Arc<dyn Gateway>) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                db,
+                gateway,
+                cooldown: Cooldown::new(COOLDOWN),
+                active: Mutex::new(HashMap::new()),
+                locks: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    pub(crate) fn db(&self) -> &Db {
+        &self.inner.db
+    }
+
+    /// The lock that orders changes of one thread's queue and runner.
+    pub(crate) fn lock_of(&self, thread_id: i64) -> Arc<tokio::sync::Mutex<()>> {
+        lock(&self.inner.locks)
+            .entry(thread_id)
+            .or_default()
+            .clone()
+    }
+
+    pub(crate) fn active(&self, thread_id: i64) -> Option<Arc<Active>> {
+        lock(&self.inner.active).get(&thread_id).cloned()
+    }
+
+    /// Register a new runner for the thread; the caller holds its lock.
+    pub(crate) fn activate(&self, thread_id: i64) -> Arc<Active> {
+        let a = Arc::new(Active {
+            stop: watch::channel(false).0,
+            first: Mutex::new(Vec::new()),
+        });
+        lock(&self.inner.active).insert(thread_id, a.clone());
+        a
+    }
+
+    /// Forget the runner, unless the thread already has a newer one.
+    pub(crate) fn deactivate(&self, thread_id: i64, a: &Arc<Active>) {
+        let mut map = lock(&self.inner.active);
+        if map.get(&thread_id).is_some_and(|cur| Arc::ptr_eq(cur, a)) {
+            map.remove(&thread_id);
+        }
+    }
+
+    /// Take the items promoted to the front of the queue.
+    pub(crate) fn take_first(a: &Active) -> Vec<u64> {
+        std::mem::take(&mut *lock(&a.first))
+    }
+
+    pub(crate) fn push_first(a: &Active, seq: u64) {
+        lock(&a.first).push(seq);
+    }
+
+    /// The Bot's thread, made on first use. A turn left open by a crash is
+    /// closed. `None` if there is no such Bot.
+    pub async fn open_thread(&self, bot_id: i64) -> Result<Option<Thread>> {
+        let Some(t) = self.db().thread_for_bot(bot_id).await? else {
+            return Ok(None);
+        };
+        let l = self.lock_of(t.id);
+        let _g = l.lock().await;
+        if self.active(t.id).is_none() {
+            self.recover(&t).await?;
+        }
+        Ok(Some(t))
+    }
+
+    /// One thread, or `NotFound`.
+    pub async fn thread(&self, thread_id: i64) -> Result<Thread> {
+        self.db()
+            .get_thread(thread_id)
+            .await?
+            .ok_or(Error::NotFound)
+    }
+
+    /// Whether a turn of the thread is running.
+    pub fn is_running(&self, thread_id: i64) -> bool {
+        self.active(thread_id).is_some()
+    }
+
+    /// Ask the running turn to stop. `false` if nothing was running.
+    pub fn stop(&self, thread_id: i64) -> bool {
+        match self.active(thread_id) {
+            Some(a) => {
+                a.stop.send_replace(true);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// A page of the thread, ending before `before` (newest if `None`).
+    /// Pages are cut at message boundaries; items are oldest first.
+    pub async fn messages(
+        &self,
+        thread_id: i64,
+        before: Option<u64>,
+        limit: u32,
+    ) -> Result<MessagesPage> {
+        self.thread(thread_id).await?;
+        let db = self.db();
+        let upto = db.thread_last_seq(thread_id).await?;
+        let before = before.map_or(upto + 1, |b| b.min(upto + 1));
+        let mut events = db.thread_page(thread_id, before, limit + 1).await?;
+        events.reverse();
+        let (events, has_more, next_before) = cut_page(events, limit);
+        let mut all = events;
+        let running_turns: Vec<i64> = project(&all)
+            .iter()
+            .filter_map(|i| match i {
+                Item::Bot {
+                    turn_id,
+                    status: Status::Running,
+                    ..
+                } => Some(*turn_id),
+                _ => None,
+            })
+            .collect();
+        for turn in running_turns {
+            all.extend(db.turn_deltas(thread_id, turn, upto).await?);
+        }
+        let inter: Vec<Event> = db
+            .thread_interjections(thread_id)
+            .await?
+            .into_iter()
+            .filter(|e| e.seq <= upto)
+            .collect();
+        Ok(MessagesPage {
+            items: project(&all),
+            queue: queue_of(&inter),
+            running: self.is_running(thread_id),
+            has_more,
+            next_before,
+            last_seq: upto,
+        })
+    }
+
+    /// Close a turn that has no end because the server stopped. The caller
+    /// holds the thread's lock and no runner is active.
+    pub(crate) async fn recover(&self, thread: &Thread) -> Result<()> {
+        let page = self.db().thread_page(thread.id, u64::MAX, 100).await?;
+        let find = |kind: &str| page.iter().find(|e| e.data.kind == kind);
+        let Some(started) = find("turn.started") else {
+            return Ok(());
+        };
+        if find("turn.ended").is_some_and(|e| e.seq > started.seq) {
+            return Ok(());
+        }
+        let Some(turn) = started.data.turn_id else {
+            return Ok(());
+        };
+        let partial: String = self
+            .db()
+            .turn_deltas(thread.id, turn, u64::MAX)
+            .await?
+            .iter()
+            .filter_map(|e| serde_json::from_str::<Value>(&e.data.body).ok())
+            .filter_map(|v| v.get("text").and_then(Value::as_str).map(str::to_owned))
+            .collect();
+        if !partial.is_empty() {
+            self.note(
+                thread,
+                turn,
+                "text.done",
+                json!({ "text": partial, "interrupted": true }),
+            )
+            .await?;
+        }
+        let body = json!({
+            "reason": "failed",
+            "error_kind": "interrupted",
+            "message": "伺服器重新啟動，這次回覆中斷了",
+            "usage": {},
+        });
+        self.note(thread, turn, "turn.ended", body).await?;
+        Ok(())
+    }
+
+    /// Append an event of a turn.
+    pub(crate) async fn note(
+        &self,
+        thread: &Thread,
+        turn: i64,
+        kind: &str,
+        body: Value,
+    ) -> Result<u64> {
+        let mut e = NewEvent::new(kind, "bot", body.to_string());
+        e.bot_id = Some(thread.bot_id);
+        e.thread_id = Some(thread.id);
+        e.turn_id = Some(turn);
+        Ok(self.db().append(e).await?)
+    }
+}
+
+/// Drop leading events up to the first message boundary and keep at most
+/// `limit`; says whether older events remain and where to continue.
+fn cut_page(mut events: Vec<Event>, limit: u32) -> (Vec<Event>, bool, Option<u64>) {
+    let limit = limit as usize;
+    if events.len() <= limit {
+        return (events, false, None);
+    }
+    let extra = events.len() - limit;
+    events.drain(..extra);
+    let boundary = events
+        .iter()
+        .position(|e| matches!(e.data.kind.as_str(), "chat.user" | "turn.started"))
+        .unwrap_or(0);
+    events.drain(..boundary);
+    let next = events.first().map(|e| e.seq);
+    (events, true, next)
+}

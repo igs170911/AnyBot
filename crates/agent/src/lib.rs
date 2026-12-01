@@ -1,0 +1,22 @@
+//! The conversation engine: threads as event projections, prompts, and the
+//! runner that streams a model's answer into the event log.
+
+mod agent;
+mod cooldown;
+mod error;
+mod gateway;
+mod interject;
+mod projection;
+mod prompt;
+mod runner;
+mod turn;
+
+#[cfg(test)]
+mod test_support;
+
+pub use agent::{Agent, MessagesPage};
+pub use error::{Error, Result};
+pub use gateway::Gateway;
+pub use interject::{SendMode, SendOutcome};
+pub use projection::{Item, QueuedItem, Status, TurnError, project, queue_of};
+pub use prompt::build_messages;

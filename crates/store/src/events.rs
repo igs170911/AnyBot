@@ -70,6 +70,10 @@ fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
+/// Column list matching [`from_row`].
+pub(crate) const COLUMNS: &str =
+    "seq, at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v, client_id";
+
 /// Returns the seq and whether a new row was written.
 fn insert(conn: &mut Connection, e: &NewEvent) -> Result<(u64, bool)> {
     let tx = conn.transaction()?;
@@ -109,7 +113,7 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
     Ok((u64::try_from(tx.last_insert_rowid()).unwrap_or(0), true))
 }
 
-fn from_row(r: &Row<'_>) -> rusqlite::Result<Event> {
+pub(crate) fn from_row(r: &Row<'_>) -> rusqlite::Result<Event> {
     Ok(Event {
         seq: r.get(0)?,
         at_ms: r.get(1)?,
@@ -131,6 +135,12 @@ impl Db {
     /// Store an event and return its seq. A repeated `client_id` returns the
     /// seq of the event already stored.
     pub async fn append(&self, event: NewEvent) -> Result<u64> {
+        Ok(self.append_if_new(event).await?.0)
+    }
+
+    /// Like [`Db::append`], and also says whether a new row was written
+    /// (`false` when the `client_id` was already stored).
+    pub async fn append_if_new(&self, event: NewEvent) -> Result<(u64, bool)> {
         let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let (seq, inserted) = insert(conn, &event)?;
@@ -138,7 +148,7 @@ impl Db {
             if inserted {
                 let _ = notify.send(seq);
             }
-            Ok(seq)
+            Ok((seq, inserted))
         })
         .await
     }

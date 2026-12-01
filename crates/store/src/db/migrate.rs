@@ -46,6 +46,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0007_provider_restrict",
         sql: include_str!("../../migrations/0007_provider_restrict.sql"),
     },
+    Migration {
+        name: "0008_threads",
+        sql: include_str!("../../migrations/0008_threads.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.
