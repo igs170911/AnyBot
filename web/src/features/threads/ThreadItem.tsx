@@ -1,5 +1,5 @@
 import { ArchiveRestore, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChatThread } from "../../lib/api";
 import { statusOf, titleOf } from "./threadState";
 
@@ -33,13 +33,30 @@ export function ThreadPop(props: {
   close: () => void;
 }) {
   const { t, actions, edit, close } = props;
+  const ref = useRef<HTMLDivElement>(null);
+  // Close on Escape or a click outside the row (or header) that owns the menu.
+  useEffect(() => {
+    const owner = ref.current?.parentElement;
+    const away = (e: MouseEvent) => {
+      if (!owner?.contains(e.target as Node)) close();
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [close]);
   const busy = t.state !== "idle";
   const run = (f: () => void) => () => {
     close();
     f();
   };
   return (
-    <div className="thread-pop" role="menu">
+    <div className="thread-pop" role="menu" ref={ref}>
       <button type="button" role="menuitem" onClick={run(edit)}>
         改名
       </button>
