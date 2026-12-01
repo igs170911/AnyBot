@@ -1,0 +1,204 @@
+.page-head {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.btn.primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.services {
+  list-style: none;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.services > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.meta,
+.status {
+  color: var(--sub);
+}
+
+.service-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  text-align: left;
+  color: var(--ink);
+}
+
+.service-row .meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot.ok {
+  background: var(--ok);
+}
+
+.dot.bad {
+  background: var(--bad);
+}
+
+.msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.msg.ok {
+  color: var(--ok);
+}
+
+.msg.bad {
+  color: var(--bad);
+}
+
+.service-panel {
+  padding: 4px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel-actions,
+.test-row,
+.try-row,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.try {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.try-row input,
+.try-row select,
+.field input {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.try-row input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.try-row select {
+  max-width: 100%;
+}
+
+.answer {
+  white-space: pre-wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--raise);
+  min-height: 40px;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 520px;
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.dialog h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.dialog .seg {
+  flex-wrap: wrap;
+  align-self: flex-start;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.field span {
+  width: 40px;
+  flex: none;
+}
+
+.field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.mono {
+  font-family: ui-monospace, monospace;
+}
+
+.actions {
+  justify-content: flex-end;
+}

@@ -1,3 +1,5 @@
+import { splitSse } from "./sse";
+
 /** Thin typed helpers over fetch; the session cookie is same-origin. */
 
 export class ApiError extends Error {
@@ -48,6 +50,71 @@ export type ServerEvent = {
   client_id: string | null;
 };
 
+export type Locality = "local" | "lan" | "cloud";
+export type Provider = {
+  id: number;
+  name: string;
+  protocol: "openai" | "anthropic";
+  base_url: string;
+  locality: Locality;
+  models: string[];
+  model_count: number;
+  last_test_ok: boolean | null;
+  has_key: boolean;
+};
+export type ProviderInput = {
+  name: string;
+  protocol: string;
+  base_url: string;
+};
+export type ProviderTemplate = ProviderInput;
+export type TestResult =
+  | { ok: true; models: string[] }
+  | { ok: false; error: { kind: string; message: string } };
+
+/** One event of a model answer, as the server streams it. */
+export type ModelEvent =
+  | { type: "text_delta" | "thinking_delta"; text: string }
+  | { type: "tool_call"; id: string; name: string; args_json: string }
+  | { type: "usage"; input: number; output: number }
+  | { type: "done"; reason: string }
+  | { type: "error"; kind: string; message: string };
+
+/** Ask one question; `onEvent` is called as each event arrives. */
+export async function tryAsk(
+  id: number,
+  model: string,
+  text: string,
+  onEvent: (e: ModelEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch(`/api/providers/${id}/try`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, text }),
+    signal,
+  });
+  if (!res.ok || !res.body) {
+    const data: unknown = await res.json().catch(() => null);
+    const msg =
+      typeof data === "object" && data !== null && "error" in data
+        ? String((data as { error: unknown }).error)
+        : `錯誤 ${res.status}`;
+    throw new ApiError(res.status, msg);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let rest = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const parsed = splitSse(rest + decoder.decode(value, { stream: true }));
+    rest = parsed.rest;
+    for (const d of parsed.data) onEvent(JSON.parse(d) as ModelEvent);
+  }
+}
+
 export const api = {
   authState: () => request<AuthState>("GET", "/auth/state"),
   setup: (password: string) =>
@@ -61,6 +128,22 @@ export const api = {
     request<SettingValue>("PUT", `/settings/${encodeURIComponent(key)}`, {
       value,
     }),
+  providers: () =>
+    request<{ providers: Provider[] }>("GET", "/providers").then(
+      (r) => r.providers,
+    ),
+  providerTemplates: () =>
+    request<{ templates: ProviderTemplate[] }>(
+      "GET",
+      "/providers/templates",
+    ).then((r) => r.templates),
+  addProvider: (p: ProviderInput) => request<Provider>("POST", "/providers", p),
+  deleteProvider: (id: number) =>
+    request<{ ok: boolean }>("DELETE", `/providers/${id}`),
+  testProvider: (id: number) =>
+    request<TestResult>("POST", `/providers/${id}/test`),
+  testAddress: (base_url: string, protocol: string) =>
+    request<TestResult>("POST", "/providers/test", { base_url, protocol }),
   testEvent: (clientId: string, text: string) =>
     request<{ seq: number }>("POST", "/test-event", {
       client_id: clientId,

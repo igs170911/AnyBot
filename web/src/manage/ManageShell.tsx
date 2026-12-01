@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { type ComponentType, useState } from "react";
+import { ModelsPage } from "./ModelsPage";
 import { SystemPage } from "./SystemPage";
 
 export const ITEMS: {
@@ -64,6 +65,8 @@ export function ManageShell({ item }: { item: string }) {
           <h1>{current?.label}</h1>
           {current?.id === "system" ? (
             <SystemPage />
+          ) : current?.id === "models" ? (
+            <ModelsPage />
           ) : (
             <div className="empty">這裡還是空的</div>
           )}
