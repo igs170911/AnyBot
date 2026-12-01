@@ -366,7 +366,7 @@ button {
 .pinned-grid {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
   padding: 0 8px;
@@ -374,9 +374,21 @@ button {
 
 .pinned-grid a {
   display: flex;
-  justify-content: center;
-  padding: 4px 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
   border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.pinned-grid .name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
 }
 
 .pinned-grid a:hover {

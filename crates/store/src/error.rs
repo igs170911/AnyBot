@@ -73,6 +73,9 @@ pub enum Error {
     /// A model refers to a service that does not exist.
     #[error("找不到服務 {0}")]
     NoSuchProvider(i64),
+    /// Bots still use this service, so it cannot be deleted.
+    #[error("這些 Bot 還在用這個服務：{}。先幫它們換模型", .0.join("、"))]
+    ProviderInUse(Vec<String>),
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,

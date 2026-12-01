@@ -38,6 +38,7 @@ function PinnedBots() {
                 aria-label={b.name}
               >
                 <BotFace face={b.face} scale={3} />
+                <span className="name">{b.name}</span>
               </a>
             </li>
           ))}

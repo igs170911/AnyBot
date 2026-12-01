@@ -3,7 +3,7 @@
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::json;
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::events::insert_in;
 use crate::settings::now_ms;
 use crate::{Db, NewEvent};
@@ -147,6 +147,21 @@ impl Db {
             let Some(name) = name else {
                 return Ok(false);
             };
+            let mut users = conn.prepare(
+                "SELECT DISTINCT b.name, b.deleted_ms IS NOT NULL FROM bot_models m
+                 JOIN bots b ON b.id = m.bot_id WHERE m.provider_id = ?1 ORDER BY b.name",
+            )?;
+            let names = users
+                .query_map([id], |r| {
+                    let name: String = r.get(0)?;
+                    let gone: bool = r.get(1)?;
+                    Ok(if gone { format!("{name}（已刪除）") } else { name })
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(users);
+            if !names.is_empty() {
+                return Err(Error::ProviderInUse(names));
+            }
             conn.execute(
                 "DELETE FROM secrets WHERE id = (SELECT key_secret_id FROM providers WHERE id = ?1)",
                 [id],

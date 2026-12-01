@@ -81,3 +81,38 @@ async fn models_and_events() {
         ["bot.created", "bot.models_changed", "bot.models_changed"]
     );
 }
+
+#[tokio::test]
+async fn provider_in_use_cannot_be_deleted() {
+    let db = Db::open(&temp_dir("provider-in-use")).unwrap();
+    let p = db
+        .add_provider(NewProvider {
+            name: "p".into(),
+            protocol: "openai".into(),
+            base_url: "http://x/v1".into(),
+        })
+        .await
+        .unwrap();
+    let a = db.create_bot(new_bot("小研")).await.unwrap();
+    let b = db.create_bot(new_bot("小寫")).await.unwrap();
+    let m = |rank| crate::BotModel {
+        rank,
+        provider_id: p.id,
+        model: "m".into(),
+        thinking: "auto".into(),
+    };
+    for bot in [&a, &b] {
+        db.set_bot_models(bot.id, vec![m(0)]).await.unwrap();
+    }
+    let err = db.delete_provider(p.id).await.unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "這些 Bot 還在用這個服務：小寫、小研。先幫它們換模型"
+    );
+    assert!(db.get_provider(p.id).await.unwrap().is_some());
+    assert_eq!(db.get_bot_models(a.id).await.unwrap().len(), 1);
+    for bot in [&a, &b] {
+        db.set_bot_models(bot.id, vec![]).await.unwrap();
+    }
+    assert!(db.delete_provider(p.id).await.unwrap());
+}
