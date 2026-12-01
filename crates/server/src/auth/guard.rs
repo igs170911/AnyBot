@@ -10,7 +10,12 @@ use crate::error::ApiError;
 use crate::state::AppState;
 
 /// Paths that work without being logged in.
-const PUBLIC: &[&str] = &["/api/auth/state", "/api/auth/setup", "/api/auth/login"];
+const PUBLIC: &[&str] = &[
+    "/api/auth/state",
+    "/api/auth/setup",
+    "/api/auth/login",
+    "/api/setup",
+];
 
 /// Whether `Origin` (if present) names the same host as `Host`. A missing
 /// `Origin` passes: it means a client that is not a browser.

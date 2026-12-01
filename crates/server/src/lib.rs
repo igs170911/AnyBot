@@ -15,6 +15,7 @@ use std::future::Future;
 
 use axum::Router;
 
+pub use api::ScanConfig;
 pub use listen::{FALLBACK_PORTS, bind};
 pub use state::AppState;
 

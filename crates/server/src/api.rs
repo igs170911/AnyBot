@@ -6,12 +6,14 @@ mod groups;
 mod providers;
 mod search;
 mod settings;
+mod setup;
 mod threads;
 mod try_it;
 
 use axum::Router;
 
 pub use providers::saved_client_of;
+pub use setup::ScanConfig;
 
 use crate::auth;
 use crate::state::AppState;
@@ -25,6 +27,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(groups::routes())
         .merge(settings::routes())
         .merge(providers::routes())
+        .merge(setup::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
         .merge(search::routes())

@@ -52,8 +52,21 @@ pub struct Reply {
 
 impl Client {
     pub fn new(db: anybot_store::Db) -> Self {
+        // No test scans a real network: only this machine, on a port nobody uses.
+        let scan = crate::ScanConfig {
+            port: 1,
+            lan: false,
+        };
+        Self::with_state(
+            db.clone(),
+            AppState::new(db.clone(), vault_of(&db)).with_scan(scan),
+        )
+    }
+
+    /// A fake browser on a server built from `state`.
+    pub fn with_state(db: anybot_store::Db, state: AppState) -> Self {
         Self {
-            app: router(AppState::new(db.clone(), vault_of(&db))),
+            app: router(state),
             db,
             cookie: None,
             peer: SocketAddr::from(([192, 168, 1, 10], 5000)),

@@ -9,6 +9,7 @@ use anybot_provider::{AcpPool, Backoff};
 use anybot_store::{Db, Vault};
 use tokio::sync::{broadcast, watch};
 
+use crate::api::ScanConfig;
 use crate::auth::Lockouts;
 use crate::gateway::SavedServices;
 
@@ -28,6 +29,7 @@ pub struct AppState {
     backoff: Backoff,
     agent: Agent,
     acp: AcpPool,
+    scan: ScanConfig,
 }
 
 impl AppState {
@@ -44,6 +46,7 @@ impl AppState {
             shutdown: watch::channel(false).0,
             revoked: broadcast::channel(64).0,
             backoff,
+            scan: ScanConfig::default(),
         }
     }
 
@@ -53,6 +56,18 @@ impl AppState {
         self.backoff = backoff;
         self.agent = make_agent(&self.db, &self.vault, backoff, &self.acp);
         self
+    }
+
+    /// Scan other ports or only this machine for Ollama (tests never scan a network).
+    #[must_use]
+    pub fn with_scan(mut self, scan: ScanConfig) -> Self {
+        self.scan = scan;
+        self
+    }
+
+    /// What the first-run Ollama scan looks at.
+    pub(crate) fn scan_config(&self) -> ScanConfig {
+        self.scan
     }
 
     /// Waiting rules for retrying model calls.
