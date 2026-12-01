@@ -1,0 +1,16 @@
+.PHONY: check-fast check test file-size
+
+MAX_LINES ?= 500
+
+check-fast: file-size
+	cargo fmt --all --check
+	cargo clippy --workspace --all-targets --quiet -- -D warnings
+	cargo test --workspace --quiet
+
+check: check-fast
+
+test:
+	cargo test --workspace
+
+file-size:
+	@git ls-files -co --exclude-standard '*.rs' '*.ts' '*.tsx' | xargs -r wc -l | awk -v m=$(MAX_LINES) '$$2 != "total" && $$1 > m { print "over " m " lines: " $$2; bad = 1 } END { exit bad }'
