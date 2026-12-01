@@ -1,9 +1,10 @@
 //! `/api/bots/{id}/thread` and `/api/threads/{id}/...`: chat messages, stop, queue.
 
+mod manage;
 #[cfg(test)]
 mod tests;
 
-use anybot_agent::{SendMode, SendOutcome};
+use anybot_agent::{SendMode, SendOutcome, ThreadState};
 use anybot_store::Thread;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -26,6 +27,7 @@ const MAX_LIMIT: u32 = 1000;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .merge(manage::routes())
         .route("/bots/{id}/thread", get(open))
         .route("/threads/{id}/messages", get(messages).post(send))
         .route("/threads/{id}/stop", post(stop))
@@ -33,11 +35,11 @@ pub fn routes() -> Router<AppState> {
         .route("/threads/{id}/queue/{seq}/now", post(promote))
 }
 
-fn not_found() -> ApiError {
+pub(super) fn not_found() -> ApiError {
     ApiError::new(StatusCode::NOT_FOUND, "找不到這個對話")
 }
 
-fn map(e: anybot_agent::Error) -> ApiError {
+pub(super) fn map(e: anybot_agent::Error) -> ApiError {
     match e {
         anybot_agent::Error::NotFound => not_found(),
         anybot_agent::Error::Busy => ApiError::conflict("對話進行中，不能這樣做"),
@@ -46,12 +48,17 @@ fn map(e: anybot_agent::Error) -> ApiError {
     }
 }
 
-fn thread_view(t: &Thread, running: bool) -> Value {
+pub(super) fn thread_view(t: &Thread, state: ThreadState) -> Value {
     json!({
         "id": t.id,
         "bot_id": t.bot_id,
         "title": t.title(),
-        "running": running,
+        "title_custom": t.title_custom,
+        "state": state,
+        "running": state == ThreadState::Running,
+        "archived": t.archived_ms.is_some(),
+        "updated_ms": t.updated_ms,
+        "forked_from": t.forked_from.map(|f| json!({"thread_id": f.thread_id, "seq": f.seq})),
     })
 }
 
@@ -74,7 +81,7 @@ async fn open(
         .await
         .map_err(map)?
         .ok_or_else(not_found)?;
-    Ok(Json(thread_view(&t, state.agent().is_running(t.id))))
+    Ok(Json(thread_view(&t, state.agent().state_of(t.id))))
 }
 
 #[derive(Deserialize)]

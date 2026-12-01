@@ -3,6 +3,7 @@
 mod bots;
 mod events;
 mod providers;
+mod search;
 mod settings;
 mod threads;
 mod try_it;
@@ -24,5 +25,6 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(providers::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
+        .merge(search::routes())
         .layer(axum::middleware::from_fn_with_state(state, auth::guard))
 }
