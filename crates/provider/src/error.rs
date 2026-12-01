@@ -40,7 +40,9 @@ impl ErrorKind {
     pub fn from_api_code(code: &str) -> Option<Self> {
         match code {
             "context_length_exceeded" | "string_above_max_length" => Some(Self::ContextTooLong),
-            "insufficient_quota" | "billing_hard_limit_reached" => Some(Self::QuotaExceeded),
+            "insufficient_quota" | "billing_hard_limit_reached" | "billing_error" => {
+                Some(Self::QuotaExceeded)
+            }
             "invalid_api_key" | "authentication_error" | "permission_error" => {
                 Some(Self::AuthInvalid)
             }

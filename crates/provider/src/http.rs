@@ -1,0 +1,57 @@
+//! What the HTTP adapters share: a failed attempt, transport errors, error bodies.
+
+use std::time::Duration;
+
+use reqwest::Response;
+use serde_json::Value;
+
+use crate::error::{ErrorKind, ProviderError};
+
+/// A failed attempt, with the server's wish for when to come back.
+pub(crate) struct Failure {
+    pub(crate) err: ProviderError,
+    pub(crate) retry_after: Option<Duration>,
+}
+
+impl From<ProviderError> for Failure {
+    fn from(err: ProviderError) -> Self {
+        Self {
+            err,
+            retry_after: None,
+        }
+    }
+}
+
+/// A transport failure: no connection, or anything else on the way.
+pub(crate) fn transport(e: &reqwest::Error) -> ProviderError {
+    if e.is_connect() {
+        ProviderError::new(ErrorKind::Unreachable)
+    } else {
+        ProviderError::new(ErrorKind::Temporary)
+    }
+}
+
+/// Turn a non-success response into a failure, using the structured error
+/// code when the body has one, else the status.
+pub(crate) async fn http_failure(resp: Response) -> Failure {
+    let status = resp.status().as_u16();
+    let retry_after = resp
+        .headers()
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .map(Duration::from_secs);
+    let body: Value = resp.json().await.unwrap_or(Value::Null);
+    let e = &body["error"];
+    let coded = e["code"]
+        .as_str()
+        .or_else(|| e["type"].as_str())
+        .and_then(ErrorKind::from_api_code);
+    Failure {
+        err: ProviderError::http(
+            coded.unwrap_or_else(|| ErrorKind::from_status(status)),
+            status,
+        ),
+        retry_after,
+    }
+}

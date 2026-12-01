@@ -1,0 +1,181 @@
+//! Tests of the Anthropic adapter against a scripted fake server.
+
+use std::time::Duration;
+
+use serde_json::Value;
+use tokio::sync::mpsc::Receiver;
+
+use crate::test_support::{Fake, Reply};
+use crate::*;
+
+const STREAM: &str = include_str!("../../tests/fixtures/anthropic_stream.sse");
+const MODELS: &str = include_str!("../../tests/fixtures/anthropic_models.json");
+
+fn client(base: &str, key: Option<&str>) -> Anthropic {
+    let t = Timeouts {
+        connect: Duration::from_secs(2),
+        first_token: Duration::from_secs(5),
+        idle: Duration::from_secs(5),
+    };
+    Anthropic::new(base, key.map(str::to_owned), t, Backoff::instant()).unwrap()
+}
+
+async fn collect(mut rx: Receiver<Event>) -> Vec<Event> {
+    let mut out = Vec::new();
+    while let Some(e) = rx.recv().await {
+        out.push(e);
+    }
+    out
+}
+
+fn sent_body(fake: &Fake) -> Value {
+    let sent = fake.requests.lock().unwrap().join("");
+    serde_json::from_str(sent.split("\r\n\r\n").nth(1).unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn anthropic_streams_text_and_thinking() {
+    // 7-byte pieces cut lines and Chinese characters in the middle.
+    let fake = Fake::start(vec![Reply::sse_in_pieces(STREAM.as_bytes(), 7)]).await;
+    let c = client(&fake.base, Some("k-test"));
+    let events = collect(c.chat(&Request::ask("claude-test", "嗨"))).await;
+    assert_eq!(
+        events[..3],
+        [
+            Event::ThinkingDelta {
+                text: "先想一下".to_owned()
+            },
+            Event::TextDelta {
+                text: "你好".to_owned()
+            },
+            Event::TextDelta {
+                text: "，世界".to_owned()
+            },
+        ]
+    );
+    assert_eq!(
+        events[3],
+        Event::ToolCall {
+            id: "toolu_01".into(),
+            name: "get_time".into(),
+            args_json: "{\"tz\":\"UTC\"}".into()
+        }
+    );
+    assert_eq!(
+        events.last(),
+        Some(&Event::Done {
+            reason: DoneReason::ToolCalls
+        })
+    );
+    let raw = fake.requests.lock().unwrap().join("").to_lowercase();
+    assert!(raw.contains("post /v1/messages"));
+    assert!(raw.contains("x-api-key: k-test"));
+    assert!(raw.contains("anthropic-version: 2023-06-01"));
+    let body = sent_body(&fake);
+    assert_eq!(body["stream"], true);
+    assert_eq!(body["messages"][0]["content"], "嗨");
+    assert!(body.get("thinking").is_none());
+}
+
+#[tokio::test]
+async fn anthropic_usage_is_reported() {
+    let fake = Fake::start(vec![Reply::ok("text/event-stream", STREAM.as_bytes())]).await;
+    let events = collect(client(&fake.base, None).chat(&Request::ask("m", "x"))).await;
+    let n = events.len();
+    assert_eq!(
+        events[n - 2],
+        Event::Usage {
+            input: 25,
+            output: 15,
+            cache_read: 4,
+            cache_write: 6
+        }
+    );
+}
+
+#[tokio::test]
+async fn anthropic_thinking_levels_set_budget_and_max_tokens() {
+    for (level, budget) in [(Thinking::Balanced, 4096u32), (Thinking::Deep, 16384u32)] {
+        let fake = Fake::start(vec![Reply::ok("text/event-stream", STREAM.as_bytes())]).await;
+        let mut req = Request::ask("m", "x");
+        req.thinking = level;
+        req.max_tokens = Some(1000);
+        collect(client(&fake.base, None).chat(&req)).await;
+        let body = sent_body(&fake);
+        assert_eq!(body["thinking"]["budget_tokens"], budget);
+        assert!(body["max_tokens"].as_u64().unwrap() > u64::from(budget));
+    }
+    let fake = Fake::start(vec![Reply::ok("text/event-stream", STREAM.as_bytes())]).await;
+    let mut req = Request::ask("m", "x");
+    req.thinking = Thinking::Fast;
+    collect(client(&fake.base, None).chat(&req)).await;
+    assert!(sent_body(&fake).get("thinking").is_none());
+}
+
+fn error_kind(events: &[Event]) -> Option<ErrorKind> {
+    match events.last() {
+        Some(Event::Error { kind, .. }) => Some(*kind),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn anthropic_529_is_temporary() {
+    let fake = Fake::start(vec![Reply::status(
+        529,
+        r#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#,
+    )])
+    .await;
+    let events = collect(client(&fake.base, None).chat(&Request::ask("m", "x"))).await;
+    assert_eq!(error_kind(&events), Some(ErrorKind::Temporary));
+    assert_eq!(fake.hits(), 4, "one try and three retries");
+}
+
+#[tokio::test]
+async fn anthropic_401_is_auth_invalid() {
+    let fake = Fake::start(vec![Reply::status(
+        401,
+        r#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#,
+    )])
+    .await;
+    let events = collect(client(&fake.base, Some("bad")).chat(&Request::ask("m", "x"))).await;
+    assert_eq!(error_kind(&events), Some(ErrorKind::AuthInvalid));
+    assert_eq!(fake.hits(), 1);
+    assert_eq!(
+        client(&fake.base, Some("bad"))
+            .list_models()
+            .await
+            .unwrap_err()
+            .kind,
+        ErrorKind::AuthInvalid
+    );
+}
+
+#[tokio::test]
+async fn anthropic_billing_error_is_quota() {
+    let fake = Fake::start(vec![Reply::status(
+        400,
+        r#"{"type":"error","error":{"type":"billing_error","message":"x"}}"#,
+    )])
+    .await;
+    let events = collect(client(&fake.base, None).chat(&Request::ask("m", "x"))).await;
+    assert_eq!(error_kind(&events), Some(ErrorKind::QuotaExceeded));
+}
+
+#[tokio::test]
+async fn anthropic_error_event_in_stream() {
+    let sse = "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"x\"}}\n\n";
+    let fake = Fake::start(vec![Reply::ok("text/event-stream", sse.as_bytes())]).await;
+    let events = collect(client(&fake.base, None).chat(&Request::ask("m", "x"))).await;
+    assert_eq!(error_kind(&events), Some(ErrorKind::Temporary));
+}
+
+#[tokio::test]
+async fn anthropic_list_models() {
+    let fake = Fake::start(vec![Reply::ok("application/json", MODELS.as_bytes())]).await;
+    let ids = client(&fake.base, Some("k")).list_models().await.unwrap();
+    assert_eq!(ids, vec!["claude-haiku-test", "claude-sonnet-test"]);
+    let raw = fake.requests.lock().unwrap()[0].to_lowercase();
+    assert!(raw.starts_with("get /v1/models"));
+    assert!(raw.contains("x-api-key: k"));
+}

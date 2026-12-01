@@ -1,6 +1,9 @@
 //! Talking to model services: one request type, one stream of events.
 
+mod anthropic;
 mod error;
+mod http;
+mod lines;
 mod locality;
 mod openai;
 mod retry;
@@ -10,6 +13,7 @@ mod types;
 #[cfg(test)]
 mod test_support;
 
+pub use anthropic::Anthropic;
 pub use error::{ErrorKind, ProviderError};
 pub use locality::{Locality, locality, normalize_base_url};
 pub use openai::OpenAi;

@@ -1,0 +1,1 @@
+{"data":[{"type":"model","id":"claude-sonnet-test","display_name":"Claude Sonnet Test","created_at":"2026-01-01T00:00:00Z"},{"type":"model","id":"claude-haiku-test","display_name":"Claude Haiku Test","created_at":"2026-01-01T00:00:00Z"}],"has_more":false,"first_id":"claude-sonnet-test","last_id":"claude-haiku-test"}

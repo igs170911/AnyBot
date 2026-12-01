@@ -5,33 +5,20 @@ mod sse;
 #[cfg(test)]
 mod tests;
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use reqwest::{RequestBuilder, Response};
+use reqwest::RequestBuilder;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
 use crate::error::{ErrorKind, ProviderError};
+use crate::http::{Failure, http_failure, transport};
+use crate::lines::Lines;
 use crate::retry::{Backoff, MAX_RETRIES};
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Part, Request, Role, Thinking};
-use sse::{Lines, Parser, Step};
-
-/// A failed attempt, with the server's wish for when to come back.
-struct Failure {
-    err: ProviderError,
-    retry_after: Option<Duration>,
-}
-
-impl From<ProviderError> for Failure {
-    fn from(err: ProviderError) -> Self {
-        Self {
-            err,
-            retry_after: None,
-        }
-    }
-}
+use sse::{Parser, Step};
 
 /// One OpenAI-compatible service. Cheap to clone.
 #[derive(Debug, Clone)]
@@ -41,14 +28,6 @@ pub struct OpenAi {
     http: reqwest::Client,
     timeouts: Timeouts,
     backoff: Backoff,
-}
-
-fn transport(e: &reqwest::Error) -> ProviderError {
-    if e.is_connect() {
-        ProviderError::new(ErrorKind::Unreachable)
-    } else {
-        ProviderError::new(ErrorKind::Temporary)
-    }
 }
 
 fn role(r: Role) -> &'static str {
@@ -110,31 +89,6 @@ fn chat_body(req: &Request) -> Value {
         }
     }
     body
-}
-
-/// Turn a non-success response into a failure, using the structured error
-/// code when the body has one, else the status.
-async fn http_failure(resp: Response) -> Failure {
-    let status = resp.status().as_u16();
-    let retry_after = resp
-        .headers()
-        .get("retry-after")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .map(Duration::from_secs);
-    let body: Value = resp.json().await.unwrap_or(Value::Null);
-    let e = &body["error"];
-    let coded = e["code"]
-        .as_str()
-        .or_else(|| e["type"].as_str())
-        .and_then(ErrorKind::from_api_code);
-    Failure {
-        err: ProviderError::http(
-            coded.unwrap_or_else(|| ErrorKind::from_status(status)),
-            status,
-        ),
-        retry_after,
-    }
 }
 
 impl OpenAi {
