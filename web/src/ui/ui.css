@@ -141,3 +141,32 @@
   display: block;
   line-height: 0;
 }
+
+.agent-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+}
+
+.agent-card.on {
+  border-color: var(--ink);
+}
+
+.agent-card .sub {
+  color: var(--sub);
+  font-style: normal;
+  font-size: 12px;
+}

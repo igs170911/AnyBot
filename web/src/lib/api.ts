@@ -261,6 +261,14 @@ export async function tryAsk(
 }
 
 export const api = {
+  /** Which first-run step is next; `null` when set up. Needs no login. */
+  setupStep: () =>
+    request<{ step: 1 | 2 | 3 | null }>("GET", "/setup").then((r) => r.step),
+  /** Base URLs of the Ollama services found on this machine and its network. */
+  ollamaScan: () =>
+    request<{ urls: string[] }>("POST", "/setup/ollama-scan").then(
+      (r) => r.urls,
+    ),
   authState: () => request<AuthState>("GET", "/auth/state"),
   setup: (password: string) =>
     request<{ device_id: string }>("POST", "/auth/setup", { password }),

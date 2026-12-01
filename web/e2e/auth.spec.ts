@@ -7,7 +7,7 @@ test("set_password_then_login", async ({ page, context }) => {
   await page.getByLabel("密碼", { exact: true }).fill(PASSWORD);
   await page.getByLabel("再輸入一次").fill(PASSWORD);
   await page.getByRole("button", { name: "設定" }).click();
-  await expect(page.getByText("還沒有 Bot", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "接一個模型" })).toBeVisible();
 
   await context.request.post("/api/auth/logout");
   await page.goto("/");
@@ -18,6 +18,6 @@ test("set_password_then_login", async ({ page, context }) => {
   await expect(page.getByRole("alert")).toHaveText("密碼不對");
   await page.getByLabel("密碼").fill(PASSWORD);
   await page.getByRole("button", { name: "登入" }).click();
-  await expect(page.getByText("還沒有 Bot", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "接一個模型" })).toBeVisible();
   await login(context);
 });

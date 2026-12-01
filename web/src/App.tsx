@@ -3,11 +3,13 @@ import { AuthPage } from "./features/auth/AuthPage";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { ManageShell } from "./features/manage/ManageShell";
+import { SetupPage } from "./features/setup/SetupPage";
 import { Shell } from "./features/shell/Shell";
 import { Search } from "./features/threads/Search";
 import { ThreadList } from "./features/threads/ThreadList";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { type AuthState, api } from "./lib/api";
+import { go } from "./lib/router";
 
 export function App() {
   const [auth, setAuth] = useState<AuthState | null>(null);
@@ -24,6 +26,20 @@ export function App() {
   }, []);
   useEffect(refresh, [refresh]);
 
+  // undefined: not asked yet; null: set up; otherwise the step to show.
+  const [step, setStep] = useState<1 | 2 | 3 | null | undefined>(undefined);
+  const loggedIn = auth?.logged_in === true;
+  const askStep = useCallback(() => {
+    api
+      .setupStep()
+      .then(setStep)
+      .catch(() => setStep(null));
+  }, []);
+  useEffect(() => {
+    if (loggedIn) askStep();
+    else setStep(undefined);
+  }, [loggedIn, askStep]);
+
   if (!auth) {
     return (
       <main className="auth">
@@ -31,8 +47,29 @@ export function App() {
       </main>
     );
   }
-  if (!auth.password_set) return <AuthPage mode="setup" done={refresh} />;
+  if (!auth.password_set) {
+    return (
+      <SetupPage
+        step={1}
+        passwordStep={<AuthPage mode="setup" embedded done={refresh} />}
+        finished={() => undefined}
+      />
+    );
+  }
   if (!auth.logged_in) return <AuthPage mode="login" done={refresh} />;
+  if (step === undefined) return <main className="auth" />;
+  if (step !== null) {
+    return (
+      <SetupPage
+        step={step}
+        passwordStep={null}
+        finished={(id) => {
+          go(`#/chat/${id}`);
+          askStep();
+        }}
+      />
+    );
+  }
   return (
     <Shell
       onLoggedOut={refresh}

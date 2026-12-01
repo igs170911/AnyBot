@@ -12,7 +12,10 @@ export const SCREENS = path.resolve(
 );
 
 /** Log in through the API; the context keeps the session cookie. */
-export async function login(context: BrowserContext) {
+export async function login(
+  context: BrowserContext,
+  opts: { bot?: boolean } = {},
+) {
   const state = await context.request.get("/api/auth/state");
   const { password_set } = (await state.json()) as { password_set: boolean };
   const path = password_set ? "/api/auth/login" : "/api/auth/setup";
@@ -20,6 +23,38 @@ export async function login(context: BrowserContext) {
     data: { password: PASSWORD },
   });
   if (!res.ok()) throw new Error(`login failed: ${res.status()}`);
+  await pastSetup(context, opts.bot ?? true);
+}
+
+/**
+ * A fresh data dir shows the three first-run steps until it has a service
+ * and a Bot. Specs that are not about those steps start past them: the
+ * missing pieces are added through the API (the address is never called);
+ * `bot: false` leaves out the Bot for specs that count their own.
+ */
+async function pastSetup(context: BrowserContext, withBot: boolean) {
+  const step = async () =>
+    (
+      (await (await context.request.get("/api/setup")).json()) as {
+        step: number | null;
+      }
+    ).step;
+  if ((await step()) === 2) {
+    const r = await context.request.post("/api/providers", {
+      data: {
+        name: "起步服務",
+        protocol: "openai",
+        base_url: "http://127.0.0.1:9/v1",
+      },
+    });
+    if (!r.ok()) throw new Error(`seed service failed: ${r.status()}`);
+  }
+  if (withBot && (await step()) === 3) {
+    const r = await context.request.post("/api/bots", {
+      data: { name: "起步 Bot" },
+    });
+    if (!r.ok()) throw new Error(`seed bot failed: ${r.status()}`);
+  }
 }
 
 export async function openDiagnostics(page: Page) {

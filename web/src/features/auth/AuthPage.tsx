@@ -9,9 +9,12 @@ const MIN = 8;
 export function AuthPage({
   mode,
   done,
+  embedded = false,
 }: {
   mode: "setup" | "login";
   done: () => void;
+  /** Only the form: the first-run steps supply the Bot and the title. */
+  embedded?: boolean;
 }) {
   const [pw, setPw] = useState("");
   const [again, setAgain] = useState("");
@@ -36,40 +39,43 @@ export function AuthPage({
     }
   }
 
-  return (
-    <main className="auth">
-      <form className="auth-card" onSubmit={submit}>
-        <PixelBot shape="blob" color="#c06244" state="idle" scale={5} />
-        <h1>{setup ? "設定密碼" : "登入"}</h1>
+  const form = (
+    <form className="auth-card" onSubmit={submit}>
+      {!embedded && (
+        <>
+          <PixelBot shape="blob" color="#c06244" state="idle" scale={5} />
+          <h1>{setup ? "設定密碼" : "登入"}</h1>
+        </>
+      )}
+      <label>
+        密碼
+        <input
+          type="password"
+          autoComplete={setup ? "new-password" : "current-password"}
+          value={pw}
+          onChange={(e) => setPw(e.target.value)}
+        />
+      </label>
+      {setup && (
         <label>
-          密碼
+          再輸入一次
           <input
             type="password"
-            autoComplete={setup ? "new-password" : "current-password"}
-            value={pw}
-            onChange={(e) => setPw(e.target.value)}
+            autoComplete="new-password"
+            value={again}
+            onChange={(e) => setAgain(e.target.value)}
           />
         </label>
-        {setup && (
-          <label>
-            再輸入一次
-            <input
-              type="password"
-              autoComplete="new-password"
-              value={again}
-              onChange={(e) => setAgain(e.target.value)}
-            />
-          </label>
-        )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className="primary" disabled={busy || pw === ""}>
-          {setup ? "設定" : "登入"}
-        </button>
-      </form>
-    </main>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="primary" disabled={busy || pw === ""}>
+        {setup ? "設定" : "登入"}
+      </button>
+    </form>
   );
+  return embedded ? form : <main className="auth">{form}</main>;
 }

@@ -1,0 +1,145 @@
+.setup {
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+.setup-col {
+  width: 100%;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.setup-col h1 {
+  font-size: 24px;
+  margin-top: 14px;
+}
+
+.setup-sub {
+  color: var(--sub);
+  margin-top: -6px;
+  margin-bottom: 8px;
+}
+
+.setup-bars {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.setup-bars i {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.setup-bars i.on {
+  background: var(--ink);
+}
+
+.setup .auth-card {
+  max-width: 340px;
+}
+
+.setup-card {
+  list-style: none;
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.setup-row + .setup-row {
+  border-top: 1px solid var(--line);
+}
+
+.setup-row-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 24px;
+  text-align: left;
+  color: var(--ink);
+  font-size: 17px;
+}
+
+.setup-row-head span {
+  flex: 1;
+  color: var(--sub);
+  font-size: 15px;
+}
+
+.setup-row-head .tick {
+  color: var(--ok);
+}
+
+.setup-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 24px 20px;
+}
+
+.setup-test {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.setup-have {
+  align-self: flex-start;
+}
+
+.setup-nav {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+}
+
+.setup-nav .btn {
+  padding: 11px 22px;
+}
+
+.setup-tiles {
+  list-style: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.setup-tile {
+  width: 100%;
+  min-height: 108px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.setup-tile.on {
+  border: 2px solid var(--ink);
+}
+
+.setup-name {
+  width: 100%;
+}
+
+.setup-nav .primary {
+  width: auto;
+}

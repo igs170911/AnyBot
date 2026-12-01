@@ -23,7 +23,7 @@ async function start(browser: Browser, name: string) {
     baseURL: server.url,
     viewport: { width: 1440, height: 900 },
   });
-  await login(ctx);
+  await login(ctx, { bot: false });
   return { server, ctx };
 }
 
