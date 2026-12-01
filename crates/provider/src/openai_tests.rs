@@ -1,0 +1,211 @@
+use std::time::Duration;
+
+use serde_json::Value;
+use tokio::sync::mpsc::Receiver;
+
+use crate::fake::{Fake, Reply};
+use crate::*;
+
+const STREAM: &str = include_str!("fixtures/chat_stream.sse");
+const MODELS: &str = include_str!("fixtures/models.json");
+
+fn client(base: &str, timeouts: Timeouts) -> OpenAi {
+    OpenAi::new(base, None, timeouts, Backoff::instant()).unwrap()
+}
+
+fn fast() -> Timeouts {
+    Timeouts {
+        connect: Duration::from_secs(2),
+        first_token: Duration::from_secs(5),
+        idle: Duration::from_secs(5),
+    }
+}
+
+async fn collect(mut rx: Receiver<Event>) -> Vec<Event> {
+    let mut out = Vec::new();
+    while let Some(e) = rx.recv().await {
+        out.push(e);
+    }
+    out
+}
+
+fn text(s: &str) -> Event {
+    Event::TextDelta { text: s.to_owned() }
+}
+
+#[tokio::test]
+async fn streams_text_deltas_in_order() {
+    // 7-byte pieces cut lines and Chinese characters in the middle.
+    let fake = Fake::start(vec![Reply::sse_in_pieces(STREAM.as_bytes(), 7)]).await;
+    let c = client(&fake.base, fast());
+    let events = collect(c.chat(&Request::ask("m", "嗨"))).await;
+    assert_eq!(
+        events[..3],
+        [
+            Event::ThinkingDelta {
+                text: "先想一下".to_owned()
+            },
+            text("你好"),
+            text("，世界"),
+        ]
+    );
+    assert_eq!(
+        events.last(),
+        Some(&Event::Done {
+            reason: DoneReason::Stop
+        })
+    );
+    let sent = fake.requests.lock().unwrap().join("");
+    assert!(sent.contains("POST /chat/completions"));
+    let body: Value = serde_json::from_str(sent.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+    assert_eq!(body["stream"], true);
+    assert_eq!(body["stream_options"]["include_usage"], true);
+    assert_eq!(body["messages"][0]["content"], "嗨");
+}
+
+/// Byte offset just after the `n`th blank-line-terminated block.
+fn after_blocks(n: usize) -> usize {
+    STREAM
+        .match_indices("\n\n")
+        .nth(n - 1)
+        .map_or(STREAM.len(), |(i, _)| i + 2)
+}
+
+#[tokio::test]
+async fn deltas_are_forwarded_before_the_stream_ends() {
+    // Blocks: role, thinking, "你好" ... then silence.
+    let mut reply = Reply::ok("text/event-stream", &STREAM.as_bytes()[..after_blocks(3)]);
+    reply.stall = true;
+    let fake = Fake::start(vec![reply]).await;
+    let mut rx = client(&fake.base, fast()).chat(&Request::ask("m", "x"));
+    let mut got = Vec::new();
+    while let Ok(Some(e)) = tokio::time::timeout(Duration::from_secs(2), rx.recv()).await {
+        got.push(e);
+        if got.contains(&text("你好")) {
+            break;
+        }
+    }
+    assert!(got.contains(&text("你好")), "{got:?}");
+}
+
+#[tokio::test]
+async fn usage_is_reported() {
+    let fake = Fake::start(vec![Reply::ok("text/event-stream", STREAM.as_bytes())]).await;
+    let events = collect(client(&fake.base, fast()).chat(&Request::ask("m", "x"))).await;
+    let n = events.len();
+    assert_eq!(
+        events[n - 2],
+        Event::Usage {
+            input: 12,
+            output: 5,
+            cache_read: 4,
+            cache_write: 0
+        }
+    );
+}
+
+#[tokio::test]
+async fn tool_call_deltas_are_joined() {
+    let sse = concat!(
+        "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"get_time\",\"arguments\":\"\"}}]}}]}\n\n",
+        "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"tz\\\":\"}}]}}]}\n\n",
+        "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"UTC\\\"}\"}}]}}]}\n\n",
+        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let fake = Fake::start(vec![Reply::ok("text/event-stream", sse.as_bytes())]).await;
+    let events = collect(client(&fake.base, fast()).chat(&Request::ask("m", "x"))).await;
+    assert_eq!(
+        events,
+        vec![
+            Event::ToolCall {
+                id: "c1".into(),
+                name: "get_time".into(),
+                args_json: "{\"tz\":\"UTC\"}".into()
+            },
+            Event::Done {
+                reason: DoneReason::ToolCalls
+            }
+        ]
+    );
+}
+
+fn error_kind(events: &[Event]) -> Option<ErrorKind> {
+    match events.last() {
+        Some(Event::Error { kind, .. }) => Some(*kind),
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn http_429_is_retried_then_temporary() {
+    let fake = Fake::start(vec![Reply::status(
+        429,
+        r#"{"error":{"code":"rate_limit_exceeded"}}"#,
+    )])
+    .await;
+    let events = collect(client(&fake.base, fast()).chat(&Request::ask("m", "x"))).await;
+    assert_eq!(error_kind(&events), Some(ErrorKind::Temporary));
+    assert_eq!(fake.hits(), 4, "one try and three retries");
+}
+
+#[tokio::test]
+async fn temporary_error_recovers_on_retry() {
+    let fake = Fake::start(vec![
+        Reply::status(503, "{}"),
+        Reply::ok("text/event-stream", STREAM.as_bytes()),
+    ])
+    .await;
+    let events = collect(client(&fake.base, fast()).chat(&Request::ask("m", "x"))).await;
+    assert!(events.contains(&text("你好")));
+    assert_eq!(fake.hits(), 2);
+}
+
+#[tokio::test]
+async fn quota_code_is_not_retried() {
+    let fake = Fake::start(vec![Reply::status(
+        429,
+        r#"{"error":{"code":"insufficient_quota"}}"#,
+    )])
+    .await;
+    let events = collect(client(&fake.base, fast()).chat(&Request::ask("m", "x"))).await;
+    assert_eq!(error_kind(&events), Some(ErrorKind::QuotaExceeded));
+    assert_eq!(fake.hits(), 1);
+}
+
+#[tokio::test]
+async fn connection_refused_is_unreachable() {
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", l.local_addr().unwrap());
+    drop(l);
+    let c = client(&base, fast());
+    let events = collect(c.chat(&Request::ask("m", "x"))).await;
+    assert_eq!(error_kind(&events), Some(ErrorKind::Unreachable));
+    assert_eq!(
+        c.list_models().await.unwrap_err().kind,
+        ErrorKind::Unreachable
+    );
+}
+
+#[tokio::test]
+async fn idle_timeout_is_error() {
+    let mut reply = Reply::ok("text/event-stream", &STREAM.as_bytes()[..after_blocks(3)]);
+    reply.stall = true;
+    let fake = Fake::start(vec![reply]).await;
+    let t = Timeouts {
+        idle: Duration::from_millis(200),
+        ..fast()
+    };
+    let events = collect(client(&fake.base, t).chat(&Request::ask("m", "x"))).await;
+    assert!(events.contains(&text("你好")));
+    assert_eq!(error_kind(&events), Some(ErrorKind::Temporary));
+    assert_eq!(fake.hits(), 1, "no retry once output was streamed");
+}
+
+#[tokio::test]
+async fn list_models_parses() {
+    let fake = Fake::start(vec![Reply::ok("application/json", MODELS.as_bytes())]).await;
+    let ids = client(&fake.base, fast()).list_models().await.unwrap();
+    assert_eq!(ids, vec!["llama3.2:3b", "qwen3:8b"]);
+    assert!(fake.requests.lock().unwrap()[0].starts_with("GET /models"));
+}
