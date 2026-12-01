@@ -112,3 +112,59 @@
   flex: 1;
   min-width: 0;
 }
+
+.agents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.agent-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+}
+
+.agent-card.on {
+  border-color: var(--ink);
+}
+
+.agent-card i,
+.agent-card small {
+  color: var(--sub);
+  font-style: normal;
+  font-size: 12px;
+}
+
+.agent-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.agent-form details,
+.agent-form .field {
+  width: 100%;
+}
+
+.dialog {
+  max-height: 92vh;
+  overflow-y: auto;
+}

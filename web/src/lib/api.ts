@@ -163,8 +163,17 @@ export type Locality = "local" | "lan" | "cloud";
 export type Provider = {
   id: number;
   name: string;
-  protocol: "openai" | "anthropic";
+  protocol: "openai" | "anthropic" | "acp";
   base_url: string;
+  /** `agent` is an external agent started as a program on the host. */
+  mode: "api" | "agent";
+  agent_kind: string | null;
+  /** The start command the user changed; null means the default. */
+  launch: string | null;
+  /** The command that is run, for an external agent. */
+  command: string | null;
+  /** What to run on the host to sign in, for an external agent. */
+  login: string | null;
   locality: Locality;
   models: string[];
   model_count: number;
@@ -181,6 +190,27 @@ export type ProviderInput = {
   clear_key?: boolean;
 };
 export type ProviderTemplate = ProviderInput;
+export type AgentTemplate = {
+  kind: string;
+  name: string;
+  command: string;
+  login: string;
+  /** The first start downloads an adapter. */
+  downloads: boolean;
+};
+export type AgentInput = {
+  mode: "agent";
+  agent_kind: string;
+  name?: string;
+  launch?: string;
+};
+/** The test button of an external agent. */
+export type AgentTest = {
+  state: "missing" | "login" | "ok" | "error";
+  level: "C";
+  agent: string | null;
+  message: string;
+};
 export type TestResult =
   | { ok: true; models: string[] }
   | { ok: false; error: { kind: string; message: string } };
@@ -297,7 +327,14 @@ export const api = {
       "GET",
       "/providers/templates",
     ).then((r) => r.templates),
+  agentTemplates: () =>
+    request<{ agents: AgentTemplate[] }>("GET", "/providers/templates").then(
+      (r) => r.agents,
+    ),
   addProvider: (p: ProviderInput) => request<Provider>("POST", "/providers", p),
+  addAgent: (p: AgentInput) => request<Provider>("POST", "/providers", p),
+  testAgent: (id: number) =>
+    request<AgentTest>("POST", `/providers/${id}/test`),
   updateProvider: (id: number, p: ProviderInput) =>
     request<Provider>("PUT", `/providers/${id}`, p),
   deleteProvider: (id: number) =>

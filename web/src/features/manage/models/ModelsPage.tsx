@@ -20,6 +20,20 @@ function host(url: string): string {
 }
 
 function Status({ p }: { p: Provider }) {
+  if (p.mode === "agent" && p.last_test_ok)
+    return (
+      <span className="status">
+        <i className="dot ok" />
+        可以用 · C 級
+      </span>
+    );
+  if (p.mode === "agent" && p.last_test_ok === false)
+    return (
+      <span className="status">
+        <i className="dot bad" />
+        不能用
+      </span>
+    );
   if (p.last_test_ok === null) return <span className="status">還沒測試</span>;
   if (p.last_test_ok)
     return (
@@ -77,7 +91,8 @@ export function ModelsPage() {
                 <Cpu size={18} />
                 <b>{p.name}</b>
                 <span className="meta">
-                  {LOCALITY[p.locality]} · {host(p.base_url)}
+                  {LOCALITY[p.locality]} ·{" "}
+                  {p.mode === "agent" ? "外接 Agent" : host(p.base_url)}
                 </span>
                 <Status p={p} />
                 {open === p.id ? (

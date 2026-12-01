@@ -199,3 +199,62 @@ async fn all_models_failing_ends_failed_with_last_error() {
         other => unreachable!("{other:?}"),
     }
 }
+
+#[tokio::test]
+async fn turn_names_its_conversation_for_external_agents() {
+    let s = setup("turn-session", 1).await;
+    say(&s, "c1", "嗨").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    let calls = s.fake.calls();
+    assert_eq!(calls[0].1.session, Some(s.thread.to_string()));
+}
+
+#[tokio::test]
+async fn acting_without_asking_writes_a_notice_and_ends_the_turn() {
+    let s = setup("turn-notice", 1).await;
+    s.fake.script(
+        1,
+        vec![
+            Step::Text("先看看"),
+            Step::Notice("Claude Code 沒先問就動手，已經停下來"),
+            Step::Done,
+        ],
+    );
+    say(&s, "c1", "嗨").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    let page = s.agent.messages(s.thread, None, 50).await.unwrap();
+    let notice = page.items.iter().find_map(|i| match i {
+        Item::Notice { text, .. } => Some(text.clone()),
+        _ => None,
+    });
+    assert_eq!(
+        notice.as_deref(),
+        Some("Claude Code 沒先問就動手，已經停下來")
+    );
+    assert!(!page.running);
+    let events = s.db.thread_history(s.thread).await.unwrap();
+    let call = events.iter().find(|e| e.data.kind == "model.call").unwrap();
+    assert_eq!(body(call)["error_kind"], "other");
+}
+
+#[tokio::test]
+async fn a_note_stays_with_the_answer() {
+    let s = setup("turn-note", 1).await;
+    s.fake.script(
+        1,
+        vec![
+            Step::Note("換不了模型，用預設"),
+            Step::Text("好"),
+            Step::Done,
+        ],
+    );
+    say(&s, "c1", "嗨").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    match bot_item(&s).await {
+        Item::Bot { notes, text, .. } => {
+            assert_eq!(notes, ["換不了模型，用預設"]);
+            assert_eq!(text, "好");
+        }
+        other => unreachable!("{other:?}"),
+    }
+}

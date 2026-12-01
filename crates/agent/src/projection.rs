@@ -233,6 +233,7 @@ fn apply(item: &mut Item, e: &Event) {
             }
             notes.push(switch_note(&b));
         }
+        "turn.note" => notes.push(text_of(&b)),
         "turn.ended" => {
             *status = match b.get("reason").and_then(Value::as_str) {
                 Some("stopped") => Status::Stopped,

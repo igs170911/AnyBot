@@ -190,4 +190,16 @@ describe("group chat", () => {
     s = applyEvent(s, started(3, 8, 3, 3));
     expect(speakerTags(s.items)).toEqual([true, false, true]);
   });
+
+  it("a_turn_note_stays_with_the_reply_and_zero_tokens_are_not_shown", () => {
+    let s = applyEvent(emptyChat, started(1, 7, 1, 1));
+    s = applyEvent(s, ev("turn.note", { text: "換不了模型" }, 1));
+    s = applyEvent(
+      s,
+      ev("turn.ended", { reason: "done", usage: { input: 0, output: 0 } }, 1),
+    );
+    const bot = s.items.at(-1);
+    expect(bot?.kind === "bot" && bot.notes).toEqual(["換不了模型"]);
+    expect(bot?.kind === "bot" && metaLine(bot)).not.toContain("token");
+  });
 });

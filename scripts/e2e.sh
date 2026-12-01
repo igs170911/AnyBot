@@ -9,6 +9,7 @@ log=$root/target/e2e-server.log
 
 (cd web && { [ -d node_modules ] || npm ci; } && npm run build) || exit 1
 cargo build -p anybot-app || exit 1
+cargo build -p anybot-provider --bin fake_acp_agent || exit 1
 
 rm -rf "$data" "$root/target/screens"
 mkdir -p "$data" "$root/target/screens"

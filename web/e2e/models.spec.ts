@@ -144,7 +144,7 @@ test("anthropic_try_streams_answer", async ({ page, context }) => {
     await expect(page.getByText("連上了，找到 1 個模型")).toBeVisible();
     await page.getByRole("button", { name: "加入", exact: true }).click();
 
-    await page.getByRole("button", { name: /Claude/ }).click();
+    await page.locator(".service-row", { hasText: "Claude" }).click();
     await expect(page.getByText("已設定 ••••")).toBeVisible();
     await expect(page.getByRole("button", { name: "換一把" })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(CANARY);

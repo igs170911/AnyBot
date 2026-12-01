@@ -41,6 +41,10 @@ pub enum Step {
     Usage(u64, u64),
     Done,
     Fail(ErrorKind),
+    /// A line for the chat (an external agent was stopped).
+    Notice(&'static str),
+    /// A remark shown with the answer.
+    Note(&'static str),
 }
 
 /// What a scripted service does with each call, by provider id.
@@ -124,6 +128,8 @@ impl Gateway for Fake {
                             reason: DoneReason::Stop,
                         },
                         Step::Fail(k) => Event::error(ProviderError::new(k)),
+                        Step::Notice(t) => Event::Notice { text: t.into() },
+                        Step::Note(t) => Event::Note { text: t.into() },
                     };
                     if tx.send(ev).await.is_err() {
                         return;

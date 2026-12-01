@@ -4,7 +4,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use anybot_agent::Gateway;
-use anybot_provider::{Backoff, ErrorKind, Event, ProviderError, Request};
+use anybot_provider::{AcpPool, Backoff, ErrorKind, Event, ProviderError, Request};
 use anybot_store::{Db, Vault};
 use tokio::sync::mpsc;
 
@@ -16,11 +16,17 @@ pub struct SavedServices {
     db: Db,
     vault: Vault,
     backoff: Backoff,
+    acp: AcpPool,
 }
 
 impl SavedServices {
-    pub fn new(db: Db, vault: Vault, backoff: Backoff) -> Self {
-        Self { db, vault, backoff }
+    pub fn new(db: Db, vault: Vault, backoff: Backoff, acp: AcpPool) -> Self {
+        Self {
+            db,
+            vault,
+            backoff,
+            acp,
+        }
     }
 }
 
@@ -41,7 +47,8 @@ impl Gateway for SavedServices {
                     kind: ErrorKind::Unreachable,
                     message: "這個服務已經不存在".into(),
                 })?;
-            let client = saved_client_of(&self.db, &self.vault, self.backoff, &provider).await?;
+            let client =
+                saved_client_of(&self.db, &self.vault, self.backoff, &self.acp, &provider).await?;
             Ok(client.chat(&req))
         })
     }

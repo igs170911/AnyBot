@@ -1,5 +1,6 @@
 //! Tests of the model-service API and the try-it stream.
 
+mod agent;
 mod keys;
 
 use axum::Router;
@@ -338,22 +339,4 @@ async fn templates_list_the_six_agents() {
     );
     assert_eq!(r.json["agents"][0]["downloads"], true);
     assert_eq!(r.json["agents"][2]["login"], "gemini");
-}
-
-#[tokio::test]
-async fn agent_test_button_answers_in_the_agent_shape() {
-    let mut c = login("agent_test").await;
-    let r = c
-        .post(
-            "/api/providers",
-            json!({"mode": "agent", "agent_kind": "gemini"}),
-        )
-        .await;
-    let id = r.json["id"].as_i64().unwrap();
-    let r = c
-        .post(&format!("/api/providers/{id}/test"), json!({}))
-        .await;
-    assert_eq!(r.status, StatusCode::OK);
-    assert_eq!(r.json["level"], "C");
-    assert!(["missing", "login", "ok", "error"].contains(&r.json["state"].as_str().unwrap()));
 }

@@ -5,15 +5,15 @@ use std::sync::{Arc, Mutex};
 use std::future::Future;
 
 use anybot_agent::Agent;
-use anybot_provider::Backoff;
+use anybot_provider::{AcpPool, Backoff};
 use anybot_store::{Db, Vault};
 use tokio::sync::{broadcast, watch};
 
 use crate::auth::Lockouts;
 use crate::gateway::SavedServices;
 
-fn make_agent(db: &Db, vault: &Vault, backoff: Backoff) -> Agent {
-    let gateway = SavedServices::new(db.clone(), vault.clone(), backoff);
+fn make_agent(db: &Db, vault: &Vault, backoff: Backoff, acp: &AcpPool) -> Agent {
+    let gateway = SavedServices::new(db.clone(), vault.clone(), backoff, acp.clone());
     Agent::new(db.clone(), Arc::new(gateway))
 }
 
@@ -27,14 +27,17 @@ pub struct AppState {
     revoked: broadcast::Sender<String>,
     backoff: Backoff,
     agent: Agent,
+    acp: AcpPool,
 }
 
 impl AppState {
     /// State on top of an opened database and the vault for its secrets.
     pub fn new(db: Db, vault: Vault) -> Self {
         let backoff = Backoff::default();
+        let acp = AcpPool::default();
         Self {
-            agent: make_agent(&db, &vault, backoff),
+            agent: make_agent(&db, &vault, backoff, &acp),
+            acp,
             db,
             vault,
             lockout: Arc::new(Mutex::new(Lockouts::default())),
@@ -48,13 +51,18 @@ impl AppState {
     #[must_use]
     pub fn with_backoff(mut self, backoff: Backoff) -> Self {
         self.backoff = backoff;
-        self.agent = make_agent(&self.db, &self.vault, backoff);
+        self.agent = make_agent(&self.db, &self.vault, backoff, &self.acp);
         self
     }
 
     /// Waiting rules for retrying model calls.
     pub(crate) fn backoff(&self) -> Backoff {
         self.backoff
+    }
+
+    /// The running external-agent programs.
+    pub(crate) fn acp(&self) -> &AcpPool {
+        &self.acp
     }
 
     /// The conversation engine.
@@ -94,6 +102,8 @@ impl AppState {
     /// Tell long-lived responses (SSE) to finish.
     pub(crate) fn begin_shutdown(&self) {
         let _ = self.shutdown.send(true);
+        let pool = self.acp.clone();
+        tokio::spawn(async move { pool.close_all().await });
     }
 
     /// Resolves when shutdown begins.

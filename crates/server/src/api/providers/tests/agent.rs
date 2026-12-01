@@ -1,0 +1,132 @@
+//! Tests of external agents in the service API: the test button and trying
+//! one, against the fake agent program (never a real one).
+
+use std::path::PathBuf;
+use std::sync::Once;
+
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+
+use super::login;
+use crate::test_support::Client;
+
+/// The fake agent program, built if it is not there yet.
+fn fake() -> String {
+    static BUILD: Once = Once::new();
+    let path: PathBuf = [
+        env!("CARGO_MANIFEST_DIR"),
+        "../../target/debug/fake_acp_agent",
+    ]
+    .iter()
+    .collect();
+    BUILD.call_once(|| {
+        if !path.exists() {
+            let status = std::process::Command::new(env!("CARGO"))
+                .args([
+                    "build",
+                    "-q",
+                    "-p",
+                    "anybot-provider",
+                    "--bin",
+                    "fake_acp_agent",
+                ])
+                .status();
+            assert!(
+                status.is_ok_and(|s| s.success()),
+                "could not build the fake agent"
+            );
+        }
+    });
+    path.to_string_lossy().into_owned()
+}
+
+async fn add(c: &mut Client, kind: &str, launch: String) -> i64 {
+    let r = c
+        .post(
+            "/api/providers",
+            json!({"mode": "agent", "agent_kind": kind, "launch": launch}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    r.json["id"].as_i64().unwrap()
+}
+
+async fn test(c: &mut Client, id: i64) -> Value {
+    let r = c
+        .post(&format!("/api/providers/{id}/test"), json!({}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    r.json
+}
+
+async fn stored(c: &mut Client, id: i64) -> Value {
+    let all = c.get("/api/providers").await.json;
+    all["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == id)
+        .cloned()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn test_button_says_missing_when_the_command_is_not_installed() {
+    let mut c = login("agent_missing").await;
+    let id = add(&mut c, "claude", "no-such-agent-xyz --acp".into()).await;
+    let r = test(&mut c, id).await;
+    assert_eq!(
+        (r["state"].as_str(), r["level"].as_str()),
+        (Some("missing"), Some("C"))
+    );
+    assert!(r["message"].as_str().unwrap().contains("no-such-agent-xyz"));
+    assert_eq!(stored(&mut c, id).await["last_test_ok"], false);
+}
+
+#[tokio::test]
+async fn test_button_says_login_with_the_login_command() {
+    let mut c = login("agent_login").await;
+    let id = add(&mut c, "claude", format!("{} login", fake())).await;
+    let r = test(&mut c, id).await;
+    assert_eq!(r["state"], "login");
+    assert_eq!(
+        r["message"],
+        "Claude Code 還沒登入，請在主機上執行 claude auth login"
+    );
+}
+
+#[tokio::test]
+async fn test_button_says_ok_and_keeps_the_models() {
+    let mut c = login("agent_ok").await;
+    let id = add(&mut c, "codex", format!("{} models", fake())).await;
+    let r = test(&mut c, id).await;
+    assert_eq!(
+        (r["state"].as_str(), r["agent"].as_str()),
+        (Some("ok"), Some("Fake Agent 1.0"))
+    );
+    let p = stored(&mut c, id).await;
+    assert_eq!(p["last_test_ok"], true);
+    assert_eq!(p["models"], json!(["default", "m-a", "m-b"]));
+    assert_eq!(p["locality"], "cloud");
+}
+
+#[tokio::test]
+async fn trying_an_agent_streams_its_answer() {
+    let mut c = login("agent_try").await;
+    let id = add(&mut c, "gemini", fake()).await;
+    let r = c
+        .post(
+            &format!("/api/providers/{id}/try"),
+            json!({"model": "default", "text": "嗨"}),
+        )
+        .await;
+    let texts: Vec<String> = r
+        .text
+        .lines()
+        .filter_map(|l| l.strip_prefix("data:"))
+        .filter_map(|d| serde_json::from_str::<Value>(d.trim()).ok())
+        .filter(|e| e["type"] == "text_delta")
+        .map(|e| e["text"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(texts, ["one", " two", " three"]);
+}

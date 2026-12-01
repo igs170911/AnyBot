@@ -6,7 +6,7 @@ mod tests;
 use std::time::Instant;
 
 use anybot_provider::{ErrorKind, Event, Message, ProviderError, Request, Thinking, Usage};
-use anybot_store::{BotModel, Thread};
+use anybot_store::{BotModel, NewEvent, Thread};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
@@ -53,6 +53,9 @@ struct Turn<'a> {
     /// Place in the round, as `(nth, total)`.
     place: Option<(usize, usize)>,
     outcome: Outcome,
+    /// Error kind to log for the call although it ended as an answer (an
+    /// external agent was stopped for acting without asking).
+    call_error: Option<&'static str>,
 }
 
 fn thinking_of(s: &str) -> Thinking {
@@ -108,6 +111,7 @@ pub(crate) async fn run(
         speaker: voice.map(|v| v.member.id),
         place: voice.map(|v| (v.nth, v.total)),
         outcome: Outcome::default(),
+        call_error: None,
     };
     let history = agent.prompt_history(thread).await?;
     turn.messages = match voice {
@@ -171,7 +175,7 @@ impl Turn<'_> {
             let ended = self.attempt(m).await?;
             let error_kind = match &ended {
                 Ended::Failed(e) => Some(e.kind.name()),
-                _ => None,
+                _ => self.call_error,
             };
             self.log_call(m, began, error_kind).await?;
             match ended {
@@ -200,6 +204,15 @@ impl Turn<'_> {
         Ok(())
     }
 
+    /// Names the conversation for external agents, which keep one running
+    /// program per conversation (and per member in a group chat).
+    fn session_key(&self) -> String {
+        match self.speaker {
+            Some(who) => format!("{}-{who}", self.thread.id),
+            None => self.thread.id.to_string(),
+        }
+    }
+
     /// Call one model and write what it says as it says it.
     async fn attempt(&mut self, m: &BotModel) -> Result<Ended> {
         let req = Request {
@@ -208,7 +221,7 @@ impl Turn<'_> {
             tools: Vec::new(),
             thinking: thinking_of(&m.thinking),
             max_tokens: None,
-            session: None,
+            session: Some(self.session_key()),
         };
         let gateway = self.agent.inner.gateway.clone();
         let started = tokio::select! {
@@ -245,6 +258,7 @@ impl Turn<'_> {
     /// event. Returns how the call ended, if this batch ended it.
     async fn handle(&mut self, batch: Vec<Event>) -> Result<Option<Ended>> {
         let mut pending = String::new();
+        let mut lines = Vec::new();
         let mut end = None;
         for ev in batch {
             self.output_started |= ev.is_output();
@@ -267,17 +281,38 @@ impl Turn<'_> {
                 Event::Error { kind, message } => {
                     end = Some(Ended::Failed(ProviderError { kind, message }));
                 }
-                Event::ThinkingDelta { .. }
-                | Event::ToolCall { .. }
-                | Event::Notice { .. }
-                | Event::Note { .. } => {}
+                Event::Notice { .. } | Event::Note { .. } => lines.push(ev),
+                Event::ThinkingDelta { .. } | Event::ToolCall { .. } => {}
             }
             if end.is_some() {
                 break;
             }
         }
         self.write_text(pending).await?;
+        for line in lines {
+            self.write_line(line).await?;
+        }
         Ok(end)
+    }
+
+    /// A line beside the answer: a note stays with this turn, a notice
+    /// goes into the chat.
+    async fn write_line(&mut self, ev: Event) -> Result<()> {
+        match ev {
+            Event::Note { text } => {
+                self.emit("turn.note", json!({ "text": text })).await?;
+            }
+            Event::Notice { text } => {
+                let mut e =
+                    NewEvent::new("chat.notice", "bot", json!({ "text": text }).to_string());
+                e.bot_id = Some(self.thread.bot_id);
+                e.thread_id = Some(self.thread.id);
+                self.agent.db().append(e).await?;
+                self.call_error = Some("other");
+            }
+            _ => {}
+        }
+        Ok(())
     }
 
     async fn write_text(&mut self, text: String) -> Result<()> {

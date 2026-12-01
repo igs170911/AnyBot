@@ -236,6 +236,14 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
           notes: [...i.notes, switchNote(b)],
         })),
       };
+    case "turn.note":
+      return {
+        ...next,
+        items: mapTurn(state.items, ev.turn_id, (i) => ({
+          ...i,
+          notes: [...i.notes, str(b.text)],
+        })),
+      };
     case "turn.ended": {
       const items = mapTurn(state.items, ev.turn_id, (i) =>
         turnEnded(i, b, ev.seq),
@@ -283,8 +291,8 @@ export function metaLine(i: Extract<ChatItem, { kind: "bot" }>): string {
   if (i.model) parts.push(i.model);
   if (i.duration_ms !== null)
     parts.push(`${(i.duration_ms / 1000).toFixed(1)} 秒`);
-  if (i.input !== null || i.output !== null)
-    parts.push(`${(i.input ?? 0) + (i.output ?? 0)} token`);
+  const tokens = (i.input ?? 0) + (i.output ?? 0);
+  if (tokens > 0) parts.push(`${tokens} token`);
   return parts.join(" · ");
 }
 

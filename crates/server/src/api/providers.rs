@@ -1,9 +1,10 @@
 //! `/api/providers`: the model services, and testing a connection.
 
+mod agent;
 #[cfg(test)]
 mod tests;
 
-use anybot_provider::{Backoff, ErrorKind, Locality, ProviderError, Service, Timeouts};
+use anybot_provider::{AcpPool, Backoff, ErrorKind, Locality, ProviderError, Service, Timeouts};
 use anybot_store::{Db, NewProvider, Provider, Vault, ViewCtx};
 use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
@@ -284,7 +285,7 @@ pub async fn client(
 
 /// A client for a saved service, with its key decrypted just for this call.
 pub async fn saved_client(state: &AppState, p: &Provider) -> Result<Service, ProviderError> {
-    saved_client_of(state.db(), state.vault(), state.backoff(), p).await
+    saved_client_of(state.db(), state.vault(), state.backoff(), state.acp(), p).await
 }
 
 /// [`saved_client`] without the whole state.
@@ -292,8 +293,12 @@ pub async fn saved_client_of(
     db: &Db,
     vault: &Vault,
     backoff: Backoff,
+    acp: &AcpPool,
     p: &Provider,
 ) -> Result<Service, ProviderError> {
+    if p.mode == "agent" {
+        return agent::client(db, acp, p).await.map(Service::Acp);
+    }
     let key = match p.key_secret_id {
         Some(id) => vault
             .reveal_for_request(db, id)
@@ -345,7 +350,7 @@ async fn test_saved(
 ) -> Result<Json<Value>, ApiError> {
     let p = state.db().get_provider(id).await?.ok_or_else(not_found)?;
     if p.mode == "agent" {
-        return test_agent(&state, &p).await;
+        return agent::test(&state, &p).await;
     }
     let result = match saved_client(&state, &p).await {
         Ok(c) => c.list_models().await,
@@ -356,15 +361,4 @@ async fn test_saved(
         .record_provider_test(id, result.as_ref().ok().cloned())
         .await?;
     Ok(Json(outcome(result)))
-}
-
-/// Test button of an external agent: `{state, level, agent, message}` where
-/// state is `missing`, `login`, `ok` or `error`; the result is remembered.
-async fn test_agent(state: &AppState, p: &Provider) -> Result<Json<Value>, ApiError> {
-    let out = json!({
-        "state": "error", "level": "C", "agent": null,
-        "message": "還不能測試外接 Agent",
-    });
-    state.db().record_provider_test(p.id, None).await?;
-    Ok(Json(out))
 }

@@ -7,6 +7,7 @@ import {
   type TestResult,
 } from "../../../lib/api";
 import { Segmented } from "../../../ui/Segmented";
+import { AgentCards } from "./AgentCards";
 
 export function AddServiceDialog({
   onClose,
@@ -31,6 +32,12 @@ export function AddServiceDialog({
       .then(setTemplates)
       .catch(() => setError("讀不到範本"));
   }, []);
+
+  // Adding agents keeps the dialog open; the list behind it refreshes on close.
+  const [agentAdded, setAgentAdded] = useState(false);
+  function onAgentAdded() {
+    setAgentAdded(true);
+  }
 
   function pick(label: string) {
     setChosen(label);
@@ -133,9 +140,14 @@ export function AddServiceDialog({
           )}
         </div>
         {error && <p className="msg bad">{error}</p>}
+        <AgentCards onAdded={onAgentAdded} />
         <div className="actions">
-          <button type="button" className="btn" onClick={onClose}>
-            取消
+          <button
+            type="button"
+            className="btn"
+            onClick={agentAdded ? onAdded : onClose}
+          >
+            {agentAdded ? "完成" : "取消"}
           </button>
           <button
             type="button"

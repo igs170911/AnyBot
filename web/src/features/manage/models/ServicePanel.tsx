@@ -16,8 +16,13 @@ export function ServicePanel({
   async function retest() {
     setNote("");
     try {
-      const r = await api.testProvider(p.id);
-      if (!r.ok) setNote(r.error.message);
+      if (p.mode === "agent") {
+        const a = await api.testAgent(p.id);
+        if (a.state !== "ok") setNote(a.message);
+      } else {
+        const r = await api.testProvider(p.id);
+        if (!r.ok) setNote(r.error.message);
+      }
     } catch (e) {
       setNote(e instanceof ApiError ? e.message : "測試失敗");
     }
@@ -47,7 +52,7 @@ export function ServicePanel({
         </button>
         {note && <span className="msg bad">{note}</span>}
       </div>
-      <KeyRow p={p} onChanged={onChanged} />
+      {p.mode === "api" && <KeyRow p={p} onChanged={onChanged} />}
       <TryAsk p={p} />
     </div>
   );

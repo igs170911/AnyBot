@@ -116,6 +116,58 @@ impl Acp {
         Ok(started.probe)
     }
 
+    /// The text of an error for `f`, as a chat would show it.
+    pub fn error(&self, f: Failure) -> ProviderError {
+        self.spec.error(f)
+    }
+
+    /// The full test: start, open a session, send `text` and wait for the
+    /// answer to finish. The program is ended afterwards.
+    pub async fn check(&self, text: &str) -> Result<Probe, Failure> {
+        let cwd = self.dir.join("_probe");
+        let started = handshake::start(&self.spec, &cwd, self.wait).await?;
+        let mut live = Live {
+            peer: started.peer,
+            session_id: started.session_id,
+            models: started.probe.models.clone(),
+            model: started.probe.current_model.clone(),
+            primed: false,
+            last: tokio::time::Instant::now(),
+        };
+        let (tx, mut rx) = mpsc::channel(32);
+        let run = async {
+            let ended = turn::run(&mut live, &self.spec, text, &tx, self.pool.idle()).await;
+            drop(tx);
+            ended
+        };
+        let listen = async {
+            let mut last = None;
+            while let Some(e) = rx.recv().await {
+                match e {
+                    Event::Notice { text } => {
+                        return Some(Event::Error {
+                            kind: ErrorKind::Other,
+                            message: text,
+                        });
+                    }
+                    e => last = Some(e),
+                }
+            }
+            last
+        };
+        let (_, last) = tokio::join!(run, listen);
+        live.peer.kill().await;
+        match last {
+            Some(Event::Done { .. }) => Ok(started.probe),
+            Some(Event::Error {
+                kind: ErrorKind::AuthInvalid,
+                ..
+            }) => Err(Failure::Login),
+            Some(Event::Error { message, .. }) => Err(Failure::Failed(message)),
+            _ => Err(Failure::Failed("Agent 沒有回答".into())),
+        }
+    }
+
     /// The model ids offered: `default` first, then what the agent lists.
     pub async fn list_models(&self) -> Result<Vec<String>, ProviderError> {
         let probe = self.probe().await.map_err(|f| self.spec.error(f))?;
