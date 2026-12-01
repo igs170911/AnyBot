@@ -1,0 +1,312 @@
+.md {
+  font-family: "Noto Serif CJK TC", "Noto Serif TC", serif;
+  font-size: 15.5px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md p,
+.md ul,
+.md ol,
+.md blockquote,
+.md .md-code,
+.md .md-table,
+.md hr {
+  margin: 0.7em 0;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 1.2em 0 0.5em;
+}
+
+.md h1 {
+  font-size: 1.25em;
+}
+
+.md h2 {
+  font-size: 1.12em;
+}
+
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  font-size: 1em;
+}
+
+.md ul,
+.md ol {
+  padding-left: 1.6em;
+}
+
+.md li {
+  margin: 0.2em 0;
+}
+
+.md li > p {
+  margin: 0.3em 0;
+}
+
+.md li:has(> input[type="checkbox"]),
+.md ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.2em;
+}
+
+.md li > input[type="checkbox"] {
+  margin-right: 0.5em;
+  accent-color: var(--acc);
+}
+
+.md blockquote {
+  padding: 0 0 0 1em;
+  border-left: 3px solid var(--line);
+  color: var(--sub);
+}
+
+.md hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.md a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.md .md-host {
+  margin-left: 4px;
+  color: var(--sub);
+  font-size: 0.78em;
+}
+
+.md :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--raise);
+  font-family: var(--mono);
+  font-size: 0.88em;
+}
+
+.md .md-img-off {
+  color: var(--sub);
+}
+
+/* code frame */
+.md .md-code {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raise);
+  overflow: hidden;
+  font-family: var(--mono);
+}
+
+.md-code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px 2px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--sub);
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.md-code pre {
+  margin: 0;
+  padding: 10px 14px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 4;
+}
+
+.md-code pre code {
+  font-family: inherit;
+}
+
+.md-code.collapsed pre {
+  max-height: 20.5em;
+  overflow-y: hidden;
+}
+
+.md-code.collapsed::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4.5em;
+  background: linear-gradient(to bottom, transparent, var(--raise));
+  pointer-events: none;
+}
+
+.md-expand {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 1;
+  transform: translateX(-50%);
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.md-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: none;
+  border: 0;
+  color: var(--sub);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.md-copy:hover {
+  color: var(--ink);
+  background: var(--line);
+}
+
+/* table */
+.md .md-table {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.md-table-copy {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 1;
+  background: var(--raise);
+}
+
+.md-table-scroll {
+  overflow-x: auto;
+}
+
+.md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.md th,
+.md td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.md td {
+  white-space: normal;
+}
+
+.md tr:last-child td {
+  border-bottom: 0;
+}
+
+.md th {
+  background: var(--raise);
+  font-weight: 700;
+}
+
+.md th:last-child {
+  padding-right: 76px;
+}
+
+.md [data-num="1"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* syntax colours come from theme variables */
+.hljs-comment,
+.hljs-quote {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-doctag,
+.hljs-meta .hljs-keyword {
+  color: var(--syn-keyword);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-meta .hljs-string {
+  color: var(--syn-string);
+}
+
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-variable.constant_ {
+  color: var(--syn-number);
+}
+
+.hljs-title,
+.hljs-section,
+.hljs-title.function_,
+.hljs-title.class_ {
+  color: var(--syn-title);
+}
+
+.hljs-type,
+.hljs-built_in,
+.hljs-attr,
+.hljs-attribute,
+.hljs-name,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--syn-type);
+}
+
+.hljs-deletion {
+  color: var(--bad);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 700;
+}

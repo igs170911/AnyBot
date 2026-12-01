@@ -33,8 +33,28 @@
 }
 
 .reply .text {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.reply .reply-copy {
+  margin-left: 6px;
+  opacity: 0;
+}
+
+.reply:hover .reply-copy,
+.reply .reply-copy:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .reply .reply-copy {
+    opacity: 1;
+  }
+}
+
+.bubble a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .reply .note {

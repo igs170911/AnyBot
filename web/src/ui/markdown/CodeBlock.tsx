@@ -1,0 +1,57 @@
+import { useEffect, useMemo, useState } from "react";
+import { CopyButton } from "./CopyButton";
+import { highlight } from "./highlight";
+
+const COLLAPSE_AT = 20;
+const SETTLE_MS = 150;
+
+/** The same value, but only after it stopped changing for `ms` (never when !wait). */
+function useSettled(value: string, wait: boolean, ms: number): string {
+  const [settled, setSettled] = useState(wait ? "" : value);
+  useEffect(() => {
+    if (!wait) return;
+    const t = window.setTimeout(() => setSettled(value), ms);
+    return () => window.clearTimeout(t);
+  }, [value, wait, ms]);
+  return wait ? settled : value;
+}
+
+/**
+ * A code frame. While `live` (the fence is still open during streaming) the
+ * colouring waits until the text stopped growing for 150 ms.
+ */
+export function CodeBlock(props: {
+  code: string;
+  lang?: string;
+  live?: boolean;
+}) {
+  const { code, lang, live = false } = props;
+  const [open, setOpen] = useState(false);
+  const settled = useSettled(code, live, SETTLE_MS);
+  const colored = useMemo(
+    () => (settled === code ? highlight(code, lang) : code),
+    [settled, code, lang],
+  );
+  const lines = code.split("\n").length;
+  const collapsed = lines > COLLAPSE_AT && !open;
+  return (
+    <div className={collapsed ? "md-code collapsed" : "md-code"}>
+      <div className="md-code-bar">
+        <span className="md-code-lang">{lang ?? ""}</span>
+        <CopyButton getText={() => code} />
+      </div>
+      <pre>
+        <code>{colored}</code>
+      </pre>
+      {lines > COLLAPSE_AT && collapsed ? (
+        <button
+          type="button"
+          className="md-expand"
+          onClick={() => setOpen(true)}
+        >
+          展開（共 {lines} 行）
+        </button>
+      ) : null}
+    </div>
+  );
+}
