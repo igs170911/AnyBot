@@ -15,3 +15,5 @@ path = "src/main.rs"
 anybot-core = { path = "../core" }
 anybot-store = { path = "../store" }
 anybot-server = { path = "../server" }
+dirs = "7.0.0"
+lexopt = "0.3.2"
