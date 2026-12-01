@@ -84,7 +84,7 @@ pub(crate) async fn run(agent: &Agent, thread: &Thread, active: &Active) -> Resu
     };
     let bot = db.get_bot(thread.bot_id).await?;
     let instructions = bot.map(|b| b.instructions).unwrap_or_default();
-    turn.messages = build_messages(&instructions, &db.thread_history(thread.id).await?);
+    turn.messages = build_messages(&instructions, &agent.prompt_history(thread).await?);
     let models = db.get_bot_models(thread.bot_id).await?;
     let result = turn.go(candidates(agent, models)).await;
     db.touch_thread(thread.id).await?;

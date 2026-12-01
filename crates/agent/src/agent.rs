@@ -1,6 +1,6 @@
 //! The agent handle: threads, reading messages, stopping.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ use tokio::sync::watch;
 use crate::cooldown::Cooldown;
 use crate::error::{Error, Result};
 use crate::gateway::Gateway;
+use crate::manage::ForkInfo;
 use crate::projection::{Item, QueuedItem, Status, project, queue_of};
 use crate::slots::BotSlots;
 use crate::slots::ThreadState;
@@ -32,6 +33,7 @@ pub(crate) struct Inner {
     pub(crate) cooldown: Cooldown,
     active: Mutex<HashMap<i64, Arc<Active>>>,
     pub(crate) slots: Mutex<HashMap<i64, BotSlots>>,
+    pub(crate) titling: Mutex<HashSet<i64>>,
     locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
 }
 
@@ -58,6 +60,11 @@ pub struct MessagesPage {
     pub next_before: Option<u64>,
     /// Seq up to which the page is complete; live events after it are new.
     pub last_seq: u64,
+    /// Messages copied from the thread this one was forked from; only
+    /// sent with the oldest page.
+    pub inherited: Vec<Item>,
+    /// Where the thread was forked from, if it was.
+    pub forked_from: Option<ForkInfo>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -80,6 +87,7 @@ impl Agent {
                 cooldown: Cooldown::new(COOLDOWN),
                 active: Mutex::new(HashMap::new()),
                 slots: Mutex::new(HashMap::new()),
+                titling: Mutex::new(HashSet::new()),
                 locks: Mutex::new(HashMap::new()),
             }),
         }
@@ -154,6 +162,7 @@ impl Agent {
         self.db()
             .get_thread(thread_id)
             .await?
+            .filter(|t| t.deleted_ms.is_none())
             .ok_or(Error::NotFound)
     }
 
@@ -185,7 +194,7 @@ impl Agent {
         before: Option<u64>,
         limit: u32,
     ) -> Result<MessagesPage> {
-        self.thread(thread_id).await?;
+        let thread = self.thread(thread_id).await?;
         // Sampled before the events are read: a runner is unregistered only
         // after its `turn.ended` is stored, so `running == false` here means
         // the events read below are complete. Sampling it afterwards could
@@ -219,7 +228,14 @@ impl Agent {
             .into_iter()
             .filter(|e| e.seq <= upto)
             .collect();
+        let (inherited, forked_from) = if has_more {
+            (Vec::new(), None)
+        } else {
+            self.inherited(&thread).await?
+        };
         Ok(MessagesPage {
+            inherited,
+            forked_from,
             items: project(&all),
             queue: queue_of(&inter),
             running,

@@ -6,10 +6,12 @@ mod cooldown;
 mod error;
 mod gateway;
 mod interject;
+mod manage;
 mod projection;
 mod prompt;
 mod runner;
 mod slots;
+mod title;
 mod turn;
 
 #[cfg(test)]
@@ -19,6 +21,7 @@ pub use agent::{Agent, MessagesPage};
 pub use error::{Error, Result};
 pub use gateway::Gateway;
 pub use interject::{SendMode, SendOutcome};
+pub use manage::{ForkInfo, ThreadSummary};
 pub use projection::{Item, QueuedItem, Status, TurnError, project, queue_of};
 pub use prompt::build_messages;
 pub use slots::ThreadState;

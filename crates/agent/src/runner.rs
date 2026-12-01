@@ -31,6 +31,7 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
         if let Err(e) = turn::run(&agent, &thread, &active).await {
             eprintln!("對話錯誤：{e}");
         }
+        agent.start_title(&thread);
         let l = agent.lock_of(thread.id);
         let _g = l.lock().await;
         let first = Agent::take_first(&active);

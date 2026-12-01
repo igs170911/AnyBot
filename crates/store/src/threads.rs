@@ -149,12 +149,17 @@ impl Db {
 
     /// All events of a thread without the text deltas, oldest first.
     pub async fn thread_history(&self, thread_id: i64) -> Result<Vec<Event>> {
+        self.thread_history_upto(thread_id, u64::MAX).await
+    }
+
+    /// Like [`Db::thread_history`], only events with `seq <= upto`.
+    pub async fn thread_history_upto(&self, thread_id: i64, upto: u64) -> Result<Vec<Event>> {
         self.read(move |conn| {
             let mut stmt = conn.prepare_cached(&format!(
                 "SELECT {COLUMNS} FROM events
-                 WHERE thread_id = ?1 AND kind != 'text.delta' ORDER BY seq"
+                 WHERE thread_id = ?1 AND seq <= ?2 AND kind != 'text.delta' ORDER BY seq"
             ))?;
-            let rows = stmt.query_map([thread_id], from_row)?;
+            let rows = stmt.query_map(params![thread_id, from_seq(upto)], from_row)?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
         })
         .await

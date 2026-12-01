@@ -81,6 +81,47 @@ impl Db {
         self.write(move |conn| insert_thread(conn, bot_id)).await
     }
 
+    /// A new thread whose history is `source`'s messages up to and including
+    /// `seq`. The source is untouched. `None` if the source does not exist,
+    /// is deleted, or has no such event.
+    pub async fn fork_thread(&self, source: i64, seq: u64) -> Result<Option<Thread>> {
+        self.write(move |conn| {
+            let tx = conn.transaction()?;
+            let Some(src) = load(&tx, source)?.filter(|t| t.deleted_ms.is_none()) else {
+                return Ok(None);
+            };
+            let own = tx
+                .query_row(
+                    "SELECT 1 FROM events WHERE seq = ?1 AND thread_id = ?2",
+                    params![seq, source],
+                    |_| Ok(()),
+                )
+                .optional()?;
+            if own.is_none() {
+                return Ok(None);
+            }
+            let now = now_ms();
+            tx.execute(
+                "INSERT INTO threads (bot_id, created_ms, updated_ms, forked_from_thread, forked_from_seq)
+                 VALUES (?1, ?2, ?2, ?3, ?4)",
+                params![src.bot_id, now, source, seq],
+            )?;
+            let id = tx.last_insert_rowid();
+            let mut e = NewEvent::new(
+                "thread.forked",
+                "user",
+                json!({ "from_thread": source, "from_seq": seq }).to_string(),
+            );
+            e.bot_id = Some(src.bot_id);
+            e.thread_id = Some(id);
+            insert_in(&tx, &e)?;
+            let out = load(&tx, id)?;
+            tx.commit()?;
+            Ok(out)
+        })
+        .await
+    }
+
     /// Set (or with an empty title, clear) the title the user gave.
     /// `None` if there is no such thread.
     pub async fn rename_thread(&self, id: i64, title: &str) -> Result<Option<Thread>> {

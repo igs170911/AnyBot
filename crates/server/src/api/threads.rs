@@ -40,6 +40,8 @@ fn not_found() -> ApiError {
 fn map(e: anybot_agent::Error) -> ApiError {
     match e {
         anybot_agent::Error::NotFound => not_found(),
+        anybot_agent::Error::Busy => ApiError::conflict("對話進行中，不能這樣做"),
+        anybot_agent::Error::Invalid(m) => ApiError::bad_request(m),
         anybot_agent::Error::Store(e) => e.into(),
     }
 }

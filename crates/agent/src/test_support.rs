@@ -47,13 +47,25 @@ pub enum Step {
 #[derive(Default)]
 pub struct Fake {
     scripts: Mutex<HashMap<i64, Vec<Step>>>,
-    /// Requests seen, as (provider id, request).
+    /// Requests of turns seen, as (provider id, request).
     pub seen: Mutex<Vec<(i64, Request)>>,
+    /// Requests for thread titles seen (they set `max_tokens`).
+    pub titles: Mutex<Vec<(i64, Request)>>,
+    title_steps: Mutex<Option<Vec<Step>>>,
 }
 
 impl Fake {
     pub fn script(&self, provider: i64, steps: Vec<Step>) {
         self.scripts.lock().unwrap().insert(provider, steps);
+    }
+
+    /// What the model answers when asked for a title.
+    pub fn title_script(&self, steps: Vec<Step>) {
+        *self.title_steps.lock().unwrap() = Some(steps);
+    }
+
+    pub fn title_calls(&self) -> Vec<(i64, Request)> {
+        self.titles.lock().unwrap().clone()
     }
 
     pub fn calls(&self) -> Vec<(i64, Request)> {
@@ -68,14 +80,16 @@ impl Gateway for Fake {
         req: Request,
     ) -> Pin<Box<dyn Future<Output = Result<mpsc::Receiver<Event>, ProviderError>> + Send + '_>>
     {
-        self.seen.lock().unwrap().push((provider_id, req));
-        let steps = self
-            .scripts
-            .lock()
-            .unwrap()
-            .get(&provider_id)
-            .cloned()
-            .unwrap_or_else(|| vec![Step::Text("好"), Step::Done]);
+        let steps = if req.max_tokens.is_some() {
+            self.titles.lock().unwrap().push((provider_id, req));
+            let own = self.title_steps.lock().unwrap().clone();
+            own.unwrap_or_else(|| vec![Step::Text("標題"), Step::Done])
+        } else {
+            self.seen.lock().unwrap().push((provider_id, req));
+            let scripts = self.scripts.lock().unwrap();
+            let own = scripts.get(&provider_id).cloned();
+            own.unwrap_or_else(|| vec![Step::Text("好"), Step::Done])
+        };
         Box::pin(async move {
             let (tx, rx) = mpsc::channel(16);
             tokio::spawn(async move {
@@ -184,7 +198,7 @@ pub fn ev(thread: i64, turn: Option<i64>, kind: &str, body: serde_json::Value) -
 }
 
 /// Kinds of all events of the thread, in order (no deltas).
-pub async fn kinds(db: &Db, thread: i64) -> Vec<String> {
+async fn all_kinds(db: &Db, thread: i64) -> Vec<String> {
     db.thread_history(thread)
         .await
         .unwrap()
@@ -193,16 +207,24 @@ pub async fn kinds(db: &Db, thread: i64) -> Vec<String> {
         .collect()
 }
 
+/// Kinds of the events of the thread's turns, in order (no deltas, and not
+/// the title, which arrives whenever the model gets to it).
+pub async fn kinds(db: &Db, thread: i64) -> Vec<String> {
+    let mut k = all_kinds(db, thread).await;
+    k.retain(|k| k != "thread.titled");
+    k
+}
+
 /// Wait until the thread has an event of `kind` in count `n`.
 pub async fn wait_for(db: &Db, thread: i64, kind: &str, n: usize) {
     for _ in 0..400 {
-        let got = kinds(db, thread).await;
+        let got = all_kinds(db, thread).await;
         if got.iter().filter(|k| *k == kind).count() >= n {
             return;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    let got = kinds(db, thread).await;
+    let got = all_kinds(db, thread).await;
     unreachable!("timed out waiting for {n} x {kind}; have {got:?}");
 }
 
