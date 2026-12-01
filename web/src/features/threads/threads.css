@@ -1,0 +1,258 @@
+.search {
+  position: relative;
+}
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--sub);
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.search-clear {
+  display: inline-flex;
+  color: var(--sub);
+}
+
+.search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 60vh;
+  overflow-y: auto;
+  list-style: none;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.search-results li {
+  padding: 2px;
+}
+
+.search-results .hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--ink);
+}
+
+.search-results .hit:hover {
+  background: var(--raise);
+}
+
+.hit-where {
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.hit-text {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.empty-hit {
+  padding: 8px 10px;
+}
+
+.threads {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+}
+
+.threads-head {
+  padding: 0 12px 4px;
+  color: var(--sub);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.thread-list {
+  list-style: none;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.thread-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 6px;
+  border-radius: 10px;
+}
+
+.thread-row:hover,
+.thread-row.current {
+  background: var(--paper);
+}
+
+.thread-row > a {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 6px 7px 12px;
+  color: var(--sub);
+  text-decoration: none;
+  font-size: 13.5px;
+}
+
+.thread-row.current > a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.thread-title {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.thread-edit {
+  flex: 1;
+  min-width: 0;
+  margin: 3px 0 3px 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot.run {
+  background: var(--acc);
+}
+
+.dot.unread {
+  background: var(--blue);
+}
+
+.thread-tag,
+.thread-age {
+  flex: none;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+.thread-tag.amber {
+  color: var(--amber);
+}
+
+.thread-more {
+  display: none;
+  flex: none;
+  color: var(--sub);
+  padding: 2px;
+  border-radius: 6px;
+}
+
+.thread-row:hover .thread-more,
+.thread-row:focus-within .thread-more {
+  display: inline-flex;
+}
+
+.thread-row:hover .thread-age,
+.thread-row:focus-within .thread-age {
+  display: none;
+}
+
+@media (hover: none) {
+  .thread-more {
+    display: inline-flex;
+  }
+
+  .thread-age {
+    display: none;
+  }
+}
+
+.thread-pop {
+  position: absolute;
+  top: 100%;
+  right: 4px;
+  z-index: 30;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.thread-pop button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  text-align: left;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.thread-pop button:hover:not(:disabled) {
+  background: var(--raise);
+}
+
+.thread-pop button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.thread-pop .danger {
+  color: var(--bad);
+}
+
+.thread-pop .hint {
+  padding: 0 10px 4px;
+  font-size: 11.5px;
+}
+
+.thread-new,
+.thread-foot,
+.thread-more-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  color: var(--sub);
+  font-size: 13.5px;
+}
+
+.thread-foot,
+.thread-more-btn {
+  font-size: 12.5px;
+}
+
+.thread-new:hover,
+.thread-foot:hover {
+  background: var(--paper);
+}

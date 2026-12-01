@@ -3,13 +3,14 @@ import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
 import { useRoute } from "../../lib/router";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
-import { ChatShell } from "./ChatShell";
+import { ChatShell, type RailSlots } from "./ChatShell";
 import { ReconnectBar } from "./ReconnectBar";
 
 export function Shell(props: {
   onLoggedOut: () => void;
   manage: (item: string, sub?: string) => ReactNode;
-  chat: (bot: Bot) => ReactNode;
+  chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
+  rail: RailSlots;
 }) {
   const route = useRoute();
   useEffect(() => {
@@ -28,7 +29,14 @@ export function Shell(props: {
       {route.page === "manage" ? (
         props.manage(route.item, route.sub)
       ) : (
-        <ChatShell view={route.view} botId={route.bot} chat={props.chat} />
+        <ChatShell
+          view={route.view}
+          botId={route.bot}
+          threadId={route.thread}
+          seq={route.seq}
+          rail={props.rail}
+          chat={props.chat}
+        />
       )}
     </>
   );

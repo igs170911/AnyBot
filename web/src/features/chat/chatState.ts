@@ -19,6 +19,10 @@ export type ChatState = {
   queue: QueuedMessage[];
   pending: PendingMessage[];
   running: boolean;
+  /** Waiting for a free slot of the Bot. */
+  queued: boolean;
+  inherited: ChatItem[];
+  forkedFrom: MessagesPage["forked_from"];
   /** Events up to this seq are already included. */
   lastSeq: number;
   hasMore: boolean;
@@ -30,6 +34,9 @@ export const emptyChat: ChatState = {
   queue: [],
   pending: [],
   running: false,
+  queued: false,
+  inherited: [],
+  forkedFrom: null,
   lastSeq: 0,
   hasMore: false,
   nextBefore: null,
@@ -41,6 +48,9 @@ export function fromPage(p: MessagesPage): ChatState {
     queue: p.queue,
     pending: [],
     running: p.running,
+    queued: p.queued,
+    inherited: p.inherited,
+    forkedFrom: p.forked_from,
     lastSeq: p.last_seq,
     hasMore: p.has_more,
     nextBefore: p.next_before,
@@ -108,6 +118,7 @@ function switchNote(b: Body): string {
 function turnEnded(
   item: Extract<ChatItem, { kind: "bot" }>,
   b: Body,
+  seq: number,
 ): ChatItem {
   const reason = str(b.reason);
   const usage = (b.usage ?? {}) as Body;
@@ -116,6 +127,7 @@ function turnEnded(
   return {
     ...item,
     status,
+    end_seq: seq,
     duration_ms: num(b.duration_ms),
     input: num(usage.input),
     output: num(usage.output),
@@ -165,12 +177,14 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
       return {
         ...next,
         running: true,
+        queued: false,
         items: [
           ...state.items,
           {
             kind: "bot",
             turn_id: ev.turn_id ?? 0,
             seq: ev.seq,
+            end_seq: ev.seq,
             at_ms: ev.at_ms,
             text: "",
             status: "running",
@@ -214,7 +228,7 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
       return {
         ...next,
         running: false,
-        items: mapTurn(state.items, ev.turn_id, (i) => turnEnded(i, b)),
+        items: mapTurn(state.items, ev.turn_id, (i) => turnEnded(i, b, ev.seq)),
       };
     default:
       return next;
@@ -241,4 +255,11 @@ export function metaLine(i: Extract<ChatItem, { kind: "bot" }>): string {
   if (i.input !== null || i.output !== null)
     parts.push(`${(i.input ?? 0) + (i.output ?? 0)} token`);
   return parts.join(" · ");
+}
+
+/** The item a message or reply event belongs to: the last one starting at or before `seq`. */
+export function itemFor(items: ChatItem[], seq: number): ChatItem | undefined {
+  let found: ChatItem | undefined;
+  for (const i of items) if (i.seq <= seq) found = i;
+  return found;
 }

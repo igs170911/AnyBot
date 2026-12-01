@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type ChatThread, type ServerEvent } from "../../lib/api";
+import { ApiError, api, type ServerEvent } from "../../lib/api";
 import { eventsStarted, freshId, onServerEvent } from "../../lib/eventStream";
+import { replace } from "../../lib/router";
 import {
   addPending,
   applyEvent,
@@ -16,46 +17,60 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : "發生錯誤";
 }
 
-/** The conversation of one Bot: loaded once, then kept current by events. */
-export function useChat(botId: number) {
-  const [thread, setThread] = useState<ChatThread | null>(null);
+/**
+ * One thread of a Bot: loaded once, then kept current by events. Without a
+ * `threadId` the Bot's latest thread is looked up and put in the address.
+ */
+export function useChat(botId: number, threadId?: number) {
+  const [thread, setThread] = useState<{ id: number } | null>(null);
   const [state, setState] = useState<ChatState>(emptyChat);
   const [error, setError] = useState("");
-  const threadId = useRef<number | null>(null);
+  const current = useRef<number | null>(null);
 
   useEffect(() => {
     setThread(null);
     setState(emptyChat);
     setError("");
-    threadId.current = null;
+    current.current = null;
     let alive = true;
     let ready = false;
     const buffer: ServerEvent[] = [];
     const off = onServerEvent((ev) => {
       if (ev.thread_id === null) return;
       if (!ready) buffer.push(ev);
-      else if (ev.thread_id === threadId.current)
+      else if (ev.thread_id === current.current)
         setState((s) => applyEvent(s, ev));
     });
     (async () => {
       // The stream's start point is fixed before the history is read, so the
       // history is never older than the first event the stream delivers.
       await eventsStarted();
-      const t = await api.thread(botId);
+      if (threadId === undefined) {
+        const latest = await api.thread(botId);
+        if (alive) replace(`#/chat/${botId}/${latest.id}`);
+        return;
+      }
+      const t = { id: threadId };
       const page = await api.messages(t.id);
       if (!alive) return;
-      threadId.current = t.id;
+      current.current = t.id;
       let s = fromPage(page);
       for (const ev of buffer) if (ev.thread_id === t.id) s = applyEvent(s, ev);
       ready = true;
       setThread(t);
       setState(s);
-    })().catch((e) => alive && setError(message(e)));
+    })().catch((e) => {
+      if (!alive) return;
+      // A thread that is gone (deleted): show the Bot's latest one instead.
+      if (e instanceof ApiError && e.status === 404 && threadId !== undefined)
+        replace(`#/chat/${botId}`);
+      else setError(message(e));
+    });
     return () => {
       alive = false;
       off();
     };
-  }, [botId]);
+  }, [botId, threadId]);
 
   const guard = useCallback(async (f: () => Promise<unknown>) => {
     setError("");
@@ -66,11 +81,11 @@ export function useChat(botId: number) {
     }
   }, []);
 
-  const post = async (threadId: number, m: PendingMessage) => {
+  const post = async (id: number, m: PendingMessage) => {
     setState((s) => setPendingFailed(s, m.clientId, false));
     try {
       // Stays shown until its event arrives, so there is no gap or flicker.
-      await api.sendMessage(threadId, m.clientId, m.text, m.mode);
+      await api.sendMessage(id, m.clientId, m.text, m.mode);
     } catch {
       setState((s) => setPendingFailed(s, m.clientId, true));
     }
@@ -85,7 +100,13 @@ export function useChat(botId: number) {
     const m = state.pending.find((p) => p.clientId === clientId);
     return thread && m ? post(thread.id, m) : Promise.resolve();
   };
-  const stop = () => (thread ? guard(() => api.stopThread(thread.id)) : null);
+  const stop = () =>
+    thread
+      ? guard(async () => {
+          await api.stopThread(thread.id);
+          setState((s) => ({ ...s, queued: false }));
+        })
+      : null;
   const cancel = (seq: number) =>
     thread ? guard(() => api.cancelQueued(thread.id, seq)) : null;
   const promote = (seq: number) =>
@@ -103,6 +124,7 @@ export function useChat(botId: number) {
     state,
     error,
     ready: thread !== null,
+    threadId: thread?.id ?? null,
     send,
     retry,
     stop,

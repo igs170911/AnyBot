@@ -10,6 +10,7 @@
   --amberbg: #fbf4e6;
   --ok: #2e7d3f;
   --bad: #b42a2a;
+  --blue: #2f6fdb;
   --card: #ffffff;
   color-scheme: light;
 }
@@ -25,6 +26,7 @@
   --amberbg: #2e2719;
   --ok: #6fb97d;
   --bad: #e26e6e;
+  --blue: #6d9cf0;
   --card: #262522;
   color-scheme: dark;
 }

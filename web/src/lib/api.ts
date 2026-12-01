@@ -60,6 +60,7 @@ export type ChatItem =
       kind: "bot";
       turn_id: number;
       seq: number;
+      end_seq: number;
       at_ms: number;
       text: string;
       status: TurnStatus;
@@ -76,15 +77,35 @@ export type MessagesPage = {
   items: ChatItem[];
   queue: QueuedMessage[];
   running: boolean;
+  queued: boolean;
   has_more: boolean;
   next_before: number | null;
   last_seq: number;
+  /** History copied from the thread this one was forked from. */
+  inherited: ChatItem[];
+  forked_from: { thread_id: number; title: string; seq: number } | null;
 };
+export type ThreadState = "idle" | "running" | "queued" | "waiting";
 export type ChatThread = {
   id: number;
   bot_id: number;
   title: string;
+  title_custom: string | null;
+  state: ThreadState;
   running: boolean;
+  archived: boolean;
+  updated_ms: number;
+  forked_from: { thread_id: number; seq: number } | null;
+  /** Only in lists. */
+  unread?: boolean;
+};
+export type ThreadPage = { threads: ChatThread[]; next_before: string | null };
+export type SearchHit = {
+  bot_id: number;
+  thread_id: number;
+  thread_title: string;
+  seq: number;
+  snippet: string;
 };
 
 export type Face = { shape: string; accessory: string | null; color: string };
@@ -273,6 +294,31 @@ export const api = {
       `/threads/${threadId}/messages`,
       { client_id: clientId, text, mode },
     ),
+  threads: (
+    botId: number,
+    archived: boolean,
+    before: string | null,
+    limit: number,
+  ) =>
+    request<ThreadPage>(
+      "GET",
+      `/bots/${botId}/threads?archived=${archived}&limit=${limit}${before ? `&before=${before}` : ""}`,
+    ),
+  createThread: (botId: number) =>
+    request<ChatThread>("POST", `/bots/${botId}/threads`, {}),
+  updateThread: (id: number, patch: { title?: string; archived?: boolean }) =>
+    request<ChatThread>("PUT", `/threads/${id}`, patch),
+  deleteThread: (id: number) =>
+    request<{ ok: boolean }>("DELETE", `/threads/${id}`),
+  forkThread: (id: number, seq: number) =>
+    request<ChatThread>("POST", `/threads/${id}/fork`, { seq }),
+  markRead: (id: number, seq: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${id}/read`, { seq }),
+  search: (q: string) =>
+    request<{ results: SearchHit[] }>(
+      "GET",
+      `/search?q=${encodeURIComponent(q)}`,
+    ).then((r) => r.results),
   eventsTail: () => request<{ seq: number }>("GET", "/events/tail"),
   stopThread: (threadId: number) =>
     request<{ stopped: boolean }>("POST", `/threads/${threadId}/stop`),

@@ -152,3 +152,100 @@
   color: inherit;
   cursor: pointer;
 }
+
+.msg-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  border-radius: 12px;
+}
+
+.msg-row.user {
+  justify-content: flex-end;
+}
+
+.msg-row.user .bubble {
+  margin-left: 0;
+}
+
+.msg-row .reply {
+  flex: 1;
+  min-width: 0;
+}
+
+.msg-row.marked {
+  background: var(--amberbg);
+}
+
+.msg-menu {
+  position: relative;
+  flex: none;
+  margin-top: 16px;
+}
+
+.msg-more {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 8px;
+  color: var(--sub);
+  opacity: 0;
+}
+
+.msg-row:hover .msg-more,
+.msg-more:focus-visible,
+.msg-more[aria-expanded="true"] {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .msg-more {
+    opacity: 1;
+  }
+}
+
+.msg-pop {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.msg-pop button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.msg-pop button:hover {
+  background: var(--raise);
+}
+
+.inherited {
+  opacity: 0.55;
+}
+
+.fork-note {
+  display: block;
+  margin: 12px 0 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  text-align: center;
+  color: var(--sub);
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.waiting-note {
+  margin-bottom: 6px;
+  padding-left: 4px;
+}

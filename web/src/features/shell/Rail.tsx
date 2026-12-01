@@ -1,5 +1,5 @@
 import { Activity, Brain, FileOutput, Settings, Workflow } from "lucide-react";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import type { Bot } from "../../lib/api";
 import { go } from "../../lib/router";
@@ -48,7 +48,11 @@ export function Rail({
   current,
   open,
   close,
+  search,
+  threads,
 }: {
+  search?: ReactNode;
+  threads?: ReactNode;
   view: string;
   bots: Bot[];
   current?: number;
@@ -66,7 +70,9 @@ export function Rail({
         />
       )}
       <nav className={`rail${open ? " open" : ""}`} aria-label="側邊欄">
+        {search}
         <PinnedBots bots={bots} current={current} />
+        {threads}
         <ul className="entries">
           {VIEWS.map(({ id, label, Icon }) => (
             <li key={id}>

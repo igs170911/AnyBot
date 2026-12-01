@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-/** Hash routes: `#/` is the chat shell, `#/chat/<botId>` a Bot's chat, `#/manage/<item>[/<sub>]` the settings. */
+/** Hash routes: `#/` is the chat shell, `#/chat/<botId>[/<threadId>[/<seq>]]` a Bot's chat (a thread, scrolled to a message), `#/manage/<item>[/<sub>]` the settings. */
 export type Route =
-  | { page: "chat"; view: string; bot?: number }
+  | { page: "chat"; view: string; bot?: number; thread?: number; seq?: number }
   | { page: "manage"; item: string; sub?: string };
 
 export function parseRoute(hash: string): Route {
@@ -10,12 +10,14 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === "manage")
     return { page: "manage", item: parts[1] ?? "bot", sub: parts[2] };
   if (parts[0] === "chat") {
-    const bot = Number(parts[1]);
-    return {
-      page: "chat",
-      view: "chat",
-      bot: Number.isInteger(bot) && bot > 0 ? bot : undefined,
+    const id = (s?: string) => {
+      const n = Number(s);
+      return Number.isInteger(n) && n > 0 ? n : undefined;
     };
+    const bot = id(parts[1]);
+    const thread = bot === undefined ? undefined : id(parts[2]);
+    const seq = thread === undefined ? undefined : id(parts[3]);
+    return { page: "chat", view: "chat", bot, thread, seq };
   }
   return { page: "chat", view: parts[0] ?? "" };
 }
@@ -33,4 +35,9 @@ export function useRoute(): Route {
 
 export function go(hash: string) {
   window.location.hash = hash;
+}
+
+/** Change the address without adding a history entry. */
+export function replace(hash: string) {
+  window.location.replace(hash);
 }

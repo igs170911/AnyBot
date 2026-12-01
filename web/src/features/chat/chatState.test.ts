@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ServerEvent } from "../../lib/api";
+import type { ChatItem, ServerEvent } from "../../lib/api";
 import {
   addPending,
   applyEvent,
   emptyChat,
+  itemFor,
   metaLine,
   moodOf,
   setPendingFailed,
@@ -133,5 +134,20 @@ describe("keys", () => {
     expect(keyAction(k({ ctrlKey: true }), false)).toBe("interject");
     expect(keyAction(k({ metaKey: true }), true)).toBe("interject");
     expect(keyAction(k({ key: "a" }), false)).toBe("none");
+  });
+});
+
+describe("jump target", () => {
+  it("item_for_picks_the_last_item_starting_before_seq", () => {
+    const user = (seq: number): ChatItem => ({
+      kind: "user",
+      seq,
+      at_ms: 0,
+      text: "",
+    });
+    const items = [user(2), user(10), user(20)];
+    expect(itemFor(items, 1)).toBeUndefined();
+    expect(itemFor(items, 15)?.seq).toBe(10);
+    expect(itemFor(items, 99)?.seq).toBe(20);
   });
 });

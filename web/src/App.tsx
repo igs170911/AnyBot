@@ -3,6 +3,8 @@ import { AuthPage } from "./features/auth/AuthPage";
 import { ChatView } from "./features/chat/ChatView";
 import { ManageShell } from "./features/manage/ManageShell";
 import { Shell } from "./features/shell/Shell";
+import { Search } from "./features/threads/Search";
+import { ThreadList } from "./features/threads/ThreadList";
 import { type AuthState, api } from "./lib/api";
 
 export function App() {
@@ -32,7 +34,20 @@ export function App() {
   return (
     <Shell
       onLoggedOut={refresh}
-      chat={(bot) => <ChatView key={bot.id} bot={bot} />}
+      rail={{
+        search: ({ bots, close }) => <Search bots={bots} close={close} />,
+        threads: ({ bot, thread, close }) => (
+          <ThreadList bot={bot} current={thread} close={close} />
+        ),
+      }}
+      chat={(bot, thread, seq) => (
+        <ChatView
+          key={`${bot.id}-${thread ?? 0}`}
+          bot={bot}
+          threadId={thread}
+          seq={seq}
+        />
+      )}
       manage={(item, sub) => <ManageShell item={item} sub={sub} />}
     />
   );

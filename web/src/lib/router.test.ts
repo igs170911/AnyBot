@@ -10,6 +10,22 @@ describe("router", () => {
       page: "chat",
       view: "chat",
       bot: 7,
+      thread: undefined,
+      seq: undefined,
+    });
+    expect(parseRoute("#/chat/7/12/345")).toEqual({
+      page: "chat",
+      view: "chat",
+      bot: 7,
+      thread: 12,
+      seq: 345,
+    });
+    expect(parseRoute("#/chat/x/12")).toEqual({
+      page: "chat",
+      view: "chat",
+      bot: undefined,
+      thread: undefined,
+      seq: undefined,
     });
     expect(parseRoute("#/chat/x").page).toBe("chat");
     expect(parseRoute("#/manage")).toEqual({ page: "manage", item: "bot" });

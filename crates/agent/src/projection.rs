@@ -53,6 +53,8 @@ pub enum Item {
         turn_id: i64,
         /// Seq of the first event of the turn.
         seq: u64,
+        /// Seq of the last event of the turn seen so far.
+        end_seq: u64,
         /// Time of that event.
         at_ms: i64,
         /// The text so far, or all of it.
@@ -113,6 +115,7 @@ fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
     Item::Bot {
         turn_id,
         seq,
+        end_seq: seq,
         at_ms,
         text: String::new(),
         status: Status::Running,
@@ -148,6 +151,9 @@ pub fn project(events: &[Event]) -> Vec<Item> {
             items.len() - 1
         });
         if let Some(item) = items.get_mut(at) {
+            if let Item::Bot { end_seq, .. } = item {
+                *end_seq = e.seq;
+            }
             apply(item, e);
         }
     }

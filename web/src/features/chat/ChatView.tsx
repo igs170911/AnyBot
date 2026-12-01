@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { BotFace } from "../../avatar/BotFace";
-import type { Bot } from "../../lib/api";
+import { api, type Bot } from "../../lib/api";
+import { go } from "../../lib/router";
 import { Composer } from "./Composer";
-import { moodOf } from "./chatState";
+import { itemFor, moodOf } from "./chatState";
 import { Messages } from "./Messages";
 import { useChat } from "./useChat";
 import "./chat.css";
@@ -18,15 +19,74 @@ const MOOD_LABEL = {
 /** How close to the bottom counts as "following" the newest text. */
 const FOLLOW_PX = 160;
 
-export function ChatView({ bot }: { bot: Bot }) {
-  const chat = useChat(bot.id);
+/** Seconds the jumped-to message stays marked. */
+const MARK_MS = 2500;
+
+export function ChatView({
+  bot,
+  threadId,
+  seq,
+}: {
+  bot: Bot;
+  threadId?: number;
+  seq?: number;
+}) {
+  const chat = useChat(bot.id, threadId);
   const { state } = chat;
   const mood = moodOf(state);
   const following = useRef(true);
+  const scroller = useRef<HTMLDivElement>(null);
+  const jumped = useRef<number | null>(null);
+  const marked = useRef(0);
+
+  // Tell the server how far this device has read, once the reply has settled.
+  const settled = chat.ready && !state.running && !state.queued;
+  const lastSeq = state.lastSeq;
+  useEffect(() => {
+    if (!settled || lastSeq === 0 || chat.threadId === null) return;
+    if (marked.current >= lastSeq) return;
+    marked.current = lastSeq;
+    api.markRead(chat.threadId, lastSeq).catch(() => {});
+  }, [settled, lastSeq, chat.threadId]);
+
+  // Coming from a search result: load back to the message and scroll to it.
+  const first = state.items[0]?.seq ?? 0;
+  const { hasMore, items } = state;
+  const { loadOlder } = chat;
+  useEffect(() => {
+    if (seq === undefined || !chat.ready || jumped.current === seq) return;
+    if (first > seq && hasMore) {
+      loadOlder();
+      return;
+    }
+    const target = itemFor(items, seq) ?? itemFor(state.inherited, seq);
+    jumped.current = seq;
+    following.current = false;
+    const el = target
+      ? scroller.current?.querySelector<HTMLElement>(
+          `[data-seq="${target.seq}"]`,
+        )
+      : null;
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    el.classList.add("marked");
+    setTimeout(() => el.classList.remove("marked"), MARK_MS);
+  }, [seq, chat.ready, first, hasMore, items, state.inherited, loadOlder]);
+
+  const fork = async (at: number) => {
+    if (chat.threadId === null) return;
+    try {
+      const t = await api.forkThread(chat.threadId, at);
+      go(`#/chat/${bot.id}/${t.id}`);
+    } catch {
+      /* the thread list shows nothing new; the user can try again */
+    }
+  };
 
   return (
     <div className="chat">
       <div
+        ref={scroller}
         className="chat-scroll"
         onScroll={(e) => {
           const el = e.currentTarget;
@@ -40,13 +100,31 @@ export function ChatView({ bot }: { bot: Bot }) {
               更早的訊息
             </button>
           ) : null}
-          {chat.ready && state.items.length === 0 ? (
+          {state.forkedFrom ? (
+            <>
+              <div className="inherited">
+                <Messages
+                  items={state.inherited}
+                  pending={[]}
+                  onRetry={() => {}}
+                />
+              </div>
+              <a
+                className="fork-note"
+                href={`#/chat/${bot.id}/${state.forkedFrom.thread_id}/${state.forkedFrom.seq}`}
+              >
+                從「{state.forkedFrom.title || "新對話"}」開的新對話
+              </a>
+            </>
+          ) : null}
+          {chat.ready && state.items.length === 0 && !state.forkedFrom ? (
             <p className="sub hello">跟 {bot.name} 說點什麼吧</p>
           ) : null}
           <Messages
             items={state.items}
             pending={state.pending}
             onRetry={(id) => chat.retry(id)}
+            onFork={fork}
           />
           <div
             ref={(el) => {
@@ -65,10 +143,13 @@ export function ChatView({ bot }: { bot: Bot }) {
             />
             <b>{MOOD_LABEL[mood]}</b>
           </div>
+          {state.queued ? (
+            <p className="sub waiting-note">排隊中，前面的對話結束就輪到這個</p>
+          ) : null}
           {chat.error ? <p className="error">{chat.error}</p> : null}
           <Composer
             botName={bot.name}
-            running={state.running}
+            running={state.running || state.queued}
             disabled={!chat.ready}
             onSend={(t, m) => chat.send(t, m)}
             onStop={() => chat.stop()}
