@@ -2,6 +2,7 @@
 
 mod auth;
 mod devices;
+mod guard;
 mod static_files;
 
 use axum::Router;

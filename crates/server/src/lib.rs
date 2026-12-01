@@ -3,6 +3,7 @@
 mod auth;
 mod devices;
 mod error;
+mod guard;
 mod listen;
 mod lockout;
 mod password;
@@ -31,14 +32,17 @@ struct WebAssets;
 /// Build the router (usable in-process, without a real port).
 pub fn router(state: AppState) -> Router {
     Router::new()
-        .nest("/api", api_router())
+        .nest("/api", api_router(state.clone()))
         .fallback(static_file)
         .with_state(state)
 }
 
 /// Everything under `/api`.
-fn api_router() -> Router<AppState> {
-    Router::new().merge(auth::routes()).merge(devices::routes())
+fn api_router(state: AppState) -> Router<AppState> {
+    Router::new()
+        .merge(auth::routes())
+        .merge(devices::routes())
+        .layer(axum::middleware::from_fn_with_state(state, guard::guard))
 }
 
 async fn static_file(uri: Uri) -> Response {

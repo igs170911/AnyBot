@@ -1,14 +1,16 @@
 //! Logout and the device list.
 
+use anybot_store::Device;
+use axum::Extension;
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde_json::json;
 
 use crate::error::ApiError;
-use crate::session::{self, log, require_device};
+use crate::session::{self, log};
 use crate::state::AppState;
 
 pub fn routes() -> Router<AppState> {
@@ -26,8 +28,10 @@ fn clearing(body: serde_json::Value) -> Result<Response, ApiError> {
     Ok(res)
 }
 
-async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Result<Response, ApiError> {
-    let device = require_device(&state, &headers).await?;
+async fn logout(
+    State(state): State<AppState>,
+    Extension(device): Extension<Device>,
+) -> Result<Response, ApiError> {
     state.db().revoke_device(&device.id).await?;
     log(&state, "auth.logout", json!({ "device_id": device.id })).await?;
     clearing(json!({ "ok": true }))
@@ -35,9 +39,8 @@ async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Result<Res
 
 async fn list(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    Extension(me): Extension<Device>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let me = require_device(&state, &headers).await?;
     let devices: Vec<_> = state
         .db()
         .list_devices()
@@ -59,10 +62,9 @@ async fn list(
 
 async fn revoke(
     State(state): State<AppState>,
-    headers: HeaderMap,
+    Extension(me): Extension<Device>,
     Path(id): Path<String>,
 ) -> Result<Response, ApiError> {
-    let me = require_device(&state, &headers).await?;
     if !state.db().revoke_device(&id).await? {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "找不到這個裝置"));
     }
