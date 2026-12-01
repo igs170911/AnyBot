@@ -5,6 +5,7 @@ mod db;
 mod error;
 mod events;
 mod providers;
+mod secrets;
 mod settings;
 
 #[cfg(test)]
@@ -15,6 +16,7 @@ pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
 pub use providers::{NewProvider, Provider};
+pub use secrets::{KeySource, Vault};
 pub use settings::{Source, Target, ViewCtx};
 
 /// Name of the storage layer, used to prove the crate links.

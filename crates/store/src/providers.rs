@@ -147,6 +147,10 @@ impl Db {
             let Some(name) = name else {
                 return Ok(false);
             };
+            conn.execute(
+                "DELETE FROM secrets WHERE id = (SELECT key_secret_id FROM providers WHERE id = ?1)",
+                [id],
+            )?;
             conn.execute("DELETE FROM providers WHERE id = ?1", [id])?;
             log(conn, "provider.removed", id, &name)?;
             Ok(true)

@@ -1,0 +1,181 @@
+//! Where the 32-byte master key lives: the OS keyring, or a file next to the database.
+
+use std::fs::OpenOptions;
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+
+use crate::error::{Error, Result};
+
+/// Length of the master key in bytes.
+pub const KEY_LEN: usize = 32;
+
+/// A raw master key.
+pub type Key = [u8; KEY_LEN];
+
+/// A place the master key can be read from and stored in.
+pub trait KeySource: Send + Sync + std::fmt::Debug {
+    /// The key, or `None` if none was ever stored here. An error means a key
+    /// may exist but cannot be read; the caller must then stop.
+    fn read(&self) -> Result<Option<Key>>;
+    /// Store a new key. Must not replace an existing one.
+    fn create(&self, key: &Key) -> Result<()>;
+}
+
+fn to_hex(key: &Key) -> String {
+    key.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn from_hex(text: &str) -> Result<Key> {
+    let text = text.trim();
+    let bad = || Error::MasterKey("存放的主金鑰格式不對".to_owned());
+    if text.len() != KEY_LEN * 2 || !text.is_ascii() {
+        return Err(bad());
+    }
+    let mut key = [0u8; KEY_LEN];
+    for (i, byte) in key.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[i * 2..i * 2 + 2], 16).map_err(|_| bad())?;
+    }
+    Ok(key)
+}
+
+/// The key in `<data_dir>/master.key`, readable by its owner only.
+#[derive(Debug, Clone)]
+pub struct FileSource {
+    path: PathBuf,
+}
+
+impl FileSource {
+    /// The file `master.key` in `data_dir`.
+    pub fn new(data_dir: &Path) -> Self {
+        Self {
+            path: data_dir.join("master.key"),
+        }
+    }
+}
+
+impl KeySource for FileSource {
+    fn read(&self) -> Result<Option<Key>> {
+        match std::fs::read_to_string(&self.path) {
+            Ok(text) => from_hex(&text).map(Some),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(Error::MasterKey(format!(
+                "讀不了 {}：{e}",
+                self.path.display()
+            ))),
+        }
+    }
+
+    fn create(&self, key: &Key) -> Result<()> {
+        let io = |e: std::io::Error| Error::io(&self.path, e);
+        let mut opts = OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+        let mut file = opts.open(&self.path).map_err(io)?;
+        file.write_all(to_hex(key).as_bytes()).map_err(io)?;
+        file.sync_all().map_err(io)
+    }
+}
+
+/// The key in the OS keyring (on Linux, the Secret Service).
+#[derive(Debug, Clone)]
+pub struct KeyringSource {
+    account: String,
+}
+
+impl KeyringSource {
+    /// The entry for one data directory; two directories never share a key.
+    pub fn new(data_dir: &Path) -> Self {
+        let dir = std::fs::canonicalize(data_dir).unwrap_or_else(|_| data_dir.to_path_buf());
+        Self {
+            account: format!("master:{}", dir.display()),
+        }
+    }
+
+    fn entry(&self) -> std::result::Result<keyring::Entry, keyring::Error> {
+        keyring::Entry::new("anybot", &self.account)
+    }
+
+    /// `Err` when there is no usable keyring; `Ok(None)` when it has no key.
+    fn read_raw(&self) -> std::result::Result<Option<String>, keyring::Error> {
+        match self.entry()?.get_password() {
+            Ok(p) => Ok(Some(p)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+impl KeySource for KeyringSource {
+    fn read(&self) -> Result<Option<Key>> {
+        match self.read_raw() {
+            Ok(Some(text)) => from_hex(&text).map(Some),
+            Ok(None) => Ok(None),
+            Err(e) => Err(Error::MasterKey(format!("鑰匙圈不能用：{e}"))),
+        }
+    }
+
+    fn create(&self, key: &Key) -> Result<()> {
+        let fail = |e: keyring::Error| Error::MasterKey(format!("鑰匙圈不能用：{e}"));
+        self.entry()
+            .and_then(|e| e.set_password(&to_hex(key)))
+            .map_err(fail)?;
+        // Prove it was really stored before anything gets encrypted with it.
+        match self.read_raw().map_err(fail)? {
+            Some(text) if from_hex(&text)? == *key => Ok(()),
+            _ => Err(Error::MasterKey("鑰匙圈沒有記住主金鑰".to_owned())),
+        }
+    }
+}
+
+/// The usual setup: the file if it exists, else the keyring, and when a new
+/// key is needed the keyring first, the file if there is no keyring.
+#[derive(Debug)]
+pub struct Standard {
+    file: FileSource,
+    keyring: KeyringSource,
+}
+
+impl Standard {
+    /// Sources for one data directory.
+    pub fn new(data_dir: &Path) -> Self {
+        Self {
+            file: FileSource::new(data_dir),
+            keyring: KeyringSource::new(data_dir),
+        }
+    }
+}
+
+impl KeySource for Standard {
+    fn read(&self) -> Result<Option<Key>> {
+        if let Some(k) = self.file.read()? {
+            return Ok(Some(k));
+        }
+        match self.keyring.read_raw() {
+            Ok(Some(text)) => from_hex(&text).map(Some),
+            // Nothing there, or no keyring on this machine: no key known yet.
+            // (The vault refuses to make one if secrets are already stored.)
+            Ok(None) | Err(_) => Ok(None),
+        }
+    }
+
+    fn create(&self, key: &Key) -> Result<()> {
+        match self.keyring.create(key) {
+            Ok(()) => Ok(()),
+            Err(_) => self.file.create(key),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_roundtrip_and_garbage() {
+        let key = [0xAB; KEY_LEN];
+        assert_eq!(from_hex(&to_hex(&key)).unwrap(), key);
+        assert!(from_hex("zz").is_err());
+        assert!(from_hex(&"é".repeat(32)).is_err());
+    }
+}

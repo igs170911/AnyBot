@@ -54,6 +54,13 @@ pub enum Error {
     /// No such event, or it is not a setting change.
     #[error("找不到這筆設定變更：{0}")]
     NoSuchChange(u64),
+    /// The master key exists but cannot be used, or cannot be stored. A new
+    /// one is never made in its place.
+    #[error("主金鑰有問題：{0}")]
+    MasterKey(String),
+    /// A stored secret does not decrypt with the master key.
+    #[error("解不開已存的秘密 {0}")]
+    SecretUnreadable(i64),
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,
