@@ -74,6 +74,11 @@ button {
   flex-direction: column;
   padding: 16px 12px;
   gap: 16px;
+  overflow-y: auto;
+}
+
+.rail > * {
+  flex: none;
 }
 
 .sub {

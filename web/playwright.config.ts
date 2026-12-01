@@ -10,6 +10,7 @@ export default defineConfig({
   reporter: "list",
   outputDir: path.resolve(import.meta.dirname, "../target/e2e-results"),
   use: {
+    screenshot: "only-on-failure",
     baseURL: process.env.E2E_URL,
     launchOptions: {
       executablePath: "/usr/bin/chromium",

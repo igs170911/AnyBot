@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
-import type { BrowserContext, Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 
 export const PASSWORD = "e2e-password-123";
 export const SCREENS = path.resolve(
@@ -50,4 +52,103 @@ export async function startServer(dataDir: string): Promise<TestServer> {
       child.kill("SIGTERM");
     });
   return { url, stop };
+}
+
+const chunk = (content: string) =>
+  `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: null }] })}\n\n`;
+const usage = `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 3, completion_tokens: 4 } })}\n\n`;
+
+/**
+ * A fake OpenAI-compatible service. A question containing 慢 gets one piece,
+ * then a pause of `pause` ms, then the rest; any other question gets a
+ * two-piece answer. With `fail` it always answers 401.
+ */
+export async function fakeService(
+  opts: { pause?: number; fail?: boolean } = {},
+) {
+  const asked: string[] = [];
+  const server = createServer((req, res) => {
+    if (req.url === "/v1/models") {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ data: [{ id: "m" }] }));
+      return;
+    }
+    let raw = "";
+    req.on("data", (d: Buffer) => {
+      raw += d.toString();
+    });
+    req.on("end", () => {
+      if (opts.fail) {
+        res.statusCode = 401;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ error: { code: "invalid_api_key" } }));
+        return;
+      }
+      const body = JSON.parse(raw) as {
+        max_tokens?: number;
+        messages: { role: string; content: unknown }[];
+      };
+      if (body.max_tokens !== undefined) {
+        // a request for a thread title: answer at once, do not count it
+        res.setHeader("Content-Type", "text/event-stream");
+        res.write(chunk("測試標題"));
+        res.end("data: [DONE]\n\n");
+        return;
+      }
+      const last = body.messages.filter((m) => m.role === "user").at(-1);
+      const text = JSON.stringify(last?.content ?? "");
+      asked.push(text);
+      res.setHeader("Content-Type", "text/event-stream");
+      const slow = text.includes("慢");
+      res.write(chunk(slow ? "第一段" : "你好，"));
+      const timer = setTimeout(
+        () => {
+          res.write(chunk(slow ? "收尾" : "這是回答"));
+          res.write(usage);
+          res.end("data: [DONE]\n\n");
+        },
+        slow ? (opts.pause ?? 1500) : 600,
+      );
+      res.on("close", () => clearTimeout(timer));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}/v1`,
+    asked,
+    stop: () => {
+      server.closeAllConnections();
+      return new Promise<void>((r) => server.close(() => r()));
+    },
+  };
+}
+
+export type Fake = Awaited<ReturnType<typeof fakeService>>;
+
+/** A Bot whose main model (and fallbacks) live on the given fake services. */
+export async function makeBot(
+  context: BrowserContext,
+  name: string,
+  svcs: Fake[],
+) {
+  const ids: number[] = [];
+  for (const [i, s] of svcs.entries()) {
+    const r = await context.request.post("/api/providers", {
+      data: { name: `${name}服務${i}`, protocol: "openai", base_url: s.url },
+    });
+    ids.push(((await r.json()) as { id: number }).id);
+  }
+  const b = await context.request.post("/api/bots", { data: { name } });
+  const bot = (await b.json()) as { id: number };
+  const ref = (provider_id: number) => ({
+    provider_id,
+    model: "m",
+    thinking: "auto",
+  });
+  const m = await context.request.put(`/api/bots/${bot.id}/models`, {
+    data: { main: ref(ids[0] ?? 0), fallbacks: ids.slice(1).map(ref) },
+  });
+  expect(m.ok()).toBeTruthy();
+  return bot.id;
 }

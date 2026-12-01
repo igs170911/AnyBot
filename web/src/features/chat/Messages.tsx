@@ -35,7 +35,7 @@ function MessageMenu({ onFork }: { onFork: () => void }) {
       <button
         type="button"
         className="msg-more"
-        aria-label="這則訊息的選項"
+        aria-label="更多選項"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
