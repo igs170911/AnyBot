@@ -4,6 +4,7 @@ mod auth;
 mod devices;
 mod events;
 mod guard;
+mod providers;
 mod settings;
 mod static_files;
 
@@ -32,6 +33,7 @@ pub struct Reply {
     pub status: StatusCode,
     pub headers: HeaderMap,
     pub json: Value,
+    pub text: String,
 }
 
 impl Client {
@@ -115,6 +117,7 @@ impl Client {
             status,
             headers,
             json,
+            text: String::from_utf8_lossy(&bytes).into_owned(),
         }
     }
 

@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use std::future::Future;
 
+use anybot_provider::Backoff;
 use anybot_store::Db;
 use tokio::sync::{broadcast, watch};
 
@@ -16,6 +17,7 @@ pub struct AppState {
     lockout: Arc<Mutex<Lockouts>>,
     shutdown: watch::Sender<bool>,
     revoked: broadcast::Sender<String>,
+    backoff: Backoff,
 }
 
 impl AppState {
@@ -26,7 +28,20 @@ impl AppState {
             lockout: Arc::new(Mutex::new(Lockouts::default())),
             shutdown: watch::channel(false).0,
             revoked: broadcast::channel(64).0,
+            backoff: Backoff::default(),
         }
+    }
+
+    /// Use other waits between retries of model calls (tests use none).
+    #[must_use]
+    pub fn with_backoff(mut self, backoff: Backoff) -> Self {
+        self.backoff = backoff;
+        self
+    }
+
+    /// Waiting rules for retrying model calls.
+    pub(crate) fn backoff(&self) -> Backoff {
+        self.backoff
     }
 
     /// The database.

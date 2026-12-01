@@ -30,6 +30,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0003_auth",
         sql: include_str!("../migrations/0003_auth.sql"),
     },
+    Migration {
+        name: "0004_providers",
+        sql: include_str!("../migrations/0004_providers.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

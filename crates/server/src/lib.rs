@@ -8,9 +8,11 @@ mod guard;
 mod listen;
 mod lockout;
 mod password;
+mod providers;
 mod session;
 mod settings;
 mod state;
+mod try_it;
 
 #[cfg(test)]
 mod test_support;
@@ -46,6 +48,8 @@ fn api_router(state: AppState) -> Router<AppState> {
         .merge(devices::routes())
         .merge(events::routes())
         .merge(settings::routes())
+        .merge(providers::routes())
+        .merge(try_it::routes())
         .layer(axum::middleware::from_fn_with_state(state, guard::guard))
 }
 

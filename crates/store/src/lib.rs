@@ -4,6 +4,7 @@ mod auth;
 mod error;
 mod events;
 mod migrate;
+mod providers;
 mod settings;
 
 #[cfg(test)]
@@ -20,6 +21,7 @@ pub use auth::Device;
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
 pub use migrate::{MIGRATIONS, Migration};
+pub use providers::{NewProvider, Provider};
 pub use settings::{Source, Target, ViewCtx};
 
 use writer::{Readers, Writer};

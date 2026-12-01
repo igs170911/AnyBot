@@ -1,0 +1,173 @@
+//! Model services: where they are and which models they offered last time.
+
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde_json::json;
+
+use crate::error::Result;
+use crate::events::insert_in;
+use crate::settings::now_ms;
+use crate::{Db, NewEvent};
+
+/// A model service as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Provider {
+    /// Row id.
+    pub id: i64,
+    /// Name shown to the user.
+    pub name: String,
+    /// `openai` or `anthropic`.
+    pub protocol: String,
+    /// Address without the trailing path, e.g. `http://host:11434/v1`.
+    pub base_url: String,
+    /// Secret holding the key, if any.
+    pub key_secret_id: Option<i64>,
+    /// Model ids from the last successful test.
+    pub models: Vec<String>,
+    /// Result of the last test; `None` if never tested.
+    pub last_test_ok: Option<bool>,
+    /// Creation time, milliseconds since the Unix epoch.
+    pub created_ms: i64,
+}
+
+/// Fields of a service about to be added or changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewProvider {
+    /// Name shown to the user.
+    pub name: String,
+    /// `openai` or `anthropic`.
+    pub protocol: String,
+    /// Address without the trailing path.
+    pub base_url: String,
+}
+
+const COLUMNS: &str =
+    "id, name, protocol, base_url, key_secret_id, models_json, last_test_ok, created_ms";
+
+fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
+    let models: String = r.get(5)?;
+    Ok(Provider {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        protocol: r.get(2)?,
+        base_url: r.get(3)?,
+        key_secret_id: r.get(4)?,
+        models: serde_json::from_str(&models).unwrap_or_default(),
+        last_test_ok: r.get::<_, Option<i64>>(6)?.map(|v| v != 0),
+        created_ms: r.get(7)?,
+    })
+}
+
+fn log(conn: &mut Connection, kind: &str, id: i64, name: &str) -> Result<()> {
+    let tx = conn.transaction()?;
+    insert_in(
+        &tx,
+        &NewEvent::new(
+            kind,
+            "user",
+            json!({ "provider_id": id, "name": name }).to_string(),
+        ),
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+impl Db {
+    /// All services, oldest first.
+    pub async fn list_providers(&self) -> Result<Vec<Provider>> {
+        self.read(|conn| {
+            let mut stmt =
+                conn.prepare_cached(&format!("SELECT {COLUMNS} FROM providers ORDER BY id"))?;
+            let rows = stmt.query_map([], from_row)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
+    /// One service.
+    pub async fn get_provider(&self, id: i64) -> Result<Option<Provider>> {
+        self.read(move |conn| {
+            Ok(conn
+                .query_row(
+                    &format!("SELECT {COLUMNS} FROM providers WHERE id = ?1"),
+                    [id],
+                    from_row,
+                )
+                .optional()?)
+        })
+        .await
+    }
+
+    /// Add a service; returns it with its id.
+    pub async fn add_provider(&self, p: NewProvider) -> Result<Provider> {
+        self.write(move |conn| {
+            conn.execute(
+                "INSERT INTO providers (name, protocol, base_url, created_ms) VALUES (?1, ?2, ?3, ?4)",
+                params![p.name, p.protocol, p.base_url, now_ms()],
+            )?;
+            let id = conn.last_insert_rowid();
+            log(conn, "provider.added", id, &p.name)?;
+            Ok(conn.query_row(
+                &format!("SELECT {COLUMNS} FROM providers WHERE id = ?1"),
+                [id],
+                from_row,
+            )?)
+        })
+        .await
+    }
+
+    /// Change a service. A new address clears the models and test result,
+    /// since they belonged to the old one. Returns false if there is no such
+    /// service.
+    pub async fn update_provider(&self, id: i64, p: NewProvider) -> Result<bool> {
+        self.write(move |conn| {
+            let n = conn.execute(
+                "UPDATE providers SET
+                   models_json = CASE WHEN base_url = ?3 THEN models_json ELSE '[]' END,
+                   last_test_ok = CASE WHEN base_url = ?3 THEN last_test_ok ELSE NULL END,
+                   name = ?1, protocol = ?2, base_url = ?3
+                 WHERE id = ?4",
+                params![p.name, p.protocol, p.base_url, id],
+            )?;
+            if n > 0 {
+                log(conn, "provider.changed", id, &p.name)?;
+            }
+            Ok(n > 0)
+        })
+        .await
+    }
+
+    /// Remove a service. Returns false if there is no such service.
+    pub async fn delete_provider(&self, id: i64) -> Result<bool> {
+        self.write(move |conn| {
+            let name: Option<String> = conn
+                .query_row("SELECT name FROM providers WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            let Some(name) = name else {
+                return Ok(false);
+            };
+            conn.execute("DELETE FROM providers WHERE id = ?1", [id])?;
+            log(conn, "provider.removed", id, &name)?;
+            Ok(true)
+        })
+        .await
+    }
+
+    /// Record a test: the models on success (`Some`), or just the failure.
+    pub async fn record_provider_test(&self, id: i64, models: Option<Vec<String>>) -> Result<()> {
+        self.write(move |conn| {
+            match models {
+                Some(m) => conn.execute(
+                    "UPDATE providers SET models_json = ?1, last_test_ok = 1 WHERE id = ?2",
+                    params![serde_json::to_string(&m)?, id],
+                )?,
+                None => {
+                    conn.execute("UPDATE providers SET last_test_ok = 0 WHERE id = ?1", [id])?
+                }
+            };
+            Ok(())
+        })
+        .await
+    }
+}
