@@ -31,29 +31,77 @@ where
                 None => data_dir::default_data_dir()?,
             };
             let opened = data_dir::open(&dir)?;
-            println!(
-                "{} 資料夾：{}，網址 http://{}",
-                anybot_core::PRODUCT_NAME,
-                opened.path().display(),
-                anybot_server::LISTEN_ADDR
-            );
-            serve_forever()
+            let db = anybot_store::Db::open(opened.path())
+                .map_err(|e| format!("無法開啟資料庫：{e}"))?;
+            serve_forever(&db, opened.path())
         }
     }
 }
 
-/// Start the HTTP server and block until it stops.
-fn serve_forever() -> Result<(), String> {
-    let addr = anybot_server::LISTEN_ADDR
-        .parse()
-        .map_err(|e| format!("監聽位址不正確：{e}"))?;
+/// Read a setting, turning errors into a message.
+fn setting(
+    runtime: &tokio::runtime::Runtime,
+    db: &anybot_store::Db,
+    key: &str,
+) -> Result<serde_json::Value, String> {
+    runtime
+        .block_on(db.get_setting(key, anybot_store::ViewCtx::default()))
+        .map(|(v, _)| v)
+        .map_err(|e| format!("無法讀取設定 {key}：{e}"))
+}
+
+/// Start the HTTP server and block until a stop signal arrives.
+fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .map_err(|e| format!("無法啟動執行環境：{e}"))?;
-    runtime
-        .block_on(anybot_server::serve(addr))
+    let bind = setting(&runtime, db, "server.bind")?;
+    let port = setting(&runtime, db, "server.port")?;
+    let bind = bind.as_str().unwrap_or("0.0.0.0").to_owned();
+    let port = port
+        .as_u64()
+        .and_then(|p| u16::try_from(p).ok())
+        .unwrap_or(7700);
+    runtime.block_on(async {
+        let (listener, got) = anybot_server::bind(&bind, port)
+            .await
+            .map_err(|e| format!("無法監聽 {bind}:{port}：{e}"))?;
+        if got != port {
+            eprintln!("連接埠 {port} 被占用，改用 {got}");
+        }
+        println!(
+            "{} 資料夾：{}，網址 http://{bind}:{got}",
+            anybot_core::PRODUCT_NAME,
+            dir.display()
+        );
+        anybot_server::serve(
+            listener,
+            anybot_server::AppState::new(db.clone()),
+            stop_signal(),
+        )
+        .await
         .map_err(|e| format!("伺服器停止：{e}"))
+    })
+}
+
+/// Resolves on SIGINT or SIGTERM.
+async fn stop_signal() {
+    use tokio::signal::unix::{SignalKind, signal};
+    let term = signal(SignalKind::terminate());
+    let int = signal(SignalKind::interrupt());
+    match (term, int) {
+        (Ok(mut term), Ok(mut int)) => {
+            tokio::select! {
+                _ = term.recv() => {}
+                _ = int.recv() => {}
+            }
+        }
+        _ => {
+            let _ = tokio::signal::ctrl_c().await;
+        }
+    }
+    println!("收到停止訊號，關閉中");
 }
 
 #[cfg(test)]
@@ -62,6 +110,6 @@ mod tests {
     fn workspace_builds() {
         assert_eq!(anybot_core::PRODUCT_NAME, "AnyBot");
         assert_eq!(anybot_store::name(), "store");
-        assert!(anybot_server::LISTEN_ADDR.ends_with(":7700"));
+        assert_eq!(anybot_server::FALLBACK_PORTS, 20);
     }
 }

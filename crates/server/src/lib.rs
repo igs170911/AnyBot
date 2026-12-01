@@ -1,22 +1,28 @@
-//! HTTP server: serves the web page that is embedded in the binary.
+//! HTTP server: the JSON API and the web page embedded in the binary.
 
-use std::net::SocketAddr;
+mod listen;
+mod state;
+
+#[cfg(test)]
+mod test_support;
+
+use std::future::Future;
 
 use axum::Router;
 use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use rust_embed::RustEmbed;
 
-/// Address the server listens on. A later slice will read this from settings.
-pub const LISTEN_ADDR: &str = "0.0.0.0:7700";
+pub use listen::{FALLBACK_PORTS, bind};
+pub use state::AppState;
 
 #[derive(RustEmbed)]
 #[folder = "../../web/dist"]
 struct WebAssets;
 
 /// Build the router (usable in-process, without a real port).
-pub fn router() -> Router {
-    Router::new().fallback(static_file)
+pub fn router(state: AppState) -> Router {
+    Router::new().fallback(static_file).with_state(state)
 }
 
 async fn static_file(uri: Uri) -> Response {
@@ -34,10 +40,19 @@ async fn static_file(uri: Uri) -> Response {
     }
 }
 
-/// Listen on `addr` and serve until the future is dropped.
-pub async fn serve(addr: SocketAddr) -> std::io::Result<()> {
-    let listener = tokio::net::TcpListener::bind(addr).await?;
-    axum::serve(listener, router()).await
+/// Serve on `listener` until `shutdown` resolves, then finish open requests.
+pub async fn serve(
+    listener: tokio::net::TcpListener,
+    state: AppState,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> std::io::Result<()> {
+    let notify = state.clone();
+    axum::serve(listener, router(state))
+        .with_graceful_shutdown(async move {
+            shutdown.await;
+            notify.begin_shutdown();
+        })
+        .await
 }
 
 #[cfg(test)]
@@ -49,8 +64,9 @@ mod tests {
     use tower::ServiceExt;
 
     async fn get(path: &str) -> (StatusCode, String) {
+        let db = crate::test_support::temp_db("static");
         let req = Request::builder().uri(path).body(Body::empty()).unwrap();
-        let res = router().oneshot(req).await.unwrap();
+        let res = router(AppState::new(db)).oneshot(req).await.unwrap();
         let status = res.status();
         let bytes = res.into_body().collect().await.unwrap().to_bytes();
         (status, String::from_utf8_lossy(&bytes).into_owned())
