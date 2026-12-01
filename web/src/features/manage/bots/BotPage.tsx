@@ -117,6 +117,7 @@ export function BotPage({ who }: { who: string }) {
           bot={bot}
           rename={(name) => void save({ name })}
           editFace={() => setFace(true)}
+          togglePin={() => void save({ pinned: !bot.pinned })}
           remove={() => setDeleting(true)}
         />
       )}

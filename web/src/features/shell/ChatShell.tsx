@@ -1,6 +1,7 @@
 import { Menu } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, type Bot } from "../../lib/api";
+import { onServerEvent } from "../../lib/eventStream";
 import { Rail, VIEWS } from "./Rail";
 
 export type RailSlots = {
@@ -19,18 +20,27 @@ export function ChatShell(props: {
   seq?: number;
   rail: RailSlots;
   chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
+  title: (bot: Bot, thread?: number) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [bots, setBots] = useState<Bot[] | null>(null);
-  useEffect(() => {
+  const reload = useCallback(() => {
     api
       .bots()
       .then(setBots)
-      .catch(() => setBots([]));
+      .catch(() => setBots((old) => old ?? []));
   }, []);
+  useEffect(reload, [reload]);
+  // The compact Bot list is ordered by activity: look again when a message lands.
+  useEffect(
+    () =>
+      onServerEvent((ev) => {
+        if (ev.kind === "text.done" || ev.kind === "chat.user") reload();
+      }),
+    [reload],
+  );
   const bot = bots?.find((b) => b.id === props.botId);
-  const title =
-    bot?.name ?? VIEWS.find((v) => v.id === props.view)?.label ?? "";
+  const title = VIEWS.find((v) => v.id === props.view)?.label ?? "";
   let center: ReactNode = null;
   if (bot) center = props.chat(bot, props.threadId, props.seq);
   else if (bots)
@@ -45,6 +55,7 @@ export function ChatShell(props: {
         view={props.view}
         bots={bots ?? []}
         current={props.botId}
+        changed={reload}
         open={open}
         close={() => setOpen(false)}
         search={props.rail.search({
@@ -67,7 +78,11 @@ export function ChatShell(props: {
           >
             <Menu size={20} />
           </button>
-          <span className="title">{title || "AnyBot"}</span>
+          {bot ? (
+            props.title(bot, props.threadId)
+          ) : (
+            <span className="title">{title || "AnyBot"}</span>
+          )}
         </header>
         {center}
       </main>

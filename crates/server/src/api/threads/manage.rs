@@ -24,7 +24,7 @@ const MAX_LIMIT: u32 = 100;
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route("/bots/{id}/threads", get(list).post(create))
-        .route("/threads/{id}", axum::routing::put(update).delete(remove))
+        .route("/threads/{id}", get(show).put(update).delete(remove))
         .route("/threads/{id}/fork", post(fork))
         .route("/threads/{id}/read", post(read))
 }
@@ -101,6 +101,12 @@ async fn create(
 struct UpdateBody {
     title: Option<String>,
     archived: Option<bool>,
+}
+
+async fn show(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
+    let agent = state.agent();
+    let t = agent.thread(id).await.map_err(map)?;
+    Ok(Json(thread_view(&t, agent.state_of(id))))
 }
 
 async fn update(

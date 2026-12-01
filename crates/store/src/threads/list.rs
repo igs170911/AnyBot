@@ -15,7 +15,45 @@ pub struct ThreadRow {
     pub unread: bool,
 }
 
+/// The latest message of a Bot, for the compact Bot list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BotActivity {
+    /// The Bot.
+    pub bot_id: i64,
+    /// When it happened, milliseconds since the Unix epoch.
+    pub at_ms: i64,
+    /// First line of the message text; may be empty.
+    pub line: String,
+}
+
 impl Db {
+    /// The latest message (yours or the reply) of every Bot that has one.
+    pub async fn bot_activity(&self) -> Result<Vec<BotActivity>> {
+        self.read(|conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT t.bot_id, e.at_ms, e.body FROM events e JOIN threads t ON t.id = e.thread_id
+                 WHERE e.seq IN (
+                     SELECT MAX(e2.seq) FROM events e2 JOIN threads t2 ON t2.id = e2.thread_id
+                     WHERE e2.kind IN ('chat.user', 'text.done') AND t2.deleted_ms IS NULL
+                     GROUP BY t2.bot_id)",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                let body: String = r.get(2)?;
+                let text = serde_json::from_str::<serde_json::Value>(&body)
+                    .ok()
+                    .and_then(|v| v.get("text").and_then(|t| t.as_str()).map(str::to_owned))
+                    .unwrap_or_default();
+                Ok(BotActivity {
+                    bot_id: r.get(0)?,
+                    at_ms: r.get(1)?,
+                    line: text.lines().next().unwrap_or_default().trim().to_owned(),
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
     /// The Bot's threads that are not deleted, most recently active first.
     /// `archived` picks the archived or the other ones. `before` is the
     /// `(updated_ms, id)` of the last row of the previous page.
@@ -37,9 +75,10 @@ impl Db {
             let mut stmt = conn.prepare_cached(&format!(
                 "SELECT {cols}, EXISTS(
                      SELECT 1 FROM events e
-                     WHERE e.thread_id = t.id AND e.kind = 'text.done' AND e.seq > COALESCE(
-                         (SELECT r.last_read_seq FROM thread_reads r
-                          WHERE r.device_id = ?1 AND r.thread_id = t.id), 0))
+                     WHERE e.thread_id = t.id AND e.kind = 'text.done' AND e.seq > MAX(
+                         COALESCE((SELECT d.read_floor_seq FROM devices d WHERE d.id = ?1), 0),
+                         COALESCE((SELECT r.last_read_seq FROM thread_reads r
+                                   WHERE r.device_id = ?1 AND r.thread_id = t.id), 0)))
                  FROM threads t
                  WHERE t.bot_id = ?2 AND t.deleted_ms IS NULL
                    AND (t.archived_ms IS NOT NULL) = ?3

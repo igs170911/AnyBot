@@ -316,3 +316,15 @@ async fn migration_indexes_existing_messages() {
         2
     );
 }
+
+#[tokio::test]
+async fn thread_changes_are_broadcast() {
+    let db = Db::open(&temp_dir("thread-notify")).unwrap();
+    let b = bot(&db, "甲").await;
+    let t = db.thread_for_bot(b).await.unwrap().unwrap().id;
+    let mut rx = db.subscribe();
+    db.set_auto_title(t, "標題").await.unwrap();
+    assert!(rx.try_recv().is_ok());
+    db.rename_thread(t, "改名").await.unwrap();
+    assert!(rx.try_recv().is_ok());
+}

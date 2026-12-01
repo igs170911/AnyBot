@@ -180,3 +180,30 @@ async fn at_most_three_fallbacks() {
     let r = send(&mut c, Method::PUT, &path, Some(json!({"main": null}))).await;
     assert_eq!(r.json, json!({"main": null, "fallbacks": []}));
 }
+
+#[tokio::test]
+async fn only_the_first_bot_starts_pinned() {
+    let mut c = login("bot_first_pinned").await;
+    let a = c.post("/api/bots", json!({"name": "甲"})).await;
+    let b = c.post("/api/bots", json!({"name": "乙"})).await;
+    assert_eq!(a.json["pinned"], true);
+    assert_eq!(b.json["pinned"], false);
+}
+
+#[tokio::test]
+async fn list_shows_last_line_of_each_bot() {
+    let mut c = login("bot_last_line").await;
+    let a = c.post("/api/bots", json!({"name": "甲"})).await;
+    let id = a.json["id"].as_i64().unwrap();
+    let t = c.post(&format!("/api/bots/{id}/threads"), json!({})).await;
+    let mut e = anybot_store::NewEvent::new(
+        "chat.user",
+        "user",
+        json!({"text": "嗨\n第二行"}).to_string(),
+    );
+    e.thread_id = t.json["id"].as_i64();
+    c.db.append(e).await.unwrap();
+    let l = c.get("/api/bots").await.json;
+    assert_eq!(l["bots"][0]["last_line"], "嗨");
+    assert!(l["bots"][0]["last_active_ms"].is_i64());
+}

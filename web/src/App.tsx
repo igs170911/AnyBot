@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthPage } from "./features/auth/AuthPage";
+import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { ManageShell } from "./features/manage/ManageShell";
 import { Shell } from "./features/shell/Shell";
@@ -48,6 +49,7 @@ export function App() {
           seq={seq}
         />
       )}
+      title={(bot, thread) => <ChatTitle bot={bot} threadId={thread} />}
       manage={(item, sub) => <ManageShell item={item} sub={sub} />}
     />
   );

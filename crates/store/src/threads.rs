@@ -6,7 +6,7 @@ mod search;
 #[cfg(test)]
 mod tests;
 
-pub use list::ThreadRow;
+pub use list::{BotActivity, ThreadRow};
 pub use search::SearchHit;
 
 use rusqlite::{OptionalExtension, Row, params};

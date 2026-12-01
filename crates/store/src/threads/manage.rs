@@ -46,6 +46,7 @@ pub(super) fn load(conn: &Connection, id: i64) -> Result<Option<Thread>> {
 /// the thread does not exist or is deleted.
 fn changed(
     conn: &mut Connection,
+    notify: &tokio::sync::broadcast::Sender<u64>,
     id: i64,
     kind: &str,
     body: Value,
@@ -60,9 +61,10 @@ fn changed(
     let mut e = NewEvent::new(kind, "user", body.to_string());
     e.bot_id = Some(t.bot_id);
     e.thread_id = Some(id);
-    insert_in(&tx, &e)?;
+    let (seq, _) = insert_in(&tx, &e)?;
     let out = load(&tx, id)?;
     tx.commit()?;
+    let _ = notify.send(seq);
     Ok(out)
 }
 
@@ -126,10 +128,12 @@ impl Db {
     /// `None` if there is no such thread.
     pub async fn rename_thread(&self, id: i64, title: &str) -> Result<Option<Thread>> {
         let custom = clean_title(title)?;
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let body = json!({ "title": custom });
             changed(
                 conn,
+                &notify,
                 id,
                 "thread.renamed",
                 body,
@@ -143,10 +147,12 @@ impl Db {
     /// Store the model's title and log `thread.titled`.
     pub async fn set_auto_title(&self, id: i64, title: &str) -> Result<Option<Thread>> {
         let title = title.to_owned();
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let body = json!({ "title": title });
             changed(
                 conn,
+                &notify,
                 id,
                 "thread.titled",
                 body,
@@ -159,6 +165,7 @@ impl Db {
 
     /// Archive or restore a thread. `None` if there is no such thread.
     pub async fn set_archived(&self, id: i64, archived: bool) -> Result<Option<Thread>> {
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let at = archived.then(now_ms);
             let kind = if archived {
@@ -168,6 +175,7 @@ impl Db {
             };
             changed(
                 conn,
+                &notify,
                 id,
                 kind,
                 json!({}),
@@ -181,10 +189,12 @@ impl Db {
     /// Delete a thread from lists and search. Its events stay. `false` if
     /// there is no such thread.
     pub async fn delete_thread(&self, id: i64) -> Result<bool> {
+        let notify = self.inner.notify.clone();
         self.write(move |conn| {
             let at = now_ms();
             let done = changed(
                 conn,
+                &notify,
                 id,
                 "thread.deleted",
                 json!({}),

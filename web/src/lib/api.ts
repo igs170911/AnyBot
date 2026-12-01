@@ -118,6 +118,9 @@ export type Bot = {
   pinned: boolean;
   sort: number;
   deleted: boolean;
+  /** Only in the list, when the Bot has any message. */
+  last_active_ms?: number;
+  last_line?: string;
 };
 export type BotModelRef = {
   provider_id: number;
@@ -276,6 +279,7 @@ export const api = {
       protocol,
       key,
     }),
+  threadById: (id: number) => request<ChatThread>("GET", `/threads/${id}`),
   thread: (botId: number) =>
     request<ChatThread>("GET", `/bots/${botId}/thread`),
   messages: (threadId: number, before?: number) =>

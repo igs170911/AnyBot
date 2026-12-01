@@ -370,11 +370,119 @@ button {
 
 .pinned-grid {
   list-style: none;
+  max-height: 360px;
+  overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   width: 100%;
   padding: 0 8px;
+}
+
+.pinned-grid li {
+  position: relative;
+}
+
+.pin-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--sub);
+}
+
+.pinned-grid .pin-btn {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+.pin-btn:focus-visible {
+  display: inline-flex;
+}
+
+.bot-row:hover .pin-btn {
+  display: inline-flex;
+}
+
+.pinned-grid li:hover .pin-btn {
+  display: inline-flex;
+}
+
+.pin-btn:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.bot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bot-list-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  color: var(--sub);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.bot-list ul {
+  list-style: none;
+  max-height: 188px;
+  overflow-y: auto;
+}
+
+.bot-row {
+  display: flex;
+  align-items: center;
+  border-radius: 9px;
+}
+
+.bot-row:hover,
+.bot-row:has(a[aria-current="page"]) {
+  background: var(--paper);
+}
+
+.bot-row a {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.bot-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bot-row-text .name,
+.bot-row-text .last-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bot-row-text .name {
+  font-size: 13px;
+}
+
+.bot-row-text .last-line {
+  font-size: 11.5px;
+}
+
+.top .bot-name {
+  margin-left: 4px;
 }
 
 .pinned-grid a {

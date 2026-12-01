@@ -1,6 +1,8 @@
 import {
   ArrowLeft,
   Ellipsis,
+  Pin,
+  PinOff,
   SlidersHorizontal,
   Trash2,
   Wand2,
@@ -26,11 +28,13 @@ export function BotHeader({
   bot,
   rename,
   editFace,
+  togglePin,
   remove,
 }: {
   bot: BotDetail;
   rename: (name: string) => void;
   editFace: () => void;
+  togglePin: () => void;
   remove: () => void;
 }) {
   const [name, setName] = useState(bot.name);
@@ -70,6 +74,17 @@ export function BotHeader({
         </button>
         {menu && (
           <div className="menu" role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                togglePin();
+              }}
+            >
+              {bot.pinned ? <PinOff size={15} /> : <Pin size={15} />}
+              {bot.pinned ? "取消釘選" : "釘選到左欄"}
+            </button>
             <button
               type="button"
               role="menuitem"

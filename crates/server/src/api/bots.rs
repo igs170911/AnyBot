@@ -93,9 +93,16 @@ async fn list(
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Value>, ApiError> {
     let bots = state.db().list_bots(q.deleted).await.map_err(map_error)?;
-    Ok(Json(
-        json!({ "bots": bots.iter().map(view).collect::<Vec<_>>() }),
-    ))
+    let activity = state.db().bot_activity().await.map_err(map_error)?;
+    let views = bots.iter().map(|b| {
+        let mut v = view(b);
+        if let Some(a) = activity.iter().find(|a| a.bot_id == b.id) {
+            v["last_active_ms"] = json!(a.at_ms);
+            v["last_line"] = json!(a.line);
+        }
+        v
+    });
+    Ok(Json(json!({ "bots": views.collect::<Vec<_>>() })))
 }
 
 async fn read(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
@@ -128,6 +135,13 @@ async fn create(
     } else {
         t.face()
     };
+    // Only the very first Bot starts in the rail; later ones are pinned by hand.
+    let first = state
+        .db()
+        .list_bots(false)
+        .await
+        .map_err(map_error)?
+        .is_empty();
     let bot = state
         .db()
         .create_bot(NewBot {
@@ -135,7 +149,7 @@ async fn create(
             description: t.description.to_owned(),
             instructions: t.instructions.to_owned(),
             face,
-            pinned: true,
+            pinned: first,
             sort: None,
         })
         .await

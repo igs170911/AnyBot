@@ -153,7 +153,27 @@ async fn unread_follows_the_device_read_mark() {
     assert_eq!(r.status, StatusCode::OK);
     c.post(&format!("{p}/read"), json!({"seq": reply})).await;
     assert_eq!(unread(&c.get(&list).await.json, id1), false);
+    // the other device logged in after that reply, so it is read there too
+    assert_eq!(unread(&other.get(&list).await.json, id1), false);
+    said(&c, id1, "text.done", "又答").await;
+    assert_eq!(unread(&c.get(&list).await.json, id1), true);
     assert_eq!(unread(&other.get(&list).await.json, id1), true);
+}
+
+#[tokio::test]
+async fn new_device_starts_with_nothing_unread() {
+    let mut c = login("thr_new_device").await;
+    let b = bot(&mut c).await;
+    let list = format!("/api/bots/{b}/threads");
+    let id1 = c.post(&list, json!({})).await.json["id"].as_i64().unwrap();
+    said(&c, id1, "text.done", "舊的答").await;
+    let mut other = c.another();
+    other
+        .post("/api/auth/login", json!({"password": "longenough"}))
+        .await;
+    assert_eq!(other.get(&list).await.json["threads"][0]["unread"], false);
+    // the first device has not read it yet
+    assert_eq!(c.get(&list).await.json["threads"][0]["unread"], true);
 }
 
 #[tokio::test]
@@ -260,4 +280,24 @@ async fn running_thread_cannot_be_archived() {
     }
     let r = put(&mut c, &path, json!({"archived": true})).await;
     assert_eq!(r.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn one_thread_can_be_read_by_id() {
+    let mut c = login("thr_show").await;
+    let b = bot(&mut c).await;
+    let id = c
+        .post(&format!("/api/bots/{b}/threads"), json!({}))
+        .await
+        .json["id"]
+        .as_i64()
+        .unwrap();
+    let p = format!("/api/threads/{id}");
+    c.send(Method::PUT, &p, Some(json!({"title": "專案"})), &[])
+        .await;
+    assert_eq!(c.get(&p).await.json["title"], "專案");
+    assert_eq!(
+        c.get("/api/threads/9999").await.status,
+        StatusCode::NOT_FOUND
+    );
 }

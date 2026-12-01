@@ -229,3 +229,68 @@ test("unread_dot", async ({ page, context }) => {
     await svc.stop();
   }
 });
+
+test("rail_with_many_bots_keeps_threads_visible", async ({ page, context }) => {
+  const svc = await fakeService();
+  try {
+    await login(context);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const active = await makeBot(context, "活躍", [svc]);
+    // the very first Bot of a fresh server starts pinned; this one should not be
+    await context.request.put(`/api/bots/${active}`, {
+      data: { pinned: false },
+    });
+    for (let i = 1; i <= 12; i++) {
+      const r = await context.request.post("/api/bots", {
+        data: { name: `夥伴${String(i).padStart(2, "0")}` },
+      });
+      const { id } = (await r.json()) as { id: number };
+      if (i <= 5)
+        await context.request.put(`/api/bots/${id}`, {
+          data: { pinned: true },
+        });
+    }
+    await openChat(page, "活躍");
+    await say(page, "你好");
+    await expect(reply(page)).toHaveText("你好，這是回答");
+    await newThread(page);
+    await say(page, "第二題");
+    await expect(reply(page)).toHaveText("你好，這是回答");
+    const r = rail(page);
+    // only pinned Bots are in the grid; the others are one-line rows
+    const grid = r.locator(".pinned-grid");
+    await expect(grid.getByRole("link", { name: "夥伴03" })).toBeVisible();
+    await expect(grid.getByRole("link", { name: "夥伴09" })).toHaveCount(0);
+    const list = r.locator(".bot-list");
+    await expect(list.getByRole("link", { name: "夥伴09" })).toBeVisible();
+    await expect(list.getByRole("link", { name: "活躍" })).toContainText(
+      "你好，這是回答",
+    );
+    // the open Bot's conversations stay on screen
+    await expect(r.locator(".threads")).toBeInViewport({ ratio: 1 });
+    await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
+    // header: thread title, with the Bot's name as secondary text
+
+    const top = page.locator(".top");
+    await expect(top.locator(".title")).toHaveText("測試標題");
+    await expect(top.locator(".bot-name")).toHaveText("活躍");
+    // pin from the list, unpin from the grid
+    await list.locator(".bot-row", { hasText: "夥伴09" }).hover();
+    await r.getByRole("button", { name: "釘選 夥伴09" }).click();
+    await expect(grid.getByRole("link", { name: "夥伴09" })).toBeVisible();
+    await grid.locator("li", { hasText: "夥伴09" }).hover();
+    await r.getByRole("button", { name: "取消釘選 夥伴09" }).click();
+    await expect(grid.getByRole("link", { name: "夥伴09" })).toHaveCount(0);
+    // collapsing is remembered
+    await r.getByRole("button", { name: /^Bot/ }).click();
+    await expect(list.getByRole("link")).toHaveCount(0);
+    await page.reload();
+    await expect(r.locator(".bot-list-head")).toBeVisible();
+    await expect(list.getByRole("link")).toHaveCount(0);
+    await r.getByRole("button", { name: /^Bot/ }).click();
+    await expect(list.getByRole("link", { name: "夥伴09" })).toBeVisible();
+    await page.screenshot({ path: `${SCREENS}/threads.png` });
+  } finally {
+    await svc.stop();
+  }
+});

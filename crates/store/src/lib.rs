@@ -21,7 +21,7 @@ pub use events::{Event, NewEvent};
 pub use providers::{NewProvider, Provider};
 pub use secrets::{FileSource, KeySource, Vault};
 pub use settings::{Source, Target, ViewCtx};
-pub use threads::{ForkLink, SearchHit, Thread, ThreadRow};
+pub use threads::{BotActivity, ForkLink, SearchHit, Thread, ThreadRow};
 
 /// Name of the storage layer, used to prove the crate links.
 pub fn name() -> &'static str {

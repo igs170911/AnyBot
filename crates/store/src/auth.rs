@@ -92,8 +92,9 @@ impl Db {
         self.write(move |conn| {
             let now = now_ms();
             conn.execute(
-                "INSERT INTO devices (id, name, user_agent, token_hash, created_ms, last_seen_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+                "INSERT INTO devices (id, name, user_agent, token_hash, created_ms, last_seen_ms,
+                                      read_floor_seq)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5, (SELECT COALESCE(MAX(seq), 0) FROM events))",
                 params![id, name, user_agent, token_hash, now],
             )?;
             Ok(())

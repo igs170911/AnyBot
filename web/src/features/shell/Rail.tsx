@@ -3,6 +3,7 @@ import type { ComponentType, ReactNode } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import type { Bot } from "../../lib/api";
 import { go } from "../../lib/router";
+import { BotList, UnpinButton } from "./BotList";
 
 export const VIEWS: {
   id: string;
@@ -15,29 +16,38 @@ export const VIEWS: {
   { id: "activity", label: "活動", Icon: Activity },
 ];
 
-function PinnedBots({ bots, current }: { bots: Bot[]; current?: number }) {
+function PinnedBots(props: {
+  bots: Bot[];
+  current?: number;
+  changed: () => void;
+}) {
+  const { bots, current, changed } = props;
   const pinned = bots.filter((b) => b.pinned);
+  if (pinned.length === 0) {
+    return bots.length === 0 ? (
+      <div className="pinned">
+        <span className="sub">還沒有 Bot</span>
+      </div>
+    ) : null;
+  }
   return (
     <div className="pinned">
-      {pinned.length === 0 ? (
-        <span className="sub">還沒有 Bot</span>
-      ) : (
-        <ul className="pinned-grid">
-          {pinned.map((b) => (
-            <li key={b.id}>
-              <a
-                href={`#/chat/${b.id}`}
-                title={b.name}
-                aria-label={b.name}
-                aria-current={b.id === current ? "page" : undefined}
-              >
-                <BotFace face={b.face} scale={3} />
-                <span className="name">{b.name}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="pinned-grid">
+        {pinned.map((b) => (
+          <li key={b.id}>
+            <UnpinButton bot={b} changed={changed} />
+            <a
+              href={`#/chat/${b.id}`}
+              title={b.name}
+              aria-label={b.name}
+              aria-current={b.id === current ? "page" : undefined}
+            >
+              <BotFace face={b.face} scale={3} />
+              <span className="name">{b.name}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -46,6 +56,7 @@ export function Rail({
   view,
   bots,
   current,
+  changed,
   open,
   close,
   search,
@@ -56,6 +67,7 @@ export function Rail({
   view: string;
   bots: Bot[];
   current?: number;
+  changed: () => void;
   open: boolean;
   close: () => void;
 }) {
@@ -71,7 +83,12 @@ export function Rail({
       )}
       <nav className={`rail${open ? " open" : ""}`} aria-label="側邊欄">
         {search}
-        <PinnedBots bots={bots} current={current} />
+        <PinnedBots bots={bots} current={current} changed={changed} />
+        <BotList
+          bots={bots.filter((b) => !b.pinned)}
+          current={current}
+          changed={changed}
+        />
         {threads}
         <ul className="entries">
           {VIEWS.map(({ id, label, Icon }) => (
