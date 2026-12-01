@@ -1,0 +1,56 @@
+import { rmSync } from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import { login, openDiagnostics, startServer } from "./helpers";
+
+test("two_tabs_see_same_event", async ({ context }) => {
+  await login(context);
+  const a = await context.newPage();
+  const b = await context.newPage();
+  await openDiagnostics(a);
+  await openDiagnostics(b);
+  await a.getByRole("button", { name: "送一個測試事件" }).click();
+  const first = (p: typeof a) =>
+    p.getByRole("list", { name: "最近事件" }).locator("li").first();
+  await expect(first(a)).toContainText("test 測試");
+  await expect(first(b)).toContainText("test 測試");
+  expect(await first(b).textContent()).toBe(await first(a).textContent());
+});
+
+test("offline_then_online_catches_up", async ({ browser }) => {
+  // Its own server, so it can be stopped and started again.
+  const dir = path.resolve(
+    import.meta.dirname,
+    "../../target/e2e-restart-data",
+  );
+  rmSync(dir, { recursive: true, force: true });
+  let server = await startServer(dir);
+  try {
+    const mine = await browser.newContext({ baseURL: server.url });
+    await login(mine);
+    const page = await mine.newPage();
+    await openDiagnostics(page);
+    await expect(page.getByText("重新連線中…")).toHaveCount(0);
+
+    await server.stop();
+    await expect(page.getByText("重新連線中…")).toBeVisible({
+      timeout: 20_000,
+    });
+
+    server = await startServer(dir);
+    const text = `重啟後 ${Date.now()}`;
+    const sent = await mine.request.post(`${server.url}/api/test-event`, {
+      data: { client_id: "e2e-restart", text },
+    });
+    expect(sent.ok()).toBe(true);
+    await expect(page.getByText("重新連線中…")).toHaveCount(0, {
+      timeout: 30_000,
+    });
+    const list = page.getByRole("list", { name: "最近事件" });
+    await expect(list).toContainText(text, { timeout: 30_000 });
+    await expect(list.locator("li", { hasText: text })).toHaveCount(1);
+    await mine.close();
+  } finally {
+    await server.stop();
+  }
+});

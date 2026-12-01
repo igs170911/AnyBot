@@ -1,0 +1,19 @@
+import path from "node:path";
+import { defineConfig } from "@playwright/test";
+
+/** Browsers are not downloaded: the system Chromium is used. */
+export default defineConfig({
+  testDir: "e2e",
+  workers: 1,
+  fullyParallel: false,
+  timeout: 30_000,
+  reporter: "list",
+  outputDir: path.resolve(import.meta.dirname, "../target/e2e-results"),
+  use: {
+    baseURL: process.env.E2E_URL,
+    launchOptions: {
+      executablePath: "/usr/bin/chromium",
+      args: ["--no-sandbox"],
+    },
+  },
+});
