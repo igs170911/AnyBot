@@ -1,7 +1,9 @@
+//! Tests of the login check and same-origin rule.
+
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use super::Client;
+use crate::test_support::Client;
 
 #[tokio::test]
 async fn api_requires_login() {

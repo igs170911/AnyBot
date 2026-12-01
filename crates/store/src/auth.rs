@@ -1,5 +1,8 @@
 //! The password hash and the logged-in devices.
 
+#[cfg(test)]
+mod tests;
+
 use rusqlite::{OptionalExtension, Row, params};
 
 use crate::Db;

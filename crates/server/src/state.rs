@@ -8,7 +8,7 @@ use anybot_provider::Backoff;
 use anybot_store::Db;
 use tokio::sync::{broadcast, watch};
 
-use crate::lockout::Lockouts;
+use crate::auth::Lockouts;
 
 /// Cheap to clone; every handler gets one.
 #[derive(Debug, Clone)]

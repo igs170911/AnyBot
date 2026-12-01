@@ -9,8 +9,8 @@ use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde_json::json;
 
+use super::session::{self, log};
 use crate::error::ApiError;
-use crate::session::{self, log};
 use crate::state::AppState;
 
 pub fn routes() -> Router<AppState> {

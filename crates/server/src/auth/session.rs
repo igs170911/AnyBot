@@ -3,8 +3,8 @@
 use anybot_store::{Device, NewEvent};
 use axum::http::{HeaderMap, header};
 
+use super::password::{hash_token, random_hex};
 use crate::error::ApiError;
-use crate::password::{hash_token, random_hex};
 use crate::state::AppState;
 
 /// Name of the session cookie.

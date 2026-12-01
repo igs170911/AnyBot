@@ -4,14 +4,11 @@ mod error;
 mod locality;
 mod openai;
 mod retry;
-mod sse;
 mod timeouts;
 mod types;
 
 #[cfg(test)]
-mod fake;
-#[cfg(test)]
-mod openai_tests;
+mod test_support;
 
 pub use error::{ErrorKind, ProviderError};
 pub use locality::{Locality, locality, normalize_base_url};

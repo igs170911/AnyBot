@@ -1,5 +1,8 @@
 //! `/api/providers`: the model services, and testing a connection.
 
+#[cfg(test)]
+mod tests;
+
 use anybot_provider::{ErrorKind, Locality, OpenAi, ProviderError, Timeouts};
 use anybot_store::{NewProvider, Provider, ViewCtx};
 use axum::extract::{Path, State};

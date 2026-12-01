@@ -15,8 +15,8 @@ use serde_json::json;
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 
+use super::providers::{client, not_found};
 use crate::error::ApiError;
-use crate::providers::{client, not_found};
 use crate::state::AppState;
 
 /// Longest question accepted, in characters.

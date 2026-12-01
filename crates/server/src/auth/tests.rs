@@ -1,7 +1,12 @@
+//! Tests of setup, login, lockout and sessions.
+
+mod devices;
+mod guard;
+
 use axum::http::{StatusCode, header};
 use serde_json::json;
 
-use super::Client;
+use crate::test_support::Client;
 
 #[tokio::test]
 async fn first_visit_requires_set_password() {

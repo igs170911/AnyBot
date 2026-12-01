@@ -1,3 +1,5 @@
+//! Tests of the event stream API.
+
 use std::time::Duration;
 
 use anybot_store::NewEvent;
@@ -6,7 +8,7 @@ use axum::http::{Method, StatusCode, header};
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 
-use super::Client;
+use crate::test_support::Client;
 
 /// One parsed SSE message.
 struct Msg {

@@ -1,5 +1,8 @@
 //! Settings stored in the database, read through three layers.
 
+#[cfg(test)]
+mod tests;
+
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anybot_core::{Scope, SettingDef, SettingError};

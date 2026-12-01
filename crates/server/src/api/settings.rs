@@ -1,5 +1,8 @@
 //! `/api/settings/{key}`: read and change one setting.
 
+#[cfg(test)]
+mod tests;
+
 use anybot_core::{Scope, SettingError};
 use anybot_store::{Device, Error, Source, Target, ViewCtx};
 use axum::extract::{Path, State};

@@ -1,7 +1,9 @@
+//! Tests of the settings API.
+
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use super::Client;
+use crate::test_support::Client;
 
 async fn login(name: &str) -> Client {
     let mut c = Client::fresh(name);
@@ -12,7 +14,7 @@ async fn login(name: &str) -> Client {
     c
 }
 
-async fn put(c: &mut Client, key: &str, value: serde_json::Value) -> super::Reply {
+async fn put(c: &mut Client, key: &str, value: serde_json::Value) -> crate::test_support::Reply {
     c.send(
         Method::PUT,
         &format!("/api/settings/{key}"),

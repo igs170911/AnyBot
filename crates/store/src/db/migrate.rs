@@ -20,19 +20,19 @@ pub struct Migration {
 pub const MIGRATIONS: &[Migration] = &[
     Migration {
         name: "0001_events",
-        sql: include_str!("../migrations/0001_events.sql"),
+        sql: include_str!("../../migrations/0001_events.sql"),
     },
     Migration {
         name: "0002_settings",
-        sql: include_str!("../migrations/0002_settings.sql"),
+        sql: include_str!("../../migrations/0002_settings.sql"),
     },
     Migration {
         name: "0003_auth",
-        sql: include_str!("../migrations/0003_auth.sql"),
+        sql: include_str!("../../migrations/0003_auth.sql"),
     },
     Migration {
         name: "0004_providers",
-        sql: include_str!("../migrations/0004_providers.sql"),
+        sql: include_str!("../../migrations/0004_providers.sql"),
     },
 ];
 

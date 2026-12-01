@@ -5,8 +5,8 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
 
+use super::session::current_device;
 use crate::error::ApiError;
-use crate::session::current_device;
 use crate::state::AppState;
 
 /// Paths that work without being logged in.

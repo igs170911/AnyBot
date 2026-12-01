@@ -1,9 +1,11 @@
+//! Tests of the model-service API and the try-it stream.
+
 use axum::Router;
 use axum::http::{Method, StatusCode, header};
 use axum::routing::{get, post};
 use serde_json::{Value, json};
 
-use super::Client;
+use crate::test_support::Client;
 
 const ANSWER: &str = concat!(
     "data: {\"choices\":[{\"delta\":{\"content\":\"你好\"}}]}\n\n",
@@ -40,7 +42,7 @@ async fn login(name: &str) -> Client {
     c
 }
 
-async fn put(c: &mut Client, id: i64, b: Value) -> super::Reply {
+async fn put(c: &mut Client, id: i64, b: Value) -> crate::test_support::Reply {
     let path = format!("/api/providers/{id}");
     c.send(Method::PUT, &path, Some(b), &[]).await
 }

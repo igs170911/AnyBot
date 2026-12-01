@@ -1,7 +1,9 @@
+//! Tests of logout, the device list and revoking.
+
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
-use super::Client;
+use crate::test_support::Client;
 
 async fn logged_in(first: &Client, name: &str) -> Client {
     let mut c = first.another();

@@ -1,5 +1,10 @@
 //! The adapter for services that speak the OpenAI chat protocol.
 
+mod sse;
+
+#[cfg(test)]
+mod tests;
+
 use std::time::{Duration, Instant};
 
 use reqwest::{RequestBuilder, Response};
@@ -9,9 +14,9 @@ use tokio::time::timeout;
 
 use crate::error::{ErrorKind, ProviderError};
 use crate::retry::{Backoff, MAX_RETRIES};
-use crate::sse::{Lines, Parser, Step};
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Part, Request, Role, Thinking};
+use sse::{Lines, Parser, Step};
 
 /// A failed attempt, with the server's wish for when to come back.
 struct Failure {

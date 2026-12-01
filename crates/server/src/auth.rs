@@ -1,5 +1,17 @@
 //! `/api/auth/*`: set the password, log in, log out.
 
+mod devices;
+mod guard;
+mod lockout;
+mod password;
+pub(crate) mod session;
+
+#[cfg(test)]
+mod tests;
+
+pub(crate) use guard::guard;
+pub(crate) use lockout::Lockouts;
+
 use std::time::Instant;
 
 use axum::extract::{ConnectInfo, State};
@@ -12,15 +24,16 @@ use serde_json::json;
 use std::net::{IpAddr, SocketAddr};
 
 use crate::error::ApiError;
-use crate::password::{MIN_PASSWORD_CHARS, hash_password, verify_password};
-use crate::session::{self, current_device, log, start_session};
 use crate::state::AppState;
+use password::{MIN_PASSWORD_CHARS, hash_password, verify_password};
+use session::{current_device, log, start_session};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/auth/state", get(auth_state))
         .route("/auth/setup", post(setup))
         .route("/auth/login", post(login))
+        .merge(devices::routes())
 }
 
 #[derive(Deserialize)]

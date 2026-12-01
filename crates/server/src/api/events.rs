@@ -1,5 +1,8 @@
 //! `/api/events` (server-sent events) and `/api/test-event`.
 
+#[cfg(test)]
+mod tests;
+
 use std::convert::Infallible;
 use std::time::Duration;
 

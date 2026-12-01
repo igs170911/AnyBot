@@ -1,13 +1,15 @@
+//! Tests of the OpenAI adapter against a scripted fake server.
+
 use std::time::Duration;
 
 use serde_json::Value;
 use tokio::sync::mpsc::Receiver;
 
-use crate::fake::{Fake, Reply};
+use crate::test_support::{Fake, Reply};
 use crate::*;
 
-const STREAM: &str = include_str!("fixtures/chat_stream.sse");
-const MODELS: &str = include_str!("fixtures/models.json");
+const STREAM: &str = include_str!("../../tests/fixtures/chat_stream.sse");
+const MODELS: &str = include_str!("../../tests/fixtures/models.json");
 
 fn client(base: &str, timeouts: Timeouts) -> OpenAi {
     OpenAi::new(base, None, timeouts, Backoff::instant()).unwrap()
