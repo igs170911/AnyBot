@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CopyButton } from "./CopyButton";
-import { highlight } from "./highlight";
+import { highlight, languageReady, loadLanguage } from "./highlight";
 
 const COLLAPSE_AT = 20;
 const SETTLE_MS = 150;
@@ -28,9 +28,21 @@ export function CodeBlock(props: {
   const { code, lang, live = false } = props;
   const [open, setOpen] = useState(false);
   const settled = useSettled(code, live, SETTLE_MS);
+  const [, bump] = useState(0);
+  const ready = lang ? languageReady(lang) : false;
+  useEffect(() => {
+    if (!lang || ready) return;
+    let alive = true;
+    void loadLanguage(lang)
+      .then(() => alive && bump((n) => n + 1))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [lang, ready]);
   const colored = useMemo(
-    () => (settled === code ? highlight(code, lang) : code),
-    [settled, code, lang],
+    () => (settled === code && ready ? highlight(code, lang) : code),
+    [settled, code, lang, ready],
   );
   const lines = code.split("\n").length;
   const collapsed = lines > COLLAPSE_AT && !open;

@@ -1,9 +1,12 @@
 import type { ComponentProps, ReactNode } from "react";
-import { memo } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import type { PluggableList } from "unified";
 import { CodeBlock } from "./CodeBlock";
+import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
+import { Mermaid } from "./Mermaid";
 import { Table } from "./Table";
 import "./markdown.css";
 
@@ -38,7 +41,9 @@ function makeComponents(live: boolean, total: number): Components {
   return {
     a: ({ href, children }) => <SafeLink href={href}>{children}</SafeLink>,
     table: ({ children }) => <Table>{children}</Table>,
-    img: ({ alt }) => <span className="md-img-off">{alt}</span>,
+    img: ({ src, alt }) => (
+      <Image src={typeof src === "string" ? src : undefined} alt={alt} />
+    ),
     pre: ({ node, children }) => {
       const code = node?.children[0];
       if (code?.type !== "element" || code.tagName !== "code")
@@ -49,9 +54,45 @@ function makeComponents(live: boolean, total: number): Components {
         ?.slice(9);
       const text = textOf(code).replace(/\n$/, "");
       const end = node?.position?.end.offset ?? 0;
+      if (lang === "mermaid" && !(live && end >= total))
+        return <Mermaid code={text} />;
       return <CodeBlock code={text} lang={lang} live={live && end >= total} />;
     },
   };
+}
+
+type MathPlugins = {
+  remark: PluggableList;
+  rehype: PluggableList;
+};
+
+const MAYBE_MATH = /\$|\\\(|\\\[/;
+
+/** Loads the formula libraries only once a reply seems to contain a formula. */
+function useMath(text: string): MathPlugins | undefined {
+  const [plugins, setPlugins] = useState<MathPlugins>();
+  const wanted = MAYBE_MATH.test(text);
+  useEffect(() => {
+    if (!wanted || plugins) return;
+    let alive = true;
+    void Promise.all([
+      import("remark-math"),
+      import("rehype-katex"),
+      import("katex/dist/katex.min.css"),
+    ])
+      .then(([rm, rk]) => {
+        if (alive)
+          setPlugins({
+            remark: [rm.default],
+            rehype: [[rk.default, { throwOnError: false, strict: "ignore" }]],
+          });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [wanted, plugins]);
+  return plugins;
 }
 
 /** A reply's Markdown, laid out like a chat answer. Raw HTML is never run. */
@@ -62,14 +103,34 @@ export const Markdown = memo(function Markdown(props: {
 }): ReactNode {
   const { text, streaming = false } = props;
   const live = streaming && hasOpenFence(text);
+  const math = useMath(text);
+  const root = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ srcs: string[]; index: number }>();
+  const open = useCallback((src: string) => {
+    const srcs = Array.from(
+      root.current?.querySelectorAll<HTMLImageElement>("img.md-img") ?? [],
+    ).map((i) => i.getAttribute("src") ?? "");
+    setBox({ srcs, index: Math.max(0, srcs.indexOf(src)) });
+  }, []);
   return (
-    <div className="md">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={makeComponents(live, text.trimEnd().length)}
-      >
-        {text}
-      </ReactMarkdown>
+    <div className="md" ref={root}>
+      <GalleryContext.Provider value={open}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm, ...(math?.remark ?? [])]}
+          rehypePlugins={math?.rehype}
+          components={makeComponents(live, text.trimEnd().length)}
+        >
+          {text}
+        </ReactMarkdown>
+      </GalleryContext.Provider>
+      {box ? (
+        <Lightbox
+          srcs={box.srcs}
+          index={box.index}
+          onIndex={(index) => setBox({ srcs: box.srcs, index })}
+          onClose={() => setBox(undefined)}
+        />
+      ) : null}
     </div>
   );
 });

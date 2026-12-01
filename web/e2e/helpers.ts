@@ -61,10 +61,11 @@ const usage = `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 3, 
 /**
  * A fake OpenAI-compatible service. A question containing 慢 gets one piece,
  * then a pause of `pause` ms, then the rest; any other question gets a
- * two-piece answer. With `fail` it always answers 401.
+ * two-piece answer. A question containing 排版 gets `rich` (Markdown) in two
+ * pieces. With `fail` it always answers 401.
  */
 export async function fakeService(
-  opts: { pause?: number; fail?: boolean } = {},
+  opts: { pause?: number; fail?: boolean; rich?: string } = {},
 ) {
   const asked: string[] = [];
   const server = createServer((req, res) => {
@@ -99,6 +100,14 @@ export async function fakeService(
       const text = JSON.stringify(last?.content ?? "");
       asked.push(text);
       res.setHeader("Content-Type", "text/event-stream");
+      if (opts.rich && text.includes("排版")) {
+        const half = Math.floor(opts.rich.length / 2);
+        res.write(chunk(opts.rich.slice(0, half)));
+        res.write(chunk(opts.rich.slice(half)));
+        res.write(usage);
+        res.end("data: [DONE]\n\n");
+        return;
+      }
       const slow = text.includes("慢");
       res.write(chunk(slow ? "第一段" : "你好，"));
       const timer = setTimeout(

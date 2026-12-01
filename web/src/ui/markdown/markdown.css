@@ -310,3 +310,127 @@
 .hljs-strong {
   font-weight: 700;
 }
+
+/* images */
+.md .md-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.7em 0;
+  border-radius: 10px;
+  cursor: zoom-in;
+}
+
+.md .md-img-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0.4em 0;
+  padding: 6px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--raise);
+  color: var(--sub);
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.md-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+}
+
+.md-lightbox img {
+  max-width: 92vw;
+  max-height: 90vh;
+  border-radius: 8px;
+}
+
+.md-lb-btn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.md-lb-btn.close {
+  top: 16px;
+  right: 16px;
+}
+
+.md-lb-btn.prev {
+  left: 16px;
+  top: 50%;
+}
+
+.md-lb-btn.next {
+  right: 16px;
+  top: 50%;
+}
+
+/* diagrams */
+.md .md-mermaid {
+  position: relative;
+  margin: 0.7em 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.md-mermaid-toggle {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 1;
+}
+
+.md-mermaid-svg {
+  overflow-x: auto;
+  text-align: center;
+}
+
+.md-mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.md .md-note {
+  margin: 0.3em 0;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+
+.md-img-btn {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.md-lb-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-out;
+}
+
+.md-lightbox img {
+  position: relative;
+}

@@ -4,8 +4,10 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadLanguage } from "./highlight";
 import { Linkify } from "./Linkify";
 import { hasOpenFence, Markdown } from "./Markdown";
 
@@ -91,7 +93,9 @@ describe("code", () => {
     expect(container.querySelector(".md-code-lang")?.textContent).toBe(
       "python",
     );
-    expect(container.querySelector(".hljs-keyword")?.textContent).toBe("def");
+    await waitFor(() =>
+      expect(container.querySelector(".hljs-keyword")?.textContent).toBe("def"),
+    );
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "複製" }));
     });
@@ -112,7 +116,8 @@ describe("code", () => {
 });
 
 describe("streaming", () => {
-  it("draws_an_unclosed_fence_as_code_and_colours_when_settled", () => {
+  it("draws_an_unclosed_fence_as_code_and_colours_when_settled", async () => {
+    await loadLanguage("js");
     vi.useFakeTimers();
     try {
       const text = "先說\n\n```js\nconst a = 1;";
