@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ApiError, api } from "../api";
-import { freshId, useEvents } from "../events";
+import { ApiError, api } from "../../../lib/api";
+import { freshId, useEvents } from "../../../lib/eventStream";
 
 function eventText(body: unknown): string {
   if (typeof body === "object" && body !== null && "text" in body) {

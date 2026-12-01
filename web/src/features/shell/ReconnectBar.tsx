@@ -1,4 +1,4 @@
-import { useEvents } from "../events";
+import { useEvents } from "../../lib/eventStream";
 
 export function ReconnectBar() {
   const { link } = useEvents();

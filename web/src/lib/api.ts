@@ -1,4 +1,4 @@
-import { splitSse } from "./sse";
+import { splitSse } from "./postStream";
 
 /** Thin typed helpers over fetch; the session cookie is same-origin. */
 

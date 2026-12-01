@@ -1,7 +1,7 @@
 import { Activity, Brain, FileOutput, Settings, Workflow } from "lucide-react";
 import type { ComponentType } from "react";
-import { PixelBot } from "../avatar/PixelBot";
-import { go } from "../router";
+import { PixelBot } from "../../avatar/PixelBot";
+import { go } from "../../lib/router";
 
 export const VIEWS: {
   id: string;

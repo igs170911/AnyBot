@@ -1,6 +1,11 @@
 import { Send } from "lucide-react";
 import { useState } from "react";
-import { ApiError, type ModelEvent, type Provider, tryAsk } from "../api";
+import {
+  ApiError,
+  type ModelEvent,
+  type Provider,
+  tryAsk,
+} from "../../../lib/api";
 
 export function TryAsk({ p }: { p: Provider }) {
   const [model, setModel] = useState(p.models[0] ?? "");

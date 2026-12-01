@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitSse } from "./sse";
+import { splitSse } from "./postStream";
 
 describe("splitSse", () => {
   it("returns whole events and keeps the unfinished tail", () => {

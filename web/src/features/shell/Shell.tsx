@@ -1,13 +1,15 @@
-import { useEffect } from "react";
-import { api } from "../api";
-import { startEvents, stopEvents } from "../events";
-import { ManageShell } from "../manage/ManageShell";
-import { useRoute } from "../router";
-import { applyTheme, isThemeChoice } from "../theme/theme";
+import { type ReactNode, useEffect } from "react";
+import { api } from "../../lib/api";
+import { startEvents, stopEvents } from "../../lib/eventStream";
+import { useRoute } from "../../lib/router";
+import { applyTheme, isThemeChoice } from "../../theme/theme";
 import { ChatShell } from "./ChatShell";
 import { ReconnectBar } from "./ReconnectBar";
 
-export function Shell(_: { onLoggedOut: () => void }) {
+export function Shell(props: {
+  onLoggedOut: () => void;
+  manage: (item: string) => ReactNode;
+}) {
   const route = useRoute();
   useEffect(() => {
     startEvents();
@@ -23,7 +25,7 @@ export function Shell(_: { onLoggedOut: () => void }) {
     <>
       <ReconnectBar />
       {route.page === "manage" ? (
-        <ManageShell item={route.item} />
+        props.manage(route.item)
       ) : (
         <ChatShell view={route.view} />
       )}

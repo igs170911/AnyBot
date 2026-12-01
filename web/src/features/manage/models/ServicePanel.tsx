@@ -1,6 +1,6 @@
 import { RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { ApiError, api, type Provider } from "../api";
+import { ApiError, api, type Provider } from "../../../lib/api";
 import { TryAsk } from "./TryAsk";
 
 export function ServicePanel({

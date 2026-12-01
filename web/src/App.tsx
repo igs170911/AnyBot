@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { type AuthState, api } from "./api";
-import { AuthPage } from "./pages/AuthPage";
-import { Shell } from "./shell/Shell";
+import { AuthPage } from "./features/auth/AuthPage";
+import { ManageShell } from "./features/manage/ManageShell";
+import { Shell } from "./features/shell/Shell";
+import { type AuthState, api } from "./lib/api";
 
 export function App() {
   const [auth, setAuth] = useState<AuthState | null>(null);
@@ -27,5 +28,10 @@ export function App() {
   }
   if (!auth.password_set) return <AuthPage mode="setup" done={refresh} />;
   if (!auth.logged_in) return <AuthPage mode="login" done={refresh} />;
-  return <Shell onLoggedOut={refresh} />;
+  return (
+    <Shell
+      onLoggedOut={refresh}
+      manage={(item) => <ManageShell item={item} />}
+    />
+  );
 }

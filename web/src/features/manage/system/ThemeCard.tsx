@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
-import { ApiError, api } from "../api";
-import { applyTheme, isThemeChoice, type ThemeChoice } from "../theme/theme";
-import { Segmented } from "./Segmented";
+import { ApiError, api } from "../../../lib/api";
+import {
+  applyTheme,
+  isThemeChoice,
+  type ThemeChoice,
+} from "../../../theme/theme";
+import { Segmented } from "../../../ui/Segmented";
 
 const KEY = "appearance.theme";
 const OPTIONS: { value: ThemeChoice; label: string }[] = [

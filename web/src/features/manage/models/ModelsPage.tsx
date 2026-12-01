@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, Cpu, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api, type Locality, type Provider } from "../api";
+import { ApiError, api, type Locality, type Provider } from "../../../lib/api";
 import { AddServiceDialog } from "./AddServiceDialog";
 import { ServicePanel } from "./ServicePanel";
 import "./models.css";

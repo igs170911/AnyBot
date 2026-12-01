@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
-import { ApiError, api } from "../api";
-import { PixelBot } from "../avatar/PixelBot";
-import { go } from "../router";
+import { PixelBot } from "../../avatar/PixelBot";
+import { ApiError, api } from "../../lib/api";
+import { go } from "../../lib/router";
 
 const MIN = 8;
 

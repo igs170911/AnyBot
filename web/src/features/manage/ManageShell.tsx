@@ -9,8 +9,8 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { type ComponentType, useState } from "react";
-import { ModelsPage } from "./ModelsPage";
-import { SystemPage } from "./SystemPage";
+import { ModelsPage } from "./models/ModelsPage";
+import { SystemPage } from "./system/SystemPage";
 
 export const ITEMS: {
   id: string;

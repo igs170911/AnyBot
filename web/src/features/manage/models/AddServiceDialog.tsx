@@ -1,7 +1,12 @@
 import { CircleAlert, CircleCheck, Plus, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ApiError, api, type ProviderTemplate, type TestResult } from "../api";
-import { Segmented } from "./Segmented";
+import {
+  ApiError,
+  api,
+  type ProviderTemplate,
+  type TestResult,
+} from "../../../lib/api";
+import { Segmented } from "../../../ui/Segmented";
 
 export function AddServiceDialog({
   onClose,
