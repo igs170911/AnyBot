@@ -31,11 +31,11 @@ async fn chat(name: &str) -> Chat {
     let mut members = Vec::new();
     for (i, n) in NAMES.iter().enumerate() {
         let p = db
-            .add_provider(NewProvider {
-                name: format!("服務{i}"),
-                protocol: "openai".into(),
-                base_url: "http://127.0.0.1:1".into(),
-            })
+            .add_provider(NewProvider::api(
+                format!("服務{i}"),
+                "openai",
+                "http://127.0.0.1:1",
+            ))
             .await
             .unwrap();
         let bot = db

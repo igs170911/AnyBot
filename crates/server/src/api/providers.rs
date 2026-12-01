@@ -25,10 +25,19 @@ pub fn routes() -> Router<AppState> {
 
 #[derive(Deserialize)]
 struct Body {
+    #[serde(default)]
     name: String,
     #[serde(default = "openai")]
     protocol: String,
+    #[serde(default)]
     base_url: String,
+    /// `api` (default) or `agent`.
+    #[serde(default = "api_mode")]
+    mode: String,
+    /// Which external agent, in `agent` mode.
+    agent_kind: Option<String>,
+    /// A start command replacing the default, in `agent` mode.
+    launch: Option<String>,
     /// New key; empty or missing leaves the stored key alone.
     key: Option<String>,
     /// Forget the stored key.
@@ -47,6 +56,10 @@ fn openai() -> String {
     "openai".to_owned()
 }
 
+fn api_mode() -> String {
+    "api".to_owned()
+}
+
 #[derive(Deserialize)]
 struct AddressBody {
     base_url: String,
@@ -56,12 +69,20 @@ struct AddressBody {
 }
 
 fn view(p: &Provider) -> Value {
+    // An external agent talks to the cloud through the user's subscription.
     let locality = match anybot_provider::locality(&p.base_url) {
+        _ if p.mode == "agent" => "cloud",
         Locality::Local => "local",
         Locality::Lan => "lan",
         Locality::Cloud => "cloud",
     };
+    let kind = p.agent_kind.as_deref().and_then(anybot_core::agent_kind);
     json!({
+        "mode": p.mode,
+        "agent_kind": p.agent_kind,
+        "launch": p.launch,
+        "command": kind.map(|k| p.launch.as_deref().unwrap_or(k.command)),
+        "login": kind.map(|k| k.login),
         "id": p.id,
         "name": p.name,
         "protocol": p.protocol,
@@ -84,6 +105,9 @@ fn checked(body: Body) -> Result<(NewProvider, KeyChange), ApiError> {
     } else {
         KeyChange::Keep
     };
+    if body.mode == "agent" {
+        return checked_agent(body, change);
+    }
     let name = body.name.trim().to_owned();
     if name.is_empty() || name.chars().count() > 60 {
         return Err(ApiError::bad_request("名稱要 1 到 60 個字"));
@@ -93,10 +117,38 @@ fn checked(body: Body) -> Result<(NewProvider, KeyChange), ApiError> {
     }
     let base_url = anybot_provider::normalize_base_url(&body.base_url)
         .ok_or_else(|| ApiError::bad_request("網址要是 http:// 或 https:// 開頭的完整網址"))?;
+    Ok((NewProvider::api(name, body.protocol, base_url), change))
+}
+
+/// The fields of an external agent: no address, no key, a known kind. An
+/// empty name means the kind's own name.
+fn checked_agent(body: Body, change: KeyChange) -> Result<(NewProvider, KeyChange), ApiError> {
+    if !matches!(change, KeyChange::Keep) {
+        return Err(ApiError::bad_request(
+            "外接 Agent 用你在主機上的登入，不需要金鑰",
+        ));
+    }
+    let kind = body
+        .agent_kind
+        .as_deref()
+        .and_then(anybot_core::agent_kind)
+        .ok_or_else(|| ApiError::bad_request("不認得這種外接 Agent"))?;
+    let name = match body.name.trim() {
+        "" => kind.name.to_owned(),
+        n if n.chars().count() <= 60 => n.to_owned(),
+        _ => return Err(ApiError::bad_request("名稱要 1 到 60 個字")),
+    };
+    let launch = body
+        .launch
+        .map(|l| l.trim().to_owned())
+        .filter(|l| !l.is_empty() && l != kind.command);
     let fields = NewProvider {
         name,
-        protocol: body.protocol,
-        base_url,
+        protocol: "acp".into(),
+        base_url: String::new(),
+        mode: "agent".into(),
+        agent_kind: Some(kind.id.to_owned()),
+        launch,
     };
     Ok((fields, change))
 }
@@ -136,6 +188,12 @@ async fn update(
 ) -> Result<Json<Value>, ApiError> {
     let (fields, change) = checked(body)?;
     let name = fields.name.clone();
+    let existing = state.db().get_provider(id).await?.ok_or_else(not_found)?;
+    if existing.mode != fields.mode {
+        return Err(ApiError::bad_request(
+            "不能把一般服務改成外接 Agent，或反過來",
+        ));
+    }
     if !state.db().update_provider(id, fields).await? {
         return Err(not_found());
     }
@@ -180,7 +238,10 @@ async fn templates() -> Json<Value> {
         t("OpenRouter", "https://openrouter.ai/api/v1", "openai"),
         t("Ollama", "http://<host>:11434/v1", "openai"),
         t("自訂", "", "openai"),
-    ]}))
+    ], "agents": anybot_core::AGENTS.iter().map(|a| json!({
+        "kind": a.id, "name": a.name, "command": a.command,
+        "login": a.login, "downloads": a.downloads,
+    })).collect::<Vec<_>>() }))
 }
 
 /// The time limits from the settings.
@@ -283,6 +344,9 @@ async fn test_saved(
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
     let p = state.db().get_provider(id).await?.ok_or_else(not_found)?;
+    if p.mode == "agent" {
+        return test_agent(&state, &p).await;
+    }
     let result = match saved_client(&state, &p).await {
         Ok(c) => c.list_models().await,
         Err(e) => Err(e),
@@ -292,4 +356,15 @@ async fn test_saved(
         .record_provider_test(id, result.as_ref().ok().cloned())
         .await?;
     Ok(Json(outcome(result)))
+}
+
+/// Test button of an external agent: `{state, level, agent, message}` where
+/// state is `missing`, `login`, `ok` or `error`; the result is remembered.
+async fn test_agent(state: &AppState, p: &Provider) -> Result<Json<Value>, ApiError> {
+    let out = json!({
+        "state": "error", "level": "C", "agent": null,
+        "message": "還不能測試外接 Agent",
+    });
+    state.db().record_provider_test(p.id, None).await?;
+    Ok(Json(out))
 }

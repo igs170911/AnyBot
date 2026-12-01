@@ -44,11 +44,7 @@ async fn models_and_events() {
     let db = Db::open(&temp_dir("bot-models")).unwrap();
     let bot = db.create_bot(new_bot("Cy")).await.unwrap();
     let p = db
-        .add_provider(NewProvider {
-            name: "p".into(),
-            protocol: "openai".into(),
-            base_url: "http://x/v1".into(),
-        })
+        .add_provider(NewProvider::api("p", "openai", "http://x/v1"))
         .await
         .unwrap();
     let m = |rank, provider_id| crate::BotModel {
@@ -87,11 +83,7 @@ async fn models_and_events() {
 async fn provider_in_use_cannot_be_deleted() {
     let db = Db::open(&temp_dir("provider-in-use")).unwrap();
     let p = db
-        .add_provider(NewProvider {
-            name: "p".into(),
-            protocol: "openai".into(),
-            base_url: "http://x/v1".into(),
-        })
+        .add_provider(NewProvider::api("p", "openai", "http://x/v1"))
         .await
         .unwrap();
     let a = db.create_bot(new_bot("小研")).await.unwrap();

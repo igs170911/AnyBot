@@ -76,11 +76,7 @@ async fn provider_key_set_replace_clear() {
     let db = Db::open(&temp_dir("provider-key")).unwrap();
     let vault = Vault::new(Arc::new(Memory::default()));
     let p = db
-        .add_provider(NewProvider {
-            name: "x".into(),
-            protocol: "anthropic".into(),
-            base_url: "http://h".into(),
-        })
+        .add_provider(NewProvider::api("x", "anthropic", "http://h"))
         .await
         .unwrap();
     assert!(vault.set_provider_key(&db, p.id, "x", "one").await.unwrap());

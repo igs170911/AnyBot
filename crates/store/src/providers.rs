@@ -15,10 +15,18 @@ pub struct Provider {
     pub id: i64,
     /// Name shown to the user.
     pub name: String,
-    /// `openai` or `anthropic`.
+    /// `openai`, `anthropic` or `acp`.
     pub protocol: String,
-    /// Address without the trailing path, e.g. `http://host:11434/v1`.
+    /// Address without the trailing path, e.g. `http://host:11434/v1`; empty
+    /// for an external agent.
     pub base_url: String,
+    /// `api` (an address) or `agent` (a program started on this computer).
+    pub mode: String,
+    /// Which external agent, e.g. `claude`; only in `agent` mode.
+    pub agent_kind: Option<String>,
+    /// The whole start command when the user changed it; `None` means the
+    /// default of the kind.
+    pub launch: Option<String>,
     /// Secret holding the key, if any.
     pub key_secret_id: Option<i64>,
     /// Model ids from the last successful test.
@@ -34,14 +42,38 @@ pub struct Provider {
 pub struct NewProvider {
     /// Name shown to the user.
     pub name: String,
-    /// `openai` or `anthropic`.
+    /// `openai`, `anthropic` or `acp`.
     pub protocol: String,
-    /// Address without the trailing path.
+    /// Address without the trailing path; empty for an external agent.
     pub base_url: String,
+    /// `api` or `agent`.
+    pub mode: String,
+    /// Which external agent, in `agent` mode.
+    pub agent_kind: Option<String>,
+    /// A start command that replaces the default, in `agent` mode.
+    pub launch: Option<String>,
 }
 
-const COLUMNS: &str =
-    "id, name, protocol, base_url, key_secret_id, models_json, last_test_ok, created_ms";
+impl NewProvider {
+    /// A service reached at an address.
+    pub fn api(
+        name: impl Into<String>,
+        protocol: impl Into<String>,
+        base_url: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            protocol: protocol.into(),
+            base_url: base_url.into(),
+            mode: "api".into(),
+            agent_kind: None,
+            launch: None,
+        }
+    }
+}
+
+const COLUMNS: &str = "id, name, protocol, base_url, key_secret_id, models_json, last_test_ok, \
+     created_ms, mode, agent_kind, launch";
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
     let models: String = r.get(5)?;
@@ -54,6 +86,9 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
         models: serde_json::from_str(&models).unwrap_or_default(),
         last_test_ok: r.get::<_, Option<i64>>(6)?.map(|v| v != 0),
         created_ms: r.get(7)?,
+        mode: r.get(8)?,
+        agent_kind: r.get(9)?,
+        launch: r.get(10)?,
     })
 }
 
@@ -101,8 +136,17 @@ impl Db {
     pub async fn add_provider(&self, p: NewProvider) -> Result<Provider> {
         self.write(move |conn| {
             conn.execute(
-                "INSERT INTO providers (name, protocol, base_url, created_ms) VALUES (?1, ?2, ?3, ?4)",
-                params![p.name, p.protocol, p.base_url, now_ms()],
+                "INSERT INTO providers (name, protocol, base_url, mode, agent_kind, launch, created_ms)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    p.name,
+                    p.protocol,
+                    p.base_url,
+                    p.mode,
+                    p.agent_kind,
+                    p.launch,
+                    now_ms()
+                ],
             )?;
             let id = conn.last_insert_rowid();
             log(conn, "provider.added", id, &p.name)?;
@@ -115,18 +159,18 @@ impl Db {
         .await
     }
 
-    /// Change a service. A new address clears the models and test result,
-    /// since they belonged to the old one. Returns false if there is no such
+    /// Change a service. A new address (or start command) clears the models
+    /// and test result, since they belonged to the old one. Returns false if there is no such
     /// service.
     pub async fn update_provider(&self, id: i64, p: NewProvider) -> Result<bool> {
         self.write(move |conn| {
             let n = conn.execute(
                 "UPDATE providers SET
-                   models_json = CASE WHEN base_url = ?3 THEN models_json ELSE '[]' END,
-                   last_test_ok = CASE WHEN base_url = ?3 THEN last_test_ok ELSE NULL END,
-                   name = ?1, protocol = ?2, base_url = ?3
+                   models_json = CASE WHEN base_url = ?3 AND launch IS ?5 THEN models_json ELSE '[]' END,
+                   last_test_ok = CASE WHEN base_url = ?3 AND launch IS ?5 THEN last_test_ok ELSE NULL END,
+                   name = ?1, protocol = ?2, base_url = ?3, launch = ?5
                  WHERE id = ?4",
-                params![p.name, p.protocol, p.base_url, id],
+                params![p.name, p.protocol, p.base_url, id, p.launch],
             )?;
             if n > 0 {
                 log(conn, "provider.changed", id, &p.name)?;
@@ -188,5 +232,86 @@ impl Db {
             Ok(())
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+
+    use super::NewProvider;
+    use crate::test_support::temp_dir;
+    use crate::{Db, MIGRATIONS};
+
+    #[test]
+    fn rebuild_keeps_services_and_bot_models() {
+        let dir = temp_dir("agent_migration");
+        let before = &MIGRATIONS[..13];
+        Db::open_with(&dir, before).unwrap();
+        let conn = Connection::open(dir.join("anybot.db")).unwrap();
+        conn.execute_batch(
+            "INSERT INTO providers (id, name, protocol, base_url, created_ms) VALUES (7, 'p', 'openai', 'http://x', 1);
+             INSERT INTO bots (id, name, face_json, created_ms) VALUES (1, 'b', '{}', 1);
+             INSERT INTO bot_models (bot_id, rank, provider_id, model) VALUES (1, 0, 7, 'm');",
+        )
+        .unwrap();
+        drop(conn);
+        Db::open(&dir).unwrap();
+        let conn = Connection::open(dir.join("anybot.db")).unwrap();
+        conn.pragma_update(None, "foreign_keys", true).unwrap();
+        let row: (String, String, Option<String>) = conn
+            .query_row(
+                "SELECT protocol, mode, agent_kind FROM providers WHERE id = 7",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(row, ("openai".into(), "api".into(), None));
+        let n: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM bot_models WHERE provider_id = 7",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(n, 1);
+        let bad: i64 = conn
+            .query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        assert_eq!(bad, 0);
+    }
+
+    #[tokio::test]
+    async fn agent_service_round_trips_and_launch_change_clears_the_test() {
+        let db = Db::open(&temp_dir("agent_provider")).unwrap();
+        let new = NewProvider {
+            name: "Claude Code".into(),
+            protocol: "acp".into(),
+            base_url: String::new(),
+            mode: "agent".into(),
+            agent_kind: Some("claude".into()),
+            launch: None,
+        };
+        let p = db.add_provider(new.clone()).await.unwrap();
+        assert_eq!(
+            (p.mode.as_str(), p.agent_kind.as_deref()),
+            ("agent", Some("claude"))
+        );
+        db.record_provider_test(p.id, Some(vec!["default".into()]))
+            .await
+            .unwrap();
+        assert!(db.update_provider(p.id, new.clone()).await.unwrap());
+        let same = db.get_provider(p.id).await.unwrap().unwrap();
+        assert_eq!((same.last_test_ok, same.models.len()), (Some(true), 1));
+        let changed = NewProvider {
+            launch: Some("my-agent --acp".into()),
+            ..new
+        };
+        db.update_provider(p.id, changed).await.unwrap();
+        let got = db.get_provider(p.id).await.unwrap().unwrap();
+        assert_eq!(got.launch.as_deref(), Some("my-agent --acp"));
+        assert_eq!((got.last_test_ok, got.models.len()), (None, 0));
     }
 }

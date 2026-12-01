@@ -152,11 +152,11 @@ pub async fn setup(name: &str, providers: usize) -> Setup {
     let mut models = Vec::new();
     for i in 0..providers {
         let p = db
-            .add_provider(anybot_store::NewProvider {
-                name: format!("服務{i}"),
-                protocol: "openai".into(),
-                base_url: "http://127.0.0.1:1".into(),
-            })
+            .add_provider(anybot_store::NewProvider::api(
+                format!("服務{i}"),
+                "openai",
+                "http://127.0.0.1:1",
+            ))
             .await
             .unwrap();
         models.push(anybot_store::BotModel {

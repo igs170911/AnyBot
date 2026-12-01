@@ -1,8 +1,10 @@
 //! Domain types and the settings list.
 
+mod agents;
 mod bots;
 mod settings;
 
+pub use agents::{AGENTS, AgentKind, agent_kind};
 pub use bots::{
     ACCESSORIES, BotTemplate, COLORS, Face, FaceError, SHAPES, TEMPLATES, face_from_name, template,
 };

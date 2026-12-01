@@ -267,3 +267,93 @@ async fn try_reports_errors_as_events() {
     let call = logged.iter().find(|e| e.data.kind == "model.call").unwrap();
     assert!(call.data.body.contains("\"error_kind\":\"unreachable\""));
 }
+
+#[tokio::test]
+async fn agent_service_is_added_without_address_or_key() {
+    let mut c = login("agent_add").await;
+    let r = c
+        .post(
+            "/api/providers",
+            json!({"mode": "agent", "agent_kind": "claude", "name": ""}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    assert_eq!(r.json["name"], "Claude Code");
+    assert_eq!(r.json["mode"], "agent");
+    assert_eq!(r.json["locality"], "cloud");
+    assert_eq!(r.json["login"], "claude auth login");
+    assert_eq!(r.json["launch"], Value::Null);
+    assert!(r.json["command"].as_str().unwrap().starts_with("npx -y "));
+    let id = r.json["id"].as_i64().unwrap();
+    // an edited command is kept; the default command is not stored
+    let r = put(
+        &mut c,
+        id,
+        json!({"mode": "agent", "agent_kind": "claude", "launch": " my-agent --acp "}),
+    )
+    .await;
+    assert_eq!(r.json["launch"], "my-agent --acp", "{}", r.text);
+    assert_eq!(r.json["command"], "my-agent --acp");
+    let r = put(
+        &mut c,
+        id,
+        json!({"mode": "agent", "agent_kind": "claude", "launch": "gemini --acp"}),
+    )
+    .await;
+    assert_eq!(r.json["launch"], "gemini --acp");
+}
+
+#[tokio::test]
+async fn agent_service_rejects_bad_input() {
+    let mut c = login("agent_bad").await;
+    for b in [
+        json!({"mode": "agent", "agent_kind": "nope"}),
+        json!({"mode": "agent"}),
+        json!({"mode": "agent", "agent_kind": "codex", "key": "sk-x"}),
+    ] {
+        assert_eq!(
+            c.post("/api/providers", b).await.status,
+            StatusCode::BAD_REQUEST
+        );
+    }
+    let api = c.post("/api/providers", body("a", "http://h/v1")).await;
+    let id = api.json["id"].as_i64().unwrap();
+    let r = put(&mut c, id, json!({"mode": "agent", "agent_kind": "claude"})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn templates_list_the_six_agents() {
+    let mut c = login("agent_templates").await;
+    let r = c.get("/api/providers/templates").await;
+    let kinds: Vec<&str> = r.json["agents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        ["claude", "codex", "gemini", "cursor", "opencode", "grok"]
+    );
+    assert_eq!(r.json["agents"][0]["downloads"], true);
+    assert_eq!(r.json["agents"][2]["login"], "gemini");
+}
+
+#[tokio::test]
+async fn agent_test_button_answers_in_the_agent_shape() {
+    let mut c = login("agent_test").await;
+    let r = c
+        .post(
+            "/api/providers",
+            json!({"mode": "agent", "agent_kind": "gemini"}),
+        )
+        .await;
+    let id = r.json["id"].as_i64().unwrap();
+    let r = c
+        .post(&format!("/api/providers/{id}/test"), json!({}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json["level"], "C");
+    assert!(["missing", "login", "ok", "error"].contains(&r.json["state"].as_str().unwrap()));
+}
