@@ -9,6 +9,7 @@ mod interject;
 mod projection;
 mod prompt;
 mod runner;
+mod slots;
 mod turn;
 
 #[cfg(test)]
@@ -20,3 +21,4 @@ pub use gateway::Gateway;
 pub use interject::{SendMode, SendOutcome};
 pub use projection::{Item, QueuedItem, Status, TurnError, project, queue_of};
 pub use prompt::build_messages;
+pub use slots::ThreadState;

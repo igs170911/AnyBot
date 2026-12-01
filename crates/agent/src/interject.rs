@@ -6,10 +6,9 @@ mod tests;
 use anybot_store::{NewEvent, Thread};
 use serde_json::{Value, json};
 
-use crate::agent::{Active, Agent};
+use crate::agent::Agent;
 use crate::error::Result;
 use crate::projection::queue_of;
-use crate::runner;
 
 /// What to do with a message sent while a turn runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,8 +68,11 @@ impl Agent {
         let mut e = thread_event(&thread, "chat.user", json!({ "text": text }));
         e.client_id = Some(client_id);
         let (seq, new) = self.db().append_if_new(e).await?;
+        if new {
+            self.db().touch_thread(thread_id).await?;
+        }
         if new || older > 0 {
-            self.start(&thread);
+            self.start(&thread).await;
         }
         Ok(SendOutcome {
             seq,
@@ -106,7 +108,7 @@ impl Agent {
             active.stop.send_replace(true);
         } else {
             self.drain_queue(&thread, &[seq]).await?;
-            self.start(&thread);
+            self.start(&thread).await;
         }
         Ok(true)
     }
@@ -140,11 +142,5 @@ impl Agent {
             self.db().append(user).await?;
         }
         Ok(queue.len())
-    }
-
-    /// Start the thread's runner; the caller holds its lock.
-    pub(crate) fn start(&self, thread: &Thread) {
-        let active: std::sync::Arc<Active> = self.activate(thread.id);
-        tokio::spawn(runner::run_thread(self.clone(), thread.clone(), active));
     }
 }

@@ -34,6 +34,8 @@ pub enum Step {
     Wait(Duration),
     /// Wait until the test calls `notify_one` on it.
     Gate(Arc<tokio::sync::Notify>),
+    /// Wait for a permit from the semaphore (the test adds permits).
+    Pass(Arc<tokio::sync::Semaphore>),
     /// Never send anything more, never close.
     Hang,
     Usage(u64, u64),
@@ -86,6 +88,12 @@ impl Gateway for Fake {
                         }
                         Step::Gate(n) => {
                             n.notified().await;
+                            continue;
+                        }
+                        Step::Pass(sem) => {
+                            if let Ok(p) = sem.acquire().await {
+                                p.forget();
+                            }
                             continue;
                         }
                         Step::Hang => {
@@ -208,4 +216,9 @@ pub async fn wait_delta(s: &Setup) {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
     unreachable!("no text arrived");
+}
+
+/// Another thread of the Bot.
+pub async fn new_thread(s: &Setup) -> i64 {
+    s.db.create_thread(s.bot).await.unwrap().unwrap().id
 }

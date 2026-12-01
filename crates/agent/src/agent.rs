@@ -13,6 +13,8 @@ use crate::cooldown::Cooldown;
 use crate::error::{Error, Result};
 use crate::gateway::Gateway;
 use crate::projection::{Item, QueuedItem, Status, project, queue_of};
+use crate::slots::BotSlots;
+use crate::slots::ThreadState;
 
 /// How long a model that failed is skipped.
 const COOLDOWN: Duration = Duration::from_secs(600);
@@ -29,6 +31,7 @@ pub(crate) struct Inner {
     pub(crate) gateway: Arc<dyn Gateway>,
     pub(crate) cooldown: Cooldown,
     active: Mutex<HashMap<i64, Arc<Active>>>,
+    pub(crate) slots: Mutex<HashMap<i64, BotSlots>>,
     locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
 }
 
@@ -47,6 +50,8 @@ pub struct MessagesPage {
     pub queue: Vec<QueuedItem>,
     /// Whether a turn is running now.
     pub running: bool,
+    /// Whether a message waits for a free slot of the Bot.
+    pub queued: bool,
     /// Whether older items exist.
     pub has_more: bool,
     /// Pass as `before` to get the next older page.
@@ -55,7 +60,7 @@ pub struct MessagesPage {
     pub last_seq: u64,
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
@@ -74,6 +79,7 @@ impl Agent {
                 gateway,
                 cooldown: Cooldown::new(COOLDOWN),
                 active: Mutex::new(HashMap::new()),
+                slots: Mutex::new(HashMap::new()),
                 locks: Mutex::new(HashMap::new()),
             }),
         }
@@ -107,9 +113,16 @@ impl Agent {
 
     /// Forget the runner, unless the thread already has a newer one.
     pub(crate) fn deactivate(&self, thread_id: i64, a: &Arc<Active>) {
-        let mut map = lock(&self.inner.active);
-        if map.get(&thread_id).is_some_and(|cur| Arc::ptr_eq(cur, a)) {
-            map.remove(&thread_id);
+        let removed = {
+            let mut map = lock(&self.inner.active);
+            let mine = map.get(&thread_id).is_some_and(|cur| Arc::ptr_eq(cur, a));
+            if mine {
+                map.remove(&thread_id);
+            }
+            mine
+        };
+        if removed {
+            self.release(thread_id);
         }
     }
 
@@ -146,11 +159,15 @@ impl Agent {
 
     /// Whether a turn of the thread is running.
     pub fn is_running(&self, thread_id: i64) -> bool {
-        self.active(thread_id).is_some()
+        self.state_of(thread_id) == ThreadState::Running
     }
 
-    /// Ask the running turn to stop. `false` if nothing was running.
+    /// Ask the running turn to stop, or take a waiting thread out of the
+    /// line. `false` if nothing was running.
     pub fn stop(&self, thread_id: i64) -> bool {
+        if self.unqueue(thread_id) {
+            return true;
+        }
         match self.active(thread_id) {
             Some(a) => {
                 a.stop.send_replace(true);
@@ -174,6 +191,7 @@ impl Agent {
         // the events read below are complete. Sampling it afterwards could
         // pair a page that ends mid-turn with an already idle thread.
         let running = self.is_running(thread_id);
+        let queued = self.is_waiting(thread_id);
         let db = self.db();
         let upto = db.thread_last_seq(thread_id).await?;
         let before = before.map_or(upto + 1, |b| b.min(upto + 1));
@@ -205,6 +223,7 @@ impl Agent {
             items: project(&all),
             queue: queue_of(&inter),
             running,
+            queued,
             has_more,
             next_before,
             last_seq: upto,
