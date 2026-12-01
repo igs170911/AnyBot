@@ -1,0 +1,256 @@
+//! The settings registry: every setting is defined here, once.
+
+use serde_json::Value;
+
+/// Who a setting value belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scope {
+    /// One value for the whole system.
+    System,
+    /// Per bot, with a shared default for all bots.
+    Bot,
+    /// Per device, falling back to the system value.
+    Device,
+}
+
+/// Section of the settings page a setting is listed under.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Group {
+    /// Server and system-wide behaviour.
+    System,
+    /// Look and feel.
+    Appearance,
+    /// Bot behaviour.
+    Bot,
+}
+
+/// Type of a setting, with its default and limits.
+#[derive(Debug, Clone, Copy)]
+pub enum SettingKind {
+    /// Whole number in `min..=max`.
+    Int {
+        /// Smallest allowed value.
+        min: i64,
+        /// Largest allowed value.
+        max: i64,
+        /// Value used when nothing is set.
+        default: i64,
+    },
+    /// One of a fixed list of strings.
+    Choice {
+        /// Allowed values.
+        options: &'static [&'static str],
+        /// Value used when nothing is set.
+        default: &'static str,
+    },
+    /// Free text checked by a validator.
+    Text {
+        /// Value used when nothing is set.
+        default: &'static str,
+        /// Returns an error message for unacceptable text.
+        validate: fn(&str) -> Result<(), SettingError>,
+    },
+    /// True or false.
+    Bool {
+        /// Value used when nothing is set.
+        default: bool,
+    },
+}
+
+/// Definition of one setting.
+#[derive(Debug, Clone, Copy)]
+pub struct SettingDef {
+    /// Stable identifier, e.g. `server.port`.
+    pub key: &'static str,
+    /// Short name shown to the user.
+    pub label: &'static str,
+    /// One-line explanation shown to the user.
+    pub help: &'static str,
+    /// Where it is listed.
+    pub group: Group,
+    /// Who owns the value.
+    pub scope: Scope,
+    /// Type, limits and default.
+    pub kind: SettingKind,
+}
+
+/// Why a value was refused. Messages are meant for the user.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SettingError {
+    /// No such setting.
+    #[error("沒有這個設定：{0}")]
+    UnknownKey(String),
+    /// The JSON type does not fit.
+    #[error("型別不對：需要{0}")]
+    WrongType(&'static str),
+    /// Number outside its limits.
+    #[error("超出範圍：{min}～{max}")]
+    OutOfRange {
+        /// Smallest allowed value.
+        min: i64,
+        /// Largest allowed value.
+        max: i64,
+    },
+    /// Not one of the allowed options.
+    #[error("只能選：{0}")]
+    NotAnOption(String),
+    /// Not a known time zone name.
+    #[error("不認得的時區")]
+    BadTimezone,
+}
+
+fn check_timezone(s: &str) -> Result<(), SettingError> {
+    if s.is_empty() || s.parse::<chrono_tz::Tz>().is_ok() {
+        Ok(())
+    } else {
+        Err(SettingError::BadTimezone)
+    }
+}
+
+/// All settings.
+pub static SETTINGS: &[SettingDef] = &[
+    SettingDef {
+        key: "server.port",
+        label: "連接埠",
+        help: "伺服器監聽的連接埠，改了要重新啟動才生效。",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1024,
+            max: 65535,
+            default: 7700,
+        },
+    },
+    SettingDef {
+        key: "server.bind",
+        label: "監聽位址",
+        help: "0.0.0.0 讓區網內的裝置連得到；127.0.0.1 只有這台電腦。",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Choice {
+            options: &["0.0.0.0", "127.0.0.1"],
+            default: "0.0.0.0",
+        },
+    },
+    SettingDef {
+        key: "system.timezone",
+        label: "時區",
+        help: "留空表示跟著這台電腦；否則填 IANA 名稱，例如 Asia/Taipei。",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Text {
+            default: "",
+            validate: check_timezone,
+        },
+    },
+    SettingDef {
+        key: "appearance.theme",
+        label: "外觀",
+        help: "淺色、深色，或跟著裝置。",
+        group: Group::Appearance,
+        scope: Scope::Device,
+        kind: SettingKind::Choice {
+            options: &["light", "dark", "system"],
+            default: "system",
+        },
+    },
+    SettingDef {
+        key: "bot.max_steps",
+        label: "單次最多步數",
+        help: "Bot 一次工作最多做幾步，超過就停下來。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 100_000,
+            default: 8000,
+        },
+    },
+];
+
+/// Look a setting up by key.
+pub fn find(key: &str) -> Option<&'static SettingDef> {
+    SETTINGS.iter().find(|d| d.key == key)
+}
+
+impl SettingDef {
+    /// The value used when nothing is set.
+    pub fn default_value(&self) -> Value {
+        match self.kind {
+            SettingKind::Int { default, .. } => Value::from(default),
+            SettingKind::Choice { default, .. } | SettingKind::Text { default, .. } => {
+                Value::from(default)
+            }
+            SettingKind::Bool { default } => Value::from(default),
+        }
+    }
+
+    /// Check `value` against the type and limits.
+    pub fn check(&self, value: &Value) -> Result<(), SettingError> {
+        match self.kind {
+            SettingKind::Int { min, max, .. } => {
+                let n = value.as_i64().ok_or(SettingError::WrongType("整數"))?;
+                if (min..=max).contains(&n) {
+                    Ok(())
+                } else {
+                    Err(SettingError::OutOfRange { min, max })
+                }
+            }
+            SettingKind::Choice { options, .. } => {
+                let s = value.as_str().ok_or(SettingError::WrongType("文字"))?;
+                if options.contains(&s) {
+                    Ok(())
+                } else {
+                    Err(SettingError::NotAnOption(options.join("、")))
+                }
+            }
+            SettingKind::Text { validate, .. } => {
+                validate(value.as_str().ok_or(SettingError::WrongType("文字"))?)
+            }
+            SettingKind::Bool { .. } => value
+                .as_bool()
+                .map(|_| ())
+                .ok_or(SettingError::WrongType("是或否")),
+        }
+    }
+}
+
+/// Check a value for the setting `key`.
+pub fn validate(key: &str, value: &Value) -> Result<(), SettingError> {
+    find(key)
+        .ok_or_else(|| SettingError::UnknownKey(key.to_owned()))?
+        .check(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn every_setting_has_default_and_label() {
+        let mut seen = std::collections::HashSet::new();
+        for d in SETTINGS {
+            assert!(seen.insert(d.key), "duplicate key {}", d.key);
+            assert!(!d.label.is_empty() && !d.help.is_empty(), "{}", d.key);
+            assert_eq!(validate(d.key, &d.default_value()), Ok(()), "{}", d.key);
+        }
+    }
+
+    #[test]
+    fn messages_are_readable() {
+        assert_eq!(
+            validate("server.port", &json!(80)).unwrap_err().to_string(),
+            "超出範圍：1024～65535"
+        );
+        assert_eq!(
+            validate("system.timezone", &json!("Mars/Base"))
+                .unwrap_err()
+                .to_string(),
+            "不認得的時區"
+        );
+        assert_eq!(validate("system.timezone", &json!("Asia/Taipei")), Ok(()));
+        assert!(validate("server.port", &json!("80")).is_err());
+        assert!(validate("nope", &json!(1)).is_err());
+    }
+}
