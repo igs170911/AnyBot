@@ -104,3 +104,44 @@ fn failed_upgrade_restores_backup() {
     // The old program still opens it.
     assert_eq!(Db::open_with(&dir, &[V1]).unwrap().schema_version(), 1);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn concurrent_writes_never_lock() {
+    let dir = temp_dir("concurrent");
+    let db = Db::open(&dir).unwrap();
+    let mut tasks = Vec::new();
+    for t in 0..32 {
+        let db = db.clone();
+        tasks.push(tokio::spawn(async move {
+            let mut seqs = Vec::new();
+            for i in 0..50 {
+                let seq = db
+                    .write(move |conn| {
+                        conn.execute(
+                            "INSERT INTO events (at_ms, kind, actor, body, v) VALUES (?1, 'x', 'test', '{}', 1)",
+                            [t * 1000 + i],
+                        )?;
+                        Ok(conn.last_insert_rowid())
+                    })
+                    .await
+                    .unwrap();
+                seqs.push(seq);
+                // Reads run alongside the writes.
+                let n = db
+                    .read(|c| Ok(c.query_row("SELECT count(*) FROM events", [], |r| r.get::<_, i64>(0))?))
+                    .await
+                    .unwrap();
+                assert!(n >= 1);
+            }
+            seqs
+        }));
+    }
+    let mut all = Vec::new();
+    for t in tasks {
+        all.extend(t.await.unwrap());
+    }
+    assert_eq!(all.len(), 1600);
+    all.sort_unstable();
+    all.dedup();
+    assert_eq!(all.len(), 1600, "seqs must be unique");
+}
