@@ -80,6 +80,50 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 - 測試只跑相關的（`cargo test -p <套件> <名稱>`），最後才跑 `make check-fast`。
 - 輸出只貼最後幾行。不要重讀已經讀過的檔案；不要為了改幾行就整份重寫。
 
-## 九、審核
+## 九、資料夾結構和寫法（一定要照做）
+
+```
+crates/
+  core/      型別、設定清單。不做任何 IO，不依賴其他 crate
+  store/     唯一碰 SQL 的地方
+    migrations/NNNN_名稱.sql   一版一檔，只往前
+    src/db/                    開檔、遷移、唯一寫入者
+    src/<領域>.rs              一個領域一個檔：events、settings、auth、providers…
+  provider/  模型服務
+    src/<協定>/                openai/、anthropic/、acp/，各自一個資料夾
+    tests/fixtures/            錄好的回應
+  server/    HTTP
+    src/auth/                  密碼、鎖定、session、裝置、登入檢查
+    src/api/<資源>.rs          一個資源一個檔；路由集中在 api.rs
+  app/       執行檔：只負責參數、開資料夾、把各模組接起來
+web/src/
+  lib/       共用的非畫面程式：api、router、事件串流
+  ui/        共用的畫面元件（例如 Segmented）
+  theme/  avatar/
+  features/<功能>/   一個功能一個資料夾，元件、css、測試放在一起
+                     例如 auth/、shell/、manage/、manage/system/、manage/models/
+web/e2e/<功能>.spec.ts
+scripts/     建置和測試用的腳本
+```
+
+**依賴方向**（只能往下）：`app` → `server` → `provider`、`store` → `core`。`store` 和 `provider` 互不依賴。網頁只透過 `lib/api` 打伺服器。
+
+**Rust 的寫法**
+- 模組有好幾個檔案時，用 `名稱.rs` 加上 `名稱/` 資料夾，不用 `mod.rs`（clippy 的 `mod_module_files` 會擋）。
+- 每個檔案第一行寫 `//!`，用一句話說這個檔案負責什麼。
+- 單元測試：短的放在同一個檔案的 `#[cfg(test)] mod tests`；長的放 `名稱/tests.rs`。跨模組或要起程序的測試放 `crates/<c>/tests/`。
+- 測試用的假伺服器和共用輔助函式放 `src/test_support.rs`（加 `#[cfg(test)]`）；錄好的資料放 `tests/fixtures/`。
+- SQL 只能出現在 `store`。HTTP 只能出現在 `server` 和 `provider`。
+- 錯誤用每個 crate 自己的 `Error` 列舉（thiserror）；給人看的訊息用中文，寫在最靠近使用者的那一層。
+
+**網頁的寫法**
+- 元件檔用大寫開頭（`ThemeCard.tsx`），其他檔案用小寫開頭（`api.ts`）。
+- 測試檔放在被測的檔案旁邊（`x.test.ts`）。
+- 一個功能資料夾不准 import 另一個功能資料夾裡的東西；兩邊都要用的，就搬到 `ui/` 或 `lib/`。
+- 不用 emoji，圖示一律用 `lucide-react`；顏色只能用 `theme/` 的 CSS 變數。
+
+**新增東西時**：先照上面找到它該放的位置；找不到合適的位置，就交回監督者決定，不要自己開一個新的頂層資料夾。
+
+## 十、審核
 
 監督者審一次，最多兩輪。第二輪還有的問題，開新票、下一片再修，不擋這一次。
