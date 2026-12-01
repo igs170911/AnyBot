@@ -129,10 +129,7 @@ async fn reconnect_resends_missed() {
     let res = c.open(&format!("/api/events?since={c2}"), &[]).await;
     assert_eq!(Sse::new(res.into_body()).next().await.id, d);
     let res = c
-        .open(
-            &"/api/events?since=0",
-            &[("last-event-id", &c2.to_string())],
-        )
+        .open("/api/events?since=0", &[("last-event-id", &c2.to_string())])
         .await;
     assert_eq!(Sse::new(res.into_body()).next().await.id, d);
 }
