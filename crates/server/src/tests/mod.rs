@@ -1,6 +1,7 @@
 //! In-process tests of the API: requests go straight into the router.
 
 mod auth;
+mod devices;
 mod static_files;
 
 use axum::Router;
@@ -16,6 +17,7 @@ use crate::{AppState, router};
 /// A fake browser: remembers the session cookie like a cookie jar.
 pub struct Client {
     app: Router,
+    pub db: anybot_store::Db,
     pub cookie: Option<String>,
 }
 
@@ -26,19 +28,33 @@ pub struct Reply {
 }
 
 impl Client {
-    pub fn new(app: Router) -> Self {
-        Self { app, cookie: None }
+    pub fn new(db: anybot_store::Db) -> Self {
+        Self {
+            app: router(AppState::new(db.clone())),
+            db,
+            cookie: None,
+        }
+    }
+
+    /// A client of a restarted server: same database, new process state.
+    pub fn restarted(&self) -> Self {
+        let mut c = Self::new(self.db.clone());
+        c.cookie.clone_from(&self.cookie);
+        c
     }
 
     /// A new client on a fresh database.
     pub fn fresh(name: &str) -> Self {
-        let state = AppState::new(crate::test_support::temp_db(name));
-        Self::new(router(state))
+        Self::new(crate::test_support::temp_db(name))
     }
 
     /// Another browser talking to the same server.
     pub fn another(&self) -> Self {
-        Self::new(self.app.clone())
+        Self {
+            app: self.app.clone(),
+            db: self.db.clone(),
+            cookie: None,
+        }
     }
 
     pub async fn send(

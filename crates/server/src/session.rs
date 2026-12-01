@@ -31,6 +31,11 @@ pub fn set_cookie(token: &str) -> String {
     format!("{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={MAX_AGE}")
 }
 
+/// `Set-Cookie` value that removes the cookie.
+pub fn clear_cookie() -> String {
+    format!("{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
+}
+
 /// The device behind the request's cookie, if it is valid and not revoked.
 pub async fn current_device(
     state: &AppState,
@@ -40,6 +45,13 @@ pub async fn current_device(
         return Ok(None);
     };
     Ok(state.db().device_by_token(&hash_token(&token)).await?)
+}
+
+/// Like [`current_device`], but answers 401 when there is none.
+pub async fn require_device(state: &AppState, headers: &HeaderMap) -> Result<Device, ApiError> {
+    current_device(state, headers)
+        .await?
+        .ok_or_else(ApiError::unauthorized)
 }
 
 /// Register a new device; returns its id and the secret token for the cookie.

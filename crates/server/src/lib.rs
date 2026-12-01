@@ -1,6 +1,7 @@
 //! HTTP server: the JSON API and the web page embedded in the binary.
 
 mod auth;
+mod devices;
 mod error;
 mod listen;
 mod lockout;
@@ -37,7 +38,7 @@ pub fn router(state: AppState) -> Router {
 
 /// Everything under `/api`.
 fn api_router() -> Router<AppState> {
-    Router::new().merge(auth::routes())
+    Router::new().merge(auth::routes()).merge(devices::routes())
 }
 
 async fn static_file(uri: Uri) -> Response {
