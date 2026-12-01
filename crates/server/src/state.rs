@@ -1,12 +1,17 @@
 //! Shared state of the HTTP handlers.
 
+use std::sync::{Arc, Mutex};
+
 use anybot_store::Db;
 use tokio::sync::watch;
+
+use crate::lockout::Lockout;
 
 /// Cheap to clone; every handler gets one.
 #[derive(Debug, Clone)]
 pub struct AppState {
-    db: Db,
+    pub(crate) db: Db,
+    lockout: Arc<Mutex<Lockout>>,
     shutdown: watch::Sender<bool>,
 }
 
@@ -15,6 +20,7 @@ impl AppState {
     pub fn new(db: Db) -> Self {
         Self {
             db,
+            lockout: Arc::new(Mutex::new(Lockout::default())),
             shutdown: watch::channel(false).0,
         }
     }
@@ -22,6 +28,13 @@ impl AppState {
     /// The database.
     pub fn db(&self) -> &Db {
         &self.db
+    }
+
+    /// The login lockout counter.
+    pub(crate) fn lockout(&self) -> std::sync::MutexGuard<'_, Lockout> {
+        self.lockout
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Tell long-lived responses (SSE) to finish.

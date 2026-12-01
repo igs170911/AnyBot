@@ -1,0 +1,124 @@
+//! `/api/auth/*`: set the password, log in, log out.
+
+use std::time::Instant;
+
+use axum::extract::State;
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::json;
+
+use crate::error::ApiError;
+use crate::password::{MIN_PASSWORD_CHARS, hash_password, verify_password};
+use crate::session::{self, current_device, log, start_session};
+use crate::state::AppState;
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/auth/state", get(auth_state))
+        .route("/auth/setup", post(setup))
+        .route("/auth/login", post(login))
+}
+
+#[derive(Deserialize)]
+struct SetupBody {
+    password: String,
+    #[serde(default)]
+    device_name: String,
+}
+
+#[derive(Deserialize)]
+struct LoginBody {
+    password: String,
+    #[serde(default)]
+    device_name: String,
+}
+
+async fn auth_state(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let password_set = state.db().password_hash().await?.is_some();
+    let logged_in = current_device(&state, &headers).await?.is_some();
+    Ok(Json(
+        json!({ "password_set": password_set, "logged_in": logged_in }),
+    ))
+}
+
+/// A JSON answer that also sets the session cookie.
+fn with_cookie(cookie: &str, body: serde_json::Value) -> Result<Response, ApiError> {
+    let value = HeaderValue::from_str(cookie).map_err(|_| ApiError::internal())?;
+    let mut res = (StatusCode::OK, Json(body)).into_response();
+    res.headers_mut().append(header::SET_COOKIE, value);
+    Ok(res)
+}
+
+async fn hash_off_thread(password: String) -> Result<String, ApiError> {
+    tokio::task::spawn_blocking(move || hash_password(&password))
+        .await
+        .ok()
+        .flatten()
+        .ok_or_else(ApiError::internal)
+}
+
+async fn setup(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<SetupBody>,
+) -> Result<Response, ApiError> {
+    if state.db().password_hash().await?.is_some() {
+        return Err(ApiError::conflict("已經設定過密碼了"));
+    }
+    if body.password.chars().count() < MIN_PASSWORD_CHARS {
+        return Err(ApiError::bad_request(format!(
+            "密碼至少要 {MIN_PASSWORD_CHARS} 個字"
+        )));
+    }
+    let hash = hash_off_thread(body.password).await?;
+    if !state.db().set_password_hash_if_unset(hash).await? {
+        return Err(ApiError::conflict("已經設定過密碼了"));
+    }
+    let (id, token) = start_session(&state, &headers, &body.device_name).await?;
+    log(&state, "auth.setup", json!({ "device_id": id })).await?;
+    with_cookie(&session::set_cookie(&token), json!({ "device_id": id }))
+}
+
+async fn login(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<LoginBody>,
+) -> Result<Response, ApiError> {
+    if let Some(secs) = locked_for(&state) {
+        return Err(ApiError::locked(secs));
+    }
+    let Some(phc) = state.db().password_hash().await? else {
+        return Err(ApiError::conflict("還沒有設定密碼"));
+    };
+    let password = body.password;
+    let ok = tokio::task::spawn_blocking(move || verify_password(&password, &phc))
+        .await
+        .map_err(|_| ApiError::internal())?;
+    if !ok {
+        let mut lockout = state.lockout();
+        lockout.failed(Instant::now());
+        return Err(match lockout.remaining(Instant::now()) {
+            Some(secs) => ApiError::locked(secs),
+            None => ApiError::new(StatusCode::UNAUTHORIZED, "密碼不對"),
+        });
+    }
+    state.lockout().succeeded();
+    let (id, token) = start_session(&state, &headers, &body.device_name).await?;
+    log(
+        &state,
+        "auth.login",
+        json!({ "device_id": id, "name": body.device_name.trim() }),
+    )
+    .await?;
+    with_cookie(&session::set_cookie(&token), json!({ "device_id": id }))
+}
+
+fn locked_for(state: &AppState) -> Option<u64> {
+    state.lockout().remaining(Instant::now())
+}

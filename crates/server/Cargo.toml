@@ -10,7 +10,8 @@ workspace = true
 [dependencies]
 anybot-core = { version = "0.1.0", path = "../core" }
 anybot-store = { version = "0.1.0", path = "../store" }
-argon2 = "0.5.3"
+argon2 = { version = "0.5.3", features = ["std", "rand"] }
+rand_core = { version = "0.6.4", features = ["getrandom"] }
 axum = "0.8.9"
 rust-embed = { version = "8.14.0", features = ["debug-embed", "mime-guess"] }
 serde = { version = "1", features = ["derive"] }

@@ -1,10 +1,17 @@
 //! HTTP server: the JSON API and the web page embedded in the binary.
 
+mod auth;
+mod error;
 mod listen;
+mod lockout;
+mod password;
+mod session;
 mod state;
 
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod tests;
 
 use std::future::Future;
 
@@ -22,7 +29,15 @@ struct WebAssets;
 
 /// Build the router (usable in-process, without a real port).
 pub fn router(state: AppState) -> Router {
-    Router::new().fallback(static_file).with_state(state)
+    Router::new()
+        .nest("/api", api_router())
+        .fallback(static_file)
+        .with_state(state)
+}
+
+/// Everything under `/api`.
+fn api_router() -> Router<AppState> {
+    Router::new().merge(auth::routes())
 }
 
 async fn static_file(uri: Uri) -> Response {
@@ -53,34 +68,4 @@ pub async fn serve(
             notify.begin_shutdown();
         })
         .await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use axum::body::Body;
-    use axum::http::Request;
-    use http_body_util::BodyExt;
-    use tower::ServiceExt;
-
-    async fn get(path: &str) -> (StatusCode, String) {
-        let db = crate::test_support::temp_db("static");
-        let req = Request::builder().uri(path).body(Body::empty()).unwrap();
-        let res = router(AppState::new(db)).oneshot(req).await.unwrap();
-        let status = res.status();
-        let bytes = res.into_body().collect().await.unwrap().to_bytes();
-        (status, String::from_utf8_lossy(&bytes).into_owned())
-    }
-
-    #[tokio::test]
-    async fn index_html_is_served() {
-        let (status, body) = get("/").await;
-        assert_eq!(status, StatusCode::OK);
-        assert!(body.contains("AnyBot"));
-    }
-
-    #[tokio::test]
-    async fn unknown_path_is_404() {
-        assert_eq!(get("/nope.js").await.0, StatusCode::NOT_FOUND);
-    }
 }

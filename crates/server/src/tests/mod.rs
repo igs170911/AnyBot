@@ -1,0 +1,96 @@
+//! In-process tests of the API: requests go straight into the router.
+
+mod auth;
+mod static_files;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::{HeaderMap, Method, Request, StatusCode, header};
+use http_body_util::BodyExt;
+use serde_json::Value;
+use tower::ServiceExt;
+
+use crate::session::COOKIE;
+use crate::{AppState, router};
+
+/// A fake browser: remembers the session cookie like a cookie jar.
+pub struct Client {
+    app: Router,
+    pub cookie: Option<String>,
+}
+
+pub struct Reply {
+    pub status: StatusCode,
+    pub headers: HeaderMap,
+    pub json: Value,
+}
+
+impl Client {
+    pub fn new(app: Router) -> Self {
+        Self { app, cookie: None }
+    }
+
+    /// A new client on a fresh database.
+    pub fn fresh(name: &str) -> Self {
+        let state = AppState::new(crate::test_support::temp_db(name));
+        Self::new(router(state))
+    }
+
+    /// Another browser talking to the same server.
+    pub fn another(&self) -> Self {
+        Self::new(self.app.clone())
+    }
+
+    pub async fn send(
+        &mut self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+        extra: &[(&str, &str)],
+    ) -> Reply {
+        let mut req = Request::builder().method(method).uri(path);
+        if let Some(c) = &self.cookie {
+            req = req.header(header::COOKIE, format!("{COOKIE}={c}"));
+        }
+        for (k, v) in extra {
+            req = req.header(*k, *v);
+        }
+        let body = match body {
+            Some(v) => {
+                req = req.header(header::CONTENT_TYPE, "application/json");
+                Body::from(v.to_string())
+            }
+            None => Body::empty(),
+        };
+        let res = self
+            .app
+            .clone()
+            .oneshot(req.body(body).unwrap())
+            .await
+            .unwrap();
+        let status = res.status();
+        let headers = res.headers().clone();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        for v in headers.get_all(header::SET_COOKIE) {
+            let v = v.to_str().unwrap();
+            if let Some(rest) = v.strip_prefix(&format!("{COOKIE}=")) {
+                let token = rest.split(';').next().unwrap_or("");
+                self.cookie = (!token.is_empty()).then(|| token.to_owned());
+            }
+        }
+        let json = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        Reply {
+            status,
+            headers,
+            json,
+        }
+    }
+
+    pub async fn get(&mut self, path: &str) -> Reply {
+        self.send(Method::GET, path, None, &[]).await
+    }
+
+    pub async fn post(&mut self, path: &str, body: Value) -> Reply {
+        self.send(Method::POST, path, Some(body), &[]).await
+    }
+}

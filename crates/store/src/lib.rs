@@ -1,5 +1,6 @@
 //! SQLite storage: one database file, forward-only migrations, an event table.
 
+mod auth;
 mod error;
 mod events;
 mod migrate;
@@ -15,6 +16,7 @@ use std::sync::Arc;
 
 use rusqlite::Connection;
 
+pub use auth::Device;
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
 pub use migrate::{MIGRATIONS, Migration};
