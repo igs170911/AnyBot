@@ -3,3 +3,9 @@ cognitive-complexity-threshold = 20
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+
+disallowed-methods = [
+    { path = "std::env::var", reason = "設定一律放資料庫，不讀環境變數" },
+    { path = "std::env::var_os", reason = "設定一律放資料庫，不讀環境變數" },
+    { path = "std::env::vars", reason = "設定一律放資料庫，不讀環境變數" },
+]
