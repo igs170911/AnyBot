@@ -1,0 +1,106 @@
+//! Tests of the store.
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
+
+use crate::migrate::user_version;
+use crate::{Db, MIGRATIONS, Migration};
+
+pub(crate) fn temp_dir(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/store-tests")
+        .join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+const V1: Migration = Migration {
+    name: "t1",
+    sql: "CREATE TABLE a (x INTEGER); INSERT INTO a VALUES (1);",
+};
+const V2: Migration = Migration {
+    name: "t2",
+    sql: "CREATE TABLE b (y INTEGER); INSERT INTO a VALUES (2);",
+};
+const BAD: Migration = Migration {
+    name: "t3_bad",
+    sql: "INSERT INTO a VALUES (3); THIS IS NOT SQL;",
+};
+
+fn backups(dir: &Path) -> Vec<String> {
+    let Ok(rd) = std::fs::read_dir(dir.join("backups")) else {
+        return Vec::new();
+    };
+    rd.map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect()
+}
+
+#[test]
+fn fresh_db_is_at_latest_version() {
+    let dir = temp_dir("fresh");
+    let db = Db::open(&dir).unwrap();
+    assert_eq!(db.schema_version(), MIGRATIONS.len() as u32);
+    let conn = Connection::open(db.path()).unwrap();
+    assert_eq!(user_version(&conn).unwrap(), MIGRATIONS.len() as u32);
+    let n: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'events'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(n, 1);
+    assert!(backups(&dir).is_empty(), "fresh db needs no backup");
+    let mode: String = conn
+        .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(mode, "wal");
+}
+
+#[test]
+fn upgrade_backs_up_first() {
+    let dir = temp_dir("upgrade");
+    Db::open_with(&dir, &[V1]).unwrap();
+    assert!(backups(&dir).is_empty());
+    let db = Db::open_with(&dir, &[V1, V2]).unwrap();
+    assert_eq!(db.schema_version(), 2);
+    let names = backups(&dir);
+    assert_eq!(names.len(), 1);
+    assert!(names[0].starts_with("anybot-v1-"), "{names:?}");
+    let old = Connection::open(dir.join("backups").join(&names[0])).unwrap();
+    assert_eq!(user_version(&old).unwrap(), 1);
+    let n: i64 = old
+        .query_row("SELECT count(*) FROM a", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[test]
+fn failed_upgrade_restores_backup() {
+    let dir = temp_dir("failed");
+    Db::open_with(&dir, &[V1]).unwrap();
+    let err = Db::open_with(&dir, &[V1, V2, BAD]).unwrap_err();
+    assert!(
+        matches!(err, crate::Error::Migration { name: "t3_bad", .. }),
+        "{err}"
+    );
+    let conn = Connection::open(dir.join("anybot.db")).unwrap();
+    assert_eq!(user_version(&conn).unwrap(), 1);
+    let tables: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE name = 'b'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(tables, 0, "migration t2 must be undone");
+    let rows: i64 = conn
+        .query_row("SELECT count(*) FROM a", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(rows, 1);
+    assert_eq!(backups(&dir).len(), 1);
+    // The old program still opens it.
+    assert_eq!(Db::open_with(&dir, &[V1]).unwrap().schema_version(), 1);
+}

@@ -1,0 +1,112 @@
+//! Forward-only migrations with a backup before every upgrade.
+
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use rusqlite::Connection;
+
+use crate::error::{Error, Result};
+
+/// One schema step.
+#[derive(Debug, Clone, Copy)]
+pub struct Migration {
+    /// File name, for error messages.
+    pub name: &'static str,
+    /// SQL to run.
+    pub sql: &'static str,
+}
+
+/// All migrations, in order. Version N means the first N were applied.
+pub const MIGRATIONS: &[Migration] = &[Migration {
+    name: "0001_events",
+    sql: include_str!("../migrations/0001_events.sql"),
+}];
+
+/// Apply the connection pragmas shared by all connections.
+pub(crate) fn set_pragmas(conn: &Connection) -> Result<()> {
+    conn.pragma_update(None, "journal_mode", "WAL")?;
+    conn.pragma_update(None, "synchronous", "NORMAL")?;
+    conn.pragma_update(None, "foreign_keys", true)?;
+    Ok(())
+}
+
+pub(crate) fn user_version(conn: &Connection) -> Result<u32> {
+    Ok(conn.query_row("PRAGMA user_version", [], |r| r.get(0))?)
+}
+
+fn latest(migrations: &[Migration]) -> u32 {
+    u32::try_from(migrations.len()).unwrap_or(u32::MAX)
+}
+
+/// Bring the database at `db_path` up to date; returns the final version.
+pub(crate) fn migrate(data_dir: &Path, db_path: &Path, migrations: &[Migration]) -> Result<u32> {
+    let existed = db_path.exists();
+    let conn = Connection::open(db_path)?;
+    set_pragmas(&conn)?;
+    let old = user_version(&conn)?;
+    let target = latest(migrations);
+    if old > target {
+        return Err(Error::TooNew {
+            found: old,
+            known: target,
+        });
+    }
+    if old == target {
+        return Ok(old);
+    }
+    let backup = if existed && old > 0 {
+        Some(backup_to(&conn, data_dir, old)?)
+    } else {
+        None
+    };
+    let skip = usize::try_from(old).unwrap_or(0);
+    for (i, m) in migrations.iter().enumerate().skip(skip) {
+        if let Err(source) = apply(&conn, m, u32::try_from(i + 1).unwrap_or(u32::MAX)) {
+            drop(conn);
+            if let Some(backup) = backup {
+                restore(db_path, &backup).map_err(|e| Error::RestoreFailed {
+                    name: m.name,
+                    backup,
+                    restore: e.to_string(),
+                })?;
+            }
+            return Err(Error::Migration {
+                name: m.name,
+                source,
+            });
+        }
+    }
+    Ok(target)
+}
+
+fn apply(conn: &Connection, m: &Migration, version: u32) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute_batch(m.sql)?;
+    tx.pragma_update(None, "user_version", version)?;
+    tx.commit()
+}
+
+fn backup_to(conn: &Connection, data_dir: &Path, old: u32) -> Result<PathBuf> {
+    let dir = data_dir.join("backups");
+    std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis());
+    let file = dir.join(format!("anybot-v{old}-{stamp}.db"));
+    let file_str = file.to_string_lossy().into_owned();
+    conn.execute("VACUUM INTO ?1", [file_str])?;
+    Ok(file)
+}
+
+fn restore(db_path: &Path, backup: &Path) -> Result<()> {
+    for suffix in ["-wal", "-shm"] {
+        let mut side = db_path.as_os_str().to_owned();
+        side.push(suffix);
+        let side = PathBuf::from(side);
+        if side.exists() {
+            std::fs::remove_file(&side).map_err(|e| Error::io(&side, e))?;
+        }
+    }
+    std::fs::copy(backup, db_path).map_err(|e| Error::io(db_path, e))?;
+    Ok(())
+}
