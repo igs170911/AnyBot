@@ -117,3 +117,53 @@ async fn provider_in_use_cannot_be_deleted() {
     }
     assert!(db.delete_provider(p.id).await.unwrap());
 }
+
+#[tokio::test]
+async fn group_chat_takes_first_three_bots_and_numbers_its_name() {
+    let db = Db::open(&temp_dir("group-chat")).unwrap();
+    assert!(matches!(
+        db.create_group_chat(None, None).await,
+        Err(Error::GroupTooSmall)
+    ));
+    let mut ids = Vec::new();
+    for n in ["A", "B", "C", "D"] {
+        ids.push(db.create_bot(new_bot(n)).await.unwrap().id);
+    }
+    let g = db.create_group_chat(None, None).await.unwrap();
+    assert_eq!((g.kind.as_str(), g.name.as_str()), ("group", "群組聊天"));
+    assert_eq!(db.group_members(g.id).await.unwrap(), ids[..3]);
+    let g2 = db.create_group_chat(None, None).await.unwrap();
+    assert_eq!(g2.name, "群組聊天（2）");
+    assert!(db.get_bot_models(g.id).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn group_members_must_be_live_bots_and_follow_the_given_order() {
+    let db = Db::open(&temp_dir("group-members")).unwrap();
+    let a = db.create_bot(new_bot("A")).await.unwrap();
+    let b = db.create_bot(new_bot("B")).await.unwrap();
+    let c = db.create_bot(new_bot("C")).await.unwrap();
+    let g = db.create_group_chat(None, None).await.unwrap();
+    assert!(db.set_group_members(g.id, vec![c.id, a.id]).await.unwrap());
+    assert_eq!(db.group_members(g.id).await.unwrap(), vec![c.id, a.id]);
+    // a group, an unknown id, or a repeat is refused
+    for bad in [vec![a.id, g.id], vec![a.id, 999], vec![a.id, a.id]] {
+        assert!(matches!(
+            db.set_group_members(g.id, bad).await,
+            Err(Error::BadMembers)
+        ));
+    }
+    // a plain Bot is not a group
+    assert!(!db.set_group_members(a.id, vec![b.id]).await.unwrap());
+}
+
+#[tokio::test]
+async fn deleting_a_bot_removes_it_from_every_group() {
+    let db = Db::open(&temp_dir("group-delete")).unwrap();
+    let a = db.create_bot(new_bot("A")).await.unwrap();
+    let b = db.create_bot(new_bot("B")).await.unwrap();
+    let c = db.create_bot(new_bot("C")).await.unwrap();
+    let g = db.create_group_chat(None, None).await.unwrap();
+    assert!(db.delete_bot(b.id).await.unwrap());
+    assert_eq!(db.group_members(g.id).await.unwrap(), vec![a.id, c.id]);
+}

@@ -23,6 +23,7 @@ pub fn routes() -> Router<AppState> {
         .route("/bots/{id}", get(read).put(update).delete(remove))
         .route("/bots/{id}/restore", post(restore))
         .route("/bots/{id}/models", put(set_models))
+        .route("/bots/{id}/members", put(set_members))
 }
 
 const THINKING: &[&str] = &["auto", "fast", "balanced", "deep"];
@@ -34,9 +35,11 @@ fn not_found() -> ApiError {
 fn map_error(e: Error) -> ApiError {
     match e {
         Error::BotNameTaken(_) => ApiError::conflict(e.to_string()),
-        Error::TooManyModels | Error::NoSuchProvider(_) | Error::NoSuchGroup(_) => {
-            ApiError::bad_request(e.to_string())
-        }
+        Error::TooManyModels
+        | Error::NoSuchProvider(_)
+        | Error::NoSuchGroup(_)
+        | Error::GroupTooSmall
+        | Error::BadMembers => ApiError::bad_request(e.to_string()),
         other => other.into(),
     }
 }
@@ -51,6 +54,8 @@ fn view(b: &Bot) -> Value {
         "pinned": b.pinned,
         "sort": b.sort,
         "group_id": b.group_id,
+        "kind": b.kind,
+        "members": [],
         "deleted": b.deleted_ms.is_some(),
     })
 }
@@ -72,6 +77,7 @@ fn models_view(models: &[BotModel]) -> Value {
 async fn detail(state: &AppState, bot: &Bot) -> Result<Json<Value>, ApiError> {
     let models = state.db().get_bot_models(bot.id).await.map_err(map_error)?;
     let mut v = view(bot);
+    v["members"] = json!(state.db().group_members(bot.id).await.map_err(map_error)?);
     v["models"] = models_view(&models);
     Ok(Json(v))
 }
@@ -97,8 +103,12 @@ async fn list(
 ) -> Result<Json<Value>, ApiError> {
     let bots = state.db().list_bots(q.deleted).await.map_err(map_error)?;
     let activity = state.db().bot_activity().await.map_err(map_error)?;
+    let members = state.db().all_group_members().await.map_err(map_error)?;
     let views = bots.iter().map(|b| {
         let mut v = view(b);
+        if let Some((_, ids)) = members.iter().find(|(chat, _)| *chat == b.id) {
+            v["members"] = json!(ids);
+        }
         if let Some(a) = activity.iter().find(|a| a.bot_id == b.id) {
             v["last_active_ms"] = json!(a.at_ms);
             v["last_line"] = json!(a.line);
@@ -120,8 +130,23 @@ async fn read(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json
 
 #[derive(Deserialize)]
 struct CreateBody {
-    name: String,
+    /// Required for a Bot; a group without one is called `群組聊天`.
+    name: Option<String>,
     template: Option<String>,
+    /// `bot` (default) or `group`.
+    kind: Option<String>,
+    /// Group only: member ids; absent means the first three Bots.
+    members: Option<Vec<i64>>,
+}
+
+async fn create_group(state: &AppState, body: CreateBody) -> Result<Json<Value>, ApiError> {
+    let name = body.name.as_deref().map(checked_name).transpose()?;
+    let chat = state
+        .db()
+        .create_group_chat(name, body.members)
+        .await
+        .map_err(map_error)?;
+    detail(state, &chat).await
 }
 
 async fn create(
@@ -129,7 +154,12 @@ async fn create(
     Extension(device): Extension<Device>,
     Json(body): Json<CreateBody>,
 ) -> Result<Json<Value>, ApiError> {
-    let name = checked_name(&body.name)?;
+    match body.kind.as_deref() {
+        None | Some("bot") => {}
+        Some("group") => return create_group(&state, body).await,
+        Some(_) => return Err(ApiError::bad_request("不認得的種類")),
+    }
+    let name = checked_name(body.name.as_deref().unwrap_or_default())?;
     let id = body.template.as_deref().unwrap_or("blank");
     let t = anybot_core::template(id).ok_or_else(|| ApiError::bad_request("不認得的範本"))?;
     // The blank template has no face of its own: the name decides.
@@ -310,6 +340,12 @@ async fn set_models(
     Path(id): Path<i64>,
     Json(body): Json<ModelsBody>,
 ) -> Result<Json<Value>, ApiError> {
+    let chat = state.db().get_bot(id).await.map_err(map_error)?;
+    if chat.is_some_and(|b| b.kind == "group") {
+        return Err(ApiError::bad_request(
+            "群組聊天沒有自己的模型，由成員各自回答",
+        ));
+    }
     if body.fallbacks.len() > 3 {
         return Err(ApiError::bad_request(Error::TooManyModels.to_string()));
     }
@@ -336,6 +372,28 @@ async fn set_models(
     }
     let saved = state.db().get_bot_models(id).await.map_err(map_error)?;
     Ok(Json(models_view(&saved)))
+}
+
+#[derive(Deserialize)]
+struct MembersBody {
+    members: Vec<i64>,
+}
+
+async fn set_members(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<MembersBody>,
+) -> Result<Json<Value>, ApiError> {
+    if !state
+        .db()
+        .set_group_members(id, body.members)
+        .await
+        .map_err(map_error)?
+    {
+        return Err(not_found());
+    }
+    let saved = state.db().group_members(id).await.map_err(map_error)?;
+    Ok(Json(json!({ "members": saved })))
 }
 
 async fn templates() -> Json<Value> {

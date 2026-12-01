@@ -207,3 +207,85 @@ async fn list_shows_last_line_of_each_bot() {
     assert_eq!(l["bots"][0]["last_line"], "嗨");
     assert!(l["bots"][0]["last_active_ms"].is_i64());
 }
+
+async fn bot(c: &mut Client, name: &str) -> i64 {
+    let r = c.post("/api/bots", json!({"name": name})).await;
+    r.json["id"].as_i64().unwrap()
+}
+
+#[tokio::test]
+async fn group_chat_needs_two_bots_and_lists_members() {
+    let mut c = login("group_create").await;
+    let a = bot(&mut c, "A").await;
+    let r = c.post("/api/bots", json!({"kind": "group"})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(r.json["error"], "至少要有 2 個 Bot 才能建群組聊天");
+    let b = bot(&mut c, "B").await;
+    let d = bot(&mut c, "C").await;
+    let e = bot(&mut c, "D").await;
+    let r = c.post("/api/bots", json!({"kind": "group"})).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(
+        (r.json["kind"].as_str(), r.json["name"].as_str()),
+        (Some("group"), Some("群組聊天"))
+    );
+    assert_eq!(r.json["members"], json!([a, b, d]));
+    let g = r.json["id"].as_i64().unwrap();
+    let r = send(
+        &mut c,
+        Method::PUT,
+        &format!("/api/bots/{g}/members"),
+        Some(json!({"members": [e, a]})),
+    )
+    .await;
+    assert_eq!(r.json["members"], json!([e, a]));
+    let list = c.get("/api/bots").await;
+    let row = list.json["bots"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["id"] == g)
+        .unwrap()
+        .clone();
+    assert_eq!(row["members"], json!([e, a]));
+    // groups have no model of their own
+    let r = send(
+        &mut c,
+        Method::PUT,
+        &format!("/api/bots/{g}/models"),
+        Some(json!({"main": null})),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn group_members_cannot_be_groups_or_deleted_bots() {
+    let mut c = login("group_members").await;
+    let a = bot(&mut c, "A").await;
+    let b = bot(&mut c, "B").await;
+    let g = c.post("/api/bots", json!({"kind": "group"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let path = format!("/api/bots/{g}/members");
+    let r = send(&mut c, Method::PUT, &path, Some(json!({"members": [a, g]}))).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let gone = bot(&mut c, "Gone").await;
+    send(&mut c, Method::DELETE, &format!("/api/bots/{gone}"), None).await;
+    let r = send(
+        &mut c,
+        Method::PUT,
+        &path,
+        Some(json!({"members": [a, gone]})),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = send(
+        &mut c,
+        Method::PUT,
+        &format!("/api/bots/{a}/members"),
+        Some(json!({"members": [b]})),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+}

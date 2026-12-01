@@ -1,5 +1,6 @@
 //! Bots: name, instructions, face, and the models each one uses.
 
+mod members;
 #[cfg(test)]
 mod tests;
 
@@ -35,6 +36,8 @@ pub struct Bot {
     pub deleted_ms: Option<i64>,
     /// The rail section it sits in, if any.
     pub group_id: Option<i64>,
+    /// `bot`, or `group` for a group chat (which has members, no model).
+    pub kind: String,
 }
 
 /// Editable fields of a Bot.
@@ -69,7 +72,7 @@ pub struct BotModel {
     pub thinking: String,
 }
 
-const COLUMNS: &str = "id, name, description, instructions, face_json, pinned, sort, created_ms, deleted_ms, group_id";
+const COLUMNS: &str = "id, name, description, instructions, face_json, pinned, sort, created_ms, deleted_ms, group_id, kind";
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<Bot> {
     let face: String = r.get(4)?;
@@ -88,6 +91,7 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<Bot> {
         created_ms: r.get(7)?,
         deleted_ms: r.get(8)?,
         group_id: r.get(9)?,
+        kind: r.get(10)?,
     })
 }
 
@@ -233,10 +237,15 @@ impl Db {
     pub async fn delete_bot(&self, id: i64) -> Result<bool> {
         let notify = self.inner.notify.clone();
         self.write(move |conn| {
-            let n = conn.execute(
+            let tx = conn.transaction()?;
+            let n = tx.execute(
                 "UPDATE bots SET deleted_ms = ?1 WHERE id = ?2 AND deleted_ms IS NULL",
                 params![now_ms(), id],
             )?;
+            if n > 0 {
+                tx.execute("DELETE FROM group_members WHERE bot_id = ?1", [id])?;
+            }
+            tx.commit()?;
             if n > 0 {
                 let name = load(conn, id)?.map(|b| b.name).unwrap_or_default();
                 log(

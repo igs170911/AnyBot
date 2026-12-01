@@ -88,6 +88,12 @@ pub enum Error {
     /// No such rail section.
     #[error("找不到這個分區")]
     NoSuchGroup(i64),
+    /// A group chat needs at least two Bots to start with.
+    #[error("至少要有 2 個 Bot 才能建群組聊天")]
+    GroupTooSmall,
+    /// A group member is a group, deleted, unknown or listed twice.
+    #[error("群組成員只能是沒刪掉的 Bot，而且不能重複")]
+    BadMembers,
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,
