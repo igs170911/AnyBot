@@ -90,7 +90,27 @@ async fn thread_api_crud() {
     put(&mut c, &p, json!({"archived": false})).await;
     assert_eq!(ids(&c.get(&list).await.json).len(), 2);
 
-    // fork from a message
+    // delete
+    let r = c.send(Method::DELETE, &p, None, &[]).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(!ids(&c.get(&list).await.json).contains(&id1));
+    assert_eq!(
+        c.get(&format!("{p}/messages")).await.status,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        c.send(Method::DELETE, &p, None, &[]).await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn fork_from_a_message() {
+    let mut c = login("thr_fork").await;
+    let b = bot(&mut c).await;
+    let list = format!("/api/bots/{b}/threads");
+    let id1 = c.post(&list, json!({})).await.json["id"].as_i64().unwrap();
+    let p = format!("/api/threads/{id1}");
     let q = said(&c, id1, "chat.user", "問").await;
     let r = c.post(&format!("{p}/fork"), json!({"seq": q})).await;
     assert_eq!(r.status, StatusCode::OK);
@@ -106,8 +126,15 @@ async fn thread_api_crud() {
         .json;
     assert_eq!(page["inherited"][0]["text"], "問");
     assert_eq!(page["forked_from"]["thread_id"], id1);
+}
 
-    // unread follows the device's read mark
+#[tokio::test]
+async fn unread_follows_the_device_read_mark() {
+    let mut c = login("thr_unread").await;
+    let b = bot(&mut c).await;
+    let list = format!("/api/bots/{b}/threads");
+    let id1 = c.post(&list, json!({})).await.json["id"].as_i64().unwrap();
+    let p = format!("/api/threads/{id1}");
     let reply = said(&c, id1, "text.done", "答").await;
     let unread = |l: &Value, id: i64| {
         l["threads"]
@@ -127,19 +154,6 @@ async fn thread_api_crud() {
     c.post(&format!("{p}/read"), json!({"seq": reply})).await;
     assert_eq!(unread(&c.get(&list).await.json, id1), false);
     assert_eq!(unread(&other.get(&list).await.json, id1), true);
-
-    // delete
-    let r = c.send(Method::DELETE, &p, None, &[]).await;
-    assert_eq!(r.status, StatusCode::OK);
-    assert!(!ids(&c.get(&list).await.json).contains(&id1));
-    assert_eq!(
-        c.get(&format!("{p}/messages")).await.status,
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        c.send(Method::DELETE, &p, None, &[]).await.status,
-        StatusCode::NOT_FOUND
-    );
 }
 
 #[tokio::test]
