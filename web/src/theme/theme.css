@@ -12,6 +12,13 @@
   --bad: #b42a2a;
   --blue: #2f6fdb;
   --card: #ffffff;
+  --mono: ui-monospace, "JetBrains Mono", "Noto Sans Mono CJK TC", monospace;
+  --syn-comment: #8a847c;
+  --syn-keyword: #b0452c;
+  --syn-string: #3f7d3a;
+  --syn-number: #a8741a;
+  --syn-title: #2f6fdb;
+  --syn-type: #7a4fa8;
   color-scheme: light;
 }
 
@@ -28,6 +35,12 @@
   --bad: #e26e6e;
   --blue: #6d9cf0;
   --card: #262522;
+  --syn-comment: #8a857d;
+  --syn-keyword: #e68a6c;
+  --syn-string: #8cc58a;
+  --syn-number: #e0b25a;
+  --syn-title: #7eaaf2;
+  --syn-type: #b99be0;
   color-scheme: dark;
 }
 

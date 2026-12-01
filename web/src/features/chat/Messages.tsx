@@ -1,6 +1,9 @@
 import { GitBranch, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import type { ChatItem } from "../../lib/api";
+import { CopyButton } from "../../ui/markdown/CopyButton";
+import { Linkify } from "../../ui/markdown/Linkify";
+import { Markdown } from "../../ui/markdown/Markdown";
 import { metaLine, type PendingMessage } from "./chatState";
 
 type BotItem = Extract<ChatItem, { kind: "bot" }>;
@@ -14,7 +17,11 @@ function Reply({ item }: { item: BotItem }) {
           {n}
         </p>
       ))}
-      {item.text ? <p className="serif text">{item.text}</p> : null}
+      {item.text ? (
+        <div className="text">
+          <Markdown text={item.text} streaming={item.status === "running"} />
+        </div>
+      ) : null}
       {item.status === "failed" && item.error ? (
         <p className="error">{item.error.message}</p>
       ) : null}
@@ -22,6 +29,9 @@ function Reply({ item }: { item: BotItem }) {
         <p className="meta">
           {item.status === "stopped" || item.interrupted ? "已停止 · " : ""}
           {meta}
+          {item.text ? (
+            <CopyButton getText={() => item.text} className="reply-copy" />
+          ) : null}
         </p>
       ) : null}
     </div>
@@ -75,7 +85,9 @@ export function Messages(props: {
         i.kind === "user" ? (
           <div key={`u${i.seq}`} className="msg-row user" data-seq={i.seq}>
             {onFork ? <MessageMenu onFork={() => onFork(i.seq)} /> : null}
-            <div className="bubble">{i.text}</div>
+            <div className="bubble">
+              <Linkify text={i.text} />
+            </div>
           </div>
         ) : (
           <div key={`b${i.turn_id}`} className="msg-row" data-seq={i.seq}>
