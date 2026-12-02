@@ -208,7 +208,7 @@ test("hidden_tab_counts_replies_in_the_title_and_the_server_pushes", async ({
   });
   const push = await setup(context, page);
   try {
-    const botId = await makeBot(context, "小研", [svc]);
+    const botId = await makeBot(context, "通知小研", [svc]);
     await page.addInitScript(() => {
       const w = window as unknown as { __vis: string };
       w.__vis = "visible";
