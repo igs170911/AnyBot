@@ -11,6 +11,7 @@ import {
 import { type ComponentType, useState } from "react";
 import { BotsPage } from "./bots/BotsPage";
 import { ModelsPage } from "./models/ModelsPage";
+import { SecurityPage } from "./security/SecurityPage";
 import { SystemPage } from "./system/SystemPage";
 
 export const ITEMS: {
@@ -68,6 +69,8 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
             <BotsPage sub={sub} />
           ) : current?.id === "system" ? (
             <SystemPage />
+          ) : current?.id === "security" ? (
+            <SecurityPage />
           ) : current?.id === "models" ? (
             <ModelsPage sub={sub} />
           ) : (
