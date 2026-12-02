@@ -48,6 +48,19 @@ async fn kinds(s: &anybot_tools::test_support::Setup, kind: &str) -> Vec<serde_j
         .collect()
 }
 
+/// The `gate.asked` events, waiting until at least one is stored: the card
+/// opens in memory a moment before its event is written.
+async fn asked(s: &anybot_tools::test_support::Setup) -> Vec<serde_json::Value> {
+    for _ in 0..200 {
+        let found = kinds(s, "gate.asked").await;
+        if !found.is_empty() {
+            return found;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("no gate.asked event");
+}
+
 /// Wait until a card for `id` is open.
 async fn card_open(g: &PermissionGate, id: &str) {
     for _ in 0..200 {
@@ -130,7 +143,7 @@ async fn a_call_nobody_covers_waits_for_allow_once() {
     let g2 = g.clone();
     let waiting = tokio::spawn(async move { g2.check(&c).await });
     card_open(&g, "c1").await;
-    let asked = kinds(&s, "gate.asked").await;
+    let asked = asked(&s).await;
     assert_eq!(asked[0]["why"], "no_rule");
     assert_eq!(asked[0]["shown"], "make test");
     assert_eq!(asked[0]["machine"], "host");
@@ -179,7 +192,7 @@ async fn allow_always_grows_the_edited_rule_and_it_applies_next_time() {
         matches!(g.check(&c).await, Verdict::Allow(_)),
         "no card this time"
     );
-    assert_eq!(kinds(&s, "gate.asked").await.len(), 1);
+    assert_eq!(asked(&s).await.len(), 1);
 }
 
 #[tokio::test]
@@ -216,7 +229,7 @@ async fn a_refusal_blocks_the_same_call_for_the_rest_of_the_turn() {
     // the same call again: no new card
     let (again, _tx2) = call(s.bot, s.thread, "c2", "shell", args.clone());
     assert!(matches!(g.check(&again).await, Verdict::Deny(_)));
-    assert_eq!(kinds(&s, "gate.asked").await.len(), 1);
+    assert_eq!(asked(&s).await.len(), 1);
     // a message in another thread changes nothing; one in this thread, even an
     // interjection in the same turn, means the same call is asked again (FR-gate-16)
     g.user_spoke(s.thread + 100);
@@ -300,7 +313,7 @@ async fn an_unreadable_command_asks_and_offers_no_rule() {
     let g2 = g.clone();
     let w = tokio::spawn(async move { g2.check(&c).await });
     card_open(&g, "c1").await;
-    let asked = kinds(&s, "gate.asked").await;
+    let asked = asked(&s).await;
     assert_eq!(
         (asked[0]["why"].as_str(), asked[0]["unreadable"].as_str()),
         (Some("unreadable"), Some("shell"))

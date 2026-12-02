@@ -179,3 +179,49 @@ async fn bot_setting_falls_back_to_default() {
             .is_err()
     );
 }
+
+/// NFR-bot-2, store side: every setting, at the layer it belongs to, refuses
+/// every value the registry says it must; nothing is written and nothing is logged.
+#[tokio::test]
+async fn every_setting_refuses_out_of_range_values_without_a_trace() {
+    use anybot_core::{SETTINGS, Scope};
+    let db = Db::open(&temp_dir("set-refuse-all")).unwrap();
+    let bot = db
+        .create_bot(crate::NewBot {
+            name: "Z".into(),
+            description: String::new(),
+            instructions: String::new(),
+            face: anybot_core::face_from_name("Z"),
+            pinned: false,
+            sort: None,
+            group_id: None,
+        })
+        .await
+        .unwrap();
+    let before = db.tail_seq().await.unwrap();
+    for d in SETTINGS {
+        let target = match d.scope {
+            Scope::System => Target::System,
+            Scope::Bot => Target::Bot(bot.id),
+            Scope::Device => Target::Device("d1".into()),
+        };
+        for bad in d.refused_values() {
+            let r = db
+                .set_setting(d.key, target.clone(), bad.clone(), "t")
+                .await;
+            assert!(r.is_err(), "{} took {bad}", d.key);
+        }
+        let ctx = ViewCtx {
+            bot: Some(bot.id),
+            device: Some("d1".into()),
+        };
+        let (v, source) = db.get_setting(d.key, ctx).await.unwrap();
+        assert_eq!(
+            (v, source),
+            (d.default_value(), Source::Builtin),
+            "{}",
+            d.key
+        );
+    }
+    assert_eq!(db.tail_seq().await.unwrap(), before);
+}

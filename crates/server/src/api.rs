@@ -7,6 +7,7 @@ mod face_presets;
 mod files;
 mod gate;
 mod groups;
+mod history;
 mod https;
 mod providers;
 mod push;
@@ -14,6 +15,7 @@ mod search;
 mod secrets;
 mod settings;
 mod setup;
+mod storage;
 mod tasks;
 mod threads;
 mod try_it;
@@ -36,6 +38,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(events::routes())
         .merge(gate::routes())
         .merge(groups::routes())
+        .merge(history::routes())
         .merge(face_presets::routes())
         .merge(files::routes())
         .merge(tasks::routes())
@@ -45,6 +48,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(providers::routes())
         .merge(push::routes())
         .merge(setup::routes())
+        .merge(storage::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
         .merge(search::routes())

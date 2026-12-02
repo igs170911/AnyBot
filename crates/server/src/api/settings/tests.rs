@@ -124,3 +124,26 @@ async fn bot_settings_by_bot_and_default() {
         StatusCode::BAD_REQUEST
     );
 }
+
+/// NFR-bot-2, HTTP side: every setting refuses what the registry says it must.
+#[tokio::test]
+async fn the_api_refuses_every_out_of_range_value_of_every_setting() {
+    use anybot_core::{SETTINGS, Scope};
+    let mut c = login("settings_refuse_all").await;
+    let made = c.post("/api/bots", json!({"name": "Z"})).await;
+    let bot = made.json["id"].as_i64().unwrap();
+    for d in SETTINGS {
+        let path = match d.scope {
+            Scope::Bot => format!("/api/settings/{}?bot={bot}", d.key),
+            _ => format!("/api/settings/{}", d.key),
+        };
+        for bad in d.refused_values() {
+            let r = c
+                .send(Method::PUT, &path, Some(json!({ "value": bad })), &[])
+                .await;
+            assert_eq!(r.status, StatusCode::BAD_REQUEST, "{} took {bad}", d.key);
+        }
+        let now = c.get(&path).await;
+        assert_eq!(now.json["source"], "builtin", "{}", d.key);
+    }
+}

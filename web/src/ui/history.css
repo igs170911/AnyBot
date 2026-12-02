@@ -1,0 +1,45 @@
+.history-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  width: 100%;
+  color: var(--ink);
+}
+
+.history-head h3 {
+  margin: 0;
+}
+
+.history-list {
+  list-style: none;
+  margin-top: var(--s1);
+}
+
+.history-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  border-top: 1px solid var(--line);
+}
+
+.history-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.history-change {
+  overflow-wrap: anywhere;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

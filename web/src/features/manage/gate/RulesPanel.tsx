@@ -1,6 +1,6 @@
 import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { t, useT } from "../../../i18n";
+import { getLang, t, useT } from "../../../i18n";
 import { onServerEvent } from "../../../lib/eventStream";
 import { type GateRule, gateApi } from "../../../lib/gateApi";
 import {
@@ -51,7 +51,9 @@ function Row(props: { rule: GateRule; edit: () => void; changed: () => void }) {
             ? `${t("gate.rules.hits", { n: rule.hits })}${t("common.comma")}${t(
                 "gate.rules.lastHit",
                 {
-                  time: new Date(rule.last_hit_ms ?? 0).toLocaleString(),
+                  time: new Date(rule.last_hit_ms ?? 0).toLocaleString(
+                    getLang(),
+                  ),
                 },
               )}`
             : t("gate.rules.never"),

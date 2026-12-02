@@ -3,6 +3,7 @@
 mod edit;
 mod members;
 mod models;
+mod pack;
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +23,9 @@ pub fn routes() -> Router<AppState> {
         .route("/bots", get(list).post(create))
         .route("/bot-templates", get(templates))
         .route("/bots/{id}", get(read).put(edit::update).delete(remove))
+        .route("/bots/import", post(pack::import))
+        .route("/bots/{id}/copy", post(pack::copy))
+        .route("/bots/{id}/export", get(pack::export))
         .route("/bots/{id}/restore", post(restore))
         .route("/bots/{id}/models", put(models::set_models))
         .route("/bots/{id}/members", put(members::set_members))
@@ -66,9 +70,7 @@ async fn detail(state: &AppState, bot: &Bot) -> Result<Json<Value>, ApiError> {
 /// A name of 1 to 60 characters, trimmed.
 fn checked_name(name: &str) -> Result<String, ApiError> {
     let name = name.trim().to_owned();
-    if name.is_empty() || name.chars().count() > 60 {
-        return Err(ApiError::bad("name_length"));
-    }
+    anybot_core::check_bot_text(&name, "", "").map_err(ApiError::bad)?;
     Ok(name)
 }
 

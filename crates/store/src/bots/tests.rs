@@ -159,3 +159,45 @@ async fn deleting_a_bot_removes_it_from_every_group() {
     assert!(db.delete_bot(b.id).await.unwrap());
     assert_eq!(db.group_members(g.id).await.unwrap(), vec![a.id, c.id]);
 }
+
+#[tokio::test]
+async fn text_and_model_limits_hold_at_the_store() {
+    let db = Db::open(&temp_dir("bot-limits")).unwrap();
+    let max = anybot_core::NAME_MAX;
+    assert!(db.create_bot(new_bot(&"n".repeat(max))).await.is_ok());
+    for bad in [String::new(), "  ".into(), "n".repeat(max + 1)] {
+        assert!(matches!(
+            db.create_bot(new_bot(&bad)).await,
+            Err(Error::BadBotText("bot_name_length"))
+        ));
+    }
+    let bot = db.create_bot(new_bot("ok")).await.unwrap();
+    let mut long = new_bot("ok");
+    long.description = "d".repeat(anybot_core::DESCRIPTION_MAX + 1);
+    assert!(matches!(
+        db.update_bot(bot.id, long).await,
+        Err(Error::BadBotText("desc_long"))
+    ));
+    let mut long = new_bot("ok");
+    long.instructions = "i".repeat(anybot_core::INSTRUCTIONS_MAX + 1);
+    assert!(matches!(
+        db.update_bot(bot.id, long).await,
+        Err(Error::BadBotText("instructions_long"))
+    ));
+    let p = db
+        .add_provider(NewProvider::api("p", "openai", "http://x/v1"))
+        .await
+        .unwrap();
+    for (model, thinking) in [("", "auto"), ("m", "galaxy")] {
+        let m = crate::BotModel {
+            rank: 0,
+            provider_id: p.id,
+            model: model.into(),
+            thinking: thinking.into(),
+        };
+        assert!(matches!(
+            db.set_bot_models(bot.id, vec![m]).await,
+            Err(Error::BadBotText(_))
+        ));
+    }
+}

@@ -1,4 +1,5 @@
 import { botsApi } from "./api/bots";
+import { historyApi } from "./api/history";
 import { providersApi } from "./api/providers";
 import { settingsApi } from "./api/settings";
 import { systemApi } from "./api/system";
@@ -15,6 +16,7 @@ export type {
   Face,
   Group,
 } from "./api/bots";
+export type { Change } from "./api/history";
 export type {
   AgentInput,
   AgentLevel,
@@ -38,6 +40,7 @@ export type {
   HttpsStatus,
   SandboxStatus,
   ServerEvent,
+  Storage,
 } from "./api/system";
 export type { SearchHit } from "./api/threads";
 export type {
@@ -57,6 +60,7 @@ export const api = {
   ...systemApi,
   ...settingsApi,
   ...botsApi,
+  ...historyApi,
   ...providersApi,
   ...threadsApi,
 };

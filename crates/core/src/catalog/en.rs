@@ -38,6 +38,17 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_device", "Device not found"),
     ("err.queued_gone", "That queued message is gone"),
     ("err.name_length", "The name must be 1 to 60 characters"),
+    ("bot.copy_suffix", " (copy)"),
+    ("err.not_found_change", "That change was not found"),
+    (
+        "err.pack_version",
+        "This is not an AnyBot Bot file, or its version is unknown",
+    ),
+    ("err.pack_broken", "The Bot file is incomplete or damaged"),
+    (
+        "err.bot_name_length",
+        "A Bot name must be 1 to 60 characters",
+    ),
     ("err.bad_protocol", "Unknown protocol"),
     (
         "err.agent_no_key",
@@ -283,6 +294,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.appearance.theme.help",
         "Light, dark, or follow the device.",
+    ),
+    ("settings.device.last_bot.label", "Last opened Bot"),
+    (
+        "settings.device.last_bot.help",
+        "The Bot this device opened last; it comes back to it. 0 means none yet.",
     ),
     (
         "settings.gate.ask_timeout_min.label",

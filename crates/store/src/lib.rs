@@ -2,6 +2,7 @@
 
 mod attachments;
 mod auth;
+mod bot_pack;
 mod bots;
 mod commands;
 mod db;
@@ -11,6 +12,7 @@ mod face_presets;
 mod files;
 mod gate;
 mod groups;
+mod history;
 mod https;
 mod plan_usage;
 mod providers;
@@ -25,6 +27,7 @@ mod test_support;
 
 pub use attachments::{Attachment, image_mime};
 pub use auth::Device;
+pub use bot_pack::PackUse;
 pub use bots::{Bot, BotModel, NewBot};
 pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
@@ -35,6 +38,7 @@ pub use files::{
 };
 pub use gate::{GateRule, NewGateRule, TEMPLATE as GATE_TEMPLATE};
 pub use groups::Group;
+pub use history::{Change, change_json};
 pub use https::{CertRole, CertRow};
 pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};

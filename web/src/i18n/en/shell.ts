@@ -42,6 +42,9 @@ export const shell: Messages["shell"] = {
   manage: "Manage",
   noBotsManage: "No Bots yet. Add one in Manage first.",
   pickBot: "Pick a Bot to start",
+  filter: "Find a Bot",
+  filterClear: "Clear search",
+  filterNone: "No Bot matches",
   backToBots: "Back to Bot list",
   group: {
     name: "Section name",

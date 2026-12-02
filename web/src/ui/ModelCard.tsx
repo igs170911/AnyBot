@@ -117,6 +117,9 @@ export function ModelCard({
   /** Which picker is asking for a typed name: the main one or a fallback's rank. */
   const [typing, setTyping] = useState<"main" | number | null>(null);
 
+  // the Bot was read again (a change put back): show what it now has
+  useEffect(() => setModels(initial), [initial]);
+
   useEffect(() => {
     api
       .providers()

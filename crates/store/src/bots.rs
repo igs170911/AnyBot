@@ -114,6 +114,11 @@ fn check_group(conn: &Connection, group_id: Option<i64>) -> Result<()> {
     found.ok_or(Error::NoSuchGroup(g))
 }
 
+/// Every way in (API, tools, import) goes through here: out-of-range text is refused.
+fn check_text(b: &NewBot) -> Result<()> {
+    anybot_core::check_bot_text(&b.name, &b.description, &b.instructions).map_err(Error::BadBotText)
+}
+
 fn name_taken(conn: &Connection, name: &str, except: i64) -> Result<bool> {
     Ok(conn
         .query_row(
@@ -164,6 +169,7 @@ impl Db {
     /// Add a Bot.
     pub async fn create_bot(&self, b: NewBot) -> Result<Bot> {
         let notify = self.inner.notify.clone();
+        check_text(&b)?;
         self.write(move |conn| {
             if name_taken(conn, &b.name, 0)? {
                 return Err(Error::BotNameTaken(b.name));
@@ -199,6 +205,7 @@ impl Db {
     /// Replace the editable fields of a Bot. `None` if there is no such Bot.
     pub async fn update_bot(&self, id: i64, b: NewBot) -> Result<Option<Bot>> {
         let notify = self.inner.notify.clone();
+        check_text(&b)?;
         self.write(move |conn| {
             let Some(old) = load(conn, id)? else {
                 return Ok(None);
@@ -225,6 +232,8 @@ impl Db {
                 "bot_id": id,
                 "name": b.name,
                 "fields": changed_fields(&old, &b),
+                "before": field_values(&old),
+                "after": field_values(&Bot { name: b.name.clone(), description: b.description.clone(), instructions: b.instructions.clone(), face: b.face.clone(), pinned: b.pinned, group_id: b.group_id, sort: b.sort.unwrap_or(old.sort), ..old.clone() }),
             });
             log(conn, &notify, "bot.changed", id, body)?;
             load(conn, id)
@@ -310,6 +319,9 @@ impl Db {
         if models.len() > 4 {
             return Err(Error::TooManyModels);
         }
+        for m in &models {
+            anybot_core::check_model_entry(&m.model, &m.thinking).map_err(Error::BadBotText)?;
+        }
         let notify = self.inner.notify.clone();
         self.write(move |conn| {
             if load(conn, id)?.is_none() {
@@ -328,6 +340,7 @@ impl Db {
                 }
             }
             let tx = conn.transaction()?;
+            let before = model_rows(&tx, id)?;
             tx.execute("DELETE FROM bot_models WHERE bot_id = ?1", [id])?;
             for (rank, m) in (0_i64..).zip(&models) {
                 tx.execute(
@@ -339,7 +352,11 @@ impl Db {
             let mut e = NewEvent::new(
                 "bot.models_changed",
                 "user",
-                json!({ "bot_id": id, "count": models.len() }).to_string(),
+                json!({
+                    "bot_id": id, "count": models.len(),
+                    "before": before, "after": model_json(&models),
+                })
+                .to_string(),
             );
             e.bot_id = Some(id);
             let (seq, _) = insert_in(&tx, &e)?;
@@ -349,6 +366,36 @@ impl Db {
         })
         .await
     }
+}
+
+/// The values a change history shows and can put back.
+fn field_values(b: &Bot) -> serde_json::Value {
+    json!({
+        "name": b.name, "description": b.description, "instructions": b.instructions,
+        "face": b.face.to_json(), "pinned": b.pinned, "sort": b.sort, "group": b.group_id,
+    })
+}
+
+fn model_json(models: &[BotModel]) -> serde_json::Value {
+    models
+        .iter()
+        .map(|m| json!({ "provider_id": m.provider_id, "model": m.model, "thinking": m.thinking }))
+        .collect()
+}
+
+fn model_rows(conn: &Connection, id: i64) -> Result<serde_json::Value> {
+    let mut stmt = conn.prepare_cached(
+        "SELECT rank, provider_id, model, thinking FROM bot_models WHERE bot_id = ?1 ORDER BY rank",
+    )?;
+    let rows = stmt.query_map([id], |r| {
+        Ok(BotModel {
+            rank: r.get(0)?,
+            provider_id: r.get(1)?,
+            model: r.get(2)?,
+            thinking: r.get(3)?,
+        })
+    })?;
+    Ok(model_json(&rows.collect::<rusqlite::Result<Vec<_>>>()?))
 }
 
 fn changed_fields(old: &Bot, new: &NewBot) -> Vec<&'static str> {

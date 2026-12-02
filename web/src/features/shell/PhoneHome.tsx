@@ -5,6 +5,7 @@ import {
   Search,
   Settings,
   SquarePen,
+  Upload,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
@@ -12,6 +13,7 @@ import { useT } from "../../i18n";
 import { api, type Bot, type SearchHit } from "../../lib/api";
 import { useInstall } from "../../lib/install";
 import { plainText } from "../../lib/plainText";
+import { botPack } from "../../ui/useBotPack";
 import { InstallCard } from "../pwa/InstallCard";
 import { InstallDialog } from "../pwa/InstallDialog";
 import { NewDialog } from "./NewDialog";
@@ -121,6 +123,14 @@ export function PhoneHome({
       <header className="ph-head">
         <h1>AnyBot</h1>
         <YouMenu install={install} loggedOut={onLoggedOut} />
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={t("ui.pack.importPhone")}
+          onClick={() => void botPack(changed).importFile()}
+        >
+          <Upload size={20} />
+        </button>
         <button
           type="button"
           className="icon-btn"

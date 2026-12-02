@@ -1,6 +1,38 @@
 import type { Messages } from "../zh-TW";
 
 export const ui: Messages["ui"] = {
+  history: {
+    title: "Change history",
+    loadFailed: "Can't read the change history",
+    empty0: "Nothing changed yet",
+    restore: "Put this back",
+    restoreWhat: "Restore {what}",
+    restored: "Restored: {what}",
+    to: "changed to",
+    none: "Default",
+    on: "On",
+    off: "Off",
+    empty: "(empty)",
+    face: "Face",
+    models: "Models",
+    name: "Name",
+    description: "Description",
+    instructions: "Instructions",
+    byYou: "You",
+    byBot: "Bot",
+    byImport: "Import",
+  },
+  pack: {
+    copy: "Duplicate Bot",
+    copied: "Copied as {name}",
+    export: "Export Bot…",
+    exported: "Saved as {file}",
+    import: "Import Bot…",
+    importPhone: "Import a Bot file",
+    imported:
+      "Imported {name}; permissions are set to Follow rules, please check its settings",
+    notBotFile: "That is not a Bot file",
+  },
   toast: {
     saved: "Saved",
     savedWhat: "Saved: {what}",

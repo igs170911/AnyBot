@@ -85,3 +85,15 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timezone_must_be_empty_or_known() {
+        assert_eq!(check_timezone(""), Ok(()));
+        assert_eq!(check_timezone("Asia/Taipei"), Ok(()));
+        assert_eq!(check_timezone("Mars/Base"), Err(SettingError::BadTimezone));
+    }
+}

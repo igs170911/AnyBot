@@ -36,17 +36,13 @@ fn merged(old: &Bot, b: UpdateBody) -> Result<NewBot, ApiError> {
     };
     let description = b.description.unwrap_or_else(|| old.description.clone());
     let instructions = b.instructions.unwrap_or_else(|| old.instructions.clone());
-    if description.chars().count() > 200 {
-        return Err(ApiError::bad("desc_long"));
-    }
-    if instructions.chars().count() > 20_000 {
-        return Err(ApiError::bad("instructions_long"));
-    }
+    let name = match b.name {
+        Some(n) => checked_name(&n)?,
+        None => old.name.clone(),
+    };
+    anybot_core::check_bot_text(&name, &description, &instructions).map_err(ApiError::bad)?;
     Ok(NewBot {
-        name: match b.name {
-            Some(n) => checked_name(&n)?,
-            None => old.name.clone(),
-        },
+        name,
         description,
         instructions,
         face,

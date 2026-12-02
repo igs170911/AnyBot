@@ -14,6 +14,13 @@ export type ServerEvent = {
   bot_id: number | null;
 };
 
+/** Where the data folder is and what each part of it takes. */
+export type Storage = {
+  path: string;
+  total: number;
+  parts: { id: string; bytes: number }[];
+};
+
 /** State of https as `/api/system/https` reports it. */
 export type HttpsStatus = {
   enabled: boolean;
@@ -30,6 +37,7 @@ export type SandboxStatus = {
 };
 
 export const systemApi = {
+  storage: () => request<Storage>("GET", "/system/storage"),
   /** Which first-run step is next; `null` when set up. Needs no login. */
   setupStep: () =>
     request<{ step: 1 | 2 | 3 | null }>("GET", "/setup").then((r) => r.step),

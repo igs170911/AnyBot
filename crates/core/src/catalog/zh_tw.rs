@@ -23,6 +23,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_device", "找不到這個裝置"),
     ("err.queued_gone", "這則排隊的訊息已經不在了"),
     ("err.name_length", "名稱要 1 到 60 個字"),
+    ("bot.copy_suffix", "（副本）"),
+    ("err.not_found_change", "找不到這筆修改"),
+    (
+        "err.pack_version",
+        "這個檔案不是 AnyBot 的 Bot 檔，或版本不認得",
+    ),
+    ("err.pack_broken", "Bot 檔的內容有缺或壞掉了"),
+    ("err.bot_name_length", "Bot 的名字要 1 到 60 個字"),
     ("err.bad_protocol", "不認得的協定"),
     (
         "err.agent_no_key",
@@ -188,6 +196,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("settings.appearance.theme.label", "外觀"),
     ("settings.appearance.theme.help", "淺色、深色，或跟著裝置。"),
+    ("settings.device.last_bot.label", "上次打開的 Bot"),
+    (
+        "settings.device.last_bot.help",
+        "這台裝置上次打開的 Bot，下次直接回到它；0 是還沒有。",
+    ),
     (
         "settings.gate.ask_timeout_min.label",
         "等核准的時間（分鐘）",

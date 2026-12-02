@@ -10,8 +10,6 @@ use super::{map_error, not_found};
 use crate::error::ApiError;
 use crate::state::AppState;
 
-const THINKING: &[&str] = &["auto", "fast", "balanced", "deep"];
-
 fn model_view(m: &BotModel) -> Value {
     json!({ "provider_id": m.provider_id, "model": m.model, "thinking": m.thinking })
 }
@@ -49,12 +47,7 @@ pub(super) struct ModelsBody {
 /// it is empty (never tested, or the service gives none) or the last test
 /// failed. Then the name the user typed is taken as it is.
 async fn check_model(state: &AppState, m: &ModelBody) -> Result<(), ApiError> {
-    if m.model.trim().is_empty() {
-        return Err(ApiError::bad("pick_model"));
-    }
-    if !THINKING.contains(&m.thinking.as_str()) {
-        return Err(ApiError::bad("bad_thinking"));
-    }
+    anybot_core::check_model_entry(&m.model, &m.thinking).map_err(ApiError::bad)?;
     let p = state
         .db()
         .get_provider(m.provider_id)

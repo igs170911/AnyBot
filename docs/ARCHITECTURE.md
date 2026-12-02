@@ -87,6 +87,8 @@ flowchart TD
 - **全部在資料庫，不讀環境變數、不讀設定檔**（clippy 擋 `std::env::var*`）。執行檔只收 `--data <資料夾>`。
 - 設定清單只有一份：`crates/core/src/settings.rs`（每個設定的 key、範圍、預設值、說明、所在分區）。
 - 值存在 `settings` 表（`crates/store/src/settings.rs`），分三層：系統、Bot（有「全部 Bot 的預設」）、裝置；讀的時候由近到遠找。每次改都寫一筆 `setting.changed` 事件。
+- 修改紀錄：`setting.changed`、`bot.changed`、`bot.models_changed` 事件都帶 `before`／`after`；`store/src/history.rs` 讀出來（Bot 和系統範圍）並能還原，網頁在 Bot 設定頁和管理›系統的「修改紀錄」（`/api/history`）。
+- Bot 複製、匯出、匯入（`.anybot` 檔）在 `store/src/bot_pack.rs`；所有寫入（API、還原、匯入）最後都經過 store 的檢查，`SettingDef::refused_values` 讓測試從設定清單自動產生。
 - 網頁的 `管理` 頁透過 `/api/settings`（`crates/server/src/api/settings.rs`）讀寫。
 - 金鑰、密碼不放設定表：`store/src/secrets.rs` 加密存在資料庫，主金鑰在系統 keyring 或資料夾裡的 `master.key`。
 - 權限規則（每個 Bot 的三種模式和規則）在 `store/src/gate.rs`，由 `gate` 讀。
