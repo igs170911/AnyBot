@@ -83,8 +83,8 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0016_provider_plan.sql"),
     },
     Migration {
-        name: "0017_test_message",
-        sql: include_str!("../../migrations/0017_test_message.sql"),
+        name: "0020_test_message",
+        sql: include_str!("../../migrations/0020_test_message.sql"),
     },
 ];
 
