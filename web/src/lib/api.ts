@@ -97,6 +97,9 @@ export type BotTemplate = {
 export type BotSettings = Record<string, SettingValue>;
 
 export type Locality = "local" | "lan" | "cloud";
+/** A: its files and terminal go through AnyBot; B: it uses AnyBot's tools; C: chat only. */
+export type AgentLevel = "A" | "B" | "C";
+
 export type Provider = {
   id: number;
   name: string;
@@ -111,6 +114,8 @@ export type Provider = {
   test_state: "ok" | "missing" | "login" | "error" | null;
   /** Why the last test failed; null after a pass. */
   test_message: string | null;
+  /** What an external agent can do with AnyBot (A, B or C), once it passed a test. */
+  level: AgentLevel | null;
   /** The command that is run, for an external agent. */
   command: string | null;
   /** What to run on the host to sign in, for an external agent. */
@@ -180,7 +185,7 @@ export type AgentInput = {
 /** The test button of an external agent. */
 export type AgentTest = {
   state: "missing" | "login" | "ok" | "error";
-  level: "C";
+  level: AgentLevel;
   agent: string | null;
   message: string;
 };

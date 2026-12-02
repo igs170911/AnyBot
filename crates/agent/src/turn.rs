@@ -8,6 +8,9 @@ mod context_tests;
 #[cfg(test)]
 mod crash_tests;
 mod exec;
+mod host;
+#[cfg(test)]
+mod host_tests;
 #[cfg(test)]
 mod loop_tests;
 mod machine;

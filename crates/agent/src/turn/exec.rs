@@ -15,7 +15,7 @@ use crate::projection::queue_of;
 use crate::tools::{GateCall, ToolContext, Verdict, clip};
 
 /// How one call came to an end.
-enum Ran {
+pub(super) enum Ran {
     /// A result for the model: its text and whether it is an error.
     Result(String, bool),
     /// The user pressed stop.
@@ -48,7 +48,7 @@ impl Turn<'_> {
     }
 
     /// `tool.finished`: how a call ended, and what the model is told.
-    async fn finished(
+    pub(super) async fn finished(
         &self,
         call: &Call,
         outcome: &str,
@@ -84,7 +84,7 @@ impl Turn<'_> {
         })
     }
 
-    async fn run_one(&mut self, call: &Call) -> Result<Ran> {
+    pub(super) async fn run_one(&mut self, call: &Call) -> Result<Ran> {
         let began = Instant::now();
         let parsed = serde_json::from_str::<Value>(&call.args_json);
         let args = parsed.as_ref().cloned().unwrap_or(Value::Null);

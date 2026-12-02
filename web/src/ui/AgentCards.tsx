@@ -9,7 +9,7 @@ export function AgentResult({ r }: { r: AgentTest }) {
   const text: Record<AgentTest["state"], string> = {
     missing: t("ui.agent.missing"),
     login: t("ui.agent.login"),
-    ok: t("ui.agent.okC"),
+    ok: t("ui.agent.okLevel", { level: r.level }),
     error: t("ui.agent.error"),
   };
   return (
@@ -54,7 +54,16 @@ function Hint({ a, r }: { a: AgentTemplate; r: AgentTest | undefined }) {
     );
   }
   if (r.state === "ok") {
-    return <span className="hint">{t("ui.agent.addedOk")}</span>;
+    const what = {
+      A: t("ui.agent.whatA"),
+      B: t("ui.agent.whatB"),
+      C: t("ui.agent.whatC"),
+    }[r.level];
+    return (
+      <span className="hint">
+        {t("ui.agent.addedOk", { level: r.level, what })}
+      </span>
+    );
   }
   if (r.state === "login") {
     return (

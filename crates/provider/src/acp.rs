@@ -1,12 +1,19 @@
 //! External agents: programs on this computer that speak the Agent Client
 //! Protocol, used here for chatting only (level C).
 
+mod auth;
 mod command;
 mod handshake;
+mod host;
+mod level;
+mod mcp;
+mod modes;
+mod permission;
 mod plan;
 mod plan_parse;
 mod pool;
 mod prompt;
+mod serve;
 mod turn;
 mod wire;
 
@@ -20,6 +27,8 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Request};
 pub use handshake::Probe;
+pub use host::{Acting, HostCall, HostLink, PermissionAsk, ToolReply};
+pub use level::Level;
 pub use plan::{Plan, PlanRow};
 pub use pool::AcpPool;
 use wire::Peer;
@@ -93,6 +102,10 @@ pub(crate) struct Live {
     caps: handshake::Caps,
     /// When it last finished something; for the idle reaper.
     last: tokio::time::Instant,
+    /// The agent's tool calls of this session (what the loop was told of).
+    calls: permission::Calls,
+    /// AnyBot's tools offered to the agent, if the session was opened with them.
+    mcp: Option<mcp::McpServer>,
 }
 
 impl Live {
@@ -160,10 +173,12 @@ impl Acp {
             primed: false,
             caps: started.caps,
             last: tokio::time::Instant::now(),
+            calls: permission::Calls::new(),
+            mcp: None,
         };
         let (tx, mut rx) = mpsc::channel(32);
         let run = async {
-            let ended = turn::run(&mut live, &self.spec, text, &tx, self.pool.idle()).await;
+            let ended = turn::run(&mut live, &self.spec, text, &tx, self.pool.idle(), None).await;
             drop(tx);
             ended
         };
@@ -242,7 +257,9 @@ impl Acp {
             Some(slot) => slot,
             None => {
                 let parked = key.as_deref().and_then(|k| self.pool.take_parked(k));
-                let live = self.start_live(&cwd, parked.as_ref()).await?;
+                let live = self
+                    .start_live(&cwd, parked.as_ref(), req.host.is_some())
+                    .await?;
                 match &key {
                     Some(k) => self.pool.put(k, live),
                     None => std::sync::Arc::new(tokio::sync::Mutex::new(live)),
@@ -252,13 +269,27 @@ impl Acp {
         let mut live = slot.lock().await;
         if !live.peer.alive() && live.primed {
             // The program died between turns: start over in this slot.
-            *live = self.start_live(&cwd, None).await?;
+            *live = self.start_live(&cwd, None, req.host.is_some()).await?;
         }
         self.choose_model(&mut live, &req.model, tx).await;
         let text =
             prompt::text(req, live.primed).ok_or_else(|| ProviderError::new(ErrorKind::Other))?;
         live.primed = true;
-        let ended = turn::run(&mut live, &self.spec, &text, tx, self.pool.idle()).await;
+        if let (Some(host), Some(mcp)) = (&req.host, &live.mcp) {
+            mcp.lend(req.tools.clone(), host.clone());
+        }
+        let ended = turn::run(
+            &mut live,
+            &self.spec,
+            &text,
+            tx,
+            self.pool.idle(),
+            req.host.as_ref(),
+        )
+        .await;
+        if let Some(mcp) = &live.mcp {
+            mcp.withdraw();
+        }
         live.last = tokio::time::Instant::now();
         if !ended.keep || key.is_none() {
             live.peer.kill().await;
@@ -273,15 +304,24 @@ impl Acp {
     }
 
     /// Start a program with a session: the `parked` one taken back when the
-    /// agent allows, else a new one.
+    /// agent allows, else a new one. With `tools`, AnyBot's tools are
+    /// offered to the agent over MCP.
     async fn start_live(
         &self,
         cwd: &std::path::Path,
         parked: Option<&handshake::Parked>,
+        tools: bool,
     ) -> Result<Live, ProviderError> {
-        let started = handshake::start_with(&self.spec, cwd, self.wait, None, parked)
-            .await
-            .map_err(|f| self.spec.error(f))?;
+        let mcp = if tools {
+            mcp::McpServer::start().await.ok()
+        } else {
+            None
+        };
+        let entry = mcp.as_ref().map(mcp::McpServer::entry);
+        let started =
+            handshake::start_with(&self.spec, cwd, self.wait, None, parked, entry.as_ref())
+                .await
+                .map_err(|f| self.spec.error(f))?;
         Ok(Live {
             peer: started.peer,
             session_id: started.session_id,
@@ -291,6 +331,8 @@ impl Acp {
             primed: started.resumed,
             caps: started.caps,
             last: tokio::time::Instant::now(),
+            calls: permission::Calls::new(),
+            mcp,
         })
     }
 

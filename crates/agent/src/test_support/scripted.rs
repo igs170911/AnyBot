@@ -21,6 +21,19 @@ pub struct Reply {
     pub delay: Duration,
     /// Send the events, then never end.
     pub hang: bool,
+    /// What an external agent asks of the loop before the events are sent.
+    pub host: Vec<Ask>,
+}
+
+/// One thing an external agent asks of the loop.
+#[derive(Clone)]
+pub enum Ask {
+    /// A tool over MCP.
+    Tool(&'static str, Value),
+    /// A permission question: the tool name and its arguments.
+    Permission(&'static str, Value),
+    /// An action taken without asking.
+    Acted(&'static str),
 }
 
 impl Reply {
@@ -75,6 +88,13 @@ impl Reply {
         self
     }
 
+    /// Before answering, the agent asks the loop these things in order.
+    #[must_use]
+    pub fn asking(mut self, host: Vec<Ask>) -> Self {
+        self.host = host;
+        self
+    }
+
     #[must_use]
     pub fn after(mut self, d: Duration) -> Self {
         self.delay = d;
@@ -88,6 +108,9 @@ type Rule = dyn Fn(&Request) -> Reply + Send + Sync;
 pub struct Scripted {
     rule: Box<Rule>,
     pub seen: Mutex<Vec<Request>>,
+    /// What the loop answered the agent: `tool:<text>:<is_error>`,
+    /// `permission:<allowed>`, `acted:<go on>`.
+    pub host_log: Arc<Mutex<Vec<String>>>,
 }
 
 impl Scripted {
@@ -95,6 +118,7 @@ impl Scripted {
         Arc::new(Self {
             rule: Box::new(rule),
             seen: Mutex::new(Vec::new()),
+            host_log: Arc::default(),
         })
     }
 
@@ -171,10 +195,18 @@ impl Gateway for Scripted {
         } else {
             (self.rule)(&req)
         };
+        let host = req.host.clone();
+        let log = self.host_log.clone();
         Box::pin(async move {
             let (tx, rx) = mpsc::channel(16);
             tokio::spawn(async move {
                 tokio::time::sleep(reply.delay).await;
+                if let Some(link) = host {
+                    for ask in reply.host {
+                        let said = ask_host(&link, ask).await;
+                        log.lock().unwrap().push(said);
+                    }
+                }
                 for e in reply.events {
                     if tx.send(e).await.is_err() {
                         return;
@@ -285,5 +317,25 @@ impl Tool for Probe {
             guard.1 = true;
             out
         })
+    }
+}
+
+/// Put one question to the loop and say what it answered.
+async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
+    let question = |tool: &str, args: Value| anybot_provider::PermissionAsk {
+        id: format!("q-{tool}-{args}"),
+        title: format!("title of {tool}"),
+        tool: tool.into(),
+        args,
+    };
+    match ask {
+        Ask::Tool(name, args) => match link.tool(name.into(), args).await {
+            Some(r) => format!("tool:{}:{}", r.text, r.is_error),
+            None => "tool:gone".into(),
+        },
+        Ask::Permission(tool, args) => {
+            format!("permission:{}", link.permission(question(tool, args)).await)
+        }
+        Ask::Acted(tool) => format!("acted:{:?}", link.acted(question(tool, json!({}))).await),
     }
 }

@@ -1,0 +1,212 @@
+//! What the agent asks and does by itself, read for AnyBot's loop: a
+//! `session/request_permission` becomes a [`PermissionAsk`] (tool name and
+//! arguments the rules know), the answer picks one of the agent's options,
+//! and tool calls the agent makes without asking are noticed so they count
+//! as steps (FR-loop-19).
+
+use std::collections::HashMap;
+
+use serde_json::{Value, json};
+
+use super::host::PermissionAsk;
+
+/// What is known of one tool call of the agent, from its updates.
+#[derive(Debug, Default, Clone)]
+pub(super) struct Known {
+    title: String,
+    kind: String,
+    raw: Value,
+    path: String,
+    /// The loop has been told about it (as a question or as an action).
+    pub counted: bool,
+}
+
+/// The agent's tool calls of this session, by its id for them.
+pub(super) type Calls = HashMap<String, Known>;
+
+fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
+    v.get(key).and_then(Value::as_str).filter(|s| !s.is_empty())
+}
+
+/// Take what `fields` (a `tool_call`, `tool_call_update` or the `toolCall`
+/// of a permission request) says into the record of its call.
+fn merge(known: &mut Known, fields: &Value) {
+    if let Some(t) = text(fields, "title") {
+        t.clone_into(&mut known.title);
+    }
+    if let Some(k) = text(fields, "kind") {
+        k.clone_into(&mut known.kind);
+    }
+    if let Some(raw) = fields.get("rawInput").filter(|r| !r.is_null()) {
+        known.raw = raw.clone();
+    }
+    let located = fields
+        .pointer("/locations/0/path")
+        .and_then(Value::as_str)
+        .filter(|p| !p.is_empty());
+    if let Some(p) = located {
+        p.clone_into(&mut known.path);
+    }
+}
+
+fn command_of(raw: &Value) -> Option<String> {
+    let c = raw.get("command").or_else(|| raw.get("cmd"))?;
+    match c {
+        Value::String(s) if !s.is_empty() => Some(s.clone()),
+        Value::Array(a) => {
+            let words: Vec<&str> = a.iter().filter_map(Value::as_str).collect();
+            (!words.is_empty()).then(|| words.join(" "))
+        }
+        _ => None,
+    }
+}
+
+fn path_of(known: &Known) -> Option<String> {
+    ["file_path", "path", "filePath", "filename"]
+        .iter()
+        .find_map(|k| text(&known.raw, k))
+        .map(str::to_owned)
+        .or_else(|| (!known.path.is_empty()).then(|| known.path.clone()))
+}
+
+/// The AnyBot tool a tool call of the agent counts as, with its arguments.
+/// What the rules cannot read becomes `acp_<kind>`, which is asked about.
+fn ask_from(id: &str, known: &Known) -> PermissionAsk {
+    let kind = if known.kind.is_empty() {
+        "other"
+    } else {
+        &known.kind
+    };
+    let named = match kind {
+        "execute" => command_of(&known.raw).map(|c| ("shell".to_owned(), json!({ "command": c }))),
+        "read" => path_of(known).map(|p| ("read_file".to_owned(), json!({ "path": p }))),
+        "edit" | "delete" | "move" => {
+            path_of(known).map(|p| ("edit_file".to_owned(), json!({ "path": p })))
+        }
+        _ => None,
+    };
+    let (tool, args) =
+        named.unwrap_or_else(|| (format!("acp_{kind}"), json!({ "title": known.title })));
+    PermissionAsk {
+        id: id.to_owned(),
+        title: known.title.clone(),
+        tool,
+        args,
+    }
+}
+
+/// Read a `session/request_permission` (and remember its call).
+pub(super) fn ask_of(params: &Value, calls: &mut Calls) -> PermissionAsk {
+    let fields = params.get("toolCall").cloned().unwrap_or(Value::Null);
+    let id = text(&fields, "toolCallId")
+        .unwrap_or("permission")
+        .to_owned();
+    let known = calls.entry(id.clone()).or_default();
+    merge(known, &fields);
+    known.counted = true;
+    ask_from(&id, known)
+}
+
+/// Follow a `tool_call` or `tool_call_update`. Returns the call the first
+/// time it is seen running or done without anyone having asked about it.
+pub(super) fn acted(update: &Value, calls: &mut Calls) -> Option<PermissionAsk> {
+    let kind = update.get("sessionUpdate").and_then(Value::as_str)?;
+    if !matches!(kind, "tool_call" | "tool_call_update") {
+        return None;
+    }
+    let id = text(update, "toolCallId")?.to_owned();
+    let known = calls.entry(id.clone()).or_default();
+    merge(known, update);
+    let running = matches!(text(update, "status"), Some("in_progress" | "completed"));
+    if known.counted || !running || known.kind == "think" {
+        return None;
+    }
+    known.counted = true;
+    Some(ask_from(&id, known))
+}
+
+/// The `outcome` to answer with: the agent's option of the wanted kind
+/// (`allow_once` before `allow_always`, `reject_once` before `reject_always`),
+/// or `cancelled` when it offers none.
+pub(super) fn outcome(params: &Value, allow: bool) -> Value {
+    let options = params
+        .get("options")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let wanted: [&str; 2] = if allow {
+        ["allow_once", "allow_always"]
+    } else {
+        ["reject_once", "reject_always"]
+    };
+    let pick = wanted.iter().find_map(|w| {
+        options
+            .iter()
+            .find(|o| text(o, "kind") == Some(w))
+            .and_then(|o| text(o, "optionId"))
+    });
+    match pick {
+        Some(id) => json!({ "outcome": "selected", "optionId": id }),
+        None => json!({ "outcome": "cancelled" }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{Calls, acted, ask_of, outcome};
+
+    fn options() -> serde_json::Value {
+        json!([
+            { "optionId": "a", "name": "Always", "kind": "allow_always" },
+            { "optionId": "o", "name": "Once", "kind": "allow_once" },
+            { "optionId": "n", "name": "No", "kind": "reject_once" },
+        ])
+    }
+
+    #[test]
+    fn options_are_picked_by_kind() {
+        let p = json!({ "options": options() });
+        assert_eq!(outcome(&p, true)["optionId"], "o");
+        assert_eq!(outcome(&p, false)["optionId"], "n");
+        let only_always = json!({ "options": [{ "optionId": "a", "kind": "allow_always" }] });
+        assert_eq!(outcome(&only_always, true)["optionId"], "a");
+        assert_eq!(outcome(&only_always, false)["outcome"], "cancelled");
+        assert_eq!(outcome(&json!({}), true)["outcome"], "cancelled");
+    }
+
+    #[test]
+    fn a_command_asks_as_the_shell_tool() {
+        let mut calls = Calls::new();
+        let p = json!({ "toolCall": { "toolCallId": "t1", "kind": "execute", "title": "Run ls",
+            "rawInput": { "command": ["ls", "-la"] } }, "options": options() });
+        let ask = ask_of(&p, &mut calls);
+        assert_eq!(
+            (ask.tool.as_str(), ask.args["command"].as_str()),
+            ("shell", Some("ls -la"))
+        );
+        let p = json!({ "toolCall": { "toolCallId": "t2", "kind": "edit",
+            "locations": [{ "path": "/tmp/x" }] } });
+        assert_eq!(ask_of(&p, &mut calls).tool, "edit_file");
+        let p = json!({ "toolCall": { "toolCallId": "t3", "kind": "read" } });
+        assert_eq!(ask_of(&p, &mut calls).tool, "acp_read");
+    }
+
+    #[test]
+    fn an_action_counts_once_and_not_after_a_question() {
+        let mut calls = Calls::new();
+        let update = |status: &str| {
+            json!({ "sessionUpdate": "tool_call_update",
+            "toolCallId": "t1", "status": status, "kind": "read", "title": "Read" })
+        };
+        assert!(acted(&update("pending"), &mut calls).is_none());
+        assert!(acted(&update("in_progress"), &mut calls).is_some());
+        assert!(acted(&update("completed"), &mut calls).is_none());
+        let asked = json!({ "toolCall": { "toolCallId": "t9" } });
+        ask_of(&asked, &mut calls);
+        let again = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t9",
+            "status": "in_progress" });
+        assert!(acted(&again, &mut calls).is_none());
+    }
+}

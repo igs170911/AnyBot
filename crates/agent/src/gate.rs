@@ -8,6 +8,7 @@
 
 mod ask;
 mod draft;
+mod dry;
 pub(crate) mod extract;
 mod glob;
 mod judge;
@@ -404,6 +405,10 @@ impl PermissionGate {
 impl Gate for PermissionGate {
     fn check<'a>(&'a self, call: &'a GateCall) -> BoxFuture<'a, Verdict> {
         Box::pin(self.decide(call))
+    }
+
+    fn would_allow<'a>(&'a self, call: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(self.allows_at_once(call))
     }
 
     fn hides(&self, bot_id: i64, tool: &str) -> bool {

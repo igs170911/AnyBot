@@ -137,6 +137,7 @@ impl Agent {
             thinking: Thinking::Fast,
             max_tokens: Some(TITLE_MAX_TOKENS),
             session: None,
+            host: None,
         };
         let mut rx = self.inner.gateway.chat(main.provider_id, req).await.ok()?;
         let mut text = String::new();

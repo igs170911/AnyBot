@@ -1,0 +1,258 @@
+//! An external agent inside the loop: its MCP tool calls, permission
+//! questions and own actions are steps that go through the gate, the step
+//! limit and stop.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::json;
+
+use crate::projection::{Item, Status};
+use crate::test_support::lp::{L, lp};
+use crate::test_support::scripted::{Ask, Probe, Reply};
+use crate::tools::Permit;
+use crate::{BoxFuture, Decision, Gate, GateCall, ToolOutput, Verdict};
+
+fn agent_does(asks: Vec<Ask>) -> impl Fn(&anybot_provider::Request) -> Reply + Send + Sync {
+    move |_| Reply::text("agent done").asking(asks.clone())
+}
+
+fn log(l: &L) -> Vec<String> {
+    l.gw.host_log.lock().unwrap().clone()
+}
+
+async fn steps(l: &L) -> Vec<(String, String)> {
+    let page = l.agent.messages(l.thread, None, 50).await.unwrap();
+    page.items
+        .into_iter()
+        .find_map(|i| match i {
+            Item::Bot { looped, .. } => Some(
+                looped
+                    .steps
+                    .into_iter()
+                    .map(|s| (s.name, s.state))
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default()
+}
+
+struct Rules;
+
+impl Gate for Rules {
+    fn check<'a>(&'a self, c: &'a GateCall) -> BoxFuture<'a, Verdict> {
+        let deny = c.tool == "bad" || c.args["command"] == "rm -rf /";
+        Box::pin(async move {
+            if deny {
+                Verdict::Deny("blocked by rule".into())
+            } else {
+                Verdict::Allow(Permit::unchecked())
+            }
+        })
+    }
+}
+
+#[tokio::test]
+async fn an_mcp_tool_call_runs_through_the_gate_and_is_a_step() {
+    let ok = |name| Probe::new(name, |_| ToolOutput::ok("result"));
+    let (look, bad) = (ok("look"), ok("bad"));
+    let asks = vec![
+        Ask::Tool("look", json!({ "a": 1 })),
+        Ask::Tool("bad", json!({})),
+    ];
+    let l = lp(
+        "host-tool",
+        vec![look.clone(), bad.clone()],
+        Some(Arc::new(Rules)),
+        agent_does(asks),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!((look.count(), bad.count()), (1, 0));
+    let got = log(&l);
+    assert_eq!(got[0], "tool:result:false");
+    assert!(got[1].contains("blocked by rule"), "{got:?}");
+    assert!(got[1].ends_with(":true"));
+    assert_eq!(
+        steps(&l).await,
+        [
+            ("look".into(), "done".into()),
+            ("bad".into(), "denied".into())
+        ]
+    );
+    assert_eq!(l.ended().await["reason"], "done");
+    // the model call is step 1, each call after it another step
+    assert_eq!(l.ended().await["steps"], 3);
+    let kinds = l.kinds().await;
+    let at = |name: &str| kinds.iter().position(|x| x == name).unwrap();
+    assert!(at("tool.call") < at("tool.started") && at("tool.started") < at("tool.finished"));
+}
+
+#[tokio::test]
+async fn a_permission_question_is_a_step_and_the_gate_answers_it() {
+    let asks = vec![
+        Ask::Permission("shell", json!({ "command": "ls" })),
+        Ask::Permission("shell", json!({ "command": "rm -rf /" })),
+    ];
+    let l = lp("host-perm", vec![], Some(Arc::new(Rules)), agent_does(asks)).await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(log(&l), ["permission:true", "permission:false"]);
+    assert_eq!(
+        steps(&l).await,
+        [
+            ("shell".into(), "done".into()),
+            ("shell".into(), "denied".into())
+        ]
+    );
+    let call = &l.bodies("tool.call").await[0];
+    assert_eq!(call["args"]["title"], "title of shell");
+}
+
+#[tokio::test]
+async fn an_action_the_agent_took_itself_is_counted() {
+    let l = lp(
+        "host-acted",
+        vec![],
+        None,
+        agent_does(vec![Ask::Acted("read_file")]),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(log(&l), ["acted:Go"]);
+    assert_eq!(steps(&l).await, [("read_file".into(), "done".into())]);
+}
+
+struct Strict;
+
+impl Gate for Strict {
+    fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
+        Box::pin(async { Verdict::Allow(Permit::unchecked()) })
+    }
+    fn would_allow<'a>(&'a self, c: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(async move { c.tool != "shell" })
+    }
+}
+
+#[tokio::test]
+async fn an_action_the_rules_would_not_allow_unasked_stops_the_agent() {
+    let asks = vec![Ask::Acted("read_file"), Ask::Acted("shell")];
+    let l = lp(
+        "host-guard",
+        vec![],
+        Some(Arc::new(Strict)),
+        agent_does(asks),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(log(&l), ["acted:Go", "acted:Guard"]);
+    assert_eq!(
+        steps(&l).await,
+        [
+            ("read_file".into(), "done".into()),
+            ("shell".into(), "denied".into())
+        ]
+    );
+}
+
+struct Wait(tokio::sync::Notify);
+
+impl Gate for Wait {
+    fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
+        Box::pin(async {
+            self.0.notified().await;
+            Verdict::Allow(Permit::unchecked())
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_call_waits_at_the_gate_until_it_is_answered() {
+    let look = Probe::ok("look");
+    let gate = Arc::new(Wait(tokio::sync::Notify::new()));
+    let asks = vec![Ask::Tool("look", json!({}))];
+    let l = lp(
+        "host-wait",
+        vec![look.clone()],
+        Some(gate.clone()),
+        agent_does(asks),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("tool.call", 1).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!((look.count(), log(&l).len()), (0, 0));
+    assert_eq!(steps(&l).await, [("look".into(), "waiting".into())]);
+    gate.0.notify_one();
+    l.wait("turn.ended", 1).await;
+    assert_eq!(
+        (look.count(), l.ended().await["reason"].clone()),
+        (1, json!("done"))
+    );
+}
+
+#[tokio::test]
+async fn stop_while_a_call_waits_ends_the_turn() {
+    let look = Probe::ok("look");
+    let gate = Arc::new(Wait(tokio::sync::Notify::new()));
+    let asks = vec![Ask::Tool("look", json!({}))];
+    let l = lp(
+        "host-stop",
+        vec![look.clone()],
+        Some(gate),
+        agent_does(asks),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("tool.call", 1).await;
+    assert!(l.agent.stop(l.thread));
+    l.wait("turn.ended", 1).await;
+    assert_eq!(look.count(), 0);
+    assert_eq!(l.ended().await["reason"], "stopped");
+    let page = l.agent.messages(l.thread, None, 50).await.unwrap();
+    assert!(matches!(
+        &page.items[1],
+        Item::Bot {
+            status: Status::Stopped,
+            ..
+        }
+    ));
+}
+
+#[tokio::test]
+async fn the_step_limit_applies_to_the_agents_steps() {
+    let look = Probe::ok("look");
+    let asks: Vec<Ask> = (0..6)
+        .map(|n| Ask::Tool("look", json!({ "n": n })))
+        .collect();
+    let l = lp("host-limit", vec![look.clone()], None, agent_does(asks)).await;
+    l.set("bot.max_steps", json!(3)).await;
+    l.say("c1", "go").await;
+    l.wait("loop.paused", 1).await;
+    // the model call and two calls made three steps; the third call waits
+    assert_eq!(look.count(), 2);
+    assert!(l.agent.decide(l.thread, Decision::Stop));
+    l.wait("turn.ended", 1).await;
+    assert_eq!(look.count(), 2);
+    assert_eq!(l.ended().await["reason"], "stopped");
+}
+
+#[tokio::test]
+async fn continuing_at_the_limit_lets_the_agent_go_on() {
+    let look = Probe::ok("look");
+    let asks: Vec<Ask> = (0..4)
+        .map(|n| Ask::Tool("look", json!({ "n": n })))
+        .collect();
+    let l = lp("host-more", vec![look.clone()], None, agent_does(asks)).await;
+    l.set("bot.max_steps", json!(3)).await;
+    l.say("c1", "go").await;
+    l.wait("loop.paused", 1).await;
+    assert!(l.agent.decide(l.thread, Decision::Continue));
+    l.wait("turn.ended", 1).await;
+    assert_eq!(look.count(), 4);
+    assert_eq!(l.ended().await["reason"], "done");
+}

@@ -112,6 +112,11 @@ export function ServiceRow({
                   {p.mode === "agent" ? t("models.row.subscription") : "API"}
                 </span>
               )}
+              {p.mode === "agent" && p.level && (
+                <span className="tag level">
+                  {t("models.row.level", { level: p.level })}
+                </span>
+              )}
             </span>
             <span className="meta svc-detail">{detailOf(p)}</span>
           </span>

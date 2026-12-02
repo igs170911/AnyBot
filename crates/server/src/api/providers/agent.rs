@@ -42,6 +42,16 @@ fn answer(state: &str, agent: Option<&str>, message: &str) -> Value {
     json!({ "state": state, "level": "C", "agent": agent, "message": message })
 }
 
+/// What a working agent is recorded with in `test_message`, which a working
+/// agent otherwise leaves empty: its level.
+const LEVEL_MARK: &str = "level:";
+
+/// The level recorded by the last test of `p`, if it worked.
+pub(super) fn level_of(p: &Provider) -> Option<&str> {
+    let mark = p.test_message.as_deref()?.strip_prefix(LEVEL_MARK)?;
+    (p.test_state.as_deref() == Some("ok")).then_some(mark)
+}
+
 /// Test button: start the agent, open a session and ask it to say ok. The
 /// answer is `{state, level, agent, message}` where state is `missing`,
 /// `login`, `ok` or `error`; the result is remembered with the services.
@@ -55,11 +65,12 @@ pub(super) async fn test(state: &AppState, p: &Provider) -> Result<Json<Value>, 
         Ok(Ok(probe)) => {
             let mut models = vec![anybot_provider::DEFAULT_MODEL.to_owned()];
             models.extend(probe.models.into_iter().filter(|m| m != "default"));
-            let out = answer(
+            let mut out = answer(
                 "ok",
                 Some(&probe.agent),
                 &anybot_core::coded("agent_test_ok", &[]),
             );
+            out["level"] = json!(probe.level.letter());
             (out, Some(models))
         }
         Ok(Err(f)) => (failed(&acp, f), None),
@@ -73,8 +84,13 @@ pub(super) async fn test(state: &AppState, p: &Provider) -> Result<Json<Value>, 
         ),
     };
     let verdict = out["state"].as_str().unwrap_or("error");
-    let message = out["message"].as_str().filter(|_| verdict != "ok");
-    if let Some(m) = message {
+    let level = format!("{LEVEL_MARK}{}", out["level"].as_str().unwrap_or("C"));
+    let message = if verdict == "ok" {
+        Some(level.as_str())
+    } else {
+        out["message"].as_str()
+    };
+    if let (Some(m), true) = (message, verdict != "ok") {
         // The message carries the end of the agent's stderr when it died.
         eprintln!(
             "agent test failed: {}: {}",

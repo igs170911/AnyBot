@@ -3,10 +3,13 @@
 
 use std::time::Instant;
 
-use anybot_provider::{Event, Message, ProviderError, Request, Tool, Usage, scrub};
+use anybot_provider::{
+    Event, HostCall, HostLink, Message, ProviderError, Request, Tool, Usage, scrub,
+};
 use anybot_store::{BotModel, NewEvent};
 use serde_json::json;
 
+use super::host::Hosted;
 use super::{Call, Turn, model_ref, ms, switch_reason, thinking_of};
 use crate::error::Result;
 use crate::prompt::{rejects_images, without_images};
@@ -19,6 +22,14 @@ enum Ended {
     Done,
     Stopped,
     Failed(ProviderError),
+}
+
+/// What a call to an external agent waits for.
+enum Next {
+    /// The agent asks something of AnyBot.
+    Host(HostCall),
+    /// The stream gave an event, or ended.
+    Event(Option<Event>),
 }
 
 /// How a step's model call ended.
@@ -133,6 +144,7 @@ impl Turn<'_> {
         } else {
             self.messages.clone()
         };
+        let (link, mut host_rx) = HostLink::new();
         let req = Request {
             model: m.model.clone(),
             messages,
@@ -140,6 +152,7 @@ impl Turn<'_> {
             thinking: thinking_of(&m.thinking),
             max_tokens: None,
             session: Some(self.session_key()),
+            host: Some(link),
         };
         let gateway = self.agent.inner.gateway.clone();
         let started = tokio::select! {
@@ -151,14 +164,30 @@ impl Turn<'_> {
             Ok(rx) => rx,
             Err(e) => return Ok(Ended::Failed(e)),
         };
+        let mut stop = self.stop.clone();
+        let mut host_open = true;
         loop {
-            let first = tokio::select! {
+            let next = tokio::select! {
                 biased;
-                _ = self.stop.wait_for(|v| *v) => return Ok(Ended::Stopped),
-                e = rx.recv() => e,
+                _ = stop.wait_for(|v| *v) => return Ok(Ended::Stopped),
+                call = host_rx.recv(), if host_open => match call {
+                    Some(call) => Next::Host(call),
+                    None => {
+                        host_open = false;
+                        continue;
+                    }
+                },
+                e = rx.recv() => Next::Event(e),
             };
-            let Some(first) = first else {
-                return Ok(Ended::Done);
+            let first = match next {
+                Next::Event(Some(first)) => first,
+                Next::Event(None) => return Ok(Ended::Done),
+                Next::Host(call) => {
+                    if let Some(end) = self.serve_host_call(call, &mut rx, m.provider_id).await? {
+                        return Ok(end);
+                    }
+                    continue;
+                }
             };
             let mut batch = vec![first];
             while batch.len() < BATCH
@@ -170,6 +199,28 @@ impl Turn<'_> {
                 return Ok(end);
             }
         }
+    }
+
+    /// Serve one thing the agent asked for. Returns how the call ended, if
+    /// it ended it.
+    async fn serve_host_call(
+        &mut self,
+        call: HostCall,
+        rx: &mut tokio::sync::mpsc::Receiver<Event>,
+        provider_id: i64,
+    ) -> Result<Option<Ended>> {
+        // what the agent said before asking comes first
+        let mut said = Vec::new();
+        while let Ok(ev) = rx.try_recv() {
+            said.push(ev);
+        }
+        if let Some(end) = self.handle(said, provider_id).await? {
+            return Ok(Some(end));
+        }
+        Ok(match self.serve_host(call).await? {
+            Hosted::Go => None,
+            Hosted::Over => Some(Ended::Stopped),
+        })
     }
 
     /// Write a batch of events; joins neighbouring text pieces into one

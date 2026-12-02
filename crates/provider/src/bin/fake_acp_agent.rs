@@ -16,6 +16,9 @@
 //! `sessionCapabilities.resume`), `slowfirst` (the prompt `hi` behaves like
 //! `slowcancel`; any other prompt is answered like `echo`).
 
+#[path = "fake_acp_agent/b.rs"]
+mod b;
+
 use std::io::{BufRead, Write};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -83,6 +86,12 @@ struct Agent {
     model: String,
     /// `session/new` asked for raw SDK messages.
     raw: bool,
+    /// The MCP server `session/new` gave: port and bearer token.
+    mcp: Option<(u16, String)>,
+    /// `authenticate` was called.
+    authed: bool,
+    /// The session mode, as `session/set_mode` left it.
+    mode: String,
 }
 
 impl Agent {
@@ -102,6 +111,9 @@ impl Agent {
         if self.has("resume") {
             caps["sessionCapabilities"] = json!({ "resume": {} });
         }
+        if self.has("mcp") || self.has("permopts") {
+            caps["mcpCapabilities"] = json!({ "http": true, "sse": false });
+        }
         caps
     }
 
@@ -114,18 +126,22 @@ impl Agent {
                 "error": { "code": -32602, "message": message } }));
             return;
         }
-        if self.has("login") {
+        if self.has("login") || ((self.has("oauth") || self.has("oauthfail")) && !self.authed) {
             send(&json!({ "jsonrpc": "2.0", "id": id,
                 "error": { "code": -32000, "message": "Authentication required" } }));
             return;
         }
         self.sessions += 1;
+        self.mcp = b::mcp_server(params);
         self.raw = params
             .pointer("/_meta/claudeCode/emitRawSDKMessages")
             .and_then(Value::as_bool)
             .unwrap_or(false);
         let mut result =
             json!({ "sessionId": format!("s{}-{}", std::process::id(), self.sessions) });
+        if self.has("codexlike") {
+            result["modes"] = b::modes();
+        }
         if self.has("models") {
             result["models"] = json!({
                 "currentModelId": "m-a",
@@ -328,6 +344,7 @@ impl Agent {
         } else if self.has("tool") {
             self.act_without_asking(id, session);
             return;
+        } else if self.level_b_turn(session, text) {
         } else if self.has("permission") {
             self.ask_things(session);
         } else if self.has("slow") || self.has("slowcancel") {
@@ -371,10 +388,15 @@ impl Agent {
                     "protocolVersion": 1,
                     "agentCapabilities": self.capabilities(),
                     "agentInfo": { "name": "fake-acp", "title": "Fake Agent", "version": "1.0" },
-                    "authMethods": [],
+                    "authMethods": self.auth_methods(),
                 }),
             ),
             Some("session/new") => self.new_session(&id, &params),
+            Some("authenticate") => self.authenticate(&id),
+            Some("session/set_mode") => {
+                self.mode = params["modeId"].as_str().unwrap_or_default().to_owned();
+                reply(&id, json!({}));
+            }
             Some("session/load") if self.has("load") => {
                 let session = params.get("sessionId").and_then(Value::as_str);
                 chunk(
@@ -413,6 +435,9 @@ fn main() {
         sessions: 0,
         model: "m-a".into(),
         raw: false,
+        mcp: None,
+        authed: false,
+        mode: "agent".into(),
     };
     while let Ok(msg) = agent.lines.recv() {
         agent.handle(&msg);
