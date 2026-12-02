@@ -99,11 +99,11 @@
 }
 
 .md .markdown-alert-tip {
-  --kind: var(--ok);
+  --kind: var(--amber);
 }
 
 .md .markdown-alert-warning {
-  --kind: var(--amber);
+  --kind: var(--acc);
 }
 
 .md .markdown-alert-important {
@@ -160,7 +160,7 @@
   margin: 0;
 }
 
-.md section.footnotes a[data-footnote-backref] {
+.md section.footnotes a {
   color: var(--acc);
   text-decoration: none;
 }

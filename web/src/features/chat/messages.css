@@ -40,14 +40,27 @@
   background: color-mix(in srgb, var(--raise) 55%, transparent);
 }
 
-.hov {
+.msg-row:not(.user) {
   position: relative;
-  flex: none;
+}
+
+/* beside the first line, over the right end of the answer; the words keep clear of it */
+.hov {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-top: 8px;
+  padding: 0 0 0 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--raise) 55%, var(--paper, var(--card)));
   opacity: 0;
+}
+
+.reply .text .md > :is(p, h1, h2, h3, h4, ul, ol) {
+  padding-right: 150px;
 }
 
 .msg-row:hover .hov,
@@ -94,9 +107,14 @@
   }
 
   .hov {
+    position: static;
     flex-basis: 100%;
-    margin-top: 0;
+    background: none;
     opacity: 1;
+  }
+
+  .reply .text .md > :is(p, h1, h2, h3, h4, ul, ol) {
+    padding-right: 0;
   }
 }
 

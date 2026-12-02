@@ -33,6 +33,21 @@ export function hasOpenFence(text: string): boolean {
   return marker !== "";
 }
 
+const ALERT_TITLES: Record<string, string> = {
+  NOTE: "說明",
+  TIP: "小提醒",
+  IMPORTANT: "重要",
+  WARNING: "注意",
+  CAUTION: "小心",
+};
+
+/** The callout title in Chinese (the plugin writes NOTE, TIP, ...). */
+function alertTitle(children: ReactNode): ReactNode {
+  return Array.isArray(children)
+    ? children.map((c) => (typeof c === "string" ? (ALERT_TITLES[c] ?? c) : c))
+    : children;
+}
+
 function textOf(node: unknown): string {
   const n = node as { type: string; value?: string; children?: unknown[] };
   if (n.type === "text") return n.value ?? "";
@@ -44,6 +59,11 @@ function makeComponents(live: boolean, total: number): Components {
     a: ({ href, children }) => <SafeLink href={href}>{children}</SafeLink>,
     table: ({ children }) => <Table>{children}</Table>,
     th: ({ children }) => <Th>{children}</Th>,
+    p: ({ className, children }) => (
+      <p className={className}>
+        {className === "markdown-alert-title" ? alertTitle(children) : children}
+      </p>
+    ),
     img: ({ src, alt }) => (
       <Image src={typeof src === "string" ? src : undefined} alt={alt} />
     ),
