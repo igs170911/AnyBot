@@ -8,6 +8,7 @@ mod https;
 mod providers;
 mod push;
 mod search;
+mod secrets;
 mod settings;
 mod setup;
 mod threads;
@@ -37,5 +38,6 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(try_it::routes())
         .merge(threads::routes())
         .merge(search::routes())
+        .merge(secrets::routes())
         .layer(axum::middleware::from_fn_with_state(state, auth::guard))
 }
