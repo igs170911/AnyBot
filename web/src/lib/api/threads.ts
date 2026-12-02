@@ -17,10 +17,18 @@ export type SearchHit = {
   snippet: string;
 };
 
+/** The whole prompt one step sent to the model: messages made of parts. */
+export type StepPrompt = {
+  step: number;
+  messages: { role: string; parts: Record<string, unknown>[] }[];
+};
+
 export const threadsApi = {
   threadById: (id: number) => request<ChatThread>("GET", `/threads/${id}`),
   thread: (botId: number) =>
     request<ChatThread>("GET", `/bots/${botId}/thread`),
+  stepPrompt: (threadId: number, seq: number) =>
+    request<StepPrompt>("GET", `/threads/${threadId}/steps/${seq}/prompt`),
   messages: (threadId: number, before?: number) =>
     request<MessagesPage>(
       "GET",

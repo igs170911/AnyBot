@@ -63,3 +63,13 @@
   color: var(--sub);
   font-size: var(--fs-caption);
 }
+
+.step-prompt {
+  margin-left: var(--s4);
+  font-size: var(--fs-caption);
+  color: var(--sub);
+}
+.step-prompt .step-result {
+  margin-left: 0;
+  color: var(--ink);
+}

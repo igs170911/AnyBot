@@ -12,7 +12,13 @@ import "./loop.css";
  * The steps of a turn, one line per tool: its state, name and arguments.
  * Hovering a line shows the result; a click opens it under the line.
  */
-export function Steps({ steps }: { steps: StepLine[] }) {
+export function Steps({
+  steps,
+  threadId,
+}: {
+  steps: StepLine[];
+  threadId?: number | null;
+}) {
   useT();
   const [open, setOpen] = useState<string | null>(null);
   return (
@@ -38,7 +44,7 @@ export function Steps({ steps }: { steps: StepLine[] }) {
             ) : null}
             <span className="step-args">{argLine(s.args)}</span>
           </button>
-          {open === s.id ? <StepResult step={s} /> : null}
+          {open === s.id ? <StepResult step={s} threadId={threadId} /> : null}
         </li>
       ))}
     </ul>

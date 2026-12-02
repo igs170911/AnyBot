@@ -43,7 +43,11 @@ test("steps are folded until 顯示步驟 and show one line per tool", async ({
   await expect(line.getByText("完成")).toBeVisible();
   await expect(line).toHaveAttribute("title", /UTC/);
   await line.click();
-  await expect(page.locator(".step-result")).toContainText("UTC");
+  await expect(page.locator(".step-result").first()).toContainText("UTC");
+  // the whole prompt of the step sits under its result (FR-loop-3)
+  await expect(page.locator(".step-prompt .step-result")).toContainText(
+    "現在幾點",
+  );
   await page.screenshot({ path: `${SCREENS}/loop-steps-open.png` });
   // the model saw the tool and then its result
   expect(svc.seen[0]?.tools).toContain("now");
@@ -61,6 +65,10 @@ test("steps on a phone", async ({ page, context }) => {
   await expect(page.locator(".reply .text").last()).toContainText("下午");
   await openSteps(page);
   await expect(page.locator(".step-line")).toHaveCount(1);
+  await page.locator(".step-line").click();
+  await expect(page.locator(".step-prompt .step-result")).toContainText(
+    "現在幾點",
+  );
   await page.screenshot({ path: `${SCREENS}/loop-steps-phone.png` });
   await svc.stop();
 });

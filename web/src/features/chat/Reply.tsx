@@ -36,6 +36,8 @@ export function Reply(props: {
   latest?: boolean;
   /** Answers to the cards; absent in read-only history. */
   ops?: Pick<MessageOps, "onDecide" | "onResume">;
+  /** The thread, so an opened step can show its prompt. */
+  threadId?: number | null;
   /** The chat's Bot, named on its approval card. */
   botName?: string;
 }) {
@@ -69,7 +71,7 @@ export function Reply(props: {
         </button>
       ) : null}
       {props.steps && shown.steps?.length ? (
-        <Steps steps={shown.steps} />
+        <Steps steps={shown.steps} threadId={props.threadId} />
       ) : null}
       {shown.text ? (
         <div className="text">

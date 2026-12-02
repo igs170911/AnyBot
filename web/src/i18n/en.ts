@@ -74,6 +74,9 @@ export const en: Messages = {
     added: "{n} added",
     removed: "{n} removed",
     cut: "The diff is long; the rest is left out",
+    prompt: "Prompt sent to the model",
+    promptLoading: "Loading the prompt…",
+    promptGone: "The prompt of this step is not available",
   },
   files: {
     workDir: "Work folder",

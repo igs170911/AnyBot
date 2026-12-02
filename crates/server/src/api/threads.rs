@@ -4,6 +4,7 @@ mod control;
 #[cfg(test)]
 mod control_tests;
 mod manage;
+mod prompt;
 #[cfg(test)]
 mod tests;
 
@@ -31,6 +32,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .merge(control::routes())
         .merge(manage::routes())
+        .merge(prompt::routes())
         .route("/bots/{id}/thread", get(open))
         .route("/threads/{id}/messages", get(messages).post(send))
         .route("/threads/{id}/draft", get(get_draft).put(put_draft))

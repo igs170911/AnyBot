@@ -84,6 +84,7 @@ export function BotRow(props: {
         fallback={can ? ops.onFallback : undefined}
         errors={ops?.errors}
         steps={stepsOpen}
+        threadId={ops?.threadId}
         onSteps={() => setStepsOpen(!stepsOpen)}
         latest={last}
         ops={ops && last ? ops : undefined}

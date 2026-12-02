@@ -170,6 +170,7 @@ export function ChatView({
     errors,
     onDecide: (d: Decision) => void chat.decide(d),
     onResume: () => void chat.resume(),
+    threadId: chat.threadId,
   };
   const step = runningStep(state.items);
   const summaries = state.items.filter((i) => i.kind === "summary").length;

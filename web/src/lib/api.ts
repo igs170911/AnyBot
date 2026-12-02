@@ -42,7 +42,7 @@ export type {
   ServerEvent,
   Storage,
 } from "./api/system";
-export type { SearchHit } from "./api/threads";
+export type { SearchHit, StepPrompt } from "./api/threads";
 export type {
   AttachmentInfo,
   BotItem,

@@ -75,6 +75,9 @@ export const zhTW = {
     added: "新增 {n} 行",
     removed: "刪掉 {n} 行",
     cut: "差異太長，後面省略了",
+    prompt: "送給模型的提示詞",
+    promptLoading: "讀取提示詞中…",
+    promptGone: "這一步的提示詞已經不在了",
   },
   files: {
     workDir: "工作資料夾",
