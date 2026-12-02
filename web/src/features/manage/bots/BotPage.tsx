@@ -159,7 +159,7 @@ export function BotPage({ who }: { who: string }) {
         />
       )}
       {bot && bot.kind !== "group" && (
-        <ModelCard key={rev} id={bot.id} initial={bot.models} />
+        <ModelCard id={bot.id} initial={bot.models} />
       )}
       {(isDefault || (bot && bot.kind !== "group")) && (
         <Cards key={rev} who={who} isDefault={isDefault} />

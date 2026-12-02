@@ -6,6 +6,7 @@ import { FilesCard } from "./FilesCard";
 import { HttpsCard } from "./HttpsCard";
 import { LanguageCard } from "./LanguageCard";
 import { SandboxCard } from "./SandboxCard";
+import { StorageCard } from "./StorageCard";
 import { ThemeCard } from "./ThemeCard";
 
 export function SystemPage() {
@@ -18,6 +19,7 @@ export function SystemPage() {
         <LanguageCard />
         <HttpsCard />
         <SandboxCard />
+        <StorageCard />
         <FilesCard />
       </Fragment>
       <Diagnostics />

@@ -15,6 +15,7 @@ mod search;
 mod secrets;
 mod settings;
 mod setup;
+mod storage;
 mod tasks;
 mod threads;
 mod try_it;
@@ -47,6 +48,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(providers::routes())
         .merge(push::routes())
         .merge(setup::routes())
+        .merge(storage::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
         .merge(search::routes())

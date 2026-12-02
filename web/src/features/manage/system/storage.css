@@ -1,0 +1,23 @@
+.storage-path {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.storage-path code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-caption);
+}
+
+.storage-parts {
+  list-style: none;
+}
+
+.storage-parts li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  border-top: 1px solid var(--line);
+}

@@ -1,4 +1,18 @@
 export const system = {
+  storage: {
+    title: "資料放在哪",
+    path: "資料夾",
+    copy: "複製路徑",
+    copied: "已複製路徑",
+    total: "全部 {size}",
+    loadFailed: "讀不到資料夾的大小",
+    database: "資料庫",
+    files: "檔案",
+    outputs: "工具輸出",
+    backups: "備份",
+    temp: "暫存（編輯前的備份）",
+    other: "其他（金鑰、外接 Agent）",
+  },
   theme: {
     appearance: "外觀",
     theme: "主題",

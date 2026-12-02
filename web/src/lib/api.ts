@@ -40,6 +40,7 @@ export type {
   HttpsStatus,
   SandboxStatus,
   ServerEvent,
+  Storage,
 } from "./api/system";
 export type { SearchHit } from "./api/threads";
 export type {

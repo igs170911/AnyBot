@@ -1,6 +1,20 @@
 import type { Messages } from "../zh-TW";
 
 export const system: Messages["system"] = {
+  storage: {
+    title: "Where your data lives",
+    path: "Folder",
+    copy: "Copy path",
+    copied: "Path copied",
+    total: "{size} in all",
+    loadFailed: "Can't read the folder sizes",
+    database: "Database",
+    files: "Files",
+    outputs: "Tool output",
+    backups: "Backups",
+    temp: "Temporary (backups before edits)",
+    other: "Other (keys, external agents)",
+  },
   theme: {
     appearance: "Appearance",
     theme: "Theme",
