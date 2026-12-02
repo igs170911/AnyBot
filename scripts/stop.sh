@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Stop every anybot this repo started (make run, make e2e, a stray debug run).
-# Finds them by the executable path under this repo's target/, never by name,
-# so the old AnyBot and anything in Docker are left alone. `-n` only lists.
+# Stop the anybot this checkout started with `make run` (or a stray debug run).
+# Finds them by the executable path under this checkout's target/, never by
+# name, so the old AnyBot and anything in Docker are left alone. Left running:
+# test servers (their data dir is e2e-data, or a test's own data dir) and the
+# worktrees under target/wt/ (other lanes' builds and tests). `all` stops those
+# test servers too; `-n` only lists.
 set -u
 cd "$(dirname "$0")/.."
 target=$PWD/target/
@@ -10,8 +13,13 @@ pids=()
 for exe in /proc/[0-9]*/exe; do
   path=$(readlink "$exe" 2>/dev/null) || continue
   case $path in "$target"*) ;; *) continue ;; esac
+  case $path in "$target"wt/*) continue ;; esac
   pid=${exe#/proc/}; pid=${pid%/exe}
   [ "$pid" = "$$" ] && continue
+  cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
+  if [ "${1:-}" != "all" ]; then
+    case $cmd in *e2e-data*|*/target/e2e-*|*/tmp/*) continue ;; esac
+  fi
   echo "$pid $(tr '\0' ' ' <"/proc/$pid/cmdline")"
   pids+=("$pid")
 done
