@@ -52,6 +52,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 9. 不准自己加新的關卡，也不准自己開新的頂層資料夾；覺得需要就交回監督者。
 10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 先在 `web/` 跑 `npm ci`，之後用 `npm run …` 或 `npm exec --no -- <工具>`。
 11. 複製到剪貼簿一律用 `web/src/lib/clipboard.ts` 的 `copyText()`：使用者用 `http://區網IP:7700` 打開，瀏覽器在非 https 不給 `navigator.clipboard`。同樣的限制也擋 service worker、安裝成 App、系統通知：這些功能都要在 http 時顯示「請打開 https」，不能假設一定是 https（#246～#248）。
+12. **程式裡不放顯示用的中文（i18n，#256）**：畫面上的字一律寫在 `web/src/i18n/zh-TW.ts`（英文在 `en.ts`，兩份 key 一樣，型別會檢查），程式裡用 `t("區.名")`／`useT()`。伺服器給畫面的訊息改成「代碼＋參數」由網頁翻。`node scripts/check-i18n.mjs`（在 `make check-fast` 裡）會擋：每個檔含中文的行數只能比 `scripts/i18n-allow.json` 少，新檔一律 0。搬完一個檔就跑 `--print` 更新清單。送給模型的提示詞、註解、測試不算。
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 

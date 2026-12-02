@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect } from "react";
+import { setLang } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
 import { usePresence } from "../../lib/presence";
@@ -30,6 +31,10 @@ export function Shell(props: {
     api
       .getSetting("appearance.theme")
       .then((r) => applyTheme(isThemeChoice(r.value) ? r.value : "system"))
+      .catch(() => {});
+    api
+      .getSetting("appearance.language")
+      .then((r) => setLang(String(r.value)))
       .catch(() => {});
   }, []);
   return (

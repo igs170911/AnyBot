@@ -1,0 +1,25 @@
+/**
+ * 繁體中文: the source of every string shown on screen. Keys are grouped by
+ * area; `{name}` is a parameter. Other languages (en.ts) must have the same keys.
+ */
+export const zhTW = {
+  common: {
+    save: "儲存",
+    cancel: "取消",
+    close: "關閉",
+    done: "完成",
+    gotIt: "知道了",
+  },
+  tips: {
+    replyTitle: "滑過回答就有這些",
+    replyBody: "按表情、回覆、更多（複製、重新產生…）。手機上長按。",
+    interjectTitle: "Bot 回答時也能插話",
+    interjectBody:
+      "Bot 正在回答、你又打了字，送出鍵旁會多一個小箭頭，按它選「立刻插話」。手機上長按送出鍵。",
+    step: "{n}／{total}",
+  },
+};
+
+/** The shape every language follows: same keys, every value a string. */
+type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };
+export type Messages = Shape<typeof zhTW>;

@@ -1,18 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type Key, useT } from "../../i18n";
 import { hasSeen, markSeen, nextTip, placeTip, type TipId } from "./tipState";
 import "./tips.css";
 
-const TEXT: Record<TipId, { title: string; body: string; n: number }> = {
-  reply: {
-    title: "滑過回答就有這些",
-    body: "按表情、回覆、更多（複製、重新產生…）。手機上長按。",
-    n: 1,
-  },
-  send: {
-    title: "Bot 回答時也能插話",
-    body: "Bot 正在回答、你又打了字，送出鍵旁會多一個小箭頭，按它選「立刻插話」。手機上長按送出鍵。",
-    n: 2,
-  },
+const TEXT: Record<TipId, { title: Key; body: Key; n: number }> = {
+  reply: { title: "tips.replyTitle", body: "tips.replyBody", n: 1 },
+  send: { title: "tips.interjectTitle", body: "tips.interjectBody", n: 2 },
 };
 
 const ANSWER = ".msg-row:not(.user)";
@@ -86,6 +79,7 @@ function Tip(props: {
   done: () => void;
   gone: () => void;
 }) {
+  const tr = useT();
   const { id, anchor, done, gone } = props;
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{
@@ -143,12 +137,12 @@ function Tip(props: {
         } as React.CSSProperties
       }
     >
-      <b>{t.title}</b>
-      <p>{t.body}</p>
+      <b>{tr(t.title)}</b>
+      <p>{tr(t.body)}</p>
       <div className="tip-foot">
-        <span>{t.n}／2</span>
+        <span>{tr("tips.step", { n: t.n, total: 2 })}</span>
         <button type="button" onClick={done}>
-          知道了
+          {tr("common.gotIt")}
         </button>
       </div>
     </div>

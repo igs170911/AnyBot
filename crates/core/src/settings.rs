@@ -203,6 +203,17 @@ pub static SETTINGS: &[SettingDef] = &[
         },
     },
     SettingDef {
+        key: "appearance.language",
+        label: "介面語言",
+        help: "畫面上的字用哪一種語言。Bot 要用什麼語言回答，寫在 Bot 的指示裡。",
+        group: Group::Appearance,
+        scope: Scope::Device,
+        kind: SettingKind::Choice {
+            options: &["zh-TW", "en"],
+            default: "zh-TW",
+        },
+    },
+    SettingDef {
         key: "bot.max_steps",
         label: "單次最多步數",
         help: "Bot 一次工作最多做幾步，超過就停下來。",
