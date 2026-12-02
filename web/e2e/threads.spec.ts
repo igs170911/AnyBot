@@ -222,7 +222,7 @@ test("fork_from_message", async ({ page, context }) => {
 });
 
 test("unread_dot", async ({ page, context }) => {
-  const svc = await fakeService({ pause: 2500 });
+  const svc = await fakeService({ pause: 6000 });
   try {
     await login(context);
     await makeBot(context, "串己", [svc]);
@@ -235,7 +235,7 @@ test("unread_dot", async ({ page, context }) => {
     const dot = switcher(page).getByRole("img", { name: "有新回覆" });
     await expect(dot).toHaveCount(0);
     // the other thread finishes while this one is open
-    await expect(dot).toHaveCount(1, { timeout: 10_000 });
+    await expect(dot).toHaveCount(1, { timeout: 15_000 });
     await expect(
       switcher(page).getByRole("img", { name: "進行中" }),
     ).toHaveCount(0);
