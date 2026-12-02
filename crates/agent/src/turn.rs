@@ -22,6 +22,7 @@ mod vision_tests;
 use std::sync::Arc;
 use std::time::Instant;
 
+use anybot_core::coded;
 use anybot_provider::{ErrorKind, Message, Thinking, Usage};
 use anybot_store::{BotModel, Thread};
 use serde_json::{Value, json};
@@ -151,12 +152,12 @@ fn thinking_of(s: &str) -> Thinking {
 
 /// Short reason shown when a model is given up on, if its failure allows a
 /// switch.
-fn switch_reason(kind: ErrorKind) -> Option<&'static str> {
+fn switch_reason(kind: ErrorKind) -> Option<String> {
     match kind {
-        ErrorKind::AuthInvalid => Some("金鑰不能用"),
-        ErrorKind::QuotaExceeded => Some("額度用完了"),
-        ErrorKind::Unreachable => Some("連不上服務"),
-        ErrorKind::Temporary => Some("服務暫時沒空"),
+        ErrorKind::AuthInvalid => Some(coded("reason_auth_invalid", &[])),
+        ErrorKind::QuotaExceeded => Some(coded("reason_quota_exceeded", &[])),
+        ErrorKind::Unreachable => Some(coded("reason_unreachable", &[])),
+        ErrorKind::Temporary => Some(coded("reason_temporary", &[])),
         _ => None,
     }
 }
@@ -175,10 +176,7 @@ fn environment() -> String {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
     let text = crate::tools::utc_text(secs);
-    format!(
-        "【環境】今天的日期是 {}（UTC）。",
-        text.get(..10).unwrap_or(&text)
-    )
+    crate::words::environment(text.get(..10).unwrap_or(&text))
 }
 
 /// Run one turn of the thread to its end. In a group chat `voice` says which
@@ -375,11 +373,8 @@ impl Turn<'_> {
             model,
             ..first.clone()
         };
-        let text = format!(
-            "改用 {} 回答（上一個是 {}）",
-            self.label(first).await,
-            self.label(&was).await
-        );
+        let (to, from) = (self.label(first).await, self.label(&was).await);
+        let text = coded("note_model_switched", &[("to", &to), ("from", &from)]);
         self.emit("turn.note", json!({ "text": text })).await?;
         Ok(true)
     }

@@ -1,5 +1,6 @@
 import { getLang, t } from "../i18n";
 import type { PlanRow } from "./api";
+import { codedText } from "./codedText";
 
 const weekday = (d: Date) =>
   new Intl.DateTimeFormat(getLang(), { weekday: "short" }).format(d);
@@ -22,5 +23,5 @@ export function resetText(ms: number, now: Date = new Date()): string {
 /** When a row resets, in words: the exact time if known, else the agent's. */
 export function rowReset(r: PlanRow, now: Date = new Date()): string {
   if (r.resets_at_ms !== null) return resetText(r.resets_at_ms, now);
-  return r.reset_text ?? "";
+  return codedText(r.reset_text);
 }

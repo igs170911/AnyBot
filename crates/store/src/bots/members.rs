@@ -9,7 +9,8 @@ use crate::error::{Error, Result};
 use crate::settings::now_ms;
 
 /// Name given to a new group chat.
-const DEFAULT_NAME: &str = "群組聊天";
+const DEFAULT_NAME_KEY: &str = "default.group_name";
+const NUMBERED_NAME_KEY: &str = "default.group_name_n";
 
 /// A group's members must be live Bots (not groups, not deleted), listed once.
 fn check_members(conn: &Connection, members: &[i64]) -> Result<()> {
@@ -24,12 +25,17 @@ fn check_members(conn: &Connection, members: &[i64]) -> Result<()> {
 
 /// `群組聊天`, or `群組聊天（2）`, … the first one not taken.
 fn free_name(conn: &Connection) -> Result<String> {
-    if !name_taken(conn, DEFAULT_NAME, 0)? {
-        return Ok(DEFAULT_NAME.to_owned());
+    let first = anybot_core::text(anybot_core::Lang::ZhTw, DEFAULT_NAME_KEY);
+    if !name_taken(conn, first, 0)? {
+        return Ok(first.to_owned());
     }
     let mut n = 2;
     loop {
-        let name = format!("{DEFAULT_NAME}（{n}）");
+        let name = anybot_core::render(
+            anybot_core::Lang::ZhTw,
+            NUMBERED_NAME_KEY,
+            &[("n", &n.to_string())],
+        );
         if !name_taken(conn, &name, 0)? {
             return Ok(name);
         }

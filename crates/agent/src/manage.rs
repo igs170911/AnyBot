@@ -70,9 +70,7 @@ impl Agent {
     /// Give the thread a title; an empty one goes back to the automatic title.
     pub async fn rename_thread(&self, thread_id: i64, title: &str) -> Result<Thread> {
         match self.db().rename_thread(thread_id, title).await {
-            Err(anybot_store::Error::BadTitle) => {
-                Err(Error::Invalid(anybot_store::Error::BadTitle.to_string()))
-            }
+            Err(anybot_store::Error::BadTitle) => Err(Error::invalid("bad_title")),
             other => other?.ok_or(Error::NotFound),
         }
     }
@@ -135,7 +133,7 @@ impl Agent {
         let thread = self.thread(thread_id).await?;
         let emoji = emoji.trim();
         if emoji.is_empty() || emoji.chars().count() > MAX_EMOJI_CHARS {
-            return Err(Error::Invalid("表情不對".into()));
+            return Err(Error::invalid("bad_emoji"));
         }
         let at = self
             .db()

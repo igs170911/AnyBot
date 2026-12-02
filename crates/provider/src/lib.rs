@@ -12,6 +12,7 @@ mod retry;
 mod service;
 mod timeouts;
 mod types;
+mod words;
 
 #[cfg(test)]
 mod test_support;
@@ -25,3 +26,4 @@ pub use retry::{Backoff, MAX_RETRIES};
 pub use service::Service;
 pub use timeouts::{CONNECT_KEY, FIRST_TOKEN_KEY, IDLE_KEY, Timeouts};
 pub use types::{DoneReason, Event, Message, Part, Request, Role, Thinking, Tool, Usage};
+pub use words::CHECK_PROMPT;

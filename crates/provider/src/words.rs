@@ -1,0 +1,19 @@
+//! Text written for the model or the external agent (not shown as interface
+//! text): prompt section headings, speaker names, the stand-ins for parts a
+//! text-only service cannot take, and the line the connection test sends.
+
+pub const ASSISTANT: &str = "助手";
+pub const USER: &str = "使用者";
+pub const INSTRUCTIONS_HEAD: &str = "[指示]";
+pub const HISTORY_HEAD: &str = "[先前的對話]";
+/// What the connection test asks the agent to say.
+pub const CHECK_PROMPT: &str = "請只回 ok";
+/// Said back to an agent that asks for a file or terminal.
+pub const CHAT_ONLY: &str = "這個 Agent 只能聊天，不能用這項功能";
+
+pub fn image_left_out(name: &str) -> String {
+    format!("[圖片「{name}」沒有送給模型，這裡收不到圖片]")
+}
+pub fn tool_call(name: &str, args_json: &str) -> String {
+    format!("[呼叫工具 {name} {args_json}]")
+}

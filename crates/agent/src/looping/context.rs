@@ -151,16 +151,14 @@ pub(crate) fn render(messages: &[Message]) -> String {
     for m in messages.iter().filter(|m| m.role != Role::System) {
         let who = match m.role {
             Role::Assistant => "Bot",
-            _ => "使用者",
+            _ => crate::words::SUMMARY_USER,
         };
         out.push_str(&format!("【{who}】{}\n\n", m.text_joined()));
     }
     out
 }
 
-const SUMMARY_SYSTEM: &str = "【摘要】把下面的對話整理成摘要，用繁體中文，最長 1500 token，只用這個固定格式：\n\
-目標：\n已經做完的：\n做了哪些決定：\n動過哪些檔案：\n還沒做完的：\n\
-對話開頭如果已經有一份摘要，把它合併進來。不要加其他說明。";
+const SUMMARY_SYSTEM: &str = crate::words::SUMMARY_SYSTEM;
 
 /// Collect the text of one model call (no tools, no thinking).
 pub(crate) async fn ask_text(

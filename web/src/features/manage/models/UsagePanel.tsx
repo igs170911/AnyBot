@@ -8,6 +8,7 @@ import {
   type Provider,
   type Usage,
 } from "../../../lib/api";
+import { codedText } from "../../../lib/codedText";
 import { Button } from "../../../ui/Button";
 import {
   agoText,
@@ -36,7 +37,7 @@ function Row({ r }: { r: PlanRow }) {
   if (r.used_percent === null) {
     return (
       <div className="plan-row state-only">
-        <span className="plan-name">{r.label}</span>
+        <span className="plan-name">{codedText(r.label)}</span>
         <span className="plan-state">{stateText(r)}</span>
         <span className="plan-reset">{rowReset(r)}</span>
       </div>
@@ -44,11 +45,11 @@ function Row({ r }: { r: PlanRow }) {
   }
   return (
     <div className="plan-row">
-      <span className="plan-name">{r.label}</span>
+      <span className="plan-name">{codedText(r.label)}</span>
       <div
         className={`plan-bar ${tone}`}
         role="progressbar"
-        aria-label={r.label}
+        aria-label={codedText(r.label)}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percentOf(r.used_percent)}

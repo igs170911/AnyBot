@@ -52,7 +52,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 9. 不准自己加新的關卡，也不准自己開新的頂層資料夾；覺得需要就交回監督者。
 10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 先在 `web/` 跑 `npm ci`，之後用 `npm run …` 或 `npm exec --no -- <工具>`。
 11. 複製到剪貼簿一律用 `web/src/lib/clipboard.ts` 的 `copyText()`：使用者用 `http://區網IP:7700` 打開，瀏覽器在非 https 不給 `navigator.clipboard`。同樣的限制也擋 service worker、安裝成 App、系統通知：這些功能都要在 http 時顯示「請打開 https」，不能假設一定是 https（#246～#248）。
-12. **程式裡不放顯示用的中文（i18n，#256）**：畫面上的字一律寫在 `web/src/i18n/zh-TW.ts`（英文在 `en.ts`，兩份 key 一樣，型別會檢查），程式裡用 `t("區.名")`／`useT()`。伺服器給畫面的訊息改成「代碼＋參數」由網頁翻。`node scripts/check-i18n.mjs`（在 `make check-fast` 裡）會擋：每個檔含中文的行數只能比 `scripts/i18n-allow.json` 少，新檔一律 0。搬完一個檔就跑 `--print` 更新清單。送給模型的提示詞、註解、測試不算。
+12. **程式裡不放顯示用的中文（i18n，#256）**：畫面上的字一律寫在 `web/src/i18n/zh-TW.ts`（英文在 `en.ts`，兩份 key 一樣，型別會檢查），程式裡用 `t("區.名")`／`useT()`。伺服器給畫面的訊息改成「代碼＋參數」由網頁翻（錯誤是 `{error, code, params}`、存進資料庫或串流的訊息是 `@i18n:{"code":…,"params":…}`，網頁用 `lib/codedText.ts` 翻）；伺服器自己排版的字（推播、設定標籤、Bot 範本）寫在 `crates/core/src/catalog/`。`node scripts/check-i18n.mjs`（在 `make check-fast` 裡）會擋：`web/src` 和 `crates/*/src` 裡除了 `web/src/i18n/`、伺服器目錄、送給模型的提示詞檔（`scripts/check-i18n.mjs` 的 `MODEL`，新增要在那裡登記）以外，任何一行有中文都不過，沒有允許清單。日誌和命令列訊息寫英文。註解、測試不算。
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 
@@ -76,7 +76,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **不在 commit 關卡裡、但交票前一定要跑**：`make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
 
-**現在不開、之後由使用者決定**：程式裡不准有中文、完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程、依賴方向檢查。
+**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程、依賴方向檢查。
 
 **完成**的定義：check-fast 綠；`make e2e` 綠；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 

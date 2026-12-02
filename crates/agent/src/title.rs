@@ -23,8 +23,7 @@ pub(crate) const TITLE_MAX_TOKENS: u32 = 200;
 /// How long the model gets to answer.
 const WAIT: Duration = Duration::from_secs(30);
 
-const ASK: &str =
-    "請用不超過 20 個字，替下面這段對話取一個標題。只回標題本身，不要引號、句號或說明。";
+const ASK: &str = crate::words::TITLE_ASK;
 
 fn text_of(e: &Stored) -> Option<String> {
     let v: Value = serde_json::from_str(&e.data.body).ok()?;
@@ -75,7 +74,7 @@ impl Agent {
         let agent = self.clone();
         tokio::spawn(async move {
             if let Err(e) = agent.make_title(id).await {
-                eprintln!("取標題失敗：{e}");
+                eprintln!("title failed: {e}");
             }
             lock(&agent.inner.titling).remove(&id);
         });
@@ -131,7 +130,7 @@ impl Agent {
                 Message::text(Role::System, ASK),
                 Message::text(
                     Role::User,
-                    format!("使用者：{}\n\n回答：{}", excerpt(question), excerpt(answer)),
+                    crate::words::title_input(&excerpt(question), &excerpt(answer)),
                 ),
             ],
             tools: Vec::new(),

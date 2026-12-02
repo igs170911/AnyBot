@@ -1,5 +1,6 @@
 //! The child process and the JSON-RPC lines that go in and out of it.
 
+use anybot_core::coded;
 use std::io;
 use std::path::Path;
 use std::process::Stdio;
@@ -122,7 +123,7 @@ impl Peer {
         };
         tokio::fs::create_dir_all(cwd)
             .await
-            .map_err(|e| SpawnError::Other(format!("建不起工作資料夾：{e}")))?;
+            .map_err(|e| SpawnError::Other(coded("agent_workdir", &[("why", &e.to_string())])))?;
         let mut cmd = Command::new(program);
         cmd.args(args)
             .current_dir(cwd)
@@ -136,12 +137,12 @@ impl Peer {
         }
         let mut child = cmd.spawn().map_err(|e| match e.kind() {
             io::ErrorKind::NotFound => SpawnError::Missing,
-            _ => SpawnError::Other(format!("啟動不了：{e}")),
+            _ => SpawnError::Other(coded("agent_spawn", &[("why", &e.to_string())])),
         })?;
         let (Some(stdin), Some(stdout), Some(mut err)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
-            return Err(SpawnError::Other("接不上程序的輸入輸出".into()));
+            return Err(SpawnError::Other(coded("agent_stdio", &[])));
         };
         let stderr = Arc::new(Mutex::new(Vec::new()));
         let tail = stderr.clone();

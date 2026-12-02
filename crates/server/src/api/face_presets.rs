@@ -6,7 +6,6 @@ mod tests;
 use anybot_core::Face;
 use anybot_store::FacePreset;
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::routing::{delete, get};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -46,9 +45,9 @@ async fn create(
 ) -> Result<Json<Value>, ApiError> {
     let name = body.name.trim();
     if name.is_empty() || name.chars().count() > MAX_NAME {
-        return Err(ApiError::bad_request("名稱要 1 到 40 個字"));
+        return Err(ApiError::bad("preset_name_length"));
     }
-    let face = Face::from_json(&body.face).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    let face = Face::from_json(&body.face).map_err(|e| ApiError::face(&e))?;
     let row = state
         .db()
         .create_face_preset(name, &face.to_json().to_string())
@@ -63,6 +62,6 @@ async fn remove(
     if state.db().delete_face_preset(id).await? {
         Ok(Json(json!({ "ok": true })))
     } else {
-        Err(ApiError::new(StatusCode::NOT_FOUND, "找不到這個風格"))
+        Err(ApiError::missing("not_found_preset"))
     }
 }

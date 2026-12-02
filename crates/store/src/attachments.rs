@@ -50,7 +50,7 @@ impl Db {
     /// its row.
     pub async fn add_attachment(&self, a: Attachment, data: Vec<u8>) -> Result<()> {
         if a.id.is_empty() || !a.id.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(Error::BadTarget("附件代號不對".into()));
+            return Err(Error::BadAttachment);
         }
         let dir = self.files_dir();
         self.write(move |conn| {

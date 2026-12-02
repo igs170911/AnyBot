@@ -53,7 +53,7 @@ fn names_in(text: &str) -> Result<Vec<&str>> {
         let after = &rest[start + OPEN.len()..];
         let end = after
             .find(CLOSE)
-            .ok_or_else(|| Error::BadSecret("「{{secret:」少了結尾的 }}".to_owned()))?;
+            .ok_or_else(|| Error::bad_secret("placeholder_unclosed", &[]))?;
         names.push(&after[..end]);
         rest = &after[end + CLOSE.len()..];
     }
@@ -112,7 +112,7 @@ impl Vault {
             let id = self
                 .command_key_id(db, name)
                 .await?
-                .ok_or_else(|| Error::BadSecret(format!("找不到指令密鑰「{name}」")))?;
+                .ok_or_else(|| Error::bad_secret("placeholder_unknown", &[("name", name)]))?;
             let value = self.reveal_for_bot(db, id, using).await?;
             command = command.replace(&format!("{OPEN}{name}{CLOSE}"), &value);
             used.push(name.to_owned());
@@ -122,7 +122,7 @@ impl Vault {
             let id = self
                 .command_key_id(db, name)
                 .await?
-                .ok_or_else(|| Error::BadSecret(format!("找不到指令密鑰「{name}」")))?;
+                .ok_or_else(|| Error::bad_secret("placeholder_unknown", &[("name", name)]))?;
             let info = self
                 .secret_info(db, id)
                 .await?

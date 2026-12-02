@@ -79,13 +79,13 @@ async fn log_call(db: &Db, provider: i64, model: &str, started: Instant, t: Tall
         "error_message": t.error_message,
     });
     if let (Some(kind), Some(said)) = (t.error_kind, &t.error_message) {
-        eprintln!("模型呼叫失敗：服務 {provider} / {model} / {kind} / {said}");
+        eprintln!("model call failed: service {provider} / {model} / {kind} / {said}");
     }
     if let Err(e) = db
         .append(NewEvent::new("model.call", "user", body.to_string()))
         .await
     {
-        eprintln!("資料庫錯誤：{e}");
+        eprintln!("database error: {e}");
     }
 }
 

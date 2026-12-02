@@ -46,8 +46,7 @@ pub(super) enum End {
 }
 
 /// Said when even a summary does not make the conversation fit.
-pub(super) const TOO_LONG: &str =
-    "對話太長，這個模型讀不完。換一個可讀長度更大的模型，或開新對話。";
+pub(super) const TOO_LONG: &str = "too_long_final";
 
 impl Turn<'_> {
     /// Run the turn from its start to its end.
@@ -55,7 +54,7 @@ impl Turn<'_> {
         let Some(first) = self.models.first().cloned() else {
             self.emit("turn.started", json!({})).await?;
             return self
-                .finish_failed("no_model", "這個 Bot 還沒有設定模型")
+                .finish_failed("no_model", &anybot_core::coded("no_model", &[]))
                 .await;
         };
         self.emit("turn.started", model_ref(&first)).await?;
@@ -122,7 +121,7 @@ impl Turn<'_> {
             ModelEnd::Stopped => Phase::End(End::Stopped),
             ModelEnd::Failed(e) => {
                 let message = if e.kind == anybot_provider::ErrorKind::ContextTooLong {
-                    TOO_LONG.to_owned()
+                    anybot_core::coded(TOO_LONG, &[])
                 } else {
                     e.message
                 };
@@ -205,7 +204,7 @@ impl Turn<'_> {
     async fn end(&mut self, end: End) -> Result<()> {
         let Some(m) = self.model().cloned() else {
             return self
-                .finish_failed("no_model", "這個 Bot 還沒有設定模型")
+                .finish_failed("no_model", &anybot_core::coded("no_model", &[]))
                 .await;
         };
         match end {
@@ -219,7 +218,7 @@ impl Turn<'_> {
             }
             End::TimedOut => {
                 self.outcome.stopped = true;
-                let note = "沒有人回應，這一輪先結束了";
+                let note = anybot_core::coded("note_nobody_answered", &[]);
                 self.emit("turn.note", json!({ "text": note })).await?;
                 self.finish("stopped", &m).await
             }

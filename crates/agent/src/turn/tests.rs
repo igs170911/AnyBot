@@ -125,7 +125,10 @@ async fn a_failed_call_is_logged_with_what_the_service_said() {
     let events = s.db.thread_history(s.thread).await.unwrap();
     let call = events.iter().find(|e| e.data.kind == "model.call").unwrap();
     assert_eq!(body(call)["error_kind"], "quota_exceeded");
-    assert_eq!(body(call)["error_message"], "額度用完了");
+    assert_eq!(
+        anybot_core::flat(body(call)["error_message"].as_str().unwrap()),
+        "kind_quota_exceeded"
+    );
 }
 
 #[tokio::test]
@@ -141,7 +144,12 @@ async fn fallback_on_auth_error_writes_note() {
         .iter()
         .find(|e| e.data.kind == "model.switched")
         .unwrap();
-    assert_eq!(body(sw)["reason"], "金鑰不能用");
+    assert!(
+        body(sw)["reason"]
+            .as_str()
+            .unwrap()
+            .contains("reason_auth_invalid")
+    );
     assert_eq!(body(sw)["to"]["model"], "m1");
     match bot_item(&s).await {
         Item::Bot {
@@ -323,7 +331,7 @@ async fn a_changed_model_leaves_a_note_beside_the_next_answer() {
     let got = notes(bot_item(&s).await);
     assert_eq!(got.len(), 1, "{got:?}");
     assert!(
-        got[0].starts_with("改用 m1・") && got[0].contains("（上一個是 "),
+        got[0].contains("note_model_switched") && got[0].contains("m1・"),
         "{got:?}"
     );
     // the note is not part of what the model is sent

@@ -300,5 +300,5 @@ pub fn clip(text: &str) -> String {
         return text.to_owned();
     }
     let head: String = text.chars().take(MAX_RESULT_CHARS).collect();
-    format!("{head}\n…（太長，後面的省略了）")
+    format!("{head}\n{}", crate::words::CLIPPED)
 }

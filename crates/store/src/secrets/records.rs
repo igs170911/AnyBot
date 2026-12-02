@@ -129,17 +129,31 @@ pub struct Use<'a> {
     pub approved_by: &'a str,
 }
 
+/// What uses a secret, as a word for a log or a message (no translation needed).
+fn plain_use(coded: &str) -> String {
+    match anybot_core::decode(coded) {
+        Some((code, params)) if code == "used_by_service" => params
+            .into_iter()
+            .find(|(k, _)| k == "name")
+            .map(|(_, v)| v)
+            .unwrap_or_default(),
+        Some((code, _)) if code == "used_by_https" => "https".to_owned(),
+        Some(_) => "push".to_owned(),
+        None => coded.to_owned(),
+    }
+}
+
 fn check_name(name: &str) -> Result<()> {
-    let bad = |why: &str| Err(Error::BadSecret(format!("名稱{why}")));
+    let bad = |code: &str| Err(Error::bad_secret(code, &[]));
     let n = name.chars().count();
     if name.trim() != name || n == 0 {
-        return bad("不能留空，頭尾也不能有空白");
+        return bad("secret_name_empty");
     }
     if n > 40 {
-        return bad("最多 40 個字");
+        return bad("secret_name_long");
     }
     if name.contains(['{', '}']) {
-        return bad("不能有大括號");
+        return bad("secret_name_braces");
     }
     Ok(())
 }
@@ -153,15 +167,13 @@ fn check_env(env: &str) -> Result<()> {
     if ok && env.len() <= 64 {
         Ok(())
     } else {
-        Err(Error::BadSecret(
-            "環境變數名稱只能用英文字母、數字和底線，不能以數字開頭".to_owned(),
-        ))
+        Err(Error::bad_secret("secret_env_bad", &[]))
     }
 }
 
 fn check_value(value: &str) -> Result<()> {
     if value.is_empty() {
-        return Err(Error::BadSecret("值不能留空".to_owned()));
+        return Err(Error::bad_secret("secret_value_empty", &[]));
     }
     Ok(())
 }
@@ -171,7 +183,7 @@ fn taken(e: rusqlite::Error) -> Error {
         rusqlite::Error::SqliteFailure(f, _)
             if f.code == rusqlite::ErrorCode::ConstraintViolation =>
         {
-            Error::BadSecret("已經有同名的指令密鑰".to_owned())
+            Error::bad_secret("secret_name_taken", &[])
         }
         other => other.into(),
     }
@@ -192,13 +204,13 @@ fn info_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<SecretInfo> {
     let mut used_by: Vec<String> = services
         .iter()
         .flat_map(|s| s.split('\u{1f}'))
-        .map(|n| format!("模型服務：{n}"))
+        .map(|n| anybot_core::coded("used_by_service", &[("name", n)]))
         .collect();
     if r.get::<_, bool>(12)? {
-        used_by.push("https 憑證".to_owned());
+        used_by.push(anybot_core::coded("used_by_https", &[]));
     }
     if r.get::<_, bool>(13)? {
-        used_by.push("推播".to_owned());
+        used_by.push(anybot_core::coded("used_by_push", &[]));
     }
     Ok(SecretInfo {
         id: r.get(0)?,
@@ -263,7 +275,7 @@ impl Vault {
         match new.kind {
             Kind::ServiceKey => {}
             Kind::CommandKey => check_env(new.env_name.as_deref().unwrap_or_default())?,
-            _ => return Err(Error::BadSecret("這一種秘密還不能新增".to_owned())),
+            _ => return Err(Error::bad_secret("secret_kind_unsupported", &[])),
         }
         let key = self.master(db, true).await?;
         let (kind, name) = (new.kind, new.name.clone());
@@ -306,7 +318,7 @@ impl Vault {
         }
         let key = self.master(db, patch.value.is_some()).await.ok();
         let sealed_with = if patch.value.is_some() {
-            Some(key.ok_or_else(|| Error::MasterKey("主金鑰不能用，不能改值".to_owned()))?)
+            Some(key.ok_or_else(|| Error::master_key("master_key_no_edit", &[]))?)
         } else {
             None
         };
@@ -338,10 +350,10 @@ impl Vault {
             return Ok(false);
         };
         if !info.used_by.is_empty() {
-            return Err(Error::SecretInUse(format!(
-                "「{}」還被使用中（{}），不能刪",
-                info.name,
-                info.used_by.join("、")
+            let used: Vec<String> = info.used_by.iter().map(|u| plain_use(u)).collect();
+            return Err(Error::SecretInUse(anybot_core::coded(
+                "secret_in_use",
+                &[("name", &info.name), ("used", &used.join(", "))],
             )));
         }
         let n = db
@@ -361,10 +373,10 @@ impl Vault {
             .await?
             .ok_or(Error::NoSuchSecret(id))?;
         if info.kind != Kind::CommandKey.as_str() || !info.bots.contains(&using.bot_id) {
-            return Err(Error::BadSecret(format!(
-                "這個 Bot 不能用「{}」",
-                info.name
-            )));
+            return Err(Error::bad_secret(
+                "secret_not_allowed",
+                &[("name", &info.name)],
+            ));
         }
         let value = self
             .reveal_for_request(db, id)

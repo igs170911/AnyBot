@@ -20,9 +20,9 @@ const SUBJECT: &str = "mailto:anybot@example.com";
 /// Why a message could not be prepared.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum CryptoError {
-    #[error("金鑰格式不對")]
+    #[error("bad key format")]
     BadKey,
-    #[error("加密失敗")]
+    #[error("encryption failed")]
     Failed,
 }
 
