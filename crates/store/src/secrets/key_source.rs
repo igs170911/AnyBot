@@ -19,6 +19,11 @@ pub trait KeySource: Send + Sync + std::fmt::Debug {
     fn read(&self) -> Result<Option<Key>>;
     /// Store a new key. Must not replace an existing one.
     fn create(&self, key: &Key) -> Result<()>;
+    /// Store `key` even if another one is there. Only for restoring from the
+    /// recovery key, after the key was proven to open the stored secrets.
+    fn replace(&self, key: &Key) -> Result<()> {
+        self.create(key)
+    }
 }
 
 fn to_hex(key: &Key) -> String {
@@ -75,6 +80,19 @@ impl KeySource for FileSource {
         file.write_all(to_hex(key).as_bytes()).map_err(io)?;
         file.sync_all().map_err(io)
     }
+
+    fn replace(&self, key: &Key) -> Result<()> {
+        let io = |e: std::io::Error| Error::io(&self.path, e);
+        let tmp = self.path.with_extension("key.new");
+        let mut opts = OpenOptions::new();
+        opts.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
+        let mut file = opts.open(&tmp).map_err(io)?;
+        file.write_all(to_hex(key).as_bytes()).map_err(io)?;
+        file.sync_all().map_err(io)?;
+        std::fs::rename(&tmp, &self.path).map_err(io)
+    }
 }
 
 /// The key in the OS keyring (on Linux, the Secret Service).
@@ -126,6 +144,11 @@ impl KeySource for KeyringSource {
             _ => Err(Error::MasterKey("鑰匙圈沒有記住主金鑰".to_owned())),
         }
     }
+
+    fn replace(&self, key: &Key) -> Result<()> {
+        // `set_password` overwrites, so this is the same as creating.
+        self.create(key)
+    }
 }
 
 /// The usual setup: the file if it exists, else the keyring, and when a new
@@ -164,6 +187,14 @@ impl KeySource for Standard {
             Ok(()) => Ok(()),
             Err(_) => self.file.create(key),
         }
+    }
+
+    fn replace(&self, key: &Key) -> Result<()> {
+        // `read` prefers the file, so a key that lives there is fixed there.
+        if self.file.read().is_ok_and(|k| k.is_some()) || self.keyring.replace(key).is_err() {
+            return self.file.replace(key);
+        }
+        Ok(())
     }
 }
 

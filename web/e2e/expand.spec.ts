@@ -207,6 +207,37 @@ async function manageCases(page: Page, tag: string, mainId: number) {
   );
 }
 
+async function securityCases(
+  page: Page,
+  context: Parameters<typeof login>[0],
+  tag: string,
+) {
+  const made = await context.request.post("/api/secrets", {
+    data: {
+      kind: "command_key",
+      name: `展開${tag}`,
+      env_name: "EXPAND_TOKEN",
+      hint: "",
+      bots: [],
+      value: `expand-value-${tag}`,
+    },
+  });
+  const { secret } = (await made.json()) as { secret: { id: number } };
+  await page.goto("/#/manage/security");
+  const add = page.getByRole("button", { name: "新增", exact: true });
+  await expand(page, `${tag}-secrets-add-button`, add);
+  await add.click();
+  const dlg = page.getByRole("dialog", { name: "新增秘密" });
+  await expand(page, `${tag}-secret-dialog`, dlg);
+  await dlg.getByRole("button", { name: "取消" }).click();
+  await expect(dlg).toHaveCount(0);
+  await page.getByRole("button", { name: `刪除 展開${tag}` }).click();
+  const ask = page.getByRole("alertdialog", { name: "刪除秘密" });
+  await expand(page, `${tag}-secret-delete-dialog`, ask);
+  await ask.getByRole("button", { name: "取消" }).click();
+  await context.request.delete(`/api/secrets/${secret.id}`);
+}
+
 for (const [tag, size] of [
   ["desktop", { width: 1440, height: 900 }],
   ["phone", { width: 390, height: 844 }],
@@ -227,6 +258,7 @@ for (const [tag, size] of [
         await railCases(page, tag);
       }
       await manageCases(page, tag, main);
+      await securityCases(page, context, tag);
     } finally {
       await svc.stop();
     }

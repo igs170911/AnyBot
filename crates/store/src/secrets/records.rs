@@ -1,0 +1,464 @@
+//! Secrets as the 管理 page sees them: add, change, list (never the value), delete, and the audited use by a Bot.
+
+use rusqlite::{OptionalExtension, params};
+use serde_json::json;
+
+use super::{Vault, open, seal};
+use crate::error::{Error, Result};
+use crate::settings::now_ms;
+use crate::{Db, NewEvent};
+
+/// What a secret is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// A provider or MCP key; only AnyBot itself uses it.
+    ServiceKey,
+    /// Website login (not available yet).
+    Login,
+    /// Payment card (not available yet).
+    Card,
+    /// Contact details (not available yet).
+    Contact,
+    /// A token a command may be given, such as `GITHUB_TOKEN`.
+    CommandKey,
+}
+
+impl Kind {
+    /// The name stored in the database and used by the API.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ServiceKey => "service_key",
+            Self::Login => "login",
+            Self::Card => "card",
+            Self::Contact => "contact",
+            Self::CommandKey => "command_key",
+        }
+    }
+
+    /// The kind called `text`, if there is one.
+    pub fn parse(text: &str) -> Option<Self> {
+        [
+            Self::ServiceKey,
+            Self::Login,
+            Self::Card,
+            Self::Contact,
+            Self::CommandKey,
+        ]
+        .into_iter()
+        .find(|k| k.as_str() == text)
+    }
+}
+
+/// A secret to add.
+#[derive(Debug, Clone)]
+pub struct NewSecret {
+    /// Service key or command key (the other kinds are not built yet).
+    pub kind: Kind,
+    /// Shown in lists and used in `{{secret:name}}`.
+    pub name: String,
+    /// Environment variable of a command key.
+    pub env_name: Option<String>,
+    /// Text for the Bot, such as what it is for.
+    pub hint: String,
+    /// Bots that may use it (command keys only).
+    pub bots: Vec<i64>,
+    /// The value. Never stored or logged as is.
+    pub value: String,
+}
+
+/// Changes to a secret; `None` leaves a field alone.
+#[derive(Debug, Clone, Default)]
+pub struct SecretPatch {
+    /// New name.
+    pub name: Option<String>,
+    /// New environment variable name (command keys).
+    pub env_name: Option<String>,
+    /// New hint.
+    pub hint: Option<String>,
+    /// New list of Bots that may use it.
+    pub bots: Option<Vec<i64>>,
+    /// New value (write-only).
+    pub value: Option<String>,
+}
+
+/// When, by whom and for what a secret was last used.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastUse {
+    /// Milliseconds since the Unix epoch.
+    pub at_ms: i64,
+    /// Bot name, or who else used it.
+    pub by: String,
+    /// What it was used for.
+    pub purpose: String,
+}
+
+/// A secret without its value.
+#[derive(Debug, Clone)]
+pub struct SecretInfo {
+    /// Row id.
+    pub id: i64,
+    /// Kind, as in [`Kind::as_str`].
+    pub kind: String,
+    /// Name.
+    pub name: String,
+    /// Environment variable of a command key.
+    pub env_name: Option<String>,
+    /// Hint for the Bot.
+    pub hint: String,
+    /// Bots that may use it.
+    pub bots: Vec<i64>,
+    /// Creation time.
+    pub created_ms: i64,
+    /// Last change.
+    pub updated_ms: i64,
+    /// Last use, if any.
+    pub last_used: Option<LastUse>,
+    /// What holds this secret (service names, HTTPS, push). Not empty means
+    /// it cannot be deleted here.
+    pub used_by: Vec<String>,
+}
+
+/// One use of a secret by a Bot, for the activity log.
+#[derive(Debug, Clone, Copy)]
+pub struct Use<'a> {
+    /// The Bot using it.
+    pub bot_id: i64,
+    /// What for, e.g. the command line with placeholders still in it.
+    pub purpose: &'a str,
+    /// Who approved it, e.g. `user` or `規則`.
+    pub approved_by: &'a str,
+}
+
+fn check_name(name: &str) -> Result<()> {
+    let bad = |why: &str| Err(Error::BadSecret(format!("名稱{why}")));
+    let n = name.chars().count();
+    if name.trim() != name || n == 0 {
+        return bad("不能留空，頭尾也不能有空白");
+    }
+    if n > 40 {
+        return bad("最多 40 個字");
+    }
+    if name.contains(['{', '}']) {
+        return bad("不能有大括號");
+    }
+    Ok(())
+}
+
+fn check_env(env: &str) -> Result<()> {
+    let ok = env
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && env.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if ok && env.len() <= 64 {
+        Ok(())
+    } else {
+        Err(Error::BadSecret(
+            "環境變數名稱只能用英文字母、數字和底線，不能以數字開頭".to_owned(),
+        ))
+    }
+}
+
+fn check_value(value: &str) -> Result<()> {
+    if value.is_empty() {
+        return Err(Error::BadSecret("值不能留空".to_owned()));
+    }
+    Ok(())
+}
+
+fn taken(e: rusqlite::Error) -> Error {
+    match e {
+        rusqlite::Error::SqliteFailure(f, _)
+            if f.code == rusqlite::ErrorCode::ConstraintViolation =>
+        {
+            Error::BadSecret("已經有同名的指令密鑰".to_owned())
+        }
+        other => other.into(),
+    }
+}
+
+const SELECT: &str =
+    "SELECT s.id, s.kind, s.name, s.env_name, s.hint, s.bots_json, s.created_ms, s.updated_ms,
+        s.last_used_ms, s.last_used_by, s.last_used_for,
+        (SELECT group_concat(name, char(31)) FROM providers WHERE key_secret_id = s.id),
+        EXISTS (SELECT 1 FROM https_certs WHERE key_secret_id = s.id),
+        EXISTS (SELECT 1 FROM push_vapid WHERE secret_id = s.id)
+     FROM secrets s";
+
+fn info_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<SecretInfo> {
+    let bots: String = r.get(5)?;
+    let last: Option<i64> = r.get(8)?;
+    let services: Option<String> = r.get(11)?;
+    let mut used_by: Vec<String> = services
+        .iter()
+        .flat_map(|s| s.split('\u{1f}'))
+        .map(|n| format!("模型服務：{n}"))
+        .collect();
+    if r.get::<_, bool>(12)? {
+        used_by.push("https 憑證".to_owned());
+    }
+    if r.get::<_, bool>(13)? {
+        used_by.push("推播".to_owned());
+    }
+    Ok(SecretInfo {
+        id: r.get(0)?,
+        kind: r.get(1)?,
+        name: r.get(2)?,
+        env_name: r.get(3)?,
+        hint: r.get(4)?,
+        bots: serde_json::from_str(&bots).unwrap_or_default(),
+        created_ms: r.get(6)?,
+        updated_ms: r.get(7)?,
+        last_used: last.map(|at_ms| LastUse {
+            at_ms,
+            by: r
+                .get::<_, Option<String>>(9)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+            purpose: r
+                .get::<_, Option<String>>(10)
+                .ok()
+                .flatten()
+                .unwrap_or_default(),
+        }),
+        used_by,
+    })
+}
+
+async fn log(db: &Db, action: &str, id: i64, name: &str, extra: serde_json::Value) {
+    let body = json!({"action": action, "id": id, "name": name, "detail": extra});
+    // The log is a record, not part of the work: a failure here must not undo it.
+    let _ = db
+        .append(NewEvent::new("secret", "user", body.to_string()))
+        .await;
+}
+
+impl Vault {
+    /// All secrets, newest first, without values.
+    pub async fn list_secrets(&self, db: &Db) -> Result<Vec<SecretInfo>> {
+        db.read(|c| {
+            let mut st = c.prepare(&format!("{SELECT} ORDER BY s.id DESC"))?;
+            let rows = st.query_map([], info_of)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
+    /// One secret without its value.
+    pub async fn secret_info(&self, db: &Db, id: i64) -> Result<Option<SecretInfo>> {
+        db.read(move |c| {
+            Ok(
+                c.query_row(&format!("{SELECT} WHERE s.id = ?1"), [id], info_of)
+                    .optional()?,
+            )
+        })
+        .await
+    }
+
+    /// Add a secret; returns its id.
+    pub async fn add_secret(&self, db: &Db, new: NewSecret) -> Result<i64> {
+        check_name(&new.name)?;
+        check_value(&new.value)?;
+        match new.kind {
+            Kind::ServiceKey => {}
+            Kind::CommandKey => check_env(new.env_name.as_deref().unwrap_or_default())?,
+            _ => return Err(Error::BadSecret("這一種秘密還不能新增".to_owned())),
+        }
+        let key = self.master(db, true).await?;
+        let (kind, name) = (new.kind, new.name.clone());
+        let id = db
+            .write(move |conn| {
+                let tx = conn.transaction()?;
+                let bots = serde_json::to_string(&new.bots)?;
+                tx.execute(
+                    "INSERT INTO secrets (kind, name, nonce, ciphertext, created_ms, updated_ms, env_name, hint, bots_json)
+                     VALUES (?1, ?2, x'', x'', ?3, ?3, ?4, ?5, ?6)",
+                    params![kind.as_str(), new.name, now_ms(), new.env_name, new.hint, bots],
+                )
+                .map_err(taken)?;
+                let id = tx.last_insert_rowid();
+                let (nonce, ct) = seal(&key, id, &new.value)?;
+                tx.execute(
+                    "UPDATE secrets SET nonce = ?1, ciphertext = ?2 WHERE id = ?3",
+                    params![nonce, ct, id],
+                )?;
+                tx.commit()?;
+                Ok(id)
+            })
+            .await;
+        self.forget_redactor().await;
+        let id = id?;
+        log(db, "add", id, &name, json!({"kind": kind.as_str()})).await;
+        Ok(id)
+    }
+
+    /// Change a secret. Returns false if there is no such secret.
+    pub async fn update_secret(&self, db: &Db, id: i64, patch: SecretPatch) -> Result<bool> {
+        if let Some(n) = &patch.name {
+            check_name(n)?;
+        }
+        if let Some(v) = &patch.value {
+            check_value(v)?;
+        }
+        if let Some(e) = &patch.env_name {
+            check_env(e)?;
+        }
+        let key = self.master(db, patch.value.is_some()).await.ok();
+        let sealed_with = if patch.value.is_some() {
+            Some(key.ok_or_else(|| Error::MasterKey("主金鑰不能用，不能改值".to_owned()))?)
+        } else {
+            None
+        };
+        let changed: Vec<&str> = [
+            ("name", patch.name.is_some()),
+            ("env_name", patch.env_name.is_some()),
+            ("hint", patch.hint.is_some()),
+            ("bots", patch.bots.is_some()),
+            ("value", patch.value.is_some()),
+        ]
+        .into_iter()
+        .filter_map(|(n, on)| on.then_some(n))
+        .collect();
+        let out = db
+            .write(move |conn| apply_patch(conn, id, patch, sealed_with.as_ref()))
+            .await;
+        self.forget_redactor().await;
+        let name = out?;
+        let Some(name) = name else {
+            return Ok(false);
+        };
+        log(db, "update", id, &name, json!({"fields": changed})).await;
+        Ok(true)
+    }
+
+    /// Delete a secret that nothing else holds.
+    pub async fn delete_secret(&self, db: &Db, id: i64) -> Result<bool> {
+        let Some(info) = self.secret_info(db, id).await? else {
+            return Ok(false);
+        };
+        if !info.used_by.is_empty() {
+            return Err(Error::SecretInUse(format!(
+                "「{}」還被使用中（{}），不能刪",
+                info.name,
+                info.used_by.join("、")
+            )));
+        }
+        let n = db
+            .write(move |c| Ok(c.execute("DELETE FROM secrets WHERE id = ?1", [id])?))
+            .await?;
+        self.forget_redactor().await;
+        log(db, "delete", id, &info.name, json!({})).await;
+        Ok(n > 0)
+    }
+
+    /// Open a command key for a Bot: checks the kind and that the Bot is
+    /// allowed, records the use (last-used column and an activity event) and
+    /// returns the value for the one command about to run.
+    pub async fn reveal_for_bot(&self, db: &Db, id: i64, using: Use<'_>) -> Result<String> {
+        let info = self
+            .secret_info(db, id)
+            .await?
+            .ok_or(Error::NoSuchSecret(id))?;
+        if info.kind != Kind::CommandKey.as_str() || !info.bots.contains(&using.bot_id) {
+            return Err(Error::BadSecret(format!(
+                "這個 Bot 不能用「{}」",
+                info.name
+            )));
+        }
+        let value = self
+            .reveal_for_request(db, id)
+            .await?
+            .ok_or(Error::NoSuchSecret(id))?;
+        let (bot, purpose) = (using.bot_id, using.purpose.to_owned());
+        db.write(move |c| {
+            let by: String = c
+                .query_row("SELECT name FROM bots WHERE id = ?1", [bot], |r| r.get(0))
+                .optional()?
+                .unwrap_or_else(|| format!("Bot {bot}"));
+            c.execute(
+                "UPDATE secrets SET last_used_ms = ?1, last_used_by = ?2, last_used_for = ?3 WHERE id = ?4",
+                params![now_ms(), by, purpose, id],
+            )?;
+            Ok(())
+        })
+        .await?;
+        let mut ev = NewEvent::new(
+            "secret",
+            "bot",
+            json!({"action": "use", "id": id, "name": info.name, "purpose": using.purpose, "approved_by": using.approved_by})
+                .to_string(),
+        );
+        ev.bot_id = Some(using.bot_id);
+        db.append(ev).await?;
+        Ok(value)
+    }
+
+    /// Every `(name, value)`, opened. For the output filter only.
+    pub(super) async fn all_plain(&self, db: &Db) -> Result<Vec<(String, String)>> {
+        let rows: Vec<(i64, String, Vec<u8>, Vec<u8>)> = db
+            .read(|c| {
+                let mut st = c.prepare("SELECT id, name, nonce, ciphertext FROM secrets")?;
+                let rows =
+                    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+                Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+            })
+            .await?;
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+        let key = self.master(db, false).await?;
+        rows.into_iter()
+            .map(|(id, name, nonce, ct)| Ok((name, open(&key, id, &nonce, &ct)?)))
+            .collect()
+    }
+}
+
+fn apply_patch(
+    conn: &mut rusqlite::Connection,
+    id: i64,
+    patch: SecretPatch,
+    key: Option<&super::Key>,
+) -> Result<Option<String>> {
+    let tx = conn.transaction()?;
+    let current: Option<String> = tx
+        .query_row("SELECT name FROM secrets WHERE id = ?1", [id], |r| r.get(0))
+        .optional()?;
+    let Some(old_name) = current else {
+        return Ok(None);
+    };
+    let now = now_ms();
+    if let Some(n) = &patch.name {
+        tx.execute("UPDATE secrets SET name = ?1 WHERE id = ?2", params![n, id])
+            .map_err(taken)?;
+    }
+    if let Some(e) = &patch.env_name {
+        tx.execute(
+            "UPDATE secrets SET env_name = ?1 WHERE id = ?2",
+            params![e, id],
+        )?;
+    }
+    if let Some(h) = &patch.hint {
+        tx.execute("UPDATE secrets SET hint = ?1 WHERE id = ?2", params![h, id])?;
+    }
+    if let Some(b) = &patch.bots {
+        let json = serde_json::to_string(b)?;
+        tx.execute(
+            "UPDATE secrets SET bots_json = ?1 WHERE id = ?2",
+            params![json, id],
+        )?;
+    }
+    if let (Some(v), Some(key)) = (&patch.value, key) {
+        let (nonce, ct) = seal(key, id, v)?;
+        tx.execute(
+            "UPDATE secrets SET nonce = ?1, ciphertext = ?2 WHERE id = ?3",
+            params![nonce, ct, id],
+        )?;
+    }
+    tx.execute(
+        "UPDATE secrets SET updated_ms = ?1 WHERE id = ?2",
+        params![now, id],
+    )?;
+    tx.commit()?;
+    Ok(Some(patch.name.unwrap_or(old_name)))
+}
