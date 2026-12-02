@@ -1,6 +1,7 @@
 import { RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ApiError, api, type Provider } from "../../../lib/api";
+import { sendsTo } from "../../../lib/destination";
 import { KeyRow } from "./KeyRow";
 import { TryAsk } from "./TryAsk";
 import { UsagePanel } from "./UsagePanel";
@@ -42,6 +43,7 @@ export function ServicePanel({
 
   return (
     <div className="service-panel">
+      <p className="meta sends-to">{sendsTo(p)}</p>
       <div className="panel-actions">
         <button type="button" className="btn" onClick={retest}>
           <RefreshCw size={15} />
@@ -51,8 +53,10 @@ export function ServicePanel({
           <Trash2 size={15} />
           刪除
         </button>
-        {note && <span className="msg bad">{note}</span>}
       </div>
+      {(note || p.test_message) && (
+        <p className="msg bad test-why">{note || p.test_message}</p>
+      )}
       <UsagePanel p={p} />
       {p.mode === "api" && <KeyRow p={p} onChanged={onChanged} />}
       <TryAsk p={p} />

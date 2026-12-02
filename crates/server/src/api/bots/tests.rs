@@ -140,7 +140,7 @@ async fn at_most_three_fallbacks() {
         .json["id"]
         .as_i64()
         .unwrap();
-    c.db.record_provider_test(p, Some(vec!["m1".into(), "m2".into()]))
+    c.db.record_provider_test(p, Some(vec!["m1".into(), "m2".into()]), None)
         .await
         .unwrap();
     let id = c.post("/api/bots", json!({"name": "Ann"})).await.json["id"]
@@ -288,4 +288,39 @@ async fn group_members_cannot_be_groups_or_deleted_bots() {
     )
     .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_typed_model_is_taken_when_the_service_gives_no_list() {
+    let mut c = login("bot_typed_model").await;
+    let p = c
+        .post(
+            "/api/providers",
+            json!({"name": "p", "base_url": "http://127.0.0.1:1/v1"}),
+        )
+        .await
+        .json["id"]
+        .as_i64()
+        .unwrap();
+    let id = c.post("/api/bots", json!({"name": "Ann"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let path = format!("/api/bots/{id}/models");
+    let typed = json!({"main": {"provider_id": p, "model": "my-own", "thinking": "auto"}});
+    // never tested: no list, so the typed name goes through
+    let r = send(&mut c, Method::PUT, &path, Some(typed.clone())).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    // a list from a good test is checked again ...
+    c.db.record_provider_test(p, Some(vec!["m1".into()]), None)
+        .await
+        .unwrap();
+    let r = send(&mut c, Method::PUT, &path, Some(typed.clone())).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    // ... until a later test fails: then there is no list to go by
+    c.db.record_provider_test(p, None, Some("連不上這個服務"))
+        .await
+        .unwrap();
+    let r = send(&mut c, Method::PUT, &path, Some(typed)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    assert_eq!(r.json["main"]["model"], "my-own");
 }

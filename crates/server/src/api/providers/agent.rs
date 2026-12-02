@@ -62,7 +62,19 @@ pub(super) async fn test(state: &AppState, p: &Provider) -> Result<Json<Value>, 
         Err(_) => (answer("error", None, "Agent 60 秒內沒有回答"), None),
     };
     let verdict = out["state"].as_str().unwrap_or("error");
-    state.db().record_agent_test(p.id, verdict, models).await?;
+    let message = out["message"].as_str().filter(|_| verdict != "ok");
+    if let Some(m) = message {
+        // The message carries the end of the agent's stderr when it died.
+        eprintln!(
+            "測試外接 Agent 失敗：{}：{}",
+            p.name,
+            anybot_provider::scrub(m)
+        );
+    }
+    state
+        .db()
+        .record_agent_test(p.id, verdict, message, models)
+        .await?;
     Ok(Json(out))
 }
 

@@ -203,6 +203,51 @@ async fn test_stores_models() {
     assert_eq!(r.json["error"]["message"], "連不上這個服務");
     let list = c.get("/api/providers").await.json;
     assert_eq!(list["providers"][0]["last_test_ok"], false);
+    assert_eq!(list["providers"][0]["test_message"], "連不上這個服務");
+}
+
+/// A fake service that refuses every call with a 400 that names a reason and
+/// echoes a key-like word.
+async fn refusing_service() -> String {
+    let said = json!({"error": {"message": "bad request: sk-secret1234567890 not allowed"}});
+    let app = Router::new()
+        .route("/v1/models", get(|| async { StatusCode::BAD_GATEWAY }))
+        .route(
+            "/v1/chat/completions",
+            post(move || {
+                let said = said.clone();
+                async move { (StatusCode::BAD_REQUEST, axum::Json(said)) }
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    base
+}
+
+#[tokio::test]
+async fn a_refused_call_is_logged_with_the_reason_and_no_key() {
+    let mut c = login("provider_refused").await;
+    let base = refusing_service().await;
+    let id = c.post("/api/providers", body("refuse", &base)).await.json["id"]
+        .as_i64()
+        .unwrap();
+    c.post(
+        &format!("/api/providers/{id}/try"),
+        json!({"model": "m1", "text": "hi"}),
+    )
+    .await;
+    let logged = c.db.read_since(0, 100).await.unwrap();
+    let call = logged.iter().find(|e| e.data.kind == "model.call").unwrap();
+    let b: Value = serde_json::from_str(&call.data.body).unwrap();
+    let said = b["error_message"].as_str().unwrap();
+    assert!(
+        said.contains("HTTP 400") && said.contains("bad request"),
+        "{said}"
+    );
+    assert!(!call.data.body.contains("sk-secret"), "{}", call.data.body);
 }
 
 #[tokio::test]

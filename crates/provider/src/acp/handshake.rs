@@ -22,11 +22,54 @@ pub struct Probe {
     pub model_option: Option<String>,
 }
 
+/// How the agent can take a session back after its program was ended, as it
+/// says in `initialize`.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Caps {
+    /// `agentCapabilities.loadSession`.
+    pub load: bool,
+    /// `agentCapabilities.sessionCapabilities.resume`.
+    pub resume: bool,
+}
+
+impl Caps {
+    fn read(info: &Value) -> Self {
+        let caps = info.get("agentCapabilities");
+        Self {
+            load: caps
+                .and_then(|c| c.get("loadSession"))
+                .and_then(Value::as_bool)
+                == Some(true),
+            resume: caps
+                .and_then(|c| c.pointer("/sessionCapabilities/resume"))
+                .is_some_and(|v| !v.is_null()),
+        }
+    }
+
+    /// Whether a stopped session can be taken back at all.
+    pub fn any(self) -> bool {
+        self.load || self.resume
+    }
+}
+
+/// A session whose program was ended on purpose (the user pressed stop), so
+/// the next turn can ask the agent to take it back.
+#[derive(Debug, Clone)]
+pub(super) struct Parked {
+    pub session_id: String,
+    pub models: Vec<String>,
+    pub model: Option<String>,
+    pub model_option: Option<String>,
+}
+
 /// A started agent with its session.
 pub(super) struct Started {
     pub peer: Peer,
     pub session_id: String,
     pub probe: Probe,
+    pub caps: Caps,
+    /// The session is an earlier one taken back: the agent remembers it.
+    pub resumed: bool,
 }
 
 /// Why a call during the start did not give a result.
@@ -155,7 +198,7 @@ pub(super) async fn start(
     cwd: &std::path::Path,
     wait: Duration,
 ) -> Result<Started, Failure> {
-    start_with(spec, cwd, wait, None).await
+    start_with(spec, cwd, wait, None, None).await
 }
 
 /// [`start`], sending `meta` as the `_meta` of `session/new`.
@@ -164,16 +207,19 @@ pub(super) async fn start_with(
     cwd: &std::path::Path,
     wait: Duration,
     meta: Option<Value>,
+    parked: Option<&Parked>,
 ) -> Result<Started, Failure> {
     let mut peer = Peer::spawn(&spec.command, cwd).await.map_err(|e| match e {
         super::wire::SpawnError::Missing => Failure::Missing,
         super::wire::SpawnError::Other(m) => Failure::Failed(m),
     })?;
-    match open(&mut peer, cwd, wait, meta).await {
-        Ok((session_id, probe)) => Ok(Started {
+    match open(&mut peer, cwd, wait, meta, parked).await {
+        Ok(opened) => Ok(Started {
             peer,
-            session_id,
-            probe,
+            session_id: opened.session_id,
+            probe: opened.probe,
+            caps: opened.caps,
+            resumed: opened.resumed,
         }),
         Err(f) => {
             peer.kill().await;
@@ -182,12 +228,44 @@ pub(super) async fn start_with(
     }
 }
 
+struct Opened {
+    session_id: String,
+    probe: Probe,
+    caps: Caps,
+    resumed: bool,
+}
+
+/// Take a parked session back with `session/resume` (when the agent offers
+/// it) or `session/load`. `None` if the agent offers neither or refuses.
+async fn take_back(
+    peer: &mut Peer,
+    cwd: &std::path::Path,
+    wait: Duration,
+    caps: Caps,
+    parked: &Parked,
+) -> Option<Value> {
+    let method = if caps.resume {
+        "session/resume"
+    } else if caps.load {
+        "session/load"
+    } else {
+        return None;
+    };
+    let params = json!({
+        "sessionId": parked.session_id,
+        "cwd": cwd.to_string_lossy(),
+        "mcpServers": [],
+    });
+    call(peer, method, params, wait).await.ok()
+}
+
 async fn open(
     peer: &mut Peer,
     cwd: &std::path::Path,
     wait: Duration,
     meta: Option<Value>,
-) -> Result<(String, Probe), Failure> {
+    parked: Option<&Parked>,
+) -> Result<Opened, Failure> {
     let init = json!({
         "protocolVersion": 1,
         "clientCapabilities": {
@@ -199,6 +277,26 @@ async fn open(
     let info = call(peer, "initialize", init, wait)
         .await
         .map_err(failure)?;
+    let caps = Caps::read(&info);
+    if let Some(parked) = parked
+        && let Some(back) = take_back(peer, cwd, wait, caps, parked).await
+    {
+        let (models, current_model, model_option) = read_models(&back);
+        let keep =
+            |new: Vec<String>, old: &[String]| if new.is_empty() { old.to_vec() } else { new };
+        let probe = Probe {
+            agent: agent_label(&info),
+            models: keep(models, &parked.models),
+            current_model: current_model.or_else(|| parked.model.clone()),
+            model_option: model_option.or_else(|| parked.model_option.clone()),
+        };
+        return Ok(Opened {
+            session_id: parked.session_id.clone(),
+            probe,
+            caps,
+            resumed: true,
+        });
+    }
     let mut new = json!({ "cwd": cwd.to_string_lossy(), "mcpServers": [] });
     if let Some(meta) = meta {
         new["_meta"] = meta;
@@ -216,7 +314,12 @@ async fn open(
         current_model,
         model_option,
     };
-    Ok((session_id.to_owned(), probe))
+    Ok(Opened {
+        session_id: session_id.to_owned(),
+        probe,
+        caps,
+        resumed: false,
+    })
 }
 
 /// Ask the agent to switch model, through the config option `option` when

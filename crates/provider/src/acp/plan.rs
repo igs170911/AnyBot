@@ -130,7 +130,7 @@ impl Acp {
         let meta = (self.spec.kind == "claude")
             .then(|| json!({ "claudeCode": { "emitRawSDKMessages": true } }));
         let cwd = self.dir.join("_probe");
-        let mut started = start_with(&self.spec, &cwd, self.wait, meta)
+        let mut started = start_with(&self.spec, &cwd, self.wait, meta, None)
             .await
             .map_err(|f| self.spec.error(f))?;
         let got = ask(&mut started.peer, &started.session_id, command).await;

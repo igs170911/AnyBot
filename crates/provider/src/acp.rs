@@ -85,10 +85,25 @@ pub(crate) struct Live {
     model: Option<String>,
     /// Config option id that picks the model, if the agent uses one.
     model_option: Option<String>,
-    /// The first prompt (instructions, earlier talk) has been sent.
+    /// The first prompt (instructions, earlier talk) has been sent, or the
+    /// agent took back a session that remembers it.
     primed: bool,
+    /// Whether the agent can take this session back after a stop.
+    caps: handshake::Caps,
     /// When it last finished something; for the idle reaper.
     last: tokio::time::Instant,
+}
+
+impl Live {
+    /// What the next turn needs to take this session back.
+    fn parked(&self) -> handshake::Parked {
+        handshake::Parked {
+            session_id: self.session_id.clone(),
+            models: self.models.clone(),
+            model: self.model.clone(),
+            model_option: self.model_option.clone(),
+        }
+    }
 }
 
 /// An external agent as a model service. Cheap to clone.
@@ -142,6 +157,7 @@ impl Acp {
             model: started.probe.current_model.clone(),
             model_option: started.probe.model_option.clone(),
             primed: false,
+            caps: started.caps,
             last: tokio::time::Instant::now(),
         };
         let (tx, mut rx) = mpsc::channel(32);
@@ -220,22 +236,12 @@ impl Acp {
             .session
             .as_ref()
             .map(|s| format!("{}|{}|{s}", self.spec.key, self.spec.command));
+        let cwd = self.cwd(req.session.as_deref());
         let slot = match key.as_deref().and_then(|k| self.pool.get(k)) {
             Some(slot) => slot,
             None => {
-                let started =
-                    handshake::start(&self.spec, &self.cwd(req.session.as_deref()), self.wait)
-                        .await
-                        .map_err(|f| self.spec.error(f))?;
-                let live = Live {
-                    peer: started.peer,
-                    session_id: started.session_id,
-                    models: started.probe.models,
-                    model: started.probe.current_model,
-                    model_option: started.probe.model_option,
-                    primed: false,
-                    last: tokio::time::Instant::now(),
-                };
+                let parked = key.as_deref().and_then(|k| self.pool.take_parked(k));
+                let live = self.start_live(&cwd, parked.as_ref()).await?;
                 match &key {
                     Some(k) => self.pool.put(k, live),
                     None => std::sync::Arc::new(tokio::sync::Mutex::new(live)),
@@ -245,16 +251,7 @@ impl Acp {
         let mut live = slot.lock().await;
         if !live.peer.alive() && live.primed {
             // The program died between turns: start over in this slot.
-            let started =
-                handshake::start(&self.spec, &self.cwd(req.session.as_deref()), self.wait)
-                    .await
-                    .map_err(|f| self.spec.error(f))?;
-            live.peer = started.peer;
-            live.session_id = started.session_id;
-            live.models = started.probe.models;
-            live.model = started.probe.current_model;
-            live.model_option = started.probe.model_option;
-            live.primed = false;
+            *live = self.start_live(&cwd, None).await?;
         }
         self.choose_model(&mut live, &req.model, tx).await;
         let text =
@@ -266,9 +263,34 @@ impl Acp {
             live.peer.kill().await;
             if let Some(k) = &key {
                 self.pool.remove(k);
+                if ended.stopped && live.caps.any() {
+                    self.pool.park(k, live.parked());
+                }
             }
         }
         Ok(())
+    }
+
+    /// Start a program with a session: the `parked` one taken back when the
+    /// agent allows, else a new one.
+    async fn start_live(
+        &self,
+        cwd: &std::path::Path,
+        parked: Option<&handshake::Parked>,
+    ) -> Result<Live, ProviderError> {
+        let started = handshake::start_with(&self.spec, cwd, self.wait, None, parked)
+            .await
+            .map_err(|f| self.spec.error(f))?;
+        Ok(Live {
+            peer: started.peer,
+            session_id: started.session_id,
+            models: started.probe.models,
+            model: started.probe.current_model,
+            model_option: started.probe.model_option,
+            primed: started.resumed,
+            caps: started.caps,
+            last: tokio::time::Instant::now(),
+        })
     }
 
     /// Switch the session to `model` if it differs and the agent offers it;

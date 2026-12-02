@@ -116,6 +116,18 @@ async fn two_models(s: &Setup) {
 }
 
 #[tokio::test]
+async fn a_failed_call_is_logged_with_what_the_service_said() {
+    let s = setup("turn-errmsg", 1).await;
+    s.fake.script(1, vec![Step::Fail(ErrorKind::QuotaExceeded)]);
+    say(&s, "c1", "嗨").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    let events = s.db.thread_history(s.thread).await.unwrap();
+    let call = events.iter().find(|e| e.data.kind == "model.call").unwrap();
+    assert_eq!(body(call)["error_kind"], "quota_exceeded");
+    assert_eq!(body(call)["error_message"], "額度用完了");
+}
+
+#[tokio::test]
 async fn fallback_on_auth_error_writes_note() {
     let s = setup("turn-fallback", 2).await;
     two_models(&s).await;
@@ -282,4 +294,41 @@ async fn plan_usage_is_stored_and_not_written_into_the_chat() {
             .iter()
             .any(|k| k == "provider.plan")
     );
+}
+
+#[tokio::test]
+async fn a_changed_model_leaves_a_note_beside_the_next_answer() {
+    let s = setup("turn-changed", 2).await;
+    say(&s, "c1", "第一個").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    let notes = |item: Item| match item {
+        Item::Bot { notes, .. } => notes,
+        other => unreachable!("{other:?}"),
+    };
+    assert!(
+        notes(bot_item(&s).await).is_empty(),
+        "the first answer has no note"
+    );
+    let other = BotModel {
+        rank: 0,
+        provider_id: 2,
+        model: "m1".into(),
+        thinking: "auto".into(),
+    };
+    s.db.set_bot_models(s.bot, vec![other]).await.unwrap();
+    say(&s, "c2", "第二個").await;
+    wait_for(&s.db, s.thread, "turn.ended", 2).await;
+    let got = notes(bot_item(&s).await);
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert!(
+        got[0].starts_with("改用 m1・") && got[0].contains("（上一個是 "),
+        "{got:?}"
+    );
+    // the note is not part of what the model is sent
+    let sent = format!("{:?}", s.fake.calls().last().unwrap().1.messages);
+    assert!(!sent.contains("改用"), "{sent}");
+    // a third answer with the same model has no new note
+    say(&s, "c3", "第三個").await;
+    wait_for(&s.db, s.thread, "turn.ended", 3).await;
+    assert!(notes(bot_item(&s).await).is_empty());
 }

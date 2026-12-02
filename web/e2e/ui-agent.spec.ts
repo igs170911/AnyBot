@@ -86,3 +86,27 @@ test("agent_chat_only", async ({ page, context }) => {
   await box.press("Enter");
   await expect(page.locator(".reply .text")).toHaveCount(2);
 });
+
+test("agent_test_reason_survives_reload", async ({ page, context }) => {
+  await login(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const added = await context.request.post("/api/providers", {
+    data: {
+      mode: "agent",
+      agent_kind: "opencode",
+      launch: `${FAKE} crash`,
+    },
+  });
+  const { id } = (await added.json()) as { id: number };
+  const tested = await context.request.post(`/api/providers/${id}/test`, {
+    data: {},
+  });
+  expect(((await tested.json()) as { state: string }).state).toBe("error");
+
+  // a fresh page load still knows why it failed
+  await page.goto("/#/manage/models");
+  await page.reload();
+  await page.locator(".service-row", { hasText: "OpenCode" }).click();
+  await expect(page.locator(".test-why")).toContainText("boom");
+  await page.screenshot({ path: `${SCREENS}/agent-test-reason.png` });
+});

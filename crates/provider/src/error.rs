@@ -108,9 +108,35 @@ impl ProviderError {
     }
 }
 
+/// A message made safe to write to a log: words that look like a key
+/// (`sk-…`, or a long run of letters and digits) are replaced by `***`.
+pub fn scrub(message: &str) -> String {
+    let looks_secret = |w: &str| {
+        let w = w.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_');
+        w.starts_with("sk-")
+            || w.starts_with("key-")
+            || (w.len() >= 24
+                && w.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                && w.chars().any(|c| c.is_ascii_digit()))
+    };
+    message
+        .split(' ')
+        .map(|w| if looks_secret(w) { "***" } else { w })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scrub_hides_key_like_words() {
+        let said = "Incorrect API key provided: sk-abc123def456. See docs";
+        assert_eq!(scrub(said), "Incorrect API key provided: *** See docs");
+        assert_eq!(scrub("Agent 沒回應：boom"), "Agent 沒回應：boom");
+    }
 
     #[test]
     fn error_kind_from_status() {

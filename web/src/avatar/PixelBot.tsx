@@ -14,6 +14,7 @@ export function PixelBot({ scale = 4, title, ...opts }: PixelBotProps) {
       height={H * scale}
       viewBox={`0 0 ${W} ${H}`}
       shapeRendering="crispEdges"
+      data-state={opts.state}
       role={title ? "img" : "presentation"}
       aria-label={title}
     >

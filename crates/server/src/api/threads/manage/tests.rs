@@ -238,7 +238,7 @@ async fn running_thread_cannot_be_archived() {
         .json["id"]
         .as_i64()
         .unwrap();
-    c.db.record_provider_test(p, Some(vec!["m1".into()]))
+    c.db.record_provider_test(p, Some(vec!["m1".into()]), None)
         .await
         .unwrap();
     let model = json!({"provider_id": p, "model": "m1", "thinking": "auto"});

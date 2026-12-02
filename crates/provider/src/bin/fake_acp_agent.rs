@@ -11,7 +11,10 @@
 //! `usage` (answer `/usage` the Claude Code way: a `_claude/sdkMessage` with
 //! the report, only if `session/new` asked for raw messages), `status`
 //! (answer `/status` the Codex way: text lines), `usagetext` (answer with
-//! words nobody can parse).
+//! words nobody can parse), `load` (advertise `loadSession` and replay a
+//! little history on `session/load`), `resume` (advertise
+//! `sessionCapabilities.resume`), `slowfirst` (the prompt `hi` behaves like
+//! `slowcancel`; any other prompt is answered like `echo`).
 
 use std::io::{BufRead, Write};
 use std::sync::mpsc;
@@ -91,6 +94,17 @@ impl Agent {
         self.lines.recv_timeout(wait).ok()
     }
 
+    fn capabilities(&self) -> Value {
+        let mut caps = json!({});
+        if self.has("load") {
+            caps["loadSession"] = json!(true);
+        }
+        if self.has("resume") {
+            caps["sessionCapabilities"] = json!({ "resume": {} });
+        }
+        caps
+    }
+
     fn new_session(&mut self, id: &Value, params: &Value) {
         let cwd = params.get("cwd").and_then(Value::as_str).unwrap_or("");
         if !std::path::Path::new(cwd).is_absolute() {
@@ -110,7 +124,8 @@ impl Agent {
             .pointer("/_meta/claudeCode/emitRawSDKMessages")
             .and_then(Value::as_bool)
             .unwrap_or(false);
-        let mut result = json!({ "sessionId": format!("s-{}", self.sessions) });
+        let mut result =
+            json!({ "sessionId": format!("s{}-{}", std::process::id(), self.sessions) });
         if self.has("models") {
             result["models"] = json!({
                 "currentModelId": "m-a",
@@ -279,7 +294,15 @@ impl Agent {
             rate_limit(session, "five_hour", 0.32, soon + 2 * 3600);
             rate_limit(session, "seven_day", 18.0, soon + 3 * 86_400);
             chunk(session, "agent_message_chunk", "ok");
-        } else if self.has("echo") {
+        } else if self.has("slowfirst") && text == "hi" {
+            chunk(
+                session,
+                "agent_message_chunk",
+                &format!("pid={};", std::process::id()),
+            );
+            self.wait_cancel(id);
+            return;
+        } else if self.has("echo") || self.has("slowfirst") {
             chunk(
                 session,
                 "agent_message_chunk",
@@ -326,7 +349,7 @@ impl Agent {
     /// Hold the turn open; answer `cancelled` on `session/cancel` only if
     /// the words say we honour it.
     fn wait_cancel(&self, id: &Value) {
-        let honour = self.has("slowcancel") || self.has("tool");
+        let honour = self.has("slowcancel") || self.has("slowfirst") || self.has("tool");
         for _ in 0..300 {
             let Some(msg) = self.next(Duration::from_millis(100)) else {
                 continue;
@@ -346,12 +369,24 @@ impl Agent {
                 &id,
                 json!({
                     "protocolVersion": 1,
-                    "agentCapabilities": {},
+                    "agentCapabilities": self.capabilities(),
                     "agentInfo": { "name": "fake-acp", "title": "Fake Agent", "version": "1.0" },
                     "authMethods": [],
                 }),
             ),
             Some("session/new") => self.new_session(&id, &params),
+            Some("session/load") if self.has("load") => {
+                let session = params.get("sessionId").and_then(Value::as_str);
+                chunk(
+                    session.unwrap_or_default(),
+                    "agent_message_chunk",
+                    "舊的內容",
+                );
+                reply(&id, Value::Null);
+            }
+            Some("session/resume") if self.has("resume") => {
+                reply(&id, json!({}));
+            }
             Some("session/set_model") if !self.has("config") => self.set_model(&id, &params),
             Some("session/set_config_option") => self.set_option(&id, &params),
             Some("session/prompt") => self.prompt(&id, &params),

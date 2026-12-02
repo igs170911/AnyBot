@@ -315,14 +315,12 @@ fn apply(item: &mut Item, e: &Event) {
 
 fn switch_note(b: &Value) -> String {
     let name = |side: &str| {
-        b.get(side)
-            .and_then(|v| v.get("model"))
-            .and_then(Value::as_str)
-            .unwrap_or("?")
-            .to_owned()
+        let m = b.get(side);
+        let text = |k: &str| m.and_then(|v| v.get(k)).and_then(Value::as_str);
+        text("label").or(text("model")).unwrap_or("?").to_owned()
     };
     let reason = b.get("reason").and_then(Value::as_str).unwrap_or_default();
-    format!("{}，改用 {}", reason, name("to"))
+    format!("改用 {} 繼續（{}：{reason}）", name("to"), name("from"))
 }
 
 /// Messages queued and neither cancelled nor sent, oldest first, from the

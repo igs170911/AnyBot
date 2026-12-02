@@ -6,18 +6,13 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api, type Locality, type Provider } from "../../../lib/api";
+import { ApiError, api, type Provider } from "../../../lib/api";
+import { LOCALITY } from "../../../lib/destination";
 import { onServerEvent } from "../../../lib/eventStream";
 import { AddServiceDialog } from "./AddServiceDialog";
 import { planSummary } from "./plan";
 import { ServicePanel } from "./ServicePanel";
 import "./models.css";
-
-const LOCALITY: Record<Locality, string> = {
-  local: "本機",
-  lan: "區網",
-  cloud: "雲端",
-};
 
 function host(url: string): string {
   try {

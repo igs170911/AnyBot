@@ -38,6 +38,25 @@ fn role(r: Role) -> &'static str {
     }
 }
 
+/// Models (`base|model`) that answered 400 to `reasoning_effort`. Kept for
+/// as long as the program runs; one refusal is enough to stop sending it.
+static NO_REASONING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn refusal_key(base: &str, model: &str) -> String {
+    format!("{}|{model}", base.trim_end_matches('/'))
+}
+
+fn refuses_reasoning(base: &str, model: &str) -> bool {
+    let key = refusal_key(base, model);
+    NO_REASONING.lock().is_ok_and(|all| all.contains(&key))
+}
+
+fn remember_refusal(base: &str, model: &str) {
+    if let Ok(mut all) = NO_REASONING.lock() {
+        all.push(refusal_key(base, model));
+    }
+}
+
 fn effort(t: Thinking) -> Option<&'static str> {
     match t {
         Thinking::Auto => None,
@@ -144,18 +163,34 @@ impl OpenAi {
     pub fn chat(&self, req: &Request) -> mpsc::Receiver<Event> {
         let (tx, rx) = mpsc::channel(64);
         let this = self.clone();
-        let body = chat_body(req);
-        tokio::spawn(async move { this.run(body, tx).await });
+        let mut body = chat_body(req);
+        if refuses_reasoning(&self.base, &req.model)
+            && let Some(map) = body.as_object_mut()
+        {
+            map.remove("reasoning_effort");
+        }
+        let model = req.model.clone();
+        tokio::spawn(async move { this.run(body, model, tx).await });
         rx
     }
 
-    async fn run(&self, body: Value, tx: mpsc::Sender<Event>) {
+    async fn run(&self, mut body: Value, model: String, tx: mpsc::Sender<Event>) {
         let mut sent = false;
         let mut retry = 0;
         loop {
             let Err(f) = self.attempt(&body, &tx, &mut sent).await else {
                 return;
             };
+            // The model does not take a thinking level: remember that, and
+            // ask again at once without it (this does not use up a retry).
+            if f.names_reasoning
+                && !sent
+                && let Some(map) = body.as_object_mut()
+                && map.remove("reasoning_effort").is_some()
+            {
+                remember_refusal(&self.base, &model);
+                continue;
+            }
             let again = f.err.kind == ErrorKind::Temporary && !sent && retry < MAX_RETRIES;
             if !again || tx.is_closed() {
                 let _ = tx.send(Event::error(f.err)).await;

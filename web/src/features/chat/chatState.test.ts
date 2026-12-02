@@ -312,3 +312,25 @@ describe("message states", () => {
     expect(s.queue[0]?.now).toBe(true);
   });
 });
+
+describe("model switch note", () => {
+  it("names_both_models_and_the_reason", () => {
+    let s = applyEvent(emptyChat, ev("turn.started", {}, 1));
+    s = applyEvent(
+      s,
+      ev(
+        "model.switched",
+        {
+          from: { model: "a", label: "a・甲" },
+          to: { model: "b", label: "b・乙" },
+          reason: "金鑰不能用",
+        },
+        1,
+      ),
+    );
+    const item = s.items.find((i) => i.kind === "bot");
+    expect(item?.kind === "bot" && item.notes).toEqual([
+      "改用 b・乙 繼續（a・甲：金鑰不能用）",
+    ]);
+  });
+});

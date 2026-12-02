@@ -11,6 +11,9 @@ use crate::error::{ErrorKind, ProviderError};
 pub(crate) struct Failure {
     pub(crate) err: ProviderError,
     pub(crate) retry_after: Option<Duration>,
+    /// The service refused the request and named `reasoning_effort` as the
+    /// problem (in `error.param` or its message).
+    pub(crate) names_reasoning: bool,
 }
 
 impl From<ProviderError> for Failure {
@@ -18,6 +21,7 @@ impl From<ProviderError> for Failure {
         Self {
             err,
             retry_after: None,
+            names_reasoning: false,
         }
     }
 }
@@ -59,5 +63,14 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
         let said: String = said.chars().take(300).collect();
         err.message = format!("{}：{said}", err.message);
     }
-    Failure { err, retry_after }
+    let names_reasoning = matches!(status, 400 | 422)
+        && (e["param"].as_str() == Some("reasoning_effort")
+            || e["message"]
+                .as_str()
+                .is_some_and(|m| m.contains("reasoning_effort")));
+    Failure {
+        err,
+        retry_after,
+        names_reasoning,
+    }
 }

@@ -144,8 +144,11 @@ function mapTurn(
 }
 
 function switchNote(b: Body): string {
-  const to = (b.to ?? {}) as Body;
-  return `${str(b.reason)}，改用 ${str(to.model)}`;
+  const name = (side: unknown) => {
+    const m = (side ?? {}) as Body;
+    return str(m.label) || str(m.model) || "?";
+  };
+  return `改用 ${name(b.to)} 繼續（${name(b.from)}：${str(b.reason)}）`;
 }
 
 function turnEnded(

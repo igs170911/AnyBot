@@ -258,10 +258,17 @@ async fn stop_ends_a_program_that_ignores_cancel_within_two_seconds() {
 }
 
 #[tokio::test]
-async fn stop_keeps_a_program_that_honours_cancel() {
+async fn stop_ends_the_program_even_when_it_honours_cancel() {
     let pool = AcpPool::default();
     let a = client("slowcancel", "slowcancel", &pool);
-    let mut rx = a.chat(&ask(Some("s"), user("hi")));
+    let text = stop_after_first_words(&a, "s").await;
+    assert!(until(Duration::from_secs(2), || !alive(&field(&text, "pid"))).await);
+    assert!(until(Duration::from_secs(1), || pool.is_empty()).await);
+}
+
+/// Ask, wait for the first words, then stop (drop the receiver).
+async fn stop_after_first_words(a: &Acp, session: &str) -> String {
+    let mut rx = a.chat(&ask(Some(session), user("hi")));
     let mut text = String::new();
     while !text.contains(';') {
         if let Some(Event::TextDelta { text: t }) = rx.recv().await {
@@ -269,10 +276,50 @@ async fn stop_keeps_a_program_that_honours_cancel() {
         }
     }
     drop(rx);
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    assert!(alive(&field(&text, "pid")));
-    assert_eq!(pool.len(), 1);
+    text
+}
+
+/// After a stop, the next turn's answer, with the pid of the first program.
+async fn turn_after_a_stop(name: &str, words: &str) -> (String, String) {
+    let pool = AcpPool::default();
+    let a = client(name, words, &pool);
+    let first = stop_after_first_words(&a, "r").await;
+    assert!(until(Duration::from_secs(4), || !alive(&field(&first, "pid"))).await);
+    let history = vec![
+        Message::text(Role::User, "hi"),
+        Message::text(Role::Assistant, "半句"),
+        Message::text(Role::User, "接著說"),
+    ];
+    let next = text_of(&collect(a.chat(&ask(Some("r"), history))).await);
     pool.close_all().await;
+    (field(&first, "pid"), next)
+}
+
+#[tokio::test]
+async fn after_a_stop_the_session_is_taken_back_with_load() {
+    let (pid, next) = turn_after_a_stop("load-back", "slowfirst load").await;
+    assert_ne!(field(&next, "pid"), pid, "a new program");
+    assert!(field(&next, "session").starts_with(&format!("s{pid}-")));
+    assert_eq!(next.split("prompt=").nth(1).unwrap(), "接著說");
+}
+
+#[tokio::test]
+async fn after_a_stop_the_session_is_taken_back_with_resume() {
+    let (pid, next) = turn_after_a_stop("resume-back", "slowfirst resume").await;
+    assert!(field(&next, "session").starts_with(&format!("s{pid}-")));
+    assert_eq!(next.split("prompt=").nth(1).unwrap(), "接著說");
+}
+
+#[tokio::test]
+async fn an_agent_that_cannot_take_a_session_back_gets_the_talk_again() {
+    let (pid, next) = turn_after_a_stop("no-back", "slowfirst").await;
+    assert!(!field(&next, "session").starts_with(&format!("s{pid}-")));
+    let prompt = next.split("prompt=").nth(1).unwrap();
+    assert!(
+        prompt.contains("[先前的對話]\n使用者：hi\n助手：半句"),
+        "{prompt}"
+    );
+    assert!(prompt.ends_with("接著說"));
 }
 
 #[tokio::test]

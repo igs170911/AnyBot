@@ -312,7 +312,9 @@ struct ModelsBody {
     fallbacks: Vec<ModelBody>,
 }
 
-/// The model must be on the service's list, unless that list is empty (never tested).
+/// The model must be on the service's list, unless there is no list to go by:
+/// it is empty (never tested, or the service gives none) or the last test
+/// failed. Then the name the user typed is taken as it is.
 async fn check_model(state: &AppState, m: &ModelBody) -> Result<(), ApiError> {
     if m.model.trim().is_empty() {
         return Err(ApiError::bad_request("要選一個模型"));
@@ -326,7 +328,7 @@ async fn check_model(state: &AppState, m: &ModelBody) -> Result<(), ApiError> {
         .await
         .map_err(map_error)?
         .ok_or_else(|| ApiError::bad_request("找不到這個服務"))?;
-    if !p.models.is_empty() && !p.models.contains(&m.model) {
+    if !p.models.is_empty() && p.last_test_ok != Some(false) && !p.models.contains(&m.model) {
         return Err(ApiError::bad_request(format!(
             "{} 沒有 {} 這個模型",
             p.name, m.model
