@@ -146,6 +146,18 @@ impl Db {
         .await
     }
 
+    /// Revoke every device (the password was reset): each must log in again.
+    /// How many were logged in.
+    pub async fn revoke_all_devices(&self) -> Result<usize> {
+        self.write(|conn| {
+            Ok(conn.execute(
+                "UPDATE devices SET revoked_ms = ?1 WHERE revoked_ms IS NULL",
+                params![now_ms()],
+            )?)
+        })
+        .await
+    }
+
     /// Revoke a device. Returns false if it does not exist or was already revoked.
     pub async fn revoke_device(&self, id: &str) -> Result<bool> {
         let id = id.to_owned();

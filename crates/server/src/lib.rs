@@ -20,8 +20,10 @@ use std::future::Future;
 
 use axum::Router;
 
+pub use anybot_files::{WATCH_ARG, end_leftovers as end_leftover_commands, watch as command_watch};
 pub use anybot_sandbox::{LAUNCH_ARG as SANDBOX_ARG, launch as sandbox_launch};
 pub use api::ScanConfig;
+pub use auth::{ResetError, reset_password};
 pub use listen::{FALLBACK_PORTS, bind};
 pub use state::AppState;
 

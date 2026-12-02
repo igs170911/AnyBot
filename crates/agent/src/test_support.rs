@@ -179,9 +179,14 @@ pub struct Setup {
     pub thread: i64,
 }
 
+/// The built-in tools behind a gate that allows everything.
+pub fn open_toolbox() -> Toolbox {
+    Toolbox::default().with_gate(Arc::new(anybot_tools::test_support::AllowAll))
+}
+
 pub async fn setup(name: &str, providers: usize) -> Setup {
     let fake = Arc::new(Fake::default());
-    let (db, agent, bot, thread) = build(name, providers, fake.clone(), Toolbox::default()).await;
+    let (db, agent, bot, thread) = build(name, providers, fake.clone(), open_toolbox()).await;
     Setup {
         db,
         fake,

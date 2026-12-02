@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 pub const PERMIT_TTL_MS: i64 = 5 * 60 * 1000;
 
 pub use anybot_tools::Permit;
+use anybot_tools::{PermitCheck, ToolContext};
 
 /// What a valid permit says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,7 +31,7 @@ pub struct Claims {
 pub enum PermitError {
     /// Not made by this gate, or changed since.
     Forged,
-    /// Made for another tool or other arguments.
+    /// Made for another tool, other arguments, another Bot or another call.
     WrongCall,
     /// Too old.
     Expired,
@@ -94,7 +95,7 @@ fn args_hash(args: &Value) -> String {
 
 impl Permits {
     /// Sign a permit for one call.
-    pub(super) fn issue(
+    pub(crate) fn issue(
         &self,
         bot_id: i64,
         call_id: &str,
@@ -151,6 +152,42 @@ impl Permits {
     }
 }
 
+impl PermitError {
+    /// Why, for the model.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Self::Forged => "forged",
+            Self::WrongCall => "for another call",
+            Self::Expired => "expired",
+        }
+    }
+}
+
+impl Permits {
+    /// [`Permits::verify`], and the permit must be for this Bot and call.
+    pub fn verify_for(
+        &self,
+        tool: &str,
+        args: &Value,
+        ctx: &ToolContext,
+        now_ms: i64,
+    ) -> Result<Claims, PermitError> {
+        let c = self.verify(ctx.permit.token(), tool, args, now_ms)?;
+        if c.bot_id != ctx.bot_id || c.call_id != ctx.call_id {
+            return Err(PermitError::WrongCall);
+        }
+        Ok(c)
+    }
+}
+
+impl PermitCheck for Permits {
+    fn verify(&self, tool: &str, args: &Value, ctx: &ToolContext) -> Result<(), String> {
+        self.verify_for(tool, args, ctx, super::now_ms())
+            .map(|_| ())
+            .map_err(|e| e.reason().to_owned())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -198,6 +235,61 @@ mod tests {
         assert_eq!(
             a.verify(Permit::unchecked().token(), "now", &args, 1),
             Err(PermitError::Forged)
+        );
+    }
+
+    fn ctx(permit: Permit, bot_id: i64, call_id: &str) -> ToolContext {
+        ToolContext {
+            db: anybot_tools::test_support::temp_db("permit-ctx"),
+            bot_id,
+            thread_id: 1,
+            turn_id: 1,
+            step: 1,
+            call_id: call_id.into(),
+            stop: tokio::sync::watch::channel(false).1,
+            permit,
+        }
+    }
+
+    #[tokio::test]
+    async fn the_tools_check_refuses_forged_expired_and_other_calls() {
+        let p = Permits::default();
+        let args = json!({"path": "a.txt", "old": "x", "new": "y"});
+        let now = super::super::now_ms();
+        let good = p.issue(7, "c1", "edit_file", &args, now);
+        let check: &dyn PermitCheck = &p;
+        assert_eq!(
+            check.verify("edit_file", &args, &ctx(good.clone(), 7, "c1")),
+            Ok(())
+        );
+        let other_args = json!({"path": "~/.ssh/id_rsa", "old": "x", "new": "y"});
+        let refused =
+            |tool: &str, a: &Value, c: ToolContext| check.verify(tool, a, &c).unwrap_err();
+        assert_eq!(
+            refused("edit_file", &other_args, ctx(good.clone(), 7, "c1")),
+            "for another call"
+        );
+        assert_eq!(
+            refused("shell", &args, ctx(good.clone(), 7, "c1")),
+            "for another call"
+        );
+        assert_eq!(
+            refused("edit_file", &args, ctx(good.clone(), 8, "c1")),
+            "for another call"
+        );
+        assert_eq!(
+            refused("edit_file", &args, ctx(good.clone(), 7, "c2")),
+            "for another call"
+        );
+        let old = p.issue(7, "c1", "edit_file", &args, now - PERMIT_TTL_MS - 1_000);
+        assert_eq!(refused("edit_file", &args, ctx(old, 7, "c1")), "expired");
+        let foreign = Permits::default().issue(7, "c1", "edit_file", &args, now);
+        assert_eq!(refused("edit_file", &args, ctx(foreign, 7, "c1")), "forged");
+        let made_up = Permit::signed("6869.00".into());
+        assert_eq!(refused("edit_file", &args, ctx(made_up, 7, "c1")), "forged");
+        assert_eq!(
+            refused("edit_file", &args, ctx(Permit::unchecked(), 7, "c1")),
+            "forged"
         );
     }
 

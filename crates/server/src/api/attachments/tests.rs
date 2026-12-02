@@ -119,3 +119,53 @@ async fn send_with_attachment_stores_event() {
     assert_eq!(page["items"][0]["attachments"][0]["name"], "a.txt");
     assert_eq!(page["items"][0]["attachments"][0]["bytes"], 5);
 }
+
+/// Send a POST that promises `promised` bytes, sends `sent` of them and hangs up.
+async fn cut_upload(c: &Client, name: &str, promised: usize, sent: usize) {
+    use tokio::io::AsyncWriteExt;
+    let (addr, cookie) = c.listen().await;
+    let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let head = format!(
+        "POST /api/attachments?name={name} HTTP/1.1\r\nHost: x\r\nCookie: {cookie}\r\n\
+         Content-Type: application/octet-stream\r\nContent-Length: {promised}\r\n\r\n"
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    s.write_all(&vec![7u8; sent]).await.unwrap();
+    s.flush().await.unwrap();
+    drop(s);
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+}
+
+fn stored(c: &Client) -> Vec<String> {
+    std::fs::read_dir(c.db.files_folder())
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+async fn an_upload_cut_off_midway_leaves_no_file_and_no_row() {
+    let c = login("attach_cut").await;
+    cut_upload(&c, "half.bin", 1_000_000, 100_000).await;
+    assert!(stored(&c).is_empty(), "nothing kept: {:?}", stored(&c));
+    // a whole upload over the same kind of connection is kept, with no temp file
+    let (addr, cookie) = c.listen().await;
+    let body = vec![1u8; 2000];
+    let mut res = tokio::net::TcpStream::connect(addr).await.unwrap();
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let head = format!(
+        "POST /api/attachments?name=whole.bin HTTP/1.1\r\nHost: x\r\nCookie: {cookie}\r\n\
+         Content-Type: application/octet-stream\r\nContent-Length: 2000\r\nConnection: close\r\n\r\n"
+    );
+    res.write_all(head.as_bytes()).await.unwrap();
+    res.write_all(&body).await.unwrap();
+    let mut text = String::new();
+    res.read_to_string(&mut text).await.unwrap();
+    assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+    let names = stored(&c);
+    assert_eq!(names.len(), 1, "{names:?}");
+    assert!(!names[0].starts_with("tmp-"));
+}

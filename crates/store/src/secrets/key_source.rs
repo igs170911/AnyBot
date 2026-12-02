@@ -4,6 +4,8 @@ use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
+use zeroize::Zeroize;
+
 use crate::error::{Error, Result};
 
 /// Length of the master key in bytes.
@@ -74,27 +76,63 @@ impl KeySource for FileSource {
     }
 
     fn create(&self, key: &Key) -> Result<()> {
-        let io = |e: std::io::Error| Error::io(&self.path, e);
-        let mut opts = OpenOptions::new();
-        opts.write(true).create_new(true);
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
-        let mut file = opts.open(&self.path).map_err(io)?;
-        file.write_all(to_hex(key).as_bytes()).map_err(io)?;
-        file.sync_all().map_err(io)
+        let tmp = self.write_temp(key)?;
+        // a link cannot replace a file that is there: the key appears whole or not at all
+        let linked = match std::fs::hard_link(&tmp, &self.path) {
+            // a file system without links: rename, after one more look
+            Err(e) if e.kind() != ErrorKind::AlreadyExists && !self.path.exists() => {
+                std::fs::rename(&tmp, &self.path)
+            }
+            other => other,
+        };
+        let _ = std::fs::remove_file(&tmp);
+        linked.map_err(|e| Error::io(&self.path, e))?;
+        self.sync_dir()
     }
 
     fn replace(&self, key: &Key) -> Result<()> {
-        let io = |e: std::io::Error| Error::io(&self.path, e);
-        let tmp = self.path.with_extension("key.new");
+        let tmp = self.write_temp(key)?;
+        if let Err(e) = std::fs::rename(&tmp, &self.path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(Error::io(&self.path, e));
+        }
+        self.sync_dir()
+    }
+}
+
+impl FileSource {
+    /// The key written to a new file next to `master.key` and flushed to the
+    /// disk (NFR-sec-4): a crash while writing leaves only that file.
+    fn write_temp(&self, key: &Key) -> Result<PathBuf> {
+        let tmp = self
+            .path
+            .with_extension(format!("key.{}.tmp", std::process::id()));
+        let io = |e: std::io::Error| Error::io(&tmp, e);
         let mut opts = OpenOptions::new();
         opts.write(true).create(true).truncate(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut opts, 0o600);
         let mut file = opts.open(&tmp).map_err(io)?;
-        file.write_all(to_hex(key).as_bytes()).map_err(io)?;
-        file.sync_all().map_err(io)?;
-        std::fs::rename(&tmp, &self.path).map_err(io)
+        let mut text = to_hex(key);
+        let written = file
+            .write_all(text.as_bytes())
+            .and_then(|()| file.sync_all());
+        text.zeroize();
+        if let Err(e) = written {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(io(e));
+        }
+        Ok(tmp)
+    }
+
+    /// Flush the folder, so the new name is on the disk too.
+    fn sync_dir(&self) -> Result<()> {
+        let Some(dir) = self.path.parent() else {
+            return Ok(());
+        };
+        std::fs::File::open(dir)
+            .and_then(|d| d.sync_all())
+            .map_err(|e| Error::io(dir, e))
     }
 }
 

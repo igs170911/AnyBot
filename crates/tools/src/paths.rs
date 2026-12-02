@@ -1,0 +1,172 @@
+//! The one way a path the model wrote becomes the real one (FR-files-20,
+//! FR-gate-10), used by the permission gate to judge it and by the file tools
+//! to open it, so both always look at the same file. Also where a Bot works
+//! and where AnyBot keeps its own data.
+//!
+//! `~` is expanded, a relative path is taken from the work folder, and the
+//! parts are walked one by one the way the system does: a link is followed as
+//! soon as it is met, so `link/..` goes where `open()` would go, and `.` and
+//! `..` are removed. A part that does not exist yet is kept as written.
+
+use std::path::{Component, Path, PathBuf};
+
+use anybot_store::{Db, ViewCtx};
+
+/// Whether this system's file names ignore case (macOS): `~/.SSH` is `~/.ssh`.
+pub const CASE_INSENSITIVE_FS: bool = cfg!(target_os = "macos");
+
+/// The real, absolute path of `raw`.
+pub fn real_path(raw: &str, home: &Path, work: &Path) -> PathBuf {
+    let raw = raw.trim();
+    let base = if raw == "~" || raw.starts_with("~/") {
+        home.join(raw.trim_start_matches('~').trim_start_matches('/'))
+    } else if raw.starts_with('/') {
+        PathBuf::from(raw)
+    } else {
+        work.join(raw)
+    };
+    resolve(&base)
+}
+
+/// Walk the components one by one, following a link as soon as one is found.
+fn resolve(path: &Path) -> PathBuf {
+    let mut cur = PathBuf::from("/");
+    for c in path.components() {
+        match c {
+            Component::Normal(name) => {
+                cur.push(name);
+                let is_link = std::fs::symlink_metadata(&cur).is_ok_and(|m| m.is_symlink());
+                if is_link && let Ok(real) = std::fs::canonicalize(&cur) {
+                    cur = real;
+                }
+            }
+            Component::ParentDir => {
+                cur.pop();
+            }
+            _ => {}
+        }
+    }
+    cur
+}
+
+/// Whether `path` is `dir` or inside it; on a system whose names ignore case,
+/// ignoring case (`fold`).
+pub fn inside(path: &Path, dir: &Path, fold: bool) -> bool {
+    if !fold {
+        return path.starts_with(dir);
+    }
+    let low = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    low(path).starts_with(low(dir))
+}
+
+/// The folder AnyBot keeps its own data in: the database, `master.key`, the
+/// certificates. No Bot may read or change it, in any mode (NFR-bot-3).
+pub fn data_dir(db: &Db) -> PathBuf {
+    let dir = db.path().parent().unwrap_or_else(|| Path::new("."));
+    let abs = if dir.is_absolute() {
+        dir.to_path_buf()
+    } else {
+        std::env::current_dir().map_or_else(|_| dir.to_path_buf(), |c| c.join(dir))
+    };
+    resolve(&abs)
+}
+
+/// A folder name made of the Bot's name.
+fn folder_name(name: &str) -> String {
+    let n: String = name
+        .chars()
+        .map(|c| {
+            if c == '/' || c == '\\' || c.is_control() {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let n = n.trim().trim_start_matches('.').to_owned();
+    if n.is_empty() { "bot".to_owned() } else { n }
+}
+
+/// The Bot's work folder (FR-files-1): its `bot.work_dir` setting (a relative
+/// one is from `home`), or `~/AnyBot/<name>`. Not created here.
+pub async fn work_dir(db: &Db, bot_id: i64, home: &Path) -> PathBuf {
+    let ctx = ViewCtx {
+        bot: Some(bot_id),
+        device: None,
+    };
+    let set = db
+        .get_setting("bot.work_dir", ctx)
+        .await
+        .ok()
+        .and_then(|(v, _)| v.as_str().map(|s| s.trim().to_owned()))
+        .unwrap_or_default();
+    if !set.is_empty() {
+        return real_path(&set, home, home);
+    }
+    let name = match db.get_bot(bot_id).await {
+        Ok(Some(b)) => folder_name(&b.name),
+        _ => "bot".to_owned(),
+    };
+    resolve(&home.join("AnyBot").join(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(name: &str) -> PathBuf {
+        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/tools-tests")
+            .join(format!("{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::canonicalize(d).unwrap()
+    }
+
+    #[test]
+    fn dots_tilde_and_relative_paths_are_resolved() {
+        let (home, work) = (Path::new("/h/u"), Path::new("/h/u/AnyBot/B"));
+        let p = |raw| real_path(raw, home, work).to_string_lossy().into_owned();
+        assert_eq!(p("~/.ssh/id_rsa"), "/h/u/.ssh/id_rsa");
+        assert_eq!(p("../../.ssh/k"), "/h/u/.ssh/k");
+        assert_eq!(p("a/../../../.ssh/k"), "/h/u/.ssh/k");
+        assert_eq!(p("a/./b/../c"), "/h/u/AnyBot/B/a/c");
+        assert_eq!(p("/x//y/"), "/x/y");
+        assert_eq!(p("~"), "/h/u");
+        assert_eq!(p("  ~/.ssh "), "/h/u/.ssh");
+        assert_eq!(p("/../../etc/passwd"), "/etc/passwd");
+    }
+
+    #[test]
+    fn links_are_followed_where_the_system_would() {
+        let d = dir("link");
+        std::fs::create_dir_all(d.join("home/.ssh")).unwrap();
+        std::fs::create_dir_all(d.join("work/deep")).unwrap();
+        std::os::unix::fs::symlink(d.join("home/.ssh"), d.join("work/keys")).unwrap();
+        std::os::unix::fs::symlink(d.join("home/.ssh"), d.join("work/deep/up")).unwrap();
+        let (home, work) = (d.join("home"), d.join("work"));
+        let ssh = d.join("home/.ssh");
+        assert_eq!(real_path("keys/id_rsa", &home, &work), ssh.join("id_rsa"));
+        // `..` after a link leaves where the link points, not where it sits
+        assert_eq!(real_path("deep/up/../x", &home, &work), d.join("home/x"));
+        // a link to a link, and a file not made yet behind a link
+        std::os::unix::fs::symlink(work.join("keys"), work.join("again")).unwrap();
+        assert_eq!(real_path("again/new", &home, &work), ssh.join("new"));
+    }
+
+    #[test]
+    fn inside_ignores_case_only_where_names_do() {
+        let (p, d) = (Path::new("/Users/u/.SSH/id"), Path::new("/Users/u/.ssh"));
+        assert!(!inside(p, d, false));
+        assert!(inside(p, d, true));
+        assert!(inside(Path::new("/a/b"), Path::new("/a"), false));
+        assert!(!inside(Path::new("/ab"), Path::new("/a"), true));
+    }
+
+    #[test]
+    fn folder_names_cannot_climb() {
+        assert_eq!(folder_name("../x"), "_x");
+        assert_eq!(folder_name(".."), "bot");
+        assert_eq!(folder_name(" 小幫手 "), "小幫手");
+    }
+}

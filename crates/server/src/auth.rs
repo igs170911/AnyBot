@@ -4,6 +4,7 @@ mod devices;
 mod guard;
 mod lockout;
 pub(crate) mod password;
+mod reset;
 pub(crate) mod session;
 
 #[cfg(test)]
@@ -11,6 +12,7 @@ mod tests;
 
 pub(crate) use guard::guard;
 pub(crate) use lockout::Lockouts;
+pub use reset::{ResetError, reset_password};
 
 use std::time::Instant;
 

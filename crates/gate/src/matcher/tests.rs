@@ -30,6 +30,7 @@ fn at() -> Where<'static> {
     Where {
         home: Path::new(HOME),
         work: Path::new(WORK),
+        own: Path::new("/nowhere/anybot-data"),
     }
 }
 
@@ -221,4 +222,23 @@ fn five_hundred_rules_are_judged_fast() {
         judge(&rules, &e.actions[0], "host", &base());
     }
     assert!(began.elapsed() < std::time::Duration::from_millis(100));
+}
+
+#[test]
+fn where_names_ignore_case_a_rule_on_ssh_closes_ssh_in_any_case() {
+    let b = Base {
+        home: Path::new("/Users/U"),
+        work: Path::new("/Users/U/AnyBot/B"),
+    };
+    let rule = "~/.ssh/**";
+    for p in [
+        "/Users/U/.SSH/id_rsa",
+        "/users/u/.Ssh/id_rsa",
+        "/USERS/U/.ssh/x",
+    ] {
+        assert!(path_matches_case(rule, p, &b, true), "{p}");
+        assert!(!path_matches_case(rule, p, &b, false), "{p}");
+    }
+    assert!(path_matches_case("*.PEM", "/x/key.pem", &b, true));
+    assert!(!path_matches_case(rule, "/Users/U/.sshx/id", &b, true));
 }

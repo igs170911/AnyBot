@@ -15,6 +15,12 @@ const BY_EXT: Record<string, [string, FileKind]> = {
   log: ["text/plain", "doc"],
   csv: ["text/csv", "sheet"],
   tsv: ["text/tab-separated-values", "sheet"],
+  xlsx: [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "sheet",
+  ],
+  xls: ["application/vnd.ms-excel", "sheet"],
+  ods: ["application/vnd.oasis.opendocument.spreadsheet", "sheet"],
   html: ["text/html", "code"],
   htm: ["text/html", "code"],
   json: ["application/json", "code"],

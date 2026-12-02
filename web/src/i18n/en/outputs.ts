@@ -33,11 +33,15 @@ export const outputs: Messages["outputs"] = {
     media: "Audio / video",
     other: "Other",
   },
+  thread: { empty: "No files in this chat yet", all: "See all in Files" },
   layout: { grid: "Grid", list: "List" },
   preview: {
     none: "This kind of file cannot be previewed. Download it instead.",
     loading: "Loading…",
     failed: "Could not read this file",
+    sheets: "Sheets",
+    capped:
+      "Showing the first {rows} rows and {cols} columns ({total} rows and {allCols} columns in all). Download the file to see everything.",
   },
   work: {
     noBots: "No Bots yet",

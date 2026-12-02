@@ -72,21 +72,32 @@ async fn a_tool_the_gate_hides_is_not_offered() {
     assert_eq!(names(&b, &s).await, ["free"]);
 }
 
-#[tokio::test]
-async fn the_default_gate_allows_everything() {
+fn call_of(tool: &str) -> GateCall {
     let (_tx, stop) = tokio::sync::watch::channel(false);
-    let call = GateCall {
+    GateCall {
         bot_id: 1,
         thread_id: 1,
         turn_id: 1,
         step: 1,
         call_id: "c".into(),
-        tool: "x".into(),
+        tool: tool.into(),
         category: None,
         args: json!({}),
         stop,
-    };
-    assert!(matches!(AllowAll.check(&call).await, Verdict::Allow(_)));
+    }
+}
+
+#[tokio::test]
+async fn the_default_gate_refuses_everything() {
+    let b = Toolbox::default();
+    assert!(matches!(
+        b.gate().check(&call_of("now")).await,
+        Verdict::Deny(_)
+    ));
+    assert!(matches!(
+        Toolbox::empty().gate().check(&call_of("shell")).await,
+        Verdict::Deny(_)
+    ));
 }
 
 #[tokio::test]

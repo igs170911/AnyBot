@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
+import { openThreadFiles } from "../../lib/threadFilesStore";
 import { ThreadPop } from "./ThreadItem";
 import { titleOf } from "./threadState";
 import "./threads.css";
@@ -74,6 +75,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
           anchor={wrap}
           actions={actions}
           edit={actions.rename}
+          files={openThreadFiles}
           close={() => setOpen(false)}
         />
       ) : null}

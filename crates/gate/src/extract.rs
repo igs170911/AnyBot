@@ -71,6 +71,16 @@ pub struct Where<'a> {
     pub home: &'a Path,
     /// The Bot's work folder.
     pub work: &'a Path,
+    /// AnyBot's own data folder, closed in every mode.
+    pub own: &'a Path,
+}
+
+impl Where<'_> {
+    /// Whether the real path `target` is in AnyBot's own data folder.
+    pub fn is_own(&self, target: &str) -> bool {
+        let fold = anybot_tools::paths::CASE_INSENSITIVE_FS;
+        anybot_tools::paths::inside(Path::new(target), self.own, fold)
+    }
 }
 
 fn arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {

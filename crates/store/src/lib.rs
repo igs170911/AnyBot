@@ -4,6 +4,7 @@ mod attachments;
 mod auth;
 mod bot_pack;
 mod bots;
+mod commands;
 mod db;
 mod error;
 mod events;

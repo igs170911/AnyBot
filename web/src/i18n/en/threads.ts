@@ -48,6 +48,7 @@ export const threads: Messages["threads"] = {
   },
   item: {
     rename: "Rename",
+    files: "Files in this chat",
     archive: "Archive",
     busyTitle: "This chat is in progress, so it can't be archived",
     busyHint: "A chat in progress can't be archived",

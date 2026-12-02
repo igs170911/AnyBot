@@ -56,6 +56,11 @@ pub trait Gate: Send + Sync {
         false
     }
 
+    /// The user sent a message to `thread_id` (a new one or an interjection):
+    /// what they refused in this thread so far is forgotten, so the same
+    /// action is asked about again (FR-gate-16).
+    fn user_spoke(&self, _thread_id: i64) {}
+
     /// Called before the tools of a Bot are listed, so `hides` can look at
     /// the rules as they are now.
     fn refresh<'a>(&'a self, _bot_id: i64) -> BoxFuture<'a, ()> {
@@ -63,12 +68,13 @@ pub trait Gate: Send + Sync {
     }
 }
 
-/// The gate until #113 brings the real one: everything is allowed.
+/// The gate a [`Toolbox`](crate::Toolbox) has until it is given the real
+/// one: it refuses every call, so nothing runs without the permission gate.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct AllowAll;
+pub struct NoGate;
 
-impl Gate for AllowAll {
+impl Gate for NoGate {
     fn check<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, Verdict> {
-        Box::pin(async { Verdict::Allow(Permit::unchecked()) })
+        Box::pin(async { Verdict::Deny(crate::words::NO_GATE.to_owned()) })
     }
 }

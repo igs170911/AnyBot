@@ -180,7 +180,9 @@ async fn the_sandbox_list_comes_from_the_same_rules() {
         .await;
     assert_eq!(r.status, StatusCode::OK);
     let r = c.get(&format!("/api/gate/sandbox?bot={b}")).await;
-    assert!(r.json["deny_read"].as_array().unwrap().is_empty());
+    // 「allow all」 closes only AnyBot's own folder
+    let own = format!("{}/**", anybot_tools::paths::data_dir(&c.db).display());
+    assert_eq!(r.json["deny_read"], json!([own]));
 }
 
 #[tokio::test]

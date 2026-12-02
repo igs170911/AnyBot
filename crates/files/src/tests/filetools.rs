@@ -244,8 +244,33 @@ async fn paths_are_made_real() {
     let p = resolve_path(&r.db, r.bot, "link/../real/new.txt")
         .await
         .unwrap();
-    // `..` is removed before the link is looked at, so this lands in the work folder
     assert_eq!(p, r.work.join("real/new.txt"));
+    // `..` after a link leaves where the link points, as the system does (and the gate)
+    std::fs::create_dir_all(r.path("real/sub")).unwrap();
+    std::os::unix::fs::symlink(r.path("real/sub"), r.path("deep")).unwrap();
+    let p = resolve_path(&r.db, r.bot, "deep/../x.txt").await.unwrap();
+    assert_eq!(p, r.work.join("real/x.txt"));
+    let home = std::env::home_dir().unwrap();
+    let same = anybot_tools::paths::real_path("deep/../x.txt", &home, &r.work);
+    assert_eq!(p, same);
+    // a link into AnyBot's own folder is followed, then refused
+    std::os::unix::fs::symlink(data_dir(&r.db), r.path("own")).unwrap();
+    let o = r
+        .call("read_file", json!({ "path": "own/anybot.db" }))
+        .await;
+    assert!(
+        o.is_error && o.text.contains(words::SAFE_HOME),
+        "{}",
+        o.text
+    );
+    let o = r
+        .call("read_file", json!({ "path": "real/../own/anybot.db" }))
+        .await;
+    assert!(
+        o.is_error && o.text.contains(words::SAFE_HOME),
+        "{}",
+        o.text
+    );
     let p = resolve_path(&r.db, r.bot, "link/file.txt").await.unwrap();
     assert_eq!(p, r.work.join("real/file.txt"));
     let p = resolve_path(&r.db, r.bot, "/tmp/../etc/hosts")
@@ -298,4 +323,37 @@ async fn long_output_keeps_head_and_tail_and_the_whole_is_readable() {
     let more = rr.run(json!({ "id": id, "offset": 20_000 }), r.ctx()).await;
     assert!(more.text.contains("line"));
     assert!(!more.text.starts_with(&back.text[..50]));
+}
+
+#[tokio::test]
+async fn no_tool_acts_without_a_permit_that_checks() {
+    let r = rig("no-permit").await;
+    r.write("a.txt", "keep");
+    let shut = crate::Files::new(r.vault.clone());
+    let refused = |name: &str| shut.tools().into_iter().find(|t| t.name() == name).unwrap();
+    let edit = json!({ "path": "a.txt", "old_text": "keep", "new_text": "gone" });
+    let o = refused("edit_file").run(edit, r.ctx()).await;
+    assert!(o.is_error && o.text.contains("憑證"), "{}", o.text);
+    assert_eq!(std::fs::read_to_string(r.path("a.txt")).unwrap(), "keep");
+    let sh = json!({ "command": "touch made.txt" });
+    assert!(refused("shell").run(sh, r.ctx()).await.is_error);
+    assert!(!r.path("made.txt").exists());
+    let names: Vec<String> = shut.tools().iter().map(|t| t.name().to_owned()).collect();
+    for n in [
+        "read_file",
+        "send_file",
+        "terminal",
+        "vault_list",
+        "read_result",
+    ] {
+        assert!(names.contains(&n.to_owned()), "{n}");
+        assert!(
+            refused(n)
+                .run(json!({}), r.ctx())
+                .await
+                .text
+                .contains("憑證"),
+            "{n}"
+        );
+    }
 }

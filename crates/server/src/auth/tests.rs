@@ -110,3 +110,33 @@ async fn lockout_is_per_ip() {
     let r = other.post("/api/auth/login", good).await;
     assert_eq!(r.status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn a_reset_password_works_and_logs_every_device_out() {
+    let mut c = Client::fresh("reset");
+    let r = c
+        .post(
+            "/api/auth/setup",
+            json!({"password": "oldpassword", "device_name": "laptop"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(c.get("/api/bots").await.status, StatusCode::OK);
+    // too short: nothing changes
+    assert_eq!(
+        crate::reset_password(&c.db, "short").await,
+        Err(crate::ResetError::TooShort(8))
+    );
+    assert_eq!(c.get("/api/bots").await.status, StatusCode::OK);
+    assert_eq!(crate::reset_password(&c.db, "brand-new-pw").await, Ok(1));
+    // the old session is gone, the old password too, the new one works
+    assert_eq!(c.get("/api/bots").await.status, StatusCode::UNAUTHORIZED);
+    let old = json!({"password": "oldpassword", "device_name": "x"});
+    assert_eq!(
+        c.post("/api/auth/login", old).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    let new = json!({"password": "brand-new-pw", "device_name": "x"});
+    assert_eq!(c.post("/api/auth/login", new).await.status, StatusCode::OK);
+    assert_eq!(c.get("/api/bots").await.status, StatusCode::OK);
+}

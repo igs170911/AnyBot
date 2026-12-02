@@ -16,6 +16,7 @@
 
 mod builtin;
 mod gate;
+pub mod paths;
 mod permit;
 mod sandbox;
 #[cfg(any(test, feature = "test-support"))]
@@ -28,8 +29,8 @@ mod words;
 mod tests;
 
 pub use builtin::{builtin_tools, utc_text};
-pub use gate::{AllowAll, Gate, GateCall, Verdict};
-pub use permit::Permit;
+pub use gate::{Gate, GateCall, NoGate, Verdict};
+pub use permit::{Permit, PermitCheck, RefuseAll, guarded};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip};
 pub use toolbox::Toolbox;

@@ -150,6 +150,10 @@ async fn the_summary_is_written_by_the_chosen_model() {
     for i in 3..5 {
         l.say(&format!("c{i}"), &"字".repeat(200)).await;
         l.wait("turn.ended", i + 1).await;
+        // a turn lets go of the thread a moment after storing its end
+        while l.agent.is_running(l.thread) {
+            tokio::task::yield_now().await;
+        }
     }
     l.agent.summarize_now(l.thread).await.unwrap();
     assert_eq!(asked(&l), ["m0", "cheap"]);

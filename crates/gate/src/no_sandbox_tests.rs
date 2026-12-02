@@ -85,7 +85,10 @@ async fn the_other_modes_do_not_change() {
 #[tokio::test]
 async fn the_sandbox_reads_the_rules_of_the_last_judged_call() {
     let (g, s) = gate("nosb-closed", true).await;
-    assert!(g.closed(s.bot).deny_read.is_empty());
+    let own = format!("{}/**", anybot_tools::paths::data_dir(&s.db).display());
+    // before any call is judged: AnyBot's own folder, never nothing
+    assert_eq!(g.closed(s.bot).deny_read, std::slice::from_ref(&own));
+    assert_eq!(g.closed(s.bot).deny_write, std::slice::from_ref(&own));
     g.refresh(s.bot).await;
     let r = g.closed(s.bot);
     assert!(r.deny_read.contains(&"/h/u/.ssh/**".to_owned()));
@@ -115,8 +118,9 @@ async fn the_sandbox_reads_the_rules_of_the_last_judged_call() {
     };
     assert!(matches!(g.check(&c).await, Verdict::Allow(_)));
     drop(tx);
-    assert!(
-        g.closed(s.bot).deny_read.is_empty(),
-        "allow all closes nothing"
+    assert_eq!(
+        g.closed(s.bot).deny_read,
+        [own],
+        "allow all closes only AnyBot's own folder"
     );
 }

@@ -12,3 +12,13 @@ pub fn waited(s: f64) -> String {
 }
 
 pub const CLIPPED: &str = "…（太長，後面的省略了）";
+
+pub const NO_CHECKER: &str = "沒有權限閘可以核對";
+
+pub fn refused_permit(why: &str) -> String {
+    format!("這個動作的允許憑證不對（{why}），沒有執行。不要重試同一個呼叫。")
+}
+
+pub const NO_GATE: &str = "沒有權限閘，這個動作不能執行";
+
+pub const WITHHELD: &str = "（秘密打不開，沒辦法檢查這個結果裡有沒有秘密，所以不給你看）";

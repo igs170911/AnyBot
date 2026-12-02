@@ -95,6 +95,11 @@ impl Job {
         }
     }
 
+    /// The process group the command runs in.
+    pub fn pgid(&self) -> i32 {
+        self.pgid
+    }
+
     pub fn exit_code(&self) -> Option<i32> {
         *self.exit.borrow()
     }

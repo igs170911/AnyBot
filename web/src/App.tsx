@@ -8,6 +8,7 @@ import { ChatView } from "./features/chat/ChatView";
 import { CONTEXT_SLOT } from "./features/chat/ContextChip";
 import { makeChatKey } from "./features/chat/chatKey";
 import { FilesPage } from "./features/files/FilesPage";
+import { ThreadFilesDrawer } from "./features/files/ThreadFilesDrawer";
 import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { ManageShell } from "./features/manage/ManageShell";
 import { Palette } from "./features/palette/Palette";
@@ -131,6 +132,9 @@ function AppBody() {
                 </>
               }
             />
+            {thread === undefined ? null : (
+              <ThreadFilesDrawer bot={bot} threadId={thread} />
+            )}
             <BotDrawer
               bot={bot}
               faceEditor={(b, close) => (

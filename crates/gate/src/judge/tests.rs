@@ -43,7 +43,11 @@ fn run(mode: Mode, tool: &str, args: serde_json::Value) -> Judgement {
         mode,
         &rules(),
         &call,
-        &Where { home, work },
+        &Where {
+            home,
+            work,
+            own: Path::new("/h/u/.anybot"),
+        },
         &Base { home, work },
     )
 }

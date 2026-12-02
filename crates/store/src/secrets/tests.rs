@@ -184,3 +184,24 @@ async fn undecryptable_master_key_stops() {
         Err(Error::SecretUnreadable(_))
     ));
 }
+
+#[test]
+fn the_key_file_is_written_whole_or_not_at_all() {
+    let dir = temp_dir("master-atomic");
+    let src = FileSource::new(&dir);
+    let path = dir.join("master.key");
+    // a crash half way through an earlier write left only its temp file behind
+    std::fs::write(dir.join("master.key.1.tmp"), "half").unwrap();
+    assert_eq!(src.read().unwrap(), None);
+    src.create(&[1; 32]).unwrap();
+    assert_eq!(src.read().unwrap(), Some([1; 32]));
+    // create never replaces a key that is there
+    assert!(src.create(&[2; 32]).is_err());
+    assert_eq!(src.read().unwrap(), Some([1; 32]));
+    src.replace(&[3; 32]).unwrap();
+    assert_eq!(src.read().unwrap(), Some([3; 32]));
+    assert_eq!(std::fs::read_to_string(&path).unwrap().len(), 64);
+    // no temp file of ours is left
+    let ours = format!("master.key.{}.tmp", std::process::id());
+    assert!(!dir.join(ours).exists());
+}

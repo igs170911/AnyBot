@@ -27,7 +27,7 @@ pub async fn lp(
     rule: impl Fn(&Request) -> Reply + Send + Sync + 'static,
 ) -> L {
     let gw = Scripted::new(rule);
-    let mut tb = Toolbox::empty();
+    let mut tb = Toolbox::empty().with_gate(Arc::new(anybot_tools::test_support::AllowAll));
     for t in tools {
         tb.register(t);
     }

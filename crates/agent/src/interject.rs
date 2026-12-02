@@ -66,6 +66,8 @@ impl Agent {
         files: Vec<Value>,
     ) -> Result<SendOutcome> {
         let thread = self.thread(thread_id).await?;
+        // any message, an interjection too, lifts this thread's refusals (FR-gate-16)
+        self.toolbox().gate().user_spoke(thread_id);
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
         if let Some(active) = self.active(thread_id) {

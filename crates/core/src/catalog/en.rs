@@ -21,6 +21,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_provider", "Service not found"),
     ("err.not_found_secret", "Secret not found"),
     ("err.not_found_file", "File not found"),
+    ("err.table_unreadable", "This spreadsheet could not be read"),
     (
         "err.price_bad",
         "A price must be a number from 0 to 1,000,000",

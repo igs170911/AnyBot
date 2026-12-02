@@ -52,6 +52,7 @@ export const threads = {
     name: "對話名稱",
     restore: "還原",
     options: "對話選項",
+    files: "這段對話的檔案",
   },
   menu: {
     chat: "對話",
