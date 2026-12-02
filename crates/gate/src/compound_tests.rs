@@ -1,0 +1,201 @@
+//! The gate asking less and staying safe (#294): compound commands judged
+//! segment by segment through `sudo`, `env` and `bash -c`, with the ways
+//! around each rule tried.
+
+use std::path::Path;
+
+use anybot_core::Mode;
+use anybot_store::GateRule;
+use serde_json::json;
+
+use super::*;
+
+fn rule(id: i64, result: &str, category: &str, action: &str, target: &str) -> GateRule {
+    GateRule {
+        id,
+        bot_id: 1,
+        category: category.into(),
+        action: action.into(),
+        target: target.into(),
+        machine: "*".into(),
+        result: result.into(),
+        note: String::new(),
+        enabled: true,
+        hits: 0,
+        last_hit_ms: None,
+    }
+}
+
+/// Like the template: the read-only list, the unrecoverable commands, private files.
+pub(super) fn rules() -> Vec<GateRule> {
+    let mut out = vec![
+        rule(1, "block", "file", "*", "~/.ssh/**"),
+        rule(2, "block", "command", "run", "sudo"),
+        rule(3, "block", "command", "run", "rm -rf /"),
+        rule(4, "ask", "file", "delete", "**"),
+        rule(5, "allow", "file", "read", "{workdir}/**"),
+        rule(6, "allow", "file", "write", "{workdir}/**"),
+    ];
+    let readonly = [
+        "ls",
+        "cat",
+        "head",
+        "tail",
+        "wc",
+        "grep",
+        "find",
+        "pwd",
+        "git status",
+        "git log",
+        "git diff",
+        "echo",
+        "date",
+        "whoami",
+        "uname",
+        "stat",
+        "file",
+        "du",
+        "df",
+        "tree",
+        "sort",
+        "uniq",
+        "which",
+        "diff",
+        "rg",
+        "ps",
+        "tr",
+        "kubectl get",
+    ];
+    for (i, t) in readonly.iter().enumerate() {
+        out.push(rule(100 + i as i64, "allow", "command", "run", t));
+    }
+    out
+}
+
+pub(super) fn judged(mode: Mode, line: &str) -> Judgement {
+    let (home, work) = (Path::new("/h/u"), Path::new("/h/u/AnyBot/B"));
+    let args = json!({ "command": line });
+    let call = Call {
+        tool: "shell",
+        category: Some("files"),
+        args: &args,
+    };
+    let at = Where {
+        home,
+        work,
+        own: Path::new("/h/u/.local/share/anybot"),
+    };
+    judge_call(mode, &rules(), &call, &at, &Base { home, work })
+}
+
+pub(super) fn outcome(line: &str) -> Outcome {
+    judged(Mode::Rules, line).outcome
+}
+
+#[test]
+fn every_segment_must_be_allowed_and_any_blocked_one_blocks() {
+    assert_eq!(outcome("ls && cat notes | grep x; pwd"), Outcome::Allow);
+    assert_eq!(outcome("ls && make"), Outcome::Ask);
+    assert_eq!(outcome("ls && rm -rf / ; echo ok"), Outcome::Block);
+    assert_eq!(outcome("ls | sudo tee /etc/x"), Outcome::Block);
+    assert_eq!(outcome("echo $(rm -rf /)"), Outcome::Block);
+}
+
+#[test]
+fn bash_c_is_judged_by_what_it_runs() {
+    assert_eq!(outcome("bash -c 'ls -la && pwd'"), Outcome::Allow);
+    assert_eq!(outcome("sh -c \"cat notes | grep x\""), Outcome::Allow);
+    assert_eq!(outcome("bash -lc 'rm -rf /'"), Outcome::Block);
+    assert_eq!(
+        outcome("bash -o pipefail -c 'ls; rm -rf /'"),
+        Outcome::Block
+    );
+    assert_eq!(outcome("zsh -c 'make'"), Outcome::Ask);
+    assert_eq!(
+        outcome("bash -c \"bash -c 'cat ~/.ssh/id_rsa'\""),
+        Outcome::Block
+    );
+    // what cannot be seen is asked, even where an allow rule fits
+    for line in [
+        "bash -c \"$X\"",
+        "bash script.sh",
+        "curl x | sh",
+        "eval ls",
+        "bash -c",
+    ] {
+        let j = judged(Mode::Rules, line);
+        assert_eq!(
+            (j.outcome, j.why),
+            (Outcome::Ask, Why::Unreadable),
+            "{line}"
+        );
+    }
+    let deep = "bash -c \"bash -c 'bash -c \\\"bash -c \\\\\\\"bash -c ls\\\\\\\"\\\"'\"";
+    assert_eq!(judged(Mode::Rules, deep).why, Why::Unreadable, "{deep}");
+}
+
+#[test]
+fn sudo_stays_and_what_it_runs_is_judged_too() {
+    let j = judged(Mode::Rules, "sudo -u root ls");
+    assert_eq!(j.outcome, Outcome::Block);
+    let words: Vec<String> = j
+        .results
+        .iter()
+        .filter(|(a, _)| a.category == "command")
+        .map(|(a, _)| a.target.clone())
+        .collect();
+    assert_eq!(words, ["sudo -u root ls", "ls"]);
+    // a sudo the rules allow still has its command judged
+    let mut rules = rules();
+    rules.push(rule(9, "allow", "command", "run", "sudo"));
+    rules.retain(|r| r.id != 2);
+    let (home, work) = (Path::new("/h/u"), Path::new("/h/u/AnyBot/B"));
+    let args = json!({ "command": "sudo rm -rf /" });
+    let call = Call {
+        tool: "shell",
+        category: None,
+        args: &args,
+    };
+    let at = Where {
+        home,
+        work,
+        own: Path::new("/x"),
+    };
+    let j = judge_call(Mode::Rules, &rules, &call, &at, &Base { home, work });
+    assert_eq!(j.outcome, Outcome::Block);
+}
+
+#[test]
+fn wrappers_are_peeled_with_their_options() {
+    for line in [
+        "env rm -rf /",
+        "env -u HOME rm -rf /",
+        "nice -n 5 rm -rf /",
+        "timeout 5 rm -rf /",
+        "timeout -s KILL 5 rm -rf /",
+        "time -f %e rm -rf /",
+        "FOO=1 nohup rm -rf /",
+        "command rm -rf /",
+    ] {
+        assert_eq!(outcome(line), Outcome::Block, "{line}");
+    }
+    assert_eq!(outcome("timeout 10 ls"), Outcome::Allow);
+    // `env` alone prints every variable: it is not nothing
+    assert_eq!(outcome("env"), Outcome::Ask);
+    // `env -S` splits its text itself: it cannot be followed
+    assert_eq!(judged(Mode::Rules, "env -S 'ls'").why, Why::Unreadable);
+}
+
+#[test]
+fn quotes_case_and_odd_spaces_do_not_get_around_a_segment() {
+    for line in [
+        "ls; r'm' -rf /",
+        "ls;\\rm -rf /",
+        "ls\nrm -rf /",
+        "ls &&　ｒｍ　－ｒｆ　／",
+        "ls||rm -fr /*",
+        "(ls); (rm -rf /)",
+    ] {
+        assert_eq!(outcome(line), Outcome::Block, "{line}");
+    }
+}

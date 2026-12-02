@@ -1,7 +1,12 @@
 //! Taking a command line apart before it is matched (FR-gate-8, 9, 11):
 //! pipes, `&&`, `;`, `$( )` and backticks become separate segments; quotes,
 //! escapes, full-width letters and odd spaces are folded away; anything that
-//! cannot be followed is reported as unreadable, and the gate asks.
+//! cannot be followed is reported as unreadable, and the gate asks. What a
+//! command runs through `sudo`, `env` or `bash -c` is looked at in `peel`.
+
+mod peel;
+
+pub(crate) use peel::program;
 
 /// One simple command: its words, with quotes and escapes removed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -23,29 +28,6 @@ pub(super) struct Parsed {
     pub unreadable: Option<&'static str>,
 }
 
-/// Programs that run text they are given, so what they run cannot be seen.
-const OPAQUE: &[&str] = &[
-    "eval", "exec", "source", ".", "xargs", "timeout", "watch", "bash", "sh", "zsh", "dash", "ksh",
-    "fish", "csh", "tcsh",
-];
-
-/// Programs that run code given with one of these flags.
-const INLINE: &[(&str, &[&str])] = &[
-    ("python", &["-c"]),
-    ("python3", &["-c"]),
-    ("node", &["-e", "--eval", "-p"]),
-    ("perl", &["-e", "-E"]),
-    ("ruby", &["-e"]),
-    ("php", &["-r"]),
-    ("lua", &["-e"]),
-    ("find", &["-exec", "-execdir", "-ok", "-okdir", "-delete"]),
-];
-
-/// Wrappers that only run what follows them.
-const WRAPPERS: &[&str] = &[
-    "time", "nohup", "command", "builtin", "nice", "env", "stdbuf",
-];
-
 /// Fold look-alike characters: full-width ASCII, ideographic space, dash
 /// variants; drop zero-width characters.
 pub(super) fn fold(text: &str) -> String {
@@ -61,6 +43,8 @@ pub(super) fn fold(text: &str) -> String {
 }
 
 struct Scan {
+    /// How many commands this one is nested in (`$( )`, `bash -c`).
+    depth: usize,
     chars: Vec<char>,
     i: usize,
     word: String,
@@ -75,14 +59,20 @@ struct Scan {
 
 /// Take `line` apart.
 pub(super) fn parse(line: &str) -> Parsed {
-    let mut s = Scan::new(&fold(line));
+    parse_at(line, 0)
+}
+
+/// Take `line` apart, nested `depth` deep.
+fn parse_at(line: &str, depth: usize) -> Parsed {
+    let mut s = Scan::new(&fold(line), depth);
     s.run();
     s.finish()
 }
 
 impl Scan {
-    fn new(line: &str) -> Self {
+    fn new(line: &str, depth: usize) -> Self {
         Self {
+            depth,
             chars: line.chars().collect(),
             i: 0,
             word: String::new(),
@@ -278,7 +268,11 @@ impl Scan {
     /// A command inside `$( )` or backticks: its segments join the list, and
     /// the word that holds its output is unknown.
     fn nested(&mut self, inner: String) {
-        let sub = parse(&inner);
+        if self.depth >= peel::MAX_DEPTH {
+            self.mark("shell");
+            return;
+        }
+        let sub = parse_at(&inner, self.depth + 1);
         if let Some(why) = sub.unreadable {
             self.mark(why);
         }
@@ -342,62 +336,17 @@ impl Scan {
     fn finish(mut self) -> Parsed {
         let mut segments = Vec::new();
         for seg in std::mem::take(&mut self.out) {
-            let seg = strip_wrappers(seg);
-            if let Some(why) = opaque(&seg) {
+            let (segs, why) = peel::expand(seg, self.depth);
+            if let Some(why) = why {
                 self.mark(why);
             }
-            segments.push(seg);
+            segments.extend(segs);
         }
         Parsed {
             segments,
             unreadable: self.bad,
         }
     }
-}
-
-fn is_assignment(w: &str) -> bool {
-    let Some((name, _)) = w.split_once('=') else {
-        return false;
-    };
-    !name.is_empty()
-        && !name.starts_with(|c: char| c.is_ascii_digit())
-        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-/// The program's name without its folder: `/bin/rm` is `rm`.
-pub(super) fn program(words: &[String]) -> &str {
-    let w = words.first().map_or("", String::as_str);
-    w.rsplit('/').next().unwrap_or(w)
-}
-
-/// Drop `FOO=bar` in front and wrappers like `time` and `env`.
-fn strip_wrappers(mut seg: Segment) -> Segment {
-    loop {
-        let skip = match seg.words.first() {
-            Some(w) if is_assignment(w) => 1,
-            Some(_) if WRAPPERS.contains(&program(&seg.words)) => {
-                1 + seg.words[1..]
-                    .iter()
-                    .take_while(|w| w.starts_with('-') || is_assignment(w))
-                    .count()
-            }
-            _ => return seg,
-        };
-        seg.words.drain(..skip);
-    }
-}
-
-/// Why a segment runs something that cannot be seen, if it does.
-fn opaque(seg: &Segment) -> Option<&'static str> {
-    let prog = program(&seg.words);
-    let args = seg.words.get(1..).unwrap_or_default();
-    if OPAQUE.contains(&prog) {
-        return Some("shell");
-    }
-    let flags = INLINE.iter().find(|(p, _)| *p == prog).map(|(_, f)| *f)?;
-    args.iter()
-        .any(|a| flags.contains(&a.as_str()))
-        .then_some("inline")
 }
 
 #[cfg(test)]

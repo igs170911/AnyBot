@@ -110,7 +110,7 @@ async fn try_it_says_what_decides() {
     assert_eq!(r.json["rule"]["target"], "~/.ssh/**");
     let body = json!({ "bot": b, "category": "command", "text": "ls" });
     assert_eq!(c.post("/api/gate/try", body).await.json["outcome"], "allow");
-    let body = json!({ "bot": b, "category": "command", "text": "bash -c ls" });
+    let body = json!({ "bot": b, "category": "command", "text": "bash run.sh" });
     let r = c.post("/api/gate/try", body).await;
     assert_eq!(
         (r.json["outcome"].as_str(), r.json["why"].as_str()),

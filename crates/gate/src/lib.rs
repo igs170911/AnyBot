@@ -429,3 +429,6 @@ mod no_sandbox_tests;
 
 #[cfg(test)]
 mod bypass_tests;
+
+#[cfg(test)]
+mod compound_tests;

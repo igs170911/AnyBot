@@ -94,7 +94,13 @@ fn rules_mode_allows_asks_and_blocks() {
 
 #[test]
 fn a_command_that_cannot_be_followed_asks_even_when_a_rule_allows_it() {
-    for line in ["bash -c ls", "ls | sh", "cat $(echo x)", "eval ls"] {
+    for line in [
+        "bash run.sh",
+        "ls | sh",
+        "cat $(echo x)",
+        "eval ls",
+        "bash -c \"$CMD\"",
+    ] {
         let j = sh(Mode::Rules, line);
         assert_eq!(
             (j.outcome, j.why),
