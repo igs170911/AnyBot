@@ -65,3 +65,21 @@ fn messages_are_readable() {
     assert!(validate("server.port", &json!("80")).is_err());
     assert!(validate("nope", &json!(1)).is_err());
 }
+
+#[test]
+fn the_areas_are_joined_in_order_into_the_whole_list() {
+    let joined = joined();
+    assert_eq!(joined.len(), COUNT);
+    assert_eq!(joined[0].key, AREAS[0][0].key);
+    let last = AREAS[AREAS.len() - 1];
+    assert_eq!(joined[COUNT - 1].key, last[last.len() - 1].key);
+    assert!(joined.iter().zip(ALL.iter()).all(|(a, b)| a.key == b.key));
+}
+
+#[test]
+fn a_wrong_bool_has_its_own_message_code() {
+    assert_eq!(
+        SettingError::WrongType("bool").parts().0,
+        "setting_wrong_bool"
+    );
+}

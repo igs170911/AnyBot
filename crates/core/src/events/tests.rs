@@ -75,3 +75,11 @@ fn typescript_has_every_kind_and_version() {
         "GateAttachmentBlockedBody"
     );
 }
+
+#[test]
+fn a_field_says_whether_it_must_be_there() {
+    assert_eq!(f("a", Ty::Str).need, Need::Always);
+    assert_eq!(null("b", Ty::Int).need, Need::Nullable);
+    let o = opt("c", Ty::Bool);
+    assert_eq!((o.name, o.ty, o.need), ("c", Ty::Bool, Need::Optional));
+}

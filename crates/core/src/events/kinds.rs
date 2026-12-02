@@ -376,4 +376,15 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn the_whole_list_keeps_the_families_in_order() {
+        // the same joining at run time: chat first, the admin kinds last
+        let joined = concat(&CHAT, &TURN, &TOOL, &LOOP, &GATE, &admin::ADMIN);
+        assert_eq!(&joined[..], EVENTS);
+        assert_eq!(joined[0].kind, "chat.user");
+        assert_eq!(joined[ALL - 1], admin::ADMIN[admin::ADMIN.len() - 1]);
+        let d = ev("x.y", "doc", &[]);
+        assert_eq!((d.kind, d.version, d.doc), ("x.y", 1, "doc"));
+    }
 }
