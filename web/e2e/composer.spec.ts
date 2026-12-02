@@ -105,17 +105,23 @@ test("ctrl_digit_switches_bot", async ({ page, context }) => {
     await makeBot(context, "鍵乙", [svc]);
     await page.goto("/#/");
     await expect(rail(page).getByRole("link", { name: "鍵乙" })).toBeVisible();
-    await page.keyboard.press("Control+1");
-    await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
-    const first = page.url();
-    await page.keyboard.press("Control+2");
-    await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
-    expect(page.url()).not.toBe(first);
-    await page.keyboard.press("Control+1");
-    await expect(page).toHaveURL(first);
+    // the Bots in the order the rail lists them (other specs add some too)
+    const hrefs = (
+      await rail(page)
+        .locator("a")
+        .evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""))
+    ).filter((h) => /^#\/chat\/\d+$/.test(h));
+    expect(hrefs.length).toBeGreaterThan(1);
+    for (const n of [2, 1]) {
+      await page.keyboard.press(`Control+${n}`);
+      await expect(page).toHaveURL(
+        new RegExp(`${hrefs[n - 1]}/\\d+$`.replace("#", "#")),
+      );
+    }
     // a digit past the last Bot does nothing
+    const before = page.url();
     await page.keyboard.press("Control+9");
-    await expect(page).toHaveURL(first);
+    if (hrefs.length < 9) await expect(page).toHaveURL(before);
   } finally {
     await svc.stop();
   }

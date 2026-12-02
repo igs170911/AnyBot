@@ -24,8 +24,12 @@ export function useDraft(threadId: number | null) {
   }, []);
 
   useEffect(() => {
-    live.current = { id: threadId, text: "", dirty: false };
-    show("");
+    // Text typed while the thread was still loading goes with that thread.
+    const carried = threadId !== null && live.current.id === null;
+    const typed = carried ? live.current.text : "";
+    live.current = { id: threadId, text: typed, dirty: typed !== "" };
+    if (typed === "") show("");
+    else timer.current = window.setTimeout(flush, DRAFT_SAVE_MS);
     if (threadId === null) return;
     let alive = true;
     api
