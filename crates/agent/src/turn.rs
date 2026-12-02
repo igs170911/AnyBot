@@ -27,6 +27,8 @@ mod machine;
 #[cfg(test)]
 mod machine_tests;
 #[cfg(test)]
+mod own_tools_tests;
+#[cfg(test)]
 mod parallel_tests;
 mod pause;
 #[cfg(test)]

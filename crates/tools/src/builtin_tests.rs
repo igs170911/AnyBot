@@ -59,10 +59,10 @@ fn utc_text_pads_fields_and_floors_negative_times() {
 }
 
 #[test]
-fn the_builtin_set_is_now_and_wait_with_object_schemas() {
+fn the_builtin_set_is_now_wait_and_work_notes_with_object_schemas() {
     let tools = builtin_tools();
     let names: Vec<&str> = tools.iter().map(|t| t.name()).collect();
-    assert_eq!(names, ["now", "wait"]);
+    assert_eq!(names, ["now", "wait", "work_notes"]);
     for t in &tools {
         assert!(!t.description().is_empty());
         assert_eq!(t.schema()["type"], "object");

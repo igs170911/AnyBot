@@ -109,3 +109,83 @@ async fn week_counts_only_calls_since_the_given_time() {
     let future = usage(&mut c, id, "?since_ms=99999999999999").await;
     assert_eq!(future["week"], json!([]));
 }
+
+/// A fake OpenRouter: `/credits` needs a management key (refused), `/key`
+/// answers; the address has "openrouter" in it, which is what names the service.
+async fn fake_openrouter(left: f64) -> String {
+    let key = json!({"data": {"limit": 20.0, "limit_remaining": left, "usage": 20.0 - left}});
+    let app = axum::Router::new()
+        .route(
+            "/openrouter/v1/credits",
+            axum::routing::get(|| async { (StatusCode::FORBIDDEN, axum::Json(json!({}))) }),
+        )
+        .route(
+            "/openrouter/v1/key",
+            axum::routing::get(move || {
+                let key = key.clone();
+                async move { axum::Json(key) }
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/openrouter/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    base
+}
+
+#[tokio::test]
+async fn an_openrouter_service_shows_its_remaining_credit_as_a_plan_row() {
+    let mut c = login("usage_openrouter").await;
+    let base = fake_openrouter(5.0).await;
+    let id = c
+        .post(
+            "/api/providers",
+            json!({"name": "OpenRouter", "protocol": "openai", "base_url": base}),
+        )
+        .await
+        .json["id"]
+        .as_i64()
+        .unwrap();
+    let first = usage(&mut c, id, "").await;
+    assert_eq!(
+        (&first["plan_supported"], &first["plan"]),
+        (&json!(true), &Value::Null)
+    );
+    let r = refresh(&mut c, id).await;
+    let row = &r["plan"]["rows"][0];
+    assert_eq!(
+        anybot_core::flat(row["label"].as_str().unwrap()),
+        "plan_credit"
+    );
+    assert_eq!(row["used_percent"], 75.0);
+    assert_eq!(row["severity"], "normal");
+    assert_eq!(
+        anybot_core::flat(row["reset_text"].as_str().unwrap()),
+        "plan_credit_left(left=$5.00)"
+    );
+}
+
+#[tokio::test]
+async fn used_up_credit_is_critical_and_an_unreachable_service_is_an_error() {
+    let mut c = login("usage_openrouter_out").await;
+    let base = fake_openrouter(0.0).await;
+    let body = json!({"name": "OpenRouter", "protocol": "openai", "base_url": base});
+    let id = c.post("/api/providers", body).await.json["id"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(
+        refresh(&mut c, id).await["plan"]["rows"][0]["severity"],
+        "critical"
+    );
+    let dead = json!({"name": "Gone", "protocol": "openai",
+        "base_url": "http://127.0.0.1:9/openrouter/v1"});
+    let gone = c.post("/api/providers", dead).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let path = format!("/api/providers/{gone}/usage/refresh");
+    assert_eq!(
+        c.post(&path, json!({})).await.status,
+        StatusCode::BAD_GATEWAY
+    );
+}

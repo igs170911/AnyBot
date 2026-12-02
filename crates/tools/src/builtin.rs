@@ -1,4 +1,4 @@
-//! Harmless built-in tools: the time and a pause.
+//! Harmless built-in tools: the time, a pause and the work notes.
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -10,9 +10,15 @@ use crate::{BoxFuture, Tool, ToolContext, ToolOutput};
 /// Longest `wait`, in seconds.
 const MAX_WAIT_S: u64 = 600;
 
-/// The tools every Bot has, before any file or command tool exists.
+/// The tools every Bot has, before any file or command tool exists (the
+/// question card, which needs somewhere for answers to go, is added by
+/// [`crate::Toolbox::default`]).
 pub fn builtin_tools() -> Vec<Arc<dyn Tool>> {
-    vec![Arc::new(Now), Arc::new(Wait)]
+    vec![
+        Arc::new(Now),
+        Arc::new(Wait),
+        Arc::new(crate::notes::WorkNotes),
+    ]
 }
 
 /// Days since 1970-01-01 to a calendar date (proleptic Gregorian).

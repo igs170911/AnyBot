@@ -64,6 +64,32 @@ describe("loop events", () => {
     expect(bot(answered).card).toBeNull();
   });
 
+  it("shows the Bot's question until it is answered", () => {
+    const asked = run([
+      start(),
+      ev("loop.paused", {
+        kind: "ask",
+        id: "q1",
+        question: "部署到哪裡？",
+        choices: ["正式機", "測試機"],
+        deadline_ms: 9,
+      }),
+    ]);
+    expect(bot(asked).card).toEqual({
+      kind: "ask",
+      id: "q1",
+      question: "部署到哪裡？",
+      choices: ["正式機", "測試機"],
+      deadline_ms: 9,
+    });
+    const done = run([
+      start(),
+      ev("loop.paused", { kind: "ask", id: "q1", question: "？" }),
+      ev("loop.resolved", { kind: "ask", id: "q1", decision: "answer" }),
+    ]);
+    expect(bot(done).card).toBeNull();
+  });
+
   it("reads the stuck card's methods", () => {
     const s = run([
       start(),

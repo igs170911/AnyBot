@@ -1,0 +1,57 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
+import { TurnCard } from "./LoopCards";
+
+afterEach(cleanup);
+
+const ask = (choices: string[]) =>
+  ({
+    kind: "ask",
+    id: "q1",
+    question: "部署到哪裡？",
+    choices,
+    deadline_ms: Date.now() + 60_000,
+  }) as const;
+
+describe("the question card", () => {
+  it("says who asks and answers with the choice clicked", () => {
+    const onDecide = vi.fn();
+    render(
+      <TurnCard
+        card={ask(["正式機", "測試機"])}
+        turnId={1}
+        botName="小幫手"
+        onDecide={onDecide}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "小幫手 問你" })).toBeTruthy();
+    expect(screen.getByText("部署到哪裡？")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "測試機" }));
+    expect(onDecide).toHaveBeenCalledWith({
+      decision: "answer",
+      text: "測試機",
+    });
+  });
+
+  it("takes an answer in the user's own words, not an empty one", () => {
+    const onDecide = vi.fn();
+    render(
+      <TurnCard
+        card={ask([])}
+        turnId={1}
+        botName="小幫手"
+        onDecide={onDecide}
+      />,
+    );
+    const send = screen.getByRole("button", { name: t("chat.loop.send") });
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    const box = screen.getByRole("textbox", { name: t("chat.loop.askOwn") });
+    fireEvent.change(box, { target: { value: "先備份再說" } });
+    fireEvent.click(send);
+    expect(onDecide).toHaveBeenCalledWith({
+      decision: "answer",
+      text: "先備份再說",
+    });
+  });
+});

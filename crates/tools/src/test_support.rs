@@ -96,3 +96,34 @@ pub async fn setup(name: &str, providers: usize) -> Setup {
     let thread = ok(db.thread_for_bot(bot).await, "find the thread").map_or(0, |t| t.id);
     Setup { db, bot, thread }
 }
+
+impl Setup {
+    /// What a tool of this thread's turn 1 runs with, and the stop switch.
+    pub fn ctx(&self, call_id: &str) -> (crate::ToolContext, tokio::sync::watch::Sender<bool>) {
+        let (tx, stop) = tokio::sync::watch::channel(false);
+        let ctx = crate::ToolContext {
+            db: self.db.clone(),
+            bot_id: self.bot,
+            thread_id: self.thread,
+            turn_id: 1,
+            step: 1,
+            call_id: call_id.into(),
+            stop,
+            permit: crate::Permit::unchecked(),
+        };
+        (ctx, tx)
+    }
+
+    /// The bodies of this thread's events of `kind`, oldest first.
+    pub async fn bodies(&self, kind: &str) -> Vec<serde_json::Value> {
+        let got = ok(
+            self.db
+                .thread_events_of_kind(self.thread, kind, 0, u64::MAX)
+                .await,
+            "read events",
+        );
+        got.iter()
+            .map(|e| serde_json::from_str(&e.data.body).unwrap_or_default())
+            .collect()
+    }
+}

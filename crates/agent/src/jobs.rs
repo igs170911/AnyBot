@@ -121,13 +121,30 @@ impl Agent {
         Ok(notice(&events, self.inner.born_ms))
     }
 
-    /// What is going on now, to put back after a summary (#293): the
-    /// background commands still running. (Open work-note items belong here
-    /// too, once there are work notes.)
+    /// What is going on now, to put back after a summary (#293): the Bot's
+    /// work notes word for word (#283, FR-loop-11), then the background
+    /// commands still running.
     pub(crate) async fn live_state(&self, thread_id: i64) -> Result<Option<String>> {
+        let mut parts = Vec::new();
+        if let Some(notes) = self.work_notes(thread_id).await? {
+            parts.push(crate::words::work_notes(&notes));
+        }
         let events = self.job_events(thread_id).await?;
         let running = unended(&events, self.inner.born_ms, false);
-        Ok((!running.is_empty()).then(|| crate::words::jobs_running(&running)))
+        if !running.is_empty() {
+            parts.push(crate::words::jobs_running(&running));
+        }
+        Ok((!parts.is_empty()).then(|| parts.join("\n\n")))
+    }
+
+    /// The thread's latest work notes, if any (FR-thr-1).
+    pub(crate) async fn work_notes(&self, thread_id: i64) -> Result<Option<String>> {
+        let kind = anybot_tools::NOTES_EVENT;
+        let got = self
+            .db()
+            .thread_events_of_kind(thread_id, kind, 0, u64::MAX)
+            .await?;
+        Ok(got.last().and_then(|e| anybot_tools::notes_text(&body(e))))
     }
 
     /// Between turns: when a background command ended on its own, tell the

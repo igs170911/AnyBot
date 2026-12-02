@@ -7,9 +7,7 @@ use std::time::Duration;
 use anybot_core::flat;
 use serde_json::{Value, json};
 
-use super::{
-    Caps, Probe, agent_label, gone_text, needs_login, option_values, read_models, start, start_with,
-};
+use super::{Caps, Probe, agent_label, gone_text, needs_login, read_models, start, start_with};
 use crate::acp::level::Level;
 use crate::acp::wire::RpcError;
 use crate::acp::{AgentSpec, Failure};
@@ -107,16 +105,6 @@ fn the_label_is_title_or_name_with_the_version() {
     );
     assert_eq!(agent_label(&json!({"agentInfo": {"name": "raw"}})), "raw");
     assert_eq!(agent_label(&json!({})), "Agent");
-}
-
-#[test]
-fn option_values_flatten_groups() {
-    let opts = [
-        json!({"value": "a"}),
-        json!({"group": "g", "options": [{"value": "b"}, {"value": "c"}]}),
-        json!({"noise": 1}),
-    ];
-    assert_eq!(option_values(&opts), ["a", "b", "c"]);
 }
 
 #[test]

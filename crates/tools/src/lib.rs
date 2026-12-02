@@ -13,11 +13,15 @@
 //!   `screen`). A tool that starts a process must stop it when its future is
 //!   dropped (`kill_on_drop`) or when `ctx.cancelled()` resolves: both happen
 //!   when the user presses stop (FR-loop-16).
+//! * Every Bot also has the built-in tools: `now`, `wait`, `work_notes` and
+//!   `ask_user`, whose answers come in through [`Toolbox::questions`].
 
 mod args;
+mod ask;
 mod builtin;
 mod describe;
 mod gate;
+mod notes;
 pub mod paths;
 mod permit;
 mod sandbox;
@@ -30,9 +34,11 @@ mod words;
 #[cfg(test)]
 mod tests;
 
+pub use ask::{ASK_WAIT, Questions};
 pub use builtin::{builtin_tools, utc_text};
 pub use describe::{Note, render};
 pub use gate::{Gate, GateCall, NoGate, Verdict};
+pub use notes::{NOTES_EVENT, notes_text};
 pub use permit::{Permit, PermitCheck, RefuseAll, guarded};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip};

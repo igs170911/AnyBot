@@ -6,13 +6,14 @@ use anybot_store::{Db, Vault, ViewCtx};
 use serde_json::Value;
 
 use crate::builtin::builtin_tools;
-use crate::{Gate, NoGate, Tool};
+use crate::{Gate, NoGate, Questions, Tool};
 
 #[derive(Clone)]
 pub struct Toolbox {
     tools: Vec<Arc<dyn Tool>>,
     gate: Arc<dyn Gate>,
     vault: Option<Vault>,
+    questions: Questions,
 }
 
 impl std::fmt::Debug for Toolbox {
@@ -23,13 +24,16 @@ impl std::fmt::Debug for Toolbox {
 }
 
 impl Default for Toolbox {
-    /// The built-in tools (`now`, `wait`) behind a gate that refuses
-    /// everything until [`Toolbox::with_gate`] puts the real one in front.
+    /// The built-in tools (`now`, `wait`, `work_notes`, `ask_user`) behind a
+    /// gate that refuses everything until [`Toolbox::with_gate`] puts the
+    /// real one in front.
     fn default() -> Self {
         let mut b = Self::empty();
         for t in builtin_tools() {
             b.register(t);
         }
+        let ask = b.questions.tool();
+        b.register(ask);
         b
     }
 }
@@ -41,7 +45,13 @@ impl Toolbox {
             tools: Vec::new(),
             gate: Arc::new(NoGate),
             vault: None,
+            questions: Questions::default(),
         }
+    }
+
+    /// The questions `ask_user` is waiting on; answers go in here.
+    pub fn questions(&self) -> &Questions {
+        &self.questions
     }
 
     /// Add a tool; one with the same name is replaced.

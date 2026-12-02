@@ -151,27 +151,33 @@ async fn handle(state: &AppState, e: &Event, texts: &mut HashMap<(i64, i64), Str
         }
         // an approval card appeared: the user is needed (#248, FR-gate-12)
         "gate.asked" => {
-            let name = match state.db().get_bot(bot_id).await {
-                Ok(Some(b)) => b.name,
-                _ => "AnyBot".to_owned(),
-            };
-            let shown: String = body["shown"]
-                .as_str()
-                .unwrap_or("")
-                .chars()
-                .take(100)
-                .collect();
-            let notice = Notice {
-                kind: PushKind::Approve,
-                bot_id,
-                thread_id,
-                title: name,
-                body: shown,
-            };
-            notify(state, &notice).await;
+            let shown = body["shown"].as_str().unwrap_or("");
+            waiting(state, PushKind::Approve, bot_id, thread_id, shown).await;
+        }
+        // the Bot asks a question (FR-chat-16)
+        "loop.paused" if body["kind"] == "ask" => {
+            let question = body["question"].as_str().unwrap_or("");
+            waiting(state, PushKind::Ask, bot_id, thread_id, question).await;
         }
         _ => {}
     }
+}
+
+/// A card waits for the user: tell the devices that want `kind`, with the
+/// start of `text` (the command or the question).
+async fn waiting(state: &AppState, kind: PushKind, bot_id: i64, thread_id: i64, text: &str) {
+    let name = match state.db().get_bot(bot_id).await {
+        Ok(Some(b)) => b.name,
+        _ => "AnyBot".to_owned(),
+    };
+    let notice = Notice {
+        kind,
+        bot_id,
+        thread_id,
+        title: name,
+        body: text.chars().take(100).collect(),
+    };
+    notify(state, &notice).await;
 }
 
 #[cfg(test)]

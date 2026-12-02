@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, timeout_at};
 
+use super::client;
 use super::handshake::needs_login;
 use super::host::HostLink;
 use super::permission;
@@ -92,8 +93,8 @@ pub(super) fn classify(update: &Value) -> Update {
     }
 }
 
-/// Answer a request of the agent: permission is cancelled, everything else
-/// (files, terminals, unknown) is an error.
+/// Answer a request of the agent where nothing is listening: permission is
+/// cancelled, everything else (files, terminals, unknown) is an error.
 pub(super) async fn refuse(peer: &mut Peer, id: Value, method: &str) -> io::Result<()> {
     if method == "session/request_permission" {
         peer.reply(id, json!({ "outcome": { "outcome": "cancelled" } }))
@@ -257,6 +258,9 @@ async fn step(
         } => {
             if let (Some(host), "session/request_permission") = (host, method.as_str()) {
                 return serve::permission(live, host, rid, params, id, tx).await;
+            }
+            if client::is_client(&method) {
+                return client::serve(live, host, (rid, &method, params), id, tx).await;
             }
             let _ = refuse(&mut live.peer, rid, &method).await;
             Step::Go
