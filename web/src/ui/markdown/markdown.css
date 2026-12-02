@@ -239,6 +239,10 @@
   border-bottom: 0;
 }
 
+.md tr:hover td {
+  background: var(--raise);
+}
+
 .md th {
   background: var(--raise);
   font-weight: 700;

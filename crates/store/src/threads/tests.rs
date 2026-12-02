@@ -329,3 +329,25 @@ async fn thread_changes_are_broadcast() {
     db.rename_thread(t, "改名").await.unwrap();
     assert!(rx.try_recv().is_ok());
 }
+
+#[tokio::test]
+async fn search_finds_thread_names() {
+    let db = Db::open(&temp_dir("thread-search-names")).unwrap();
+    let b = bot(&db, "甲").await;
+    let other = bot(&db, "乙").await;
+    let t = db.thread_for_bot(b).await.unwrap().unwrap().id;
+    let u = db.thread_for_bot(other).await.unwrap().unwrap().id;
+    db.set_auto_title(t, "網站改版的事").await.unwrap();
+    db.rename_thread(u, "改版 Q3 報價").await.unwrap();
+    // either kind of name, ignoring case; the custom name is the one shown
+    let hits = db.search_titles("改版", None, 10).await.unwrap();
+    assert_eq!(hits.len(), 2);
+    assert!(hits.iter().any(|h| h.thread_title == "改版 Q3 報價"));
+    assert_eq!(db.search_titles("q3", None, 10).await.unwrap().len(), 1);
+    // one Bot only
+    let own = db.search_titles("改版", Some(b), 10).await.unwrap();
+    assert_eq!((own.len(), own[0].thread_id), (1, t));
+    // wildcards are plain characters; empty finds nothing
+    assert!(db.search_titles("%", None, 10).await.unwrap().is_empty());
+    assert!(db.search_titles(" ", None, 10).await.unwrap().is_empty());
+}

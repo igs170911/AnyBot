@@ -8,6 +8,7 @@ import {
   metaLine,
   moodOf,
   nowAnswering,
+  prepend,
   setPendingFailed,
   speakerTags,
 } from "./chatState";
@@ -201,5 +202,67 @@ describe("group chat", () => {
     const bot = s.items.at(-1);
     expect(bot?.kind === "bot" && bot.notes).toEqual(["換不了模型"]);
     expect(bot?.kind === "bot" && metaLine(bot)).not.toContain("token");
+  });
+
+  it("regenerate_event_makes_versions", () => {
+    let s = applyEvent(emptyChat, ev("chat.user", { text: "問" }));
+    s = applyEvent(s, ev("turn.started", { model: "a" }, 1));
+    s = applyEvent(s, ev("text.done", { text: "舊" }, 1));
+    s = applyEvent(s, ev("turn.ended", { reason: "done" }, 1));
+    s = applyEvent(s, ev("turn.started", { model: "a", regenerates: 1 }, 2));
+    s = applyEvent(s, ev("text.delta", { text: "新" }, 2));
+    expect(s.items).toHaveLength(2);
+    const last = s.items[1];
+    expect(last?.kind === "bot" && last.turn_id).toBe(2);
+    if (last?.kind !== "bot") throw new Error("not a reply");
+    expect(last.text).toBe("新");
+    expect(last.versions.map((v) => v.text)).toEqual(["舊"]);
+    s = applyEvent(s, ev("turn.ended", { reason: "done" }, 2));
+    s = applyEvent(s, ev("turn.started", { regenerates: 2 }, 3));
+    const third = s.items[1];
+    expect(third?.kind === "bot" && third.versions.length).toBe(2);
+  });
+
+  it("a_failed_answer_without_text_is_not_kept_as_a_version", () => {
+    let s = applyEvent(emptyChat, ev("chat.user", { text: "問" }));
+    s = applyEvent(s, ev("turn.started", {}, 1));
+    s = applyEvent(s, ev("turn.ended", { reason: "failed", message: "壞" }, 1));
+    s = applyEvent(s, ev("turn.started", { regenerates: 1 }, 2));
+    const last = s.items[1];
+    expect(last?.kind === "bot" && last.versions).toEqual([]);
+  });
+
+  it("a_sent_message_marks_the_chat_busy_until_its_turn_ends", () => {
+    const s = applyEvent(emptyChat, ev("chat.user", { text: "問" }));
+    expect(s.running).toBe(true);
+  });
+
+  it("older_page_goes_in_front_without_repeats", () => {
+    const user = (seq: number): ChatItem => ({
+      kind: "user",
+      seq,
+      at_ms: 0,
+      text: `m${seq}`,
+    });
+    const base = {
+      ...emptyChat,
+      items: [user(5), user(6)],
+      hasMore: true,
+      nextBefore: 5,
+    };
+    const s = prepend(base, {
+      items: [user(3), user(4), user(5)],
+      queue: [],
+      running: false,
+      queued: false,
+      has_more: false,
+      next_before: null,
+      last_seq: 6,
+      inherited: [],
+      forked_from: null,
+    });
+    expect(s.items.map((i) => i.seq)).toEqual([3, 4, 5, 6]);
+    expect(s.hasMore).toBe(false);
+    expect(s.nextBefore).toBeNull();
   });
 });

@@ -74,7 +74,7 @@ pub enum Item {
         /// Output tokens.
         output: Option<u64>,
         /// The error, when failed.
-        error: Option<TurnError>,
+        error: Option<Box<TurnError>>,
         /// Notes such as a model switch.
         notes: Vec<String>,
         /// The group member who answered, in a group chat.
@@ -83,6 +83,8 @@ pub enum Item {
         nth: Option<u32>,
         /// How many answers the round planned when this one started.
         total: Option<u32>,
+        /// Earlier answers this one replaced (regenerated), oldest first.
+        versions: Vec<Item>,
     },
     /// A line of the chat itself, such as the hand-off limit being reached.
     Notice {
@@ -145,6 +147,31 @@ fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
         speaker: None,
         nth: None,
         total: None,
+        versions: Vec::new(),
+    }
+}
+
+/// Put the turn that regenerates `old` in the place of `old`, which (with its
+/// own earlier versions) becomes one of its versions. An answer that failed
+/// without any text is not worth keeping.
+fn regenerate(items: &mut [Item], at: usize, seq: u64, at_ms: i64, turn: i64) {
+    let Some(slot) = items.get_mut(at) else {
+        return;
+    };
+    let mut old = std::mem::replace(slot, bot_item(seq, at_ms, turn));
+    let empty_failure = matches!(
+        &old,
+        Item::Bot { status: Status::Failed, text, .. } if text.is_empty()
+    );
+    let mut versions = match &mut old {
+        Item::Bot { versions, .. } => std::mem::take(versions),
+        _ => Vec::new(),
+    };
+    if !empty_failure {
+        versions.push(old);
+    }
+    if let Some(Item::Bot { versions: v, .. }) = items.get_mut(at) {
+        *v = versions;
     }
 }
 
@@ -172,6 +199,13 @@ pub fn project(events: &[Event]) -> Vec<Item> {
             continue;
         }
         let Some(turn) = e.data.turn_id else { continue };
+        let old = Some(&e.data.kind)
+            .filter(|k| *k == "turn.started")
+            .and_then(|_| body(e).get("regenerates").and_then(Value::as_i64));
+        if let Some(at) = old.and_then(|o| by_turn.remove(&o)) {
+            regenerate(&mut items, at, e.seq, e.at_ms, turn);
+            by_turn.insert(turn, at);
+        }
         let at = *by_turn.entry(turn).or_insert_with(|| {
             items.push(bot_item(e.seq, e.at_ms, turn));
             items.len() - 1
@@ -245,7 +279,7 @@ fn apply(item: &mut Item, e: &Event) {
             *input = usage.get("input").and_then(Value::as_u64);
             *output = usage.get("output").and_then(Value::as_u64);
             if *status == Status::Failed {
-                *error = Some(TurnError {
+                *error = Some(Box::new(TurnError {
                     kind: b
                         .get("error_kind")
                         .and_then(Value::as_str)
@@ -255,7 +289,7 @@ fn apply(item: &mut Item, e: &Event) {
                         .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_owned(),
-                });
+                }));
             }
         }
         _ => {}

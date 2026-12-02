@@ -25,6 +25,8 @@ const COOLDOWN: Duration = Duration::from_secs(600);
 pub(crate) struct Active {
     pub(crate) stop: watch::Sender<bool>,
     pub(crate) first: Mutex<Vec<u64>>,
+    /// The turn the next turn replaces (a regenerate), used once.
+    pub(crate) regen: Mutex<Option<i64>>,
 }
 
 pub(crate) struct Inner {
@@ -71,6 +73,9 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+#[cfg(test)]
+mod tests;
+
 impl std::fmt::Debug for Agent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Agent")
@@ -110,10 +115,11 @@ impl Agent {
     }
 
     /// Register a new runner for the thread; the caller holds its lock.
-    pub(crate) fn activate(&self, thread_id: i64) -> Arc<Active> {
+    pub(crate) fn activate(&self, thread_id: i64, regen: Option<i64>) -> Arc<Active> {
         let a = Arc::new(Active {
             stop: watch::channel(false).0,
             first: Mutex::new(Vec::new()),
+            regen: Mutex::new(regen),
         });
         lock(&self.inner.active).insert(thread_id, a.clone());
         a
@@ -204,10 +210,18 @@ impl Agent {
         let db = self.db();
         let upto = db.thread_last_seq(thread_id).await?;
         let before = before.map_or(upto + 1, |b| b.min(upto + 1));
-        let mut events = db.thread_page(thread_id, before, limit + 1).await?;
-        events.reverse();
-        let (events, has_more, next_before) = cut_page(events, limit);
-        let mut all = events;
+        // The page holds the newest `limit` messages (not events) before `before`.
+        let limit = limit.max(1);
+        let starts = db
+            .thread_message_starts(thread_id, before, limit + 1)
+            .await?;
+        let keep = limit as usize;
+        let (floor, has_more) = match starts.get(keep - 1) {
+            Some(f) if starts.len() > keep => (*f, true),
+            _ => (0, false),
+        };
+        let next_before = has_more.then_some(floor);
+        let mut all = db.thread_range(thread_id, floor, before).await?;
         let running_turns: Vec<i64> = project(&all)
             .iter()
             .filter_map(|i| match i {
@@ -301,22 +315,4 @@ impl Agent {
         e.turn_id = Some(turn);
         Ok(self.db().append(e).await?)
     }
-}
-
-/// Drop leading events up to the first message boundary and keep at most
-/// `limit`; says whether older events remain and where to continue.
-fn cut_page(mut events: Vec<Event>, limit: u32) -> (Vec<Event>, bool, Option<u64>) {
-    let limit = limit as usize;
-    if events.len() <= limit {
-        return (events, false, None);
-    }
-    let extra = events.len() - limit;
-    events.drain(..extra);
-    let boundary = events
-        .iter()
-        .position(|e| matches!(e.data.kind.as_str(), "chat.user" | "turn.started"))
-        .unwrap_or(0);
-    events.drain(..boundary);
-    let next = events.first().map(|e| e.seq);
-    (events, true, next)
 }

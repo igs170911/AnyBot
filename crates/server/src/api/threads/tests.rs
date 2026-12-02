@@ -115,3 +115,55 @@ async fn unknown_thread_and_queue_item_are_not_found() {
         .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
 }
+
+async fn settled(c: &mut Client, url: &str, items: usize) -> Value {
+    let mut page = Value::Null;
+    for _ in 0..1000 {
+        page = c.get(url).await.json;
+        let n = page["items"].as_array().map_or(0, Vec::len);
+        let last = &page["items"][n.saturating_sub(1)];
+        if page["running"] == false && n == items && last["status"] != "running" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    page
+}
+
+#[tokio::test]
+async fn regenerate_and_resend_api() {
+    let mut c = login("chat_regen").await;
+    let b = bot(&mut c).await;
+    let t = c.get(&format!("/api/bots/{b}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let regen = format!("/api/threads/{t}/regenerate");
+    let resend = format!("/api/threads/{t}/resend");
+    let url = format!("/api/threads/{t}/messages");
+    // nothing to regenerate or resend yet
+    assert_eq!(
+        c.post(&regen, json!({})).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        c.post(&resend, json!({})).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    // a Bot without models fails the turn; retrying it makes a new failed turn
+    let r = c.post(&url, json!({"client_id": "a", "text": "嗨"})).await;
+    assert_eq!(r.status, StatusCode::OK);
+    settled(&mut c, &url, 2).await;
+    // the answer exists, so the message is not "without reply"
+    assert_eq!(
+        c.post(&resend, json!({})).await.status,
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(c.post(&regen, json!({})).await.status, StatusCode::OK);
+    let page = settled(&mut c, &url, 2).await;
+    assert_eq!(page["items"][1]["turn_id"], 2);
+    assert_eq!(page["items"][1]["status"], "failed");
+    assert_eq!(
+        c.post("/api/threads/99/regenerate", json!({})).await.status,
+        StatusCode::NOT_FOUND
+    );
+}

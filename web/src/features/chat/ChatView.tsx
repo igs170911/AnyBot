@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { api, type Bot } from "../../lib/api";
 import { go } from "../../lib/router";
@@ -54,6 +54,7 @@ export function ChatView({
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);
   const marked = useRef(0);
+  const [quote, setQuote] = useState<{ text: string } | undefined>();
 
   // Tell the server how far this device has read, once the reply has settled.
   const settled = chat.ready && !state.running && !state.queued;
@@ -69,6 +70,33 @@ export function ChatView({
   const first = state.items[0]?.seq ?? 0;
   const { hasMore, items } = state;
   const { loadOlder } = chat;
+  const top = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ height: number; top: number } | null>(null);
+
+  // Scrolled to the top: load the messages before, and keep looking at the
+  // same message (the new ones grow the page above it).
+  useEffect(() => {
+    const el = top.current;
+    const box = scroller.current;
+    if (!el || !box || !hasMore || !chat.ready) return;
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if (!seen.some((e) => e.isIntersecting)) return;
+        anchor.current = { height: box.scrollHeight, top: box.scrollTop };
+        loadOlder();
+      },
+      { root: box },
+    );
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [hasMore, chat.ready, loadOlder]);
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    const was = anchor.current;
+    if (!box || !was || first === 0) return;
+    anchor.current = null;
+    box.scrollTop = was.top + (box.scrollHeight - was.height);
+  }, [first]);
   useEffect(() => {
     if (seq === undefined || !chat.ready || jumped.current === seq) return;
     if (first > seq && hasMore) {
@@ -99,6 +127,15 @@ export function ChatView({
     }
   };
 
+  const ops = {
+    idle: !state.running && !state.queued,
+    group: isGroup,
+    onFork: fork,
+    onQuote: (text: string) => setQuote({ text }),
+    onRegenerate: () => chat.regenerate(),
+    onResend: () => chat.resend(),
+  };
+
   return (
     <div className="chat">
       <div
@@ -112,9 +149,9 @@ export function ChatView({
       >
         <div className="chat-col">
           {state.hasMore ? (
-            <button type="button" className="older" onClick={chat.loadOlder}>
-              更早的訊息
-            </button>
+            <div ref={top} className="older">
+              載入更早的訊息…
+            </div>
           ) : null}
           {state.forkedFrom ? (
             <>
@@ -142,7 +179,7 @@ export function ChatView({
             members={members}
             pending={state.pending}
             onRetry={(id) => chat.retry(id)}
-            onFork={fork}
+            ops={ops}
           />
           <div
             ref={(el) => {
@@ -176,6 +213,7 @@ export function ChatView({
           <Composer
             botName={bot.name}
             group={isGroup ? { chat: bot, members } : undefined}
+            quote={quote}
             running={state.running || state.queued}
             disabled={!chat.ready}
             onSend={(t, m) => chat.send(t, m)}

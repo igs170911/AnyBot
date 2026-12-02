@@ -10,6 +10,7 @@ mod interject;
 mod manage;
 mod projection;
 mod prompt;
+mod regenerate;
 mod runner;
 mod slots;
 mod title;

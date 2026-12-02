@@ -21,6 +21,17 @@ pub struct SearchHit {
     pub snippet: String,
 }
 
+/// A thread whose name matched a search.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TitleHit {
+    /// The Bot of the thread.
+    pub bot_id: i64,
+    /// The thread.
+    pub thread_id: i64,
+    /// Title of the thread.
+    pub thread_title: String,
+}
+
 /// Characters of context kept before and after a match.
 const BEFORE: usize = 15;
 const AFTER: usize = 25;
@@ -109,6 +120,40 @@ impl Db {
                     thread_title: custom.filter(|c| !c.is_empty()).unwrap_or(auto),
                     seq: to_seq(r.get(4)?),
                     snippet: snippet(&text, &q),
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
+    /// Threads whose name contains `q` (ignoring case), newest activity
+    /// first, at most `limit`, optionally only of one Bot. A thread is
+    /// named by its own title, or by the one made from its first words.
+    pub async fn search_titles(
+        &self,
+        q: &str,
+        bot_id: Option<i64>,
+        limit: u32,
+    ) -> Result<Vec<TitleHit>> {
+        let q = q.trim().to_owned();
+        if q.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.read(move |conn| {
+            let mut stmt = conn.prepare(
+                "SELECT bot_id, id, title_custom, title_auto FROM threads
+                 WHERE deleted_ms IS NULL AND (?2 IS NULL OR bot_id = ?2)
+                   AND (title_custom LIKE ?1 ESCAPE '\\' OR title_auto LIKE ?1 ESCAPE '\\')
+                 ORDER BY updated_ms DESC, id DESC LIMIT ?3",
+            )?;
+            let rows = stmt.query_map(params![like_pattern(&q), bot_id, limit], |r| {
+                let custom: Option<String> = r.get(2)?;
+                let auto: String = r.get(3)?;
+                Ok(TitleHit {
+                    bot_id: r.get(0)?,
+                    thread_id: r.get(1)?,
+                    thread_title: custom.filter(|c| !c.is_empty()).unwrap_or(auto),
                 })
             })?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

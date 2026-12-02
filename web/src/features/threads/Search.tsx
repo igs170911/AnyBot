@@ -1,7 +1,8 @@
 import { Search as SearchIcon, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Bot, type SearchHit } from "../../lib/api";
-import { go } from "../../lib/router";
+import { go, useRoute } from "../../lib/router";
+import { Segmented } from "../../ui/Segmented";
 import "./threads.css";
 
 const WAIT_MS = 250;
@@ -12,6 +13,11 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const route = useRoute();
+  const here = route.page === "chat" ? route.bot : undefined;
+  const [scope, setScope] = useState<"bot" | "all">("bot");
+  // with no Bot open there is no "this Bot": everything is searched
+  const only = scope === "bot" ? here : undefined;
 
   useEffect(() => {
     const text = q.trim();
@@ -22,7 +28,7 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
     let alive = true;
     const timer = window.setTimeout(() => {
       api
-        .search(text)
+        .search(text, only)
         .then((r) => {
           if (!alive) return;
           setHits(r);
@@ -34,7 +40,7 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, only]);
 
   const name = (id: number) => bots.find((b) => b.id === id)?.name ?? "";
   const shut = () => {
@@ -78,6 +84,17 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
               </button>
             ) : null}
           </label>
+          {here !== undefined ? (
+            <Segmented
+              label="搜尋範圍"
+              value={scope}
+              options={[
+                { value: "bot", label: "這個 Bot" },
+                { value: "all", label: "全部 Bot" },
+              ]}
+              onChange={setScope}
+            />
+          ) : null}
           {hits !== null || error ? (
             <ul className="search-results" aria-label="搜尋結果">
               {error ? <li className="error">{error}</li> : null}
@@ -85,21 +102,25 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
                 <li className="sub empty-hit">沒有找到</li>
               ) : null}
               {hits?.map((h) => (
-                <li key={`${h.thread_id}-${h.seq}`}>
+                <li key={`${h.kind}-${h.thread_id}-${h.seq}`}>
                   <button
                     type="button"
                     className="hit"
                     onClick={() => {
                       shut();
                       close();
-                      go(`#/chat/${h.bot_id}/${h.thread_id}/${h.seq}`);
+                      go(
+                        `#/chat/${h.bot_id}/${h.thread_id}${h.seq === null ? "" : `/${h.seq}`}`,
+                      );
                     }}
                   >
                     <span className="hit-where">
                       {name(h.bot_id)}
                       {h.thread_title ? ` · ${h.thread_title}` : ""}
                     </span>
-                    <span className="hit-text">{h.snippet}</span>
+                    <span className="hit-text">
+                      {h.kind === "title" ? "對話名字相符" : h.snippet}
+                    </span>
                   </button>
                 </li>
               ))}

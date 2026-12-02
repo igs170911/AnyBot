@@ -20,10 +20,10 @@ use crate::state::AppState;
 const MAX_TEXT: usize = 20_000;
 /// Longest `client_id` accepted.
 const MAX_CLIENT_ID: usize = 100;
-/// Events per page when the client does not say.
-const DEFAULT_LIMIT: u32 = 200;
-/// Most events per page.
-const MAX_LIMIT: u32 = 1000;
+/// Messages per page when the client does not say.
+const DEFAULT_LIMIT: u32 = 50;
+/// Most messages per page.
+const MAX_LIMIT: u32 = 200;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -31,6 +31,8 @@ pub fn routes() -> Router<AppState> {
         .route("/bots/{id}/thread", get(open))
         .route("/threads/{id}/messages", get(messages).post(send))
         .route("/threads/{id}/stop", post(stop))
+        .route("/threads/{id}/regenerate", post(regenerate))
+        .route("/threads/{id}/resend", post(resend))
         .route("/threads/{id}/queue/{seq}/cancel", post(cancel))
         .route("/threads/{id}/queue/{seq}/now", post(promote))
 }
@@ -90,7 +92,8 @@ struct PageQuery {
     limit: Option<u32>,
 }
 
-/// A page of the thread: items oldest first, ending before `before`.
+/// A page of the thread: the newest `limit` messages (a message of the
+/// person or an answer) before `before`, oldest first.
 async fn messages(
     State(state): State<AppState>,
     Path(id): Path<i64>,
@@ -154,6 +157,24 @@ async fn send(
 async fn stop(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
     state.agent().thread(id).await.map_err(map)?;
     Ok(Json(json!({ "stopped": state.agent().stop(id) })))
+}
+
+/// Write the last answer again; the old one stays as a version.
+async fn regenerate(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    state.agent().regenerate(id).await.map_err(map)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Answer the last message again when it got no reply.
+async fn resend(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    state.agent().resend(id).await.map_err(map)?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 async fn cancel(

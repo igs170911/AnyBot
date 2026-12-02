@@ -52,8 +52,13 @@ impl Agent {
     /// Start the thread's runner, or put it in line behind the Bot's other
     /// threads. The caller holds the thread's lock.
     pub(crate) async fn start(&self, thread: &Thread) {
+        self.start_with(thread, None).await;
+    }
+
+    /// Like [`Agent::start`]; the first turn replaces the answer of turn `regen`.
+    pub(crate) async fn start_with(&self, thread: &Thread, regen: Option<i64>) {
         let limit = self.max_threads(thread.bot_id).await;
-        let active = self.activate(thread.id);
+        let active = self.activate(thread.id, regen);
         let go = {
             let mut slots = lock(&self.inner.slots);
             let s = slots.entry(thread.bot_id).or_default();

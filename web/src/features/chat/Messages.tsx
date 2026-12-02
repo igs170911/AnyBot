@@ -1,41 +1,73 @@
-import { GitBranch, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { Copy, GitBranch, Quote, RefreshCw } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
-import type { Bot, ChatItem } from "../../lib/api";
+import type { Bot, BotItem, ChatItem } from "../../lib/api";
+import { copyText } from "../../lib/clipboard";
+import { plainLines } from "../../lib/plainText";
 import { CopyButton } from "../../ui/markdown/CopyButton";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { metaLine, type PendingMessage, speakerTags } from "./chatState";
+import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
+import { VersionSwitch } from "./VersionSwitch";
 
-type BotItem = Extract<ChatItem, { kind: "bot" }>;
+/** What can be done with a message; the chat gives these to its own messages only. */
+export type MessageOps = {
+  /** Nothing is running or waiting, so an answer may be written again. */
+  idle: boolean;
+  /** A group chat: its rounds are not regenerated. */
+  group: boolean;
+  onFork: (seq: number) => void;
+  onQuote: (text: string) => void;
+  onRegenerate: () => void;
+  onResend: () => void;
+};
 
-function Reply({ item, who }: { item: BotItem; who?: Bot }) {
-  const meta = metaLine(item);
+function copyItem(text: string): MenuItem {
+  return {
+    key: "copy",
+    label: "複製",
+    icon: <Copy size={14} />,
+    run: () => void copyText(text),
+  };
+}
+
+function quoteItem(ops: MessageOps, text: string): MenuItem {
+  return {
+    key: "quote",
+    label: "引用回覆",
+    icon: <Quote size={14} />,
+    run: () => ops.onQuote(text),
+  };
+}
+
+function forkItem(ops: MessageOps, seq: number): MenuItem {
+  return {
+    key: "fork",
+    label: "從這裡開新對話",
+    icon: <GitBranch size={14} />,
+    run: () => ops.onFork(seq),
+  };
+}
+
+/** The row of a message: its ⋯ menu, which a long press also opens. */
+function Row(props: {
+  className: string;
+  seq: number;
+  items: MenuItem[] | null;
+  children: ReactNode;
+  menuFirst?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const press = useLongPress(() => setOpen(true));
+  const menu = props.items ? (
+    <MessageMenu items={props.items} open={open} setOpen={setOpen} />
+  ) : null;
   return (
-    <div className="reply">
-      {who ? <Speaker who={who} /> : null}
-      {item.notes.map((n) => (
-        <p key={n} className="note">
-          {n}
-        </p>
-      ))}
-      {item.text ? (
-        <div className="text">
-          <Markdown text={item.text} streaming={item.status === "running"} />
-        </div>
-      ) : null}
-      {item.status === "failed" && item.error ? (
-        <p className="error">{item.error.message}</p>
-      ) : null}
-      {item.status !== "running" ? (
-        <p className="meta">
-          {item.status === "stopped" || item.interrupted ? "已停止 · " : ""}
-          {meta}
-          {item.text ? (
-            <CopyButton getText={() => item.text} className="reply-copy" />
-          ) : null}
-        </p>
-      ) : null}
+    <div className={props.className} data-seq={props.seq} {...press}>
+      {props.menuFirst ? menu : null}
+      {props.children}
+      {props.menuFirst ? null : menu}
     </div>
   );
 }
@@ -49,50 +81,157 @@ function Speaker({ who }: { who: Bot }) {
   );
 }
 
-function MessageMenu({ onFork }: { onFork: () => void }) {
-  const [open, setOpen] = useState(false);
+/** A reply: the version being looked at, and what can be done under it. */
+function Reply(props: {
+  item: BotItem;
+  who?: Bot;
+  /** Set when this is the last thing in the chat and may be written again. */
+  again?: () => void;
+  picked: number | null;
+  pick: (n: number) => void;
+}) {
+  const { item, again, picked, pick } = props;
+  const all = [...item.versions, item];
+  const at = Math.min(picked ?? all.length - 1, all.length - 1);
+  const shown = all[at] ?? item;
+  const meta = metaLine(shown);
   return (
-    <span className="msg-menu">
-      <button
-        type="button"
-        className="msg-more"
-        aria-label="更多選項"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-      >
-        <MoreHorizontal size={16} />
-      </button>
-      {open ? (
-        <span className="msg-pop" role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              onFork();
-            }}
-          >
-            <GitBranch size={14} />
-            從這裡開新對話
-          </button>
-        </span>
+    <div className="reply">
+      {props.who ? <Speaker who={props.who} /> : null}
+      {shown.notes.map((n) => (
+        <p key={n} className="note">
+          {n}
+        </p>
+      ))}
+      {shown.text ? (
+        <div className="text">
+          <Markdown text={shown.text} streaming={shown.status === "running"} />
+        </div>
       ) : null}
-    </span>
+      {shown.status === "failed" && shown.error ? (
+        <p className="error">
+          {shown.error.message}
+          {again && shown === item ? (
+            <button type="button" className="retry-reply" onClick={again}>
+              <RefreshCw size={13} />
+              重試
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+      {shown.status !== "running" ? (
+        <p className="meta">
+          {all.length > 1 ? (
+            <VersionSwitch at={at} total={all.length} pick={pick} />
+          ) : null}
+          {shown.status === "stopped" || shown.interrupted ? "已停止 · " : ""}
+          {meta}
+          {shown.text ? (
+            <span className="reply-actions">
+              <CopyButton getText={() => shown.text} className="reply-copy" />
+              <CopyButton
+                getText={() => plainLines(shown.text)}
+                className="reply-copy"
+                label="複製成純文字"
+              />
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+    </div>
   );
+}
+
+function BotRow(props: {
+  item: BotItem;
+  who?: Bot;
+  ops?: MessageOps;
+  last: boolean;
+}) {
+  const { item, ops, last } = props;
+  const [picked, setPicked] = useState<number | null>(null);
+  const all = [...item.versions, item];
+  const shown = all[Math.min(picked ?? all.length - 1, all.length - 1)] ?? item;
+  const can =
+    !!ops && last && ops.idle && !ops.group && item.status !== "running";
+  const menu: MenuItem[] = [];
+  if (ops && item.status !== "running") {
+    if (shown.text) menu.push(copyItem(shown.text), quoteItem(ops, shown.text));
+    if (can)
+      menu.push({
+        key: "again",
+        label: "重新產生",
+        icon: <RefreshCw size={14} />,
+        run: ops.onRegenerate,
+      });
+    menu.push(forkItem(ops, item.end_seq));
+  }
+  return (
+    <Row
+      className="msg-row"
+      seq={item.seq}
+      items={ops && menu.length > 0 ? menu : null}
+    >
+      <Reply
+        item={item}
+        who={props.who}
+        again={can ? ops.onRegenerate : undefined}
+        picked={picked}
+        pick={setPicked}
+      />
+    </Row>
+  );
+}
+
+function UserRow(props: {
+  text: string;
+  seq: number;
+  ops?: MessageOps;
+  noReply: boolean;
+}) {
+  const { ops, text, seq } = props;
+  const items = ops
+    ? [copyItem(text), quoteItem(ops, text), forkItem(ops, seq)]
+    : null;
+  return (
+    <>
+      <Row className="msg-row user" seq={seq} items={items} menuFirst>
+        <div className="bubble">
+          <Linkify text={text} />
+        </div>
+      </Row>
+      {ops && props.noReply ? (
+        <p className="noreply">
+          還沒有回覆
+          <button type="button" onClick={ops.onResend}>
+            <RefreshCw size={13} />
+            重新傳送
+          </button>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Position of the last message or answer (lines of the chat itself do not count). */
+function lastReal(items: ChatItem[]): number {
+  for (let n = items.length - 1; n >= 0; n--)
+    if (items[n]?.kind !== "notice") return n;
+  return -1;
 }
 
 export function Messages(props: {
   items: ChatItem[];
   pending: PendingMessage[];
   onRetry: (clientId: string) => void;
-  /** Start a new thread from the message ending at this seq; not offered if missing. */
-  onFork?: (seq: number) => void;
+  /** Absent for history that cannot be acted on (the part a fork inherited). */
+  ops?: MessageOps;
   /** The members of a group chat, to label who answered. */
   members?: Bot[];
 }) {
-  const { items, pending, onRetry, onFork, members = [] } = props;
+  const { items, pending, onRetry, ops, members = [] } = props;
   const tags = speakerTags(items);
+  const last = lastReal(items);
   return (
     <>
       {items.map((i, at) =>
@@ -101,24 +240,21 @@ export function Messages(props: {
             {i.text}
           </p>
         ) : i.kind === "user" ? (
-          <div key={`u${i.seq}`} className="msg-row user" data-seq={i.seq}>
-            {onFork ? <MessageMenu onFork={() => onFork(i.seq)} /> : null}
-            <div className="bubble">
-              <Linkify text={i.text} />
-            </div>
-          </div>
+          <UserRow
+            key={`u${i.seq}`}
+            text={i.text}
+            seq={i.seq}
+            ops={ops}
+            noReply={at === last && !!ops?.idle && pending.length === 0}
+          />
         ) : (
-          <div key={`b${i.turn_id}`} className="msg-row" data-seq={i.seq}>
-            <Reply
-              item={i}
-              who={
-                tags[at] ? members.find((m) => m.id === i.speaker) : undefined
-              }
-            />
-            {onFork && i.status !== "running" ? (
-              <MessageMenu onFork={() => onFork(i.end_seq)} />
-            ) : null}
-          </div>
+          <BotRow
+            key={`b${i.turn_id}`}
+            item={i}
+            ops={ops}
+            last={at === last}
+            who={tags[at] ? members.find((m) => m.id === i.speaker) : undefined}
+          />
         ),
       )}
       {pending.map((p) => (

@@ -1,0 +1,96 @@
+import { MoreHorizontal } from "lucide-react";
+import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
+
+/** One line of a message's ⋯ menu. */
+export type MenuItem = {
+  key: string;
+  label: string;
+  icon: ReactNode;
+  run: () => void;
+};
+
+/** How long a finger must stay down for the menu to open. */
+const LONG_PRESS_MS = 500;
+/** How far a finger may move before it counts as scrolling. */
+const MOVE_PX = 10;
+
+/**
+ * Lets a touch that stays down open the menu (the phone's version of ⋯).
+ * Spread the returned handlers on the message's row.
+ */
+export function useLongPress(open: () => void) {
+  const timer = useRef<number | undefined>(undefined);
+  const from = useRef<{ x: number; y: number } | null>(null);
+  const cancel = () => {
+    window.clearTimeout(timer.current);
+    from.current = null;
+  };
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType !== "touch") return;
+      from.current = { x: e.clientX, y: e.clientY };
+      timer.current = window.setTimeout(() => {
+        from.current = null;
+        open();
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const f = from.current;
+      if (f && Math.hypot(e.clientX - f.x, e.clientY - f.y) > MOVE_PX) cancel();
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+  };
+}
+
+/** The ⋯ button of a message and the menu it opens. */
+export function MessageMenu(props: {
+  items: MenuItem[];
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
+  const { items, open, setOpen } = props;
+  const box = useRef<HTMLSpanElement>(null);
+  // A press anywhere else closes a menu that a long press opened.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open, setOpen]);
+  return (
+    <span className="msg-menu" ref={box}>
+      <button
+        type="button"
+        className="msg-more"
+        aria-label="更多選項"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+      >
+        <MoreHorizontal size={16} />
+      </button>
+      {open ? (
+        <span className="msg-pop" role="menu">
+          {items.map((it) => (
+            <button
+              key={it.key}
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                it.run();
+              }}
+            >
+              {it.icon}
+              {it.label}
+            </button>
+          ))}
+        </span>
+      ) : null}
+    </span>
+  );
+}

@@ -152,3 +152,72 @@ fn queue_drops_cancelled_and_promoted() {
     assert_eq!(q.len(), 1);
     assert_eq!((q[0].seq, q[0].text.as_str()), (2, "b"));
 }
+
+fn answered(seq: u64, turn: i64, text: &str) -> Vec<Event> {
+    vec![
+        stored(seq, Some(turn), "turn.started", json!({})),
+        stored(seq + 1, Some(turn), "text.done", json!({ "text": text })),
+        stored(
+            seq + 2,
+            Some(turn),
+            "turn.ended",
+            json!({ "reason": "done" }),
+        ),
+    ]
+}
+
+#[test]
+fn regenerate_makes_versions() {
+    let mut events = vec![stored(1, None, "chat.user", json!({ "text": "問" }))];
+    events.extend(answered(2, 1, "一"));
+    events.push(stored(5, None, "chat.notice", json!({ "text": "提醒" })));
+    events.push(stored(
+        6,
+        Some(2),
+        "turn.started",
+        json!({ "regenerates": 1 }),
+    ));
+    events.push(stored(7, Some(2), "text.delta", json!({ "text": "二" })));
+    let items = project(&events);
+    // the new answer stands where the old one stood, the notice stays after it
+    assert_eq!(items.len(), 3);
+    match &items[1] {
+        Item::Bot {
+            turn_id,
+            text,
+            versions,
+            status,
+            ..
+        } => {
+            assert_eq!((*turn_id, text.as_str()), (2, "二"));
+            assert_eq!(*status, Status::Running);
+            assert!(matches!(&versions[..], [Item::Bot { text, .. }] if text == "一"));
+        }
+        other => unreachable!("{other:?}"),
+    }
+    assert!(matches!(items[2], Item::Notice { .. }));
+}
+
+#[test]
+fn failed_without_text_is_not_kept() {
+    let events = vec![
+        stored(1, None, "chat.user", json!({ "text": "問" })),
+        stored(2, Some(1), "turn.started", json!({})),
+        stored(
+            3,
+            Some(1),
+            "turn.ended",
+            json!({ "reason": "failed", "message": "壞了" }),
+        ),
+        stored(4, Some(2), "turn.started", json!({ "regenerates": 1 })),
+    ];
+    match &project(&events)[1] {
+        Item::Bot {
+            turn_id, versions, ..
+        } => {
+            assert_eq!(*turn_id, 2);
+            assert!(versions.is_empty());
+        }
+        other => unreachable!("{other:?}"),
+    }
+}

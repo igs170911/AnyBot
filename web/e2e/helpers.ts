@@ -108,9 +108,14 @@ export async function fakeService(
     rich?: string;
     say?: string;
     delay?: number;
+    /** The k-th answered question gets the k-th text (the last one repeats). */
+    sequence?: string[];
+    /** The first this many requests answer 401. */
+    failFirst?: number;
   } = {},
 ) {
   const asked: string[] = [];
+  let failed = 0;
   const models: string[] = [];
   const server = createServer((req, res) => {
     if (req.url === "/v1/models") {
@@ -123,7 +128,7 @@ export async function fakeService(
       raw += d.toString();
     });
     req.on("end", () => {
-      if (opts.fail) {
+      if (opts.fail || (opts.failFirst ?? 0) > failed++) {
         res.statusCode = 401;
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify({ error: { code: "invalid_api_key" } }));
@@ -146,7 +151,9 @@ export async function fakeService(
       asked.push(text);
       models.push(body.model ?? "");
       res.setHeader("Content-Type", "text/event-stream");
-      const say = opts.say;
+      const say =
+        opts.sequence?.[Math.min(asked.length, opts.sequence.length) - 1] ??
+        opts.say;
       if (say !== undefined && !text.includes("慢")) {
         const timer = setTimeout(() => {
           res.write(chunk(say));
