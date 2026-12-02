@@ -18,4 +18,8 @@ export const en: Messages = {
       "While the Bot is answering and you have typed something, a small arrow appears next to send: choose “Interject now”. On a phone, press and hold send.",
     step: "{n} of {total}",
   },
+  facePresets: {
+    name: "My style {n}",
+    railPreview: "Rail size preview",
+  },
 };

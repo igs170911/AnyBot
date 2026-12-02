@@ -23,7 +23,7 @@ import { type Category, randomFace } from "../../../../avatar/faces";
 import { itemDef, type Slot } from "../../../../avatar/items";
 import { PATTERN_COLOR, PATTERN_LABEL } from "../../../../avatar/patterns";
 import { Button } from "../../../../ui/Button";
-import { toast } from "../../../../ui/toastStore";
+import { saving } from "../../../../ui/toastStore";
 import { ColorCard } from "./ColorCard";
 import { FaceStage } from "./FaceStage";
 import {
@@ -275,10 +275,7 @@ export function FaceEditor({
           <div className="fe-foot">
             <Button
               variant="ghost"
-              onClick={() => {
-                addPreset(face);
-                toast.saved();
-              }}
+              onClick={() => void saving(() => addPreset(face))}
             >
               <Bookmark size={15} />
               存成我的風格

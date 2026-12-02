@@ -18,6 +18,10 @@ export const zhTW = {
       "Bot 正在回答、你又打了字，送出鍵旁會多一個小箭頭，按它選「立刻插話」。手機上長按送出鍵。",
     step: "{n}／{total}",
   },
+  facePresets: {
+    name: "我的風格 {n}",
+    railPreview: "左欄大小預覽",
+  },
 };
 
 /** The shape every language follows: same keys, every value a string. */
