@@ -71,3 +71,35 @@ test("a private key file is refused when it is attached", async ({
   await expect(page.locator(".chips .file-card")).toHaveCount(0);
   await page.screenshot({ path: `${SCREENS}/gate-attachment-blocked.png` });
 });
+
+test("a setting changed in one tab shows in another without a reload", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(context);
+  const r = await context.request.post("/api/bots", {
+    data: { name: "同步甲" },
+  });
+  const bot = ((await r.json()) as { id: number }).id;
+  await page.goto(`/#/manage/bot/${bot}`);
+  await page.getByRole("button", { name: /進階/ }).click();
+  const threads = page.getByLabel("同時對話數", { exact: true });
+  await expect(threads).toHaveValue("3");
+  // the other tab
+  const other = await context.newPage();
+  await other.goto(`/#/manage/bot/${bot}`);
+  await other.getByRole("button", { name: /進階/ }).click();
+  const there = other.getByLabel("同時對話數", { exact: true });
+  await there.fill("7");
+  await there.blur();
+  await expect(threads).toHaveValue("7");
+  await page.screenshot({ path: `${SCREENS}/settings-sync-1440.png` });
+  // the theme follows too
+  await page.goto("/#/manage/system");
+  await other.goto("/#/manage/system");
+  await other.getByRole("radio", { name: "深色" }).check({ force: true });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await other.getByRole("radio", { name: "淺色" }).check({ force: true });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});

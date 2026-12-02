@@ -1,9 +1,10 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useCallback, useEffect } from "react";
 import { setLang } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
 import { usePresence } from "../../lib/presence";
 import { useRoute } from "../../lib/router";
+import { useSettingSync } from "../../lib/settingSync";
 import { startTabAlert } from "../../lib/tabAlert";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
 import { UpdateBanner } from "../pwa/UpdateBanner";
@@ -29,7 +30,7 @@ export function Shell(props: {
     };
   }, []);
   usePresence(route.page === "chat" ? route.thread : undefined);
-  useEffect(() => {
+  const looks = useCallback(() => {
     api
       .getSetting("appearance.theme")
       .then((r) => applyTheme(isThemeChoice(r.value) ? r.value : "system"))
@@ -39,6 +40,9 @@ export function Shell(props: {
       .then((r) => setLang(String(r.value)))
       .catch(() => {});
   }, []);
+  useEffect(looks, [looks]);
+  // another tab changed the theme or language
+  useSettingSync((c) => c.key.startsWith("appearance."), looks);
   return (
     <>
       <ReconnectBar />
