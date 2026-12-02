@@ -116,6 +116,18 @@ async fn two_models(s: &Setup) {
 }
 
 #[tokio::test]
+async fn a_failed_call_is_logged_with_what_the_service_said() {
+    let s = setup("turn-errmsg", 1).await;
+    s.fake.script(1, vec![Step::Fail(ErrorKind::QuotaExceeded)]);
+    say(&s, "c1", "嗨").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    let events = s.db.thread_history(s.thread).await.unwrap();
+    let call = events.iter().find(|e| e.data.kind == "model.call").unwrap();
+    assert_eq!(body(call)["error_kind"], "quota_exceeded");
+    assert_eq!(body(call)["error_message"], "額度用完了");
+}
+
+#[tokio::test]
 async fn fallback_on_auth_error_writes_note() {
     let s = setup("turn-fallback", 2).await;
     two_models(&s).await;

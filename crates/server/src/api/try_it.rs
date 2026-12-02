@@ -41,6 +41,8 @@ struct Tally {
     cache_read: u64,
     cache_write: u64,
     error_kind: Option<&'static str>,
+    /// What the service said, with anything key-like hidden.
+    error_message: Option<String>,
 }
 
 impl Tally {
@@ -55,7 +57,10 @@ impl Tally {
                 (self.input, self.output) = (*input, *output);
                 (self.cache_read, self.cache_write) = (*cache_read, *cache_write);
             }
-            Event::Error { kind, .. } => self.error_kind = Some(kind.name()),
+            Event::Error { kind, message } => {
+                self.error_kind = Some(kind.name());
+                self.error_message = Some(anybot_provider::scrub(message));
+            }
             _ => {}
         }
     }
@@ -71,7 +76,11 @@ async fn log_call(db: &Db, provider: i64, model: &str, started: Instant, t: Tall
         "cache_write": t.cache_write,
         "duration_ms": u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         "error_kind": t.error_kind,
+        "error_message": t.error_message,
     });
+    if let (Some(kind), Some(said)) = (t.error_kind, &t.error_message) {
+        eprintln!("模型呼叫失敗：服務 {provider} / {model} / {kind} / {said}");
+    }
     if let Err(e) = db
         .append(NewEvent::new("model.call", "user", body.to_string()))
         .await

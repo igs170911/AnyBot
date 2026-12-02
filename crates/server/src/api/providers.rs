@@ -86,6 +86,7 @@ fn view(p: &Provider) -> Value {
         "agent_kind": p.agent_kind,
         "launch": p.launch,
         "test_state": p.test_state,
+        "test_message": p.test_message,
         "command": kind.map(|k| p.launch.as_deref().unwrap_or(k.command)),
         "login": kind.map(|k| k.login),
         "id": p.id,
@@ -361,9 +362,13 @@ async fn test_saved(
         Ok(c) => c.list_models().await,
         Err(e) => Err(e),
     };
+    let why = result.as_ref().err().map(|e| e.message.clone());
+    if let Some(why) = &why {
+        eprintln!("測試服務失敗：{}：{}", p.name, anybot_provider::scrub(why));
+    }
     state
         .db()
-        .record_provider_test(id, result.as_ref().ok().cloned())
+        .record_provider_test(id, result.as_ref().ok().cloned(), why.as_deref())
         .await?;
     Ok(Json(outcome(result)))
 }

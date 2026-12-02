@@ -17,7 +17,7 @@ mod test_support;
 
 pub use acp::{Acp, AcpPool, AgentSpec, DEFAULT_MODEL, Failure, Plan, PlanRow, Probe};
 pub use anthropic::Anthropic;
-pub use error::{ErrorKind, ProviderError};
+pub use error::{ErrorKind, ProviderError, scrub};
 pub use locality::{Locality, locality, normalize_base_url};
 pub use openai::OpenAi;
 pub use retry::{Backoff, MAX_RETRIES};

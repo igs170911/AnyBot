@@ -140,7 +140,7 @@ async fn at_most_three_fallbacks() {
         .json["id"]
         .as_i64()
         .unwrap();
-    c.db.record_provider_test(p, Some(vec!["m1".into(), "m2".into()]))
+    c.db.record_provider_test(p, Some(vec!["m1".into(), "m2".into()]), None)
         .await
         .unwrap();
     let id = c.post("/api/bots", json!({"name": "Ann"})).await.json["id"]

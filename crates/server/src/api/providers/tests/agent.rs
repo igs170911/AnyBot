@@ -7,7 +7,7 @@ use std::sync::Once;
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use super::login;
+use super::{login, put};
 use crate::test_support::Client;
 
 /// The fake agent program, built if it is not there yet.
@@ -148,4 +148,25 @@ async fn providers_list_carries_the_plan_allowance() {
     assert_eq!(p["plan"]["rows"][0]["label"], "5 小時");
     assert_eq!(p["plan"]["rows"][0]["used_percent"], 32.0);
     assert_eq!(p["plan"]["rows"][0]["severity"], "warning");
+}
+
+#[tokio::test]
+async fn a_failed_agent_test_keeps_its_reason_across_reloads() {
+    let mut c = login("agent_reason").await;
+    let id = add(&mut c, "claude", format!("{} crash", fake())).await;
+    let r = test(&mut c, id).await;
+    assert_eq!(r["state"], "error");
+    // the reason, with the end of the agent's stderr, is stored with the service
+    let p = stored(&mut c, id).await;
+    assert!(p["test_message"].as_str().unwrap().contains("boom"), "{p}");
+    // a later pass clears it
+    let r = put(
+        &mut c,
+        id,
+        json!({"mode": "agent", "agent_kind": "claude", "launch": format!("{} models", fake())}),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    assert_eq!(test(&mut c, id).await["state"], "ok");
+    assert_eq!(stored(&mut c, id).await["test_message"], Value::Null);
 }

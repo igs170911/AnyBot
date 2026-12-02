@@ -5,7 +5,7 @@ mod tests;
 
 use std::time::Instant;
 
-use anybot_provider::{ErrorKind, Event, Message, ProviderError, Request, Thinking, Usage};
+use anybot_provider::{ErrorKind, Event, Message, ProviderError, Request, Thinking, Usage, scrub};
 use anybot_store::{BotModel, NewEvent, PlanReading, Thread};
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -177,7 +177,11 @@ impl Turn<'_> {
                 Ended::Failed(e) => Some(e.kind.name()),
                 _ => self.call_error,
             };
-            self.log_call(m, began, error_kind).await?;
+            let said = match &ended {
+                Ended::Failed(e) => Some(scrub(&e.message)),
+                _ => None,
+            };
+            self.log_call(m, began, error_kind, said.as_deref()).await?;
             match ended {
                 Ended::Done => {
                     self.outcome.done = true;
@@ -341,8 +345,21 @@ impl Turn<'_> {
         Ok(())
     }
 
-    async fn log_call(&self, m: &BotModel, began: Instant, error_kind: Option<&str>) -> Result<()> {
+    async fn log_call(
+        &self,
+        m: &BotModel,
+        began: Instant,
+        error_kind: Option<&str>,
+        said: Option<&str>,
+    ) -> Result<()> {
         let u = self.usage;
+        if let (Some(kind), Some(said)) = (error_kind, said) {
+            let service = match self.agent.db().get_provider(m.provider_id).await {
+                Ok(Some(p)) => p.name,
+                _ => m.provider_id.to_string(),
+            };
+            eprintln!("模型呼叫失敗：{service} / {} / {kind} / {said}", m.model);
+        }
         let body = json!({
             "provider_id": m.provider_id,
             "model": m.model,
@@ -352,6 +369,7 @@ impl Turn<'_> {
             "cache_write": u.cache_write,
             "duration_ms": ms(began),
             "error_kind": error_kind,
+            "error_message": said,
         });
         self.emit("model.call", body).await?;
         Ok(())

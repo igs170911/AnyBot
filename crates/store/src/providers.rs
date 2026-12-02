@@ -30,6 +30,8 @@ pub struct Provider {
     /// What the last test of an external agent found: `ok`, `missing`,
     /// `login` or `error`.
     pub test_state: Option<String>,
+    /// Why the last test failed, as shown to the user; `None` after a pass.
+    pub test_message: Option<String>,
     /// Secret holding the key, if any.
     pub key_secret_id: Option<i64>,
     /// Model ids from the last successful test.
@@ -79,7 +81,7 @@ impl NewProvider {
 }
 
 const COLUMNS: &str = "id, name, protocol, base_url, key_secret_id, models_json, last_test_ok, \
-     created_ms, mode, agent_kind, launch, test_state, plan_json";
+     created_ms, mode, agent_kind, launch, test_state, plan_json, test_message";
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
     let models: String = r.get(5)?;
@@ -99,6 +101,7 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
         plan: r
             .get::<_, Option<String>>(12)?
             .and_then(|t| serde_json::from_str(&t).ok()),
+        test_message: r.get(13)?,
     })
 }
 
@@ -178,6 +181,7 @@ impl Db {
                 "UPDATE providers SET
                    models_json = CASE WHEN base_url = ?3 AND launch IS ?5 THEN models_json ELSE '[]' END,
                    test_state = CASE WHEN base_url = ?3 AND launch IS ?5 THEN test_state ELSE NULL END,
+                   test_message = CASE WHEN base_url = ?3 AND launch IS ?5 THEN test_message ELSE NULL END,
                    last_test_ok = CASE WHEN base_url = ?3 AND launch IS ?5 THEN last_test_ok ELSE NULL END,
                    name = ?1, protocol = ?2, base_url = ?3, launch = ?5
                  WHERE id = ?4",
@@ -228,39 +232,50 @@ impl Db {
         .await
     }
 
-    /// Record a test of an external agent: its state and, when it works, its
-    /// models.
+    /// Record a test of an external agent: its state, what it said when it
+    /// failed and, when it works, its models.
     pub async fn record_agent_test(
         &self,
         id: i64,
         state: &str,
+        message: Option<&str>,
         models: Option<Vec<String>>,
     ) -> Result<()> {
         let state = state.to_owned();
+        let message = message.map(str::to_owned);
         self.write(move |conn| {
             let ok = models.is_some();
             let models = serde_json::to_string(&models.unwrap_or_default())?;
             conn.execute(
-                "UPDATE providers SET test_state = ?1, last_test_ok = ?2,
+                "UPDATE providers SET test_state = ?1, last_test_ok = ?2, test_message = ?5,
                    models_json = CASE WHEN ?2 = 1 THEN ?3 ELSE models_json END WHERE id = ?4",
-                params![state, i64::from(ok), models, id],
+                params![state, i64::from(ok), models, id, message],
             )?;
             Ok(())
         })
         .await
     }
 
-    /// Record a test: the models on success (`Some`), or just the failure.
-    pub async fn record_provider_test(&self, id: i64, models: Option<Vec<String>>) -> Result<()> {
+    /// Record a test: the models on success (`Some`), or the failure and
+    /// what the service said.
+    pub async fn record_provider_test(
+        &self,
+        id: i64,
+        models: Option<Vec<String>>,
+        message: Option<&str>,
+    ) -> Result<()> {
+        let message = message.map(str::to_owned);
         self.write(move |conn| {
             match models {
                 Some(m) => conn.execute(
-                    "UPDATE providers SET models_json = ?1, last_test_ok = 1 WHERE id = ?2",
+                    "UPDATE providers SET models_json = ?1, last_test_ok = 1, test_message = NULL
+                     WHERE id = ?2",
                     params![serde_json::to_string(&m)?, id],
                 )?,
-                None => {
-                    conn.execute("UPDATE providers SET last_test_ok = 0 WHERE id = ?1", [id])?
-                }
+                None => conn.execute(
+                    "UPDATE providers SET last_test_ok = 0, test_message = ?2 WHERE id = ?1",
+                    params![id, message],
+                )?,
             };
             Ok(())
         })
@@ -332,7 +347,7 @@ mod tests {
             (p.mode.as_str(), p.agent_kind.as_deref()),
             ("agent", Some("claude"))
         );
-        db.record_provider_test(p.id, Some(vec!["default".into()]))
+        db.record_provider_test(p.id, Some(vec!["default".into()]), None)
             .await
             .unwrap();
         assert!(db.update_provider(p.id, new.clone()).await.unwrap());
