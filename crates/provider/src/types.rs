@@ -82,12 +82,10 @@ impl Message {
             .iter()
             .map(|p| match p {
                 Part::Text(t) => t.clone(),
-                Part::Image { name, .. } => {
-                    format!("[圖片「{name}」沒有送給模型，這裡收不到圖片]")
-                }
+                Part::Image { name, .. } => crate::words::image_left_out(name),
                 Part::ToolUse {
                     name, args_json, ..
-                } => format!("[呼叫工具 {name} {args_json}]"),
+                } => crate::words::tool_call(name, args_json),
                 Part::ToolResult { content, .. } => content.clone(),
                 Part::Thinking { .. } => String::new(),
             })

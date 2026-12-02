@@ -131,3 +131,25 @@ async fn restore_on_a_machine_that_lost_its_key() {
         serde_json::Value::Null
     );
 }
+
+#[tokio::test]
+async fn refusals_are_codes_with_params_not_chinese_text() {
+    let (mut c, _s) = login("secrets-codes").await;
+    let mut long = new_key();
+    long["name"] = json!(" padded ");
+    let r = c.post("/api/secrets", long).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(r.json["code"], "secret_name_empty");
+    let mut env = new_key();
+    env["env_name"] = json!("1BAD");
+    assert_eq!(
+        c.post("/api/secrets", env).await.json["code"],
+        "secret_env_bad"
+    );
+    assert_eq!(
+        c.post("/api/secrets", new_key()).await.status,
+        StatusCode::CREATED
+    );
+    let again = c.post("/api/secrets", new_key()).await;
+    assert_eq!(again.json["code"], "secret_name_taken");
+}

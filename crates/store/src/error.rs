@@ -52,6 +52,9 @@ pub enum Error {
     /// The target does not fit the setting's scope.
     #[error("{}", msg("bad_target", &[("detail", .0)]))]
     BadTarget(String),
+    /// An attachment id is empty or not hexadecimal.
+    #[error("bad attachment id")]
+    BadAttachment,
     /// Stored JSON could not be read or written.
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
@@ -60,16 +63,17 @@ pub enum Error {
     NoSuchChange(u64),
     /// The master key exists but cannot be used, or cannot be stored. A new
     /// one is never made in its place.
-    #[error("{}", msg("master_key", &[("detail", .0)]))]
+    #[error("{}", anybot_core::flat(.0))]
     MasterKey(String),
     /// A stored secret does not decrypt with the master key.
     #[error("{}", msg("secret_unreadable", &[("id", &.0.to_string())]))]
     SecretUnreadable(i64),
-    /// A secret was refused; the text says why and never contains a value.
-    #[error("{0}")]
+    /// A secret was refused; the text is a coded string (`anybot_core::coded`)
+    /// that says why and never contains a value.
+    #[error("{}", anybot_core::flat(.0))]
     BadSecret(String),
-    /// The secret is still used by something and cannot be deleted.
-    #[error("{0}")]
+    /// The secret is still used by something and cannot be deleted; coded string.
+    #[error("{}", anybot_core::flat(.0))]
     SecretInUse(String),
     /// No such secret.
     #[error("{}", msg("not_found_secret", &[]))]
@@ -119,6 +123,16 @@ pub enum Error {
 pub type Result<T> = std::result::Result<T, Error>;
 
 impl Error {
+    /// A refused secret: `code` and `params` are what the web translates.
+    pub(crate) fn bad_secret(code: &str, params: &[(&str, &str)]) -> Self {
+        Self::BadSecret(anybot_core::coded(code, params))
+    }
+
+    /// A master key problem: `code` and `params` are what the web translates.
+    pub(crate) fn master_key(code: &str, params: &[(&str, &str)]) -> Self {
+        Self::MasterKey(anybot_core::coded(code, params))
+    }
+
     pub(crate) fn io(path: impl Into<PathBuf>, source: std::io::Error) -> Self {
         Self::Io {
             path: path.into(),

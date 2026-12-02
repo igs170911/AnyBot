@@ -54,17 +54,9 @@ impl ErrorKind {
         }
     }
 
-    /// Short message for the user.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Temporary => "服務暫時沒空，請稍後再試",
-            Self::QuotaExceeded => "額度用完了",
-            Self::AuthInvalid => "金鑰不對或沒有權限",
-            Self::Unreachable => "連不上這個服務",
-            Self::ContextTooLong => "內容太長，模型放不下",
-            Self::Unsupported => "這個服務或模型不支援",
-            Self::Other => "服務回了錯誤",
-        }
+    /// Short message for the user, as a coded string the web translates.
+    pub fn label(self) -> String {
+        anybot_core::coded(&format!("kind_{}", self.name()), &[])
     }
 
     /// Name used in logs, e.g. `quota_exceeded`.
@@ -86,7 +78,7 @@ impl ErrorKind {
 pub struct ProviderError {
     /// What went wrong.
     pub kind: ErrorKind,
-    /// Short Chinese message, with the HTTP status when there was one.
+    /// Message as a coded string (`anybot_core::coded`), with the HTTP status when there was one.
     pub message: String,
 }
 
@@ -95,7 +87,7 @@ impl ProviderError {
     pub fn new(kind: ErrorKind) -> Self {
         Self {
             kind,
-            message: kind.label().to_owned(),
+            message: kind.label(),
         }
     }
 
@@ -103,7 +95,10 @@ impl ProviderError {
     pub fn http(kind: ErrorKind, status: u16) -> Self {
         Self {
             kind,
-            message: format!("{}（HTTP {status}）", kind.label()),
+            message: anybot_core::coded(
+                "kind_http",
+                &[("kind", &kind.label()), ("status", &status.to_string())],
+            ),
         }
     }
 }

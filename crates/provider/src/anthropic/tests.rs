@@ -149,8 +149,10 @@ async fn anthropic_error_shows_what_the_service_said() {
         _ => None,
     });
     assert_eq!(
-        msg.as_deref(),
-        Some("服務回了錯誤（HTTP 400）：thinking.type.enabled is not supported")
+        msg.as_deref().map(anybot_core::flat).as_deref(),
+        Some(
+            "provider_said(said=thinking.type.enabled is not supported, what=kind_http(kind=kind_other, status=400))"
+        )
     );
 }
 

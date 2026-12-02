@@ -85,7 +85,7 @@ async fn regenerate_rejected_when_busy_or_not_last() {
     // nothing to regenerate yet
     assert!(matches!(
         s.agent.regenerate(s.thread).await,
-        Err(Error::Invalid(_))
+        Err(Error::Invalid { .. })
     ));
     s.fake.script(1, vec![Step::Text("半"), Step::Hang]);
     say(&s, "c1", "問").await;
@@ -120,7 +120,7 @@ async fn regenerate_rejected_when_busy_or_not_last() {
     .unwrap();
     assert!(matches!(
         s.agent.regenerate(s.thread).await,
-        Err(Error::Invalid(_))
+        Err(Error::Invalid { .. })
     ));
 }
 
@@ -144,7 +144,7 @@ async fn resend_runs_turn_without_new_message() {
     // it now has a reply, so a second resend is refused
     assert!(matches!(
         s.agent.resend(s.thread).await,
-        Err(Error::Invalid(_))
+        Err(Error::Invalid { .. })
     ));
 }
 

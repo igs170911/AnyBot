@@ -214,7 +214,7 @@ impl Db {
                 .query_map([id], |r| {
                     let name: String = r.get(0)?;
                     let gone: bool = r.get(1)?;
-                    Ok(if gone { format!("{name}（已刪除）") } else { name })
+                    Ok(if gone { format!("{name} (deleted)") } else { name })
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             drop(users);

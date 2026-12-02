@@ -30,11 +30,16 @@ async fn refresh_asks_the_agent_and_a_second_press_within_a_minute_does_not() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|r| r["label"].as_str().unwrap().to_owned())
+        .map(|r| anybot_core::flat(r["label"].as_str().unwrap()))
         .collect();
     assert_eq!(
         labels,
-        ["5 小時", "本週（全部）", "本週 · Opus", "本週 · Sonnet"]
+        [
+            "plan_5h",
+            "plan_week_all",
+            "plan_week_scoped(part=Opus)",
+            "plan_week_scoped(part=Sonnet)"
+        ]
     );
     assert_eq!(first["plan_supported"], true);
     let at = first["plan"]["at_ms"].as_i64().unwrap();

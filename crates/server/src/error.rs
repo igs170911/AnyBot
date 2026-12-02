@@ -1,6 +1,6 @@
 //! Errors returned by the JSON API: a `code` the web translates, plus the Chinese text.
 
-use anybot_core::{Lang, render};
+use anybot_core::{Lang, render, render_coded};
 use axum::Json;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -13,7 +13,7 @@ pub struct ApiError {
     status: StatusCode,
     message: String,
     retry_after: Option<u64>,
-    code: Option<&'static str>,
+    code: Option<String>,
     params: Vec<(String, String)>,
 }
 
@@ -29,31 +29,38 @@ impl ApiError {
     }
 
     /// An error with a stable code; the text comes from the catalog (`err.<code>`).
-    pub fn coded(status: StatusCode, code: &'static str) -> Self {
+    pub fn coded(status: StatusCode, code: &str) -> Self {
         let mut e = Self::new(status, render(Lang::ZhTw, &format!("err.{code}"), &[]));
-        e.code = Some(code);
+        e.code = Some(code.to_owned());
         e
     }
 
     /// 400 with a code.
-    pub fn bad(code: &'static str) -> Self {
+    pub fn bad(code: &str) -> Self {
         Self::coded(StatusCode::BAD_REQUEST, code)
     }
 
     /// 409 with a code.
-    pub fn clash(code: &'static str) -> Self {
+    pub fn clash(code: &str) -> Self {
         Self::coded(StatusCode::CONFLICT, code)
     }
 
     /// 404 with a code.
-    pub fn missing(code: &'static str) -> Self {
+    pub fn missing(code: &str) -> Self {
         Self::coded(StatusCode::NOT_FOUND, code)
     }
 
     /// Fill `{name}` parameters in the text and hand them to the web as well.
     pub fn with(mut self, params: &[(&str, &str)]) -> Self {
-        if let Some(code) = self.code {
-            self.message = render(Lang::ZhTw, &format!("err.{code}"), params);
+        if let Some(code) = &self.code {
+            // a parameter may itself be a coded string: the text writes it out
+            let flat: Vec<(String, String)> = params
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), render_coded(Lang::ZhTw, v)))
+                .collect();
+            let refs: Vec<(&str, &str)> =
+                flat.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            self.message = render(Lang::ZhTw, &format!("err.{code}"), &refs);
         }
         self.params = params
             .iter()
@@ -89,30 +96,53 @@ impl ApiError {
 
 impl From<anybot_store::Error> for ApiError {
     fn from(e: anybot_store::Error) -> Self {
-        eprintln!("資料庫錯誤：{e}");
+        eprintln!("database error: {e}");
         match e {
             // These explain what the user must fix and never contain a secret.
-            anybot_store::Error::MasterKey(_) => {
-                Self::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+            anybot_store::Error::MasterKey(ref text) => {
+                Self::from_coded(StatusCode::INTERNAL_SERVER_ERROR, text)
             }
             anybot_store::Error::SecretUnreadable(id) => {
                 Self::coded(StatusCode::INTERNAL_SERVER_ERROR, "secret_unreadable")
                     .with(&[("id", &id.to_string())])
             }
-            anybot_store::Error::BadSecret(_) => Self::bad_request(e.to_string()),
+            anybot_store::Error::BadSecret(ref text) => {
+                Self::from_coded(StatusCode::BAD_REQUEST, text)
+            }
             anybot_store::Error::Setting(ref se) => {
                 let (code, params) = se.parts();
                 let refs: Vec<(&str, &str)> =
                     params.iter().map(|(k, v)| (*k, v.as_str())).collect();
                 Self::bad(code).with(&refs)
             }
-            anybot_store::Error::SecretInUse(_) => Self::conflict(e.to_string()),
+            anybot_store::Error::SecretInUse(ref text) => {
+                Self::from_coded(StatusCode::CONFLICT, text)
+            }
             ref other => Self::from_store_code(other).unwrap_or_else(Self::internal),
         }
     }
 }
 
 impl ApiError {
+    /// An error from a coded string (`anybot_core::coded`); other text is sent as it is.
+    pub fn from_coded(status: StatusCode, text: &str) -> Self {
+        match anybot_core::decode(text) {
+            Some((code, params)) => {
+                let refs: Vec<(&str, &str)> = params
+                    .iter()
+                    .map(|(k, v)| (k.as_str(), v.as_str()))
+                    .collect();
+                Self::coded(status, &code).with(&refs)
+            }
+            None => Self::new(status, text),
+        }
+    }
+
+    /// The error for a refused face.
+    pub fn face(e: &anybot_core::FaceError) -> Self {
+        Self::bad(&e.code())
+    }
+
     /// The coded API error for a store error the user can fix, if it is one.
     fn from_store_code(e: &anybot_store::Error) -> Option<Self> {
         use anybot_store::Error as E;
@@ -141,6 +171,7 @@ impl ApiError {
             E::GroupNameTaken => (StatusCode::CONFLICT, "group_name_taken", vec![]),
             E::GroupTooSmall => (StatusCode::BAD_REQUEST, "group_too_small", vec![]),
             E::BadMembers => (StatusCode::BAD_REQUEST, "bad_members", vec![]),
+            E::BadAttachment => (StatusCode::BAD_REQUEST, "attachment_id_bad", vec![]),
             E::BadTarget(d) => (
                 StatusCode::BAD_REQUEST,
                 "bad_target",

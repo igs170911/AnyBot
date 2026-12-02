@@ -32,7 +32,7 @@ fn map(e: TlsError) -> ApiError {
             ApiError::bad(code).with(&[("detail", &detail)])
         }
         other => {
-            eprintln!("https 錯誤：{other}");
+            eprintln!("https error: {other}");
             ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, other.to_string())
         }
     }

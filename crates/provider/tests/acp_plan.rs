@@ -33,15 +33,29 @@ async fn claude_usage_report_becomes_four_rows() {
     let rows: Vec<_> = plan
         .rows
         .iter()
-        .map(|r| (r.label.as_str(), r.used_percent, r.severity.as_deref()))
+        .map(|r| {
+            (
+                anybot_core::flat(&r.label),
+                r.used_percent,
+                r.severity.as_deref(),
+            )
+        })
         .collect();
     assert_eq!(
         rows,
         [
-            ("5 小時", Some(32.0), Some("normal")),
-            ("本週（全部）", Some(18.0), Some("normal")),
-            ("本週 · Opus", Some(40.0), Some("warning")),
-            ("本週 · Sonnet", Some(5.0), Some("normal")),
+            ("plan_5h".to_owned(), Some(32.0), Some("normal")),
+            ("plan_week_all".to_owned(), Some(18.0), Some("normal")),
+            (
+                "plan_week_scoped(part=Opus)".to_owned(),
+                Some(40.0),
+                Some("warning")
+            ),
+            (
+                "plan_week_scoped(part=Sonnet)".to_owned(),
+                Some(5.0),
+                Some("normal")
+            ),
         ]
     );
     assert_eq!(plan.rows[0].resets_at_ms, Some(1_893_456_000_000));
@@ -54,10 +68,23 @@ async fn codex_status_text_becomes_used_percent() {
     let rows: Vec<_> = plan
         .rows
         .iter()
-        .map(|r| (r.label.as_str(), r.used_percent))
+        .map(|r| (anybot_core::flat(&r.label), r.used_percent))
         .collect();
-    assert_eq!(rows, [("5 小時", Some(32.0)), ("本週", Some(10.0))]);
-    assert_eq!(plan.rows[0].reset_text.as_deref(), Some("14:30 重置"));
+    assert_eq!(
+        rows,
+        [
+            ("plan_5h".to_owned(), Some(32.0)),
+            ("plan_week".to_owned(), Some(10.0))
+        ]
+    );
+    assert_eq!(
+        plan.rows[0]
+            .reset_text
+            .as_deref()
+            .map(anybot_core::flat)
+            .as_deref(),
+        Some("plan_reset_at(clock=14:30)")
+    );
 }
 
 #[tokio::test]

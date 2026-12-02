@@ -84,7 +84,8 @@ impl Turn<'_> {
     /// the first method alone, if the Bot is set to change its own way).
     async fn stuck(&mut self, why: &'static str) -> Result<Phase> {
         if self.set.stuck_action == StuckAction::Stop {
-            let message = format!("卡住了（{why}），已停止");
+            let message =
+                anybot_core::coded("stuck_stopped", &[("why", &anybot_core::coded(why, &[]))]);
             return Ok(Phase::End(End::Failed("stuck".into(), message)));
         }
         let Some(a) = self.analyze().await? else {
@@ -100,7 +101,7 @@ impl Turn<'_> {
         }
         let body = json!({
             "kind": "stuck",
-            "reason": why,
+            "reason": anybot_core::coded(why, &[]),
             "summary": a.summary,
             "tried": a.tried,
             "why": a.why,
@@ -157,7 +158,7 @@ impl Turn<'_> {
         Ok(Some(match got {
             Ok(t) => parse_analysis(&t),
             Err(e) => Analysis {
-                summary: format!("卡住了，但沒能請模型整理（{}）", e.message),
+                summary: anybot_core::coded("stuck_no_analysis", &[("why", &e.message)]),
                 ..Analysis::default()
             },
         }))

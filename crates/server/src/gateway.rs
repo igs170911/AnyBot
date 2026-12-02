@@ -78,7 +78,7 @@ impl Gateway for SavedServices {
                 .map_err(|_| ProviderError::new(ErrorKind::Other))?
                 .ok_or_else(|| ProviderError {
                     kind: ErrorKind::Unreachable,
-                    message: "這個服務已經不存在".into(),
+                    message: anybot_core::coded("service_gone", &[]),
                 })?;
             let client =
                 match saved_client_of(&self.db, &self.vault, self.backoff, &self.acp, &provider)

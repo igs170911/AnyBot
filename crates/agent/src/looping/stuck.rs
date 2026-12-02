@@ -50,9 +50,9 @@ impl Tracker {
     /// or the same kind of error `n` times in a row.
     pub(crate) fn stuck(&self) -> Option<&'static str> {
         if Self::same(&self.calls, self.n) {
-            Some("連續呼叫同一個工具、參數也一樣")
+            Some("stuck_same_call")
         } else if Self::same(&self.errors, self.n) {
-            Some("連續得到同一種錯誤")
+            Some("stuck_same_error")
         } else {
             None
         }
@@ -80,10 +80,7 @@ pub(crate) struct Analysis {
     pub need: String,
 }
 
-const ASK: &str = "你卡住了（一直重複同樣的動作或錯誤）。現在不要再呼叫工具，整理一下，\
-只回一個 JSON 物件，不要其他文字：\
-{\"summary\":\"卡在哪\",\"tried\":\"試過什麼\",\"why\":\"為什麼沒用\",\
-\"methods\":[\"真的不一樣的方法 1\",\"方法 2\",\"方法 3（可省略）\"],\"need\":\"需要使用者幫什麼，沒有就留空\"}";
+const ASK: &str = crate::words::STUCK_ASK;
 
 /// The request that asks the model to think about being stuck: the
 /// conversation so far, no tools.
@@ -143,9 +140,9 @@ pub(crate) fn hint_for(method: Option<(usize, &str)>, teach: Option<&str>) -> St
     match (method, teach) {
         (Some((i, m)), _) => {
             let letter = char::from(b'A' + u8::try_from(i.min(25)).unwrap_or(0));
-            format!("用方法 {letter}：{m}")
+            crate::words::hint_method(letter, m)
         }
-        (None, Some(t)) => format!("使用者教你怎麼做：{t}"),
-        (None, None) => "請繼續，這次換一個做法。".to_owned(),
+        (None, Some(t)) => crate::words::hint_teach(t),
+        (None, None) => crate::words::HINT_CONTINUE.to_owned(),
     }
 }

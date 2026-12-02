@@ -31,10 +31,7 @@ impl std::fmt::Debug for Redactor {
     }
 }
 
-/// The mask put in place of a secret: `●●●（秘密：名稱）`.
-pub fn mask(name: &str) -> String {
-    format!("●●●（秘密：{name}）")
-}
+pub use super::words::mask;
 
 fn percent_encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len() * 3);

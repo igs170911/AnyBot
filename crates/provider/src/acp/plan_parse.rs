@@ -2,6 +2,7 @@
 //! The formats are the agents' own and have changed before: every reader
 //! ignores what it does not know and leaves missing parts empty.
 
+use anybot_core::coded;
 use serde_json::Value;
 
 use super::plan::PlanRow;
@@ -27,7 +28,7 @@ fn claude_extra(report: &Value) -> Option<PlanRow> {
         return None;
     }
     Some(PlanRow {
-        label: "本月額外用量".to_owned(),
+        label: coded("plan_extra_month", &[]),
         used_percent: extra.get("utilization").and_then(Value::as_f64),
         resets_at_ms: None,
         reset_text: None,
@@ -39,9 +40,15 @@ fn claude_row(limit: &Value) -> Option<PlanRow> {
     let text = |p: &str| limit.pointer(p).and_then(Value::as_str);
     let model = text("/scope/model/display_name");
     let label = match text("/kind")? {
-        "session" => "5 小時".to_owned(),
-        "weekly_all" => "本週（全部）".to_owned(),
-        "weekly_scoped" => format!("本週 · {}", model.or(text("/group")).unwrap_or("部分")),
+        "session" => coded("plan_5h", &[]),
+        "weekly_all" => coded("plan_week_all", &[]),
+        "weekly_scoped" => {
+            let part = model
+                .map(str::to_owned)
+                .or(text("/group").map(str::to_owned));
+            let part = part.unwrap_or_else(|| coded("plan_part", &[]));
+            coded("plan_week_scoped", &[("part", &part)])
+        }
         other => text("/group").unwrap_or(other).to_owned(),
     };
     Some(PlanRow {
@@ -88,8 +95,8 @@ fn zh_reset(text: &str) -> String {
         None => (rest.trim(), None),
     };
     match day.map(zh_day) {
-        None => format!("{clock} 重置"),
-        Some(Some(d)) => format!("{d} {clock} 重置"),
+        None => coded("plan_reset_at", &[("clock", clock)]),
+        Some(Some(d)) => coded("plan_reset_on", &[("day", &d), ("clock", clock)]),
         Some(None) => text.to_owned(),
     }
 }
@@ -108,7 +115,13 @@ fn zh_day(day: &str) -> Option<String> {
     };
     let key = name.get(..3)?.to_ascii_lowercase();
     let month = MONTHS.iter().position(|m| *m == key)? + 1;
-    Some(format!("{month}月{}日", num.parse::<u8>().ok()?))
+    Some(coded(
+        "plan_month_day",
+        &[
+            ("month", &month.to_string()),
+            ("day", &num.parse::<u8>().ok()?.to_string()),
+        ],
+    ))
 }
 
 /// `**name:** rest` gives (name, rest); the bold marks are optional.
@@ -133,13 +146,13 @@ fn codex_label(name: &str) -> String {
         None => (None, name),
     };
     let window = match window.to_ascii_lowercase().as_str() {
-        "5h" => "5 小時".to_owned(),
-        "weekly" => "本週".to_owned(),
-        "monthly" => "本月".to_owned(),
+        "5h" => coded("plan_5h", &[]),
+        "weekly" => coded("plan_week", &[]),
+        "monthly" => coded("plan_month", &[]),
         _ => window.to_owned(),
     };
     match head.filter(|h| !h.is_empty()) {
-        Some(h) => format!("{window} · {h}"),
+        Some(h) => coded("plan_window_of", &[("window", &window), ("head", h)]),
         None => window,
     }
 }
@@ -184,6 +197,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 
 #[cfg(test)]
 mod tests {
+    use anybot_core::flat;
     use serde_json::json;
 
     use super::*;
@@ -198,8 +212,11 @@ mod tests {
             {"nothing": true},
         ]}});
         let rows = claude_rows(&report);
-        let labels: Vec<_> = rows.iter().map(|r| r.label.as_str()).collect();
-        assert_eq!(labels, ["5 小時", "本週（全部）", "本週 · Opus"]);
+        let labels: Vec<_> = rows.iter().map(|r| flat(&r.label)).collect();
+        assert_eq!(
+            labels,
+            ["plan_5h", "plan_week_all", "plan_week_scoped(part=Opus)"]
+        );
         assert_eq!(rows[0].used_percent, Some(32.0));
         assert_eq!(rows[0].resets_at_ms, Some(1_893_456_000_000));
         assert_eq!(rows[1].resets_at_ms, None);
@@ -214,14 +231,31 @@ mod tests {
         let rows = codex_rows(text);
         let got: Vec<_> = rows
             .iter()
-            .map(|r| (r.label.as_str(), r.used_percent, r.reset_text.as_deref()))
+            .map(|r| {
+                (
+                    flat(&r.label),
+                    r.used_percent,
+                    r.reset_text.as_deref().map(flat),
+                )
+            })
             .collect();
         assert_eq!(
             got,
             [
-                ("5 小時", Some(32.0), Some("14:30 重置")),
-                ("本週", Some(10.0), None),
-                ("本週 · GPT-5", Some(90.0), Some("12月8日 09:00 重置")),
+                (
+                    "plan_5h".to_owned(),
+                    Some(32.0),
+                    Some("plan_reset_at(clock=14:30)".to_owned())
+                ),
+                ("plan_week".to_owned(), Some(10.0), None),
+                (
+                    "plan_window_of(head=GPT-5, window=plan_week)".to_owned(),
+                    Some(90.0),
+                    Some(
+                        "plan_reset_on(clock=09:00, day=plan_month_day(day=8, month=12))"
+                            .to_owned()
+                    ),
+                ),
             ]
         );
         assert!(codex_rows("nothing useful here").is_empty());
@@ -233,13 +267,30 @@ mod tests {
         let rows = codex_rows(include_str!("fixtures/codex_status.md"));
         let got: Vec<_> = rows
             .iter()
-            .map(|r| (r.label.as_str(), r.used_percent, r.reset_text.as_deref()))
+            .map(|r| {
+                (
+                    flat(&r.label),
+                    r.used_percent,
+                    r.reset_text.as_deref().map(flat),
+                )
+            })
             .collect();
         assert_eq!(
             got,
             [
-                ("5 小時", Some(0.0), Some("20:31 重置")),
-                ("本週", Some(0.0), Some("12月9日 15:31 重置")),
+                (
+                    "plan_5h".to_owned(),
+                    Some(0.0),
+                    Some("plan_reset_at(clock=20:31)".to_owned())
+                ),
+                (
+                    "plan_week".to_owned(),
+                    Some(0.0),
+                    Some(
+                        "plan_reset_on(clock=15:31, day=plan_month_day(day=9, month=12))"
+                            .to_owned()
+                    ),
+                ),
             ]
         );
     }
@@ -252,14 +303,14 @@ mod tests {
         let rows = claude_rows(&report);
         let got: Vec<_> = rows
             .iter()
-            .map(|r| (r.label.as_str(), r.used_percent))
+            .map(|r| (flat(&r.label), r.used_percent))
             .collect();
         assert_eq!(
             got,
             [
-                ("5 小時", Some(3.0)),
-                ("本週（全部）", Some(24.0)),
-                ("本週 · Fable", Some(0.0))
+                ("plan_5h".to_owned(), Some(3.0)),
+                ("plan_week_all".to_owned(), Some(24.0)),
+                ("plan_week_scoped(part=Fable)".to_owned(), Some(0.0))
             ]
         );
         assert_eq!(rows[1].resets_at_ms, iso_ms("2026-12-03T12:00:00.475823Z"));
@@ -271,8 +322,8 @@ mod tests {
             "extra_usage": {"is_enabled": true, "utilization": 12.5}}});
         let rows = claude_rows(&on);
         assert_eq!(
-            (rows[0].label.as_str(), rows[0].used_percent),
-            ("本月額外用量", Some(12.5))
+            (flat(&rows[0].label), rows[0].used_percent),
+            ("plan_extra_month".to_owned(), Some(12.5))
         );
     }
 

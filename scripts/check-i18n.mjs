@@ -19,6 +19,11 @@ const MODEL = [
   "crates/agent/src/prompt.rs",
   "crates/agent/src/prompt/",
   "crates/agent/src/files/words.rs",
+  "crates/agent/src/words.rs",
+  "crates/provider/src/words.rs",
+  "crates/store/src/secrets/words.rs",
+  // the scripted test agent speaks Chinese so the tests can check what reaches the chat
+  "crates/provider/src/bin/fake_acp_agent.rs",
 ];
 // The server's own translation tables are the place for Chinese, like web/src/i18n/.
 const CATALOG = ["crates/core/src/catalog/"];
@@ -46,7 +51,8 @@ function webCount(text) {
 }
 
 function rustCount(text) {
-  const cut = text.indexOf("#[cfg(test)]");
+  // Only an inline `#[cfg(test)] mod x { … }` ends the live code; a `mod x;` line does not.
+  const cut = text.search(/#\[cfg\(test\)\]\s*mod\s+\w+\s*\{/);
   const live = stripComments(cut < 0 ? text : text.slice(0, cut));
   return live.split("\n").filter((l) => /"[^"\n]*[㐀-鿿]/.test(l))
     .length;
@@ -69,7 +75,7 @@ for (const c of readdirSync(path.join(root, "crates"))) {
   }
   for (const f of walk(src, /\.rs$/)) {
     const r = rel(f);
-    if (/(^|\/)tests?\.rs$/.test(r) || [...MODEL, ...CATALOG].some((m) => r.startsWith(m)))
+    if (/(^|\/)tests?\.rs$|_tests?\.rs$|(^|\/)test_support(\/|\.rs$)/.test(r) || [...MODEL, ...CATALOG].some((m) => r.startsWith(m)))
       continue;
     const n = rustCount(readFileSync(f, "utf8"));
     if (n) found[r] = n;

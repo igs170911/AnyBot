@@ -29,7 +29,7 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
     };
     loop {
         if let Err(e) = group::run(&agent, &thread, &active).await {
-            eprintln!("對話錯誤：{e}");
+            eprintln!("thread error: {e}");
         }
         agent.start_title(&thread);
         let l = agent.lock_of(thread.id);
@@ -41,7 +41,7 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
             }
             other => {
                 if let Err(e) = other {
-                    eprintln!("對話錯誤：{e}");
+                    eprintln!("thread error: {e}");
                 }
                 // Still under the thread's lock: a message sent from now on
                 // starts a new runner instead of queueing behind this one.

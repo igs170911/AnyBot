@@ -1,0 +1,186 @@
+//! More English texts of the server's catalog (same keys as `zh_tw_more`).
+
+pub(super) static TABLE: &[(&str, &str)] = &[
+    ("err.turn_not_interrupted", "That turn was not interrupted"),
+    (
+        "err.nothing_to_summarize",
+        "There is nothing to summarize yet",
+    ),
+    ("err.no_model", "This Bot has no model yet"),
+    ("err.summary_empty", "The model did not write a summary"),
+    ("err.summarize_failed", "Summarizing failed: {why}"),
+    ("err.bad_emoji", "That reaction is not valid"),
+    (
+        "err.regenerate_not_last",
+        "Only the last answer can be regenerated",
+    ),
+    (
+        "err.resend_already_answered",
+        "The last message already has a reply",
+    ),
+    (
+        "err.master_key_format",
+        "The stored master key has the wrong format",
+    ),
+    ("err.master_key_unreadable", "Cannot read {path}: {why}"),
+    ("err.keyring_unusable", "The keyring is not usable: {why}"),
+    (
+        "err.keyring_forgot",
+        "The keyring did not keep the master key",
+    ),
+    ("err.master_key_encrypt", "Encryption failed"),
+    (
+        "err.master_key_lost",
+        "The master key is missing, so the saved secrets cannot be opened; a new one is not made automatically",
+    ),
+    ("err.master_key_none", "There is no master key yet"),
+    (
+        "err.recovery_convert",
+        "Cannot turn the key into recovery words: {why}",
+    ),
+    ("err.recovery_bad", "The recovery key is not right: {why}"),
+    ("err.recovery_need_24", "It needs 24 words"),
+    (
+        "err.recovery_wrong_key",
+        "This recovery key cannot open the secrets here; nothing was changed",
+    ),
+    (
+        "err.placeholder_unclosed",
+        "\"{{secret:\" is missing its closing }}",
+    ),
+    ("err.placeholder_unknown", "No command key named \"{name}\""),
+    (
+        "err.secret_name_empty",
+        "The name cannot be empty or start or end with a space",
+    ),
+    (
+        "err.secret_name_long",
+        "The name can have at most 40 characters",
+    ),
+    (
+        "err.secret_name_braces",
+        "The name cannot contain curly braces",
+    ),
+    (
+        "err.secret_env_bad",
+        "An environment variable name can only use letters, digits and underscores, and cannot start with a digit",
+    ),
+    ("err.secret_value_empty", "The value cannot be empty"),
+    (
+        "err.secret_name_taken",
+        "A command key with this name already exists",
+    ),
+    ("err.used_by_service", "Model service: {name}"),
+    ("err.used_by_https", "https certificate"),
+    ("err.used_by_push", "Push notifications"),
+    (
+        "err.secret_kind_unsupported",
+        "This kind of secret cannot be added yet",
+    ),
+    (
+        "err.master_key_no_edit",
+        "The master key is not usable, so the value cannot be changed",
+    ),
+    (
+        "err.secret_in_use",
+        "\"{name}\" is still in use ({used}) and cannot be deleted",
+    ),
+    ("err.secret_not_allowed", "This Bot may not use \"{name}\""),
+    ("err.attachment_id_bad", "The attachment id is not valid"),
+    ("err.face_shape", "Unknown shape"),
+    ("err.face_accessory", "Unknown accessory"),
+    ("err.face_color", "A colour must look like #f2c14e"),
+    ("err.face_format", "The face has the wrong format"),
+    ("err.face_layer_alpha", "Unknown transparency"),
+    ("err.face_layer_expression", "Unknown expression"),
+    ("err.face_layer_state", "Unknown state"),
+    ("err.face_layer_eyes", "Unknown eyes"),
+    ("err.face_layer_mouth", "Unknown mouth"),
+    ("err.face_layer_slot", "Unknown accessory slot"),
+    ("err.face_layer_item", "Unknown accessory"),
+    ("err.face_layer_pattern", "Unknown pattern"),
+    (
+        "err.preset_name_length",
+        "The name needs 1 to 40 characters",
+    ),
+    ("err.not_found_preset", "That style was not found"),
+    ("err.service_gone", "This service no longer exists"),
+    (
+        "err.kind_temporary",
+        "The service is busy, please try again shortly",
+    ),
+    ("err.kind_quota_exceeded", "The quota is used up"),
+    ("err.kind_auth_invalid", "The key is wrong or has no access"),
+    ("err.kind_unreachable", "Cannot reach this service"),
+    (
+        "err.kind_context_too_long",
+        "The content is too long for the model",
+    ),
+    (
+        "err.kind_unsupported",
+        "The service or model does not support this",
+    ),
+    ("err.kind_other", "The service returned an error"),
+    ("err.kind_http", "{kind} (HTTP {status})"),
+    ("err.provider_said", "{what}: {said}"),
+    (
+        "err.agent_missing",
+        "The command {program} was not found on this computer",
+    ),
+    ("err.agent_no_answer", "The agent did not answer"),
+    (
+        "err.agent_model_unchanged",
+        "This agent cannot switch to the model {model}; it uses its default",
+    ),
+    ("err.agent_error", "The agent reported an error: {why}"),
+    ("err.agent_gone", "The agent ended without answering"),
+    (
+        "err.agent_gone_tail",
+        "The agent ended without answering: {tail}",
+    ),
+    ("err.agent_slow", "The agent took too long to answer"),
+    ("err.agent_no_session", "The agent gave no session id"),
+    (
+        "err.agent_no_answer_60",
+        "The agent did not answer within 60 seconds",
+    ),
+    (
+        "err.agent_stalled",
+        "{name} produced no output for too long and was stopped",
+    ),
+    ("err.agent_exited", "The agent process ended suddenly"),
+    (
+        "err.agent_exited_tail",
+        "The agent process ended suddenly: {tail}",
+    ),
+    (
+        "err.agent_acted_unasked",
+        "{name} started acting without asking and was stopped",
+    ),
+    (
+        "err.agent_login",
+        "{name} is not signed in. Run {login} on this computer",
+    ),
+    (
+        "err.agent_workdir",
+        "Cannot create the working folder: {why}",
+    ),
+    ("err.agent_spawn", "Cannot start it: {why}"),
+    (
+        "err.agent_stdio",
+        "Cannot connect to the program's input and output",
+    ),
+    ("err.agent_test_ok", "Works · level C (chat only)"),
+    ("default.group_name", "Group chat"),
+    ("default.group_name_n", "Group chat ({n})"),
+    (
+        "tls.not_ready",
+        "There is no root certificate yet. Turn on https first in Manage › System",
+    ),
+    ("tls.file_name", "AnyBot-root-certificate"),
+    (
+        "tls.profile_description",
+        "Makes this device trust the certificate AnyBot issued",
+    ),
+    ("tls.profile_name", "AnyBot root certificate"),
+];

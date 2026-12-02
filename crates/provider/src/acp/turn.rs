@@ -1,5 +1,6 @@
 //! One prompt turn: stream the agent's updates, refuse what level C forbids.
 
+use anybot_core::coded;
 use std::io;
 use std::time::Duration;
 
@@ -95,8 +96,7 @@ pub(super) async fn refuse(peer: &mut Peer, id: Value, method: &str) -> io::Resu
         peer.reply(id, json!({ "outcome": { "outcome": "cancelled" } }))
             .await
     } else {
-        peer.reply_error(id, -32601, "這個 Agent 只能聊天，不能用這項功能")
-            .await
+        peer.reply_error(id, -32601, crate::words::CHAT_ONLY).await
     }
 }
 
@@ -176,7 +176,7 @@ pub(super) async fn run(
             live.peer.kill().await;
             let e = ProviderError {
                 kind: ErrorKind::Temporary,
-                message: format!("{} 太久沒有輸出，已經停掉", spec.name),
+                message: coded("agent_stalled", &[("name", &spec.name)]),
             };
             emit(tx, Event::error(e)).await;
             return Ended::over(false);
@@ -204,9 +204,9 @@ async fn stopped(live: &mut Live, prompt_id: u64) -> Ended {
 
 fn gone(tail: &str) -> ProviderError {
     let message = if tail.is_empty() {
-        "Agent 程序突然結束了".to_owned()
+        coded("agent_exited", &[])
     } else {
-        format!("Agent 程序突然結束了：{tail}")
+        coded("agent_exited_tail", &[("tail", tail)])
     };
     ProviderError {
         kind: ErrorKind::Other,
@@ -249,7 +249,7 @@ async fn step(
                 Err(e) if needs_login(&e) => Event::error(login_error(spec)),
                 Err(e) => Event::error(ProviderError {
                     kind: ErrorKind::Other,
-                    message: format!("Agent 回了錯誤：{}", e.message),
+                    message: coded("agent_error", &[("why", &e.message)]),
                 }),
             };
             emit(tx, ev).await;
@@ -266,7 +266,7 @@ async fn step(
 /// The agent started working without asking: stop it and say so.
 async fn acted(live: &mut Live, spec: &AgentSpec, id: u64, tx: &mpsc::Sender<Event>) -> Step {
     cancel(live, id).await;
-    let text = format!("{} 沒先問就動手，已經停下來", spec.name);
+    let text = coded("agent_acted_unasked", &[("name", &spec.name)]);
     emit(tx, Event::Notice { text }).await;
     emit(
         tx,
@@ -282,7 +282,10 @@ async fn acted(live: &mut Live, spec: &AgentSpec, id: u64, tx: &mpsc::Sender<Eve
 pub(super) fn login_error(spec: &AgentSpec) -> ProviderError {
     ProviderError {
         kind: ErrorKind::AuthInvalid,
-        message: format!("{} 還沒登入，請在主機上執行 {}", spec.name, spec.login),
+        message: coded(
+            "agent_login",
+            &[("name", &spec.name), ("login", &spec.login)],
+        ),
     }
 }
 

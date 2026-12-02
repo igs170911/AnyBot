@@ -19,20 +19,27 @@ pub enum KeyState {
     Locked(String),
 }
 
+fn secret_id(e: &Error) -> String {
+    match e {
+        Error::SecretUnreadable(id) => id.to_string(),
+        _ => String::new(),
+    }
+}
+
 fn words_of(key: &Key) -> Result<String> {
     Mnemonic::from_entropy(key)
         .map(|m| m.to_string())
-        .map_err(|e| Error::MasterKey(format!("轉不成還原金鑰：{e}")))
+        .map_err(|e| Error::master_key("recovery_convert", &[("why", &e.to_string())]))
 }
 
 fn key_of(words: &str) -> Result<Key> {
-    let bad = |why: String| Error::BadSecret(format!("還原金鑰不對：{why}"));
+    let bad = |why: String| Error::bad_secret("recovery_bad", &[("why", &why)]);
     let m = Mnemonic::parse_in_normalized(Language::English, &words.to_lowercase())
         .map_err(|e| bad(e.to_string()))?;
     let entropy = m.to_entropy();
     let mut key = [0u8; KEY_LEN];
     if entropy.len() != KEY_LEN {
-        return Err(bad("要 24 個字".to_owned()));
+        return Err(bad(anybot_core::coded("recovery_need_24", &[])));
     }
     key.copy_from_slice(&entropy);
     Ok(key)
@@ -44,7 +51,10 @@ impl Vault {
         match self.all_plain(db).await {
             Ok(_) => Ok(KeyState::Ready),
             Err(e @ (Error::MasterKey(_) | Error::SecretUnreadable(_))) => {
-                Ok(KeyState::Locked(e.to_string()))
+                Ok(KeyState::Locked(match e {
+                    Error::MasterKey(coded) => coded,
+                    other => anybot_core::coded("secret_unreadable", &[("id", &secret_id(&other))]),
+                }))
             }
             Err(e) => Err(e),
         }
@@ -101,9 +111,7 @@ impl Vault {
         if let Some((id, nonce, ct)) = sample
             && open(&key, id, &nonce, &ct).is_err()
         {
-            return Err(Error::BadSecret(
-                "這組還原金鑰打不開這裡的秘密，沒有改任何東西".to_owned(),
-            ));
+            return Err(Error::bad_secret("recovery_wrong_key", &[]));
         }
         let source = self.source.clone();
         tokio::task::spawn_blocking(move || source.replace(&key))

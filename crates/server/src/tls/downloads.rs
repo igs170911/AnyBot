@@ -1,8 +1,9 @@
 //! Public downloads of the root certificate, so a device can trust it before it trusts https.
 
+use anybot_core::{Lang, text};
 use axum::Router;
 use axum::extract::State;
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use sha2::{Digest, Sha256};
@@ -41,10 +42,24 @@ fn download(kind: &'static str, name: &str, body: Vec<u8>) -> Response {
         .into_response()
 }
 
-fn not_ready() -> Response {
+/// The language a download is written in: English only when the browser asks for it first.
+fn lang_of(headers: &HeaderMap) -> Lang {
+    let first = headers
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .trim_start();
+    if first.len() >= 2 && first[..2].eq_ignore_ascii_case("en") {
+        Lang::En
+    } else {
+        Lang::ZhTw
+    }
+}
+
+fn not_ready(lang: Lang) -> Response {
     (
         StatusCode::NOT_FOUND,
-        "還沒有根憑證，請先在「管理 › 系統」打開 https",
+        text(lang, "tls.not_ready").to_owned(),
     )
         .into_response()
 }
@@ -53,35 +68,42 @@ async fn root(state: &AppState) -> Option<String> {
     root_pem(state.db()).await.ok().flatten()
 }
 
-async fn cer(State(state): State<AppState>) -> Response {
+async fn cer(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let lang = lang_of(&headers);
     let der = root(&state).await.and_then(|p| der_of_root(&p).ok());
     match der {
-        Some(d) => download("application/x-x509-ca-cert", "AnyBot-根憑證.cer", d),
-        None => not_ready(),
+        Some(d) => download(
+            "application/x-x509-ca-cert",
+            &format!("{}.cer", text(lang, "tls.file_name")),
+            d,
+        ),
+        None => not_ready(lang),
     }
 }
 
-async fn pem(State(state): State<AppState>) -> Response {
+async fn pem(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let lang = lang_of(&headers);
     match root(&state).await {
         Some(p) => download(
             "application/x-pem-file",
-            "AnyBot-根憑證.pem",
+            &format!("{}.pem", text(lang, "tls.file_name")),
             p.into_bytes(),
         ),
-        None => not_ready(),
+        None => not_ready(lang),
     }
 }
 
-async fn mobileconfig(State(state): State<AppState>) -> Response {
+async fn mobileconfig(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let lang = lang_of(&headers);
     let pem = root(&state).await;
     let der = pem.as_deref().and_then(|p| der_of_root(p).ok());
     match (pem, der) {
         (Some(p), Some(d)) => download(
             "application/x-apple-aspen-config",
             "AnyBot.mobileconfig",
-            profile(&p, &d).into_bytes(),
+            profile(&p, &d, lang).into_bytes(),
         ),
-        _ => not_ready(),
+        _ => not_ready(lang),
     }
 }
 
@@ -103,7 +125,7 @@ fn uuid_of(der: &[u8], label: &str) -> String {
 }
 
 /// The iOS configuration profile that installs `der` as a root certificate.
-fn profile(pem: &str, der: &[u8]) -> String {
+fn profile(pem: &str, der: &[u8], lang: Lang) -> String {
     use std::fmt::Write;
     let mut data = String::new();
     let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect();
@@ -111,6 +133,10 @@ fn profile(pem: &str, der: &[u8]) -> String {
         let _ = write!(data, "\n\t\t\t\t{}", String::from_utf8_lossy(chunk));
     }
     let (outer, inner) = (uuid_of(der, "profile"), uuid_of(der, "root"));
+    let (description, display) = (
+        text(lang, "tls.profile_description"),
+        text(lang, "tls.profile_name"),
+    );
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
@@ -118,8 +144,8 @@ fn profile(pem: &str, der: &[u8]) -> String {
 \t<key>PayloadContent</key>\n\t<array>\n\t\t<dict>\n\
 \t\t\t<key>PayloadCertificateFileName</key>\n\t\t\t<string>AnyBot-root.cer</string>\n\
 \t\t\t<key>PayloadContent</key>\n\t\t\t<data>{data}\n\t\t\t</data>\n\
-\t\t\t<key>PayloadDescription</key>\n\t\t\t<string>讓這台裝置信任 AnyBot 發的憑證</string>\n\
-\t\t\t<key>PayloadDisplayName</key>\n\t\t\t<string>AnyBot 根憑證</string>\n\
+\t\t\t<key>PayloadDescription</key>\n\t\t\t<string>{description}</string>\n\
+\t\t\t<key>PayloadDisplayName</key>\n\t\t\t<string>{display}</string>\n\
 \t\t\t<key>PayloadIdentifier</key>\n\t\t\t<string>app.anybot.root.cert.{inner}</string>\n\
 \t\t\t<key>PayloadType</key>\n\t\t\t<string>com.apple.security.root</string>\n\
 \t\t\t<key>PayloadUUID</key>\n\t\t\t<string>{inner}</string>\n\

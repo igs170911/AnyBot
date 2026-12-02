@@ -61,7 +61,8 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
         .filter(|m| !m.is_empty())
     {
         let said: String = said.chars().take(300).collect();
-        err.message = format!("{}：{said}", err.message);
+        err.message =
+            anybot_core::coded("provider_said", &[("what", &err.message), ("said", &said)]);
     }
     let names_reasoning = matches!(status, 400 | 422)
         && (e["param"].as_str() == Some("reasoning_effort")

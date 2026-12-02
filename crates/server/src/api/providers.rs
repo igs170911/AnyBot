@@ -244,7 +244,7 @@ async fn templates() -> Json<Value> {
         t("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "openai"),
         t("OpenRouter", "https://openrouter.ai/api/v1", "openai"),
         t("Ollama", "http://<host>:11434/v1", "openai"),
-        t("自訂", "", "openai"),
+        t("Custom", "", "openai"),
     ], "agents": anybot_core::AGENTS.iter().zip(installed).map(|(a, installed)| json!({
         "kind": a.id, "name": a.name, "command": a.command,
         "program": a.program, "login": a.login, "downloads": a.downloads, "installed": installed,
@@ -364,7 +364,11 @@ async fn test_saved(
     };
     let why = result.as_ref().err().map(|e| e.message.clone());
     if let Some(why) = &why {
-        eprintln!("測試服務失敗：{}：{}", p.name, anybot_provider::scrub(why));
+        eprintln!(
+            "service test failed: {}: {}",
+            p.name,
+            anybot_provider::scrub(why)
+        );
     }
     state
         .db()

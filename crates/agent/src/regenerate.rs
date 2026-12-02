@@ -25,7 +25,7 @@ impl Agent {
                 self.start_with(&thread, Some(turn_id)).await;
                 Ok(())
             }
-            _ => Err(Error::Invalid("只有最後一則回答可以重新產生".into())),
+            _ => Err(Error::invalid("regenerate_not_last")),
         }
     }
 
@@ -42,7 +42,7 @@ impl Agent {
                 self.start_with(&thread, None).await;
                 Ok(())
             }
-            _ => Err(Error::Invalid("最後一則訊息已經有回覆了".into())),
+            _ => Err(Error::invalid("resend_already_answered")),
         }
     }
 

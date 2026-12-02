@@ -1,5 +1,6 @@
 //! Starting an agent: `initialize`, then `session/new`.
 
+use anybot_core::coded;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -113,13 +114,21 @@ async fn call(
     timeout(wait, work).await.unwrap_or(Err(CallError::Slow))
 }
 
+/// "The agent ended without answering", with the end of its stderr when it has one.
+pub(super) fn gone_text(tail: &str) -> String {
+    if tail.is_empty() {
+        coded("agent_gone", &[])
+    } else {
+        coded("agent_gone_tail", &[("tail", tail)])
+    }
+}
+
 fn failure(e: CallError) -> Failure {
     match e {
         CallError::Rpc(e) if needs_login(&e) => Failure::Login,
-        CallError::Rpc(e) => Failure::Failed(format!("Agent 回了錯誤：{}", e.message)),
-        CallError::Gone(tail) if tail.is_empty() => Failure::Failed("Agent 沒回應就結束了".into()),
-        CallError::Gone(tail) => Failure::Failed(format!("Agent 沒回應就結束了：{tail}")),
-        CallError::Slow => Failure::Failed("Agent 太久沒回應".into()),
+        CallError::Rpc(e) => Failure::Failed(coded("agent_error", &[("why", &e.message)])),
+        CallError::Gone(tail) => Failure::Failed(gone_text(&tail)),
+        CallError::Slow => Failure::Failed(coded("agent_slow", &[])),
     }
 }
 
@@ -305,7 +314,7 @@ async fn open(
         .await
         .map_err(failure)?;
     let Some(session_id) = made.get("sessionId").and_then(Value::as_str) else {
-        return Err(Failure::Failed("Agent 沒給會話代號".into()));
+        return Err(Failure::Failed(coded("agent_no_session", &[])));
     };
     let (models, current_model, model_option) = read_models(&made);
     let probe = Probe {

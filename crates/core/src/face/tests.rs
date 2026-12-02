@@ -77,40 +77,40 @@ fn layered_face_round_trips() {
 
 #[test]
 fn bad_layers_are_refused() {
-    assert_eq!(bad(json!({"alpha": 2})), FaceError::Layer("透明度"));
-    assert_eq!(bad(json!({"alpha": 101})), FaceError::Layer("透明度"));
+    assert_eq!(bad(json!({"alpha": 2})), FaceError::Layer("alpha"));
+    assert_eq!(bad(json!({"alpha": 101})), FaceError::Layer("alpha"));
     assert_eq!(
         bad(json!({"pattern": {"kind": "plaid"}})),
-        FaceError::Layer("花紋")
+        FaceError::Layer("pattern")
     );
     assert_eq!(
         bad(json!({"pattern": {"kind": "camo", "color": "x"}})),
         FaceError::Color
     );
-    assert_eq!(bad(json!({"eyes": "laser"})), FaceError::Layer("眼睛"));
-    assert_eq!(bad(json!({"mouth": 3})), FaceError::Layer("嘴巴"));
+    assert_eq!(bad(json!({"eyes": "laser"})), FaceError::Layer("eyes"));
+    assert_eq!(bad(json!({"mouth": 3})), FaceError::Layer("mouth"));
     assert_eq!(bad(json!({"blush": "pink"})), FaceError::Color);
     assert_eq!(
         bad(json!({"expr": {"angry": {}}})),
-        FaceError::Layer("狀態")
+        FaceError::Layer("state")
     );
     assert_eq!(
         bad(json!({"expr": {"idle": {"eyes": "no"}}})),
-        FaceError::Layer("眼睛")
+        FaceError::Layer("eyes")
     );
     assert_eq!(
         bad(json!({"worn": {"feet": {"item": "skate"}}})),
-        FaceError::Layer("配件位置")
+        FaceError::Layer("slot")
     );
     // An item must fit its slot.
     assert_eq!(
         bad(json!({"worn": {"head": {"item": "skate"}}})),
-        FaceError::Layer("配件")
+        FaceError::Layer("item")
     );
-    assert_eq!(bad(json!({"worn": {"head": {}}})), FaceError::Layer("配件"));
+    assert_eq!(bad(json!({"worn": {"head": {}}})), FaceError::Layer("item"));
     assert_eq!(
         bad(json!({"worn": {"head": {"item": "cap", "x": 1}}})),
-        FaceError::Layer("配件")
+        FaceError::Layer("item")
     );
     assert_eq!(
         bad(json!({"worn": {"head": {"item": "cap", "c1": "#12"}}})),
@@ -118,7 +118,7 @@ fn bad_layers_are_refused() {
     );
     assert_eq!(
         bad(json!({"worn": {"head": {"item": "cap", "a": 0}}})),
-        FaceError::Layer("透明度")
+        FaceError::Layer("alpha")
     );
     assert_eq!(bad(json!({"sparkle": true})), FaceError::Format);
 }

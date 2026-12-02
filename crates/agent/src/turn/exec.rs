@@ -92,11 +92,11 @@ impl Turn<'_> {
         let body = json!({ "id": call.id, "name": call.name, "args": shown });
         self.emit_step("tool.call", body).await?;
         let Some(tool) = self.tools.iter().find(|t| t.name() == call.name).cloned() else {
-            let text = format!("沒有這個工具：{}", call.name);
+            let text = crate::words::no_such_tool(&call.name);
             return self.finished(call, "failed", &text, began).await;
         };
         if args.is_null() {
-            let text = "參數不是合法的 JSON，請重新呼叫";
+            let text = crate::words::BAD_JSON;
             return self.finished(call, "failed", text, began).await;
         }
         let ask = GateCall {
@@ -118,9 +118,13 @@ impl Turn<'_> {
             v = gate.check(&ask) => Some(v),
         };
         let permit = match verdict {
-            None => return self.finished(call, "stopped", "已停止", began).await,
+            None => {
+                return self
+                    .finished(call, "stopped", crate::words::STOPPED, began)
+                    .await;
+            }
             Some(Verdict::Deny(why)) => {
-                let text = format!("被拒絕：{why}");
+                let text = crate::words::denied(&why);
                 return self.finished(call, "denied", &text, began).await;
             }
             Some(Verdict::Allow(p)) => p,
@@ -143,7 +147,10 @@ impl Turn<'_> {
             o = tool.run(args, ctx) => Some(o),
         };
         match out {
-            None => self.finished(call, "stopped", "已停止", began).await,
+            None => {
+                self.finished(call, "stopped", crate::words::STOPPED, began)
+                    .await
+            }
             Some(o) => {
                 let outcome = if o.is_error { "failed" } else { "done" };
                 self.finished_with(call, outcome, &o.text, o.detail, began)

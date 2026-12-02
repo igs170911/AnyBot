@@ -75,7 +75,7 @@ async fn three_identical_calls_show_the_stuck_card_and_a_method_goes_on() {
     else {
         panic!("no stuck card");
     };
-    assert!(reason.contains("同一個工具"));
+    assert!(reason.contains("stuck_same_call"));
     assert_eq!(
         (summary.as_str(), methods.len(), need.as_str()),
         ("一直讀同一個檔", 3, "正確的檔名")
@@ -108,7 +108,7 @@ async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     let Some(Card::Stuck { reason, .. }) = card_of(&l).await else {
         panic!("no stuck card");
     };
-    assert!(reason.contains("同一種錯誤"));
+    assert!(reason.contains("stuck_same_error"));
     assert!(
         l.agent
             .decide(l.thread, Decision::Teach("去 ~/文件 找".into()))
@@ -165,7 +165,7 @@ async fn nobody_answering_ends_the_turn() {
     assert_eq!(l.gw.steps().len(), 1, "it did not go on by itself");
     let page = l.agent.messages(l.thread, None, 50).await.unwrap();
     assert!(
-        matches!(&page.items[1], Item::Bot { status: Status::Stopped, notes, .. } if notes.iter().any(|n| n.contains("沒有人回應")))
+        matches!(&page.items[1], Item::Bot { status: Status::Stopped, notes, .. } if notes.iter().any(|n| n.contains("note_nobody_answered")))
     );
 }
 
