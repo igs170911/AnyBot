@@ -3,6 +3,7 @@ import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
 import { useRoute } from "../../lib/router";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
+import { UpdateBanner } from "../pwa/UpdateBanner";
 import { ChatShell, type RailSlots } from "./ChatShell";
 import { ReconnectBar } from "./ReconnectBar";
 
@@ -27,6 +28,7 @@ export function Shell(props: {
   return (
     <>
       <ReconnectBar />
+      <UpdateBanner />
       {route.page === "manage" ? (
         props.manage(route.item, route.sub)
       ) : (

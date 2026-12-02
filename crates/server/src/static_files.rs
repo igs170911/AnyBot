@@ -70,6 +70,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn worker_script_is_never_cached_and_assets_are() {
+        let mut c = Client::fresh("staticsw");
+        let r = c.get("/sw.js").await;
+        assert_eq!(r.status, StatusCode::OK);
+        assert_eq!(r.headers["cache-control"], "no-cache");
+        assert!(
+            r.headers["content-type"]
+                .to_str()
+                .unwrap()
+                .contains("javascript")
+        );
+        assert!(r.text.contains("/index.html"), "the shell is in the list");
+        let r = c.get("/").await;
+        assert_eq!(r.headers["cache-control"], "no-cache");
+    }
+
+    #[tokio::test]
     async fn unknown_path_is_404() {
         let mut c = Client::fresh("static404");
         assert_eq!(c.get("/nope.js").await.status, StatusCode::NOT_FOUND);
