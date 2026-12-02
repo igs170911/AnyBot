@@ -49,7 +49,15 @@ pub(super) fn text(req: &Request, primed: bool) -> Option<String> {
     let history: Vec<String> = before
         .iter()
         .filter(|m| m.role != Role::System)
-        .map(|m| format!("{}：{}", label(m.role), text_of(m)))
+        .map(|m| {
+            let t = text_of(m);
+            // a group chat already says who spoke (【使用者】, 【name】)
+            if t.starts_with('【') {
+                t
+            } else {
+                format!("{}：{t}", label(m.role))
+            }
+        })
         .collect();
     if !history.is_empty() {
         out.push_str(&format!("[先前的對話]\n{}\n\n", history.join("\n")));
@@ -67,6 +75,20 @@ mod tests {
         let mut r = Request::ask("default", "");
         r.messages = msgs;
         r
+    }
+
+    #[test]
+    fn group_lines_keep_their_own_speaker_label() {
+        let r = req(vec![
+            Message::text(Role::System, "你是甲"),
+            Message::text(Role::User, "【使用者】大家好\n【乙】我是乙"),
+            Message::text(Role::Assistant, "我是甲"),
+            Message::text(Role::User, "【使用者】@甲 講解一下"),
+        ]);
+        let t = text(&r, false).unwrap();
+        assert!(t.contains("[先前的對話]\n【使用者】大家好\n【乙】我是乙\n助手：我是甲"));
+        assert!(t.ends_with("【使用者】@甲 講解一下"));
+        assert!(!t.contains("使用者：【"));
     }
 
     #[test]

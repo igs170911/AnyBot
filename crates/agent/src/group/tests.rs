@@ -158,7 +158,11 @@ async fn without_a_mention_every_member_answers_in_order() {
     let system = texts(second, Role::System).join("");
     assert!(system.contains("我是乙的指示"));
     assert!(system.contains("你在群組聊天「群組聊天」裡，成員有：甲、乙、丙。你是 乙"));
-    assert!(texts(second, Role::User).contains(&"【甲】我是甲".to_owned()));
+    assert!(system.contains("你要回答的是使用者"));
+    assert!(system.contains("只有真的要請另一位成員接手時"));
+    let users = texts(second, Role::User);
+    assert!(users.contains(&"【使用者】大家好".to_owned()));
+    assert!(users.contains(&"【甲】我是甲".to_owned()));
     // a member's own answer is an assistant message
     assert!(texts(second, Role::Assistant).is_empty());
 }
@@ -175,12 +179,43 @@ async fn only_the_named_member_answers() {
 #[tokio::test]
 async fn an_answer_naming_another_member_hands_over() {
     let c = chat("group-handoff").await;
-    c.fake
-        .script(1, vec![Step::Text("交給 @丙 吧，@甲 自己不算"), Step::Done]);
+    c.fake.script(
+        1,
+        vec![
+            Step::Text("我講完了\n\n@丙 @甲 交給你們補充（自己不算）"),
+            Step::Done,
+        ],
+    );
     c.say("@甲 開始").await;
     wait_for(&c.db, c.thread, "turn.ended", 2).await;
     c.wait_idle().await;
     assert_eq!(c.speakers().await, ["甲", "丙"]);
+}
+
+/// 2026-12-02 使用者回報：被點名的成員開頭寫「@另一位 好」就被當成交棒。
+#[tokio::test]
+async fn an_at_name_in_passing_is_not_a_hand_off() {
+    let c = chat("group-passing").await;
+    c.fake.script(
+        1,
+        vec![
+            Step::Text("@乙 好，我來講微積分\n\n極限是基礎，@丙 之前也提過。"),
+            Step::Done,
+        ],
+    );
+    c.say("@甲 講解一下微積分").await;
+    wait_for(&c.db, c.thread, "turn.ended", 1).await;
+    c.wait_idle().await;
+    assert_eq!(c.speakers().await, ["甲"]);
+}
+
+#[test]
+fn only_the_last_line_can_hand_over() {
+    use super::handoff_line;
+    assert_eq!(handoff_line("說明\n\n@丙 接著講\n\n"), "@丙 接著講");
+    assert_eq!(handoff_line("說明\n極限是基礎，@丙 之前也提過。"), "");
+    assert_eq!(handoff_line("@乙 好，我來講\n內容"), "");
+    assert_eq!(handoff_line(""), "");
 }
 
 #[tokio::test]

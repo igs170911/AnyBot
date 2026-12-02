@@ -36,7 +36,10 @@ impl Voice {
     pub fn instructions(&self) -> String {
         let all: Vec<&str> = self.names.iter().map(|(_, n)| n.as_str()).collect();
         let note = format!(
-            "你在群組聊天「{}」裡，成員有：{}。你是 {}。要交給別人就在回答裡寫 @名字。",
+            "你在群組聊天「{}」裡，成員有：{}。你是 {}。\n\
+             對話裡標【使用者】的是真人使用者說的話，標【成員名字】的是其他成員的回答。\
+             你要回答的是使用者；不要把其他成員當成提問的人，也不要替別人說話。\n\
+             一般回答不要寫 @。只有真的要請另一位成員接手時，才在回答最後另起一行，用「@名字」開頭寫交給他做什麼。",
             self.group_name,
             all.join("、"),
             self.member.name
@@ -140,6 +143,19 @@ async fn round(agent: &Agent, thread: &Thread, active: &Active, chat: &Bot) -> R
     Ok(())
 }
 
+/// The line that hands over: the answer's last non-empty line, only when it
+/// starts with `@`. An `@` anywhere else (a greeting, a mention in passing)
+/// is not a hand-off.
+pub(crate) fn handoff_line(text: &str) -> &str {
+    let last = text
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .trim_start();
+    if last.starts_with('@') { last } else { "" }
+}
+
 /// Queue the members `out` hands over to. `false` if that goes over the limit.
 fn hand_off(
     out: &Outcome,
@@ -151,7 +167,7 @@ fn hand_off(
     if !out.done {
         return true;
     }
-    for id in mentions(&out.text, names) {
+    for id in mentions(handoff_line(&out.text), names) {
         if id == me || queue.contains(&id) {
             continue;
         }
