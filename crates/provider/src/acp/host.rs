@@ -49,14 +49,25 @@ pub enum HostCall {
         /// Where the answer goes.
         reply: oneshot::Sender<bool>,
     },
-    /// The agent did something without asking; it counts as a step. `true`
-    /// to let it go on, `false` to stop it (step limit refused, stuck).
+    /// The agent did something without asking; it counts as a step.
     Acted {
         /// The question, as for a permission.
         ask: PermissionAsk,
         /// Where the answer goes.
-        reply: oneshot::Sender<bool>,
+        reply: oneshot::Sender<Acting>,
     },
+}
+
+/// What the loop makes of something the agent did without asking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Acting {
+    /// Counted as a step; the agent goes on.
+    Go,
+    /// The turn is over (the user stopped it, or declined more steps).
+    Stop,
+    /// The rules would not have let it happen without a question: the agent
+    /// is stopped and the user is told it acted before asking.
+    Guard,
 }
 
 /// The sending end the loop gives with a request. Cheap to clone.
@@ -97,9 +108,12 @@ impl HostLink {
     }
 
     /// Tell the loop about an action the agent took itself.
-    pub async fn acted(&self, ask: PermissionAsk) -> bool {
+    pub async fn acted(&self, ask: PermissionAsk) -> Acting {
         let (reply, got) = oneshot::channel();
         let sent = self.tx.send(HostCall::Acted { ask, reply }).await;
-        sent.is_ok() && got.await.unwrap_or(false)
+        match sent {
+            Ok(()) => got.await.unwrap_or(Acting::Stop),
+            Err(_) => Acting::Stop,
+        }
     }
 }

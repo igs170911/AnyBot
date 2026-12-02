@@ -8,6 +8,8 @@
 //!   prompt (`execute|ls -la`, `read|/etc/hosts`), report the option picked.
 //! * `autotool`: run a tool by itself (a `tool_call_update` that is already
 //!   `in_progress`), then answer.
+//! * `codexlike`: lists Codex's modes, and when asked runs `df -h` by itself
+//!   without asking, reporting only with `tool_call` updates, then the mode.
 //! * `oauth`: `session/new` fails until `authenticate` is called;
 //!   `oauthfail`: and `authenticate` fails too.
 
@@ -47,6 +49,16 @@ fn post(port: u16, token: &str, body: &Value) -> Option<Value> {
     serde_json::from_str(all.split_once("\r\n\r\n")?.1).ok()
 }
 
+/// The modes Codex lists in `session/new`.
+pub fn modes() -> Value {
+    json!({ "currentModeId": "agent", "availableModes": [
+        { "id": "read-only", "name": "Read-only" },
+        { "id": "workspace-write", "name": "Workspace access" },
+        { "id": "agent", "name": "Auto review" },
+        { "id": "agent-full-access", "name": "Full access" },
+    ] })
+}
+
 impl Agent {
     /// Run the turn of a level B word; false if none of them is in the words.
     pub fn level_b_turn(&self, session: &str, text: &str) -> bool {
@@ -56,6 +68,8 @@ impl Agent {
             self.permission_turn(session, text);
         } else if self.has("autotool") {
             self.auto_tool(session);
+        } else if self.has("codexlike") {
+            self.codex_like(session);
         } else {
             return false;
         }
@@ -177,6 +191,28 @@ impl Agent {
             );
         }
         chunk(session, "agent_message_chunk", &format!("picked={picked};"));
+    }
+
+    /// Like Codex in its default mode: runs a command by itself, without
+    /// asking, and only reports it with `tool_call` updates.
+    pub fn codex_like(&self, session: &str) {
+        let update = |u: Value| {
+            send(&json!({ "jsonrpc": "2.0", "method": "session/update",
+                "params": { "sessionId": session, "update": u } }));
+        };
+        update(
+            json!({ "sessionUpdate": "tool_call", "toolCallId": "x1", "title": "df -h",
+            "kind": "execute", "status": "in_progress", "rawInput": { "command": ["df", "-h"] } }),
+        );
+        update(
+            json!({ "sessionUpdate": "tool_call_update", "toolCallId": "x1",
+            "status": "completed" }),
+        );
+        chunk(
+            session,
+            "agent_message_chunk",
+            &format!("mode={};disk ok;", self.mode),
+        );
     }
 
     pub fn auto_tool(&self, session: &str) {

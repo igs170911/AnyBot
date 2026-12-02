@@ -90,6 +90,8 @@ struct Agent {
     mcp: Option<(u16, String)>,
     /// `authenticate` was called.
     authed: bool,
+    /// The session mode, as `session/set_mode` left it.
+    mode: String,
 }
 
 impl Agent {
@@ -137,6 +139,9 @@ impl Agent {
             .unwrap_or(false);
         let mut result =
             json!({ "sessionId": format!("s{}-{}", std::process::id(), self.sessions) });
+        if self.has("codexlike") {
+            result["modes"] = b::modes();
+        }
         if self.has("models") {
             result["models"] = json!({
                 "currentModelId": "m-a",
@@ -388,6 +393,10 @@ impl Agent {
             ),
             Some("session/new") => self.new_session(&id, &params),
             Some("authenticate") => self.authenticate(&id),
+            Some("session/set_mode") => {
+                self.mode = params["modeId"].as_str().unwrap_or_default().to_owned();
+                reply(&id, json!({}));
+            }
             Some("session/load") if self.has("load") => {
                 let session = params.get("sessionId").and_then(Value::as_str);
                 chunk(
@@ -428,6 +437,7 @@ fn main() {
         raw: false,
         mcp: None,
         authed: false,
+        mode: "agent".into(),
     };
     while let Ok(msg) = agent.lines.recv() {
         agent.handle(&msg);

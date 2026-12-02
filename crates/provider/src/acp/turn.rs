@@ -231,7 +231,7 @@ async fn step(
             if let Some(host) = host {
                 // the loop sees what the agent does; nothing is cut off here
                 if let Some(ask) = permission::acted(update, &mut live.calls) {
-                    return serve::acted(live, host, ask, id, tx).await;
+                    return serve::acted(live, spec, host, ask, id, tx).await;
                 }
                 if classify(update) == Update::Acted {
                     return Step::Go;
@@ -285,6 +285,16 @@ async fn step(
 
 /// The agent started working without asking: stop it and say so.
 async fn acted(live: &mut Live, spec: &AgentSpec, id: u64, tx: &mpsc::Sender<Event>) -> Step {
+    Step::Over(guard(live, spec, id, tx).await)
+}
+
+/// Stop an agent that acted before asking, and say so.
+pub(super) async fn guard(
+    live: &mut Live,
+    spec: &AgentSpec,
+    id: u64,
+    tx: &mpsc::Sender<Event>,
+) -> Ended {
     cancel(live, id).await;
     let text = format!("{} 沒先問就動手，已經停下來", spec.name);
     emit(tx, Event::Notice { text }).await;
@@ -295,7 +305,7 @@ async fn acted(live: &mut Live, spec: &AgentSpec, id: u64, tx: &mpsc::Sender<Eve
         },
     )
     .await;
-    Step::Over(Ended::over(false))
+    Ended::over(false)
 }
 
 /// The error for an agent that is not signed in.

@@ -23,11 +23,12 @@ async function agentBot(
   name: string,
   words: string,
   settings: Record<string, unknown> = {},
+  kind = "claude",
 ) {
   const p = await context.request.post("/api/providers", {
     data: {
       mode: "agent",
-      agent_kind: "claude",
+      agent_kind: kind,
       name: `${name}服務`,
       launch: `${FAKE} ${words}`,
     },
@@ -164,4 +165,26 @@ test("the models page shows the level of each external agent", async ({
   await expect(b).toContainText("B 級");
   await expect(c).toContainText("C 級");
   await page.screenshot({ path: `${SCREENS}/acp-levels.png` });
+});
+
+test("a Codex-like agent that runs a command by itself is not cut off: the command is a step", async ({
+  page,
+  context,
+}) => {
+  await login(context);
+  const bot = await agentBot(
+    context,
+    "工具戊",
+    "codexlike",
+    { "bot.permission_mode": "allow_all" },
+    "codex",
+  );
+  await page.goto(`/#/chat/${bot}`);
+  await say(page, "幫我看一下硬碟空間");
+  await expect(page.locator(".reply .text").last()).toContainText("disk ok");
+  await expect(page.locator(".reply .text").last()).toContainText(
+    "mode=read-only",
+  );
+  await openSteps(page);
+  await expect(page.locator(".step-line").first()).toContainText("shell");
 });

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anybot_provider::{
-    Acp, AcpPool, AgentSpec, ErrorKind, Event, Failure, HostCall, HostLink, Level, Request,
+    Acp, AcpPool, Acting, AgentSpec, ErrorKind, Event, Failure, HostCall, HostLink, Level, Request,
     Timeouts, Tool, ToolReply,
 };
 use serde_json::json;
@@ -13,6 +13,10 @@ use serde_json::json;
 const FAKE: &str = env!("CARGO_BIN_EXE_fake_acp_agent");
 
 fn client(name: &str, words: &str) -> Acp {
+    client_of(name, words, "fake")
+}
+
+fn client_of(name: &str, words: &str, kind: &str) -> Acp {
     let dir: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("acp-host")
         .join(name);
@@ -22,7 +26,7 @@ fn client(name: &str, words: &str) -> Acp {
         name: "Fake".into(),
         command: format!("{FAKE} {words}"),
         login: "fake login".into(),
-        kind: "fake".into(),
+        kind: kind.into(),
     };
     let t = Timeouts {
         connect: Duration::from_secs(5),
@@ -74,7 +78,7 @@ async fn run(
                     }
                     HostCall::Acted { ask, reply } => {
                         seen.push((format!("acted:{}", ask.tool), ask.title));
-                        let _ = reply.send(yes);
+                        let _ = reply.send(if yes { Acting::Go } else { Acting::Guard });
                     }
                 }
             }
@@ -169,7 +173,7 @@ async fn refusing_an_action_ends_the_turn() {
     let (said, _, all) = run(&acp, req, calls, |_| false).await;
     assert!(!said.contains("auto done;"), "{said}");
     assert!(
-        !all.iter().any(|e| matches!(e, Event::Done { .. })),
+        all.iter().any(|e| matches!(e, Event::Notice { .. })),
         "{all:?}"
     );
 }
@@ -205,5 +209,35 @@ async fn the_level_follows_what_the_agent_advertises() {
     assert_eq!(
         client("l-c", "echo").probe().await.map(|p| p.level),
         Ok(Level::C)
+    );
+}
+
+#[tokio::test]
+async fn a_codex_like_agent_is_put_in_read_only_mode_and_its_own_command_is_counted() {
+    let acp = client_of("codexlike", "codexlike", "codex");
+    let (req, calls) = request("check the disk", Vec::new());
+    let (said, seen, all) = run(&acp, req, calls, |_| true).await;
+    assert!(said.contains("mode=read-only;disk ok;"), "{said}");
+    assert_eq!(seen, vec![("acted:shell".to_owned(), "df -h".to_owned())]);
+    assert!(matches!(all.last(), Some(Event::Done { .. })), "{all:?}");
+}
+
+#[tokio::test]
+async fn a_mode_is_only_set_for_the_kinds_that_have_one() {
+    let acp = client_of("codexlike-other", "codexlike", "grok");
+    let (req, calls) = request("check", Vec::new());
+    let (said, _, _) = run(&acp, req, calls, |_| true).await;
+    assert!(said.contains("mode=agent;"), "{said}");
+}
+
+#[tokio::test]
+async fn a_codex_like_command_the_rules_would_not_allow_stops_with_a_notice() {
+    let acp = client_of("codexlike-guard", "codexlike", "codex");
+    let (req, calls) = request("check the disk", Vec::new());
+    let (said, _, all) = run(&acp, req, calls, |_| false).await;
+    assert!(!said.contains("disk ok"), "{said}");
+    assert!(
+        all.iter().any(|e| matches!(e, Event::Notice { .. })),
+        "{all:?}"
     );
 }

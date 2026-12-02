@@ -122,8 +122,41 @@ async fn an_action_the_agent_took_itself_is_counted() {
     .await;
     l.say("c1", "go").await;
     l.wait("turn.ended", 1).await;
-    assert_eq!(log(&l), ["acted:true"]);
+    assert_eq!(log(&l), ["acted:Go"]);
     assert_eq!(steps(&l).await, [("read_file".into(), "done".into())]);
+}
+
+struct Strict;
+
+impl Gate for Strict {
+    fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
+        Box::pin(async { Verdict::Allow(Permit::unchecked()) })
+    }
+    fn would_allow<'a>(&'a self, c: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(async move { c.tool != "shell" })
+    }
+}
+
+#[tokio::test]
+async fn an_action_the_rules_would_not_allow_unasked_stops_the_agent() {
+    let asks = vec![Ask::Acted("read_file"), Ask::Acted("shell")];
+    let l = lp(
+        "host-guard",
+        vec![],
+        Some(Arc::new(Strict)),
+        agent_does(asks),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(log(&l), ["acted:Go", "acted:Guard"]);
+    assert_eq!(
+        steps(&l).await,
+        [
+            ("read_file".into(), "done".into()),
+            ("shell".into(), "denied".into())
+        ]
+    );
 }
 
 struct Wait(tokio::sync::Notify);

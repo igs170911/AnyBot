@@ -178,6 +178,13 @@ pub trait Gate: Send + Sync {
     /// Decide on one call. May wait (for the user's decision).
     fn check<'a>(&'a self, call: &'a GateCall) -> BoxFuture<'a, Verdict>;
 
+    /// Whether the call would run at once, with no card and no block: asked
+    /// about something an external agent already does by itself, which can
+    /// only be stopped, not asked. Judges without waiting or writing.
+    fn would_allow<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(async { true })
+    }
+
     /// Whether `tool` is kept from the model entirely for this Bot (a rule
     /// of 「一律擋」). Such a tool is not even in the list it is shown.
     fn hides(&self, _bot_id: i64, _tool: &str) -> bool {

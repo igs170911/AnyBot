@@ -7,10 +7,10 @@ use std::future::Future;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::Live;
-use super::host::{HostLink, PermissionAsk};
+use super::host::{Acting, HostLink, PermissionAsk};
 use super::permission::{ask_of, outcome};
 use super::turn::{Step, stopped};
+use super::{AgentSpec, Live};
 use crate::types::Event;
 
 /// Wait for the loop's answer; `None` if the listener went away first (the
@@ -45,13 +45,19 @@ pub(super) async fn permission(
 /// to stop (the step limit was refused).
 pub(super) async fn acted(
     live: &mut Live,
+    spec: &AgentSpec,
     host: &HostLink,
     ask: PermissionAsk,
     prompt_id: u64,
     tx: &mpsc::Sender<Event>,
 ) -> Step {
-    match wait(host.acted(ask), tx).await {
-        Some(true) => Step::Go,
-        _ => Step::Over(stopped(live, prompt_id).await),
+    let said = tokio::select! {
+        () = tx.closed() => Acting::Stop,
+        v = host.acted(ask) => v,
+    };
+    match said {
+        Acting::Go => Step::Go,
+        Acting::Stop => Step::Over(stopped(live, prompt_id).await),
+        Acting::Guard => Step::Over(super::turn::guard(live, spec, prompt_id, tx).await),
     }
 }

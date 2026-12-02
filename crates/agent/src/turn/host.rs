@@ -5,7 +5,7 @@
 
 use std::time::Instant;
 
-use anybot_provider::{HostCall, PermissionAsk, ToolReply};
+use anybot_provider::{Acting, HostCall, PermissionAsk, ToolReply};
 use serde_json::{Value, json};
 
 use super::exec::Ran;
@@ -68,13 +68,18 @@ impl Turn<'_> {
                 self.after_host_step(hosted).await
             }
             HostCall::Acted { ask, reply } => {
-                let _ = reply.send(room);
                 if !room {
+                    let _ = reply.send(Acting::Stop);
                     return Ok(Hosted::Over);
                 }
                 self.step += 1;
-                self.note_action(&ask).await?;
-                self.after_host_step(Hosted::Go).await
+                let allowed = self.acted_allowed(&ask).await?;
+                let _ = reply.send(if allowed { Acting::Go } else { Acting::Guard });
+                if allowed {
+                    return self.after_host_step(Hosted::Go).await;
+                }
+                // the agent is stopped and says why; its last words still come
+                Ok(Hosted::Go)
             }
         }
     }
@@ -132,17 +137,7 @@ impl Turn<'_> {
         let began = Instant::now();
         let call = self.host_call(ask);
         self.show_call(&call, ask).await?;
-        let gate_call = GateCall {
-            bot_id: self.who,
-            thread_id: self.thread.id,
-            turn_id: self.id,
-            step: self.step,
-            call_id: call.id.clone(),
-            tool: call.name.clone(),
-            category: None,
-            args: ask.args.clone(),
-            stop: self.stop.clone(),
-        };
+        let gate_call = self.gate_call_of(&call, ask);
         let gate = self.agent.toolbox().gate().clone();
         let mut stop = self.stop.clone();
         let verdict = tokio::select! {
@@ -173,15 +168,38 @@ impl Turn<'_> {
         Ok((allowed, hosted))
     }
 
-    /// The agent did something without asking: shown as a finished step.
-    async fn note_action(&mut self, ask: &PermissionAsk) -> Result<()> {
+    fn gate_call_of(&self, call: &Call, ask: &PermissionAsk) -> GateCall {
+        GateCall {
+            bot_id: self.who,
+            thread_id: self.thread.id,
+            turn_id: self.id,
+            step: self.step,
+            call_id: call.id.clone(),
+            tool: call.name.clone(),
+            category: None,
+            args: ask.args.clone(),
+            stop: self.stop.clone(),
+        }
+    }
+
+    /// The agent did something without asking. When the rules would have let
+    /// it run at once it is shown as a finished step (`true`); otherwise it
+    /// is shown as refused and the agent is stopped (`false`).
+    async fn acted_allowed(&mut self, ask: &PermissionAsk) -> Result<bool> {
         let began = Instant::now();
         let call = self.host_call(ask);
         self.show_call(&call, ask).await?;
-        self.emit_step("tool.started", json!({ "id": call.id }))
-            .await?;
+        let gate = self.agent.toolbox().gate().clone();
+        let allowed = gate.would_allow(&self.gate_call_of(&call, ask)).await;
         self.tracker.record(&call.name, &call.args_json, None);
-        self.finished(&call, "done", "", began).await?;
-        Ok(())
+        if allowed {
+            self.emit_step("tool.started", json!({ "id": call.id }))
+                .await?;
+            self.finished(&call, "done", "", began).await?;
+        } else {
+            let why = "the agent did this without asking, and the rules would not allow it unasked";
+            self.finished(&call, "denied", why, began).await?;
+        }
+        Ok(allowed)
     }
 }

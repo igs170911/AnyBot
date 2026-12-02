@@ -336,6 +336,6 @@ async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
         Ask::Permission(tool, args) => {
             format!("permission:{}", link.permission(question(tool, args)).await)
         }
-        Ask::Acted(tool) => format!("acted:{}", link.acted(question(tool, json!({}))).await),
+        Ask::Acted(tool) => format!("acted:{:?}", link.acted(question(tool, json!({}))).await),
     }
 }

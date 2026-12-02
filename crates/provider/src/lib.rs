@@ -17,8 +17,8 @@ mod types;
 mod test_support;
 
 pub use acp::{
-    Acp, AcpPool, AgentSpec, DEFAULT_MODEL, Failure, HostCall, HostLink, Level, PermissionAsk,
-    Plan, PlanRow, Probe, ToolReply,
+    Acp, AcpPool, Acting, AgentSpec, DEFAULT_MODEL, Failure, HostCall, HostLink, Level,
+    PermissionAsk, Plan, PlanRow, Probe, ToolReply,
 };
 pub use anthropic::Anthropic;
 pub use error::{ErrorKind, ProviderError, scrub};

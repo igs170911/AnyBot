@@ -218,7 +218,7 @@ pub(super) async fn start_with(
         super::wire::SpawnError::Missing => Failure::Missing,
         super::wire::SpawnError::Other(m) => Failure::Failed(m),
     })?;
-    match open(&mut peer, cwd, wait, meta, parked, mcp).await {
+    match open(&mut peer, cwd, wait, (meta, mcp, &spec.kind), parked).await {
         Ok(opened) => Ok(Started {
             peer,
             session_id: opened.session_id,
@@ -269,9 +269,8 @@ async fn open(
     peer: &mut Peer,
     cwd: &std::path::Path,
     wait: Duration,
-    meta: Option<Value>,
+    (meta, mcp, kind): (Option<Value>, Option<&Value>, &str),
     parked: Option<&Parked>,
-    mcp: Option<&Value>,
 ) -> Result<Opened, Failure> {
     let servers = json!(mcp.into_iter().collect::<Vec<_>>());
     let init = json!({
@@ -314,6 +313,7 @@ async fn open(
     let Some(session_id) = made.get("sessionId").and_then(Value::as_str) else {
         return Err(Failure::Failed("Agent 沒給會話代號".into()));
     };
+    super::modes::apply(peer, session_id, &made, kind, wait).await;
     let (models, current_model, model_option) = read_models(&made);
     let probe = Probe {
         agent: agent_label(&info),
@@ -328,6 +328,16 @@ async fn open(
         caps,
         resumed: false,
     })
+}
+
+/// Send a request and say whether the agent answered it without an error.
+pub(super) async fn request_ok(
+    peer: &mut Peer,
+    method: &str,
+    params: Value,
+    wait: Duration,
+) -> bool {
+    call(peer, method, params, wait).await.is_ok()
 }
 
 /// `session/new`; when the agent wants a login first, `authenticate` is
