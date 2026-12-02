@@ -1,6 +1,7 @@
 //! The rule drafted from an approval card (FR-gate-14): as narrow as the
 //! action allows, so 「always allow」 for `git commit -m "…"` is `git commit`
-//! and not every `git`. The user edits it before it is saved.
+//! and not every `git`; for a command that deletes, pushes or runs code it is
+//! the whole line (see `narrow`). The user edits it before it is saved.
 
 use serde_json::{Value, json};
 
@@ -35,6 +36,9 @@ pub fn draft_of(a: &Action) -> Option<Draft> {
         return None;
     }
     let target = match a.category {
+        "command" if super::narrow::whole_line_only(&a.words) => {
+            super::narrow::whole_line(&a.words)?
+        }
         "command" => {
             let mut parts = vec![a.words.first()?.as_str()];
             parts.extend(
@@ -92,8 +96,11 @@ mod tests {
     fn a_command_draft_is_the_program_and_its_first_word() {
         let d = from("shell", None, json!({"command": "git commit -m 'x y'"}));
         assert_eq!(d[0].target, "git commit");
+        let d = from("shell", None, json!({"command": "make test"}));
+        assert_eq!(d[0].target, "make test");
+        // a command that deletes: the whole line, never a prefix
         let d = from("shell", None, json!({"command": "rm -rf build"}));
-        assert_eq!(d[0].target, "rm build");
+        assert_eq!(d[0].target, "rm -rf build");
         let d = from("shell", None, json!({"command": "make"}));
         assert_eq!(d[0].target, "make");
     }

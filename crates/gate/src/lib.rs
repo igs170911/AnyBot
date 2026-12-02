@@ -13,6 +13,7 @@ mod extract;
 
 mod judge;
 mod matcher;
+mod narrow;
 mod path;
 mod permit;
 mod protect;
@@ -436,3 +437,6 @@ mod compound_tests;
 
 #[cfg(test)]
 mod protected_tests;
+
+#[cfg(test)]
+mod narrow_tests;
