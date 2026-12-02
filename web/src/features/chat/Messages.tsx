@@ -28,8 +28,6 @@ import { VersionSwitch } from "./VersionSwitch";
 export type MessageOps = {
   /** Nothing is running or waiting, so an answer may be written again. */
   idle: boolean;
-  /** A group chat: its rounds are not regenerated. */
-  group: boolean;
   onFork: (seq: number) => void;
   onQuote: (text: string) => void;
   onRegenerate: () => void;
@@ -177,8 +175,7 @@ function BotRow(props: {
   const [picked, setPicked] = useState<number | null>(null);
   const all = [...item.versions, item];
   const shown = all[Math.min(picked ?? all.length - 1, all.length - 1)] ?? item;
-  const can =
-    !!ops && last && ops.idle && !ops.group && item.status !== "running";
+  const can = !!ops && last && ops.idle && item.status !== "running";
   const menu: MenuItem[] = [];
   if (ops && item.status !== "running") {
     if (shown.text) menu.push(copyItem(shown.text), quoteItem(ops, shown.text));

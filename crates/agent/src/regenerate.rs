@@ -10,20 +10,13 @@ use crate::projection::{Item, Status, project};
 impl Agent {
     /// Write the last answer again. The old one stays as a version. Only
     /// when the thread is idle and the last thing in it is a finished (or
-    /// failed) answer of a single Bot.
+    /// failed) answer. In a group chat that is the last member's answer of
+    /// the last round: only that member answers again.
     pub async fn regenerate(&self, thread_id: i64) -> Result<()> {
         let thread = self.thread(thread_id).await?;
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
         self.ready_to_rerun(&thread).await?;
-        let is_group = self
-            .db()
-            .get_bot(thread.bot_id)
-            .await?
-            .is_some_and(|b| b.kind == "group");
-        if is_group {
-            return Err(Error::Invalid("群組聊天還不能重新產生".into()));
-        }
         match self.last_item(&thread).await? {
             Some(Item::Bot {
                 turn_id, status, ..

@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::agent::{Active, Agent};
 use crate::error::Result;
+use crate::projection::{Item, project};
 use crate::turn::{self, Outcome};
 
 /// Most hand-offs one message can cause.
@@ -101,6 +102,10 @@ async fn round(agent: &Agent, thread: &Thread, active: &Active, chat: &Bot) -> R
         members.extend(db.get_bot(id).await?.filter(|b| b.deleted_ms.is_none()));
     }
     let names: Vec<(i64, String)> = members.iter().map(|b| (b.id, b.name.clone())).collect();
+    let redoing = *crate::agent::lock(&active.regen);
+    if let Some(old) = redoing {
+        return redo(agent, thread, active, chat, &members, old).await;
+    }
     let history = agent.prompt_history(thread).await?;
     let named = mentions(&last_user_text(&history), &names);
     let mut queue: VecDeque<i64> = if named.is_empty() {
@@ -140,6 +145,44 @@ async fn round(agent: &Agent, thread: &Thread, active: &Active, chat: &Bot) -> R
             agent.drain_queue(thread, &first).await?;
         }
     }
+    Ok(())
+}
+
+/// Answer again as the member who gave turn `old` (the last answer of the
+/// last round): the other members' answers stay and nobody is handed over to.
+async fn redo(
+    agent: &Agent,
+    thread: &Thread,
+    active: &Active,
+    chat: &Bot,
+    members: &[Bot],
+    old: i64,
+) -> Result<()> {
+    let events = agent.db().thread_history(thread.id).await?;
+    let place = project(&events).into_iter().find_map(|i| match i {
+        Item::Bot {
+            turn_id,
+            speaker: Some(who),
+            nth,
+            total,
+            ..
+        } if turn_id == old => Some((who, nth, total)),
+        _ => None,
+    });
+    let Some((who, nth, total)) = place else {
+        return Ok(());
+    };
+    let Some(member) = members.iter().find(|b| b.id == who) else {
+        return Ok(());
+    };
+    let voice = Voice {
+        member: member.clone(),
+        group_name: chat.name.clone(),
+        names: members.iter().map(|b| (b.id, b.name.clone())).collect(),
+        nth: nth.map_or(1, |n| n as usize),
+        total: total.map_or(1, |n| n as usize),
+    };
+    turn::run(agent, thread, active, Some(&voice)).await?;
     Ok(())
 }
 

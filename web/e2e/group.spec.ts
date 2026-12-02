@@ -34,12 +34,14 @@ async function members(
   ctx: Ctx,
   say: (string | undefined)[],
   delays = [0, 0, 0],
+  sequences: (string[] | undefined)[] = [],
 ) {
   const svcs: Fake[] = [];
   const ids: number[] = [];
   for (const [i, n] of NAMES.entries()) {
     const svc = await fakeService({
       say: say[i],
+      sequence: sequences[i],
       delay: delays[i] || undefined,
     });
     svcs.push(svc);
@@ -171,6 +173,43 @@ test("a_reply_naming_a_member_hands_over_and_the_screenshot", async ({
     expect(svcs[1]?.models).toEqual([]);
     expect(svcs[2]?.models).toEqual(["model-丙"]);
     await page.screenshot({ path: `${SCREENS}/group.png` });
+  } finally {
+    await page.close();
+    await server.stop();
+    await Promise.all(svcs.map((s) => s.stop()));
+  }
+});
+
+test("regenerate_redoes_only_the_last_member", async ({ browser }) => {
+  const { server, ctx } = await start(browser, "group-regen");
+  const { svcs } = await members(
+    ctx,
+    [undefined, undefined, undefined],
+    [0, 0, 0],
+    [["我是甲"], ["我是乙"], ["丙第一次", "丙第二次"]],
+  );
+  const page = await ctx.newPage();
+  try {
+    const g = await ctx.request.post("/api/bots", { data: { kind: "group" } });
+    expect(g.ok()).toBeTruthy();
+    await openGroup(page);
+    await say(page, "大家好");
+    const text = page.locator(".reply .text");
+    await expect(text).toHaveText(["我是甲", "我是乙", "丙第一次"]);
+    await page
+      .locator(".msg-row:not(.user)")
+      .last()
+      .locator(".msg-more")
+      .click();
+    await page.getByRole("menuitem", { name: "重新產生" }).click();
+    // only the last member answers again; the others stay
+    await expect(text).toHaveText(["我是甲", "我是乙", "丙第二次"]);
+    await expect(names(page)).toHaveText(["甲", "乙", "丙"]);
+    await expect(page.locator(".versions")).toHaveText("2/2");
+    expect(svcs[0]?.models).toEqual(["model-甲"]);
+    expect(svcs[1]?.models).toEqual(["model-乙"]);
+    expect(svcs[2]?.models).toEqual(["model-丙", "model-丙"]);
+    await page.screenshot({ path: `${SCREENS}/group-regenerate.png` });
   } finally {
     await page.close();
     await server.stop();

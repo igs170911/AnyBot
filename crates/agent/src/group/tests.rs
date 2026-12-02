@@ -288,3 +288,65 @@ async fn the_title_is_made_with_the_first_members_model() {
     let titles = c.fake.title_calls();
     assert_eq!(titles[0].1.model, "model-甲");
 }
+
+#[tokio::test]
+async fn regenerate_redoes_only_the_last_member() {
+    let c = chat("group-regen").await;
+    c.say("大家好").await;
+    wait_for(&c.db, c.thread, "turn.ended", 3).await;
+    c.wait_idle().await;
+    let before = c.fake.calls().len();
+    c.fake.script(3, vec![Step::Text("丙再說一次"), Step::Done]);
+    c.agent.regenerate(c.thread).await.unwrap();
+    wait_for(&c.db, c.thread, "turn.ended", 4).await;
+    c.wait_idle().await;
+    // one more call, made with the last member's own model
+    let calls = c.fake.calls();
+    assert_eq!(calls.len(), before + 1);
+    assert_eq!(calls[before].1.model, "model-丙");
+    // the first two members answered once; the last one has two versions
+    let page = c.agent.messages(c.thread, None, 100).await.unwrap();
+    let bots: Vec<&Item> = page
+        .items
+        .iter()
+        .filter(|i| matches!(i, Item::Bot { .. }))
+        .collect();
+    assert_eq!(bots.len(), 3);
+    assert_eq!(c.speakers().await, ["甲", "乙", "丙"]);
+    match bots[2] {
+        Item::Bot {
+            text,
+            versions,
+            nth,
+            total,
+            ..
+        } => {
+            assert_eq!(text, "丙再說一次");
+            assert_eq!(versions.len(), 1);
+            assert_eq!((*nth, *total), (Some(3), Some(3)));
+        }
+        other => unreachable!("{other:?}"),
+    }
+    // the earlier members' answers stay in its prompt, the old one does not
+    let users = texts(&calls[before].1, Role::User);
+    assert!(users.iter().any(|t| t.starts_with("【甲】")));
+    assert!(users.iter().any(|t| t.starts_with("【乙】")));
+    assert!(texts(&calls[before].1, Role::Assistant).is_empty());
+}
+
+#[tokio::test]
+async fn resend_in_a_group_runs_the_round_normally() {
+    let c = chat("group-resend").await;
+    c.db.append(crate::test_support::ev(
+        c.thread,
+        None,
+        "chat.user",
+        serde_json::json!({ "text": "沒人回" }),
+    ))
+    .await
+    .unwrap();
+    c.agent.resend(c.thread).await.unwrap();
+    wait_for(&c.db, c.thread, "turn.ended", 3).await;
+    c.wait_idle().await;
+    assert_eq!(c.speakers().await, ["甲", "乙", "丙"]);
+}

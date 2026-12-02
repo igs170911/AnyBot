@@ -131,7 +131,6 @@ export function ChatView({
 
   const ops = {
     idle: !state.running && !state.queued,
-    group: isGroup,
     onFork: fork,
     onQuote: (text: string) => setQuote({ text }),
     onRegenerate: () => chat.regenerate(),
