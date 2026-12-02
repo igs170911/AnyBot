@@ -42,7 +42,10 @@ fn history() -> Vec<Event> {
 }
 
 fn build(events: &[Event], model: Option<&str>) -> Vec<Message> {
-    let replay = Replay { model, env: None };
+    let replay = Replay {
+        model,
+        ..Replay::default()
+    };
     build_messages_with("", events, &Files::new(), replay)
 }
 

@@ -55,8 +55,8 @@ flowchart TD
 2. **伺服器**：`crates/server/src/api/threads.rs` 的 `send` 檢查長度、登入，呼叫 `Agent::send`。路由先過 `auth::guard`（`api.rs`）。
 3. **agent 收訊息**：`crates/agent/src/interject.rs` 的 `send_with`。如果這個討論串已經有一輪在跑，就寫一筆 `interject.queued`（排隊或「立刻插話」）；沒有就寫 `chat.user` 事件，然後 `start` 起一個 runner。
 4. **runner**：`crates/agent/src/runner.rs` 的 `run_thread`：一輪接一輪跑到沒有訊息在排隊（群組走 `group.rs`，輪流發言）。
-5. **一輪**：`crates/agent/src/turn.rs` 和 `turn/`。`prompt.rs` 把事件投影成給模型的訊息；`turn/machine.rs` 是步驟迴圈：每一步寫 `step.model`，呼叫模型，執行模型要的工具，把結果交回去，直到模型不再要工具，寫 `text.done` 和 `turn.ended`。
-6. **呼叫模型**：`turn/call.rs` 透過 `Gateway`（server 的 `SavedServices`）呼叫 `provider`，一邊收一邊寫 `text.delta`；第一個模型失敗會換後備模型（`cooldown.rs` 讓壞掉的模型休息一陣子）。
+5. **一輪**：`crates/agent/src/turn.rs` 和 `turn/`（`start.rs` 決定誰回答、用哪些模型和工具，`record.rs` 寫這一輪自己的事件）。`prompt.rs` 把事件投影成給模型的訊息；`turn/machine.rs` 是步驟迴圈：每一步寫 `step.model`，呼叫模型，執行模型要的工具，把結果交回去，直到模型不再要工具，寫 `text.done` 和 `turn.ended`。
+6. **呼叫模型**（提示詞快取：系統訊息整段固定不變，日期跟著第一則使用者訊息、換日時再說一次；Anthropic 的請求在系統訊息和最後一則訊息標快取點，`provider/src/anthropic/request.rs`）：`turn/call.rs` 透過 `Gateway`（server 的 `SavedServices`）呼叫 `provider`，一邊收一邊寫 `text.delta`；第一個模型失敗會換後備模型（`cooldown.rs` 讓壞掉的模型休息一陣子）。
 7. **事件表**：每個事件都是 `events` 表的一列（見第五節）。**所有事情都只寫事件表**，沒有別的路。
 8. **SSE**：`crates/server/src/api/events.rs` 的 `pump` 發現新事件（資料庫的 broadcast 提醒），從資料庫讀出來，用 SSE 送給每個開著的分頁。
 9. **網頁**：`web/src/lib/eventStream.ts` 維持一條 `EventSource`；`features/chat/chatEvents.ts` 的 `applyEvent` 把事件套進畫面狀態（文字一邊長出來、工具卡、核准卡）。
@@ -65,7 +65,7 @@ flowchart TD
 
 模型說要用工具（例如 `shell`、`read_file`）：
 
-1. `crates/agent/src/turn/exec.rs` 的 `run_one`：寫 `tool.call`（名稱、參數）。
+1. `crates/agent/src/turn/batch.rs` 的 `run_tools`：同一步的呼叫照順序一個一個過閘（核准卡一次一張），過了就立刻開始跑，跟其他呼叫並行；參數裡 `path` 一樣的呼叫照順序排隊；有一個被拒絕，同一步後面的都回「取消」。每個呼叫在 `turn/exec.rs`：`admit` 寫 `tool.call`（名稱、參數）並問閘，`execute` 執行。
 2. **閘**：組出 `GateCall`，呼叫 `Gate::check`（介面在 `tools`，實作是 `gate` 的 `PermissionGate`）。閘依這個 Bot 的權限模式和資料庫裡的規則判斷：擋（`Verdict::Deny`，模型會收到原因）、問（寫 `gate.asked`，聊天出現核准卡，等使用者回答；使用者按停止就中止）、或允許。
 3. **permit**：允許時閘簽一張 `Permit`（`gate/src/permit.rs`，有時效、綁這一次呼叫），放進 `ToolContext`；要把呼叫交給別台機器時，對方用簽章驗證。
 4. 寫 `tool.started`，執行 `tool.run(args, ctx)`。
@@ -77,8 +77,8 @@ flowchart TD
 
 - 表在 `crates/store/migrations/0001_events.sql`：`seq`（自動遞增，全域順序）、`at_ms`、`bot_id`、`thread_id`、`turn_id`、`step`、`kind`、`actor`、`body`（JSON 文字）、`v`（格式版本）、`client_id`（唯一，重複寫入只存一筆）。
 - 寫入：`store` 只有一條寫入執行緒（`db/writer.rs`），所有寫入排隊；讀取用另一組唯讀連線。每次寫入後用 broadcast 通知有新的 `seq`。
-- 常見的 `kind`：`chat.user`、`interject.queued`、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
-- **討論串是事件的投影**：`agent/src/projection.rs` 把事件由舊到新折成畫面上的項目（`text.delta` 累加，到 `text.done` 取代）。沒有另外存「訊息表」。
+- 常見的 `kind`：`chat.user`、`interject.queued`、`job.started`／`job.ended`（背景指令）、`loop.hint`（只給模型看的提醒）、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
+- **討論串是事件的投影**：`agent/src/projection.rs` 把事件由舊到新折成畫面上的項目（`text.delta` 累加，到 `text.done` 取代；一則 Bot 回答怎麼被事件改變在 `projection/bot.rs`，工具步驟和卡片在 `projection/steps.rs`）。聊天畫面一頁一頁讀在 `agent/pages.rs`；伺服器中途停掉留下沒結束的一輪，由 `agent/recover.rs` 收尾。沒有另外存「訊息表」。
 - **串流不會漏、不會重**：`events.rs` 的 `pump` 永遠先從資料庫讀 `seq` 之後的事件，再等 broadcast 提醒；訂閱在讀取之前，中間寫入的事件不會被漏掉；落後的接收者也不會跳過或重複。斷線重連用 `Last-Event-ID`（或 `?since=`）從上次的 `seq` 接著送。
 - 網頁開新頁面時先問 `/api/events/tail` 取得現在的最新 `seq`，載入歷史後再從那裡接串流（`eventStream.ts` 的 `started`）。
 
@@ -93,3 +93,25 @@ flowchart TD
 - 金鑰、密碼不放設定表：`store/src/secrets.rs` 加密存在資料庫，主金鑰在系統 keyring 或資料夾裡的 `master.key`。
 - 權限規則（每個 Bot 的三種模式和規則）在 `store/src/gate.rs`，由 `gate` 讀。
 - 畫面文字在 `web/src/i18n/`；伺服器自己排版的文字在 `crates/core/src/catalog/`。
+
+## 七、迴圈核心的大小（NFR-loop-7：≤ 500 行，一個明確的狀態機）
+
+迴圈核心＝狀態機 `crates/agent/src/turn/machine.rs`（`Phase`：Prepare → Model → Tools → Review → Prepare…，Paused／End）加上它操作的一輪狀態 `crates/agent/src/turn.rs`（`Turn`）。背景指令的通知和叫醒在 `crates/agent/src/jobs.rs`（`files` 寫 `job.started`／`job.ended` 事件，`agent` 讀）。其他是狀態機叫的零件，不算核心。
+
+| 檔案 | 行數（含註解） | 程式行（不含空行、註解） | 管什麼 |
+|---|---|---|---|
+| `turn/machine.rs` | 225 | 173 | 狀態機本身 |
+| `turn.rs` | 207 | 152 | 一輪的狀態 |
+| **核心合計** | **432** | **325** | ≤ 500 ✓ |
+| `turn/start.rs` | 132 | 117 | 開始一輪（含單元測試） |
+| `turn/record.rs` | 161 | 144 | 寫這一輪的事件、記一步 |
+| `turn/rebuild.rs` | 61 | 50 | 從事件表重組訊息 |
+| `turn/batch.rs` | 181 | 154 | 一步的呼叫：依序過閘、並行跑、同路徑排隊 |
+| `turn/args.rs` | 78 | 64 | 讀參數（含好幾段 JSON 黏在一起） |
+| `turn/call.rs` | 377 | 331 | 呼叫模型、後備模型 |
+| `turn/exec.rs` | 246 | 208 | 一個呼叫：過閘、執行、插話 |
+| `turn/pause.rs` | 174 | 143 | 步數上限卡、卡住卡 |
+| `turn/context.rs` | 249 | 210 | 太長時的摘要、收合 |
+| `turn/host.rs` | 208 | 175 | 外接 Agent 的一輪 |
+
+（2026-12-03 量；`wc -l` 和 `grep -vcE '^\s*(//|$)'`。改了迴圈就重量一次，核心超過 500 行就照職責拆。）

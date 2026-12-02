@@ -244,3 +244,46 @@ async fn the_loop_costs_at_most_ten_milliseconds_a_step() {
     assert_eq!(probe.count(), STEPS);
     assert!(each <= Duration::from_millis(10), "{each:?} a step");
 }
+
+#[tokio::test]
+async fn after_a_crash_the_model_is_told_with_the_commands_that_died() {
+    let rule = |r: &Request| {
+        if all_text(r, Role::User).contains("上一輪被中斷") {
+            Reply::text("我先確認狀況")
+        } else {
+            Reply::text("好")
+        }
+    };
+    let l = lp("crash-note", Vec::new(), None, rule).await;
+    let ev = |kind: &str, turn: Option<i64>, body: serde_json::Value| {
+        let mut e = crate::test_support::ev(l.thread, turn, kind, body);
+        e.bot_id = Some(l.bot);
+        e
+    };
+    // the server ran a turn and a background command when it was killed
+    l.db.append(ev("chat.user", None, json!({ "text": "跑 make" })))
+        .await
+        .unwrap();
+    l.db.append(ev("turn.started", Some(1), json!({})))
+        .await
+        .unwrap();
+    let step = json!({ "step": 1, "text": "先跑", "calls": [] });
+    l.db.append(ev("step.model", Some(1), step)).await.unwrap();
+    let job = json!({ "id": 3, "command": "make all" });
+    l.db.append(ev("job.started", None, job)).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(5)).await;
+    // AnyBot starts again
+    let tools =
+        anybot_tools::Toolbox::empty().with_gate(Arc::new(anybot_tools::test_support::AllowAll));
+    let agent = crate::Agent::with_toolbox(l.db.clone(), l.gw.clone(), tools);
+    agent.resume(l.thread).await.unwrap();
+    crate::test_support::wait_for(&l.db, l.thread, "turn.ended", 2).await;
+    let told = all_text(&l.gw.steps()[0], Role::User);
+    assert!(told.contains("上一輪被中斷"), "{told}");
+    assert!(told.contains("#3 make all"), "{told}");
+    // told once: the command is closed in the log
+    let ended = l.bodies("job.ended").await;
+    assert_eq!(ended.len(), 1);
+    assert_eq!(ended[0]["by"], "restart");
+    assert_eq!(l.bodies("loop.hint").await.len(), 1);
+}

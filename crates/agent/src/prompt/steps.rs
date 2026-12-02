@@ -12,8 +12,13 @@ pub struct Replay<'a> {
     /// The model that will read it: Claude's thinking goes back only to the
     /// model that wrote it (FR-loop-15).
     pub model: Option<&'a str>,
-    /// The environment block, placed after the Bot's own instructions.
-    pub env: Option<&'a str>,
+    /// Say the date (UTC) with the first user message and again whenever a
+    /// message is from another day. It is not in the system message, which
+    /// stays the same for the whole conversation and so can be cached (#293).
+    pub dated: bool,
+    /// The model can look up the activity log (`activity_search`): a
+    /// summary says the details are still there.
+    pub search: bool,
 }
 
 /// Results longer than this are collapsed once they are old.
@@ -40,6 +45,8 @@ pub(super) struct Summary {
     pub keep_from: u64,
     pub text: String,
     pub recent: Vec<String>,
+    /// What was going on when it was written (#293).
+    pub state: Option<String>,
 }
 
 impl Summary {
@@ -59,22 +66,31 @@ impl Summary {
                         .collect()
                 })
                 .unwrap_or_default(),
+            state: b.get("state").and_then(Value::as_str).map(str::to_owned),
         })
     }
 
     /// The message that stands in for the summarised part.
-    pub fn message(&self) -> Message {
+    pub fn message(&self, search: bool) -> Message {
         let mut t = format!("【較早的對話已整理成摘要】\n{}", self.text);
+        if search {
+            t.push('\n');
+            t.push_str(crate::words::SUMMARY_SEARCH);
+        }
         if !self.recent.is_empty() {
             t.push_str("\n\n【使用者最近說的話（原文）】\n");
             t.push_str(&self.recent.join("\n"));
+        }
+        if let Some(state) = &self.state {
+            t.push_str("\n\n【整理時的現況】\n");
+            t.push_str(state);
         }
         Message::text(Role::User, t)
     }
 }
 
 /// Seq before which tool results are collapsed (0: none).
-pub(super) fn collapse_before(events: &[Event]) -> u64 {
+pub(crate) fn collapse_before(events: &[Event]) -> u64 {
     events
         .iter()
         .filter(|e| e.data.kind == "context.collapsed")

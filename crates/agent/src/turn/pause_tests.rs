@@ -88,8 +88,12 @@ async fn three_identical_calls_show_the_stuck_card_and_a_method_goes_on() {
     l.wait("turn.ended", 1).await;
     assert_eq!(l.ended().await["reason"], "done");
     assert_eq!(probe.count(), 3, "no tool ran while it waited");
+    // a reminder came after the second call, before the card (#292)
     let hint = l.bodies("loop.hint").await;
-    assert_eq!(hint[0]["text"], "用方法 B：問使用者");
+    assert_eq!(hint[0]["text"], crate::words::NUDGE_SAME_CALL);
+    let third = &l.gw.steps()[2];
+    assert!(all_text(third, Role::User).contains("原地打轉"));
+    assert_eq!(hint[1]["text"], "用方法 B：問使用者");
 }
 
 #[tokio::test]
@@ -118,7 +122,8 @@ async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     l.agent.stop(l.thread);
     l.wait("turn.ended", 1).await;
     let hint = l.bodies("loop.hint").await;
-    assert!(hint[0]["text"].as_str().unwrap().contains("去 ~/文件 找"));
+    assert_eq!(hint[0]["text"], crate::words::NUDGE_SAME_ERROR);
+    assert!(hint[1]["text"].as_str().unwrap().contains("去 ~/文件 找"));
 }
 
 #[tokio::test]

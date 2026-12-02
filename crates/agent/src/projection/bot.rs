@@ -1,0 +1,224 @@
+//! One Bot answer of the projection: how each event of its turn changes it,
+//! a regenerated answer taking the old one's place, and reactions on it.
+
+use anybot_store::Event;
+use serde_json::Value;
+
+use super::{Item, Status, TurnError, body, steps, text_of};
+
+pub(super) fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
+    Item::Bot {
+        turn_id,
+        seq,
+        end_seq: seq,
+        at_ms,
+        text: String::new(),
+        status: Status::Running,
+        interrupted: false,
+        provider_id: None,
+        model: None,
+        duration_ms: None,
+        input: None,
+        output: None,
+        error: None,
+        notes: Vec::new(),
+        speaker: None,
+        nth: None,
+        total: None,
+        versions: Vec::new(),
+        reactions: Vec::new(),
+        looped: Box::default(),
+    }
+}
+
+/// Put the turn that regenerates `old` in the place of `old`, which (with its
+/// own earlier versions) becomes one of its versions. An answer that failed
+/// without any text is not worth keeping.
+pub(super) fn regenerate(items: &mut [Item], at: usize, seq: u64, at_ms: i64, turn: i64) {
+    let Some(slot) = items.get_mut(at) else {
+        return;
+    };
+    let mut old = std::mem::replace(slot, bot_item(seq, at_ms, turn));
+    let empty_failure = matches!(
+        &old,
+        Item::Bot { status: Status::Failed, text, .. } if text.is_empty()
+    );
+    let mut versions = match &mut old {
+        Item::Bot { versions, .. } => std::mem::take(versions),
+        _ => Vec::new(),
+    };
+    if !empty_failure {
+        versions.push(old);
+    }
+    if let Some(Item::Bot { versions: v, .. }) = items.get_mut(at) {
+        *v = versions;
+    }
+}
+
+/// Put an emoji on (or take it off) the answer that starts at `target`,
+/// looking in regenerated versions too.
+pub(super) fn react(items: &mut [Item], target: u64, emoji: &str, on: bool) {
+    for item in items {
+        let Item::Bot {
+            seq,
+            reactions,
+            versions,
+            ..
+        } = item
+        else {
+            continue;
+        };
+        if *seq == target {
+            let at = reactions.iter().position(|r| r == emoji);
+            match (on, at) {
+                (true, None) => reactions.push(emoji.to_owned()),
+                (false, Some(n)) => {
+                    reactions.remove(n);
+                }
+                _ => {}
+            }
+        }
+        react(versions, target, emoji, on);
+    }
+}
+
+pub(super) fn apply(item: &mut Item, e: &Event) {
+    if steps::apply(item, e) && e.data.kind != "turn.ended" {
+        return;
+    }
+    let Item::Bot {
+        text,
+        status,
+        interrupted,
+        provider_id,
+        model,
+        duration_ms,
+        input,
+        output,
+        error,
+        notes,
+        speaker,
+        nth,
+        total,
+        ..
+    } = item
+    else {
+        return;
+    };
+    let b = body(e);
+    let num = |key: &str| b.get(key).and_then(Value::as_u64);
+    match e.data.kind.as_str() {
+        "turn.started" => {
+            *provider_id = b.get("provider_id").and_then(Value::as_i64);
+            *model = b.get("model").and_then(Value::as_str).map(str::to_owned);
+            *speaker = b.get("speaker").and_then(Value::as_i64);
+            let place = |k: &str| {
+                b.get(k)
+                    .and_then(Value::as_u64)
+                    .and_then(|n| u32::try_from(n).ok())
+            };
+            *nth = place("nth");
+            *total = place("total");
+        }
+        "text.delta" => text.push_str(&text_of(&b)),
+        "text.done" => {
+            *text = text_of(&b);
+            *interrupted = b.get("interrupted").and_then(Value::as_bool) == Some(true);
+        }
+        "model.switched" => {
+            if let Some(to) = b.get("to") {
+                *provider_id = to.get("provider_id").and_then(Value::as_i64);
+                *model = to.get("model").and_then(Value::as_str).map(str::to_owned);
+            }
+            notes.push(switch_note(&b));
+        }
+        "turn.note" => notes.push(text_of(&b)),
+        "turn.ended" => {
+            *status = match b.get("reason").and_then(Value::as_str) {
+                Some("stopped") => Status::Stopped,
+                Some("failed") => Status::Failed,
+                Some("interrupted") => Status::Interrupted,
+                _ => Status::Done,
+            };
+            *duration_ms = num("duration_ms");
+            let usage = b.get("usage").cloned().unwrap_or(Value::Null);
+            *input = usage.get("input").and_then(Value::as_u64);
+            *output = usage.get("output").and_then(Value::as_u64);
+            if *status == Status::Failed {
+                *error = Some(Box::new(TurnError {
+                    kind: b
+                        .get("error_kind")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned),
+                    message: b
+                        .get("message")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned(),
+                }));
+            }
+        }
+        _ => {}
+    }
+}
+
+fn switch_note(b: &Value) -> String {
+    let name = |side: &str| {
+        let m = b.get(side);
+        let text = |k: &str| m.and_then(|v| v.get(k)).and_then(Value::as_str);
+        text("label").or(text("model")).unwrap_or("?").to_owned()
+    };
+    let reason = b.get("reason").and_then(Value::as_str).unwrap_or_default();
+    anybot_core::coded(
+        "note_switch_continue",
+        &[
+            ("to", &name("to")),
+            ("from", &name("from")),
+            ("reason", reason),
+        ],
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{bot_item, react, switch_note};
+    use crate::projection::Item;
+
+    #[test]
+    fn a_switch_note_names_both_models_by_label_first() {
+        let b = json!({
+            "from": { "model": "a" },
+            "to": { "model": "b", "label": "B・svc" },
+            "reason": "quota",
+        });
+        let note = switch_note(&b);
+        assert!(note.contains("B・svc") && note.contains("\"from\":\"a\""));
+    }
+
+    #[test]
+    fn reactions_toggle_on_the_answer_and_its_versions() {
+        let mut old = bot_item(5, 0, 1);
+        let mut items = vec![bot_item(9, 0, 2)];
+        if let Item::Bot { versions, .. } = &mut items[0] {
+            versions.push(std::mem::replace(&mut old, bot_item(0, 0, 0)));
+        }
+        react(&mut items, 5, "x", true);
+        react(&mut items, 9, "y", true);
+        react(&mut items, 9, "y", false);
+        let Item::Bot {
+            reactions,
+            versions,
+            ..
+        } = &items[0]
+        else {
+            unreachable!()
+        };
+        assert!(reactions.is_empty());
+        let Item::Bot { reactions: r, .. } = &versions[0] else {
+            unreachable!()
+        };
+        assert_eq!(r, &vec!["x".to_owned()]);
+    }
+}
