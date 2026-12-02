@@ -38,6 +38,7 @@ const answer = (over: Partial<BotItem> = {}): BotItem => ({
   output: 20,
   error: null,
   notes: [],
+  resume: [],
   speaker: null,
   nth: null,
   total: null,
@@ -57,7 +58,13 @@ const answer = (over: Partial<BotItem> = {}): BotItem => ({
   ...over,
 });
 
-const user: ChatItem = { kind: "user", seq: 1, at_ms: at, text: "Hi" };
+const user: ChatItem = {
+  kind: "user",
+  seq: 1,
+  at_ms: at,
+  text: "Hi",
+  attachments: [],
+};
 
 const approval: ApprovalCardData = {
   kind: "approve",

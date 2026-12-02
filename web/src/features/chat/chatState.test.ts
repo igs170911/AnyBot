@@ -54,6 +54,7 @@ describe("jump target", () => {
   it("item_for_picks_the_last_item_starting_before_seq", () => {
     const user = (seq: number): ChatItem => ({
       kind: "user",
+      attachments: [],
       seq,
       at_ms: 0,
       text: "",
@@ -68,6 +69,7 @@ describe("jump target", () => {
 describe("lastUserText", () => {
   const user = (seq: number, text: string): ChatItem => ({
     kind: "user",
+    attachments: [],
     seq,
     at_ms: 0,
     text,
@@ -94,7 +96,7 @@ describe("message states", () => {
     expect(pendingStatus(s.pending[0] ?? m)).toBe("已送出");
     s = setPendingFailed(s, "c", true);
     expect(pendingStatus(s.pending[0] ?? m)).toBe("沒送出去");
-    const q = { seq: 1, at_ms: 0, text: "x", now: false };
+    const q = { seq: 1, at_ms: 0, text: "x", now: false, attachments: [] };
     expect(queuedStatus(q)).toBe("排隊中，這輪做完再處理");
     expect(queuedStatus({ ...q, now: true })).toBe("已插話，下一步會看到");
   });

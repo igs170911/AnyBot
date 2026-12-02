@@ -28,5 +28,5 @@ async fn acked_event_survives_kill() {
     let got = db.read_since(seq - 1, 10).await.unwrap();
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].seq, seq);
-    assert_eq!(got[0].data.body, "{\"hello\":1}");
+    assert_eq!(got[0].data.body, "{\"text\":\"hello\"}");
 }

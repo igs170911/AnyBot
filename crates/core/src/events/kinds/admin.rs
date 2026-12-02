@@ -1,0 +1,178 @@
+//! Event kinds outside a turn: settings, Bots, groups, services, threads,
+//! files, secrets, sign-in.
+
+use super::super::Ty::{Any, Int, Obj, Str, Strs, Ts};
+use super::super::{EventDef, f, null, opt};
+use super::ev;
+
+const BOT_FIELDS: super::super::Ty = Ts(
+    "{ name: string; description: string; instructions: string; face: Record<string, unknown>; pinned: boolean; sort: number; group: number | null }",
+);
+const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
+
+pub(super) const ADMIN: [EventDef; 29] = [
+    ev(
+        "setting.changed",
+        "a setting changed",
+        &[
+            f("key", Str),
+            f(
+                "scope",
+                Ts("\"system\" | \"default\" | \"bot\" | \"device\""),
+            ),
+            f("owner", Str),
+            null("before", Any),
+            null("after", Any),
+        ],
+    ),
+    ev(
+        "bot.created",
+        "a Bot or group chat was made",
+        &[f("bot_id", Int), f("name", Str), opt("kind", Str)],
+    ),
+    ev(
+        "bot.changed",
+        "a Bot's name, look or instructions changed",
+        &[
+            f("bot_id", Int),
+            f("name", Str),
+            f("fields", Strs),
+            f("before", BOT_FIELDS),
+            f("after", BOT_FIELDS),
+        ],
+    ),
+    ev(
+        "bot.deleted",
+        "a Bot was deleted",
+        &[f("bot_id", Int), f("name", Str)],
+    ),
+    ev(
+        "bot.restored",
+        "a deleted Bot came back",
+        &[f("bot_id", Int), f("name", Str)],
+    ),
+    ev(
+        "bot.models_changed",
+        "a Bot's model list changed",
+        &[
+            f("bot_id", Int),
+            f("count", Int),
+            f("before", MODELS),
+            f("after", MODELS),
+        ],
+    ),
+    ev(
+        "group.members_changed",
+        "the members of a group chat changed",
+        &[f("bot_id", Int), f("members", Ts("number[]"))],
+    ),
+    ev(
+        "group.created",
+        "a sidebar group was made",
+        &[f("group_id", Int), f("name", Str)],
+    ),
+    ev(
+        "group.renamed",
+        "a sidebar group was renamed",
+        &[f("group_id", Int), f("name", Str)],
+    ),
+    ev(
+        "group.moved",
+        "a sidebar group moved up or down",
+        &[f("group_id", Int), f("move", Ts("\"up\" | \"down\""))],
+    ),
+    ev(
+        "group.deleted",
+        "a sidebar group was deleted",
+        &[f("group_id", Int)],
+    ),
+    ev(
+        "provider.added",
+        "a model service was added",
+        &[f("provider_id", Int), f("name", Str)],
+    ),
+    ev(
+        "provider.changed",
+        "a model service changed",
+        &[f("provider_id", Int), f("name", Str)],
+    ),
+    ev(
+        "provider.removed",
+        "a model service was removed",
+        &[f("provider_id", Int), f("name", Str)],
+    ),
+    ev(
+        "provider.plan",
+        "a service's plan or plan usage changed",
+        &[f("provider_id", Int), opt("kind", Str)],
+    ),
+    ev(
+        "thread.forked",
+        "a thread was copied from another",
+        &[f("from_thread", Int), f("from_seq", Int)],
+    ),
+    ev(
+        "thread.renamed",
+        "the person named a thread (null: back to automatic)",
+        &[null("title", Str)],
+    ),
+    ev(
+        "thread.titled",
+        "a thread got its automatic title",
+        &[f("title", Str)],
+    ),
+    ev("thread.archived", "a thread was archived", &[]),
+    ev(
+        "thread.restored",
+        "a thread came back from the archive",
+        &[],
+    ),
+    ev("thread.deleted", "a thread was deleted", &[]),
+    ev(
+        "file.viewed",
+        "a device opened or downloaded a file",
+        &[
+            f("file_id", Str),
+            f("name", Str),
+            f("device", Str),
+            f("dir", Str),
+        ],
+    ),
+    ev(
+        "secret",
+        "a secret was added, changed, deleted, shown or used",
+        &[
+            f(
+                "action",
+                Ts("\"add\" | \"update\" | \"delete\" | \"reveal\" | \"use\""),
+            ),
+            f("id", Int),
+            f("name", Str),
+            opt("detail", Obj),
+            opt("purpose", Str),
+            opt("approved_by", Str),
+        ],
+    ),
+    ev("auth.setup", "the password was set", &[f("device_id", Str)]),
+    ev(
+        "auth.login",
+        "a device signed in",
+        &[f("device_id", Str), f("name", Str)],
+    ),
+    ev("auth.logout", "a device signed out", &[f("device_id", Str)]),
+    ev(
+        "device.revoked",
+        "a device was signed out by another",
+        &[f("device_id", Str), f("by", Str)],
+    ),
+    ev(
+        "auth.password_reset",
+        "the password was reset on the host",
+        &[f("devices_logged_out", Int), f("where", Str)],
+    ),
+    ev(
+        "test",
+        "a test event from the diagnostics page",
+        &[f("text", Str)],
+    ),
+];

@@ -72,3 +72,37 @@ async fn long_command_output_says_how_to_read_the_middle() {
         &rest.text[..50]
     );
 }
+
+#[tokio::test]
+async fn the_same_long_output_is_kept_once_as_a_blob() {
+    let r = rig("cut-blob").await;
+    let a = r.call("shell", json!({"command": "seq 1 20000"})).await;
+    let b = r.call("shell", json!({"command": "seq 1 20000"})).await;
+    let (ia, ib): (u64, u64) = (
+        after(&a.text, "id=").parse().unwrap(),
+        after(&b.text, "id=").parse().unwrap(),
+    );
+    assert_eq!(ia, ib, "same content, same id");
+    let blobs = anybot_tools::paths::data_dir(&r.db).join(anybot_store::BLOB_DIR);
+    let kept: usize = std::fs::read_dir(&blobs)
+        .unwrap()
+        .flatten()
+        .map(|d| std::fs::read_dir(d.path()).unwrap().count())
+        .sum();
+    assert_eq!(kept, 1);
+}
+
+#[tokio::test]
+async fn outputs_kept_before_blobs_still_read_back() {
+    let r = rig("cut-legacy").await;
+    let dir = anybot_tools::paths::data_dir(&r.db).join("tool-output");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("1000000005.txt"), "old output").unwrap();
+    let o = r.call("read_result", json!({"id": 1_000_000_005u64})).await;
+    assert_eq!(o.text, "old output");
+    let gone = r
+        .call("read_result", json!({"id": 10_000_000_000_001u64}))
+        .await;
+    assert!(gone.is_error, "{}", gone.text);
+    assert!(gone.text.contains("過期"), "{}", gone.text);
+}

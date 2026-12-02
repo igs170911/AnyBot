@@ -4,7 +4,7 @@ use crate::Db;
 use crate::test_support::temp_dir;
 
 fn ev(n: usize) -> crate::NewEvent {
-    crate::NewEvent::new("message", "user", format!("{{\"n\":{n}}}"))
+    crate::NewEvent::new("test", "user", format!("{{\"text\":\"{n}\"}}"))
 }
 
 #[tokio::test]
@@ -17,7 +17,7 @@ async fn events_are_ordered_by_seq() {
     assert!(seqs.windows(2).all(|w| w[0] < w[1]));
     let got = db.read_since(0, 100).await.unwrap();
     assert_eq!(got.iter().map(|e| e.seq).collect::<Vec<_>>(), seqs);
-    assert_eq!(got[3].data.body, "{\"n\":3}");
+    assert_eq!(got[3].data.body, "{\"text\":\"3\"}");
     assert_eq!(got[3].data.v, 1);
     assert_eq!(db.read_since(0, 5).await.unwrap().len(), 5);
 }
@@ -99,4 +99,20 @@ async fn append_is_under_1ms() {
         median < std::time::Duration::from_millis(1),
         "median {median:?}"
     );
+}
+
+#[tokio::test]
+async fn an_unregistered_kind_or_field_is_refused() {
+    let db = Db::open(&temp_dir("unregistered")).unwrap();
+    let e = crate::NewEvent::new("made.up", "user", "{}");
+    assert!(matches!(db.append(e).await, Err(crate::Error::Event(_))));
+    let e = crate::NewEvent::new("test", "user", "{\"text\":\"a\",\"other\":1}");
+    assert!(matches!(db.append(e).await, Err(crate::Error::Event(_))));
+    assert_eq!(db.tail_seq().await.unwrap(), 0);
+}
+
+#[test]
+fn the_version_comes_from_the_registry() {
+    let e = crate::NewEvent::new("tool.call", "bot", "{}");
+    assert_eq!(e.v, anybot_core::event_def("tool.call").unwrap().version);
 }

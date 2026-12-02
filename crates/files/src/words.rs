@@ -328,6 +328,9 @@ pub const READ_RESULT_NOTES: &[Note] = &[
 ];
 pub const READ_RESULT_ID: &str = "結果的編號";
 pub const READ_RESULT_BAD_ID: &str = "id 要是整數";
+pub fn result_expired(id: u64) -> String {
+    format!("編號 #{id} 的完整內容已過期（只保留 30 天），只剩當時給你的開頭和結尾")
+}
 pub fn result_not_found(id: u64) -> String {
     format!("找不到編號 #{id} 的結果")
 }

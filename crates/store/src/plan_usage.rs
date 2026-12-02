@@ -239,7 +239,7 @@ mod tests {
         db.append(call(1, "a", 20, 6)).await.unwrap();
         db.append(call(1, "b", 7, 1)).await.unwrap();
         db.append(call(2, "a", 99, 99)).await.unwrap();
-        db.append(NewEvent::new("message", "bot", "{}"))
+        db.append(NewEvent::new("test", "bot", r#"{"text":""}"#))
             .await
             .unwrap();
         db.write(move |conn| {

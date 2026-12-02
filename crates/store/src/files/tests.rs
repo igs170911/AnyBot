@@ -144,8 +144,17 @@ async fn attachments_become_inbox_files_and_orphans_are_cleaned() {
             mime: "application/octet-stream".into(),
             image: false,
         };
-        db.add_attachment(a, b"abc".to_vec()).await.unwrap();
+        db.add_attachment(a, id.as_bytes().to_vec()).await.unwrap();
     }
+    // a third attachment shares the bytes of the one that is sent
+    let c = Attachment {
+        id: "cc".into(),
+        name: "cc.txt".into(),
+        bytes: 2,
+        mime: "application/octet-stream".into(),
+        image: false,
+    };
+    db.add_attachment(c, b"aa".to_vec()).await.unwrap();
     let body =
         json!({ "text": "see", "attachments": [{ "id": "aa", "name": "aa.txt", "bytes": 3 }] });
     let mut e = NewEvent::new("chat.user", "user", body.to_string());
@@ -181,8 +190,17 @@ async fn orphans_go_after_a_day_and_sent_attachments_stay() {
             mime: "application/octet-stream".into(),
             image: false,
         };
-        db.add_attachment(a, b"abc".to_vec()).await.unwrap();
+        db.add_attachment(a, id.as_bytes().to_vec()).await.unwrap();
     }
+    // a third attachment shares the bytes of the one that is sent
+    let c = Attachment {
+        id: "cc".into(),
+        name: "cc.txt".into(),
+        bytes: 2,
+        mime: "application/octet-stream".into(),
+        image: false,
+    };
+    db.add_attachment(c, b"aa".to_vec()).await.unwrap();
     let body =
         json!({ "text": "see", "attachments": [{ "id": "aa", "name": "aa.txt", "bytes": 3 }] });
     let mut e = NewEvent::new("chat.user", "user", body.to_string());
@@ -196,11 +214,17 @@ async fn orphans_go_after_a_day_and_sent_attachments_stay() {
         [],
     )
     .unwrap();
-    assert_eq!(db.clean_orphan_attachments().await.unwrap(), 1);
+    assert_eq!(db.clean_orphan_attachments().await.unwrap(), 2);
     assert!(db.get_attachment("bb").await.unwrap().is_none());
-    assert!(!dir.join("files/bb").exists());
+    assert!(db.get_attachment("cc").await.unwrap().is_none());
+    assert!(!dir.join("files").join(super::sha_hex(b"bb")).exists());
     assert!(db.get_attachment("aa").await.unwrap().is_some());
-    assert!(dir.join("files/aa").exists());
+    // shared with the sent one: the bytes stay
+    assert!(dir.join("files").join(super::sha_hex(b"aa")).exists());
+    assert_eq!(
+        db.read_attachment("aa").await.unwrap(),
+        Some(b"aa".to_vec())
+    );
 }
 
 #[tokio::test]
@@ -264,5 +288,5 @@ async fn an_attachment_is_written_whole_or_not_at_all() {
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
-    assert_eq!(names, ["ab12"], "no temp file");
+    assert_eq!(names, [super::sha_hex(b"abc")], "no temp file");
 }

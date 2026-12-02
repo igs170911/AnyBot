@@ -34,17 +34,22 @@ fn free_name(dir: &Path, name: &str) -> String {
         .unwrap_or_else(|| name.to_owned())
 }
 
-/// Copy the stored file `blob` (an attachment id) into the Bot's
+/// Copy the stored file `src` (an attachment's bytes) into the Bot's
 /// `<work folder>/inbox/` under `name`; the path the Bot reads it at,
 /// relative to its work folder.
-pub async fn save_to_inbox(db: &Db, bot_id: i64, blob: &str, name: &str) -> Result<String, String> {
+pub async fn save_to_inbox(
+    db: &Db,
+    bot_id: i64,
+    src: &std::path::Path,
+    name: &str,
+) -> Result<String, String> {
     let work = super::paths::ensure_work_dir(db, bot_id).await?;
     let dir = work.join("inbox");
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| e.to_string())?;
     let name = free_name(&dir, &safe_name(name));
-    tokio::fs::copy(db.files_folder().join(blob), dir.join(&name))
+    tokio::fs::copy(src, dir.join(&name))
         .await
         .map_err(|e| e.to_string())?;
     Ok(format!("inbox/{name}"))

@@ -25,7 +25,8 @@ pub fn routes() -> Router<AppState> {
 const PARTS: [(&str, &[&str]); 6] = [
     ("database", &["anybot.db", "anybot.db-wal", "anybot.db-shm"]),
     ("files", &["files"]),
-    ("outputs", &["tool-output"]),
+    // large content: whole tool outputs and prompts, removed after 30 days (FR-act-6)
+    ("outputs", &["tool-output", "blobs"]),
     ("backups", &["backups"]),
     // edits keep the old text here for a while, then sweep it away
     ("temp", &["file-backups"]),

@@ -61,22 +61,22 @@ pub(crate) fn register_attachments(
         ) else {
             continue;
         };
-        let sha: String = tx
+        let (sha, file): (String, String) = tx
             .query_row(
-                "SELECT sha256 FROM attachments WHERE id = ?1",
+                "SELECT sha256, CASE WHEN blob = '' THEN id ELSE blob END FROM attachments WHERE id = ?1",
                 [blob],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?
-            .unwrap_or_default();
+            .unwrap_or_else(|| (String::new(), blob.to_owned()));
         let head = dir
             .as_ref()
-            .map(|d| head_of(&d.join(blob)))
+            .map(|d| head_of(&d.join(&file)))
             .unwrap_or_default();
         let (kind, mime) = detect(&head, name);
         tx.execute(
             "INSERT INTO files (id, blob, sha256, name, bytes, mime, kind, dir, bot_id, thread_id, created_ms)
-             SELECT ?1, ?1, ?2, ?3, ?4, ?5, ?6, 'in', ?7, ?8, ?9
+             SELECT ?1, ?10, ?2, ?3, ?4, ?5, ?6, 'in', ?7, ?8, ?9
              WHERE NOT EXISTS (SELECT 1 FROM files WHERE id = ?1)",
             params![
                 blob,
@@ -87,7 +87,8 @@ pub(crate) fn register_attachments(
                 kind,
                 e.bot_id.unwrap_or(0),
                 e.thread_id,
-                at_ms
+                at_ms,
+                file
             ],
         )?;
     }
@@ -195,19 +196,32 @@ impl Db {
         let before = now_ms() - 24 * 3_600_000;
         self.write(move |conn| {
             let mut stmt = conn.prepare(
-                "SELECT id FROM attachments a WHERE created_ms < ?1
-                 AND NOT EXISTS (SELECT 1 FROM files f WHERE f.blob = a.id)",
+                "SELECT id, CASE WHEN blob = '' THEN id ELSE blob END FROM attachments a
+                 WHERE created_ms < ?1 AND NOT EXISTS (SELECT 1 FROM files f WHERE f.id = a.id)",
             )?;
-            let ids = stmt
-                .query_map([before], |r| r.get::<_, String>(0))?
+            let rows = stmt
+                .query_map([before], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             drop(stmt);
-            for id in &ids {
+            for (id, blob) in &rows {
                 conn.execute("DELETE FROM attachments WHERE id = ?1", [id])?;
-                let _ = std::fs::remove_file(dir.join(id));
+                // the bytes may be shared with another attachment or a sent file
+                let used: Option<i64> = conn
+                    .query_row(
+                        "SELECT 1 FROM attachments WHERE blob = ?1 OR id = ?1
+                         UNION SELECT 1 FROM files WHERE blob = ?1 LIMIT 1",
+                        [blob],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+                if used.is_none() {
+                    let _ = std::fs::remove_file(dir.join(blob));
+                }
             }
             clean_temp_files(&dir, std::time::Duration::from_secs(3600));
-            Ok(ids.len())
+            Ok(rows.len())
         })
         .await
     }

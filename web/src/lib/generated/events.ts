@@ -1,0 +1,260 @@
+// Generated from crates/core/src/events/kinds.rs by `make gen-types`. Do not edit.
+
+/** `chat.user` (v1): a message of the person; starts a task */
+export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null };
+/** `chat.notice` (v1): a line of the chat itself */
+export type ChatNoticeBody = { text: string };
+/** `chat.reaction` (v1): an emoji put on or taken off an answer */
+export type ChatReactionBody = { target_seq: number; emoji: string; on: boolean };
+/** `interject.queued` (v1): a message waiting for the running turn */
+export type InterjectQueuedBody = { text: string; now: boolean; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null };
+/** `interject.cancelled` (v1): a waiting message was taken back */
+export type InterjectCancelledBody = { queue_seq: number; returned?: boolean | null };
+/** `interject.promoted` (v1): a waiting message goes in now */
+export type InterjectPromotedBody = { queue_seq: number };
+/** `turn.started` (v1): a turn of the Bot begins */
+export type TurnStartedBody = { provider_id?: number | null; model?: string | null; speaker?: number | null; regenerates?: number | null; nth?: number | null; total?: number | null };
+/** `turn.ended` (v1): a turn ends: done, stopped, failed or interrupted */
+export type TurnEndedBody = { reason: "done" | "stopped" | "failed" | "interrupted"; usage: Record<string, unknown>; steps?: number | null; duration_ms?: number | null; provider_id?: number | null; model?: string | null; error_kind?: string | null; message?: string | null; resume?: { name: string; state: "maybe" | "not_run" }[] | null };
+/** `turn.note` (v1): a note under the answer */
+export type TurnNoteBody = { text: string };
+/** `text.delta` (v1): more text of the answer */
+export type TextDeltaBody = { text: string };
+/** `text.done` (v1): the whole text of the answer */
+export type TextDoneBody = { text: string; interrupted: boolean; final?: string | null; speaker?: number | null };
+/** `step.prompt` (v2): what a step sends to the model (only what was added when it only grew; large messages as blob hashes) */
+export type StepPromptBody = { step: number; model: string | null; provider_id: number | null; est_tokens: number; tools: string[]; messages: unknown[]; after?: { step: number; len: number } | null };
+/** `step.model` (v1): what the model answered in a step */
+export type StepModelBody = { step: number; text: string; calls: { id: string; name: string; args: unknown }[]; thinking?: { text: string; signature: string; model: string } | null };
+/** `model.call` (v1): one call to a model: tokens, time, error */
+export type ModelCallBody = { provider_id: number; model: string; input: number; output: number; cache_read: number; cache_write: number; duration_ms: number; error_kind: string | null; error_message: string | null; est_input?: number | null };
+/** `model.switched` (v1): the turn went on with a fallback model */
+export type ModelSwitchedBody = { from: { provider_id: number; model: string; label: string }; to: { provider_id: number; model: string; label: string }; reason: string };
+/** `tool.call` (v1): the model asked for a tool */
+export type ToolCallBody = { id: string; name: string; args: unknown; kind?: string | null };
+/** `tool.started` (v1): a tool starts running */
+export type ToolStartedBody = { id: string };
+/** `tool.progress` (v1): output so far of a running command */
+export type ToolProgressBody = { id: string; text: string };
+/** `tool.finished` (v1): a tool's result, as the model got it */
+export type ToolFinishedBody = { id: string; name: string; outcome: "done" | "failed" | "denied" | "stopped"; text: string; duration_ms: number; detail?: unknown | null; cancelled?: boolean | null };
+/** `job.started` (v1): a command went on in the background */
+export type JobStartedBody = { id: number; command: string };
+/** `job.ended` (v1): a background command ended */
+export type JobEndedBody = { id: number; command: string; exit: number; secs: number; by: string | null; started_seq: number | null };
+/** `loop.paused` (v1): the turn waits at a card: step limit, stuck, or a question to the person */
+export type LoopPausedBody = { kind: "limit" | "stuck" | "ask"; steps?: number | null; limit?: number | null; reason?: string | null; summary?: string | null; tried?: string | null; why?: string | null; methods?: string[] | null; need?: string | null; id?: string | null; question?: string | null; choices?: string[] | null; deadline_ms?: number | null };
+/** `loop.resolved` (v1): the card was answered */
+export type LoopResolvedBody = { kind: string; decision: string; id?: string | null };
+/** `loop.auto` (v1): the card was answered by itself */
+export type LoopAutoBody = { text: string };
+/** `loop.hint` (v1): a reminder only the model sees */
+export type LoopHintBody = { text: string; jobs?: unknown[] | null };
+/** `work.notes` (v1): the Bot's own work notes, kept through a summary */
+export type WorkNotesBody = { text: string };
+/** `context.collapsed` (v1): long tool results before a point are folded */
+export type ContextCollapsedBody = { before_seq: number };
+/** `context.summary` (v1): everything before a point was summarised */
+export type ContextSummaryBody = { text: string; keep_from_seq: number; recent_user: string[]; state: string | null; manual?: boolean | null };
+/** `gate.decided` (v1): the permission gate let a call run or blocked it */
+export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string };
+/** `gate.asked` (v1): the permission gate asks the person (approval card) */
+export type GateAskedBody = { id: string; thread_id: number; tool: string; machine: string; mode: string; why: string; unreadable: string | null; rule: { id: number; category: string; action: string; target: string; note: string } | null; shown: string; actions: { category: string; action: string; target: string; outcome: string }[]; drafts: { category: string; action: string; target: string; machine: string }[]; allow_always?: boolean | null; deadline_ms: number };
+/** `gate.answered` (v1): the approval card was answered */
+export type GateAnsweredBody = { id: string; choice: string };
+/** `gate.rules_changed` (v1): a Bot's permission rules changed */
+export type GateRulesChangedBody = Record<string, never>;
+/** `gate.attachment_blocked` (v1): an attachment was refused by a rule */
+export type GateAttachmentBlockedBody = { name: string; rule: string };
+/** `setting.changed` (v1): a setting changed */
+export type SettingChangedBody = { key: string; scope: "system" | "default" | "bot" | "device"; owner: string; before: unknown | null; after: unknown | null };
+/** `bot.created` (v1): a Bot or group chat was made */
+export type BotCreatedBody = { bot_id: number; name: string; kind?: string | null };
+/** `bot.changed` (v1): a Bot's name, look or instructions changed */
+export type BotChangedBody = { bot_id: number; name: string; fields: string[]; before: { name: string; description: string; instructions: string; face: Record<string, unknown>; pinned: boolean; sort: number; group: number | null }; after: { name: string; description: string; instructions: string; face: Record<string, unknown>; pinned: boolean; sort: number; group: number | null } };
+/** `bot.deleted` (v1): a Bot was deleted */
+export type BotDeletedBody = { bot_id: number; name: string };
+/** `bot.restored` (v1): a deleted Bot came back */
+export type BotRestoredBody = { bot_id: number; name: string };
+/** `bot.models_changed` (v1): a Bot's model list changed */
+export type BotModelsChangedBody = { bot_id: number; count: number; before: { provider_id: number; model: string; thinking: string }[]; after: { provider_id: number; model: string; thinking: string }[] };
+/** `group.members_changed` (v1): the members of a group chat changed */
+export type GroupMembersChangedBody = { bot_id: number; members: number[] };
+/** `group.created` (v1): a sidebar group was made */
+export type GroupCreatedBody = { group_id: number; name: string };
+/** `group.renamed` (v1): a sidebar group was renamed */
+export type GroupRenamedBody = { group_id: number; name: string };
+/** `group.moved` (v1): a sidebar group moved up or down */
+export type GroupMovedBody = { group_id: number; move: "up" | "down" };
+/** `group.deleted` (v1): a sidebar group was deleted */
+export type GroupDeletedBody = { group_id: number };
+/** `provider.added` (v1): a model service was added */
+export type ProviderAddedBody = { provider_id: number; name: string };
+/** `provider.changed` (v1): a model service changed */
+export type ProviderChangedBody = { provider_id: number; name: string };
+/** `provider.removed` (v1): a model service was removed */
+export type ProviderRemovedBody = { provider_id: number; name: string };
+/** `provider.plan` (v1): a service's plan or plan usage changed */
+export type ProviderPlanBody = { provider_id: number; kind?: string | null };
+/** `thread.forked` (v1): a thread was copied from another */
+export type ThreadForkedBody = { from_thread: number; from_seq: number };
+/** `thread.renamed` (v1): the person named a thread (null: back to automatic) */
+export type ThreadRenamedBody = { title: string | null };
+/** `thread.titled` (v1): a thread got its automatic title */
+export type ThreadTitledBody = { title: string };
+/** `thread.archived` (v1): a thread was archived */
+export type ThreadArchivedBody = Record<string, never>;
+/** `thread.restored` (v1): a thread came back from the archive */
+export type ThreadRestoredBody = Record<string, never>;
+/** `thread.deleted` (v1): a thread was deleted */
+export type ThreadDeletedBody = Record<string, never>;
+/** `file.viewed` (v1): a device opened or downloaded a file */
+export type FileViewedBody = { file_id: string; name: string; device: string; dir: string };
+/** `secret` (v1): a secret was added, changed, deleted, shown or used */
+export type SecretBody = { action: "add" | "update" | "delete" | "reveal" | "use"; id: number; name: string; detail?: Record<string, unknown> | null; purpose?: string | null; approved_by?: string | null };
+/** `auth.setup` (v1): the password was set */
+export type AuthSetupBody = { device_id: string };
+/** `auth.login` (v1): a device signed in */
+export type AuthLoginBody = { device_id: string; name: string };
+/** `auth.logout` (v1): a device signed out */
+export type AuthLogoutBody = { device_id: string };
+/** `device.revoked` (v1): a device was signed out by another */
+export type DeviceRevokedBody = { device_id: string; by: string };
+/** `auth.password_reset` (v1): the password was reset on the host */
+export type AuthPasswordResetBody = { devices_logged_out: number; where: string };
+/** `test` (v1): a test event from the diagnostics page */
+export type TestBody = { text: string };
+
+/** The body of each kind of event. */
+export type EventBodies = {
+  "chat.user": ChatUserBody;
+  "chat.notice": ChatNoticeBody;
+  "chat.reaction": ChatReactionBody;
+  "interject.queued": InterjectQueuedBody;
+  "interject.cancelled": InterjectCancelledBody;
+  "interject.promoted": InterjectPromotedBody;
+  "turn.started": TurnStartedBody;
+  "turn.ended": TurnEndedBody;
+  "turn.note": TurnNoteBody;
+  "text.delta": TextDeltaBody;
+  "text.done": TextDoneBody;
+  "step.prompt": StepPromptBody;
+  "step.model": StepModelBody;
+  "model.call": ModelCallBody;
+  "model.switched": ModelSwitchedBody;
+  "tool.call": ToolCallBody;
+  "tool.started": ToolStartedBody;
+  "tool.progress": ToolProgressBody;
+  "tool.finished": ToolFinishedBody;
+  "job.started": JobStartedBody;
+  "job.ended": JobEndedBody;
+  "loop.paused": LoopPausedBody;
+  "loop.resolved": LoopResolvedBody;
+  "loop.auto": LoopAutoBody;
+  "loop.hint": LoopHintBody;
+  "work.notes": WorkNotesBody;
+  "context.collapsed": ContextCollapsedBody;
+  "context.summary": ContextSummaryBody;
+  "gate.decided": GateDecidedBody;
+  "gate.asked": GateAskedBody;
+  "gate.answered": GateAnsweredBody;
+  "gate.rules_changed": GateRulesChangedBody;
+  "gate.attachment_blocked": GateAttachmentBlockedBody;
+  "setting.changed": SettingChangedBody;
+  "bot.created": BotCreatedBody;
+  "bot.changed": BotChangedBody;
+  "bot.deleted": BotDeletedBody;
+  "bot.restored": BotRestoredBody;
+  "bot.models_changed": BotModelsChangedBody;
+  "group.members_changed": GroupMembersChangedBody;
+  "group.created": GroupCreatedBody;
+  "group.renamed": GroupRenamedBody;
+  "group.moved": GroupMovedBody;
+  "group.deleted": GroupDeletedBody;
+  "provider.added": ProviderAddedBody;
+  "provider.changed": ProviderChangedBody;
+  "provider.removed": ProviderRemovedBody;
+  "provider.plan": ProviderPlanBody;
+  "thread.forked": ThreadForkedBody;
+  "thread.renamed": ThreadRenamedBody;
+  "thread.titled": ThreadTitledBody;
+  "thread.archived": ThreadArchivedBody;
+  "thread.restored": ThreadRestoredBody;
+  "thread.deleted": ThreadDeletedBody;
+  "file.viewed": FileViewedBody;
+  "secret": SecretBody;
+  "auth.setup": AuthSetupBody;
+  "auth.login": AuthLoginBody;
+  "auth.logout": AuthLogoutBody;
+  "device.revoked": DeviceRevokedBody;
+  "auth.password_reset": AuthPasswordResetBody;
+  "test": TestBody;
+};
+
+export type EventKind = keyof EventBodies;
+
+/** Format version of each kind (the `v` of its events). */
+export const EVENT_VERSIONS: Record<EventKind, number> = {
+  "chat.user": 1,
+  "chat.notice": 1,
+  "chat.reaction": 1,
+  "interject.queued": 1,
+  "interject.cancelled": 1,
+  "interject.promoted": 1,
+  "turn.started": 1,
+  "turn.ended": 1,
+  "turn.note": 1,
+  "text.delta": 1,
+  "text.done": 1,
+  "step.prompt": 2,
+  "step.model": 1,
+  "model.call": 1,
+  "model.switched": 1,
+  "tool.call": 1,
+  "tool.started": 1,
+  "tool.progress": 1,
+  "tool.finished": 1,
+  "job.started": 1,
+  "job.ended": 1,
+  "loop.paused": 1,
+  "loop.resolved": 1,
+  "loop.auto": 1,
+  "loop.hint": 1,
+  "work.notes": 1,
+  "context.collapsed": 1,
+  "context.summary": 1,
+  "gate.decided": 1,
+  "gate.asked": 1,
+  "gate.answered": 1,
+  "gate.rules_changed": 1,
+  "gate.attachment_blocked": 1,
+  "setting.changed": 1,
+  "bot.created": 1,
+  "bot.changed": 1,
+  "bot.deleted": 1,
+  "bot.restored": 1,
+  "bot.models_changed": 1,
+  "group.members_changed": 1,
+  "group.created": 1,
+  "group.renamed": 1,
+  "group.moved": 1,
+  "group.deleted": 1,
+  "provider.added": 1,
+  "provider.changed": 1,
+  "provider.removed": 1,
+  "provider.plan": 1,
+  "thread.forked": 1,
+  "thread.renamed": 1,
+  "thread.titled": 1,
+  "thread.archived": 1,
+  "thread.restored": 1,
+  "thread.deleted": 1,
+  "file.viewed": 1,
+  "secret": 1,
+  "auth.setup": 1,
+  "auth.login": 1,
+  "auth.logout": 1,
+  "device.revoked": 1,
+  "auth.password_reset": 1,
+  "test": 1,
+};

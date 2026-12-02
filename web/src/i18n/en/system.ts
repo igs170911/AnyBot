@@ -10,7 +10,7 @@ export const system: Messages["system"] = {
     loadFailed: "Can't read the folder sizes",
     database: "Database",
     files: "Files",
-    outputs: "Tool output",
+    outputs: "Tool output and full prompts (kept 30 days)",
     backups: "Backups",
     temp: "Temporary (backups before edits)",
     logs: "Log files",
