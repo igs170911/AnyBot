@@ -25,9 +25,13 @@ async fn auto_title_after_first_turn() {
     s.fake
         .title_script(vec![Step::Text("「煮拉麵」。\n多餘的說明"), Step::Done]);
     say(&s, s.thread, "a", "怎麼煮拉麵？").await;
-    // no summary model: the first words, and no model is asked
-    assert_eq!(wait_title(&s, s.thread).await, "怎麼煮拉麵？");
-    assert!(s.fake.title_calls().is_empty());
+    // no summary model: the Bot's own main model makes the title
+    assert_eq!(wait_title(&s, s.thread).await, "煮拉麵");
+    let calls = s.fake.title_calls();
+    assert_eq!(calls.len(), 1);
+    let own = s.db.get_bot_models(s.bot).await.unwrap();
+    assert_eq!(calls[0].1.model, own[0].model);
+    assert_eq!(calls[0].0, own[0].provider_id);
     // the summary model setting is used when set
     let t2 = crate::test_support::new_thread(&s).await;
     s.db.set_setting(
@@ -40,12 +44,12 @@ async fn auto_title_after_first_turn() {
     .unwrap();
     say(&s, t2, "c", "你好").await;
     wait_for(&s.db, t2, "thread.titled", 1).await;
-    assert_eq!(s.fake.title_calls()[0].1.model, "小模型");
+    assert_eq!(s.fake.title_calls()[1].1.model, "小模型");
     assert_eq!(s.agent.thread(t2).await.unwrap().title(), "煮拉麵");
     // a second turn does not ask again
     say(&s, t2, "d", "再說一次").await;
     wait_for(&s.db, t2, "turn.ended", 2).await;
-    assert_eq!(s.fake.title_calls().len(), 1);
+    assert_eq!(s.fake.title_calls().len(), 2);
 }
 
 #[tokio::test]
@@ -67,10 +71,21 @@ async fn title_falls_back_to_first_words() {
 }
 
 #[tokio::test]
+async fn no_summary_model_and_model_fails_uses_first_words() {
+    let s = setup("title-nosummary-fail", 1).await;
+    s.fake.title_script(vec![Step::Fail(ErrorKind::Temporary)]);
+    let long = "這是一句很長很長的第一句話用來測試標題是不是只取前二十四個字而已吧";
+    say(&s, s.thread, "a", long).await;
+    let title = wait_title(&s, s.thread).await;
+    assert_eq!(title, long.chars().take(24).collect::<String>());
+    assert_eq!(s.fake.title_calls().len(), 1);
+}
+
+#[tokio::test]
 async fn custom_title_wins_and_clearing_falls_back() {
     let s = setup("title-custom", 1).await;
     say(&s, s.thread, "a", "你好").await;
-    assert_eq!(wait_title(&s, s.thread).await, "你好");
+    assert_eq!(wait_title(&s, s.thread).await, "標題");
     let t = s.agent.rename_thread(s.thread, "我的").await.unwrap();
     assert_eq!(t.title(), "我的");
     assert!(
@@ -80,7 +95,7 @@ async fn custom_title_wins_and_clearing_falls_back() {
             .is_err()
     );
     let t = s.agent.rename_thread(s.thread, "").await.unwrap();
-    assert_eq!(t.title(), "你好");
+    assert_eq!(t.title(), "標題");
 }
 
 #[tokio::test]

@@ -127,7 +127,7 @@ test("search_names_and_scope", async ({ page, context }) => {
   }
 });
 
-test("title_is_first_words_without_a_summary_model", async ({
+test("title_is_made_by_the_bot_model_without_a_summary_model", async ({
   page,
   context,
 }) => {
@@ -142,10 +142,8 @@ test("title_is_first_words_without_a_summary_model", async ({
     await box.fill(first);
     await box.press("Enter");
     await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
-    // the first 24 characters; the model is not asked for a title
-    await expect(page.locator(".top .title")).toHaveText(
-      Array.from(first).slice(0, 24).join(""),
-    );
+    // no summary model: the Bot's own model names the thread
+    await expect(page.locator(".top .title")).toHaveText("測試標題");
     expect(svc.asked.length).toBe(1);
   } finally {
     await svc.stop();

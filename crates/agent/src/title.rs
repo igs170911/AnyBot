@@ -103,8 +103,9 @@ impl Agent {
         Ok(())
     }
 
-    /// Ask the summary model for a title. `None` if none is set (the title
-    /// is then the first words) or if anything goes wrong.
+    /// Ask the summary model for a title; when none is set, the Bot's own
+    /// main model. `None` if anything goes wrong (the title is then the
+    /// first words).
     async fn ask_title(&self, thread: &Thread, question: &str, answer: &str) -> Option<String> {
         let db = self.db();
         // A group chat has no model: its first member's is used.
@@ -118,7 +119,12 @@ impl Agent {
             device: None,
         };
         let (setting, _) = db.get_setting("bot.summary_model", ctx).await.ok()?;
-        let chosen = setting.as_str().map(str::trim).filter(|m| !m.is_empty())?;
+        // Empty means the Bot's own model (FR-loop-20).
+        let chosen = setting
+            .as_str()
+            .map(str::trim)
+            .filter(|m| !m.is_empty())
+            .unwrap_or(&main.model);
         let req = Request {
             model: chosen.to_owned(),
             messages: vec![

@@ -57,9 +57,8 @@ test("new_thread_while_other_runs", async ({ page, context }) => {
     await expect(rail(page).getByRole("img", { name: "進行中" })).toHaveCount(
       0,
     );
-    // no summary model is set: the title is the first words
-    await expect(rows(page).filter({ hasText: "你好" })).toHaveCount(1);
-    await expect(rows(page).filter({ hasText: "慢慢說" })).toHaveCount(1);
+    // no summary model is set: the Bot's own model names both threads
+    await expect(rows(page).filter({ hasText: "測試標題" })).toHaveCount(2);
   } finally {
     await svc.stop();
   }
@@ -83,11 +82,8 @@ test("search_jumps_to_message", async ({ page, context }) => {
     const all = page
       .getByRole("list", { name: "搜尋結果" })
       .getByRole("button");
-    // the thread's name (the first words) matches too, listed first
-    await expect(all).toHaveCount(2);
-    await expect(all.first()).toContainText("對話名字相符");
-    const hit = all.filter({ hasNotText: "對話名字相符" });
-    await expect(hit).toHaveCount(1);
+    await expect(all).toHaveCount(1);
+    const hit = all;
     await expect(hit).toContainText("今天的天氣真好");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.screenshot({ path: `${SCREENS}/search.png` });
@@ -102,6 +98,9 @@ test("search_jumps_to_message", async ({ page, context }) => {
     await expect(page.getByLabel("搜尋對話")).toHaveValue("");
     await page.getByLabel("搜尋對話").fill("沒有這句話");
     await expect(page.getByText("沒有找到")).toBeVisible();
+    // the thread's name matches too, listed with the note
+    await page.getByLabel("搜尋對話").fill("測試標題");
+    await expect(all.first()).toContainText("對話名字相符");
   } finally {
     await svc.stop();
   }
@@ -283,7 +282,7 @@ test("rail_with_many_bots_keeps_threads_visible", async ({ page, context }) => {
     await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
     // header: only the thread title and its menu
     const top = page.locator(".top");
-    await expect(top.locator(".title")).toHaveText("第二題");
+    await expect(top.locator(".title")).toHaveText("測試標題");
     await expect(top.locator(".bot-name")).toHaveCount(0);
     // pin from the row menu, unpin from the grid cell menu
     await list.locator(".bot-row", { hasText: "夥伴09" }).hover();
