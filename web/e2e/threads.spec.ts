@@ -1,8 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import {
+  fakeService,
+  login,
+  makeBot,
+  openSwitcher,
+  SCREENS,
+  switcher,
+} from "./helpers";
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
-const rows = (page: Page) => rail(page).locator(".thread-row");
+const rows = (page: Page) => switcher(page).locator(".thread-row");
 const reply = (page: Page) => page.locator(".reply .text");
 
 async function openChat(page: Page, name: string) {
@@ -21,12 +28,14 @@ async function say(page: Page, text: string) {
 
 async function newThread(page: Page) {
   const before = page.url();
-  await rail(page).getByRole("button", { name: "新對話" }).click();
+  const box = await openSwitcher(page);
+  await box.getByRole("button", { name: "新對話" }).click();
   await expect(page).not.toHaveURL(before);
   await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
 }
 
 async function menu(page: Page, row: number, item: string) {
+  await openSwitcher(page);
   const r = rows(page).nth(row);
   await r.hover();
   await r.getByRole("button", { name: "對話選項" }).click();
@@ -44,19 +53,22 @@ test("new_thread_while_other_runs", async ({ page, context }) => {
     const first = page.url();
     await newThread(page);
     // the first thread keeps running in the list while this one answers
+    await openSwitcher(page);
     await expect(rows(page)).toHaveCount(2);
-    await expect(rail(page).getByRole("img", { name: "進行中" })).toHaveCount(
-      1,
-    );
+    await expect(
+      switcher(page).getByRole("img", { name: "進行中" }),
+    ).toHaveCount(1);
+    await page.keyboard.press("Escape");
     await say(page, "你好");
     await expect(reply(page)).toHaveText("你好，這是回答");
     await expect(page.locator(".msg-row .hov")).toBeVisible();
     // back in the first thread its answer completes on its own
     await page.goto(first);
     await expect(reply(page)).toHaveText("第一段收尾");
-    await expect(rail(page).getByRole("img", { name: "進行中" })).toHaveCount(
-      0,
-    );
+    await openSwitcher(page);
+    await expect(
+      switcher(page).getByRole("img", { name: "進行中" }),
+    ).toHaveCount(0);
     // no summary model is set: the Bot's own model names both threads
     await expect(rows(page).filter({ hasText: "測試標題" })).toHaveCount(2);
   } finally {
@@ -117,6 +129,7 @@ test("archive_and_restore", async ({ page, context }) => {
     await newThread(page);
     await say(page, "慢慢說");
     await expect(reply(page)).toHaveText("第一段");
+    await openSwitcher(page);
     await expect(rows(page)).toHaveCount(2);
     // a running thread cannot be archived
     const busy = rows(page).first();
@@ -127,17 +140,18 @@ test("archive_and_restore", async ({ page, context }) => {
     await page.keyboard.press("Escape");
     await page.getByLabel("訊息").click();
     // an idle one can
-    await rail(page).getByRole("button", { name: "已封存" }).click();
+    await openSwitcher(page);
+    await switcher(page).getByRole("button", { name: "已封存" }).click();
     await expect(rows(page)).toHaveCount(0);
-    await rail(page).getByRole("button", { name: "返回對話" }).click();
+    await switcher(page).getByRole("button", { name: "返回對話" }).click();
     await menu(page, 1, "封存");
     await expect(rows(page)).toHaveCount(1);
-    await rail(page).getByRole("button", { name: "已封存" }).click();
+    await switcher(page).getByRole("button", { name: "已封存" }).click();
     await expect(rows(page)).toHaveCount(1);
     await rows(page).first().hover();
     await rows(page).first().getByRole("button", { name: "還原" }).click();
     await expect(rows(page)).toHaveCount(0);
-    await rail(page).getByRole("button", { name: "返回對話" }).click();
+    await switcher(page).getByRole("button", { name: "返回對話" }).click();
     await expect(rows(page)).toHaveCount(2);
   } finally {
     await svc.stop();
@@ -153,6 +167,7 @@ test("rename_and_delete", async ({ page, context }) => {
     await say(page, "你好");
     await expect(reply(page)).toHaveText("你好，這是回答");
     await newThread(page);
+    await openSwitcher(page);
     await expect(rows(page)).toHaveCount(2);
     await menu(page, 1, "改名");
     const edit = page.getByLabel("對話名稱");
@@ -216,13 +231,14 @@ test("unread_dot", async ({ page, context }) => {
     await say(page, "慢慢說");
     await expect(reply(page)).toHaveText("第一段");
     await newThread(page);
-    const dot = rail(page).getByRole("img", { name: "有新回覆" });
+    await openSwitcher(page);
+    const dot = switcher(page).getByRole("img", { name: "有新回覆" });
     await expect(dot).toHaveCount(0);
     // the other thread finishes while this one is open
     await expect(dot).toHaveCount(1, { timeout: 10_000 });
-    await expect(rail(page).getByRole("img", { name: "進行中" })).toHaveCount(
-      0,
-    );
+    await expect(
+      switcher(page).getByRole("img", { name: "進行中" }),
+    ).toHaveCount(0);
     await page.screenshot({ path: `${SCREENS}/threads.png` });
     // reading it clears the dot
     await rows(page)
@@ -232,16 +248,18 @@ test("unread_dot", async ({ page, context }) => {
       .getByRole("link")
       .click();
     await expect(reply(page)).toHaveText("第一段收尾");
+    await openSwitcher(page);
     await expect(dot).toHaveCount(0);
     await page.reload();
     await expect(reply(page)).toHaveText("第一段收尾");
+    await openSwitcher(page);
     await expect(dot).toHaveCount(0);
   } finally {
     await svc.stop();
   }
 });
 
-test("rail_with_many_bots_keeps_threads_visible", async ({ page, context }) => {
+test("rail_with_many_bots_shows_only_bots", async ({ page, context }) => {
   const svc = await fakeService();
   try {
     await login(context);
@@ -277,13 +295,12 @@ test("rail_with_many_bots_keeps_threads_visible", async ({ page, context }) => {
     await expect(list.getByRole("link", { name: "活躍" })).toContainText(
       "你好，這是回答",
     );
-    // the open Bot's conversations stay on screen
-    await expect(r.locator(".threads")).toBeInViewport({ ratio: 1 });
-    await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
-    // header: only the thread title and its menu
+    // the rail has only Bots: the conversations moved to the header title
+    await expect(r.locator(".threads, .thread-row")).toHaveCount(0);
+    await expect(r.getByRole("button", { name: "新對話" })).toHaveCount(0);
     const top = page.locator(".top");
+    await expect(top.locator(".ts-bot")).toHaveText("活躍");
     await expect(top.locator(".title")).toHaveText("測試標題");
-    await expect(top.locator(".bot-name")).toHaveCount(0);
     // pin from the row menu, unpin from the grid cell menu
     await list.locator(".bot-row", { hasText: "夥伴09" }).hover();
     await r.getByRole("button", { name: "夥伴09 選項" }).click();

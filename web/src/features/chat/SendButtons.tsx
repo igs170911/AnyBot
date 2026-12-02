@@ -1,5 +1,6 @@
 import { ArrowUp, ChevronDown, Square, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { usePlacement } from "../../ui/usePlacement";
 
 /** How long a finger must stay on the send button to interject (ms). */
 export const LONG_PRESS_MS = 500;
@@ -22,6 +23,8 @@ export function SendButtons(props: {
   const box = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const long = useRef(false);
+  // beside the arrow, never above it: that is where the queued line's 「取消」 sits
+  const pop = usePlacement<HTMLSpanElement>(open, box, { side: "left" });
 
   useEffect(() => {
     if (!open) return;
@@ -75,7 +78,7 @@ export function SendButtons(props: {
             <ChevronDown size={14} />
           </button>
           {open ? (
-            <span className="composer-pop send-pop" role="menu">
+            <span className="composer-pop send-pop" role="menu" ref={pop}>
               <button
                 type="button"
                 role="menuitem"

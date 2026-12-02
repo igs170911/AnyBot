@@ -16,7 +16,7 @@ export function YouMenu({
   install: Install;
   loggedOut: () => void;
 }) {
-  const pop = usePopover();
+  const pop = usePopover({ align: "start" });
   const notify = useNotify();
   const [notifying, setNotifying] = useState(false);
   return (
@@ -34,11 +34,7 @@ export function YouMenu({
         你
       </button>
       {pop.open ? (
-        <div
-          className="rail-pop you-pop"
-          style={{ ...pop.style, right: "auto" }}
-          role="menu"
-        >
+        <div className="rail-pop you-pop" ref={pop.popRef} role="menu">
           <button
             type="button"
             role="menuitem"

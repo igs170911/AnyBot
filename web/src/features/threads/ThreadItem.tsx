@@ -1,6 +1,7 @@
-import { ArchiveRestore, MoreHorizontal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArchiveRestore, MessageSquare, MoreHorizontal } from "lucide-react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { ChatThread } from "../../lib/api";
+import { usePlacement } from "../../ui/usePlacement";
 import { statusOf, titleOf } from "./threadState";
 
 export type ThreadActions = {
@@ -31,12 +32,14 @@ export function ThreadPop(props: {
   actions: ThreadActions;
   edit: () => void;
   close: () => void;
+  /** The row (or button) the menu hangs from. */
+  anchor: RefObject<HTMLElement | null>;
 }) {
-  const { t, actions, edit, close } = props;
-  const ref = useRef<HTMLDivElement>(null);
+  const { t, actions, edit, close, anchor } = props;
+  const ref = usePlacement<HTMLDivElement>(true, anchor, { align: "end" });
   // Close on Escape or a click outside the row (or header) that owns the menu.
   useEffect(() => {
-    const owner = ref.current?.parentElement;
+    const owner = anchor.current;
     const away = (e: MouseEvent) => {
       if (!owner?.contains(e.target as Node)) close();
     };
@@ -49,7 +52,7 @@ export function ThreadPop(props: {
       document.removeEventListener("mousedown", away);
       document.removeEventListener("keydown", esc);
     };
-  }, [close]);
+  }, [close, anchor]);
   const busy = t.state !== "idle";
   const run = (f: () => void) => () => {
     close();
@@ -85,6 +88,8 @@ export function ThreadPop(props: {
 export function ThreadItem(props: {
   t: ChatThread;
   current: boolean;
+  /** The row the arrow keys are on. */
+  kb?: boolean;
   archived: boolean;
   actions: ThreadActions;
   href: string;
@@ -92,6 +97,7 @@ export function ThreadItem(props: {
 }) {
   const { t, current, archived, actions } = props;
   const [menu, setMenu] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const commit = () => {
@@ -99,7 +105,10 @@ export function ThreadItem(props: {
     if (draft.trim() !== (t.title_custom ?? "")) actions.rename(t, draft);
   };
   return (
-    <li className={`thread-row${current ? " current" : ""}`}>
+    <li
+      ref={row}
+      className={`thread-row${current ? " current" : ""}${props.kb ? " kb" : ""}`}
+    >
       {editing ? (
         <input
           className="thread-edit"
@@ -120,6 +129,7 @@ export function ThreadItem(props: {
           onClick={props.go}
           aria-current={current ? "page" : undefined}
         >
+          <MessageSquare size={15} className="thread-ico" aria-hidden="true" />
           <span className="thread-title">{titleOf(t)}</span>
         </a>
       )}
@@ -151,6 +161,7 @@ export function ThreadItem(props: {
       {menu ? (
         <ThreadPop
           t={t}
+          anchor={row}
           actions={actions}
           edit={() => setEditing(true)}
           close={() => setMenu(false)}

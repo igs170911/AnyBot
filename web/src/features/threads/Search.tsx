@@ -1,8 +1,9 @@
 import { Search as SearchIcon, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Bot, type SearchHit } from "../../lib/api";
 import { go, useRoute } from "../../lib/router";
 import { Segmented } from "../../ui/Segmented";
+import { usePlacement } from "../../ui/usePlacement";
 import "./threads.css";
 
 const WAIT_MS = 250;
@@ -13,6 +14,8 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const pop = usePlacement(open, button, { align: "start", scroll: false });
   const route = useRoute();
   const here = route.page === "chat" ? route.bot : undefined;
   const [scope, setScope] = useState<"bot" | "all">("bot");
@@ -52,6 +55,7 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
       <button
         type="button"
         className="icon-btn"
+        ref={button}
         aria-label="搜尋"
         aria-expanded={open}
         onClick={() => (open ? shut() : setOpen(true))}
@@ -59,7 +63,7 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
         <SearchIcon size={18} />
       </button>
       {open ? (
-        <div className="search-panel">
+        <div className="search-panel" ref={pop}>
           <label className="search-box">
             <SearchIcon size={15} />
             <input

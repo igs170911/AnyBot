@@ -1,7 +1,14 @@
 import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS, startServer } from "./helpers";
+import {
+  fakeService,
+  login,
+  makeBot,
+  openSwitcher,
+  SCREENS,
+  startServer,
+} from "./helpers";
 
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-rail-data");
 
@@ -79,28 +86,33 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
     };
     const fresh = async () => {
       const before = page.url();
-      await rail(page).getByRole("button", { name: "新對話" }).click();
+      const box = await openSwitcher(page);
+      await box.getByRole("button", { name: "新對話" }).click();
       await expect(page).not.toHaveURL(before);
     };
     await say("你好");
     await fresh();
     await say("第二題");
     await fresh();
-    await expect(rail(page).locator(".thread-row")).toHaveCount(3);
+    const box = await openSwitcher(page);
+    await expect(box.locator(".thread-row")).toHaveCount(3);
+    await page.screenshot({ path: `${SCREENS}/rail-a-switcher.png` });
+    await page.keyboard.press("Escape");
+    await expect(box).toHaveCount(0);
 
-    // order: grid, then conversations, then loose Bots, then each section
+    // the rail has only Bots; order: grid, then loose Bots, then each section
+    await expect(rail(page).locator(".thread-row, .threads")).toHaveCount(0);
     const y = (loc: ReturnType<Page["locator"]>) =>
       loc
         .first()
         .boundingBox()
         .then((b) => b?.y ?? -1);
     const grid = await y(rail(page).locator(".pinned-grid"));
-    const threads = await y(rail(page).locator(".threads"));
     const loose = await y(section(page, "Bot"));
     const g1 = await y(section(page, "工作"));
     const g2 = await y(section(page, "家"));
-    expect([grid, threads, loose, g1, g2]).toEqual(
-      [...[grid, threads, loose, g1, g2]].sort((a, b) => a - b),
+    expect([grid, loose, g1, g2]).toEqual(
+      [...[grid, loose, g1, g2]].sort((a, b) => a - b),
     );
     expect(grid).toBeGreaterThanOrEqual(0);
     expect(await order(page)).toEqual([
@@ -112,12 +124,13 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
       "家",
       "本機",
     ]);
-    // the title bar has only the thread title and a menu
-    await expect(page.locator(".top .bot-name")).toHaveCount(0);
+    // the title bar is 「Bot ／ 對話 ▾」 and a menu
+    await expect(page.locator(".top .ts-bot")).toHaveText("小研");
     await expect(
       page.locator(".top").getByRole("button", { name: "對話選項" }),
     ).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/rail.png` });
+    await page.screenshot({ path: `${SCREENS}/rail-a.png` });
   } finally {
     await svc.stop();
     await ctx.close();

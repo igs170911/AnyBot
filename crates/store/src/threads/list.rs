@@ -54,6 +54,25 @@ impl Db {
         .await
     }
 
+    /// Ids of the Bots that have a live thread with a reply `device` has not read.
+    pub async fn bots_with_unread(&self, device: &str) -> Result<Vec<i64>> {
+        let device = device.to_owned();
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT DISTINCT t.bot_id FROM threads t
+                 WHERE t.deleted_ms IS NULL AND t.archived_ms IS NULL AND EXISTS(
+                     SELECT 1 FROM events e
+                     WHERE e.thread_id = t.id AND e.kind = 'text.done' AND e.seq > MAX(
+                         COALESCE((SELECT d.read_floor_seq FROM devices d WHERE d.id = ?1), 0),
+                         COALESCE((SELECT r.last_read_seq FROM thread_reads r
+                                   WHERE r.device_id = ?1 AND r.thread_id = t.id), 0)))",
+            )?;
+            let rows = stmt.query_map(params![device], |r| r.get::<_, i64>(0))?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
     /// The Bot's threads that are not deleted, most recently active first.
     /// `archived` picks the archived or the other ones. `before` is the
     /// `(updated_ms, id)` of the last row of the previous page.

@@ -1,26 +1,24 @@
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Align, Side } from "../../ui/usePlacement";
+import { usePlacement } from "../../ui/usePlacement";
 
-const POP_HEIGHT = 220;
-
-/** Where a menu opened from `el` goes: under it and right-aligned, or above when short of room. */
-function place(el: HTMLElement | null): CSSProperties {
-  if (!el) return {};
-  const r = el.getBoundingClientRect();
-  const right = Math.max(window.innerWidth - r.right, 0) + 4;
-  if (r.bottom + POP_HEIGHT > window.innerHeight)
-    return { bottom: window.innerHeight - r.top, right };
-  return { top: r.bottom, right };
-}
-
-/** Open/closed state of a small menu; it closes on an outside click or Escape. */
-export function usePopover<T extends HTMLElement = HTMLDivElement>() {
+/**
+ * Open/closed state of a small menu; it closes on an outside click or Escape.
+ * `ref` goes on the element the menu hangs from (it also counts as "inside"
+ * for the outside click), `popRef` on the menu itself.
+ */
+export function usePopover<T extends HTMLElement = HTMLDivElement>(
+  opts: { align?: Align; side?: Side } = { align: "end" },
+) {
   const [open, setOpen] = useState(false);
   const ref = useRef<T>(null);
-  const [style, setStyle] = useState<CSSProperties>({});
+  const popRef = usePlacement(open, ref, opts);
   useEffect(() => {
     if (!open) return;
-    setStyle(place(ref.current));
-    const shut = () => setOpen(false);
+    // the menu scrolling inside itself must not close it
+    const shut = (e: Event) => {
+      if (!popRef.current?.contains(e.target as Node)) setOpen(false);
+    };
     window.addEventListener("scroll", shut, true);
     const away = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
@@ -35,6 +33,6 @@ export function usePopover<T extends HTMLElement = HTMLDivElement>() {
       document.removeEventListener("mousedown", away);
       document.removeEventListener("keydown", esc);
     };
-  }, [open]);
-  return { open, setOpen, ref, style };
+  }, [open, popRef]);
+  return { open, setOpen, ref, popRef };
 }

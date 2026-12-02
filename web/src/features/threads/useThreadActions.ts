@@ -1,0 +1,56 @@
+import { useState } from "react";
+import { api, type ChatThread } from "../../lib/api";
+import { go } from "../../lib/router";
+import type { ThreadActions } from "./ThreadItem";
+
+/** Make a new conversation for the Bot and open it. */
+export async function startThread(botId: number) {
+  const t = await api.createThread(botId);
+  go(`#/chat/${botId}/${t.id}`);
+}
+
+/**
+ * What the rows of the conversation list can do (rename, archive, restore,
+ * delete); `refresh` runs after each so the lists show the result.
+ */
+export function useThreadActions(
+  botId: number,
+  current: number | undefined,
+  refresh: () => Promise<unknown>,
+) {
+  const [confirm, setConfirm] = useState<ChatThread | null>(null);
+  const [problem, setProblem] = useState("");
+  const leave = (t: ChatThread) => {
+    if (t.id === current) go(`#/chat/${botId}`);
+  };
+  const attempt = async (f: () => Promise<unknown>) => {
+    setProblem("");
+    try {
+      await f();
+      await refresh();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "沒有成功");
+    }
+  };
+  const actions: ThreadActions = {
+    rename: (t, title) => void attempt(() => api.updateThread(t.id, { title })),
+    archive: (t) =>
+      void attempt(async () => {
+        await api.updateThread(t.id, { archived: true });
+        leave(t);
+      }),
+    restore: (t) =>
+      void attempt(() => api.updateThread(t.id, { archived: false })),
+    remove: setConfirm,
+  };
+  const removeConfirmed = () => {
+    const t = confirm;
+    setConfirm(null);
+    if (!t) return;
+    void attempt(async () => {
+      await api.deleteThread(t.id);
+      leave(t);
+    });
+  };
+  return { actions, attempt, confirm, setConfirm, removeConfirmed, problem };
+}

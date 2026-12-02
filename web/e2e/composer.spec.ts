@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { fakeService, login, makeBot, openSwitcher, SCREENS } from "./helpers";
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 const box = (page: Page) => page.getByLabel("訊息");
@@ -134,7 +134,9 @@ test("last_viewed_thread_restored", async ({ page, context }) => {
     await makeBot(context, "記甲", [svc]);
     await openChat(page, "記甲");
     const first = page.url();
-    await rail(page).getByRole("button", { name: "新對話" }).click();
+    await openSwitcher(page).then((box) =>
+      box.getByRole("button", { name: "新對話" }).click(),
+    );
     await expect(page).not.toHaveURL(first);
     const second = page.url();
     // go back to the first thread, leave, and come back through the rail

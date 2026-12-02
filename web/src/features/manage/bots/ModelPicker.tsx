@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { BotModelRef, Provider } from "../../../lib/api";
 import { LOCALITY } from "../../../lib/destination";
 import { BrandLogo } from "../../../ui/BrandLogo";
+import { usePlacement } from "../../../ui/usePlacement";
 import "./picker.css";
 
 type Choice =
@@ -44,6 +45,11 @@ export function ModelPicker({
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
+  // the list scrolls inside the popover, so the search box and footer stay put
+  const pop = usePlacement(open, box, {
+    align: compact ? "start" : "end",
+    scroll: false,
+  });
   const list = useMemo(() => choices(providers, q), [providers, q]);
   const current = providers.find((p) => p.id === value?.provider_id);
 
@@ -96,7 +102,7 @@ export function ModelPicker({
         <ChevronsUpDown size={16} className="chev" />
       </button>
       {open && (
-        <div className="pop">
+        <div className="pop" ref={pop}>
           <label className="pop-search">
             <Search size={15} />
             <input

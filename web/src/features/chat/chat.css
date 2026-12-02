@@ -286,9 +286,6 @@
 }
 
 .msg-pop {
-  position: absolute;
-  top: 100%;
-  right: 0;
   z-index: 5;
   padding: 4px;
   border: 1px solid var(--line);
@@ -357,10 +354,8 @@
   margin-left: -10px;
 }
 
+/* placed by usePlacement */
 .composer-pop {
-  position: absolute;
-  bottom: 42px;
-  left: 0;
   z-index: 5;
   min-width: 200px;
   padding: 6px;
@@ -383,9 +378,6 @@
 }
 
 .mention-list {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 18px;
   z-index: 5;
   list-style: none;
   min-width: 160px;
@@ -439,9 +431,6 @@
 }
 
 .send-pop {
-  bottom: 42px;
-  left: auto;
-  right: 0;
   min-width: 140px;
 }
 
