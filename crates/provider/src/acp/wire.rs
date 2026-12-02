@@ -25,6 +25,9 @@ const KEY_VARS: [&str; 7] = [
     "OPENROUTER_API_KEY",
 ];
 
+/// How long to wait, once the program's output closed, for the rest of stderr.
+const STDERR_SETTLE: Duration = Duration::from_millis(500);
+
 /// How much of the end of stderr is kept for error messages.
 const STDERR_KEEP: usize = 4096;
 
@@ -142,7 +145,7 @@ impl Peer {
         };
         let stderr = Arc::new(Mutex::new(Vec::new()));
         let tail = stderr.clone();
-        tokio::spawn(async move {
+        let err_done = tokio::spawn(async move {
             let mut chunk = [0u8; 1024];
             while let Ok(n) = err.read(&mut chunk).await {
                 if n == 0 {
@@ -163,6 +166,9 @@ impl Peer {
                     return;
                 }
             }
+            // stdout and stderr close together when the program ends; let the
+            // last of stderr arrive first, so "it ended" comes with the reason.
+            let _ = tokio::time::timeout(STDERR_SETTLE, err_done).await;
             let _ = tx.send(Incoming::Closed).await;
         });
         Ok(Self {
