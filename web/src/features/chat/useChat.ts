@@ -34,11 +34,17 @@ export function useChat(botId: number, threadId?: number) {
   const current = useRef<number | null>(null);
   const loadingOlder = useRef(false);
   const early = useRef<PendingMessage[]>([]);
+  const opened = useRef<{ botId: number; threadId?: number } | null>(null);
 
   useEffect(() => {
+    // Opening the Bot first looks up its latest thread and then puts it in the
+    // address; what was sent during that lookup belongs to that thread.
+    const was = opened.current;
+    const carry = was?.botId === botId && was.threadId === undefined;
+    opened.current = { botId, threadId };
     setThread(null);
-    early.current = [];
-    setState(emptyChat);
+    if (!carry) early.current = [];
+    setState(carry ? (s) => ({ ...emptyChat, pending: s.pending }) : emptyChat);
     setError("");
     current.current = null;
     let alive = true;

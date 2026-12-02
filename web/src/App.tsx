@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AuthPage } from "./features/auth/AuthPage";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
+import { makeChatKey } from "./features/chat/chatKey";
 import { ManageShell } from "./features/manage/ManageShell";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";
 import { SetupPage } from "./features/setup/SetupPage";
@@ -11,6 +12,9 @@ import { ThreadList } from "./features/threads/ThreadList";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { type AuthState, api } from "./lib/api";
 import { go } from "./lib/router";
+
+/** One per page: see makeChatKey. */
+const chatKey = makeChatKey();
 
 export function App() {
   const [auth, setAuth] = useState<AuthState | null>(null);
@@ -81,7 +85,7 @@ export function App() {
       }}
       chat={(bot, thread, seq) => (
         <ChatView
-          key={`${bot.id}-${thread ?? 0}`}
+          key={chatKey(bot.id, thread)}
           bot={bot}
           threadId={thread}
           seq={seq}
