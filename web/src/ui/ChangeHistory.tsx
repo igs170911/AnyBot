@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useT } from "../i18n";
+import { getLang, useT } from "../i18n";
 import { api, type Change } from "../lib/api";
 import { onServerEvent } from "../lib/eventStream";
 import { valueText, whatText, whoText } from "./historyText";
@@ -78,7 +78,8 @@ export function ChangeHistory({
                   {valueText(c.after)}
                 </span>
                 <span className="sub">
-                  {new Date(c.at_ms).toLocaleString()} · {whoText(c.actor)}
+                  {new Date(c.at_ms).toLocaleString(getLang())} ·{" "}
+                  {whoText(c.actor)}
                 </span>
               </div>
               {c.restorable ? (
