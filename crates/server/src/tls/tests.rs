@@ -20,11 +20,15 @@ fn names(extra: &[&str]) -> Vec<String> {
     n
 }
 
-fn client_trusting(root_pem: &str) -> Arc<ClientConfig> {
+pub(super) fn client_trusting(root_pem: &str) -> Arc<ClientConfig> {
     let mut store = RootCertStore::empty();
     for c in rustls::pki_types::CertificateDer::pem_slice_iter(root_pem.as_bytes()) {
         store.add(c.unwrap()).unwrap();
     }
+    client_with(store)
+}
+
+pub(super) fn client_with(store: RootCertStore) -> Arc<ClientConfig> {
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     Arc::new(
         ClientConfig::builder_with_provider(provider)

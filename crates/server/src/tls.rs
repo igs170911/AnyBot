@@ -2,8 +2,13 @@
 
 mod authority;
 mod certs;
+mod downloads;
+mod mux;
 mod names;
+mod redirect;
 
+#[cfg(test)]
+mod serve_tests;
 #[cfg(test)]
 mod tests;
 
@@ -12,7 +17,12 @@ use std::sync::{Arc, RwLock};
 
 use rustls::ServerConfig;
 
-use certs::load_config;
+pub(crate) use certs::{
+    custom_expiry_ms, fingerprint, load_config, root_pem, site_expiry_ms, validate_custom,
+};
+pub(crate) use downloads::routes as download_routes;
+pub(crate) use mux::{Mux, Peer};
+pub(crate) use redirect::{Plain, to_https};
 
 /// Why a certificate could not be made, stored or used.
 #[derive(Debug, thiserror::Error)]
@@ -57,9 +67,34 @@ impl std::fmt::Debug for Tls {
 }
 
 impl Tls {
+    /// Whether plain-http visitors are sent to https.
+    pub(crate) fn enabled(&self) -> bool {
+        self.inner.enabled.load(Ordering::Relaxed)
+    }
+
+    /// The certificate to answer TLS connections with, if https is on.
+    pub(crate) fn config(&self) -> Option<Arc<ServerConfig>> {
+        self.inner
+            .config
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
     /// The names a site certificate must cover now.
     pub(crate) fn names(&self) -> Vec<String> {
         self.inner.names.clone().unwrap_or_else(names::detect)
+    }
+
+    /// Issue certificates for `names` instead of this machine's (tests have no fixed network).
+    #[cfg(test)]
+    pub(crate) fn with_names(names: Vec<String>) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                names: Some(names),
+                ..Inner::default()
+            }),
+        }
     }
 
     /// Turn https off: no certificate is offered and nobody is redirected.
@@ -112,4 +147,19 @@ impl Tls {
             }
         }
     }
+}
+
+/// A certificate and key for a name, both PEM, issued by a root nobody trusts (tests).
+#[cfg(test)]
+pub(crate) fn own_pair_for_tests() -> (String, String) {
+    let now = time::OffsetDateTime::now_utc();
+    let root = authority::new_root("Test Root", now).unwrap();
+    let site = authority::new_site(
+        "Test Root",
+        &root.key_pem,
+        &["example.test".to_owned()],
+        now,
+    )
+    .unwrap();
+    (site.cert_pem, site.key_pem)
 }

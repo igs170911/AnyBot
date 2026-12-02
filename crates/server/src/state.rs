@@ -68,6 +68,14 @@ impl AppState {
         self
     }
 
+    /// Issue certificates for `names` instead of this machine's (tests have no fixed network).
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_tls_names(mut self, names: Vec<String>) -> Self {
+        self.tls = Tls::with_names(names);
+        self
+    }
+
     /// https: whether it is on and which certificate is served.
     pub(crate) fn tls(&self) -> &Tls {
         &self.tls

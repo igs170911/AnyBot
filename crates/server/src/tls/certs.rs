@@ -123,7 +123,6 @@ pub(crate) async fn load_config(db: &Db, vault: &Vault) -> Result<Arc<ServerConf
 }
 
 /// Check an uploaded certificate and key, and say when the certificate expires.
-#[cfg(test)]
 pub(crate) fn validate_custom(cert_pem: &str, key_pem: &str) -> Result<i64, TlsError> {
     config_from_pem(cert_pem, key_pem)?;
     let chain = parse_chain(cert_pem)?;
@@ -134,7 +133,36 @@ pub(crate) fn validate_custom(cert_pem: &str, key_pem: &str) -> Result<i64, TlsE
 }
 
 /// The root certificate as PEM, if it was made.
-#[cfg(test)]
 pub(crate) async fn root_pem(db: &Db) -> Result<Option<String>, TlsError> {
     Ok(db.get_cert(CertRole::Root).await?.map(|r| r.cert_pem))
+}
+
+/// When the uploaded certificate expires.
+pub(crate) async fn custom_expiry_ms(db: &Db) -> Result<Option<i64>, TlsError> {
+    Ok(db.get_cert(CertRole::Custom).await?.map(|r| r.expires_ms))
+}
+
+/// When the site certificate expires.
+pub(crate) async fn site_expiry_ms(db: &Db) -> Result<Option<i64>, TlsError> {
+    Ok(db.get_cert(CertRole::Site).await?.map(|r| r.expires_ms))
+}
+
+/// The root certificate as DER bytes.
+pub(crate) fn der_of_root(pem: &str) -> Result<Vec<u8>, TlsError> {
+    let chain = parse_chain(pem)?;
+    Ok(chain
+        .first()
+        .map(|c| c.as_ref().to_vec())
+        .unwrap_or_default())
+}
+
+/// SHA-256 of the DER of `pem`'s first certificate, as `4F:9A:...`.
+pub(crate) fn fingerprint(pem: &str) -> Result<String, TlsError> {
+    use sha2::{Digest, Sha256};
+    let der = der_of_root(pem)?;
+    let hex: Vec<String> = Sha256::digest(&der)
+        .iter()
+        .map(|b| format!("{b:02X}"))
+        .collect();
+    Ok(hex.join(":"))
 }
