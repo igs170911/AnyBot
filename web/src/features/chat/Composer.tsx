@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Bot } from "../../lib/api";
 import { GroupPlus, MentionList } from "./GroupExtras";
 import { isTouchDevice, keyAction } from "./keys";
@@ -9,12 +9,15 @@ import {
   matchMembers,
   mentionQuery,
 } from "./mention";
+import { asQuote } from "./quote";
 
 /** The input box. Enter sends, Shift+Enter breaks the line, Ctrl/Cmd+Enter interjects. */
 export function Composer(props: {
   botName: string;
   /** In a group chat: the chat and its members (for the ＋ line and @ names). */
   group?: { chat: Bot; members: Bot[] };
+  /** A message to reply to: each new object puts it in front of what is typed. */
+  quote?: { text: string };
   running: boolean;
   disabled: boolean;
   onSend: (text: string, mode: "queue" | "now") => void;
@@ -28,6 +31,20 @@ export function Composer(props: {
   const matches =
     at && props.group ? matchMembers(props.group.members, at.query) : [];
   const picking = matches.length > 0;
+
+  const { quote } = props;
+  useEffect(() => {
+    if (!quote) return;
+    setText((t) => asQuote(quote.text) + t);
+    requestAnimationFrame(() => {
+      const el = box.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+    });
+  }, [quote]);
 
   const look = (el: HTMLTextAreaElement) => {
     setAt(props.group ? mentionQuery(el.value, el.selectionStart) : null);

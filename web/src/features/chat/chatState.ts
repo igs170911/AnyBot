@@ -1,4 +1,5 @@
 import type {
+  BotItem,
   ChatItem,
   MessagesPage,
   QueuedMessage,
@@ -139,6 +140,28 @@ function turnEnded(
   };
 }
 
+/**
+ * Add the turn that starts. One that regenerates an answer takes its place;
+ * the old answer (and its older versions) become its versions.
+ */
+function startTurn(
+  items: ChatItem[],
+  regenerates: number | null,
+  started: BotItem,
+): ChatItem[] {
+  const at = items.findIndex(
+    (i) => i.kind === "bot" && i.turn_id === regenerates,
+  );
+  const old = items[at];
+  if (regenerates === null || old?.kind !== "bot") return [...items, started];
+  const dropped = old.status === "failed" && old.text === "";
+  const versions = [
+    ...old.versions,
+    ...(dropped ? [] : [{ ...old, versions: [] }]),
+  ];
+  return items.map((i, n) => (n === at ? { ...started, versions } : i));
+}
+
 /** Apply one live event of this thread; events already included are skipped. */
 export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
   const ev = input;
@@ -154,6 +177,8 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
     case "chat.user":
       return {
         ...next,
+        // a message always starts a turn; its `turn.started` follows
+        running: true,
         items: [
           ...state.items,
           { kind: "user", seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
@@ -178,28 +203,26 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
         ...next,
         running: true,
         queued: false,
-        items: [
-          ...state.items,
-          {
-            kind: "bot",
-            turn_id: ev.turn_id ?? 0,
-            seq: ev.seq,
-            end_seq: ev.seq,
-            at_ms: ev.at_ms,
-            text: "",
-            status: "running",
-            interrupted: false,
-            model: str(b.model) || null,
-            duration_ms: null,
-            input: null,
-            output: null,
-            error: null,
-            notes: [],
-            speaker: num(b.speaker),
-            nth: num(b.nth),
-            total: num(b.total),
-          },
-        ],
+        items: startTurn(state.items, num(b.regenerates), {
+          kind: "bot",
+          turn_id: ev.turn_id ?? 0,
+          seq: ev.seq,
+          end_seq: ev.seq,
+          at_ms: ev.at_ms,
+          text: "",
+          status: "running",
+          interrupted: false,
+          model: str(b.model) || null,
+          duration_ms: null,
+          input: null,
+          output: null,
+          error: null,
+          notes: [],
+          speaker: num(b.speaker),
+          nth: num(b.nth),
+          total: num(b.total),
+          versions: [],
+        }),
       };
     case "chat.notice":
       return {

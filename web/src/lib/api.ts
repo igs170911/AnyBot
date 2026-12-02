@@ -77,9 +77,12 @@ export type ChatItem =
       /** Place in a group round: this answer's number and how many are planned. */
       nth: number | null;
       total: number | null;
+      /** Earlier answers this one replaced (regenerated), oldest first. */
+      versions: BotItem[];
     }
   /** A line of the chat itself, e.g. the hand-off limit being reached. */
   | { kind: "notice"; seq: number; at_ms: number; text: string };
+export type BotItem = Extract<ChatItem, { kind: "bot" }>;
 export type QueuedMessage = { seq: number; at_ms: number; text: string };
 export type MessagesPage = {
   items: ChatItem[];
@@ -412,6 +415,10 @@ export const api = {
   eventsTail: () => request<{ seq: number }>("GET", "/events/tail"),
   stopThread: (threadId: number) =>
     request<{ stopped: boolean }>("POST", `/threads/${threadId}/stop`),
+  regenerate: (threadId: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${threadId}/regenerate`),
+  resend: (threadId: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${threadId}/resend`),
   cancelQueued: (threadId: number, seq: number) =>
     request<{ ok: boolean }>(
       "POST",

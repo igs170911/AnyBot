@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { api, type Bot } from "../../lib/api";
 import { go } from "../../lib/router";
@@ -54,6 +54,7 @@ export function ChatView({
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);
   const marked = useRef(0);
+  const [quote, setQuote] = useState<{ text: string } | undefined>();
 
   // Tell the server how far this device has read, once the reply has settled.
   const settled = chat.ready && !state.running && !state.queued;
@@ -99,6 +100,15 @@ export function ChatView({
     }
   };
 
+  const ops = {
+    idle: !state.running && !state.queued,
+    group: isGroup,
+    onFork: fork,
+    onQuote: (text: string) => setQuote({ text }),
+    onRegenerate: () => chat.regenerate(),
+    onResend: () => chat.resend(),
+  };
+
   return (
     <div className="chat">
       <div
@@ -142,7 +152,7 @@ export function ChatView({
             members={members}
             pending={state.pending}
             onRetry={(id) => chat.retry(id)}
-            onFork={fork}
+            ops={ops}
           />
           <div
             ref={(el) => {
@@ -176,6 +186,7 @@ export function ChatView({
           <Composer
             botName={bot.name}
             group={isGroup ? { chat: bot, members } : undefined}
+            quote={quote}
             running={state.running || state.queued}
             disabled={!chat.ready}
             onSend={(t, m) => chat.send(t, m)}

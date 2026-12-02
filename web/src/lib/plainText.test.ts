@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { plainText } from "./plainText";
+import { plainLines, plainText } from "./plainText";
 
 describe("plainText", () => {
   it("strips_markdown_marks", () => {
@@ -16,5 +16,13 @@ describe("plainText", () => {
   });
   it("collapses_whitespace_and_table_rules", () => {
     expect(plainText("| a | b |\n|---|---|\n| 1 | 2 |")).toBe("a b 1 2");
+  });
+});
+
+describe("plainLines", () => {
+  it("keeps_lines_and_code", () => {
+    expect(plainLines("## 標題\n\n- **粗**\n\n```py\nprint(1)\n```\n後")).toBe(
+      "標題\n\n粗\n\nprint(1)\n\n後",
+    );
   });
 });
