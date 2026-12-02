@@ -35,7 +35,14 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
         let l = agent.lock_of(thread.id);
         let _g = l.lock().await;
         let first = Agent::take_first(&active);
-        match agent.drain_queue(&thread, &first).await {
+        let next = match agent.drain_queue(&thread, &first).await {
+            // a background command that ended meanwhile gets a turn too (#292)
+            Ok(0) if !*active.stop.borrow() => {
+                agent.note_ended_jobs(&thread).await.map(usize::from)
+            }
+            other => other,
+        };
+        match next {
             Ok(n) if n > 0 => {
                 active.stop.send_replace(false);
             }

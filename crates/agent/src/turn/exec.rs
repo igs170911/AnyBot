@@ -232,6 +232,12 @@ impl Turn<'_> {
         Ok(said)
     }
 
+    /// Whether a background command ended on its own and was not told yet.
+    pub(super) async fn job_ended_waits(&self) -> Result<bool> {
+        let n = self.agent.job_notice(self.thread.id).await?;
+        Ok(n.is_some_and(|n| !n.ended.is_empty()))
+    }
+
     /// Whether a 「立刻插話」 message waits to be read.
     pub(super) async fn interjection_waits(&self) -> Result<bool> {
         let events = self.agent.db().thread_interjections(self.thread.id).await?;

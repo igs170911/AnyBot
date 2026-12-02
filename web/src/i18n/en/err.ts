@@ -234,4 +234,6 @@ export const err: Messages["err"] = {
   stuck_no_analysis:
     "Stuck, and the model could not be asked to sum it up ({why})",
   note_handoff_limit: "Too many hand-offs; stopping here",
+  job_ended_wake:
+    "Background command #{id} ended (exit {exit}); the Bot is looking at it",
 };

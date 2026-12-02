@@ -12,6 +12,7 @@
 //!   and read back with `read_result` (see `read_stored`).
 
 mod activity;
+mod announce;
 mod edit;
 mod env;
 mod inbox;

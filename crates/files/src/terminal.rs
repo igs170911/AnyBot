@@ -97,6 +97,7 @@ fn list(files: &Files, ctx: &ToolContext) -> ToolOutput {
 }
 
 async fn stop(files: &Files, ctx: &ToolContext, job: &Arc<Job>) -> ToolOutput {
+    job.mark_stopped("bot");
     job.kill();
     // the group is gone within 2 seconds (FR-files-4)
     job.wait_end(Duration::from_secs(2)).await;

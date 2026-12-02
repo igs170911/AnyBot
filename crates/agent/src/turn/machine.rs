@@ -151,12 +151,13 @@ impl Turn<'_> {
             self.messages.push(Message::text(Role::User, said));
             return Ok(Phase::Prepare);
         }
-        // a message the user sent meanwhile is answered in this turn (#292)
+        // a message the user sent meanwhile, or a background command that
+        // ended, is answered in this turn (#292)
         if self
             .active
             .in_loop
             .load(std::sync::atomic::Ordering::Relaxed)
-            && self.interjection_waits().await?
+            && (self.interjection_waits().await? || self.job_ended_waits().await?)
         {
             self.cut.0 = false;
             self.record_step().await?;
@@ -177,6 +178,12 @@ impl Turn<'_> {
         if let Some(said) = self.tracker.nudge() {
             self.emit("loop.hint", json!({ "text": said })).await?;
             results.push(Part::Text(said.to_owned()));
+        }
+        // background commands that ended meanwhile (#292)
+        if let Some(n) = self.agent.job_notice(self.thread.id).await? {
+            let body = json!({ "text": n.text, "jobs": n.seqs });
+            self.emit("loop.hint", body).await?;
+            results.push(Part::Text(n.text));
         }
         if !results.is_empty() {
             self.messages.push(Message {

@@ -1,0 +1,198 @@
+//! Background commands in the conversation (#292): the notice the model gets
+//! after its next tool results when one ended, and waking an idle Bot for it.
+
+use std::collections::HashSet;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+use anybot_store::{Event, NewEvent, Thread};
+use serde_json::{Value, json};
+
+use crate::agent::Agent;
+use crate::error::Result;
+
+/// What the model is told about background commands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Notice {
+    pub text: String,
+    /// The `job.ended` events it tells about.
+    pub seqs: Vec<u64>,
+    /// Ended on their own (not stopped by the user): worth waking the Bot.
+    pub ended: Vec<(u64, i64)>,
+}
+
+fn body(e: &Event) -> Value {
+    serde_json::from_str(&e.data.body).unwrap_or(Value::Null)
+}
+
+fn command(b: &Value) -> (u64, String) {
+    let id = b.get("id").and_then(Value::as_u64).unwrap_or(0);
+    let cmd = b.get("command").and_then(Value::as_str).unwrap_or("");
+    (id, cmd.to_owned())
+}
+
+/// The background commands started since `born_ms` (this run of AnyBot)
+/// that have not ended, as `(id, command)`; with `before`, the ones started
+/// before it instead (they ended with the server that ran them).
+pub(crate) fn unended(events: &[Event], born_ms: i64, before: bool) -> Vec<(u64, String)> {
+    let ended: HashSet<u64> = events
+        .iter()
+        .filter(|e| e.data.kind == "job.ended")
+        .filter_map(|e| body(e).get("started_seq")?.as_u64())
+        .collect();
+    events
+        .iter()
+        .filter(|e| e.data.kind == "job.started" && !ended.contains(&e.seq))
+        .filter(|e| (e.at_ms < born_ms) == before)
+        .map(|e| command(&body(e)))
+        .collect()
+}
+
+/// The notice for the `job.ended` events not told yet (`events` holds the
+/// thread's `job.*` and `loop.hint` events, oldest first).
+pub(crate) fn notice(events: &[Event], born_ms: i64) -> Option<Notice> {
+    let told: HashSet<u64> = events
+        .iter()
+        .filter(|e| e.data.kind == "loop.hint")
+        .filter_map(|e| body(e).get("jobs").cloned())
+        .filter_map(|v| serde_json::from_value::<Vec<u64>>(v).ok())
+        .flatten()
+        .collect();
+    let mut lines = Vec::new();
+    let mut seqs = Vec::new();
+    let mut ended = Vec::new();
+    for e in events.iter().filter(|e| e.data.kind == "job.ended") {
+        let b = body(e);
+        let by = b.get("by").and_then(Value::as_str);
+        if told.contains(&e.seq) || by == Some("bot") {
+            continue;
+        }
+        let (id, cmd) = command(&b);
+        let code = b.get("exit").and_then(Value::as_i64).unwrap_or(-1);
+        let secs = b.get("secs").and_then(Value::as_u64).unwrap_or(0);
+        lines.push(match by {
+            Some(_) => crate::words::job_stopped_by_user(id, &cmd),
+            None => {
+                ended.push((id, code));
+                crate::words::job_ended(id, code, secs, &cmd)
+            }
+        });
+        seqs.push(e.seq);
+    }
+    if seqs.is_empty() {
+        return None;
+    }
+    let running = unended(events, born_ms, false);
+    if !running.is_empty() {
+        lines.push(crate::words::jobs_running(&running));
+    }
+    Some(Notice {
+        text: lines.join("\n"),
+        seqs,
+        ended,
+    })
+}
+
+impl Agent {
+    /// The thread's `job.*` and `loop.hint` events, oldest first.
+    pub(crate) async fn job_events(&self, thread_id: i64) -> Result<Vec<Event>> {
+        let mut all = Vec::new();
+        for kind in ["job.started", "job.ended", "loop.hint"] {
+            let got = self
+                .db()
+                .thread_events_of_kind(thread_id, kind, 0, u64::MAX)
+                .await?;
+            all.extend(got);
+        }
+        all.sort_by_key(|e| e.seq);
+        Ok(all)
+    }
+
+    /// The notice about background commands that ended and were not told yet.
+    pub(crate) async fn job_notice(&self, thread_id: i64) -> Result<Option<Notice>> {
+        let events = self.job_events(thread_id).await?;
+        Ok(notice(&events, self.inner.born_ms))
+    }
+
+    /// Between turns: when a background command ended on its own, tell the
+    /// Bot and the chat. Returns whether a turn should run for it. The caller
+    /// holds the thread's lock.
+    pub(crate) async fn note_ended_jobs(&self, thread: &Thread) -> Result<bool> {
+        let Some(n) = self.job_notice(thread.id).await? else {
+            return Ok(false);
+        };
+        if n.ended.is_empty() {
+            return Ok(false);
+        }
+        let mut hint = NewEvent::new(
+            "loop.hint",
+            "bot",
+            json!({ "text": n.text, "jobs": n.seqs }).to_string(),
+        );
+        hint.bot_id = Some(thread.bot_id);
+        hint.thread_id = Some(thread.id);
+        self.db().append(hint).await?;
+        for (id, code) in n.ended {
+            let text = anybot_core::coded(
+                "job_ended_wake",
+                &[("id", &id.to_string()), ("exit", &code.to_string())],
+            );
+            let mut e = NewEvent::new("chat.notice", "bot", json!({ "text": text }).to_string());
+            e.bot_id = Some(thread.bot_id);
+            e.thread_id = Some(thread.id);
+            self.db().append(e).await?;
+        }
+        Ok(true)
+    }
+
+    /// Wake the thread's Bot if it is idle and a background command of it
+    /// ended on its own; a running turn hears of it after its next tools.
+    async fn wake_for_jobs(&self, thread_id: i64) -> Result<()> {
+        let l = self.lock_of(thread_id);
+        let _g = l.lock().await;
+        if self.active(thread_id).is_some() {
+            return Ok(());
+        }
+        let Ok(thread) = self.thread(thread_id).await else {
+            return Ok(());
+        };
+        if self.note_ended_jobs(&thread).await? {
+            self.start(&thread).await;
+        }
+        Ok(())
+    }
+
+    /// Start, once, the task that watches for background commands ending.
+    pub(crate) fn watch_jobs(&self) {
+        if self.inner.watching.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let db = self.db().clone();
+        let weak = Arc::downgrade(&self.inner);
+        let mut rx = db.subscribe();
+        tokio::spawn(async move {
+            let mut last = db.tail_seq().await.unwrap_or(0);
+            loop {
+                if let Err(tokio::sync::broadcast::error::RecvError::Closed) = rx.recv().await {
+                    return;
+                }
+                let Some(inner) = weak.upgrade() else { return };
+                let agent = Agent { inner };
+                let Ok(events) = db.read_since(last, 1000).await else {
+                    continue;
+                };
+                for e in events {
+                    last = e.seq;
+                    if let (true, Some(t)) = (e.data.kind == "job.ended", e.data.thread_id)
+                        && let Err(err) = agent.wake_for_jobs(t).await
+                    {
+                        eprintln!("background notice failed: {err}");
+                    }
+                }
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests;

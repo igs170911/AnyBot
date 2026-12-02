@@ -56,12 +56,23 @@ pub(crate) struct Inner {
     pub(crate) slots: Mutex<HashMap<i64, BotSlots>>,
     pub(crate) titling: Mutex<HashSet<i64>>,
     locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+    /// When this agent was made: background commands started before it
+    /// ended with the server that ran them.
+    pub(crate) born_ms: i64,
+    /// Whether the task that watches background commands runs.
+    pub(crate) watching: std::sync::atomic::AtomicBool,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
 #[derive(Clone)]
 pub struct Agent {
     pub(crate) inner: Arc<Inner>,
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -104,6 +115,8 @@ impl Agent {
                 slots: Mutex::new(HashMap::new()),
                 titling: Mutex::new(HashSet::new()),
                 locks: Mutex::new(HashMap::new()),
+                born_ms: now_ms(),
+                watching: std::sync::atomic::AtomicBool::new(false),
             }),
         }
     }

@@ -8,6 +8,7 @@ mod error;
 mod gateway;
 mod group;
 mod interject;
+mod jobs;
 mod looping;
 mod manage;
 mod projection;

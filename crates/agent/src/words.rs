@@ -74,3 +74,49 @@ pub fn interjected(text: &str) -> String {
 }
 
 pub const GO_ON_AFTER_CUT: &str = "【提醒】你的回答因為長度上限被截斷了。從中斷的地方直接接著寫，不要重複已經寫過的，也不要加開場白。";
+
+fn took(secs: u64) -> String {
+    if secs < 60 {
+        format!("{secs} 秒")
+    } else {
+        format!("{} 分鐘", secs.div_ceil(60))
+    }
+}
+pub fn job_ended(id: u64, code: i64, secs: u64, command: &str) -> String {
+    format!(
+        "背景指令 #{id} 結束（exit {code}，花了 {}）：{command}",
+        took(secs)
+    )
+}
+pub fn job_stopped_by_user(id: u64, command: &str) -> String {
+    format!("背景指令 #{id} 是使用者停掉的，不要再開：{command}")
+}
+pub fn jobs_running(jobs: &[(u64, String)]) -> String {
+    let list: Vec<String> = jobs.iter().map(|(id, c)| format!("#{id} {c}")).collect();
+    format!(
+        "還在跑的背景指令：{}。重複的可以用 terminal 停掉。",
+        list.join("、")
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn durations_read_in_seconds_then_whole_minutes() {
+        assert!(job_ended(3, 0, 59, "x").contains("花了 59 秒"));
+        assert!(job_ended(3, 0, 61, "x").contains("花了 2 分鐘"));
+    }
+
+    #[test]
+    fn several_json_says_how_many_were_left_out() {
+        assert!(several_json(3).contains("3 段 JSON") && several_json(3).contains("其餘 2 段"));
+    }
+
+    #[test]
+    fn running_commands_are_listed_by_number() {
+        let t = jobs_running(&[(1, "a".into()), (4, "b c".into())]);
+        assert!(t.contains("#1 a、#4 b c"));
+    }
+}
