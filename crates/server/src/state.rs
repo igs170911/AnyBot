@@ -45,7 +45,8 @@ fn make_agent(
     ));
     let files = Files::new(vault.clone())
         .with_sandbox(jail.clone())
-        .with_hide(jail);
+        .with_hide(jail)
+        .with_permit_check(gate.permit_check());
     let tools = Toolbox::default()
         .with_gate(Arc::new(gate.clone()))
         .with_tools(files.tools());
@@ -218,3 +219,6 @@ impl AppState {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

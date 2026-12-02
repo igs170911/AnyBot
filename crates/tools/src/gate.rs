@@ -63,12 +63,13 @@ pub trait Gate: Send + Sync {
     }
 }
 
-/// The gate until #113 brings the real one: everything is allowed.
+/// The gate a [`Toolbox`](crate::Toolbox) has until it is given the real
+/// one: it refuses every call, so nothing runs without the permission gate.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct AllowAll;
+pub struct NoGate;
 
-impl Gate for AllowAll {
+impl Gate for NoGate {
     fn check<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, Verdict> {
-        Box::pin(async { Verdict::Allow(Permit::unchecked()) })
+        Box::pin(async { Verdict::Deny(crate::words::NO_GATE.to_owned()) })
     }
 }

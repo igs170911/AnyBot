@@ -219,7 +219,8 @@ const STEPS: usize = 1000;
 #[ignore = "slow in a debug build; run with --release"]
 async fn the_loop_costs_at_most_ten_milliseconds_a_step() {
     let probe = Probe::new("look", |_| ToolOutput::ok("好"));
-    let mut tb = anybot_tools::Toolbox::empty();
+    let mut tb =
+        anybot_tools::Toolbox::empty().with_gate(Arc::new(anybot_tools::test_support::AllowAll));
     tb.register(probe.clone());
     let gw = Arc::new(Quick(std::sync::atomic::AtomicUsize::new(0)));
     let (db, agent, _bot, thread) = crate::test_support::build("perf-loop", 1, gw, tb).await;

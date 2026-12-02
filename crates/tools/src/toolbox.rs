@@ -5,7 +5,7 @@ use std::sync::Arc;
 use anybot_store::{Db, ViewCtx};
 
 use crate::builtin::builtin_tools;
-use crate::{AllowAll, Gate, Tool};
+use crate::{Gate, NoGate, Tool};
 
 #[derive(Clone)]
 pub struct Toolbox {
@@ -21,7 +21,8 @@ impl std::fmt::Debug for Toolbox {
 }
 
 impl Default for Toolbox {
-    /// The built-in tools (`now`, `wait`) behind an open gate.
+    /// The built-in tools (`now`, `wait`) behind a gate that refuses
+    /// everything until [`Toolbox::with_gate`] puts the real one in front.
     fn default() -> Self {
         let mut b = Self::empty();
         for t in builtin_tools() {
@@ -32,11 +33,11 @@ impl Default for Toolbox {
 }
 
 impl Toolbox {
-    /// No tools, open gate.
+    /// No tools, and a gate that refuses everything.
     pub fn empty() -> Self {
         Self {
             tools: Vec::new(),
-            gate: Arc::new(AllowAll),
+            gate: Arc::new(NoGate),
         }
     }
 

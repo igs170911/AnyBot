@@ -5,6 +5,9 @@
 //!   [`resolve_path`] for its real form; for `shell` it is `command`; for
 //!   `terminal` it is `id` and `action`.
 //! * The sandbox (#115) plugs in with [`Files::with_sandbox`].
+//! * Every tool checks its permit before it runs (NFR-files-6): give the
+//!   gate's check with [`Files::with_permit_check`]; until then every call is
+//!   refused.
 //! * Output the model gets is cut at [`output::MAX_CHARS`]; the whole is kept
 //!   and read back with `read_result` (see [`read_stored`]).
 
@@ -36,7 +39,7 @@ use std::sync::Arc;
 use anybot_store::{Db, Vault};
 use serde_json::{Value, json};
 
-use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, PermitCheck, RefuseAll, Tool, ToolContext, ToolOutput};
 
 pub use anybot_tools::{Hide, NoSandbox, Sandbox, SandboxCall};
 pub use inbox::save_to_inbox;
@@ -50,6 +53,7 @@ pub struct Files {
     jobs: Arc<jobs::Jobs>,
     sandbox: Arc<dyn Sandbox>,
     hide: Option<Arc<dyn Hide>>,
+    check: Arc<dyn PermitCheck>,
 }
 
 impl std::fmt::Debug for Files {
@@ -75,6 +79,7 @@ impl Files {
             jobs: Arc::default(),
             sandbox: Arc::new(NoSandbox),
             hide: None,
+            check: Arc::new(RefuseAll),
         }
     }
 
@@ -92,8 +97,20 @@ impl Files {
         self
     }
 
-    /// The tools of this module (`read_result` is built in).
+    /// Check every permit with `check` (the gate's) before a tool runs.
+    #[must_use]
+    pub fn with_permit_check(mut self, check: Arc<dyn PermitCheck>) -> Self {
+        self.check = check;
+        self
+    }
+
+    /// The tools of this module (`read_result` is built in), each behind
+    /// the permit check.
     pub fn tools(&self) -> Vec<Arc<dyn Tool>> {
+        anybot_tools::guarded(self.unguarded_tools(), &self.check)
+    }
+
+    fn unguarded_tools(&self) -> Vec<Arc<dyn Tool>> {
         let mut tools: Vec<Arc<dyn Tool>> = vec![
             Arc::new(read_result::ReadResult),
             Arc::new(activity::ActivitySearch),

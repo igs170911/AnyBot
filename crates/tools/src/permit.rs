@@ -1,5 +1,14 @@
-//! The permit (NFR-gate-1) as a tool is run with it. The gate signs and
-//! checks it (`anybot-gate`); here it is only what travels in a [`ToolContext`](crate::ToolContext).
+//! The permit (NFR-gate-1) as a tool is run with it, and the check every tool
+//! that acts makes before it runs (NFR-files-6, NFR-sys-15). The gate signs
+//! permits and implements [`PermitCheck`] (`anybot-gate`); a tool crate puts
+//! its tools behind [`guarded`], so a permit the gate did not sign for this
+//! very call (another tool, other arguments, too old, made up) is refused.
+
+use std::sync::Arc;
+
+use serde_json::Value;
+
+use crate::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 /// A permit to run one call.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -8,7 +17,8 @@ pub struct Permit {
 }
 
 impl Permit {
-    /// A permit holding `token`, signed by the gate that gives it out.
+    /// A permit holding `token`, as the gate that signed it hands it out. A
+    /// token nobody signed never passes a [`PermitCheck`].
     pub fn signed(token: String) -> Self {
         Self { token }
     }
@@ -18,11 +28,74 @@ impl Permit {
         &self.token
     }
 
-    /// A permit nobody signed: what the open gate (no rules at all, tests)
-    /// hands out. It never verifies.
+    /// A permit nobody signed, for tests that run a tool without a gate.
+    #[cfg(any(test, feature = "test-support"))]
     pub fn unchecked() -> Self {
         Self {
             token: String::new(),
         }
     }
+}
+
+/// Checks that a permit was signed for exactly this call.
+pub trait PermitCheck: Send + Sync {
+    /// `Ok` when `ctx.permit` was given by the gate for running `tool` with
+    /// `args` for `ctx.bot_id`'s call `ctx.call_id`, and has not run out;
+    /// otherwise why not (for the model).
+    fn verify(&self, tool: &str, args: &Value, ctx: &ToolContext) -> Result<(), String>;
+}
+
+/// Refuses every permit: what a tool crate checks with until it is given the
+/// gate's checker, so a tool never runs unchecked by mistake.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct RefuseAll;
+
+impl PermitCheck for RefuseAll {
+    fn verify(&self, _tool: &str, _args: &Value, _ctx: &ToolContext) -> Result<(), String> {
+        Err(crate::words::NO_CHECKER.to_owned())
+    }
+}
+
+/// `tool`, checking the permit with `check` before every run.
+struct Guarded {
+    tool: Arc<dyn Tool>,
+    check: Arc<dyn PermitCheck>,
+}
+
+impl Tool for Guarded {
+    fn name(&self) -> &str {
+        self.tool.name()
+    }
+    fn description(&self) -> &str {
+        self.tool.description()
+    }
+    fn schema(&self) -> Value {
+        self.tool.schema()
+    }
+    fn category(&self) -> Option<&str> {
+        self.tool.category()
+    }
+    fn kind(&self) -> Option<&'static str> {
+        self.tool.kind()
+    }
+    fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        if let Err(why) = self.check.verify(self.tool.name(), &args, &ctx) {
+            let text = crate::words::refused_permit(&why);
+            return Box::pin(async move { ToolOutput::error(text) });
+        }
+        self.tool.run(args, ctx)
+    }
+}
+
+/// Every tool of `tools` behind the permit check `check`.
+pub fn guarded(tools: Vec<Arc<dyn Tool>>, check: &Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>> {
+    tools
+        .into_iter()
+        .map(|tool| {
+            Arc::new(Guarded {
+                tool,
+                check: check.clone(),
+            }) as Arc<dyn Tool>
+        })
+        .collect()
 }

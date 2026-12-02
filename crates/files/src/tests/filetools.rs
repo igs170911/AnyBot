@@ -299,3 +299,36 @@ async fn long_output_keeps_head_and_tail_and_the_whole_is_readable() {
     assert!(more.text.contains("line"));
     assert!(!more.text.starts_with(&back.text[..50]));
 }
+
+#[tokio::test]
+async fn no_tool_acts_without_a_permit_that_checks() {
+    let r = rig("no-permit").await;
+    r.write("a.txt", "keep");
+    let shut = crate::Files::new(r.vault.clone());
+    let refused = |name: &str| shut.tools().into_iter().find(|t| t.name() == name).unwrap();
+    let edit = json!({ "path": "a.txt", "old_text": "keep", "new_text": "gone" });
+    let o = refused("edit_file").run(edit, r.ctx()).await;
+    assert!(o.is_error && o.text.contains("憑證"), "{}", o.text);
+    assert_eq!(std::fs::read_to_string(r.path("a.txt")).unwrap(), "keep");
+    let sh = json!({ "command": "touch made.txt" });
+    assert!(refused("shell").run(sh, r.ctx()).await.is_error);
+    assert!(!r.path("made.txt").exists());
+    let names: Vec<String> = shut.tools().iter().map(|t| t.name().to_owned()).collect();
+    for n in [
+        "read_file",
+        "send_file",
+        "terminal",
+        "vault_list",
+        "read_result",
+    ] {
+        assert!(names.contains(&n.to_owned()), "{n}");
+        assert!(
+            refused(n)
+                .run(json!({}), r.ctx())
+                .await
+                .text
+                .contains("憑證"),
+            "{n}"
+        );
+    }
+}

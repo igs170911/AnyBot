@@ -72,21 +72,68 @@ async fn a_tool_the_gate_hides_is_not_offered() {
     assert_eq!(names(&b, &s).await, ["free"]);
 }
 
-#[tokio::test]
-async fn the_default_gate_allows_everything() {
+fn call_of(tool: &str) -> GateCall {
     let (_tx, stop) = tokio::sync::watch::channel(false);
-    let call = GateCall {
+    GateCall {
         bot_id: 1,
         thread_id: 1,
         turn_id: 1,
         step: 1,
         call_id: "c".into(),
-        tool: "x".into(),
+        tool: tool.into(),
         category: None,
         args: json!({}),
         stop,
+    }
+}
+
+#[tokio::test]
+async fn the_default_gate_refuses_everything() {
+    let b = Toolbox::default();
+    assert!(matches!(
+        b.gate().check(&call_of("now")).await,
+        Verdict::Deny(_)
+    ));
+    assert!(matches!(
+        Toolbox::empty().gate().check(&call_of("shell")).await,
+        Verdict::Deny(_)
+    ));
+}
+
+/// Says whether the permit is the one it was told to accept.
+struct OnlyToken(&'static str);
+
+impl PermitCheck for OnlyToken {
+    fn verify(&self, _tool: &str, _args: &Value, ctx: &ToolContext) -> Result<(), String> {
+        (ctx.permit.token() == self.0)
+            .then_some(())
+            .ok_or_else(|| "偽造".into())
+    }
+}
+
+#[tokio::test]
+async fn a_guarded_tool_runs_only_with_a_permit_that_checks() {
+    let s = setup("tools-guarded", 1).await;
+    let (_tx, stop) = tokio::sync::watch::channel(false);
+    let ctx = |token: &str| ToolContext {
+        db: s.db.clone(),
+        bot_id: s.bot,
+        thread_id: s.thread,
+        turn_id: 1,
+        step: 1,
+        call_id: "c".into(),
+        stop: stop.clone(),
+        permit: Permit::signed(token.into()),
     };
-    assert!(matches!(AllowAll.check(&call).await, Verdict::Allow(_)));
+    let check: Arc<dyn PermitCheck> = Arc::new(OnlyToken("good"));
+    let tools = guarded(vec![Arc::new(Fixed("act", None))], &check);
+    let ok = tools[0].run(json!({}), ctx("good")).await;
+    assert_eq!(ok.text, "好");
+    let bad = tools[0].run(json!({}), ctx("forged")).await;
+    assert!(bad.is_error && bad.text.contains("偽造") && !bad.text.contains("好"));
+    let none: Arc<dyn PermitCheck> = Arc::new(RefuseAll);
+    let shut = guarded(vec![Arc::new(Fixed("act", None))], &none);
+    assert!(shut[0].run(json!({}), ctx("good")).await.is_error);
 }
 
 #[tokio::test]

@@ -42,7 +42,8 @@ pub async fn rig_with(name: &str, sandbox: Option<Arc<dyn Sandbox>>) -> Rig {
     .await
     .unwrap();
     let vault = Vault::new(Arc::new(FileSource::new(&data)));
-    let mut files = Files::new(vault.clone());
+    let mut files = Files::new(vault.clone())
+        .with_permit_check(Arc::new(anybot_tools::test_support::AcceptAll));
     if let Some(sb) = sandbox {
         files = files.with_sandbox(sb);
     }

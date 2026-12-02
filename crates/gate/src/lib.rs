@@ -123,6 +123,12 @@ impl PermissionGate {
         &self.inner.permits
     }
 
+    /// What the tools check their permit with (NFR-gate-1): only permits this
+    /// gate signed pass.
+    pub fn permit_check(&self) -> Arc<dyn anybot_tools::PermitCheck> {
+        Arc::new(self.inner.permits.clone())
+    }
+
     /// What `~` means.
     pub fn home(&self) -> &Path {
         &self.inner.home
