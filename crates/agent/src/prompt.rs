@@ -76,8 +76,13 @@ fn push_parts(out: &mut Vec<Message>, role: Role, parts: Vec<Part>) {
 
 /// A user message: its words (if any), then what its files become.
 fn user_parts(e: &Event, files: &Files) -> Vec<Part> {
-    let mut parts: Vec<Part> = text_of(e).into_iter().map(Part::Text).collect();
     let body: Value = serde_json::from_str(&e.data.body).unwrap_or(Value::Null);
+    // a message sent while the Bot worked says so (#292)
+    let wrap = |t: String| match body.get("interjected").and_then(Value::as_bool) {
+        Some(true) => crate::words::interjected(&t),
+        _ => t,
+    };
+    let mut parts: Vec<Part> = text_of(e).map(wrap).into_iter().map(Part::Text).collect();
     for a in attachments_of(&body) {
         parts.extend(attach::parts_for(&a, files));
     }

@@ -14,6 +14,8 @@ mod host;
 #[cfg(test)]
 mod host_tests;
 #[cfg(test)]
+mod interject_tests;
+#[cfg(test)]
 mod loop_tests;
 mod machine;
 #[cfg(test)]

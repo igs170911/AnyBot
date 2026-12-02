@@ -127,7 +127,20 @@ impl Turn<'_> {
                 };
                 Phase::End(End::Failed(e.kind.name().to_owned(), message))
             }
-            ModelEnd::Finished if self.step_calls.is_empty() => Phase::End(End::Done),
+            ModelEnd::Finished if self.step_calls.is_empty() => {
+                // a message the user sent meanwhile is answered in this turn (#292)
+                if self
+                    .active
+                    .in_loop
+                    .load(std::sync::atomic::Ordering::Relaxed)
+                    && self.interjection_waits().await?
+                {
+                    self.record_step().await?;
+                    Phase::Review(Vec::new())
+                } else {
+                    Phase::End(End::Done)
+                }
+            }
             ModelEnd::Finished => {
                 self.record_step().await?;
                 Phase::Tools(self.step_calls.clone())

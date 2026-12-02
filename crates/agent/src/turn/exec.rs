@@ -221,14 +221,20 @@ impl Turn<'_> {
             let promoted = json!({ "queue_seq": q.seq });
             db.append(thread_event(self.thread, "interject.promoted", promoted))
                 .await?;
-            let mut body = json!({ "text": q.text, "from_queue": q.seq });
+            let mut body = json!({ "text": q.text, "from_queue": q.seq, "interjected": true });
             if !q.attachments.is_empty() {
                 body["attachments"] = json!(q.attachments);
             }
             let e: NewEvent = thread_event(self.thread, "chat.user", body);
             db.append(e).await?;
-            said.push(q.text);
+            said.push(crate::words::interjected(&q.text));
         }
         Ok(said)
+    }
+
+    /// Whether a 「立刻插話」 message waits to be read.
+    pub(super) async fn interjection_waits(&self) -> Result<bool> {
+        let events = self.agent.db().thread_interjections(self.thread.id).await?;
+        Ok(queue_of(&events).iter().any(|q| q.now))
     }
 }
