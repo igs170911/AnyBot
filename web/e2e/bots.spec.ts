@@ -16,8 +16,12 @@ test("create_bot_from_template", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await newBot(page, "研究助理", "小研");
   await expect(page.getByLabel("指示")).not.toBeEmpty();
-  await expect(page.getByRole("switch", { name: "瀏覽器" })).toBeChecked();
-  await expect(page.getByRole("switch", { name: "螢幕" })).not.toBeChecked();
+  await expect(
+    page.getByRole("switch", { name: "瀏覽器", exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("switch", { name: "螢幕", exact: true }),
+  ).not.toBeChecked();
   await page.screenshot({ path: `${SCREENS}/bot-page.png`, fullPage: true });
 
   // a second Bot with the same name (any case) is refused
