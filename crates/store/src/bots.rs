@@ -233,7 +233,7 @@ impl Db {
                 "name": b.name,
                 "fields": changed_fields(&old, &b),
                 "before": field_values(&old),
-                "after": field_values(&Bot { name: b.name.clone(), description: b.description.clone(), instructions: b.instructions.clone(), face: b.face.clone(), pinned: b.pinned, group_id: b.group_id, sort: b.sort.unwrap_or(old.sort), ..old.clone() }),
+                "after": field_values(&Bot { name: b.name.clone(), description: b.description.clone(), instructions: b.instructions.clone(), face: b.face.clone(), pinned: b.pinned, group_id: b.group_id, sort: b.sort.unwrap_or(old.sort), ..old }),
             });
             log(conn, &notify, "bot.changed", id, body)?;
             load(conn, id)

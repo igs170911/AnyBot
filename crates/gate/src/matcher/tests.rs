@@ -81,7 +81,7 @@ fn block_beats_ask_beats_allow_whatever_the_order() {
         assert_eq!(outcome(&rules, "read_file", args.clone()), Outcome::Block);
     }
     assert_eq!(
-        outcome(&[a.clone(), c.clone()], "read_file", args.clone()),
+        outcome(&[a.clone(), c], "read_file", args.clone()),
         Outcome::Ask
     );
     assert_eq!(outcome(&[a], "read_file", args.clone()), Outcome::Allow);
@@ -96,7 +96,7 @@ fn rules_that_are_off_or_for_another_machine_do_not_match() {
     other.machine = "m2".into();
     let args = serde_json::json!({ "path": "/x/y" });
     assert_eq!(
-        outcome(&[off, other.clone()], "read_file", args.clone()),
+        outcome(&[off, other.clone()], "read_file", args),
         Outcome::Ask
     );
     let on_m2 = serde_json::json!({ "path": "/x/y", "machine": "m2" });
