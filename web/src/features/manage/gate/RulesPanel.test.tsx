@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { t } from "../../../i18n";
+import { getLang, t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import type { GateRule } from "../../../lib/gateApi";
 import { resetToasts } from "../../../ui/toastStore";
@@ -40,7 +40,13 @@ describe("RulesPanel", () => {
     const api = fakeApi({ "GET /gate/rules": rules(RULE) });
     const { unmount } = render(<RulesPanel bot={1} />);
     expect(await screen.findByText("git push*")).toBeTruthy();
-    expect(screen.getByText(/careful/)).toBeTruthy();
+    const meta = screen.getByText(/careful/).textContent ?? "";
+    expect(meta).toContain(t("gate.rules.hits", { n: 2 }));
+    expect(meta).toContain(
+      t("gate.rules.lastHit", {
+        time: new Date(RULE.last_hit_ms ?? 0).toLocaleString(getLang()),
+      }),
+    );
     expect(api.called("GET /gate/rules")[0].url.searchParams.get("bot")).toBe(
       "1",
     );
@@ -260,13 +266,13 @@ describe("TryBox", () => {
     });
   });
 
+  // NFR-gate-5
   it("each_reason_is_worded_and_a_failure_shows_an_error", async () => {
     const api = fakeApi({
       "GET /gate/rules": rules(),
       "POST /gate/try": tried({
         why: "allow_all",
         rule: null,
-  // NFR-gate-5
         outcome: "allow",
       }),
     });

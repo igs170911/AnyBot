@@ -259,3 +259,20 @@ async fn continuing_at_the_limit_lets_the_agent_go_on() {
     assert_eq!(look.count(), 4);
     assert_eq!(l.ended().await["reason"], "done");
 }
+
+// FR-loop-19
+#[tokio::test]
+async fn an_agent_repeating_the_same_call_is_stuck() {
+    let look = Probe::ok("look");
+    let asks: Vec<Ask> = (0..6)
+        .map(|_| Ask::Tool("look", json!({ "n": 1 })))
+        .collect();
+    let l = lp("host-stuck", vec![look.clone()], None, agent_does(asks)).await;
+    l.say("c1", "go").await;
+    l.wait("loop.paused", 1).await;
+    assert_eq!(l.bodies("loop.paused").await[0]["kind"], "stuck");
+    assert_eq!(look.count(), 3, "the third same call is the last");
+    assert!(l.agent.decide(l.thread, Decision::Stop));
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "stopped");
+}

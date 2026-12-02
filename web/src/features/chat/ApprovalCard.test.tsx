@@ -54,6 +54,20 @@ describe("ApprovalCard", () => {
     expect(always()).not.toBeNull();
   });
 
+  // FR-files-17
+  it("an_opaque_shell_says_the_commands_inside_are_not_checked_one_by_one", () => {
+    render(
+      <ApprovalCard
+        card={card({ why: "unreadable", unreadable: "shell", shown: "bash" })}
+        turnId={1}
+        botName="Bot"
+      />,
+    );
+    expect(
+      screen.getByText(t("gate.unreadable.shell"), { exact: false }),
+    ).not.toBeNull();
+  });
+
   it("hides allow-always when the gate says a rule could not help (#294)", () => {
     render(
       <ApprovalCard
