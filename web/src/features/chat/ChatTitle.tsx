@@ -9,9 +9,12 @@ const RENAMES = new Set(["thread.titled", "thread.renamed"]);
 export function ChatTitle({
   threadId,
   menu,
+  switcher,
 }: {
   threadId?: number;
   menu?: ReactNode;
+  /** Draws the title itself (as a button that switches conversations). */
+  switcher?: (title: string) => ReactNode;
 }) {
   const [title, setTitle] = useState("");
   useEffect(() => {
@@ -29,7 +32,11 @@ export function ChatTitle({
   }, [threadId]);
   return (
     <>
-      <span className="title">{title || "新對話"}</span>
+      {switcher ? (
+        switcher(title || "新對話")
+      ) : (
+        <span className="title">{title || "新對話"}</span>
+      )}
       <span className="grow" />
       {menu}
     </>

@@ -1,4 +1,4 @@
-import { ArchiveRestore, MoreHorizontal } from "lucide-react";
+import { ArchiveRestore, MessageSquare, MoreHorizontal } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { ChatThread } from "../../lib/api";
 import { usePlacement } from "../../ui/usePlacement";
@@ -88,6 +88,8 @@ export function ThreadPop(props: {
 export function ThreadItem(props: {
   t: ChatThread;
   current: boolean;
+  /** The row the arrow keys are on. */
+  kb?: boolean;
   archived: boolean;
   actions: ThreadActions;
   href: string;
@@ -103,7 +105,10 @@ export function ThreadItem(props: {
     if (draft.trim() !== (t.title_custom ?? "")) actions.rename(t, draft);
   };
   return (
-    <li ref={row} className={`thread-row${current ? " current" : ""}`}>
+    <li
+      ref={row}
+      className={`thread-row${current ? " current" : ""}${props.kb ? " kb" : ""}`}
+    >
       {editing ? (
         <input
           className="thread-edit"
@@ -124,6 +129,7 @@ export function ThreadItem(props: {
           onClick={props.go}
           aria-current={current ? "page" : undefined}
         >
+          <MessageSquare size={15} className="thread-ico" aria-hidden="true" />
           <span className="thread-title">{titleOf(t)}</span>
         </a>
       )}

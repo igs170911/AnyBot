@@ -7,8 +7,8 @@ import { OfflineScreen } from "./features/pwa/OfflineScreen";
 import { SetupPage } from "./features/setup/SetupPage";
 import { Shell } from "./features/shell/Shell";
 import { Search } from "./features/threads/Search";
-import { ThreadList } from "./features/threads/ThreadList";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
+import { ThreadSwitcher } from "./features/threads/ThreadSwitcher";
 import { type AuthState, api } from "./lib/api";
 import { go } from "./lib/router";
 
@@ -75,9 +75,6 @@ export function App() {
       onLoggedOut={refresh}
       rail={{
         search: ({ bots, close }) => <Search bots={bots} close={close} />,
-        threads: ({ bot, thread, close }) => (
-          <ThreadList bot={bot} current={thread} close={close} />
-        ),
       }}
       chat={(bot, thread, seq) => (
         <ChatView
@@ -87,9 +84,12 @@ export function App() {
           seq={seq}
         />
       )}
-      title={(_bot, thread) => (
+      title={(bot, thread) => (
         <ChatTitle
           threadId={thread}
+          switcher={(title) => (
+            <ThreadSwitcher bot={bot} threadId={thread} title={title} />
+          )}
           menu={thread === undefined ? null : <ThreadMenu threadId={thread} />}
         />
       )}

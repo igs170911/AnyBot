@@ -132,7 +132,15 @@
   /* the last row ends 24px above the bottom bar, and the list fades out
      into it instead of being cut off */
   padding: 0 12px 24px;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
+
+/* a soft fade over the last 24px of the list (a mask would clip the menus that hang from its rows) */
+.rail > .rail-fade {
+  flex: none;
+  height: 24px;
+  margin-top: -32px;
+  background: linear-gradient(to bottom, transparent, var(--raise));
+  pointer-events: none;
 }
 
 .rail > .install-card {
@@ -212,9 +220,35 @@
 }
 
 .bot-row-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
+}
+
+.bot-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.bot-dot.wait {
+  background: var(--amber);
+}
+
+.bot-dot.unread {
+  background: var(--blue);
+}
+
+.pinned-grid .bot-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.bot-row:hover .bot-dot {
+  visibility: hidden;
 }
 
 .bot-row-text .name,

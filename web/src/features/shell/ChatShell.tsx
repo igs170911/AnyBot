@@ -15,11 +15,6 @@ import { useAnswering } from "./useAnswering";
 
 export type RailSlots = {
   search: (ctx: { bots: Bot[]; close: () => void }) => ReactNode;
-  threads: (ctx: {
-    bot: Bot | undefined;
-    thread?: number;
-    close: () => void;
-  }) => ReactNode;
 };
 
 export function ChatShell(props: {
@@ -51,6 +46,11 @@ export function ChatShell(props: {
       .catch(() => {});
   }, []);
   useEffect(reload, [reload]);
+  // Opening a thread reads it: look again so the blue dot of its Bot goes away.
+  const thread = props.threadId;
+  useEffect(() => {
+    if (thread !== undefined) reload();
+  }, [thread, reload]);
   // Look again when a message lands (activity order) or a Bot or section changes.
   useEffect(
     () =>
@@ -98,11 +98,6 @@ export function ChatShell(props: {
         onLoggedOut={props.onLoggedOut}
         search={props.rail.search({
           bots: bots ?? [],
-          close: () => setOpen(false),
-        })}
-        threads={props.rail.threads({
-          bot,
-          thread: props.threadId,
           close: () => setOpen(false),
         })}
       />

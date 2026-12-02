@@ -100,7 +100,6 @@ function AddMenu({
 
 export function Rail(props: {
   search?: ReactNode;
-  threads?: ReactNode;
   view: string;
   bots: Bot[];
   answering: Answering;
@@ -150,7 +149,6 @@ export function Rail(props: {
               ))}
             </ul>
           )}
-          {props.threads}
           <BotGroups
             bots={bots}
             answering={answering}
@@ -174,6 +172,7 @@ export function Rail(props: {
             ))}
           </ul>
         </div>
+        <div className="rail-fade" aria-hidden="true" />
         <InstallCard install={install} />
         <div className="rail-foot">
           <YouMenu install={install} loggedOut={props.onLoggedOut} />

@@ -241,3 +241,15 @@ export async function makeBot(
   expect(m.ok()).toBeTruthy();
   return bot.id;
 }
+
+/** The conversation switcher the chat header's title opens (popover, or sheet on a phone). */
+export const switcher = (page: Page) =>
+  page.getByRole("dialog", { name: "切換對話" });
+
+/** Open the title switcher if it is not open yet. */
+export async function openSwitcher(page: Page) {
+  if ((await switcher(page).count()) === 0)
+    await page.locator(".top .ts-btn").click();
+  await expect(switcher(page)).toBeVisible();
+  return switcher(page);
+}

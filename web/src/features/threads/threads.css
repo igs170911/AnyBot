@@ -99,13 +99,6 @@
   min-height: 0;
 }
 
-.threads-head {
-  padding: 0 12px 4px;
-  color: var(--sub);
-  font-size: 12.5px;
-  font-weight: 400;
-}
-
 .thread-list {
   list-style: none;
 }
@@ -120,14 +113,22 @@
 }
 
 .thread-row:hover,
+.thread-row.kb,
 .thread-row.current {
-  background: var(--paper);
+  background: var(--raise);
+}
+
+.thread-ico {
+  flex: none;
 }
 
 .thread-row > a {
   flex: 1;
   min-width: 0;
-  padding: 7px 6px 7px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px 8px 12px;
   color: var(--sub);
   text-decoration: none;
   font-size: 13.5px;
@@ -139,6 +140,8 @@
 }
 
 .thread-title {
+  flex: 1;
+  min-width: 0;
   display: block;
   overflow: hidden;
   white-space: nowrap;
@@ -248,28 +251,6 @@
   font-size: 11.5px;
 }
 
-.thread-new,
-.thread-foot,
-.thread-more-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border-radius: 10px;
-  color: var(--sub);
-  font-size: 13.5px;
-}
-
-.thread-foot,
-.thread-more-btn {
-  font-size: 12.5px;
-}
-
-.thread-new:hover,
-.thread-foot:hover {
-  background: var(--paper);
-}
-
 .thread-menu {
   position: relative;
 }
@@ -279,4 +260,162 @@
   background: var(--paper);
   border-radius: 10px;
   padding: 8px 12px;
+}
+
+/* ---- the title switcher: 「Bot ／ 對話 ▾」 and what it opens ---- */
+
+.ts-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.ts-btn:hover,
+.ts-btn[aria-expanded="true"] {
+  background: var(--raise);
+}
+
+.ts-btn .title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ts-btn svg:last-child {
+  flex: none;
+  color: var(--sub);
+}
+
+.ts-bot {
+  flex: none;
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ts-slash {
+  flex: none;
+  color: var(--sub);
+}
+
+/* the popover is placed by usePlacement; on a phone the sheet takes its place */
+.ts-pop,
+.ts-sheet {
+  display: flex;
+  flex-direction: column;
+  z-index: 40;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 0.16);
+}
+
+.ts-pop {
+  width: 340px;
+  max-height: 480px;
+}
+
+.ts-sheet {
+  position: fixed;
+  inset: auto 8px 8px;
+  max-height: calc(100dvh - 96px);
+  padding: 12px 8px 8px;
+}
+
+.ts-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.ts-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.ts-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--sub);
+}
+
+.ts-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.ts-panel .threads {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+}
+
+.ts-list {
+  flex: 1;
+  min-height: 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ts-none {
+  padding: 8px 12px;
+}
+
+.ts-error {
+  padding: 0 12px;
+}
+
+.ts-sep {
+  height: 1px;
+  margin: 0 8px;
+  background: var(--line);
+}
+
+.ts-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.ts-item:hover {
+  background: var(--raise);
+}
+
+.ts-item svg {
+  color: var(--sub);
+}
+
+.ts-item kbd {
+  margin-left: auto;
+  color: var(--sub);
+  font: inherit;
+  font-size: 12px;
 }

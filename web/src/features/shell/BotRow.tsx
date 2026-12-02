@@ -6,6 +6,15 @@ import { BotMenu, type NewGroup } from "./BotMenu";
 import type { Answering } from "./useAnswering";
 import { usePopover } from "./usePopover";
 
+/** The yellow dot (waiting for you) or the blue one (unread) at the right of a Bot. */
+function BotDot({ bot, current }: { bot: Bot; current?: number }) {
+  if (bot.waiting)
+    return <span className="bot-dot wait" role="img" aria-label="等你回答" />;
+  if (bot.unread && bot.id !== current)
+    return <span className="bot-dot unread" role="img" aria-label="有新回覆" />;
+  return null;
+}
+
 type Shared = {
   /** Every Bot, to find a group chat's members. */
   bots: Bot[];
@@ -57,6 +66,7 @@ export function BotRow({
             <span className="sub last-line">{plainText(bot.last_line)}</span>
           ) : null}
         </span>
+        <BotDot bot={bot} current={current} />
       </a>
       <button
         type="button"
@@ -114,6 +124,7 @@ export function PinnedCell({
           mood={answering[bot.id]?.mood}
         />
         <span className="name">{bot.name}</span>
+        <BotDot bot={bot} current={current} />
       </a>
       <button
         type="button"

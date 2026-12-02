@@ -99,15 +99,24 @@ struct ListQuery {
 
 async fn list(
     State(state): State<AppState>,
+    Extension(device): Extension<Device>,
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Value>, ApiError> {
     let bots = state.db().list_bots(q.deleted).await.map_err(map_error)?;
+    let unread = state
+        .db()
+        .bots_with_unread(&device.id)
+        .await
+        .map_err(map_error)?;
     let activity = state.db().bot_activity().await.map_err(map_error)?;
     let members = state.db().all_group_members().await.map_err(map_error)?;
     let views = bots.iter().map(|b| {
         let mut v = view(b);
         if let Some((_, ids)) = members.iter().find(|(chat, _)| *chat == b.id) {
             v["members"] = json!(ids);
+        }
+        if unread.contains(&b.id) {
+            v["unread"] = json!(true);
         }
         if let Some(a) = activity.iter().find(|a| a.bot_id == b.id) {
             v["last_active_ms"] = json!(a.at_ms);

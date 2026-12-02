@@ -100,6 +100,10 @@ export type Bot = {
   /** Only in the list, when the Bot has any message. */
   last_active_ms?: number;
   last_line?: string;
+  /** Only in the list: a thread has a reply this device has not read. */
+  unread?: boolean;
+  /** Only in the list: a thread is waiting for your answer. */
+  waiting?: boolean;
 };
 export type BotModelRef = {
   provider_id: number;
