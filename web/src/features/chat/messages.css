@@ -42,13 +42,20 @@
 
 .msg-row:not(.user) {
   position: relative;
+  /* room around the words so the hover/busy tint has a margin; the negative margin keeps text aligned */
+  margin: 2px -14px;
+  padding: 6px 14px;
+}
+
+.msg-row:not(.user) .reply {
+  margin: 0;
 }
 
 /* beside the first line, over the right end of the answer; the words keep clear of it */
 .hov {
   position: absolute;
-  top: 4px;
-  right: 0;
+  top: 6px;
+  right: 14px;
   z-index: 2;
   display: flex;
   align-items: center;
