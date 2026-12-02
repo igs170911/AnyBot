@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "react";
 import { onServerEvent } from "./eventStream";
+import type { SettingChangedBody } from "./generated/events";
 
-/** What a `setting.changed` event says changed. */
-export type SettingChange = { key: string; scope: string; owner: string };
+/** What a `setting.changed` event says changed (its body, without the values). */
+export type SettingChange = Pick<SettingChangedBody, "key" | "owner"> & {
+  scope: string;
+};
 
 /** The change an event carries, or null if it is not a setting change. */
 export function changeOf(e: { kind: string; body: unknown }) {

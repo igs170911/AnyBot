@@ -24,7 +24,7 @@ pub struct ThreadSummary {
 }
 
 /// Where a forked thread comes from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 pub struct ForkInfo {
     /// The source thread.
     pub thread_id: i64,

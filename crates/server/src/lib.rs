@@ -29,6 +29,18 @@ pub use listen::{FALLBACK_PORTS, bind};
 pub use logs::Logs;
 pub use state::AppState;
 
+/// Folder of the generated TypeScript, from the repository root.
+pub const GENERATED_TS_DIR: &str = "web/src/lib/generated";
+
+/// The web's generated type files, `(file name, content)`: the event
+/// bodies from `anybot_core::EVENTS` and the chat API from `anybot_agent`.
+pub fn generated_ts() -> [(&'static str, String); 2] {
+    [
+        ("events.ts", anybot_core::events_ts()),
+        ("api.ts", anybot_agent::api_ts()),
+    ]
+}
+
 /// Build the router (usable in-process, without a real port).
 pub fn router(state: AppState) -> Router {
     Router::new()

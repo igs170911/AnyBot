@@ -45,6 +45,8 @@ flowchart TD
 | `app` | 執行檔：只負責參數、開資料夾、起伺服器 | `crates/app/src/main.rs` |
 | `web/` | 網頁：`lib/`（api、事件串流）、`ui/`（共用元件）、`features/<功能>/` | `web/src/lib/api.ts`、`eventStream.ts` |
 
+**網頁的型別從 Rust 產生**（不手寫第二份）：`make gen-types`（`crates/app/src/bin/gen_types.rs`）寫出 `web/src/lib/generated/events.ts`（每種事件的 body，從 `core` 的事件登記表）和 `api.ts`（聊天 API：`MessagesPage`、`ChatItem`…，從 `agent` 的 struct 用 `ts-rs` derive）；`web/src/lib/chatTypes.ts` 從這裡轉出。改了事件格式或這些 struct 沒重產，`crates/app/tests/generated_types.rs` 會失敗。伺服器用 `json!` 組的回應（Bot、Provider、設定…）還是手寫在 `web/src/lib/api/`。
+
 接線在 `crates/server/src/state.rs`：建出 `PermissionGate`、沙盒、`Files`，用 `Toolbox::with_sandbox(..).with_gate(..).with_tools(files.tools())` 組好交給 `Agent`；模型服務由 `server/src/gateway.rs` 的 `SavedServices` 實作 `agent` 的 `Gateway`。紀錄檔：`server/src/logs.rs` 在資料夾的 `logs/` 輪替寫檔（每個 `/api` 請求一行帶 request id，`logs/trace.rs` 另外讀事件表，每個回合步驟一行帶 thread／turn／step，只有代號和工具名），「資料放在哪」那張卡下載。
 
 ## 三、一個請求從網頁到模型再回來

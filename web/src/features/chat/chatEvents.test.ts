@@ -220,6 +220,7 @@ describe("group chat", () => {
   it("older_page_goes_in_front_without_repeats", () => {
     const user = (seq: number): ChatItem => ({
       kind: "user",
+      attachments: [],
       seq,
       at_ms: 0,
       text: `m${seq}`,

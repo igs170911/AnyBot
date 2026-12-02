@@ -6,10 +6,8 @@ import { closeSteps, resumeOf } from "./loopState";
 export type Body = Record<string, unknown>;
 
 /** The files an event body lists, if any. */
-export const filesOf = (b: Body): AttachmentInfo[] | undefined =>
-  Array.isArray(b.attachments)
-    ? (b.attachments as AttachmentInfo[])
-    : undefined;
+export const filesOf = (b: Body): AttachmentInfo[] =>
+  Array.isArray(b.attachments) ? (b.attachments as AttachmentInfo[]) : [];
 
 export const str = (v: unknown) => (typeof v === "string" ? v : "");
 export const num = (v: unknown) => (typeof v === "number" ? v : null);

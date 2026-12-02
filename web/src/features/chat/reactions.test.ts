@@ -17,6 +17,8 @@ const bot = (seq: number, over: Partial<BotItem> = {}): BotItem => ({
   output: null,
   error: null,
   notes: [],
+  steps: [],
+  resume: [],
   speaker: null,
   nth: null,
   total: null,

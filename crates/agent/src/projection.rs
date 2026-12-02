@@ -14,10 +14,12 @@ use bot::{apply, bot_item, react, regenerate};
 use anybot_store::Event;
 use serde::Serialize;
 use serde_json::Value;
+use ts_rs::TS;
 
 /// How a Bot reply stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
+#[ts(rename = "TurnStatus")]
 pub enum Status {
     /// Still being written.
     Running,
@@ -32,7 +34,7 @@ pub enum Status {
 }
 
 /// Why a turn failed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 pub struct TurnError {
     /// Error kind name, e.g. `quota_exceeded`.
     pub kind: Option<String>,
@@ -41,8 +43,9 @@ pub struct TurnError {
 }
 
 /// One entry of the conversation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(rename = "ChatItem")]
 pub enum Item {
     /// A message from the person.
     User {
@@ -53,9 +56,10 @@ pub enum Item {
         /// What was said.
         text: String,
         /// The sender's id for it, if any.
+        #[ts(optional = nullable)]
         client_id: Option<String>,
         /// Files sent with it: `{id, name, bytes, image, mime}` each.
-        #[serde(skip_serializing_if = "Vec::is_empty")]
+        #[ts(type = "AttachmentInfo[]")]
         attachments: Vec<Value>,
     },
     /// A reply of the Bot.
@@ -75,6 +79,7 @@ pub enum Item {
         /// Whether the text was cut short.
         interrupted: bool,
         /// Service used last.
+        #[ts(optional = nullable)]
         provider_id: Option<i64>,
         /// Model used last.
         model: Option<String>,
@@ -85,6 +90,7 @@ pub enum Item {
         /// Output tokens.
         output: Option<u64>,
         /// The error, when failed.
+        #[ts(as = "Option<TurnError>")]
         error: Option<Box<TurnError>>,
         /// Notes such as a model switch.
         notes: Vec<String>,
@@ -95,6 +101,7 @@ pub enum Item {
         /// How many answers the round planned when this one started.
         total: Option<u32>,
         /// Earlier answers this one replaced (regenerated), oldest first.
+        #[ts(type = "Array<Extract<ChatItem, { kind: \"bot\" }>>")]
         versions: Vec<Item>,
         /// Emoji the person put on this answer, in the order they were added.
         reactions: Vec<String>,
@@ -136,7 +143,8 @@ impl Item {
 }
 
 /// A message waiting for the running turn to end.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(rename = "QueuedMessage")]
 pub struct QueuedItem {
     /// Seq of the `interject.queued` event; names the item.
     pub seq: u64,
@@ -147,7 +155,7 @@ pub struct QueuedItem {
     /// Sent with "interject now" (it will stop the turn), not just queued.
     pub now: bool,
     /// Files sent with it.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(type = "AttachmentInfo[]")]
     pub attachments: Vec<Value>,
 }
 

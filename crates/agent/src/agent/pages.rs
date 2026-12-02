@@ -9,7 +9,7 @@ use crate::manage::ForkInfo;
 use crate::projection::{Item, QueuedItem, Status, project, queue_of};
 
 /// One page of a thread for the chat view.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 pub struct MessagesPage {
     /// Conversation items, oldest first.
     pub items: Vec<Item>,

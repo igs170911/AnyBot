@@ -18,6 +18,7 @@ mod runner;
 mod slots;
 mod title;
 mod turn;
+mod types_ts;
 mod words;
 
 #[cfg(test)]
@@ -34,3 +35,4 @@ pub use projection::{
 };
 pub use prompt::build_messages;
 pub use slots::ThreadState;
+pub use types_ts::api_ts;

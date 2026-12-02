@@ -31,12 +31,12 @@ pub(crate) fn body_name(kind: &str) -> String {
     out
 }
 
-fn field_line(f: &Field) -> String {
+fn field(f: &Field) -> String {
     let ty = ts_type(f.ty);
     match f.need {
-        Need::Always => format!("  {}: {ty};\n", f.name),
-        Need::Nullable => format!("  {}: {ty} | null;\n", f.name),
-        Need::Optional => format!("  {}?: {ty} | null;\n", f.name),
+        Need::Always => format!("{}: {ty}", f.name),
+        Need::Nullable => format!("{}: {ty} | null", f.name),
+        Need::Optional => format!("{}?: {ty} | null", f.name),
     }
 }
 
@@ -48,20 +48,15 @@ pub fn events_ts() -> String {
     );
     for d in EVENTS {
         let _ = writeln!(out, "/** `{}` (v{}): {} */", d.kind, d.version, d.doc);
-        if d.fields.is_empty() {
-            let _ = writeln!(
-                out,
-                "export type {} = Record<string, never>;\n",
-                body_name(d.kind)
-            );
-            continue;
-        }
-        let _ = writeln!(out, "export type {} = {{", body_name(d.kind));
-        for f in d.fields {
-            out.push_str(&field_line(f));
-        }
-        out.push_str("};\n\n");
+        let body = if d.fields.is_empty() {
+            "Record<string, never>".to_owned()
+        } else {
+            let fields: Vec<String> = d.fields.iter().map(field).collect();
+            format!("{{ {} }}", fields.join("; "))
+        };
+        let _ = writeln!(out, "export type {} = {body};", body_name(d.kind));
     }
+    out.push('\n');
     out.push_str("/** The body of each kind of event. */\nexport type EventBodies = {\n");
     for d in EVENTS {
         let _ = writeln!(out, "  \"{}\": {};", d.kind, body_name(d.kind));
