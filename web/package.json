@@ -21,6 +21,7 @@
     "react-markdown": "10.1.0",
     "rehype-katex": "7.0.1",
     "remark-gfm": "4.0.1",
+    "remark-github-blockquote-alert": "2.1.1",
     "remark-math": "6.0.0"
   },
   "devDependencies": {

@@ -85,3 +85,18 @@ fn regenerated_answer_not_in_history() {
     assert_eq!(texts(&m[1]), ["問"]);
     assert_eq!(texts(&m[2]), ["新答案"]);
 }
+
+#[test]
+fn a_reaction_is_never_part_of_the_prompt() {
+    let base = vec![
+        stored(1, "chat.user", json!({ "text": "你好" })),
+        stored(2, "text.done", json!({ "text": "嗨" })),
+    ];
+    let mut with = base.clone();
+    with.push(stored(
+        3,
+        "chat.reaction",
+        json!({ "target_seq": 2, "emoji": "👍", "on": true }),
+    ));
+    assert_eq!(build_messages("x", &base), build_messages("x", &with));
+}

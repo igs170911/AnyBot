@@ -301,3 +301,73 @@ async fn one_thread_can_be_read_by_id() {
         StatusCode::NOT_FOUND
     );
 }
+
+#[tokio::test]
+async fn reactions_are_events_shown_in_the_page_and_never_sent_to_the_model() {
+    let mut c = login("thr_react").await;
+    let b = bot(&mut c).await;
+    let id = c
+        .post(&format!("/api/bots/{b}/threads"), json!({}))
+        .await
+        .json["id"]
+        .as_i64()
+        .unwrap();
+    let mut started = NewEvent::new("turn.started", "bot", "{}");
+    started.thread_id = Some(id);
+    started.turn_id = Some(1);
+    let turn = c.db.append(started).await.unwrap();
+    let p = format!("/api/threads/{id}");
+    let r = c
+        .post(
+            &format!("{p}/reactions"),
+            json!({"seq": turn, "emoji": "👍", "on": true}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let page = c.get(&format!("{p}/messages")).await.json;
+    assert_eq!(page["items"][0]["reactions"], json!(["👍"]));
+    c.post(
+        &format!("{p}/reactions"),
+        json!({"seq": turn, "emoji": "👍", "on": false}),
+    )
+    .await;
+    let page = c.get(&format!("{p}/messages")).await.json;
+    assert_eq!(page["items"][0]["reactions"], json!([]));
+    let bad = c
+        .post(
+            &format!("{p}/reactions"),
+            json!({"seq": turn + 99, "emoji": "👍", "on": true}),
+        )
+        .await;
+    assert_eq!(bad.status, StatusCode::NOT_FOUND);
+    let empty = c
+        .post(
+            &format!("{p}/reactions"),
+            json!({"seq": turn, "emoji": " ", "on": true}),
+        )
+        .await;
+    assert_eq!(empty.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn page_tells_how_far_this_device_has_read() {
+    let mut c = login("thr_read_seq").await;
+    let b = bot(&mut c).await;
+    let id = c
+        .post(&format!("/api/bots/{b}/threads"), json!({}))
+        .await
+        .json["id"]
+        .as_i64()
+        .unwrap();
+    let p = format!("/api/threads/{id}");
+    let reply = said(&c, id, "text.done", "答").await;
+    let before = c.get(&format!("{p}/messages")).await.json["read_seq"]
+        .as_u64()
+        .unwrap();
+    assert!(before < reply);
+    c.post(&format!("{p}/read"), json!({"seq": reply})).await;
+    assert_eq!(
+        c.get(&format!("{p}/messages")).await.json["read_seq"],
+        reply
+    );
+}

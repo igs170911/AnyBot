@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
 
@@ -26,12 +26,18 @@ export function useLongPress(open: () => void) {
     window.clearTimeout(timer.current);
     from.current = null;
   };
+  // The finger started selecting words (the browser's own handles): not a menu press.
+  useEffect(() => {
+    document.addEventListener("selectionchange", cancel);
+    return () => document.removeEventListener("selectionchange", cancel);
+  });
   return {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType !== "touch") return;
       from.current = { x: e.clientX, y: e.clientY };
       timer.current = window.setTimeout(() => {
         from.current = null;
+        if (window.getSelection()?.toString()) return;
         open();
       }, LONG_PRESS_MS);
     },
@@ -47,10 +53,12 @@ export function useLongPress(open: () => void) {
 /** The ⋯ button of a message and the menu it opens. */
 export function MessageMenu(props: {
   items: MenuItem[];
+  /** The grey last line: which model wrote it, how long, how many tokens. */
+  info?: string;
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
-  const { items, open, setOpen } = props;
+  const { items, info, open, setOpen } = props;
   const box = useRef<HTMLSpanElement>(null);
   // A press anywhere else closes a menu that a long press opened.
   useEffect(() => {
@@ -89,6 +97,15 @@ export function MessageMenu(props: {
               {it.label}
             </button>
           ))}
+          {info ? (
+            <>
+              <span className="msg-sep" />
+              <span className="msg-info">
+                <Sparkles size={12} />
+                {info}
+              </span>
+            </>
+          ) : null}
         </span>
       ) : null}
     </span>

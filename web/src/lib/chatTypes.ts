@@ -27,6 +27,8 @@ export type ChatItem =
       text: string;
       status: TurnStatus;
       interrupted: boolean;
+      /** The service that answered (see Providers). */
+      provider_id?: number | null;
       model: string | null;
       duration_ms: number | null;
       input: number | null;
@@ -40,6 +42,8 @@ export type ChatItem =
       total: number | null;
       /** Earlier answers this one replaced (regenerated), oldest first. */
       versions: BotItem[];
+      /** Emoji the person put on this answer, in the order added. */
+      reactions: string[];
     }
   /** A line of the chat itself, e.g. the hand-off limit being reached. */
   | { kind: "notice"; seq: number; at_ms: number; text: string };
@@ -63,6 +67,8 @@ export type MessagesPage = {
   /** History copied from the thread this one was forked from. */
   inherited: ChatItem[];
   forked_from: { thread_id: number; title: string; seq: number } | null;
+  /** How far this device had read this thread before it was opened. */
+  read_seq: number;
 };
 export type ThreadState = "idle" | "running" | "queued" | "waiting";
 export type ChatThread = {

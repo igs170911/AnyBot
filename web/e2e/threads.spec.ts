@@ -50,7 +50,7 @@ test("new_thread_while_other_runs", async ({ page, context }) => {
     );
     await say(page, "你好");
     await expect(reply(page)).toHaveText("你好，這是回答");
-    await expect(page.locator(".reply .meta")).toBeVisible();
+    await expect(page.locator(".msg-row .hov")).toBeVisible();
     // back in the first thread its answer completes on its own
     await page.goto(first);
     await expect(reply(page)).toHaveText("第一段收尾");

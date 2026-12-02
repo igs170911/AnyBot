@@ -37,7 +37,7 @@ test("paperclip_attaches_and_sends", async ({ page, context }) => {
       "筆記.txt",
     );
     await expect(page.locator(".chips")).toHaveCount(0);
-    await expect(page.locator(".reply .meta")).toBeVisible();
+    await expect(page.locator(".msg-row .hov")).toBeVisible();
     // the model read the file's words
     expect(svc.asked.at(-1)).toContain("附件裡的字 ABC123");
     expect(svc.asked.at(-1)).toContain("筆記.txt");
@@ -107,7 +107,7 @@ test("paste_image_attaches", async ({ page, context }) => {
     await box(page).fill("這是什麼");
     await box(page).press("Enter");
     await expect(page.locator(".msg-row.user .file-thumb")).toBeVisible();
-    await expect(page.locator(".reply .meta")).toBeVisible();
+    await expect(page.locator(".msg-row .hov")).toBeVisible();
     // the picture went to the model as a picture
     expect(svc.asked.at(-1)).toContain("image_url");
     expect(svc.asked.at(-1)).toContain("data:image/png;base64,");

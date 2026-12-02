@@ -435,6 +435,13 @@ export const api = {
     request<{ ok: boolean }>("PUT", `/threads/${id}/draft`, { text }),
   viewed: (id: number) =>
     request<{ ok: boolean }>("POST", `/threads/${id}/viewed`, {}),
+  /** Put an emoji on the answer that starts at `seq`, or take it off. */
+  react: (id: number, seq: number, emoji: string, on: boolean) =>
+    request<{ ok: boolean }>("POST", `/threads/${id}/reactions`, {
+      seq,
+      emoji,
+      on,
+    }),
   markRead: (id: number, seq: number) =>
     request<{ ok: boolean }>("POST", `/threads/${id}/read`, { seq }),
   /** Names and messages containing `q`; of one Bot, or of all when `bot` is missing. */

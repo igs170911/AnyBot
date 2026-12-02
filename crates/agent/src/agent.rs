@@ -67,6 +67,9 @@ pub struct MessagesPage {
     pub inherited: Vec<Item>,
     /// Where the thread was forked from, if it was.
     pub forked_from: Option<ForkInfo>,
+    /// How far the asking device had read before this page (0 when the
+    /// caller did not say which device); the server fills it in.
+    pub read_seq: u64,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -231,6 +234,11 @@ impl Agent {
         };
         let next_before = has_more.then_some(floor);
         let mut all = db.thread_range(thread_id, floor, before).await?;
+        // Reactions made after the page's end still belong to its answers.
+        all.extend(
+            db.thread_events_of_kind(thread_id, "chat.reaction", before, upto)
+                .await?,
+        );
         let running_turns: Vec<i64> = project(&all)
             .iter()
             .filter_map(|i| match i {
@@ -266,6 +274,7 @@ impl Agent {
             has_more,
             next_before,
             last_seq: upto,
+            read_seq: 0,
         })
     }
 

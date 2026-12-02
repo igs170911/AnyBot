@@ -1,5 +1,12 @@
-import { Copy, GitBranch, Quote, RefreshCw } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import {
+  ClipboardType,
+  Copy,
+  GitBranch,
+  Quote,
+  RefreshCw,
+  TextSelect,
+} from "lucide-react";
+import { Fragment, type ReactNode, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import type {
   AttachmentInfo,
@@ -10,7 +17,6 @@ import type {
 } from "../../lib/api";
 import { copyText } from "../../lib/clipboard";
 import { plainLines } from "../../lib/plainText";
-import { CopyButton } from "../../ui/markdown/CopyButton";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { FileCard } from "./Attachments";
@@ -22,10 +28,18 @@ import {
   speakerTags,
 } from "./chatState";
 import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
+import { ReactionPills } from "./Reactions";
+import { ReplyActions } from "./ReplyActions";
+import { dateLabel, needsStamp } from "./time";
 import { VersionSwitch } from "./VersionSwitch";
 
 /** What can be done with a message; the chat gives these to its own messages only. */
 export type MessageOps = {
+  /** Name of the service with this id, for the ⋯ menu's last line. */
+  service: (id: number | null) => string;
+  /** Put the words of a message in the panel under the chat, to select a part. */
+  onSelect: (text: string) => void;
+  onReact: (seq: number, emoji: string, on: boolean) => void;
   /** Nothing is running or waiting, so an answer may be written again. */
   idle: boolean;
   onFork: (seq: number) => void;
@@ -49,6 +63,24 @@ function quoteItem(ops: MessageOps, text: string): MenuItem {
     label: "引用回覆",
     icon: <Quote size={14} />,
     run: () => ops.onQuote(text),
+  };
+}
+
+function plainItem(text: string): MenuItem {
+  return {
+    key: "plain",
+    label: "複製成純文字",
+    icon: <ClipboardType size={14} />,
+    run: () => void copyText(plainLines(text)),
+  };
+}
+
+function selectItem(ops: MessageOps, text: string): MenuItem {
+  return {
+    key: "select",
+    label: "選取文字",
+    icon: <TextSelect size={14} />,
+    run: () => ops.onSelect(plainLines(text)),
   };
 }
 
@@ -107,17 +139,17 @@ function Speaker({ who }: { who: Bot }) {
 /** A reply: the version being looked at, and what can be done under it. */
 function Reply(props: {
   item: BotItem;
+  shown: BotItem;
+  all: number;
+  at: number;
   who?: Bot;
   /** Set when this is the last thing in the chat and may be written again. */
   again?: () => void;
-  picked: number | null;
   pick: (n: number) => void;
+  onUnreact?: (emoji: string) => void;
 }) {
-  const { item, again, picked, pick } = props;
-  const all = [...item.versions, item];
-  const at = Math.min(picked ?? all.length - 1, all.length - 1);
-  const shown = all[at] ?? item;
-  const meta = metaLine(shown);
+  const { item, shown, again } = props;
+  const stopped = shown.status === "stopped" || shown.interrupted;
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
@@ -142,23 +174,15 @@ function Reply(props: {
           ) : null}
         </p>
       ) : null}
-      {shown.status !== "running" ? (
+      {props.onUnreact ? (
+        <ReactionPills emojis={shown.reactions} onRemove={props.onUnreact} />
+      ) : null}
+      {shown.status !== "running" && (props.all > 1 || stopped) ? (
         <p className="meta">
-          {all.length > 1 ? (
-            <VersionSwitch at={at} total={all.length} pick={pick} />
+          {props.all > 1 ? (
+            <VersionSwitch at={props.at} total={props.all} pick={props.pick} />
           ) : null}
-          {shown.status === "stopped" || shown.interrupted ? "已停止 · " : ""}
-          {meta}
-          {shown.text ? (
-            <span className="reply-actions">
-              <CopyButton getText={() => shown.text} className="reply-copy" />
-              <CopyButton
-                getText={() => plainLines(shown.text)}
-                className="reply-copy"
-                label="複製成純文字"
-              />
-            </span>
-          ) : null}
+          {stopped ? "已停止" : ""}
         </p>
       ) : null}
     </div>
@@ -173,35 +197,68 @@ function BotRow(props: {
 }) {
   const { item, ops, last } = props;
   const [picked, setPicked] = useState<number | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const press = useLongPress(() => setMenu(true));
   const all = [...item.versions, item];
-  const shown = all[Math.min(picked ?? all.length - 1, all.length - 1)] ?? item;
+  const at = Math.min(picked ?? all.length - 1, all.length - 1);
+  const shown = all[at] ?? item;
   const can = !!ops && last && ops.idle && item.status !== "running";
-  const menu: MenuItem[] = [];
-  if (ops && item.status !== "running") {
-    if (shown.text) menu.push(copyItem(shown.text), quoteItem(ops, shown.text));
+  const settled = !!ops && item.status !== "running";
+  const menuItems: MenuItem[] = [];
+  if (ops && settled) {
+    if (shown.text)
+      menuItems.push(
+        copyItem(shown.text),
+        selectItem(ops, shown.text),
+        quoteItem(ops, shown.text),
+        plainItem(shown.text),
+      );
     if (can)
-      menu.push({
+      menuItems.push({
         key: "again",
         label: "重新產生",
         icon: <RefreshCw size={14} />,
         run: ops.onRegenerate,
       });
-    menu.push(forkItem(ops, item.end_seq));
+    menuItems.push(forkItem(ops, item.end_seq));
   }
+  const react = (emoji: string, on: boolean) =>
+    ops?.onReact(shown.seq, emoji, on);
+  const info = [ops?.service(shown.provider_id ?? null), metaLine(shown)]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <Row
-      className="msg-row"
-      seq={item.seq}
-      items={ops && menu.length > 0 ? menu : null}
+    <div
+      className={menu || picker ? "msg-row busy" : "msg-row"}
+      data-seq={item.seq}
+      {...press}
     >
       <Reply
         item={item}
+        shown={shown}
+        all={all.length}
+        at={at}
         who={props.who}
         again={can ? ops.onRegenerate : undefined}
-        picked={picked}
         pick={setPicked}
+        onUnreact={ops && settled ? (e) => react(e, false) : undefined}
       />
-    </Row>
+      {ops && settled && menuItems.length > 0 ? (
+        <ReplyActions
+          items={menuItems}
+          info={info}
+          at={shown.at_ms}
+          mine={shown.reactions}
+          menu={menu}
+          setMenu={setMenu}
+          picker={picker}
+          setPicker={setPicker}
+          onQuote={shown.text ? () => ops.onQuote(shown.text) : undefined}
+          onReact={(e) => react(e, !shown.reactions.includes(e))}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -214,7 +271,12 @@ function UserRow(props: {
 }) {
   const { ops, text, seq } = props;
   const items = ops
-    ? [copyItem(text), quoteItem(ops, text), forkItem(ops, seq)]
+    ? [
+        copyItem(text),
+        selectItem(ops, text),
+        quoteItem(ops, text),
+        forkItem(ops, seq),
+      ]
     : null;
   return (
     <>
@@ -237,6 +299,15 @@ function UserRow(props: {
   );
 }
 
+/** Time of the message or answer before `at` (lines of the chat itself do not count). */
+function stampBefore(items: ChatItem[], at: number): number | null {
+  for (let n = at - 1; n >= 0; n--) {
+    const i = items[n];
+    if (i && i.kind !== "notice") return i.at_ms;
+  }
+  return null;
+}
+
 /** Position of the last message or answer (lines of the chat itself do not count). */
 function lastReal(items: ChatItem[]): number {
   for (let n = items.length - 1; n >= 0; n--)
@@ -254,36 +325,53 @@ export function Messages(props: {
   ops?: MessageOps;
   /** The members of a group chat, to label who answered. */
   members?: Bot[];
+  /** The answer the 「以下為未讀」 line goes above. */
+  unreadSeq?: number | null;
 }) {
   const { items, pending, queue = [], onRetry, ops, members = [] } = props;
   const tags = speakerTags(items);
   const last = lastReal(items);
   return (
     <>
-      {items.map((i, at) =>
-        i.kind === "notice" ? (
-          <p key={`n${i.seq}`} className="notice" data-seq={i.seq}>
-            {i.text}
-          </p>
-        ) : i.kind === "user" ? (
-          <UserRow
-            key={`u${i.seq}`}
-            text={i.text}
-            files={i.attachments}
-            seq={i.seq}
-            ops={ops}
-            noReply={at === last && !!ops?.idle && pending.length === 0}
-          />
-        ) : (
-          <BotRow
-            key={`b${i.turn_id}`}
-            item={i}
-            ops={ops}
-            last={at === last}
-            who={tags[at] ? members.find((m) => m.id === i.speaker) : undefined}
-          />
-        ),
-      )}
+      {items.map((i, at) => {
+        const before = stampBefore(items, at);
+        return (
+          <Fragment key={`${i.kind}${i.kind === "bot" ? i.turn_id : i.seq}`}>
+            {i.kind !== "notice" && needsStamp(before, i.at_ms) ? (
+              <p className="stamp" data-seq={`stamp${i.seq}`}>
+                {dateLabel(i.at_ms)}
+              </p>
+            ) : null}
+            {i.kind === "bot" && i.seq === props.unreadSeq ? (
+              <p className="unread-line" data-unread>
+                以下為未讀
+              </p>
+            ) : null}
+            {i.kind === "notice" ? (
+              <p className="notice" data-seq={i.seq}>
+                {i.text}
+              </p>
+            ) : i.kind === "user" ? (
+              <UserRow
+                text={i.text}
+                files={i.attachments}
+                seq={i.seq}
+                ops={ops}
+                noReply={at === last && !!ops?.idle && pending.length === 0}
+              />
+            ) : (
+              <BotRow
+                item={i}
+                ops={ops}
+                last={at === last}
+                who={
+                  tags[at] ? members.find((m) => m.id === i.speaker) : undefined
+                }
+              />
+            )}
+          </Fragment>
+        );
+      })}
       {queue.map((q) => (
         <div key={`q${q.seq}`} className="msg-pending" data-queued={q.seq}>
           <div className="bubble pending">

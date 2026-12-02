@@ -21,7 +21,6 @@ export function Composer(props: {
   /** A message to reply to: each new object puts it in front of what is typed. */
   quote?: { text: string };
   running: boolean;
-  disabled: boolean;
   /** The unsent text, kept by the caller so it can be saved as a draft. */
   text: string;
   setText: (v: string | ((prev: string) => string)) => void;
@@ -78,7 +77,7 @@ export function Composer(props: {
   };
 
   const submit = (mode: "queue" | "now") => {
-    if (!has || props.disabled || att.busy) return;
+    if (!has || att.busy) return;
     props.onSend(text.trim(), mode, att.files);
     props.clearDraft();
     att.clear();
@@ -184,7 +183,6 @@ export function Composer(props: {
         <SendButtons
           running={props.running}
           has={has}
-          disabled={props.disabled}
           onSend={submit}
           onStop={props.onStop}
         />

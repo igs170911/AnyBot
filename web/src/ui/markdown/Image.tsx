@@ -1,4 +1,10 @@
-import { ChevronLeft, ChevronRight, ImageDown, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ImageDown,
+  Image as ImageIcon,
+  X,
+} from "lucide-react";
 import { createContext, useContext, useEffect, useState } from "react";
 
 /** Lets an image ask the surrounding reply to open the lightbox. */
@@ -45,15 +51,23 @@ export function Image(props: { src?: string; alt?: string }) {
     );
   }
   return (
-    <button type="button" className="md-img-btn" onClick={() => open(src)}>
-      <img
-        className="md-img"
-        src={src}
-        alt={alt}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-      />
-    </button>
+    <span className="md-fig">
+      <button type="button" className="md-img-btn" onClick={() => open(src)}>
+        <img
+          className="md-img"
+          src={src}
+          alt={alt}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+        />
+      </button>
+      {alt ? (
+        <span className="md-cap">
+          <ImageIcon size={12} />
+          <span>{alt}</span>
+        </span>
+      ) : null}
+    </span>
   );
 }
 

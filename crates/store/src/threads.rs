@@ -194,6 +194,30 @@ impl Db {
         .await
     }
 
+    /// Events of one `kind` of a thread, `from <= seq <= upto`, oldest first.
+    pub async fn thread_events_of_kind(
+        &self,
+        thread_id: i64,
+        kind: &str,
+        from: u64,
+        upto: u64,
+    ) -> Result<Vec<Event>> {
+        let kind = kind.to_owned();
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(&format!(
+                "SELECT {COLUMNS} FROM events
+                 WHERE thread_id = ?1 AND kind = ?2 AND seq >= ?3 AND seq <= ?4
+                 ORDER BY seq"
+            ))?;
+            let rows = stmt.query_map(
+                params![thread_id, kind, from_seq(from), from_seq(upto)],
+                from_row,
+            )?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
     /// All events of a thread without the text deltas, oldest first.
     pub async fn thread_history(&self, thread_id: i64) -> Result<Vec<Event>> {
         self.thread_history_upto(thread_id, u64::MAX).await

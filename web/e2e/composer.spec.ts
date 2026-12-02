@@ -44,10 +44,10 @@ test("arrow_up_recalls_last_message", async ({ page, context }) => {
     await openChat(page, "上甲");
     await box(page).fill("第一句");
     await box(page).press("Enter");
-    await expect(page.locator(".reply .meta")).toHaveCount(1);
+    await expect(page.locator(".reply .text")).toHaveCount(1);
     await box(page).fill("第二句");
     await box(page).press("Enter");
-    await expect(page.locator(".reply .meta")).toHaveCount(2);
+    await expect(page.locator(".reply .text")).toHaveCount(2);
     await box(page).press("ArrowUp");
     await expect(box(page)).toHaveValue("第二句");
     // with text in the box the arrow only moves the caret
@@ -83,7 +83,7 @@ test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
     await other.close();
     // sending clears it
     await box(page).press("Enter");
-    await expect(page.locator(".reply .meta")).toHaveCount(1);
+    await expect(page.locator(".reply .text")).toHaveCount(1);
     await expect
       .poll(async () => {
         const r = await context.request.get(`/api/threads/${id}/draft`);

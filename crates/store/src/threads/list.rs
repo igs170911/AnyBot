@@ -97,6 +97,24 @@ impl Db {
         .await
     }
 
+    /// How far `device` has read the thread: the later of the device's own
+    /// floor (what was there when it logged in) and its mark for the thread.
+    pub async fn read_mark(&self, device: &str, thread_id: i64) -> Result<u64> {
+        let device = device.to_owned();
+        self.read(move |conn| {
+            let n: i64 = conn.query_row(
+                "SELECT MAX(
+                     COALESCE((SELECT d.read_floor_seq FROM devices d WHERE d.id = ?1), 0),
+                     COALESCE((SELECT r.last_read_seq FROM thread_reads r
+                               WHERE r.device_id = ?1 AND r.thread_id = ?2), 0))",
+                params![device, thread_id],
+                |r| r.get(0),
+            )?;
+            Ok(u64::try_from(n).unwrap_or(0))
+        })
+        .await
+    }
+
     /// Remember that `device` has read the thread up to `seq`. A lower seq
     /// than the one already stored changes nothing.
     pub async fn mark_read(&self, device: &str, thread_id: i64, seq: u64) -> Result<()> {

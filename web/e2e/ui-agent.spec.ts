@@ -81,7 +81,8 @@ test("agent_chat_only", async ({ page, context }) => {
   await box.fill("嗨");
   await box.press("Enter");
   await expect(page.locator(".reply .text")).toHaveText("one two three");
-  await expect(page.locator(".reply .meta")).not.toContainText("token");
+  await page.locator(".msg-row:not(.user) .msg-more").first().click();
+  await expect(page.locator(".msg-info")).not.toContainText("token");
   await box.fill("再一句");
   await box.press("Enter");
   await expect(page.locator(".reply .text")).toHaveCount(2);

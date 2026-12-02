@@ -32,20 +32,14 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openChat(page, "操作甲");
     await say(page, "請排版");
-    await expect(page.locator(".reply .meta")).toContainText("m ·");
+    // no model line under the answer; it lives in the ⋯ menu
+    await expect(page.locator(".reply .meta")).toHaveCount(0);
+    await expect(page.locator(".reply")).not.toContainText("token");
 
-    // hovering the answer shows the two copy buttons and the table row colour
+    // hovering the answer shows the actions and the table row colour
     await page.locator(".reply .text").hover();
-    await expect(
-      page
-        .locator(".reply-actions")
-        .getByRole("button", { name: "複製成純文字" }),
-    ).toBeVisible();
-    await expect(
-      page
-        .locator(".reply-actions")
-        .getByRole("button", { name: "複製", exact: true }),
-    ).toBeVisible();
+    await expect(page.locator(".hov .ib")).toHaveCount(2);
+    await expect(page.locator(".hov .at")).toContainText(/[上下]午\d+:\d\d/);
     await page.locator(".md tbody tr").first().hover();
     const bg = await page
       .locator(".md tbody tr")
@@ -60,22 +54,6 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
       .first()
       .evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(bg).not.toBe(other);
-    await page.screenshot({ path: `${SCREENS}/msg-hover-actions.png` });
-
-    await page
-      .locator(".reply-actions")
-      .getByRole("button", { name: "複製成純文字" })
-      .click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-      "粗 文字",
-    );
-    await page
-      .locator(".reply-actions")
-      .getByRole("button", { name: "複製", exact: true })
-      .click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-      "**粗** 文字",
-    );
 
     // the ⋯ menu of the answer (the last one: it also offers regenerate)
     await page.locator(".reply .text").hover();
@@ -83,12 +61,22 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
     const menu = page.locator(".msg-pop");
     await expect(menu.getByRole("menuitem")).toHaveText([
       "複製",
+      "選取文字",
       "引用回覆",
+      "複製成純文字",
       "重新產生",
       "從這裡開新對話",
     ]);
+    await expect(menu.getByRole("menuitem", { name: /還原/ })).toHaveCount(0);
+    await expect(menu.locator(".msg-info")).toContainText("m ·");
     await page.screenshot({ path: `${SCREENS}/msg-menu-reply.png` });
-    await menu.getByRole("menuitem", { name: "複製" }).click();
+    await menu.getByRole("menuitem", { name: "複製成純文字" }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      "粗 文字",
+    );
+    await page.locator(".reply .text").hover();
+    await more(page, ".msg-row:not(.user)").click();
+    await menu.getByRole("menuitem", { name: "複製", exact: true }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
       "**粗** 文字",
     );
@@ -98,6 +86,7 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
     await more(page, ".msg-row.user").click();
     await expect(page.locator(".msg-pop").getByRole("menuitem")).toHaveText([
       "複製",
+      "選取文字",
       "引用回覆",
       "從這裡開新對話",
     ]);
@@ -128,7 +117,7 @@ test("menu_copy_works_on_a_page_without_clipboard_api", async ({
     await say(page, "複製看看");
     await expect(reply(page)).toHaveText("你好，這是回答");
     await more(page, ".msg-row:not(.user)").click();
-    await page.getByRole("menuitem", { name: "複製" }).click();
+    await page.getByRole("menuitem", { name: "複製", exact: true }).click();
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
       .toBe("你好，這是回答");
@@ -213,7 +202,9 @@ test("long_press_opens_the_menu_on_a_phone", async ({ page, context }) => {
     await expect(page.locator(".msg-pop")).toBeVisible();
     await expect(page.locator(".msg-pop").getByRole("menuitem")).toHaveText([
       "複製",
+      "選取文字",
       "引用回覆",
+      "複製成純文字",
       "重新產生",
       "從這裡開新對話",
     ]);

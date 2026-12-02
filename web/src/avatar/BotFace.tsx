@@ -22,11 +22,13 @@ export function BotFace({
   scale = 4,
   title,
   state,
+  crop,
 }: {
   face: FaceData;
   scale?: number;
   title?: string;
   state?: State;
+  crop?: boolean;
 }) {
   return (
     <PixelBot
@@ -35,6 +37,7 @@ export function BotFace({
       color={face.color}
       state={state}
       scale={scale}
+      crop={crop}
       title={title}
     />
   );

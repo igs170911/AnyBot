@@ -221,3 +221,40 @@ fn failed_without_text_is_not_kept() {
         other => unreachable!("{other:?}"),
     }
 }
+
+fn reaction(seq: u64, target: u64, emoji: &str, on: bool) -> Event {
+    stored(
+        seq,
+        None,
+        "chat.reaction",
+        json!({ "target_seq": target, "emoji": emoji, "on": on }),
+    )
+}
+
+fn reactions_of(item: &Item) -> Vec<String> {
+    match item {
+        Item::Bot { reactions, .. } => reactions.clone(),
+        other => unreachable!("{other:?}"),
+    }
+}
+
+#[test]
+fn reactions_are_folded_from_events_and_stay_with_their_version() {
+    let events = vec![
+        stored(1, None, "chat.user", json!({ "text": "問" })),
+        stored(2, Some(1), "turn.started", json!({})),
+        stored(3, Some(1), "text.done", json!({ "text": "一" })),
+        reaction(4, 2, "👍", true),
+        reaction(5, 2, "🎉", true),
+        reaction(6, 2, "👍", false),
+        stored(7, Some(2), "turn.started", json!({ "regenerates": 1 })),
+        reaction(8, 7, "❤️", true),
+    ];
+    let items = project(&events);
+    assert_eq!(items.len(), 2, "a reaction is not a message");
+    assert_eq!(reactions_of(&items[1]), vec!["❤️"]);
+    match &items[1] {
+        Item::Bot { versions, .. } => assert_eq!(reactions_of(&versions[0]), vec!["🎉"]),
+        other => unreachable!("{other:?}"),
+    }
+}

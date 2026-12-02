@@ -1,0 +1,185 @@
+/* Rich replies: table cards, callouts, footnotes, figure captions. */
+.md .md-table-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 13px;
+}
+
+.md .md-table-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.md .md-table-tools {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.md .md-table-bar .md-copy {
+  background: none;
+  color: var(--sub);
+}
+
+.md .md-table-bar .md-copy:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.md .md-table-scroll {
+  max-height: 70vh;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+
+.md th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--raise);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sub);
+}
+
+.md td:first-child {
+  font-weight: 600;
+}
+
+.md tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--raise) 40%, var(--card));
+}
+
+.md tbody tr:hover td {
+  background: var(--raise);
+}
+
+.md .md-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.md .md-arrow {
+  display: inline-flex;
+  opacity: 0.35;
+}
+
+.md .md-arrow.on {
+  opacity: 1;
+  color: var(--acc);
+}
+
+.md .md-table-foot {
+  padding: 6px 14px;
+  border-top: 1px solid var(--line);
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+/* callouts: > [!NOTE] and friends */
+.md .markdown-alert {
+  --kind: var(--blue);
+  margin: 0.7em 0;
+  padding: 8px 14px 8px 16px;
+  border-left: 3px solid var(--kind);
+  border-radius: 12px;
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.md .markdown-alert-tip {
+  --kind: var(--amber);
+}
+
+.md .markdown-alert-warning {
+  --kind: var(--acc);
+}
+
+.md .markdown-alert-important {
+  --kind: var(--acc);
+}
+
+.md .markdown-alert-caution {
+  --kind: var(--bad);
+}
+
+.md .markdown-alert > p {
+  margin: 0.3em 0;
+}
+
+.md .markdown-alert-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--kind);
+}
+
+.md .markdown-alert-title .octicon {
+  fill: currentColor;
+}
+
+/* footnotes */
+.md sup a {
+  color: var(--acc);
+  font-size: 0.85em;
+  text-decoration: none;
+}
+
+.md section.footnotes {
+  margin-top: 1.2em;
+  padding-top: 0.6em;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.md section.footnotes h2 {
+  display: none;
+}
+
+.md section.footnotes ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.md section.footnotes li p {
+  margin: 0;
+}
+
+.md section.footnotes a {
+  color: var(--acc);
+  text-decoration: none;
+}
+
+/* figures */
+.md .md-fig {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.md .md-cap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--sub);
+}

@@ -5,19 +5,15 @@ import { go } from "../../lib/router";
 import { Composer } from "./Composer";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { Messages } from "./Messages";
+import { SelectPanel } from "./SelectPanel";
+import { StatusText } from "./StatusText";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
+import { useProviderNames } from "./useProviderNames";
 import "./chat.css";
-
-const MOOD_LABEL = {
-  idle: "待命",
-  think: "思考中",
-  type: "回答中",
-  done: "完成",
-  fail: "出錯了",
-} as const;
+import "./messages.css";
 
 /** How close to the bottom counts as "following" the newest text. */
 const FOLLOW_PX = 160;
@@ -56,6 +52,7 @@ export function ChatView({
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);
   const marked = useRef(0);
+  const [selecting, setSelecting] = useState<string | null>(null);
   const [quote, setQuote] = useState<{ text: string } | undefined>();
 
   // Tell the server how far this device has read, once the reply has settled.
@@ -119,6 +116,19 @@ export function ChatView({
     setTimeout(() => el.classList.remove("marked"), MARK_MS);
   }, [seq, chat.ready, first, hasMore, items, state.inherited, loadOlder]);
 
+  // Opening a thread with answers that arrived while away: go to the 「以下為未讀」 line.
+  const toldUnread = useRef<number | null>(null);
+  const { unreadSeq } = state;
+  useEffect(() => {
+    if (!chat.ready || unreadSeq === null || seq !== undefined) return;
+    if (toldUnread.current === unreadSeq) return;
+    const el = scroller.current?.querySelector<HTMLElement>("[data-unread]");
+    if (!el) return;
+    toldUnread.current = unreadSeq;
+    following.current = false;
+    el.scrollIntoView({ block: "start" });
+  }, [chat.ready, unreadSeq, seq]);
+
   const fork = async (at: number) => {
     if (chat.threadId === null) return;
     try {
@@ -129,7 +139,16 @@ export function ChatView({
     }
   };
 
+  const service = useProviderNames();
+  const react = (at: number, emoji: string, on: boolean) => {
+    if (chat.threadId === null) return;
+    api.react(chat.threadId, at, emoji, on).catch(() => {});
+  };
+
   const ops = {
+    service,
+    onSelect: setSelecting,
+    onReact: react,
     idle: !state.running && !state.queued,
     onFork: fork,
     onQuote: (text: string) => setQuote({ text }),
@@ -138,7 +157,10 @@ export function ChatView({
   };
 
   return (
-    <div className="chat">
+    <div
+      className="chat"
+      style={{ "--bot": bot.face.color } as React.CSSProperties}
+    >
       <div
         ref={scroller}
         className="chat-scroll"
@@ -182,6 +204,7 @@ export function ChatView({
             queue={state.queue}
             onRetry={(id) => chat.retry(id)}
             ops={ops}
+            unreadSeq={state.unreadSeq}
           />
           <div
             ref={(el) => {
@@ -192,21 +215,28 @@ export function ChatView({
       </div>
       <div className="chat-foot">
         <div className="chat-col">
+          {selecting !== null ? (
+            <SelectPanel text={selecting} done={() => setSelecting(null)} />
+          ) : null}
           <div className="mood" aria-live="polite">
             <BotFace
               face={(isGroup ? shown : undefined)?.face ?? bot.face}
-              scale={3}
+              scale={2}
+              crop
               state={mood === "idle" ? undefined : mood}
             />
-            <b>
-              {speaker
-                ? `${speaker.name} 正在回答${
-                    answering?.nth != null && answering.total != null
-                      ? `（${answering.nth}/${answering.total}）`
-                      : ""
-                  }`
-                : MOOD_LABEL[mood]}
-            </b>
+            <StatusText
+              mood={mood}
+              override={
+                speaker
+                  ? `${speaker.name} 正在回答${
+                      answering?.nth != null && answering.total != null
+                        ? `（${answering.nth}/${answering.total}）`
+                        : ""
+                    }`
+                  : undefined
+              }
+            />
           </div>
           {state.queued ? (
             <p className="sub waiting-note">排隊中，前面的對話結束就輪到這個</p>
@@ -230,7 +260,6 @@ export function ChatView({
             group={isGroup ? { chat: bot, members } : undefined}
             quote={quote}
             running={state.running || state.queued}
-            disabled={!chat.ready}
             text={draft.text}
             setText={draft.set}
             clearDraft={draft.clear}

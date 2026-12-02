@@ -99,15 +99,17 @@ struct PageQuery {
 /// person or an answer) before `before`, oldest first.
 async fn messages(
     State(state): State<AppState>,
+    Extension(device): Extension<Device>,
     Path(id): Path<i64>,
     Query(q): Query<PageQuery>,
 ) -> Result<Json<Value>, ApiError> {
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    let page = state
+    let mut page = state
         .agent()
         .messages(id, q.before, limit)
         .await
         .map_err(map)?;
+    page.read_seq = state.agent().read_mark(&device.id, id).await.map_err(map)?;
     Ok(Json(
         serde_json::to_value(page).map_err(|_| ApiError::internal())?,
     ))
