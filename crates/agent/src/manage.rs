@@ -1,12 +1,16 @@
 //! Managing threads: list, create, rename, archive, delete, fork, read marks, search.
 
-use anybot_store::{Event, SearchHit, Thread, TitleHit};
+use anybot_store::{Event, NewEvent, SearchHit, Thread, TitleHit};
 use serde::Serialize;
+use serde_json::json;
 
 use crate::agent::Agent;
 use crate::error::{Error, Result};
 use crate::projection::{Item, Status, project};
 use crate::slots::ThreadState;
+
+/// Longest emoji accepted, in characters (a family emoji is several).
+const MAX_EMOJI_CHARS: usize = 16;
 
 /// A thread in a Bot's list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,6 +116,40 @@ impl Agent {
     pub async fn mark_read(&self, device: &str, thread_id: i64, seq: u64) -> Result<()> {
         self.thread(thread_id).await?;
         Ok(self.db().mark_read(device, thread_id, seq).await?)
+    }
+
+    /// How far a device has read a thread.
+    pub async fn read_mark(&self, device: &str, thread_id: i64) -> Result<u64> {
+        Ok(self.db().read_mark(device, thread_id).await?)
+    }
+
+    /// Put an emoji on the answer that starts at `target_seq` (or take it
+    /// off). It is only an event of the thread: no model ever sees it.
+    pub async fn react(
+        &self,
+        thread_id: i64,
+        target_seq: u64,
+        emoji: &str,
+        on: bool,
+    ) -> Result<()> {
+        let thread = self.thread(thread_id).await?;
+        let emoji = emoji.trim();
+        if emoji.is_empty() || emoji.chars().count() > MAX_EMOJI_CHARS {
+            return Err(Error::Invalid("表情不對".into()));
+        }
+        let at = self
+            .db()
+            .thread_range(thread_id, target_seq, target_seq + 1)
+            .await?;
+        if !at.iter().any(|e| e.data.kind == "turn.started") {
+            return Err(Error::NotFound);
+        }
+        let body = json!({ "target_seq": target_seq, "emoji": emoji, "on": on });
+        let mut e = NewEvent::new("chat.reaction", "user", body.to_string());
+        e.bot_id = Some(thread.bot_id);
+        e.thread_id = Some(thread.id);
+        self.db().append(e).await?;
+        Ok(())
     }
 
     /// Messages containing `q`, newest first.

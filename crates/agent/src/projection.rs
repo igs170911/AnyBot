@@ -88,6 +88,8 @@ pub enum Item {
         total: Option<u32>,
         /// Earlier answers this one replaced (regenerated), oldest first.
         versions: Vec<Item>,
+        /// Emoji the person put on this answer, in the order they were added.
+        reactions: Vec<String>,
     },
     /// A line of the chat itself, such as the hand-off limit being reached.
     Notice {
@@ -164,6 +166,7 @@ fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
         nth: None,
         total: None,
         versions: Vec::new(),
+        reactions: Vec::new(),
     }
 }
 
@@ -196,7 +199,18 @@ fn regenerate(items: &mut [Item], at: usize, seq: u64, at_ms: i64, turn: i64) {
 pub fn project(events: &[Event]) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
     let mut by_turn: HashMap<i64, usize> = HashMap::new();
+    let mut reacted: Vec<(u64, String, bool)> = Vec::new();
     for e in events {
+        if e.data.kind == "chat.reaction" {
+            let b = body(e);
+            let target = b.get("target_seq").and_then(Value::as_u64);
+            let emoji = b.get("emoji").and_then(Value::as_str);
+            let on = b.get("on").and_then(Value::as_bool).unwrap_or(true);
+            if let (Some(t), Some(m)) = (target, emoji) {
+                reacted.push((t, m.to_owned(), on));
+            }
+            continue;
+        }
         if e.data.kind == "chat.user" {
             items.push(Item::User {
                 seq: e.seq,
@@ -234,7 +248,37 @@ pub fn project(events: &[Event]) -> Vec<Item> {
             apply(item, e);
         }
     }
+    for (target, emoji, on) in &reacted {
+        react(&mut items, *target, emoji, *on);
+    }
     items
+}
+
+/// Put an emoji on (or take it off) the answer that starts at `target`,
+/// looking in regenerated versions too.
+fn react(items: &mut [Item], target: u64, emoji: &str, on: bool) {
+    for item in items {
+        let Item::Bot {
+            seq,
+            reactions,
+            versions,
+            ..
+        } = item
+        else {
+            continue;
+        };
+        if *seq == target {
+            let at = reactions.iter().position(|r| r == emoji);
+            match (on, at) {
+                (true, None) => reactions.push(emoji.to_owned()),
+                (false, Some(n)) => {
+                    reactions.remove(n);
+                }
+                _ => {}
+            }
+        }
+        react(versions, target, emoji, on);
+    }
 }
 
 fn apply(item: &mut Item, e: &Event) {

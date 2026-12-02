@@ -27,6 +27,7 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/threads/{id}", get(show).put(update).delete(remove))
         .route("/threads/{id}/fork", post(fork))
         .route("/threads/{id}/read", post(read))
+        .route("/threads/{id}/reactions", post(react))
 }
 
 async fn live_bot(state: &AppState, bot_id: i64) -> Result<(), ApiError> {
@@ -160,6 +161,26 @@ async fn read(
     state
         .agent()
         .mark_read(&device.id, id, body.seq)
+        .await
+        .map_err(map)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct ReactBody {
+    seq: u64,
+    emoji: String,
+    on: bool,
+}
+
+async fn react(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<ReactBody>,
+) -> Result<Json<Value>, ApiError> {
+    state
+        .agent()
+        .react(id, body.seq, &body.emoji, body.on)
         .await
         .map_err(map)?;
     Ok(Json(json!({ "ok": true })))
