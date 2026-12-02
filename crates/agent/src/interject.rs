@@ -46,15 +46,29 @@ impl Agent {
         text: String,
         mode: SendMode,
     ) -> Result<SendOutcome> {
+        self.send_with(thread_id, client_id, text, mode, Vec::new())
+            .await
+    }
+
+    /// [`Agent::send`] with files (`{id, name, bytes, image, mime}` each,
+    /// already stored) that go along with the message.
+    pub async fn send_with(
+        &self,
+        thread_id: i64,
+        client_id: String,
+        text: String,
+        mode: SendMode,
+        files: Vec<Value>,
+    ) -> Result<SendOutcome> {
         let thread = self.thread(thread_id).await?;
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
         if let Some(active) = self.active(thread_id) {
-            let mut e = thread_event(
-                &thread,
-                "interject.queued",
-                json!({ "text": text, "now": mode == SendMode::Now }),
-            );
+            let mut body = json!({ "text": text, "now": mode == SendMode::Now });
+            if !files.is_empty() {
+                body["attachments"] = json!(files);
+            }
+            let mut e = thread_event(&thread, "interject.queued", body);
             e.client_id = Some(client_id);
             let (seq, new) = self.db().append_if_new(e).await?;
             if new && mode == SendMode::Now {
@@ -69,7 +83,11 @@ impl Agent {
         }
         self.recover(&thread).await?;
         let older = self.drain_queue(&thread, &[]).await?;
-        let mut e = thread_event(&thread, "chat.user", json!({ "text": text }));
+        let mut body = json!({ "text": text });
+        if !files.is_empty() {
+            body["attachments"] = json!(files);
+        }
+        let mut e = thread_event(&thread, "chat.user", body);
         e.client_id = Some(client_id);
         let (seq, new) = self.db().append_if_new(e).await?;
         if new {
@@ -160,11 +178,11 @@ impl Agent {
             let promoted =
                 thread_event(thread, "interject.promoted", json!({ "queue_seq": q.seq }));
             self.db().append(promoted).await?;
-            let user = thread_event(
-                thread,
-                "chat.user",
-                json!({ "text": q.text, "from_queue": q.seq }),
-            );
+            let mut body = json!({ "text": q.text, "from_queue": q.seq });
+            if !q.attachments.is_empty() {
+                body["attachments"] = json!(q.attachments);
+            }
+            let user = thread_event(thread, "chat.user", body);
             self.db().append(user).await?;
         }
         Ok(queue.len())

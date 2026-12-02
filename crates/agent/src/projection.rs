@@ -46,6 +46,9 @@ pub enum Item {
         text: String,
         /// The sender's id for it, if any.
         client_id: Option<String>,
+        /// Files sent with it: `{id, name, bytes, image, mime}` each.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        attachments: Vec<Value>,
     },
     /// A reply of the Bot.
     Bot {
@@ -115,10 +118,21 @@ pub struct QueuedItem {
     pub text: String,
     /// Sent with "interject now" (it will stop the turn), not just queued.
     pub now: bool,
+    /// Files sent with it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub attachments: Vec<Value>,
 }
 
 fn body(e: &Event) -> Value {
     serde_json::from_str(&e.data.body).unwrap_or(Value::Null)
+}
+
+/// The files listed in an event's body.
+pub(crate) fn attachments_of(v: &Value) -> Vec<Value> {
+    v.get("attachments")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn text_of(v: &Value) -> String {
@@ -162,6 +176,7 @@ pub fn project(events: &[Event]) -> Vec<Item> {
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
                 client_id: e.data.client_id.clone(),
+                attachments: attachments_of(&body(e)),
             });
             continue;
         }
@@ -287,6 +302,7 @@ pub fn queue_of(events: &[Event]) -> Vec<QueuedItem> {
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
                 now: body(e).get("now").and_then(Value::as_bool) == Some(true),
+                attachments: attachments_of(&body(e)),
             }),
             "interject.cancelled" | "interject.promoted" => {
                 let gone = body(e).get("queue_seq").and_then(Value::as_u64);

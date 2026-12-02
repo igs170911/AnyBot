@@ -116,6 +116,9 @@ struct SendBody {
     text: String,
     #[serde(default)]
     mode: Mode,
+    /// Ids of files stored with `POST /attachments`.
+    #[serde(default)]
+    attachments: Vec<String>,
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -139,8 +142,17 @@ async fn send(
     if id_len == 0 || id_len > MAX_CLIENT_ID {
         return Err(ApiError::bad_request("client_id 不能是空的"));
     }
-    if body.text.trim().is_empty() || body.text.chars().count() > MAX_TEXT {
+    if (body.text.trim().is_empty() && body.attachments.is_empty())
+        || body.text.chars().count() > MAX_TEXT
+    {
         return Err(ApiError::bad_request("訊息不能空白，也不能太長"));
+    }
+    let mut files = Vec::new();
+    for fid in &body.attachments {
+        let a = state.db().get_attachment(fid).await?;
+        files.push(super::attachments::view(&a.ok_or_else(|| {
+            ApiError::bad_request("找不到這個附件，請再加一次")
+        })?));
     }
     let mode = match body.mode {
         Mode::Queue => SendMode::Queue,
@@ -148,7 +160,7 @@ async fn send(
     };
     let out = state
         .agent()
-        .send(id, body.client_id, body.text, mode)
+        .send_with(id, body.client_id, body.text, mode, files)
         .await
         .map_err(map)?;
     Ok(Json(outcome_view(out)))

@@ -3,7 +3,7 @@
 mod devices;
 mod guard;
 mod lockout;
-mod password;
+pub(crate) mod password;
 pub(crate) mod session;
 
 #[cfg(test)]

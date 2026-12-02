@@ -108,6 +108,28 @@ impl Client {
         body: Option<Value>,
         extra: &[(&str, &str)],
     ) -> Reply {
+        let (type_, body) = match body {
+            Some(v) => (Some("application/json"), Body::from(v.to_string())),
+            None => (None, Body::empty()),
+        };
+        self.dispatch(method, path, type_, body, extra).await
+    }
+
+    /// Send raw bytes (an upload).
+    pub async fn send_bytes(&mut self, method: Method, path: &str, bytes: Vec<u8>) -> Reply {
+        let body = Body::from(bytes);
+        self.dispatch(method, path, Some("application/octet-stream"), body, &[])
+            .await
+    }
+
+    async fn dispatch(
+        &mut self,
+        method: Method,
+        path: &str,
+        content_type: Option<&str>,
+        body: Body,
+        extra: &[(&str, &str)],
+    ) -> Reply {
         let mut req = Request::builder().method(method).uri(path);
         req = req.extension(ConnectInfo(self.peer));
         if let Some(c) = &self.cookie {
@@ -116,13 +138,9 @@ impl Client {
         for (k, v) in extra {
             req = req.header(*k, *v);
         }
-        let body = match body {
-            Some(v) => {
-                req = req.header(header::CONTENT_TYPE, "application/json");
-                Body::from(v.to_string())
-            }
-            None => Body::empty(),
-        };
+        if let Some(t) = content_type {
+            req = req.header(header::CONTENT_TYPE, t);
+        }
         let res = self
             .app
             .clone()
