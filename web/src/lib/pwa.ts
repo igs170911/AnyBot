@@ -44,6 +44,10 @@ function watch(reg: ServiceWorkerRegistration) {
 export function registerWorker() {
   window.__anybotPwa = { offerUpdate: () => updates.offer() };
   if (!window.isSecureContext || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    const data = e.data as { type?: string; hash?: string } | null;
+    if (data?.type === "GO" && data.hash) window.location.hash = data.hash;
+  });
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!asked || reloading) return;

@@ -1,0 +1,83 @@
+/** What decides whether system notifications can be turned on here. */
+export type NotifyEnv = {
+  /** https or localhost: the only places the browser allows push. */
+  secure: boolean;
+  ios: boolean;
+  /** Running as an installed app. */
+  standalone: boolean;
+  /** The browser has service workers, push and notifications. */
+  supported: boolean;
+  permission: NotificationPermission;
+  /** This device has a push subscription saved on the server. */
+  subscribed: boolean;
+};
+
+/**
+ * http: nothing works, ask for https. ios-install: iPhone only pushes from the home screen.
+ * unsupported: this browser cannot. blocked: the person said no in the browser.
+ * on / off: the switch.
+ */
+export type NotifyState =
+  | "http"
+  | "ios-install"
+  | "unsupported"
+  | "blocked"
+  | "off"
+  | "on";
+
+export function notifyState(env: NotifyEnv): NotifyState {
+  if (!env.secure) return "http";
+  if (env.ios && !env.standalone) return "ios-install";
+  if (!env.supported) return "unsupported";
+  if (env.permission === "denied") return "blocked";
+  return env.subscribed && env.permission === "granted" ? "on" : "off";
+}
+
+/** The right-hand text of 「通知」 in the 「你」 menu. */
+export function stateLabel(state: NotifyState): string {
+  return state === "on" ? "已開啟" : "關閉";
+}
+
+/** The page title with the unread count in front, like `(3) AnyBot`. */
+export function tabTitle(base: string, unread: number): string {
+  return unread > 0 ? `(${unread > 99 ? "99+" : unread}) ${base}` : base;
+}
+
+/**
+ * A short sound for each new reply, but replies less than `gapMs` after the
+ * last sound that played share it.
+ */
+export function createSoundGate(play: () => void, gapMs = 1000) {
+  let last = Number.NEGATIVE_INFINITY;
+  return (now: number): boolean => {
+    if (now - last < gapMs) return false;
+    last = now;
+    play();
+    return true;
+  };
+}
+
+/** A line for the device subtitle, e.g. `Mac · Chrome（已安裝成 App）`. */
+export function deviceLabel(ua: string, standalone: boolean): string {
+  const os = /iPhone|iPad|iPod/.test(ua)
+    ? "iPhone"
+    : /Android/.test(ua)
+      ? "Android"
+      : /Macintosh|Mac OS/.test(ua)
+        ? "Mac"
+        : /Windows/.test(ua)
+          ? "Windows"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "這台裝置";
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /Firefox\//.test(ua)
+      ? "Firefox"
+      : /Chrome\/|CriOS/.test(ua)
+        ? "Chrome"
+        : /Safari\//.test(ua)
+          ? "Safari"
+          : "瀏覽器";
+  return `${os} · ${browser}${standalone ? "（已安裝成 App）" : ""}`;
+}

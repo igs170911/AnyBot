@@ -72,4 +72,50 @@ self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
-// ---- 6. push: #248 adds the "push" and "notificationclick" handlers here ----
+// ---- 6. push: show the notification, and open the right chat when it is clicked ----
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  // The same tag (one per Bot) makes a newer notification replace the older one.
+  event.waitUntil(
+    self.registration.showNotification(data.title || "AnyBot", {
+      body: data.body || "",
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: data.tag || "anybot",
+      renotify: true,
+      data: { url: data.url || "#/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const hash = (event.notification.data && event.notification.data.url) || "#/";
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+      const mine = open.find(
+        (c) => new URL(c.url).origin === self.location.origin,
+      );
+      if (mine) {
+        // Same page, other hash: the app follows the hash without reloading.
+        await mine.focus();
+        try {
+          await mine.navigate(`/${hash}`);
+        } catch {
+          mine.postMessage({ type: "GO", hash });
+        }
+        return;
+      }
+      await self.clients.openWindow(`/${hash}`);
+    })(),
+  );
+});
