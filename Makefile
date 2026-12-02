@@ -1,4 +1,4 @@
-.PHONY: hooks stop e2e  perf check-fast check-full check test file-size web-check run
+.PHONY: hooks stop e2e e2e-changed perf check-fast check-full check test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -35,6 +35,9 @@ run:
 
 e2e:
 	./scripts/e2e.sh
+
+e2e-changed:
+	./scripts/e2e-changed.sh
 
 perf:
 	cargo test --release -p anybot-store -- --ignored --nocapture
