@@ -130,6 +130,29 @@ fn content_of(m: &Message) -> Value {
     )
 }
 
+/// Mark the end of the conversation as a cache breakpoint, so the next
+/// step of the same conversation reads everything before it from the cache.
+fn mark_cache_tail(mut messages: Vec<Value>) -> Vec<Value> {
+    let Some(last) = messages.last_mut() else {
+        return messages;
+    };
+    let mark = json!({ "type": "ephemeral" });
+    if let Some(text) = last
+        .get("content")
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+    {
+        last["content"] = json!([{ "type": "text", "text": text, "cache_control": mark }]);
+        return messages;
+    }
+    if let Some(blocks) = last.get_mut("content").and_then(Value::as_array_mut)
+        && let Some(b) = blocks.iter_mut().rev().find(|b| b["type"] != "thinking")
+    {
+        b["cache_control"] = mark;
+    }
+    messages
+}
+
 /// The JSON body of a streaming request. System messages become the
 /// top-level `system` field. `max_tokens` is required by the protocol and
 /// also covers thinking (see `apply_thinking`).
@@ -153,6 +176,7 @@ pub fn body(req: &Request) -> Value {
             json!({ "role": role, "content": content_of(m) })
         })
         .collect();
+    let messages = mark_cache_tail(messages);
     let wanted = req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
     let mut body = json!({
         "model": req.model,
@@ -164,7 +188,9 @@ pub fn body(req: &Request) -> Value {
         return body;
     };
     if !system.is_empty() {
-        map.insert("system".into(), json!(system.join("\n\n")));
+        // the system prompt stays the same for a whole conversation: cached
+        let block = json!({ "type": "text", "text": system.join("\n\n"), "cache_control": { "type": "ephemeral" } });
+        map.insert("system".into(), json!([block]));
     }
     if !req.tools.is_empty() {
         let tools: Vec<Value> = req
@@ -203,8 +229,25 @@ mod tests {
         assert_eq!(c[1]["type"], "image");
         assert_eq!(c[1]["source"]["media_type"], "image/png");
         assert_eq!(c[1]["source"]["data"], "Zm9v");
-        // without pictures the content stays a plain string
+        // the last message is where the cache breakpoint goes
         let plain = body(&Request::ask("m", "嗨"));
-        assert_eq!(plain["messages"][0]["content"], "嗨");
+        assert_eq!(plain["messages"][0]["content"][0]["text"], "嗨");
+    }
+
+    #[test]
+    fn the_system_prompt_and_the_end_of_the_conversation_are_cached() {
+        let mut r = Request::ask("m", "二");
+        r.messages.insert(0, Message::text(Role::System, "固定的"));
+        r.messages.insert(1, Message::text(Role::User, "一"));
+        r.messages.insert(2, Message::text(Role::Assistant, "好"));
+        let b = body(&r);
+        assert_eq!(b["system"][0]["text"], "固定的");
+        assert_eq!(b["system"][0]["cache_control"]["type"], "ephemeral");
+        // earlier messages are sent as they are; only the last is marked
+        assert_eq!(b["messages"][0]["content"], "一");
+        assert_eq!(
+            b["messages"][2]["content"][0]["cache_control"]["type"],
+            "ephemeral"
+        );
     }
 }

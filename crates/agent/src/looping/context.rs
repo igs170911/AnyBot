@@ -179,13 +179,26 @@ pub(crate) async fn ask_text(
     Ok(text)
 }
 
-fn summary_request(model: &str, body: &str) -> Request {
+/// A summary shorter than this has left things out, when what it covers is
+/// longer than [`LONG_SOURCE_CHARS`] (#293).
+const MIN_SUMMARY_CHARS: usize = 500;
+const LONG_SOURCE_CHARS: usize = 2_000;
+
+/// The request for a summary of `body`; `short` is an earlier answer that
+/// was too short, to be written again.
+fn summary_request(model: &str, body: &str, short: Option<&str>) -> Request {
+    let mut messages = vec![
+        Message::text(Role::System, SUMMARY_SYSTEM),
+        Message::text(Role::User, body),
+    ];
+    if let Some(s) = short {
+        messages.push(Message::text(Role::Assistant, s));
+        let again = crate::words::summary_too_short(s.chars().count());
+        messages.push(Message::text(Role::User, again));
+    }
     Request {
         model: model.to_owned(),
-        messages: vec![
-            Message::text(Role::System, SUMMARY_SYSTEM),
-            Message::text(Role::User, body),
-        ],
+        messages,
         tools: Vec::new(),
         thinking: Thinking::Fast,
         max_tokens: Some(SUMMARY_TOKENS),
@@ -222,14 +235,15 @@ pub(crate) async fn summarize(
     text: String,
 ) -> Result<String, ProviderError> {
     let pieces = chunks(&text);
+    let long = text.chars().count() > LONG_SOURCE_CHARS;
     if pieces.len() <= 1 {
-        return ask_text(&gateway, provider_id, summary_request(&model, &text)).await;
+        return ask_summary(&gateway, provider_id, &model, &text, long).await;
     }
     let mut set = JoinSet::new();
     for (i, piece) in pieces.into_iter().enumerate() {
         let (gw, model) = (gateway.clone(), model.clone());
         set.spawn(async move {
-            let got = ask_text(&gw, provider_id, summary_request(&model, &piece)).await;
+            let got = ask_text(&gw, provider_id, summary_request(&model, &piece, None)).await;
             (i, got)
         });
     }
@@ -240,12 +254,31 @@ pub(crate) async fn summarize(
     }
     parts.sort_by_key(|(i, _)| *i);
     let merged: Vec<String> = parts.into_iter().map(|(_, t)| t).collect();
-    ask_text(
-        &gateway,
-        provider_id,
-        summary_request(&model, &merged.join("\n\n")),
-    )
-    .await
+    ask_summary(&gateway, provider_id, &model, &merged.join("\n\n"), long).await
+}
+
+/// Ask for the summary of `body`; one that is too short is asked for once
+/// more, and is a failure if it is still too short.
+async fn ask_summary(
+    gateway: &Arc<dyn Gateway>,
+    provider_id: i64,
+    model: &str,
+    body: &str,
+    long: bool,
+) -> Result<String, ProviderError> {
+    let first = ask_text(gateway, provider_id, summary_request(model, body, None)).await?;
+    if !long || first.chars().count() >= MIN_SUMMARY_CHARS {
+        return Ok(first);
+    }
+    let req = summary_request(model, body, Some(&first));
+    let again = ask_text(gateway, provider_id, req).await?;
+    if again.chars().count() >= MIN_SUMMARY_CHARS {
+        return Ok(again);
+    }
+    Err(ProviderError {
+        kind: anybot_provider::ErrorKind::Other,
+        message: "the summary came back too short twice".into(),
+    })
 }
 
 /// The messages as JSON for the activity log: pictures are named, not copied.

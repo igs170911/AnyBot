@@ -75,6 +75,11 @@ impl Reply {
         }
     }
 
+    /// A summary that starts with `head` and is long enough to be taken.
+    pub fn summary(head: &str) -> Self {
+        Self::text(&format!("{head}\n{}", ".".repeat(500)))
+    }
+
     pub fn fail(kind: ErrorKind) -> Self {
         Self {
             events: vec![Event::error(ProviderError::new(kind))],

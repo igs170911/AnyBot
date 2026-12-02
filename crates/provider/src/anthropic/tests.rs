@@ -76,7 +76,7 @@ async fn anthropic_streams_text_and_thinking() {
     assert!(raw.contains("anthropic-version: 2023-06-01"));
     let body = sent_body(&fake);
     assert_eq!(body["stream"], true);
-    assert_eq!(body["messages"][0]["content"], "嗨");
+    assert_eq!(body["messages"][0]["content"][0]["text"], "嗨");
     assert!(body.get("thinking").is_none());
 }
 

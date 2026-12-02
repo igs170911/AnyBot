@@ -1,0 +1,65 @@
+//! Tests of what keeps the prompt cacheable (#293): a system message that
+//! never changes, the date with the user's messages.
+
+use serde_json::json;
+
+use anybot_provider::Role;
+use anybot_store::Event;
+
+use crate::prompt::{Files, Replay, build_messages_with};
+use crate::test_support::ev;
+use crate::test_support::lp::lp;
+use crate::test_support::scripted::{Probe, Reply, results_in};
+
+const DAY: i64 = 86_400_000;
+
+fn user(seq: u64, at_ms: i64, text: &str) -> Event {
+    Event {
+        seq,
+        at_ms,
+        data: ev(1, None, "chat.user", json!({ "text": text })),
+    }
+}
+
+#[test]
+fn the_date_is_said_with_the_first_message_and_again_on_a_new_day() {
+    let t0 = 1_796_256_000_000; // 2026-12-03 00:00 UTC
+    let events = vec![
+        user(1, t0 + 1_000, "一"),
+        user(2, t0 + 2_000, "二"),
+        user(3, t0 + DAY, "三"),
+    ];
+    let replay = Replay {
+        dated: true,
+        ..Replay::default()
+    };
+    let m = build_messages_with("", &events, &Files::new(), replay);
+    let text = m[1].text_joined();
+    assert_eq!(text.matches("【環境】").count(), 2, "{text}");
+    assert!(text.contains("2026-12-03") && text.contains("2026-12-04"));
+    assert!(!m[0].text_joined().contains("【環境】"));
+}
+
+#[tokio::test]
+async fn two_steps_of_a_conversation_send_the_same_beginning() {
+    let rule = |r: &anybot_provider::Request| match results_in(r) {
+        0 => Reply::calls(&[("c", "look", json!({}))]),
+        _ => Reply::text("好"),
+    };
+    let l = lp("cache-prefix", vec![Probe::ok("look")], None, rule).await;
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    let steps = l.gw.steps();
+    let (a, b) = (&steps[0], &steps[1]);
+    assert_eq!(a.messages[0].role, Role::System);
+    assert_eq!(
+        a.messages[0], b.messages[0],
+        "the system message is the same"
+    );
+    assert_eq!(
+        a.messages[..],
+        b.messages[..a.messages.len()],
+        "the second only adds"
+    );
+    assert_eq!(a.tools, b.tools);
+}

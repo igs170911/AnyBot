@@ -57,6 +57,7 @@ impl Agent {
 
     /// Like [`Agent::start`]; the first turn replaces the answer of turn `regen`.
     pub(crate) async fn start_with(&self, thread: &Thread, regen: Option<i64>) {
+        self.watch_jobs();
         let limit = self.max_threads(thread.bot_id).await;
         let active = self.activate(thread.id, regen);
         let go = {

@@ -1,5 +1,6 @@
 //! Tests of the file and command tools, in temp folders under `target/`.
 
+mod announce;
 mod cut;
 mod describe;
 mod editmore;

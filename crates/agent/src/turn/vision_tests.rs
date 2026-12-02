@@ -44,6 +44,8 @@ fn texts(parts: &[Part]) -> Vec<String> {
             Part::Text(t) => Some(t.clone()),
             _ => None,
         })
+        // the date line that goes with the first message
+        .filter(|t| !t.starts_with("【環境】"))
         .collect()
 }
 

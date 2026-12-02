@@ -212,4 +212,5 @@ export const err = {
   stuck_same_error: "連續得到同一種錯誤",
   stuck_no_analysis: "卡住了，但沒能請模型整理（{why}）",
   note_handoff_limit: "交棒太多次，先停在這裡",
+  job_ended_wake: "背景指令 #{id} 結束了（exit {exit}），Bot 來看結果",
 };

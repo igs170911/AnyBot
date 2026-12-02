@@ -14,7 +14,7 @@ use crate::{Agent, Error, Gateway};
 
 fn plain(r: &Request) -> Reply {
     if is_aside(r) {
-        Reply::text("目標：整理")
+        Reply::summary("目標：整理")
     } else {
         Reply::text("好的")
     }
@@ -167,7 +167,7 @@ async fn a_manual_summary_records_where_it_stops_and_what_the_user_said() {
     assert_eq!(bodies.len(), 1);
     let b = &bodies[0];
     assert_eq!(b["manual"], true);
-    assert_eq!(b["text"], "目標：整理");
+    assert!(b["text"].as_str().unwrap().starts_with("目標：整理"));
     assert!(b["keep_from_seq"].as_u64().unwrap() > 0);
     // everything before the boundary is covered: the first two questions
     assert_eq!(b["recent_user"].as_array().unwrap().len(), 2);

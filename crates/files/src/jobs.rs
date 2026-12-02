@@ -64,6 +64,10 @@ pub struct Job {
     pub exit: watch::Receiver<Option<i32>>,
     background: AtomicBool,
     finished: Mutex<Option<Instant>>,
+    /// When it started.
+    pub began: Instant,
+    /// Who ended it, if someone did: `user` or `bot`.
+    stopped_by: Mutex<Option<&'static str>>,
 }
 
 impl Job {
@@ -84,7 +88,19 @@ impl Job {
             exit,
             background: AtomicBool::new(false),
             finished: Mutex::new(None),
+            began: Instant::now(),
+            stopped_by: Mutex::new(None),
         }
+    }
+
+    /// Note who ended it (`user` or `bot`), before it is killed.
+    pub fn mark_stopped(&self, by: &'static str) {
+        lock(&self.stopped_by).get_or_insert(by);
+    }
+
+    /// Who ended it, if someone did.
+    pub fn stopped_by(&self) -> Option<&'static str> {
+        *lock(&self.stopped_by)
     }
 
     /// The text the command shows now (output so far, or the screen).
@@ -218,6 +234,7 @@ impl Jobs {
         let jobs = self.list(bot_id);
         let running: Vec<_> = jobs.iter().filter(|j| j.exit_code().is_none()).collect();
         for j in &running {
+            j.mark_stopped("user");
             j.kill();
         }
         running.len()
@@ -227,6 +244,7 @@ impl Jobs {
     pub fn stop_terminals(&self, bot_id: i64) {
         for j in self.list(bot_id) {
             if matches!(j.screen, Screen::Pty(_)) && j.exit_code().is_none() {
+                j.mark_stopped("user");
                 j.kill();
             }
         }

@@ -4,16 +4,13 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use anybot_store::{Db, Event, NewEvent, Thread};
-use serde::Serialize;
-use serde_json::{Value, json};
+use anybot_store::{Db, NewEvent, Thread};
+use serde_json::Value;
 use tokio::sync::watch;
 
 use crate::cooldown::Cooldown;
 use crate::error::{Error, Result};
 use crate::gateway::Gateway;
-use crate::manage::ForkInfo;
-use crate::projection::{Item, QueuedItem, Status, project, queue_of};
 use crate::slots::BotSlots;
 use crate::slots::ThreadState;
 use anybot_tools::Toolbox;
@@ -59,6 +56,11 @@ pub(crate) struct Inner {
     pub(crate) slots: Mutex<HashMap<i64, BotSlots>>,
     pub(crate) titling: Mutex<HashSet<i64>>,
     locks: Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>,
+    /// When this agent was made: background commands started before it
+    /// ended with the server that ran them.
+    pub(crate) born_ms: i64,
+    /// Whether the task that watches background commands runs.
+    pub(crate) watching: std::sync::atomic::AtomicBool,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
@@ -67,39 +69,22 @@ pub struct Agent {
     pub(crate) inner: Arc<Inner>,
 }
 
-/// One page of a thread for the chat view.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct MessagesPage {
-    /// Conversation items, oldest first.
-    pub items: Vec<Item>,
-    /// Messages waiting for the running turn to end.
-    pub queue: Vec<QueuedItem>,
-    /// Whether a turn is running now.
-    pub running: bool,
-    /// Whether a message waits for a free slot of the Bot.
-    pub queued: bool,
-    /// Whether older items exist.
-    pub has_more: bool,
-    /// Pass as `before` to get the next older page.
-    pub next_before: Option<u64>,
-    /// Seq up to which the page is complete; live events after it are new.
-    pub last_seq: u64,
-    /// Messages copied from the thread this one was forked from; only
-    /// sent with the oldest page.
-    pub inherited: Vec<Item>,
-    /// Where the thread was forked from, if it was.
-    pub forked_from: Option<ForkInfo>,
-    /// How far the asking device had read before this page (0 when the
-    /// caller did not say which device); the server fills it in.
-    pub read_seq: u64,
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+mod pages;
 #[cfg(test)]
-mod tests;
+mod pages_tests;
+mod recover;
+
+pub use pages::MessagesPage;
 
 impl std::fmt::Debug for Agent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -130,6 +115,8 @@ impl Agent {
                 slots: Mutex::new(HashMap::new()),
                 titling: Mutex::new(HashSet::new()),
                 locks: Mutex::new(HashMap::new()),
+                born_ms: now_ms(),
+                watching: std::sync::atomic::AtomicBool::new(false),
             }),
         }
     }
@@ -254,137 +241,6 @@ impl Agent {
         }
     }
 
-    /// A page of the thread, ending before `before` (newest if `None`).
-    /// Pages are cut at message boundaries; items are oldest first.
-    pub async fn messages(
-        &self,
-        thread_id: i64,
-        before: Option<u64>,
-        limit: u32,
-    ) -> Result<MessagesPage> {
-        let thread = self.thread(thread_id).await?;
-        // Sampled before the events are read: a runner is unregistered only
-        // after its `turn.ended` is stored, so `running == false` here means
-        // the events read below are complete. Sampling it afterwards could
-        // pair a page that ends mid-turn with an already idle thread.
-        let running = self.is_running(thread_id);
-        let queued = self.is_waiting(thread_id);
-        let db = self.db();
-        let upto = db.thread_last_seq(thread_id).await?;
-        let before = before.map_or(upto + 1, |b| b.min(upto + 1));
-        // The page holds the newest `limit` messages (not events) before `before`.
-        let limit = limit.max(1);
-        let starts = db
-            .thread_message_starts(thread_id, before, limit + 1)
-            .await?;
-        let keep = limit as usize;
-        let (floor, has_more) = match starts.get(keep - 1) {
-            Some(f) if starts.len() > keep => (*f, true),
-            _ => (0, false),
-        };
-        let next_before = has_more.then_some(floor);
-        let mut all = db.thread_range(thread_id, floor, before).await?;
-        // Reactions made after the page's end still belong to its answers.
-        all.extend(
-            db.thread_events_of_kind(thread_id, "chat.reaction", before, upto)
-                .await?,
-        );
-        let running_turns: Vec<i64> = project(&all)
-            .iter()
-            .filter_map(|i| match i {
-                Item::Bot {
-                    turn_id,
-                    status: Status::Running,
-                    ..
-                } => Some(*turn_id),
-                _ => None,
-            })
-            .collect();
-        for turn in running_turns {
-            all.extend(db.turn_deltas(thread_id, turn, upto).await?);
-        }
-        let inter: Vec<Event> = db
-            .thread_interjections(thread_id)
-            .await?
-            .into_iter()
-            .filter(|e| e.seq <= upto)
-            .collect();
-        let (inherited, forked_from) = if has_more {
-            (Vec::new(), None)
-        } else {
-            self.inherited(&thread).await?
-        };
-        Ok(MessagesPage {
-            inherited,
-            forked_from,
-            items: project(&all),
-            queue: queue_of(&inter),
-            running,
-            queued,
-            has_more,
-            next_before,
-            last_seq: upto,
-            read_seq: 0,
-        })
-    }
-
-    /// Close a turn that has no end because the server stopped. The caller
-    /// holds the thread's lock and no runner is active.
-    pub(crate) async fn recover(&self, thread: &Thread) -> Result<()> {
-        let starts = self
-            .db()
-            .thread_events_of_kind(thread.id, "turn.started", 0, u64::MAX)
-            .await?;
-        let Some(started) = starts.last() else {
-            return Ok(());
-        };
-        let ends = self
-            .db()
-            .thread_events_of_kind(thread.id, "turn.ended", started.seq, u64::MAX)
-            .await?;
-        if !ends.is_empty() {
-            return Ok(());
-        }
-        let Some(turn) = started.data.turn_id else {
-            return Ok(());
-        };
-        let partial: String = self
-            .db()
-            .turn_deltas(thread.id, turn, u64::MAX)
-            .await?
-            .iter()
-            .filter_map(|e| serde_json::from_str::<Value>(&e.data.body).ok())
-            .filter_map(|v| v.get("text").and_then(Value::as_str).map(str::to_owned))
-            .collect();
-        if !partial.is_empty() {
-            self.note(
-                thread,
-                turn,
-                "text.done",
-                json!({ "text": partial, "interrupted": true }),
-            )
-            .await?;
-        }
-        let steps = self
-            .db()
-            .thread_range(thread.id, started.seq, u64::MAX)
-            .await?
-            .into_iter()
-            .filter(|e| e.data.turn_id == Some(turn))
-            .collect::<Vec<_>>();
-        let resume = unfinished_tools(&steps);
-        let had_steps = steps.iter().any(|e| e.data.kind == "step.model");
-        let body = json!({
-            "reason": if had_steps { "interrupted" } else { "failed" },
-            "error_kind": "interrupted",
-            "message": anybot_core::coded("restart_interrupted", &[]),
-            "resume": resume,
-            "usage": {},
-        });
-        self.note(thread, turn, "turn.ended", body).await?;
-        Ok(())
-    }
-
     /// Append an event of a turn.
     pub(crate) async fn note(
         &self,
@@ -412,36 +268,4 @@ impl Agent {
         e.step = step.map(i64::from);
         Ok(self.db().append(e).await?)
     }
-}
-
-/// The tools of a turn that were asked for but did not finish: whether each
-/// may have run (it had started) or did not run at all.
-fn unfinished_tools(events: &[Event]) -> Vec<Value> {
-    let body = |e: &Event| serde_json::from_str::<Value>(&e.data.body).unwrap_or(Value::Null);
-    let id = |e: &Event| {
-        body(e)
-            .get("id")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned()
-    };
-    let has = |kind: &str, want: &str| events.iter().any(|e| e.data.kind == kind && id(e) == want);
-    events
-        .iter()
-        .filter(|e| e.data.kind == "tool.call")
-        .filter(|e| !has("tool.finished", &id(e)))
-        .map(|e| {
-            let state = if has("tool.started", &id(e)) {
-                "maybe"
-            } else {
-                "not_run"
-            };
-            let name = body(e)
-                .get("name")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned();
-            json!({ "name": name, "state": state })
-        })
-        .collect()
 }

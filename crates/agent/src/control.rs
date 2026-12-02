@@ -132,6 +132,7 @@ impl Agent {
             "keep_from_seq": boundary,
             "recent_user": recent_user(&events, boundary, crate::looping::RECENT_SAYINGS),
             "manual": true,
+            "state": self.live_state(thread.id).await?,
         });
         let mut e = NewEvent::new("context.summary", "user", body.to_string());
         e.bot_id = Some(thread.bot_id);
@@ -197,7 +198,10 @@ impl Agent {
             Some(b) if b.kind != "group" => b.instructions,
             _ => String::new(),
         };
-        let replay = Replay { model, env: None };
+        let replay = Replay {
+            model,
+            ..Replay::default()
+        };
         Ok(build_messages_with(
             &instructions,
             events,

@@ -45,6 +45,9 @@ pub(super) enum End {
     Failed(String, String),
 }
 
+/// How many times an answer cut at the output limit is continued.
+const MAX_CONTINUE: u32 = 3;
+
 /// Said when even a summary does not make the conversation fit.
 pub(super) const TOO_LONG: &str = "too_long_final";
 
@@ -127,58 +130,40 @@ impl Turn<'_> {
                 };
                 Phase::End(End::Failed(e.kind.name().to_owned(), message))
             }
-            ModelEnd::Finished if self.step_calls.is_empty() => Phase::End(End::Done),
+            ModelEnd::Finished if self.step_calls.is_empty() => self.answered().await?,
             ModelEnd::Finished => {
+                self.cut.0 = false;
                 self.record_step().await?;
                 Phase::Tools(self.step_calls.clone())
             }
         })
     }
 
-    /// Write what the model said in a step that asked for tools, and add it
-    /// to the conversation the next step sends.
-    async fn record_step(&mut self) -> Result<()> {
-        let model = self.model().map(|m| m.model.clone()).unwrap_or_default();
-        let calls: Vec<_> = self
-            .step_calls
-            .iter()
-            .map(|c| {
-                let args =
-                    serde_json::from_str(&c.args_json).unwrap_or_else(|_| json!(c.args_json));
-                json!({ "id": c.id, "name": c.name, "args": args })
-            })
-            .collect();
-        let (think, sign) = self.step_think.clone();
-        let mut body = json!({ "step": self.step, "text": self.step_text, "calls": calls });
-        if !sign.is_empty() {
-            body["thinking"] = json!({ "text": think, "signature": sign, "model": model });
+    /// The model answered without asking for tools: the end, unless the
+    /// answer was cut at the output limit (it goes on, a few times at most)
+    /// or the user sent a message meanwhile (it is answered in this turn).
+    async fn answered(&mut self) -> Result<Phase> {
+        if self.cut.0 && self.cut.1 < MAX_CONTINUE {
+            self.cut.1 += 1;
+            self.record_step().await?;
+            let said = crate::words::GO_ON_AFTER_CUT;
+            self.emit("loop.hint", json!({ "text": said })).await?;
+            self.messages.push(Message::text(Role::User, said));
+            return Ok(Phase::Prepare);
         }
-        self.emit_step("step.model", body).await?;
-        self.active
+        // a message the user sent meanwhile, or a background command that
+        // ended, is answered in this turn (#292)
+        if self
+            .active
             .in_loop
-            .store(true, std::sync::atomic::Ordering::Relaxed);
-        let mut parts = Vec::new();
-        if !sign.is_empty() {
-            parts.push(Part::Thinking {
-                text: think,
-                signature: sign,
-            });
+            .load(std::sync::atomic::Ordering::Relaxed)
+            && (self.interjection_waits().await? || self.job_ended_waits().await?)
+        {
+            self.cut.0 = false;
+            self.record_step().await?;
+            return Ok(Phase::Review(Vec::new()));
         }
-        if !self.step_text.trim().is_empty() {
-            parts.push(Part::Text(self.step_text.clone()));
-        }
-        for c in &self.step_calls {
-            parts.push(Part::ToolUse {
-                id: c.id.clone(),
-                name: c.name.clone(),
-                args_json: c.args_json.clone(),
-            });
-        }
-        self.messages.push(Message {
-            role: Role::Assistant,
-            content: parts,
-        });
-        Ok(())
+        Ok(Phase::End(End::Done))
     }
 
     /// A step is over: its results, what the user interjected and any hints
@@ -188,13 +173,25 @@ impl Turn<'_> {
             results.push(Part::Text(said));
         }
         results.extend(std::mem::take(&mut self.hints).into_iter().map(Part::Text));
+        // going round in circles: a reminder first, the stuck card after (#292)
+        let stuck = self.tracker.stuck();
+        if let Some(said) = self.tracker.nudge() {
+            self.emit("loop.hint", json!({ "text": said })).await?;
+            results.push(Part::Text(said.to_owned()));
+        }
+        // background commands that ended meanwhile (#292)
+        if let Some(n) = self.agent.job_notice(self.thread.id).await? {
+            let body = json!({ "text": n.text, "jobs": n.seqs });
+            self.emit("loop.hint", body).await?;
+            results.push(Part::Text(n.text));
+        }
         if !results.is_empty() {
             self.messages.push(Message {
                 role: Role::User,
                 content: results,
             });
         }
-        if let Some(why) = self.tracker.stuck() {
+        if let Some(why) = stuck {
             return Ok(Phase::Paused(Pause::Stuck(why)));
         }
         Ok(Phase::Prepare)
