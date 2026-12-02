@@ -19,6 +19,7 @@ for exe in /proc/[0-9]*/exe; do
   cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null)
   if [ "${1:-}" != "all" ]; then
     case $cmd in *e2e-data*|*/target/e2e-*|*/tmp/*) continue ;; esac
+    case $path in */fake_*) continue ;; esac
   fi
   echo "$pid $(tr '\0' ' ' <"/proc/$pid/cmdline")"
   pids+=("$pid")
