@@ -31,13 +31,18 @@ function store(list: Preset[]): Preset[] {
   return list;
 }
 
+/** A new id that no saved style has, even when two are saved in the same millisecond. */
+function freshId(list: Preset[]): string {
+  const taken = new Set(list.map((p) => p.id));
+  let n = Date.now();
+  while (taken.has(`p${n}`)) n += 1;
+  return `p${n}`;
+}
+
 export function addPreset(face: FaceData): Preset[] {
   const list = loadPresets();
   const n = list.length + 1;
-  return store([
-    ...list,
-    { id: `p${Date.now()}`, name: `我的風格 ${n}`, face },
-  ]);
+  return store([...list, { id: freshId(list), name: `我的風格 ${n}`, face }]);
 }
 
 export function removePreset(id: string): Preset[] {
