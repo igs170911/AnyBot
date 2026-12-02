@@ -38,6 +38,9 @@ export const outputs: Messages["outputs"] = {
     none: "This kind of file cannot be previewed. Download it instead.",
     loading: "Loading…",
     failed: "Could not read this file",
+    sheets: "Sheets",
+    capped:
+      "Showing the first {rows} rows and {cols} columns ({total} rows and {allCols} columns in all). Download the file to see everything.",
   },
   work: {
     noBots: "No Bots yet",

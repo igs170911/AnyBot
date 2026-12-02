@@ -15,6 +15,7 @@ export const err: Messages["err"] = {
   not_found_provider: "Service not found",
   not_found_secret: "Secret not found",
   not_found_file: "File not found",
+  table_unreadable: "This spreadsheet could not be read",
   price_bad: "A price must be a number from 0 to 1,000,000",
   workdir_outside: "That place is not inside the work folder",
   workdir_offline:

@@ -14,7 +14,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::files::serve;
+use super::files::{is_workbook, serve, table_answer};
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -36,6 +36,8 @@ struct At {
     #[serde(default)]
     path: String,
     download: Option<u8>,
+    table: Option<u8>,
+    sheet: Option<usize>,
 }
 
 /// The real folder and the real path asked for, which must be inside it.
@@ -133,5 +135,8 @@ async fn file(State(state): State<AppState>, Query(at): Query<At>) -> Result<Res
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let (_, mime) = detect_file_kind(&data[..data.len().min(512)], &name);
+    if at.table == Some(1) && is_workbook(&mime, &name) {
+        return table_answer(data, at.sheet.unwrap_or(0)).await;
+    }
     Ok(serve(data, &name, &mime, at.download == Some(1)))
 }

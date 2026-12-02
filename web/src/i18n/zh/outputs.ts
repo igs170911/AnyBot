@@ -36,6 +36,9 @@ export const outputs = {
     none: "這種檔案沒辦法預覽，請下載。",
     loading: "載入中…",
     failed: "讀不到這個檔案",
+    sheets: "工作表",
+    capped:
+      "只顯示前 {rows} 列、{cols} 欄（全部有 {total} 列、{allCols} 欄），要看全部請下載。",
   },
   work: {
     noBots: "還沒有 Bot",
