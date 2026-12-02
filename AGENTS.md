@@ -72,7 +72,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 依賴方向 | crate 之間只能照第九節「依賴方向」依賴（只看一般依賴，不看 dev-dependencies）；多一條邊就擋。改依賴方向要同一次改 `scripts/deps-allowed.json` 和第九節那行字 | `scripts/check-deps.mjs`、`scripts/deps-allowed.json` |
 | 模組要有測試 | `crates/*/src` 裡超過 80 行、有函式的檔案，要有自己的 `#[cfg(test)]`、`名稱/tests.rs`／`名稱_tests.rs`，或 `crates/<c>/tests/` 裡有檔案提到它；舊的例外逐檔列在允許清單，只能減少（有了測試就要從清單刪掉） | `scripts/check-tests.mjs`、`scripts/test-allow.json` |
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
-| 網頁 lint | `biome check .`：Biome 建議規則全開、2 格空白縮排 | `web/biome.json` |
+| 網頁 lint | `biome check --error-on-warnings .`：Biome 建議規則全開、2 格空白縮排，警告也當錯誤 | `web/biome.json` |
 | 網頁測試 | `vitest run` 全過 | `web/package.json` |
 | 設計值 | `web/src` 裡不准新增寫死的 `border-radius: 〇px` 和十六進位顏色；舊的例外逐檔列在允許清單，數量只能減少 | `web/scripts/check-ui-tokens.mjs`、`web/scripts/ui-token-allow.json` |
 | 文件連結 | `cargo doc --workspace --no-deps`，警告當錯誤：壞掉的 `[`型別`]` 連結、連到私有項目都不過（只在 `make check`） | `Makefile` 的 `check`（`RUSTDOCFLAGS="-D warnings"`） |

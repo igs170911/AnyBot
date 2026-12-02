@@ -31,7 +31,7 @@ test("language_switch_shows_english_then_back_to_chinese", async ({
   await expect(page.getByRole("navigation", { name: "Sidebar" })).toBeVisible();
   const rail = await page
     .getByRole("navigation", { name: "Sidebar" })
-    .innerText();
+    .textContent();
   // Bot and group names are the user's own data; the interface words are not
   expect(rail).toContain("Manage");
   expect(rail).not.toMatch(/管理|你|沒有/);

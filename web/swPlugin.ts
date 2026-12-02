@@ -19,7 +19,7 @@ export function swPrecache(): Plugin {
     enforce: "post",
     generateBundle(_options, bundle) {
       const page = bundle["index.html"];
-      if (!page || page.type !== "asset") return;
+      if (page?.type !== "asset") return;
       const html = String(page.source);
       const linked = [
         ...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g),

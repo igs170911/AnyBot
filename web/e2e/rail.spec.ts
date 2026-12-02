@@ -43,7 +43,7 @@ async function start(browser: Browser) {
   const { mkdirSync } = await import("node:fs");
   mkdirSync(DIR, { recursive: true });
   // a key file keeps the run away from the real OS keyring
-  writeFileSync(DIR + "/master.key", "ab".repeat(32), { mode: 0o600 });
+  writeFileSync(`${DIR}/master.key`, "ab".repeat(32), { mode: 0o600 });
   const server = await startServer(DIR);
   const ctx = await browser.newContext({
     baseURL: server.url,
@@ -73,11 +73,11 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
   try {
     const work = await api(ctx, "post", "/api/groups", { name: "工作" });
     const home = await api(ctx, "post", "/api/groups", { name: "家" });
-    await api(ctx, "put", `/api/bots/${ids["程式"]}`, { group_id: work.id });
-    await api(ctx, "put", `/api/bots/${ids["客服"]}`, { group_id: work.id });
-    await api(ctx, "put", `/api/bots/${ids["本機"]}`, { group_id: home.id });
+    await api(ctx, "put", `/api/bots/${ids.程式}`, { group_id: work.id });
+    await api(ctx, "put", `/api/bots/${ids.客服}`, { group_id: work.id });
+    await api(ctx, "put", `/api/bots/${ids.本機}`, { group_id: home.id });
     const page = await ctx.newPage();
-    await page.goto(`/#/chat/${ids["小研"]}`);
+    await page.goto(`/#/chat/${ids.小研}`);
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
     const say = async (text: string) => {
       await page.getByLabel("訊息").fill(text);
@@ -144,8 +144,8 @@ test("move_collapse_delete_and_other_tab", async ({ browser }) => {
   try {
     const page = await ctx.newPage();
     const other = await ctx.newPage();
-    await page.goto(`/#/chat/${ids["小研"]}`);
-    await other.goto(`/#/chat/${ids["小研"]}`);
+    await page.goto(`/#/chat/${ids.小研}`);
+    await other.goto(`/#/chat/${ids.小研}`);
     await page.bringToFront();
     // with no section yet the menu asks for the name at once
     await botRow(page, "雜務").hover();

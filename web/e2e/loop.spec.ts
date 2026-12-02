@@ -202,7 +202,7 @@ test("the length bar shows the percent and 整理對話 makes the summary box", 
   await expect(box).toContainText("較早的對話已整理成摘要");
   await box.getByRole("button").click();
   await expect(box).toContainText("測試摘要");
-  const after = await chip.locator(".ctx-pct").innerText();
-  expect(parseInt(after, 10)).toBeGreaterThanOrEqual(0);
+  const after = await chip.locator(".ctx-pct").textContent();
+  expect(parseInt(after ?? "", 10)).toBeGreaterThanOrEqual(0);
   await svc.stop();
 });
