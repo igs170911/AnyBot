@@ -32,13 +32,15 @@ test("send_and_stream", async ({ page, context }) => {
     // the first piece is on screen while the rest is still on its way
     await expect(reply(page)).toHaveText("你好，");
     await expect(reply(page)).toHaveText("你好，這是回答");
-    await expect(page.locator(".reply .meta")).toContainText("m ·");
-    await expect(page.locator(".reply .meta")).toContainText("7 token");
+    await page.locator(".msg-row:not(.user) .msg-more").first().click();
+    await expect(page.locator(".msg-info")).toContainText("m ·");
+    await expect(page.locator(".msg-info")).toContainText("7 token");
+    await page.keyboard.press("Escape");
+    await page.mouse.click(5, 5);
     await expect(page.locator(".mood")).toContainText("完成");
 
     await say(page, "再說一次");
     await expect(page.locator(".reply .text")).toHaveCount(2);
-    await expect(page.locator(".reply .meta")).toHaveCount(2);
     await page.screenshot({ path: `${SCREENS}/chat.png` });
 
     // a phone-sized reload reads the history back
@@ -62,7 +64,9 @@ test("stop_midway", async ({ page, context }) => {
     await openChat(page, "聊天乙");
     await say(page, "慢慢說");
     await expect(reply(page)).toHaveText("第一段");
-    await expect(page.locator(".mood")).toContainText("回答中");
+    await expect(page.locator(".mood")).toContainText(
+      /正在寫回覆|正在整理回答/,
+    );
     await page.getByRole("button", { name: "停止" }).click();
     await expect(page.locator(".reply .meta")).toContainText("已停止");
     await expect(reply(page)).toHaveText("第一段");

@@ -5,6 +5,7 @@ import { go } from "../../lib/router";
 import { Composer } from "./Composer";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { Messages } from "./Messages";
+import { SelectPanel } from "./SelectPanel";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useMembers } from "./useMembers";
@@ -58,6 +59,7 @@ export function ChatView({
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);
   const marked = useRef(0);
+  const [selecting, setSelecting] = useState<string | null>(null);
   const [quote, setQuote] = useState<{ text: string } | undefined>();
 
   // Tell the server how far this device has read, once the reply has settled.
@@ -152,6 +154,7 @@ export function ChatView({
 
   const ops = {
     service,
+    onSelect: setSelecting,
     onReact: react,
     idle: !state.running && !state.queued,
     onFork: fork,
@@ -219,6 +222,9 @@ export function ChatView({
       </div>
       <div className="chat-foot">
         <div className="chat-col">
+          {selecting !== null ? (
+            <SelectPanel text={selecting} done={() => setSelecting(null)} />
+          ) : null}
           <div className="mood" aria-live="polite">
             <BotFace
               face={(isGroup ? shown : undefined)?.face ?? bot.face}

@@ -26,12 +26,18 @@ export function useLongPress(open: () => void) {
     window.clearTimeout(timer.current);
     from.current = null;
   };
+  // The finger started selecting words (the browser's own handles): not a menu press.
+  useEffect(() => {
+    document.addEventListener("selectionchange", cancel);
+    return () => document.removeEventListener("selectionchange", cancel);
+  });
   return {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType !== "touch") return;
       from.current = { x: e.clientX, y: e.clientY };
       timer.current = window.setTimeout(() => {
         from.current = null;
+        if (window.getSelection()?.toString()) return;
         open();
       }, LONG_PRESS_MS);
     },

@@ -1,4 +1,11 @@
-import { ClipboardType, Copy, GitBranch, Quote, RefreshCw } from "lucide-react";
+import {
+  ClipboardType,
+  Copy,
+  GitBranch,
+  Quote,
+  RefreshCw,
+  TextSelect,
+} from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import type {
@@ -30,6 +37,8 @@ import { VersionSwitch } from "./VersionSwitch";
 export type MessageOps = {
   /** Name of the service with this id, for the ⋯ menu's last line. */
   service: (id: number | null) => string;
+  /** Put the words of a message in the panel under the chat, to select a part. */
+  onSelect: (text: string) => void;
   onReact: (seq: number, emoji: string, on: boolean) => void;
   /** Nothing is running or waiting, so an answer may be written again. */
   idle: boolean;
@@ -63,6 +72,15 @@ function plainItem(text: string): MenuItem {
     label: "複製成純文字",
     icon: <ClipboardType size={14} />,
     run: () => void copyText(plainLines(text)),
+  };
+}
+
+function selectItem(ops: MessageOps, text: string): MenuItem {
+  return {
+    key: "select",
+    label: "選取文字",
+    icon: <TextSelect size={14} />,
+    run: () => ops.onSelect(plainLines(text)),
   };
 }
 
@@ -192,6 +210,7 @@ function BotRow(props: {
     if (shown.text)
       menuItems.push(
         copyItem(shown.text),
+        selectItem(ops, shown.text),
         quoteItem(ops, shown.text),
         plainItem(shown.text),
       );
@@ -252,7 +271,12 @@ function UserRow(props: {
 }) {
   const { ops, text, seq } = props;
   const items = ops
-    ? [copyItem(text), quoteItem(ops, text), forkItem(ops, seq)]
+    ? [
+        copyItem(text),
+        selectItem(ops, text),
+        quoteItem(ops, text),
+        forkItem(ops, seq),
+      ]
     : null;
   return (
     <>
