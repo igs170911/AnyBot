@@ -123,6 +123,8 @@ export const chat: Messages["chat"] = {
     teachLabel: "Tell it what to do",
     send: "Send",
     teach: "Let me show you",
+    askTitle: "{name} asks you",
+    askOwn: "Answer in your own words",
     cutLabel: "Interrupted",
     cutTitle: "This round was interrupted",
     cutBody:

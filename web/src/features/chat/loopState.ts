@@ -57,6 +57,14 @@ export function approvalOf(b: Body): ApprovalCardData {
 export function cardOf(b: Body): LoopCard | null {
   if (b.kind === "limit")
     return { kind: "limit", steps: num(b.steps), limit: num(b.limit) };
+  if (b.kind === "ask")
+    return {
+      kind: "ask",
+      id: str(b.id),
+      question: str(b.question),
+      choices: Array.isArray(b.choices) ? b.choices.map(str) : [],
+      deadline_ms: num(b.deadline_ms),
+    };
   if (b.kind !== "stuck") return null;
   return {
     kind: "stuck",

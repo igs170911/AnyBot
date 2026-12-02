@@ -66,6 +66,11 @@ mod tests {
         );
         let now = call(s.bot, s.thread, "now", json!({}));
         assert!(g.would_allow(&now).await, "the template allows `now`");
+        // the Bot's own tools (#283): they only talk to the user or keep notes
+        for own in ["work_notes", "ask_user"] {
+            let c = call(s.bot, s.thread, own, json!({}));
+            assert!(g.would_allow(&c).await, "the template allows {own}");
+        }
         assert!(!g.would_allow(&shell).await, "a rule blocks it");
         let target = Target::Bot(s.bot);
         let all = json!("allow_all");

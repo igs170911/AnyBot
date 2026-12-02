@@ -56,8 +56,15 @@ export function runningTool(items: ChatItem[]): string | null {
 
 /** Whether the running turn waits at a card for the user's decision. */
 export function waitingForYou(items: ChatItem[]): boolean {
+  return waitingCard(items) !== null;
+}
+
+/** What the running turn waits at, for the words by the face. */
+export function waitingCard(items: ChatItem[]): "ask" | "decide" | null {
   const last = [...items].reverse().find((i) => i.kind === "bot");
-  return last?.kind === "bot" && last.status === "running" && !!last.card;
+  if (last?.kind !== "bot" || last.status !== "running" || !last.card)
+    return null;
+  return last.card.kind === "ask" ? "ask" : "decide";
 }
 
 /** One line of the 繼續 card for a tool that did not finish. */

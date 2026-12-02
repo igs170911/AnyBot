@@ -59,6 +59,7 @@ export const err: Messages["err"] = {
   need_bot: "A Bot must be given",
   name_or_move: "Give name, or move as up or down",
   teach_needed: "Write down how to do it",
+  answer_needed: "Write or pick an answer",
   bad_choice: "Unknown choice",
   card_answered: "This card no longer needs an answer",
   file_too_big: "“{name}” is over 50 MB",

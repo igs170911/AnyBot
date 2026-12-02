@@ -24,7 +24,8 @@
     "zz-acp-tools.spec.ts",
     "ui-agent.spec.ts",
     "expand.spec.ts",
-    "zz-acp-client.spec.ts"
+    "zz-acp-client.spec.ts",
+    "loop-ask.spec.ts"
   ],
   "web/src/features/files/": [
     "files.spec.ts",
@@ -144,7 +145,8 @@
     "zz-acp-tools.spec.ts",
     "outputs.spec.ts",
     "gate.spec.ts",
-    "zz-acp-client.spec.ts"
+    "zz-acp-client.spec.ts",
+    "loop-ask.spec.ts"
   ],
   "crates/provider/": [
     "models.spec.ts",
@@ -158,7 +160,8 @@
     "loop-resume.spec.ts",
     "send.spec.ts",
     "zz-acp-tools.spec.ts",
-    "zz-acp-client.spec.ts"
+    "zz-acp-client.spec.ts",
+    "loop-ask.spec.ts"
   ],
   "crates/core/": [
     "*"

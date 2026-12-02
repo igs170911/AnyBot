@@ -75,6 +75,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.need_bot", "要指定 Bot"),
     ("err.name_or_move", "要給 name，或 move 為 up／down"),
     ("err.teach_needed", "請寫下要教它的做法"),
+    ("err.answer_needed", "請選一個選項或打字回答"),
     ("err.bad_choice", "不認得的選擇"),
     ("err.card_answered", "這張卡已經不用回答了"),
     ("err.file_too_big", "「{name}」超過 50 MB"),

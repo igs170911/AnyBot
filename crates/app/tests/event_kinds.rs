@@ -68,6 +68,17 @@ fn dotted_literals(src: &str) -> Vec<String> {
         .collect()
 }
 
+/// Code that names an event kind: writing one, or matching on one.
+const WRITES: [&str; 7] = [
+    "NewEvent::new(",
+    "emit(",
+    "emit_step(",
+    "append_for(",
+    "thread_event(",
+    "_EVENT: &str",
+    "kind ==",
+];
+
 #[test]
 fn every_kind_in_the_code_is_registered() {
     let families: BTreeSet<&str> = EVENTS
@@ -83,12 +94,17 @@ fn every_kind_in_the_code_is_registered() {
     let mut missing = BTreeSet::new();
     for file in &files {
         let src = std::fs::read_to_string(file).unwrap();
-        for lit in dotted_literals(production_part(&src)) {
-            let family = lit.split_once('.').map_or("", |(f, _)| f);
-            let setting = SETTINGS.iter().any(|s| s.key == lit);
-            let catalog = text(Lang::ZhTw, &lit) != lit;
-            if families.contains(family) && !setting && !catalog && event_def(&lit).is_none() {
-                missing.insert(format!("{lit} ({})", file.display()));
+        for line in production_part(&src).lines() {
+            // a literal in a line that writes or reads a kind counts whatever its family
+            let marked = WRITES.iter().any(|m| line.contains(m));
+            for lit in dotted_literals(line) {
+                let family = lit.split_once('.').map_or("", |(f, _)| f);
+                let setting = SETTINGS.iter().any(|s| s.key == lit);
+                let catalog = text(Lang::ZhTw, &lit) != lit;
+                let kindish = families.contains(family) || marked;
+                if kindish && !setting && !catalog && event_def(&lit).is_none() {
+                    missing.insert(format!("{lit} ({})", file.display()));
+                }
             }
         }
     }

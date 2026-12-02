@@ -210,12 +210,12 @@ const TOOL: [EventDef; 7] = [
     ),
 ];
 
-const LOOP: [EventDef; 6] = [
+const LOOP: [EventDef; 7] = [
     ev(
         "loop.paused",
-        "the turn waits at a step-limit or stuck card",
+        "the turn waits at a card: step limit, stuck, or a question to the person",
         &[
-            f("kind", Ts("\"limit\" | \"stuck\"")),
+            f("kind", Ts("\"limit\" | \"stuck\" | \"ask\"")),
             opt("steps", Int),
             opt("limit", Int),
             opt("reason", Str),
@@ -224,12 +224,16 @@ const LOOP: [EventDef; 6] = [
             opt("why", Str),
             opt("methods", Strs),
             opt("need", Str),
+            opt("id", Str),
+            opt("question", Str),
+            opt("choices", Strs),
+            opt("deadline_ms", Int),
         ],
     ),
     ev(
         "loop.resolved",
-        "the person answered the card",
-        &[f("kind", Str), f("decision", Str)],
+        "the card was answered",
+        &[f("kind", Str), f("decision", Str), opt("id", Str)],
     ),
     ev(
         "loop.auto",
@@ -240,6 +244,11 @@ const LOOP: [EventDef; 6] = [
         "loop.hint",
         "a reminder only the model sees",
         &[f("text", Str), opt("jobs", Arr)],
+    ),
+    ev(
+        "work.notes",
+        "the Bot's own work notes, kept through a summary",
+        &[f("text", Str)],
     ),
     ev(
         "context.collapsed",

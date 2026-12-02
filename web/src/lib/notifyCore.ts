@@ -46,13 +46,19 @@ export function tabTitle(base: string, unread: number): string {
 
 /**
  * What a live event is worth a sound for: `done` when a Bot finished a task,
- * `approve` when an approval card is waiting. Streamed text and steps are not.
+ * `approve` when an approval card or a question card is waiting. Streamed text and steps are not.
  */
 export function soundCue(
   kind: string,
   body: unknown,
 ): "done" | "approve" | null {
   if (kind === "gate.asked") return "approve";
+  // the Bot asks a question: the user is needed just the same
+  if (
+    kind === "loop.paused" &&
+    (body as { kind?: string } | null)?.kind === "ask"
+  )
+    return "approve";
   const reason = (body as { reason?: string } | null)?.reason;
   return kind === "turn.ended" && reason === "done" ? "done" : null;
 }

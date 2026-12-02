@@ -1,12 +1,13 @@
 /** The calls for the agent loop's cards and the length of a conversation. */
 import { request } from "./request";
 
-/** The answer to a card: step limit or stuck. */
+/** The answer to a card: step limit, stuck, or the Bot's question. */
 export type Decision =
   | { decision: "continue" }
   | { decision: "stop" }
   | { decision: "method"; index: number }
-  | { decision: "teach"; text: string };
+  | { decision: "teach"; text: string }
+  | { decision: "answer"; text: string };
 
 /** The 「對話長度」 bar. */
 export type ContextInfo = {
