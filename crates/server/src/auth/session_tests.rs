@@ -114,11 +114,14 @@ async fn a_revoked_device_is_no_longer_found() {
 #[tokio::test]
 async fn log_appends_an_auth_event_with_the_json_body() {
     let s = state("session-log");
-    log(&s, "auth.test", json!({"device_id": "d1"}))
+    log(&s, "auth.logout", json!({"device_id": "d1"}))
         .await
         .unwrap();
     let events = s.db().read_since(0, 10).await.unwrap();
-    let e = events.iter().find(|e| e.data.kind == "auth.test").unwrap();
+    let e = events
+        .iter()
+        .find(|e| e.data.kind == "auth.logout")
+        .unwrap();
     assert_eq!(e.data.actor, "you");
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&e.data.body).unwrap(),

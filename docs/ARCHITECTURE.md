@@ -45,6 +45,8 @@ flowchart TD
 | `app` | 執行檔：只負責參數、開資料夾、起伺服器 | `crates/app/src/main.rs` |
 | `web/` | 網頁：`lib/`（api、事件串流）、`ui/`（共用元件）、`features/<功能>/` | `web/src/lib/api.ts`、`eventStream.ts` |
 
+**網頁的型別從 Rust 產生**（不手寫第二份）：`make gen-types`（`crates/app/src/bin/gen_types.rs`）寫出 `web/src/lib/generated/events.ts`（每種事件的 body，從 `core` 的事件登記表）和 `api.ts`（聊天 API：`MessagesPage`、`ChatItem`…，從 `agent` 的 struct 用 `ts-rs` derive）；`web/src/lib/chatTypes.ts` 從這裡轉出。改了事件格式或這些 struct 沒重產，`crates/app/tests/generated_types.rs` 會失敗。伺服器用 `json!` 組的回應（Bot、Provider、設定…）還是手寫在 `web/src/lib/api/`。
+
 接線在 `crates/server/src/state.rs`：建出 `PermissionGate`、沙盒、`Files`，用 `Toolbox::with_sandbox(..).with_gate(..).with_tools(files.tools())` 組好交給 `Agent`；模型服務由 `server/src/gateway.rs` 的 `SavedServices` 實作 `agent` 的 `Gateway`。紀錄檔：`server/src/logs.rs` 在資料夾的 `logs/` 輪替寫檔（每個 `/api` 請求一行帶 request id，`logs/trace.rs` 另外讀事件表，每個回合步驟一行帶 thread／turn／step，只有代號和工具名），「資料放在哪」那張卡下載。
 
 ## 三、一個請求從網頁到模型再回來
@@ -78,6 +80,8 @@ flowchart TD
 - 表在 `crates/store/migrations/0001_events.sql`：`seq`（自動遞增，全域順序）、`at_ms`、`bot_id`、`thread_id`、`turn_id`、`step`、`kind`、`actor`、`body`（JSON 文字）、`v`（格式版本）、`client_id`（唯一，重複寫入只存一筆）。
 - 寫入：`store` 只有一條寫入執行緒（`db/writer.rs`），所有寫入排隊；讀取用另一組唯讀連線。每次寫入後用 broadcast 通知有新的 `seq`。
 - 常見的 `kind`：`chat.user`、`interject.queued`、`job.started`／`job.ended`（背景指令）、`loop.hint`（只給模型看的提醒）、`work.notes`（Bot 的工作筆記，摘要後原文補回）、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
+- **事件格式只寫在一個地方**（NFR-act-7）：`crates/core/src/events/kinds.rs`（和 `kinds/admin.rs`）列出每一種 `kind`、body 的欄位和型別、版本號（寫進 `v`）。`NewEvent::new` 從這裡拿版本號；debug 版（測試、e2e、`make run`）的 `store` 寫入時用 `anybot_core::check_event` 檢查，種類或欄位沒登記、型別不對就拒絕；`crates/app/tests/event_kinds.rs` 再掃一次程式碼裡所有 `"家族.名稱"` 字串。新增事件或欄位要先登記，改了讀法要加版本號。
+- **大型內容另存成檔**（ARCH-6、FR-act-3）：事件只留雜湊。`store/src/blobs.rs` 把內容存在資料夾的 `blobs/<前兩碼>/<sha256>`，一樣的內容只存一份。現在存的有：一步的提示詞裡 4 KiB 以上的訊息（`agent/src/prompt_blobs.rs`，事件裡變成 `{role, blob}`，系統提示詞每輪都一樣所以只存一份）、工具的完整輸出（`files/src/output.rs`，給模型的編號由雜湊算出，`read_result` 讀回）。blob 30 天沒再寫入就由伺服器每小時的清理刪掉（FR-act-6，`server/src/lib.rs`），事件還在：看完整提示詞時那一則顯示「內容已過期（保留 30 天）」，`read_result` 告訴模型已過期；「資料放在哪」的「工具輸出、完整提示詞」算的就是 `blobs/` 加舊的 `tool-output/`。沒有手動清的按鈕（12-03 決定）。使用者附的檔案也照內容雜湊存在 `files/`（跟 Bot 交的檔案一樣），舊的 `files/<亂數 id>` 照樣讀得到。
 - **討論串是事件的投影**：`agent/src/projection.rs` 把事件由舊到新折成畫面上的項目（`text.delta` 累加，到 `text.done` 取代；一則 Bot 回答怎麼被事件改變在 `projection/bot.rs`，工具步驟和卡片在 `projection/steps.rs`）。聊天畫面一頁一頁讀在 `agent/pages.rs`；伺服器中途停掉留下沒結束的一輪，由 `agent/recover.rs` 收尾。沒有另外存「訊息表」。
 - **串流不會漏、不會重**：`events.rs` 的 `pump` 永遠先從資料庫讀 `seq` 之後的事件，再等 broadcast 提醒；訂閱在讀取之前，中間寫入的事件不會被漏掉；落後的接收者也不會跳過或重複。斷線重連用 `Last-Event-ID`（或 `?since=`）從上次的 `seq` 接著送。
 - 網頁開新頁面時先問 `/api/events/tail` 取得現在的最新 `seq`，載入歷史後再從那裡接串流（`eventStream.ts` 的 `started`）。

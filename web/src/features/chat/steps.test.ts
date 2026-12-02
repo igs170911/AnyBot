@@ -28,6 +28,8 @@ const bot = (over: Partial<BotItem>): BotItem => ({
   output: null,
   error: null,
   notes: [],
+  steps: [],
+  resume: [],
   speaker: null,
   nth: null,
   total: null,

@@ -2,9 +2,13 @@
 
 use std::time::{Duration, SystemTime};
 
-use super::{FIRST_ID, HALF, KEEP, MAX_CHARS, dir, for_model, newest, read_stored};
+use super::{
+    BLOB_ID_BASE, HALF, MAX_CHARS, blobs, for_model, legacy_dir, newest, read_stored, sweep_dir,
+    sweep_legacy_outputs,
+};
 use crate::tests::rig::{Rig, rig};
 use crate::words;
+use anybot_store::BLOB_KEEP;
 
 fn long(n: usize) -> String {
     (0..n)
@@ -43,7 +47,7 @@ async fn output_within_the_limit_is_given_whole_and_nothing_is_kept() {
     let r = rig("out-short").await;
     let text = long(MAX_CHARS);
     assert_eq!(cut(&r, &text).await, text);
-    assert!(!dir(&r.db).exists());
+    assert!(!blobs(&r.db).exists());
 }
 
 #[tokio::test]
@@ -53,24 +57,24 @@ async fn long_output_keeps_head_and_tail_and_names_where_the_whole_is() {
     let got = cut(&r, &text).await;
     assert!(got.starts_with(&text[..HALF]));
     assert!(got.ends_with(&text[text.len() - HALF..]));
+    let id = id_of(&got);
+    assert!(id >= BLOB_ID_BASE, "a blob id: {id}");
     assert!(
-        got.contains(&words::cut_notice(1000, MAX_CHARS + 1000, FIRST_ID, HALF)),
+        got.contains(&words::cut_notice(1000, MAX_CHARS + 1000, id, HALF)),
         "{}",
         &got[HALF..HALF + 300]
-    );
-    assert_eq!(
-        std::fs::read_to_string(dir(&r.db).join(format!("{FIRST_ID}.txt"))).unwrap(),
-        text
     );
 }
 
 #[tokio::test]
-async fn each_cut_output_gets_the_next_id() {
+async fn the_same_output_is_kept_once_under_the_same_id() {
     let r = rig("out-ids").await;
     let text = long(MAX_CHARS + 5);
     let a = id_of(&cut(&r, &text).await);
     let b = id_of(&cut(&r, &text).await);
-    assert_eq!((a, b), (FIRST_ID, FIRST_ID + 1));
+    assert_eq!(a, b, "same content, same blob");
+    let other = id_of(&cut(&r, &long(MAX_CHARS + 6)).await);
+    assert_ne!(a, other);
 }
 
 #[tokio::test]
@@ -108,33 +112,41 @@ async fn the_stored_output_is_read_back_in_pages() {
 async fn an_unknown_id_reads_nothing() {
     let r = rig("out-unknown").await;
     assert!(read_stored(&r.db, 42, 0).is_none());
+    assert!(read_stored(&r.db, BLOB_ID_BASE + 7, 0).is_none());
 }
 
 #[tokio::test]
-async fn output_older_than_a_week_is_swept_when_the_next_one_is_kept() {
+async fn outputs_kept_before_blobs_are_read_back_by_their_old_id() {
+    let r = rig("out-legacy").await;
+    std::fs::create_dir_all(legacy_dir(&r.db)).unwrap();
+    std::fs::write(legacy_dir(&r.db).join("1000000001.txt"), "old output").unwrap();
+    assert_eq!(read_stored(&r.db, 1_000_000_001, 0).unwrap(), "old output");
+}
+
+#[tokio::test]
+async fn old_outputs_from_before_blobs_are_swept_after_the_blob_keep() {
     let r = rig("out-sweep").await;
-    let text = long(MAX_CHARS + 5);
-    let old = id_of(&cut(&r, &text).await);
-    let newer = id_of(&cut(&r, &text).await);
-    let path = dir(&r.db).join(format!("{old}.txt"));
-    let file = std::fs::File::options().write(true).open(&path).unwrap();
-    file.set_modified(SystemTime::now() - KEEP - Duration::from_secs(60))
+    assert_eq!(sweep_legacy_outputs(&r.db), 0, "no folder, nothing to do");
+    let dir = legacy_dir(&r.db);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (old, fresh) = (dir.join("1.txt"), dir.join("2.txt"));
+    std::fs::write(&old, "old").unwrap();
+    std::fs::write(&fresh, "fresh").unwrap();
+    let file = std::fs::File::options().write(true).open(&old).unwrap();
+    file.set_modified(SystemTime::now() - BLOB_KEEP - Duration::from_secs(60))
         .unwrap();
     drop(file);
-    let fresh = id_of(&cut(&r, &text).await);
-    assert!(!path.exists(), "the old one is gone");
-    assert!(
-        read_stored(&r.db, newer, 0).is_some(),
-        "the recent one stays"
-    );
-    assert_eq!(fresh, newer + 1);
+    assert_eq!(sweep_legacy_outputs(&r.db), 1);
+    assert!(!old.exists(), "the old one is gone");
+    assert!(fresh.exists(), "the recent one stays");
+    assert_eq!(sweep_dir(&dir, Duration::ZERO), 1, "keep 0 sweeps the rest");
 }
 
 #[tokio::test]
 async fn when_nothing_can_be_stored_the_cut_says_so() {
     let r = rig("out-unsaved").await;
     // a plain file where the folder has to be
-    std::fs::write(dir(&r.db), "in the way").unwrap();
+    std::fs::write(blobs(&r.db), "in the way").unwrap();
     let text = long(MAX_CHARS + 10);
     let got = cut(&r, &text).await;
     assert!(

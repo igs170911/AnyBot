@@ -19,7 +19,7 @@ async fn event(kind: &str, body: serde_json::Value) -> Event {
 #[tokio::test]
 async fn a_turn_line_names_the_ids_and_the_tool_but_not_its_arguments() {
     let call =
-        json!({ "name": "shell", "args": { "command": "echo ghp_secret" }, "text": "hello" });
+        json!({ "name": "shell", "args": { "command": "echo ghp_secret", "note": "hello" } });
     let line = turn_line(&event("tool.call", call).await).unwrap();
     assert!(line.starts_with("turn thread=7 turn=3 step=2 seq="));
     assert!(line.ends_with("event=tool.call name=shell"));

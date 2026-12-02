@@ -58,6 +58,7 @@ export const userItem = (s: number, text: string): ChatItem => ({
   seq: s,
   at_ms: 1_700_000_000_000,
   text,
+  attachments: [],
 });
 
 export const botItem = (s: number, text: string, over = {}): BotItem => ({
@@ -75,6 +76,8 @@ export const botItem = (s: number, text: string, over = {}): BotItem => ({
   output: null,
   error: null,
   notes: [],
+  steps: [],
+  resume: [],
   speaker: null,
   nth: null,
   total: null,

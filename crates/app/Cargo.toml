@@ -11,6 +11,10 @@ workspace = true
 name = "anybot"
 path = "src/main.rs"
 
+[[bin]]
+name = "gen-types"
+path = "src/bin/gen_types.rs"
+
 [dependencies]
 anybot-core = { path = "../core" }
 anybot-store = { path = "../store" }

@@ -151,11 +151,12 @@ async fn an_attachment_is_copied_into_the_inbox_and_read_back() {
         image: false,
     };
     r.db.add_attachment(a, b"hello".to_vec()).await.unwrap();
-    let at = crate::save_to_inbox(&r.db, r.bot, "cd34", "notes.txt")
+    let src = r.db.attachment_file("cd34").await.unwrap().unwrap();
+    let at = crate::save_to_inbox(&r.db, r.bot, &src, "notes.txt")
         .await
         .unwrap();
     assert_eq!(at, "inbox/notes.txt");
-    let again = crate::save_to_inbox(&r.db, r.bot, "cd34", "notes.txt")
+    let again = crate::save_to_inbox(&r.db, r.bot, &src, "notes.txt")
         .await
         .unwrap();
     assert_eq!(again, "inbox/notes (2).txt", "never overwrites");

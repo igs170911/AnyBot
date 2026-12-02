@@ -14,7 +14,7 @@ fn main() {
     };
     let seq = rt.block_on(async {
         let db = Db::open(&dir).ok()?;
-        db.append(NewEvent::new("message", "test", "{\"hello\":1}"))
+        db.append(NewEvent::new("test", "test", "{\"text\":\"hello\"}"))
             .await
             .ok()
     });

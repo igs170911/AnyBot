@@ -170,7 +170,7 @@ impl Agent {
         if messages.is_empty() {
             return Err(Error::NotFound);
         }
-        Ok(messages)
+        Ok(crate::prompt_blobs::resolve(self.db(), messages).await)
     }
 
     /// The Bot whose settings and models a thread uses (a group chat uses its first member's).

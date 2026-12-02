@@ -77,6 +77,7 @@ export const en: Messages = {
     prompt: "Prompt sent to the model",
     promptLoading: "Loading the prompt…",
     promptGone: "The prompt of this step is not available",
+    expired: "Content expired (kept for 30 days)",
   },
   files: {
     workDir: "Work folder",

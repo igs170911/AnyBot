@@ -64,7 +64,7 @@ async fn a_bots_activity_is_its_latest_message_first_line() {
 }
 
 #[tokio::test]
-async fn activity_skips_deleted_threads_and_survives_odd_bodies() {
+async fn activity_skips_deleted_threads_and_an_empty_reply_is_an_empty_line() {
     let db = Db::open(&temp_dir("tlist-activity-odd")).unwrap();
     let a = bot(&db, "甲").await;
     let t1 = db.thread_for_bot(a).await.unwrap().unwrap().id;
@@ -80,7 +80,8 @@ async fn activity_skips_deleted_threads_and_survives_odd_bodies() {
         db.bot_activity().await.unwrap()[0].line,
         "from the live thread"
     );
-    say(&db, t1, "text.done", "not json").await;
+    // (a body that is not JSON can no longer be stored: events are checked)
+    text(&db, t1, "text.done", "").await;
     assert_eq!(
         db.bot_activity().await.unwrap()[0].line,
         "",

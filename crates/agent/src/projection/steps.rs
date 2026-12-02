@@ -4,40 +4,48 @@
 use anybot_store::Event;
 use serde::Serialize;
 use serde_json::Value;
+use ts_rs::TS;
 
 use super::{Item, body};
 
 /// What a turn's tool events add to its item.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 pub struct LoopView {
     /// The tools called, in order.
     pub steps: Vec<StepItem>,
     /// The card the turn waits at, if it does.
+    #[ts(optional = nullable)]
     pub card: Option<Card>,
     /// The tools of an interrupted turn.
     pub resume: Vec<ResumeTool>,
 }
 
 /// One tool the Bot called: a line under 「顯示步驟」.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(rename = "StepLine")]
 pub struct StepItem {
     /// The call's id.
     pub id: String,
     /// The tool.
     pub name: String,
     /// The arguments.
+    #[ts(type = "unknown")]
     pub args: Value,
     /// `waiting` (for the user's permission), `running`, `done`, `failed`,
     /// `denied` or `stopped`.
+    #[ts(type = "ToolState")]
     pub state: String,
     /// What it returned, once it has.
     pub result: Option<String>,
     /// How the approval card was answered (`allow_once`, `deny_always`,
     /// `timeout`, …), if one was shown for this call.
+    #[ts(optional = nullable)]
     pub decision: Option<String>,
     /// The output so far, while a command is still running.
+    #[ts(optional = nullable)]
     pub live: Option<String>,
     /// More for the list to show (a diff), once it has finished.
+    #[ts(type = "StepDetail | null", optional)]
     pub detail: Option<Value>,
     /// How long it took, in milliseconds.
     pub duration_ms: Option<u64>,
@@ -46,8 +54,9 @@ pub struct StepItem {
 }
 
 /// A card the turn waits at.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[ts(rename = "LoopCard")]
 pub enum Card {
     /// The step limit was reached.
     Limit {
@@ -73,7 +82,7 @@ pub enum Card {
     },
     /// The permission gate asks whether a call may run: the body of the
     /// `gate.asked` event (what, where, why, the drafted rules).
-    Approve(Value),
+    Approve(#[ts(type = "GateAskedBody")] Value),
     /// The Bot asks the user a question (`ask_user`, FR-chat-16).
     Ask {
         /// The call that asks.
@@ -88,11 +97,12 @@ pub enum Card {
 }
 
 /// A tool of an interrupted turn, for the 繼續 card.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 pub struct ResumeTool {
     /// The tool.
     pub name: String,
     /// `maybe` (it may have run), `not_run`, or `done`.
+    #[ts(type = "\"maybe\" | \"not_run\" | \"done\"")]
     pub state: String,
 }
 

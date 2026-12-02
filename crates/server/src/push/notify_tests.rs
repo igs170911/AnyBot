@@ -168,7 +168,7 @@ async fn events_without_a_bot_thread_and_turn_or_of_other_kinds_are_ignored() {
     let mut texts = HashMap::new();
     let bare = event(&state, "gate.asked", json!({"shown": "x"}), None).await;
     handle(&state, &bare, &mut texts).await;
-    let other = event(&state, "tool.called", json!({}), Some((1, 2, 3))).await;
+    let other = event(&state, "tool.started", json!({}), Some((1, 2, 3))).await;
     handle(&state, &other, &mut texts).await;
     assert_eq!(fake.count(), 0);
     assert!(texts.is_empty());

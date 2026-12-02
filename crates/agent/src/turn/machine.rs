@@ -114,6 +114,7 @@ impl Turn<'_> {
         }
         self.logged = self.messages.len();
         self.prompt_dirty = false;
+        crate::prompt_blobs::offload(self.agent.db(), &mut body["messages"]).await;
         self.emit_step("step.prompt", body).await?;
         Ok(Phase::Model)
     }

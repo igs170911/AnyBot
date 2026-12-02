@@ -14,6 +14,12 @@ for (const [name, width, height] of [
     mkdirSync(`${DIR}/files`, { recursive: true });
     writeFileSync(`${DIR}/master.key`, "ab".repeat(32), { mode: 0o600 });
     writeFileSync(`${DIR}/files/big.bin`, Buffer.alloc(3 * 1024 * 1024));
+    // large content kept by hash (FR-act-3), counted with the tool output
+    mkdirSync(`${DIR}/blobs/ab`, { recursive: true });
+    writeFileSync(
+      `${DIR}/blobs/ab/${"ab".repeat(32)}`,
+      Buffer.alloc(2 * 1024 * 1024),
+    );
     const server = await startServer(DIR);
     const ctx = await browser.newContext({
       baseURL: server.url,
@@ -28,6 +34,12 @@ for (const [name, width, height] of [
       await expect(card.locator('[data-part="files"]')).toContainText("3.0 MB");
       await expect(card.locator('[data-part="database"]')).toContainText(
         /KB|MB/,
+      );
+      await expect(card.locator('[data-part="outputs"]')).toContainText(
+        "完整提示詞（留 30 天）",
+      );
+      await expect(card.locator('[data-part="outputs"]')).toContainText(
+        "2.0 MB",
       );
       await expect(card.locator("li")).toHaveCount(7);
       // the log files download from their own row, with request ids and no secrets

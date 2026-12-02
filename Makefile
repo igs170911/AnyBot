@@ -1,4 +1,4 @@
-.PHONY: hooks stop e2e e2e-changed perf check-fast check-full check check-all coverage test file-size web-check run
+.PHONY: gen-types hooks stop e2e e2e-changed perf check-fast check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -56,3 +56,7 @@ hooks:
 
 stop:
 	./scripts/stop.sh
+
+# Write web/src/lib/generated/*.ts from the Rust types (a test fails when they are out of date).
+gen-types:
+	cargo run -q -p anybot-app --bin gen-types

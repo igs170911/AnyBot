@@ -130,7 +130,15 @@ describe("ChatView", () => {
     const api = await ready(
       mkPage({
         running: true,
-        queue: [{ seq: 5, at_ms: 1, text: "wait for me", now: false }],
+        queue: [
+          {
+            seq: 5,
+            at_ms: 1,
+            text: "wait for me",
+            now: false,
+            attachments: [],
+          },
+        ],
       }),
     );
     api.on("POST /threads/:id/queue/:seq/now", { ok: true });

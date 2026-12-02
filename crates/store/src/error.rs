@@ -46,6 +46,9 @@ pub enum Error {
         /// Error of the restore.
         restore: String,
     },
+    /// An event does not match its registered format.
+    #[error("{0}")]
+    Event(#[from] anybot_core::EventError),
     /// A setting value was refused.
     #[error("{0}")]
     Setting(#[from] anybot_core::SettingError),

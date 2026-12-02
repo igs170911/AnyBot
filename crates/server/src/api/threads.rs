@@ -172,7 +172,9 @@ async fn send(
         super::attachments::check_gate(&state, bot, &a.name).await?;
         let mut shown = super::attachments::view(&a);
         // a copy in the Bot's work folder, where read_file finds it (FR-out-4)
-        if let Ok(at) = anybot_files::save_to_inbox(state.db(), bot, &a.id, &a.name).await {
+        if let Some(src) = state.db().attachment_file(&a.id).await?
+            && let Ok(at) = anybot_files::save_to_inbox(state.db(), bot, &src, &a.name).await
+        {
             shown["inbox"] = Value::String(at);
         }
         files.push(shown);

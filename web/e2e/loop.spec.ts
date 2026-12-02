@@ -1,3 +1,5 @@
+import { rmSync } from "node:fs";
+import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
@@ -66,6 +68,48 @@ test("steps on a phone", async ({ page, context }) => {
   await page.locator(".step-line").click();
   await expect(page.locator(".step-prompt-text")).toContainText("現在幾點");
   await page.screenshot({ path: `${SCREENS}/loop-steps-phone.png` });
+  await svc.stop();
+});
+
+test("a prompt message past its 30 days shows 內容已過期", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const svc = await loopService(once("now", {}, "好了。"));
+  await login(context);
+  const bot = await loopBot(context, "過期Bot", svc);
+  await page.goto(`/#/chat/${bot}`);
+  // a message of 4 KiB or more is kept as a blob, not in the event (FR-act-3)
+  await say(page, `長訊息 ${"字".repeat(2000)}`);
+  await expect(page.locator(".reply .text").last()).toContainText("好了");
+  // what the hourly clean-up does after 30 days (FR-act-6)
+  rmSync(path.resolve(import.meta.dirname, "../../target/e2e-data/blobs"), {
+    recursive: true,
+    force: true,
+  });
+  await openSteps(page);
+  await page.locator(".step-line").first().click();
+  const text = page.locator(".step-prompt-text");
+  await expect(text).toContainText("內容已過期（保留 30 天）");
+  await text.scrollIntoViewIfNeeded();
+  await text.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await page.screenshot({ path: `${SCREENS}/prompt-expired.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await openSteps(page);
+  await page.locator(".step-line").first().click();
+  await expect(text).toContainText("內容已過期（保留 30 天）");
+  await text.scrollIntoViewIfNeeded();
+  await text.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  // the first-visit tip over the send button would cover the box
+  const tip = page.getByRole("button", { name: "知道了" });
+  if (await tip.isVisible()) await tip.click();
+  await page.screenshot({ path: `${SCREENS}/prompt-expired-phone.png` });
   await svc.stop();
 });
 

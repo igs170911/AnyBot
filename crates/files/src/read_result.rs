@@ -37,6 +37,9 @@ impl Tool for ReadResult {
             if let Some(t) = super::read_stored(&ctx.db, id, offset) {
                 return ToolOutput::ok(t);
             }
+            if id >= super::output::BLOB_ID_BASE {
+                return ToolOutput::error(super::words::result_expired(id));
+            }
             let events = ctx
                 .db
                 .thread_events_of_kind(ctx.thread_id, "tool.finished", id, id)
