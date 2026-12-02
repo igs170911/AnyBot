@@ -1,0 +1,305 @@
+import {
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
+import { fakeApi } from "../../lib/fakeApi.testutil";
+import { bot } from "./fixtures.testutil";
+
+vi.mock(
+  "../../lib/eventStream",
+  async () => (await import("./events.testutil")).eventStreamMock,
+);
+
+import { Rail } from "./Rail";
+
+configure({ asyncUtilTimeout: 5000 });
+
+beforeEach(() => {
+  window.location.hash = "#/";
+  localStorage.clear();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const GROUPS = [
+  { id: 1, name: "Work", sort: 1 },
+  { id: 2, name: "Fun", sort: 2 },
+];
+
+function setup(
+  bots = [
+    bot(1, { name: "Alpha", pinned: true }),
+    bot(2, { name: "Beta", group_id: 1, last_line: "**hello** there" }),
+    bot(3, { name: "Gamma" }),
+  ],
+  over: Partial<Parameters<typeof Rail>[0]> = {},
+) {
+  const api = fakeApi({
+    "GET /tasks/counts": { waiting: 0, running: 0 },
+    "PUT /bots/:id": {},
+    "POST /groups": { id: 9, name: "New", sort: 3 },
+    "PUT /groups/:id": {},
+    "DELETE /groups/:id": { ok: true },
+    "POST /auth/logout": { ok: true },
+    ...((over as { routes?: Record<string, unknown> }).routes ?? {}),
+  });
+  const props = {
+    view: "",
+    bots,
+    answering: {},
+    groups: GROUPS,
+    current: undefined,
+    changed: vi.fn(),
+    open: false,
+    close: vi.fn(),
+    onLoggedOut: vi.fn(),
+    ...over,
+  };
+  render(<Rail {...props} />);
+  return { api, props };
+}
+const menuOf = (name: string) =>
+  fireEvent.click(
+    screen.getAllByRole("button", {
+      name: t("shell.menu.options", { name }),
+    })[0],
+  );
+
+describe("Rail", () => {
+  it("shows pinned bots, loose bots and sections with their bots", () => {
+    setup();
+    expect(
+      screen.getAllByRole("link", { name: "Alpha" })[0].getAttribute("href"),
+    ).toBe("#/chat/1");
+    expect(screen.getByRole("region", { name: "Bot" })).toBeTruthy();
+    const work = screen.getByRole("region", { name: "Work" });
+    expect(within(work).getByText("Beta")).toBeTruthy();
+    expect(within(work).getByText("hello there")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Fun" })).toBeTruthy();
+  });
+
+  it("marks the current bot, and waiting / unread dots", () => {
+    setup(
+      [
+        bot(1, { name: "Alpha", waiting: true }),
+        bot(2, { name: "Beta", unread: true }),
+        bot(3, { name: "Gamma", unread: true }),
+      ],
+      { current: 3 },
+    );
+    expect(
+      screen.getByRole("link", { name: "Gamma" }).getAttribute("aria-current"),
+    ).toBe("page");
+    expect(
+      screen.getAllByRole("img", { name: t("shell.dot.waiting") }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole("img", { name: t("shell.dot.unread") }),
+    ).toHaveLength(1);
+  });
+
+  it("an empty rail says so", () => {
+    setup([]);
+    expect(screen.getByText(t("shell.railEmpty"))).toBeTruthy();
+  });
+
+  it("folding a section hides its bots and is remembered", () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Work" }), {
+      detail: 1,
+    });
+    expect(screen.queryByText("Beta")).toBeNull();
+    expect(localStorage.getItem("anybot.rail.collapsed")).toContain("g1");
+    fireEvent.click(screen.getByRole("button", { name: "Bot" }));
+    expect(screen.queryByText("Gamma")).toBeNull();
+  });
+
+  it("the bot menu pins a bot through the API and asks the list to reload", async () => {
+    const { api, props } = setup();
+    menuOf("Gamma");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.pin") }),
+    );
+    await waitFor(() => expect(props.changed).toHaveBeenCalled());
+    expect(api.called("PUT /bots/:id")[0].path).toBe("/bots/3");
+    expect(api.called("PUT /bots/:id")[0].body).toEqual({ pinned: true });
+  });
+
+  it("move to a section, and out of it", async () => {
+    const { api } = setup();
+    menuOf("Gamma");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.move") }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Fun" }));
+    await waitFor(() => expect(api.called("PUT /bots/:id")).toHaveLength(1));
+    expect(api.called("PUT /bots/:id")[0].body).toEqual({ group_id: 2 });
+    menuOf("Beta");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.move") }),
+    );
+    expect(
+      (screen.getByRole("menuitem", { name: "Work" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.noSection") }),
+    );
+    await waitFor(() => expect(api.called("PUT /bots/:id")).toHaveLength(2));
+    expect(api.called("PUT /bots/:id")[1].body).toEqual({ group_id: null });
+  });
+
+  it("move to a new section asks for a name, makes it, then moves the bot", async () => {
+    const { api } = setup(undefined, { groups: [] });
+    menuOf("Gamma");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.moveNew") }),
+    );
+    fireEvent.change(screen.getByLabelText(t("shell.group.name")), {
+      target: { value: "Ideas" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: t("shell.groupNew.create") }),
+    );
+    await waitFor(() => expect(api.called("PUT /bots/:id")).toHaveLength(1));
+    expect(api.called("POST /groups")[0].body).toEqual({ name: "Ideas" });
+    expect(api.called("PUT /bots/:id")[0].body).toEqual({ group_id: 9 });
+  });
+
+  it("the menu offers stop and edit; edit goes to the bot's settings", async () => {
+    const { api } = setup(undefined, {
+      routes: { "POST /bots/:id/stop": { ok: true } },
+    } as never);
+    menuOf("Gamma");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.stop") }),
+    );
+    await waitFor(() =>
+      expect(api.called("POST /bots/:id/stop")).toHaveLength(1),
+    );
+    menuOf("Gamma");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.editBot") }),
+    );
+    expect(window.location.hash).toBe("#/manage/bot/3");
+  });
+
+  it("a right click opens the same menu", () => {
+    setup();
+    fireEvent.contextMenu(
+      screen
+        .getAllByRole("link", { name: "Gamma" })[0]
+        .closest("li") as HTMLElement,
+    );
+    expect(
+      screen.getByRole("menu", {
+        name: t("shell.menu.options", { name: "Gamma" }),
+      }),
+    ).toBeTruthy();
+  });
+
+  it("past eight bots a filter box appears and narrows the list", () => {
+    const many = Array.from({ length: 10 }, (_, i) =>
+      bot(i + 1, { name: `Name${i + 1}`, last_active_ms: i }),
+    );
+    setup(many);
+    const box = screen.getByLabelText(t("shell.filter"));
+    fireEvent.change(box, { target: { value: "name10" } });
+    expect(screen.getByText("Name10")).toBeTruthy();
+    expect(screen.queryByText("Name3")).toBeNull();
+    fireEvent.change(box, { target: { value: "zzz" } });
+    expect(screen.getByText(t("shell.filterNone"))).toBeTruthy();
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.getByText("Name3")).toBeTruthy();
+    fireEvent.change(box, { target: { value: "n" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: t("shell.filterClear") }),
+    );
+    expect((box as HTMLInputElement).value).toBe("");
+  });
+
+  it("the rail links go to 檔案 and 任務, and 管理 closes the rail and opens settings", () => {
+    const { props } = setup();
+    expect(
+      screen
+        .getByRole("link", { name: new RegExp(t("shell.views.outputs")) })
+        .getAttribute("href"),
+    ).toBe("#/outputs");
+    fireEvent.click(
+      screen.getByRole("link", { name: new RegExp(t("shell.views.activity")) }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: t("shell.manage") }));
+    expect(window.location.hash).toBe("#/manage/bot");
+    expect(props.close).toHaveBeenCalledTimes(2);
+  });
+
+  it("the task badge shows how many tasks wait", async () => {
+    setup(undefined, {
+      routes: { "GET /tasks/counts": { waiting: 2, running: 1 } },
+    } as never);
+    expect(
+      await screen.findByTitle(t("shell.taskBadge", { n: 3 })),
+    ).toBeTruthy();
+  });
+
+  it("when open, the scrim closes the rail", () => {
+    const { props } = setup(undefined, { open: true });
+    fireEvent.click(screen.getByRole("button", { name: t("shell.closeMenu") }));
+    expect(props.close).toHaveBeenCalled();
+  });
+
+  it("the + menu: new section creates one; bot and group open the new dialog", async () => {
+    const { api, props } = setup();
+    fireEvent.click(screen.getByRole("button", { name: t("shell.add") }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.addSection") }),
+    );
+    fireEvent.change(screen.getByLabelText(t("shell.group.name")), {
+      target: { value: "Zed" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: t("shell.groupNew.create") }),
+    );
+    await waitFor(() => expect(props.changed).toHaveBeenCalled());
+    expect(api.called("POST /groups")[0].body).toEqual({ name: "Zed" });
+    fireEvent.click(screen.getByRole("button", { name: t("shell.add") }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.addGroupChat") }),
+    );
+    expect(screen.getByRole("dialog", { name: t("shell.add") })).toBeTruthy();
+  });
+
+  it("the 你 menu logs out and tells the app", async () => {
+    const { api, props } = setup();
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(t("shell.you.name")) }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: new RegExp(t("shell.you.logout")) }),
+    );
+    await waitFor(() => expect(props.onLoggedOut).toHaveBeenCalled());
+    expect(api.called("POST /auth/logout")).toHaveLength(1);
+  });
+});

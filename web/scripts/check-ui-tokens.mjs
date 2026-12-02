@@ -3,7 +3,7 @@
 // the shared components in src/ui/. Files that still carry old values are
 // listed with their current counts in scripts/ui-token-allow.json: a count may
 // only go down. Never counted: src/theme/ (the tokens themselves), src/avatar/
-// and src/ui/brand/ (pixel art and brand marks need raw colours), *.test.*.
+// and src/ui/brand/ (pixel art and brand marks need raw colours), *.test.* and *.testutil.* (test data).
 //   node scripts/check-ui-tokens.mjs          check
 //   node scripts/check-ui-tokens.mjs --print  print the counts (to refresh the list after cleaning up)
 import { readdirSync, readFileSync } from "node:fs";
@@ -17,7 +17,8 @@ function* files(dir) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) yield* files(p);
-    else if (/\.(css|tsx?)$/.test(e.name) && !/\.test\./.test(e.name)) yield p;
+    else if (/\.(css|tsx?)$/.test(e.name) && !/\.test(util)?\./.test(e.name))
+      yield p;
   }
 }
 

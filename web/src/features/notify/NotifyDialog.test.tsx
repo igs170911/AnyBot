@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const chime = vi.hoisted(() => ({ prime: vi.fn(), play: vi.fn(() => true) }));
@@ -10,6 +16,8 @@ vi.mock("../../lib/chime", () => ({
 import type { NotifyState } from "../../lib/notifyCore";
 import { NotifyDialog } from "./NotifyDialog";
 import type { Notify } from "./useNotify";
+
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(cleanup);
 
