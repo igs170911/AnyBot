@@ -104,6 +104,8 @@ const usage = `data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 3, 
 export async function fakeService(
   opts: {
     pause?: number;
+    /** Slow answers wait for `release()` instead of `pause`. */
+    hold?: boolean;
     fail?: boolean;
     rich?: string;
     say?: string;
@@ -121,6 +123,7 @@ export async function fakeService(
   } = {},
 ) {
   const asked: string[] = [];
+  const held: (() => void)[] = [];
   let failed = 0;
   let failedAnswers = 0;
   const models: string[] = [];
@@ -201,14 +204,16 @@ export async function fakeService(
       }
       const slow = text.includes("慢");
       res.write(chunk(slow ? "第一段" : "你好，"));
-      const timer = setTimeout(
-        () => {
-          res.write(chunk(slow ? "收尾" : "這是回答"));
-          res.write(usage);
-          res.end("data: [DONE]\n\n");
-        },
-        slow ? (opts.pause ?? 1500) : 600,
-      );
+      const finish = () => {
+        res.write(chunk(slow ? "收尾" : "這是回答"));
+        res.write(usage);
+        res.end("data: [DONE]\n\n");
+      };
+      if (slow && opts.hold) {
+        held.push(finish);
+        return;
+      }
+      const timer = setTimeout(finish, slow ? (opts.pause ?? 1500) : 600);
       res.on("close", () => clearTimeout(timer));
     });
   });
@@ -218,6 +223,10 @@ export async function fakeService(
     url: `http://127.0.0.1:${port}/v1`,
     asked,
     models,
+    /** Let every held slow answer finish. */
+    release: () => {
+      for (const f of held.splice(0)) f();
+    },
     stop: () => {
       server.closeAllConnections();
       return new Promise<void>((r) => server.close(() => r()));

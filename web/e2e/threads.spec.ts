@@ -43,7 +43,7 @@ async function menu(page: Page, row: number, item: string) {
 }
 
 test("new_thread_while_other_runs", async ({ page, context }) => {
-  const svc = await fakeService({ pause: 4000 });
+  const svc = await fakeService({ hold: true });
   try {
     await login(context);
     await makeBot(context, "串甲", [svc]);
@@ -63,6 +63,7 @@ test("new_thread_while_other_runs", async ({ page, context }) => {
     await expect(reply(page)).toHaveText("你好，這是回答");
     await expect(page.locator(".msg-row .hov")).toBeVisible();
     // back in the first thread its answer completes on its own
+    svc.release();
     await page.goto(first);
     await expect(reply(page)).toHaveText("第一段收尾");
     await openSwitcher(page);
