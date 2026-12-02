@@ -20,9 +20,10 @@ const ANSWER = ".msg-row:not(.user)";
 function anchorOf(id: TipId): HTMLElement | null {
   if (id === "reply")
     return document.querySelector<HTMLElement>(`${ANSWER}:hover .hov`);
-  return document.querySelector<HTMLElement>(
-    ".composer button.round:last-of-type",
+  const all = document.querySelectorAll<HTMLElement>(
+    '.composer button.round[aria-label="送出"], .composer button.round[aria-label="停止"]',
   );
+  return all.item(all.length - 1);
 }
 
 /** The two small first-use tooltips (hover an answer; the send arrow). */
