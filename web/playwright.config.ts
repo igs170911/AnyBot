@@ -13,6 +13,9 @@ export default defineConfig({
   outputDir: path.resolve(import.meta.dirname, "../target/e2e-results"),
   use: {
     screenshot: "only-on-failure",
+    // a failure keeps a trace (target/e2e-results/*/trace.zip) showing which
+    // step was slow; open it with `npm exec --no -- playwright show-trace`
+    trace: "retain-on-failure",
     baseURL: process.env.E2E_URL,
     launchOptions: {
       executablePath: "/usr/bin/chromium",
