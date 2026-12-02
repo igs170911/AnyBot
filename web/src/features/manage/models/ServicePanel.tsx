@@ -2,6 +2,7 @@ import { RefreshCw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ApiError, api, type Provider } from "../../../lib/api";
 import { KeyRow } from "./KeyRow";
+import { PlanUsage } from "./PlanUsage";
 import { TryAsk } from "./TryAsk";
 
 export function ServicePanel({
@@ -52,6 +53,7 @@ export function ServicePanel({
         </button>
         {note && <span className="msg bad">{note}</span>}
       </div>
+      {p.agent_kind === "claude" && <PlanUsage p={p} />}
       {p.mode === "api" && <KeyRow p={p} onChanged={onChanged} />}
       <TryAsk p={p} />
     </div>

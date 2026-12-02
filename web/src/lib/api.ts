@@ -181,6 +181,14 @@ export type Provider = {
   model_count: number;
   last_test_ok: boolean | null;
   has_key: boolean;
+  /** Subscription allowance an external agent reported, by limit kind. */
+  plan: Record<string, PlanLimit> | null;
+};
+export type PlanLimit = {
+  percent: number | null;
+  resets_at_ms: number | null;
+  status: "allowed" | "allowed_warning" | "rejected" | string;
+  at_ms: number;
 };
 export type ProviderInput = {
   name: string;

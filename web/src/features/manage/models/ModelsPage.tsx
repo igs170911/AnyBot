@@ -7,7 +7,9 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type Locality, type Provider } from "../../../lib/api";
+import { onServerEvent } from "../../../lib/eventStream";
 import { AddServiceDialog } from "./AddServiceDialog";
+import { planSummary } from "./plan";
 import { ServicePanel } from "./ServicePanel";
 import "./models.css";
 
@@ -74,6 +76,15 @@ export function ModelsPage() {
     void reload();
   }, [reload]);
 
+  // another tab's chat may report a new allowance
+  useEffect(
+    () =>
+      onServerEvent((e) => {
+        if (e.kind === "provider.plan") void reload();
+      }),
+    [reload],
+  );
+
   return (
     <>
       <div className="page-head">
@@ -103,6 +114,7 @@ export function ModelsPage() {
                 <span className="meta">
                   {LOCALITY[p.locality]} ·{" "}
                   {p.mode === "agent" ? "訂閱" : host(p.base_url)}
+                  {planSummary(p) && ` · ${planSummary(p)}`}
                 </span>
                 <Status p={p} />
                 {open === p.id ? (

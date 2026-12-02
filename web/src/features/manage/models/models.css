@@ -149,3 +149,62 @@
 .dialog .actions .primary {
   width: auto;
 }
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plan h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.plan-empty {
+  color: var(--sub);
+}
+
+.plan-row {
+  display: grid;
+  grid-template-columns: 110px minmax(120px, 1fr) 44px minmax(120px, auto);
+  align-items: center;
+  gap: 10px;
+}
+
+.plan-name,
+.plan-reset {
+  color: var(--sub);
+}
+
+.plan-pct {
+  text-align: right;
+}
+
+.plan-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--raise);
+  overflow: hidden;
+}
+
+.plan-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+
+.plan-bar.warn i {
+  background: var(--amber);
+}
+
+.plan-bar.bad i {
+  background: var(--bad);
+}
+
+.plan-reset .bad {
+  color: var(--bad);
+  font-weight: 500;
+}
