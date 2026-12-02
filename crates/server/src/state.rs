@@ -236,7 +236,9 @@ impl AppState {
 
     /// Tell long-lived responses (SSE) to finish.
     pub(crate) fn begin_shutdown(&self) {
-        let _ = self.shutdown.send(true);
+        // send_replace stores the value even when nobody listens yet, so a
+        // later shutting_down() still sees it.
+        self.shutdown.send_replace(true);
         let pool = self.acp.clone();
         tokio::spawn(async move { pool.close_all().await });
     }

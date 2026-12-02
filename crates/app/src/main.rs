@@ -99,6 +99,9 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
         if got != port {
             eprintln!("port {port} is taken, using {got}");
         }
+        // Listen for stop signals before telling anyone the url, so a stop
+        // sent right after start ends the server cleanly.
+        let stop = stop_signal();
         println!(
             "{} data dir: {}, url http://{bind}:{got}",
             anybot_core::PRODUCT_NAME,
@@ -107,30 +110,32 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
         anybot_server::serve(
             listener,
             anybot_server::AppState::new(db.clone(), anybot_store::Vault::for_data_dir(dir)),
-            stop_signal(),
+            stop,
         )
         .await
         .map_err(|e| format!("server stopped: {e}"))
     })
 }
 
-/// Resolves on SIGINT or SIGTERM.
-async fn stop_signal() {
+/// Installs the SIGINT and SIGTERM handlers now; the future resolves on either.
+fn stop_signal() -> impl std::future::Future<Output = ()> {
     use tokio::signal::unix::{SignalKind, signal};
     let term = signal(SignalKind::terminate());
     let int = signal(SignalKind::interrupt());
-    match (term, int) {
-        (Ok(mut term), Ok(mut int)) => {
-            tokio::select! {
-                _ = term.recv() => {}
-                _ = int.recv() => {}
+    async move {
+        match (term, int) {
+            (Ok(mut term), Ok(mut int)) => {
+                tokio::select! {
+                    _ = term.recv() => {}
+                    _ = int.recv() => {}
+                }
+            }
+            _ => {
+                let _ = tokio::signal::ctrl_c().await;
             }
         }
-        _ => {
-            let _ = tokio::signal::ctrl_c().await;
-        }
+        println!("stop signal received, shutting down");
     }
-    println!("stop signal received, shutting down");
 }
 
 #[cfg(test)]
