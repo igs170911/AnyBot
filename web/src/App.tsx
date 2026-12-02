@@ -3,6 +3,7 @@ import { AuthPage } from "./features/auth/AuthPage";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { ManageShell } from "./features/manage/ManageShell";
+import { OfflineScreen } from "./features/pwa/OfflineScreen";
 import { SetupPage } from "./features/setup/SetupPage";
 import { Shell } from "./features/shell/Shell";
 import { Search } from "./features/threads/Search";
@@ -16,7 +17,7 @@ export function App() {
   const [failed, setFailed] = useState(false);
 
   const refresh = useCallback(() => {
-    api
+    return api
       .authState()
       .then((s) => {
         setFailed(false);
@@ -24,7 +25,9 @@ export function App() {
       })
       .catch(() => setFailed(true));
   }, []);
-  useEffect(refresh, [refresh]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   // undefined: not asked yet; null: set up; otherwise the step to show.
   const [step, setStep] = useState<1 | 2 | 3 | null | undefined>(undefined);
@@ -41,11 +44,8 @@ export function App() {
   }, [loggedIn, askStep]);
 
   if (!auth) {
-    return (
-      <main className="auth">
-        {failed ? <p className="error">連不上伺服器</p> : null}
-      </main>
-    );
+    if (failed) return <OfflineScreen retry={refresh} />;
+    return <main className="auth" />;
   }
   if (!auth.password_set) {
     return (

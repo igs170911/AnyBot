@@ -17,6 +17,7 @@
     "src",
     "e2e",
     "vite.config.ts",
+    "swPlugin.ts",
     "vitest.config.ts",
     "playwright.config.ts"
   ]
