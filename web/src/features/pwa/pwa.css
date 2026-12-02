@@ -78,3 +78,72 @@
 .offline-retry:disabled {
   opacity: 0.6;
 }
+
+.install-card {
+  margin: 0 0 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 8%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.install-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.install-head strong {
+  flex: 1;
+  font-size: 13px;
+}
+
+.install-x {
+  display: inline-flex;
+  color: var(--sub);
+}
+
+.install-card p {
+  color: var(--sub);
+  line-height: 1.5;
+}
+
+.install-go {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: #25221f;
+  color: #fff;
+  font-size: 12.5px;
+}
+
+.steps {
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.steps svg {
+  vertical-align: -2px;
+  margin-left: 4px;
+}
+
+.overlay.sheet-wrap {
+  align-items: flex-end;
+  padding: 0;
+}
+
+.dialog.sheet {
+  max-width: none;
+  border-radius: 20px 20px 0 0;
+  padding-bottom: 28px;
+}

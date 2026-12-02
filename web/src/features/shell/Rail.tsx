@@ -8,13 +8,17 @@ import {
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
 import { api, type Bot, type Group } from "../../lib/api";
+import { useInstall } from "../../lib/install";
 import { go } from "../../lib/router";
+import { InstallCard } from "../pwa/InstallCard";
+import { InstallDialog } from "../pwa/InstallDialog";
 import { BotGroups } from "./BotGroups";
 import type { NewGroup } from "./BotMenu";
 import { PinnedCell } from "./BotRow";
 import { GroupNameDialog } from "./GroupNameDialog";
 import type { Answering } from "./useAnswering";
 import { usePopover } from "./usePopover";
+import { YouMenu } from "./YouMenu";
 import "./shell.css";
 
 export const VIEWS: {
@@ -105,7 +109,9 @@ export function Rail(props: {
   changed: () => void;
   open: boolean;
   close: () => void;
+  onLoggedOut: () => void;
 }) {
+  const install = useInstall();
   const { bots, answering, groups, current, changed, open, close } = props;
   const [naming, setNaming] = useState<((g: Group) => void) | null>(null);
   const newGroup: NewGroup = (then) => setNaming(() => then);
@@ -168,13 +174,9 @@ export function Rail(props: {
             ))}
           </ul>
         </div>
+        <InstallCard install={install} />
         <div className="rail-foot">
-          <span className="me">
-            <i className="me-dot" aria-hidden="true">
-              你
-            </i>
-            你
-          </span>
+          <YouMenu install={install} loggedOut={props.onLoggedOut} />
           <button
             type="button"
             className="manage-link"
@@ -188,6 +190,7 @@ export function Rail(props: {
           </button>
         </div>
       </nav>
+      <InstallDialog install={install} />
       {naming ? (
         <GroupNameDialog
           close={() => setNaming(null)}

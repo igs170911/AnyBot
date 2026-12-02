@@ -27,6 +27,7 @@ export function ChatShell(props: {
   botId?: number;
   threadId?: number;
   seq?: number;
+  onLoggedOut: () => void;
   rail: RailSlots;
   chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
   title: (bot: Bot, thread?: number) => ReactNode;
@@ -94,6 +95,7 @@ export function ChatShell(props: {
         changed={reload}
         open={open}
         close={() => setOpen(false)}
+        onLoggedOut={props.onLoggedOut}
         search={props.rail.search({
           bots: bots ?? [],
           close: () => setOpen(false),

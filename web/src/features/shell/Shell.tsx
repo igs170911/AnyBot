@@ -37,6 +37,7 @@ export function Shell(props: {
           botId={route.bot}
           threadId={route.thread}
           seq={route.seq}
+          onLoggedOut={props.onLoggedOut}
           rail={props.rail}
           chat={props.chat}
           title={props.title}

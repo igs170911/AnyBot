@@ -317,3 +317,34 @@
   padding: 6px 12px;
   font-size: 12px;
 }
+
+.you-menu {
+  display: flex;
+}
+
+button.me {
+  padding: 2px 6px 2px 0;
+  border-radius: 8px;
+  color: var(--ink);
+}
+
+button.me:hover {
+  background: var(--paper);
+}
+
+.you-pop {
+  left: 12px;
+  width: 212px;
+}
+
+.rail-pop button svg {
+  vertical-align: -3px;
+  margin-right: 8px;
+  color: var(--sub);
+}
+
+.rail-pop hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 6px;
+}
