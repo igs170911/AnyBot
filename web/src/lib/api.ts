@@ -172,6 +172,8 @@ export type Provider = {
   launch: string | null;
   /** What the last test of an agent found. */
   test_state: "ok" | "missing" | "login" | "error" | null;
+  /** Why the last test failed; null after a pass. */
+  test_message: string | null;
   /** The command that is run, for an external agent. */
   command: string | null;
   /** What to run on the host to sign in, for an external agent. */

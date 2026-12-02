@@ -51,8 +51,10 @@ export function ServicePanel({
           <Trash2 size={15} />
           刪除
         </button>
-        {note && <span className="msg bad">{note}</span>}
       </div>
+      {(note || p.test_message) && (
+        <p className="msg bad test-why">{note || p.test_message}</p>
+      )}
       <UsagePanel p={p} />
       {p.mode === "api" && <KeyRow p={p} onChanged={onChanged} />}
       <TryAsk p={p} />
