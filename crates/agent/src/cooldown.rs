@@ -22,19 +22,27 @@ impl Cooldown {
 
     /// Start resting this model.
     pub fn put(&self, provider_id: i64, model: &str) {
+        self.put_at(provider_id, model, Instant::now());
+    }
+
+    fn put_at(&self, provider_id: i64, model: &str, now: Instant) {
         if let Ok(mut m) = self.until.lock() {
-            m.insert((provider_id, model.to_owned()), Instant::now() + self.span);
+            m.insert((provider_id, model.to_owned()), now + self.span);
         }
     }
 
     /// Whether this model is still resting.
     pub fn is_cooling(&self, provider_id: i64, model: &str) -> bool {
+        self.is_cooling_at(provider_id, model, Instant::now())
+    }
+
+    fn is_cooling_at(&self, provider_id: i64, model: &str, now: Instant) -> bool {
         let Ok(mut m) = self.until.lock() else {
             return false;
         };
         let key = (provider_id, model.to_owned());
         match m.get(&key) {
-            Some(t) if *t > Instant::now() => true,
+            Some(t) if *t > now => true,
             Some(_) => {
                 m.remove(&key);
                 false
@@ -43,3 +51,6 @@ impl Cooldown {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
