@@ -63,7 +63,7 @@ impl Turn<'_> {
     }
 
     /// 「已經做了 N 步，要繼續嗎？」
-    async fn step_limit(&mut self) -> Result<Phase> {
+    pub(super) async fn step_limit(&mut self) -> Result<Phase> {
         let body = json!({ "kind": "limit", "steps": self.step, "limit": self.allowed });
         self.emit("loop.paused", body).await?;
         let (end, label) = match self.wait_decision().await {
@@ -82,7 +82,7 @@ impl Turn<'_> {
 
     /// Ask the model to think about being stuck, then show the card (or try
     /// the first method alone, if the Bot is set to change its own way).
-    async fn stuck(&mut self, why: &'static str) -> Result<Phase> {
+    pub(super) async fn stuck(&mut self, why: &'static str) -> Result<Phase> {
         if self.set.stuck_action == StuckAction::Stop {
             let message = format!("卡住了（{why}），已停止");
             return Ok(Phase::End(End::Failed("stuck".into(), message)));

@@ -32,7 +32,7 @@
   "crates/provider/src/bin/fake_acp_agent.rs": 2,
   "crates/provider/src/error.rs": 7,
   "crates/provider/src/types.rs": 2,
-  "crates/server/src/api/providers/agent.rs": 4,
+  "crates/server/src/api/providers/agent.rs": 3,
   "crates/server/src/api/providers/usage.rs": 4,
   "crates/server/src/api/threads/control_tests.rs": 1,
   "crates/server/src/api/try_it.rs": 2,
