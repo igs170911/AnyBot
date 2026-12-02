@@ -159,3 +159,7 @@ impl Parser {
         out
     }
 }
+
+#[cfg(test)]
+#[path = "sse_tests.rs"]
+mod tests;

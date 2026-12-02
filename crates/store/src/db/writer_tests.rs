@@ -1,0 +1,122 @@
+//! Tests of the writer thread and the pool of read-only connections.
+
+use rusqlite::Connection;
+
+use super::{MAX_IDLE, Readers, Writer};
+use crate::error::Error;
+use crate::test_support::temp_dir;
+
+fn writer() -> Writer {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE log (n INTEGER)").unwrap();
+    Writer::start(conn).unwrap()
+}
+
+#[tokio::test]
+async fn jobs_run_one_after_another_on_one_connection() {
+    let w = writer();
+    for n in 0..5_i64 {
+        w.run(move |c| {
+            c.execute("INSERT INTO log (n) VALUES (?1)", [n])?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+    let seen: Vec<i64> = w
+        .run(|c| {
+            let mut st = c.prepare("SELECT n FROM log ORDER BY rowid")?;
+            let rows = st.query_map([], |r| r.get(0))?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(seen, [0, 1, 2, 3, 4]);
+}
+
+#[tokio::test]
+async fn an_error_of_the_job_comes_back_and_the_writer_lives_on() {
+    let w = writer();
+    let bad = w
+        .run(|c| Ok(c.execute("INSERT INTO nope VALUES (1)", [])?))
+        .await;
+    assert!(matches!(bad, Err(Error::Sqlite(_))));
+    let n = w.run(|_| Ok(7)).await.unwrap();
+    assert_eq!(n, 7);
+}
+
+#[tokio::test]
+async fn a_dead_writer_thread_is_reported_not_hung_on() {
+    let w = writer();
+    // A job that panics ends the thread; its caller hears about it.
+    let first: Result<(), Error> = w.run(|_| panic!("job blew up")).await;
+    assert!(matches!(first, Err(Error::WriterGone)));
+    // Later jobs cannot even be queued.
+    let later = w.run(|_| Ok(1)).await;
+    assert!(matches!(later, Err(Error::WriterGone)));
+}
+
+#[test]
+fn a_reader_cannot_write() {
+    let dir = temp_dir("readers-readonly");
+    let path = dir.join("r.db");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("CREATE TABLE t (x INTEGER)")
+        .unwrap();
+    let readers = Readers::new(path);
+    let out = readers.with(|c| Ok(c.execute("INSERT INTO t VALUES (1)", [])?));
+    assert!(matches!(out, Err(Error::Sqlite(_))));
+}
+
+#[test]
+fn opening_a_missing_database_fails_with_a_sqlite_error() {
+    let dir = temp_dir("readers-missing");
+    let readers = Readers::new(dir.join("absent.db"));
+    let out = readers.with(|_| Ok(()));
+    assert!(matches!(out, Err(Error::Sqlite(_))));
+}
+
+#[test]
+fn a_connection_is_reused_after_it_is_handed_back() {
+    let dir = temp_dir("readers-reuse");
+    let path = dir.join("r.db");
+    Connection::open(&path).unwrap();
+    let readers = Readers::new(path);
+    // A temp table lives and dies with its connection, so seeing it again
+    // proves the second call got the same one.
+    readers
+        .with(|c| Ok(c.execute_batch("CREATE TEMP TABLE mark (x INTEGER)")?))
+        .unwrap();
+    let seen: i64 = readers
+        .with(|c| {
+            Ok(c.query_row(
+                "SELECT count(*) FROM sqlite_temp_master WHERE name = 'mark'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .unwrap();
+    assert_eq!(seen, 1);
+}
+
+fn nested(readers: &Readers, depth: usize) {
+    if depth > 0 {
+        readers
+            .with(|_| {
+                nested(readers, depth - 1);
+                Ok(())
+            })
+            .unwrap();
+    }
+}
+
+#[test]
+fn only_a_few_idle_connections_are_kept() {
+    let dir = temp_dir("readers-cap");
+    let path = dir.join("r.db");
+    Connection::open(&path).unwrap();
+    let readers = Readers::new(path);
+    nested(&readers, MAX_IDLE + 3);
+    assert_eq!(readers.idle.lock().unwrap().len(), MAX_IDLE);
+}

@@ -113,3 +113,7 @@ fn failed(acp: &Acp, f: Failure) -> Value {
     };
     answer(state, None, &acp.error(f).message)
 }
+
+#[cfg(test)]
+#[path = "agent_tests.rs"]
+mod tests;

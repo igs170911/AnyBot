@@ -115,3 +115,7 @@ pub fn spawn(
         exit,
     })
 }
+
+#[cfg(test)]
+#[path = "pty_tests.rs"]
+mod tests;

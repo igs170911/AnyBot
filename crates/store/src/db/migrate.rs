@@ -233,3 +233,7 @@ fn restore(db_path: &Path, backup: &Path) -> Result<()> {
     std::fs::copy(backup, db_path).map_err(|e| Error::io(db_path, e))?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "migrate_tests.rs"]
+mod tests;

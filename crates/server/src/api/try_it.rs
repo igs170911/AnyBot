@@ -129,3 +129,7 @@ async fn try_it(
     });
     Ok(Sse::new(ReceiverStream::new(stream)).keep_alive(KeepAlive::default()))
 }
+
+#[cfg(test)]
+#[path = "try_it_tests.rs"]
+mod tests;

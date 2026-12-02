@@ -89,3 +89,7 @@ impl Vault {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+#[path = "reveal_tests.rs"]
+mod tests;

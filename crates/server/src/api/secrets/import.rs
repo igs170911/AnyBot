@@ -151,3 +151,7 @@ pub async fn import(
     }
     Ok(Json(json!({ "rows": out, "imported": imported })))
 }
+
+#[cfg(test)]
+#[path = "import_tests.rs"]
+mod tests;

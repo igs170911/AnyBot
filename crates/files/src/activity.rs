@@ -104,3 +104,7 @@ async fn search(args: &Value, ctx: &ToolContext) -> Result<String, String> {
     }
     Ok(out)
 }
+
+#[cfg(test)]
+#[path = "activity_tests.rs"]
+mod tests;

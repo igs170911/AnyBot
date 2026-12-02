@@ -7,7 +7,7 @@ mod editmore;
 mod filetools;
 mod lenient;
 mod nextstep;
-mod rig;
+pub(crate) mod rig;
 mod secrets;
 mod sendtool;
 mod shelltools;

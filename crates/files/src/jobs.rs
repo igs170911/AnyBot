@@ -293,3 +293,7 @@ impl Drop for Guard {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "jobs_tests.rs"]
+mod tests;

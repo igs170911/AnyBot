@@ -109,3 +109,7 @@ fn walk(root: &Path, pattern: &str, left: &mut usize, out: &mut Vec<PathBuf>) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "expand_tests.rs"]
+mod tests;

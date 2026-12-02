@@ -179,3 +179,7 @@ pub async fn settle(job: &Job, ctx: &mut ToolContext, max: Duration) -> bool {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "terminal_tests.rs"]
+mod tests;

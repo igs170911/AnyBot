@@ -79,3 +79,7 @@ async fn revoke(
     }
     Ok(Json(json!({ "ok": true })).into_response())
 }
+
+#[cfg(test)]
+#[path = "devices_tests.rs"]
+mod tests;

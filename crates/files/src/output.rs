@@ -111,3 +111,7 @@ pub fn read_stored(db: &Db, id: u64, offset: usize) -> Option<String> {
         words::result_more(left, offset + MAX_CHARS)
     ))
 }
+
+#[cfg(test)]
+#[path = "output_tests.rs"]
+mod tests;

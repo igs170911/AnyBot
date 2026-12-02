@@ -138,3 +138,7 @@ async fn send(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
     } });
     Ok(ToolOutput::ok(words::sent(&row.name, &human(row.bytes))).with_detail(detail))
 }
+
+#[cfg(test)]
+#[path = "send_tests.rs"]
+mod tests;

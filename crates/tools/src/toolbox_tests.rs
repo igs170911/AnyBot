@@ -1,0 +1,170 @@
+//! Tests of the toolbox: registering, finding, offering by switch and gate, and hiding secrets.
+
+use std::sync::Arc;
+
+use anybot_store::{FileSource, Kind, NewSecret, Vault};
+use serde_json::{Value, json};
+
+use super::Toolbox;
+use crate::test_support::{AllowAll, setup};
+use crate::{BoxFuture, Tool, ToolContext, ToolOutput, Verdict};
+
+struct Named(&'static str, &'static str);
+
+impl Tool for Named {
+    fn name(&self) -> &str {
+        self.0
+    }
+    fn description(&self) -> &str {
+        self.1
+    }
+    fn schema(&self) -> Value {
+        json!({ "type": "object" })
+    }
+    fn run(&self, _args: Value, _ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        Box::pin(async { ToolOutput::ok(self.1) })
+    }
+}
+
+fn names(b: &Toolbox) -> Vec<String> {
+    let mut v: Vec<String> = b.tools.iter().map(|t| t.name().to_owned()).collect();
+    v.sort();
+    v
+}
+
+fn vault_in(db: &anybot_store::Db) -> Vault {
+    Vault::new(Arc::new(FileSource::new(db.path().parent().unwrap())))
+}
+
+async fn with_secret(name: &str) -> (crate::test_support::Setup, Toolbox) {
+    let s = setup(name, 1).await;
+    let vault = vault_in(&s.db);
+    let new = NewSecret {
+        kind: Kind::ServiceKey,
+        name: "key".into(),
+        env_name: None,
+        hint: String::new(),
+        bots: vec![],
+        value: "sk-very-secret-0123".into(),
+    };
+    vault.add_secret(&s.db, new).await.unwrap();
+    // a vault made now reads the key afresh, like the program does on start
+    let toolbox = Toolbox::empty().with_vault(vault_in(&s.db));
+    (s, toolbox)
+}
+
+#[test]
+fn a_new_toolbox_is_empty_and_the_default_one_has_the_builtins() {
+    assert!(names(&Toolbox::empty()).is_empty());
+    assert_eq!(names(&Toolbox::default()), ["now", "wait"]);
+}
+
+#[test]
+fn registering_a_name_again_replaces_the_tool() {
+    let mut b = Toolbox::empty();
+    b.register(Arc::new(Named("x", "first")));
+    b.register(Arc::new(Named("y", "other")));
+    b.register(Arc::new(Named("x", "second")));
+    assert_eq!(names(&b), ["x", "y"]);
+    assert_eq!(b.find("x").unwrap().description(), "second");
+}
+
+#[test]
+fn with_tools_adds_a_whole_set_and_find_misses_unknown_names() {
+    let set: Vec<Arc<dyn Tool>> = vec![Arc::new(Named("a", "A")), Arc::new(Named("b", "B"))];
+    let b = Toolbox::default().with_tools(set);
+    assert_eq!(names(&b), ["a", "b", "now", "wait"]);
+    assert!(b.find("nope").is_none());
+    assert_eq!(b.find("wait").unwrap().name(), "wait");
+}
+
+#[test]
+fn debug_output_lists_the_tool_names() {
+    let text = format!("{:?}", Toolbox::default());
+    assert!(
+        text.contains("Toolbox") && text.contains("now") && text.contains("wait"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn the_gate_can_be_swapped_and_is_the_one_in_front() {
+    let allow = Toolbox::empty().with_gate(Arc::new(AllowAll));
+    let call = {
+        let (_tx, stop) = tokio::sync::watch::channel(false);
+        crate::GateCall {
+            bot_id: 1,
+            thread_id: 1,
+            turn_id: 1,
+            step: 1,
+            call_id: "c".into(),
+            tool: "now".into(),
+            category: None,
+            args: json!({}),
+            stop,
+        }
+    };
+    assert!(matches!(allow.gate().check(&call).await, Verdict::Allow(_)));
+    assert!(matches!(
+        Toolbox::empty().gate().check(&call).await,
+        Verdict::Deny(_)
+    ));
+}
+
+#[tokio::test]
+async fn without_a_vault_results_pass_through_unchanged() {
+    let s = setup("toolbox-novault", 1).await;
+    let (text, detail) = Toolbox::empty()
+        .redact(&s.db, "sk-very-secret-0123", Some(json!({ "a": "b" })))
+        .await;
+    assert_eq!(text, "sk-very-secret-0123");
+    assert_eq!(detail, Some(json!({ "a": "b" })));
+}
+
+#[tokio::test]
+async fn a_vault_masks_secrets_in_the_text_and_in_every_string_of_the_detail() {
+    let (s, toolbox) = with_secret("toolbox-mask").await;
+    let detail = json!({ "diff": ["+ token sk-very-secret-0123"], "n": 3 });
+    let (text, detail) = toolbox
+        .redact(&s.db, "Authorization: sk-very-secret-0123 ok", Some(detail))
+        .await;
+    assert!(!text.contains("sk-very-secret"), "{text}");
+    assert!(text.starts_with("Authorization: ") && text.ends_with(" ok"));
+    let detail = detail.unwrap();
+    assert!(!detail.to_string().contains("sk-very-secret"), "{detail}");
+    assert_eq!(detail["n"], 3, "numbers are left alone");
+}
+
+#[tokio::test]
+async fn a_vault_with_nothing_to_hide_leaves_the_result_and_a_missing_detail_alone() {
+    let s = setup("toolbox-nothing", 1).await;
+    let toolbox = Toolbox::empty().with_vault(vault_in(&s.db));
+    let (text, detail) = toolbox.redact(&s.db, "plain text", None).await;
+    assert_eq!((text.as_str(), detail), ("plain text", None));
+}
+
+#[tokio::test]
+async fn when_the_secrets_cannot_be_opened_the_result_is_withheld() {
+    let (s, toolbox) = with_secret("toolbox-withheld").await;
+    // the master key is damaged after the secret was stored
+    std::fs::write(s.db.path().parent().unwrap().join("master.key"), "garbage").unwrap();
+    let (text, detail) = toolbox
+        .redact(
+            &s.db,
+            "sk-very-secret-0123",
+            Some(json!({ "x": "sk-very-secret-0123" })),
+        )
+        .await;
+    assert_eq!(text, crate::words::WITHHELD);
+    assert!(detail.is_none(), "the detail goes too");
+}
+
+#[tokio::test]
+async fn offered_tools_carry_the_notes_of_the_tools_that_are_also_offered() {
+    let s = setup("toolbox-offered", 1).await;
+    let offered = Toolbox::default().offered(&s.db, s.bot).await;
+    let wait = offered.iter().find(|t| t.name() == "wait").unwrap();
+    assert!(wait.description().starts_with(crate::words::WAIT_DESC));
+    let names: Vec<&str> = offered.iter().map(|t| t.name()).collect();
+    assert_eq!(names, ["now", "wait"], "registration order is kept");
+}

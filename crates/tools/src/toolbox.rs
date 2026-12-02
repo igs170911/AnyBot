@@ -127,3 +127,7 @@ impl Toolbox {
         crate::describe::for_offered(out)
     }
 }
+
+#[cfg(test)]
+#[path = "toolbox_tests.rs"]
+mod tests;

@@ -213,3 +213,7 @@ impl Agent {
         Ok((items, Some(info)))
     }
 }
+
+#[cfg(test)]
+#[path = "manage_tests.rs"]
+mod tests;

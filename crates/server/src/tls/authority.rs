@@ -98,3 +98,7 @@ pub(crate) fn new_site(
         expires_ms: millis(params.not_after),
     })
 }
+
+#[cfg(test)]
+#[path = "authority_tests.rs"]
+mod tests;

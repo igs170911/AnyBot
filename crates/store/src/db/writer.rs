@@ -86,3 +86,7 @@ impl Readers {
         Ok(conn)
     }
 }
+
+#[cfg(test)]
+#[path = "writer_tests.rs"]
+mod tests;

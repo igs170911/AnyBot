@@ -110,3 +110,7 @@ impl PermissionGate {
         Ok(j)
     }
 }
+
+#[cfg(test)]
+#[path = "try_it_tests.rs"]
+mod tests;

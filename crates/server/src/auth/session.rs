@@ -79,3 +79,7 @@ pub async fn log(state: &AppState, kind: &str, body: serde_json::Value) -> Resul
         .await?;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "session_tests.rs"]
+mod tests;

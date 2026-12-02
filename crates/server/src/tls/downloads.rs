@@ -160,3 +160,7 @@ fn profile(pem: &str, der: &[u8], lang: Lang) -> String {
 </dict>\n</plist>\n"
     )
 }
+
+#[cfg(test)]
+#[path = "downloads_tests.rs"]
+mod tests;

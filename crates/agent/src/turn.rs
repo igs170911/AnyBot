@@ -4,6 +4,8 @@
 mod args;
 mod batch;
 mod call;
+#[cfg(test)]
+mod call_tests;
 mod context;
 #[cfg(test)]
 mod context_tests;
@@ -12,6 +14,8 @@ mod crash_tests;
 #[cfg(test)]
 mod cut_tests;
 mod exec;
+#[cfg(test)]
+mod exec_tests;
 mod host;
 #[cfg(test)]
 mod host_tests;
@@ -20,6 +24,8 @@ mod interject_tests;
 #[cfg(test)]
 mod loop_tests;
 mod machine;
+#[cfg(test)]
+mod machine_tests;
 #[cfg(test)]
 mod parallel_tests;
 mod pause;

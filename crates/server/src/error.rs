@@ -210,3 +210,7 @@ impl IntoResponse for ApiError {
         res
     }
 }
+
+#[cfg(test)]
+#[path = "error_tests.rs"]
+mod tests;

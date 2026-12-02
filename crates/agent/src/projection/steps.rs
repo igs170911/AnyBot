@@ -200,3 +200,7 @@ fn resume_of(b: &Value) -> Vec<ResumeTool> {
         })
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+#[path = "steps_tests.rs"]
+mod tests;

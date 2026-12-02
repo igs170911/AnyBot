@@ -392,3 +392,7 @@ pub(super) async fn set_model(
     };
     call(peer, method, params, wait).await.is_ok()
 }
+
+#[cfg(test)]
+#[path = "handshake_tests.rs"]
+mod tests;

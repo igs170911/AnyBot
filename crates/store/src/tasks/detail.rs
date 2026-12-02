@@ -128,3 +128,7 @@ impl Db {
         .await
     }
 }
+
+#[cfg(test)]
+#[path = "detail_tests.rs"]
+mod tests;

@@ -173,3 +173,7 @@ async fn handle(state: &AppState, e: &Event, texts: &mut HashMap<(i64, i64), Str
         _ => {}
     }
 }
+
+#[cfg(test)]
+#[path = "notify_tests.rs"]
+mod tests;
