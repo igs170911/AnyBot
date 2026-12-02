@@ -9,6 +9,8 @@ const RICH = `## 三種語言比較
 - Rust：安全又快
 - Go：部署簡單
 
+速度大約是 $t = \\frac{n}{v}$。
+
 | 語言 | 年份 | 速度 |
 |---|---|---|
 | Python | 1991 | 慢 |
@@ -77,6 +79,9 @@ test("rich_reply_renders_and_external_image_waits_for_click", async ({
       timeout: 15_000,
     });
     await expect(reply.locator("li")).toHaveCount(3);
+    // math goes through KaTeX: a fraction is drawn, not left as $...$ text
+    await expect(reply.locator(".katex .mfrac")).toBeVisible();
+    await expect(reply).not.toContainText("$t =");
     await expect(reply.locator("table")).toBeVisible();
     await expect(reply.locator(".md-code-lang").first()).toHaveText("python");
     await expect(reply.locator(".hljs-keyword").first()).toBeVisible();
