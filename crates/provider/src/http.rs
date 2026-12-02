@@ -47,11 +47,17 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
         .as_str()
         .or_else(|| e["type"].as_str())
         .and_then(ErrorKind::from_api_code);
-    Failure {
-        err: ProviderError::http(
-            coded.unwrap_or_else(|| ErrorKind::from_status(status)),
-            status,
-        ),
-        retry_after,
+    let mut err = ProviderError::http(
+        coded.unwrap_or_else(|| ErrorKind::from_status(status)),
+        status,
+    );
+    if let Some(said) = e["message"]
+        .as_str()
+        .map(str::trim)
+        .filter(|m| !m.is_empty())
+    {
+        let said: String = said.chars().take(300).collect();
+        err.message = format!("{}：{said}", err.message);
     }
+    Failure { err, retry_after }
 }

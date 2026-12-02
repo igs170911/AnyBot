@@ -94,22 +94,67 @@ async fn anthropic_usage_is_reported() {
 }
 
 #[tokio::test]
-async fn anthropic_thinking_levels_set_budget_and_max_tokens() {
+async fn anthropic_old_models_get_a_thinking_budget() {
     for (level, budget) in [(Thinking::Balanced, 4096u32), (Thinking::Deep, 16384u32)] {
-        let fake = Fake::start(vec![Reply::ok("text/event-stream", STREAM.as_bytes())]).await;
-        let mut req = Request::ask("m", "x");
+        let mut req = Request::ask("claude-haiku-4-5-20251001", "x");
         req.thinking = level;
         req.max_tokens = Some(1000);
-        collect(client(&fake.base, None).chat(&req)).await;
-        let body = sent_body(&fake);
+        let body = sent(&req).await;
         assert_eq!(body["thinking"]["budget_tokens"], budget);
         assert!(body["max_tokens"].as_u64().unwrap() > u64::from(budget));
+        assert!(body.get("output_config").is_none());
     }
-    let fake = Fake::start(vec![Reply::ok("text/event-stream", STREAM.as_bytes())]).await;
-    let mut req = Request::ask("m", "x");
+    let mut req = Request::ask("claude-3-5-sonnet-20241022", "x");
     req.thinking = Thinking::Fast;
-    collect(client(&fake.base, None).chat(&req)).await;
-    assert!(sent_body(&fake).get("thinking").is_none());
+    let body = sent(&req).await;
+    assert!(body.get("thinking").is_none() && body.get("output_config").is_none());
+}
+
+/// Opus 4.7+, Sonnet 5.5 and the like answer 400 to `budget_tokens`.
+#[tokio::test]
+async fn anthropic_new_models_get_adaptive_thinking_and_effort() {
+    for model in [
+        "claude-opus-4-7",
+        "claude-sonnet-5-5",
+        "claude-opus-4-6",
+        "claude-fable-5",
+    ] {
+        for (level, effort, thinks) in [
+            (Thinking::Fast, "low", false),
+            (Thinking::Balanced, "medium", true),
+            (Thinking::Deep, "high", true),
+        ] {
+            let mut req = Request::ask(model, "x");
+            req.thinking = level;
+            let body = sent(&req).await;
+            assert_eq!(body["output_config"]["effort"], effort, "{model}");
+            assert!(body["thinking"].get("budget_tokens").is_none(), "{model}");
+            assert_eq!(body["thinking"]["type"] == "adaptive", thinks, "{model}");
+        }
+        let body = sent(&Request::ask(model, "x")).await;
+        assert!(body.get("thinking").is_none() && body.get("output_config").is_none());
+    }
+}
+
+#[tokio::test]
+async fn anthropic_error_shows_what_the_service_said() {
+    let said = r#"{"type":"error","error":{"type":"invalid_request_error","message":"thinking.type.enabled is not supported"}}"#;
+    let fake = Fake::start(vec![Reply::status(400, said)]).await;
+    let events = collect(client(&fake.base, None).chat(&Request::ask("m", "x"))).await;
+    let msg = events.iter().find_map(|e| match e {
+        Event::Error { message, .. } => Some(message.clone()),
+        _ => None,
+    });
+    assert_eq!(
+        msg.as_deref(),
+        Some("服務回了錯誤（HTTP 400）：thinking.type.enabled is not supported")
+    );
+}
+
+async fn sent(req: &Request) -> Value {
+    let fake = Fake::start(vec![Reply::ok("text/event-stream", STREAM.as_bytes())]).await;
+    collect(client(&fake.base, None).chat(req)).await;
+    sent_body(&fake)
 }
 
 fn error_kind(events: &[Event]) -> Option<ErrorKind> {
