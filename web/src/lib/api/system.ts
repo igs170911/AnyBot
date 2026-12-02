@@ -1,0 +1,63 @@
+import { request } from "../request";
+
+export type AuthState = { password_set: boolean; logged_in: boolean };
+
+export type ServerEvent = {
+  seq: number;
+  at_ms: number;
+  kind: string;
+  actor: string;
+  body: unknown;
+  client_id: string | null;
+  thread_id: number | null;
+  turn_id: number | null;
+  bot_id: number | null;
+};
+
+/** State of https as `/api/system/https` reports it. */
+export type HttpsStatus = {
+  enabled: boolean;
+  custom: boolean;
+  addresses: string[];
+  site_expires_ms: number | null;
+  root_fingerprint_sha256: string | null;
+};
+
+/** How commands are kept in, as `/api/gate/sandbox/status` reports it. */
+export type SandboxStatus = {
+  engine: "landlock" | "sandbox_exec" | "none";
+  available: boolean;
+};
+
+export const systemApi = {
+  /** Which first-run step is next; `null` when set up. Needs no login. */
+  setupStep: () =>
+    request<{ step: 1 | 2 | 3 | null }>("GET", "/setup").then((r) => r.step),
+  /** Base URLs of the Ollama services found on this machine and its network. */
+  ollamaScan: () =>
+    request<{ urls: string[] }>("POST", "/setup/ollama-scan").then(
+      (r) => r.urls,
+    ),
+  authState: () => request<AuthState>("GET", "/auth/state"),
+  setup: (password: string) =>
+    request<{ device_id: string }>("POST", "/auth/setup", { password }),
+  login: (password: string) =>
+    request<{ device_id: string }>("POST", "/auth/login", { password }),
+  logout: () => request<{ ok: boolean }>("POST", "/auth/logout"),
+  eventsTail: () => request<{ seq: number }>("GET", "/events/tail"),
+  sandboxStatus: () => request<SandboxStatus>("GET", "/gate/sandbox/status"),
+  httpsStatus: () => request<HttpsStatus>("GET", "/system/https"),
+  setHttps: (enabled: boolean) =>
+    request<HttpsStatus>("PUT", "/system/https", { enabled }),
+  uploadCert: (cert_pem: string, key_pem: string) =>
+    request<HttpsStatus>("POST", "/system/https/custom", {
+      cert_pem,
+      key_pem,
+    }),
+  dropCert: () => request<HttpsStatus>("DELETE", "/system/https/custom"),
+  testEvent: (clientId: string, text: string) =>
+    request<{ seq: number }>("POST", "/test-event", {
+      client_id: clientId,
+      text,
+    }),
+};
