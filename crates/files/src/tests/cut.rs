@@ -1,0 +1,74 @@
+//! Cut output can be read on (#291): read_file stops at a whole line and says
+//! the offset; long command output says which id and offset read the middle.
+
+use serde_json::json;
+
+use super::rig::rig;
+
+fn after<'a>(text: &'a str, key: &str) -> &'a str {
+    let at = text.find(key).unwrap() + key.len();
+    let rest = &text[at..];
+    let end = rest
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(rest.len());
+    &rest[..end]
+}
+
+#[tokio::test]
+async fn read_file_stops_at_a_whole_line_and_reading_on_continues_there() {
+    let r = rig("cut-read").await;
+    let text: String = (1..=3000)
+        .map(|n| format!("row {n:05} {}\n", "y".repeat(40)))
+        .collect();
+    r.write("big.txt", &text);
+    let o = r.call("read_file", json!({"path": "big.txt"})).await;
+    assert!(!o.is_error);
+    assert!(
+        o.text.chars().count() <= anybot_tools::MAX_RESULT_CHARS,
+        "{}",
+        o.text.len()
+    );
+    assert!(
+        o.text.contains("共 3000 行"),
+        "{}",
+        &o.text[o.text.len() - 200..]
+    );
+    let next: usize = after(&o.text, "offset=").parse().unwrap();
+    let last_shown = o.text.lines().rev().nth(1).unwrap();
+    assert!(
+        last_shown.contains(&format!("row {:05}", next - 1)),
+        "{last_shown}"
+    );
+    let o = r
+        .call("read_file", json!({"path": "big.txt", "offset": next}))
+        .await;
+    assert!(
+        o.text.starts_with(&format!("{next:>6}\trow {next:05}")),
+        "{}",
+        &o.text[..40]
+    );
+}
+
+#[tokio::test]
+async fn long_command_output_says_how_to_read_the_middle() {
+    let r = rig("cut-shell").await;
+    let o = r.call("shell", json!({"command": "seq 1 20000"})).await;
+    assert!(!o.is_error);
+    assert!(o.text.contains("read_result"), "no pointer");
+    let id: u64 = after(&o.text, "id=").parse().unwrap();
+    let offset: u64 = after(&o.text, "offset=").parse().unwrap();
+    let head_end = o.text.find("\n…（").unwrap();
+    let head = &o.text[..head_end];
+    let rest = r
+        .call("read_result", json!({"id": id, "offset": offset}))
+        .await;
+    assert!(!rest.is_error, "{}", rest.text);
+    // the stored text goes on right where the head stopped
+    let whole: String = (1..=20000).map(|n| format!("{n}\n")).collect();
+    assert!(whole.starts_with(head));
+    assert!(
+        whole[head.len()..].starts_with(&rest.text[..50]),
+        "{}",
+        &rest.text[..50]
+    );
+}

@@ -11,7 +11,6 @@
   "crates/files/src/list.rs",
   "crates/files/src/output.rs",
   "crates/files/src/pty.rs",
-  "crates/files/src/read.rs",
   "crates/files/src/search.rs",
   "crates/files/src/send.rs",
   "crates/files/src/shell.rs",

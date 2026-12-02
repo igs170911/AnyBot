@@ -22,7 +22,7 @@ async fn read_file_numbers_lines_and_pages() {
         .await;
     assert!(o.text.contains("     2\ttwo") && o.text.contains("     3\tthree"));
     assert!(!o.text.contains("one") && !o.text.contains("four\n"));
-    assert!(o.text.contains(&words::more_lines(1, 4)));
+    assert!(o.text.contains(&words::more_lines(4, 2, 3)));
     // the same file by an absolute path with a ..
     let weird = format!("{}/x/../a.txt", r.work.display());
     assert!(!r.call("read_file", json!({ "path": weird })).await.is_error);
@@ -306,17 +306,12 @@ async fn long_output_keeps_head_and_tail_and_the_whole_is_readable() {
     let r = rig("long").await;
     let text: String = (1..=9000).map(|i| format!("line{i}\n")).collect();
     r.write("big.txt", &text);
-    let o = r
-        .call("read_file", json!({ "path": "big.txt", "limit": 9000 }))
-        .await;
+    let o = r.call("shell", json!({ "command": "cat big.txt" })).await;
     assert!(!o.is_error);
     assert!(o.text.contains("line1\n") && o.text.contains("line9000"));
     assert!(!o.text.contains("line4500\n"));
-    let at = o.text.find("read_result").unwrap();
-    let id: u64 = o.text[at..]
-        .split('#')
-        .nth(1)
-        .unwrap()
+    let at = o.text.find("id=").unwrap();
+    let id: u64 = o.text[at + 3..]
         .chars()
         .take_while(char::is_ascii_digit)
         .collect::<String>()

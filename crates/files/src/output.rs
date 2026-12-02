@@ -54,8 +54,9 @@ fn sweep(dir: &PathBuf) {
     }
 }
 
-/// Keep `full` and say under which id.
-fn save(db: &Db, full: &str) -> Option<u64> {
+/// Keep `full` and say under which id, and how many characters of its
+/// start were left out (only the newest part of a huge output is kept).
+fn save(db: &Db, full: &str) -> Option<(u64, usize)> {
     let dir = dir(db);
     let _guard = LOCK.lock().ok()?;
     std::fs::create_dir_all(&dir).ok()?;
@@ -73,8 +74,9 @@ fn save(db: &Db, full: &str) -> Option<u64> {
         .max()
         .unwrap_or(FIRST_ID - 1);
     let id = last.max(FIRST_ID - 1) + 1;
-    std::fs::write(dir.join(format!("{id}.txt")), newest(full, MAX_STORED)).ok()?;
-    Some(id)
+    let kept = newest(full, MAX_STORED);
+    std::fs::write(dir.join(format!("{id}.txt")), kept).ok()?;
+    Some((id, full[..full.len() - kept.len()].chars().count()))
 }
 
 /// `full` as the model gets it: itself if short, else head and tail with a
@@ -88,7 +90,7 @@ pub fn for_model(db: &Db, full: &str) -> String {
     let tail: String = full.chars().skip(total - HALF).collect();
     let omitted = total - 2 * HALF;
     let note = match save(db, full) {
-        Some(id) => words::cut_notice(omitted, id),
+        Some((id, dropped)) => words::cut_notice(omitted, total, id, HALF.saturating_sub(dropped)),
         None => words::cut_notice_unsaved(omitted),
     };
     format!("{head}{note}{tail}")

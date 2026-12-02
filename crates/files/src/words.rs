@@ -130,8 +130,17 @@ pub fn not_dir(path: &str) -> String {
 pub fn need(arg: &str) -> String {
     format!("缺少參數 {arg}")
 }
-pub fn more_lines(n: usize, next: usize) -> String {
-    format!("（還有 {n} 行，用 offset: {next} 繼續讀）")
+pub fn more_lines(total: usize, first: usize, last: usize) -> String {
+    format!(
+        "（共 {total} 行，顯示第 {first}～{last} 行；要接著讀用 offset={}）",
+        last + 1
+    )
+}
+pub fn line_cut(n: usize) -> String {
+    format!("…（第 {n} 行太長，只顯示開頭）\n")
+}
+pub fn past_end(total: usize) -> String {
+    format!("（檔案只有 {total} 行，offset 超過了）")
 }
 pub fn text_not_found(nearest: Option<(usize, &str)>) -> String {
     let mut out = "找不到要換的文字（old_text 要跟檔案內容一字不差，不要帶行號）。檔案可能被改過，先用 read_file 再看一次。".to_owned();
@@ -227,8 +236,10 @@ pub fn job_line(id: u32, state: &str, command: &str) -> String {
 }
 pub const STATE_RUNNING: &str = "執行中";
 pub const STATE_DONE: &str = "已結束";
-pub fn cut_notice(omitted: usize, id: u64) -> String {
-    format!("\n…省略 {omitted} 字，完整內容用 read_result 讀，編號 #{id}…\n")
+pub fn cut_notice(omitted: usize, total: usize, id: u64, offset: usize) -> String {
+    format!(
+        "\n…（中間省略了 {omitted} 字；全部 {total} 字，這裡只有開頭和結尾。完整內容存成編號 #{id}，要看省略的部分用 read_result，id={id}、offset={offset}）…\n"
+    )
 }
 pub fn cut_notice_unsaved(omitted: usize) -> String {
     format!("\n…省略 {omitted} 字…\n")
