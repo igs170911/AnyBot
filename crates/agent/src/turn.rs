@@ -17,10 +17,14 @@ mod machine;
 mod pause;
 #[cfg(test)]
 mod pause_tests;
+mod record;
+#[cfg(test)]
+mod record_tests;
 #[cfg(test)]
 mod refusal_tests;
 #[cfg(test)]
 mod secret_tests;
+mod start;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -37,13 +41,13 @@ use tokio::sync::{oneshot, watch};
 
 use crate::agent::{Active, Agent};
 use crate::error::Result;
-use crate::group::Voice;
 use crate::looping::{Estimator, LoopSettings, Tracker};
 use crate::prompt::Files;
 use crate::prompt::{GroupView, Replay, build_group_messages, build_messages_with};
 use anybot_tools::Tool;
 
 pub(crate) use pause::WAIT as PAUSE_WAIT;
+pub(crate) use start::run;
 
 /// A tool call the model asked for.
 #[derive(Debug, Clone)]
@@ -186,120 +190,7 @@ fn environment() -> String {
     crate::words::environment(text.get(..10).unwrap_or(&text))
 }
 
-/// Run one turn of the thread to its end. In a group chat `voice` says which
-/// member answers; the Bot's own instructions and models are used otherwise.
-pub(crate) async fn run(
-    agent: &Agent,
-    thread: &Thread,
-    active: &Active,
-    voice: Option<&Voice>,
-) -> Result<Outcome> {
-    let db = agent.db();
-    let id = db.next_turn_id(thread.id).await?;
-    let who = voice.map_or(thread.bot_id, |v| v.member.id);
-    let base = match voice {
-        Some(v) => Base::Group {
-            instructions: v.instructions(),
-            me: v.member.id,
-            names: v.names.clone(),
-        },
-        None => {
-            let bot = db.get_bot(thread.bot_id).await?;
-            Base::Bot {
-                instructions: bot.map(|b| b.instructions).unwrap_or_default(),
-            }
-        }
-    };
-    let set = LoopSettings::load(db, who).await;
-    let models = candidates(agent, db.get_bot_models(who).await?);
-    // A group member answers with words only; its tools come later.
-    let tools = if voice.is_some() {
-        Vec::new()
-    } else {
-        agent.toolbox().offered(db, who).await
-    };
-    let mut turn = Turn {
-        agent,
-        thread,
-        active,
-        id,
-        started: Instant::now(),
-        messages: Vec::new(),
-        stop: active.stop.subscribe(),
-        text: String::new(),
-        step_text: String::new(),
-        step_calls: Vec::new(),
-        step_think: Default::default(),
-        output_started: false,
-        usage: Usage::default(),
-        total: Usage::default(),
-        speaker: voice.map(|v| v.member.id),
-        place: voice.map(|v| (v.nth, v.total)),
-        outcome: Outcome::default(),
-        call_error: None,
-        regenerates: crate::agent::lock(&active.regen).take(),
-        who,
-        base,
-        tracker: Tracker::new(set.stuck_count),
-        allowed: set.max_steps,
-        set,
-        tools,
-        models,
-        cur: 0,
-        step: 0,
-        est: Estimator::default(),
-        est_raw: 0,
-        summary: None,
-        logged: 0,
-        prompt_dirty: true,
-        summarized_at: 0,
-        rescue: Rescue::default(),
-        strip: false,
-        auto_tried: false,
-        hints: Vec::new(),
-    };
-    turn.reload().await?;
-    let result = turn.go().await;
-    db.touch_thread(thread.id).await?;
-    result?;
-    turn.outcome.text = std::mem::take(&mut turn.text);
-    Ok(turn.outcome)
-}
-
-/// Models in rank order, leaving out the ones resting after a failure
-/// (unless all of them are).
-fn candidates(agent: &Agent, models: Vec<BotModel>) -> Vec<BotModel> {
-    let ready: Vec<BotModel> = models
-        .iter()
-        .filter(|m| !agent.inner.cooldown.is_cooling(m.provider_id, &m.model))
-        .cloned()
-        .collect();
-    if ready.is_empty() { models } else { ready }
-}
-
 impl Turn<'_> {
-    async fn emit(&self, kind: &str, mut body: Value) -> Result<u64> {
-        if let (Some(who), true) = (self.speaker, matches!(kind, "turn.started" | "text.done")) {
-            body["speaker"] = json!(who);
-        }
-        if let (Some(old), "turn.started") = (self.regenerates, kind) {
-            body["regenerates"] = json!(old);
-        }
-        if let (Some((nth, total)), "turn.started") = (self.place, kind) {
-            body["nth"] = json!(nth);
-            body["total"] = json!(total);
-        }
-        self.agent.note(self.thread, self.id, kind, body).await
-    }
-
-    /// An event that belongs to the current step.
-    async fn emit_step(&self, kind: &str, body: Value) -> Result<u64> {
-        let step = Some(self.step);
-        self.agent
-            .note_at(self.thread, self.id, step, kind, body)
-            .await
-    }
-
     /// The model used now.
     fn model(&self) -> Option<&BotModel> {
         self.models.get(self.cur)
@@ -344,49 +235,6 @@ impl Turn<'_> {
         }
     }
 
-    /// How a model is called in notes: the model, then its service.
-    async fn label(&self, m: &BotModel) -> String {
-        match self.agent.db().get_provider(m.provider_id).await {
-            Ok(Some(p)) => format!("{}・{}", m.model, p.name),
-            _ => m.model.clone(),
-        }
-    }
-
-    /// When the Bot answers with another model than its last answer used
-    /// (the user changed it), say so beside the answer. Not in a group chat.
-    /// Returns whether the model changed.
-    async fn note_model_change(&self, first: &BotModel) -> Result<bool> {
-        if self.speaker.is_some() {
-            return Ok(false);
-        }
-        let history = self.agent.db().thread_history(self.thread.id).await?;
-        let last = history.iter().rev().find_map(|e| {
-            if e.data.kind != "turn.ended" {
-                return None;
-            }
-            let b: Value = serde_json::from_str(&e.data.body).ok()?;
-            Some((
-                b.get("provider_id")?.as_i64()?,
-                b.get("model")?.as_str()?.to_owned(),
-            ))
-        });
-        let Some((provider_id, model)) = last else {
-            return Ok(false);
-        };
-        if provider_id == first.provider_id && model == first.model {
-            return Ok(false);
-        }
-        let was = BotModel {
-            provider_id,
-            model,
-            ..first.clone()
-        };
-        let (to, from) = (self.label(first).await, self.label(&was).await);
-        let text = coded("note_model_switched", &[("to", &to), ("from", &from)]);
-        self.emit("turn.note", json!({ "text": text })).await?;
-        Ok(true)
-    }
-
     /// Names the conversation for external agents, which keep one running
     /// program per conversation (and per member in a group chat).
     fn session_key(&self) -> String {
@@ -394,44 +242,5 @@ impl Turn<'_> {
             Some(who) => format!("{}-{who}", self.thread.id),
             None => self.thread.id.to_string(),
         }
-    }
-
-    async fn finish(&self, reason: &str, m: &BotModel) -> Result<()> {
-        let stopped = reason == "stopped";
-        if !stopped || !self.text.is_empty() {
-            let body = json!({
-                "text": self.text,
-                "final": self.step_text,
-                "interrupted": stopped,
-            });
-            self.emit("text.done", body).await?;
-        }
-        let body = json!({
-            "reason": reason,
-            "usage": self.total,
-            "steps": self.step,
-            "duration_ms": ms(self.started),
-            "provider_id": m.provider_id,
-            "model": m.model,
-        });
-        self.emit("turn.ended", body).await?;
-        Ok(())
-    }
-
-    async fn finish_failed(&self, error_kind: &str, message: &str) -> Result<()> {
-        if !self.text.is_empty() {
-            let body = json!({ "text": self.text, "final": self.step_text, "interrupted": true });
-            self.emit("text.done", body).await?;
-        }
-        let body = json!({
-            "reason": "failed",
-            "error_kind": error_kind,
-            "message": message,
-            "usage": self.total,
-            "steps": self.step,
-            "duration_ms": ms(self.started),
-        });
-        self.emit("turn.ended", body).await?;
-        Ok(())
     }
 }

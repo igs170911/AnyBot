@@ -1,0 +1,135 @@
+//! Closing a turn left open when the server stopped in the middle of it.
+
+use anybot_store::{Event, Thread};
+use serde_json::{Value, json};
+
+use super::Agent;
+use crate::error::Result;
+
+impl Agent {
+    /// Close a turn that has no end because the server stopped. The caller
+    /// holds the thread's lock and no runner is active.
+    pub(crate) async fn recover(&self, thread: &Thread) -> Result<()> {
+        let starts = self
+            .db()
+            .thread_events_of_kind(thread.id, "turn.started", 0, u64::MAX)
+            .await?;
+        let Some(started) = starts.last() else {
+            return Ok(());
+        };
+        let ends = self
+            .db()
+            .thread_events_of_kind(thread.id, "turn.ended", started.seq, u64::MAX)
+            .await?;
+        if !ends.is_empty() {
+            return Ok(());
+        }
+        let Some(turn) = started.data.turn_id else {
+            return Ok(());
+        };
+        let partial: String = self
+            .db()
+            .turn_deltas(thread.id, turn, u64::MAX)
+            .await?
+            .iter()
+            .filter_map(|e| serde_json::from_str::<Value>(&e.data.body).ok())
+            .filter_map(|v| v.get("text").and_then(Value::as_str).map(str::to_owned))
+            .collect();
+        if !partial.is_empty() {
+            self.note(
+                thread,
+                turn,
+                "text.done",
+                json!({ "text": partial, "interrupted": true }),
+            )
+            .await?;
+        }
+        let steps = self
+            .db()
+            .thread_range(thread.id, started.seq, u64::MAX)
+            .await?
+            .into_iter()
+            .filter(|e| e.data.turn_id == Some(turn))
+            .collect::<Vec<_>>();
+        let resume = unfinished_tools(&steps);
+        let had_steps = steps.iter().any(|e| e.data.kind == "step.model");
+        let body = json!({
+            "reason": if had_steps { "interrupted" } else { "failed" },
+            "error_kind": "interrupted",
+            "message": anybot_core::coded("restart_interrupted", &[]),
+            "resume": resume,
+            "usage": {},
+        });
+        self.note(thread, turn, "turn.ended", body).await?;
+        Ok(())
+    }
+}
+
+/// The tools of a turn that were asked for but did not finish: whether each
+/// may have run (it had started) or did not run at all.
+fn unfinished_tools(events: &[Event]) -> Vec<Value> {
+    let body = |e: &Event| serde_json::from_str::<Value>(&e.data.body).unwrap_or(Value::Null);
+    let id = |e: &Event| {
+        body(e)
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let has = |kind: &str, want: &str| events.iter().any(|e| e.data.kind == kind && id(e) == want);
+    events
+        .iter()
+        .filter(|e| e.data.kind == "tool.call")
+        .filter(|e| !has("tool.finished", &id(e)))
+        .map(|e| {
+            let state = if has("tool.started", &id(e)) {
+                "maybe"
+            } else {
+                "not_run"
+            };
+            let name = body(e)
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            json!({ "name": name, "state": state })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use anybot_store::Event;
+    use serde_json::json;
+
+    use super::unfinished_tools;
+    use crate::test_support::ev;
+
+    fn at(seq: u64, kind: &str, body: serde_json::Value) -> Event {
+        Event {
+            seq,
+            at_ms: 0,
+            data: ev(1, Some(1), kind, body),
+        }
+    }
+
+    #[test]
+    fn tools_without_an_end_are_listed_as_maybe_or_not_run() {
+        let events = vec![
+            at(1, "tool.call", json!({ "id": "a", "name": "shell" })),
+            at(2, "tool.started", json!({ "id": "a" })),
+            at(3, "tool.finished", json!({ "id": "a" })),
+            at(4, "tool.call", json!({ "id": "b", "name": "edit_file" })),
+            at(5, "tool.started", json!({ "id": "b" })),
+            at(6, "tool.call", json!({ "id": "c", "name": "read_file" })),
+        ];
+        let got = unfinished_tools(&events);
+        assert_eq!(
+            got,
+            vec![
+                json!({ "name": "edit_file", "state": "maybe" }),
+                json!({ "name": "read_file", "state": "not_run" }),
+            ]
+        );
+    }
+}
