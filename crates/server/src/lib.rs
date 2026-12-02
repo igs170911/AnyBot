@@ -101,13 +101,17 @@ async fn peer_info(
 }
 
 /// Every hour: remove what was attached but never sent with a message
-/// and is more than a day old (FR-out-13).
+/// and is more than a day old (FR-out-13), and large content (whole tool
+/// outputs and prompts) not used for 30 days (FR-act-6).
 async fn hourly_file_cleanup(state: AppState) {
     const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
     loop {
         if let Err(e) = state.db().clean_orphan_attachments().await {
             eprintln!("cleaning unused attachments failed: {e}");
         }
+        state.db().sweep_blobs().await;
+        let db = state.db().clone();
+        let _ = tokio::task::spawn_blocking(move || anybot_files::sweep_legacy_outputs(&db)).await;
         tokio::select! {
             () = tokio::time::sleep(HOUR) => {}
             () = state.shutting_down() => return,

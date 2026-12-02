@@ -21,6 +21,7 @@ fn each_part_is_counted_once_and_the_rest_is_other() {
     put(&dir, "files/ab/one.bin", 1000);
     put(&dir, "files/two.bin", 500);
     put(&dir, "tool-output/x.txt", 7);
+    put(&dir, "blobs/ab/abcd", 5);
     put(&dir, "file-backups/y", 3);
     put(&dir, "logs/anybot.log", 11);
     put(&dir, "master.key", 64);
@@ -28,12 +29,12 @@ fn each_part_is_counted_once_and_the_rest_is_other() {
     let get = |id: &str| parts.iter().find(|p| p.0 == id).map(|p| p.1);
     assert_eq!(get("database"), Some(120));
     assert_eq!(get("files"), Some(1500));
-    assert_eq!(get("outputs"), Some(7));
+    assert_eq!(get("outputs"), Some(12));
     assert_eq!(get("temp"), Some(3));
     assert_eq!(get("logs"), Some(11));
     assert_eq!(get("backups"), Some(0));
     assert_eq!(get("other"), Some(64));
-    assert_eq!(total, 120 + 1500 + 7 + 3 + 11 + 64);
+    assert_eq!(total, 120 + 1500 + 12 + 3 + 11 + 64);
     assert_eq!(parts.iter().map(|p| p.1).sum::<u64>(), total);
     assert_eq!(size_of(&dir.join("missing")), 0);
     let _ = std::fs::remove_dir_all(&dir);

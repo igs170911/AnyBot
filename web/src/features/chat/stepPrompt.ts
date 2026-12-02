@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import type { StepPrompt } from "../../lib/api";
 
 /** One part of a prompt message as a line of text. */
@@ -11,6 +12,9 @@ function partText(p: Record<string, unknown>): string {
       return `${str("name")} ${JSON.stringify(p.args ?? null)}`;
     case "tool_result":
       return str("text");
+    case "expired":
+      // kept 30 days, then only the event stays (FR-act-6)
+      return t("stepResult.expired");
     case "image":
       return `[image ${str("name")}]`;
     default:

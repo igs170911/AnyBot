@@ -19,7 +19,7 @@ const MAX_STORED: usize = 10 * 1024 * 1024;
 /// Ids of kept outputs start here: the first 10 hex digits of the blob's
 /// hash added on top, so they never look like the ids of collapsed results
 /// (event seqs) or of outputs kept before blobs (`tool-output/<id>.txt`).
-const BLOB_ID_BASE: u64 = 10_000_000_000_000;
+pub(crate) const BLOB_ID_BASE: u64 = 10_000_000_000_000;
 /// Hex digits of the hash in an id.
 const ID_HEX: usize = 10;
 

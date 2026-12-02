@@ -8,7 +8,7 @@ export const system = {
     loadFailed: "讀不到資料夾的大小",
     database: "資料庫",
     files: "檔案",
-    outputs: "工具輸出",
+    outputs: "工具輸出、完整提示詞（留 30 天）",
     backups: "備份",
     temp: "暫存（編輯前的備份）",
     logs: "紀錄檔",

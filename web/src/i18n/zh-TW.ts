@@ -78,6 +78,7 @@ export const zhTW = {
     prompt: "送給模型的提示詞",
     promptLoading: "讀取提示詞中…",
     promptGone: "這一步的提示詞已經不在了",
+    expired: "內容已過期（保留 30 天）",
   },
   files: {
     workDir: "工作資料夾",

@@ -21,4 +21,15 @@ describe("promptText", () => {
       '[user]\nhello\n\n[assistant]\nshell {"c":1}\n\n[user]\ndone',
     );
   });
+
+  it("an_expired_message_says_so", () => {
+    const text = promptText({
+      step: 1,
+      messages: [
+        { role: "system", parts: [{ type: "expired" }] },
+        { role: "user", parts: [{ type: "text", text: "hi" }] },
+      ],
+    });
+    expect(text).toBe("[system]\n內容已過期（保留 30 天）\n\n[user]\nhi");
+  });
 });

@@ -104,4 +104,5 @@ async fn outputs_kept_before_blobs_still_read_back() {
         .call("read_result", json!({"id": 10_000_000_000_001u64}))
         .await;
     assert!(gone.is_error, "{}", gone.text);
+    assert!(gone.text.contains("過期"), "{}", gone.text);
 }
