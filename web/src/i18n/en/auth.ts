@@ -9,4 +9,6 @@ export const auth: Messages["auth"] = {
   password: "Password",
   again: "Enter it again",
   set: "Set",
+  forgot:
+    "Forgot the password? On the computer that runs AnyBot, stop AnyBot, then run {command}",
 };

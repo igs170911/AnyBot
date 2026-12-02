@@ -7,4 +7,5 @@ export const auth = {
   password: "密碼",
   again: "再輸入一次",
   set: "設定",
+  forgot: "忘記密碼：在跑 AnyBot 的那台電腦上，先停掉 AnyBot，再執行 {command}",
 };

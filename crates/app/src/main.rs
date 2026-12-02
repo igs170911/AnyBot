@@ -2,6 +2,7 @@
 
 mod cli;
 mod data_dir;
+mod reset;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -39,7 +40,14 @@ where
 {
     let command = cli::parse_args(args).map_err(|e| format!("{e}\n{}", cli::USAGE))?;
     match command {
-        Command::Join | Command::ResetPassword => Err("not implemented yet".to_string()),
+        Command::Join => Err("not implemented yet".to_string()),
+        Command::ResetPassword { data } => {
+            let dir = match data {
+                Some(d) => d,
+                None => data_dir::default_data_dir()?,
+            };
+            reset::reset_password(&dir)
+        }
         Command::Run { data } => {
             let dir: PathBuf = match data {
                 Some(d) => d,
