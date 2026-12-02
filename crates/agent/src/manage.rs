@@ -57,10 +57,15 @@ impl Agent {
             .db()
             .list_threads(bot_id, archived, before, limit, device)
             .await?;
+        let waiting = self.db().threads_waiting(bot_id).await?;
         Ok(rows
             .into_iter()
             .map(|r| ThreadSummary {
-                state: self.state_of(r.thread.id),
+                state: if waiting.contains(&r.thread.id) {
+                    ThreadState::Waiting
+                } else {
+                    self.state_of(r.thread.id)
+                },
                 thread: r.thread,
                 unread: r.unread,
             })

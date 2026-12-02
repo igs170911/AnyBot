@@ -139,6 +139,7 @@ describe("WorkDirBrowser", () => {
     );
   });
 
+  // FR-out-12
   it("changing the machine reloads the folder for it", async () => {
     const api = setup();
     render(<WorkDirBrowser bots={BOTS} />);

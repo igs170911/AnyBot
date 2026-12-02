@@ -44,10 +44,12 @@ describe("activity numbers", () => {
     expect(usd(3.456)).toBe("$3.46");
   });
 
+  // FR-act-12
   it("badge_is_waiting_plus_running", () => {
     expect(badgeCount({ waiting: 2, running: 3 })).toBe(5);
   });
 
+  // FR-act-8
   it("maps_every_status_to_a_pill", () => {
     expect(statusPill("waiting")).toBe("wait");
     expect(statusPill("done")).toBe("ok");

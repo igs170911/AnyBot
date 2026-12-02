@@ -16,6 +16,7 @@ async fn event(kind: &str, body: serde_json::Value) -> Event {
     db.read_since(seq - 1, 1).await.unwrap().remove(0)
 }
 
+// NFR-sys-25
 #[tokio::test]
 async fn a_turn_line_names_the_ids_and_the_tool_but_not_its_arguments() {
     let call =

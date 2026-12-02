@@ -40,6 +40,7 @@ test("rail_face_follows_the_bots_state", async ({ page, context }) => {
   }
 });
 
+// FR-prov-4, FR-prov-6, NFR-prov-8
 test("typed_model_and_destination_sentence", async ({ page, context }) => {
   const dead = await deadAddress();
   const svc = await fakeService();
@@ -84,6 +85,7 @@ test("typed_model_and_destination_sentence", async ({ page, context }) => {
   }
 });
 
+// FR-prov-9
 test("changed_model_leaves_a_note", async ({ page, context }) => {
   const one = await fakeService();
   const two = await fakeService();

@@ -72,6 +72,7 @@ async fn card_open(g: &PermissionGate, id: &str) {
     panic!("no card for {id}");
 }
 
+// FR-gate-22
 #[tokio::test]
 async fn a_call_the_rules_allow_gets_a_permit_and_a_log_entry() {
     let (g, s) = gate_for("gate-allow").await;
@@ -110,6 +111,7 @@ async fn a_block_rule_denies_with_its_reason_and_counts_a_hit() {
     assert!(kinds(&s, "gate.asked").await.is_empty());
 }
 
+// FR-gate-2
 #[tokio::test]
 async fn the_mode_changes_the_next_call_at_once() {
     let (g, s) = gate_for("gate-mode").await;
@@ -216,6 +218,7 @@ async fn a_bad_edited_rule_is_refused_and_the_card_stays() {
     assert!(matches!(w.await.unwrap(), Verdict::Deny(_)));
 }
 
+// FR-gate-16
 #[tokio::test]
 async fn a_refusal_blocks_the_same_call_for_the_rest_of_the_turn() {
     let (g, s) = gate_for("gate-refuse").await;
@@ -277,6 +280,7 @@ async fn deny_always_grows_a_block_rule() {
     assert!(matches!(g.check(&c).await, Verdict::Deny(_)));
 }
 
+// FR-gate-15
 #[tokio::test]
 async fn an_unanswered_card_times_out_as_a_refusal() {
     let (g, s) = gate_for("gate-timeout").await;
@@ -323,6 +327,7 @@ async fn an_unreadable_command_asks_and_offers_no_rule() {
     w.await.unwrap();
 }
 
+// FR-loop-2
 #[tokio::test]
 async fn a_tool_with_a_block_everything_rule_is_hidden() {
     let (g, s) = gate_for("gate-hides").await;
@@ -356,6 +361,7 @@ async fn a_tool_with_a_block_everything_rule_is_hidden() {
     assert!(!gate.hides(999, "shell"));
 }
 
+// FR-gate-18
 #[tokio::test]
 async fn the_sandbox_list_comes_from_the_block_rules() {
     let (g, s) = gate_for("gate-sandbox").await;
@@ -378,6 +384,7 @@ async fn the_sandbox_list_comes_from_the_block_rules() {
     );
 }
 
+// FR-chat-9
 #[tokio::test]
 async fn attachments_are_checked_against_attachment_rules() {
     let (g, s) = gate_for("gate-attach").await;
@@ -386,6 +393,7 @@ async fn attachments_are_checked_against_attachment_rules() {
     assert!(g.attachment_blocked(s.bot, "notes.txt").await.is_none());
 }
 
+// FR-gate-21, NFR-gate-5
 #[tokio::test]
 async fn try_it_names_the_rule_that_decides() {
     let (g, s) = gate_for("gate-try").await;
@@ -407,6 +415,7 @@ async fn try_it_names_the_rule_that_decides() {
     assert_eq!(rule.target, "~/.ssh/**");
 }
 
+// FR-gate-21
 #[tokio::test]
 async fn try_it_judges_every_kind_of_input() {
     let (g, s) = gate_for("gate-try2").await;

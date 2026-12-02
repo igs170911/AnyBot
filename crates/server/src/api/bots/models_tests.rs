@@ -122,6 +122,7 @@ async fn a_new_list_replaces_the_old_one_wholly() {
     );
 }
 
+// FR-prov-7
 #[tokio::test]
 async fn fallbacks_without_a_main_and_more_than_three_fallbacks_have_their_own_codes() {
     let mut c = login("models-limits").await;
@@ -167,6 +168,7 @@ async fn an_unknown_service_is_named_in_the_error() {
     );
 }
 
+// FR-bot-15
 #[tokio::test]
 async fn a_model_missing_from_the_services_list_names_both_the_service_and_the_model() {
     let mut c = login("models-not-listed").await;

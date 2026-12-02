@@ -213,6 +213,7 @@ fn a_usage_missing_numbers_counts_zero() {
     );
 }
 
+// FR-prov-12
 #[test]
 fn an_error_object_stops_the_stream_with_a_kind_from_its_code_or_type() {
     for (err, kind) in [

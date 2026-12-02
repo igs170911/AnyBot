@@ -11,6 +11,7 @@ async function newBot(page: Page, template: string, name: string) {
   await expect(page.getByLabel("名字", { exact: true })).toHaveValue(name);
 }
 
+// FR-bot-5
 test("create_bot_from_template", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -67,6 +68,7 @@ test("face_reroll_changes_face", async ({ page, context }) => {
   expect(saved?.face).toEqual(JSON.parse(after ?? "null"));
 });
 
+// FR-bot-20
 test("bot_setting_override_and_reset", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1280, height: 800 });

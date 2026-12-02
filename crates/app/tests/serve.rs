@@ -187,6 +187,7 @@ mod real {
         assert!(String::from_utf8_lossy(&o.stderr).contains("not implemented yet"));
     }
 
+    // FR-set-2
     #[test]
     fn without_data_the_default_folder_is_under_the_users_data_home() {
         let home = dir("serve-home");

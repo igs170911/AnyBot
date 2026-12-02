@@ -14,6 +14,7 @@ const step = (name: string, args: unknown, state = "running"): StepLine =>
   }) as StepLine;
 
 describe("activity", () => {
+  // FR-chat-13
   it("says_what_the_bot_is_doing", () => {
     expect(activityText(step("shell", { command: "du -sh /home/*" }))).toBe(
       "正在執行指令：du -sh /home/*",

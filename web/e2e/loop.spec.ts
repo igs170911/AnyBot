@@ -60,6 +60,7 @@ async function openSteps(page: Page) {
   await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
 }
 
+// FR-chat-12, FR-loop-3
 test("steps are folded until 顯示步驟 and show one line per tool", async ({
   page,
   context,
@@ -142,6 +143,7 @@ test("a prompt message past its 30 days shows 內容已過期", async ({
   await svc.stop();
 });
 
+// FR-chat-13
 test("the line above the box says which tool is running, and stop ends it", async ({
   page,
   context,
@@ -164,6 +166,7 @@ test("the line above the box says which tool is running, and stop ends it", asyn
   await svc.stop();
 });
 
+// FR-loop-8
 test("the step limit pauses with a card and continue gives another round", async ({
   page,
   context,
@@ -243,6 +246,7 @@ test("when stuck, 我來教你 lets the user type what to do", async ({
   await svc.stop();
 });
 
+// FR-loop-12, FR-loop-13
 test("the length bar shows the percent and 整理對話 makes the summary box", async ({
   page,
   context,

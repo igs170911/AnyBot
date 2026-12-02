@@ -79,6 +79,7 @@ const WRITES: [&str; 7] = [
     "kind ==",
 ];
 
+// NFR-act-7
 #[test]
 fn every_kind_in_the_code_is_registered() {
     let families: BTreeSet<&str> = EVENTS

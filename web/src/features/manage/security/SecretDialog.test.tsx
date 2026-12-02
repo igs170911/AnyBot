@@ -73,6 +73,13 @@ describe("SecretDialog add", () => {
     });
   });
 
+  // FR-sec-20
+  it("over_http_the_dialog_suggests_https", () => {
+    expect(location.protocol).toBe("http:");
+    open();
+    expect(screen.getByText(t("security.dialog.insecure"))).toBeTruthy();
+  });
+
   it("show_and_hide_toggles_the_value_field_type", () => {
     open();
     const value = screen.getByLabelText(

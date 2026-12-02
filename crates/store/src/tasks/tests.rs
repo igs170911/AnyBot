@@ -29,6 +29,7 @@ fn all() -> TaskFilter {
     TaskFilter::default()
 }
 
+// FR-thr-5, FR-act-8, FR-act-11
 #[tokio::test]
 async fn waiting_first_then_running_then_newest() {
     let db = Db::open(&temp_dir("tasks-order")).unwrap();
@@ -47,13 +48,18 @@ async fn waiting_first_then_running_then_newest() {
     assert_eq!(db.task_counts().await.unwrap(), (1, 1));
     // the yellow dot: only Bot 2 has a card open
     assert_eq!(db.bots_waiting().await.unwrap(), [2]);
+    // 「等你」 in the thread list: only that thread of Bot 2 (FR-thr-5)
+    assert_eq!(db.threads_waiting(2).await.unwrap(), [12]);
+    assert!(db.threads_waiting(1).await.unwrap().is_empty());
     // the person answers: running again, then it ends
     ev(&db, 2, 12, "gate.answered", json!({ "id": "x" })).await;
     assert_eq!(db.get_task(c).await.unwrap().unwrap().status, "running");
+    assert!(db.threads_waiting(2).await.unwrap().is_empty());
     end(&db, 2, 12, "stopped").await;
     assert_eq!(db.get_task(c).await.unwrap().unwrap().status, "stopped");
 }
 
+// FR-act-11
 #[tokio::test]
 async fn pages_have_no_cap_and_filters_apply() {
     let db = Db::open(&temp_dir("tasks-page")).unwrap();
@@ -102,6 +108,7 @@ async fn pages_have_no_cap_and_filters_apply() {
     assert!(db.list_tasks(future, 500).await.unwrap().is_empty());
 }
 
+// FR-act-9
 #[tokio::test]
 async fn a_task_counts_what_it_did_and_costs_by_the_price() {
     let db = Db::open(&temp_dir("tasks-detail")).unwrap();
@@ -149,6 +156,7 @@ async fn a_task_counts_what_it_did_and_costs_by_the_price() {
     );
 }
 
+// FR-act-7, FR-act-8
 #[tokio::test]
 async fn interrupted_and_interjections() {
     let db = Db::open(&temp_dir("tasks-interrupt")).unwrap();
@@ -169,6 +177,7 @@ async fn interrupted_and_interjections() {
     assert_eq!((rows[0].id, rows[0].status.as_str()), (t, "interrupted"));
 }
 
+// FR-act-16
 #[tokio::test]
 async fn usage_is_per_bot_per_day_in_the_viewers_time_zone() {
     let db = Db::open(&temp_dir("tasks-usage")).unwrap();
@@ -193,6 +202,7 @@ async fn usage_is_per_bot_per_day_in_the_viewers_time_zone() {
     assert!(r.tools.iter().any(|t| t.tool == "screen"));
 }
 
+// NFR-act-5
 #[tokio::test]
 async fn rebuilding_from_events_gives_the_same_answer() {
     let db = Db::open(&temp_dir("tasks-rebuild")).unwrap();
@@ -211,6 +221,7 @@ async fn rebuilding_from_events_gives_the_same_answer() {
     assert_eq!(db.usage_report(0, i64::MAX / 2, 0).await.unwrap(), usage);
 }
 
+// FR-act-10
 #[tokio::test]
 async fn a_running_task_with_no_news_for_a_long_time_is_marked_stuck() {
     let db = Db::open(&temp_dir("tasks-stuck")).unwrap();

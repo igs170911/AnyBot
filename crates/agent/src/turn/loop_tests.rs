@@ -51,6 +51,7 @@ async fn a_tool_call_runs_and_its_result_goes_back() {
     );
 }
 
+// FR-loop-1
 #[tokio::test]
 async fn the_prompt_has_instructions_then_conversation_with_the_date_then_tools() {
     let l = lp("loop-order", vec![Probe::ok("look")], None, |_| {
@@ -81,6 +82,7 @@ async fn the_prompt_has_instructions_then_conversation_with_the_date_then_tools(
     );
 }
 
+// FR-loop-2
 #[tokio::test]
 async fn only_the_tools_the_bot_may_use_are_offered() {
     let tools: Vec<Arc<dyn anybot_tools::Tool>> =
@@ -100,6 +102,7 @@ async fn only_the_tools_the_bot_may_use_are_offered() {
     assert_eq!(l.gw.steps().last().unwrap().tools.len(), 2);
 }
 
+// NFR-chat-9, FR-loop-3
 #[tokio::test]
 async fn every_step_stores_its_whole_prompt() {
     let l = lp("loop-prompt", vec![Probe::ok("look")], None, once("look")).await;
@@ -144,6 +147,7 @@ impl Gate for Order {
     }
 }
 
+// FR-loop-4
 #[tokio::test]
 async fn several_calls_pass_the_gate_in_order_and_run_side_by_side() {
     let (a, b) = (Probe::slow("a", Duration::from_millis(60)), Probe::ok("b"));
@@ -175,6 +179,7 @@ async fn several_calls_pass_the_gate_in_order_and_run_side_by_side() {
     assert!(matches!(&m.content[0], Part::ToolResult { id, .. } if id == "x1"));
 }
 
+// FR-loop-5
 #[tokio::test]
 async fn a_denied_or_failed_tool_goes_to_the_model_and_the_turn_goes_on() {
     let bad = Probe::ok("bad");
@@ -213,6 +218,7 @@ impl Gate for Hider {
     }
 }
 
+// FR-loop-2
 #[tokio::test]
 async fn a_tool_the_gate_always_blocks_is_not_shown_to_the_model() {
     let tools: Vec<Arc<dyn anybot_tools::Tool>> = vec![Probe::ok("secret"), Probe::ok("open")];
@@ -230,6 +236,7 @@ async fn a_tool_the_gate_always_blocks_is_not_shown_to_the_model() {
     assert_eq!(names, ["open"]);
 }
 
+// FR-loop-10
 #[tokio::test]
 async fn saying_i_will_do_it_does_not_start_a_reminder() {
     let l = lp("loop-nudge", vec![Probe::ok("look")], None, |_| {
@@ -246,6 +253,7 @@ async fn saying_i_will_do_it_does_not_start_a_reminder() {
     );
 }
 
+// FR-chat-14, FR-loop-6
 #[tokio::test]
 async fn an_interjection_is_read_at_the_next_step_and_the_running_tool_is_not_cut() {
     let slow = Probe::slow("slow", Duration::from_millis(300));
@@ -281,6 +289,7 @@ async fn an_interjection_is_read_at_the_next_step_and_the_running_tool_is_not_cu
     );
 }
 
+// FR-chat-14, FR-loop-7
 #[tokio::test]
 async fn a_queued_message_waits_for_the_end_of_the_turn() {
     let slow = Probe::slow("slow", Duration::from_millis(200));
@@ -307,6 +316,7 @@ async fn a_queued_message_waits_for_the_end_of_the_turn() {
     );
 }
 
+// FR-chat-15, FR-loop-16
 #[tokio::test]
 async fn stop_ends_the_running_tool_and_the_turn() {
     let slow = Probe::slow("slow", Duration::from_secs(30));

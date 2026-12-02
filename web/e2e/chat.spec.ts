@@ -16,6 +16,7 @@ async function say(page: Page, text: string) {
 
 const reply = (page: Page) => page.locator(".reply .text");
 
+// FR-chat-12
 test("send_and_stream", async ({ page, context }) => {
   const svc = await fakeService();
   try {

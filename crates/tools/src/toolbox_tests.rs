@@ -149,6 +149,7 @@ async fn a_vault_with_nothing_to_hide_leaves_the_result_and_a_missing_detail_alo
     assert_eq!((text.as_str(), detail), ("plain text", None));
 }
 
+// FR-sec-11
 #[tokio::test]
 async fn when_the_secrets_cannot_be_opened_the_result_is_withheld() {
     let (s, toolbox) = with_secret("toolbox-withheld").await;
@@ -165,6 +166,7 @@ async fn when_the_secrets_cannot_be_opened_the_result_is_withheld() {
     assert!(detail.is_none(), "the detail goes too");
 }
 
+// FR-prov-10
 #[tokio::test]
 async fn offered_tools_carry_the_notes_of_the_tools_that_are_also_offered() {
     let s = setup("toolbox-offered", 1).await;

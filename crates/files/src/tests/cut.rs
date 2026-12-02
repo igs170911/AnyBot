@@ -49,6 +49,7 @@ async fn read_file_stops_at_a_whole_line_and_reading_on_continues_there() {
     );
 }
 
+// FR-files-9
 #[tokio::test]
 async fn long_command_output_says_how_to_read_the_middle() {
     let r = rig("cut-shell").await;
@@ -73,6 +74,7 @@ async fn long_command_output_says_how_to_read_the_middle() {
     );
 }
 
+// FR-act-3
 #[tokio::test]
 async fn the_same_long_output_is_kept_once_as_a_blob() {
     let r = rig("cut-blob").await;

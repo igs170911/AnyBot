@@ -68,6 +68,7 @@ fn said(thread: i64, kind: &str, text: &str) -> NewEvent {
     e
 }
 
+// FR-thr-14, NFR-thr-4
 #[tokio::test]
 async fn deleted_thread_keeps_events() {
     let db = Db::open(&temp_dir("thread-delete")).unwrap();
@@ -110,6 +111,7 @@ async fn deleted_thread_keeps_events() {
     assert_ne!(fresh.id, t);
 }
 
+// FR-thr-13
 #[tokio::test]
 async fn search_finds_chinese_two_chars() {
     let db = Db::open(&temp_dir("thread-search")).unwrap();
@@ -161,6 +163,7 @@ async fn search_finds_chinese_two_chars() {
     );
 }
 
+// FR-thr-6
 #[tokio::test]
 async fn unread_per_device() {
     let db = Db::open(&temp_dir("thread-unread")).unwrap();
@@ -188,6 +191,7 @@ async fn unread_per_device() {
     assert!(unread("a").await);
 }
 
+// FR-thr-1
 #[tokio::test]
 async fn titles_archive_and_paging() {
     let db = Db::open(&temp_dir("thread-manage")).unwrap();

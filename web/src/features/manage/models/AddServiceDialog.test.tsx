@@ -47,6 +47,7 @@ const fill = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe("AddServiceDialog api way", () => {
+  // FR-prov-2
   it("picking_a_template_fills_name_and_address_then_add_posts_and_tests", async () => {
     const api = fakeApi({
       "GET /providers/templates": TEMPLATES,

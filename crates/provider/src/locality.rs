@@ -68,6 +68,7 @@ pub fn locality(base_url: &str) -> Locality {
 mod tests {
     use super::*;
 
+    // FR-prov-6
     #[test]
     fn locality_from_url() {
         let l = |u| locality(u);

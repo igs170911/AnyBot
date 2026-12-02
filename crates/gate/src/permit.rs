@@ -215,6 +215,7 @@ mod tests {
         );
     }
 
+    // NFR-sys-15
     #[test]
     fn forged_or_foreign_permits_are_refused() {
         let (a, b) = (Permits::default(), Permits::default());
@@ -251,6 +252,7 @@ mod tests {
         }
     }
 
+    // NFR-gate-1
     #[tokio::test]
     async fn the_tools_check_refuses_forged_expired_and_other_calls() {
         let p = Permits::default();

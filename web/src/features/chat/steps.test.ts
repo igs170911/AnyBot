@@ -39,6 +39,7 @@ const bot = (over: Partial<BotItem>): BotItem => ({
 });
 
 describe("steps", () => {
+  // FR-chat-12
   it("names every state in the old words", () => {
     expect(
       (

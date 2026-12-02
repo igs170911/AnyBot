@@ -46,6 +46,7 @@ fn file_tools_name_a_real_path() {
     assert_eq!(kinds(&e), [("file", "read", "/h/u/.ssh/id_rsa", false)]);
 }
 
+// FR-gate-9
 #[test]
 fn a_command_also_names_the_files_in_it() {
     let e = extract(

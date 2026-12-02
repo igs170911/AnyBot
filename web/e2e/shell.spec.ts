@@ -21,6 +21,7 @@ test("shell_fits_360px", async ({ page, context }) => {
   await expect(page.getByRole("navigation", { name: "主選單" })).toBeVisible();
 });
 
+// FR-set-9
 test("theme_change_persists_per_device", async ({ page, browser, context }) => {
   await login(context);
   await page.emulateMedia({ colorScheme: "light" });

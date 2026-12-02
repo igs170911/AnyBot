@@ -24,6 +24,7 @@ async fn add(r: &super::rig::Rig, bots: Vec<i64>) {
         .unwrap();
 }
 
+// FR-sec-8, NFR-act-6
 #[tokio::test]
 async fn placeholders_are_filled_in_and_output_is_masked() {
     let r = rig("secret").await;
@@ -51,6 +52,7 @@ async fn placeholders_are_filled_in_and_output_is_masked() {
     assert!(events.iter().all(|e| !e.data.body.contains(CANARY)));
 }
 
+// FR-sec-8
 #[tokio::test]
 async fn a_secret_the_bot_may_not_use_stops_the_command() {
     let r = rig("secret-no").await;
@@ -70,6 +72,7 @@ async fn a_secret_the_bot_may_not_use_stops_the_command() {
     assert!(!r.path("ran.txt").exists());
 }
 
+// FR-sec-9, FR-sec-10
 #[tokio::test]
 async fn vault_list_shows_only_what_a_bot_may_know() {
     let r = rig("vault-list").await;
@@ -154,6 +157,7 @@ async fn vault_list_shows_only_what_a_bot_may_know() {
     assert!(r.call("vault_list", json!({"kind": "nope"})).await.is_error);
 }
 
+// NFR-files-6, FR-sec-8
 #[tokio::test]
 async fn a_secret_is_never_in_the_command_line_ps_shows() {
     let r = rig("secret-argv").await;
@@ -183,6 +187,7 @@ async fn a_secret_is_never_in_the_command_line_ps_shows() {
     assert!(events.iter().all(|e| !e.data.body.contains(CANARY)));
 }
 
+// FR-sec-10
 #[tokio::test]
 async fn vault_list_names_only_the_command_keys_this_bot_may_use() {
     let r = rig("vault-list-bot").await;

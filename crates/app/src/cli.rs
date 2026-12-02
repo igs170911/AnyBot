@@ -70,6 +70,7 @@ mod tests {
         assert!(parse(&["join", "--data", "x"]).is_err());
     }
 
+    // FR-set-2
     #[test]
     fn data_flag_and_subcommands_parse() {
         assert_eq!(parse(&[]), Ok(Command::Run { data: None }));

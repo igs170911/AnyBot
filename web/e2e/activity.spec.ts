@@ -16,6 +16,7 @@ async function ask(page: Page) {
   await expect(page.locator(".reply .text").last()).toContainText("下午");
 }
 
+// NFR-loop-6
 test("search finds words inside a task's events and export keeps the filters", async ({
   page,
   context,

@@ -123,6 +123,7 @@ async fn the_preview_numbers_lines_from_the_first_data_row_and_stores_nothing() 
     assert_eq!(c.get("/api/secrets").await.json["secrets"], json!([]));
 }
 
+// FR-sec-21
 #[tokio::test]
 async fn the_same_login_twice_in_one_file_is_added_once_and_the_second_is_marked_existing() {
     let mut c = login("import-twice").await;

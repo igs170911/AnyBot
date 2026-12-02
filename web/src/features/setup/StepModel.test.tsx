@@ -66,6 +66,7 @@ describe("StepModel", () => {
     expect(nextBtn().disabled).toBe(true);
   });
 
+  // FR-set-29
   it("a found Ollama that tests ok is selected and saved on next", async () => {
     const { api, next } = setup({
       "POST /setup/ollama-scan": { urls: ["http://192.168.1.5:11434/v1"] },

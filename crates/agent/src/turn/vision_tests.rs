@@ -49,6 +49,7 @@ fn texts(parts: &[Part]) -> Vec<String> {
         .collect()
 }
 
+// FR-chat-8
 #[tokio::test]
 async fn text_file_clipped_at_20000() {
     let s = setup("attach-clip", 1).await;
@@ -66,6 +67,7 @@ async fn text_file_clipped_at_20000() {
     assert!(parts[2].contains("```\n你好\n```"));
 }
 
+// FR-chat-8
 #[tokio::test]
 async fn unreadable_file_note() {
     let s = setup("attach-unreadable", 1).await;
@@ -77,6 +79,7 @@ async fn unreadable_file_note() {
     assert!(parts[0].contains("這裡讀不出內容，有這個檔案，可以用工具處理"));
 }
 
+// FR-chat-8
 #[tokio::test]
 async fn image_goes_as_part() {
     let s = setup("attach-image", 1).await;
@@ -88,6 +91,7 @@ async fn image_goes_as_part() {
         Part::Image { mime, data, .. } if mime == "image/png" && data == &PNG)));
 }
 
+// FR-prov-13
 #[tokio::test]
 async fn retry_without_image_and_remember() {
     let s = setup("attach-vision", 1).await;
@@ -123,6 +127,7 @@ async fn retry_without_image_and_remember() {
     assert!(notes.iter().any(|n| n.contains("note_no_vision")));
 }
 
+// FR-prov-13
 #[tokio::test]
 async fn remembered_model_gets_no_image() {
     let s = setup("attach-vision-known", 1).await;

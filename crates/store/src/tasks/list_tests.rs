@@ -164,6 +164,7 @@ async fn searching_finds_text_in_the_tasks_own_events_only() {
     );
 }
 
+// FR-act-12
 #[tokio::test]
 async fn counts_tell_waiting_from_running_and_ignore_finished_tasks() {
     let db = Db::open(&temp_dir("tlist2-counts")).unwrap();

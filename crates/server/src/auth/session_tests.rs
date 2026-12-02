@@ -43,6 +43,7 @@ fn a_missing_empty_or_look_alike_cookie_is_no_token() {
     assert_eq!(token_from_headers(&headers(&["anybot_session2=x"])), None);
 }
 
+// NFR-sys-13
 #[test]
 fn the_cookie_is_http_only_strict_and_lasts_ten_years_and_clearing_ends_it_now() {
     let set = set_cookie("abc");

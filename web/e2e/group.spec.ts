@@ -81,6 +81,7 @@ async function openGroup(page: Page, name = "群組聊天") {
   await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
 }
 
+// FR-bot-28
 test("create_from_plus_menu_tick_and_order_members_then_chat", async ({
   browser,
 }) => {

@@ -85,6 +85,7 @@ impl Wired {
 
 use anybot_tools::Gate as _;
 
+// NFR-sys-15
 #[tokio::test]
 async fn a_tool_runs_with_the_gates_permit_and_refuses_any_other() {
     let w = wired("wired-permit").await;

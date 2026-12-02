@@ -31,6 +31,7 @@ async fn with_a_sandbox_a_known_safe_command_goes_through() {
     assert!(!g.sandbox_missing());
 }
 
+// FR-gate-19
 #[tokio::test]
 async fn without_a_sandbox_every_command_is_asked_in_rules_mode() {
     let (g, s) = gate("nosb-no", false).await;
@@ -67,6 +68,7 @@ async fn without_a_sandbox_every_command_is_asked_in_rules_mode() {
     assert!(asked.iter().any(|e| e.data.kind == "gate.asked"));
 }
 
+// FR-gate-19
 #[tokio::test]
 async fn the_other_modes_do_not_change() {
     let (g, s) = gate("nosb-modes", false).await;

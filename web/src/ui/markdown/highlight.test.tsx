@@ -35,6 +35,7 @@ describe("highlight", () => {
     expect(kw?.className).toContain("hljs-keyword");
   });
 
+  // FR-chat-24
   it("unknown_or_missing_language_gives_the_code_back", async () => {
     await loadLanguage("klingon");
     expect(languageReady("klingon")).toBe(false);

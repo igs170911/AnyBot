@@ -93,6 +93,7 @@ describe("NotifyDialog", () => {
     expect(screen.getByText(/瀏覽器擋住了通知/)).toBeTruthy();
   });
 
+  // FR-set-15
   it("toggling a kind reports it", () => {
     const n = fake("on");
     open(n);

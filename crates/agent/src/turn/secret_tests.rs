@@ -13,6 +13,7 @@ use anybot_tools::{ToolOutput, Toolbox};
 
 const CANARY: &str = "tok_canary_98765";
 
+// FR-sec-11, NFR-act-6
 #[tokio::test]
 async fn a_secret_in_any_tool_result_is_masked_before_the_model_sees_it() {
     // a tool that does nothing about secrets: it hands back what it found

@@ -70,6 +70,7 @@ pub(super) async fn stored(c: &mut Client, id: i64) -> Value {
         .unwrap()
 }
 
+// FR-prov-14
 #[tokio::test]
 async fn test_button_says_missing_when_the_command_is_not_installed() {
     let mut c = login("agent_missing").await;
@@ -83,6 +84,7 @@ async fn test_button_says_missing_when_the_command_is_not_installed() {
     assert_eq!(stored(&mut c, id).await["last_test_ok"], false);
 }
 
+// FR-prov-18
 #[tokio::test]
 async fn test_button_says_login_with_the_login_command() {
     let mut c = login("agent_login").await;
@@ -95,6 +97,7 @@ async fn test_button_says_login_with_the_login_command() {
     );
 }
 
+// FR-prov-18
 #[tokio::test]
 async fn test_button_says_ok_and_keeps_the_models() {
     let mut c = login("agent_ok").await;
@@ -131,6 +134,7 @@ async fn an_agent_that_takes_mcp_servers_is_level_b() {
     );
 }
 
+// FR-prov-15
 #[tokio::test]
 async fn an_agent_that_uses_the_client_files_and_terminal_is_level_a() {
     let mut c = login("agent_level_a").await;

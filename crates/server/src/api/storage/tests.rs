@@ -12,6 +12,7 @@ fn put(dir: &std::path::Path, name: &str, bytes: usize) {
     std::fs::write(p, vec![b'x'; bytes]).unwrap();
 }
 
+// FR-set-25
 #[test]
 fn each_part_is_counted_once_and_the_rest_is_other() {
     let dir = std::env::temp_dir().join(format!("anybot-storage-{}", std::process::id()));
@@ -40,6 +41,7 @@ fn each_part_is_counted_once_and_the_rest_is_other() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// FR-set-25
 #[tokio::test]
 async fn the_api_names_the_folder_and_lists_the_parts() {
     let mut c = Client::fresh("storage_api");
@@ -69,6 +71,7 @@ async fn the_api_names_the_folder_and_lists_the_parts() {
     assert!(r.json["total"].as_u64().unwrap() > 0);
 }
 
+// NFR-sys-25
 #[tokio::test]
 async fn requests_are_logged_with_an_id_and_the_download_has_no_query_or_secret() {
     let mut c = Client::fresh("storage_logs");

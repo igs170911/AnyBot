@@ -42,6 +42,7 @@ async function menu(page: Page, row: number, item: string) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+// FR-thr-9
 test("new_thread_while_other_runs", async ({ page, context }) => {
   const svc = await fakeService({ hold: true });
   try {
@@ -77,6 +78,7 @@ test("new_thread_while_other_runs", async ({ page, context }) => {
   }
 });
 
+// FR-thr-8
 test("search_jumps_to_message", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -119,6 +121,7 @@ test("search_jumps_to_message", async ({ page, context }) => {
   }
 });
 
+// FR-thr-13
 test("archive_and_restore", async ({ page, context }) => {
   const svc = await fakeService({ pause: 5000 });
   try {
@@ -159,6 +162,7 @@ test("archive_and_restore", async ({ page, context }) => {
   }
 });
 
+// FR-thr-14
 test("rename_and_delete", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -186,6 +190,7 @@ test("rename_and_delete", async ({ page, context }) => {
   }
 });
 
+// FR-thr-12
 test("fork_from_message", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -222,6 +227,7 @@ test("fork_from_message", async ({ page, context }) => {
   }
 });
 
+// FR-thr-6
 test("unread_dot", async ({ page, context }) => {
   const svc = await fakeService({ pause: 6000 });
   try {

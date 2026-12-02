@@ -39,6 +39,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.queued_gone", "That queued message is gone"),
     ("err.name_length", "The name must be 1 to 60 characters"),
     ("bot.copy_suffix", " (copy)"),
+    ("bot.name_numbered", " ({n})"),
     ("err.not_found_change", "That change was not found"),
     (
         "err.pack_version",

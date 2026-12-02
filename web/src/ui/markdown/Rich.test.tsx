@@ -22,6 +22,7 @@ afterEach(() => {
 const diagram = "```mermaid\ngraph TD\n  A-->B\n```";
 
 describe("mermaid", () => {
+  // FR-chat-27
   it("draws_with_strict_security_and_toggles_to_source", async () => {
     mermaid.render.mockResolvedValue({ svg: '<svg data-x="1"></svg>' });
     const { container } = render(<Markdown text={diagram} />);
@@ -45,6 +46,7 @@ describe("mermaid", () => {
     );
   });
 
+  // FR-chat-23
   it("waits_for_the_fence_to_close_while_streaming", () => {
     const { container } = render(
       <Markdown text={"```mermaid\ngraph TD"} streaming />,
@@ -55,6 +57,7 @@ describe("mermaid", () => {
 });
 
 describe("formulas", () => {
+  // FR-chat-27
   it("loads_katex_only_for_replies_with_a_formula", async () => {
     const plain = render(<Markdown text="沒有公式" />);
     expect(plain.container.querySelector(".katex")).toBeNull();

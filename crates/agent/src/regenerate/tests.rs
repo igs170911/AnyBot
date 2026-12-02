@@ -17,6 +17,7 @@ async fn items(s: &Setup) -> Vec<Item> {
     s.agent.messages(s.thread, None, 50).await.unwrap().items
 }
 
+// FR-chat-19
 #[tokio::test]
 async fn regenerate_runs_new_turn_and_keeps_old() {
     let s = setup("regen-keep", 1).await;
@@ -124,6 +125,7 @@ async fn regenerate_rejected_when_busy_or_not_last() {
     ));
 }
 
+// FR-chat-20
 #[tokio::test]
 async fn resend_runs_turn_without_new_message() {
     let s = setup("resend", 1).await;

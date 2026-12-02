@@ -26,6 +26,9 @@ impl Tool for ActivitySearch {
     fn name(&self) -> &str {
         "activity_search"
     }
+    fn kind(&self) -> Option<&'static str> {
+        Some("read")
+    }
     fn description(&self) -> &str {
         words::ACTIVITY_SEARCH
     }

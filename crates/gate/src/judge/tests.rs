@@ -56,6 +56,7 @@ fn sh(mode: Mode, line: &str) -> Judgement {
     run(mode, "shell", json!({ "command": line }))
 }
 
+// FR-gate-1
 #[test]
 fn allow_all_looks_at_nothing_not_even_a_block_rule() {
     let j = sh(Mode::AllowAll, "cat ~/.ssh/id_rsa");
@@ -74,6 +75,7 @@ fn ask_all_asks_but_a_block_rule_still_blocks() {
     assert_eq!(run(Mode::AskAll, "now", json!({})).outcome, Outcome::Ask);
 }
 
+// FR-gate-5
 #[test]
 fn rules_mode_allows_asks_and_blocks() {
     assert_eq!(sh(Mode::Rules, "ls").outcome, Outcome::Allow);
@@ -92,6 +94,7 @@ fn rules_mode_allows_asks_and_blocks() {
     assert_eq!(run(Mode::Rules, "now", json!({})).outcome, Outcome::Allow);
 }
 
+// FR-gate-11
 #[test]
 fn a_command_that_cannot_be_followed_asks_even_when_a_rule_allows_it() {
     for line in [

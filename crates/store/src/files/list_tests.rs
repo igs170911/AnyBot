@@ -61,6 +61,7 @@ async fn files_come_newest_first_and_the_limit_cuts_the_list() {
     assert_eq!(names(&db.list_files(f, 2).await.unwrap()), ["a.txt"]);
 }
 
+// FR-out-9
 #[tokio::test]
 async fn each_filter_narrows_the_list() {
     let dir = temp_dir("flist-filters");
@@ -192,6 +193,7 @@ async fn a_file_knows_whether_it_was_viewed_and_by_which_device() {
     assert!(who.contains(&"gone-device"), "an unknown one shows its id");
 }
 
+// FR-out-14
 #[tokio::test]
 async fn usage_counts_each_content_once_and_lists_the_five_biggest() {
     let dir = temp_dir("flist-usage");

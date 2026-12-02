@@ -18,6 +18,7 @@ fn new_bot(name: &str) -> NewBot {
     }
 }
 
+// FR-bot-23
 #[tokio::test]
 async fn every_bot_change_is_listed_with_before_and_after_and_can_be_put_back() {
     let db = Db::open(&temp_dir("hist-bot")).unwrap();

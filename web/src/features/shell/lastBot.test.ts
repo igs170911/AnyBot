@@ -8,6 +8,7 @@ const bots = [
 ] as Bot[];
 
 describe("lastOpened", () => {
+  // FR-bot-4
   it("each_device_goes_back_to_its_last_bot_only_if_it_still_exists", () => {
     expect(lastOpened(1, bots)).toBe(1);
     expect(lastOpened(0, bots)).toBeNull();

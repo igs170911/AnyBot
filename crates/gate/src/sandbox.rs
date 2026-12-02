@@ -208,6 +208,7 @@ mod tests {
         }
     }
 
+    // FR-gate-18
     #[test]
     fn only_enabled_block_rules_for_files_make_the_list() {
         let mut off = rule("block", "*", "/off/**");
@@ -226,6 +227,7 @@ mod tests {
         assert_eq!(s.deny_write, ["/h/own/**", "/h/.ssh/**", "/data/**"]);
     }
 
+    // FR-gate-17
     #[test]
     fn the_own_data_folder_is_closed_even_in_allow_all_and_with_no_rules() {
         let at = (Path::new("/h"), Path::new("/h/w"), Path::new("/h/own/"));

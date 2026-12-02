@@ -8,6 +8,7 @@ const bot = (key: string, scope: string, owner = "") => ({
 });
 
 describe("changeOf", () => {
+  // FR-set-6
   it("reads a setting.changed event and ignores the rest", () => {
     const body = { key: "a.b", scope: "system", owner: "" };
     expect(changeOf({ kind: "setting.changed", body })).toEqual(body);

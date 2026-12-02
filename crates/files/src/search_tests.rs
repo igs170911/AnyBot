@@ -150,6 +150,7 @@ async fn binary_files_and_git_folders_are_skipped_but_hidden_files_are_not() {
     assert_eq!(text, ".env:1:needle");
 }
 
+// FR-files-18
 #[tokio::test]
 async fn files_the_sandbox_hides_are_not_searched() {
     let r = rig("search-hide").await;

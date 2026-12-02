@@ -25,6 +25,7 @@ const asking = (s: Seen) =>
         say: `好，照你說的：${s.toolOut.includes("測試機") ? "測試機" : "先備份"}。`,
       };
 
+// FR-chat-16
 test("the question card waits for a choice and the Bot goes on with it", async ({
   page,
   context,
@@ -53,6 +54,7 @@ test("the question card waits for a choice and the Bot goes on with it", async (
   await svc.stop();
 });
 
+// FR-chat-16
 test("on a phone the answer can be typed", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const svc = await loopService(asking);

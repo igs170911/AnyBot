@@ -137,6 +137,7 @@ mod tests {
         assert_eq!(p("/../../etc/passwd"), "/etc/passwd");
     }
 
+    // FR-gate-10, FR-files-20
     #[test]
     fn links_are_followed_where_the_system_would() {
         let d = dir("link");

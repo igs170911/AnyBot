@@ -137,6 +137,7 @@ async fn reconnect_resends_missed() {
     assert_eq!(Sse::new(res.into_body()).next().await.id, d);
 }
 
+// FR-chat-11
 #[tokio::test]
 async fn duplicate_client_id_is_ignored() {
     let mut c = login().await;

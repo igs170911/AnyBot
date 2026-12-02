@@ -63,6 +63,7 @@ afterEach(() => {
 });
 
 describe("ThreadFilesDrawer", () => {
+  // FR-out-11
   it("renders nothing until opened, then lists this conversation's files", async () => {
     const api = fakeApi({ "GET /files": { files: [f("a")], next: null } });
     render(<ThreadFilesDrawer bot={B} threadId={5} />);

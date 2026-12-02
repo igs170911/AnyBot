@@ -27,6 +27,7 @@ async fn add(c: &Client, name: &str, data: &[u8]) -> String {
     c.db.import_file(src, f, true).await.unwrap().id
 }
 
+// NFR-out-3
 #[tokio::test]
 async fn files_need_login_and_have_random_ids() {
     let mut c = login("files-login").await;
@@ -73,6 +74,7 @@ async fn list_filters_and_pages() {
     assert_eq!(f["viewed"], false);
 }
 
+// FR-out-6, NFR-out-3
 #[tokio::test]
 async fn opening_makes_the_second_tick_and_html_is_boxed_in() {
     let mut c = login("files-view").await;
@@ -112,6 +114,7 @@ async fn opening_makes_the_second_tick_and_html_is_boxed_in() {
     );
 }
 
+// NFR-out-5
 #[tokio::test]
 async fn same_content_twice_is_one_copy_of_space() {
     let mut c = login("files-space").await;

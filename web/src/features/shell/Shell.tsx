@@ -3,7 +3,7 @@ import { setLang } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
 import { usePresence } from "../../lib/presence";
-import { useRoute } from "../../lib/router";
+import { go, useRoute } from "../../lib/router";
 import { useSettingSync } from "../../lib/settingSync";
 import { startTabAlert } from "../../lib/tabAlert";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
@@ -28,6 +28,17 @@ export function Shell(props: {
       stopAlert();
       stopEvents();
     };
+  }, []);
+  useEffect(() => {
+    // ⌘/Ctrl + , opens 管理, like the 「管理」 link at the bottom left (FR-set-1)
+    const manage = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+        e.preventDefault();
+        go("#/manage/bot");
+      }
+    };
+    document.addEventListener("keydown", manage);
+    return () => document.removeEventListener("keydown", manage);
   }, []);
   usePresence(route.page === "chat" ? route.thread : undefined);
   const looks = useCallback(() => {

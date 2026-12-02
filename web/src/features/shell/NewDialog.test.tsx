@@ -55,6 +55,7 @@ const start = () =>
   screen.getByRole("button", { name: new RegExp(t("shell.new.start")) });
 
 describe("NewDialog bot tab", () => {
+  // FR-bot-5
   it("creates a Bot from the chosen template with the default model, then opens its chat", async () => {
     const { api, close, changed } = setup("bot");
     fireEvent.click(await screen.findByRole("button", { name: /Coder/ }));

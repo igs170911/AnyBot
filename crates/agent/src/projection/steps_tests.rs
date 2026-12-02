@@ -78,6 +78,7 @@ fn started_makes_a_step_running_and_progress_shows_the_output_so_far() {
     );
 }
 
+// NFR-loop-6
 #[test]
 fn finished_sets_the_outcome_result_detail_and_time_and_clears_the_live_text() {
     let v = view(vec![

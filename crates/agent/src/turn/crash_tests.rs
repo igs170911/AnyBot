@@ -38,6 +38,7 @@ async fn raw_events(l: &L) -> Vec<NewEvent> {
         .collect()
 }
 
+// FR-loop-17, NFR-loop-3, FR-act-2
 #[tokio::test]
 async fn a_crash_between_any_two_events_never_runs_a_finished_tool_again() {
     let (a, b, tools) = fakes();
@@ -78,6 +79,7 @@ async fn a_crash_between_any_two_events_never_runs_a_finished_tool_again() {
     assert!(resumed >= 8, "only {resumed} cuts could be resumed");
 }
 
+// FR-chat-21, FR-loop-18
 #[tokio::test]
 async fn an_interrupted_turn_lists_the_half_done_tool_and_tells_the_model() {
     let (_a, b, tools) = fakes();
@@ -116,6 +118,7 @@ async fn an_interrupted_turn_lists_the_half_done_tool_and_tells_the_model() {
     assert_eq!(l.ended().await["reason"], "done");
 }
 
+// FR-chat-21
 #[tokio::test]
 async fn resume_only_works_on_an_interrupted_turn() {
     let l = lp("resume-no", vec![], None, |_| Reply::text("好")).await;
@@ -124,6 +127,7 @@ async fn resume_only_works_on_an_interrupted_turn() {
     assert!(l.agent.resume(l.thread).await.is_err());
 }
 
+// NFR-loop-4
 #[tokio::test]
 async fn two_bots_do_not_hold_each_other_up() {
     let slow = Probe::slow("slow", Duration::from_secs(30));
@@ -213,6 +217,7 @@ impl crate::Gateway for Quick {
 
 const STEPS: usize = 1000;
 
+// NFR-loop-1
 /// 1,000 steps with a model and a tool that cost nothing: what is left is
 /// the loop. Run in release: `cargo test --release -p anybot-agent -- --ignored --nocapture`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

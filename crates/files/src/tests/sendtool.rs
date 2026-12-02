@@ -10,6 +10,7 @@ fn blobs(r: &super::rig::Rig) -> usize {
     std::fs::read_dir(data_dir(&r.db).join("files")).map_or(0, Iterator::count)
 }
 
+// FR-out-2, FR-out-3
 #[tokio::test]
 async fn a_file_goes_into_the_chat_once_however_often() {
     let r = rig("send-once").await;
@@ -34,6 +35,7 @@ async fn a_file_goes_into_the_chat_once_however_often() {
     assert_eq!(rows[0].thread_id, Some(r.thread));
 }
 
+// FR-out-2
 #[tokio::test]
 async fn a_folder_is_zipped_first() {
     let r = rig("send-zip").await;
@@ -50,6 +52,7 @@ async fn a_folder_is_zipped_first() {
     assert_eq!(blobs(&r), 1, "the temporary zip is gone");
 }
 
+// FR-out-2
 #[tokio::test]
 async fn too_big_missing_private_and_other_machines_are_refused() {
     let r = rig("send-refuse").await;
@@ -93,6 +96,7 @@ async fn the_gate_sees_it_as_a_file_read() {
     assert_eq!(tool.kind(), Some("send"));
 }
 
+// FR-act-17
 #[tokio::test]
 async fn activity_search_finds_only_its_own_tasks() {
     use anybot_store::NewEvent;
@@ -139,6 +143,7 @@ async fn activity_search_finds_only_its_own_tasks() {
     assert_eq!(none.text, words::NO_ACTIVITY);
 }
 
+// FR-out-4
 #[tokio::test]
 async fn an_attachment_is_copied_into_the_inbox_and_read_back() {
     use anybot_store::Attachment;

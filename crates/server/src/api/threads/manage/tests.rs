@@ -176,6 +176,7 @@ async fn new_device_starts_with_nothing_unread() {
     assert_eq!(c.get(&list).await.json["threads"][0]["unread"], true);
 }
 
+// FR-thr-7, NFR-thr-4
 #[tokio::test]
 async fn thread_list_is_paged() {
     let mut c = login("thr_paged").await;
@@ -227,6 +228,7 @@ async fn silent_service() -> String {
     base
 }
 
+// FR-thr-13
 #[tokio::test]
 async fn running_thread_cannot_be_archived() {
     let mut c = login("thr_busy").await;

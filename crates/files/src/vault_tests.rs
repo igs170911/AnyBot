@@ -27,6 +27,7 @@ fn an_empty_value_is_left_out_of_a_part() {
     assert_eq!(part("網站", "a.com").as_deref(), Some("網站 a.com"));
 }
 
+// FR-sec-9
 #[test]
 fn a_login_line_names_sites_and_user_but_nothing_else() {
     let mut s = info(
@@ -80,6 +81,7 @@ fn a_command_key_is_for_the_bots_ticked_and_others_are_for_all() {
     assert!(for_bot(&info("login", "l", json!({})), 4));
 }
 
+// FR-sec-4
 #[test]
 fn service_keys_are_never_matched() {
     assert!(!KINDS.contains(&"service_key"));

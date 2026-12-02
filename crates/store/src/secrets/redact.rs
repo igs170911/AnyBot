@@ -158,6 +158,7 @@ impl Vault {
 mod tests {
     use super::*;
 
+    // FR-sec-11
     #[test]
     fn masks_raw_and_encoded_forms() {
         let r = Redactor::new([("github", "ghp_Secret+/value=1")]);

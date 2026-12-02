@@ -24,6 +24,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.queued_gone", "這則排隊的訊息已經不在了"),
     ("err.name_length", "名稱要 1 到 60 個字"),
     ("bot.copy_suffix", "（副本）"),
+    ("bot.name_numbered", "（{n}）"),
     ("err.not_found_change", "找不到這筆修改"),
     (
         "err.pack_version",

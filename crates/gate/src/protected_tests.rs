@@ -28,6 +28,7 @@ fn judged_with(mode: Mode, extra: Vec<GateRule>, tool: &str, args: serde_json::V
     judge_call(mode, &all, &call, &at, &Base { home, work })
 }
 
+// NFR-bot-3
 #[test]
 fn the_protected_list_holds_in_every_mode_and_against_any_rule() {
     let opening = vec![

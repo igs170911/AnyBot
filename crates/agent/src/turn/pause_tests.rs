@@ -24,6 +24,7 @@ async fn card_of(l: &L) -> Option<Card> {
     })
 }
 
+// FR-loop-8
 #[tokio::test]
 async fn the_step_limit_pauses_and_continue_gives_another_round() {
     let l = lp("pause-limit", vec![Probe::ok("look")], None, forever).await;
@@ -59,6 +60,7 @@ fn circling(r: &Request) -> Reply {
     Reply::calls(&[("c", "look", json!({ "same": true }))])
 }
 
+// FR-loop-9
 #[tokio::test]
 async fn three_identical_calls_show_the_stuck_card_and_a_method_goes_on() {
     let probe = Probe::ok("look");
@@ -96,6 +98,7 @@ async fn three_identical_calls_show_the_stuck_card_and_a_method_goes_on() {
     assert_eq!(hint[1]["text"], "用方法 B：問使用者");
 }
 
+// FR-loop-9
 #[tokio::test]
 async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     let bad = Probe::new("look", |_| ToolOutput::error("找不到檔案"));
@@ -126,6 +129,7 @@ async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     assert!(hint[1]["text"].as_str().unwrap().contains("去 ~/文件 找"));
 }
 
+// FR-loop-20
 #[tokio::test]
 async fn switch_tries_the_first_method_alone_then_asks() {
     let probe = Probe::ok("look");

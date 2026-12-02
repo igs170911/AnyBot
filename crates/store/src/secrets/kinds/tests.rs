@@ -11,6 +11,7 @@ fn code_of(e: Error) -> String {
     }
 }
 
+// FR-sec-6
 #[test]
 fn luhn_and_brands() {
     assert!(luhn("4242424242424242"));
@@ -53,6 +54,7 @@ fn login_rules() {
     }
 }
 
+// FR-sec-6
 #[test]
 fn card_rules_and_locked_number() {
     let ok = json!({"number": "4242 4242 4242 4242", "expiry": "1/9", "cvv": "123"});
@@ -110,6 +112,7 @@ fn card_rules_and_locked_number() {
     assert!(code_of(e.err().unwrap()).contains("secret_card_locked"));
 }
 
+// FR-sec-7
 #[test]
 fn contact_rules() {
     assert!(prepare(Kind::Contact, &json!({"name": " "})).is_err());

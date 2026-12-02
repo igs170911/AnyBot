@@ -133,6 +133,7 @@ mod tests {
         assert_eq!(scrub("Agent 沒回應：boom"), "Agent 沒回應：boom");
     }
 
+    // FR-prov-19
     #[test]
     fn error_kind_from_status() {
         assert_eq!(ErrorKind::from_status(401), ErrorKind::AuthInvalid);

@@ -40,6 +40,7 @@ fn texts(items: &[Item]) -> Vec<String> {
         .collect()
 }
 
+// FR-chat-22
 #[tokio::test]
 async fn messages_page_counts_messages_not_events() {
     let s = setup("page-count", 1).await;

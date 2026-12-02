@@ -92,6 +92,7 @@ mod real {
         std::fs::metadata(p).map(|m| m.len()).unwrap_or(0)
     }
 
+    // FR-prov-10, NFR-bot-3
     #[tokio::test]
     async fn in_allow_all_a_command_cannot_change_anybot_db() {
         let engine = Engine::detect(env!("CARGO_BIN_EXE_anybot").into());

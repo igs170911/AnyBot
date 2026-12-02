@@ -20,6 +20,7 @@ const lines = (n: number) =>
   Array.from({ length: n }, (_, i) => `line${i + 1}`).join("\n");
 
 describe("blocks", () => {
+  // FR-chat-23
   it("renders_headings_lists_quotes_and_emphasis", () => {
     const { container } = render(
       <Markdown
@@ -45,6 +46,7 @@ describe("blocks", () => {
 });
 
 describe("safety", () => {
+  // FR-chat-30, NFR-chat-12
   it("never_runs_html_or_script_links", () => {
     const { container } = render(
       <Markdown
@@ -77,6 +79,7 @@ describe("links", () => {
     );
   });
 
+  // FR-chat-29
   it("linkifies_plain_user_text", () => {
     const { container } = render(<Linkify text="看 https://a.example/x 吧" />);
     expect(container.querySelector("a")?.getAttribute("href")).toBe(
@@ -87,6 +90,7 @@ describe("links", () => {
 });
 
 describe("code", () => {
+  // FR-chat-24
   it("shows_language_colours_and_copies", async () => {
     const write = vi.fn(() => Promise.resolve());
     Object.assign(navigator, { clipboard: { writeText: write } });
@@ -107,6 +111,7 @@ describe("code", () => {
     expect(screen.getByText("已複製")).toBeTruthy();
   });
 
+  // FR-chat-24
   it("collapses_blocks_over_20_lines", () => {
     const { container, rerender } = render(
       <Markdown text={`\`\`\`\n${lines(21)}\n\`\`\``} />,
@@ -120,6 +125,7 @@ describe("code", () => {
 });
 
 describe("streaming", () => {
+  // FR-chat-23
   it("draws_an_unclosed_fence_as_code_and_colours_when_settled", async () => {
     await loadLanguage("js");
     vi.useFakeTimers();
@@ -145,6 +151,7 @@ describe("streaming", () => {
 describe("tables", () => {
   const md =
     "| 名稱 | 數量 | 價格 |\n|---|---|---|\n| 蘋果 | 3 | 12.5 |\n| 梨 | 10 | 1,200 |";
+  // FR-chat-25
   it("wraps_scrolls_right_aligns_numbers_and_copies_tsv", async () => {
     const write = vi.fn(() => Promise.resolve());
     Object.assign(navigator, { clipboard: { writeText: write } });

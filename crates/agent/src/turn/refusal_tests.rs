@@ -52,6 +52,7 @@ impl Gate for Memory {
     }
 }
 
+// FR-gate-16
 #[tokio::test]
 async fn after_an_interjection_a_refused_action_is_asked_again() {
     let gate = Arc::new(Memory::default());

@@ -105,6 +105,7 @@ async fn enable_shows_addresses_fingerprint_and_public_downloads() {
     assert_eq!(r.json["root_fingerprint_sha256"], print);
 }
 
+// FR-set-19
 #[tokio::test]
 async fn custom_certificate_upload_and_removal() {
     let mut c = login("https_custom").await;

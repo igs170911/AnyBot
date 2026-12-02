@@ -117,3 +117,28 @@ async fn a_bot_without_terminal_never_reads_about_it() {
     let shell = &without.iter().find(|(n, _)| n == "shell").unwrap().1;
     assert!(names(shell, "read_result"), "{shell}");
 }
+
+// FR-act-4
+#[tokio::test]
+async fn every_files_tool_says_what_it_does_to_the_world() {
+    let r = rig("desc-kinds").await;
+    for t in r.files.tools() {
+        let kind = t.kind();
+        assert!(
+            matches!(kind, Some("read" | "write" | "run" | "send")),
+            "{} has kind {kind:?}",
+            t.name()
+        );
+    }
+    let kind_of = |name: &str| {
+        r.files
+            .tools()
+            .into_iter()
+            .find(|t| t.name() == name)
+            .and_then(|t| t.kind())
+    };
+    assert_eq!(kind_of("read_result"), Some("read"));
+    assert_eq!(kind_of("edit_file"), Some("write"));
+    assert_eq!(kind_of("shell"), Some("run"));
+    assert_eq!(kind_of("send_file"), Some("send"));
+}

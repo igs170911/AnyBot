@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { t } from "../../../i18n";
+import { getLang, t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import type { GateRule } from "../../../lib/gateApi";
 import { resetToasts } from "../../../ui/toastStore";
@@ -35,11 +35,18 @@ const RULE: GateRule = {
 const rules = (...r: GateRule[]) => ({ rules: r });
 
 describe("RulesPanel", () => {
+  // FR-gate-20
   it("lists_rules_with_their_target_and_hit_count_and_the_empty_note", async () => {
     const api = fakeApi({ "GET /gate/rules": rules(RULE) });
     const { unmount } = render(<RulesPanel bot={1} />);
     expect(await screen.findByText("git push*")).toBeTruthy();
-    expect(screen.getByText(/careful/)).toBeTruthy();
+    const meta = screen.getByText(/careful/).textContent ?? "";
+    expect(meta).toContain(t("gate.rules.hits", { n: 2 }));
+    expect(meta).toContain(
+      t("gate.rules.lastHit", {
+        time: new Date(RULE.last_hit_ms ?? 0).toLocaleString(getLang()),
+      }),
+    );
     expect(api.called("GET /gate/rules")[0].url.searchParams.get("bot")).toBe(
       "1",
     );
@@ -259,6 +266,7 @@ describe("TryBox", () => {
     });
   });
 
+  // NFR-gate-5
   it("each_reason_is_worded_and_a_failure_shows_an_error", async () => {
     const api = fakeApi({
       "GET /gate/rules": rules(),

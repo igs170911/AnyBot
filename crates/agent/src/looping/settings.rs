@@ -70,3 +70,39 @@ impl LoopSettings {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use anybot_store::Target;
+    use serde_json::json;
+
+    use super::*;
+    use crate::test_support::setup;
+
+    // FR-loop-20
+    #[tokio::test]
+    async fn the_defaults_are_the_specs_and_a_bot_value_wins() {
+        let s = setup("loop-settings", 1).await;
+        let d = LoopSettings::load(&s.db, s.bot).await;
+        assert_eq!(
+            (d.max_steps, d.stuck_count, d.stuck_action),
+            (8000, 3, StuckAction::Ask)
+        );
+        assert_eq!((d.start_pct, d.stop_pct, d.keep), (50, 85, 6));
+        assert_eq!(d.summary_model, "", "the Bot's own model");
+        for (key, value) in [
+            ("bot.stuck_count", json!(5)),
+            ("bot.stuck_action", json!("stop")),
+            ("bot.max_steps", json!(40)),
+        ] {
+            s.db.set_setting(key, Target::Bot(s.bot), value, "test")
+                .await
+                .unwrap();
+        }
+        let b = LoopSettings::load(&s.db, s.bot).await;
+        assert_eq!(
+            (b.max_steps, b.stuck_count, b.stuck_action),
+            (40, 5, StuckAction::Stop)
+        );
+    }
+}

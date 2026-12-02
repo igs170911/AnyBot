@@ -34,6 +34,7 @@ async fn say(s: &Setup, thread: i64, text: &str) {
         .unwrap();
 }
 
+// FR-thr-3
 #[tokio::test]
 async fn threads_run_concurrently() {
     let s = setup("slots-concurrent", 1).await;
@@ -52,6 +53,7 @@ async fn threads_run_concurrently() {
     }
 }
 
+// FR-thr-3
 #[tokio::test]
 async fn fourth_thread_waits() {
     let s = setup("slots-fourth", 1).await;
@@ -80,6 +82,7 @@ async fn fourth_thread_waits() {
     }
 }
 
+// FR-thr-3
 #[tokio::test]
 async fn limit_follows_the_bot_setting_and_stop_leaves_the_line() {
     let s = setup("slots-setting", 1).await;
@@ -100,6 +103,7 @@ async fn limit_follows_the_bot_setting_and_stop_leaves_the_line() {
     assert_eq!(s.agent.state_of(ids[1]), ThreadState::Idle);
 }
 
+// NFR-thr-3, NFR-loop-4
 #[tokio::test]
 async fn threads_do_not_mix() {
     let s = setup("slots-mix", 1).await;

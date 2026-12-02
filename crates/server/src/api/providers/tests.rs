@@ -64,6 +64,7 @@ async fn providers_need_login() {
     );
 }
 
+// FR-prov-1, FR-prov-3
 #[tokio::test]
 async fn provider_crud() {
     let mut c = login("provider_crud").await;
@@ -122,6 +123,7 @@ async fn provider_crud() {
     );
 }
 
+// FR-prov-2, FR-prov-11
 #[tokio::test]
 async fn provider_input_is_checked() {
     let mut c = login("provider_input").await;
@@ -157,6 +159,7 @@ async fn provider_input_is_checked() {
     );
 }
 
+// FR-prov-4, NFR-prov-6
 #[tokio::test]
 async fn test_stores_models() {
     let mut c = login("provider_test").await;
@@ -322,6 +325,7 @@ async fn try_reports_errors_as_events() {
     assert!(call.data.body.contains("\"error_kind\":\"unreachable\""));
 }
 
+// FR-prov-1, FR-prov-6
 #[tokio::test]
 async fn agent_service_is_added_without_address_or_key() {
     let mut c = login("agent_add").await;
@@ -376,6 +380,7 @@ async fn agent_service_rejects_bad_input() {
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 }
 
+// FR-prov-14
 #[tokio::test]
 async fn templates_list_the_six_agents() {
     let mut c = login("agent_templates").await;

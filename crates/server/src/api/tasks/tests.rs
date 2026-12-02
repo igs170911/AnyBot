@@ -75,6 +75,7 @@ async fn tasks_list_in_order_and_show_what_they_did() {
     assert_eq!(by_bot.json["tasks"].as_array().unwrap().len(), 1);
 }
 
+// FR-act-16
 #[tokio::test]
 async fn usage_by_day_with_prices_set_in_manage() {
     let mut c = login("usage-api").await;

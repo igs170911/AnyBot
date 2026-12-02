@@ -160,6 +160,7 @@ describe("SwitcherPanel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  // FR-thr-7
   it("scrolling near the bottom asks for the next page", async () => {
     const api = fakeApi({
       "GET /bots/:id/threads": (_b: unknown, _p: unknown, url: URL) =>

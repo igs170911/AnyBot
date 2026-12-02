@@ -62,6 +62,7 @@ describe("the chime of a tab", () => {
     expect(chime.play).toHaveBeenCalledTimes(1);
   });
 
+  // FR-set-16
   it("several_within_a_second_make_one_chime", () => {
     emit(ev("turn.ended", { reason: "done" }));
     emit(ev("gate.asked", {}));

@@ -80,6 +80,7 @@ async fn search_api() {
     );
 }
 
+// FR-thr-8
 #[tokio::test]
 async fn search_scope_and_titles() {
     let mut c = login("search_titles").await;

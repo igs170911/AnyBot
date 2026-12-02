@@ -19,6 +19,7 @@ fn every_setting_has_default_and_label() {
     }
 }
 
+// FR-bot-21
 /// NFR-bot-2: made from the registry, so a new setting is covered the day it is added.
 #[test]
 fn every_setting_refuses_its_refused_values_and_takes_its_default() {

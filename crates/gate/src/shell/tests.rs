@@ -10,6 +10,7 @@ fn w(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|s| (*s).to_owned()).collect()
 }
 
+// NFR-gate-6
 #[test]
 fn pipes_and_lists_become_segments() {
     let p = parse("ls -l | grep foo && echo done; pwd || true");
@@ -60,6 +61,7 @@ fn home_is_known_other_variables_are_not() {
     assert_eq!(parse("cat $SECRET_DIR/x").unreadable, Some("variable"));
 }
 
+// FR-gate-11, NFR-gate-2
 #[test]
 fn code_that_cannot_be_followed_is_unreadable() {
     for line in [

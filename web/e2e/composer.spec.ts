@@ -10,6 +10,7 @@ async function openChat(page: Page, name: string) {
   await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
 }
 
+// FR-chat-2
 test("composer_height_is_40_percent", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -36,6 +37,7 @@ test("composer_height_is_40_percent", async ({ page, context }) => {
   }
 });
 
+// FR-chat-3
 test("arrow_up_recalls_last_message", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -58,6 +60,7 @@ test("arrow_up_recalls_last_message", async ({ page, context }) => {
   }
 });
 
+// FR-chat-4, FR-thr-1
 test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -97,6 +100,7 @@ test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
   }
 });
 
+// FR-chat-5
 test("ctrl_digit_switches_bot", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -127,6 +131,7 @@ test("ctrl_digit_switches_bot", async ({ page, context }) => {
   }
 });
 
+// FR-thr-2
 test("last_viewed_thread_restored", async ({ page, context }) => {
   const svc = await fakeService();
   try {

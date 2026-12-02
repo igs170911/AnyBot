@@ -111,6 +111,7 @@ mod tests {
         assert_eq!(db.get_draft(t).await.unwrap(), "");
     }
 
+    // FR-thr-2
     #[tokio::test]
     async fn last_thread_is_per_device_and_skips_deleted() {
         let db = Db::open(&temp_dir("draft-last")).unwrap();

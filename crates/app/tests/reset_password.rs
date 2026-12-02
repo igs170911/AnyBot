@@ -60,6 +60,7 @@ mod cli {
         )
     }
 
+    // FR-set-2
     #[tokio::test]
     async fn a_new_password_is_set_and_every_device_logged_out() {
         let d = with_devices("reset-ok").await;

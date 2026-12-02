@@ -9,6 +9,7 @@ for (const [name, width, height] of [
   ["1440", 1440, 900],
   ["phone-390", 390, 844],
 ] as const) {
+  // FR-set-25
   test(`system_page_shows_where_data_lives_${name}`, async ({ browser }) => {
     rmSync(DIR, { recursive: true, force: true });
     mkdirSync(`${DIR}/files`, { recursive: true });

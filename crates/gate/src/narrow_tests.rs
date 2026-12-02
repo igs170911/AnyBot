@@ -89,6 +89,7 @@ async fn allowed_at_once(g: &PermissionGate, s: &Setup, id: &str, command: &str)
     matches!(v, Ok(Verdict::Allow(_)))
 }
 
+// FR-gate-14
 #[tokio::test]
 async fn always_allow_for_a_delete_saves_the_whole_line_and_only_that() {
     let s = setup("narrow-rm", 1).await;
@@ -110,6 +111,7 @@ async fn always_allow_for_an_ordinary_command_stays_a_prefix() {
     assert!(allowed_at_once(&g, &s, "c2", "make test -j4").await);
 }
 
+// FR-gate-14
 #[tokio::test]
 async fn always_allow_is_not_offered_where_its_rule_would_not_stop_the_next_card() {
     let s = setup("narrow-hide", 1).await;

@@ -68,6 +68,7 @@ async fn first_visit_requires_set_password() {
     assert!(other.cookie.is_some());
 }
 
+// NFR-set-6
 #[tokio::test]
 async fn wrong_password_locks_after_5() {
     let mut c = Client::fresh("lockout");
@@ -91,6 +92,7 @@ async fn wrong_password_locks_after_5() {
     assert!(other.cookie.is_none());
 }
 
+// NFR-set-6
 #[tokio::test]
 async fn lockout_is_per_ip() {
     let mut owner = Client::fresh("lockout-ip");

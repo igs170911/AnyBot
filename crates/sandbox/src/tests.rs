@@ -115,6 +115,7 @@ fn the_arguments_go_there_and_back() {
     assert!(Spec::from_args(&[OsString::from("--")]).is_err());
 }
 
+// FR-gate-17, NFR-files-8
 #[test]
 fn the_mac_profile_denies_the_paths() {
     let p = profile(
@@ -130,6 +131,7 @@ fn the_mac_profile_denies_the_paths() {
     assert!(!profile(&[], &pats(&["/a"])).contains("file-read"));
 }
 
+// NFR-files-8
 /// `scripts/mac-sandbox-check.py` builds its profile with a copy of
 /// [`profile`]; the check on the Mac only means something while they agree.
 #[test]

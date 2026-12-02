@@ -27,6 +27,7 @@ afterEach(() => {
 const tick = (name: string) => screen.getByRole("button", { name });
 
 describe("TickButton", () => {
+  // FR-out-8
   it("labels_sent_or_seen_by_whether_a_device_opened_it", () => {
     fakeApi();
     render(<TickButton id="a" viewed={false} />);
@@ -36,6 +37,7 @@ describe("TickButton", () => {
     expect(tick(t("outputs.seen"))).toBeTruthy();
   });
 
+  // FR-out-8
   it("opens_a_list_of_devices_that_opened_the_file", async () => {
     const api = fakeApi({
       "GET /files/:id": {

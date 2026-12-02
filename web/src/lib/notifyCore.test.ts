@@ -54,6 +54,7 @@ describe("tabTitle", () => {
 });
 
 describe("createSoundGate", () => {
+  // FR-set-16
   it("plays once for replies within a second", () => {
     const play = vi.fn();
     const gate = createSoundGate(play);

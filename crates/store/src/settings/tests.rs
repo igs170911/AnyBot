@@ -12,6 +12,7 @@ fn bot(id: i64) -> ViewCtx {
     }
 }
 
+// FR-bot-20
 #[tokio::test]
 async fn bot_value_wins_over_default() {
     let db = Db::open(&temp_dir("set-layers")).unwrap();
@@ -59,6 +60,7 @@ async fn bot_value_wins_over_default() {
     );
 }
 
+// FR-set-5
 #[tokio::test]
 async fn out_of_range_is_refused() {
     let db = Db::open(&temp_dir("set-refuse")).unwrap();
@@ -142,6 +144,7 @@ async fn change_is_logged_and_revertible() {
     assert!(db.revert_setting(9999, "x").await.is_err());
 }
 
+// FR-bot-20
 #[tokio::test]
 async fn bot_setting_falls_back_to_default() {
     let db = Db::open(&temp_dir("set-bot-fallback")).unwrap();
@@ -180,6 +183,7 @@ async fn bot_setting_falls_back_to_default() {
     );
 }
 
+// NFR-bot-2
 /// NFR-bot-2, store side: every setting, at the layer it belongs to, refuses
 /// every value the registry says it must; nothing is written and nothing is logged.
 #[tokio::test]

@@ -12,6 +12,7 @@ async function chooseLanguage(page: Page, name: string) {
     .click();
 }
 
+// FR-set-13
 test("language_switch_shows_english_then_back_to_chinese", async ({
   page,
   context,

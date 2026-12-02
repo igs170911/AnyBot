@@ -15,6 +15,7 @@ async function say(page: Page, text: string) {
   await box(page).press("Enter");
 }
 
+// FR-chat-10
 test("bubble_shows_sending_then_queued_then_interjected", async ({
   page,
   context,
@@ -75,6 +76,7 @@ test("bubble_shows_sending_then_queued_then_interjected", async ({
   }
 });
 
+// FR-chat-15
 test("stop_puts_queued_text_back", async ({ page, context }) => {
   const svc = await fakeService({ pause: 8000 });
   try {
@@ -100,6 +102,7 @@ test("stop_puts_queued_text_back", async ({ page, context }) => {
   }
 });
 
+// FR-chat-14
 test("long_press_send_interjects", async ({ browser }) => {
   const svc = await fakeService({ pause: 8000 });
   const context = await browser.newContext({

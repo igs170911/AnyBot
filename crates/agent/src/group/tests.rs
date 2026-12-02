@@ -289,6 +289,7 @@ async fn the_title_is_made_with_the_first_members_model() {
     assert_eq!(titles[0].1.model, "model-甲");
 }
 
+// FR-chat-19
 #[tokio::test]
 async fn regenerate_redoes_only_the_last_member() {
     let c = chat("group-regen").await;

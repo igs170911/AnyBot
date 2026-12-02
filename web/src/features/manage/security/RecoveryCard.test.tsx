@@ -64,6 +64,7 @@ describe("RecoveryCard", () => {
     expect(writeText).toHaveBeenCalledWith(WORDS.join(" "));
   });
 
+  // FR-set-21
   it("once_acknowledged_showing_again_asks_for_the_password_and_can_hide", async () => {
     const api = fakeApi({ "POST /secrets/recovery/show": { words: WORDS } });
     render(<RecoveryCard acknowledged locked={null} onChanged={vi.fn()} />);
@@ -109,6 +110,7 @@ describe("RecoveryCard", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
 
+  // FR-set-21
   it("a_locked_store_opens_the_restore_box_and_unlock_posts_the_words", async () => {
     const api = fakeApi({ "POST /secrets/recovery/restore": null });
     const onChanged = vi.fn();

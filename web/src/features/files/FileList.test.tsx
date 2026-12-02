@@ -109,6 +109,7 @@ describe("FileList", () => {
     expect(screen.getByText(new RegExp(t("outputs.fromYou")))).toBeTruthy();
   });
 
+  // FR-out-9
   it("empty and filtered-empty messages; filters go to the server; layout toggles", async () => {
     const api = fakeApi({ "GET /files": { files: [], next: null } });
     render(<FileList bots={BOTS} />);

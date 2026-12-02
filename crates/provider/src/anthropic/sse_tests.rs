@@ -209,6 +209,7 @@ fn message_stop_ends_the_stream() {
     );
 }
 
+// FR-prov-12
 #[test]
 fn an_error_event_becomes_an_error_of_its_kind() {
     for (code, kind) in [

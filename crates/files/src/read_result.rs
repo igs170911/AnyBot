@@ -10,6 +10,9 @@ impl Tool for ReadResult {
     fn name(&self) -> &str {
         "read_result"
     }
+    fn kind(&self) -> Option<&'static str> {
+        Some("read")
+    }
     fn description(&self) -> &str {
         super::words::READ_RESULT_DESC
     }

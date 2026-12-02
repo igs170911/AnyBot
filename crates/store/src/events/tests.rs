@@ -7,6 +7,7 @@ fn ev(n: usize) -> crate::NewEvent {
     crate::NewEvent::new("test", "user", format!("{{\"text\":\"{n}\"}}"))
 }
 
+// NFR-chat-9, FR-act-1
 #[tokio::test]
 async fn events_are_ordered_by_seq() {
     let db = Db::open(&temp_dir("ordered")).unwrap();
@@ -34,6 +35,7 @@ async fn read_since_returns_only_newer() {
     assert!(db.read_since(seqs[4], 100).await.unwrap().is_empty());
 }
 
+// FR-chat-11
 #[tokio::test]
 async fn append_with_same_client_id_stores_once() {
     let db = Db::open(&temp_dir("dedup")).unwrap();
@@ -51,6 +53,7 @@ async fn append_with_same_client_id_stores_once() {
     assert_eq!(got[0].data.client_id.as_deref(), Some("c-1"));
 }
 
+// NFR-sys-9
 #[tokio::test]
 async fn broadcast_happens_after_commit() {
     let db = Db::open(&temp_dir("broadcast")).unwrap();
@@ -101,6 +104,7 @@ async fn append_is_under_1ms() {
     );
 }
 
+// NFR-act-7
 #[tokio::test]
 async fn an_unregistered_kind_or_field_is_refused() {
     let db = Db::open(&temp_dir("unregistered")).unwrap();

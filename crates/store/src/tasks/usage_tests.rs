@@ -125,6 +125,7 @@ async fn setting_a_price_again_replaces_it_and_none_clears_it() {
     );
 }
 
+// FR-act-16
 #[tokio::test]
 async fn tools_are_summed_per_bot_most_used_first_then_by_name() {
     let db = Db::open(&temp_dir("usage-tools")).unwrap();

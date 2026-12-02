@@ -129,6 +129,7 @@ async fn a_later_step_starts_a_new_paragraph() {
     assert_eq!(text, "先做這個。\n\n做完了。");
 }
 
+// FR-prov-23
 #[tokio::test]
 async fn every_call_is_logged_with_its_model_and_counts() {
     let s = setup("call-log", 1).await;
@@ -192,6 +193,7 @@ async fn the_model_is_shown_the_tools_with_their_descriptions_and_schemas() {
     assert!(req.host.is_some() && req.session.is_some());
 }
 
+// FR-prov-21
 #[tokio::test]
 async fn a_failing_model_gives_way_to_the_next_with_a_logged_switch_and_both_calls_logged() {
     let s = setup("call-switch", 1).await;
@@ -219,6 +221,7 @@ async fn a_failing_model_gives_way_to_the_next_with_a_logged_switch_and_both_cal
     assert_eq!(bodies(&s, "text.done").await[0]["text"], "備用答");
 }
 
+// FR-prov-22
 #[tokio::test]
 async fn an_error_that_is_not_about_the_service_does_not_switch_models() {
     let s = setup("call-noswitch", 1).await;
@@ -288,6 +291,7 @@ async fn a_service_that_cannot_be_started_fails_over_with_its_reason() {
     assert_eq!(db.get_bot_models(bot).await.unwrap().len(), 2);
 }
 
+// NFR-act-6
 #[tokio::test]
 async fn a_message_with_a_key_in_it_is_scrubbed_in_the_call_log() {
     let rule = |_: &Request| Reply {

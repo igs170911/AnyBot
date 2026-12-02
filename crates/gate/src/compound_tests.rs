@@ -92,6 +92,7 @@ pub(super) fn outcome(line: &str) -> Outcome {
     judged(Mode::Rules, line).outcome
 }
 
+// FR-gate-8
 #[test]
 fn every_segment_must_be_allowed_and_any_blocked_one_blocks() {
     assert_eq!(outcome("ls && cat notes | grep x; pwd"), Outcome::Allow);
@@ -101,6 +102,7 @@ fn every_segment_must_be_allowed_and_any_blocked_one_blocks() {
     assert_eq!(outcome("echo $(rm -rf /)"), Outcome::Block);
 }
 
+// FR-gate-11
 #[test]
 fn bash_c_is_judged_by_what_it_runs() {
     assert_eq!(outcome("bash -c 'ls -la && pwd'"), Outcome::Allow);
@@ -132,6 +134,19 @@ fn bash_c_is_judged_by_what_it_runs() {
     }
     let deep = "bash -c \"bash -c 'bash -c \\\"bash -c \\\\\\\"bash -c ls\\\\\\\"\\\"'\"";
     assert_eq!(judged(Mode::Rules, deep).why, Why::Unreadable, "{deep}");
+}
+
+// FR-files-17
+#[test]
+fn opening_a_shell_is_asked_and_the_card_says_why() {
+    for line in ["bash", "zsh", "bash -l", "sh"] {
+        let j = judged(Mode::Rules, line);
+        assert_eq!(
+            (j.outcome, j.why, j.unreadable),
+            (Outcome::Ask, Why::Unreadable, Some("shell")),
+            "{line}"
+        );
+    }
 }
 
 #[test]
@@ -200,6 +215,7 @@ fn quotes_case_and_odd_spaces_do_not_get_around_a_segment() {
     }
 }
 
+// FR-gate-7
 #[test]
 fn the_read_only_list_runs_unasked_but_its_risky_flags_ask() {
     for line in [
@@ -259,6 +275,7 @@ fn files(line: &str) -> Vec<(&'static str, String)> {
         .collect()
 }
 
+// FR-gate-8
 #[test]
 fn output_sent_to_a_file_is_a_write_and_dev_null_is_not() {
     let w = |t: &str| ("write", t.to_owned());
@@ -282,6 +299,7 @@ fn output_sent_to_a_file_is_a_write_and_dev_null_is_not() {
     assert!(files("ls > /dev/null").is_empty());
 }
 
+// FR-gate-8
 #[test]
 fn variables_that_change_what_runs_ask() {
     for line in [

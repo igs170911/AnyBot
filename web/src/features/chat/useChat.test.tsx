@@ -197,6 +197,7 @@ describe("useChat", () => {
     expect(result.current.error).not.toBe("");
   });
 
+  // FR-chat-22
   it("load_older_prepends_the_earlier_page_once", async () => {
     const api = fakeApi({
       "GET /threads/:id/messages": (_b: unknown, _p: unknown, url: URL) =>

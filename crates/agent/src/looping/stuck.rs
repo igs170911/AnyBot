@@ -202,6 +202,7 @@ pub(crate) fn hint_for(method: Option<(usize, &str)>, teach: Option<&str>) -> St
 mod tests {
     use super::Tracker;
 
+    // FR-loop-9
     #[test]
     fn the_same_call_in_another_key_order_counts_as_the_same() {
         let mut t = Tracker::new(3);

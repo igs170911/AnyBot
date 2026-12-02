@@ -20,6 +20,7 @@ async fn refresh(c: &mut Client, id: i64) -> Value {
     r.json
 }
 
+// FR-prov-24
 #[tokio::test]
 async fn refresh_asks_the_agent_and_a_second_press_within_a_minute_does_not() {
     let mut c = login("usage_refresh").await;
@@ -134,6 +135,7 @@ async fn fake_openrouter(left: f64) -> String {
     base
 }
 
+// FR-prov-24
 #[tokio::test]
 async fn an_openrouter_service_shows_its_remaining_credit_as_a_plan_row() {
     let mut c = login("usage_openrouter").await;

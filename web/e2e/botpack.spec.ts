@@ -6,6 +6,7 @@ import { login, SCREENS, startServer } from "./helpers";
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-botpack-data");
 const OUT = path.resolve(import.meta.dirname, "../../target/e2e-botpack-files");
 
+// FR-bot-7, FR-bot-8, FR-bot-9
 test("copy_export_import_a_bot_from_the_rail", async ({ browser }) => {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });
@@ -57,7 +58,7 @@ test("copy_export_import_a_bot_from_the_rail", async ({ browser }) => {
     ]);
     await chooser.setFiles(file);
     await expect(page).toHaveURL(/#\/manage\/bot\/\d+$/);
-    await expect(page.getByLabel("名字")).toHaveValue("小研 2");
+    await expect(page.getByLabel("名字")).toHaveValue("小研（2）");
     const newId = Number(page.url().split("/").pop());
     const mode = await ctx.request.get(
       `/api/settings/bot.permission_mode?bot=${newId}`,

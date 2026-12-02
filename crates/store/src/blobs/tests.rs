@@ -6,6 +6,7 @@ fn dir(name: &str) -> PathBuf {
     crate::test_support::temp_dir(&format!("blobs-{name}")).join("blobs")
 }
 
+// FR-act-3
 #[test]
 fn same_content_is_kept_once() {
     let d = dir("once");

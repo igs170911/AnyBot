@@ -47,6 +47,7 @@ describe("reactTo", () => {
 
 describe("firstUnread", () => {
   const items: ChatItem[] = [bot(2), bot(10), bot(20)];
+  // FR-chat-32
   it("is the first answer that ended after the read mark", () => {
     expect(firstUnread(items, 11)).toBe(20);
     expect(firstUnread(items, 0)).toBe(2);
