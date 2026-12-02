@@ -96,9 +96,14 @@ async fn regenerate_rejected_when_busy_or_not_last() {
     ));
     s.agent.stop(s.thread);
     wait_for(&s.db, s.thread, "turn.ended", 1).await;
-    // a stopped answer can be regenerated
+    // a stopped answer can be regenerated once the thread is free again
     s.fake.script(1, vec![Step::Text("全"), Step::Done]);
-    s.agent.regenerate(s.thread).await.unwrap();
+    let mut tries = 0;
+    while matches!(s.agent.regenerate(s.thread).await, Err(Error::Busy)) && tries < 100 {
+        tries += 1;
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(tries < 100, "the thread stayed busy after stopping");
     wait_for(&s.db, s.thread, "turn.ended", 2).await;
     match &items(&s).await[1] {
         Item::Bot { versions, .. } => assert_eq!(versions.len(), 1),

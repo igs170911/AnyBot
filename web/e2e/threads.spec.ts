@@ -14,6 +14,8 @@ async function openChat(page: Page, name: string) {
 async function say(page: Page, text: string) {
   const box = page.getByLabel("訊息");
   await box.fill(text);
+  // the box only sends once the thread has loaded
+  await expect(page.getByRole("button", { name: "送出" })).toBeEnabled();
   await box.press("Enter");
 }
 
