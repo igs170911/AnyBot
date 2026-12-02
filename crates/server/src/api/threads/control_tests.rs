@@ -36,6 +36,15 @@ async fn cards_need_a_waiting_turn_and_a_known_answer() {
         .post("/api/threads/999/decide", json!({"decision": "stop"}))
         .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);
+    // the Bot's question: an answer is needed, and a question to answer
+    let r = c
+        .post(&url, json!({"decision": "answer", "text": " "}))
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = c
+        .post(&url, json!({"decision": "answer", "text": "測試機"}))
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
 }
 
 #[tokio::test]
@@ -55,7 +64,8 @@ async fn the_length_bar_reports_percent_and_limits() {
     let r = c.get(&format!("/api/threads/{t}/context")).await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.json["window"], 128_000);
-    assert_eq!(r.json["percent"], 0);
+    // an empty conversation: only the system prompt and the tool list
+    assert!(r.json["percent"].as_u64().unwrap() <= 1, "{}", r.json);
     assert_eq!(r.json["start_pct"], 50);
     assert_eq!(r.json["summarized"], false);
 }

@@ -35,7 +35,7 @@ flowchart TD
 |---|---|---|
 | `core` | 型別、設定清單、權限模式、沙盒規則、顯示用文字目錄（`catalog/`）。不做 IO，不依賴別人 | `crates/core/src/lib.rs`、`settings.rs` |
 | `store` | 唯一碰 SQL 的地方：事件表、設定、帳號、Bot、討論串、金鑰、權限規則。`migrations/` 一版一檔只往前；`db/` 開檔、遷移、唯一寫入者 | `crates/store/src/lib.rs`、`events.rs`、`db/writer.rs` |
-| `tools` | 工具之間的介面：`Tool`、`Gate`、`ToolContext`、`Toolbox`、`Permit`、`Sandbox`／`Hide`／`Closed` | `crates/tools/src/lib.rs` |
+| `tools` | 工具之間的介面：`Tool`、`Gate`、`ToolContext`、`Toolbox`、`Permit`、`Sandbox`／`Hide`／`Closed`；每個 Bot 都有的內建工具：`now`、`wait`、`work_notes`（工作筆記）、`ask_user`（問題卡，回答經 `Toolbox::questions` 交回，`/api/threads/{id}/decide` 的 `answer`） | `crates/tools/src/lib.rs` |
 | `sandbox` | 指令沙盒：Linux 用 Landlock，macOS 用 sandbox-exec；`anybot` 自己當 launcher | `crates/sandbox/src/lib.rs`、`launch.rs` |
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |

@@ -80,6 +80,39 @@ pub fn notes_not_saved(why: &str) -> String {
     format!("筆記沒存上（{why}），再叫一次。")
 }
 
+pub const ASK_DESC: &str =
+    "問使用者一個問題，等他回答再繼續：聊天裡會出現一張問題卡，可以附幾個選項讓他點。";
+pub const ASK_NOTES: &[crate::Note] = &[
+    crate::Note::plain("只在需要使用者做決定、或缺少只有他知道的資料時才問；自己查得到的先查。"),
+    crate::Note::plain("一次問一題，寫清楚要他決定什麼；選項 2 到 6 個，每個一句話就看得懂。"),
+    crate::Note::plain("使用者也可以不選、自己打字回答；結果是他的原話，照他說的做。"),
+    crate::Note::plain("要單獨呼叫，不要跟其他工具放在同一步。"),
+    crate::Note::plain("沒人回答會逾時；這時選最穩當、收得回來的做法繼續，或停下來說明在等什麼。"),
+];
+pub const ASK_QUESTION: &str = "要問的問題";
+pub const ASK_CHOICES: &str = "讓使用者點的選項（可以不給；最多 6 個）";
+pub const ASK_EMPTY: &str = "question 不能是空的：寫下要問使用者的問題。";
+pub const ASK_BUSY: &str = "已經有一個問題在等使用者回答；等它有結果再問下一題。";
+pub const ASK_STOPPED: &str = "使用者按了停止，問題沒有回答。";
+
+pub fn too_many_choices(n: usize, max: usize) -> String {
+    format!("給了 {n} 個選項，最多 {max} 個。挑最重要的幾個再問一次。")
+}
+
+pub fn answered(text: &str) -> String {
+    format!("使用者回答：{text}")
+}
+
+pub fn no_answer(minutes: u64) -> String {
+    format!(
+        "使用者 {minutes} 分鐘內沒有回答。選最穩當、收得回來的做法繼續，或停下來說明在等他回答什麼。"
+    )
+}
+
+pub fn ask_not_shown(why: &str) -> String {
+    format!("問題卡沒顯示出來（{why}），再叫一次。")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,6 +122,10 @@ mod tests {
         assert_eq!(waited(1.5), "等了 1.5 秒");
         assert!(notes_too_long(4100, 4000).contains("4100 字，最多 4000 字"));
         assert!(notes_not_saved("disk").contains("（disk）"));
+        assert!(too_many_choices(8, 6).contains("8 個選項，最多 6 個"));
+        assert_eq!(answered("好"), "使用者回答：好");
+        assert!(no_answer(30).starts_with("使用者 30 分鐘內沒有回答"));
+        assert!(ask_not_shown("x").contains("（x）"));
         let long = serde_json::json!("x".repeat(200));
         let said = bad_arg("a.b", WANT_TEXT, &long);
         assert!(said.starts_with("參數 a.b 要是文字") && said.contains('…'));

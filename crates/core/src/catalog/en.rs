@@ -117,6 +117,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.need_bot", "A Bot must be given"),
     ("err.name_or_move", "Give name, or move as up or down"),
     ("err.teach_needed", "Write down how to do it"),
+    ("err.answer_needed", "Write or pick an answer"),
     ("err.bad_choice", "Unknown choice"),
     ("err.card_answered", "This card no longer needs an answer"),
     ("err.file_too_big", "“{name}” is over 50 MB"),
