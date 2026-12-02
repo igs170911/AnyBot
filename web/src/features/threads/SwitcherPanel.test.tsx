@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -18,8 +17,6 @@ vi.mock(
 );
 
 import { SwitcherPanel } from "./SwitcherPanel";
-
-configure({ asyncUtilTimeout: 5000 });
 
 const B = bot(1, { name: "Alpha" });
 

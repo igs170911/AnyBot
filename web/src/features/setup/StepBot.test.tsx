@@ -1,6 +1,5 @@
 import {
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -11,8 +10,6 @@ import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { SetupPage } from "./SetupPage";
 import { StepBot } from "./StepBot";
-
-configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

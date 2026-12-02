@@ -1,10 +1,8 @@
-import { act, cleanup, configure, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { thread } from "../shell/fixtures.testutil";
 import { startThread, useThreadActions } from "./useThreadActions";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   window.location.hash = "#/chat/1/5";

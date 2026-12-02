@@ -1,6 +1,5 @@
 import {
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -11,8 +10,6 @@ import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "../shell/fixtures.testutil";
 import { Search } from "./Search";
-
-configure({ asyncUtilTimeout: 5000 });
 
 const BOTS = [bot(1, { name: "Alpha" }), bot(2, { name: "Beta" })];
 const HITS = {

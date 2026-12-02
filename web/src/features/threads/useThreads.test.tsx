@@ -1,10 +1,4 @@
-import {
-  act,
-  cleanup,
-  configure,
-  renderHook,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { emit } from "../shell/events.testutil";
@@ -16,8 +10,6 @@ vi.mock(
 );
 
 import { useThreads } from "./useThreads";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => vi.useRealTimers());
 afterEach(() => {
@@ -113,13 +105,18 @@ describe("useThreads", () => {
     const { result } = renderHook(() => useThreads(1, false));
     await waitFor(() => expect(result.current.threads).toHaveLength(1));
     n = 2;
-    emit("something.else", { thread_id: 1 });
-    emit("turn.ended", { thread_id: null });
-    await new Promise((r) => setTimeout(r, 350));
-    expect(api.called("GET /bots/:id/threads")).toHaveLength(1);
-    emit("thread.titled", { thread_id: 1 });
-    await waitFor(() => expect(result.current.threads).toHaveLength(2), {
-      timeout: 2000,
-    });
+    // the refresh settles for a moment; fake time steps past it instead of sleeping
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      emit("something.else", { thread_id: 1 });
+      emit("turn.ended", { thread_id: null });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(api.called("GET /bots/:id/threads")).toHaveLength(1);
+      act(() => emit("thread.titled", { thread_id: 1 }));
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitFor(() => expect(result.current.threads).toHaveLength(2));
   });
 });

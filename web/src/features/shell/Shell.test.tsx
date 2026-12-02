@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   renderHook,
@@ -23,8 +22,6 @@ import { OpenBar } from "./OpenBar";
 import { ReconnectBar } from "./ReconnectBar";
 import { Shell } from "./Shell";
 import { useAnswering } from "./useAnswering";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   window.location.hash = "#/";

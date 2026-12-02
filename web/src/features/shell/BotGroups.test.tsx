@@ -1,6 +1,5 @@
 import {
   cleanup,
-  configure,
   createEvent,
   fireEvent,
   render,
@@ -12,8 +11,6 @@ import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { BotGroups } from "./BotGroups";
 import { bot } from "./fixtures.testutil";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   localStorage.clear();

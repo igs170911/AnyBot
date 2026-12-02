@@ -1,6 +1,5 @@
 import {
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -18,8 +17,6 @@ vi.mock(
 );
 
 import { Rail } from "./Rail";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   window.location.hash = "#/";

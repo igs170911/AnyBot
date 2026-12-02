@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -19,8 +18,6 @@ vi.mock(
 );
 
 import { UsagePage } from "./UsagePage";
-
-configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();
@@ -108,10 +105,16 @@ describe("UsagePage", () => {
     const api = fakeApi({ "GET /usage": { days: [], tools: [] } });
     render(<UsagePage bots={BOTS} />);
     await screen.findByText(t("tasks.usage.empty"));
-    act(() => emit("tool.finished"));
-    act(() => emit("model.call"));
-    await waitFor(() => expect(api.called("GET /usage")).toHaveLength(2), {
-      timeout: 3000,
-    });
+    // the refresh waits a moment; fake time steps past it instead of sleeping
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      act(() => emit("tool.finished"));
+      act(() => emit("model.call"));
+      expect(api.called("GET /usage")).toHaveLength(1);
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitFor(() => expect(api.called("GET /usage")).toHaveLength(2));
   });
 });

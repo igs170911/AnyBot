@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -15,8 +14,6 @@ import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { ChatShell } from "./ChatShell";
 import { emit } from "./events.testutil";
 import { bot } from "./fixtures.testutil";
-
-configure({ asyncUtilTimeout: 5000 });
 
 vi.mock(
   "../../lib/eventStream",
@@ -144,6 +141,9 @@ describe("ChatShell", () => {
     routes();
     shell({ botId: 1, view: "chat" });
     await screen.findByTestId("chat");
+    // the chat shows on commit, but the key listener is an effect that runs
+    // after it: flush effects so the keys do not race it on a busy machine
+    await act(async () => {});
     fireEvent.keyDown(document, { key: "1", ctrlKey: true, shiftKey: true });
     fireEvent.keyDown(document, { key: "9", ctrlKey: true });
     fireEvent.keyDown(document, { key: "1" });

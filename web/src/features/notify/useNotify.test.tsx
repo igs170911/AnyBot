@@ -1,10 +1,4 @@
-import {
-  act,
-  cleanup,
-  configure,
-  renderHook,
-  waitFor,
-} from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
@@ -21,8 +15,6 @@ vi.mock("../../lib/push", () => ({
 }));
 
 import { useNotify } from "./useNotify";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   vi.stubGlobal("isSecureContext", true);

@@ -1,6 +1,5 @@
 import {
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -53,8 +52,6 @@ vi.mock("./avatar/FaceGallery", () => ({
 vi.mock("./ui/DesignSheet", () => ({ DesignSheet: () => <p>design sheet</p> }));
 
 import { App } from "./App";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   window.location.hash = "#/";

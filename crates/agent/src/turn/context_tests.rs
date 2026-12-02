@@ -229,6 +229,7 @@ async fn manual_summary_and_the_length_bar() {
         l.say(&format!("c{i}"), &t.repeat(300)).await;
         l.wait("turn.ended", i + 1).await;
     }
+    l.idle().await;
     let before = l.agent.context_info(l.thread).await.unwrap();
     assert!(
         !before.summarized && before.tokens > 100 && before.window == 128_000,

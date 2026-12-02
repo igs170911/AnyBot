@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -12,8 +11,6 @@ import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { bot, thread } from "../shell/fixtures.testutil";
 import { Palette } from "./Palette";
-
-configure({ asyncUtilTimeout: 5000 });
 
 const NOW = 1_700_000_100_000;
 const BOTS = [

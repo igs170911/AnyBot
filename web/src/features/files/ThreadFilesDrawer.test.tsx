@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -30,8 +29,6 @@ vi.mock("../../ui/files/FilePreview", () => ({
 }));
 
 import { ThreadFilesDrawer } from "./ThreadFilesDrawer";
-
-configure({ asyncUtilTimeout: 5000 });
 
 const B = bot(1, { name: "Alpha" });
 const f = (id: string) => ({

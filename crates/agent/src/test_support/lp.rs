@@ -78,6 +78,19 @@ impl L {
         wait_for(&self.db, self.thread, kind, n).await;
     }
 
+    /// Wait until no turn of the thread runs any more: a turn lets go of
+    /// the thread a moment after storing `turn.ended`, and until then the
+    /// thread is busy (a summary asked for in between is refused).
+    pub async fn idle(&self) {
+        for _ in 0..400 {
+            if !self.agent.is_running(self.thread) {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        unreachable!("timed out waiting for the thread to be idle");
+    }
+
     /// Set a setting of the Bot.
     pub async fn set(&self, key: &str, v: Value) {
         let target = anybot_store::Target::Bot(self.bot);

@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -21,8 +20,6 @@ vi.mock(
 
 import { TaskList } from "./TaskList";
 import { TasksPage } from "./TasksPage";
-
-configure({ asyncUtilTimeout: 5000 });
 
 const BOTS = [bot(1, { name: "Alpha" }), bot(2, { name: "Beta" })];
 
@@ -181,9 +178,17 @@ describe("TaskList", () => {
     render(<TaskList bots={BOTS} />);
     await screen.findByText("do thing 1");
     n = 2;
-    act(() => emit("unrelated"));
-    act(() => emit("turn.ended"));
-    await screen.findByText("do thing 2", undefined, { timeout: 3000 });
+    // the reload waits a moment; fake time steps past it instead of sleeping
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      act(() => emit("unrelated"));
+      act(() => emit("turn.ended"));
+      expect(api.called("GET /tasks")).toHaveLength(1);
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+    } finally {
+      vi.useRealTimers();
+    }
+    await screen.findByText("do thing 2");
     expect(api.called("GET /tasks")).toHaveLength(2);
   });
 

@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -15,8 +14,6 @@ import { InstallCard } from "./InstallCard";
 import { InstallDialog } from "./InstallDialog";
 import { OfflineScreen } from "./OfflineScreen";
 import { UpdateBanner } from "./UpdateBanner";
-
-configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

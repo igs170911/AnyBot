@@ -1,6 +1,5 @@
 import {
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -34,8 +33,6 @@ vi.mock("../../ui/files/FilePreview", () => ({
 }));
 
 import { WorkDirBrowser } from "./WorkDirBrowser";
-
-configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

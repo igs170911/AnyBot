@@ -1,6 +1,5 @@
 import {
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -11,8 +10,6 @@ import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { bot } from "./fixtures.testutil";
 import { NewDialog, type NewKind } from "./NewDialog";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   window.location.hash = "#/";

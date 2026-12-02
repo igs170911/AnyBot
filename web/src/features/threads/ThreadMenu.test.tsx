@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -23,8 +22,6 @@ vi.mock(
 );
 
 import { ThreadMenu } from "./ThreadMenu";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   window.location.hash = "#/chat/1/5";

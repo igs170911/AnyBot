@@ -1,16 +1,8 @@
-import {
-  cleanup,
-  configure,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { thread } from "../shell/fixtures.testutil";
 import { type ThreadActions, ThreadItem } from "./ThreadItem";
-
-configure({ asyncUtilTimeout: 5000 });
 
 beforeEach(() => {
   vi.stubGlobal(

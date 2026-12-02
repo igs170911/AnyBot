@@ -1,7 +1,6 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
@@ -35,8 +34,6 @@ vi.mock("../../ui/files/FilePreview", () => ({
 
 import { FileList } from "./FileList";
 import { FilesPage } from "./FilesPage";
-
-configure({ asyncUtilTimeout: 5000 });
 
 const BOTS = [bot(1, { name: "Alpha" })];
 
