@@ -2,14 +2,10 @@ import { Ban, Eye, EyeOff, Plus } from "lucide-react";
 import { BotFace } from "../../../../avatar/BotFace";
 import { type FaceData, type Worn, wornOf } from "../../../../avatar/face";
 import type { Category } from "../../../../avatar/faces";
-import {
-  ITEMS,
-  itemDef,
-  SLOT_LABEL,
-  SLOTS,
-  type Slot,
-} from "../../../../avatar/items";
+import { ITEMS, itemDef, SLOTS, type Slot } from "../../../../avatar/items";
+import { itemLabel, slotLabel, variantLabel } from "../../../../avatar/names";
 import { MANNEQUIN, VARIANTS } from "../../../../avatar/variants";
+import { t, useT } from "../../../../i18n";
 import { Section, Tile } from "./Tile";
 
 /** The window of the canvas that shows the part of the face an item sits on. */
@@ -48,12 +44,17 @@ export function WornRow({
   setSlot: (s: Slot) => void;
   patch: (slot: Slot, w: Worn | null) => void;
 }) {
+  useT();
   const worn = wornOf(face);
   return (
-    <div className="fe-worn" role="toolbar" aria-label="穿搭">
+    <div className="fe-worn" role="toolbar" aria-label={t("face.wear.label")}>
       {SLOTS.map((s) => {
         const w = worn[s];
-        const name = w ? itemDef(w.item)?.label : undefined;
+        const name = w
+          ? itemDef(w.item)
+            ? itemLabel(w.item)
+            : undefined
+          : undefined;
         return (
           <div
             key={s}
@@ -62,7 +63,11 @@ export function WornRow({
             <button
               type="button"
               className="fe-chip-main"
-              aria-label={`${SLOT_LABEL[s]}${name ? ` ${name}` : " 加配件"}`}
+              aria-label={
+                name
+                  ? t("face.wear.slotWith", { slot: slotLabel(s), name })
+                  : t("face.wear.slotAdd", { slot: slotLabel(s) })
+              }
               aria-pressed={s === slot}
               onClick={() => setSlot(s)}
             >
@@ -74,15 +79,17 @@ export function WornRow({
                 )}
               </span>
               <span>
-                {SLOT_LABEL[s]}
-                <small> {name ?? "加配件"}</small>
+                {slotLabel(s)}
+                <small> {name ?? t("face.wear.add")}</small>
               </span>
             </button>
             {w && (
               <button
                 type="button"
                 className="fe-eye"
-                aria-label={`${w.hide ? "顯示" : "隱藏"}${SLOT_LABEL[s]}的配件`}
+                aria-label={t(w.hide ? "face.wear.show" : "face.wear.hide", {
+                  slot: slotLabel(s),
+                })}
                 aria-pressed={!w.hide}
                 onClick={() => patch(s, { ...w, hide: !w.hide })}
               >
@@ -110,6 +117,7 @@ export function ItemGrid({
   locked: ReadonlySet<Category>;
   toggleLock: (c: Category) => void;
 }) {
+  useT();
   const cur = wornOf(face)[slot];
   const items = ITEMS.filter((i) => i.slot === slot);
   const variants = VARIANTS[slot];
@@ -118,7 +126,7 @@ export function ItemGrid({
   return (
     <>
       <Section
-        title={SLOT_LABEL[slot]}
+        title={slotLabel(slot)}
         locked={locked.has("wear")}
         toggleLock={() => toggleLock("wear")}
       />
@@ -126,8 +134,8 @@ export function ItemGrid({
         <Tile
           none
           on={!cur}
-          label={`${SLOT_LABEL[slot]} 不戴`}
-          name="不戴"
+          label={t("face.wear.none", { slot: slotLabel(slot) })}
+          name={t("face.wear.noneName")}
           pick={() => patch(slot, null)}
         >
           <Ban size={20} />
@@ -136,23 +144,24 @@ export function ItemGrid({
           <Tile
             key={it.id}
             on={cur?.item === it.id && !cur.c1}
-            label={`配件 ${it.label}`}
-            name={it.label}
+            label={t("face.wear.item", { name: itemLabel(it.id) })}
+            name={itemLabel(it.id)}
             pick={() => patch(slot, { item: it.id, ...keep })}
           >
             <Thumb slot={slot} w={{ item: it.id }} scale={2.6} />
           </Tile>
         ))}
       </div>
-      <Section title={`更多${SLOT_LABEL[slot]}`} />
+      <Section title={t("face.wear.more", { slot: slotLabel(slot) })} />
       <div className="fe-grid">
-        {variants.map(([item, c1, c2, name]) => {
+        {variants.map(([item, c1, c2], i) => {
+          const name = variantLabel(slot, i);
           const w: Worn = { item, c1, ...(c2 && { c2 }) };
           return (
             <Tile
               key={name}
               on={cur?.item === item && cur.c1 === c1}
-              label={`配件 ${name}`}
+              label={t("face.wear.item", { name })}
               name={name}
               pick={() => patch(slot, { ...w, ...keep })}
             >

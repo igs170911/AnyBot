@@ -2,6 +2,7 @@ import { Copy, Trash2 } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { BotFace } from "../../../../avatar/BotFace";
 import { decodeFace, encodeFace, type FaceData } from "../../../../avatar/face";
+import { t, useT } from "../../../../i18n";
 import { copyText } from "../../../../lib/clipboard";
 import { Button } from "../../../../ui/Button";
 import { saving } from "../../../../ui/toastStore";
@@ -20,6 +21,7 @@ export function SharePopover({
   apply: (f: FaceData) => void;
   close: () => void;
 }) {
+  useT();
   const pop = usePlacement<HTMLDivElement>(true, anchor, {
     side: "below",
     align: "end",
@@ -53,31 +55,45 @@ export function SharePopover({
   }, [anchor, close, pop]);
   const tryApply = () => {
     const f = decodeFace(paste);
-    if (!f) return setNote("這不是臉代碼");
+    if (!f) return setNote(t("face.sharing.notCode"));
     apply(f);
     setPaste("");
-    setNote("已套用");
+    setNote(t("face.sharing.applied"));
   };
   return (
-    <div className="fe-pop" ref={pop} role="dialog" aria-label="分享與我的風格">
-      <b>臉代碼</b>
+    <div
+      className="fe-pop"
+      ref={pop}
+      role="dialog"
+      aria-label={t("face.share")}
+    >
+      <b>{t("face.sharing.code")}</b>
       <div className="fe-code">
-        <input className="mono" readOnly value={code} aria-label="臉代碼" />
+        <input
+          className="mono"
+          readOnly
+          value={code}
+          aria-label={t("face.sharing.code")}
+        />
         <Button
           size="sm"
           onClick={async () =>
-            setNote((await copyText(code)) ? "已複製" : "複製不了，請手動選取")
+            setNote(
+              (await copyText(code))
+                ? t("face.sharing.copied")
+                : t("face.sharing.copyFail"),
+            )
           }
         >
           <Copy size={14} />
-          複製
+          {t("face.sharing.copy")}
         </Button>
       </div>
       <div className="fe-code">
         <input
           className="mono"
-          placeholder="貼上別人的臉代碼"
-          aria-label="貼上臉代碼"
+          placeholder={t("face.sharing.paste")}
+          aria-label={t("face.sharing.pasteLabel")}
           value={paste}
           onChange={(e) => {
             setPaste(e.target.value);
@@ -85,17 +101,15 @@ export function SharePopover({
           }}
         />
         <Button size="sm" disabled={!paste.trim()} onClick={tryApply}>
-          套用
+          {t("face.sharing.apply")}
         </Button>
       </div>
       <small className="fe-note" aria-live="polite">
         {note}
       </small>
-      <b>我的風格</b>
+      <b>{t("face.sharing.mine")}</b>
       {presets.length === 0 ? (
-        <small className="fe-note">
-          還沒有。按下面的「存成我的風格」存起來。
-        </small>
+        <small className="fe-note">{t("face.sharing.none")}</small>
       ) : (
         <ul className="fe-presets">
           {presets.map((p) => (
@@ -103,10 +117,10 @@ export function SharePopover({
               <button
                 type="button"
                 className="fe-preset"
-                aria-label={`套用 ${p.name}`}
+                aria-label={t("face.sharing.applyName", { name: p.name })}
                 onClick={() => {
                   apply(p.face);
-                  setNote(`已套用「${p.name}」`);
+                  setNote(t("face.sharing.appliedName", { name: p.name }));
                 }}
               >
                 <BotFace face={p.face} scale={1.2} />
@@ -115,7 +129,7 @@ export function SharePopover({
               <button
                 type="button"
                 className="fe-eye"
-                aria-label={`刪除 ${p.name}`}
+                aria-label={t("face.sharing.deleteName", { name: p.name })}
                 onClick={async () => {
                   const l = await saving(() => removePreset(p.id));
                   if (l) setPresets(l);

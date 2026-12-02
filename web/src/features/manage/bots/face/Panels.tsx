@@ -1,6 +1,5 @@
 import { BotFace } from "../../../../avatar/BotFace";
 import { ALL_COLORS } from "../../../../avatar/colors";
-import { EYE_LABEL, MOUTH_LABEL } from "../../../../avatar/expressions";
 import {
   type ExprState,
   EYES,
@@ -10,24 +9,16 @@ import {
   SHAPE_IDS,
 } from "../../../../avatar/face";
 import { type Category, FACE_COLORS } from "../../../../avatar/faces";
+import {
+  eyeLabel,
+  mouthLabel,
+  patternLabel,
+  shapeLabel,
+  stateName,
+} from "../../../../avatar/names";
 import { PK } from "../../../../avatar/palette";
-import { PATTERN_LABEL } from "../../../../avatar/patterns";
+import { t, useT } from "../../../../i18n";
 import { Section, Tile } from "./Tile";
-
-export const SHAPE_LABEL: Record<string, string> = {
-  squircle: "方圓",
-  blob: "圓團",
-  gem: "寶石",
-  cloud: "雲朵",
-  hex: "六角",
-  capsule: "膠囊",
-  egg: "蛋蛋",
-  ghost: "幽靈",
-  cat: "貓貓",
-  mushroom: "蘑菇",
-  onigiri: "飯糰",
-  slime: "史萊姆",
-};
 
 export type PanelProps = {
   face: FaceData;
@@ -50,10 +41,11 @@ function bare(face: FaceData): FaceData {
 const thumb = (face: FaceData) => <BotFace face={face} scale={3.2} crop />;
 
 export function ShapePanel({ face, change, locked, toggleLock }: PanelProps) {
+  useT();
   return (
     <>
       <Section
-        title="身形"
+        title={t("face.panel.shape")}
         locked={locked.has("shape")}
         toggleLock={() => toggleLock("shape")}
       />
@@ -62,8 +54,8 @@ export function ShapePanel({ face, change, locked, toggleLock }: PanelProps) {
           <Tile
             key={s}
             on={face.shape === s}
-            label={`形狀 ${s}`}
-            name={SHAPE_LABEL[s] ?? s}
+            label={t("face.panel.shapeTile", { s })}
+            name={shapeLabel(s)}
             pick={() => change({ shape: s })}
           >
             {thumb({ ...bare(face), shape: s })}
@@ -75,11 +67,12 @@ export function ShapePanel({ face, change, locked, toggleLock }: PanelProps) {
 }
 
 export function ColorPanel({ face, change, locked, toggleLock }: PanelProps) {
+  useT();
   const quick = [...FACE_COLORS, ...ALL_COLORS.slice(8, 20)];
   return (
     <>
       <Section
-        title="身體顏色"
+        title={t("face.panel.bodyColor")}
         locked={locked.has("color")}
         toggleLock={() => toggleLock("color")}
       />
@@ -88,7 +81,7 @@ export function ColorPanel({ face, change, locked, toggleLock }: PanelProps) {
           <Tile
             key={c}
             on={face.color === c}
-            label={`身體顏色 ${c}`}
+            label={t("face.panel.bodyColorTile", { c })}
             name={c.toUpperCase()}
             pick={() => change({ color: c })}
           >
@@ -101,11 +94,12 @@ export function ColorPanel({ face, change, locked, toggleLock }: PanelProps) {
 }
 
 export function PatternPanel({ face, change, locked, toggleLock }: PanelProps) {
+  useT();
   const kind = face.pattern?.kind ?? "none";
   return (
     <>
       <Section
-        title="花紋"
+        title={t("face.panel.pattern")}
         locked={locked.has("pattern")}
         toggleLock={() => toggleLock("pattern")}
       />
@@ -114,8 +108,8 @@ export function PatternPanel({ face, change, locked, toggleLock }: PanelProps) {
           <Tile
             key={p}
             on={kind === p}
-            label={`花紋 ${PATTERN_LABEL[p]}`}
-            name={PATTERN_LABEL[p] ?? p}
+            label={t("face.panel.patternTile", { name: patternLabel(p) })}
+            name={patternLabel(p)}
             pick={() =>
               change({ pattern: p === "none" ? undefined : { kind: p } })
             }
@@ -131,15 +125,6 @@ export function PatternPanel({ face, change, locked, toggleLock }: PanelProps) {
   );
 }
 
-const STATE_NAME: Record<ExprState, string> = {
-  idle: "閒著",
-  think: "想事情",
-  type: "寫回答",
-  wait: "等你",
-  done: "做完",
-  fail: "失敗",
-};
-
 export function ExprPanel({
   face,
   change,
@@ -147,6 +132,7 @@ export function ExprPanel({
   toggleLock,
   state,
 }: PanelProps & { state: ExprState }) {
+  useT();
   const over = face.expr?.[state];
   const eyes = over?.eyes ?? (state === "idle" ? face.eyes : undefined);
   const mouth = over?.mouth ?? (state === "idle" ? face.mouth : undefined);
@@ -163,14 +149,14 @@ export function ExprPanel({
     <>
       {over && (
         <button type="button" className="fe-link" onClick={clear}>
-          清除「{STATE_NAME[state]}」的自訂表情，改回預設
+          {t("face.panel.clear", { state: stateName(state) })}
         </button>
       )}
       <Section
         title={
           state === "idle"
-            ? "眼睛"
-            : `眼睛（${STATE_NAME[state]}的樣子，不設就用預設）`
+            ? t("face.panel.eyes")
+            : t("face.panel.eyesState", { state: stateName(state) })
         }
         locked={locked.has("expr")}
         toggleLock={() => toggleLock("expr")}
@@ -180,42 +166,42 @@ export function ExprPanel({
           <Tile
             key={e}
             on={eyes === e}
-            label={`眼睛 ${EYE_LABEL[e]}`}
-            name={EYE_LABEL[e] ?? e}
+            label={t("face.panel.eyesTile", { name: eyeLabel(e) })}
+            name={eyeLabel(e)}
             pick={() => set("eyes", e)}
           >
             {thumb({ ...b, eyes: e })}
           </Tile>
         ))}
       </div>
-      <Section title="嘴巴" />
+      <Section title={t("face.panel.mouth")} />
       <div className="fe-grid">
         {MOUTHS.map((m) => (
           <Tile
             key={m}
             on={mouth === m}
-            label={`嘴巴 ${MOUTH_LABEL[m]}`}
-            name={MOUTH_LABEL[m] ?? m}
+            label={t("face.panel.mouthTile", { name: mouthLabel(m) })}
+            name={mouthLabel(m)}
             pick={() => set("mouth", m)}
           >
             {thumb({ ...b, mouth: m })}
           </Tile>
         ))}
       </div>
-      <Section title="腮紅" />
+      <Section title={t("face.panel.blush")} />
       <div className="fe-grid">
         <Tile
           on={!face.blush}
-          label="腮紅 關"
-          name="沒有"
+          label={t("face.panel.blushOff")}
+          name={t("face.panel.blushOffName")}
           pick={() => change({ blush: null })}
         >
           {thumb({ ...b, blush: null })}
         </Tile>
         <Tile
           on={!!face.blush}
-          label="腮紅 開"
-          name="有腮紅"
+          label={t("face.panel.blushOn")}
+          name={t("face.panel.blushOnName")}
           pick={() => change({ blush: face.blush ?? PK })}
         >
           {thumb({ ...b, blush: face.blush ?? PK })}
@@ -224,5 +210,3 @@ export function ExprPanel({
     </>
   );
 }
-
-export { STATE_NAME };

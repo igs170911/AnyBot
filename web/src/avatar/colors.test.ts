@@ -9,11 +9,12 @@ import {
   toHsv,
   withHue,
 } from "./colors";
+import { paletteLabel } from "./names";
 import { spriteOf } from "./pix";
 
 describe("colours", () => {
   it("palettes_have_five_sets_of_valid_colours", () => {
-    expect(PALETTES.map((p) => p.label)).toEqual([
+    expect(PALETTES.map((p) => paletteLabel(p.id))).toEqual([
       "街頭",
       "霓虹",
       "粉彩",

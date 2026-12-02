@@ -1,9 +1,17 @@
+import { t, useT } from "../i18n";
 import { BotFace } from "./BotFace";
-import { EYE_LABEL, MOUTH_LABEL } from "./expressions";
 import { EYES, type FaceData, MOUTHS, PATTERNS, wornCount } from "./face";
-import { ITEMS, SLOT_LABEL } from "./items";
+import { ITEMS } from "./items";
 import { LOOKS } from "./looks";
-import { PATTERN_LABEL } from "./patterns";
+import {
+  eyeLabel,
+  itemLabel,
+  lookName,
+  mouthLabel,
+  patternLabel,
+  slotLabel,
+  stateName,
+} from "./names";
 import "./gallery.css";
 
 const base: FaceData = {
@@ -15,24 +23,25 @@ const base: FaceData = {
 };
 
 const STATE_ROWS = [
-  ["閒著", "idle", { eyes: "cool", mouth: "grin" }],
-  ["想事情", "think", { eyes: "spiral", mouth: "flat" }],
-  ["寫回答", "type", { eyes: "sleepy", mouth: "o" }],
-  ["等你", "wait", { eyes: "wide", mouth: "o" }],
-  ["做完", "done", { eyes: "star", mouth: "open" }],
-  ["失敗", "fail", { eyes: "x", mouth: "flat" }],
+  ["idle", { eyes: "cool", mouth: "grin" }],
+  ["think", { eyes: "spiral", mouth: "flat" }],
+  ["type", { eyes: "sleepy", mouth: "o" }],
+  ["wait", { eyes: "wide", mouth: "o" }],
+  ["done", { eyes: "star", mouth: "open" }],
+  ["fail", { eyes: "x", mouth: "flat" }],
 ] as const;
 
 /** `#/faces`: every look, expression, pattern and item on one page, for checking the art. */
 export function FaceGallery() {
+  useT();
   const hero = LOOKS[0]?.face ?? base;
   return (
     <main className="gal">
-      <h1>捏臉 2.0：風格範例</h1>
-      <p className="sub">每個臉放在淺色和深色底各一次</p>
+      <h1>{t("avatar.gallery.title")}</h1>
+      <p className="sub">{t("avatar.gallery.sub")}</p>
       <div className="gal-looks" data-testid="gal-looks">
         {LOOKS.map((l) => (
-          <section key={l.name} className="gal-card">
+          <section key={l.id} className="gal-card">
             <div className="gal-pair">
               <div className="gal-bg light">
                 <BotFace face={l.face} scale={5} full />
@@ -41,37 +50,39 @@ export function FaceGallery() {
                 <BotFace face={l.face} scale={5} full />
               </div>
             </div>
-            <b>{l.name}</b>
+            <b>{lookName(l.id)}</b>
             <small>
-              {wornCount(l.face)} 個配件
-              {l.face.pattern ? " · 花紋" : ""}
-              {l.face.alpha ? ` · 透明 ${l.face.alpha}%` : ""}
+              {t("avatar.gallery.parts", { n: wornCount(l.face) })}
+              {l.face.pattern ? t("avatar.gallery.pattern") : ""}
+              {l.face.alpha
+                ? t("avatar.gallery.alpha", { n: l.face.alpha })
+                : ""}
             </small>
           </section>
         ))}
       </div>
       <div data-testid="gal-expr">
-        <h2>眼睛</h2>
+        <h2>{t("avatar.gallery.eyes")}</h2>
         <div className="gal-row" data-testid="gal-eyes">
           {EYES.map((e) => (
             <figure key={e}>
               <BotFace face={{ ...base, eyes: e }} scale={3} crop />
-              <figcaption>{EYE_LABEL[e]}</figcaption>
+              <figcaption>{eyeLabel(e)}</figcaption>
             </figure>
           ))}
         </div>
-        <h2>嘴巴</h2>
+        <h2>{t("avatar.gallery.mouths")}</h2>
         <div className="gal-row">
           {MOUTHS.map((m) => (
             <figure key={m}>
               <BotFace face={{ ...base, mouth: m }} scale={3} crop />
-              <figcaption>{MOUTH_LABEL[m]}</figcaption>
+              <figcaption>{mouthLabel(m)}</figcaption>
             </figure>
           ))}
         </div>
-        <h2>每個狀態的樣子</h2>
+        <h2>{t("avatar.gallery.states")}</h2>
         <div className="gal-row">
-          {STATE_ROWS.map(([label, state, expr]) => (
+          {STATE_ROWS.map(([state, expr]) => (
             <figure key={state}>
               <BotFace
                 face={{
@@ -84,12 +95,12 @@ export function FaceGallery() {
                 scale={4}
                 full
               />
-              <figcaption>{label}</figcaption>
+              <figcaption>{stateName(state)}</figcaption>
             </figure>
           ))}
         </div>
       </div>
-      <h2>花紋</h2>
+      <h2>{t("avatar.gallery.patterns")}</h2>
       <div className="gal-row">
         {PATTERNS.map((p) => (
           <figure key={p}>
@@ -98,11 +109,11 @@ export function FaceGallery() {
               scale={3}
               crop
             />
-            <figcaption>{PATTERN_LABEL[p]}</figcaption>
+            <figcaption>{patternLabel(p)}</figcaption>
           </figure>
         ))}
       </div>
-      <h2>全部配件</h2>
+      <h2>{t("avatar.gallery.items")}</h2>
       <div className="gal-row" data-testid="gal-items">
         {ITEMS.map((it) => (
           <figure key={it.id}>
@@ -116,7 +127,10 @@ export function FaceGallery() {
               full
             />
             <figcaption>
-              {SLOT_LABEL[it.slot]}·{it.label}
+              {t("avatar.gallery.itemLine", {
+                slot: slotLabel(it.slot),
+                item: itemLabel(it.id),
+              })}
             </figcaption>
           </figure>
         ))}

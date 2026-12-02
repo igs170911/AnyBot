@@ -8,6 +8,8 @@ import {
   toHsv,
   withHue,
 } from "../../../../avatar/colors";
+import { paletteLabel } from "../../../../avatar/names";
+import { t, useT } from "../../../../i18n";
 
 type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex: string }> };
 
@@ -32,6 +34,7 @@ export function ColorCard({
   /** A switch between the layer's colours (item: main, second). */
   tabs?: React.ReactNode;
 }) {
+  useT();
   const [palette, setPalette] = useState(PALETTES[0]?.id);
   const [text, setText] = useState(color);
   const [recent, setRecent] = useState(recentColors);
@@ -46,19 +49,26 @@ export function ColorCard({
   const a = alpha ?? 100;
   const [hue] = toHsv(color);
   return (
-    <section className="fe-color" aria-label={`${title}的顏色`}>
+    <section className="fe-color" aria-label={t("face.color.of", { title })}>
       <div className="fe-color-head">
         <span className="fe-checker big" aria-hidden>
           <i style={{ background: color, opacity: a / 100 }} />
         </span>
         <div className="fe-color-title">
-          <b>{title}的顏色</b>
+          <b>{t("face.color.of", { title })}</b>
           <small className="mono">
-            {color.toUpperCase()} · {a === 100 ? "不透明" : `透明度 ${a}%`}
+            {color.toUpperCase()} ·{" "}
+            {a === 100
+              ? t("face.color.opaque")
+              : t("face.color.opacity", { n: a })}
           </small>
         </div>
         {tabs}
-        <div className="fe-pal" role="tablist" aria-label="色盤">
+        <div
+          className="fe-pal"
+          role="tablist"
+          aria-label={t("face.color.palette")}
+        >
           {PALETTES.map((p) => (
             <button
               key={p.id}
@@ -68,7 +78,7 @@ export function ColorCard({
               className={p.id === palette ? "on" : ""}
               onClick={() => setPalette(p.id)}
             >
-              {p.label}
+              {paletteLabel(p.id)}
             </button>
           ))}
         </div>
@@ -80,7 +90,7 @@ export function ColorCard({
             type="button"
             className={`fe-sw${c === color ? " on" : ""}`}
             style={{ background: c }}
-            aria-label={`顏色 ${c}`}
+            aria-label={t("face.color.pick", { c })}
             onClick={() => set(c)}
           />
         ))}
@@ -88,7 +98,7 @@ export function ColorCard({
           <button
             type="button"
             className="fe-sw tool"
-            aria-label="吸管"
+            aria-label={t("face.color.dropper")}
             onClick={() =>
               void new Dropper()
                 .open()
@@ -101,7 +111,7 @@ export function ColorCard({
         )}
         <input
           className="mono fe-hex"
-          aria-label="自訂顏色"
+          aria-label={t("face.color.custom")}
           value={text}
           maxLength={7}
           onChange={(e) => {
@@ -113,14 +123,14 @@ export function ColorCard({
         />
         {recent.length > 0 && (
           <span className="fe-recent">
-            <small>最近用過</small>
+            <small>{t("face.color.recent")}</small>
             {recent.slice(0, 6).map((c) => (
               <button
                 key={c}
                 type="button"
                 className="fe-sw sm"
                 style={{ background: c }}
-                aria-label={`最近 ${c}`}
+                aria-label={t("face.color.recentC", { c })}
                 onClick={() => set(c, false)}
               />
             ))}
@@ -128,14 +138,14 @@ export function ColorCard({
         )}
       </div>
       <label className="fe-slider">
-        <span>色相</span>
+        <span>{t("face.color.hue")}</span>
         <input
           type="range"
           min={0}
           max={359}
           value={hue}
           style={{ background: RAINBOW }}
-          aria-label="色相"
+          aria-label={t("face.color.hue")}
           onChange={(e) => set(withHue(color, Number(e.target.value)), false)}
           onPointerUp={() => setRecent(rememberColor(color))}
         />
@@ -143,7 +153,7 @@ export function ColorCard({
       </label>
       {setAlpha && (
         <label className="fe-slider">
-          <span>透明度</span>
+          <span>{t("face.color.alpha")}</span>
           <input
             type="range"
             className="alpha"
@@ -155,7 +165,7 @@ export function ColorCard({
                 "--fe-tint": color,
               } as React.CSSProperties
             }
-            aria-label="透明度"
+            aria-label={t("face.color.alpha")}
             onChange={(e) => setAlpha(Number(e.target.value))}
           />
           <em>{a}%</em>

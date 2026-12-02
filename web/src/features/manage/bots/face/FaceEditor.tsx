@@ -21,7 +21,9 @@ import {
 } from "../../../../avatar/face";
 import { type Category, randomFace } from "../../../../avatar/faces";
 import { itemDef, type Slot } from "../../../../avatar/items";
-import { PATTERN_COLOR, PATTERN_LABEL } from "../../../../avatar/patterns";
+import { itemLabel, patternLabel } from "../../../../avatar/names";
+import { PATTERN_COLOR } from "../../../../avatar/patterns";
+import { t, useT } from "../../../../i18n";
 import { Button } from "../../../../ui/Button";
 import { saving } from "../../../../ui/toastStore";
 import { ColorCard } from "./ColorCard";
@@ -40,12 +42,12 @@ import "./face-editor.css";
 
 type Tab = "shape" | "color" | "expr" | "wear" | "pattern";
 
-const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
-  { id: "shape", label: "身形", icon: <Shapes size={15} /> },
-  { id: "color", label: "顏色", icon: <Palette size={15} /> },
-  { id: "expr", label: "表情", icon: <Smile size={15} /> },
-  { id: "wear", label: "穿搭", icon: <Shirt size={15} /> },
-  { id: "pattern", label: "花紋", icon: <Sparkles size={15} /> },
+const TABS: { id: Tab; icon: React.ReactNode }[] = [
+  { id: "shape", icon: <Shapes size={15} /> },
+  { id: "color", icon: <Palette size={15} /> },
+  { id: "expr", icon: <Smile size={15} /> },
+  { id: "wear", icon: <Shirt size={15} /> },
+  { id: "pattern", icon: <Sparkles size={15} /> },
 ];
 
 const clean = (f: FaceData): FaceData => normalizeFace(f) ?? f;
@@ -68,10 +70,11 @@ function Card({
   change: (p: Partial<FaceData>) => void;
   patch: (slot: Slot, w: Worn | null) => void;
 }) {
+  useT();
   if (tab === "color") {
     return (
       <ColorCard
-        title="身體"
+        title={t("face.body")}
         color={face.color}
         alpha={face.alpha ?? 100}
         pick={(color) => change({ color })}
@@ -82,7 +85,7 @@ function Card({
   if (tab === "expr" && face.blush) {
     return (
       <ColorCard
-        title="腮紅"
+        title={t("face.blush")}
         color={face.blush}
         pick={(blush) => change({ blush })}
       />
@@ -92,7 +95,7 @@ function Card({
   if (tab === "pattern" && PATTERN_COLOR[kind]) {
     return (
       <ColorCard
-        title={`${PATTERN_LABEL[kind]}花紋`}
+        title={t("face.patternOf", { pattern: patternLabel(kind) })}
         color={face.pattern?.color ?? PATTERN_COLOR[kind]}
         pick={(color) => change({ pattern: { kind, color } })}
       />
@@ -107,14 +110,18 @@ function Card({
   const fallback = useSecond ? (def.c2 ?? def.c1) : def.c1;
   return (
     <ColorCard
-      title={def.label}
+      title={itemLabel(def.id)}
       color={w[key] ?? fallback}
       alpha={w.a ?? 100}
       pick={(c) => patch(slot, { ...w, [key]: c })}
       setAlpha={(a) => patch(slot, { ...w, a: a >= 100 ? undefined : a })}
       tabs={
         hasSecond && (
-          <div className="fe-pal" role="tablist" aria-label="哪一個顏色">
+          <div
+            className="fe-pal"
+            role="tablist"
+            aria-label={t("face.whichColor")}
+          >
             {[false, true].map((s) => (
               <button
                 key={String(s)}
@@ -124,7 +131,7 @@ function Card({
                 className={s === useSecond ? "on" : ""}
                 onClick={() => setSecond(s)}
               >
-                {s ? "第二色" : "主色"}
+                {s ? t("face.second") : t("face.main")}
               </button>
             ))}
           </div>
@@ -145,6 +152,7 @@ export function FaceEditor({
   close: () => void;
   save: (f: FaceData) => void;
 }) {
+  useT();
   const [hist, setHist] = useState<FaceData[]>(() => [layered(clean(initial))]);
   const face = hist[hist.length - 1] ?? initial;
   const [tab, setTab] = useState<Tab>("wear");
@@ -175,24 +183,24 @@ export function FaceEditor({
       className="fe-overlay"
       role="dialog"
       aria-modal="true"
-      aria-label="捏臉"
+      aria-label={t("face.title")}
     >
       <aside className="fe-left">
         <div className="fe-top">
           <button
             type="button"
             className="fe-icon plain"
-            aria-label="關閉"
+            aria-label={t("face.close")}
             onClick={close}
           >
             <X size={18} />
           </button>
-          <b>捏臉</b>
+          <b>{t("face.title")}</b>
           <span className="grow" />
           <button
             type="button"
             className="fe-icon"
-            aria-label="復原"
+            aria-label={t("face.undo")}
             disabled={hist.length < 2}
             onClick={() => setHist((h) => h.slice(0, -1))}
           >
@@ -201,8 +209,8 @@ export function FaceEditor({
           <button
             type="button"
             className="fe-icon"
-            aria-label="再捏一次"
-            title="再捏一次（鎖住的部分不會換）"
+            aria-label={t("face.reroll")}
+            title={t("face.rerollTip")}
             onClick={() => commit(randomFace(face, Math.random, locked))}
           >
             <Dices size={16} />
@@ -211,7 +219,7 @@ export function FaceEditor({
             ref={shareBtn}
             type="button"
             className="fe-icon"
-            aria-label="分享與我的風格"
+            aria-label={t("face.share")}
             aria-expanded={sharing}
             onClick={() => setSharing((v) => !v)}
           >
@@ -229,18 +237,22 @@ export function FaceEditor({
         <FaceStage face={face} name={name} state={state} setState={setState} />
       </aside>
       <section className="fe-right">
-        <div className="fe-tabs" role="tablist" aria-label="分類">
-          {TABS.map((t) => (
+        <div
+          className="fe-tabs"
+          role="tablist"
+          aria-label={t("face.categories")}
+        >
+          {TABS.map((tb) => (
             <button
-              key={t.id}
+              key={tb.id}
               type="button"
               role="tab"
-              aria-selected={tab === t.id}
-              className={tab === t.id ? "on" : ""}
-              onClick={() => setTab(t.id)}
+              aria-selected={tab === tb.id}
+              className={tab === tb.id ? "on" : ""}
+              onClick={() => setTab(tb.id)}
             >
-              {t.icon}
-              {t.label}
+              {tb.icon}
+              {t(`face.tabs.${tb.id}`)}
             </button>
           ))}
         </div>
@@ -278,12 +290,12 @@ export function FaceEditor({
               onClick={() => void saving(() => addPreset(face))}
             >
               <Bookmark size={15} />
-              存成我的風格
+              {t("face.saveStyle")}
             </Button>
             <span className="grow" />
-            <Button onClick={close}>取消</Button>
+            <Button onClick={close}>{t("face.cancel")}</Button>
             <Button variant="primary" onClick={() => save(clean(face))}>
-              完成
+              {t("face.done")}
             </Button>
           </div>
         </div>
