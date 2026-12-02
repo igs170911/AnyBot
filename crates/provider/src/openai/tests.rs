@@ -211,3 +211,39 @@ async fn list_models_parses() {
     assert_eq!(ids, vec!["llama3.2:3b", "qwen3:8b"]);
     assert!(fake.requests.lock().unwrap()[0].starts_with("GET /models"));
 }
+
+#[tokio::test]
+async fn a_model_that_refuses_the_thinking_level_is_asked_again_without_it() {
+    let refusal = r#"{"error":{"message":"Unrecognized request argument: reasoning_effort","param":"reasoning_effort"}}"#;
+    let fake = Fake::start(vec![
+        Reply::status(400, refusal),
+        Reply::sse_in_pieces(STREAM.as_bytes(), 64),
+    ])
+    .await;
+    let c = client(&fake.base, fast());
+    let mut req = Request::ask("plain-model", "嗨");
+    req.thinking = Thinking::Deep;
+    let events = collect(c.chat(&req)).await;
+    assert!(
+        matches!(events.last(), Some(Event::Done { .. })),
+        "{events:?}"
+    );
+    assert_eq!(
+        fake.hits(),
+        2,
+        "the refusal is not a retry of the same body"
+    );
+    {
+        let sent = fake.requests.lock().unwrap();
+        assert!(sent[0].contains("reasoning_effort"));
+        assert!(!sent[1].contains("reasoning_effort"));
+    }
+    // remembered: the next question does not send it at all
+    collect(c.chat(&req)).await;
+    assert!(!fake.requests.lock().unwrap()[2].contains("reasoning_effort"));
+    // another model of the same service is still asked with it
+    let mut other = Request::ask("other-model", "嗨");
+    other.thinking = Thinking::Deep;
+    collect(c.chat(&other)).await;
+    assert!(fake.requests.lock().unwrap()[3].contains("reasoning_effort"));
+}
