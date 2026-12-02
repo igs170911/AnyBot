@@ -1,13 +1,13 @@
 {
   "agent": 95,
-  "app": 85,
+  "app": 88,
   "core": 95,
-  "files": 90,
+  "files": 94,
   "gate": 96,
-  "provider": 93,
-  "sandbox": 85,
-  "server": 92,
-  "store": 93,
-  "tools": 89,
-  "web": 85
+  "provider": 94,
+  "sandbox": 94,
+  "server": 93,
+  "store": 94,
+  "tools": 93,
+  "web": 95
 }

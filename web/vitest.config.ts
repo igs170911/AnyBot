@@ -16,6 +16,7 @@ export default defineConfig({
         "src/main.tsx",
         "src/**/*.test.{ts,tsx}",
         "src/**/*.d.ts",
+        "src/**/*.testutil.ts",
       ],
       reporter: ["json-summary"],
       reportsDirectory: "../target/cov/web",
