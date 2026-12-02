@@ -192,6 +192,18 @@ pub static SETTINGS: &[SettingDef] = &[
         },
     },
     SettingDef {
+        key: "gate.ask_timeout_min",
+        label: "Approval wait (minutes)",
+        help: "How long an approval card waits for an answer before it counts as a refusal.",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 1440,
+            default: 30,
+        },
+    },
+    SettingDef {
         key: "appearance.theme",
         label: "外觀",
         help: "淺色、深色，或跟著裝置。",

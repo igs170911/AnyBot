@@ -103,6 +103,9 @@ pub enum Error {
     /// A group member is a group, deleted, unknown or listed twice.
     #[error("群組成員只能是沒刪掉的 Bot，而且不能重複")]
     BadMembers,
+    /// A permission rule was refused; the text is a code the web translates.
+    #[error("{0}")]
+    BadRule(String),
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,
