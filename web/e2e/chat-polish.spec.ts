@@ -230,6 +230,13 @@ test("chat_polish_states", async ({ browser }) => {
     // react live: a second device sees it without reloading
     const other = await open(ctx, s.bot, s.thread);
     await page.getByRole("button", { name: "🎉" }).click();
+    // while it pops in, the new pill already sits in the row (it once flashed full-width below)
+    await page.locator(".react.fresh").waitFor();
+    const born = await page.locator(".react.fresh").boundingBox();
+    const row = await page.locator(".reacts").first().boundingBox();
+    expect(born?.width ?? 999).toBeLessThan(90);
+    const mid = (b: typeof born) => (b?.y ?? 0) + (b?.height ?? 0) / 2;
+    expect(Math.abs(mid(born) - mid(row))).toBeLessThan(4);
     await expect(other.locator(".react.mine")).toHaveText(["👍1", "🎉1"]);
     await other.close();
     await page.getByRole("button", { name: "移除回應 🎉" }).click();

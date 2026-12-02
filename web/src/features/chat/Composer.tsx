@@ -11,6 +11,7 @@ import {
   mentionQuery,
 } from "./mention";
 import { asQuote } from "./quote";
+import { ReplyBar } from "./ReplyQuote";
 import { SendButtons } from "./SendButtons";
 
 /** The input box. Enter sends, Shift+Enter breaks the line, Ctrl/Cmd+Enter interjects. */
@@ -18,8 +19,8 @@ export function Composer(props: {
   botName: string;
   /** In a group chat: the chat and its members (for the ＋ line and @ names). */
   group?: { chat: Bot; members: Bot[] };
-  /** A message to reply to: each new object puts it in front of what is typed. */
-  quote?: { text: string };
+  /** A message to reply to: shown above the box and sent in front of what is typed. */
+  quote?: { text: string; who: string };
   running: boolean;
   /** The unsent text, kept by the caller so it can be saved as a draft. */
   text: string;
@@ -46,19 +47,16 @@ export function Composer(props: {
     at && props.group ? matchMembers(props.group.members, at.query) : [];
   const picking = matches.length > 0;
 
+  const [replying, setReplying] = useState<{
+    text: string;
+    who: string;
+  } | null>(null);
   const { quote } = props;
   useEffect(() => {
     if (!quote) return;
-    setText((t) => asQuote(quote.text) + t);
-    requestAnimationFrame(() => {
-      const el = box.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
-      el.style.height = "auto";
-      el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-    });
-  }, [quote, setText]);
+    setReplying(quote);
+    requestAnimationFrame(() => box.current?.focus());
+  }, [quote]);
 
   const look = (el: HTMLTextAreaElement) => {
     setAt(props.group ? mentionQuery(el.value, el.selectionStart) : null);
@@ -78,7 +76,13 @@ export function Composer(props: {
 
   const submit = (mode: "queue" | "now") => {
     if (!has || att.busy) return;
-    props.onSend(text.trim(), mode, att.files);
+    const typed = text.trim();
+    props.onSend(
+      replying ? asQuote(replying.text) + typed : typed,
+      mode,
+      att.files,
+    );
+    setReplying(null);
     props.clearDraft();
     att.clear();
   };
@@ -112,6 +116,13 @@ export function Composer(props: {
         error={att.error}
         onRemove={att.remove}
       />
+      {replying ? (
+        <ReplyBar
+          who={replying.who}
+          text={replying.text}
+          onCancel={() => setReplying(null)}
+        />
+      ) : null}
       <div className="composer">
         {props.group ? (
           <GroupPlus chat={props.group.chat} members={props.group.members} />
@@ -154,6 +165,11 @@ export function Composer(props: {
                 setAt(null);
                 return;
               }
+            }
+            if (e.key === "Escape" && replying) {
+              e.preventDefault();
+              setReplying(null);
+              return;
             }
             if (
               e.key === "ArrowUp" &&

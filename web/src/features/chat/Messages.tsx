@@ -28,8 +28,10 @@ import {
   speakerTags,
 } from "./chatState";
 import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
+import { splitQuote } from "./quote";
 import { ReactionPills } from "./Reactions";
 import { ReplyActions } from "./ReplyActions";
+import { BubbleText } from "./ReplyQuote";
 import { dateLabel, needsStamp } from "./time";
 import { VersionSwitch } from "./VersionSwitch";
 
@@ -43,7 +45,8 @@ export type MessageOps = {
   /** Nothing is running or waiting, so an answer may be written again. */
   idle: boolean;
   onFork: (seq: number) => void;
-  onQuote: (text: string) => void;
+  /** Reply to a message; `who` is whose it was (the chat's Bot when absent). */
+  onQuote: (text: string, who?: string) => void;
   onRegenerate: () => void;
   onResend: () => void;
 };
@@ -57,12 +60,12 @@ function copyItem(text: string): MenuItem {
   };
 }
 
-function quoteItem(ops: MessageOps, text: string): MenuItem {
+function quoteItem(ops: MessageOps, text: string, who?: string): MenuItem {
   return {
     key: "quote",
     label: "引用回覆",
     icon: <Quote size={14} />,
-    run: () => ops.onQuote(text),
+    run: () => ops.onQuote(splitQuote(text).rest || text, who),
   };
 }
 
@@ -214,7 +217,7 @@ function BotRow(props: {
       menuItems.push(
         copyItem(shown.text),
         selectItem(ops, shown.text),
-        quoteItem(ops, shown.text),
+        quoteItem(ops, shown.text, props.who?.name),
         plainItem(shown.text),
       );
     if (can)
@@ -269,7 +272,11 @@ function BotRow(props: {
           setMenu={setMenu}
           picker={picker === "hov"}
           setPicker={(o) => setPicker(o ? "hov" : null)}
-          onQuote={shown.text ? () => ops.onQuote(shown.text) : undefined}
+          onQuote={
+            shown.text
+              ? () => ops.onQuote(shown.text, props.who?.name)
+              : undefined
+          }
           onReact={(e) => react(e, !shown.reactions.includes(e))}
         />
       ) : null}
@@ -289,7 +296,7 @@ function UserRow(props: {
     ? [
         copyItem(text),
         selectItem(ops, text),
-        quoteItem(ops, text),
+        quoteItem(ops, text, "你"),
         forkItem(ops, seq),
       ]
     : null;
@@ -297,7 +304,9 @@ function UserRow(props: {
     <>
       <Row className="msg-row user" seq={seq} items={items} menuFirst>
         <div className="bubble">
-          {text ? <Linkify text={text} /> : null}
+          {text ? (
+            <BubbleText text={text} render={(t) => <Linkify text={t} />} />
+          ) : null}
           <Files files={props.files} />
         </div>
       </Row>
@@ -390,7 +399,7 @@ export function Messages(props: {
       {queue.map((q) => (
         <div key={`q${q.seq}`} className="msg-pending" data-queued={q.seq}>
           <div className="bubble pending">
-            {q.text}
+            <BubbleText text={q.text} />
             <Files files={q.attachments} />
           </div>
           <p className="bubble-state">{queuedStatus(q)}</p>
@@ -399,7 +408,7 @@ export function Messages(props: {
       {pending.map((p) => (
         <div key={`p${p.clientId}`} className="msg-pending">
           <div className={p.failed ? "bubble failed" : "bubble pending"}>
-            {p.text}
+            <BubbleText text={p.text} />
             <Files files={p.files} />
             {p.failed ? (
               <button

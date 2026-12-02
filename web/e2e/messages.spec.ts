@@ -92,9 +92,20 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
     ]);
     await page.screenshot({ path: `${SCREENS}/msg-menu-user.png` });
     await page.getByRole("menuitem", { name: "引用回覆" }).click();
-    await expect(page.getByLabel("訊息")).toHaveValue("> 請排版\n\n");
+    // like a chat app: a bar above the box says what is answered; the box stays empty
+    await expect(page.locator(".reply-bar")).toContainText("回覆 你");
+    await expect(page.locator(".reply-bar")).toContainText("請排版");
+    await expect(page.getByLabel("訊息")).toHaveValue("");
     await page.getByLabel("訊息").pressSequentially("好的");
     await page.screenshot({ path: `${SCREENS}/msg-quote.png` });
+    await page.getByLabel("訊息").press("Enter");
+    await expect(page.locator(".reply-bar")).toHaveCount(0);
+    const sent = page.locator(".msg-row.user .bubble").last();
+    await expect(sent.locator(".bubble-quote")).toHaveText("請排版");
+    await expect(sent).toContainText("好的");
+    await expect(sent).not.toContainText(">");
+    await page.waitForTimeout(500); // let the fade-in finish
+    await page.screenshot({ path: `${SCREENS}/msg-quote-sent.png` });
   } finally {
     await svc.stop();
   }

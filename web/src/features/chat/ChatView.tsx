@@ -53,7 +53,9 @@ export function ChatView({
   const jumped = useRef<number | null>(null);
   const marked = useRef(0);
   const [selecting, setSelecting] = useState<string | null>(null);
-  const [quote, setQuote] = useState<{ text: string } | undefined>();
+  const [quote, setQuote] = useState<
+    { text: string; who: string } | undefined
+  >();
 
   // Tell the server how far this device has read, once the reply has settled.
   const settled = chat.ready && !state.running && !state.queued;
@@ -151,7 +153,8 @@ export function ChatView({
     onReact: react,
     idle: !state.running && !state.queued,
     onFork: fork,
-    onQuote: (text: string) => setQuote({ text }),
+    onQuote: (text: string, who?: string) =>
+      setQuote({ text, who: who ?? bot.name }),
     onRegenerate: () => chat.regenerate(),
     onResend: () => chat.resend(),
   };

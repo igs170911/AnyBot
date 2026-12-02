@@ -94,7 +94,7 @@ export function ReactionPills(props: {
         <button
           key={e}
           type="button"
-          className={fresh.includes(e) ? "react mine pop" : "react mine"}
+          className={fresh.includes(e) ? "react mine fresh" : "react mine"}
           title="你的回應，按一下移除"
           aria-label={`移除回應 ${e}`}
           onClick={() => props.onRemove(e)}
