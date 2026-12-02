@@ -47,7 +47,9 @@ export type SearchHit = {
   snippet: string;
 };
 
-export type Face = { shape: string; accessory: string | null; color: string };
+import type { FaceData } from "../avatar/face";
+
+export type Face = FaceData;
 export type Bot = {
   id: number;
   name: string;

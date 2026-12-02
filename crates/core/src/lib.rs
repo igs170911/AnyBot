@@ -2,11 +2,14 @@
 
 mod agents;
 mod bots;
+mod face;
 mod settings;
 
 pub use agents::{AGENTS, AgentKind, agent_kind};
-pub use bots::{
-    ACCESSORIES, BotTemplate, COLORS, Face, FaceError, SHAPES, TEMPLATES, face_from_name, template,
+pub use bots::{BotTemplate, TEMPLATES, template};
+pub use face::{
+    ACCESSORIES, COLORS, EYES, Face, FaceError, MOUTHS, PATTERNS, SHAPES, SLOTS, STATES,
+    face_from_name,
 };
 
 pub use settings::{Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate};
