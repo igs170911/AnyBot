@@ -1,6 +1,17 @@
 import type { Messages } from "../zh-TW";
 
 export const ui: Messages["ui"] = {
+  pack: {
+    copy: "Duplicate Bot",
+    copied: "Copied as {name}",
+    export: "Export Bot…",
+    exported: "Saved as {file}",
+    import: "Import Bot…",
+    importPhone: "Import a Bot file",
+    imported:
+      "Imported {name}; permissions are set to Follow rules, please check its settings",
+    notBotFile: "That is not a Bot file",
+  },
   toast: {
     saved: "Saved",
     savedWhat: "Saved: {what}",

@@ -353,3 +353,57 @@ async fn layered_faces_are_validated_and_kept() {
         assert_eq!(r.status, StatusCode::BAD_REQUEST);
     }
 }
+
+#[tokio::test]
+async fn a_bot_can_be_copied_exported_and_imported() {
+    let mut c = login("bot_pack").await;
+    let id = bot(&mut c, "小研").await;
+    let p = send(
+        &mut c,
+        Method::PUT,
+        &format!("/api/settings/bot.permission_mode?bot={id}"),
+        Some(json!({"value": "allow_all"})),
+    )
+    .await;
+    assert_eq!(p.status, StatusCode::OK);
+    let r = send(&mut c, Method::POST, &format!("/api/bots/{id}/copy"), None).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json["name"], "小研（副本）");
+    let copy = r.json["id"].as_i64().unwrap();
+    let m = c
+        .get(&format!("/api/settings/bot.permission_mode?bot={copy}"))
+        .await;
+    assert_eq!(m.json["value"], "allow_all");
+    let file = c.get(&format!("/api/bots/{id}/export")).await;
+    assert_eq!(file.status, StatusCode::OK);
+    assert_eq!(file.json["anybot"], 1);
+    let text = file.json.to_string();
+    assert!(!text.contains("key_secret"));
+    let r = send(
+        &mut c,
+        Method::POST,
+        "/api/bots/import",
+        Some(file.json.clone()),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json["name"], "小研 2");
+    let new = r.json["id"].as_i64().unwrap();
+    let m = c
+        .get(&format!("/api/settings/bot.permission_mode?bot={new}"))
+        .await;
+    assert_eq!(m.json["value"], "rules");
+    // a file out of range or of another kind is refused
+    let mut bad = file.json.clone();
+    bad["settings"]["bot.max_steps"] = json!(0);
+    let r = send(&mut c, Method::POST, "/api/bots/import", Some(bad)).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = send(
+        &mut c,
+        Method::POST,
+        "/api/bots/import",
+        Some(json!({"hello": 1})),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}

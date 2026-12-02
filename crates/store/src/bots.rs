@@ -114,6 +114,11 @@ fn check_group(conn: &Connection, group_id: Option<i64>) -> Result<()> {
     found.ok_or(Error::NoSuchGroup(g))
 }
 
+/// Every way in (API, tools, import) goes through here: out-of-range text is refused.
+fn check_text(b: &NewBot) -> Result<()> {
+    anybot_core::check_bot_text(&b.name, &b.description, &b.instructions).map_err(Error::BadBotText)
+}
+
 fn name_taken(conn: &Connection, name: &str, except: i64) -> Result<bool> {
     Ok(conn
         .query_row(
@@ -164,6 +169,7 @@ impl Db {
     /// Add a Bot.
     pub async fn create_bot(&self, b: NewBot) -> Result<Bot> {
         let notify = self.inner.notify.clone();
+        check_text(&b)?;
         self.write(move |conn| {
             if name_taken(conn, &b.name, 0)? {
                 return Err(Error::BotNameTaken(b.name));
@@ -199,6 +205,7 @@ impl Db {
     /// Replace the editable fields of a Bot. `None` if there is no such Bot.
     pub async fn update_bot(&self, id: i64, b: NewBot) -> Result<Option<Bot>> {
         let notify = self.inner.notify.clone();
+        check_text(&b)?;
         self.write(move |conn| {
             let Some(old) = load(conn, id)? else {
                 return Ok(None);

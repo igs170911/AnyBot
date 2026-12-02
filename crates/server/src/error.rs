@@ -166,6 +166,8 @@ impl ApiError {
                 "provider_in_use",
                 vec![("bots", bots.join("、"))],
             ),
+            E::BadPack(code) => (StatusCode::BAD_REQUEST, code, vec![]),
+            E::BadBotText(code) => (StatusCode::BAD_REQUEST, code, vec![]),
             E::BadTitle => (StatusCode::BAD_REQUEST, "bad_title", vec![]),
             E::BadGroupName => (StatusCode::BAD_REQUEST, "bad_group_name", vec![]),
             E::GroupNameTaken => (StatusCode::CONFLICT, "group_name_taken", vec![]),

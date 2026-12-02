@@ -13,6 +13,7 @@ import type { Bot, Group } from "../../lib/api";
 import { useInstall } from "../../lib/install";
 import { go } from "../../lib/router";
 import { useTaskCounts } from "../../lib/useTaskCounts";
+import { botPack } from "../../ui/useBotPack";
 import { InstallCard } from "../pwa/InstallCard";
 import { InstallDialog } from "../pwa/InstallDialog";
 import { BotFilter } from "./BotFilter";
@@ -67,6 +68,7 @@ function AddMenu({
   const t = useT();
   const pop = usePopover();
   const [making, setMaking] = useState<NewKind | null>(null);
+  const pack = botPack(changed);
   return (
     <div ref={pop.ref} className="add-menu">
       <button
@@ -107,6 +109,16 @@ function AddMenu({
             }}
           >
             {t("shell.addSection")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              pop.setOpen(false);
+              void pack.importFile();
+            }}
+          >
+            {t("ui.pack.import")}
           </button>
         </div>
       ) : null}

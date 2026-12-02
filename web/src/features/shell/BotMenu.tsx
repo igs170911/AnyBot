@@ -2,6 +2,7 @@ import { type Ref, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
 import { go } from "../../lib/router";
+import { botPack } from "../../ui/useBotPack";
 
 export type NewGroup = (then: (g: Group) => void) => void;
 
@@ -23,6 +24,7 @@ export function BotMenu({
 }) {
   const t = useT();
   const [moving, setMoving] = useState(false);
+  const pack = botPack(changed);
   const patch = (p: Parameters<typeof api.updateBot>[1]) => {
     close();
     api
@@ -102,6 +104,30 @@ export function BotMenu({
             {t("shell.menu.newSection")}
           </button>
         </div>
+      ) : null}
+      {bot.kind === "bot" ? (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              void pack.copy(bot);
+            }}
+          >
+            {t("ui.pack.copy")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              void pack.exportFile(bot);
+            }}
+          >
+            {t("ui.pack.export")}
+          </button>
+        </>
       ) : null}
       <button
         type="button"

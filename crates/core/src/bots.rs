@@ -3,6 +3,32 @@
 use crate::catalog::Lang;
 use crate::face::Face;
 
+/// Longest Bot name, in characters (FR-bot-14).
+pub const NAME_MAX: usize = 40;
+/// Longest one-line description.
+pub const DESCRIPTION_MAX: usize = 200;
+/// Longest instructions text.
+pub const INSTRUCTIONS_MAX: usize = 20_000;
+
+/// Check the text fields of a Bot; the error is the `err.<code>` to show.
+pub fn check_bot_text(
+    name: &str,
+    description: &str,
+    instructions: &str,
+) -> Result<(), &'static str> {
+    let n = name.trim().chars().count();
+    if n == 0 || n > NAME_MAX {
+        return Err("bot_name_length");
+    }
+    if description.chars().count() > DESCRIPTION_MAX {
+        return Err("desc_long");
+    }
+    if instructions.chars().count() > INSTRUCTIONS_MAX {
+        return Err("instructions_long");
+    }
+    Ok(())
+}
+
 /// A starting point for a new Bot.
 #[derive(Debug, Clone, Copy)]
 pub struct BotTemplate {

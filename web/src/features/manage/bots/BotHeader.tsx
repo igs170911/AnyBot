@@ -1,5 +1,7 @@
 import {
   ArrowLeft,
+  Copy,
+  Download,
   Ellipsis,
   Pin,
   PinOff,
@@ -32,12 +34,16 @@ export function BotHeader({
   rename,
   editFace,
   togglePin,
+  copy,
+  exportFile,
   remove,
 }: {
   bot: BotDetail;
   rename: (name: string) => void;
   editFace: () => void;
   togglePin: () => void;
+  copy: () => void;
+  exportFile: () => void;
   remove: () => void;
 }) {
   useT();
@@ -58,7 +64,7 @@ export function BotHeader({
           className="name-input"
           aria-label={t("bots.name")}
           value={name}
-          maxLength={60}
+          maxLength={40}
           onChange={(e) => setName(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -91,6 +97,32 @@ export function BotHeader({
               {bot.pinned ? <PinOff size={15} /> : <Pin size={15} />}
               {bot.pinned ? t("bots.unpin") : t("bots.pin")}
             </button>
+            {bot.kind === "bot" ? (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    copy();
+                  }}
+                >
+                  <Copy size={15} />
+                  {t("ui.pack.copy")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    exportFile();
+                  }}
+                >
+                  <Download size={15} />
+                  {t("ui.pack.export")}
+                </button>
+              </>
+            ) : null}
             <button
               type="button"
               role="menuitem"

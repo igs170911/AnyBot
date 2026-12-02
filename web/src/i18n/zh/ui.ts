@@ -1,4 +1,14 @@
 export const ui = {
+  pack: {
+    copy: "複製 Bot",
+    copied: "已複製成 {name}",
+    export: "匯出 Bot…",
+    exported: "已存成 {file}",
+    import: "匯入 Bot…",
+    importPhone: "匯入 Bot 檔案",
+    imported: "已匯入 {name}，權限先設成照規則，請檢查一下設定",
+    notBotFile: "這不是 Bot 檔",
+  },
   toast: {
     saved: "已儲存",
     savedWhat: "已儲存：{what}",

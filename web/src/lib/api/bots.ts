@@ -76,6 +76,11 @@ export const botsApi = {
     request<BotDetail>("POST", "/bots", { kind: "group", name, members }),
   setGroupMembers: (id: number, members: number[]) =>
     request<{ members: number[] }>("PUT", `/bots/${id}/members`, { members }),
+  copyBot: (id: number) => request<BotDetail>("POST", `/bots/${id}/copy`),
+  /** The content of the .anybot file; secrets, chats and memory are not in it. */
+  exportBot: (id: number) => request<unknown>("GET", `/bots/${id}/export`),
+  importBot: (pack: unknown) =>
+    request<BotDetail>("POST", "/bots/import", pack),
   restoreBot: (id: number) => request<BotDetail>("POST", `/bots/${id}/restore`),
   setBotModels: (id: number, models: BotModels) =>
     request<BotModels>("PUT", `/bots/${id}/models`, models),

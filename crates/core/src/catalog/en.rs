@@ -37,6 +37,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_device", "Device not found"),
     ("err.queued_gone", "That queued message is gone"),
     ("err.name_length", "The name must be 1 to 60 characters"),
+    ("bot.copy_suffix", " (copy)"),
+    (
+        "err.pack_version",
+        "This is not an AnyBot Bot file, or its version is unknown",
+    ),
+    ("err.pack_broken", "The Bot file is incomplete or damaged"),
+    (
+        "err.bot_name_length",
+        "A Bot name must be 1 to 40 characters",
+    ),
     ("err.bad_protocol", "Unknown protocol"),
     (
         "err.agent_no_key",

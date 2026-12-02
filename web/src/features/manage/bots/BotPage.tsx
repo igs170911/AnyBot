@@ -7,6 +7,7 @@ import { Button } from "../../../ui/Button";
 import { useBotSettings } from "../../../ui/botSettings";
 import { ModelCard } from "../../../ui/ModelCard";
 import { saving } from "../../../ui/toastStore";
+import { botPack } from "../../../ui/useBotPack";
 import { RulesPanel } from "../gate/RulesPanel";
 import { AdvancedCard } from "./AdvancedCard";
 import { BackLink, BotHeader, DefaultHeader } from "./BotHeader";
@@ -107,6 +108,7 @@ export function BotPage({ who }: { who: string }) {
   const [error, setError] = useState("");
   const [face, setFace] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const pack = botPack(() => {});
 
   useEffect(() => {
     if (isDefault) return;
@@ -139,6 +141,8 @@ export function BotPage({ who }: { who: string }) {
           rename={(name) => void save({ name })}
           editFace={() => setFace(true)}
           togglePin={() => void save({ pinned: !bot.pinned })}
+          copy={() => void pack.copy(bot)}
+          exportFile={() => void pack.exportFile(bot)}
           remove={() => setDeleting(true)}
         />
       )}

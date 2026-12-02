@@ -2,6 +2,7 @@
 
 mod attachments;
 mod auth;
+mod bot_pack;
 mod bots;
 mod db;
 mod error;
@@ -24,6 +25,7 @@ mod test_support;
 
 pub use attachments::{Attachment, image_mime};
 pub use auth::Device;
+pub use bot_pack::PackUse;
 pub use bots::{Bot, BotModel, NewBot};
 pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
