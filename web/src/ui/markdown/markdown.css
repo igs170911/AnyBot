@@ -199,16 +199,9 @@
 .md .md-table {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
+  background: var(--card);
   overflow: hidden;
-}
-
-.md-table-copy {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  z-index: 1;
-  background: var(--raise);
 }
 
 .md-table-scroll {
@@ -246,10 +239,6 @@
 .md th {
   background: var(--raise);
   font-weight: 700;
-}
-
-.md th:last-child {
-  padding-right: 76px;
 }
 
 .md [data-num="1"] {

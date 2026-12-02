@@ -2,13 +2,15 @@ import type { ComponentProps, ReactNode } from "react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkAlert from "remark-github-blockquote-alert";
 import type { PluggableList } from "unified";
 import { CodeBlock } from "./CodeBlock";
 import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
 import { Mermaid } from "./Mermaid";
-import { Table } from "./Table";
+import { Table, Th } from "./Table";
 import "./markdown.css";
+import "./rich.css";
 
 type Components = NonNullable<
   ComponentProps<typeof ReactMarkdown>["components"]
@@ -41,6 +43,7 @@ function makeComponents(live: boolean, total: number): Components {
   return {
     a: ({ href, children }) => <SafeLink href={href}>{children}</SafeLink>,
     table: ({ children }) => <Table>{children}</Table>,
+    th: ({ children }) => <Th>{children}</Th>,
     img: ({ src, alt }) => (
       <Image src={typeof src === "string" ? src : undefined} alt={alt} />
     ),
@@ -116,7 +119,7 @@ export const Markdown = memo(function Markdown(props: {
     <div className="md" ref={root}>
       <GalleryContext.Provider value={open}>
         <ReactMarkdown
-          remarkPlugins={[remarkGfm, ...(math?.remark ?? [])]}
+          remarkPlugins={[remarkGfm, remarkAlert, ...(math?.remark ?? [])]}
           rehypePlugins={math?.rehype}
           components={makeComponents(live, text.trimEnd().length)}
         >

@@ -1,46 +1,143 @@
+import { ArrowDown, ArrowUp, Download, Table2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useLayoutEffect, useRef } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { CopyButton } from "./CopyButton";
+import { compareCells, isNumeric, toCsv, toTsv } from "./tableData";
 
-const NUMBER = /^[-+−]?[$¥€]?\d[\d,]*(\.\d+)?%?$/;
+type Sort = { col: number; dir: "asc" | "desc" } | null;
 
-function rowsOf(table: HTMLTableElement): HTMLTableRowElement[] {
-  return Array.from(table.rows);
+const SortContext = createContext<{
+  sort: Sort;
+  press: (col: number) => void;
+}>({ sort: null, press: () => {} });
+
+const cellText = (c: HTMLTableCellElement) => c.textContent ?? "";
+
+/** A header cell that sorts its column when pressed. */
+export function Th({ children }: { children?: ReactNode }) {
+  const { sort, press } = useContext(SortContext);
+  const ref = useRef<HTMLTableCellElement>(null);
+  const col = () => ref.current?.cellIndex ?? 0;
+  const mine = sort !== null && sort.col === ref.current?.cellIndex;
+  return (
+    <th
+      ref={ref}
+      aria-sort={
+        mine ? (sort?.dir === "asc" ? "ascending" : "descending") : undefined
+      }
+    >
+      <button type="button" className="md-sort" onClick={() => press(col())}>
+        {children}
+        <span className={mine ? "md-arrow on" : "md-arrow"}>
+          {mine && sort?.dir === "desc" ? (
+            <ArrowDown size={12} />
+          ) : (
+            <ArrowUp size={12} />
+          )}
+        </span>
+      </button>
+    </th>
+  );
 }
 
-/** A table in a box that scrolls sideways; number columns sit on the right. */
+/** A table as a card: title row, sticky header, sortable columns, copy, CSV. */
 export function Table({ children }: { children?: ReactNode }) {
   const ref = useRef<HTMLTableElement>(null);
+  const [sort, setSort] = useState<Sort>(null);
+  const [rowCount, setRowCount] = useState(0);
   useLayoutEffect(() => {
     const table = ref.current;
     if (!table) return;
-    const rows = rowsOf(table);
+    const rows = Array.from(table.rows);
     const body = rows.filter((r) => r.parentElement?.tagName !== "THEAD");
+    for (const [i, r] of body.entries()) if (!r.dataset.i) r.dataset.i = `${i}`;
+    setRowCount(body.length);
     const cols = Math.max(0, ...rows.map((r) => r.cells.length));
     for (let c = 0; c < cols; c++) {
       const cells = body.map((r) => r.cells[c]).filter((x) => x !== undefined);
-      const numeric =
-        cells.length > 0 &&
-        cells.every((x) => NUMBER.test((x.textContent ?? "").trim()));
+      const numeric = isNumeric(cells.map(cellText));
       for (const r of rows) {
         const cell = r.cells[c];
         if (cell) cell.dataset.num = numeric ? "1" : "";
       }
     }
   });
-  const tsv = () =>
-    rowsOf(ref.current as HTMLTableElement)
-      .map((r) =>
-        Array.from(r.cells)
-          .map((c) => (c.textContent ?? "").replace(/[\t\r\n]+/g, " ").trim())
-          .join("\t"),
-      )
-      .join("\n");
+  const grid = useCallback(
+    () =>
+      Array.from(ref.current?.rows ?? []).map((r) =>
+        Array.from(r.cells).map(cellText),
+      ),
+    [],
+  );
+  // View only: the rows move, the message text never changes.
+  const apply = (next: Sort) => {
+    const tbody = ref.current?.tBodies[0];
+    if (!tbody) return;
+    const rows = Array.from(tbody.rows);
+    const at = (r: HTMLTableRowElement) => Number(r.dataset.i ?? 0);
+    if (next === null) rows.sort((a, b) => at(a) - at(b));
+    else {
+      const numeric = isNumeric(
+        rows.map((r) => cellText(r.cells[next.col] as HTMLTableCellElement)),
+      );
+      const sign = next.dir === "asc" ? 1 : -1;
+      rows.sort(
+        (a, b) =>
+          sign *
+            compareCells(
+              cellText(a.cells[next.col] as HTMLTableCellElement),
+              cellText(b.cells[next.col] as HTMLTableCellElement),
+              numeric,
+            ) || at(a) - at(b),
+      );
+    }
+    for (const r of rows) tbody.appendChild(r);
+    setSort(next);
+  };
+  const press = (col: number) => {
+    if (sort?.col !== col) apply({ col, dir: "asc" });
+    else if (sort.dir === "asc") apply({ col, dir: "desc" });
+    else apply(null);
+  };
+  const download = () => {
+    const url = URL.createObjectURL(
+      new Blob([toCsv(grid())], { type: "text/csv;charset=utf-8" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "table.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="md-table">
-      <CopyButton getText={tsv} className="md-table-copy" />
+      <div className="md-table-bar">
+        <span className="md-table-title">
+          <Table2 size={14} />
+          表格
+        </span>
+        <span className="md-table-tools">
+          <CopyButton getText={() => toTsv(grid())} className="md-table-copy" />
+          <button type="button" className="md-copy md-csv" onClick={download}>
+            <Download size={13} />
+            <span>CSV</span>
+          </button>
+        </span>
+      </div>
       <div className="md-table-scroll">
-        <table ref={ref}>{children}</table>
+        <SortContext.Provider value={{ sort, press }}>
+          <table ref={ref}>{children}</table>
+        </SortContext.Provider>
+      </div>
+      <div className="md-table-foot">
+        {rowCount} 列<span aria-hidden="true"> · </span>點欄位標題排序
       </div>
     </div>
   );
