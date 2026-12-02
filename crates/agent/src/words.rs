@@ -40,8 +40,17 @@ pub fn environment(date: &str) -> String {
 
 pub const SUMMARY_USER: &str = "使用者";
 pub const SUMMARY_SYSTEM: &str = "【摘要】把下面的對話整理成摘要，用繁體中文，最長 1500 token，只用這個固定格式：\n\
-目標：\n已經做完的：\n做了哪些決定：\n動過哪些檔案：\n還沒做完的：\n\
-對話開頭如果已經有一份摘要，把它合併進來。不要加其他說明。";
+目標：\n已經做完的：\n做了哪些決定：\n動過哪些檔案：\n\
+卡住過的錯誤和怎麼解的：\n現在正在做什麼：\n下一步（附上使用者說過的原話）：\n還沒做完的：\n\
+對話開頭如果已經有一份較早的摘要，它是權威：裡面的內容都要保留、合併進來，除非後面的對話明確推翻。\
+每一項都要寫，沒有就寫「沒有」。不要加其他說明。";
+/// Asked again when a summary came back too short.
+pub fn summary_too_short(chars: usize) -> String {
+    format!("上一份摘要太短（{chars} 字），漏了東西。請照固定格式，每一項都寫完整。")
+}
+/// Said after a summary: the details are still in the activity log.
+pub const SUMMARY_SEARCH: &str =
+    "（更早的細節、原話和工具結果都還在活動紀錄裡，需要時用 activity_search 查。）";
 
 pub const STUCK_ASK: &str = "你卡住了（一直重複同樣的動作或錯誤）。現在不要再呼叫工具，整理一下，\
 只回一個 JSON 物件，不要其他文字：\

@@ -159,7 +159,7 @@ fn build(
     let summary = steps::Summary::latest(events);
     let collapse = steps::collapse_before(events);
     if let Some(s) = &summary {
-        out.push(s.message());
+        out.push(s.message(replay.search));
     }
     let mut calls = steps::Calls::default();
     for e in events {

@@ -31,7 +31,7 @@ fn talkative(n: usize, text_chars: usize, summary_delay: Duration) -> impl Fn(&R
     let steps = std::sync::atomic::AtomicUsize::new(0);
     move |r| {
         if is_aside(r) {
-            return Reply::text("目標：測試\n已經做完的：很多").after(summary_delay);
+            return Reply::summary("目標：測試\n已經做完的：很多").after(summary_delay);
         }
         let k = steps.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if k >= n {
@@ -154,7 +154,7 @@ async fn when_even_a_summary_does_not_fit_the_turn_ends_with_the_reason() {
 fn until_summary(n: usize) -> impl Fn(&Request) -> Reply {
     move |r| {
         if is_aside(r) {
-            return Reply::text("目標：測試");
+            return Reply::summary("目標：測試");
         }
         let k = results_in(r);
         if k < n {
@@ -196,7 +196,7 @@ async fn too_long_from_the_provider_collapses_then_summarises_then_asks_again() 
 async fn when_nothing_helps_the_turn_stops_with_a_reason() {
     let rule = |r: &Request| {
         if is_aside(r) {
-            Reply::text("目標：測試")
+            Reply::summary("目標：測試")
         } else if results_in(r) < 9 {
             Reply::calls(&[("c", "look", json!({ "n": results_in(r) }))])
         } else {
@@ -218,7 +218,7 @@ async fn when_nothing_helps_the_turn_stops_with_a_reason() {
 async fn manual_summary_and_the_length_bar() {
     let rule = |r: &Request| {
         if is_aside(r) {
-            Reply::text("目標：手動整理")
+            Reply::summary("目標：手動整理")
         } else {
             Reply::text("好的")
         }

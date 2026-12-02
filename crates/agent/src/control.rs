@@ -197,7 +197,10 @@ impl Agent {
             Some(b) if b.kind != "group" => b.instructions,
             _ => String::new(),
         };
-        let replay = Replay { model, env: None };
+        let replay = Replay {
+            model,
+            ..Replay::default()
+        };
         Ok(build_messages_with(
             &instructions,
             events,

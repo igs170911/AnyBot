@@ -14,6 +14,9 @@ pub struct Replay<'a> {
     pub model: Option<&'a str>,
     /// The environment block, placed after the Bot's own instructions.
     pub env: Option<&'a str>,
+    /// The model can look up the activity log (`activity_search`): a
+    /// summary says the details are still there.
+    pub search: bool,
 }
 
 /// Results longer than this are collapsed once they are old.
@@ -63,8 +66,12 @@ impl Summary {
     }
 
     /// The message that stands in for the summarised part.
-    pub fn message(&self) -> Message {
+    pub fn message(&self, search: bool) -> Message {
         let mut t = format!("【較早的對話已整理成摘要】\n{}", self.text);
+        if search {
+            t.push('\n');
+            t.push_str(crate::words::SUMMARY_SEARCH);
+        }
         if !self.recent.is_empty() {
             t.push_str("\n\n【使用者最近說的話（原文）】\n");
             t.push_str(&self.recent.join("\n"));

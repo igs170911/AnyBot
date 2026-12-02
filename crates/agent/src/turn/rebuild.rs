@@ -45,6 +45,7 @@ impl Turn<'_> {
         let replay = Replay {
             model: model.as_deref(),
             env: Some(&env),
+            search: self.tools.iter().any(|t| t.name() == "activity_search"),
         };
         match &self.base {
             Base::Group {
