@@ -37,7 +37,7 @@
   cursor: default;
 }
 
-.pill {
+.st-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -47,34 +47,34 @@
   white-space: nowrap;
 }
 
-.pill i {
+.st-pill i {
   width: 7px;
   height: 7px;
   border-radius: var(--rpill);
   background: currentColor;
 }
 
-.pill-ok {
+.st-pill-ok {
   background: var(--st-ok-bg);
   color: var(--st-ok);
 }
 
-.pill-wait {
+.st-pill-wait {
   background: var(--st-wait-bg);
   color: var(--st-wait);
 }
 
-.pill-error {
+.st-pill-error {
   background: var(--st-error-bg);
   color: var(--st-error);
 }
 
-.pill-untested {
+.st-pill-untested {
   background: var(--st-untested-bg);
   color: var(--st-untested);
 }
 
-.pill-running {
+.st-pill-running {
   background: var(--st-running-bg);
   color: var(--st-running);
 }
@@ -268,7 +268,7 @@
   background: var(--bd);
 }
 
-.pill {
+.st-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -280,7 +280,7 @@
   white-space: nowrap;
 }
 
-.pill::before {
+.st-pill::before {
   content: "";
   width: 7px;
   height: 7px;
@@ -288,30 +288,30 @@
   background: var(--sub);
 }
 
-.pill.ok {
+.st-pill.ok {
   background: color-mix(in srgb, var(--ok) 11%, var(--card));
   color: var(--ok);
 }
 
-.pill.ok::before {
+.st-pill.ok::before {
   background: var(--ok);
 }
 
-.pill.bad {
+.st-pill.bad {
   background: color-mix(in srgb, var(--bad) 10%, var(--card));
   color: var(--bad);
 }
 
-.pill.bad::before {
+.st-pill.bad::before {
   background: var(--bad);
 }
 
-.pill.amber {
+.st-pill.amber {
   background: var(--amberbg);
   color: var(--amber);
 }
 
-.pill.amber::before {
+.st-pill.amber::before {
   background: var(--amber);
 }
 
@@ -371,7 +371,7 @@
   grid-row: 1;
 }
 
-.agent-pick .pill {
+.agent-pick .st-pill {
   grid-column: 2;
   grid-row: 1;
   justify-self: end;

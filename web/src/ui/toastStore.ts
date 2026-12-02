@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ApiError } from "../lib/api";
 
 /** One toast: 「已儲存」 for a success, or the reason a save failed with a retry. */
 export type ToastItem = {
@@ -40,6 +41,8 @@ function show(t: Omit<ToastItem, "id">, ms: number) {
 
 /** The words of a failure, for 「沒存上：原因」. */
 export function reasonOf(err: unknown): string {
+  if (err instanceof ApiError) return err.message || "主機沒接受";
+  if (err instanceof TypeError) return "連不到主機";
   if (err instanceof Error && err.message) return err.message;
   return typeof err === "string" && err ? err : "連不到主機";
 }

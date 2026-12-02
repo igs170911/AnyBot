@@ -1,6 +1,8 @@
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
-import { ApiError, api, type Provider } from "../../../lib/api";
+import { api, type Provider } from "../../../lib/api";
+import { Button } from "../../../ui/Button";
+import { saving } from "../../../ui/toastStore";
 
 /** The key of a saved service: shown as set or not, never its value. */
 export function KeyRow({
@@ -12,23 +14,20 @@ export function KeyRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [key, setKey] = useState("");
-  const [note, setNote] = useState("");
 
   async function save(change: { key?: string; clear_key?: boolean }) {
-    setNote("");
-    try {
-      await api.updateProvider(p.id, {
+    const saved = await saving(() =>
+      api.updateProvider(p.id, {
         name: p.name,
         protocol: p.protocol,
         base_url: p.base_url,
         ...change,
-      });
-      setKey("");
-      setEditing(false);
-      await onChanged();
-    } catch (e) {
-      setNote(e instanceof ApiError ? e.message : "存不進去");
-    }
+      }),
+    );
+    if (saved === undefined) return;
+    setKey("");
+    setEditing(false);
+    await onChanged();
   }
 
   if (p.has_key && !editing) {
@@ -37,17 +36,8 @@ export function KeyRow({
         <KeyRound size={15} />
         <span>金鑰</span>
         <b>已設定 ••••</b>
-        <button type="button" className="btn" onClick={() => setEditing(true)}>
-          換一把
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => save({ clear_key: true })}
-        >
-          清除金鑰
-        </button>
-        {note && <span className="msg bad">{note}</span>}
+        <Button onClick={() => setEditing(true)}>換一把</Button>
+        <Button onClick={() => save({ clear_key: true })}>清除金鑰</Button>
       </div>
     );
   }
@@ -64,20 +54,14 @@ export function KeyRow({
           onChange={(e) => setKey(e.target.value)}
         />
       </label>
-      <button
-        type="button"
-        className="btn primary"
+      <Button
+        variant="primary"
         disabled={!key.trim()}
         onClick={() => save({ key })}
       >
         存金鑰
-      </button>
-      {editing && (
-        <button type="button" className="btn" onClick={() => setEditing(false)}>
-          取消
-        </button>
-      )}
-      {note && <span className="msg bad">{note}</span>}
+      </Button>
+      {editing && <Button onClick={() => setEditing(false)}>取消</Button>}
     </div>
   );
 }

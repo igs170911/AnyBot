@@ -7,6 +7,7 @@ import {
   tryAsk,
 } from "../../../lib/api";
 import { BrandLogo } from "../../../ui/BrandLogo";
+import { Button } from "../../../ui/Button";
 
 /** 試問一句: the model is the one picked in the test card (or typed when there is no list). */
 export function TryAsk({
@@ -84,15 +85,10 @@ export function TryAsk({
               if (e.key === "Enter" && can) void ask();
             }}
           />
-          <button
-            type="button"
-            className="btn primary sm"
-            disabled={!can}
-            onClick={ask}
-          >
+          <Button variant="primary" size="sm" disabled={!can} onClick={ask}>
             <Send size={14} />
             試問一句
-          </button>
+          </Button>
         </div>
         {(answer || running) && (
           <div className="ans">

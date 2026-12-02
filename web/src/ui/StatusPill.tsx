@@ -12,7 +12,7 @@ export function StatusPill({
   children: ReactNode;
 }) {
   return (
-    <span className={`pill pill-${status}`}>
+    <span className={`st-pill st-pill-${status}`}>
       <i />
       {children}
     </span>

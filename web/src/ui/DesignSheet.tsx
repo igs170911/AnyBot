@@ -28,7 +28,10 @@ export function DesignSheet() {
             {SPACES.map(([v, n]) => (
               <i
                 key={v}
-                style={{ width: `var(${v})`, height: `calc(var(${v}) * 2.4)` }}
+                style={{
+                  width: `calc(var(${v}) * 2)`,
+                  height: `calc(var(${v}) * 2.4)`,
+                }}
               >
                 {n}
               </i>

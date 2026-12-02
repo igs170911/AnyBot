@@ -3,6 +3,7 @@ import { useState } from "react";
 import { BotFace, type FaceData } from "../../../avatar/BotFace";
 import { FACE_COLORS, randomFace } from "../../../avatar/faces";
 import { ACCESSORIES, SHAPES } from "../../../avatar/pix";
+import { Button } from "../../../ui/Button";
 
 const GREY = "#a8a29a";
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -121,9 +122,7 @@ export function FaceDialog({
           </div>
         </div>
         <div className="actions spread">
-          <button
-            type="button"
-            className="btn"
+          <Button
             onClick={() => {
               const next = randomFace(face);
               setFace(next);
@@ -132,18 +131,12 @@ export function FaceDialog({
           >
             <Dices size={15} />
             再捏一次
-          </button>
+          </Button>
           <span className="grow" />
-          <button type="button" className="btn" onClick={close}>
-            取消
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => save(face)}
-          >
+          <Button onClick={close}>取消</Button>
+          <Button variant="primary" onClick={() => save(face)}>
             好
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@ import {
   type Provider,
   type Usage,
 } from "../../../lib/api";
+import { Button } from "../../../ui/Button";
 import {
   agoText,
   num,
@@ -143,15 +144,10 @@ export function UsagePanel({ p }: { p: Provider }) {
         <span className="sp" />
         <span className="ago">{u?.plan && agoText(u.plan.at_ms)}</span>
         {u?.plan_supported && (
-          <button
-            type="button"
-            className="btn sm"
-            disabled={busy}
-            onClick={() => void ask(true)}
-          >
+          <Button size="sm" disabled={busy} onClick={() => void ask(true)}>
             <RefreshCw size={14} />
             重新整理
-          </button>
+          </Button>
         )}
       </div>
       {error && <p className="msg bad">{error}</p>}

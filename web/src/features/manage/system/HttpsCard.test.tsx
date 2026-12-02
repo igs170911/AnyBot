@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, type HttpsStatus } from "../../../lib/api";
+import { currentToasts, resetToasts } from "../../../ui/toastStore";
 import { HttpsCard } from "./HttpsCard";
 import { TrustPanel } from "./TrustPanel";
 
@@ -94,7 +95,8 @@ describe("HttpsCard", () => {
     vi.spyOn(api, "setHttps").mockRejectedValue(new Error("x"));
     render(<HttpsCard />);
     fireEvent.click(await screen.findByRole("switch", { name: "https" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("沒有成功");
+    await waitFor(() => expect(currentToasts()[0]?.text).toBe("沒存上：x"));
+    resetToasts();
   });
 });
 

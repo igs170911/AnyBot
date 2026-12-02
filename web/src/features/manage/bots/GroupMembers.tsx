@@ -1,7 +1,8 @@
 import { GripVertical } from "lucide-react";
 import { useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
-import { ApiError, api, type Bot } from "../../../lib/api";
+import { api, type Bot } from "../../../lib/api";
+import { saving } from "../../../ui/toastStore";
 import { moveMember, toggleMember } from "./members";
 
 /** One row per Bot: tick to make it a member, drag the ticked ones to set who speaks first. */
@@ -15,7 +16,6 @@ export function GroupMembers({
   initial: number[];
 }) {
   const [members, setMembers] = useState(initial);
-  const [error, setError] = useState("");
   const [dragging, setDragging] = useState<number | null>(null);
   const live = bots.filter((b) => b.kind === "bot");
   // Members in speaking order first, then the Bots that are not in.
@@ -27,13 +27,8 @@ export function GroupMembers({
   async function save(next: number[]) {
     const before = members;
     setMembers(next);
-    setError("");
-    try {
-      await api.setGroupMembers(chat, next);
-    } catch (e) {
-      setMembers(before);
-      setError(e instanceof ApiError ? e.message : "存不起來");
-    }
+    const saved = await saving(() => api.setGroupMembers(chat, next));
+    if (saved === undefined) setMembers(before);
   }
 
   return (
@@ -73,7 +68,6 @@ export function GroupMembers({
           );
         })}
       </ul>
-      {error && <p className="msg bad">{error}</p>}
     </section>
   );
 }

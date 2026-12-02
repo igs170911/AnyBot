@@ -6,6 +6,7 @@ import { AddServiceDialog } from "./AddServiceDialog";
 import { ServiceRow } from "./ServiceRow";
 import "./models.css";
 import "./service.css";
+import { Button } from "../../../ui/Button";
 
 export function ModelsPage() {
   const [list, setList] = useState<Provider[] | null>(null);
@@ -37,10 +38,10 @@ export function ModelsPage() {
   return (
     <>
       <div className="page-head">
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
+        <Button onClick={() => setAdding(true)}>
           <Plus size={16} />
           加服務
-        </button>
+        </Button>
       </div>
       {error && <p className="msg bad">{error}</p>}
       {list?.length === 0 && <div className="empty">還沒有服務</div>}

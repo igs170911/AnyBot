@@ -6,6 +6,7 @@ import {
   type ProviderTemplate,
   type TestResult,
 } from "../../../lib/api";
+import { Button } from "../../../ui/Button";
 import { Segmented } from "../../../ui/Segmented";
 import { AgentCards } from "./AgentCards";
 
@@ -137,15 +138,10 @@ export function AddServiceDialog({
               />
             </label>
             <div className="test-row">
-              <button
-                type="button"
-                className="btn"
-                disabled={busy || !url}
-                onClick={test}
-              >
+              <Button disabled={busy || !url} onClick={test}>
                 <RefreshCw size={15} />
                 測試連線
-              </button>
+              </Button>
               {result?.ok === true && (
                 <span className="msg ok">
                   <CircleCheck size={16} />
@@ -161,17 +157,14 @@ export function AddServiceDialog({
             </div>
             {error && <p className="msg bad">{error}</p>}
             <div className="actions">
-              <button type="button" className="btn" onClick={onClose}>
-                取消
-              </button>
-              <button
-                type="button"
-                className="btn primary"
+              <Button onClick={onClose}>取消</Button>
+              <Button
+                variant="primary"
                 disabled={busy || !name.trim() || !url.trim()}
                 onClick={add}
               >
                 加入
-              </button>
+              </Button>
             </div>
           </>
         )}

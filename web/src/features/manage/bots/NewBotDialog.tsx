@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
 import { ApiError, api, type BotTemplate } from "../../../lib/api";
+import { Button } from "../../../ui/Button";
 
 export function NewBotDialog({
   close,
@@ -64,17 +65,14 @@ export function NewBotDialog({
         </label>
         {error && <p className="msg bad">{error}</p>}
         <div className="actions">
-          <button type="button" className="btn" onClick={close}>
-            取消
-          </button>
-          <button
-            type="button"
-            className="btn primary"
+          <Button onClick={close}>取消</Button>
+          <Button
+            variant="primary"
             disabled={busy || !name.trim()}
             onClick={create}
           >
             建立
-          </button>
+          </Button>
         </div>
       </div>
     </div>
