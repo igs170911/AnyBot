@@ -147,6 +147,52 @@ impl Db {
         .await
     }
 
+    /// Seqs where messages of a thread start (a message of the person, or an
+    /// answer that is not a regeneration of an earlier one), with
+    /// `seq < before`, newest first, at most `limit`.
+    pub async fn thread_message_starts(
+        &self,
+        thread_id: i64,
+        before: u64,
+        limit: u32,
+    ) -> Result<Vec<u64>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT seq FROM events
+                 WHERE thread_id = ?1 AND seq < ?2
+                   AND (kind = 'chat.user'
+                        OR (kind = 'turn.started'
+                            AND (NOT json_valid(body)
+                                 OR json_extract(body, '$.regenerates') IS NULL)))
+                 ORDER BY seq DESC LIMIT ?3",
+            )?;
+            let rows = stmt.query_map(params![thread_id, from_seq(before), limit], |r| {
+                r.get::<_, i64>(0)
+            })?;
+            let seqs = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(seqs.into_iter().map(to_seq).collect())
+        })
+        .await
+    }
+
+    /// Events of a thread without the text deltas, `from <= seq < before`,
+    /// oldest first.
+    pub async fn thread_range(&self, thread_id: i64, from: u64, before: u64) -> Result<Vec<Event>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(&format!(
+                "SELECT {COLUMNS} FROM events
+                 WHERE thread_id = ?1 AND seq >= ?2 AND seq < ?3 AND kind != 'text.delta'
+                 ORDER BY seq"
+            ))?;
+            let rows = stmt.query_map(
+                params![thread_id, from_seq(from), from_seq(before)],
+                from_row,
+            )?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
     /// All events of a thread without the text deltas, oldest first.
     pub async fn thread_history(&self, thread_id: i64) -> Result<Vec<Event>> {
         self.thread_history_upto(thread_id, u64::MAX).await

@@ -26,6 +26,7 @@ export function useChat(botId: number, threadId?: number) {
   const [state, setState] = useState<ChatState>(emptyChat);
   const [error, setError] = useState("");
   const current = useRef<number | null>(null);
+  const loadingOlder = useRef(false);
 
   useEffect(() => {
     setThread(null);
@@ -116,10 +117,15 @@ export function useChat(botId: number, threadId?: number) {
   const resend = () => (thread ? guard(() => api.resend(thread.id)) : null);
   const loadOlder = () => {
     const before = state.nextBefore;
-    if (!thread || before === null) return;
+    if (!thread || before === null || loadingOlder.current) return;
+    loadingOlder.current = true;
     guard(async () => {
-      const page = await api.messages(thread.id, before);
-      setState((s) => prepend(s, page));
+      try {
+        const page = await api.messages(thread.id, before);
+        setState((s) => prepend(s, page));
+      } finally {
+        loadingOlder.current = false;
+      }
     });
   };
 

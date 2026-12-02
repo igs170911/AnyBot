@@ -20,10 +20,10 @@ use crate::state::AppState;
 const MAX_TEXT: usize = 20_000;
 /// Longest `client_id` accepted.
 const MAX_CLIENT_ID: usize = 100;
-/// Events per page when the client does not say.
-const DEFAULT_LIMIT: u32 = 200;
-/// Most events per page.
-const MAX_LIMIT: u32 = 1000;
+/// Messages per page when the client does not say.
+const DEFAULT_LIMIT: u32 = 50;
+/// Most messages per page.
+const MAX_LIMIT: u32 = 200;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -92,7 +92,8 @@ struct PageQuery {
     limit: Option<u32>,
 }
 
-/// A page of the thread: items oldest first, ending before `before`.
+/// A page of the thread: the newest `limit` messages (a message of the
+/// person or an answer) before `before`, oldest first.
 async fn messages(
     State(state): State<AppState>,
     Path(id): Path<i64>,
