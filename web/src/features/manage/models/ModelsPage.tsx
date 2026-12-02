@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { t, useT } from "../../../i18n";
 import { ApiError, api, type Provider } from "../../../lib/api";
 import { onServerEvent } from "../../../lib/eventStream";
 import { AddServiceDialog } from "./AddServiceDialog";
@@ -10,6 +11,7 @@ import { Button } from "../../../ui/Button";
 
 /** `#/manage/models/<id>` opens that service (the error card's 看用量 goes there). */
 export function ModelsPage({ sub }: { sub?: string }) {
+  useT();
   const [list, setList] = useState<Provider[] | null>(null);
   const [open, setOpen] = useState<number | null>(Number(sub) || null);
   const [adding, setAdding] = useState(false);
@@ -19,7 +21,7 @@ export function ModelsPage({ sub }: { sub?: string }) {
     try {
       setList(await api.providers());
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "讀不到服務清單");
+      setError(e instanceof ApiError ? e.message : t("models.loadFailed"));
     }
   }, []);
 
@@ -45,11 +47,11 @@ export function ModelsPage({ sub }: { sub?: string }) {
       <div className="page-head">
         <Button onClick={() => setAdding(true)}>
           <Plus size={16} />
-          加服務
+          {t("models.addService")}
         </Button>
       </div>
       {error && <p className="msg bad">{error}</p>}
-      {list?.length === 0 && <div className="empty">還沒有服務</div>}
+      {list?.length === 0 && <div className="empty">{t("models.empty")}</div>}
       {list && list.length > 0 && (
         <ul className="services">
           {list.map((p) => (

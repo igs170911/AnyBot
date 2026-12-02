@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, Plus, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { t, useT } from "../../../i18n";
 import {
   ApiError,
   api,
@@ -18,7 +19,9 @@ export function AddServiceDialog({
   onAdded: () => void;
 }) {
   const [templates, setTemplates] = useState<ProviderTemplate[]>([]);
-  const [chosen, setChosen] = useState("自訂");
+  useT();
+  // "" is the custom entry: the template with no address
+  const [chosen, setChosen] = useState("");
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [protocol, setProtocol] = useState("openai");
@@ -32,17 +35,17 @@ export function AddServiceDialog({
     api
       .providerTemplates()
       .then(setTemplates)
-      .catch(() => setError("讀不到範本"));
+      .catch(() => setError(t("models.add.templatesFailed")));
   }, []);
 
   function pick(label: string) {
     setChosen(label);
     setResult(null);
-    const t = templates.find((x) => x.name === label);
-    if (!t) return;
-    setName(label === "自訂" ? "" : t.name);
-    setUrl(t.base_url);
-    setProtocol(t.protocol);
+    const tpl = templates.find((x) => x.name === label);
+    if (!tpl) return;
+    setName(tpl.base_url ? tpl.name : "");
+    setUrl(tpl.base_url);
+    setProtocol(tpl.protocol);
   }
 
   async function test() {
@@ -51,7 +54,7 @@ export function AddServiceDialog({
     try {
       setResult(await api.testAddress(url, protocol, key));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "測試失敗");
+      setError(e instanceof ApiError ? e.message : t("models.testFailed"));
     } finally {
       setBusy(false);
     }
@@ -65,7 +68,7 @@ export function AddServiceDialog({
       await api.testProvider(p.id);
       onAdded();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "加不進去");
+      setError(e instanceof ApiError ? e.message : t("models.agent.addFailed"));
       setBusy(false);
     }
   }
@@ -75,26 +78,26 @@ export function AddServiceDialog({
       <div
         className={way === "agent" ? "dialog wide" : "dialog"}
         role="dialog"
-        aria-label="加服務"
+        aria-label={t("models.addService")}
       >
         <h2>
           <Plus size={18} />
-          加服務
+          {t("models.addService")}
           <button
             type="button"
             className="icon-btn dialog-x"
-            aria-label="關閉"
+            aria-label={t("common.close")}
             onClick={onAdded}
           >
             <X size={18} />
           </button>
         </h2>
         <Segmented
-          label="加入方式"
+          label={t("models.add.way")}
           value={way}
           options={[
             { value: "api", label: "API" },
-            { value: "agent", label: "外接 Agent" },
+            { value: "agent", label: t("models.agent.title") },
           ]}
           onChange={setWay}
         />
@@ -103,21 +106,24 @@ export function AddServiceDialog({
         ) : (
           <>
             <Segmented
-              label="範本"
-              value={chosen}
-              options={templates.map((t) => ({ value: t.name, label: t.name }))}
+              label={t("models.add.template")}
+              value={chosen || (templates.find((x) => !x.base_url)?.name ?? "")}
+              options={templates.map((x) => ({
+                value: x.name,
+                label: x.base_url ? x.name : t("models.add.custom"),
+              }))}
               onChange={pick}
             />
             <label className="field">
-              <span>名稱</span>
+              <span>{t("models.add.name")}</span>
               <input value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label className="field">
-              <span>網址</span>
+              <span>{t("models.add.url")}</span>
               <input
                 className="mono"
                 value={url}
-                placeholder="http://主機:11434/v1"
+                placeholder={t("models.add.urlHint")}
                 onChange={(e) => {
                   setUrl(e.target.value);
                   setResult(null);
@@ -125,12 +131,12 @@ export function AddServiceDialog({
               />
             </label>
             <label className="field">
-              <span>金鑰</span>
+              <span>{t("models.key.label")}</span>
               <input
                 type="password"
                 autoComplete="off"
                 value={key}
-                placeholder="不需要金鑰就留空"
+                placeholder={t("models.add.keyHint")}
                 onChange={(e) => {
                   setKey(e.target.value);
                   setResult(null);
@@ -140,12 +146,12 @@ export function AddServiceDialog({
             <div className="test-row">
               <Button disabled={busy || !url} onClick={test}>
                 <RefreshCw size={15} />
-                測試連線
+                {t("models.add.testConn")}
               </Button>
               {result?.ok === true && (
                 <span className="msg ok">
                   <CircleCheck size={16} />
-                  連上了，找到 {result.models.length} 個模型
+                  {t("models.add.connected", { n: result.models.length })}
                 </span>
               )}
               {result?.ok === false && (
@@ -157,13 +163,13 @@ export function AddServiceDialog({
             </div>
             {error && <p className="msg bad">{error}</p>}
             <div className="actions">
-              <Button onClick={onClose}>取消</Button>
+              <Button onClick={onClose}>{t("common.cancel")}</Button>
               <Button
                 variant="primary"
                 disabled={busy || !name.trim() || !url.trim()}
                 onClick={add}
               >
-                加入
+                {t("models.add.submit")}
               </Button>
             </div>
           </>

@@ -1,4 +1,5 @@
 import { Check, CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
+import { t, useT } from "../../../i18n";
 import type { Provider } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
 import { statusOf } from "./status";
@@ -21,20 +22,21 @@ export function TestCard({
   onPick: (m: string) => void;
   onRetest: () => void;
 }) {
+  useT();
   const st = statusOf(p);
   const tested =
     p.mode === "agent" ? p.test_state !== null : p.last_test_ok !== null;
   const ok = st.tone === "ok";
   const why = note || (!ok && tested ? p.test_message : "");
   return (
-    <section className="sec" aria-label="測試">
+    <section className="sec" aria-label={t("models.test.title")}>
       <div className="sec-h">
-        <h3>測試</h3>
+        <h3>{t("models.test.title")}</h3>
         <span className="sp" />
-        {fresh && <span className="ago">剛剛測試過</span>}
+        {fresh && <span className="ago">{t("models.test.justNow")}</span>}
         <Button size="sm" disabled={busy} onClick={onRetest}>
           <RefreshCw size={14} />
-          重新測試
+          {t("models.test.retest")}
         </Button>
       </div>
       <div className="sbox">
@@ -46,22 +48,25 @@ export function TestCard({
             <div>
               <b>
                 {st.text}
-                {ok && p.mode === "agent" && " · C 級"}
+                {ok && p.mode === "agent" && t("models.test.cLevel")}
               </b>
               <div className={ok ? "ds" : "ds test-why"}>
                 {ok
-                  ? `${p.name} 有回話，找到 ${p.model_count} 個模型。${p.mode === "agent" ? "對話只聊天，不會動到你的檔案。" : ""}`
+                  ? t("models.test.replied", {
+                      name: p.name,
+                      n: p.model_count,
+                    }) + (p.mode === "agent" ? t("models.test.chatOnly") : "")
                   : why}
               </div>
             </div>
           </div>
         ) : (
-          <div className="ds">還沒測試，按「重新測試」。</div>
+          <div className="ds">{t("models.test.untested")}</div>
         )}
         {p.models.length > 0 && (
           <>
             <div className="chips-h">
-              可用的模型 <span>點一個，下面試問會用它</span>
+              {t("models.test.models")} <span>{t("models.test.pickHint")}</span>
             </div>
             <div className="chips">
               {p.models.map((m) => (
@@ -74,7 +79,9 @@ export function TestCard({
                 >
                   {m === model && <Check size={13} />}
                   {m}
-                  {m === model && <small className="cur">目前</small>}
+                  {m === model && (
+                    <small className="cur">{t("models.test.current")}</small>
+                  )}
                 </button>
               ))}
             </div>

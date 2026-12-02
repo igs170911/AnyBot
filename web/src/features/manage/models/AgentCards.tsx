@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t, useT } from "../../../i18n";
 import {
   type AgentTemplate,
   type AgentTest,
@@ -16,6 +17,7 @@ export function AgentCards({
   onClose: () => void;
   onFinish: () => void;
 }) {
+  useT();
   const [added, setAdded] = useState(false);
   const [agents, setAgents] = useState<AgentTemplate[]>([]);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -28,7 +30,7 @@ export function AgentCards({
     api
       .agentTemplates()
       .then(setAgents)
-      .catch(() => setError("讀不到外接 Agent 清單"));
+      .catch(() => setError(t("models.agent.loadFailed")));
   }, []);
 
   const current = agents.find((a) => a.kind === chosen);
@@ -52,15 +54,15 @@ export function AgentCards({
       setResults((all) => ({ ...all, [a.kind]: r }));
       setAdded(true);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "加不進去");
+      setError(e instanceof ApiError ? e.message : t("models.agent.addFailed"));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="agents" aria-label="外接 Agent">
-      <p className="meta">用你在這台主機上已經登入的訂閱聊天，只聊天。</p>
+    <section className="agents" aria-label={t("models.agent.title")}>
+      <p className="meta">{t("models.agent.intro")}</p>
       <AgentCardGrid
         agents={agents}
         chosen={chosen}
@@ -72,9 +74,9 @@ export function AgentCards({
       {current && (
         <div className="agent-form">
           <details key={chosen}>
-            <summary>進階</summary>
+            <summary>{t("models.agent.advanced")}</summary>
             <label className="field">
-              <span>啟動指令</span>
+              <span>{t("models.agent.launch")}</span>
               <input
                 className="mono"
                 value={launch}
@@ -87,14 +89,14 @@ export function AgentCards({
       {error && <p className="msg bad">{error}</p>}
       <div className="actions">
         <Button onClick={added ? onFinish : onClose}>
-          {added ? "完成" : "取消"}
+          {added ? t("common.done") : t("common.cancel")}
         </Button>
         <Button
           variant="primary"
           disabled={busy || !current || !launch.trim()}
           onClick={() => current && add(current, launch)}
         >
-          加入並測試
+          {t("models.agent.addAndTest")}
         </Button>
       </div>
     </section>

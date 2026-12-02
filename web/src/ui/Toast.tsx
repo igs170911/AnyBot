@@ -1,4 +1,5 @@
 import { Check, CircleAlert } from "lucide-react";
+import { useT } from "../i18n";
 import { dismissToast, useToasts } from "./toastStore";
 import "./ui.css";
 
@@ -7,8 +8,8 @@ export function ToastHost() {
   const list = useToasts();
   return (
     <div className="toasts" role="status" aria-live="polite">
-      {list.map((t) => (
-        <ToastView key={t.id} toast={t} />
+      {list.map((x) => (
+        <ToastView key={x.id} toast={x} />
       ))}
     </div>
   );
@@ -25,6 +26,7 @@ export function ToastView({
     retry?: () => void;
   };
 }) {
+  const t = useT();
   return (
     <div className={`toast toast-${toast.kind}`}>
       {toast.kind === "saved" ? <Check size={16} /> : <CircleAlert size={16} />}
@@ -37,7 +39,7 @@ export function ToastView({
             toast.retry?.();
           }}
         >
-          重試
+          {t("ui.toast.retry")}
         </button>
       ) : null}
     </div>

@@ -1,8 +1,35 @@
+import { auth } from "./zh/auth";
+import { err } from "./zh/err";
+import { lib } from "./zh/lib";
+import { manage } from "./zh/manage";
+import { models } from "./zh/models";
+import { notify } from "./zh/notify";
+import { palette } from "./zh/palette";
+import { pwa } from "./zh/pwa";
+import { setup } from "./zh/setup";
+import { shell } from "./zh/shell";
+import { system } from "./zh/system";
+import { threads } from "./zh/threads";
+import { ui } from "./zh/ui";
+
 /**
  * 繁體中文: the source of every string shown on screen. Keys are grouped by
  * area; `{name}` is a parameter. Other languages (en.ts) must have the same keys.
  */
 export const zhTW = {
+  shell,
+  threads,
+  palette,
+  notify,
+  pwa,
+  setup,
+  auth,
+  manage,
+  models,
+  system,
+  ui,
+  lib,
+  err,
   common: {
     save: "儲存",
     cancel: "取消",

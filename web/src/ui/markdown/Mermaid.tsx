@@ -1,5 +1,6 @@
 import { Code, Workflow } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import { CodeBlock } from "./CodeBlock";
 
 const VARS = [
@@ -77,6 +78,7 @@ type State = "loading" | "ok" | "failed";
 
 /** A Mermaid diagram (library loaded on demand); falls back to its source. */
 export function Mermaid({ code }: { code: string }) {
+  const t = useT();
   const id = `mmd${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>("loading");
@@ -110,7 +112,7 @@ export function Mermaid({ code }: { code: string }) {
     return (
       <div className="md-mermaid-failed">
         <CodeBlock code={code} lang="mermaid" />
-        <p className="md-note">圖畫不出來</p>
+        <p className="md-note">{t("ui.md.mermaidFailed")}</p>
       </div>
     );
   }
@@ -119,11 +121,11 @@ export function Mermaid({ code }: { code: string }) {
       <button
         type="button"
         className="md-copy md-mermaid-toggle"
-        aria-label={source ? "看圖" : "看原始碼"}
+        aria-label={source ? t("ui.md.viewDiagram") : t("ui.md.viewSource")}
         onClick={() => setSource(!source)}
       >
         {source ? <Workflow size={13} /> : <Code size={13} />}
-        <span>{source ? "圖" : "原始碼"}</span>
+        <span>{source ? t("ui.md.diagram") : t("ui.md.source")}</span>
       </button>
       {source ? <CodeBlock code={code} lang="mermaid" /> : null}
       <div
@@ -132,7 +134,7 @@ export function Mermaid({ code }: { code: string }) {
         hidden={source || state !== "ok"}
       />
       {state === "loading" && !source ? (
-        <p className="md-note">畫圖中…</p>
+        <p className="md-note">{t("ui.md.mermaidLoading")}</p>
       ) : null}
     </div>
   );

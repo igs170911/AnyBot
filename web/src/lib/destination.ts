@@ -1,10 +1,7 @@
+import { t } from "../i18n";
 import type { Locality, Provider } from "./api";
 
-export const LOCALITY: Record<Locality, string> = {
-  local: "本機",
-  lan: "區網",
-  cloud: "雲端",
-};
+export const localityLabel = (l: Locality): string => t(`lib.locality.${l}`);
 
 function host(url: string): string {
   try {
@@ -16,6 +13,9 @@ function host(url: string): string {
 
 /** The one sentence that says where a service sends the conversation. */
 export function sendsTo(p: Provider): string {
-  if (p.mode === "agent") return `對話會送到 ${p.name} 的雲端服務`;
-  return `對話會送到 ${host(p.base_url)}（${LOCALITY[p.locality]}）`;
+  if (p.mode === "agent") return t("lib.sendsToAgent", { name: p.name });
+  return t("lib.sendsTo", {
+    host: host(p.base_url),
+    where: localityLabel(p.locality),
+  });
 }

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { pushApi } from "./pushApi";
 
 function keyBytes(b64url: string): Uint8Array<ArrayBuffer> {
@@ -34,7 +35,7 @@ export async function enablePush(): Promise<NotificationPermission> {
   const json = sub.toJSON();
   const keys = json.keys;
   if (!json.endpoint || !keys?.p256dh || !keys.auth)
-    throw new Error("瀏覽器沒有給出完整的訂閱");
+    throw new Error(t("lib.pushIncomplete"));
   await pushApi.subscribe({
     endpoint: json.endpoint,
     keys: { p256dh: keys.p256dh, auth: keys.auth },

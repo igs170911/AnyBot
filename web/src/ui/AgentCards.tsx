@@ -1,14 +1,16 @@
 import { CircleAlert, CircleCheck, LogIn, Plus, RefreshCw } from "lucide-react";
+import { t, useT } from "../i18n";
 import type { AgentTemplate, AgentTest } from "../lib/api";
 import { BrandLogo } from "./BrandLogo";
 
 /** What a test of an external agent found, in a few words. */
 export function AgentResult({ r }: { r: AgentTest }) {
+  useT();
   const text: Record<AgentTest["state"], string> = {
-    missing: "沒安裝",
-    login: "沒登入",
-    ok: "可以用 · C 級",
-    error: "出錯了",
+    missing: t("ui.agent.missing"),
+    login: t("ui.agent.login"),
+    ok: t("ui.agent.okC"),
+    error: t("ui.agent.error"),
   };
   return (
     <span className={r.state === "ok" ? "msg ok" : "msg bad"}>
@@ -24,37 +26,41 @@ type Pill = { tone: "ok" | "bad" | "amber" | ""; text: string };
 function pillOf(a: AgentTemplate, r: AgentTest | undefined): Pill {
   if (!r) {
     return a.installed
-      ? { tone: "amber", text: "已安裝" }
-      : { tone: "", text: "沒安裝" };
+      ? { tone: "amber", text: t("ui.agent.installed") }
+      : { tone: "", text: t("ui.agent.missing") };
   }
   return {
-    ok: { tone: "ok", text: "可以用" },
-    login: { tone: "bad", text: "沒登入" },
-    missing: { tone: "", text: "沒安裝" },
-    error: { tone: "bad", text: "出錯了" },
+    ok: { tone: "ok", text: t("ui.agent.ok") },
+    login: { tone: "bad", text: t("ui.agent.login") },
+    missing: { tone: "", text: t("ui.agent.missing") },
+    error: { tone: "bad", text: t("ui.agent.error") },
   }[r.state] as Pill;
 }
 
 function Hint({ a, r }: { a: AgentTemplate; r: AgentTest | undefined }) {
+  useT();
   if (!r) {
     return (
       <>
         <span className="hint">
-          {a.installed ? "在主機上找到" : "主機上找不到"}{" "}
+          {a.installed ? t("ui.agent.foundPre") : t("ui.agent.notFoundPre")}{" "}
           <code>{a.program}</code>
-          {a.installed ? "，還沒加入。" : " 指令。"}
+          {a.installed ? t("ui.agent.foundPost") : t("ui.agent.notFoundPost")}
         </span>
-        {a.downloads && <small className="hint">第一次會下載轉接器</small>}
+        {a.downloads && (
+          <small className="hint">{t("ui.agent.downloads")}</small>
+        )}
       </>
     );
   }
   if (r.state === "ok") {
-    return <span className="hint">已加入，剛剛測試過。C 級（只聊天）。</span>;
+    return <span className="hint">{t("ui.agent.addedOk")}</span>;
   }
   if (r.state === "login") {
     return (
       <span className="hint">
-        請在主機上執行 <code>{a.login}</code>
+        {t("ui.agent.runLoginPre")} <code>{a.login}</code>{" "}
+        {t("ui.agent.runLoginPost")}
       </span>
     );
   }
@@ -62,10 +68,11 @@ function Hint({ a, r }: { a: AgentTemplate; r: AgentTest | undefined }) {
 }
 
 function actionOf(r: AgentTest | undefined, installed: boolean) {
-  if (r?.state === "ok") return { text: "重新測試", Icon: CircleCheck };
-  if (r?.state === "login") return { text: "再測一次", Icon: LogIn };
-  if (r) return { text: "再測一次", Icon: RefreshCw };
-  return { text: "加入", Icon: Plus, off: !installed };
+  if (r?.state === "ok")
+    return { text: t("ui.agent.retest"), Icon: CircleCheck };
+  if (r?.state === "login") return { text: t("ui.agent.again"), Icon: LogIn };
+  if (r) return { text: t("ui.agent.again"), Icon: RefreshCw };
+  return { text: t("ui.agent.add"), Icon: Plus, off: !installed };
 }
 
 /** One card per external agent; choosing is up to the page that shows them. */
@@ -85,6 +92,7 @@ export function AgentCardGrid({
   /** The button at the foot of a card (add, or test again); no button when missing. */
   onAct?: (a: AgentTemplate) => void;
 }) {
+  useT();
   return (
     <div className="agent-cards">
       {agents.map((a) => {

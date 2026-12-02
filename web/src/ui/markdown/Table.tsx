@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useT } from "../../i18n";
 import { CopyButton } from "./CopyButton";
 import { compareCells, isNumeric, toCsv, toTsv } from "./tableData";
 
@@ -49,6 +50,7 @@ export function Th({ children }: { children?: ReactNode }) {
 
 /** A table as a card: title row, sticky header, sortable columns, copy, CSV. */
 export function Table({ children }: { children?: ReactNode }) {
+  const t = useT();
   const ref = useRef<HTMLTableElement>(null);
   const [sort, setSort] = useState<Sort>(null);
   const [rowCount, setRowCount] = useState(0);
@@ -121,7 +123,7 @@ export function Table({ children }: { children?: ReactNode }) {
       <div className="md-table-bar">
         <span className="md-table-title">
           <Table2 size={14} />
-          表格
+          {t("ui.md.table")}
         </span>
         <span className="md-table-tools">
           <CopyButton getText={() => toTsv(grid())} className="md-table-copy" />
@@ -137,7 +139,7 @@ export function Table({ children }: { children?: ReactNode }) {
         </SortContext.Provider>
       </div>
       <div className="md-table-foot">
-        {rowCount} 列<span aria-hidden="true"> · </span>點欄位標題排序
+        {t("ui.md.tableFoot", { rows: rowCount })}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { Send } from "lucide-react";
 import { useState } from "react";
+import { t, useT } from "../../../i18n";
 import {
   ApiError,
   type ModelEvent,
@@ -19,6 +20,7 @@ export function TryAsk({
   model: string;
   onModel: (m: string) => void;
 }) {
+  useT();
   const [text, setText] = useState("");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
@@ -45,7 +47,7 @@ export function TryAsk({
       });
       setSecs(Math.round((Date.now() - t0) / 100) / 10);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "連不上伺服器");
+      setError(e instanceof ApiError ? e.message : t("models.try.unreachable"));
     } finally {
       setRunning(false);
     }
@@ -56,20 +58,18 @@ export function TryAsk({
   const can = !running && text.trim() && model.trim();
 
   return (
-    <section className="sec" aria-label="試問一句">
+    <section className="sec" aria-label={t("models.try.title")}>
       <div className="sec-h">
-        <h3>試問一句</h3>
+        <h3>{t("models.try.title")}</h3>
       </div>
       <div className="try">
         {typed && (
           <div className="try-model">
-            <p className="meta">
-              還沒有模型清單，可以按「重新測試」，或直接輸入模型名稱。
-            </p>
+            <p className="meta">{t("models.try.noList")}</p>
             <input
-              aria-label="模型"
+              aria-label={t("models.try.model")}
               value={model}
-              placeholder="模型名稱"
+              placeholder={t("models.try.modelName")}
               onChange={(e) => onModel(e.target.value)}
             />
           </div>
@@ -77,9 +77,9 @@ export function TryAsk({
         <div className="try-in">
           <BrandLogo size={22} provider={p} />
           <input
-            aria-label="問題"
+            aria-label={t("models.try.question")}
             value={text}
-            placeholder="問一句話"
+            placeholder={t("models.try.ask")}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && can) void ask();
@@ -87,7 +87,7 @@ export function TryAsk({
           />
           <Button variant="primary" size="sm" disabled={!can} onClick={ask}>
             <Send size={14} />
-            試問一句
+            {t("models.try.title")}
           </Button>
         </div>
         {(answer || running) && (
@@ -101,7 +101,7 @@ export function TryAsk({
                 <div className="ans-meta">
                   {p.name}
                   <span>{model}</span>
-                  <span>{secs} 秒</span>
+                  <span>{t("models.try.secs", { n: secs })}</span>
                   {tokens !== null && <span>{tokens} token</span>}
                 </div>
               )}

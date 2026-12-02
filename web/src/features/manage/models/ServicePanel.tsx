@@ -1,5 +1,6 @@
 import { Cloud, Cpu } from "lucide-react";
 import { useState } from "react";
+import { t, useT } from "../../../i18n";
 import { ApiError, api, type Provider } from "../../../lib/api";
 import { sendsTo } from "../../../lib/destination";
 import { KeyRow } from "./KeyRow";
@@ -18,6 +19,7 @@ export function ServicePanel({
   note: string;
   setNote: (m: string) => void;
 }) {
+  useT();
   const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [model, setModel] = useState(p.models[0] ?? "");
@@ -37,7 +39,7 @@ export function ServicePanel({
       }
       setFresh(true);
     } catch (e) {
-      setNote(e instanceof ApiError ? e.message : "測試失敗");
+      setNote(e instanceof ApiError ? e.message : t("models.testFailed"));
     }
     await onChanged();
     setBusy(false);

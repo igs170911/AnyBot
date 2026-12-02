@@ -1,5 +1,6 @@
 import { Gauge, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { t, useT } from "../../../i18n";
 import {
   ApiError,
   api,
@@ -61,19 +62,20 @@ function Row({ r }: { r: PlanRow }) {
 }
 
 function Week({ u }: { u: Usage }) {
+  useT();
   return (
     <div className="week">
-      <h4>AnyBot 這週記到的</h4>
+      <h4>{t("models.usage.week")}</h4>
       {u.week.length === 0 ? (
-        <p className="plan-empty">這週還沒有用到</p>
+        <p className="plan-empty">{t("models.usage.weekEmpty")}</p>
       ) : (
         <table>
           <thead>
             <tr>
-              <th>模型</th>
-              <th>呼叫</th>
-              <th>輸入 token</th>
-              <th>輸出 token</th>
+              <th>{t("models.usage.model")}</th>
+              <th>{t("models.usage.calls")}</th>
+              <th>{t("models.usage.input")}</th>
+              <th>{t("models.usage.output")}</th>
             </tr>
           </thead>
           <tbody>
@@ -94,6 +96,7 @@ function Week({ u }: { u: Usage }) {
 
 /** Remaining allowance (when the service can say) and this week's use. */
 export function UsagePanel({ p }: { p: Provider }) {
+  useT();
   const [u, setU] = useState<Usage | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -110,7 +113,7 @@ export function UsagePanel({ p }: { p: Provider }) {
             : await api.usage(p.id, since),
         );
       } catch (e) {
-        setError(e instanceof ApiError ? e.message : "查不到用量");
+        setError(e instanceof ApiError ? e.message : t("models.usage.failed"));
       }
       setBusy(false);
     },
@@ -126,7 +129,10 @@ export function UsagePanel({ p }: { p: Provider }) {
         setU(first);
         if (needsAsking(first, Date.now())) await ask(true);
       } catch (e) {
-        if (live) setError(e instanceof ApiError ? e.message : "查不到用量");
+        if (live)
+          setError(
+            e instanceof ApiError ? e.message : t("models.usage.failed"),
+          );
       }
     })();
     return () => {
@@ -135,27 +141,29 @@ export function UsagePanel({ p }: { p: Provider }) {
   }, [p.id, ask]);
 
   return (
-    <section className="sec" aria-label="用量">
+    <section className="sec" aria-label={t("models.usage.title")}>
       <div className="sec-h">
         <h3>
           <Gauge size={15} />
-          用量
+          {t("models.usage.title")}
         </h3>
         <span className="sp" />
         <span className="ago">{u?.plan && agoText(u.plan.at_ms)}</span>
         {u?.plan_supported && (
           <Button size="sm" disabled={busy} onClick={() => void ask(true)}>
             <RefreshCw size={14} />
-            重新整理
+            {t("models.usage.refresh")}
           </Button>
         )}
       </div>
       {error && <p className="msg bad">{error}</p>}
       {u && !u.plan_supported && (
-        <p className="plan-empty">這家沒有提供剩餘額度</p>
+        <p className="plan-empty">{t("models.usage.unsupported")}</p>
       )}
       {u?.plan_supported && !u.plan && !error && (
-        <p className="plan-empty">{busy ? "查詢中…" : "還沒查過"}</p>
+        <p className="plan-empty">
+          {busy ? t("models.usage.checking") : t("models.usage.never")}
+        </p>
       )}
       {(u?.plan?.rows.length ?? 0) > 0 && (
         <div className="sbox plan">
