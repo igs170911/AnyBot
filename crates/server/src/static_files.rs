@@ -46,6 +46,9 @@ fn forced_type(path: &str) -> Option<&'static str> {
 fn cache_control(path: &str) -> &'static str {
     if path.starts_with("assets/") {
         "public, max-age=31536000, immutable"
+    } else if path.starts_with("fonts/") {
+        // font slices keep their names; a week is long enough, and the worker keeps them anyway
+        "public, max-age=604800"
     } else {
         "no-cache"
     }
@@ -81,6 +84,9 @@ mod tests {
         assert_eq!(super::cache_control("sw.js"), "no-cache");
         assert_eq!(super::cache_control("index.html"), "no-cache");
         assert!(super::cache_control("assets/index-abc.js").contains("immutable"));
+        assert!(
+            super::cache_control("fonts/gensen/gensen-400-01.woff2").contains("max-age=604800")
+        );
     }
 
     #[tokio::test]
