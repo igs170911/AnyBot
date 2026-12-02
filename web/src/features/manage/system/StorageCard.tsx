@@ -47,7 +47,17 @@ export function StorageCard() {
             {data.parts.map((p) => (
               <li key={p.id} data-part={p.id}>
                 <span>{t(`system.storage.${p.id}` as Key)}</span>
-                <span className="sub">{humanBytes(p.bytes)}</span>
+                <span className="sub">
+                  {humanBytes(p.bytes)}
+                  {p.id === "logs" ? (
+                    <>
+                      {" · "}
+                      <a href="/api/system/logs" download="anybot-logs.txt">
+                        {t("system.storage.download")}
+                      </a>
+                    </>
+                  ) : null}
+                </span>
               </li>
             ))}
           </ul>

@@ -222,3 +222,29 @@ async fn a_running_task_with_no_news_for_a_long_time_is_marked_stuck() {
     assert!(task.stuck);
     assert_eq!(task.status, "running");
 }
+
+#[tokio::test]
+async fn search_finds_words_in_any_event_of_the_task_only() {
+    let db = Db::open(&temp_dir("tasks-search")).unwrap();
+    start(&db, 1, 10, "first").await;
+    let call =
+        json!({ "id": "a", "name": "shell", "kind": "run", "args": { "command": "ls zebra" } });
+    ev(&db, 1, 10, "tool.call", call).await;
+    end(&db, 1, 10, "done").await;
+    start(&db, 1, 10, "second").await;
+    end(&db, 1, 10, "done").await;
+    let find = |q: &str| {
+        let f = TaskFilter {
+            query: Some(q.into()),
+            ..all()
+        };
+        let db = db.clone();
+        async move { db.list_tasks(f, 50).await.unwrap() }
+    };
+    let hit = find("zebra").await;
+    assert_eq!(hit.len(), 1);
+    assert_eq!(hit[0].text, "first");
+    // the message itself still matches, and a word nowhere matches nothing
+    assert_eq!(find("second").await.len(), 1);
+    assert!(find("giraffe").await.is_empty());
+}

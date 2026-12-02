@@ -1,5 +1,8 @@
+import { useEffect, useState } from "react";
 import { t } from "../../i18n";
+import { api } from "../../lib/api";
 import type { DiffDetail, StepLine } from "../../lib/chatTypes";
+import { promptText } from "./stepPrompt";
 import "./stepResult.css";
 
 /** The lines of a unified diff, without its two file header lines. */
@@ -48,8 +51,31 @@ function Diff({ d }: { d: DiffDetail }) {
   );
 }
 
-/** What an opened step shows: a diff, the output so far, or the result. */
-export function StepResult({ step }: { step: StepLine }) {
+/** The whole prompt of a step, read when the step is opened. */
+function Prompt({ threadId, seq }: { threadId: number; seq: number }) {
+  const [text, setText] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    api
+      .stepPrompt(threadId, seq)
+      .then((p) => live && setText(promptText(p)))
+      .catch(() => live && setText(null));
+    return () => {
+      live = false;
+    };
+  }, [threadId, seq]);
+  let body = text;
+  if (text === undefined) body = t("stepResult.promptLoading");
+  else if (text === null) body = t("stepResult.promptGone");
+  return (
+    <div className="step-prompt">
+      <b>{t("stepResult.prompt")}</b>
+      <pre className="step-prompt-text">{body}</pre>
+    </div>
+  );
+}
+
+function Outcome({ step }: { step: StepLine }) {
   if (step.detail?.kind === "diff") return <Diff d={step.detail} />;
   if (step.state === "running") {
     return (
@@ -59,4 +85,20 @@ export function StepResult({ step }: { step: StepLine }) {
     );
   }
   return step.result ? <pre className="step-result">{step.result}</pre> : null;
+}
+
+/** What an opened step shows: a diff, the output so far, or the result, then its prompt. */
+export function StepResult({
+  step,
+  threadId,
+}: {
+  step: StepLine;
+  threadId?: number | null;
+}) {
+  return (
+    <>
+      <Outcome step={step} />
+      {threadId ? <Prompt threadId={threadId} seq={step.seq} /> : null}
+    </>
+  );
 }

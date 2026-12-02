@@ -12,7 +12,8 @@ export const tasks = {
     today: "今天",
     week: "最近 7 天",
     month: "最近 30 天",
-    search: "搜尋任務",
+    search: "搜尋全部事件",
+    export: "匯出成 JSON",
   },
   status: {
     running: "進行中",

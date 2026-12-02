@@ -59,3 +59,40 @@ async fn the_length_bar_reports_percent_and_limits() {
     assert_eq!(r.json["start_pct"], 50);
     assert_eq!(r.json["summarized"], false);
 }
+
+#[tokio::test]
+async fn a_steps_prompt_is_read_back_with_secrets_hidden() {
+    let (mut c, t) = thread("control_prompt").await;
+    let secret = c
+        .post(
+            "/api/secrets",
+            json!({"kind": "command_key", "name": "gh", "env_name": "GH_TOKEN", "hint": "", "bots": [], "value": "ghp_canary_value_12345"}),
+        )
+        .await;
+    assert_eq!(secret.status, StatusCode::CREATED);
+    let add = |kind: &str, step: i64, body: serde_json::Value| {
+        let mut e = anybot_store::NewEvent::new(kind, "bot", body.to_string());
+        e.thread_id = Some(t);
+        e.turn_id = Some(1);
+        e.step = Some(step);
+        e
+    };
+    let msg =
+        json!({"role": "user", "parts": [{"type": "text", "text": "use ghp_canary_value_12345"}]});
+    c.db.append(add("step.prompt", 1, json!({"messages": [msg]})))
+        .await
+        .unwrap();
+    let call =
+        c.db.append(add("tool.call", 1, json!({"id": "a"})))
+            .await
+            .unwrap();
+    let r = c
+        .get(&format!("/api/threads/{t}/steps/{call}/prompt"))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json["messages"][0]["role"], "user");
+    assert!(r.text.contains("use "));
+    assert!(!r.text.contains("canary"));
+    let none = c.get(&format!("/api/threads/{t}/steps/9999/prompt")).await;
+    assert_eq!(none.status, StatusCode::NOT_FOUND);
+}

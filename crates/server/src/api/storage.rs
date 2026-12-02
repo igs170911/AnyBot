@@ -6,6 +6,8 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use axum::extract::State;
+use axum::http::header;
+use axum::response::IntoResponse;
 use axum::routing::get;
 use axum::{Json, Router};
 use serde_json::{Value, json};
@@ -14,17 +16,20 @@ use crate::error::ApiError;
 use crate::state::AppState;
 
 pub fn routes() -> Router<AppState> {
-    Router::new().route("/system/storage", get(storage))
+    Router::new()
+        .route("/system/storage", get(storage))
+        .route("/system/logs", get(logs))
 }
 
 /// The parts of the data folder, each with the files and folders that belong to it.
-const PARTS: [(&str, &[&str]); 5] = [
+const PARTS: [(&str, &[&str]); 6] = [
     ("database", &["anybot.db", "anybot.db-wal", "anybot.db-shm"]),
     ("files", &["files"]),
     ("outputs", &["tool-output"]),
     ("backups", &["backups"]),
     // edits keep the old text here for a while, then sweep it away
     ("temp", &["file-backups"]),
+    ("logs", &["logs"]),
 ];
 
 /// Bytes under `path` (a file, or a folder and everything in it); links are not followed.
@@ -54,6 +59,25 @@ pub(crate) fn measure(dir: &Path) -> (Vec<(&'static str, u64)>, u64) {
     let known: u64 = parts.iter().map(|(_, b)| b).sum();
     parts.push(("other", total.saturating_sub(known)));
     (parts, total)
+}
+
+/// The kept log files, oldest first, as one download (FR-set-28).
+async fn logs(State(state): State<AppState>) -> impl IntoResponse {
+    let logs = state.logs().clone();
+    let body = tokio::task::spawn_blocking(move || logs.export())
+        .await
+        .unwrap_or_default();
+    (
+        [
+            (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"anybot-logs.txt\"",
+            ),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
 }
 
 async fn storage(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {

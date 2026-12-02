@@ -35,6 +35,8 @@ export type MessageOps = {
   onDecide: (d: Decision) => void;
   /** 「繼續」 on the card of an interrupted turn. */
   onResume: () => void;
+  /** The thread being shown, to read a step's prompt from. */
+  threadId: number | null;
 };
 
 export function copyItem(text: string): MenuItem {

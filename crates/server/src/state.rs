@@ -16,6 +16,7 @@ use tokio::sync::{broadcast, watch};
 use crate::api::ScanConfig;
 use crate::auth::Lockouts;
 use crate::gateway::SavedServices;
+use crate::logs::Logs;
 use crate::push::{Presence, Pusher};
 use crate::tls::Tls;
 
@@ -80,11 +81,18 @@ pub struct AppState {
     tls: Tls,
     presence: Presence,
     pusher: Pusher,
+    logs: Logs,
 }
 
 impl AppState {
     /// State on top of an opened database and the vault for its secrets.
     pub fn new(db: Db, vault: Vault) -> Self {
+        let logs = Logs::new(
+            db.path()
+                .parent()
+                .map_or_else(|| ".".into(), std::path::Path::to_path_buf)
+                .join("logs"),
+        );
         let backoff = Backoff::default();
         let acp = AcpPool::default();
         let home = std::env::home_dir().unwrap_or_else(|| "/".into());
@@ -108,6 +116,7 @@ impl AppState {
             tls: Tls::default(),
             presence: Presence::default(),
             pusher: Pusher::default(),
+            logs,
         }
     }
 
@@ -139,6 +148,11 @@ impl AppState {
     pub(crate) fn with_tls_names(mut self, names: Vec<String>) -> Self {
         self.tls = Tls::with_names(names);
         self
+    }
+
+    /// The log files.
+    pub(crate) fn logs(&self) -> &Logs {
+        &self.logs
     }
 
     /// https: whether it is on and which certificate is served.

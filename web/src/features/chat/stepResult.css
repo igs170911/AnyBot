@@ -63,3 +63,22 @@
   color: var(--sub);
   font-size: var(--fs-caption);
 }
+
+.step-prompt {
+  margin-left: var(--s4);
+  font-size: var(--fs-caption);
+  color: var(--sub);
+}
+.step-prompt-text {
+  margin: 2px 0 var(--s1);
+  padding: var(--s1) var(--s2);
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--r1);
+  background: var(--raise);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

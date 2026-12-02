@@ -14,7 +14,8 @@ export const tasks: Messages["tasks"] = {
     today: "Today",
     week: "Last 7 days",
     month: "Last 30 days",
-    search: "Search tasks",
+    search: "Search every event",
+    export: "Export as JSON",
   },
   status: {
     running: "Running",

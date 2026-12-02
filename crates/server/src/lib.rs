@@ -6,6 +6,7 @@ mod error;
 mod gateway;
 mod lang;
 mod listen;
+mod logs;
 mod push;
 mod state;
 mod static_files;
@@ -25,6 +26,7 @@ pub use anybot_sandbox::{LAUNCH_ARG as SANDBOX_ARG, launch as sandbox_launch};
 pub use api::ScanConfig;
 pub use auth::{ResetError, reset_password};
 pub use listen::{FALLBACK_PORTS, bind};
+pub use logs::Logs;
 pub use state::AppState;
 
 /// Build the router (usable in-process, without a real port).
@@ -36,6 +38,10 @@ pub fn router(state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             tls::to_https,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            logs::trace_requests,
         ))
         .with_state(state)
 }
@@ -53,6 +59,7 @@ pub async fn serve(
     }
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));
+    tokio::spawn(logs::trace_turns(state.clone()));
     tokio::spawn(hourly_file_cleanup(state.clone()));
     axum::serve(
         listener,

@@ -5,6 +5,8 @@ mod tests;
 
 use anybot_store::{Redactor, Step, TaskFilter, TaskRow};
 use axum::extract::{Path, Query, State};
+use axum::http::header;
+use axum::response::IntoResponse;
 use axum::routing::{get, put};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -21,6 +23,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/tasks", get(list))
         .route("/tasks/counts", get(counts))
+        .route("/tasks/export", get(export))
         .route("/tasks/{id}", get(one))
         .route("/usage", get(usage))
         .route("/usage/prices", get(prices))
@@ -62,22 +65,69 @@ struct ListQuery {
     limit: Option<u32>,
 }
 
-async fn list(
-    State(state): State<AppState>,
-    Query(q): Query<ListQuery>,
-) -> Result<Json<Value>, ApiError> {
+fn filter_of(q: &ListQuery) -> TaskFilter {
     let after = q.after.as_deref().and_then(|a| {
         let (r, i) = a.split_once(':')?;
         Some((r.parse().ok()?, i.parse().ok()?))
     });
-    let filter = TaskFilter {
+    TaskFilter {
         bot_id: q.bot,
-        status: q.status.filter(|s| !s.is_empty() && s != "all"),
+        status: q.status.clone().filter(|s| !s.is_empty() && s != "all"),
         from_ms: q.from,
         to_ms: q.to,
-        query: q.q,
+        query: q.q.clone(),
         after,
-    };
+    }
+}
+
+/// Most tasks one export holds.
+const EXPORT_MAX: u32 = 1000;
+
+/// The tasks the list would show (same filters) with their steps, as one JSON file (FR-act-18).
+async fn export(
+    State(state): State<AppState>,
+    Query(q): Query<ListQuery>,
+) -> Result<impl IntoResponse, ApiError> {
+    let rows = state
+        .db()
+        .list_tasks(
+            TaskFilter {
+                after: None,
+                ..filter_of(&q)
+            },
+            EXPORT_MAX,
+        )
+        .await?;
+    let mask = masker(&state).await;
+    let mut tasks = Vec::new();
+    for t in &rows {
+        let steps: Vec<Value> = match state.db().task_detail(t.id).await? {
+            Some(d) => d.steps.iter().map(|s| step_json(s, &mask)).collect(),
+            None => Vec::new(),
+        };
+        let mut task = task_json(t, &mask);
+        task["step_list"] = Value::Array(steps);
+        tasks.push(task);
+    }
+    let body = json!({ "tasks": tasks }).to_string();
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/json"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"anybot-activity.json\"",
+            ),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    ))
+}
+
+async fn list(
+    State(state): State<AppState>,
+    Query(q): Query<ListQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let filter = filter_of(&q);
     let limit = q.limit.unwrap_or(PAGE).clamp(1, MAX_PAGE);
     let rows = state.db().list_tasks(filter, limit).await?;
     let mask = masker(&state).await;

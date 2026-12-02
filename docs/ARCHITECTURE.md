@@ -45,7 +45,7 @@ flowchart TD
 | `app` | 執行檔：只負責參數、開資料夾、起伺服器 | `crates/app/src/main.rs` |
 | `web/` | 網頁：`lib/`（api、事件串流）、`ui/`（共用元件）、`features/<功能>/` | `web/src/lib/api.ts`、`eventStream.ts` |
 
-接線在 `crates/server/src/state.rs`：建出 `PermissionGate`、沙盒、`Files`，用 `Toolbox::with_sandbox(..).with_gate(..).with_tools(files.tools())` 組好交給 `Agent`；模型服務由 `server/src/gateway.rs` 的 `SavedServices` 實作 `agent` 的 `Gateway`。
+接線在 `crates/server/src/state.rs`：建出 `PermissionGate`、沙盒、`Files`，用 `Toolbox::with_sandbox(..).with_gate(..).with_tools(files.tools())` 組好交給 `Agent`；模型服務由 `server/src/gateway.rs` 的 `SavedServices` 實作 `agent` 的 `Gateway`。紀錄檔：`server/src/logs.rs` 在資料夾的 `logs/` 輪替寫檔（每個 `/api` 請求一行帶 request id，`logs/trace.rs` 另外讀事件表，每個回合步驟一行帶 thread／turn／step，只有代號和工具名），「資料放在哪」那張卡下載。
 
 ## 三、一個請求從網頁到模型再回來
 
