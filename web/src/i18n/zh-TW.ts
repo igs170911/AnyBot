@@ -1,5 +1,6 @@
 import { gateZh } from "./gate-zh";
 import { auth } from "./zh/auth";
+import { chat } from "./zh/chat";
 import { err } from "./zh/err";
 import { lib } from "./zh/lib";
 import { manage } from "./zh/manage";
@@ -18,6 +19,7 @@ import { ui } from "./zh/ui";
  * area; `{name}` is a parameter. Other languages (en.ts) must have the same keys.
  */
 export const zhTW = {
+  chat,
   shell,
   threads,
   palette,
@@ -51,6 +53,17 @@ export const zhTW = {
     railPreview: "左欄大小預覽",
   },
   gate: gateZh,
+  stepResult: {
+    waiting: "還沒有輸出",
+    created: "新建 {path}",
+    changed: "改了 {path}",
+    added: "新增 {n} 行",
+    removed: "刪掉 {n} 行",
+    cut: "差異太長，後面省略了",
+  },
+  files: {
+    workDir: "工作資料夾",
+  },
 };
 
 /** The shape every language follows: same keys, every value a string. */

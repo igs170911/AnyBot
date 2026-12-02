@@ -99,6 +99,7 @@ async fn wait_stops_when_the_user_stops() {
         bot_id: s.bot,
         thread_id: s.thread,
         turn_id: 1,
+        step: 1,
         call_id: "c".into(),
         stop,
         permit: Permit::unchecked(),

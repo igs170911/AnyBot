@@ -15,7 +15,11 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
 const allowFile = path.join(root, "scripts/i18n-allow.json");
 const CJK = /[㐀-鿿豈-﫿]/;
-const MODEL = ["crates/agent/src/prompt.rs", "crates/agent/src/prompt/"];
+const MODEL = [
+  "crates/agent/src/prompt.rs",
+  "crates/agent/src/prompt/",
+  "crates/agent/src/files/words.rs",
+];
 // The server's own translation tables are the place for Chinese, like web/src/i18n/.
 const CATALOG = ["crates/core/src/catalog/"];
 

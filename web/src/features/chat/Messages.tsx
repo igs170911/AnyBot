@@ -1,12 +1,4 @@
-import {
-  ClipboardType,
-  Copy,
-  GitBranch,
-  ListChecks,
-  Quote,
-  RefreshCw,
-  TextSelect,
-} from "lucide-react";
+import { ListChecks, RefreshCw } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import type {
@@ -16,9 +8,6 @@ import type {
   ChatItem,
   QueuedMessage,
 } from "../../lib/api";
-import { copyText } from "../../lib/clipboard";
-import type { Decision } from "../../lib/loopApi";
-import { plainLines } from "../../lib/plainText";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { FileCard } from "./Attachments";
@@ -32,7 +21,14 @@ import {
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { ResumeCard, TurnCard } from "./LoopCards";
 import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
-import { splitQuote } from "./quote";
+import {
+  copyItem,
+  forkItem,
+  type MessageOps,
+  plainItem,
+  quoteItem,
+  selectItem,
+} from "./messageOps";
 import { ReactionPills } from "./Reactions";
 import { ReplyActions } from "./ReplyActions";
 import { BubbleText } from "./ReplyQuote";
@@ -41,75 +37,6 @@ import { SummaryBox } from "./SummaryBox";
 import { stepsLabel } from "./steps";
 import { dateLabel, needsStamp } from "./time";
 import { VersionSwitch } from "./VersionSwitch";
-
-/** What can be done with a message; the chat gives these to its own messages only. */
-export type MessageOps = {
-  /** Name of the service with this id, for the ⋯ menu's last line. */
-  service: (id: number | null) => string;
-  /** Put the words of a message in the panel under the chat, to select a part. */
-  onSelect: (text: string) => void;
-  onReact: (seq: number, emoji: string, on: boolean) => void;
-  /** Nothing is running or waiting, so an answer may be written again. */
-  idle: boolean;
-  onFork: (seq: number) => void;
-  /** Reply to a message; `who` is whose it was (the chat's Bot when absent). */
-  onQuote: (text: string, who?: string) => void;
-  onRegenerate: () => void;
-  onResend: () => void;
-  /** Write the last answer again starting with the Bot's fallback model. */
-  onFallback: () => void;
-  /** What the error card of a failed answer needs. */
-  errors: ErrorEnv;
-  /** Answer the step-limit card or the stuck card. */
-  onDecide: (d: Decision) => void;
-  /** 「繼續」 on the card of an interrupted turn. */
-  onResume: () => void;
-};
-
-function copyItem(text: string): MenuItem {
-  return {
-    key: "copy",
-    label: "複製",
-    icon: <Copy size={14} />,
-    run: () => void copyText(text),
-  };
-}
-
-function quoteItem(ops: MessageOps, text: string, who?: string): MenuItem {
-  return {
-    key: "quote",
-    label: "引用回覆",
-    icon: <Quote size={14} />,
-    run: () => ops.onQuote(splitQuote(text).rest || text, who),
-  };
-}
-
-function plainItem(text: string): MenuItem {
-  return {
-    key: "plain",
-    label: "複製成純文字",
-    icon: <ClipboardType size={14} />,
-    run: () => void copyText(plainLines(text)),
-  };
-}
-
-function selectItem(ops: MessageOps, text: string): MenuItem {
-  return {
-    key: "select",
-    label: "選取文字",
-    icon: <TextSelect size={14} />,
-    run: () => ops.onSelect(plainLines(text)),
-  };
-}
-
-function forkItem(ops: MessageOps, seq: number): MenuItem {
-  return {
-    key: "fork",
-    label: "從這裡開新對話",
-    icon: <GitBranch size={14} />,
-    run: () => ops.onFork(seq),
-  };
-}
 
 /** The row of a message: its ⋯ menu, which a long press also opens. */
 function Row(props: {
@@ -183,6 +110,10 @@ function Reply(props: {
     shown.status === "stopped" ||
     (shown.interrupted && shown.status !== "interrupted");
   const card = shown.card;
+  // a command that is running shows its line, so its output can be followed
+  const running =
+    shown.status === "running" &&
+    !!shown.steps?.some((s) => s.state === "running");
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
@@ -191,7 +122,7 @@ function Reply(props: {
           {n}
         </p>
       ))}
-      {props.steps && shown.steps?.length ? (
+      {(props.steps || running) && shown.steps?.length ? (
         <Steps steps={shown.steps} />
       ) : null}
       {shown.text ? (

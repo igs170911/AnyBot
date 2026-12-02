@@ -40,7 +40,9 @@ function Control({
       min={kind.type === "int" ? kind.min : undefined}
       max={kind.type === "int" ? kind.max : undefined}
       defaultValue={String(value)}
-      placeholder={numeric ? undefined : "跟 Bot 一樣"}
+      placeholder={
+        kind.type === "text" ? (kind.placeholder ?? "跟 Bot 一樣") : undefined
+      }
       onBlur={(e) => {
         const text = e.target.value;
         const next = numeric ? Number(text) : text;

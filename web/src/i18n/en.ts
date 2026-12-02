@@ -1,4 +1,5 @@
 import { auth } from "./en/auth";
+import { chat } from "./en/chat";
 import { err } from "./en/err";
 import { lib } from "./en/lib";
 import { manage } from "./en/manage";
@@ -16,6 +17,7 @@ import type { Messages } from "./zh-TW";
 
 /** English. Must have exactly the keys of zh-TW.ts (the type checks it). */
 export const en: Messages = {
+  chat,
   shell,
   threads,
   palette,
@@ -50,4 +52,15 @@ export const en: Messages = {
     railPreview: "Rail size preview",
   },
   gate: gateEn,
+  stepResult: {
+    waiting: "No output yet",
+    created: "Created {path}",
+    changed: "Changed {path}",
+    added: "{n} added",
+    removed: "{n} removed",
+    cut: "The diff is long; the rest is left out",
+  },
+  files: {
+    workDir: "Work folder",
+  },
 };

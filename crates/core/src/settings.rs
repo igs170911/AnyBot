@@ -245,6 +245,24 @@ pub static SETTINGS: &[SettingDef] = &[
         kind: SettingKind::Bool { default: false },
     },
     SettingDef {
+        key: "bot.work_dir",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Text {
+            default: "",
+            validate: any_text,
+        },
+    },
+    SettingDef {
+        key: "files.env_strip",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Text {
+            default: "_API_KEY,_TOKEN,_SECRET,LD_PRELOAD",
+            validate: any_text,
+        },
+    },
+    SettingDef {
         key: "bot.tools.browser",
         group: Group::Bot,
         scope: Scope::Bot,

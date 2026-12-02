@@ -5,6 +5,7 @@ import type {
   ChatItem,
   LoopCard,
   ResumeTool,
+  StepDetail,
   StepLine,
   ToolState,
 } from "../../lib/chatTypes";
@@ -124,6 +125,14 @@ export function applyLoopEvent(
           steps: mapStep(i.steps, id, (s) => ({ ...s, state: "running" })),
         })),
       };
+    case "tool.progress":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          steps: mapStep(i.steps, id, (s) => ({ ...s, live: str(b.text) })),
+        })),
+      };
     case "tool.finished":
       return {
         ...next,
@@ -133,6 +142,8 @@ export function applyLoopEvent(
             ...s,
             state: str(b.outcome) as ToolState,
             result: str(b.text),
+            live: null,
+            detail: (b.detail as StepDetail | undefined) ?? null,
             duration_ms: num(b.duration_ms),
           })),
         })),

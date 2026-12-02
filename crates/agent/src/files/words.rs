@@ -1,0 +1,125 @@
+//! Everything the file and command tools say to the model (descriptions and results).
+
+pub const READ_FILE: &str = "讀一個文字檔，每行前面帶行號。相對路徑從工作資料夾算起。一次預設讀 2000 行，用 offset（從第幾行開始）和 limit 讀更多。";
+pub const EDIT_FILE: &str = "改一個檔案：把 old_text 換成 new_text，old_text 必須剛好出現 1 次。old_text 留空表示新建或整個覆寫成 new_text。相對路徑從工作資料夾算起。";
+pub const LIST_DIR: &str = "列出資料夾的內容（資料夾排前面）。不給 path 就是工作資料夾。";
+pub const SEARCH: &str = "在檔案裡搜尋文字（正規表示式），回傳「路徑:行號:內容」，最多 2000 行。不給 path 就搜工作資料夾。";
+pub const SHELL: &str = "用 /bin/sh -c 在工作資料夾執行指令，輸入已關閉。超過 timeout（預設 30 秒，最多 600）還沒結束就移到背景，之後用 terminal 加編號查看。需要互動的程式（ssh、要按 y 的安裝程式）設 interactive 開虛擬終端機。指令裡可以寫 {{secret:名稱}} 使用指令密鑰；env 列出要放進環境變數的指令密鑰名稱。";
+pub const TERMINAL: &str = "操作背景指令或虛擬終端機：action 是 screen（看目前畫面）、type（打字，換行等於 Enter）、key（按鍵：Enter、Tab、Esc、Up、Down、Left、Right、Backspace、Ctrl-C…）、stop（停止）、list（列出背景指令）。";
+
+pub const NOT_TEXT: &str = "不是文字檔";
+pub const SAFE_HOME: &str = "這是 AnyBot 自己的資料夾，不能讀寫";
+pub const EMPTY_FILE: &str = "（空檔案）";
+pub const EMPTY_DIR: &str = "（空資料夾）";
+pub const NO_MATCH: &str = "（沒有找到）";
+pub const NO_OUTPUT: &str = "（完成，沒有輸出）";
+pub const STOPPED: &str = "已停止";
+pub const NOT_FOUND_TEXT: &str = "找不到要換的文字";
+
+pub fn too_big(mb: u64, max: u64) -> String {
+    format!("太大了（{mb} MB），最多讀 {max} MB")
+}
+pub fn missing(path: &str) -> String {
+    format!("找不到 {path}")
+}
+pub fn is_dir(path: &str) -> String {
+    format!("{path} 是資料夾，要看內容請用 list_dir")
+}
+pub fn not_dir(path: &str) -> String {
+    format!("{path} 不是資料夾")
+}
+pub fn need(arg: &str) -> String {
+    format!("缺少參數 {arg}")
+}
+pub fn more_lines(n: usize, next: usize) -> String {
+    format!("（還有 {n} 行，用 offset: {next} 繼續讀）")
+}
+pub fn many_found(n: usize) -> String {
+    format!("要換的文字出現了 {n} 次，請多給一點前後文，讓它剛好出現 1 次")
+}
+pub fn io_error(what: &str, why: &str) -> String {
+    format!("{what}失敗：{why}")
+}
+pub fn created(path: &str, lines: usize) -> String {
+    format!("已新建 {path}（{lines} 行）")
+}
+pub fn overwritten(path: &str, added: usize, removed: usize) -> String {
+    format!("已覆寫 {path}（+{added} −{removed}）")
+}
+pub fn edited(path: &str, added: usize, removed: usize) -> String {
+    format!("已改 {path}（+{added} −{removed}）")
+}
+pub fn cut_more(n: usize) -> String {
+    format!("（還有 {n} 項沒列出）")
+}
+pub fn search_cut(n: usize) -> String {
+    format!("（只列出前 {n} 行，請把搜尋範圍縮小）")
+}
+pub fn search_timeout(s: u64) -> String {
+    format!("（搜尋超過 {s} 秒，只列出到目前為止找到的）")
+}
+pub fn bad_pattern(why: &str) -> String {
+    format!("搜尋的樣式有誤：{why}")
+}
+pub fn exit_code(n: i32) -> String {
+    format!("結束代碼 {n}")
+}
+pub fn sandbox_denied(rule: &str) -> String {
+    format!("這是 AnyBot 沙盒擋的（{rule}），不是電腦壞了")
+}
+pub fn moved_to_background(id: u32, secs: u64) -> String {
+    format!("已移到背景 #{id}（{secs} 秒還沒結束）。用 terminal 加編號 {id} 查進度。目前的輸出：")
+}
+pub fn background_full(max: usize) -> String {
+    format!("背景指令已滿（{max} 個），先停掉用不到的")
+}
+pub fn timed_out_full(secs: u64, max: usize) -> String {
+    format!("{secs} 秒還沒結束，已停止。{}", background_full(max))
+}
+pub fn no_job(id: u32) -> String {
+    format!("沒有背景指令 #{id}")
+}
+pub fn terminal_opened(id: u32) -> String {
+    format!("終端機 #{id} 開著。用 terminal 加編號 {id} 看畫面、打字或按鍵。目前的畫面：")
+}
+pub fn still_running(id: u32) -> String {
+    format!("（#{id} 還在跑）")
+}
+pub fn finished_with(id: u32, code: i32) -> String {
+    format!("（#{id} 已結束，結束代碼 {code}）")
+}
+pub fn not_terminal(id: u32) -> String {
+    format!("#{id} 沒有開虛擬終端機，不能打字；要打字請用 shell 的 interactive")
+}
+pub fn bad_key(key: &str) -> String {
+    format!("不認得這個按鍵：{key}")
+}
+pub fn bad_action(a: &str) -> String {
+    format!("action 要是 screen、type、key、stop 或 list，不是 {a}")
+}
+pub fn stopped_job(id: u32) -> String {
+    format!("已停止 #{id}")
+}
+pub fn no_jobs() -> String {
+    "（沒有背景指令）".to_owned()
+}
+pub fn job_line(id: u32, state: &str, command: &str) -> String {
+    format!("#{id} {state}  {command}")
+}
+pub const STATE_RUNNING: &str = "執行中";
+pub const STATE_DONE: &str = "已結束";
+pub fn cut_notice(omitted: usize, id: u64) -> String {
+    format!("\n…省略 {omitted} 字，完整內容用 read_result 讀，編號 #{id}…\n")
+}
+pub fn cut_notice_unsaved(omitted: usize) -> String {
+    format!("\n…省略 {omitted} 字…\n")
+}
+pub fn result_more(left: usize, next: usize) -> String {
+    format!("\n（還有 {left} 字，用 offset: {next} 繼續讀）")
+}
+pub fn spawn_failed(why: &str) -> String {
+    format!("沒辦法執行：{why}")
+}
+pub fn secret_error(why: &str) -> String {
+    format!("指令密鑰有問題：{why}")
+}

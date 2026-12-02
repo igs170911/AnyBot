@@ -1,0 +1,65 @@
+.step-diff {
+  margin: 2px 0 var(--s1) var(--s4);
+  border-radius: var(--r1);
+  background: var(--raise);
+  overflow: hidden;
+}
+
+.step-diff-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: baseline;
+  padding: var(--s1) var(--s2);
+  font-size: var(--fs-caption);
+}
+
+.step-diff-head b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.diff-add {
+  color: var(--st-ok);
+}
+
+.diff-del {
+  color: var(--st-error);
+}
+
+.step-diff-body {
+  max-height: 280px;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+}
+
+.diff-line {
+  display: block;
+  padding: 0 var(--s2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-add.diff-line,
+.diff-line.diff-add {
+  background: var(--st-ok-bg);
+  color: var(--st-ok);
+}
+
+.diff-line.diff-del {
+  background: var(--st-error-bg);
+  color: var(--st-error);
+}
+
+.diff-line.diff-hunk {
+  color: var(--sub);
+}
+
+.step-diff-cut {
+  margin: 0;
+  padding: var(--s1) var(--s2);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}

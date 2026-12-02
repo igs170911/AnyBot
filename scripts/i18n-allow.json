@@ -66,7 +66,7 @@
   "web/src/features/chat/GroupExtras.tsx": 3,
   "web/src/features/chat/LoopCards.tsx": 20,
   "web/src/features/chat/MessageMenu.tsx": 1,
-  "web/src/features/chat/Messages.tsx": 13,
+  "web/src/features/chat/Messages.tsx": 8,
   "web/src/features/chat/Reactions.tsx": 6,
   "web/src/features/chat/ReplyActions.tsx": 5,
   "web/src/features/chat/ReplyQuote.tsx": 3,

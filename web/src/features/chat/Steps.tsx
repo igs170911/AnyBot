@@ -4,6 +4,7 @@ import type { Key } from "../../i18n";
 import { t } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
 import { StatusPill } from "../../ui/StatusPill";
+import { StepResult } from "./StepResult";
 import { argLine, resultTip, STATE_LABEL, stateStatus } from "./steps";
 import "./loop.css";
 
@@ -36,9 +37,7 @@ export function Steps({ steps }: { steps: StepLine[] }) {
             ) : null}
             <span className="step-args">{argLine(s.args)}</span>
           </button>
-          {open === s.id && s.result ? (
-            <pre className="step-result">{s.result}</pre>
-          ) : null}
+          {open === s.id ? <StepResult step={s} /> : null}
         </li>
       ))}
     </ul>

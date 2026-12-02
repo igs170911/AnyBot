@@ -7,7 +7,7 @@ export type Kind =
   | { type: "bool" }
   | { type: "int"; min: number; max: number }
   | { type: "choice"; options: { value: string; label: string }[] }
-  | { type: "text" };
+  | { type: "text"; placeholder?: string };
 
 /** The rows of the 進階 card, in order. */
 export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
@@ -53,6 +53,13 @@ export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
         },
       ],
     },
+  },
+  {
+    key: "bot.work_dir",
+    get label() {
+      return t("files.workDir");
+    },
+    kind: { type: "text", placeholder: "~/AnyBot/…" },
   },
   {
     key: "bot.summary_model",

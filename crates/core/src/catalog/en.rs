@@ -278,6 +278,19 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.gate.ask_timeout_min.help",
         "How long an approval card waits for an answer before it counts as a refusal.",
     ),
+    ("settings.bot.work_dir.label", "Work folder"),
+    (
+        "settings.bot.work_dir.help",
+        "Where the Bot reads, writes and runs commands; empty means ~/AnyBot/<Bot name>.",
+    ),
+    (
+        "settings.files.env_strip.label",
+        "Environment names removed for commands",
+    ),
+    (
+        "settings.files.env_strip.help",
+        "Environment variables whose name contains one of these (comma separated) are removed before a command runs.",
+    ),
     ("settings.appearance.language.label", "Interface language"),
     (
         "settings.appearance.language.help",

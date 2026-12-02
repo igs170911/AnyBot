@@ -191,6 +191,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.gate.ask_timeout_min.help",
         "核准卡等多久沒人回，就當作拒絕。",
     ),
+    ("settings.bot.work_dir.label", "工作資料夾"),
+    (
+        "settings.bot.work_dir.help",
+        "Bot 讀檔、寫檔、跑指令的地方；空白就是 ~/AnyBot/<Bot 名稱>。",
+    ),
+    ("settings.files.env_strip.label", "指令拿掉的環境變數"),
+    (
+        "settings.files.env_strip.help",
+        "名稱含有這些字（逗號分開）的環境變數，跑指令前會先拿掉。",
+    ),
     ("settings.appearance.language.label", "介面語言"),
     (
         "settings.appearance.language.help",

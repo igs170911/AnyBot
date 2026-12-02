@@ -55,14 +55,28 @@ impl Turn<'_> {
         text: &str,
         began: Instant,
     ) -> Result<Ran> {
+        self.finished_with(call, outcome, text, None, began).await
+    }
+
+    async fn finished_with(
+        &self,
+        call: &Call,
+        outcome: &str,
+        text: &str,
+        detail: Option<Value>,
+        began: Instant,
+    ) -> Result<Ran> {
         let text = clip(text);
-        let body = json!({
+        let mut body = json!({
             "id": call.id,
             "name": call.name,
             "outcome": outcome,
             "text": text,
             "duration_ms": ms(began),
         });
+        if let Some(d) = detail {
+            body["detail"] = d;
+        }
         self.emit_step("tool.finished", body).await?;
         Ok(match outcome {
             "stopped" => Ran::Stopped,
@@ -118,6 +132,7 @@ impl Turn<'_> {
             bot_id: self.who,
             thread_id: self.thread.id,
             turn_id: self.id,
+            step: self.step,
             call_id: call.id.clone(),
             stop: self.stop.clone(),
             permit,
@@ -129,8 +144,11 @@ impl Turn<'_> {
         };
         match out {
             None => self.finished(call, "stopped", "已停止", began).await,
-            Some(o) if o.is_error => self.finished(call, "failed", &o.text, began).await,
-            Some(o) => self.finished(call, "done", &o.text, began).await,
+            Some(o) => {
+                let outcome = if o.is_error { "failed" } else { "done" };
+                self.finished_with(call, outcome, &o.text, o.detail, began)
+                    .await
+            }
         }
     }
 
