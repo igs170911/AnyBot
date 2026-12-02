@@ -15,9 +15,16 @@ export function usePopover<T extends HTMLElement = HTMLDivElement>(
   const popRef = usePlacement(open, ref, opts);
   useEffect(() => {
     if (!open) return;
-    // the menu scrolling inside itself must not close it
+    // only a scroll that moves the anchor closes the menu: the menu scrolling
+    // inside itself, or another area scrolling (the chat following a reply),
+    // must not
     const shut = (e: Event) => {
-      if (!popRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (popRef.current?.contains(target)) return;
+      const anchor = ref.current;
+      if (target === document || (anchor && target.contains(anchor))) {
+        setOpen(false);
+      }
     };
     window.addEventListener("scroll", shut, true);
     const away = (e: MouseEvent) => {
