@@ -289,3 +289,13 @@ pub async fn wait_delta(s: &Setup) {
 pub async fn new_thread(s: &Setup) -> i64 {
     s.db.create_thread(s.bot).await.unwrap().unwrap().id
 }
+
+/// Wait until the thread's runner has let go (it does so just after `turn.ended`).
+pub async fn wait_idle(s: &Setup) {
+    for _ in 0..200 {
+        if !s.agent.is_running(s.thread) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}

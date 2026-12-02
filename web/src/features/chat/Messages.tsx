@@ -2,6 +2,7 @@ import {
   ClipboardType,
   Copy,
   GitBranch,
+  ListChecks,
   Quote,
   RefreshCw,
   TextSelect,
@@ -16,6 +17,7 @@ import type {
   QueuedMessage,
 } from "../../lib/api";
 import { copyText } from "../../lib/clipboard";
+import type { Decision } from "../../lib/loopApi";
 import { plainLines } from "../../lib/plainText";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
@@ -28,11 +30,15 @@ import {
   speakerTags,
 } from "./chatState";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
+import { LimitCard, ResumeCard, StuckCard } from "./LoopCards";
 import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
 import { splitQuote } from "./quote";
 import { ReactionPills } from "./Reactions";
 import { ReplyActions } from "./ReplyActions";
 import { BubbleText } from "./ReplyQuote";
+import { Steps } from "./Steps";
+import { SummaryBox } from "./SummaryBox";
+import { stepsLabel } from "./steps";
 import { dateLabel, needsStamp } from "./time";
 import { VersionSwitch } from "./VersionSwitch";
 
@@ -54,6 +60,10 @@ export type MessageOps = {
   onFallback: () => void;
   /** What the error card of a failed answer needs. */
   errors: ErrorEnv;
+  /** Answer the step-limit card or the stuck card. */
+  onDecide: (d: Decision) => void;
+  /** 「繼續」 on the card of an interrupted turn. */
+  onResume: () => void;
 };
 
 function copyItem(text: string): MenuItem {
@@ -159,9 +169,16 @@ function Reply(props: {
   errors?: ErrorEnv;
   pick: (n: number) => void;
   reacts?: ReactProps;
+  /** The steps are opened (from the ⋯ menu). */
+  steps?: boolean;
+  /** This is the last thing in the chat: an interrupted turn then offers 「繼續」. */
+  latest?: boolean;
+  /** Answers to the cards; absent in read-only history. */
+  ops?: Pick<MessageOps, "onDecide" | "onResume">;
 }) {
-  const { item, shown, again } = props;
+  const { item, shown, again, ops } = props;
   const stopped = shown.status === "stopped" || shown.interrupted;
+  const card = shown.card;
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
@@ -170,10 +187,25 @@ function Reply(props: {
           {n}
         </p>
       ))}
+      {props.steps && shown.steps?.length ? (
+        <Steps steps={shown.steps} />
+      ) : null}
       {shown.text ? (
         <div className="text">
           <Markdown text={shown.text} streaming={shown.status === "running"} />
         </div>
+      ) : null}
+      {ops && card?.kind === "limit" ? (
+        <LimitCard card={card} onDecide={ops.onDecide} />
+      ) : null}
+      {ops && card?.kind === "stuck" ? (
+        <StuckCard card={card} onDecide={ops.onDecide} />
+      ) : null}
+      {shown.status === "interrupted" && props.latest ? (
+        <ResumeCard
+          tools={shown.resume ?? []}
+          onResume={shown === item ? ops?.onResume : undefined}
+        />
       ) : null}
       {shown.status === "failed" && shown.error ? (
         <ErrorCard
@@ -186,12 +218,16 @@ function Reply(props: {
       {props.reacts ? (
         <ReactionPills emojis={shown.reactions} {...props.reacts} />
       ) : null}
-      {shown.status !== "running" && (props.all > 1 || stopped) ? (
+      {shown.status !== "running" &&
+      (props.all > 1 ||
+        stopped ||
+        (shown.status === "interrupted" && !props.latest)) ? (
         <p className="meta">
           {props.all > 1 ? (
             <VersionSwitch at={props.at} total={props.all} pick={props.pick} />
           ) : null}
           {stopped ? "已停止" : ""}
+          {shown.status === "interrupted" && !props.latest ? "已中斷" : ""}
         </p>
       ) : null}
     </div>
@@ -207,6 +243,7 @@ function BotRow(props: {
   const { item, ops, last } = props;
   const [picked, setPicked] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
   // which picker is open: the one by the hover buttons, or the one by the pills
   const [picker, setPicker] = useState<"hov" | "pills" | null>(null);
   const press = useLongPress(() => setMenu(true));
@@ -231,6 +268,14 @@ function BotRow(props: {
         icon: <RefreshCw size={14} />,
         run: ops.onRegenerate,
       });
+    const n = shown.steps?.length ?? 0;
+    if (n > 0)
+      menuItems.push({
+        key: "steps",
+        label: stepsLabel(n, stepsOpen),
+        icon: <ListChecks size={14} />,
+        run: () => setStepsOpen(!stepsOpen),
+      });
     menuItems.push(forkItem(ops, item.end_seq));
   }
   const react = (emoji: string, on: boolean) =>
@@ -253,6 +298,9 @@ function BotRow(props: {
         again={can ? ops.onRegenerate : undefined}
         fallback={can ? ops.onFallback : undefined}
         errors={ops?.errors}
+        steps={stepsOpen}
+        latest={last}
+        ops={ops && last ? ops : undefined}
         pick={setPicked}
         reacts={
           ops && settled
@@ -329,19 +377,22 @@ function UserRow(props: {
   );
 }
 
+/** A line of the chat itself rather than a message or answer. */
+const aside = (i: ChatItem | undefined) =>
+  i?.kind === "notice" || i?.kind === "summary";
+
 /** Time of the message or answer before `at` (lines of the chat itself do not count). */
 function stampBefore(items: ChatItem[], at: number): number | null {
   for (let n = at - 1; n >= 0; n--) {
     const i = items[n];
-    if (i && i.kind !== "notice") return i.at_ms;
+    if (i && !aside(i)) return i.at_ms;
   }
   return null;
 }
 
 /** Position of the last message or answer (lines of the chat itself do not count). */
 function lastReal(items: ChatItem[]): number {
-  for (let n = items.length - 1; n >= 0; n--)
-    if (items[n]?.kind !== "notice") return n;
+  for (let n = items.length - 1; n >= 0; n--) if (!aside(items[n])) return n;
   return -1;
 }
 
@@ -367,7 +418,7 @@ export function Messages(props: {
         const before = stampBefore(items, at);
         return (
           <Fragment key={`${i.kind}${i.kind === "bot" ? i.turn_id : i.seq}`}>
-            {i.kind !== "notice" && needsStamp(before, i.at_ms) ? (
+            {!aside(i) && needsStamp(before, i.at_ms) ? (
               <p className="stamp" data-seq={`stamp${i.seq}`}>
                 {dateLabel(i.at_ms)}
               </p>
@@ -381,6 +432,8 @@ export function Messages(props: {
               <p className="notice" data-seq={i.seq}>
                 {i.text}
               </p>
+            ) : i.kind === "summary" ? (
+              <SummaryBox text={i.text} seq={i.seq} />
             ) : i.kind === "user" ? (
               <UserRow
                 text={i.text}
