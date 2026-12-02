@@ -2,6 +2,7 @@
 
 use axum::http::{Method, StatusCode, header};
 use serde_json::json;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::test_support::Client;
 
@@ -155,7 +156,6 @@ async fn an_upload_cut_off_midway_leaves_no_file_and_no_row() {
     let (addr, cookie) = c.listen().await;
     let body = vec![1u8; 2000];
     let mut res = tokio::net::TcpStream::connect(addr).await.unwrap();
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let head = format!(
         "POST /api/attachments?name=whole.bin HTTP/1.1\r\nHost: x\r\nCookie: {cookie}\r\n\
          Content-Type: application/octet-stream\r\nContent-Length: 2000\r\nConnection: close\r\n\r\n"
