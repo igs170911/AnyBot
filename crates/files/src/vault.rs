@@ -7,7 +7,7 @@ use anybot_store::{SecretInfo, Vault};
 use serde_json::{Value, json};
 
 use super::{arg_str, object, words};
-use crate::tools::{BoxFuture, Tool, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 /// Kinds a Bot may be told about; service keys are AnyBot's own.
 const KINDS: &[&str] = &["login", "card", "contact", "command_key"];

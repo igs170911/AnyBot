@@ -36,7 +36,7 @@ use std::sync::Arc;
 use anybot_store::{Db, Vault};
 use serde_json::{Value, json};
 
-use crate::tools::{BoxFuture, Tool, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 pub use anybot_tools::{Hide, NoSandbox, Sandbox, SandboxCall};
 pub use inbox::save_to_inbox;

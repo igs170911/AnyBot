@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex};
 
 use std::future::Future;
 
-use anybot_agent::{Agent, Files, Toolbox};
+use anybot_agent::{Agent, Toolbox};
+use anybot_files::Files;
 use anybot_gate::PermissionGate;
 use anybot_provider::{AcpPool, Backoff};
 use anybot_sandbox::{Engine, Jail};

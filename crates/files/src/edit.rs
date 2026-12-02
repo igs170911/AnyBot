@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use similar::{ChangeTag, TextDiff};
 
 use super::{Files, arg_str, object, paths, words};
-use crate::tools::{BoxFuture, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 /// Files this big or bigger are not kept before an edit.
 const MAX_BACKUP: usize = 2 * 1024 * 1024;

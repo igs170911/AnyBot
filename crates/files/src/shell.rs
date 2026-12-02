@@ -13,7 +13,7 @@ use tokio::sync::watch;
 
 use super::jobs::{Guard, Job, MAX_BACKGROUND, OutBuf, Screen};
 use super::{Files, SandboxCall, arg_str, env, object, output, paths, pty, words};
-use crate::tools::{BoxFuture, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 const DEFAULT_TIMEOUT_S: u64 = 30;
 const MAX_TIMEOUT_S: u64 = 600;

@@ -174,7 +174,7 @@ async fn send(
         }
         let mut shown = super::attachments::view(&a);
         // a copy in the Bot's work folder, where read_file finds it (FR-out-4)
-        if let Ok(at) = anybot_agent::save_to_inbox(state.db(), bot, &a.id, &a.name).await {
+        if let Ok(at) = anybot_files::save_to_inbox(state.db(), bot, &a.id, &a.name).await {
             shown["inbox"] = Value::String(at);
         }
         files.push(shown);

@@ -5,7 +5,6 @@ mod agent;
 mod control;
 mod cooldown;
 mod error;
-mod files;
 mod gateway;
 mod group;
 mod interject;
@@ -34,10 +33,6 @@ pub use anybot_tools::{
 };
 pub use control::ContextInfo;
 pub use error::{Error, Result};
-pub use files::{
-    Files, Hide, NoSandbox, Sandbox, SandboxCall, data_dir, ensure_work_dir, is_private,
-    resolve_path, save_to_inbox, work_dir,
-};
 pub use gateway::Gateway;
 pub use interject::{SendMode, SendOutcome};
 pub use manage::{ForkInfo, ThreadSummary};

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use super::rig::{Rig, alive, rig, rig_with};
-use crate::files::{Sandbox, SandboxCall, words};
+use crate::{Sandbox, SandboxCall, words};
 
 async fn pids(r: &Rig, file: &str) -> Vec<i32> {
     for _ in 0..100 {

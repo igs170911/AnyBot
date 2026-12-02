@@ -4,7 +4,7 @@ use anybot_store::FileFilter;
 use serde_json::json;
 
 use super::rig::rig;
-use crate::files::{data_dir, words, zip};
+use crate::{data_dir, words, zip};
 
 fn blobs(r: &super::rig::Rig) -> usize {
     std::fs::read_dir(data_dir(&r.db).join("files")).map_or(0, Iterator::count)

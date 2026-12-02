@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::json;
 
 use super::rig::{Rig, rig};
-use crate::files::{Hide, data_dir, resolve_path, words};
+use crate::{Hide, data_dir, resolve_path, words};
 
 #[tokio::test]
 async fn read_file_numbers_lines_and_pages() {
@@ -261,7 +261,7 @@ async fn the_default_work_folder_is_named_after_the_bot() {
     r.db.reset_setting("bot.work_dir", target, "test")
         .await
         .unwrap();
-    let dir = crate::files::work_dir(&r.db, r.bot).await.unwrap();
+    let dir = crate::work_dir(&r.db, r.bot).await.unwrap();
     assert!(
         dir.ends_with(std::path::Path::new("AnyBot").join("測試")),
         "{dir:?}"

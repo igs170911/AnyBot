@@ -6,7 +6,7 @@ use anybot_store::{NewFile, ViewCtx};
 use serde_json::{Value, json};
 
 use super::{Files, arg_str, object, paths, words, zip};
-use crate::tools::{BoxFuture, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 /// The most a file may be unless the setting says otherwise, in MB.
 const DEFAULT_MAX_MB: u64 = 50;

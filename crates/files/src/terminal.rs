@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::jobs::{Job, Screen};
 use super::{Files, arg_str, object, output, words};
-use crate::tools::{BoxFuture, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 const DEFAULT_WAIT_S: u64 = 4;
 const MAX_WAIT_S: u64 = 120;

@@ -5,7 +5,7 @@ mod tests;
 
 use std::path::{Path as FsPath, PathBuf};
 
-use anybot_agent::{is_private, resolve_path, work_dir};
+use anybot_files::{is_private, resolve_path, work_dir};
 use anybot_store::detect_file_kind;
 use axum::extract::{Query, State};
 use axum::response::Response;

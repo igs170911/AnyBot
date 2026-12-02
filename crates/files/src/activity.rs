@@ -4,7 +4,7 @@ use anybot_store::TaskFilter;
 use serde_json::{Value, json};
 
 use super::{object, words};
-use crate::tools::{BoxFuture, Tool, ToolContext, ToolOutput, utc_text};
+use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput, utc_text};
 
 const DAY_MS: i64 = 86_400_000;
 const DEFAULT_DAYS: i64 = 7;

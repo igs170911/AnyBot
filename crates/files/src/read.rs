@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use super::{Files, arg_str, object, output, paths, words};
-use crate::tools::{BoxFuture, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 /// Biggest file read, in bytes.
 const MAX_BYTES: u64 = 8 * 1024 * 1024;

@@ -7,9 +7,9 @@ use anybot_store::{Db, FileSource, Vault};
 use serde_json::Value;
 use tokio::sync::watch;
 
-use crate::files::{Files, Sandbox};
-use crate::test_support::setup;
-use crate::tools::{Tool, ToolContext, ToolOutput};
+use crate::{Files, Sandbox};
+use anybot_tools::test_support::setup;
+use anybot_tools::{Tool, ToolContext, ToolOutput};
 
 pub struct Rig {
     pub db: Db,

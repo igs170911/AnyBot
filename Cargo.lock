@@ -54,18 +54,10 @@ dependencies = [
  "anybot-provider",
  "anybot-store",
  "anybot-tools",
- "grep-matcher",
- "grep-regex",
- "grep-searcher",
- "ignore",
- "nix 0.29.0",
- "portable-pty",
  "serde",
  "serde_json",
- "similar",
  "thiserror 2.0.21",
  "tokio",
- "vt100",
 ]
 
 [[package]]
@@ -88,6 +80,23 @@ dependencies = [
  "chrono-tz",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "anybot-files"
+version = "0.1.0"
+dependencies = [
+ "anybot-store",
+ "anybot-tools",
+ "grep-regex",
+ "grep-searcher",
+ "ignore",
+ "nix 0.29.0",
+ "portable-pty",
+ "serde_json",
+ "similar",
+ "tokio",
+ "vt100",
 ]
 
 [[package]]
@@ -131,6 +140,7 @@ dependencies = [
  "aes-gcm",
  "anybot-agent",
  "anybot-core",
+ "anybot-files",
  "anybot-gate",
  "anybot-provider",
  "anybot-sandbox",

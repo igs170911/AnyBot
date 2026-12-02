@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::tools::{BoxFuture, Tool, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 pub(crate) struct ReadResult;
 
