@@ -15,6 +15,9 @@ use crate::looping::{
 use crate::projection::{Item, Status, project};
 use crate::prompt::{Files, Replay, build_messages_with};
 
+#[cfg(test)]
+mod tests;
+
 /// How full the conversation is: the 「對話長度」 bar.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ContextInfo {
