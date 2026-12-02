@@ -14,6 +14,9 @@ describe("rich replies", () => {
     expect(
       container.querySelector(".markdown-alert-tip strong")?.textContent,
     ).toBe("原型");
+    // Lucide icons, not the plugin's octicons
+    expect(container.querySelector(".octicon")).toBeNull();
+    expect(container.querySelectorAll(".alert-icon")).toHaveLength(2);
   });
   it("leaves a callout marker inside a code fence as code", () => {
     const { container } = render(

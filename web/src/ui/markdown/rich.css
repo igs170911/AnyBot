@@ -128,6 +128,10 @@
   color: var(--kind);
 }
 
+.md .markdown-alert-title .alert-icon {
+  flex: none;
+}
+
 .md .markdown-alert-title .octicon {
   fill: currentColor;
 }

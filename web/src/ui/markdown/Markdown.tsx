@@ -1,3 +1,11 @@
+import {
+  Info,
+  Lightbulb,
+  type LucideIcon,
+  MessageSquareWarning,
+  OctagonAlert,
+  TriangleAlert,
+} from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
@@ -41,11 +49,28 @@ const ALERT_TITLES: Record<string, string> = {
   CAUTION: "小心",
 };
 
-/** The callout title in Chinese (the plugin writes NOTE, TIP, ...). */
+const ALERT_ICONS: Record<string, LucideIcon> = {
+  NOTE: Info,
+  TIP: Lightbulb,
+  IMPORTANT: MessageSquareWarning,
+  WARNING: TriangleAlert,
+  CAUTION: OctagonAlert,
+};
+
+/** The callout title: a Lucide icon (not the plugin's own octicon) and the kind in Chinese. */
 function alertTitle(children: ReactNode): ReactNode {
-  return Array.isArray(children)
-    ? children.map((c) => (typeof c === "string" ? (ALERT_TITLES[c] ?? c) : c))
-    : children;
+  const parts = Array.isArray(children) ? children : [children];
+  const kind = parts.find(
+    (c): c is string => typeof c === "string" && c.trim() in ALERT_ICONS,
+  );
+  if (!kind) return children;
+  const Icon = ALERT_ICONS[kind.trim()] ?? Info;
+  return (
+    <>
+      <Icon size={15} aria-hidden="true" className="alert-icon" />
+      {ALERT_TITLES[kind.trim()] ?? kind}
+    </>
+  );
 }
 
 function textOf(node: unknown): string {
