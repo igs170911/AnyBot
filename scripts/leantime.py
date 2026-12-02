@@ -28,6 +28,16 @@ def rpc(method, params):
     return r.get("result", r.get("error"))
 
 
+LIMIT = 65535  # Leantime keeps a description in a MySQL TEXT column; longer is cut off silently
+
+
+def fits(text):
+    n = len(text.encode())
+    if n > LIMIT:
+        sys.exit(f"too long: {n} bytes > {LIMIT}; Leantime would cut the end off. Shorten it first.")
+    return text
+
+
 def main(a):
     cmd = a[0]
     if cmd == "get":
@@ -36,7 +46,7 @@ def main(a):
         tid, vals = int(a[1]), {"status": int(a[2])}
         if len(a) > 3:
             t = rpc("Tickets.getTicket", {"id": tid})
-            vals["description"] = (t["description"] or "") + open(a[3]).read()
+            vals["description"] = fits((t["description"] or "") + open(a[3]).read())
         print(rpc("Tickets.patchTicket", {"id": tid, "values": vals}))
     elif cmd == "sub":
         parent, sid, st, lf = int(a[1]), int(a[2]), int(a[3]), a[4]
@@ -45,14 +55,14 @@ def main(a):
         if lf != "-":
             desc = desc.split("<hr>")[0] + "<hr>" + open(lf).read()
         print(rpc("Tickets.upsertSubtask", {"values": {"subtaskId": sid, "headline": t["headline"],
-              "description": desc, "status": st}, "parentTicket": parent}))
+              "description": fits(desc), "status": st}, "parentTicket": parent}))
     elif cmd == "wiki-get":
         r = rpc("Wiki.getArticle", {"id": int(a[1]), "projectId": 2})
         json.dump(r, open(a[2], "w"), ensure_ascii=False)
     elif cmd == "wiki-put":
         r = json.load(open(a[1]))
         art = {k: r[k] for k in ("id", "title", "canvasId", "parent", "tags", "data", "status", "author")}
-        art["description"], art["projectId"] = open(a[2]).read(), 2
+        art["description"], art["projectId"] = fits(open(a[2]).read()), 2
         print(rpc("Wiki.updateArticle", {"article": art}))
     else:
         print(__doc__)
