@@ -48,7 +48,6 @@ async fn turn_streams_deltas_then_done() {
     assert_eq!(k[0], "chat.user");
     assert_eq!(k[1], "turn.started");
     assert_eq!(&k[k.len() - 3..], ["model.call", "text.done", "turn.ended"]);
-    wait_idle(&s).await;
     let page = s.agent.messages(s.thread, None, 50).await.unwrap();
     assert!(!page.running);
     match &page.items[1] {
