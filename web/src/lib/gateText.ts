@@ -60,7 +60,7 @@ export function actionText(a: string): string {
 
 /** 「檔案・讀」 */
 export function whatText(category: string, action: string): string {
-  return `${categoryText(category)}・${actionText(action)}`;
+  return `${categoryText(category)}${t("common.dot")}${actionText(action)}`;
 }
 
 export function resultText(r: string): string {

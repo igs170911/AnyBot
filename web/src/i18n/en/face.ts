@@ -25,7 +25,7 @@ export const face: Messages["face"] = {
   main: "Main",
   second: "Second",
   stage: {
-    parts: "{n} accessories",
+    parts: "Accessories: {n}",
     alpha: "{n}% transparent",
     previewState: "Preview state",
   },

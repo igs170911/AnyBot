@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import type { PlanRow, Provider } from "../../lib/api";
+import { codedText } from "../../lib/codedText";
 import { resetClock } from "../../lib/planReset";
 
 /** The buttons a failed answer can offer. */
@@ -51,6 +52,7 @@ export function describeError(
   error: { kind: string | null; message: string },
   ctx: ErrorCtx,
 ): ErrorCardInfo {
+  const said = codedText(error.message);
   const p = ctx.provider;
   const name = p?.name ?? t("chat.err.service");
   const agent = p?.mode === "agent";
@@ -61,7 +63,7 @@ export function describeError(
     case "quota_exceeded":
       return {
         title: row
-          ? t("chat.err.quotaRow", { name, row: row.label })
+          ? t("chat.err.quotaRow", { name, row: codedText(row.label) })
           : t("chat.err.quota", { name }),
         detail: join([
           resetAt ? t("chat.err.resets", { at: resetAt }) : null,
@@ -107,7 +109,7 @@ export function describeError(
     case "unsupported":
       return {
         title: t("chat.err.unsupported", { name }),
-        detail: join([error.message || null, via]),
+        detail: join([said || null, via]),
         actions: [...fb, "models"],
       };
     case "interrupted":
@@ -124,7 +126,7 @@ export function describeError(
       };
     default:
       return {
-        title: error.message || t("chat.err.other"),
+        title: said || t("chat.err.other"),
         detail: via ? `${via}${t("chat.err.end")}` : null,
         actions: [...fb, "retry"],
       };

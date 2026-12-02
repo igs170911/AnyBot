@@ -126,6 +126,7 @@ pub(crate) fn without_images(messages: &[Message]) -> Vec<Message> {
 /// Whether a failed call looks like the model refusing the pictures in it:
 /// "not supported", or a plain 400.
 pub(crate) fn rejects_images(e: &ProviderError) -> bool {
+    // the message is a coded string; `flat` shows its status as `status=400`
     e.kind == ErrorKind::Unsupported
-        || (e.kind == ErrorKind::Other && e.message.contains("HTTP 400"))
+        || (e.kind == ErrorKind::Other && anybot_core::flat(&e.message).contains("status=400"))
 }

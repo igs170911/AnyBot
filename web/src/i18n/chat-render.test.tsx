@@ -189,6 +189,29 @@ describe("the chat in english", () => {
   });
 });
 
+describe("server text in english", () => {
+  it("coded_notes_and_errors_are_translated_by_the_web", () => {
+    setLang("en");
+    const coded = (code: string) =>
+      `@i18n:${JSON.stringify({ code, params: {} })}`;
+    const { container } = render(
+      <Messages
+        items={[
+          user,
+          answer({
+            notes: [coded("note_no_vision")],
+            error: { kind: "other", message: coded("agent_no_answer") },
+          }),
+        ]}
+        pending={[]}
+        onRetry={() => {}}
+      />,
+    );
+    noCjk(container.textContent);
+    expect(container.textContent).not.toContain("@i18n:");
+  });
+});
+
 describe("the editors in english", () => {
   const face = {
     shape: "cat",

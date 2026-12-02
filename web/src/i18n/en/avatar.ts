@@ -147,7 +147,7 @@ export const avatar: Messages["avatar"] = {
   gallery: {
     title: "Face editor 2.0: style samples",
     sub: "Each face once on a light and once on a dark background",
-    parts: "{n} accessories",
+    parts: "Accessories: {n}",
     pattern: " · pattern",
     alpha: " · {n}% transparent",
     eyes: "Eyes",

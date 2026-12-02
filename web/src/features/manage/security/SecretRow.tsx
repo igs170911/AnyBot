@@ -1,12 +1,14 @@
 import { Pencil, Terminal, Trash2, Wrench } from "lucide-react";
 import { t, useT } from "../../../i18n";
 import type { Bot } from "../../../lib/api";
+import { codedText } from "../../../lib/codedText";
 import type { Secret } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
 import { dateText, kindLabel, lastUsedText } from "./secrets";
 
 function usedText(s: Secret, bots: Bot[]): string {
-  if (s.used_by.length) return s.used_by.join(t("security.join"));
+  if (s.used_by.length)
+    return s.used_by.map(codedText).join(t("security.join"));
   if (s.kind !== "command_key") return t("security.row.unused");
   const names = bots.filter((b) => s.bots.includes(b.id)).map((b) => b.name);
   return names.length

@@ -2,6 +2,7 @@ import { Hourglass, LifeBuoy, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../i18n";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
+import { codedText } from "../../lib/codedText";
 import type { Decision } from "../../lib/loopApi";
 import { Button } from "../../ui/Button";
 import { ApprovalCard } from "./ApprovalCard";
@@ -67,8 +68,8 @@ export function StuckCard(props: {
       <LifeBuoy size={18} />
       <div className="loop-body">
         <b>{t("chat.loop.stuck")}</b>
-        <p className="loop-why">{card.reason}</p>
-        <Fact label={t("chat.loop.where")} text={card.summary} />
+        <p className="loop-why">{codedText(card.reason)}</p>
+        <Fact label={t("chat.loop.where")} text={codedText(card.summary)} />
         <Fact label={t("chat.loop.tried")} text={card.tried} />
         <Fact label={t("chat.loop.why")} text={card.why} />
         <Fact label={t("chat.loop.need")} text={card.need} />

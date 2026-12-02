@@ -45,6 +45,9 @@ export const en: Messages = {
     close: "Close",
     done: "Done",
     gotIt: "Got it",
+    colon: ": ",
+    comma: ", ",
+    dot: " · ",
   },
   tips: {
     replyTitle: "Hover an answer for these",

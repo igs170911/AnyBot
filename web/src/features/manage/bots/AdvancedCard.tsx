@@ -86,7 +86,7 @@ export function AdvancedCard({
         {t("bots.advanced")}
         {own > 0 && (
           <span className="sub">
-            ・
+            {t("common.dot")}
             {isDefault
               ? t("bots.changedDefault", { n: own })
               : t("bots.changedBot", { n: own })}

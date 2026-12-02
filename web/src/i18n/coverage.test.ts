@@ -43,7 +43,10 @@ describe("t() coverage", () => {
     const walkObj = (o: object, p: string) => {
       for (const [k, v] of Object.entries(o)) {
         if (typeof v === "string") {
-          if (/[㐀-鿿]/.test(v) && !p.startsWith("system.language"))
+          if (
+            /[㐀-鿿：，、（）「」・]/.test(v) &&
+            !p.startsWith("system.language")
+          )
             bad.push(`${p}${k}`);
         } else walkObj(v as object, `${p}${k}.`);
       }

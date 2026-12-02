@@ -9,6 +9,7 @@ import type {
   ChatItem,
   QueuedMessage,
 } from "../../lib/api";
+import { codedText } from "../../lib/codedText";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { FileCard } from "./Attachments";
@@ -122,7 +123,7 @@ function Reply(props: {
       {props.who ? <Speaker who={props.who} /> : null}
       {shown.notes.map((n) => (
         <p key={n} className="note">
-          {n}
+          {codedText(n)}
         </p>
       ))}
       {(props.steps || running) && shown.steps?.length ? (
@@ -379,7 +380,7 @@ export function Messages(props: {
             ) : null}
             {i.kind === "notice" ? (
               <p className="notice" data-seq={i.seq}>
-                {i.text}
+                {codedText(i.text)}
               </p>
             ) : i.kind === "summary" ? (
               <SummaryBox text={i.text} seq={i.seq} />

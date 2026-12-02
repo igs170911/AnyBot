@@ -3,6 +3,7 @@ import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
+import { codedText } from "../../../lib/codedText";
 import { secretsApi } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
 import { saving } from "../../../ui/toastStore";
@@ -72,7 +73,7 @@ export function RecoveryCard({
       </div>
       {locked && (
         <p className="error" role="alert">
-          {t("security.recovery.locked", { reason: locked })}
+          {t("security.recovery.locked", { reason: codedText(locked) })}
         </p>
       )}
       <p className="sub">{t("security.recovery.blurb")}</p>

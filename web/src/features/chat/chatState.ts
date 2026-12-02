@@ -7,6 +7,7 @@ import type {
   QueuedMessage,
   ServerEvent,
 } from "../../lib/api";
+import { codedText } from "../../lib/codedText";
 import { applyLoopEvent, closeSteps, resumeOf } from "./loopState";
 import { firstUnread, reactTo } from "./reactions";
 
@@ -158,7 +159,7 @@ function switchNote(b: Body): string {
   return t("chat.status.switched", {
     to: name(b.to),
     from: name(b.from),
-    reason: str(b.reason),
+    reason: codedText(str(b.reason)),
   });
 }
 

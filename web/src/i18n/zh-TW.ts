@@ -47,6 +47,9 @@ export const zhTW = {
     close: "關閉",
     done: "完成",
     gotIt: "知道了",
+    colon: "：",
+    comma: "，",
+    dot: "・",
   },
   tips: {
     replyTitle: "滑過回答就有這些",

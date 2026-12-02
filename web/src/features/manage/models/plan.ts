@@ -1,5 +1,6 @@
 import { t } from "../../../i18n";
 import type { PlanRow, Provider } from "../../../lib/api";
+import { codedText } from "../../../lib/codedText";
 
 export { resetText, rowReset } from "../../../lib/planReset";
 
@@ -57,7 +58,7 @@ export function highestRow(rows: PlanRow[]): PlanRow | null {
 /** The list row's text: "本週 18%" for the row used most, or null. */
 export function planSummary(p: Provider): string | null {
   const r = highestRow(p.plan?.rows ?? []);
-  return r ? `${r.label} ${percentOf(r.used_percent)}%` : null;
+  return r ? `${codedText(r.label)} ${percentOf(r.used_percent)}%` : null;
 }
 
 /** A number with thousands separators. */

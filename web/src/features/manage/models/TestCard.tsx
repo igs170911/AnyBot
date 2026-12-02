@@ -1,6 +1,7 @@
 import { Check, CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { t, useT } from "../../../i18n";
 import type { Provider } from "../../../lib/api";
+import { codedText } from "../../../lib/codedText";
 import { Button } from "../../../ui/Button";
 import { statusOf } from "./status";
 
@@ -27,7 +28,7 @@ export function TestCard({
   const tested =
     p.mode === "agent" ? p.test_state !== null : p.last_test_ok !== null;
   const ok = st.tone === "ok";
-  const why = note || (!ok && tested ? p.test_message : "");
+  const why = note || (!ok && tested ? codedText(p.test_message) : "");
   return (
     <section className="sec" aria-label={t("models.test.title")}>
       <div className="sec-h">
