@@ -1,0 +1,277 @@
+//! `/api/gate`: the permission rules of each Bot (and the template new Bots
+//! copy), the 「試試看」 box, answers to approval cards, and the sandbox list.
+//!
+//! Errors are codes after `gate:` (for example `gate:bad_target`); the web
+//! turns them into words.
+
+#[cfg(test)]
+mod tests;
+
+use anybot_agent::{Choice, Judgement, TryInput};
+use anybot_store::{Error, GATE_TEMPLATE, GateRule, NewGateRule};
+use axum::extract::{Path, Query, State};
+use axum::http::StatusCode;
+use axum::routing::{get, post, put};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::error::ApiError;
+use crate::state::AppState;
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/gate/rules", get(list).post(add))
+        .route("/gate/rules/copy", post(copy))
+        .route("/gate/rules/{id}", put(update).delete(remove))
+        .route("/gate/try", post(try_it))
+        .route("/gate/answer", post(answer))
+        .route("/gate/sandbox", get(sandbox))
+}
+
+fn code(c: &str) -> ApiError {
+    ApiError::bad_request(format!("gate:{c}"))
+}
+
+fn map(e: Error) -> ApiError {
+    match e {
+        Error::BadRule(c) => code(&c),
+        other => other.into(),
+    }
+}
+
+fn view(r: &GateRule) -> Value {
+    json!({
+        "id": r.id, "bot_id": r.bot_id, "category": r.category, "action": r.action,
+        "target": r.target, "machine": r.machine, "result": r.result, "note": r.note,
+        "enabled": r.enabled, "hits": r.hits, "last_hit_ms": r.last_hit_ms,
+    })
+}
+
+/// A Bot that exists, or 0 for the template.
+async fn check_bot(state: &AppState, id: i64) -> Result<(), ApiError> {
+    if id == GATE_TEMPLATE || state.db().get_bot(id).await?.is_some() {
+        return Ok(());
+    }
+    Err(ApiError::new(StatusCode::NOT_FOUND, "gate:no_bot"))
+}
+
+#[derive(Deserialize)]
+struct BotQuery {
+    bot: i64,
+    machine: Option<String>,
+}
+
+async fn list(
+    State(state): State<AppState>,
+    Query(q): Query<BotQuery>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, q.bot).await?;
+    let rules = state.db().gate_rules(q.bot).await.map_err(map)?;
+    let views: Vec<Value> = rules.iter().map(view).collect();
+    Ok(Json(json!({ "rules": views })))
+}
+
+#[derive(Deserialize)]
+struct RuleBody {
+    category: String,
+    action: String,
+    target: String,
+    #[serde(default = "every_machine")]
+    machine: String,
+    result: String,
+    #[serde(default)]
+    note: String,
+    #[serde(default = "yes")]
+    enabled: bool,
+}
+
+fn every_machine() -> String {
+    "*".into()
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl From<RuleBody> for NewGateRule {
+    fn from(b: RuleBody) -> Self {
+        Self {
+            category: b.category,
+            action: b.action,
+            target: b.target.trim().to_owned(),
+            machine: b.machine.trim().to_owned(),
+            result: b.result,
+            note: b.note,
+            enabled: b.enabled,
+        }
+    }
+}
+
+async fn add(
+    State(state): State<AppState>,
+    Query(q): Query<BotQuery>,
+    Json(body): Json<RuleBody>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, q.bot).await?;
+    let r = state
+        .db()
+        .gate_add_rule(q.bot, body.into())
+        .await
+        .map_err(map)?;
+    Ok(Json(view(&r)))
+}
+
+async fn update(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<RuleBody>,
+) -> Result<Json<Value>, ApiError> {
+    let r = state
+        .db()
+        .gate_update_rule(id, body.into())
+        .await
+        .map_err(map)?;
+    r.map(|r| Json(view(&r)))
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "gate:no_rule"))
+}
+
+async fn remove(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    if !state.db().gate_delete_rule(id).await.map_err(map)? {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "gate:no_rule"));
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct CopyBody {
+    from: i64,
+    to: Vec<i64>,
+}
+
+/// Replace the rules of other Bots with this list (FR-gate-6).
+async fn copy(
+    State(state): State<AppState>,
+    Json(body): Json<CopyBody>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, body.from).await?;
+    for id in &body.to {
+        check_bot(&state, *id).await?;
+        if *id != body.from {
+            state
+                .db()
+                .gate_copy_rules(body.from, *id)
+                .await
+                .map_err(map)?;
+        }
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+struct TryBody {
+    bot: i64,
+    category: String,
+    #[serde(default)]
+    action: String,
+    text: String,
+}
+
+/// The judgement as the 「試試看」 box shows it.
+fn judgement_view(j: &Judgement, rules: &[GateRule]) -> Value {
+    let rule_of = |id: Option<i64>| id.and_then(|i| rules.iter().find(|r| r.id == i)).map(view);
+    let results: Vec<Value> = j
+        .results
+        .iter()
+        .map(|(a, v)| {
+            json!({
+                "category": a.category, "action": a.action, "target": a.target,
+                "outcome": v.outcome.name(), "rule": rule_of(v.rule),
+            })
+        })
+        .collect();
+    json!({
+        "outcome": j.outcome.name(), "why": j.why.code(), "mode": j.mode.name(),
+        "rule": rule_of(j.rule), "results": results, "unreadable": j.unreadable,
+    })
+}
+
+async fn try_it(
+    State(state): State<AppState>,
+    Json(body): Json<TryBody>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, body.bot).await?;
+    if body.text.trim().is_empty() || body.text.chars().count() > 2000 {
+        return Err(code("bad_target"));
+    }
+    let input = TryInput {
+        category: body.category,
+        action: body.action,
+        text: body.text,
+    };
+    let j = state
+        .gate()
+        .try_input(body.bot, &input)
+        .await
+        .map_err(map)?;
+    let rules = state.gate().rules_of(body.bot).await.map_err(map)?;
+    Ok(Json(judgement_view(&j, &rules)))
+}
+
+#[derive(Deserialize)]
+struct Edit {
+    category: String,
+    action: String,
+    target: String,
+    #[serde(default = "every_machine")]
+    machine: String,
+}
+
+#[derive(Deserialize)]
+struct AnswerBody {
+    turn_id: i64,
+    call_id: String,
+    choice: String,
+    #[serde(default)]
+    rules: Vec<Edit>,
+}
+
+/// A button of an approval card. Allowed rules are checked before anything
+/// happens, so a bad draft leaves the card open.
+async fn answer(
+    State(state): State<AppState>,
+    Json(body): Json<AnswerBody>,
+) -> Result<Json<Value>, ApiError> {
+    let choice = Choice::parse(&body.choice).ok_or_else(|| code("bad_choice"))?;
+    let edits: Vec<(String, String, String, String)> = body
+        .rules
+        .into_iter()
+        .map(|e| (e.category, e.action, e.target.trim().to_owned(), e.machine))
+        .collect();
+    let sent = state
+        .gate()
+        .answer(body.turn_id, &body.call_id, choice, &edits)
+        .map_err(code)?;
+    if !sent {
+        return Err(ApiError::conflict("gate:not_waiting"));
+    }
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// What the sandbox must keep closed for a Bot (read by #115).
+async fn sandbox(
+    State(state): State<AppState>,
+    Query(q): Query<BotQuery>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, q.bot).await?;
+    let machine = q.machine.unwrap_or_else(|| "host".into());
+    let rules = state
+        .gate()
+        .sandbox_rules(q.bot, &machine)
+        .await
+        .map_err(map)?;
+    Ok(Json(rules.to_json()))
+}

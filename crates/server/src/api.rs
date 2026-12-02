@@ -3,6 +3,7 @@
 mod attachments;
 mod bots;
 mod events;
+mod gate;
 mod groups;
 mod https;
 mod providers;
@@ -29,6 +30,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(attachments::routes())
         .merge(bots::routes())
         .merge(events::routes())
+        .merge(gate::routes())
         .merge(groups::routes())
         .merge(https::routes())
         .merge(settings::routes())

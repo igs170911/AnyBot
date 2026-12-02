@@ -84,10 +84,16 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
+  // An approval card (#113) says so in the browser's language; the rest of the body is the command.
+  let body = data.body || "";
+  if (data.kind === "approve") {
+    const zh = (self.navigator.language || "").toLowerCase().startsWith("zh");
+    body = `${zh ? "等你核准" : "Needs your approval"}: ${body}`;
+  }
   // The same tag (one per Bot) makes a newer notification replace the older one.
   event.waitUntil(
     self.registration.showNotification(data.title || "AnyBot", {
-      body: data.body || "",
+      body,
       icon: "/icon-192.png",
       badge: "/icon-192.png",
       tag: data.tag || "anybot",
