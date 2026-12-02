@@ -12,7 +12,7 @@ use super::exec::Ran;
 use super::machine::Phase;
 use super::{Call, Turn};
 use crate::error::Result;
-use crate::tools::{GateCall, Verdict};
+use anybot_tools::{GateCall, Verdict};
 
 /// What serving one call of the agent leads to.
 pub(super) enum Hosted {

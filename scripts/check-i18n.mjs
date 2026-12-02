@@ -16,9 +16,10 @@ const CJK = /[㐀-鿿豈-﫿]/;
 const MODEL = [
   "crates/agent/src/prompt.rs",
   "crates/agent/src/prompt/",
-  "crates/agent/src/files/words.rs",
-  "crates/agent/src/sandbox/words.rs",
+  "crates/files/src/words.rs",
+  "crates/sandbox/src/words.rs",
   "crates/agent/src/words.rs",
+  "crates/tools/src/words.rs",
   "crates/provider/src/words.rs",
   "crates/store/src/secrets/words.rs",
   // the scripted test agent speaks Chinese so the tests can check what reaches the chat

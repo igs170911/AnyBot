@@ -2,25 +2,6 @@
 //! summary, title and stuck prompts, hints. Not shown as interface text, so it
 //! is not translated through the catalog (`scripts/check-i18n.mjs` skips it).
 
-pub const NOW_DESC: &str = "取得現在的日期和時間（UTC）。";
-pub const WAIT_DESC: &str = "等待幾秒再繼續（最多 600 秒），例如等網頁或程式跑完。";
-pub const WAIT_SECONDS: &str = "要等幾秒";
-pub const WAIT_BAD_SECONDS: &str = "seconds 要是不小於 0 的數字";
-pub const WAIT_STOPPED: &str = "等待被停止了";
-pub const READ_RESULT_DESC: &str =
-    "重新讀取一個已收起的工具結果。給結果的編號（收起的結果上寫著「編號 #數字」）。";
-pub const READ_RESULT_ID: &str = "結果的編號";
-pub const READ_RESULT_BAD_ID: &str = "id 要是整數";
-
-pub fn waited(s: f64) -> String {
-    format!("等了 {s} 秒")
-}
-pub fn result_not_found(id: u64) -> String {
-    format!("找不到編號 #{id} 的結果")
-}
-
-pub const CLIPPED: &str = "…（太長，後面的省略了）";
-
 pub const STOPPED: &str = "已停止";
 pub const BAD_JSON: &str = "參數不是合法的 JSON，請重新呼叫";
 pub fn no_such_tool(name: &str) -> String {

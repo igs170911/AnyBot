@@ -8,7 +8,8 @@ use serde_json::Value;
 
 use super::scripted::{Reply, Scripted};
 use super::{build, wait_for};
-use crate::{Agent, Gate, SendMode, Tool, Toolbox};
+use crate::{Agent, SendMode};
+use anybot_tools::{Gate, Tool, Toolbox};
 
 /// One Bot whose model is a rule and whose tools are fakes.
 pub struct L {

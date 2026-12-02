@@ -5,10 +5,11 @@ use std::time::Duration;
 use anybot_provider::{Request, Role};
 use serde_json::{Value, json};
 
+use crate::Decision;
 use crate::projection::{Card, Item, Status};
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, all_text, is_aside, results_in};
-use crate::{Decision, ToolOutput};
+use anybot_tools::ToolOutput;
 
 /// Asks for a tool again and again with new arguments each time.
 fn forever(r: &Request) -> Reply {

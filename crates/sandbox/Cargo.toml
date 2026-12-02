@@ -1,0 +1,16 @@
+[package]
+name = "anybot-sandbox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anybot-core = { version = "0.1.0", path = "../core" }
+anybot-tools = { version = "0.1.0", path = "../tools" }
+
+# Landlock (Linux sandbox, #115): the one maintained safe wrapper (the workspace forbids unsafe); pinned because the ABI mapping changes between releases
+[target.'cfg(target_os = "linux")'.dependencies]
+landlock = "=0.4.8"

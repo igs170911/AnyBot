@@ -11,7 +11,7 @@ use serde_json::json;
 use crate::projection::{Item, Status};
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
-use crate::{Tool, ToolOutput};
+use anybot_tools::{Tool, ToolOutput};
 
 /// Two steps of tools, then the answer; what to do is read from the results.
 fn two_tools(r: &Request) -> Reply {
@@ -219,7 +219,7 @@ const STEPS: usize = 1000;
 #[ignore = "slow in a debug build; run with --release"]
 async fn the_loop_costs_at_most_ten_milliseconds_a_step() {
     let probe = Probe::new("look", |_| ToolOutput::ok("好"));
-    let mut tb = crate::Toolbox::empty();
+    let mut tb = anybot_tools::Toolbox::empty();
     tb.register(probe.clone());
     let gw = Arc::new(Quick(std::sync::atomic::AtomicUsize::new(0)));
     let (db, agent, _bot, thread) = crate::test_support::build("perf-loop", 1, gw, tb).await;

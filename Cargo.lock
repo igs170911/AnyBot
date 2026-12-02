@@ -53,21 +53,11 @@ dependencies = [
  "anybot-core",
  "anybot-provider",
  "anybot-store",
- "grep-matcher",
- "grep-regex",
- "grep-searcher",
- "ignore",
- "landlock",
- "nix 0.29.0",
- "portable-pty",
- "rand_core 0.6.4",
+ "anybot-tools",
  "serde",
  "serde_json",
- "sha2 0.10.9",
- "similar",
  "thiserror 2.0.21",
  "tokio",
- "vt100",
 ]
 
 [[package]]
@@ -93,6 +83,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-files"
+version = "0.1.0"
+dependencies = [
+ "anybot-store",
+ "anybot-tools",
+ "grep-regex",
+ "grep-searcher",
+ "ignore",
+ "nix 0.29.0",
+ "portable-pty",
+ "serde_json",
+ "similar",
+ "tokio",
+ "vt100",
+]
+
+[[package]]
+name = "anybot-gate"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-store",
+ "anybot-tools",
+ "rand_core 0.6.4",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+]
+
+[[package]]
 name = "anybot-provider"
 version = "0.1.0"
 dependencies = [
@@ -105,14 +125,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-sandbox"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-tools",
+ "landlock",
+]
+
+[[package]]
 name = "anybot-server"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "anybot-agent",
  "anybot-core",
+ "anybot-files",
+ "anybot-gate",
  "anybot-provider",
+ "anybot-sandbox",
  "anybot-store",
+ "anybot-tools",
  "argon2",
  "aws-lc-rs",
  "axum",
@@ -154,6 +187,16 @@ dependencies = [
  "sha1",
  "sha2 0.10.9",
  "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "anybot-tools"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-store",
+ "serde_json",
  "tokio",
 ]
 

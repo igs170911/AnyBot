@@ -11,7 +11,8 @@ use anybot_provider::{DoneReason, ErrorKind, Event, Part, ProviderError, Request
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use crate::{BoxFuture, Gateway, Tool, ToolContext, ToolOutput};
+use crate::Gateway;
+use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 /// What the model does with one request.
 #[derive(Clone, Default)]

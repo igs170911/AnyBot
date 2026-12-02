@@ -4,9 +4,13 @@ use std::sync::{Arc, Mutex};
 
 use std::future::Future;
 
-use anybot_agent::{Agent, Engine, Files, Jail, PermissionGate, Toolbox};
+use anybot_agent::Agent;
+use anybot_files::Files;
+use anybot_gate::PermissionGate;
 use anybot_provider::{AcpPool, Backoff};
+use anybot_sandbox::{Engine, Jail};
 use anybot_store::{Db, Vault};
+use anybot_tools::Toolbox;
 use tokio::sync::{broadcast, watch};
 
 use crate::api::ScanConfig;
@@ -44,7 +48,7 @@ fn make_agent(
         .with_hide(jail);
     let tools = Toolbox::default()
         .with_gate(Arc::new(gate.clone()))
-        .with_files(&files);
+        .with_tools(files.tools());
     Agent::with_toolbox(db.clone(), Arc::new(gateway), tools)
 }
 

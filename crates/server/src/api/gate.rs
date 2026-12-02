@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod tests;
 
-use anybot_agent::{Choice, Judgement, TryInput};
+use anybot_gate::{Choice, Judgement, TryInput};
 use anybot_store::{Error, GATE_TEMPLATE, GateRule, NewGateRule};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;

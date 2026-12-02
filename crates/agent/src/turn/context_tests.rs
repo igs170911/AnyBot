@@ -6,10 +6,10 @@ use std::time::Duration;
 use anybot_provider::{ErrorKind, Part, Request, Role};
 use serde_json::json;
 
-use crate::ToolOutput;
 use crate::projection::Item;
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, all_text, is_aside, is_summary, results_in};
+use anybot_tools::ToolOutput;
 
 const MARK: &str = "較早的對話已整理成摘要";
 

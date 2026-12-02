@@ -1,0 +1,88 @@
+//! Judging a call without doing anything about it: no card, no log.
+
+use anybot_core::Mode;
+
+use super::PermissionGate;
+use super::extract::Where;
+use super::judge::{Call, judge_call};
+use super::matcher::{Base, Outcome};
+
+impl PermissionGate {
+    /// Whether the rules let `call` run at once (neither asked nor blocked).
+    pub(super) async fn allows_at_once(&self, call: &anybot_tools::GateCall) -> bool {
+        let Ok(s) = self.setup(call.bot_id).await else {
+            return false;
+        };
+        if s.mode == Mode::AllowAll {
+            return true;
+        }
+        let (home, work) = (self.inner.home.as_path(), s.work.as_path());
+        let c = Call {
+            tool: &call.tool,
+            category: call.category.as_deref(),
+            args: &call.args,
+        };
+        let mut j = judge_call(
+            s.mode,
+            &s.rules,
+            &c,
+            &Where { home, work },
+            &Base { home, work },
+        );
+        self.ask_if_unsandboxed(&mut j, &call.tool);
+        j.outcome == Outcome::Allow
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use anybot_store::Target;
+    use serde_json::json;
+    use tokio::sync::watch;
+
+    use super::PermissionGate;
+    use anybot_tools::test_support::setup;
+    use anybot_tools::{Gate, GateCall};
+
+    fn call(bot: i64, thread: i64, tool: &str, args: serde_json::Value) -> GateCall {
+        GateCall {
+            bot_id: bot,
+            thread_id: thread,
+            turn_id: 1,
+            step: 1,
+            call_id: "c".into(),
+            tool: tool.into(),
+            category: None,
+            args,
+            stop: watch::channel(false).1,
+        }
+    }
+
+    #[tokio::test]
+    async fn would_allow_judges_without_asking_and_follows_the_mode() {
+        let s = setup("gate-dry", 1).await;
+        let g = PermissionGate::new(s.db.clone(), "/h/u".into());
+        let shell = call(
+            s.bot,
+            s.thread,
+            "shell",
+            json!({ "command": "cat ~/.ssh/id_rsa" }),
+        );
+        let now = call(s.bot, s.thread, "now", json!({}));
+        assert!(g.would_allow(&now).await, "the template allows `now`");
+        assert!(!g.would_allow(&shell).await, "a rule blocks it");
+        let target = Target::Bot(s.bot);
+        let all = json!("allow_all");
+        s.db.set_setting("bot.permission_mode", target, all, "test")
+            .await
+            .unwrap();
+        assert!(g.would_allow(&shell).await);
+        assert!(
+            s.db.read_since(0, 1000)
+                .await
+                .unwrap()
+                .iter()
+                .all(|e| { !e.data.kind.starts_with("gate.") })
+        );
+    }
+}

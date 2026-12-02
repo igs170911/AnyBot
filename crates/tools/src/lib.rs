@@ -1,0 +1,35 @@
+//! The interfaces between the conversation loop and what it runs: [`Tool`],
+//! [`Gate`], [`Toolbox`], the [`Permit`] a tool is run with, and the seams of
+//! the sandbox ([`Sandbox`], [`Hide`], [`Closed`]).
+//!
+//! * The permission gate (`anybot-gate`) implements [`Gate`]: `check` waits
+//!   for the user's decision when it must ask (the chat shows 「等你允許」 for
+//!   as long as `check` has not returned) and answers [`Verdict`]; `hides`
+//!   removes the tools whose rule says 「一律擋」 from the list the model sees
+//!   (FR-loop-2). Install it with [`Toolbox::with_gate`].
+//! * The file and command tools (`anybot-files`) implement [`Tool`] and are
+//!   added with [`Toolbox::with_tools`]. A tool that belongs to one of the Bot's
+//!   「能做什麼」 switches names it in [`Tool::category`] (`files`, `browser`,
+//!   `screen`). A tool that starts a process must stop it when its future is
+//!   dropped (`kill_on_drop`) or when `ctx.cancelled()` resolves: both happen
+//!   when the user presses stop (FR-loop-16).
+
+mod builtin;
+mod gate;
+mod permit;
+mod sandbox;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
+mod tool;
+mod toolbox;
+mod words;
+
+#[cfg(test)]
+mod tests;
+
+pub use builtin::{builtin_tools, utc_text};
+pub use gate::{AllowAll, Gate, GateCall, Verdict};
+pub use permit::Permit;
+pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
+pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip};
+pub use toolbox::Toolbox;
