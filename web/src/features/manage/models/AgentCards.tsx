@@ -6,6 +6,7 @@ import {
   api,
 } from "../../../lib/api";
 import { AgentCardGrid } from "../../../ui/AgentCards";
+import { Button } from "../../../ui/Button";
 
 /** The second row of the add dialog: one card per external agent. */
 export function AgentCards({
@@ -85,21 +86,16 @@ export function AgentCards({
       )}
       {error && <p className="msg bad">{error}</p>}
       <div className="actions">
-        <button
-          type="button"
-          className="btn"
-          onClick={added ? onFinish : onClose}
-        >
+        <Button onClick={added ? onFinish : onClose}>
           {added ? "完成" : "取消"}
-        </button>
-        <button
-          type="button"
-          className="btn primary"
+        </Button>
+        <Button
+          variant="primary"
           disabled={busy || !current || !launch.trim()}
           onClick={() => current && add(current, launch)}
         >
           加入並測試
-        </button>
+        </Button>
       </div>
     </section>
   );

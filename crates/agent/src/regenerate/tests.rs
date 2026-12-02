@@ -147,3 +147,26 @@ async fn resend_runs_turn_without_new_message() {
         Err(Error::Invalid(_))
     ));
 }
+
+#[tokio::test]
+async fn resting_the_main_model_makes_the_rerun_start_with_the_fallback() {
+    let s = setup("regen-rest", 2).await;
+    let mut models = s.db.get_bot_models(s.bot).await.unwrap();
+    models.push(anybot_store::BotModel {
+        rank: 1,
+        provider_id: 2,
+        model: "m1".into(),
+        thinking: "auto".into(),
+    });
+    s.db.set_bot_models(s.bot, models).await.unwrap();
+    s.fake.script(1, vec![Step::Text("主"), Step::Done]);
+    say(&s, "c1", "問").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    s.fake.script(2, vec![Step::Text("備"), Step::Done]);
+    s.agent.rest_main_model(s.thread).await.unwrap();
+    s.agent.regenerate(s.thread).await.unwrap();
+    wait_for(&s.db, s.thread, "turn.ended", 2).await;
+    let calls = s.fake.calls();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].0, 2);
+}

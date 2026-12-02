@@ -28,7 +28,8 @@ self.addEventListener("activate", (event) => {
 // ---- 4. fetch ----
 // Never touched: anything that is not a same-origin GET, and /api/ (which
 // carries the event stream). Pages go to the network first and fall back to
-// the cached shell; built files (their names carry a hash) come from the cache.
+// the cached shell; built files (their names carry a hash) and font slices come from the cache;
+// font slices are not in the precache list, they are kept the first time a page uses them.
 async function pageRequest(request) {
   try {
     const res = await fetch(request);
@@ -62,7 +63,10 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
     event.respondWith(pageRequest(request));
-  } else if (url.pathname.startsWith("/assets/")) {
+  } else if (
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/fonts/")
+  ) {
     event.respondWith(builtFile(request));
   }
 });

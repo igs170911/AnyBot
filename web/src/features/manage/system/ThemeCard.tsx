@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { ApiError, api } from "../../../lib/api";
+import { api } from "../../../lib/api";
 import {
   applyTheme,
   isThemeChoice,
   type ThemeChoice,
 } from "../../../theme/theme";
 import { Segmented } from "../../../ui/Segmented";
+import { saving } from "../../../ui/toastStore";
 
 const KEY = "appearance.theme";
 const OPTIONS: { value: ThemeChoice; label: string }[] = [
@@ -29,13 +30,10 @@ export function ThemeCard() {
     const before = value;
     setValue(next);
     applyTheme(next);
-    setError("");
-    try {
-      await api.putSetting(KEY, next);
-    } catch (e) {
+    const saved = await saving(() => api.putSetting(KEY, next));
+    if (saved === undefined) {
       setValue(before);
       if (before) applyTheme(before);
-      setError(e instanceof ApiError ? e.message : "存不起來");
     }
   }
 

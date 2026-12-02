@@ -1,0 +1,54 @@
+{
+  "app.css": {
+    "hex": 0,
+    "radius": 9
+  },
+  "features/auth/AuthPage.tsx": {
+    "hex": 1,
+    "radius": 0
+  },
+  "features/chat/chat.css": {
+    "hex": 0,
+    "radius": 15
+  },
+  "features/chat/messages.css": {
+    "hex": 0,
+    "radius": 9
+  },
+  "features/manage/bots/FaceDialog.tsx": {
+    "hex": 1,
+    "radius": 0
+  },
+  "features/pwa/pwa.css": {
+    "hex": 7,
+    "radius": 6
+  },
+  "features/setup/SetupFrame.tsx": {
+    "hex": 1,
+    "radius": 0
+  },
+  "features/setup/setup.css": {
+    "hex": 0,
+    "radius": 3
+  },
+  "features/shell/shell.css": {
+    "hex": 0,
+    "radius": 9
+  },
+  "features/threads/threads.css": {
+    "hex": 0,
+    "radius": 11
+  },
+  "ui/BrandLogo.tsx": {
+    "hex": 4,
+    "radius": 0
+  },
+  "ui/markdown/markdown.css": {
+    "hex": 0,
+    "radius": 10
+  },
+  "ui/markdown/rich.css": {
+    "hex": 0,
+    "radius": 1
+  }
+}

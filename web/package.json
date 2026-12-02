@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
+    "tokens": "node scripts/check-ui-tokens.mjs",
     "test": "vitest run"
   },
   "dependencies": {

@@ -1,0 +1,33 @@
+.err-card {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s1);
+  padding: var(--s2) var(--s3);
+  border: 1px solid color-mix(in srgb, var(--st-error) 25%, transparent);
+  border-radius: var(--r2);
+  background: var(--st-error-bg);
+  color: var(--ink);
+}
+
+.err-card > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--st-error);
+}
+
+.err-body b {
+  font-size: var(--fs-body);
+}
+
+.err-body p {
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.err-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s1);
+}

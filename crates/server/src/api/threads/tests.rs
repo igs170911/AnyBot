@@ -162,6 +162,13 @@ async fn regenerate_and_resend_api() {
     let page = settled(&mut c, &url, 2).await;
     assert_eq!(page["items"][1]["turn_id"], 2);
     assert_eq!(page["items"][1]["status"], "failed");
+    // `?fallback=true` lets the main model rest first, then runs the same way
+    let with_fallback = format!("{regen}?fallback=true");
+    assert_eq!(
+        c.post(&with_fallback, json!({})).await.status,
+        StatusCode::OK
+    );
+    settled(&mut c, &url, 2).await;
     assert_eq!(
         c.post("/api/threads/99/regenerate", json!({})).await.status,
         StatusCode::NOT_FOUND

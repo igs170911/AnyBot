@@ -112,12 +112,17 @@ export async function fakeService(
     sequence?: string[];
     /** The first this many requests answer 401. */
     failFirst?: number;
+    /** The first this many answer requests (not title requests) fail. */
+    failAnswers?: number;
+    /** What a failing request answers (default 401 invalid_api_key): 429 is a temporary failure. */
+    failWith?: { status: number; code?: string };
     /** Answer 400 to any request that carries a picture. */
     noImages?: boolean;
   } = {},
 ) {
   const asked: string[] = [];
   let failed = 0;
+  let failedAnswers = 0;
   const models: string[] = [];
   const server = createServer((req, res) => {
     if (req.url === "/v1/models") {
@@ -130,17 +135,25 @@ export async function fakeService(
       raw += d.toString();
     });
     req.on("end", () => {
-      if (opts.fail || (opts.failFirst ?? 0) > failed++) {
-        res.statusCode = 401;
-        res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ error: { code: "invalid_api_key" } }));
-        return;
-      }
       const body = JSON.parse(raw) as {
         model?: string;
         max_tokens?: number;
         messages: { role: string; content: unknown }[];
       };
+      const answer = body.max_tokens === undefined;
+      if (
+        opts.fail ||
+        (opts.failFirst ?? 0) > failed++ ||
+        (answer && (opts.failAnswers ?? 0) > failedAnswers++)
+      ) {
+        const how = opts.failWith ?? { status: 401, code: "invalid_api_key" };
+        res.statusCode = how.status;
+        // a rate limit is retried by the client; no waiting in tests
+        if (how.status === 429) res.setHeader("Retry-After", "0");
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ error: { code: how.code } }));
+        return;
+      }
       if (body.max_tokens !== undefined) {
         // a request for a thread title: answer at once, do not count it
         res.setHeader("Content-Type", "text/event-stream");

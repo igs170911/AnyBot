@@ -64,7 +64,7 @@
 
 .nf-note {
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--raise);
   font-size: 13px;
   line-height: 1.6;
@@ -81,7 +81,7 @@
   gap: 6px;
   align-self: flex-start;
   padding: 7px 12px;
-  border-radius: 10px;
+  border-radius: var(--r1);
   background: var(--raise);
   font-size: 13px;
 }

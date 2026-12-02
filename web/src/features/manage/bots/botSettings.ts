@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api, type BotSettings } from "../../../lib/api";
+import { api, type BotSettings } from "../../../lib/api";
+import { saving } from "../../../ui/toastStore";
 
 export type Kind =
   | { type: "bool" }
@@ -51,13 +52,8 @@ export function useBotSettings(who: string) {
   }, [who]);
 
   const apply = useCallback(async (key: string, call: Call) => {
-    setError("");
-    try {
-      const next = await call();
-      setSettings((s) => (s ? { ...s, [key]: next } : s));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "存不起來");
-    }
+    const next = await saving(call);
+    if (next) setSettings((s) => (s ? { ...s, [key]: next } : s));
   }, []);
 
   const set = useCallback(

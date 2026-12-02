@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
-import {
-  ApiError,
-  api,
-  type Bot,
-  type BotDetail,
-  type BotPatch,
-} from "../../../lib/api";
+import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
 import { go } from "../../../lib/router";
+import { Button } from "../../../ui/Button";
+import { saving } from "../../../ui/toastStore";
 import { AbilityCards } from "./AbilityCards";
 import { AdvancedCard } from "./AdvancedCard";
 import { BackLink, BotHeader, DefaultHeader } from "./BotHeader";
@@ -83,12 +79,10 @@ function DeleteDialog({
       <div className="dialog" role="dialog" aria-label="刪除">
         <h2>刪除 {name}？</h2>
         <div className="actions">
-          <button type="button" className="btn" onClick={cancel}>
-            取消
-          </button>
-          <button type="button" className="btn primary" onClick={confirm}>
+          <Button onClick={cancel}>取消</Button>
+          <Button variant="primary" onClick={confirm}>
             刪除
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -113,12 +107,8 @@ export function BotPage({ who }: { who: string }) {
 
   async function save(patch: BotPatch) {
     if (!bot) return;
-    setError("");
-    try {
-      setBot(await api.updateBot(bot.id, patch));
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "存不起來");
-    }
+    const next = await saving(() => api.updateBot(bot.id, patch));
+    if (next) setBot(next);
   }
 
   async function remove() {

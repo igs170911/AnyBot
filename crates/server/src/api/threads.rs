@@ -213,11 +213,21 @@ async fn stop(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json
     Ok(Json(json!({ "stopped": stopped, "returned": returned })))
 }
 
+/// `?fallback=1` on regenerate and resend: start with the Bot's first fallback model.
+#[derive(Deserialize)]
+struct RerunQuery {
+    fallback: Option<bool>,
+}
+
 /// Write the last answer again; the old one stays as a version.
 async fn regenerate(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    Query(q): Query<RerunQuery>,
 ) -> Result<Json<Value>, ApiError> {
+    if q.fallback == Some(true) {
+        state.agent().rest_main_model(id).await.map_err(map)?;
+    }
     state.agent().regenerate(id).await.map_err(map)?;
     Ok(Json(json!({ "ok": true })))
 }
@@ -226,7 +236,11 @@ async fn regenerate(
 async fn resend(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    Query(q): Query<RerunQuery>,
 ) -> Result<Json<Value>, ApiError> {
+    if q.fallback == Some(true) {
+        state.agent().rest_main_model(id).await.map_err(map)?;
+    }
     state.agent().resend(id).await.map_err(map)?;
     Ok(Json(json!({ "ok": true })))
 }

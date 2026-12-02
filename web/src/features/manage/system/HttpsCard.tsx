@@ -8,9 +8,10 @@ import {
   Upload,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ApiError, api, type HttpsStatus } from "../../../lib/api";
+import { api, type HttpsStatus } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
 import { Toggle } from "../../../ui/Toggle";
+import { saving } from "../../../ui/toastStore";
 import { CustomCertForm } from "./CustomCertForm";
 import {
   expiryText,
@@ -20,6 +21,7 @@ import {
   shortFingerprint,
 } from "./https";
 import "./https.css";
+import { Button } from "../../../ui/Button";
 import { TrustPanel } from "./TrustPanel";
 
 const BLOCKED = [
@@ -46,14 +48,12 @@ export function HttpsCard() {
   async function run(action: () => Promise<HttpsStatus>) {
     setBusy(true);
     setError("");
-    try {
-      setStatus(await action());
+    const next = await saving(action);
+    if (next) {
+      setStatus(next);
       setForm(false);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "沒有成功");
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   async function copyPrint(text: string) {
@@ -193,14 +193,10 @@ function On({
       {onHttp && (
         <p className="net-go">
           https 開好了，新網址是 <code>{address}</code>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => location.assign(httpsVersionOf(location))}
-          >
+          <Button onClick={() => location.assign(httpsVersionOf(location))}>
             <ExternalLink size={14} aria-hidden="true" />
             前往 https 網址
-          </button>
+          </Button>
         </p>
       )}
       <dl className="net-rows">

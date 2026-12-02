@@ -1,14 +1,15 @@
 import { Cloud, Cpu, Plus, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import {
-  ApiError,
   api,
   type BotModelRef,
   type BotModels,
   type Provider,
 } from "../../../lib/api";
 import { sendsTo } from "../../../lib/destination";
+import { Button } from "../../../ui/Button";
 import { Segmented } from "../../../ui/Segmented";
+import { saving } from "../../../ui/toastStore";
 import { ModelPicker } from "./ModelPicker";
 
 const THINKING = [
@@ -73,14 +74,13 @@ function ManualRow({
           placeholder="模型名稱"
           onChange={(e) => setName(e.target.value)}
         />
-        <button
-          type="button"
-          className="btn primary"
+        <Button
+          variant="primary"
           disabled={!name.trim() || !provider}
           onClick={() => onUse(provider, name.trim())}
         >
           用這個
-        </button>
+        </Button>
         <button
           type="button"
           className="icon-btn"
@@ -111,13 +111,8 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
   async function save(next: BotModels) {
     const before = models;
     setModels(next);
-    setError("");
-    try {
-      setModels(await api.setBotModels(id, next));
-    } catch (e) {
-      setModels(before);
-      setError(e instanceof ApiError ? e.message : "存不起來");
-    }
+    const saved = await saving(() => api.setBotModels(id, next));
+    setModels(saved ?? before);
   }
 
   const thinking = models.main?.thinking ?? "auto";
@@ -225,10 +220,10 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
             </Fragment>
           ))}
           {models.main && models.fallbacks.length < 3 && (
-            <button type="button" className="btn" onClick={addFallback}>
+            <Button onClick={addFallback}>
               <Plus size={15} />
               加備援
-            </button>
+            </Button>
           )}
           <p className="sub">主要的不能用時，依序換下一個。</p>
         </div>

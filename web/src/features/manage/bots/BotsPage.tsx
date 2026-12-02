@@ -6,6 +6,7 @@ import { go } from "../../../lib/router";
 import { BotPage } from "./BotPage";
 import { NewBotDialog } from "./NewBotDialog";
 import "./bots.css";
+import { Button } from "../../../ui/Button";
 
 function Grid({ openNew }: { openNew: boolean }) {
   const [bots, setBots] = useState<Bot[] | null>(null);
@@ -37,9 +38,9 @@ function Grid({ openNew }: { openNew: boolean }) {
   return (
     <>
       <div className="page-head">
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
+        <Button onClick={() => setAdding(true)}>
           <Plus size={16} />新 Bot
-        </button>
+        </Button>
       </div>
       {error && <p className="msg bad">{error}</p>}
       {bots && (

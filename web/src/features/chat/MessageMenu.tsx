@@ -84,8 +84,10 @@ export function MessageMenu(props: {
         aria-label="更多選項"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        onBlur={() => {
-          late.current = window.setTimeout(() => setOpen(false), 150);
+        onBlur={(e) => {
+          // focus moving into the menu itself is not leaving it
+          if (!box.current?.contains(e.relatedTarget as Node | null))
+            late.current = window.setTimeout(() => setOpen(false), 150);
         }}
       >
         <MoreHorizontal size={16} />

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ApiError, api, type HttpsStatus } from "../../../lib/api";
+import { Button } from "../../../ui/Button";
 
 /** Upload a certificate chain and its key; used instead of AnyBot's own. */
 export function CustomCertForm({
@@ -57,9 +58,7 @@ export function CustomCertForm({
         </p>
       )}
       <div className="actions">
-        <button type="button" className="btn" onClick={onCancel}>
-          取消
-        </button>
+        <Button onClick={onCancel}>取消</Button>
         <button
           type="submit"
           className="btn primary"

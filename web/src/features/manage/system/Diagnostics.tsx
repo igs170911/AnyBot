@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError, api } from "../../../lib/api";
 import { freshId, useEvents } from "../../../lib/eventStream";
+import { Button } from "../../../ui/Button";
 
 function eventText(body: unknown): string {
   if (typeof body === "object" && body !== null && "text" in body) {
@@ -26,9 +27,7 @@ export function Diagnostics() {
     <details className="diag">
       <summary>診斷</summary>
       <div className="diag-body">
-        <button type="button" className="btn" onClick={send}>
-          送一個測試事件
-        </button>
+        <Button onClick={send}>送一個測試事件</Button>
         {error && (
           <p className="error" role="alert">
             {error}

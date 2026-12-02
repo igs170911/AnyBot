@@ -3,9 +3,9 @@
   z-index: 50;
   width: 240px;
   padding: 10px 14px 10px;
-  border-radius: 10px;
-  background: #24211e;
-  color: #f4f1ec;
+  border-radius: var(--r1);
+  background: var(--ink);
+  color: var(--paper);
   font-size: 12.5px;
   line-height: 1.5;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
@@ -29,7 +29,7 @@
   height: 12px;
   background: inherit;
   transform: rotate(45deg);
-  border-radius: 2px;
+  border-radius: 0;
 }
 
 .tip.above::before {
@@ -41,14 +41,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #bdb7ae;
+  color: color-mix(in srgb, var(--paper) 70%, var(--ink));
   font-size: 12px;
 }
 
 .tip-foot button {
   border: 0;
   background: transparent;
-  color: #f4f1ec;
+  color: var(--paper);
   cursor: pointer;
   padding: 2px 0 2px 12px;
 }

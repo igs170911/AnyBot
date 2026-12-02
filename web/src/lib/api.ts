@@ -435,10 +435,17 @@ export const api = {
       "POST",
       `/threads/${threadId}/stop`,
     ),
-  regenerate: (threadId: number) =>
-    request<{ ok: boolean }>("POST", `/threads/${threadId}/regenerate`),
-  resend: (threadId: number) =>
-    request<{ ok: boolean }>("POST", `/threads/${threadId}/resend`),
+  /** `fallback`: start with the Bot's first fallback model. */
+  regenerate: (threadId: number, fallback = false) =>
+    request<{ ok: boolean }>(
+      "POST",
+      `/threads/${threadId}/regenerate${fallback ? "?fallback=true" : ""}`,
+    ),
+  resend: (threadId: number, fallback = false) =>
+    request<{ ok: boolean }>(
+      "POST",
+      `/threads/${threadId}/resend${fallback ? "?fallback=true" : ""}`,
+    ),
   cancelQueued: (threadId: number, seq: number) =>
     request<{ ok: boolean }>(
       "POST",

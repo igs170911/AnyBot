@@ -1,5 +1,6 @@
 import { Check, CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import type { Provider } from "../../../lib/api";
+import { Button } from "../../../ui/Button";
 import { statusOf } from "./status";
 
 /** The 測試 section: what the last test found, and the models to pick from. */
@@ -31,15 +32,10 @@ export function TestCard({
         <h3>測試</h3>
         <span className="sp" />
         {fresh && <span className="ago">剛剛測試過</span>}
-        <button
-          type="button"
-          className="btn sm"
-          disabled={busy}
-          onClick={onRetest}
-        >
+        <Button size="sm" disabled={busy} onClick={onRetest}>
           <RefreshCw size={14} />
           重新測試
-        </button>
+        </Button>
       </div>
       <div className="sbox">
         {tested ? (

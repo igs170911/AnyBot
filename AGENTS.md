@@ -71,6 +71,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check .`：Biome 建議規則全開、2 格空白縮排 | `web/biome.json` |
 | 網頁測試 | `vitest run` 全過 | `web/package.json` |
+| 設計值 | `web/src` 裡不准新增寫死的 `border-radius: 〇px` 和十六進位顏色；舊的例外逐檔列在允許清單，數量只能減少 | `web/scripts/check-ui-tokens.mjs`、`web/scripts/ui-token-allow.json` |
 
 **不在 commit 關卡裡、但交票前一定要跑**：`make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
 
@@ -159,6 +160,7 @@ docs/        給 agent 看的規範（SUPERVISOR.md）
 ## 十、畫面規則
 
 - **版面照 wiki 19 的設計圖**；只有 Bot 頭像是像素風。圖示一律用 `lucide-react`，**不用 emoji**；顏色只能用 `theme/` 的 CSS 變數；設定越簡單越好。
+- **新畫面只用 token 和共用元件**：間距 `--s1..--s4`（8/12/16/24）、圓角 `--r1`（按鈕、輸入）`--r2`（卡片）`--r3`（對話框）、字級 `--fs-*`、狀態色 `--st-*`；按鈕用 `ui/Button`、狀態用 `ui/StatusPill`、存檔結果用 `ui/toastStore` 的 `saving()`（成功顯示「已儲存」，失敗顯示「沒存上：原因　重試」）。所有 token 和元件的樣張在 `#/design`。字型是源泉圓體（`web/public/fonts/gensen/`，用 `scripts/make-fonts.sh` 重新產生）；Bot 回答的字型只改 `--font-answer`。
 - **操作流程照舊版**：入口、選單文字、點的順序都照舊版 feature-map 的「使用者怎麼到」。不要自己發明新的對話框或流程；不得不改的地方寫進票。
 - **Bot 的回覆要圖文並茂**：Markdown、程式碼高亮、表格、數學式、圖片、流程圖都要能正常顯示，不能是純文字。左欄預覽等只放文字的地方用 `plainText`。
 - **彈出的東西（選單、挑選器、搜尋面板、@名單、提示框）一律用 `web/src/ui/usePlacement.ts` 擺位置**，不准自己用 CSS 的 `position: absolute; top/bottom/left/right` 去擺：它離視窗邊至少 12px、空間不夠就上下翻轉或往旁邊移、太高就在裡面捲，也不會蓋住打開它的東西。新增彈出元件時，要加進 `web/e2e/expand.spec.ts`（「全部展開」：桌面 1440×900 和手機 390×844 都要在視窗內、不蓋住入口）。間距只用 8／12／16／24px。

@@ -6,10 +6,12 @@ import { AddServiceDialog } from "./AddServiceDialog";
 import { ServiceRow } from "./ServiceRow";
 import "./models.css";
 import "./service.css";
+import { Button } from "../../../ui/Button";
 
-export function ModelsPage() {
+/** `#/manage/models/<id>` opens that service (the error card's 看用量 goes there). */
+export function ModelsPage({ sub }: { sub?: string }) {
   const [list, setList] = useState<Provider[] | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(Number(sub) || null);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,6 +22,10 @@ export function ModelsPage() {
       setError(e instanceof ApiError ? e.message : "讀不到服務清單");
     }
   }, []);
+
+  useEffect(() => {
+    if (sub) setOpen(Number(sub) || null);
+  }, [sub]);
 
   useEffect(() => {
     void reload();
@@ -37,10 +43,10 @@ export function ModelsPage() {
   return (
     <>
       <div className="page-head">
-        <button type="button" className="btn" onClick={() => setAdding(true)}>
+        <Button onClick={() => setAdding(true)}>
           <Plus size={16} />
           加服務
-        </button>
+        </Button>
       </div>
       {error && <p className="msg bad">{error}</p>}
       {list?.length === 0 && <div className="empty">還沒有服務</div>}
