@@ -23,8 +23,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 做一個子任務：
 1. 讀票和子任務的描述。只讀它點名的規格條目和舊版檔案，不要四處逛。
 2. 子任務設 4，開始做。
-3. 做完：`make check-fast` 要綠 → `git commit` → 把紀錄寫進子任務描述（第八節）→ 子任務設 0。
-4. 整張票的子任務都做完：跑 `make e2e`（有動到畫面的票一定要跑）→ 照票上「親手試」自己跑一次 → 票設 2，描述最後加「給你驗收」。使用者驗收過才設 0。
+3. 做完：`make check-fast` 要綠（只跑這次動到的部分）→ `git commit` → 把紀錄寫進子任務描述（第八節）→ 子任務設 0。
+4. 整張票的子任務都做完：跑 `make e2e-changed`（只跑相關規格；有動到畫面的票一定要跑；動到共用的地方會自動跑全部）→ 照票上「親手試」自己跑一次 → 票設 2，描述最後加「給你驗收」。使用者驗收過才設 0。
 
 卡住超過 15 分鐘，或要做的跟規格不一樣：票設 1，在描述最後加「卡住」一段，寫清楚卡在哪、有哪些選擇，然後停下來。
 
@@ -56,7 +56,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 
-`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。要在 2 分鐘內跑完。
+`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：動到的 crate 和依賴它們的 crate 才跑 fmt、clippy、cargo test；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，vitest 用 `related`，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**全部跑**（`make check-full`），不會默默跳過。
 
 | 關卡 | 規則 | 設定在哪 |
 |---|---|---|
@@ -79,20 +79,23 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
 | 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
 
-**不在 commit 關卡裡、但交票前一定要跑**：`make check`（check-fast 加下面三條）和 `make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
+**不在 commit 關卡裡**：做票時跑 `make e2e-changed`（只跑相關的 e2e 規格，對照表在 `scripts/e2e-map.json`；對不到的路徑跑全部）。**合併到 main 後、交驗收前**跑 `make check-all`：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）、覆蓋率（`make coverage`，#311 填；沒做好前只印「not set up yet」）。
 
 **現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。
 
-**完成**的定義：check-fast 綠；`make e2e` 綠；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
+**完成**的定義：check-fast 綠；`make e2e-changed` 綠（最後一次交驗收前 `make check-all` 綠）；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
 ## 六、常用指令
 
 | 指令 | 做什麼 |
 |---|---|
 | `make hooks` | clone 後跑一次，裝 commit 前的檢查 |
-| `make check-fast` | 第五節除了標「只在 `make check`」以外的全部關卡 |
-| `make check` | check-fast，再加文件連結、doctest、沒用到的依賴（交票前跑；單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
+| `make check-fast` | 第五節除了標「只在 `make check`」以外的關卡，**只跑動到的部分**（看不出來就全跑） |
+| `make check-full` | 上面那些關卡整個專案全跑（不看動到什麼） |
+| `make check` | check-full，再加文件連結、doctest、沒用到的依賴（單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
 | `cargo test -p <套件> <名稱>` | 只跑相關的測試（平常用這個，最後才跑 check-fast） |
+| `make e2e-changed` | 只跑和這次變動相關的 e2e 規格（做票時用這個） |
+| `make check-all` | 完整 check ＋ 全套 e2e ＋ 覆蓋率（合併到 main 後、交驗收前；使用者在里程碑收尾時也跑） |
 | `make e2e` 或 `./scripts/e2e.sh <spec>` | 端對端；截圖在 `target/screens/`，失敗的紀錄在 `target/e2e-results/` |
 | `make run` | 建網頁 + 用 `target/dev-data` 起伺服器 |
 | `scripts/worktree.sh <名稱>`／`--remove <名稱>` | 開／收平行開發用的 worktree（`target/wt/<名稱>`，共用 `web/node_modules`，不共用 Rust `target/`） |
@@ -193,5 +196,5 @@ docs/        給 agent 看的規範（SUPERVISOR.md）和架構說明（ARCHITEC
 ## 十二、省 token
 
 - 先讀舊版 feature-map 那一區，再 grep 舊版程式碼，只打開相關的函式。
-- 測試只跑相關的，最後才跑 `make check-fast`。
+- 測試只跑相關的，最後才跑 `make check-fast` 和 `make e2e-changed`。
 - 輸出只貼最後幾行。不要重讀已經讀過的檔案；不要為了改幾行就整份重寫。

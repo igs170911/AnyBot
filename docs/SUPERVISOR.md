@@ -29,11 +29,11 @@
 1. **設計**：讀規格頁的條目、設計圖、舊版 feature-map 的「使用者怎麼到」。畫面流程照舊版，不要自己發明。把設計寫進票：目標、設計細節、拆成哪幾步、舊版對照、驗收（每條對到一個測試）、這次不做的、親手試。每一步開一個子任務。
 2. **實作**：交給 Sonnet 子 agent。告訴它要讀 `AGENTS.md`、要做哪張票的哪個子任務；**不准啟動真的外接 Agent CLI、不准打真的雲端 API**。一個子任務一次 commit。
 3. **審核**（最多兩輪）：
-   - 看 diff 有沒有照設計；`make check-fast`、`make e2e` 自己跑過。
+   - 看 diff 有沒有照設計；`make check-fast`、`make e2e-changed` 自己跑過（都只跑動到的部分）。
    - 打開 `target/screens/` 的截圖，**跟設計圖並排比**版面、順序、間距、圖示、狀態。
    - 跟舊版比操作流程。
    - 第二輪還有的問題開新票，不擋這一次。
-4. **交驗收**：票設 2，描述最後加「給你驗收」：做了什麼、怎麼親手試、還沒驗過的（真的金鑰、真的 CLI 等）。截圖傳給使用者看。使用者說好才設 0。
+4. **交驗收**：先把分支合進 main，在 main 上跑一次 `make check-all`（完整 check＋全套 e2e＋覆蓋率）綠了再交。票設 2，描述最後加「給你驗收」：做了什麼、怎麼親手試、還沒驗過的（真的金鑰、真的 CLI 等）。截圖傳給使用者看。使用者說好才設 0。
 
 
 **平行開發（同時交給好幾個子 agent）**：每個 agent 一個自己的 worktree，用 `scripts/worktree.sh <名稱>` 開（建 `target/wt/<名稱>`、分支 `<名稱>` 從 main 出發，印出路徑）。`web/package-lock.json` 跟主 repo 一樣時，`web/node_modules` 是連到主 repo 的連結（不用每份裝 500 MB，一個 worktree 約 12 MB）；不一樣才自己 `npm ci`。Rust 的 `target/` **不共用**（同時建置會互相刪掉檔案），所以每個 worktree 第一次 check-fast 要多花幾分鐘建置。合併後用 `scripts/worktree.sh --remove <名稱>` 收掉（分支沒合進 main 或工作樹有未 commit 的東西會拒絕）。不要在 worktree 裡對 `web/node_modules` 跑 `npm ci` 或 `npm install`：那會改到主 repo 的。
