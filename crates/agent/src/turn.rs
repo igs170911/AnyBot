@@ -169,6 +169,7 @@ impl Turn<'_> {
             return self.finish_failed("no_model", &e.message).await;
         };
         self.emit("turn.started", model_ref(first)).await?;
+        self.note_model_change(first).await?;
         for (i, m) in models.iter().enumerate() {
             self.usage = Usage::default();
             let began = Instant::now();
@@ -198,13 +199,59 @@ impl Turn<'_> {
                         return self.finish_failed(e.kind.name(), &e.message).await;
                     };
                     self.agent.inner.cooldown.put(m.provider_id, &m.model);
-                    let body = json!({
-                        "from": model_ref(m), "to": model_ref(next), "reason": reason,
-                    });
+                    let (mut from, mut to) = (model_ref(m), model_ref(next));
+                    from["label"] = json!(self.label(m).await);
+                    to["label"] = json!(self.label(next).await);
+                    let body = json!({ "from": from, "to": to, "reason": reason });
                     self.emit("model.switched", body).await?;
                 }
             }
         }
+        Ok(())
+    }
+
+    /// How a model is called in notes: the model, then its service.
+    async fn label(&self, m: &BotModel) -> String {
+        match self.agent.db().get_provider(m.provider_id).await {
+            Ok(Some(p)) => format!("{}・{}", m.model, p.name),
+            _ => m.model.clone(),
+        }
+    }
+
+    /// When the Bot answers with another model than its last answer used
+    /// (the user changed it), say so beside the answer. Not in a group chat.
+    async fn note_model_change(&self, first: &BotModel) -> Result<()> {
+        if self.speaker.is_some() {
+            return Ok(());
+        }
+        let history = self.agent.db().thread_history(self.thread.id).await?;
+        let last = history.iter().rev().find_map(|e| {
+            if e.data.kind != "turn.ended" {
+                return None;
+            }
+            let b: Value = serde_json::from_str(&e.data.body).ok()?;
+            Some((
+                b.get("provider_id")?.as_i64()?,
+                b.get("model")?.as_str()?.to_owned(),
+            ))
+        });
+        let Some((provider_id, model)) = last else {
+            return Ok(());
+        };
+        if provider_id == first.provider_id && model == first.model {
+            return Ok(());
+        }
+        let was = BotModel {
+            provider_id,
+            model,
+            ..first.clone()
+        };
+        let text = format!(
+            "改用 {} 回答（上一個是 {}）",
+            self.label(first).await,
+            self.label(&was).await
+        );
+        self.emit("turn.note", json!({ "text": text })).await?;
         Ok(())
     }
 
