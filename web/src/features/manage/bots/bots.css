@@ -260,53 +260,6 @@
   margin-top: 8px;
 }
 
-.face-dialog {
-  max-width: 640px;
-}
-
-.face-body {
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.face-preview {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 180px;
-  height: 180px;
-  border-radius: var(--r2);
-  background: var(--raise);
-  overflow: hidden;
-}
-
-.face-opts {
-  flex: 1;
-  min-width: 240px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.face-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.face-opt {
-  padding: 2px;
-  border: 2px solid transparent;
-  border-radius: var(--r1);
-  line-height: 0;
-}
-
-.face-opt.on {
-  border-color: var(--ink);
-}
-
 .colors {
   display: flex;
   flex-wrap: wrap;

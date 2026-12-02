@@ -49,11 +49,11 @@ test("face_reroll_changes_face", async ({ page, context }) => {
   await page.getByRole("button", { name: "捏臉" }).click();
   const preview = page.getByTestId("face-preview");
   const before = await preview.getAttribute("data-face");
-  await page.getByRole("button", { name: "再捏一次" }).click();
+  await page.getByRole("button", { name: "再捏一次", exact: true }).click();
   const after = await preview.getAttribute("data-face");
   expect(after).not.toBe(before);
   await page.screenshot({ path: `${SCREENS}/face.png` });
-  await page.getByRole("button", { name: "好", exact: true }).click();
+  await page.getByRole("button", { name: "完成", exact: true }).click();
   await expect(preview).toBeHidden();
   const res = await context.request.get("/api/bots");
   const { bots } = (await res.json()) as {

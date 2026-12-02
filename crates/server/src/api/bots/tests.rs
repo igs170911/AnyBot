@@ -324,3 +324,32 @@ async fn a_typed_model_is_taken_when_the_service_gives_no_list() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.text);
     assert_eq!(r.json["main"]["model"], "my-own");
 }
+
+#[tokio::test]
+async fn layered_faces_are_validated_and_kept() {
+    let mut c = login("layered_faces").await;
+    let r = c
+        .post("/api/bots", json!({"name": "臉", "template": "blank"}))
+        .await;
+    let path = format!("/api/bots/{}", r.json["id"].as_i64().unwrap());
+    let layered = json!({
+        "shape": "ghost", "accessory": null, "color": "#112233", "alpha": 60,
+        "pattern": {"kind": "camo"}, "eyes": "star", "mouth": "grin",
+        "worn": {"head": {"item": "capback", "c1": "#1d1a17"}, "hand": {"item": "skate"}}
+    });
+    let r = send(&mut c, Method::PUT, &path, Some(json!({"face": layered}))).await;
+    assert_eq!(r.json["face"], layered);
+    assert_eq!(c.get(&path).await.json["face"], layered);
+    for bad in [
+        json!({"worn": {"head": {"item": "skate"}}}),
+        json!({"eyes": "laser"}),
+        json!({"alpha": 0}),
+    ] {
+        let mut f = layered.clone();
+        if let (Some(o), Some(b)) = (f.as_object_mut(), bad.as_object()) {
+            o.extend(b.clone());
+        }
+        let r = send(&mut c, Method::PUT, &path, Some(json!({"face": f}))).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    }
+}

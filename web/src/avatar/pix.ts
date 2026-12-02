@@ -1,21 +1,29 @@
-import { type Accessory, drawAccessory } from "./accessories";
+import type { Accessory } from "./accessories";
+import { drawMouth, drawStyledEyes } from "./expressions";
+import { type FaceData, wornOf } from "./face";
 import { type Grid, key, put, range, rect } from "./grid";
+import { SLOTS } from "./items";
 import { DK, light, PK, shade, WH } from "./palette";
+import { patternFill } from "./patterns";
 import { bodyMask, EYE_Y, type Shape } from "./shapes";
 import { drawEyes, drawState, type State } from "./states";
+import { bottomRow, drawItem, topRow } from "./wear";
 
 export { ACCESSORIES, type Accessory } from "./accessories";
 export { SHAPES, type Shape } from "./shapes";
 export { STATES, type State } from "./states";
 
-/** Canvas of 28x26 cells: room for hats above and props to the right. */
-export const W = 28;
-export const H = 26;
-export const OX = 5;
-export const OY = 7;
+/** Canvas of 32x32 cells: room for hats above, wings beside and props below or to the right. */
+export const W = 32;
+export const H = 32;
+export const OX = 8;
+export const OY = 10;
+/** The window the first version showed (28x26); small avatars keep using it. */
+export const VIEW = { x: 3, y: 3, w: 28, h: 26 };
 const EYE_X = [5, 10];
 
-export type Cell = { x: number; y: number; fill: string };
+/** One painted cell; `a` is its opacity (missing means 1). */
+export type Cell = { x: number; y: number; fill: string; a?: number };
 
 export type SpriteOptions = {
   shape: Shape;
@@ -23,6 +31,8 @@ export type SpriteOptions = {
   state?: State;
   accessory?: Accessory | null;
   blush?: boolean;
+  /** A layered face; when given it replaces shape, colour, accessory and blush. */
+  face?: FaceData;
 };
 
 /** Where the eyes sit on the canvas (cells of the idle eye). */
@@ -86,37 +96,117 @@ function paintBody(g: Grid, shape: Shape, color: string, m: Set<string>) {
   }
 }
 
-/** All coloured cells of a bot, clipped to the canvas, in paint order. */
-export function sprite(o: SpriteOptions): Cell[] {
-  const { shape, color, state = "idle", accessory = null } = o;
-  const g: Grid = new Map();
+const toRel = (k: string): [number, number] => {
+  const [x = 0, y = 0] = k.split(",").map(Number);
+  return [x, y];
+};
+
+function luma(c: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) =>
+    Number.parseInt(c.slice(i, i + 2), 16),
+  );
+  return (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+}
+
+function applyPattern(g: Grid, face: FaceData, m: Set<string>) {
+  const kind = face.pattern?.kind;
+  if (!kind || kind === "none") return;
+  const top = topRow(m);
+  const bottom = bottomRow(m);
+  for (const k of m) {
+    const [x, y] = toRel(k);
+    const fill = g.get(key(x + OX, y + OY));
+    if (!fill) continue;
+    g.set(
+      key(x + OX, y + OY),
+      patternFill(kind, {
+        x,
+        y,
+        top,
+        bottom,
+        fill,
+        base: face.color,
+        color: face.pattern?.color,
+      }),
+    );
+  }
+}
+
+type Out = Map<string, Cell>;
+
+function stamp(out: Out, g: Grid, a = 1) {
+  for (const [k, fill] of g) {
+    const [x, y] = toRel(k);
+    out.set(k, a < 1 ? { x, y, fill, a } : { x, y, fill });
+  }
+}
+
+/** Eyes, mouth and blush for a state, over the body. */
+function drawExpression(g: Grid, face: FaceData, state: State, shape: Shape) {
+  const ey = (EYE_Y[shape] ?? 7) + OY;
+  const over = face.expr?.[state];
+  const style = over?.eyes ?? (state === "idle" ? face.eyes : undefined);
+  const modern = face.eyes !== undefined || over !== undefined;
+  const legacyInk = shape === "mushroom" ? DK : WH;
+  const ink = modern ? (luma(face.color) < 0.4 ? WH : DK) : legacyInk;
+  if (style) drawStyledEyes(g, style, OX, ey, ink);
+  else drawEyes(g, state, EYE_X, OX, ey, ink);
+  const mouth = over?.mouth ?? face.mouth;
+  if (mouth) drawMouth(g, mouth, OX, ey, shape === "onigiri" ? WH : ink);
+}
+
+/** All coloured cells of a face in a state, clipped to the canvas, in paint order. */
+export function spriteOf(face: FaceData, state: State = "idle"): Cell[] {
+  const shape = face.shape as Shape;
   const m = bodyMask(shape);
-  paintBody(g, shape, color, m);
   const ey = EYE_Y[shape] ?? 7;
-  const ink = shape === "mushroom" ? DK : WH;
-  drawEyes(g, state, EYE_X, OX, ey + OY, ink);
-  if (o.blush || state === "done") {
+  const out: Out = new Map();
+  const body: Grid = new Map();
+  paintBody(body, shape, face.color, m);
+  applyPattern(body, face, m);
+  const frame = { mask: m, ox: OX, oy: OY, eyeY: ey };
+  const worn = wornOf(face);
+  const back = worn.back;
+  if (back && !back.hide) {
+    stamp(
+      out,
+      drawItem(back.item, back.c1, back.c2, frame),
+      (back.a ?? 100) / 100,
+    );
+  }
+  stamp(out, body, (face.alpha ?? 100) / 100);
+  const g: Grid = new Map();
+  drawExpression(g, face, state, shape);
+  const blush = face.blush ?? (state === "done" ? PK : null);
+  if (blush) {
     put(
       g,
       [3, 12].map((x) => [x + OX, ey + 2 + OY] as const),
-      PK,
+      blush,
     );
   }
   drawState(g, state, OX, OY, OX + 16);
-  if (accessory) {
-    const top = OY + Math.min(...[...m].map((k) => Number(k.split(",")[1])));
-    drawAccessory(g, accessory, {
-      ox: OX,
-      oy: OY,
-      top,
-      eyeY: ey + OY,
-      body: m,
-    });
+  stamp(out, g);
+  for (const slot of SLOTS) {
+    const w = worn[slot];
+    if (slot === "back" || !w || w.hide) continue;
+    stamp(out, drawItem(w.item, w.c1, w.c2, frame), (w.a ?? 100) / 100);
   }
-  const cells: Cell[] = [];
-  for (const [k, fill] of g) {
-    const [x = 0, y = 0] = k.split(",").map(Number);
-    if (x >= 0 && x < W && y >= 0 && y < H) cells.push({ x, y, fill });
-  }
-  return cells;
+  return [...out.values()].filter(
+    (c) => c.x >= 0 && c.x < W && c.y >= 0 && c.y < H,
+  );
+}
+
+/** A face made of the first version's options. */
+export function sprite(o: SpriteOptions): Cell[] {
+  if (o.face) return spriteOf(o.face, o.state);
+  return spriteOf(
+    {
+      shape: o.shape,
+      color: o.color,
+      accessory: o.accessory ?? null,
+      blush: o.blush ? PK : null,
+    },
+    o.state,
+  );
 }

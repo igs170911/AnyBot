@@ -149,6 +149,7 @@ export function BotPage({ who }: { who: string }) {
       {face && bot && (
         <FaceDialog
           face={bot.face}
+          name={bot.name}
           close={() => setFace(false)}
           save={(f) => {
             setFace(false);
