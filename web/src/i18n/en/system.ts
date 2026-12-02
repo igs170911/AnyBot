@@ -15,6 +15,17 @@ export const system: Messages["system"] = {
     zh: "繁體中文",
     en: "English",
   },
+  sandbox: {
+    title: "Command sandbox",
+    landlock:
+      "Commands run inside a Linux Landlock sandbox and cannot read or change the files the Block rules list.",
+    sandbox_exec:
+      "Commands run inside a macOS sandbox-exec sandbox and cannot read or change the files the Block rules list.",
+    missing: "This machine has no sandbox",
+    missingHint:
+      "This computer cannot keep commands inside a sandbox (for example an old Linux kernel). Bots set to “Follow the rules” ask you about every command; “Allow everything” is not affected.",
+    loadFailed: "Could not read the sandbox status",
+  },
   diag: {
     title: "Diagnostics",
     test: "Test {time}",

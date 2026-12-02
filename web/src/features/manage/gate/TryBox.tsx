@@ -30,6 +30,7 @@ const PILL = { block: "error", ask: "wait", allow: "ok" } as const;
 function reason(r: Tried): string {
   if (r.why === "allow_all") return t("gate.try.allowAll");
   if (r.why === "ask_all") return t("gate.try.askAll");
+  if (r.why === "no_sandbox") return t("gate.try.noSandbox");
   if (r.why === "unreadable")
     return t("gate.try.unreadable", { reason: unreadableText(r.unreadable) });
   if (r.rule) return t("gate.try.byRule", { rule: ruleName(r.rule) });

@@ -236,6 +236,12 @@ export type HttpsStatus = {
   root_fingerprint_sha256: string | null;
 };
 
+/** How commands are kept in, as `/api/gate/sandbox/status` reports it. */
+export type SandboxStatus = {
+  engine: "landlock" | "sandbox_exec" | "none";
+  available: boolean;
+};
+
 export const api = {
   /** Which first-run step is next; `null` when set up. Needs no login. */
   setupStep: () =>
@@ -448,6 +454,7 @@ export const api = {
     ),
   promoteQueued: (threadId: number, seq: number) =>
     request<{ ok: boolean }>("POST", `/threads/${threadId}/queue/${seq}/now`),
+  sandboxStatus: () => request<SandboxStatus>("GET", "/gate/sandbox/status"),
   httpsStatus: () => request<HttpsStatus>("GET", "/system/https"),
   setHttps: (enabled: boolean) =>
     request<HttpsStatus>("PUT", "/system/https", { enabled }),
