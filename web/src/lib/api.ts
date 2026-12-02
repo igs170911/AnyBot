@@ -53,64 +53,24 @@ export type ServerEvent = {
   bot_id: number | null;
 };
 
-export type TurnStatus = "running" | "done" | "stopped" | "failed";
-/** One entry of a conversation, as the server projects it from events. */
-export type ChatItem =
-  | { kind: "user"; seq: number; at_ms: number; text: string }
-  | {
-      kind: "bot";
-      turn_id: number;
-      seq: number;
-      end_seq: number;
-      at_ms: number;
-      text: string;
-      status: TurnStatus;
-      interrupted: boolean;
-      model: string | null;
-      duration_ms: number | null;
-      input: number | null;
-      output: number | null;
-      error: { kind: string | null; message: string } | null;
-      notes: string[];
-      /** The group member who answered, in a group chat. */
-      speaker: number | null;
-      /** Place in a group round: this answer's number and how many are planned. */
-      nth: number | null;
-      total: number | null;
-      /** Earlier answers this one replaced (regenerated), oldest first. */
-      versions: BotItem[];
-    }
-  /** A line of the chat itself, e.g. the hand-off limit being reached. */
-  | { kind: "notice"; seq: number; at_ms: number; text: string };
-export type BotItem = Extract<ChatItem, { kind: "bot" }>;
-export type QueuedMessage = { seq: number; at_ms: number; text: string };
-export type MessagesPage = {
-  items: ChatItem[];
-  queue: QueuedMessage[];
-  running: boolean;
-  queued: boolean;
-  has_more: boolean;
-  next_before: number | null;
-  last_seq: number;
-  /** History copied from the thread this one was forked from. */
-  inherited: ChatItem[];
-  forked_from: { thread_id: number; title: string; seq: number } | null;
-};
-export type ThreadState = "idle" | "running" | "queued" | "waiting";
-export type ChatThread = {
-  id: number;
-  bot_id: number;
-  title: string;
-  title_custom: string | null;
-  state: ThreadState;
-  running: boolean;
-  archived: boolean;
-  updated_ms: number;
-  forked_from: { thread_id: number; seq: number } | null;
-  /** Only in lists. */
-  unread?: boolean;
-};
-export type ThreadPage = { threads: ChatThread[]; next_before: string | null };
+export type {
+  AttachmentInfo,
+  BotItem,
+  ChatItem,
+  ChatThread,
+  MessagesPage,
+  QueuedMessage,
+  ThreadPage,
+  ThreadState,
+  TurnStatus,
+} from "./chatTypes";
+
+import type {
+  AttachmentInfo,
+  ChatThread,
+  MessagesPage,
+  ThreadPage,
+} from "./chatTypes";
 export type SearchHit = {
   /** `title`: the thread's name matched, so there is no message to jump to. */
   kind: "title" | "message";
@@ -410,12 +370,39 @@ export const api = {
     clientId: string,
     text: string,
     mode: "queue" | "now",
+    attachments: string[] = [],
   ) =>
     request<{ seq: number; queued: boolean; duplicate: boolean }>(
       "POST",
       `/threads/${threadId}/messages`,
-      { client_id: clientId, text, mode },
+      { client_id: clientId, text, mode, attachments },
     ),
+  /** Keep a file on the server; it is sent with the next message by its id. */
+  uploadAttachment: async (file: File): Promise<AttachmentInfo> => {
+    let res: Response;
+    try {
+      res = await fetch(
+        `/api/attachments?name=${encodeURIComponent(file.name)}`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+        },
+      );
+    } catch {
+      throw new ApiError(0, "連不上伺服器");
+    }
+    const data: unknown = await res.json().catch(() => null);
+    if (!res.ok) {
+      const msg =
+        typeof data === "object" && data !== null && "error" in data
+          ? String((data as { error: unknown }).error)
+          : `錯誤 ${res.status}`;
+      throw new ApiError(res.status, msg);
+    }
+    return data as AttachmentInfo;
+  },
   threads: (
     botId: number,
     archived: boolean,
@@ -434,6 +421,14 @@ export const api = {
     request<{ ok: boolean }>("DELETE", `/threads/${id}`),
   forkThread: (id: number, seq: number) =>
     request<ChatThread>("POST", `/threads/${id}/fork`, { seq }),
+  draft: (id: number) =>
+    request<{ text: string }>("GET", `/threads/${id}/draft`).then(
+      (r) => r.text,
+    ),
+  saveDraft: (id: number, text: string) =>
+    request<{ ok: boolean }>("PUT", `/threads/${id}/draft`, { text }),
+  viewed: (id: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${id}/viewed`, {}),
   markRead: (id: number, seq: number) =>
     request<{ ok: boolean }>("POST", `/threads/${id}/read`, { seq }),
   /** Names and messages containing `q`; of one Bot, or of all when `bot` is missing. */
@@ -444,7 +439,10 @@ export const api = {
     ).then((r) => r.results),
   eventsTail: () => request<{ seq: number }>("GET", "/events/tail"),
   stopThread: (threadId: number) =>
-    request<{ stopped: boolean }>("POST", `/threads/${threadId}/stop`),
+    request<{ stopped: boolean; returned: string[] }>(
+      "POST",
+      `/threads/${threadId}/stop`,
+    ),
   regenerate: (threadId: number) =>
     request<{ ok: boolean }>("POST", `/threads/${threadId}/regenerate`),
   resend: (threadId: number) =>

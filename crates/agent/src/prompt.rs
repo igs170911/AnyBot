@@ -1,11 +1,16 @@
 //! Building the model's messages from a Bot's instructions and a thread's history.
 
+mod attach;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use attach::{Files, rejects_images, without_images};
 
 use anybot_provider::{Message, Part, Role};
 use anybot_store::Event;
 use serde_json::Value;
+
+use crate::projection::attachments_of;
 
 /// Who is speaking in a group chat, and the names of everyone in it.
 pub(crate) struct GroupView<'a> {
@@ -47,23 +52,46 @@ pub const RENDER_NOTE: &str = "【顯示方式】你的回答會在聊天畫面�
 不要用 ASCII 字元或方框符號畫圖。";
 
 fn push(out: &mut Vec<Message>, role: Role, text: String) {
+    push_parts(out, role, vec![Part::Text(text)]);
+}
+
+fn push_parts(out: &mut Vec<Message>, role: Role, parts: Vec<Part>) {
     if let Some(last) = out.last_mut()
         && last.role == role
     {
-        last.content.push(Part::Text(text));
+        last.content.extend(parts);
         return;
     }
     out.push(Message {
         role,
-        content: vec![Part::Text(text)],
+        content: parts,
     });
+}
+
+/// A user message: its words (if any), then what its files become.
+fn user_parts(e: &Event, files: &Files) -> Vec<Part> {
+    let mut parts: Vec<Part> = text_of(e).into_iter().map(Part::Text).collect();
+    let body: Value = serde_json::from_str(&e.data.body).unwrap_or(Value::Null);
+    for a in attachments_of(&body) {
+        parts.extend(attach::parts_for(&a, files));
+    }
+    parts
 }
 
 /// The system message from `instructions`, then each user message and each
 /// turn's final text in order. Messages of the same role in a row (a turn
 /// that failed before answering) are kept as parts of one message.
 pub fn build_messages(instructions: &str, events: &[Event]) -> Vec<Message> {
-    build(instructions, events, None)
+    build(instructions, events, None, &Files::new())
+}
+
+/// [`build_messages`] with the bytes of the files the messages came with.
+pub(crate) fn build_messages_with(
+    instructions: &str,
+    events: &[Event],
+    files: &Files,
+) -> Vec<Message> {
+    build(instructions, events, None, files)
 }
 
 /// Like [`build_messages`] for one member of a group chat: its own earlier
@@ -73,8 +101,9 @@ pub(crate) fn build_group_messages(
     instructions: &str,
     events: &[Event],
     view: &GroupView<'_>,
+    files: &Files,
 ) -> Vec<Message> {
-    build(instructions, events, Some(view))
+    build(instructions, events, Some(view), files)
 }
 
 /// Turns whose answer was replaced by a regenerated one.
@@ -89,7 +118,12 @@ fn replaced_turns(events: &[Event]) -> Vec<(Option<i64>, i64)> {
         .collect()
 }
 
-fn build(instructions: &str, events: &[Event], group: Option<&GroupView<'_>>) -> Vec<Message> {
+fn build(
+    instructions: &str,
+    events: &[Event],
+    group: Option<&GroupView<'_>>,
+    files: &Files,
+) -> Vec<Message> {
     let mut out = Vec::new();
     let system = if instructions.trim().is_empty() {
         RENDER_NOTE.to_owned()
@@ -101,14 +135,16 @@ fn build(instructions: &str, events: &[Event], group: Option<&GroupView<'_>>) ->
     for e in events {
         match e.data.kind.as_str() {
             "chat.user" => {
-                if let Some(t) = text_of(e) {
+                let mut parts = user_parts(e, files);
+                if group.is_some() && !parts.is_empty() {
                     // in a group the user's words are labelled like the members'
-                    let t = if group.is_some() {
-                        format!("【使用者】{t}")
-                    } else {
-                        t
-                    };
-                    push(&mut out, Role::User, t);
+                    match parts.first_mut() {
+                        Some(Part::Text(s)) => s.insert_str(0, "【使用者】"),
+                        _ => parts.insert(0, Part::Text("【使用者】".to_owned())),
+                    }
+                }
+                if !parts.is_empty() {
+                    push_parts(&mut out, Role::User, parts);
                 }
             }
             "text.done" => {

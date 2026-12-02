@@ -8,7 +8,9 @@ import {
 } from "react";
 import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
+import { go } from "../../lib/router";
 import { Rail, VIEWS } from "./Rail";
+import { railOrder } from "./railState";
 import { useAnswering } from "./useAnswering";
 
 export type RailSlots = {
@@ -58,6 +60,19 @@ export function ChatShell(props: {
       }),
     [reload],
   );
+  // Cmd/Ctrl+1..9 jump to the first nine Bots, in the order the rail shows.
+  useEffect(() => {
+    const order = railOrder(bots ?? [], groups);
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      const target = /^[1-9]$/.test(e.key) ? order[Number(e.key) - 1] : null;
+      if (!target) return;
+      e.preventDefault();
+      go(`#/chat/${target.id}`);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [bots, groups]);
   const bot = bots?.find((b) => b.id === props.botId);
   const title = VIEWS.find((v) => v.id === props.view)?.label ?? "";
   let center: ReactNode = null;

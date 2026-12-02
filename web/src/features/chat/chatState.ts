@@ -1,4 +1,5 @@
 import type {
+  AttachmentInfo,
   BotItem,
   ChatItem,
   MessagesPage,
@@ -12,7 +13,32 @@ export type PendingMessage = {
   text: string;
   mode: "queue" | "now";
   failed: boolean;
+  /** The server has stored it; the event has not come back yet. */
+  sent?: boolean;
+  /** Files sent with it. */
+  files?: AttachmentInfo[];
 };
+
+/** The small line under a message that is not in the chat yet. */
+export function pendingStatus(p: PendingMessage): string {
+  if (p.failed) return "沒送出去";
+  return p.sent ? "已送出" : "傳送中…";
+}
+
+/** The small line under a message waiting in the queue. */
+export function queuedStatus(q: QueuedMessage): string {
+  return q.now ? "已插話，下一步會看到" : "排隊中，這輪做完再處理";
+}
+
+/** The POST went through: the bubble now says 已送出 until its event arrives. */
+export function markSent(state: ChatState, clientId: string): ChatState {
+  return {
+    ...state,
+    pending: state.pending.map((p) =>
+      p.clientId === clientId ? { ...p, sent: true } : p,
+    ),
+  };
+}
 
 /** What the chat view shows, kept up to date from the event stream. */
 export type ChatState = {
@@ -100,6 +126,12 @@ export function prepend(state: ChatState, p: MessagesPage): ChatState {
 
 type Body = Record<string, unknown>;
 
+/** The files an event body lists, if any. */
+const filesOf = (b: Body): AttachmentInfo[] | undefined =>
+  Array.isArray(b.attachments)
+    ? (b.attachments as AttachmentInfo[])
+    : undefined;
+
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" ? v : null);
 
@@ -181,7 +213,13 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
         running: true,
         items: [
           ...state.items,
-          { kind: "user", seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
+          {
+            kind: "user",
+            seq: ev.seq,
+            at_ms: ev.at_ms,
+            text: str(b.text),
+            attachments: filesOf(b),
+          },
         ],
       };
     case "interject.queued":
@@ -189,7 +227,13 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
         ...next,
         queue: [
           ...state.queue,
-          { seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
+          {
+            seq: ev.seq,
+            at_ms: ev.at_ms,
+            text: str(b.text),
+            now: b.now === true,
+            attachments: filesOf(b),
+          },
         ],
       };
     case "interject.cancelled":
@@ -333,4 +377,14 @@ export function speakerTags(items: ChatItem[]): boolean[] {
     const before = items[at - 1];
     return !(before?.kind === "bot" && before.speaker === i.speaker);
   });
+}
+
+/** The text of the user's last message, for the up arrow in an empty box. */
+export function lastUserText(items: ChatItem[], inherited: ChatItem[]): string {
+  for (const list of [items, inherited])
+    for (let i = list.length - 1; i >= 0; i--) {
+      const it = list[i];
+      if (it?.kind === "user") return it.text;
+    }
+  return "";
 }

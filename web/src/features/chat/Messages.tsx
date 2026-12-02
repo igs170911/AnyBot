@@ -1,13 +1,26 @@
 import { Copy, GitBranch, Quote, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
-import type { Bot, BotItem, ChatItem } from "../../lib/api";
+import type {
+  AttachmentInfo,
+  Bot,
+  BotItem,
+  ChatItem,
+  QueuedMessage,
+} from "../../lib/api";
 import { copyText } from "../../lib/clipboard";
 import { plainLines } from "../../lib/plainText";
 import { CopyButton } from "../../ui/markdown/CopyButton";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
-import { metaLine, type PendingMessage, speakerTags } from "./chatState";
+import { FileCard } from "./Attachments";
+import {
+  metaLine,
+  type PendingMessage,
+  pendingStatus,
+  queuedStatus,
+  speakerTags,
+} from "./chatState";
 import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
 import { VersionSwitch } from "./VersionSwitch";
 
@@ -68,6 +81,18 @@ function Row(props: {
       {props.menuFirst ? menu : null}
       {props.children}
       {props.menuFirst ? null : menu}
+    </div>
+  );
+}
+
+/** The files that went with a message, under its words. */
+function Files({ files }: { files?: AttachmentInfo[] }) {
+  if (!files || files.length === 0) return null;
+  return (
+    <div className="att-list">
+      {files.map((f) => (
+        <FileCard key={f.id} file={f} />
+      ))}
     </div>
   );
 }
@@ -185,6 +210,7 @@ function BotRow(props: {
 
 function UserRow(props: {
   text: string;
+  files?: AttachmentInfo[];
   seq: number;
   ops?: MessageOps;
   noReply: boolean;
@@ -197,7 +223,8 @@ function UserRow(props: {
     <>
       <Row className="msg-row user" seq={seq} items={items} menuFirst>
         <div className="bubble">
-          <Linkify text={text} />
+          {text ? <Linkify text={text} /> : null}
+          <Files files={props.files} />
         </div>
       </Row>
       {ops && props.noReply ? (
@@ -223,13 +250,15 @@ function lastReal(items: ChatItem[]): number {
 export function Messages(props: {
   items: ChatItem[];
   pending: PendingMessage[];
+  /** Messages waiting for the running turn to end: faint bubbles at the end. */
+  queue?: QueuedMessage[];
   onRetry: (clientId: string) => void;
   /** Absent for history that cannot be acted on (the part a fork inherited). */
   ops?: MessageOps;
   /** The members of a group chat, to label who answered. */
   members?: Bot[];
 }) {
-  const { items, pending, onRetry, ops, members = [] } = props;
+  const { items, pending, queue = [], onRetry, ops, members = [] } = props;
   const tags = speakerTags(items);
   const last = lastReal(items);
   return (
@@ -243,6 +272,7 @@ export function Messages(props: {
           <UserRow
             key={`u${i.seq}`}
             text={i.text}
+            files={i.attachments}
             seq={i.seq}
             ops={ops}
             noReply={at === last && !!ops?.idle && pending.length === 0}
@@ -257,21 +287,31 @@ export function Messages(props: {
           />
         ),
       )}
+      {queue.map((q) => (
+        <div key={`q${q.seq}`} className="msg-pending" data-queued={q.seq}>
+          <div className="bubble pending">
+            {q.text}
+            <Files files={q.attachments} />
+          </div>
+          <p className="bubble-state">{queuedStatus(q)}</p>
+        </div>
+      ))}
       {pending.map((p) => (
-        <div
-          key={`p${p.clientId}`}
-          className={p.failed ? "bubble failed" : "bubble pending"}
-        >
-          {p.text}
-          {p.failed ? (
-            <button
-              type="button"
-              className="retry"
-              onClick={() => onRetry(p.clientId)}
-            >
-              重送
-            </button>
-          ) : null}
+        <div key={`p${p.clientId}`} className="msg-pending">
+          <div className={p.failed ? "bubble failed" : "bubble pending"}>
+            {p.text}
+            <Files files={p.files} />
+            {p.failed ? (
+              <button
+                type="button"
+                className="retry"
+                onClick={() => onRetry(p.clientId)}
+              >
+                重送
+              </button>
+            ) : null}
+          </div>
+          <p className="bubble-state">{pendingStatus(p)}</p>
         </div>
       ))}
     </>

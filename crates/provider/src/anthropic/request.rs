@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::types::{Part, Request, Role, Thinking};
+use crate::types::{Message, Part, Request, Role, Thinking};
 
 /// Answer length when the caller gives none, not counting thinking.
 const DEFAULT_MAX_TOKENS: u32 = 4096;
@@ -68,12 +68,27 @@ fn apply_thinking(map: &mut serde_json::Map<String, Value>, req: &Request, wante
     }
 }
 
-fn text_of(content: &[Part]) -> String {
-    content
+/// A message's content: a string, or (with pictures) a list of blocks.
+fn content_of(m: &Message) -> Value {
+    if !m.has_image() {
+        return Value::String(m.text_joined());
+    }
+    let blocks: Vec<Value> = m
+        .content
         .iter()
-        .map(|Part::Text(t)| t.as_str())
-        .collect::<Vec<_>>()
-        .join("\n")
+        .map(|p| match p {
+            Part::Text(t) => json!({ "type": "text", "text": t }),
+            Part::Image { mime, data, .. } => json!({
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": mime,
+                    "data": crate::base64::encode(data),
+                },
+            }),
+        })
+        .collect();
+    Value::Array(blocks)
 }
 
 /// The JSON body of a streaming request. System messages become the
@@ -84,7 +99,7 @@ pub fn body(req: &Request) -> Value {
         .messages
         .iter()
         .filter(|m| m.role == Role::System)
-        .map(|m| text_of(&m.content))
+        .map(Message::text_joined)
         .collect();
     let messages: Vec<Value> = req
         .messages
@@ -96,7 +111,7 @@ pub fn body(req: &Request) -> Value {
             } else {
                 "user"
             };
-            json!({ "role": role, "content": text_of(&m.content) })
+            json!({ "role": role, "content": content_of(m) })
         })
         .collect();
     let wanted = req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
@@ -122,4 +137,35 @@ pub fn body(req: &Request) -> Value {
     }
     apply_thinking(map, req, wanted);
     body
+}
+
+#[cfg(test)]
+mod tests {
+    use super::body;
+    use crate::types::{Message, Part, Request, Role};
+
+    #[test]
+    fn anthropic_image_block() {
+        let mut r = Request::ask("m", "");
+        r.messages = vec![Message {
+            role: Role::User,
+            content: vec![
+                Part::Text("看這張".into()),
+                Part::Image {
+                    name: "a.png".into(),
+                    mime: "image/png".into(),
+                    data: b"foo".to_vec(),
+                },
+            ],
+        }];
+        let b = body(&r);
+        let c = &b["messages"][0]["content"];
+        assert_eq!(c[0]["type"], "text");
+        assert_eq!(c[1]["type"], "image");
+        assert_eq!(c[1]["source"]["media_type"], "image/png");
+        assert_eq!(c[1]["source"]["data"], "Zm9v");
+        // without pictures the content stays a plain string
+        let plain = body(&Request::ask("m", "嗨"));
+        assert_eq!(plain["messages"][0]["content"], "嗨");
+    }
 }

@@ -149,10 +149,19 @@ impl Agent {
         lock(&a.first).push(seq);
     }
 
-    /// The Bot's thread, made on first use. A turn left open by a crash is
-    /// closed. `None` if there is no such Bot.
-    pub async fn open_thread(&self, bot_id: i64) -> Result<Option<Thread>> {
-        let Some(t) = self.db().thread_for_bot(bot_id).await? else {
+    /// The thread to open for a Bot: the one `device` looked at last if it
+    /// still exists, else the latest, made on first use. A turn left open by
+    /// a crash is closed. `None` if there is no such Bot.
+    pub async fn open_thread(&self, bot_id: i64, device: Option<&str>) -> Result<Option<Thread>> {
+        let last = match device {
+            Some(d) => self.db().last_thread(d, bot_id).await?,
+            None => None,
+        };
+        let found = match last {
+            Some(t) => Some(t),
+            None => self.db().thread_for_bot(bot_id).await?,
+        };
+        let Some(t) = found else {
             return Ok(None);
         };
         let l = self.lock_of(t.id);

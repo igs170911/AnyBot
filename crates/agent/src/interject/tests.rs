@@ -240,3 +240,52 @@ async fn idle_page_never_shows_a_running_turn() {
         assert!(!s.agent.is_running(s.thread));
     }
 }
+
+#[tokio::test]
+async fn queued_now_flag() {
+    let s = setup("queue-flag", 1).await;
+    s.fake.script(1, vec![Step::Text("一"), Step::Hang]);
+    send(&s, "a", "第一句", SendMode::Queue).await;
+    wait_delta(&s).await;
+    send(&s, "b", "排隊", SendMode::Queue).await;
+    let page = s.agent.messages(s.thread, None, 50).await.unwrap();
+    assert_eq!(page.queue.len(), 1);
+    assert!(!page.queue[0].now);
+    s.agent.stop_and_return(s.thread).await.unwrap();
+    wait_idle(&s).await;
+    s.fake.script(1, vec![Step::Text("二"), Step::Hang]);
+    send(&s, "c", "又一句", SendMode::Queue).await;
+    wait_delta(&s).await;
+    s.fake.script(1, vec![Step::Text("三"), Step::Hang]);
+    send(&s, "d", "馬上", SendMode::Now).await;
+    // the turn is restarted at once, so the flag is on the stored event
+    let events = s.db.thread_interjections(s.thread).await.unwrap();
+    let flagged = events
+        .iter()
+        .filter(|e| e.data.kind == "interject.queued")
+        .filter(|e| e.data.body.contains("\"now\":true"))
+        .count();
+    assert_eq!(flagged, 1);
+    s.agent.stop_and_return(s.thread).await.unwrap();
+}
+
+#[tokio::test]
+async fn stop_returns_queued_text() {
+    let s = setup("queue-stop", 1).await;
+    s.fake.script(1, vec![Step::Text("慢慢寫"), Step::Hang]);
+    send(&s, "a", "第一句", SendMode::Queue).await;
+    wait_delta(&s).await;
+    send(&s, "b", "排隊甲", SendMode::Queue).await;
+    send(&s, "c", "排隊乙", SendMode::Queue).await;
+    let (stopped, returned) = s.agent.stop_and_return(s.thread).await.unwrap();
+    assert!(stopped);
+    assert_eq!(returned, ["排隊甲", "排隊乙"]);
+    wait_idle(&s).await;
+    let page = s.agent.messages(s.thread, None, 50).await.unwrap();
+    // nothing became a new turn: only the first question and its stopped answer
+    assert_eq!(user_texts(&page.items), ["第一句"]);
+    assert!(page.queue.is_empty());
+    assert_eq!(s.fake.calls().len(), 1);
+    let again = s.agent.stop_and_return(s.thread).await.unwrap();
+    assert_eq!(again, (false, vec![]));
+}

@@ -5,11 +5,11 @@ mod manage;
 mod tests;
 
 use anybot_agent::{SendMode, SendOutcome, ThreadState};
-use anybot_store::Thread;
+use anybot_store::{Device, Thread};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -30,6 +30,8 @@ pub fn routes() -> Router<AppState> {
         .merge(manage::routes())
         .route("/bots/{id}/thread", get(open))
         .route("/threads/{id}/messages", get(messages).post(send))
+        .route("/threads/{id}/draft", get(get_draft).put(put_draft))
+        .route("/threads/{id}/viewed", post(viewed))
         .route("/threads/{id}/stop", post(stop))
         .route("/threads/{id}/regenerate", post(regenerate))
         .route("/threads/{id}/resend", post(resend))
@@ -67,6 +69,7 @@ pub(super) fn thread_view(t: &Thread, state: ThreadState) -> Value {
 /// The Bot's thread, made if it does not exist yet.
 async fn open(
     State(state): State<AppState>,
+    Extension(device): Extension<Device>,
     Path(bot_id): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
     let live = state
@@ -79,7 +82,7 @@ async fn open(
     }
     let t = state
         .agent()
-        .open_thread(bot_id)
+        .open_thread(bot_id, Some(&device.id))
         .await
         .map_err(map)?
         .ok_or_else(not_found)?;
@@ -116,6 +119,9 @@ struct SendBody {
     text: String,
     #[serde(default)]
     mode: Mode,
+    /// Ids of files stored with `POST /attachments`.
+    #[serde(default)]
+    attachments: Vec<String>,
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -139,8 +145,17 @@ async fn send(
     if id_len == 0 || id_len > MAX_CLIENT_ID {
         return Err(ApiError::bad_request("client_id 不能是空的"));
     }
-    if body.text.trim().is_empty() || body.text.chars().count() > MAX_TEXT {
+    if (body.text.trim().is_empty() && body.attachments.is_empty())
+        || body.text.chars().count() > MAX_TEXT
+    {
         return Err(ApiError::bad_request("訊息不能空白，也不能太長"));
+    }
+    let mut files = Vec::new();
+    for fid in &body.attachments {
+        let a = state.db().get_attachment(fid).await?;
+        files.push(super::attachments::view(&a.ok_or_else(|| {
+            ApiError::bad_request("找不到這個附件，請再加一次")
+        })?));
     }
     let mode = match body.mode {
         Mode::Queue => SendMode::Queue,
@@ -148,15 +163,52 @@ async fn send(
     };
     let out = state
         .agent()
-        .send(id, body.client_id, body.text, mode)
+        .send_with(id, body.client_id, body.text, mode, files)
         .await
         .map_err(map)?;
     Ok(Json(outcome_view(out)))
 }
 
-async fn stop(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
+async fn get_draft(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
     state.agent().thread(id).await.map_err(map)?;
-    Ok(Json(json!({ "stopped": state.agent().stop(id) })))
+    Ok(Json(json!({ "text": state.db().get_draft(id).await? })))
+}
+
+#[derive(Deserialize)]
+struct DraftBody {
+    text: String,
+}
+
+async fn put_draft(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<DraftBody>,
+) -> Result<Json<Value>, ApiError> {
+    if body.text.chars().count() > MAX_TEXT {
+        return Err(ApiError::bad_request("草稿太長"));
+    }
+    state.agent().thread(id).await.map_err(map)?;
+    state.db().set_draft(id, &body.text).await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// This device is looking at the thread: open it again next time.
+async fn viewed(
+    State(state): State<AppState>,
+    Extension(device): Extension<Device>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    state.agent().thread(id).await.map_err(map)?;
+    state.db().set_last_thread(&device.id, id).await?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn stop(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
+    let (stopped, returned) = state.agent().stop_and_return(id).await.map_err(map)?;
+    Ok(Json(json!({ "stopped": stopped, "returned": returned })))
 }
 
 /// Write the last answer again; the old one stays as a version.

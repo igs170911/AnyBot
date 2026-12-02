@@ -2,6 +2,8 @@
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod vision_tests;
 
 use std::time::Instant;
 
@@ -13,7 +15,9 @@ use tokio::sync::watch;
 use crate::agent::{Active, Agent};
 use crate::error::Result;
 use crate::group::Voice;
-use crate::prompt::{GroupView, build_group_messages, build_messages};
+use crate::prompt::{
+    GroupView, build_group_messages, build_messages_with, rejects_images, without_images,
+};
 
 /// Most events taken from the stream in one go before writing.
 const BATCH: usize = 64;
@@ -122,18 +126,19 @@ pub(crate) async fn run(
         let old = e.data.turn_id == turn.regenerates && e.data.thread_id == Some(thread.id);
         !(old && e.data.kind == "text.done")
     });
+    let files = agent.load_files(&history).await?;
     turn.messages = match voice {
         Some(v) => {
             let view = GroupView {
                 me: v.member.id,
                 names: &v.names,
             };
-            build_group_messages(&v.instructions(), &history, &view)
+            build_group_messages(&v.instructions(), &history, &view, &files)
         }
         None => {
             let bot = db.get_bot(thread.bot_id).await?;
             let instructions = bot.map(|b| b.instructions).unwrap_or_default();
-            build_messages(&instructions, &history)
+            build_messages_with(&instructions, &history, &files)
         }
     };
     let models = db.get_bot_models(who).await?;
@@ -224,11 +229,36 @@ impl Turn<'_> {
         }
     }
 
-    /// Call one model and write what it says as it says it.
+    /// Call one model. A model that refuses pictures is asked again without
+    /// them, and remembered: later calls to it leave pictures out at once.
     async fn attempt(&mut self, m: &BotModel) -> Result<Ended> {
+        let db = self.agent.db();
+        let known = db.is_no_vision(m.provider_id, &m.model).await?;
+        let ended = self.attempt_once(m, known).await?;
+        let Ended::Failed(e) = &ended else {
+            return Ok(ended);
+        };
+        let pictures = self.messages.iter().any(Message::has_image);
+        if known || !pictures || self.output_started || !rejects_images(e) {
+            return Ok(ended);
+        }
+        db.mark_no_vision(m.provider_id, &m.model).await?;
+        let note = "這個模型看不到圖，已改成不附圖再問一次";
+        self.emit("turn.note", json!({ "text": note })).await?;
+        self.usage = Usage::default();
+        self.attempt_once(m, true).await
+    }
+
+    /// One call to the model, with or without the pictures.
+    async fn attempt_once(&mut self, m: &BotModel, strip: bool) -> Result<Ended> {
+        let messages = if strip {
+            without_images(&self.messages)
+        } else {
+            self.messages.clone()
+        };
         let req = Request {
             model: m.model.clone(),
-            messages: self.messages.clone(),
+            messages,
             tools: Vec::new(),
             thinking: thinking_of(&m.thinking),
             max_tokens: None,

@@ -1,5 +1,6 @@
 //! Threads (one conversation of a Bot) and reading their events back.
 
+mod drafts;
 mod list;
 mod manage;
 mod search;

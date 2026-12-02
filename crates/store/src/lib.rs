@@ -1,5 +1,6 @@
 //! SQLite storage: one database file, forward-only migrations, an event table.
 
+mod attachments;
 mod auth;
 mod bots;
 mod db;
@@ -15,6 +16,7 @@ mod threads;
 #[cfg(test)]
 mod test_support;
 
+pub use attachments::{Attachment, image_mime};
 pub use auth::Device;
 pub use bots::{Bot, BotModel, NewBot};
 pub use db::{Db, MIGRATIONS, Migration};

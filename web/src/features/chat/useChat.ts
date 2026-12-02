@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, api, type ServerEvent } from "../../lib/api";
+import {
+  ApiError,
+  type AttachmentInfo,
+  api,
+  type ServerEvent,
+} from "../../lib/api";
 import { eventsStarted, freshId, onServerEvent } from "../../lib/eventStream";
 import { replace } from "../../lib/router";
 import {
@@ -8,6 +13,7 @@ import {
   type ChatState,
   emptyChat,
   fromPage,
+  markSent,
   type PendingMessage,
   prepend,
   setPendingFailed,
@@ -60,6 +66,8 @@ export function useChat(botId: number, threadId?: number) {
       ready = true;
       setThread(t);
       setState(s);
+      // This device opens this thread again next time (FR-thr-2).
+      api.viewed(t.id).catch(() => {});
     })().catch((e) => {
       if (!alive) return;
       // A thread that is gone (deleted): show the Bot's latest one instead.
@@ -86,14 +94,25 @@ export function useChat(botId: number, threadId?: number) {
     setState((s) => setPendingFailed(s, m.clientId, false));
     try {
       // Stays shown until its event arrives, so there is no gap or flicker.
-      await api.sendMessage(id, m.clientId, m.text, m.mode);
+      await api.sendMessage(
+        id,
+        m.clientId,
+        m.text,
+        m.mode,
+        (m.files ?? []).map((f) => f.id),
+      );
+      setState((s) => markSent(s, m.clientId));
     } catch {
       setState((s) => setPendingFailed(s, m.clientId, true));
     }
   };
-  const send = (text: string, mode: "queue" | "now") => {
+  const send = (
+    text: string,
+    mode: "queue" | "now",
+    files: AttachmentInfo[] = [],
+  ) => {
     if (!thread) return Promise.resolve();
-    const m = { clientId: freshId(), text, mode, failed: false };
+    const m = { clientId: freshId(), text, mode, failed: false, files };
     setState((s) => addPending(s, m));
     return post(thread.id, m);
   };
@@ -101,13 +120,19 @@ export function useChat(botId: number, threadId?: number) {
     const m = state.pending.find((p) => p.clientId === clientId);
     return thread && m ? post(thread.id, m) : Promise.resolve();
   };
-  const stop = () =>
-    thread
-      ? guard(async () => {
-          await api.stopThread(thread.id);
-          setState((s) => ({ ...s, queued: false }));
-        })
-      : null;
+  /** Stop the turn; the messages it had not read come back as text. */
+  const stop = async (): Promise<string[]> => {
+    if (!thread) return [];
+    setError("");
+    try {
+      const r = await api.stopThread(thread.id);
+      setState((s) => ({ ...s, queued: false }));
+      return r.returned;
+    } catch (e) {
+      setError(message(e));
+      return [];
+    }
+  };
   const cancel = (seq: number) =>
     thread ? guard(() => api.cancelQueued(thread.id, seq)) : null;
   const promote = (seq: number) =>

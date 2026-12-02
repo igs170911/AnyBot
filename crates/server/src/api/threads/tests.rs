@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::test_support::Client;
@@ -166,4 +166,66 @@ async fn regenerate_and_resend_api() {
         c.post("/api/threads/99/regenerate", json!({})).await.status,
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn draft_roundtrip_and_clear() {
+    let mut c = login("chat_draft").await;
+    let b = bot(&mut c).await;
+    let t = c.get(&format!("/api/bots/{b}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let url = format!("/api/threads/{t}/draft");
+    assert_eq!(c.get(&url).await.json["text"], "");
+    let put = |text: &str| Some(json!({ "text": text }));
+    let r = c.send(Method::PUT, &url, put("寫一半"), &[]).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(c.get(&url).await.json["text"], "寫一半");
+    c.send(Method::PUT, &url, put(""), &[]).await;
+    assert_eq!(c.get(&url).await.json["text"], "");
+    let gone = c.get("/api/threads/99/draft").await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn last_thread_falls_back_when_deleted() {
+    let mut c = login("chat_last").await;
+    let b = bot(&mut c).await;
+    let first = c.get(&format!("/api/bots/{b}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let second = c
+        .post(&format!("/api/bots/{b}/threads"), json!({}))
+        .await
+        .json["id"]
+        .as_i64()
+        .unwrap();
+    // the newest one is opened until this device looks at another
+    assert_eq!(opened(&mut c, b).await, second);
+    let v = c
+        .post(&format!("/api/threads/{first}/viewed"), json!({}))
+        .await;
+    assert_eq!(v.status, StatusCode::OK);
+    assert_eq!(opened(&mut c, b).await, first);
+    let del = c
+        .send(Method::DELETE, &format!("/api/threads/{first}"), None, &[])
+        .await;
+    assert_eq!(del.status, StatusCode::OK);
+    assert_eq!(opened(&mut c, b).await, second);
+}
+
+async fn opened(c: &mut Client, bot: i64) -> i64 {
+    c.get(&format!("/api/bots/{bot}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn stop_answers_with_returned_list() {
+    let mut c = login("chat_stop_returned").await;
+    let b = bot(&mut c).await;
+    let t = opened(&mut c, b).await;
+    let r = c.post(&format!("/api/threads/{t}/stop"), json!({})).await;
+    assert_eq!(r.json["stopped"], false);
+    assert_eq!(r.json["returned"], json!([]));
 }

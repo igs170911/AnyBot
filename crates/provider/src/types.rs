@@ -21,8 +21,17 @@ pub enum Role {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Part {
-    /// Plain text. Images will be added here later.
+    /// Plain text.
     Text(String),
+    /// A picture the model may look at.
+    Image {
+        /// The file's name, for the notes that stand in for it.
+        name: String,
+        /// Media type, e.g. `image/png`.
+        mime: String,
+        /// The file's bytes.
+        data: Vec<u8>,
+    },
 }
 
 /// One message of the conversation.
@@ -35,6 +44,26 @@ pub struct Message {
 }
 
 impl Message {
+    /// Whether any part is a picture.
+    pub fn has_image(&self) -> bool {
+        self.content.iter().any(|p| matches!(p, Part::Image { .. }))
+    }
+
+    /// All parts as one text; a picture becomes a line saying it was left
+    /// out (for services that take text only).
+    pub fn text_joined(&self) -> String {
+        self.content
+            .iter()
+            .map(|p| match p {
+                Part::Text(t) => t.clone(),
+                Part::Image { name, .. } => {
+                    format!("[圖片「{name}」沒有送給模型，這裡收不到圖片]")
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     /// A message of one text part.
     pub fn text(role: Role, text: impl Into<String>) -> Self {
         Self {
