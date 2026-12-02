@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Align, Side } from "../../ui/usePlacement";
 import { usePlacement } from "../../ui/usePlacement";
 
+/** How long after opening a scroll is taken as the one that was already going. */
+export const SETTLE_MS = 150;
+
 /**
  * Open/closed state of a small menu; it closes on an outside click or Escape.
  * `ref` goes on the element the menu hangs from (it also counts as "inside"
@@ -18,7 +21,12 @@ export function usePopover<T extends HTMLElement = HTMLDivElement>(
     // only a scroll that moves the anchor closes the menu: the menu scrolling
     // inside itself, or another area scrolling (the chat following a reply),
     // must not
+    // a scroll that was already under way when the menu opened (the rail
+    // scrolled the row into view, a fling still settling) lands a frame
+    // later: ignore the first moments
+    const openedAt = performance.now();
     const shut = (e: Event) => {
+      if (performance.now() - openedAt < SETTLE_MS) return;
       const target = e.target as Node;
       if (popRef.current?.contains(target)) return;
       const anchor = ref.current;

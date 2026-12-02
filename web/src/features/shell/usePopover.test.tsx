@@ -1,17 +1,17 @@
 import {
   act,
   cleanup,
-  configure,
   fireEvent,
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { usePopover } from "./usePopover";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { SETTLE_MS, usePopover } from "./usePopover";
 
-configure({ asyncUtilTimeout: 5000 });
-
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 // jsdom has no ResizeObserver; the menu placement only needs it to exist
 beforeAll(() => {
@@ -64,9 +64,20 @@ describe("usePopover", () => {
     expect(menu()).not.toBeNull();
   });
 
-  it("closes when the area holding its button scrolls", () => {
+  it("ignores a scroll that lands right after opening", () => {
     render(<Probe />);
     fireEvent.click(screen.getByText("open"));
+    act(() => {
+      fireEvent.scroll(screen.getByTestId("rail"));
+    });
+    expect(menu()).not.toBeNull();
+  });
+
+  it("closes when the area holding its button scrolls", () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    render(<Probe />);
+    fireEvent.click(screen.getByText("open"));
+    vi.advanceTimersByTime(SETTLE_MS + 1);
     act(() => {
       fireEvent.scroll(screen.getByTestId("rail"));
     });
