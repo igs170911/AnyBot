@@ -101,6 +101,7 @@ async fn list(
         .bots_with_unread(&device.id)
         .await
         .map_err(map_error)?;
+    let waiting = state.db().bots_waiting().await.map_err(map_error)?;
     let activity = state.db().bot_activity().await.map_err(map_error)?;
     let members = state.db().all_group_members().await.map_err(map_error)?;
     let views = bots.iter().map(|b| {
@@ -110,6 +111,9 @@ async fn list(
         }
         if unread.contains(&b.id) {
             v["unread"] = json!(true);
+        }
+        if waiting.contains(&b.id) {
+            v["waiting"] = json!(true);
         }
         if let Some(a) = activity.iter().find(|a| a.bot_id == b.id) {
             v["last_active_ms"] = json!(a.at_ms);

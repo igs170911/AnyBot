@@ -45,6 +45,8 @@ async fn waiting_first_then_running_then_newest() {
     let status: Vec<&str> = rows.iter().map(|r| r.status.as_str()).collect();
     assert_eq!(status, ["waiting", "running", "failed", "done"]);
     assert_eq!(db.task_counts().await.unwrap(), (1, 1));
+    // the yellow dot: only Bot 2 has a card open
+    assert_eq!(db.bots_waiting().await.unwrap(), [2]);
     // the person answers: running again, then it ends
     ev(&db, 2, 12, "gate.answered", json!({ "id": "x" })).await;
     assert_eq!(db.get_task(c).await.unwrap().unwrap().status, "running");
