@@ -1,0 +1,25 @@
+//! Settings of the file and command tools.
+
+use super::{Group, Scope, SettingDef, SettingKind, any_text};
+
+pub(super) static DEFS: &[SettingDef] = &[
+    SettingDef {
+        key: "files.env_strip",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Text {
+            default: "_API_KEY,_TOKEN,_SECRET,LD_PRELOAD",
+            validate: any_text,
+        },
+    },
+    SettingDef {
+        key: "files.max_mb",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 1000,
+            default: 50,
+        },
+    },
+];
