@@ -7,7 +7,7 @@ mod search;
 mod tests;
 
 pub use list::{BotActivity, ThreadRow};
-pub use search::SearchHit;
+pub use search::{SearchHit, TitleHit};
 
 use rusqlite::{OptionalExtension, Row, params};
 

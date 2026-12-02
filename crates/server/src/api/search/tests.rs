@@ -79,3 +79,29 @@ async fn search_api() {
         StatusCode::BAD_REQUEST
     );
 }
+
+#[tokio::test]
+async fn search_scope_and_titles() {
+    let mut c = login("search_titles").await;
+    let (b1, t1) = thread_of(&mut c, "甲").await;
+    let (_b2, t2) = thread_of(&mut c, "乙").await;
+    let seq = said(&c, t1, "報價單寫好了").await;
+    said(&c, t2, "別的事").await;
+    c.db.rename_thread(t2, "報價討論").await.unwrap();
+    // all Bots: the name match comes first, without a message to jump to
+    let all = c.get(&format!("/api/search?q={}", enc("報價"))).await.json;
+    let list = all["results"].as_array().unwrap();
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[0]["kind"], "title");
+    assert_eq!(list[0]["thread_id"].as_i64(), Some(t2));
+    assert!(list[0]["seq"].is_null());
+    assert_eq!(list[1]["kind"], "message");
+    assert_eq!(list[1]["seq"].as_u64(), Some(seq));
+    // this Bot only: the other Bot's thread name is left out
+    let one = c
+        .get(&format!("/api/search?q={}&bot={b1}", enc("報價")))
+        .await
+        .json;
+    assert_eq!(one["results"].as_array().unwrap().len(), 1);
+    assert_eq!(one["results"][0]["kind"], "message");
+}

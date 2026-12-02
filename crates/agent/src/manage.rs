@@ -1,6 +1,6 @@
 //! Managing threads: list, create, rename, archive, delete, fork, read marks, search.
 
-use anybot_store::{Event, SearchHit, Thread};
+use anybot_store::{Event, SearchHit, Thread, TitleHit};
 use serde::Serialize;
 
 use crate::agent::Agent;
@@ -117,6 +117,16 @@ impl Agent {
     /// Messages containing `q`, newest first.
     pub async fn search(&self, q: &str, bot_id: Option<i64>, limit: u32) -> Result<Vec<SearchHit>> {
         Ok(self.db().search_messages(q, bot_id, limit).await?)
+    }
+
+    /// Threads whose name contains `q`, most recently active first.
+    pub async fn search_names(
+        &self,
+        q: &str,
+        bot_id: Option<i64>,
+        limit: u32,
+    ) -> Result<Vec<TitleHit>> {
+        Ok(self.db().search_titles(q, bot_id, limit).await?)
     }
 
     /// The events a thread's prompt is built from: what it inherited from

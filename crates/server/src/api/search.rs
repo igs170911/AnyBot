@@ -47,17 +47,32 @@ async fn search(
             anybot_agent::Error::Store(e) => e.into(),
             _ => ApiError::internal(),
         })?;
-    let results: Vec<Value> = hits
-        .iter()
-        .map(|h| {
+    let names = state
+        .agent()
+        .search_names(&q.q, q.bot, limit)
+        .await
+        .map_err(|_| ApiError::internal())?;
+    let titles = names.iter().map(|h| {
+        json!({
+            "kind": "title",
+            "bot_id": h.bot_id,
+            "thread_id": h.thread_id,
+            "thread_title": h.thread_title,
+            "seq": Value::Null,
+            "snippet": "",
+        })
+    });
+    let results: Vec<Value> = titles
+        .chain(hits.iter().map(|h| {
             json!({
+                "kind": "message",
                 "bot_id": h.bot_id,
                 "thread_id": h.thread_id,
                 "thread_title": h.thread_title,
                 "seq": h.seq,
                 "snippet": h.snippet,
             })
-        })
+        }))
         .collect();
     Ok(Json(json!({ "results": results })))
 }

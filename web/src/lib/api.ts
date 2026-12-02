@@ -112,10 +112,12 @@ export type ChatThread = {
 };
 export type ThreadPage = { threads: ChatThread[]; next_before: string | null };
 export type SearchHit = {
+  /** `title`: the thread's name matched, so there is no message to jump to. */
+  kind: "title" | "message";
   bot_id: number;
   thread_id: number;
   thread_title: string;
-  seq: number;
+  seq: number | null;
   snippet: string;
 };
 
@@ -407,10 +409,11 @@ export const api = {
     request<ChatThread>("POST", `/threads/${id}/fork`, { seq }),
   markRead: (id: number, seq: number) =>
     request<{ ok: boolean }>("POST", `/threads/${id}/read`, { seq }),
-  search: (q: string) =>
+  /** Names and messages containing `q`; of one Bot, or of all when `bot` is missing. */
+  search: (q: string, bot?: number) =>
     request<{ results: SearchHit[] }>(
       "GET",
-      `/search?q=${encodeURIComponent(q)}`,
+      `/search?q=${encodeURIComponent(q)}${bot === undefined ? "" : `&bot=${bot}`}`,
     ).then((r) => r.results),
   eventsTail: () => request<{ seq: number }>("GET", "/events/tail"),
   stopThread: (threadId: number) =>
