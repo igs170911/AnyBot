@@ -187,6 +187,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("settings.appearance.theme.label", "外觀"),
     ("settings.appearance.theme.help", "淺色、深色，或跟著裝置。"),
+    ("settings.device.last_bot.label", "上次打開的 Bot"),
+    (
+        "settings.device.last_bot.help",
+        "這台裝置上次打開的 Bot，下次直接回到它；0 是還沒有。",
+    ),
     (
         "settings.gate.ask_timeout_min.label",
         "等核准的時間（分鐘）",

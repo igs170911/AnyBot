@@ -40,6 +40,9 @@ export const shell = {
   manage: "管理",
   noBotsManage: "還沒有 Bot，先到管理新增一個",
   pickBot: "選一個 Bot 開始",
+  filter: "找 Bot",
+  filterClear: "清除搜尋",
+  filterNone: "沒有符合的 Bot",
   backToBots: "返回 Bot 列表",
   group: {
     name: "分區名稱",

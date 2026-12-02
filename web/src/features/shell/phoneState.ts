@@ -29,13 +29,14 @@ export function ago(ms: number, now: number = Date.now()): string {
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-/** Bots (and group chats) matching the words typed, by name or last line. */
+/** Bots (and group chats) matching the words typed, by name, description or last line. */
 export function filterRows(bots: Bot[], q: string): Bot[] {
   const needle = q.trim().toLowerCase();
   if (needle === "") return bots;
   return bots.filter(
     (b) =>
       b.name.toLowerCase().includes(needle) ||
+      b.description.toLowerCase().includes(needle) ||
       (b.last_line ?? "").toLowerCase().includes(needle),
   );
 }

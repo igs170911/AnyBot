@@ -16,14 +16,15 @@ describe("phoneState", () => {
     expect(ago(at(2026, 11, 1), now)).toBe("11/1");
   });
 
-  it("filter_matches_name_or_last_line", () => {
+  it("filter_matches_name_description_or_last_line", () => {
     const bots = [
-      { name: "小研", last_line: "三家方案" },
-      { name: "寫作" },
+      { name: "小研", description: "", last_line: "三家方案" },
+      { name: "寫作", description: "幫忙潤稿" },
     ] as Bot[];
     expect(filterRows(bots, "")).toHaveLength(2);
     expect(filterRows(bots, "研")).toHaveLength(1);
     expect(filterRows(bots, "方案")[0]?.name).toBe("小研");
+    expect(filterRows(bots, "潤稿")[0]?.name).toBe("寫作");
     expect(filterRows(bots, "沒有")).toHaveLength(0);
   });
 });

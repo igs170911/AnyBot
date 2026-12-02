@@ -15,11 +15,13 @@ import { go } from "../../lib/router";
 import { useTaskCounts } from "../../lib/useTaskCounts";
 import { InstallCard } from "../pwa/InstallCard";
 import { InstallDialog } from "../pwa/InstallDialog";
+import { BotFilter } from "./BotFilter";
 import { BotGroups } from "./BotGroups";
 import type { NewGroup } from "./BotMenu";
-import { PinnedCell } from "./BotRow";
+import { BotRow, PinnedCell } from "./BotRow";
 import { GroupNameDialog } from "./GroupNameDialog";
 import { NewDialog, type NewKind } from "./NewDialog";
+import { byActivity, FILTER_FROM, matchBots } from "./railState";
 import type { Answering } from "./useAnswering";
 import { usePopover } from "./usePopover";
 import { YouMenu } from "./YouMenu";
@@ -139,6 +141,9 @@ export function Rail(props: {
   const [naming, setNaming] = useState<((g: Group) => void) | null>(null);
   const newGroup: NewGroup = (then) => setNaming(() => then);
   const pinned = bots.filter((b) => b.pinned);
+  const [q, setQ] = useState("");
+  const filtering = bots.length > FILTER_FROM && q.trim() !== "";
+  const found = filtering ? byActivity(matchBots(bots, q)) : [];
   return (
     <>
       {open && (
@@ -158,32 +163,58 @@ export function Rail(props: {
             {props.search}
             <AddMenu newGroup={newGroup} bots={bots} changed={changed} />
           </div>
-          {bots.length === 0 ? (
-            <p className="sub rail-empty">{t("shell.railEmpty")}</p>
+          {bots.length > FILTER_FROM ? (
+            <BotFilter value={q} onChange={setQ} />
+          ) : null}
+          {filtering ? (
+            found.length === 0 ? (
+              <p className="sub rail-empty">{t("shell.filterNone")}</p>
+            ) : (
+              <ul className="bot-filter-list">
+                {found.map((b) => (
+                  <BotRow
+                    key={b.id}
+                    bot={b}
+                    bots={bots}
+                    answering={answering}
+                    groups={groups}
+                    changed={changed}
+                    newGroup={newGroup}
+                    current={current}
+                  />
+                ))}
+              </ul>
+            )
           ) : (
-            <ul className="pinned-grid">
-              {pinned.map((b) => (
-                <PinnedCell
-                  key={b.id}
-                  bot={b}
-                  bots={bots}
-                  answering={answering}
-                  groups={groups}
-                  changed={changed}
-                  newGroup={newGroup}
-                  current={current}
-                />
-              ))}
-            </ul>
+            <>
+              {bots.length === 0 ? (
+                <p className="sub rail-empty">{t("shell.railEmpty")}</p>
+              ) : (
+                <ul className="pinned-grid">
+                  {pinned.map((b) => (
+                    <PinnedCell
+                      key={b.id}
+                      bot={b}
+                      bots={bots}
+                      answering={answering}
+                      groups={groups}
+                      changed={changed}
+                      newGroup={newGroup}
+                      current={current}
+                    />
+                  ))}
+                </ul>
+              )}
+              <BotGroups
+                bots={bots}
+                answering={answering}
+                groups={groups}
+                current={current}
+                changed={changed}
+                newGroup={newGroup}
+              />
+            </>
           )}
-          <BotGroups
-            bots={bots}
-            answering={answering}
-            groups={groups}
-            current={current}
-            changed={changed}
-            newGroup={newGroup}
-          />
           <ul className="entries">
             {VIEWS.filter((v) => v.ready).map(({ id, label, Icon }) => (
               <li key={id}>

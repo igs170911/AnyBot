@@ -21,4 +21,14 @@ pub(super) static DEFS: &[SettingDef] = &[
             default: "zh-TW",
         },
     },
+    SettingDef {
+        key: "device.last_bot",
+        group: Group::Appearance,
+        scope: Scope::Device,
+        kind: SettingKind::Int {
+            min: 0,
+            max: 1_000_000_000,
+            default: 0,
+        },
+    },
 ];

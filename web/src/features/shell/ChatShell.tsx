@@ -11,6 +11,7 @@ import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
 import { PHONE, useMedia } from "../../ui/useMedia";
+import { useLastBot } from "./lastBot";
 import { PhoneHome } from "./PhoneHome";
 import { Rail, VIEWS } from "./Rail";
 import { railOrder } from "./railState";
@@ -82,6 +83,14 @@ export function ChatShell(props: {
     return () => document.removeEventListener("keydown", onKey);
   }, [bots, groups]);
   const bot = bots?.find((b) => b.id === props.botId);
+  useLastBot({
+    bots,
+    open: bot?.id,
+    want:
+      !phone &&
+      props.botId === undefined &&
+      (props.view === "" || props.view === "chat"),
+  });
   const viewLabel = VIEWS.find(
     (v) => v.id === (props.view === "usage" ? "activity" : props.view),
   )?.label;

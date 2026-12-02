@@ -283,6 +283,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.appearance.theme.help",
         "Light, dark, or follow the device.",
     ),
+    ("settings.device.last_bot.label", "Last opened Bot"),
+    (
+        "settings.device.last_bot.help",
+        "The Bot this device opened last; it comes back to it. 0 means none yet.",
+    ),
     (
         "settings.gate.ask_timeout_min.label",
         "Approval wait (minutes)",
