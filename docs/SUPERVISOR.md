@@ -17,7 +17,7 @@
 ## 二、Leantime
 
 - 網址 http://10.0.0.25:8090，用 JSON-RPC（`/api/jsonrpc`），**專案 id＝2**。工具：`python3 -I scripts/leantime.py`（用法寫在檔案開頭）。
-- Leantime MCP 的 `add_comment`、`get_comments`、`create_project` 會壞掉，不要用。紀錄和使用者的決定一律寫在票或子任務的描述。
+- 紀錄和設計寫在票或子任務的描述。**使用者會在票的留言裡回報問題**：每次開始、每次交驗收前都要讀留言（JSON-RPC `Comments.getComments {module:"ticket", entityId}`，回覆在 `{…, parent: 留言id}`）。修完用 `Comments.addComment {values:{text, father: 留言id}, module:"ticket", entityId}` 回在那則留言底下：原因、修法、驗證、怎麼試。（Leantime MCP 的 add_comment／get_comments 會壞，JSON-RPC 的可以用。）
 - wiki 6，「📘 產品規格（新版）」是第 23 頁底下的子頁。常用頁：77 功能清單、78 聊天、88 對話串、79 Provider、92 Bot 設定、93 設定、97 里程碑、98 畫面總覽。設計圖在 `http://10.0.0.25:8090/userfiles/anybot/`。
 - 狀態：3 新增、4 進行中、2 等待批准、1 受阻、0 完成。**動手就改狀態**，讓使用者在看板上看得到每一步。
 - 編輯 wiki 的暫存檔放 `target/leantime/`。

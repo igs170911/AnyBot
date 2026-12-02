@@ -50,6 +50,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 7. 規格沒寫、舊版也看不出來的行為，不要猜：票設 1，寫進「卡住」。
 8. 測試和試跑**不准用真的外部服務**：不啟動真的外接 Agent CLI（claude、codex、gemini…），用 `fake_acp_agent`；不打真的雲端 API，用 `provider/tests/fixtures` 和假伺服器；不碰系統 keyring，在資料夾放 `master.key`。
 9. 不准自己加新的關卡，也不准自己開新的頂層資料夾；覺得需要就交回監督者。
+10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 先在 `web/` 跑 `npm ci`，之後用 `npm run …` 或 `npm exec --no -- <工具>`。
+11. 複製到剪貼簿一律用 `web/src/lib/clipboard.ts` 的 `copyText()`：使用者用 `http://區網IP:7700` 打開，瀏覽器在非 https 不給 `navigator.clipboard`。
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 
