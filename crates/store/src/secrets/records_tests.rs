@@ -271,10 +271,18 @@ async fn placeholders_resolve_only_for_allowed_bots_and_never_leak() {
         .resolve_command(&db, text, &["github".to_owned()], using(allowed))
         .await
         .unwrap();
-    assert_eq!(ok.command.matches(CANARY).count(), 2);
+    // the value is never in the command line, only in the command's environment
+    assert!(!ok.command.contains(CANARY));
+    assert_eq!(ok.command.matches("${ANYBOT_SECRET_1}").count(), 2);
     assert_eq!(ok.display, text);
     assert_eq!(ok.used, vec!["github".to_owned()]);
-    assert_eq!(ok.env, vec![("GITHUB_TOKEN".to_owned(), CANARY.to_owned())]);
+    assert_eq!(
+        ok.env,
+        vec![
+            ("ANYBOT_SECRET_1".to_owned(), CANARY.to_owned()),
+            ("GITHUB_TOKEN".to_owned(), CANARY.to_owned())
+        ]
+    );
     assert!(!format!("{ok:?}").contains("canary"));
     // What the model may see: name, variable, hint; no value anywhere.
     let hints = vault.command_keys_for(&db, allowed).await.unwrap();
@@ -317,7 +325,7 @@ async fn placeholders_resolve_only_for_allowed_bots_and_never_leak() {
         .iter()
         .filter(|e| e.data.body.contains("\"use\""))
         .collect();
-    assert_eq!(uses.len(), 2);
+    assert_eq!(uses.len(), 2, "the placeholder and the variable");
     assert!(events.iter().all(|e| !e.data.body.contains("canary")));
     let last = vault.list_secrets(&db).await.unwrap()[0]
         .last_used

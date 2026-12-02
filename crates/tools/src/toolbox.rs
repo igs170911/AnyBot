@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use anybot_store::{Db, ViewCtx};
+use anybot_store::{Db, Vault, ViewCtx};
+use serde_json::Value;
 
 use crate::builtin::builtin_tools;
 use crate::{Gate, NoGate, Tool};
@@ -11,6 +12,7 @@ use crate::{Gate, NoGate, Tool};
 pub struct Toolbox {
     tools: Vec<Arc<dyn Tool>>,
     gate: Arc<dyn Gate>,
+    vault: Option<Vault>,
 }
 
 impl std::fmt::Debug for Toolbox {
@@ -38,6 +40,7 @@ impl Toolbox {
         Self {
             tools: Vec::new(),
             gate: Arc::new(NoGate),
+            vault: None,
         }
     }
 
@@ -61,6 +64,32 @@ impl Toolbox {
     pub fn with_gate(mut self, gate: Arc<dyn Gate>) -> Self {
         self.gate = gate;
         self
+    }
+
+    /// Hide every secret of `vault` in what any tool returns, before the
+    /// model or the steps list sees it (FR-sec-11).
+    #[must_use]
+    pub fn with_vault(mut self, vault: Vault) -> Self {
+        self.vault = Some(vault);
+        self
+    }
+
+    /// A tool's result (`text`, and `detail` for the steps list) with every
+    /// secret masked. When the secrets cannot be opened to look for them, the
+    /// result is withheld instead of sent as it is.
+    pub async fn redact(
+        &self,
+        db: &Db,
+        text: &str,
+        detail: Option<Value>,
+    ) -> (String, Option<Value>) {
+        let Some(vault) = &self.vault else {
+            return (text.to_owned(), detail);
+        };
+        match vault.redactor(db).await {
+            Ok(r) => (r.redact(text), detail.map(|d| r.redact_json(&d))),
+            Err(_) => (crate::words::WITHHELD.to_owned(), None),
+        }
     }
 
     /// The gate in front of the tools.

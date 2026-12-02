@@ -153,3 +153,50 @@ async fn vault_list_shows_only_what_a_bot_may_know() {
     assert!(found.text.contains("threads") && !found.text.contains("visa"));
     assert!(r.call("vault_list", json!({"kind": "nope"})).await.is_error);
 }
+
+#[tokio::test]
+async fn a_secret_is_never_in_the_command_line_ps_shows() {
+    let r = rig("secret-argv").await;
+    add(&r, vec![r.bot]).await;
+    // the shell writes its own command line (what `ps` shows) and the value it got
+    let cmd = "tr '\\0' ' ' < /proc/$$/cmdline > argv.txt; printf %s {{secret:github}} > a.txt; \
+               printf %s '{{secret:github}}' > b.txt; printf %s \"x{{secret:github}}\" > c.txt";
+    let o = r.call("shell", json!({ "command": cmd })).await;
+    assert!(!o.is_error, "{}", o.text);
+    let argv = std::fs::read_to_string(r.path("argv.txt")).unwrap();
+    assert!(
+        argv.contains("ANYBOT_SECRET_1") && !argv.contains(CANARY),
+        "{argv}"
+    );
+    let read = |f: &str| std::fs::read_to_string(r.path(f)).unwrap();
+    assert_eq!(read("a.txt"), CANARY);
+    assert_eq!(read("b.txt"), CANARY);
+    assert_eq!(read("c.txt"), format!("x{CANARY}"));
+    // each use is in the activity log, without the value
+    let events = r.db.read_since(0, 1000).await.unwrap();
+    let uses: Vec<_> = events
+        .iter()
+        .filter(|e| e.data.kind == "secret" && e.data.body.contains("\"use\""))
+        .collect();
+    assert_eq!(uses.len(), 1);
+    assert!(uses[0].data.body.contains("github"));
+    assert!(events.iter().all(|e| !e.data.body.contains(CANARY)));
+}
+
+#[tokio::test]
+async fn vault_list_names_only_the_command_keys_this_bot_may_use() {
+    let r = rig("vault-list-bot").await;
+    add(&r, vec![]).await;
+    let o = r.call("vault_list", json!({})).await;
+    assert!(!o.text.contains("github"), "{}", o.text);
+    let other = r.vault.list_secrets(&r.db).await.unwrap()[0].id;
+    r.vault.delete_secret(&r.db, other).await.unwrap();
+    add(&r, vec![r.bot]).await;
+    let o = r.call("vault_list", json!({})).await;
+    assert!(
+        o.text.contains("github") && o.text.contains("GITHUB_TOKEN"),
+        "{}",
+        o.text
+    );
+    assert!(!o.text.contains(CANARY));
+}

@@ -5,6 +5,7 @@ use std::sync::Arc;
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD};
 use serde_json::Value;
+use zeroize::Zeroize;
 
 use super::Vault;
 use crate::Db;
@@ -28,6 +29,15 @@ impl std::fmt::Debug for Redactor {
         f.debug_struct("Redactor")
             .field("needles", &self.needles.len())
             .finish()
+    }
+}
+
+impl Drop for Redactor {
+    /// The values it looked for are wiped from memory (NFR-sec-2).
+    fn drop(&mut self) {
+        for (needle, _) in &mut self.needles {
+            needle.zeroize();
+        }
     }
 }
 
@@ -127,10 +137,13 @@ impl Vault {
         if let Some(r) = self.redactor.lock().await.as_ref() {
             return Ok(r.clone());
         }
-        let rows = self.all_plain(db).await?;
+        let mut rows = self.all_plain(db).await?;
         let built = Arc::new(Redactor::new(
             rows.iter().map(|(n, v)| (n.as_str(), v.as_str())),
         ));
+        for (_, value) in &mut rows {
+            value.zeroize();
+        }
         *self.redactor.lock().await = Some(built.clone());
         Ok(built)
     }

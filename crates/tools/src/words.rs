@@ -20,3 +20,5 @@ pub fn refused_permit(why: &str) -> String {
 }
 
 pub const NO_GATE: &str = "沒有權限閘，這個動作不能執行";
+
+pub const WITHHELD: &str = "（秘密打不開，沒辦法檢查這個結果裡有沒有秘密，所以不給你看）";

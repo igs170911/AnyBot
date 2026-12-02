@@ -18,6 +18,8 @@ mod pause;
 #[cfg(test)]
 mod pause_tests;
 #[cfg(test)]
+mod secret_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod vision_tests;

@@ -49,6 +49,13 @@ fn line(s: &SecretInfo) -> String {
         .to_owned()
 }
 
+/// Whether this Bot may know of `s`: a command key only when the Bot is
+/// ticked for it (FR-sec-8); logins, cards and contacts have no per-Bot list
+/// (their use is asked at the gate when filling in, FR-sec-13).
+fn for_bot(s: &SecretInfo, bot_id: i64) -> bool {
+    s.kind != "command_key" || s.bots.contains(&bot_id)
+}
+
 fn matches(s: &SecretInfo, kind: Option<&str>, query: &str) -> bool {
     if !KINDS.contains(&s.kind.as_str()) || kind.is_some_and(|k| k != s.kind) {
         return false;
@@ -86,7 +93,7 @@ impl Tool for VaultList {
             let lines: Vec<String> = all
                 .iter()
                 .rev()
-                .filter(|s| matches(s, kind, query))
+                .filter(|s| for_bot(s, ctx.bot_id) && matches(s, kind, query))
                 .map(line)
                 .collect();
             if lines.is_empty() {

@@ -54,6 +54,7 @@ fn make_agent(
     };
     let tools = Toolbox::default()
         .with_gate(Arc::new(gate.clone()))
+        .with_vault(vault.clone())
         .with_tools(files.tools());
     Agent::with_toolbox(db.clone(), Arc::new(gateway), tools)
 }

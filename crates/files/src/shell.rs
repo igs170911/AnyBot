@@ -40,11 +40,21 @@ pub fn run(files: Files, args: Value, ctx: ToolContext) -> BoxFuture<'static, To
     Box::pin(async move { shell(files, args, ctx).await })
 }
 
-/// The command to run, with the secrets in it, and what may be shown of it.
+/// The command to run, what may be shown of it, and the secrets it gets in
+/// its environment (never in its arguments, which `ps` shows to anyone).
 struct Prepared {
     argv: Vec<String>,
     display: String,
     env: Vec<(String, String)>,
+}
+
+impl Drop for Prepared {
+    /// The secret values are wiped once the command has started (NFR-sec-2).
+    fn drop(&mut self) {
+        for (_, value) in &mut self.env {
+            zeroize::Zeroize::zeroize(value);
+        }
+    }
 }
 
 async fn prepare(
@@ -70,11 +80,11 @@ async fn prepare(
                 purpose: command,
                 approved_by: "gate",
             };
-            let r = v
+            let mut r = v
                 .resolve_command(&ctx.db, command, &names, using)
                 .await
                 .map_err(|e| words::secret_error(&e.to_string()))?;
-            (r.command, r.env)
+            (std::mem::take(&mut r.command), std::mem::take(&mut r.env))
         }
         None => (command.to_owned(), Vec::new()),
     };

@@ -2,6 +2,7 @@
 
 use rusqlite::{OptionalExtension, params};
 use serde_json::{Value, json};
+use zeroize::Zeroize;
 
 use super::checks::{check_env, check_name, check_value, taken};
 use super::{Vault, kinds, open, seal};
@@ -403,13 +404,14 @@ impl Vault {
         let key = self.master(db, false).await?;
         let mut out = Vec::new();
         for (id, kind, name, nonce, ct) in rows {
-            let plain = open(&key, id, &nonce, &ct)?;
+            let mut plain = open(&key, id, &nonce, &ct)?;
             if Kind::parse(&kind).is_some_and(Kind::is_structured) {
                 out.extend(
                     kinds::sensitive(&kind, &plain)
                         .into_iter()
                         .map(|v| (name.clone(), v)),
                 );
+                plain.zeroize();
             } else {
                 out.push((name, plain));
             }
