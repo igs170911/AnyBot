@@ -60,3 +60,21 @@ fn consecutive_user_messages_share_one_message_and_empty_instructions_are_skippe
     assert_eq!(m.len(), 1);
     assert_eq!(texts(&m[0]), ["一", "二"]);
 }
+
+#[test]
+fn regenerated_answer_not_in_history() {
+    let at = |seq: u64, turn: i64, kind: &str, body: serde_json::Value| Event {
+        seq,
+        at_ms: 0,
+        data: ev(1, Some(turn), kind, body),
+    };
+    let events = vec![
+        stored(1, "chat.user", json!({ "text": "問" })),
+        at(2, 1, "text.done", json!({ "text": "舊答案" })),
+        at(3, 2, "turn.started", json!({ "regenerates": 1 })),
+        at(4, 2, "text.done", json!({ "text": "新答案" })),
+    ];
+    let m = build_messages("", &events);
+    assert_eq!(m.len(), 2);
+    assert_eq!(texts(&m[1]), ["新答案"]);
+}

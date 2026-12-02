@@ -68,11 +68,24 @@ pub(crate) fn build_group_messages(
     build(instructions, events, Some(view))
 }
 
+/// Turns whose answer was replaced by a regenerated one.
+fn replaced_turns(events: &[Event]) -> Vec<(Option<i64>, i64)> {
+    events
+        .iter()
+        .filter(|e| e.data.kind == "turn.started")
+        .filter_map(|e| {
+            let v: Value = serde_json::from_str(&e.data.body).ok()?;
+            Some((e.data.thread_id, v.get("regenerates")?.as_i64()?))
+        })
+        .collect()
+}
+
 fn build(instructions: &str, events: &[Event], group: Option<&GroupView<'_>>) -> Vec<Message> {
     let mut out = Vec::new();
     if !instructions.trim().is_empty() {
         out.push(Message::text(Role::System, instructions));
     }
+    let replaced = replaced_turns(events);
     for e in events {
         match e.data.kind.as_str() {
             "chat.user" => {
@@ -81,6 +94,12 @@ fn build(instructions: &str, events: &[Event], group: Option<&GroupView<'_>>) ->
                 }
             }
             "text.done" => {
+                if e.data
+                    .turn_id
+                    .is_some_and(|t| replaced.contains(&(e.data.thread_id, t)))
+                {
+                    continue;
+                }
                 let Some(t) = text_of(e) else { continue };
                 match (group, speaker_of(e)) {
                     (Some(g), Some(who)) if who != g.me => {

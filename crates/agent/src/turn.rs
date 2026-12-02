@@ -56,6 +56,8 @@ struct Turn<'a> {
     /// Error kind to log for the call although it ended as an answer (an
     /// external agent was stopped for acting without asking).
     call_error: Option<&'static str>,
+    /// The turn this one replaces, if it regenerates an answer.
+    regenerates: Option<i64>,
 }
 
 fn thinking_of(s: &str) -> Thinking {
@@ -112,8 +114,14 @@ pub(crate) async fn run(
         place: voice.map(|v| (v.nth, v.total)),
         outcome: Outcome::default(),
         call_error: None,
+        regenerates: crate::agent::lock(&active.regen).take(),
     };
-    let history = agent.prompt_history(thread).await?;
+    let mut history = agent.prompt_history(thread).await?;
+    // The answer being replaced is not part of the conversation any more.
+    history.retain(|e| {
+        let old = e.data.turn_id == turn.regenerates && e.data.thread_id == Some(thread.id);
+        !(old && e.data.kind == "text.done")
+    });
     turn.messages = match voice {
         Some(v) => {
             let view = GroupView {
@@ -151,6 +159,9 @@ impl Turn<'_> {
     async fn emit(&self, kind: &str, mut body: Value) -> Result<u64> {
         if let (Some(who), true) = (self.speaker, matches!(kind, "turn.started" | "text.done")) {
             body["speaker"] = json!(who);
+        }
+        if let (Some(old), "turn.started") = (self.regenerates, kind) {
+            body["regenerates"] = json!(old);
         }
         if let (Some((nth, total)), "turn.started") = (self.place, kind) {
             body["nth"] = json!(nth);

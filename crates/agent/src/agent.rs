@@ -25,6 +25,8 @@ const COOLDOWN: Duration = Duration::from_secs(600);
 pub(crate) struct Active {
     pub(crate) stop: watch::Sender<bool>,
     pub(crate) first: Mutex<Vec<u64>>,
+    /// The turn the next turn replaces (a regenerate), used once.
+    pub(crate) regen: Mutex<Option<i64>>,
 }
 
 pub(crate) struct Inner {
@@ -110,10 +112,11 @@ impl Agent {
     }
 
     /// Register a new runner for the thread; the caller holds its lock.
-    pub(crate) fn activate(&self, thread_id: i64) -> Arc<Active> {
+    pub(crate) fn activate(&self, thread_id: i64, regen: Option<i64>) -> Arc<Active> {
         let a = Arc::new(Active {
             stop: watch::channel(false).0,
             first: Mutex::new(Vec::new()),
+            regen: Mutex::new(regen),
         });
         lock(&self.inner.active).insert(thread_id, a.clone());
         a

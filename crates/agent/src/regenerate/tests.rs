@@ -1,0 +1,144 @@
+//! Tests of regenerating and resending.
+
+use anybot_provider::ErrorKind;
+
+use crate::projection::{Item, Status};
+use crate::test_support::{Setup, Step, setup, wait_for};
+use crate::{Error, SendMode};
+
+async fn say(s: &Setup, id: &str, text: &str) {
+    s.agent
+        .send(s.thread, id.into(), text.into(), SendMode::Queue)
+        .await
+        .unwrap();
+}
+
+async fn items(s: &Setup) -> Vec<Item> {
+    s.agent.messages(s.thread, None, 50).await.unwrap().items
+}
+
+#[tokio::test]
+async fn regenerate_runs_new_turn_and_keeps_old() {
+    let s = setup("regen-keep", 1).await;
+    s.fake.script(1, vec![Step::Text("舊"), Step::Done]);
+    say(&s, "c1", "問").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    s.fake.script(1, vec![Step::Text("新"), Step::Done]);
+    s.agent.regenerate(s.thread).await.unwrap();
+    wait_for(&s.db, s.thread, "turn.ended", 2).await;
+    let list = items(&s).await;
+    assert_eq!(list.len(), 2);
+    match &list[1] {
+        Item::Bot { text, versions, .. } => {
+            assert_eq!(text, "新");
+            assert_eq!(versions.len(), 1);
+            assert!(matches!(&versions[0], Item::Bot { text, .. } if text == "舊"));
+        }
+        other => unreachable!("{other:?}"),
+    }
+    // the model of the second call never saw the old answer
+    let calls = s.fake.calls();
+    assert_eq!(calls[1].1.messages.len(), 2);
+    // a second regenerate stacks: three versions
+    s.agent.regenerate(s.thread).await.unwrap();
+    wait_for(&s.db, s.thread, "turn.ended", 3).await;
+    match &items(&s).await[1] {
+        Item::Bot { versions, .. } => assert_eq!(versions.len(), 2),
+        other => unreachable!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn regenerate_after_failure_drops_the_empty_failure() {
+    let s = setup("regen-fail", 1).await;
+    s.fake.script(1, vec![Step::Fail(ErrorKind::Other)]);
+    say(&s, "c1", "問").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    assert!(matches!(
+        items(&s).await[1],
+        Item::Bot {
+            status: Status::Failed,
+            ..
+        }
+    ));
+    s.fake.script(1, vec![Step::Text("好了"), Step::Done]);
+    s.agent.regenerate(s.thread).await.unwrap();
+    wait_for(&s.db, s.thread, "turn.ended", 2).await;
+    match &items(&s).await[1] {
+        Item::Bot {
+            text,
+            versions,
+            status,
+            ..
+        } => {
+            assert_eq!(text, "好了");
+            assert_eq!(*status, Status::Done);
+            assert!(versions.is_empty());
+        }
+        other => unreachable!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn regenerate_rejected_when_busy_or_not_last() {
+    let s = setup("regen-reject", 1).await;
+    // nothing to regenerate yet
+    assert!(matches!(
+        s.agent.regenerate(s.thread).await,
+        Err(Error::Invalid(_))
+    ));
+    s.fake.script(1, vec![Step::Text("半"), Step::Hang]);
+    say(&s, "c1", "問").await;
+    wait_for(&s.db, s.thread, "turn.started", 1).await;
+    assert!(matches!(
+        s.agent.regenerate(s.thread).await,
+        Err(Error::Busy)
+    ));
+    s.agent.stop(s.thread);
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    // a stopped answer can be regenerated
+    s.fake.script(1, vec![Step::Text("全"), Step::Done]);
+    s.agent.regenerate(s.thread).await.unwrap();
+    wait_for(&s.db, s.thread, "turn.ended", 2).await;
+    match &items(&s).await[1] {
+        Item::Bot { versions, .. } => assert_eq!(versions.len(), 1),
+        other => unreachable!("{other:?}"),
+    }
+    // a message after the answer: the answer is no longer the last one
+    s.db.append(crate::test_support::ev(
+        s.thread,
+        None,
+        "chat.user",
+        serde_json::json!({ "text": "又問" }),
+    ))
+    .await
+    .unwrap();
+    assert!(matches!(
+        s.agent.regenerate(s.thread).await,
+        Err(Error::Invalid(_))
+    ));
+}
+
+#[tokio::test]
+async fn resend_runs_turn_without_new_message() {
+    let s = setup("resend", 1).await;
+    s.db.append(crate::test_support::ev(
+        s.thread,
+        None,
+        "chat.user",
+        serde_json::json!({ "text": "沒人回" }),
+    ))
+    .await
+    .unwrap();
+    s.fake.script(1, vec![Step::Text("來了"), Step::Done]);
+    s.agent.resend(s.thread).await.unwrap();
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    let list = items(&s).await;
+    assert_eq!(list.len(), 2);
+    assert!(matches!(&list[1], Item::Bot { text, .. } if text == "來了"));
+    // it now has a reply, so a second resend is refused
+    assert!(matches!(
+        s.agent.resend(s.thread).await,
+        Err(Error::Invalid(_))
+    ));
+}

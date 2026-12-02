@@ -31,6 +31,8 @@ pub fn routes() -> Router<AppState> {
         .route("/bots/{id}/thread", get(open))
         .route("/threads/{id}/messages", get(messages).post(send))
         .route("/threads/{id}/stop", post(stop))
+        .route("/threads/{id}/regenerate", post(regenerate))
+        .route("/threads/{id}/resend", post(resend))
         .route("/threads/{id}/queue/{seq}/cancel", post(cancel))
         .route("/threads/{id}/queue/{seq}/now", post(promote))
 }
@@ -154,6 +156,24 @@ async fn send(
 async fn stop(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
     state.agent().thread(id).await.map_err(map)?;
     Ok(Json(json!({ "stopped": state.agent().stop(id) })))
+}
+
+/// Write the last answer again; the old one stays as a version.
+async fn regenerate(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    state.agent().regenerate(id).await.map_err(map)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+/// Answer the last message again when it got no reply.
+async fn resend(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    state.agent().resend(id).await.map_err(map)?;
+    Ok(Json(json!({ "ok": true })))
 }
 
 async fn cancel(
