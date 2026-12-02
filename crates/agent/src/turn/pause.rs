@@ -39,10 +39,16 @@ impl Turn<'_> {
         }
     }
 
-    /// Wait for the user's answer, for the user to stop, or for the time to run out.
-    async fn wait_decision(&mut self) -> Waited {
+    /// Get ready for the user's answer. Done before the card's event is
+    /// written, so an answer given the moment the card shows is not lost.
+    fn arm(&self) -> oneshot::Receiver<Decision> {
         let (tx, rx) = oneshot::channel();
         *lock(&self.active.decision) = Some(tx);
+        rx
+    }
+
+    /// Wait for the user's answer, for the user to stop, or for the time to run out.
+    async fn wait_decision(&mut self, rx: oneshot::Receiver<Decision>) -> Waited {
         let timeout = *lock(&self.agent.inner.pause_wait);
         let mut stop = self.stop.clone();
         tokio::select! {
@@ -65,8 +71,9 @@ impl Turn<'_> {
     /// 「已經做了 N 步，要繼續嗎？」
     pub(super) async fn step_limit(&mut self) -> Result<Phase> {
         let body = json!({ "kind": "limit", "steps": self.step, "limit": self.allowed });
+        let rx = self.arm();
         self.emit("loop.paused", body).await?;
-        let (end, label) = match self.wait_decision().await {
+        let (end, label) = match self.wait_decision(rx).await {
             Waited::Answer(Decision::Stop) => (Some(End::Stopped), "stop"),
             Waited::Answer(_) => (None, "continue"),
             Waited::Stopped => return Ok(Phase::End(End::Stopped)),
@@ -108,8 +115,9 @@ impl Turn<'_> {
             "methods": a.methods,
             "need": a.need,
         });
+        let rx = self.arm();
         self.emit("loop.paused", body).await?;
-        let (text, label) = match self.wait_decision().await {
+        let (text, label) = match self.wait_decision(rx).await {
             Waited::Answer(Decision::Stop) => ("".to_owned(), "stop"),
             Waited::Answer(Decision::Method(i)) => {
                 let m = a.methods.get(i).map_or("", String::as_str);
