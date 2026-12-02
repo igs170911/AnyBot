@@ -1,0 +1,157 @@
+import type { ServerEvent } from "../../lib/api";
+import { type ChatState, dropPending } from "./chatModel";
+import { applyLoopEvent } from "./loopState";
+import { reactTo } from "./reactions";
+import {
+  type Body,
+  filesOf,
+  mapTurn,
+  moreToCome,
+  num,
+  startTurn,
+  str,
+  switchNote,
+  turnEnded,
+} from "./turnEvents";
+
+/** Apply one live event of this thread; events already included are skipped. */
+export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
+  const ev = input;
+  const confirmed =
+    ev.client_id !== null &&
+    (ev.kind === "chat.user" || ev.kind === "interject.queued");
+  if (confirmed && state.pending.some((p) => p.clientId === ev.client_id))
+    state = dropPending(state, ev.client_id ?? "");
+  if (ev.seq <= state.lastSeq) return state;
+  const b = (ev.body ?? {}) as Body;
+  const next = { ...state, lastSeq: ev.seq };
+  switch (ev.kind) {
+    case "chat.user":
+      return {
+        ...next,
+        // a message always starts a turn; its `turn.started` follows
+        running: true,
+        items: [
+          ...state.items,
+          {
+            kind: "user",
+            seq: ev.seq,
+            at_ms: ev.at_ms,
+            text: str(b.text),
+            attachments: filesOf(b),
+          },
+        ],
+      };
+    case "interject.queued":
+      return {
+        ...next,
+        queue: [
+          ...state.queue,
+          {
+            seq: ev.seq,
+            at_ms: ev.at_ms,
+            text: str(b.text),
+            now: b.now === true,
+            attachments: filesOf(b),
+          },
+        ],
+      };
+    case "interject.cancelled":
+    case "interject.promoted":
+      return {
+        ...next,
+        queue: state.queue.filter((q) => q.seq !== num(b.queue_seq)),
+      };
+    case "turn.started":
+      return {
+        ...next,
+        running: true,
+        queued: false,
+        items: startTurn(state.items, num(b.regenerates), {
+          kind: "bot",
+          turn_id: ev.turn_id ?? 0,
+          seq: ev.seq,
+          end_seq: ev.seq,
+          at_ms: ev.at_ms,
+          text: "",
+          status: "running",
+          interrupted: false,
+          model: str(b.model) || null,
+          duration_ms: null,
+          input: null,
+          output: null,
+          error: null,
+          notes: [],
+          speaker: num(b.speaker),
+          nth: num(b.nth),
+          total: num(b.total),
+          versions: [],
+          reactions: [],
+          steps: [],
+          card: null,
+          resume: [],
+        }),
+      };
+    case "chat.notice":
+      return {
+        ...next,
+        running: false,
+        items: [
+          ...state.items,
+          { kind: "notice", seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
+        ],
+      };
+    case "text.delta":
+      return {
+        ...next,
+        items: mapTurn(state.items, ev.turn_id, (i) => ({
+          ...i,
+          text: i.text + str(b.text),
+        })),
+      };
+    case "text.done":
+      return {
+        ...next,
+        items: mapTurn(state.items, ev.turn_id, (i) => ({
+          ...i,
+          text: str(b.text),
+          interrupted: b.interrupted === true,
+        })),
+      };
+    case "model.switched":
+      return {
+        ...next,
+        items: mapTurn(state.items, ev.turn_id, (i) => ({
+          ...i,
+          model: str((b.to as Body | undefined)?.model) || i.model,
+          notes: [...i.notes, switchNote(b)],
+        })),
+      };
+    case "turn.note":
+      return {
+        ...next,
+        items: mapTurn(state.items, ev.turn_id, (i) => ({
+          ...i,
+          notes: [...i.notes, str(b.text)],
+        })),
+      };
+    case "turn.ended": {
+      const items = mapTurn(state.items, ev.turn_id, (i) =>
+        turnEnded(i, b, ev.seq),
+      );
+      return { ...next, running: moreToCome(items, ev.turn_id), items };
+    }
+    case "chat.reaction":
+      return {
+        ...next,
+        items: reactTo(
+          state.items,
+          num(b.target_seq),
+          str(b.emoji),
+          b.on !== false,
+        ),
+      };
+    default:
+      return applyLoopEvent(next, ev) ?? next;
+  }
+}
