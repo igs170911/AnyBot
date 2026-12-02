@@ -32,6 +32,9 @@ pub struct StepItem {
     pub state: String,
     /// What it returned, once it has.
     pub result: Option<String>,
+    /// How the approval card was answered (`allow_once`, `deny_always`,
+    /// `timeout`, …), if one was shown for this call.
+    pub decision: Option<String>,
     /// How long it took, in milliseconds.
     pub duration_ms: Option<u64>,
     /// Seq of the event that named the call.
@@ -64,6 +67,9 @@ pub enum Card {
         /// What it needs from the user.
         need: String,
     },
+    /// The permission gate asks whether a call may run: the body of the
+    /// `gate.asked` event (what, where, why, the drafted rules).
+    Approve(Value),
 }
 
 /// A tool of an interrupted turn, for the 繼續 card.
@@ -101,6 +107,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
             args: b.get("args").cloned().unwrap_or(Value::Null),
             state: "waiting".into(),
             result: None,
+            decision: None,
             duration_ms: None,
             seq: e.seq,
         }),
@@ -118,6 +125,13 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
         }
         "loop.paused" => *card = card_of(&b),
         "loop.resolved" => *card = None,
+        "gate.asked" => *card = Some(Card::Approve(b)),
+        "gate.answered" => {
+            *card = None;
+            if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
+                s.decision = Some(text(&b, "choice"));
+            }
+        }
         "turn.ended" => {
             *card = None;
             *resume = resume_of(&b);

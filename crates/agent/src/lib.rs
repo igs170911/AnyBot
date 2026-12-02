@@ -5,6 +5,7 @@ mod agent;
 mod control;
 mod cooldown;
 mod error;
+mod gate;
 mod gateway;
 mod group;
 mod interject;
@@ -25,6 +26,10 @@ mod test_support;
 pub use agent::{Agent, Decision, MessagesPage};
 pub use control::ContextInfo;
 pub use error::{Error, Result};
+pub use gate::{
+    Answer, Call, Choice, Claims, Judgement, Outcome, PERMIT_TTL_MS, PermissionGate, Permit,
+    PermitError, Permits, SandboxRules, TryInput, Why, sandbox_rules,
+};
 pub use gateway::Gateway;
 pub use interject::{SendMode, SendOutcome};
 pub use manage::{ForkInfo, ThreadSummary};
