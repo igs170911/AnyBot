@@ -1,0 +1,156 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { hasSeen, markSeen, nextTip, placeTip, type TipId } from "./tipState";
+import "./tips.css";
+
+const TEXT: Record<TipId, { title: string; body: string; n: number }> = {
+  reply: {
+    title: "滑過回答就有這些",
+    body: "按表情、回覆、更多（複製、重新產生…）。手機上長按。",
+    n: 1,
+  },
+  send: {
+    title: "Bot 回答時也能插話",
+    body: "Bot 正在回答、你又打了字，送出鍵旁會多一個小箭頭，按它選「立刻插話」。手機上長按送出鍵。",
+    n: 2,
+  },
+};
+
+const ANSWER = ".msg-row:not(.user)";
+
+function anchorOf(id: TipId): HTMLElement | null {
+  if (id === "reply")
+    return document.querySelector<HTMLElement>(`${ANSWER}:hover .hov`);
+  const all = document.querySelectorAll<HTMLElement>(
+    '.composer button.round[aria-label="送出"], .composer button.round[aria-label="停止"]',
+  );
+  return all.item(all.length - 1);
+}
+
+/** The two small first-use tooltips (hover an answer; the send arrow). */
+export function Tips() {
+  const [tip, setTip] = useState<{ id: TipId; anchor: HTMLElement } | null>(
+    null,
+  );
+  // Whether the reply tip was already dismissed before this page loaded.
+  const before = useRef(hasSeen("reply"));
+  const shown = useRef<TipId | null>(null);
+  shown.current = tip?.id ?? null;
+
+  useEffect(() => {
+    const look = (hovered: boolean) => {
+      if (shown.current) return;
+      const id = nextTip(
+        {
+          hovered,
+          hasAnswer: document.querySelector(`${ANSWER} .reply`) !== null,
+          replySeenBefore: before.current,
+        },
+        hasSeen,
+      );
+      if (!id) return;
+      const anchor =
+        id === "reply"
+          ? document.querySelector<HTMLElement>(`${ANSWER}:hover .hov`)
+          : anchorOf(id);
+      if (anchor) setTip({ id, anchor });
+    };
+    const over = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      if ((e.target as Element | null)?.closest?.(ANSWER)) look(true);
+    };
+    document.addEventListener("pointerover", over);
+    const timer = window.setInterval(() => look(false), 800);
+    return () => {
+      document.removeEventListener("pointerover", over);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  if (!tip) return null;
+  return (
+    <Tip
+      id={tip.id}
+      anchor={tip.anchor}
+      done={() => {
+        markSeen(tip.id);
+        setTip(null);
+      }}
+      gone={() => setTip(null)}
+    />
+  );
+}
+
+function Tip(props: {
+  id: TipId;
+  anchor: HTMLElement;
+  done: () => void;
+  gone: () => void;
+}) {
+  const { id, anchor, done, gone } = props;
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{
+    left: number;
+    top: number;
+    arrow: number;
+    below: boolean;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const move = () => {
+      const el = box.current;
+      if (!el) return;
+      if (!anchor.isConnected) return gone();
+      setAt(
+        placeTip(
+          anchor.getBoundingClientRect(),
+          { w: el.offsetWidth, h: el.offsetHeight },
+          { w: window.innerWidth, h: window.innerHeight },
+        ),
+      );
+    };
+    move();
+    window.addEventListener("resize", move);
+    window.addEventListener("scroll", move, true);
+    return () => {
+      window.removeEventListener("resize", move);
+      window.removeEventListener("scroll", move, true);
+    };
+  }, [anchor, gone]);
+
+  // Using the thing the tip points at counts as having read it (and its popover
+  // would otherwise hang under the tip).
+  useEffect(() => {
+    const used = (e: Event) => {
+      if (anchor.contains(e.target as Node)) done();
+    };
+    document.addEventListener("pointerdown", used, true);
+    return () => document.removeEventListener("pointerdown", used, true);
+  }, [anchor, done]);
+
+  const t = TEXT[id];
+  return (
+    <div
+      ref={box}
+      className={`tip${at?.below === false ? " above" : ""}`}
+      role="status"
+      data-tip={id}
+      style={
+        {
+          left: at?.left ?? 0,
+          top: at?.top ?? 0,
+          visibility: at ? "visible" : "hidden",
+          "--arrow": `${at?.arrow ?? 20}px`,
+        } as React.CSSProperties
+      }
+    >
+      <b>{t.title}</b>
+      <p>{t.body}</p>
+      <div className="tip-foot">
+        <span>{t.n}／2</span>
+        <button type="button" onClick={done}>
+          知道了
+        </button>
+      </div>
+    </div>
+  );
+}

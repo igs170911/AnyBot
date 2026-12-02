@@ -4,12 +4,14 @@ import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { makeChatKey } from "./features/chat/chatKey";
 import { ManageShell } from "./features/manage/ManageShell";
+import { Palette } from "./features/palette/Palette";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";
 import { SetupPage } from "./features/setup/SetupPage";
 import { Shell } from "./features/shell/Shell";
 import { Search } from "./features/threads/Search";
 import { ThreadList } from "./features/threads/ThreadList";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
+import { Tips } from "./features/tips/Tips";
 import { type AuthState, api } from "./lib/api";
 import { go } from "./lib/router";
 
@@ -75,29 +77,35 @@ export function App() {
     );
   }
   return (
-    <Shell
-      onLoggedOut={refresh}
-      rail={{
-        search: ({ bots, close }) => <Search bots={bots} close={close} />,
-        threads: ({ bot, thread, close }) => (
-          <ThreadList bot={bot} current={thread} close={close} />
-        ),
-      }}
-      chat={(bot, thread, seq) => (
-        <ChatView
-          key={chatKey(bot.id, thread)}
-          bot={bot}
-          threadId={thread}
-          seq={seq}
-        />
-      )}
-      title={(_bot, thread) => (
-        <ChatTitle
-          threadId={thread}
-          menu={thread === undefined ? null : <ThreadMenu threadId={thread} />}
-        />
-      )}
-      manage={(item, sub) => <ManageShell item={item} sub={sub} />}
-    />
+    <>
+      <Palette />
+      <Tips />
+      <Shell
+        onLoggedOut={refresh}
+        rail={{
+          search: ({ bots, close }) => <Search bots={bots} close={close} />,
+          threads: ({ bot, thread, close }) => (
+            <ThreadList bot={bot} current={thread} close={close} />
+          ),
+        }}
+        chat={(bot, thread, seq) => (
+          <ChatView
+            key={chatKey(bot.id, thread)}
+            bot={bot}
+            threadId={thread}
+            seq={seq}
+          />
+        )}
+        title={(_bot, thread) => (
+          <ChatTitle
+            threadId={thread}
+            menu={
+              thread === undefined ? null : <ThreadMenu threadId={thread} />
+            }
+          />
+        )}
+        manage={(item, sub) => <ManageShell item={item} sub={sub} />}
+      />
+    </>
   );
 }
