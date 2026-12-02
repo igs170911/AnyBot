@@ -26,7 +26,7 @@ fn id_of(text: &str) -> u64 {
         .unwrap()
 }
 
-async fn cut(r: &Rig, text: &str) -> String {
+fn cut(r: &Rig, text: &str) -> String {
     for_model(&r.db, text)
 }
 
@@ -46,7 +46,7 @@ fn the_newest_part_is_cut_at_a_character() {
 async fn output_within_the_limit_is_given_whole_and_nothing_is_kept() {
     let r = rig("out-short").await;
     let text = long(MAX_CHARS);
-    assert_eq!(cut(&r, &text).await, text);
+    assert_eq!(cut(&r, &text), text);
     assert!(!blobs(&r.db).exists());
 }
 
@@ -54,7 +54,7 @@ async fn output_within_the_limit_is_given_whole_and_nothing_is_kept() {
 async fn long_output_keeps_head_and_tail_and_names_where_the_whole_is() {
     let r = rig("out-long").await;
     let text = long(MAX_CHARS + 1000);
-    let got = cut(&r, &text).await;
+    let got = cut(&r, &text);
     assert!(got.starts_with(&text[..HALF]));
     assert!(got.ends_with(&text[text.len() - HALF..]));
     let id = id_of(&got);
@@ -70,10 +70,10 @@ async fn long_output_keeps_head_and_tail_and_names_where_the_whole_is() {
 async fn the_same_output_is_kept_once_under_the_same_id() {
     let r = rig("out-ids").await;
     let text = long(MAX_CHARS + 5);
-    let a = id_of(&cut(&r, &text).await);
-    let b = id_of(&cut(&r, &text).await);
+    let a = id_of(&cut(&r, &text));
+    let b = id_of(&cut(&r, &text));
     assert_eq!(a, b, "same content, same blob");
-    let other = id_of(&cut(&r, &long(MAX_CHARS + 6)).await);
+    let other = id_of(&cut(&r, &long(MAX_CHARS + 6)));
     assert_ne!(a, other);
 }
 
@@ -82,12 +82,12 @@ async fn characters_are_counted_not_bytes() {
     let r = rig("out-chars").await;
     let text = "字".repeat(MAX_CHARS);
     assert_eq!(
-        cut(&r, &text).await,
+        cut(&r, &text),
         text,
         "20000 characters are still within the limit"
     );
     let more = "字".repeat(MAX_CHARS + 2);
-    let got = cut(&r, &more).await;
+    let got = cut(&r, &more);
     assert!(got.contains("中間省略了 2 字"), "{}", got.len());
 }
 
@@ -95,7 +95,7 @@ async fn characters_are_counted_not_bytes() {
 async fn the_stored_output_is_read_back_in_pages() {
     let r = rig("out-page").await;
     let text = long(MAX_CHARS * 2 + 500);
-    let id = id_of(&cut(&r, &text).await);
+    let id = id_of(&cut(&r, &text));
     let first = read_stored(&r.db, id, 0).unwrap();
     assert!(first.starts_with(&text[..MAX_CHARS]));
     assert!(first.ends_with(&words::result_more(MAX_CHARS + 500, MAX_CHARS)));
@@ -148,7 +148,7 @@ async fn when_nothing_can_be_stored_the_cut_says_so() {
     // a plain file where the folder has to be
     std::fs::write(blobs(&r.db), "in the way").unwrap();
     let text = long(MAX_CHARS + 10);
-    let got = cut(&r, &text).await;
+    let got = cut(&r, &text);
     assert!(
         got.contains(&words::cut_notice_unsaved(10)),
         "{}",
