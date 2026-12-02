@@ -43,6 +43,26 @@ describe("useMedia", () => {
     unmount();
     expect(mq.removeEventListener).toHaveBeenCalled();
   });
+
+  it("a render before the change event already sees the new answer", () => {
+    const mq = {
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => mq),
+    );
+    const { result, rerender } = renderHook(() =>
+      useMedia("(max-width: 720px)"),
+    );
+    expect(result.current).toBe(false);
+    // the window became narrow; something else renders before the event
+    mq.matches = true;
+    rerender();
+    expect(result.current).toBe(true);
+  });
 });
 
 describe("ModeLine", () => {
