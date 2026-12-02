@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { t } from "../i18n";
 import { api, type BotSettings } from "../lib/api";
 import { saving } from "./toastStore";
 
@@ -6,7 +7,7 @@ export type Kind =
   | { type: "bool" }
   | { type: "int"; min: number; max: number }
   | { type: "choice"; options: { value: string; label: string }[] }
-  | { type: "text" };
+  | { type: "text"; placeholder?: string };
 
 /** The rows of the 進階 card, in order. */
 export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
@@ -31,6 +32,13 @@ export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
         { value: "stop", label: "停下" },
       ],
     },
+  },
+  {
+    key: "bot.work_dir",
+    get label() {
+      return t("files.workDir");
+    },
+    kind: { type: "text", placeholder: "~/AnyBot/…" },
   },
   { key: "bot.summary_model", label: "摘要模型", kind: { type: "text" } },
   { key: "bot.memory_curate", label: "整理記憶", kind: { type: "bool" } },

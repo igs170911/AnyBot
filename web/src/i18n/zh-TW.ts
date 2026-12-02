@@ -18,6 +18,17 @@ export const zhTW = {
       "Bot 正在回答、你又打了字，送出鍵旁會多一個小箭頭，按它選「立刻插話」。手機上長按送出鍵。",
     step: "{n}／{total}",
   },
+  stepResult: {
+    waiting: "還沒有輸出",
+    created: "新建 {path}",
+    changed: "改了 {path}",
+    added: "新增 {n} 行",
+    removed: "刪掉 {n} 行",
+    cut: "差異太長，後面省略了",
+  },
+  files: {
+    workDir: "工作資料夾",
+  },
 };
 
 /** The shape every language follows: same keys, every value a string. */

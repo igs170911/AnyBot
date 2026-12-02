@@ -22,6 +22,16 @@ export type ToolState =
   | "failed"
   | "denied"
   | "stopped";
+/** What a step shows besides its text: the diff of an edit. */
+export type StepDetail = {
+  kind: "diff";
+  path: string;
+  created: boolean;
+  added: number;
+  removed: number;
+  diff: string;
+  cut: boolean;
+};
 /** One tool the Bot called: a line under 「顯示步驟」. */
 export type StepLine = {
   id: string;
@@ -29,6 +39,9 @@ export type StepLine = {
   args: unknown;
   state: ToolState;
   result: string | null;
+  /** The output so far, while a command is still running. */
+  live?: string | null;
+  detail?: StepDetail | null;
   duration_ms: number | null;
   seq: number;
 };

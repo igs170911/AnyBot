@@ -2,6 +2,7 @@ import { Wrench } from "lucide-react";
 import { useState } from "react";
 import type { StepLine } from "../../lib/chatTypes";
 import { StatusPill } from "../../ui/StatusPill";
+import { StepResult } from "./StepResult";
 import { argLine, resultTip, STATE_LABEL, stateStatus } from "./steps";
 import "./loop.css";
 
@@ -29,9 +30,7 @@ export function Steps({ steps }: { steps: StepLine[] }) {
             <b>{s.name}</b>
             <span className="step-args">{argLine(s.args)}</span>
           </button>
-          {open === s.id && s.result ? (
-            <pre className="step-result">{s.result}</pre>
-          ) : null}
+          {open === s.id ? <StepResult step={s} /> : null}
         </li>
       ))}
     </ul>

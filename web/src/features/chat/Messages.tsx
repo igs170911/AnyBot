@@ -181,6 +181,10 @@ function Reply(props: {
     shown.status === "stopped" ||
     (shown.interrupted && shown.status !== "interrupted");
   const card = shown.card;
+  // a command that is running shows its line, so its output can be followed
+  const running =
+    shown.status === "running" &&
+    !!shown.steps?.some((s) => s.state === "running");
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
@@ -189,7 +193,7 @@ function Reply(props: {
           {n}
         </p>
       ))}
-      {props.steps && shown.steps?.length ? (
+      {(props.steps || running) && shown.steps?.length ? (
         <Steps steps={shown.steps} />
       ) : null}
       {shown.text ? (

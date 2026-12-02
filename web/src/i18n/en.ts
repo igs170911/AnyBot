@@ -18,4 +18,15 @@ export const en: Messages = {
       "While the Bot is answering and you have typed something, a small arrow appears next to send: choose “Interject now”. On a phone, press and hold send.",
     step: "{n} of {total}",
   },
+  stepResult: {
+    waiting: "No output yet",
+    created: "Created {path}",
+    changed: "Changed {path}",
+    added: "{n} added",
+    removed: "{n} removed",
+    cut: "The diff is long; the rest is left out",
+  },
+  files: {
+    workDir: "Work folder",
+  },
 };
