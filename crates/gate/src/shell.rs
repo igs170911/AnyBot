@@ -107,6 +107,11 @@ impl Scan {
         match c {
             ' ' | '\t' | '\r' => self.end_word(),
             '\n' | ';' | '(' | ')' => self.split(false),
+            // `&>` and `&>>` send both outputs to a file
+            '&' if self.peek(0) == Some('>') => {
+                self.i += 1;
+                self.redirect('>');
+            }
             '&' => {
                 if self.peek(0) == Some('&') {
                     self.i += 1;
@@ -294,6 +299,10 @@ impl Scan {
         if self.peek(0) == Some(c) {
             self.i += 1;
             op.push(c);
+        }
+        // `>|` writes even where the shell would not overwrite
+        if op == ">" && self.peek(0) == Some('|') {
+            self.i += 1;
         }
         if op == "<<" {
             self.mark("heredoc");

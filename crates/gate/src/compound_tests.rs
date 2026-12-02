@@ -248,3 +248,64 @@ fn a_rule_names_a_whole_program_not_the_start_of_one() {
         assert_eq!(outcome(line), Outcome::Ask, "{line}");
     }
 }
+
+/// The file actions of a line: (action, target).
+fn files(line: &str) -> Vec<(&'static str, String)> {
+    judged(Mode::Rules, line)
+        .results
+        .into_iter()
+        .filter(|(a, _)| a.category == "file" && !a.block_only)
+        .map(|(a, _)| (a.action, a.target))
+        .collect()
+}
+
+#[test]
+fn output_sent_to_a_file_is_a_write_and_dev_null_is_not() {
+    let w = |t: &str| ("write", t.to_owned());
+    assert_eq!(
+        files("echo x > /h/u/.ssh/authorized_keys"),
+        [w("/h/u/.ssh/authorized_keys")]
+    );
+    assert_eq!(outcome("echo x > ~/.ssh/authorized_keys"), Outcome::Block);
+    assert_eq!(outcome("echo x >> ~/.ssh/config"), Outcome::Block);
+    assert_eq!(outcome("ls &> ~/.ssh/x"), Outcome::Block);
+    assert_eq!(outcome("ls &>> ~/.ssh/x"), Outcome::Block);
+    assert_eq!(outcome("ls >| ~/.ssh/x"), Outcome::Block);
+    assert_eq!(outcome("> ~/.ssh/known_hosts"), Outcome::Block);
+    assert_eq!(outcome("bash -c 'ls' > ~/.ssh/x"), Outcome::Block);
+    assert_eq!(outcome("echo x > /etc/motd"), Outcome::Ask);
+    // inside the work folder a write is allowed; /dev/null is no file
+    assert_eq!(outcome("echo x > out.txt"), Outcome::Allow);
+    assert_eq!(outcome("ls > /dev/null 2>&1"), Outcome::Allow);
+    assert_eq!(outcome("ls 2>/dev/null"), Outcome::Allow);
+    assert_eq!(outcome("ls &>/dev/null"), Outcome::Allow);
+    assert!(files("ls > /dev/null").is_empty());
+}
+
+#[test]
+fn variables_that_change_what_runs_ask() {
+    for line in [
+        "LD_PRELOAD=/tmp/x.so ls",
+        "ld_preload=/tmp/x.so ls",
+        "env LD_PRELOAD=/tmp/x.so ls",
+        "env -i DYLD_INSERT_LIBRARIES=x ls",
+        "GIT_CONFIG_GLOBAL=/tmp/c git status",
+        "GIT_CONFIG_COUNT=1 git status",
+        "GIT_SSH_COMMAND='sh -c x' git status",
+        "PATH=/tmp:$PATH ls",
+        "BASH_ENV=/tmp/x bash -c ls",
+        "export LD_PRELOAD=/tmp/x.so; ls",
+        "bash -c 'LD_PRELOAD=x ls'",
+    ] {
+        let j = judged(Mode::Rules, line);
+        assert_eq!(j.outcome, Outcome::Ask, "{line}");
+        assert_eq!(j.why, Why::Unreadable, "{line}");
+    }
+    assert_eq!(
+        judged(Mode::Rules, "GIT_CONFIG=x git status").unreadable,
+        Some("env")
+    );
+    // harmless ones do not
+    assert_eq!(outcome("LANG=C ls"), Outcome::Allow);
+    assert_eq!(outcome("GIT_AUTHOR_NAME=a git status"), Outcome::Allow);
+}
