@@ -6,6 +6,7 @@ import type {
   QueuedMessage,
   ServerEvent,
 } from "../../lib/api";
+import { firstUnread, reactTo } from "./reactions";
 
 /** A message the user just sent that the server has not confirmed yet. */
 export type PendingMessage = {
@@ -54,6 +55,8 @@ export type ChatState = {
   lastSeq: number;
   hasMore: boolean;
   nextBefore: number | null;
+  /** Seq of the first answer that arrived after this device last left the thread; fixed at open. */
+  unreadSeq: number | null;
 };
 
 export const emptyChat: ChatState = {
@@ -67,6 +70,7 @@ export const emptyChat: ChatState = {
   lastSeq: 0,
   hasMore: false,
   nextBefore: null,
+  unreadSeq: null,
 };
 
 export function fromPage(p: MessagesPage): ChatState {
@@ -81,6 +85,7 @@ export function fromPage(p: MessagesPage): ChatState {
     lastSeq: p.last_seq,
     hasMore: p.has_more,
     nextBefore: p.next_before,
+    unreadSeq: firstUnread(p.items, p.read_seq),
   };
 }
 
@@ -269,6 +274,7 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
           nth: num(b.nth),
           total: num(b.total),
           versions: [],
+          reactions: [],
         }),
       };
     case "chat.notice":
@@ -320,6 +326,16 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
       );
       return { ...next, running: moreToCome(items, ev.turn_id), items };
     }
+    case "chat.reaction":
+      return {
+        ...next,
+        items: reactTo(
+          state.items,
+          num(b.target_seq),
+          str(b.emoji),
+          b.on !== false,
+        ),
+      };
     default:
       return next;
   }

@@ -111,6 +111,23 @@ describe("chat state", () => {
     expect(s.queue).toHaveLength(0);
   });
 
+  it("chat_state_applies_a_reaction_event_live", () => {
+    let s = applyEvent(emptyChat, ev("turn.started", {}, 2));
+    const target = s.items[0]?.seq ?? 0;
+    s = applyEvent(
+      s,
+      ev("chat.reaction", { target_seq: target, emoji: "👍", on: true }),
+    );
+    const a = s.items[0];
+    expect(a?.kind === "bot" && a.reactions).toEqual(["👍"]);
+    s = applyEvent(
+      s,
+      ev("chat.reaction", { target_seq: target, emoji: "👍", on: false }),
+    );
+    const b = s.items[0];
+    expect(b?.kind === "bot" && b.reactions).toEqual([]);
+  });
+
   it("chat_state_marks_failed_turns", () => {
     let s = applyEvent(emptyChat, ev("turn.started", {}, 2));
     s = applyEvent(
@@ -264,6 +281,7 @@ describe("group chat", () => {
       last_seq: 6,
       inherited: [],
       forked_from: null,
+      read_seq: 0,
     });
     expect(s.items.map((i) => i.seq)).toEqual([3, 4, 5, 6]);
     expect(s.hasMore).toBe(false);
