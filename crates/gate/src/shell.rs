@@ -4,6 +4,7 @@
 //! cannot be followed is reported as unreadable, and the gate asks. What a
 //! command runs through `sudo`, `env` or `bash -c` is looked at in `peel`.
 
+mod flags;
 mod peel;
 
 pub(crate) use peel::program;

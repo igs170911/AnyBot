@@ -42,6 +42,8 @@ export const gateEn: Shape<typeof gateZh> = {
     heredoc: "It passes a block of text in with <<",
     syntax: "Quotes or brackets do not come in pairs",
     empty: "There is no command",
+    flag: "It uses a flag that runs another program, prints secrets or writes a file (such as rg --pre, ps e, git -c, kubectl --token)",
+    env: "It sets an environment variable that changes what a program loads or runs (such as LD_PRELOAD, GIT_CONFIG, PATH)",
   },
   decision: {
     allow_once: "You chose: allow once",

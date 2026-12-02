@@ -199,3 +199,52 @@ fn quotes_case_and_odd_spaces_do_not_get_around_a_segment() {
         assert_eq!(outcome(line), Outcome::Block, "{line}");
     }
 }
+
+#[test]
+fn the_read_only_list_runs_unasked_but_its_risky_flags_ask() {
+    for line in [
+        "ls -la",
+        "rg foo src",
+        "ps aux",
+        "git status",
+        "kubectl get pods",
+        "cat notes",
+    ] {
+        assert_eq!(outcome(line), Outcome::Allow, "{line}");
+    }
+    for line in [
+        "rg --pre ./run foo",
+        "ps e",
+        "ps auxe",
+        "git -c core.fsmonitor=x status",
+        "kubectl get pods --token=abc",
+        "ls && sort -o out notes",
+        "bash -c 'rg --pre=x y'",
+        "sudo ps e",
+    ] {
+        let j = judged(Mode::Rules, line);
+        assert_ne!(j.outcome, Outcome::Allow, "{line}");
+        if !line.starts_with("sudo") {
+            assert_eq!(
+                (j.why, j.unreadable),
+                (Why::Unreadable, Some("flag")),
+                "{line}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_rule_names_a_whole_program_not_the_start_of_one() {
+    // `tr` is allowed; `truncate` is not `tr`, `tee` is on no list
+    assert_eq!(outcome("tr a b"), Outcome::Allow);
+    for line in [
+        "truncate -s 0 notes",
+        "ls | tee out",
+        "lsof",
+        "cats x",
+        "LS",
+    ] {
+        assert_eq!(outcome(line), Outcome::Ask, "{line}");
+    }
+}

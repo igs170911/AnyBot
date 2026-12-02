@@ -4,7 +4,7 @@
 //! `bash -c '…'` is judged by the commands in its text. What cannot be seen
 //! (`eval`, `bash script.sh`, `python -c`, `xargs`) is reported, and asked.
 
-use super::{Segment, parse_at};
+use super::{Segment, flags, parse_at};
 
 /// How deep `bash -c` inside `bash -c` is followed before it counts as unreadable.
 pub(super) const MAX_DEPTH: usize = 4;
@@ -247,7 +247,8 @@ pub(super) fn expand(seg: Segment, depth: usize) -> (Vec<Segment>, Option<&'stat
         }
         return (out, why.or(inner.unreadable));
     }
-    let w = opaque(&seg);
+    let args = seg.words.get(1..).unwrap_or_default();
+    let w = opaque(&seg).or_else(|| flags::risky(&prog, args).then_some("flag"));
     (vec![seg], why.or(w))
 }
 

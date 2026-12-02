@@ -38,6 +38,8 @@ export const gateZh = {
     heredoc: "它用 << 帶了一整段文字進去",
     syntax: "引號或括號沒有成對",
     empty: "沒有指令",
+    flag: "它帶了會執行別的程式、印出秘密或寫檔的參數（例如 rg --pre、ps e、git -c、kubectl --token）",
+    env: "它設了會改變程式載入或執行什麼的環境變數（例如 LD_PRELOAD、GIT_CONFIG、PATH）",
   },
   decision: {
     allow_once: "你選了：這次允許",
