@@ -81,6 +81,7 @@ flowchart TD
 - 寫入：`store` 只有一條寫入執行緒（`db/writer.rs`），所有寫入排隊；讀取用另一組唯讀連線。每次寫入後用 broadcast 通知有新的 `seq`。
 - 常見的 `kind`：`chat.user`、`interject.queued`、`job.started`／`job.ended`（背景指令）、`loop.hint`（只給模型看的提醒）、`work.notes`（Bot 的工作筆記，摘要後原文補回）、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
 - **事件格式只寫在一個地方**（NFR-act-7）：`crates/core/src/events/kinds.rs`（和 `kinds/admin.rs`）列出每一種 `kind`、body 的欄位和型別、版本號（寫進 `v`）。`NewEvent::new` 從這裡拿版本號；debug 版（測試、e2e、`make run`）的 `store` 寫入時用 `anybot_core::check_event` 檢查，種類或欄位沒登記、型別不對就拒絕；`crates/app/tests/event_kinds.rs` 再掃一次程式碼裡所有 `"家族.名稱"` 字串。新增事件或欄位要先登記，改了讀法要加版本號。
+- **大型內容另存成檔**（ARCH-6、FR-act-3）：事件只留雜湊。`store/src/blobs.rs` 把內容存在資料夾的 `blobs/<前兩碼>/<sha256>`，一樣的內容只存一份。現在存的有：一步的提示詞裡 4 KiB 以上的訊息（`agent/src/prompt_blobs.rs`，事件裡變成 `{role, blob}`，系統提示詞每輪都一樣所以只存一份）、工具的完整輸出（`files/src/output.rs`，給模型的編號由雜湊算出，`read_result` 讀回）。使用者附的檔案也照內容雜湊存在 `files/`（跟 Bot 交的檔案一樣），舊的 `files/<亂數 id>` 照樣讀得到。
 - **討論串是事件的投影**：`agent/src/projection.rs` 把事件由舊到新折成畫面上的項目（`text.delta` 累加，到 `text.done` 取代；一則 Bot 回答怎麼被事件改變在 `projection/bot.rs`，工具步驟和卡片在 `projection/steps.rs`）。聊天畫面一頁一頁讀在 `agent/pages.rs`；伺服器中途停掉留下沒結束的一輪，由 `agent/recover.rs` 收尾。沒有另外存「訊息表」。
 - **串流不會漏、不會重**：`events.rs` 的 `pump` 永遠先從資料庫讀 `seq` 之後的事件，再等 broadcast 提醒；訂閱在讀取之前，中間寫入的事件不會被漏掉；落後的接收者也不會跳過或重複。斷線重連用 `Last-Event-ID`（或 `?since=`）從上次的 `seq` 接著送。
 - 網頁開新頁面時先問 `/api/events/tail` 取得現在的最新 `seq`，載入歷史後再從那裡接串流（`eventStream.ts` 的 `started`）。

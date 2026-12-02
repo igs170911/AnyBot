@@ -2,6 +2,7 @@
 
 mod attachments;
 mod auth;
+mod blobs;
 mod bot_pack;
 mod bots;
 mod commands;
@@ -27,6 +28,10 @@ mod test_support;
 
 pub use attachments::{Attachment, image_mime};
 pub use auth::Device;
+pub use blobs::{
+    BLOB_DIR, BLOB_KEEP, BLOB_MIN, find_blob_in, get_blob_in, is_blob_hash, put_blob_in,
+    sweep_blobs_in,
+};
 pub use bot_pack::PackUse;
 pub use bots::{Bot, BotModel, NewBot};
 pub use db::{Db, MIGRATIONS, Migration};

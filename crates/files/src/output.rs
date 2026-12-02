@@ -1,10 +1,11 @@
-//! Long output: the model gets the head and the tail, the whole is kept on disk for a week.
+//! Long output: the model gets the head and the tail; the whole is kept as a
+//! blob (named by its SHA-256, kept once, 30 days: ARCH-6, FR-act-3/6) and
+//! read back with `read_result`.
 
 use std::path::PathBuf;
-use std::sync::Mutex;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
-use anybot_store::Db;
+use anybot_store::{BLOB_KEEP, Db, find_blob_in, get_blob_in, put_blob_in};
 
 use super::paths::data_dir;
 use super::words;
@@ -15,13 +16,19 @@ pub const MAX_CHARS: usize = 20_000;
 const HALF: usize = MAX_CHARS / 2;
 /// Most bytes kept of one output; the newest part (FR-files-10).
 const MAX_STORED: usize = 10 * 1024 * 1024;
-const KEEP: Duration = Duration::from_secs(7 * 24 * 3600);
-/// Ids start here so that they never look like the ids of collapsed results.
-const FIRST_ID: u64 = 1_000_000_001;
+/// Ids of kept outputs start here: the first 10 hex digits of the blob's
+/// hash added on top, so they never look like the ids of collapsed results
+/// (event seqs) or of outputs kept before blobs (`tool-output/<id>.txt`).
+const BLOB_ID_BASE: u64 = 10_000_000_000_000;
+/// Hex digits of the hash in an id.
+const ID_HEX: usize = 10;
 
-static LOCK: Mutex<()> = Mutex::new(());
+fn blobs(db: &Db) -> PathBuf {
+    data_dir(db).join(anybot_store::BLOB_DIR)
+}
 
-fn dir(db: &Db) -> PathBuf {
+/// Outputs kept before blobs: `<id>.txt`, read back until they expire.
+fn legacy_dir(db: &Db) -> PathBuf {
     data_dir(db).join("tool-output")
 }
 
@@ -37,46 +44,47 @@ fn newest(text: &str, max: usize) -> &str {
     &text[from..]
 }
 
-fn sweep(dir: &PathBuf) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for e in rd.flatten() {
-        let old = e
-            .metadata()
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|t| SystemTime::now().duration_since(t).ok())
-            .is_some_and(|age| age > KEEP);
-        if old {
-            let _ = std::fs::remove_file(e.path());
-        }
-    }
+/// The id the model is given for a blob.
+fn id_of(hash: &str) -> Option<u64> {
+    u64::from_str_radix(hash.get(..ID_HEX)?, 16)
+        .ok()
+        .map(|n| BLOB_ID_BASE + n)
 }
 
 /// Keep `full` and say under which id, and how many characters of its
 /// start were left out (only the newest part of a huge output is kept).
 fn save(db: &Db, full: &str) -> Option<(u64, usize)> {
-    let dir = dir(db);
-    let _guard = LOCK.lock().ok()?;
-    std::fs::create_dir_all(&dir).ok()?;
-    sweep(&dir);
-    let last = std::fs::read_dir(&dir)
-        .ok()?
-        .flatten()
-        .filter_map(|e| {
-            e.file_name()
-                .to_str()?
-                .strip_suffix(".txt")?
-                .parse::<u64>()
-                .ok()
-        })
-        .max()
-        .unwrap_or(FIRST_ID - 1);
-    let id = last.max(FIRST_ID - 1) + 1;
     let kept = newest(full, MAX_STORED);
-    std::fs::write(dir.join(format!("{id}.txt")), kept).ok()?;
-    Some((id, full[..full.len() - kept.len()].chars().count()))
+    let hash = put_blob_in(&blobs(db), kept.as_bytes()).ok()?;
+    Some((
+        id_of(&hash)?,
+        full[..full.len() - kept.len()].chars().count(),
+    ))
+}
+
+/// Remove outputs kept before blobs once they are older than the blobs'
+/// [`BLOB_KEEP`]. Returns how many.
+pub fn sweep_legacy_outputs(db: &Db) -> usize {
+    sweep_dir(&legacy_dir(db), BLOB_KEEP)
+}
+
+fn sweep_dir(dir: &PathBuf, keep: Duration) -> usize {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut n = 0;
+    for e in rd.flatten() {
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > keep);
+        if old && std::fs::remove_file(e.path()).is_ok() {
+            n += 1;
+        }
+    }
+    n
 }
 
 /// `full` as the model gets it: itself if short, else head and tail with a
@@ -99,7 +107,14 @@ pub fn for_model(db: &Db, full: &str) -> String {
 /// A stored output, [`MAX_CHARS`] characters from `offset`. `None` when
 /// there is no output with that id.
 pub fn read_stored(db: &Db, id: u64, offset: usize) -> Option<String> {
-    let text = std::fs::read_to_string(dir(db).join(format!("{id}.txt"))).ok()?;
+    let text = if id >= BLOB_ID_BASE {
+        let prefix = format!("{:0width$x}", id - BLOB_ID_BASE, width = ID_HEX);
+        let dir = blobs(db);
+        let bytes = find_blob_in(&dir, &prefix).and_then(|h| get_blob_in(&dir, &h))?;
+        String::from_utf8_lossy(&bytes).into_owned()
+    } else {
+        std::fs::read_to_string(legacy_dir(db).join(format!("{id}.txt"))).ok()?
+    };
     let total = text.chars().count();
     let part: String = text.chars().skip(offset).take(MAX_CHARS).collect();
     let left = total.saturating_sub(offset + MAX_CHARS);

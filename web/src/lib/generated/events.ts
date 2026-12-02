@@ -1,13 +1,13 @@
 // Generated from crates/core/src/events/kinds.rs by `make gen-types`. Do not edit.
 
 /** `chat.user` (v1): a message of the person; starts a task */
-export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string }[] | null; from_queue?: number | null; interjected?: boolean | null };
+export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null };
 /** `chat.notice` (v1): a line of the chat itself */
 export type ChatNoticeBody = { text: string };
 /** `chat.reaction` (v1): an emoji put on or taken off an answer */
 export type ChatReactionBody = { target_seq: number; emoji: string; on: boolean };
 /** `interject.queued` (v1): a message waiting for the running turn */
-export type InterjectQueuedBody = { text: string; now: boolean; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string }[] | null };
+export type InterjectQueuedBody = { text: string; now: boolean; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null };
 /** `interject.cancelled` (v1): a waiting message was taken back */
 export type InterjectCancelledBody = { queue_seq: number; returned?: boolean | null };
 /** `interject.promoted` (v1): a waiting message goes in now */
@@ -22,7 +22,7 @@ export type TurnNoteBody = { text: string };
 export type TextDeltaBody = { text: string };
 /** `text.done` (v1): the whole text of the answer */
 export type TextDoneBody = { text: string; interrupted: boolean; final?: string | null; speaker?: number | null };
-/** `step.prompt` (v1): what a step sends to the model (only what was added when it only grew) */
+/** `step.prompt` (v2): what a step sends to the model (only what was added when it only grew; large messages as blob hashes) */
 export type StepPromptBody = { step: number; model: string | null; provider_id: number | null; est_tokens: number; tools: string[]; messages: unknown[]; after?: { step: number; len: number } | null };
 /** `step.model` (v1): what the model answered in a step */
 export type StepModelBody = { step: number; text: string; calls: { id: string; name: string; args: unknown }[]; thinking?: { text: string; signature: string; model: string } | null };
@@ -206,7 +206,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "turn.note": 1,
   "text.delta": 1,
   "text.done": 1,
-  "step.prompt": 1,
+  "step.prompt": 2,
   "step.model": 1,
   "model.call": 1,
   "model.switched": 1,

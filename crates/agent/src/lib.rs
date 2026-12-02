@@ -13,6 +13,7 @@ mod looping;
 mod manage;
 mod projection;
 mod prompt;
+mod prompt_blobs;
 mod regenerate;
 mod runner;
 mod slots;

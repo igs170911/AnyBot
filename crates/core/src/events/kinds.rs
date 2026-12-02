@@ -6,8 +6,9 @@ mod admin;
 use super::Ty::{Any, Arr, Bool, Int, Obj, Str, Strs, Ts};
 use super::{EventDef, Field, f, null, opt};
 
-const ATTACHMENTS: super::Ty =
-    Ts("{ id: string; name: string; bytes: number; image: boolean; mime: string }[]");
+const ATTACHMENTS: super::Ty = Ts(
+    "{ id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[]",
+);
 const MODEL_REF: super::Ty = Ts("{ provider_id: number; model: string; label: string }");
 
 const fn ev(kind: &'static str, doc: &'static str, fields: &'static [Field]) -> EventDef {
@@ -109,8 +110,9 @@ const TURN: [EventDef; 8] = [
     ),
     EventDef {
         kind: "step.prompt",
-        version: 1,
-        doc: "what a step sends to the model (only what was added when it only grew)",
+        // v2: a message of 4 KiB or more is `{role, blob}`, its JSON kept as a blob
+        version: 2,
+        doc: "what a step sends to the model (only what was added when it only grew; large messages as blob hashes)",
         fields: &[
             f("step", Int),
             null("model", Str),

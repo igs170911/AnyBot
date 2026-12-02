@@ -46,8 +46,8 @@ impl Db {
             .map_or_else(|| PathBuf::from("files"), |p| p.join("files"))
     }
 
-    /// Keep `data` as a file named `a.id` in `<data>/files/` and remember
-    /// its row.
+    /// Keep `data` under `<data>/files/<sha256>` (once, however often the
+    /// same content is attached) and remember its row under `a.id`.
     pub async fn add_attachment(&self, a: Attachment, data: Vec<u8>) -> Result<()> {
         if a.id.is_empty() || !a.id.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(Error::BadAttachment);
@@ -56,30 +56,55 @@ impl Db {
         let sha = crate::files::sha_hex(&data);
         self.write(move |conn| {
             std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
-            // written under a temporary name and renamed when whole, so a
-            // write that stops midway never stands in for the file
-            let tmp = dir.join(format!("{}{}", crate::files::TEMP_PREFIX, a.id));
-            let file = dir.join(&a.id);
-            if file.exists() {
+            let taken: Option<i64> = conn
+                .query_row("SELECT 1 FROM attachments WHERE id = ?1", [&a.id], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            if taken.is_some() {
                 return Err(Error::BadAttachment);
             }
-            let put = std::fs::write(&tmp, &data)
-                .and_then(|()| std::fs::rename(&tmp, &file))
-                .map_err(|e| Error::io(&file, e));
-            if let Err(e) = put {
-                let _ = std::fs::remove_file(&tmp);
-                return Err(e);
+            let file = dir.join(&sha);
+            let fresh = !file.exists();
+            if fresh {
+                // written under a temporary name and renamed when whole, so a
+                // write that stops midway never stands in for the file
+                let tmp = dir.join(format!("{}{}", crate::files::TEMP_PREFIX, a.id));
+                let put = std::fs::write(&tmp, &data)
+                    .and_then(|()| std::fs::rename(&tmp, &file))
+                    .map_err(|e| Error::io(&file, e));
+                if let Err(e) = put {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Err(e);
+                }
             }
             let row = conn.execute(
-                "INSERT INTO attachments (id, name, bytes, mime, image, created_ms, sha256)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO attachments (id, name, bytes, mime, image, created_ms, sha256, blob)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
                 params![a.id, a.name, a.bytes, a.mime, a.image, now_ms(), sha],
             );
-            if row.is_err() {
+            if row.is_err() && fresh {
                 let _ = std::fs::remove_file(&file);
             }
             row?;
             Ok(())
+        })
+        .await
+    }
+
+    /// Where the bytes of an attachment are: `files/<sha256>`, or
+    /// `files/<id>` for one stored before contents were shared.
+    pub async fn attachment_file(&self, id: &str) -> Result<Option<PathBuf>> {
+        let (id, dir) = (id.to_owned(), self.files_dir());
+        self.read(move |conn| {
+            let blob: Option<String> = conn
+                .query_row(
+                    "SELECT CASE WHEN blob = '' THEN id ELSE blob END FROM attachments WHERE id = ?1",
+                    [id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(blob.map(|b| dir.join(b)))
         })
         .await
     }
@@ -110,10 +135,9 @@ impl Db {
     /// The bytes of a stored file; `None` if there is no such row or the
     /// file is gone.
     pub async fn read_attachment(&self, id: &str) -> Result<Option<Vec<u8>>> {
-        let Some(a) = self.get_attachment(id).await? else {
+        let Some(file) = self.attachment_file(id).await? else {
             return Ok(None);
         };
-        let file = self.files_dir().join(a.id);
         self.read(move |_| Ok(std::fs::read(&file).ok())).await
     }
 
@@ -154,7 +178,7 @@ mod tests {
     use crate::test_support::temp_dir;
 
     #[tokio::test]
-    async fn upload_stores_random_name_and_row() {
+    async fn upload_stores_by_content_hash_and_row() {
         let dir = temp_dir("attach-store");
         let db = Db::open(&dir).unwrap();
         let a = Attachment {
@@ -172,8 +196,10 @@ mod tests {
             db.read_attachment("ab12").await.unwrap(),
             Some(b"hello".to_vec())
         );
-        // the file on disk carries the random id, never the original name
-        assert!(dir.join("files/ab12").exists());
+        // the file on disk is named by its content, never the original name
+        let sha = crate::files::sha_hex(b"hello");
+        assert!(dir.join("files").join(&sha).exists());
+        assert!(!dir.join("files/ab12").exists());
         assert!(!dir.join("files/我的 報告.txt").exists());
         assert!(db.read_attachment("nope").await.unwrap().is_none());
         let bad = Attachment {
@@ -181,6 +207,47 @@ mod tests {
             ..db.get_attachment("ab12").await.unwrap().unwrap()
         };
         assert!(db.add_attachment(bad, vec![]).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn the_same_content_is_kept_once_and_old_rows_still_read() {
+        let dir = temp_dir("attach-dedupe");
+        let db = Db::open(&dir).unwrap();
+        let a = |id: &str| Attachment {
+            id: id.into(),
+            name: "a.txt".into(),
+            bytes: 4,
+            mime: "text/plain".into(),
+            image: false,
+        };
+        db.add_attachment(a("aa"), b"same".to_vec()).await.unwrap();
+        db.add_attachment(a("bb"), b"same".to_vec()).await.unwrap();
+        assert_eq!(std::fs::read_dir(dir.join("files")).unwrap().count(), 1);
+        assert_eq!(
+            db.read_attachment("bb").await.unwrap(),
+            Some(b"same".to_vec())
+        );
+        assert!(db.add_attachment(a("aa"), b"other".to_vec()).await.is_err());
+        // a row from before (blob '') reads files/<id>
+        std::fs::write(dir.join("files/cc"), b"old").unwrap();
+        db.write(|conn| {
+            conn.execute(
+                "INSERT INTO attachments (id, name, bytes, mime, image, created_ms)
+                 VALUES ('cc', 'o.txt', 3, 'text/plain', 0, 0)",
+                [],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(
+            db.read_attachment("cc").await.unwrap(),
+            Some(b"old".to_vec())
+        );
+        assert_eq!(
+            db.attachment_file("cc").await.unwrap(),
+            Some(dir.join("files/cc"))
+        );
     }
 
     #[tokio::test]
