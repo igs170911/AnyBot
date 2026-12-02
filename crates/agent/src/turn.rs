@@ -37,7 +37,7 @@ use crate::group::Voice;
 use crate::looping::{Estimator, LoopSettings, Tracker};
 use crate::prompt::Files;
 use crate::prompt::{GroupView, Replay, build_group_messages, build_messages_with};
-use crate::tools::Tool;
+use anybot_tools::Tool;
 
 pub(crate) use pause::WAIT as PAUSE_WAIT;
 

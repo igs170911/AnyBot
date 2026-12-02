@@ -5,11 +5,12 @@ use std::time::Duration;
 
 use serde_json::json;
 
+use crate::SendMode;
 use crate::projection::{Item, Status};
 use crate::test_support::lp::lp;
 use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
-use crate::{BoxFuture, Gate, GateCall, SendMode, Verdict};
 use anybot_provider::{Part, Role};
+use anybot_tools::{BoxFuture, Gate, GateCall, Verdict};
 
 /// Asks for `tool` once, then answers.
 fn once(tool: &'static str) -> impl Fn(&anybot_provider::Request) -> Reply + Send + Sync {
@@ -76,7 +77,7 @@ async fn the_prompt_has_instructions_then_environment_then_conversation_then_too
 
 #[tokio::test]
 async fn only_the_tools_the_bot_may_use_are_offered() {
-    let tools: Vec<Arc<dyn crate::Tool>> =
+    let tools: Vec<Arc<dyn anybot_tools::Tool>> =
         vec![Probe::ok("free"), Probe::in_category("read_file", "files")];
     let l = lp("loop-offer", tools, None, |_| Reply::text("好")).await;
     l.say("c1", "嗨").await;
@@ -131,7 +132,7 @@ impl Gate for Order {
             if deny {
                 Verdict::Deny("不可以".into())
             } else {
-                Verdict::Allow(crate::tools::Permit::unchecked())
+                Verdict::Allow(anybot_tools::Permit::unchecked())
             }
         })
     }
@@ -169,7 +170,7 @@ async fn several_calls_run_one_by_one_each_through_the_gate() {
 #[tokio::test]
 async fn a_denied_or_failed_tool_goes_to_the_model_and_the_turn_goes_on() {
     let bad = Probe::ok("bad");
-    let broken = Probe::new("broken", |_| crate::ToolOutput::error("壞了"));
+    let broken = Probe::new("broken", |_| anybot_tools::ToolOutput::error("壞了"));
     let gate = Arc::new(Order(Default::default()));
     let rule = |r: &anybot_provider::Request| match results_in(r) {
         0 => Reply::calls(&[("x1", "bad", json!({}))]),
@@ -195,7 +196,7 @@ struct Hider;
 
 impl Gate for Hider {
     fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
-        Box::pin(async { Verdict::Allow(crate::tools::Permit::unchecked()) })
+        Box::pin(async { Verdict::Allow(anybot_tools::Permit::unchecked()) })
     }
     fn hides(&self, _bot: i64, tool: &str) -> bool {
         tool == "secret"
@@ -204,7 +205,7 @@ impl Gate for Hider {
 
 #[tokio::test]
 async fn a_tool_the_gate_always_blocks_is_not_shown_to_the_model() {
-    let tools: Vec<Arc<dyn crate::Tool>> = vec![Probe::ok("secret"), Probe::ok("open")];
+    let tools: Vec<Arc<dyn anybot_tools::Tool>> = vec![Probe::ok("secret"), Probe::ok("open")];
     let l = lp("loop-hide", tools, Some(Arc::new(Hider)), |_| {
         Reply::text("好")
     })
@@ -324,7 +325,7 @@ async fn stop_while_the_gate_waits_ends_the_turn() {
         fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
             Box::pin(async {
                 tokio::time::sleep(Duration::from_secs(60)).await;
-                Verdict::Allow(crate::tools::Permit::unchecked())
+                Verdict::Allow(anybot_tools::Permit::unchecked())
             })
         }
     }

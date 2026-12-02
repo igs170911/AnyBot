@@ -4,12 +4,13 @@ use std::sync::{Arc, Mutex};
 
 use std::future::Future;
 
-use anybot_agent::{Agent, Toolbox};
+use anybot_agent::Agent;
 use anybot_files::Files;
 use anybot_gate::PermissionGate;
 use anybot_provider::{AcpPool, Backoff};
 use anybot_sandbox::{Engine, Jail};
 use anybot_store::{Db, Vault};
+use anybot_tools::Toolbox;
 use tokio::sync::{broadcast, watch};
 
 use crate::api::ScanConfig;

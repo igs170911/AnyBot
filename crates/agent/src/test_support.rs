@@ -13,7 +13,8 @@ use anybot_provider::{DoneReason, ErrorKind, Event, ProviderError, Request};
 use anybot_store::{Db, NewBot, NewEvent};
 use tokio::sync::mpsc;
 
-use crate::{Agent, Gateway, Toolbox};
+use crate::{Agent, Gateway};
+use anybot_tools::Toolbox;
 
 pub mod lp;
 pub mod scripted;

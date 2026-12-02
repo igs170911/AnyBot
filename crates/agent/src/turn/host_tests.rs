@@ -7,11 +7,12 @@ use std::time::Duration;
 
 use serde_json::json;
 
+use crate::Decision;
 use crate::projection::{Item, Status};
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Ask, Probe, Reply};
-use crate::tools::Permit;
-use crate::{BoxFuture, Decision, Gate, GateCall, ToolOutput, Verdict};
+use anybot_tools::Permit;
+use anybot_tools::{BoxFuture, Gate, GateCall, ToolOutput, Verdict};
 
 fn agent_does(asks: Vec<Ask>) -> impl Fn(&anybot_provider::Request) -> Reply + Send + Sync {
     move |_| Reply::text("agent done").asking(asks.clone())

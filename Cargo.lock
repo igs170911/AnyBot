@@ -145,6 +145,7 @@ dependencies = [
  "anybot-provider",
  "anybot-sandbox",
  "anybot-store",
+ "anybot-tools",
  "argon2",
  "aws-lc-rs",
  "axum",

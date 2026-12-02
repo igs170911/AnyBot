@@ -16,7 +16,7 @@ use crate::manage::ForkInfo;
 use crate::projection::{Item, QueuedItem, Status, project, queue_of};
 use crate::slots::BotSlots;
 use crate::slots::ThreadState;
-use crate::tools::Toolbox;
+use anybot_tools::Toolbox;
 
 /// How long a model that failed is skipped.
 const COOLDOWN: Duration = Duration::from_secs(600);

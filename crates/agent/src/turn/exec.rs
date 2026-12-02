@@ -12,7 +12,7 @@ use super::{Call, Turn, ms};
 use crate::error::Result;
 use crate::interject::thread_event;
 use crate::projection::queue_of;
-use crate::tools::{GateCall, ToolContext, Verdict, clip};
+use anybot_tools::{GateCall, ToolContext, Verdict, clip};
 
 /// How one call came to an end.
 pub(super) enum Ran {
