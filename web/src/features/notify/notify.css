@@ -1,0 +1,101 @@
+.dialog.nf {
+  gap: 10px;
+  max-width: 520px;
+}
+
+.nf h3 {
+  margin-top: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--sub);
+}
+
+.nf-sub {
+  margin-top: -8px;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+.nf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.nf-row small,
+.nf-kind small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--sub);
+}
+
+.nf-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.nf-kind {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.nf-kind:last-child {
+  border-bottom: 0;
+}
+
+.nf-kind input {
+  margin-top: 3px;
+  accent-color: var(--acc);
+}
+
+.nf-kind.off {
+  opacity: 0.55;
+}
+
+.nf-note {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--raise);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.nf-link {
+  margin-left: 6px;
+  color: var(--acc);
+}
+
+.nf-test {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--raise);
+  font-size: 13px;
+}
+
+.nf-test:disabled {
+  opacity: 0.5;
+}
+
+.nf-msg {
+  font-size: 12.5px;
+  color: var(--sub);
+}
+
+.nf-foot {
+  font-size: 12px;
+  color: var(--sub);
+}

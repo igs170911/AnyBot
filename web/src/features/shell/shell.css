@@ -348,3 +348,14 @@ button.me:hover {
   border-top: 1px solid var(--line);
   margin: 4px 6px;
 }
+
+.rail-pop button.you-notify {
+  display: flex;
+  align-items: center;
+}
+
+.you-state {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--sub);
+}

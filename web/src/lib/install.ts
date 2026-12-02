@@ -78,11 +78,17 @@ if (typeof window !== "undefined") {
   });
 }
 
-function currentEnv(): InstallEnv {
-  const standalone =
+/** Whether the page runs as an installed app. */
+export function isStandalone(): boolean {
+  return (
     installed ||
     window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+function currentEnv(): InstallEnv {
+  const standalone = isStandalone();
   return {
     secure: window.isSecureContext,
     standalone,
