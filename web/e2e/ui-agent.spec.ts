@@ -42,7 +42,7 @@ test("agent_chat_only", async ({ page, context }) => {
   await page.screenshot({ path: `${SCREENS}/agents.png` });
   await page.getByRole("button", { name: "完成" }).click();
   const row = page.locator(".service-row", { hasText: "Gemini CLI" });
-  await expect(row).toContainText("雲端 · 訂閱");
+  await expect(row).toContainText("訂閱");
   await expect(row).toContainText("可以用");
   await expect(
     page.locator(".service-row", { hasText: "Codex" }),

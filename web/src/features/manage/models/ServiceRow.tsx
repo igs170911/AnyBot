@@ -1,0 +1,131 @@
+import { ChevronDown, ChevronRight, Ellipsis, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ApiError, api, type Provider } from "../../../lib/api";
+import { LOCALITY } from "../../../lib/destination";
+import { BrandLogo } from "../../../ui/BrandLogo";
+import { ServicePanel } from "./ServicePanel";
+import { detailOf, statusOf } from "./status";
+
+/** The 刪除 menu on an open service. */
+function MoreMenu({
+  p,
+  onDeleted,
+  onError,
+}: {
+  p: Provider;
+  onDeleted: () => Promise<void>;
+  onError: (m: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (!(e.target instanceof Node && box.current?.contains(e.target)))
+        setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  async function remove() {
+    setOpen(false);
+    if (!window.confirm(`刪除「${p.name}」？`)) return;
+    try {
+      await api.deleteProvider(p.id);
+      await onDeleted();
+    } catch (e) {
+      onError(e instanceof ApiError ? e.message : "刪不掉");
+    }
+  }
+
+  return (
+    <div className="more" ref={box}>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label="更多"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Ellipsis size={18} />
+      </button>
+      {open && (
+        <div className="more-menu" role="menu">
+          <button type="button" role="menuitem" onClick={remove}>
+            <Trash2 size={15} />
+            刪除
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One service: the header line, and the panel under it when open. */
+export function ServiceRow({
+  p,
+  open,
+  onToggle,
+  onChanged,
+}: {
+  p: Provider;
+  open: boolean;
+  onToggle: () => void;
+  onChanged: () => Promise<void>;
+}) {
+  const [note, setNote] = useState("");
+  const st = statusOf(p);
+  const local = p.locality === "local";
+  return (
+    <li className={open ? "svc open" : "svc"}>
+      <div className="svc-head">
+        <button
+          type="button"
+          className="service-row"
+          aria-expanded={open}
+          onClick={onToggle}
+        >
+          <BrandLogo size={36} provider={p} />
+          <span className="svc-main">
+            <span className="svc-name">
+              <b>{p.name}</b>
+              <span className={local ? "tag local" : "tag"}>
+                {LOCALITY[p.locality]}
+              </span>
+              {!local && (
+                <span className="tag">
+                  {p.mode === "agent" ? "訂閱" : "API"}
+                </span>
+              )}
+            </span>
+            <span className="meta svc-detail">{detailOf(p)}</span>
+          </span>
+          <span className={`pill ${st.tone}`}>{st.text}</span>
+          {open ? (
+            <ChevronDown size={18} className="chev" />
+          ) : (
+            <ChevronRight size={18} className="chev" />
+          )}
+        </button>
+        {open && <MoreMenu p={p} onDeleted={onChanged} onError={setNote} />}
+      </div>
+      {open && (
+        <ServicePanel
+          p={p}
+          onChanged={onChanged}
+          note={note}
+          setNote={setNote}
+        />
+      )}
+    </li>
+  );
+}

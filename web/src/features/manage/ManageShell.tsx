@@ -62,7 +62,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
         </label>
       </nav>
       <main className="main manage-main">
-        <div className="col">
+        <div className={current?.id === "models" ? "col wide" : "col"}>
           {current?.id !== "bot" && <h1>{current?.label}</h1>}
           {current?.id === "bot" ? (
             <BotsPage sub={sub} />

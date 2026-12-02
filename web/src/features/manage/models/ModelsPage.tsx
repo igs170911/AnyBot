@@ -1,57 +1,11 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  Cpu,
-  Plus,
-  SquareTerminal,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, type Provider } from "../../../lib/api";
-import { LOCALITY } from "../../../lib/destination";
 import { onServerEvent } from "../../../lib/eventStream";
 import { AddServiceDialog } from "./AddServiceDialog";
-import { planSummary } from "./plan";
-import { ServicePanel } from "./ServicePanel";
+import { ServiceRow } from "./ServiceRow";
 import "./models.css";
-
-function host(url: string): string {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
-
-function Status({ p }: { p: Provider }) {
-  if (p.mode === "agent" && p.test_state) {
-    const text = {
-      ok: "可以用",
-      login: "沒登入",
-      missing: "沒安裝",
-      error: "出錯了",
-    }[p.test_state];
-    return (
-      <span className="status">
-        <i className={p.test_state === "ok" ? "dot ok" : "dot bad"} />
-        {text}
-      </span>
-    );
-  }
-  if (p.last_test_ok === null) return <span className="status">還沒測試</span>;
-  if (p.last_test_ok)
-    return (
-      <span className="status">
-        <i className="dot ok" />
-        {p.model_count} 個模型
-      </span>
-    );
-  return (
-    <span className="status">
-      <i className="dot bad" />
-      連不上
-    </span>
-  );
-}
+import "./service.css";
 
 export function ModelsPage() {
   const [list, setList] = useState<Provider[] | null>(null);
@@ -93,33 +47,13 @@ export function ModelsPage() {
       {list && list.length > 0 && (
         <ul className="services">
           {list.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="service-row"
-                aria-expanded={open === p.id}
-                onClick={() => setOpen(open === p.id ? null : p.id)}
-              >
-                {p.mode === "agent" ? (
-                  <SquareTerminal size={18} />
-                ) : (
-                  <Cpu size={18} />
-                )}
-                <b>{p.name}</b>
-                <span className="meta">
-                  {LOCALITY[p.locality]} ·{" "}
-                  {p.mode === "agent" ? "訂閱" : host(p.base_url)}
-                  {planSummary(p) && ` · ${planSummary(p)}`}
-                </span>
-                <Status p={p} />
-                {open === p.id ? (
-                  <ChevronDown size={16} />
-                ) : (
-                  <ChevronRight size={16} />
-                )}
-              </button>
-              {open === p.id && <ServicePanel p={p} onChanged={reload} />}
-            </li>
+            <ServiceRow
+              key={p.id}
+              p={p}
+              open={open === p.id}
+              onToggle={() => setOpen(open === p.id ? null : p.id)}
+              onChanged={reload}
+            />
           ))}
         </ul>
       )}
