@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use tokio::time::timeout;
 
 use super::level::Level;
+use super::offer::read_models;
 use super::wire::{Incoming, Peer, RpcError};
 use super::{AgentSpec, Failure};
 
@@ -145,64 +146,6 @@ fn agent_label(init: &Value) -> String {
     }
 }
 
-/// Values of a `select` config option, flattening grouped options.
-fn option_values(opts: &[Value]) -> Vec<String> {
-    let mut out = Vec::new();
-    for o in opts {
-        if let Some(v) = o.get("value").and_then(Value::as_str) {
-            out.push(v.to_owned());
-        } else if let Some(group) = o.get("options").and_then(Value::as_array) {
-            out.extend(option_values(group));
-        }
-    }
-    out
-}
-
-/// The models a new session offers: from the `configOptions` entry for the
-/// model (category or id `model`) if there is one, else from the older
-/// `models` field. Returns the ids, the current one and the option id.
-fn read_models(new: &Value) -> (Vec<String>, Option<String>, Option<String>) {
-    let config = new
-        .get("configOptions")
-        .and_then(Value::as_array)
-        .and_then(|all| {
-            all.iter().find(|o| {
-                o.get("category").and_then(Value::as_str) == Some("model")
-                    || o.get("id").and_then(Value::as_str) == Some("model")
-            })
-        });
-    if let Some(o) = config {
-        let ids = o
-            .get("options")
-            .and_then(Value::as_array)
-            .map(|a| option_values(a))
-            .unwrap_or_default();
-        let current = o
-            .get("currentValue")
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        let id = o.get("id").and_then(Value::as_str).map(str::to_owned);
-        return (ids, current, id);
-    }
-    let Some(models) = new.get("models") else {
-        return (Vec::new(), None, None);
-    };
-    let ids = models
-        .get("availableModels")
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|m| m.get("modelId").and_then(Value::as_str).map(str::to_owned))
-                .collect()
-        })
-        .unwrap_or_default();
-    let current = models
-        .get("currentModelId")
-        .and_then(Value::as_str)
-        .map(str::to_owned);
-    (ids, current, None)
-}
-
 /// Start the program and open a session in `cwd`. Level C: the agent may
 /// not read or write files or run terminals through us.
 pub(super) async fn start(
@@ -223,11 +166,40 @@ pub(super) async fn start_with(
     parked: Option<&Parked>,
     mcp: Option<&Value>,
 ) -> Result<Started, Failure> {
+    start_as(spec, cwd, wait, (meta, parked, mcp), false).await
+}
+
+/// [`start`] for the connection test: the client says it offers `fs` and
+/// `terminal`, to see whether the agent uses them (level A).
+pub(super) async fn start_measured(
+    spec: &AgentSpec,
+    cwd: &std::path::Path,
+    wait: Duration,
+) -> Result<Started, Failure> {
+    start_as(spec, cwd, wait, (None, None, None), true).await
+}
+
+/// Start with `client`: whether `fs` and `terminal` are offered to the agent.
+pub(super) async fn start_as(
+    spec: &AgentSpec,
+    cwd: &std::path::Path,
+    wait: Duration,
+    (meta, parked, mcp): (Option<Value>, Option<&Parked>, Option<&Value>),
+    client: bool,
+) -> Result<Started, Failure> {
     let mut peer = Peer::spawn(&spec.command, cwd).await.map_err(|e| match e {
         super::wire::SpawnError::Missing => Failure::Missing,
         super::wire::SpawnError::Other(m) => Failure::Failed(m),
     })?;
-    match open(&mut peer, cwd, wait, (meta, mcp, &spec.kind), parked).await {
+    match open(
+        &mut peer,
+        cwd,
+        wait,
+        (meta, mcp, &spec.kind, client),
+        parked,
+    )
+    .await
+    {
         Ok(opened) => Ok(Started {
             peer,
             session_id: opened.session_id,
@@ -278,15 +250,15 @@ async fn open(
     peer: &mut Peer,
     cwd: &std::path::Path,
     wait: Duration,
-    (meta, mcp, kind): (Option<Value>, Option<&Value>, &str),
+    (meta, mcp, kind, client): (Option<Value>, Option<&Value>, &str, bool),
     parked: Option<&Parked>,
 ) -> Result<Opened, Failure> {
     let servers = json!(mcp.into_iter().collect::<Vec<_>>());
     let init = json!({
         "protocolVersion": 1,
         "clientCapabilities": {
-            "fs": { "readTextFile": false, "writeTextFile": false },
-            "terminal": false,
+            "fs": { "readTextFile": client, "writeTextFile": client },
+            "terminal": client,
         },
         "clientInfo": { "name": "anybot", "title": "AnyBot", "version": "0.1.0" },
     });

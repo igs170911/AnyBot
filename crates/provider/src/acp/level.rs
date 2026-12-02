@@ -6,8 +6,8 @@ use serde_json::Value;
 /// How much of AnyBot an agent can use.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Level {
-    /// Its own file and terminal work is done by AnyBot, and it can use
-    /// AnyBot's tools. (Not turned on yet: AnyBot offers no `fs`/`terminal`.)
+    /// Its own file and terminal work is done by AnyBot (it used the `fs` and
+    /// `terminal` methods we offered), and it can use AnyBot's tools.
     A,
     /// It can use AnyBot's tools over MCP; its own tools ask permission.
     B,
@@ -23,6 +23,16 @@ impl Level {
             Self::A => "A",
             Self::B => "B",
             Self::C => "C",
+        }
+    }
+
+    /// An agent that takes MCP and was seen using the `fs`/`terminal` methods
+    /// offered to it is level A; anything else stays as it was.
+    pub(super) fn measured(self, client_used: bool) -> Self {
+        if self == Self::B && client_used {
+            Self::A
+        } else {
+            self
         }
     }
 
@@ -51,5 +61,8 @@ mod tests {
         let c = json!({ "agentCapabilities": { "mcpCapabilities": { "http": false } } });
         assert_eq!(Level::read(&c), Level::C);
         assert_eq!(Level::read(&json!({})), Level::C);
+        assert_eq!(Level::B.measured(true), Level::A);
+        assert_eq!(Level::B.measured(false), Level::B);
+        assert_eq!(Level::C.measured(true), Level::C);
     }
 }
