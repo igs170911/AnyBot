@@ -138,7 +138,12 @@ impl Turn<'_> {
             match ran {
                 Some(Ran::Result(content, is_error)) => {
                     let error = is_error.then_some(content.as_str());
-                    self.tracker.record(&call.name, &call.args_json, error);
+                    let read = self
+                        .tools
+                        .iter()
+                        .any(|t| t.name() == call.name && t.kind() == Some("read"));
+                    self.tracker
+                        .record(&call.name, &call.args_json, error, read);
                     results.push(Part::ToolResult {
                         id: call.id,
                         content,

@@ -53,6 +53,9 @@ pub fn hint_method(letter: char, method: &str) -> String {
 pub fn hint_teach(text: &str) -> String {
     format!("使用者教你怎麼做：{text}")
 }
+pub const NUDGE_SAME_CALL: &str = "【提醒】你好像在原地打轉：同樣的呼叫、同樣的參數連續做了好幾次。先想想為什麼沒有進展，換個做法。";
+pub const NUDGE_SAME_ERROR: &str =
+    "【提醒】同一種錯誤連續出現好幾次。先想想原因，換個做法，不要用同樣的方式重試。";
 pub const HINT_CONTINUE: &str = "請繼續，這次換一個做法。";
 
 /// How the Bot reports its work and treats permissions and quoted text;

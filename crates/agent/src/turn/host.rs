@@ -49,7 +49,8 @@ impl Turn<'_> {
                 let (hosted, answer) = match self.run_one(&call).await? {
                     Ran::Result(text, is_error) => {
                         let error = is_error.then_some(text.as_str());
-                        self.tracker.record(&call.name, &call.args_json, error);
+                        self.tracker
+                            .record(&call.name, &call.args_json, error, false);
                         (Hosted::Go, ToolReply { text, is_error })
                     }
                     Ran::Stopped => (Hosted::Over, failed("The user stopped the turn.")),
@@ -158,6 +159,7 @@ impl Turn<'_> {
             &call.name,
             &call.args_json,
             (!allowed).then_some(text.as_str()),
+            false,
         );
         let ran = self.finished(&call, outcome, &text, began).await?;
         let hosted = if matches!(ran, Ran::Stopped) {
@@ -191,7 +193,8 @@ impl Turn<'_> {
         self.show_call(&call, ask).await?;
         let gate = self.agent.toolbox().gate().clone();
         let allowed = gate.would_allow(&self.gate_call_of(&call, ask)).await;
-        self.tracker.record(&call.name, &call.args_json, None);
+        self.tracker
+            .record(&call.name, &call.args_json, None, false);
         if allowed {
             self.emit_step("tool.started", json!({ "id": call.id }))
                 .await?;

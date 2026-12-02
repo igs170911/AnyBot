@@ -188,13 +188,19 @@ impl Turn<'_> {
             results.push(Part::Text(said));
         }
         results.extend(std::mem::take(&mut self.hints).into_iter().map(Part::Text));
+        // going round in circles: a reminder first, the stuck card after (#292)
+        let stuck = self.tracker.stuck();
+        if let Some(said) = self.tracker.nudge() {
+            self.emit("loop.hint", json!({ "text": said })).await?;
+            results.push(Part::Text(said.to_owned()));
+        }
         if !results.is_empty() {
             self.messages.push(Message {
                 role: Role::User,
                 content: results,
             });
         }
-        if let Some(why) = self.tracker.stuck() {
+        if let Some(why) = stuck {
             return Ok(Phase::Paused(Pause::Stuck(why)));
         }
         Ok(Phase::Prepare)

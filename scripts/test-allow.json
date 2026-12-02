@@ -1,5 +1,4 @@
 [
-  "crates/agent/src/looping/stuck.rs",
   "crates/agent/src/manage.rs",
   "crates/agent/src/projection/steps.rs",
   "crates/agent/src/prompt/attach.rs",
