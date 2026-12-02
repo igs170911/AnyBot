@@ -66,11 +66,11 @@ test("an agent calls an AnyBot tool over MCP: card, allow, step with result", as
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(context);
-  const bot = await agentBot(context, "外接甲", "mcp");
+  const bot = await agentBot(context, "工具甲", "mcp");
   await page.goto(`/#/chat/${bot}`);
   await say(page, "請用工具 call:now {}");
   await expect(card(page)).toBeVisible();
-  await expect(card(page)).toContainText("外接甲");
+  await expect(card(page)).toContainText("工具甲");
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SCREENS}/acp-tool-card.png` });
   await card(page).getByRole("button", { name: "這次允許" }).click();
@@ -91,7 +91,7 @@ test("a refused MCP call comes back to the agent as an error", async ({
   context,
 }) => {
   await login(context);
-  const bot = await agentBot(context, "外接乙", "mcp");
+  const bot = await agentBot(context, "工具乙", "mcp");
   await page.goto(`/#/chat/${bot}`);
   await say(page, "call:now {}");
   await card(page).getByRole("button", { name: "這次拒絕" }).click();
@@ -103,7 +103,7 @@ test("the agent's own permission question shows the same card; reject is answere
   context,
 }) => {
   await login(context);
-  const bot = await agentBot(context, "外接丙", "permopts");
+  const bot = await agentBot(context, "工具丙", "permopts");
   await page.goto(`/#/chat/${bot}`);
   await say(page, "perm:execute|ls -la");
   await expect(card(page)).toBeVisible();
@@ -122,7 +122,7 @@ test("the step limit stops an agent's calls and asks", async ({
   context,
 }) => {
   await login(context);
-  const bot = await agentBot(context, "外接丁", "mcp", {
+  const bot = await agentBot(context, "工具丁", "mcp", {
     "bot.permission_mode": "allow_all",
     "bot.max_steps": 3,
   });
