@@ -4,6 +4,7 @@ mod agents;
 mod bots;
 mod catalog;
 mod coded;
+mod events;
 mod face;
 mod gate;
 mod sandbox;
@@ -16,6 +17,9 @@ pub use bots::{
 };
 pub use catalog::{Lang, render, render_coded, text};
 pub use coded::{CODED_PREFIX, coded, decode, flat};
+pub use events::{
+    EVENTS, EventDef, EventError, Field, Need, Ty, check_event, event_def, events_ts,
+};
 pub use face::{
     ACCESSORIES, COLORS, EYES, Face, FaceError, MOUTHS, PATTERNS, SHAPES, SLOTS, STATES,
     face_from_name,

@@ -10,7 +10,8 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 use crate::Db;
 use crate::error::Result;
 
-/// Format version written into `v` for new events.
+/// Format version written into `v` for an event whose kind is not
+/// registered (only in tests of the store itself; see [`anybot_core::EVENTS`]).
 pub const EVENT_FORMAT: u32 = 1;
 
 /// An event about to be stored.
@@ -37,17 +38,20 @@ pub struct NewEvent {
 }
 
 impl NewEvent {
-    /// An event with only the required fields.
+    /// An event with only the required fields; `v` is the kind's version
+    /// in [`anybot_core::EVENTS`].
     pub fn new(kind: impl Into<String>, actor: impl Into<String>, body: impl Into<String>) -> Self {
+        let kind = kind.into();
+        let v = anybot_core::event_def(&kind).map_or(EVENT_FORMAT, |d| d.version);
         Self {
             bot_id: None,
             thread_id: None,
             turn_id: None,
             step: None,
-            kind: kind.into(),
+            kind,
             actor: actor.into(),
             body: body.into(),
-            v: EVENT_FORMAT,
+            v,
             client_id: None,
         }
     }
@@ -84,6 +88,11 @@ fn insert(conn: &mut Connection, e: &NewEvent) -> Result<(u64, bool)> {
 
 /// Insert inside a transaction the caller commits.
 pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool)> {
+    // Debug builds (tests, e2e, `make run`) refuse a kind or body that is not
+    // registered, so a new event cannot slip past the list (NFR-act-7).
+    if cfg!(debug_assertions) {
+        anybot_core::check_event(&e.kind, &e.body)?;
+    }
     if let Some(cid) = &e.client_id {
         let found: Option<i64> = tx
             .query_row("SELECT seq FROM events WHERE client_id = ?1", [cid], |r| {

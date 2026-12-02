@@ -166,7 +166,7 @@ async fn lagging_reader_loses_nothing() {
     let first = sse.next().await.id;
     // Far more events than the broadcast channel holds, while nobody reads.
     for i in 0..1500 {
-        let mut e = NewEvent::new("test", "you", json!({"i": i}).to_string());
+        let mut e = NewEvent::new("test", "you", json!({"text": i.to_string()}).to_string());
         e.client_id = Some(format!("n{i}"));
         c.db.append(e).await.unwrap();
     }
