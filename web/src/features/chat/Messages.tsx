@@ -2,6 +2,7 @@ import { Copy, GitBranch, Quote, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import type { Bot, BotItem, ChatItem } from "../../lib/api";
+import { copyText } from "../../lib/clipboard";
 import { plainLines } from "../../lib/plainText";
 import { CopyButton } from "../../ui/markdown/CopyButton";
 import { Linkify } from "../../ui/markdown/Linkify";
@@ -27,7 +28,7 @@ function copyItem(text: string): MenuItem {
     key: "copy",
     label: "複製",
     icon: <Copy size={14} />,
-    run: () => void navigator.clipboard?.writeText(text).catch(() => {}),
+    run: () => void copyText(text),
   };
 }
 

@@ -111,6 +111,32 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
   }
 });
 
+test("menu_copy_works_on_a_page_without_clipboard_api", async ({
+  page,
+  context,
+}) => {
+  const svc = await fakeService();
+  try {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // a plain-http LAN page is not a secure context
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "isSecureContext", { value: false });
+    });
+    await login(context);
+    await makeBot(context, "操作己", [svc]);
+    await openChat(page, "操作己");
+    await say(page, "複製看看");
+    await expect(reply(page)).toHaveText("你好，這是回答");
+    await more(page, ".msg-row:not(.user)").click();
+    await page.getByRole("menuitem", { name: "複製" }).click();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe("你好，這是回答");
+  } finally {
+    await svc.stop();
+  }
+});
+
 test("regenerate_keeps_old_version_and_switches", async ({ page, context }) => {
   const svc = await fakeService({ sequence: ["第一個答案", "第二個答案"] });
   try {
