@@ -199,6 +199,8 @@ export const err: Messages["err"] = {
   agent_test_ok: "Works · level C (chat only)",
   plan_extra_month: "Extra usage this month",
   plan_5h: "5 hours",
+  plan_credit: "Credit",
+  plan_credit_left: "{left} left",
   plan_week_all: "This week (all)",
   plan_week_scoped: "This week · {part}",
   plan_part: "partial",

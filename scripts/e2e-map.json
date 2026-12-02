@@ -23,7 +23,8 @@
     "gate.spec.ts",
     "zz-acp-tools.spec.ts",
     "ui-agent.spec.ts",
-    "expand.spec.ts"
+    "expand.spec.ts",
+    "zz-acp-client.spec.ts"
   ],
   "web/src/features/files/": [
     "files.spec.ts",
@@ -50,7 +51,8 @@
     "provider-fill.spec.ts",
     "usage.spec.ts",
     "p149.spec.ts",
-    "expand.spec.ts"
+    "expand.spec.ts",
+    "usage-credit.spec.ts"
   ],
   "web/src/features/manage/security/": [
     "secrets.spec.ts",
@@ -97,7 +99,8 @@
   "web/src/features/tasks/": [
     "outputs.spec.ts",
     "usage.spec.ts",
-    "activity.spec.ts"
+    "activity.spec.ts",
+    "usage-credit.spec.ts"
   ],
   "web/src/features/threads/": [
     "threads.spec.ts",
@@ -140,19 +143,22 @@
   "crates/tools/": [
     "zz-acp-tools.spec.ts",
     "outputs.spec.ts",
-    "gate.spec.ts"
+    "gate.spec.ts",
+    "zz-acp-client.spec.ts"
   ],
   "crates/provider/": [
     "models.spec.ts",
     "zz-acp-tools.spec.ts",
-    "chat.spec.ts"
+    "chat.spec.ts",
+    "zz-acp-client.spec.ts"
   ],
   "crates/agent/": [
     "chat.spec.ts",
     "loop.spec.ts",
     "loop-resume.spec.ts",
     "send.spec.ts",
-    "zz-acp-tools.spec.ts"
+    "zz-acp-tools.spec.ts",
+    "zz-acp-client.spec.ts"
   ],
   "crates/core/": [
     "*"

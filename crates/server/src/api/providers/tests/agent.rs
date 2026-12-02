@@ -132,6 +132,19 @@ async fn an_agent_that_takes_mcp_servers_is_level_b() {
 }
 
 #[tokio::test]
+async fn an_agent_that_uses_the_client_files_and_terminal_is_level_a() {
+    let mut c = login("agent_level_a").await;
+    let id = add(&mut c, "codex", format!("{} aclient", fake())).await;
+    let r = test(&mut c, id).await;
+    assert_eq!(
+        (r["state"].as_str(), r["level"].as_str()),
+        (Some("ok"), Some("A"))
+    );
+    let p = stored(&mut c, id).await;
+    assert_eq!(p["level"].as_str(), Some("A"));
+}
+
+#[tokio::test]
 async fn trying_an_agent_streams_its_answer() {
     let mut c = login("agent_try").await;
     let id = add(&mut c, "gemini", fake()).await;

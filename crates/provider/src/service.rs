@@ -6,7 +6,7 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::retry::Backoff;
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Request};
-use crate::{Acp, Anthropic, OpenAi};
+use crate::{Acp, Anthropic, Credit, OpenAi};
 
 /// A client for a service, chosen by protocol name.
 #[derive(Debug, Clone)]
@@ -51,6 +51,14 @@ impl Service {
             Self::OpenAi(c) => c.list_models().await,
             Self::Anthropic(c) => c.list_models().await,
             Self::Acp(c) => c.list_models().await,
+        }
+    }
+
+    /// The credit left (OpenRouter only; other services have no such call).
+    pub async fn credit(&self) -> Result<Credit, ProviderError> {
+        match self {
+            Self::OpenAi(c) => c.credit().await,
+            _ => Err(ProviderError::new(ErrorKind::Unsupported)),
         }
     }
 }

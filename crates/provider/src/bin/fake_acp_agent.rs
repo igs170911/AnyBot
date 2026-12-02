@@ -14,8 +14,11 @@
 //! words nobody can parse), `load` (advertise `loadSession` and replay a
 //! little history on `session/load`), `resume` (advertise
 //! `sessionCapabilities.resume`), `slowfirst` (the prompt `hi` behaves like
-//! `slowcancel`; any other prompt is answered like `echo`).
+//! `slowcancel`; any other prompt is answered like `echo`), `aclient` (level A:
+//! use the client's `fs` and `terminal` methods, see `fake_acp_agent/a.rs`).
 
+#[path = "fake_acp_agent/a.rs"]
+mod a;
 #[path = "fake_acp_agent/b.rs"]
 mod b;
 
@@ -92,6 +95,8 @@ struct Agent {
     authed: bool,
     /// The session mode, as `session/set_mode` left it.
     mode: String,
+    /// What `initialize` said the client can do.
+    client: a::ClientCaps,
 }
 
 impl Agent {
@@ -111,7 +116,7 @@ impl Agent {
         if self.has("resume") {
             caps["sessionCapabilities"] = json!({ "resume": {} });
         }
-        if self.has("mcp") || self.has("permopts") {
+        if self.has("mcp") || self.has("permopts") || self.has("aclient") {
             caps["mcpCapabilities"] = json!({ "http": true, "sse": false });
         }
         caps
@@ -344,6 +349,8 @@ impl Agent {
         } else if self.has("tool") {
             self.act_without_asking(id, session);
             return;
+        } else if self.has("aclient") {
+            self.client_turn(session, text);
         } else if self.level_b_turn(session, text) {
         } else if self.has("permission") {
             self.ask_things(session);
@@ -382,15 +389,18 @@ impl Agent {
         let id = msg.get("id").cloned().unwrap_or(Value::Null);
         let params = msg.get("params").cloned().unwrap_or(Value::Null);
         match msg.get("method").and_then(Value::as_str) {
-            Some("initialize") => reply(
-                &id,
-                json!({
-                    "protocolVersion": 1,
-                    "agentCapabilities": self.capabilities(),
-                    "agentInfo": { "name": "fake-acp", "title": "Fake Agent", "version": "1.0" },
-                    "authMethods": self.auth_methods(),
-                }),
-            ),
+            Some("initialize") => {
+                self.client = a::ClientCaps::read(&params);
+                reply(
+                    &id,
+                    json!({
+                        "protocolVersion": 1,
+                        "agentCapabilities": self.capabilities(),
+                        "agentInfo": { "name": "fake-acp", "title": "Fake Agent", "version": "1.0" },
+                        "authMethods": self.auth_methods(),
+                    }),
+                );
+            }
             Some("session/new") => self.new_session(&id, &params),
             Some("authenticate") => self.authenticate(&id),
             Some("session/set_mode") => {
@@ -438,6 +448,7 @@ fn main() {
         mcp: None,
         authed: false,
         mode: "agent".into(),
+        client: a::ClientCaps::default(),
     };
     while let Ok(msg) = agent.lines.recv() {
         agent.handle(&msg);

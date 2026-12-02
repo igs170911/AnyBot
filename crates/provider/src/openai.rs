@@ -1,5 +1,6 @@
 //! The adapter for services that speak the OpenAI chat protocol.
 
+mod credit;
 mod sse;
 
 #[cfg(test)]
@@ -18,6 +19,7 @@ use crate::lines::Lines;
 use crate::retry::{Backoff, MAX_RETRIES};
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Message, Part, Request, Role, Thinking};
+pub use credit::Credit;
 use sse::{Parser, Step};
 
 /// One OpenAI-compatible service. Cheap to clone.
