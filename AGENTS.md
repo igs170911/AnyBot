@@ -41,7 +41,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 ## 四、絕對規則
 
-1. 不 push、不建遠端 repo。不准改 git 歷史（rebase、amend、reset --hard、squash）。不准 `--no-verify`。
+1. 不 push、不建遠端 repo。不准改 git 歷史（rebase、amend、reset --hard、squash）。不准 `--no-verify`，也不准用 `git commit-tree`、`update-ref` 這類方法做出沒經過檢查的 commit（測試用的也不行）。**被權限系統擋下的動作，不准換個方法繞過去**：停下來，在紀錄和回報裡寫清楚被擋了什麼。
 2. 不准用 `pkill`、`killall` 按名字殺程式；只能用 PID 結束自己開的程式。停掉這個 repo 跑起來的服務用 `make stop`。
 3. 不准動這台電腦上 Docker 裡已經在跑的東西。
 4. 暫存檔放 `target/`，不寫 `/tmp`。
