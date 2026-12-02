@@ -153,6 +153,9 @@ pub struct Request {
     /// Which conversation this belongs to. Only external agents look at it:
     /// they keep one running program per conversation.
     pub session: Option<String>,
+    /// Where an external agent hands back what it asks of AnyBot (tool
+    /// calls, permission questions); `None` for chat only.
+    pub host: Option<crate::HostLink>,
 }
 
 impl Request {
@@ -165,6 +168,7 @@ impl Request {
             thinking: Thinking::Auto,
             max_tokens: None,
             session: None,
+            host: None,
         }
     }
 }

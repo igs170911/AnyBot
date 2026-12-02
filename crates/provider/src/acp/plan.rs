@@ -93,7 +93,7 @@ async fn ask(peer: &mut Peer, session: &str, command: &str) -> Result<Plan, Fail
         loop {
             match peer.recv().await {
                 Incoming::Notification { method, params } => heard.take(&method, &params),
-                Incoming::Request { id, method } => {
+                Incoming::Request { id, method, .. } => {
                     let _ = refuse(peer, id, &method).await;
                 }
                 Incoming::Response { id: got, result } if got == id => {
@@ -130,7 +130,7 @@ impl Acp {
         let meta = (self.spec.kind == "claude")
             .then(|| json!({ "claudeCode": { "emitRawSDKMessages": true } }));
         let cwd = self.dir.join("_probe");
-        let mut started = start_with(&self.spec, &cwd, self.wait, meta, None)
+        let mut started = start_with(&self.spec, &cwd, self.wait, meta, None, None)
             .await
             .map_err(|f| self.spec.error(f))?;
         let got = ask(&mut started.peer, &started.session_id, command).await;

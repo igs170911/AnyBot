@@ -192,6 +192,7 @@ fn summary_request(model: &str, body: &str) -> Request {
         thinking: Thinking::Fast,
         max_tokens: Some(SUMMARY_TOKENS),
         session: None,
+        host: None,
     }
 }
 

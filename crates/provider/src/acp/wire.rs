@@ -44,7 +44,11 @@ pub(super) enum Incoming {
     /// A notification such as `session/update`.
     Notification { method: String, params: Value },
     /// A request the agent expects an answer to.
-    Request { id: Value, method: String },
+    Request {
+        id: Value,
+        method: String,
+        params: Value,
+    },
     /// The answer to a request of ours.
     Response {
         id: u64,
@@ -78,7 +82,11 @@ fn parse(line: &str) -> Option<Incoming> {
     let method = v.get("method").and_then(Value::as_str).map(str::to_owned);
     let id = v.get("id").cloned().filter(|i| !i.is_null());
     match (method, id) {
-        (Some(method), Some(id)) => Some(Incoming::Request { id, method }),
+        (Some(method), Some(id)) => Some(Incoming::Request {
+            id,
+            method,
+            params: v.get("params").cloned().unwrap_or(Value::Null),
+        }),
         (Some(method), None) => Some(Incoming::Notification {
             method,
             params: v.get("params").cloned().unwrap_or(Value::Null),

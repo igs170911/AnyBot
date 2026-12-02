@@ -5,6 +5,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
+use super::level::Level;
 use super::wire::{Incoming, Peer, RpcError};
 use super::{AgentSpec, Failure};
 
@@ -20,6 +21,8 @@ pub struct Probe {
     /// Id of the session config option that picks the model, when the agent
     /// offers models that way (`configOptions`) rather than as `models`.
     pub model_option: Option<String>,
+    /// What the agent can do with AnyBot's help.
+    pub level: Level,
 }
 
 /// How the agent can take a session back after its program was ended, as it
@@ -198,22 +201,24 @@ pub(super) async fn start(
     cwd: &std::path::Path,
     wait: Duration,
 ) -> Result<Started, Failure> {
-    start_with(spec, cwd, wait, None, None).await
+    start_with(spec, cwd, wait, None, None, None).await
 }
 
-/// [`start`], sending `meta` as the `_meta` of `session/new`.
+/// [`start`], sending `meta` as the `_meta` of `session/new` and `mcp` as the
+/// MCP server the agent may use.
 pub(super) async fn start_with(
     spec: &AgentSpec,
     cwd: &std::path::Path,
     wait: Duration,
     meta: Option<Value>,
     parked: Option<&Parked>,
+    mcp: Option<&Value>,
 ) -> Result<Started, Failure> {
     let mut peer = Peer::spawn(&spec.command, cwd).await.map_err(|e| match e {
         super::wire::SpawnError::Missing => Failure::Missing,
         super::wire::SpawnError::Other(m) => Failure::Failed(m),
     })?;
-    match open(&mut peer, cwd, wait, meta, parked).await {
+    match open(&mut peer, cwd, wait, meta, parked, mcp).await {
         Ok(opened) => Ok(Started {
             peer,
             session_id: opened.session_id,
@@ -243,6 +248,7 @@ async fn take_back(
     wait: Duration,
     caps: Caps,
     parked: &Parked,
+    servers: Value,
 ) -> Option<Value> {
     let method = if caps.resume {
         "session/resume"
@@ -254,7 +260,7 @@ async fn take_back(
     let params = json!({
         "sessionId": parked.session_id,
         "cwd": cwd.to_string_lossy(),
-        "mcpServers": [],
+        "mcpServers": servers,
     });
     call(peer, method, params, wait).await.ok()
 }
@@ -265,7 +271,9 @@ async fn open(
     wait: Duration,
     meta: Option<Value>,
     parked: Option<&Parked>,
+    mcp: Option<&Value>,
 ) -> Result<Opened, Failure> {
+    let servers = json!(mcp.into_iter().collect::<Vec<_>>());
     let init = json!({
         "protocolVersion": 1,
         "clientCapabilities": {
@@ -279,7 +287,7 @@ async fn open(
         .map_err(failure)?;
     let caps = Caps::read(&info);
     if let Some(parked) = parked
-        && let Some(back) = take_back(peer, cwd, wait, caps, parked).await
+        && let Some(back) = take_back(peer, cwd, wait, caps, parked, servers.clone()).await
     {
         let (models, current_model, model_option) = read_models(&back);
         let keep =
@@ -289,6 +297,7 @@ async fn open(
             models: keep(models, &parked.models),
             current_model: current_model.or_else(|| parked.model.clone()),
             model_option: model_option.or_else(|| parked.model_option.clone()),
+            level: Level::read(&info),
         };
         return Ok(Opened {
             session_id: parked.session_id.clone(),
@@ -297,13 +306,11 @@ async fn open(
             resumed: true,
         });
     }
-    let mut new = json!({ "cwd": cwd.to_string_lossy(), "mcpServers": [] });
+    let mut new = json!({ "cwd": cwd.to_string_lossy(), "mcpServers": servers });
     if let Some(meta) = meta {
         new["_meta"] = meta;
     }
-    let made = call(peer, "session/new", new, wait)
-        .await
-        .map_err(failure)?;
+    let made = new_session(peer, &info, new, wait).await?;
     let Some(session_id) = made.get("sessionId").and_then(Value::as_str) else {
         return Err(Failure::Failed("Agent 沒給會話代號".into()));
     };
@@ -313,6 +320,7 @@ async fn open(
         models,
         current_model,
         model_option,
+        level: Level::read(&info),
     };
     Ok(Opened {
         session_id: session_id.to_owned(),
@@ -320,6 +328,28 @@ async fn open(
         caps,
         resumed: false,
     })
+}
+
+/// `session/new`; when the agent wants a login first, `authenticate` is
+/// called once with a method that needs no one at the keyboard, then it is
+/// tried again.
+async fn new_session(
+    peer: &mut Peer,
+    info: &Value,
+    new: Value,
+    wait: Duration,
+) -> Result<Value, Failure> {
+    match call(peer, "session/new", new.clone(), wait).await {
+        Err(CallError::Rpc(e)) if needs_login(&e) => {
+            let method = super::auth::pick(info).ok_or(Failure::Login)?;
+            let by = json!({ "methodId": method });
+            call(peer, "authenticate", by, wait)
+                .await
+                .map_err(|_| Failure::Login)?;
+            call(peer, "session/new", new, wait).await.map_err(failure)
+        }
+        other => other.map_err(failure),
+    }
 }
 
 /// Ask the agent to switch model, through the config option `option` when

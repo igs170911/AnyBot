@@ -16,7 +16,10 @@ mod types;
 #[cfg(test)]
 mod test_support;
 
-pub use acp::{Acp, AcpPool, AgentSpec, DEFAULT_MODEL, Failure, Plan, PlanRow, Probe};
+pub use acp::{
+    Acp, AcpPool, AgentSpec, DEFAULT_MODEL, Failure, HostCall, HostLink, Level, PermissionAsk,
+    Plan, PlanRow, Probe, ToolReply,
+};
 pub use anthropic::Anthropic;
 pub use error::{ErrorKind, ProviderError, scrub};
 pub use locality::{Locality, locality, normalize_base_url};

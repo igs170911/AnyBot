@@ -97,6 +97,7 @@ pub(crate) fn analysis_request(model: &str, messages: &[Message]) -> Request {
         thinking: Thinking::Fast,
         max_tokens: None,
         session: None,
+        host: None,
     }
 }
 

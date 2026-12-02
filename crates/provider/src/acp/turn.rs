@@ -8,6 +8,9 @@ use tokio::sync::mpsc;
 use tokio::time::{Instant, timeout_at};
 
 use super::handshake::needs_login;
+use super::host::HostLink;
+use super::permission;
+use super::serve;
 use super::wire::{Incoming, Peer};
 use super::{AgentSpec, Live};
 use crate::error::{ErrorKind, ProviderError};
@@ -157,6 +160,7 @@ pub(super) async fn run(
     text: &str,
     tx: &mpsc::Sender<Event>,
     idle: Duration,
+    host: Option<&HostLink>,
 ) -> Ended {
     let params = json!({
         "sessionId": live.session_id,
@@ -181,20 +185,20 @@ pub(super) async fn run(
             emit(tx, Event::error(e)).await;
             return Ended::over(false);
         };
-        match step(live, spec, msg, id, tx).await {
+        match step(live, spec, (msg, host), id, tx).await {
             Step::Go => {}
             Step::Over(ended) => return ended,
         }
     }
 }
 
-enum Step {
+pub(super) enum Step {
     Go,
     Over(Ended),
 }
 
 /// The listener went away: cancel, end the program, say it was a stop.
-async fn stopped(live: &mut Live, prompt_id: u64) -> Ended {
+pub(super) async fn stopped(live: &mut Live, prompt_id: u64) -> Ended {
     cancel(live, prompt_id).await;
     Ended {
         keep: false,
@@ -217,13 +221,22 @@ fn gone(tail: &str) -> ProviderError {
 async fn step(
     live: &mut Live,
     spec: &AgentSpec,
-    msg: Incoming,
+    (msg, host): (Incoming, Option<&HostLink>),
     id: u64,
     tx: &mpsc::Sender<Event>,
 ) -> Step {
     match msg {
         Incoming::Notification { method, params } if method == "session/update" => {
             let update = params.get("update").unwrap_or(&Value::Null);
+            if let Some(host) = host {
+                // the loop sees what the agent does; nothing is cut off here
+                if let Some(ask) = permission::acted(update, &mut live.calls) {
+                    return serve::acted(live, host, ask, id, tx).await;
+                }
+                if classify(update) == Update::Acted {
+                    return Step::Go;
+                }
+            }
             let ev = match classify(update) {
                 Update::Text(text) => Event::TextDelta { text },
                 Update::Thought(text) => Event::ThinkingDelta { text },
@@ -237,8 +250,15 @@ async fn step(
                 Step::Over(stopped(live, id).await)
             }
         }
-        Incoming::Request { id, method, .. } => {
-            let _ = refuse(&mut live.peer, id, &method).await;
+        Incoming::Request {
+            id: rid,
+            method,
+            params,
+        } => {
+            if let (Some(host), "session/request_permission") = (host, method.as_str()) {
+                return serve::permission(live, host, rid, params, id, tx).await;
+            }
+            let _ = refuse(&mut live.peer, rid, &method).await;
             Step::Go
         }
         Incoming::Response { id: got, result } if got == id => {
