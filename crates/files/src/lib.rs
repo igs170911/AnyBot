@@ -27,6 +27,7 @@ mod send;
 mod shell;
 mod terminal;
 mod vault;
+mod watch;
 mod words;
 mod zip;
 
@@ -45,6 +46,7 @@ pub use anybot_tools::{Hide, NoSandbox, Sandbox, SandboxCall};
 pub use inbox::save_to_inbox;
 pub(crate) use output::read_stored;
 pub use paths::{data_dir, ensure_work_dir, is_private, resolve_path, work_dir};
+pub use watch::{WATCH_ARG, end_leftovers, watch};
 
 /// What the tools share.
 #[derive(Clone)]
@@ -54,6 +56,7 @@ pub struct Files {
     sandbox: Arc<dyn Sandbox>,
     hide: Option<Arc<dyn Hide>>,
     check: Arc<dyn PermitCheck>,
+    watchdog: Option<std::path::PathBuf>,
 }
 
 impl std::fmt::Debug for Files {
@@ -80,6 +83,7 @@ impl Files {
             sandbox: Arc::new(NoSandbox),
             hide: None,
             check: Arc::new(RefuseAll),
+            watchdog: None,
         }
     }
 
@@ -94,6 +98,14 @@ impl Files {
     #[must_use]
     pub fn with_hide(mut self, hide: Arc<dyn Hide>) -> Self {
         self.hide = Some(hide);
+        self
+    }
+
+    /// Start `program` (the AnyBot binary) as a watchdog next to every
+    /// command, so the command ends when AnyBot dies (see [`watch`]).
+    #[must_use]
+    pub fn with_watchdog(mut self, program: std::path::PathBuf) -> Self {
+        self.watchdog = Some(program);
         self
     }
 

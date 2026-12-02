@@ -47,6 +47,11 @@ fn make_agent(
         .with_sandbox(jail.clone())
         .with_hide(jail)
         .with_permit_check(gate.permit_check());
+    // in this crate's tests the running program is the test runner, not AnyBot
+    let files = match std::env::current_exe() {
+        Ok(me) if !cfg!(test) => files.with_watchdog(me),
+        _ => files,
+    };
     let tools = Toolbox::default()
         .with_gate(Arc::new(gate.clone()))
         .with_tools(files.tools());

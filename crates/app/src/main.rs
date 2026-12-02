@@ -12,9 +12,17 @@ fn main() -> ExitCode {
     // `anybot __anybot_sandbox <rules> -- program args`: this binary as the
     // launcher that closes a command in (the sandbox, #115); not for people.
     let mut args = std::env::args_os().skip(1);
-    if args.next().is_some_and(|a| a == anybot_server::SANDBOX_ARG) {
-        let rest: Vec<std::ffi::OsString> = args.collect();
+    let first = args.next();
+    let rest: Vec<std::ffi::OsString> = args.collect();
+    if first
+        .as_ref()
+        .is_some_and(|a| a == anybot_server::SANDBOX_ARG)
+    {
         anybot_server::sandbox_launch(&rest);
+    }
+    // `anybot __anybot_watch <pgid> <pid>`: ends a command's group when AnyBot dies (NFR-files-5)
+    if first.is_some_and(|a| a == anybot_server::WATCH_ARG) {
+        anybot_server::command_watch(&rest);
     }
     match run(std::env::args_os().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
@@ -73,6 +81,10 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
         .and_then(|p| u16::try_from(p).ok())
         .unwrap_or(7700);
     runtime.block_on(async {
+        let left = anybot_server::end_leftover_commands(db).await;
+        if left > 0 {
+            eprintln!("ended {left} command(s) left running by the last run");
+        }
         let (listener, got) = anybot_server::bind(&bind, port)
             .await
             .map_err(|e| format!("cannot listen on {bind}:{port}: {e}"))?;

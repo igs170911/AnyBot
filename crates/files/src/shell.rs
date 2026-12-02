@@ -119,6 +119,7 @@ async fn shell(files: Files, args: Value, mut ctx: ToolContext) -> ToolOutput {
         Err(e) => return ToolOutput::error(words::spawn_failed(&e)),
     };
     files.jobs.add(job.clone());
+    super::watch::track(files.watchdog.as_deref(), &ctx, &job).await;
     let mut guard = Guard::new(job.clone(), files.jobs.clone());
     let out = if interactive {
         interactive_result(&files, &mut ctx, &job, &work).await
