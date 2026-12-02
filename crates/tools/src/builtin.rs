@@ -71,6 +71,9 @@ impl Tool for Wait {
     fn description(&self) -> &str {
         crate::words::WAIT_DESC
     }
+    fn notes(&self) -> &[crate::Note] {
+        crate::words::WAIT_NOTES
+    }
     fn schema(&self) -> Value {
         json!({
             "type": "object",

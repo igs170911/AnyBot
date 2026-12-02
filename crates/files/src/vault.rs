@@ -71,6 +71,9 @@ impl Tool for VaultList {
     fn description(&self) -> &str {
         words::VAULT_LIST
     }
+    fn notes(&self) -> &[anybot_tools::Note] {
+        words::VAULT_LIST_NOTES
+    }
     fn schema(&self) -> Value {
         object(
             json!({

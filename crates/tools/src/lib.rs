@@ -15,6 +15,7 @@
 //!   when the user presses stop (FR-loop-16).
 
 mod builtin;
+mod describe;
 mod gate;
 pub mod paths;
 mod permit;
@@ -29,6 +30,7 @@ mod words;
 mod tests;
 
 pub use builtin::{builtin_tools, utc_text};
+pub use describe::{Note, render};
 pub use gate::{Gate, GateCall, NoGate, Verdict};
 pub use permit::{Permit, PermitCheck, RefuseAll, guarded};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};

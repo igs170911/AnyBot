@@ -13,6 +13,9 @@ impl Tool for ReadResult {
     fn description(&self) -> &str {
         super::words::READ_RESULT_DESC
     }
+    fn notes(&self) -> &[anybot_tools::Note] {
+        super::words::READ_RESULT_NOTES
+    }
     fn schema(&self) -> Value {
         json!({
             "type": "object",

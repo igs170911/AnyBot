@@ -72,6 +72,9 @@ impl Tool for Guarded {
     fn description(&self) -> &str {
         self.tool.description()
     }
+    fn notes(&self) -> &[crate::Note] {
+        self.tool.notes()
+    }
     fn schema(&self) -> Value {
         self.tool.schema()
     }

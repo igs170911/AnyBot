@@ -1,11 +1,96 @@
 //! Everything the file and command tools say to the model (descriptions and results).
 
-pub const READ_FILE: &str = "讀一個文字檔，每行前面帶行號。相對路徑從工作資料夾算起。一次預設讀 2000 行，用 offset（從第幾行開始）和 limit 讀更多。";
-pub const EDIT_FILE: &str = "改一個檔案：把 old_text 換成 new_text，old_text 必須剛好出現 1 次。old_text 留空表示新建或整個覆寫成 new_text。相對路徑從工作資料夾算起。";
-pub const LIST_DIR: &str = "列出資料夾的內容（資料夾排前面）。不給 path 就是工作資料夾。";
-pub const SEARCH: &str = "在檔案裡搜尋文字（正規表示式），回傳「路徑:行號:內容」，最多 2000 行。不給 path 就搜工作資料夾。";
-pub const SHELL: &str = "用 /bin/sh -c 在工作資料夾執行指令，輸入已關閉。超過 timeout（預設 30 秒，最多 600）還沒結束就移到背景，之後用 terminal 加編號查看。需要互動的程式（ssh、要按 y 的安裝程式）設 interactive 開虛擬終端機。指令裡可以寫 {{secret:名稱}} 使用指令密鑰；env 列出要放進環境變數的指令密鑰名稱。";
-pub const TERMINAL: &str = "操作背景指令或虛擬終端機：action 是 screen（看目前畫面）、type（打字，換行等於 Enter）、key（按鍵：Enter、Tab、Esc、Up、Down、Left、Right、Backspace、Ctrl-C…）、stop（停止）、list（列出背景指令）。";
+use anybot_tools::Note;
+
+pub const READ_FILE: &str = "讀一個文字檔，每行前面帶行號。";
+pub const READ_FILE_NOTES: &[Note] = &[
+    Note::plain("相對路徑從工作資料夾算起，~ 是家目錄。"),
+    Note::plain(
+        "一次最多讀 2000 行（limit 可以調小）；沒讀完時結尾會寫「要接著讀用 offset=N」，照著再叫一次。",
+    ),
+    Note::plain("行號和後面的 tab 不是檔案內容。"),
+    Note::with(
+        &["edit_file"],
+        "改檔案之前先用它看一次；edit_file 的 old_text 照這裡看到的寫，不要帶行號。",
+    ),
+    Note::with(&["list_dir"], "資料夾不能讀，用 list_dir 看裡面有什麼。"),
+    Note::with(
+        &["search"],
+        "大檔案只要找一段時，先用 search 找到行號，再用 offset 讀那附近。",
+    ),
+];
+pub const EDIT_FILE: &str =
+    "改一個文字檔：把 old_text 換成 new_text；old_text 留空表示新建，或把整個檔案覆寫成 new_text。";
+pub const EDIT_FILE_NOTES: &[Note] = &[
+    Note::plain(
+        "old_text 要剛好出現 1 次；出現好幾次時多帶幾行前後文，或設 replace_all: true 全部換掉。",
+    ),
+    Note::with(
+        &["read_file"],
+        "改之前先用 read_file 看過，old_text 照看到的內容一字不差地寫，不要帶行號。",
+    ),
+    Note::plain("Windows 換行（CRLF）的檔案一樣用一般換行寫 old_text，存回去會保留原本的換行。"),
+    Note::plain("成功後會回傳改動處前後幾行，不用再讀一次確認。"),
+    Note::plain("一次改一處；要改好幾處就依序呼叫好幾次。"),
+    Note::plain("相對路徑從工作資料夾算起；新建時資料夾不存在會自動建立。"),
+];
+pub const LIST_DIR: &str = "列出資料夾的內容：資料夾排前面，檔案後面帶大小。";
+pub const LIST_DIR_NOTES: &[Note] = &[
+    Note::plain("不給 path 就是工作資料夾；相對路徑從工作資料夾算起。"),
+    Note::plain("最多列 2000 項，太多時列更裡面的資料夾。"),
+    Note::with(
+        &["search"],
+        "要在很多檔案裡找字用 search，不要一個一個資料夾列。",
+    ),
+    Note::with(&["read_file"], "要看檔案內容用 read_file。"),
+];
+pub const SEARCH: &str = "在檔案裡搜尋文字（正規表示式），回傳「路徑:行號:內容」。";
+pub const SEARCH_NOTES: &[Note] = &[
+    Note::plain("不給 path 就搜工作資料夾；glob 只搜符合的檔名，例如 *.rs。"),
+    Note::plain("pattern 是正規表示式：要找 ( [ . * ? 這類字元本身，前面加 \\。"),
+    Note::plain("最多回 2000 行、每行最多 400 字；太多時把 path 或 glob 縮小。"),
+    Note::plain("會略過 .gitignore 裡的檔案、.git 資料夾和二進位檔。"),
+    Note::with(
+        &["read_file"],
+        "找到之後用 read_file 加 offset 讀那附近的完整內容。",
+    ),
+];
+pub const SHELL: &str = "用 /bin/sh -c 在工作資料夾執行一行指令，輸入已關閉。";
+pub const SHELL_NOTES: &[Note] = &[
+    Note::plain("timeout 預設 30 秒、最多 600 秒；跑很久的指令把 timeout 設大，不要在結尾加 &。"),
+    Note::with(
+        &["terminal"],
+        "超過 timeout 還沒結束會移到背景並給編號，之後用 terminal 加編號看進度或停止。",
+    ),
+    Note::with(
+        &["terminal"],
+        "需要互動的程式（ssh、會問 y/n 的安裝程式）設 interactive: true 開虛擬終端機，再用 terminal 打字。",
+    ),
+    Note::with(
+        &["read_result"],
+        "輸出太長時只給頭尾，中間省略的部分照截斷訊息用 read_result 讀。",
+    ),
+    Note::plain(
+        "指令裡可以寫 {{secret:名稱}} 使用指令密鑰；env 列出要放進環境變數的指令密鑰名稱。",
+    ),
+    Note::with(
+        &["read_file", "edit_file"],
+        "看檔案、改檔案用 read_file 和 edit_file，比 cat、sed 準。",
+    ),
+];
+pub const TERMINAL: &str = "操作移到背景的指令或虛擬終端機。";
+pub const TERMINAL_NOTES: &[Note] = &[
+    Note::plain(
+        "action：screen 看目前畫面、type 打字（換行等於 Enter）、key 按鍵、stop 停止、list 列出背景指令。",
+    ),
+    Note::plain("key 可以是 Enter、Tab、Esc、Up、Down、Left、Right、Backspace、Ctrl-C…"),
+    Note::plain("wait 是等畫面穩定幾秒（預設 4，最多 120）；程式還在跑就過一下再看一次。"),
+    Note::with(
+        &["shell"],
+        "id 是 shell 給的編號；只有用 interactive 開的終端機能打字和按鍵。",
+    ),
+    Note::plain("用不到的背景指令要 stop：背景指令有數量上限。"),
+];
 
 pub const NOT_TEXT: &str = "不是文字檔";
 pub const SAFE_HOME: &str = "這是 AnyBot 自己的資料夾，不能讀寫";
@@ -124,7 +209,13 @@ pub fn secret_error(why: &str) -> String {
     format!("指令密鑰有問題：{why}")
 }
 
-pub const SEND_FILE: &str = "把一個檔案（或整個資料夾，會先壓成 zip）交給使用者：它會出現在聊天裡，使用者可以預覽和下載。相對路徑從工作資料夾算起；machine 是檔案所在的機器（預設 host）。";
+pub const SEND_FILE: &str =
+    "把一個檔案（或整個資料夾，會先壓成 zip）交給使用者：它會出現在聊天裡，使用者可以預覽和下載。";
+pub const SEND_FILE_NOTES: &[Note] = &[
+    Note::plain("相對路徑從工作資料夾算起；machine 是檔案所在的機器（預設 host）。"),
+    Note::plain("檔案有大小上限，太大時先壓縮或分開送。"),
+    Note::plain("使用者要「給我檔案」時用它，不要把整個檔案內容貼在回答裡。"),
+];
 pub fn sent(name: &str, size: &str) -> String {
     format!("已放進聊天：{name}（{size}）")
 }
@@ -134,7 +225,12 @@ pub fn file_too_big(mb: u64, max: u64) -> String {
 pub fn machine_offline(machine: &str) -> String {
     format!("{machine} 離線，拿不到檔案")
 }
-pub const ACTIVITY_SEARCH: &str = "查你自己做過的事和任務（查不到別的 Bot 的）。query 是任務裡的字，days 是往回查幾天（預設 7），limit 是最多幾件（預設 10）。使用者問「你剛才做了什麼」時用它。";
+pub const ACTIVITY_SEARCH: &str = "查你自己做過的事和任務（查不到別的 Bot 的）。";
+pub const ACTIVITY_SEARCH_NOTES: &[Note] = &[
+    Note::plain("query 是任務裡的字，days 是往回查幾天（預設 7），limit 是最多幾件（預設 10）。"),
+    Note::plain("使用者問「你剛才做了什麼」「上次那件事」時用它。"),
+    Note::plain("只看得到每件任務的摘要和計數，看不到檔案現在的內容。"),
+];
 pub const NO_ACTIVITY: &str = "（沒有找到符合的任務）";
 pub fn task_line(id: i64, when: &str, status: &str, text: &str) -> String {
     format!("任務 #{id}  {when}  {status}  「{text}」")
@@ -152,7 +248,17 @@ pub fn task_counts(
     )
 }
 
-pub const VAULT_LIST: &str = "列出使用者存好的登入帳號、卡片、聯絡資訊和指令密鑰（編號、種類、名稱、網站、帳號、卡別、末四碼、有效期限、提示）。看不到密碼、完整卡號、安全碼、兩步驟驗證金鑰和密鑰的值。kind 只看某一種（login、card、contact、command_key），query 找名稱、網站、帳號或提示裡有這些字的。";
+pub const VAULT_LIST: &str = "列出使用者存好的登入帳號、卡片、聯絡資訊和指令密鑰（編號、種類、名稱、網站、帳號、卡別、末四碼、有效期限、提示）。";
+pub const VAULT_LIST_NOTES: &[Note] = &[
+    Note::plain("看不到密碼、完整卡號、安全碼、兩步驟驗證金鑰和密鑰的值。"),
+    Note::plain(
+        "kind 只看某一種（login、card、contact、command_key），query 找名稱、網站、帳號或提示裡有這些字的。",
+    ),
+    Note::with(
+        &["shell"],
+        "指令密鑰在 shell 的指令裡寫 {{secret:名稱}}，或放進 env。",
+    ),
+];
 pub const VAULT_KIND: &str = "只看這一種：login、card、contact 或 command_key";
 pub const VAULT_QUERY: &str = "名稱、網站、帳號或提示裡要有的字";
 pub const VAULT_NONE: &str = "（沒有符合的秘密）";
@@ -166,8 +272,15 @@ pub const VAULT_EXPIRY: &str = "有效期限";
 pub const VAULT_HINT: &str = "提示";
 pub const VAULT_VARIABLE: &str = "環境變數";
 
-pub const READ_RESULT_DESC: &str =
-    "重新讀取一個已收起的工具結果。給結果的編號（收起的結果上寫著「編號 #數字」）。";
+pub const READ_RESULT_DESC: &str = "重新讀取一個被截斷或收起的工具結果。";
+pub const READ_RESULT_NOTES: &[Note] = &[
+    Note::plain("id 是結果上寫的「編號 #數字」。"),
+    Note::plain("一次給 20000 字；沒讀完時結尾會寫「用 offset: N 繼續讀」，照著再叫一次。"),
+    Note::with(
+        &["shell"],
+        "shell 輸出中間省略的部分用它讀，offset 照截斷訊息寫的。",
+    ),
+];
 pub const READ_RESULT_ID: &str = "結果的編號";
 pub const READ_RESULT_BAD_ID: &str = "id 要是整數";
 pub fn result_not_found(id: u64) -> String {
