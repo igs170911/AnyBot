@@ -74,4 +74,5 @@
 - 合併順序教訓：#114（會真的跑指令）一定要在 #113 權限閘之後合；兩邊都改 ToolContext／StepItem，合完要補 permit 欄位。
 - 設計來源：規格頁文字存在 target/spec/（txt80 迴圈、txt81 權限閘、txt82 檔案與指令、txt86 秘密、txt87 活動紀錄、txt89 產出檔案）。
 - 合併時常見衝突：App.tsx（chatKey、Palette/Tips、ThreadSwitcher）、MessageMenu.tsx；新 CSS 要用設計變數，不然 `npm run tokens` 會擋。
+- **合併一律用 `git merge --no-ff --no-commit <分支>` 再 `git commit`**：沒有衝突的 `git merge -F` 不會跑 pre-commit，12-03 #264 就這樣把 check-tests 擋得下的檔案合進 main，害別的工作區 commit 不了。
 - 背景跑測試時不要用 `cmd &` 接在 `cd` 後面（後面的指令會在別的資料夾跑）；用 Bash 的背景執行。

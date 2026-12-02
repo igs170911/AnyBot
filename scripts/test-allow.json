@@ -6,6 +6,7 @@
   "crates/agent/src/turn/call.rs",
   "crates/agent/src/turn/exec.rs",
   "crates/agent/src/turn/machine.rs",
+  "crates/core/src/settings/system.rs",
   "crates/files/src/activity.rs",
   "crates/files/src/jobs.rs",
   "crates/files/src/list.rs",
