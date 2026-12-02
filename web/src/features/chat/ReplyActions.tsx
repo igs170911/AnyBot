@@ -5,7 +5,10 @@ import { ReactionPicker } from "./Reactions";
 import { clock } from "./time";
 
 /** Open a popover upwards when hanging it below would be cut off by the scroller. */
-function useFlipUp(open: boolean, el: React.RefObject<HTMLElement | null>) {
+export function useFlipUp(
+  open: boolean,
+  el: React.RefObject<HTMLElement | null>,
+) {
   useLayoutEffect(() => {
     const pop = el.current?.querySelector<HTMLElement>(".react-pop, .msg-pop");
     const box = el.current?.closest<HTMLElement>(".chat-scroll");

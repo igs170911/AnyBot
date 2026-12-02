@@ -137,6 +137,8 @@ function Speaker({ who }: { who: Bot }) {
 }
 
 /** A reply: the version being looked at, and what can be done under it. */
+type ReactProps = Omit<Parameters<typeof ReactionPills>[0], "emojis">;
+
 function Reply(props: {
   item: BotItem;
   shown: BotItem;
@@ -146,7 +148,7 @@ function Reply(props: {
   /** Set when this is the last thing in the chat and may be written again. */
   again?: () => void;
   pick: (n: number) => void;
-  onUnreact?: (emoji: string) => void;
+  reacts?: ReactProps;
 }) {
   const { item, shown, again } = props;
   const stopped = shown.status === "stopped" || shown.interrupted;
@@ -174,8 +176,8 @@ function Reply(props: {
           ) : null}
         </p>
       ) : null}
-      {props.onUnreact ? (
-        <ReactionPills emojis={shown.reactions} onRemove={props.onUnreact} />
+      {props.reacts ? (
+        <ReactionPills emojis={shown.reactions} {...props.reacts} />
       ) : null}
       {shown.status !== "running" && (props.all > 1 || stopped) ? (
         <p className="meta">
@@ -198,7 +200,8 @@ function BotRow(props: {
   const { item, ops, last } = props;
   const [picked, setPicked] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
-  const [picker, setPicker] = useState(false);
+  // which picker is open: the one by the hover buttons, or the one by the pills
+  const [picker, setPicker] = useState<"hov" | "pills" | null>(null);
   const press = useLongPress(() => setMenu(true));
   const all = [...item.versions, item];
   const at = Math.min(picked ?? all.length - 1, all.length - 1);
@@ -242,7 +245,19 @@ function BotRow(props: {
         who={props.who}
         again={can ? ops.onRegenerate : undefined}
         pick={setPicked}
-        onUnreact={ops && settled ? (e) => react(e, false) : undefined}
+        reacts={
+          ops && settled
+            ? {
+                onRemove: (e) => react(e, false),
+                picking: picker === "pills",
+                setPicking: (o) => {
+                  setMenu(false);
+                  setPicker(o ? "pills" : null);
+                },
+                onPick: (e) => react(e, !shown.reactions.includes(e)),
+              }
+            : undefined
+        }
       />
       {ops && settled && menuItems.length > 0 ? (
         <ReplyActions
@@ -252,8 +267,8 @@ function BotRow(props: {
           mine={shown.reactions}
           menu={menu}
           setMenu={setMenu}
-          picker={picker}
-          setPicker={setPicker}
+          picker={picker === "hov"}
+          setPicker={(o) => setPicker(o ? "hov" : null)}
           onQuote={shown.text ? () => ops.onQuote(shown.text) : undefined}
           onReact={(e) => react(e, !shown.reactions.includes(e))}
         />

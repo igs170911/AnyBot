@@ -203,7 +203,7 @@ test("chat_polish_states", async ({ browser }) => {
       /\d+月\d+日週. [上下]午\d+:\d\d/,
     );
     await expect(page.locator(".unread-line")).toHaveText("以下為未讀");
-    await expect(page.locator(".react")).toHaveText("👍");
+    await expect(page.locator(".react.mine")).toHaveText("👍1");
     await expect(page.locator(".reply .meta")).toHaveCount(0);
     await expect(page.locator(".chat-scroll")).not.toContainText("token");
     await expect(page.locator(".unread-line")).toBeInViewport();
@@ -230,10 +230,22 @@ test("chat_polish_states", async ({ browser }) => {
     // react live: a second device sees it without reloading
     const other = await open(ctx, s.bot, s.thread);
     await page.getByRole("button", { name: "🎉" }).click();
-    await expect(other.locator(".react")).toHaveText(["👍", "🎉"]);
+    await expect(other.locator(".react.mine")).toHaveText(["👍1", "🎉1"]);
     await other.close();
     await page.getByRole("button", { name: "移除回應 🎉" }).click();
-    await expect(page.locator(".react")).toHaveCount(1);
+    await expect(page.locator(".react.mine")).toHaveCount(1);
+    // the ＋ pill beside the reactions opens the picker right there
+    await first.hover();
+    await first.getByRole("button", { name: "再加一個表情回應" }).click();
+    await expect(first.locator(".reacts .react-pop")).toBeVisible();
+    await shot(page, "react-add");
+    await first
+      .locator(".reacts .react-quick")
+      .getByRole("button", { name: "🙏" })
+      .click();
+    await expect(page.locator(".react.mine")).toHaveText(["👍1", "🙏1"]);
+    await page.getByRole("button", { name: "移除回應 🙏" }).click();
+    await expect(page.locator(".react.mine")).toHaveCount(1);
 
     // ⋯ menu with the model line as the last grey line
     await first.hover();
