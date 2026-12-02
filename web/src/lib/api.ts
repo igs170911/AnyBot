@@ -283,8 +283,9 @@ export const api = {
   updateBot: (id: number, patch: BotPatch) =>
     request<BotDetail>("PUT", `/bots/${id}`, patch),
   deleteBot: (id: number) => request<{ ok: boolean }>("DELETE", `/bots/${id}`),
-  /** A group chat with the first three Bots; the server refuses with fewer than two. */
-  createGroupChat: () => request<BotDetail>("POST", "/bots", { kind: "group" }),
+  /** A group chat; without `members` it takes the first three Bots (the server refuses fewer than two). */
+  createGroupChat: (name?: string, members?: number[]) =>
+    request<BotDetail>("POST", "/bots", { kind: "group", name, members }),
   setGroupMembers: (id: number, members: number[]) =>
     request<{ members: number[] }>("PUT", `/bots/${id}/members`, { members }),
   restoreBot: (id: number) => request<BotDetail>("POST", `/bots/${id}/restore`),
