@@ -70,7 +70,7 @@ function Prompt({ threadId, seq }: { threadId: number; seq: number }) {
   return (
     <div className="step-prompt">
       <b>{t("stepResult.prompt")}</b>
-      <pre className="step-result">{body}</pre>
+      <pre className="step-prompt-text">{body}</pre>
     </div>
   );
 }
