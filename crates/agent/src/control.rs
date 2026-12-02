@@ -132,6 +132,7 @@ impl Agent {
             "keep_from_seq": boundary,
             "recent_user": recent_user(&events, boundary, crate::looping::RECENT_SAYINGS),
             "manual": true,
+            "state": self.live_state(thread.id).await?,
         });
         let mut e = NewEvent::new("context.summary", "user", body.to_string());
         e.bot_id = Some(thread.bot_id);

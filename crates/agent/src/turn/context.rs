@@ -141,6 +141,7 @@ impl Turn<'_> {
                     "text": text,
                     "keep_from_seq": w.boundary,
                     "recent_user": w.recent,
+                    "state": self.agent.live_state(self.thread.id).await?,
                 });
                 self.emit("context.summary", body).await?;
                 self.reload().await?;

@@ -121,6 +121,15 @@ impl Agent {
         Ok(notice(&events, self.inner.born_ms))
     }
 
+    /// What is going on now, to put back after a summary (#293): the
+    /// background commands still running. (Open work-note items belong here
+    /// too, once there are work notes.)
+    pub(crate) async fn live_state(&self, thread_id: i64) -> Result<Option<String>> {
+        let events = self.job_events(thread_id).await?;
+        let running = unended(&events, self.inner.born_ms, false);
+        Ok((!running.is_empty()).then(|| crate::words::jobs_running(&running)))
+    }
+
     /// Between turns: when a background command ended on its own, tell the
     /// Bot and the chat. Returns whether a turn should run for it. The caller
     /// holds the thread's lock.

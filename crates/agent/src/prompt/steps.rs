@@ -43,6 +43,8 @@ pub(super) struct Summary {
     pub keep_from: u64,
     pub text: String,
     pub recent: Vec<String>,
+    /// What was going on when it was written (#293).
+    pub state: Option<String>,
 }
 
 impl Summary {
@@ -62,6 +64,7 @@ impl Summary {
                         .collect()
                 })
                 .unwrap_or_default(),
+            state: b.get("state").and_then(Value::as_str).map(str::to_owned),
         })
     }
 
@@ -75,6 +78,10 @@ impl Summary {
         if !self.recent.is_empty() {
             t.push_str("\n\n【使用者最近說的話（原文）】\n");
             t.push_str(&self.recent.join("\n"));
+        }
+        if let Some(state) = &self.state {
+            t.push_str("\n\n【整理時的現況】\n");
+            t.push_str(state);
         }
         Message::text(Role::User, t)
     }

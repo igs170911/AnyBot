@@ -130,3 +130,39 @@ async fn a_working_bot_hears_of_it_after_its_next_tool_results() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(l.bodies("turn.ended").await.len(), 1, "no second turn");
 }
+
+#[tokio::test]
+async fn a_summary_puts_back_the_commands_still_running() {
+    let l = lp("jobs-state", Vec::new(), None, |_: &Request| {
+        Reply::text("好")
+    })
+    .await;
+    assert_eq!(l.agent.live_state(l.thread).await.unwrap(), None);
+    let mut s = ev(
+        l.thread,
+        None,
+        "job.started",
+        json!({ "id": 4, "command": "npm run dev" }),
+    );
+    s.bot_id = Some(l.bot);
+    l.db.append(s).await.unwrap();
+    let state = l.agent.live_state(l.thread).await.unwrap().unwrap();
+    assert!(state.contains("#4 npm run dev"));
+    // the summary message carries it
+    let events = vec![
+        at(1, 0, "chat.user", json!({ "text": "舊" })),
+        at(2, 0, "chat.user", json!({ "text": "新" })),
+        at(
+            3,
+            0,
+            "context.summary",
+            json!({ "text": "目標：…", "keep_from_seq": 2, "state": state }),
+        ),
+    ];
+    let m = crate::build_messages("", &events);
+    let text = m[1].text_joined();
+    assert!(
+        text.contains("【整理時的現況】") && text.contains("npm run dev"),
+        "{text}"
+    );
+}
