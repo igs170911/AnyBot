@@ -88,7 +88,7 @@ test("stop_puts_queued_text_back", async ({ page, context }) => {
     await say(page, "排隊乙");
     await expect(page.locator("p.queued")).toHaveCount(2);
     await box(page).fill("正在打");
-    await page.getByRole("button", { name: "停止" }).click();
+    await page.getByRole("button", { name: "停止", exact: true }).click();
     await expect(box(page)).toHaveValue("排隊甲\n排隊乙\n正在打");
     await expect(page.locator("p.queued")).toHaveCount(0);
     await expect(page.locator(".reply .meta")).toContainText("已停止");
