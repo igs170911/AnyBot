@@ -15,7 +15,24 @@ pub(super) fn claude_rows(report: &Value) -> Vec<PlanRow> {
     else {
         return Vec::new();
     };
-    limits.iter().filter_map(claude_row).collect()
+    let mut rows: Vec<PlanRow> = limits.iter().filter_map(claude_row).collect();
+    rows.extend(claude_extra(report));
+    rows
+}
+
+/// Pay-as-you-go use beyond the plan, a monthly amount, when it is turned on.
+fn claude_extra(report: &Value) -> Option<PlanRow> {
+    let extra = report.pointer("/rate_limits/extra_usage")?;
+    if extra.get("is_enabled").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
+    Some(PlanRow {
+        label: "本月額外用量".to_owned(),
+        used_percent: extra.get("utilization").and_then(Value::as_f64),
+        resets_at_ms: None,
+        reset_text: None,
+        severity: None,
+    })
 }
 
 fn claude_row(limit: &Value) -> Option<PlanRow> {
@@ -55,9 +72,43 @@ fn codex_row(line: &str) -> Option<PlanRow> {
         label: codex_label(name),
         used_percent: Some((100.0 - left).clamp(0.0, 100.0)),
         resets_at_ms: None,
-        reset_text: (!reset.is_empty()).then(|| reset.to_owned()),
+        reset_text: (!reset.is_empty()).then(|| zh_reset(reset)),
         severity: None,
     })
+}
+
+/// `resets 20:31` → `20:31 重置`; `resets 15:31 on Dec 9` (or `on 9 Dec`) →
+/// `12月9日 15:31 重置`. Anything else is kept as it was.
+fn zh_reset(text: &str) -> String {
+    let Some(rest) = text.strip_prefix("resets ") else {
+        return text.to_owned();
+    };
+    let (clock, day) = match rest.split_once(" on ") {
+        Some((clock, day)) => (clock.trim(), Some(day.trim())),
+        None => (rest.trim(), None),
+    };
+    match day.map(zh_day) {
+        None => format!("{clock} 重置"),
+        Some(Some(d)) => format!("{d} {clock} 重置"),
+        Some(None) => text.to_owned(),
+    }
+}
+
+/// `Dec 9` or `9 Dec` → `12月9日`.
+fn zh_day(day: &str) -> Option<String> {
+    const MONTHS: [&str; 12] = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
+    let mut parts = day.split_whitespace();
+    let (a, b) = (parts.next()?, parts.next()?);
+    let (name, num) = if a.parse::<u8>().is_ok() {
+        (b, a)
+    } else {
+        (a, b)
+    };
+    let key = name.get(..3)?.to_ascii_lowercase();
+    let month = MONTHS.iter().position(|m| *m == key)? + 1;
+    Some(format!("{month}月{}日", num.parse::<u8>().ok()?))
 }
 
 /// `**name:** rest` gives (name, rest); the bold marks are optional.
@@ -69,9 +120,14 @@ fn line_head(rest: &str) -> Option<(&str, &str)> {
     ))
 }
 
-/// `5h` and `weekly` become Chinese; a leading model name is kept after it.
+/// `5h`, `weekly` and `monthly` become Chinese; a leading model name is kept
+/// after it, but not the agent's own name (`codex 5h limit` is just `5 小時`).
 fn codex_label(name: &str) -> String {
     let name = name.strip_suffix(" limit").unwrap_or(name);
+    let name = match name.split_once(' ') {
+        Some((who, rest)) if who.eq_ignore_ascii_case("codex") => rest,
+        _ => name,
+    };
     let (head, window) = match name.rsplit_once(' ') {
         Some((head, window)) => (Some(head.trim()), window),
         None => (None, name),
@@ -79,6 +135,7 @@ fn codex_label(name: &str) -> String {
     let window = match window.to_ascii_lowercase().as_str() {
         "5h" => "5 小時".to_owned(),
         "weekly" => "本週".to_owned(),
+        "monthly" => "本月".to_owned(),
         _ => window.to_owned(),
     };
     match head.filter(|h| !h.is_empty()) {
@@ -162,12 +219,61 @@ mod tests {
         assert_eq!(
             got,
             [
-                ("5 小時", Some(32.0), Some("resets 14:30")),
+                ("5 小時", Some(32.0), Some("14:30 重置")),
                 ("本週", Some(10.0), None),
-                ("本週 · GPT-5", Some(90.0), Some("resets 09:00 on 8 Dec")),
+                ("本週 · GPT-5", Some(90.0), Some("12月8日 09:00 重置")),
             ]
         );
         assert!(codex_rows("nothing useful here").is_empty());
+    }
+
+    /// Real `/status` output from Codex 0.160 (codex-acp 2.12.1), 2026-12-02.
+    #[test]
+    fn real_codex_status() {
+        let rows = codex_rows(include_str!("fixtures/codex_status.md"));
+        let got: Vec<_> = rows
+            .iter()
+            .map(|r| (r.label.as_str(), r.used_percent, r.reset_text.as_deref()))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("5 小時", Some(0.0), Some("20:31 重置")),
+                ("本週", Some(0.0), Some("12月9日 15:31 重置")),
+            ]
+        );
+    }
+
+    /// Real `usage_report` from Claude Code (claude-agent-acp 0.113.0), 2026-12-02.
+    #[test]
+    fn real_claude_usage_report() {
+        let report: Value = serde_json::from_str(include_str!("fixtures/claude_usage_report.json"))
+            .unwrap_or_default();
+        let rows = claude_rows(&report);
+        let got: Vec<_> = rows
+            .iter()
+            .map(|r| (r.label.as_str(), r.used_percent))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("5 小時", Some(3.0)),
+                ("本週（全部）", Some(24.0)),
+                ("本週 · Fable", Some(0.0))
+            ]
+        );
+        assert_eq!(rows[1].resets_at_ms, iso_ms("2026-12-03T12:00:00.475823Z"));
+    }
+
+    #[test]
+    fn claude_extra_usage_shows_only_when_on() {
+        let on = json!({"rate_limits": {"limits": [],
+            "extra_usage": {"is_enabled": true, "utilization": 12.5}}});
+        let rows = claude_rows(&on);
+        assert_eq!(
+            (rows[0].label.as_str(), rows[0].used_percent),
+            ("本月額外用量", Some(12.5))
+        );
     }
 
     #[test]

@@ -57,7 +57,7 @@ async fn codex_status_text_becomes_used_percent() {
         .map(|r| (r.label.as_str(), r.used_percent))
         .collect();
     assert_eq!(rows, [("5 小時", Some(32.0)), ("本週", Some(10.0))]);
-    assert_eq!(plan.rows[0].reset_text.as_deref(), Some("resets 14:30"));
+    assert_eq!(plan.rows[0].reset_text.as_deref(), Some("14:30 重置"));
 }
 
 #[tokio::test]

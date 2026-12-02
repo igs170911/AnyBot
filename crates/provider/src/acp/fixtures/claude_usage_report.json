@@ -1,0 +1,15 @@
+{
+ "session": {"total_cost_usd": 0, "total_api_duration_ms": 0, "total_duration_ms": 1461,
+  "total_lines_added": 0, "total_lines_removed": 0, "model_usage": {}},
+ "rate_limits": {
+  "limits": [
+   {"kind": "session", "group": "session", "percent": 3,
+    "resets_at": "2026-12-02T10:50:00.475801+00:00", "scope": null, "severity": "normal", "is_active": false},
+   {"kind": "weekly_all", "group": "weekly", "percent": 24,
+    "resets_at": "2026-12-03T12:00:00.475823+00:00", "scope": null, "severity": "normal", "is_active": true},
+   {"kind": "weekly_scoped", "group": "weekly", "percent": 0, "resets_at": "2026-12-03T12:00:00+00:00",
+    "scope": {"model": {"display_name": "Fable"}, "surface": null}, "severity": "normal", "is_active": false}
+  ],
+  "extra_usage": {"is_enabled": false, "monthly_limit": null, "used_credits": null, "utilization": null, "currency": null}
+ }
+}
