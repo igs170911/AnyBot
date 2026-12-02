@@ -123,3 +123,31 @@ pub fn spawn_failed(why: &str) -> String {
 pub fn secret_error(why: &str) -> String {
     format!("指令密鑰有問題：{why}")
 }
+
+pub const SEND_FILE: &str = "把一個檔案（或整個資料夾，會先壓成 zip）交給使用者：它會出現在聊天裡，使用者可以預覽和下載。相對路徑從工作資料夾算起；machine 是檔案所在的機器（預設 host）。";
+pub fn sent(name: &str, size: &str) -> String {
+    format!("已放進聊天：{name}（{size}）")
+}
+pub fn file_too_big(mb: u64, max: u64) -> String {
+    format!("檔案太大（{mb} MB），上限 {max} MB")
+}
+pub fn machine_offline(machine: &str) -> String {
+    format!("{machine} 離線，拿不到檔案")
+}
+pub const ACTIVITY_SEARCH: &str = "查你自己做過的事和任務（查不到別的 Bot 的）。query 是任務裡的字，days 是往回查幾天（預設 7），limit 是最多幾件（預設 10）。使用者問「你剛才做了什麼」時用它。";
+pub const NO_ACTIVITY: &str = "（沒有找到符合的任務）";
+pub fn task_line(id: i64, when: &str, status: &str, text: &str) -> String {
+    format!("任務 #{id}  {when}  {status}  「{text}」")
+}
+pub fn task_counts(
+    reads: i64,
+    writes: i64,
+    runs: i64,
+    sends: i64,
+    failed: i64,
+    tokens: i64,
+) -> String {
+    format!(
+        "  看了 {reads}、改了 {writes}、執行了 {runs}、送出了 {sends}；失敗 {failed} 步；用了 {tokens} 個 token"
+    )
+}

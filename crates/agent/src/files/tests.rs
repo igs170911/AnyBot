@@ -3,4 +3,5 @@
 mod filetools;
 mod rig;
 mod secrets;
+mod sendtool;
 mod shelltools;

@@ -311,6 +311,7 @@ impl Turn<'_> {
         });
         let files = agent.load_files(&history).await?;
         self.messages = self.build_from(&history, &files);
+        crate::prompt::add_viewed_note(&mut self.messages, &history);
         self.prompt_dirty = true;
         Ok(())
     }

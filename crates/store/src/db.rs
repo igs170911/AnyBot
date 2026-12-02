@@ -41,8 +41,9 @@ impl Db {
         std::fs::create_dir_all(data_dir).map_err(|e| Error::io(data_dir, e))?;
         let path = data_dir.join("anybot.db");
         let version = migrate::migrate(data_dir, &path, migrations)?;
-        let write_conn = Connection::open(&path)?;
+        let mut write_conn = Connection::open(&path)?;
         migrate::set_pragmas(&write_conn)?;
+        crate::tasks::backfill(&mut write_conn)?;
         Ok(Self {
             inner: Arc::new(Inner {
                 writer: Writer::start(write_conn)?,

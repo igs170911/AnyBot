@@ -8,7 +8,7 @@
 
 mod ask;
 mod draft;
-mod extract;
+pub(crate) mod extract;
 mod glob;
 mod judge;
 mod matcher;

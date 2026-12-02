@@ -15,6 +15,11 @@ export const err: Messages["err"] = {
   not_found_provider: "Service not found",
   not_found_secret: "Secret not found",
   not_found_file: "File not found",
+  price_bad: "A price must be a number from 0 to 1,000,000",
+  workdir_outside: "That place is not inside the work folder",
+  workdir_offline:
+    "This machine is offline, so its work folder cannot be shown",
+  not_found_task: "Task not found",
   not_found_device: "Device not found",
   queued_gone: "That queued message is gone",
   name_length: "The name must be 1 to 60 characters",

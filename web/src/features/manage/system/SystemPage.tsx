@@ -1,4 +1,5 @@
 import { Diagnostics } from "./Diagnostics";
+import { FilesCard } from "./FilesCard";
 import { HttpsCard } from "./HttpsCard";
 import { LanguageCard } from "./LanguageCard";
 import { SandboxCard } from "./SandboxCard";
@@ -11,6 +12,7 @@ export function SystemPage() {
       <LanguageCard />
       <HttpsCard />
       <SandboxCard />
+      <FilesCard />
       <Diagnostics />
     </>
   );

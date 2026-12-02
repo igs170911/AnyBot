@@ -7,12 +7,14 @@ import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { CONTEXT_SLOT } from "./features/chat/ContextChip";
 import { makeChatKey } from "./features/chat/chatKey";
+import { FilesPage } from "./features/files/FilesPage";
 import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { ManageShell } from "./features/manage/ManageShell";
 import { Palette } from "./features/palette/Palette";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";
 import { SetupPage } from "./features/setup/SetupPage";
 import { Shell } from "./features/shell/Shell";
+import { TasksPage } from "./features/tasks/TasksPage";
 import { Search } from "./features/threads/Search";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { ThreadSwitcher } from "./features/threads/ThreadSwitcher";
@@ -147,6 +149,12 @@ function AppBody() {
             />
           </>
         )}
+        page={(view, bots) => {
+          if (view === "activity") return <TasksPage bots={bots} tab="tasks" />;
+          if (view === "usage") return <TasksPage bots={bots} tab="usage" />;
+          if (view === "outputs") return <FilesPage bots={bots} />;
+          return null;
+        }}
         manage={(item, sub) => <ManageShell item={item} sub={sub} />}
       />
     </>

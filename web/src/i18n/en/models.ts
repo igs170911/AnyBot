@@ -101,4 +101,12 @@ export const models: Messages["models"] = {
     checking: "Checking…",
     never: "Not checked yet",
   },
+  price: {
+    title: "Price",
+    help: "US dollars per million tokens; the usage page works out cost from it. Leave empty for none.",
+    input: "Input",
+    output: "Output",
+    save: "Save",
+    saved: "Price of {name}",
+  },
 };

@@ -53,14 +53,15 @@ impl Db {
             return Err(Error::BadAttachment);
         }
         let dir = self.files_dir();
+        let sha = crate::files::sha_hex(&data);
         self.write(move |conn| {
             std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
             let file = dir.join(&a.id);
             std::fs::write(&file, &data).map_err(|e| Error::io(&file, e))?;
             conn.execute(
-                "INSERT INTO attachments (id, name, bytes, mime, image, created_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![a.id, a.name, a.bytes, a.mime, a.image, now_ms()],
+                "INSERT INTO attachments (id, name, bytes, mime, image, created_ms, sha256)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![a.id, a.name, a.bytes, a.mime, a.image, now_ms(), sha],
             )?;
             Ok(())
         })

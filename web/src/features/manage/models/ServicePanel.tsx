@@ -4,6 +4,7 @@ import { t, useT } from "../../../i18n";
 import { ApiError, api, type Provider } from "../../../lib/api";
 import { sendsTo } from "../../../lib/destination";
 import { KeyRow } from "./KeyRow";
+import { PricePanel } from "./PricePanel";
 import { TestCard } from "./TestCard";
 import { TryAsk } from "./TryAsk";
 import { UsagePanel } from "./UsagePanel";
@@ -64,6 +65,7 @@ export function ServicePanel({
       {p.mode === "api" && <KeyRow p={p} onChanged={onChanged} />}
       <TryAsk p={p} model={picked} onModel={setModel} />
       <UsagePanel p={p} />
+      <PricePanel p={p} />
     </div>
   );
 }

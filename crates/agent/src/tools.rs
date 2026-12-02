@@ -136,6 +136,12 @@ pub trait Tool: Send + Sync {
     fn category(&self) -> Option<&str> {
         None
     }
+    /// What it does to the world, for the count of what a task did:
+    /// `read`, `write`, `run` or `send`; `None` for a tool that is none of
+    /// these.
+    fn kind(&self) -> Option<&'static str> {
+        None
+    }
     /// Run it. Dropping the future cancels it.
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput>;
 }

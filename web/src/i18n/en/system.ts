@@ -88,4 +88,15 @@ export const system: Messages["system"] = {
     expiry: "until {date}",
     date: "{y}-{m}-{d}",
   },
+  files: {
+    title: "File space",
+    used: "files/ uses {size} ({n} files)",
+    biggest: "Biggest files",
+    none: "No files yet",
+    max: "Largest file (MB)",
+    maxHelp:
+      "The biggest file a Bot may hand over; a folder counts as its zip.",
+    loadFailed: "Could not read the file usage",
+    saved: "Largest file",
+  },
 };

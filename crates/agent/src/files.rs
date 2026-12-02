@@ -1,4 +1,4 @@
-//! The file and command tools: read_file, edit_file, list_dir, search, shell, terminal.
+//! The file and command tools: read_file, edit_file, list_dir, search, send_file, shell, terminal.
 //!
 //! * The permission gate (#113) sees the raw arguments. For the file tools,
 //!   and for `search` and `list_dir`, the target is `path` (or `paths`), see
@@ -8,8 +8,10 @@
 //! * Output the model gets is cut at [`output::MAX_CHARS`]; the whole is kept
 //!   and read back with `read_result` (see [`read_stored`]).
 
+mod activity;
 mod edit;
 mod env;
+mod inbox;
 mod jobs;
 mod list;
 mod output;
@@ -18,9 +20,11 @@ mod pty;
 mod read;
 mod sandbox;
 mod search;
+mod send;
 mod shell;
 mod terminal;
 mod words;
+mod zip;
 
 #[cfg(test)]
 mod tests;
@@ -33,8 +37,10 @@ use serde_json::{Value, json};
 
 use crate::tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
+pub(crate) use activity::ActivitySearch;
+pub use inbox::save_to_inbox;
 pub(crate) use output::read_stored;
-pub use paths::{data_dir, resolve_path, work_dir};
+pub use paths::{data_dir, ensure_work_dir, is_private, resolve_path, work_dir};
 pub use sandbox::{NoSandbox, Sandbox, SandboxCall};
 
 /// Says which paths a Bot must not see in listings and searches (the gate's
@@ -93,13 +99,14 @@ impl Files {
         self
     }
 
-    /// The seven tools (`read_result` is built in).
+    /// The tools of this module (`read_result` is built in).
     pub fn tools(&self) -> Vec<Arc<dyn Tool>> {
         vec![
             self.tool("read_file", words::READ_FILE, read::schema(), read::run),
             self.tool("edit_file", words::EDIT_FILE, edit::schema(), edit::run),
             self.tool("list_dir", words::LIST_DIR, list::schema(), list::run),
             self.tool("search", words::SEARCH, search::schema(), search::run),
+            self.tool("send_file", words::SEND_FILE, send::schema(), send::run),
             self.tool("shell", words::SHELL, shell::schema(), shell::run),
             self.tool(
                 "terminal",
@@ -168,6 +175,15 @@ impl Tool for FileTool {
     }
     fn category(&self) -> Option<&str> {
         Some("files")
+    }
+    fn kind(&self) -> Option<&'static str> {
+        match self.name {
+            "read_file" | "list_dir" | "search" => Some("read"),
+            "edit_file" => Some("write"),
+            "shell" | "terminal" => Some("run"),
+            "send_file" => Some("send"),
+            _ => None,
+        }
     }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         (self.run)(self.files.clone(), args, ctx)

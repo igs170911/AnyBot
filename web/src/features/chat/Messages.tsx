@@ -22,6 +22,7 @@ import {
   speakerTags,
 } from "./chatState";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
+import { FileCards } from "./FileCards";
 import { ResumeCard, TurnCard } from "./LoopCards";
 import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
 import {
@@ -148,6 +149,7 @@ function Reply(props: {
           <Markdown text={shown.text} streaming={shown.status === "running"} />
         </div>
       ) : null}
+      <FileCards steps={shown.steps} />
       {ops && card ? (
         <TurnCard
           card={card}

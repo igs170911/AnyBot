@@ -12,7 +12,12 @@ const MAX_WAIT_S: u64 = 600;
 
 /// The tools every Bot has, before any file or command tool exists.
 pub fn builtin_tools() -> Vec<Arc<dyn Tool>> {
-    vec![Arc::new(Now), Arc::new(Wait), Arc::new(ReadResult)]
+    vec![
+        Arc::new(Now),
+        Arc::new(Wait),
+        Arc::new(ReadResult),
+        Arc::new(crate::files::ActivitySearch),
+    ]
 }
 
 /// Days since 1970-01-01 to a calendar date (proleptic Gregorian).

@@ -1,0 +1,150 @@
+.fi-list {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fi-list[data-layout="grid"] {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.fi {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.fi .ticks {
+  position: absolute;
+  right: var(--s1);
+  bottom: var(--s1);
+}
+
+.fi-open {
+  display: flex;
+  width: 100%;
+  color: inherit;
+  text-align: left;
+}
+
+.fi[data-layout="grid"] .fi-open {
+  flex-direction: column;
+}
+
+.fi[data-layout="list"] .fi-open {
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3) var(--s1) var(--s2);
+}
+
+.fi-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--raise);
+  color: var(--sub);
+}
+
+.fi[data-layout="grid"] .fi-thumb {
+  height: 110px;
+}
+
+.fi[data-layout="list"] .fi-thumb {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r1);
+  overflow: hidden;
+}
+
+.fi-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fi-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--s1) var(--s2);
+}
+
+.fi[data-layout="list"] .fi-info {
+  padding: 0;
+}
+
+.fi-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fi-info .sub {
+  font-size: var(--fs-caption);
+}
+
+.wd-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-caption);
+  color: var(--sub);
+}
+
+.wd-crumbs button {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.wd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  padding-right: var(--s1);
+}
+
+.wd-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s1) var(--s2);
+  color: inherit;
+  text-align: left;
+}
+
+.wd-row b {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wd-row .sub {
+  font-size: var(--fs-caption);
+}
+
+.wd-list li .btn {
+  align-self: center;
+  text-decoration: none;
+}

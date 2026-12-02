@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { FileLinkCard } from "../files/FileLinkCard";
+import { fileIdOf } from "../files/fileLink";
 
 const URL_RE = /(https?:\/\/[^\s<>"'）)」』，。]+)/g;
 
@@ -19,6 +21,8 @@ export function SafeLink(props: { href?: string; children?: ReactNode }) {
   const { href, children } = props;
   const safe = href && /^(https?:|mailto:|tel:|\/|#)/i.test(href);
   if (!href || !safe) return <span>{children}</span>;
+  const fileId = fileIdOf(href);
+  if (fileId) return <FileLinkCard id={fileId}>{children}</FileLinkCard>;
   const host = hostOf(href);
   return (
     <>

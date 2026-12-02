@@ -1,4 +1,11 @@
-import { MessageCircle, Search, Settings, SquarePen } from "lucide-react";
+import {
+  FolderOpen,
+  ListChecks,
+  MessageCircle,
+  Search,
+  Settings,
+  SquarePen,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
@@ -169,6 +176,14 @@ export function PhoneHome({
         <a href="#/" className="on" aria-current="page">
           <MessageCircle size={22} />
           {t("shell.phone.chat")}
+        </a>
+        <a href="#/activity">
+          <ListChecks size={22} />
+          {t("shell.views.activity")}
+        </a>
+        <a href="#/outputs">
+          <FolderOpen size={22} />
+          {t("shell.views.outputs")}
         </a>
         <a href="#/manage/bot">
           <Settings size={22} />

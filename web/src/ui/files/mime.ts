@@ -1,0 +1,67 @@
+/** The media type and kind of a file known only by its name (a work folder listing). */
+import type { FileKind } from "../../lib/activityApi";
+
+const BY_EXT: Record<string, [string, FileKind]> = {
+  png: ["image/png", "image"],
+  jpg: ["image/jpeg", "image"],
+  jpeg: ["image/jpeg", "image"],
+  gif: ["image/gif", "image"],
+  webp: ["image/webp", "image"],
+  svg: ["image/svg+xml", "image"],
+  pdf: ["application/pdf", "doc"],
+  md: ["text/markdown", "doc"],
+  markdown: ["text/markdown", "doc"],
+  txt: ["text/plain", "doc"],
+  log: ["text/plain", "doc"],
+  csv: ["text/csv", "sheet"],
+  tsv: ["text/tab-separated-values", "sheet"],
+  html: ["text/html", "code"],
+  htm: ["text/html", "code"],
+  json: ["application/json", "code"],
+  mp3: ["audio/mpeg", "media"],
+  wav: ["audio/wav", "media"],
+  ogg: ["audio/ogg", "media"],
+  m4a: ["audio/mp4", "media"],
+  mp4: ["video/mp4", "media"],
+  webm: ["video/webm", "media"],
+};
+const CODE = [
+  "rs",
+  "ts",
+  "tsx",
+  "js",
+  "jsx",
+  "py",
+  "go",
+  "java",
+  "c",
+  "h",
+  "cpp",
+  "rb",
+  "php",
+  "sh",
+  "sql",
+  "yaml",
+  "yml",
+  "toml",
+  "xml",
+  "css",
+  "scss",
+  "lua",
+  "kt",
+  "swift",
+  "ini",
+  "conf",
+  "lock",
+  "vue",
+];
+
+export function guessType(name: string): { mime: string; kind: FileKind } {
+  const ext = name.includes(".")
+    ? (name.split(".").pop() ?? "").toLowerCase()
+    : "";
+  const hit = BY_EXT[ext];
+  if (hit) return { mime: hit[0], kind: hit[1] };
+  if (CODE.includes(ext)) return { mime: "text/plain", kind: "code" };
+  return { mime: "application/octet-stream", kind: "other" };
+}

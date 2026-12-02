@@ -1,0 +1,179 @@
+//! Listing tasks: the page of all Bots' tasks, newest page by page.
+
+use rusqlite::types::Value as Sql;
+use rusqlite::{OptionalExtension, Row, params_from_iter};
+
+use super::STUCK_MS;
+use crate::Db;
+use crate::error::Result;
+use crate::settings::now_ms;
+
+/// What to leave out of the list.
+#[derive(Debug, Clone, Default)]
+pub struct TaskFilter {
+    /// Only this Bot's tasks.
+    pub bot_id: Option<i64>,
+    /// Only tasks in this status.
+    pub status: Option<String>,
+    /// Only tasks started at or after this time (milliseconds since the epoch).
+    pub from_ms: Option<i64>,
+    /// Only tasks started before this time.
+    pub to_ms: Option<i64>,
+    /// Only tasks whose message contains this text.
+    pub query: Option<String>,
+    /// The `(rank, id)` of the last row of the previous page.
+    pub after: Option<(i64, i64)>,
+}
+
+/// One task as the list shows it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskRow {
+    /// Seq of the message that started it.
+    pub id: i64,
+    /// The Bot it was asked of.
+    pub bot_id: i64,
+    /// The conversation.
+    pub thread_id: i64,
+    /// The start of the message.
+    pub text: String,
+    /// When it started.
+    pub started_ms: i64,
+    /// The newest event of it.
+    pub last_ms: i64,
+    /// When it ended, if it has.
+    pub ended_ms: Option<i64>,
+    /// `running`, `waiting`, `done`, `failed`, `stopped` or `interrupted`.
+    pub status: String,
+    /// Running with no event for a long time.
+    pub stuck: bool,
+    /// Sort rank of the status (0 waiting, 1 running, 2 the rest).
+    pub rank: i64,
+    /// Tool calls.
+    pub steps: i64,
+    /// Calls that read something.
+    pub reads: i64,
+    /// Calls that changed something.
+    pub writes: i64,
+    /// Calls that ran something.
+    pub runs: i64,
+    /// Calls that sent something out.
+    pub sends: i64,
+    /// Calls that failed.
+    pub failed: i64,
+    /// Input tokens.
+    pub input: i64,
+    /// Output tokens.
+    pub output: i64,
+    /// What it cost, if the service has a price.
+    pub cost: Option<f64>,
+    /// The model that answered last.
+    pub model: Option<String>,
+}
+
+pub(super) const SELECT: &str =
+    "SELECT t.id, t.bot_id, t.thread_id, t.text, t.started_ms, t.last_ms, t.ended_ms,
+       t.status, t.rank, t.steps, t.reads, t.writes, t.runs, t.sends, t.failed, t.input, t.output,
+       CASE WHEN p.price_in IS NULL OR p.price_out IS NULL THEN NULL
+            ELSE (t.input * p.price_in + t.output * p.price_out) / 1000000.0 END, t.model
+     FROM tasks t LEFT JOIN provider_prices p ON p.provider_id = t.provider_id";
+
+pub(super) fn from_row(r: &Row<'_>) -> rusqlite::Result<TaskRow> {
+    let status: String = r.get(7)?;
+    let last_ms: i64 = r.get(5)?;
+    Ok(TaskRow {
+        id: r.get(0)?,
+        bot_id: r.get(1)?,
+        thread_id: r.get(2)?,
+        text: r.get(3)?,
+        started_ms: r.get(4)?,
+        last_ms,
+        ended_ms: r.get(6)?,
+        stuck: status == "running" && now_ms() - last_ms > STUCK_MS,
+        status,
+        rank: r.get(8)?,
+        steps: r.get(9)?,
+        reads: r.get(10)?,
+        writes: r.get(11)?,
+        runs: r.get(12)?,
+        sends: r.get(13)?,
+        failed: r.get(14)?,
+        input: r.get(15)?,
+        output: r.get(16)?,
+        cost: r.get(17)?,
+        model: r.get(18)?,
+    })
+}
+
+impl Db {
+    /// Tasks of every Bot: the ones waiting for you first, then running,
+    /// then the rest, newest first; at most `limit` after `filter.after`.
+    pub async fn list_tasks(&self, f: TaskFilter, limit: u32) -> Result<Vec<TaskRow>> {
+        self.read(move |conn| {
+            let mut sql = format!("{SELECT} WHERE 1 = 1");
+            let mut args: Vec<Sql> = Vec::new();
+            let mut and = |clause: &str, v: Sql| {
+                args.push(v);
+                sql.push_str(&format!(
+                    " AND {}",
+                    clause.replace('?', &format!("?{}", args.len()))
+                ));
+            };
+            if let Some(b) = f.bot_id {
+                and("t.bot_id = ?", b.into());
+            }
+            if let Some(s) = f.status {
+                and("t.status = ?", s.into());
+            }
+            if let Some(n) = f.from_ms {
+                and("t.started_ms >= ?", n.into());
+            }
+            if let Some(n) = f.to_ms {
+                and("t.started_ms < ?", n.into());
+            }
+            if let Some(q) = f.query.filter(|q| !q.is_empty()) {
+                let like = format!("%{}%", q.replace('%', "\\%").replace('_', "\\_"));
+                and("t.text LIKE ? ESCAPE '\\'", like.into());
+            }
+            if let Some((rank, id)) = f.after {
+                args.push(rank.into());
+                args.push(id.into());
+                let (r, i) = (args.len() - 1, args.len());
+                sql.push_str(&format!(
+                    " AND (t.rank > ?{r} OR (t.rank = ?{r} AND t.id < ?{i}))"
+                ));
+            }
+            args.push(i64::from(limit).into());
+            sql.push_str(&format!(
+                " ORDER BY t.rank, t.id DESC LIMIT ?{}",
+                args.len()
+            ));
+            let mut stmt = conn.prepare_cached(&sql)?;
+            let rows = stmt.query_map(params_from_iter(args), from_row)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
+    /// How many tasks wait for you and how many are running.
+    pub async fn task_counts(&self) -> Result<(i64, i64)> {
+        self.read(|conn| {
+            let n = |rank: i64| -> rusqlite::Result<i64> {
+                conn.query_row("SELECT COUNT(*) FROM tasks WHERE rank = ?1", [rank], |r| {
+                    r.get(0)
+                })
+            };
+            Ok((n(0)?, n(1)?))
+        })
+        .await
+    }
+
+    /// One task.
+    pub async fn get_task(&self, id: i64) -> Result<Option<TaskRow>> {
+        self.read(move |conn| {
+            Ok(conn
+                .query_row(&format!("{SELECT} WHERE t.id = ?1"), [id], from_row)
+                .optional()?)
+        })
+        .await
+    }
+}

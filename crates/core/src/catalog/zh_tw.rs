@@ -15,6 +15,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_provider", "找不到這個服務"),
     ("err.not_found_secret", "找不到這筆秘密"),
     ("err.not_found_file", "找不到這個檔案"),
+    ("err.price_bad", "價格要是 0 到 1,000,000 的數字"),
+    ("err.workdir_outside", "這個位置不在工作資料夾裡"),
+    ("err.workdir_offline", "這台機器離線，看不到它的工作資料夾"),
+    ("err.not_found_task", "找不到這個任務"),
     ("err.not_found_device", "找不到這個裝置"),
     ("err.queued_gone", "這則排隊的訊息已經不在了"),
     ("err.name_length", "名稱要 1 到 60 個字"),
@@ -200,6 +204,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.files.env_strip.help",
         "名稱含有這些字（逗號分開）的環境變數，跑指令前會先拿掉。",
+    ),
+    ("settings.files.max_mb.label", "單一檔案上限（MB）"),
+    (
+        "settings.files.max_mb.help",
+        "Bot 用 send_file 交給你的檔案最大多少；資料夾壓成 zip 後算。",
     ),
     ("settings.appearance.language.label", "介面語言"),
     (

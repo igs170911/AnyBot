@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import type { StepDetail, StepLine } from "../../lib/chatTypes";
+import type { DiffDetail, StepLine } from "../../lib/chatTypes";
 import "./stepResult.css";
 
 /** The lines of a unified diff, without its two file header lines. */
@@ -19,7 +19,7 @@ export function diffLines(
     });
 }
 
-function Diff({ d }: { d: StepDetail }) {
+function Diff({ d }: { d: DiffDetail }) {
   return (
     <div className="step-diff">
       <div className="step-diff-head">

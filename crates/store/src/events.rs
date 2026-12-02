@@ -94,11 +94,12 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
             return Ok((u64::try_from(seq).unwrap_or(0), false));
         }
     }
+    let now = now_ms();
     tx.execute(
         "INSERT INTO events (at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v, client_id)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
-            now_ms(),
+            now,
             e.bot_id,
             e.thread_id,
             e.turn_id,
@@ -112,6 +113,7 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
     )?;
     let seq = u64::try_from(tx.last_insert_rowid()).unwrap_or(0);
     index_text(tx, seq, e)?;
+    crate::tasks::apply(tx, seq, now, e)?;
     Ok((seq, true))
 }
 

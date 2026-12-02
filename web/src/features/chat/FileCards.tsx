@@ -1,0 +1,130 @@
+import { useEffect, useState } from "react";
+import { useT } from "../../i18n";
+import { activityApi, fileUrl } from "../../lib/activityApi";
+import { humanBytes } from "../../lib/activityState";
+import type { StepLine } from "../../lib/chatTypes";
+import { onServerEvent } from "../../lib/eventStream";
+import { FilePreview } from "../../ui/files/FilePreview";
+import { KindIcon } from "../../ui/files/fileBits";
+import { TickButton } from "../../ui/files/ViewsPopover";
+import "../../ui/files/files.css";
+import "./fileCards.css";
+
+type Sent = {
+  id: string;
+  name: string;
+  bytes: number;
+  mime: string;
+  kind: string;
+  sha256: string;
+};
+
+/** The files a turn handed over with send_file. */
+export function sentFiles(steps: StepLine[] | undefined): Sent[] {
+  const out: Sent[] = [];
+  for (const s of steps ?? []) {
+    if (
+      s.name === "send_file" &&
+      s.state === "done" &&
+      s.detail?.kind === "file"
+    ) {
+      out.push(s.detail.file);
+    }
+  }
+  return out;
+}
+
+/** Whether a device has opened the file; follows `file.viewed` events. */
+function useViewed(id: string): boolean {
+  const [viewed, setViewed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const ask = () =>
+      activityApi
+        .file(id)
+        .then((r) => live && setViewed(r.file.viewed))
+        .catch(() => undefined);
+    void ask();
+    const off = onServerEvent((e) => {
+      const b = e.body as { file_id?: string } | null;
+      if (e.kind === "file.viewed" && b?.file_id === id) void ask();
+    });
+    return () => {
+      live = false;
+      off();
+    };
+  }, [id]);
+  return viewed;
+}
+
+function Card({ f }: { f: Sent }) {
+  const t = useT();
+  const viewed = useViewed(f.id);
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="fc" data-kind={f.kind}>
+      <button
+        type="button"
+        className="fc-open"
+        aria-label={f.name}
+        onClick={() => setOpen(true)}
+      >
+        {f.kind === "image" && f.mime !== "image/svg+xml" ? (
+          <img
+            className="fc-thumb"
+            src={fileUrl(f.id, "thumb")}
+            alt=""
+            loading="lazy"
+          />
+        ) : (
+          <span className="fc-icon">
+            <KindIcon kind={f.kind} size={22} />
+          </span>
+        )}
+        <span className="fc-info">
+          <b>{f.name}</b>
+          <span className="sub">
+            {t(`outputs.kind.${f.kind}` as "outputs.kind.doc")} ·{" "}
+            {humanBytes(f.bytes)}
+          </span>
+        </span>
+      </button>
+      <a
+        className="btn sm fc-dl"
+        href={fileUrl(f.id, "download")}
+        download={f.name}
+        aria-label={`${t("outputs.download")} ${f.name}`}
+      >
+        {t("outputs.download")}
+      </a>
+      <TickButton id={f.id} viewed={viewed} />
+      {open ? (
+        <FilePreview
+          file={{
+            name: f.name,
+            mime: f.mime,
+            kind: f.kind,
+            bytes: f.bytes,
+            sha12: f.sha256.slice(0, 12),
+            viewUrl: fileUrl(f.id, "view"),
+            downloadUrl: fileUrl(f.id, "download"),
+          }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Cards for the files a reply handed over: name, size, a picture's thumbnail, ✓ / ✓✓. */
+export function FileCards({ steps }: { steps: StepLine[] | undefined }) {
+  const files = sentFiles(steps);
+  if (files.length === 0) return null;
+  return (
+    <div className="fcs">
+      {files.map((f) => (
+        <Card key={f.id} f={f} />
+      ))}
+    </div>
+  );
+}

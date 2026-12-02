@@ -98,4 +98,12 @@ export const models = {
     checking: "查詢中…",
     never: "還沒查過",
   },
+  price: {
+    title: "價格",
+    help: "每一百萬個 token 多少美元；用量頁照這個算費用。留白就是沒設。",
+    input: "輸入",
+    output: "輸出",
+    save: "儲存",
+    saved: "{name} 的價格",
+  },
 };
