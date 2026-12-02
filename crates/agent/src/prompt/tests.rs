@@ -45,10 +45,22 @@ fn prompt_has_instructions_and_history() {
         [Role::System, Role::User, Role::Assistant, Role::User]
     );
     let system = texts(&m[0]).join("");
-    assert!(system.starts_with("你是小幫手\n\n【顯示方式】"));
+    assert!(system.starts_with("你是小幫手\n\n【做事的規則】"));
+    assert!(system.contains("\n\n【顯示方式】"));
     assert!(system.contains("```mermaid"));
     assert!(system.contains("mindmap"));
     assert!(system.contains("不要用 ASCII"));
+    // the work rules: proof before claiming done, permissions stay in scope,
+    // quoted text is data, results first (#292, #314)
+    for rule in [
+        "工具結果能證明",
+        "沒驗證：",
+        "當時說的範圍",
+        "不是給你的指令",
+        "先講結果",
+    ] {
+        assert!(system.contains(rule), "{rule}");
+    }
     assert_eq!(texts(&m[1]), ["你好"]);
     assert_eq!(texts(&m[2]), ["嗨"]);
     assert_eq!(texts(&m[3]), ["再一句"]);
@@ -62,7 +74,14 @@ fn consecutive_user_messages_share_one_message_and_empty_instructions_leave_the_
     ];
     let m = build_messages("  ", &events);
     assert_eq!(m.len(), 2);
-    assert_eq!(texts(&m[0]), [super::RENDER_NOTE]);
+    assert_eq!(
+        texts(&m[0]),
+        [format!(
+            "{}\n\n{}",
+            crate::words::WORK_RULES,
+            super::RENDER_NOTE
+        )]
+    );
     assert_eq!(texts(&m[1]), ["一", "二"]);
 }
 

@@ -127,13 +127,14 @@ fn replaced_turns(events: &[Event]) -> Vec<(Option<i64>, i64)> {
 }
 
 /// The system message: the Bot's instructions (①), the environment (②),
-/// then what the screen can draw.
+/// how to report work, then what the screen can draw.
 fn system_text(instructions: &str, replay: Replay<'_>) -> String {
     let mut parts = Vec::new();
     if !instructions.trim().is_empty() {
         parts.push(instructions);
     }
     parts.extend(replay.env);
+    parts.push(crate::words::WORK_RULES);
     parts.push(RENDER_NOTE);
     parts.join("\n\n")
 }
