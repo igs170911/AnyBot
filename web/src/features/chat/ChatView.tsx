@@ -263,7 +263,6 @@ export function ChatView({
             group={isGroup ? { chat: bot, members } : undefined}
             quote={quote}
             running={state.running || state.queued}
-            disabled={!chat.ready}
             text={draft.text}
             setText={draft.set}
             clearDraft={draft.clear}

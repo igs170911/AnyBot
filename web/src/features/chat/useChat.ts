@@ -33,9 +33,11 @@ export function useChat(botId: number, threadId?: number) {
   const [error, setError] = useState("");
   const current = useRef<number | null>(null);
   const loadingOlder = useRef(false);
+  const early = useRef<PendingMessage[]>([]);
 
   useEffect(() => {
     setThread(null);
+    early.current = [];
     setState(emptyChat);
     setError("");
     current.current = null;
@@ -111,11 +113,23 @@ export function useChat(botId: number, threadId?: number) {
     mode: "queue" | "now",
     files: AttachmentInfo[] = [],
   ) => {
-    if (!thread) return Promise.resolve();
     const m = { clientId: freshId(), text, mode, failed: false, files };
     setState((s) => addPending(s, m));
+    // Sent while the thread is still loading: it goes out as soon as it is ready.
+    if (!thread) {
+      early.current.push(m);
+      return Promise.resolve();
+    }
     return post(thread.id, m);
   };
+  useEffect(() => {
+    if (!thread) return;
+    const waiting = early.current.splice(0);
+    for (const m of waiting) {
+      setState((s) => addPending(s, m));
+      void post(thread.id, m);
+    }
+  });
   const retry = (clientId: string) => {
     const m = state.pending.find((p) => p.clientId === clientId);
     return thread && m ? post(thread.id, m) : Promise.resolve();

@@ -14,11 +14,10 @@ type Mode = "queue" | "now";
 export function SendButtons(props: {
   running: boolean;
   has: boolean;
-  disabled: boolean;
   onSend: (mode: Mode) => void;
   onStop: () => void;
 }) {
-  const { running, has, disabled, onSend, onStop } = props;
+  const { running, has, onSend, onStop } = props;
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -106,7 +105,7 @@ export function SendButtons(props: {
           type="button"
           className={`round${has ? " dark" : ""}`}
           aria-label="送出"
-          disabled={!has || disabled}
+          disabled={!has}
           onClick={() => onSend("queue")}
         >
           <ArrowUp size={18} />

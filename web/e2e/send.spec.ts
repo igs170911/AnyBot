@@ -144,3 +144,35 @@ test("long_press_send_interjects", async ({ browser }) => {
     await svc.stop();
   }
 });
+
+test("enter_before_the_thread_is_ready_still_sends", async ({
+  page,
+  context,
+}) => {
+  const svc = await fakeService();
+  try {
+    await login(context);
+    const bot = await makeBot(context, "早送", [svc]);
+    // hold the history back so the chat is still loading when Enter is pressed
+    let release = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    await page.route(/\/api\/threads\/\d+\/messages(\?.*)?$/, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      await held;
+      return route.continue();
+    });
+    await page.goto(`/#/chat/${bot}`);
+    const box = page.getByLabel("訊息");
+    await box.fill("太快了");
+    await box.press("Enter");
+    await expect(page.locator(".bubble")).toHaveText("太快了");
+    release();
+    await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
+    await expect(page.locator(".bubble")).toHaveCount(1);
+    expect(svc.asked.length).toBe(1);
+  } finally {
+    await svc.stop();
+  }
+});
