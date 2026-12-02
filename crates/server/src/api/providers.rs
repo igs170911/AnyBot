@@ -1,6 +1,7 @@
 //! `/api/providers`: the model services, and testing a connection.
 
 mod agent;
+mod installed;
 #[cfg(test)]
 mod tests;
 mod usage;
@@ -236,6 +237,9 @@ pub fn not_found() -> ApiError {
 
 /// Only prefill name, address and protocol; the user can change all of it.
 async fn templates() -> Json<Value> {
+    let programs: Vec<&str> = anybot_core::AGENTS.iter().map(|a| a.program).collect();
+    let installed =
+        installed::flags(&programs, |n| async move { installed::on_path(&n).await }).await;
     let t = |name: &str, base_url: &str, protocol: &str| json!({ "name": name, "base_url": base_url, "protocol": protocol });
     Json(json!({ "templates": [
         t("OpenAI", "https://api.openai.com/v1", "openai"),
@@ -245,9 +249,9 @@ async fn templates() -> Json<Value> {
         t("OpenRouter", "https://openrouter.ai/api/v1", "openai"),
         t("Ollama", "http://<host>:11434/v1", "openai"),
         t("自訂", "", "openai"),
-    ], "agents": anybot_core::AGENTS.iter().map(|a| json!({
+    ], "agents": anybot_core::AGENTS.iter().zip(installed).map(|(a, installed)| json!({
         "kind": a.id, "name": a.name, "command": a.command,
-        "login": a.login, "downloads": a.downloads,
+        "login": a.login, "downloads": a.downloads, "installed": installed,
     })).collect::<Vec<_>>() }))
 }
 

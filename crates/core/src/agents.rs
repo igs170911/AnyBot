@@ -9,6 +9,8 @@ pub struct AgentKind {
     pub name: &'static str,
     /// The command line that starts it, used when the user did not change it.
     pub command: &'static str,
+    /// The agent's own program (not the adapter in `command`), looked up on the host to tell whether it is installed.
+    pub program: &'static str,
     /// What to run on the host to sign in.
     pub login: &'static str,
     /// The first start downloads an adapter.
@@ -24,6 +26,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "claude",
         name: "Claude Code",
         command: "npx -y @agentclientprotocol/claude-agent-acp@0.113.0",
+        program: "claude",
         login: "claude auth login",
         downloads: true,
         usage_command: Some("/usage"),
@@ -32,6 +35,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "codex",
         name: "Codex",
         command: "npx -y @agentclientprotocol/codex-acp@2.12.1",
+        program: "codex",
         login: "codex login",
         downloads: true,
         usage_command: Some("/status"),
@@ -40,6 +44,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "gemini",
         name: "Gemini CLI",
         command: "gemini --acp",
+        program: "gemini",
         login: "gemini",
         downloads: false,
         usage_command: None,
@@ -48,6 +53,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "cursor",
         name: "Cursor",
         command: "cursor-agent acp",
+        program: "cursor-agent",
         login: "cursor-agent login",
         downloads: false,
         usage_command: None,
@@ -56,6 +62,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "opencode",
         name: "OpenCode",
         command: "opencode acp",
+        program: "opencode",
         login: "opencode auth login",
         downloads: false,
         usage_command: None,
@@ -64,6 +71,7 @@ pub const AGENTS: &[AgentKind] = &[
         id: "grok",
         name: "Grok Build",
         command: "grok agent stdio",
+        program: "grok",
         login: "grok login",
         downloads: false,
         usage_command: None,

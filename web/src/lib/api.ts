@@ -194,6 +194,8 @@ export type AgentTemplate = {
   login: string;
   /** The first start downloads an adapter. */
   downloads: boolean;
+  /** The agent's own program is on the host. */
+  installed: boolean;
 };
 export type AgentInput = {
   mode: "agent";
