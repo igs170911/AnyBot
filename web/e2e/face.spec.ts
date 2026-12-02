@@ -99,6 +99,8 @@ test("face_editor_wear_three_slots_recolour_save_and_reload", async ({
 test("face_editor_phone_fits_and_share_code_moves_a_face", async ({
   page,
   context,
+  browser,
+  baseURL,
 }) => {
   test.setTimeout(90_000);
   await login(context);
@@ -176,6 +178,18 @@ test("face_editor_phone_fits_and_share_code_moves_a_face", async ({
   await expect(editor(page)).toBeHidden();
   const third = (await bots(page)).find((b) => b.name === "再一隻");
   expect(third?.face).toEqual(want);
+
+  // the style lives on the server: a brand-new browser (no localStorage) sees it
+  const other = await browser.newContext({ baseURL });
+  await login(other);
+  const page2 = await other.newPage();
+  await newBot(page2, "別台裝置");
+  await page2.getByRole("button", { name: "捏臉" }).click();
+  await editor(page2).getByRole("button", { name: "分享與我的風格" }).click();
+  await expect(
+    page2.getByRole("button", { name: "套用 我的風格 1" }),
+  ).toBeVisible();
+  await other.close();
 });
 
 test("face_gallery_and_small_sizes", async ({ page, context }) => {

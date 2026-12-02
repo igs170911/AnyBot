@@ -4,6 +4,7 @@ import { BotFace } from "../../../../avatar/BotFace";
 import { decodeFace, encodeFace, type FaceData } from "../../../../avatar/face";
 import { copyText } from "../../../../lib/clipboard";
 import { Button } from "../../../../ui/Button";
+import { saving } from "../../../../ui/toastStore";
 import { usePlacement } from "../../../../ui/usePlacement";
 import { loadPresets, type Preset, removePreset } from "./presets";
 
@@ -25,7 +26,17 @@ export function SharePopover({
   });
   const [paste, setPaste] = useState("");
   const [note, setNote] = useState("");
-  const [presets, setPresets] = useState<Preset[]>(loadPresets);
+  const [presets, setPresets] = useState<Preset[]>([]);
+  useEffect(() => {
+    let live = true;
+    loadPresets().then(
+      (l) => live && setPresets(l),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
   const code = encodeFace(face);
   useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -105,7 +116,10 @@ export function SharePopover({
                 type="button"
                 className="fe-eye"
                 aria-label={`刪除 ${p.name}`}
-                onClick={() => setPresets(removePreset(p.id))}
+                onClick={async () => {
+                  const l = await saving(() => removePreset(p.id));
+                  if (l) setPresets(l);
+                }}
               >
                 <Trash2 size={14} />
               </button>

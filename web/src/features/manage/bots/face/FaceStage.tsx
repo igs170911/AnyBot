@@ -5,6 +5,7 @@ import {
   wornCount,
 } from "../../../../avatar/face";
 import { PATTERN_LABEL } from "../../../../avatar/patterns";
+import { t } from "../../../../i18n";
 import { SHAPE_LABEL, STATE_NAME } from "./Panels";
 
 const STATE_LIST: ExprState[] = [
@@ -80,7 +81,7 @@ export function FaceStage({
         </span>
         <span className="fe-mini rail">
           <BotFace face={face} scale={1.5} state={state} />
-          <small>左欄大小預覽</small>
+          <small>{t("facePresets.railPreview")}</small>
         </span>
       </div>
     </div>

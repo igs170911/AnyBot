@@ -238,8 +238,14 @@
 }
 
 .fe-mini.rail {
-  gap: var(--s1);
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto;
+  align-items: center;
+  justify-content: start;
+  column-gap: var(--s1);
   padding: 0 var(--s2);
+  line-height: normal;
   background: var(--card);
   box-shadow: 0 0 0 1px var(--line);
 }
@@ -252,7 +258,7 @@
   white-space: nowrap;
   color: var(--sub);
   font-size: var(--fs-caption);
-  line-height: 1;
+  line-height: 1.2;
 }
 
 /* right side */
