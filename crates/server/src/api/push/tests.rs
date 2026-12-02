@@ -270,6 +270,39 @@ async fn an_approval_card_notifies_the_devices_that_want_it() {
     assert_eq!(fake.count(), 1);
 }
 
+#[tokio::test]
+async fn a_question_card_notifies_as_a_question() {
+    let (mut c, state, _) = login("push-ask").await;
+    let fake = FakePush::start().await;
+    put(
+        &mut c,
+        "/api/push/subscription",
+        subscribe_json(&format!("{}/a", fake.base)),
+    )
+    .await;
+    // only questions: a pause card that is not a question says nothing
+    let kinds = json!({"done": false, "ask": true, "approve": false});
+    put(&mut c, "/api/push/kinds", kinds).await;
+    tokio::spawn(crate::push::run(state.clone()));
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    for body in [
+        json!({"kind": "limit", "steps": 8}),
+        json!({"kind": "ask", "question": "部署到哪裡？"}),
+    ] {
+        let mut e = NewEvent::new("loop.paused", "bot", body.to_string());
+        (e.bot_id, e.thread_id, e.turn_id) = (Some(1), Some(2), Some(1));
+        state.db().append(e).await.unwrap();
+    }
+    for _ in 0..50 {
+        if fake.count() > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert_eq!(fake.count(), 1);
+}
+
 #[test]
 fn first_line_drops_markdown_marks() {
     use crate::push::first_line_for_tests as f;

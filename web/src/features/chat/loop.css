@@ -89,6 +89,13 @@
   font-size: var(--fs-caption);
 }
 
+.loop-body .ask-question {
+  display: block;
+  margin-top: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .loop-body .loop-why {
   color: var(--ink);
 }

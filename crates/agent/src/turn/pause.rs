@@ -123,7 +123,9 @@ impl Turn<'_> {
                 let m = a.methods.get(i).map_or("", String::as_str);
                 (hint_for(Some((i, m)), None), "method")
             }
-            Waited::Answer(Decision::Teach(t)) => (hint_for(None, Some(&t)), "teach"),
+            Waited::Answer(Decision::Teach(t) | Decision::Answer(t)) => {
+                (hint_for(None, Some(&t)), "teach")
+            }
             Waited::Answer(Decision::Continue) => (hint_for(None, None), "continue"),
             Waited::Stopped => return Ok(Phase::End(End::Stopped)),
             Waited::TimedOut => return Ok(Phase::End(End::TimedOut)),

@@ -31,15 +31,15 @@ async fn resume(
 
 #[derive(Deserialize)]
 struct DecideBody {
-    /// `continue`, `stop`, `method` or `teach`.
+    /// `continue`, `stop`, `method`, `teach` or `answer`.
     decision: String,
     /// Which method, for `method` (from 0).
     index: Option<usize>,
-    /// What to teach, for `teach`.
+    /// What to teach, for `teach`; the reply, for `answer`.
     text: Option<String>,
 }
 
-/// The answer to the step-limit card or the stuck card.
+/// The answer to the step-limit card, the stuck card or the Bot's question.
 async fn decide(
     State(state): State<AppState>,
     Path(id): Path<i64>,
@@ -55,6 +55,13 @@ async fn decide(
                 return Err(ApiError::bad("teach_needed"));
             }
             Decision::Teach(text)
+        }
+        "answer" => {
+            let text = body.text.unwrap_or_default();
+            if text.trim().is_empty() {
+                return Err(ApiError::bad("answer_needed"));
+            }
+            Decision::Answer(text.trim().to_owned())
         }
         _ => return Err(ApiError::bad("bad_choice")),
     };

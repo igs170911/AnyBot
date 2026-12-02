@@ -74,6 +74,17 @@ pub enum Card {
     /// The permission gate asks whether a call may run: the body of the
     /// `gate.asked` event (what, where, why, the drafted rules).
     Approve(Value),
+    /// The Bot asks the user a question (`ask_user`, FR-chat-16).
+    Ask {
+        /// The call that asks.
+        id: String,
+        /// The question.
+        question: String,
+        /// Choices to click; the user may also type.
+        choices: Vec<String>,
+        /// When it stops waiting.
+        deadline_ms: i64,
+    },
 }
 
 /// A tool of an interrupted turn, for the 繼續 card.
@@ -160,6 +171,18 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
     true
 }
 
+/// A list of strings of `v`.
+fn list(v: &Value, key: &str) -> Vec<String> {
+    v.get(key)
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|m| m.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn card_of(b: &Value) -> Option<Card> {
     let n = |k: &str| b.get(k).and_then(Value::as_u64).unwrap_or(0);
     match b.get("kind").and_then(Value::as_str)? {
@@ -172,16 +195,14 @@ fn card_of(b: &Value) -> Option<Card> {
             summary: text(b, "summary"),
             tried: text(b, "tried"),
             why: text(b, "why"),
-            methods: b
-                .get("methods")
-                .and_then(Value::as_array)
-                .map(|a| {
-                    a.iter()
-                        .filter_map(|m| m.as_str().map(str::to_owned))
-                        .collect()
-                })
-                .unwrap_or_default(),
+            methods: list(b, "methods"),
             need: text(b, "need"),
+        }),
+        "ask" => Some(Card::Ask {
+            id: text(b, "id"),
+            question: text(b, "question"),
+            choices: list(b, "choices"),
+            deadline_ms: b.get("deadline_ms").and_then(Value::as_i64).unwrap_or(0),
         }),
         _ => None,
     }

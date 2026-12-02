@@ -81,6 +81,8 @@ describe("soundCue", () => {
   it("sounds for a finished task and an approval card, not for streamed text", () => {
     expect(soundCue("turn.ended", { reason: "done" })).toBe("done");
     expect(soundCue("gate.asked", { shown: "ls" })).toBe("approve");
+    expect(soundCue("loop.paused", { kind: "ask" })).toBe("approve");
+    expect(soundCue("loop.paused", { kind: "limit" })).toBeNull();
     expect(soundCue("turn.ended", { reason: "stopped" })).toBeNull();
     expect(soundCue("turn.ended", null)).toBeNull();
     for (const k of ["text.delta", "text.done", "tool.call", "turn.started"])

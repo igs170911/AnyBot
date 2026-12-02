@@ -107,6 +107,14 @@ export type LoopCard =
       why: string;
       methods: string[];
       need: string;
+    }
+  /** The Bot asks the user a question (`ask_user`). */
+  | {
+      kind: "ask";
+      id: string;
+      question: string;
+      choices: string[];
+      deadline_ms: number;
     };
 /** A tool of an interrupted turn that did not finish. */
 export type ResumeTool = { name: string; state: "maybe" | "not_run" | "done" };

@@ -9,6 +9,7 @@ import {
   stateLabel,
   stateStatus,
   stepsLabel,
+  waitingCard,
   waitingForYou,
 } from "./steps";
 
@@ -81,6 +82,16 @@ describe("steps", () => {
     expect(waitingForYou([bot({ card })])).toBe(true);
     expect(waitingForYou([bot({ card: null })])).toBe(false);
     expect(waitingForYou([bot({ status: "done", card })])).toBe(false);
+    expect(waitingCard([bot({ card })])).toBe("decide");
+    const ask = {
+      kind: "ask" as const,
+      id: "q1",
+      question: "部署到哪裡？",
+      choices: [],
+      deadline_ms: 1,
+    };
+    expect(waitingCard([bot({ card: ask })])).toBe("ask");
+    expect(waitingCard([bot({ card: null })])).toBeNull();
   });
 
   it("words the cards", () => {

@@ -35,7 +35,7 @@ flowchart TD
 |---|---|---|
 | `core` | 型別、設定清單、權限模式、沙盒規則、顯示用文字目錄（`catalog/`）。不做 IO，不依賴別人 | `crates/core/src/lib.rs`、`settings.rs` |
 | `store` | 唯一碰 SQL 的地方：事件表、設定、帳號、Bot、討論串、金鑰、權限規則。`migrations/` 一版一檔只往前；`db/` 開檔、遷移、唯一寫入者 | `crates/store/src/lib.rs`、`events.rs`、`db/writer.rs` |
-| `tools` | 工具之間的介面：`Tool`、`Gate`、`ToolContext`、`Toolbox`、`Permit`、`Sandbox`／`Hide`／`Closed` | `crates/tools/src/lib.rs` |
+| `tools` | 工具之間的介面：`Tool`、`Gate`、`ToolContext`、`Toolbox`、`Permit`、`Sandbox`／`Hide`／`Closed`；每個 Bot 都有的內建工具：`now`、`wait`、`work_notes`（工作筆記）、`ask_user`（問題卡，回答經 `Toolbox::questions` 交回，`/api/threads/{id}/decide` 的 `answer`） | `crates/tools/src/lib.rs` |
 | `sandbox` | 指令沙盒：Linux 用 Landlock，macOS 用 sandbox-exec；`anybot` 自己當 launcher | `crates/sandbox/src/lib.rs`、`launch.rs` |
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
@@ -77,7 +77,7 @@ flowchart TD
 
 - 表在 `crates/store/migrations/0001_events.sql`：`seq`（自動遞增，全域順序）、`at_ms`、`bot_id`、`thread_id`、`turn_id`、`step`、`kind`、`actor`、`body`（JSON 文字）、`v`（格式版本）、`client_id`（唯一，重複寫入只存一筆）。
 - 寫入：`store` 只有一條寫入執行緒（`db/writer.rs`），所有寫入排隊；讀取用另一組唯讀連線。每次寫入後用 broadcast 通知有新的 `seq`。
-- 常見的 `kind`：`chat.user`、`interject.queued`、`job.started`／`job.ended`（背景指令）、`loop.hint`（只給模型看的提醒）、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
+- 常見的 `kind`：`chat.user`、`interject.queued`、`job.started`／`job.ended`（背景指令）、`loop.hint`（只給模型看的提醒）、`work.notes`（Bot 的工作筆記，摘要後原文補回）、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
 - **討論串是事件的投影**：`agent/src/projection.rs` 把事件由舊到新折成畫面上的項目（`text.delta` 累加，到 `text.done` 取代；一則 Bot 回答怎麼被事件改變在 `projection/bot.rs`，工具步驟和卡片在 `projection/steps.rs`）。聊天畫面一頁一頁讀在 `agent/pages.rs`；伺服器中途停掉留下沒結束的一輪，由 `agent/recover.rs` 收尾。沒有另外存「訊息表」。
 - **串流不會漏、不會重**：`events.rs` 的 `pump` 永遠先從資料庫讀 `seq` 之後的事件，再等 broadcast 提醒；訂閱在讀取之前，中間寫入的事件不會被漏掉；落後的接收者也不會跳過或重複。斷線重連用 `Last-Event-ID`（或 `?since=`）從上次的 `seq` 接著送。
 - 網頁開新頁面時先問 `/api/events/tail` 取得現在的最新 `seq`，載入歷史後再從那裡接串流（`eventStream.ts` 的 `started`）。
@@ -101,8 +101,8 @@ flowchart TD
 | 檔案 | 行數（含註解） | 程式行（不含空行、註解） | 管什麼 |
 |---|---|---|---|
 | `turn/machine.rs` | 225 | 173 | 狀態機本身 |
-| `turn.rs` | 207 | 152 | 一輪的狀態 |
-| **核心合計** | **432** | **325** | ≤ 500 ✓ |
+| `turn.rs` | 210 | 155 | 一輪的狀態 |
+| **核心合計** | **435** | **328** | ≤ 500 ✓ |
 | `turn/start.rs` | 132 | 117 | 開始一輪（含單元測試） |
 | `turn/record.rs` | 161 | 144 | 寫這一輪的事件、記一步 |
 | `turn/rebuild.rs` | 61 | 50 | 從事件表重組訊息 |
@@ -110,7 +110,7 @@ flowchart TD
 | `turn/args.rs` | 78 | 64 | 讀參數（含好幾段 JSON 黏在一起） |
 | `turn/call.rs` | 377 | 331 | 呼叫模型、後備模型 |
 | `turn/exec.rs` | 246 | 208 | 一個呼叫：過閘、執行、插話 |
-| `turn/pause.rs` | 174 | 143 | 步數上限卡、卡住卡 |
+| `turn/pause.rs` | 176 | 145 | 步數上限卡、卡住卡 |
 | `turn/context.rs` | 249 | 210 | 太長時的摘要、收合 |
 | `turn/host.rs` | 208 | 175 | 外接 Agent 的一輪 |
 

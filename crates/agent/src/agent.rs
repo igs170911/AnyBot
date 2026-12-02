@@ -32,7 +32,7 @@ pub(crate) struct Active {
     pub(crate) in_loop: std::sync::atomic::AtomicBool,
 }
 
-/// The user's answer to a pause card (the step limit or being stuck).
+/// The user's answer to a card: the step limit, being stuck, or the Bot's question.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
     /// Go on (after the limit: another round of steps).
@@ -43,6 +43,8 @@ pub enum Decision {
     Method(usize),
     /// Go on as the user says.
     Teach(String),
+    /// The user's answer to the Bot's question card (`ask_user`).
+    Answer(String),
 }
 
 pub(crate) struct Inner {
@@ -170,9 +172,12 @@ impl Agent {
         }
     }
 
-    /// Answer the pause card the thread's turn is waiting at. `false` if it
-    /// is not waiting at one.
+    /// Answer the card the thread's turn is waiting at. `false` if it is
+    /// not waiting at one.
     pub fn decide(&self, thread_id: i64, decision: Decision) -> bool {
+        if let Decision::Answer(text) = decision {
+            return self.inner.tools.questions().answer(thread_id, text);
+        }
         let Some(active) = self.active(thread_id) else {
             return false;
         };
