@@ -20,6 +20,7 @@
 - 紀錄和設計寫在票或子任務的描述。**使用者會在票的留言裡回報問題**：每次開始、每次交驗收前都要讀留言（JSON-RPC `Comments.getComments {module:"ticket", entityId}`，回覆在 `{…, parent: 留言id}`）。修完用 `Comments.addComment {values:{text, father: 留言id}, module:"ticket", entityId}` 回在那則留言底下：原因、修法、驗證、怎麼試。（Leantime MCP 的 add_comment／get_comments 會壞，JSON-RPC 的可以用。）
 - wiki 6，「📘 產品規格（新版）」是第 23 頁底下的子頁。常用頁：77 功能清單、78 聊天、88 對話串、79 Provider、92 Bot 設定、93 設定、97 里程碑、98 畫面總覽。設計圖在 `http://10.0.0.25:8090/userfiles/anybot/`。
 - 狀態：3 新增、4 進行中、2 等待批准、1 受阻、0 完成。**動手就改狀態**，讓使用者在看板上看得到每一步。
+- **使用者把票設成 1（受阻）＝退回**，原因寫在留言。開始修就設 4；修完、測過就設 2，並回在那則留言底下。不准讓修好的票停在 1 或 4。每次回報使用者之前，先列一次 M1 所有票和子任務的狀態，對不上的當場改。
 - 編輯 wiki 的暫存檔放 `target/leantime/`。
 
 ## 三、監督者做一張票的流程
