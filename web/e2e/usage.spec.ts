@@ -42,6 +42,8 @@ async function say(context: BrowserContext, bot: string) {
     .click();
   const box = chat.getByLabel("訊息");
   await box.fill("嗨");
+  // the box only sends once the thread has loaded
+  await expect(chat.getByRole("button", { name: "送出" })).toBeEnabled();
   await box.press("Enter");
   await expect(chat.locator(".reply .text")).not.toHaveText("");
   await chat.close();
