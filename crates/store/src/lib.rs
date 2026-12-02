@@ -7,6 +7,7 @@ mod db;
 mod error;
 mod events;
 mod face_presets;
+mod files;
 mod gate;
 mod groups;
 mod https;
@@ -15,6 +16,7 @@ mod providers;
 mod push;
 mod secrets;
 mod settings;
+mod tasks;
 mod threads;
 
 #[cfg(test)]
@@ -27,6 +29,9 @@ pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
 pub use face_presets::FacePreset;
+pub use files::{
+    FileFilter, FileRow, FileUsage, KINDS as FILE_KINDS, NewFile, detect as detect_file_kind,
+};
 pub use gate::{GateRule, NewGateRule, TEMPLATE as GATE_TEMPLATE};
 pub use groups::Group;
 pub use https::{CertRole, CertRow};
@@ -38,6 +43,7 @@ pub use secrets::{
     SecretInfo, SecretPatch, Use, Vault,
 };
 pub use settings::{Source, Target, ViewCtx};
+pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
 pub use threads::{BotActivity, ForkLink, SearchHit, Thread, ThreadRow, TitleHit};
 
 /// Name of the storage layer, used to prove the crate links.
