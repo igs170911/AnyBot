@@ -10,6 +10,7 @@ pub fn no_such_tool(name: &str) -> String {
 pub fn denied(why: &str) -> String {
     format!("被拒絕：{why}")
 }
+pub const CANCELLED_AFTER_DENY: &str = "因為前面的呼叫被拒絕，這個呼叫取消了，沒有執行。";
 
 pub const TITLE_ASK: &str =
     "請用不超過 20 個字，替下面這段對話取一個標題。只回標題本身，不要引號、句號或說明。";

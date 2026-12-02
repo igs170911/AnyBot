@@ -1,6 +1,7 @@
 //! One turn: the Bot's loop of steps, each a call to its models and the
 //! tools they ask for, written into the event log.
 
+mod batch;
 mod call;
 mod context;
 #[cfg(test)]
@@ -14,6 +15,8 @@ mod host_tests;
 #[cfg(test)]
 mod loop_tests;
 mod machine;
+#[cfg(test)]
+mod parallel_tests;
 mod pause;
 #[cfg(test)]
 mod pause_tests;

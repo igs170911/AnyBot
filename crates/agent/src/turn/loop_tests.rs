@@ -122,7 +122,7 @@ async fn every_step_stores_its_whole_prompt() {
     assert!(!l.kinds().await.contains(&"step.prompt".to_owned()));
 }
 
-struct Order(std::sync::Mutex<Vec<String>>);
+pub(super) struct Order(pub(super) std::sync::Mutex<Vec<String>>);
 
 impl Gate for Order {
     fn check<'a>(&'a self, c: &'a GateCall) -> BoxFuture<'a, Verdict> {
@@ -139,7 +139,7 @@ impl Gate for Order {
 }
 
 #[tokio::test]
-async fn several_calls_run_one_by_one_each_through_the_gate() {
+async fn several_calls_pass_the_gate_in_order_and_run_side_by_side() {
     let (a, b) = (Probe::slow("a", Duration::from_millis(60)), Probe::ok("b"));
     let gate = Arc::new(Order(Default::default()));
     let rule = |r: &anybot_provider::Request| {
@@ -159,12 +159,14 @@ async fn several_calls_run_one_by_one_each_through_the_gate() {
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
     assert_eq!(*gate.0.lock().unwrap(), ["x1", "x2"]);
+    // the quick one did not wait for the slow one
     let finished = l.bodies("tool.finished").await;
-    assert_eq!(finished[0]["id"], "x1");
-    assert_eq!(finished[1]["id"], "x2");
-    // both results reach the model in one message, in order
+    assert_eq!(finished[0]["id"], "x2");
+    assert_eq!(finished[1]["id"], "x1");
+    // both results reach the model in one message, in the order asked for
     let m = l.gw.steps()[1].messages.last().unwrap().clone();
     assert_eq!(m.content.len(), 2);
+    assert!(matches!(&m.content[0], Part::ToolResult { id, .. } if id == "x1"));
 }
 
 #[tokio::test]
@@ -184,9 +186,11 @@ async fn a_denied_or_failed_tool_goes_to_the_model_and_the_turn_goes_on() {
     let f = l.bodies("tool.finished").await;
     assert_eq!(f[0]["outcome"], "denied");
     assert!(f[0]["text"].as_str().unwrap().contains("不可以"));
-    assert_eq!(f[1]["outcome"], "failed");
-    assert_eq!(f[2]["outcome"], "failed");
-    assert!(f[2]["text"].as_str().unwrap().contains("沒有這個工具"));
+    // the two of the second step run side by side: either may end first
+    let of = |id: &str| f.iter().find(|b| b["id"] == id).unwrap().clone();
+    assert_eq!(of("x2")["outcome"], "failed");
+    assert_eq!(of("x3")["outcome"], "failed");
+    assert!(of("x3")["text"].as_str().unwrap().contains("沒有這個工具"));
     assert_eq!(l.ended().await["reason"], "done");
     let last = l.gw.steps().pop().unwrap();
     assert_eq!(results_in(&last), 3);

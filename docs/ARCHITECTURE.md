@@ -65,7 +65,7 @@ flowchart TD
 
 模型說要用工具（例如 `shell`、`read_file`）：
 
-1. `crates/agent/src/turn/exec.rs` 的 `run_one`：寫 `tool.call`（名稱、參數）。
+1. `crates/agent/src/turn/batch.rs` 的 `run_tools`：同一步的呼叫照順序一個一個過閘（核准卡一次一張），過了就立刻開始跑，跟其他呼叫並行；參數裡 `path` 一樣的呼叫照順序排隊；有一個被拒絕，同一步後面的都回「取消」。每個呼叫在 `turn/exec.rs`：`admit` 寫 `tool.call`（名稱、參數）並問閘，`execute` 執行。
 2. **閘**：組出 `GateCall`，呼叫 `Gate::check`（介面在 `tools`，實作是 `gate` 的 `PermissionGate`）。閘依這個 Bot 的權限模式和資料庫裡的規則判斷：擋（`Verdict::Deny`，模型會收到原因）、問（寫 `gate.asked`，聊天出現核准卡，等使用者回答；使用者按停止就中止）、或允許。
 3. **permit**：允許時閘簽一張 `Permit`（`gate/src/permit.rs`，有時效、綁這一次呼叫），放進 `ToolContext`；要把呼叫交給別台機器時，對方用簽章驗證。
 4. 寫 `tool.started`，執行 `tool.run(args, ctx)`。

@@ -1,18 +1,34 @@
-//! Running the tools of a step: each one through the gate (FR-loop-4), with
-//! an event before it starts and one when it ends (FR-loop-17).
+//! Running one tool call: through the gate (FR-loop-4), with an event before
+//! it starts and one when it ends (FR-loop-17).
 
+use std::sync::Arc;
 use std::time::Instant;
 
-use anybot_provider::Part;
 use anybot_store::NewEvent;
 use serde_json::{Value, json};
 
-use super::machine::{End, Phase};
 use super::{Call, Turn, ms};
 use crate::error::Result;
 use crate::interject::thread_event;
 use crate::projection::queue_of;
-use anybot_tools::{GateCall, ToolContext, Verdict, clip};
+use anybot_tools::{GateCall, Permit, Tool, ToolContext, Verdict, clip};
+
+/// What the gate made of a call.
+pub(super) enum Admit {
+    /// It will not run: how it ended, and whether the gate refused it.
+    Over(Ran, bool),
+    /// The gate let it through.
+    Go(Ready),
+}
+
+/// A call the gate let through, waiting to run.
+pub(super) struct Ready {
+    pub call: Call,
+    pub tool: Arc<dyn Tool>,
+    pub args: Value,
+    pub permit: Permit,
+    pub began: Instant,
+}
 
 /// How one call came to an end.
 pub(super) enum Ran {
@@ -23,30 +39,6 @@ pub(super) enum Ran {
 }
 
 impl Turn<'_> {
-    /// Run the calls of the step in order.
-    pub(super) async fn run_tools(&mut self, calls: Vec<Call>) -> Result<Phase> {
-        let mut results = Vec::new();
-        for call in calls {
-            match self.run_one(&call).await? {
-                Ran::Result(content, is_error) => {
-                    let error = is_error.then_some(content.as_str());
-                    self.tracker.record(&call.name, &call.args_json, error);
-                    results.push(Part::ToolResult {
-                        id: call.id,
-                        content,
-                        is_error,
-                    });
-                }
-                Ran::Stopped => {
-                    // this step's words are already in the step's own event
-                    self.step_text.clear();
-                    return Ok(Phase::End(End::Stopped));
-                }
-            }
-        }
-        Ok(Phase::Review(results))
-    }
-
     /// `tool.finished`: how a call ended, and what the model is told.
     pub(super) async fn finished(
         &self,
@@ -87,7 +79,17 @@ impl Turn<'_> {
         })
     }
 
-    pub(super) async fn run_one(&mut self, call: &Call) -> Result<Ran> {
+    /// One call on its own, start to end (a call an external agent asks for).
+    pub(super) async fn run_one(&self, call: &Call) -> Result<Ran> {
+        match self.admit(call).await? {
+            Admit::Over(ran, _) => Ok(ran),
+            Admit::Go(ready) => self.execute(ready).await,
+        }
+    }
+
+    /// Name the call and ask the gate (FR-loop-4). The gate answers one call
+    /// at a time: an approval card is shown for one call at a time.
+    pub(super) async fn admit(&self, call: &Call) -> Result<Admit> {
         let began = Instant::now();
         let parsed = serde_json::from_str::<Value>(&call.args_json);
         let args = parsed.as_ref().cloned().unwrap_or(Value::Null);
@@ -98,13 +100,14 @@ impl Turn<'_> {
             body["kind"] = json!(kind);
         }
         self.emit_step("tool.call", body).await?;
+        let over = |ran| Ok(Admit::Over(ran, false));
         let Some(tool) = tool else {
             let text = crate::words::no_such_tool(&call.name);
-            return self.finished(call, "failed", &text, began).await;
+            return over(self.finished(call, "failed", &text, began).await?);
         };
         if args.is_null() {
             let text = crate::words::BAD_JSON;
-            return self.finished(call, "failed", text, began).await;
+            return over(self.finished(call, "failed", text, began).await?);
         }
         let ask = GateCall {
             bot_id: self.who,
@@ -124,18 +127,29 @@ impl Turn<'_> {
             _ = stop.wait_for(|v| *v) => None,
             v = gate.check(&ask) => Some(v),
         };
-        let permit = match verdict {
-            None => {
-                return self
-                    .finished(call, "stopped", crate::words::STOPPED, began)
-                    .await;
-            }
+        match verdict {
+            None => over(
+                self.finished(call, "stopped", crate::words::STOPPED, began)
+                    .await?,
+            ),
             Some(Verdict::Deny(why)) => {
                 let text = crate::words::denied(&why);
-                return self.finished(call, "denied", &text, began).await;
+                let ran = self.finished(call, "denied", &text, began).await?;
+                Ok(Admit::Over(ran, true))
             }
-            Some(Verdict::Allow(p)) => p,
-        };
+            Some(Verdict::Allow(permit)) => Ok(Admit::Go(Ready {
+                call: call.clone(),
+                tool,
+                args,
+                permit,
+                began,
+            })),
+        }
+    }
+
+    /// Run a call the gate let through.
+    pub(super) async fn execute(&self, r: Ready) -> Result<Ran> {
+        let call = &r.call;
         self.emit_step("tool.started", json!({ "id": call.id }))
             .await?;
         let ctx = ToolContext {
@@ -146,24 +160,44 @@ impl Turn<'_> {
             step: self.step,
             call_id: call.id.clone(),
             stop: self.stop.clone(),
-            permit,
+            permit: r.permit,
         };
+        let mut stop = self.stop.clone();
         let out = tokio::select! {
             biased;
             _ = stop.wait_for(|v| *v) => None,
-            o = tool.run(args, ctx) => Some(o),
+            o = r.tool.run(r.args, ctx) => Some(o),
         };
         match out {
             None => {
-                self.finished(call, "stopped", crate::words::STOPPED, began)
+                self.finished(call, "stopped", crate::words::STOPPED, r.began)
                     .await
             }
             Some(o) => {
                 let outcome = if o.is_error { "failed" } else { "done" };
-                self.finished_with(call, outcome, &o.text, o.detail, began)
+                self.finished_with(call, outcome, &o.text, o.detail, r.began)
                     .await
             }
         }
+    }
+
+    /// A call not run because the gate refused an earlier one of the step:
+    /// it still gets a result, so no call is left without one.
+    pub(super) async fn cancelled(&self, call: &Call) -> Result<Ran> {
+        let args = serde_json::from_str(&call.args_json).unwrap_or_else(|_| json!(call.args_json));
+        let body = json!({ "id": call.id, "name": call.name, "args": args });
+        self.emit_step("tool.call", body).await?;
+        let text = crate::words::CANCELLED_AFTER_DENY;
+        let body = json!({
+            "id": call.id,
+            "name": call.name,
+            "outcome": "stopped",
+            "cancelled": true,
+            "text": text,
+            "duration_ms": 0,
+        });
+        self.emit_step("tool.finished", body).await?;
+        Ok(Ran::Result(text.to_owned(), true))
     }
 
     /// Read the 「立刻插話」 messages that arrived during the step (FR-loop-6):
