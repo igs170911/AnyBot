@@ -166,6 +166,37 @@ test("failed_answer_has_retry", async ({ page, context }) => {
   }
 });
 
+test("long_press_opens_the_menu_on_a_phone", async ({ page, context }) => {
+  const svc = await fakeService();
+  try {
+    await login(context);
+    const bot = await makeBot(context, "操作戊", [svc]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/#/chat/${bot}`);
+    await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
+    await say(page, "按住");
+    await expect(reply(page)).toHaveText("你好，這是回答");
+    const row = page.locator(".msg-row:not(.user)");
+    const touch = { pointerType: "touch", clientX: 100, clientY: 200 };
+    // a short touch does nothing; staying down for half a second opens it
+    await row.dispatchEvent("pointerdown", touch);
+    await row.dispatchEvent("pointerup", touch);
+    await page.waitForTimeout(700);
+    await expect(page.locator(".msg-pop")).toHaveCount(0);
+    await row.dispatchEvent("pointerdown", touch);
+    await expect(page.locator(".msg-pop")).toBeVisible();
+    await expect(page.locator(".msg-pop").getByRole("menuitem")).toHaveText([
+      "複製",
+      "引用回覆",
+      "重新產生",
+      "從這裡開新對話",
+    ]);
+    await page.screenshot({ path: `${SCREENS}/msg-menu-mobile.png` });
+  } finally {
+    await svc.stop();
+  }
+});
+
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-messages-data");
 
 test("unanswered_message_has_resend", async ({ browser }) => {
