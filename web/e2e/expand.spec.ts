@@ -174,6 +174,30 @@ async function railCases(page: Page, tag: string) {
   await dismiss(page, menu(page));
 }
 
+/** The face editor fills the window; its share popover stays inside and off its button. */
+async function faceCases(page: Page, tag: string) {
+  await page.getByRole("button", { name: "捏臉" }).click();
+  const editor = page.getByRole("dialog", { name: "捏臉" });
+  await expect(editor).toBeVisible();
+  const share = editor.getByRole("button", { name: "分享與我的風格" });
+  await share.click();
+  await expand(
+    page,
+    `${tag}-face-share`,
+    page.getByRole("dialog", { name: "分享與我的風格" }),
+    share,
+  );
+  await page.keyboard.press("Escape");
+  const sideways = await editor.evaluate((e) => e.scrollWidth - e.clientWidth);
+  expect(sideways, "the editor does not scroll sideways").toBeLessThanOrEqual(
+    0,
+  );
+  const box = await editor.boundingBox();
+  expect(box?.width).toBe(page.viewportSize()?.width);
+  await editor.getByRole("button", { name: "關閉" }).click();
+  await expect(editor).toBeHidden();
+}
+
 async function manageCases(page: Page, tag: string, mainId: number) {
   await page.goto("/#/manage/bot");
   const add = page.getByRole("button", { name: "新 Bot" });
@@ -189,6 +213,7 @@ async function manageCases(page: Page, tag: string, mainId: number) {
       .click();
 
   await page.goto(`/#/manage/bot/${mainId}`);
+  await faceCases(page, tag);
   const model = page.getByRole("button", { name: "主要模型" });
   await model.click();
   await expand(page, `${tag}-model-picker`, page.getByRole("listbox"), model);
