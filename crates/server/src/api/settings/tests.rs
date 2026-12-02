@@ -147,3 +147,27 @@ async fn the_api_refuses_every_out_of_range_value_of_every_setting() {
         assert_eq!(now.json["source"], "builtin", "{}", d.key);
     }
 }
+
+#[tokio::test]
+async fn every_change_and_reset_sends_a_setting_changed_event_for_the_other_tabs() {
+    let mut c = login("setting_event").await;
+    let r = put(&mut c, "appearance.theme", json!("dark")).await;
+    assert_eq!(r.status, StatusCode::OK);
+    let b = c.post("/api/bots", json!({"name": "同步"})).await;
+    let id = b.json["id"].as_i64().unwrap();
+    let url = format!("/api/settings/bot.max_threads?bot={id}");
+    c.send(Method::PUT, &url, Some(json!({"value": 5})), &[])
+        .await;
+    c.send(Method::DELETE, &url, None, &[]).await;
+    let events = c.db.read_since(0, 1000).await.unwrap();
+    let changes: Vec<_> = events
+        .iter()
+        .filter(|e| e.data.kind == "setting.changed")
+        .map(|e| serde_json::from_str::<serde_json::Value>(&e.data.body).unwrap())
+        .collect();
+    assert_eq!(changes.len(), 3);
+    assert_eq!(changes[0]["key"], "appearance.theme");
+    assert_eq!(changes[1]["scope"], "bot");
+    assert_eq!(changes[1]["owner"], id.to_string());
+    assert_eq!(changes[2]["after"], serde_json::Value::Null);
+}

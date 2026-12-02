@@ -39,11 +39,14 @@ export const threadsApi = {
       { client_id: clientId, text, mode, attachments },
     ),
   /** Keep a file on the server; it is sent with the next message by its id. */
-  uploadAttachment: async (file: File): Promise<AttachmentInfo> => {
+  uploadAttachment: async (
+    file: File,
+    bot?: number,
+  ): Promise<AttachmentInfo> => {
     let res: Response;
     try {
       res = await fetch(
-        `/api/attachments?name=${encodeURIComponent(file.name)}`,
+        `/api/attachments?name=${encodeURIComponent(file.name)}${bot ? `&bot=${bot}` : ""}`,
         {
           method: "POST",
           credentials: "same-origin",

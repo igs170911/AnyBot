@@ -2,6 +2,7 @@ import { type Ref, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
 import { go } from "../../lib/router";
+import { saving } from "../../ui/toastStore";
 import { botPack } from "../../ui/useBotPack";
 
 export type NewGroup = (then: (g: Group) => void) => void;
@@ -126,6 +127,16 @@ export function BotMenu({
             }}
           >
             {t("ui.pack.export")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              void saving(() => api.stopBot(bot.id), t("shell.menu.stopped"));
+            }}
+          >
+            {t("shell.menu.stop")}
           </button>
         </>
       ) : null}

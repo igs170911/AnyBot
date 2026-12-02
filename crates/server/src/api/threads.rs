@@ -167,11 +167,7 @@ async fn send(
         let a = state.db().get_attachment(fid).await?;
         let a = a.ok_or_else(|| ApiError::bad("attachment_missing"))?;
         // 「attachment」 rules of the Bot's permission gate (FR-chat-9)
-        if let Some(rule) = state.gate().attachment_blocked(bot, &a.name).await {
-            return Err(ApiError::bad_request(format!(
-                "gate:attachment_blocked:{rule}"
-            )));
-        }
+        super::attachments::check_gate(&state, bot, &a.name).await?;
         let mut shown = super::attachments::view(&a);
         // a copy in the Bot's work folder, where read_file finds it (FR-out-4)
         if let Ok(at) = anybot_files::save_to_inbox(state.db(), bot, &a.id, &a.name).await {

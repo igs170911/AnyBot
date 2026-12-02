@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use anybot_store::{Attachment, image_mime};
+use anybot_store::{Attachment, NewEvent, image_mime};
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
@@ -39,6 +39,27 @@ pub(crate) fn view(a: &Attachment) -> Value {
 #[derive(Deserialize)]
 struct UploadQuery {
     name: String,
+    /// The Bot the file is for: its 「attachment」 rules are checked now.
+    bot: Option<i64>,
+}
+
+/// Check a file name against the Bot's 「attachment」 rules (FR-chat-9). A
+/// blocked file is refused with `gate:attachment_blocked:<rule>` and the
+/// refusal is logged as a `gate.attachment_blocked` event.
+pub(crate) async fn check_gate(state: &AppState, bot: i64, name: &str) -> Result<(), ApiError> {
+    let Some(rule) = state.gate().attachment_blocked(bot, name).await else {
+        return Ok(());
+    };
+    let mut event = NewEvent::new(
+        "gate.attachment_blocked",
+        "gate",
+        json!({ "name": name, "rule": rule }).to_string(),
+    );
+    event.bot_id = Some(bot);
+    let _ = state.db().append(event).await;
+    Err(ApiError::bad_request(format!(
+        "gate:attachment_blocked:{rule}"
+    )))
 }
 
 /// Keep the file's bytes under a random name; the original name is only a label.
@@ -58,6 +79,9 @@ async fn upload(
     } else {
         name
     };
+    if let Some(bot) = q.bot {
+        check_gate(&state, bot, &name).await?;
+    }
     if body.len() > MAX_FILE_BYTES {
         return Err(
             ApiError::coded(StatusCode::PAYLOAD_TOO_LARGE, "file_too_big").with(&[("name", &name)]),
