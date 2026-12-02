@@ -1,0 +1,93 @@
+# AnyBot2 架構
+
+給新加入的人看的地圖：東西放在哪、一個請求怎麼走、資料怎麼流。規則（關卡、寫法）在 `AGENTS.md`。
+**新增 crate、改依賴方向、加一個子系統時，要在同一次 commit 改這份**（`AGENTS.md` 第九節「結構規範」第 4 條）。
+
+## 一、crate 和依賴方向
+
+箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。
+這張圖由 `scripts/deps-allowed.json` 擋住（`make check-fast` 裡的 `scripts/check-deps.mjs`）。
+
+```mermaid
+flowchart TD
+  app --> server
+  server --> agent
+  server --> gate
+  server --> files
+  server --> sandbox
+  server --> provider
+  agent --> tools
+  agent --> provider
+  gate --> tools
+  files --> tools
+  sandbox --> tools
+  tools --> store
+  store --> core
+  provider --> core
+  tools --> core
+```
+
+（`server`、`agent`、`gate`、`files`、`sandbox` 也直接用 `store` 和 `core`，圖裡省略。）
+
+## 二、每個 crate 管什麼
+
+| crate | 管什麼 | 入口 |
+|---|---|---|
+| `core` | 型別、設定清單、權限模式、沙盒規則、顯示用文字目錄（`catalog/`）。不做 IO，不依賴別人 | `crates/core/src/lib.rs`、`settings.rs` |
+| `store` | 唯一碰 SQL 的地方：事件表、設定、帳號、Bot、討論串、金鑰、權限規則。`migrations/` 一版一檔只往前；`db/` 開檔、遷移、唯一寫入者 | `crates/store/src/lib.rs`、`events.rs`、`db/writer.rs` |
+| `tools` | 工具之間的介面：`Tool`、`Gate`、`ToolContext`、`Toolbox`、`Permit`、`Sandbox`／`Hide`／`Closed` | `crates/tools/src/lib.rs` |
+| `sandbox` | 指令沙盒：Linux 用 Landlock，macOS 用 sandbox-exec；`anybot` 自己當 launcher | `crates/sandbox/src/lib.rs`、`launch.rs` |
+| `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
+| `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
+| `provider` | 模型服務：OpenAI、Anthropic、外接 Agent（ACP）；一種請求、一串事件；`bin/fake_acp_agent.rs` 是測試用的假 Agent | `crates/provider/src/lib.rs` |
+| `agent` | 對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組） | `crates/agent/src/agent.rs`、`turn.rs` |
+| `server` | HTTP：JSON API（一個資源一個檔，路由集中在 `api.rs`）、SSE、登入、HTTPS、內嵌網頁；把以上模組接起來 | `crates/server/src/api.rs`、`state.rs` |
+| `app` | 執行檔：只負責參數、開資料夾、起伺服器 | `crates/app/src/main.rs` |
+| `web/` | 網頁：`lib/`（api、事件串流）、`ui/`（共用元件）、`features/<功能>/` | `web/src/lib/api.ts`、`eventStream.ts` |
+
+接線在 `crates/server/src/state.rs`：建出 `PermissionGate`、沙盒、`Files`，用 `Toolbox::with_sandbox(..).with_gate(..).with_tools(files.tools())` 組好交給 `Agent`；模型服務由 `server/src/gateway.rs` 的 `SavedServices` 實作 `agent` 的 `Gateway`。
+
+## 三、一個請求從網頁到模型再回來
+
+以「使用者送出一則訊息」為例：
+
+1. **網頁**：`web/src/features/chat/useChat.ts` 呼叫 `web/src/lib/api/threads.ts` 的 `sendMessage`，`POST /api/threads/{id}/messages`（帶 `client_id`，重送不會重複）。
+2. **伺服器**：`crates/server/src/api/threads.rs` 的 `send` 檢查長度、登入，呼叫 `Agent::send`。路由先過 `auth::guard`（`api.rs`）。
+3. **agent 收訊息**：`crates/agent/src/interject.rs` 的 `send_with`。如果這個討論串已經有一輪在跑，就寫一筆 `interject.queued`（排隊或「立刻插話」）；沒有就寫 `chat.user` 事件，然後 `start` 起一個 runner。
+4. **runner**：`crates/agent/src/runner.rs` 的 `run_thread`：一輪接一輪跑到沒有訊息在排隊（群組走 `group.rs`，輪流發言）。
+5. **一輪**：`crates/agent/src/turn.rs` 和 `turn/`。`prompt.rs` 把事件投影成給模型的訊息；`turn/machine.rs` 是步驟迴圈：每一步寫 `step.model`，呼叫模型，執行模型要的工具，把結果交回去，直到模型不再要工具，寫 `text.done` 和 `turn.ended`。
+6. **呼叫模型**：`turn/call.rs` 透過 `Gateway`（server 的 `SavedServices`）呼叫 `provider`，一邊收一邊寫 `text.delta`；第一個模型失敗會換後備模型（`cooldown.rs` 讓壞掉的模型休息一陣子）。
+7. **事件表**：每個事件都是 `events` 表的一列（見第五節）。**所有事情都只寫事件表**，沒有別的路。
+8. **SSE**：`crates/server/src/api/events.rs` 的 `pump` 發現新事件（資料庫的 broadcast 提醒），從資料庫讀出來，用 SSE 送給每個開著的分頁。
+9. **網頁**：`web/src/lib/eventStream.ts` 維持一條 `EventSource`；`features/chat/chatEvents.ts` 的 `applyEvent` 把事件套進畫面狀態（文字一邊長出來、工具卡、核准卡）。
+
+## 四、一次工具呼叫怎麼走
+
+模型說要用工具（例如 `shell`、`read_file`）：
+
+1. `crates/agent/src/turn/exec.rs` 的 `run_one`：寫 `tool.call`（名稱、參數）。
+2. **閘**：組出 `GateCall`，呼叫 `Gate::check`（介面在 `tools`，實作是 `gate` 的 `PermissionGate`）。閘依這個 Bot 的權限模式和資料庫裡的規則判斷：擋（`Verdict::Deny`，模型會收到原因）、問（寫 `gate.asked`，聊天出現核准卡，等使用者回答；使用者按停止就中止）、或允許。
+3. **permit**：允許時閘簽一張 `Permit`（`gate/src/permit.rs`，有時效、綁這一次呼叫），放進 `ToolContext`；要把呼叫交給別台機器時，對方用簽章驗證。
+4. 寫 `tool.started`，執行 `tool.run(args, ctx)`。
+5. **files／sandbox**：`files` 的工具實際讀寫檔案；指令類（`shell`、`terminal`）先經 `Sandbox::wrap`（`files/src/shell.rs`），在 Linux 變成 `anybot __anybot_sandbox … -- argv`，由 `sandbox` 的 launcher 用 Landlock 關起來再執行。被擋的路徑會在輸出裡說明是哪條規則。
+6. **結果**：輸出太長會截斷給模型，完整的存起來用 `read_result` 讀回。
+7. 寫 `tool.finished`（結果、耗時、狀態：done／failed／denied／stopped），結果交回模型進下一步。
+
+## 五、事件表和串流
+
+- 表在 `crates/store/migrations/0001_events.sql`：`seq`（自動遞增，全域順序）、`at_ms`、`bot_id`、`thread_id`、`turn_id`、`step`、`kind`、`actor`、`body`（JSON 文字）、`v`（格式版本）、`client_id`（唯一，重複寫入只存一筆）。
+- 寫入：`store` 只有一條寫入執行緒（`db/writer.rs`），所有寫入排隊；讀取用另一組唯讀連線。每次寫入後用 broadcast 通知有新的 `seq`。
+- 常見的 `kind`：`chat.user`、`interject.queued`、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
+- **討論串是事件的投影**：`agent/src/projection.rs` 把事件由舊到新折成畫面上的項目（`text.delta` 累加，到 `text.done` 取代）。沒有另外存「訊息表」。
+- **串流不會漏、不會重**：`events.rs` 的 `pump` 永遠先從資料庫讀 `seq` 之後的事件，再等 broadcast 提醒；訂閱在讀取之前，中間寫入的事件不會被漏掉；落後的接收者也不會跳過或重複。斷線重連用 `Last-Event-ID`（或 `?since=`）從上次的 `seq` 接著送。
+- 網頁開新頁面時先問 `/api/events/tail` 取得現在的最新 `seq`，載入歷史後再從那裡接串流（`eventStream.ts` 的 `started`）。
+
+## 六、設定放哪
+
+- **全部在資料庫，不讀環境變數、不讀設定檔**（clippy 擋 `std::env::var*`）。執行檔只收 `--data <資料夾>`。
+- 設定清單只有一份：`crates/core/src/settings.rs`（每個設定的 key、範圍、預設值、說明、所在分區）。
+- 值存在 `settings` 表（`crates/store/src/settings.rs`），分三層：系統、Bot（有「全部 Bot 的預設」）、裝置；讀的時候由近到遠找。每次改都寫一筆 `setting.changed` 事件。
+- 網頁的 `管理` 頁透過 `/api/settings`（`crates/server/src/api/settings.rs`）讀寫。
+- 金鑰、密碼不放設定表：`store/src/secrets.rs` 加密存在資料庫，主金鑰在系統 keyring 或資料夾裡的 `master.key`。
+- 權限規則（每個 Bot 的三種模式和規則）在 `store/src/gate.rs`，由 `gate` 讀。
+- 畫面文字在 `web/src/i18n/`；伺服器自己排版的文字在 `crates/core/src/catalog/`。

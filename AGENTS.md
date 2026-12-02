@@ -147,7 +147,7 @@ web/src/
   features/<功能>/   一個功能一個資料夾，元件、css、測試放在一起
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
 scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
-docs/        給 agent 看的規範（SUPERVISOR.md）
+docs/        給 agent 看的規範（SUPERVISOR.md）和架構說明（ARCHITECTURE.md）
 ```
 
 **依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
@@ -156,7 +156,7 @@ docs/        給 agent 看的規範（SUPERVISOR.md）
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。
 2. **檔案到 400 行就照職責拆**（500 是機器擋的硬上限，不要擠到上限才拆）。server 一個資源一個檔；網頁 `lib/api` 也是一個資源一個檔。
 3. **有邏輯的模組要有自己的單元測試**（超過 80 行、有函式的檔案），只靠端對端間接測到不算。
-4. **改結構要同一次 commit 改文件**：新增 crate、改依賴方向、加一個子系統，就一起改這一節的結構圖、`docs/ARCHITECTURE.md`、`README.md`（有影響的話）。
+4. **改結構要同一次 commit 改文件**：新增 crate、改依賴方向、加一個子系統，就一起改這一節的結構圖、`docs/ARCHITECTURE.md`（crate 圖、依賴方向、請求路徑）、`README.md`（資料夾地圖，有影響的話）、`scripts/deps-allowed.json`（依賴方向有改的話）。
 5. **依賴只加在用到的 crate**，不要為了一個 crate 用的東西加到上層。
 6. 不做：Miri（禁止 unsafe，沒有用）、整包 `clippy::pedantic`（只挑有用的規則逐條開）。
 
