@@ -11,10 +11,19 @@ the agent run `df -h` once. It prints, per agent, which way the command went:
   mcp         the agent called AnyBot's MCP tool `now`
 
 Permission questions are answered "allow once"; nothing else is changed.
-Usage:  python3 scripts/acp-real-check.py [claude codex gemini opencode cursor grok]
+Usage:  python3 scripts/acp-real-check.py [--record] [claude codex gemini opencode cursor grok]
+
+With --record, the raw exchange of each agent (every line sent and received,
+in order) is also saved as a fixture for the tests:
+  crates/provider/tests/fixtures/acp/<agent>.jsonl
+The first line says which agent and command it came from; the rest are
+{"dir": "out"|"in", "msg": <the JSON-RPC message>}. Values under keys that look
+like secrets (token, key, secret, password, email, authorization) are masked.
 """
 import http.server
 import json
+import os
+import re
 import subprocess
 import sys
 import threading
@@ -34,6 +43,19 @@ PROMPT = (
     "if you have it."
 )
 MCP_CALLS = []
+SECRET_KEY = re.compile(r"token|key|secret|password|email|authorization", re.I)
+FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..",
+                        "crates", "provider", "tests", "fixtures", "acp")
+
+
+def masked(v):
+    """A copy of `v` with the values of secret-looking keys hidden."""
+    if isinstance(v, dict):
+        return {k: "***" if SECRET_KEY.search(k) and isinstance(x, str) else masked(x)
+                for k, x in v.items()}
+    if isinstance(v, list):
+        return [masked(x) for x in v]
+    return v
 
 
 class Mcp(http.server.BaseHTTPRequestHandler):
@@ -69,8 +91,10 @@ class Peer:
         self.p = subprocess.Popen(cmd.split(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, text=True)
         self.n = 0
+        self.log = []
 
     def send(self, obj):
+        self.log.append({"dir": "out", "msg": obj})
         self.p.stdin.write(json.dumps(obj) + "\n")
         self.p.stdin.flush()
 
@@ -83,6 +107,7 @@ class Peer:
             if not line:
                 return {"error": {"message": "agent exited"}}
             msg = json.loads(line)
+            self.log.append({"dir": "in", "msg": msg})
             if msg.get("id") == self.n and "method" not in msg:
                 return msg
             if on_msg:
@@ -90,7 +115,19 @@ class Peer:
         return {"error": {"message": "timeout"}}
 
 
-def check(name, cmd, mode):
+def record(name, cmd, peer):
+    os.makedirs(FIXTURES, exist_ok=True)
+    path = os.path.join(FIXTURES, f"{name}.jsonl")
+    with open(path, "w") as f:
+        f.write(json.dumps({"agent": name, "command": cmd,
+                            "recorded": time.strftime("%F", time.gmtime())}) + "\n")
+        for row in peer.log:
+            f.write(json.dumps({"dir": row["dir"], "msg": masked(row["msg"])},
+                               ensure_ascii=False) + "\n")
+    print(f"  recorded {len(peer.log)} lines to {os.path.relpath(path)}")
+
+
+def check(name, cmd, mode, recording=False):
     seen = {"permission": [], "acted": [], "text": ""}
     peer = Peer(cmd)
 
@@ -129,6 +166,9 @@ def check(name, cmd, mode):
         peer.call("authenticate", {"methodId": method}, on_msg)
         new = peer.call("session/new", params, on_msg)
     if "error" in new:
+        peer.p.kill()
+        if recording:
+            record(name, cmd, peer)
         return f"session/new failed: {new['error'].get('message')}"
     made = new["result"]
     sid = made["sessionId"]
@@ -140,6 +180,8 @@ def check(name, cmd, mode):
     done = peer.call("session/prompt", {"sessionId": sid,
                      "prompt": [{"type": "text", "text": PROMPT}]}, on_msg, limit=180)
     peer.p.kill()
+    if recording:
+        record(name, cmd, peer)
     way = []
     if seen["permission"]:
         way.append("permission")
@@ -154,11 +196,12 @@ def check(name, cmd, mode):
 
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Mcp)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-for name in sys.argv[1:] or AGENTS:
+RECORDING = "--record" in sys.argv
+for name in [a for a in sys.argv[1:] if a != "--record"] or AGENTS:
     cmd, mode = AGENTS[name]
     MCP_CALLS.clear()
     print(f"== {name} ({cmd})")
     try:
-        print("  " + check(name, cmd, mode))
+        print("  " + check(name, cmd, mode, RECORDING))
     except FileNotFoundError:
         print("  not installed")
