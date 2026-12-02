@@ -180,7 +180,7 @@ test("failed_answer_has_retry", async ({ page, context }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openChat(page, "操作丙");
     await say(page, "會失敗");
-    await expect(page.locator(".reply .error")).toBeVisible();
+    await expect(page.locator(".reply .err-card")).toBeVisible();
     await expect(page.getByRole("button", { name: "重試" })).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/msg-retry.png` });
     await page.getByRole("button", { name: "重試" }).click();

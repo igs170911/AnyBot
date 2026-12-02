@@ -1,0 +1,39 @@
+.empty-chat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  margin: 12vh 0 var(--s4);
+  text-align: center;
+}
+
+.empty-chat h2 {
+  margin-top: var(--s2);
+  font-size: var(--fs-section);
+}
+
+.empty-intro {
+  color: var(--sub);
+  font-size: var(--fs-body);
+}
+
+.empty-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s1);
+  margin-top: var(--s1);
+}
+
+.empty-chips button {
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--rpill);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+
+.empty-chips button:hover {
+  background: var(--raise);
+}

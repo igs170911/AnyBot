@@ -27,6 +27,7 @@ import {
   queuedStatus,
   speakerTags,
 } from "./chatState";
+import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
 import { splitQuote } from "./quote";
 import { ReactionPills } from "./Reactions";
@@ -49,6 +50,10 @@ export type MessageOps = {
   onQuote: (text: string, who?: string) => void;
   onRegenerate: () => void;
   onResend: () => void;
+  /** Write the last answer again starting with the Bot's fallback model. */
+  onFallback: () => void;
+  /** What the error card of a failed answer needs. */
+  errors: ErrorEnv;
 };
 
 function copyItem(text: string): MenuItem {
@@ -150,6 +155,8 @@ function Reply(props: {
   who?: Bot;
   /** Set when this is the last thing in the chat and may be written again. */
   again?: () => void;
+  fallback?: () => void;
+  errors?: ErrorEnv;
   pick: (n: number) => void;
   reacts?: ReactProps;
 }) {
@@ -169,15 +176,12 @@ function Reply(props: {
         </div>
       ) : null}
       {shown.status === "failed" && shown.error ? (
-        <p className="error">
-          {shown.error.message}
-          {again && shown === item ? (
-            <button type="button" className="retry-reply" onClick={again}>
-              <RefreshCw size={13} />
-              重試
-            </button>
-          ) : null}
-        </p>
+        <ErrorCard
+          item={shown}
+          env={props.errors}
+          again={shown === item ? again : undefined}
+          useFallback={shown === item ? props.fallback : undefined}
+        />
       ) : null}
       {props.reacts ? (
         <ReactionPills emojis={shown.reactions} {...props.reacts} />
@@ -247,6 +251,8 @@ function BotRow(props: {
         at={at}
         who={props.who}
         again={can ? ops.onRegenerate : undefined}
+        fallback={can ? ops.onFallback : undefined}
+        errors={ops?.errors}
         pick={setPicked}
         reacts={
           ops && settled

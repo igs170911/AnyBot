@@ -4,11 +4,13 @@ import { api, type Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 import { Composer } from "./Composer";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
+import { EmptyState } from "./EmptyState";
 import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
+import { useErrorEnv } from "./useErrorEnv";
 import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
 import { useProviderNames } from "./useProviderNames";
@@ -142,6 +144,7 @@ export function ChatView({
   };
 
   const service = useProviderNames();
+  const errors = useErrorEnv(bot);
   const react = (at: number, emoji: string, on: boolean) => {
     if (chat.threadId === null) return;
     api.react(chat.threadId, at, emoji, on).catch(() => {});
@@ -157,6 +160,8 @@ export function ChatView({
       setQuote({ text, who: who ?? bot.name }),
     onRegenerate: () => chat.regenerate(),
     onResend: () => chat.resend(),
+    onFallback: () => chat.regenerate(true),
+    errors,
   };
 
   return (
@@ -197,8 +202,11 @@ export function ChatView({
               </a>
             </>
           ) : null}
-          {chat.ready && state.items.length === 0 && !state.forkedFrom ? (
-            <p className="sub hello">跟 {bot.name} 說點什麼吧</p>
+          {chat.ready &&
+          state.items.length === 0 &&
+          state.pending.length === 0 &&
+          !state.forkedFrom ? (
+            <EmptyState bot={bot} send={(t) => chat.send(t, "queue")} />
           ) : null}
           <Messages
             items={state.items}

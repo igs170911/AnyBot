@@ -44,6 +44,18 @@ impl Agent {
         }
     }
 
+    /// Let the Bot's main model rest, so the next run starts with its first
+    /// fallback (the error card's 「用備用模型」). Nothing happens when the
+    /// Bot has no model of its own (a group chat).
+    pub async fn rest_main_model(&self, thread_id: i64) -> Result<()> {
+        let thread = self.thread(thread_id).await?;
+        let models = self.db().get_bot_models(thread.bot_id).await?;
+        if let Some(main) = models.iter().find(|m| m.rank == 0) {
+            self.inner.cooldown.put(main.provider_id, &main.model);
+        }
+        Ok(())
+    }
+
     /// The thread must be idle; a turn left open by a crash is closed.
     async fn ready_to_rerun(&self, thread: &anybot_store::Thread) -> Result<()> {
         if self.active(thread.id).is_some() {

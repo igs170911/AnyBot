@@ -151,9 +151,10 @@ export function useChat(botId: number, threadId?: number) {
     thread ? guard(() => api.cancelQueued(thread.id, seq)) : null;
   const promote = (seq: number) =>
     thread ? guard(() => api.promoteQueued(thread.id, seq)) : null;
-  const regenerate = () =>
-    thread ? guard(() => api.regenerate(thread.id)) : null;
-  const resend = () => (thread ? guard(() => api.resend(thread.id)) : null);
+  const regenerate = (fallback = false) =>
+    thread ? guard(() => api.regenerate(thread.id, fallback)) : null;
+  const resend = (fallback = false) =>
+    thread ? guard(() => api.resend(thread.id, fallback)) : null;
   const loadOlder = () => {
     const before = state.nextBefore;
     if (!thread || before === null || loadingOlder.current) return;

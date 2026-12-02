@@ -69,7 +69,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
           ) : current?.id === "system" ? (
             <SystemPage />
           ) : current?.id === "models" ? (
-            <ModelsPage />
+            <ModelsPage sub={sub} />
           ) : (
             <div className="empty">這裡還是空的</div>
           )}

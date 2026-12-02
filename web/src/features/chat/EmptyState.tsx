@@ -1,0 +1,44 @@
+import { useEffect, useState } from "react";
+import { BotFace } from "../../avatar/BotFace";
+import { api, type Bot, type BotTemplate } from "../../lib/api";
+import { introLine, pickSuggestions, templateOf } from "./suggestions";
+import "./empty.css";
+
+let cached: Promise<BotTemplate[]> | null = null;
+const templates = () => {
+  cached ??= api.botTemplates().catch(() => {
+    cached = null;
+    return [];
+  });
+  return cached;
+};
+
+/**
+ * A chat with no messages yet: the Bot says hello and offers three things to
+ * try; a click sends that text as if it were typed.
+ */
+export function EmptyState(props: { bot: Bot; send: (text: string) => void }) {
+  const { bot, send } = props;
+  const [list, setList] = useState<BotTemplate[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void templates().then((t) => alive && setList(t));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return (
+    <div className="empty-chat">
+      <BotFace face={bot.face} scale={5} state="done" />
+      <h2>嗨，我是{bot.name}</h2>
+      <p className="empty-intro">{introLine(bot, list)}</p>
+      <div className="empty-chips">
+        {pickSuggestions(templateOf(bot, list)).map((s) => (
+          <button key={s} type="button" onClick={() => send(s)}>
+            {s}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
