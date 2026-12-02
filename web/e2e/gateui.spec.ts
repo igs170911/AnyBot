@@ -50,3 +50,24 @@ test("the red bar fits a phone", async ({ page, context }) => {
   await page.screenshot({ path: `${SCREENS}/gate-open-bar-390.png` });
   await context.request.put(m.url, { data: { value: "rules" } });
 });
+
+test("a private key file is refused when it is attached", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(context);
+  const r = await context.request.post("/api/bots", {
+    data: { name: "附件關" },
+  });
+  const bot = ((await r.json()) as { id: number }).id;
+  await page.goto(`/#/chat/${bot}`);
+  await page.getByTestId("file-input").setInputFiles({
+    name: "my.pem",
+    mimeType: "text/plain",
+    buffer: Buffer.from("secret"),
+  });
+  await expect(page.locator(".chips .error")).toContainText("*.pem");
+  await expect(page.locator(".chips .file-card")).toHaveCount(0);
+  await page.screenshot({ path: `${SCREENS}/gate-attachment-blocked.png` });
+});

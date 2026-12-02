@@ -240,3 +240,39 @@ async fn open_lists_the_bots_in_allow_all_mode() {
     c.send(Method::PUT, &url, put("rules"), &[]).await;
     assert_eq!(c.get("/api/gate/open").await.json["bots"], json!([]));
 }
+
+#[tokio::test]
+async fn an_attachment_is_checked_when_it_is_uploaded_and_the_refusal_is_logged() {
+    let mut c = login("gate_upload").await;
+    let b = bot(&mut c).await;
+    let bad = c
+        .send_bytes(
+            Method::POST,
+            &format!("/api/attachments?name=KEY.pem&bot={b}"),
+            b"k".to_vec(),
+        )
+        .await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+    assert!(
+        bad.json["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("gate:attachment_blocked:")
+    );
+    let ok = c
+        .send_bytes(
+            Method::POST,
+            &format!("/api/attachments?name=notes.txt&bot={b}"),
+            b"n".to_vec(),
+        )
+        .await;
+    assert_eq!(ok.status, StatusCode::OK);
+    let events = c.db.read_since(0, 1000).await.unwrap();
+    let logged: Vec<_> = events
+        .iter()
+        .filter(|e| e.data.kind == "gate.attachment_blocked")
+        .collect();
+    assert_eq!(logged.len(), 1);
+    assert_eq!(logged[0].data.bot_id, Some(b));
+    assert!(logged[0].data.body.contains("KEY.pem"));
+}

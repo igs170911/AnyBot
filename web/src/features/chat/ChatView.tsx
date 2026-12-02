@@ -295,6 +295,7 @@ export function ChatView({
           ))}
           <Composer
             botName={bot.name}
+            botId={bot.id}
             group={isGroup ? { chat: bot, members } : undefined}
             quote={quote}
             running={state.running || state.queued}
