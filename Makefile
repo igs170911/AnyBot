@@ -11,6 +11,9 @@ check-fast: file-size web-check
 	cargo test --workspace --quiet
 
 check: check-fast
+	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --keep-going
+	cargo test --doc --workspace --quiet
+	node scripts/check-unused-deps.mjs
 
 test:
 	cargo test --workspace

@@ -75,10 +75,13 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 網頁 lint | `biome check .`：Biome 建議規則全開、2 格空白縮排 | `web/biome.json` |
 | 網頁測試 | `vitest run` 全過 | `web/package.json` |
 | 設計值 | `web/src` 裡不准新增寫死的 `border-radius: 〇px` 和十六進位顏色；舊的例外逐檔列在允許清單，數量只能減少 | `web/scripts/check-ui-tokens.mjs`、`web/scripts/ui-token-allow.json` |
+| 文件連結 | `cargo doc --workspace --no-deps`，警告當錯誤：壞掉的 `[`型別`]` 連結、連到私有項目都不過（只在 `make check`） | `Makefile` 的 `check`（`RUSTDOCFLAGS="-D warnings"`） |
+| doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
+| 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
 
-**不在 commit 關卡裡、但交票前一定要跑**：`make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
+**不在 commit 關卡裡、但交票前一定要跑**：`make check`（check-fast 加下面三條）和 `make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
 
-**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。`make check`（文件、doctest、沒用到的依賴）排在 M2.5（#273），開了就補進上表。
+**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。
 
 **完成**的定義：check-fast 綠；`make e2e` 綠；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
@@ -87,7 +90,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 指令 | 做什麼 |
 |---|---|
 | `make hooks` | clone 後跑一次，裝 commit 前的檢查 |
-| `make check-fast` | 第五節的全部關卡 |
+| `make check-fast` | 第五節除了標「只在 `make check`」以外的全部關卡 |
+| `make check` | check-fast，再加文件連結、doctest、沒用到的依賴（交票前跑；單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
 | `cargo test -p <套件> <名稱>` | 只跑相關的測試（平常用這個，最後才跑 check-fast） |
 | `make e2e` 或 `./scripts/e2e.sh <spec>` | 端對端；截圖在 `target/screens/`，失敗的紀錄在 `target/e2e-results/` |
 | `make run` | 建網頁 + 用 `target/dev-data` 起伺服器 |
