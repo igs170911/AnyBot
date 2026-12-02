@@ -31,6 +31,37 @@ async function seed(context: BrowserContext) {
   }
 }
 
+/** The Bot page with the model popover open; Claude Code is main, Gemini CLI the backup. */
+async function botPage(context: BrowserContext, page: Page) {
+  const all = (await (await context.request.get("/api/providers")).json()) as {
+    providers: { id: number; name: string }[];
+  };
+  const id = (n: string) => all.providers.find((p) => p.name === n)?.id ?? 0;
+  const bot = (await (
+    await context.request.post("/api/bots", { data: { name: "聊天甲" } })
+  ).json()) as { id: number };
+  const ref = (name: string) => ({
+    provider_id: id(name),
+    model: "default",
+    thinking: "auto",
+  });
+  const put = await context.request.put(`/api/bots/${bot.id}/models`, {
+    data: { main: ref("Claude Code"), fallbacks: [ref("Gemini CLI")] },
+  });
+  expect(put.ok()).toBeTruthy();
+  await page.goto(`/#/manage/bots/${bot.id}`);
+  await page.getByRole("button", { name: "主要模型" }).click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/p149-bot-model.png` });
+  // keys: search, arrow down, Enter picks
+  await page.getByLabel("找模型或服務").fill("m-b");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "主要模型" })).toContainText(
+    "m-b",
+  );
+  await page.keyboard.press("Escape");
+}
+
 test("p149_screens_models_and_agents", async ({ browser }) => {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });
@@ -74,6 +105,8 @@ test("p149_screens_models_and_agents", async ({ browser }) => {
     await page.screenshot({ path: `${SCREENS}/p149-models.png` });
     await page.emulateMedia({ colorScheme: "dark" });
     await page.screenshot({ path: `${SCREENS}/p149-models-dark.png` });
+    await page.emulateMedia({ colorScheme: "light" });
+    await botPage(context, page);
   } finally {
     await context.close();
     await server.stop();

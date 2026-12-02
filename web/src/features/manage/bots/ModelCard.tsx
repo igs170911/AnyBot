@@ -1,4 +1,4 @@
-import { Plus, X } from "lucide-react";
+import { Cloud, Cpu, Plus, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import {
   ApiError,
@@ -9,6 +9,7 @@ import {
 } from "../../../lib/api";
 import { sendsTo } from "../../../lib/destination";
 import { Segmented } from "../../../ui/Segmented";
+import { ModelPicker } from "./ModelPicker";
 
 const THINKING = [
   { value: "auto", label: "自動" },
@@ -16,55 +17,6 @@ const THINKING = [
   { value: "balanced", label: "平衡" },
   { value: "deep", label: "深入" },
 ];
-
-const MANUAL = "__manual";
-
-const pack = (provider_id: number, model: string) => `${provider_id}|${model}`;
-
-function unpack(v: string, thinking: string): BotModelRef | null {
-  const at = v.indexOf("|");
-  if (at < 0) return null;
-  return {
-    provider_id: Number(v.slice(0, at)),
-    model: v.slice(at + 1),
-    thinking,
-  };
-}
-
-function Picker({
-  label,
-  providers,
-  value,
-  onPick,
-}: {
-  label: string;
-  providers: Provider[];
-  value: BotModelRef | null;
-  onPick: (v: string) => void;
-}) {
-  const current = value ? pack(value.provider_id, value.model) : "";
-  const known = providers.some(
-    (p) => p.id === value?.provider_id && p.models.includes(value.model),
-  );
-  return (
-    <select
-      aria-label={label}
-      value={current}
-      onChange={(e) => onPick(e.target.value)}
-    >
-      <option value="">未設定</option>
-      {value && !known && <option value={current}>{value.model}</option>}
-      {providers.flatMap((p) =>
-        p.models.map((m) => (
-          <option key={pack(p.id, m)} value={pack(p.id, m)}>
-            {m}・{p.name}
-          </option>
-        )),
-      )}
-      {providers.length > 0 && <option value={MANUAL}>手動輸入…</option>}
-    </select>
-  );
-}
 
 /** Where a chosen model's conversation goes, in one sentence. */
 function Destination({
@@ -75,7 +27,14 @@ function Destination({
   value: BotModelRef | null;
 }) {
   const p = providers.find((x) => x.id === value?.provider_id);
-  return p ? <p className="sub sends-to">{sendsTo(p)}</p> : null;
+  if (!p) return null;
+  const Where = p.locality === "cloud" ? Cloud : Cpu;
+  return (
+    <p className="sub sends-to">
+      <Where size={13} />
+      {sendsTo(p)}
+    </p>
+  );
 }
 
 /** Type a model name for a service that gave no list (or not the right one). */
@@ -164,23 +123,20 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
   const thinking = models.main?.thinking ?? "auto";
   const ranked = models.fallbacks.map((f, rank) => ({ f, rank }));
 
-  function pickMain(v: string) {
-    if (v === MANUAL) return setTyping("main");
-    const main = unpack(v, thinking);
-    void save({ main, fallbacks: main ? models.fallbacks : [] });
+  function pickMain(provider_id: number, model: string) {
+    const main = { provider_id, model, thinking };
+    void save({ main, fallbacks: models.fallbacks });
   }
-  function pickFallback(rank: number, v: string) {
-    if (v === MANUAL) return setTyping(rank);
-    const m = unpack(v, thinking);
-    if (!m) return;
+  function pickFallback(rank: number, provider_id: number, model: string) {
+    const m = { provider_id, model, thinking };
     const fallbacks = models.fallbacks.map((f, j) => (j === rank ? m : f));
     void save({ ...models, fallbacks });
   }
   function applyTyped(provider_id: number, model: string) {
     const at = typing;
     setTyping(null);
-    if (at === "main") return pickMain(pack(provider_id, model));
-    if (at !== null) pickFallback(at, pack(provider_id, model));
+    if (at === "main") return pickMain(provider_id, model);
+    if (at !== null) pickFallback(at, provider_id, model);
   }
   function addFallback() {
     const first = providers.find((p) => p.models.length > 0);
@@ -198,19 +154,22 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
   }
 
   return (
-    <section className="card">
+    <section className="card model-card">
       <h3>模型</h3>
       {providers.length === 0 && <p className="sub">先到「模型」加一個服務</p>}
-      <div className="line">
-        <span>模型</span>
-        <Picker
-          label="模型"
+      <div className="model-row">
+        <div className="model-lab">
+          <span>主要模型</span>
+          <Destination providers={providers} value={models.main} />
+        </div>
+        <ModelPicker
+          label="主要模型"
           providers={providers}
           value={models.main}
           onPick={pickMain}
+          onManual={() => setTyping("main")}
         />
       </div>
-      <Destination providers={providers} value={models.main} />
       {typing === "main" && (
         <ManualRow
           providers={providers}
@@ -218,8 +177,8 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
           onCancel={() => setTyping(null)}
         />
       )}
-      <div className="line">
-        <span>思考</span>
+      <div className="model-sub">
+        <span className="model-cap">思考</span>
         <Segmented
           label="思考"
           value={thinking}
@@ -227,47 +186,52 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
           onChange={setThinking}
         />
       </div>
-      {ranked.map(({ f, rank }) => (
-        <Fragment key={rank}>
-          <div className="line">
-            <span>備援 {rank + 1}</span>
-            <span className="val">
-              <Picker
-                label={`備援 ${rank + 1}`}
-                providers={providers}
-                value={f}
-                onPick={(v) => pickFallback(rank, v)}
-              />
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`移除備援 ${rank + 1}`}
-                onClick={() =>
-                  void save({
-                    ...models,
-                    fallbacks: models.fallbacks.filter((_, j) => j !== rank),
-                  })
-                }
-              >
-                <X size={15} />
-              </button>
-            </span>
-          </div>
-          <Destination providers={providers} value={f} />
-          {typing === rank && (
-            <ManualRow
-              providers={providers}
-              onUse={applyTyped}
-              onCancel={() => setTyping(null)}
-            />
+      {(ranked.length > 0 || models.main) && (
+        <div className="model-sub">
+          <span className="model-cap">備援</span>
+          {ranked.map(({ f, rank }) => (
+            <Fragment key={rank}>
+              <div className="backup">
+                <i className="n">{rank + 1}</i>
+                <ModelPicker
+                  label={`備援 ${rank + 1}`}
+                  providers={providers}
+                  value={f}
+                  compact
+                  onPick={(pid, m) => pickFallback(rank, pid, m)}
+                  onManual={() => setTyping(rank)}
+                />
+                <button
+                  type="button"
+                  className="icon-btn"
+                  aria-label={`移除備援 ${rank + 1}`}
+                  onClick={() =>
+                    void save({
+                      ...models,
+                      fallbacks: models.fallbacks.filter((_, j) => j !== rank),
+                    })
+                  }
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              {typing === rank && (
+                <ManualRow
+                  providers={providers}
+                  onUse={applyTyped}
+                  onCancel={() => setTyping(null)}
+                />
+              )}
+            </Fragment>
+          ))}
+          {models.main && models.fallbacks.length < 3 && (
+            <button type="button" className="btn" onClick={addFallback}>
+              <Plus size={15} />
+              加備援
+            </button>
           )}
-        </Fragment>
-      ))}
-      {models.main && models.fallbacks.length < 3 && (
-        <button type="button" className="btn" onClick={addFallback}>
-          <Plus size={15} />
-          加備援
-        </button>
+          <p className="sub">主要的不能用時，依序換下一個。</p>
+        </div>
       )}
       {error && <p className="msg bad">{error}</p>}
     </section>
