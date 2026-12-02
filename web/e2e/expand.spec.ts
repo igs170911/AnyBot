@@ -426,3 +426,45 @@ for (const [tag, size] of [
     }
   });
 }
+
+/** The permission gate's approval card, its rule draft and the rule dialog stay in the window. */
+for (const [tag, size] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`expand_gate_${tag}`, async ({ page, context }) => {
+    await page.setViewportSize(size);
+    await login(context);
+    const svc = await loopService((_s, n) =>
+      n % 2 === 0 ? { call: [{ name: "now", args: {} }] } : { say: "好了。" },
+    );
+    try {
+      const bot = await loopBot(context, `門${tag}`, svc);
+      // the template allows `now`; without that rule the card offers a draft
+      const got = await context.request.get(`/api/gate/rules?bot=${bot}`);
+      const { rules } = (await got.json()) as {
+        rules: { id: number; category: string; target: string }[];
+      };
+      const own = rules.find(
+        (r) => r.category === "tool" && r.target === "now",
+      );
+      await context.request.delete(`/api/gate/rules/${own?.id}`);
+      await page.goto(`/#/chat/${bot}`);
+      await page.getByLabel("訊息").fill("問");
+      await page.getByLabel("訊息").press("Enter");
+      const gate = page.getByRole("region", { name: "權限核准" });
+      await expand(page, `${tag}-gate-card`, gate);
+      await gate.getByRole("button", { name: "永遠允許這類" }).click();
+      await expand(page, `${tag}-gate-draft`, gate);
+      await gate.getByRole("button", { name: "返回" }).click();
+      await gate.getByRole("button", { name: "這次拒絕" }).click();
+      await expect(gate).toHaveCount(0);
+      await page.goto(`/#/manage/bot/${bot}`);
+      await page.getByRole("button", { name: "新增規則" }).click();
+      const dlg = page.getByRole("dialog", { name: "新增規則" });
+      await expand(page, `${tag}-gate-rule-dialog`, dlg);
+    } finally {
+      await svc.stop();
+    }
+  });
+}

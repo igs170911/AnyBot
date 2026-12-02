@@ -7,9 +7,10 @@ mod tests;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::Value;
 
-use crate::Db;
 use crate::error::{Error, Result};
+use crate::events::insert_in;
 use crate::settings::now_ms;
+use crate::{Db, NewEvent};
 
 /// The rules a Bot starts with (FR-gate-7): data, not code.
 const DEFAULTS: &str = include_str!("gate/default_rules.json");
@@ -178,6 +179,14 @@ fn seed(conn: &Connection, bot_id: i64, data_dir: &str) -> Result<()> {
     Ok(())
 }
 
+/// Tell the pages that a Bot's rules changed (the Bot is in the event).
+fn changed(tx: &rusqlite::Transaction<'_>, bot_id: i64) -> Result<()> {
+    let mut e = NewEvent::new("gate.rules_changed", "user", "{}");
+    e.bot_id = Some(bot_id);
+    insert_in(tx, &e)?;
+    Ok(())
+}
+
 impl Db {
     fn data_dir_text(&self) -> String {
         self.path()
@@ -205,18 +214,22 @@ impl Db {
         check(&rule)?;
         let dir = self.data_dir_text();
         self.write(move |conn| {
-            seed(conn, bot_id, &dir)?;
-            let sort: i64 = conn.query_row(
+            let tx = conn.transaction()?;
+            seed(&tx, bot_id, &dir)?;
+            let sort: i64 = tx.query_row(
                 "SELECT COALESCE(MAX(sort), 0) + 1 FROM gate_rules WHERE bot_id = ?1",
                 [bot_id],
                 |r| r.get(0),
             )?;
-            let id = insert(conn, bot_id, &rule, sort)?;
-            Ok(conn.query_row(
+            let id = insert(&tx, bot_id, &rule, sort)?;
+            changed(&tx, bot_id)?;
+            let made = tx.query_row(
                 &format!("SELECT {COLUMNS} FROM gate_rules WHERE id = ?1"),
                 [id],
                 from_row,
-            )?)
+            )?;
+            tx.commit()?;
+            Ok(made)
         })
         .await
     }
@@ -225,7 +238,8 @@ impl Db {
     pub async fn gate_update_rule(&self, id: i64, rule: NewGateRule) -> Result<Option<GateRule>> {
         check(&rule)?;
         self.write(move |conn| {
-            let n = conn.execute(
+            let tx = conn.transaction()?;
+            let n = tx.execute(
                 "UPDATE gate_rules SET category = ?2, action = ?3, target = ?4, machine = ?5,
                    result = ?6, note = ?7, enabled = ?8 WHERE id = ?1",
                 params![
@@ -242,21 +256,38 @@ impl Db {
             if n == 0 {
                 return Ok(None);
             }
-            Ok(conn
+            let made = tx
                 .query_row(
                     &format!("SELECT {COLUMNS} FROM gate_rules WHERE id = ?1"),
                     [id],
                     from_row,
                 )
-                .optional()?)
+                .optional()?;
+            if let Some(r) = &made {
+                changed(&tx, r.bot_id)?;
+            }
+            tx.commit()?;
+            Ok(made)
         })
         .await
     }
 
     /// Delete a rule; whether it existed.
     pub async fn gate_delete_rule(&self, id: i64) -> Result<bool> {
-        self.write(move |conn| Ok(conn.execute("DELETE FROM gate_rules WHERE id = ?1", [id])? > 0))
-            .await
+        self.write(move |conn| {
+            let tx = conn.transaction()?;
+            let owner: Option<i64> = tx
+                .query_row("SELECT bot_id FROM gate_rules WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            let Some(owner) = owner else { return Ok(false) };
+            tx.execute("DELETE FROM gate_rules WHERE id = ?1", [id])?;
+            changed(&tx, owner)?;
+            tx.commit()?;
+            Ok(true)
+        })
+        .await
     }
 
     /// The Bot a rule belongs to.
@@ -294,16 +325,19 @@ impl Db {
     pub async fn gate_copy_rules(&self, from: i64, to: i64) -> Result<usize> {
         let dir = self.data_dir_text();
         self.write(move |conn| {
-            seed(conn, from, &dir)?;
-            seed(conn, to, &dir)?;
-            conn.execute("DELETE FROM gate_rules WHERE bot_id = ?1", [to])?;
-            let n = conn.execute(
+            let tx = conn.transaction()?;
+            seed(&tx, from, &dir)?;
+            seed(&tx, to, &dir)?;
+            tx.execute("DELETE FROM gate_rules WHERE bot_id = ?1", [to])?;
+            let n = tx.execute(
                 "INSERT INTO gate_rules
                    (bot_id, category, action, target, machine, result, note, enabled, sort, created_ms)
                  SELECT ?1, category, action, target, machine, result, note, enabled, sort, ?2
                    FROM gate_rules WHERE bot_id = ?3 ORDER BY sort, id",
                 params![to, now_ms(), from],
             )?;
+            changed(&tx, to)?;
+            tx.commit()?;
             Ok(n)
         })
         .await

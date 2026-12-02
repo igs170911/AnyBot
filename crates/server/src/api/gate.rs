@@ -232,6 +232,7 @@ struct Edit {
 
 #[derive(Deserialize)]
 struct AnswerBody {
+    thread_id: i64,
     turn_id: i64,
     call_id: String,
     choice: String,
@@ -253,7 +254,7 @@ async fn answer(
         .collect();
     let sent = state
         .gate()
-        .answer(body.turn_id, &body.call_id, choice, &edits)
+        .answer(body.thread_id, body.turn_id, &body.call_id, choice, &edits)
         .map_err(code)?;
     if !sent {
         return Err(ApiError::conflict("gate:not_waiting"));

@@ -148,3 +148,15 @@
     border-left: 0;
   }
 }
+
+.mode-line {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: var(--fs-caption);
+}
+
+.mode-line a {
+  color: var(--sub);
+}

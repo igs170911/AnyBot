@@ -44,7 +44,8 @@ pub(crate) fn now_ms() -> i64 {
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
-type Waiters = Mutex<HashMap<(i64, String), oneshot::Sender<Answer>>>;
+/// Cards that wait, by thread, turn and call (turn numbers are per thread).
+type Waiters = Mutex<HashMap<(i64, i64, String), oneshot::Sender<Answer>>>;
 
 struct Inner {
     db: Db,
@@ -52,7 +53,7 @@ struct Inner {
     /// Cards that wait, by turn and call.
     pending: Waiters,
     /// What the user refused in each turn (FR-gate-16).
-    refused: Mutex<HashMap<i64, HashSet<String>>>,
+    refused: Mutex<HashMap<(i64, i64), HashSet<String>>>,
     /// Each Bot's mode and rules as of the last time its tools were listed.
     snapshot: Mutex<HashMap<i64, (Mode, Vec<GateRule>)>>,
     permits: Permits,
@@ -231,7 +232,7 @@ impl PermissionGate {
             if m.len() > 200 {
                 m.clear();
             }
-            m.entry(call.turn_id)
+            m.entry((call.thread_id, call.turn_id))
                 .or_default()
                 .insert(Self::refusal_key(call));
         }
@@ -239,7 +240,7 @@ impl PermissionGate {
 
     fn refused_before(&self, call: &GateCall) -> bool {
         self.inner.refused.lock().is_ok_and(|m| {
-            m.get(&call.turn_id)
+            m.get(&(call.thread_id, call.turn_id))
                 .is_some_and(|s| s.contains(&Self::refusal_key(call)))
         })
     }

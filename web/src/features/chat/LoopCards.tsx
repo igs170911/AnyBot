@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import type { Decision } from "../../lib/loopApi";
 import { Button } from "../../ui/Button";
+import { ApprovalCard } from "./ApprovalCard";
 import { limitTitle, methodLetter, resumeLine } from "./steps";
 import "./loop.css";
 
@@ -150,4 +151,21 @@ export function ResumeCard(props: {
       </div>
     </section>
   );
+}
+
+/** The card a turn waits at: an approval, the step limit, or being stuck. */
+export function TurnCard(props: {
+  card: LoopCard;
+  turnId: number | null;
+  botName: string;
+  onDecide: (d: Decision) => void;
+}) {
+  const { card, onDecide } = props;
+  if (card.kind === "approve")
+    return (
+      <ApprovalCard card={card} turnId={props.turnId} botName={props.botName} />
+    );
+  if (card.kind === "limit")
+    return <LimitCard card={card} onDecide={onDecide} />;
+  return <StuckCard card={card} onDecide={onDecide} />;
 }

@@ -4,6 +4,7 @@ import { BotFace } from "../../avatar/BotFace";
 import { api, type Bot, type BotDetail } from "../../lib/api";
 import { ToolToggles } from "../../ui/AbilityCards";
 import { useBotSettings } from "../../ui/botSettings";
+import { ModeLine } from "../../ui/ModeLine";
 import { ModelCard } from "../../ui/ModelCard";
 import { saving } from "../../ui/toastStore";
 import { useFocusTrap } from "../../ui/useFocusTrap";
@@ -51,6 +52,9 @@ function Abilities({ id }: { id: number }) {
   return (
     <>
       {settings && <ToolToggles settings={settings} set={set} />}
+      {settings && (
+        <ModeLine id={id} settings={settings} onLeave={closeBotDrawer} />
+      )}
       {error && <p className="msg bad">{error}</p>}
     </>
   );

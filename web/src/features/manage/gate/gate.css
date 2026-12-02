@@ -1,0 +1,143 @@
+/* permission rules and the 「試試看」 box */
+
+.gate-panel .sub {
+  margin: 2px 0 var(--s2);
+}
+
+.gate-banner {
+  margin: 0 0 var(--s2);
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r1);
+  background: var(--st-wait-bg);
+  color: var(--st-wait);
+  font-size: var(--fs-caption);
+}
+
+.gate-banner.danger {
+  background: var(--st-error-bg);
+  color: var(--st-error);
+}
+
+.gate-rules {
+  max-height: 440px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.gate-rule {
+  display: grid;
+  grid-template-columns: 72px 104px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 2px var(--s2);
+  padding: var(--s1) 0;
+  border-top: 1px solid var(--line);
+}
+
+.gate-rule[data-off="true"] {
+  opacity: 0.55;
+}
+
+.gate-rule-what {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.gate-rule-target {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+}
+
+.gate-rule-meta {
+  grid-column: 3;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.gate-rule-tools {
+  display: flex;
+  grid-column: 4;
+  grid-row: 1 / span 2;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.gate-add {
+  margin-top: var(--s2);
+}
+
+.gate-dialog select,
+.gate-dialog input {
+  width: 100%;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.gate-try {
+  margin-top: var(--s3);
+  padding-top: var(--s2);
+  border-top: 1px solid var(--line);
+}
+
+.gate-try h4 {
+  margin: 0;
+}
+
+.gate-try-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.gate-try-form input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.gate-try-form select,
+.gate-try-form input {
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+
+.gate-try-form input {
+  font-family: var(--mono);
+}
+
+.gate-try-result {
+  margin-top: var(--s2);
+  font-size: var(--fs-caption);
+}
+
+.gate-try-result ul {
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 600px) {
+  .gate-rule {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .gate-rule-target,
+  .gate-rule-meta {
+    grid-column: 1 / -1;
+  }
+
+  .gate-rule-tools {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}

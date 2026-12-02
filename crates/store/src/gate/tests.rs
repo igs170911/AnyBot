@@ -84,3 +84,17 @@ async fn hits_are_counted_and_lists_can_be_copied() {
     assert_eq!(n, rules.len() + 1);
     assert_eq!(db.gate_rules(2).await.unwrap().len(), n);
 }
+
+#[tokio::test]
+async fn every_change_tells_the_pages() {
+    let db = Db::open(&temp_dir("gate-events")).unwrap();
+    let r = db.gate_add_rule(4, rule("/a", "ask")).await.unwrap();
+    db.gate_update_rule(r.id, rule("/b", "ask")).await.unwrap();
+    db.gate_delete_rule(r.id).await.unwrap();
+    let events = db.read_since(0, 100).await.unwrap();
+    let n = events
+        .iter()
+        .filter(|e| e.data.kind == "gate.rules_changed" && e.data.bot_id == Some(4))
+        .count();
+    assert_eq!(n, 3);
+}

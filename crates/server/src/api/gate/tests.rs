@@ -126,17 +126,17 @@ async fn try_it_says_what_decides() {
 #[tokio::test]
 async fn answering_a_card_that_is_not_waiting_is_a_conflict() {
     let mut c = login("gate_answer").await;
-    let body = json!({ "turn_id": 1, "call_id": "x", "choice": "allow_once" });
+    let body = json!({ "thread_id": 1, "turn_id": 1, "call_id": "x", "choice": "allow_once" });
     assert_eq!(
         c.post("/api/gate/answer", body).await.status,
         StatusCode::CONFLICT
     );
-    let body = json!({ "turn_id": 1, "call_id": "x", "choice": "yes" });
+    let body = json!({ "thread_id": 1, "turn_id": 1, "call_id": "x", "choice": "yes" });
     assert_eq!(
         c.post("/api/gate/answer", body).await.json["error"],
         "gate:bad_choice"
     );
-    let body = json!({ "turn_id": 1, "call_id": "x", "choice": "allow_always",
+    let body = json!({ "thread_id": 1, "turn_id": 1, "call_id": "x", "choice": "allow_always",
         "rules": [{ "category": "file", "action": "read", "target": " " }] });
     assert_eq!(
         c.post("/api/gate/answer", body).await.json["error"],

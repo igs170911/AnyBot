@@ -6,6 +6,7 @@ import { Button } from "../../../ui/Button";
 import { useBotSettings } from "../../../ui/botSettings";
 import { ModelCard } from "../../../ui/ModelCard";
 import { saving } from "../../../ui/toastStore";
+import { RulesPanel } from "../gate/RulesPanel";
 import { AdvancedCard } from "./AdvancedCard";
 import { BackLink, BotHeader, DefaultHeader } from "./BotHeader";
 import { FaceDialog } from "./FaceDialog";
@@ -39,6 +40,12 @@ function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
   return (
     <>
       {settings && <AbilityCards settings={settings} set={set} />}
+      {settings && (
+        <RulesPanel
+          bot={isDefault ? 0 : Number(who)}
+          mode={String(settings["bot.permission_mode"]?.value ?? "rules")}
+        />
+      )}
       {settings && (
         <AdvancedCard
           settings={settings}

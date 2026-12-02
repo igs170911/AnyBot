@@ -1,3 +1,4 @@
+import { gateEn } from "./gate-en";
 import type { Messages } from "./zh-TW";
 
 /** English. Must have exactly the keys of zh-TW.ts (the type checks it). */
@@ -18,4 +19,5 @@ export const en: Messages = {
       "While the Bot is answering and you have typed something, a small arrow appears next to send: choose “Interject now”. On a phone, press and hold send.",
     step: "{n} of {total}",
   },
+  gate: gateEn,
 };

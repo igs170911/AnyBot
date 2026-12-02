@@ -51,7 +51,7 @@ async fn kinds(s: &crate::test_support::Setup, kind: &str) -> Vec<serde_json::Va
 /// Wait until a card for `id` is open.
 async fn card_open(g: &PermissionGate, id: &str) {
     for _ in 0..200 {
-        if g.inner.pending.lock().unwrap().keys().any(|k| k.1 == id) {
+        if g.inner.pending.lock().unwrap().keys().any(|k| k.2 == id) {
             return;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
@@ -135,12 +135,12 @@ async fn a_call_nobody_covers_waits_for_allow_once() {
     assert_eq!(asked[0]["shown"], "make test");
     assert_eq!(asked[0]["machine"], "host");
     assert_eq!(asked[0]["drafts"][0]["target"], "make test");
-    assert!(g.answer(1, "c1", Choice::AllowOnce, &[]).unwrap());
+    assert!(g.answer(s.thread, 1, "c1", Choice::AllowOnce, &[]).unwrap());
     assert!(matches!(waiting.await.unwrap(), Verdict::Allow(_)));
     let n = s.db.gate_rules(s.bot).await.unwrap().len();
     // allowing once grows nothing, and the card is gone
     assert_eq!(s.db.gate_rules(s.bot).await.unwrap().len(), n);
-    assert!(!g.answer(1, "c1", Choice::AllowOnce, &[]).unwrap());
+    assert!(!g.answer(s.thread, 1, "c1", Choice::AllowOnce, &[]).unwrap());
     assert_eq!(kinds(&s, "gate.answered").await[0]["choice"], "allow_once");
 }
 
@@ -163,7 +163,10 @@ async fn allow_always_grows_the_edited_rule_and_it_applies_next_time() {
         "make".to_owned(),
         "*".to_owned(),
     );
-    assert!(g.answer(1, "c1", Choice::AllowAlways, &[edit]).unwrap());
+    assert!(
+        g.answer(s.thread, 1, "c1", Choice::AllowAlways, &[edit])
+            .unwrap()
+    );
     assert!(matches!(w.await.unwrap(), Verdict::Allow(_)));
     let (c, _tx) = call(
         s.bot,
@@ -193,10 +196,10 @@ async fn a_bad_edited_rule_is_refused_and_the_card_stays() {
         "*".to_owned(),
     );
     assert_eq!(
-        g.answer(1, "c1", Choice::AllowAlways, &[bad]),
+        g.answer(s.thread, 1, "c1", Choice::AllowAlways, &[bad]),
         Err("bad_target")
     );
-    assert!(g.answer(1, "c1", Choice::DenyOnce, &[]).unwrap());
+    assert!(g.answer(s.thread, 1, "c1", Choice::DenyOnce, &[]).unwrap());
     assert!(matches!(w.await.unwrap(), Verdict::Deny(_)));
 }
 
@@ -208,7 +211,7 @@ async fn a_refusal_blocks_the_same_call_for_the_rest_of_the_turn() {
     let g2 = g.clone();
     let w = tokio::spawn(async move { g2.check(&c).await });
     card_open(&g, "c1").await;
-    g.answer(1, "c1", Choice::DenyOnce, &[]).unwrap();
+    g.answer(s.thread, 1, "c1", Choice::DenyOnce, &[]).unwrap();
     assert!(matches!(w.await.unwrap(), Verdict::Deny(_)));
     // the same call again: no new card
     let (again, _tx2) = call(s.bot, s.thread, "c2", "shell", args.clone());
@@ -220,7 +223,7 @@ async fn a_refusal_blocks_the_same_call_for_the_rest_of_the_turn() {
     let g3 = g.clone();
     let w = tokio::spawn(async move { g3.check(&other).await });
     card_open(&g, "c3").await;
-    g.answer(2, "c3", Choice::AllowOnce, &[]).unwrap();
+    g.answer(s.thread, 2, "c3", Choice::AllowOnce, &[]).unwrap();
     assert!(matches!(w.await.unwrap(), Verdict::Allow(_)));
 }
 
@@ -237,7 +240,8 @@ async fn deny_always_grows_a_block_rule() {
         "make".to_owned(),
         "*".to_owned(),
     );
-    g.answer(1, "c1", Choice::DenyAlways, &[edit]).unwrap();
+    g.answer(s.thread, 1, "c1", Choice::DenyAlways, &[edit])
+        .unwrap();
     assert!(matches!(w.await.unwrap(), Verdict::Deny(_)));
     let (c, _tx) = call(
         s.bot,
@@ -291,7 +295,7 @@ async fn an_unreadable_command_asks_and_offers_no_rule() {
         (Some("unreadable"), Some("shell"))
     );
     assert!(asked[0]["drafts"].as_array().unwrap().is_empty());
-    g.answer(1, "c1", Choice::DenyOnce, &[]).unwrap();
+    g.answer(s.thread, 1, "c1", Choice::DenyOnce, &[]).unwrap();
     w.await.unwrap();
 }
 
@@ -435,4 +439,26 @@ async fn try_it_judges_every_kind_of_input() {
         .await
         .unwrap();
     assert_eq!(out(j), (Outcome::Ask, Why::AskAll));
+}
+
+#[tokio::test]
+async fn a_refusal_in_one_thread_does_not_reach_another_with_the_same_turn_number() {
+    let (g, s) = gate_for("gate-threads").await;
+    let args = json!({"command": "make"});
+    let (c, _tx) = call(s.bot, s.thread, "c1", "shell", args.clone());
+    let g2 = g.clone();
+    let w = tokio::spawn(async move { g2.check(&c).await });
+    card_open(&g, "c1").await;
+    g.answer(s.thread, 1, "c1", Choice::DenyOnce, &[]).unwrap();
+    w.await.unwrap();
+    // another thread: turn 1, the same call id and arguments
+    let (c, _tx) = call(s.bot, s.thread + 1, "c1", "shell", args);
+    let g3 = g.clone();
+    let w = tokio::spawn(async move { g3.check(&c).await });
+    card_open(&g, "c1").await;
+    assert!(
+        g.answer(s.thread + 1, 1, "c1", Choice::AllowOnce, &[])
+            .unwrap()
+    );
+    assert!(matches!(w.await.unwrap(), Verdict::Allow(_)));
 }

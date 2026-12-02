@@ -76,7 +76,7 @@ enum Waited {
 /// Takes the call off the list of open cards, however waiting ends.
 struct Open {
     inner: Arc<Inner>,
-    key: (i64, String),
+    key: (i64, i64, String),
 }
 
 impl Drop for Open {
@@ -88,13 +88,16 @@ impl Drop for Open {
 }
 
 /// The command or path as the card shows it.
-fn shown(args: &Value) -> String {
+fn shown(tool: &str, args: &Value) -> String {
     for k in ["command", "path", "url", "app"] {
         if let Some(s) = args.get(k).and_then(Value::as_str) {
             return s.to_owned();
         }
     }
-    args.to_string()
+    match args {
+        Value::Object(m) if m.is_empty() => tool.to_owned(),
+        other => format!("{tool} {other}"),
+    }
 }
 
 impl PermissionGate {
@@ -134,13 +137,14 @@ impl PermissionGate {
         let deadline = now_ms() + i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
         json!({
             "id": call.call_id,
+            "thread_id": call.thread_id,
             "tool": call.tool,
             "machine": j.machine,
             "mode": j.mode.name(),
             "why": j.why.code(),
             "unreadable": j.unreadable,
             "rule": rule,
-            "shown": shown(&call.args),
+            "shown": shown(&call.tool, &call.args),
             "actions": actions,
             "drafts": drafts,
             "deadline_ms": deadline,
@@ -170,7 +174,7 @@ impl PermissionGate {
         j: &Judgement,
         rules: &[anybot_store::GateRule],
     ) -> (Verdict, &'static str) {
-        let key = (call.turn_id, call.call_id.clone());
+        let key = (call.thread_id, call.turn_id, call.call_id.clone());
         let wait = self.wait_time().await;
         let (tx, rx) = oneshot::channel();
         if let Ok(mut m) = self.inner.pending.lock() {
@@ -240,6 +244,7 @@ impl PermissionGate {
     /// stopped, or was answered already); the error is a code for the web.
     pub fn answer(
         &self,
+        thread_id: i64,
         turn_id: i64,
         call_id: &str,
         choice: Choice,
@@ -270,7 +275,7 @@ impl PermissionGate {
             .pending
             .lock()
             .ok()
-            .and_then(|mut m| m.remove(&(turn_id, call_id.to_owned())));
+            .and_then(|mut m| m.remove(&(thread_id, turn_id, call_id.to_owned())));
         Ok(tx.is_some_and(|tx| tx.send(Answer { choice, rules }).is_ok()))
     }
 }

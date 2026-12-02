@@ -29,11 +29,47 @@ export type StepLine = {
   args: unknown;
   state: ToolState;
   result: string | null;
+  /** How the approval card of this call was answered, if there was one. */
+  decision?: string | null;
   duration_ms: number | null;
   seq: number;
 };
+
+/** What the permission gate asks about, as its `gate.asked` event says. */
+export type ApprovalCardData = {
+  kind: "approve";
+  id: string;
+  thread_id: number;
+  tool: string;
+  machine: string;
+  mode: string;
+  why: string;
+  unreadable: string | null;
+  rule: {
+    id: number;
+    category: string;
+    action: string;
+    target: string;
+    note: string;
+  } | null;
+  shown: string;
+  actions: {
+    category: string;
+    action: string;
+    target: string;
+    outcome: string;
+  }[];
+  drafts: {
+    category: string;
+    action: string;
+    target: string;
+    machine: string;
+  }[];
+  deadline_ms: number;
+};
 /** A card the turn waits at. */
 export type LoopCard =
+  | ApprovalCardData
   | { kind: "limit"; steps: number; limit: number }
   | {
       kind: "stuck";

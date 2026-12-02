@@ -1,3 +1,5 @@
+import { gateZh } from "./gate-zh";
+
 /**
  * 繁體中文: the source of every string shown on screen. Keys are grouped by
  * area; `{name}` is a parameter. Other languages (en.ts) must have the same keys.
@@ -18,6 +20,7 @@ export const zhTW = {
       "Bot 正在回答、你又打了字，送出鍵旁會多一個小箭頭，按它選「立刻插話」。手機上長按送出鍵。",
     step: "{n}／{total}",
   },
+  gate: gateZh,
 };
 
 /** The shape every language follows: same keys, every value a string. */
