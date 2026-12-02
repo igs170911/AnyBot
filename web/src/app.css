@@ -149,7 +149,7 @@ button {
   display: none;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rail {
     position: fixed;
     inset: 0 auto 0 0;

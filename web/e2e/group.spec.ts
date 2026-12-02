@@ -55,6 +55,13 @@ async function newGroupChat(page: Page) {
   const rail = page.getByRole("navigation", { name: "側邊欄" });
   await rail.getByRole("button", { name: "新增" }).click();
   await page.getByRole("menuitem", { name: "群組聊天" }).click();
+  // the 新增 dialog: tick the three Bots, then open the group's settings
+  const dlg = page.getByRole("dialog", { name: "新增" });
+  for (const n of NAMES) await dlg.getByLabel(n, { exact: true }).check();
+  await dlg.getByRole("button", { name: /開始聊天/ }).click();
+  await expect(page).toHaveURL(/#\/chat\/\d+(\/\d+)?$/);
+  const id = /#\/chat\/(\d+)/.exec(page.url())?.[1];
+  await page.goto(`/#/manage/bot/${id}`);
   await expect(page).toHaveURL(/#\/manage\/bot\/\d+$/);
   return rail;
 }
@@ -86,7 +93,7 @@ test("create_from_plus_menu_tick_and_order_members_then_chat", async ({
   const page = await ctx.newPage();
   try {
     await newGroupChat(page);
-    // made at once with the first three Bots, no dialog; the settings page opens
+    // made from the dialog with the three Bots ticked; then its settings page
     const rows = page.locator(".member-row");
     await expect(rows).toHaveText(["甲", "乙", "丙"]);
     for (const n of NAMES)
@@ -256,9 +263,10 @@ test("a_group_needs_two_bots", async ({ browser }) => {
     const rail = page.getByRole("navigation", { name: "側邊欄" });
     await rail.getByRole("button", { name: "新增" }).click();
     await page.getByRole("menuitem", { name: "群組聊天" }).click();
-    await expect(
-      page.getByText("至少要有 2 個 Bot 才能建群組聊天"),
-    ).toBeVisible();
+    const dlg = page.getByRole("dialog", { name: "新增" });
+    await dlg.getByLabel("甲", { exact: true }).check();
+    await expect(dlg.getByRole("button", { name: /開始聊天/ })).toBeDisabled();
+    await expect(dlg.getByText("至少選兩個 Bot")).toBeVisible();
     await expect(page).toHaveURL(/#\/$/);
   } finally {
     await svc.stop();

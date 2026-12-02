@@ -17,10 +17,13 @@ export function ThreadSwitcher({
   bot,
   threadId,
   title,
+  onBot,
 }: {
   bot: Bot;
   threadId?: number;
   title: string;
+  /** Clicking the Bot's face and name (opens its settings). */
+  onBot?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const phone = useMedia(PHONE);
@@ -70,23 +73,37 @@ export function ThreadSwitcher({
   const panel = <SwitcherPanel bot={bot} current={threadId} close={close} />;
   return (
     <>
-      <button
-        type="button"
-        ref={button}
-        className="ts-btn"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={`${bot.name}，${title}，切換對話`}
-        onClick={() => setOpen(!open)}
-      >
-        <BotFace face={bot.face} scale={1.5} />
-        <b className="ts-bot">{bot.name}</b>
-        <span className="ts-slash" aria-hidden="true">
-          ／
-        </span>
-        <span className="title">{title}</span>
-        <ChevronDown size={15} aria-hidden="true" />
-      </button>
+      <div className="ts">
+        {onBot ? (
+          <button
+            type="button"
+            className="ts-bot-btn"
+            aria-label={`${bot.name} 設定`}
+            onClick={onBot}
+          >
+            <BotFace face={bot.face} scale={1.5} />
+            <b className="ts-bot">{bot.name}</b>
+          </button>
+        ) : (
+          <span className="ts-bot-btn">
+            <BotFace face={bot.face} scale={1.5} />
+            <b className="ts-bot">{bot.name}</b>
+          </span>
+        )}
+        <span className="ts-slash" aria-hidden="true" />
+        <button
+          type="button"
+          ref={button}
+          className="ts-btn"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={`${bot.name}，${title}，切換對話`}
+          onClick={() => setOpen(!open)}
+        >
+          <span className="title">{title}</span>
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+      </div>
       {open && !phone ? (
         <div className="ts-pop" role="dialog" aria-label="切換對話" ref={pop}>
           {panel}

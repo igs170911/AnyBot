@@ -1,4 +1,4 @@
-import { Menu } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import {
   type ReactNode,
   useCallback,
@@ -9,6 +9,8 @@ import {
 import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
+import { PHONE, useMedia } from "../../ui/useMedia";
+import { PhoneHome } from "./PhoneHome";
 import { Rail, VIEWS } from "./Rail";
 import { railOrder } from "./railState";
 import { useAnswering } from "./useAnswering";
@@ -28,6 +30,7 @@ export function ChatShell(props: {
   title: (bot: Bot, thread?: number) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const phone = useMedia(PHONE);
   const answering = useAnswering();
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -84,6 +87,21 @@ export function ChatShell(props: {
         {bots.length === 0 ? "還沒有 Bot，先到管理新增一個" : "選一個 Bot 開始"}
       </div>
     );
+  // a phone with no chat open shows the Bot list instead of an empty page
+  if (phone && !bot && (props.view === "" || props.view === "chat") && bots) {
+    return (
+      <div className="app">
+        <main className="main">
+          <PhoneHome
+            bots={bots}
+            answering={answering}
+            changed={reload}
+            onLoggedOut={props.onLoggedOut}
+          />
+        </main>
+      </div>
+    );
+  }
   return (
     <div className="app">
       <Rail
@@ -106,10 +124,10 @@ export function ChatShell(props: {
           <button
             type="button"
             className="menu-btn"
-            aria-label="選單"
-            onClick={() => setOpen(true)}
+            aria-label="返回 Bot 列表"
+            onClick={() => (phone && bot ? go("#/") : setOpen(true))}
           >
-            <Menu size={20} />
+            <ChevronLeft size={22} />
           </button>
           {bot ? (
             props.title(bot, props.threadId)

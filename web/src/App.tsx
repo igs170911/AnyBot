@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { AuthPage } from "./features/auth/AuthPage";
+import { BotDrawer, BotDrawerButton } from "./features/botdrawer/BotDrawer";
+import { openBotDrawer } from "./features/botdrawer/drawerStore";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { makeChatKey } from "./features/chat/chatKey";
+import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { ManageShell } from "./features/manage/ManageShell";
 import { Palette } from "./features/palette/Palette";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";
@@ -16,6 +19,7 @@ import { type AuthState, api } from "./lib/api";
 import { go, useRoute } from "./lib/router";
 import { DesignSheet } from "./ui/DesignSheet";
 import { ToastHost } from "./ui/Toast";
+import { saving } from "./ui/toastStore";
 
 /** One per page: see makeChatKey. */
 const chatKey = makeChatKey();
@@ -100,15 +104,40 @@ function AppBody() {
           />
         )}
         title={(bot, thread) => (
-          <ChatTitle
-            threadId={thread}
-            switcher={(title) => (
-              <ThreadSwitcher bot={bot} threadId={thread} title={title} />
-            )}
-            menu={
-              thread === undefined ? null : <ThreadMenu threadId={thread} />
-            }
-          />
+          <>
+            <ChatTitle
+              threadId={thread}
+              switcher={(title) => (
+                <ThreadSwitcher
+                  bot={bot}
+                  threadId={thread}
+                  title={title}
+                  onBot={openBotDrawer}
+                />
+              )}
+              menu={
+                <>
+                  <BotDrawerButton />
+                  {thread === undefined ? null : (
+                    <ThreadMenu threadId={thread} />
+                  )}
+                </>
+              }
+            />
+            <BotDrawer
+              bot={bot}
+              faceEditor={(b, close) => (
+                <FaceDialog
+                  face={b.face}
+                  close={close}
+                  save={(face) => {
+                    close();
+                    void saving(() => api.updateBot(b.id, { face }), "臉");
+                  }}
+                />
+              )}
+            />
+          </>
         )}
         manage={(item, sub) => <ManageShell item={item} sub={sub} />}
       />

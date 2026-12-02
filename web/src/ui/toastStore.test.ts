@@ -21,6 +21,11 @@ describe("toast store", () => {
     expect(currentToasts()).toHaveLength(0);
   });
 
+  it("names what was saved", async () => {
+    await saving(async () => 1, "模型改成 Claude Code");
+    expect(currentToasts()[0]?.text).toBe("已儲存：模型改成 Claude Code");
+  });
+
   it("keeps one toast: the newest replaces the old", () => {
     toast.saved();
     toast.failed("連不到主機");

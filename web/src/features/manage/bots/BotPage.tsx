@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
 import { go } from "../../../lib/router";
+import { AbilityCards } from "../../../ui/AbilityCards";
 import { Button } from "../../../ui/Button";
+import { useBotSettings } from "../../../ui/botSettings";
+import { ModelCard } from "../../../ui/ModelCard";
 import { saving } from "../../../ui/toastStore";
-import { AbilityCards } from "./AbilityCards";
 import { AdvancedCard } from "./AdvancedCard";
 import { BackLink, BotHeader, DefaultHeader } from "./BotHeader";
-import { useBotSettings } from "./botSettings";
 import { FaceDialog } from "./FaceDialog";
 import { GroupMembers } from "./GroupMembers";
-import { ModelCard } from "./ModelCard";
 
 function Instructions({
   value,

@@ -5,12 +5,12 @@ import {
   type BotModelRef,
   type BotModels,
   type Provider,
-} from "../../../lib/api";
-import { sendsTo } from "../../../lib/destination";
-import { Button } from "../../../ui/Button";
-import { Segmented } from "../../../ui/Segmented";
-import { saving } from "../../../ui/toastStore";
+} from "../lib/api";
+import { sendsTo } from "../lib/destination";
+import { Button } from "./Button";
 import { ModelPicker } from "./ModelPicker";
+import { Segmented } from "./Segmented";
+import { saving } from "./toastStore";
 
 const THINKING = [
   { value: "auto", label: "自動" },
@@ -94,7 +94,23 @@ function ManualRow({
   );
 }
 
-export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
+const THINKING_NAME: Record<string, string> = Object.fromEntries(
+  THINKING.map((t) => [t.value, t.label]),
+);
+
+/**
+ * The model section of a Bot. `drawer` is the short form in the chat's Bot
+ * settings panel: the main model and its thinking level, with no backups.
+ */
+export function ModelCard({
+  id,
+  initial,
+  drawer = false,
+}: {
+  id: number;
+  initial: BotModels;
+  drawer?: boolean;
+}) {
   const [models, setModels] = useState(initial);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [error, setError] = useState("");
@@ -108,10 +124,10 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
       .catch(() => setError("讀不到服務清單"));
   }, []);
 
-  async function save(next: BotModels) {
+  async function save(next: BotModels, what?: string) {
     const before = models;
     setModels(next);
-    const saved = await saving(() => api.setBotModels(id, next));
+    const saved = await saving(() => api.setBotModels(id, next), what);
     setModels(saved ?? before);
   }
 
@@ -120,7 +136,8 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
 
   function pickMain(provider_id: number, model: string) {
     const main = { provider_id, model, thinking };
-    void save({ main, fallbacks: models.fallbacks });
+    const name = providers.find((p) => p.id === provider_id)?.name ?? model;
+    void save({ main, fallbacks: models.fallbacks }, `模型改成 ${name}`);
   }
   function pickFallback(rank: number, provider_id: number, model: string) {
     const m = { provider_id, model, thinking };
@@ -142,11 +159,47 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
   }
   function setThinking(t: string) {
     if (!models.main) return;
-    void save({
-      main: { ...models.main, thinking: t },
-      fallbacks: models.fallbacks.map((f) => ({ ...f, thinking: t })),
-    });
+    void save(
+      {
+        main: { ...models.main, thinking: t },
+        fallbacks: models.fallbacks.map((f) => ({ ...f, thinking: t })),
+      },
+      `思考改成 ${THINKING_NAME[t] ?? t}`,
+    );
   }
+
+  if (drawer)
+    return (
+      <div className="model-drawer">
+        {providers.length === 0 && (
+          <p className="sub">先到「模型」加一個服務</p>
+        )}
+        <ModelPicker
+          label="主要模型"
+          providers={providers}
+          value={models.main}
+          onPick={pickMain}
+          onManual={() => setTyping("main")}
+        />
+        {typing === "main" && (
+          <ManualRow
+            providers={providers}
+            onUse={applyTyped}
+            onCancel={() => setTyping(null)}
+          />
+        )}
+        <div className="model-think">
+          <span className="model-cap">思考</span>
+          <Segmented
+            label="思考"
+            value={thinking}
+            options={THINKING}
+            onChange={setThinking}
+          />
+        </div>
+        {error && <p className="msg bad">{error}</p>}
+      </div>
+    );
 
   return (
     <section className="card model-card">

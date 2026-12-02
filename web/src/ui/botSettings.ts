@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, type BotSettings } from "../../../lib/api";
-import { saving } from "../../../ui/toastStore";
+import { api, type BotSettings } from "../lib/api";
+import { saving } from "./toastStore";
 
 export type Kind =
   | { type: "bool" }
@@ -51,14 +51,14 @@ export function useBotSettings(who: string) {
       .catch(() => setError("讀不到設定"));
   }, [who]);
 
-  const apply = useCallback(async (key: string, call: Call) => {
-    const next = await saving(call);
+  const apply = useCallback(async (key: string, call: Call, what?: string) => {
+    const next = await saving(call, what);
     if (next) setSettings((s) => (s ? { ...s, [key]: next } : s));
   }, []);
 
   const set = useCallback(
-    (key: string, value: unknown) =>
-      apply(key, () => api.putBotSetting(who, key, value)),
+    (key: string, value: unknown, what?: string) =>
+      apply(key, () => api.putBotSetting(who, key, value), what),
     [apply, who],
   );
   const reset = useCallback(
