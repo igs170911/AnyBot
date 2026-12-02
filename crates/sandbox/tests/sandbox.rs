@@ -9,7 +9,9 @@ mod real {
     use std::sync::Arc;
     use std::time::Instant;
 
-    use anybot_agent::{Closed, Engine, Hide, Jail, Sandbox, SandboxCall, SandboxRules};
+    use anybot_core::SandboxRules;
+    use anybot_sandbox::{Engine, Jail};
+    use anybot_tools::{Closed, Hide, Sandbox, SandboxCall};
 
     const LAUNCHER: &str = env!("CARGO_BIN_EXE_anybot_sandbox_launch");
 

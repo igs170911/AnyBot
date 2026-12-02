@@ -1,6 +1,6 @@
 //! The sandbox's list of forbidden paths, made from the same rules the gate
 //! uses (FR-gate-18): one list of 「block」 file rules, never two. The
-//! sandbox itself (Landlock, sandbox-exec) is built from this in `crate::sandbox`.
+//! sandbox itself (Landlock, sandbox-exec) is built from this in `anybot-sandbox`.
 
 use std::collections::HashMap;
 use std::path::Path;

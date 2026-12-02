@@ -17,7 +17,7 @@ const MODEL = [
   "crates/agent/src/prompt.rs",
   "crates/agent/src/prompt/",
   "crates/agent/src/files/words.rs",
-  "crates/agent/src/sandbox/words.rs",
+  "crates/sandbox/src/words.rs",
   "crates/agent/src/words.rs",
   "crates/tools/src/words.rs",
   "crates/provider/src/words.rs",

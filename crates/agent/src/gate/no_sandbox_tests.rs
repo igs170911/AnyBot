@@ -6,8 +6,8 @@ use serde_json::json;
 use tokio::sync::watch;
 
 use super::*;
-use crate::sandbox::Closed;
 use crate::test_support::setup;
+use anybot_tools::Closed;
 
 fn input(category: &str, text: &str) -> TryInput {
     TryInput {

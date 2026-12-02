@@ -24,7 +24,6 @@ mod words;
 #[cfg(test)]
 mod tests;
 
-pub use anybot_tools::Closed;
 pub use jail::{Engine, Jail};
 pub use launch::{LAUNCH_ARG, launch};
 pub use profile::profile;

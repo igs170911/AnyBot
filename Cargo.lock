@@ -58,7 +58,6 @@ dependencies = [
  "grep-regex",
  "grep-searcher",
  "ignore",
- "landlock",
  "nix 0.29.0",
  "portable-pty",
  "rand_core 0.6.4",
@@ -106,6 +105,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-sandbox"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-tools",
+ "landlock",
+]
+
+[[package]]
 name = "anybot-server"
 version = "0.1.0"
 dependencies = [
@@ -113,6 +121,7 @@ dependencies = [
  "anybot-agent",
  "anybot-core",
  "anybot-provider",
+ "anybot-sandbox",
  "anybot-store",
  "argon2",
  "aws-lc-rs",

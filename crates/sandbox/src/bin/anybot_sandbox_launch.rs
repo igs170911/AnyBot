@@ -2,5 +2,5 @@
 
 fn main() {
     let args: Vec<std::ffi::OsString> = std::env::args_os().skip(2).collect();
-    anybot_agent::sandbox_launch(&args)
+    anybot_sandbox::launch(&args)
 }
