@@ -129,7 +129,7 @@ pub enum DoneReason {
 }
 
 /// One thing that happens while a model answers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
     /// A piece of the answer.
@@ -161,6 +161,18 @@ pub enum Event {
         cache_read: u64,
         /// Input tokens stored into cache.
         cache_write: u64,
+    },
+    /// How much of a subscription plan's allowance is used (Claude Code).
+    /// One kind per event.
+    PlanUsage {
+        /// The limit's kind, e.g. `five_hour` or `seven_day`.
+        kind: String,
+        /// Percent used, 0 to 100; `None` when not said.
+        percent: Option<f64>,
+        /// When the allowance resets, milliseconds since the Unix epoch.
+        resets_at_ms: Option<i64>,
+        /// `allowed`, `allowed_warning` or `rejected`.
+        status: String,
     },
     /// A line for the chat itself, not part of the answer (an external agent
     /// was stopped for acting without asking).

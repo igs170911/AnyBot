@@ -8,7 +8,7 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::types::{DoneReason, Event, Usage};
 
 /// What one payload means.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub enum Step {
     /// Events to forward now.
     Events(Vec<Event>),

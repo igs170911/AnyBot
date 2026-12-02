@@ -385,3 +385,30 @@ async fn key_variables_are_not_passed_to_the_agent() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+#[tokio::test]
+async fn plan_allowance_arrives_as_two_events() {
+    let pool = AcpPool::default();
+    let a = client("plan", "plan", &pool);
+    let events = collect(a.chat(&ask(None, user("hi")))).await;
+    let plans: Vec<(String, Option<f64>, String)> = events
+        .iter()
+        .filter_map(|e| match e {
+            Event::PlanUsage {
+                kind,
+                percent,
+                resets_at_ms: Some(_),
+                status,
+            } => Some((kind.clone(), *percent, status.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        plans,
+        [
+            ("five_hour".into(), Some(32.0), "allowed".into()),
+            ("seven_day".into(), Some(18.0), "allowed".into()),
+        ]
+    );
+    assert_eq!(text_of(&events), "ok");
+}

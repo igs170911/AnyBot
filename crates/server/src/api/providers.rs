@@ -94,6 +94,7 @@ fn view(p: &Provider) -> Value {
         "model_count": p.models.len(),
         "last_test_ok": p.last_test_ok,
         "has_key": p.key_secret_id.is_some(),
+        "plan": p.plan,
     })
 }
 

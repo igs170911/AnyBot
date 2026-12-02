@@ -6,7 +6,8 @@
 //! answers), `slow` (never finish, ignore cancel), `slowcancel` (never finish,
 //! honour cancel), `silent` (never write after the prompt), `crash` (exit on
 //! prompt), `models` (offer two models and report the chosen one),
-//! `config` (the same, offered as a `configOptions` model option).
+//! `config` (the same, offered as a `configOptions` model option), `plan`
+//! (report the Claude Code allowance: five hours 0.32, seven days 18).
 
 use std::io::{BufRead, Write};
 use std::sync::mpsc;
@@ -25,6 +26,19 @@ fn chunk(session: &str, kind: &str, text: &str) {
         &json!({ "jsonrpc": "2.0", "method": "session/update", "params": {
             "sessionId": session,
             "update": { "sessionUpdate": kind, "content": { "type": "text", "text": text } },
+        }}),
+    );
+}
+
+/// A `usage_update` the way claude-agent-acp sends the plan allowance.
+fn rate_limit(session: &str, kind: &str, utilization: f64, resets_at: i64) {
+    send(
+        &json!({ "jsonrpc": "2.0", "method": "session/update", "params": {
+            "sessionId": session,
+            "update": { "sessionUpdate": "usage_update", "used": 1, "size": 2,
+                "_meta": { "_claude/rateLimit": {
+                    "status": "allowed", "rateLimitType": kind,
+                    "utilization": utilization, "resetsAt": resets_at } } },
         }}),
     );
 }
@@ -209,7 +223,14 @@ impl Agent {
             return;
         }
         chunk(session, "agent_thought_chunk", "想一想");
-        if self.has("echo") {
+        if self.has("plan") {
+            let soon = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+            rate_limit(session, "five_hour", 0.32, soon + 2 * 3600);
+            rate_limit(session, "seven_day", 18.0, soon + 3 * 86_400);
+            chunk(session, "agent_message_chunk", "ok");
+        } else if self.has("echo") {
             chunk(
                 session,
                 "agent_message_chunk",

@@ -6,7 +6,7 @@ mod tests;
 use std::time::Instant;
 
 use anybot_provider::{ErrorKind, Event, Message, ProviderError, Request, Thinking, Usage};
-use anybot_store::{BotModel, NewEvent, Thread};
+use anybot_store::{BotModel, NewEvent, PlanReading, Thread};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
@@ -248,7 +248,7 @@ impl Turn<'_> {
             {
                 batch.push(next);
             }
-            if let Some(end) = self.handle(batch).await? {
+            if let Some(end) = self.handle(batch, m.provider_id).await? {
                 return Ok(end);
             }
         }
@@ -256,7 +256,7 @@ impl Turn<'_> {
 
     /// Write a batch of events; joins neighbouring text pieces into one
     /// event. Returns how the call ended, if this batch ended it.
-    async fn handle(&mut self, batch: Vec<Event>) -> Result<Option<Ended>> {
+    async fn handle(&mut self, batch: Vec<Event>, provider_id: i64) -> Result<Option<Ended>> {
         let mut pending = String::new();
         let mut lines = Vec::new();
         let mut end = None;
@@ -276,6 +276,23 @@ impl Turn<'_> {
                         cache_read,
                         cache_write,
                     };
+                }
+                Event::PlanUsage {
+                    kind,
+                    percent,
+                    resets_at_ms,
+                    status,
+                } => {
+                    let reading = PlanReading {
+                        kind,
+                        percent,
+                        resets_at_ms,
+                        status,
+                    };
+                    self.agent
+                        .db()
+                        .record_plan_usage(provider_id, reading)
+                        .await?;
                 }
                 Event::Done { .. } => end = Some(Ended::Done),
                 Event::Error { kind, message } => {

@@ -258,3 +258,28 @@ async fn a_note_stays_with_the_answer() {
         other => unreachable!("{other:?}"),
     }
 }
+
+#[tokio::test]
+async fn plan_usage_is_stored_and_not_written_into_the_chat() {
+    let s = setup("turn-plan", 1).await;
+    s.fake.script(
+        1,
+        vec![
+            Step::Plan("five_hour", 32.0),
+            Step::Plan("seven_day", 18.0),
+            Step::Text("好"),
+            Step::Done,
+        ],
+    );
+    say(&s, "c1", "嗨").await;
+    wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    let plan = s.db.get_provider(1).await.unwrap().unwrap().plan.unwrap();
+    assert_eq!(plan["five_hour"]["percent"], 32.0);
+    assert_eq!(plan["seven_day"]["percent"], 18.0);
+    assert!(
+        !kinds(&s.db, s.thread)
+            .await
+            .iter()
+            .any(|k| k == "provider.plan")
+    );
+}

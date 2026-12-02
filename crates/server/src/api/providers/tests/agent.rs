@@ -130,3 +130,20 @@ async fn trying_an_agent_streams_its_answer() {
         .collect();
     assert_eq!(texts, ["one", " two", " three"]);
 }
+
+#[tokio::test]
+async fn providers_list_carries_the_plan_allowance() {
+    let mut c = login("agent_plan").await;
+    let id = add(&mut c, "claude", fake()).await;
+    assert_eq!(stored(&mut c, id).await["plan"], Value::Null);
+    let r = anybot_store::PlanReading {
+        kind: "five_hour".into(),
+        percent: Some(32.0),
+        resets_at_ms: Some(1_800_000_000_000_i64),
+        status: "allowed_warning".into(),
+    };
+    assert!(c.db.record_plan_usage(id, r).await.unwrap());
+    let p = stored(&mut c, id).await;
+    assert_eq!(p["plan"]["five_hour"]["percent"], 32.0);
+    assert_eq!(p["plan"]["five_hour"]["status"], "allowed_warning");
+}

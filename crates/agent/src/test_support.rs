@@ -39,6 +39,8 @@ pub enum Step {
     /// Never send anything more, never close.
     Hang,
     Usage(u64, u64),
+    /// A plan allowance reading: kind and percent.
+    Plan(&'static str, f64),
     Done,
     Fail(ErrorKind),
     /// A line for the chat (an external agent was stopped).
@@ -123,6 +125,12 @@ impl Gateway for Fake {
                             output: o,
                             cache_read: 0,
                             cache_write: 0,
+                        },
+                        Step::Plan(k, p) => Event::PlanUsage {
+                            kind: k.into(),
+                            percent: Some(p),
+                            resets_at_ms: Some(1_800_000_000_000),
+                            status: "allowed".into(),
                         },
                         Step::Done => Event::Done {
                             reason: DoneReason::Stop,

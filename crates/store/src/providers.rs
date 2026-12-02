@@ -38,6 +38,9 @@ pub struct Provider {
     pub last_test_ok: Option<bool>,
     /// Creation time, milliseconds since the Unix epoch.
     pub created_ms: i64,
+    /// The subscription allowance last reported, keyed by limit kind; see
+    /// [`Db::record_plan_usage`].
+    pub plan: Option<serde_json::Value>,
 }
 
 /// Fields of a service about to be added or changed.
@@ -76,7 +79,7 @@ impl NewProvider {
 }
 
 const COLUMNS: &str = "id, name, protocol, base_url, key_secret_id, models_json, last_test_ok, \
-     created_ms, mode, agent_kind, launch, test_state";
+     created_ms, mode, agent_kind, launch, test_state, plan_json";
 
 fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
     let models: String = r.get(5)?;
@@ -93,6 +96,9 @@ fn from_row(r: &Row<'_>) -> rusqlite::Result<Provider> {
         agent_kind: r.get(9)?,
         launch: r.get(10)?,
         test_state: r.get(11)?,
+        plan: r
+            .get::<_, Option<String>>(12)?
+            .and_then(|t| serde_json::from_str(&t).ok()),
     })
 }
 

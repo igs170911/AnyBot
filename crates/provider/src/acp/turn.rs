@@ -17,13 +17,45 @@ use crate::types::{DoneReason, Event};
 pub(super) const CANCEL_GRACE: Duration = Duration::from_secs(2);
 
 /// What one `session/update` means for the chat.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub(super) enum Update {
     Text(String),
     Thought(String),
     /// A tool call that is already running or done: the agent did not ask.
     Acted,
+    /// The subscription's allowance, as the agent reports it.
+    Plan(Event),
     Ignore,
+}
+
+/// Read `_meta["_claude/rateLimit"]` of a `usage_update`.
+fn plan_usage(update: &Value) -> Option<Event> {
+    let info = update.pointer("/_meta/_claude~1rateLimit")?;
+    let kind = info
+        .get("rateLimitType")
+        .and_then(Value::as_str)?
+        .to_owned();
+    // At most 1 is a fraction; above 1 the agent already said percent.
+    let percent = info
+        .get("utilization")
+        .and_then(Value::as_f64)
+        .map(|u| if u <= 1.0 { u * 100.0 } else { u })
+        .map(|p| (p * 100.0).round() / 100.0);
+    let resets_at_ms = info
+        .get("resetsAt")
+        .and_then(Value::as_f64)
+        .map(|s| (s * 1000.0) as i64);
+    let status = info
+        .get("status")
+        .and_then(Value::as_str)
+        .unwrap_or("allowed")
+        .to_owned();
+    Some(Event::PlanUsage {
+        kind,
+        percent,
+        resets_at_ms,
+        status,
+    })
 }
 
 /// Read one `update` object of a `session/update` notification.
@@ -51,6 +83,7 @@ pub(super) fn classify(update: &Value) -> Update {
                 Update::Ignore
             }
         }
+        Some("usage_update") => plan_usage(update).map_or(Update::Ignore, Update::Plan),
         _ => Update::Ignore,
     }
 }
@@ -179,6 +212,7 @@ async fn step(
             let ev = match classify(update) {
                 Update::Text(text) => Event::TextDelta { text },
                 Update::Thought(text) => Event::ThinkingDelta { text },
+                Update::Plan(e) => e,
                 Update::Acted => return acted(live, spec, id, tx).await,
                 Update::Ignore => return Step::Go,
             };
@@ -243,6 +277,7 @@ mod tests {
     use serde_json::json;
 
     use super::{Update, classify};
+    use crate::types::Event;
 
     #[test]
     fn updates_are_read_by_kind() {
@@ -266,5 +301,26 @@ mod tests {
         assert_eq!(classify(&tool("read", "completed")), Update::Acted);
         assert_eq!(classify(&tool("execute", "pending")), Update::Ignore);
         assert_eq!(classify(&tool("think", "in_progress")), Update::Ignore);
+    }
+
+    #[test]
+    fn rate_limit_becomes_percent_and_milliseconds() {
+        let usage = |u: f64| {
+            json!({"sessionUpdate": "usage_update", "_meta": {"_claude/rateLimit": {
+                "status": "allowed_warning", "rateLimitType": "five_hour",
+                "utilization": u, "resetsAt": 1_800_000_000}}})
+        };
+        let want = |p: f64| {
+            Update::Plan(Event::PlanUsage {
+                kind: "five_hour".into(),
+                percent: Some(p),
+                resets_at_ms: Some(1_800_000_000_000),
+                status: "allowed_warning".into(),
+            })
+        };
+        assert_eq!(classify(&usage(0.32)), want(32.0));
+        assert_eq!(classify(&usage(18.0)), want(18.0));
+        let plain = json!({"sessionUpdate": "usage_update", "used": 5});
+        assert_eq!(classify(&plain), Update::Ignore);
     }
 }
