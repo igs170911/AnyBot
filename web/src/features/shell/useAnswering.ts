@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 import type { State } from "../../avatar/states";
 import { onServerEvent } from "../../lib/eventStream";
 
-/** Who is answering in each group chat (by chat id), and how their face looks. */
+/**
+ * Who is answering in each chat (by chat id), and how their face looks. In a
+ * single Bot's chat the speaker is the Bot itself.
+ */
 export type Answering = Record<number, { speaker: number; mood: State }>;
 
 /** How long "done" shows before the face goes back to rest. */
 const DONE_MS = 3000;
 
-/** Follows the event stream: each group's current speaker with their mood. */
+/** Follows the event stream: each chat's current speaker with their mood. */
 export function useAnswering(): Answering {
   const [now, setNow] = useState<Answering>({});
   useEffect(() => {
@@ -23,9 +26,12 @@ export function useAnswering(): Answering {
       if (chat === null) return;
       const body = (ev.body ?? {}) as Record<string, unknown>;
       const who = body.speaker;
-      if (ev.kind === "turn.started" && typeof who === "number") {
+      if (ev.kind === "turn.started") {
         clearTimeout(timers.get(chat));
-        set(chat, { speaker: who, mood: "think" });
+        set(chat, {
+          speaker: typeof who === "number" ? who : chat,
+          mood: "think",
+        });
       } else if (ev.kind === "text.delta") {
         setNow((old) => {
           const cur = old[chat];

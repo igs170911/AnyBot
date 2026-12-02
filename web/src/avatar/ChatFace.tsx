@@ -30,7 +30,9 @@ export function ChatFace({
   /** How the front face looks. */
   mood?: State;
 }) {
-  if (bot.kind !== "group") return <BotFace face={bot.face} scale={scale} />;
+  if (bot.kind !== "group") {
+    return <BotFace face={bot.face} scale={scale} state={mood} />;
+  }
   const all = bot.members
     .map((id) => bots.find((b) => b.id === id))
     .filter((b): b is Bot => b !== undefined);
