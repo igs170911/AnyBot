@@ -1,9 +1,10 @@
 //! Secrets as the 管理 page sees them: add, change, list (never the value), delete, and the audited use by a Bot.
 
 use rusqlite::{OptionalExtension, params};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::{Vault, open, seal};
+use super::checks::{check_env, check_name, check_value, taken};
+use super::{Vault, kinds, open, seal};
 use crate::error::{Error, Result};
 use crate::settings::now_ms;
 use crate::{Db, NewEvent};
@@ -13,11 +14,11 @@ use crate::{Db, NewEvent};
 pub enum Kind {
     /// A provider or MCP key; only AnyBot itself uses it.
     ServiceKey,
-    /// Website login (not available yet).
+    /// Website login: sites, user name, password, optional two-step secret.
     Login,
-    /// Payment card (not available yet).
+    /// Payment card.
     Card,
-    /// Contact details (not available yet).
+    /// Contact details.
     Contact,
     /// A token a command may be given, such as `GITHUB_TOKEN`.
     CommandKey,
@@ -47,12 +48,17 @@ impl Kind {
         .into_iter()
         .find(|k| k.as_str() == text)
     }
+
+    /// Whether the value is a set of fields (JSON) rather than one string.
+    pub fn is_structured(self) -> bool {
+        matches!(self, Self::Login | Self::Card | Self::Contact)
+    }
 }
 
 /// A secret to add.
 #[derive(Debug, Clone)]
 pub struct NewSecret {
-    /// Service key or command key (the other kinds are not built yet).
+    /// What it is.
     pub kind: Kind,
     /// Shown in lists and used in `{{secret:name}}`.
     pub name: String,
@@ -62,7 +68,8 @@ pub struct NewSecret {
     pub hint: String,
     /// Bots that may use it (command keys only).
     pub bots: Vec<i64>,
-    /// The value. Never stored or logged as is.
+    /// The value. Never stored or logged as is. For a login, card or contact
+    /// it is the JSON text of its fields (see `kinds`).
     pub value: String,
 }
 
@@ -77,7 +84,8 @@ pub struct SecretPatch {
     pub hint: Option<String>,
     /// New list of Bots that may use it.
     pub bots: Option<Vec<i64>>,
-    /// New value (write-only).
+    /// New value (write-only). For a login, card or contact it is the JSON
+    /// text of the fields to change; the others stay as they are.
     pub value: Option<String>,
 }
 
@@ -105,6 +113,9 @@ pub struct SecretInfo {
     pub env_name: Option<String>,
     /// Hint for the Bot.
     pub hint: String,
+    /// The fields a list may show: sites and user name of a login, brand,
+    /// last four digits and expiry of a card. Never a value.
+    pub meta: Value,
     /// Bots that may use it.
     pub bots: Vec<i64>,
     /// Creation time.
@@ -129,6 +140,9 @@ pub struct Use<'a> {
     pub approved_by: &'a str,
 }
 
+/// `(id, kind, name, nonce, ciphertext)` of a stored secret.
+type Sealed = (i64, String, String, Vec<u8>, Vec<u8>);
+
 /// What uses a secret, as a word for a log or a message (no translation needed).
 fn plain_use(coded: &str) -> String {
     match anybot_core::decode(coded) {
@@ -143,58 +157,13 @@ fn plain_use(coded: &str) -> String {
     }
 }
 
-fn check_name(name: &str) -> Result<()> {
-    let bad = |code: &str| Err(Error::bad_secret(code, &[]));
-    let n = name.chars().count();
-    if name.trim() != name || n == 0 {
-        return bad("secret_name_empty");
-    }
-    if n > 40 {
-        return bad("secret_name_long");
-    }
-    if name.contains(['{', '}']) {
-        return bad("secret_name_braces");
-    }
-    Ok(())
-}
-
-fn check_env(env: &str) -> Result<()> {
-    let ok = env
-        .chars()
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && env.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    if ok && env.len() <= 64 {
-        Ok(())
-    } else {
-        Err(Error::bad_secret("secret_env_bad", &[]))
-    }
-}
-
-fn check_value(value: &str) -> Result<()> {
-    if value.is_empty() {
-        return Err(Error::bad_secret("secret_value_empty", &[]));
-    }
-    Ok(())
-}
-
-fn taken(e: rusqlite::Error) -> Error {
-    match e {
-        rusqlite::Error::SqliteFailure(f, _)
-            if f.code == rusqlite::ErrorCode::ConstraintViolation =>
-        {
-            Error::bad_secret("secret_name_taken", &[])
-        }
-        other => other.into(),
-    }
-}
-
 const SELECT: &str =
     "SELECT s.id, s.kind, s.name, s.env_name, s.hint, s.bots_json, s.created_ms, s.updated_ms,
         s.last_used_ms, s.last_used_by, s.last_used_for,
         (SELECT group_concat(name, char(31)) FROM providers WHERE key_secret_id = s.id),
         EXISTS (SELECT 1 FROM https_certs WHERE key_secret_id = s.id),
-        EXISTS (SELECT 1 FROM push_vapid WHERE secret_id = s.id)
+        EXISTS (SELECT 1 FROM push_vapid WHERE secret_id = s.id),
+        s.meta_json
      FROM secrets s";
 
 fn info_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<SecretInfo> {
@@ -218,6 +187,7 @@ fn info_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<SecretInfo> {
         name: r.get(2)?,
         env_name: r.get(3)?,
         hint: r.get(4)?,
+        meta: serde_json::from_str(&r.get::<_, String>(14)?).unwrap_or_default(),
         bots: serde_json::from_str(&bots).unwrap_or_default(),
         created_ms: r.get(6)?,
         updated_ms: r.get(7)?,
@@ -238,7 +208,7 @@ fn info_of(r: &rusqlite::Row<'_>) -> rusqlite::Result<SecretInfo> {
     })
 }
 
-async fn log(db: &Db, action: &str, id: i64, name: &str, extra: serde_json::Value) {
+pub(super) async fn log(db: &Db, action: &str, id: i64, name: &str, extra: serde_json::Value) {
     let body = json!({"action": action, "id": id, "name": name, "detail": extra});
     // The log is a record, not part of the work: a failure here must not undo it.
     let _ = db
@@ -272,11 +242,19 @@ impl Vault {
     pub async fn add_secret(&self, db: &Db, new: NewSecret) -> Result<i64> {
         check_name(&new.name)?;
         check_value(&new.value)?;
-        match new.kind {
-            Kind::ServiceKey => {}
-            Kind::CommandKey => check_env(new.env_name.as_deref().unwrap_or_default())?,
-            _ => return Err(Error::bad_secret("secret_kind_unsupported", &[])),
-        }
+        let (plain, meta) = match new.kind {
+            Kind::ServiceKey => (new.value.clone(), "{}".to_owned()),
+            Kind::CommandKey => {
+                check_env(new.env_name.as_deref().unwrap_or_default())?;
+                (new.value.clone(), "{}".to_owned())
+            }
+            structured => {
+                let fields: Value = serde_json::from_str(&new.value)
+                    .map_err(|_| Error::bad_secret("secret_fields_bad", &[]))?;
+                let p = kinds::prepare(structured, &fields)?;
+                (p.payload, p.meta)
+            }
+        };
         let key = self.master(db, true).await?;
         let (kind, name) = (new.kind, new.name.clone());
         let id = db
@@ -284,13 +262,13 @@ impl Vault {
                 let tx = conn.transaction()?;
                 let bots = serde_json::to_string(&new.bots)?;
                 tx.execute(
-                    "INSERT INTO secrets (kind, name, nonce, ciphertext, created_ms, updated_ms, env_name, hint, bots_json)
-                     VALUES (?1, ?2, x'', x'', ?3, ?3, ?4, ?5, ?6)",
-                    params![kind.as_str(), new.name, now_ms(), new.env_name, new.hint, bots],
+                    "INSERT INTO secrets (kind, name, nonce, ciphertext, created_ms, updated_ms, env_name, hint, bots_json, meta_json)
+                     VALUES (?1, ?2, x'', x'', ?3, ?3, ?4, ?5, ?6, ?7)",
+                    params![kind.as_str(), new.name, now_ms(), new.env_name, new.hint, bots, meta],
                 )
                 .map_err(taken)?;
                 let id = tx.last_insert_rowid();
-                let (nonce, ct) = seal(&key, id, &new.value)?;
+                let (nonce, ct) = seal(&key, id, &plain)?;
                 tx.execute(
                     "UPDATE secrets SET nonce = ?1, ciphertext = ?2 WHERE id = ?3",
                     params![nonce, ct, id],
@@ -306,7 +284,7 @@ impl Vault {
     }
 
     /// Change a secret. Returns false if there is no such secret.
-    pub async fn update_secret(&self, db: &Db, id: i64, patch: SecretPatch) -> Result<bool> {
+    pub async fn update_secret(&self, db: &Db, id: i64, mut patch: SecretPatch) -> Result<bool> {
         if let Some(n) = &patch.name {
             check_name(n)?;
         }
@@ -316,6 +294,7 @@ impl Vault {
         if let Some(e) = &patch.env_name {
             check_env(e)?;
         }
+        let meta = self.merge_fields(db, id, &mut patch).await?;
         let key = self.master(db, patch.value.is_some()).await.ok();
         let sealed_with = if patch.value.is_some() {
             Some(key.ok_or_else(|| Error::master_key("master_key_no_edit", &[]))?)
@@ -333,7 +312,7 @@ impl Vault {
         .filter_map(|(n, on)| on.then_some(n))
         .collect();
         let out = db
-            .write(move |conn| apply_patch(conn, id, patch, sealed_with.as_ref()))
+            .write(move |conn| apply_patch(conn, id, patch, meta, sealed_with.as_ref()))
             .await;
         self.forget_redactor().await;
         let name = out?;
@@ -406,13 +385,15 @@ impl Vault {
         Ok(value)
     }
 
-    /// Every `(name, value)`, opened. For the output filter only.
+    /// Every `(name, value)`, opened. For the output filter only. A login,
+    /// card or contact gives one pair per sensitive field.
     pub(super) async fn all_plain(&self, db: &Db) -> Result<Vec<(String, String)>> {
-        let rows: Vec<(i64, String, Vec<u8>, Vec<u8>)> = db
+        let rows: Vec<Sealed> = db
             .read(|c| {
-                let mut st = c.prepare("SELECT id, name, nonce, ciphertext FROM secrets")?;
-                let rows =
-                    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+                let mut st = c.prepare("SELECT id, kind, name, nonce, ciphertext FROM secrets")?;
+                let rows = st.query_map([], |r| {
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                })?;
                 Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
             })
             .await?;
@@ -420,9 +401,20 @@ impl Vault {
             return Ok(Vec::new());
         }
         let key = self.master(db, false).await?;
-        rows.into_iter()
-            .map(|(id, name, nonce, ct)| Ok((name, open(&key, id, &nonce, &ct)?)))
-            .collect()
+        let mut out = Vec::new();
+        for (id, kind, name, nonce, ct) in rows {
+            let plain = open(&key, id, &nonce, &ct)?;
+            if Kind::parse(&kind).is_some_and(Kind::is_structured) {
+                out.extend(
+                    kinds::sensitive(&kind, &plain)
+                        .into_iter()
+                        .map(|v| (name.clone(), v)),
+                );
+            } else {
+                out.push((name, plain));
+            }
+        }
+        Ok(out)
     }
 }
 
@@ -430,6 +422,7 @@ fn apply_patch(
     conn: &mut rusqlite::Connection,
     id: i64,
     patch: SecretPatch,
+    meta: Option<String>,
     key: Option<&super::Key>,
 ) -> Result<Option<String>> {
     let tx = conn.transaction()?;
@@ -465,6 +458,12 @@ fn apply_patch(
         tx.execute(
             "UPDATE secrets SET nonce = ?1, ciphertext = ?2 WHERE id = ?3",
             params![nonce, ct, id],
+        )?;
+    }
+    if let Some(m) = &meta {
+        tx.execute(
+            "UPDATE secrets SET meta_json = ?1 WHERE id = ?2",
+            params![m, id],
         )?;
     }
     tx.execute(

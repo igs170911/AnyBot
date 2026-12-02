@@ -58,6 +58,7 @@ export const gateEn: Shape<typeof gateZh> = {
     screen: "Screen",
     mcp: "MCP",
     attachment: "Attachment",
+    secret: "Secrets",
     tool: "Tool",
   },
   action: {
@@ -73,6 +74,7 @@ export const gateEn: Shape<typeof gateZh> = {
     look: "look",
     operate: "operate",
     call: "call",
+    list: "list",
   },
   result: { block: "Block", ask: "Ask", allow: "Allow" },
   machine: { all: "All machines", host: "Host" },
@@ -124,6 +126,7 @@ export const gateEn: Shape<typeof gateZh> = {
     targetBrowser:
       "A domain, optionally followed by text:word|word, e.g. * text:pay|buy",
     targetScreen: "An app name",
+    targetSecret: "kind of secret (login, card, contact), or *",
     targetMcp: "server/tool, e.g. github/*",
     targetAttachment: "A file name pattern, e.g. *.pem",
     targetTool: "A tool name",
@@ -143,6 +146,7 @@ export const gateEn: Shape<typeof gateZh> = {
     placeholderFile: "e.g. ~/.ssh/id_rsa",
     placeholderBrowser: "e.g. https://shop.example.com text:pay",
     placeholderScreen: "e.g. Terminal",
+    placeholderSecret: "e.g. login",
     placeholderMcp: "e.g. github/create_issue",
     placeholderAttachment: "e.g. id_rsa",
     placeholderTool: "e.g. now",

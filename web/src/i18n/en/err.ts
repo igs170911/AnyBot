@@ -122,6 +122,26 @@ export const err: Messages["err"] = {
   secret_name_braces: "The name cannot contain curly braces",
   secret_env_bad:
     "An environment variable name can only use letters, digits and underscores, and cannot start with a digit",
+  secret_fields_bad: "The content is not in the right format",
+  secret_sites_many: "At most 10 websites",
+  secret_site_long: "The website address is too long (200 characters at most)",
+  secret_login_password: "The password cannot be empty",
+  secret_totp_bad:
+    "The two-step key is not valid: use letters A-Z and digits 2-7, or an otpauth:// link",
+  secret_card_number: "The card number must be 12 to 19 digits",
+  secret_card_luhn:
+    "The card number did not pass the check; please look for a typo",
+  secret_card_expiry: "The expiry must look like MM/YY, for example 12/29",
+  secret_card_cvv: "The security code is 3 or 4 digits",
+  secret_card_locked:
+    "The card number cannot change once saved; delete the card and add it again",
+  secret_contact_empty:
+    "Fill in at least one of name, address, phone and email",
+  secret_contact_email: "The email needs an @",
+  secret_contact_phone:
+    "A phone number may only have digits and + - ( ) spaces",
+  secret_import_empty: "Nothing in the file could be read",
+  secret_import_many: "At most 2000 lines in one import",
   secret_value_empty: "The value cannot be empty",
   secret_name_taken: "A command key with this name already exists",
   used_by_service: "Model service: {name}",

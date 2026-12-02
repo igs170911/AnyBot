@@ -45,16 +45,30 @@ export function tabTitle(base: string, unread: number): string {
 }
 
 /**
+ * What a live event is worth a sound for: `done` when a Bot finished a task,
+ * `approve` when an approval card is waiting. Streamed text and steps are not.
+ */
+export function soundCue(
+  kind: string,
+  body: unknown,
+): "done" | "approve" | null {
+  if (kind === "gate.asked") return "approve";
+  const reason = (body as { reason?: string } | null)?.reason;
+  return kind === "turn.ended" && reason === "done" ? "done" : null;
+}
+
+/**
  * A short sound for each new reply, but replies less than `gapMs` after the
  * last sound that played share it.
  */
-export function createSoundGate(play: () => void, gapMs = 1000) {
+export function createSoundGate(play: () => boolean | undefined, gapMs = 1000) {
   let last = Number.NEGATIVE_INFINITY;
   return (now: number): boolean => {
     if (now - last < gapMs) return false;
-    last = now;
-    play();
-    return true;
+    // a sound the page was not allowed to make does not hold up the next one
+    const played = play() !== false;
+    if (played) last = now;
+    return played;
   };
 }
 

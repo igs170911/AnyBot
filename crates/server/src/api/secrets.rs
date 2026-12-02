@@ -1,5 +1,8 @@
 //! `/api/secrets`: list (never values), add, change, delete; the recovery key (show, acknowledge, restore).
 
+mod csv;
+mod import;
+
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +25,8 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/secrets", get(list).post(add))
         .route("/secrets/{id}", put(change).delete(remove))
+        .route("/secrets/{id}/reveal", post(reveal))
+        .route("/secrets/import", post(import::import))
         .route("/secrets/recovery/show", post(recovery_show))
         .route("/secrets/recovery/acknowledge", post(recovery_ack))
         .route("/secrets/recovery/restore", post(recovery_restore))
@@ -34,6 +39,7 @@ fn view(s: &SecretInfo) -> Value {
         "name": s.name,
         "env_name": s.env_name,
         "hint": s.hint,
+        "meta": s.meta,
         "bots": s.bots,
         "created_ms": s.created_ms,
         "updated_ms": s.updated_ms,
@@ -68,7 +74,12 @@ struct NewBody {
     hint: String,
     #[serde(default)]
     bots: Vec<i64>,
+    /// A service key's or command key's value.
+    #[serde(default)]
     value: String,
+    /// The fields of a login, card or contact.
+    #[serde(default)]
+    fields: Option<Value>,
 }
 
 async fn add(
@@ -82,7 +93,7 @@ async fn add(
         env_name: body.env_name,
         hint: body.hint,
         bots: body.bots,
-        value: body.value,
+        value: value_text(kind, body.value, body.fields),
     };
     let vault = state.vault();
     let id = vault.add_secret(state.db(), new).await?;
@@ -93,6 +104,15 @@ async fn add(
     ))
 }
 
+/// The single string the store takes: the value itself, or the JSON of the fields.
+fn value_text(kind: Kind, value: String, fields: Option<Value>) -> String {
+    match (kind.is_structured(), fields) {
+        (true, Some(f)) => f.to_string(),
+        (true, None) => String::new(),
+        (false, _) => value,
+    }
+}
+
 #[derive(Deserialize)]
 struct PatchBody {
     name: Option<String>,
@@ -100,6 +120,7 @@ struct PatchBody {
     hint: Option<String>,
     bots: Option<Vec<i64>>,
     value: Option<String>,
+    fields: Option<Value>,
 }
 
 async fn change(
@@ -112,7 +133,7 @@ async fn change(
         env_name: body.env_name,
         hint: body.hint,
         bots: body.bots,
-        value: body.value,
+        value: body.fields.map(|f| f.to_string()).or(body.value),
     };
     let vault = state.vault();
     if !vault.update_secret(state.db(), id, patch).await? {
@@ -163,6 +184,26 @@ async fn confirm_password(
         Some(secs) => ApiError::locked(secs),
         None => ApiError::coded(StatusCode::UNAUTHORIZED, "wrong_password"),
     })
+}
+
+/// The value, after the login password was typed again (same lockout as logging in).
+async fn reveal(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path(id): Path<i64>,
+    Json(body): Json<ShowBody>,
+) -> Result<Json<Value>, ApiError> {
+    confirm_password(&state, peer, body.password).await?;
+    let shown = state
+        .vault()
+        .reveal_for_user(state.db(), id)
+        .await?
+        .ok_or_else(|| ApiError::missing("not_found_secret"))?;
+    Ok(Json(json!({
+        "value": shown.value,
+        "totp_code": shown.totp_code,
+        "totp_left": shown.totp_left,
+    })))
 }
 
 /// The 24 words. The first time (before the user said they saved them) no

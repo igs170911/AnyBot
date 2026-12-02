@@ -29,6 +29,7 @@ const CATEGORIES = [
   "screen",
   "mcp",
   "attachment",
+  "secret",
   "tool",
 ] as const;
 const ACTIONS: Record<string, string[]> = {
@@ -38,6 +39,7 @@ const ACTIONS: Record<string, string[]> = {
   screen: ["look", "operate"],
   mcp: ["call"],
   attachment: ["upload"],
+  secret: ["list"],
   tool: ["run"],
 };
 

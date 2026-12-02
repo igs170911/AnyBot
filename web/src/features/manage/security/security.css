@@ -102,7 +102,7 @@
 }
 
 .secret-dialog .field span {
-  width: 48px;
+  width: 124px;
 }
 
 .secret-bots {
@@ -200,4 +200,98 @@
   .recovery-words {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+.secrets-head-actions {
+  display: flex;
+  gap: var(--s1);
+}
+
+.secret-about {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  overflow-wrap: anywhere;
+}
+
+.secret-dots {
+  color: var(--sub);
+  letter-spacing: 1px;
+}
+
+.secret-sites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+  padding: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}
+
+.secret-sites .field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.secret-reveal-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.secret-values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+}
+
+.secret-values div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.secret-values dt {
+  min-width: 124px;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.secret-values dd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: 0;
+  min-width: 0;
+}
+
+.secret-plain,
+.secret-code {
+  overflow-wrap: anywhere;
+}
+
+.secret-code {
+  font-size: var(--fs-section);
+  letter-spacing: 2px;
+}
+
+.import-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  max-height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.import-rows li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
 }

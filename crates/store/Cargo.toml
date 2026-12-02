@@ -21,6 +21,9 @@ bip39 = "2.2.2"
 base64 = "0.22.1"
 # file names by content: the same bytes are kept once
 sha2 = "=0.10.9"
+# the 6-digit code of a login's two-step secret (RFC 6238: HMAC-SHA1)
+hmac = "=0.12.1"
+sha1 = "=0.10.7"
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }

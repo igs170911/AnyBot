@@ -39,8 +39,8 @@ pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};
 pub use secrets::{
-    CommandKeyHint, FileSource, KeySource, KeyState, Kind, LastUse, NewSecret, Redactor, Resolved,
-    SecretInfo, SecretPatch, Use, Vault,
+    CommandKeyHint, FileSource, KeySource, KeyState, Kind, LastUse, MAX_SITES, NewSecret, Redactor,
+    Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, check_fields,
 };
 pub use settings::{Source, Target, ViewCtx};
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};

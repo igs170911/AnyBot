@@ -83,6 +83,7 @@ impl PermissionGate {
             ),
             "mcp" => action("mcp", "call", text.to_owned()),
             "attachment" => action("attachment", "upload", text.to_owned()),
+            "secret" => action("secret", "list", text.to_owned()),
             _ => action("tool", "run", text.to_owned()),
         };
         let v = judge(&s.rules, &a, "host", &base);

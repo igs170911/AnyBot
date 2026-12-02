@@ -1,5 +1,6 @@
-import { Bell, Send, X } from "lucide-react";
+import { Bell, Send, Volume2, X } from "lucide-react";
 import { type Key, useT } from "../../i18n";
+import { playChime, primeChime } from "../../lib/chime";
 import { deviceLabel, type NotifyState } from "../../lib/notifyCore";
 import type { PushKinds } from "../../lib/pushApi";
 import { go } from "../../lib/router";
@@ -125,11 +126,25 @@ export function NotifyDialog({
         <h3>{t("notify.tab")}</h3>
         <div className="nf-row">
           <strong>{t("notify.tabAlert")}</strong>
-          <Toggle
-            label={t("notify.tabAlert")}
-            on={tab}
-            onChange={setTabAlert}
-          />
+          <div className="nf-row-end">
+            <button
+              type="button"
+              className="nf-test nf-preview"
+              aria-label={t("notify.previewAria")}
+              onClick={() => {
+                primeChime();
+                playChime();
+              }}
+            >
+              <Volume2 size={14} aria-hidden="true" />
+              {t("notify.preview")}
+            </button>
+            <Toggle
+              label={t("notify.tabAlert")}
+              on={tab}
+              onChange={setTabAlert}
+            />
+          </div>
         </div>
         <button
           type="button"

@@ -5,15 +5,21 @@
 //! sealed, all inside one write. Plaintext only leaves through
 //! [`Vault::reveal_for_request`], for the code that is about to send it.
 
+mod checks;
 mod key_source;
+mod kinds;
 mod placeholder;
 mod records;
 mod recovery;
 mod redact;
+mod structured;
+mod totp;
 mod words;
 
 #[cfg(test)]
 mod records_tests;
+#[cfg(test)]
+mod structured_tests;
 #[cfg(test)]
 mod tests;
 
@@ -29,10 +35,12 @@ use crate::Db;
 use crate::error::{Error, Result};
 use crate::settings::now_ms;
 pub use key_source::{FileSource, Key, KeySource, Standard};
+pub use kinds::MAX_SITES;
 pub use placeholder::{CommandKeyHint, Resolved};
 pub use records::{Kind, LastUse, NewSecret, SecretInfo, SecretPatch, Use};
 pub use recovery::KeyState;
 pub use redact::Redactor;
+pub use structured::{Revealed, check_fields};
 
 const NONCE_LEN: usize = 12;
 

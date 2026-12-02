@@ -23,6 +23,7 @@ mod search;
 mod send;
 mod shell;
 mod terminal;
+mod vault;
 mod words;
 mod zip;
 
@@ -101,6 +102,16 @@ impl Files {
 
     /// The tools of this module (`read_result` is built in).
     pub fn tools(&self) -> Vec<Arc<dyn Tool>> {
+        let mut tools = self.file_tools();
+        if let Some(vault) = &self.vault {
+            tools.push(Arc::new(vault::VaultList {
+                vault: vault.clone(),
+            }));
+        }
+        tools
+    }
+
+    fn file_tools(&self) -> Vec<Arc<dyn Tool>> {
         vec![
             self.tool("read_file", words::READ_FILE, read::schema(), read::run),
             self.tool("edit_file", words::EDIT_FILE, edit::schema(), edit::run),

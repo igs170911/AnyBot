@@ -26,6 +26,8 @@ export const notify: Messages["notify"] = {
   whatFor: "Notify me when",
   tab: "This tab",
   tabAlert: "Show unread count in the title and play a sound",
+  preview: "Preview",
+  previewAria: "Preview the sound",
   test: "Send a test notification",
   foot: "When closed, notifications go through Apple/Google push services. The content is encrypted, so they can't read it.",
 };
