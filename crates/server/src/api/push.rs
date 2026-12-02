@@ -88,7 +88,7 @@ async fn subscribe(
         && push::unb64(&body.keys.p256dh).is_some_and(|k| k.len() == 65)
         && push::unb64(&body.keys.auth).is_some_and(|k| !k.is_empty());
     if !ok {
-        return Err(ApiError::bad_request("訂閱資料不正確"));
+        return Err(ApiError::bad("bad_subscription"));
     }
     let old = state.db().get_push_sub(&device.id).await?;
     let (done, ask, approve) = match (&body.kinds, &old) {
@@ -124,7 +124,7 @@ async fn set_kinds(
     Json(k): Json<Kinds>,
 ) -> Result<Json<Value>, ApiError> {
     let Some(mut sub) = state.db().get_push_sub(&device.id).await? else {
-        return Err(ApiError::conflict("這台裝置還沒開啟通知"));
+        return Err(ApiError::clash("push_off"));
     };
     (sub.done, sub.ask, sub.approve) = (k.done, k.ask, k.approve);
     let out = kinds_json(&sub);
@@ -137,12 +137,13 @@ async fn test(
     Extension(device): Extension<Device>,
 ) -> Result<Json<Value>, ApiError> {
     let Some(sub) = state.db().get_push_sub(&device.id).await? else {
-        return Err(ApiError::conflict("這台裝置還沒開啟通知"));
+        return Err(ApiError::clash("push_off"));
     };
     let keys = push::vapid(state.db(), state.vault()).await.map_err(map)?;
+    let lang = crate::lang::of_device(&state, &device.id).await;
     let payload = json!({
         "title": "AnyBot",
-        "body": "這是一則測試通知，看到它就表示通知正常",
+        "body": anybot_core::text(lang, "push.test_body"),
         "tag": "anybot-test",
         "url": "#/",
     })
@@ -155,15 +156,9 @@ async fn test(
         Outcome::Sent => Ok(Json(json!({ "sent": true }))),
         Outcome::Gone => {
             state.db().delete_push_endpoint(&sub.endpoint).await?;
-            Err(ApiError::new(
-                StatusCode::GONE,
-                "推播服務說這台裝置的訂閱已失效，請重新開啟通知",
-            ))
+            Err(ApiError::coded(StatusCode::GONE, "push_gone"))
         }
-        Outcome::Failed => Err(ApiError::new(
-            StatusCode::BAD_GATEWAY,
-            "推播服務沒有收下這則通知",
-        )),
+        Outcome::Failed => Err(ApiError::coded(StatusCode::BAD_GATEWAY, "push_refused")),
     }
 }
 

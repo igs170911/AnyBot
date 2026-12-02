@@ -6,7 +6,6 @@ mod tests;
 
 use anybot_store::Device;
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
 use serde::Deserialize;
@@ -39,7 +38,7 @@ async fn live_bot(state: &AppState, bot_id: i64) -> Result<(), ApiError> {
     if live {
         Ok(())
     } else {
-        Err(ApiError::new(StatusCode::NOT_FOUND, "找不到這個 Bot"))
+        Err(ApiError::missing("not_found_bot"))
     }
 }
 
@@ -65,7 +64,7 @@ async fn list(
 ) -> Result<Json<Value>, ApiError> {
     live_bot(&state, bot_id).await?;
     let before = match q.before.as_deref() {
-        Some(s) => Some(parse_cursor(s).ok_or_else(|| ApiError::bad_request("before 不對"))?),
+        Some(s) => Some(parse_cursor(s).ok_or_else(|| ApiError::bad("bad_cursor"))?),
         None => None,
     };
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);

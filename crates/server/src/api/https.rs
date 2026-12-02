@@ -27,7 +27,10 @@ pub fn routes() -> Router<AppState> {
 
 fn map(e: TlsError) -> ApiError {
     match e {
-        TlsError::Pem(_) | TlsError::Config(_) => ApiError::bad_request(e.to_string()),
+        TlsError::Pem { .. } | TlsError::Config(_) => {
+            let (code, detail) = e.parts();
+            ApiError::bad(code).with(&[("detail", &detail)])
+        }
         other => {
             eprintln!("https 錯誤：{other}");
             ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, other.to_string())
@@ -173,12 +176,12 @@ async fn qr(headers: HeaderMap, Query(q): Query<QrQuery>) -> Result<Response, Ap
     let file = match q.kind.as_str() {
         "cer" => "anybot-root.cer",
         "mobileconfig" => "anybot-root.mobileconfig",
-        _ => return Err(ApiError::bad_request("kind 只能是 cer 或 mobileconfig")),
+        _ => return Err(ApiError::bad("bad_cert_kind")),
     };
     let host = headers
         .get(header::HOST)
         .and_then(|h| h.to_str().ok())
-        .ok_or_else(|| ApiError::bad_request("缺少 Host"))?;
+        .ok_or_else(|| ApiError::bad("host_missing"))?;
     let code = qrcode::QrCode::new(format!("http://{host}/{file}").as_bytes())
         .map_err(|_| ApiError::internal())?;
     let svg = code

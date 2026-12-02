@@ -66,7 +66,7 @@ async fn revoke(
     Path(id): Path<String>,
 ) -> Result<Response, ApiError> {
     if !state.revoke_device(&id).await? {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "找不到這個裝置"));
+        return Err(ApiError::missing("not_found_device"));
     }
     log(
         &state,

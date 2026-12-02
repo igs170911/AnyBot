@@ -100,7 +100,7 @@ async fn try_it(
 ) -> Result<impl IntoResponse, ApiError> {
     let model = body.model.trim().to_owned();
     if model.is_empty() || body.text.trim().is_empty() || body.text.chars().count() > MAX_TEXT {
-        return Err(ApiError::bad_request("要選一個模型，問題不能空白"));
+        return Err(ApiError::bad("try_need"));
     }
     let p = state.db().get_provider(id).await?.ok_or_else(not_found)?;
     let (out, stream) = mpsc::channel(16);

@@ -35,14 +35,9 @@ impl BotQuery {
         if bot == "default" {
             return Ok(Some(Target::Default));
         }
-        let id: i64 = bot
-            .parse()
-            .map_err(|_| ApiError::bad_request("不認得的 Bot"))?;
+        let id: i64 = bot.parse().map_err(|_| ApiError::bad("bad_bot_ref"))?;
         if state.db().get_bot(id).await?.is_none() {
-            return Err(ApiError::new(
-                axum::http::StatusCode::NOT_FOUND,
-                "找不到這個 Bot",
-            ));
+            return Err(ApiError::missing("not_found_bot"));
         }
         Ok(Some(Target::Bot(id)))
     }
@@ -65,10 +60,9 @@ fn source_name(s: Source) -> &'static str {
 
 fn map_error(e: Error) -> ApiError {
     match e {
-        Error::Setting(SettingError::UnknownKey(_)) => {
-            ApiError::new(axum::http::StatusCode::NOT_FOUND, e.to_string())
+        Error::Setting(SettingError::UnknownKey(key)) => {
+            ApiError::missing("setting_unknown").with(&[("key", &key)])
         }
-        Error::Setting(_) | Error::BadTarget(_) => ApiError::bad_request(e.to_string()),
         other => other.into(),
     }
 }
@@ -118,7 +112,7 @@ async fn list(
     let bot = q
         .target(&state)
         .await?
-        .ok_or_else(|| ApiError::bad_request("要指定 Bot"))?;
+        .ok_or_else(|| ApiError::bad("need_bot"))?;
     let mut out = serde_json::Map::new();
     for def in anybot_core::SETTINGS
         .iter()
@@ -141,7 +135,7 @@ async fn reset(
     let bot = q
         .target(&state)
         .await?
-        .ok_or_else(|| ApiError::bad_request("只有 Bot 的設定可以還原"))?;
+        .ok_or_else(|| ApiError::bad("bot_only_reset"))?;
     state
         .db()
         .reset_setting(&key, bot.clone(), &format!("device:{}", device.id))
@@ -163,9 +157,7 @@ async fn write(
     let target = match def.scope {
         Scope::System => Target::System,
         Scope::Device => Target::Device(device.id.clone()),
-        Scope::Bot => bot
-            .clone()
-            .ok_or_else(|| ApiError::bad_request("這個設定要指定 Bot"))?,
+        Scope::Bot => bot.clone().ok_or_else(|| ApiError::bad("bot_required"))?,
     };
     state
         .db()

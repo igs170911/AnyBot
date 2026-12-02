@@ -52,15 +52,15 @@ async fn decide(
         "teach" => {
             let text = body.text.unwrap_or_default();
             if text.trim().is_empty() {
-                return Err(ApiError::bad_request("請寫下要教它的做法"));
+                return Err(ApiError::bad("teach_needed"));
             }
             Decision::Teach(text)
         }
-        _ => return Err(ApiError::bad_request("不認得的選擇")),
+        _ => return Err(ApiError::bad("bad_choice")),
     };
     state.agent().thread(id).await.map_err(map)?;
     if !state.agent().decide(id, decision) {
-        return Err(ApiError::conflict("這張卡已經不用回答了"));
+        return Err(ApiError::clash("card_answered"));
     }
     Ok(Json(json!({ "ok": true })))
 }

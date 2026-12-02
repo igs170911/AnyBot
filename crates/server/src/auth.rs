@@ -83,16 +83,14 @@ async fn setup(
     Json(body): Json<SetupBody>,
 ) -> Result<Response, ApiError> {
     if state.db().password_hash().await?.is_some() {
-        return Err(ApiError::conflict("已經設定過密碼了"));
+        return Err(ApiError::clash("password_set"));
     }
     if body.password.chars().count() < MIN_PASSWORD_CHARS {
-        return Err(ApiError::bad_request(format!(
-            "密碼至少要 {MIN_PASSWORD_CHARS} 個字"
-        )));
+        return Err(ApiError::bad("password_short").with(&[("n", &MIN_PASSWORD_CHARS.to_string())]));
     }
     let hash = hash_off_thread(body.password).await?;
     if !state.db().set_password_hash_if_unset(hash).await? {
-        return Err(ApiError::conflict("已經設定過密碼了"));
+        return Err(ApiError::clash("password_set"));
     }
     let (id, token) = start_session(&state, &headers, &body.device_name).await?;
     log(&state, "auth.setup", json!({ "device_id": id })).await?;
@@ -110,7 +108,7 @@ async fn login(
         return Err(ApiError::locked(secs));
     }
     let Some(phc) = state.db().password_hash().await? else {
-        return Err(ApiError::conflict("還沒有設定密碼"));
+        return Err(ApiError::clash("password_unset"));
     };
     let password = body.password;
     let ok = tokio::task::spawn_blocking(move || verify_password(&password, &phc))
@@ -120,7 +118,7 @@ async fn login(
         let left = state.lockout().failed(ip, Instant::now());
         return Err(match left {
             Some(secs) => ApiError::locked(secs),
-            None => ApiError::new(StatusCode::UNAUTHORIZED, "密碼不對"),
+            None => ApiError::coded(StatusCode::UNAUTHORIZED, "wrong_password"),
         });
     }
     state.lockout().succeeded(ip);

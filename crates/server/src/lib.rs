@@ -4,6 +4,7 @@ mod api;
 mod auth;
 mod error;
 mod gateway;
+mod lang;
 mod listen;
 mod push;
 mod state;

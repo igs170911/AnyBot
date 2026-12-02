@@ -2,6 +2,8 @@
 
 use serde_json::Value;
 
+use crate::catalog::{Lang, render};
+
 /// Who a setting value belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -62,10 +64,6 @@ pub enum SettingKind {
 pub struct SettingDef {
     /// Stable identifier, e.g. `server.port`.
     pub key: &'static str,
-    /// Short name shown to the user.
-    pub label: &'static str,
-    /// One-line explanation shown to the user.
-    pub help: &'static str,
     /// Where it is listed.
     pub group: Group,
     /// Who owns the value.
@@ -78,13 +76,13 @@ pub struct SettingDef {
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SettingError {
     /// No such setting.
-    #[error("沒有這個設定：{0}")]
+    #[error("{}", self.message(Lang::ZhTw))]
     UnknownKey(String),
-    /// The JSON type does not fit.
-    #[error("型別不對：需要{0}")]
+    /// The JSON type does not fit; `int`, `text` or `bool`.
+    #[error("{}", self.message(Lang::ZhTw))]
     WrongType(&'static str),
     /// Number outside its limits.
-    #[error("超出範圍：{min}～{max}")]
+    #[error("{}", self.message(Lang::ZhTw))]
     OutOfRange {
         /// Smallest allowed value.
         min: i64,
@@ -92,11 +90,36 @@ pub enum SettingError {
         max: i64,
     },
     /// Not one of the allowed options.
-    #[error("只能選：{0}")]
+    #[error("{}", self.message(Lang::ZhTw))]
     NotAnOption(String),
     /// Not a known time zone name.
-    #[error("不認得的時區")]
+    #[error("{}", self.message(Lang::ZhTw))]
     BadTimezone,
+}
+
+impl SettingError {
+    /// The code of the API error and its parameters (`err.<code>` in the catalog).
+    pub fn parts(&self) -> (&'static str, Vec<(&'static str, String)>) {
+        match self {
+            Self::UnknownKey(k) => ("setting_unknown", vec![("key", k.clone())]),
+            Self::WrongType("int") => ("setting_wrong_int", vec![]),
+            Self::WrongType("bool") => ("setting_wrong_bool", vec![]),
+            Self::WrongType(_) => ("setting_wrong_text", vec![]),
+            Self::OutOfRange { min, max } => (
+                "setting_range",
+                vec![("min", min.to_string()), ("max", max.to_string())],
+            ),
+            Self::NotAnOption(o) => ("setting_option", vec![("options", o.clone())]),
+            Self::BadTimezone => ("setting_timezone", vec![]),
+        }
+    }
+
+    /// The message in `lang`.
+    pub fn message(&self, lang: Lang) -> String {
+        let (code, params) = self.parts();
+        let refs: Vec<(&str, &str)> = params.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        render(lang, &format!("err.{code}"), &refs)
+    }
 }
 
 fn check_timezone(s: &str) -> Result<(), SettingError> {
@@ -115,8 +138,6 @@ fn any_text(_: &str) -> Result<(), SettingError> {
 pub static SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: "server.port",
-        label: "連接埠",
-        help: "伺服器監聽的連接埠，改了要重新啟動才生效。",
         group: Group::System,
         scope: Scope::System,
         kind: SettingKind::Int {
@@ -127,8 +148,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "server.bind",
-        label: "監聽位址",
-        help: "0.0.0.0 讓區網內的裝置連得到；127.0.0.1 只有這台電腦。",
         group: Group::System,
         scope: Scope::System,
         kind: SettingKind::Choice {
@@ -138,16 +157,12 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "server.https",
-        label: "https",
-        help: "開啟後同一個連接埠也能用 https；沒開時只能用 http。",
         group: Group::System,
         scope: Scope::System,
         kind: SettingKind::Bool { default: false },
     },
     SettingDef {
         key: "system.timezone",
-        label: "時區",
-        help: "留空表示跟著這台電腦；否則填 IANA 名稱，例如 Asia/Taipei。",
         group: Group::System,
         scope: Scope::System,
         kind: SettingKind::Text {
@@ -157,8 +172,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "provider.connect_timeout_s",
-        label: "連線等待（秒）",
-        help: "連上模型服務最多等幾秒。",
         group: Group::System,
         scope: Scope::System,
         kind: SettingKind::Int {
@@ -169,8 +182,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "provider.first_token_timeout_s",
-        label: "等第一個字（秒）",
-        help: "送出問題後最多等幾秒，模型還沒開始回就放棄。",
         group: Group::System,
         scope: Scope::System,
         kind: SettingKind::Int {
@@ -181,8 +192,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "provider.idle_timeout_s",
-        label: "中途停頓（秒）",
-        help: "模型開始回答後，停頓超過幾秒就當作斷線。",
         group: Group::System,
         scope: Scope::System,
         kind: SettingKind::Int {
@@ -193,8 +202,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "appearance.theme",
-        label: "外觀",
-        help: "淺色、深色，或跟著裝置。",
         group: Group::Appearance,
         scope: Scope::Device,
         kind: SettingKind::Choice {
@@ -204,8 +211,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "appearance.language",
-        label: "介面語言",
-        help: "畫面上的字用哪一種語言。Bot 要用什麼語言回答，寫在 Bot 的指示裡。",
         group: Group::Appearance,
         scope: Scope::Device,
         kind: SettingKind::Choice {
@@ -215,8 +220,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.max_steps",
-        label: "單次最多步數",
-        help: "Bot 一次工作最多做幾步，超過就停下來。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Int {
@@ -227,32 +230,24 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.tools.files",
-        label: "檔案",
-        help: "允許 Bot 讀寫電腦上的檔案。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Bool { default: false },
     },
     SettingDef {
         key: "bot.tools.browser",
-        label: "瀏覽器",
-        help: "允許 Bot 開網頁、查資料。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Bool { default: false },
     },
     SettingDef {
         key: "bot.tools.screen",
-        label: "螢幕",
-        help: "允許 Bot 看螢幕、操作滑鼠鍵盤。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Bool { default: false },
     },
     SettingDef {
         key: "bot.permission_mode",
-        label: "權限",
-        help: "全部都問、照規則、或全部允許。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Choice {
@@ -262,8 +257,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.max_threads",
-        label: "同時對話數",
-        help: "同一個 Bot 同時最多進行幾個對話。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Int {
@@ -274,8 +267,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.stuck_action",
-        label: "卡住時",
-        help: "卡住時（一直重複同樣的動作或錯誤）：問我、自己換方法、或停下。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Choice {
@@ -285,8 +276,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.stuck_count",
-        label: "卡住判定次數",
-        help: "連續幾次呼叫同一個工具、參數一樣，或得到同一種錯誤，就算卡住。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Int {
@@ -297,8 +286,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.summary_start_pct",
-        label: "開始整理的百分比",
-        help: "對話用到這個百分比時，在背景開始整理成摘要。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Int {
@@ -309,8 +296,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.summary_stop_pct",
-        label: "一定要停下來等的百分比",
-        help: "對話用到這個百分比而摘要還沒好，就停下來等。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Int {
@@ -321,8 +306,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.keep_messages",
-        label: "保留原文的訊息數",
-        help: "整理時，最近這幾則訊息永遠保留原文。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Int {
@@ -333,8 +316,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.context_tokens",
-        label: "模型可讀長度（token）",
-        help: "用來算「對話長度」的百分比；填模型一次能讀的長度。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Int {
@@ -345,8 +326,6 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.summary_model",
-        label: "摘要用的模型",
-        help: "整理長對話時用的模型；留空表示跟 Bot 一樣。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Text {
@@ -356,21 +335,21 @@ pub static SETTINGS: &[SettingDef] = &[
     },
     SettingDef {
         key: "bot.memory_curate",
-        label: "整理記憶",
-        help: "對話結束後讓 Bot 自己整理要記住的事。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Bool { default: true },
     },
     SettingDef {
         key: "bot.post_check",
-        label: "事後檢查",
-        help: "做完後再檢查一次結果。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Bool { default: false },
     },
 ];
+
+fn catalog_text(lang: Lang, key: &str, field: &str) -> &'static str {
+    crate::catalog::lookup(lang, &format!("settings.{key}.{field}")).unwrap_or("")
+}
 
 /// Look a setting up by key.
 pub fn find(key: &str) -> Option<&'static SettingDef> {
@@ -378,6 +357,16 @@ pub fn find(key: &str) -> Option<&'static SettingDef> {
 }
 
 impl SettingDef {
+    /// Short name shown to the user.
+    pub fn label(&self, lang: Lang) -> &'static str {
+        catalog_text(lang, self.key, "label")
+    }
+
+    /// One-line explanation shown to the user.
+    pub fn help(&self, lang: Lang) -> &'static str {
+        catalog_text(lang, self.key, "help")
+    }
+
     /// The value used when nothing is set.
     pub fn default_value(&self) -> Value {
         match self.kind {
@@ -393,7 +382,7 @@ impl SettingDef {
     pub fn check(&self, value: &Value) -> Result<(), SettingError> {
         match self.kind {
             SettingKind::Int { min, max, .. } => {
-                let n = value.as_i64().ok_or(SettingError::WrongType("整數"))?;
+                let n = value.as_i64().ok_or(SettingError::WrongType("int"))?;
                 if (min..=max).contains(&n) {
                     Ok(())
                 } else {
@@ -401,7 +390,7 @@ impl SettingDef {
                 }
             }
             SettingKind::Choice { options, .. } => {
-                let s = value.as_str().ok_or(SettingError::WrongType("文字"))?;
+                let s = value.as_str().ok_or(SettingError::WrongType("text"))?;
                 if options.contains(&s) {
                     Ok(())
                 } else {
@@ -409,12 +398,12 @@ impl SettingDef {
                 }
             }
             SettingKind::Text { validate, .. } => {
-                validate(value.as_str().ok_or(SettingError::WrongType("文字"))?)
+                validate(value.as_str().ok_or(SettingError::WrongType("text"))?)
             }
             SettingKind::Bool { .. } => value
                 .as_bool()
                 .map(|_| ())
-                .ok_or(SettingError::WrongType("是或否")),
+                .ok_or(SettingError::WrongType("bool")),
         }
     }
 }
@@ -436,7 +425,13 @@ mod tests {
         let mut seen = std::collections::HashSet::new();
         for d in SETTINGS {
             assert!(seen.insert(d.key), "duplicate key {}", d.key);
-            assert!(!d.label.is_empty() && !d.help.is_empty(), "{}", d.key);
+            for lang in [Lang::ZhTw, Lang::En] {
+                assert!(
+                    !d.label(lang).is_empty() && !d.help(lang).is_empty(),
+                    "{}",
+                    d.key
+                );
+            }
             assert_eq!(validate(d.key, &d.default_value()), Ok(()), "{}", d.key);
         }
     }

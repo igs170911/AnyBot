@@ -5,7 +5,6 @@ mod tests;
 
 use anybot_store::{Error, Group};
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -21,15 +20,11 @@ pub fn routes() -> Router<AppState> {
 }
 
 fn not_found() -> ApiError {
-    ApiError::new(StatusCode::NOT_FOUND, "找不到這個分區")
+    ApiError::missing("not_found_group")
 }
 
 fn map_error(e: Error) -> ApiError {
-    match e {
-        Error::GroupNameTaken => ApiError::conflict(e.to_string()),
-        Error::BadGroupName => ApiError::bad_request(e.to_string()),
-        other => other.into(),
-    }
+    e.into()
 }
 
 fn view(g: &Group) -> Value {
@@ -84,7 +79,7 @@ async fn update(
             }
             list(State(state)).await
         }
-        _ => Err(ApiError::bad_request("要給 name，或 move 為 up／down")),
+        _ => Err(ApiError::bad("name_or_move")),
     }
 }
 

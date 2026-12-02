@@ -42,7 +42,7 @@ pub async fn guard(
 ) -> Result<Response, ApiError> {
     let safe = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     if !safe && !same_origin(req.headers()) {
-        return Err(ApiError::new(StatusCode::FORBIDDEN, "來源不被允許"));
+        return Err(ApiError::coded(StatusCode::FORBIDDEN, "origin_forbidden"));
     }
     let path = req
         .extensions()

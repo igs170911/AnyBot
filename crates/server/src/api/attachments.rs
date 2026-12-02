@@ -54,15 +54,14 @@ async fn upload(
         .take(MAX_NAME_CHARS)
         .collect();
     let name = if name.trim().is_empty() {
-        "檔案".to_owned()
+        anybot_core::text(anybot_core::Lang::ZhTw, "default.file_name").to_owned()
     } else {
         name
     };
     if body.len() > MAX_FILE_BYTES {
-        return Err(ApiError::new(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            format!("「{name}」超過 50 MB"),
-        ));
+        return Err(
+            ApiError::coded(StatusCode::PAYLOAD_TOO_LARGE, "file_too_big").with(&[("name", &name)]),
+        );
     }
     let mime = image_mime(&body);
     let a = Attachment {
@@ -95,7 +94,7 @@ async fn download(
     State(state): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Response, ApiError> {
-    let not_found = || ApiError::new(StatusCode::NOT_FOUND, "找不到這個檔案");
+    let not_found = || ApiError::missing("not_found_file");
     let a = state
         .db()
         .get_attachment(&id)

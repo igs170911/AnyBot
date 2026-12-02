@@ -62,7 +62,7 @@ pub async fn start_session(
         .to_owned();
     let mut name = device_name.trim().to_owned();
     if name.is_empty() {
-        name = "未命名的裝置".to_owned();
+        name = anybot_core::text(anybot_core::Lang::ZhTw, "default.device_name").to_owned();
     }
     state
         .db()

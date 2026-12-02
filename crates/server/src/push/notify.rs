@@ -16,14 +16,20 @@ pub(crate) struct Notice {
     pub bot_id: i64,
     pub thread_id: i64,
     pub title: String,
+    /// Empty means the standard "done" line, written in each device's language.
     pub body: String,
 }
 
 impl Notice {
-    fn payload(&self) -> Vec<u8> {
+    fn payload(&self, lang: anybot_core::Lang) -> Vec<u8> {
+        let body = if self.body.is_empty() {
+            anybot_core::text(lang, "push.done_body")
+        } else {
+            &self.body
+        };
         json!({
             "title": self.title,
-            "body": self.body,
+            "body": body,
             "tag": format!("bot-{}", self.bot_id),
             "url": format!("#/chat/{}/{}", self.bot_id, self.thread_id),
         })
@@ -41,13 +47,14 @@ pub(crate) async fn notify(state: &AppState, notice: &Notice) -> usize {
     let Ok(keys) = vapid(state.db(), state.vault()).await else {
         return 0;
     };
-    let payload = notice.payload();
     let topic = format!("bot-{}", notice.bot_id);
     let mut sent = 0;
     for sub in targets {
         if state.presence().watching(&sub.device_id, notice.thread_id) {
             continue;
         }
+        let lang = crate::lang::of_device(state, &sub.device_id).await;
+        let payload = notice.payload(lang);
         match state
             .pusher()
             .send(&keys, &sub, &payload, Some(&topic))
@@ -127,11 +134,7 @@ async fn handle(state: &AppState, e: &Event, texts: &mut HashMap<(i64, i64), Str
                 _ => "AnyBot".to_owned(),
             };
             let line = first_line(&text);
-            let body = if line.is_empty() {
-                "做好了".to_owned()
-            } else {
-                line
-            };
+            let body = line;
             let notice = Notice {
                 kind: PushKind::Done,
                 bot_id,
