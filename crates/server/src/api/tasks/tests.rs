@@ -114,3 +114,28 @@ async fn usage_by_day_with_prices_set_in_manage() {
     let list = c.get("/api/usage/prices").await;
     assert_eq!(list.json["prices"][0]["price_out"], 2.0);
 }
+
+#[tokio::test]
+async fn search_reaches_every_event_and_export_follows_the_filters() {
+    let mut c = login("tasks-export").await;
+    ev(&c, 1, 10, "chat.user", json!({ "text": "first" })).await;
+    let call =
+        json!({ "id": "a", "name": "shell", "kind": "run", "args": { "command": "ls zebra" } });
+    ev(&c, 1, 10, "tool.call", call).await;
+    ev(&c, 2, 11, "chat.user", json!({ "text": "other" })).await;
+    let hit = c.get("/api/tasks?q=zebra").await;
+    assert_eq!(hit.json["tasks"].as_array().unwrap().len(), 1);
+    let r = c.get("/api/tasks/export?q=zebra").await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(
+        r.headers["content-disposition"]
+            .to_str()
+            .unwrap()
+            .starts_with("attachment")
+    );
+    let tasks = r.json["tasks"].as_array().unwrap();
+    assert_eq!(tasks.len(), 1);
+    assert_eq!(tasks[0]["step_list"][0]["target"], "ls zebra");
+    let all = c.get("/api/tasks/export").await;
+    assert_eq!(all.json["tasks"].as_array().unwrap().len(), 2);
+}

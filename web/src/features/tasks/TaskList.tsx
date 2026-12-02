@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type Task } from "../../lib/activityApi";
-import { rangeOf } from "../../lib/activityState";
 import type { Bot } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { useInfinite } from "../../lib/useInfinite";
-import { NO_FILTERS, TaskFilters } from "./TaskFilters";
+import { filterQuery, NO_FILTERS, TaskFilters } from "./TaskFilters";
 import { TaskRow } from "./TaskRow";
 
 /** Events that change a task's row. */
@@ -19,13 +18,8 @@ export function TaskList({ bots }: { bots: Bot[] }) {
   const [now, setNow] = useState(() => Date.now());
   const key = JSON.stringify(filters);
   const list = useInfinite<Task, string>(key, async (after) => {
-    const r =
-      filters.range === "all" ? null : rangeOf(filters.range, Date.now());
     const page = await activityApi.tasks({
-      bot: filters.bot ?? undefined,
-      status: filters.status,
-      from: r?.from,
-      q: filters.q.trim() || undefined,
+      ...filterQuery(filters, Date.now()),
       after,
     });
     setNow(Date.now());

@@ -19,7 +19,7 @@ pub struct TaskFilter {
     pub from_ms: Option<i64>,
     /// Only tasks started before this time.
     pub to_ms: Option<i64>,
-    /// Only tasks whose message contains this text.
+    /// Only tasks where this text appears in the message or in any event of the task.
     pub query: Option<String>,
     /// The `(rank, id)` of the last row of the previous page.
     pub after: Option<(i64, i64)>,
@@ -69,6 +69,17 @@ pub struct TaskRow {
     /// The model that answered last.
     pub model: Option<String>,
 }
+
+/// The text is in the task's message, or in any event between it and the next
+/// task of the thread (the text deltas and the bulky prompts are left out).
+const MATCH_ANY: &str = "(t.text LIKE ? ESCAPE '\\' OR EXISTS (
+    SELECT 1 FROM events e
+    WHERE e.thread_id = t.thread_id AND e.seq >= t.id
+      AND e.seq < COALESCE((SELECT MIN(n.id) FROM tasks n
+                            WHERE n.thread_id = t.thread_id AND n.id > t.id),
+                           9223372036854775807)
+      AND e.kind NOT IN ('text.delta', 'step.prompt')
+      AND e.body LIKE ? ESCAPE '\\'))";
 
 pub(super) const SELECT: &str =
     "SELECT t.id, t.bot_id, t.thread_id, t.text, t.started_ms, t.last_ms, t.ended_ms,
@@ -132,7 +143,7 @@ impl Db {
             }
             if let Some(q) = f.query.filter(|q| !q.is_empty()) {
                 let like = format!("%{}%", q.replace('%', "\\%").replace('_', "\\_"));
-                and("t.text LIKE ? ESCAPE '\\'", like.into());
+                and(MATCH_ANY, like.into());
             }
             if let Some((rank, id)) = f.after {
                 args.push(rank.into());

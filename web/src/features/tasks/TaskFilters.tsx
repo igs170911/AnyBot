@@ -1,4 +1,7 @@
+import { Download } from "lucide-react";
 import { useT } from "../../i18n";
+import { queryString, type TaskQuery } from "../../lib/activityApi";
+import { rangeOf } from "../../lib/activityState";
 import type { Bot } from "../../lib/api";
 
 export type RangeKind = "all" | "today" | "week" | "month";
@@ -15,6 +18,22 @@ export const NO_FILTERS: Filters = {
   range: "all",
   q: "",
 };
+
+/** What the server is asked for the filters as set (the list and the export use the same). */
+export function filterQuery(f: Filters, now: number): TaskQuery {
+  const r = f.range === "all" ? null : rangeOf(f.range, now);
+  return {
+    bot: f.bot ?? undefined,
+    status: f.status,
+    from: r?.from,
+    q: f.q.trim() || undefined,
+  };
+}
+
+/** The link that downloads the tasks these filters show, as JSON. */
+export function exportHref(f: Filters, now = Date.now()): string {
+  return `/api/tasks/export${queryString({ ...filterQuery(f, now) })}`;
+}
 
 const STATUSES = [
   "running",
@@ -88,6 +107,15 @@ export function TaskFilters({
         value={value.q}
         onChange={(e) => set({ q: e.target.value })}
       />
+      <a
+        className="btn sm"
+        href={exportHref(value)}
+        download="anybot-activity.json"
+        aria-label={t("tasks.filter.export")}
+        title={t("tasks.filter.export")}
+      >
+        <Download size={14} aria-hidden="true" />
+      </a>
     </search>
   );
 }

@@ -96,7 +96,8 @@
   ],
   "web/src/features/tasks/": [
     "outputs.spec.ts",
-    "usage.spec.ts"
+    "usage.spec.ts",
+    "activity.spec.ts"
   ],
   "web/src/features/threads/": [
     "threads.spec.ts",
