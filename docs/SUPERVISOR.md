@@ -35,6 +35,9 @@
    - 第二輪還有的問題開新票，不擋這一次。
 4. **交驗收**：票設 2，描述最後加「給你驗收」：做了什麼、怎麼親手試、還沒驗過的（真的金鑰、真的 CLI 等）。截圖傳給使用者看。使用者說好才設 0。
 
+
+**平行開發（同時交給好幾個子 agent）**：每個 agent 一個自己的 worktree，用 `scripts/worktree.sh <名稱>` 開（建 `target/wt/<名稱>`、分支 `<名稱>` 從 main 出發，印出路徑）。`web/package-lock.json` 跟主 repo 一樣時，`web/node_modules` 是連到主 repo 的連結（不用每份裝 500 MB，一個 worktree 約 12 MB）；不一樣才自己 `npm ci`。Rust 的 `target/` **不共用**（同時建置會互相刪掉檔案），所以每個 worktree 第一次 check-fast 要多花幾分鐘建置。合併後用 `scripts/worktree.sh --remove <名稱>` 收掉（分支沒合進 main 或工作樹有未 commit 的東西會拒絕）。不要在 worktree 裡對 `web/node_modules` 跑 `npm ci` 或 `npm install`：那會改到主 repo 的。
+
 ## 三之一、每次設計和審核都要自己檢查的（使用者說過，不要再等他提醒）
 
 1. **對照規格和程式**：每張票開工前，把規格頁上相關的 FR／NFR 一條一條對照現在的程式，標出做到、部分、沒做；沒做的要嘛放進這張票，要嘛寫明排在哪張票、哪個里程碑。規格有寫、卻沒排進任何票的，當場開票，不要等使用者發現。
