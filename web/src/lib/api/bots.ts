@@ -31,7 +31,8 @@ export type BotModelRef = {
   thinking: string;
 };
 export type BotModels = { main: BotModelRef | null; fallbacks: BotModelRef[] };
-export type BotDetail = Bot & { models: BotModels };
+/** `threads` is how many conversations the Bot has (what deleting it takes along). */
+export type BotDetail = Bot & { models: BotModels; threads: number };
 export type BotPatch = Partial<
   Pick<
     Bot,
@@ -81,6 +82,9 @@ export const botsApi = {
   exportBot: (id: number) => request<unknown>("GET", `/bots/${id}/export`),
   importBot: (pack: unknown) =>
     request<BotDetail>("POST", "/bots/import", pack),
+  /** Stop every turn and background command of the Bot. */
+  stopBot: (id: number) =>
+    request<{ turns: number; commands: number }>("POST", `/bots/${id}/stop`),
   restoreBot: (id: number) => request<BotDetail>("POST", `/bots/${id}/restore`),
   setBotModels: (id: number, models: BotModels) =>
     request<BotModels>("PUT", `/bots/${id}/models`, models),

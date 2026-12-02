@@ -10,6 +10,8 @@ export const shell: Messages["shell"] = {
     moveLabel: "Move to",
     noSection: "No section",
     newSection: "New section…",
+    stop: "Stop this Bot",
+    stopped: "Bot stopped",
     editBot: "Edit Bot",
   },
   dot: {

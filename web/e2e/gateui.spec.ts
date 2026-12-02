@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
+import { loopBot, loopService } from "./loopHelpers";
 
 /** Gate screens and settings sync (M2.5-7). */
 
@@ -102,4 +103,51 @@ test("a setting changed in one tab shows in another without a reload", async ({
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await other.getByRole("radio", { name: "淺色" }).check({ force: true });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+});
+
+test("stop this Bot ends its running turn; delete says how many conversations", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const svc = await loopService(() => ({ say: "慢慢說", delay: 60000 }));
+  try {
+    await login(context);
+    const bot = await loopBot(context, "停止甲", svc);
+    await page.goto(`/#/chat/${bot}`);
+    await page.getByLabel("訊息").fill("開始");
+    await page.getByLabel("訊息").press("Enter");
+    const state = async () =>
+      (
+        (await (
+          await context.request.get(`/api/bots/${bot}/thread`)
+        ).json()) as {
+          running: boolean;
+        }
+      ).running;
+    await expect.poll(state).toBe(true);
+    const rail = page.getByRole("navigation", { name: "側邊欄" });
+    await rail.getByRole("button", { name: "停止甲 選項" }).click();
+    await page.getByRole("menuitem", { name: "停止這個 Bot" }).click();
+    await expect.poll(state).toBe(false);
+    await expect(page.getByText("Bot 已停止")).toBeVisible();
+    // delete: the confirm says how many conversations go with it
+    await page.goto(`/#/manage/bot/${bot}`);
+    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "刪除" }).click();
+    await expect(page.getByRole("dialog", { name: "刪除" })).toContainText(
+      "1 段對話",
+    );
+    await page.screenshot({ path: `${SCREENS}/bot-delete-confirm-1440.png` });
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "刪除" })
+      .click();
+    await expect(page).toHaveURL(/#\/manage\/bot$/);
+    await expect(page.getByText("已刪除 停止甲")).toBeVisible();
+    await page.getByRole("button", { name: "復原" }).click();
+    await expect(page.getByRole("link", { name: "停止甲" })).toBeVisible();
+  } finally {
+    await svc.stop();
+  }
 });

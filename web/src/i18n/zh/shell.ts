@@ -9,6 +9,8 @@ export const shell = {
     noSection: "沒有分區",
     newSection: "新增分區…",
     editBot: "編輯 Bot",
+    stop: "停止這個 Bot",
+    stopped: "Bot 已停止",
   },
   dot: {
     waiting: "等你回答",
