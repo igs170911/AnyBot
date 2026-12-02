@@ -24,7 +24,7 @@ pub use acp::{
 pub use anthropic::Anthropic;
 pub use error::{ErrorKind, ProviderError, scrub};
 pub use locality::{Locality, locality, normalize_base_url};
-pub use openai::OpenAi;
+pub use openai::{Credit, OpenAi};
 pub use retry::{Backoff, MAX_RETRIES};
 pub use service::Service;
 pub use timeouts::{CONNECT_KEY, FIRST_TOKEN_KEY, IDLE_KEY, Timeouts};

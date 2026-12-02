@@ -50,6 +50,7 @@
     "models.spec.ts",
     "provider-fill.spec.ts",
     "usage.spec.ts",
+    "usage-credit.spec.ts",
     "p149.spec.ts",
     "expand.spec.ts"
   ],
@@ -97,7 +98,8 @@
   ],
   "web/src/features/tasks/": [
     "outputs.spec.ts",
-    "usage.spec.ts"
+    "usage.spec.ts",
+    "usage-credit.spec.ts"
   ],
   "web/src/features/threads/": [
     "threads.spec.ts",

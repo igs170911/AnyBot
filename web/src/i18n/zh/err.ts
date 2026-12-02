@@ -183,6 +183,8 @@ export const err = {
   agent_test_ok: "可以用 · C 級（只能聊天）",
   plan_extra_month: "本月額外用量",
   plan_5h: "5 小時",
+  plan_credit: "餘額",
+  plan_credit_left: "剩 {left}",
   plan_week_all: "本週（全部）",
   plan_week_scoped: "本週 · {part}",
   plan_part: "部分",
