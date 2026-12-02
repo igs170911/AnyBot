@@ -70,7 +70,15 @@ impl Agent {
         self.lines.recv_timeout(wait).ok()
     }
 
-    fn new_session(&mut self, id: &Value) {
+    fn new_session(&mut self, id: &Value, params: &Value) {
+        let cwd = params.get("cwd").and_then(Value::as_str).unwrap_or("");
+        if !std::path::Path::new(cwd).is_absolute() {
+            let message =
+                format!("Invalid params: `cwd` must be an absolute path, but received: {cwd}");
+            send(&json!({ "jsonrpc": "2.0", "id": id,
+                "error": { "code": -32602, "message": message } }));
+            return;
+        }
         if self.has("login") {
             send(&json!({ "jsonrpc": "2.0", "id": id,
                 "error": { "code": -32000, "message": "Authentication required" } }));
@@ -249,7 +257,7 @@ impl Agent {
                     "authMethods": [],
                 }),
             ),
-            Some("session/new") => self.new_session(&id),
+            Some("session/new") => self.new_session(&id, &params),
             Some("session/set_model") => self.set_model(&id, &params),
             Some("session/prompt") => self.prompt(&id, &params),
             _ => {}

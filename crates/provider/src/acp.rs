@@ -97,8 +97,10 @@ pub struct Acp {
 impl Acp {
     /// A client for `spec`. Working folders are made under `dir`; running
     /// programs are kept in `pool`; the start-up steps wait at most
-    /// `timeouts.first_token`.
+    /// `timeouts.first_token`. A relative `dir` is made absolute, because
+    /// agents refuse a relative working folder.
     pub fn new(spec: AgentSpec, dir: PathBuf, pool: AcpPool, timeouts: Timeouts) -> Self {
+        let dir = std::path::absolute(&dir).unwrap_or(dir);
         Self {
             spec,
             dir,

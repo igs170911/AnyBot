@@ -93,6 +93,17 @@ async fn until(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
     done()
 }
 
+/// A data folder given as a relative path (`--data target/dev-data`) must
+/// still reach the agent as an absolute working folder.
+#[tokio::test]
+async fn relative_folder_reaches_the_agent_as_an_absolute_path() {
+    let rel = PathBuf::from("../../target/tmp/acp-relative");
+    let _ = std::fs::remove_dir_all(&rel);
+    let a = Acp::new(spec(""), rel, AcpPool::default(), Timeouts::default());
+    let probe = a.check("ok").await.unwrap();
+    assert_eq!(probe.agent, "Fake Agent 1.0");
+}
+
 #[tokio::test]
 async fn missing_command_is_reported_as_missing() {
     let pool = AcpPool::default();

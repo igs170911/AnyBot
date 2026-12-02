@@ -30,6 +30,7 @@ where
                 Some(d) => d,
                 None => data_dir::default_data_dir()?,
             };
+            let dir = std::path::absolute(&dir).map_err(|e| format!("無法使用資料夾：{e}"))?;
             let opened = data_dir::open(&dir)?;
             let db = anybot_store::Db::open(opened.path())
                 .map_err(|e| format!("無法開啟資料庫：{e}"))?;
