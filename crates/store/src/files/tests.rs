@@ -202,3 +202,67 @@ async fn orphans_go_after_a_day_and_sent_attachments_stay() {
     assert!(db.get_attachment("aa").await.unwrap().is_some());
     assert!(dir.join("files/aa").exists());
 }
+
+#[tokio::test]
+async fn a_copy_that_fails_midway_leaves_no_half_file() {
+    let dir = temp_dir("files-cut");
+    let db = Db::open(&dir).unwrap();
+    // a folder opens but cannot be read: the copy fails after its temp file exists
+    let bad = dir.join("folder");
+    std::fs::create_dir_all(&bad).unwrap();
+    let r = db.import_file(bad, new_file("x.bin", 1), false).await;
+    assert!(r.is_err());
+    let left: Vec<_> = std::fs::read_dir(dir.join("files"))
+        .unwrap()
+        .flatten()
+        .collect();
+    assert!(left.is_empty(), "nothing stays in files/: {left:?}");
+    assert_eq!(db.files_usage().await.unwrap().files, 0);
+}
+
+#[tokio::test]
+async fn stale_temp_files_are_cleaned_and_fresh_ones_kept() {
+    let dir = temp_dir("files-stale");
+    let db = Db::open(&dir).unwrap();
+    let files = dir.join("files");
+    std::fs::create_dir_all(&files).unwrap();
+    let old = files.join("tmp-old");
+    let fresh = files.join("tmp-fresh");
+    let blob = files.join("abcdef");
+    for p in [&old, &fresh, &blob] {
+        std::fs::write(p, b"x").unwrap();
+    }
+    let back = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 3600);
+    std::fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(back)
+        .unwrap();
+    db.clean_orphan_attachments().await.unwrap();
+    assert!(!old.exists(), "a cut-off copy from long ago is removed");
+    assert!(fresh.exists(), "one that may still be written stays");
+    assert!(blob.exists(), "real files are never touched");
+}
+
+#[tokio::test]
+async fn an_attachment_is_written_whole_or_not_at_all() {
+    let dir = temp_dir("attach-whole");
+    let db = Db::open(&dir).unwrap();
+    let a = Attachment {
+        id: "ab12".into(),
+        name: "a.txt".into(),
+        bytes: 3,
+        mime: "text/plain".into(),
+        image: false,
+    };
+    db.add_attachment(a.clone(), b"abc".to_vec()).await.unwrap();
+    // the same id again fails on the row: the file of the first stays whole
+    assert!(db.add_attachment(a, b"zzz".to_vec()).await.is_err());
+    let names: Vec<String> = std::fs::read_dir(dir.join("files"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, ["ab12"], "no temp file");
+}

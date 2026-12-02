@@ -115,6 +115,22 @@ impl Client {
         self.dispatch(method, path, type_, body, extra).await
     }
 
+    /// Serve this client's app on a real loopback port: `(address, cookie header)`,
+    /// for tests that talk raw HTTP and cut the connection.
+    pub async fn listen(&self) -> (SocketAddr, String) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = self
+            .app
+            .clone()
+            .into_make_service_with_connect_info::<SocketAddr>();
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+        let cookie = format!("{COOKIE}={}", self.cookie.clone().unwrap_or_default());
+        (addr, cookie)
+    }
+
     /// Send raw bytes (an upload).
     pub async fn send_bytes(&mut self, method: Method, path: &str, bytes: Vec<u8>) -> Reply {
         let body = Body::from(bytes);

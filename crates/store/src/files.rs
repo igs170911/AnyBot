@@ -206,6 +206,7 @@ impl Db {
                 conn.execute("DELETE FROM attachments WHERE id = ?1", [id])?;
                 let _ = std::fs::remove_file(dir.join(id));
             }
+            clean_temp_files(&dir, std::time::Duration::from_secs(3600));
             Ok(ids.len())
         })
         .await
@@ -221,7 +222,11 @@ fn random_id() -> String {
     hex(&buf)
 }
 
-/// Hash and copy; `(sha, bytes, mime, kind)`.
+/// Prefix of the half-written copies; a clean-up removes any that are left.
+pub(crate) const TEMP_PREFIX: &str = "tmp-";
+
+/// Hash and copy; `(sha, bytes, mime, kind)`. A copy that fails midway leaves
+/// no temporary file behind.
 fn copy_in(
     dir: &Path,
     src: &Path,
@@ -229,9 +234,23 @@ fn copy_in(
     remove_src: bool,
 ) -> Result<(String, i64, String, &'static str)> {
     std::fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
-    let tmp = dir.join(format!("tmp-{}", random_id()));
+    let tmp = dir.join(format!("{TEMP_PREFIX}{}", random_id()));
+    let done = copy_via(dir, src, name, remove_src, &tmp);
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    done
+}
+
+fn copy_via(
+    dir: &Path,
+    src: &Path,
+    name: &str,
+    remove_src: bool,
+    tmp: &Path,
+) -> Result<(String, i64, String, &'static str)> {
     let mut input = std::fs::File::open(src).map_err(|e| Error::io(src, e))?;
-    let mut out = std::fs::File::create(&tmp).map_err(|e| Error::io(&tmp, e))?;
+    let mut out = std::fs::File::create(tmp).map_err(|e| Error::io(tmp, e))?;
     let mut hash = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     let mut size = 0i64;
@@ -245,21 +264,45 @@ fn copy_in(
             head.extend_from_slice(&buf[..n.min(512 - head.len())]);
         }
         hash.update(&buf[..n]);
-        out.write_all(&buf[..n]).map_err(|e| Error::io(&tmp, e))?;
+        out.write_all(&buf[..n]).map_err(|e| Error::io(tmp, e))?;
         size += i64::try_from(n).unwrap_or(0);
     }
-    out.sync_all().map_err(|e| Error::io(&tmp, e))?;
+    out.sync_all().map_err(|e| Error::io(tmp, e))?;
     drop(out);
     let sha = hex(&hash.finalize());
     let dest = dir.join(&sha);
     if dest.exists() {
-        let _ = std::fs::remove_file(&tmp);
+        let _ = std::fs::remove_file(tmp);
     } else {
-        std::fs::rename(&tmp, &dest).map_err(|e| Error::io(&dest, e))?;
+        std::fs::rename(tmp, &dest).map_err(|e| Error::io(&dest, e))?;
     }
     if remove_src {
         let _ = std::fs::remove_file(src);
     }
     let (kind, mime) = detect(&head, name);
     Ok((sha, size, mime, kind))
+}
+
+/// Remove half-written copies (`tmp-…`) in `dir` older than `age`: a copy
+/// that was cut off by a crash or a power loss. Returns how many.
+pub(crate) fn clean_temp_files(dir: &Path, age: std::time::Duration) -> usize {
+    let Ok(list) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut n = 0;
+    for e in list.flatten() {
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|d| d >= age);
+        if e.file_name().to_string_lossy().starts_with(TEMP_PREFIX)
+            && old
+            && std::fs::remove_file(e.path()).is_ok()
+        {
+            n += 1;
+        }
+    }
+    n
 }
