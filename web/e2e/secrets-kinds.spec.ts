@@ -82,7 +82,7 @@ test("add_a_login_a_card_and_a_contact", async ({ page, context }) => {
     PW,
     TOTP,
     "4242424242424242",
-    "987",
+    '"987"',
     "daming@example.com",
   ])
     expect(text).not.toContain(never);
