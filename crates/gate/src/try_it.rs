@@ -87,7 +87,7 @@ impl PermissionGate {
             "secret" => action("secret", "list", text.to_owned()),
             _ => action("tool", "run", text.to_owned()),
         };
-        if a.category == "file" && at.is_own(&a.target) {
+        if super::protect::protected(&a, &at) {
             let mut j = Judgement::broken(s.mode);
             (j.outcome, j.why) = (Outcome::Block, Why::OwnData);
             let own = Judged {

@@ -29,6 +29,9 @@ impl Tool for ActivitySearch {
     fn description(&self) -> &str {
         words::ACTIVITY_SEARCH
     }
+    fn notes(&self) -> &[anybot_tools::Note] {
+        words::ACTIVITY_SEARCH_NOTES
+    }
     fn schema(&self) -> Value {
         object(
             json!({

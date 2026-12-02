@@ -1,14 +1,18 @@
 //! `edit_file`: replace one piece of text, or create or overwrite a file; keeps the old content and shows a diff.
 
 use std::hash::{Hash, Hasher};
+use std::ops::Range;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 use similar::{ChangeTag, TextDiff};
 
-use super::{Files, arg_str, object, paths, words};
+use super::{Files, arg_str, object, paths, suggest, words};
+
+mod locate;
 use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
+use locate::{Located, line_of, locate};
 
 /// Files this big or bigger are not kept before an edit.
 const MAX_BACKUP: usize = 2 * 1024 * 1024;
@@ -24,6 +28,7 @@ pub fn schema() -> Value {
             "path": { "type": "string", "description": "file to change; relative to the work folder" },
             "old_text": { "type": "string", "description": "text to replace, exactly once in the file; empty creates or overwrites" },
             "new_text": { "type": "string", "description": "text that takes its place" },
+            "replace_all": { "type": "boolean", "description": "replace every place old_text is, not just one (default false)" },
         }),
         &["path", "old_text", "new_text"],
     )
@@ -42,6 +47,7 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
     let raw = arg_str(args, "path").ok_or_else(|| words::need("path"))?;
     let old_text = arg_str(args, "old_text").ok_or_else(|| words::need("old_text"))?;
     let new_text = arg_str(args, "new_text").ok_or_else(|| words::need("new_text"))?;
+    let all = args.get("replace_all").and_then(Value::as_bool) == Some(true);
     let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id).await?;
     let path = paths::resolve(&work, raw)?;
     let name = paths::shown(&work, &path);
@@ -49,14 +55,16 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
         return Err(words::SAFE_HOME.to_owned());
     }
     let before = read_old(&path, &name).await?;
-    let (after, creating) = match &before {
-        _ if old_text.is_empty() => (new_text.to_owned(), before.is_none()),
-        None => return Err(words::missing(&name)),
-        Some(text) => match text.matches(old_text).count() {
-            0 => return Err(words::NOT_FOUND_TEXT.to_owned()),
-            1 => (text.replacen(old_text, new_text, 1), false),
-            n => return Err(words::many_found(n)),
-        },
+    let (after, creating, sites) = match &before {
+        _ if old_text.is_empty() => (new_text.to_owned(), before.is_none(), Vec::new()),
+        None => {
+            let shows = |p: &Path| !files.hidden(&ctx.db, ctx.bot_id, p);
+            return Err(suggest::not_found(&work, &path, &name, shows));
+        }
+        Some(text) => {
+            let (after, sites) = replace(text, old_text, new_text, all)?;
+            (after, false, sites)
+        }
     };
     let old = before.unwrap_or_default();
     keep_old(&ctx.db, ctx.turn_id, &path, &old);
@@ -74,7 +82,7 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
     } else if old_text.is_empty() {
         words::overwritten(&name, added, removed)
     } else {
-        words::edited(&name, added, removed)
+        words::edited(&name, added, removed, sites.len(), &around(&after, &sites))
     };
     let text = files.mask(&ctx.db, &text).await;
     let shown_diff: String = diff.chars().take(MAX_DIFF).collect();
@@ -88,6 +96,73 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
         "cut": diff.chars().count() > MAX_DIFF,
     });
     Ok(ToolOutput::ok(text).with_detail(detail))
+}
+
+/// `text` with `old` replaced by `new` where it is exactly once, or
+/// everywhere with `all`; and where the new text now stands.
+fn replace(
+    text: &str,
+    old: &str,
+    new: &str,
+    all: bool,
+) -> Result<(String, Vec<Range<usize>>), String> {
+    match locate(text, old, new) {
+        Located::Missing(near) => Err(words::text_not_found(
+            near.as_ref().map(|(n, l)| (*n, l.as_str())),
+        )),
+        Located::Found { places, .. } if places.len() > 1 && !all => {
+            let lines: Vec<usize> = places.iter().map(|p| line_of(text, p.start)).collect();
+            Err(words::many_found(places.len(), &lines))
+        }
+        Located::Found { places, new } => {
+            let (mut out, mut sites, mut from) = (String::new(), Vec::new(), 0);
+            for p in places {
+                out.push_str(&text[from..p.start]);
+                sites.push(out.len()..out.len() + new.len());
+                out.push_str(&new);
+                from = p.end;
+            }
+            out.push_str(&text[from..]);
+            Ok((out, sites))
+        }
+    }
+}
+
+/// Lines shown before and after a change.
+const CONTEXT: usize = 3;
+/// Most lines shown of one change, and most changes shown.
+const MAX_LINES: usize = 30;
+const MAX_SITES: usize = 3;
+
+/// The lines around each change in `after`, numbered like read_file, so
+/// the model need not read the file again.
+fn around(after: &str, sites: &[Range<usize>]) -> String {
+    let lines: Vec<&str> = after.lines().collect();
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    for r in sites.iter().take(MAX_SITES) {
+        let first = line_of(after, r.start).saturating_sub(CONTEXT).max(1);
+        let last = line_of(after, r.end.max(r.start + 1) - 1) + CONTEXT;
+        let last = last.min(lines.len()).min(first + MAX_LINES - 1);
+        match spans.last_mut() {
+            Some(s) if first <= s.1 + 1 => s.1 = s.1.max(last),
+            _ => spans.push((first, last)),
+        }
+    }
+    let mut out = String::new();
+    for (i, (first, last)) in spans.iter().enumerate() {
+        if i > 0 {
+            out.push_str("   ...\n");
+        }
+        for n in *first..=*last {
+            if let Some(l) = lines.get(n - 1) {
+                out.push_str(&format!("{n:>6}\t{l}\n"));
+            }
+        }
+    }
+    if sites.len() > MAX_SITES {
+        out.push_str(&words::more_sites(sites.len() - MAX_SITES));
+    }
+    out
 }
 
 /// The file's text, `None` if it does not exist.

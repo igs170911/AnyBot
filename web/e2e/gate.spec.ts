@@ -189,7 +189,7 @@ test("the rules page: list, add, switch off, delete, and 試試看", async ({
   await box.getByRole("textbox", { name: "試試看" }).fill("ls");
   await box.getByRole("button", { name: "判斷" }).click();
   await expect(box).toContainText("會直接允許");
-  await box.getByRole("textbox", { name: "試試看" }).fill("bash -c ls");
+  await box.getByRole("textbox", { name: "試試看" }).fill("bash run.sh");
   await box.getByRole("button", { name: "判斷" }).click();
   await expect(box).toContainText("沒辦法分析");
   await svc.stop();

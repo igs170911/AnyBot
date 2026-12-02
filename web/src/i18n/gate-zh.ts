@@ -38,6 +38,8 @@ export const gateZh = {
     heredoc: "它用 << 帶了一整段文字進去",
     syntax: "引號或括號沒有成對",
     empty: "沒有指令",
+    flag: "它帶了會執行別的程式、印出秘密或寫檔的參數（例如 rg --pre、ps e、git -c、kubectl --token）",
+    env: "它設了會改變程式載入或執行什麼的環境變數（例如 LD_PRELOAD、GIT_CONFIG、PATH）",
   },
   decision: {
     allow_once: "你選了：這次允許",
@@ -151,7 +153,8 @@ export const gateZh = {
     allowAll: "全部放行，規則不看",
     askAll: "「全部問我」模式，所以問你",
     noSandbox: "這台沒有沙盒，所以每個指令都問你",
-    ownData: "這是 AnyBot 自己的資料夾（資料庫、金鑰、憑證），三種模式都擋",
+    ownData:
+      "這是保護的地方：AnyBot 自己的資料夾（資料庫、金鑰、憑證、權限規則），或寫入 shell 設定檔、~/.ssh、.git/hooks、.git/config；三種模式、任何規則都打不開",
     unreadable: "這個指令沒辦法分析：{reason}",
     actions: "拆開來看",
     working: "判斷中…",

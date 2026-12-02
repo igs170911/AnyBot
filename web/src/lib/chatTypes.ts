@@ -92,6 +92,8 @@ export type ApprovalCardData = {
     machine: string;
   }[];
   deadline_ms: number;
+  /** False when saving an allow rule could not stop the next card (#294). */
+  allow_always?: boolean;
 };
 /** A card the turn waits at. */
 export type LoopCard =

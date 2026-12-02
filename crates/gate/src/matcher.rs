@@ -117,6 +117,10 @@ fn target_matches(r: &GateRule, a: &Action, base: &Base<'_>) -> bool {
                 name_match(&r.target.to_lowercase(), &name.to_lowercase())
             }
         }
+        // an allow rule for a dangerous command covers its whole line only
+        "command" if r.result == "allow" && super::narrow::whole_line_only(&a.words) => {
+            super::narrow::same_line(&r.target, &a.words)
+        }
         "command" => command_matches(&r.target, &a.words),
         "browser" => browser_matches(&r.target, a),
         "screen" => name_match(&r.target.to_lowercase(), &a.target.to_lowercase()),

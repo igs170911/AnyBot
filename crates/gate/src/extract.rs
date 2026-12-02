@@ -206,7 +206,17 @@ fn surely_path(w: &str) -> bool {
         || w == ".."
 }
 
+/// Where output may go without writing a file.
+fn not_a_file(w: &str) -> bool {
+    matches!(w, "/dev/null" | "/dev/stdout" | "/dev/stderr" | "/dev/tty")
+        || w.starts_with("/dev/fd/")
+}
+
 fn segment(seg: &Segment, at: &Where<'_>, out: &mut Extracted) {
+    // `> file` writes it, with or without a command in front
+    for w in seg.writes.iter().filter(|w| !not_a_file(w)) {
+        out.actions.push(file_action("write", w, at));
+    }
     if seg.words.is_empty() {
         return;
     }
@@ -216,9 +226,6 @@ fn segment(seg: &Segment, at: &Where<'_>, out: &mut Extracted) {
     let mut a = Action::new("command", "run", words.join(" "));
     a.words = words;
     out.actions.push(a);
-    for w in &seg.writes {
-        out.actions.push(file_action("write", w, at));
-    }
     if NO_FILES.contains(&prog.as_str()) {
         return;
     }

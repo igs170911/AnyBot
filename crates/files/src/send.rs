@@ -5,7 +5,7 @@ use std::path::Path;
 use anybot_store::{NewFile, ViewCtx};
 use serde_json::{Value, json};
 
-use super::{Files, arg_str, object, paths, words, zip};
+use super::{Files, arg_str, object, paths, suggest, words, zip};
 use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 /// The most a file may be unless the setting says otherwise, in MB.
@@ -21,9 +21,9 @@ pub fn schema() -> Value {
     )
 }
 
-pub fn run(_files: Files, args: Value, ctx: ToolContext) -> BoxFuture<'static, ToolOutput> {
+pub fn run(files: Files, args: Value, ctx: ToolContext) -> BoxFuture<'static, ToolOutput> {
     Box::pin(async move {
-        match send(&args, &ctx).await {
+        match send(&files, &args, &ctx).await {
             Ok(o) => o,
             Err(e) => ToolOutput::error(e),
         }
@@ -85,7 +85,7 @@ async fn zip_of(dir: &Path, ctx: &ToolContext, max: u64) -> Result<std::path::Pa
     Ok(dest)
 }
 
-async fn send(args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
+async fn send(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
     let raw = arg_str(args, "path").ok_or_else(|| words::need("path"))?;
     let machine = arg_str(args, "machine").unwrap_or("host");
     if machine != "host" {
@@ -97,9 +97,11 @@ async fn send(args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
     if paths::is_private(&ctx.db, &path) {
         return Err(words::SAFE_HOME.to_owned());
     }
-    let meta = tokio::fs::metadata(&path)
-        .await
-        .map_err(|_| words::missing(&name))?;
+    let meta = tokio::fs::metadata(&path).await.map_err(|_| {
+        suggest::not_found(&work, &path, &name, |p| {
+            !files.hidden(&ctx.db, ctx.bot_id, p)
+        })
+    })?;
     let max = max_bytes(ctx).await;
     let file_name = |ext: &str| {
         let base = path

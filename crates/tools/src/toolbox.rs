@@ -103,7 +103,8 @@ impl Toolbox {
     }
 
     /// The tools this Bot may be shown: its switches allow them and the gate
-    /// does not hide them (FR-loop-2).
+    /// does not hide them (FR-loop-2). Each description carries the notes
+    /// whose tools are in this list too.
     pub async fn offered(&self, db: &Db, bot_id: i64) -> Vec<Arc<dyn Tool>> {
         let mut out = Vec::new();
         self.gate.refresh(bot_id).await;
@@ -123,6 +124,6 @@ impl Toolbox {
             }
             out.push(t.clone());
         }
-        out
+        crate::describe::for_offered(out)
     }
 }

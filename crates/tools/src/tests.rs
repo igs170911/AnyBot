@@ -136,3 +136,58 @@ fn clip_marks_long_results() {
     assert!(c.chars().count() < long.chars().count() && c.contains("省略"));
     assert_eq!(clip("短"), "短");
 }
+
+/// Takes a permit only for exactly the arguments the gate saw.
+struct OnlyRaw;
+
+impl PermitCheck for OnlyRaw {
+    fn verify(&self, _tool: &str, args: &Value, _ctx: &ToolContext) -> Result<(), String> {
+        if *args == json!({ "seconds": "0" }) {
+            Ok(())
+        } else {
+            Err(format!("signed for other arguments: {args}"))
+        }
+    }
+}
+
+/// Says what it was given.
+struct Echo;
+
+impl Tool for Echo {
+    fn name(&self) -> &str {
+        "echo"
+    }
+    fn description(&self) -> &str {
+        "回聲"
+    }
+    fn schema(&self) -> Value {
+        json!({ "type": "object", "properties": { "seconds": { "type": "number" } } })
+    }
+    fn run(&self, a: Value, _c: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        Box::pin(async move { ToolOutput::ok(a.to_string()) })
+    }
+}
+
+#[tokio::test]
+async fn the_permit_is_checked_on_what_was_sent_and_the_tool_gets_it_taken_leniently() {
+    let s = setup("tools-lenient", 1).await;
+    let check: Arc<dyn PermitCheck> = Arc::new(OnlyRaw);
+    let tool = guarded(vec![Arc::new(Echo)], &check).remove(0);
+    let ctx = ToolContext {
+        db: s.db.clone(),
+        bot_id: s.bot,
+        thread_id: s.thread,
+        turn_id: 1,
+        step: 1,
+        call_id: "c".into(),
+        stop: tokio::sync::watch::channel(false).1,
+        permit: Permit::unchecked(),
+    };
+    let out = tool.run(json!({ "seconds": "0" }), ctx.clone()).await;
+    assert_eq!(
+        (out.is_error, out.text.as_str()),
+        (false, "{\"seconds\":0.0}")
+    );
+    let out = tool.run(json!({ "seconds": 0 }), ctx).await;
+    assert!(out.is_error, "{}", out.text);
+}

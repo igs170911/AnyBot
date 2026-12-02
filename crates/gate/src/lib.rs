@@ -12,9 +12,12 @@ mod dry;
 mod extract;
 
 mod judge;
+mod logged;
 mod matcher;
+mod narrow;
 mod path;
 mod permit;
+mod protect;
 mod sandbox;
 mod shell;
 mod try_it;
@@ -26,7 +29,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anybot_core::Mode;
 use anybot_store::{Db, GateRule, NewEvent, ViewCtx};
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::sync::oneshot;
 
 pub use anybot_core::SandboxRules;
@@ -252,51 +255,6 @@ impl PermissionGate {
         })
     }
 
-    /// The decision as one entry of the activity log (FR-gate-22).
-    async fn log(
-        &self,
-        call: &GateCall,
-        j: &Judgement,
-        rules: &[GateRule],
-        result: &str,
-        by: &str,
-    ) {
-        let results: Vec<Value> = j
-            .results
-            .iter()
-            .map(|(a, v)| {
-                let note = v
-                    .rule
-                    .and_then(|id| rules.iter().find(|r| r.id == id))
-                    .map(|r| r.note.clone());
-                json!({
-                    "category": a.category, "action": a.action, "target": a.target,
-                    "outcome": v.outcome.name(), "rule": v.rule, "note": note,
-                })
-            })
-            .collect();
-        let body = json!({
-            "id": call.call_id, "tool": call.tool, "mode": j.mode.name(), "why": j.why.code(),
-            "machine": j.machine, "results": results, "result": result, "by": by,
-        });
-        self.emit(call, "gate.decided", body).await;
-    }
-
-    /// The reason a blocked call gives the model.
-    fn blocked_reason(j: &Judgement, rules: &[GateRule]) -> String {
-        if j.why == Why::OwnData {
-            return "blocked: this is AnyBot's own data folder, closed to every Bot in every mode. It cannot be done; do not retry it".to_owned();
-        }
-        let rule = j.rule.and_then(|id| rules.iter().find(|r| r.id == id));
-        match rule {
-            Some(r) => format!(
-                "blocked by a permission rule ({} {} {}). It cannot be done; do not retry it, find another way",
-                r.category, r.action, r.target
-            ),
-            None => "blocked by a permission rule".to_owned(),
-        }
-    }
-
     async fn decide(&self, call: &GateCall) -> Verdict {
         let (setup, broken) = match self.setup(call.bot_id).await {
             Ok(s) => (s, false),
@@ -429,3 +387,12 @@ mod no_sandbox_tests;
 
 #[cfg(test)]
 mod bypass_tests;
+
+#[cfg(test)]
+mod compound_tests;
+
+#[cfg(test)]
+mod protected_tests;
+
+#[cfg(test)]
+mod narrow_tests;

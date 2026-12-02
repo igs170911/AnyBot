@@ -22,7 +22,7 @@ async fn read_file_numbers_lines_and_pages() {
         .await;
     assert!(o.text.contains("     2\ttwo") && o.text.contains("     3\tthree"));
     assert!(!o.text.contains("one") && !o.text.contains("four\n"));
-    assert!(o.text.contains(&words::more_lines(1, 4)));
+    assert!(o.text.contains(&words::more_lines(4, 2, 3)));
     // the same file by an absolute path with a ..
     let weird = format!("{}/x/../a.txt", r.work.display());
     assert!(!r.call("read_file", json!({ "path": weird })).await.is_error);
@@ -35,7 +35,11 @@ async fn read_file_numbers_lines_and_pages() {
 async fn read_file_refuses_what_it_cannot_read() {
     let r = rig("read-bad").await;
     let o = r.call("read_file", json!({ "path": "nope" })).await;
-    assert!(o.is_error && o.text == words::missing("nope"));
+    assert!(
+        o.is_error && o.text.starts_with(&words::missing("nope")),
+        "{}",
+        o.text
+    );
     std::fs::create_dir_all(r.path("d")).unwrap();
     assert!(r.call("read_file", json!({ "path": "d" })).await.is_error);
     std::fs::write(r.path("bin"), b"abc\0def").unwrap();
@@ -83,14 +87,18 @@ async fn edit_file_replaces_exactly_one_piece() {
             json!({ "path": "f.txt", "old_text": "beta", "new_text": "x" }),
         )
         .await;
-    assert!(o.is_error && o.text == words::many_found(2));
+    assert!(
+        o.is_error && o.text.contains("2 次") && o.text.contains("第 "),
+        "{}",
+        o.text
+    );
     let o = r
         .call(
             "edit_file",
             json!({ "path": "f.txt", "old_text": "zzz", "new_text": "x" }),
         )
         .await;
-    assert!(o.is_error && o.text == words::NOT_FOUND_TEXT);
+    assert!(o.is_error && o.text.contains("read_file"), "{}", o.text);
     assert!(
         std::fs::read_to_string(r.path("f.txt"))
             .unwrap()
@@ -298,17 +306,12 @@ async fn long_output_keeps_head_and_tail_and_the_whole_is_readable() {
     let r = rig("long").await;
     let text: String = (1..=9000).map(|i| format!("line{i}\n")).collect();
     r.write("big.txt", &text);
-    let o = r
-        .call("read_file", json!({ "path": "big.txt", "limit": 9000 }))
-        .await;
+    let o = r.call("shell", json!({ "command": "cat big.txt" })).await;
     assert!(!o.is_error);
     assert!(o.text.contains("line1\n") && o.text.contains("line9000"));
     assert!(!o.text.contains("line4500\n"));
-    let at = o.text.find("read_result").unwrap();
-    let id: u64 = o.text[at..]
-        .split('#')
-        .nth(1)
-        .unwrap()
+    let at = o.text.find("id=").unwrap();
+    let id: u64 = o.text[at + 3..]
         .chars()
         .take_while(char::is_ascii_digit)
         .collect::<String>()

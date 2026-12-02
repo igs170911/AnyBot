@@ -187,7 +187,7 @@ export function ApprovalCard(props: {
             >
               {t("gate.card.allowOnce")}
             </Button>
-            {card.drafts.length > 0 ? (
+            {card.drafts.length > 0 && card.allow_always !== false ? (
               <Button
                 size="sm"
                 disabled={busy}

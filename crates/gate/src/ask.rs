@@ -147,6 +147,8 @@ impl PermissionGate {
             "shown": shown(&call.tool, &call.args),
             "actions": actions,
             "drafts": drafts,
+            // false hides 「always allow」: its rule would not stop the next card
+            "allow_always": !drafts.is_empty() && super::narrow::always_allow_helps(j),
             "deadline_ms": deadline,
         })
     }

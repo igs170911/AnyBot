@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Files, arg_str, object, output, paths, words};
+use super::{Files, arg_str, object, output, paths, suggest, words};
 use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 /// Biggest file read, in bytes.
@@ -39,9 +39,11 @@ async fn read(files: &Files, args: &Value, ctx: &ToolContext) -> Result<String, 
     if paths::is_private(&ctx.db, &path) {
         return Err(words::SAFE_HOME.to_owned());
     }
-    let meta = tokio::fs::metadata(&path)
-        .await
-        .map_err(|_| words::missing(&name))?;
+    let meta = tokio::fs::metadata(&path).await.map_err(|_| {
+        suggest::not_found(&work, &path, &name, |p| {
+            !files.hidden(&ctx.db, ctx.bot_id, p)
+        })
+    })?;
     if meta.is_dir() {
         return Err(words::is_dir(&name));
     }
@@ -73,19 +75,91 @@ async fn read(files: &Files, args: &Value, ctx: &ToolContext) -> Result<String, 
     Ok(output::for_model(&ctx.db, &out))
 }
 
-/// `limit` lines of `text` from line `from` (1-based), each with its number.
+/// Room kept under the cut for the note and for masked secrets.
+const NOTE_ROOM: usize = 1000;
+
+/// `limit` lines of `text` from line `from` (1-based), each with its number,
+/// as many whole lines as fit in what the model is given; the last line
+/// says how to read on.
 fn numbered(text: &str, from: usize, limit: usize) -> String {
+    numbered_within(text, from, limit, output::MAX_CHARS - NOTE_ROOM)
+}
+
+fn numbered_within(text: &str, from: usize, limit: usize, budget: usize) -> String {
     let total = text.lines().count();
     if total == 0 {
         return words::EMPTY_FILE.to_owned();
     }
-    let mut out = String::new();
-    for (i, line) in text.lines().enumerate().skip(from - 1).take(limit) {
-        out.push_str(&format!("{:>6}\t{line}\n", i + 1));
+    if from > total {
+        return words::past_end(total);
     }
-    let last = from - 1 + limit;
-    if total > last {
-        out.push_str(&words::more_lines(total - last, last + 1));
+    let (mut out, mut used, mut last) = (String::new(), 0usize, from - 1);
+    for (i, line) in text.lines().enumerate().skip(from - 1).take(limit) {
+        let row = format!("{:>6}\t{line}\n", i + 1);
+        let n = row.chars().count();
+        if used + n > budget {
+            if last == from - 1 {
+                // one line longer than all the room: its start, cut
+                let head: String = row.chars().take(budget).collect();
+                out.push_str(&head);
+                out.push_str(&words::line_cut(i + 1));
+                last = i + 1;
+            }
+            break;
+        }
+        out.push_str(&row);
+        used += n;
+        last = i + 1;
+    }
+    if last < total {
+        out.push_str(&words::more_lines(total, from, last));
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_short_file_is_shown_whole() {
+        assert_eq!(numbered("a\nb\n", 1, 10,), "     1\ta\n     2\tb\n");
+        assert_eq!(numbered("", 1, 10), words::EMPTY_FILE);
+    }
+
+    #[test]
+    fn the_limit_cuts_at_a_line_and_says_where_to_go_on() {
+        let out = numbered("a\nb\nc\n", 1, 2);
+        assert!(out.ends_with(&words::more_lines(3, 1, 2)), "{out}");
+        assert!(out.contains("offset=3"), "{out}");
+    }
+
+    #[test]
+    fn too_many_characters_cut_at_a_whole_line() {
+        let text: String = (1..=100).map(|n| format!("{n:04}\n")).collect();
+        // each row is 6 + 1 + 4 + 1 = 12 characters
+        let out = numbered_within(&text, 1, 2000, 12 * 10 + 5);
+        assert!(
+            out.contains("    10\t0010\n") && !out.contains("0011"),
+            "{out}"
+        );
+        assert!(out.contains("offset=11") && out.contains("100"), "{out}");
+        let on = numbered_within(&text, 11, 2000, 12 * 10 + 5);
+        assert!(on.starts_with("    11\t0011\n"), "{on}");
+    }
+
+    #[test]
+    fn one_huge_line_is_cut_and_reading_goes_on_after_it() {
+        let text = format!("{}\nnext\n", "x".repeat(500));
+        let out = numbered_within(&text, 1, 2000, 100);
+        assert!(
+            out.contains(&words::line_cut(1)) && out.contains("offset=2"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn reading_past_the_end_says_how_long_the_file_is() {
+        assert_eq!(numbered("a\n", 5, 10), words::past_end(1));
+    }
 }

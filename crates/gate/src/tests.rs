@@ -308,7 +308,7 @@ async fn an_unreadable_command_asks_and_offers_no_rule() {
         s.thread,
         "c1",
         "shell",
-        json!({"command": "bash -c 'ls'"}),
+        json!({"command": "bash run.sh"}),
     );
     let g2 = g.clone();
     let w = tokio::spawn(async move { g2.check(&c).await });

@@ -7,7 +7,7 @@ use anybot_store::{Db, NewEvent};
 use serde_json::Value;
 use tokio::sync::watch;
 
-use crate::Permit;
+use crate::{Note, Permit};
 
 /// Longest result handed to the model, in characters.
 pub const MAX_RESULT_CHARS: usize = 20_000;
@@ -105,8 +105,13 @@ impl ToolContext {
 pub trait Tool: Send + Sync {
     /// Function name the model uses.
     fn name(&self) -> &str;
-    /// What it does, for the model.
+    /// What it is for, in one line, for the model.
     fn description(&self) -> &str;
+    /// What is worth knowing besides (3 to 6 notes); the toolbox writes the
+    /// ones whose tools this Bot has under the description.
+    fn notes(&self) -> &[Note] {
+        &[]
+    }
     /// JSON schema of the arguments.
     fn schema(&self) -> Value;
     /// The Bot switch that allows it (`files`, `browser`, `screen`); `None`

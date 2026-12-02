@@ -19,12 +19,14 @@ mod jobs;
 mod list;
 mod output;
 mod paths;
+mod precheck;
 mod pty;
 mod read;
 mod read_result;
 mod search;
 mod send;
 mod shell;
+mod suggest;
 mod terminal;
 mod vault;
 mod watch;
@@ -40,7 +42,7 @@ use std::sync::Arc;
 use anybot_store::{Db, Vault};
 use serde_json::{Value, json};
 
-use anybot_tools::{BoxFuture, PermitCheck, RefuseAll, Tool, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, Note, PermitCheck, RefuseAll, Tool, ToolContext, ToolOutput};
 
 pub use anybot_tools::{Hide, NoSandbox, Sandbox, SandboxCall};
 pub use inbox::save_to_inbox;
@@ -137,16 +139,47 @@ impl Files {
     }
 
     fn file_tools(&self) -> Vec<Arc<dyn Tool>> {
+        use words as w;
         vec![
-            self.tool("read_file", words::READ_FILE, read::schema(), read::run),
-            self.tool("edit_file", words::EDIT_FILE, edit::schema(), edit::run),
-            self.tool("list_dir", words::LIST_DIR, list::schema(), list::run),
-            self.tool("search", words::SEARCH, search::schema(), search::run),
-            self.tool("send_file", words::SEND_FILE, send::schema(), send::run),
-            self.tool("shell", words::SHELL, shell::schema(), shell::run),
+            self.tool(
+                "read_file",
+                (w::READ_FILE, w::READ_FILE_NOTES),
+                read::schema(),
+                read::run,
+            ),
+            self.tool(
+                "edit_file",
+                (w::EDIT_FILE, w::EDIT_FILE_NOTES),
+                edit::schema(),
+                edit::run,
+            ),
+            self.tool(
+                "list_dir",
+                (w::LIST_DIR, w::LIST_DIR_NOTES),
+                list::schema(),
+                list::run,
+            ),
+            self.tool(
+                "search",
+                (w::SEARCH, w::SEARCH_NOTES),
+                search::schema(),
+                search::run,
+            ),
+            self.tool(
+                "send_file",
+                (w::SEND_FILE, w::SEND_FILE_NOTES),
+                send::schema(),
+                send::run,
+            ),
+            self.tool(
+                "shell",
+                (w::SHELL, w::SHELL_NOTES),
+                shell::schema(),
+                shell::run,
+            ),
             self.tool(
                 "terminal",
-                words::TERMINAL,
+                (w::TERMINAL, w::TERMINAL_NOTES),
                 terminal::schema(),
                 terminal::run,
             ),
@@ -162,13 +195,14 @@ impl Files {
     fn tool(
         &self,
         name: &'static str,
-        description: &'static str,
+        (description, notes): (&'static str, &'static [Note]),
         schema: Value,
         run: fn(Files, Value, ToolContext) -> BoxFuture<'static, ToolOutput>,
     ) -> Arc<dyn Tool> {
         Arc::new(FileTool {
             name,
             description,
+            notes,
             schema,
             run,
             files: self.clone(),
@@ -194,6 +228,7 @@ impl Files {
 struct FileTool {
     name: &'static str,
     description: &'static str,
+    notes: &'static [Note],
     schema: Value,
     run: fn(Files, Value, ToolContext) -> BoxFuture<'static, ToolOutput>,
     files: Files,
@@ -205,6 +240,9 @@ impl Tool for FileTool {
     }
     fn description(&self) -> &str {
         self.description
+    }
+    fn notes(&self) -> &[Note] {
+        self.notes
     }
     fn schema(&self) -> Value {
         self.schema.clone()
