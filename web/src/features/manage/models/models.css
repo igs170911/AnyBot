@@ -1,13 +1,14 @@
 .page-head {
-  display: flex;
-  justify-content: flex-end;
+  position: absolute;
+  top: -2px;
+  right: 0;
 }
 
 .services {
   list-style: none;
   border: 1px solid var(--line);
   background: var(--card);
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
 }
 
@@ -15,92 +16,17 @@
   border-top: 1px solid var(--line);
 }
 
-.meta,
-.status {
+.meta {
   color: var(--sub);
 }
 
-.service-row {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 16px;
-  text-align: left;
-  color: var(--ink);
-}
-
-.service-row .meta {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.dot.ok {
-  background: var(--ok);
-}
-
-.dot.bad {
-  background: var(--bad);
-}
-
-.service-panel {
-  padding: 4px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.panel-actions,
-.key-row,
-.test-row,
-.try-row {
+.key-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.try {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.try-row input,
-.try-row select,
-.key-row input {
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-}
-
-.try-row input:focus-visible,
-.try-row select:focus-visible,
-.key-row input:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
-}
-
-.try-row input::placeholder,
 .key-row input::placeholder {
   color: var(--sub);
 }
@@ -109,23 +35,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.try-row input {
-  flex: 1;
-  min-width: 140px;
-}
-
-.try-row select {
-  max-width: 100%;
-}
-
-.answer {
-  white-space: pre-wrap;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--raise);
-  min-height: 40px;
 }
 
 .field input {
@@ -173,14 +82,8 @@
 .plan {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.plan h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  gap: 2px;
+  padding: 8px 16px;
 }
 
 .plan-empty {
@@ -189,9 +92,11 @@
 
 .plan-row {
   display: grid;
-  grid-template-columns: 120px minmax(120px, 1fr) 150px minmax(120px, auto);
+  grid-template-columns: 128px 1fr 150px 108px;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+  padding: 6px 0;
+  font-size: 13px;
 }
 
 .plan-name,
@@ -201,16 +106,6 @@
 
 .plan-pct {
   text-align: right;
-}
-
-.plan h3 .btn {
-  margin-left: 8px;
-}
-
-.plan-ago {
-  margin-left: auto;
-  font-weight: 400;
-  color: var(--sub);
 }
 
 .plan-row.state-only {
@@ -226,7 +121,11 @@
 
 .week h4 {
   font-size: 13px;
-  margin: 8px 0 4px;
+  margin: 14px 0 4px;
+}
+
+.week td:first-child {
+  font-family: var(--mono);
 }
 
 .week table {
@@ -270,10 +169,6 @@
 .plan-reset .bad {
   color: var(--bad);
   font-weight: 500;
-}
-
-.sends-to {
-  margin: 0;
 }
 
 .test-why {

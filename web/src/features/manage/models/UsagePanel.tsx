@@ -134,23 +134,26 @@ export function UsagePanel({ p }: { p: Provider }) {
   }, [p.id, ask]);
 
   return (
-    <section className="plan" aria-label="用量">
-      <h3>
-        <Gauge size={15} />
-        用量
-        <span className="plan-ago">{u?.plan && agoText(u.plan.at_ms)}</span>
+    <section className="sec" aria-label="用量">
+      <div className="sec-h">
+        <h3>
+          <Gauge size={15} />
+          用量
+        </h3>
+        <span className="sp" />
+        <span className="ago">{u?.plan && agoText(u.plan.at_ms)}</span>
         {u?.plan_supported && (
           <button
             type="button"
-            className="btn"
+            className="btn sm"
             disabled={busy}
             onClick={() => void ask(true)}
           >
-            <RefreshCw size={15} />
+            <RefreshCw size={14} />
             重新整理
           </button>
         )}
-      </h3>
+      </div>
       {error && <p className="msg bad">{error}</p>}
       {u && !u.plan_supported && (
         <p className="plan-empty">這家沒有提供剩餘額度</p>
@@ -158,9 +161,13 @@ export function UsagePanel({ p }: { p: Provider }) {
       {u?.plan_supported && !u.plan && !error && (
         <p className="plan-empty">{busy ? "查詢中…" : "還沒查過"}</p>
       )}
-      {u?.plan?.rows.map((r) => (
-        <Row key={r.label} r={r} />
-      ))}
+      {(u?.plan?.rows.length ?? 0) > 0 && (
+        <div className="sbox plan">
+          {u?.plan?.rows.map((r) => (
+            <Row key={r.label} r={r} />
+          ))}
+        </div>
+      )}
       {u?.plan?.text && <pre className="plan-text">{u.plan.text}</pre>}
       {u && <Week u={u} />}
     </section>

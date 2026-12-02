@@ -112,7 +112,7 @@ async function agent(context: BrowserContext) {
   await expect(panel.getByRole("button", { name: "重新整理" })).toBeVisible();
   await expect(panel).toContainText("AnyBot 這週記到的");
   await expect(panel.locator("tbody tr")).toHaveCount(1);
-  await expect(row).toContainText("· 本週 · Opus 40%");
+  await expect(row).toContainText("本週 · Opus 40%");
   await shot(page, "usage-agent");
 }
 

@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Plus, RefreshCw } from "lucide-react";
+import { CircleAlert, CircleCheck, Plus, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   ApiError,
@@ -71,10 +71,22 @@ export function AddServiceDialog({
 
   return (
     <div className="overlay">
-      <div className="dialog" role="dialog" aria-label="加服務">
+      <div
+        className={way === "agent" ? "dialog wide" : "dialog"}
+        role="dialog"
+        aria-label="加服務"
+      >
         <h2>
           <Plus size={18} />
           加服務
+          <button
+            type="button"
+            className="icon-btn dialog-x"
+            aria-label="關閉"
+            onClick={onAdded}
+          >
+            <X size={18} />
+          </button>
         </h2>
         <Segmented
           label="加入方式"

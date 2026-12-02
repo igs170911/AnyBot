@@ -385,4 +385,6 @@ async fn templates_list_the_six_agents() {
     );
     assert_eq!(r.json["agents"][0]["downloads"], true);
     assert_eq!(r.json["agents"][2]["login"], "gemini");
+    assert!(r.json["agents"][0]["installed"].is_boolean());
+    assert_eq!(r.json["agents"][3]["program"], "cursor-agent");
 }

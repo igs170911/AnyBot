@@ -1,22 +1,32 @@
-import { RefreshCw, Trash2 } from "lucide-react";
+import { Cloud, Cpu } from "lucide-react";
 import { useState } from "react";
 import { ApiError, api, type Provider } from "../../../lib/api";
 import { sendsTo } from "../../../lib/destination";
 import { KeyRow } from "./KeyRow";
+import { TestCard } from "./TestCard";
 import { TryAsk } from "./TryAsk";
 import { UsagePanel } from "./UsagePanel";
 
 export function ServicePanel({
   p,
   onChanged,
+  note,
+  setNote,
 }: {
   p: Provider;
   onChanged: () => Promise<void>;
+  note: string;
+  setNote: (m: string) => void;
 }) {
-  const [note, setNote] = useState("");
+  const [fresh, setFresh] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [model, setModel] = useState(p.models[0] ?? "");
+  // the chosen or typed name, or the first of a list that arrived since
+  const picked = p.models.includes(model) ? model : (p.models[0] ?? model);
 
   async function retest() {
     setNote("");
+    setBusy(true);
     try {
       if (p.mode === "agent") {
         const a = await api.testAgent(p.id);
@@ -25,41 +35,33 @@ export function ServicePanel({
         const r = await api.testProvider(p.id);
         if (!r.ok) setNote(r.error.message);
       }
+      setFresh(true);
     } catch (e) {
       setNote(e instanceof ApiError ? e.message : "測試失敗");
     }
     await onChanged();
+    setBusy(false);
   }
 
-  async function remove() {
-    if (!window.confirm(`刪除「${p.name}」？`)) return;
-    try {
-      await api.deleteProvider(p.id);
-      await onChanged();
-    } catch (e) {
-      setNote(e instanceof ApiError ? e.message : "刪不掉");
-    }
-  }
-
+  const Where = p.locality === "cloud" ? Cloud : Cpu;
   return (
     <div className="service-panel">
-      <p className="meta sends-to">{sendsTo(p)}</p>
-      <div className="panel-actions">
-        <button type="button" className="btn" onClick={retest}>
-          <RefreshCw size={15} />
-          重新測試
-        </button>
-        <button type="button" className="btn" onClick={remove}>
-          <Trash2 size={15} />
-          刪除
-        </button>
-      </div>
-      {(note || p.test_message) && (
-        <p className="msg bad test-why">{note || p.test_message}</p>
-      )}
-      <UsagePanel p={p} />
+      <p className="meta sends-to">
+        <Where size={14} />
+        {sendsTo(p)}
+      </p>
+      <TestCard
+        p={p}
+        note={note}
+        fresh={fresh}
+        busy={busy}
+        model={picked}
+        onPick={setModel}
+        onRetest={retest}
+      />
       {p.mode === "api" && <KeyRow p={p} onChanged={onChanged} />}
-      <TryAsk p={p} />
+      <TryAsk p={p} model={picked} onModel={setModel} />
+      <UsagePanel p={p} />
     </div>
   );
 }

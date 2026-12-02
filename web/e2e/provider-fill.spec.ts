@@ -68,14 +68,13 @@ test("typed_model_and_destination_sentence", async ({ page, context }) => {
     await page.goto("/#/manage/bots");
     await page.getByRole("link", { name: /手打甲/ }).click();
     await expect(page.locator(".sends-to").first()).toContainText("對話會送到");
-    await page
-      .getByLabel("模型", { exact: true })
-      .selectOption({ label: "手動輸入…" });
+    await page.getByRole("button", { name: "主要模型" }).click();
+    await page.getByRole("option", { name: "手動輸入…" }).click();
     await page.getByLabel("服務").selectOption({ label: "沒有清單" });
     await page.getByLabel("模型名稱").fill("my-own");
     await page.screenshot({ path: `${SCREENS}/bot-model-typed-open.png` });
     await page.getByRole("button", { name: "用這個" }).click();
-    await expect(page.getByLabel("模型", { exact: true })).toContainText(
+    await expect(page.getByRole("button", { name: "主要模型" })).toContainText(
       "my-own",
     );
     await expect(page.locator(".sends-to").first()).toContainText("（本機）");
