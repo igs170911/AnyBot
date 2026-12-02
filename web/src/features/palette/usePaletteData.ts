@@ -28,7 +28,11 @@ function threadItem(
 /** The Bots, and the conversations: recent ones when `query` is empty, else title matches across all Bots. */
 export function usePaletteData(open: boolean, query: string, go: Open) {
   const [bots, setBots] = useState<Bot[]>([]);
-  const [threads, setThreads] = useState<Item[]>([]);
+  // Tagged with the query they answer, so a slow answer never shows under a newer query.
+  const [found, setFound] = useState<{ q: string; items: Item[] }>({
+    q: "",
+    items: [],
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -73,10 +77,11 @@ export function usePaletteData(open: boolean, query: string, go: Open) {
         );
         list = got.filter((t): t is ChatThread => t !== null);
       }
-      if (alive) setThreads(list.map((t) => threadItem(t, bots, go)));
+      if (alive)
+        setFound({ q: text, items: list.map((t) => threadItem(t, bots, go)) });
     };
     const timer = window.setTimeout(
-      () => void find().catch(() => alive && setThreads([])),
+      () => void find().catch(() => alive && setFound({ q: text, items: [] })),
       text === "" ? 0 : WAIT_MS,
     );
     return () => {
@@ -85,5 +90,5 @@ export function usePaletteData(open: boolean, query: string, go: Open) {
     };
   }, [open, text, bots, go]);
 
-  return { bots, threads };
+  return { bots, threads: found.q === text ? found.items : [] };
 }
