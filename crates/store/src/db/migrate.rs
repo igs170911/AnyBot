@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 
 use crate::error::{Error, Result};
 
@@ -102,6 +102,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0022_push",
         sql: include_str!("../../migrations/0022_push.sql"),
     },
+    Migration {
+        name: "0023_secrets_kinds",
+        sql: include_str!("../../migrations/0023_secrets_kinds.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.
@@ -161,11 +165,28 @@ pub(crate) fn migrate(data_dir: &Path, db_path: &Path, migrations: &[Migration])
     Ok(target)
 }
 
+/// One migration in one transaction. Foreign keys are off while it runs (a
+/// table that others point to can only be rebuilt that way) and checked
+/// before it commits, so a migration can never leave a dangling reference.
 fn apply(conn: &Connection, m: &Migration, version: u32) -> rusqlite::Result<()> {
-    let tx = conn.unchecked_transaction()?;
-    tx.execute_batch(m.sql)?;
-    tx.pragma_update(None, "user_version", version)?;
-    tx.commit()
+    conn.pragma_update(None, "foreign_keys", false)?;
+    let done = (|| {
+        let tx = conn.unchecked_transaction()?;
+        tx.execute_batch(m.sql)?;
+        let broken: Option<String> = tx
+            .query_row("PRAGMA foreign_key_check", [], |r| r.get(0))
+            .optional()?;
+        if let Some(table) = broken {
+            return Err(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CONSTRAINT_FOREIGNKEY),
+                Some(format!("foreign key broken in {table}")),
+            ));
+        }
+        tx.pragma_update(None, "user_version", version)?;
+        tx.commit()
+    })();
+    conn.pragma_update(None, "foreign_keys", true)?;
+    done
 }
 
 fn backup_to(conn: &Connection, data_dir: &Path, old: u32) -> Result<PathBuf> {

@@ -61,6 +61,15 @@ pub enum Error {
     /// A stored secret does not decrypt with the master key.
     #[error("解不開已存的秘密 {0}")]
     SecretUnreadable(i64),
+    /// A secret was refused; the text says why and never contains a value.
+    #[error("{0}")]
+    BadSecret(String),
+    /// The secret is still used by something and cannot be deleted.
+    #[error("{0}")]
+    SecretInUse(String),
+    /// No such secret.
+    #[error("找不到這筆秘密")]
+    NoSuchSecret(i64),
     /// Another Bot that is not deleted already has this name.
     #[error("已經有叫 {0} 的 Bot")]
     BotNameTaken(String),

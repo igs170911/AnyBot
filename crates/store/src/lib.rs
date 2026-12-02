@@ -29,7 +29,10 @@ pub use https::{CertRole, CertRow};
 pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};
-pub use secrets::{FileSource, KeySource, Vault};
+pub use secrets::{
+    CommandKeyHint, FileSource, KeySource, KeyState, Kind, LastUse, NewSecret, Redactor, Resolved,
+    SecretInfo, SecretPatch, Use, Vault,
+};
 pub use settings::{Source, Target, ViewCtx};
 pub use threads::{BotActivity, ForkLink, SearchHit, Thread, ThreadRow, TitleHit};
 

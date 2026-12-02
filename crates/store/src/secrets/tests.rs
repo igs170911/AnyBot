@@ -9,9 +9,9 @@ use crate::{Db, NewProvider};
 
 /// A key source that lives in memory and can be made to fail.
 #[derive(Debug, Default)]
-struct Memory {
-    key: Mutex<Option<Key>>,
-    broken: bool,
+pub(super) struct Memory {
+    pub(super) key: Mutex<Option<Key>>,
+    pub(super) broken: bool,
 }
 
 impl KeySource for Memory {
@@ -28,7 +28,7 @@ impl KeySource for Memory {
     }
 }
 
-const CANARY: &str = "sk-canary-0123456789";
+pub(super) const CANARY: &str = "sk-canary-0123456789";
 
 #[tokio::test]
 async fn secret_roundtrip() {

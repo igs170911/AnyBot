@@ -56,6 +56,9 @@ impl From<anybot_store::Error> for ApiError {
             anybot_store::Error::MasterKey(_) | anybot_store::Error::SecretUnreadable(_) => {
                 Self::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
             }
+            anybot_store::Error::BadSecret(_) => Self::bad_request(e.to_string()),
+            anybot_store::Error::NoSuchSecret(_) => Self::new(StatusCode::NOT_FOUND, e.to_string()),
+            anybot_store::Error::SecretInUse(_) => Self::conflict(e.to_string()),
             anybot_store::Error::ProviderInUse(_) => Self::new(StatusCode::CONFLICT, e.to_string()),
             _ => Self::internal(),
         }

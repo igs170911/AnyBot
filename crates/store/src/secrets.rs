@@ -6,7 +6,13 @@
 //! [`Vault::reveal_for_request`], for the code that is about to send it.
 
 mod key_source;
+mod placeholder;
+mod records;
+mod recovery;
+mod redact;
 
+#[cfg(test)]
+mod records_tests;
 #[cfg(test)]
 mod tests;
 
@@ -22,6 +28,10 @@ use crate::Db;
 use crate::error::{Error, Result};
 use crate::settings::now_ms;
 pub use key_source::{FileSource, Key, KeySource, Standard};
+pub use placeholder::{CommandKeyHint, Resolved};
+pub use records::{Kind, LastUse, NewSecret, SecretInfo, SecretPatch, Use};
+pub use recovery::KeyState;
+pub use redact::Redactor;
 
 const NONCE_LEN: usize = 12;
 
@@ -65,6 +75,7 @@ fn open(key: &Key, id: i64, nonce: &[u8], ciphertext: &[u8]) -> Result<String> {
 pub struct Vault {
     source: Arc<dyn KeySource>,
     key: Arc<Mutex<Option<Key>>>,
+    redactor: Arc<Mutex<Option<Arc<Redactor>>>>,
 }
 
 impl std::fmt::Debug for Vault {
@@ -79,6 +90,7 @@ impl Vault {
         Self {
             source,
             key: Arc::new(Mutex::new(None)),
+            redactor: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -90,7 +102,7 @@ impl Vault {
     /// The master key. With `create`, a missing key is made, but only if no
     /// secret is stored yet: otherwise the old key was lost, and a new one
     /// would silently orphan everything.
-    async fn master(&self, db: &Db, create: bool) -> Result<Key> {
+    pub(super) async fn master(&self, db: &Db, create: bool) -> Result<Key> {
         let mut slot = self.key.lock().await;
         if let Some(k) = *slot {
             return Ok(k);
@@ -135,7 +147,7 @@ impl Vault {
     ) -> Result<bool> {
         let key = self.master(db, true).await?;
         let (name, plaintext) = (name.to_owned(), plaintext.to_owned());
-        db.write(move |conn| {
+        let out = db.write(move |conn| {
             let tx = conn.transaction()?;
             let current: Option<Option<i64>> = tx
                 .query_row(
@@ -166,20 +178,25 @@ impl Vault {
             tx.commit()?;
             Ok(true)
         })
-        .await
+        .await;
+        self.forget_redactor().await;
+        out
     }
 
     /// Store a standalone secret; returns its id.
     pub async fn put(&self, db: &Db, name: &str, plaintext: &str) -> Result<i64> {
         let key = self.master(db, true).await?;
         let (name, plaintext) = (name.to_owned(), plaintext.to_owned());
-        db.write(move |conn| {
-            let tx = conn.transaction()?;
-            let id = insert_in(&tx, &key, &name, &plaintext)?;
-            tx.commit()?;
-            Ok(id)
-        })
-        .await
+        let out = db
+            .write(move |conn| {
+                let tx = conn.transaction()?;
+                let id = insert_in(&tx, &key, &name, &plaintext)?;
+                tx.commit()?;
+                Ok(id)
+            })
+            .await;
+        self.forget_redactor().await;
+        out
     }
 
     /// The plaintext of secret `id`. Only for the code that is about to put
