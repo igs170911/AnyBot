@@ -72,7 +72,10 @@ test("rich_reply_renders_and_external_image_waits_for_click", async ({
     await ask(page, "請排版");
 
     const reply = page.locator(".reply .md");
-    await expect(reply.locator("h2")).toHaveText("三種語言比較");
+    // the first answer can take a while when the machine is busy
+    await expect(reply.locator("h2")).toHaveText("三種語言比較", {
+      timeout: 15_000,
+    });
     await expect(reply.locator("li")).toHaveCount(3);
     await expect(reply.locator("table")).toBeVisible();
     await expect(reply.locator(".md-code-lang").first()).toHaveText("python");

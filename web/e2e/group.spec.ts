@@ -151,7 +151,7 @@ test("a_reply_naming_a_member_hands_over_and_the_screenshot", async ({
 }) => {
   const { server, ctx } = await start(browser, "group-handoff");
   const { svcs } = await members(ctx, [
-    "我先說，@丙 你補充",
+    "我先說完了\n\n@丙 你補充",
     "我是乙",
     "丙補充：好的",
   ]);
@@ -164,7 +164,7 @@ test("a_reply_naming_a_member_hands_over_and_the_screenshot", async ({
     // only 甲 is named: 甲 answers, 乙 is skipped, 丙 gets the hand-off
     await say(page, "@甲 你先說");
     await expect(page.locator(".reply .text")).toHaveText([
-      "我先說，@丙 你補充",
+      /我先說完了\s*@丙 你補充/,
       "丙補充：好的",
     ]);
     await expect(names(page)).toHaveText(["甲", "丙"]);
