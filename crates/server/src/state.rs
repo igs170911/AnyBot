@@ -36,7 +36,7 @@ fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-) -> Agent {
+) -> (Agent, Files) {
     let gateway = SavedServices::new(db.clone(), vault.clone(), backoff, acp.clone());
     let jail = Arc::new(Jail::new(
         engine.clone(),
@@ -56,7 +56,10 @@ fn make_agent(
         .with_gate(Arc::new(gate.clone()))
         .with_vault(vault.clone())
         .with_tools(files.tools());
-    Agent::with_toolbox(db.clone(), Arc::new(gateway), tools)
+    (
+        Agent::with_toolbox(db.clone(), Arc::new(gateway), tools),
+        files,
+    )
 }
 
 /// Cheap to clone; every handler gets one.
@@ -69,6 +72,7 @@ pub struct AppState {
     revoked: broadcast::Sender<String>,
     backoff: Backoff,
     agent: Agent,
+    files: Files,
     gate: PermissionGate,
     engine: Engine,
     acp: AcpPool,
@@ -87,8 +91,10 @@ impl AppState {
         let engine = detect_engine();
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
+        let (agent, files) = make_agent(&db, &vault, backoff, &acp, &gate, &engine);
         Self {
-            agent: make_agent(&db, &vault, backoff, &acp, &gate, &engine),
+            agent,
+            files,
             engine,
             gate,
             acp,
@@ -109,7 +115,7 @@ impl AppState {
     #[must_use]
     pub fn with_backoff(mut self, backoff: Backoff) -> Self {
         self.backoff = backoff;
-        self.agent = make_agent(
+        (self.agent, self.files) = make_agent(
             &self.db,
             &self.vault,
             backoff,
@@ -178,6 +184,11 @@ impl AppState {
     /// The conversation engine.
     pub(crate) fn agent(&self) -> &Agent {
         &self.agent
+    }
+
+    /// The file and command tools (their background commands).
+    pub(crate) fn files(&self) -> &Files {
+        &self.files
     }
 
     /// The database.

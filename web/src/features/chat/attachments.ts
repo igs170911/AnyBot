@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { t } from "../../i18n";
 import { ApiError, type AttachmentInfo, api } from "../../lib/api";
+import { gateError } from "../../lib/gateText";
 
 /** Largest file, in bytes: the same on a computer and a phone. */
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -27,32 +28,37 @@ export function pastedName(f: File, n: number): string {
 }
 
 /** The files waiting to go with the next message. */
-export function useAttachments() {
+export function useAttachments(bot?: number) {
   const [files, setFiles] = useState<AttachmentInfo[]>([]);
   const [busy, setBusy] = useState(0);
   const [error, setError] = useState("");
 
-  const add = useCallback(async (list: File[]) => {
-    setError("");
-    for (const f of list) {
-      const big = tooBig(f);
-      if (big) {
-        setError(big);
-        continue;
+  const add = useCallback(
+    async (list: File[]) => {
+      setError("");
+      for (const f of list) {
+        const big = tooBig(f);
+        if (big) {
+          setError(big);
+          continue;
+        }
+        setBusy((n) => n + 1);
+        try {
+          const a = await api.uploadAttachment(f, bot);
+          setFiles((cur) => [...cur, a]);
+        } catch (e) {
+          setError(
+            e instanceof ApiError
+              ? gateError(e.message)
+              : t("chat.files.uploadFailed"),
+          );
+        } finally {
+          setBusy((n) => n - 1);
+        }
       }
-      setBusy((n) => n + 1);
-      try {
-        const a = await api.uploadAttachment(f);
-        setFiles((cur) => [...cur, a]);
-      } catch (e) {
-        setError(
-          e instanceof ApiError ? e.message : t("chat.files.uploadFailed"),
-        );
-      } finally {
-        setBusy((n) => n - 1);
-      }
-    }
-  }, []);
+    },
+    [bot],
+  );
   const remove = useCallback((id: string) => {
     setFiles((cur) => cur.filter((f) => f.id !== id));
     setError("");

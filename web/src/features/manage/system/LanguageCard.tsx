@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { type Lang, setLang, useT } from "../../../i18n";
 import { api } from "../../../lib/api";
+import { useSettingSync } from "../../../lib/settingSync";
 import { Segmented } from "../../../ui/Segmented";
 import { saving } from "../../../ui/toastStore";
 
@@ -15,12 +16,14 @@ export function LanguageCard() {
   const t = useT();
   const [value, setValue] = useState<Lang | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api
       .getSetting(KEY)
       .then((r) => setValue(isLang(r.value) ? r.value : "zh-TW"))
       .catch(() => setValue("zh-TW"));
   }, []);
+  useEffect(load, [load]);
+  useSettingSync((c) => c.key === KEY, load);
 
   async function choose(next: Lang) {
     const before = value;

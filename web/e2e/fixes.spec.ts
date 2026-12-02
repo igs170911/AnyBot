@@ -131,9 +131,25 @@ test("new_bot_button_sits_with_the_title", async ({ page, context }) => {
     await page.goto("/#/manage/bot");
     const add = page.getByRole("button", { name: "新 Bot" });
     await expect(add).toBeVisible();
-    const b = await add.boundingBox();
-    const h1 = await page.locator(".col h1").boundingBox();
-    if (!b || !h1) throw new Error("not measured");
+    // both boxes in one go: a bar above the page may appear while measuring
+    const { b, h1 } = await page.evaluate(() => {
+      const rect = (e: Element | null) => {
+        const r = e?.getBoundingClientRect();
+        return {
+          x: r?.x ?? 0,
+          y: r?.y ?? 0,
+          width: r?.width ?? 0,
+          height: r?.height ?? 0,
+        };
+      };
+      const button = [...document.querySelectorAll("button")].find((x) =>
+        x.textContent?.includes("新 Bot"),
+      );
+      return {
+        b: rect(button ?? null),
+        h1: rect(document.querySelector(".col h1")),
+      };
+    });
     expect(b.y).toBeGreaterThanOrEqual(EDGE);
     expect(1440 - (b.x + b.width)).toBeGreaterThanOrEqual(EDGE * 2);
     expect(Math.abs(b.y + b.height / 2 - (h1.y + h1.height / 2))).toBeLessThan(

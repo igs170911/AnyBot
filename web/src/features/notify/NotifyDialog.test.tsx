@@ -55,7 +55,7 @@ describe("NotifyDialog", () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
-    expect(screen.getByText(/權限閘做好後開始/)).toBeTruthy();
+    expect(screen.getByText(/Bot 要做的事需要你允許時才跳/)).toBeTruthy();
   });
 
   it("off: a click turns it on; kinds and test are disabled", () => {

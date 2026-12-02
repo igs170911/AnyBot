@@ -59,6 +59,11 @@ export type CardChoice =
   | "deny_always";
 
 export const gateApi = {
+  /** The Bots in allow-all mode now. */
+  open: () =>
+    request<{ bots: { id: number; name: string }[] }>("GET", "/gate/open").then(
+      (r) => r.bots,
+    ),
   rules: (bot: number) =>
     request<{ rules: GateRule[] }>("GET", `/gate/rules?bot=${bot}`),
   add: (bot: number, r: RuleDraft) =>

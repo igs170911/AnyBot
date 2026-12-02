@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { type Key, useT } from "../../../i18n";
 import { api } from "../../../lib/api";
+import { useSettingSync } from "../../../lib/settingSync";
 import {
   applyTheme,
   isThemeChoice,
@@ -21,12 +22,14 @@ export function ThemeCard() {
   const [value, setValue] = useState<ThemeChoice | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api
       .getSetting(KEY)
       .then((r) => setValue(isThemeChoice(r.value) ? r.value : "system"))
       .catch(() => setError(t("system.theme.loadFailed")));
   }, [t]);
+  useEffect(load, [load]);
+  useSettingSync((c) => c.key === KEY, load);
 
   async function choose(next: ThemeChoice) {
     const before = value;

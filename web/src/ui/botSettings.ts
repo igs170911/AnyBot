@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../i18n";
 import { api, type BotSettings } from "../lib/api";
+import { touchesBot, useSettingSync } from "../lib/settingSync";
 import { saving } from "./toastStore";
 
 export type Kind =
@@ -91,12 +92,15 @@ export function useBotSettings(who: string) {
   const [settings, setSettings] = useState<BotSettings | null>(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api
       .botSettings(who)
       .then(setSettings)
       .catch(() => setError(t("ui.advanced.loadFailed")));
   }, [who]);
+  useEffect(load, [load]);
+  // changed in another tab or by another device
+  useSettingSync((c) => touchesBot(c, who), load);
 
   const apply = useCallback(async (key: string, call: Call, what?: string) => {
     const next = await saving(call, what);

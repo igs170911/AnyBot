@@ -1,9 +1,10 @@
 import "../../../ui/page.css";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../../i18n";
 import { activityApi, type FilesUsage } from "../../../lib/activityApi";
 import { humanBytes } from "../../../lib/activityState";
 import { api } from "../../../lib/api";
+import { useSettingSync } from "../../../lib/settingSync";
 import { saving } from "../../../ui/toastStore";
 
 const KEY = "files.max_mb";
@@ -14,16 +15,20 @@ export function FilesCard() {
   const [usage, setUsage] = useState<FilesUsage | null>(null);
   const [failed, setFailed] = useState(false);
   const [max, setMax] = useState("");
-  useEffect(() => {
-    activityApi
-      .filesUsage()
-      .then(setUsage)
-      .catch(() => setFailed(true));
+  const loadMax = useCallback(() => {
     api
       .getSetting(KEY)
       .then((r) => setMax(String(r.value)))
       .catch(() => undefined);
   }, []);
+  useEffect(() => {
+    activityApi
+      .filesUsage()
+      .then(setUsage)
+      .catch(() => setFailed(true));
+    loadMax();
+  }, [loadMax]);
+  useSettingSync((c) => c.key === KEY, loadMax);
   return (
     <section className="card" data-testid="files-card">
       <h3>{t("system.files.title")}</h3>
