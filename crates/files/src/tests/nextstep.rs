@@ -84,3 +84,33 @@ async fn a_trailing_ampersand_and_killing_anybot_are_refused_before_running() {
     let o = r.call("shell", json!({"command": "echo fine 2>&1"})).await;
     assert!(!o.is_error && o.text.contains("fine"), "{}", o.text);
 }
+
+/// What a model does: edit from memory, read the error, use the line it names.
+#[tokio::test]
+async fn a_wrong_edit_is_fixed_with_what_the_error_says() {
+    let r = rig("next-fix").await;
+    r.write(
+        "app.py",
+        "def main():\n    print(\"hello world\")\n\nmain()\n",
+    );
+    let wrong = r
+        .call(
+            "edit_file",
+            json!({"path": "app.py", "old_text": "    print('hello world')", "new_text": "    print('bye')"}),
+        )
+        .await;
+    assert!(wrong.is_error, "{}", wrong.text);
+    let line = wrong.text.split("行：").nth(1).unwrap().to_owned();
+    assert_eq!(line, "    print(\"hello world\")");
+    let right = r
+        .call(
+            "edit_file",
+            json!({"path": "app.py", "old_text": line, "new_text": "    print('bye')"}),
+        )
+        .await;
+    assert!(
+        !right.is_error && right.text.contains("     2\t    print('bye')"),
+        "{}",
+        right.text
+    );
+}
