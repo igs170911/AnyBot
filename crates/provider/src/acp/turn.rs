@@ -104,6 +104,17 @@ pub(super) async fn refuse(peer: &mut Peer, id: Value, method: &str) -> io::Resu
 pub(super) struct Ended {
     /// The program may be used for the next turn.
     pub keep: bool,
+    /// The user stopped the turn, so its program was ended on purpose.
+    pub stopped: bool,
+}
+
+impl Ended {
+    fn over(keep: bool) -> Self {
+        Self {
+            keep,
+            stopped: false,
+        }
+    }
 }
 
 async fn emit(tx: &mpsc::Sender<Event>, e: Event) -> bool {
@@ -118,29 +129,24 @@ fn stop_reason(r: &Value) -> DoneReason {
     }
 }
 
-/// Tell the agent to stop and wait a short while for it to say so. Returns
-/// whether it answered (the program is still good).
-pub(super) async fn cancel(live: &mut Live, prompt_id: u64) -> bool {
+/// Tell the agent to stop, give it a short while to say so, then end the
+/// program either way (a stop ends the CLI).
+pub(super) async fn cancel(live: &mut Live, prompt_id: u64) {
     let params = json!({ "sessionId": live.session_id });
-    if live.peer.notify("session/cancel", params).await.is_err() {
-        live.peer.kill().await;
-        return false;
-    }
-    let until = Instant::now() + CANCEL_GRACE;
-    loop {
-        match timeout_at(until, live.peer.recv()).await {
-            Ok(Incoming::Response { id, .. }) if id == prompt_id => return true,
-            Ok(Incoming::Request { id, method, .. }) => {
-                let _ = refuse(&mut live.peer, id, &method).await;
-            }
-            Ok(Incoming::Closed) => return false,
-            Ok(_) => {}
-            Err(_) => {
-                live.peer.kill().await;
-                return false;
+    if live.peer.notify("session/cancel", params).await.is_ok() {
+        let until = Instant::now() + CANCEL_GRACE;
+        loop {
+            match timeout_at(until, live.peer.recv()).await {
+                Ok(Incoming::Response { id, .. }) if id == prompt_id => break,
+                Ok(Incoming::Request { id, method, .. }) => {
+                    let _ = refuse(&mut live.peer, id, &method).await;
+                }
+                Ok(Incoming::Closed) | Err(_) => break,
+                Ok(_) => {}
             }
         }
     }
+    live.peer.kill().await;
 }
 
 /// Send `text` as the next prompt and stream what comes back as events.
@@ -159,11 +165,11 @@ pub(super) async fn run(
     let Ok(id) = live.peer.request("session/prompt", params).await else {
         let tail = live.peer.stderr_tail();
         emit(tx, Event::error(gone(&tail))).await;
-        return Ended { keep: false };
+        return Ended::over(false);
     };
     loop {
         let msg = tokio::select! {
-            () = tx.closed() => return Ended { keep: cancel(live, id).await },
+            () = tx.closed() => return stopped(live, id).await,
             m = tokio::time::timeout(idle, live.peer.recv()) => m,
         };
         let Ok(msg) = msg else {
@@ -173,18 +179,27 @@ pub(super) async fn run(
                 message: format!("{} 太久沒有輸出，已經停掉", spec.name),
             };
             emit(tx, Event::error(e)).await;
-            return Ended { keep: false };
+            return Ended::over(false);
         };
         match step(live, spec, msg, id, tx).await {
             Step::Go => {}
-            Step::Over(keep) => return Ended { keep },
+            Step::Over(ended) => return ended,
         }
     }
 }
 
 enum Step {
     Go,
-    Over(bool),
+    Over(Ended),
+}
+
+/// The listener went away: cancel, end the program, say it was a stop.
+async fn stopped(live: &mut Live, prompt_id: u64) -> Ended {
+    cancel(live, prompt_id).await;
+    Ended {
+        keep: false,
+        stopped: true,
+    }
 }
 
 fn gone(tail: &str) -> ProviderError {
@@ -219,7 +234,7 @@ async fn step(
             if emit(tx, ev).await {
                 Step::Go
             } else {
-                Step::Over(cancel(live, id).await)
+                Step::Over(stopped(live, id).await)
             }
         }
         Incoming::Request { id, method, .. } => {
@@ -238,11 +253,11 @@ async fn step(
                 }),
             };
             emit(tx, ev).await;
-            Step::Over(true)
+            Step::Over(Ended::over(true))
         }
         Incoming::Closed => {
             emit(tx, Event::error(gone(&live.peer.stderr_tail()))).await;
-            Step::Over(false)
+            Step::Over(Ended::over(false))
         }
         _ => Step::Go,
     }
@@ -251,7 +266,6 @@ async fn step(
 /// The agent started working without asking: stop it and say so.
 async fn acted(live: &mut Live, spec: &AgentSpec, id: u64, tx: &mpsc::Sender<Event>) -> Step {
     cancel(live, id).await;
-    live.peer.kill().await;
     let text = format!("{} 沒先問就動手，已經停下來", spec.name);
     emit(tx, Event::Notice { text }).await;
     emit(
@@ -261,7 +275,7 @@ async fn acted(live: &mut Live, spec: &AgentSpec, id: u64, tx: &mpsc::Sender<Eve
         },
     )
     .await;
-    Step::Over(false)
+    Step::Over(Ended::over(false))
 }
 
 /// The error for an agent that is not signed in.

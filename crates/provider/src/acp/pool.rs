@@ -9,6 +9,7 @@ use tokio::sync::Mutex as AsyncMutex;
 use tokio::time::Instant;
 
 use super::Live;
+use super::handshake::Parked;
 
 /// Idle time after which a program is ended.
 pub const DEFAULT_IDLE: Duration = Duration::from_secs(15 * 60);
@@ -18,6 +19,9 @@ type Slot = Arc<AsyncMutex<Live>>;
 struct Inner {
     idle: Duration,
     slots: Mutex<HashMap<String, Slot>>,
+    /// Sessions whose program was ended by a stop, for the next turn to
+    /// take back.
+    parked: Mutex<HashMap<String, Parked>>,
     reaper: AtomicBool,
 }
 
@@ -47,6 +51,7 @@ impl AcpPool {
         Self(Arc::new(Inner {
             idle,
             slots: Mutex::new(HashMap::new()),
+            parked: Mutex::new(HashMap::new()),
             reaper: AtomicBool::new(false),
         }))
     }
@@ -82,6 +87,18 @@ impl AcpPool {
             tokio::spawn(reap(Arc::downgrade(&self.0)));
         }
         slot
+    }
+
+    /// Remember a stopped session under `key`.
+    pub(super) fn park(&self, key: &str, session: Parked) {
+        let mut all = self.0.parked.lock().unwrap_or_else(PoisonError::into_inner);
+        all.insert(key.to_owned(), session);
+    }
+
+    /// The stopped session of `key`, if there is one (it is forgotten).
+    pub(super) fn take_parked(&self, key: &str) -> Option<Parked> {
+        let mut all = self.0.parked.lock().unwrap_or_else(PoisonError::into_inner);
+        all.remove(key)
     }
 
     pub(super) fn remove(&self, key: &str) {
