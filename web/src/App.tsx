@@ -5,6 +5,7 @@ import { BotDrawer, BotDrawerButton } from "./features/botdrawer/BotDrawer";
 import { openBotDrawer } from "./features/botdrawer/drawerStore";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
+import { CONTEXT_SLOT } from "./features/chat/ContextChip";
 import { makeChatKey } from "./features/chat/chatKey";
 import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { ManageShell } from "./features/manage/ManageShell";
@@ -120,6 +121,7 @@ function AppBody() {
               )}
               menu={
                 <>
+                  <span id={CONTEXT_SLOT} className="head-extra" />
                   <BotDrawerButton />
                   {thread === undefined ? null : (
                     <ThreadMenu threadId={thread} />

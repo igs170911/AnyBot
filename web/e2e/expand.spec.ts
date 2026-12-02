@@ -404,14 +404,17 @@ for (const [tag, size] of [
         "bot.keep_messages": 2,
       });
       await page.goto(`/#/chat/${plain}`);
-      for (const t of ["第一", "第二", "第三"]) {
+      // one at a time: a message sent while the last answer runs is queued
+      // and answered together with the next one
+      for (const [i, t] of ["第一", "第二", "第三"].entries()) {
         await send(`${t}次`);
+        await expect(page.locator(".reply .text")).toHaveCount(i + 1);
         await expect(page.getByLabel("訊息")).toBeEnabled();
       }
-      await expect(page.locator(".reply .text")).toHaveCount(3);
-      await expand(page, `${tag}-context-bar`, page.locator(".ctx-row"));
+      await page.locator(".ctx-chip").click();
+      await expand(page, `${tag}-context-bar`, page.locator(".ctx-pop"));
       await page
-        .locator(".ctx-bar")
+        .locator(".ctx-pop")
         .getByRole("button", { name: "整理對話" })
         .click();
       const box = page.locator(".sum-box");

@@ -179,57 +179,114 @@
   font-size: var(--fs-body);
 }
 
-.ctx-bar {
-  flex: none;
-  padding: 4px var(--s3);
-  border-bottom: 1px solid var(--line);
-  background: var(--paper);
+.ctx {
+  position: relative;
+  display: inline-flex;
 }
 
-.ctx-row {
-  display: flex;
+/* the gauge in the header: a ring that fills, and the percentage */
+.ctx-chip {
+  display: inline-flex;
   align-items: center;
-  gap: var(--s2);
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--s1);
+  border-radius: var(--r1);
+  color: var(--sub);
   font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
 }
 
-.ctx-label {
+.ctx-chip:hover,
+.ctx-chip[aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.ctx-ring-bg {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2.5;
+}
+
+.ctx-ring {
+  fill: none;
+  stroke: var(--st-ok);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.ctx[data-level="long"] .ctx-ring,
+.ctx[data-level="long"] .ctx-meter > i {
+  stroke: var(--st-wait);
+  background: var(--st-wait);
+}
+
+.ctx[data-level="full"] .ctx-ring,
+.ctx[data-level="full"] .ctx-meter > i {
+  stroke: var(--st-error);
+  background: var(--st-error);
+}
+
+.ctx[data-level="full"] .ctx-chip {
+  color: var(--st-error);
+}
+
+.ctx-pop {
+  z-index: 20;
+  width: 280px;
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ctx-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s1);
+  font-size: var(--fs-body);
+}
+
+.ctx-head span {
   color: var(--sub);
-  white-space: nowrap;
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 .ctx-meter {
-  flex: 1;
-  min-width: 60px;
   height: 6px;
   overflow: hidden;
-  border-radius: var(--r1);
+  border-radius: var(--rpill);
   background: var(--raise);
 }
 
 .ctx-meter > i {
   display: block;
   height: 100%;
-  border-radius: var(--r1);
+  border-radius: var(--rpill);
   background: var(--st-ok);
 }
 
-.ctx-bar[data-level="long"] .ctx-meter > i {
-  background: var(--st-wait);
+.ctx-note {
+  margin: 0;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
 }
 
-.ctx-bar[data-level="full"] .ctx-meter > i {
-  background: var(--st-error);
-}
-
-.ctx-pct {
-  min-width: 32px;
-  color: var(--ink);
-  text-align: right;
+.ctx-go {
+  align-self: flex-end;
+  margin-top: var(--s1);
 }
 
 .ctx-error {
-  margin-top: 2px;
+  margin: 0;
   color: var(--st-error);
   font-size: var(--fs-caption);
 }

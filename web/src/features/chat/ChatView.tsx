@@ -4,7 +4,7 @@ import { api, type Bot } from "../../lib/api";
 import type { Decision } from "../../lib/loopApi";
 import { go } from "../../lib/router";
 import { Composer } from "./Composer";
-import { ContextBar } from "./ContextBar";
+import { ContextChip } from "./ContextChip";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
 import { Messages } from "./Messages";
@@ -177,7 +177,7 @@ export function ChatView({
       style={{ "--bot": bot.face.color } as React.CSSProperties}
     >
       {chat.threadId !== null && state.items.length > 0 ? (
-        <ContextBar
+        <ContextChip
           threadId={chat.threadId}
           refresh={`${state.running}:${summaries}:${state.items.length}`}
           busy={state.running || state.queued}

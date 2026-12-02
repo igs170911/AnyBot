@@ -185,16 +185,20 @@ test("the length bar shows the percent and 整理對話 makes the summary box", 
     await expect(page.locator(".reply .text")).toHaveCount(i + 1);
     await expect(page.getByLabel("訊息")).toBeEnabled();
   }
-  const bar = page.locator(".ctx-bar");
-  await expect(bar).toContainText("對話長度");
-  await expect(bar.locator(".ctx-pct")).toHaveText(/^[1-9]\d*%$/);
+  // a small gauge in the header; it opens the details and 整理對話
+  const chip = page.locator(".ctx-chip");
+  await expect(chip.locator(".ctx-pct")).toHaveText(/^[1-9]\d*%$/);
+  await expect(chip).toHaveAttribute("aria-label", /^對話長度 \d+%$/);
+  await chip.click();
+  const pop = page.locator(".ctx-pop");
+  await expect(pop).toContainText("對話長度");
   await page.screenshot({ path: `${SCREENS}/loop-context-bar.png` });
-  await bar.getByRole("button", { name: "整理對話" }).click();
+  await pop.getByRole("button", { name: "整理對話" }).click();
   const box = page.locator(".sum-box");
   await expect(box).toContainText("較早的對話已整理成摘要");
   await box.getByRole("button").click();
   await expect(box).toContainText("測試摘要");
-  const after = await bar.locator(".ctx-pct").innerText();
+  const after = await chip.locator(".ctx-pct").innerText();
   expect(parseInt(after, 10)).toBeGreaterThanOrEqual(0);
   await svc.stop();
 });
