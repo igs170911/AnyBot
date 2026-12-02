@@ -36,7 +36,7 @@ test("add_a_login_a_card_and_a_contact", async ({ page, context }) => {
   await dlg.getByLabel("帳號").fill("me@example.com");
   await dlg.getByLabel("密碼", { exact: true }).fill(PW);
   await dlg.getByLabel("兩步驟驗證金鑰").fill(TOTP);
-  await dlg.getByLabel("提示").fill("發 Threads 用這個帳號");
+  await dlg.getByLabel("提示", { exact: true }).fill("發 Threads 用這個帳號");
   await page.screenshot({ path: `${SCREENS}/secrets-login.png` });
   await dlg.getByRole("button", { name: "新增", exact: true }).click();
   await expect(dlg).toHaveCount(0);

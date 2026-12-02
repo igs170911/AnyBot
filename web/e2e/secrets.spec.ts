@@ -22,7 +22,7 @@ test("secret_add_edit_delete_and_value_never_returned", async ({
   const valueInput = dlg.getByLabel("值", { exact: true });
   await valueInput.fill(VALUE);
   await expect(valueInput).toHaveAttribute("type", "password");
-  await dlg.getByLabel("提示").fill("gh 指令用");
+  await dlg.getByLabel("提示", { exact: true }).fill("gh 指令用");
   await page.screenshot({ path: `${SCREENS}/secrets-add.png` });
   await dlg.getByRole("button", { name: "新增", exact: true }).click();
   await expect(dlg).toHaveCount(0);
