@@ -16,11 +16,33 @@ pub async fn static_file(uri: Uri) -> Response {
     };
     match WebAssets::get(path) {
         Some(file) => (
-            [(header::CONTENT_TYPE, file.metadata.mimetype().to_string())],
+            [
+                (header::CONTENT_TYPE, content_type(path, &file)),
+                (header::CACHE_CONTROL, cache_control(path).to_string()),
+            ],
             file.data,
         )
             .into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// The guessed type, except where browsers insist on a specific one.
+fn content_type(path: &str, file: &rust_embed::EmbeddedFile) -> String {
+    match path {
+        "manifest.webmanifest" => "application/manifest+json".to_string(),
+        "sw.js" => "text/javascript; charset=utf-8".to_string(),
+        _ => file.metadata.mimetype().to_string(),
+    }
+}
+
+/// The worker script and the page must always be revalidated, or an update
+/// would never reach a device that already has the app; hashed assets never change.
+fn cache_control(path: &str) -> &'static str {
+    if path.starts_with("assets/") {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
     }
 }
 
@@ -35,6 +57,16 @@ mod tests {
         let mut c = Client::fresh("static");
         let r = c.get("/").await;
         assert_eq!(r.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn manifest_has_its_own_type_and_icons_are_served() {
+        let mut c = Client::fresh("staticmanifest");
+        let r = c.get("/manifest.webmanifest").await;
+        assert_eq!(r.status, StatusCode::OK);
+        assert_eq!(r.headers["content-type"], "application/manifest+json");
+        let r = c.get("/icon-512.png").await;
+        assert_eq!(r.headers["content-type"], "image/png");
     }
 
     #[tokio::test]
