@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { FaceGallery } from "./avatar/FaceGallery";
 import { AuthPage } from "./features/auth/AuthPage";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
@@ -55,6 +56,7 @@ function AppBody() {
   if (route.page === "chat" && route.view === "design") {
     return <DesignSheet />;
   }
+  if (route.page === "chat" && route.view === "faces") return <FaceGallery />;
   if (!auth) {
     if (failed) return <OfflineScreen retry={refresh} />;
     return <main className="auth" />;

@@ -1,0 +1,73 @@
+.gal {
+  padding: 32px 44px;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100vh;
+}
+.gal h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+.gal h2 {
+  font-size: 14px;
+  margin: 24px 0 8px;
+}
+.gal .sub {
+  color: var(--sub);
+  margin: 0 0 16px;
+}
+.gal-looks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.gal-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.gal-card small {
+  color: var(--sub);
+  font-size: 12px;
+}
+.gal-pair {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.gal-bg {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  border-radius: 16px;
+  padding: 4px 0;
+}
+.gal-bg.light {
+  background: #f0ede6;
+}
+.gal-bg.dark {
+  background: #22201d;
+}
+.gal-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gal-row figure {
+  margin: 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  color: var(--sub);
+}
