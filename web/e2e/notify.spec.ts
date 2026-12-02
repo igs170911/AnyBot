@@ -149,10 +149,15 @@ test("enable_in_dialog_saves_subscription_and_test_button_sends", async ({
 
     await page.getByRole("menuitem", { name: /通知/ }).click();
     // phone layout
+    // (a phone shows the Bot list, which has its own 你 menu: open it again there)
     await page.setViewportSize(PHONE);
+    await page.getByRole("button", { name: "你", exact: true }).first().click();
+    await page.getByRole("menuitem", { name: /通知/ }).click();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${SCREENS}/notify-dialog-phone.png` });
     await page.setViewportSize(DESKTOP);
+    await page.getByRole("button", { name: "你", exact: true }).first().click();
+    await page.getByRole("menuitem", { name: /通知/ }).click();
 
     // switching off removes the subscription
     const gone = page.waitForResponse(

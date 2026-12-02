@@ -65,7 +65,7 @@ async function seed(context: Parameters<typeof login>[0], tag: string) {
   return { svc, main };
 }
 
-async function chatCases(page: Page, phone: boolean, tag: string) {
+async function chatCases(page: Page, tag: string) {
   const say = async (t: string) => {
     await page.getByLabel("訊息").fill(t);
     await page.getByLabel("訊息").press("Enter");
@@ -134,7 +134,62 @@ async function chatCases(page: Page, phone: boolean, tag: string) {
     page.locator("p.queued"),
   ]);
   await dismiss(page, menu(page));
-  if (phone) await page.getByRole("button", { name: "選單" }).click();
+  await drawerCases(page, tag);
+}
+
+/** The Bot settings slide-out: flush to the right edge on a desktop, the whole window on a phone. */
+async function drawerCases(page: Page, tag: string) {
+  const opener = page.getByRole("button", { name: "Bot 設定", exact: true });
+  await opener.click();
+  const drawer = page.getByRole("dialog", { name: "Bot 設定" });
+  await expect(drawer).toBeVisible();
+  await page.waitForTimeout(300);
+  const box = await drawer.boundingBox();
+  const view = page.viewportSize();
+  if (!box || !view) throw new Error("drawer: nothing to measure");
+  expect(box.x, "drawer left").toBeGreaterThanOrEqual(0);
+  expect(box.y, "drawer top").toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, "drawer right").toBeLessThanOrEqual(view.width);
+  expect(box.y + box.height, "drawer bottom").toBeLessThanOrEqual(view.height);
+  await page.screenshot({ path: `${SCREENS}/expand-${tag}-bot-drawer.png` });
+  // its model list opens inside the window, off the button
+  const model = drawer.getByRole("button", { name: "主要模型" });
+  await model.click();
+  await expand(
+    page,
+    `${tag}-drawer-model-picker`,
+    page.getByRole("listbox"),
+    model,
+  );
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: "關閉", exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+}
+
+/** The 新增 dialog, from wherever its opener is. */
+async function newDialogCases(page: Page, tag: string, opener: Locator) {
+  const dlg = page.getByRole("dialog", { name: "新增" });
+  await expect(dlg).toBeVisible();
+  await expand(page, `${tag}-new-dialog`, dlg);
+  await dlg.getByRole("tab", { name: "群組聊天" }).click();
+  await expand(page, `${tag}-new-dialog-group`, dlg);
+  await dlg.getByRole("button", { name: "取消" }).click();
+  await expect(dlg).toHaveCount(0);
+  expect(await opener.isVisible()).toBe(true);
+}
+
+/** The phone's home: the 你 menu, and the new button's dialog. */
+async function phoneHomeCases(page: Page, tag: string) {
+  await page.goto("/#/");
+  await expect(page.getByRole("heading", { name: "AnyBot" })).toBeVisible();
+  const you = page.getByRole("button", { name: "你", exact: true });
+  await you.click();
+  await expand(page, `${tag}-phone-you-menu`, menu(page), you);
+  await dismiss(page, menu(page));
+  const add = page.getByRole("button", { name: "新增", exact: true });
+  await add.click();
+  await newDialogCases(page, `${tag}-phone`, add);
 }
 
 async function railCases(page: Page, tag: string) {
@@ -142,7 +197,8 @@ async function railCases(page: Page, tag: string) {
   const add = rail.getByRole("button", { name: "新增" });
   await add.click();
   await expand(page, `${tag}-rail-add`, menu(page), add);
-  await dismiss(page, menu(page));
+  await page.getByRole("menuitem", { name: "新增 Bot" }).click();
+  await newDialogCases(page, tag, add);
 
   const search = rail.getByRole("button", { name: "搜尋", exact: true });
   await search.click();
@@ -219,13 +275,10 @@ for (const [tag, size] of [
       await page.setViewportSize(size);
       await page.goto(`/#/chat/${main}`);
       await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
-      await chatCases(page, phone, tag);
-      if (!phone) await railCases(page, tag);
-      else {
-        // the rail is a drawer on a phone
-        await expect(page.locator(".rail.open")).toBeVisible();
-        await railCases(page, tag);
-      }
+      await chatCases(page, tag);
+      // a phone has no rail: its home is the Bot list
+      if (phone) await phoneHomeCases(page, tag);
+      else await railCases(page, tag);
       await manageCases(page, tag, main);
     } finally {
       await svc.stop();

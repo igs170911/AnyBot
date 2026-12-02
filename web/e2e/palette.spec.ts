@@ -74,7 +74,7 @@ test("palette_fits_phone", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/#/");
-  await expect(page.getByRole("button", { name: "選單" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AnyBot" })).toBeVisible();
   await page.keyboard.press("Control+k");
   const pal = page.getByRole("dialog", { name: "快速跳轉" });
   await expect(pal).toBeVisible();

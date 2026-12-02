@@ -16,10 +16,9 @@ test("shell_fits_360px", async ({ page, context }) => {
   await expect(
     page.getByRole("navigation", { name: "側邊欄" }),
   ).not.toBeInViewport();
-  await page.getByRole("button", { name: "選單" }).click();
-  await expect(
-    page.getByRole("navigation", { name: "側邊欄" }),
-  ).toBeInViewport();
+  // a phone's home is the Bot list with its tab bar, not the rail
+  await expect(page.getByRole("heading", { name: "AnyBot" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "主選單" })).toBeVisible();
 });
 
 test("theme_change_persists_per_device", async ({ page, browser, context }) => {

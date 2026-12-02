@@ -112,12 +112,8 @@ test("long_press_send_interjects", async ({ browser }) => {
     await makeBot(context, "按甲", [svc]);
     const page = await context.newPage();
     await page.goto("/#/");
-    await page.getByRole("button", { name: "選單" }).click();
-    await rail(page).getByRole("link", { name: "按甲" }).click();
+    await page.getByRole("link", { name: /按甲/ }).click();
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
-    await page
-      .getByRole("button", { name: "關閉選單" })
-      .click({ position: { x: 360, y: 400 } });
     await box(page).fill("慢慢說");
     await page.getByRole("button", { name: "送出" }).tap();
     await expect(page.locator(".reply .text")).toHaveText("第一段");
