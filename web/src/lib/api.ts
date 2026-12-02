@@ -259,6 +259,15 @@ export async function tryAsk(
   }
 }
 
+/** State of https as `/api/system/https` reports it. */
+export type HttpsStatus = {
+  enabled: boolean;
+  custom: boolean;
+  addresses: string[];
+  site_expires_ms: number | null;
+  root_fingerprint_sha256: string | null;
+};
+
 export const api = {
   /** Which first-run step is next; `null` when set up. Needs no login. */
   setupStep: () =>
@@ -467,6 +476,15 @@ export const api = {
     ),
   promoteQueued: (threadId: number, seq: number) =>
     request<{ ok: boolean }>("POST", `/threads/${threadId}/queue/${seq}/now`),
+  httpsStatus: () => request<HttpsStatus>("GET", "/system/https"),
+  setHttps: (enabled: boolean) =>
+    request<HttpsStatus>("PUT", "/system/https", { enabled }),
+  uploadCert: (cert_pem: string, key_pem: string) =>
+    request<HttpsStatus>("POST", "/system/https/custom", {
+      cert_pem,
+      key_pem,
+    }),
+  dropCert: () => request<HttpsStatus>("DELETE", "/system/https/custom"),
   testEvent: (clientId: string, text: string) =>
     request<{ seq: number }>("POST", "/test-event", {
       client_id: clientId,
