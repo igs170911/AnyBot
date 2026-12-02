@@ -1,0 +1,231 @@
+/* Time lines, the unread line, the actions beside an answer, reactions. */
+.stamp {
+  margin: 12px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.unread-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 10px;
+  color: var(--acc);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.unread-line::before,
+.unread-line::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--acc) 38%, transparent);
+}
+
+.msg-row {
+  animation: msg-in 240ms ease-out;
+}
+
+@keyframes msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.msg-row:not(.user):hover,
+.msg-row.busy {
+  background: color-mix(in srgb, var(--raise) 55%, transparent);
+}
+
+.hov {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  opacity: 0;
+}
+
+.msg-row:hover .hov,
+.msg-row.busy .hov,
+.hov:focus-within {
+  opacity: 1;
+}
+
+.hov .ib,
+.hov .msg-more {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--sub);
+  opacity: 1;
+}
+
+.hov .ib:hover,
+.hov .msg-more:hover,
+.hov [aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.hov .msg-menu {
+  position: static;
+  margin: 0;
+}
+
+.hov .at {
+  margin-left: 6px;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--sub);
+}
+
+@media (hover: none) {
+  .msg-row:not(.user) {
+    flex-wrap: wrap;
+  }
+
+  .hov {
+    flex-basis: 100%;
+    margin-top: 0;
+    opacity: 1;
+  }
+}
+
+.hov .msg-pop,
+.react-pop {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 6;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
+}
+
+.hov .msg-pop.up,
+.react-pop.up {
+  top: auto;
+  bottom: 100%;
+}
+
+.hov .msg-pop {
+  min-width: 240px;
+}
+
+.msg-sep,
+.react-sep {
+  display: block;
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--line);
+}
+
+.msg-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 4px;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.react-quick {
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+}
+
+.react-quick button,
+.react-grid button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.react-quick button {
+  width: 34px;
+  height: 34px;
+}
+
+.react-grid button {
+  width: 30px;
+  height: 30px;
+}
+
+.react-quick button:hover,
+.react-grid button:hover,
+.react-pop button.on {
+  background: var(--raise);
+}
+
+.react-cap {
+  margin: 0;
+  padding: 2px 8px 4px;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.react-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 30px);
+  gap: 4px;
+  padding: 0 2px 2px;
+}
+
+.reacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0 2px;
+}
+
+.react {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 24px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-size: 14px;
+}
+
+.react.mine {
+  border-color: color-mix(in srgb, var(--acc) 40%, var(--line));
+  background: color-mix(in srgb, var(--acc) 10%, var(--card));
+}
+
+.react.pop {
+  animation: react-pop 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes react-pop {
+  from {
+    transform: scale(0.01);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg-row,
+  .react.pop {
+    animation: none;
+  }
+}

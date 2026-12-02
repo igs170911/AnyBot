@@ -19,17 +19,21 @@
 
 .bubble {
   width: fit-content;
-  max-width: 85%;
-  margin: 14px 0 14px auto;
-  padding: 10px 16px;
-  border-radius: 20px;
-  background: var(--raise);
+  max-width: min(86%, 560px);
+  margin: 6px 0 6px auto;
+  padding: 7px 13px;
+  font-size: 15px;
+  line-height: 1.55;
+  border-radius: 14px 14px 6px 14px;
+  background: color-mix(in srgb, var(--bot, var(--raise)) 30%, var(--card));
+  box-shadow: inset 0 0 0 0.5px
+    color-mix(in srgb, var(--bot, var(--line)) 45%, var(--line));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .reply {
-  margin: 14px 0 22px;
+  margin: 8px 0 10px;
 }
 
 .reply .text {

@@ -9,7 +9,9 @@ import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
+import { useProviderNames } from "./useProviderNames";
 import "./chat.css";
+import "./messages.css";
 
 const MOOD_LABEL = {
   idle: "待命",
@@ -119,6 +121,19 @@ export function ChatView({
     setTimeout(() => el.classList.remove("marked"), MARK_MS);
   }, [seq, chat.ready, first, hasMore, items, state.inherited, loadOlder]);
 
+  // Opening a thread with answers that arrived while away: go to the 「以下為未讀」 line.
+  const toldUnread = useRef<number | null>(null);
+  const { unreadSeq } = state;
+  useEffect(() => {
+    if (!chat.ready || unreadSeq === null || seq !== undefined) return;
+    if (toldUnread.current === unreadSeq) return;
+    const el = scroller.current?.querySelector<HTMLElement>("[data-unread]");
+    if (!el) return;
+    toldUnread.current = unreadSeq;
+    following.current = false;
+    el.scrollIntoView({ block: "start" });
+  }, [chat.ready, unreadSeq, seq]);
+
   const fork = async (at: number) => {
     if (chat.threadId === null) return;
     try {
@@ -129,7 +144,15 @@ export function ChatView({
     }
   };
 
+  const service = useProviderNames();
+  const react = (at: number, emoji: string, on: boolean) => {
+    if (chat.threadId === null) return;
+    api.react(chat.threadId, at, emoji, on).catch(() => {});
+  };
+
   const ops = {
+    service,
+    onReact: react,
     idle: !state.running && !state.queued,
     onFork: fork,
     onQuote: (text: string) => setQuote({ text }),
@@ -138,7 +161,10 @@ export function ChatView({
   };
 
   return (
-    <div className="chat">
+    <div
+      className="chat"
+      style={{ "--bot": bot.face.color } as React.CSSProperties}
+    >
       <div
         ref={scroller}
         className="chat-scroll"
@@ -182,6 +208,7 @@ export function ChatView({
             queue={state.queue}
             onRetry={(id) => chat.retry(id)}
             ops={ops}
+            unreadSeq={state.unreadSeq}
           />
           <div
             ref={(el) => {

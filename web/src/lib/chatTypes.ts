@@ -27,6 +27,8 @@ export type ChatItem =
       text: string;
       status: TurnStatus;
       interrupted: boolean;
+      /** The service that answered (see Providers). */
+      provider_id?: number | null;
       model: string | null;
       duration_ms: number | null;
       input: number | null;
