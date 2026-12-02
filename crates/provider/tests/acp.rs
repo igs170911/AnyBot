@@ -17,6 +17,7 @@ fn spec(words: &str) -> AgentSpec {
         name: "測試 Agent".into(),
         command: format!("{FAKE} {words}"),
         login: "fake login".into(),
+        kind: "fake".into(),
     }
 }
 

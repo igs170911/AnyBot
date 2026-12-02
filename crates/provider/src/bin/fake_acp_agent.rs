@@ -7,7 +7,11 @@
 //! honour cancel), `silent` (never write after the prompt), `crash` (exit on
 //! prompt), `models` (offer two models and report the chosen one),
 //! `config` (the same, offered as a `configOptions` model option), `plan`
-//! (report the Claude Code allowance: five hours 0.32, seven days 18).
+//! (report the Claude Code allowance: five hours 0.32, seven days 18),
+//! `usage` (answer `/usage` the Claude Code way: a `_claude/sdkMessage` with
+//! the report, only if `session/new` asked for raw messages), `status`
+//! (answer `/status` the Codex way: text lines), `usagetext` (answer with
+//! words nobody can parse).
 
 use std::io::{BufRead, Write};
 use std::sync::mpsc;
@@ -74,6 +78,8 @@ struct Agent {
     lines: mpsc::Receiver<Value>,
     sessions: u32,
     model: String,
+    /// `session/new` asked for raw SDK messages.
+    raw: bool,
 }
 
 impl Agent {
@@ -100,6 +106,10 @@ impl Agent {
             return;
         }
         self.sessions += 1;
+        self.raw = params
+            .pointer("/_meta/claudeCode/emitRawSDKMessages")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let mut result = json!({ "sessionId": format!("s-{}", self.sessions) });
         if self.has("models") {
             result["models"] = json!({
@@ -205,6 +215,42 @@ impl Agent {
         );
     }
 
+    /// Answer the usage command of the Claude Code or Codex kind.
+    fn report_usage(&self, session: &str) {
+        if self.has("status") {
+            chunk(
+                session,
+                "agent_message_chunk",
+                "Rate limits\n**5h limit:** 68% left (resets 14:30)\n**weekly:** 90% left (resets 09:00 on 8 Dec)\n",
+            );
+        } else if self.has("usagetext") {
+            chunk(
+                session,
+                "agent_message_chunk",
+                "Usage: plenty left, trust me",
+            );
+        } else {
+            let limit = |kind: &str, percent: u32, scope: Value| {
+                json!({ "kind": kind, "percent": percent, "scope": scope,
+                        "resets_at": "2030-01-01T00:00:00Z",
+                        "severity": if percent >= 40 { "warning" } else { "normal" } })
+            };
+            if self.raw {
+                send(
+                    &json!({ "jsonrpc": "2.0", "method": "_claude/sdkMessage", "params": {
+                        "sessionId": session,
+                        "message": { "type": "system", "usage_report": { "rate_limits": { "limits": [
+                            limit("session", 32, Value::Null),
+                            limit("weekly_all", 18, Value::Null),
+                            limit("weekly_scoped", 40, json!({ "model": { "display_name": "Opus" } })),
+                        ] } } },
+                    }}),
+                );
+            }
+            chunk(session, "agent_message_chunk", "usage shown");
+        }
+    }
+
     fn prompt(&self, id: &Value, params: &Value) {
         let session = params
             .get("sessionId")
@@ -223,7 +269,9 @@ impl Agent {
             return;
         }
         chunk(session, "agent_thought_chunk", "想一想");
-        if self.has("plan") {
+        if self.has("usage") || self.has("status") || self.has("usagetext") {
+            self.report_usage(session);
+        } else if self.has("plan") {
             let soon = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
@@ -328,6 +376,7 @@ fn main() {
         lines,
         sessions: 0,
         model: "m-a".into(),
+        raw: false,
     };
     while let Ok(msg) = agent.lines.recv() {
         agent.handle(&msg);

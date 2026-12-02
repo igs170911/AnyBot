@@ -13,6 +13,9 @@ pub struct AgentKind {
     pub login: &'static str,
     /// The first start downloads an adapter.
     pub downloads: bool,
+    /// A local command that makes the agent report the subscription's
+    /// remaining allowance without calling the model; `None` when it has none.
+    pub usage_command: Option<&'static str>,
 }
 
 /// All known kinds, in the order the cards are shown.
@@ -23,6 +26,7 @@ pub const AGENTS: &[AgentKind] = &[
         command: "npx -y @agentclientprotocol/claude-agent-acp@0.113.0",
         login: "claude auth login",
         downloads: true,
+        usage_command: Some("/usage"),
     },
     AgentKind {
         id: "codex",
@@ -30,6 +34,7 @@ pub const AGENTS: &[AgentKind] = &[
         command: "npx -y @agentclientprotocol/codex-acp@2.12.1",
         login: "codex login",
         downloads: true,
+        usage_command: Some("/status"),
     },
     AgentKind {
         id: "gemini",
@@ -37,6 +42,7 @@ pub const AGENTS: &[AgentKind] = &[
         command: "gemini --acp",
         login: "gemini",
         downloads: false,
+        usage_command: None,
     },
     AgentKind {
         id: "cursor",
@@ -44,6 +50,7 @@ pub const AGENTS: &[AgentKind] = &[
         command: "cursor-agent acp",
         login: "cursor-agent login",
         downloads: false,
+        usage_command: None,
     },
     AgentKind {
         id: "opencode",
@@ -51,6 +58,7 @@ pub const AGENTS: &[AgentKind] = &[
         command: "opencode acp",
         login: "opencode auth login",
         downloads: false,
+        usage_command: None,
     },
     AgentKind {
         id: "grok",
@@ -58,6 +66,7 @@ pub const AGENTS: &[AgentKind] = &[
         command: "grok agent stdio",
         login: "grok login",
         downloads: false,
+        usage_command: None,
     },
 ];
 
@@ -82,5 +91,14 @@ mod tests {
             Some("gemini --acp")
         );
         assert_eq!(agent_kind("nope"), None);
+    }
+
+    #[test]
+    fn only_claude_and_codex_can_report_their_allowance() {
+        let with: Vec<_> = AGENTS
+            .iter()
+            .filter_map(|a| a.usage_command.map(|c| (a.id, c)))
+            .collect();
+        assert_eq!(with, [("claude", "/usage"), ("codex", "/status")]);
     }
 }

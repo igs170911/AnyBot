@@ -26,6 +26,7 @@ pub(super) async fn client(db: &Db, pool: &AcpPool, p: &Provider) -> Result<Acp,
         name: kind.name.to_owned(),
         command: p.launch.clone().unwrap_or_else(|| kind.command.to_owned()),
         login: kind.login.to_owned(),
+        kind: kind.id.to_owned(),
     };
     let dir = db
         .path()

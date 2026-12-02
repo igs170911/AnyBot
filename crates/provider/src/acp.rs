@@ -3,6 +3,8 @@
 
 mod command;
 mod handshake;
+mod plan;
+mod plan_parse;
 mod pool;
 mod prompt;
 mod turn;
@@ -17,6 +19,7 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Request};
 pub use handshake::Probe;
+pub use plan::{Plan, PlanRow};
 pub use pool::AcpPool;
 use wire::Peer;
 
@@ -34,6 +37,8 @@ pub struct AgentSpec {
     pub command: String,
     /// What to run on the host to sign in.
     pub login: String,
+    /// Which kind of agent (`claude`, `codex`…), as in `anybot_core::AGENTS`.
+    pub kind: String,
 }
 
 /// Why an agent could not be started.

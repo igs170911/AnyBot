@@ -155,11 +155,21 @@ pub(super) async fn start(
     cwd: &std::path::Path,
     wait: Duration,
 ) -> Result<Started, Failure> {
+    start_with(spec, cwd, wait, None).await
+}
+
+/// [`start`], sending `meta` as the `_meta` of `session/new`.
+pub(super) async fn start_with(
+    spec: &AgentSpec,
+    cwd: &std::path::Path,
+    wait: Duration,
+    meta: Option<Value>,
+) -> Result<Started, Failure> {
     let mut peer = Peer::spawn(&spec.command, cwd).await.map_err(|e| match e {
         super::wire::SpawnError::Missing => Failure::Missing,
         super::wire::SpawnError::Other(m) => Failure::Failed(m),
     })?;
-    match open(&mut peer, cwd, wait).await {
+    match open(&mut peer, cwd, wait, meta).await {
         Ok((session_id, probe)) => Ok(Started {
             peer,
             session_id,
@@ -176,6 +186,7 @@ async fn open(
     peer: &mut Peer,
     cwd: &std::path::Path,
     wait: Duration,
+    meta: Option<Value>,
 ) -> Result<(String, Probe), Failure> {
     let init = json!({
         "protocolVersion": 1,
@@ -188,7 +199,10 @@ async fn open(
     let info = call(peer, "initialize", init, wait)
         .await
         .map_err(failure)?;
-    let new = json!({ "cwd": cwd.to_string_lossy(), "mcpServers": [] });
+    let mut new = json!({ "cwd": cwd.to_string_lossy(), "mcpServers": [] });
+    if let Some(meta) = meta {
+        new["_meta"] = meta;
+    }
     let made = call(peer, "session/new", new, wait)
         .await
         .map_err(failure)?;
