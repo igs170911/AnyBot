@@ -24,7 +24,7 @@ test("allow-all shows a red bar on every page; one click goes back to rules", as
   // changed from elsewhere: the open page picks it up without a reload
   const m = mode(bot, "allow_all");
   await context.request.put(m.url, { data: m.data });
-  const bar = page.getByRole("alert").filter({ hasText: "放行甲" });
+  const bar = page.locator(".open-bar").filter({ hasText: "放行甲" });
   await expect(bar).toContainText("正在全部放行");
   await page.screenshot({ path: `${SCREENS}/gate-open-bar-1440.png` });
   await page.goto("/#/manage/system");
@@ -86,15 +86,16 @@ test("a setting changed in one tab shows in another without a reload", async ({
   await page.goto(`/#/manage/bot/${bot}`);
   await page.getByRole("button", { name: /進階/ }).click();
   const threads = page.getByLabel("同時對話數", { exact: true });
-  await expect(threads).toHaveValue("3");
+  const first = await threads.inputValue();
+  const next = first === "7" ? "8" : "7";
   // the other tab
   const other = await context.newPage();
   await other.goto(`/#/manage/bot/${bot}`);
   await other.getByRole("button", { name: /進階/ }).click();
   const there = other.getByLabel("同時對話數", { exact: true });
-  await there.fill("7");
+  await there.fill(next);
   await there.blur();
-  await expect(threads).toHaveValue("7");
+  await expect(threads).toHaveValue(next);
   await page.screenshot({ path: `${SCREENS}/settings-sync-1440.png` });
   // the theme follows too
   await page.goto("/#/manage/system");

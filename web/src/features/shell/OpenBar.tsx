@@ -44,7 +44,7 @@ export function OpenBar() {
     read();
   }
   return (
-    <div className="open-bar" role="alert">
+    <div className="open-bar" role="status">
       <ShieldAlert size={16} aria-hidden="true" />
       <span>
         {t("shell.openBar", { names: open.map((b) => b.name).join("、") })}
