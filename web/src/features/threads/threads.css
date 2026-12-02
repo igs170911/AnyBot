@@ -1,5 +1,7 @@
+/* The panel hangs from the rail's top bar (.rail-tools), as wide as the
+   rail, not from the small search button. */
 .search {
-  position: relative;
+  position: static;
 }
 
 .search-box {
@@ -22,6 +24,11 @@
   font-size: 13.5px;
 }
 
+/* our own clear button replaces the browser's */
+.search-box input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
 .search-clear {
   display: inline-flex;
   color: var(--sub);
@@ -30,9 +37,9 @@
 .search-panel {
   position: absolute;
   top: calc(100% + 6px);
+  left: 0;
   right: 0;
   z-index: 30;
-  width: 212px;
   display: flex;
   flex-direction: column;
   gap: 6px;

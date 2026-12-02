@@ -82,6 +82,8 @@ test("search_jumps_to_message", async ({ page, context }) => {
       .getByRole("button");
     await expect(hit).toHaveCount(1);
     await expect(hit).toContainText("今天的天氣真好");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.screenshot({ path: `${SCREENS}/search.png` });
     await hit.click();
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+\/\d+$/);
     expect(page.url().split("/").slice(0, -1).join("/")).toBe(first);
