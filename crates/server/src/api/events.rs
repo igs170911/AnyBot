@@ -51,7 +51,12 @@ struct TestEventBody {
 
 /// The JSON form of an event, as sent to clients.
 pub fn event_json(e: &Event) -> Value {
-    let body = serde_json::from_str(&e.data.body).unwrap_or(Value::String(e.data.body.clone()));
+    // a step's whole prompt can be large and the screen never shows it
+    let body = if e.data.kind == "step.prompt" {
+        json!({ "omitted": true })
+    } else {
+        serde_json::from_str(&e.data.body).unwrap_or(Value::String(e.data.body.clone()))
+    };
     json!({
         "seq": e.seq,
         "at_ms": e.at_ms,

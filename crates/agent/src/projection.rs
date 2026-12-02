@@ -1,7 +1,10 @@
 //! The chat view as a projection of thread events.
 
+mod steps;
 #[cfg(test)]
 mod tests;
+
+pub use steps::{Card, LoopView, ResumeTool, StepItem};
 
 use std::collections::HashMap;
 
@@ -21,6 +24,8 @@ pub enum Status {
     Stopped,
     /// Ended by an error.
     Failed,
+    /// The server stopped in the middle of it; 「繼續」 goes on from here.
+    Interrupted,
 }
 
 /// Why a turn failed.
@@ -90,6 +95,19 @@ pub enum Item {
         versions: Vec<Item>,
         /// Emoji the person put on this answer, in the order they were added.
         reactions: Vec<String>,
+        /// The tools called, the card the turn waits at, the tools of an
+        /// interrupted turn.
+        #[serde(flatten)]
+        looped: Box<LoopView>,
+    },
+    /// Everything before this was summarised.
+    Summary {
+        /// Seq of the event.
+        seq: u64,
+        /// Time, milliseconds since the Unix epoch.
+        at_ms: i64,
+        /// The summary.
+        text: String,
     },
     /// A line of the chat itself, such as the hand-off limit being reached.
     Notice {
@@ -106,7 +124,10 @@ impl Item {
     /// Seq used to order items.
     pub fn seq(&self) -> u64 {
         match self {
-            Self::User { seq, .. } | Self::Bot { seq, .. } | Self::Notice { seq, .. } => *seq,
+            Self::User { seq, .. }
+            | Self::Bot { seq, .. }
+            | Self::Notice { seq, .. }
+            | Self::Summary { seq, .. } => *seq,
         }
     }
 }
@@ -127,7 +148,7 @@ pub struct QueuedItem {
     pub attachments: Vec<Value>,
 }
 
-fn body(e: &Event) -> Value {
+pub(crate) fn body(e: &Event) -> Value {
     serde_json::from_str(&e.data.body).unwrap_or(Value::Null)
 }
 
@@ -167,6 +188,7 @@ fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
         total: None,
         versions: Vec::new(),
         reactions: Vec::new(),
+        looped: Box::default(),
     }
 }
 
@@ -218,6 +240,14 @@ pub fn project(events: &[Event]) -> Vec<Item> {
                 text: text_of(&body(e)),
                 client_id: e.data.client_id.clone(),
                 attachments: attachments_of(&body(e)),
+            });
+            continue;
+        }
+        if e.data.kind == "context.summary" {
+            items.push(Item::Summary {
+                seq: e.seq,
+                at_ms: e.at_ms,
+                text: text_of(&body(e)),
             });
             continue;
         }
@@ -282,6 +312,9 @@ fn react(items: &mut [Item], target: u64, emoji: &str, on: bool) {
 }
 
 fn apply(item: &mut Item, e: &Event) {
+    if steps::apply(item, e) && e.data.kind != "turn.ended" {
+        return;
+    }
     let Item::Bot {
         text,
         status,
@@ -333,6 +366,7 @@ fn apply(item: &mut Item, e: &Event) {
             *status = match b.get("reason").and_then(Value::as_str) {
                 Some("stopped") => Status::Stopped,
                 Some("failed") => Status::Failed,
+                Some("interrupted") => Status::Interrupted,
                 _ => Status::Done,
             };
             *duration_ms = num("duration_ms");

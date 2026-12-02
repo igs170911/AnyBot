@@ -6,6 +6,7 @@ import {
   type ServerEvent,
 } from "../../lib/api";
 import { eventsStarted, freshId, onServerEvent } from "../../lib/eventStream";
+import { type Decision, loopApi } from "../../lib/loopApi";
 import { replace } from "../../lib/router";
 import {
   addPending,
@@ -161,6 +162,11 @@ export function useChat(botId: number, threadId?: number) {
     thread ? guard(() => api.regenerate(thread.id, fallback)) : null;
   const resend = (fallback = false) =>
     thread ? guard(() => api.resend(thread.id, fallback)) : null;
+  /** Answer the step-limit card or the stuck card. */
+  const decide = (d: Decision) =>
+    thread ? guard(() => loopApi.decide(thread.id, d)) : null;
+  /** 「繼續」 an interrupted turn. */
+  const resume = () => (thread ? guard(() => loopApi.resume(thread.id)) : null);
   const loadOlder = () => {
     const before = state.nextBefore;
     if (!thread || before === null || loadingOlder.current) return;
@@ -187,6 +193,8 @@ export function useChat(botId: number, threadId?: number) {
     promote,
     regenerate,
     resend,
+    decide,
+    resume,
     loadOlder,
   };
 }

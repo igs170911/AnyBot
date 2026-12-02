@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import type { BotItem } from "../../lib/chatTypes";
+import {
+  argLine,
+  limitTitle,
+  methodLetter,
+  resumeLine,
+  runningTool,
+  STATE_LABEL,
+  stateStatus,
+  stepsLabel,
+  waitingForYou,
+} from "./steps";
+
+const bot = (over: Partial<BotItem>): BotItem => ({
+  kind: "bot",
+  turn_id: 1,
+  seq: 1,
+  end_seq: 1,
+  at_ms: 0,
+  text: "",
+  status: "running",
+  interrupted: false,
+  model: null,
+  duration_ms: null,
+  input: null,
+  output: null,
+  error: null,
+  notes: [],
+  speaker: null,
+  nth: null,
+  total: null,
+  versions: [],
+  reactions: [],
+  ...over,
+});
+
+describe("steps", () => {
+  it("names every state in the old words", () => {
+    expect(Object.values(STATE_LABEL)).toEqual([
+      "等你允許",
+      "執行中",
+      "完成",
+      "失敗",
+      "被拒絕",
+      "已停止",
+    ]);
+    expect(stateStatus("waiting")).toBe("wait");
+    expect(stateStatus("denied")).toBe("error");
+    expect(stateStatus("done")).toBe("ok");
+  });
+
+  it("writes arguments in one short line", () => {
+    expect(argLine({ path: "~/a.txt", n: 2 })).toBe("path: ~/a.txt，n: 2");
+    expect(argLine({})).toBe("");
+    expect(argLine({ text: "x".repeat(200) }).length).toBe(73);
+    expect(argLine(null)).toBe("");
+  });
+
+  it("labels the toggle with the number of steps", () => {
+    expect(stepsLabel(3, false)).toBe("顯示步驟（3）");
+    expect(stepsLabel(3, true)).toBe("收起步驟");
+  });
+
+  it("finds the tool running now only in a running turn", () => {
+    const step = (state: "running" | "done") => ({
+      id: "a",
+      name: "shell",
+      args: {},
+      state,
+      result: null,
+      duration_ms: null,
+      seq: 1,
+    });
+    expect(runningTool([bot({ steps: [step("running")] })])).toBe("shell");
+    expect(runningTool([bot({ steps: [step("done")] })])).toBeNull();
+    expect(
+      runningTool([bot({ status: "done", steps: [step("running")] })]),
+    ).toBeNull();
+  });
+
+  it("knows when the turn waits for a decision", () => {
+    const card = { kind: "limit", steps: 2, limit: 2 } as const;
+    expect(waitingForYou([bot({ card })])).toBe(true);
+    expect(waitingForYou([bot({ card: null })])).toBe(false);
+    expect(waitingForYou([bot({ status: "done", card })])).toBe(false);
+  });
+
+  it("words the cards", () => {
+    expect(limitTitle(8000)).toBe("已經做了 8,000 步，要繼續嗎？");
+    expect(methodLetter(0)).toBe("A");
+    expect(methodLetter(2)).toBe("C");
+    expect(resumeLine({ name: "shell", state: "maybe" })).toBe(
+      "這一步可能已經執行過：shell",
+    );
+    expect(resumeLine({ name: "shell", state: "not_run" })).toContain("還沒");
+  });
+});

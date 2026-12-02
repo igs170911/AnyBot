@@ -1,0 +1,88 @@
+import type { ChatItem, ResumeTool, ToolState } from "../../lib/chatTypes";
+import type { Status } from "../../ui/StatusPill";
+
+/** The words of a tool line's state (FR-chat-12). */
+export const STATE_LABEL: Record<ToolState, string> = {
+  waiting: "等你允許",
+  running: "執行中",
+  done: "完成",
+  failed: "失敗",
+  denied: "被拒絕",
+  stopped: "已停止",
+};
+
+/** The pill colour of a state. */
+export function stateStatus(s: ToolState): Status {
+  switch (s) {
+    case "waiting":
+      return "wait";
+    case "running":
+      return "running";
+    case "done":
+      return "ok";
+    case "failed":
+    case "denied":
+      return "error";
+    default:
+      return "untested";
+  }
+}
+
+/** The arguments in one short line: `{"a":1}` becomes `a: 1`. */
+export function argLine(args: unknown, max = 72): string {
+  let text: string;
+  if (args && typeof args === "object" && !Array.isArray(args)) {
+    text = Object.entries(args as Record<string, unknown>)
+      .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
+      .join("，");
+  } else {
+    text = args === null || args === undefined ? "" : JSON.stringify(args);
+  }
+  text = text.replace(/\s+/g, " ").trim();
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+/** 「顯示步驟（N）」 / 「收起步驟」. */
+export function stepsLabel(n: number, open: boolean): string {
+  return open ? "收起步驟" : `顯示步驟（${n}）`;
+}
+
+/** The tool the last turn is running now, for the line above the box (FR-chat-13). */
+export function runningTool(items: ChatItem[]): string | null {
+  for (let n = items.length - 1; n >= 0; n--) {
+    const i = items[n];
+    if (i?.kind !== "bot") continue;
+    if (i.status !== "running") return null;
+    return (i.steps ?? []).find((s) => s.state === "running")?.name ?? null;
+  }
+  return null;
+}
+
+/** Whether the running turn waits at a card for the user's decision. */
+export function waitingForYou(items: ChatItem[]): boolean {
+  const last = [...items].reverse().find((i) => i.kind === "bot");
+  return last?.kind === "bot" && last.status === "running" && !!last.card;
+}
+
+/** One line of the 繼續 card for a tool that did not finish. */
+export function resumeLine(t: ResumeTool): string {
+  return t.state === "maybe"
+    ? `這一步可能已經執行過：${t.name}`
+    : `這一步還沒執行：${t.name}`;
+}
+
+/** 「已經做了 8,000 步，要繼續嗎？」 */
+export function limitTitle(steps: number): string {
+  return `已經做了 ${steps.toLocaleString("en-US")} 步，要繼續嗎？`;
+}
+
+/** A, B, C for the methods of the stuck card. */
+export function methodLetter(i: number): string {
+  return String.fromCharCode(65 + i);
+}
+
+/** The result of a step, cut for a tooltip. */
+export function resultTip(result: string | null, max = 400): string {
+  if (!result) return "";
+  return result.length > max ? `${result.slice(0, max)}…` : result;
+}

@@ -1,0 +1,248 @@
+//! Keeping the conversation within what the model can read (FR-loop-11,
+//! 13～15): collapse old tool results, summarise in the background, and wait
+//! only when there is no other way.
+
+use anybot_provider::{ErrorKind, Message, ProviderError};
+use anybot_store::Event;
+use serde_json::{Value, json};
+use tokio::sync::oneshot::error::TryRecvError;
+
+use super::Turn;
+use super::machine::{End, TOO_LONG};
+use crate::error::Result;
+use crate::looping::{boundary_seq, percent, recent_user, render, summarize};
+use crate::prompt::Files;
+
+/// A summary the background task wrote.
+pub(super) struct Written {
+    /// The text, or why it could not be written.
+    pub result: std::result::Result<String, ProviderError>,
+    /// Everything before this seq is covered by it.
+    pub boundary: u64,
+    /// The user's latest sayings before it, kept as written.
+    pub recent: Vec<String>,
+}
+
+/// What waiting for a summary came to.
+enum Waited {
+    Applied,
+    Nothing,
+    Stopped,
+}
+
+impl Turn<'_> {
+    /// How full the conversation is, in percent of what the model reads.
+    pub(super) fn fullness(&self) -> u32 {
+        let tokens = self.est.estimate(&self.messages, &self.tool_defs());
+        percent(tokens, self.set.window)
+    }
+
+    /// Before a step: take a finished summary, collapse old results when
+    /// the conversation is half full, start a summary if that is not
+    /// enough, and wait for it only at the hard limit.
+    pub(super) async fn manage_context(&mut self) -> Result<Option<End>> {
+        self.apply_ready().await?;
+        let mut pct = self.fullness();
+        if pct < self.set.start_pct {
+            return Ok(None);
+        }
+        if self.collapse_old().await? {
+            pct = self.fullness();
+        }
+        let rested =
+            self.step >= self.summarized_at + u32::try_from(self.set.keep.max(3)).unwrap_or(3);
+        if pct >= self.set.start_pct && self.summary.is_none() && rested {
+            self.start_summary().await?;
+        }
+        if pct >= self.set.stop_pct {
+            if self.wait_summary().await? == Waited::Stopped {
+                return Ok(Some(End::Stopped));
+            }
+            if self.fullness() >= self.set.stop_pct {
+                let kind = ErrorKind::ContextTooLong.name().to_owned();
+                return Ok(Some(End::Failed(kind, TOO_LONG.to_owned())));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Tool results older than the last messages become a one-line note
+    /// (no model call). `false` if there was nothing to collapse.
+    pub(super) async fn collapse_old(&mut self) -> Result<bool> {
+        let events = self.agent.prompt_history(self.thread).await?;
+        let Some(boundary) = boundary_seq(&events, self.set.keep) else {
+            return Ok(false);
+        };
+        let done = events
+            .iter()
+            .filter(|e| e.data.kind == "context.collapsed")
+            .filter_map(|e| {
+                serde_json::from_str::<Value>(&e.data.body)
+                    .ok()?
+                    .get("before_seq")?
+                    .as_u64()
+            })
+            .max()
+            .unwrap_or(0);
+        let worth = events.iter().any(|e| {
+            e.data.kind == "tool.finished" && e.seq < boundary && e.seq >= done && long_result(e)
+        });
+        if !worth {
+            return Ok(false);
+        }
+        self.emit("context.collapsed", json!({ "before_seq": boundary }))
+            .await?;
+        self.reload().await?;
+        Ok(true)
+    }
+
+    /// Begin writing a summary of everything before the last messages, in
+    /// the background. The loop goes on meanwhile.
+    pub(super) async fn start_summary(&mut self) -> Result<()> {
+        let events = self.agent.prompt_history(self.thread).await?;
+        let Some(boundary) = boundary_seq(&events, self.set.keep) else {
+            return Ok(());
+        };
+        let before: Vec<Event> = events
+            .iter()
+            .filter(|e| e.seq < boundary)
+            .cloned()
+            .collect();
+        let text = render(&self.build_from(&before, &Files::new()));
+        let Some(m) = self.model().cloned() else {
+            return Ok(());
+        };
+        let model = if self.set.summary_model.is_empty() {
+            m.model
+        } else {
+            self.set.summary_model.clone()
+        };
+        let recent = recent_user(&events, boundary, crate::looping::RECENT_SAYINGS);
+        let gateway = self.agent.inner.gateway.clone();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        tokio::spawn(async move {
+            let result = summarize(gateway, m.provider_id, model, text).await;
+            let _ = tx.send(Written {
+                result,
+                boundary,
+                recent,
+            });
+        });
+        self.summary = Some(rx);
+        Ok(())
+    }
+
+    /// Put a finished summary in place of what it covers.
+    async fn apply(&mut self, w: Written) -> Result<bool> {
+        self.summarized_at = self.step;
+        match w.result {
+            Ok(text) if !text.trim().is_empty() => {
+                let body = json!({
+                    "text": text,
+                    "keep_from_seq": w.boundary,
+                    "recent_user": w.recent,
+                });
+                self.emit("context.summary", body).await?;
+                self.reload().await?;
+                Ok(true)
+            }
+            _ => {
+                let note = "整理摘要沒成功，稍後再試";
+                self.emit("turn.note", json!({ "text": note })).await?;
+                Ok(false)
+            }
+        }
+    }
+
+    /// Take the summary if the background task is done; never waits.
+    async fn apply_ready(&mut self) -> Result<()> {
+        let Some(rx) = self.summary.as_mut() else {
+            return Ok(());
+        };
+        match rx.try_recv() {
+            Ok(w) => {
+                self.summary = None;
+                self.apply(w).await?;
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Closed) => self.summary = None,
+        }
+        Ok(())
+    }
+
+    /// Wait for the summary (starting one if none is running).
+    async fn wait_summary(&mut self) -> Result<Waited> {
+        if self.summary.is_none() {
+            self.start_summary().await?;
+        }
+        let Some(rx) = self.summary.take() else {
+            return Ok(Waited::Nothing);
+        };
+        let mut stop = self.stop.clone();
+        let got = tokio::select! {
+            biased;
+            _ = stop.wait_for(|v| *v) => return Ok(Waited::Stopped),
+            r = rx => r,
+        };
+        let Ok(w) = got else {
+            return Ok(Waited::Nothing);
+        };
+        Ok(if self.apply(w).await? {
+            Waited::Applied
+        } else {
+            Waited::Nothing
+        })
+    }
+
+    /// The provider says the conversation is too long (or the model is slow
+    /// to begin on a long one): take away pictures, then collapse old
+    /// results, then summarise, each once, and ask again (FR-loop-14).
+    /// `true` if something was done and the call should be tried again.
+    pub(super) async fn too_long(&mut self, e: &ProviderError) -> Result<bool> {
+        let slow = e.kind == ErrorKind::Temporary
+            && !self.output_started
+            && self.fullness() >= self.set.start_pct;
+        if e.kind != ErrorKind::ContextTooLong && !slow {
+            return Ok(false);
+        }
+        if !self.rescue.images {
+            self.rescue.images = true;
+            if !self.strip && self.messages.iter().any(Message::has_image) {
+                self.strip = true;
+                return self.say("對話太長，先拿掉圖片再問一次").await;
+            }
+        }
+        if !self.rescue.collapse {
+            self.rescue.collapse = true;
+            if self.collapse_old().await? {
+                return self.say("對話太長，先收起舊的工具結果再問一次").await;
+            }
+        }
+        if !self.rescue.summary {
+            self.rescue.summary = true;
+            if self.wait_summary().await? == Waited::Applied {
+                return self.say("對話太長，已整理成摘要再問一次").await;
+            }
+        }
+        Ok(false)
+    }
+
+    async fn say(&self, note: &str) -> Result<bool> {
+        self.emit("turn.note", json!({ "text": note })).await?;
+        Ok(true)
+    }
+}
+
+impl PartialEq for Waited {
+    fn eq(&self, other: &Self) -> bool {
+        std::mem::discriminant(self) == std::mem::discriminant(other)
+    }
+}
+
+/// Whether a `tool.finished` event holds a result worth collapsing.
+fn long_result(e: &Event) -> bool {
+    serde_json::from_str::<Value>(&e.data.body)
+        .ok()
+        .and_then(|b| Some(b.get("text")?.as_str()?.chars().count() > 200))
+        .unwrap_or(false)
+}

@@ -106,6 +106,13 @@ impl Parser {
                     out.push(Event::ThinkingDelta { text: t.to_owned() });
                 }
             }
+            "signature_delta" => {
+                if let Some(sig) = d["signature"].as_str().filter(|t| !t.is_empty()) {
+                    out.push(Event::ThinkingSignature {
+                        signature: sig.to_owned(),
+                    });
+                }
+            }
             "input_json_delta" => {
                 let index = v["index"].as_u64().unwrap_or(0);
                 if let Some(p) = d["partial_json"].as_str() {

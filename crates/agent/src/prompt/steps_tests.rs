@@ -1,0 +1,169 @@
+//! Tests of how tool steps, summaries and collapsed results are replayed.
+
+use anybot_provider::{Message, Part, Role};
+use anybot_store::Event;
+use serde_json::json;
+
+use super::steps::Replay;
+use super::{Files, build_messages_with};
+use crate::test_support::ev;
+
+fn stored(seq: u64, kind: &str, body: serde_json::Value) -> Event {
+    Event {
+        seq,
+        at_ms: 0,
+        data: ev(1, Some(1), kind, body),
+    }
+}
+
+fn history() -> Vec<Event> {
+    let long = "長".repeat(300);
+    vec![
+        stored(1, "chat.user", json!({ "text": "看檔案" })),
+        stored(
+            2,
+            "step.model",
+            json!({ "text": "我來看", "calls": [{ "id": "t1", "name": "read", "args": { "p": 1 } }],
+                "thinking": { "text": "想想", "signature": "sig", "model": "claude-a" } }),
+        ),
+        stored(3, "tool.started", json!({ "id": "t1" })),
+        stored(
+            4,
+            "tool.finished",
+            json!({ "id": "t1", "outcome": "done", "text": long }),
+        ),
+        stored(
+            5,
+            "text.done",
+            json!({ "text": "我來看\n\n看完了", "final": "看完了" }),
+        ),
+        stored(6, "chat.user", json!({ "text": "謝謝" })),
+    ]
+}
+
+fn build(events: &[Event], model: Option<&str>) -> Vec<Message> {
+    let replay = Replay { model, env: None };
+    build_messages_with("", events, &Files::new(), replay)
+}
+
+fn parts(m: &Message) -> &[Part] {
+    &m.content
+}
+
+#[test]
+fn a_tool_step_comes_back_as_call_and_result_with_the_final_words_once() {
+    let m = build(&history(), None);
+    let roles: Vec<Role> = m.iter().map(|x| x.role).collect();
+    assert_eq!(
+        roles,
+        [
+            Role::System,
+            Role::User,
+            Role::Assistant,
+            Role::User,
+            Role::Assistant,
+            Role::User
+        ]
+    );
+    assert!(
+        matches!(&parts(&m[2])[1], Part::ToolUse { id, name, .. } if id == "t1" && name == "read")
+    );
+    assert!(matches!(&parts(&m[3])[0], Part::ToolResult { id, is_error: false, .. } if id == "t1"));
+    assert_eq!(m[4].text_joined(), "看完了");
+}
+
+#[test]
+fn claude_thinking_goes_back_only_to_the_model_that_wrote_it() {
+    let has_thinking = |model: Option<&str>| {
+        let m = build(&history(), model);
+        parts(&m[2])
+            .iter()
+            .any(|p| matches!(p, Part::Thinking { signature, .. } if signature == "sig"))
+    };
+    assert!(has_thinking(Some("claude-a")));
+    assert!(!has_thinking(Some("claude-b")));
+    assert!(!has_thinking(None));
+}
+
+#[test]
+fn collapsed_results_become_a_note_with_their_number() {
+    let mut e = history();
+    e.insert(
+        5,
+        stored(5, "context.collapsed", json!({ "before_seq": 6 })),
+    );
+    let m = build(&e, None);
+    let Part::ToolResult { content, .. } = &parts(&m[3])[0] else {
+        panic!("no result");
+    };
+    assert!(content.contains("結果已收起，編號 #4"), "{content}");
+    // results at or after the line are whole
+    e[3] = stored(
+        4,
+        "tool.finished",
+        json!({ "id": "t1", "outcome": "done", "text": "短" }),
+    );
+    let m = build(&e, None);
+    assert!(matches!(&parts(&m[3])[0], Part::ToolResult { content, .. } if content == "短"));
+}
+
+#[test]
+fn a_summary_replaces_what_it_covers_and_keeps_the_users_words() {
+    let mut e = history();
+    e.push(stored(
+        7,
+        "context.summary",
+        json!({ "text": "目標：看檔", "keep_from_seq": 5, "recent_user": ["看檔案", "謝謝"] }),
+    ));
+    let m = build(&e, None);
+    assert_eq!(
+        m.len(),
+        4,
+        "system, summary, the kept answer, the last words: {m:?}"
+    );
+    let first = m[1].text_joined();
+    assert!(first.contains("較早的對話已整理成摘要") && first.contains("目標：看檔"));
+    assert!(
+        first.contains("看檔案"),
+        "the user's own words are kept as written"
+    );
+    assert_eq!(m[2].text_joined(), "看完了");
+}
+
+#[test]
+fn calls_without_results_are_told_whether_they_may_have_run() {
+    let e = vec![
+        stored(1, "chat.user", json!({ "text": "做" })),
+        stored(
+            2,
+            "step.model",
+            json!({ "text": "", "calls": [
+                { "id": "a", "name": "x", "args": {} }, { "id": "b", "name": "y", "args": {} }] }),
+        ),
+        stored(3, "tool.started", json!({ "id": "a" })),
+    ];
+    let m = build(&e, None);
+    let results: Vec<(&str, &str)> = parts(&m[3])
+        .iter()
+        .filter_map(|p| match p {
+            Part::ToolResult { id, content, .. } => Some((id.as_str(), content.as_str())),
+            _ => None,
+        })
+        .collect();
+    assert!(results[0].1.contains("可能已經執行過"));
+    assert!(results[1].1.contains("沒有執行"));
+}
+
+#[test]
+fn a_hint_or_an_interjection_joins_the_results_message() {
+    let mut e = history();
+    e.truncate(4);
+    e.push(stored(
+        5,
+        "loop.hint",
+        json!({ "text": "用方法 A：換路徑" }),
+    ));
+    let m = build(&e, None);
+    assert_eq!(m.len(), 4);
+    assert!(matches!(parts(&m[3]).last(), Some(Part::Text(t)) if t.contains("用方法 A")));
+}

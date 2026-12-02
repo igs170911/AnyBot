@@ -13,7 +13,10 @@ use anybot_provider::{DoneReason, ErrorKind, Event, ProviderError, Request};
 use anybot_store::{Db, NewBot, NewEvent};
 use tokio::sync::mpsc;
 
-use crate::{Agent, Gateway};
+use crate::{Agent, Gateway, Toolbox};
+
+pub mod lp;
+pub mod scripted;
 
 static COUNTER: AtomicU32 = AtomicU32::new(0);
 
@@ -176,9 +179,26 @@ pub struct Setup {
 }
 
 pub async fn setup(name: &str, providers: usize) -> Setup {
-    let db = temp_db(name);
     let fake = Arc::new(Fake::default());
-    let agent = Agent::new(db.clone(), fake.clone());
+    let (db, agent, bot, thread) = build(name, providers, fake.clone(), Toolbox::default()).await;
+    Setup {
+        db,
+        fake,
+        agent,
+        bot,
+        thread,
+    }
+}
+
+/// Like [`setup`] with a gateway and toolbox of the test's own.
+pub async fn build(
+    name: &str,
+    providers: usize,
+    gateway: Arc<dyn Gateway>,
+    tools: Toolbox,
+) -> (Db, Agent, i64, i64) {
+    let db = temp_db(name);
+    let agent = Agent::with_toolbox(db.clone(), gateway, tools);
     let mut models = Vec::new();
     for i in 0..providers {
         let p = db
@@ -211,13 +231,7 @@ pub async fn setup(name: &str, providers: usize) -> Setup {
         .id;
     db.set_bot_models(bot, models).await.unwrap();
     let thread = db.thread_for_bot(bot).await.unwrap().unwrap().id;
-    Setup {
-        db,
-        fake,
-        agent,
-        bot,
-        thread,
-    }
+    (db, agent, bot, thread)
 }
 
 /// An event of a thread.
@@ -286,4 +300,14 @@ pub async fn wait_delta(s: &Setup) {
 /// Another thread of the Bot.
 pub async fn new_thread(s: &Setup) -> i64 {
     s.db.create_thread(s.bot).await.unwrap().unwrap().id
+}
+
+/// Wait until the thread's runner has let go (it does so just after `turn.ended`).
+pub async fn wait_idle(s: &Setup) {
+    for _ in 0..200 {
+        if !s.agent.is_running(s.thread) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
 }

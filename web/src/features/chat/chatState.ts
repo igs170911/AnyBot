@@ -6,6 +6,7 @@ import type {
   QueuedMessage,
   ServerEvent,
 } from "../../lib/api";
+import { applyLoopEvent, closeSteps, resumeOf } from "./loopState";
 import { firstUnread, reactTo } from "./reactions";
 
 /** A message the user just sent that the server has not confirmed yet. */
@@ -164,10 +165,19 @@ function turnEnded(
   const reason = str(b.reason);
   const usage = (b.usage ?? {}) as Body;
   const status =
-    reason === "failed" ? "failed" : reason === "stopped" ? "stopped" : "done";
+    reason === "failed"
+      ? "failed"
+      : reason === "stopped"
+        ? "stopped"
+        : reason === "interrupted"
+          ? "interrupted"
+          : "done";
   return {
     ...item,
     status,
+    card: null,
+    steps: closeSteps(item.steps),
+    resume: resumeOf(b),
     end_seq: seq,
     duration_ms: num(b.duration_ms),
     input: num(usage.input),
@@ -275,6 +285,9 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
           total: num(b.total),
           versions: [],
           reactions: [],
+          steps: [],
+          card: null,
+          resume: [],
         }),
       };
     case "chat.notice":
@@ -337,7 +350,7 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
         ),
       };
     default:
-      return next;
+      return applyLoopEvent(next, ev) ?? next;
   }
 }
 

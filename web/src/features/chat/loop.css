@@ -1,0 +1,230 @@
+/* steps, the cards of the loop, the summary box and the length bar */
+
+.steps {
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-caption);
+}
+
+.step-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  width: 100%;
+  padding: 4px var(--s1);
+  border: 0;
+  border-radius: var(--r1);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step-line:hover {
+  background: var(--raise);
+}
+
+.step-line > svg {
+  flex: none;
+  color: var(--sub);
+}
+
+.step-args {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sub);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.step-result {
+  margin: 2px 0 var(--s1) var(--s4);
+  padding: var(--s1) var(--s2);
+  max-height: 240px;
+  overflow: auto;
+  border-radius: var(--r1);
+  background: var(--raise);
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.loop-card {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s1);
+  padding: var(--s2) var(--s3);
+  border: 1px solid color-mix(in srgb, var(--st-wait) 30%, transparent);
+  border-radius: var(--r2);
+  background: var(--st-wait-bg);
+  color: var(--ink);
+}
+
+.loop-card > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--st-wait);
+}
+
+.loop-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.loop-body b {
+  font-size: var(--fs-body);
+}
+
+.loop-body p {
+  margin-top: 2px;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.loop-body .loop-why {
+  color: var(--ink);
+}
+
+.loop-label {
+  margin-right: var(--s1);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.loop-actions,
+.loop-teach {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin-top: var(--s1);
+}
+
+.loop-teach {
+  align-items: flex-end;
+}
+
+.loop-teach textarea {
+  flex: 1;
+  min-width: 200px;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+
+.loop-methods,
+.loop-half {
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-caption);
+}
+
+.loop-methods li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px 0;
+}
+
+.loop-methods li > span {
+  min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.sum-box {
+  margin: var(--s1) 0;
+  border: 1px dashed var(--line);
+  border-radius: var(--r2);
+  background: var(--raise);
+  font-size: var(--fs-caption);
+}
+
+.sum-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: var(--s1) var(--s2);
+  border: 0;
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sum-head > svg {
+  transition: transform 120ms ease;
+}
+
+.sum-box[data-open="true"] .sum-head > svg {
+  transform: rotate(90deg);
+}
+
+.sum-text {
+  padding: 0 var(--s2) var(--s2);
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+
+.ctx-bar {
+  flex: none;
+  padding: 4px var(--s3);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.ctx-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-caption);
+}
+
+.ctx-label {
+  color: var(--sub);
+  white-space: nowrap;
+}
+
+.ctx-meter {
+  flex: 1;
+  min-width: 60px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--r1);
+  background: var(--raise);
+}
+
+.ctx-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: var(--r1);
+  background: var(--st-ok);
+}
+
+.ctx-bar[data-level="long"] .ctx-meter > i {
+  background: var(--st-wait);
+}
+
+.ctx-bar[data-level="full"] .ctx-meter > i {
+  background: var(--st-error);
+}
+
+.ctx-pct {
+  min-width: 32px;
+  color: var(--ink);
+  text-align: right;
+}
+
+.ctx-error {
+  margin-top: 2px;
+  color: var(--st-error);
+  font-size: var(--fs-caption);
+}

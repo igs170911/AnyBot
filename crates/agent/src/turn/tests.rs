@@ -43,6 +43,7 @@ async fn turn_streams_deltas_then_done() {
     );
     say(&s, "c1", "嗨").await;
     wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    wait_idle(&s).await;
     let k = kinds(&s.db, s.thread).await;
     assert_eq!(k[0], "chat.user");
     assert_eq!(k[1], "turn.started");
@@ -235,6 +236,7 @@ async fn acting_without_asking_writes_a_notice_and_ends_the_turn() {
     );
     say(&s, "c1", "嗨").await;
     wait_for(&s.db, s.thread, "turn.ended", 1).await;
+    wait_idle(&s).await;
     let page = s.agent.messages(s.thread, None, 50).await.unwrap();
     let notice = page.items.iter().find_map(|i| match i {
         Item::Notice { text, .. } => Some(text.clone()),

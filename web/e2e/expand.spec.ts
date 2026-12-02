@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { loopBot, loopService } from "./loopHelpers";
 
 /** 全部展開: every popover, menu, picker and dialog stays in the window and leaves its opener uncovered. */
 
@@ -337,6 +338,89 @@ for (const [tag, size] of [
       else await railCases(page, tag);
       await manageCases(page, tag, main);
       await securityCases(page, context, tag);
+    } finally {
+      await svc.stop();
+    }
+  });
+}
+
+/** The loop's cards, the opened steps and the opened summary stay in the window too. */
+for (const [tag, size] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`expand_loop_cards_${tag}`, async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(size);
+    await login(context);
+    const send = async (t: string) => {
+      await page.getByLabel("訊息").fill(t);
+      await page.getByLabel("訊息").press("Enter");
+    };
+    const analysis = JSON.stringify({
+      summary: "一直重複同一個動作",
+      tried: "連續做了三次",
+      why: "每次結果都一樣",
+      methods: ["換個做法", "直接回答", "請使用者幫忙"],
+      need: "不需要",
+    });
+    const svc = await loopService(
+      (s, n) => {
+        if (s.stuck) return { say: analysis };
+        if (s.user.includes("限制"))
+          return {
+            call: [{ name: "wait", args: { seconds: 0.01 * (n + 1) } }],
+          };
+        if (s.user.includes("打轉"))
+          return { call: [{ name: "now", args: {} }] };
+        return s.results === 0
+          ? { call: [{ name: "now", args: {} }], say: "查一下。" }
+          : { say: "好了。" };
+      },
+      { summary: "目標：整理\n已經做完的：很多" },
+    );
+    try {
+      const limited = await loopBot(context, `限${tag}`, svc, {
+        "bot.max_steps": 2,
+      });
+      await page.goto(`/#/chat/${limited}`);
+      await send("限制測試");
+      const limit = page.getByRole("region", { name: "步數上限" });
+      await expand(page, `${tag}-limit-card`, limit);
+      await limit.getByRole("button", { name: "停止", exact: true }).click();
+      await expect(limit).toHaveCount(0);
+
+      const stuck = await loopBot(context, `卡${tag}`, svc);
+      await page.goto(`/#/chat/${stuck}`);
+      await send("打轉測試");
+      const card = page.getByRole("region", { name: "卡住了" });
+      await expand(page, `${tag}-stuck-card`, card);
+      await card.getByRole("button", { name: "我來教你" }).click();
+      await expand(page, `${tag}-stuck-teach`, card);
+      await card.getByRole("button", { name: "停止", exact: true }).click();
+      await expect(card).toHaveCount(0);
+
+      const plain = await loopBot(context, `長${tag}`, svc, {
+        "bot.keep_messages": 2,
+      });
+      await page.goto(`/#/chat/${plain}`);
+      for (const t of ["第一", "第二", "第三"]) {
+        await send(`${t}次`);
+        await expect(page.getByLabel("訊息")).toBeEnabled();
+      }
+      await expect(page.locator(".reply .text")).toHaveCount(3);
+      await expand(page, `${tag}-context-bar`, page.locator(".ctx-row"));
+      await page
+        .locator(".ctx-bar")
+        .getByRole("button", { name: "整理對話" })
+        .click();
+      const box = page.locator(".sum-box");
+      await box.getByRole("button").click();
+      await expand(page, `${tag}-summary-box`, box);
+      await page.locator(".reply .text").first().hover();
+      await page.locator(".msg-row:not(.user) .msg-more").first().click();
+      await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
+      await expand(page, `${tag}-steps-open`, page.locator(".steps").first());
     } finally {
       await svc.stop();
     }

@@ -1,0 +1,147 @@
+import type { ServerEvent } from "../../lib/api";
+import type {
+  BotItem,
+  ChatItem,
+  LoopCard,
+  ResumeTool,
+  StepLine,
+  ToolState,
+} from "../../lib/chatTypes";
+import type { ChatState } from "./chatState";
+
+type Body = Record<string, unknown>;
+
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+const num = (v: unknown) => (typeof v === "number" ? v : 0);
+
+function mapBot(
+  items: ChatItem[],
+  turn: number | null,
+  f: (b: BotItem) => BotItem,
+): ChatItem[] {
+  return items.map((i) => (i.kind === "bot" && i.turn_id === turn ? f(i) : i));
+}
+
+function mapStep(
+  steps: StepLine[] | undefined,
+  id: string,
+  f: (s: StepLine) => StepLine,
+): StepLine[] {
+  return (steps ?? []).map((s) => (s.id === id ? f(s) : s));
+}
+
+/** The card a `loop.paused` event shows. */
+export function cardOf(b: Body): LoopCard | null {
+  if (b.kind === "limit")
+    return { kind: "limit", steps: num(b.steps), limit: num(b.limit) };
+  if (b.kind !== "stuck") return null;
+  return {
+    kind: "stuck",
+    reason: str(b.reason),
+    summary: str(b.summary),
+    tried: str(b.tried),
+    why: str(b.why),
+    methods: Array.isArray(b.methods) ? b.methods.map(str) : [],
+    need: str(b.need),
+  };
+}
+
+/** The unfinished tools a `turn.ended` event lists. */
+export function resumeOf(b: Body): ResumeTool[] {
+  if (!Array.isArray(b.resume)) return [];
+  return (b.resume as Body[]).map((t) => ({
+    name: str(t.name),
+    state: str(t.state) === "maybe" ? "maybe" : "not_run",
+  }));
+}
+
+/** A turn ended: no tool is waiting or running any more, and no card is open. */
+export function closeSteps(steps: StepLine[] | undefined): StepLine[] {
+  return (steps ?? []).map((s) =>
+    s.state === "waiting" || s.state === "running"
+      ? { ...s, state: "stopped" }
+      : s,
+  );
+}
+
+/**
+ * Apply an event of the agent loop (a tool step, a card, a summary).
+ * `null` when the event is not one of those.
+ */
+export function applyLoopEvent(
+  state: ChatState,
+  ev: ServerEvent,
+): ChatState | null {
+  const b = (ev.body ?? {}) as Body;
+  const id = str(b.id);
+  const next = { ...state, lastSeq: ev.seq };
+  switch (ev.kind) {
+    case "tool.call": {
+      const step: StepLine = {
+        id,
+        name: str(b.name),
+        args: b.args ?? null,
+        state: "waiting",
+        result: null,
+        duration_ms: null,
+        seq: ev.seq,
+      };
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          steps: [...(i.steps ?? []), step],
+        })),
+      };
+    }
+    case "tool.started":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          steps: mapStep(i.steps, id, (s) => ({ ...s, state: "running" })),
+        })),
+      };
+    case "tool.finished":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          steps: mapStep(i.steps, id, (s) => ({
+            ...s,
+            state: str(b.outcome) as ToolState,
+            result: str(b.text),
+            duration_ms: num(b.duration_ms),
+          })),
+        })),
+      };
+    case "loop.paused":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          card: cardOf(b),
+        })),
+      };
+    case "loop.resolved":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({ ...i, card: null })),
+      };
+    case "context.summary":
+      return {
+        ...next,
+        items: [
+          ...state.items,
+          {
+            kind: "summary",
+            seq: ev.seq,
+            at_ms: ev.at_ms,
+            text: str(b.text),
+          },
+        ],
+      };
+    default:
+      return null;
+  }
+}

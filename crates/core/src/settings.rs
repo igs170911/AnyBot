@@ -264,12 +264,72 @@ pub static SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: "bot.stuck_action",
         label: "卡住時",
-        help: "模型一直失敗時：問我、換備援、或停下。",
+        help: "卡住時（一直重複同樣的動作或錯誤）：問我、自己換方法、或停下。",
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Choice {
             options: &["ask", "switch", "stop"],
             default: "ask",
+        },
+    },
+    SettingDef {
+        key: "bot.stuck_count",
+        label: "卡住判定次數",
+        help: "連續幾次呼叫同一個工具、參數一樣，或得到同一種錯誤，就算卡住。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Int {
+            min: 2,
+            max: 20,
+            default: 3,
+        },
+    },
+    SettingDef {
+        key: "bot.summary_start_pct",
+        label: "開始整理的百分比",
+        help: "對話用到這個百分比時，在背景開始整理成摘要。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Int {
+            min: 10,
+            max: 95,
+            default: 50,
+        },
+    },
+    SettingDef {
+        key: "bot.summary_stop_pct",
+        label: "一定要停下來等的百分比",
+        help: "對話用到這個百分比而摘要還沒好，就停下來等。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Int {
+            min: 20,
+            max: 99,
+            default: 85,
+        },
+    },
+    SettingDef {
+        key: "bot.keep_messages",
+        label: "保留原文的訊息數",
+        help: "整理時，最近這幾則訊息永遠保留原文。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Int {
+            min: 2,
+            max: 50,
+            default: 6,
+        },
+    },
+    SettingDef {
+        key: "bot.context_tokens",
+        label: "模型可讀長度（token）",
+        help: "用來算「對話長度」的百分比；填模型一次能讀的長度。",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Int {
+            min: 4000,
+            max: 10000000,
+            default: 128000,
         },
     },
     SettingDef {

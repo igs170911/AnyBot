@@ -1,13 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { api, type Bot } from "../../lib/api";
+import type { Decision } from "../../lib/loopApi";
 import { go } from "../../lib/router";
 import { Composer } from "./Composer";
+import { ContextBar } from "./ContextBar";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
 import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
+import { runningTool, waitingForYou } from "./steps";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useErrorEnv } from "./useErrorEnv";
@@ -162,13 +165,24 @@ export function ChatView({
     onResend: () => chat.resend(),
     onFallback: () => chat.regenerate(true),
     errors,
+    onDecide: (d: Decision) => void chat.decide(d),
+    onResume: () => void chat.resume(),
   };
+  const tool = runningTool(state.items);
+  const summaries = state.items.filter((i) => i.kind === "summary").length;
 
   return (
     <div
       className="chat"
       style={{ "--bot": bot.face.color } as React.CSSProperties}
     >
+      {chat.threadId !== null && state.items.length > 0 ? (
+        <ContextBar
+          threadId={chat.threadId}
+          refresh={`${state.running}:${summaries}:${state.items.length}`}
+          busy={state.running || state.queued}
+        />
+      ) : null}
       <div
         ref={scroller}
         className="chat-scroll"
@@ -245,7 +259,11 @@ export function ChatView({
                         ? `（${answering.nth}/${answering.total}）`
                         : ""
                     }`
-                  : undefined
+                  : waitingForYou(state.items)
+                    ? "等你決定"
+                    : tool
+                      ? `正在執行：${tool}`
+                      : undefined
               }
             />
           </div>

@@ -40,10 +40,13 @@ async fn anthropic_streams_text_and_thinking() {
     let c = client(&fake.base, Some("k-test"));
     let events = collect(c.chat(&Request::ask("claude-test", "嗨"))).await;
     assert_eq!(
-        events[..3],
+        events[..4],
         [
             Event::ThinkingDelta {
                 text: "先想一下".to_owned()
+            },
+            Event::ThinkingSignature {
+                signature: "EqQB".to_owned()
             },
             Event::TextDelta {
                 text: "你好".to_owned()
@@ -54,7 +57,7 @@ async fn anthropic_streams_text_and_thinking() {
         ]
     );
     assert_eq!(
-        events[3],
+        events[4],
         Event::ToolCall {
             id: "toolu_01".into(),
             name: "get_time".into(),
@@ -223,4 +226,72 @@ async fn anthropic_list_models() {
     let raw = fake.requests.lock().unwrap()[0].to_lowercase();
     assert!(raw.starts_with("get /v1/models"));
     assert!(raw.contains("x-api-key: k"));
+}
+
+#[tokio::test]
+async fn anthropic_tool_blocks_and_thinking_go_back() {
+    let mut req = Request::ask("claude-test", "現在幾點");
+    req.tools = vec![Tool {
+        name: "now".into(),
+        description: "現在時間".into(),
+        parameters: serde_json::json!({ "type": "object" }),
+    }];
+    req.messages.push(Message {
+        role: Role::Assistant,
+        content: vec![
+            Part::Thinking {
+                text: "想".into(),
+                signature: "sig".into(),
+            },
+            Part::Thinking {
+                text: "沒簽名的不送".into(),
+                signature: String::new(),
+            },
+            Part::ToolUse {
+                id: "t1".into(),
+                name: "now".into(),
+                args_json: "{\"a\":1}".into(),
+            },
+        ],
+    });
+    req.messages.push(Message {
+        role: Role::User,
+        content: vec![
+            Part::Text("補充".into()),
+            Part::ToolResult {
+                id: "t1".into(),
+                content: "12:00".into(),
+                is_error: true,
+            },
+        ],
+    });
+    let body = sent(&req).await;
+    let a = &body["messages"][1]["content"];
+    assert_eq!(a[0]["type"], "thinking");
+    assert_eq!(a[0]["signature"], "sig");
+    assert_eq!(a[1]["type"], "tool_use");
+    assert_eq!(a[1]["input"]["a"], 1);
+    assert_eq!(a.as_array().unwrap().len(), 2);
+    let u = &body["messages"][2]["content"];
+    // results come first
+    assert_eq!(u[0]["type"], "tool_result");
+    assert_eq!(u[0]["tool_use_id"], "t1");
+    assert_eq!(u[0]["is_error"], true);
+    assert_eq!(u[1]["type"], "text");
+}
+
+#[tokio::test]
+async fn anthropic_streams_thinking_signature() {
+    let sse = concat!(
+        "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\"}}\n\n",
+        "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"想\"}}\n\n",
+        "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"abc\"}}\n\n",
+        "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n",
+        "data: {\"type\":\"message_stop\"}\n\n",
+    );
+    let fake = Fake::start(vec![Reply::ok("text/event-stream", sse.as_bytes())]).await;
+    let events = collect(client(&fake.base, None).chat(&Request::ask("claude-test", "x"))).await;
+    assert!(events.contains(&Event::ThinkingSignature {
+        signature: "abc".into()
+    }));
 }

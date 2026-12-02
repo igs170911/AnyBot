@@ -8,7 +8,44 @@ export type AttachmentInfo = {
   image: boolean;
   mime: string;
 };
-export type TurnStatus = "running" | "done" | "stopped" | "failed";
+export type TurnStatus =
+  | "running"
+  | "done"
+  | "stopped"
+  | "failed"
+  | "interrupted";
+/** How one tool call of a turn stands. */
+export type ToolState =
+  | "waiting"
+  | "running"
+  | "done"
+  | "failed"
+  | "denied"
+  | "stopped";
+/** One tool the Bot called: a line under 「顯示步驟」. */
+export type StepLine = {
+  id: string;
+  name: string;
+  args: unknown;
+  state: ToolState;
+  result: string | null;
+  duration_ms: number | null;
+  seq: number;
+};
+/** A card the turn waits at. */
+export type LoopCard =
+  | { kind: "limit"; steps: number; limit: number }
+  | {
+      kind: "stuck";
+      reason: string;
+      summary: string;
+      tried: string;
+      why: string;
+      methods: string[];
+      need: string;
+    };
+/** A tool of an interrupted turn that did not finish. */
+export type ResumeTool = { name: string; state: "maybe" | "not_run" | "done" };
 /** One entry of a conversation, as the server projects it from events. */
 export type ChatItem =
   | {
@@ -44,7 +81,15 @@ export type ChatItem =
       versions: BotItem[];
       /** Emoji the person put on this answer, in the order added. */
       reactions: string[];
+      /** The tools called, in order. */
+      steps?: StepLine[];
+      /** The card the turn waits at, if it does. */
+      card?: LoopCard | null;
+      /** The tools of an interrupted turn. */
+      resume?: ResumeTool[];
     }
+  /** Everything before this was summarised. */
+  | { kind: "summary"; seq: number; at_ms: number; text: string }
   /** A line of the chat itself, e.g. the hand-off limit being reached. */
   | { kind: "notice"; seq: number; at_ms: number; text: string };
 export type BotItem = Extract<ChatItem, { kind: "bot" }>;

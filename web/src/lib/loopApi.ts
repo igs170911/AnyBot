@@ -1,0 +1,34 @@
+/** The calls for the agent loop's cards and the length of a conversation. */
+import { request } from "./request";
+
+/** The answer to a card: step limit or stuck. */
+export type Decision =
+  | { decision: "continue" }
+  | { decision: "stop" }
+  | { decision: "method"; index: number }
+  | { decision: "teach"; text: string };
+
+/** The 「對話長度」 bar. */
+export type ContextInfo = {
+  tokens: number;
+  window: number;
+  percent: number;
+  start_pct: number;
+  stop_pct: number;
+  summarized: boolean;
+};
+
+export const loopApi = {
+  decide: (threadId: number, d: Decision) =>
+    request<{ ok: boolean }>("POST", `/threads/${threadId}/decide`, d),
+  resume: (threadId: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${threadId}/resume`, {}),
+  summarize: (threadId: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${threadId}/summarize`, {}),
+  /** `tag` only tells one reading from the next. */
+  context: (threadId: number, tag = "") =>
+    request<ContextInfo>(
+      "GET",
+      `/threads/${threadId}/context?r=${encodeURIComponent(tag)}`,
+    ),
+};

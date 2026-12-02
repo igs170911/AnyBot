@@ -1,0 +1,156 @@
+//! Running the tools of a step: each one through the gate (FR-loop-4), with
+//! an event before it starts and one when it ends (FR-loop-17).
+
+use std::time::Instant;
+
+use anybot_provider::Part;
+use anybot_store::NewEvent;
+use serde_json::{Value, json};
+
+use super::machine::{End, Phase};
+use super::{Call, Turn, ms};
+use crate::error::Result;
+use crate::interject::thread_event;
+use crate::projection::queue_of;
+use crate::tools::{GateCall, ToolContext, Verdict, clip};
+
+/// How one call came to an end.
+enum Ran {
+    /// A result for the model: its text and whether it is an error.
+    Result(String, bool),
+    /// The user pressed stop.
+    Stopped,
+}
+
+impl Turn<'_> {
+    /// Run the calls of the step in order.
+    pub(super) async fn run_tools(&mut self, calls: Vec<Call>) -> Result<Phase> {
+        let mut results = Vec::new();
+        for call in calls {
+            match self.run_one(&call).await? {
+                Ran::Result(content, is_error) => {
+                    let error = is_error.then_some(content.as_str());
+                    self.tracker.record(&call.name, &call.args_json, error);
+                    results.push(Part::ToolResult {
+                        id: call.id,
+                        content,
+                        is_error,
+                    });
+                }
+                Ran::Stopped => {
+                    // this step's words are already in the step's own event
+                    self.step_text.clear();
+                    return Ok(Phase::End(End::Stopped));
+                }
+            }
+        }
+        Ok(Phase::Review(results))
+    }
+
+    /// `tool.finished`: how a call ended, and what the model is told.
+    async fn finished(
+        &self,
+        call: &Call,
+        outcome: &str,
+        text: &str,
+        began: Instant,
+    ) -> Result<Ran> {
+        let text = clip(text);
+        let body = json!({
+            "id": call.id,
+            "name": call.name,
+            "outcome": outcome,
+            "text": text,
+            "duration_ms": ms(began),
+        });
+        self.emit_step("tool.finished", body).await?;
+        Ok(match outcome {
+            "stopped" => Ran::Stopped,
+            other => Ran::Result(text, other != "done"),
+        })
+    }
+
+    async fn run_one(&mut self, call: &Call) -> Result<Ran> {
+        let began = Instant::now();
+        let parsed = serde_json::from_str::<Value>(&call.args_json);
+        let args = parsed.as_ref().cloned().unwrap_or(Value::Null);
+        let shown = parsed.unwrap_or_else(|_| json!(call.args_json));
+        let body = json!({ "id": call.id, "name": call.name, "args": shown });
+        self.emit_step("tool.call", body).await?;
+        let Some(tool) = self.tools.iter().find(|t| t.name() == call.name).cloned() else {
+            let text = format!("沒有這個工具：{}", call.name);
+            return self.finished(call, "failed", &text, began).await;
+        };
+        if args.is_null() {
+            let text = "參數不是合法的 JSON，請重新呼叫";
+            return self.finished(call, "failed", text, began).await;
+        }
+        let ask = GateCall {
+            bot_id: self.who,
+            thread_id: self.thread.id,
+            turn_id: self.id,
+            step: self.step,
+            call_id: call.id.clone(),
+            tool: call.name.clone(),
+            args: args.clone(),
+            stop: self.stop.clone(),
+        };
+        let gate = self.agent.toolbox().gate().clone();
+        let mut stop = self.stop.clone();
+        let verdict = tokio::select! {
+            biased;
+            _ = stop.wait_for(|v| *v) => None,
+            v = gate.check(&ask) => Some(v),
+        };
+        match verdict {
+            None => return self.finished(call, "stopped", "已停止", began).await,
+            Some(Verdict::Deny(why)) => {
+                let text = format!("被拒絕：{why}");
+                return self.finished(call, "denied", &text, began).await;
+            }
+            Some(Verdict::Allow) => {}
+        }
+        self.emit_step("tool.started", json!({ "id": call.id }))
+            .await?;
+        let ctx = ToolContext {
+            db: self.agent.db().clone(),
+            bot_id: self.who,
+            thread_id: self.thread.id,
+            turn_id: self.id,
+            call_id: call.id.clone(),
+            stop: self.stop.clone(),
+        };
+        let out = tokio::select! {
+            biased;
+            _ = stop.wait_for(|v| *v) => None,
+            o = tool.run(args, ctx) => Some(o),
+        };
+        match out {
+            None => self.finished(call, "stopped", "已停止", began).await,
+            Some(o) if o.is_error => self.finished(call, "failed", &o.text, began).await,
+            Some(o) => self.finished(call, "done", &o.text, began).await,
+        }
+    }
+
+    /// Read the 「立刻插話」 messages that arrived during the step (FR-loop-6):
+    /// they become messages of the conversation and go to the model with the
+    /// step's results. The running step is never cut short.
+    pub(super) async fn read_interjections(&mut self) -> Result<Vec<String>> {
+        let db = self.agent.db();
+        let events = db.thread_interjections(self.thread.id).await?;
+        let mut said = Vec::new();
+        for q in queue_of(&events).into_iter().filter(|q| q.now) {
+            let promoted = json!({ "queue_seq": q.seq });
+            db.append(thread_event(self.thread, "interject.promoted", promoted))
+                .await?;
+            let mut body = json!({ "text": q.text, "from_queue": q.seq });
+            if !q.attachments.is_empty() {
+                body["attachments"] = json!(q.attachments);
+            }
+            let e: NewEvent = thread_event(self.thread, "chat.user", body);
+            db.append(e).await?;
+            said.push(q.text);
+        }
+        Ok(said)
+    }
+}
