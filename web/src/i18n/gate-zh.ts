@@ -104,7 +104,8 @@ export const gateZh = {
     empty: "還沒有規則",
     loadFailed: "讀不到規則",
     list: "規則清單",
-    modeAllowAll: "這個 Bot 正在全部放行：什麼都不擋，規則和沙盒都不管用。",
+    modeAllowAll:
+      "這個 Bot 正在全部放行：規則不看，只有 AnyBot 自己的資料夾（資料庫、金鑰、權限規則）一律擋。",
     modeAskAll: "這個 Bot 設成全部問我：除了被擋的，每個動作都會問你。",
     dialogAdd: "新增規則",
     dialogEdit: "修改規則",
@@ -149,7 +150,7 @@ export const gateZh = {
     allow: "會直接允許",
     byRule: "由這條規則決定：{rule}",
     noRule: "沒有符合的規則，所以問你",
-    allowAll: "全部放行，什麼都不擋",
+    allowAll: "全部放行，規則不看",
     askAll: "「全部問我」模式，所以問你",
     noSandbox: "這台沒有沙盒，所以每個指令都問你",
     ownData:

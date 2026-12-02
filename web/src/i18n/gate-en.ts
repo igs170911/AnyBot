@@ -110,7 +110,7 @@ export const gateEn: Shape<typeof gateZh> = {
     loadFailed: "Could not read the rules",
     list: "Rule list",
     modeAllowAll:
-      "This Bot allows everything: nothing is blocked, rules and sandbox do not apply.",
+      "This Bot allows everything: rules are ignored; only AnyBot's own data folder (database, keys, permission rules) is always blocked.",
     modeAskAll:
       "This Bot asks about everything: apart from what is blocked, every action asks you.",
     dialogAdd: "Add a rule",
@@ -157,7 +157,7 @@ export const gateEn: Shape<typeof gateZh> = {
     allow: "Would be allowed",
     byRule: "Decided by this rule: {rule}",
     noRule: "No rule matches, so it asks you",
-    allowAll: "Allow everything: nothing is blocked",
+    allowAll: "Allow everything: rules are ignored",
     askAll: "“Ask about everything” mode, so it asks you",
     noSandbox: "no sandbox on this machine, so every command asks you",
     ownData:

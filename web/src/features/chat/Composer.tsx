@@ -18,6 +18,8 @@ import { SendButtons } from "./SendButtons";
 /** The input box. Enter sends, Shift+Enter breaks the line, Ctrl/Cmd+Enter interjects. */
 export function Composer(props: {
   botName: string;
+  /** The Bot (or group chat) the files are for: its attachment rules apply. */
+  botId: number;
   /** In a group chat: the chat and its members (for the ＋ line and @ names). */
   group?: { chat: Bot; members: Bot[] };
   /** A message to reply to: shown above the box and sent in front of what is typed. */
@@ -41,7 +43,7 @@ export function Composer(props: {
   const { text, setText } = props;
   const box = useRef<HTMLTextAreaElement>(null);
   const bar = useRef<HTMLDivElement>(null);
-  const att = useAttachments();
+  const att = useAttachments(props.botId);
   const has = text.trim() !== "" || att.files.length > 0;
   const over = useDropFiles(att.add);
   const [at, setAt] = useState<MentionQuery | null>(null);

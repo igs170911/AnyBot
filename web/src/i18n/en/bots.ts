@@ -11,6 +11,8 @@ export const bots: Messages["bots"] = {
   cancel: "Cancel",
   instructions: "Instructions",
   deleteAsk: "Delete {name}?",
+  deleteBody:
+    "Its {n} conversations are deleted with it, and anything running is stopped first. You can restore it in Manage › Bot.",
   notFound: "That Bot was not found",
   deleteFailed: "Could not delete it",
   loadFailed: "Could not load the Bot list",

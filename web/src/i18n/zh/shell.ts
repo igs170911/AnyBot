@@ -9,12 +9,16 @@ export const shell = {
     noSection: "沒有分區",
     newSection: "新增分區…",
     editBot: "編輯 Bot",
+    stop: "停止這個 Bot",
+    stopped: "Bot 已停止",
   },
   dot: {
     waiting: "等你回答",
     unread: "有新回覆",
   },
   reconnecting: "重新連線中…",
+  openBar: "{names} 正在全部放行",
+  openBarBack: "切回照規則",
   you: {
     name: "你",
     notify: "通知",

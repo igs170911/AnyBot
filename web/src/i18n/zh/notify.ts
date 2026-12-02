@@ -12,7 +12,7 @@ export const notify = {
     doneHint: "你沒在看那段對話時才跳",
     ask: "Bot 問你問題",
     approve: "等你核准",
-    approveHint: "Bot 要做的事需要你允許，權限閘做好後開始",
+    approveHint: "Bot 要做的事需要你允許時才跳",
   },
   title: "通知",
   close: "關閉",

@@ -78,10 +78,12 @@ function GroupBody({ chat }: { chat: BotDetail }) {
 
 function DeleteDialog({
   name,
+  threads,
   cancel,
   confirm,
 }: {
   name: string;
+  threads: number;
   cancel: () => void;
   confirm: () => void;
 }) {
@@ -90,6 +92,7 @@ function DeleteDialog({
     <div className="overlay">
       <div className="dialog" role="dialog" aria-label={t("bots.delete")}>
         <h2>{t("bots.deleteAsk", { name })}</h2>
+        <p className="sub">{t("bots.deleteBody", { n: threads })}</p>
         <div className="actions">
           <Button onClick={cancel}>{t("bots.cancel")}</Button>
           <Button variant="primary" onClick={confirm}>
@@ -190,6 +193,7 @@ export function BotPage({ who }: { who: string }) {
       {deleting && bot && (
         <DeleteDialog
           name={bot.name}
+          threads={bot.threads}
           cancel={() => setDeleting(false)}
           confirm={() => void remove()}
         />

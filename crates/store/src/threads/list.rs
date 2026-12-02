@@ -116,6 +116,19 @@ impl Db {
         .await
     }
 
+    /// The ids of every thread of the Bot that is not deleted (archived ones
+    /// too): what stopping or deleting a Bot has to reach.
+    pub async fn bot_thread_ids(&self, bot_id: i64) -> Result<Vec<i64>> {
+        self.read(move |conn| {
+            let mut stmt = conn.prepare_cached(
+                "SELECT id FROM threads WHERE bot_id = ?1 AND deleted_ms IS NULL ORDER BY id",
+            )?;
+            let rows = stmt.query_map([bot_id], |r| r.get::<_, i64>(0))?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
     /// How far `device` has read the thread: the later of the device's own
     /// floor (what was there when it logged in) and its mark for the thread.
     pub async fn read_mark(&self, device: &str, thread_id: i64) -> Result<u64> {

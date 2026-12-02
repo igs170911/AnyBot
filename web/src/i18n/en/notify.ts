@@ -15,8 +15,7 @@ export const notify: Messages["notify"] = {
     doneHint: "Only when you aren't looking at that chat",
     ask: "A Bot asks you a question",
     approve: "Waiting for your approval",
-    approveHint:
-      "When a Bot needs your permission. Starts once the permission gate is ready.",
+    approveHint: "When a Bot needs your permission.",
   },
   title: "Notifications",
   close: "Close",

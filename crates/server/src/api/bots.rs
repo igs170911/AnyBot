@@ -4,6 +4,7 @@ mod edit;
 mod members;
 mod models;
 mod pack;
+mod stop;
 #[cfg(test)]
 mod tests;
 
@@ -27,6 +28,7 @@ pub fn routes() -> Router<AppState> {
         .route("/bots/{id}/copy", post(pack::copy))
         .route("/bots/{id}/export", get(pack::export))
         .route("/bots/{id}/restore", post(restore))
+        .route("/bots/{id}/stop", post(stop::stop))
         .route("/bots/{id}/models", put(models::set_models))
         .route("/bots/{id}/members", put(members::set_members))
 }
@@ -62,6 +64,14 @@ fn view(b: &Bot) -> Value {
 async fn detail(state: &AppState, bot: &Bot) -> Result<Json<Value>, ApiError> {
     let models = state.db().get_bot_models(bot.id).await.map_err(map_error)?;
     let mut v = view(bot);
+    v["threads"] = json!(
+        state
+            .db()
+            .bot_thread_ids(bot.id)
+            .await
+            .map_err(map_error)?
+            .len()
+    );
     v["members"] = json!(state.db().group_members(bot.id).await.map_err(map_error)?);
     v["models"] = models::models_view(&models);
     Ok(Json(v))
@@ -201,6 +211,8 @@ async fn remove(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
+    // what is running stops first, so nothing keeps working for a deleted Bot
+    stop::stop_bot(&state, id).await?;
     if !state.db().delete_bot(id).await.map_err(map_error)? {
         return Err(not_found());
     }

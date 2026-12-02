@@ -205,8 +205,8 @@ test("the mode is changed on the Bot page; the drawer only shows it", async ({
   const bot = await loopBot(context, "守門己", svc);
   await page.goto(`/#/manage/bot/${bot}`);
   await page.getByText("全部放行", { exact: true }).click();
-  await expect(page.getByText("正在全部放行")).toBeVisible();
-  await page.getByText("正在全部放行").scrollIntoViewIfNeeded();
+  await expect(page.locator(".gate-banner.danger")).toBeVisible();
+  await page.locator(".gate-banner.danger").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${SCREENS}/gate-mode.png` });
   // in the chat the drawer shows the mode but cannot change it
   await page.goto(`/#/chat/${bot}`);
