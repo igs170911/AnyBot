@@ -4,6 +4,7 @@ mod attachments;
 mod bots;
 mod events;
 mod face_presets;
+mod files;
 mod gate;
 mod groups;
 mod https;
@@ -13,8 +14,10 @@ mod search;
 mod secrets;
 mod settings;
 mod setup;
+mod tasks;
 mod threads;
 mod try_it;
+mod workdir;
 
 use axum::Router;
 
@@ -34,6 +37,9 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(gate::routes())
         .merge(groups::routes())
         .merge(face_presets::routes())
+        .merge(files::routes())
+        .merge(tasks::routes())
+        .merge(workdir::routes())
         .merge(https::routes())
         .merge(settings::routes())
         .merge(providers::routes())

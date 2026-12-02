@@ -50,6 +50,7 @@ pub async fn serve(
     }
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));
+    tokio::spawn(hourly_file_cleanup(state.clone()));
     axum::serve(
         listener,
         router(state)
@@ -75,6 +76,21 @@ async fn peer_info(
         req.extensions_mut().insert(tls::Plain);
     }
     next.run(req).await
+}
+
+/// Every hour: remove what was attached but never sent with a message
+/// and is more than a day old (FR-out-13).
+async fn hourly_file_cleanup(state: AppState) {
+    const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
+    loop {
+        if let Err(e) = state.db().clean_orphan_attachments().await {
+            eprintln!("清理沒用到的附件失敗：{e}");
+        }
+        tokio::select! {
+            () = tokio::time::sleep(HOUR) => {}
+            () = state.shutting_down() => return,
+        }
+    }
 }
 
 /// Once a day: reissue the site certificate if it is about to expire or an

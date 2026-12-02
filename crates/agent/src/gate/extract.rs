@@ -5,7 +5,7 @@
 //!
 //! | tool | category / action | target comes from |
 //! |---|---|---|
-//! | `read_file`, `list_dir`, `search` | file / read | `args.path` (default: the work folder) |
+//! | `read_file`, `list_dir`, `search`, `send_file` | file / read | `args.path` (default: the work folder) |
 //! | `edit_file` | file / write | `args.path` |
 //! | `shell` | command / run, plus a file action for each path in it | `args.command` |
 //! | a tool whose `category()` is `browser` | browser / `args.action` (default `open`) | `args.url` and `args.text` |
@@ -109,7 +109,7 @@ pub fn attachment(name: &str) -> Action {
 /// What a tool does as a whole, for deciding whether a rule hides it.
 pub fn scope_of(tool: &str) -> (&'static str, &'static str) {
     match tool {
-        "read_file" | "list_dir" | "search" => ("file", "read"),
+        "read_file" | "list_dir" | "search" | "send_file" => ("file", "read"),
         "edit_file" => ("file", "write"),
         "shell" => ("command", "run"),
         n if n.starts_with("mcp__") => ("mcp", "call"),
@@ -126,7 +126,9 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
     };
     let path = arg(args, "path").unwrap_or(".");
     match (tool, category) {
-        ("read_file" | "list_dir" | "search", _) => out.actions.push(file_action("read", path, at)),
+        ("read_file" | "list_dir" | "search" | "send_file", _) => {
+            out.actions.push(file_action("read", path, at));
+        }
         ("edit_file", _) => out.actions.push(file_action("write", path, at)),
         ("shell", _) => command(arg(args, "command").unwrap_or(""), at, &mut out),
         (_, Some("browser")) => {

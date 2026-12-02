@@ -89,9 +89,13 @@ impl Turn<'_> {
         let parsed = serde_json::from_str::<Value>(&call.args_json);
         let args = parsed.as_ref().cloned().unwrap_or(Value::Null);
         let shown = parsed.unwrap_or_else(|_| json!(call.args_json));
-        let body = json!({ "id": call.id, "name": call.name, "args": shown });
+        let tool = self.tools.iter().find(|t| t.name() == call.name).cloned();
+        let mut body = json!({ "id": call.id, "name": call.name, "args": shown });
+        if let Some(kind) = tool.as_ref().and_then(|t| t.kind()) {
+            body["kind"] = json!(kind);
+        }
         self.emit_step("tool.call", body).await?;
-        let Some(tool) = self.tools.iter().find(|t| t.name() == call.name).cloned() else {
+        let Some(tool) = tool else {
             let text = format!("沒有這個工具：{}", call.name);
             return self.finished(call, "failed", &text, began).await;
         };

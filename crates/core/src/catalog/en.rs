@@ -21,6 +21,19 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_provider", "Service not found"),
     ("err.not_found_secret", "Secret not found"),
     ("err.not_found_file", "File not found"),
+    (
+        "err.price_bad",
+        "A price must be a number from 0 to 1,000,000",
+    ),
+    (
+        "err.workdir_outside",
+        "That place is not inside the work folder",
+    ),
+    (
+        "err.workdir_offline",
+        "This machine is offline, so its work folder cannot be shown",
+    ),
+    ("err.not_found_task", "Task not found"),
     ("err.not_found_device", "Device not found"),
     ("err.queued_gone", "That queued message is gone"),
     ("err.name_length", "The name must be 1 to 60 characters"),
@@ -290,6 +303,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.files.env_strip.help",
         "Environment variables whose name contains one of these (comma separated) are removed before a command runs.",
+    ),
+    ("settings.files.max_mb.label", "Largest file (MB)"),
+    (
+        "settings.files.max_mb.help",
+        "The biggest file a Bot may hand over with send_file; a folder counts as its zip.",
     ),
     ("settings.appearance.language.label", "Interface language"),
     (

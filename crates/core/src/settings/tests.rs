@@ -1,0 +1,51 @@
+//! Tests of the settings registry.
+
+use super::*;
+use serde_json::json;
+
+#[test]
+fn every_setting_has_default_and_label() {
+    let mut seen = std::collections::HashSet::new();
+    for d in SETTINGS {
+        assert!(seen.insert(d.key), "duplicate key {}", d.key);
+        for lang in [Lang::ZhTw, Lang::En] {
+            assert!(
+                !d.label(lang).is_empty() && !d.help(lang).is_empty(),
+                "{}",
+                d.key
+            );
+        }
+        assert_eq!(validate(d.key, &d.default_value()), Ok(()), "{}", d.key);
+    }
+}
+
+#[test]
+fn permission_mode_is_validated() {
+    for ok in ["ask_all", "rules", "allow_all"] {
+        assert_eq!(validate("bot.permission_mode", &json!(ok)), Ok(()));
+    }
+    assert!(validate("bot.permission_mode", &json!("yolo")).is_err());
+    assert!(validate("bot.permission_mode", &json!(1)).is_err());
+    assert!(validate("bot.max_threads", &json!(0)).is_err());
+    assert!(validate("bot.max_threads", &json!(11)).is_err());
+    assert_eq!(validate("bot.max_threads", &json!(10)), Ok(()));
+    assert!(validate("bot.stuck_action", &json!("ask")).is_ok());
+    assert!(validate("bot.tools.files", &json!("yes")).is_err());
+}
+
+#[test]
+fn messages_are_readable() {
+    assert_eq!(
+        validate("server.port", &json!(80)).unwrap_err().to_string(),
+        "超出範圍：1024～65535"
+    );
+    assert_eq!(
+        validate("system.timezone", &json!("Mars/Base"))
+            .unwrap_err()
+            .to_string(),
+        "不認得的時區"
+    );
+    assert_eq!(validate("system.timezone", &json!("Asia/Taipei")), Ok(()));
+    assert!(validate("server.port", &json!("80")).is_err());
+    assert!(validate("nope", &json!(1)).is_err());
+}
