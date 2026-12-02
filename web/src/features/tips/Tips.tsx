@@ -117,6 +117,16 @@ function Tip(props: {
     };
   }, [anchor, gone]);
 
+  // Using the thing the tip points at counts as having read it (and its popover
+  // would otherwise hang under the tip).
+  useEffect(() => {
+    const used = (e: Event) => {
+      if (anchor.contains(e.target as Node)) done();
+    };
+    document.addEventListener("pointerdown", used, true);
+    return () => document.removeEventListener("pointerdown", used, true);
+  }, [anchor, done]);
+
   const t = TEXT[id];
   return (
     <div

@@ -5,8 +5,8 @@ test("palette_jump_to_bot_thread_and_settings", async ({ page, context }) => {
   const svc = await fakeService({ say: "好的" });
   try {
     await login(context);
-    const kf = await makeBot(context, "客服小幫手", [svc]);
-    const other = await makeBot(context, "寫作夥伴", [svc]);
+    const kf = await makeBot(context, "客服小幫手甲", [svc]);
+    const other = await makeBot(context, "撰稿員乙", [svc]);
     const t = await context.request.post(`/api/bots/${other}/threads`, {
       data: {},
     });
@@ -29,15 +29,15 @@ test("palette_jump_to_bot_thread_and_settings", async ({ page, context }) => {
     // typing filters across the three groups
     await pal.getByRole("combobox").fill("客");
     await expect(
-      pal.getByRole("option", { name: /客服小幫手/ }).first(),
+      pal.getByRole("option", { name: /客服小幫手甲/ }).first(),
     ).toBeVisible();
     await expect(
       pal.getByRole("option", { name: /客訴回覆範本/ }),
     ).toBeVisible();
     await expect(
-      pal.getByRole("option", { name: /客服小幫手的設定/ }),
+      pal.getByRole("option", { name: /客服小幫手甲的設定/ }),
     ).toBeVisible();
-    await expect(pal.getByRole("option", { name: /寫作夥伴$/ })).toHaveCount(0);
+    await expect(pal.getByRole("option", { name: /撰稿員乙$/ })).toHaveCount(0);
     await page.screenshot({ path: `${SCREENS}/palette-query.png` });
 
     // Enter opens the highlighted Bot; Esc closes
@@ -54,7 +54,10 @@ test("palette_jump_to_bot_thread_and_settings", async ({ page, context }) => {
 
     // settings with the keyboard
     await page.keyboard.press("Control+k");
-    await pal.getByRole("combobox").fill("寫作夥伴的設定");
+    await pal.getByRole("combobox").fill("撰稿員乙的設定");
+    await expect(
+      pal.getByRole("option", { name: "撰稿員乙的設定" }),
+    ).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(`#/manage/bot/${other}$`));
 
