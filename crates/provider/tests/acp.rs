@@ -331,6 +331,20 @@ async fn models_come_from_the_agent_and_a_failed_switch_is_noted() {
     assert_eq!(plain.list_models().await.unwrap(), ["default"]);
 }
 
+/// Claude Code's adapter offers models only as a `configOptions` entry and
+/// switches with `session/set_config_option`.
+#[tokio::test]
+async fn models_offered_as_a_config_option_can_be_listed_and_chosen() {
+    let pool = AcpPool::default();
+    let a = client("config", "config", &pool);
+    assert_eq!(a.list_models().await.unwrap(), ["default", "m-a", "m-b"]);
+    let mut r = ask(None, user("hi"));
+    r.model = "m-b".into();
+    let events = collect(a.chat(&r)).await;
+    assert_eq!(text_of(&events), "model=m-b");
+    assert!(!events.iter().any(|e| matches!(e, Event::Note { .. })));
+}
+
 const KEYS: [&str; 7] = [
     "ANTHROPIC_API_KEY",
     "OPENAI_API_KEY",

@@ -5,7 +5,8 @@
 //! asking), `permission` (ask permission and read a file, report the
 //! answers), `slow` (never finish, ignore cancel), `slowcancel` (never finish,
 //! honour cancel), `silent` (never write after the prompt), `crash` (exit on
-//! prompt), `models` (offer two models and report the chosen one).
+//! prompt), `models` (offer two models and report the chosen one),
+//! `config` (the same, offered as a `configOptions` model option).
 
 use std::io::{BufRead, Write};
 use std::sync::mpsc;
@@ -95,7 +96,30 @@ impl Agent {
                 ],
             });
         }
+        if self.has("config") {
+            result["configOptions"] = json!([
+                { "id": "mode", "name": "Mode", "category": "mode", "type": "select",
+                  "currentValue": "ask", "options": [{ "value": "ask", "name": "Ask" }] },
+                { "id": "model", "name": "Model", "category": "model", "type": "select",
+                  "currentValue": "m-a",
+                  "options": [
+                      { "value": "m-a", "name": "A" },
+                      { "group": "more", "name": "More", "options": [{ "value": "m-b", "name": "B" }] },
+                  ] },
+            ]);
+        }
         reply(id, result);
+    }
+
+    fn set_option(&mut self, id: &Value, params: &Value) {
+        if params.get("configId").and_then(Value::as_str) != Some("model") {
+            send(
+                &json!({ "jsonrpc": "2.0", "id": id, "error": { "code": -32602, "message": "Unknown config option" } }),
+            );
+            return;
+        }
+        let value = params.get("value").cloned().unwrap_or(Value::Null);
+        self.set_model(id, &json!({ "modelId": value }));
     }
 
     fn set_model(&mut self, id: &Value, params: &Value) {
@@ -202,7 +226,7 @@ impl Agent {
                 &format!("env=[{}];", key_vars_present()),
             );
             chunk(session, "agent_message_chunk", &format!("prompt={text}"));
-        } else if self.has("models") {
+        } else if self.has("models") || self.has("config") {
             chunk(
                 session,
                 "agent_message_chunk",
@@ -258,7 +282,8 @@ impl Agent {
                 }),
             ),
             Some("session/new") => self.new_session(&id, &params),
-            Some("session/set_model") => self.set_model(&id, &params),
+            Some("session/set_model") if !self.has("config") => self.set_model(&id, &params),
+            Some("session/set_config_option") => self.set_option(&id, &params),
             Some("session/prompt") => self.prompt(&id, &params),
             _ => {}
         }

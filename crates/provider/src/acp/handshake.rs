@@ -17,6 +17,9 @@ pub struct Probe {
     pub models: Vec<String>,
     /// The model the session starts with.
     pub current_model: Option<String>,
+    /// Id of the session config option that picks the model, when the agent
+    /// offers models that way (`configOptions`) rather than as `models`.
+    pub model_option: Option<String>,
 }
 
 /// A started agent with its session.
@@ -87,9 +90,47 @@ fn agent_label(init: &Value) -> String {
     }
 }
 
-fn read_models(new: &Value) -> (Vec<String>, Option<String>) {
+/// Values of a `select` config option, flattening grouped options.
+fn option_values(opts: &[Value]) -> Vec<String> {
+    let mut out = Vec::new();
+    for o in opts {
+        if let Some(v) = o.get("value").and_then(Value::as_str) {
+            out.push(v.to_owned());
+        } else if let Some(group) = o.get("options").and_then(Value::as_array) {
+            out.extend(option_values(group));
+        }
+    }
+    out
+}
+
+/// The models a new session offers: from the `configOptions` entry for the
+/// model (category or id `model`) if there is one, else from the older
+/// `models` field. Returns the ids, the current one and the option id.
+fn read_models(new: &Value) -> (Vec<String>, Option<String>, Option<String>) {
+    let config = new
+        .get("configOptions")
+        .and_then(Value::as_array)
+        .and_then(|all| {
+            all.iter().find(|o| {
+                o.get("category").and_then(Value::as_str) == Some("model")
+                    || o.get("id").and_then(Value::as_str) == Some("model")
+            })
+        });
+    if let Some(o) = config {
+        let ids = o
+            .get("options")
+            .and_then(Value::as_array)
+            .map(|a| option_values(a))
+            .unwrap_or_default();
+        let current = o
+            .get("currentValue")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let id = o.get("id").and_then(Value::as_str).map(str::to_owned);
+        return (ids, current, id);
+    }
     let Some(models) = new.get("models") else {
-        return (Vec::new(), None);
+        return (Vec::new(), None, None);
     };
     let ids = models
         .get("availableModels")
@@ -104,7 +145,7 @@ fn read_models(new: &Value) -> (Vec<String>, Option<String>) {
         .get("currentModelId")
         .and_then(Value::as_str)
         .map(str::to_owned);
-    (ids, current)
+    (ids, current, None)
 }
 
 /// Start the program and open a session in `cwd`. Level C: the agent may
@@ -154,22 +195,34 @@ async fn open(
     let Some(session_id) = made.get("sessionId").and_then(Value::as_str) else {
         return Err(Failure::Failed("Agent 沒給會話代號".into()));
     };
-    let (models, current_model) = read_models(&made);
+    let (models, current_model, model_option) = read_models(&made);
     let probe = Probe {
         agent: agent_label(&info),
         models,
         current_model,
+        model_option,
     };
     Ok((session_id.to_owned(), probe))
 }
 
-/// Ask the agent to switch model; false if it refused or did not answer.
+/// Ask the agent to switch model, through the config option `option` when
+/// it has one, else `session/set_model`; false if it refused or did not answer.
 pub(super) async fn set_model(
     peer: &mut Peer,
     session_id: &str,
+    option: Option<&str>,
     model: &str,
     wait: Duration,
 ) -> bool {
-    let params = json!({ "sessionId": session_id, "modelId": model });
-    call(peer, "session/set_model", params, wait).await.is_ok()
+    let (method, params) = match option {
+        Some(id) => (
+            "session/set_config_option",
+            json!({ "sessionId": session_id, "configId": id, "value": model }),
+        ),
+        None => (
+            "session/set_model",
+            json!({ "sessionId": session_id, "modelId": model }),
+        ),
+    };
+    call(peer, method, params, wait).await.is_ok()
 }

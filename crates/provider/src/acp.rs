@@ -78,6 +78,8 @@ pub(crate) struct Live {
     session_id: String,
     models: Vec<String>,
     model: Option<String>,
+    /// Config option id that picks the model, if the agent uses one.
+    model_option: Option<String>,
     /// The first prompt (instructions, earlier talk) has been sent.
     primed: bool,
     /// When it last finished something; for the idle reaper.
@@ -133,6 +135,7 @@ impl Acp {
             session_id: started.session_id,
             models: started.probe.models.clone(),
             model: started.probe.current_model.clone(),
+            model_option: started.probe.model_option.clone(),
             primed: false,
             last: tokio::time::Instant::now(),
         };
@@ -224,6 +227,7 @@ impl Acp {
                     session_id: started.session_id,
                     models: started.probe.models,
                     model: started.probe.current_model,
+                    model_option: started.probe.model_option,
                     primed: false,
                     last: tokio::time::Instant::now(),
                 };
@@ -244,6 +248,7 @@ impl Acp {
             live.session_id = started.session_id;
             live.models = started.probe.models;
             live.model = started.probe.current_model;
+            live.model_option = started.probe.model_option;
             live.primed = false;
         }
         self.choose_model(&mut live, &req.model, tx).await;
@@ -269,7 +274,14 @@ impl Acp {
             return;
         }
         let ok = live.models.iter().any(|m| m == model)
-            && handshake::set_model(&mut live.peer, &live.session_id, model, self.wait).await;
+            && handshake::set_model(
+                &mut live.peer,
+                &live.session_id,
+                live.model_option.as_deref(),
+                model,
+                self.wait,
+            )
+            .await;
         if ok {
             live.model = Some(model.to_owned());
         } else {
