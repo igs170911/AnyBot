@@ -96,6 +96,7 @@ async fn anthropic_usage_is_reported() {
     );
 }
 
+// FR-prov-8
 #[tokio::test]
 async fn anthropic_old_models_get_a_thinking_budget() {
     for (level, budget) in [(Thinking::Balanced, 4096u32), (Thinking::Deep, 16384u32)] {
@@ -113,6 +114,7 @@ async fn anthropic_old_models_get_a_thinking_budget() {
     assert!(body.get("thinking").is_none() && body.get("output_config").is_none());
 }
 
+// FR-prov-8
 /// Opus 4.7+, Sonnet 5.5 and the like answer 400 to `budget_tokens`.
 #[tokio::test]
 async fn anthropic_new_models_get_adaptive_thinking_and_effort() {

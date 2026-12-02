@@ -39,6 +39,7 @@ describe("keys", () => {
     isComposing: false,
     ...o,
   });
+  // FR-chat-1
   it("enter_rules", () => {
     expect(keyAction(k({}), false)).toBe("send");
     expect(keyAction(k({ shiftKey: true }), false)).toBe("none");
@@ -83,6 +84,7 @@ describe("lastUserText", () => {
 });
 
 describe("message states", () => {
+  // FR-chat-10
   it("pending_bubble_states", () => {
     const m = {
       clientId: "c",

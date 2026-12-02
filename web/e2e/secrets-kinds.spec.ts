@@ -19,6 +19,7 @@ async function openAdd(page: Page, kind: string) {
   return dlg;
 }
 
+// FR-sec-7
 test("add_a_login_a_card_and_a_contact", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -107,6 +108,7 @@ test("add_a_login_a_card_and_a_contact", async ({ page, context }) => {
   await expect(edit).toHaveCount(0);
 });
 
+// FR-sec-19
 test("values_are_dots_and_need_the_login_password", async ({
   page,
   context,
@@ -133,6 +135,7 @@ test("values_are_dots_and_need_the_login_password", async ({
   await expect(dlg).toHaveCount(0);
 });
 
+// FR-sec-21
 test("csv_import_lists_each_line_then_adds", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -162,6 +165,7 @@ test("csv_import_lists_each_line_then_adds", async ({ page, context }) => {
   ).toContainText("dan");
 });
 
+// FR-sec-10
 test("vault_list_shows_a_bot_only_the_safe_fields", async ({
   page,
   context,

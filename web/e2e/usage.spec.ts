@@ -11,6 +11,7 @@ const FAKE = path.resolve(
   "../../target/debug/fake_acp_agent",
 );
 
+// FR-prov-24
 test("usage_section_shows_allowance_and_this_week", async ({ browser }) => {
   // its own server: the services it adds must not leak to other specs
   rmSync(DIR, { recursive: true, force: true });

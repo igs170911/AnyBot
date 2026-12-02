@@ -22,6 +22,7 @@ async fn bot(c: &mut Client) -> i64 {
     r.json["id"].as_i64().unwrap()
 }
 
+// NFR-chat-7
 #[tokio::test]
 async fn chat_needs_login() {
     let mut c = Client::fresh("chat_login");
@@ -194,6 +195,7 @@ async fn draft_roundtrip_and_clear() {
     assert_eq!(gone.status, StatusCode::NOT_FOUND);
 }
 
+// FR-thr-2
 #[tokio::test]
 async fn last_thread_falls_back_when_deleted() {
     let mut c = login("chat_last").await;

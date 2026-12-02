@@ -60,6 +60,7 @@ describe("previewKind", () => {
 });
 
 describe("FilePreview dialog", () => {
+  // FR-out-5, FR-out-7
   it("shows_name_size_sha_and_a_download_link", () => {
     render(
       <FilePreview

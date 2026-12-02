@@ -10,6 +10,7 @@ const base = {
 } as Provider;
 
 describe("sendsTo", () => {
+  // NFR-prov-8
   it("names_the_host_and_where_it_is", () => {
     expect(sendsTo(base)).toBe("對話會送到 api.example.com（雲端）");
     expect(

@@ -267,6 +267,7 @@ describe("Rail", () => {
     expect(props.close).toHaveBeenCalled();
   });
 
+  // FR-bot-27
   it("the + menu: new section creates one; bot and group open the new dialog", async () => {
     const { api, props } = setup();
     fireEvent.click(screen.getByRole("button", { name: t("shell.add") }));

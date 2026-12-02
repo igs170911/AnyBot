@@ -110,6 +110,7 @@ fn collapsed_results_become_a_note_with_their_number() {
     assert!(matches!(&parts(&m[3])[0], Part::ToolResult { content, .. } if content == "短"));
 }
 
+// FR-loop-12
 #[test]
 fn a_summary_replaces_what_it_covers_and_keeps_the_users_words() {
     let mut e = history();
@@ -133,6 +134,7 @@ fn a_summary_replaces_what_it_covers_and_keeps_the_users_words() {
     assert_eq!(m[2].text_joined(), "看完了");
 }
 
+// FR-loop-18
 #[test]
 fn calls_without_results_are_told_whether_they_may_have_run() {
     let e = vec![

@@ -30,6 +30,7 @@ impl KeySource for Memory {
 
 pub(super) const CANARY: &str = "sk-canary-0123456789";
 
+// FR-sec-1
 #[tokio::test]
 async fn secret_roundtrip() {
     let dir = temp_dir("secret-roundtrip");
@@ -124,6 +125,7 @@ async fn provider_key_set_replace_clear() {
     assert_eq!(left, 0);
 }
 
+// FR-sec-1
 #[cfg(unix)]
 #[tokio::test]
 async fn master_key_file_is_0600() {
@@ -145,6 +147,7 @@ async fn master_key_file_is_0600() {
     );
 }
 
+// FR-sec-2
 #[tokio::test]
 async fn undecryptable_master_key_stops() {
     let dir = temp_dir("master-bad");
@@ -185,6 +188,7 @@ async fn undecryptable_master_key_stops() {
     ));
 }
 
+// NFR-sec-4
 #[test]
 fn the_key_file_is_written_whole_or_not_at_all() {
     let dir = temp_dir("master-atomic");

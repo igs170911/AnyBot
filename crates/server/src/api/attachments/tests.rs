@@ -18,6 +18,7 @@ async fn raw(c: &mut Client, path: &str, body: Vec<u8>) -> crate::test_support::
     c.send_bytes(Method::POST, path, body).await
 }
 
+// NFR-chat-7
 #[tokio::test]
 async fn upload_needs_login() {
     let mut c = Client::fresh("attach_login");
@@ -29,6 +30,7 @@ async fn upload_needs_login() {
     );
 }
 
+// NFR-chat-7
 #[tokio::test]
 async fn upload_gets_random_id_and_download_is_safe() {
     let mut c = login("attach_roundtrip").await;
@@ -62,6 +64,7 @@ async fn upload_gets_random_id_and_download_is_safe() {
     );
 }
 
+// FR-out-10
 #[tokio::test]
 async fn picture_is_known_by_content_not_name() {
     let mut c = login("attach_image").await;
@@ -78,6 +81,7 @@ async fn picture_is_known_by_content_not_name() {
     assert_eq!(fake.json["image"], false);
 }
 
+// FR-chat-7
 #[tokio::test]
 async fn upload_over_50mb_rejected() {
     let mut c = login("attach_big").await;
@@ -146,6 +150,7 @@ fn stored(c: &Client) -> Vec<String> {
         .unwrap_or_default()
 }
 
+// NFR-out-4
 #[tokio::test]
 async fn an_upload_cut_off_midway_leaves_no_file_and_no_row() {
     let c = login("attach_cut").await;

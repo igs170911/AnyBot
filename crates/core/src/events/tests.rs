@@ -2,6 +2,7 @@ use std::collections::HashSet;
 
 use super::*;
 
+// NFR-act-7
 #[test]
 fn every_kind_is_listed_once_with_a_version() {
     let mut seen = HashSet::new();

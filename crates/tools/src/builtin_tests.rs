@@ -58,6 +58,7 @@ fn utc_text_pads_fields_and_floors_negative_times() {
     assert_eq!(utc_text(86_400), "1970-01-02 00:00:00");
 }
 
+// FR-thr-15
 #[test]
 fn the_builtin_set_is_now_wait_and_work_notes_with_object_schemas() {
     let tools = builtin_tools();

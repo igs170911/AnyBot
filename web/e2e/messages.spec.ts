@@ -21,6 +21,7 @@ const reply = (page: Page) => page.locator(".reply .text");
 const more = (page: Page, row: string) =>
   page.locator(`${row} .msg-more`).first();
 
+// FR-chat-25, FR-chat-29
 test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
   const svc = await fakeService({
     rich: "**粗** 文字\n\n| 名 | 數 |\n|---|---|\n| 甲 | 1 |\n| 乙 | 2 |",
@@ -137,6 +138,7 @@ test("menu_copy_works_on_a_page_without_clipboard_api", async ({
   }
 });
 
+// FR-chat-19
 test("regenerate_keeps_old_version_and_switches", async ({ page, context }) => {
   const svc = await fakeService({ sequence: ["第一個答案", "第二個答案"] });
   try {
@@ -172,6 +174,7 @@ test("regenerate_keeps_old_version_and_switches", async ({ page, context }) => {
   }
 });
 
+// FR-chat-20
 test("failed_answer_has_retry", async ({ page, context }) => {
   const svc = await fakeService({ failFirst: 1 });
   try {
@@ -227,6 +230,7 @@ test("long_press_opens_the_menu_on_a_phone", async ({ page, context }) => {
 
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-messages-data");
 
+// FR-chat-20
 test("unanswered_message_has_resend", async ({ browser }) => {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });

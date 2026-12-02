@@ -357,6 +357,7 @@ async fn the_agent_asking_for_things_while_starting_is_refused() {
     assert_eq!(ours["error"]["code"], -32601, "{ours}");
 }
 
+// FR-prov-16
 #[tokio::test]
 async fn meta_and_the_mcp_server_travel_with_session_new() {
     let d = dir("meta");

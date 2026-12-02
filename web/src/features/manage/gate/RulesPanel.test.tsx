@@ -35,6 +35,7 @@ const RULE: GateRule = {
 const rules = (...r: GateRule[]) => ({ rules: r });
 
 describe("RulesPanel", () => {
+  // FR-gate-20
   it("lists_rules_with_their_target_and_hit_count_and_the_empty_note", async () => {
     const api = fakeApi({ "GET /gate/rules": rules(RULE) });
     const { unmount } = render(<RulesPanel bot={1} />);
@@ -265,6 +266,7 @@ describe("TryBox", () => {
       "POST /gate/try": tried({
         why: "allow_all",
         rule: null,
+  // NFR-gate-5
         outcome: "allow",
       }),
     });

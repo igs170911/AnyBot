@@ -275,6 +275,7 @@ describe("ChatView rich answers", () => {
     expect(document.body.textContent).toContain(t("chat.msg.stopped"));
   });
 
+  // FR-chat-32
   it("an_answer_that_arrived_while_away_is_marked_unread", async () => {
     const api = fakeApi({
       "GET /threads/:id/messages": mkPage({
@@ -302,6 +303,7 @@ describe("ChatView rich answers", () => {
     );
   });
 
+  // FR-act-13
   it("a_search_jump_scrolls_to_and_marks_the_message", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const scroll = vi.fn();

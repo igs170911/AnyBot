@@ -5,6 +5,7 @@ import { Markdown } from "./Markdown";
 afterEach(cleanup);
 
 describe("rich replies", () => {
+  // FR-chat-34
   it("draws a callout for each kind and keeps the body", () => {
     const { container } = render(
       <Markdown text={"> [!TIP]\n> 先做**原型**\n\n> [!WARNING]\n> 小心"} />,
@@ -25,6 +26,7 @@ describe("rich replies", () => {
     expect(container.querySelector(".markdown-alert")).toBeNull();
     expect(container.textContent).toContain("[!NOTE]");
   });
+  // FR-chat-30, NFR-chat-12
   it("never runs raw html, in a callout either", () => {
     const { container } = render(
       <Markdown
@@ -42,6 +44,7 @@ describe("rich replies", () => {
     const { container } = render(<Markdown text="![示意圖](/api/x.png)" />);
     expect(container.querySelector(".md-cap")?.textContent).toBe("示意圖");
   });
+  // FR-chat-34
   it("sorts a table by a column and back, without touching the text", () => {
     const text = "|名|數|\n|-|-|\n|甲|10|\n|乙|9|\n|丙|100|";
     const { container } = render(<Markdown text={text} />);

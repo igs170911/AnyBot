@@ -5,6 +5,7 @@ import { Markdown } from "./Markdown";
 afterEach(cleanup);
 
 describe("images", () => {
+  // FR-chat-26
   it("shows_same_origin_images_and_holds_back_external_ones", () => {
     const { container } = render(
       <Markdown
@@ -24,6 +25,7 @@ describe("images", () => {
     ).not.toBeNull();
   });
 
+  // FR-chat-26
   it("lightbox_opens_switches_and_closes_with_keys", () => {
     const { container } = render(
       <Markdown text={"![一](/api/a.png)\n\n![二](/api/b.png)"} />,

@@ -51,6 +51,7 @@ async function ask(page: Page, text: string) {
   await box.press("Enter");
 }
 
+// FR-chat-26
 test("rich_reply_renders_and_external_image_waits_for_click", async ({
   page,
   context,

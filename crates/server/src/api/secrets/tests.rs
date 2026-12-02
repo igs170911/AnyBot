@@ -66,6 +66,7 @@ async fn needs_login() {
     assert_eq!(c.get("/api/secrets").await.status, StatusCode::UNAUTHORIZED);
 }
 
+// FR-set-21
 #[tokio::test]
 async fn recovery_first_time_then_password() {
     let (mut c, _s) = login("secrets-recovery").await;
@@ -230,6 +231,7 @@ async fn login_card_contact_are_added_and_never_listed_with_values() {
     assert!(!r.text.contains("4242424242424242"));
 }
 
+// FR-sec-19
 #[tokio::test]
 async fn revealing_needs_the_login_password_again() {
     let (mut c, _s) = login("secrets-reveal").await;
@@ -268,6 +270,7 @@ async fn revealing_needs_the_login_password_again() {
     assert_eq!(r.json["value"], VALUE);
 }
 
+// FR-sec-21
 #[tokio::test]
 async fn csv_import_lists_then_adds_logins() {
     let (mut c, _s) = login("secrets-import").await;

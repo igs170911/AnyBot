@@ -5,6 +5,7 @@ use std::process::Command;
 
 use anybot_store::Db;
 
+// NFR-chat-4, NFR-sec-4, FR-act-2, NFR-sys-9
 #[tokio::test]
 async fn acked_event_survives_kill() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))

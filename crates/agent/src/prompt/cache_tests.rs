@@ -21,6 +21,7 @@ fn user(seq: u64, at_ms: i64, text: &str) -> Event {
     }
 }
 
+// FR-loop-1
 #[test]
 fn the_date_is_said_with_the_first_message_and_again_on_a_new_day() {
     let t0 = 1_796_256_000_000; // 2026-12-03 00:00 UTC

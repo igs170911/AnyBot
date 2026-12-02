@@ -53,6 +53,7 @@ async function scene(context: BrowserContext, page: Page, tag: string) {
   return { svc, main, b };
 }
 
+// FR-bot-15
 test("drawer_changes_model_without_leaving_chat", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize(DESKTOP);
@@ -123,6 +124,7 @@ test("drawer_is_a_full_screen_sheet_on_a_phone", async ({ page, context }) => {
   }
 });
 
+// FR-bot-5
 test("new_dialog_makes_a_bot_and_opens_its_chat", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize(DESKTOP);

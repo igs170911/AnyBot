@@ -62,6 +62,7 @@ async function botPage(context: BrowserContext, page: Page) {
   await page.keyboard.press("Escape");
 }
 
+// FR-prov-14, FR-prov-18
 test("p149_screens_models_and_agents", async ({ browser }) => {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });

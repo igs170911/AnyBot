@@ -19,6 +19,7 @@ test.afterAll(async () => {
   await server.stop();
 });
 
+// FR-set-19
 test("https_card_off_on_and_trust_steps", async ({ browser }) => {
   const ctx = await browser.newContext({
     baseURL: server.url,

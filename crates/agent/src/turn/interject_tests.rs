@@ -12,6 +12,7 @@ use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
 use anybot_provider::{Part, Request, Role};
 use anybot_store::Event;
 
+// FR-loop-6
 #[tokio::test]
 async fn an_interjection_during_the_last_answer_keeps_the_turn_going() {
     let rule = |r: &Request| {

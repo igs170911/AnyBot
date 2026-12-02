@@ -66,6 +66,7 @@ const say = async (page: Page, text: string) => {
   await page.getByLabel("訊息").press("Enter");
 };
 
+// FR-set-16
 test("a_reply_chimes_in_front_and_in_a_hidden_tab_and_the_switch_mutes_it", async ({
   page,
   context,

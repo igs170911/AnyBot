@@ -83,6 +83,7 @@ fn only_the_missing_steps_run_on_an_upgrade() {
     assert_eq!(user_version(&conn).unwrap(), 2);
 }
 
+// NFR-sys-12
 #[test]
 fn a_step_that_leaves_a_dangling_reference_is_rolled_back() {
     let (dir, db) = paths("migrate-dangling");
@@ -126,6 +127,7 @@ fn a_step_may_rebuild_a_parent_table_and_foreign_keys_come_back_on() {
     assert_eq!(user_version(&conn).unwrap(), 1);
 }
 
+// NFR-sys-12
 #[test]
 fn a_backup_that_cannot_be_made_stops_the_upgrade_before_any_change() {
     let (dir, db) = paths("migrate-nobackup");

@@ -42,6 +42,7 @@ fn talkative(n: usize, text_chars: usize, summary_delay: Duration) -> impl Fn(&R
     }
 }
 
+// FR-loop-11
 #[tokio::test]
 async fn old_tool_results_are_collapsed_first_without_asking_the_model() {
     let rule = |r: &Request| {
@@ -78,6 +79,7 @@ async fn old_tool_results_are_collapsed_first_without_asking_the_model() {
     );
 }
 
+// FR-loop-11
 #[tokio::test]
 async fn the_summary_is_written_in_the_background_and_put_in_between_two_steps() {
     let rule = talkative(8, 600, Duration::from_millis(500));
@@ -114,6 +116,7 @@ async fn the_summary_is_written_in_the_background_and_put_in_between_two_steps()
     );
 }
 
+// FR-loop-11
 #[tokio::test]
 async fn at_the_hard_limit_the_loop_waits_for_the_summary() {
     let rule = talkative(9, 600, Duration::from_millis(400));
@@ -168,6 +171,7 @@ fn until_summary(n: usize) -> impl Fn(&Request) -> Reply {
     }
 }
 
+// FR-prov-22
 #[tokio::test]
 async fn too_long_from_the_provider_collapses_then_summarises_then_asks_again() {
     let l = lp("ctx-toolong", vec![big(500)], None, until_summary(9)).await;
@@ -214,6 +218,7 @@ async fn when_nothing_helps_the_turn_stops_with_a_reason() {
     assert!(end["message"].as_str().unwrap().contains("too_long_final"));
 }
 
+// FR-loop-13
 #[tokio::test]
 async fn manual_summary_and_the_length_bar() {
     let rule = |r: &Request| {

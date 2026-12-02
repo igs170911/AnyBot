@@ -11,6 +11,7 @@ const toTop = (page: Page) =>
     el.scrollTop = 0;
   });
 
+// FR-chat-22
 test("history_loads_50_messages_and_more_when_scrolled_to_the_top", async ({
   browser,
 }) => {
@@ -82,6 +83,7 @@ test("history_loads_50_messages_and_more_when_scrolled_to_the_top", async ({
   }
 });
 
+// FR-thr-8
 test("search_names_and_scope", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -127,6 +129,7 @@ test("search_names_and_scope", async ({ page, context }) => {
   }
 });
 
+// FR-thr-10
 test("title_is_made_by_the_bot_model_without_a_summary_model", async ({
   page,
   context,

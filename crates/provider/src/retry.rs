@@ -63,6 +63,7 @@ fn unit_noise() -> f64 {
 mod tests {
     use super::*;
 
+    // FR-prov-20
     #[test]
     fn backoff_doubles_and_honours_retry_after() {
         let b = Backoff {

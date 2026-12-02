@@ -241,6 +241,7 @@ async fn open_lists_the_bots_in_allow_all_mode() {
     assert_eq!(c.get("/api/gate/open").await.json["bots"], json!([]));
 }
 
+// FR-chat-9
 #[tokio::test]
 async fn an_attachment_is_checked_when_it_is_uploaded_and_the_refusal_is_logged() {
     let mut c = login("gate_upload").await;

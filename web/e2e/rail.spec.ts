@@ -138,6 +138,7 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
   }
 });
 
+// FR-bot-27
 test("move_collapse_delete_and_other_tab", async ({ browser }) => {
   const { server, ctx } = await start(browser);
   const { svc, ids } = await seed(ctx);

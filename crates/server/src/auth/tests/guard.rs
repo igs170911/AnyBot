@@ -5,6 +5,7 @@ use serde_json::json;
 
 use crate::test_support::Client;
 
+// NFR-sys-13
 #[tokio::test]
 async fn api_requires_login() {
     let mut c = Client::fresh("guard-login");
@@ -29,6 +30,7 @@ async fn api_requires_login() {
     );
 }
 
+// NFR-sys-13
 #[tokio::test]
 async fn foreign_origin_is_refused() {
     let mut c = Client::fresh("guard-origin");

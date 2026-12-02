@@ -27,6 +27,7 @@ async fn three(db: &Db) -> (i64, i64, i64) {
     )
 }
 
+// FR-bot-28
 #[tokio::test]
 async fn a_group_without_members_starts_with_the_first_three_bots() {
     let db = Db::open(&temp_dir("members-default")).unwrap();

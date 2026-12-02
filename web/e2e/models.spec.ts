@@ -32,6 +32,7 @@ async function fakeService() {
   };
 }
 
+// FR-prov-11, NFR-prov-6
 test("try_streams_answer", async ({ page, context }) => {
   const fake = await fakeService();
   try {
@@ -126,6 +127,7 @@ async function fakeAnthropic() {
   };
 }
 
+// FR-prov-11
 test("anthropic_try_streams_answer", async ({ page, context }) => {
   const fake = await fakeAnthropic();
   try {

@@ -70,6 +70,7 @@ fn defaults() -> Vec<GateRule> {
     ]
 }
 
+// FR-gate-5
 #[test]
 fn block_beats_ask_beats_allow_whatever_the_order() {
     let a = rule(1, "allow", "file", "read", "/x/**");
@@ -103,6 +104,7 @@ fn rules_that_are_off_or_for_another_machine_do_not_match() {
     assert_eq!(outcome(&[other], "read_file", on_m2), Outcome::Block);
 }
 
+// FR-gate-7, FR-gate-9, NFR-gate-2
 #[test]
 fn a_known_set_of_ways_around_the_rules_is_blocked_or_asked() {
     let rules = defaults();
@@ -205,6 +207,7 @@ fn browser_screen_mcp_and_attachment_rules() {
     assert_eq!(judge(&[pem], &a, "host", &base()).outcome, Outcome::Block);
 }
 
+// NFR-gate-3
 #[test]
 fn five_hundred_rules_are_judged_fast() {
     let mut rules: Vec<GateRule> = (0..500)

@@ -69,6 +69,7 @@ fn upgrade_backs_up_first() {
     assert_eq!(n, 1);
 }
 
+// NFR-sys-12
 #[test]
 fn failed_upgrade_restores_backup() {
     let dir = temp_dir("failed");

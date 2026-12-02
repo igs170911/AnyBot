@@ -6,6 +6,7 @@ import { PHRASE_MS, PHRASES, StatusText } from "./StatusText";
 afterEach(() => vi.useRealTimers());
 
 describe("StatusText", () => {
+  // FR-chat-33
   it("rotates the thinking phrases every 3 seconds and shimmers", () => {
     vi.useFakeTimers();
     const { container } = render(<StatusText mood="think" />);
@@ -26,6 +27,7 @@ describe("StatusText", () => {
       t(PHRASES.type[0]),
     );
   });
+  // FR-chat-33
   it("is bold and still when not working", () => {
     const { container } = render(<StatusText mood="done" />);
     expect(container.querySelector(".shimmer")).toBeNull();

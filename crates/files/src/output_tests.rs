@@ -30,6 +30,7 @@ async fn cut(r: &Rig, text: &str) -> String {
     for_model(&r.db, text)
 }
 
+// FR-files-10
 #[test]
 fn the_newest_part_is_cut_at_a_character() {
     assert_eq!(newest("hello", 10), "hello");
@@ -50,6 +51,7 @@ async fn output_within_the_limit_is_given_whole_and_nothing_is_kept() {
     assert!(!blobs(&r.db).exists());
 }
 
+// FR-files-9
 #[tokio::test]
 async fn long_output_keeps_head_and_tail_and_names_where_the_whole_is() {
     let r = rig("out-long").await;

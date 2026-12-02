@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { login, openDiagnostics, startServer } from "./helpers";
 
+// FR-act-19
 test("two_tabs_see_same_event", async ({ context }) => {
   await login(context);
   const a = await context.newPage();

@@ -139,6 +139,7 @@ fn error_kind(events: &[Event]) -> Option<ErrorKind> {
     }
 }
 
+// FR-prov-20
 #[tokio::test]
 async fn http_429_is_retried_then_temporary() {
     let fake = Fake::start(vec![Reply::status(
@@ -163,6 +164,7 @@ async fn temporary_error_recovers_on_retry() {
     assert_eq!(fake.hits(), 2);
 }
 
+// FR-prov-19
 #[tokio::test]
 async fn quota_code_is_not_retried() {
     let fake = Fake::start(vec![Reply::status(
@@ -175,6 +177,7 @@ async fn quota_code_is_not_retried() {
     assert_eq!(fake.hits(), 1);
 }
 
+// FR-prov-19
 #[tokio::test]
 async fn connection_refused_is_unreachable() {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -189,6 +192,7 @@ async fn connection_refused_is_unreachable() {
     );
 }
 
+// FR-prov-20, NFR-prov-5
 #[tokio::test]
 async fn idle_timeout_is_error() {
     let mut reply = Reply::ok("text/event-stream", &STREAM.as_bytes()[..after_blocks(3)]);
@@ -212,6 +216,7 @@ async fn list_models_parses() {
     assert!(fake.requests.lock().unwrap()[0].starts_with("GET /models"));
 }
 
+// FR-prov-8
 #[tokio::test]
 async fn a_model_that_refuses_the_thinking_level_is_asked_again_without_it() {
     let refusal = r#"{"error":{"message":"Unrecognized request argument: reasoning_effort","param":"reasoning_effort"}}"#;

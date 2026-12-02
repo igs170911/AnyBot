@@ -33,6 +33,7 @@ async fn wait_idle(s: &Setup) {
     unreachable!("still running");
 }
 
+// FR-loop-7, NFR-loop-4
 #[tokio::test]
 async fn queued_message_runs_next_turn() {
     let s = setup("queue-next", 1).await;
@@ -62,6 +63,7 @@ async fn queued_message_runs_next_turn() {
     assert_eq!(calls[1].1.messages.len(), 4);
 }
 
+// FR-loop-6
 #[tokio::test]
 async fn immediate_interject_restarts() {
     let s = setup("queue-now", 1).await;
@@ -131,6 +133,7 @@ async fn promoted_queue_item_goes_first() {
     assert_eq!(user_texts(&page.items), ["第一句", "排隊乙", "排隊甲"]);
 }
 
+// FR-chat-11
 #[tokio::test]
 async fn duplicate_client_id_once() {
     let s = setup("queue-dup", 1).await;
@@ -269,6 +272,7 @@ async fn queued_now_flag() {
     s.agent.stop_and_return(s.thread).await.unwrap();
 }
 
+// FR-chat-15
 #[tokio::test]
 async fn stop_returns_queued_text() {
     let s = setup("queue-stop", 1).await;

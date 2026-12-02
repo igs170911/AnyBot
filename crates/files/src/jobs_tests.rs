@@ -63,6 +63,7 @@ fn the_buffer_keeps_what_is_pushed_in_order() {
     assert_eq!(b.snapshot(), "one two");
 }
 
+// FR-files-10
 #[test]
 fn a_huge_output_keeps_only_its_newest_part_cut_at_a_character() {
     let b = OutBuf::default();
@@ -163,6 +164,7 @@ fn running_in_the_background_counts_only_unfinished_jobs() {
     assert_eq!(jobs.running_in_background(9), 0);
 }
 
+// FR-files-13
 #[test]
 fn a_finished_job_is_forgotten_after_the_keep_time() {
     let jobs = Jobs::default();
@@ -180,6 +182,7 @@ fn a_finished_job_is_forgotten_after_the_keep_time() {
     assert!(jobs.list(5).is_empty());
 }
 
+// FR-files-13
 #[test]
 fn moving_a_finished_job_to_the_background_starts_its_keep_time() {
     let jobs = Jobs::default();
@@ -207,6 +210,7 @@ async fn waiting_for_the_end_says_whether_it_came_in_time() {
     assert_eq!(a.exit_code(), Some(2));
 }
 
+// FR-files-4
 #[tokio::test]
 async fn killing_a_job_ends_its_process_group() {
     let (j, _tx, child) = sleeper(1, 5);

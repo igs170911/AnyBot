@@ -17,6 +17,7 @@ async function fresh(browser: Browser, name: string) {
   return { server, ctx };
 }
 
+// FR-set-29
 test("three_steps_then_chat", async ({ browser }) => {
   const svc = await fakeService();
   const { server, ctx } = await fresh(browser, "setup");
@@ -72,6 +73,7 @@ test("three_steps_then_chat", async ({ browser }) => {
   }
 });
 
+// FR-set-29
 test("step_three_survives_reload_and_back_keeps_service", async ({
   browser,
 }) => {

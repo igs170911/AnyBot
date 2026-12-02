@@ -38,6 +38,7 @@ async fn gone(pids: &[i32]) -> bool {
     false
 }
 
+// FR-files-3, FR-files-8
 #[tokio::test]
 async fn shell_runs_in_the_work_folder_with_stdin_closed() {
     let r = rig("sh-basic").await;
@@ -63,6 +64,7 @@ async fn shell_runs_in_the_work_folder_with_stdin_closed() {
     assert!(r.call("shell", json!({})).await.is_error);
 }
 
+// FR-files-5, NFR-files-6
 #[tokio::test]
 async fn key_like_variables_are_taken_out_of_the_environment() {
     let r = rig("sh-env").await;
@@ -78,6 +80,7 @@ async fn key_like_variables_are_taken_out_of_the_environment() {
     assert_eq!(o.text.trim(), "gone");
 }
 
+// FR-files-11
 #[tokio::test]
 async fn a_slow_command_moves_to_the_background_and_can_be_followed() {
     let r = rig("sh-bg").await;
@@ -106,6 +109,7 @@ async fn a_slow_command_moves_to_the_background_and_can_be_followed() {
     );
 }
 
+// FR-files-12, FR-bot-10
 #[tokio::test]
 async fn at_most_eight_background_commands_per_bot() {
     let r = rig("sh-limit").await;
@@ -133,6 +137,7 @@ async fn at_most_eight_background_commands_per_bot() {
     assert_eq!(r.files.stop_all_background(r.bot), 8);
 }
 
+// FR-files-4, NFR-files-4
 #[tokio::test]
 async fn stop_ends_the_command_and_everything_it_started() {
     let r = rig("sh-stop").await;
@@ -157,6 +162,7 @@ async fn stop_ends_the_command_and_everything_it_started() {
     assert!(t.elapsed() < Duration::from_secs(2));
 }
 
+// NFR-files-4
 #[tokio::test]
 async fn dropping_the_call_ends_the_process_group_too() {
     let r = rig("sh-drop").await;
@@ -191,6 +197,7 @@ async fn stopping_a_background_command_kills_its_group() {
     );
 }
 
+// FR-files-15
 #[tokio::test]
 async fn the_virtual_terminal_takes_typing_and_keys() {
     let r = rig("pty").await;
@@ -236,6 +243,7 @@ async fn the_virtual_terminal_takes_typing_and_keys() {
     );
 }
 
+// FR-files-16
 #[tokio::test]
 async fn ctrl_c_and_stop_end_a_terminal() {
     let r = rig("pty-keys").await;
@@ -327,6 +335,7 @@ async fn the_sandbox_wraps_commands_and_is_named_when_it_denies() {
     assert!(!o.text.contains(&words::sandbox_denied("")[..6]));
 }
 
+// FR-files-7
 #[tokio::test]
 async fn progress_lines_reach_the_thread_while_the_command_runs() {
     let r = rig("sh-live").await;
@@ -343,6 +352,7 @@ async fn progress_lines_reach_the_thread_while_the_command_runs() {
     assert!(!live.is_empty() && live[0].contains("one"), "{live:?}");
 }
 
+// NFR-files-5
 #[tokio::test]
 async fn background_commands_end_with_anybot() {
     let r = rig("sh-exit").await;
@@ -379,6 +389,7 @@ async fn perf_spawning_true_costs_little() {
     assert!(each < Duration::from_millis(20), "{each:?}");
 }
 
+// NFR-files-3
 #[tokio::test]
 #[ignore = "perf: run with --ignored"]
 async fn perf_search_a_hundred_thousand_files() {

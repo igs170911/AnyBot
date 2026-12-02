@@ -135,6 +135,7 @@ describe("TaskList", () => {
     expect(link).toContain("bot=2");
   });
 
+  // FR-act-11
   it("scrolling to the end loads the next page with its cursor", async () => {
     const api = fakeApi({
       "GET /tasks": (_b: unknown, _p: unknown, url: URL) =>
@@ -167,6 +168,7 @@ describe("TaskList", () => {
     expect(await screen.findByText("do thing 1")).toBeTruthy();
   });
 
+  // FR-act-19
   it("a task event reloads the list after a moment", async () => {
     let n = 1;
     const api = fakeApi({
@@ -192,6 +194,7 @@ describe("TaskList", () => {
     expect(api.called("GET /tasks")).toHaveLength(2);
   });
 
+  // FR-act-13
   it("a row opens to show what the task did, and can open the chat at that task", async () => {
     const api = fakeApi({
       "GET /tasks": { tasks: [task(5, { failed: 1, cost: null })], next: null },

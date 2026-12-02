@@ -117,6 +117,7 @@ pub fn detect(head: &[u8], name: &str) -> (&'static str, String) {
 mod tests {
     use super::detect;
 
+    // FR-out-10
     #[test]
     fn bytes_win_over_the_name() {
         let png = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0];

@@ -160,6 +160,7 @@ async fn deleting_a_bot_removes_it_from_every_group() {
     assert_eq!(db.group_members(g.id).await.unwrap(), vec![a.id, c.id]);
 }
 
+// FR-bot-14
 #[tokio::test]
 async fn text_and_model_limits_hold_at_the_store() {
     let db = Db::open(&temp_dir("bot-limits")).unwrap();

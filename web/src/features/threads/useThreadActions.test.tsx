@@ -56,6 +56,7 @@ describe("useThreadActions", () => {
     expect(api.called("PUT /threads/:id")[0].body).toEqual({ archived: false });
   });
 
+  // FR-thr-14
   it("remove asks first, then deletes on confirm and leaves the open thread", async () => {
     const api = fakeApi({ "DELETE /threads/:id": { ok: true } });
     const { result } = renderHook(() =>

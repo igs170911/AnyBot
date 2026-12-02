@@ -9,6 +9,7 @@ const mode = (bot: number, value: string) => ({
   url: `/api/settings/bot.permission_mode?bot=${bot}`,
 });
 
+// FR-gate-3
 test("allow-all shows a red bar on every page; one click goes back to rules", async ({
   page,
   context,
@@ -37,6 +38,7 @@ test("allow-all shows a red bar on every page; one click goes back to rules", as
   expect(((await now.json()) as { value: string }).value).toBe("rules");
 });
 
+// FR-gate-3
 test("the red bar fits a phone", async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(context);
@@ -52,6 +54,7 @@ test("the red bar fits a phone", async ({ page, context }) => {
   await context.request.put(m.url, { data: { value: "rules" } });
 });
 
+// FR-chat-9
 test("a private key file is refused when it is attached", async ({
   page,
   context,
@@ -73,6 +76,7 @@ test("a private key file is refused when it is attached", async ({
   await page.screenshot({ path: `${SCREENS}/gate-attachment-blocked.png` });
 });
 
+// FR-set-6
 test("a setting changed in one tab shows in another without a reload", async ({
   page,
   context,
@@ -106,6 +110,7 @@ test("a setting changed in one tab shows in another without a reload", async ({
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 });
 
+// FR-bot-10
 test("stop this Bot ends its running turn; delete says how many conversations", async ({
   page,
   context,

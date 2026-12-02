@@ -106,6 +106,7 @@ async fn edit_file_replaces_exactly_one_piece() {
     );
 }
 
+// FR-files-19
 #[tokio::test]
 async fn edit_file_creates_overwrites_and_keeps_the_old_content_once_per_turn() {
     let r = rig("edit-new").await;
@@ -152,6 +153,7 @@ async fn edit_file_creates_overwrites_and_keeps_the_old_content_once_per_turn() 
     assert_eq!(std::fs::read_to_string(backup).unwrap(), "before\n");
 }
 
+// FR-files-18
 #[tokio::test]
 async fn list_dir_puts_folders_first_and_hides_private_files() {
     let r = rig("list").await;
@@ -189,6 +191,7 @@ fn hiding(r: &mut Rig) {
     r.files = r.files.clone().with_hide(Arc::new(HideSsh));
 }
 
+// FR-files-18
 #[tokio::test]
 async fn search_finds_lines_and_leaves_out_what_is_hidden() {
     let mut r = rig("search").await;
@@ -287,6 +290,7 @@ async fn paths_are_made_real() {
     assert_eq!(p, std::path::PathBuf::from("/etc/hosts"));
 }
 
+// FR-files-1
 #[tokio::test]
 async fn the_default_work_folder_is_named_after_the_bot() {
     let r = rig("default-dir").await;
@@ -301,6 +305,7 @@ async fn the_default_work_folder_is_named_after_the_bot() {
     );
 }
 
+// FR-files-9
 #[tokio::test]
 async fn long_output_keeps_head_and_tail_and_the_whole_is_readable() {
     let r = rig("long").await;
@@ -328,6 +333,7 @@ async fn long_output_keeps_head_and_tail_and_the_whole_is_readable() {
     assert!(!more.text.starts_with(&back.text[..50]));
 }
 
+// NFR-gate-1, NFR-files-6, NFR-sys-15
 #[tokio::test]
 async fn no_tool_acts_without_a_permit_that_checks() {
     let r = rig("no-permit").await;

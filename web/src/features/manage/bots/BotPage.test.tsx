@@ -59,6 +59,7 @@ describe("BotPage header", () => {
     );
   });
 
+  // FR-bot-13
   it("the_menu_pins_copies_and_exports", async () => {
     const api = setup({
       "POST /bots/:id/copy": () => ({
@@ -98,6 +99,7 @@ describe("BotPage header", () => {
     click.mockRestore();
   });
 
+  // FR-bot-13
   it("delete_asks_with_the_thread_count_then_deletes_and_goes_back", async () => {
     const api = setup({ "DELETE /bots/:id": { ok: true } });
     render(<BotsPage sub="1" />);
@@ -141,6 +143,7 @@ describe("BotPage body", () => {
     );
   });
 
+  // FR-bot-17
   it("tool_toggles_and_permission_mode_put_bot_settings", async () => {
     const api = setup({
       "PUT /settings/:key": (b: unknown) => ({
@@ -168,6 +171,7 @@ describe("BotPage body", () => {
     expect(await screen.findByText(t("gate.rules.modeAllowAll"))).toBeTruthy();
   });
 
+  // FR-bot-13
   it("advanced_card_edits_numbers_choices_and_restores_to_the_default", async () => {
     const api = setup({
       "PUT /settings/:key": (b: unknown) => ({
@@ -254,6 +258,7 @@ describe("BotPage body", () => {
     expect(api.called("GET /settings").length).toBeGreaterThan(settingsBefore);
   });
 
+  // FR-set-7
   it("the_default_page_shows_shared_settings_without_a_bot", async () => {
     const api = setup();
     render(<BotsPage sub="default" />);

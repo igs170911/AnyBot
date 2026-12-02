@@ -68,6 +68,7 @@ async fn a_command_that_ends_well_returns_its_output_and_leaves_no_job() {
     assert!(r.files.jobs.list(r.bot).is_empty());
 }
 
+// FR-files-8
 #[tokio::test]
 async fn a_failing_command_is_an_error_that_leads_with_the_exit_code() {
     let r = rig("shell-fail").await;
@@ -92,6 +93,7 @@ async fn a_command_ending_in_an_ampersand_is_refused_and_not_run() {
     assert!(!r.path("ran.txt").exists());
 }
 
+// FR-files-11
 #[tokio::test]
 async fn a_command_that_takes_too_long_moves_to_the_background_with_a_number() {
     let r = rig("shell-bg").await;
@@ -111,6 +113,7 @@ async fn a_command_that_takes_too_long_moves_to_the_background_with_a_number() {
     r.files.jobs.stop_all(r.bot);
 }
 
+// FR-files-12
 #[tokio::test]
 async fn when_the_background_is_full_a_slow_command_is_stopped_instead() {
     let r = rig("shell-full").await;
@@ -204,6 +207,7 @@ async fn without_a_vault_placeholders_stay_as_written() {
     assert_eq!(o.text, "{{secret:x}}\n");
 }
 
+// FR-files-6
 #[tokio::test]
 async fn the_sandbox_wraps_the_command_and_a_denial_names_its_rule() {
     let r = rig_with("shell-wrap", Some(Arc::new(Prefix))).await;
@@ -229,6 +233,7 @@ async fn a_program_that_cannot_start_is_reported_and_leaves_no_job() {
     assert!(r.files.jobs.list(r.bot).is_empty());
 }
 
+// FR-files-8
 #[tokio::test]
 async fn ended_text_says_when_there_was_no_output() {
     let r = rig("shell-ended-empty").await;

@@ -67,6 +67,7 @@ async fn the_command_runs_in_its_work_folder_with_a_terminal_type() {
     assert_eq!(s.pty.screen_text(), "/tmp\nxterm-256color");
 }
 
+// FR-files-5
 #[tokio::test]
 async fn added_variables_are_set_and_stripped_ones_are_gone() {
     let mut s = start(
@@ -86,6 +87,7 @@ async fn the_command_leads_its_own_process_group() {
     ends(&mut s).await;
 }
 
+// FR-files-15
 #[tokio::test]
 async fn typed_bytes_reach_the_program_as_if_typed() {
     let mut s = start(&["/bin/sh", "-c", "read x; echo got-$x"], &[], &[]).unwrap();

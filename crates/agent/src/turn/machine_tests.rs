@@ -70,6 +70,7 @@ async fn turn_started_names_the_model_that_begins() {
     assert!(body["provider_id"].is_i64());
 }
 
+// NFR-loop-6
 #[tokio::test]
 async fn each_step_logs_its_prompt_with_the_step_number_model_tools_and_an_estimate() {
     let rule = |r: &Request| match results_in(r) {
@@ -130,6 +131,7 @@ async fn the_results_of_a_step_go_to_the_model_as_one_message_in_call_order() {
     assert_eq!(ids, ["a", "b", "c"]);
 }
 
+// FR-loop-7
 #[tokio::test]
 async fn an_answer_without_tool_calls_ends_the_turn_as_done_after_one_step() {
     let s = setup("machine-done", 1).await;
@@ -138,6 +140,7 @@ async fn an_answer_without_tool_calls_ends_the_turn_as_done_after_one_step() {
     assert_eq!(s.fake.calls().len(), 1);
 }
 
+// FR-prov-22
 #[tokio::test]
 async fn a_model_that_fails_ends_the_turn_with_its_kind_and_message() {
     let s = setup("machine-failed", 1).await;
@@ -169,6 +172,7 @@ async fn a_conversation_that_cannot_fit_ends_with_the_too_long_message() {
     );
 }
 
+// FR-loop-8
 #[tokio::test]
 async fn reaching_the_step_limit_pauses_before_the_next_step_and_stopping_ends_the_turn() {
     let rule = |r: &Request| Reply::calls(&[("c", "look", json!({"n": results_in(r)}))]);

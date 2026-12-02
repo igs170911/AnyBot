@@ -79,6 +79,7 @@ test("write a file, list the folder and read it back", async ({
   await svc.stop();
 });
 
+// FR-files-19
 test("an edit shows what changed as a diff", async ({ page, context }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const dir = workFolder("diff");
@@ -151,6 +152,7 @@ test("a command's output shows in the steps", async ({ page, context }) => {
   await svc.stop();
 });
 
+// FR-files-7
 test("output shows while the command runs, and stop ends its processes", async ({
   page,
   context,

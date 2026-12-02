@@ -54,6 +54,7 @@ mod tests {
         c
     }
 
+    // FR-bot-10
     #[tokio::test]
     async fn stopping_an_idle_bot_stops_nothing_and_a_missing_bot_is_404() {
         let mut c = login("bot_stop_idle").await;

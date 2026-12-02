@@ -74,6 +74,7 @@ fn same_but_name_and_mode(a: &Value, b: &Value) -> bool {
     strip(a) == strip(b)
 }
 
+// FR-bot-8, NFR-bot-4
 #[tokio::test]
 async fn export_then_import_gives_identical_settings() {
     let db = Db::open(&temp_dir("pack-round")).unwrap();
@@ -98,6 +99,7 @@ async fn export_then_import_gives_identical_settings() {
     assert!(!file.contains("provider_id"));
 }
 
+// FR-bot-7
 #[tokio::test]
 async fn copy_keeps_everything_but_has_no_conversation() {
     let db = Db::open(&temp_dir("pack-copy")).unwrap();
@@ -120,6 +122,7 @@ async fn copy_keeps_everything_but_has_no_conversation() {
     );
 }
 
+// FR-bot-9
 #[tokio::test]
 async fn import_refuses_bad_files_and_unknown_machines_become_local() {
     let db = Db::open(&temp_dir("pack-bad")).unwrap();
@@ -149,6 +152,7 @@ async fn import_refuses_bad_files_and_unknown_machines_become_local() {
     assert_eq!(db.list_bots(false).await.unwrap().len(), 2);
 }
 
+// FR-bot-21, NFR-bot-2
 /// NFR-bot-2, import side: a file with any setting out of range is refused whole.
 #[tokio::test]
 async fn import_refuses_every_out_of_range_setting() {

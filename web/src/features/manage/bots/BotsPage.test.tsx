@@ -24,6 +24,7 @@ const TEMPLATES = {
 };
 
 describe("BotsPage grid", () => {
+  // FR-set-7
   it("lists_each_bot_as_a_link_plus_the_default_tile", async () => {
     fakeApi({
       "GET /bots": (_b: unknown, _p: unknown, url: URL) => ({

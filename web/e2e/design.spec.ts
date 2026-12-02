@@ -3,6 +3,7 @@ import { login, SCREENS } from "./helpers";
 
 const advanced = (page: Page) => page.getByRole("button", { name: /進階/ });
 
+// FR-set-11
 test("design_sheet_and_font_slices", async ({ page, context }) => {
   await login(context);
   const fonts: string[] = [];
@@ -37,6 +38,7 @@ test("design_sheet_and_font_slices", async ({ page, context }) => {
   expect(sw).toContain('startsWith("/fonts/")');
 });
 
+// FR-set-5
 test("settings_save_shows_saved_and_error_toast_with_retry", async ({
   page,
   context,

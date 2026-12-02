@@ -92,6 +92,7 @@ pub(super) fn outcome(line: &str) -> Outcome {
     judged(Mode::Rules, line).outcome
 }
 
+// FR-gate-8
 #[test]
 fn every_segment_must_be_allowed_and_any_blocked_one_blocks() {
     assert_eq!(outcome("ls && cat notes | grep x; pwd"), Outcome::Allow);
@@ -101,6 +102,7 @@ fn every_segment_must_be_allowed_and_any_blocked_one_blocks() {
     assert_eq!(outcome("echo $(rm -rf /)"), Outcome::Block);
 }
 
+// FR-gate-11
 #[test]
 fn bash_c_is_judged_by_what_it_runs() {
     assert_eq!(outcome("bash -c 'ls -la && pwd'"), Outcome::Allow);
@@ -213,6 +215,7 @@ fn the_read_only_list_runs_unasked_but_its_risky_flags_ask() {
         assert_eq!(outcome(line), Outcome::Allow, "{line}");
     }
     for line in [
+// FR-gate-7
         "rg --pre ./run foo",
         "ps e",
         "ps auxe",
@@ -272,6 +275,7 @@ fn output_sent_to_a_file_is_a_write_and_dev_null_is_not() {
     assert_eq!(outcome("ls &>> ~/.ssh/x"), Outcome::Block);
     assert_eq!(outcome("ls >| ~/.ssh/x"), Outcome::Block);
     assert_eq!(outcome("> ~/.ssh/known_hosts"), Outcome::Block);
+// FR-gate-8
     assert_eq!(outcome("bash -c 'ls' > ~/.ssh/x"), Outcome::Block);
     assert_eq!(outcome("echo x > /etc/motd"), Outcome::Ask);
     // inside the work folder a write is allowed; /dev/null is no file
@@ -295,6 +299,7 @@ fn variables_that_change_what_runs_ask() {
         "PATH=/tmp:$PATH ls",
         "BASH_ENV=/tmp/x bash -c ls",
         "export LD_PRELOAD=/tmp/x.so; ls",
+// FR-gate-8
         "bash -c 'LD_PRELOAD=x ls'",
     ] {
         let j = judged(Mode::Rules, line);

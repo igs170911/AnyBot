@@ -57,6 +57,7 @@ mod tests {
         Db::open(&dir).unwrap()
     }
 
+    // FR-act-3
     #[tokio::test]
     async fn large_messages_go_to_blobs_once_and_come_back() {
         let db = temp_db("prompt-blobs");

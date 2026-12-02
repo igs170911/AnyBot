@@ -25,6 +25,7 @@ async function openSteps(page: Page) {
   await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
 }
 
+// FR-chat-13, FR-chat-17, FR-gate-12, FR-gate-13
 test("a call nobody covers asks; Enter does nothing; allow once runs it", async ({
   page,
   context,
@@ -58,6 +59,7 @@ test("a call nobody covers asks; Enter does nothing; allow once runs it", async 
   await svc.stop();
 });
 
+// FR-chat-17, FR-gate-16
 test("refusing tells the model; the same call is not asked again", async ({
   page,
   context,
@@ -148,6 +150,7 @@ test("the card on a phone", async ({ page, context }) => {
   await svc.stop();
 });
 
+// FR-gate-21, FR-files-2, FR-bot-17
 test("the rules page: list, add, switch off, delete, and 試試看", async ({
   page,
   context,
@@ -195,6 +198,7 @@ test("the rules page: list, add, switch off, delete, and 試試看", async ({
   await svc.stop();
 });
 
+// FR-gate-1, FR-bot-17
 test("the mode is changed on the Bot page; the drawer only shows it", async ({
   page,
   context,

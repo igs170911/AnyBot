@@ -247,6 +247,7 @@ impl KeySource for Standard {
 mod tests {
     use super::*;
 
+    // FR-sec-1
     #[test]
     fn hex_roundtrip_and_garbage() {
         let key = [0xAB; KEY_LEN];

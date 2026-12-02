@@ -22,6 +22,7 @@ fn write(dir: &Path, name: &str, data: &[u8]) -> std::path::PathBuf {
     p
 }
 
+// NFR-out-5
 #[tokio::test]
 async fn the_same_content_is_kept_once() {
     let dir = temp_dir("files-dedupe");
@@ -45,6 +46,7 @@ async fn the_same_content_is_kept_once() {
     assert_eq!((usage.bytes, usage.files), (11, 2));
 }
 
+// FR-out-9
 #[tokio::test]
 async fn listing_filters_searches_and_pages() {
     let dir = temp_dir("files-list");
@@ -111,6 +113,7 @@ async fn listing_filters_searches_and_pages() {
     assert_eq!(bot2.len(), 3);
 }
 
+// FR-out-8
 #[tokio::test]
 async fn views_make_the_second_tick_once_per_device() {
     let dir = temp_dir("files-views");
@@ -178,6 +181,7 @@ async fn attachments_become_inbox_files_and_orphans_are_cleaned() {
     assert_eq!(db.clean_orphan_attachments().await.unwrap(), 0);
 }
 
+// FR-out-13
 #[tokio::test]
 async fn orphans_go_after_a_day_and_sent_attachments_stay() {
     let dir = temp_dir("files-orphans");
@@ -227,6 +231,7 @@ async fn orphans_go_after_a_day_and_sent_attachments_stay() {
     );
 }
 
+// NFR-out-4
 #[tokio::test]
 async fn a_copy_that_fails_midway_leaves_no_half_file() {
     let dir = temp_dir("files-cut");
@@ -244,6 +249,7 @@ async fn a_copy_that_fails_midway_leaves_no_half_file() {
     assert_eq!(db.files_usage().await.unwrap().files, 0);
 }
 
+// NFR-out-4
 #[tokio::test]
 async fn stale_temp_files_are_cleaned_and_fresh_ones_kept() {
     let dir = temp_dir("files-stale");

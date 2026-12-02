@@ -61,6 +61,7 @@ async fn login_card_contact_roundtrip_and_safe_listing() {
     }
 }
 
+// FR-sec-6
 #[tokio::test]
 async fn editing_keeps_other_fields_and_locks_the_card_number() {
     let db = Db::open(&temp_dir("secret-kinds-edit")).unwrap();

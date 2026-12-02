@@ -80,6 +80,7 @@ impl Tree {
     }
 }
 
+// FR-gate-10, NFR-gate-2, FR-files-20
 #[tokio::test]
 async fn links_dots_and_relative_paths_cannot_reach_ssh() {
     let t = tree("bypass-ssh").await;
@@ -117,6 +118,7 @@ async fn links_dots_and_relative_paths_cannot_reach_ssh() {
     assert!(!t.blocked("read_file", json!({ "path": "a/ok.txt" })).await);
 }
 
+// FR-gate-1, NFR-bot-3
 #[tokio::test]
 async fn anybot_s_own_folder_is_blocked_in_every_mode() {
     let t = tree("bypass-own").await;
@@ -181,6 +183,7 @@ async fn anybot_s_own_folder_is_blocked_in_every_mode() {
     ));
 }
 
+// NFR-gate-4
 #[test]
 fn rules_that_cannot_be_read_mean_ask_never_allow() {
     let (home, work, own) = (Path::new("/h"), Path::new("/h/w"), Path::new("/h/own"));

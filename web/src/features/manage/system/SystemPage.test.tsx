@@ -60,6 +60,7 @@ afterEach(() => {
 });
 
 describe("SystemPage cards", () => {
+  // FR-set-9
   it("choosing_a_theme_saves_it_and_paints_the_page", async () => {
     const api = fakeApi(base());
     render(<SystemPage />);
@@ -89,6 +90,7 @@ describe("SystemPage cards", () => {
     expect(document.documentElement.dataset.theme).toBe("light");
   });
 
+  // FR-set-13
   it("choosing_english_switches_the_language_and_saves_it", async () => {
     const api = fakeApi(base());
     render(<SystemPage />);
@@ -132,6 +134,7 @@ describe("SystemPage cards", () => {
     ).toBeTruthy();
   });
 
+  // FR-out-14
   it("files_card_shows_usage_and_saves_a_valid_limit_on_blur", async () => {
     const api = fakeApi(base());
     render(<SystemPage />);

@@ -104,6 +104,7 @@ fn debug_print(base: &str) -> String {
     format!("{svc:?}")
 }
 
+// NFR-prov-3
 #[tokio::test]
 async fn key_never_leaks() {
     let mut c = login("key_never_leaks").await;
@@ -192,6 +193,7 @@ async fn key_never_leaks() {
     assert!(keys.contains(&Some(CANARY.to_owned())));
 }
 
+// NFR-prov-3
 #[tokio::test]
 async fn key_is_sent_only_to_its_url() {
     let mut c = login("key_only_to_url").await;
@@ -242,6 +244,7 @@ async fn key_is_sent_only_to_its_url() {
     assert_eq!(r.json["has_key"], false);
 }
 
+// FR-prov-1, NFR-prov-3
 #[tokio::test]
 async fn api_never_returns_plaintext() {
     let mut c = login("api_no_plaintext").await;

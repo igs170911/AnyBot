@@ -183,6 +183,7 @@ function dropEvent(el: Element, type: string, id: string | null) {
 }
 
 describe("BotGroups drag and drop", () => {
+  // FR-bot-27
   it("dropping a bot row on a section moves the bot into it", async () => {
     const { api, changed } = setup();
     const zone = screen.getByRole("region", { name: "Fun" });

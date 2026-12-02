@@ -54,6 +54,7 @@ impl Gate for Rules {
     }
 }
 
+// FR-loop-19
 #[tokio::test]
 async fn an_mcp_tool_call_runs_through_the_gate_and_is_a_step() {
     let ok = |name| Probe::new(name, |_| ToolOutput::ok("result"));
@@ -224,6 +225,7 @@ async fn stop_while_a_call_waits_ends_the_turn() {
     ));
 }
 
+// FR-loop-19
 #[tokio::test]
 async fn the_step_limit_applies_to_the_agents_steps() {
     let look = Probe::ok("look");

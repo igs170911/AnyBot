@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { plainLines, plainText } from "./plainText";
 
 describe("plainText", () => {
+  // FR-chat-29
   it("strips_markdown_marks", () => {
     expect(plainText("## 標題\n\n- **粗** 和 *斜* 與 `code`\n> 引用")).toBe(
       "標題 粗 和 斜 與 code 引用",

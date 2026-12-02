@@ -176,6 +176,7 @@ test("enable_in_dialog_saves_subscription_and_test_button_sends", async ({
   }
 });
 
+// FR-set-15
 test("plain_http_asks_for_https", async ({ page, context }) => {
   await login(context);
   await page.addInitScript(() => {
@@ -203,6 +204,7 @@ test("blocked_permission_shows_how_to_unblock", async ({ page, context }) => {
   );
 });
 
+// FR-set-15
 test("hidden_tab_counts_replies_in_the_title_and_the_server_pushes", async ({
   page,
   context,

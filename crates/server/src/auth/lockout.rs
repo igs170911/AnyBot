@@ -93,6 +93,7 @@ impl Lockouts {
 mod tests {
     use super::*;
 
+    // NFR-set-6
     #[test]
     fn lock_doubles_after_five() {
         let t0 = Instant::now();

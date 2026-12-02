@@ -26,6 +26,7 @@ fn ids_are_unique() {
     assert_ne!(logs.next_id(), logs.next_id());
 }
 
+// NFR-sys-25
 #[test]
 fn files_rotate_at_the_cap_and_the_oldest_go() {
     let logs = Logs::new(dir("rotate"));

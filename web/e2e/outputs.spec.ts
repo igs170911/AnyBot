@@ -92,6 +92,7 @@ async function price(context: BrowserContext) {
   expect(r.ok()).toBeTruthy();
 }
 
+// FR-act-9, FR-act-13, FR-out-5, FR-out-12
 test("a turn that reads, edits, runs and sends shows on the task, usage and files pages", async ({
   browser,
 }) => {
@@ -256,6 +257,7 @@ test("a turn that reads, edits, runs and sends shows on the task, usage and file
   }
 });
 
+// FR-out-4
 test("a file attached to a message is also copied into the work folder's inbox", async ({
   browser,
 }) => {

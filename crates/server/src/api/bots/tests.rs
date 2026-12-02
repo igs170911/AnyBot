@@ -128,6 +128,7 @@ async fn deleted_bot_can_be_restored() {
     );
 }
 
+// FR-prov-7, FR-bot-15
 #[tokio::test]
 async fn at_most_three_fallbacks() {
     let mut c = login("bot_models").await;
@@ -321,6 +322,7 @@ async fn group_members_cannot_be_groups_or_deleted_bots() {
     assert_eq!(r.status, StatusCode::NOT_FOUND);
 }
 
+// FR-prov-4
 #[tokio::test]
 async fn a_typed_model_is_taken_when_the_service_gives_no_list() {
     let mut c = login("bot_typed_model").await;
@@ -385,6 +387,7 @@ async fn layered_faces_are_validated_and_kept() {
     }
 }
 
+// FR-bot-7, FR-bot-8, FR-bot-9, FR-bot-6
 #[tokio::test]
 async fn a_bot_can_be_copied_exported_and_imported() {
     let mut c = login("bot_pack").await;
@@ -439,6 +442,7 @@ async fn a_bot_can_be_copied_exported_and_imported() {
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 }
 
+// FR-bot-14
 #[tokio::test]
 async fn bot_text_out_of_range_is_refused_on_create_and_edit() {
     let mut c = login("bot_text_limits").await;

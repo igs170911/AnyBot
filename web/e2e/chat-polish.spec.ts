@@ -154,6 +154,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${SCREENS}/p238-${name}.png` });
 };
 
+// FR-chat-31, FR-chat-32, FR-chat-33
 test("chat_polish_states", async ({ browser }) => {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });

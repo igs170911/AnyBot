@@ -32,6 +32,7 @@ async function start(browser: Browser, count: number) {
   return { server, ctx, ids };
 }
 
+// FR-bot-2
 test("bot_filter_shows_only_above_eight_and_finds_name_or_description", async ({
   browser,
 }) => {
@@ -66,6 +67,7 @@ test("bot_filter_shows_only_above_eight_and_finds_name_or_description", async ({
   }
 });
 
+// FR-bot-4
 test("each_device_returns_to_its_last_bot", async ({ browser }) => {
   const { server, ctx, ids } = await start(browser, 3);
   try {
@@ -96,6 +98,7 @@ test("each_device_returns_to_its_last_bot", async ({ browser }) => {
   }
 });
 
+// FR-bot-2
 test("phone_list_finds_by_description", async ({ browser }) => {
   const { server, ctx } = await start(browser, 3);
   try {

@@ -46,6 +46,7 @@ mod real {
         false
     }
 
+    // NFR-files-5
     #[test]
     #[cfg(target_os = "linux")]
     fn when_the_parent_is_killed_the_whole_command_group_ends() {
@@ -113,6 +114,7 @@ mod real {
         f[19].to_owned()
     }
 
+    // NFR-files-5
     #[tokio::test]
     #[cfg(target_os = "linux")]
     async fn groups_left_by_a_crash_are_ended_at_the_next_start() {

@@ -29,6 +29,7 @@ pub(super) fn expand_pattern(pattern: &str, home: &Path, work: &Path) -> String 
 mod tests {
     use super::*;
 
+    // FR-gate-10, FR-files-20
     #[test]
     fn the_gate_resolves_like_the_tools() {
         let (home, work) = (Path::new("/h/u"), Path::new("/h/u/AnyBot/B"));
@@ -36,6 +37,7 @@ mod tests {
         assert_eq!(real_path("a/../../../.ssh/k", home, work), "/h/u/.ssh/k");
     }
 
+    // FR-files-2
     #[test]
     fn patterns_get_home_and_work_folder() {
         let (home, work) = (Path::new("/h/u"), Path::new("/h/u/AnyBot/B"));

@@ -164,6 +164,7 @@ async fn answer_arrives_in_three_pieces_then_done() {
     assert_eq!(probe.agent, "Fake Agent 1.0");
 }
 
+// FR-prov-16
 #[tokio::test]
 async fn second_turn_reuses_the_program_and_session() {
     let pool = AcpPool::default();
@@ -240,6 +241,7 @@ async fn acting_without_asking_stops_the_turn_with_a_notice() {
     assert!(until(Duration::from_secs(1), || !alive(&pid)).await);
 }
 
+// FR-prov-17
 #[tokio::test]
 async fn stop_ends_a_program_that_ignores_cancel_within_two_seconds() {
     let pool = AcpPool::default();
@@ -325,6 +327,7 @@ async fn an_agent_that_cannot_take_a_session_back_gets_the_talk_again() {
     assert!(prompt.ends_with("接著說"));
 }
 
+// FR-prov-17
 #[tokio::test]
 async fn idle_program_is_ended_after_the_idle_time() {
     let pool = AcpPool::new(Duration::from_millis(400));
@@ -336,6 +339,7 @@ async fn idle_program_is_ended_after_the_idle_time() {
     assert!(until(Duration::from_secs(2), || !alive(&pid)).await);
 }
 
+// FR-prov-17
 #[tokio::test]
 async fn a_silent_turn_times_out() {
     let pool = AcpPool::new(Duration::from_millis(300));
@@ -406,6 +410,7 @@ const KEYS: [&str; 7] = [
     "OPENROUTER_API_KEY",
 ];
 
+// FR-prov-5, FR-prov-16
 /// Runs the real check inside a copy of this test program that was started
 /// with the key variables set; the plain run only starts that copy.
 #[tokio::test]

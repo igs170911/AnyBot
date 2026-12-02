@@ -176,6 +176,7 @@ async fn a_manual_summary_records_where_it_stops_and_what_the_user_said() {
     assert!(code(&err).contains("nothing_to_summarize"), "{err}");
 }
 
+// FR-loop-13, FR-loop-20
 #[tokio::test]
 async fn the_length_bar_follows_the_settings() {
     let l = talked("ctl-bar", 2, plain).await;
@@ -270,6 +271,7 @@ async fn a_group_chat_uses_its_first_members_settings() {
     assert_eq!(agent.context_info(thread).await.unwrap().window, 4000);
 }
 
+// FR-loop-3
 #[tokio::test]
 async fn a_step_prompt_is_put_back_together_per_turn() {
     let l = lp("ctl-prompt", vec![], None, plain).await;

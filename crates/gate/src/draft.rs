@@ -92,6 +92,7 @@ mod tests {
         drafts(e.actions.iter())
     }
 
+    // FR-gate-14
     #[test]
     fn a_command_draft_is_the_program_and_its_first_word() {
         let d = from("shell", None, json!({"command": "git commit -m 'x y'"}));

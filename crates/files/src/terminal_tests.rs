@@ -115,6 +115,7 @@ async fn a_terminal_takes_typing_and_shows_the_result_on_its_screen() {
     r.files.jobs.stop_all(r.bot);
 }
 
+// FR-files-16
 #[tokio::test]
 async fn a_key_press_reaches_the_terminal() {
     let r = rig("term-key").await;
@@ -206,6 +207,7 @@ async fn the_screen_action_only_looks() {
     r.files.jobs.stop_all(r.bot);
 }
 
+// FR-files-16
 #[tokio::test]
 async fn settling_returns_early_once_the_screen_is_quiet_and_at_once_when_the_command_ended() {
     let r = rig("term-settle").await;

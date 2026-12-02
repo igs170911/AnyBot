@@ -40,6 +40,7 @@ async fn two_waits_of_one_step_take_as_long_as_one() {
     );
 }
 
+// FR-loop-4
 #[tokio::test]
 async fn calls_on_the_same_path_run_one_after_the_other() {
     let e = Probe::slow("edit", Duration::from_millis(80));
@@ -67,6 +68,7 @@ async fn calls_on_the_same_path_run_one_after_the_other() {
     assert!(at("tool.started", "c") < at("tool.finished", "a"));
 }
 
+// FR-loop-4
 #[tokio::test]
 async fn after_a_refusal_the_later_calls_are_cancelled_with_a_result_each() {
     let (ok, bad) = (Probe::ok("ok"), Probe::ok("bad"));

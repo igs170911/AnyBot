@@ -101,6 +101,7 @@ describe("UsagePage", () => {
     );
   });
 
+  // FR-act-19
   it("a finished turn refreshes the numbers", async () => {
     const api = fakeApi({ "GET /usage": { days: [], tools: [] } });
     render(<UsagePage bots={BOTS} />);

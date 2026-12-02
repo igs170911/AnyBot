@@ -61,6 +61,7 @@ fn edit(category: &str, action: &str, target: &str) -> (String, String, String, 
     (category.into(), action.into(), target.into(), "*".into())
 }
 
+// FR-gate-13
 #[test]
 fn every_button_has_a_code_that_parses_back() {
     for (c, code) in [
@@ -82,6 +83,7 @@ fn only_the_allow_buttons_allow() {
     assert!(!Choice::DenyOnce.allows() && !Choice::DenyAlways.allows());
 }
 
+// FR-gate-12
 #[test]
 fn the_card_shows_the_command_path_url_or_app_before_anything_else() {
     assert_eq!(
@@ -103,6 +105,7 @@ fn a_call_without_those_shows_the_tool_name_and_arguments() {
     assert_eq!(shown("odd", &json!({"command": 5})), r#"odd {"command":5}"#);
 }
 
+// FR-gate-12, FR-gate-15, NFR-gate-5
 #[tokio::test]
 async fn the_card_says_what_is_asked_why_and_when_it_runs_out() {
     let (g, s) = gate("ask-card").await;
@@ -129,6 +132,7 @@ async fn the_card_says_what_is_asked_why_and_when_it_runs_out() {
     w.await.unwrap();
 }
 
+// FR-gate-15
 #[tokio::test]
 async fn the_wait_comes_from_the_system_setting_in_minutes() {
     let (g, s) = gate("ask-setting").await;
@@ -225,6 +229,7 @@ async fn an_answer_for_a_card_that_is_not_open_is_false() {
     );
 }
 
+// FR-gate-22
 #[tokio::test]
 async fn an_answer_names_the_thread_turn_and_call() {
     let (g, s) = gate("ask-key").await;

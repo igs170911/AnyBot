@@ -16,6 +16,7 @@ fn an_unknown_model_is_not_resting() {
     assert!(!c.is_cooling_at(1, "m", Instant::now()));
 }
 
+// FR-prov-21
 #[test]
 fn a_model_rests_until_the_span_is_over() {
     let c = Cooldown::new(SPAN);

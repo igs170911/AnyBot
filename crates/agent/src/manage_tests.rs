@@ -248,6 +248,7 @@ async fn deleting_stops_a_running_turn_and_the_thread_is_gone() {
     assert!(!rows.iter().any(|r| r.thread.id == s.thread));
 }
 
+// FR-thr-12
 #[tokio::test]
 async fn a_fork_continues_from_the_chosen_message_and_remembers_where_it_came_from() {
     let s = setup("mg-fork", 1).await;

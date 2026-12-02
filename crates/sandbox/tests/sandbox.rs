@@ -82,6 +82,7 @@ mod real {
         )
     }
 
+    // FR-gate-18, FR-files-6, FR-gate-17
     #[test]
     fn a_denied_secret_cannot_be_read_but_the_rest_can() {
         let h = home("read");

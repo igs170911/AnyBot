@@ -169,6 +169,7 @@ async fn a_secret_says_which_service_https_and_push_hold_it() {
     );
 }
 
+// FR-sec-22
 #[tokio::test]
 async fn last_use_names_the_bot_and_purpose() {
     let db = Db::open(&temp_dir("sread-lastuse")).unwrap();

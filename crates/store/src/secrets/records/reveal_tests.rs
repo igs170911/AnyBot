@@ -105,6 +105,7 @@ async fn a_bot_that_is_not_listed_is_refused_and_nothing_is_recorded() {
     );
 }
 
+// FR-sec-4
 #[tokio::test]
 async fn only_command_keys_may_be_opened_for_a_bot() {
     let db = Db::open(&temp_dir("reveal-kind")).unwrap();

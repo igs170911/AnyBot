@@ -38,6 +38,7 @@ impl PermitCheck for OnlyToken {
     }
 }
 
+// NFR-gate-1
 #[tokio::test]
 async fn a_guarded_tool_runs_only_with_a_permit_that_checks() {
     let s = setup("tools-guarded", 1).await;

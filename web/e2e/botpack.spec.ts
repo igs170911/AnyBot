@@ -6,6 +6,7 @@ import { login, SCREENS, startServer } from "./helpers";
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-botpack-data");
 const OUT = path.resolve(import.meta.dirname, "../../target/e2e-botpack-files");
 
+// FR-bot-7, FR-bot-8, FR-bot-9
 test("copy_export_import_a_bot_from_the_rail", async ({ browser }) => {
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });

@@ -18,6 +18,7 @@ async fn wait_title(s: &Setup, thread: i64) -> String {
     s.agent.thread(thread).await.unwrap().title().to_owned()
 }
 
+// FR-thr-10
 #[tokio::test]
 async fn auto_title_after_first_turn() {
     let s = setup("title-auto", 1).await;
@@ -70,6 +71,7 @@ async fn title_falls_back_to_first_words() {
     assert_eq!(title, long.chars().take(24).collect::<String>());
 }
 
+// FR-thr-10
 #[tokio::test]
 async fn no_summary_model_and_model_fails_uses_first_words() {
     let s = setup("title-nosummary-fail", 1).await;
@@ -81,6 +83,7 @@ async fn no_summary_model_and_model_fails_uses_first_words() {
     assert_eq!(s.fake.title_calls().len(), 1);
 }
 
+// FR-thr-11
 #[tokio::test]
 async fn custom_title_wins_and_clearing_falls_back() {
     let s = setup("title-custom", 1).await;
@@ -98,6 +101,7 @@ async fn custom_title_wins_and_clearing_falls_back() {
     assert_eq!(t.title(), "標題");
 }
 
+// FR-thr-12
 #[tokio::test]
 async fn fork_copies_history_until_seq() {
     let s = setup("fork", 1).await;

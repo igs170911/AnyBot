@@ -37,6 +37,7 @@ describe("ChatFace", () => {
     expect(container.querySelector("svg")).toBeTruthy();
   });
 
+  // FR-bot-28
   it("a_group_stacks_the_first_member_in_front_and_two_behind", () => {
     const group = bot(9, { kind: "group", members: [1, 2, 3, 4] });
     const { container } = render(

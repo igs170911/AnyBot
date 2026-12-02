@@ -96,6 +96,7 @@ describe("ChangeHistory", () => {
     void rerender;
   });
 
+  // FR-bot-23
   it("restoring_a_field_sends_its_key_then_tells_the_page_and_reads_again", async () => {
     const api = fakeApi({ "POST /history/:seq/revert": { ok: true } });
     const load = vi

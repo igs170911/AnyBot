@@ -48,6 +48,7 @@ fn titles_are_trimmed_and_an_empty_one_clears() {
     );
 }
 
+// FR-thr-11
 #[test]
 fn titles_too_long_or_with_several_lines_are_refused() {
     let too_long = "字".repeat(MAX_TITLE_CHARS + 1);
@@ -206,6 +207,7 @@ async fn archiving_and_restoring_toggle_the_mark_and_are_logged() {
     );
 }
 
+// FR-act-1, FR-act-5
 #[tokio::test]
 async fn deleting_marks_the_thread_but_keeps_its_events_and_wakes_listeners() {
     let db = Db::open(&temp_dir("manage-delete")).unwrap();

@@ -29,6 +29,7 @@ async fn rig(name: &str) -> (Client, i64, std::path::PathBuf) {
     (c, id, work.canonicalize().unwrap())
 }
 
+// FR-out-12
 #[tokio::test]
 async fn lists_and_opens_files_inside_the_folder_only() {
     let (mut c, bot, _) = rig("workdir-list").await;

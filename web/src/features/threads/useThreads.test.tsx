@@ -41,6 +41,7 @@ describe("useThreads", () => {
     expect(api.calls).toHaveLength(0);
   });
 
+  // FR-thr-7
   it("more() appends the next page without duplicates, using the cursor", async () => {
     const api = fakeApi({
       "GET /bots/:id/threads": (_b: unknown, _p: unknown, url: URL) =>

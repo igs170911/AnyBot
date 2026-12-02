@@ -48,6 +48,7 @@ const always = () =>
   screen.queryByRole("button", { name: t("gate.card.allowAlways") });
 
 describe("ApprovalCard", () => {
+  // FR-chat-17
   it("offers allow-always when saving a rule would help", () => {
     render(<ApprovalCard card={card()} turnId={1} botName="Bot" />);
     expect(always()).not.toBeNull();

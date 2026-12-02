@@ -93,6 +93,7 @@ async fn run(acp: &Acp, text: &str, listening: bool) -> Seen {
     }
 }
 
+// FR-prov-15, NFR-prov-4
 #[tokio::test]
 async fn level_a_files_and_terminal_become_tool_calls() {
     let acp = client("a", "aclient");
@@ -106,6 +107,7 @@ async fn level_a_files_and_terminal_become_tool_calls() {
     );
 }
 
+// NFR-prov-4
 #[tokio::test]
 async fn level_b_every_kind_of_action_reaches_the_loop() {
     // MCP tool call
@@ -122,6 +124,7 @@ async fn level_b_every_kind_of_action_reaches_the_loop() {
     assert!(hidden.reached.is_empty() && hidden.said.contains("No such tool"));
 }
 
+// NFR-prov-4
 #[tokio::test]
 async fn level_c_nothing_listening_means_refused_or_cut_off() {
     // fs and terminal are not offered, so the agent's own file work is not done by us

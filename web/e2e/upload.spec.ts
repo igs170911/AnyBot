@@ -15,6 +15,7 @@ async function openChat(page: Page, name: string) {
   await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
 }
 
+// FR-chat-7
 test("paperclip_attaches_and_sends", async ({ page, context }) => {
   const svc = await fakeService();
   try {
@@ -47,6 +48,7 @@ test("paperclip_attaches_and_sends", async ({ page, context }) => {
   }
 });
 
+// FR-chat-7
 test("drop_file_attaches", async ({ page, context }) => {
   const svc = await fakeService();
   try {

@@ -19,6 +19,7 @@ const say = async (page: Page, text: string) => {
   await page.getByLabel("訊息").press("Enter");
 };
 
+// FR-files-6
 test("a command that reads a blocked folder is stopped by the sandbox and says so", async ({
   page,
   context,
@@ -88,6 +89,7 @@ test("管理 › 系統 says which sandbox this machine has", async ({
   else await expect(card).toContainText("這台沒有沙盒");
 });
 
+// FR-gate-19
 test("a machine without a sandbox shows the warning", async ({
   page,
   context,

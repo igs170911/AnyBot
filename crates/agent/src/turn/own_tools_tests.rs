@@ -49,6 +49,7 @@ async fn turn(l: &L, n: usize, text: &str) {
     }
 }
 
+// FR-thr-1
 #[tokio::test]
 async fn the_work_notes_come_back_word_for_word_after_a_summary() {
     let l = lp("own-notes", vec![builtin("work_notes")], None, noting).await;
@@ -98,6 +99,7 @@ async fn card_of(l: &L) -> Option<Card> {
     })
 }
 
+// FR-chat-16, FR-thr-5
 #[tokio::test]
 async fn the_question_card_waits_and_the_answer_is_the_result() {
     let l = with_questions("own-ask", asking).await;

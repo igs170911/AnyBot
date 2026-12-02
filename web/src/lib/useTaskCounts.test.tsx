@@ -22,6 +22,7 @@ afterEach(() => {
 const kind = (k: string) => ({ kind: k }) as ServerEvent;
 
 describe("useTaskCounts", () => {
+  // FR-act-12
   it("loads_counts_then_refreshes_once_after_a_burst_of_watched_events", async () => {
     let n = 0;
     const api = fakeApi({

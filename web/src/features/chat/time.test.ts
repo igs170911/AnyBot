@@ -12,6 +12,7 @@ describe("dateLabel", () => {
     expect(dateLabel(at(2026, 12, 2, 0, 7), NOW)).toBe("上午12:07");
     expect(dateLabel(at(2026, 12, 2, 12, 0), NOW)).toBe("下午12:00");
   });
+  // FR-chat-31
   it("adds the day and weekday this year", () => {
     expect(dateLabel(at(2026, 11, 2, 9, 50), NOW)).toBe("11月2日週一 上午9:50");
   });
@@ -23,6 +24,7 @@ describe("dateLabel", () => {
 });
 
 describe("needsStamp", () => {
+  // FR-chat-31
   it("needs one for the first message, a long gap or a new day", () => {
     expect(needsStamp(null, at(2026, 12, 2, 9, 0))).toBe(true);
     expect(needsStamp(at(2026, 12, 2, 9, 0), at(2026, 12, 2, 9, 31))).toBe(

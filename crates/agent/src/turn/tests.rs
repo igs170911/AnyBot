@@ -72,6 +72,7 @@ async fn turn_streams_deltas_then_done() {
     assert_eq!(calls[0].1.messages.len(), 2);
 }
 
+// FR-loop-16
 #[tokio::test]
 async fn stop_keeps_partial_text() {
     let s = setup("turn-stop", 1).await;
@@ -116,6 +117,7 @@ async fn two_models(s: &Setup) {
     s.db.set_bot_models(s.bot, all).await.unwrap();
 }
 
+// FR-prov-23
 #[tokio::test]
 async fn a_failed_call_is_logged_with_what_the_service_said() {
     let s = setup("turn-errmsg", 1).await;
@@ -131,6 +133,7 @@ async fn a_failed_call_is_logged_with_what_the_service_said() {
     );
 }
 
+// FR-prov-21
 #[tokio::test]
 async fn fallback_on_auth_error_writes_note() {
     let s = setup("turn-fallback", 2).await;
@@ -306,6 +309,7 @@ async fn plan_usage_is_stored_and_not_written_into_the_chat() {
     );
 }
 
+// FR-prov-9
 #[tokio::test]
 async fn a_changed_model_leaves_a_note_beside_the_next_answer() {
     let s = setup("turn-changed", 2).await;

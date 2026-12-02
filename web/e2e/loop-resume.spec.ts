@@ -6,6 +6,7 @@ import { loopBot, loopService, startCrashable } from "./loopHelpers";
 
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-loop-resume");
 
+// FR-chat-21, FR-loop-18
 test("a restart in the middle of a tool leaves the 繼續 card, and it goes on", async ({
   browser,
 }) => {

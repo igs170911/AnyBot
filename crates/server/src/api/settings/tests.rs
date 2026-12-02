@@ -33,6 +33,7 @@ async fn settings_need_login() {
     );
 }
 
+// FR-set-9
 #[tokio::test]
 async fn setting_default_then_device_value() {
     let mut a = login("settings_device").await;
@@ -76,6 +77,7 @@ async fn system_setting_is_shared() {
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 }
 
+// FR-set-7
 #[tokio::test]
 async fn bot_settings_by_bot_and_default() {
     let mut a = login("settings_bot").await;
@@ -125,6 +127,7 @@ async fn bot_settings_by_bot_and_default() {
     );
 }
 
+// FR-bot-21, NFR-bot-2
 /// NFR-bot-2, HTTP side: every setting refuses what the registry says it must.
 #[tokio::test]
 async fn the_api_refuses_every_out_of_range_value_of_every_setting() {
@@ -148,6 +151,7 @@ async fn the_api_refuses_every_out_of_range_value_of_every_setting() {
     }
 }
 
+// FR-set-6
 #[tokio::test]
 async fn every_change_and_reset_sends_a_setting_changed_event_for_the_other_tabs() {
     let mut c = login("setting_event").await;

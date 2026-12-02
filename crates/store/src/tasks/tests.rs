@@ -29,6 +29,7 @@ fn all() -> TaskFilter {
     TaskFilter::default()
 }
 
+// FR-thr-5, FR-act-8, FR-act-11
 #[tokio::test]
 async fn waiting_first_then_running_then_newest() {
     let db = Db::open(&temp_dir("tasks-order")).unwrap();
@@ -58,6 +59,7 @@ async fn waiting_first_then_running_then_newest() {
 async fn pages_have_no_cap_and_filters_apply() {
     let db = Db::open(&temp_dir("tasks-page")).unwrap();
     for i in 0..130 {
+// FR-act-11
         let (bot, thread) = (1 + i % 2, 100 + i);
         start(&db, bot, thread, &format!("task {i}")).await;
         end(&db, bot, thread, if i % 5 == 0 { "failed" } else { "done" }).await;
@@ -106,6 +108,7 @@ async fn pages_have_no_cap_and_filters_apply() {
 async fn a_task_counts_what_it_did_and_costs_by_the_price() {
     let db = Db::open(&temp_dir("tasks-detail")).unwrap();
     let t = start(&db, 1, 10, "do it").await;
+// FR-act-9
     for (id, name, kind, args) in [
         ("1", "read_file", "read", json!({ "path": "a.txt" })),
         ("2", "edit_file", "write", json!({ "path": "a.txt" })),
@@ -153,6 +156,7 @@ async fn a_task_counts_what_it_did_and_costs_by_the_price() {
 async fn interrupted_and_interjections() {
     let db = Db::open(&temp_dir("tasks-interrupt")).unwrap();
     let t = start(&db, 1, 10, "go").await;
+// FR-act-7, FR-act-8
     // an interjection is not a task of its own
     ev(
         &db,
@@ -173,6 +177,7 @@ async fn interrupted_and_interjections() {
 async fn usage_is_per_bot_per_day_in_the_viewers_time_zone() {
     let db = Db::open(&temp_dir("tasks-usage")).unwrap();
     start(&db, 1, 10, "x").await;
+// FR-act-16
     for bot in [1, 2] {
         let call = json!({ "provider_id": 1, "model": "m", "input": 100, "output": 10 });
         ev(&db, bot, 10, "model.call", call).await;
@@ -197,6 +202,7 @@ async fn usage_is_per_bot_per_day_in_the_viewers_time_zone() {
 async fn rebuilding_from_events_gives_the_same_answer() {
     let db = Db::open(&temp_dir("tasks-rebuild")).unwrap();
     for i in 0..5 {
+// NFR-act-5
         start(&db, 1, 10 + i, "t").await;
         let call = json!({ "provider_id": 1, "model": "m", "input": 7, "output": 3 });
         ev(&db, 1, 10 + i, "model.call", call).await;
@@ -215,6 +221,7 @@ async fn rebuilding_from_events_gives_the_same_answer() {
 async fn a_running_task_with_no_news_for_a_long_time_is_marked_stuck() {
     let db = Db::open(&temp_dir("tasks-stuck")).unwrap();
     let t = start(&db, 1, 10, "slow").await;
+// FR-act-10
     assert!(!db.get_task(t).await.unwrap().unwrap().stuck);
     // fifteen minutes and a bit with nothing new; the status itself stays
     let raw = rusqlite::Connection::open(db.path()).unwrap();

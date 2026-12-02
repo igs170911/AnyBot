@@ -67,6 +67,7 @@ fn finished(bodies: &[Value], id: &str) -> Value {
     bodies.iter().find(|b| b["id"] == id).cloned().unwrap()
 }
 
+// FR-loop-17
 #[tokio::test]
 async fn a_call_leaves_call_started_and_finished_events_in_that_order() {
     let probe = Probe::new("act", |_| ToolOutput::ok("做好了"));
@@ -105,6 +106,7 @@ async fn a_call_leaves_call_started_and_finished_events_in_that_order() {
     );
 }
 
+// FR-loop-5
 #[tokio::test]
 async fn a_tool_that_fails_gives_the_model_an_error_result_and_the_loop_goes_on() {
     let probe = Probe::new("act", |_| ToolOutput::error("壞掉了"));
@@ -315,6 +317,7 @@ impl Gate for Silent {
     }
 }
 
+// FR-loop-16
 #[tokio::test]
 async fn pressing_stop_while_the_gate_waits_ends_the_call_before_it_starts() {
     let probe = Probe::ok("act");

@@ -50,6 +50,7 @@ async function setup(browser: Browser) {
   return { server, svc, context, bot };
 }
 
+// FR-out-6
 test("an Excel file previews as a table with a tab for each sheet", async ({
   browser,
 }) => {
@@ -82,6 +83,7 @@ test("an Excel file previews as a table with a tab for each sheet", async ({
   }
 });
 
+// FR-out-11
 test("the chat's ⋯ menu lists this conversation's files in a drawer", async ({
   browser,
 }) => {

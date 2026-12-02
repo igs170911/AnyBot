@@ -78,6 +78,7 @@ function setup(secrets: Secret[] = [CMD, LOGIN, CARD], extra = {}) {
 }
 
 describe("SecretsCard list", () => {
+  // FR-sec-22
   it("rows_show_summary_usage_and_never_the_value", async () => {
     const { onList } = setup();
     expect(await screen.findByText("github")).toBeTruthy();
@@ -100,6 +101,7 @@ describe("SecretsCard list", () => {
     expect(del.disabled).toBe(true);
   });
 
+  // FR-sec-19
   it("tabs_and_search_narrow_the_list_and_say_when_nothing_matches", async () => {
     setup();
     await screen.findByText("github");

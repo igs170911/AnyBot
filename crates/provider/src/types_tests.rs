@@ -151,6 +151,7 @@ fn only_output_events_show_the_model_has_started() {
     }
 }
 
+// FR-prov-12
 #[test]
 fn an_error_event_carries_the_kind_and_message_of_the_error() {
     let e = Event::error(ProviderError::new(ErrorKind::QuotaExceeded));

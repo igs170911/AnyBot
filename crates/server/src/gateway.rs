@@ -102,6 +102,7 @@ mod tests {
     use super::*;
     use crate::test_support::{temp_db, vault_of};
 
+    // FR-sec-4
     #[tokio::test]
     async fn error_messages_never_carry_a_stored_secret() {
         let db = temp_db("gateway-redact");
