@@ -243,6 +243,7 @@ impl Agent {
                             limit("session", 32, Value::Null),
                             limit("weekly_all", 18, Value::Null),
                             limit("weekly_scoped", 40, json!({ "model": { "display_name": "Opus" } })),
+                        limit("weekly_scoped", 5, json!({ "model": { "display_name": "Sonnet" } })),
                         ] } } },
                     }}),
                 );

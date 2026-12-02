@@ -21,7 +21,7 @@ pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
 pub use groups::Group;
-pub use plan_usage::PlanReading;
+pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};
 pub use secrets::{FileSource, KeySource, Vault};
 pub use settings::{Source, Target, ViewCtx};

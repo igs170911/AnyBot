@@ -2,6 +2,7 @@
 
 mod agent;
 mod keys;
+mod usage;
 
 use axum::Router;
 use axum::http::{Method, StatusCode, header};

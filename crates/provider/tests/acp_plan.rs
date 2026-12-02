@@ -28,7 +28,7 @@ fn client(name: &str, kind: &str, words: &str) -> Acp {
 }
 
 #[tokio::test]
-async fn claude_usage_report_becomes_three_rows() {
+async fn claude_usage_report_becomes_four_rows() {
     let plan = client("claude", "claude", "usage").plan().await.unwrap();
     let rows: Vec<_> = plan
         .rows
@@ -41,6 +41,7 @@ async fn claude_usage_report_becomes_three_rows() {
             ("5 小時", Some(32.0), Some("normal")),
             ("本週（全部）", Some(18.0), Some("normal")),
             ("本週 · Opus", Some(40.0), Some("warning")),
+            ("本週 · Sonnet", Some(5.0), Some("normal")),
         ]
     );
     assert_eq!(plan.rows[0].resets_at_ms, Some(1_893_456_000_000));

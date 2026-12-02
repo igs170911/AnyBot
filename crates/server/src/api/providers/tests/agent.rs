@@ -11,7 +11,7 @@ use super::login;
 use crate::test_support::Client;
 
 /// The fake agent program, built if it is not there yet.
-fn fake() -> String {
+pub(super) fn fake() -> String {
     static BUILD: Once = Once::new();
     let path: PathBuf = [
         env!("CARGO_MANIFEST_DIR"),
@@ -40,7 +40,7 @@ fn fake() -> String {
     path.to_string_lossy().into_owned()
 }
 
-async fn add(c: &mut Client, kind: &str, launch: String) -> i64 {
+pub(super) async fn add(c: &mut Client, kind: &str, launch: String) -> i64 {
     let r = c
         .post(
             "/api/providers",
@@ -59,7 +59,7 @@ async fn test(c: &mut Client, id: i64) -> Value {
     r.json
 }
 
-async fn stored(c: &mut Client, id: i64) -> Value {
+pub(super) async fn stored(c: &mut Client, id: i64) -> Value {
     let all = c.get("/api/providers").await.json;
     all["providers"]
         .as_array()
@@ -144,6 +144,8 @@ async fn providers_list_carries_the_plan_allowance() {
     };
     assert!(c.db.record_plan_usage(id, r).await.unwrap());
     let p = stored(&mut c, id).await;
-    assert_eq!(p["plan"]["five_hour"]["percent"], 32.0);
-    assert_eq!(p["plan"]["five_hour"]["status"], "allowed_warning");
+    // a reading from a chat becomes one row; with no percentage it shows state only
+    assert_eq!(p["plan"]["rows"][0]["label"], "5 小時");
+    assert_eq!(p["plan"]["rows"][0]["used_percent"], 32.0);
+    assert_eq!(p["plan"]["rows"][0]["severity"], "warning");
 }

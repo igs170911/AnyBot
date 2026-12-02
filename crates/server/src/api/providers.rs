@@ -3,6 +3,7 @@
 mod agent;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 use anybot_provider::{AcpPool, Backoff, ErrorKind, Locality, ProviderError, Service, Timeouts};
 use anybot_store::{Db, NewProvider, Provider, Vault, ViewCtx};
@@ -22,6 +23,8 @@ pub fn routes() -> Router<AppState> {
         .route("/providers/test", post(test_address))
         .route("/providers/{id}", put(update).delete(remove))
         .route("/providers/{id}/test", post(test_saved))
+        .route("/providers/{id}/usage", get(usage::get))
+        .route("/providers/{id}/usage/refresh", post(usage::refresh))
 }
 
 #[derive(Deserialize)]
@@ -94,7 +97,7 @@ fn view(p: &Provider) -> Value {
         "model_count": p.models.len(),
         "last_test_ok": p.last_test_ok,
         "has_key": p.key_secret_id.is_some(),
-        "plan": p.plan,
+        "plan": usage::plan_view(p.plan.as_ref()),
     })
 }
 
