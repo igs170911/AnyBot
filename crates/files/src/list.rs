@@ -10,7 +10,7 @@ const MAX_ENTRIES: usize = 2000;
 
 pub fn schema() -> Value {
     object(
-        json!({ "path": { "type": "string", "description": "folder to list (default: the work folder)" } }),
+        &json!({ "path": { "type": "string", "description": "folder to list (default: the work folder)" } }),
         &[],
     )
 }

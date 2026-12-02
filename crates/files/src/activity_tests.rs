@@ -7,7 +7,7 @@ use super::int_arg;
 use crate::tests::rig::{Rig, rig};
 use crate::words;
 
-fn say(bot: i64, thread: i64, kind: &str, body: Value) -> NewEvent {
+fn say(bot: i64, thread: i64, kind: &str, body: &Value) -> NewEvent {
     let mut e = NewEvent::new(kind, "bot", body.to_string());
     e.bot_id = Some(bot);
     e.thread_id = Some(thread);
@@ -18,16 +18,16 @@ fn say(bot: i64, thread: i64, kind: &str, body: Value) -> NewEvent {
 /// One finished task of `bot` in `thread` that asked `text` and ran `commands` shell steps.
 async fn task(r: &Rig, bot: i64, thread: i64, text: &str, commands: usize) {
     let put = |e: NewEvent| async { r.db.append(e).await.unwrap() };
-    put(say(bot, thread, "chat.user", json!({ "text": text }))).await;
-    put(say(bot, thread, "turn.started", json!({}))).await;
+    put(say(bot, thread, "chat.user", &json!({ "text": text }))).await;
+    put(say(bot, thread, "turn.started", &json!({}))).await;
     for n in 0..commands {
         let call = json!({ "id": n.to_string(), "name": "shell", "kind": "run",
             "args": { "command": format!("step-{n}") } });
-        put(say(bot, thread, "tool.call", call)).await;
+        put(say(bot, thread, "tool.call", &call)).await;
         let done = json!({ "id": n.to_string(), "outcome": "done", "text": "ok" });
-        put(say(bot, thread, "tool.finished", done)).await;
+        put(say(bot, thread, "tool.finished", &done)).await;
     }
-    put(say(bot, thread, "turn.ended", json!({ "reason": "done" }))).await;
+    put(say(bot, thread, "turn.ended", &json!({ "reason": "done" }))).await;
 }
 
 async fn search(r: &Rig, args: Value) -> String {

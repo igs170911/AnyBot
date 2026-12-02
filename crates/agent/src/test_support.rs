@@ -241,7 +241,7 @@ pub async fn build(
 }
 
 /// An event of a thread.
-pub fn ev(thread: i64, turn: Option<i64>, kind: &str, body: serde_json::Value) -> NewEvent {
+pub fn ev(thread: i64, turn: Option<i64>, kind: &str, body: &serde_json::Value) -> NewEvent {
     let mut e = NewEvent::new(kind, "bot", body.to_string());
     e.thread_id = Some(thread);
     e.turn_id = turn;

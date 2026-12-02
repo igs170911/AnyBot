@@ -44,7 +44,7 @@ async fn view(state: &AppState, device: &Device, list: Vec<Change>) -> Value {
         } else {
             (c.before.clone(), c.after.clone())
         };
-        let mut v = change_json(&c, before, after);
+        let mut v = change_json(&c, &before, &after);
         if let Some(def) = anybot_core::find(&c.key).filter(|_| c.kind == "setting") {
             v["label"] = json!(def.label(lang));
         }

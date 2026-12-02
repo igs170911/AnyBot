@@ -66,7 +66,7 @@ fn after_a_summary_the_model_learns_the_details_can_be_looked_up() {
     let at = |seq: u64, kind: &str, body: serde_json::Value| Event {
         seq,
         at_ms: 0,
-        data: ev(1, None, kind, body),
+        data: ev(1, None, kind, &body),
     };
     let events = vec![
         at(1, "chat.user", json!({ "text": "舊" })),

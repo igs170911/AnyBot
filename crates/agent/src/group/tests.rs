@@ -341,7 +341,7 @@ async fn resend_in_a_group_runs_the_round_normally() {
         c.thread,
         None,
         "chat.user",
-        serde_json::json!({ "text": "沒人回" }),
+        &serde_json::json!({ "text": "沒人回" }),
     ))
     .await
     .unwrap();

@@ -136,7 +136,7 @@ fn log(
     notify: &tokio::sync::broadcast::Sender<u64>,
     kind: &str,
     id: i64,
-    body: serde_json::Value,
+    body: &serde_json::Value,
 ) -> Result<()> {
     let tx = conn.transaction()?;
     let mut e = NewEvent::new(kind, "user", body.to_string());
@@ -196,7 +196,7 @@ impl Db {
                 ],
             )?;
             let id = conn.last_insert_rowid();
-            log(conn, &notify, "bot.created", id, json!({ "bot_id": id, "name": b.name }))?;
+            log(conn, &notify, "bot.created", id, &json!({ "bot_id": id, "name": b.name }))?;
             load(conn, id)?.ok_or(Error::NoSuchBot(id))
         })
         .await
@@ -235,7 +235,7 @@ impl Db {
                 "before": field_values(&old),
                 "after": field_values(&Bot { name: b.name.clone(), description: b.description.clone(), instructions: b.instructions.clone(), face: b.face.clone(), pinned: b.pinned, group_id: b.group_id, sort: b.sort.unwrap_or(old.sort), ..old }),
             });
-            log(conn, &notify, "bot.changed", id, body)?;
+            log(conn, &notify, "bot.changed", id, &body)?;
             load(conn, id)
         })
         .await
@@ -262,7 +262,7 @@ impl Db {
                     &notify,
                     "bot.deleted",
                     id,
-                    json!({ "bot_id": id, "name": name }),
+                    &json!({ "bot_id": id, "name": name }),
                 )?;
             }
             Ok(n > 0)
@@ -287,7 +287,7 @@ impl Db {
                 &notify,
                 "bot.restored",
                 id,
-                json!({ "bot_id": id, "name": bot.name }),
+                &json!({ "bot_id": id, "name": bot.name }),
             )?;
             load(conn, id)
         })

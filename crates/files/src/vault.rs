@@ -76,7 +76,7 @@ impl Tool for VaultList {
     }
     fn schema(&self) -> Value {
         object(
-            json!({
+            &json!({
                 "kind": { "type": "string", "description": words::VAULT_KIND },
                 "query": { "type": "string", "description": words::VAULT_QUERY },
             }),

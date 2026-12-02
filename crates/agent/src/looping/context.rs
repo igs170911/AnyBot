@@ -362,7 +362,7 @@ mod tests {
         let stored = |seq: u64, kind: &str| Event {
             seq,
             at_ms: 0,
-            data: ev(1, Some(1), kind, serde_json::json!({ "text": "字" })),
+            data: ev(1, Some(1), kind, &serde_json::json!({ "text": "字" })),
         };
         let events: Vec<Event> = (1..=8u64)
             .map(|s| stored(s, if s % 2 == 1 { "chat.user" } else { "text.done" }))

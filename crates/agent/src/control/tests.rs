@@ -73,12 +73,12 @@ async fn resume_on_an_empty_thread_is_refused() {
 async fn resume_closes_an_open_turn_and_goes_on() {
     let l = lp("ctl-resume", vec![], None, plain).await;
     // a turn the server never finished: started, with no end
-    let mut started = ev(l.thread, Some(1), "turn.started", json!({}));
+    let mut started = ev(l.thread, Some(1), "turn.started", &json!({}));
     started.bot_id = Some(l.bot);
-    let said = ev(l.thread, None, "chat.user", json!({ "text": "嗨" }));
+    let said = ev(l.thread, None, "chat.user", &json!({ "text": "嗨" }));
     l.db.append(said).await.unwrap();
     l.db.append(started).await.unwrap();
-    l.db.append(ev(l.thread, Some(1), "step.model", json!({})))
+    l.db.append(ev(l.thread, Some(1), "step.model", &json!({})))
         .await
         .unwrap();
     l.agent.resume(l.thread).await.unwrap();
@@ -197,7 +197,7 @@ async fn the_latest_real_count_corrects_the_guess() {
             l.thread,
             Some(1),
             "model.call",
-            json!({ "input": input, "est_input": est }),
+            &json!({ "input": input, "est_input": est }),
         )
     };
     // the service read exactly what was guessed: the raw guess
@@ -274,7 +274,7 @@ async fn a_group_chat_uses_its_first_members_settings() {
 async fn a_step_prompt_is_put_back_together_per_turn() {
     let l = lp("ctl-prompt", vec![], None, plain).await;
     let prompt = |turn: i64, step: i64, body: serde_json::Value| {
-        let mut e = ev(l.thread, Some(turn), "step.prompt", body);
+        let mut e = ev(l.thread, Some(turn), "step.prompt", &body);
         e.step = Some(step);
         e
     };
@@ -298,7 +298,7 @@ async fn a_step_prompt_is_put_back_together_per_turn() {
             l.thread,
             Some(1),
             "step.prompt",
-            json!({ "after": { "len": 1 }, "messages": [m("y")] }),
+            &json!({ "after": { "len": 1 }, "messages": [m("y")] }),
         );
         e.step = Some(4);
         e

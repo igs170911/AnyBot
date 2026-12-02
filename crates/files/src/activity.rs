@@ -34,7 +34,7 @@ impl Tool for ActivitySearch {
     }
     fn schema(&self) -> Value {
         object(
-            json!({
+            &json!({
                 "query": { "type": "string", "description": "text to look for in the request" },
                 "days": { "type": "integer", "description": "how many days back (default 7)" },
                 "limit": { "type": "integer", "description": "most tasks to list (default 10)" },

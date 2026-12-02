@@ -103,7 +103,7 @@ impl Db {
             replace_members(&tx, id, &members)?;
             tx.commit()?;
             let body = json!({ "bot_id": id, "name": name, "kind": "group" });
-            log(conn, &notify, "bot.created", id, body)?;
+            log(conn, &notify, "bot.created", id, &body)?;
             load(conn, id)?.ok_or(Error::NoSuchBot(id))
         })
         .await
@@ -149,7 +149,7 @@ impl Db {
             replace_members(&tx, chat, &members)?;
             tx.commit()?;
             let body = json!({ "bot_id": chat, "members": members });
-            log(conn, &notify, "group.members_changed", chat, body)?;
+            log(conn, &notify, "group.members_changed", chat, &body)?;
             Ok(true)
         })
         .await

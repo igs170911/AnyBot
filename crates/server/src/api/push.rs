@@ -27,7 +27,7 @@ pub fn routes() -> Router<AppState> {
         .route("/push/presence", put(presence))
 }
 
-fn map(e: push::PushError) -> ApiError {
+fn map(e: &push::PushError) -> ApiError {
     eprintln!("push error: {e}");
     ApiError::internal()
 }
@@ -62,7 +62,9 @@ fn kinds_json(sub: &PushSub) -> Value {
 }
 
 async fn key(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let v = push::vapid(state.db(), state.vault()).await.map_err(map)?;
+    let v = push::vapid(state.db(), state.vault())
+        .await
+        .map_err(|e| map(&e))?;
     Ok(Json(json!({ "key": v.public })))
 }
 
@@ -139,7 +141,9 @@ async fn test(
     let Some(sub) = state.db().get_push_sub(&device.id).await? else {
         return Err(ApiError::clash("push_off"));
     };
-    let keys = push::vapid(state.db(), state.vault()).await.map_err(map)?;
+    let keys = push::vapid(state.db(), state.vault())
+        .await
+        .map_err(|e| map(&e))?;
     let lang = crate::lang::of_device(&state, &device.id).await;
     let payload = json!({
         "title": "AnyBot",

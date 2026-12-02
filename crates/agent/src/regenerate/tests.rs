@@ -114,7 +114,7 @@ async fn regenerate_rejected_when_busy_or_not_last() {
         s.thread,
         None,
         "chat.user",
-        serde_json::json!({ "text": "又問" }),
+        &serde_json::json!({ "text": "又問" }),
     ))
     .await
     .unwrap();
@@ -131,7 +131,7 @@ async fn resend_runs_turn_without_new_message() {
         s.thread,
         None,
         "chat.user",
-        serde_json::json!({ "text": "沒人回" }),
+        &serde_json::json!({ "text": "沒人回" }),
     ))
     .await
     .unwrap();

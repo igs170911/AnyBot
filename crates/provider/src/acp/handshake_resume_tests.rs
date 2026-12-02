@@ -34,7 +34,7 @@ async fn a_parked_session_is_taken_back_with_resume_when_offered_and_keeps_its_m
             (
                 "initialize",
                 init(
-                    json!({"agentCapabilities": {"loadSession": true, "sessionCapabilities": {"resume": {}}}}),
+                    &json!({"agentCapabilities": {"loadSession": true, "sessionCapabilities": {"resume": {}}}}),
                 ),
             ),
             ("session/resume", take),
@@ -63,7 +63,7 @@ async fn load_is_used_when_there_is_no_resume_and_the_answer_models_win() {
         &[
             (
                 "initialize",
-                init(json!({"agentCapabilities": {"loadSession": true}})),
+                init(&json!({"agentCapabilities": {"loadSession": true}})),
             ),
             (
                 "session/load",
@@ -90,7 +90,7 @@ async fn when_taking_back_is_refused_or_not_offered_a_new_session_is_made() {
         &[
             (
                 "initialize",
-                init(json!({"agentCapabilities": {"loadSession": true}})),
+                init(&json!({"agentCapabilities": {"loadSession": true}})),
             ),
             ("session/load", error(-32602, "unknown session")),
             ("session/new", result(&json!({"sessionId": "fresh"}))),
@@ -121,7 +121,7 @@ async fn the_mode_of_the_kind_is_asked_for_after_session_new() {
         &d,
         "claude",
         &[
-            ("initialize", init(json!({}))),
+            ("initialize", init(&json!({}))),
             ("session/new", result(&made)),
             ("session/set_mode", set),
         ],

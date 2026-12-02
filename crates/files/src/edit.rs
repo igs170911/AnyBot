@@ -24,7 +24,7 @@ const MAX_DIFF: usize = 20_000;
 
 pub fn schema() -> Value {
     object(
-        json!({
+        &json!({
             "path": { "type": "string", "description": "file to change; relative to the work folder" },
             "old_text": { "type": "string", "description": "text to replace, exactly once in the file; empty creates or overwrites" },
             "new_text": { "type": "string", "description": "text that takes its place" },

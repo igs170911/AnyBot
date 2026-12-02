@@ -91,7 +91,7 @@ impl Agent {
                 "error": { "code": -32000, "message": "Authentication failed" } }));
         } else {
             self.authed = true;
-            reply(id, json!({}));
+            reply(id, &json!({}));
         }
     }
 
@@ -168,7 +168,7 @@ impl Agent {
         let got = self.ask(
             "pq1",
             "session/request_permission",
-            json!({
+            &json!({
             "sessionId": session,
             "toolCall": { "toolCallId": "pc1", "title": spec, "kind": kind, "rawInput": raw },
             "options": [

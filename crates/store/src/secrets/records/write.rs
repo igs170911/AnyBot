@@ -113,7 +113,7 @@ impl Vault {
         .filter_map(|(n, on)| on.then_some(n))
         .collect();
         let out = db
-            .write(move |conn| apply_patch(conn, id, patch, meta, sealed_with.as_ref()))
+            .write(move |conn| apply_patch(conn, id, patch, meta.as_deref(), sealed_with.as_ref()))
             .await;
         self.forget_redactor().await;
         let name = out?;
@@ -149,7 +149,7 @@ fn apply_patch(
     conn: &mut rusqlite::Connection,
     id: i64,
     patch: SecretPatch,
-    meta: Option<String>,
+    meta: Option<&str>,
     key: Option<&crate::secrets::Key>,
 ) -> Result<Option<String>> {
     let tx = conn.transaction()?;
@@ -187,7 +187,7 @@ fn apply_patch(
             params![nonce, ct, id],
         )?;
     }
-    if let Some(m) = &meta {
+    if let Some(m) = meta {
         tx.execute(
             "UPDATE secrets SET meta_json = ?1 WHERE id = ?2",
             params![m, id],

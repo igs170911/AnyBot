@@ -219,13 +219,13 @@ impl Turn<'_> {
         let mut said = Vec::new();
         for q in queue_of(&events).into_iter().filter(|q| q.now) {
             let promoted = json!({ "queue_seq": q.seq });
-            db.append(thread_event(self.thread, "interject.promoted", promoted))
+            db.append(thread_event(self.thread, "interject.promoted", &promoted))
                 .await?;
             let mut body = json!({ "text": q.text, "from_queue": q.seq, "interjected": true });
             if !q.attachments.is_empty() {
                 body["attachments"] = json!(q.attachments);
             }
-            let e: NewEvent = thread_event(self.thread, "chat.user", body);
+            let e: NewEvent = thread_event(self.thread, "chat.user", &body);
             db.append(e).await?;
             said.push(crate::words::interjected(&q.text));
         }

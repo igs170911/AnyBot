@@ -9,7 +9,7 @@ use super::{Kind, NewSecret, SecretPatch, Vault};
 use crate::Db;
 use crate::test_support::temp_dir;
 
-fn new(kind: Kind, name: &str, fields: serde_json::Value) -> NewSecret {
+fn new(kind: Kind, name: &str, fields: &serde_json::Value) -> NewSecret {
     NewSecret {
         kind,
         name: name.to_owned(),
@@ -26,18 +26,18 @@ async fn login_card_contact_roundtrip_and_safe_listing() {
     let vault = Vault::new(Arc::new(Memory::default()));
     let login = json!({"sites": ["https://threads.net"], "username": "me", "password": "Hunter2-pass", "totp": "GEZDGNBVGY3TQOJQ"});
     vault
-        .add_secret(&db, new(Kind::Login, "threads", login))
+        .add_secret(&db, new(Kind::Login, "threads", &login))
         .await
         .unwrap();
     let card =
         json!({"number": "4242 4242 4242 4242", "expiry": "12/29", "cvv": "987", "holder": "A B"});
     vault
-        .add_secret(&db, new(Kind::Card, "visa", card))
+        .add_secret(&db, new(Kind::Card, "visa", &card))
         .await
         .unwrap();
     let who = json!({"name": "Dan", "phone": "0912-345-678", "email": "d@x.io"});
     vault
-        .add_secret(&db, new(Kind::Contact, "me", who))
+        .add_secret(&db, new(Kind::Contact, "me", &who))
         .await
         .unwrap();
 
@@ -67,18 +67,18 @@ async fn editing_keeps_other_fields_and_locks_the_card_number() {
     let vault = Vault::new(Arc::new(Memory::default()));
     let login = json!({"sites": ["https://a.com"], "username": "me", "password": "old-pass-1", "totp": "GEZDGNBVGY3TQOJQ"});
     let l = vault
-        .add_secret(&db, new(Kind::Login, "a", login))
+        .add_secret(&db, new(Kind::Login, "a", &login))
         .await
         .unwrap();
     let card =
         json!({"number": "4242 4242 4242 4242", "expiry": "12/29", "cvv": "987", "holder": "A B"});
     let c = vault
-        .add_secret(&db, new(Kind::Card, "visa", card))
+        .add_secret(&db, new(Kind::Card, "visa", &card))
         .await
         .unwrap();
     let who = json!({"name": "Dan", "phone": "0912-345-678", "email": "d@x.io"});
     let p = vault
-        .add_secret(&db, new(Kind::Contact, "me", who))
+        .add_secret(&db, new(Kind::Contact, "me", &who))
         .await
         .unwrap();
     let patch = SecretPatch {
@@ -119,7 +119,7 @@ async fn editing_keeps_other_fields_and_locks_the_card_number() {
                 new(
                     Kind::Card,
                     "bad",
-                    json!({"number": "4242424242424241", "expiry": "12/29"})
+                    &json!({"number": "4242424242424241", "expiry": "12/29"})
                 )
             )
             .await
@@ -132,7 +132,7 @@ async fn editing_keeps_other_fields_and_locks_the_card_number() {
             NewSecret {
                 kind: Kind::ServiceKey,
                 value: "sk-123456".into(),
-                ..new(Kind::ServiceKey, "k", json!({}))
+                ..new(Kind::ServiceKey, "k", &json!({}))
             },
         )
         .await

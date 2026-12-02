@@ -214,7 +214,7 @@ impl Scan {
             Some('(') => {
                 self.i += 1;
                 let inner = self.group(')');
-                self.nested(inner);
+                self.nested(&inner);
             }
             Some('{') => {
                 self.i += 1;
@@ -249,7 +249,7 @@ impl Scan {
 
     fn backtick(&mut self) {
         let inner = self.group('`');
-        self.nested(inner);
+        self.nested(&inner);
     }
 
     /// The text up to the matching `close`, with parentheses nested.
@@ -273,12 +273,12 @@ impl Scan {
 
     /// A command inside `$( )` or backticks: its segments join the list, and
     /// the word that holds its output is unknown.
-    fn nested(&mut self, inner: String) {
+    fn nested(&mut self, inner: &str) {
         if self.depth >= peel::MAX_DEPTH {
             self.mark("shell");
             return;
         }
-        let sub = parse_at(&inner, self.depth + 1);
+        let sub = parse_at(inner, self.depth + 1);
         if let Some(why) = sub.unreadable {
             self.mark(why);
         }

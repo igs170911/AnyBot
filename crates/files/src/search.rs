@@ -26,7 +26,7 @@ const MAX_FILE: u64 = 8 * 1024 * 1024;
 
 pub fn schema() -> Value {
     object(
-        json!({
+        &json!({
             "pattern": { "type": "string", "description": "regular expression to look for" },
             "path": { "type": "string", "description": "folder or file to search (default: the work folder)" },
             "glob": { "type": "string", "description": "only files matching this glob, e.g. *.rs" },

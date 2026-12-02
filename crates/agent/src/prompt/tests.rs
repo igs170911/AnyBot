@@ -7,7 +7,7 @@ use serde_json::json;
 use super::build_messages;
 use crate::test_support::ev;
 
-fn stored(seq: u64, kind: &str, body: serde_json::Value) -> Event {
+fn stored(seq: u64, kind: &str, body: &serde_json::Value) -> Event {
     Event {
         seq,
         at_ms: 0,
@@ -28,15 +28,15 @@ fn texts(m: &anybot_provider::Message) -> Vec<&str> {
 #[test]
 fn prompt_has_instructions_and_history() {
     let events = vec![
-        stored(1, "chat.user", json!({ "text": "你好" })),
-        stored(2, "text.delta", json!({ "text": "不算" })),
+        stored(1, "chat.user", &json!({ "text": "你好" })),
+        stored(2, "text.delta", &json!({ "text": "不算" })),
         stored(
             3,
             "text.done",
-            json!({ "text": "嗨", "interrupted": false }),
+            &json!({ "text": "嗨", "interrupted": false }),
         ),
-        stored(4, "interject.queued", json!({ "text": "排隊中" })),
-        stored(5, "chat.user", json!({ "text": "再一句" })),
+        stored(4, "interject.queued", &json!({ "text": "排隊中" })),
+        stored(5, "chat.user", &json!({ "text": "再一句" })),
     ];
     let m = build_messages("你是小幫手", &events);
     let roles: Vec<Role> = m.iter().map(|x| x.role).collect();
@@ -69,8 +69,8 @@ fn prompt_has_instructions_and_history() {
 #[test]
 fn consecutive_user_messages_share_one_message_and_empty_instructions_leave_the_render_note() {
     let events = vec![
-        stored(1, "chat.user", json!({ "text": "一" })),
-        stored(2, "chat.user", json!({ "text": "二" })),
+        stored(1, "chat.user", &json!({ "text": "一" })),
+        stored(2, "chat.user", &json!({ "text": "二" })),
     ];
     let m = build_messages("  ", &events);
     assert_eq!(m.len(), 2);
@@ -90,10 +90,10 @@ fn regenerated_answer_not_in_history() {
     let at = |seq: u64, turn: i64, kind: &str, body: serde_json::Value| Event {
         seq,
         at_ms: 0,
-        data: ev(1, Some(turn), kind, body),
+        data: ev(1, Some(turn), kind, &body),
     };
     let events = vec![
-        stored(1, "chat.user", json!({ "text": "問" })),
+        stored(1, "chat.user", &json!({ "text": "問" })),
         at(2, 1, "text.done", json!({ "text": "舊答案" })),
         at(3, 2, "turn.started", json!({ "regenerates": 1 })),
         at(4, 2, "text.done", json!({ "text": "新答案" })),
@@ -108,14 +108,14 @@ fn regenerated_answer_not_in_history() {
 #[test]
 fn a_reaction_is_never_part_of_the_prompt() {
     let base = vec![
-        stored(1, "chat.user", json!({ "text": "你好" })),
-        stored(2, "text.done", json!({ "text": "嗨" })),
+        stored(1, "chat.user", &json!({ "text": "你好" })),
+        stored(2, "text.done", &json!({ "text": "嗨" })),
     ];
     let mut with = base.clone();
     with.push(stored(
         3,
         "chat.reaction",
-        json!({ "target_seq": 2, "emoji": "👍", "on": true }),
+        &json!({ "target_seq": 2, "emoji": "👍", "on": true }),
     ));
     assert_eq!(build_messages("x", &base), build_messages("x", &with));
 }

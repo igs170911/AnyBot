@@ -60,7 +60,7 @@ pub(super) fn agent(d: &Path, kind: &str, cases: &[(&str, String)]) -> AgentSpec
     }
 }
 
-pub(super) fn init(extra: Value) -> String {
+pub(super) fn init(extra: &Value) -> String {
     let mut v = json!({"agentInfo": {"name": "scripted", "version": "1.2"}});
     for (k, x) in extra.as_object().unwrap() {
         v[k] = x.clone();
@@ -73,7 +73,7 @@ pub(super) fn basic(d: &Path) -> AgentSpec {
         d,
         "fake",
         &[
-            ("initialize", init(json!({}))),
+            ("initialize", init(&json!({}))),
             ("session/new", result(&json!({"sessionId": "s-1"}))),
         ],
     )
@@ -169,7 +169,7 @@ async fn a_started_agent_gives_its_label_session_and_level() {
             (
                 "initialize",
                 init(
-                    json!({"agentCapabilities": {"mcpCapabilities": {"http": true}, "loadSession": true}}),
+                    &json!({"agentCapabilities": {"mcpCapabilities": {"http": true}, "loadSession": true}}),
                 ),
             ),
             (
@@ -218,7 +218,7 @@ async fn an_answer_with_no_session_id_is_a_failure() {
         &d,
         "fake",
         &[
-            ("initialize", init(json!({}))),
+            ("initialize", init(&json!({}))),
             ("session/new", result(&json!({}))),
         ],
     );
@@ -291,7 +291,7 @@ async fn session_new_asking_for_login_is_retried_after_authenticate() {
         &[
             (
                 "initialize",
-                init(json!({"authMethods": [{"id": "oauth-personal"}]})),
+                init(&json!({"authMethods": [{"id": "oauth-personal"}]})),
             ),
             ("session/new", new),
             ("authenticate", auth),
@@ -311,7 +311,7 @@ async fn a_login_error_with_no_method_to_call_by_itself_asks_the_user() {
         &[
             (
                 "initialize",
-                init(json!({"authMethods": [{"id": "a"}, {"id": "b"}]})),
+                init(&json!({"authMethods": [{"id": "a"}, {"id": "b"}]})),
             ),
             ("session/new", error(-32000, "login")),
         ],
@@ -326,7 +326,10 @@ async fn a_failed_authenticate_asks_the_user_to_log_in() {
         &d,
         "fake",
         &[
-            ("initialize", init(json!({"authMethods": [{"id": "only"}]}))),
+            (
+                "initialize",
+                init(&json!({"authMethods": [{"id": "only"}]})),
+            ),
             ("session/new", error(-32000, "login")),
             ("authenticate", error(-1, "nope")),
         ],
@@ -369,7 +372,7 @@ async fn meta_and_the_mcp_server_travel_with_session_new() {
     let spec = agent(
         &d,
         "fake",
-        &[("initialize", init(json!({}))), ("session/new", new)],
+        &[("initialize", init(&json!({}))), ("session/new", new)],
     );
     let mcp = json!({"name": "anybot", "type": "http", "url": "http://x"});
     start_with(

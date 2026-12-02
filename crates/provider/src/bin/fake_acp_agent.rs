@@ -56,7 +56,7 @@ fn rate_limit(session: &str, kind: &str, utilization: f64, resets_at: i64) {
     );
 }
 
-fn reply(id: &Value, result: Value) {
+fn reply(id: &Value, result: &Value) {
     send(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
 }
 
@@ -168,7 +168,7 @@ impl Agent {
                   ] },
             ]);
         }
-        reply(id, result);
+        reply(id, &result);
     }
 
     fn set_option(&mut self, id: &Value, params: &Value) {
@@ -193,12 +193,12 @@ impl Agent {
             );
         } else {
             self.model = model.to_owned();
-            reply(id, json!({}));
+            reply(id, &json!({}));
         }
     }
 
     /// Wait for the answer to our own request `rid`, returning its result.
-    fn ask(&self, rid: &str, method: &str, params: Value) -> Option<Value> {
+    fn ask(&self, rid: &str, method: &str, params: &Value) -> Option<Value> {
         send(&json!({ "jsonrpc": "2.0", "id": rid, "method": method, "params": params }));
         loop {
             let msg = self.next(Duration::from_secs(5))?;
@@ -228,7 +228,7 @@ impl Agent {
         let perm = self.ask(
             "p1",
             "session/request_permission",
-            json!({ "sessionId": session }),
+            &json!({ "sessionId": session }),
         );
         let outcome = perm
             .and_then(|m| {
@@ -241,7 +241,7 @@ impl Agent {
         let fs = self.ask(
             "f1",
             "fs/read_text_file",
-            json!({ "sessionId": session, "path": "/etc/hostname" }),
+            &json!({ "sessionId": session, "path": "/etc/hostname" }),
         );
         let failed = fs.is_some_and(|m| m.get("error").is_some());
         chunk(
@@ -367,7 +367,7 @@ impl Agent {
                 chunk(session, "agent_message_chunk", part);
             }
         }
-        reply(id, json!({ "stopReason": "end_turn" }));
+        reply(id, &json!({ "stopReason": "end_turn" }));
     }
 
     /// Hold the turn open; answer `cancelled` on `session/cancel` only if
@@ -379,7 +379,7 @@ impl Agent {
                 continue;
             };
             if msg.get("method").and_then(Value::as_str) == Some("session/cancel") && honour {
-                reply(id, json!({ "stopReason": "cancelled" }));
+                reply(id, &json!({ "stopReason": "cancelled" }));
                 return;
             }
         }
@@ -393,7 +393,7 @@ impl Agent {
                 self.client = a::ClientCaps::read(&params);
                 reply(
                     &id,
-                    json!({
+                    &json!({
                         "protocolVersion": 1,
                         "agentCapabilities": self.capabilities(),
                         "agentInfo": { "name": "fake-acp", "title": "Fake Agent", "version": "1.0" },
@@ -405,7 +405,7 @@ impl Agent {
             Some("authenticate") => self.authenticate(&id),
             Some("session/set_mode") => {
                 self.mode = params["modeId"].as_str().unwrap_or_default().to_owned();
-                reply(&id, json!({}));
+                reply(&id, &json!({}));
             }
             Some("session/load") if self.has("load") => {
                 let session = params.get("sessionId").and_then(Value::as_str);
@@ -414,10 +414,10 @@ impl Agent {
                     "agent_message_chunk",
                     "舊的內容",
                 );
-                reply(&id, Value::Null);
+                reply(&id, &Value::Null);
             }
             Some("session/resume") if self.has("resume") => {
-                reply(&id, json!({}));
+                reply(&id, &json!({}));
             }
             Some("session/set_model") if !self.has("config") => self.set_model(&id, &params),
             Some("session/set_config_option") => self.set_option(&id, &params),

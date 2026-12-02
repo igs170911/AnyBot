@@ -13,7 +13,7 @@ const DEFAULT_LINES: usize = 2000;
 
 pub fn schema() -> Value {
     object(
-        json!({
+        &json!({
             "path": { "type": "string", "description": "file to read; relative to the work folder" },
             "offset": { "type": "integer", "description": "first line to read, from 1" },
             "limit": { "type": "integer", "description": "most lines to read (default 2000)" },
