@@ -69,6 +69,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 禁止 | `#[allow]` 屬性（`allow_attributes`）、`unsafe`（`forbid`）、`mod.rs`（`mod_module_files`） | `Cargo.toml` |
 | 禁止 | `std::env::var`、`var_os`、`vars` | `clippy.toml` `disallowed-methods` |
 | Rust 測試 | `cargo test --workspace` 全過 | `Makefile` |
+| 模組要有測試 | `crates/*/src` 裡超過 80 行、有函式的檔案，要有自己的 `#[cfg(test)]`、`名稱/tests.rs`／`名稱_tests.rs`，或 `crates/<c>/tests/` 裡有檔案提到它；舊的例外逐檔列在允許清單，只能減少（有了測試就要從清單刪掉） | `scripts/check-tests.mjs`、`scripts/test-allow.json` |
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check .`：Biome 建議規則全開、2 格空白縮排 | `web/biome.json` |
 | 網頁測試 | `vitest run` 全過 | `web/package.json` |
@@ -76,7 +77,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **不在 commit 關卡裡、但交票前一定要跑**：`make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
 
-**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。依賴方向檢查、`make check`（文件、doctest）、模組要有測試的檢查排在 M2.5（#273、#269），開了就補進上表。
+**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。依賴方向檢查、`make check`（文件、doctest）排在 M2.5（#273），開了就補進上表。
 
 **完成**的定義：check-fast 綠；`make e2e` 綠；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
