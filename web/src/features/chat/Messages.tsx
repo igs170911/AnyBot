@@ -177,7 +177,9 @@ function Reply(props: {
   ops?: Pick<MessageOps, "onDecide" | "onResume">;
 }) {
   const { item, shown, again, ops } = props;
-  const stopped = shown.status === "stopped" || shown.interrupted;
+  const stopped =
+    shown.status === "stopped" ||
+    (shown.interrupted && shown.status !== "interrupted");
   const card = shown.card;
   return (
     <div className="reply">

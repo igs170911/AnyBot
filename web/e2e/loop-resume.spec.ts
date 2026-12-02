@@ -1,0 +1,60 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+import { login, SCREENS } from "./helpers";
+import { loopBot, loopService, startCrashable } from "./loopHelpers";
+
+const DIR = path.resolve(import.meta.dirname, "../../target/e2e-loop-resume");
+
+test("a restart in the middle of a tool leaves the 繼續 card, and it goes on", async ({
+  browser,
+}) => {
+  rmSync(DIR, { recursive: true, force: true });
+  mkdirSync(DIR, { recursive: true });
+  writeFileSync(`${DIR}/master.key`, "cd".repeat(32), { mode: 0o600 });
+  const svc = await loopService((s) =>
+    s.results === 0
+      ? { call: [{ name: "wait", args: { seconds: 60 } }], say: "我先等一下。" }
+      : { say: "確認過了，做完了。" },
+  );
+  let server = await startCrashable(DIR);
+  let ctx = await browser.newContext({
+    baseURL: server.url,
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    await login(ctx);
+    const bot = await loopBot(ctx, "中斷Bot", svc);
+    const page = await ctx.newPage();
+    await page.goto(`/#/chat/${bot}`);
+    await page.getByLabel("訊息").fill("等一下再說");
+    await page.getByLabel("訊息").press("Enter");
+    await expect(page.locator(".mood")).toContainText("正在執行：wait");
+    const state = await ctx.storageState();
+    await ctx.close();
+    await server.kill();
+    server = await startCrashable(DIR);
+    ctx = await browser.newContext({
+      baseURL: server.url,
+      viewport: { width: 1440, height: 900 },
+      storageState: state,
+    });
+    const back = await ctx.newPage();
+    await back.goto(`/#/chat/${bot}`);
+    const card = back.getByRole("region", { name: "被中斷" });
+    await expect(card).toContainText("這一輪被中斷了");
+    await expect(card).toContainText("這一步可能已經執行過：wait");
+    await back.waitForTimeout(500);
+    await back.screenshot({ path: `${SCREENS}/loop-resume-card.png` });
+    await card.getByRole("button", { name: "繼續" }).click();
+    await expect(back.locator(".reply .text").last()).toContainText("做完了");
+    // the model was told the step may have run, and the tool was not run again
+    expect(svc.seen.at(-1)?.results).toBe(1);
+    expect(svc.seen.at(-1)?.toolOut).toContain("可能已經執行過");
+    await expect(card).toHaveCount(0);
+  } finally {
+    await ctx.close().catch(() => {});
+    await server.kill();
+    await svc.stop();
+  }
+});
