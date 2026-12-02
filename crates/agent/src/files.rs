@@ -18,7 +18,7 @@ mod output;
 mod paths;
 mod pty;
 mod read;
-mod sandbox;
+mod read_result;
 mod search;
 mod send;
 mod shell;
@@ -38,18 +38,10 @@ use serde_json::{Value, json};
 
 use crate::tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
-pub(crate) use activity::ActivitySearch;
+pub use anybot_tools::{Hide, NoSandbox, Sandbox, SandboxCall};
 pub use inbox::save_to_inbox;
 pub(crate) use output::read_stored;
 pub use paths::{data_dir, ensure_work_dir, is_private, resolve_path, work_dir};
-pub use sandbox::{NoSandbox, Sandbox, SandboxCall};
-
-/// Says which paths a Bot must not see in listings and searches (the gate's
-/// 「擋」 rules, FR-files-18).
-pub trait Hide: Send + Sync {
-    /// Whether `path` (a real path) is hidden from `bot_id`.
-    fn hidden(&self, bot_id: i64, path: &Path) -> bool;
-}
 
 /// What the tools share.
 #[derive(Clone)]
@@ -102,7 +94,11 @@ impl Files {
 
     /// The tools of this module (`read_result` is built in).
     pub fn tools(&self) -> Vec<Arc<dyn Tool>> {
-        let mut tools = self.file_tools();
+        let mut tools: Vec<Arc<dyn Tool>> = vec![
+            Arc::new(read_result::ReadResult),
+            Arc::new(activity::ActivitySearch),
+        ];
+        tools.extend(self.file_tools());
         if let Some(vault) = &self.vault {
             tools.push(Arc::new(vault::VaultList {
                 vault: vault.clone(),

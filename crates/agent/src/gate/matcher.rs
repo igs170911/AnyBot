@@ -6,9 +6,9 @@ use std::path::Path;
 use anybot_store::GateRule;
 
 use super::extract::Action;
-use super::glob::{glob_match, name_match};
 use super::path::expand_pattern;
 use super::shell::{fold, program};
+use anybot_core::{glob_match, name_match};
 
 /// What the rules say about one action.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -7,31 +7,13 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use anybot_core::Mode;
+use anybot_core::{Mode, SandboxRules};
 use anybot_store::GateRule;
-use serde_json::{Value, json};
 
 use super::judge::Judgement;
 use super::matcher::Outcome;
 use super::path::expand_pattern;
 use super::{PermissionGate, Setup, Why};
-
-/// Paths a command may neither read nor write, as glob patterns with `~` and
-/// the work folder filled in.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct SandboxRules {
-    /// Patterns the sandbox keeps unreadable.
-    pub deny_read: Vec<String>,
-    /// Patterns the sandbox keeps unwritable (write and delete rules).
-    pub deny_write: Vec<String>,
-}
-
-impl SandboxRules {
-    /// As the API sends it.
-    pub fn to_json(&self) -> Value {
-        json!({ "deny_read": self.deny_read, "deny_write": self.deny_write })
-    }
-}
 
 /// The paths the sandbox of this Bot keeps closed on `machine`. In
 /// 「allow all」 mode nothing is closed (FR-gate-17), so pass `open = true`.
@@ -156,7 +138,7 @@ impl PermissionGate {
     }
 }
 
-impl crate::sandbox::Closed for PermissionGate {
+impl anybot_tools::Closed for PermissionGate {
     fn closed(&self, bot_id: i64) -> SandboxRules {
         self.inner.closed.get(bot_id).0
     }

@@ -44,7 +44,7 @@ fn make_agent(
         .with_hide(jail);
     let tools = Toolbox::default()
         .with_gate(Arc::new(gate.clone()))
-        .with_files(&files);
+        .with_tools(files.tools());
     Agent::with_toolbox(db.clone(), Arc::new(gateway), tools)
 }
 

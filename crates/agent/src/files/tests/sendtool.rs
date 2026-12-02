@@ -139,7 +139,9 @@ async fn activity_search_finds_only_its_own_tasks() {
             .await
             .unwrap();
     }
-    let tool = crate::tools::builtin_tools()
+    let tool = r
+        .files
+        .tools()
         .into_iter()
         .find(|t| t.name() == "activity_search")
         .unwrap();

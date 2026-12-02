@@ -6,6 +6,7 @@ mod catalog;
 mod coded;
 mod face;
 mod gate;
+mod sandbox;
 mod settings;
 
 pub use agents::{AGENTS, AgentKind, agent_kind};
@@ -18,6 +19,7 @@ pub use face::{
 };
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
+pub use sandbox::{SandboxRules, glob_match, name_match};
 pub use settings::{Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate};
 
 /// Product name shown to users.

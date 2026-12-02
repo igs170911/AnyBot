@@ -13,7 +13,7 @@ const MAX_LIMIT: i64 = 30;
 /// Steps listed under each task.
 const STEPS_PER_TASK: usize = 6;
 
-pub(crate) struct ActivitySearch;
+pub(super) struct ActivitySearch;
 
 fn int_arg(args: &Value, key: &str, default: i64, max: i64) -> i64 {
     args.get(key)

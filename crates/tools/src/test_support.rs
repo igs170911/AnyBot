@@ -1,0 +1,73 @@
+//! Helpers for the tests of the crates built on these interfaces: a temp
+//! database with a Bot and a thread (enable the `test-support` feature).
+
+use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use anybot_store::{BotModel, Db, NewBot, NewProvider};
+
+/// The value, or stop the test with `what` (this module is not test code to clippy, so no `unwrap`).
+fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
+    match r {
+        Ok(v) => v,
+        Err(e) => unreachable!("{what}: {e:?}"),
+    }
+}
+
+static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+/// A fresh database under the workspace's `target/`.
+pub fn temp_db(name: &str) -> Db {
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/agent-tests")
+        .join(format!("{name}-{}-{n}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    ok(Db::open(&dir), "open the test database")
+}
+
+/// A database with a Bot (and its thread) whose models are `providers` real provider rows.
+pub struct Setup {
+    pub db: Db,
+    pub bot: i64,
+    pub thread: i64,
+}
+
+pub async fn setup(name: &str, providers: usize) -> Setup {
+    let db = temp_db(name);
+    let mut models = Vec::new();
+    for i in 0..providers {
+        let p = ok(
+            db.add_provider(NewProvider::api(
+                format!("服務{i}"),
+                "openai",
+                "http://127.0.0.1:1",
+            ))
+            .await,
+            "add a provider",
+        );
+        models.push(BotModel {
+            rank: 0,
+            provider_id: p.id,
+            model: format!("m{i}"),
+            thinking: "auto".into(),
+        });
+    }
+    let bot = ok(
+        db.create_bot(NewBot {
+            name: "測試".into(),
+            description: String::new(),
+            instructions: "你是測試".into(),
+            face: anybot_core::face_from_name("測試"),
+            pinned: true,
+            sort: None,
+            group_id: None,
+        })
+        .await,
+        "create a Bot",
+    )
+    .id;
+    ok(db.set_bot_models(bot, models).await, "set the models");
+    let thread = ok(db.thread_for_bot(bot).await, "find the thread").map_or(0, |t| t.id);
+    Setup { db, bot, thread }
+}

@@ -3,19 +3,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::files::{Hide, Sandbox, SandboxCall};
-use crate::gate::{SandboxRules, glob_match};
+use anybot_core::glob_match;
+use anybot_tools::{Closed, Hide, Sandbox, SandboxCall};
 
 use super::spec::Spec;
 use super::{LAUNCH_ARG, profile, words};
-
-/// What is closed to a Bot right now (the gate's 「block」 file rules).
-pub trait Closed: Send + Sync {
-    /// The patterns, with `~` and the work folder filled in.
-    fn closed(&self, bot_id: i64) -> SandboxRules;
-    /// The rules as the user wrote them, each with its pattern as the sandbox sees it.
-    fn names(&self, bot_id: i64) -> Vec<(String, String)>;
-}
 
 /// How this machine can sandbox a command.
 #[derive(Debug, Clone, PartialEq, Eq)]

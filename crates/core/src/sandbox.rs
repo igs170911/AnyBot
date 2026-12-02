@@ -1,8 +1,27 @@
-//! Glob matching for rule targets: `*` and `?` inside one name, `**` for any
-//! number of folders (also none, so `dir/**` matches `dir` itself).
+//! What the sandbox keeps closed (the list the gate makes, FR-gate-18) and the
+//! glob matching both the gate and the sandbox use on its patterns. No IO.
+
+use serde_json::{Value, json};
+
+/// Paths a command may neither read nor write, as glob patterns with `~` and
+/// the work folder filled in.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SandboxRules {
+    /// Patterns the sandbox keeps unreadable.
+    pub deny_read: Vec<String>,
+    /// Patterns the sandbox keeps unwritable (write and delete rules).
+    pub deny_write: Vec<String>,
+}
+
+impl SandboxRules {
+    /// As the API sends it.
+    pub fn to_json(&self) -> Value {
+        json!({ "deny_read": self.deny_read, "deny_write": self.deny_write })
+    }
+}
 
 /// Whether `text` matches `pattern`; both are `/`-separated.
-pub(crate) fn glob_match(pattern: &str, text: &str) -> bool {
+pub fn glob_match(pattern: &str, text: &str) -> bool {
     let p: Vec<&str> = pattern.split('/').collect();
     let t: Vec<&str> = text.split('/').collect();
     segments(&p, &t)
@@ -23,7 +42,7 @@ fn segments(p: &[&str], t: &[&str]) -> bool {
 }
 
 /// One name against one pattern segment with `*` and `?`.
-pub(super) fn name_match(pattern: &str, name: &str) -> bool {
+pub fn name_match(pattern: &str, name: &str) -> bool {
     let p: Vec<char> = pattern.chars().collect();
     let n: Vec<char> = name.chars().collect();
     chars(&p, &n)

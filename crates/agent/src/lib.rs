@@ -19,14 +19,20 @@ mod runner;
 mod sandbox;
 mod slots;
 mod title;
-mod tools;
 mod turn;
 mod words;
+
+// Temporary: the old paths of what moved to `anybot-tools` (removed in M2.5-1.5).
+pub(crate) use anybot_tools as tools;
 
 #[cfg(test)]
 mod test_support;
 
 pub use agent::{Agent, Decision, MessagesPage};
+pub use anybot_tools::{
+    AllowAll, BoxFuture, Gate, GateCall, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, Toolbox,
+    Verdict, clip,
+};
 pub use control::ContextInfo;
 pub use error::{Error, Result};
 pub use files::{
@@ -46,7 +52,3 @@ pub use projection::{
 pub use prompt::build_messages;
 pub use sandbox::{Closed, Engine, Jail, LAUNCH_ARG, launch as sandbox_launch};
 pub use slots::ThreadState;
-pub use tools::{
-    AllowAll, BoxFuture, Gate, GateCall, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, Toolbox,
-    Verdict, clip,
-};

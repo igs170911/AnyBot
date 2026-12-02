@@ -10,7 +10,7 @@ mod ask;
 mod draft;
 mod dry;
 pub(crate) mod extract;
-mod glob;
+
 mod judge;
 mod matcher;
 mod path;
@@ -29,13 +29,13 @@ use anybot_store::{Db, GateRule, NewEvent, ViewCtx};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
+pub use anybot_core::SandboxRules;
 pub use ask::{Answer, Choice};
 pub use extract::{Where, attachment};
-pub(crate) use glob::glob_match;
 pub use judge::{Call, Judgement, Why, judge_call};
 pub use matcher::{Base, Outcome, judge};
 pub use permit::{Claims, PERMIT_TTL_MS, Permit, PermitError, Permits};
-pub use sandbox::{SandboxRules, sandbox_rules};
+pub use sandbox::sandbox_rules;
 pub use try_it::TryInput;
 
 use crate::tools::{BoxFuture, Gate, GateCall, Verdict};

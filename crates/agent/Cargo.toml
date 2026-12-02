@@ -11,6 +11,7 @@ workspace = true
 anybot-core = { version = "0.1.0", path = "../core" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-store = { version = "0.1.0", path = "../store" }
+anybot-tools = { version = "0.1.0", path = "../tools" }
 grep-matcher = "0.1.10"
 grep-regex = "0.1.15"
 grep-searcher = "0.1.18"

@@ -6,7 +6,6 @@ use serde_json::json;
 
 use super::rig::{Rig, rig};
 use crate::files::{Hide, data_dir, resolve_path, words};
-use crate::tools::Toolbox;
 
 #[tokio::test]
 async fn read_file_numbers_lines_and_pages() {
@@ -290,7 +289,10 @@ async fn long_output_keeps_head_and_tail_and_the_whole_is_readable() {
         .collect::<String>()
         .parse()
         .unwrap();
-    let rr = Toolbox::default().find("read_result").unwrap();
+    let rr = anybot_tools::Toolbox::default()
+        .with_tools(r.files.tools())
+        .find("read_result")
+        .unwrap();
     let back = rr.run(json!({ "id": id }), r.ctx()).await;
     assert!(!back.is_error && back.text.contains("line1\n") && back.text.chars().count() < 20_300);
     let more = rr.run(json!({ "id": id, "offset": 20_000 }), r.ctx()).await;

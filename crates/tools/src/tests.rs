@@ -4,9 +4,8 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
-use super::builtin::utc_text;
-use super::*;
 use crate::test_support::setup;
+use crate::*;
 
 struct Fixed(&'static str, Option<&'static str>);
 

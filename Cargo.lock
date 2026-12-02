@@ -53,6 +53,7 @@ dependencies = [
  "anybot-core",
  "anybot-provider",
  "anybot-store",
+ "anybot-tools",
  "grep-matcher",
  "grep-regex",
  "grep-searcher",
@@ -154,6 +155,16 @@ dependencies = [
  "sha1",
  "sha2 0.10.9",
  "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "anybot-tools"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-store",
+ "serde_json",
  "tokio",
 ]
 

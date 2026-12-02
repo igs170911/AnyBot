@@ -178,7 +178,7 @@ fn environment() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
-    let text = crate::tools::utc_text(secs);
+    let text = anybot_tools::utc_text(secs);
     crate::words::environment(text.get(..10).unwrap_or(&text))
 }
 

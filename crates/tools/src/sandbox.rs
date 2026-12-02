@@ -1,6 +1,9 @@
-//! The seam for the sandbox (#115): how a command is started and what to say when it was blocked.
+//! The seams of the sandbox (#115): how a command is started, what to say when
+//! it was blocked, what is closed and what is hidden.
 
 use std::path::Path;
+
+use anybot_core::SandboxRules;
 
 /// What a sandbox may want to know about the command it wraps.
 #[derive(Debug, Clone, Copy)]
@@ -33,3 +36,18 @@ pub trait Sandbox: Send + Sync {
 pub struct NoSandbox;
 
 impl Sandbox for NoSandbox {}
+
+/// Says which paths a Bot must not see in listings and searches (the gate's
+/// 「擋」 rules, FR-files-18).
+pub trait Hide: Send + Sync {
+    /// Whether `path` (a real path) is hidden from `bot_id`.
+    fn hidden(&self, bot_id: i64, path: &Path) -> bool;
+}
+
+/// What is closed to a Bot right now (the gate's 「block」 file rules).
+pub trait Closed: Send + Sync {
+    /// The patterns, with `~` and the work folder filled in.
+    fn closed(&self, bot_id: i64) -> SandboxRules;
+    /// The rules as the user wrote them, each with its pattern as the sandbox sees it.
+    fn names(&self, bot_id: i64) -> Vec<(String, String)>;
+}

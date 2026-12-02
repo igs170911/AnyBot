@@ -13,7 +13,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::gate::glob_match;
+use anybot_core::glob_match;
 
 /// Entries looked at over all wildcard patterns of one command.
 pub const BUDGET: usize = 6000;

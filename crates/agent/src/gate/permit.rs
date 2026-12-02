@@ -10,26 +10,7 @@ use sha2::{Digest, Sha256};
 /// How long a permit holds, in milliseconds.
 pub const PERMIT_TTL_MS: i64 = 5 * 60 * 1000;
 
-/// A permit to run one call. Only the gate can make one.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Permit {
-    token: String,
-}
-
-impl Permit {
-    /// The signed text, for handing to another machine.
-    pub fn token(&self) -> &str {
-        &self.token
-    }
-
-    /// A permit nobody signed: what the open gate (no rules at all, tests)
-    /// hands out. It never verifies.
-    pub(crate) fn unchecked() -> Self {
-        Self {
-            token: String::new(),
-        }
-    }
-}
+pub use anybot_tools::Permit;
 
 /// What a valid permit says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,9 +108,7 @@ impl Permits {
             now_ms + PERMIT_TTL_MS
         );
         let sig = mac(&self.key, claims.as_bytes());
-        Permit {
-            token: format!("{}.{}", hex(claims.as_bytes()), hex(&sig)),
-        }
+        Permit::signed(format!("{}.{}", hex(claims.as_bytes()), hex(&sig)))
     }
 
     /// Check a token for running `tool` with `args` at `now_ms`.

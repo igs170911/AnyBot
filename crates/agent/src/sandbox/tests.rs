@@ -4,12 +4,12 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::jail::{Closed, Engine, Jail};
+use super::jail::{Engine, Jail};
 use super::plan::{Grant, plan};
 use super::spec::Spec;
 use super::{expand, profile};
-use crate::files::{Hide, Sandbox, SandboxCall};
-use crate::gate::SandboxRules;
+use anybot_core::SandboxRules;
+use anybot_tools::{Closed, Hide, Sandbox, SandboxCall};
 
 /// A fresh tree under `target/` (never the real home folder).
 fn tree(name: &str) -> PathBuf {

@@ -165,3 +165,11 @@ pub const VAULT_LAST4: &str = "末四碼";
 pub const VAULT_EXPIRY: &str = "有效期限";
 pub const VAULT_HINT: &str = "提示";
 pub const VAULT_VARIABLE: &str = "環境變數";
+
+pub const READ_RESULT_DESC: &str =
+    "重新讀取一個已收起的工具結果。給結果的編號（收起的結果上寫著「編號 #數字」）。";
+pub const READ_RESULT_ID: &str = "結果的編號";
+pub const READ_RESULT_BAD_ID: &str = "id 要是整數";
+pub fn result_not_found(id: u64) -> String {
+    format!("找不到編號 #{id} 的結果")
+}

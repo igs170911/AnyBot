@@ -19,6 +19,7 @@ const MODEL = [
   "crates/agent/src/files/words.rs",
   "crates/agent/src/sandbox/words.rs",
   "crates/agent/src/words.rs",
+  "crates/tools/src/words.rs",
   "crates/provider/src/words.rs",
   "crates/store/src/secrets/words.rs",
   // the scripted test agent speaks Chinese so the tests can check what reaches the chat
