@@ -29,7 +29,7 @@ test("a restart in the middle of a tool leaves the 繼續 card, and it goes on",
     await page.goto(`/#/chat/${bot}`);
     await page.getByLabel("訊息").fill("等一下再說");
     await page.getByLabel("訊息").press("Enter");
-    await expect(page.locator(".mood")).toContainText("正在執行：wait");
+    await expect(page.locator(".mood")).toContainText("正在使用 wait");
     const state = await ctx.storageState();
     await ctx.close();
     await server.kill();
