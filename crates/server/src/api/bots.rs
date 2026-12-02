@@ -1,10 +1,12 @@
 //! `/api/bots`: create, edit, delete and restore Bots, set their models, list templates.
 
+mod edit;
+mod members;
+mod models;
 #[cfg(test)]
 mod tests;
 
-use anybot_core::Face;
-use anybot_store::{Bot, BotModel, Error, NewBot, Target};
+use anybot_store::{Bot, Error, NewBot, Target};
 use axum::extract::{Path, Query, State};
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
@@ -19,13 +21,11 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/bots", get(list).post(create))
         .route("/bot-templates", get(templates))
-        .route("/bots/{id}", get(read).put(update).delete(remove))
+        .route("/bots/{id}", get(read).put(edit::update).delete(remove))
         .route("/bots/{id}/restore", post(restore))
-        .route("/bots/{id}/models", put(set_models))
-        .route("/bots/{id}/members", put(set_members))
+        .route("/bots/{id}/models", put(models::set_models))
+        .route("/bots/{id}/members", put(members::set_members))
 }
-
-const THINKING: &[&str] = &["auto", "fast", "balanced", "deep"];
 
 fn not_found() -> ApiError {
     ApiError::missing("not_found_bot")
@@ -55,25 +55,11 @@ fn view(b: &Bot) -> Value {
     })
 }
 
-fn model_view(m: &BotModel) -> Value {
-    json!({ "provider_id": m.provider_id, "model": m.model, "thinking": m.thinking })
-}
-
-fn models_view(models: &[BotModel]) -> Value {
-    let main = models.iter().find(|m| m.rank == 0).map(model_view);
-    let fallbacks: Vec<Value> = models
-        .iter()
-        .filter(|m| m.rank > 0)
-        .map(model_view)
-        .collect();
-    json!({ "main": main, "fallbacks": fallbacks })
-}
-
 async fn detail(state: &AppState, bot: &Bot) -> Result<Json<Value>, ApiError> {
     let models = state.db().get_bot_models(bot.id).await.map_err(map_error)?;
     let mut v = view(bot);
     v["members"] = json!(state.db().group_members(bot.id).await.map_err(map_error)?);
-    v["models"] = models_view(&models);
+    v["models"] = models::models_view(&models);
     Ok(Json(v))
 }
 
@@ -209,72 +195,6 @@ async fn create(
     detail(&state, &bot).await
 }
 
-#[derive(Deserialize)]
-struct UpdateBody {
-    name: Option<String>,
-    description: Option<String>,
-    instructions: Option<String>,
-    face: Option<Value>,
-    pinned: Option<bool>,
-    sort: Option<i64>,
-    /// Absent keeps the section, `null` takes the Bot out of it.
-    #[serde(default, deserialize_with = "present")]
-    group_id: Option<Option<i64>>,
-}
-
-fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<i64>>, D::Error> {
-    Option::<i64>::deserialize(d).map(Some)
-}
-
-/// Fields not in the body keep their stored value.
-fn merged(old: &Bot, b: UpdateBody) -> Result<NewBot, ApiError> {
-    let face = match b.face {
-        Some(v) => Face::from_json(&v).map_err(|e| ApiError::face(&e))?,
-        None => old.face.clone(),
-    };
-    let description = b.description.unwrap_or_else(|| old.description.clone());
-    let instructions = b.instructions.unwrap_or_else(|| old.instructions.clone());
-    if description.chars().count() > 200 {
-        return Err(ApiError::bad("desc_long"));
-    }
-    if instructions.chars().count() > 20_000 {
-        return Err(ApiError::bad("instructions_long"));
-    }
-    Ok(NewBot {
-        name: match b.name {
-            Some(n) => checked_name(&n)?,
-            None => old.name.clone(),
-        },
-        description,
-        instructions,
-        face,
-        pinned: b.pinned.unwrap_or(old.pinned),
-        sort: Some(b.sort.unwrap_or(old.sort)),
-        group_id: b.group_id.unwrap_or(old.group_id),
-    })
-}
-
-async fn update(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(body): Json<UpdateBody>,
-) -> Result<Json<Value>, ApiError> {
-    let old = state
-        .db()
-        .get_bot(id)
-        .await
-        .map_err(map_error)?
-        .ok_or_else(not_found)?;
-    let fields = merged(&old, body)?;
-    let bot = state
-        .db()
-        .update_bot(id, fields)
-        .await
-        .map_err(map_error)?
-        .ok_or_else(not_found)?;
-    detail(&state, &bot).await
-}
-
 async fn remove(
     State(state): State<AppState>,
     Path(id): Path<i64>,
@@ -296,108 +216,6 @@ async fn restore(
         .map_err(map_error)?
         .ok_or_else(not_found)?;
     detail(&state, &bot).await
-}
-
-#[derive(Deserialize)]
-struct ModelBody {
-    provider_id: i64,
-    model: String,
-    #[serde(default = "auto")]
-    thinking: String,
-}
-
-fn auto() -> String {
-    "auto".to_owned()
-}
-
-#[derive(Deserialize)]
-struct ModelsBody {
-    main: Option<ModelBody>,
-    #[serde(default)]
-    fallbacks: Vec<ModelBody>,
-}
-
-/// The model must be on the service's list, unless there is no list to go by:
-/// it is empty (never tested, or the service gives none) or the last test
-/// failed. Then the name the user typed is taken as it is.
-async fn check_model(state: &AppState, m: &ModelBody) -> Result<(), ApiError> {
-    if m.model.trim().is_empty() {
-        return Err(ApiError::bad("pick_model"));
-    }
-    if !THINKING.contains(&m.thinking.as_str()) {
-        return Err(ApiError::bad("bad_thinking"));
-    }
-    let p = state
-        .db()
-        .get_provider(m.provider_id)
-        .await
-        .map_err(map_error)?
-        .ok_or_else(|| ApiError::bad("not_found_provider"))?;
-    if !p.models.is_empty() && p.last_test_ok != Some(false) && !p.models.contains(&m.model) {
-        return Err(
-            ApiError::bad("provider_no_model").with(&[("provider", &p.name), ("model", &m.model)])
-        );
-    }
-    Ok(())
-}
-
-async fn set_models(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(body): Json<ModelsBody>,
-) -> Result<Json<Value>, ApiError> {
-    let chat = state.db().get_bot(id).await.map_err(map_error)?;
-    if chat.is_some_and(|b| b.kind == "group") {
-        return Err(ApiError::bad("group_no_model"));
-    }
-    if body.fallbacks.len() > 3 {
-        return Err(ApiError::bad("too_many_models"));
-    }
-    if body.main.is_none() && !body.fallbacks.is_empty() {
-        return Err(ApiError::bad("fallback_needs_main"));
-    }
-    let mut models = Vec::new();
-    for (rank, m) in (0_i64..).zip(body.main.iter().chain(&body.fallbacks)) {
-        check_model(&state, m).await?;
-        models.push(BotModel {
-            rank,
-            provider_id: m.provider_id,
-            model: m.model.clone(),
-            thinking: m.thinking.clone(),
-        });
-    }
-    if !state
-        .db()
-        .set_bot_models(id, models)
-        .await
-        .map_err(map_error)?
-    {
-        return Err(not_found());
-    }
-    let saved = state.db().get_bot_models(id).await.map_err(map_error)?;
-    Ok(Json(models_view(&saved)))
-}
-
-#[derive(Deserialize)]
-struct MembersBody {
-    members: Vec<i64>,
-}
-
-async fn set_members(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(body): Json<MembersBody>,
-) -> Result<Json<Value>, ApiError> {
-    if !state
-        .db()
-        .set_group_members(id, body.members)
-        .await
-        .map_err(map_error)?
-    {
-        return Err(not_found());
-    }
-    let saved = state.db().group_members(id).await.map_err(map_error)?;
-    Ok(Json(json!({ "members": saved })))
 }
 
 async fn templates(

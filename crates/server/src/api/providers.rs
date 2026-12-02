@@ -1,13 +1,16 @@
 //! `/api/providers`: the model services, and testing a connection.
 
 mod agent;
+mod clients;
 mod installed;
+mod templates;
+mod testing;
 #[cfg(test)]
 mod tests;
 mod usage;
 
-use anybot_provider::{AcpPool, Backoff, ErrorKind, Locality, ProviderError, Service, Timeouts};
-use anybot_store::{Db, NewProvider, Provider, Vault, ViewCtx};
+use anybot_provider::Locality;
+use anybot_store::{NewProvider, Provider};
 use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
@@ -17,13 +20,15 @@ use serde_json::{Value, json};
 use crate::error::ApiError;
 use crate::state::AppState;
 
+pub use clients::{saved_client, saved_client_of, timeouts_of};
+
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/providers", get(list).post(create))
-        .route("/providers/templates", get(templates))
-        .route("/providers/test", post(test_address))
+        .route("/providers/templates", get(templates::templates))
+        .route("/providers/test", post(testing::test_address))
         .route("/providers/{id}", put(update).delete(remove))
-        .route("/providers/{id}/test", post(test_saved))
+        .route("/providers/{id}/test", post(testing::test_saved))
         .route("/providers/{id}/usage", get(usage::get))
         .route("/providers/{id}/usage/refresh", post(usage::refresh))
 }
@@ -57,20 +62,12 @@ enum KeyChange {
     Clear,
 }
 
-fn openai() -> String {
+pub(super) fn openai() -> String {
     "openai".to_owned()
 }
 
 fn api_mode() -> String {
     "api".to_owned()
-}
-
-#[derive(Deserialize)]
-struct AddressBody {
-    base_url: String,
-    #[serde(default = "openai")]
-    protocol: String,
-    key: Option<String>,
 }
 
 fn view(p: &Provider) -> Value {
@@ -230,150 +227,4 @@ async fn remove(
 
 pub fn not_found() -> ApiError {
     ApiError::missing("not_found_provider")
-}
-
-/// Only prefill name, address and protocol; the user can change all of it.
-async fn templates() -> Json<Value> {
-    let programs: Vec<&str> = anybot_core::AGENTS.iter().map(|a| a.program).collect();
-    let installed =
-        installed::flags(&programs, |n| async move { installed::on_path(&n).await }).await;
-    let t = |name: &str, base_url: &str, protocol: &str| json!({ "name": name, "base_url": base_url, "protocol": protocol });
-    Json(json!({ "templates": [
-        t("OpenAI", "https://api.openai.com/v1", "openai"),
-        t("Claude", "https://api.anthropic.com", "anthropic"),
-        t("xAI", "https://api.x.ai/v1", "openai"),
-        t("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "openai"),
-        t("OpenRouter", "https://openrouter.ai/api/v1", "openai"),
-        t("Ollama", "http://<host>:11434/v1", "openai"),
-        t("Custom", "", "openai"),
-    ], "agents": anybot_core::AGENTS.iter().zip(installed).map(|(a, installed)| json!({
-        "kind": a.id, "name": a.name, "command": a.command,
-        "program": a.program, "login": a.login, "downloads": a.downloads, "installed": installed,
-    })).collect::<Vec<_>>() }))
-}
-
-/// The time limits from the settings.
-pub async fn timeouts(state: &AppState) -> Result<Timeouts, ApiError> {
-    Ok(timeouts_of(state.db()).await?)
-}
-
-/// The time limits from the settings in `db`.
-pub async fn timeouts_of(db: &Db) -> Result<Timeouts, anybot_store::Error> {
-    let mut values = Vec::new();
-    for key in [
-        anybot_provider::CONNECT_KEY,
-        anybot_provider::FIRST_TOKEN_KEY,
-        anybot_provider::IDLE_KEY,
-    ] {
-        let (v, _) = db.get_setting(key, ViewCtx::default()).await?;
-        values.push((key, v));
-    }
-    Ok(Timeouts::from_lookup(|k| {
-        values
-            .iter()
-            .find(|(key, _)| *key == k)
-            .map(|(_, v)| v.clone())
-    }))
-}
-
-/// A client for the service at `base_url`, sending `key` (if any) to that
-/// address only.
-pub async fn client(
-    state: &AppState,
-    protocol: &str,
-    base_url: &str,
-    key: Option<String>,
-) -> Result<Service, ProviderError> {
-    let t = timeouts(state)
-        .await
-        .map_err(|_| ProviderError::new(ErrorKind::Other))?;
-    Service::new(protocol, base_url, key, t, state.backoff())
-}
-
-/// A client for a saved service, with its key decrypted just for this call.
-pub async fn saved_client(state: &AppState, p: &Provider) -> Result<Service, ProviderError> {
-    saved_client_of(state.db(), state.vault(), state.backoff(), state.acp(), p).await
-}
-
-/// [`saved_client`] without the whole state.
-pub async fn saved_client_of(
-    db: &Db,
-    vault: &Vault,
-    backoff: Backoff,
-    acp: &AcpPool,
-    p: &Provider,
-) -> Result<Service, ProviderError> {
-    if p.mode == "agent" {
-        return agent::client(db, acp, p).await.map(Service::Acp);
-    }
-    let key = match p.key_secret_id {
-        Some(id) => vault
-            .reveal_for_request(db, id)
-            .await
-            .map_err(|e| ProviderError {
-                kind: ErrorKind::AuthInvalid,
-                message: e.to_string(),
-            })?,
-        None => None,
-    };
-    let t = timeouts_of(db)
-        .await
-        .map_err(|_| ProviderError::new(ErrorKind::Other))?;
-    Service::new(&p.protocol, &p.base_url, key, t, backoff)
-}
-
-fn outcome(r: Result<Vec<String>, ProviderError>) -> Value {
-    match r {
-        Ok(models) => json!({ "ok": true, "models": models }),
-        Err(e) => json!({ "ok": false, "error": { "kind": e.kind, "message": e.message } }),
-    }
-}
-
-/// Try an address that is not saved yet; stores nothing.
-async fn test_address(
-    State(state): State<AppState>,
-    Json(body): Json<AddressBody>,
-) -> Result<Json<Value>, ApiError> {
-    let base = anybot_provider::normalize_base_url(&body.base_url)
-        .ok_or_else(|| ApiError::bad("bad_url"))?;
-    let result = match client(
-        &state,
-        &body.protocol,
-        &base,
-        body.key.filter(|k| !k.trim().is_empty()),
-    )
-    .await
-    {
-        Ok(c) => c.list_models().await,
-        Err(e) => Err(e),
-    };
-    Ok(Json(outcome(result)))
-}
-
-/// Fetch the models of a saved service and remember them.
-async fn test_saved(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-) -> Result<Json<Value>, ApiError> {
-    let p = state.db().get_provider(id).await?.ok_or_else(not_found)?;
-    if p.mode == "agent" {
-        return agent::test(&state, &p).await;
-    }
-    let result = match saved_client(&state, &p).await {
-        Ok(c) => c.list_models().await,
-        Err(e) => Err(e),
-    };
-    let why = result.as_ref().err().map(|e| e.message.clone());
-    if let Some(why) = &why {
-        eprintln!(
-            "service test failed: {}: {}",
-            p.name,
-            anybot_provider::scrub(why)
-        );
-    }
-    state
-        .db()
-        .record_provider_test(id, result.as_ref().ok().cloned(), why.as_deref())
-        .await?;
-    Ok(Json(outcome(result)))
 }
