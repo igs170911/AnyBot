@@ -1,13 +1,17 @@
 import { type Key, t } from "../../../i18n";
-import type { Secret } from "../../../lib/secretsApi";
+import type { Secret, SecretKind } from "../../../lib/secretsApi";
+import { type FieldDrafts, fieldsProblem, isFieldKind } from "./fields";
 
-export type Tab = "all" | "service_key" | "command_key";
+export type Tab = "all" | SecretKind;
 
 /** The tabs of the list, in the current language. */
 export function tabs(): { value: Tab; label: string }[] {
   return [
     { value: "all", label: t("security.tabs.all") },
     { value: "service_key", label: t("security.tabs.service_key") },
+    { value: "login", label: t("security.tabs.login") },
+    { value: "card", label: t("security.tabs.card") },
+    { value: "contact", label: t("security.tabs.contact") },
     { value: "command_key", label: t("security.tabs.command_key") },
   ];
 }
@@ -19,7 +23,21 @@ export function kindLabel(kind: string): string {
   return KINDS.includes(kind) ? t(`security.kind.${kind}` as Key) : kind;
 }
 
-/** The secrets of a tab whose name, hint or variable contains the search text. */
+/** The words of a secret a search looks in (never a value). */
+function searchable(s: Secret): string[] {
+  const m = s.meta;
+  return [
+    s.name,
+    s.hint,
+    s.env_name ?? "",
+    m.username ?? "",
+    m.brand ?? "",
+    m.last4 ?? "",
+    ...(m.sites ?? []),
+  ];
+}
+
+/** The secrets of a tab whose name, hint, variable, site or user name contains the search text. */
 export function filterSecrets(
   list: Secret[],
   tab: Tab,
@@ -29,9 +47,7 @@ export function filterSecrets(
   return list.filter((s) => {
     if (tab !== "all" && s.kind !== tab) return false;
     if (!q) return true;
-    return [s.name, s.hint, s.env_name ?? ""].some((x) =>
-      x.toLowerCase().includes(q),
-    );
+    return searchable(s).some((x) => x.toLowerCase().includes(q));
   });
 }
 
@@ -54,7 +70,7 @@ export function lastUsedText(s: Secret, nowMs: number = Date.now()): string {
 }
 
 export type Draft = {
-  kind: "service_key" | "command_key";
+  kind: SecretKind;
   name: string;
   env_name: string;
   value: string;
@@ -65,10 +81,16 @@ export type Draft = {
 const ENV = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /** What is wrong with a draft, or "" when it can be saved. */
-export function draftProblem(d: Draft, editing: boolean): string {
+export function draftProblem(
+  d: Draft,
+  editing: boolean,
+  fields?: FieldDrafts,
+): string {
   const name = d.name.trim();
   if (!name) return t("security.problem.nameEmpty");
   if (/[{}]/.test(name)) return t("security.problem.nameBraces");
+  if (isFieldKind(d.kind) && fields)
+    return fieldsProblem(d.kind, fields, editing);
   if (d.kind === "command_key" && !ENV.test(d.env_name))
     return t("security.problem.envName");
   if (!editing && !d.value) return t("security.problem.valueEmpty");

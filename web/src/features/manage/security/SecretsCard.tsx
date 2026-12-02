@@ -1,4 +1,4 @@
-import { Plus, Search } from "lucide-react";
+import { FileUp, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { api, type Bot } from "../../../lib/api";
@@ -11,6 +11,8 @@ import {
 import { Button } from "../../../ui/Button";
 import { Segmented } from "../../../ui/Segmented";
 import { DeleteSecretDialog } from "./DeleteSecretDialog";
+import { ImportDialog } from "./ImportDialog";
+import { RevealDialog } from "./RevealDialog";
 import { SecretDialog } from "./SecretDialog";
 import { SecretRow } from "./SecretRow";
 import { filterSecrets, type Tab, tabs } from "./secrets";
@@ -25,6 +27,8 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Secret | "new" | null>(null);
   const [deleting, setDeleting] = useState<Secret | null>(null);
+  const [revealing, setRevealing] = useState<Secret | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -49,6 +53,7 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
   function done() {
     setEditing(null);
     setDeleting(null);
+    setImporting(false);
     load();
   }
 
@@ -57,10 +62,16 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
     <section className="card secrets">
       <div className="secrets-head">
         <h3>{t("security.card.title")}</h3>
-        <Button variant="primary" size="sm" onClick={() => setEditing("new")}>
-          <Plus size={14} />
-          {t("security.card.add")}
-        </Button>
+        <div className="secrets-head-actions">
+          <Button size="sm" onClick={() => setImporting(true)}>
+            <FileUp size={14} />
+            {t("security.card.import")}
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => setEditing("new")}>
+            <Plus size={14} />
+            {t("security.card.add")}
+          </Button>
+        </div>
       </div>
       <p className="sub">{t("security.card.blurb")}</p>
       <div className="secrets-bar">
@@ -100,6 +111,7 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
             s={s}
             bots={bots}
             onEdit={() => setEditing(s)}
+            onReveal={() => setRevealing(s)}
             onDelete={() => setDeleting(s)}
           />
         ))}
@@ -111,6 +123,12 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
           onClose={() => setEditing(null)}
           onSaved={done}
         />
+      )}
+      {revealing && (
+        <RevealDialog secret={revealing} onClose={() => setRevealing(null)} />
+      )}
+      {importing && (
+        <ImportDialog onClose={() => setImporting(false)} onImported={done} />
       )}
       {deleting && (
         <DeleteSecretDialog

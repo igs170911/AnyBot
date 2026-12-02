@@ -15,6 +15,7 @@ const base: Secret = {
   name: "github",
   env_name: "GITHUB_TOKEN",
   hint: "gh 用",
+  meta: {},
   bots: [],
   created_ms: 0,
   updated_ms: 0,

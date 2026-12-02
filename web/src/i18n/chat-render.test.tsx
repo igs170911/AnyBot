@@ -250,6 +250,7 @@ describe("the editors in english", () => {
       hint: "",
       bots: [],
       used_by: [],
+      meta: {},
       created_ms: at,
       updated_ms: at,
       last_used: null,

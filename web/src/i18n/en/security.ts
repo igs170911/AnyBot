@@ -4,6 +4,9 @@ export const security: Messages["security"] = {
   tabs: {
     all: "All",
     service_key: "Service keys",
+    login: "Logins",
+    card: "Cards",
+    contact: "Contact info",
     command_key: "Command secrets",
   },
   kind: {
@@ -27,6 +30,15 @@ export const security: Messages["security"] = {
     envName:
       "The variable name may only use letters, digits and underscores, and cannot start with a digit",
     valueEmpty: "The value cannot be empty",
+    sitesMany: "At most 10 websites",
+    password: "The password cannot be empty",
+    cardNumber: "The card number must be 12 to 19 digits",
+    cardLuhn: "The card number did not pass the check; please look for a typo",
+    cardExpiry: "The expiry must look like MM/YY, for example 12/29",
+    cardCvv: "The security code is 3 or 4 digits",
+    contactEmpty: "Fill in at least one of name, address, phone and email",
+    contactEmail: "The email needs an @",
+    phone: "A phone number may only have digits and + - ( ) spaces",
   },
   row: {
     unused: "Not used anywhere yet",
@@ -35,6 +47,8 @@ export const security: Messages["security"] = {
     usedIn: "Used in",
     lastUsed: "Last used",
     created: "Created",
+    reveal: "Show",
+    revealName: "Show {name}",
     edit: "Edit",
     editName: "Edit {name}",
     delete: "Delete",
@@ -80,6 +94,14 @@ export const security: Messages["security"] = {
     kind: "Kind",
     search: "Search secrets",
     none: "No secrets yet",
+    import: "Import CSV",
+    number: "Card number",
+    expiry: "Expiry",
+    cvv: "Security code",
+    holder: "Card holder",
+    billing: "Billing address",
+    locked:
+      "The card number cannot change once saved; to use another number, delete the card and add it again.",
     noMatch: "No matching secrets",
   },
   recovery: {
@@ -104,5 +126,41 @@ export const security: Messages["security"] = {
     wordsPlaceholder: "Paste the 24 words here, separated by spaces",
     unlock: "Unlock",
     wordsAria: "Recovery key",
+  },
+  login: {
+    sites: "Websites",
+    siteN: "Website {n}",
+    removeSite: "Remove website {n}",
+    addSite: "Add a website",
+    username: "Username",
+    password: "Password",
+    totp: "Two-step key",
+    totpPlaceholder:
+      "Optional: paste the key or an otpauth link; AnyBot works out the code",
+  },
+  contact: {
+    name: "Name",
+    address: "Address",
+    phone: "Phone",
+    email: "Email",
+  },
+  reveal: {
+    title: "{name}",
+    ask: "Type the login password again to see it.",
+    show: "Show",
+    failed: "Could not show it",
+    code: "Code",
+    codeLeft: "{n} s until the next one",
+  },
+  import: {
+    title: "Import CSV",
+    blurb:
+      "Works with CSV files from 1Password, Chrome, Edge, Safari, Firefox, Bitwarden and LastPass. Each line is listed first; nothing is added until you confirm.",
+    file: "Choose a CSV file",
+    ok: "Ready to import",
+    exists: "Already there",
+    error: "Problem: {why}",
+    failed: "Could not read this file",
+    run: "Import {n}",
   },
 };
