@@ -1,5 +1,6 @@
 import { KeyRound, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
+import { t, useT } from "../../../i18n";
 import type { Bot } from "../../../lib/api";
 import { type Secret, secretsApi } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
@@ -30,6 +31,7 @@ export function SecretDialog({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  useT();
   const editing = secret !== null;
   const [d, setD] = useState<Draft>(() => startDraft(secret));
   const [busy, setBusy] = useState(false);
@@ -61,15 +63,17 @@ export function SecretDialog({
       <div
         className="dialog secret-dialog"
         role="dialog"
-        aria-label={editing ? "修改秘密" : "新增秘密"}
+        aria-label={
+          editing ? t("security.dialog.edit") : t("security.dialog.add")
+        }
       >
         <h2>
           <KeyRound size={18} />
-          {editing ? "修改秘密" : "新增秘密"}
+          {editing ? t("security.dialog.edit") : t("security.dialog.add")}
           <button
             type="button"
             className="icon-btn dialog-x"
-            aria-label="關閉"
+            aria-label={t("security.dialog.close")}
             onClick={onClose}
           >
             <X size={18} />
@@ -77,17 +81,17 @@ export function SecretDialog({
         </h2>
         {!editing && (
           <Segmented
-            label="種類"
+            label={t("security.dialog.kind")}
             value={d.kind}
             options={[
-              { value: "command_key", label: "指令密鑰" },
-              { value: "service_key", label: "服務金鑰" },
+              { value: "command_key", label: t("security.tabs.command_key") },
+              { value: "service_key", label: t("security.tabs.service_key") },
             ]}
             onChange={(kind) => set({ kind })}
           />
         )}
         <label className="field">
-          <span>名稱</span>
+          <span>{t("security.dialog.name")}</span>
           <input
             value={d.name}
             placeholder="github"
@@ -96,7 +100,7 @@ export function SecretDialog({
         </label>
         {forCommand && (
           <label className="field">
-            <span>變數</span>
+            <span>{t("security.dialog.variable")}</span>
             <input
               className="mono"
               value={d.env_name}
@@ -106,32 +110,34 @@ export function SecretDialog({
           </label>
         )}
         <div className="field">
-          <span>值</span>
+          <span>{t("security.dialog.value")}</span>
           <input
-            aria-label="值"
+            aria-label={t("security.dialog.value")}
             className="mono"
             type={shown ? "text" : "password"}
             autoComplete="off"
             value={d.value}
-            placeholder={editing ? "留空表示不改（存好後不會再顯示）" : ""}
+            placeholder={editing ? t("security.dialog.valueKeep") : ""}
             onChange={(e) => set({ value: e.target.value })}
           />
           <Button size="sm" onClick={() => setShown(!shown)}>
-            {shown ? "隱藏" : "顯示"}
+            {shown ? t("security.dialog.hide") : t("security.dialog.show")}
           </Button>
         </div>
         <label className="field">
-          <span>提示</span>
+          <span>{t("security.dialog.hint")}</span>
           <input
             value={d.hint}
-            placeholder="給 Bot 看的，例如：gh 指令用"
+            placeholder={t("security.dialog.hintPlaceholder")}
             onChange={(e) => set({ hint: e.target.value })}
           />
         </label>
         {forCommand && (
           <fieldset className="secret-bots">
-            <legend>Bot 可以用</legend>
-            {bots.length === 0 && <p className="sub">還沒有 Bot</p>}
+            <legend>{t("security.dialog.botsCan")}</legend>
+            {bots.length === 0 && (
+              <p className="sub">{t("security.dialog.noBot")}</p>
+            )}
             {bots
               .filter((b) => b.kind === "bot")
               .map((b) => (
@@ -145,25 +151,27 @@ export function SecretDialog({
                 </label>
               ))}
             <p className="sub">
-              勾選的 Bot 才能在指令裡用 {"{{secret:名稱}}"}，看不到內容。
+              {t("security.dialog.botsNote", {
+                ph: `{{secret:${t("security.dialog.phName")}}}`,
+              })}
             </p>
           </fieldset>
         )}
         {insecure && (
           <p className="secret-warn" role="note">
             <TriangleAlert size={14} />
-            目前沒有加密連線，建議改用 https
+            {t("security.dialog.insecure")}
           </p>
         )}
         {problem && d.name !== "" && <p className="error">{problem}</p>}
         <div className="actions">
-          <Button onClick={onClose}>取消</Button>
+          <Button onClick={onClose}>{t("security.dialog.cancel")}</Button>
           <Button
             variant="primary"
             disabled={busy || problem !== ""}
             onClick={save}
           >
-            {editing ? "儲存" : "新增"}
+            {editing ? t("security.dialog.save") : t("security.dialog.addBtn")}
           </Button>
         </div>
       </div>

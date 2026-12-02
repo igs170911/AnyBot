@@ -1,13 +1,17 @@
 import { gateZh } from "./gate-zh";
 import { auth } from "./zh/auth";
+import { avatar } from "./zh/avatar";
+import { bots } from "./zh/bots";
 import { chat } from "./zh/chat";
 import { err } from "./zh/err";
+import { face } from "./zh/face";
 import { lib } from "./zh/lib";
 import { manage } from "./zh/manage";
 import { models } from "./zh/models";
 import { notify } from "./zh/notify";
 import { palette } from "./zh/palette";
 import { pwa } from "./zh/pwa";
+import { security } from "./zh/security";
 import { setup } from "./zh/setup";
 import { shell } from "./zh/shell";
 import { system } from "./zh/system";
@@ -28,6 +32,10 @@ export const zhTW = {
   setup,
   auth,
   manage,
+  bots,
+  avatar,
+  face,
+  security,
   models,
   system,
   ui,
