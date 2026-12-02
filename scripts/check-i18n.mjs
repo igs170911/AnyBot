@@ -19,6 +19,7 @@ const MODEL = [
   "crates/agent/src/prompt.rs",
   "crates/agent/src/prompt/",
   "crates/agent/src/files/words.rs",
+  "crates/agent/src/sandbox/words.rs",
 ];
 // The server's own translation tables are the place for Chinese, like web/src/i18n/.
 const CATALOG = ["crates/core/src/catalog/"];

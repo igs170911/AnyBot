@@ -16,6 +16,7 @@ mod projection;
 mod prompt;
 mod regenerate;
 mod runner;
+mod sandbox;
 mod slots;
 mod title;
 mod tools;
@@ -39,6 +40,7 @@ pub use projection::{
     Card, Item, LoopView, QueuedItem, ResumeTool, Status, StepItem, TurnError, project, queue_of,
 };
 pub use prompt::build_messages;
+pub use sandbox::{Closed, Engine, Jail, LAUNCH_ARG, launch as sandbox_launch};
 pub use slots::ThreadState;
 pub use tools::{
     AllowAll, BoxFuture, Gate, GateCall, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, Toolbox,

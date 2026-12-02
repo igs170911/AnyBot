@@ -25,6 +25,8 @@ pub enum Why {
     Error,
     /// The user already refused this very call in this turn.
     Refused,
+    /// This machine has no sandbox, so a command is asked (FR-gate-19).
+    NoSandbox,
 }
 
 impl Why {
@@ -38,6 +40,7 @@ impl Why {
             Self::AskAll => "ask_all",
             Self::Error => "error",
             Self::Refused => "refused",
+            Self::NoSandbox => "no_sandbox",
         }
     }
 }
