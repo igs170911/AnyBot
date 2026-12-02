@@ -59,7 +59,7 @@ pub fn build_messages(instructions: &str, events: &[Event]) -> Vec<Message> {
 
 /// Like [`build_messages`] for one member of a group chat: its own earlier
 /// answers are assistant messages, the other members' are user messages that
-/// start with `【name】`.
+/// start with `【name】`, and the user's own words start with `【使用者】`.
 pub(crate) fn build_group_messages(
     instructions: &str,
     events: &[Event],
@@ -77,6 +77,12 @@ fn build(instructions: &str, events: &[Event], group: Option<&GroupView<'_>>) ->
         match e.data.kind.as_str() {
             "chat.user" => {
                 if let Some(t) = text_of(e) {
+                    // in a group the user's words are labelled like the members'
+                    let t = if group.is_some() {
+                        format!("【使用者】{t}")
+                    } else {
+                        t
+                    };
                     push(&mut out, Role::User, t);
                 }
             }
