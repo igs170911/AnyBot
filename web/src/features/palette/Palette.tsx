@@ -1,0 +1,227 @@
+import {
+  Cpu,
+  MessageSquare,
+  Moon,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  Sun,
+} from "lucide-react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { ChatFace } from "../../avatar/ChatFace";
+import { api, type Bot } from "../../lib/api";
+import { go, useRoute } from "../../lib/router";
+import { applyTheme } from "../../theme/theme";
+import {
+  actionItems,
+  botItems,
+  GROUP_LABEL,
+  type Icon,
+  type Item,
+} from "./items";
+import { step } from "./match";
+import { usePaletteData } from "./usePaletteData";
+import "./palette.css";
+
+const MAC =
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad/.test(navigator.platform);
+const MOD = MAC ? "⌘" : "Ctrl";
+
+const ICONS: Record<Icon, ReactNode> = {
+  plus: <Plus size={16} />,
+  settings: <SlidersHorizontal size={16} />,
+  chat: <MessageSquare size={16} />,
+  cpu: <Cpu size={16} />,
+  sliders: <SlidersHorizontal size={16} />,
+  theme: <Moon size={16} />,
+};
+
+/** ⌘K (Ctrl+K elsewhere): a centred box to jump to a Bot, a conversation, or a setting. */
+export function Palette() {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [at, setAt] = useState(0);
+  const route = useRoute();
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const close = useCallback(() => setOpen(false), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing || e.key.toLowerCase() !== "k") return;
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      setQuery("");
+      setAt(0);
+      setOpen((o) => !o);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  const jump = useCallback((bot: number, thread: number) => {
+    go(`#/chat/${bot}/${thread}`);
+    setOpen(false);
+  }, []);
+  const data = usePaletteData(open, query, jump);
+
+  const currentId = route.page === "chat" ? route.bot : undefined;
+  const dark = document.documentElement.dataset.theme === "dark";
+  const toggleTheme = () => {
+    const next = dark ? "light" : "dark";
+    applyTheme(next);
+    void api.putSetting("appearance.theme", next).catch(() => {});
+  };
+  const items: Item[] = [
+    ...botItems(data.bots, query, (b) => go(`#/chat/${b.id}`)),
+    ...data.threads,
+    ...actionItems(data.bots, query, {
+      current: data.bots.find((b) => b.id === currentId),
+      go,
+      newThread: (b) =>
+        void api
+          .createThread(b.id)
+          .then((t) => go(`#/chat/${b.id}/${t.id}`))
+          .catch(() => {}),
+      toggleTheme,
+      dark,
+    }),
+  ];
+  const run = (item: Item | undefined) => {
+    if (!item) return;
+    setOpen(false);
+    item.run();
+  };
+  const active = Math.min(at, Math.max(items.length - 1, 0));
+  useEffect(() => {
+    listRef.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  });
+
+  if (!open) return null;
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setAt(step(active, e.key === "ArrowDown" ? 1 : -1, items.length));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      run(items[active]);
+    }
+  };
+  return (
+    <div className="pal-scrim">
+      <button
+        type="button"
+        className="pal-bg"
+        tabIndex={-1}
+        aria-label="關閉"
+        onClick={close}
+      />
+      <div
+        className="pal"
+        role="dialog"
+        aria-label="快速跳轉"
+        onKeyDown={onKeyDown}
+      >
+        <label className="pal-input">
+          <Search size={18} />
+          <input
+            ref={(el) => el?.focus()}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="pal-list"
+            aria-label="搜尋"
+            placeholder="搜尋 Bot、對話、設定"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setAt(0);
+            }}
+          />
+          <kbd>esc</kbd>
+        </label>
+        <div className="pal-list" id="pal-list" role="listbox" ref={listRef}>
+          <Rows
+            items={items}
+            active={active}
+            setAt={setAt}
+            run={run}
+            bots={data.bots}
+            dark={dark}
+          />
+          {items.length === 0 ? (
+            <p className="pal-none">找不到符合的項目</p>
+          ) : null}
+        </div>
+        <footer className="pal-foot">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd> 選 <kbd>↵</kbd> 打開
+          </span>
+          <span>
+            <kbd>{MOD}</kbd>
+            <kbd>K</kbd> 隨時叫出
+          </span>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function Rows(props: {
+  items: Item[];
+  active: number;
+  setAt: (n: number) => void;
+  run: (i: Item) => void;
+  bots: Bot[];
+  dark: boolean;
+}) {
+  const out: ReactNode[] = [];
+  let last = "";
+  props.items.forEach((item, i) => {
+    if (item.group !== last) {
+      last = item.group;
+      out.push(
+        <p className="pal-head" key={`h${item.group}`} role="presentation">
+          {GROUP_LABEL[item.group]}
+        </p>,
+      );
+    }
+    out.push(
+      <div
+        key={item.key}
+        role="option"
+        tabIndex={-1}
+        aria-selected={i === props.active}
+        className="pal-row"
+        onMouseMove={() => i !== props.active && props.setAt(i)}
+        onClick={() => props.run(item)}
+        onKeyDown={() => {}}
+      >
+        <span className="pal-icon">{iconOf(item, props.bots, props.dark)}</span>
+        <span className="pal-label">{item.label}</span>
+        <span className="pal-right">{item.right}</span>
+      </div>,
+    );
+  });
+  return <>{out}</>;
+}
+
+function iconOf(item: Item, bots: Bot[], dark: boolean): ReactNode {
+  if (item.bot) return <ChatFace bot={item.bot} bots={bots} scale={1.5} />;
+  if (item.icon === "theme" && !dark) return <Moon size={16} />;
+  if (item.icon === "theme") return <Sun size={16} />;
+  if (item.icon) return ICONS[item.icon];
+  return <MessageSquare size={16} />;
+}
