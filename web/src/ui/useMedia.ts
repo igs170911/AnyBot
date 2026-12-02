@@ -1,16 +1,24 @@
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
-/** Whether a CSS media query matches now, and follows it as the window changes. */
+/**
+ * Whether a CSS media query matches now, and follows it as the window
+ * changes. Read from the query at every render (not kept in state), so a
+ * render that comes before the query's change event (a resize and a
+ * navigation in the same moment) already sees the new answer.
+ */
 export function useMedia(query: string): boolean {
-  const [on, setOn] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia(query);
-    const sync = () => setOn(m.matches);
-    sync();
-    m.addEventListener("change", sync);
-    return () => m.removeEventListener("change", sync);
-  }, [query]);
-  return on;
+  const subscribe = useCallback(
+    (changed: () => void) => {
+      const m = window.matchMedia(query);
+      m.addEventListener("change", changed);
+      return () => m.removeEventListener("change", changed);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+  );
 }
 
 /** The phone layout: the title switcher becomes a bottom sheet. */

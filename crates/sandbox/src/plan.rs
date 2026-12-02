@@ -85,3 +85,7 @@ pub fn plan(no_read: &[PathBuf], no_write: &[PathBuf], work: &Path) -> Vec<(Path
     }
     rules.into_iter().collect()
 }
+
+#[cfg(test)]
+#[path = "plan_tests.rs"]
+mod tests;

@@ -1,7 +1,14 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import type { ApprovalCardData } from "../../lib/chatTypes";
+import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { ApprovalCard } from "./ApprovalCard";
 
 afterEach(cleanup);
@@ -58,5 +65,45 @@ describe("ApprovalCard", () => {
     expect(
       screen.getByRole("button", { name: t("gate.card.allowOnce") }),
     ).not.toBeNull();
+  });
+
+  it("allow_always_shows_the_drafted_rule_and_saves_the_edited_target", async () => {
+    const api = fakeApi({ "POST /gate/answer": { ok: true } });
+    render(<ApprovalCard card={card()} turnId={4} botName="Bot" />);
+    fireEvent.click(always() as HTMLElement);
+    const target = screen.getByLabelText(t("gate.card.target"));
+    fireEvent.change(target, { target: { value: "rm -rf dist" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: t("gate.card.saveAllow") }),
+    );
+    await waitFor(() =>
+      expect(api.called("POST /gate/answer")).toHaveLength(1),
+    );
+    const body = api.called("POST /gate/answer")[0].body as {
+      choice: string;
+      rules: { target: string }[];
+    };
+    expect(body.choice).toBe("allow_always");
+    expect(body.rules[0].target).toContain("rm -rf dist");
+  });
+
+  it("back_returns_from_the_draft_to_the_four_buttons", () => {
+    render(<ApprovalCard card={card()} turnId={4} botName="Bot" />);
+    fireEvent.click(
+      screen.getByRole("button", { name: t("gate.card.denyAlways") }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: t("gate.card.back") }));
+    expect(always()).not.toBeNull();
+  });
+
+  it("a_failed_answer_shows_an_error_and_enables_the_buttons_again", async () => {
+    fakeApi({ "POST /gate/answer": () => reply(500, { error: "gone" }) });
+    render(<ApprovalCard card={card()} turnId={4} botName="Bot" />);
+    const deny = screen.getByRole("button", { name: t("gate.card.denyOnce") });
+    fireEvent.click(deny);
+    await waitFor(() =>
+      expect(document.querySelector(".gate-error")).not.toBeNull(),
+    );
+    expect((deny as HTMLButtonElement).disabled).toBe(false);
   });
 });

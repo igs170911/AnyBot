@@ -143,3 +143,7 @@ pub fn clip(text: &str) -> String {
     let head: String = text.chars().take(MAX_RESULT_CHARS).collect();
     format!("{head}\n{}", crate::words::CLIPPED)
 }
+
+#[cfg(test)]
+#[path = "tool_tests.rs"]
+mod tests;

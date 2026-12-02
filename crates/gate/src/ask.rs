@@ -281,3 +281,7 @@ impl PermissionGate {
         Ok(tx.is_some_and(|tx| tx.send(Answer { choice, rules }).is_ok()))
     }
 }
+
+#[cfg(test)]
+#[path = "ask_tests.rs"]
+mod tests;

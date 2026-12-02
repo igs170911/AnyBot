@@ -165,3 +165,7 @@ impl Connected<IncomingStream<'_, Mux>> for Peer {
         *stream.remote_addr()
     }
 }
+
+#[cfg(test)]
+#[path = "mux_tests.rs"]
+mod tests;

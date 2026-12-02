@@ -130,3 +130,7 @@ pub(crate) fn rejects_images(e: &ProviderError) -> bool {
     e.kind == ErrorKind::Unsupported
         || (e.kind == ErrorKind::Other && anybot_core::flat(&e.message).contains("status=400"))
 }
+
+#[cfg(test)]
+#[path = "attach_tests.rs"]
+mod tests;

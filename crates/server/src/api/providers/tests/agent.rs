@@ -19,23 +19,23 @@ pub(super) fn fake() -> String {
     ]
     .iter()
     .collect();
+    // always build (a no-op when it is up to date): a binary left over from
+    // before a change to the fake agent would answer the old way
     BUILD.call_once(|| {
-        if !path.exists() {
-            let status = std::process::Command::new(env!("CARGO"))
-                .args([
-                    "build",
-                    "-q",
-                    "-p",
-                    "anybot-provider",
-                    "--bin",
-                    "fake_acp_agent",
-                ])
-                .status();
-            assert!(
-                status.is_ok_and(|s| s.success()),
-                "could not build the fake agent"
-            );
-        }
+        let status = std::process::Command::new(env!("CARGO"))
+            .args([
+                "build",
+                "-q",
+                "-p",
+                "anybot-provider",
+                "--bin",
+                "fake_acp_agent",
+            ])
+            .status();
+        assert!(
+            status.is_ok_and(|s| s.success()),
+            "could not build the fake agent"
+        );
     });
     path.to_string_lossy().into_owned()
 }

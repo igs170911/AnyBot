@@ -98,3 +98,7 @@ pub async fn scan(config: ScanConfig) -> Vec<Ipv4Addr> {
     found.extend(lan.into_iter().filter(|ip| Some(*ip) != skip));
     found
 }
+
+#[cfg(test)]
+#[path = "scan_tests.rs"]
+mod tests;

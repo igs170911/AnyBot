@@ -179,3 +179,7 @@ async fn waiting(state: &AppState, kind: PushKind, bot_id: i64, thread_id: i64, 
     };
     notify(state, &notice).await;
 }
+
+#[cfg(test)]
+#[path = "notify_tests.rs"]
+mod tests;

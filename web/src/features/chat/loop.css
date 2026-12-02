@@ -223,18 +223,6 @@
   stroke-linecap: round;
 }
 
-.ctx[data-level="long"] .ctx-ring,
-.ctx[data-level="long"] .ctx-meter > i {
-  stroke: var(--st-wait);
-  background: var(--st-wait);
-}
-
-.ctx[data-level="full"] .ctx-ring,
-.ctx[data-level="full"] .ctx-meter > i {
-  stroke: var(--st-error);
-  background: var(--st-error);
-}
-
 .ctx[data-level="full"] .ctx-chip {
   color: var(--st-error);
 }
@@ -260,7 +248,7 @@
   font-size: var(--fs-body);
 }
 
-.ctx-head span {
+.ctx-pop .ctx-head span {
   color: var(--sub);
   font-size: var(--fs-caption);
   font-variant-numeric: tabular-nums;
@@ -278,6 +266,19 @@
   height: 100%;
   border-radius: var(--rpill);
   background: var(--st-ok);
+}
+
+/* after the plain meter fill so the level colours win */
+.ctx[data-level="long"] .ctx-ring,
+.ctx[data-level="long"] .ctx-meter > i {
+  stroke: var(--st-wait);
+  background: var(--st-wait);
+}
+
+.ctx[data-level="full"] .ctx-ring,
+.ctx[data-level="full"] .ctx-meter > i {
+  stroke: var(--st-error);
+  background: var(--st-error);
 }
 
 .ctx-note {

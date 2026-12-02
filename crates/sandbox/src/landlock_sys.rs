@@ -62,3 +62,7 @@ pub fn restrict(plan: &[(PathBuf, Grant)]) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "landlock_sys_tests.rs"]
+mod tests;

@@ -200,3 +200,7 @@ fn apply_patch(
     tx.commit()?;
     Ok(Some(patch.name.unwrap_or(old_name)))
 }
+
+#[cfg(test)]
+#[path = "write_tests.rs"]
+mod tests;

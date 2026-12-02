@@ -63,7 +63,8 @@ test("drawer_changes_model_without_leaving_chat", async ({ page, context }) => {
     const drawer = page.getByRole("dialog", { name: "Bot 設定" });
     await expect(drawer).toBeVisible();
     const box = await drawer.boundingBox();
-    expect(box?.width).toBe(440);
+    // layout widths come back as floats (439.99994): compare to the half pixel
+    expect(box?.width).toBeCloseTo(440, 0);
 
     // the instructions save when the box loses focus
     const text = drawer.getByLabel("指示");

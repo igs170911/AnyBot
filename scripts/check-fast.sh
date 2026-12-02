@@ -31,7 +31,7 @@ if [ "$WEB" = 1 ]; then
   { [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci; }
   npm run --silent typecheck
   # shellcheck disable=SC2086
-  [ -z "$WEBFILES" ] || npm exec --no -- biome check --no-errors-on-unmatched $WEBFILES
+  [ -z "$WEBFILES" ] || npm exec --no -- biome check --error-on-warnings --no-errors-on-unmatched $WEBFILES
   npm run --silent tokens
   # shellcheck disable=SC2086
   [ -z "$WEBFILES" ] || npm exec --no -- vitest related --run --passWithNoTests $WEBFILES

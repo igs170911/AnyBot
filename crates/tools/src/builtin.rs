@@ -101,3 +101,7 @@ impl Tool for Wait {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "builtin_tests.rs"]
+mod tests;

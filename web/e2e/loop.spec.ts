@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
@@ -11,6 +11,33 @@ const say = async (page: Page, text: string) => {
   await page.getByLabel("訊息").press("Enter");
 };
 
+const BLOBS = path.resolve(import.meta.dirname, "../../target/e2e-data/blobs");
+
+/** Every blob file in the shared server's folder, with when it was last written. */
+function blobFiles(): Map<string, number> {
+  const out = new Map<string, number>();
+  if (!existsSync(BLOBS)) return out;
+  for (const sub of readdirSync(BLOBS)) {
+    const dir = path.join(BLOBS, sub);
+    if (!statSync(dir).isDirectory()) continue;
+    for (const f of readdirSync(dir)) {
+      const p = path.join(dir, f);
+      out.set(p, statSync(p).mtimeMs);
+    }
+  }
+  return out;
+}
+
+/**
+ * What the hourly clean-up does after 30 days (FR-act-6), to the blobs this
+ * test wrote or used only: the other specs' blobs on the shared server stay.
+ */
+function expireBlobsSince(before: Map<string, number>) {
+  for (const [p, at] of blobFiles()) {
+    if (before.get(p) !== at) rmSync(p, { force: true });
+  }
+}
+
 /** Ask for `name` once with `args`, then answer. */
 const once =
   (name: string, args: unknown, answer: string) =>
@@ -18,6 +45,14 @@ const once =
     s.results === 0
       ? { call: [{ name, args }], say: "我來看看。" }
       : { say: answer };
+
+// The first-use tips pop up over the reply (the hover that opens its menu
+// would land on the tip) and over the box: in these specs they are read already.
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() =>
+    localStorage.setItem("anybot.tips.seen", JSON.stringify(["reply", "send"])),
+  );
+});
 
 async function openSteps(page: Page) {
   await page.locator(".reply .text").first().hover();
@@ -80,14 +115,11 @@ test("a prompt message past its 30 days shows 內容已過期", async ({
   await login(context);
   const bot = await loopBot(context, "過期Bot", svc);
   await page.goto(`/#/chat/${bot}`);
+  const before = blobFiles();
   // a message of 4 KiB or more is kept as a blob, not in the event (FR-act-3)
   await say(page, `長訊息 ${"字".repeat(2000)}`);
   await expect(page.locator(".reply .text").last()).toContainText("好了");
-  // what the hourly clean-up does after 30 days (FR-act-6)
-  rmSync(path.resolve(import.meta.dirname, "../../target/e2e-data/blobs"), {
-    recursive: true,
-    force: true,
-  });
+  expireBlobsSince(before);
   await openSteps(page);
   await page.locator(".step-line").first().click();
   const text = page.locator(".step-prompt-text");
@@ -106,9 +138,6 @@ test("a prompt message past its 30 days shows 內容已過期", async ({
   await text.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
-  // the first-visit tip over the send button would cover the box
-  const tip = page.getByRole("button", { name: "知道了" });
-  if (await tip.isVisible()) await tip.click();
   await page.screenshot({ path: `${SCREENS}/prompt-expired-phone.png` });
   await svc.stop();
 });
@@ -246,7 +275,7 @@ test("the length bar shows the percent and 整理對話 makes the summary box", 
   await expect(box).toContainText("較早的對話已整理成摘要");
   await box.getByRole("button").click();
   await expect(box).toContainText("測試摘要");
-  const after = await chip.locator(".ctx-pct").innerText();
-  expect(parseInt(after, 10)).toBeGreaterThanOrEqual(0);
+  const after = await chip.locator(".ctx-pct").textContent();
+  expect(parseInt(after ?? "", 10)).toBeGreaterThanOrEqual(0);
   await svc.stop();
 });

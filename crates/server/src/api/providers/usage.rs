@@ -170,3 +170,7 @@ pub(super) async fn refresh(
     }
     answer(&state, &p, q.since_ms).await
 }
+
+#[cfg(test)]
+#[path = "usage_tests.rs"]
+mod tests;

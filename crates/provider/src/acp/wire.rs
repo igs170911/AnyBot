@@ -273,3 +273,7 @@ impl Drop for Peer {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "wire_tests.rs"]
+mod tests;

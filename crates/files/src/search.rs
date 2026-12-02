@@ -207,3 +207,7 @@ fn clip_line(line: &str) -> String {
     let cut: String = line.chars().take(MAX_LINE_CHARS).collect();
     format!("{cut}…")
 }
+
+#[cfg(test)]
+#[path = "search_tests.rs"]
+mod tests;

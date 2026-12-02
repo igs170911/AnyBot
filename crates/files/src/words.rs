@@ -341,3 +341,7 @@ pub fn kills_anybot(what: &str) -> String {
         "「{what}」會連 AnyBot 自己一起停掉，所以沒有執行。要停自己開的程式，用它的 PID 或更準確的名字；背景指令用 terminal 的 stop 停。"
     )
 }
+
+#[cfg(test)]
+#[path = "words_tests.rs"]
+mod tests;

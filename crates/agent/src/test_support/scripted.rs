@@ -291,6 +291,13 @@ impl Probe {
 
 struct DropFlag(Arc<std::sync::atomic::AtomicBool>, bool);
 
+impl DropFlag {
+    /// The run finished: dropping it now is not a cut.
+    fn finish(&mut self) {
+        self.1 = true;
+    }
+}
+
 impl Drop for DropFlag {
     fn drop(&mut self) {
         if !self.1 {
@@ -316,11 +323,13 @@ impl Tool for Probe {
         self.runs.fetch_add(1, Ordering::SeqCst);
         self.args_seen.lock().unwrap().push(args.clone());
         let out = (self.answer)(&args);
-        let (takes, flag) = (self.takes, self.dropped.clone());
+        // made before the future so that dropping it unpolled (a stop that
+        // lands right after `tool.started`) also counts as cut short
+        let mut guard = DropFlag(self.dropped.clone(), false);
+        let takes = self.takes;
         Box::pin(async move {
-            let mut guard = DropFlag(flag, false);
             tokio::time::sleep(takes).await;
-            guard.1 = true;
+            guard.finish();
             out
         })
     }

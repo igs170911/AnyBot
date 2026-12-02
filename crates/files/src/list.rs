@@ -83,3 +83,7 @@ fn size(bytes: u64) -> String {
         _ => format!("{:.1} MB", bytes as f64 / 1_048_576.0),
     }
 }
+
+#[cfg(test)]
+#[path = "list_tests.rs"]
+mod tests;

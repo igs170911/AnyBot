@@ -164,8 +164,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fe-avatar {
-    animation: none !important;
+  .fe-avatar,
+  .fe-avatar[data-state] {
+    animation: none;
   }
 }
 

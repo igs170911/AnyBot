@@ -106,3 +106,7 @@ impl Tool for VaultList {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "vault_tests.rs"]
+mod tests;

@@ -102,3 +102,7 @@ impl Pusher {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "send_tests.rs"]
+mod tests;

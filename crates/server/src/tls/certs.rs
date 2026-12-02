@@ -178,3 +178,7 @@ pub(crate) fn fingerprint(pem: &str) -> Result<String, TlsError> {
         .collect();
     Ok(hex.join(":"))
 }
+
+#[cfg(test)]
+#[path = "certs_tests.rs"]
+mod tests;

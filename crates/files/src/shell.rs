@@ -309,3 +309,7 @@ fn start_pty(
         s.exit,
     )))
 }
+
+#[cfg(test)]
+#[path = "shell_tests.rs"]
+mod tests;

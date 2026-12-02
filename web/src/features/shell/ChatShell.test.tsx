@@ -1,0 +1,223 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
+import type { Bot } from "../../lib/api";
+import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { ChatShell } from "./ChatShell";
+import { emit } from "./events.testutil";
+import { bot } from "./fixtures.testutil";
+
+vi.mock(
+  "../../lib/eventStream",
+  async () => (await import("./events.testutil")).eventStreamMock,
+);
+
+let phone = false;
+const BOTS = [
+  bot(1, { name: "Alpha", last_active_ms: 5 }),
+  bot(2, { name: "Beta", last_active_ms: 9 }),
+];
+
+beforeEach(() => {
+  phone = false;
+  window.location.hash = "#/";
+  vi.stubGlobal("matchMedia", () => ({
+    matches: phone,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function routes(bots: Bot[] = BOTS, extra: Record<string, unknown> = {}) {
+  return fakeApi({
+    "GET /bots": { bots },
+    "GET /groups": { groups: [] },
+    "GET /settings/:key": { value: 0, source: "default" },
+    "PUT /settings/:key": {},
+    "GET /tasks/counts": { waiting: 0, running: 0 },
+    ...extra,
+  });
+}
+
+function shell(
+  p: {
+    view?: string;
+    botId?: number;
+    threadId?: number;
+    page?: (v: string) => ReactNode;
+  } = {},
+) {
+  const props = {
+    view: p.view ?? "",
+    botId: p.botId,
+    threadId: p.threadId,
+    onLoggedOut: vi.fn(),
+    rail: { search: () => <i data-testid="search-slot" /> },
+    chat: (b: Bot, th?: number, seq?: number) => (
+      <p data-testid="chat">{`chat ${b.name} ${th ?? "-"} ${seq ?? "-"}`}</p>
+    ),
+    title: (b: Bot) => <h1>{`title ${b.name}`}</h1>,
+    page: (v: string) => (p.page ? p.page(v) : null),
+  };
+  return render(<ChatShell {...props} seq={p.threadId ? 4 : undefined} />);
+}
+
+describe("ChatShell", () => {
+  it("shows the chat and title slots for the open Bot, with the search slot in the rail", async () => {
+    routes();
+    shell({ botId: 2, threadId: 8, view: "chat" });
+    expect((await screen.findByTestId("chat")).textContent).toBe(
+      "chat Beta 8 4",
+    );
+    expect(screen.getByText("title Beta")).toBeTruthy();
+    expect(screen.getByTestId("search-slot")).toBeTruthy();
+  });
+
+  it("with no Bot open it asks you to pick one, or to add one", async () => {
+    routes([], { "GET /settings/:key": { value: 0, source: "default" } });
+    shell({ view: "x" });
+    expect(await screen.findByText(t("shell.noBotsManage"))).toBeTruthy();
+    cleanup();
+    routes();
+    shell({ view: "x" });
+    expect(await screen.findByText(t("shell.pickBot"))).toBeTruthy();
+  });
+
+  it("a rail page (such as 任務) takes the centre and its title the header", async () => {
+    routes();
+    shell({
+      view: "activity",
+      page: (v) => <section data-testid="page">{v}</section>,
+    });
+    expect((await screen.findByTestId("page")).textContent).toBe("activity");
+    expect(document.querySelector("header .title")?.textContent).toBe(
+      t("shell.views.activity"),
+    );
+  });
+
+  it("the usage page is titled like the activity view", async () => {
+    routes();
+    shell({ view: "usage", page: () => <b data-testid="page">u</b> });
+    await screen.findByTestId("page");
+    expect(document.querySelector("header .title")?.textContent).toBe(
+      t("shell.views.activity"),
+    );
+  });
+
+  it("falls back to the app name as title for an unknown view", async () => {
+    routes();
+    shell({ view: "weird" });
+    await screen.findByText(t("shell.pickBot"));
+    expect(document.querySelector("header .title")?.textContent).toBe("AnyBot");
+  });
+
+  it("a failed bot list leaves an empty shell instead of loading forever", async () => {
+    routes(BOTS, { "GET /bots": () => reply(500, { error: "x" }) });
+    shell({ view: "x" });
+    expect(await screen.findByText(t("shell.noBotsManage"))).toBeTruthy();
+  });
+
+  it("Ctrl+digit jumps to that Bot in rail order; other combos do nothing", async () => {
+    routes();
+    shell({ botId: 1, view: "chat" });
+    await screen.findByTestId("chat");
+    // the chat shows on commit, but the key listener is an effect that runs
+    // after it: flush effects so the keys do not race it on a busy machine
+    await act(async () => {});
+    fireEvent.keyDown(document, { key: "1", ctrlKey: true, shiftKey: true });
+    fireEvent.keyDown(document, { key: "9", ctrlKey: true });
+    fireEvent.keyDown(document, { key: "1" });
+    expect(window.location.hash).toBe("#/");
+    fireEvent.keyDown(document, { key: "1", ctrlKey: true });
+    expect(window.location.hash).toBe("#/chat/2");
+  });
+
+  it("looks again when a message lands or a bot changes, not for other events", async () => {
+    const api = routes();
+    shell({ botId: 1, view: "chat" });
+    await screen.findByTestId("chat");
+    const n = () => api.called("GET /bots").length;
+    const base = n();
+    act(() => emit("text.done"));
+    await waitFor(() => expect(n()).toBe(base + 1));
+    act(() => emit("bot.updated"));
+    await waitFor(() => expect(n()).toBe(base + 2));
+    act(() => emit("turn.started"));
+    expect(n()).toBe(base + 2);
+  });
+
+  it("opening a thread reloads the list so the unread dot clears", async () => {
+    const api = routes();
+    shell({ botId: 1, threadId: 3, view: "chat" });
+    await screen.findByTestId("chat");
+    await waitFor(() =>
+      expect(api.called("GET /bots").length).toBeGreaterThanOrEqual(2),
+    );
+  });
+
+  it("at the start the device goes back to the Bot it used last", async () => {
+    routes(BOTS, { "GET /settings/:key": { value: 2, source: "device" } });
+    shell({ view: "" });
+    await waitFor(() => expect(window.location.hash).toBe("#/chat/2"));
+  });
+
+  it("opening a Bot remembers it as this device's last one", async () => {
+    const api = routes();
+    shell({ botId: 1, view: "chat" });
+    await waitFor(() =>
+      expect(api.called("PUT /settings/:key")).toHaveLength(1),
+    );
+    expect(api.called("PUT /settings/:key")[0].path).toBe(
+      "/settings/device.last_bot",
+    );
+    expect(api.called("PUT /settings/:key")[0].body).toEqual({ value: 1 });
+  });
+
+  it("the back button opens the rail on desktop", async () => {
+    routes();
+    shell({ botId: 1, view: "chat" });
+    await screen.findByTestId("chat");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("shell.backToBots") }),
+    );
+    expect(document.querySelector("nav.rail.open")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t("shell.closeMenu") }));
+    expect(document.querySelector("nav.rail.open")).toBeNull();
+  });
+
+  it("on a phone the back button goes home from a chat, and home is the Bot list", async () => {
+    phone = true;
+    routes();
+    window.location.hash = "#/chat/1";
+    shell({ botId: 1, view: "chat" });
+    await screen.findByTestId("chat");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("shell.backToBots") }),
+    );
+    expect(window.location.hash).toBe("#/");
+    cleanup();
+    shell({ view: "" });
+    expect(await screen.findByLabelText(t("shell.phone.search"))).toBeTruthy();
+    expect(screen.getByText("Alpha")).toBeTruthy();
+  });
+});

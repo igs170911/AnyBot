@@ -98,3 +98,7 @@ pub(super) async fn set_models(
     let saved = state.db().get_bot_models(id).await.map_err(map_error)?;
     Ok(Json(models_view(&saved)))
 }
+
+#[cfg(test)]
+#[path = "models_tests.rs"]
+mod tests;
