@@ -1,8 +1,13 @@
-.PHONY: hooks stop e2e perf check-fast check test file-size web-check run
+.PHONY: hooks stop e2e  perf check-fast check-full check test file-size web-check run
 
 MAX_LINES ?= 500
 
-check-fast: file-size web-check
+# Only what the change touches (scripts/changed.mjs); unclear or build/config change = everything.
+check-fast:
+	@./scripts/check-fast.sh
+
+# Every check-fast gate on the whole repo.
+check-full: file-size web-check
 	node scripts/check-i18n.mjs
 	node scripts/check-tests.mjs
 	node scripts/check-deps.mjs
@@ -10,7 +15,7 @@ check-fast: file-size web-check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cargo test --workspace --quiet
 
-check: check-fast
+check: check-full
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --keep-going
 	cargo test --doc --workspace --quiet
 	node scripts/check-unused-deps.mjs
