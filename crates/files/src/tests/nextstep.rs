@@ -63,3 +63,24 @@ async fn edit_names_the_nearest_line_or_every_place() {
         .await;
     assert!(o.is_error && o.text.contains("a.rs"), "{}", o.text);
 }
+
+#[tokio::test]
+async fn a_trailing_ampersand_and_killing_anybot_are_refused_before_running() {
+    let r = rig("next-precheck").await;
+    let o = r
+        .call("shell", json!({"command": "touch made.txt &"}))
+        .await;
+    assert!(o.is_error && o.text.contains("timeout"), "{}", o.text);
+    assert!(!r.path("made.txt").exists());
+    let me = std::process::id();
+    let o = r
+        .call("shell", json!({"command": format!("kill -9 {me}")}))
+        .await;
+    assert!(
+        o.is_error && o.text.contains(&format!("kill {me}")),
+        "{}",
+        o.text
+    );
+    let o = r.call("shell", json!({"command": "echo fine 2>&1"})).await;
+    assert!(!o.is_error && o.text.contains("fine"), "{}", o.text);
+}

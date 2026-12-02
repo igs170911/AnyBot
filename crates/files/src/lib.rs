@@ -19,6 +19,7 @@ mod jobs;
 mod list;
 mod output;
 mod paths;
+mod precheck;
 mod pty;
 mod read;
 mod read_result;

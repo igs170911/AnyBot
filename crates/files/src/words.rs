@@ -331,3 +331,10 @@ pub const READ_RESULT_BAD_ID: &str = "id 要是整數";
 pub fn result_not_found(id: u64) -> String {
     format!("找不到編號 #{id} 的結果")
 }
+
+pub const TRAILING_AMPERSAND: &str = "指令結尾的 & 會把它丟到背景、沒有人收它的輸出，所以沒有執行。拿掉 & 再叫一次；跑很久的指令把 timeout 設大，超過時間會自動移到背景並給編號。";
+pub fn kills_anybot(what: &str) -> String {
+    format!(
+        "「{what}」會連 AnyBot 自己一起停掉，所以沒有執行。要停自己開的程式，用它的 PID 或更準確的名字；背景指令用 terminal 的 stop 停。"
+    )
+}
