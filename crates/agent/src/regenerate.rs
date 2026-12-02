@@ -14,6 +14,7 @@ impl Agent {
     /// the last round: only that member answers again.
     pub async fn regenerate(&self, thread_id: i64) -> Result<()> {
         let thread = self.thread(thread_id).await?;
+        self.settle(thread_id).await;
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
         self.ready_to_rerun(&thread).await?;
@@ -32,6 +33,7 @@ impl Agent {
     /// stored for the message itself.
     pub async fn resend(&self, thread_id: i64) -> Result<()> {
         let thread = self.thread(thread_id).await?;
+        self.settle(thread_id).await;
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
         self.ready_to_rerun(&thread).await?;
@@ -54,6 +56,19 @@ impl Agent {
             self.inner.cooldown.put(main.provider_id, &main.model);
         }
         Ok(())
+    }
+
+    /// A turn that just stored `turn.ended` still holds the thread for a moment
+    /// (it checks the queue under the thread's lock before letting go). A
+    /// press that follows the end right away waits for that instead of being
+    /// told the thread is busy. Called before taking the lock.
+    async fn settle(&self, thread_id: i64) {
+        for _ in 0..25 {
+            if self.active(thread_id).is_none() {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
     }
 
     /// The thread must be idle; a turn left open by a crash is closed.

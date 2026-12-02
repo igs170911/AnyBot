@@ -259,6 +259,18 @@ pub async fn wait_for(db: &Db, thread: i64, kind: &str, n: usize) {
     unreachable!("timed out waiting for {n} x {kind}; have {got:?}");
 }
 
+/// Wait until no turn of the thread runs any more (a turn lets go of the
+/// thread a moment after storing `turn.ended`).
+pub async fn wait_idle(s: &Setup) {
+    for _ in 0..400 {
+        if !s.agent.is_running(s.thread) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    unreachable!("timed out waiting for the thread to be idle");
+}
+
 /// Wait until the first turn has stored some text.
 pub async fn wait_delta(s: &Setup) {
     for _ in 0..400 {
