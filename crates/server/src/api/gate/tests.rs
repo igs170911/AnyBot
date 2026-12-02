@@ -225,3 +225,18 @@ async fn a_private_file_cannot_be_attached() {
         .await;
     assert_eq!(r.status, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn open_lists_the_bots_in_allow_all_mode() {
+    let mut c = login("gate_open").await;
+    let b = bot(&mut c).await;
+    assert_eq!(c.get("/api/gate/open").await.json["bots"], json!([]));
+    let url = format!("/api/settings/bot.permission_mode?bot={b}");
+    let put = |v: &str| Some(json!({"value": v}));
+    let r = c.send(Method::PUT, &url, put("allow_all"), &[]).await;
+    assert_eq!(r.status, StatusCode::OK);
+    let open = c.get("/api/gate/open").await;
+    assert_eq!(open.json["bots"], json!([{"id": b, "name": "守門"}]));
+    c.send(Method::PUT, &url, put("rules"), &[]).await;
+    assert_eq!(c.get("/api/gate/open").await.json["bots"], json!([]));
+}

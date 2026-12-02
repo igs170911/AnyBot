@@ -8,7 +8,7 @@
 mod tests;
 
 use anybot_gate::{Choice, Judgement, TryInput};
-use anybot_store::{Error, GATE_TEMPLATE, GateRule, NewGateRule};
+use anybot_store::{Error, GATE_TEMPLATE, GateRule, NewGateRule, ViewCtx};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post, put};
@@ -24,6 +24,7 @@ pub fn routes() -> Router<AppState> {
         .route("/gate/rules", get(list).post(add))
         .route("/gate/rules/copy", post(copy))
         .route("/gate/rules/{id}", put(update).delete(remove))
+        .route("/gate/open", get(open_bots))
         .route("/gate/try", post(try_it))
         .route("/gate/answer", post(answer))
         .route("/gate/sandbox", get(sandbox))
@@ -261,6 +262,26 @@ async fn answer(
         return Err(ApiError::conflict("gate:not_waiting"));
     }
     Ok(Json(json!({ "ok": true })))
+}
+
+/// The Bots that are in allow-all mode now (the red bar across the site, FR-gate-3).
+async fn open_bots(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let mut out = Vec::new();
+    for bot in state.db().list_bots(false).await.map_err(map)? {
+        let ctx = ViewCtx {
+            bot: Some(bot.id),
+            device: None,
+        };
+        let (mode, _) = state
+            .db()
+            .get_setting("bot.permission_mode", ctx)
+            .await
+            .map_err(map)?;
+        if mode == "allow_all" {
+            out.push(json!({ "id": bot.id, "name": bot.name }));
+        }
+    }
+    Ok(Json(json!({ "bots": out })))
 }
 
 /// What the sandbox must keep closed for a Bot (read by #115).

@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+import { login, SCREENS } from "./helpers";
+
+/** Gate screens and settings sync (M2.5-7). */
+
+const mode = (bot: number, value: string) => ({
+  data: { value },
+  url: `/api/settings/bot.permission_mode?bot=${bot}`,
+});
+
+test("allow-all shows a red bar on every page; one click goes back to rules", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(context);
+  const r = await context.request.post("/api/bots", {
+    data: { name: "放行甲" },
+  });
+  const bot = ((await r.json()) as { id: number }).id;
+  await page.goto("/#/");
+  await expect(page.locator(".open-bar")).toHaveCount(0);
+  // changed from elsewhere: the open page picks it up without a reload
+  const m = mode(bot, "allow_all");
+  await context.request.put(m.url, { data: m.data });
+  const bar = page.getByRole("alert").filter({ hasText: "放行甲" });
+  await expect(bar).toContainText("正在全部放行");
+  await page.screenshot({ path: `${SCREENS}/gate-open-bar-1440.png` });
+  await page.goto("/#/manage/system");
+  await expect(bar).toBeVisible();
+  await bar.getByRole("button", { name: "切回照規則" }).click();
+  await expect(page.locator(".open-bar")).toHaveCount(0);
+  const now = await context.request.get(
+    `/api/settings/bot.permission_mode?bot=${bot}`,
+  );
+  expect(((await now.json()) as { value: string }).value).toBe("rules");
+});
+
+test("the red bar fits a phone", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(context);
+  const r = await context.request.post("/api/bots", {
+    data: { name: "放行乙" },
+  });
+  const bot = ((await r.json()) as { id: number }).id;
+  const m = mode(bot, "allow_all");
+  await context.request.put(m.url, { data: m.data });
+  await page.goto("/#/");
+  await expect(page.locator(".open-bar")).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/gate-open-bar-390.png` });
+  await context.request.put(m.url, { data: { value: "rules" } });
+});
