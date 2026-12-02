@@ -1,0 +1,49 @@
+# AnyBot2
+
+AnyBot 的新版：一個執行檔（`anybot`），在自己的電腦上跑，用網頁跟你的 Bot 聊天。
+Bot 可以呼叫不同的模型服務、讀寫檔案、跑指令，每一步都先經過權限閘，所有事情都記在一張 SQLite 事件表裡。
+
+## 怎麼跑
+
+需要 Rust（版本釘在 `rust-toolchain.toml`）和 Node.js／npm。
+
+| 指令 | 做什麼 |
+|---|---|
+| `make hooks` | clone 後跑一次，裝 commit 前的檢查（每次 commit 自動跑 `make check-fast`） |
+| `make run` | 建網頁，用 `target/dev-data` 當資料夾起伺服器 |
+| `make check-fast` | commit 前的全部檢查（格式、clippy、測試、網頁型別和測試、依賴方向…），要在 2 分鐘內 |
+| `make check` | check-fast 再加文件連結、doctest、沒用到的依賴；交票前跑 |
+| `make e2e` | 端對端（Playwright，自己起暫時的伺服器）；截圖在 `target/screens/` |
+| `make stop` | 停掉這個 repo 的 `target/` 底下跑起來的程式 |
+
+平行開發用 `scripts/worktree.sh <名稱>` 開一個獨立的工作樹（見 `docs/SUPERVISOR.md`）。
+
+## 資料夾地圖
+
+```
+crates/
+  core/      型別、設定清單、權限模式、沙盒規則；不做 IO
+  store/     唯一碰 SQL 的地方：事件表、設定、帳號、Bot、討論串
+  tools/     工具介面（Tool、Gate、Permit、Sandbox…）
+  sandbox/   指令沙盒（Landlock、sandbox-exec）
+  gate/      權限閘：規則判斷、核准卡、permit 簽章
+  files/     檔案和指令工具（讀、改、搜尋、shell、terminal…）
+  provider/  模型服務（OpenAI、Anthropic、外接 Agent）
+  agent/     對話引擎：組 prompt、跑一輪、串流、停止、插話、群組
+  server/    HTTP：JSON API、SSE、登入、網頁檔
+  app/       執行檔：參數、開資料夾、把各模組接起來
+web/
+  src/lib/       共用的非畫面程式（api、事件串流…）
+  src/ui/        共用的畫面元件
+  src/features/  一個功能一個資料夾
+  src/theme/     設計變數；src/avatar/ 像素頭像；src/i18n/ 畫面文字
+  e2e/           Playwright 規格
+scripts/         檢查、e2e、停止、worktree、Leantime 的腳本
+docs/            給 agent 看的規範和架構說明
+```
+
+## 規則在哪裡
+
+- `AGENTS.md`：開發規範的唯一來源（關卡、寫法、資料夾結構、commit 格式）。
+- `docs/SUPERVISOR.md`：監督者的工作流程。
+- `docs/ARCHITECTURE.md`：crate 怎麼接、一個請求怎麼走、事件表和串流。

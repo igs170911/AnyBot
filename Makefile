@@ -4,11 +4,16 @@ MAX_LINES ?= 500
 
 check-fast: file-size web-check
 	node scripts/check-i18n.mjs
+	node scripts/check-tests.mjs
+	node scripts/check-deps.mjs
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cargo test --workspace --quiet
 
 check: check-fast
+	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --keep-going
+	cargo test --doc --workspace --quiet
+	node scripts/check-unused-deps.mjs
 
 test:
 	cargo test --workspace

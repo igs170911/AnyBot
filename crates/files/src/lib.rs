@@ -5,8 +5,8 @@
 //!   [`resolve_path`] for its real form; for `shell` it is `command`; for
 //!   `terminal` it is `id` and `action`.
 //! * The sandbox (#115) plugs in with [`Files::with_sandbox`].
-//! * Output the model gets is cut at [`output::MAX_CHARS`]; the whole is kept
-//!   and read back with `read_result` (see [`read_stored`]).
+//! * Output the model gets is cut at `output::MAX_CHARS`; the whole is kept
+//!   and read back with `read_result` (see `read_stored`).
 
 mod activity;
 mod edit;

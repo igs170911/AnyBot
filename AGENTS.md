@@ -50,7 +50,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 7. 規格沒寫、舊版也看不出來的行為，不要猜：票設 1，寫進「卡住」。
 8. 測試和試跑**不准用真的外部服務**：不啟動真的外接 Agent CLI（claude、codex、gemini…），用 `fake_acp_agent`；不打真的雲端 API，用 `provider/tests/fixtures` 和假伺服器；不碰系統 keyring，在資料夾放 `master.key`。
 9. 不准自己加新的關卡，也不准自己開新的頂層資料夾；覺得需要就交回監督者。
-10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 先在 `web/` 跑 `npm ci`，之後用 `npm run …` 或 `npm exec --no -- <工具>`。
+10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 用 `scripts/worktree.sh` 開（會連好或裝好 `web/node_modules`），之後用 `npm run …` 或 `npm exec --no -- <工具>`。
 11. 複製到剪貼簿一律用 `web/src/lib/clipboard.ts` 的 `copyText()`：使用者用 `http://區網IP:7700` 打開，瀏覽器在非 https 不給 `navigator.clipboard`。同樣的限制也擋 service worker、安裝成 App、系統通知：這些功能都要在 http 時顯示「請打開 https」，不能假設一定是 https（#246～#248）。
 12. **程式裡不放顯示用的中文（i18n，#256）**：畫面上的字一律寫在 `web/src/i18n/zh-TW.ts`（英文在 `en.ts`，兩份 key 一樣，型別會檢查），程式裡用 `t("區.名")`／`useT()`。伺服器給畫面的訊息改成「代碼＋參數」由網頁翻（錯誤是 `{error, code, params}`、存進資料庫或串流的訊息是 `@i18n:{"code":…,"params":…}`，網頁用 `lib/codedText.ts` 翻）；伺服器自己排版的字（推播、設定標籤、Bot 範本）寫在 `crates/core/src/catalog/`。`node scripts/check-i18n.mjs`（在 `make check-fast` 裡）會擋：`web/src` 和 `crates/*/src` 裡除了 `web/src/i18n/`、伺服器目錄、送給模型的提示詞檔（`scripts/check-i18n.mjs` 的 `MODEL`，新增要在那裡登記）以外，任何一行有中文都不過，沒有允許清單。日誌和命令列訊息寫英文。註解、測試不算。
 
@@ -69,14 +69,19 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 禁止 | `#[allow]` 屬性（`allow_attributes`）、`unsafe`（`forbid`）、`mod.rs`（`mod_module_files`） | `Cargo.toml` |
 | 禁止 | `std::env::var`、`var_os`、`vars` | `clippy.toml` `disallowed-methods` |
 | Rust 測試 | `cargo test --workspace` 全過 | `Makefile` |
+| 依賴方向 | crate 之間只能照第九節「依賴方向」依賴（只看一般依賴，不看 dev-dependencies）；多一條邊就擋。改依賴方向要同一次改 `scripts/deps-allowed.json` 和第九節那行字 | `scripts/check-deps.mjs`、`scripts/deps-allowed.json` |
+| 模組要有測試 | `crates/*/src` 裡超過 80 行、有函式的檔案，要有自己的 `#[cfg(test)]`、`名稱/tests.rs`／`名稱_tests.rs`，或 `crates/<c>/tests/` 裡有檔案提到它；舊的例外逐檔列在允許清單，只能減少（有了測試就要從清單刪掉） | `scripts/check-tests.mjs`、`scripts/test-allow.json` |
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check .`：Biome 建議規則全開、2 格空白縮排 | `web/biome.json` |
 | 網頁測試 | `vitest run` 全過 | `web/package.json` |
 | 設計值 | `web/src` 裡不准新增寫死的 `border-radius: 〇px` 和十六進位顏色；舊的例外逐檔列在允許清單，數量只能減少 | `web/scripts/check-ui-tokens.mjs`、`web/scripts/ui-token-allow.json` |
+| 文件連結 | `cargo doc --workspace --no-deps`，警告當錯誤：壞掉的 `[`型別`]` 連結、連到私有項目都不過（只在 `make check`） | `Makefile` 的 `check`（`RUSTDOCFLAGS="-D warnings"`） |
+| doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
+| 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
 
-**不在 commit 關卡裡、但交票前一定要跑**：`make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
+**不在 commit 關卡裡、但交票前一定要跑**：`make check`（check-fast 加下面三條）和 `make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
 
-**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。依賴方向檢查、`make check`（文件、doctest）、模組要有測試的檢查排在 M2.5（#273、#269），開了就補進上表。
+**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。
 
 **完成**的定義：check-fast 綠；`make e2e` 綠；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
@@ -85,10 +90,12 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 指令 | 做什麼 |
 |---|---|
 | `make hooks` | clone 後跑一次，裝 commit 前的檢查 |
-| `make check-fast` | 第五節的全部關卡 |
+| `make check-fast` | 第五節除了標「只在 `make check`」以外的全部關卡 |
+| `make check` | check-fast，再加文件連結、doctest、沒用到的依賴（交票前跑；單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
 | `cargo test -p <套件> <名稱>` | 只跑相關的測試（平常用這個，最後才跑 check-fast） |
 | `make e2e` 或 `./scripts/e2e.sh <spec>` | 端對端；截圖在 `target/screens/`，失敗的紀錄在 `target/e2e-results/` |
 | `make run` | 建網頁 + 用 `target/dev-data` 起伺服器 |
+| `scripts/worktree.sh <名稱>`／`--remove <名稱>` | 開／收平行開發用的 worktree（`target/wt/<名稱>`，共用 `web/node_modules`，不共用 Rust `target/`） |
 | `make stop`（`-n` 只列出不停） | 停掉這個 repo 的 `target/` 底下跑起來的所有程式 |
 | `make perf` | store 的效能測試（release，`--ignored`） |
 
@@ -141,16 +148,16 @@ web/src/
   features/<功能>/   一個功能一個資料夾，元件、css、測試放在一起
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
 scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
-docs/        給 agent 看的規範（SUPERVISOR.md）
+docs/        給 agent 看的規範（SUPERVISOR.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。
 2. **檔案到 400 行就照職責拆**（500 是機器擋的硬上限，不要擠到上限才拆）。server 一個資源一個檔；網頁 `lib/api` 也是一個資源一個檔。
 3. **有邏輯的模組要有自己的單元測試**（超過 80 行、有函式的檔案），只靠端對端間接測到不算。
-4. **改結構要同一次 commit 改文件**：新增 crate、改依賴方向、加一個子系統，就一起改這一節的結構圖、`docs/ARCHITECTURE.md`、`README.md`（有影響的話）。
+4. **改結構要同一次 commit 改文件**：新增 crate、改依賴方向、加一個子系統，就一起改這一節的結構圖、`docs/ARCHITECTURE.md`（crate 圖、依賴方向、請求路徑）、`README.md`（資料夾地圖，有影響的話）、`scripts/deps-allowed.json`（依賴方向有改的話）。
 5. **依賴只加在用到的 crate**，不要為了一個 crate 用的東西加到上層。
 6. 不做：Miri（禁止 unsafe，沒有用）、整包 `clippy::pedantic`（只挑有用的規則逐條開）。
 

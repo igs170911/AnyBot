@@ -5,7 +5,7 @@
 //! * Linux: Landlock. The `anybot` binary starts itself as a launcher
 //!   (`anybot __anybot_sandbox … -- argv`, see [`launch`]), closes itself in
 //!   and then becomes the command. Landlock only allows, so the plan leaves the
-//!   denied paths out of what is allowed (see [`plan`] for what follows).
+//!   denied paths out of what is allowed (see `plan` for what follows).
 //! * macOS: `sandbox-exec -p <profile>` with a profile made from the same rules
 //!   ([`profile`]).
 //! * Neither: [`Engine::None`]. The gate then asks about every command in
