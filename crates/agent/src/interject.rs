@@ -30,7 +30,12 @@ pub struct SendOutcome {
     pub duplicate: bool,
 }
 
-fn thread_event(thread: &Thread, kind: &str, body: Value) -> NewEvent {
+/// Whether the turn has begun running tools, so it reads 「立刻插話」 itself.
+fn in_loop(active: &crate::agent::Active) -> bool {
+    active.in_loop.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn thread_event(thread: &Thread, kind: &str, body: Value) -> NewEvent {
     let mut e = NewEvent::new(kind, "user", body.to_string());
     e.bot_id = Some(thread.bot_id);
     e.thread_id = Some(thread.id);
@@ -71,7 +76,9 @@ impl Agent {
             let mut e = thread_event(&thread, "interject.queued", body);
             e.client_id = Some(client_id);
             let (seq, new) = self.db().append_if_new(e).await?;
-            if new && mode == SendMode::Now {
+            // A turn that is running tools reads this at its next step; one
+            // that is only writing is stopped and this runs next.
+            if new && mode == SendMode::Now && !in_loop(&active) {
                 Self::push_first(&active, seq);
                 active.stop.send_replace(true);
             }
@@ -148,8 +155,10 @@ impl Agent {
             return Ok(false);
         }
         if let Some(active) = self.active(thread_id) {
-            Self::push_first(&active, seq);
-            active.stop.send_replace(true);
+            if !in_loop(&active) {
+                Self::push_first(&active, seq);
+                active.stop.send_replace(true);
+            }
         } else {
             self.drain_queue(&thread, &[seq]).await?;
             self.start(&thread).await;

@@ -1,0 +1,289 @@
+//! A model that answers by a rule (a closure over the request) and tools
+//! that count their runs, for the tests of the loop.
+
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use anybot_provider::{DoneReason, ErrorKind, Event, Part, ProviderError, Request, Role};
+use serde_json::{Value, json};
+use tokio::sync::mpsc;
+
+use crate::{BoxFuture, Gateway, Tool, ToolContext, ToolOutput};
+
+/// What the model does with one request.
+#[derive(Clone, Default)]
+pub struct Reply {
+    pub events: Vec<Event>,
+    /// Wait this long before the first event.
+    pub delay: Duration,
+    /// Send the events, then never end.
+    pub hang: bool,
+}
+
+impl Reply {
+    pub fn text(t: &str) -> Self {
+        Self {
+            events: vec![
+                Event::TextDelta { text: t.into() },
+                Event::Usage {
+                    input: 10,
+                    output: 5,
+                    cache_read: 0,
+                    cache_write: 0,
+                },
+                Event::Done {
+                    reason: DoneReason::Stop,
+                },
+            ],
+            ..Self::default()
+        }
+    }
+
+    /// Ask for tools: `(id, name, args)` each.
+    pub fn calls(calls: &[(&str, &str, Value)]) -> Self {
+        let mut events: Vec<Event> = calls
+            .iter()
+            .map(|(id, name, args)| Event::ToolCall {
+                id: (*id).into(),
+                name: (*name).into(),
+                args_json: args.to_string(),
+            })
+            .collect();
+        events.push(Event::Done {
+            reason: DoneReason::ToolCalls,
+        });
+        Self {
+            events,
+            ..Self::default()
+        }
+    }
+
+    pub fn fail(kind: ErrorKind) -> Self {
+        Self {
+            events: vec![Event::error(ProviderError::new(kind))],
+            ..Self::default()
+        }
+    }
+
+    /// Say `t` before whatever else this reply does.
+    #[must_use]
+    pub fn with_text(mut self, t: &str) -> Self {
+        self.events.insert(0, Event::TextDelta { text: t.into() });
+        self
+    }
+
+    #[must_use]
+    pub fn after(mut self, d: Duration) -> Self {
+        self.delay = d;
+        self
+    }
+}
+
+type Rule = dyn Fn(&Request) -> Reply + Send + Sync;
+
+/// The gateway: every request is kept, the rule answers.
+pub struct Scripted {
+    rule: Box<Rule>,
+    pub seen: Mutex<Vec<Request>>,
+}
+
+impl Scripted {
+    pub fn new(rule: impl Fn(&Request) -> Reply + Send + Sync + 'static) -> Arc<Self> {
+        Arc::new(Self {
+            rule: Box::new(rule),
+            seen: Mutex::new(Vec::new()),
+        })
+    }
+
+    pub fn requests(&self) -> Vec<Request> {
+        self.seen.lock().unwrap().clone()
+    }
+
+    /// Requests that are not summaries or stuck analyses.
+    pub fn steps(&self) -> Vec<Request> {
+        self.requests()
+            .into_iter()
+            .filter(|r| !is_aside(r))
+            .collect()
+    }
+}
+
+pub fn is_summary(r: &Request) -> bool {
+    let first = r
+        .messages
+        .first()
+        .map(anybot_provider::Message::text_joined)
+        .unwrap_or_default();
+    first.starts_with("【摘要】")
+}
+
+/// A title, a summary request or the stuck analysis, not a step of the loop.
+pub fn is_aside(r: &Request) -> bool {
+    if r.max_tokens.is_some() {
+        return true;
+    }
+    let first = r
+        .messages
+        .first()
+        .map(anybot_provider::Message::text_joined)
+        .unwrap_or_default();
+    let last = r
+        .messages
+        .last()
+        .map(anybot_provider::Message::text_joined)
+        .unwrap_or_default();
+    first.starts_with("【摘要】") || (r.tools.is_empty() && last.contains("你卡住了"))
+}
+
+/// How many tool results the conversation holds.
+pub fn results_in(r: &Request) -> usize {
+    r.messages
+        .iter()
+        .flat_map(|m| &m.content)
+        .filter(|p| matches!(p, Part::ToolResult { .. }))
+        .count()
+}
+
+/// All the text of the conversation.
+pub fn all_text(r: &Request, role: Role) -> String {
+    r.messages
+        .iter()
+        .filter(|m| m.role == role)
+        .map(anybot_provider::Message::text_joined)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+impl Gateway for Scripted {
+    fn chat(
+        &self,
+        _provider_id: i64,
+        req: Request,
+    ) -> Pin<Box<dyn Future<Output = Result<mpsc::Receiver<Event>, ProviderError>> + Send + '_>>
+    {
+        self.seen.lock().unwrap().push(req.clone());
+        let title = req.max_tokens.is_some() && !is_summary(&req);
+        let reply = if title {
+            Reply::text("標題")
+        } else {
+            (self.rule)(&req)
+        };
+        Box::pin(async move {
+            let (tx, rx) = mpsc::channel(16);
+            tokio::spawn(async move {
+                tokio::time::sleep(reply.delay).await;
+                for e in reply.events {
+                    if tx.send(e).await.is_err() {
+                        return;
+                    }
+                }
+                if reply.hang {
+                    tokio::time::sleep(Duration::from_secs(600)).await;
+                }
+            });
+            Ok(rx)
+        })
+    }
+}
+
+/// A tool that counts how often it ran and answers by a rule on its arguments.
+pub struct Probe {
+    name: &'static str,
+    category: Option<&'static str>,
+    pub runs: Arc<AtomicUsize>,
+    pub args_seen: Arc<Mutex<Vec<Value>>>,
+    answer: Box<dyn Fn(&Value) -> ToolOutput + Send + Sync>,
+    /// How long a run takes (stop cuts it short).
+    pub takes: Duration,
+    /// Set when a run was cut short by its future being dropped.
+    pub dropped: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl Probe {
+    pub fn new(
+        name: &'static str,
+        answer: impl Fn(&Value) -> ToolOutput + Send + Sync + 'static,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            name,
+            category: None,
+            runs: Arc::default(),
+            args_seen: Arc::default(),
+            answer: Box::new(answer),
+            takes: Duration::ZERO,
+            dropped: Arc::default(),
+        })
+    }
+
+    pub fn ok(name: &'static str) -> Arc<Self> {
+        Self::new(name, |_| ToolOutput::ok("結果"))
+    }
+
+    pub fn slow(name: &'static str, takes: Duration) -> Arc<Self> {
+        Arc::new(Self {
+            name,
+            category: None,
+            runs: Arc::default(),
+            args_seen: Arc::default(),
+            answer: Box::new(|_| ToolOutput::ok("慢慢做完了")),
+            takes,
+            dropped: Arc::default(),
+        })
+    }
+
+    pub fn in_category(name: &'static str, cat: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            name,
+            category: Some(cat),
+            runs: Arc::default(),
+            args_seen: Arc::default(),
+            answer: Box::new(|_| ToolOutput::ok("結果")),
+            takes: Duration::ZERO,
+            dropped: Arc::default(),
+        })
+    }
+
+    pub fn count(&self) -> usize {
+        self.runs.load(Ordering::SeqCst)
+    }
+}
+
+struct DropFlag(Arc<std::sync::atomic::AtomicBool>, bool);
+
+impl Drop for DropFlag {
+    fn drop(&mut self) {
+        if !self.1 {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+impl Tool for Probe {
+    fn name(&self) -> &str {
+        self.name
+    }
+    fn description(&self) -> &str {
+        "測試工具"
+    }
+    fn schema(&self) -> Value {
+        json!({ "type": "object" })
+    }
+    fn category(&self) -> Option<&str> {
+        self.category
+    }
+    fn run(&self, args: Value, _ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        self.runs.fetch_add(1, Ordering::SeqCst);
+        self.args_seen.lock().unwrap().push(args.clone());
+        let out = (self.answer)(&args);
+        let (takes, flag) = (self.takes, self.dropped.clone());
+        Box::pin(async move {
+            let mut guard = DropFlag(flag, false);
+            tokio::time::sleep(takes).await;
+            guard.1 = true;
+            out
+        })
+    }
+}

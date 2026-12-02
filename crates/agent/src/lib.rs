@@ -2,11 +2,13 @@
 //! runner that streams a model's answer into the event log.
 
 mod agent;
+mod control;
 mod cooldown;
 mod error;
 mod gateway;
 mod group;
 mod interject;
+mod looping;
 mod manage;
 mod projection;
 mod prompt;
@@ -20,12 +22,15 @@ mod turn;
 #[cfg(test)]
 mod test_support;
 
-pub use agent::{Agent, MessagesPage};
+pub use agent::{Agent, Decision, MessagesPage};
+pub use control::ContextInfo;
 pub use error::{Error, Result};
 pub use gateway::Gateway;
 pub use interject::{SendMode, SendOutcome};
 pub use manage::{ForkInfo, ThreadSummary};
-pub use projection::{Item, QueuedItem, Status, TurnError, project, queue_of};
+pub use projection::{
+    Card, Item, LoopView, QueuedItem, ResumeTool, Status, StepItem, TurnError, project, queue_of,
+};
 pub use prompt::build_messages;
 pub use slots::ThreadState;
 pub use tools::{

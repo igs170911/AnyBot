@@ -1,0 +1,175 @@
+//! The tool steps, the pause cards and the resume list of a turn, projected
+//! from its `tool.*`, `loop.*` and `turn.ended` events.
+
+use anybot_store::Event;
+use serde::Serialize;
+use serde_json::Value;
+
+use super::{Item, body};
+
+/// What a turn's tool events add to its item.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct LoopView {
+    /// The tools called, in order.
+    pub steps: Vec<StepItem>,
+    /// The card the turn waits at, if it does.
+    pub card: Option<Card>,
+    /// The tools of an interrupted turn.
+    pub resume: Vec<ResumeTool>,
+}
+
+/// One tool the Bot called: a line under 「顯示步驟」.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StepItem {
+    /// The call's id.
+    pub id: String,
+    /// The tool.
+    pub name: String,
+    /// The arguments.
+    pub args: Value,
+    /// `waiting` (for the user's permission), `running`, `done`, `failed`,
+    /// `denied` or `stopped`.
+    pub state: String,
+    /// What it returned, once it has.
+    pub result: Option<String>,
+    /// How long it took, in milliseconds.
+    pub duration_ms: Option<u64>,
+    /// Seq of the event that named the call.
+    pub seq: u64,
+}
+
+/// A card the turn waits at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Card {
+    /// The step limit was reached.
+    Limit {
+        /// Steps done.
+        steps: u64,
+        /// The limit that was reached.
+        limit: u64,
+    },
+    /// The Bot is going round in circles.
+    Stuck {
+        /// What counted as stuck.
+        reason: String,
+        /// Where it is stuck.
+        summary: String,
+        /// What it tried.
+        tried: String,
+        /// Why that did not work.
+        why: String,
+        /// Other ways to go on.
+        methods: Vec<String>,
+        /// What it needs from the user.
+        need: String,
+    },
+}
+
+/// A tool of an interrupted turn, for the 繼續 card.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ResumeTool {
+    /// The tool.
+    pub name: String,
+    /// `maybe` (it may have run), `not_run`, or `done`.
+    pub state: String,
+}
+
+fn text(v: &Value, key: &str) -> String {
+    v.get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// Apply a loop event to the turn's item. `false` if it is not one.
+pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
+    let Item::Bot { looped, .. } = item else {
+        return false;
+    };
+    let LoopView {
+        steps,
+        card,
+        resume,
+    } = &mut **looped;
+    let b = body(e);
+    let id = text(&b, "id");
+    match e.data.kind.as_str() {
+        "tool.call" => steps.push(StepItem {
+            id,
+            name: text(&b, "name"),
+            args: b.get("args").cloned().unwrap_or(Value::Null),
+            state: "waiting".into(),
+            result: None,
+            duration_ms: None,
+            seq: e.seq,
+        }),
+        "tool.started" => {
+            if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
+                s.state = "running".into();
+            }
+        }
+        "tool.finished" => {
+            if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
+                s.state = text(&b, "outcome");
+                s.result = Some(text(&b, "text"));
+                s.duration_ms = b.get("duration_ms").and_then(Value::as_u64);
+            }
+        }
+        "loop.paused" => *card = card_of(&b),
+        "loop.resolved" => *card = None,
+        "turn.ended" => {
+            *card = None;
+            *resume = resume_of(&b);
+            for s in steps
+                .iter_mut()
+                .filter(|s| matches!(s.state.as_str(), "waiting" | "running"))
+            {
+                s.state = "stopped".into();
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
+fn card_of(b: &Value) -> Option<Card> {
+    let n = |k: &str| b.get(k).and_then(Value::as_u64).unwrap_or(0);
+    match b.get("kind").and_then(Value::as_str)? {
+        "limit" => Some(Card::Limit {
+            steps: n("steps"),
+            limit: n("limit"),
+        }),
+        "stuck" => Some(Card::Stuck {
+            reason: text(b, "reason"),
+            summary: text(b, "summary"),
+            tried: text(b, "tried"),
+            why: text(b, "why"),
+            methods: b
+                .get("methods")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|m| m.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            need: text(b, "need"),
+        }),
+        _ => None,
+    }
+}
+
+fn resume_of(b: &Value) -> Vec<ResumeTool> {
+    b.get("resume")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .map(|t| ResumeTool {
+                    name: text(t, "name"),
+                    state: text(t, "state"),
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}

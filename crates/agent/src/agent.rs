@@ -28,6 +28,24 @@ pub(crate) struct Active {
     pub(crate) first: Mutex<Vec<u64>>,
     /// The turn the next turn replaces (a regenerate), used once.
     pub(crate) regen: Mutex<Option<i64>>,
+    /// Where the user's answer to a pause card goes while the turn waits.
+    pub(crate) decision: Mutex<Option<tokio::sync::oneshot::Sender<Decision>>>,
+    /// Whether the turn has begun running tools: 「立刻插話」 is then read at
+    /// the next step instead of stopping the turn.
+    pub(crate) in_loop: std::sync::atomic::AtomicBool,
+}
+
+/// The user's answer to a pause card (the step limit or being stuck).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decision {
+    /// Go on (after the limit: another round of steps).
+    Continue,
+    /// End the turn.
+    Stop,
+    /// Go on with the n-th method the Bot proposed (from 0).
+    Method(usize),
+    /// Go on as the user says.
+    Teach(String),
 }
 
 pub(crate) struct Inner {
@@ -35,6 +53,8 @@ pub(crate) struct Inner {
     pub(crate) gateway: Arc<dyn Gateway>,
     pub(crate) cooldown: Cooldown,
     pub(crate) tools: Toolbox,
+    /// How long a pause card waits for an answer.
+    pub(crate) pause_wait: Mutex<Duration>,
     active: Mutex<HashMap<i64, Arc<Active>>>,
     pub(crate) slots: Mutex<HashMap<i64, BotSlots>>,
     pub(crate) titling: Mutex<HashSet<i64>>,
@@ -102,6 +122,7 @@ impl Agent {
                 gateway,
                 cooldown: Cooldown::new(COOLDOWN),
                 tools,
+                pause_wait: Mutex::new(crate::turn::PAUSE_WAIT),
                 active: Mutex::new(HashMap::new()),
                 slots: Mutex::new(HashMap::new()),
                 titling: Mutex::new(HashSet::new()),
@@ -137,6 +158,8 @@ impl Agent {
             stop: watch::channel(false).0,
             first: Mutex::new(Vec::new()),
             regen: Mutex::new(regen),
+            decision: Mutex::new(None),
+            in_loop: std::sync::atomic::AtomicBool::new(false),
         });
         lock(&self.inner.active).insert(thread_id, a.clone());
         a
@@ -155,6 +178,16 @@ impl Agent {
         if removed {
             self.release(thread_id);
         }
+    }
+
+    /// Answer the pause card the thread's turn is waiting at. `false` if it
+    /// is not waiting at one.
+    pub fn decide(&self, thread_id: i64, decision: Decision) -> bool {
+        let Some(active) = self.active(thread_id) else {
+            return false;
+        };
+        let sender = lock(&active.decision).take();
+        sender.is_some_and(|tx| tx.send(decision).is_ok())
     }
 
     /// Take the items promoted to the front of the queue.
@@ -295,12 +328,18 @@ impl Agent {
     /// Close a turn that has no end because the server stopped. The caller
     /// holds the thread's lock and no runner is active.
     pub(crate) async fn recover(&self, thread: &Thread) -> Result<()> {
-        let page = self.db().thread_page(thread.id, u64::MAX, 100).await?;
-        let find = |kind: &str| page.iter().find(|e| e.data.kind == kind);
-        let Some(started) = find("turn.started") else {
+        let starts = self
+            .db()
+            .thread_events_of_kind(thread.id, "turn.started", 0, u64::MAX)
+            .await?;
+        let Some(started) = starts.last() else {
             return Ok(());
         };
-        if find("turn.ended").is_some_and(|e| e.seq > started.seq) {
+        let ends = self
+            .db()
+            .thread_events_of_kind(thread.id, "turn.ended", started.seq, u64::MAX)
+            .await?;
+        if !ends.is_empty() {
             return Ok(());
         }
         let Some(turn) = started.data.turn_id else {
@@ -323,10 +362,20 @@ impl Agent {
             )
             .await?;
         }
+        let steps = self
+            .db()
+            .thread_range(thread.id, started.seq, u64::MAX)
+            .await?
+            .into_iter()
+            .filter(|e| e.data.turn_id == Some(turn))
+            .collect::<Vec<_>>();
+        let resume = unfinished_tools(&steps);
+        let had_steps = steps.iter().any(|e| e.data.kind == "step.model");
         let body = json!({
-            "reason": "failed",
+            "reason": if had_steps { "interrupted" } else { "failed" },
             "error_kind": "interrupted",
             "message": "伺服器重新啟動，這次回覆中斷了",
+            "resume": resume,
             "usage": {},
         });
         self.note(thread, turn, "turn.ended", body).await?;
@@ -341,10 +390,55 @@ impl Agent {
         kind: &str,
         body: Value,
     ) -> Result<u64> {
+        self.note_at(thread, turn, None, kind, body).await
+    }
+
+    /// Append an event of a turn, with the step it belongs to.
+    pub(crate) async fn note_at(
+        &self,
+        thread: &Thread,
+        turn: i64,
+        step: Option<u32>,
+        kind: &str,
+        body: Value,
+    ) -> Result<u64> {
         let mut e = NewEvent::new(kind, "bot", body.to_string());
         e.bot_id = Some(thread.bot_id);
         e.thread_id = Some(thread.id);
         e.turn_id = Some(turn);
+        e.step = step.map(i64::from);
         Ok(self.db().append(e).await?)
     }
+}
+
+/// The tools of a turn that were asked for but did not finish: whether each
+/// may have run (it had started) or did not run at all.
+fn unfinished_tools(events: &[Event]) -> Vec<Value> {
+    let body = |e: &Event| serde_json::from_str::<Value>(&e.data.body).unwrap_or(Value::Null);
+    let id = |e: &Event| {
+        body(e)
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let has = |kind: &str, want: &str| events.iter().any(|e| e.data.kind == kind && id(e) == want);
+    events
+        .iter()
+        .filter(|e| e.data.kind == "tool.call")
+        .filter(|e| !has("tool.finished", &id(e)))
+        .map(|e| {
+            let state = if has("tool.started", &id(e)) {
+                "maybe"
+            } else {
+                "not_run"
+            };
+            let name = body(e)
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            json!({ "name": name, "state": state })
+        })
+        .collect()
 }

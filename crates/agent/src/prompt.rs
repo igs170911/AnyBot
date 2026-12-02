@@ -1,10 +1,14 @@
 //! Building the model's messages from a Bot's instructions and a thread's history.
 
 mod attach;
+mod steps;
+#[cfg(test)]
+mod steps_tests;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use attach::{Files, rejects_images, without_images};
+pub(crate) use steps::Replay;
 
 use anybot_provider::{Message, Part, Role};
 use anybot_store::Event;
@@ -82,7 +86,7 @@ fn user_parts(e: &Event, files: &Files) -> Vec<Part> {
 /// turn's final text in order. Messages of the same role in a row (a turn
 /// that failed before answering) are kept as parts of one message.
 pub fn build_messages(instructions: &str, events: &[Event]) -> Vec<Message> {
-    build(instructions, events, None, &Files::new())
+    build(instructions, events, None, &Files::new(), Replay::default())
 }
 
 /// [`build_messages`] with the bytes of the files the messages came with.
@@ -90,8 +94,9 @@ pub(crate) fn build_messages_with(
     instructions: &str,
     events: &[Event],
     files: &Files,
+    replay: Replay<'_>,
 ) -> Vec<Message> {
-    build(instructions, events, None, files)
+    build(instructions, events, None, files, replay)
 }
 
 /// Like [`build_messages`] for one member of a group chat: its own earlier
@@ -102,8 +107,9 @@ pub(crate) fn build_group_messages(
     events: &[Event],
     view: &GroupView<'_>,
     files: &Files,
+    replay: Replay<'_>,
 ) -> Vec<Message> {
-    build(instructions, events, Some(view), files)
+    build(instructions, events, Some(view), files, replay)
 }
 
 /// Turns whose answer was replaced by a regenerated one.
@@ -118,23 +124,62 @@ fn replaced_turns(events: &[Event]) -> Vec<(Option<i64>, i64)> {
         .collect()
 }
 
+/// The system message: the Bot's instructions (①), the environment (②),
+/// then what the screen can draw.
+fn system_text(instructions: &str, replay: Replay<'_>) -> String {
+    let mut parts = Vec::new();
+    if !instructions.trim().is_empty() {
+        parts.push(instructions);
+    }
+    parts.extend(replay.env);
+    parts.push(RENDER_NOTE);
+    parts.join("\n\n")
+}
+
 fn build(
     instructions: &str,
     events: &[Event],
     group: Option<&GroupView<'_>>,
     files: &Files,
+    replay: Replay<'_>,
 ) -> Vec<Message> {
-    let mut out = Vec::new();
-    let system = if instructions.trim().is_empty() {
-        RENDER_NOTE.to_owned()
-    } else {
-        format!("{instructions}\n\n{RENDER_NOTE}")
-    };
-    out.push(Message::text(Role::System, system));
+    let mut out = vec![Message::text(
+        Role::System,
+        system_text(instructions, replay),
+    )];
     let replaced = replaced_turns(events);
+    let summary = steps::Summary::latest(events);
+    let collapse = steps::collapse_before(events);
+    if let Some(s) = &summary {
+        out.push(s.message());
+    }
+    let mut calls = steps::Calls::default();
     for e in events {
-        match e.data.kind.as_str() {
+        if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
+            continue;
+        }
+        let kind = e.data.kind.as_str();
+        let redone = e
+            .data
+            .turn_id
+            .is_some_and(|t| replaced.contains(&(e.data.thread_id, t)));
+        if group.is_none() && !redone {
+            match kind {
+                "step.model" => calls.step(e, replay.model, &mut out),
+                "tool.started" => calls.began(e),
+                "tool.finished" => calls.finished(e, collapse, &mut out),
+                "loop.hint" => {
+                    calls.flush(&mut out);
+                    if let Some(t) = text_of(e) {
+                        push(&mut out, Role::User, t);
+                    }
+                }
+                _ => {}
+            }
+        }
+        match kind {
             "chat.user" => {
+                calls.flush(&mut out);
                 let mut parts = user_parts(e, files);
                 if group.is_some() && !parts.is_empty() {
                     // in a group the user's words are labelled like the members'
@@ -148,13 +193,11 @@ fn build(
                 }
             }
             "text.done" => {
-                if e.data
-                    .turn_id
-                    .is_some_and(|t| replaced.contains(&(e.data.thread_id, t)))
-                {
+                calls.flush(&mut out);
+                if redone {
                     continue;
                 }
-                let Some(t) = text_of(e) else { continue };
+                let Some(t) = final_text_of(e) else { continue };
                 match (group, speaker_of(e)) {
                     (Some(g), Some(who)) if who != g.me => {
                         push(&mut out, Role::User, format!("【{}】{t}", g.name_of(who)));
@@ -165,5 +208,17 @@ fn build(
             _ => {}
         }
     }
+    calls.flush(&mut out);
     out
+}
+
+/// The last step's words when the turn had steps (the earlier ones are in
+/// their own events), else all of the turn's text.
+fn final_text_of(e: &Event) -> Option<String> {
+    let v: Value = serde_json::from_str(&e.data.body).ok()?;
+    let t = v
+        .get("final")
+        .and_then(Value::as_str)
+        .or_else(|| v.get("text")?.as_str())?;
+    (!t.trim().is_empty()).then(|| t.to_owned())
 }

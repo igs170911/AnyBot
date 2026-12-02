@@ -1,5 +1,8 @@
 //! `/api/bots/{id}/thread` and `/api/threads/{id}/...`: chat messages, stop, queue.
 
+mod control;
+#[cfg(test)]
+mod control_tests;
 mod manage;
 #[cfg(test)]
 mod tests;
@@ -27,6 +30,7 @@ const MAX_LIMIT: u32 = 200;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .merge(control::routes())
         .merge(manage::routes())
         .route("/bots/{id}/thread", get(open))
         .route("/threads/{id}/messages", get(messages).post(send))

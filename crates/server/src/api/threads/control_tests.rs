@@ -1,0 +1,61 @@
+//! Tests of the card answers, resume, and the length bar.
+
+use axum::http::StatusCode;
+use serde_json::json;
+
+use crate::test_support::Client;
+
+async fn thread(name: &str) -> (Client, i64) {
+    let mut c = Client::fresh(name);
+    let r = c
+        .post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let b = c.post("/api/bots", json!({"name": "小聊"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let t = c.get(&format!("/api/bots/{b}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    (c, t)
+}
+
+#[tokio::test]
+async fn cards_need_a_waiting_turn_and_a_known_answer() {
+    let (mut c, t) = thread("control_decide").await;
+    let url = format!("/api/threads/{t}/decide");
+    let r = c.post(&url, json!({"decision": "continue"})).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    let r = c.post(&url, json!({"decision": "dance"})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = c
+        .post(&url, json!({"decision": "teach", "text": "  "}))
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = c
+        .post("/api/threads/999/decide", json!({"decision": "stop"}))
+        .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn resume_and_summarize_refuse_when_there_is_nothing_to_do() {
+    let (mut c, t) = thread("control_resume").await;
+    let r = c.post(&format!("/api/threads/{t}/resume"), json!({})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    let r = c
+        .post(&format!("/api/threads/{t}/summarize"), json!({}))
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn the_length_bar_reports_percent_and_limits() {
+    let (mut c, t) = thread("control_context").await;
+    let r = c.get(&format!("/api/threads/{t}/context")).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json["window"], 128_000);
+    assert_eq!(r.json["percent"], 0);
+    assert_eq!(r.json["start_pct"], 50);
+    assert_eq!(r.json["summarized"], false);
+}

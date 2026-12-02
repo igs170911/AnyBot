@@ -28,6 +28,7 @@ use serde_json::Value;
 use tokio::sync::watch;
 
 pub use builtin::builtin_tools;
+pub(crate) use builtin::utc_text;
 
 /// Longest result handed to the model, in characters.
 pub const MAX_RESULT_CHARS: usize = 20_000;

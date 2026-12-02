@@ -139,7 +139,7 @@ impl Db {
         self.read(move |conn| {
             let mut stmt = conn.prepare_cached(&format!(
                 "SELECT {COLUMNS} FROM events
-                 WHERE thread_id = ?1 AND seq < ?2 AND kind != 'text.delta'
+                 WHERE thread_id = ?1 AND seq < ?2 AND kind NOT IN ('text.delta', 'step.prompt')
                  ORDER BY seq DESC LIMIT ?3"
             ))?;
             let rows = stmt.query_map(params![thread_id, from_seq(before), limit], from_row)?;
@@ -182,7 +182,7 @@ impl Db {
         self.read(move |conn| {
             let mut stmt = conn.prepare_cached(&format!(
                 "SELECT {COLUMNS} FROM events
-                 WHERE thread_id = ?1 AND seq >= ?2 AND seq < ?3 AND kind != 'text.delta'
+                 WHERE thread_id = ?1 AND seq >= ?2 AND seq < ?3 AND kind NOT IN ('text.delta', 'step.prompt')
                  ORDER BY seq"
             ))?;
             let rows = stmt.query_map(
@@ -228,7 +228,7 @@ impl Db {
         self.read(move |conn| {
             let mut stmt = conn.prepare_cached(&format!(
                 "SELECT {COLUMNS} FROM events
-                 WHERE thread_id = ?1 AND seq <= ?2 AND kind != 'text.delta' ORDER BY seq"
+                 WHERE thread_id = ?1 AND seq <= ?2 AND kind NOT IN ('text.delta', 'step.prompt') ORDER BY seq"
             ))?;
             let rows = stmt.query_map(params![thread_id, from_seq(upto)], from_row)?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

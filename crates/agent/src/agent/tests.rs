@@ -32,9 +32,10 @@ fn texts(items: &[Item]) -> Vec<String> {
     items
         .iter()
         .map(|i| match i {
-            Item::User { text, .. } | Item::Bot { text, .. } | Item::Notice { text, .. } => {
-                text.clone()
-            }
+            Item::User { text, .. }
+            | Item::Bot { text, .. }
+            | Item::Notice { text, .. }
+            | Item::Summary { text, .. } => text.clone(),
         })
         .collect()
 }

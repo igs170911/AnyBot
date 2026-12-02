@@ -1,32 +1,48 @@
-//! One turn: call the Bot's models in order, stream the answer into events.
+//! One turn: the Bot's loop of steps, each a call to its models and the
+//! tools they ask for, written into the event log.
 
+mod call;
+mod context;
+#[cfg(test)]
+mod context_tests;
+#[cfg(test)]
+mod crash_tests;
+mod exec;
+#[cfg(test)]
+mod loop_tests;
+mod machine;
+mod pause;
+#[cfg(test)]
+mod pause_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod vision_tests;
 
+use std::sync::Arc;
 use std::time::Instant;
 
-use anybot_provider::{ErrorKind, Event, Message, ProviderError, Request, Thinking, Usage, scrub};
-use anybot_store::{BotModel, NewEvent, PlanReading, Thread};
+use anybot_provider::{ErrorKind, Message, Thinking, Usage};
+use anybot_store::{BotModel, Thread};
 use serde_json::{Value, json};
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 
 use crate::agent::{Active, Agent};
 use crate::error::Result;
 use crate::group::Voice;
-use crate::prompt::{
-    GroupView, build_group_messages, build_messages_with, rejects_images, without_images,
-};
+use crate::looping::{Estimator, LoopSettings, Tracker};
+use crate::prompt::Files;
+use crate::prompt::{GroupView, Replay, build_group_messages, build_messages_with};
+use crate::tools::Tool;
 
-/// Most events taken from the stream in one go before writing.
-const BATCH: usize = 64;
+pub(crate) use pause::WAIT as PAUSE_WAIT;
 
-/// How one call to a model ended.
-enum Ended {
-    Done,
-    Stopped,
-    Failed(ProviderError),
+/// A tool call the model asked for.
+#[derive(Debug, Clone)]
+pub(crate) struct Call {
+    pub id: String,
+    pub name: String,
+    pub args_json: String,
 }
 
 /// How a turn ended, for the group round that ran it.
@@ -40,18 +56,47 @@ pub(crate) struct Outcome {
     pub stopped: bool,
 }
 
+/// What the messages are built from again whenever the conversation changes.
+enum Base {
+    Bot {
+        instructions: String,
+    },
+    Group {
+        instructions: String,
+        me: i64,
+        names: Vec<(i64, String)>,
+    },
+}
+
+/// Which ways out of a conversation that is too long were tried (FR-loop-14).
+#[derive(Default)]
+struct Rescue {
+    images: bool,
+    collapse: bool,
+    summary: bool,
+}
+
 struct Turn<'a> {
     agent: &'a Agent,
     thread: &'a Thread,
+    active: &'a Active,
     id: i64,
     started: Instant,
     messages: Vec<Message>,
     stop: watch::Receiver<bool>,
-    /// Text written so far.
+    /// Text written so far, every step's.
     text: String,
-    /// Whether anything of the answer has been shown, thinking included.
+    /// The current step's words.
+    step_text: String,
+    /// The tools the current step asked for.
+    step_calls: Vec<Call>,
+    /// The current step's reasoning and its signature.
+    step_think: (String, String),
+    /// Whether anything of this step's answer has been shown, thinking included.
     output_started: bool,
+    /// Counts of the call in progress, and of the whole turn.
     usage: Usage,
+    total: Usage,
     /// The group member answering, in a group chat.
     speaker: Option<i64>,
     /// Place in the round, as `(nth, total)`.
@@ -62,6 +107,37 @@ struct Turn<'a> {
     call_error: Option<&'static str>,
     /// The turn this one replaces, if it regenerates an answer.
     regenerates: Option<i64>,
+    /// The Bot whose models, tools and settings are used.
+    who: i64,
+    base: Base,
+    set: LoopSettings,
+    /// The tools offered to the model.
+    tools: Vec<Arc<dyn Tool>>,
+    models: Vec<BotModel>,
+    /// The model in use: an index of `models`.
+    cur: usize,
+    step: u32,
+    /// Steps allowed so far; the pause card adds another round.
+    allowed: u32,
+    tracker: Tracker,
+    est: Estimator,
+    /// The guess for the prompt of the current call, before correction.
+    est_raw: u64,
+    /// A summary being written in the background.
+    summary: Option<oneshot::Receiver<context::Written>>,
+    /// How many messages the last `step.prompt` event covered.
+    logged: usize,
+    /// The messages changed since, other than by adding to the end.
+    prompt_dirty: bool,
+    /// The step at which the last summary was put in place.
+    summarized_at: u32,
+    rescue: Rescue,
+    /// Pictures are left out of requests.
+    strip: bool,
+    /// The stuck handling already tried a method by itself.
+    auto_tried: bool,
+    /// Words for the model that go after the next tool results.
+    hints: Vec<String>,
 }
 
 fn thinking_of(s: &str) -> Thinking {
@@ -93,6 +169,18 @@ fn model_ref(m: &BotModel) -> Value {
     json!({ "provider_id": m.provider_id, "model": m.model })
 }
 
+/// The environment block of the prompt: today's date (UTC).
+fn environment() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    let text = crate::tools::utc_text(secs);
+    format!(
+        "【環境】今天的日期是 {}（UTC）。",
+        text.get(..10).unwrap_or(&text)
+    )
+}
+
 /// Run one turn of the thread to its end. In a group chat `voice` says which
 /// member answers; the Bot's own instructions and models are used otherwise.
 pub(crate) async fn run(
@@ -104,45 +192,69 @@ pub(crate) async fn run(
     let db = agent.db();
     let id = db.next_turn_id(thread.id).await?;
     let who = voice.map_or(thread.bot_id, |v| v.member.id);
+    let base = match voice {
+        Some(v) => Base::Group {
+            instructions: v.instructions(),
+            me: v.member.id,
+            names: v.names.clone(),
+        },
+        None => {
+            let bot = db.get_bot(thread.bot_id).await?;
+            Base::Bot {
+                instructions: bot.map(|b| b.instructions).unwrap_or_default(),
+            }
+        }
+    };
+    let set = LoopSettings::load(db, who).await;
+    let models = candidates(agent, db.get_bot_models(who).await?);
+    // A group member answers with words only; its tools come later.
+    let tools = if voice.is_some() {
+        Vec::new()
+    } else {
+        agent.toolbox().offered(db, who).await
+    };
     let mut turn = Turn {
         agent,
         thread,
+        active,
         id,
         started: Instant::now(),
         messages: Vec::new(),
         stop: active.stop.subscribe(),
         text: String::new(),
+        step_text: String::new(),
+        step_calls: Vec::new(),
+        step_think: Default::default(),
         output_started: false,
         usage: Usage::default(),
+        total: Usage::default(),
         speaker: voice.map(|v| v.member.id),
         place: voice.map(|v| (v.nth, v.total)),
         outcome: Outcome::default(),
         call_error: None,
         regenerates: crate::agent::lock(&active.regen).take(),
+        who,
+        base,
+        tracker: Tracker::new(set.stuck_count),
+        allowed: set.max_steps,
+        set,
+        tools,
+        models,
+        cur: 0,
+        step: 0,
+        est: Estimator::default(),
+        est_raw: 0,
+        summary: None,
+        logged: 0,
+        prompt_dirty: true,
+        summarized_at: 0,
+        rescue: Rescue::default(),
+        strip: false,
+        auto_tried: false,
+        hints: Vec::new(),
     };
-    let mut history = agent.prompt_history(thread).await?;
-    // The answer being replaced is not part of the conversation any more.
-    history.retain(|e| {
-        let old = e.data.turn_id == turn.regenerates && e.data.thread_id == Some(thread.id);
-        !(old && e.data.kind == "text.done")
-    });
-    let files = agent.load_files(&history).await?;
-    turn.messages = match voice {
-        Some(v) => {
-            let view = GroupView {
-                me: v.member.id,
-                names: &v.names,
-            };
-            build_group_messages(&v.instructions(), &history, &view, &files)
-        }
-        None => {
-            let bot = db.get_bot(thread.bot_id).await?;
-            let instructions = bot.map(|b| b.instructions).unwrap_or_default();
-            build_messages_with(&instructions, &history, &files)
-        }
-    };
-    let models = db.get_bot_models(who).await?;
-    let result = turn.go(candidates(agent, models)).await;
+    turn.reload().await?;
+    let result = turn.go().await;
     db.touch_thread(thread.id).await?;
     result?;
     turn.outcome.text = std::mem::take(&mut turn.text);
@@ -175,55 +287,55 @@ impl Turn<'_> {
         self.agent.note(self.thread, self.id, kind, body).await
     }
 
-    async fn go(&mut self, models: Vec<BotModel>) -> Result<()> {
-        let Some(first) = models.first() else {
-            self.emit("turn.started", json!({})).await?;
-            let e = ProviderError {
-                kind: ErrorKind::Other,
-                message: "這個 Bot 還沒有設定模型".into(),
-            };
-            return self.finish_failed("no_model", &e.message).await;
-        };
-        self.emit("turn.started", model_ref(first)).await?;
-        self.note_model_change(first).await?;
-        for (i, m) in models.iter().enumerate() {
-            self.usage = Usage::default();
-            let began = Instant::now();
-            let ended = self.attempt(m).await?;
-            let error_kind = match &ended {
-                Ended::Failed(e) => Some(e.kind.name()),
-                _ => self.call_error,
-            };
-            let said = match &ended {
-                Ended::Failed(e) => Some(scrub(&e.message)),
-                _ => None,
-            };
-            self.log_call(m, began, error_kind, said.as_deref()).await?;
-            match ended {
-                Ended::Done => {
-                    self.outcome.done = true;
-                    return self.finish("done", m).await;
-                }
-                Ended::Stopped => {
-                    self.outcome.stopped = true;
-                    return self.finish("stopped", m).await;
-                }
-                Ended::Failed(e) => {
-                    let next = models.get(i + 1);
-                    let reason = switch_reason(e.kind).filter(|_| !self.output_started);
-                    let (Some(next), Some(reason)) = (next, reason) else {
-                        return self.finish_failed(e.kind.name(), &e.message).await;
-                    };
-                    self.agent.inner.cooldown.put(m.provider_id, &m.model);
-                    let (mut from, mut to) = (model_ref(m), model_ref(next));
-                    from["label"] = json!(self.label(m).await);
-                    to["label"] = json!(self.label(next).await);
-                    let body = json!({ "from": from, "to": to, "reason": reason });
-                    self.emit("model.switched", body).await?;
-                }
-            }
-        }
+    /// An event that belongs to the current step.
+    async fn emit_step(&self, kind: &str, body: Value) -> Result<u64> {
+        let step = Some(self.step);
+        self.agent
+            .note_at(self.thread, self.id, step, kind, body)
+            .await
+    }
+
+    /// The model used now.
+    fn model(&self) -> Option<&BotModel> {
+        self.models.get(self.cur)
+    }
+
+    /// Build the messages again from the event log: the log is the truth, so
+    /// this is how a summary, a collapse or another model takes effect.
+    async fn reload(&mut self) -> Result<()> {
+        let agent = self.agent;
+        let mut history = agent.prompt_history(self.thread).await?;
+        // The answer being replaced is not part of the conversation any more.
+        let (old, thread_id) = (self.regenerates, self.thread.id);
+        history.retain(|e| {
+            let mine = e.data.turn_id == old && e.data.thread_id == Some(thread_id);
+            !(mine && e.data.kind == "text.done")
+        });
+        let files = agent.load_files(&history).await?;
+        self.messages = self.build_from(&history, &files);
+        self.prompt_dirty = true;
         Ok(())
+    }
+
+    /// The messages of `history` as the model in use reads them.
+    fn build_from(&self, history: &[anybot_store::Event], files: &Files) -> Vec<Message> {
+        let env = environment();
+        let model = self.model().map(|m| m.model.clone());
+        let replay = Replay {
+            model: model.as_deref(),
+            env: Some(&env),
+        };
+        match &self.base {
+            Base::Group {
+                instructions,
+                me,
+                names,
+            } => {
+                let view = GroupView { me: *me, names };
+                build_group_messages(instructions, history, &view, files, replay)
+            }
+            Base::Bot { instructions } => build_messages_with(instructions, history, files, replay),
+        }
     }
 
     /// How a model is called in notes: the model, then its service.
@@ -236,9 +348,10 @@ impl Turn<'_> {
 
     /// When the Bot answers with another model than its last answer used
     /// (the user changed it), say so beside the answer. Not in a group chat.
-    async fn note_model_change(&self, first: &BotModel) -> Result<()> {
+    /// Returns whether the model changed.
+    async fn note_model_change(&self, first: &BotModel) -> Result<bool> {
         if self.speaker.is_some() {
-            return Ok(());
+            return Ok(false);
         }
         let history = self.agent.db().thread_history(self.thread.id).await?;
         let last = history.iter().rev().find_map(|e| {
@@ -252,10 +365,10 @@ impl Turn<'_> {
             ))
         });
         let Some((provider_id, model)) = last else {
-            return Ok(());
+            return Ok(false);
         };
         if provider_id == first.provider_id && model == first.model {
-            return Ok(());
+            return Ok(false);
         }
         let was = BotModel {
             provider_id,
@@ -268,7 +381,7 @@ impl Turn<'_> {
             self.label(&was).await
         );
         self.emit("turn.note", json!({ "text": text })).await?;
-        Ok(())
+        Ok(true)
     }
 
     /// Names the conversation for external agents, which keep one running
@@ -280,200 +393,20 @@ impl Turn<'_> {
         }
     }
 
-    /// Call one model. A model that refuses pictures is asked again without
-    /// them, and remembered: later calls to it leave pictures out at once.
-    async fn attempt(&mut self, m: &BotModel) -> Result<Ended> {
-        let db = self.agent.db();
-        let known = db.is_no_vision(m.provider_id, &m.model).await?;
-        let ended = self.attempt_once(m, known).await?;
-        let Ended::Failed(e) = &ended else {
-            return Ok(ended);
-        };
-        let pictures = self.messages.iter().any(Message::has_image);
-        if known || !pictures || self.output_started || !rejects_images(e) {
-            return Ok(ended);
-        }
-        db.mark_no_vision(m.provider_id, &m.model).await?;
-        let note = "這個模型看不到圖，已改成不附圖再問一次";
-        self.emit("turn.note", json!({ "text": note })).await?;
-        self.usage = Usage::default();
-        self.attempt_once(m, true).await
-    }
-
-    /// One call to the model, with or without the pictures.
-    async fn attempt_once(&mut self, m: &BotModel, strip: bool) -> Result<Ended> {
-        let messages = if strip {
-            without_images(&self.messages)
-        } else {
-            self.messages.clone()
-        };
-        let req = Request {
-            model: m.model.clone(),
-            messages,
-            tools: Vec::new(),
-            thinking: thinking_of(&m.thinking),
-            max_tokens: None,
-            session: Some(self.session_key()),
-        };
-        let gateway = self.agent.inner.gateway.clone();
-        let started = tokio::select! {
-            biased;
-            _ = self.stop.wait_for(|v| *v) => return Ok(Ended::Stopped),
-            r = gateway.chat(m.provider_id, req) => r,
-        };
-        let mut rx = match started {
-            Ok(rx) => rx,
-            Err(e) => return Ok(Ended::Failed(e)),
-        };
-        loop {
-            let first = tokio::select! {
-                biased;
-                _ = self.stop.wait_for(|v| *v) => return Ok(Ended::Stopped),
-                e = rx.recv() => e,
-            };
-            let Some(first) = first else {
-                return Ok(Ended::Done);
-            };
-            let mut batch = vec![first];
-            while batch.len() < BATCH
-                && let Ok(next) = rx.try_recv()
-            {
-                batch.push(next);
-            }
-            if let Some(end) = self.handle(batch, m.provider_id).await? {
-                return Ok(end);
-            }
-        }
-    }
-
-    /// Write a batch of events; joins neighbouring text pieces into one
-    /// event. Returns how the call ended, if this batch ended it.
-    async fn handle(&mut self, batch: Vec<Event>, provider_id: i64) -> Result<Option<Ended>> {
-        let mut pending = String::new();
-        let mut lines = Vec::new();
-        let mut end = None;
-        for ev in batch {
-            self.output_started |= ev.is_output();
-            match ev {
-                Event::TextDelta { text } => pending.push_str(&text),
-                Event::Usage {
-                    input,
-                    output,
-                    cache_read,
-                    cache_write,
-                } => {
-                    self.usage = Usage {
-                        input,
-                        output,
-                        cache_read,
-                        cache_write,
-                    };
-                }
-                Event::PlanUsage {
-                    kind,
-                    percent,
-                    resets_at_ms,
-                    status,
-                } => {
-                    let reading = PlanReading {
-                        kind,
-                        percent,
-                        resets_at_ms,
-                        status,
-                    };
-                    self.agent
-                        .db()
-                        .record_plan_usage(provider_id, reading)
-                        .await?;
-                }
-                Event::Done { .. } => end = Some(Ended::Done),
-                Event::Error { kind, message } => {
-                    end = Some(Ended::Failed(ProviderError { kind, message }));
-                }
-                Event::Notice { .. } | Event::Note { .. } => lines.push(ev),
-                Event::ThinkingDelta { .. }
-                | Event::ThinkingSignature { .. }
-                | Event::ToolCall { .. } => {}
-            }
-            if end.is_some() {
-                break;
-            }
-        }
-        self.write_text(pending).await?;
-        for line in lines {
-            self.write_line(line).await?;
-        }
-        Ok(end)
-    }
-
-    /// A line beside the answer: a note stays with this turn, a notice
-    /// goes into the chat.
-    async fn write_line(&mut self, ev: Event) -> Result<()> {
-        match ev {
-            Event::Note { text } => {
-                self.emit("turn.note", json!({ "text": text })).await?;
-            }
-            Event::Notice { text } => {
-                let mut e =
-                    NewEvent::new("chat.notice", "bot", json!({ "text": text }).to_string());
-                e.bot_id = Some(self.thread.bot_id);
-                e.thread_id = Some(self.thread.id);
-                self.agent.db().append(e).await?;
-                self.call_error = Some("other");
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-
-    async fn write_text(&mut self, text: String) -> Result<()> {
-        if text.is_empty() {
-            return Ok(());
-        }
-        self.emit("text.delta", json!({ "text": text })).await?;
-        self.text.push_str(&text);
-        Ok(())
-    }
-
-    async fn log_call(
-        &self,
-        m: &BotModel,
-        began: Instant,
-        error_kind: Option<&str>,
-        said: Option<&str>,
-    ) -> Result<()> {
-        let u = self.usage;
-        if let (Some(kind), Some(said)) = (error_kind, said) {
-            let service = match self.agent.db().get_provider(m.provider_id).await {
-                Ok(Some(p)) => p.name,
-                _ => m.provider_id.to_string(),
-            };
-            eprintln!("模型呼叫失敗：{service} / {} / {kind} / {said}", m.model);
-        }
-        let body = json!({
-            "provider_id": m.provider_id,
-            "model": m.model,
-            "input": u.input,
-            "output": u.output,
-            "cache_read": u.cache_read,
-            "cache_write": u.cache_write,
-            "duration_ms": ms(began),
-            "error_kind": error_kind,
-            "error_message": said,
-        });
-        self.emit("model.call", body).await?;
-        Ok(())
-    }
-
     async fn finish(&self, reason: &str, m: &BotModel) -> Result<()> {
         let stopped = reason == "stopped";
         if !stopped || !self.text.is_empty() {
-            let body = json!({ "text": self.text, "interrupted": stopped });
+            let body = json!({
+                "text": self.text,
+                "final": self.step_text,
+                "interrupted": stopped,
+            });
             self.emit("text.done", body).await?;
         }
         let body = json!({
             "reason": reason,
-            "usage": self.usage,
+            "usage": self.total,
+            "steps": self.step,
             "duration_ms": ms(self.started),
             "provider_id": m.provider_id,
             "model": m.model,
@@ -484,14 +417,15 @@ impl Turn<'_> {
 
     async fn finish_failed(&self, error_kind: &str, message: &str) -> Result<()> {
         if !self.text.is_empty() {
-            let body = json!({ "text": self.text, "interrupted": true });
+            let body = json!({ "text": self.text, "final": self.step_text, "interrupted": true });
             self.emit("text.done", body).await?;
         }
         let body = json!({
             "reason": "failed",
             "error_kind": error_kind,
             "message": message,
-            "usage": self.usage,
+            "usage": self.total,
+            "steps": self.step,
             "duration_ms": ms(self.started),
         });
         self.emit("turn.ended", body).await?;

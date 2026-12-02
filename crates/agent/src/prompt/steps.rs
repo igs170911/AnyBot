@@ -1,0 +1,176 @@
+//! Replaying a turn's tool steps, and what a summary or a collapse leaves of them.
+
+use std::collections::HashSet;
+
+use anybot_provider::{Message, Part, Role};
+use anybot_store::Event;
+use serde_json::Value;
+
+/// What the message list is built for.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Replay<'a> {
+    /// The model that will read it: Claude's thinking goes back only to the
+    /// model that wrote it (FR-loop-15).
+    pub model: Option<&'a str>,
+    /// The environment block, placed after the Bot's own instructions.
+    pub env: Option<&'a str>,
+}
+
+/// Results longer than this are collapsed once they are old.
+const COLLAPSE_OVER: usize = 200;
+
+/// The note that stands in for a result that was collapsed.
+pub(crate) fn collapsed_note(seq: u64) -> String {
+    format!("（結果已收起，編號 #{seq}，需要時可以用 read_result 重讀）")
+}
+
+fn body(e: &Event) -> Value {
+    serde_json::from_str(&e.data.body).unwrap_or(Value::Null)
+}
+
+fn text(v: &Value, key: &str) -> String {
+    v.get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// A summary that replaces everything before `keep_from`.
+pub(super) struct Summary {
+    pub keep_from: u64,
+    pub text: String,
+    pub recent: Vec<String>,
+}
+
+impl Summary {
+    /// The latest `context.summary` event.
+    pub fn latest(events: &[Event]) -> Option<Self> {
+        let e = events.iter().rfind(|e| e.data.kind == "context.summary")?;
+        let b = body(e);
+        Some(Self {
+            keep_from: b.get("keep_from_seq")?.as_u64()?,
+            text: text(&b, "text"),
+            recent: b
+                .get("recent_user")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        })
+    }
+
+    /// The message that stands in for the summarised part.
+    pub fn message(&self) -> Message {
+        let mut t = format!("【較早的對話已整理成摘要】\n{}", self.text);
+        if !self.recent.is_empty() {
+            t.push_str("\n\n【使用者最近說的話（原文）】\n");
+            t.push_str(&self.recent.join("\n"));
+        }
+        Message::text(Role::User, t)
+    }
+}
+
+/// Seq before which tool results are collapsed (0: none).
+pub(super) fn collapse_before(events: &[Event]) -> u64 {
+    events
+        .iter()
+        .filter(|e| e.data.kind == "context.collapsed")
+        .filter_map(|e| body(e).get("before_seq")?.as_u64())
+        .max()
+        .unwrap_or(0)
+}
+
+/// Tool calls waiting for their results while events are replayed.
+#[derive(Default)]
+pub(super) struct Calls {
+    open: Vec<String>,
+    started: HashSet<String>,
+}
+
+impl Calls {
+    /// Close the open calls with a note saying what is known: the model must
+    /// be told a call that may have run (FR-loop-18).
+    pub fn flush(&mut self, out: &mut Vec<Message>) {
+        if self.open.is_empty() {
+            return;
+        }
+        let parts = std::mem::take(&mut self.open)
+            .into_iter()
+            .map(|id| {
+                let note = if self.started.contains(&id) {
+                    "這一步可能已經執行過（程式中斷了），請先確認結果，再決定要不要再做一次。"
+                } else {
+                    "這一步沒有執行（程式中斷了）。"
+                };
+                Part::ToolResult {
+                    id,
+                    content: note.to_owned(),
+                    is_error: true,
+                }
+            })
+            .collect();
+        super::push_parts(out, Role::User, parts);
+    }
+
+    /// A step of the model that asked for tools.
+    pub fn step(&mut self, e: &Event, model: Option<&str>, out: &mut Vec<Message>) {
+        self.flush(out);
+        let b = body(e);
+        let mut parts = Vec::new();
+        if let Some(t) = b.get("thinking")
+            && model.is_some_and(|m| text(t, "model") == m)
+            && !text(t, "signature").is_empty()
+        {
+            parts.push(Part::Thinking {
+                text: text(t, "text"),
+                signature: text(t, "signature"),
+            });
+        }
+        let said = text(&b, "text");
+        if !said.trim().is_empty() {
+            parts.push(Part::Text(said));
+        }
+        for c in b
+            .get("calls")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let id = text(c, "id");
+            self.open.push(id.clone());
+            parts.push(Part::ToolUse {
+                id,
+                name: text(c, "name"),
+                args_json: c.get("args").map_or_else(|| "{}".into(), Value::to_string),
+            });
+        }
+        super::push_parts(out, Role::Assistant, parts);
+    }
+
+    /// A tool began running.
+    pub fn began(&mut self, e: &Event) {
+        self.started.insert(text(&body(e), "id"));
+    }
+
+    /// A tool finished; its result is old enough to be collapsed if its seq
+    /// is below `collapse`.
+    pub fn finished(&mut self, e: &Event, collapse: u64, out: &mut Vec<Message>) {
+        let b = body(e);
+        let id = text(&b, "id");
+        self.open.retain(|o| *o != id);
+        let mut content = text(&b, "text");
+        if e.seq < collapse && content.chars().count() > COLLAPSE_OVER {
+            content = collapsed_note(e.seq);
+        }
+        let ok = matches!(b.get("outcome").and_then(Value::as_str), Some("done"));
+        let part = Part::ToolResult {
+            id,
+            content,
+            is_error: !ok,
+        };
+        super::push_parts(out, Role::User, vec![part]);
+    }
+}
