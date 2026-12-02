@@ -32,6 +32,32 @@ pub enum Part {
         /// The file's bytes.
         data: Vec<u8>,
     },
+    /// A tool the model asked to run (in an assistant message).
+    ToolUse {
+        /// Call id; the result carries the same one.
+        id: String,
+        /// Function name.
+        name: String,
+        /// Arguments as JSON text.
+        args_json: String,
+    },
+    /// What a tool call came to (in a user message).
+    ToolResult {
+        /// The call's id.
+        id: String,
+        /// What the tool returned, or why it did not run.
+        content: String,
+        /// Whether the call failed, was refused or was stopped.
+        is_error: bool,
+    },
+    /// Claude's reasoning; only Claude models take it back, and only with
+    /// the signature they gave it (in an assistant message).
+    Thinking {
+        /// The reasoning text.
+        text: String,
+        /// The signature that came with it.
+        signature: String,
+    },
 }
 
 /// One message of the conversation.
@@ -59,9 +85,22 @@ impl Message {
                 Part::Image { name, .. } => {
                     format!("[圖片「{name}」沒有送給模型，這裡收不到圖片]")
                 }
+                Part::ToolUse {
+                    name, args_json, ..
+                } => format!("[呼叫工具 {name} {args_json}]"),
+                Part::ToolResult { content, .. } => content.clone(),
+                Part::Thinking { .. } => String::new(),
             })
+            .filter(|t| !t.is_empty())
             .collect::<Vec<_>>()
             .join("\n")
+    }
+
+    /// Whether any part is a tool call or a tool result.
+    pub fn has_tools(&self) -> bool {
+        self.content
+            .iter()
+            .any(|p| matches!(p, Part::ToolUse { .. } | Part::ToolResult { .. }))
     }
 
     /// A message of one text part.
@@ -179,6 +218,12 @@ pub enum Event {
         name: String,
         /// Arguments as JSON text.
         args_json: String,
+    },
+    /// The signature of the reasoning just streamed (Claude); it must go
+    /// back with the reasoning text.
+    ThinkingSignature {
+        /// The signature.
+        signature: String,
     },
     /// Token counts.
     Usage {

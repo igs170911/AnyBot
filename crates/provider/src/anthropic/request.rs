@@ -68,27 +68,66 @@ fn apply_thinking(map: &mut serde_json::Map<String, Value>, req: &Request, wante
     }
 }
 
-/// A message's content: a string, or (with pictures) a list of blocks.
+/// A message's content: a string, or (with pictures or tools) a list of
+/// blocks. Tool results come first, as the protocol wants.
 fn content_of(m: &Message) -> Value {
-    if !m.has_image() {
+    if !m.has_image()
+        && !m.has_tools()
+        && !m.content.iter().any(|p| matches!(p, Part::Thinking { .. }))
+    {
         return Value::String(m.text_joined());
     }
-    let blocks: Vec<Value> = m
-        .content
-        .iter()
-        .map(|p| match p {
-            Part::Text(t) => json!({ "type": "text", "text": t }),
-            Part::Image { mime, data, .. } => json!({
+    let block = |p: &Part| -> Option<Value> {
+        match p {
+            Part::Text(t) => Some(json!({ "type": "text", "text": t })),
+            Part::Image { mime, data, .. } => Some(json!({
                 "type": "image",
                 "source": {
                     "type": "base64",
                     "media_type": mime,
                     "data": crate::base64::encode(data),
                 },
-            }),
-        })
-        .collect();
-    Value::Array(blocks)
+            })),
+            Part::ToolUse {
+                id,
+                name,
+                args_json,
+            } => {
+                let input = serde_json::from_str::<Value>(args_json).unwrap_or_else(|_| json!({}));
+                Some(json!({ "type": "tool_use", "id": id, "name": name, "input": input }))
+            }
+            Part::ToolResult {
+                id,
+                content,
+                is_error,
+            } => Some(json!({
+                "type": "tool_result", "tool_use_id": id, "content": content, "is_error": is_error,
+            })),
+            Part::Thinking { text, signature } if !signature.is_empty() => {
+                Some(json!({ "type": "thinking", "thinking": text, "signature": signature }))
+            }
+            Part::Thinking { .. } => None,
+        }
+    };
+    let results = m
+        .content
+        .iter()
+        .filter(|p| matches!(p, Part::ToolResult { .. }));
+    let thinking = m
+        .content
+        .iter()
+        .filter(|p| matches!(p, Part::Thinking { .. }));
+    let rest = m
+        .content
+        .iter()
+        .filter(|p| !matches!(p, Part::ToolResult { .. } | Part::Thinking { .. }));
+    Value::Array(
+        thinking
+            .chain(results)
+            .chain(rest)
+            .filter_map(block)
+            .collect(),
+    )
 }
 
 /// The JSON body of a streaming request. System messages become the

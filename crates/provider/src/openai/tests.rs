@@ -247,3 +247,50 @@ async fn a_model_that_refuses_the_thinking_level_is_asked_again_without_it() {
     collect(c.chat(&other)).await;
     assert!(fake.requests.lock().unwrap()[3].contains("reasoning_effort"));
 }
+
+fn tool_history() -> Request {
+    let mut r = Request::ask("m", "現在幾點");
+    r.tools = vec![Tool {
+        name: "now".into(),
+        description: "現在時間".into(),
+        parameters: serde_json::json!({ "type": "object" }),
+    }];
+    r.messages.push(Message {
+        role: Role::Assistant,
+        content: vec![
+            Part::Text("我查一下".into()),
+            Part::ToolUse {
+                id: "c1".into(),
+                name: "now".into(),
+                args_json: "{}".into(),
+            },
+        ],
+    });
+    r.messages.push(Message {
+        role: Role::User,
+        content: vec![Part::ToolResult {
+            id: "c1".into(),
+            content: "12:00".into(),
+            is_error: false,
+        }],
+    });
+    r
+}
+
+#[tokio::test]
+async fn tool_calls_and_results_go_back_in_openai_form() {
+    let fake = Fake::start(vec![Reply::ok("text/event-stream", b"data: [DONE]\n\n")]).await;
+    collect(client(&fake.base, fast()).chat(&tool_history())).await;
+    let sent = fake.requests.lock().unwrap().join("");
+    let body: Value = serde_json::from_str(sent.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+    assert_eq!(body["tools"][0]["function"]["name"], "now");
+    let m = &body["messages"];
+    assert_eq!(m[1]["role"], "assistant");
+    assert_eq!(m[1]["content"], "我查一下");
+    assert_eq!(m[1]["tool_calls"][0]["id"], "c1");
+    assert_eq!(m[1]["tool_calls"][0]["function"]["arguments"], "{}");
+    assert_eq!(m[2]["role"], "tool");
+    assert_eq!(m[2]["tool_call_id"], "c1");
+    assert_eq!(m[2]["content"], "12:00");
+    assert_eq!(m.as_array().unwrap().len(), 3);
+}

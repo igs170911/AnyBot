@@ -74,24 +74,83 @@ fn content_of(m: &Message) -> Value {
     let parts: Vec<Value> = m
         .content
         .iter()
-        .map(|p| match p {
-            Part::Text(t) => json!({ "type": "text", "text": t }),
-            Part::Image { mime, data, .. } => json!({
+        .filter_map(|p| match p {
+            Part::Text(t) => Some(json!({ "type": "text", "text": t })),
+            Part::Image { mime, data, .. } => Some(json!({
                 "type": "image_url",
                 "image_url": { "url": format!("data:{mime};base64,{}", crate::base64::encode(data)) },
-            }),
+            })),
+            _ => None,
         })
         .collect();
     Value::Array(parts)
 }
 
+/// A copy of `m` with only the parts `keep` accepts.
+fn only(m: &Message, keep: impl Fn(&Part) -> bool) -> Message {
+    Message {
+        role: m.role,
+        content: m.content.iter().filter(|p| keep(p)).cloned().collect(),
+    }
+}
+
+/// The wire messages of one message: tool results become `tool` messages of
+/// their own, tool calls ride on the assistant message.
+fn wire_messages(m: &Message, out: &mut Vec<Value>) {
+    if !m.has_tools() {
+        out.push(json!({ "role": role(m.role), "content": content_of(m) }));
+        return;
+    }
+    for p in &m.content {
+        if let Part::ToolResult { id, content, .. } = p {
+            out.push(json!({ "role": "tool", "tool_call_id": id, "content": content }));
+        }
+    }
+    let rest = only(m, |p| {
+        !matches!(p, Part::ToolResult { .. } | Part::ToolUse { .. })
+    });
+    let calls: Vec<Value> = m
+        .content
+        .iter()
+        .filter_map(|p| match p {
+            Part::ToolUse {
+                id,
+                name,
+                args_json,
+            } => Some(json!({
+                "id": id, "type": "function",
+                "function": { "name": name, "arguments": args_json },
+            })),
+            _ => None,
+        })
+        .collect();
+    let has_words = rest
+        .content
+        .iter()
+        .any(|p| !matches!(p, Part::Thinking { .. }));
+    if calls.is_empty() && !has_words {
+        return;
+    }
+    let content = if has_words {
+        content_of(&rest)
+    } else {
+        Value::Null
+    };
+    let mut msg = json!({ "role": role(m.role), "content": content });
+    if !calls.is_empty()
+        && let Some(map) = msg.as_object_mut()
+    {
+        map.insert("tool_calls".into(), Value::Array(calls));
+    }
+    out.push(msg);
+}
+
 /// The JSON body of a streaming chat request.
 fn chat_body(req: &Request) -> Value {
-    let messages: Vec<Value> = req
-        .messages
-        .iter()
-        .map(|m| json!({ "role": role(m.role), "content": content_of(m) }))
-        .collect();
+    let mut messages: Vec<Value> = Vec::new();
+    for m in &req.messages {
+        wire_messages(m, &mut messages);
+    }
     let mut body = json!({
         "model": req.model,
         "messages": messages,

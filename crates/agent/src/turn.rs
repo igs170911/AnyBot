@@ -391,7 +391,9 @@ impl Turn<'_> {
                     end = Some(Ended::Failed(ProviderError { kind, message }));
                 }
                 Event::Notice { .. } | Event::Note { .. } => lines.push(ev),
-                Event::ThinkingDelta { .. } | Event::ToolCall { .. } => {}
+                Event::ThinkingDelta { .. }
+                | Event::ThinkingSignature { .. }
+                | Event::ToolCall { .. } => {}
             }
             if end.is_some() {
                 break;
