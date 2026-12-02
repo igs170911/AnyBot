@@ -110,6 +110,22 @@ describe("Shell", () => {
     ).toBeNull();
   });
 
+  // FR-set-1
+  it("ctrl_or_cmd_comma_opens_manage", async () => {
+    fakeApi(base());
+    shell();
+    fireEvent.keyDown(document, { key: ",", ctrlKey: true });
+    expect((await screen.findByTestId("manage")).textContent).toBe(
+      "manage bot -",
+    );
+    window.location.hash = "#/";
+    fireEvent.keyDown(document, { key: ",", metaKey: true });
+    expect(await screen.findByTestId("manage")).toBeTruthy();
+    window.location.hash = "#/";
+    fireEvent.keyDown(document, { key: "," });
+    await waitFor(() => expect(screen.queryByTestId("manage")).toBeNull());
+  });
+
   it("a chat route shows the chat; an appearance change from another tab re-reads the look", async () => {
     const api = fakeApi(base());
     window.location.hash = "#/chat/1";

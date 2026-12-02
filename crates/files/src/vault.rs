@@ -68,6 +68,9 @@ impl Tool for VaultList {
     fn name(&self) -> &str {
         "vault_list"
     }
+    fn kind(&self) -> Option<&'static str> {
+        Some("read")
+    }
     fn description(&self) -> &str {
         words::VAULT_LIST
     }

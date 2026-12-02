@@ -104,7 +104,7 @@ async fn export_then_import_gives_identical_settings() {
 async fn copy_keeps_everything_but_has_no_conversation() {
     let db = Db::open(&temp_dir("pack-copy")).unwrap();
     let id = sample(&db).await;
-    let copy = db.copy_bot(id, " (copy)").await.unwrap();
+    let copy = db.copy_bot(id, " (copy)", "").await.unwrap();
     assert_eq!(copy.name, "Ann (copy)");
     let (a, b) = (
         db.export_bot(id, false).await.unwrap(),

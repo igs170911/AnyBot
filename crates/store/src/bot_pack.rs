@@ -23,6 +23,9 @@ pub struct PackUse {
     pub suffix: String,
     /// Copy: the Bot sits in the same rail section.
     pub group_id: Option<i64>,
+    /// How a taken name is told apart, `{n}` being the number (FR-bot-6);
+    /// empty means ` {n}`.
+    pub numbered: String,
 }
 
 fn bad(code: &'static str) -> Error {
@@ -125,8 +128,9 @@ impl Db {
         }))
     }
 
-    /// A name no live Bot has: `name`, then `name 2`, `name 3`…
-    async fn free_name(&self, name: &str) -> Result<String> {
+    /// A name no live Bot has: `name`, then `name` with `numbered` filled in
+    /// with 2, 3…
+    async fn free_name(&self, name: &str, numbered: &str) -> Result<String> {
         let taken: Vec<String> = self
             .list_bots(false)
             .await?
@@ -137,7 +141,11 @@ impl Db {
         let mut n = 1;
         while taken.contains(&candidate.to_lowercase()) {
             n += 1;
-            let tail = format!(" {n}");
+            let tail = if numbered.is_empty() {
+                format!(" {n}")
+            } else {
+                numbered.replace("{n}", &n.to_string())
+            };
             let keep = anybot_core::NAME_MAX - tail.chars().count();
             candidate = format!("{}{tail}", name.chars().take(keep).collect::<String>());
         }
@@ -211,7 +219,7 @@ impl Db {
         let name = format!("{}{}", text(b, "name").trim(), how.suffix);
         let keep = anybot_core::NAME_MAX;
         let name = self
-            .free_name(&name.chars().take(keep).collect::<String>())
+            .free_name(&name.chars().take(keep).collect::<String>(), &how.numbered)
             .await?;
         let face = Face::from_json(&b["face"]).map_err(|_| bad("pack_broken"))?;
         let bot = self
@@ -271,13 +279,14 @@ impl Db {
     }
 
     /// A copy of a Bot: same settings, models and rules; no conversations, no memory.
-    pub async fn copy_bot(&self, id: i64, suffix: &str) -> Result<Bot> {
+    pub async fn copy_bot(&self, id: i64, suffix: &str, numbered: &str) -> Result<Bot> {
         let original = self.get_bot(id).await?.ok_or(Error::NoSuchBot(id))?;
         let pack = self.export_bot(id, false).await?;
         let how = PackUse {
             foreign: false,
             suffix: suffix.to_owned(),
             group_id: original.group_id,
+            numbered: numbered.to_owned(),
         };
         self.import_bot(&pack, how).await
     }

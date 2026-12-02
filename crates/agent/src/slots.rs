@@ -25,6 +25,8 @@ pub enum ThreadState {
     Running,
     /// A message is waiting for a free slot of its Bot.
     Queued,
+    /// A card (approval, question, step limit, stuck) waits for the person.
+    Waiting,
 }
 
 /// The running and waiting threads of one Bot.

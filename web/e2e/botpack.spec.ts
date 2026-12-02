@@ -58,7 +58,7 @@ test("copy_export_import_a_bot_from_the_rail", async ({ browser }) => {
     ]);
     await chooser.setFiles(file);
     await expect(page).toHaveURL(/#\/manage\/bot\/\d+$/);
-    await expect(page.getByLabel("名字")).toHaveValue("小研 2");
+    await expect(page.getByLabel("名字")).toHaveValue("小研（2）");
     const newId = Number(page.url().split("/").pop());
     const mode = await ctx.request.get(
       `/api/settings/bot.permission_mode?bot=${newId}`,

@@ -421,7 +421,7 @@ async fn a_bot_can_be_copied_exported_and_imported() {
     )
     .await;
     assert_eq!(r.status, StatusCode::OK);
-    assert_eq!(r.json["name"], "小研 2");
+    assert_eq!(r.json["name"], "小研（2）");
     let new = r.json["id"].as_i64().unwrap();
     let m = c
         .get(&format!("/api/settings/bot.permission_mode?bot={new}"))

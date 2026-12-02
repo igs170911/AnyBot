@@ -118,6 +118,17 @@ async fn the_question_card_waits_and_the_answer_is_the_result() {
     assert_eq!(choices, ["正式機", "測試機"]);
     assert!(deadline_ms > 0);
     assert_eq!(l.gw.steps().len(), 1, "the turn waits");
+    let rows = l
+        .agent
+        .list_threads(l.bot, false, None, 10, "dev")
+        .await
+        .unwrap();
+    let mine = rows.iter().find(|r| r.thread.id == l.thread).unwrap();
+    assert_eq!(
+        mine.state,
+        crate::ThreadState::Waiting,
+        "「等你」 in the list"
+    );
     assert!(
         !l.agent.decide(l.thread, Decision::Continue),
         "not a pause card"

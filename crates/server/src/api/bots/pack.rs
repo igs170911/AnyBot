@@ -26,7 +26,12 @@ pub(super) async fn copy(
 ) -> Result<Json<Value>, ApiError> {
     let lang = crate::lang::of_device(&state, &device.id).await;
     let suffix = anybot_core::text(lang, "bot.copy_suffix").to_owned();
-    let bot = state.db().copy_bot(id, &suffix).await.map_err(pack_error)?;
+    let numbered = anybot_core::text(lang, "bot.name_numbered");
+    let bot = state
+        .db()
+        .copy_bot(id, &suffix, numbered)
+        .await
+        .map_err(pack_error)?;
     detail(&state, &bot).await
 }
 
@@ -42,10 +47,13 @@ pub(super) async fn export(
 /// `POST /api/bots/import`: a new Bot from a file's content, with permissions tightened.
 pub(super) async fn import(
     State(state): State<AppState>,
+    axum::Extension(device): axum::Extension<Device>,
     Json(pack): Json<Value>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
+    let lang = crate::lang::of_device(&state, &device.id).await;
     let how = PackUse {
         foreign: true,
+        numbered: anybot_core::text(lang, "bot.name_numbered").to_owned(),
         ..PackUse::default()
     };
     let bot = state
