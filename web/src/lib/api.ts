@@ -80,7 +80,13 @@ export type ChatItem =
     }
   /** A line of the chat itself, e.g. the hand-off limit being reached. */
   | { kind: "notice"; seq: number; at_ms: number; text: string };
-export type QueuedMessage = { seq: number; at_ms: number; text: string };
+export type QueuedMessage = {
+  seq: number;
+  at_ms: number;
+  text: string;
+  /** Sent with "interject now": it stops the turn and runs next. */
+  now: boolean;
+};
 export type MessagesPage = {
   items: ChatItem[];
   queue: QueuedMessage[];
@@ -419,7 +425,10 @@ export const api = {
     ).then((r) => r.results),
   eventsTail: () => request<{ seq: number }>("GET", "/events/tail"),
   stopThread: (threadId: number) =>
-    request<{ stopped: boolean }>("POST", `/threads/${threadId}/stop`),
+    request<{ stopped: boolean; returned: string[] }>(
+      "POST",
+      `/threads/${threadId}/stop`,
+    ),
   cancelQueued: (threadId: number, seq: number) =>
     request<{ ok: boolean }>(
       "POST",

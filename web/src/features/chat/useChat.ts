@@ -8,6 +8,7 @@ import {
   type ChatState,
   emptyChat,
   fromPage,
+  markSent,
   type PendingMessage,
   prepend,
   setPendingFailed,
@@ -88,6 +89,7 @@ export function useChat(botId: number, threadId?: number) {
     try {
       // Stays shown until its event arrives, so there is no gap or flicker.
       await api.sendMessage(id, m.clientId, m.text, m.mode);
+      setState((s) => markSent(s, m.clientId));
     } catch {
       setState((s) => setPendingFailed(s, m.clientId, true));
     }
@@ -102,13 +104,19 @@ export function useChat(botId: number, threadId?: number) {
     const m = state.pending.find((p) => p.clientId === clientId);
     return thread && m ? post(thread.id, m) : Promise.resolve();
   };
-  const stop = () =>
-    thread
-      ? guard(async () => {
-          await api.stopThread(thread.id);
-          setState((s) => ({ ...s, queued: false }));
-        })
-      : null;
+  /** Stop the turn; the messages it had not read come back as text. */
+  const stop = async (): Promise<string[]> => {
+    if (!thread) return [];
+    setError("");
+    try {
+      const r = await api.stopThread(thread.id);
+      setState((s) => ({ ...s, queued: false }));
+      return r.returned;
+    } catch (e) {
+      setError(message(e));
+      return [];
+    }
+  };
   const cancel = (seq: number) =>
     thread ? guard(() => api.cancelQueued(thread.id, seq)) : null;
   const promote = (seq: number) =>

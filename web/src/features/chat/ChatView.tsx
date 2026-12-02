@@ -143,6 +143,7 @@ export function ChatView({
             items={state.items}
             members={members}
             pending={state.pending}
+            queue={state.queue}
             onRetry={(id) => chat.retry(id)}
             onFork={fork}
           />
@@ -175,20 +176,8 @@ export function ChatView({
             <p className="sub waiting-note">排隊中，前面的對話結束就輪到這個</p>
           ) : null}
           {chat.error ? <p className="error">{chat.error}</p> : null}
-          <Composer
-            botName={bot.name}
-            group={isGroup ? { chat: bot, members } : undefined}
-            running={state.running || state.queued}
-            disabled={!chat.ready}
-            text={draft.text}
-            setText={draft.set}
-            clearDraft={draft.clear}
-            lastText={lastUserText(state.items, state.inherited)}
-            onSend={(t, m) => chat.send(t, m)}
-            onStop={() => chat.stop()}
-          />
           {state.queue.map((q) => (
-            <p key={q.seq} className="queued">
+            <p key={q.seq} className="queued" data-queued={q.seq}>
               <span className="q-text">
                 已排入「{q.text}」，{bot.name} 會在這一輪結束後看到
               </span>
@@ -200,6 +189,26 @@ export function ChatView({
               </button>
             </p>
           ))}
+          <Composer
+            botName={bot.name}
+            group={isGroup ? { chat: bot, members } : undefined}
+            running={state.running || state.queued}
+            disabled={!chat.ready}
+            text={draft.text}
+            setText={draft.set}
+            clearDraft={draft.clear}
+            lastText={lastUserText(state.items, state.inherited)}
+            onSend={(t, m) => chat.send(t, m)}
+            onStop={() =>
+              chat.stop().then((back) => {
+                // What the turn never read goes back into the box, before what is there.
+                if (back.length > 0)
+                  draft.set((prev) =>
+                    [...back, prev].filter(Boolean).join("\n"),
+                  );
+              })
+            }
+          />
         </div>
       </div>
     </div>

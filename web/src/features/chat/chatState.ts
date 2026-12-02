@@ -11,7 +11,30 @@ export type PendingMessage = {
   text: string;
   mode: "queue" | "now";
   failed: boolean;
+  /** The server has stored it; the event has not come back yet. */
+  sent?: boolean;
 };
+
+/** The small line under a message that is not in the chat yet. */
+export function pendingStatus(p: PendingMessage): string {
+  if (p.failed) return "沒送出去";
+  return p.sent ? "已送出" : "傳送中…";
+}
+
+/** The small line under a message waiting in the queue. */
+export function queuedStatus(q: QueuedMessage): string {
+  return q.now ? "已插話，下一步會看到" : "排隊中，這輪做完再處理";
+}
+
+/** The POST went through: the bubble now says 已送出 until its event arrives. */
+export function markSent(state: ChatState, clientId: string): ChatState {
+  return {
+    ...state,
+    pending: state.pending.map((p) =>
+      p.clientId === clientId ? { ...p, sent: true } : p,
+    ),
+  };
+}
 
 /** What the chat view shows, kept up to date from the event stream. */
 export type ChatState = {
@@ -164,7 +187,12 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
         ...next,
         queue: [
           ...state.queue,
-          { seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
+          {
+            seq: ev.seq,
+            at_ms: ev.at_ms,
+            text: str(b.text),
+            now: b.now === true,
+          },
         ],
       };
     case "interject.cancelled":

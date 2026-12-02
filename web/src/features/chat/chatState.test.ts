@@ -6,9 +6,12 @@ import {
   emptyChat,
   itemFor,
   lastUserText,
+  markSent,
   metaLine,
   moodOf,
   nowAnswering,
+  pendingStatus,
+  queuedStatus,
   setPendingFailed,
   speakerTags,
 } from "./chatState";
@@ -217,5 +220,32 @@ describe("lastUserText", () => {
     expect(lastUserText(items, [])).toBe("乙");
     expect(lastUserText([], [user(1, "舊")])).toBe("舊");
     expect(lastUserText([], [])).toBe("");
+  });
+});
+
+describe("message states", () => {
+  it("pending_bubble_states", () => {
+    const m = {
+      clientId: "c",
+      text: "嗨",
+      mode: "queue" as const,
+      failed: false,
+    };
+    let s = addPending(emptyChat, m);
+    expect(pendingStatus(s.pending[0] ?? m)).toBe("傳送中…");
+    s = markSent(s, "c");
+    expect(pendingStatus(s.pending[0] ?? m)).toBe("已送出");
+    s = setPendingFailed(s, "c", true);
+    expect(pendingStatus(s.pending[0] ?? m)).toBe("沒送出去");
+    const q = { seq: 1, at_ms: 0, text: "x", now: false };
+    expect(queuedStatus(q)).toBe("排隊中，這輪做完再處理");
+    expect(queuedStatus({ ...q, now: true })).toBe("已插話，下一步會看到");
+  });
+  it("queue_event_carries_now", () => {
+    const s = applyEvent(
+      emptyChat,
+      ev("interject.queued", { text: "快", now: true }),
+    );
+    expect(s.queue[0]?.now).toBe(true);
   });
 });

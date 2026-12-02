@@ -145,7 +145,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px 12px;
-  margin-top: 8px;
+  margin: 0 0 6px;
   font-size: 12.5px;
   color: var(--sub);
 }
@@ -348,5 +348,55 @@
 }
 
 .mention-list button.on {
+  background: var(--raise);
+}
+
+.msg-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.bubble-state {
+  margin: -8px 8px 12px;
+  font-size: 12px;
+  color: var(--sub);
+}
+
+.send-split {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.send-more {
+  width: 20px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sub);
+}
+
+.send-pop {
+  bottom: 42px;
+  left: auto;
+  right: 0;
+  min-width: 140px;
+}
+
+.send-pop button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.send-pop button:hover {
   background: var(--raise);
 }

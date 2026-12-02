@@ -1,11 +1,17 @@
 import { GitBranch, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
-import type { Bot, ChatItem } from "../../lib/api";
+import type { Bot, ChatItem, QueuedMessage } from "../../lib/api";
 import { CopyButton } from "../../ui/markdown/CopyButton";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
-import { metaLine, type PendingMessage, speakerTags } from "./chatState";
+import {
+  metaLine,
+  type PendingMessage,
+  pendingStatus,
+  queuedStatus,
+  speakerTags,
+} from "./chatState";
 
 type BotItem = Extract<ChatItem, { kind: "bot" }>;
 
@@ -85,13 +91,15 @@ function MessageMenu({ onFork }: { onFork: () => void }) {
 export function Messages(props: {
   items: ChatItem[];
   pending: PendingMessage[];
+  /** Messages waiting for the running turn to end: faint bubbles at the end. */
+  queue?: QueuedMessage[];
   onRetry: (clientId: string) => void;
   /** Start a new thread from the message ending at this seq; not offered if missing. */
   onFork?: (seq: number) => void;
   /** The members of a group chat, to label who answered. */
   members?: Bot[];
 }) {
-  const { items, pending, onRetry, onFork, members = [] } = props;
+  const { items, pending, queue = [], onRetry, onFork, members = [] } = props;
   const tags = speakerTags(items);
   return (
     <>
@@ -121,21 +129,27 @@ export function Messages(props: {
           </div>
         ),
       )}
+      {queue.map((q) => (
+        <div key={`q${q.seq}`} className="msg-pending" data-queued={q.seq}>
+          <div className="bubble pending">{q.text}</div>
+          <p className="bubble-state">{queuedStatus(q)}</p>
+        </div>
+      ))}
       {pending.map((p) => (
-        <div
-          key={`p${p.clientId}`}
-          className={p.failed ? "bubble failed" : "bubble pending"}
-        >
-          {p.text}
-          {p.failed ? (
-            <button
-              type="button"
-              className="retry"
-              onClick={() => onRetry(p.clientId)}
-            >
-              重送
-            </button>
-          ) : null}
+        <div key={`p${p.clientId}`} className="msg-pending">
+          <div className={p.failed ? "bubble failed" : "bubble pending"}>
+            {p.text}
+            {p.failed ? (
+              <button
+                type="button"
+                className="retry"
+                onClick={() => onRetry(p.clientId)}
+              >
+                重送
+              </button>
+            ) : null}
+          </div>
+          <p className="bubble-state">{pendingStatus(p)}</p>
         </div>
       ))}
     </>

@@ -1,4 +1,3 @@
-import { ArrowUp, Square } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Bot } from "../../lib/api";
 import { GroupPlus, MentionList } from "./GroupExtras";
@@ -9,6 +8,7 @@ import {
   matchMembers,
   mentionQuery,
 } from "./mention";
+import { SendButtons } from "./SendButtons";
 
 /** The input box. Enter sends, Shift+Enter breaks the line, Ctrl/Cmd+Enter interjects. */
 export function Composer(props: {
@@ -134,36 +134,13 @@ export function Composer(props: {
           submit(act === "send" ? "queue" : "now");
         }}
       />
-      {props.running && has ? (
-        <button
-          type="button"
-          className="round"
-          aria-label="送出"
-          onClick={() => submit("queue")}
-        >
-          <ArrowUp size={18} />
-        </button>
-      ) : null}
-      {props.running ? (
-        <button
-          type="button"
-          className="round dark"
-          aria-label="停止"
-          onClick={props.onStop}
-        >
-          <Square size={14} fill="currentColor" />
-        </button>
-      ) : (
-        <button
-          type="button"
-          className={`round${has ? " dark" : ""}`}
-          aria-label="送出"
-          disabled={!has || props.disabled}
-          onClick={() => submit("queue")}
-        >
-          <ArrowUp size={18} />
-        </button>
-      )}
+      <SendButtons
+        running={props.running}
+        has={has}
+        disabled={props.disabled}
+        onSend={submit}
+        onStop={props.onStop}
+      />
     </div>
   );
 }
