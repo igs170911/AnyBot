@@ -113,6 +113,8 @@ pub struct QueuedItem {
     pub at_ms: i64,
     /// What was said.
     pub text: String,
+    /// Sent with "interject now" (it will stop the turn), not just queued.
+    pub now: bool,
 }
 
 fn body(e: &Event) -> Value {
@@ -284,6 +286,7 @@ pub fn queue_of(events: &[Event]) -> Vec<QueuedItem> {
                 seq: e.seq,
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
+                now: body(e).get("now").and_then(Value::as_bool) == Some(true),
             }),
             "interject.cancelled" | "interject.promoted" => {
                 let gone = body(e).get("queue_seq").and_then(Value::as_u64);

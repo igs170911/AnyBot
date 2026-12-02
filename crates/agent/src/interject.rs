@@ -50,7 +50,11 @@ impl Agent {
         let l = self.lock_of(thread_id);
         let _g = l.lock().await;
         if let Some(active) = self.active(thread_id) {
-            let mut e = thread_event(&thread, "interject.queued", json!({ "text": text }));
+            let mut e = thread_event(
+                &thread,
+                "interject.queued",
+                json!({ "text": text, "now": mode == SendMode::Now }),
+            );
             e.client_id = Some(client_id);
             let (seq, new) = self.db().append_if_new(e).await?;
             if new && mode == SendMode::Now {
@@ -79,6 +83,28 @@ impl Agent {
             queued: false,
             duplicate: !new,
         })
+    }
+
+    /// Stop the running turn. The messages still waiting in the queue were
+    /// not read by it: they are taken out of the queue and handed back (oldest
+    /// first) instead of becoming a new turn. Returns whether anything was
+    /// running, and the texts.
+    pub async fn stop_and_return(&self, thread_id: i64) -> Result<(bool, Vec<String>)> {
+        let thread = self.thread(thread_id).await?;
+        let l = self.lock_of(thread_id);
+        let _g = l.lock().await;
+        let mut returned = Vec::new();
+        if self.active(thread_id).is_some() {
+            let events = self.db().thread_interjections(thread_id).await?;
+            for q in queue_of(&events) {
+                let body = json!({ "queue_seq": q.seq, "returned": true });
+                self.db()
+                    .append(thread_event(&thread, "interject.cancelled", body))
+                    .await?;
+                returned.push(q.text);
+            }
+        }
+        Ok((self.stop(thread_id), returned))
     }
 
     /// Take a message back out of the queue. `false` if it is not queued.

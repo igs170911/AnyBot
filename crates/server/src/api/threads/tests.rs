@@ -167,3 +167,13 @@ async fn opened(c: &mut Client, bot: i64) -> i64 {
         .as_i64()
         .unwrap()
 }
+
+#[tokio::test]
+async fn stop_answers_with_returned_list() {
+    let mut c = login("chat_stop_returned").await;
+    let b = bot(&mut c).await;
+    let t = opened(&mut c, b).await;
+    let r = c.post(&format!("/api/threads/{t}/stop"), json!({})).await;
+    assert_eq!(r.json["stopped"], false);
+    assert_eq!(r.json["returned"], json!([]));
+}

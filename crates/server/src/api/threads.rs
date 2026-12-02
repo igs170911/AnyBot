@@ -192,8 +192,8 @@ async fn viewed(
 }
 
 async fn stop(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
-    state.agent().thread(id).await.map_err(map)?;
-    Ok(Json(json!({ "stopped": state.agent().stop(id) })))
+    let (stopped, returned) = state.agent().stop_and_return(id).await.map_err(map)?;
+    Ok(Json(json!({ "stopped": stopped, "returned": returned })))
 }
 
 async fn cancel(
