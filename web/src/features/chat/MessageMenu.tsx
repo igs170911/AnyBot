@@ -60,6 +60,9 @@ export function MessageMenu(props: {
 }) {
   const { items, info, open, setOpen } = props;
   const box = useRef<HTMLSpanElement>(null);
+  // Closing on blur waits a moment (Safari does not focus the item clicked);
+  // opening again cancels a close still waiting, or it would shut the new menu.
+  const closing = useRef<number | undefined>(undefined);
   // A press anywhere else closes a menu that a long press opened.
   useEffect(() => {
     if (!open) return;
@@ -76,8 +79,13 @@ export function MessageMenu(props: {
         className="msg-more"
         aria-label="更多選項"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onClick={() => {
+          window.clearTimeout(closing.current);
+          setOpen(!open);
+        }}
+        onBlur={() => {
+          closing.current = window.setTimeout(() => setOpen(false), 150);
+        }}
       >
         <MoreHorizontal size={16} />
       </button>
