@@ -1,7 +1,7 @@
 # AnyBot2 · 給 agent 的規則（開工前讀完）
 
 AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能親手試的一個小功能。
-這份是**開發規範的唯一來源**；規範改了就改這份，不要只記在對話裡。
+這份是**開發規範的唯一來源**；規範改了就改這份，不要只記在對話裡。監督者另外照 `docs/SUPERVISOR.md`。
 
 ## 一、在哪裡
 
@@ -132,7 +132,8 @@ web/src/
   theme/  avatar/
   features/<功能>/   一個功能一個資料夾，元件、css、測試放在一起
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
-scripts/     建置、測試、停止用的腳本
+scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
+docs/        給 agent 看的規範（SUPERVISOR.md）
 ```
 
 **依賴方向**（只能往下）：`app` → `server` → `agent` → `provider`、`store` → `core`。`store` 和 `provider` 互不依賴。網頁只透過 `lib/api` 打伺服器。
