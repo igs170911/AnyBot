@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { t } from "../../i18n";
 import { isStandalone, sniff } from "../../lib/install";
 import {
   type NotifyEnv,
@@ -61,7 +62,7 @@ export function useNotify() {
     try {
       await job();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "沒有成功");
+      setMessage(e instanceof Error ? e.message : t("notify.failed"));
     } finally {
       setBusy(false);
     }
@@ -87,7 +88,7 @@ export function useNotify() {
   const sendTest = () =>
     run(async () => {
       await pushApi.test();
-      setMessage("已送出，幾秒內會跳出通知");
+      setMessage(t("notify.sent"));
     });
   return { state, kinds, busy, message, toggle, setKind, sendTest, env };
 }

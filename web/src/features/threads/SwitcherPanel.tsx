@@ -1,5 +1,6 @@
 import { Archive, ArrowLeft, Plus, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 import { ThreadItem } from "./ThreadItem";
@@ -27,6 +28,7 @@ export function SwitcherPanel({
   current?: number;
   close: () => void;
 }) {
+  const t = useT();
   const [archived, setArchived] = useState(false);
   const live = useThreads(bot.id, false);
   const gone = useThreads(bot.id, true);
@@ -34,7 +36,7 @@ export function SwitcherPanel({
   const [q, setQ] = useState("");
   const [active, setActive] = useState(-1);
   const list = useRef<HTMLUListElement>(null);
-  const t = useThreadActions(bot.id, current, async () => {
+  const acts = useThreadActions(bot.id, current, async () => {
     await Promise.all([live.refresh(), gone.refresh()]);
   });
   const needle = q.trim().toLowerCase();
@@ -54,7 +56,7 @@ export function SwitcherPanel({
   }, [active]);
 
   const create = () =>
-    void t.attempt(async () => {
+    void acts.attempt(async () => {
       await startThread(bot.id);
       close();
     });
@@ -77,8 +79,16 @@ export function SwitcherPanel({
       <label className="ts-search">
         <Search size={15} />
         <input
-          aria-label={archived ? "找已封存的對話" : "找這個 Bot 的對話"}
-          placeholder={archived ? "找已封存的對話" : "找這個 Bot 的對話"}
+          aria-label={
+            archived
+              ? t("threads.panel.findArchived")
+              : t("threads.panel.findBot")
+          }
+          placeholder={
+            archived
+              ? t("threads.panel.findArchived")
+              : t("threads.panel.findBot")
+          }
           ref={(el) => el?.focus({ preventScroll: true })}
           value={q}
           onChange={(e) => {
@@ -88,7 +98,12 @@ export function SwitcherPanel({
           onKeyDown={key}
         />
       </label>
-      <section className="threads" aria-label={archived ? "已封存" : "對話"}>
+      <section
+        className="threads"
+        aria-label={
+          archived ? t("threads.panel.archived") : t("threads.panel.chats")
+        }
+      >
         <ul
           className="thread-list ts-list"
           ref={list}
@@ -105,21 +120,21 @@ export function SwitcherPanel({
               current={x.id === current}
               kb={i === active}
               archived={archived}
-              actions={t.actions}
+              actions={acts.actions}
               href={`#/chat/${bot.id}/${x.id}`}
               go={close}
             />
           ))}
           {shown.length === 0 && view.threads.length > 0 ? (
-            <li className="sub ts-none">沒有符合的對話</li>
+            <li className="sub ts-none">{t("threads.panel.noMatch")}</li>
           ) : null}
           {archived && view.threads.length === 0 ? (
-            <li className="sub ts-none">沒有封存的對話</li>
+            <li className="sub ts-none">{t("threads.panel.noArchived")}</li>
           ) : null}
         </ul>
       </section>
-      {view.error || t.problem ? (
-        <p className="error ts-error">{t.problem || view.error}</p>
+      {view.error || acts.problem ? (
+        <p className="error ts-error">{acts.problem || view.error}</p>
       ) : null}
       <div className="ts-sep" />
       {archived ? (
@@ -132,13 +147,13 @@ export function SwitcherPanel({
           }}
         >
           <ArrowLeft size={16} />
-          返回對話
+          {t("threads.panel.back")}
         </button>
       ) : (
         <>
           <button type="button" className="ts-item" onClick={create}>
             <Plus size={16} />
-            新對話
+            {t("threads.panel.new")}
             <kbd>{NEW_HINT}</kbd>
           </button>
           <button
@@ -150,29 +165,35 @@ export function SwitcherPanel({
             }}
           >
             <Archive size={16} />
-            已封存（{count}）
+            {t("threads.panel.archivedCount", { count })}
           </button>
         </>
       )}
-      {t.confirm ? (
+      {acts.confirm ? (
         <div className="overlay">
-          <div className="dialog" role="dialog" aria-label="刪除對話">
-            <h2>刪除「{titleOf(t.confirm)}」？</h2>
-            <p className="sub">刪除後就看不到、搜尋不到這個對話了。</p>
+          <div
+            className="dialog"
+            role="dialog"
+            aria-label={t("threads.delete.label")}
+          >
+            <h2>
+              {t("threads.delete.title", { title: titleOf(acts.confirm) })}
+            </h2>
+            <p className="sub">{t("threads.delete.body")}</p>
             <div className="actions">
               <button
                 type="button"
                 className="btn"
-                onClick={() => t.setConfirm(null)}
+                onClick={() => acts.setConfirm(null)}
               >
-                取消
+                {t("threads.cancel")}
               </button>
               <button
                 type="button"
                 className="btn primary"
-                onClick={t.removeConfirmed}
+                onClick={acts.removeConfirmed}
               >
-                刪除
+                {t("threads.deleteBtn")}
               </button>
             </div>
           </div>

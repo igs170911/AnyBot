@@ -1,5 +1,6 @@
 import { MoreHorizontal } from "lucide-react";
 import { ChatFace } from "../../avatar/ChatFace";
+import { useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { plainText } from "../../lib/plainText";
 import { BotMenu, type NewGroup } from "./BotMenu";
@@ -8,10 +9,23 @@ import { usePopover } from "./usePopover";
 
 /** The yellow dot (waiting for you) or the blue one (unread) at the right of a Bot. */
 function BotDot({ bot, current }: { bot: Bot; current?: number }) {
+  const t = useT();
   if (bot.waiting)
-    return <span className="bot-dot wait" role="img" aria-label="等你回答" />;
+    return (
+      <span
+        className="bot-dot wait"
+        role="img"
+        aria-label={t("shell.dot.waiting")}
+      />
+    );
   if (bot.unread && bot.id !== current)
-    return <span className="bot-dot unread" role="img" aria-label="有新回覆" />;
+    return (
+      <span
+        className="bot-dot unread"
+        role="img"
+        aria-label={t("shell.dot.unread")}
+      />
+    );
   return null;
 }
 
@@ -36,6 +50,7 @@ export function BotRow({
   newGroup,
   current,
 }: Shared & { bot: Bot }) {
+  const t = useT();
   const pop = usePopover<HTMLLIElement>();
   return (
     <li
@@ -71,7 +86,7 @@ export function BotRow({
       <button
         type="button"
         className="more-btn"
-        aria-label={`${bot.name} 選項`}
+        aria-label={t("shell.menu.options", { name: bot.name })}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >
@@ -101,6 +116,7 @@ export function PinnedCell({
   newGroup,
   current,
 }: Shared & { bot: Bot }) {
+  const t = useT();
   const pop = usePopover<HTMLLIElement>();
   return (
     <li
@@ -129,7 +145,7 @@ export function PinnedCell({
       <button
         type="button"
         className="more-btn"
-        aria-label={`${bot.name} 選項`}
+        aria-label={t("shell.menu.options", { name: bot.name })}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >

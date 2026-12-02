@@ -1,3 +1,4 @@
+import { type Key, t } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { rank } from "./match";
 
@@ -15,10 +16,10 @@ export type Item = {
   run: () => void;
 };
 
-export const GROUP_LABEL: Record<Item["group"], string> = {
-  bot: "Bot",
-  thread: "對話",
-  action: "動作與設定",
+export const GROUP_LABEL: Record<Item["group"], Key> = {
+  bot: "palette.group.bot",
+  thread: "palette.group.thread",
+  action: "palette.group.action",
 };
 
 const RECENT_BOTS = 5;
@@ -40,7 +41,7 @@ export function botItems(
     key: `bot${b.id}`,
     group: "bot",
     label: b.name,
-    right: b.kind === "group" ? "群組聊天" : "待命",
+    right: b.kind === "group" ? t("palette.botGroup") : t("palette.botIdle"),
     bot: b,
     run: () => open(b),
   }));
@@ -60,7 +61,7 @@ export function actionItems(bots: Bot[], query: string, a: Actions): Item[] {
     {
       key: "new-bot",
       group: "action",
-      label: "新增 Bot…",
+      label: t("palette.item.newBot"),
       right: "",
       icon: "plus",
       run: () => a.go("#/manage/bot/new"),
@@ -69,7 +70,7 @@ export function actionItems(bots: Bot[], query: string, a: Actions): Item[] {
   const settings = (b: Bot): Item => ({
     key: `settings${b.id}`,
     group: "action",
-    label: `${b.name}的設定`,
+    label: t("palette.item.settings", { name: b.name }),
     right: "",
     icon: "settings",
     run: () => a.go(`#/manage/bot/${b.id}`),
@@ -80,7 +81,7 @@ export function actionItems(bots: Bot[], query: string, a: Actions): Item[] {
     all.push({
       key: "new-thread",
       group: "action",
-      label: "新對話",
+      label: t("palette.item.newThread"),
       right: a.current.name,
       icon: "chat",
       run: () => a.current && a.newThread(a.current),
@@ -94,7 +95,7 @@ export function actionItems(bots: Bot[], query: string, a: Actions): Item[] {
     {
       key: "models",
       group: "action",
-      label: "管理：模型",
+      label: t("palette.item.models"),
       right: "",
       icon: "cpu",
       run: () => a.go("#/manage/models"),
@@ -102,7 +103,7 @@ export function actionItems(bots: Bot[], query: string, a: Actions): Item[] {
     {
       key: "system",
       group: "action",
-      label: "管理：系統",
+      label: t("palette.item.system"),
       right: "",
       icon: "sliders",
       run: () => a.go("#/manage/system"),
@@ -110,7 +111,7 @@ export function actionItems(bots: Bot[], query: string, a: Actions): Item[] {
     {
       key: "theme",
       group: "action",
-      label: a.dark ? "切換淺色模式" : "切換深色模式",
+      label: a.dark ? t("palette.item.light") : t("palette.item.dark"),
       right: "",
       icon: "theme",
       run: a.toggleTheme,

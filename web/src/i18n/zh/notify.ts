@@ -1,0 +1,27 @@
+export const notify = {
+  failed: "沒有成功",
+  sent: "已送出，幾秒內會跳出通知",
+  http: "要系統通知，請打開 https。",
+  httpLink: "到「管理 › 系統」打開",
+  iosInstall: "iPhone 要先加入主畫面（iOS 16.4 以上）。",
+  unsupported: "這個瀏覽器不支援系統通知。",
+  blocked:
+    "瀏覽器擋住了通知。點網址列左邊的圖示，找到「通知」改成「允許」，再回來打開。",
+  kind: {
+    done: "Bot 做完一件事",
+    doneHint: "你沒在看那段對話時才跳",
+    ask: "Bot 問你問題",
+    approve: "等你核准",
+    approveHint: "Bot 要做的事需要你允許，權限閘做好後開始",
+  },
+  title: "通知",
+  close: "關閉",
+  device: "這台裝置：{device}",
+  push: "在這台裝置跳系統通知",
+  pushHint: "AnyBot 關掉也收得到",
+  whatFor: "要通知我的事",
+  tab: "這個分頁",
+  tabAlert: "標題顯示未讀數字、響一聲",
+  test: "送一則測試通知",
+  foot: "關掉時的通知經 Apple／Google 的推播服務送出，內容加密，它們看不到。",
+};

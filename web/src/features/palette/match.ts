@@ -1,3 +1,4 @@
+import { type Key, t } from "../../i18n";
 /** Case-insensitive substring matching for the ⌘K palette: lower score ranks first. */
 
 /** `0` for a prefix, `1 + index` for a substring, `null` for no match. An empty query matches everything at 0. */
@@ -28,17 +29,32 @@ export function step(at: number, by: number, n: number): number {
   return (((at + by) % n) + n) % n;
 }
 
-const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+const WEEK: Key[] = [
+  "palette.wd.sun",
+  "palette.wd.mon",
+  "palette.wd.tue",
+  "palette.wd.wed",
+  "palette.wd.thu",
+  "palette.wd.fri",
+  "palette.wd.sat",
+];
 
-/** `今天`, `昨天`, `週一` (within the last week), else `11月2日`. */
+/** Today, Yesterday, a weekday (within the last week), else the date. */
 export function whenLabel(ms: number, now: number = Date.now()): string {
   const d = new Date(ms);
   const n = new Date(now);
   const day = (x: Date) =>
     new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((day(n) - day(d)) / 86_400_000);
-  if (days <= 0) return "今天";
-  if (days === 1) return "昨天";
-  if (days < 7) return `週${WEEK[d.getDay()]}`;
-  return `${d.getMonth() + 1}月${d.getDate()}日`;
+  if (days <= 0) return t("palette.when.today");
+  if (days === 1) return t("palette.when.yesterday");
+  if (days < 7)
+    return t("palette.when.weekday", {
+      d: t(WEEK[d.getDay()] ?? "palette.wd.sun"),
+    });
+  return t("palette.when.date", {
+    m: d.getMonth() + 1,
+    d: d.getDate(),
+    mon: d.toLocaleString("en-US", { month: "short" }),
+  });
 }

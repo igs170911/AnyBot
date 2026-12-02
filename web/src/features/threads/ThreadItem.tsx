@@ -1,5 +1,6 @@
 import { ArchiveRestore, MessageSquare, MoreHorizontal } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import type { ChatThread } from "../../lib/api";
 import { usePlacement } from "../../ui/usePlacement";
 import { statusOf, titleOf } from "./threadState";
@@ -11,17 +12,32 @@ export type ThreadActions = {
   remove: (t: ChatThread) => void;
 };
 
-function Status({ t, current }: { t: ChatThread; current: boolean }) {
-  const s = statusOf(t, current, Date.now());
+function Status({ t: th, current }: { t: ChatThread; current: boolean }) {
+  const t = useT();
+  const s = statusOf(th, current, Date.now());
   switch (s.kind) {
     case "running":
-      return <span className="dot run" role="img" aria-label="進行中" />;
+      return (
+        <span
+          className="dot run"
+          role="img"
+          aria-label={t("threads.status.running")}
+        />
+      );
     case "queued":
-      return <span className="thread-tag">排隊中</span>;
+      return <span className="thread-tag">{t("threads.status.queued")}</span>;
     case "waiting":
-      return <span className="thread-tag amber">等你</span>;
+      return (
+        <span className="thread-tag amber">{t("threads.status.waiting")}</span>
+      );
     case "unread":
-      return <span className="dot unread" role="img" aria-label="有新回覆" />;
+      return (
+        <span
+          className="dot unread"
+          role="img"
+          aria-label={t("threads.status.unread")}
+        />
+      );
     case "age":
       return <span className="thread-age">{s.label}</span>;
   }
@@ -35,7 +51,8 @@ export function ThreadPop(props: {
   /** The row (or button) the menu hangs from. */
   anchor: RefObject<HTMLElement | null>;
 }) {
-  const { t, actions, edit, close, anchor } = props;
+  const t = useT();
+  const { t: th, actions, edit, close, anchor } = props;
   const ref = usePlacement<HTMLDivElement>(true, anchor, { align: "end" });
   // Close on Escape or a click outside the row (or header) that owns the menu.
   useEffect(() => {
@@ -53,7 +70,7 @@ export function ThreadPop(props: {
       document.removeEventListener("keydown", esc);
     };
   }, [close, anchor]);
-  const busy = t.state !== "idle";
+  const busy = th.state !== "idle";
   const run = (f: () => void) => () => {
     close();
     f();
@@ -61,25 +78,25 @@ export function ThreadPop(props: {
   return (
     <div className="thread-pop" role="menu" ref={ref}>
       <button type="button" role="menuitem" onClick={run(edit)}>
-        改名
+        {t("threads.item.rename")}
       </button>
       <button
         type="button"
         role="menuitem"
         disabled={busy}
-        title={busy ? "對話進行中，不能封存" : undefined}
-        onClick={run(() => actions.archive(t))}
+        title={busy ? t("threads.item.busyTitle") : undefined}
+        onClick={run(() => actions.archive(th))}
       >
-        封存
+        {t("threads.item.archive")}
       </button>
-      {busy ? <p className="sub hint">進行中的對話不能封存</p> : null}
+      {busy ? <p className="sub hint">{t("threads.item.busyHint")}</p> : null}
       <button
         type="button"
         role="menuitem"
         className="danger"
-        onClick={run(() => actions.remove(t))}
+        onClick={run(() => actions.remove(th))}
       >
-        刪除
+        {t("threads.deleteBtn")}
       </button>
     </div>
   );
@@ -95,14 +112,15 @@ export function ThreadItem(props: {
   href: string;
   go: () => void;
 }) {
-  const { t, current, archived, actions } = props;
+  const t = useT();
+  const { t: th, current, archived, actions } = props;
   const [menu, setMenu] = useState(false);
   const row = useRef<HTMLLIElement>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const commit = () => {
     setEditing(false);
-    if (draft.trim() !== (t.title_custom ?? "")) actions.rename(t, draft);
+    if (draft.trim() !== (th.title_custom ?? "")) actions.rename(th, draft);
   };
   return (
     <li
@@ -112,7 +130,7 @@ export function ThreadItem(props: {
       {editing ? (
         <input
           className="thread-edit"
-          aria-label="對話名稱"
+          aria-label={t("threads.item.name")}
           value={draft}
           maxLength={40}
           ref={(el) => el?.focus()}
@@ -130,17 +148,17 @@ export function ThreadItem(props: {
           aria-current={current ? "page" : undefined}
         >
           <MessageSquare size={15} className="thread-ico" aria-hidden="true" />
-          <span className="thread-title">{titleOf(t)}</span>
+          <span className="thread-title">{titleOf(th)}</span>
         </a>
       )}
-      {!editing && <Status t={t} current={current} />}
+      {!editing && <Status t={th} current={current} />}
       {archived ? (
         <button
           type="button"
           className="thread-more"
-          aria-label="還原"
-          title="還原"
-          onClick={() => actions.restore(t)}
+          aria-label={t("threads.item.restore")}
+          title={t("threads.item.restore")}
+          onClick={() => actions.restore(th)}
         >
           <ArchiveRestore size={15} />
         </button>
@@ -148,10 +166,10 @@ export function ThreadItem(props: {
         <button
           type="button"
           className="thread-more"
-          aria-label="對話選項"
+          aria-label={t("threads.item.options")}
           aria-expanded={menu}
           onClick={() => {
-            setDraft(t.title_custom ?? t.title);
+            setDraft(th.title_custom ?? th.title);
             setMenu(!menu);
           }}
         >
@@ -160,7 +178,7 @@ export function ThreadItem(props: {
       )}
       {menu ? (
         <ThreadPop
-          t={t}
+          t={th}
           anchor={row}
           actions={actions}
           edit={() => setEditing(true)}

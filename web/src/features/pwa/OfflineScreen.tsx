@@ -1,9 +1,11 @@
 import { RefreshCw, WifiOff } from "lucide-react";
 import { useState } from "react";
+import { useT } from "../../i18n";
 import "./pwa.css";
 
 /** The page loaded (from the app's own copy) but the host does not answer. */
 export function OfflineScreen({ retry }: { retry: () => Promise<void> }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const again = () => {
     setBusy(true);
@@ -12,11 +14,8 @@ export function OfflineScreen({ retry }: { retry: () => Promise<void> }) {
   return (
     <main className="offline">
       <WifiOff size={36} aria-hidden="true" />
-      <h1>連不到主機</h1>
-      <p>
-        {window.location.hostname}{" "}
-        現在沒有回應。可能主機關機了，或手機不在同一個網路。
-      </p>
+      <h1>{t("pwa.offline.title")}</h1>
+      <p>{t("pwa.offline.body", { host: window.location.hostname })}</p>
       <button
         type="button"
         className="offline-retry"
@@ -24,7 +23,7 @@ export function OfflineScreen({ retry }: { retry: () => Promise<void> }) {
         onClick={again}
       >
         <RefreshCw size={14} aria-hidden="true" />
-        {busy ? "連線中…" : "再試一次"}
+        {busy ? t("pwa.offline.busy") : t("pwa.offline.retry")}
       </button>
     </main>
   );

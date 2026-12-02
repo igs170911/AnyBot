@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
@@ -29,6 +30,7 @@ export function ChatShell(props: {
   chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
   title: (bot: Bot, thread?: number) => ReactNode;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const phone = useMedia(PHONE);
   const answering = useAnswering();
@@ -78,13 +80,14 @@ export function ChatShell(props: {
     return () => document.removeEventListener("keydown", onKey);
   }, [bots, groups]);
   const bot = bots?.find((b) => b.id === props.botId);
-  const title = VIEWS.find((v) => v.id === props.view)?.label ?? "";
+  const viewLabel = VIEWS.find((v) => v.id === props.view)?.label;
+  const title = viewLabel ? t(viewLabel) : "";
   let center: ReactNode = null;
   if (bot) center = props.chat(bot, props.threadId, props.seq);
   else if (bots)
     center = (
       <div className="empty">
-        {bots.length === 0 ? "還沒有 Bot，先到管理新增一個" : "選一個 Bot 開始"}
+        {bots.length === 0 ? t("shell.noBotsManage") : t("shell.pickBot")}
       </div>
     );
   // a phone with no chat open shows the Bot list instead of an empty page
@@ -124,7 +127,7 @@ export function ChatShell(props: {
           <button
             type="button"
             className="menu-btn"
-            aria-label="返回 Bot 列表"
+            aria-label={t("shell.backToBots")}
             onClick={() => (phone && bot ? go("#/") : setOpen(true))}
           >
             <ChevronLeft size={22} />

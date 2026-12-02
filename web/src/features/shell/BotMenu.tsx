@@ -1,4 +1,5 @@
 import { type Ref, useState } from "react";
+import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
 import { go } from "../../lib/router";
 
@@ -20,6 +21,7 @@ export function BotMenu({
   close: () => void;
   popRef: Ref<HTMLDivElement>;
 }) {
+  const t = useT();
   const [moving, setMoving] = useState(false);
   const patch = (p: Parameters<typeof api.updateBot>[1]) => {
     close();
@@ -33,14 +35,14 @@ export function BotMenu({
       className="rail-pop"
       ref={popRef}
       role="menu"
-      aria-label={`${bot.name} 選項`}
+      aria-label={t("shell.menu.options", { name: bot.name })}
     >
       <button
         type="button"
         role="menuitem"
         onClick={() => patch({ pinned: !bot.pinned })}
       >
-        {bot.pinned ? "取消釘選" : "釘選"}
+        {bot.pinned ? t("shell.menu.unpin") : t("shell.menu.pin")}
       </button>
       {groups.length === 0 ? (
         <button
@@ -51,7 +53,7 @@ export function BotMenu({
             newGroup((g) => patch({ group_id: g.id }));
           }}
         >
-          移至新分區
+          {t("shell.menu.moveNew")}
         </button>
       ) : (
         <button
@@ -61,11 +63,15 @@ export function BotMenu({
           aria-expanded={moving}
           onClick={() => setMoving(!moving)}
         >
-          移至 ›
+          {t("shell.menu.move")}
         </button>
       )}
       {moving && groups.length > 0 ? (
-        <div className="rail-sub" role="menu" aria-label="移至">
+        <div
+          className="rail-sub"
+          role="menu"
+          aria-label={t("shell.menu.moveLabel")}
+        >
           {groups.map((g) => (
             <button
               key={g.id}
@@ -83,7 +89,7 @@ export function BotMenu({
             disabled={bot.group_id === null}
             onClick={() => patch({ group_id: null })}
           >
-            沒有分區
+            {t("shell.menu.noSection")}
           </button>
           <button
             type="button"
@@ -93,7 +99,7 @@ export function BotMenu({
               newGroup((g) => patch({ group_id: g.id }));
             }}
           >
-            新增分區…
+            {t("shell.menu.newSection")}
           </button>
         </div>
       ) : null}
@@ -105,7 +111,7 @@ export function BotMenu({
           go(`#/manage/bot/${bot.id}`);
         }}
       >
-        編輯 Bot
+        {t("shell.menu.editBot")}
       </button>
     </div>
   );

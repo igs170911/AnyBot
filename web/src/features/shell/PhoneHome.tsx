@@ -1,6 +1,7 @@
 import { MessageCircle, Search, Settings, SquarePen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
+import { useT } from "../../i18n";
 import { api, type Bot, type SearchHit } from "../../lib/api";
 import { useInstall } from "../../lib/install";
 import { plainText } from "../../lib/plainText";
@@ -24,6 +25,7 @@ function Row({
   bots: Bot[];
   answering: Answering;
 }) {
+  const t = useT();
   const dot = bot.waiting ? "wait" : bot.unread ? "unread" : null;
   return (
     <li>
@@ -38,7 +40,9 @@ function Row({
         <span className="ph-text">
           <b>{bot.name}</b>
           <span className="sub">
-            {bot.last_line ? plainText(bot.last_line) : "還沒聊過"}
+            {bot.last_line
+              ? plainText(bot.last_line)
+              : t("shell.phone.neverChatted")}
           </span>
         </span>
         <span className="ph-meta">
@@ -49,7 +53,9 @@ function Row({
             <span
               className={`bot-dot ${dot}`}
               role="img"
-              aria-label={dot === "wait" ? "等你回答" : "有新回覆"}
+              aria-label={
+                dot === "wait" ? t("shell.dot.waiting") : t("shell.dot.unread")
+              }
             />
           ) : (
             <span className="dot-slot" aria-hidden="true" />
@@ -96,6 +102,7 @@ export function PhoneHome({
   changed: () => void;
   onLoggedOut: () => void;
 }) {
+  const t = useT();
   const install = useInstall();
   const [q, setQ] = useState("");
   const [making, setMaking] = useState(false);
@@ -110,7 +117,7 @@ export function PhoneHome({
         <button
           type="button"
           className="icon-btn"
-          aria-label="新增"
+          aria-label={t("shell.add")}
           onClick={() => setMaking(true)}
         >
           <SquarePen size={20} />
@@ -120,15 +127,15 @@ export function PhoneHome({
         <Search size={16} aria-hidden="true" />
         <input
           type="search"
-          aria-label="搜尋 Bot 和對話"
-          placeholder="搜尋 Bot 和對話"
+          aria-label={t("shell.phone.search")}
+          placeholder={t("shell.phone.search")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </label>
       <div className="ph-list">
         {bots.length === 0 ? (
-          <p className="empty">還沒有 Bot，點右上角的新增</p>
+          <p className="empty">{t("shell.phone.noBots")}</p>
         ) : (
           <ul>
             {rows.map((b) => (
@@ -138,8 +145,8 @@ export function PhoneHome({
         )}
         {hits.length > 0 ? (
           <>
-            <h2 className="ph-sec">對話</h2>
-            <ul aria-label="搜尋結果">
+            <h2 className="ph-sec">{t("shell.phone.threads")}</h2>
+            <ul aria-label={t("shell.phone.results")}>
               {hits.map((h) => (
                 <li key={`${h.thread_id}-${h.seq}`}>
                   <a
@@ -158,14 +165,14 @@ export function PhoneHome({
         ) : null}
       </div>
       <InstallCard install={install} />
-      <nav className="ph-tabs" aria-label="主選單">
+      <nav className="ph-tabs" aria-label={t("shell.phone.tabs")}>
         <a href="#/" className="on" aria-current="page">
           <MessageCircle size={22} />
-          聊天
+          {t("shell.phone.chat")}
         </a>
         <a href="#/manage/bot">
           <Settings size={22} />
-          管理
+          {t("shell.manage")}
         </a>
       </nav>
       <InstallDialog install={install} />

@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 import { useFocusTrap } from "../../ui/useFocusTrap";
@@ -21,6 +22,7 @@ export function NewDialog({
   close: () => void;
   changed: () => void;
 }) {
+  const t = useT();
   const [tab, setTab] = useState<NewKind>(start);
   const box = useRef<HTMLDivElement>(null);
   useFocusTrap(box, true);
@@ -40,15 +42,15 @@ export function NewDialog({
         className="dialog new-dialog"
         role="dialog"
         aria-modal="true"
-        aria-label="新增"
+        aria-label={t("shell.add")}
         ref={box}
       >
         <header className="new-head">
-          <h2>新增</h2>
+          <h2>{t("shell.add")}</h2>
           <button
             type="button"
             className="icon-btn"
-            aria-label="關閉"
+            aria-label={t("shell.newDialog.close")}
             onClick={close}
           >
             <X size={18} />
@@ -58,7 +60,7 @@ export function NewDialog({
           {(
             [
               ["bot", "Bot"],
-              ["group", "群組聊天"],
+              ["group", t("shell.addGroupChat")],
             ] as const
           ).map(([id, label]) => (
             <button

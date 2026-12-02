@@ -13,10 +13,13 @@ const ANSWER = ".msg-row:not(.user)";
 function anchorOf(id: TipId): HTMLElement | null {
   if (id === "reply")
     return document.querySelector<HTMLElement>(`${ANSWER}:hover .hov`);
-  const all = document.querySelectorAll<HTMLElement>(
-    '.composer button.round[aria-label="送出"], .composer button.round[aria-label="停止"]',
-  );
-  return all.item(all.length - 1);
+  // The send/stop round buttons: not the attach (ghost) or "+" (composer-plus) ones.
+  const all = [
+    ...document.querySelectorAll<HTMLElement>(
+      ".composer button.round:not(.ghost)",
+    ),
+  ].filter((b) => !b.closest(".composer-plus"));
+  return all[all.length - 1] ?? null;
 }
 
 /** The two small first-use tooltips (hover an answer; the send arrow). */

@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { usePlacement } from "../../ui/usePlacement";
@@ -25,6 +26,7 @@ export function ThreadSwitcher({
   /** Clicking the Bot's face and name (opens its settings). */
   onBot?: () => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const phone = useMedia(PHONE);
   const button = useRef<HTMLButtonElement>(null);
@@ -78,7 +80,7 @@ export function ThreadSwitcher({
           <button
             type="button"
             className="ts-bot-btn"
-            aria-label={`${bot.name} 設定`}
+            aria-label={t("threads.sw.bot", { name: bot.name })}
             onClick={onBot}
           >
             <BotFace face={bot.face} scale={1.5} />
@@ -97,7 +99,7 @@ export function ThreadSwitcher({
           className="ts-btn"
           aria-haspopup="dialog"
           aria-expanded={open}
-          aria-label={`${bot.name}，${title}，切換對話`}
+          aria-label={t("threads.sw.button", { name: bot.name, title })}
           onClick={() => setOpen(!open)}
         >
           <span className="title">{title}</span>
@@ -105,7 +107,12 @@ export function ThreadSwitcher({
         </button>
       </div>
       {open && !phone ? (
-        <div className="ts-pop" role="dialog" aria-label="切換對話" ref={pop}>
+        <div
+          className="ts-pop"
+          role="dialog"
+          aria-label={t("threads.sw.label")}
+          ref={pop}
+        >
           {panel}
         </div>
       ) : null}
@@ -114,10 +121,14 @@ export function ThreadSwitcher({
           <button
             type="button"
             className="ts-scrim"
-            aria-label="關閉"
+            aria-label={t("threads.sw.close")}
             onClick={close}
           />
-          <div className="ts-sheet" role="dialog" aria-label="切換對話">
+          <div
+            className="ts-sheet"
+            role="dialog"
+            aria-label={t("threads.sw.label")}
+          >
             {panel}
           </div>
         </>

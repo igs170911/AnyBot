@@ -7,6 +7,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
+import { type Key, useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { useInstall } from "../../lib/install";
 import { go } from "../../lib/router";
@@ -24,15 +25,30 @@ import "./shell.css";
 
 export const VIEWS: {
   id: string;
-  label: string;
+  label: Key;
   Icon: ComponentType<{ size?: number }>;
   /** Shown in the rail only once the feature exists; the routes stay. */
   ready: boolean;
 }[] = [
-  { id: "memory", label: "記憶", Icon: Brain, ready: false },
-  { id: "outputs", label: "產出", Icon: FileOutput, ready: false },
-  { id: "automation", label: "自動化", Icon: Workflow, ready: false },
-  { id: "activity", label: "活動", Icon: Activity, ready: false },
+  { id: "memory", label: "shell.views.memory", Icon: Brain, ready: false },
+  {
+    id: "outputs",
+    label: "shell.views.outputs",
+    Icon: FileOutput,
+    ready: false,
+  },
+  {
+    id: "automation",
+    label: "shell.views.automation",
+    Icon: Workflow,
+    ready: false,
+  },
+  {
+    id: "activity",
+    label: "shell.views.activity",
+    Icon: Activity,
+    ready: false,
+  },
 ];
 
 function AddMenu({
@@ -44,6 +60,7 @@ function AddMenu({
   bots: Bot[];
   changed: () => void;
 }) {
+  const t = useT();
   const pop = usePopover();
   const [making, setMaking] = useState<NewKind | null>(null);
   return (
@@ -51,7 +68,7 @@ function AddMenu({
       <button
         type="button"
         className="icon-btn"
-        aria-label="新增"
+        aria-label={t("shell.add")}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >
@@ -61,8 +78,8 @@ function AddMenu({
         <div className="rail-pop" ref={pop.popRef} role="menu">
           {(
             [
-              ["bot", "新增 Bot"],
-              ["group", "群組聊天"],
+              ["bot", t("shell.addBot")],
+              ["group", t("shell.addGroupChat")],
             ] as const
           ).map(([kind, label]) => (
             <button
@@ -85,7 +102,7 @@ function AddMenu({
               newGroup(() => {});
             }}
           >
-            新增分區
+            {t("shell.addSection")}
           </button>
         </div>
       ) : null}
@@ -113,6 +130,7 @@ export function Rail(props: {
   close: () => void;
   onLoggedOut: () => void;
 }) {
+  const t = useT();
   const install = useInstall();
   const { bots, answering, groups, current, changed, open, close } = props;
   const [naming, setNaming] = useState<((g: Group) => void) | null>(null);
@@ -124,18 +142,21 @@ export function Rail(props: {
         <button
           type="button"
           className="scrim"
-          aria-label="關閉選單"
+          aria-label={t("shell.closeMenu")}
           onClick={close}
         />
       )}
-      <nav className={`rail${open ? " open" : ""}`} aria-label="側邊欄">
+      <nav
+        className={`rail${open ? " open" : ""}`}
+        aria-label={t("shell.sidebar")}
+      >
         <div className="rail-scroll">
           <div className="rail-tools">
             {props.search}
             <AddMenu newGroup={newGroup} bots={bots} changed={changed} />
           </div>
           {bots.length === 0 ? (
-            <p className="sub rail-empty">還沒有 Bot</p>
+            <p className="sub rail-empty">{t("shell.railEmpty")}</p>
           ) : (
             <ul className="pinned-grid">
               {pinned.map((b) => (
@@ -169,7 +190,7 @@ export function Rail(props: {
                   onClick={close}
                 >
                   <Icon size={18} />
-                  {label}
+                  {t(label)}
                 </a>
               </li>
             ))}
@@ -188,7 +209,7 @@ export function Rail(props: {
             }}
           >
             <Settings size={18} />
-            管理
+            {t("shell.manage")}
           </button>
         </div>
       </nav>

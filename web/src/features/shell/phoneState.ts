@@ -1,9 +1,18 @@
+import { type Key, t } from "../../i18n";
 import type { Bot } from "../../lib/api";
 
+const WEEKDAY: Key[] = [
+  "shell.wd.sun",
+  "shell.wd.mon",
+  "shell.wd.tue",
+  "shell.wd.wed",
+  "shell.wd.thu",
+  "shell.wd.fri",
+  "shell.wd.sat",
+];
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
-const WEEKDAY = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"];
 
 /** The time at the right of a row: 剛剛, 3 分鐘, 1 小時, 昨天, 週一, then 月/日. */
 export function ago(ms: number, now: number = Date.now()): string {
@@ -12,11 +21,11 @@ export function ago(ms: number, now: number = Date.now()): string {
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
   const days = Math.round((day(n).getTime() - day(d).getTime()) / DAY);
   const age = now - ms;
-  if (age < MIN) return "剛剛";
-  if (age < HOUR) return `${Math.floor(age / MIN)} 分鐘`;
-  if (days === 0) return `${Math.floor(age / HOUR)} 小時`;
-  if (days === 1) return "昨天";
-  if (days < 7) return WEEKDAY[d.getDay()] ?? "";
+  if (age < MIN) return t("shell.ago.now");
+  if (age < HOUR) return t("shell.ago.min", { n: Math.floor(age / MIN) });
+  if (days === 0) return t("shell.ago.hour", { n: Math.floor(age / HOUR) });
+  if (days === 1) return t("shell.ago.yesterday");
+  if (days < 7) return t(WEEKDAY[d.getDay()] ?? "shell.wd.sun");
   return `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
