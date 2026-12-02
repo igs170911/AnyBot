@@ -92,6 +92,7 @@ impl Turn<'_> {
             step: self.step,
             call_id: call.id.clone(),
             tool: call.name.clone(),
+            category: tool.category().map(str::to_owned),
             args: args.clone(),
             stop: self.stop.clone(),
         };
@@ -102,14 +103,14 @@ impl Turn<'_> {
             _ = stop.wait_for(|v| *v) => None,
             v = gate.check(&ask) => Some(v),
         };
-        match verdict {
+        let permit = match verdict {
             None => return self.finished(call, "stopped", "已停止", began).await,
             Some(Verdict::Deny(why)) => {
                 let text = format!("被拒絕：{why}");
                 return self.finished(call, "denied", &text, began).await;
             }
-            Some(Verdict::Allow) => {}
-        }
+            Some(Verdict::Allow(p)) => p,
+        };
         self.emit_step("tool.started", json!({ "id": call.id }))
             .await?;
         let ctx = ToolContext {
@@ -119,6 +120,7 @@ impl Turn<'_> {
             turn_id: self.id,
             call_id: call.id.clone(),
             stop: self.stop.clone(),
+            permit,
         };
         let out = tokio::select! {
             biased;

@@ -6,6 +6,7 @@ import {
   type ServerEvent,
 } from "../../lib/api";
 import { eventsStarted, freshId, onServerEvent } from "../../lib/eventStream";
+import { gateError } from "../../lib/gateText";
 import { type Decision, loopApi } from "../../lib/loopApi";
 import { replace } from "../../lib/router";
 import {
@@ -21,7 +22,7 @@ import {
 } from "./chatState";
 
 function message(e: unknown): string {
-  return e instanceof Error ? e.message : "發生錯誤";
+  return e instanceof Error ? gateError(e.message) : "發生錯誤";
 }
 
 /**

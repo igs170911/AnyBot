@@ -230,6 +230,7 @@ export function ChatView({
             onRetry={(id) => chat.retry(id)}
             ops={ops}
             unreadSeq={state.unreadSeq}
+            botName={bot.name}
           />
           <div
             ref={(el) => {

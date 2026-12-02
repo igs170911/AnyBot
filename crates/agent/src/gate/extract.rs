@@ -1,0 +1,222 @@
+//! What a tool call is going to do, as actions the rules can be matched
+//! against: a category, an action and a target.
+//!
+//! The contract tools follow:
+//!
+//! | tool | category / action | target comes from |
+//! |---|---|---|
+//! | `read_file`, `list_dir`, `search` | file / read | `args.path` (default: the work folder) |
+//! | `edit_file` | file / write | `args.path` |
+//! | `shell` | command / run, plus a file action for each path in it | `args.command` |
+//! | a tool whose `category()` is `browser` | browser / `args.action` (default `open`) | `args.url` and `args.text` |
+//! | a tool whose `category()` is `screen` | screen / `args.action` (default `operate`) | `args.app` |
+//! | a tool named `mcp__<server>__<tool>` | mcp / call | `<server>/<tool>` |
+//! | anything else | tool / run | the tool's name |
+//!
+//! Every action also carries the machine: `args.machine`, default `host`.
+
+use std::path::Path;
+
+use serde_json::Value;
+
+use super::path::real_path;
+use super::shell::{Segment, parse, program};
+
+/// What a call is going to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Action {
+    /// `file`, `command`, `browser`, `screen`, `mcp`, `attachment` or `tool`.
+    pub category: &'static str,
+    /// An action of the category.
+    pub action: &'static str,
+    /// A real path, a command line, a domain, an app or a name.
+    pub target: String,
+    /// For a command: its words, program first.
+    pub words: Vec<String>,
+    /// For a browser step: the text on the button or field.
+    pub text: String,
+    /// Only a rule that blocks can say anything about it: a word of a
+    /// command that may or may not be a file.
+    pub block_only: bool,
+}
+
+impl Action {
+    fn new(category: &'static str, action: &'static str, target: String) -> Self {
+        Self {
+            category,
+            action,
+            target,
+            words: Vec::new(),
+            text: String::new(),
+            block_only: false,
+        }
+    }
+}
+
+/// The actions of one call.
+#[derive(Debug, Clone, Default)]
+pub struct Extracted {
+    /// What it does.
+    pub actions: Vec<Action>,
+    /// The machine it runs on.
+    pub machine: String,
+    /// Why it cannot be followed, as a code, if it cannot.
+    pub unreadable: Option<&'static str>,
+}
+
+/// Where paths are resolved from.
+pub struct Where<'a> {
+    /// The home folder.
+    pub home: &'a Path,
+    /// The Bot's work folder.
+    pub work: &'a Path,
+}
+
+fn arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
+    args.get(key)
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+}
+
+fn file_action(action: &'static str, raw: &str, at: &Where<'_>) -> Action {
+    let path = real_path(raw, at.home, at.work);
+    Action::new("file", action, path)
+}
+
+/// The category's own action when `args.action` names a valid one.
+fn named(args: &Value, options: &[&'static str], default: &'static str) -> &'static str {
+    let given = arg(args, "action");
+    options
+        .iter()
+        .copied()
+        .find(|o| Some(*o) == given)
+        .unwrap_or(default)
+}
+
+/// The domain of a URL, lower case.
+pub(super) fn domain_of(url: &str) -> String {
+    let rest = url.split("://").nth(1).unwrap_or(url);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit('@').next().unwrap_or(host);
+    host.split(':').next().unwrap_or("").to_lowercase()
+}
+
+/// A file the user attaches to a message, by name.
+pub fn attachment(name: &str) -> Action {
+    Action::new("attachment", "upload", name.to_owned())
+}
+
+/// What a tool does as a whole, for deciding whether a rule hides it.
+pub fn scope_of(tool: &str) -> (&'static str, &'static str) {
+    match tool {
+        "read_file" | "list_dir" | "search" => ("file", "read"),
+        "edit_file" => ("file", "write"),
+        "shell" => ("command", "run"),
+        n if n.starts_with("mcp__") => ("mcp", "call"),
+        _ => ("tool", "run"),
+    }
+}
+
+/// The actions of `tool` called with `args`.
+pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>) -> Extracted {
+    let machine = arg(args, "machine").unwrap_or("host").to_owned();
+    let mut out = Extracted {
+        machine,
+        ..Extracted::default()
+    };
+    let path = arg(args, "path").unwrap_or(".");
+    match (tool, category) {
+        ("read_file" | "list_dir" | "search", _) => out.actions.push(file_action("read", path, at)),
+        ("edit_file", _) => out.actions.push(file_action("write", path, at)),
+        ("shell", _) => command(arg(args, "command").unwrap_or(""), at, &mut out),
+        (_, Some("browser")) => {
+            let url = arg(args, "url").unwrap_or("");
+            let mut a = Action::new(
+                "browser",
+                named(args, &["open", "read", "click", "type", "upload"], "open"),
+                domain_of(url),
+            );
+            a.text = arg(args, "text").unwrap_or("").to_lowercase();
+            out.actions.push(a);
+        }
+        (_, Some("screen")) => {
+            let app = arg(args, "app").unwrap_or("*").to_owned();
+            let action = named(args, &["look", "operate"], "operate");
+            out.actions.push(Action::new("screen", action, app));
+        }
+        (name, _) if name.starts_with("mcp__") => {
+            let rest = name.trim_start_matches("mcp__");
+            let target = rest.replacen("__", "/", 1);
+            out.actions.push(Action::new("mcp", "call", target));
+        }
+        (name, _) => out
+            .actions
+            .push(Action::new("tool", "run", name.to_owned())),
+    }
+    out
+}
+
+/// Programs that only print or wait: their words are never files.
+const NO_FILES: &[&str] = &[
+    "echo", "printf", "true", "false", "date", "whoami", "uname", "pwd", "sleep",
+];
+/// Programs that remove what they are given.
+const REMOVES: &[&str] = &["rm", "rmdir", "unlink", "shred"];
+/// Programs that change what they are given.
+const WRITES: &[&str] = &[
+    "mv", "cp", "touch", "mkdir", "tee", "sed", "ln", "chmod", "chown", "truncate", "install",
+    "dd", "rsync", "scp",
+];
+
+fn command(line: &str, at: &Where<'_>, out: &mut Extracted) {
+    let parsed = parse(line);
+    out.unreadable = parsed.unreadable;
+    if parsed.segments.is_empty() {
+        out.unreadable.get_or_insert("empty");
+    }
+    for seg in &parsed.segments {
+        segment(seg, at, out);
+    }
+}
+
+/// A word that is a path for sure, not just maybe.
+fn surely_path(w: &str) -> bool {
+    w.starts_with(['/', '~'])
+        || w.starts_with("./")
+        || w.starts_with("../")
+        || w == "."
+        || w == ".."
+}
+
+fn segment(seg: &Segment, at: &Where<'_>, out: &mut Extracted) {
+    if seg.words.is_empty() {
+        return;
+    }
+    let prog = program(&seg.words).to_owned();
+    let mut words = seg.words.clone();
+    words[0] = prog.clone();
+    let mut a = Action::new("command", "run", words.join(" "));
+    a.words = words;
+    out.actions.push(a);
+    for w in &seg.writes {
+        out.actions.push(file_action("write", w, at));
+    }
+    if NO_FILES.contains(&prog.as_str()) {
+        return;
+    }
+    let kind = if REMOVES.contains(&prog.as_str()) {
+        "delete"
+    } else if WRITES.contains(&prog.as_str()) {
+        "write"
+    } else {
+        "read"
+    };
+    for w in seg.words.iter().skip(1).filter(|w| !w.starts_with('-')) {
+        let mut f = file_action(kind, w, at);
+        f.block_only = !surely_path(w);
+        out.actions.push(f);
+    }
+}
+
+#[cfg(test)]
+mod tests;

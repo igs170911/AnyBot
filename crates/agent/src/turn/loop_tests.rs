@@ -131,7 +131,7 @@ impl Gate for Order {
             if deny {
                 Verdict::Deny("不可以".into())
             } else {
-                Verdict::Allow
+                Verdict::Allow(crate::tools::Permit::unchecked())
             }
         })
     }
@@ -195,7 +195,7 @@ struct Hider;
 
 impl Gate for Hider {
     fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
-        Box::pin(async { Verdict::Allow })
+        Box::pin(async { Verdict::Allow(crate::tools::Permit::unchecked()) })
     }
     fn hides(&self, _bot: i64, tool: &str) -> bool {
         tool == "secret"
@@ -324,7 +324,7 @@ async fn stop_while_the_gate_waits_ends_the_turn() {
         fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
             Box::pin(async {
                 tokio::time::sleep(Duration::from_secs(60)).await;
-                Verdict::Allow
+                Verdict::Allow(crate::tools::Permit::unchecked())
             })
         }
     }

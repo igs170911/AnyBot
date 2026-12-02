@@ -11,6 +11,7 @@ import { shell } from "./en/shell";
 import { system } from "./en/system";
 import { threads } from "./en/threads";
 import { ui } from "./en/ui";
+import { gateEn } from "./gate-en";
 import type { Messages } from "./zh-TW";
 
 /** English. Must have exactly the keys of zh-TW.ts (the type checks it). */
@@ -48,4 +49,5 @@ export const en: Messages = {
     name: "My style {n}",
     railPreview: "Rail size preview",
   },
+  gate: gateEn,
 };

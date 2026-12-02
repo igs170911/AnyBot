@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { type SecretList, secretsApi } from "../../../lib/secretsApi";
+import { RulesPanel } from "../gate/RulesPanel";
 import { RecoveryCard } from "./RecoveryCard";
 import { SecretsCard } from "./SecretsCard";
 import "./security.css";
@@ -22,6 +23,7 @@ export function SecurityPage() {
           onChanged={() => secretsApi.list().then(setMeta)}
         />
       )}
+      <RulesPanel bot={0} />
     </>
   );
 }

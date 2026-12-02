@@ -201,6 +201,16 @@ pub static SETTINGS: &[SettingDef] = &[
         },
     },
     SettingDef {
+        key: "gate.ask_timeout_min",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 1440,
+            default: 30,
+        },
+    },
+    SettingDef {
         key: "appearance.theme",
         group: Group::Appearance,
         scope: Scope::Device,

@@ -1,3 +1,4 @@
+import { gateZh } from "./gate-zh";
 import { auth } from "./zh/auth";
 import { err } from "./zh/err";
 import { lib } from "./zh/lib";
@@ -49,6 +50,7 @@ export const zhTW = {
     name: "我的風格 {n}",
     railPreview: "左欄大小預覽",
   },
+  gate: gateZh,
 };
 
 /** The shape every language follows: same keys, every value a string. */

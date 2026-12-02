@@ -1,0 +1,16 @@
+[
+  { "result": "block", "category": "file", "action": "*", "note": "@private", "targets": ["~/.ssh/**", "~/.gnupg/**", "~/.aws/**", "~/.config/gh/**", "**/.env*", "**/*.pem", "**/*.key", "**/id_rsa*", "**/id_ed25519*"] },
+  { "result": "block", "category": "file", "action": "*", "note": "@datadir", "targets": ["~/.local/share/anybot/**"] },
+  { "result": "block", "category": "command", "action": "run", "note": "@unrecoverable", "targets": ["sudo", "su", "mkfs", "dd", "shutdown", "reboot", "rm -rf /", "rm -rf ~"] },
+  { "result": "block", "category": "attachment", "action": "upload", "note": "@private", "targets": ["*.pem", "*.key", "id_rsa*"] },
+  { "result": "ask", "category": "browser", "action": "click", "note": "@payment", "targets": ["* text:付款|購買|刪除|送出|寄出|轉帳|pay|buy|delete|submit|send"] },
+  { "result": "ask", "category": "browser", "action": "type", "note": "@payment", "targets": ["* text:付款|購買|刪除|送出|寄出|轉帳|pay|buy|delete|submit|send"] },
+  { "result": "ask", "category": "file", "action": "delete", "note": "@unrecoverable", "targets": ["**"] },
+  { "result": "ask", "category": "screen", "action": "operate", "note": "@screen", "targets": ["*"] },
+  { "result": "allow", "category": "file", "action": "read", "note": "@workdir", "targets": ["{workdir}/**"] },
+  { "result": "allow", "category": "file", "action": "write", "note": "@workdir", "targets": ["{workdir}/**"] },
+  { "result": "allow", "category": "command", "action": "run", "note": "@readonly", "targets": ["ls", "cat", "head", "tail", "wc", "grep", "find", "pwd", "git status", "git log", "git diff", "echo", "date", "whoami", "uname", "stat", "file", "du", "df", "tree", "sort", "uniq", "which", "diff"] },
+  { "result": "allow", "category": "browser", "action": "open", "note": "@public_web", "targets": ["*"] },
+  { "result": "allow", "category": "browser", "action": "read", "note": "@public_web", "targets": ["*"] },
+  { "result": "allow", "category": "tool", "action": "run", "note": "@harmless", "targets": ["now", "wait", "read_result"] }
+]

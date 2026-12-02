@@ -1,0 +1,100 @@
+//! Tests of the gate's rule storage.
+
+use crate::test_support::temp_dir;
+use crate::{Db, Error, NewGateRule};
+
+fn rule(target: &str, result: &str) -> NewGateRule {
+    NewGateRule {
+        category: "file".into(),
+        action: "read".into(),
+        target: target.into(),
+        machine: "*".into(),
+        result: result.into(),
+        note: String::new(),
+        enabled: true,
+    }
+}
+
+#[tokio::test]
+async fn a_bot_gets_a_copy_of_the_template_once() {
+    let db = Db::open(&temp_dir("gate-seed")).unwrap();
+    let template = db.gate_rules(0).await.unwrap();
+    assert!(template.len() > 30);
+    assert!(
+        template
+            .iter()
+            .any(|r| r.target == "~/.ssh/**" && r.result == "block")
+    );
+    assert!(template.iter().any(|r| r.target == "{workdir}/**"));
+    let mine = db.gate_rules(7).await.unwrap();
+    assert_eq!(mine.len(), template.len());
+    // changing the template later does not touch a Bot that has its copy
+    db.gate_add_rule(0, rule("/x/**", "ask")).await.unwrap();
+    assert_eq!(db.gate_rules(7).await.unwrap().len(), mine.len());
+    assert_eq!(db.gate_rules(8).await.unwrap().len(), mine.len() + 1);
+}
+
+#[tokio::test]
+async fn rules_are_added_changed_and_deleted() {
+    let db = Db::open(&temp_dir("gate-crud")).unwrap();
+    let r = db.gate_add_rule(3, rule("/a/**", "allow")).await.unwrap();
+    assert_eq!((r.bot_id, r.hits, r.enabled), (3, 0, true));
+    let mut edit = rule("/b/**", "block");
+    edit.enabled = false;
+    let r2 = db.gate_update_rule(r.id, edit).await.unwrap().unwrap();
+    assert_eq!(
+        (r2.target.as_str(), r2.result.as_str(), r2.enabled),
+        ("/b/**", "block", false)
+    );
+    assert!(
+        db.gate_update_rule(9999, rule("x", "ask"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(db.gate_rule_owner(r.id).await.unwrap(), Some(3));
+    assert!(db.gate_delete_rule(r.id).await.unwrap());
+    assert!(!db.gate_delete_rule(r.id).await.unwrap());
+}
+
+#[tokio::test]
+async fn a_bad_rule_is_refused_with_a_code() {
+    let db = Db::open(&temp_dir("gate-bad")).unwrap();
+    let mut bad = rule("x", "ask");
+    bad.category = "nope".into();
+    match db.gate_add_rule(1, bad).await {
+        Err(Error::BadRule(code)) => assert_eq!(code, "bad_category"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn hits_are_counted_and_lists_can_be_copied() {
+    let db = Db::open(&temp_dir("gate-hits")).unwrap();
+    let rules = db.gate_rules(1).await.unwrap();
+    let id = rules[0].id;
+    db.gate_note_hits(vec![id, id]).await.unwrap();
+    let again = db.gate_rules(1).await.unwrap();
+    assert_eq!(again[0].hits, 2);
+    assert!(again[0].last_hit_ms.is_some());
+    db.gate_add_rule(1, rule("/only/mine", "ask"))
+        .await
+        .unwrap();
+    let n = db.gate_copy_rules(1, 2).await.unwrap();
+    assert_eq!(n, rules.len() + 1);
+    assert_eq!(db.gate_rules(2).await.unwrap().len(), n);
+}
+
+#[tokio::test]
+async fn every_change_tells_the_pages() {
+    let db = Db::open(&temp_dir("gate-events")).unwrap();
+    let r = db.gate_add_rule(4, rule("/a", "ask")).await.unwrap();
+    db.gate_update_rule(r.id, rule("/b", "ask")).await.unwrap();
+    db.gate_delete_rule(r.id).await.unwrap();
+    let events = db.read_since(0, 100).await.unwrap();
+    let n = events
+        .iter()
+        .filter(|e| e.data.kind == "gate.rules_changed" && e.data.bot_id == Some(4))
+        .count();
+    assert_eq!(n, 3);
+}

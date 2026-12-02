@@ -4,6 +4,7 @@ mod agents;
 mod bots;
 mod catalog;
 mod face;
+mod gate;
 mod settings;
 
 pub use agents::{AGENTS, AgentKind, agent_kind};
@@ -14,6 +15,7 @@ pub use face::{
     face_from_name,
 };
 
+pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
 pub use settings::{Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate};
 
 /// Product name shown to users.

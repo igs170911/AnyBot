@@ -30,6 +30,11 @@ impl Notice {
         json!({
             "title": self.title,
             "body": body,
+            "kind": match self.kind {
+                PushKind::Done => "done",
+                PushKind::Ask => "ask",
+                PushKind::Approve => "approve",
+            },
             "tag": format!("bot-{}", self.bot_id),
             "url": format!("#/chat/{}/{}", self.bot_id, self.thread_id),
         })
@@ -141,6 +146,27 @@ async fn handle(state: &AppState, e: &Event, texts: &mut HashMap<(i64, i64), Str
                 thread_id,
                 title: name,
                 body,
+            };
+            notify(state, &notice).await;
+        }
+        // an approval card appeared: the user is needed (#248, FR-gate-12)
+        "gate.asked" => {
+            let name = match state.db().get_bot(bot_id).await {
+                Ok(Some(b)) => b.name,
+                _ => "AnyBot".to_owned(),
+            };
+            let shown: String = body["shown"]
+                .as_str()
+                .unwrap_or("")
+                .chars()
+                .take(100)
+                .collect();
+            let notice = Notice {
+                kind: PushKind::Approve,
+                bot_id,
+                thread_id,
+                title: name,
+                body: shown,
             };
             notify(state, &notice).await;
         }

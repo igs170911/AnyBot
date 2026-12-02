@@ -1,5 +1,6 @@
 import type { ServerEvent } from "../../lib/api";
 import type {
+  ApprovalCardData,
   BotItem,
   ChatItem,
   LoopCard,
@@ -28,6 +29,27 @@ function mapStep(
   f: (s: StepLine) => StepLine,
 ): StepLine[] {
   return (steps ?? []).map((s) => (s.id === id ? f(s) : s));
+}
+
+/** The approval card a `gate.asked` event shows. */
+export function approvalOf(b: Body): ApprovalCardData {
+  const list = (v: unknown) => (Array.isArray(v) ? (v as never[]) : []);
+  const rule = b.rule && typeof b.rule === "object" ? (b.rule as never) : null;
+  return {
+    kind: "approve",
+    id: str(b.id),
+    thread_id: num(b.thread_id),
+    tool: str(b.tool),
+    machine: str(b.machine) || "host",
+    mode: str(b.mode),
+    why: str(b.why),
+    unreadable: typeof b.unreadable === "string" ? b.unreadable : null,
+    rule,
+    shown: str(b.shown),
+    actions: list(b.actions),
+    drafts: list(b.drafts),
+    deadline_ms: num(b.deadline_ms),
+  };
 }
 
 /** The card a `loop.paused` event shows. */
@@ -121,6 +143,26 @@ export function applyLoopEvent(
         items: mapBot(state.items, ev.turn_id, (i) => ({
           ...i,
           card: cardOf(b),
+        })),
+      };
+    case "gate.asked":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          card: approvalOf(b),
+        })),
+      };
+    case "gate.answered":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          card: i.card?.kind === "approve" ? null : i.card,
+          steps: mapStep(i.steps, id, (s) => ({
+            ...s,
+            decision: str(b.choice),
+          })),
         })),
       };
     case "loop.resolved":

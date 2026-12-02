@@ -1,0 +1,137 @@
+/* the approval card of the permission gate */
+
+.gate-card {
+  display: flex;
+  gap: var(--s2);
+  margin-top: var(--s1);
+  padding: var(--s2) var(--s3);
+  border: 1px solid color-mix(in srgb, var(--st-wait) 40%, transparent);
+  border-radius: var(--r2);
+  background: var(--st-wait-bg);
+  color: var(--ink);
+}
+
+.gate-card > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--st-wait);
+}
+
+.gate-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.gate-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--s1) var(--s2);
+  margin: var(--s1) 0;
+  font-size: var(--fs-caption);
+}
+
+.gate-facts dt {
+  color: var(--sub);
+}
+
+.gate-facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gate-shown {
+  display: block;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r1);
+  background: var(--card);
+  font-family: var(--mono);
+  white-space: pre-wrap;
+}
+
+.gate-actions,
+.gate-drafts {
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gate-actions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px 0;
+}
+
+.gate-what {
+  color: var(--sub);
+}
+
+.gate-draft {
+  margin-top: var(--s1);
+  padding: var(--s2);
+  border-radius: var(--r1);
+  background: var(--card);
+}
+
+.gate-draft p {
+  margin: 2px 0 var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.gate-drafts li {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px 0;
+}
+
+.gate-drafts input,
+.gate-drafts select {
+  min-width: 0;
+  padding: 4px var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-caption);
+}
+
+.gate-drafts input {
+  font-family: var(--mono);
+}
+
+.gate-error {
+  margin-top: var(--s1);
+  color: var(--st-error);
+  font-size: var(--fs-caption);
+}
+
+.gate-note {
+  margin-top: var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+@media (max-width: 600px) {
+  .gate-card {
+    padding: var(--s2);
+  }
+
+  .gate-drafts li {
+    grid-template-columns: 1fr;
+  }
+
+  .gate-facts {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .gate-facts dd {
+    margin-bottom: var(--s1);
+  }
+}

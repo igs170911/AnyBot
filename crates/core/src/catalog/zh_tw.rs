@@ -183,6 +183,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("settings.appearance.theme.label", "外觀"),
     ("settings.appearance.theme.help", "淺色、深色，或跟著裝置。"),
+    (
+        "settings.gate.ask_timeout_min.label",
+        "等核准的時間（分鐘）",
+    ),
+    (
+        "settings.gate.ask_timeout_min.help",
+        "核准卡等多久沒人回，就當作拒絕。",
+    ),
     ("settings.appearance.language.label", "介面語言"),
     (
         "settings.appearance.language.help",

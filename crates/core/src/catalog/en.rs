@@ -270,6 +270,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.appearance.theme.help",
         "Light, dark, or follow the device.",
     ),
+    (
+        "settings.gate.ask_timeout_min.label",
+        "Approval wait (minutes)",
+    ),
+    (
+        "settings.gate.ask_timeout_min.help",
+        "How long an approval card waits for an answer before it counts as a refusal.",
+    ),
     ("settings.appearance.language.label", "Interface language"),
     (
         "settings.appearance.language.help",

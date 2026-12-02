@@ -27,6 +27,7 @@ use anybot_store::{Db, ViewCtx};
 use serde_json::Value;
 use tokio::sync::watch;
 
+pub use crate::gate::Permit;
 pub use builtin::builtin_tools;
 pub(crate) use builtin::utc_text;
 
@@ -78,6 +79,9 @@ pub struct ToolContext {
     pub call_id: String,
     /// Turns `true` when the user presses stop.
     pub stop: watch::Receiver<bool>,
+    /// What the gate handed over with its 「allow」 (NFR-gate-1): signed for
+    /// this call, so a tool that runs on another machine can show it there.
+    pub permit: Permit,
 }
 
 impl ToolContext {
@@ -121,6 +125,8 @@ pub struct GateCall {
     pub call_id: String,
     /// The tool's name.
     pub tool: String,
+    /// The tool's `category()`, if it has one.
+    pub category: Option<String>,
     /// The arguments.
     pub args: Value,
     /// Turns `true` when the user presses stop; a gate that waits for the
@@ -131,8 +137,8 @@ pub struct GateCall {
 /// The gate's answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Verdict {
-    /// Run it.
-    Allow,
+    /// Run it, with this permit.
+    Allow(Permit),
     /// Do not run it; the reason goes to the model as the result.
     Deny(String),
 }
@@ -147,6 +153,12 @@ pub trait Gate: Send + Sync {
     fn hides(&self, _bot_id: i64, _tool: &str) -> bool {
         false
     }
+
+    /// Called before the tools of a Bot are listed, so `hides` can look at
+    /// the rules as they are now.
+    fn refresh<'a>(&'a self, _bot_id: i64) -> BoxFuture<'a, ()> {
+        Box::pin(async {})
+    }
 }
 
 /// The gate until #113 brings the real one: everything is allowed.
@@ -155,7 +167,7 @@ pub struct AllowAll;
 
 impl Gate for AllowAll {
     fn check<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, Verdict> {
-        Box::pin(async { Verdict::Allow })
+        Box::pin(async { Verdict::Allow(Permit::unchecked()) })
     }
 }
 
@@ -220,6 +232,7 @@ impl Toolbox {
     /// does not hide them (FR-loop-2).
     pub async fn offered(&self, db: &Db, bot_id: i64) -> Vec<Arc<dyn Tool>> {
         let mut out = Vec::new();
+        self.gate.refresh(bot_id).await;
         for t in &self.tools {
             if self.gate.hides(bot_id, t.name()) {
                 continue;

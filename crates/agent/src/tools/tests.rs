@@ -83,10 +83,11 @@ async fn the_default_gate_allows_everything() {
         step: 1,
         call_id: "c".into(),
         tool: "x".into(),
+        category: None,
         args: json!({}),
         stop,
     };
-    assert_eq!(AllowAll.check(&call).await, Verdict::Allow);
+    assert!(matches!(AllowAll.check(&call).await, Verdict::Allow(_)));
 }
 
 #[tokio::test]
@@ -100,6 +101,7 @@ async fn wait_stops_when_the_user_stops() {
         turn_id: 1,
         call_id: "c".into(),
         stop,
+        permit: Permit::unchecked(),
     };
     let wait = Toolbox::default().find("wait").unwrap();
     let run = tokio::spawn(async move { wait.run(json!({ "seconds": 60 }), ctx).await });

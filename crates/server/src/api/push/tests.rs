@@ -230,6 +230,46 @@ async fn a_finished_turn_notifies_with_the_first_line() {
     assert_eq!(fake.count(), 1);
 }
 
+#[tokio::test]
+async fn an_approval_card_notifies_the_devices_that_want_it() {
+    let (mut c, state, _) = login("push-approve").await;
+    let fake = FakePush::start().await;
+    put(
+        &mut c,
+        "/api/push/subscription",
+        subscribe_json(&format!("{}/a", fake.base)),
+    )
+    .await;
+    tokio::spawn(crate::push::run(state.clone()));
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let mut e = NewEvent::new(
+        "gate.asked",
+        "gate",
+        json!({"shown": "make test"}).to_string(),
+    );
+    (e.bot_id, e.thread_id, e.turn_id) = (Some(1), Some(2), Some(1));
+    state.db().append(e).await.unwrap();
+    for _ in 0..50 {
+        if fake.count() > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(fake.count(), 1);
+    // a device that turned 「等你核准」 off hears nothing
+    put(
+        &mut c,
+        "/api/push/kinds",
+        json!({"done": true, "ask": true, "approve": false}),
+    )
+    .await;
+    let mut e = NewEvent::new("gate.asked", "gate", json!({"shown": "make"}).to_string());
+    (e.bot_id, e.thread_id, e.turn_id) = (Some(1), Some(2), Some(2));
+    state.db().append(e).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert_eq!(fake.count(), 1);
+}
+
 #[test]
 fn first_line_drops_markdown_marks() {
     use crate::push::first_line_for_tests as f;

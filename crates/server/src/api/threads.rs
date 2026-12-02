@@ -158,9 +158,15 @@ async fn send(
     let mut files = Vec::new();
     for fid in &body.attachments {
         let a = state.db().get_attachment(fid).await?;
-        files.push(super::attachments::view(
-            &a.ok_or_else(|| ApiError::bad("attachment_missing"))?,
-        ));
+        let a = a.ok_or_else(|| ApiError::bad("attachment_missing"))?;
+        // 「attachment」 rules of the Bot's permission gate (FR-chat-9)
+        let bot = state.agent().thread(id).await.map_err(map)?.bot_id;
+        if let Some(rule) = state.gate().attachment_blocked(bot, &a.name).await {
+            return Err(ApiError::bad_request(format!(
+                "gate:attachment_blocked:{rule}"
+            )));
+        }
+        files.push(super::attachments::view(&a));
     }
     let mode = match body.mode {
         Mode::Queue => SendMode::Queue,

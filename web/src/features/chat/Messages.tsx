@@ -30,7 +30,7 @@ import {
   speakerTags,
 } from "./chatState";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
-import { LimitCard, ResumeCard, StuckCard } from "./LoopCards";
+import { ResumeCard, TurnCard } from "./LoopCards";
 import { type MenuItem, MessageMenu, useLongPress } from "./MessageMenu";
 import { splitQuote } from "./quote";
 import { ReactionPills } from "./Reactions";
@@ -175,6 +175,8 @@ function Reply(props: {
   latest?: boolean;
   /** Answers to the cards; absent in read-only history. */
   ops?: Pick<MessageOps, "onDecide" | "onResume">;
+  /** The chat's Bot, named on its approval card. */
+  botName?: string;
 }) {
   const { item, shown, again, ops } = props;
   const stopped =
@@ -197,11 +199,13 @@ function Reply(props: {
           <Markdown text={shown.text} streaming={shown.status === "running"} />
         </div>
       ) : null}
-      {ops && card?.kind === "limit" ? (
-        <LimitCard card={card} onDecide={ops.onDecide} />
-      ) : null}
-      {ops && card?.kind === "stuck" ? (
-        <StuckCard card={card} onDecide={ops.onDecide} />
+      {ops && card ? (
+        <TurnCard
+          card={card}
+          turnId={shown.turn_id}
+          botName={props.who?.name ?? props.botName ?? ""}
+          onDecide={ops.onDecide}
+        />
       ) : null}
       {shown.status === "interrupted" && props.latest ? (
         <ResumeCard
@@ -241,6 +245,7 @@ function BotRow(props: {
   who?: Bot;
   ops?: MessageOps;
   last: boolean;
+  botName?: string;
 }) {
   const { item, ops, last } = props;
   const [picked, setPicked] = useState<number | null>(null);
@@ -297,6 +302,7 @@ function BotRow(props: {
         all={all.length}
         at={at}
         who={props.who}
+        botName={props.botName}
         again={can ? ops.onRegenerate : undefined}
         fallback={can ? ops.onFallback : undefined}
         errors={ops?.errors}
@@ -410,6 +416,8 @@ export function Messages(props: {
   members?: Bot[];
   /** The answer the 「以下為未讀」 line goes above. */
   unreadSeq?: number | null;
+  /** The chat's Bot, named on its approval card. */
+  botName?: string;
 }) {
   const { items, pending, queue = [], onRetry, ops, members = [] } = props;
   const tags = speakerTags(items);
@@ -449,6 +457,7 @@ export function Messages(props: {
                 item={i}
                 ops={ops}
                 last={at === last}
+                botName={props.botName}
                 who={
                   tags[at] ? members.find((m) => m.id === i.speaker) : undefined
                 }

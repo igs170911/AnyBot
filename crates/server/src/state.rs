@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use std::future::Future;
 
-use anybot_agent::Agent;
+use anybot_agent::{Agent, PermissionGate, Toolbox};
 use anybot_provider::{AcpPool, Backoff};
 use anybot_store::{Db, Vault};
 use tokio::sync::{broadcast, watch};
@@ -15,9 +15,16 @@ use crate::gateway::SavedServices;
 use crate::push::{Presence, Pusher};
 use crate::tls::Tls;
 
-fn make_agent(db: &Db, vault: &Vault, backoff: Backoff, acp: &AcpPool) -> Agent {
+fn make_agent(
+    db: &Db,
+    vault: &Vault,
+    backoff: Backoff,
+    acp: &AcpPool,
+    gate: &PermissionGate,
+) -> Agent {
     let gateway = SavedServices::new(db.clone(), vault.clone(), backoff, acp.clone());
-    Agent::new(db.clone(), Arc::new(gateway))
+    let tools = Toolbox::default().with_gate(Arc::new(gate.clone()));
+    Agent::with_toolbox(db.clone(), Arc::new(gateway), tools)
 }
 
 /// Cheap to clone; every handler gets one.
@@ -30,6 +37,7 @@ pub struct AppState {
     revoked: broadcast::Sender<String>,
     backoff: Backoff,
     agent: Agent,
+    gate: PermissionGate,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
@@ -42,8 +50,11 @@ impl AppState {
     pub fn new(db: Db, vault: Vault) -> Self {
         let backoff = Backoff::default();
         let acp = AcpPool::default();
+        let home = std::env::home_dir().unwrap_or_else(|| "/".into());
+        let gate = PermissionGate::new(db.clone(), home);
         Self {
-            agent: make_agent(&db, &vault, backoff, &acp),
+            agent: make_agent(&db, &vault, backoff, &acp, &gate),
+            gate,
             acp,
             db,
             vault,
@@ -62,7 +73,7 @@ impl AppState {
     #[must_use]
     pub fn with_backoff(mut self, backoff: Backoff) -> Self {
         self.backoff = backoff;
-        self.agent = make_agent(&self.db, &self.vault, backoff, &self.acp);
+        self.agent = make_agent(&self.db, &self.vault, backoff, &self.acp, &self.gate);
         self
     }
 
@@ -109,6 +120,11 @@ impl AppState {
     /// The running external-agent programs.
     pub(crate) fn acp(&self) -> &AcpPool {
         &self.acp
+    }
+
+    /// The permission gate: rules, approval cards, permits.
+    pub(crate) fn gate(&self) -> &PermissionGate {
+        &self.gate
     }
 
     /// The conversation engine.

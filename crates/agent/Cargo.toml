@@ -8,13 +8,15 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+anybot-core = { version = "0.1.0", path = "../core" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-store = { version = "0.1.0", path = "../store" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.154"
+sha2 = "=0.10.9"
+rand_core = { version = "=0.6.4", features = ["getrandom"] }
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros"] }
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
-anybot-core = { version = "0.1.0", path = "../core" }
