@@ -12,6 +12,8 @@
   --bad: #b42a2a;
   --blue: #2f6fdb;
   --card: #ffffff;
+  --face-light: #f0ede6;
+  --face-dark: #22201d;
   /* spacing, radius, type scale: the only values new UI may use (#253) */
   --s1: 8px;
   --s2: 12px;

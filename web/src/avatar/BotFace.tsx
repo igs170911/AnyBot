@@ -17,6 +17,7 @@ export function BotFace({
   state,
   crop,
   full,
+  view,
 }: {
   face: FaceData;
   scale?: number;
@@ -24,6 +25,7 @@ export function BotFace({
   state?: State;
   crop?: boolean;
   full?: boolean;
+  view?: { x: number; y: number; w: number; h: number };
 }) {
   return (
     <PixelBot
@@ -34,6 +36,7 @@ export function BotFace({
       scale={scale}
       crop={crop}
       full={full}
+      view={view}
       title={title}
     />
   );

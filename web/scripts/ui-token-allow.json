@@ -15,10 +15,6 @@
     "hex": 0,
     "radius": 9
   },
-  "features/manage/bots/FaceDialog.tsx": {
-    "hex": 1,
-    "radius": 0
-  },
   "features/pwa/pwa.css": {
     "hex": 7,
     "radius": 6

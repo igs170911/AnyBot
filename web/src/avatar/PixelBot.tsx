@@ -19,6 +19,8 @@ export type PixelBotProps = SpriteOptions & {
   crop?: boolean;
   /** Show the whole 32x32 canvas (wings, long props) instead of the usual 28x26 window. */
   full?: boolean;
+  /** Show this window of the canvas (cells), for thumbnails of one part. */
+  view?: { x: number; y: number; w: number; h: number };
   /** Draw these cells instead of working them out from the other options. */
   cells?: Cell[];
 };
@@ -34,12 +36,13 @@ export function PixelBot({
   title,
   crop,
   full,
+  view,
   cells: given,
   ...opts
 }: PixelBotProps) {
   const cells =
     given ?? (opts.face ? spriteOf(opts.face, opts.state) : sprite(opts));
-  const v = box(crop, full);
+  const v = view ?? box(crop, full);
   return (
     <svg
       width={v.w * scale}

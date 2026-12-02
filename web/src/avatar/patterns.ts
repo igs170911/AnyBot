@@ -15,7 +15,7 @@ export const PATTERN_LABEL: Record<string, string> = {
 export const PATTERN_COLOR: Record<string, string> = {
   stripes: "#ffffff",
   gradient: "#ff2fb9",
-  drip: "#ff2fb9",
+  drip: "#f5c542",
   check: "#1d1a17",
   camo: "#3d4a2a",
 };
