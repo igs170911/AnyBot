@@ -37,7 +37,7 @@ test("agent_chat_only", async ({ page, context }) => {
   );
   await addAgent(page, /^Gemini CLI/, FAKE);
   await expect(page.getByRole("button", { name: /Gemini CLI/ })).toContainText(
-    "可以用 · C 級",
+    "C 級",
   );
   await page.screenshot({ path: `${SCREENS}/agents.png` });
   await page.getByRole("button", { name: "完成" }).click();

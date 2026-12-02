@@ -143,35 +143,6 @@
   line-height: 0;
 }
 
-.agent-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-}
-
-.agent-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--ink);
-  text-align: left;
-}
-
-.agent-card.on {
-  border-color: var(--ink);
-}
-
-.agent-card .sub {
-  color: var(--sub);
-  font-style: normal;
-  font-size: 12px;
-}
-
 .logo {
   flex: none;
   display: inline-flex;
@@ -259,4 +230,109 @@
 .tag.local {
   background: color-mix(in srgb, var(--ok) 12%, var(--card));
   color: var(--ok);
+}
+
+.agent-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+}
+
+.agent-card.on {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.agent-card.off {
+  background: color-mix(in srgb, var(--raise) 50%, var(--card));
+}
+
+.agent-pick {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  align-items: start;
+  gap: 10px 8px;
+  color: var(--ink);
+  text-align: left;
+}
+
+.agent-pick .logo {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.agent-pick .pill {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.agent-pick b {
+  grid-column: 1 / -1;
+  font-size: 15px;
+}
+
+.agent-pick .hint {
+  grid-column: 1 / -1;
+  min-height: 40px;
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.agent-pick small.hint {
+  min-height: 0;
+  margin-top: -6px;
+}
+
+.agent-pick .hint code {
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--raise);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.agent-card.off .logo {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.btn.act {
+  width: 100%;
+  justify-content: center;
+}
+
+.btn.act.outline {
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+
+.dialog.wide {
+  max-width: 920px;
+  padding: 26px 28px;
+}
+
+.dialog.wide .agents {
+  gap: 20px;
+}
+
+.dialog.wide .agent-cards {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.dialog-x {
+  margin-left: auto;
 }

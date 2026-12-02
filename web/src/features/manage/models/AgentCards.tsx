@@ -38,14 +38,14 @@ export function AgentCards({
     setError("");
   }
 
-  async function add(a: AgentTemplate) {
+  async function add(a: AgentTemplate, command: string) {
     setBusy(true);
     setError("");
     try {
       const p = await api.addAgent({
         mode: "agent",
         agent_kind: a.kind,
-        launch: launch.trim() === a.command ? undefined : launch,
+        launch: command.trim() === a.command ? undefined : command,
       });
       const r = await api.testAgent(p.id);
       setResults((all) => ({ ...all, [a.kind]: r }));
@@ -65,6 +65,8 @@ export function AgentCards({
         chosen={chosen}
         results={results}
         onPick={pick}
+        onAct={(a) => void add(a, a.command)}
+        disabled={busy}
       />
       {current && (
         <div className="agent-form">
@@ -94,7 +96,7 @@ export function AgentCards({
           type="button"
           className="btn primary"
           disabled={busy || !current || !launch.trim()}
-          onClick={() => current && add(current)}
+          onClick={() => current && add(current, launch)}
         >
           加入並測試
         </button>

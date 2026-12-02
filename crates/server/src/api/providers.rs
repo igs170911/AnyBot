@@ -251,7 +251,7 @@ async fn templates() -> Json<Value> {
         t("自訂", "", "openai"),
     ], "agents": anybot_core::AGENTS.iter().zip(installed).map(|(a, installed)| json!({
         "kind": a.id, "name": a.name, "command": a.command,
-        "login": a.login, "downloads": a.downloads, "installed": installed,
+        "program": a.program, "login": a.login, "downloads": a.downloads, "installed": installed,
     })).collect::<Vec<_>>() }))
 }
 
