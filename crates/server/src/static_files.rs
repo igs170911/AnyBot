@@ -29,10 +29,15 @@ pub async fn static_file(uri: Uri) -> Response {
 
 /// The guessed type, except where browsers insist on a specific one.
 fn content_type(path: &str, file: &rust_embed::EmbeddedFile) -> String {
+    forced_type(path).map_or_else(|| file.metadata.mimetype().to_string(), str::to_string)
+}
+
+/// Types browsers require for the app manifest and the service worker.
+fn forced_type(path: &str) -> Option<&'static str> {
     match path {
-        "manifest.webmanifest" => "application/manifest+json".to_string(),
-        "sw.js" => "text/javascript; charset=utf-8".to_string(),
-        _ => file.metadata.mimetype().to_string(),
+        "manifest.webmanifest" => Some("application/manifest+json"),
+        "sw.js" => Some("text/javascript; charset=utf-8"),
+        _ => None,
     }
 }
 
@@ -59,31 +64,23 @@ mod tests {
         assert_eq!(r.status, StatusCode::OK);
     }
 
-    #[tokio::test]
-    async fn manifest_has_its_own_type_and_icons_are_served() {
-        let mut c = Client::fresh("staticmanifest");
-        let r = c.get("/manifest.webmanifest").await;
-        assert_eq!(r.status, StatusCode::OK);
-        assert_eq!(r.headers["content-type"], "application/manifest+json");
-        let r = c.get("/icon-512.png").await;
-        assert_eq!(r.headers["content-type"], "image/png");
+    // These check the rules, not the built page: `web/dist` may be stale
+    // right after a merge, and the e2e checks the real files are served.
+    #[test]
+    fn manifest_and_worker_get_the_types_browsers_require() {
+        assert_eq!(
+            super::forced_type("manifest.webmanifest"),
+            Some("application/manifest+json")
+        );
+        assert!(super::forced_type("sw.js").is_some_and(|t| t.contains("javascript")));
+        assert_eq!(super::forced_type("icon-512.png"), None);
     }
 
-    #[tokio::test]
-    async fn worker_script_is_never_cached_and_assets_are() {
-        let mut c = Client::fresh("staticsw");
-        let r = c.get("/sw.js").await;
-        assert_eq!(r.status, StatusCode::OK);
-        assert_eq!(r.headers["cache-control"], "no-cache");
-        assert!(
-            r.headers["content-type"]
-                .to_str()
-                .unwrap()
-                .contains("javascript")
-        );
-        assert!(r.text.contains("/index.html"), "the shell is in the list");
-        let r = c.get("/").await;
-        assert_eq!(r.headers["cache-control"], "no-cache");
+    #[test]
+    fn worker_and_page_are_revalidated_hashed_assets_are_kept() {
+        assert_eq!(super::cache_control("sw.js"), "no-cache");
+        assert_eq!(super::cache_control("index.html"), "no-cache");
+        assert!(super::cache_control("assets/index-abc.js").contains("immutable"));
     }
 
     #[tokio::test]

@@ -7,6 +7,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   timeout: 30_000,
+  // other builds on the same machine can slow a page load past the default 5 s
+  expect: { timeout: 10_000 },
   reporter: "list",
   outputDir: path.resolve(import.meta.dirname, "../target/e2e-results"),
   use: {
