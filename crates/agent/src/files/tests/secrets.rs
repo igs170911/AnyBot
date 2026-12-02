@@ -69,3 +69,87 @@ async fn a_secret_the_bot_may_not_use_stops_the_command() {
     assert!(o.is_error);
     assert!(!r.path("ran.txt").exists());
 }
+
+#[tokio::test]
+async fn vault_list_shows_only_what_a_bot_may_know() {
+    let r = rig("vault-list").await;
+    let add = |kind: Kind, name: &str, fields: serde_json::Value, hint: &str| {
+        let s = NewSecret {
+            kind,
+            name: name.into(),
+            env_name: None,
+            hint: hint.into(),
+            bots: Vec::new(),
+            value: fields.to_string(),
+        };
+        let (vault, db) = (r.vault.clone(), r.db.clone());
+        async move { vault.add_secret(&db, s).await.unwrap() }
+    };
+    add(
+        Kind::Login,
+        "threads",
+        json!({"sites": ["https://threads.net"], "username": "me", "password": "Hunter2-secret", "totp": "GEZDGNBVGY3TQOJQ"}),
+        "post here",
+    )
+    .await;
+    add(
+        Kind::Card,
+        "visa",
+        json!({"number": "4242424242424242", "expiry": "12/29", "cvv": "987", "holder": "Dan Holder"}),
+        "",
+    )
+    .await;
+    add(
+        Kind::Contact,
+        "home",
+        json!({"name": "Dan Name", "phone": "0912345678", "email": "dan@example.com", "address": "1 Road"}),
+        "",
+    )
+    .await;
+    r.vault
+        .add_secret(
+            &r.db,
+            NewSecret {
+                kind: Kind::ServiceKey,
+                name: "internal".into(),
+                env_name: None,
+                hint: String::new(),
+                bots: Vec::new(),
+                value: "sk-internal-key-value".into(),
+            },
+        )
+        .await
+        .unwrap();
+    let o = r.call("vault_list", json!({})).await;
+    assert!(!o.is_error, "{}", o.text);
+    for want in [
+        "threads.net",
+        "me",
+        "post here",
+        "visa",
+        "4242",
+        "12/29",
+        "home",
+    ] {
+        assert!(o.text.contains(want), "{want} missing: {}", o.text);
+    }
+    for never in [
+        "Hunter2-secret",
+        "GEZDGNBV",
+        "4242424242424242",
+        "987",
+        "Dan Holder",
+        "0912345678",
+        "dan@example.com",
+        "1 Road",
+        "sk-internal",
+        "internal",
+    ] {
+        assert!(!o.text.contains(never), "{never} leaked: {}", o.text);
+    }
+    let cards = r.call("vault_list", json!({"kind": "card"})).await;
+    assert!(cards.text.contains("visa") && !cards.text.contains("threads"));
+    let found = r.call("vault_list", json!({"query": "THREADS"})).await;
+    assert!(found.text.contains("threads") && !found.text.contains("visa"));
+    assert!(r.call("vault_list", json!({"kind": "nope"})).await.is_error);
+}

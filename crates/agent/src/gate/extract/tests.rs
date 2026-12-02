@@ -102,6 +102,10 @@ fn other_tools_by_category_name_and_machine() {
     );
     assert_eq!(kinds(&e), [("mcp", "call", "github/create_issue", false)]);
     assert_eq!(e.machine, "m2");
+    let e = extract("vault_list", None, &json!({}), &at());
+    assert_eq!(kinds(&e), [("secret", "list", "*", false)]);
+    let e = extract("vault_list", None, &json!({"kind": "card"}), &at());
+    assert_eq!(kinds(&e), [("secret", "list", "card", false)]);
     let e = extract("now", None, &json!({}), &at());
     assert_eq!(
         (kinds(&e), e.machine.as_str()),

@@ -21,6 +21,7 @@ const HINT: Record<string, Key> = {
   screen: "gate.rules.targetScreen",
   mcp: "gate.rules.targetMcp",
   attachment: "gate.rules.targetAttachment",
+  secret: "gate.rules.targetSecret",
   tool: "gate.rules.targetTool",
 };
 

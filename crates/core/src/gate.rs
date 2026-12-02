@@ -40,6 +40,7 @@ pub const CATEGORIES: &[(&str, &[&str])] = &[
     ("screen", &["look", "operate"]),
     ("mcp", &["call"]),
     ("attachment", &["upload"]),
+    ("secret", &["list"]),
     ("tool", &["run"]),
 ];
 

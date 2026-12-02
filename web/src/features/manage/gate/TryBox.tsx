@@ -22,6 +22,7 @@ const PLACEHOLDER: Record<string, Key> = {
   screen: "gate.try.placeholderScreen",
   mcp: "gate.try.placeholderMcp",
   attachment: "gate.try.placeholderAttachment",
+  secret: "gate.try.placeholderSecret",
   tool: "gate.try.placeholderTool",
 };
 const PILL = { block: "error", ask: "wait", allow: "ok" } as const;
