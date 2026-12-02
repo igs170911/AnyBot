@@ -16,6 +16,7 @@ import {
   expiryText,
   httpsAddress,
   httpsVersionOf,
+  orderAddresses,
   shortFingerprint,
 } from "./https";
 import "./https.css";
@@ -205,9 +206,7 @@ function On({
       <dl className="net-rows">
         <dt>網址</dt>
         <dd className="mono">
-          {status.addresses.map((a) => (
-            <span key={a}>{a}</span>
-          ))}
+          <AddressList addresses={status.addresses} />
         </dd>
         <dt>網站憑證</dt>
         <dd>
@@ -241,6 +240,24 @@ function On({
         )}
       </dl>
       {!status.custom && <TrustPanel address={address} trusted={trusted} />}
+    </>
+  );
+}
+
+/** The likeliest address, the others folded away (a host can have many: Docker, VPNs). */
+function AddressList(props: { addresses: string[] }) {
+  const [first, ...rest] = orderAddresses(props.addresses, location.hostname);
+  return (
+    <>
+      {first ? <span>{first}</span> : null}
+      {rest.length > 0 ? (
+        <details className="net-more">
+          <summary>其他位址（{rest.length}）</summary>
+          {rest.map((a) => (
+            <span key={a}>{a}</span>
+          ))}
+        </details>
+      ) : null}
     </>
   );
 }

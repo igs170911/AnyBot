@@ -67,9 +67,29 @@ export function stepsAfterDownload(platform: Platform): string[] {
   }
 }
 
-/** The https address to send people to: what the server listed, else this page's own. */
+/** How likely a listed address is the one people use: this page's host first,
+ * then home networks, Tailscale, the .local name; container bridges and the rest last. */
+function rank(address: string, hostname: string): number {
+  const h = address.replace(/^https:\/\//, "").replace(/:\d+$/, "");
+  if (h === hostname) return 0;
+  if (/^(192\.168\.|10\.)/.test(h)) return 1;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h)) return 2;
+  if (h.endsWith(".local")) return 3;
+  return 4;
+}
+
+/** The listed addresses, the likeliest first. */
+export function orderAddresses(
+  addresses: string[],
+  hostname: string,
+): string[] {
+  return [...addresses].sort((a, b) => rank(a, hostname) - rank(b, hostname));
+}
+
+/** The https address to send people to: the likeliest listed one, else this page's own. */
 export function httpsAddress(addresses: string[], host: string): string {
-  return addresses[0] ?? `https://${host}`;
+  const hostname = host.replace(/:\d+$/, "");
+  return orderAddresses(addresses, hostname)[0] ?? `https://${host}`;
 }
 
 /** The same page over https, keeping host, port, path and hash. */

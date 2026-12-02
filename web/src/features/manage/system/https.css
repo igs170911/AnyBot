@@ -194,3 +194,15 @@
     align-items: center;
   }
 }
+
+.net-more summary {
+  cursor: pointer;
+  color: var(--sub);
+  font-family: inherit;
+  font-size: 12.5px;
+  list-style-position: inside;
+}
+
+.net-more span {
+  display: block;
+}

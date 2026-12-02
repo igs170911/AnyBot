@@ -5,6 +5,7 @@ import {
   guessPlatform,
   httpsAddress,
   httpsVersionOf,
+  orderAddresses,
   shortFingerprint,
 } from "./https";
 
@@ -50,5 +51,25 @@ describe("https helpers", () => {
     ).toBe("https://10.0.0.25:7700/#/manage/system");
     expect(httpsAddress([], "a:1")).toBe("https://a:1");
     expect(httpsAddress(["https://x:1"], "a:1")).toBe("https://x:1");
+  });
+});
+
+describe("orderAddresses", () => {
+  it("puts_this_page_then_home_network_first_and_bridges_last", () => {
+    const got = orderAddresses(
+      [
+        "https://172.17.0.1:7700",
+        "https://ai.local:7700",
+        "https://100.64.0.6:7700",
+        "https://10.0.0.25:7700",
+      ],
+      "100.64.0.6",
+    );
+    expect(got).toEqual([
+      "https://100.64.0.6:7700",
+      "https://10.0.0.25:7700",
+      "https://ai.local:7700",
+      "https://172.17.0.1:7700",
+    ]);
   });
 });
