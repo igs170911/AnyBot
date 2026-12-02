@@ -4,6 +4,11 @@ use serde_json::Value;
 
 use crate::catalog::{Lang, render};
 
+mod appearance;
+mod bot;
+mod files;
+mod system;
+
 /// Who a setting value belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -122,268 +127,42 @@ impl SettingError {
     }
 }
 
-fn check_timezone(s: &str) -> Result<(), SettingError> {
-    if s.is_empty() || s.parse::<chrono_tz::Tz>().is_ok() {
-        Ok(())
-    } else {
-        Err(SettingError::BadTimezone)
-    }
-}
-
 fn any_text(_: &str) -> Result<(), SettingError> {
     Ok(())
 }
 
+const AREAS: &[&[SettingDef]] = &[system::DEFS, appearance::DEFS, bot::DEFS, files::DEFS];
+
+const COUNT: usize = {
+    let mut n = 0;
+    let mut a = 0;
+    while a < AREAS.len() {
+        n += AREAS[a].len();
+        a += 1;
+    }
+    n
+};
+
+/// The areas one after another, in one array.
+const fn joined() -> [SettingDef; COUNT] {
+    let mut out = [AREAS[0][0]; COUNT];
+    let (mut n, mut a) = (0, 0);
+    while a < AREAS.len() {
+        let mut i = 0;
+        while i < AREAS[a].len() {
+            out[n] = AREAS[a][i];
+            n += 1;
+            i += 1;
+        }
+        a += 1;
+    }
+    out
+}
+
+const ALL: [SettingDef; COUNT] = joined();
+
 /// All settings.
-pub static SETTINGS: &[SettingDef] = &[
-    SettingDef {
-        key: "server.port",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Int {
-            min: 1024,
-            max: 65535,
-            default: 7700,
-        },
-    },
-    SettingDef {
-        key: "server.bind",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Choice {
-            options: &["0.0.0.0", "127.0.0.1"],
-            default: "0.0.0.0",
-        },
-    },
-    SettingDef {
-        key: "server.https",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Bool { default: false },
-    },
-    SettingDef {
-        key: "system.timezone",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Text {
-            default: "",
-            validate: check_timezone,
-        },
-    },
-    SettingDef {
-        key: "provider.connect_timeout_s",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Int {
-            min: 1,
-            max: 600,
-            default: 15,
-        },
-    },
-    SettingDef {
-        key: "provider.first_token_timeout_s",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Int {
-            min: 1,
-            max: 3600,
-            default: 120,
-        },
-    },
-    SettingDef {
-        key: "provider.idle_timeout_s",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Int {
-            min: 1,
-            max: 3600,
-            default: 35,
-        },
-    },
-    SettingDef {
-        key: "gate.ask_timeout_min",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Int {
-            min: 1,
-            max: 1440,
-            default: 30,
-        },
-    },
-    SettingDef {
-        key: "appearance.theme",
-        group: Group::Appearance,
-        scope: Scope::Device,
-        kind: SettingKind::Choice {
-            options: &["light", "dark", "system"],
-            default: "system",
-        },
-    },
-    SettingDef {
-        key: "appearance.language",
-        group: Group::Appearance,
-        scope: Scope::Device,
-        kind: SettingKind::Choice {
-            options: &["zh-TW", "en"],
-            default: "zh-TW",
-        },
-    },
-    SettingDef {
-        key: "bot.max_steps",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Int {
-            min: 1,
-            max: 100_000,
-            default: 8000,
-        },
-    },
-    SettingDef {
-        key: "bot.tools.files",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Bool { default: false },
-    },
-    SettingDef {
-        key: "bot.work_dir",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Text {
-            default: "",
-            validate: any_text,
-        },
-    },
-    SettingDef {
-        key: "files.env_strip",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Text {
-            default: "_API_KEY,_TOKEN,_SECRET,LD_PRELOAD",
-            validate: any_text,
-        },
-    },
-    SettingDef {
-        key: "files.max_mb",
-        group: Group::System,
-        scope: Scope::System,
-        kind: SettingKind::Int {
-            min: 1,
-            max: 1000,
-            default: 50,
-        },
-    },
-    SettingDef {
-        key: "bot.tools.browser",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Bool { default: false },
-    },
-    SettingDef {
-        key: "bot.tools.screen",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Bool { default: false },
-    },
-    SettingDef {
-        key: "bot.permission_mode",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Choice {
-            options: &["ask_all", "rules", "allow_all"],
-            default: "rules",
-        },
-    },
-    SettingDef {
-        key: "bot.max_threads",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Int {
-            min: 1,
-            max: 10,
-            default: 3,
-        },
-    },
-    SettingDef {
-        key: "bot.stuck_action",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Choice {
-            options: &["ask", "switch", "stop"],
-            default: "ask",
-        },
-    },
-    SettingDef {
-        key: "bot.stuck_count",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Int {
-            min: 2,
-            max: 20,
-            default: 3,
-        },
-    },
-    SettingDef {
-        key: "bot.summary_start_pct",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Int {
-            min: 10,
-            max: 95,
-            default: 50,
-        },
-    },
-    SettingDef {
-        key: "bot.summary_stop_pct",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Int {
-            min: 20,
-            max: 99,
-            default: 85,
-        },
-    },
-    SettingDef {
-        key: "bot.keep_messages",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Int {
-            min: 2,
-            max: 50,
-            default: 6,
-        },
-    },
-    SettingDef {
-        key: "bot.context_tokens",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Int {
-            min: 4000,
-            max: 10000000,
-            default: 128000,
-        },
-    },
-    SettingDef {
-        key: "bot.summary_model",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Text {
-            default: "",
-            validate: any_text,
-        },
-    },
-    SettingDef {
-        key: "bot.memory_curate",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Bool { default: true },
-    },
-    SettingDef {
-        key: "bot.post_check",
-        group: Group::Bot,
-        scope: Scope::Bot,
-        kind: SettingKind::Bool { default: false },
-    },
-];
+pub static SETTINGS: &[SettingDef] = &ALL;
 
 fn catalog_text(lang: Lang, key: &str, field: &str) -> &'static str {
     crate::catalog::lookup(lang, &format!("settings.{key}.{field}")).unwrap_or("")
