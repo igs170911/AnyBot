@@ -64,14 +64,19 @@ export const models: Messages["models"] = {
     more: "More",
     delete: "Delete",
     subscription: "Subscription",
+    level: "level {level}",
   },
   test: {
     title: "Test",
     justNow: "Tested just now",
     retest: "Test again",
-    cLevel: " · level C",
+    level: " · level {level}",
     replied: "{name} replied and has {n} models.",
     chatOnly: " Chats are text only and never touch your files.",
+    viaTools:
+      " It can use AnyBot's tools; it asks you before acting on its own.",
+    viaAll:
+      " Its file and terminal work goes through AnyBot and the permission gate.",
     untested: "Not tested yet. Press “Test again”.",
     models: "Available models",
     pickHint: "Pick one; the quick ask below uses it",

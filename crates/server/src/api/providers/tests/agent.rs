@@ -108,6 +108,27 @@ async fn test_button_says_ok_and_keeps_the_models() {
     assert_eq!(p["last_test_ok"], true);
     assert_eq!(p["models"], json!(["default", "m-a", "m-b"]));
     assert_eq!(p["locality"], "cloud");
+    assert_eq!(
+        (r["level"].as_str(), p["level"].as_str()),
+        (Some("C"), Some("C"))
+    );
+    assert_eq!(p["test_message"], Value::Null);
+}
+
+#[tokio::test]
+async fn an_agent_that_takes_mcp_servers_is_level_b() {
+    let mut c = login("agent_level_b").await;
+    let id = add(&mut c, "codex", format!("{} mcp", fake())).await;
+    let r = test(&mut c, id).await;
+    assert_eq!(
+        (r["state"].as_str(), r["level"].as_str()),
+        (Some("ok"), Some("B"))
+    );
+    let p = stored(&mut c, id).await;
+    assert_eq!(
+        (p["level"].as_str(), p["test_message"].clone()),
+        (Some("B"), Value::Null)
+    );
 }
 
 #[tokio::test]

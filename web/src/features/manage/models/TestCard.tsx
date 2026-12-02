@@ -4,6 +4,12 @@ import type { Provider } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
 import { statusOf } from "./status";
 
+function aboutLevel(level: Provider["level"]): string {
+  if (level === "A") return t("models.test.viaAll");
+  if (level === "B") return t("models.test.viaTools");
+  return t("models.test.chatOnly");
+}
+
 /** The 測試 section: what the last test found, and the models to pick from. */
 export function TestCard({
   p,
@@ -48,14 +54,16 @@ export function TestCard({
             <div>
               <b>
                 {st.text}
-                {ok && p.mode === "agent" && t("models.test.cLevel")}
+                {ok &&
+                  p.mode === "agent" &&
+                  t("models.test.level", { level: p.level ?? "C" })}
               </b>
               <div className={ok ? "ds" : "ds test-why"}>
                 {ok
                   ? t("models.test.replied", {
                       name: p.name,
                       n: p.model_count,
-                    }) + (p.mode === "agent" ? t("models.test.chatOnly") : "")
+                    }) + (p.mode === "agent" ? aboutLevel(p.level) : "")
                   : why}
               </div>
             </div>
