@@ -44,19 +44,24 @@ fn prompt_has_instructions_and_history() {
         roles,
         [Role::System, Role::User, Role::Assistant, Role::User]
     );
-    assert_eq!(texts(&m[0]), ["你是小幫手"]);
+    let system = texts(&m[0]).join("");
+    assert!(system.starts_with("你是小幫手\n\n【顯示方式】"));
+    assert!(system.contains("```mermaid"));
+    assert!(system.contains("mindmap"));
+    assert!(system.contains("不要用 ASCII"));
     assert_eq!(texts(&m[1]), ["你好"]);
     assert_eq!(texts(&m[2]), ["嗨"]);
     assert_eq!(texts(&m[3]), ["再一句"]);
 }
 
 #[test]
-fn consecutive_user_messages_share_one_message_and_empty_instructions_are_skipped() {
+fn consecutive_user_messages_share_one_message_and_empty_instructions_leave_the_render_note() {
     let events = vec![
         stored(1, "chat.user", json!({ "text": "一" })),
         stored(2, "chat.user", json!({ "text": "二" })),
     ];
     let m = build_messages("  ", &events);
-    assert_eq!(m.len(), 1);
-    assert_eq!(texts(&m[0]), ["一", "二"]);
+    assert_eq!(m.len(), 2);
+    assert_eq!(texts(&m[0]), [super::RENDER_NOTE]);
+    assert_eq!(texts(&m[1]), ["一", "二"]);
 }

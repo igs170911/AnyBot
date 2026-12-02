@@ -37,6 +37,15 @@ fn speaker_of(e: &Event) -> Option<i64> {
         .as_i64()
 }
 
+/// What the chat screen can draw, so models use it instead of drawing with
+/// characters (FR-chat-23～27). Added after every Bot's own instructions.
+pub const RENDER_NOTE: &str = "【顯示方式】你的回答會在聊天畫面用 Markdown 排版：\
+標題、清單、表格、程式碼框（標上語言）、$行內數學$ 和 $$區塊數學$$ 都會正常顯示。\
+需要畫圖時，一律用 ```mermaid 程式碼框，畫面會畫成真正的圖：\
+流程圖用 flowchart TD、時序圖用 sequenceDiagram、心智圖用 mindmap、\
+甘特圖用 gantt、狀態圖用 stateDiagram-v2、類別圖用 classDiagram、圓餅圖用 pie。\
+不要用 ASCII 字元或方框符號畫圖。";
+
 fn push(out: &mut Vec<Message>, role: Role, text: String) {
     if let Some(last) = out.last_mut()
         && last.role == role
@@ -70,9 +79,12 @@ pub(crate) fn build_group_messages(
 
 fn build(instructions: &str, events: &[Event], group: Option<&GroupView<'_>>) -> Vec<Message> {
     let mut out = Vec::new();
-    if !instructions.trim().is_empty() {
-        out.push(Message::text(Role::System, instructions));
-    }
+    let system = if instructions.trim().is_empty() {
+        RENDER_NOTE.to_owned()
+    } else {
+        format!("{instructions}\n\n{RENDER_NOTE}")
+    };
+    out.push(Message::text(Role::System, system));
     for e in events {
         match e.data.kind.as_str() {
             "chat.user" => {

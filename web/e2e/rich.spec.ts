@@ -27,6 +27,16 @@ graph TD
   B --> D[Rust]
 \`\`\`
 
+\`\`\`mermaid
+mindmap
+  root((學習計畫))
+    基礎
+      語法
+      工具
+    進階
+      專案
+\`\`\`
+
 ![外部](https://pics.example.test/a.png)
 `;
 
@@ -67,7 +77,10 @@ test("rich_reply_renders_and_external_image_waits_for_click", async ({
     await expect(reply.locator("table")).toBeVisible();
     await expect(reply.locator(".md-code-lang").first()).toHaveText("python");
     await expect(reply.locator(".hljs-keyword").first()).toBeVisible();
-    await expect(reply.locator(".md-mermaid-svg svg")).toBeVisible({
+    await expect(reply.locator(".md-mermaid-svg svg")).toHaveCount(2, {
+      timeout: 15_000,
+    });
+    await expect(reply.locator(".md-mermaid-svg svg").nth(1)).toBeVisible({
       timeout: 20_000,
     });
 

@@ -1,5 +1,6 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { copyText } from "../../lib/clipboard";
 
 /** A small "copy" button: the icon turns into a check for 1.5 seconds. */
 export function CopyButton(props: {
@@ -12,14 +13,12 @@ export function CopyButton(props: {
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const press = () => {
-    void navigator.clipboard
-      ?.writeText(props.getText())
-      .then(() => {
-        setDone(true);
-        window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => setDone(false), 1500);
-      })
-      .catch(() => undefined);
+    void copyText(props.getText()).then((ok) => {
+      if (!ok) return;
+      setDone(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setDone(false), 1500);
+    });
   };
   const label = props.label ?? "複製";
   return (
