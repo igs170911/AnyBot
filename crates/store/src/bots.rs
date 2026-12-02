@@ -319,6 +319,9 @@ impl Db {
         if models.len() > 4 {
             return Err(Error::TooManyModels);
         }
+        for m in &models {
+            anybot_core::check_model_entry(&m.model, &m.thinking).map_err(Error::BadBotText)?;
+        }
         let notify = self.inner.notify.clone();
         self.write(move |conn| {
             if load(conn, id)?.is_none() {

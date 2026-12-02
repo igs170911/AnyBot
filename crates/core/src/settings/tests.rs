@@ -19,6 +19,22 @@ fn every_setting_has_default_and_label() {
     }
 }
 
+/// NFR-bot-2: made from the registry, so a new setting is covered the day it is added.
+#[test]
+fn every_setting_refuses_its_refused_values_and_takes_its_default() {
+    for d in SETTINGS {
+        assert_eq!(d.check(&d.default_value()), Ok(()), "{}", d.key);
+        for bad in d.refused_values() {
+            assert!(d.check(&bad).is_err(), "{} took {bad}", d.key);
+            assert!(validate(d.key, &bad).is_err(), "{} took {bad}", d.key);
+        }
+        if let SettingKind::Int { min, max, .. } = d.kind {
+            assert_eq!(d.check(&json!(min)), Ok(()), "{}", d.key);
+            assert_eq!(d.check(&json!(max)), Ok(()), "{}", d.key);
+        }
+    }
+}
+
 #[test]
 fn permission_mode_is_validated() {
     for ok in ["ask_all", "rules", "allow_all"] {

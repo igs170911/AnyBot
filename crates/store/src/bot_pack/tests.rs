@@ -148,3 +148,24 @@ async fn import_refuses_bad_files_and_unknown_machines_become_local() {
     // nothing half-made was left by the refused files
     assert_eq!(db.list_bots(false).await.unwrap().len(), 2);
 }
+
+/// NFR-bot-2, import side: a file with any setting out of range is refused whole.
+#[tokio::test]
+async fn import_refuses_every_out_of_range_setting() {
+    use anybot_core::{SETTINGS, Scope};
+    let db = Db::open(&temp_dir("pack-refuse-all")).unwrap();
+    let id = sample(&db).await;
+    let ok = db.export_bot(id, true).await.unwrap();
+    for d in SETTINGS.iter().filter(|d| d.scope == Scope::Bot) {
+        for bad in d.refused_values() {
+            let mut pack = ok.clone();
+            pack["settings"][d.key] = bad.clone();
+            let r = db.import_bot(&pack, PackUse::default()).await;
+            assert!(r.is_err(), "{} took {bad}", d.key);
+        }
+    }
+    let mut pack = ok.clone();
+    pack["models"][0]["thinking"] = json!("galaxy-brain");
+    assert!(db.import_bot(&pack, PackUse::default()).await.is_err());
+    assert_eq!(db.list_bots(false).await.unwrap().len(), 1);
+}

@@ -163,6 +163,11 @@ impl Db {
             let def = def.ok_or_else(|| SettingError::UnknownKey(k.clone()))?;
             def.check(v)?;
         }
+        let models = pack.get("models").and_then(Value::as_array);
+        for m in models.into_iter().flatten() {
+            anybot_core::check_model_entry(&text(m, "model"), &text(m, "thinking"))
+                .map_err(Error::BadBotText)?;
+        }
         let dir = self.pack_data_dir();
         for r in pack
             .get("rules")

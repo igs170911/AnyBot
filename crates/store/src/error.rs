@@ -81,7 +81,7 @@ pub enum Error {
     /// Another Bot that is not deleted already has this name.
     #[error("{}", msg("bot_name_taken", &[("name", .0)]))]
     BotNameTaken(String),
-    /// A Bot's name, description or instructions is too short or too long;
+    /// A Bot's name, description, instructions or model entry is out of range;
     /// the code is the `err.<code>` to show.
     #[error("{}", msg(.0, &[]))]
     BadBotText(&'static str),

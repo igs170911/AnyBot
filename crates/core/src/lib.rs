@@ -11,7 +11,8 @@ mod settings;
 
 pub use agents::{AGENTS, AgentKind, agent_kind};
 pub use bots::{
-    BotTemplate, DESCRIPTION_MAX, INSTRUCTIONS_MAX, NAME_MAX, TEMPLATES, check_bot_text, template,
+    BotTemplate, DESCRIPTION_MAX, INSTRUCTIONS_MAX, NAME_MAX, TEMPLATES, THINKING_LEVELS,
+    check_bot_text, check_model_entry, template,
 };
 pub use catalog::{Lang, render, render_coded, text};
 pub use coded::{CODED_PREFIX, coded, decode, flat};

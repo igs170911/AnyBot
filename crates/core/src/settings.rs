@@ -195,6 +195,29 @@ impl SettingDef {
         }
     }
 
+    /// Values this setting must refuse wherever it can be written (settings
+    /// page, API, Bot tools, import). The tests of every entry iterate these.
+    pub fn refused_values(&self) -> Vec<Value> {
+        let mut out = vec![Value::Null, Value::from(vec![1])];
+        match self.kind {
+            SettingKind::Int { min, max, .. } => {
+                out.extend([Value::from("1"), Value::from(1.5), Value::from(true)]);
+                out.extend(min.checked_sub(1).map(Value::from));
+                out.extend(max.checked_add(1).map(Value::from));
+            }
+            SettingKind::Choice { .. } => {
+                out.extend([
+                    Value::from("not-an-option"),
+                    Value::from(1),
+                    Value::from(true),
+                ]);
+            }
+            SettingKind::Text { .. } => out.extend([Value::from(1), Value::from(true)]),
+            SettingKind::Bool { .. } => out.extend([Value::from("true"), Value::from(1)]),
+        }
+        out
+    }
+
     /// Check `value` against the type and limits.
     pub fn check(&self, value: &Value) -> Result<(), SettingError> {
         match self.kind {

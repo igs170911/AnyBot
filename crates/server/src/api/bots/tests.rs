@@ -407,3 +407,38 @@ async fn a_bot_can_be_copied_exported_and_imported() {
     .await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn bot_text_out_of_range_is_refused_on_create_and_edit() {
+    let mut c = login("bot_text_limits").await;
+    let too_long = "n".repeat(anybot_core::NAME_MAX + 1);
+    let r = c.post("/api/bots", json!({"name": too_long})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(r.json["code"], "bot_name_length");
+    let id = bot(&mut c, "ok").await;
+    let cases = [
+        (json!({"name": ""}), "bot_name_length"),
+        (json!({"name": too_long}), "bot_name_length"),
+        (
+            json!({"description": "d".repeat(anybot_core::DESCRIPTION_MAX + 1)}),
+            "desc_long",
+        ),
+        (
+            json!({"instructions": "i".repeat(anybot_core::INSTRUCTIONS_MAX + 1)}),
+            "instructions_long",
+        ),
+    ];
+    for (body, code) in cases {
+        let r = send(&mut c, Method::PUT, &format!("/api/bots/{id}"), Some(body)).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{code}");
+        assert_eq!(r.json["code"], code);
+    }
+    let r = send(
+        &mut c,
+        Method::PUT,
+        &format!("/api/bots/{id}"),
+        Some(json!({"name": "n".repeat(anybot_core::NAME_MAX)})),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK);
+}

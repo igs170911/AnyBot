@@ -10,6 +10,20 @@ pub const DESCRIPTION_MAX: usize = 200;
 /// Longest instructions text.
 pub const INSTRUCTIONS_MAX: usize = 20_000;
 
+/// The thinking levels a model can be set to.
+pub const THINKING_LEVELS: [&str; 4] = ["auto", "fast", "balanced", "deep"];
+
+/// Check one model entry of a Bot; the error is the `err.<code>` to show.
+pub fn check_model_entry(model: &str, thinking: &str) -> Result<(), &'static str> {
+    if model.trim().is_empty() {
+        return Err("pick_model");
+    }
+    if !THINKING_LEVELS.contains(&thinking) {
+        return Err("bad_thinking");
+    }
+    Ok(())
+}
+
 /// Check the text fields of a Bot; the error is the `err.<code>` to show.
 pub fn check_bot_text(
     name: &str,
