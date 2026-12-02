@@ -8,7 +8,7 @@ use super::steps::Replay;
 use super::{Files, build_messages_with};
 use crate::test_support::ev;
 
-fn stored(seq: u64, kind: &str, body: serde_json::Value) -> Event {
+fn stored(seq: u64, kind: &str, body: &serde_json::Value) -> Event {
     Event {
         seq,
         at_ms: 0,
@@ -19,25 +19,25 @@ fn stored(seq: u64, kind: &str, body: serde_json::Value) -> Event {
 fn history() -> Vec<Event> {
     let long = "長".repeat(300);
     vec![
-        stored(1, "chat.user", json!({ "text": "看檔案" })),
+        stored(1, "chat.user", &json!({ "text": "看檔案" })),
         stored(
             2,
             "step.model",
-            json!({ "text": "我來看", "calls": [{ "id": "t1", "name": "read", "args": { "p": 1 } }],
+            &json!({ "text": "我來看", "calls": [{ "id": "t1", "name": "read", "args": { "p": 1 } }],
                 "thinking": { "text": "想想", "signature": "sig", "model": "claude-a" } }),
         ),
-        stored(3, "tool.started", json!({ "id": "t1" })),
+        stored(3, "tool.started", &json!({ "id": "t1" })),
         stored(
             4,
             "tool.finished",
-            json!({ "id": "t1", "outcome": "done", "text": long }),
+            &json!({ "id": "t1", "outcome": "done", "text": long }),
         ),
         stored(
             5,
             "text.done",
-            json!({ "text": "我來看\n\n看完了", "final": "看完了" }),
+            &json!({ "text": "我來看\n\n看完了", "final": "看完了" }),
         ),
-        stored(6, "chat.user", json!({ "text": "謝謝" })),
+        stored(6, "chat.user", &json!({ "text": "謝謝" })),
     ]
 }
 
@@ -93,7 +93,7 @@ fn collapsed_results_become_a_note_with_their_number() {
     let mut e = history();
     e.insert(
         5,
-        stored(5, "context.collapsed", json!({ "before_seq": 6 })),
+        stored(5, "context.collapsed", &json!({ "before_seq": 6 })),
     );
     let m = build(&e, None);
     let Part::ToolResult { content, .. } = &parts(&m[3])[0] else {
@@ -104,7 +104,7 @@ fn collapsed_results_become_a_note_with_their_number() {
     e[3] = stored(
         4,
         "tool.finished",
-        json!({ "id": "t1", "outcome": "done", "text": "短" }),
+        &json!({ "id": "t1", "outcome": "done", "text": "短" }),
     );
     let m = build(&e, None);
     assert!(matches!(&parts(&m[3])[0], Part::ToolResult { content, .. } if content == "短"));
@@ -117,7 +117,7 @@ fn a_summary_replaces_what_it_covers_and_keeps_the_users_words() {
     e.push(stored(
         7,
         "context.summary",
-        json!({ "text": "目標：看檔", "keep_from_seq": 5, "recent_user": ["看檔案", "謝謝"] }),
+        &json!({ "text": "目標：看檔", "keep_from_seq": 5, "recent_user": ["看檔案", "謝謝"] }),
     ));
     let m = build(&e, None);
     assert_eq!(
@@ -138,14 +138,14 @@ fn a_summary_replaces_what_it_covers_and_keeps_the_users_words() {
 #[test]
 fn calls_without_results_are_told_whether_they_may_have_run() {
     let e = vec![
-        stored(1, "chat.user", json!({ "text": "做" })),
+        stored(1, "chat.user", &json!({ "text": "做" })),
         stored(
             2,
             "step.model",
-            json!({ "text": "", "calls": [
+            &json!({ "text": "", "calls": [
                 { "id": "a", "name": "x", "args": {} }, { "id": "b", "name": "y", "args": {} }] }),
         ),
-        stored(3, "tool.started", json!({ "id": "a" })),
+        stored(3, "tool.started", &json!({ "id": "a" })),
     ];
     let m = build(&e, None);
     let results: Vec<(&str, &str)> = parts(&m[3])
@@ -166,7 +166,7 @@ fn a_hint_or_an_interjection_joins_the_results_message() {
     e.push(stored(
         5,
         "loop.hint",
-        json!({ "text": "用方法 A：換路徑" }),
+        &json!({ "text": "用方法 A：換路徑" }),
     ));
     let m = build(&e, None);
     assert_eq!(m.len(), 4);

@@ -11,14 +11,19 @@ use serde_json::json;
 use super::compound_tests::{outcome, rule, rules};
 use super::*;
 
-fn judged_with(mode: Mode, extra: Vec<GateRule>, tool: &str, args: serde_json::Value) -> Judgement {
+fn judged_with(
+    mode: Mode,
+    extra: Vec<GateRule>,
+    tool: &str,
+    args: &serde_json::Value,
+) -> Judgement {
     let (home, work) = (Path::new("/h/u"), Path::new("/h/u/AnyBot/B"));
     let mut all = rules();
     all.extend(extra);
     let call = Call {
         tool,
         category: Some("files"),
-        args: &args,
+        args,
     };
     let at = Where {
         home,
@@ -49,7 +54,7 @@ fn the_protected_list_holds_in_every_mode_and_against_any_rule() {
             "echo x > a/../../../.bashrc",
             "cat ~/.local/share/anybot/anybot.db",
         ] {
-            let j = judged_with(mode, opening.clone(), "shell", json!({ "command": line }));
+            let j = judged_with(mode, opening.clone(), "shell", &json!({ "command": line }));
             assert_eq!(
                 (j.outcome, j.why),
                 (Outcome::Block, Why::OwnData),
@@ -62,7 +67,7 @@ fn the_protected_list_holds_in_every_mode_and_against_any_rule() {
             ("edit_file", "/srv/repo/.git/config"),
             ("edit_file", "~/.ssh/config"),
         ] {
-            let j = judged_with(mode, opening.clone(), tool, json!({ "path": path }));
+            let j = judged_with(mode, opening.clone(), tool, &json!({ "path": path }));
             assert_eq!(
                 (j.outcome, j.why),
                 (Outcome::Block, Why::OwnData),
@@ -78,14 +83,14 @@ fn reading_them_is_left_to_the_rules() {
         Mode::AllowAll,
         Vec::new(),
         "read_file",
-        json!({ "path": "~/.bashrc" }),
+        &json!({ "path": "~/.bashrc" }),
     );
     assert_eq!(j.outcome, Outcome::Allow);
     let j = judged_with(
         Mode::Rules,
         Vec::new(),
         "shell",
-        json!({ "command": "cat .git/config" }),
+        &json!({ "command": "cat .git/config" }),
     );
     assert_eq!(j.outcome, Outcome::Allow);
     // the private-file rule still keeps ~/.ssh unreadable
@@ -93,7 +98,7 @@ fn reading_them_is_left_to_the_rules() {
         Mode::Rules,
         Vec::new(),
         "read_file",
-        json!({ "path": "~/.ssh/id_rsa" }),
+        &json!({ "path": "~/.ssh/id_rsa" }),
     );
     assert_eq!(j.outcome, Outcome::Block);
     // ordinary git work is not touched

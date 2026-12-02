@@ -62,7 +62,7 @@ impl Agent {
             let got = self.ask(
                 &id("r"),
                 "fs/read_text_file",
-                json!({ "sessionId": session, "path": path }),
+                &json!({ "sessionId": session, "path": path }),
             );
             let said = got.as_ref().map_or_else(|| "none".to_owned(), text_of);
             chunk(
@@ -76,7 +76,7 @@ impl Agent {
             let got = self.ask(
                 &id("w"),
                 "fs/write_text_file",
-                json!({ "sessionId": session, "path": path, "content": content }),
+                &json!({ "sessionId": session, "path": path, "content": content }),
             );
             let failed = got.is_none_or(|m| m.get("error").is_some());
             let word = if failed { "error" } else { "ok" };
@@ -91,7 +91,7 @@ impl Agent {
         let made = self.ask(
             &id("tc"),
             "terminal/create",
-            json!({ "sessionId": session, "command": command }),
+            &json!({ "sessionId": session, "command": command }),
         );
         let Some(tid) = made
             .as_ref()
@@ -103,9 +103,9 @@ impl Agent {
             return;
         };
         let at = json!({ "sessionId": session, "terminalId": tid });
-        let waited = self.ask(&id("tw"), "terminal/wait_for_exit", at.clone());
-        let out = self.ask(&id("to"), "terminal/output", at.clone());
-        self.ask(&id("tr"), "terminal/release", at);
+        let waited = self.ask(&id("tw"), "terminal/wait_for_exit", &at);
+        let out = self.ask(&id("to"), "terminal/output", &at);
+        self.ask(&id("tr"), "terminal/release", &at);
         let code = waited
             .and_then(|m| m.pointer("/result/exitCode").and_then(Value::as_i64))
             .map_or_else(|| "none".to_owned(), |c| c.to_string());

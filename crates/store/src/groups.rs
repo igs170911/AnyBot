@@ -77,7 +77,7 @@ fn log(
     conn: &mut Connection,
     notify: &tokio::sync::broadcast::Sender<u64>,
     kind: &str,
-    body: serde_json::Value,
+    body: &serde_json::Value,
 ) -> Result<()> {
     let tx = conn.transaction()?;
     let (seq, _) = insert_in(&tx, &NewEvent::new(kind, "user", body.to_string()))?;
@@ -114,7 +114,7 @@ impl Db {
                 conn,
                 &notify,
                 "group.created",
-                json!({ "group_id": id, "name": name }),
+                &json!({ "group_id": id, "name": name }),
             )?;
             load(conn, id)?.ok_or(Error::NoSuchGroup(id))
         })
@@ -140,7 +140,7 @@ impl Db {
                 conn,
                 &notify,
                 "group.renamed",
-                json!({ "group_id": id, "name": name }),
+                &json!({ "group_id": id, "name": name }),
             )?;
             load(conn, id)
         })

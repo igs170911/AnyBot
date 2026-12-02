@@ -111,7 +111,7 @@ fn small_messages_fill_their_blanks() {
 #[tokio::test]
 async fn every_note_names_only_tools_that_exist_and_has_text() {
     let r = rig("words-notes").await;
-    let names: HashSet<String> = Files::new(r.vault.clone())
+    let names: HashSet<String> = Files::new(r.vault)
         .tools()
         .iter()
         .map(|t| t.name().to_owned())

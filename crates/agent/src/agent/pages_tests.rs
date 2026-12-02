@@ -12,7 +12,7 @@ async fn rounds(s: &Setup, n: i64) {
             s.thread,
             None,
             "chat.user",
-            json!({ "text": format!("問{i}") }),
+            &json!({ "text": format!("問{i}") }),
         );
         s.db.append(q).await.unwrap();
         for (kind, body) in [
@@ -21,7 +21,7 @@ async fn rounds(s: &Setup, n: i64) {
             ("text.done", json!({ "text": format!("答{i}") })),
             ("turn.ended", json!({ "reason": "done" })),
         ] {
-            s.db.append(ev(s.thread, Some(i), kind, body))
+            s.db.append(ev(s.thread, Some(i), kind, &body))
                 .await
                 .unwrap();
         }

@@ -16,7 +16,7 @@ const QUIET: Duration = Duration::from_millis(400);
 
 pub fn schema() -> Value {
     object(
-        json!({
+        &json!({
             "id": { "type": "integer", "description": "number of the background command or terminal" },
             "action": { "type": "string", "enum": ["screen", "type", "key", "stop", "list"] },
             "text": { "type": "string", "description": "for type; a newline is Enter" },

@@ -49,7 +49,7 @@ fn changed(
     notify: &tokio::sync::broadcast::Sender<u64>,
     id: i64,
     kind: &str,
-    body: Value,
+    body: &Value,
     change: &str,
     args: &[&dyn rusqlite::ToSql],
 ) -> Result<Option<Thread>> {
@@ -136,7 +136,7 @@ impl Db {
                 &notify,
                 id,
                 "thread.renamed",
-                body,
+                &body,
                 "UPDATE threads SET title_custom = ?2 WHERE id = ?1",
                 &[&id, &custom],
             )
@@ -155,7 +155,7 @@ impl Db {
                 &notify,
                 id,
                 "thread.titled",
-                body,
+                &body,
                 "UPDATE threads SET title_auto = ?2 WHERE id = ?1",
                 &[&id, &title],
             )
@@ -178,7 +178,7 @@ impl Db {
                 &notify,
                 id,
                 kind,
-                json!({}),
+                &json!({}),
                 "UPDATE threads SET archived_ms = ?2 WHERE id = ?1",
                 &[&id, &at],
             )
@@ -197,7 +197,7 @@ impl Db {
                 &notify,
                 id,
                 "thread.deleted",
-                json!({}),
+                &json!({}),
                 "UPDATE threads SET deleted_ms = ?2 WHERE id = ?1",
                 &[&id, &at],
             )?;

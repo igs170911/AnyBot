@@ -261,7 +261,7 @@ async fn after_a_crash_the_model_is_told_with_the_commands_that_died() {
     };
     let l = lp("crash-note", Vec::new(), None, rule).await;
     let ev = |kind: &str, turn: Option<i64>, body: serde_json::Value| {
-        let mut e = crate::test_support::ev(l.thread, turn, kind, body);
+        let mut e = crate::test_support::ev(l.thread, turn, kind, &body);
         e.bot_id = Some(l.bot);
         e
     };

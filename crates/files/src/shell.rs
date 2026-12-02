@@ -26,7 +26,7 @@ const QUICK_UPDATES: u32 = 30;
 
 pub fn schema() -> Value {
     object(
-        json!({
+        &json!({
             "command": { "type": "string", "description": "command line for /bin/sh -c; {{secret:name}} is filled in at run time" },
             "timeout": { "type": "integer", "description": "seconds before it moves to the background (default 30, at most 600)" },
             "interactive": { "type": "boolean", "description": "run in a virtual terminal (ssh, installers that ask)" },

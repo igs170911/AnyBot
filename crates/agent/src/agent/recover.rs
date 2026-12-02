@@ -105,7 +105,7 @@ mod tests {
     use super::unfinished_tools;
     use crate::test_support::ev;
 
-    fn at(seq: u64, kind: &str, body: serde_json::Value) -> Event {
+    fn at(seq: u64, kind: &str, body: &serde_json::Value) -> Event {
         Event {
             seq,
             at_ms: 0,
@@ -117,12 +117,12 @@ mod tests {
     #[test]
     fn tools_without_an_end_are_listed_as_maybe_or_not_run() {
         let events = vec![
-            at(1, "tool.call", json!({ "id": "a", "name": "shell" })),
-            at(2, "tool.started", json!({ "id": "a" })),
-            at(3, "tool.finished", json!({ "id": "a" })),
-            at(4, "tool.call", json!({ "id": "b", "name": "edit_file" })),
-            at(5, "tool.started", json!({ "id": "b" })),
-            at(6, "tool.call", json!({ "id": "c", "name": "read_file" })),
+            at(1, "tool.call", &json!({ "id": "a", "name": "shell" })),
+            at(2, "tool.started", &json!({ "id": "a" })),
+            at(3, "tool.finished", &json!({ "id": "a" })),
+            at(4, "tool.call", &json!({ "id": "b", "name": "edit_file" })),
+            at(5, "tool.started", &json!({ "id": "b" })),
+            at(6, "tool.call", &json!({ "id": "c", "name": "read_file" })),
         ];
         let got = unfinished_tools(&events);
         assert_eq!(

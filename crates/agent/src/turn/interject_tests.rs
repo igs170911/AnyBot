@@ -53,7 +53,7 @@ fn an_interjection_is_wrapped_when_the_conversation_is_built_again() {
     let at = |seq: u64, kind: &str, body: serde_json::Value| Event {
         seq,
         at_ms: 0,
-        data: ev(1, None, kind, body),
+        data: ev(1, None, kind, &body),
     };
     let events = vec![
         at(1, "chat.user", json!({ "text": "做" })),

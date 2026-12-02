@@ -280,7 +280,7 @@ mod tests {
             "for another call"
         );
         assert_eq!(
-            refused("edit_file", &args, ctx(good.clone(), 7, "c2")),
+            refused("edit_file", &args, ctx(good, 7, "c2")),
             "for another call"
         );
         let old = p.issue(7, "c1", "edit_file", &args, now - PERMIT_TTL_MS - 1_000);

@@ -6,7 +6,7 @@ use super::Parser;
 use crate::error::ErrorKind;
 use crate::types::{DoneReason, Event};
 
-fn feed(p: &mut Parser, v: serde_json::Value) -> (Vec<Event>, bool) {
+fn feed(p: &mut Parser, v: &serde_json::Value) -> (Vec<Event>, bool) {
     p.feed(&v.to_string()).unwrap()
 }
 
@@ -18,8 +18,8 @@ fn text(t: &str) -> Event {
 fn a_text_delta_becomes_a_text_event_and_empty_text_is_dropped() {
     let mut p = Parser::default();
     let d = |t: &str| json!({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}});
-    assert_eq!(feed(&mut p, d("Hi")), (vec![text("Hi")], false));
-    assert_eq!(feed(&mut p, d("")), (vec![], false));
+    assert_eq!(feed(&mut p, &d("Hi")), (vec![text("Hi")], false));
+    assert_eq!(feed(&mut p, &d("")), (vec![], false));
 }
 
 #[test]
@@ -27,13 +27,13 @@ fn thinking_and_its_signature_are_separate_events() {
     let mut p = Parser::default();
     let (ev, _) = feed(
         &mut p,
-        json!({"type": "content_block_delta", "index": 0,
+        &json!({"type": "content_block_delta", "index": 0,
         "delta": {"type": "thinking_delta", "thinking": "hmm"}}),
     );
     assert_eq!(ev, vec![Event::ThinkingDelta { text: "hmm".into() }]);
     let (ev, _) = feed(
         &mut p,
-        json!({"type": "content_block_delta", "index": 0,
+        &json!({"type": "content_block_delta", "index": 0,
         "delta": {"type": "signature_delta", "signature": "sig=="}}),
     );
     assert_eq!(
@@ -44,7 +44,7 @@ fn thinking_and_its_signature_are_separate_events() {
     );
     let (ev, _) = feed(
         &mut p,
-        json!({"type": "content_block_delta", "index": 0,
+        &json!({"type": "content_block_delta", "index": 0,
         "delta": {"type": "signature_delta", "signature": ""}}),
     );
     assert!(ev.is_empty());
@@ -55,18 +55,18 @@ fn a_tool_call_is_sent_whole_when_its_block_stops() {
     let mut p = Parser::default();
     feed(
         &mut p,
-        json!({"type": "content_block_start", "index": 1,
+        &json!({"type": "content_block_start", "index": 1,
         "content_block": {"type": "tool_use", "id": "toolu_1", "name": "shell"}}),
     );
     for part in [r#"{"comm"#, r#"and":"ls"}"#] {
         let (ev, _) = feed(
             &mut p,
-            json!({"type": "content_block_delta", "index": 1,
+            &json!({"type": "content_block_delta", "index": 1,
             "delta": {"type": "input_json_delta", "partial_json": part}}),
         );
         assert!(ev.is_empty(), "nothing is sent before the block stops");
     }
-    let (ev, over) = feed(&mut p, json!({"type": "content_block_stop", "index": 1}));
+    let (ev, over) = feed(&mut p, &json!({"type": "content_block_stop", "index": 1}));
     assert!(!over);
     assert_eq!(
         ev,
@@ -83,10 +83,10 @@ fn a_tool_call_without_arguments_gets_empty_object_arguments() {
     let mut p = Parser::default();
     feed(
         &mut p,
-        json!({"type": "content_block_start", "index": 0,
+        &json!({"type": "content_block_start", "index": 0,
         "content_block": {"type": "tool_use", "id": "t", "name": "now"}}),
     );
-    let (ev, _) = feed(&mut p, json!({"type": "content_block_stop", "index": 0}));
+    let (ev, _) = feed(&mut p, &json!({"type": "content_block_stop", "index": 0}));
     assert_eq!(
         ev,
         vec![Event::ToolCall {
@@ -103,22 +103,22 @@ fn tool_calls_in_parallel_blocks_keep_their_own_arguments() {
     for (i, id) in [(0, "a"), (1, "b")] {
         feed(
             &mut p,
-            json!({"type": "content_block_start", "index": i,
+            &json!({"type": "content_block_start", "index": i,
             "content_block": {"type": "tool_use", "id": id, "name": "t"}}),
         );
     }
     feed(
         &mut p,
-        json!({"type": "content_block_delta", "index": 1,
+        &json!({"type": "content_block_delta", "index": 1,
         "delta": {"type": "input_json_delta", "partial_json": "{\"n\":2}"}}),
     );
     feed(
         &mut p,
-        json!({"type": "content_block_delta", "index": 0,
+        &json!({"type": "content_block_delta", "index": 0,
         "delta": {"type": "input_json_delta", "partial_json": "{\"n\":1}"}}),
     );
-    let (a, _) = feed(&mut p, json!({"type": "content_block_stop", "index": 0}));
-    let (b, _) = feed(&mut p, json!({"type": "content_block_stop", "index": 1}));
+    let (a, _) = feed(&mut p, &json!({"type": "content_block_stop", "index": 0}));
+    let (b, _) = feed(&mut p, &json!({"type": "content_block_stop", "index": 1}));
     assert!(
         matches!(&a[0], Event::ToolCall { id, args_json, .. } if id == "a" && args_json == "{\"n\":1}")
     );
@@ -131,7 +131,7 @@ fn tool_calls_in_parallel_blocks_keep_their_own_arguments() {
 fn stopping_a_text_block_sends_nothing() {
     let mut p = Parser::default();
     assert_eq!(
-        feed(&mut p, json!({"type": "content_block_stop", "index": 0})),
+        feed(&mut p, &json!({"type": "content_block_stop", "index": 0})),
         (vec![], false)
     );
 }
@@ -149,7 +149,7 @@ fn the_stop_reasons_map_to_done_reasons() {
         assert!(!p.has_stop());
         feed(
             &mut p,
-            json!({"type": "message_delta", "delta": {"stop_reason": api}}),
+            &json!({"type": "message_delta", "delta": {"stop_reason": api}}),
         );
         assert!(p.has_stop());
         assert_eq!(
@@ -165,12 +165,12 @@ fn usage_from_the_start_and_the_end_are_merged_and_reported_once() {
     let mut p = Parser::default();
     feed(
         &mut p,
-        json!({"type": "message_start", "message": {"usage": {
+        &json!({"type": "message_start", "message": {"usage": {
         "input_tokens": 10, "output_tokens": 1, "cache_read_input_tokens": 4, "cache_creation_input_tokens": 2}}}),
     );
     feed(
         &mut p,
-        json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 30}}),
+        &json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 30}}),
     );
     let done = p.finish();
     assert_eq!(
@@ -204,7 +204,7 @@ fn without_any_usage_only_done_is_sent_and_it_says_other() {
 fn message_stop_ends_the_stream() {
     let mut p = Parser::default();
     assert_eq!(
-        feed(&mut p, json!({"type": "message_stop"})),
+        feed(&mut p, &json!({"type": "message_stop"})),
         (vec![], true)
     );
 }
@@ -244,7 +244,7 @@ fn a_usage_that_is_not_an_object_counts_as_no_usage() {
     let mut p = Parser::default();
     feed(
         &mut p,
-        json!({"type": "message_delta", "delta": {}, "usage": null}),
+        &json!({"type": "message_delta", "delta": {}, "usage": null}),
     );
     assert_eq!(p.finish().len(), 1);
 }

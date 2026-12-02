@@ -32,12 +32,12 @@ fn rules() -> Vec<GateRule> {
     ]
 }
 
-fn run(mode: Mode, tool: &str, args: serde_json::Value) -> Judgement {
+fn run(mode: Mode, tool: &str, args: &serde_json::Value) -> Judgement {
     let (home, work) = (Path::new("/h/u"), Path::new("/h/u/w"));
     let call = Call {
         tool,
         category: None,
-        args: &args,
+        args,
     };
     judge_call(
         mode,
@@ -53,7 +53,7 @@ fn run(mode: Mode, tool: &str, args: serde_json::Value) -> Judgement {
 }
 
 fn sh(mode: Mode, line: &str) -> Judgement {
-    run(mode, "shell", json!({ "command": line }))
+    run(mode, "shell", &json!({ "command": line }))
 }
 
 // FR-gate-1
@@ -72,7 +72,7 @@ fn ask_all_asks_but_a_block_rule_still_blocks() {
         sh(Mode::AskAll, "cat ~/.ssh/id_rsa").outcome,
         Outcome::Block
     );
-    assert_eq!(run(Mode::AskAll, "now", json!({})).outcome, Outcome::Ask);
+    assert_eq!(run(Mode::AskAll, "now", &json!({})).outcome, Outcome::Ask);
 }
 
 // FR-gate-5
@@ -91,7 +91,7 @@ fn rules_mode_allows_asks_and_blocks() {
     );
     let j = sh(Mode::Rules, "ls ~/.ssh");
     assert_eq!((j.outcome, j.rule), (Outcome::Block, Some(1)));
-    assert_eq!(run(Mode::Rules, "now", json!({})).outcome, Outcome::Allow);
+    assert_eq!(run(Mode::Rules, "now", &json!({})).outcome, Outcome::Allow);
 }
 
 // FR-gate-11

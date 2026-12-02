@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 use super::*;
 
-fn base(extra: Value) -> Value {
+fn base(extra: &Value) -> Value {
     let mut v = json!({"shape": "cat", "accessory": null, "color": "#7fc8ff"});
     if let (Some(o), Some(e)) = (v.as_object_mut(), extra.as_object()) {
         o.extend(e.clone());
@@ -12,7 +12,7 @@ fn base(extra: Value) -> Value {
     v
 }
 
-fn bad(extra: Value) -> FaceError {
+fn bad(extra: &Value) -> FaceError {
     Face::from_json(&base(extra)).unwrap_err()
 }
 
@@ -57,7 +57,7 @@ fn old_faces_stay_valid_and_unchanged() {
 
 #[test]
 fn layered_face_round_trips() {
-    let v = base(json!({
+    let v = base(&json!({
         "alpha": 55,
         "pattern": {"kind": "camo", "color": "#3D4A2A"},
         "eyes": "star", "mouth": "grin", "blush": "#ff9fb2",
@@ -77,50 +77,53 @@ fn layered_face_round_trips() {
 
 #[test]
 fn bad_layers_are_refused() {
-    assert_eq!(bad(json!({"alpha": 2})), FaceError::Layer("alpha"));
-    assert_eq!(bad(json!({"alpha": 101})), FaceError::Layer("alpha"));
+    assert_eq!(bad(&json!({"alpha": 2})), FaceError::Layer("alpha"));
+    assert_eq!(bad(&json!({"alpha": 101})), FaceError::Layer("alpha"));
     assert_eq!(
-        bad(json!({"pattern": {"kind": "plaid"}})),
+        bad(&json!({"pattern": {"kind": "plaid"}})),
         FaceError::Layer("pattern")
     );
     assert_eq!(
-        bad(json!({"pattern": {"kind": "camo", "color": "x"}})),
+        bad(&json!({"pattern": {"kind": "camo", "color": "x"}})),
         FaceError::Color
     );
-    assert_eq!(bad(json!({"eyes": "laser"})), FaceError::Layer("eyes"));
-    assert_eq!(bad(json!({"mouth": 3})), FaceError::Layer("mouth"));
-    assert_eq!(bad(json!({"blush": "pink"})), FaceError::Color);
+    assert_eq!(bad(&json!({"eyes": "laser"})), FaceError::Layer("eyes"));
+    assert_eq!(bad(&json!({"mouth": 3})), FaceError::Layer("mouth"));
+    assert_eq!(bad(&json!({"blush": "pink"})), FaceError::Color);
     assert_eq!(
-        bad(json!({"expr": {"angry": {}}})),
+        bad(&json!({"expr": {"angry": {}}})),
         FaceError::Layer("state")
     );
     assert_eq!(
-        bad(json!({"expr": {"idle": {"eyes": "no"}}})),
+        bad(&json!({"expr": {"idle": {"eyes": "no"}}})),
         FaceError::Layer("eyes")
     );
     assert_eq!(
-        bad(json!({"worn": {"feet": {"item": "skate"}}})),
+        bad(&json!({"worn": {"feet": {"item": "skate"}}})),
         FaceError::Layer("slot")
     );
     // An item must fit its slot.
     assert_eq!(
-        bad(json!({"worn": {"head": {"item": "skate"}}})),
-        FaceError::Layer("item")
-    );
-    assert_eq!(bad(json!({"worn": {"head": {}}})), FaceError::Layer("item"));
-    assert_eq!(
-        bad(json!({"worn": {"head": {"item": "cap", "x": 1}}})),
+        bad(&json!({"worn": {"head": {"item": "skate"}}})),
         FaceError::Layer("item")
     );
     assert_eq!(
-        bad(json!({"worn": {"head": {"item": "cap", "c1": "#12"}}})),
+        bad(&json!({"worn": {"head": {}}})),
+        FaceError::Layer("item")
+    );
+    assert_eq!(
+        bad(&json!({"worn": {"head": {"item": "cap", "x": 1}}})),
+        FaceError::Layer("item")
+    );
+    assert_eq!(
+        bad(&json!({"worn": {"head": {"item": "cap", "c1": "#12"}}})),
         FaceError::Color
     );
     assert_eq!(
-        bad(json!({"worn": {"head": {"item": "cap", "a": 0}}})),
+        bad(&json!({"worn": {"head": {"item": "cap", "a": 0}}})),
         FaceError::Layer("alpha")
     );
-    assert_eq!(bad(json!({"sparkle": true})), FaceError::Format);
+    assert_eq!(bad(&json!({"sparkle": true})), FaceError::Format);
 }
 
 #[test]

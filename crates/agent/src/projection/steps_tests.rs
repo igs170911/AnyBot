@@ -7,7 +7,7 @@ use super::{Card, LoopView, ResumeTool, StepItem};
 use crate::projection::{Item, project};
 use crate::test_support::ev;
 
-fn stored(seq: u64, kind: &str, body: Value) -> Event {
+fn stored(seq: u64, kind: &str, body: &Value) -> Event {
     Event {
         seq,
         at_ms: 1000,
@@ -17,9 +17,9 @@ fn stored(seq: u64, kind: &str, body: Value) -> Event {
 
 /// The loop view of the turn made by `events` (a turn start is added in front).
 fn view(events: Vec<(&str, Value)>) -> LoopView {
-    let mut all = vec![stored(1, "turn.started", json!({"model": "m"}))];
+    let mut all = vec![stored(1, "turn.started", &json!({"model": "m"}))];
     for (i, (kind, body)) in events.into_iter().enumerate() {
-        all.push(stored(2 + i as u64, kind, body));
+        all.push(stored(2 + i as u64, kind, &body));
     }
     let items = project(&all);
     match items.into_iter().find(|i| matches!(i, Item::Bot { .. })) {
@@ -273,7 +273,7 @@ fn a_turn_that_ended_normally_has_nothing_to_resume() {
 
 #[test]
 fn a_user_message_does_not_touch_the_loop_view() {
-    let all = vec![stored(1, "chat.user", json!({"text": "hi"}))];
+    let all = vec![stored(1, "chat.user", &json!({"text": "hi"}))];
     let items = project(&all);
     assert!(matches!(&items[0], Item::User { .. }));
 }

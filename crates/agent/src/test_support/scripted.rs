@@ -201,7 +201,7 @@ impl Gateway for Scripted {
         } else {
             (self.rule)(&req)
         };
-        let host = req.host.clone();
+        let host = req.host;
         let log = self.host_log.clone();
         Box::pin(async move {
             let (tx, rx) = mpsc::channel(16);

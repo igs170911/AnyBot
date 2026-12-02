@@ -82,33 +82,33 @@ mod tests {
     use super::*;
     use crate::extract::{Where, extract};
 
-    fn from(tool: &str, cat: Option<&str>, args: Value) -> Vec<Draft> {
+    fn from(tool: &str, cat: Option<&str>, args: &Value) -> Vec<Draft> {
         let at = Where {
             home: Path::new("/h"),
             work: Path::new("/h/w"),
             own: Path::new("/h/data"),
         };
-        let e = extract(tool, cat, &args, &at);
+        let e = extract(tool, cat, args, &at);
         drafts(e.actions.iter())
     }
 
     // FR-gate-14
     #[test]
     fn a_command_draft_is_the_program_and_its_first_word() {
-        let d = from("shell", None, json!({"command": "git commit -m 'x y'"}));
+        let d = from("shell", None, &json!({"command": "git commit -m 'x y'"}));
         assert_eq!(d[0].target, "git commit");
-        let d = from("shell", None, json!({"command": "make test"}));
+        let d = from("shell", None, &json!({"command": "make test"}));
         assert_eq!(d[0].target, "make test");
         // a command that deletes: the whole line, never a prefix
-        let d = from("shell", None, json!({"command": "rm -rf build"}));
+        let d = from("shell", None, &json!({"command": "rm -rf build"}));
         assert_eq!(d[0].target, "rm -rf build");
-        let d = from("shell", None, json!({"command": "make"}));
+        let d = from("shell", None, &json!({"command": "make"}));
         assert_eq!(d[0].target, "make");
     }
 
     #[test]
     fn other_drafts_are_exact() {
-        let d = from("edit_file", Some("files"), json!({"path": "/etc/x.conf"}));
+        let d = from("edit_file", Some("files"), &json!({"path": "/etc/x.conf"}));
         assert_eq!(
             (d[0].category, d[0].action, d[0].target.as_str()),
             ("file", "write", "/etc/x.conf")
@@ -116,16 +116,16 @@ mod tests {
         let d = from(
             "see",
             Some("browser"),
-            json!({"url": "https://a.com/x", "action": "click", "text": "Next"}),
+            &json!({"url": "https://a.com/x", "action": "click", "text": "Next"}),
         );
         assert_eq!(d[0].target, "a.com text:next");
-        let d = from("mcp__gh__issue", None, json!({}));
+        let d = from("mcp__gh__issue", None, &json!({}));
         assert_eq!(d[0].target, "gh/issue");
     }
 
     #[test]
     fn repeats_and_maybe_files_are_left_out() {
-        let d = from("shell", None, json!({"command": "ls /tmp && ls /tmp"}));
+        let d = from("shell", None, &json!({"command": "ls /tmp && ls /tmp"}));
         let targets: Vec<&str> = d.iter().map(|d| d.target.as_str()).collect();
         assert_eq!(targets, ["ls /tmp", "/tmp"]);
     }

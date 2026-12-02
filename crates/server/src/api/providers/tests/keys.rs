@@ -175,7 +175,7 @@ async fn key_never_leaks() {
 
     // the event log
     for e in c.db.read_since(0, 1000).await.unwrap() {
-        out.push(format!("{:?}", e));
+        out.push(format!("{e:?}"));
     }
     out.push(debug_print(&base));
     assert_disk_clean(&c);

@@ -33,7 +33,7 @@ fn value(schema: &Value, v: Value, path: &str) -> Result<Value, String> {
     let v = match schema.get("type").and_then(Value::as_str) {
         Some("object") => object(schema, v, path)?,
         Some("array") => array(schema, v, path)?,
-        Some("boolean") => boolean(v, path)?,
+        Some("boolean") => boolean(&v, path)?,
         Some("integer") => integer(v, path)?,
         Some("number") => number(v, path)?,
         Some("string") => string(v, path)?,
@@ -88,8 +88,8 @@ fn array(schema: &Value, v: Value, path: &str) -> Result<Value, String> {
         .map(Value::Array)
 }
 
-fn boolean(v: Value, path: &str) -> Result<Value, String> {
-    let b = match &v {
+fn boolean(v: &Value, path: &str) -> Result<Value, String> {
+    let b = match v {
         Value::Bool(b) => Some(*b),
         Value::Number(n) => match n.as_u64() {
             Some(1) => Some(true),
@@ -104,7 +104,7 @@ fn boolean(v: Value, path: &str) -> Result<Value, String> {
         _ => None,
     };
     b.map(Value::Bool)
-        .ok_or_else(|| words::bad_arg(path, words::WANT_BOOL, &v))
+        .ok_or_else(|| words::bad_arg(path, words::WANT_BOOL, v))
 }
 
 /// A number written as text, or a number, as an `f64`.

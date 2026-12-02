@@ -57,10 +57,8 @@ impl Client {
             port: 1,
             lan: false,
         };
-        Self::with_state(
-            db.clone(),
-            AppState::new(db.clone(), vault_of(&db)).with_scan(scan),
-        )
+        let state = AppState::new(db.clone(), vault_of(&db)).with_scan(scan);
+        Self::with_state(db, state)
     }
 
     /// A fake browser on a server built from `state`.

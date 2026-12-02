@@ -63,6 +63,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 檔案長度 | `.rs`、`.ts`、`.tsx` 每個檔案最多 **500 行**（含測試檔） | `Makefile` 的 `file-size` |
 | 格式 | rustfmt：edition 2024、Unix 換行、欄位簡寫、`?` 簡寫 | `rustfmt.toml` |
 | clippy | `-D warnings`，`clippy::all` 全開 | `Cargo.toml` `[workspace.lints]` |
+| clippy 挑選的規則 | 從 pedantic／nursery 挑的 `redundant_clone`、`needless_pass_by_value`、`semicolon_if_nothing_returned`、`implicit_clone`、`manual_let_else`、`match_same_arms`、`unnested_or_patterns`、`cloned_instead_of_copied`、`uninlined_format_args`、`items_after_statements`、`unused_async`（整組 pedantic 太吵，不開；要加規則先量警告數、能修完再開） | `Cargo.toml` `[workspace.lints.clippy]` |
 | 函式長度 | 每個函式最多 **80 行**（`too_many_lines`） | `clippy.toml` |
 | 複雜度 | 認知複雜度最多 **20**（`cognitive_complexity`） | `clippy.toml` |
 | 禁止 | `unwrap`、`expect`、`panic!`、`dbg!`、`todo!`、`unimplemented!`；測試裡可以用前三個 | `Cargo.toml`、`clippy.toml` |

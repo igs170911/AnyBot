@@ -13,7 +13,7 @@ const DEFAULT_MAX_MB: u64 = 50;
 
 pub fn schema() -> Value {
     object(
-        json!({
+        &json!({
             "path": { "type": "string", "description": "file or folder to hand over; relative to the work folder" },
             "machine": { "type": "string", "description": "machine the file is on (default host)" },
         }),

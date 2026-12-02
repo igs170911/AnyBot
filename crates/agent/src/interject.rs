@@ -35,7 +35,7 @@ fn in_loop(active: &crate::agent::Active) -> bool {
     active.in_loop.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-pub(crate) fn thread_event(thread: &Thread, kind: &str, body: Value) -> NewEvent {
+pub(crate) fn thread_event(thread: &Thread, kind: &str, body: &Value) -> NewEvent {
     let mut e = NewEvent::new(kind, "user", body.to_string());
     e.bot_id = Some(thread.bot_id);
     e.thread_id = Some(thread.id);
@@ -75,7 +75,7 @@ impl Agent {
             if !files.is_empty() {
                 body["attachments"] = json!(files);
             }
-            let mut e = thread_event(&thread, "interject.queued", body);
+            let mut e = thread_event(&thread, "interject.queued", &body);
             e.client_id = Some(client_id);
             let (seq, new) = self.db().append_if_new(e).await?;
             // A turn that is running tools reads this at its next step; one
@@ -96,7 +96,7 @@ impl Agent {
         if !files.is_empty() {
             body["attachments"] = json!(files);
         }
-        let mut e = thread_event(&thread, "chat.user", body);
+        let mut e = thread_event(&thread, "chat.user", &body);
         e.client_id = Some(client_id);
         let (seq, new) = self.db().append_if_new(e).await?;
         if new {
@@ -126,7 +126,7 @@ impl Agent {
             for q in queue_of(&events) {
                 let body = json!({ "queue_seq": q.seq, "returned": true });
                 self.db()
-                    .append(thread_event(&thread, "interject.cancelled", body))
+                    .append(thread_event(&thread, "interject.cancelled", &body))
                     .await?;
                 returned.push(q.text);
             }
@@ -142,7 +142,7 @@ impl Agent {
         if !self.is_queued(&thread, seq).await? {
             return Ok(false);
         }
-        let e = thread_event(&thread, "interject.cancelled", json!({ "queue_seq": seq }));
+        let e = thread_event(&thread, "interject.cancelled", &json!({ "queue_seq": seq }));
         self.db().append(e).await?;
         Ok(true)
     }
@@ -187,13 +187,13 @@ impl Agent {
         });
         for q in &queue {
             let promoted =
-                thread_event(thread, "interject.promoted", json!({ "queue_seq": q.seq }));
+                thread_event(thread, "interject.promoted", &json!({ "queue_seq": q.seq }));
             self.db().append(promoted).await?;
             let mut body = json!({ "text": q.text, "from_queue": q.seq });
             if !q.attachments.is_empty() {
                 body["attachments"] = json!(q.attachments);
             }
-            let user = thread_event(thread, "chat.user", body);
+            let user = thread_event(thread, "chat.user", &body);
             self.db().append(user).await?;
         }
         Ok(queue.len())

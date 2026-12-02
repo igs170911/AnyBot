@@ -272,6 +272,6 @@ fn arg_str<'a>(args: &'a Value, name: &str) -> Option<&'a str> {
 }
 
 /// A schema of an object with these properties.
-fn object(props: Value, required: &[&str]) -> Value {
+fn object(props: &Value, required: &[&str]) -> Value {
     json!({ "type": "object", "properties": props, "required": required })
 }

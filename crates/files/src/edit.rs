@@ -24,7 +24,7 @@ const MAX_DIFF: usize = 20_000;
 
 pub fn schema() -> Value {
     object(
-        json!({
+        &json!({
             "path": { "type": "string", "description": "file to change; relative to the work folder" },
             "old_text": { "type": "string", "description": "text to replace, exactly once in the file; empty creates or overwrites" },
             "new_text": { "type": "string", "description": "text that takes its place" },
@@ -167,9 +167,8 @@ fn around(after: &str, sites: &[Range<usize>]) -> String {
 
 /// The file's text, `None` if it does not exist.
 async fn read_old(path: &Path, name: &str) -> Result<Option<String>, String> {
-    let meta = match tokio::fs::metadata(path).await {
-        Ok(m) => m,
-        Err(_) => return Ok(None),
+    let Ok(meta) = tokio::fs::metadata(path).await else {
+        return Ok(None);
     };
     if meta.is_dir() {
         return Err(words::is_dir(name));

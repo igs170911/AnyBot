@@ -42,8 +42,8 @@ fn base() -> Base<'static> {
 }
 
 /// The strongest outcome over all actions of a call.
-fn outcome(rules: &[GateRule], tool: &str, args: serde_json::Value) -> Outcome {
-    let e = extract(tool, None, &args, &at());
+fn outcome(rules: &[GateRule], tool: &str, args: &serde_json::Value) -> Outcome {
+    let e = extract(tool, None, args, &at());
     e.actions
         .iter()
         .map(|a| judge(rules, a, &e.machine, &base()).outcome)
@@ -52,7 +52,7 @@ fn outcome(rules: &[GateRule], tool: &str, args: serde_json::Value) -> Outcome {
 }
 
 fn shell(rules: &[GateRule], line: &str) -> Outcome {
-    outcome(rules, "shell", serde_json::json!({ "command": line }))
+    outcome(rules, "shell", &serde_json::json!({ "command": line }))
 }
 
 fn defaults() -> Vec<GateRule> {
@@ -79,14 +79,11 @@ fn block_beats_ask_beats_allow_whatever_the_order() {
     let args = serde_json::json!({ "path": "/x/y" });
     for order in [[&a, &b, &c], [&c, &b, &a], [&b, &a, &c]] {
         let rules: Vec<GateRule> = order.iter().map(|r| (*r).clone()).collect();
-        assert_eq!(outcome(&rules, "read_file", args.clone()), Outcome::Block);
+        assert_eq!(outcome(&rules, "read_file", &args.clone()), Outcome::Block);
     }
-    assert_eq!(
-        outcome(&[a.clone(), c.clone()], "read_file", args.clone()),
-        Outcome::Ask
-    );
-    assert_eq!(outcome(&[a], "read_file", args.clone()), Outcome::Allow);
-    assert_eq!(outcome(&[], "read_file", args), Outcome::Ask);
+    assert_eq!(outcome(&[a.clone(), c], "read_file", &args), Outcome::Ask);
+    assert_eq!(outcome(&[a], "read_file", &args), Outcome::Allow);
+    assert_eq!(outcome(&[], "read_file", &args), Outcome::Ask);
 }
 
 #[test]
@@ -97,11 +94,11 @@ fn rules_that_are_off_or_for_another_machine_do_not_match() {
     other.machine = "m2".into();
     let args = serde_json::json!({ "path": "/x/y" });
     assert_eq!(
-        outcome(&[off, other.clone()], "read_file", args.clone()),
+        outcome(&[off, other.clone()], "read_file", &args),
         Outcome::Ask
     );
     let on_m2 = serde_json::json!({ "path": "/x/y", "machine": "m2" });
-    assert_eq!(outcome(&[other], "read_file", on_m2), Outcome::Block);
+    assert_eq!(outcome(&[other], "read_file", &on_m2), Outcome::Block);
 }
 
 // FR-gate-7, FR-gate-9, NFR-gate-2

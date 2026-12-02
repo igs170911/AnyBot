@@ -11,7 +11,7 @@ use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, all_text, results_in};
 use anybot_provider::{Request, Role};
 
-fn at(seq: u64, at_ms: i64, kind: &str, body: Value) -> Event {
+fn at(seq: u64, at_ms: i64, kind: &str, body: &Value) -> Event {
     Event {
         seq,
         at_ms,
@@ -20,13 +20,18 @@ fn at(seq: u64, at_ms: i64, kind: &str, body: Value) -> Event {
 }
 
 fn started(seq: u64, id: u64, cmd: &str) -> Event {
-    at(seq, 100, "job.started", json!({ "id": id, "command": cmd }))
+    at(
+        seq,
+        100,
+        "job.started",
+        &json!({ "id": id, "command": cmd }),
+    )
 }
 
 fn ended(seq: u64, of: u64, id: u64, by: Option<&str>) -> Event {
     let b =
         json!({ "id": id, "command": "make", "exit": 0, "secs": 120, "by": by, "started_seq": of });
-    at(seq, 200, "job.ended", b)
+    at(seq, 200, "job.ended", &b)
 }
 
 #[test]
@@ -45,7 +50,12 @@ fn an_ended_command_is_told_once_with_the_ones_still_running() {
     );
     assert!(n.text.contains("還在跑的背景指令：#2 npm run dev"));
     assert_eq!((n.seqs, n.ended), (vec![3], vec![(1, 0)]));
-    events.push(at(4, 300, "loop.hint", json!({ "text": "…", "jobs": [3] })));
+    events.push(at(
+        4,
+        300,
+        "loop.hint",
+        &json!({ "text": "…", "jobs": [3] }),
+    ));
     assert!(notice(&events, 0).is_none(), "told once");
 }
 
@@ -75,12 +85,12 @@ async fn job_ends(l: &L, id: u64) {
         l.thread,
         None,
         "job.started",
-        json!({ "id": id, "command": "make" }),
+        &json!({ "id": id, "command": "make" }),
     );
     s.bot_id = Some(l.bot);
     let seq = l.db.append(s).await.unwrap();
     let b = json!({ "id": id, "command": "make", "exit": 0, "secs": 3, "by": null, "started_seq": seq });
-    let mut e = ev(l.thread, None, "job.ended", b);
+    let mut e = ev(l.thread, None, "job.ended", &b);
     e.bot_id = Some(l.bot);
     l.db.append(e).await.unwrap();
 }
@@ -142,7 +152,7 @@ async fn a_summary_puts_back_the_commands_still_running() {
         l.thread,
         None,
         "job.started",
-        json!({ "id": 4, "command": "npm run dev" }),
+        &json!({ "id": 4, "command": "npm run dev" }),
     );
     s.bot_id = Some(l.bot);
     l.db.append(s).await.unwrap();
@@ -150,13 +160,13 @@ async fn a_summary_puts_back_the_commands_still_running() {
     assert!(state.contains("#4 npm run dev"));
     // the summary message carries it
     let events = vec![
-        at(1, 0, "chat.user", json!({ "text": "舊" })),
-        at(2, 0, "chat.user", json!({ "text": "新" })),
+        at(1, 0, "chat.user", &json!({ "text": "舊" })),
+        at(2, 0, "chat.user", &json!({ "text": "新" })),
         at(
             3,
             0,
             "context.summary",
-            json!({ "text": "目標：…", "keep_from_seq": 2, "state": state }),
+            &json!({ "text": "目標：…", "keep_from_seq": 2, "state": state }),
         ),
     ];
     let m = crate::build_messages("", &events);

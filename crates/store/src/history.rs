@@ -238,7 +238,7 @@ impl Db {
 }
 
 /// The history as plain JSON for the API.
-pub fn change_json(c: &Change, before: Value, after: Value) -> Value {
+pub fn change_json(c: &Change, before: &Value, after: &Value) -> Value {
     json!({
         "seq": c.seq, "at_ms": c.at_ms, "actor": c.actor, "kind": c.kind,
         "key": c.key, "before": before, "after": after, "restorable": c.restorable,

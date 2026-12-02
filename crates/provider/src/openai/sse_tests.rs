@@ -6,14 +6,14 @@ use super::{Parser, Step};
 use crate::error::ErrorKind;
 use crate::types::{DoneReason, Event, Usage};
 
-fn feed(p: &mut Parser, v: serde_json::Value) -> Vec<Event> {
+fn feed(p: &mut Parser, v: &serde_json::Value) -> Vec<Event> {
     match p.feed(&v.to_string()).unwrap() {
         Step::Events(e) => e,
         Step::End => panic!("ended"),
     }
 }
 
-fn delta(d: serde_json::Value) -> serde_json::Value {
+fn delta(d: &serde_json::Value) -> serde_json::Value {
     json!({"choices": [{"delta": d}]})
 }
 
@@ -32,25 +32,25 @@ fn done_ends_the_stream_even_with_blanks_around() {
 fn text_and_both_spellings_of_reasoning_are_events() {
     let mut p = Parser::default();
     assert_eq!(
-        feed(&mut p, delta(json!({"content": "Hi"}))),
+        feed(&mut p, &delta(&json!({"content": "Hi"}))),
         vec![Event::TextDelta { text: "Hi".into() }]
     );
     assert_eq!(
-        feed(&mut p, delta(json!({"reasoning_content": "a"}))),
+        feed(&mut p, &delta(&json!({"reasoning_content": "a"}))),
         vec![Event::ThinkingDelta { text: "a".into() }]
     );
     assert_eq!(
-        feed(&mut p, delta(json!({"reasoning": "b"}))),
+        feed(&mut p, &delta(&json!({"reasoning": "b"}))),
         vec![Event::ThinkingDelta { text: "b".into() }]
     );
     assert!(
         feed(
             &mut p,
-            delta(json!({"content": "", "reasoning_content": ""}))
+            &delta(&json!({"content": "", "reasoning_content": ""}))
         )
         .is_empty()
     );
-    assert!(feed(&mut p, delta(json!({"content": null}))).is_empty());
+    assert!(feed(&mut p, &delta(&json!({"content": null}))).is_empty());
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn reasoning_comes_before_the_text_of_the_same_chunk() {
     let mut p = Parser::default();
     let ev = feed(
         &mut p,
-        delta(json!({"reasoning_content": "think", "content": "say"})),
+        &delta(&json!({"reasoning_content": "think", "content": "say"})),
     );
     assert!(
         matches!(ev[0], Event::ThinkingDelta { .. }) && matches!(ev[1], Event::TextDelta { .. })
@@ -68,17 +68,17 @@ fn reasoning_comes_before_the_text_of_the_same_chunk() {
 #[test]
 fn a_tool_call_arrives_in_pieces_and_is_sent_when_the_finish_reason_comes() {
     let mut p = Parser::default();
-    assert!(feed(&mut p, delta(json!({"tool_calls": [{"index": 0, "id": "call_1", "function": {"name": "sh", "arguments": ""}}]}))).is_empty());
-    assert!(feed(&mut p, delta(json!({"tool_calls": [{"index": 0, "function": {"name": "ell", "arguments": "{\"c\":"}}]}))).is_empty());
+    assert!(feed(&mut p, &delta(&json!({"tool_calls": [{"index": 0, "id": "call_1", "function": {"name": "sh", "arguments": ""}}]}))).is_empty());
+    assert!(feed(&mut p, &delta(&json!({"tool_calls": [{"index": 0, "function": {"name": "ell", "arguments": "{\"c\":"}}]}))).is_empty());
     assert!(
         feed(
             &mut p,
-            delta(json!({"tool_calls": [{"index": 0, "function": {"arguments": "1}"}}]}))
+            &delta(&json!({"tool_calls": [{"index": 0, "function": {"arguments": "1}"}}]}))
         )
         .is_empty()
     );
     assert!(!p.has_finish());
-    let ev = feed(&mut p, finish("tool_calls"));
+    let ev = feed(&mut p, &finish("tool_calls"));
     assert_eq!(
         ev,
         vec![Event::ToolCall {
@@ -102,11 +102,11 @@ fn parallel_tool_calls_come_out_in_index_order_and_empty_arguments_become_an_obj
     let mut p = Parser::default();
     feed(
         &mut p,
-        delta(json!({"tool_calls": [
+        &delta(&json!({"tool_calls": [
         {"index": 1, "id": "b", "function": {"name": "two"}},
         {"index": 0, "id": "a", "function": {"name": "one"}}]})),
     );
-    let ev = feed(&mut p, finish("tool_calls"));
+    let ev = feed(&mut p, &finish("tool_calls"));
     let ids: Vec<&str> = ev
         .iter()
         .map(|e| match e {
@@ -125,8 +125,8 @@ fn calls_left_open_are_flushed_at_the_end() {
     let mut p = Parser::default();
     feed(
         &mut p,
-        delta(
-            json!({"tool_calls": [{"index": 0, "id": "x", "function": {"name": "n", "arguments": "{}"}}]}),
+        &delta(
+            &json!({"tool_calls": [{"index": 0, "id": "x", "function": {"name": "n", "arguments": "{}"}}]}),
         ),
     );
     let end = p.finish();
@@ -149,7 +149,7 @@ fn the_finish_reasons_map_to_done_reasons() {
         ("content_filter", DoneReason::Other),
     ] {
         let mut p = Parser::default();
-        feed(&mut p, finish(api));
+        feed(&mut p, &finish(api));
         assert_eq!(p.finish(), vec![Event::Done { reason: want }], "{api}");
     }
 }
@@ -159,7 +159,7 @@ fn usage_is_reported_before_done_with_cached_tokens_from_either_field() {
     let mut p = Parser::default();
     feed(
         &mut p,
-        json!({"choices": [], "usage": {
+        &json!({"choices": [], "usage": {
         "prompt_tokens": 12, "completion_tokens": 5, "prompt_tokens_details": {"cached_tokens": 8}}}),
     );
     assert_eq!(
@@ -179,7 +179,7 @@ fn usage_is_reported_before_done_with_cached_tokens_from_either_field() {
     let mut q = Parser::default();
     feed(
         &mut q,
-        json!({"usage": {"prompt_tokens": 3, "completion_tokens": 1, "prompt_cache_hit_tokens": 2}}),
+        &json!({"usage": {"prompt_tokens": 3, "completion_tokens": 1, "prompt_cache_hit_tokens": 2}}),
     );
     let u = Usage {
         input: 3,
@@ -201,7 +201,7 @@ fn usage_is_reported_before_done_with_cached_tokens_from_either_field() {
 #[test]
 fn a_usage_missing_numbers_counts_zero() {
     let mut p = Parser::default();
-    feed(&mut p, json!({"usage": {}}));
+    feed(&mut p, &json!({"usage": {}}));
     assert_eq!(
         p.finish()[0],
         Event::Usage {
@@ -236,5 +236,5 @@ fn chunks_that_are_not_json_or_have_no_choices_say_nothing() {
     let mut p = Parser::default();
     assert_eq!(p.feed("garbage").unwrap(), Step::Events(vec![]));
     assert_eq!(p.feed("").unwrap(), Step::Events(vec![]));
-    assert!(feed(&mut p, json!({"choices": []})).is_empty());
+    assert!(feed(&mut p, &json!({"choices": []})).is_empty());
 }

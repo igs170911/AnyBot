@@ -17,7 +17,7 @@ fn user(seq: u64, at_ms: i64, text: &str) -> Event {
     Event {
         seq,
         at_ms,
-        data: ev(1, None, "chat.user", json!({ "text": text })),
+        data: ev(1, None, "chat.user", &json!({ "text": text })),
     }
 }
 
