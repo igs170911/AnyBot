@@ -1,9 +1,14 @@
-import { AppWindow, LogOut } from "lucide-react";
+import { AppWindow, Bell, LogOut } from "lucide-react";
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../../lib/api";
+import { stateLabel } from "../../lib/notifyCore";
+import { NotifyDialog } from "../notify/NotifyDialog";
+import { useNotify } from "../notify/useNotify";
 import type { Install } from "../pwa/InstallCard";
 import { usePopover } from "./usePopover";
 
-/** The "你" menu at the bottom of the rail. #248 adds 「通知」 above 「安裝成 App」. */
+/** The "你" menu at the bottom of the rail: 「通知」, 「安裝成 App」, log out. */
 export function YouMenu({
   install,
   loggedOut,
@@ -12,6 +17,8 @@ export function YouMenu({
   loggedOut: () => void;
 }) {
   const pop = usePopover();
+  const notify = useNotify();
+  const [notifying, setNotifying] = useState(false);
   return (
     <div ref={pop.ref} className="you-menu">
       <button
@@ -32,6 +39,19 @@ export function YouMenu({
           style={{ ...pop.style, right: "auto" }}
           role="menu"
         >
+          <button
+            type="button"
+            role="menuitem"
+            className="you-notify"
+            onClick={() => {
+              pop.setOpen(false);
+              setNotifying(true);
+            }}
+          >
+            <Bell size={15} aria-hidden="true" />
+            通知
+            <span className="you-state">{stateLabel(notify.state)}</span>
+          </button>
           {install.showMenu ? (
             <button
               type="button"
@@ -59,6 +79,12 @@ export function YouMenu({
           </button>
         </div>
       ) : null}
+      {notifying
+        ? createPortal(
+            <NotifyDialog notify={notify} close={() => setNotifying(false)} />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

@@ -87,18 +87,23 @@ dependencies = [
 name = "anybot-server"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
  "anybot-agent",
  "anybot-core",
  "anybot-provider",
  "anybot-store",
  "argon2",
+ "aws-lc-rs",
  "axum",
+ "base64",
  "gethostname",
+ "hkdf",
  "http-body-util",
  "if-addrs",
  "qrcode",
  "rand_core 0.6.4",
  "rcgen",
+ "reqwest",
  "rust-embed",
  "rustls",
  "serde",

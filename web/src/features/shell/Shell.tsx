@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect } from "react";
 import { api, type Bot } from "../../lib/api";
 import { startEvents, stopEvents } from "../../lib/eventStream";
+import { usePresence } from "../../lib/presence";
 import { useRoute } from "../../lib/router";
+import { startTabAlert } from "../../lib/tabAlert";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
 import { UpdateBanner } from "../pwa/UpdateBanner";
 import { ChatShell, type RailSlots } from "./ChatShell";
@@ -17,8 +19,13 @@ export function Shell(props: {
   const route = useRoute();
   useEffect(() => {
     startEvents();
-    return stopEvents;
+    const stopAlert = startTabAlert();
+    return () => {
+      stopAlert();
+      stopEvents();
+    };
   }, []);
+  usePresence(route.page === "chat" ? route.thread : undefined);
   useEffect(() => {
     api
       .getSetting("appearance.theme")

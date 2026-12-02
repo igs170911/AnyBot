@@ -98,6 +98,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0021_https_certs",
         sql: include_str!("../../migrations/0021_https_certs.sql"),
     },
+    Migration {
+        name: "0022_push",
+        sql: include_str!("../../migrations/0022_push.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.
