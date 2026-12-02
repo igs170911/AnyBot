@@ -1,6 +1,7 @@
 //! Tests of the file and command tools, in temp folders under `target/`.
 
 mod describe;
+mod editmore;
 mod filetools;
 mod lenient;
 mod nextstep;

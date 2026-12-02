@@ -142,7 +142,8 @@ fn nearest(text: &str, old: &str) -> Option<(usize, String)> {
 
 /// The line (from 1) byte `at` of `text` is on.
 pub(super) fn line_of(text: &str, at: usize) -> usize {
-    text[..at.min(text.len())].matches('\n').count() + 1
+    let bytes = &text.as_bytes()[..at.min(text.len())];
+    bytes.iter().filter(|b| **b == b'\n').count() + 1
 }
 
 #[cfg(test)]

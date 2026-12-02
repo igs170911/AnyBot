@@ -144,7 +144,7 @@ pub fn many_found(n: usize, lines: &[usize]) -> String {
     let shown: Vec<String> = lines.iter().take(5).map(usize::to_string).collect();
     let more = if lines.len() > 5 { "…" } else { "" };
     format!(
-        "要換的文字出現了 {n} 次（第 {}{more} 行）。多帶幾行前後文，讓它剛好出現 1 次。",
+        "要換的文字出現了 {n} 次（第 {}{more} 行）。多帶幾行前後文讓它剛好出現 1 次，或設 replace_all: true 全部換掉。",
         shown.join("、")
     )
 }
@@ -157,8 +157,16 @@ pub fn created(path: &str, lines: usize) -> String {
 pub fn overwritten(path: &str, added: usize, removed: usize) -> String {
     format!("已覆寫 {path}（+{added} −{removed}）")
 }
-pub fn edited(path: &str, added: usize, removed: usize) -> String {
-    format!("已改 {path}（+{added} −{removed}）")
+pub fn edited(path: &str, added: usize, removed: usize, places: usize, around: &str) -> String {
+    let many = if places > 1 {
+        format!("，換了 {places} 處")
+    } else {
+        String::new()
+    };
+    format!("已改 {path}（+{added} −{removed}{many}）。改完的樣子：\n{around}")
+}
+pub fn more_sites(n: usize) -> String {
+    format!("   …（還有 {n} 處沒列出）\n")
 }
 pub fn cut_more(n: usize) -> String {
     format!("（還有 {n} 項沒列出）")
