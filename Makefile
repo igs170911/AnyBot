@@ -25,9 +25,9 @@ check-all: check
 	./scripts/e2e.sh
 	@$(MAKE) --no-print-directory coverage
 
-# Placeholder: #311 (M2.5-20) fills this in.
+# Line coverage per crate and web, each >= 85% and >= scripts/coverage-floor.json.
 coverage:
-	@echo "coverage: not set up yet"
+	@./scripts/coverage.sh
 
 test:
 	cargo test --workspace

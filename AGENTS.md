@@ -78,8 +78,9 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 文件連結 | `cargo doc --workspace --no-deps`，警告當錯誤：壞掉的 `[`型別`]` 連結、連到私有項目都不過（只在 `make check`） | `Makefile` 的 `check`（`RUSTDOCFLAGS="-D warnings"`） |
 | doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
 | 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
+| 覆蓋率 | 每個 crate 的 `src`（不算 `bin/fake_*`、`test_support`、`tests.rs`／`*_tests.rs`）和 `web/src`（不算 `i18n/`、`main.tsx`）**各自**行覆蓋率 ≥ 85%，而且不低於棘輪檔的值；棘輪只能升（跑一次自動升到量到的值少 1 點，比 main 低就擋）（只在 `make check-all`） | `scripts/coverage.sh`、`scripts/check-coverage.mjs`、`scripts/coverage-floor.json` |
 
-**不在 commit 關卡裡**：做票時跑 `make e2e-changed`（只跑相關的 e2e 規格，對照表在 `scripts/e2e-map.json`；對不到的路徑跑全部）。**合併到 main 後、交驗收前**跑 `make check-all`：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）、覆蓋率（`make coverage`，#311 填；沒做好前只印「not set up yet」）。
+**不在 commit 關卡裡**：做票時跑 `make e2e-changed`（只跑相關的 e2e 規格，對照表在 `scripts/e2e-map.json`；對不到的路徑跑全部）。**合併到 main 後、交驗收前**跑 `make check-all`：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）、覆蓋率（`make coverage`，見上表）。
 
 **現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。
 
