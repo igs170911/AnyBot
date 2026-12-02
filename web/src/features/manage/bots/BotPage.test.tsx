@@ -266,6 +266,10 @@ describe("BotPage body", () => {
     expect(api.called("GET /settings")[0].url.searchParams.get("bot")).toBe(
       "default",
     );
+    // the rules list loads on its own, after the title can already be seen
+    await waitFor(() =>
+      expect(api.called("GET /gate/rules")).not.toHaveLength(0),
+    );
     expect(api.called("GET /gate/rules")[0].url.searchParams.get("bot")).toBe(
       "0",
     );
