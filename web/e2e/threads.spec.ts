@@ -78,9 +78,13 @@ test("search_jumps_to_message", async ({ page, context }) => {
     // two characters, in another thread
     await rail(page).getByRole("button", { name: "搜尋" }).click();
     await page.getByLabel("搜尋對話").fill("天氣");
-    const hit = page
+    const all = page
       .getByRole("list", { name: "搜尋結果" })
       .getByRole("button");
+    // the thread's name (the first words) matches too, listed first
+    await expect(all).toHaveCount(2);
+    await expect(all.first()).toContainText("對話名字相符");
+    const hit = all.filter({ hasNotText: "對話名字相符" });
     await expect(hit).toHaveCount(1);
     await expect(hit).toContainText("今天的天氣真好");
     await page.setViewportSize({ width: 1440, height: 900 });
