@@ -98,7 +98,17 @@ test("a prompt message past its 30 days shows 內容已過期", async ({
   });
   await page.screenshot({ path: `${SCREENS}/prompt-expired.png` });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await openSteps(page);
+  await page.locator(".step-line").first().click();
+  await expect(text).toContainText("內容已過期（保留 30 天）");
   await text.scrollIntoViewIfNeeded();
+  await text.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  // the first-visit tip over the send button would cover the box
+  const tip = page.getByRole("button", { name: "知道了" });
+  if (await tip.isVisible()) await tip.click();
   await page.screenshot({ path: `${SCREENS}/prompt-expired-phone.png` });
   await svc.stop();
 });
