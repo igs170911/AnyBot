@@ -177,8 +177,12 @@ test("output shows while the command runs, and stop ends its processes", async (
   const bot = await loopBot(context, "停止指令", svc, filesOn(dir));
   await page.goto(`/#/chat/${bot}`);
   await say(page, "跑很久的指令");
-  await expect(page.locator(".mood")).toContainText("正在執行：shell");
-  // while it runs its line is there; opening it follows the output
+  await expect(page.locator(".mood")).toContainText(
+    "正在執行指令：echo started",
+  );
+  // the steps stay folded; unfolding them and opening the line follows the output
+  await expect(page.locator(".step-line")).toHaveCount(0);
+  await page.locator(".steps-line").click();
   await page.locator(".step-line").click();
   await expect(page.locator(".step-result[data-live]")).toContainText(
     "started",

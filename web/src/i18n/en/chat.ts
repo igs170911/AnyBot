@@ -19,4 +19,18 @@ export const chat: typeof zh = {
     working: "Summarising…",
     done: "Summarised once already",
   },
+  activity: {
+    shell: "Running a command: {cmd}",
+    read: "Reading {path}",
+    edit: "Editing {path}",
+    list: "Looking in {path}",
+    search: "Searching for {pattern}",
+    terminal: "Using the terminal",
+    tool: "Using {name}",
+  },
+  stepsLine: {
+    count: "{n} steps",
+    running: "{n} running",
+    hide: "Hide steps",
+  },
 };

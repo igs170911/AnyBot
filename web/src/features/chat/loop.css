@@ -290,3 +290,21 @@
   color: var(--st-error);
   font-size: var(--fs-caption);
 }
+
+/* the folded steps of an answer: one line, unfold to see each tool */
+.steps-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 var(--s1);
+  padding: 2px var(--s1) 2px 4px;
+  border-radius: var(--r1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.steps-line:hover,
+.steps-line[aria-expanded="true"] {
+  background: var(--raise);
+  color: var(--ink);
+}

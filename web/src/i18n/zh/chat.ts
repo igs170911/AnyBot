@@ -16,4 +16,18 @@ export const chat = {
     working: "整理中…",
     done: "已經整理過一次",
   },
+  activity: {
+    shell: "正在執行指令：{cmd}",
+    read: "正在讀 {path}",
+    edit: "正在改 {path}",
+    list: "正在看資料夾 {path}",
+    search: "正在搜尋 {pattern}",
+    terminal: "正在操作終端機",
+    tool: "正在使用 {name}",
+  },
+  stepsLine: {
+    count: "{n} 個步驟",
+    running: "{n} 個執行中",
+    hide: "收起步驟",
+  },
 };

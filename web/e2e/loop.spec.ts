@@ -78,7 +78,7 @@ test("the line above the box says which tool is running, and stop ends it", asyn
   const bot = await loopBot(context, "中止Bot", svc);
   await page.goto(`/#/chat/${bot}`);
   await say(page, "等一下");
-  await expect(page.locator(".mood")).toContainText("正在執行：wait");
+  await expect(page.locator(".mood")).toContainText("正在使用 wait");
   await page.getByRole("button", { name: "停止", exact: true }).click();
   await expect(page.locator(".reply .meta")).toContainText("已停止");
   await openSteps(page);

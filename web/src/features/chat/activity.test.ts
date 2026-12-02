@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import type { StepLine } from "../../lib/chatTypes";
+import { activityText, stepsSummary } from "./activity";
+
+const step = (name: string, args: unknown, state = "running"): StepLine =>
+  ({
+    id: name,
+    name,
+    args,
+    state,
+    result: null,
+    duration_ms: null,
+    seq: 1,
+  }) as StepLine;
+
+describe("activity", () => {
+  it("says_what_the_bot_is_doing", () => {
+    expect(activityText(step("shell", { command: "du -sh /home/*" }))).toBe(
+      "正在執行指令：du -sh /home/*",
+    );
+    expect(activityText(step("read_file", { path: "/a/b/app.txt" }))).toBe(
+      "正在讀 app.txt",
+    );
+    expect(activityText(step("now", {}))).toBe("正在使用 now");
+  });
+
+  it("cuts_a_long_command", () => {
+    const text = activityText(step("shell", { command: "x".repeat(200) }));
+    expect(text.length).toBeLessThan(60);
+  });
+
+  it("sums_up_folded_steps", () => {
+    expect(stepsSummary([step("a", {}, "done"), step("b", {})])).toBe(
+      "2 個步驟 · 1 個執行中",
+    );
+  });
+});

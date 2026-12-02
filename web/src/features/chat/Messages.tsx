@@ -1,4 +1,4 @@
-import { ListChecks, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, ListChecks, RefreshCw } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import type {
@@ -11,6 +11,7 @@ import type {
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { FileCard } from "./Attachments";
+import { stepsSummary } from "./activity";
 import {
   metaLine,
   type PendingMessage,
@@ -98,6 +99,8 @@ function Reply(props: {
   reacts?: ReactProps;
   /** The steps are opened (from the ⋯ menu). */
   steps?: boolean;
+  /** Fold or unfold the steps. */
+  onSteps?: () => void;
   /** This is the last thing in the chat: an interrupted turn then offers 「繼續」. */
   latest?: boolean;
   /** Answers to the cards; absent in read-only history. */
@@ -110,10 +113,6 @@ function Reply(props: {
     shown.status === "stopped" ||
     (shown.interrupted && shown.status !== "interrupted");
   const card = shown.card;
-  // a command that is running shows its line, so its output can be followed
-  const running =
-    shown.status === "running" &&
-    !!shown.steps?.some((s) => s.state === "running");
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
@@ -122,7 +121,22 @@ function Reply(props: {
           {n}
         </p>
       ))}
-      {(props.steps || running) && shown.steps?.length ? (
+      {shown.steps?.length ? (
+        <button
+          type="button"
+          className="steps-line"
+          aria-expanded={!!props.steps}
+          onClick={props.onSteps}
+        >
+          {props.steps ? (
+            <ChevronDown size={14} aria-hidden="true" />
+          ) : (
+            <ChevronRight size={14} aria-hidden="true" />
+          )}
+          {stepsSummary(shown.steps)}
+        </button>
+      ) : null}
+      {props.steps && shown.steps?.length ? (
         <Steps steps={shown.steps} />
       ) : null}
       {shown.text ? (
@@ -238,6 +252,7 @@ function BotRow(props: {
         fallback={can ? ops.onFallback : undefined}
         errors={ops?.errors}
         steps={stepsOpen}
+        onSteps={() => setStepsOpen(!stepsOpen)}
         latest={last}
         ops={ops && last ? ops : undefined}
         pick={setPicked}

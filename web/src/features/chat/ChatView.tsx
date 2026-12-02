@@ -3,6 +3,7 @@ import { BotFace } from "../../avatar/BotFace";
 import { api, type Bot } from "../../lib/api";
 import type { Decision } from "../../lib/loopApi";
 import { go } from "../../lib/router";
+import { activityText, runningStep } from "./activity";
 import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
@@ -10,7 +11,7 @@ import { EmptyState } from "./EmptyState";
 import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
-import { runningTool, waitingForYou } from "./steps";
+import { waitingForYou } from "./steps";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useErrorEnv } from "./useErrorEnv";
@@ -168,7 +169,7 @@ export function ChatView({
     onDecide: (d: Decision) => void chat.decide(d),
     onResume: () => void chat.resume(),
   };
-  const tool = runningTool(state.items);
+  const step = runningStep(state.items);
   const summaries = state.items.filter((i) => i.kind === "summary").length;
 
   return (
@@ -262,8 +263,8 @@ export function ChatView({
                     }`
                   : waitingForYou(state.items)
                     ? "等你決定"
-                    : tool
-                      ? `正在執行：${tool}`
+                    : step
+                      ? activityText(step)
                       : undefined
               }
             />
