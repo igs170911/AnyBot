@@ -21,6 +21,7 @@ mod slots;
 mod title;
 mod tools;
 mod turn;
+mod words;
 
 #[cfg(test)]
 mod test_support;

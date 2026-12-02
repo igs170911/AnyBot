@@ -21,29 +21,29 @@ impl DataDir {
 pub fn default_data_dir() -> Result<PathBuf, String> {
     dirs::data_local_dir()
         .map(|d| d.join("anybot"))
-        .ok_or_else(|| "找不到使用者的家目錄，請用 --data 指定資料夾".to_string())
+        .ok_or_else(|| "cannot find the home folder, pass --data <dir>".to_string())
 }
 
 /// Create the directory if missing and take an exclusive lock on
 /// `<dir>/anybot.lock`. A second process on the same directory is refused.
 pub fn open(dir: &Path) -> Result<DataDir, String> {
-    fs::create_dir_all(dir).map_err(|e| format!("無法建立資料夾 {}：{e}", dir.display()))?;
+    fs::create_dir_all(dir).map_err(|e| format!("cannot create folder {}: {e}", dir.display()))?;
     let lock_path = dir.join("anybot.lock");
     let file = File::options()
         .create(true)
         .append(true)
         .open(&lock_path)
-        .map_err(|e| format!("無法開啟 {}：{e}", lock_path.display()))?;
+        .map_err(|e| format!("cannot open {}: {e}", lock_path.display()))?;
     match file.try_lock() {
         Ok(()) => Ok(DataDir {
             path: dir.to_path_buf(),
             _lock: file,
         }),
         Err(TryLockError::WouldBlock) => Err(format!(
-            "資料夾 {} 已經有另一個 AnyBot 在使用，請先關掉它",
+            "folder {} is already used by another AnyBot, stop it first",
             dir.display()
         )),
-        Err(TryLockError::Error(e)) => Err(format!("無法鎖定 {}：{e}", lock_path.display())),
+        Err(TryLockError::Error(e)) => Err(format!("cannot lock {}: {e}", lock_path.display())),
     }
 }
 
@@ -73,7 +73,7 @@ mod tests {
         let dir = temp_dir("second_instance_is_refused");
         let first = open(&dir).unwrap();
         let err = open(&dir).unwrap_err();
-        assert!(err.contains("另一個 AnyBot"));
+        assert!(err.contains("another AnyBot"));
         drop(first);
         assert!(open(&dir).is_ok());
     }

@@ -1,11 +1,11 @@
 import { Wrench } from "lucide-react";
 import { useState } from "react";
 import type { Key } from "../../i18n";
-import { t } from "../../i18n";
+import { t, useT } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
 import { StatusPill } from "../../ui/StatusPill";
 import { StepResult } from "./StepResult";
-import { argLine, resultTip, STATE_LABEL, stateStatus } from "./steps";
+import { argLine, resultTip, stateLabel, stateStatus } from "./steps";
 import "./loop.css";
 
 /**
@@ -13,9 +13,10 @@ import "./loop.css";
  * Hovering a line shows the result; a click opens it under the line.
  */
 export function Steps({ steps }: { steps: StepLine[] }) {
+  useT();
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <ul className="steps" aria-label="步驟">
+    <ul className="steps" aria-label={t("chat.steps.label")}>
       {steps.map((s) => (
         <li key={s.id} className="step" data-state={s.state}>
           <button
@@ -27,7 +28,7 @@ export function Steps({ steps }: { steps: StepLine[] }) {
           >
             <Wrench size={13} />
             <StatusPill status={stateStatus(s.state)}>
-              {STATE_LABEL[s.state]}
+              {stateLabel(s.state)}
             </StatusPill>
             <b>{s.name}</b>
             {s.decision ? (

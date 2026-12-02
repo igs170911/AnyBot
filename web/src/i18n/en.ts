@@ -1,12 +1,16 @@
 import { auth } from "./en/auth";
+import { avatar } from "./en/avatar";
+import { bots } from "./en/bots";
 import { chat } from "./en/chat";
 import { err } from "./en/err";
+import { face } from "./en/face";
 import { lib } from "./en/lib";
 import { manage } from "./en/manage";
 import { models } from "./en/models";
 import { notify } from "./en/notify";
 import { palette } from "./en/palette";
 import { pwa } from "./en/pwa";
+import { security } from "./en/security";
 import { setup } from "./en/setup";
 import { shell } from "./en/shell";
 import { system } from "./en/system";
@@ -26,6 +30,10 @@ export const en: Messages = {
   setup,
   auth,
   manage,
+  bots,
+  avatar,
+  face,
+  security,
   models,
   system,
   ui,
@@ -37,6 +45,9 @@ export const en: Messages = {
     close: "Close",
     done: "Done",
     gotIt: "Got it",
+    colon: ": ",
+    comma: ", ",
+    dot: " · ",
   },
   tips: {
     replyTitle: "Hover an answer for these",

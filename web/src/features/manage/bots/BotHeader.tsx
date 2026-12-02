@@ -9,17 +9,19 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
+import { t, useT } from "../../../i18n";
 import type { BotDetail } from "../../../lib/api";
 import { usePlacement } from "../../../ui/usePlacement";
 
 export function DefaultHeader() {
+  useT();
   return (
     <header className="bot-head">
       <span className="head-icon">
         <SlidersHorizontal size={40} />
       </span>
       <div className="head-text">
-        <h1>所有 Bot 的預設</h1>
+        <h1>{t("bots.defaultAll")}</h1>
       </div>
     </header>
   );
@@ -38,6 +40,7 @@ export function BotHeader({
   togglePin: () => void;
   remove: () => void;
 }) {
+  useT();
   const [name, setName] = useState(bot.name);
   const [menu, setMenu] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -53,7 +56,7 @@ export function BotHeader({
       <div className="head-text">
         <input
           className="name-input"
-          aria-label="名字"
+          aria-label={t("bots.name")}
           value={name}
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
@@ -62,14 +65,14 @@ export function BotHeader({
         />
         <button type="button" className="link-btn" onClick={editFace}>
           <Wand2 size={15} />
-          捏臉
+          {t("bots.face")}
         </button>
       </div>
       <div className="menu-wrap" ref={wrap}>
         <button
           type="button"
           className="icon-btn"
-          aria-label="更多"
+          aria-label={t("bots.more")}
           aria-expanded={menu}
           onClick={() => setMenu(!menu)}
         >
@@ -86,7 +89,7 @@ export function BotHeader({
               }}
             >
               {bot.pinned ? <PinOff size={15} /> : <Pin size={15} />}
-              {bot.pinned ? "取消釘選" : "釘選到左欄"}
+              {bot.pinned ? t("bots.unpin") : t("bots.pin")}
             </button>
             <button
               type="button"
@@ -97,7 +100,7 @@ export function BotHeader({
               }}
             >
               <Trash2 size={15} />
-              刪除
+              {t("bots.delete")}
             </button>
           </div>
         )}

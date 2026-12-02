@@ -1,19 +1,20 @@
 import { useEffect, useState } from "react";
+import { type Key, t, useT } from "../../i18n";
 import type { FaceMood } from "./chatState";
 
-/** The old app's phrases, each list turning every 3 seconds. */
+/** The keys of the old app's phrases, each list turning every 3 seconds. */
 export const PHRASES = {
-  think: ["正在思考", "正在琢磨", "正在整理思緒"],
-  type: ["正在寫回覆", "正在整理回答"],
+  think: ["chat.status.think1", "chat.status.think2", "chat.status.think3"],
+  type: ["chat.status.type1", "chat.status.type2"],
 } as const;
 
 /** Seconds a phrase stays before the next one. */
 export const PHRASE_MS = 3000;
 
 const LABEL = {
-  idle: "待命",
-  done: "完成",
-  fail: "出錯了",
+  idle: "chat.status.idle",
+  done: "chat.status.done",
+  fail: "chat.status.fail",
 } as const;
 
 /**
@@ -21,6 +22,7 @@ const LABEL = {
  * that changes every 3 seconds; otherwise a plain bold word, no motion.
  */
 export function StatusText(props: { mood: FaceMood; override?: string }) {
+  useT();
   const { mood, override } = props;
   const list = mood === "think" || mood === "type" ? PHRASES[mood] : null;
   const [n, setN] = useState(0);
@@ -30,6 +32,10 @@ export function StatusText(props: { mood: FaceMood; override?: string }) {
     const t = window.setInterval(() => setN((k) => k + 1), PHRASE_MS);
     return () => window.clearInterval(t);
   }, [list]);
-  if (!list) return <b>{override ?? LABEL[mood as keyof typeof LABEL]}</b>;
-  return <span className="shimmer">{override ?? list[n % list.length]}</span>;
+  if (!list) return <b>{override ?? t(LABEL[mood as keyof typeof LABEL])}</b>;
+  return (
+    <span className="shimmer">
+      {override ?? t(list[n % list.length] as Key)}
+    </span>
+  );
 }

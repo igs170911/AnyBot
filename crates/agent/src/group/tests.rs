@@ -230,7 +230,7 @@ async fn hand_offs_stop_after_eight_with_a_note() {
     assert_eq!(c.speakers().await.len(), 9);
     let page = c.agent.messages(c.thread, None, 100).await.unwrap();
     let last = page.items.last().unwrap();
-    assert!(matches!(last, Item::Notice { text, .. } if text == "交棒太多次，先停在這裡"));
+    assert!(matches!(last, Item::Notice { text, .. } if text.contains("note_handoff_limit")));
 }
 
 #[tokio::test]

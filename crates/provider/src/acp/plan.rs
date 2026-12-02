@@ -1,6 +1,7 @@
 //! Asking an agent how much of the subscription is left: a short session
 //! that runs the agent's own usage command (it does not call the model).
 
+use anybot_core::coded;
 use std::time::Duration;
 
 use serde::Serialize;
@@ -83,7 +84,7 @@ impl Heard {
 /// Send `command` and listen until the agent answers it.
 async fn ask(peer: &mut Peer, session: &str, command: &str) -> Result<Plan, Failure> {
     let params = json!({ "sessionId": session, "prompt": [{ "type": "text", "text": command }] });
-    let gone = |p: &Peer| Failure::Failed(format!("Agent 沒回應就結束了：{}", p.stderr_tail()));
+    let gone = |p: &Peer| Failure::Failed(super::handshake::gone_text(&p.stderr_tail()));
     let id = peer
         .request("session/prompt", params)
         .await
@@ -101,7 +102,7 @@ async fn ask(peer: &mut Peer, session: &str, command: &str) -> Result<Plan, Fail
                         if needs_login(&e) {
                             Failure::Login
                         } else {
-                            Failure::Failed(format!("Agent 回了錯誤：{}", e.message))
+                            Failure::Failed(coded("agent_error", &[("why", &e.message)]))
                         }
                     });
                 }
@@ -113,7 +114,7 @@ async fn ask(peer: &mut Peer, session: &str, command: &str) -> Result<Plan, Fail
     match timeout(LIMIT, work).await {
         Ok(Ok(())) => Ok(heard.into_plan()),
         Ok(Err(f)) => Err(f),
-        Err(_) => Err(Failure::Failed("Agent 60 秒內沒有回答".into())),
+        Err(_) => Err(Failure::Failed(coded("agent_no_answer_60", &[]))),
     }
 }
 

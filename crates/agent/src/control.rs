@@ -55,7 +55,7 @@ impl Agent {
                 self.start_with(&thread, None).await;
                 Ok(())
             }
-            _ => Err(Error::Invalid("這一輪不是被中斷的".into())),
+            _ => Err(Error::invalid("turn_not_interrupted")),
         }
     }
 
@@ -93,10 +93,10 @@ impl Agent {
         let set = LoopSettings::load(self.db(), who).await;
         let events = self.prompt_history(&thread).await?;
         let Some(boundary) = boundary_seq(&events, set.keep) else {
-            return Err(Error::Invalid("還沒有可以整理的對話".into()));
+            return Err(Error::invalid("nothing_to_summarize"));
         };
         let Some(m) = self.db().get_bot_models(who).await?.into_iter().next() else {
-            return Err(Error::Invalid("這個 Bot 還沒有設定模型".into()));
+            return Err(Error::invalid("no_model"));
         };
         let before: Vec<_> = events
             .iter()
@@ -116,8 +116,13 @@ impl Agent {
         let got = summarize(self.inner.gateway.clone(), m.provider_id, model, text).await;
         let text = match got {
             Ok(t) if !t.trim().is_empty() => t,
-            Ok(_) => return Err(Error::Invalid("模型沒有寫出摘要".into())),
-            Err(e) => return Err(Error::Invalid(format!("整理沒成功：{}", e.message))),
+            Ok(_) => return Err(Error::invalid("summary_empty")),
+            Err(e) => {
+                return Err(Error::invalid_with(
+                    "summarize_failed",
+                    &[("why", &e.message)],
+                ));
+            }
         };
         let body = json!({
             "text": text,

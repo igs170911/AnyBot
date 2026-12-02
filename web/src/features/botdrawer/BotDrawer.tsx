@@ -1,6 +1,7 @@
 import { ArrowUpRight, Check, SlidersHorizontal, Wand2, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { t, useT } from "../../i18n";
 import { api, type Bot, type BotDetail } from "../../lib/api";
 import { ToolToggles } from "../../ui/AbilityCards";
 import { useBotSettings } from "../../ui/botSettings";
@@ -15,6 +16,7 @@ const SAVE_AFTER_MS = 800;
 
 /** 指示: saved a moment after typing stops, when it loses focus, and when the panel closes. */
 function Instructions({ bot }: { bot: BotDetail }) {
+  useT();
   const [text, setText] = useState(bot.instructions);
   const saved = useRef(bot.instructions);
   const latest = useRef(text);
@@ -26,14 +28,14 @@ function Instructions({ bot }: { bot: BotDetail }) {
     saved.current = latest.current;
     void saving(
       () => api.updateBot(bot.id, { instructions: latest.current }),
-      "指示",
+      t("bots.instructions"),
     );
   };
   useEffect(() => () => flush.current(), []);
   return (
     <textarea
       className="drawer-text"
-      aria-label="指示"
+      aria-label={t("bots.instructions")}
       value={text}
       rows={4}
       onChange={(e) => {
@@ -76,6 +78,7 @@ function Panel({
   bot: Bot;
   faceEditor: (bot: Bot, close: () => void) => ReactNode;
 }) {
+  useT();
   const box = useRef<HTMLDivElement>(null);
   const [detail, setDetail] = useState<BotDetail | null>(null);
   const [face, setFace] = useState(false);
@@ -104,7 +107,7 @@ function Panel({
       <button
         type="button"
         className="drawer-scrim"
-        aria-label="關閉 Bot 設定"
+        aria-label={t("bots.drawer.closeScrim")}
         tabIndex={-1}
         onClick={closeBotDrawer}
       />
@@ -112,7 +115,7 @@ function Panel({
         className="drawer"
         role="dialog"
         aria-modal="true"
-        aria-label="Bot 設定"
+        aria-label={t("bots.drawer.title")}
         ref={box}
       >
         <header className="drawer-head">
@@ -126,14 +129,14 @@ function Panel({
                 onClick={() => setFace(true)}
               >
                 <Wand2 size={14} />
-                捏臉
+                {t("bots.face")}
               </button>
             )}
           </div>
           <button
             type="button"
             className="icon-btn"
-            aria-label="關閉"
+            aria-label={t("bots.drawer.close")}
             onClick={closeBotDrawer}
           >
             <X size={18} />
@@ -141,16 +144,16 @@ function Panel({
         </header>
         <div className="drawer-body">
           {group ? (
-            <p className="sub">群組聊天的成員和名字在「完整設定」改。</p>
+            <p className="sub">{t("bots.drawer.groupNote")}</p>
           ) : detail ? (
             <>
-              <Section title="指示">
+              <Section title={t("bots.instructions")}>
                 <Instructions bot={detail} />
               </Section>
-              <Section title="模型">
+              <Section title={t("bots.drawer.model")}>
                 <ModelCard id={bot.id} initial={detail.models} drawer />
               </Section>
-              <Section title="能做什麼">
+              <Section title={t("bots.drawer.abilities")}>
                 <Abilities id={bot.id} />
               </Section>
             </>
@@ -159,14 +162,14 @@ function Panel({
         <footer className="drawer-foot">
           <span className="sub">
             <Check size={14} />
-            改了就存
+            {t("bots.drawer.autosave")}
           </span>
           <a
             className="btn sm"
             href={`#/manage/bot/${bot.id}`}
             onClick={closeBotDrawer}
           >
-            完整設定
+            {t("bots.drawer.full")}
             <ArrowUpRight size={14} />
           </a>
         </footer>
@@ -190,12 +193,13 @@ export function BotDrawer({
 
 /** The ⚙ at the right of the chat header. */
 export function BotDrawerButton() {
+  useT();
   const open = useBotDrawerOpen();
   return (
     <button
       type="button"
       className="icon-btn"
-      aria-label="Bot 設定"
+      aria-label={t("bots.drawer.title")}
       aria-expanded={open}
       onClick={openBotDrawer}
     >

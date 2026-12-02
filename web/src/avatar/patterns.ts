@@ -1,16 +1,5 @@
 /** Body patterns: recolour cells of the body, keeping its shading. */
 
-export const PATTERN_LABEL: Record<string, string> = {
-  none: "素色",
-  stripes: "條紋",
-  camo: "迷彩",
-  check: "格紋",
-  gradient: "漸層",
-  holo: "全息",
-  drip: "滴漆",
-  sticker: "貼紙",
-};
-
 /** Patterns that use a second colour, with its default. */
 export const PATTERN_COLOR: Record<string, string> = {
   stripes: "#ffffff",

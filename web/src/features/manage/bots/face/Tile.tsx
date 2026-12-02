@@ -1,5 +1,6 @@
 import { Check, Lock, LockOpen } from "lucide-react";
 import type { ReactNode } from "react";
+import { t, useT } from "../../../../i18n";
 
 /** A big rounded choice: selected shows the accent ring and a check. */
 export function Tile({
@@ -49,6 +50,7 @@ export function Section({
   locked?: boolean;
   toggleLock?: () => void;
 }) {
+  useT();
   return (
     <div className="fe-sect">
       <span>{title}</span>
@@ -57,9 +59,11 @@ export function Section({
         <button
           type="button"
           className={`fe-lock${locked ? " on" : ""}`}
-          aria-label={`${locked ? "解開" : "鎖住"}${title}（再捏一次時${locked ? "會換" : "不會換"}）`}
+          aria-label={t(locked ? "face.lock.unlock" : "face.lock.lock", {
+            title,
+          })}
           aria-pressed={locked}
-          title={locked ? "鎖住了：再捏一次不會換" : "再捏一次時保持不變"}
+          title={t(locked ? "face.lock.lockedTip" : "face.lock.unlockedTip")}
           onClick={toggleLock}
         >
           {locked ? <Lock size={14} /> : <LockOpen size={14} />}

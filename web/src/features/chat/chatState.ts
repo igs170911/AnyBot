@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import type {
   AttachmentInfo,
   BotItem,
@@ -6,6 +7,7 @@ import type {
   QueuedMessage,
   ServerEvent,
 } from "../../lib/api";
+import { codedText } from "../../lib/codedText";
 import { applyLoopEvent, closeSteps, resumeOf } from "./loopState";
 import { firstUnread, reactTo } from "./reactions";
 
@@ -23,13 +25,13 @@ export type PendingMessage = {
 
 /** The small line under a message that is not in the chat yet. */
 export function pendingStatus(p: PendingMessage): string {
-  if (p.failed) return "沒送出去";
-  return p.sent ? "已送出" : "傳送中…";
+  if (p.failed) return t("chat.status.failed");
+  return p.sent ? t("chat.status.sent") : t("chat.status.sending");
 }
 
 /** The small line under a message waiting in the queue. */
 export function queuedStatus(q: QueuedMessage): string {
-  return q.now ? "已插話，下一步會看到" : "排隊中，這輪做完再處理";
+  return q.now ? t("chat.status.queuedNow") : t("chat.status.queued");
 }
 
 /** The POST went through: the bubble now says 已送出 until its event arrives. */
@@ -154,7 +156,11 @@ function switchNote(b: Body): string {
     const m = (side ?? {}) as Body;
     return str(m.label) || str(m.model) || "?";
   };
-  return `改用 ${name(b.to)} 繼續（${name(b.from)}：${str(b.reason)}）`;
+  return t("chat.status.switched", {
+    to: name(b.to),
+    from: name(b.from),
+    reason: codedText(str(b.reason)),
+  });
 }
 
 function turnEnded(
@@ -389,9 +395,11 @@ export function metaLine(i: Extract<ChatItem, { kind: "bot" }>): string {
   const parts: string[] = [];
   if (i.model) parts.push(i.model);
   if (i.duration_ms !== null)
-    parts.push(`${(i.duration_ms / 1000).toFixed(1)} 秒`);
+    parts.push(
+      t("chat.status.seconds", { n: (i.duration_ms / 1000).toFixed(1) }),
+    );
   const tokens = (i.input ?? 0) + (i.output ?? 0);
-  if (tokens > 0) parts.push(`${tokens} token`);
+  if (tokens > 0) parts.push(t("chat.status.tokens", { n: tokens }));
   return parts.join(" · ");
 }
 

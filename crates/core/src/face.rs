@@ -90,24 +90,38 @@ pub const COLORS: &[&str] = &[
     "#f08a8a", "#a8b4c4",
 ];
 
-/// Why a face was refused. Messages are meant for the user.
+/// Why a face was refused. The user sees the text of [`FaceError::code`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum FaceError {
     /// The shape is not one of [`SHAPES`].
-    #[error("不認得的形狀")]
+    #[error("unknown shape")]
     Shape,
     /// The accessory is not one of [`ACCESSORIES`].
-    #[error("不認得的配件")]
+    #[error("unknown accessory")]
     Accessory,
     /// The colour is not `#rrggbb`.
-    #[error("顏色要像 #f2c14e 這樣")]
+    #[error("the colour must look like #f2c14e")]
     Color,
     /// Not a face object.
-    #[error("臉的格式不對")]
+    #[error("the face has the wrong format")]
     Format,
-    /// A layer (slot, item, pattern, eyes, mouth, state, transparency) is not known.
-    #[error("不認得的{0}")]
+    /// A layer is not known: one of `alpha`, `expression`, `state`, `eyes`,
+    /// `mouth`, `pattern`, `slot`, `item`.
+    #[error("unknown {0}")]
     Layer(&'static str),
+}
+
+impl FaceError {
+    /// The API error code (`err.<code>`) for this refusal.
+    pub fn code(&self) -> String {
+        match self {
+            Self::Shape => "face_shape".to_owned(),
+            Self::Accessory => "face_accessory".to_owned(),
+            Self::Color => "face_color".to_owned(),
+            Self::Format => "face_format".to_owned(),
+            Self::Layer(what) => format!("face_layer_{what}"),
+        }
+    }
 }
 
 /// The pixel face of a Bot.
@@ -153,7 +167,7 @@ fn pick(v: &Value, list: &[&str], what: &'static str) -> Result<Value, FaceError
 fn percent(v: &Value) -> Result<Value, FaceError> {
     match v.as_u64() {
         Some(n) if (5..=100).contains(&n) => Ok(json!(n)),
-        _ => Err(FaceError::Layer("透明度")),
+        _ => Err(FaceError::Layer("alpha")),
     }
 }
 
@@ -178,16 +192,16 @@ fn fields(
 
 fn expr(v: &Value) -> Result<Value, FaceError> {
     let mut out = Map::new();
-    for (state, e) in object(v, "表情")? {
-        pick(&Value::String(state.clone()), STATES, "狀態")?;
-        let eyes = |x: &Value| pick(x, EYES, "眼睛");
-        let mouth = |x: &Value| pick(x, MOUTHS, "嘴巴");
+    for (state, e) in object(v, "expression")? {
+        pick(&Value::String(state.clone()), STATES, "state")?;
+        let eyes = |x: &Value| pick(x, EYES, "eyes");
+        let mouth = |x: &Value| pick(x, MOUTHS, "mouth");
         out.insert(
             state.clone(),
             fields(
-                object(e, "表情")?,
+                object(e, "expression")?,
                 &[("eyes", &eyes), ("mouth", &mouth)],
-                "表情",
+                "expression",
             )?,
         );
     }
@@ -196,13 +210,13 @@ fn expr(v: &Value) -> Result<Value, FaceError> {
 
 fn worn(v: &Value) -> Result<Value, FaceError> {
     let mut out = Map::new();
-    for (slot, w) in object(v, "配件位置")? {
+    for (slot, w) in object(v, "slot")? {
         let (_, items) = SLOTS
             .iter()
             .find(|(s, _)| s == slot)
-            .ok_or(FaceError::Layer("配件位置"))?;
-        let item = |x: &Value| pick(x, items, "配件");
-        let hide = |x: &Value| x.as_bool().map(Value::Bool).ok_or(FaceError::Layer("配件"));
+            .ok_or(FaceError::Layer("slot"))?;
+        let item = |x: &Value| pick(x, items, "item");
+        let hide = |x: &Value| x.as_bool().map(Value::Bool).ok_or(FaceError::Layer("item"));
         let checks: [Check; 5] = [
             ("item", &item),
             ("c1", &hex),
@@ -210,9 +224,9 @@ fn worn(v: &Value) -> Result<Value, FaceError> {
             ("a", &percent),
             ("hide", &hide),
         ];
-        let checked = fields(object(w, "配件")?, &checks, "配件")?;
+        let checked = fields(object(w, "item")?, &checks, "item")?;
         if checked.get("item").is_none() {
-            return Err(FaceError::Layer("配件"));
+            return Err(FaceError::Layer("item"));
         }
         out.insert(slot.clone(), checked);
     }
@@ -223,15 +237,15 @@ fn extra_field(key: &str, v: &Value) -> Result<Value, FaceError> {
     match key {
         "alpha" => percent(v),
         "pattern" => {
-            let kind = |x: &Value| pick(x, PATTERNS, "花紋");
+            let kind = |x: &Value| pick(x, PATTERNS, "pattern");
             fields(
-                object(v, "花紋")?,
+                object(v, "pattern")?,
                 &[("kind", &kind), ("color", &hex)],
-                "花紋",
+                "pattern",
             )
         }
-        "eyes" => pick(v, EYES, "眼睛"),
-        "mouth" => pick(v, MOUTHS, "嘴巴"),
+        "eyes" => pick(v, EYES, "eyes"),
+        "mouth" => pick(v, MOUTHS, "mouth"),
         "blush" if v.is_null() => Ok(Value::Null),
         "blush" => hex(v),
         "expr" => expr(v),

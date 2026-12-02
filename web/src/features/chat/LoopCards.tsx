@@ -1,6 +1,8 @@
 import { Hourglass, LifeBuoy, RotateCcw } from "lucide-react";
 import { useState } from "react";
+import { t, useT } from "../../i18n";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
+import { codedText } from "../../lib/codedText";
 import type { Decision } from "../../lib/loopApi";
 import { Button } from "../../ui/Button";
 import { ApprovalCard } from "./ApprovalCard";
@@ -15,26 +17,27 @@ export function LimitCard(props: {
   card: Card;
   onDecide: (d: Decision) => void;
 }) {
+  useT();
   return (
-    <section className="loop-card" aria-label="步數上限">
+    <section className="loop-card" aria-label={t("chat.loop.limitLabel")}>
       <Hourglass size={18} />
       <div className="loop-body">
         <b>{limitTitle(props.card.steps)}</b>
-        <p>按繼續會再給它一輪的步數；停止就在這裡結束。</p>
+        <p>{t("chat.loop.limitBody")}</p>
         <div className="loop-actions">
           <Button
             size="sm"
             variant="primary"
             onClick={() => props.onDecide({ decision: "continue" })}
           >
-            繼續
+            {t("chat.loop.resume")}
           </Button>
           <Button
             size="sm"
             variant="ghost"
             onClick={() => props.onDecide({ decision: "stop" })}
           >
-            停止
+            {t("chat.loop.stop")}
           </Button>
         </div>
       </div>
@@ -56,19 +59,20 @@ export function StuckCard(props: {
   card: Stuck;
   onDecide: (d: Decision) => void;
 }) {
+  useT();
   const { card, onDecide } = props;
   const [teaching, setTeaching] = useState(false);
   const [text, setText] = useState("");
   return (
-    <section className="loop-card" aria-label="卡住了">
+    <section className="loop-card" aria-label={t("chat.loop.stuckLabel")}>
       <LifeBuoy size={18} />
       <div className="loop-body">
-        <b>卡住了</b>
-        <p className="loop-why">{card.reason}</p>
-        <Fact label="卡在哪" text={card.summary} />
-        <Fact label="試過什麼" text={card.tried} />
-        <Fact label="為什麼沒用" text={card.why} />
-        <Fact label="需要你幫忙" text={card.need} />
+        <b>{t("chat.loop.stuck")}</b>
+        <p className="loop-why">{codedText(card.reason)}</p>
+        <Fact label={t("chat.loop.where")} text={codedText(card.summary)} />
+        <Fact label={t("chat.loop.tried")} text={card.tried} />
+        <Fact label={t("chat.loop.why")} text={card.why} />
+        <Fact label={t("chat.loop.need")} text={card.need} />
         {card.methods.length > 0 ? (
           <ul className="loop-methods">
             {card.methods.map((m, i) => (
@@ -78,7 +82,7 @@ export function StuckCard(props: {
                   variant={i === 0 ? "primary" : "secondary"}
                   onClick={() => onDecide({ decision: "method", index: i })}
                 >
-                  用方法 {methodLetter(i)}
+                  {t("chat.loop.method", { letter: methodLetter(i) })}
                 </Button>
                 <span>{m}</span>
               </li>
@@ -88,11 +92,11 @@ export function StuckCard(props: {
         {teaching ? (
           <div className="loop-teach">
             <textarea
-              aria-label="告訴它該怎麼做"
+              aria-label={t("chat.loop.teachLabel")}
               value={text}
               rows={3}
               onChange={(e) => setText(e.target.value)}
-              placeholder="告訴它該怎麼做"
+              placeholder={t("chat.loop.teachLabel")}
             />
             <Button
               size="sm"
@@ -100,14 +104,14 @@ export function StuckCard(props: {
               disabled={text.trim() === ""}
               onClick={() => onDecide({ decision: "teach", text })}
             >
-              送出
+              {t("chat.loop.send")}
             </Button>
           </div>
         ) : null}
         <div className="loop-actions">
           {teaching ? null : (
             <Button size="sm" onClick={() => setTeaching(true)}>
-              我來教你
+              {t("chat.loop.teach")}
             </Button>
           )}
           <Button
@@ -115,7 +119,7 @@ export function StuckCard(props: {
             variant="ghost"
             onClick={() => onDecide({ decision: "stop" })}
           >
-            停止
+            {t("chat.loop.stop")}
           </Button>
         </div>
       </div>
@@ -128,12 +132,13 @@ export function ResumeCard(props: {
   tools: ResumeTool[];
   onResume?: () => void;
 }) {
+  useT();
   return (
-    <section className="loop-card" aria-label="被中斷">
+    <section className="loop-card" aria-label={t("chat.loop.cutLabel")}>
       <RotateCcw size={18} />
       <div className="loop-body">
-        <b>這一輪被中斷了</b>
-        <p>伺服器重新啟動，做到一半停住了。做完的步驟不會再做一次。</p>
+        <b>{t("chat.loop.cutTitle")}</b>
+        <p>{t("chat.loop.cutBody")}</p>
         {props.tools.length > 0 ? (
           <ul className="loop-half">
             {props.tools.map((t) => (
@@ -144,7 +149,7 @@ export function ResumeCard(props: {
         {props.onResume ? (
           <div className="loop-actions">
             <Button size="sm" variant="primary" onClick={props.onResume}>
-              繼續
+              {t("chat.loop.resume")}
             </Button>
           </div>
         ) : null}

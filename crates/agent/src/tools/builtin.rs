@@ -47,7 +47,7 @@ impl Tool for Now {
         "now"
     }
     fn description(&self) -> &str {
-        "取得現在的日期和時間（UTC）。"
+        crate::words::NOW_DESC
     }
     fn schema(&self) -> Value {
         json!({ "type": "object", "properties": {} })
@@ -69,24 +69,24 @@ impl Tool for Wait {
         "wait"
     }
     fn description(&self) -> &str {
-        "等待幾秒再繼續（最多 600 秒），例如等網頁或程式跑完。"
+        crate::words::WAIT_DESC
     }
     fn schema(&self) -> Value {
         json!({
             "type": "object",
-            "properties": { "seconds": { "type": "number", "description": "要等幾秒" } },
+            "properties": { "seconds": { "type": "number", "description": crate::words::WAIT_SECONDS } },
             "required": ["seconds"],
         })
     }
     fn run(&self, args: Value, mut ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             let Some(s) = args["seconds"].as_f64().filter(|s| *s >= 0.0) else {
-                return ToolOutput::error("seconds 要是不小於 0 的數字");
+                return ToolOutput::error(crate::words::WAIT_BAD_SECONDS);
             };
             let wait = Duration::from_secs_f64(s.min(MAX_WAIT_S as f64));
             tokio::select! {
-                () = tokio::time::sleep(wait) => ToolOutput::ok(format!("等了 {s} 秒")),
-                () = ctx.cancelled() => ToolOutput::error("等待被停止了"),
+                () = tokio::time::sleep(wait) => ToolOutput::ok(crate::words::waited(s)),
+                () = ctx.cancelled() => ToolOutput::error(crate::words::WAIT_STOPPED),
             }
         })
     }
@@ -99,13 +99,13 @@ impl Tool for ReadResult {
         "read_result"
     }
     fn description(&self) -> &str {
-        "重新讀取一個已收起的工具結果。給結果的編號（收起的結果上寫著「編號 #數字」）。"
+        crate::words::READ_RESULT_DESC
     }
     fn schema(&self) -> Value {
         json!({
             "type": "object",
             "properties": {
-                "id": { "type": "integer", "description": "結果的編號" },
+                "id": { "type": "integer", "description": crate::words::READ_RESULT_ID },
                 "offset": { "type": "integer", "description": "first character to read, for long output" },
             },
             "required": ["id"],
@@ -114,7 +114,7 @@ impl Tool for ReadResult {
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             let Some(id) = args["id"].as_u64() else {
-                return ToolOutput::error("id 要是整數");
+                return ToolOutput::error(crate::words::READ_RESULT_BAD_ID);
             };
             let offset = args["offset"]
                 .as_u64()
@@ -135,7 +135,7 @@ impl Tool for ReadResult {
                 });
             match text {
                 Some(t) => ToolOutput::ok(t),
-                None => ToolOutput::error(format!("找不到編號 #{id} 的結果")),
+                None => ToolOutput::error(crate::words::result_not_found(id)),
             }
         })
     }

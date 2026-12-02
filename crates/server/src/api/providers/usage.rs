@@ -1,6 +1,7 @@
 //! `/api/providers/:id/usage`: the subscription allowance of an external
 //! agent (asked for on demand) and what AnyBot recorded this week.
 
+use anybot_core::coded;
 use anybot_store::Provider;
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -49,10 +50,16 @@ pub(super) fn plan_view(raw: Option<&Value>) -> Value {
         return raw.clone();
     }
     let known = [
-        ("five_hour", "5 小時"),
-        ("seven_day", "本週（全部）"),
-        ("seven_day_opus", "本週 · Opus"),
-        ("seven_day_sonnet", "本週 · Sonnet"),
+        ("five_hour", coded("plan_5h", &[])),
+        ("seven_day", coded("plan_week_all", &[])),
+        (
+            "seven_day_opus",
+            coded("plan_week_scoped", &[("part", "Opus")]),
+        ),
+        (
+            "seven_day_sonnet",
+            coded("plan_week_scoped", &[("part", "Sonnet")]),
+        ),
     ];
     let empty = Map::new();
     let all = raw.as_object().unwrap_or(&empty);

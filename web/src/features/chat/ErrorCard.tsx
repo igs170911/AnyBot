@@ -1,8 +1,9 @@
 import { CircleAlert } from "lucide-react";
+import { t, useT } from "../../i18n";
 import type { BotItem, Provider } from "../../lib/api";
 import { go } from "../../lib/router";
 import { Button } from "../../ui/Button";
-import { ACTION_LABEL, type CardAction, describeError } from "./errorCard";
+import { actionLabel, type CardAction, describeError } from "./errorCard";
 import "./errorCard.css";
 
 /** What a failed answer's card needs from the chat. */
@@ -24,6 +25,7 @@ export function ErrorCard(props: {
   again?: () => void;
   useFallback?: () => void;
 }) {
+  useT();
   const { item, env } = props;
   if (!item.error) return null;
   const provider = env?.provider(item.provider_id ?? null);
@@ -56,8 +58,11 @@ export function ErrorCard(props: {
                 onClick={run[a]}
               >
                 {a === "fallback" && env?.fallback
-                  ? `${ACTION_LABEL[a]}（${env.fallback}）`
-                  : ACTION_LABEL[a]}
+                  ? t("chat.err.withModel", {
+                      label: actionLabel(a),
+                      model: env.fallback,
+                    })
+                  : actionLabel(a)}
               </Button>
             ))}
           </div>

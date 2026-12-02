@@ -1,7 +1,7 @@
 /** Eight ready-made looks: samples for the gallery and the editor's 「試試看」 row. */
 import type { FaceData } from "./face";
 
-export type Look = { name: string; face: FaceData };
+export type Look = { id: string; face: FaceData };
 
 const f = (o: Omit<FaceData, "accessory">): FaceData => ({
   accessory: null,
@@ -10,7 +10,7 @@ const f = (o: Omit<FaceData, "accessory">): FaceData => ({
 
 export const LOOKS: Look[] = [
   {
-    name: "街頭滑板",
+    id: "street",
     face: f({
       shape: "squircle",
       color: "#ff2fb9",
@@ -26,7 +26,7 @@ export const LOOKS: Look[] = [
     }),
   },
   {
-    name: "霓虹夜店",
+    id: "neon",
     face: f({
       shape: "cat",
       color: "#9d4dff",
@@ -41,7 +41,7 @@ export const LOOKS: Look[] = [
     }),
   },
   {
-    name: "果凍半透明",
+    id: "jelly",
     face: f({
       shape: "blob",
       color: "#00e5ff",
@@ -56,7 +56,7 @@ export const LOOKS: Look[] = [
     }),
   },
   {
-    name: "迷彩工裝",
+    id: "camo",
     face: f({
       shape: "squircle",
       color: "#8a9a5b",
@@ -71,7 +71,7 @@ export const LOOKS: Look[] = [
     }),
   },
   {
-    name: "全息貼紙",
+    id: "holo",
     face: f({
       shape: "gem",
       color: "#e9e4ff",
@@ -82,7 +82,7 @@ export const LOOKS: Look[] = [
     }),
   },
   {
-    name: "塗鴉噴漆",
+    id: "graffiti",
     face: f({
       shape: "ghost",
       color: "#f4f1ea",
@@ -96,7 +96,7 @@ export const LOOKS: Look[] = [
     }),
   },
   {
-    name: "暗黑口罩",
+    id: "darkmask",
     face: f({
       shape: "hex",
       color: "#2b2b2b",
@@ -110,7 +110,7 @@ export const LOOKS: Look[] = [
     }),
   },
   {
-    name: "格紋學院",
+    id: "plaid",
     face: f({
       shape: "egg",
       color: "#cb997e",

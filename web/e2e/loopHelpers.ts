@@ -181,7 +181,7 @@ export async function startCrashable(dataDir: string) {
     child.once("exit", () => reject(new Error("server exited")));
     child.stdout.on("data", (d: Buffer) => {
       out += d.toString();
-      const m = out.match(/網址 (http:\/\/\S+)/);
+      const m = out.match(/url (http:\/\/\S+)/);
       if (m?.[1]) resolve(m[1].replace("0.0.0.0", "127.0.0.1"));
     });
   });

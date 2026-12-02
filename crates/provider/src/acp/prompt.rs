@@ -8,8 +8,8 @@ fn text_of(m: &Message) -> String {
 
 fn label(role: Role) -> &'static str {
     match role {
-        Role::Assistant => "助手",
-        Role::User | Role::System => "使用者",
+        Role::Assistant => crate::words::ASSISTANT,
+        Role::User | Role::System => crate::words::USER,
     }
 }
 
@@ -40,7 +40,11 @@ pub(super) fn text(req: &Request, primed: bool) -> Option<String> {
         .map(text_of)
         .collect();
     if !instructions.is_empty() {
-        out.push_str(&format!("[指示]\n{}\n\n", instructions.join("\n")));
+        out.push_str(&format!(
+            "{}\n{}\n\n",
+            crate::words::INSTRUCTIONS_HEAD,
+            instructions.join("\n")
+        ));
     }
     let history: Vec<String> = before
         .iter()
@@ -56,7 +60,11 @@ pub(super) fn text(req: &Request, primed: bool) -> Option<String> {
         })
         .collect();
     if !history.is_empty() {
-        out.push_str(&format!("[先前的對話]\n{}\n\n", history.join("\n")));
+        out.push_str(&format!(
+            "{}\n{}\n\n",
+            crate::words::HISTORY_HEAD,
+            history.join("\n")
+        ));
     }
     out.push_str(&new);
     Some(out)

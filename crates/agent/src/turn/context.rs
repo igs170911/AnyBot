@@ -60,7 +60,7 @@ impl Turn<'_> {
             }
             if self.fullness() >= self.set.stop_pct {
                 let kind = ErrorKind::ContextTooLong.name().to_owned();
-                return Ok(Some(End::Failed(kind, TOO_LONG.to_owned())));
+                return Ok(Some(End::Failed(kind, anybot_core::coded(TOO_LONG, &[]))));
             }
         }
         Ok(None)
@@ -147,7 +147,7 @@ impl Turn<'_> {
                 Ok(true)
             }
             _ => {
-                let note = "整理摘要沒成功，稍後再試";
+                let note = anybot_core::coded("note_summary_failed", &[]);
                 self.emit("turn.note", json!({ "text": note })).await?;
                 Ok(false)
             }
@@ -209,25 +209,26 @@ impl Turn<'_> {
             self.rescue.images = true;
             if !self.strip && self.messages.iter().any(Message::has_image) {
                 self.strip = true;
-                return self.say("對話太長，先拿掉圖片再問一次").await;
+                return self.say("note_too_long_images").await;
             }
         }
         if !self.rescue.collapse {
             self.rescue.collapse = true;
             if self.collapse_old().await? {
-                return self.say("對話太長，先收起舊的工具結果再問一次").await;
+                return self.say("note_too_long_collapse").await;
             }
         }
         if !self.rescue.summary {
             self.rescue.summary = true;
             if self.wait_summary().await? == Waited::Applied {
-                return self.say("對話太長，已整理成摘要再問一次").await;
+                return self.say("note_too_long_summary").await;
             }
         }
         Ok(false)
     }
 
-    async fn say(&self, note: &str) -> Result<bool> {
+    async fn say(&self, code: &str) -> Result<bool> {
+        let note = anybot_core::coded(code, &[]);
         self.emit("turn.note", json!({ "text": note })).await?;
         Ok(true)
     }

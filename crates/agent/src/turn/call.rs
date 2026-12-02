@@ -51,7 +51,7 @@ impl Turn<'_> {
             let Some(m) = self.model().cloned() else {
                 return Ok(ModelEnd::Failed(ProviderError {
                     kind: anybot_provider::ErrorKind::Other,
-                    message: "這個 Bot 還沒有設定模型".into(),
+                    message: anybot_core::coded("no_model", &[]),
                 }));
             };
             self.usage = Usage::default();
@@ -120,7 +120,7 @@ impl Turn<'_> {
             return Ok(ended);
         }
         db.mark_no_vision(m.provider_id, &m.model).await?;
-        let note = "這個模型看不到圖，已改成不附圖再問一次";
+        let note = anybot_core::coded("note_no_vision", &[]);
         self.emit("turn.note", json!({ "text": note })).await?;
         self.usage = Usage::default();
         self.attempt_once(m, true).await
@@ -292,7 +292,10 @@ impl Turn<'_> {
                 Ok(Some(p)) => p.name,
                 _ => m.provider_id.to_string(),
             };
-            eprintln!("模型呼叫失敗：{service} / {} / {kind} / {said}", m.model);
+            eprintln!(
+                "model call failed: {service} / {} / {kind} / {said}",
+                m.model
+            );
         }
         let body = json!({
             "provider_id": m.provider_id,

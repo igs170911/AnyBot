@@ -28,7 +28,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 fn map(e: push::PushError) -> ApiError {
-    eprintln!("推播錯誤：{e}");
+    eprintln!("push error: {e}");
     ApiError::internal()
 }
 

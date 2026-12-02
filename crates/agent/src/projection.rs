@@ -398,7 +398,14 @@ fn switch_note(b: &Value) -> String {
         text("label").or(text("model")).unwrap_or("?").to_owned()
     };
     let reason = b.get("reason").and_then(Value::as_str).unwrap_or_default();
-    format!("改用 {} 繼續（{}：{reason}）", name("to"), name("from"))
+    anybot_core::coded(
+        "note_switch_continue",
+        &[
+            ("to", &name("to")),
+            ("from", &name("from")),
+            ("reason", reason),
+        ],
+    )
 }
 
 /// Messages queued and neither cancelled nor sent, oldest first, from the

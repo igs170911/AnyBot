@@ -67,3 +67,21 @@ async fn preset_rejects_bad_face_and_name() {
     assert_eq!(empty.status, StatusCode::BAD_REQUEST);
     assert_eq!(c.get("/api/face-presets").await.json["presets"], json!([]));
 }
+
+#[tokio::test]
+async fn a_refused_face_answers_with_a_code() {
+    let mut c = login("presets_codes").await;
+    let face = json!({"shape": "cat", "accessory": null, "color": "#7FC8FF", "eyes": "laser"});
+    let r = c
+        .post("/api/face-presets", json!({"name": "x", "face": face}))
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(r.json["code"], "face_layer_eyes");
+    let r = c
+        .post(
+            "/api/face-presets",
+            json!({"name": "", "face": {"shape": "cat", "accessory": null, "color": "#7FC8FF"}}),
+        )
+        .await;
+    assert_eq!(r.json["code"], "preset_name_length");
+}

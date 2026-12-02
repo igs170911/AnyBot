@@ -1,5 +1,6 @@
 /** Eye and mouth styles. Art is drawn for the left eye; the right one is its mirror. */
 import { type Grid, key } from "./grid";
+import { eyeLabel, mouthLabel } from "./names";
 
 type EyeArt = {
   /** Rows of the left eye, and its left column (cells from the body's left edge). */
@@ -43,32 +44,8 @@ export const MOUTH_ART: Record<string, string[]> = {
 };
 
 export function labelOf(kind: "eyes" | "mouth", id: string): string {
-  return (kind === "eyes" ? EYE_LABEL : MOUTH_LABEL)[id] ?? id;
+  return kind === "eyes" ? eyeLabel(id) : mouthLabel(id);
 }
-export const EYE_LABEL: Record<string, string> = {
-  dot: "圓點",
-  wide: "大眼",
-  happy: "瞇瞇",
-  star: "星星",
-  heart: "愛心",
-  cool: "酷",
-  sleepy: "想睡",
-  cry: "哭哭",
-  wink: "眨眼",
-  x: "叉叉",
-  spiral: "暈",
-};
-export const MOUTH_LABEL: Record<string, string> = {
-  none: "不畫",
-  smile: "微笑",
-  open: "開口",
-  cat: "貓嘴",
-  tongue: "吐舌",
-  flat: "一字",
-  grin: "露齒",
-  o: "喔",
-};
-
 const INK: Record<string, string> = {
   w: "#ffffff",
   y: "#ffd23f",

@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
+import { t, useT } from "../../../i18n";
 import { type Secret, secretsApi } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
 import { saving } from "../../../ui/toastStore";
@@ -14,6 +15,7 @@ export function DeleteSecretDialog({
   onClose: () => void;
   onDeleted: () => void;
 }) {
+  useT();
   const [busy, setBusy] = useState(false);
   async function remove() {
     setBusy(true);
@@ -26,16 +28,20 @@ export function DeleteSecretDialog({
   }
   return (
     <div className="overlay">
-      <div className="dialog" role="alertdialog" aria-label="刪除秘密">
+      <div
+        className="dialog"
+        role="alertdialog"
+        aria-label={t("security.del.label")}
+      >
         <h2>
           <Trash2 size={18} />
-          刪除「{secret.name}」？
+          {t("security.del.title", { name: secret.name })}
         </h2>
-        <p>刪掉以後無法復原；用到它的指令會失敗，要重新加才能再用。</p>
+        <p>{t("security.del.body")}</p>
         <div className="actions">
-          <Button onClick={onClose}>取消</Button>
+          <Button onClick={onClose}>{t("security.del.cancel")}</Button>
           <Button variant="danger" disabled={busy} onClick={remove}>
-            刪除
+            {t("security.del.delete")}
           </Button>
         </div>
       </div>

@@ -50,25 +50,36 @@ pub(super) async fn test(state: &AppState, p: &Provider) -> Result<Json<Value>, 
         Ok(a) => a,
         Err(e) => return Ok(Json(answer("error", None, &e.message))),
     };
-    let checked = tokio::time::timeout(TEST_LIMIT, acp.check("請只回 ok")).await;
+    let checked = tokio::time::timeout(TEST_LIMIT, acp.check(anybot_provider::CHECK_PROMPT)).await;
     let (out, models) = match checked {
         Ok(Ok(probe)) => {
             let mut models = vec![anybot_provider::DEFAULT_MODEL.to_owned()];
             models.extend(probe.models.into_iter().filter(|m| m != "default"));
-            let out = answer("ok", Some(&probe.agent), "可以用 · C 級（只能聊天）");
+            let out = answer(
+                "ok",
+                Some(&probe.agent),
+                &anybot_core::coded("agent_test_ok", &[]),
+            );
             (out, Some(models))
         }
         Ok(Err(f)) => (failed(&acp, f), None),
-        Err(_) => (answer("error", None, "Agent 60 秒內沒有回答"), None),
+        Err(_) => (
+            answer(
+                "error",
+                None,
+                &anybot_core::coded("agent_no_answer_60", &[]),
+            ),
+            None,
+        ),
     };
     let verdict = out["state"].as_str().unwrap_or("error");
     let message = out["message"].as_str().filter(|_| verdict != "ok");
     if let Some(m) = message {
         // The message carries the end of the agent's stderr when it died.
         eprintln!(
-            "測試外接 Agent 失敗：{}：{}",
+            "agent test failed: {}: {}",
             p.name,
-            anybot_provider::scrub(m)
+            anybot_core::flat(&anybot_provider::scrub(m))
         );
     }
     state

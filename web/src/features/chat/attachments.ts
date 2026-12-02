@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { t } from "../../i18n";
 import { ApiError, type AttachmentInfo, api } from "../../lib/api";
 
 /** Largest file, in bytes: the same on a computer and a phone. */
@@ -6,7 +7,9 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 /** The red line for a file that is too big, or "" if it fits. */
 export function tooBig(f: { name: string; size: number }): string {
-  return f.size > MAX_FILE_BYTES ? `「${f.name}」超過 50 MB` : "";
+  return f.size > MAX_FILE_BYTES
+    ? t("chat.files.tooBig", { name: f.name })
+    : "";
 }
 
 /** "1.5 MB", "12 KB", "300 B". */
@@ -20,7 +23,7 @@ export function humanSize(bytes: number): string {
 export function pastedName(f: File, n: number): string {
   if (f.name && f.name !== "image.png") return f.name;
   const ext = f.type.split("/")[1] ?? "png";
-  return `貼上的圖片${n > 0 ? `-${n + 1}` : ""}.${ext}`;
+  return t("chat.files.pasted", { suffix: n > 0 ? `-${n + 1}` : "", ext });
 }
 
 /** The files waiting to go with the next message. */
@@ -42,7 +45,9 @@ export function useAttachments() {
         const a = await api.uploadAttachment(f);
         setFiles((cur) => [...cur, a]);
       } catch (e) {
-        setError(e instanceof ApiError ? e.message : "上傳失敗");
+        setError(
+          e instanceof ApiError ? e.message : t("chat.files.uploadFailed"),
+        );
       } finally {
         setBusy((n) => n - 1);
       }

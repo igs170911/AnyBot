@@ -118,7 +118,7 @@ async fn retry_without_image_and_remember() {
         unreachable!("bot item");
     };
     assert_eq!(text, "好");
-    assert!(notes.iter().any(|n| n.contains("不附圖再問一次")));
+    assert!(notes.iter().any(|n| n.contains("note_no_vision")));
 }
 
 #[tokio::test]

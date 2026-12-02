@@ -3,20 +3,11 @@
 export const SLOTS = ["head", "face", "neck", "hand", "back"] as const;
 export type Slot = (typeof SLOTS)[number];
 
-export const SLOT_LABEL: Record<Slot, string> = {
-  head: "頭上",
-  face: "臉",
-  neck: "脖子",
-  hand: "手上",
-  back: "背後",
-};
-
 /** Where an item's art is anchored on the body. */
 export type Anchor = "top" | "eye" | "mouth" | "neck" | "hand" | "back";
 
 export type ItemDef = {
   id: string;
-  label: string;
   slot: Slot;
   /** Main colour, and second colour (default: darker main). */
   c1: string;
@@ -38,9 +29,8 @@ export type ItemDef = {
   custom?: boolean;
 };
 
-const old = (id: string, label: string, slot: Slot, c1: string): ItemDef => ({
+const old = (id: string, slot: Slot, c1: string): ItemDef => ({
   id,
-  label,
   slot,
   c1,
   legacy: true,
@@ -48,21 +38,20 @@ const old = (id: string, label: string, slot: Slot, c1: string): ItemDef => ({
 
 export const ITEMS: ItemDef[] = [
   // head: first version
-  old("antenna", "天線", "head", "#e0567a"),
-  old("tophat", "紳士帽", "head", "#2b2620"),
-  old("bow", "蝴蝶結", "head", "#e0567a"),
-  old("leaf", "葉子", "head", "#4a9a4a"),
-  old("headphones", "耳機", "head", "#333333"),
-  old("crown", "皇冠", "head", "#f2c14e"),
-  old("beanie", "針織帽", "head", "#3a6fd8"),
-  old("halo", "光環", "head", "#f2c14e"),
-  old("flower", "小花", "head", "#ff9fb2"),
-  old("horns", "小角", "head", "#f1e6d2"),
-  old("cap", "鴨舌帽", "head", "#e0567a"),
+  old("antenna", "head", "#e0567a"),
+  old("tophat", "head", "#2b2620"),
+  old("bow", "head", "#e0567a"),
+  old("leaf", "head", "#4a9a4a"),
+  old("headphones", "head", "#333333"),
+  old("crown", "head", "#f2c14e"),
+  old("beanie", "head", "#3a6fd8"),
+  old("halo", "head", "#f2c14e"),
+  old("flower", "head", "#ff9fb2"),
+  old("horns", "head", "#f1e6d2"),
+  old("cap", "head", "#e0567a"),
   // head: street
   {
     id: "capback",
-    label: "棒球帽",
     slot: "head",
     c1: "#1d1a17",
     c2: "#ff4d6d",
@@ -76,7 +65,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "bucket",
-    label: "漁夫帽",
     slot: "head",
     c1: "#6f7560",
     art: [
@@ -90,7 +78,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "pom",
-    label: "毛帽",
     slot: "head",
     c1: "#ff7a00",
     c2: "#e65c00",
@@ -106,7 +93,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "durag",
-    label: "頭巾",
     slot: "head",
     c1: "#9b5cf6",
     at: "top",
@@ -120,7 +106,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "bandana",
-    label: "印花頭巾",
     slot: "head",
     c1: "#e63946",
     c2: "#ffffff",
@@ -134,17 +119,15 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "mohawk",
-    label: "莫西干",
     slot: "head",
     c1: "#5cff3a",
     at: "top",
     art: ["..++..", ".####.", ".####.", "######", ".####."],
   },
   // face
-  old("glasses", "眼鏡", "face", "#2b2620"),
+  old("glasses", "face", "#2b2620"),
   {
     id: "shades",
-    label: "方形墨鏡",
     slot: "face",
     c1: "#1d1a17",
     at: "eye",
@@ -154,7 +137,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "shutter",
-    label: "百葉墨鏡",
     slot: "face",
     c1: "#f4f4f4",
     at: "eye",
@@ -164,7 +146,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "mask",
-    label: "口罩",
     slot: "face",
     c1: "#1d1a17",
     at: "mouth",
@@ -174,7 +155,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "nosering",
-    label: "鼻環",
     slot: "face",
     c1: "#f5c542",
     at: "mouth",
@@ -183,16 +163,14 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "earring",
-    label: "耳環",
     slot: "face",
     c1: "#f5c542",
     custom: true,
   },
   // neck
-  old("scarf", "圍巾", "neck", "#d04a5a"),
+  old("scarf", "neck", "#d04a5a"),
   {
     id: "chain",
-    label: "金鍊",
     slot: "neck",
     c1: "#f5c542",
     at: "neck",
@@ -200,7 +178,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "padlock",
-    label: "鎖頭鍊",
     slot: "neck",
     c1: "#1d1a17",
     c2: "#f5c542",
@@ -216,7 +193,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "hood",
-    label: "連帽領",
     slot: "neck",
     c1: "#6b7280",
     at: "neck",
@@ -230,7 +206,6 @@ export const ITEMS: ItemDef[] = [
   // hand
   {
     id: "skate",
-    label: "滑板",
     slot: "hand",
     c1: "#ff2fb9",
     c2: "#00e5ff",
@@ -240,7 +215,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "spray",
-    label: "噴漆罐",
     slot: "hand",
     c1: "#00e5ff",
     at: "hand",
@@ -249,7 +223,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "boba",
-    label: "珍奶",
     slot: "hand",
     c1: "#d9b38c",
     at: "hand",
@@ -258,7 +231,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "mic",
-    label: "麥克風",
     slot: "hand",
     c1: "#3a3a44",
     at: "hand",
@@ -267,7 +239,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "phone",
-    label: "手機",
     slot: "hand",
     c1: "#2b2b33",
     at: "hand",
@@ -276,7 +247,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "controller",
-    label: "遊戲手把",
     slot: "hand",
     c1: "#7c3aed",
     at: "hand",
@@ -286,7 +256,6 @@ export const ITEMS: ItemDef[] = [
   // back
   {
     id: "backpack",
-    label: "後背包",
     slot: "back",
     c1: "#e63946",
     at: "back",
@@ -294,7 +263,6 @@ export const ITEMS: ItemDef[] = [
   },
   {
     id: "wings",
-    label: "翅膀",
     slot: "back",
     c1: "#ffffff",
     at: "back",

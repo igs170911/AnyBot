@@ -6,7 +6,7 @@ import {
   methodLetter,
   resumeLine,
   runningTool,
-  STATE_LABEL,
+  stateLabel,
   stateStatus,
   stepsLabel,
   waitingForYou,
@@ -37,14 +37,11 @@ const bot = (over: Partial<BotItem>): BotItem => ({
 
 describe("steps", () => {
   it("names every state in the old words", () => {
-    expect(Object.values(STATE_LABEL)).toEqual([
-      "等你允許",
-      "執行中",
-      "完成",
-      "失敗",
-      "被拒絕",
-      "已停止",
-    ]);
+    expect(
+      (
+        ["waiting", "running", "done", "failed", "denied", "stopped"] as const
+      ).map(stateLabel),
+    ).toEqual(["等你允許", "執行中", "完成", "失敗", "被拒絕", "已停止"]);
     expect(stateStatus("waiting")).toBe("wait");
     expect(stateStatus("denied")).toBe("error");
     expect(stateStatus("done")).toBe("ok");

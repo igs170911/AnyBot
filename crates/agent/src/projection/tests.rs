@@ -79,7 +79,7 @@ fn messages_are_projected_from_events() {
             assert_eq!(model.as_deref(), Some("b"));
             assert_eq!(*duration_ms, Some(1500));
             assert_eq!((*input, *output), (Some(10), Some(20)));
-            assert_eq!(notes, &["改用 b 繼續（a：金鑰不能用）".to_owned()]);
+            assert!(notes[0].contains("note_switch_continue") && notes[0].contains("\"to\":\"b\""));
             assert_eq!(*seq, 2);
         }
         other => unreachable!("{other:?}"),

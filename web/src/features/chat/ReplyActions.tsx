@@ -1,5 +1,6 @@
 import { Reply, Smile } from "lucide-react";
 import { useRef } from "react";
+import { t, useT } from "../../i18n";
 import { type MenuItem, MessageMenu } from "./MessageMenu";
 import { ReactionPicker } from "./Reactions";
 import { clock } from "./time";
@@ -21,6 +22,7 @@ export function ReplyActions(props: {
   onQuote?: () => void;
   onReact: (emoji: string) => void;
 }) {
+  useT();
   const smile = useRef<HTMLButtonElement>(null);
   return (
     <div className="hov">
@@ -28,8 +30,8 @@ export function ReplyActions(props: {
         type="button"
         className="ib"
         ref={smile}
-        title="新增表情回應"
-        aria-label="新增表情回應"
+        title={t("chat.react.add")}
+        aria-label={t("chat.react.add")}
         aria-expanded={props.picker}
         onClick={() => {
           props.setMenu(false);
@@ -42,8 +44,8 @@ export function ReplyActions(props: {
         <button
           type="button"
           className="ib"
-          title="回覆"
-          aria-label="回覆"
+          title={t("chat.reply.reply")}
+          aria-label={t("chat.reply.reply")}
           onClick={props.onQuote}
         >
           <Reply size={16} />
@@ -58,7 +60,7 @@ export function ReplyActions(props: {
           props.setMenu(o);
         }}
       />
-      <time className="at" title="確切時間">
+      <time className="at" title={t("chat.reply.exactTime")}>
         {clock(props.at)}
       </time>
       {props.picker ? (

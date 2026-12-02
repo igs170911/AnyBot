@@ -47,7 +47,7 @@ pub async fn serve(
     let notify = state.clone();
     let listener = tls::Mux::new(listener, state.tls().clone())?;
     if let Err(e) = state.tls().refresh(state.db(), state.vault()).await {
-        eprintln!("https 憑證準備失敗，先用 http：{e}");
+        eprintln!("https certificate setup failed, using http: {e}");
     }
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));
@@ -88,7 +88,7 @@ async fn daily_tls_upkeep(state: AppState) {
             () = state.shutting_down() => return,
         }
         if let Err(e) = state.tls().refresh(state.db(), state.vault()).await {
-            eprintln!("https 憑證更新失敗：{e}");
+            eprintln!("https certificate renewal failed: {e}");
         }
     }
 }

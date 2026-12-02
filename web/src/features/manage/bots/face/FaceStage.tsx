@@ -4,9 +4,8 @@ import {
   type FaceData,
   wornCount,
 } from "../../../../avatar/face";
-import { PATTERN_LABEL } from "../../../../avatar/patterns";
-import { t } from "../../../../i18n";
-import { SHAPE_LABEL, STATE_NAME } from "./Panels";
+import { patternLabel, shapeLabel, stateName } from "../../../../avatar/names";
+import { t, useT } from "../../../../i18n";
 
 const STATE_LIST: ExprState[] = [
   "idle",
@@ -20,10 +19,12 @@ const STATE_LIST: ExprState[] = [
 export function summary(face: FaceData): string {
   const kind = face.pattern?.kind;
   return [
-    SHAPE_LABEL[face.shape] ?? face.shape,
-    `${wornCount(face)} 個配件`,
-    kind && kind !== "none" ? `${PATTERN_LABEL[kind]}花紋` : null,
-    face.alpha ? `透明 ${face.alpha}%` : null,
+    shapeLabel(face.shape),
+    t("face.stage.parts", { n: wornCount(face) }),
+    kind && kind !== "none"
+      ? t("face.patternOf", { pattern: patternLabel(kind) })
+      : null,
+    face.alpha ? t("face.stage.alpha", { n: face.alpha }) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -41,6 +42,7 @@ export function FaceStage({
   state: ExprState;
   setState: (s: ExprState) => void;
 }) {
+  useT();
   return (
     <div className="fe-stage">
       <div
@@ -59,7 +61,11 @@ export function FaceStage({
       </div>
       <div className="fe-name">{name}</div>
       <div className="fe-summary">{summary(face)}</div>
-      <div className="fe-states" role="toolbar" aria-label="預覽狀態">
+      <div
+        className="fe-states"
+        role="toolbar"
+        aria-label={t("face.stage.previewState")}
+      >
         {STATE_LIST.map((s) => (
           <button
             key={s}
@@ -68,7 +74,7 @@ export function FaceStage({
             aria-pressed={s === state}
             onClick={() => setState(s)}
           >
-            {STATE_NAME[s]}
+            {stateName(s)}
           </button>
         ))}
       </div>

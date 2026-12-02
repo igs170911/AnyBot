@@ -90,8 +90,8 @@ async fn test_button_says_login_with_the_login_command() {
     let r = test(&mut c, id).await;
     assert_eq!(r["state"], "login");
     assert_eq!(
-        r["message"],
-        "Claude Code 還沒登入，請在主機上執行 claude auth login"
+        anybot_core::flat(r["message"].as_str().unwrap()),
+        "agent_login(login=claude auth login, name=Claude Code)"
     );
 }
 
@@ -145,7 +145,10 @@ async fn providers_list_carries_the_plan_allowance() {
     assert!(c.db.record_plan_usage(id, r).await.unwrap());
     let p = stored(&mut c, id).await;
     // a reading from a chat becomes one row; with no percentage it shows state only
-    assert_eq!(p["plan"]["rows"][0]["label"], "5 小時");
+    assert_eq!(
+        anybot_core::flat(p["plan"]["rows"][0]["label"].as_str().unwrap()),
+        "plan_5h"
+    );
     assert_eq!(p["plan"]["rows"][0]["used_percent"], 32.0);
     assert_eq!(p["plan"]["rows"][0]["severity"], "warning");
 }

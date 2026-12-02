@@ -1,15 +1,11 @@
+import { t } from "../../i18n";
 import type { ChatItem, ResumeTool, ToolState } from "../../lib/chatTypes";
 import type { Status } from "../../ui/StatusPill";
 
 /** The words of a tool line's state (FR-chat-12). */
-export const STATE_LABEL: Record<ToolState, string> = {
-  waiting: "等你允許",
-  running: "執行中",
-  done: "完成",
-  failed: "失敗",
-  denied: "被拒絕",
-  stopped: "已停止",
-};
+export function stateLabel(s: ToolState): string {
+  return t(`chat.steps.${s}`);
+}
 
 /** The pill colour of a state. */
 export function stateStatus(s: ToolState): Status {
@@ -34,7 +30,7 @@ export function argLine(args: unknown, max = 72): string {
   if (args && typeof args === "object" && !Array.isArray(args)) {
     text = Object.entries(args as Record<string, unknown>)
       .map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`)
-      .join("，");
+      .join(t("chat.steps.argSep"));
   } else {
     text = args === null || args === undefined ? "" : JSON.stringify(args);
   }
@@ -44,7 +40,7 @@ export function argLine(args: unknown, max = 72): string {
 
 /** 「顯示步驟（N）」 / 「收起步驟」. */
 export function stepsLabel(n: number, open: boolean): string {
-  return open ? "收起步驟" : `顯示步驟（${n}）`;
+  return open ? t("chat.steps.hide") : t("chat.steps.show", { n });
 }
 
 /** The tool the last turn is running now, for the line above the box (FR-chat-13). */
@@ -65,15 +61,15 @@ export function waitingForYou(items: ChatItem[]): boolean {
 }
 
 /** One line of the 繼續 card for a tool that did not finish. */
-export function resumeLine(t: ResumeTool): string {
-  return t.state === "maybe"
-    ? `這一步可能已經執行過：${t.name}`
-    : `這一步還沒執行：${t.name}`;
+export function resumeLine(tool: ResumeTool): string {
+  return tool.state === "maybe"
+    ? t("chat.steps.maybeDone", { name: tool.name })
+    : t("chat.steps.notRun", { name: tool.name });
 }
 
 /** 「已經做了 8,000 步，要繼續嗎？」 */
 export function limitTitle(steps: number): string {
-  return `已經做了 ${steps.toLocaleString("en-US")} 步，要繼續嗎？`;
+  return t("chat.loop.limitTitle", { n: steps.toLocaleString("en-US") });
 }
 
 /** A, B, C for the methods of the stuck card. */

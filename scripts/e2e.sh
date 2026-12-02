@@ -22,7 +22,7 @@ trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null' EXIT
 
 url=
 for _ in $(seq 1 100); do
-  url=$(sed -n 's/.*網址 \(http:\/\/[^ ]*\).*/\1/p' "$log" | head -1)
+  url=$(sed -n 's/.*url \(http:\/\/[^ ]*\).*/\1/p' "$log" | head -1)
   [ -n "$url" ] && break
   kill -0 "$pid" 2>/dev/null || { cat "$log"; exit 1; }
   sleep 0.1

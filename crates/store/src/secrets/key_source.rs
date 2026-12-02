@@ -32,7 +32,7 @@ fn to_hex(key: &Key) -> String {
 
 fn from_hex(text: &str) -> Result<Key> {
     let text = text.trim();
-    let bad = || Error::MasterKey("存放的主金鑰格式不對".to_owned());
+    let bad = || Error::master_key("master_key_format", &[]);
     if text.len() != KEY_LEN * 2 || !text.is_ascii() {
         return Err(bad());
     }
@@ -63,10 +63,13 @@ impl KeySource for FileSource {
         match std::fs::read_to_string(&self.path) {
             Ok(text) => from_hex(&text).map(Some),
             Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(Error::MasterKey(format!(
-                "讀不了 {}：{e}",
-                self.path.display()
-            ))),
+            Err(e) => Err(Error::master_key(
+                "master_key_unreadable",
+                &[
+                    ("path", &self.path.display().to_string()),
+                    ("why", &e.to_string()),
+                ],
+            )),
         }
     }
 
@@ -129,19 +132,23 @@ impl KeySource for KeyringSource {
         match self.read_raw() {
             Ok(Some(text)) => from_hex(&text).map(Some),
             Ok(None) => Ok(None),
-            Err(e) => Err(Error::MasterKey(format!("鑰匙圈不能用：{e}"))),
+            Err(e) => Err(Error::master_key(
+                "keyring_unusable",
+                &[("why", &e.to_string())],
+            )),
         }
     }
 
     fn create(&self, key: &Key) -> Result<()> {
-        let fail = |e: keyring::Error| Error::MasterKey(format!("鑰匙圈不能用：{e}"));
+        let fail =
+            |e: keyring::Error| Error::master_key("keyring_unusable", &[("why", &e.to_string())]);
         self.entry()
             .and_then(|e| e.set_password(&to_hex(key)))
             .map_err(fail)?;
         // Prove it was really stored before anything gets encrypted with it.
         match self.read_raw().map_err(fail)? {
             Some(text) if from_hex(&text)? == *key => Ok(()),
-            _ => Err(Error::MasterKey("鑰匙圈沒有記住主金鑰".to_owned())),
+            _ => Err(Error::master_key("keyring_forgot", &[])),
         }
     }
 

@@ -1,3 +1,4 @@
+import { t, useT } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
 
 /**
@@ -6,8 +7,9 @@ import { copyText } from "../../lib/clipboard";
  * Nothing in here opens the message menu.
  */
 export function SelectPanel(props: { text: string; done: () => void }) {
+  useT();
   return (
-    <section className="select-panel" aria-label="選取文字">
+    <section className="select-panel" aria-label={t("chat.select.label")}>
       <div className="seltext" data-selectable>
         {props.text}
       </div>
@@ -19,10 +21,10 @@ export function SelectPanel(props: { text: string; done: () => void }) {
             if (picked) void copyText(picked);
           }}
         >
-          複製所選
+          {t("chat.select.copy")}
         </button>
         <button type="button" className="strong" onClick={props.done}>
-          完成
+          {t("chat.select.done")}
         </button>
       </div>
     </section>

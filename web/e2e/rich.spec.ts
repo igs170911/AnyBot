@@ -94,7 +94,7 @@ test("rich_reply_renders_and_external_image_waits_for_click", async ({
 
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(reply.locator(".md-mermaid-svg svg")).toBeVisible();
+    await expect(reply.locator(".md-mermaid-svg svg").first()).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/rich-dark.png`, fullPage: true });
 
     await reply.getByText("外部圖片 · pics.example.test").click();

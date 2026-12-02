@@ -117,7 +117,10 @@ async fn missing_command_is_reported_as_missing() {
         panic!("{events:?}");
     };
     assert_eq!(*kind, ErrorKind::Unreachable);
-    assert_eq!(message, "主機上找不到 no-such-agent-program 指令");
+    assert_eq!(
+        anybot_core::flat(message),
+        "agent_missing(program=no-such-agent-program)"
+    );
 }
 
 #[tokio::test]
@@ -223,7 +226,7 @@ async fn acting_without_asking_stops_the_turn_with_a_notice() {
     assert_eq!(
         events[n - 2],
         Event::Notice {
-            text: "測試 Agent 沒先問就動手，已經停下來".into()
+            text: anybot_core::coded("agent_acted_unasked", &[("name", "測試 Agent")])
         }
     );
     assert_eq!(

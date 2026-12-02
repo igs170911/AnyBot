@@ -147,12 +147,7 @@ async fn when_even_a_summary_does_not_fit_the_turn_ends_with_the_reason() {
     let end = l.ended().await;
     assert_eq!(end["reason"], "failed");
     assert_eq!(end["error_kind"], "context_too_long");
-    assert!(
-        end["message"]
-            .as_str()
-            .unwrap()
-            .contains("對話太長，這個模型讀不完")
-    );
+    assert!(end["message"].as_str().unwrap().contains("too_long_final"));
 }
 
 /// Too long until the conversation holds a summary.
@@ -186,7 +181,9 @@ async fn too_long_from_the_provider_collapses_then_summarises_then_asks_again() 
         .map(|b| b["text"].as_str().unwrap().to_owned())
         .collect();
     assert_eq!(notes.len(), 2, "{notes:?}");
-    assert!(notes[0].contains("收起舊的工具結果") && notes[1].contains("整理成摘要"));
+    assert!(
+        notes[0].contains("note_too_long_collapse") && notes[1].contains("note_too_long_summary")
+    );
     let too_long =
         l.gw.steps()
             .iter()
@@ -214,7 +211,7 @@ async fn when_nothing_helps_the_turn_stops_with_a_reason() {
         (end["reason"].as_str(), end["error_kind"].as_str()),
         (Some("failed"), Some("context_too_long"))
     );
-    assert!(end["message"].as_str().unwrap().contains("開新對話"));
+    assert!(end["message"].as_str().unwrap().contains("too_long_final"));
 }
 
 #[tokio::test]
@@ -248,5 +245,5 @@ async fn manual_summary_and_the_length_bar() {
     assert!(has_summary(&l.gw.steps().pop().unwrap()));
     let fresh = l.db.create_thread(l.bot).await.unwrap().unwrap().id;
     let err = l.agent.summarize_now(fresh).await.unwrap_err();
-    assert!(err.to_string().contains("還沒有可以整理"));
+    assert!(err.to_string().contains("nothing_to_summarize"));
 }

@@ -1,7 +1,9 @@
 import { Check, Copy, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { t, useT } from "../../../i18n";
 import { ApiError } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
+import { codedText } from "../../../lib/codedText";
 import { secretsApi } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
 import { saving } from "../../../ui/toastStore";
@@ -17,6 +19,7 @@ export function RecoveryCard({
   locked: string | null;
   onChanged: () => void;
 }) {
+  useT();
   const [words, setWords] = useState<string[] | null>(null);
   const [asking, setAsking] = useState(false);
   const [password, setPassword] = useState("");
@@ -32,7 +35,9 @@ export function RecoveryCard({
       setAsking(false);
       setPassword("");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "讀不到還原金鑰");
+      setError(
+        e instanceof ApiError ? e.message : t("security.recovery.loadFailed"),
+      );
     }
   }
 
@@ -63,25 +68,24 @@ export function RecoveryCard({
     <section className="card recovery">
       <div className="secrets-head">
         <h3>
-          <ShieldCheck size={16} /> 還原金鑰
+          <ShieldCheck size={16} /> {t("security.recovery.title")}
         </h3>
       </div>
       {locked && (
         <p className="error" role="alert">
-          秘密打不開：{locked}。用還原金鑰解鎖。
+          {t("security.recovery.locked", { reason: codedText(locked) })}
         </p>
       )}
-      <p className="sub">
-        主金鑰放在這台電腦的鑰匙圈。搬到別台電腦、或鑰匙圈壞掉時，用這 24
-        個英文字解開秘密。請抄下來或存進密碼管理器。
-      </p>
+      <p className="sub">{t("security.recovery.blurb")}</p>
       {!acknowledged && !words && (
         <Button variant="primary" onClick={() => show()}>
-          顯示還原金鑰
+          {t("security.recovery.show")}
         </Button>
       )}
       {acknowledged && !words && !asking && (
-        <Button onClick={() => setAsking(true)}>輸入密碼再看一次</Button>
+        <Button onClick={() => setAsking(true)}>
+          {t("security.recovery.again")}
+        </Button>
       )}
       {asking && (
         <form
@@ -93,16 +97,18 @@ export function RecoveryCard({
         >
           <input
             type="password"
-            aria-label="登入密碼"
-            placeholder="登入密碼"
+            aria-label={t("security.recovery.password")}
+            placeholder={t("security.recovery.password")}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <Button variant="primary" type="submit" disabled={!password}>
-            顯示
+            {t("security.recovery.showBtn")}
           </Button>
-          <Button onClick={() => setAsking(false)}>取消</Button>
+          <Button onClick={() => setAsking(false)}>
+            {t("security.recovery.cancel")}
+          </Button>
         </form>
       )}
       {words && (
@@ -111,13 +117,17 @@ export function RecoveryCard({
           <div className="actions">
             <Button onClick={copy}>
               {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? "已複製" : "複製"}
+              {copied
+                ? t("security.recovery.copied")
+                : t("security.recovery.copy")}
             </Button>
             {acknowledged ? (
-              <Button onClick={() => setWords(null)}>收起來</Button>
+              <Button onClick={() => setWords(null)}>
+                {t("security.recovery.hideWords")}
+              </Button>
             ) : (
               <Button variant="primary" onClick={saved}>
-                我已經存好了
+                {t("security.recovery.saved")}
               </Button>
             )}
           </div>
@@ -133,17 +143,17 @@ export function RecoveryCard({
         open={restoring}
         onToggle={(e) => setRestoring(e.currentTarget.open)}
       >
-        <summary>換電腦或鑰匙圈壞了？用還原金鑰解鎖</summary>
+        <summary>{t("security.recovery.restoreSummary")}</summary>
         <textarea
-          aria-label="24 個還原字"
+          aria-label={t("security.recovery.wordsLabel")}
           rows={3}
-          placeholder="把 24 個字貼在這裡，用空白隔開"
+          placeholder={t("security.recovery.wordsPlaceholder")}
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
         <div className="actions">
           <Button variant="primary" disabled={!typed.trim()} onClick={restore}>
-            解鎖
+            {t("security.recovery.unlock")}
           </Button>
         </div>
       </details>

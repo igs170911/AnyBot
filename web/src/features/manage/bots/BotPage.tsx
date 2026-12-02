@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t, useT } from "../../../i18n";
 import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
 import { go } from "../../../lib/router";
 import { AbilityCards } from "../../../ui/AbilityCards";
@@ -19,13 +20,14 @@ function Instructions({
   value: string;
   save: (text: string) => void;
 }) {
+  useT();
   const [text, setText] = useState(value);
   return (
     <section className="card">
-      <h3>指示</h3>
+      <h3>{t("bots.instructions")}</h3>
       <textarea
         className="serif instructions"
-        aria-label="指示"
+        aria-label={t("bots.instructions")}
         value={text}
         rows={4}
         onChange={(e) => setText(e.target.value)}
@@ -81,14 +83,15 @@ function DeleteDialog({
   cancel: () => void;
   confirm: () => void;
 }) {
+  useT();
   return (
     <div className="overlay">
-      <div className="dialog" role="dialog" aria-label="刪除">
-        <h2>刪除 {name}？</h2>
+      <div className="dialog" role="dialog" aria-label={t("bots.delete")}>
+        <h2>{t("bots.deleteAsk", { name })}</h2>
         <div className="actions">
-          <Button onClick={cancel}>取消</Button>
+          <Button onClick={cancel}>{t("bots.cancel")}</Button>
           <Button variant="primary" onClick={confirm}>
-            刪除
+            {t("bots.delete")}
           </Button>
         </div>
       </div>
@@ -98,6 +101,7 @@ function DeleteDialog({
 
 /** One Bot, or the shared default when `who` is `default`. */
 export function BotPage({ who }: { who: string }) {
+  useT();
   const isDefault = who === "default";
   const [bot, setBot] = useState<BotDetail | null>(null);
   const [error, setError] = useState("");
@@ -109,7 +113,7 @@ export function BotPage({ who }: { who: string }) {
     api
       .bot(Number(who))
       .then(setBot)
-      .catch(() => setError("找不到這個 Bot"));
+      .catch(() => setError(t("bots.notFound")));
   }, [who, isDefault]);
 
   async function save(patch: BotPatch) {
@@ -120,7 +124,7 @@ export function BotPage({ who }: { who: string }) {
 
   async function remove() {
     if (!bot) return;
-    await api.deleteBot(bot.id).catch(() => setError("刪不掉"));
+    await api.deleteBot(bot.id).catch(() => setError(t("bots.deleteFailed")));
     go("#/manage/bot");
   }
 

@@ -1,6 +1,7 @@
 import { GripVertical } from "lucide-react";
 import { useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
+import { t, useT } from "../../../i18n";
 import { api, type Bot } from "../../../lib/api";
 import { saving } from "../../../ui/toastStore";
 import { moveMember, toggleMember } from "./members";
@@ -15,6 +16,7 @@ export function GroupMembers({
   bots: Bot[];
   initial: number[];
 }) {
+  useT();
   const [members, setMembers] = useState(initial);
   const [dragging, setDragging] = useState<number | null>(null);
   const live = bots.filter((b) => b.kind === "bot");
@@ -33,8 +35,8 @@ export function GroupMembers({
 
   return (
     <section className="card">
-      <h3>群組成員</h3>
-      <p className="sub">勾選的 Bot 會依下面的順序輪流回答；拖曳可以調順序。</p>
+      <h3>{t("bots.groupMembers")}</h3>
+      <p className="sub">{t("bots.groupHint")}</p>
       <ul className="member-list">
         {rows.map((b) => {
           const on = members.includes(b.id);

@@ -1,25 +1,28 @@
 // No Chinese shown on screen may be written in code: it lives in
 // web/src/i18n/ (and, for the server's own messages, its translation table).
-// This counts, per file, lines that still carry Chinese:
+// Any line that still carries Chinese fails the check, in:
 //   web/src/**/*.ts(x)   outside i18n/ and tests, comments ignored
-//   crates/*/src/**/*.rs Chinese inside string literals, before #[cfg(test)],
-//                        comments ignored, test files skipped
-// Files that still have some are listed with their counts in
-// scripts/i18n-allow.json: a count may only go down, a new file must have 0.
-// Prompts sent to the model are not shown on screen and are skipped (MODEL).
+//   crates/*/src/**/*.rs Chinese inside string literals, before an inline
+//                        #[cfg(test)] mod, comments ignored, test files skipped
+// Prompts and tool words sent to the model (MODEL) and the server's own
+// translation tables (CATALOG) are the other places Chinese may live.
 //   node scripts/check-i18n.mjs          check
-//   node scripts/check-i18n.mjs --print  print the counts (refresh the list after moving strings)
+//   node scripts/check-i18n.mjs --print  print the count per file
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
-const allowFile = path.join(root, "scripts/i18n-allow.json");
 const CJK = /[㐀-鿿豈-﫿]/;
 const MODEL = [
   "crates/agent/src/prompt.rs",
   "crates/agent/src/prompt/",
   "crates/agent/src/files/words.rs",
   "crates/agent/src/sandbox/words.rs",
+  "crates/agent/src/words.rs",
+  "crates/provider/src/words.rs",
+  "crates/store/src/secrets/words.rs",
+  // the scripted test agent speaks Chinese so the tests can check what reaches the chat
+  "crates/provider/src/bin/fake_acp_agent.rs",
 ];
 // The server's own translation tables are the place for Chinese, like web/src/i18n/.
 const CATALOG = ["crates/core/src/catalog/"];
@@ -47,7 +50,8 @@ function webCount(text) {
 }
 
 function rustCount(text) {
-  const cut = text.indexOf("#[cfg(test)]");
+  // Only an inline `#[cfg(test)] mod x { … }` ends the live code; a `mod x;` line does not.
+  const cut = text.search(/#\[cfg\(test\)\]\s*mod\s+\w+\s*\{/);
   const live = stripComments(cut < 0 ? text : text.slice(0, cut));
   return live.split("\n").filter((l) => /"[^"\n]*[㐀-鿿]/.test(l))
     .length;
@@ -70,7 +74,7 @@ for (const c of readdirSync(path.join(root, "crates"))) {
   }
   for (const f of walk(src, /\.rs$/)) {
     const r = rel(f);
-    if (/(^|\/)tests?\.rs$/.test(r) || [...MODEL, ...CATALOG].some((m) => r.startsWith(m)))
+    if (/(^|\/)tests?\.rs$|_tests?\.rs$|(^|\/)test_support(\/|\.rs$)/.test(r) || [...MODEL, ...CATALOG].some((m) => r.startsWith(m)))
       continue;
     const n = rustCount(readFileSync(f, "utf8"));
     if (n) found[r] = n;
@@ -83,14 +87,9 @@ if (process.argv.includes("--print")) {
   process.exit(0);
 }
 
-const allow = JSON.parse(readFileSync(allowFile, "utf8"));
-let bad = false;
 for (const [r, n] of Object.entries(found)) {
-  if (n > (allow[r] ?? 0)) {
-    bad = true;
-    console.error(
-      `${r}: ${n} line(s) with Chinese (allowed ${allow[r] ?? 0}); put the text in web/src/i18n/ and use t()`,
-    );
-  }
+  console.error(
+    `${r}: ${n} line(s) with Chinese; put the text in web/src/i18n/ (screen) or the server catalog, or in a MODEL words file (prompts)`,
+  );
 }
-if (bad) process.exit(1);
+if (Object.keys(found).length > 0) process.exit(1);

@@ -50,7 +50,13 @@ pub(super) fn map(e: anybot_agent::Error) -> ApiError {
     match e {
         anybot_agent::Error::NotFound => not_found(),
         anybot_agent::Error::Busy => ApiError::clash("thread_busy"),
-        anybot_agent::Error::Invalid(m) => ApiError::bad_request(m),
+        anybot_agent::Error::Invalid { code, params } => {
+            let refs: Vec<(&str, &str)> = params
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .collect();
+            ApiError::bad(code).with(&refs)
+        }
         anybot_agent::Error::Store(e) => e.into(),
     }
 }

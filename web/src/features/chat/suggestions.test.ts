@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { BotTemplate } from "../../lib/api";
-import {
-  DEFAULT_SUGGESTIONS,
-  introLine,
-  pickSuggestions,
-  templateOf,
-} from "./suggestions";
+import { introLine, pickSuggestions, templateOf } from "./suggestions";
 
+const DEFAULT_SUGGESTIONS = pickSuggestions(null);
 const face = { shape: "cat", accessory: null, color: "#fff" };
 const templates: BotTemplate[] = [
   { id: "blank", label: "空白", description: "自己寫指示", face },

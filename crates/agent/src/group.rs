@@ -17,7 +17,7 @@ use crate::turn::{self, Outcome};
 const MAX_HANDOFFS: usize = 8;
 
 /// The line left in the chat when the hand-off limit stops a round.
-const LIMIT_NOTICE: &str = "交棒太多次，先停在這裡";
+const LIMIT_NOTICE: &str = "note_handoff_limit";
 
 /// One member about to answer.
 pub(crate) struct Voice {
@@ -36,14 +36,10 @@ impl Voice {
     /// The member's own instructions plus what the group chat adds.
     pub fn instructions(&self) -> String {
         let all: Vec<&str> = self.names.iter().map(|(_, n)| n.as_str()).collect();
-        let note = format!(
-            "你在群組聊天「{}」裡，成員有：{}。你是 {}。\n\
-             對話裡標【使用者】的是真人使用者說的話，標【成員名字】的是其他成員的回答。\
-             你要回答的是使用者；不要把其他成員當成提問的人，也不要替別人說話。\n\
-             一般回答不要寫 @。只有真的要請另一位成員接手時，才在回答最後另起一行，用「@名字」開頭寫交給他做什麼。",
-            self.group_name,
-            all.join("、"),
-            self.member.name
+        let note = crate::words::group_note(
+            &self.group_name,
+            &all.join(crate::words::MEMBER_SEPARATOR),
+            &self.member.name,
         );
         let own = self.member.instructions.trim();
         if own.is_empty() {
@@ -224,7 +220,7 @@ fn hand_off(
 }
 
 async fn notice(agent: &Agent, thread: &Thread) -> Result<()> {
-    let body = json!({ "text": LIMIT_NOTICE }).to_string();
+    let body = json!({ "text": anybot_core::coded(LIMIT_NOTICE, &[]) }).to_string();
     let mut e = NewEvent::new("chat.notice", "bot", body);
     e.bot_id = Some(thread.bot_id);
     e.thread_id = Some(thread.id);

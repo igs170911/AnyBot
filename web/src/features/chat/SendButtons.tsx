@@ -1,5 +1,6 @@
 import { ArrowUp, ChevronDown, Square, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { t, useT } from "../../i18n";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** How long a finger must stay on the send button to interject (ms). */
@@ -18,6 +19,7 @@ export function SendButtons(props: {
   onSend: (mode: Mode) => void;
   onStop: () => void;
 }) {
+  useT();
   const { running, has, onSend, onStop } = props;
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
@@ -58,7 +60,7 @@ export function SendButtons(props: {
           <button
             type="button"
             className="round"
-            aria-label="送出"
+            aria-label={t("chat.composer.send")}
             onPointerDown={press}
             onPointerUp={release}
             onPointerLeave={release}
@@ -71,7 +73,7 @@ export function SendButtons(props: {
           <button
             type="button"
             className="send-more"
-            aria-label="更多送法"
+            aria-label={t("chat.composer.moreWays")}
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
@@ -88,7 +90,7 @@ export function SendButtons(props: {
                 }}
               >
                 <Zap size={14} />
-                立刻插話
+                {t("chat.composer.interject")}
               </button>
             </span>
           ) : null}
@@ -98,7 +100,7 @@ export function SendButtons(props: {
         <button
           type="button"
           className="round dark"
-          aria-label="停止"
+          aria-label={t("chat.composer.stop")}
           onClick={onStop}
         >
           <Square size={14} fill="currentColor" />
@@ -107,7 +109,7 @@ export function SendButtons(props: {
         <button
           type="button"
           className={`round${has ? " dark" : ""}`}
-          aria-label="送出"
+          aria-label={t("chat.composer.send")}
           disabled={!has}
           onClick={() => onSend("queue")}
         >

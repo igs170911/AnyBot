@@ -4,7 +4,9 @@
 //! the errors it translates from `code`.
 
 mod en;
+mod en_more;
 mod zh_tw;
+mod zh_tw_more;
 
 /// A language the server can write in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -27,24 +29,39 @@ fn find(table: &'static [(&'static str, &'static str)], key: &str) -> Option<&'s
     table.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
+/// The text in `lang`'s tables (both parts), if the key is there.
+fn find_in(lang: Lang, key: &str) -> Option<&'static str> {
+    let (main, more) = match lang {
+        Lang::ZhTw => (zh_tw::TABLE, zh_tw_more::TABLE),
+        Lang::En => (en::TABLE, en_more::TABLE),
+    };
+    find(main, key).or_else(|| find(more, key))
+}
+
 /// The text for `key`; falls back to Chinese, then to the key itself.
 pub fn text(lang: Lang, key: &str) -> &str {
-    let table = match lang {
-        Lang::ZhTw => zh_tw::TABLE,
-        Lang::En => en::TABLE,
-    };
-    find(table, key)
-        .or_else(|| find(zh_tw::TABLE, key))
+    find_in(lang, key)
+        .or_else(|| find_in(Lang::ZhTw, key))
         .unwrap_or(key)
 }
 
 /// The text for `key` in exactly this language, with the Chinese fallback; `None` if unknown.
 pub(crate) fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
-    let table = match lang {
-        Lang::ZhTw => zh_tw::TABLE,
-        Lang::En => en::TABLE,
+    find_in(lang, key).or_else(|| find_in(Lang::ZhTw, key))
+}
+
+/// A coded string (`coded`) written out in `lang`; parameters that are coded
+/// themselves are written out first. Ordinary text stays as it is.
+pub fn render_coded(lang: Lang, text: &str) -> String {
+    let Some((code, params)) = crate::decode(text) else {
+        return text.to_owned();
     };
-    find(table, key).or_else(|| find(zh_tw::TABLE, key))
+    let flat: Vec<(String, String)> = params
+        .into_iter()
+        .map(|(k, v)| (k, render_coded(lang, &v)))
+        .collect();
+    let refs: Vec<(&str, &str)> = flat.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    render(lang, &format!("err.{code}"), &refs)
 }
 
 /// `text` with every `{name}` replaced from `params`.
@@ -65,6 +82,21 @@ mod tests {
         let zh: Vec<_> = zh_tw::TABLE.iter().map(|(k, _)| *k).collect();
         let en: Vec<_> = en::TABLE.iter().map(|(k, _)| *k).collect();
         assert_eq!(zh, en);
+        let zh: Vec<_> = zh_tw_more::TABLE.iter().map(|(k, _)| *k).collect();
+        let en: Vec<_> = en_more::TABLE.iter().map(|(k, _)| *k).collect();
+        assert_eq!(zh, en);
+    }
+
+    #[test]
+    fn a_coded_string_is_written_out_with_its_nested_parts() {
+        let inner = crate::coded("kind_quota_exceeded", &[]);
+        let text = crate::coded("provider_said", &[("what", &inner), ("said", "no credit")]);
+        assert_eq!(
+            render_coded(Lang::En, &text),
+            "The quota is used up: no credit"
+        );
+        assert_eq!(render_coded(Lang::ZhTw, &text), "額度用完了：no credit");
+        assert_eq!(render_coded(Lang::En, "plain"), "plain");
     }
 
     #[test]

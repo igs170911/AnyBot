@@ -31,16 +31,17 @@ where
 {
     let command = cli::parse_args(args).map_err(|e| format!("{e}\n{}", cli::USAGE))?;
     match command {
-        Command::Join | Command::ResetPassword => Err("還沒做".to_string()),
+        Command::Join | Command::ResetPassword => Err("not implemented yet".to_string()),
         Command::Run { data } => {
             let dir: PathBuf = match data {
                 Some(d) => d,
                 None => data_dir::default_data_dir()?,
             };
-            let dir = std::path::absolute(&dir).map_err(|e| format!("無法使用資料夾：{e}"))?;
+            let dir =
+                std::path::absolute(&dir).map_err(|e| format!("cannot use the folder: {e}"))?;
             let opened = data_dir::open(&dir)?;
             let db = anybot_store::Db::open(opened.path())
-                .map_err(|e| format!("無法開啟資料庫：{e}"))?;
+                .map_err(|e| format!("cannot open the database: {e}"))?;
             serve_forever(&db, opened.path())
         }
     }
@@ -55,7 +56,7 @@ fn setting(
     runtime
         .block_on(db.get_setting(key, anybot_store::ViewCtx::default()))
         .map(|(v, _)| v)
-        .map_err(|e| format!("無法讀取設定 {key}：{e}"))
+        .map_err(|e| format!("cannot read setting {key}: {e}"))
 }
 
 /// Start the HTTP server and block until a stop signal arrives.
@@ -63,7 +64,7 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
-        .map_err(|e| format!("無法啟動執行環境：{e}"))?;
+        .map_err(|e| format!("cannot start the runtime: {e}"))?;
     let bind = setting(&runtime, db, "server.bind")?;
     let port = setting(&runtime, db, "server.port")?;
     let bind = bind.as_str().unwrap_or("0.0.0.0").to_owned();
@@ -74,12 +75,12 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
     runtime.block_on(async {
         let (listener, got) = anybot_server::bind(&bind, port)
             .await
-            .map_err(|e| format!("無法監聽 {bind}:{port}：{e}"))?;
+            .map_err(|e| format!("cannot listen on {bind}:{port}: {e}"))?;
         if got != port {
-            eprintln!("連接埠 {port} 被占用，改用 {got}");
+            eprintln!("port {port} is taken, using {got}");
         }
         println!(
-            "{} 資料夾：{}，網址 http://{bind}:{got}",
+            "{} data dir: {}, url http://{bind}:{got}",
             anybot_core::PRODUCT_NAME,
             dir.display()
         );
@@ -89,7 +90,7 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
             stop_signal(),
         )
         .await
-        .map_err(|e| format!("伺服器停止：{e}"))
+        .map_err(|e| format!("server stopped: {e}"))
     })
 }
 
@@ -109,7 +110,7 @@ async fn stop_signal() {
             let _ = tokio::signal::ctrl_c().await;
         }
     }
-    println!("收到停止訊號，關閉中");
+    println!("stop signal received, shutting down");
 }
 
 #[cfg(test)]

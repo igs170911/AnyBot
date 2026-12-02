@@ -374,7 +374,7 @@ impl Agent {
         let body = json!({
             "reason": if had_steps { "interrupted" } else { "failed" },
             "error_kind": "interrupted",
-            "message": "伺服器重新啟動，這次回覆中斷了",
+            "message": anybot_core::coded("restart_interrupted", &[]),
             "resume": resume,
             "usage": {},
         });

@@ -1,9 +1,8 @@
 /** Colour palettes and the small bits of colour maths the editor needs. */
 
-export const PALETTES: { id: string; label: string; colors: string[] }[] = [
+export const PALETTES: { id: string; colors: string[] }[] = [
   {
     id: "street",
-    label: "街頭",
     colors: [
       "#1d1a17",
       "#f1efe9",
@@ -17,7 +16,6 @@ export const PALETTES: { id: string; label: string; colors: string[] }[] = [
   },
   {
     id: "neon",
-    label: "霓虹",
     colors: [
       "#ff2fb9",
       "#00e5ff",
@@ -31,7 +29,6 @@ export const PALETTES: { id: string; label: string; colors: string[] }[] = [
   },
   {
     id: "pastel",
-    label: "粉彩",
     colors: [
       "#ffc8dd",
       "#bde0fe",
@@ -45,7 +42,6 @@ export const PALETTES: { id: string; label: string; colors: string[] }[] = [
   },
   {
     id: "earth",
-    label: "大地",
     colors: [
       "#8b5e3c",
       "#c8a27a",
@@ -59,7 +55,6 @@ export const PALETTES: { id: string; label: string; colors: string[] }[] = [
   },
   {
     id: "mono",
-    label: "黑白",
     colors: [
       "#111111",
       "#2f2f2f",

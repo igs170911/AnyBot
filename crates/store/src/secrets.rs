@@ -10,6 +10,7 @@ mod placeholder;
 mod records;
 mod recovery;
 mod redact;
+mod words;
 
 #[cfg(test)]
 mod records_tests;
@@ -49,7 +50,7 @@ fn seal(key: &Key, id: i64, plaintext: &str) -> Result<(Vec<u8>, Vec<u8>)> {
     };
     let ct = cipher
         .encrypt(&nonce, payload)
-        .map_err(|_| Error::MasterKey("加密失敗".to_owned()))?;
+        .map_err(|_| Error::master_key("master_key_encrypt", &[]))?;
     Ok((nonce.to_vec(), ct))
 }
 
@@ -116,11 +117,12 @@ impl Vault {
             None => {
                 let stored = db.read(count).await?;
                 if !create || stored > 0 {
-                    return Err(Error::MasterKey(if stored > 0 {
-                        "找不到主金鑰，已存的秘密打不開；不會自動換新的".to_owned()
+                    let code = if stored > 0 {
+                        "master_key_lost"
                     } else {
-                        "還沒有主金鑰".to_owned()
-                    }));
+                        "master_key_none"
+                    };
+                    return Err(Error::master_key(code, &[]));
                 }
                 let fresh = Aes256Gcm::generate_key(OsRng);
                 let mut k = [0u8; key_source::KEY_LEN];

@@ -10,6 +10,7 @@ mod prompt;
 mod turn;
 mod wire;
 
+use anybot_core::coded;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -66,7 +67,7 @@ impl AgentSpec {
         match f {
             Failure::Missing => ProviderError {
                 kind: ErrorKind::Unreachable,
-                message: format!("主機上找不到 {} 指令", self.program()),
+                message: coded("agent_missing", &[("program", &self.program())]),
             },
             Failure::Login => turn::login_error(self),
             Failure::Failed(message) => ProviderError {
@@ -190,7 +191,7 @@ impl Acp {
                 ..
             }) => Err(Failure::Login),
             Some(Event::Error { message, .. }) => Err(Failure::Failed(message)),
-            _ => Err(Failure::Failed("Agent 沒有回答".into())),
+            _ => Err(Failure::Failed(coded("agent_no_answer", &[]))),
         }
     }
 
@@ -312,7 +313,7 @@ impl Acp {
         if ok {
             live.model = Some(model.to_owned());
         } else {
-            let text = format!("這個 Agent 換不了模型 {model}，用的是預設");
+            let text = coded("agent_model_unchanged", &[("model", model)]);
             let _ = tx.send(Event::Note { text }).await;
         }
     }

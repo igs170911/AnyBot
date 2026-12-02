@@ -229,7 +229,7 @@ fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<i64>>
 /// Fields not in the body keep their stored value.
 fn merged(old: &Bot, b: UpdateBody) -> Result<NewBot, ApiError> {
     let face = match b.face {
-        Some(v) => Face::from_json(&v).map_err(|e| ApiError::bad_request(e.to_string()))?,
+        Some(v) => Face::from_json(&v).map_err(|e| ApiError::face(&e))?,
         None => old.face.clone(),
     };
     let description = b.description.unwrap_or_else(|| old.description.clone());

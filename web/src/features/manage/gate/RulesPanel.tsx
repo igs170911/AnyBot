@@ -48,7 +48,7 @@ function Row(props: { rule: GateRule; edit: () => void; changed: () => void }) {
           machineText(rule.machine),
           rule.note ? noteText(rule.note) : "",
           rule.hits > 0
-            ? `${t("gate.rules.hits", { n: rule.hits })}，${t(
+            ? `${t("gate.rules.hits", { n: rule.hits })}${t("common.comma")}${t(
                 "gate.rules.lastHit",
                 {
                   time: new Date(rule.last_hit_ms ?? 0).toLocaleString(),
@@ -61,14 +61,14 @@ function Row(props: { rule: GateRule; edit: () => void; changed: () => void }) {
       </span>
       <span className="gate-rule-tools">
         <Toggle
-          label={`${rule.enabled ? t("gate.rules.on") : t("gate.rules.off")}：${whatText(rule.category, rule.action)} ${targetShown(rule.target)}`}
+          label={`${rule.enabled ? t("gate.rules.on") : t("gate.rules.off")}${t("common.colon")}${whatText(rule.category, rule.action)} ${targetShown(rule.target)}`}
           on={rule.enabled}
           onChange={() => void flip()}
         />
         <button
           type="button"
           className="icon-btn"
-          aria-label={`${t("gate.rules.edit")}：${targetShown(rule.target)}`}
+          aria-label={`${t("gate.rules.edit")}${t("common.colon")}${targetShown(rule.target)}`}
           onClick={edit}
         >
           <Pencil size={16} />
@@ -76,7 +76,7 @@ function Row(props: { rule: GateRule; edit: () => void; changed: () => void }) {
         <button
           type="button"
           className="icon-btn"
-          aria-label={`${t("gate.rules.remove")}：${targetShown(rule.target)}`}
+          aria-label={`${t("gate.rules.remove")}${t("common.colon")}${targetShown(rule.target)}`}
           onClick={() => void remove()}
         >
           <Trash2 size={16} />
