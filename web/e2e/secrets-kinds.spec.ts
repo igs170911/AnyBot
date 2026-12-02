@@ -141,7 +141,7 @@ test("csv_import_lists_each_line_then_adds", async ({ page, context }) => {
   const dlg = page.getByRole("dialog", { name: "匯入 CSV" });
   const csv = [
     "name,url,username,password,note",
-    "github,https://github.com,dan,gh-pass-1,",
+    "導入帳號,https://import.example,dan,gh-pass-1,",
     "沒有密碼,https://example.org,dan,,",
     "threads,https://threads.net,me@example.com,again,",
   ].join("\n");
@@ -158,7 +158,7 @@ test("csv_import_lists_each_line_then_adds", async ({ page, context }) => {
   await dlg.getByRole("button", { name: "匯入 1 筆" }).click();
   await expect(dlg).toHaveCount(0);
   await expect(
-    page.locator(".secret-row", { hasText: "github" }),
+    page.locator(".secret-row", { hasText: "導入帳號" }),
   ).toContainText("dan");
 });
 
@@ -206,4 +206,11 @@ test("vault_list_shows_a_bot_only_the_safe_fields", async ({
   ])
     expect(out, never).not.toContain(never);
   await svc.stop();
+  // leave the shared server as it was found
+  const list = (await (await context.request.get("/api/secrets")).json()) as {
+    secrets: { id: number; used_by: string[] }[];
+  };
+  for (const x of list.secrets)
+    if (x.used_by.length === 0)
+      await context.request.delete(`/api/secrets/${x.id}`);
 });

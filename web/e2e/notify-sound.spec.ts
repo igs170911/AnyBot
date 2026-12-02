@@ -133,7 +133,10 @@ test("the_dialog_has_a_preview_button_that_plays_the_chime", async ({
   await expect(
     dialog.getByRole("switch", { name: "標題顯示未讀數字、響一聲" }),
   ).toHaveAttribute("aria-checked", "true");
+  // on a phone the button is still there and the dialog stays in the window
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await openDialog(page);
   await expect(preview).toBeVisible();
   const box = await dialog.boundingBox();
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(382);
