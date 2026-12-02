@@ -4,7 +4,7 @@
 use std::time::Instant;
 
 use anybot_provider::{
-    Event, HostCall, HostLink, Message, ProviderError, Request, Tool, Usage, scrub,
+    DoneReason, Event, HostCall, HostLink, Message, ProviderError, Request, Tool, Usage, scrub,
 };
 use anybot_store::{BotModel, NewEvent};
 use serde_json::json;
@@ -229,6 +229,7 @@ impl Turn<'_> {
         let mut pending = String::new();
         let mut lines = Vec::new();
         let mut end = None;
+        let mut cut = None;
         for ev in batch {
             self.output_started |= ev.is_output();
             match ev {
@@ -276,7 +277,10 @@ impl Turn<'_> {
                         .record_plan_usage(provider_id, reading)
                         .await?;
                 }
-                Event::Done { .. } => end = Some(Ended::Done),
+                Event::Done { reason } => {
+                    cut = Some(reason == DoneReason::Length);
+                    end = Some(Ended::Done);
+                }
                 Event::Error { kind, message } => {
                     end = Some(Ended::Failed(ProviderError { kind, message }));
                 }
@@ -287,6 +291,9 @@ impl Turn<'_> {
             }
         }
         self.write_text(pending).await?;
+        if let Some(c) = cut {
+            self.cut.0 = c;
+        }
         for line in lines {
             self.write_line(line).await?;
         }
@@ -318,7 +325,11 @@ impl Turn<'_> {
         if text.is_empty() {
             return Ok(());
         }
-        let gap = self.step_text.is_empty() && !self.text.is_empty() && !self.text.ends_with('\n');
+        // an answer cut at the output limit goes on where it stopped (#292)
+        let gap = self.step_text.is_empty()
+            && !self.text.is_empty()
+            && !self.text.ends_with('\n')
+            && !self.cut.0;
         let shown = if gap {
             format!("\n\n{text}")
         } else {

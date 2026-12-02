@@ -1,6 +1,7 @@
 //! The events a turn writes about itself: its steps, notes and its end.
 
 use anybot_core::coded;
+use anybot_provider::{Message, Part, Role};
 use anybot_store::BotModel;
 use serde_json::{Value, json};
 
@@ -109,6 +110,52 @@ impl Turn<'_> {
             "duration_ms": ms(self.started),
         });
         self.emit("turn.ended", body).await?;
+        Ok(())
+    }
+
+    /// Write what the model said in a step that asked for tools, and add it
+    /// to the conversation the next step sends.
+    pub(super) async fn record_step(&mut self) -> Result<()> {
+        let model = self.model().map(|m| m.model.clone()).unwrap_or_default();
+        let calls: Vec<_> = self
+            .step_calls
+            .iter()
+            .map(|c| {
+                let args =
+                    serde_json::from_str(&c.args_json).unwrap_or_else(|_| json!(c.args_json));
+                json!({ "id": c.id, "name": c.name, "args": args })
+            })
+            .collect();
+        let (think, sign) = self.step_think.clone();
+        let mut body = json!({ "step": self.step, "text": self.step_text, "calls": calls });
+        if !sign.is_empty() {
+            body["thinking"] = json!({ "text": think, "signature": sign, "model": model });
+        }
+        self.emit_step("step.model", body).await?;
+        self.active
+            .in_loop
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        let mut parts = Vec::new();
+        if !sign.is_empty() {
+            parts.push(Part::Thinking {
+                text: think,
+                signature: sign,
+            });
+        }
+        if !self.step_text.trim().is_empty() {
+            parts.push(Part::Text(self.step_text.clone()));
+        }
+        for c in &self.step_calls {
+            parts.push(Part::ToolUse {
+                id: c.id.clone(),
+                name: c.name.clone(),
+                args_json: c.args_json.clone(),
+            });
+        }
+        self.messages.push(Message {
+            role: Role::Assistant,
+            content: parts,
+        });
         Ok(())
     }
 }

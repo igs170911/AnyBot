@@ -72,3 +72,5 @@ pub fn interjected(text: &str) -> String {
         "【使用者在你做事時傳了訊息】\n{text}\n【以上】如果他在問你，先回答他，再繼續還沒做完的事。"
     )
 }
+
+pub const GO_ON_AFTER_CUT: &str = "【提醒】你的回答因為長度上限被截斷了。從中斷的地方直接接著寫，不要重複已經寫過的，也不要加開場白。";

@@ -82,6 +82,7 @@ pub(crate) async fn run(
         strip: false,
         auto_tried: false,
         hints: Vec::new(),
+        cut: (false, 0),
     };
     turn.reload().await?;
     let result = turn.go().await;
