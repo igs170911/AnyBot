@@ -11,7 +11,10 @@ import { loadLanguage } from "./highlight";
 import { Linkify } from "./Linkify";
 import { hasOpenFence, Markdown } from "./Markdown";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const lines = (n: number) =>
   Array.from({ length: n }, (_, i) => `line${i + 1}`).join("\n");
@@ -87,6 +90,7 @@ describe("code", () => {
   it("shows_language_colours_and_copies", async () => {
     const write = vi.fn(() => Promise.resolve());
     Object.assign(navigator, { clipboard: { writeText: write } });
+    vi.stubGlobal("isSecureContext", true);
     const { container } = render(
       <Markdown text={"```python\ndef f():\n    return 1\n```"} />,
     );
@@ -144,6 +148,7 @@ describe("tables", () => {
   it("wraps_scrolls_right_aligns_numbers_and_copies_tsv", async () => {
     const write = vi.fn(() => Promise.resolve());
     Object.assign(navigator, { clipboard: { writeText: write } });
+    vi.stubGlobal("isSecureContext", true);
     const { container } = render(<Markdown text={md} />);
     expect(container.querySelector(".md-table-scroll table")).not.toBeNull();
     const cells = container.querySelectorAll<HTMLElement>("td");
