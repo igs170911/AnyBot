@@ -1,0 +1,115 @@
+//! https: AnyBot's own certificate authority, the certificates, and one port for both protocols.
+
+mod authority;
+mod certs;
+mod names;
+
+#[cfg(test)]
+mod tests;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock};
+
+use rustls::ServerConfig;
+
+use certs::load_config;
+
+/// Why a certificate could not be made, stored or used.
+#[derive(Debug, thiserror::Error)]
+pub enum TlsError {
+    /// The certificate library refused.
+    #[error("憑證產生失敗：{0}")]
+    Make(#[from] rcgen::Error),
+    /// The database or the vault failed.
+    #[error(transparent)]
+    Store(#[from] anybot_store::Error),
+    /// The TLS library refused the certificate and key.
+    #[error("憑證和私鑰不能一起用：{0}")]
+    Config(#[from] rustls::Error),
+    /// The text is not usable PEM; the message says why.
+    #[error("{0}")]
+    Pem(String),
+    /// There is no certificate yet.
+    #[error("還沒有憑證")]
+    Missing,
+}
+
+/// Whether https is on and the certificate in use. Cheap to clone; flipping
+/// it takes effect on the next connection, no restart.
+#[derive(Clone, Default)]
+pub struct Tls {
+    inner: Arc<Inner>,
+}
+
+#[derive(Default)]
+struct Inner {
+    enabled: AtomicBool,
+    config: RwLock<Option<Arc<ServerConfig>>>,
+    names: Option<Vec<String>>,
+}
+
+impl std::fmt::Debug for Tls {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tls")
+            .field("enabled", &self.inner.enabled.load(Ordering::Relaxed))
+            .finish_non_exhaustive()
+    }
+}
+
+impl Tls {
+    /// The names a site certificate must cover now.
+    pub(crate) fn names(&self) -> Vec<String> {
+        self.inner.names.clone().unwrap_or_else(names::detect)
+    }
+
+    /// Turn https off: no certificate is offered and nobody is redirected.
+    pub(crate) fn switch_off(&self) {
+        self.inner.enabled.store(false, Ordering::Relaxed);
+        *self
+            .inner
+            .config
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+    }
+
+    fn switch_on(&self, config: Arc<ServerConfig>) {
+        *self
+            .inner
+            .config
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(config);
+        self.inner.enabled.store(true, Ordering::Relaxed);
+    }
+
+    /// Bring the running server in line with the `server.https` setting:
+    /// when on, make sure the certificates exist and are fresh, then use them.
+    /// If that fails https stays off, so the server remains reachable.
+    pub(crate) async fn refresh(
+        &self,
+        db: &anybot_store::Db,
+        vault: &anybot_store::Vault,
+    ) -> Result<(), TlsError> {
+        let (on, _) = db
+            .get_setting("server.https", anybot_store::ViewCtx::default())
+            .await?;
+        if on != serde_json::Value::Bool(true) {
+            self.switch_off();
+            return Ok(());
+        }
+        let result = certs::ensure(db, vault, &self.names(), time::OffsetDateTime::now_utc()).await;
+        let config = match result {
+            Ok(()) => load_config(db, vault).await,
+            Err(e) => Err(e),
+        };
+        match config {
+            Ok(c) => {
+                self.switch_on(c);
+                Ok(())
+            }
+            Err(e) => {
+                self.switch_off();
+                Err(e)
+            }
+        }
+    }
+}

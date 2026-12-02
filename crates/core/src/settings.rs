@@ -137,6 +137,14 @@ pub static SETTINGS: &[SettingDef] = &[
         },
     },
     SettingDef {
+        key: "server.https",
+        label: "https",
+        help: "開啟後同一個連接埠也能用 https；沒開時只能用 http。",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Bool { default: false },
+    },
+    SettingDef {
         key: "system.timezone",
         label: "時區",
         help: "留空表示跟著這台電腦；否則填 IANA 名稱，例如 Asia/Taipei。",

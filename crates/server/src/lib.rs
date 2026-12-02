@@ -7,6 +7,7 @@ mod gateway;
 mod listen;
 mod state;
 mod static_files;
+mod tls;
 
 #[cfg(test)]
 mod test_support;
@@ -34,6 +35,10 @@ pub async fn serve(
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> std::io::Result<()> {
     let notify = state.clone();
+    if let Err(e) = state.tls().refresh(state.db(), state.vault()).await {
+        eprintln!("https 憑證準備失敗，先用 http：{e}");
+    }
+    tokio::spawn(daily_tls_upkeep(state.clone()));
     axum::serve(
         listener,
         router(state).into_make_service_with_connect_info::<std::net::SocketAddr>(),
@@ -43,4 +48,19 @@ pub async fn serve(
         notify.begin_shutdown();
     })
     .await
+}
+
+/// Once a day: reissue the site certificate if it is about to expire or an
+/// address of this machine is no longer covered.
+async fn daily_tls_upkeep(state: AppState) {
+    const DAY: std::time::Duration = std::time::Duration::from_secs(24 * 3600);
+    loop {
+        tokio::select! {
+            () = tokio::time::sleep(DAY) => {}
+            () = state.shutting_down() => return,
+        }
+        if let Err(e) = state.tls().refresh(state.db(), state.vault()).await {
+            eprintln!("https 憑證更新失敗：{e}");
+        }
+    }
 }
