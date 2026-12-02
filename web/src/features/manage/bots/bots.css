@@ -222,6 +222,19 @@
   border-top: 0;
 }
 
+.manual-fields {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bot-page .manual-fields input {
+  min-width: 140px;
+}
+
 .line .val input,
 .line .val select {
   color: var(--sub);
@@ -373,4 +386,8 @@
   gap: 10px;
   flex: 1;
   cursor: pointer;
+}
+
+.sends-to {
+  margin: -4px 0 6px;
 }

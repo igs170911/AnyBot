@@ -1,5 +1,5 @@
 import { Plus, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import {
   ApiError,
   api,
@@ -7,6 +7,7 @@ import {
   type BotModels,
   type Provider,
 } from "../../../lib/api";
+import { sendsTo } from "../../../lib/destination";
 import { Segmented } from "../../../ui/Segmented";
 
 const THINKING = [
@@ -15,6 +16,8 @@ const THINKING = [
   { value: "balanced", label: "平衡" },
   { value: "deep", label: "深入" },
 ];
+
+const MANUAL = "__manual";
 
 const pack = (provider_id: number, model: string) => `${provider_id}|${model}`;
 
@@ -58,7 +61,77 @@ function Picker({
           </option>
         )),
       )}
+      {providers.length > 0 && <option value={MANUAL}>手動輸入…</option>}
     </select>
+  );
+}
+
+/** Where a chosen model's conversation goes, in one sentence. */
+function Destination({
+  providers,
+  value,
+}: {
+  providers: Provider[];
+  value: BotModelRef | null;
+}) {
+  const p = providers.find((x) => x.id === value?.provider_id);
+  return p ? <p className="sub sends-to">{sendsTo(p)}</p> : null;
+}
+
+/** Type a model name for a service that gave no list (or not the right one). */
+function ManualRow({
+  providers,
+  onUse,
+  onCancel,
+}: {
+  providers: Provider[];
+  onUse: (provider_id: number, model: string) => void;
+  onCancel: () => void;
+}) {
+  const first =
+    providers.find((p) => p.models.length === 0 || p.last_test_ok === false) ??
+    providers[0];
+  const [provider, setProvider] = useState(first?.id ?? 0);
+  const [name, setName] = useState("");
+  return (
+    <div className="line manual">
+      <span>手動輸入</span>
+      <span className="manual-fields">
+        <select
+          aria-label="服務"
+          value={provider}
+          onChange={(e) => setProvider(Number(e.target.value))}
+        >
+          {providers.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <input
+          aria-label="模型名稱"
+          value={name}
+          placeholder="模型名稱"
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button
+          type="button"
+          className="btn primary"
+          disabled={!name.trim() || !provider}
+          onClick={() => onUse(provider, name.trim())}
+        >
+          用這個
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="取消手動輸入"
+          onClick={onCancel}
+        >
+          <X size={15} />
+        </button>
+      </span>
+    </div>
   );
 }
 
@@ -66,6 +139,8 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
   const [models, setModels] = useState(initial);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [error, setError] = useState("");
+  /** Which picker is asking for a typed name: the main one or a fallback's rank. */
+  const [typing, setTyping] = useState<"main" | number | null>(null);
 
   useEffect(() => {
     api
@@ -90,14 +165,22 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
   const ranked = models.fallbacks.map((f, rank) => ({ f, rank }));
 
   function pickMain(v: string) {
+    if (v === MANUAL) return setTyping("main");
     const main = unpack(v, thinking);
     void save({ main, fallbacks: main ? models.fallbacks : [] });
   }
   function pickFallback(rank: number, v: string) {
+    if (v === MANUAL) return setTyping(rank);
     const m = unpack(v, thinking);
     if (!m) return;
     const fallbacks = models.fallbacks.map((f, j) => (j === rank ? m : f));
     void save({ ...models, fallbacks });
+  }
+  function applyTyped(provider_id: number, model: string) {
+    const at = typing;
+    setTyping(null);
+    if (at === "main") return pickMain(pack(provider_id, model));
+    if (at !== null) pickFallback(at, pack(provider_id, model));
   }
   function addFallback() {
     const first = providers.find((p) => p.models.length > 0);
@@ -127,6 +210,14 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
           onPick={pickMain}
         />
       </div>
+      <Destination providers={providers} value={models.main} />
+      {typing === "main" && (
+        <ManualRow
+          providers={providers}
+          onUse={applyTyped}
+          onCancel={() => setTyping(null)}
+        />
+      )}
       <div className="line">
         <span>思考</span>
         <Segmented
@@ -137,30 +228,40 @@ export function ModelCard({ id, initial }: { id: number; initial: BotModels }) {
         />
       </div>
       {ranked.map(({ f, rank }) => (
-        <div key={rank} className="line">
-          <span>備援 {rank + 1}</span>
-          <span className="val">
-            <Picker
-              label={`備援 ${rank + 1}`}
+        <Fragment key={rank}>
+          <div className="line">
+            <span>備援 {rank + 1}</span>
+            <span className="val">
+              <Picker
+                label={`備援 ${rank + 1}`}
+                providers={providers}
+                value={f}
+                onPick={(v) => pickFallback(rank, v)}
+              />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`移除備援 ${rank + 1}`}
+                onClick={() =>
+                  void save({
+                    ...models,
+                    fallbacks: models.fallbacks.filter((_, j) => j !== rank),
+                  })
+                }
+              >
+                <X size={15} />
+              </button>
+            </span>
+          </div>
+          <Destination providers={providers} value={f} />
+          {typing === rank && (
+            <ManualRow
               providers={providers}
-              value={f}
-              onPick={(v) => pickFallback(rank, v)}
+              onUse={applyTyped}
+              onCancel={() => setTyping(null)}
             />
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={`移除備援 ${rank + 1}`}
-              onClick={() =>
-                void save({
-                  ...models,
-                  fallbacks: models.fallbacks.filter((_, j) => j !== rank),
-                })
-              }
-            >
-              <X size={15} />
-            </button>
-          </span>
-        </div>
+          )}
+        </Fragment>
       ))}
       {models.main && models.fallbacks.length < 3 && (
         <button type="button" className="btn" onClick={addFallback}>
