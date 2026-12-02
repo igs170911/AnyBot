@@ -108,6 +108,11 @@ pub fn jobs_running(jobs: &[(u64, String)]) -> String {
     )
 }
 
+/// The work notes put back after a summary, word for word (FR-loop-11).
+pub fn work_notes(notes: &str) -> String {
+    format!("你的工作筆記（原文，用 work_notes 更新）：\n{notes}")
+}
+
 /// Told after a crash cut the last turn short (FR-loop-18).
 pub fn interrupted_note(jobs: &[(u64, String)]) -> String {
     let mut t =

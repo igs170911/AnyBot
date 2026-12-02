@@ -84,13 +84,18 @@ impl ToolContext {
     /// that is still running). The caller has already hidden secrets in it.
     pub async fn progress(&self, text: &str) {
         let body = serde_json::json!({ "id": self.call_id, "text": text });
-        let mut e = NewEvent::new("tool.progress", "bot", body.to_string());
+        // a missed progress line is not worth failing the tool for
+        let _ = self.emit("tool.progress", &body).await;
+    }
+
+    /// Write an event of this call's step (a card, the work notes).
+    pub async fn emit(&self, kind: &str, body: &Value) -> anybot_store::Result<u64> {
+        let mut e = NewEvent::new(kind, "bot", body.to_string());
         e.bot_id = Some(self.bot_id);
         e.thread_id = Some(self.thread_id);
         e.turn_id = Some(self.turn_id);
         e.step = Some(i64::from(self.step));
-        // a missed progress line is not worth failing the tool for
-        let _ = self.db.append(e).await;
+        self.db.append(e).await
     }
 
     /// Resolves when the user presses stop; never otherwise.

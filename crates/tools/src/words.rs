@@ -55,3 +55,43 @@ pub const WANT_INT: &str = "整數";
 pub const WANT_NUMBER: &str = "數字";
 pub const WANT_TEXT: &str = "文字";
 pub const WANT_LIST: &str = "清單";
+
+pub const NOTES_DESC: &str = "記下這段對話的計畫和進度（工作筆記）；每次寫完整的一份，取代上一份。";
+pub const NOTES_NOTES: &[crate::Note] = &[
+    crate::Note::plain("要做好幾步的事，先寫下計畫；做完一步就更新，打勾或刪掉做完的。"),
+    crate::Note::plain(
+        "對話太長被整理成摘要時，筆記會原文附回去，不會被摘掉；摘要容易漏的細節（決定、檔名、還沒做完的）記在這裡。",
+    ),
+    crate::Note::plain(
+        "只記這段對話要用的：目標、待辦、做過的決定、卡住的地方；不要貼大段檔案內容。",
+    ),
+    crate::Note::plain("使用者在步驟裡看得到筆記；不要寫密碼和金鑰。"),
+    crate::Note::plain("給空字串會清掉筆記。"),
+];
+pub const NOTES_ARG: &str = "完整的筆記（Markdown，例如「- [ ] 待辦」「- [x] 做完的」）";
+pub const NOTES_KEPT: &str = "筆記記下了。";
+pub const NOTES_CLEARED: &str = "筆記清掉了。";
+
+pub fn notes_too_long(n: usize, max: usize) -> String {
+    format!("筆記有 {n} 字，最多 {max} 字。只留計畫和進度，刪掉做完的細節再叫一次。")
+}
+
+pub fn notes_not_saved(why: &str) -> String {
+    format!("筆記沒存上（{why}），再叫一次。")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_numbers_and_fields_are_filled_in() {
+        assert_eq!(waited(1.5), "等了 1.5 秒");
+        assert!(notes_too_long(4100, 4000).contains("4100 字，最多 4000 字"));
+        assert!(notes_not_saved("disk").contains("（disk）"));
+        let long = serde_json::json!("x".repeat(200));
+        let said = bad_arg("a.b", WANT_TEXT, &long);
+        assert!(said.starts_with("參數 a.b 要是文字") && said.contains('…'));
+        assert!(bad_arg("", WANT_INT, &serde_json::json!(1)).starts_with("參數要是整數"));
+    }
+}
