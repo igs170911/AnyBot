@@ -1,4 +1,4 @@
-.PHONY: hooks stop e2e e2e-changed perf check-fast check-full check test file-size web-check run
+.PHONY: hooks stop e2e e2e-changed perf check-fast check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -19,6 +19,15 @@ check: check-full
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --keep-going
 	cargo test --doc --workspace --quiet
 	node scripts/check-unused-deps.mjs
+
+# Everything: full check, every e2e spec, coverage.
+check-all: check
+	./scripts/e2e.sh
+	@$(MAKE) --no-print-directory coverage
+
+# Placeholder: #311 (M2.5-20) fills this in.
+coverage:
+	@echo "coverage: not set up yet"
 
 test:
 	cargo test --workspace
