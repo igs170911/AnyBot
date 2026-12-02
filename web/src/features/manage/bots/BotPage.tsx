@@ -5,6 +5,7 @@ import { go } from "../../../lib/router";
 import { AbilityCards } from "../../../ui/AbilityCards";
 import { Button } from "../../../ui/Button";
 import { useBotSettings } from "../../../ui/botSettings";
+import { ChangeHistory } from "../../../ui/ChangeHistory";
 import { ModelCard } from "../../../ui/ModelCard";
 import { saving } from "../../../ui/toastStore";
 import { botPack } from "../../../ui/useBotPack";
@@ -108,6 +109,8 @@ export function BotPage({ who }: { who: string }) {
   const [error, setError] = useState("");
   const [face, setFace] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // putting a change back makes the values below read themselves again
+  const [rev, setRev] = useState(0);
   const pack = botPack(() => {});
 
   useEffect(() => {
@@ -156,10 +159,22 @@ export function BotPage({ who }: { who: string }) {
         />
       )}
       {bot && bot.kind !== "group" && (
-        <ModelCard id={bot.id} initial={bot.models} />
+        <ModelCard key={rev} id={bot.id} initial={bot.models} />
       )}
       {(isDefault || (bot && bot.kind !== "group")) && (
-        <Cards who={who} isDefault={isDefault} />
+        <Cards key={rev} who={who} isDefault={isDefault} />
+      )}
+      {bot && bot.kind !== "group" && (
+        <ChangeHistory
+          load={() => api.botHistory(bot.id)}
+          reverted={() => {
+            setRev((n) => n + 1);
+            api
+              .bot(bot.id)
+              .then(setBot)
+              .catch(() => {});
+          }}
+        />
       )}
       {face && bot && (
         <FaceDialog
