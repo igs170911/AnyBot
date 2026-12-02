@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
+import { playChime, primeOnFirstGesture } from "./chime";
 import { onServerEvent } from "./eventStream";
-import { createSoundGate, tabTitle } from "./notifyCore";
+import { createSoundGate, soundCue, tabTitle } from "./notifyCore";
 
 const KEY = "anybot.tab.alert";
 const listeners = new Set<() => void>();
@@ -43,39 +44,24 @@ export function useTabAlert(): boolean {
   );
 }
 
-function beep() {
-  try {
-    const Ctx = window.AudioContext;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.frequency.value = 880;
-    gain.gain.setValueAtTime(0.12, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.25);
-    osc.onended = () => void ctx.close();
-  } catch {
-    // no audio here: the title count still works
-  }
-}
-
 /**
- * While the tab is hidden, each finished reply adds to the unread count in the
- * title and plays a short sound (replies within one second share one sound).
- * Coming back to the tab clears the count. Returns the way to stop.
+ * A Bot finishing a task, or an approval card waiting, plays a soft chime
+ * whether the tab is in front or in the background (several within one second
+ * share one chime). While the tab is hidden each finished reply also adds to
+ * the unread count in the title; coming back clears it. Returns the way to stop.
  */
 export function startTabAlert(): () => void {
   baseTitle = document.title.replace(/^\(\d+\+?\)\s*/, "");
-  const gate = createSoundGate(beep);
+  const gate = createSoundGate(playChime);
+  const unprime = primeOnFirstGesture();
   const stop = onServerEvent((e) => {
-    const body = e.body as { reason?: string } | null;
-    if (e.kind !== "turn.ended" || body?.reason !== "done") return;
-    if (document.visibilityState !== "hidden") return;
-    unread += 1;
+    const cue = soundCue(e.kind, e.body);
+    if (!cue) return;
     if (on) gate(Date.now());
-    apply();
+    if (cue === "done" && document.visibilityState === "hidden") {
+      unread += 1;
+      apply();
+    }
   });
   const seen = () => {
     if (document.visibilityState === "visible" && unread > 0) {
@@ -88,6 +74,7 @@ export function startTabAlert(): () => void {
   apply();
   return () => {
     stop();
+    unprime();
     document.removeEventListener("visibilitychange", seen);
     window.removeEventListener("focus", seen);
   };

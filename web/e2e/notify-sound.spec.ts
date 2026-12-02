@@ -1,0 +1,140 @@
+import { expect, type Page, test } from "@playwright/test";
+import { fakeService, login, makeBot, SCREENS } from "./helpers";
+
+/** The chime: a finished reply sounds in front and in a background tab; 試聽 plays it; the switch mutes it. */
+
+/** The page's audio is replaced by one that counts notes (a chime is two). */
+async function stubAudio(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __notes: number; __vis: string };
+    w.__notes = 0;
+    w.__vis = "visible";
+    class FakeAudio {
+      state = "running";
+      currentTime = 0;
+      destination = {};
+      resume() {
+        return Promise.resolve();
+      }
+      createGain() {
+        const node = {
+          gain: {
+            setValueAtTime: () => {},
+            exponentialRampToValueAtTime: () => {},
+          },
+          connect: () => node,
+        };
+        return node;
+      }
+      createOscillator() {
+        return {
+          type: "",
+          frequency: { value: 0 },
+          connect: (n: unknown) => n,
+          start: () => {
+            w.__notes += 1;
+          },
+          stop: () => {},
+        };
+      }
+    }
+    (window as unknown as { AudioContext: unknown }).AudioContext = FakeAudio;
+    Object.defineProperty(document, "visibilityState", { get: () => w.__vis });
+    Object.defineProperty(document, "hidden", {
+      get: () => w.__vis === "hidden",
+    });
+  });
+}
+
+const notes = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __notes: number }).__notes);
+
+const setVisible = (page: Page, v: "visible" | "hidden") =>
+  page.evaluate((state) => {
+    (window as unknown as { __vis: string }).__vis = state;
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, v);
+
+async function openDialog(page: Page) {
+  await page.getByRole("button", { name: "你", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: /通知/ }).click();
+  await expect(page.getByRole("dialog", { name: "通知" })).toBeVisible();
+}
+
+const say = async (page: Page, text: string) => {
+  await page.getByLabel("訊息").fill(text);
+  await page.getByLabel("訊息").press("Enter");
+};
+
+test("a_reply_chimes_in_front_and_in_a_hidden_tab_and_the_switch_mutes_it", async ({
+  page,
+  context,
+}) => {
+  const svc = await fakeService({ say: "好，整理好了", delay: 300 });
+  try {
+    await login(context);
+    const bot = await makeBot(context, "提示音小研", [svc]);
+    await stubAudio(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/#/chat/${bot}`);
+    await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
+
+    // nothing sounds before the person has touched the page; typing is the first touch
+    await say(page, "第一則");
+    await expect(page.locator(".reply")).toHaveCount(1);
+    await expect(page.locator(".reply .text").last()).toContainText("整理好了");
+    // not a note for every streamed piece: one chime is two notes
+    await expect.poll(() => notes(page)).toBe(2);
+
+    // in a background tab it sounds too, and the title counts
+    await page.waitForTimeout(1100);
+    await setVisible(page, "hidden");
+    await say(page, "第二則");
+    await expect(page.locator(".reply")).toHaveCount(2);
+    await expect.poll(() => notes(page)).toBe(4);
+    await expect(page).toHaveTitle("(1) AnyBot");
+    await setVisible(page, "visible");
+
+    // the 「這個分頁」 switch mutes it
+    await openDialog(page);
+    await page
+      .getByRole("switch", { name: "標題顯示未讀數字、響一聲" })
+      .click();
+    await page.getByRole("dialog", { name: "通知" }).getByLabel("關閉").click();
+    await page.waitForTimeout(1100);
+    await say(page, "第三則");
+    await expect(page.locator(".reply")).toHaveCount(3);
+    await page.waitForTimeout(300);
+    expect(await notes(page)).toBe(4);
+  } finally {
+    await svc.stop();
+  }
+});
+
+test("the_dialog_has_a_preview_button_that_plays_the_chime", async ({
+  page,
+  context,
+}) => {
+  await login(context);
+  await stubAudio(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/");
+  await openDialog(page);
+  const dialog = page.getByRole("dialog", { name: "通知" });
+  const preview = dialog.getByRole("button", { name: "試聽提示音" });
+  await expect(preview).toBeVisible();
+  await expect(preview).toContainText("試聽");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SCREENS}/notify-sound.png` });
+  expect(await notes(page)).toBe(0);
+  await preview.click();
+  await expect.poll(() => notes(page)).toBe(2);
+  // the switch is on by default and stays reachable beside it
+  await expect(
+    dialog.getByRole("switch", { name: "標題顯示未讀數字、響一聲" }),
+  ).toHaveAttribute("aria-checked", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(preview).toBeVisible();
+  const box = await dialog.boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(382);
+});

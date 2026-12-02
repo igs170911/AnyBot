@@ -97,7 +97,10 @@ self.addEventListener("push", (event) => {
       icon: "/icon-192.png",
       badge: "/icon-192.png",
       tag: data.tag || "anybot",
+      // a new one with the same tag replaces the old but still makes the system sound
       renotify: true,
+      silent: false,
+      vibrate: [120, 60, 120],
       data: { url: data.url || "#/" },
     }),
   );

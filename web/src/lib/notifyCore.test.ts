@@ -4,6 +4,7 @@ import {
   deviceLabel,
   type NotifyEnv,
   notifyState,
+  soundCue,
   stateLabel,
   tabTitle,
 } from "./notifyCore";
@@ -62,6 +63,28 @@ describe("createSoundGate", () => {
     expect(play).toHaveBeenCalledTimes(1);
     expect(gate(2000)).toBe(true);
     expect(play).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("createSoundGate when the page may not make sound yet", () => {
+  it("does not use up the second", () => {
+    let allowed = false;
+    const gate = createSoundGate(() => allowed);
+    expect(gate(1000)).toBe(false);
+    allowed = true;
+    expect(gate(1100)).toBe(true);
+    expect(gate(1200)).toBe(false);
+  });
+});
+
+describe("soundCue", () => {
+  it("sounds for a finished task and an approval card, not for streamed text", () => {
+    expect(soundCue("turn.ended", { reason: "done" })).toBe("done");
+    expect(soundCue("gate.asked", { shown: "ls" })).toBe("approve");
+    expect(soundCue("turn.ended", { reason: "stopped" })).toBeNull();
+    expect(soundCue("turn.ended", null)).toBeNull();
+    for (const k of ["text.delta", "text.done", "tool.call", "turn.started"])
+      expect(soundCue(k, { reason: "done" })).toBeNull();
   });
 });
 
