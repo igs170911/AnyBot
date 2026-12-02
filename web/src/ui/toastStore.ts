@@ -1,0 +1,85 @@
+import { useSyncExternalStore } from "react";
+
+/** One toast: 「已儲存」 for a success, or the reason a save failed with a retry. */
+export type ToastItem = {
+  id: number;
+  kind: "saved" | "error";
+  text: string;
+  retry?: () => void;
+};
+
+let items: ToastItem[] = [];
+let next = 1;
+const listeners = new Set<() => void>();
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
+
+const SAVED_MS = 2200;
+const ERROR_MS = 8000;
+
+function publish(list: ToastItem[]) {
+  items = list;
+  for (const l of listeners) l();
+}
+
+export function dismissToast(id: number) {
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+  publish(items.filter((t) => t.id !== id));
+}
+
+function show(t: Omit<ToastItem, "id">, ms: number) {
+  // only one toast at a time: the newest replaces the old
+  for (const old of items) dismissToast(old.id);
+  const id = next++;
+  publish([{ ...t, id }]);
+  timers.set(
+    id,
+    setTimeout(() => dismissToast(id), ms),
+  );
+}
+
+/** The words of a failure, for 「沒存上：原因」. */
+export function reasonOf(err: unknown): string {
+  if (err instanceof Error && err.message) return err.message;
+  return typeof err === "string" && err ? err : "連不到主機";
+}
+
+export const toast = {
+  saved: () => show({ kind: "saved", text: "已儲存" }, SAVED_MS),
+  failed: (reason: string, retry?: () => void) =>
+    show({ kind: "error", text: `沒存上：${reason}`, retry }, ERROR_MS),
+};
+
+/**
+ * Run a save and toast the result. Resolves to the value, or undefined when
+ * it failed (the toast then offers a retry that runs the same save again).
+ */
+export async function saving<T>(run: () => Promise<T>): Promise<T | undefined> {
+  try {
+    const v = await run();
+    toast.saved();
+    return v;
+  } catch (err) {
+    toast.failed(reasonOf(err), () => void saving(run));
+    return undefined;
+  }
+}
+
+export function currentToasts(): ToastItem[] {
+  return items;
+}
+
+export function resetToasts() {
+  for (const id of timers.keys()) clearTimeout(timers.get(id));
+  timers.clear();
+  publish([]);
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+
+export function useToasts(): ToastItem[] {
+  return useSyncExternalStore(subscribe, currentToasts);
+}

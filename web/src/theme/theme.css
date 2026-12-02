@@ -12,6 +12,40 @@
   --bad: #b42a2a;
   --blue: #2f6fdb;
   --card: #ffffff;
+  /* spacing, radius, type scale: the only values new UI may use (#253) */
+  --s1: 8px;
+  --s2: 12px;
+  --s3: 16px;
+  --s4: 24px;
+  --r1: 10px;
+  --r2: 14px;
+  --r3: 20px;
+  --rpill: 999px;
+  --fs-page: 22px;
+  --fs-section: 15px;
+  --fs-body: 14px;
+  --fs-answer: 15.5px;
+  --fs-caption: 12px;
+  /* status colours: text and soft background */
+  --st-ok: #2e7d3f;
+  --st-ok-bg: #e4f2e7;
+  --st-wait: #a8741a;
+  --st-wait-bg: #fbf0d4;
+  --st-error: #b42a2a;
+  --st-error-bg: #fbe7e4;
+  --st-untested: #7b756d;
+  --st-untested-bg: #efece6;
+  --st-running: #c06244;
+  --st-running-bg: #f8e6de;
+  --on-error: #ffffff;
+  --qr-bg: #ffffff;
+  --toast-bg: #25221f;
+  --toast-ink: #faf9f6;
+  --font-ui:
+    "GenSenRounded2 TW", "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  --font-serif: "Noto Serif CJK TC", "Noto Serif TC", serif;
+  /* the one switch point for the Bot's answer font: serif or var(--font-ui) */
+  --font-answer: var(--font-serif);
   --mono: ui-monospace, "JetBrains Mono", "Noto Sans Mono CJK TC", monospace;
   --syn-comment: #8a847c;
   --syn-keyword: #b0452c;
@@ -35,6 +69,18 @@
   --bad: #e26e6e;
   --blue: #6d9cf0;
   --card: #262522;
+  --st-ok: #6fb97d;
+  --st-ok-bg: #1f2e23;
+  --st-wait: #d9a441;
+  --st-wait-bg: #2e2719;
+  --st-error: #e26e6e;
+  --st-error-bg: #35201f;
+  --st-untested: #9a958d;
+  --st-untested-bg: #2f2d2a;
+  --st-running: #d88366;
+  --st-running-bg: #35241e;
+  --toast-bg: #f2f0eb;
+  --toast-ink: #1e1d1b;
   --syn-comment: #8a857d;
   --syn-keyword: #e68a6c;
   --syn-string: #8cc58a;
@@ -57,16 +103,16 @@ body,
 }
 
 body {
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
-  font-size: 14px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
   color: var(--ink);
   background: var(--paper);
   line-height: 1.6;
 }
 
 .serif {
-  font-family: "Noto Serif CJK TC", "Noto Serif TC", serif;
-  font-size: 15.5px;
+  font-family: var(--font-answer);
+  font-size: var(--fs-answer);
   line-height: 1.85;
 }
 

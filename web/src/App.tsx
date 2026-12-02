@@ -10,9 +10,12 @@ import { Search } from "./features/threads/Search";
 import { ThreadList } from "./features/threads/ThreadList";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { type AuthState, api } from "./lib/api";
-import { go } from "./lib/router";
+import { go, useRoute } from "./lib/router";
+import { DesignSheet } from "./ui/DesignSheet";
+import { ToastHost } from "./ui/Toast";
 
-export function App() {
+function AppBody() {
+  const route = useRoute();
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -43,6 +46,9 @@ export function App() {
     else setStep(undefined);
   }, [loggedIn, askStep]);
 
+  if (route.page === "chat" && route.view === "design") {
+    return <DesignSheet />;
+  }
   if (!auth) {
     if (failed) return <OfflineScreen retry={refresh} />;
     return <main className="auth" />;
@@ -95,5 +101,14 @@ export function App() {
       )}
       manage={(item, sub) => <ManageShell item={item} sub={sub} />}
     />
+  );
+}
+
+export function App() {
+  return (
+    <>
+      <AppBody />
+      <ToastHost />
+    </>
   );
 }

@@ -1,11 +1,13 @@
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
-  border-radius: 12px;
+  padding: 7px var(--s3);
+  border-radius: var(--r1);
   background: var(--raise);
   color: var(--ink);
+  font-size: var(--fs-body);
 }
 
 .btn.primary {
@@ -14,9 +16,105 @@
   color: var(--paper);
 }
 
+.btn.ghost {
+  background: transparent;
+  color: var(--sub);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.btn.danger {
+  background: var(--st-error-bg);
+  color: var(--st-error);
+}
+
+.btn.sm {
+  padding: 4px var(--s2);
+  font-size: var(--fs-caption);
+}
+
 .btn:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px var(--s2);
+  border-radius: var(--rpill);
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+}
+
+.pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--rpill);
+  background: currentColor;
+}
+
+.pill-ok {
+  background: var(--st-ok-bg);
+  color: var(--st-ok);
+}
+
+.pill-wait {
+  background: var(--st-wait-bg);
+  color: var(--st-wait);
+}
+
+.pill-error {
+  background: var(--st-error-bg);
+  color: var(--st-error);
+}
+
+.pill-untested {
+  background: var(--st-untested-bg);
+  color: var(--st-untested);
+}
+
+.pill-running {
+  background: var(--st-running-bg);
+  color: var(--st-running);
+}
+
+.toasts {
+  position: fixed;
+  left: 50%;
+  bottom: var(--s4);
+  z-index: 60;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r1);
+  background: var(--toast-bg);
+  color: var(--toast-ink);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  font-size: var(--fs-body);
+}
+
+.toast-error {
+  background: var(--st-error);
+  color: var(--on-error);
+}
+
+.toast button {
+  margin-left: var(--s1);
+  text-decoration: underline;
+  color: inherit;
+  font-weight: 600;
 }
 
 .msg {
@@ -53,7 +151,7 @@
   flex-direction: column;
   gap: 14px;
   padding: 20px;
-  border-radius: 20px;
+  border-radius: var(--r3);
   background: var(--card);
 }
 
@@ -83,7 +181,7 @@
 .field input {
   padding: 8px 12px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--r2);
   background: var(--raise);
   color: var(--ink);
 }
@@ -105,7 +203,7 @@
   width: 42px;
   height: 24px;
   padding: 2px;
-  border-radius: 12px;
+  border-radius: var(--r2);
   background: var(--line);
   transition: background 0.15s;
 }
@@ -161,7 +259,7 @@
 
 .logo.mono {
   background: var(--b);
-  color: #fff;
+  color: var(--on-error);
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -175,7 +273,7 @@
   align-items: center;
   gap: 6px;
   padding: 3px 10px 3px 9px;
-  border-radius: 99px;
+  border-radius: var(--rpill);
   background: var(--raise);
   color: var(--sub);
   font-size: 12.5px;
@@ -220,7 +318,7 @@
 .tag {
   display: inline-block;
   padding: 1px 7px;
-  border-radius: 99px;
+  border-radius: var(--rpill);
   background: var(--raise);
   color: var(--sub);
   font-size: 11px;
@@ -244,7 +342,7 @@
   gap: 10px;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--r3);
   background: var(--card);
 }
 
@@ -299,7 +397,7 @@
 
 .agent-pick .hint code {
   padding: 0 5px;
-  border-radius: 5px;
+  border-radius: var(--r1);
   background: var(--raise);
   font-family: var(--mono);
   font-size: 12px;

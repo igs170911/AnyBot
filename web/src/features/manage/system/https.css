@@ -15,7 +15,7 @@
   align-items: center;
   gap: 4px;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--rpill);
   background: var(--raise);
   color: var(--sub);
   font: 600 12px var(--mono);
@@ -40,7 +40,7 @@
   display: flex;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--r2);
   background: var(--amberbg);
   color: var(--ink);
 }
@@ -89,7 +89,7 @@
   gap: 8px;
   margin: 6px 0 10px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--r2);
   background: var(--raise);
 }
 
@@ -162,8 +162,8 @@
 .net-qr img {
   display: block;
   border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: var(--r1);
+  background: var(--qr-bg);
 }
 
 .net-qr figcaption {

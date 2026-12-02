@@ -1,5 +1,5 @@
 .md {
-  font-family: "Noto Serif CJK TC", "Noto Serif TC", serif;
+  font-family: var(--font-answer);
   font-size: 15.5px;
   line-height: 1.85;
   overflow-wrap: anywhere;
@@ -29,7 +29,7 @@
 .md h4,
 .md h5,
 .md h6 {
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-weight: 700;
   line-height: 1.4;
   margin: 1.2em 0 0.5em;
@@ -126,7 +126,7 @@
   padding: 2px 8px 2px 12px;
   border-bottom: 1px solid var(--line);
   color: var(--sub);
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -172,7 +172,7 @@
   background: var(--card);
   border: 1px solid var(--line);
   color: var(--ink);
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-size: 12px;
   cursor: pointer;
 }
@@ -211,7 +211,7 @@
 .md table {
   width: 100%;
   border-collapse: collapse;
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -324,7 +324,7 @@
   border-radius: 10px;
   background: var(--raise);
   color: var(--sub);
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-size: 13px;
   cursor: pointer;
 }

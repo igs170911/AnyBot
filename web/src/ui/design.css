@@ -1,0 +1,112 @@
+.ds {
+  min-height: 100%;
+  padding: 56px 60px;
+  background: var(--paper);
+  overflow-y: auto;
+}
+
+.ds h1 {
+  font-size: var(--fs-page);
+}
+
+.ds-sub {
+  color: var(--sub);
+  margin-bottom: var(--s4);
+}
+
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--s4);
+}
+
+.ds-card {
+  min-height: 324px;
+  padding: var(--s4) 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.ds-card h2 {
+  font-size: var(--fs-section);
+  margin-top: var(--s1);
+}
+
+.ds-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.ds-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+}
+
+.ds-bars i {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 16px;
+  padding-bottom: 2px;
+  border-radius: var(--r1) var(--r1) 0 0;
+  background: var(--st-running-bg);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  font-style: normal;
+}
+
+.ds-radii {
+  display: flex;
+  gap: var(--s3);
+}
+
+.ds-radii figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.ds-radii div {
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--ink);
+}
+
+.ds-radii figcaption {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.ds-t1 {
+  font-size: var(--fs-page);
+  font-weight: 700;
+}
+
+.ds-t2 {
+  font-size: var(--fs-section);
+  font-weight: 700;
+}
+
+.ds-t4 {
+  font-family: var(--font-answer);
+  font-size: var(--fs-answer);
+}
+
+.ds-t5 {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.ds-toasts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+}
