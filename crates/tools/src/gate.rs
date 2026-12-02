@@ -56,6 +56,11 @@ pub trait Gate: Send + Sync {
         false
     }
 
+    /// The user sent a message to `thread_id` (a new one or an interjection):
+    /// what they refused in this thread so far is forgotten, so the same
+    /// action is asked about again (FR-gate-16).
+    fn user_spoke(&self, _thread_id: i64) {}
+
     /// Called before the tools of a Bot are listed, so `hides` can look at
     /// the rules as they are now.
     fn refresh<'a>(&'a self, _bot_id: i64) -> BoxFuture<'a, ()> {

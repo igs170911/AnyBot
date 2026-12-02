@@ -238,6 +238,13 @@ impl PermissionGate {
         }
     }
 
+    /// Forget what the user refused in this thread: they said something since.
+    fn forget_refusals(&self, thread_id: i64) {
+        if let Ok(mut m) = self.inner.refused.lock() {
+            m.retain(|(thread, _), _| *thread != thread_id);
+        }
+    }
+
     fn refused_before(&self, call: &GateCall) -> bool {
         self.inner.refused.lock().is_ok_and(|m| {
             m.get(&(call.thread_id, call.turn_id))
@@ -403,6 +410,10 @@ impl Gate for PermissionGate {
 
     fn hides(&self, bot_id: i64, tool: &str) -> bool {
         self.is_hidden(bot_id, tool)
+    }
+
+    fn user_spoke(&self, thread_id: i64) {
+        self.forget_refusals(thread_id);
     }
 
     fn refresh<'a>(&'a self, bot_id: i64) -> BoxFuture<'a, ()> {

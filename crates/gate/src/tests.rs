@@ -217,6 +217,17 @@ async fn a_refusal_blocks_the_same_call_for_the_rest_of_the_turn() {
     let (again, _tx2) = call(s.bot, s.thread, "c2", "shell", args.clone());
     assert!(matches!(g.check(&again).await, Verdict::Deny(_)));
     assert_eq!(kinds(&s, "gate.asked").await.len(), 1);
+    // a message in another thread changes nothing; one in this thread, even an
+    // interjection in the same turn, means the same call is asked again (FR-gate-16)
+    g.user_spoke(s.thread + 100);
+    assert!(matches!(g.check(&again).await, Verdict::Deny(_)));
+    g.user_spoke(s.thread);
+    let (spoke, _tx4) = call(s.bot, s.thread, "c4", "shell", args.clone());
+    let g4 = g.clone();
+    let w = tokio::spawn(async move { g4.check(&spoke).await });
+    card_open(&g, "c4").await;
+    g.answer(s.thread, 1, "c4", Choice::AllowOnce, &[]).unwrap();
+    assert!(matches!(w.await.unwrap(), Verdict::Allow(_)));
     // another turn asks again
     let (mut other, _tx3) = call(s.bot, s.thread, "c3", "shell", args);
     other.turn_id = 2;
