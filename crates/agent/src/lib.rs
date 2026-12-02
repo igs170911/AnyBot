@@ -14,6 +14,7 @@ mod regenerate;
 mod runner;
 mod slots;
 mod title;
+mod tools;
 mod turn;
 
 #[cfg(test)]
@@ -27,3 +28,7 @@ pub use manage::{ForkInfo, ThreadSummary};
 pub use projection::{Item, QueuedItem, Status, TurnError, project, queue_of};
 pub use prompt::build_messages;
 pub use slots::ThreadState;
+pub use tools::{
+    AllowAll, BoxFuture, Gate, GateCall, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, Toolbox,
+    Verdict, clip,
+};

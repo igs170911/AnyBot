@@ -16,6 +16,7 @@ use crate::manage::ForkInfo;
 use crate::projection::{Item, QueuedItem, Status, project, queue_of};
 use crate::slots::BotSlots;
 use crate::slots::ThreadState;
+use crate::tools::Toolbox;
 
 /// How long a model that failed is skipped.
 const COOLDOWN: Duration = Duration::from_secs(600);
@@ -33,6 +34,7 @@ pub(crate) struct Inner {
     pub(crate) db: Db,
     pub(crate) gateway: Arc<dyn Gateway>,
     pub(crate) cooldown: Cooldown,
+    pub(crate) tools: Toolbox,
     active: Mutex<HashMap<i64, Arc<Active>>>,
     pub(crate) slots: Mutex<HashMap<i64, BotSlots>>,
     pub(crate) titling: Mutex<HashSet<i64>>,
@@ -88,17 +90,29 @@ impl std::fmt::Debug for Agent {
 impl Agent {
     /// An agent working on `db`, calling models through `gateway`.
     pub fn new(db: Db, gateway: Arc<dyn Gateway>) -> Self {
+        Self::with_toolbox(db, gateway, Toolbox::default())
+    }
+
+    /// Like [`Agent::new`], with the tools and the gate in front of them
+    /// chosen by the caller.
+    pub fn with_toolbox(db: Db, gateway: Arc<dyn Gateway>, tools: Toolbox) -> Self {
         Self {
             inner: Arc::new(Inner {
                 db,
                 gateway,
                 cooldown: Cooldown::new(COOLDOWN),
+                tools,
                 active: Mutex::new(HashMap::new()),
                 slots: Mutex::new(HashMap::new()),
                 titling: Mutex::new(HashSet::new()),
                 locks: Mutex::new(HashMap::new()),
             }),
         }
+    }
+
+    /// The tools the Bot's loop can call, and the gate in front of them.
+    pub fn toolbox(&self) -> &Toolbox {
+        &self.inner.tools
     }
 
     pub(crate) fn db(&self) -> &Db {
