@@ -33,6 +33,7 @@ export const outputs: Messages["outputs"] = {
     media: "Audio / video",
     other: "Other",
   },
+  thread: { empty: "No files in this chat yet", all: "See all in Files" },
   layout: { grid: "Grid", list: "List" },
   preview: {
     none: "This kind of file cannot be previewed. Download it instead.",

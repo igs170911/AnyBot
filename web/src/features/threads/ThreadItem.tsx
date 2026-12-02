@@ -47,12 +47,14 @@ export function ThreadPop(props: {
   t: ChatThread;
   actions: ThreadActions;
   edit: () => void;
+  /** Opens the drawer of this conversation's files (the chat header's menu only). */
+  files?: () => void;
   close: () => void;
   /** The row (or button) the menu hangs from. */
   anchor: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  const { t: th, actions, edit, close, anchor } = props;
+  const { t: th, actions, edit, files, close, anchor } = props;
   const ref = usePlacement<HTMLDivElement>(true, anchor, { align: "end" });
   // Close on Escape or a click outside the row (or header) that owns the menu.
   useEffect(() => {
@@ -80,6 +82,11 @@ export function ThreadPop(props: {
       <button type="button" role="menuitem" onClick={run(edit)}>
         {t("threads.item.rename")}
       </button>
+      {files ? (
+        <button type="button" role="menuitem" onClick={run(files)}>
+          {t("threads.item.files")}
+        </button>
+      ) : null}
       <button
         type="button"
         role="menuitem"

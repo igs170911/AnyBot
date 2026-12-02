@@ -67,7 +67,7 @@ test("an Excel file previews as a table with a tab for each sheet", async ({
     await expect(dialog.locator("td", { hasText: "apple" })).toBeVisible();
     await expect(dialog.locator("th", { hasText: "qty" })).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/excel-preview.png` });
-    await dialog.getByLabel("Notes").check({ force: true });
+    await dialog.getByText("Notes", { exact: true }).click();
     await expect(dialog.getByText("hello")).toBeVisible();
     await dialog.getByRole("button", { name: "關閉" }).click();
     // a big sheet is cut, and the preview says so
@@ -76,6 +76,55 @@ test("an Excel file previews as a table with a tab for each sheet", async ({
     await expect(big).toContainText("700 列");
     await expect(big.locator("tbody tr")).toHaveCount(499);
     await page.screenshot({ path: `${SCREENS}/excel-preview-big.png` });
+  } finally {
+    await svc.stop();
+    await server.stop();
+  }
+});
+
+test("the chat's ⋯ menu lists this conversation's files in a drawer", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { server, svc, context, bot } = await setup(browser);
+  try {
+    const page = await context.newPage();
+    await page.goto(`/#/chat/${bot}`);
+    await page.getByLabel("訊息").fill("把表格給我");
+    await page.getByLabel("訊息").press("Enter");
+    await expect(page.locator(".fc")).toHaveCount(3);
+    const head = page.locator(".top").getByRole("button", { name: "對話選項" });
+    await head.click();
+    await page.getByRole("menuitem", { name: "這段對話的檔案" }).click();
+    const drawer = page.getByRole("dialog", { name: "這段對話的檔案" });
+    await expect(drawer.locator(".fi")).toHaveCount(3);
+    await expect(drawer).toContainText("book.xlsx");
+    await expect(drawer).toContainText("report.md");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SCREENS}/thread-files-drawer.png` });
+    await drawer.getByRole("button", { name: "book.xlsx" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "book.xlsx" }).locator("td").first(),
+    ).toBeVisible();
+    await page
+      .getByRole("dialog", { name: "book.xlsx" })
+      .getByRole("button", { name: "關閉" })
+      .click();
+    await drawer.getByRole("button", { name: "關閉", exact: true }).click();
+    await expect(drawer).toHaveCount(0);
+
+    // on a phone it is the whole window
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page
+      .locator(".top")
+      .getByRole("button", { name: "對話選項" })
+      .click();
+    await page.getByRole("menuitem", { name: "這段對話的檔案" }).click();
+    await expect(drawer.locator(".fi")).toHaveCount(3);
+    await page.waitForTimeout(300);
+    await page.screenshot({
+      path: `${SCREENS}/thread-files-drawer-phone.png`,
+    });
   } finally {
     await svc.stop();
     await server.stop();

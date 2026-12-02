@@ -47,3 +47,24 @@ export async function dismiss(page: Page, pop: Locator) {
 }
 
 export const menu = (page: Page) => page.locator("[role=menu], [role=listbox]");
+
+/** The drawer of this conversation's files: inside the window, the whole window on a phone. */
+export async function filesDrawerCases(page: Page, tag: string) {
+  const drawer = page.getByRole("dialog", { name: "這段對話的檔案" });
+  await expect(drawer).toBeVisible();
+  await page.waitForTimeout(300);
+  const box = await drawer.boundingBox();
+  const view = page.viewportSize();
+  if (!box || !view) throw new Error("files drawer: nothing to measure");
+  expect(box.x, "files drawer left").toBeGreaterThanOrEqual(0);
+  expect(box.y, "files drawer top").toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, "files drawer right").toBeLessThanOrEqual(
+    view.width,
+  );
+  expect(box.y + box.height, "files drawer bottom").toBeLessThanOrEqual(
+    view.height,
+  );
+  await page.screenshot({ path: `${SCREENS}/expand-${tag}-files-drawer.png` });
+  await drawer.getByRole("button", { name: "關閉", exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+}
