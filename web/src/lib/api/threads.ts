@@ -1,0 +1,127 @@
+import { errorText, offlineText } from "../apiError";
+import type {
+  AttachmentInfo,
+  ChatThread,
+  MessagesPage,
+  ThreadPage,
+} from "../chatTypes";
+import { ApiError, request } from "../request";
+
+export type SearchHit = {
+  /** `title`: the thread's name matched, so there is no message to jump to. */
+  kind: "title" | "message";
+  bot_id: number;
+  thread_id: number;
+  thread_title: string;
+  seq: number | null;
+  snippet: string;
+};
+
+export const threadsApi = {
+  threadById: (id: number) => request<ChatThread>("GET", `/threads/${id}`),
+  thread: (botId: number) =>
+    request<ChatThread>("GET", `/bots/${botId}/thread`),
+  messages: (threadId: number, before?: number) =>
+    request<MessagesPage>(
+      "GET",
+      `/threads/${threadId}/messages${before === undefined ? "" : `?before=${before}`}`,
+    ),
+  sendMessage: (
+    threadId: number,
+    clientId: string,
+    text: string,
+    mode: "queue" | "now",
+    attachments: string[] = [],
+  ) =>
+    request<{ seq: number; queued: boolean; duplicate: boolean }>(
+      "POST",
+      `/threads/${threadId}/messages`,
+      { client_id: clientId, text, mode, attachments },
+    ),
+  /** Keep a file on the server; it is sent with the next message by its id. */
+  uploadAttachment: async (file: File): Promise<AttachmentInfo> => {
+    let res: Response;
+    try {
+      res = await fetch(
+        `/api/attachments?name=${encodeURIComponent(file.name)}`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+        },
+      );
+    } catch {
+      throw new ApiError(0, offlineText());
+    }
+    const data: unknown = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new ApiError(res.status, errorText(res.status, data));
+    }
+    return data as AttachmentInfo;
+  },
+  threads: (
+    botId: number,
+    archived: boolean,
+    before: string | null,
+    limit: number,
+  ) =>
+    request<ThreadPage>(
+      "GET",
+      `/bots/${botId}/threads?archived=${archived}&limit=${limit}${before ? `&before=${before}` : ""}`,
+    ),
+  createThread: (botId: number) =>
+    request<ChatThread>("POST", `/bots/${botId}/threads`, {}),
+  updateThread: (id: number, patch: { title?: string; archived?: boolean }) =>
+    request<ChatThread>("PUT", `/threads/${id}`, patch),
+  deleteThread: (id: number) =>
+    request<{ ok: boolean }>("DELETE", `/threads/${id}`),
+  forkThread: (id: number, seq: number) =>
+    request<ChatThread>("POST", `/threads/${id}/fork`, { seq }),
+  draft: (id: number) =>
+    request<{ text: string }>("GET", `/threads/${id}/draft`).then(
+      (r) => r.text,
+    ),
+  saveDraft: (id: number, text: string) =>
+    request<{ ok: boolean }>("PUT", `/threads/${id}/draft`, { text }),
+  viewed: (id: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${id}/viewed`, {}),
+  /** Put an emoji on the answer that starts at `seq`, or take it off. */
+  react: (id: number, seq: number, emoji: string, on: boolean) =>
+    request<{ ok: boolean }>("POST", `/threads/${id}/reactions`, {
+      seq,
+      emoji,
+      on,
+    }),
+  markRead: (id: number, seq: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${id}/read`, { seq }),
+  /** Names and messages containing `q`; of one Bot, or of all when `bot` is missing. */
+  search: (q: string, bot?: number) =>
+    request<{ results: SearchHit[] }>(
+      "GET",
+      `/search?q=${encodeURIComponent(q)}${bot === undefined ? "" : `&bot=${bot}`}`,
+    ).then((r) => r.results),
+  stopThread: (threadId: number) =>
+    request<{ stopped: boolean; returned: string[] }>(
+      "POST",
+      `/threads/${threadId}/stop`,
+    ),
+  /** `fallback`: start with the Bot's first fallback model. */
+  regenerate: (threadId: number, fallback = false) =>
+    request<{ ok: boolean }>(
+      "POST",
+      `/threads/${threadId}/regenerate${fallback ? "?fallback=true" : ""}`,
+    ),
+  resend: (threadId: number, fallback = false) =>
+    request<{ ok: boolean }>(
+      "POST",
+      `/threads/${threadId}/resend${fallback ? "?fallback=true" : ""}`,
+    ),
+  cancelQueued: (threadId: number, seq: number) =>
+    request<{ ok: boolean }>(
+      "POST",
+      `/threads/${threadId}/queue/${seq}/cancel`,
+    ),
+  promoteQueued: (threadId: number, seq: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${threadId}/queue/${seq}/now`),
+};
