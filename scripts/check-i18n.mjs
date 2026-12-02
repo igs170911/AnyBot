@@ -15,7 +15,11 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
 const allowFile = path.join(root, "scripts/i18n-allow.json");
 const CJK = /[㐀-鿿豈-﫿]/;
-const MODEL = ["crates/agent/src/prompt.rs", "crates/agent/src/prompt/"];
+const MODEL = [
+  "crates/agent/src/prompt.rs",
+  "crates/agent/src/prompt/",
+  "crates/agent/src/files/words.rs",
+];
 
 function* walk(dir, ext) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {

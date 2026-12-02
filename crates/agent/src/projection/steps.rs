@@ -32,6 +32,10 @@ pub struct StepItem {
     pub state: String,
     /// What it returned, once it has.
     pub result: Option<String>,
+    /// The output so far, while a command is still running.
+    pub live: Option<String>,
+    /// More for the list to show (a diff), once it has finished.
+    pub detail: Option<Value>,
     /// How long it took, in milliseconds.
     pub duration_ms: Option<u64>,
     /// Seq of the event that named the call.
@@ -101,9 +105,16 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
             args: b.get("args").cloned().unwrap_or(Value::Null),
             state: "waiting".into(),
             result: None,
+            live: None,
+            detail: None,
             duration_ms: None,
             seq: e.seq,
         }),
+        "tool.progress" => {
+            if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
+                s.live = Some(text(&b, "text"));
+            }
+        }
         "tool.started" => {
             if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
                 s.state = "running".into();
@@ -113,6 +124,8 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
             if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
                 s.state = text(&b, "outcome");
                 s.result = Some(text(&b, "text"));
+                s.live = None;
+                s.detail = b.get("detail").cloned();
                 s.duration_ms = b.get("duration_ms").and_then(Value::as_u64);
             }
         }

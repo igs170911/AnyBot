@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use std::future::Future;
 
-use anybot_agent::Agent;
+use anybot_agent::{Agent, Files, Toolbox};
 use anybot_provider::{AcpPool, Backoff};
 use anybot_store::{Db, Vault};
 use tokio::sync::{broadcast, watch};
@@ -17,7 +17,9 @@ use crate::tls::Tls;
 
 fn make_agent(db: &Db, vault: &Vault, backoff: Backoff, acp: &AcpPool) -> Agent {
     let gateway = SavedServices::new(db.clone(), vault.clone(), backoff, acp.clone());
-    Agent::new(db.clone(), Arc::new(gateway))
+    let files = Files::new(vault.clone());
+    let tools = Toolbox::default().with_files(&files);
+    Agent::with_toolbox(db.clone(), Arc::new(gateway), tools)
 }
 
 /// Cheap to clone; every handler gets one.

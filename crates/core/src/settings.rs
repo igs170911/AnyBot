@@ -234,6 +234,28 @@ pub static SETTINGS: &[SettingDef] = &[
         kind: SettingKind::Bool { default: false },
     },
     SettingDef {
+        key: "bot.work_dir",
+        label: "work folder",
+        help: "Where the Bot reads, writes and runs commands; empty means ~/AnyBot/<Bot name>.",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Text {
+            default: "",
+            validate: any_text,
+        },
+    },
+    SettingDef {
+        key: "files.env_strip",
+        label: "env names removed for commands",
+        help: "Environment variables whose name contains one of these (comma separated) are removed before a command runs.",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Text {
+            default: "_API_KEY,_TOKEN,_SECRET,LD_PRELOAD",
+            validate: any_text,
+        },
+    },
+    SettingDef {
         key: "bot.tools.browser",
         label: "瀏覽器",
         help: "允許 Bot 開網頁、查資料。",

@@ -104,7 +104,10 @@ impl Tool for ReadResult {
     fn schema(&self) -> Value {
         json!({
             "type": "object",
-            "properties": { "id": { "type": "integer", "description": "結果的編號" } },
+            "properties": {
+                "id": { "type": "integer", "description": "結果的編號" },
+                "offset": { "type": "integer", "description": "first character to read, for long output" },
+            },
             "required": ["id"],
         })
     }
@@ -113,6 +116,12 @@ impl Tool for ReadResult {
             let Some(id) = args["id"].as_u64() else {
                 return ToolOutput::error("id 要是整數");
             };
+            let offset = args["offset"]
+                .as_u64()
+                .map_or(0, |n| usize::try_from(n).unwrap_or(0));
+            if let Some(t) = crate::files::read_stored(&ctx.db, id, offset) {
+                return ToolOutput::ok(t);
+            }
             let events = ctx
                 .db
                 .thread_events_of_kind(ctx.thread_id, "tool.finished", id, id)

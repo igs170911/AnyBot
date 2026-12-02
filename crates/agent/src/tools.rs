@@ -23,7 +23,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use anybot_store::{Db, ViewCtx};
+use anybot_store::{Db, NewEvent, ViewCtx};
 use serde_json::Value;
 use tokio::sync::watch;
 
@@ -32,6 +32,9 @@ pub(crate) use builtin::utc_text;
 
 /// Longest result handed to the model, in characters.
 pub const MAX_RESULT_CHARS: usize = 20_000;
+
+/// Room for the note a tool writes where it cut its own output.
+const CUT_NOTE_ROOM: usize = 300;
 
 /// A boxed future, so the traits can be used as `dyn`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -43,6 +46,9 @@ pub struct ToolOutput {
     pub text: String,
     /// Whether the run failed.
     pub is_error: bool,
+    /// What the steps list shows besides the text (a diff of an edit); the
+    /// model never sees it.
+    pub detail: Option<Value>,
 }
 
 impl ToolOutput {
@@ -51,6 +57,7 @@ impl ToolOutput {
         Self {
             text: text.into(),
             is_error: false,
+            detail: None,
         }
     }
 
@@ -59,7 +66,15 @@ impl ToolOutput {
         Self {
             text: text.into(),
             is_error: true,
+            detail: None,
         }
+    }
+
+    /// The same result with something extra for the steps list.
+    #[must_use]
+    pub fn with_detail(mut self, detail: Value) -> Self {
+        self.detail = Some(detail);
+        self
     }
 }
 
@@ -74,6 +89,8 @@ pub struct ToolContext {
     pub thread_id: i64,
     /// The turn.
     pub turn_id: i64,
+    /// The step of the turn this call belongs to.
+    pub step: u32,
     /// The id of this call.
     pub call_id: String,
     /// Turns `true` when the user presses stop.
@@ -81,6 +98,19 @@ pub struct ToolContext {
 }
 
 impl ToolContext {
+    /// Show `text` as the output so far under this call's step (a command
+    /// that is still running). The caller has already hidden secrets in it.
+    pub async fn progress(&self, text: &str) {
+        let body = serde_json::json!({ "id": self.call_id, "text": text });
+        let mut e = NewEvent::new("tool.progress", "bot", body.to_string());
+        e.bot_id = Some(self.bot_id);
+        e.thread_id = Some(self.thread_id);
+        e.turn_id = Some(self.turn_id);
+        e.step = Some(i64::from(self.step));
+        // a missed progress line is not worth failing the tool for
+        let _ = self.db.append(e).await;
+    }
+
     /// Resolves when the user presses stop; never otherwise.
     pub async fn cancelled(&mut self) {
         if self.stop.wait_for(|v| *v).await.is_err() {
@@ -199,6 +229,16 @@ impl Toolbox {
         self.tools.push(tool);
     }
 
+    /// Add the file and command tools (`read_file`, `edit_file`, `list_dir`,
+    /// `search`, `shell`, `terminal`).
+    #[must_use]
+    pub fn with_files(mut self, files: &crate::Files) -> Self {
+        for t in files.tools() {
+            self.register(t);
+        }
+        self
+    }
+
     /// Put `gate` in front of every tool run.
     #[must_use]
     pub fn with_gate(mut self, gate: Arc<dyn Gate>) -> Self {
@@ -242,7 +282,8 @@ impl Toolbox {
 
 /// `text` cut to [`MAX_RESULT_CHARS`], with a note when it was cut.
 pub fn clip(text: &str) -> String {
-    if text.chars().count() <= MAX_RESULT_CHARS {
+    // a tool that already cut its output (head, note, tail) may run a little over
+    if text.chars().count() <= MAX_RESULT_CHARS + CUT_NOTE_ROOM {
         return text.to_owned();
     }
     let head: String = text.chars().take(MAX_RESULT_CHARS).collect();
