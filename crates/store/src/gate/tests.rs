@@ -98,3 +98,44 @@ async fn every_change_tells_the_pages() {
         .count();
     assert_eq!(n, 3);
 }
+
+const MIGRATION_0029: &str = include_str!("../../migrations/0029_harmless_tools.sql");
+
+fn targets(rules: &[crate::GateRule], name: &str) -> usize {
+    rules
+        .iter()
+        .filter(|r| r.category == "tool" && r.target == name)
+        .count()
+}
+
+#[tokio::test]
+async fn an_older_database_gets_the_new_harmless_tools_once() {
+    let db = Db::open(&temp_dir("gate-0029")).unwrap();
+    // Bot 7: made before #283, so its harmless rule lacks the new tools
+    for r in db.gate_rules(7).await.unwrap() {
+        if ["work_notes", "ask_user", "activity_search"].contains(&r.target.as_str()) {
+            db.gate_delete_rule(r.id).await.unwrap();
+        }
+    }
+    // Bot 8: its user removed the harmless rule altogether
+    for r in db.gate_rules(8).await.unwrap() {
+        if r.note == "@harmless" {
+            db.gate_delete_rule(r.id).await.unwrap();
+        }
+    }
+    for _ in 0..2 {
+        db.write(|c| Ok(c.execute_batch(MIGRATION_0029)?))
+            .await
+            .unwrap();
+    }
+    let seven = db.gate_rules(7).await.unwrap();
+    for name in ["work_notes", "ask_user", "activity_search"] {
+        assert_eq!(targets(&seven, name), 1, "{name} added once");
+    }
+    let eight = db.gate_rules(8).await.unwrap();
+    assert_eq!(
+        targets(&eight, "work_notes"),
+        0,
+        "a removed rule stays removed"
+    );
+}
