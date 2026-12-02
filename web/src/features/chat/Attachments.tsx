@@ -1,17 +1,19 @@
 import { File as FileIcon, Paperclip, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { t, useT } from "../../i18n";
 import type { AttachmentInfo } from "../../lib/api";
 import { humanSize } from "./attachments";
 
 /** The paperclip: opens the system's file picker. */
 export function PaperclipButton({ onPick }: { onPick: (f: File[]) => void }) {
+  useT();
   const input = useRef<HTMLInputElement>(null);
   return (
     <span className="composer-attach">
       <button
         type="button"
         className="round ghost"
-        aria-label="附加檔案"
+        aria-label={t("chat.files.attach")}
         onClick={() => input.current?.click()}
       >
         <Paperclip size={18} />
@@ -72,10 +74,11 @@ export function useDropFiles(onDrop: (f: File[]) => void) {
 }
 
 export function DropCover() {
+  useT();
   return (
     <div className="drop-cover" aria-live="polite">
       <Paperclip size={22} />
-      放開就加進這則訊息
+      {t("chat.files.dropHere")}
     </div>
   );
 }
@@ -85,6 +88,7 @@ export function FileCard(props: {
   file: AttachmentInfo;
   onRemove?: () => void;
 }) {
+  useT();
   const { file, onRemove } = props;
   const href = `/api/attachments/${file.id}`;
   return (
@@ -109,7 +113,7 @@ export function FileCard(props: {
         <button
           type="button"
           className="file-x"
-          aria-label={`移除 ${file.name}`}
+          aria-label={t("chat.files.remove", { name: file.name })}
           onClick={onRemove}
         >
           <X size={14} />
@@ -126,6 +130,7 @@ export function Chips(props: {
   error: string;
   onRemove: (id: string) => void;
 }) {
+  useT();
   if (props.files.length === 0 && !props.busy && !props.error) return null;
   return (
     <div className="chips">
@@ -138,7 +143,9 @@ export function Chips(props: {
         {props.files.map((f) => (
           <FileCard key={f.id} file={f} onRemove={() => props.onRemove(f.id)} />
         ))}
-        {props.busy ? <span className="sub">上傳中…</span> : null}
+        {props.busy ? (
+          <span className="sub">{t("chat.files.uploading")}</span>
+        ) : null}
       </div>
     </div>
   );

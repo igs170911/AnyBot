@@ -1,6 +1,7 @@
 import { MoreHorizontal, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
+import { t, useT } from "../../i18n";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** One line of a message's ⋯ menu. */
@@ -59,6 +60,7 @@ export function MessageMenu(props: {
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
+  useT();
   const { items, info, open, setOpen } = props;
   const box = useRef<HTMLSpanElement>(null);
   const pop = usePlacement<HTMLSpanElement>(open, box, { align: "end" });
@@ -81,7 +83,7 @@ export function MessageMenu(props: {
       <button
         type="button"
         className="msg-more"
-        aria-label="更多選項"
+        aria-label={t("chat.msg.moreOptions")}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         onBlur={(e) => {

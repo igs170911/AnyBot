@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { t, useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import type { Decision } from "../../lib/loopApi";
 import { go } from "../../lib/router";
@@ -35,6 +36,7 @@ export function ChatView({
   threadId?: number;
   seq?: number;
 }) {
+  useT();
   const chat = useChat(bot.id, threadId);
   const draft = useDraft(chat.threadId);
   const { members } = useMembers(bot);
@@ -195,7 +197,7 @@ export function ChatView({
         <div className="chat-col">
           {state.hasMore ? (
             <div ref={top} className="older">
-              載入更早的訊息…
+              {t("chat.msg.older")}
             </div>
           ) : null}
           {state.forkedFrom ? (
@@ -212,7 +214,9 @@ export function ChatView({
                 className="fork-note"
                 href={`#/chat/${bot.id}/${state.forkedFrom.thread_id}/${state.forkedFrom.seq}`}
               >
-                從「{state.forkedFrom.title || "新對話"}」開的新對話
+                {t("chat.msg.forkedFrom", {
+                  title: state.forkedFrom.title || t("chat.msg.newChat"),
+                })}
               </a>
             </>
           ) : null}
@@ -220,7 +224,7 @@ export function ChatView({
           state.items.length === 0 &&
           state.pending.length === 0 &&
           !state.forkedFrom ? (
-            <EmptyState bot={bot} send={(t) => chat.send(t, "queue")} />
+            <EmptyState bot={bot} send={(text) => chat.send(text, "queue")} />
           ) : null}
           <Messages
             items={state.items}
@@ -255,33 +259,36 @@ export function ChatView({
               mood={mood}
               override={
                 speaker
-                  ? `${speaker.name} 正在回答${
+                  ? `${t("chat.status.answering", { name: speaker.name })}${
                       answering?.nth != null && answering.total != null
-                        ? `（${answering.nth}/${answering.total}）`
+                        ? t("chat.status.answeringNth", {
+                            nth: answering.nth,
+                            total: answering.total,
+                          })
                         : ""
                     }`
                   : waitingForYou(state.items)
-                    ? "等你決定"
+                    ? t("chat.status.decide")
                     : tool
-                      ? `正在執行：${tool}`
+                      ? t("chat.status.running", { tool })
                       : undefined
               }
             />
           </div>
           {state.queued ? (
-            <p className="sub waiting-note">排隊中，前面的對話結束就輪到這個</p>
+            <p className="sub waiting-note">{t("chat.status.waitTurn")}</p>
           ) : null}
           {chat.error ? <p className="error">{chat.error}</p> : null}
           {state.queue.map((q) => (
             <p key={q.seq} className="queued" data-queued={q.seq}>
               <span className="q-text">
-                已排入「{q.text}」，{bot.name} 會在這一輪結束後看到
+                {t("chat.status.queuedText", { text: q.text, bot: bot.name })}
               </span>
               <button type="button" onClick={() => chat.promote(q.seq)}>
-                立刻插話
+                {t("chat.composer.interject")}
               </button>
               <button type="button" onClick={() => chat.cancel(q.seq)}>
-                取消
+                {t("chat.status.cancel")}
               </button>
             </p>
           ))}

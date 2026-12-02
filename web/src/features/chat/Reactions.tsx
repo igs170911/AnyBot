@@ -1,5 +1,6 @@
 import { SmilePlus } from "lucide-react";
 import { type RefObject, useRef } from "react";
+import { t, useT } from "../../i18n";
 import { type Align, usePlacement } from "../../ui/usePlacement";
 
 /** The reactions offered at once; the rest sit under 「更多表情符號」. */
@@ -39,12 +40,13 @@ export function ReactionPicker(props: {
   anchor: RefObject<HTMLElement | null>;
   align: Align;
 }) {
+  useT();
   const pop = usePlacement(true, props.anchor, { align: props.align });
   return (
     <div
       className="react-pop"
       role="dialog"
-      aria-label="新增表情回應"
+      aria-label={t("chat.react.add")}
       ref={pop}
     >
       <div className="react-quick">
@@ -61,7 +63,7 @@ export function ReactionPicker(props: {
         ))}
       </div>
       <div className="react-sep" />
-      <p className="react-cap">更多表情符號</p>
+      <p className="react-cap">{t("chat.react.more")}</p>
       <div className="react-grid">
         {MORE.map((e) => (
           <button
@@ -91,6 +93,7 @@ export function ReactionPills(props: {
   setPicking: (open: boolean) => void;
   onPick: (emoji: string) => void;
 }) {
+  useT();
   const seen = useRef(new Set(props.emojis));
   const add = useRef<HTMLButtonElement>(null);
   if (props.emojis.length === 0) return null;
@@ -103,8 +106,8 @@ export function ReactionPills(props: {
           key={e}
           type="button"
           className={fresh.includes(e) ? "react mine fresh" : "react mine"}
-          title="你的回應，按一下移除"
-          aria-label={`移除回應 ${e}`}
+          title={t("chat.react.mine")}
+          aria-label={t("chat.react.remove", { e })}
           onClick={() => props.onRemove(e)}
         >
           <span className="react-e">{e}</span>
@@ -115,8 +118,8 @@ export function ReactionPills(props: {
         type="button"
         className="react add"
         ref={add}
-        title="新增表情回應"
-        aria-label="再加一個表情回應"
+        title={t("chat.react.add")}
+        aria-label={t("chat.react.addAnother")}
         aria-expanded={props.picking}
         onClick={() => props.setPicking(!props.picking)}
       >

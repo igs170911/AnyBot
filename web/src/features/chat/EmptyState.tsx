@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { t, useT } from "../../i18n";
 import { api, type Bot, type BotTemplate } from "../../lib/api";
 import { introLine, pickSuggestions, templateOf } from "./suggestions";
 import "./empty.css";
@@ -18,11 +19,12 @@ const templates = () => {
  * try; a click sends that text as if it were typed.
  */
 export function EmptyState(props: { bot: Bot; send: (text: string) => void }) {
+  useT();
   const { bot, send } = props;
   const [list, setList] = useState<BotTemplate[]>([]);
   useEffect(() => {
     let alive = true;
-    void templates().then((t) => alive && setList(t));
+    void templates().then((l) => alive && setList(l));
     return () => {
       alive = false;
     };
@@ -30,7 +32,7 @@ export function EmptyState(props: { bot: Bot; send: (text: string) => void }) {
   return (
     <div className="empty-chat">
       <BotFace face={bot.face} scale={5} state="done" />
-      <h2>嗨，我是{bot.name}</h2>
+      <h2>{t("chat.hello", { name: bot.name })}</h2>
       <p className="empty-intro">{introLine(bot, list)}</p>
       <div className="empty-chips">
         {pickSuggestions(templateOf(bot, list)).map((s) => (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../../i18n";
 import {
   ApiError,
   type AttachmentInfo,
@@ -22,7 +23,7 @@ import {
 } from "./chatState";
 
 function message(e: unknown): string {
-  return e instanceof Error ? gateError(e.message) : "發生錯誤";
+  return e instanceof Error ? gateError(e.message) : t("chat.err.generic");
 }
 
 /**

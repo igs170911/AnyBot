@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t, useT } from "../../i18n";
 import { type ContextInfo, loopApi } from "../../lib/loopApi";
 import { Button } from "../../ui/Button";
 import { reasonOf } from "../../ui/toastStore";
@@ -21,6 +22,7 @@ export function ContextBar(props: {
   /** A turn is running; the summary then waits. */
   busy: boolean;
 }) {
+  useT();
   const { threadId, refresh, busy } = props;
   const [info, setInfo] = useState<ContextInfo | null>(null);
   const [working, setWorking] = useState(false);
@@ -51,7 +53,7 @@ export function ContextBar(props: {
   return (
     <div className="ctx-bar" data-level={levelOf(info)}>
       <div className="chat-col ctx-row">
-        <span className="ctx-label">對話長度</span>
+        <span className="ctx-label">{t("chat.msg.ctxLength")}</span>
         <div className="ctx-meter" aria-hidden="true">
           <i style={{ width: `${Math.min(100, info.percent)}%` }} />
         </div>
@@ -62,7 +64,7 @@ export function ContextBar(props: {
           disabled={busy || working}
           onClick={summarize}
         >
-          {working ? "整理中…" : "整理對話"}
+          {working ? t("chat.msg.summarizing") : t("chat.msg.summarize")}
         </Button>
       </div>
       {error ? (

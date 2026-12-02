@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { t, useT } from "../../i18n";
 
 /** The "‹ 1/2 ›" under an answer that was written again; `at` counts from 0. */
 export function VersionSwitch(props: {
@@ -6,12 +7,13 @@ export function VersionSwitch(props: {
   total: number;
   pick: (n: number) => void;
 }) {
+  useT();
   const { at, total, pick } = props;
   return (
     <span className="versions">
       <button
         type="button"
-        aria-label="上一個版本"
+        aria-label={t("chat.reply.prev")}
         disabled={at === 0}
         onClick={() => pick(at - 1)}
       >
@@ -22,7 +24,7 @@ export function VersionSwitch(props: {
       </span>
       <button
         type="button"
-        aria-label="下一個版本"
+        aria-label={t("chat.reply.next")}
         disabled={at === total - 1}
         onClick={() => pick(at + 1)}
       >

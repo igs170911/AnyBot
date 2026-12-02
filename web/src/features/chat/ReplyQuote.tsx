@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { t, useT } from "../../i18n";
 import { plainText } from "../../lib/plainText";
 import { splitQuote } from "./quote";
 
@@ -22,17 +23,18 @@ export function ReplyBar(props: {
   text: string;
   onCancel: () => void;
 }) {
+  useT();
   return (
     <div className="reply-bar">
       <div className="reply-bar-body">
-        <b>回覆 {props.who}</b>
+        <b>{t("chat.reply.to", { who: props.who })}</b>
         <span>{plainText(props.text)}</span>
       </div>
       <button
         type="button"
         className="ib"
-        aria-label="取消回覆"
-        title="取消回覆"
+        aria-label={t("chat.reply.cancel")}
+        title={t("chat.reply.cancel")}
         onClick={props.onCancel}
       >
         <X size={15} />

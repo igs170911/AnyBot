@@ -1,3 +1,4 @@
+import { t } from "../../i18n";
 import type { PlanRow, Provider } from "../../lib/api";
 import { resetClock } from "../../lib/planReset";
 
@@ -41,8 +42,8 @@ export function planRecovery(
 }
 
 const join = (parts: (string | null)[]) => {
-  const text = parts.filter(Boolean).join("。");
-  return text ? `${text}。` : null;
+  const text = parts.filter(Boolean).join(t("chat.err.join"));
+  return text ? `${text}${t("chat.err.end")}` : null;
 };
 
 /** What a failed answer says in plain words, and which buttons it offers. */
@@ -51,85 +52,86 @@ export function describeError(
   ctx: ErrorCtx,
 ): ErrorCardInfo {
   const p = ctx.provider;
-  const name = p?.name ?? "模型服務";
+  const name = p?.name ?? t("chat.err.service");
   const agent = p?.mode === "agent";
-  const via = ctx.fallback ? "也可以先用備用模型回答這一題" : null;
+  const via = ctx.fallback ? t("chat.err.viaFallback") : null;
   const fb: CardAction[] = ctx.fallback ? ["fallback"] : [];
   const { row, resetAt } = planRecovery(p, ctx.now);
   switch (error.kind) {
     case "quota_exceeded":
       return {
         title: row
-          ? `${name} 的「${row.label}」額度用完了`
-          : `${name} 的額度用完了`,
-        detail: join([resetAt ? `${resetAt} 會恢復` : null, via]),
+          ? t("chat.err.quotaRow", { name, row: row.label })
+          : t("chat.err.quota", { name }),
+        detail: join([
+          resetAt ? t("chat.err.resets", { at: resetAt }) : null,
+          via,
+        ]),
         actions: [...fb, "later", ...(p?.plan ? (["usage"] as const) : [])],
       };
     case "temporary":
       return {
-        title: `${name} 暫時沒空`,
-        detail: join([resetAt ? `${resetAt} 會恢復` : "通常過一會兒就好", via]),
+        title: t("chat.err.busy", { name }),
+        detail: join([
+          resetAt ? t("chat.err.resets", { at: resetAt }) : t("chat.err.soon"),
+          via,
+        ]),
         actions: [...fb, "later", ...(p?.plan ? (["usage"] as const) : [])],
       };
     case "auth_invalid":
       return agent
         ? {
-            title: `${name} 需要重新登入`,
+            title: t("chat.err.reauth", { name }),
             detail: p?.login
-              ? `在主機上執行「${p.login}」登入後，再按重試`
-              : "在主機上重新登入後，再按重試",
+              ? t("chat.err.reauthCmd", { cmd: p.login })
+              : t("chat.err.reauthPlain"),
             actions: [...fb, "retry"],
           }
         : {
-            title: `${name} 的金鑰不能用`,
-            detail: join(["到 管理 › 模型 換一把金鑰，再按重試"]),
+            title: t("chat.err.badKey", { name }),
+            detail: join([t("chat.err.badKeyHint")]),
             actions: [...fb, "retry", "models"],
           };
     case "unreachable":
       return {
-        title: `連不上 ${name}`,
-        detail: join(["確認它在執行、網路是通的", via]),
+        title: t("chat.err.unreachable", { name }),
+        detail: join([t("chat.err.unreachableHint"), via]),
         actions: [...fb, "later"],
       };
     case "context_too_long":
       return {
-        title: "這段對話太長，模型放不下",
-        detail: join(["開一個新對話，或換一個容量大的模型"]),
+        title: t("chat.err.tooLong"),
+        detail: join([t("chat.err.tooLongHint")]),
         actions: [...fb],
       };
     case "unsupported":
       return {
-        title: `${name} 不支援這個要求`,
+        title: t("chat.err.unsupported", { name }),
         detail: join([error.message || null, via]),
         actions: [...fb, "models"],
       };
     case "interrupted":
       return {
-        title: "主機中途重開了，這一題沒答完",
+        title: t("chat.err.interrupted"),
         detail: null,
         actions: ["retry"],
       };
     case "no_model":
       return {
-        title: "這個 Bot 還沒有設定模型",
-        detail: "到 Bot 的設定選一個模型",
+        title: t("chat.err.noModel"),
+        detail: t("chat.err.noModelHint"),
         actions: ["bot"],
       };
     default:
       return {
-        title: error.message || "回答時出了點問題",
-        detail: via ? `${via}。` : null,
+        title: error.message || t("chat.err.other"),
+        detail: via ? `${via}${t("chat.err.end")}` : null,
         actions: [...fb, "retry"],
       };
   }
 }
 
 /** The label of each button. */
-export const ACTION_LABEL: Record<CardAction, string> = {
-  fallback: "用備用模型",
-  retry: "重試",
-  later: "稍後重試",
-  usage: "看用量",
-  models: "去設定",
-  bot: "設定模型",
-};
+export function actionLabel(a: CardAction): string {
+  return t(`chat.err.${a}`);
+}

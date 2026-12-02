@@ -1,6 +1,7 @@
 import { ListChecks, RefreshCw } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { t, useT } from "../../i18n";
 import type {
   AttachmentInfo,
   Bot,
@@ -46,6 +47,7 @@ function Row(props: {
   children: ReactNode;
   menuFirst?: boolean;
 }) {
+  useT();
   const [open, setOpen] = useState(false);
   const press = useLongPress(() => setOpen(true));
   const menu = props.items ? (
@@ -105,6 +107,7 @@ function Reply(props: {
   /** The chat's Bot, named on its approval card. */
   botName?: string;
 }) {
+  useT();
   const { item, shown, again, ops } = props;
   const stopped =
     shown.status === "stopped" ||
@@ -163,8 +166,10 @@ function Reply(props: {
           {props.all > 1 ? (
             <VersionSwitch at={props.at} total={props.all} pick={props.pick} />
           ) : null}
-          {stopped ? "已停止" : ""}
-          {shown.status === "interrupted" && !props.latest ? "已中斷" : ""}
+          {stopped ? t("chat.msg.stopped") : ""}
+          {shown.status === "interrupted" && !props.latest
+            ? t("chat.msg.interrupted")
+            : ""}
         </p>
       ) : null}
     </div>
@@ -178,6 +183,7 @@ function BotRow(props: {
   last: boolean;
   botName?: string;
 }) {
+  useT();
   const { item, ops, last } = props;
   const [picked, setPicked] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
@@ -202,7 +208,7 @@ function BotRow(props: {
     if (can)
       menuItems.push({
         key: "again",
-        label: "重新產生",
+        label: t("chat.msg.regenerate"),
         icon: <RefreshCw size={14} />,
         run: ops.onRegenerate,
       });
@@ -284,12 +290,13 @@ function UserRow(props: {
   ops?: MessageOps;
   noReply: boolean;
 }) {
+  useT();
   const { ops, text, seq } = props;
   const items = ops
     ? [
         copyItem(text),
         selectItem(ops, text),
-        quoteItem(ops, text, "你"),
+        quoteItem(ops, text, t("chat.msg.you")),
         forkItem(ops, seq),
       ]
     : null;
@@ -305,10 +312,10 @@ function UserRow(props: {
       </Row>
       {ops && props.noReply ? (
         <p className="noreply">
-          還沒有回覆
+          {t("chat.msg.noReply")}
           <button type="button" onClick={ops.onResend}>
             <RefreshCw size={13} />
-            重新傳送
+            {t("chat.msg.resend")}
           </button>
         </p>
       ) : null}
@@ -350,6 +357,7 @@ export function Messages(props: {
   /** The chat's Bot, named on its approval card. */
   botName?: string;
 }) {
+  useT();
   const { items, pending, queue = [], onRetry, ops, members = [] } = props;
   const tags = speakerTags(items);
   const last = lastReal(items);
@@ -366,7 +374,7 @@ export function Messages(props: {
             ) : null}
             {i.kind === "bot" && i.seq === props.unreadSeq ? (
               <p className="unread-line" data-unread>
-                以下為未讀
+                {t("chat.msg.unread")}
               </p>
             ) : null}
             {i.kind === "notice" ? (
@@ -417,7 +425,7 @@ export function Messages(props: {
                 className="retry"
                 onClick={() => onRetry(p.clientId)}
               >
-                重送
+                {t("chat.msg.retry")}
               </button>
             ) : null}
           </div>

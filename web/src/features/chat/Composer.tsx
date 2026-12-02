@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { t, useT } from "../../i18n";
 import type { AttachmentInfo, Bot } from "../../lib/api";
 import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
 import { pastedName, useAttachments } from "./attachments";
@@ -36,6 +37,7 @@ export function Composer(props: {
   ) => void;
   onStop: () => void;
 }) {
+  useT();
   const { text, setText } = props;
   const box = useRef<HTMLTextAreaElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -142,8 +144,8 @@ export function Composer(props: {
           onPaste={paste}
           rows={1}
           value={text}
-          placeholder={`傳訊息給 ${props.botName}`}
-          aria-label="訊息"
+          placeholder={t("chat.composer.placeholder", { name: props.botName })}
+          aria-label={t("chat.composer.label")}
           onChange={(e) => {
             setText(e.target.value);
             look(e.target);

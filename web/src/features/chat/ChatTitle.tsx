@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
+import { t, useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 
@@ -16,6 +17,7 @@ export function ChatTitle({
   /** Draws the title itself (as a button that switches conversations). */
   switcher?: (title: string) => ReactNode;
 }) {
+  useT();
   const [title, setTitle] = useState("");
   useEffect(() => {
     setTitle("");
@@ -33,9 +35,9 @@ export function ChatTitle({
   return (
     <>
       {switcher ? (
-        switcher(title || "新對話")
+        switcher(title || t("chat.msg.newChat"))
       ) : (
-        <span className="title">{title || "新對話"}</span>
+        <span className="title">{title || t("chat.msg.newChat")}</span>
       )}
       <span className="grow" />
       {menu}

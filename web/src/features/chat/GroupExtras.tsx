@@ -1,10 +1,12 @@
 import { Plus } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { t, useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** The composer's ＋: its first line names the members and opens the group's settings. */
 export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
+  useT();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
   const pop = usePlacement<HTMLSpanElement>(open, box);
@@ -21,7 +23,7 @@ export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
       <button
         type="button"
         className="round"
-        aria-label="更多"
+        aria-label={t("chat.composer.more")}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -30,7 +32,11 @@ export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
       {open ? (
         <span className="composer-pop" role="menu" ref={pop}>
           <a role="menuitem" href={`#/manage/bot/${chat.id}`}>
-            成員：{members.map((m) => m.name).join("、")}
+            {t("chat.composer.membersLine", {
+              names: members
+                .map((m) => m.name)
+                .join(t("chat.composer.nameSep")),
+            })}
           </a>
         </span>
       ) : null}
@@ -51,9 +57,14 @@ export function MentionList({
   /** The input box it opens above. */
   anchor: RefObject<HTMLElement | null>;
 }) {
+  useT();
   const pop = usePlacement<HTMLUListElement>(true, anchor, { side: "above" });
   return (
-    <ul className="mention-list" aria-label="成員" ref={pop}>
+    <ul
+      className="mention-list"
+      aria-label={t("chat.composer.members")}
+      ref={pop}
+    >
       {matches.map((m, i) => (
         <li key={m.id}>
           <button

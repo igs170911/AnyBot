@@ -1,5 +1,6 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
 import { PHRASE_MS, PHRASES, StatusText } from "./StatusText";
 
 afterEach(() => vi.useRealTimers());
@@ -9,20 +10,20 @@ describe("StatusText", () => {
     vi.useFakeTimers();
     const { container } = render(<StatusText mood="think" />);
     const el = () => container.querySelector(".shimmer");
-    expect(el()?.textContent).toBe(PHRASES.think[0]);
+    expect(el()?.textContent).toBe(t(PHRASES.think[0]));
     act(() => {
       vi.advanceTimersByTime(PHRASE_MS);
     });
-    expect(el()?.textContent).toBe(PHRASES.think[1]);
+    expect(el()?.textContent).toBe(t(PHRASES.think[1]));
     act(() => {
       vi.advanceTimersByTime(PHRASE_MS * 2);
     });
-    expect(el()?.textContent).toBe(PHRASES.think[0]);
+    expect(el()?.textContent).toBe(t(PHRASES.think[0]));
   });
   it("uses the writing phrases while typing", () => {
     const { container } = render(<StatusText mood="type" />);
     expect(container.querySelector(".shimmer")?.textContent).toBe(
-      PHRASES.type[0],
+      t(PHRASES.type[0]),
     );
   });
   it("is bold and still when not working", () => {
