@@ -64,10 +64,8 @@
   margin-right: 14px;
 }
 
+/* placed by usePlacement */
 .more-menu {
-  position: absolute;
-  right: 0;
-  top: 100%;
   z-index: 5;
   min-width: 120px;
   padding: 6px;

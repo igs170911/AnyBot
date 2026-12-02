@@ -1,11 +1,13 @@
 import { Plus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import type { Bot } from "../../lib/api";
+import { usePlacement } from "../../ui/usePlacement";
 
 /** The composer's ＋: its first line names the members and opens the group's settings. */
 export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLSpanElement>(null);
+  const pop = usePlacement<HTMLSpanElement>(open, box);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => {
@@ -26,7 +28,7 @@ export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
         <Plus size={18} />
       </button>
       {open ? (
-        <span className="composer-pop" role="menu">
+        <span className="composer-pop" role="menu" ref={pop}>
           <a role="menuitem" href={`#/manage/bot/${chat.id}`}>
             成員：{members.map((m) => m.name).join("、")}
           </a>
@@ -41,13 +43,17 @@ export function MentionList({
   matches,
   active,
   pick,
+  anchor,
 }: {
   matches: Bot[];
   active: number;
   pick: (b: Bot) => void;
+  /** The input box it opens above. */
+  anchor: RefObject<HTMLElement | null>;
 }) {
+  const pop = usePlacement<HTMLUListElement>(true, anchor, { side: "above" });
   return (
-    <ul className="mention-list" aria-label="成員">
+    <ul className="mention-list" aria-label="成員" ref={pop}>
       {matches.map((m, i) => (
         <li key={m.id}>
           <button

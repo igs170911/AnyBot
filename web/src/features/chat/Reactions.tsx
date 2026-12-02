@@ -1,6 +1,6 @@
 import { SmilePlus } from "lucide-react";
-import { useRef } from "react";
-import { useFlipUp } from "./ReplyActions";
+import { type RefObject, useRef } from "react";
+import { type Align, usePlacement } from "../../ui/usePlacement";
 
 /** The reactions offered at once; the rest sit under 「更多表情符號」. */
 export const QUICK = ["❤️", "👍", "😂", "🎉", "🙏", "👀"];
@@ -35,9 +35,18 @@ export const MORE = [
 export function ReactionPicker(props: {
   mine: string[];
   onPick: (emoji: string) => void;
+  /** What opened it, and which edge of that it lines up with. */
+  anchor: RefObject<HTMLElement | null>;
+  align: Align;
 }) {
+  const pop = usePlacement(true, props.anchor, { align: props.align });
   return (
-    <div className="react-pop" role="dialog" aria-label="新增表情回應">
+    <div
+      className="react-pop"
+      role="dialog"
+      aria-label="新增表情回應"
+      ref={pop}
+    >
       <div className="react-quick">
         {QUICK.map((e) => (
           <button
@@ -83,13 +92,12 @@ export function ReactionPills(props: {
   onPick: (emoji: string) => void;
 }) {
   const seen = useRef(new Set(props.emojis));
-  const box = useRef<HTMLDivElement>(null);
-  useFlipUp(props.picking, box);
+  const add = useRef<HTMLButtonElement>(null);
   if (props.emojis.length === 0) return null;
   const fresh = props.emojis.filter((e) => !seen.current.has(e));
   for (const e of props.emojis) seen.current.add(e);
   return (
-    <div className="reacts" ref={box}>
+    <div className="reacts">
       {props.emojis.map((e) => (
         <button
           key={e}
@@ -106,6 +114,7 @@ export function ReactionPills(props: {
       <button
         type="button"
         className="react add"
+        ref={add}
         title="新增表情回應"
         aria-label="再加一個表情回應"
         aria-expanded={props.picking}
@@ -115,6 +124,8 @@ export function ReactionPills(props: {
       </button>
       {props.picking ? (
         <ReactionPicker
+          anchor={add}
+          align="start"
           mine={props.emojis}
           onPick={(e) => {
             props.setPicking(false);

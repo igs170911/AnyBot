@@ -125,24 +125,15 @@
   }
 }
 
+/* placed by usePlacement (fixed, kept inside the window) */
 .hov .msg-pop,
 .react-pop {
-  position: absolute;
-  top: 100%;
-  right: 0;
   z-index: 6;
-  max-width: calc(100vw - 32px);
   padding: 6px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--card);
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
-}
-
-.hov .msg-pop.up,
-.react-pop.up {
-  top: auto;
-  bottom: 100%;
 }
 
 .hov .msg-pop {
@@ -275,17 +266,6 @@
   .react.add {
     opacity: 1;
   }
-}
-
-/* the picker opened from the pills hangs from their left end */
-.reacts .react-pop {
-  right: auto;
-  left: 0;
-  margin-top: 6px;
-}
-
-.reacts .react-pop.up {
-  margin: 0 0 6px;
 }
 
 .react.fresh {

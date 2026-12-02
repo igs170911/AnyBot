@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from "react";
+import { type Ref, useState } from "react";
 import { api, type Bot, type Group } from "../../lib/api";
 import { go } from "../../lib/router";
 
@@ -11,14 +11,14 @@ export function BotMenu({
   changed,
   newGroup,
   close,
-  style,
+  popRef,
 }: {
   bot: Bot;
   groups: Group[];
   changed: () => void;
   newGroup: NewGroup;
   close: () => void;
-  style: CSSProperties;
+  popRef: Ref<HTMLDivElement>;
 }) {
   const [moving, setMoving] = useState(false);
   const patch = (p: Parameters<typeof api.updateBot>[1]) => {
@@ -31,7 +31,7 @@ export function BotMenu({
   return (
     <div
       className="rail-pop"
-      style={style}
+      ref={popRef}
       role="menu"
       aria-label={`${bot.name} 選項`}
     >

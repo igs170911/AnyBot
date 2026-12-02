@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, api, type Provider } from "../../../lib/api";
 import { LOCALITY } from "../../../lib/destination";
 import { BrandLogo } from "../../../ui/BrandLogo";
+import { usePlacement } from "../../../ui/usePlacement";
 import { ServicePanel } from "./ServicePanel";
 import { detailOf, statusOf } from "./status";
 
@@ -18,6 +19,7 @@ function MoreMenu({
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const pop = usePlacement(open, box, { align: "end" });
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => {
@@ -59,7 +61,7 @@ function MoreMenu({
         <Ellipsis size={18} />
       </button>
       {open && (
-        <div className="more-menu" role="menu">
+        <div className="more-menu" role="menu" ref={pop}>
           <button type="button" role="menuitem" onClick={remove}>
             <Trash2 size={15} />
             刪除

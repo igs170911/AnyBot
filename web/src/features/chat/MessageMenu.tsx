@@ -1,6 +1,7 @@
 import { MoreHorizontal, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef } from "react";
+import { usePlacement } from "../../ui/usePlacement";
 
 /** One line of a message's ⋯ menu. */
 export type MenuItem = {
@@ -60,6 +61,12 @@ export function MessageMenu(props: {
 }) {
   const { items, info, open, setOpen } = props;
   const box = useRef<HTMLSpanElement>(null);
+  const pop = usePlacement<HTMLSpanElement>(open, box, { align: "end" });
+  // The late close after the button loses focus must not shut a menu opened since.
+  const late = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (open) window.clearTimeout(late.current);
+  }, [open]);
   // A press anywhere else closes a menu that a long press opened.
   useEffect(() => {
     if (!open) return;
@@ -77,12 +84,14 @@ export function MessageMenu(props: {
         aria-label="更多選項"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onBlur={() => {
+          late.current = window.setTimeout(() => setOpen(false), 150);
+        }}
       >
         <MoreHorizontal size={16} />
       </button>
       {open ? (
-        <span className="msg-pop" role="menu">
+        <span className="msg-pop" role="menu" ref={pop}>
           {items.map((it) => (
             <button
               key={it.key}

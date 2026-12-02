@@ -67,7 +67,7 @@ function AddMenu({
         <Plus size={18} />
       </button>
       {pop.open ? (
-        <div className="rail-pop" style={pop.style} role="menu">
+        <div className="rail-pop" ref={pop.popRef} role="menu">
           <button
             type="button"
             role="menuitem"

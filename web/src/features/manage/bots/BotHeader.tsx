@@ -7,9 +7,10 @@ import {
   Trash2,
   Wand2,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
 import type { BotDetail } from "../../../lib/api";
+import { usePlacement } from "../../../ui/usePlacement";
 
 export function DefaultHeader() {
   return (
@@ -39,6 +40,8 @@ export function BotHeader({
 }) {
   const [name, setName] = useState(bot.name);
   const [menu, setMenu] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const pop = usePlacement(menu, wrap, { align: "end" });
   const commit = () => {
     const next = name.trim();
     if (next === "" || next === bot.name) setName(bot.name);
@@ -62,7 +65,7 @@ export function BotHeader({
           捏臉
         </button>
       </div>
-      <div className="menu-wrap">
+      <div className="menu-wrap" ref={wrap}>
         <button
           type="button"
           className="icon-btn"
@@ -73,7 +76,7 @@ export function BotHeader({
           <Ellipsis size={20} />
         </button>
         {menu && (
-          <div className="menu" role="menu">
+          <div className="menu" role="menu" ref={pop}>
             <button
               type="button"
               role="menuitem"

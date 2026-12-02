@@ -104,7 +104,7 @@ export function GroupHead({
       {pop.open ? (
         <div
           className="rail-pop"
-          style={pop.style}
+          ref={pop.popRef}
           role="menu"
           aria-label="分區操作"
         >

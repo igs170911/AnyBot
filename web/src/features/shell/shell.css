@@ -129,7 +129,14 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 12px 12px;
+  /* the last row ends 24px above the bottom bar, and the list fades out
+     into it instead of being cut off */
+  padding: 0 12px 24px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
+}
+
+.rail > .install-card {
+  margin: 0 12px 8px;
 }
 
 .rail-scroll > * {
@@ -333,7 +340,6 @@ button.me:hover {
 }
 
 .you-pop {
-  left: 12px;
   width: 212px;
 }
 

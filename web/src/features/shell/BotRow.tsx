@@ -74,7 +74,7 @@ export function BotRow({
           changed={changed}
           newGroup={newGroup}
           close={() => pop.setOpen(false)}
-          style={pop.style}
+          popRef={pop.popRef}
         />
       ) : null}
     </li>
@@ -131,7 +131,7 @@ export function PinnedCell({
           changed={changed}
           newGroup={newGroup}
           close={() => pop.setOpen(false)}
-          style={pop.style}
+          popRef={pop.popRef}
         />
       ) : null}
     </li>

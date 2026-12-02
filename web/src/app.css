@@ -223,6 +223,8 @@ button {
 }
 
 .col {
+  /* the page's action button (.page-head) sits at its right end, not the window's corner */
+  position: relative;
   width: 100%;
   max-width: 640px;
   margin: 0 auto;

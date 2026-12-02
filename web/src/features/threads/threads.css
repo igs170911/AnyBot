@@ -34,30 +34,29 @@
   color: var(--sub);
 }
 
+/* placed by usePlacement; the results scroll inside, the box stays put */
 .search-panel {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  right: 0;
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px;
+  gap: 8px;
+  width: 320px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--card);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
 }
 
 .search-results {
-  z-index: 30;
-  max-height: 60vh;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   list-style: none;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--card);
+  background: var(--paper);
 }
 
 .search-results li {
@@ -211,10 +210,8 @@
   }
 }
 
+/* placed by usePlacement */
 .thread-pop {
-  position: absolute;
-  top: 100%;
-  right: 4px;
   z-index: 30;
   min-width: 140px;
   padding: 4px;
@@ -275,11 +272,6 @@
 
 .thread-menu {
   position: relative;
-}
-
-.thread-menu .thread-pop {
-  right: 0;
-  top: calc(100% + 4px);
 }
 
 .dialog-input {

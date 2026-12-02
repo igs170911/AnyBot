@@ -1,5 +1,5 @@
 import { MoreHorizontal } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ChatThread } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
@@ -13,6 +13,7 @@ type Asking = "rename" | "delete" | null;
 export function ThreadMenu({ threadId }: { threadId: number }) {
   const [t, setT] = useState<ChatThread | null>(null);
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<Asking>(null);
   const [draft, setDraft] = useState("");
   const [problem, setProblem] = useState("");
@@ -55,7 +56,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
     remove: () => setAsking("delete"),
   };
   return (
-    <div className="thread-menu">
+    <div className="thread-menu" ref={wrap}>
       <button
         type="button"
         className="icon-btn"
@@ -68,6 +69,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
       {open ? (
         <ThreadPop
           t={t}
+          anchor={wrap}
           actions={actions}
           edit={actions.rename}
           close={() => setOpen(false)}

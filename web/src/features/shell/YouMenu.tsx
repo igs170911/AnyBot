@@ -11,7 +11,7 @@ export function YouMenu({
   install: Install;
   loggedOut: () => void;
 }) {
-  const pop = usePopover();
+  const pop = usePopover({ align: "start" });
   return (
     <div ref={pop.ref} className="you-menu">
       <button
@@ -27,11 +27,7 @@ export function YouMenu({
         你
       </button>
       {pop.open ? (
-        <div
-          className="rail-pop you-pop"
-          style={{ ...pop.style, right: "auto" }}
-          role="menu"
-        >
+        <div className="rail-pop you-pop" ref={pop.popRef} role="menu">
           {install.showMenu ? (
             <button
               type="button"

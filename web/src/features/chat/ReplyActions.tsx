@@ -1,31 +1,13 @@
 import { Reply, Smile } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 import { type MenuItem, MessageMenu } from "./MessageMenu";
 import { ReactionPicker } from "./Reactions";
 import { clock } from "./time";
 
-/** Open a popover upwards when hanging it below would be cut off by the scroller. */
-export function useFlipUp(
-  open: boolean,
-  el: React.RefObject<HTMLElement | null>,
-) {
-  useLayoutEffect(() => {
-    const pop = el.current?.querySelector<HTMLElement>(".react-pop, .msg-pop");
-    const box = el.current?.closest<HTMLElement>(".chat-scroll");
-    if (!open || !pop || !box) return;
-    pop.classList.remove("up");
-    const p = pop.getBoundingClientRect();
-    const b = box.getBoundingClientRect();
-    const a = el.current?.getBoundingClientRect();
-    if (a && p.bottom > b.bottom && a.top - b.top > p.height)
-      pop.classList.add("up");
-  });
-}
-
 /**
  * What shows beside an answer when the pointer is over it: add a reaction,
- * quote it, the ⋯ menu, and the exact time. All popovers hang from the right
- * edge of the chat column, so they never run off the screen.
+ * quote it, the ⋯ menu, and the exact time. The popovers are placed by
+ * `usePlacement`, so they never run off the screen.
  */
 export function ReplyActions(props: {
   items: MenuItem[];
@@ -39,13 +21,13 @@ export function ReplyActions(props: {
   onQuote?: () => void;
   onReact: (emoji: string) => void;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  useFlipUp(props.menu || props.picker, box);
+  const smile = useRef<HTMLButtonElement>(null);
   return (
-    <div className="hov" ref={box}>
+    <div className="hov">
       <button
         type="button"
         className="ib"
+        ref={smile}
         title="新增表情回應"
         aria-label="新增表情回應"
         aria-expanded={props.picker}
@@ -81,6 +63,8 @@ export function ReplyActions(props: {
       </time>
       {props.picker ? (
         <ReactionPicker
+          anchor={smile}
+          align="end"
           mine={props.mine}
           onPick={(e) => {
             props.setPicker(false);

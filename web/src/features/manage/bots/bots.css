@@ -118,9 +118,8 @@
   color: var(--sub);
 }
 
+/* placed by usePlacement */
 .menu {
-  position: absolute;
-  right: 0;
   z-index: 5;
   min-width: 120px;
   padding: 4px;

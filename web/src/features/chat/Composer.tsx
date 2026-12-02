@@ -38,6 +38,7 @@ export function Composer(props: {
 }) {
   const { text, setText } = props;
   const box = useRef<HTMLTextAreaElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const att = useAttachments();
   const has = text.trim() !== "" || att.files.length > 0;
   const over = useDropFiles(att.add);
@@ -123,12 +124,17 @@ export function Composer(props: {
           onCancel={() => setReplying(null)}
         />
       ) : null}
-      <div className="composer">
+      <div className="composer" ref={bar}>
         {props.group ? (
           <GroupPlus chat={props.group.chat} members={props.group.members} />
         ) : null}
         {picking ? (
-          <MentionList matches={matches} active={active} pick={pick} />
+          <MentionList
+            matches={matches}
+            active={active}
+            pick={pick}
+            anchor={bar}
+          />
         ) : null}
         <PaperclipButton onPick={att.add} />
         <textarea
