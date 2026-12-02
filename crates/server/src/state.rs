@@ -12,6 +12,7 @@ use tokio::sync::{broadcast, watch};
 use crate::api::ScanConfig;
 use crate::auth::Lockouts;
 use crate::gateway::SavedServices;
+use crate::tls::Tls;
 
 fn make_agent(db: &Db, vault: &Vault, backoff: Backoff, acp: &AcpPool) -> Agent {
     let gateway = SavedServices::new(db.clone(), vault.clone(), backoff, acp.clone());
@@ -30,6 +31,7 @@ pub struct AppState {
     agent: Agent,
     acp: AcpPool,
     scan: ScanConfig,
+    tls: Tls,
 }
 
 impl AppState {
@@ -47,6 +49,7 @@ impl AppState {
             revoked: broadcast::channel(64).0,
             backoff,
             scan: ScanConfig::default(),
+            tls: Tls::default(),
         }
     }
 
@@ -63,6 +66,19 @@ impl AppState {
     pub fn with_scan(mut self, scan: ScanConfig) -> Self {
         self.scan = scan;
         self
+    }
+
+    /// Issue certificates for `names` instead of this machine's (tests have no fixed network).
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_tls_names(mut self, names: Vec<String>) -> Self {
+        self.tls = Tls::with_names(names);
+        self
+    }
+
+    /// https: whether it is on and which certificate is served.
+    pub(crate) fn tls(&self) -> &Tls {
+        &self.tls
     }
 
     /// What the first-run Ollama scan looks at.
