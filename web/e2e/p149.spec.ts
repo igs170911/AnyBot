@@ -92,6 +92,9 @@ test("p149_screens_models_and_agents", async ({ browser }) => {
     );
     await page.screenshot({ path: `${SCREENS}/p149-add-agent.png` });
     await page.getByRole("button", { name: "完成" }).click();
+    await expect(
+      page.locator(".service-row", { hasText: "OpenCode" }),
+    ).toBeVisible();
 
     await page.screenshot({ path: `${SCREENS}/p149-service-list.png` });
     await page.locator(".service-row", { hasText: "Claude Code" }).click();
