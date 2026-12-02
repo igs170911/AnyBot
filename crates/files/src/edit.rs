@@ -43,7 +43,7 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
     let old_text = arg_str(args, "old_text").ok_or_else(|| words::need("old_text"))?;
     let new_text = arg_str(args, "new_text").ok_or_else(|| words::need("new_text"))?;
     let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id).await?;
-    let path = paths::resolve(&work, raw);
+    let path = paths::resolve(&work, raw)?;
     let name = paths::shown(&work, &path);
     if paths::is_private(&ctx.db, &path) {
         return Err(words::SAFE_HOME.to_owned());

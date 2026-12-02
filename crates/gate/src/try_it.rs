@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::extract::{Action, Where};
 use super::judge::{Call, Judgement, Why, judge_call};
-use super::matcher::{Base, Outcome, judge};
+use super::matcher::{Base, Judged, Outcome, judge};
 use super::{PermissionGate, path};
 
 /// What is typed into the box.
@@ -40,7 +40,8 @@ impl PermissionGate {
     ) -> Result<Judgement, anybot_store::Error> {
         let s = self.setup(bot_id).await?;
         let (home, work) = (self.inner.home.as_path(), s.work.as_path());
-        let (at, base) = (Where { home, work }, Base { home, work });
+        let own = self.inner.own.as_path();
+        let (at, base) = (Where { home, work, own }, Base { home, work });
         let text = input.text.trim();
         if input.category == "command" {
             let args = json!({ "command": text });
@@ -86,6 +87,16 @@ impl PermissionGate {
             "secret" => action("secret", "list", text.to_owned()),
             _ => action("tool", "run", text.to_owned()),
         };
+        if a.category == "file" && at.is_own(&a.target) {
+            let mut j = Judgement::broken(s.mode);
+            (j.outcome, j.why) = (Outcome::Block, Why::OwnData);
+            let own = Judged {
+                outcome: Outcome::Block,
+                rule: None,
+            };
+            j.results = vec![(a, own)];
+            return Ok(j);
+        }
         let v = judge(&s.rules, &a, "host", &base);
         let (outcome, why) = match s.mode {
             Mode::AllowAll => (Outcome::Allow, Why::AllowAll),

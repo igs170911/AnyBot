@@ -16,6 +16,7 @@
 
 mod builtin;
 mod gate;
+pub mod paths;
 mod permit;
 mod sandbox;
 #[cfg(any(test, feature = "test-support"))]

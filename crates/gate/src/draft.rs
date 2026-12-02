@@ -82,6 +82,7 @@ mod tests {
         let at = Where {
             home: Path::new("/h"),
             work: Path::new("/h/w"),
+            own: Path::new("/h/data"),
         };
         let e = extract(tool, cat, &args, &at);
         drafts(e.actions.iter())

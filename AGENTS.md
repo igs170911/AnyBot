@@ -121,7 +121,7 @@ crates/
     migrations/NNNN_名稱.sql   四位數編號，一版一檔，只往前；已經 commit 的不准改
     src/db/                    開檔、遷移、唯一寫入者
     src/<領域>.rs              一個領域一個檔：events、settings、auth、providers、groups…
-  tools/     工具介面：Tool、Gate、ToolContext、Toolbox、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、now／wait；test-support 功能開關給後面的 crate 的測試用
+  tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、now／wait；test-support 功能開關給後面的 crate 的測試用
   sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
   files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search

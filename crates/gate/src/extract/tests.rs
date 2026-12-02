@@ -8,6 +8,7 @@ fn at() -> Where<'static> {
     Where {
         home: Path::new("/h/u"),
         work: Path::new("/h/u/AnyBot/B"),
+        own: Path::new("/h/u/.local/share/anybot"),
     }
 }
 

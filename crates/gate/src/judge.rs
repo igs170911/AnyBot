@@ -27,6 +27,8 @@ pub enum Why {
     Refused,
     /// This machine has no sandbox, so a command is asked (FR-gate-19).
     NoSandbox,
+    /// It touches AnyBot's own data folder: blocked in every mode (NFR-bot-3).
+    OwnData,
 }
 
 impl Why {
@@ -41,6 +43,7 @@ impl Why {
             Self::Error => "error",
             Self::Refused => "refused",
             Self::NoSandbox => "no_sandbox",
+            Self::OwnData => "own_data",
         }
     }
 }
@@ -112,6 +115,24 @@ pub fn judge_call(
         machine: ex.machine.clone(),
         unreadable: ex.unreadable,
     };
+    let own: Vec<(Action, Judged)> = ex
+        .actions
+        .iter()
+        .filter(|a| a.category == "file" && at.is_own(&a.target))
+        .map(|a| {
+            (
+                a.clone(),
+                Judged {
+                    outcome: Outcome::Block,
+                    rule: None,
+                },
+            )
+        })
+        .collect();
+    if !own.is_empty() {
+        (j.outcome, j.why, j.results) = (Outcome::Block, Why::OwnData, own);
+        return j;
+    }
     if mode == Mode::AllowAll {
         j.why = Why::AllowAll;
         return j;
@@ -146,6 +167,23 @@ pub fn judge_call(
             },
             rule,
         );
+    }
+    j
+}
+
+/// [`judge_call`] with the rules as they could be read: `None` when they
+/// could not (NFR-gate-4). Then the call is asked, never allowed, except in
+/// 「allow all」, which looks at no rule; AnyBot's own data stays blocked.
+pub fn judge_read(
+    mode: Mode,
+    rules: Option<&[GateRule]>,
+    call: &Call<'_>,
+    at: &Where<'_>,
+    base: &Base<'_>,
+) -> Judgement {
+    let j = judge_call(mode, rules.unwrap_or_default(), call, at, base);
+    if rules.is_none() && mode != Mode::AllowAll && j.why != Why::OwnData {
+        return Judgement::broken(mode);
     }
     j
 }

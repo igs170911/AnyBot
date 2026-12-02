@@ -346,12 +346,11 @@ async fn the_sandbox_list_comes_from_the_block_rules() {
     )
     .await
     .unwrap();
-    assert!(
-        g.sandbox_rules(s.bot, "host")
-            .await
-            .unwrap()
-            .deny_read
-            .is_empty()
+    let own = format!("{}/**", anybot_tools::paths::data_dir(&s.db).display());
+    let open = g.sandbox_rules(s.bot, "host").await.unwrap();
+    assert_eq!(
+        (open.deny_read, open.deny_write),
+        (vec![own.clone()], vec![own])
     );
 }
 

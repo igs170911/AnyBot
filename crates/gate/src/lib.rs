@@ -32,7 +32,7 @@ use tokio::sync::oneshot;
 pub use anybot_core::SandboxRules;
 pub use ask::{Answer, Choice};
 pub use extract::{Where, attachment};
-pub use judge::{Call, Judgement, Why, judge_call};
+pub use judge::{Call, Judgement, Why, judge_call, judge_read};
 pub use matcher::{Base, Outcome, judge};
 pub use permit::{Claims, PERMIT_TTL_MS, Permit, PermitError, Permits};
 pub use sandbox::sandbox_rules;
@@ -52,6 +52,8 @@ type Waiters = Mutex<HashMap<(i64, i64, String), oneshot::Sender<Answer>>>;
 struct Inner {
     db: Db,
     home: PathBuf,
+    /// AnyBot's own data folder: closed to every Bot in every mode.
+    own: PathBuf,
     /// Cards that wait, by turn and call.
     pending: Waiters,
     /// What the user refused in each turn (FR-gate-16).
@@ -88,6 +90,7 @@ impl PermissionGate {
     pub fn new(db: Db, home: PathBuf) -> Self {
         Self {
             inner: Arc::new(Inner {
+                own: anybot_tools::paths::data_dir(&db),
                 db,
                 home,
                 pending: Mutex::new(HashMap::new()),
@@ -108,6 +111,7 @@ impl PermissionGate {
             inner: Arc::new(Inner {
                 db: i.db.clone(),
                 home: i.home.clone(),
+                own: i.own.clone(),
                 pending: Mutex::new(HashMap::new()),
                 refused: Mutex::new(HashMap::new()),
                 snapshot: Mutex::new(HashMap::new()),
@@ -147,22 +151,7 @@ impl PermissionGate {
 
     /// The Bot's work folder: its setting, or `~/AnyBot/<name>`.
     pub async fn work_folder(&self, bot_id: i64) -> PathBuf {
-        let ctx = ViewCtx {
-            bot: Some(bot_id),
-            device: None,
-        };
-        let set = match self.inner.db.get_setting("bot.work_dir", ctx).await {
-            Ok((v, _)) => v.as_str().map(|s| s.trim().to_owned()).unwrap_or_default(),
-            Err(_) => String::new(),
-        };
-        if !set.is_empty() {
-            return PathBuf::from(path::real_path(&set, &self.inner.home, &self.inner.home));
-        }
-        let name = match self.inner.db.get_bot(bot_id).await {
-            Ok(Some(b)) => b.name.replace(['/', '\\'], "_"),
-            _ => "bot".to_owned(),
-        };
-        self.inner.home.join("AnyBot").join(name)
+        anybot_tools::paths::work_dir(&self.inner.db, bot_id, &self.inner.home).await
     }
 
     pub(crate) async fn setup(&self, bot_id: i64) -> Result<Setup, anybot_store::Error> {
@@ -180,7 +169,7 @@ impl PermissionGate {
     }
 
     /// The paths the sandbox must keep closed for this Bot (FR-gate-18); #115
-    /// builds the sandbox from it. Empty in 「allow all」 mode.
+    /// builds the sandbox from it. Only AnyBot's own data in 「allow all」 mode.
     pub async fn sandbox_rules(
         &self,
         bot_id: i64,
@@ -188,13 +177,12 @@ impl PermissionGate {
     ) -> Result<SandboxRules, anybot_store::Error> {
         let s = self.setup(bot_id).await?;
         let open = s.mode == Mode::AllowAll;
-        Ok(sandbox_rules(
-            &s.rules,
-            machine,
-            open,
-            &self.inner.home,
-            &s.work,
-        ))
+        let at = (
+            self.inner.home.as_path(),
+            s.work.as_path(),
+            self.inner.own.as_path(),
+        );
+        Ok(sandbox_rules(&s.rules, machine, open, at))
     }
 
     /// Whether a file the user attaches is blocked by an 「attachment」 rule
@@ -289,6 +277,9 @@ impl PermissionGate {
 
     /// The reason a blocked call gives the model.
     fn blocked_reason(j: &Judgement, rules: &[GateRule]) -> String {
+        if j.why == Why::OwnData {
+            return "blocked: this is AnyBot's own data folder, closed to every Bot in every mode. It cannot be done; do not retry it".to_owned();
+        }
         let rule = j.rule.and_then(|id| rules.iter().find(|r| r.id == id));
         match rule {
             Some(r) => format!(
@@ -312,22 +303,15 @@ impl PermissionGate {
             }
         };
         let (home, work) = (self.inner.home.as_path(), setup.work.as_path());
+        let own = self.inner.own.as_path();
         let c = Call {
             tool: &call.tool,
             category: call.category.as_deref(),
             args: &call.args,
         };
-        let mut j = if broken && setup.mode != Mode::AllowAll {
-            Judgement::broken(setup.mode)
-        } else {
-            judge_call(
-                setup.mode,
-                &setup.rules,
-                &c,
-                &Where { home, work },
-                &Base { home, work },
-            )
-        };
+        let rules = (!broken).then_some(setup.rules.as_slice());
+        let at = Where { home, work, own };
+        let mut j = judge_read(setup.mode, rules, &c, &at, &Base { home, work });
         self.ask_if_unsandboxed(&mut j, &call.tool);
         if !broken {
             self.remember_closed(call.bot_id, &setup);
@@ -431,3 +415,6 @@ mod tests;
 
 #[cfg(test)]
 mod no_sandbox_tests;
+
+#[cfg(test)]
+mod bypass_tests;

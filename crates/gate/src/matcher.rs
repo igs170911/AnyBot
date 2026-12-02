@@ -125,7 +125,28 @@ fn target_matches(r: &GateRule, a: &Action, base: &Base<'_>) -> bool {
 }
 
 /// A pattern without a `/` is about the name only; otherwise the whole path.
+/// Where the system ignores case in names (macOS), so does the match:
+/// `~/.SSH/id_rsa` is the file a rule on `~/.ssh/**` closes.
 fn path_matches(pattern: &str, path: &str, base: &Base<'_>) -> bool {
+    path_matches_case(
+        pattern,
+        path,
+        base,
+        anybot_tools::paths::CASE_INSENSITIVE_FS,
+    )
+}
+
+pub(super) fn path_matches_case(pattern: &str, path: &str, base: &Base<'_>, fold: bool) -> bool {
+    if fold {
+        let h = base.home.to_string_lossy().to_lowercase();
+        let w = base.work.to_string_lossy().to_lowercase();
+        let low = Base {
+            home: Path::new(&h),
+            work: Path::new(&w),
+        };
+        let (p, t) = (pattern.to_lowercase(), path.to_lowercase());
+        return path_matches_case(&p, &t, &low, false);
+    }
     if !pattern.contains('/') {
         let name = path.rsplit('/').next().unwrap_or(path);
         return name_match(pattern, name);

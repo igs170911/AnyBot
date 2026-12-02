@@ -158,6 +158,8 @@ export const gateEn: Shape<typeof gateZh> = {
     allowAll: "Allow everything: nothing is blocked",
     askAll: "“Ask about everything” mode, so it asks you",
     noSandbox: "no sandbox on this machine, so every command asks you",
+    ownData:
+      "This is AnyBot's own data folder (database, keys, certificates), blocked in every mode",
     unreadable: "This command cannot be analysed: {reason}",
     actions: "Taken apart",
     working: "Judging…",

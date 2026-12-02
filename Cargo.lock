@@ -65,8 +65,12 @@ name = "anybot-app"
 version = "0.1.0"
 dependencies = [
  "anybot-core",
+ "anybot-files",
+ "anybot-gate",
+ "anybot-sandbox",
  "anybot-server",
  "anybot-store",
+ "anybot-tools",
  "dirs",
  "lexopt",
  "serde_json",
