@@ -19,6 +19,7 @@ check: check-full
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --keep-going
 	cargo test --doc --workspace --quiet
 	node scripts/check-unused-deps.mjs
+	node scripts/check-fr.mjs
 
 # Everything: full check, every e2e spec, coverage.
 check-all: check

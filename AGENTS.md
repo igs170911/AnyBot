@@ -78,6 +78,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 文件連結 | `cargo doc --workspace --no-deps`，警告當錯誤：壞掉的 `[`型別`]` 連結、連到私有項目都不過（只在 `make check`） | `Makefile` 的 `check`（`RUSTDOCFLAGS="-D warnings"`） |
 | doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
 | 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
+| 每條 FR 對到測試 | 規格頁 01～05、09～12、15、16、20、21 上排在 M0～M2.5 的每條 FR／NFR，至少一個測試用註解點名它（例如 `// FR-gate-16`，標在真的證明它的測試旁邊）；還沒有測試的逐條寫原因放 `untested`，只能減少；排到後面里程碑的放 `later`。規格頁的編號用 `python3 -I scripts/fr-scope.py` 更新（只在 `make check`） | `scripts/check-fr.mjs`、`scripts/fr-scope.json` |
 | 覆蓋率 | 每個 crate 的 `src`（不算 `bin/fake_*`、開發工具 `bin/gen_types.rs`、`test_support`、`tests.rs`／`*_tests.rs`）和 `web/src`（不算 `i18n/`、`main.tsx`）**各自**行覆蓋率 ≥ 85%，而且不低於棘輪檔的值；棘輪只能升（跑一次自動升到量到的值少 1 點，比 main 低就擋）（只在 `make check-all`） | `scripts/coverage.sh`、`scripts/check-coverage.mjs`、`scripts/coverage-floor.json` |
 
 **不在 commit 關卡裡**：做票時跑 `make e2e-changed`（只跑相關的 e2e 規格，對照表在 `scripts/e2e-map.json`；對不到的路徑跑全部）。**合併到 main 後、交驗收前**跑 `make check-all`：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）、覆蓋率（`make coverage`，見上表）。
@@ -93,7 +94,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | `make hooks` | clone 後跑一次，裝 commit 前的檢查 |
 | `make check-fast` | 第五節除了標「只在 `make check`」以外的關卡，**只跑動到的部分**（看不出來就全跑） |
 | `make check-full` | 上面那些關卡整個專案全跑（不看動到什麼） |
-| `make check` | check-full，再加文件連結、doctest、沒用到的依賴（單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
+| `make check` | check-full，再加文件連結、doctest、沒用到的依賴、每條 FR 對到測試（單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
 | `cargo test -p <套件> <名稱>` | 只跑相關的測試（平常用這個，最後才跑 check-fast） |
 | `make e2e-changed` | 只跑和這次變動相關的 e2e 規格（做票時用這個） |
 | `make check-all` | 完整 check ＋ 全套 e2e ＋ 覆蓋率（合併到 main 後、交驗收前；使用者在里程碑收尾時也跑） |
