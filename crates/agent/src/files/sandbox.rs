@@ -9,6 +9,8 @@ pub struct SandboxCall<'a> {
     pub bot_id: i64,
     /// Where it runs.
     pub work_dir: &'a Path,
+    /// What the command printed, when asking whom to blame (empty before it ran).
+    pub output: &'a str,
 }
 
 /// Runs commands inside a sandbox (FR-files-6). The default does not.

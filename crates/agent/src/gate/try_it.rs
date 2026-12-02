@@ -49,7 +49,9 @@ impl PermissionGate {
                 category: None,
                 args: &args,
             };
-            return Ok(judge_call(s.mode, &s.rules, &call, &at, &base));
+            let mut j = judge_call(s.mode, &s.rules, &call, &at, &base);
+            self.ask_if_unsandboxed(&mut j, "shell");
+            return Ok(j);
         }
         let a = match input.category.as_str() {
             "file" => {

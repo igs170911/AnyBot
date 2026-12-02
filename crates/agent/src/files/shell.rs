@@ -81,6 +81,7 @@ async fn prepare(
     let call = SandboxCall {
         bot_id: ctx.bot_id,
         work_dir: work,
+        output: "",
     };
     let argv = files
         .sandbox
@@ -167,6 +168,7 @@ pub async fn ended_text(
     let call = SandboxCall {
         bot_id: ctx.bot_id,
         work_dir: work,
+        output: &text,
     };
     if text.contains("Permission denied")
         && let Some(rule) = files.sandbox.blame(&call)

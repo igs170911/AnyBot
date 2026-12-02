@@ -30,6 +30,7 @@ use tokio::sync::oneshot;
 
 pub use ask::{Answer, Choice};
 pub use extract::{Where, attachment};
+pub(crate) use glob::glob_match;
 pub use judge::{Call, Judgement, Why, judge_call};
 pub use matcher::{Base, Outcome, judge};
 pub use permit::{Claims, PERMIT_TTL_MS, Permit, PermitError, Permits};
@@ -58,6 +59,8 @@ struct Inner {
     snapshot: Mutex<HashMap<i64, (Mode, Vec<GateRule>)>>,
     permits: Permits,
     timeout: Option<Duration>,
+    /// What the sandbox reads (#115).
+    closed: Arc<sandbox::ClosedState>,
 }
 
 /// The gate. Cheap to clone.
@@ -91,6 +94,7 @@ impl PermissionGate {
                 snapshot: Mutex::new(HashMap::new()),
                 permits: Permits::default(),
                 timeout: None,
+                closed: Arc::default(),
             }),
         }
     }
@@ -108,6 +112,7 @@ impl PermissionGate {
                 snapshot: Mutex::new(HashMap::new()),
                 permits: i.permits.clone(),
                 timeout: Some(wait),
+                closed: i.closed.clone(),
             }),
         }
     }
@@ -316,6 +321,10 @@ impl PermissionGate {
                 &Base { home, work },
             )
         };
+        self.ask_if_unsandboxed(&mut j, &call.tool);
+        if !broken {
+            self.remember_closed(call.bot_id, &setup);
+        }
         let _ = self.inner.db.gate_note_hits(j.rule_ids()).await;
         match j.outcome {
             Outcome::Allow => {
@@ -351,6 +360,15 @@ impl PermissionGate {
     async fn reload(&self, bot_id: i64) {
         let mode = self.mode_of(bot_id).await;
         let rules = self.inner.db.gate_rules(bot_id).await.unwrap_or_default();
+        let work = self.work_folder(bot_id).await;
+        self.remember_closed(
+            bot_id,
+            &Setup {
+                mode,
+                rules: rules.clone(),
+                work,
+            },
+        );
         if let Ok(mut m) = self.inner.snapshot.lock() {
             m.insert(bot_id, (mode, rules));
         }
@@ -399,3 +417,6 @@ impl Gate for PermissionGate {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod no_sandbox_tests;

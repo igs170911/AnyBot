@@ -2,7 +2,7 @@
 //! number of folders (also none, so `dir/**` matches `dir` itself).
 
 /// Whether `text` matches `pattern`; both are `/`-separated.
-pub(super) fn glob_match(pattern: &str, text: &str) -> bool {
+pub(crate) fn glob_match(pattern: &str, text: &str) -> bool {
     let p: Vec<&str> = pattern.split('/').collect();
     let t: Vec<&str> = text.split('/').collect();
     segments(&p, &t)

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use std::future::Future;
 
-use anybot_agent::{Agent, Files, PermissionGate, Toolbox};
+use anybot_agent::{Agent, Engine, Files, Jail, PermissionGate, Toolbox};
 use anybot_provider::{AcpPool, Backoff};
 use anybot_store::{Db, Vault};
 use tokio::sync::{broadcast, watch};
@@ -15,15 +15,33 @@ use crate::gateway::SavedServices;
 use crate::push::{Presence, Pusher};
 use crate::tls::Tls;
 
+/// How this machine sandboxes commands (FR-gate-17). In this crate's own tests
+/// the running program is the test runner, which cannot be the launcher, so
+/// commands there run unwrapped and the gate is told the sandbox exists.
+fn detect_engine() -> Engine {
+    if cfg!(test) {
+        return Engine::None;
+    }
+    Engine::detect("/proc/self/exe".into())
+}
+
 fn make_agent(
     db: &Db,
     vault: &Vault,
     backoff: Backoff,
     acp: &AcpPool,
     gate: &PermissionGate,
+    engine: &Engine,
 ) -> Agent {
     let gateway = SavedServices::new(db.clone(), vault.clone(), backoff, acp.clone());
-    let files = Files::new(vault.clone());
+    let jail = Arc::new(Jail::new(
+        engine.clone(),
+        Arc::new(gate.clone()),
+        gate.home().to_path_buf(),
+    ));
+    let files = Files::new(vault.clone())
+        .with_sandbox(jail.clone())
+        .with_hide(jail);
     let tools = Toolbox::default()
         .with_gate(Arc::new(gate.clone()))
         .with_files(&files);
@@ -41,6 +59,7 @@ pub struct AppState {
     backoff: Backoff,
     agent: Agent,
     gate: PermissionGate,
+    engine: Engine,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
@@ -54,9 +73,12 @@ impl AppState {
         let backoff = Backoff::default();
         let acp = AcpPool::default();
         let home = std::env::home_dir().unwrap_or_else(|| "/".into());
-        let gate = PermissionGate::new(db.clone(), home);
+        let engine = detect_engine();
+        let available = engine.available() || cfg!(test);
+        let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
         Self {
-            agent: make_agent(&db, &vault, backoff, &acp, &gate),
+            agent: make_agent(&db, &vault, backoff, &acp, &gate, &engine),
+            engine,
             gate,
             acp,
             db,
@@ -76,7 +98,14 @@ impl AppState {
     #[must_use]
     pub fn with_backoff(mut self, backoff: Backoff) -> Self {
         self.backoff = backoff;
-        self.agent = make_agent(&self.db, &self.vault, backoff, &self.acp, &self.gate);
+        self.agent = make_agent(
+            &self.db,
+            &self.vault,
+            backoff,
+            &self.acp,
+            &self.gate,
+            &self.engine,
+        );
         self
     }
 
@@ -123,6 +152,11 @@ impl AppState {
     /// The running external-agent programs.
     pub(crate) fn acp(&self) -> &AcpPool {
         &self.acp
+    }
+
+    /// How commands are sandboxed on this machine.
+    pub(crate) fn engine(&self) -> &Engine {
+        &self.engine
     }
 
     /// The permission gate: rules, approval cards, permits.

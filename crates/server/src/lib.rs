@@ -20,6 +20,7 @@ use std::future::Future;
 
 use axum::Router;
 
+pub use anybot_agent::{LAUNCH_ARG as SANDBOX_ARG, sandbox_launch};
 pub use api::ScanConfig;
 pub use listen::{FALLBACK_PORTS, bind};
 pub use state::AppState;
