@@ -78,7 +78,7 @@ test("search_jumps_to_message", async ({ page, context }) => {
     await say(page, "完全不同的話題");
     await expect(reply(page)).toHaveText("你好，這是回答");
     // two characters, in another thread
-    await rail(page).getByRole("button", { name: "搜尋" }).click();
+    await rail(page).getByRole("button", { name: "搜尋", exact: true }).click();
     await page.getByLabel("搜尋對話").fill("天氣");
     const all = page
       .getByRole("list", { name: "搜尋結果" })
@@ -98,7 +98,7 @@ test("search_jumps_to_message", async ({ page, context }) => {
       "今天的天氣真好",
     );
     await expect(page.getByLabel("搜尋對話")).toHaveCount(0);
-    await rail(page).getByRole("button", { name: "搜尋" }).click();
+    await rail(page).getByRole("button", { name: "搜尋", exact: true }).click();
     await expect(page.getByLabel("搜尋對話")).toHaveValue("");
     await page.getByLabel("搜尋對話").fill("沒有這句話");
     await expect(page.getByText("沒有找到")).toBeVisible();
