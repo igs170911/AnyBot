@@ -1,6 +1,7 @@
 //! One turn: the Bot's loop of steps, each a call to its models and the
 //! tools they ask for, written into the event log.
 
+mod args;
 mod batch;
 mod call;
 mod context;

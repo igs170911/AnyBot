@@ -1,4 +1,5 @@
-//! Tests of one step's calls running side by side (#292).
+//! Tests of one step's calls: side by side, cancelled after a refusal, and
+//! several JSON objects in one call (#292).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -107,4 +108,36 @@ async fn after_a_refusal_the_later_calls_are_cancelled_with_a_result_each() {
         .collect();
     assert_eq!(ids, ["x1", "x2", "x3", "x4"]);
     assert_eq!(l.ended().await["reason"], "done");
+}
+
+#[tokio::test]
+async fn a_call_with_several_json_objects_runs_one_and_says_so() {
+    let p = Probe::ok("look");
+    let rule = |r: &Request| {
+        if results_in(r) == 0 {
+            let mut reply = Reply::calls(&[]);
+            reply.events.insert(
+                0,
+                anybot_provider::Event::ToolCall {
+                    id: "x1".into(),
+                    name: "look".into(),
+                    args_json: r#"{"a":1}{"a":2}"#.into(),
+                },
+            );
+            reply
+        } else {
+            Reply::text("好")
+        }
+    };
+    let l = lp("par-json", vec![p.clone()], None, rule).await;
+    l.say("c1", "看").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(p.count(), 1);
+    assert_eq!(p.args_seen.lock().unwrap()[0], json!({ "a": 1 }));
+    let f = l.bodies("tool.finished").await;
+    let text = f[0]["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("結果") && text.contains("2 段 JSON"),
+        "{text}"
+    );
 }

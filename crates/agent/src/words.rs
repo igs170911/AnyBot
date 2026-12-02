@@ -10,6 +10,12 @@ pub fn no_such_tool(name: &str) -> String {
 pub fn denied(why: &str) -> String {
     format!("被拒絕：{why}")
 }
+pub fn several_json(n: usize) -> String {
+    format!(
+        "【提醒】這個呼叫的參數裡有 {n} 段 JSON，只執行了最合理的一段，其餘 {} 段沒有執行。下次一件事一個呼叫，分成好幾個呼叫。",
+        n - 1
+    )
+}
 pub const CANCELLED_AFTER_DENY: &str = "因為前面的呼叫被拒絕，這個呼叫取消了，沒有執行。";
 
 pub const TITLE_ASK: &str =

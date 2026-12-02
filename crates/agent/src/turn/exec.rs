@@ -28,6 +28,8 @@ pub(super) struct Ready {
     pub args: Value,
     pub permit: Permit,
     pub began: Instant,
+    /// Said after the result: the call held several JSON objects.
+    pub note: Option<String>,
 }
 
 /// How one call came to an end.
@@ -91,10 +93,13 @@ impl Turn<'_> {
     /// at a time: an approval card is shown for one call at a time.
     pub(super) async fn admit(&self, call: &Call) -> Result<Admit> {
         let began = Instant::now();
-        let parsed = serde_json::from_str::<Value>(&call.args_json);
-        let args = parsed.as_ref().cloned().unwrap_or(Value::Null);
-        let shown = parsed.unwrap_or_else(|_| json!(call.args_json));
         let tool = self.tools.iter().find(|t| t.name() == call.name).cloned();
+        let schema = tool.as_ref().map_or(Value::Null, |t| t.schema());
+        let (args, several) = super::args::parse(&call.args_json, &schema).unwrap_or_default();
+        let shown = match several {
+            None if !args.is_null() => args.clone(),
+            _ => json!(call.args_json),
+        };
         let mut body = json!({ "id": call.id, "name": call.name, "args": shown });
         if let Some(kind) = tool.as_ref().and_then(|t| t.kind()) {
             body["kind"] = json!(kind);
@@ -143,6 +148,7 @@ impl Turn<'_> {
                 args,
                 permit,
                 began,
+                note: several.map(crate::words::several_json),
             })),
         }
     }
@@ -175,7 +181,11 @@ impl Turn<'_> {
             }
             Some(o) => {
                 let outcome = if o.is_error { "failed" } else { "done" };
-                self.finished_with(call, outcome, &o.text, o.detail, r.began)
+                let text = match &r.note {
+                    Some(n) => format!("{}\n\n{n}", o.text),
+                    None => o.text,
+                };
+                self.finished_with(call, outcome, &text, o.detail, r.began)
                     .await
             }
         }
