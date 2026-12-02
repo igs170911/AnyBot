@@ -35,6 +35,14 @@ fn command(b: &Value) -> (u64, String) {
 /// that have not ended, as `(id, command)`; with `before`, the ones started
 /// before it instead (they ended with the server that ran them).
 pub(crate) fn unended(events: &[Event], born_ms: i64, before: bool) -> Vec<(u64, String)> {
+    unended_starts(events, born_ms, before)
+        .iter()
+        .map(|e| command(&body(e)))
+        .collect()
+}
+
+/// The `job.started` events of [`unended`].
+fn unended_starts(events: &[Event], born_ms: i64, before: bool) -> Vec<&Event> {
     let ended: HashSet<u64> = events
         .iter()
         .filter(|e| e.data.kind == "job.ended")
@@ -44,7 +52,6 @@ pub(crate) fn unended(events: &[Event], born_ms: i64, before: bool) -> Vec<(u64,
         .iter()
         .filter(|e| e.data.kind == "job.started" && !ended.contains(&e.seq))
         .filter(|e| (e.at_ms < born_ms) == before)
-        .map(|e| command(&body(e)))
         .collect()
 }
 
@@ -124,25 +131,48 @@ impl Agent {
         if n.ended.is_empty() {
             return Ok(false);
         }
-        let mut hint = NewEvent::new(
-            "loop.hint",
-            "bot",
-            json!({ "text": n.text, "jobs": n.seqs }).to_string(),
-        );
-        hint.bot_id = Some(thread.bot_id);
-        hint.thread_id = Some(thread.id);
-        self.db().append(hint).await?;
+        let hint = json!({ "text": n.text, "jobs": n.seqs });
+        self.append_for(thread, "loop.hint", &hint).await?;
         for (id, code) in n.ended {
             let text = anybot_core::coded(
                 "job_ended_wake",
                 &[("id", &id.to_string()), ("exit", &code.to_string())],
             );
-            let mut e = NewEvent::new("chat.notice", "bot", json!({ "text": text }).to_string());
-            e.bot_id = Some(thread.bot_id);
-            e.thread_id = Some(thread.id);
-            self.db().append(e).await?;
+            self.append_for(thread, "chat.notice", &json!({ "text": text }))
+                .await?;
         }
         Ok(true)
+    }
+
+    /// After a crash (FR-loop-18): tell the model its last turn was cut
+    /// short, with the background commands that ended with the server, which
+    /// are closed in the log so they are not listed again.
+    pub(crate) async fn note_interrupted(&self, thread: &Thread) -> Result<()> {
+        let events = self.job_events(thread.id).await?;
+        let gone: Vec<(u64, Value)> = unended_starts(&events, self.inner.born_ms, true)
+            .into_iter()
+            .map(|e| (e.seq, body(e)))
+            .collect();
+        let mut seqs = Vec::new();
+        let mut list = Vec::new();
+        for (seq, b) in gone {
+            let (id, cmd) = command(&b);
+            let end = json!({ "id": id, "command": cmd, "exit": -1, "secs": 0, "by": "restart", "started_seq": seq });
+            seqs.push(self.append_for(thread, "job.ended", &end).await?);
+            list.push((id, cmd));
+        }
+        let text = crate::words::interrupted_note(&list);
+        let hint = json!({ "text": text, "jobs": seqs });
+        self.append_for(thread, "loop.hint", &hint).await?;
+        Ok(())
+    }
+
+    /// Append an event of the thread that belongs to no turn.
+    async fn append_for(&self, thread: &Thread, kind: &str, body: &Value) -> Result<u64> {
+        let mut e = NewEvent::new(kind, "bot", body.to_string());
+        e.bot_id = Some(thread.bot_id);
+        e.thread_id = Some(thread.id);
+        Ok(self.db().append(e).await?)
     }
 
     /// Wake the thread's Bot if it is idle and a background command of it

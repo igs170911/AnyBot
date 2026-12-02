@@ -77,7 +77,7 @@ flowchart TD
 
 - 表在 `crates/store/migrations/0001_events.sql`：`seq`（自動遞增，全域順序）、`at_ms`、`bot_id`、`thread_id`、`turn_id`、`step`、`kind`、`actor`、`body`（JSON 文字）、`v`（格式版本）、`client_id`（唯一，重複寫入只存一筆）。
 - 寫入：`store` 只有一條寫入執行緒（`db/writer.rs`），所有寫入排隊；讀取用另一組唯讀連線。每次寫入後用 broadcast 通知有新的 `seq`。
-- 常見的 `kind`：`chat.user`、`interject.queued`、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
+- 常見的 `kind`：`chat.user`、`interject.queued`、`job.started`／`job.ended`（背景指令）、`loop.hint`（只給模型看的提醒）、`turn.started`、`step.model`、`model.call`、`text.delta`、`text.done`、`tool.call`／`tool.started`／`tool.progress`／`tool.finished`、`gate.asked`／`gate.answered`／`gate.decided`、`turn.ended`、`setting.changed`。
 - **討論串是事件的投影**：`agent/src/projection.rs` 把事件由舊到新折成畫面上的項目（`text.delta` 累加，到 `text.done` 取代；一則 Bot 回答怎麼被事件改變在 `projection/bot.rs`，工具步驟和卡片在 `projection/steps.rs`）。聊天畫面一頁一頁讀在 `agent/pages.rs`；伺服器中途停掉留下沒結束的一輪，由 `agent/recover.rs` 收尾。沒有另外存「訊息表」。
 - **串流不會漏、不會重**：`events.rs` 的 `pump` 永遠先從資料庫讀 `seq` 之後的事件，再等 broadcast 提醒；訂閱在讀取之前，中間寫入的事件不會被漏掉；落後的接收者也不會跳過或重複。斷線重連用 `Last-Event-ID`（或 `?since=`）從上次的 `seq` 接著送。
 - 網頁開新頁面時先問 `/api/events/tail` 取得現在的最新 `seq`，載入歷史後再從那裡接串流（`eventStream.ts` 的 `started`）。
@@ -96,19 +96,22 @@ flowchart TD
 
 ## 七、迴圈核心的大小（NFR-loop-7：≤ 500 行，一個明確的狀態機）
 
-迴圈核心＝狀態機 `crates/agent/src/turn/machine.rs`（`Phase`：Prepare → Model → Tools → Review → Prepare…，Paused／End）加上它操作的一輪狀態 `crates/agent/src/turn.rs`（`Turn`）。其他是狀態機叫的零件，不算核心。
+迴圈核心＝狀態機 `crates/agent/src/turn/machine.rs`（`Phase`：Prepare → Model → Tools → Review → Prepare…，Paused／End）加上它操作的一輪狀態 `crates/agent/src/turn.rs`（`Turn`）。背景指令的通知和叫醒在 `crates/agent/src/jobs.rs`（`files` 寫 `job.started`／`job.ended` 事件，`agent` 讀）。其他是狀態機叫的零件，不算核心。
 
 | 檔案 | 行數（含註解） | 程式行（不含空行、註解） | 管什麼 |
 |---|---|---|---|
-| `turn/machine.rs` | 228 | 183 | 狀態機本身 |
-| `turn.rs` | 246 | 185 | 一輪的狀態、組訊息 |
-| **核心合計** | **474** | **368** | ≤ 500 ✓ |
-| `turn/start.rs` | 131 | 116 | 開始一輪（含單元測試） |
-| `turn/record.rs` | 114 | 100 | 寫這一輪的事件 |
-| `turn/call.rs` | 366 | 321 | 呼叫模型、後備模型 |
-| `turn/exec.rs` | 190 | 169 | 跑工具、過權限閘 |
-| `turn/pause.rs` | 166 | 138 | 步數上限卡、卡住卡 |
+| `turn/machine.rs` | 225 | 173 | 狀態機本身 |
+| `turn.rs` | 207 | 152 | 一輪的狀態 |
+| **核心合計** | **432** | **325** | ≤ 500 ✓ |
+| `turn/start.rs` | 132 | 117 | 開始一輪（含單元測試） |
+| `turn/record.rs` | 161 | 144 | 寫這一輪的事件、記一步 |
+| `turn/rebuild.rs` | 61 | 50 | 從事件表重組訊息 |
+| `turn/batch.rs` | 181 | 154 | 一步的呼叫：依序過閘、並行跑、同路徑排隊 |
+| `turn/args.rs` | 78 | 64 | 讀參數（含好幾段 JSON 黏在一起） |
+| `turn/call.rs` | 377 | 331 | 呼叫模型、後備模型 |
+| `turn/exec.rs` | 246 | 208 | 一個呼叫：過閘、執行、插話 |
+| `turn/pause.rs` | 174 | 143 | 步數上限卡、卡住卡 |
 | `turn/context.rs` | 249 | 210 | 太長時的摘要、收合 |
-| `turn/host.rs` | 205 | 172 | 外接 Agent 的一輪 |
+| `turn/host.rs` | 208 | 175 | 外接 Agent 的一輪 |
 
 （2026-12-03 量；`wc -l` 和 `grep -vcE '^\s*(//|$)'`。改了迴圈就重量一次，核心超過 500 行就照職責拆。）

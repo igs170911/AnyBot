@@ -99,6 +99,21 @@ pub fn jobs_running(jobs: &[(u64, String)]) -> String {
     )
 }
 
+/// Told after a crash cut the last turn short (FR-loop-18).
+pub fn interrupted_note(jobs: &[(u64, String)]) -> String {
+    let mut t =
+        "【提醒】上一輪被中斷了（伺服器重新啟動），之前做的可能沒完成；繼續之前先確認現在的狀況。"
+            .to_owned();
+    if !jobs.is_empty() {
+        let list: Vec<String> = jobs.iter().map(|(id, c)| format!("#{id} {c}")).collect();
+        t.push_str(&format!(
+            "當時還在跑的背景指令已經跟著結束：{}；需要的話重新開。",
+            list.join("、")
+        ));
+    }
+    t
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

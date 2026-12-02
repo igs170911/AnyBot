@@ -61,7 +61,7 @@ impl Agent {
             "usage": {},
         });
         self.note(thread, turn, "turn.ended", body).await?;
-        Ok(())
+        self.note_interrupted(thread).await
     }
 }
 
