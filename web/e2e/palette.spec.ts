@@ -41,7 +41,7 @@ test("palette_jump_to_bot_thread_and_settings", async ({ page, context }) => {
     await page.screenshot({ path: `${SCREENS}/palette-query.png` });
 
     // Enter opens the highlighted Bot; Esc closes
-    await pal.getByRole("combobox").fill("寫作");
+    await pal.getByRole("combobox").fill("撰稿");
     await page.keyboard.press("Enter");
     await expect(pal).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp(`#/chat/${other}(/\\d+)?$`));
