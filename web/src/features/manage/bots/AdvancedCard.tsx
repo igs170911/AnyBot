@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import { useState } from "react";
+import { t, useT } from "../../../i18n";
 import type { BotSettings } from "../../../lib/api";
 import { ADVANCED, type Kind } from "../../../ui/botSettings";
 import { Toggle } from "../../../ui/Toggle";
@@ -15,6 +16,7 @@ function Control({
   value: unknown;
   onChange: (v: unknown) => void;
 }) {
+  useT();
   if (kind.type === "bool")
     return <Toggle label={label} on={value === true} onChange={onChange} />;
   if (kind.type === "choice")
@@ -41,7 +43,9 @@ function Control({
       max={kind.type === "int" ? kind.max : undefined}
       defaultValue={String(value)}
       placeholder={
-        kind.type === "text" ? (kind.placeholder ?? "跟 Bot 一樣") : undefined
+        kind.type === "text"
+          ? (kind.placeholder ?? t("bots.sameAsBot"))
+          : undefined
       }
       onBlur={(e) => {
         const text = e.target.value;
@@ -64,6 +68,7 @@ export function AdvancedCard({
   set: (key: string, v: unknown) => void;
   reset: (key: string) => void;
 }) {
+  useT();
   const [open, setOpen] = useState(false);
   const ownSource = isDefault ? "default" : "bot";
   const own = ADVANCED.filter(
@@ -78,10 +83,13 @@ export function AdvancedCard({
         onClick={() => setOpen(!open)}
       >
         {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-        進階
+        {t("bots.advanced")}
         {own > 0 && (
           <span className="sub">
-            ・{isDefault ? `有 ${own} 項改過` : `有 ${own} 項跟預設不同`}
+            ・
+            {isDefault
+              ? t("bots.changedDefault", { n: own })
+              : t("bots.changedBot", { n: own })}
           </span>
         )}
       </button>
@@ -106,7 +114,7 @@ export function AdvancedCard({
                   <button
                     type="button"
                     className="icon-btn"
-                    aria-label={`還原 ${label}`}
+                    aria-label={t("bots.restoreItem", { label })}
                     onClick={() => reset(key)}
                   >
                     <RotateCcw size={15} />
@@ -119,7 +127,7 @@ export function AdvancedCard({
       )}
       {open && (
         <p className="legend sub">
-          灰字＝跟著預設　粗字＝{isDefault ? "改過的" : "這個 Bot 自己設的"}
+          {isDefault ? t("bots.legendDefault") : t("bots.legendBot")}
         </p>
       )}
     </section>

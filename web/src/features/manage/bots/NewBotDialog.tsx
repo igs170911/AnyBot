@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
+import { t, useT } from "../../../i18n";
 import { ApiError, api, type BotTemplate } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
 
@@ -11,6 +12,7 @@ export function NewBotDialog({
   close: () => void;
   created: (id: number) => void;
 }) {
+  useT();
   const [templates, setTemplates] = useState<BotTemplate[]>([]);
   const [chosen, setChosen] = useState("blank");
   const [name, setName] = useState("");
@@ -21,7 +23,7 @@ export function NewBotDialog({
     api
       .botTemplates()
       .then(setTemplates)
-      .catch(() => setError("讀不到範本"));
+      .catch(() => setError(t("bots.templatesFailed")));
   }, []);
 
   async function create() {
@@ -30,33 +32,34 @@ export function NewBotDialog({
     try {
       created((await api.createBot(name.trim(), chosen)).id);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "建不起來");
+      setError(e instanceof ApiError ? e.message : t("bots.createFailed"));
       setBusy(false);
     }
   }
 
   return (
     <div className="overlay">
-      <div className="dialog" role="dialog" aria-label="新 Bot">
+      <div className="dialog" role="dialog" aria-label={t("bots.newBot")}>
         <h2>
-          <Plus size={18} />新 Bot
+          <Plus size={18} />
+          {t("bots.newBot")}
         </h2>
         <div className="tiles">
-          {templates.map((t) => (
+          {templates.map((tpl) => (
             <button
-              key={t.id}
+              key={tpl.id}
               type="button"
-              className={`tile small${chosen === t.id ? " on" : ""}`}
-              aria-pressed={chosen === t.id}
-              onClick={() => setChosen(t.id)}
+              className={`tile small${chosen === tpl.id ? " on" : ""}`}
+              aria-pressed={chosen === tpl.id}
+              onClick={() => setChosen(tpl.id)}
             >
-              <BotFace face={t.face} scale={3} />
-              <span>{t.label}</span>
+              <BotFace face={tpl.face} scale={3} />
+              <span>{tpl.label}</span>
             </button>
           ))}
         </div>
         <label className="field">
-          <span>名字</span>
+          <span>{t("bots.name")}</span>
           <input
             value={name}
             maxLength={60}
@@ -65,13 +68,13 @@ export function NewBotDialog({
         </label>
         {error && <p className="msg bad">{error}</p>}
         <div className="actions">
-          <Button onClick={close}>取消</Button>
+          <Button onClick={close}>{t("bots.cancel")}</Button>
           <Button
             variant="primary"
             disabled={busy || !name.trim()}
             onClick={create}
           >
-            建立
+            {t("bots.create")}
           </Button>
         </div>
       </div>
