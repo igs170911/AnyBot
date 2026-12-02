@@ -48,7 +48,11 @@ export function reasonOf(err: unknown): string {
 }
 
 export const toast = {
-  saved: () => show({ kind: "saved", text: "已儲存" }, SAVED_MS),
+  saved: (what?: string) =>
+    show(
+      { kind: "saved", text: what ? `已儲存：${what}` : "已儲存" },
+      SAVED_MS,
+    ),
   failed: (reason: string, retry?: () => void) =>
     show({ kind: "error", text: `沒存上：${reason}`, retry }, ERROR_MS),
 };
@@ -56,14 +60,18 @@ export const toast = {
 /**
  * Run a save and toast the result. Resolves to the value, or undefined when
  * it failed (the toast then offers a retry that runs the same save again).
+ * `what` names the change: 「已儲存：模型改成 Claude Code」.
  */
-export async function saving<T>(run: () => Promise<T>): Promise<T | undefined> {
+export async function saving<T>(
+  run: () => Promise<T>,
+  what?: string,
+): Promise<T | undefined> {
   try {
     const v = await run();
-    toast.saved();
+    toast.saved(what);
     return v;
   } catch (err) {
-    toast.failed(reasonOf(err), () => void saving(run));
+    toast.failed(reasonOf(err), () => void saving(run, what));
     return undefined;
   }
 }

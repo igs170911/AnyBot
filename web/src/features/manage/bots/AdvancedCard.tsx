@@ -1,8 +1,8 @@
 import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import type { BotSettings } from "../../../lib/api";
+import { ADVANCED, type Kind } from "../../../ui/botSettings";
 import { Toggle } from "../../../ui/Toggle";
-import { ADVANCED, type Kind } from "./botSettings";
 
 function Control({
   label,

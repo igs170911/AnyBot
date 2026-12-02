@@ -1,0 +1,150 @@
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  cursor: default;
+}
+
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 36;
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  max-width: 100%;
+  background: var(--card);
+  border-left: 1px solid var(--line);
+  box-shadow: -12px 0 40px rgb(60 40 20 / 0.1);
+  animation: drawer-in 0.18s ease-out;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
+  }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3) var(--s3) var(--s2);
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-who {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-who b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-section);
+}
+
+.drawer-who .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  color: var(--acc);
+  align-self: flex-start;
+  font-size: var(--fs-caption);
+}
+
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--s3);
+}
+
+.drawer-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-sec:last-child {
+  border-bottom: 0;
+}
+
+.drawer-sec h3 {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.drawer-text {
+  width: 100%;
+  padding: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-answer);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.model-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.model-drawer .picker {
+  width: 100%;
+}
+
+.model-drawer .picker-btn {
+  width: 100%;
+}
+
+.model-think {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--sub);
+  font-size: var(--fs-body);
+}
+
+.drawer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s2) var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.drawer-foot .sub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.drawer-foot .btn {
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .drawer {
+    width: 100%;
+    border-left: 0;
+  }
+}

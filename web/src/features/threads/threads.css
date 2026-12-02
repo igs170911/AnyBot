@@ -276,11 +276,6 @@
   font-size: 15px;
 }
 
-.ts-btn:hover,
-.ts-btn[aria-expanded="true"] {
-  background: var(--raise);
-}
-
 .ts-btn .title {
   min-width: 0;
   overflow: hidden;
@@ -303,7 +298,40 @@
 
 .ts-slash {
   flex: none;
-  color: var(--sub);
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+}
+
+.ts {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 var(--s1);
+  border-radius: var(--r2);
+  background: var(--raise);
+}
+
+.ts-bot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: none;
+  padding: 0 var(--s1);
+  border-radius: var(--r1);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+button.ts-bot-btn:hover {
+  background: var(--card);
+}
+
+.ts .ts-btn:hover,
+.ts .ts-btn[aria-expanded="true"] {
+  background: var(--card);
 }
 
 /* the popover is placed by usePlacement; on a phone the sheet takes its place */
@@ -418,4 +446,34 @@
   color: var(--sub);
   font: inherit;
   font-size: 12px;
+}
+
+/* a phone's title: the Bot over the conversation, as in the chat list */
+@media (max-width: 720px) {
+  .ts {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .ts-slash {
+    display: none;
+  }
+
+  .ts-bot-btn {
+    padding: 0 var(--s1);
+  }
+
+  .ts .ts-btn {
+    padding: 0 var(--s1);
+    color: var(--sub);
+    font-size: var(--fs-caption);
+  }
+
+  .ts .ts-btn .title {
+    font-weight: 400;
+    font-size: var(--fs-caption);
+  }
 }

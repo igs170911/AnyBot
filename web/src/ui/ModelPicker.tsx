@@ -1,9 +1,9 @@
 import { Check, ChevronsUpDown, Search, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { BotModelRef, Provider } from "../../../lib/api";
-import { LOCALITY } from "../../../lib/destination";
-import { BrandLogo } from "../../../ui/BrandLogo";
-import { usePlacement } from "../../../ui/usePlacement";
+import type { BotModelRef, Provider } from "../lib/api";
+import { LOCALITY } from "../lib/destination";
+import { BrandLogo } from "./BrandLogo";
+import { usePlacement } from "./usePlacement";
 import "./picker.css";
 
 type Choice =
@@ -71,8 +71,11 @@ export function ModelPicker({
   }
 
   function key(e: React.KeyboardEvent) {
-    if (e.key === "Escape") setOpen(false);
-    else if (e.key === "ArrowDown")
+    if (e.key === "Escape") {
+      // only the list closes, not a panel around it
+      e.stopPropagation();
+      setOpen(false);
+    } else if (e.key === "ArrowDown")
       setActive((a) => Math.min(a + 1, list.length - 1));
     else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
     else if (e.key === "Enter") choose(list[active]);
