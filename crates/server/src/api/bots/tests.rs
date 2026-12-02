@@ -208,6 +208,37 @@ async fn list_shows_last_line_of_each_bot() {
     assert!(l["bots"][0]["last_active_ms"].is_i64());
 }
 
+#[tokio::test]
+async fn list_marks_a_bot_with_a_card_waiting() {
+    let mut c = login("bot_waiting").await;
+    let id = bot(&mut c, "甲").await;
+    let other = bot(&mut c, "乙").await;
+    let t = c.post(&format!("/api/bots/{id}/threads"), json!({})).await;
+    for (kind, body) in [
+        ("chat.user", json!({"text": "做吧"})),
+        ("turn.started", json!({})),
+        ("gate.asked", json!({"id": "x"})),
+    ] {
+        let mut e = anybot_store::NewEvent::new(kind, "bot", body.to_string());
+        e.bot_id = Some(id);
+        e.thread_id = t.json["id"].as_i64();
+        e.turn_id = Some(1);
+        c.db.append(e).await.unwrap();
+    }
+    let l = c.get("/api/bots").await.json;
+    let waiting = |want: i64| {
+        l["bots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|b| b["id"] == want)
+            .unwrap()["waiting"]
+            .clone()
+    };
+    assert_eq!(waiting(id), true);
+    assert_eq!(waiting(other), Value::Null);
+}
+
 async fn bot(c: &mut Client, name: &str) -> i64 {
     let r = c.post("/api/bots", json!({"name": name})).await;
     r.json["id"].as_i64().unwrap()

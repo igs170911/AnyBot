@@ -65,6 +65,13 @@ export function ChatShell(props: {
       onServerEvent((ev) => {
         const k = ev.kind;
         if (k === "text.done" || k === "chat.user") reload();
+        // the yellow dot: a card opened or was answered, or the turn ended
+        if (
+          k.startsWith("gate.") ||
+          k.startsWith("loop.") ||
+          k === "turn.ended"
+        )
+          reload();
         if (k.startsWith("bot.") || k.startsWith("group.")) reload();
       }),
     [reload],
