@@ -64,7 +64,7 @@ export function BotHeader({
           className="name-input"
           aria-label={t("bots.name")}
           value={name}
-          maxLength={40}
+          maxLength={60}
           onChange={(e) => setName(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}

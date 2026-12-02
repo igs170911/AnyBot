@@ -135,7 +135,7 @@ async fn import_refuses_bad_files_and_unknown_machines_become_local() {
     range["settings"]["bot.max_threads"] = json!(99);
     assert!(db.import_bot(&range, PackUse::default()).await.is_err());
     let mut long = ok.clone();
-    long["bot"]["name"] = json!("x".repeat(41));
+    long["bot"]["name"] = json!("x".repeat(anybot_core::NAME_MAX + 1));
     assert!(matches!(
         db.import_bot(&long, PackUse::default()).await,
         Err(Error::BadBotText(_))

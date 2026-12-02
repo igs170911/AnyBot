@@ -47,7 +47,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.pack_broken", "The Bot file is incomplete or damaged"),
     (
         "err.bot_name_length",
-        "A Bot name must be 1 to 40 characters",
+        "A Bot name must be 1 to 60 characters",
     ),
     ("err.bad_protocol", "Unknown protocol"),
     (

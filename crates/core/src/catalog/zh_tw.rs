@@ -30,7 +30,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "這個檔案不是 AnyBot 的 Bot 檔，或版本不認得",
     ),
     ("err.pack_broken", "Bot 檔的內容有缺或壞掉了"),
-    ("err.bot_name_length", "Bot 的名字要 1 到 40 個字"),
+    ("err.bot_name_length", "Bot 的名字要 1 到 60 個字"),
     ("err.bad_protocol", "不認得的協定"),
     (
         "err.agent_no_key",

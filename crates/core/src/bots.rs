@@ -4,7 +4,7 @@ use crate::catalog::Lang;
 use crate::face::Face;
 
 /// Longest Bot name, in characters (FR-bot-14).
-pub const NAME_MAX: usize = 40;
+pub const NAME_MAX: usize = 60;
 /// Longest one-line description.
 pub const DESCRIPTION_MAX: usize = 200;
 /// Longest instructions text.

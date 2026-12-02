@@ -67,7 +67,7 @@ async fn detail(state: &AppState, bot: &Bot) -> Result<Json<Value>, ApiError> {
     Ok(Json(v))
 }
 
-/// A name of 1 to 40 characters, trimmed.
+/// A name of 1 to 60 characters, trimmed.
 fn checked_name(name: &str) -> Result<String, ApiError> {
     let name = name.trim().to_owned();
     anybot_core::check_bot_text(&name, "", "").map_err(ApiError::bad)?;
