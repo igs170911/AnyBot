@@ -304,3 +304,23 @@
   border-radius: var(--r2);
   background: var(--card);
 }
+
+.price-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+
+.price-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-caption);
+  color: var(--sub);
+}
+
+.price-row .pg-field {
+  width: 110px;
+}

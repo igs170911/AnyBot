@@ -168,3 +168,37 @@ async fn attachments_become_inbox_files_and_orphans_are_cleaned() {
     // nothing is old enough yet
     assert_eq!(db.clean_orphan_attachments().await.unwrap(), 0);
 }
+
+#[tokio::test]
+async fn orphans_go_after_a_day_and_sent_attachments_stay() {
+    let dir = temp_dir("files-orphans");
+    let db = Db::open(&dir).unwrap();
+    for id in ["aa", "bb"] {
+        let a = Attachment {
+            id: id.into(),
+            name: format!("{id}.txt"),
+            bytes: 3,
+            mime: "application/octet-stream".into(),
+            image: false,
+        };
+        db.add_attachment(a, b"abc".to_vec()).await.unwrap();
+    }
+    let body =
+        json!({ "text": "see", "attachments": [{ "id": "aa", "name": "aa.txt", "bytes": 3 }] });
+    let mut e = NewEvent::new("chat.user", "user", body.to_string());
+    e.bot_id = Some(1);
+    e.thread_id = Some(7);
+    db.append(e).await.unwrap();
+    // two days pass
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    raw.execute(
+        "UPDATE attachments SET created_ms = created_ms - 172800000",
+        [],
+    )
+    .unwrap();
+    assert_eq!(db.clean_orphan_attachments().await.unwrap(), 1);
+    assert!(db.get_attachment("bb").await.unwrap().is_none());
+    assert!(!dir.join("files/bb").exists());
+    assert!(db.get_attachment("aa").await.unwrap().is_some());
+    assert!(dir.join("files/aa").exists());
+}

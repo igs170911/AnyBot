@@ -29,6 +29,8 @@ export function ChatShell(props: {
   rail: RailSlots;
   chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
   title: (bot: Bot, thread?: number) => ReactNode;
+  /** A full-window page of the rail (任務, 檔案), or null for a view without one. */
+  page: (view: string, bots: Bot[]) => ReactNode;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -80,10 +82,14 @@ export function ChatShell(props: {
     return () => document.removeEventListener("keydown", onKey);
   }, [bots, groups]);
   const bot = bots?.find((b) => b.id === props.botId);
-  const viewLabel = VIEWS.find((v) => v.id === props.view)?.label;
+  const viewLabel = VIEWS.find(
+    (v) => v.id === (props.view === "usage" ? "activity" : props.view),
+  )?.label;
+  const page = bot ? null : props.page(props.view, bots ?? []);
   const title = viewLabel ? t(viewLabel) : "";
   let center: ReactNode = null;
   if (bot) center = props.chat(bot, props.threadId, props.seq);
+  else if (page) center = page;
   else if (bots)
     center = (
       <div className="empty">
@@ -128,7 +134,7 @@ export function ChatShell(props: {
             type="button"
             className="menu-btn"
             aria-label={t("shell.backToBots")}
-            onClick={() => (phone && bot ? go("#/") : setOpen(true))}
+            onClick={() => (phone && (bot || page) ? go("#/") : setOpen(true))}
           >
             <ChevronLeft size={22} />
           </button>

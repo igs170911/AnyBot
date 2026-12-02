@@ -16,6 +16,7 @@ export function Shell(props: {
   chat: (bot: Bot, thread?: number, seq?: number) => ReactNode;
   rail: RailSlots;
   title: (bot: Bot, thread?: number) => ReactNode;
+  page: (view: string, bots: Bot[]) => ReactNode;
 }) {
   const route = useRoute();
   useEffect(() => {
@@ -53,6 +54,7 @@ export function Shell(props: {
           rail={props.rail}
           chat={props.chat}
           title={props.title}
+          page={props.page}
         />
       )}
     </>

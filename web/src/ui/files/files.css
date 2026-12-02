@@ -1,0 +1,153 @@
+.file-preview {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  max-height: calc(100dvh - var(--s4) * 2);
+  padding: 0;
+  overflow: hidden;
+}
+
+.fp-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.fp-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fp-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fp-title .sub {
+  font-size: var(--fs-caption);
+}
+
+.fp-body {
+  flex: 1;
+  min-height: 240px;
+  overflow: auto;
+  padding: var(--s3);
+}
+
+.fp-image,
+.fp-video {
+  display: block;
+  max-width: 100%;
+  max-height: 70dvh;
+  margin: 0 auto;
+}
+
+.fp-audio {
+  width: 100%;
+}
+
+.fp-frame {
+  width: 100%;
+  height: 70dvh;
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+}
+
+.fp-none {
+  color: var(--sub);
+  text-align: center;
+  padding: var(--s4);
+}
+
+.fp-table {
+  overflow: auto;
+}
+
+.fp-table table {
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+}
+
+.fp-table th,
+.fp-table td {
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.fp-table th {
+  background: var(--raise);
+}
+
+.dialog.file-preview {
+  padding: 0;
+}
+
+.file-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  max-width: 100%;
+  padding: 2px var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  vertical-align: middle;
+}
+
+.file-link b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticks {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  color: var(--sub);
+}
+
+.ticks [data-viewed="true"] {
+  color: var(--st-ok);
+}
+
+.views-pop {
+  z-index: 50;
+  min-width: 200px;
+  max-width: 280px;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+
+.views-pop ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.views-pop li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s1);
+}
+
+.fp-head .btn,
+.fc-dl,
+.wd-list .btn {
+  text-decoration: none;
+}

@@ -1,0 +1,75 @@
+import "../../../ui/page.css";
+import { useEffect, useState } from "react";
+import { useT } from "../../../i18n";
+import { activityApi, type FilesUsage } from "../../../lib/activityApi";
+import { humanBytes } from "../../../lib/activityState";
+import { api } from "../../../lib/api";
+import { saving } from "../../../ui/toastStore";
+
+const KEY = "files.max_mb";
+
+/** 「檔案空間」: how much space files/ takes, the biggest files, and the size limit. */
+export function FilesCard() {
+  const t = useT();
+  const [usage, setUsage] = useState<FilesUsage | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [max, setMax] = useState("");
+  useEffect(() => {
+    activityApi
+      .filesUsage()
+      .then(setUsage)
+      .catch(() => setFailed(true));
+    api
+      .getSetting(KEY)
+      .then((r) => setMax(String(r.value)))
+      .catch(() => undefined);
+  }, []);
+  return (
+    <section className="card" data-testid="files-card">
+      <h3>{t("system.files.title")}</h3>
+      {failed ? (
+        <p className="msg bad">{t("system.files.loadFailed")}</p>
+      ) : null}
+      {usage ? (
+        <p data-testid="files-used">
+          {t("system.files.used", {
+            size: humanBytes(usage.bytes),
+            n: usage.files,
+          })}
+        </p>
+      ) : null}
+      {usage && usage.biggest.length > 0 ? (
+        <>
+          <p className="sub">{t("system.files.biggest")}</p>
+          <ul className="files-biggest">
+            {usage.biggest.map((f) => (
+              <li key={`${f.name}-${f.bytes}`}>
+                <span>{f.name}</span>
+                <span className="sub">{humanBytes(f.bytes)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      <div className="row">
+        <label htmlFor="files-max">{t("system.files.max")}</label>
+        <input
+          id="files-max"
+          className="pg-field files-max"
+          inputMode="numeric"
+          value={max}
+          onChange={(e) => setMax(e.target.value)}
+          onBlur={() => {
+            const n = Number(max);
+            if (Number.isInteger(n) && n >= 1)
+              void saving(
+                () => api.putSetting(KEY, n),
+                t("system.files.saved"),
+              );
+          }}
+        />
+      </div>
+      <p className="sub">{t("system.files.maxHelp")}</p>
+    </section>
+  );
+}

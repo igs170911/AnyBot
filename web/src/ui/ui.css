@@ -268,53 +268,6 @@
   background: var(--bd);
 }
 
-.st-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px 3px 9px;
-  border-radius: var(--rpill);
-  background: var(--raise);
-  color: var(--sub);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.st-pill::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--sub);
-}
-
-.st-pill.ok {
-  background: color-mix(in srgb, var(--ok) 11%, var(--card));
-  color: var(--ok);
-}
-
-.st-pill.ok::before {
-  background: var(--ok);
-}
-
-.st-pill.bad {
-  background: color-mix(in srgb, var(--bad) 10%, var(--card));
-  color: var(--bad);
-}
-
-.st-pill.bad::before {
-  background: var(--bad);
-}
-
-.st-pill.amber {
-  background: var(--amberbg);
-  color: var(--amber);
-}
-
-.st-pill.amber::before {
-  background: var(--amber);
-}
-
 .tag {
   display: inline-block;
   padding: 1px 7px;

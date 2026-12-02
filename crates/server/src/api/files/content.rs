@@ -60,11 +60,15 @@ pub fn serve(data: Vec<u8>, name: &str, mime: &str, download: bool) -> Response 
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    h.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(
-            "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'; media-src 'self'",
-        ),
-    );
+    // pictures, PDFs and media are shown by the browser itself, which a
+    // sandbox would stop; anything else gets no origin and no way out
+    if shown.is_none_or(|k| k.starts_with("text/")) {
+        h.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(
+                "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+            ),
+        );
+    }
     res
 }

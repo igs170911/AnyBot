@@ -6,11 +6,13 @@ import { lib } from "./zh/lib";
 import { manage } from "./zh/manage";
 import { models } from "./zh/models";
 import { notify } from "./zh/notify";
+import { outputs } from "./zh/outputs";
 import { palette } from "./zh/palette";
 import { pwa } from "./zh/pwa";
 import { setup } from "./zh/setup";
 import { shell } from "./zh/shell";
 import { system } from "./zh/system";
+import { tasks } from "./zh/tasks";
 import { threads } from "./zh/threads";
 import { ui } from "./zh/ui";
 
@@ -24,12 +26,14 @@ export const zhTW = {
   threads,
   palette,
   notify,
+  outputs,
   pwa,
   setup,
   auth,
   manage,
   models,
   system,
+  tasks,
   ui,
   lib,
   err,

@@ -1,0 +1,65 @@
+.pg {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s3) var(--s2) var(--s4);
+}
+
+.pg-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.pg-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.pg-head h1 {
+  flex: 1;
+  font-size: var(--fs-page);
+}
+
+.pg-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.pg-field {
+  min-width: 0;
+  padding: var(--s1) var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+
+.pg-search {
+  flex: 1;
+  min-width: 140px;
+}
+
+.pg-note {
+  padding: var(--s3);
+  color: var(--sub);
+  text-align: center;
+}
+
+.pg-end {
+  min-height: 1px;
+}
+
+.pg-box {
+  padding: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+}

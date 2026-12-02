@@ -5,7 +5,7 @@ mod tests;
 
 use std::path::{Path as FsPath, PathBuf};
 
-use anybot_agent::{ensure_work_dir, is_private, resolve_path};
+use anybot_agent::{is_private, resolve_path, work_dir};
 use anybot_store::detect_file_kind;
 use axum::extract::{Query, State};
 use axum::response::Response;
@@ -49,9 +49,11 @@ async fn target(state: &AppState, at: &At) -> Result<(PathBuf, PathBuf), ApiErro
     if state.db().get_bot(at.bot).await?.is_none() {
         return Err(ApiError::missing("not_found_bot"));
     }
-    let root = ensure_work_dir(state.db(), at.bot)
+    // looking never makes the folder: one that is not there yet is empty
+    let root = work_dir(state.db(), at.bot)
         .await
         .map_err(|_| ApiError::internal())?;
+    let root = root.canonicalize().unwrap_or(root);
     let path = resolve_path(
         state.db(),
         at.bot,
@@ -86,9 +88,13 @@ async fn list(
 ) -> Result<Json<Value>, ApiError> {
     let (root, path) = target(&state, &at).await?;
     let db = state.db().clone();
+    let is_root = at.path.is_empty();
     let entries = tokio::task::spawn_blocking(move || {
         let mut out: Vec<Value> = Vec::new();
-        for e in std::fs::read_dir(&path).ok()?.flatten().take(MAX_ENTRIES) {
+        let Ok(dir) = std::fs::read_dir(&path) else {
+            return is_root.then(Vec::new);
+        };
+        for e in dir.flatten().take(MAX_ENTRIES) {
             if !is_private(&db, &e.path())
                 && let Some(v) = entry(&e)
             {

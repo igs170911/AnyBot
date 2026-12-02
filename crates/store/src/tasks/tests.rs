@@ -208,3 +208,17 @@ async fn rebuilding_from_events_gives_the_same_answer() {
     assert_eq!(db.list_tasks(all(), 50).await.unwrap(), before);
     assert_eq!(db.usage_report(0, i64::MAX / 2, 0).await.unwrap(), usage);
 }
+
+#[tokio::test]
+async fn a_running_task_with_no_news_for_a_long_time_is_marked_stuck() {
+    let db = Db::open(&temp_dir("tasks-stuck")).unwrap();
+    let t = start(&db, 1, 10, "slow").await;
+    assert!(!db.get_task(t).await.unwrap().unwrap().stuck);
+    // fifteen minutes and a bit with nothing new; the status itself stays
+    let raw = rusqlite::Connection::open(db.path()).unwrap();
+    raw.execute("UPDATE tasks SET last_ms = last_ms - 1000000", [])
+        .unwrap();
+    let task = db.get_task(t).await.unwrap().unwrap();
+    assert!(task.stuck);
+    assert_eq!(task.status, "running");
+}

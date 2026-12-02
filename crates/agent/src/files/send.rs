@@ -130,7 +130,7 @@ async fn send(args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
         .import_file(src, new, remove)
         .await
         .map_err(|e| words::io_error(&name, &e.to_string()))?;
-    let detail = json!({ "file": {
+    let detail = json!({ "kind": "file", "file": {
         "id": row.id, "name": row.name, "bytes": row.bytes, "mime": row.mime,
         "kind": row.kind, "sha256": row.sha256,
     } });

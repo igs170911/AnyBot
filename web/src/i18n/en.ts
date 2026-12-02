@@ -5,11 +5,13 @@ import { lib } from "./en/lib";
 import { manage } from "./en/manage";
 import { models } from "./en/models";
 import { notify } from "./en/notify";
+import { outputs } from "./en/outputs";
 import { palette } from "./en/palette";
 import { pwa } from "./en/pwa";
 import { setup } from "./en/setup";
 import { shell } from "./en/shell";
 import { system } from "./en/system";
+import { tasks } from "./en/tasks";
 import { threads } from "./en/threads";
 import { ui } from "./en/ui";
 import { gateEn } from "./gate-en";
@@ -22,12 +24,14 @@ export const en: Messages = {
   threads,
   palette,
   notify,
+  outputs,
   pwa,
   setup,
   auth,
   manage,
   models,
   system,
+  tasks,
   ui,
   lib,
   err,

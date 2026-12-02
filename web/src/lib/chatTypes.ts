@@ -23,7 +23,7 @@ export type ToolState =
   | "denied"
   | "stopped";
 /** What a step shows besides its text: the diff of an edit. */
-export type StepDetail = {
+export type DiffDetail = {
   kind: "diff";
   path: string;
   created: boolean;
@@ -32,6 +32,19 @@ export type StepDetail = {
   diff: string;
   cut: boolean;
 };
+/** A file the Bot handed over with send_file. */
+export type FileDetail = {
+  kind: "file";
+  file: {
+    id: string;
+    name: string;
+    bytes: number;
+    mime: string;
+    kind: string;
+    sha256: string;
+  };
+};
+export type StepDetail = DiffDetail | FileDetail;
 /** One tool the Bot called: a line under 「顯示步驟」. */
 export type StepLine = {
   id: string;

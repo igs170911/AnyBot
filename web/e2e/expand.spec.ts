@@ -1,53 +1,9 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { dismiss, expand, menu } from "./expandHelpers";
 import { fakeService, login, makeBot, SCREENS } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
 
 /** 全部展開: every popover, menu, picker and dialog stays in the window and leaves its opener uncovered. */
-
-const MARGIN = 8;
-
-type Rect = { x: number; y: number; width: number; height: number };
-
-const overlap = (a: Rect, b: Rect) =>
-  Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 &&
-  Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1;
-
-/** Screenshot the open thing, and assert it is inside the window and off its opener. */
-async function expand(
-  page: Page,
-  name: string,
-  pop: Locator,
-  opener?: Locator,
-  also: Locator[] = [],
-) {
-  await expect(pop.first()).toBeVisible();
-  await page.waitForTimeout(150);
-  const box = await pop.first().boundingBox();
-  const view = page.viewportSize();
-  if (!box || !view) throw new Error(`${name}: nothing to measure`);
-  const where = `${name} ${JSON.stringify(box)} in ${view.width}x${view.height}`;
-  expect(box.x, where).toBeGreaterThanOrEqual(MARGIN);
-  expect(box.y, where).toBeGreaterThanOrEqual(MARGIN);
-  expect(box.x + box.width, where).toBeLessThanOrEqual(view.width - MARGIN);
-  expect(box.y + box.height, where).toBeLessThanOrEqual(view.height - MARGIN);
-  for (const o of [...(opener ? [opener] : []), ...also]) {
-    const ob = await o.first().boundingBox();
-    if (ob)
-      expect(overlap(box, ob), `${name} covers its neighbour`).toBe(false);
-  }
-  await page.screenshot({ path: `${SCREENS}/expand-${name}.png` });
-}
-
-async function dismiss(page: Page, pop: Locator) {
-  await page.keyboard.press("Escape");
-  if (await pop.first().isVisible()) {
-    const v = page.viewportSize();
-    await page.mouse.click((v?.width ?? 400) - 4, (v?.height ?? 600) / 2);
-  }
-  await expect(pop).toHaveCount(0);
-}
-
-const menu = (page: Page) => page.locator("[role=menu], [role=listbox]");
 
 async function seed(context: Parameters<typeof login>[0], tag: string) {
   const svc = await fakeService({ pause: 6000, rich: "**粗** 文字" });
@@ -463,6 +419,66 @@ for (const [tag, size] of [
       await page.getByRole("button", { name: "新增規則" }).click();
       const dlg = page.getByRole("dialog", { name: "新增規則" });
       await expand(page, `${tag}-gate-rule-dialog`, dlg);
+    } finally {
+      await svc.stop();
+    }
+  });
+}
+
+/** A file card's 看過了 list and the file preview stay in the window and off their openers. */
+for (const [tag, size] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`expand_file_cards_${tag}`, async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(size);
+    await context.addInitScript(() =>
+      localStorage.setItem(
+        "anybot.tips.seen",
+        JSON.stringify(["reply", "send"]),
+      ),
+    );
+    await login(context);
+    const work = `${process.cwd()}/../target/e2e-expand-work-${tag}`;
+    const svc = await loopService((s) =>
+      s.results === 0
+        ? {
+            call: [
+              {
+                name: "edit_file",
+                args: { path: "a.txt", old_text: "", new_text: "你好" },
+              },
+              { name: "send_file", args: { path: "a.txt" } },
+            ],
+          }
+        : { say: "交給你了。" },
+    );
+    try {
+      const bot = await loopBot(context, `卡片${tag}`, svc, {
+        "bot.tools.files": true,
+        "bot.work_dir": work,
+        "bot.permission_mode": "allow_all",
+      });
+      await page.goto(`/#/chat/${bot}`);
+      await page.getByLabel("訊息").fill("給我檔案");
+      await page.getByLabel("訊息").press("Enter");
+      const card = page.locator(".fc").first();
+      await expect(card).toBeVisible();
+      const ticks = card.locator(".ticks");
+      await ticks.click();
+      await expand(
+        page,
+        `${tag}-file-views`,
+        page.locator(".views-pop"),
+        ticks,
+      );
+      await page.keyboard.press("Escape");
+      await card.getByRole("button", { name: "a.txt" }).click();
+      const preview = page.getByRole("dialog", { name: "a.txt" });
+      await expand(page, `${tag}-file-preview`, preview);
+      await preview.getByRole("button", { name: "關閉" }).click();
+      await expect(preview).toHaveCount(0);
     } finally {
       await svc.stop();
     }
