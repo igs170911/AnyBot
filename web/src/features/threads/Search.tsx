@@ -1,5 +1,6 @@
 import { Search as SearchIcon, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import { api, type Bot, type SearchHit } from "../../lib/api";
 import { go, useRoute } from "../../lib/router";
 import { Segmented } from "../../ui/Segmented";
@@ -10,6 +11,7 @@ const WAIT_MS = 250;
 
 /** The search box at the top of the rail; results open the message in its thread. */
 export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
+  const t = useT();
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [error, setError] = useState("");
@@ -56,7 +58,7 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
         type="button"
         className="icon-btn"
         ref={button}
-        aria-label="搜尋"
+        aria-label={t("threads.search.button")}
         aria-expanded={open}
         onClick={() => (open ? shut() : setOpen(true))}
       >
@@ -68,8 +70,8 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
             <SearchIcon size={15} />
             <input
               type="search"
-              aria-label="搜尋對話"
-              placeholder="搜尋"
+              aria-label={t("threads.search.label")}
+              placeholder={t("threads.search.placeholder")}
               ref={(el) => el?.focus()}
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -80,7 +82,7 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
             {q ? (
               <button
                 type="button"
-                aria-label="清除搜尋"
+                aria-label={t("threads.search.clear")}
                 className="search-clear"
                 onClick={() => setQ("")}
               >
@@ -90,20 +92,23 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
           </label>
           {here !== undefined ? (
             <Segmented
-              label="搜尋範圍"
+              label={t("threads.search.scope")}
               value={scope}
               options={[
-                { value: "bot", label: "這個 Bot" },
-                { value: "all", label: "全部 Bot" },
+                { value: "bot", label: t("threads.search.thisBot") },
+                { value: "all", label: t("threads.search.allBots") },
               ]}
               onChange={setScope}
             />
           ) : null}
           {hits !== null || error ? (
-            <ul className="search-results" aria-label="搜尋結果">
+            <ul
+              className="search-results"
+              aria-label={t("threads.search.results")}
+            >
               {error ? <li className="error">{error}</li> : null}
               {hits?.length === 0 ? (
-                <li className="sub empty-hit">沒有找到</li>
+                <li className="sub empty-hit">{t("threads.search.none")}</li>
               ) : null}
               {hits?.map((h) => (
                 <li key={`${h.kind}-${h.thread_id}-${h.seq}`}>
@@ -123,7 +128,9 @@ export function Search({ bots, close }: { bots: Bot[]; close: () => void }) {
                       {h.thread_title ? ` · ${h.thread_title}` : ""}
                     </span>
                     <span className="hit-text">
-                      {h.kind === "title" ? "對話名字相符" : h.snippet}
+                      {h.kind === "title"
+                        ? t("threads.search.titleMatch")
+                        : h.snippet}
                     </span>
                   </button>
                 </li>

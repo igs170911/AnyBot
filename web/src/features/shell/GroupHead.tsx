@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
+import { useT } from "../../i18n";
 import { api, type Group } from "../../lib/api";
 import { usePopover } from "./usePopover";
 
@@ -19,6 +20,7 @@ export function GroupHead({
   last: boolean;
   changed: () => void;
 }) {
+  const t = useT();
   const pop = usePopover();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(group.name);
@@ -31,7 +33,7 @@ export function GroupHead({
       changed();
       return true;
     } catch (e) {
-      setProblem(e instanceof Error ? e.message : "沒有成功");
+      setProblem(e instanceof Error ? e.message : t("shell.failed"));
       return false;
     }
   };
@@ -58,7 +60,7 @@ export function GroupHead({
       {editing ? (
         <input
           className="group-edit"
-          aria-label="分區名稱"
+          aria-label={t("shell.group.name")}
           value={draft}
           maxLength={20}
           ref={(el) => el?.focus()}
@@ -74,7 +76,7 @@ export function GroupHead({
           type="button"
           className="group-toggle"
           aria-expanded={!collapsed}
-          title="雙擊改名"
+          title={t("shell.group.renameHint")}
           onContextMenu={(e) => {
             e.preventDefault();
             pop.setOpen(true);
@@ -95,7 +97,7 @@ export function GroupHead({
       <button
         type="button"
         className="more-btn"
-        aria-label={`分區選項 ${group.name}`}
+        aria-label={t("shell.group.options", { name: group.name })}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >
@@ -106,19 +108,19 @@ export function GroupHead({
           className="rail-pop"
           ref={pop.popRef}
           role="menu"
-          aria-label="分區操作"
+          aria-label={t("shell.group.actions")}
         >
-          {item("重新命名", () => {
+          {item(t("shell.group.rename"), () => {
             setDraft(group.name);
             setEditing(true);
           })}
           {item(
-            "上移",
+            t("shell.group.up"),
             () => void run(() => api.moveGroup(group.id, "up")),
             first,
           )}
           {item(
-            "下移",
+            t("shell.group.down"),
             () => void run(() => api.moveGroup(group.id, "down")),
             last,
           )}
@@ -131,23 +133,27 @@ export function GroupHead({
               setConfirm(true);
             }}
           >
-            刪除
+            {t("shell.group.delete")}
           </button>
         </div>
       ) : null}
       {problem ? <p className="error">{problem}</p> : null}
       {confirm ? (
         <div className="overlay">
-          <div className="dialog" role="dialog" aria-label="刪除分區">
-            <h2>刪除分區「{group.name}」？</h2>
-            <p className="sub">裡面的 Bot 會回到沒有分區。</p>
+          <div
+            className="dialog"
+            role="dialog"
+            aria-label={t("shell.group.deleteLabel")}
+          >
+            <h2>{t("shell.group.deleteTitle", { name: group.name })}</h2>
+            <p className="sub">{t("shell.group.deleteBody")}</p>
             <div className="actions">
               <button
                 type="button"
                 className="btn"
                 onClick={() => setConfirm(false)}
               >
-                取消
+                {t("shell.group.cancel")}
               </button>
               <button
                 type="button"
@@ -157,7 +163,7 @@ export function GroupHead({
                   void run(() => api.deleteGroup(group.id));
                 }}
               >
-                刪除
+                {t("shell.group.delete")}
               </button>
             </div>
           </div>

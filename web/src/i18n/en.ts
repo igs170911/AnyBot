@@ -1,7 +1,33 @@
+import { auth } from "./en/auth";
+import { err } from "./en/err";
+import { lib } from "./en/lib";
+import { manage } from "./en/manage";
+import { models } from "./en/models";
+import { notify } from "./en/notify";
+import { palette } from "./en/palette";
+import { pwa } from "./en/pwa";
+import { setup } from "./en/setup";
+import { shell } from "./en/shell";
+import { system } from "./en/system";
+import { threads } from "./en/threads";
+import { ui } from "./en/ui";
 import type { Messages } from "./zh-TW";
 
 /** English. Must have exactly the keys of zh-TW.ts (the type checks it). */
 export const en: Messages = {
+  shell,
+  threads,
+  palette,
+  notify,
+  pwa,
+  setup,
+  auth,
+  manage,
+  models,
+  system,
+  ui,
+  lib,
+  err,
   common: {
     save: "Save",
     cancel: "Cancel",

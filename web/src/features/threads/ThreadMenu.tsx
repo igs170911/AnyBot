@@ -1,5 +1,6 @@
 import { MoreHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
@@ -11,7 +12,8 @@ type Asking = "rename" | "delete" | null;
 
 /** The "..." menu in the chat header: the same actions as the conversation list. */
 export function ThreadMenu({ threadId }: { threadId: number }) {
-  const [t, setT] = useState<ChatThread | null>(null);
+  const t = useT();
+  const [th, setTh] = useState<ChatThread | null>(null);
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const [asking, setAsking] = useState<Asking>(null);
@@ -21,7 +23,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
   const load = useCallback(() => {
     api
       .threadById(threadId)
-      .then(setT)
+      .then(setTh)
       .catch(() => {});
   }, [threadId]);
   useEffect(() => {
@@ -31,25 +33,25 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
     });
   }, [threadId, load]);
 
-  if (!t) return null;
-  const leave = () => go(`#/chat/${t.bot_id}`);
+  if (!th) return null;
+  const leave = () => go(`#/chat/${th.bot_id}`);
   const attempt = async (f: () => Promise<unknown>) => {
     setProblem("");
     try {
       await f();
       setAsking(null);
     } catch (e) {
-      setProblem(e instanceof Error ? e.message : "沒有成功");
+      setProblem(e instanceof Error ? e.message : t("threads.failed"));
     }
   };
   const actions = {
     rename: () => {
-      setDraft(t.title_custom ?? t.title);
+      setDraft(th.title_custom ?? th.title);
       setAsking("rename");
     },
     archive: () =>
       void attempt(async () => {
-        await api.updateThread(t.id, { archived: true });
+        await api.updateThread(th.id, { archived: true });
         leave();
       }),
     restore: () => {},
@@ -60,7 +62,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
       <button
         type="button"
         className="icon-btn"
-        aria-label="對話選項"
+        aria-label={t("threads.item.options")}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -68,7 +70,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
       </button>
       {open ? (
         <ThreadPop
-          t={t}
+          t={th}
           anchor={wrap}
           actions={actions}
           edit={actions.rename}
@@ -77,13 +79,17 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
       ) : null}
       {asking ? (
         <div className="overlay">
-          <div className="dialog" role="dialog" aria-label="對話">
+          <div
+            className="dialog"
+            role="dialog"
+            aria-label={t("threads.menu.chat")}
+          >
             {asking === "rename" ? (
               <>
-                <h2>改名</h2>
+                <h2>{t("threads.menu.rename")}</h2>
                 <input
                   className="dialog-input"
-                  aria-label="對話名稱"
+                  aria-label={t("threads.item.name")}
                   value={draft}
                   maxLength={40}
                   ref={(el) => el?.focus()}
@@ -92,8 +98,8 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
               </>
             ) : (
               <>
-                <h2>刪除「{titleOf(t)}」？</h2>
-                <p className="sub">刪除後就看不到、搜尋不到這個對話了。</p>
+                <h2>{t("threads.delete.title", { title: titleOf(th) })}</h2>
+                <p className="sub">{t("threads.delete.body")}</p>
               </>
             )}
             {problem ? <p className="error">{problem}</p> : null}
@@ -103,7 +109,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
                 className="btn"
                 onClick={() => setAsking(null)}
               >
-                取消
+                {t("threads.cancel")}
               </button>
               <button
                 type="button"
@@ -111,15 +117,17 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
                 onClick={() =>
                   void attempt(async () => {
                     if (asking === "rename") {
-                      await api.updateThread(t.id, { title: draft });
+                      await api.updateThread(th.id, { title: draft });
                     } else {
-                      await api.deleteThread(t.id);
+                      await api.deleteThread(th.id);
                       leave();
                     }
                   })
                 }
               >
-                {asking === "rename" ? "好" : "刪除"}
+                {asking === "rename"
+                  ? t("threads.menu.ok")
+                  : t("threads.deleteBtn")}
               </button>
             </div>
           </div>

@@ -118,13 +118,13 @@ fn checked(body: Body) -> Result<(NewProvider, KeyChange), ApiError> {
     }
     let name = body.name.trim().to_owned();
     if name.is_empty() || name.chars().count() > 60 {
-        return Err(ApiError::bad_request("名稱要 1 到 60 個字"));
+        return Err(ApiError::bad("name_length"));
     }
     if !matches!(body.protocol.as_str(), "openai" | "anthropic") {
-        return Err(ApiError::bad_request("不認得的協定"));
+        return Err(ApiError::bad("bad_protocol"));
     }
     let base_url = anybot_provider::normalize_base_url(&body.base_url)
-        .ok_or_else(|| ApiError::bad_request("網址要是 http:// 或 https:// 開頭的完整網址"))?;
+        .ok_or_else(|| ApiError::bad("bad_url"))?;
     Ok((NewProvider::api(name, body.protocol, base_url), change))
 }
 
@@ -132,19 +132,17 @@ fn checked(body: Body) -> Result<(NewProvider, KeyChange), ApiError> {
 /// empty name means the kind's own name.
 fn checked_agent(body: Body, change: KeyChange) -> Result<(NewProvider, KeyChange), ApiError> {
     if !matches!(change, KeyChange::Keep) {
-        return Err(ApiError::bad_request(
-            "外接 Agent 用你在主機上的登入，不需要金鑰",
-        ));
+        return Err(ApiError::bad("agent_no_key"));
     }
     let kind = body
         .agent_kind
         .as_deref()
         .and_then(anybot_core::agent_kind)
-        .ok_or_else(|| ApiError::bad_request("不認得這種外接 Agent"))?;
+        .ok_or_else(|| ApiError::bad("bad_agent_kind"))?;
     let name = match body.name.trim() {
         "" => kind.name.to_owned(),
         n if n.chars().count() <= 60 => n.to_owned(),
-        _ => return Err(ApiError::bad_request("名稱要 1 到 60 個字")),
+        _ => return Err(ApiError::bad("name_length")),
     };
     let launch = body
         .launch
@@ -198,9 +196,7 @@ async fn update(
     let name = fields.name.clone();
     let existing = state.db().get_provider(id).await?.ok_or_else(not_found)?;
     if existing.mode != fields.mode {
-        return Err(ApiError::bad_request(
-            "不能把一般服務改成外接 Agent，或反過來",
-        ));
+        return Err(ApiError::bad("provider_mode_switch"));
     }
     if !state.db().update_provider(id, fields).await? {
         return Err(not_found());
@@ -232,7 +228,7 @@ async fn remove(
 }
 
 pub fn not_found() -> ApiError {
-    ApiError::new(axum::http::StatusCode::NOT_FOUND, "找不到這個服務")
+    ApiError::missing("not_found_provider")
 }
 
 /// Only prefill name, address and protocol; the user can change all of it.
@@ -338,7 +334,7 @@ async fn test_address(
     Json(body): Json<AddressBody>,
 ) -> Result<Json<Value>, ApiError> {
     let base = anybot_provider::normalize_base_url(&body.base_url)
-        .ok_or_else(|| ApiError::bad_request("網址要是 http:// 或 https:// 開頭的完整網址"))?;
+        .ok_or_else(|| ApiError::bad("bad_url"))?;
     let result = match client(
         &state,
         &body.protocol,

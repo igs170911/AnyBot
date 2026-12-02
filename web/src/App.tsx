@@ -16,6 +16,7 @@ import { Search } from "./features/threads/Search";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { ThreadSwitcher } from "./features/threads/ThreadSwitcher";
 import { Tips } from "./features/tips/Tips";
+import { t } from "./i18n";
 import { type AuthState, api } from "./lib/api";
 import { go, useRoute } from "./lib/router";
 import { DesignSheet } from "./ui/DesignSheet";
@@ -134,7 +135,10 @@ function AppBody() {
                   close={close}
                   save={(face) => {
                     close();
-                    void saving(() => api.updateBot(b.id, { face }), "臉");
+                    void saving(
+                      () => api.updateBot(b.id, { face }),
+                      t("shell.face"),
+                    );
                   }}
                 />
               )}

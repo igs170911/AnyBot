@@ -75,7 +75,7 @@ async fn add(
     State(state): State<AppState>,
     Json(body): Json<NewBody>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let kind = Kind::parse(&body.kind).ok_or_else(|| ApiError::bad_request("不認得這種秘密"))?;
+    let kind = Kind::parse(&body.kind).ok_or_else(|| ApiError::bad("bad_secret_kind"))?;
     let new = NewSecret {
         kind,
         name: body.name,
@@ -116,7 +116,7 @@ async fn change(
     };
     let vault = state.vault();
     if !vault.update_secret(state.db(), id, patch).await? {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "找不到這筆秘密"));
+        return Err(ApiError::missing("not_found_secret"));
     }
     let info = vault.secret_info(state.db(), id).await?;
     Ok(Json(json!({ "secret": info.as_ref().map(view) })))
@@ -129,7 +129,7 @@ async fn remove(
     if state.vault().delete_secret(state.db(), id).await? {
         Ok(StatusCode::NO_CONTENT)
     } else {
-        Err(ApiError::new(StatusCode::NOT_FOUND, "找不到這筆秘密"))
+        Err(ApiError::missing("not_found_secret"))
     }
 }
 
@@ -150,7 +150,7 @@ async fn confirm_password(
         return Err(ApiError::locked(secs));
     }
     let Some(phc) = state.db().password_hash().await? else {
-        return Err(ApiError::conflict("還沒有設定密碼"));
+        return Err(ApiError::clash("password_unset"));
     };
     let ok = tokio::task::spawn_blocking(move || verify_password(&password, &phc))
         .await
@@ -161,7 +161,7 @@ async fn confirm_password(
     }
     Err(match state.lockout().failed(ip, Instant::now()) {
         Some(secs) => ApiError::locked(secs),
-        None => ApiError::new(StatusCode::UNAUTHORIZED, "密碼不對"),
+        None => ApiError::coded(StatusCode::UNAUTHORIZED, "wrong_password"),
     })
 }
 

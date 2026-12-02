@@ -24,23 +24,45 @@ pub(crate) use downloads::routes as download_routes;
 pub(crate) use mux::{Mux, Peer};
 pub(crate) use redirect::{Plain, to_https};
 
+fn msg(code: &str, params: &[(&str, &str)]) -> String {
+    anybot_core::render(anybot_core::Lang::ZhTw, &format!("err.{code}"), params)
+}
+
+impl TlsError {
+    /// The API code and its `detail` parameter.
+    pub(crate) fn parts(&self) -> (&'static str, String) {
+        match self {
+            Self::Make(e) => ("tls_make", e.to_string()),
+            Self::Config(e) => ("tls_config", e.to_string()),
+            Self::Pem { code, detail } => (code, detail.clone()),
+            Self::Missing => ("tls_missing", String::new()),
+            Self::Store(e) => ("internal", e.to_string()),
+        }
+    }
+}
+
 /// Why a certificate could not be made, stored or used.
 #[derive(Debug, thiserror::Error)]
 pub enum TlsError {
     /// The certificate library refused.
-    #[error("憑證產生失敗：{0}")]
+    #[error("{}", msg("tls_make", &[("detail", &.0.to_string())]))]
     Make(#[from] rcgen::Error),
     /// The database or the vault failed.
     #[error(transparent)]
     Store(#[from] anybot_store::Error),
     /// The TLS library refused the certificate and key.
-    #[error("憑證和私鑰不能一起用：{0}")]
+    #[error("{}", msg("tls_config", &[("detail", &.0.to_string())]))]
     Config(#[from] rustls::Error),
-    /// The text is not usable PEM; the message says why.
-    #[error("{0}")]
-    Pem(String),
+    /// The text is not usable PEM; `code` is the catalog code, `detail` says why.
+    #[error("{}", msg(code, &[("detail", detail)]))]
+    Pem {
+        /// Catalog code (`err.<code>`).
+        code: &'static str,
+        /// What the library said.
+        detail: String,
+    },
     /// There is no certificate yet.
-    #[error("還沒有憑證")]
+    #[error("{}", msg("tls_missing", &[]))]
     Missing,
 }
 

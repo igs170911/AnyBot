@@ -29,6 +29,9 @@ async fn first_visit_requires_set_password() {
         .await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
     assert!(r.json["error"].as_str().unwrap().contains("密碼"));
+    // the web translates the code, so it comes with its parameters
+    assert_eq!(r.json["code"], "password_short");
+    assert!(r.json["params"]["n"].as_str().is_some());
 
     let r = c
         .post(

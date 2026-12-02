@@ -12,6 +12,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkAlert from "remark-github-blockquote-alert";
 import type { PluggableList } from "unified";
+import { type Key, t } from "../../i18n";
 import { CodeBlock } from "./CodeBlock";
 import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
@@ -41,12 +42,12 @@ export function hasOpenFence(text: string): boolean {
   return marker !== "";
 }
 
-const ALERT_TITLES: Record<string, string> = {
-  NOTE: "說明",
-  TIP: "小提醒",
-  IMPORTANT: "重要",
-  WARNING: "注意",
-  CAUTION: "小心",
+const ALERT_TITLES: Record<string, Key> = {
+  NOTE: "ui.md.alert.note",
+  TIP: "ui.md.alert.tip",
+  IMPORTANT: "ui.md.alert.important",
+  WARNING: "ui.md.alert.warning",
+  CAUTION: "ui.md.alert.caution",
 };
 
 const ALERT_ICONS: Record<string, LucideIcon> = {
@@ -68,7 +69,7 @@ function alertTitle(children: ReactNode): ReactNode {
   return (
     <>
       <Icon size={15} aria-hidden="true" className="alert-icon" />
-      {ALERT_TITLES[kind.trim()] ?? kind}
+      {ALERT_TITLES[kind.trim()] ? t(ALERT_TITLES[kind.trim()] as Key) : kind}
     </>
   );
 }

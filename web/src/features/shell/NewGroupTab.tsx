@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { useT } from "../../i18n";
 import { ApiError, api, type Bot } from "../../lib/api";
 import { Button } from "../../ui/Button";
 import { canCreateGroup } from "./newState";
@@ -15,6 +16,7 @@ export function NewGroupTab({
   close: () => void;
   created: (id: number) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [members, setMembers] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -33,7 +35,7 @@ export function NewGroupTab({
       const chat = await api.createGroupChat(name.trim() || undefined, members);
       created(chat.id);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "建不起來");
+      setError(e instanceof ApiError ? e.message : t("shell.new.createFailed"));
       setBusy(false);
     }
   }
@@ -41,18 +43,20 @@ export function NewGroupTab({
   return (
     <>
       <label className="new-field">
-        <span>名字</span>
+        <span>{t("shell.new.name")}</span>
         <input
-          aria-label="群組名字"
+          aria-label={t("shell.new.groupName")}
           value={name}
           maxLength={60}
-          placeholder="群組聊天"
+          placeholder={t("shell.addGroupChat")}
           onChange={(e) => setName(e.target.value)}
         />
       </label>
       <fieldset className="new-members">
-        <legend>成員（至少選兩個 Bot）</legend>
-        {list.length === 0 ? <p className="sub">還沒有 Bot</p> : null}
+        <legend>{t("shell.new.members")}</legend>
+        {list.length === 0 ? (
+          <p className="sub">{t("shell.railEmpty")}</p>
+        ) : null}
         {list.map((b) => (
           <label key={b.id} className={members.includes(b.id) ? "on" : ""}>
             <input
@@ -67,14 +71,14 @@ export function NewGroupTab({
       </fieldset>
       {error ? <p className="msg bad new-error">{error}</p> : null}
       <div className="new-foot">
-        <span className="sub">成員的發言順序就是勾選的順序</span>
-        <Button onClick={close}>取消</Button>
+        <span className="sub">{t("shell.new.groupHint")}</span>
+        <Button onClick={close}>{t("shell.new.cancel")}</Button>
         <Button
           variant="primary"
           disabled={busy || !canCreateGroup(members)}
           onClick={() => void start()}
         >
-          開始聊天
+          {t("shell.new.start")}
           <ArrowRight size={15} />
         </Button>
       </div>

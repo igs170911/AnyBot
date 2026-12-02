@@ -1,5 +1,6 @@
 import { CircleCheck, CloudCog, Cpu, Terminal } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useT } from "../../i18n";
 import {
   type AgentTemplate,
   type AgentTest,
@@ -37,6 +38,8 @@ function Row({
   toggle: () => void;
   children: ReactNode;
 }) {
+  const t = useT();
+  const label = t("setup.testPassed");
   return (
     <li className={open ? "setup-row open" : "setup-row"}>
       <button
@@ -49,7 +52,7 @@ function Row({
         <b>{title}</b>
         <span>{hint}</span>
         {passed && (
-          <CircleCheck className="tick" size={20} aria-label="測試通過" />
+          <CircleCheck className="tick" size={20} aria-label={label} />
         )}
       </button>
       {open && <div className="setup-row-body">{children}</div>}
@@ -59,6 +62,7 @@ function Row({
 
 /** Step 2: connect one model service; it is saved when "下一步" is pressed. */
 export function StepModel({ next }: { next: () => void }) {
+  const t = useT();
   const [saved, setSaved] = useState<Provider[] | null>(null);
   const [way, setWay] = useState<Way | null>(null);
   const [open, setOpen] = useState<Way | null>(null);
@@ -90,7 +94,9 @@ export function StepModel({ next }: { next: () => void }) {
       .catch(() => setSaved([]));
     api
       .providerTemplates()
-      .then((t) => setTemplates(t.filter((x) => CLOUD_NAMES.includes(x.name))))
+      .then((all) =>
+        setTemplates(all.filter((x) => CLOUD_NAMES.includes(x.name))),
+      )
       .catch(() => {});
     api
       .agentTemplates()
@@ -126,7 +132,7 @@ export function StepModel({ next }: { next: () => void }) {
       else await api.deleteProvider(p.id);
       mark("agent", r.state === "ok");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "測試失敗");
+      setError(e instanceof ApiError ? e.message : t("setup.testFailed"));
     } finally {
       setBusy(false);
     }
@@ -150,17 +156,17 @@ export function StepModel({ next }: { next: () => void }) {
       if (ready && way === "ollama")
         await saveAddress("Ollama", "openai", ollamaUrl, undefined);
       if (ready && way === "cloud") {
-        const t = templates.find((x) => x.name === cloud);
+        const tpl = templates.find((x) => x.name === cloud);
         await saveAddress(
           cloud,
-          t?.protocol ?? "openai",
-          cloudUrl ?? t?.base_url ?? "",
+          tpl?.protocol ?? "openai",
+          cloudUrl ?? tpl?.base_url ?? "",
           key,
         );
       }
       next();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "存不起來");
+      setError(e instanceof ApiError ? e.message : t("setup.saveFailed"));
       setBusy(false);
     }
   }
@@ -170,37 +176,37 @@ export function StepModel({ next }: { next: () => void }) {
     setOpen(open === w ? null : w);
     setWay(w);
   };
-  const t = templates.find((x) => x.name === cloud);
+  const tpl = templates.find((x) => x.name === cloud);
   const ollamaHint =
     scan.state === "scanning"
-      ? "正在找…"
+      ? t("setup.scanning")
       : scan.state === "found"
-        ? `找到 ${hostOf(scan.url)}`
-        : "沒找到，可以自己填網址";
+        ? t("setup.foundHost", { host: hostOf(scan.url) })
+        : t("setup.notFound");
 
   return (
     <>
       {existing && (
         <p className="setup-have msg ok">
           <CircleCheck size={18} />
-          已經接好「{saved?.[0]?.name}」，可以直接下一步
+          {t("setup.haveService", { name: saved?.[0]?.name ?? "" })}
         </p>
       )}
       <ul className="setup-card">
         <Row
           icon={<Cpu size={20} />}
-          title="區網 Ollama"
+          title={t("setup.ollamaTitle")}
           hint={ollamaHint}
           open={open === "ollama"}
           passed={passed.ollama === true}
           toggle={() => toggle("ollama")}
         >
           <label className="field">
-            <span>網址</span>
+            <span>{t("setup.address")}</span>
             <input
               className="mono"
               value={ollamaUrl}
-              placeholder="http://主機:11434/v1"
+              placeholder={t("setup.hostPlaceholder")}
               onChange={(e) => {
                 setOllamaUrl(e.target.value);
                 mark("ollama", false);
@@ -218,14 +224,14 @@ export function StepModel({ next }: { next: () => void }) {
         </Row>
         <Row
           icon={<CloudCog size={20} />}
-          title="雲端 API"
-          hint="貼一把金鑰"
+          title={t("setup.cloudTitle")}
+          hint={t("setup.cloudHint")}
           open={open === "cloud"}
           passed={passed.cloud === true}
           toggle={() => toggle("cloud")}
         >
           <Segmented
-            label="雲端服務"
+            label={t("setup.cloudService")}
             value={cloud}
             options={templates.map((x) => ({ value: x.name, label: x.name }))}
             onChange={(v) => {
@@ -235,7 +241,7 @@ export function StepModel({ next }: { next: () => void }) {
             }}
           />
           <label className="field">
-            <span>金鑰</span>
+            <span>{t("setup.key")}</span>
             <input
               type="password"
               autoComplete="off"
@@ -247,10 +253,10 @@ export function StepModel({ next }: { next: () => void }) {
             />
           </label>
           <label className="field">
-            <span>網址</span>
+            <span>{t("setup.address")}</span>
             <input
               className="mono"
-              value={cloudUrl ?? t?.base_url ?? ""}
+              value={cloudUrl ?? tpl?.base_url ?? ""}
               onChange={(e) => {
                 setCloudUrl(e.target.value);
                 mark("cloud", false);
@@ -259,8 +265,8 @@ export function StepModel({ next }: { next: () => void }) {
           </label>
           <TestLine
             key={`${cloud}-${key}-${cloudUrl}`}
-            url={cloudUrl ?? t?.base_url ?? ""}
-            protocol={t?.protocol ?? "openai"}
+            url={cloudUrl ?? tpl?.base_url ?? ""}
+            protocol={tpl?.protocol ?? "openai"}
             keyText={key}
             onPassed={(ok) => mark("cloud", ok)}
           />
@@ -268,7 +274,7 @@ export function StepModel({ next }: { next: () => void }) {
         <Row
           icon={<Terminal size={20} />}
           title="Claude Code / Codex"
-          hint="用你的訂閱"
+          hint={t("setup.agentHint")}
           open={open === "agent"}
           passed={passed.agent === true}
           toggle={() => toggle("agent")}

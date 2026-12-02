@@ -16,6 +16,8 @@ const root = path.resolve(import.meta.dirname, "..");
 const allowFile = path.join(root, "scripts/i18n-allow.json");
 const CJK = /[㐀-鿿豈-﫿]/;
 const MODEL = ["crates/agent/src/prompt.rs", "crates/agent/src/prompt/"];
+// The server's own translation tables are the place for Chinese, like web/src/i18n/.
+const CATALOG = ["crates/core/src/catalog/"];
 
 function* walk(dir, ext) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -63,7 +65,7 @@ for (const c of readdirSync(path.join(root, "crates"))) {
   }
   for (const f of walk(src, /\.rs$/)) {
     const r = rel(f);
-    if (/(^|\/)tests?\.rs$/.test(r) || MODEL.some((m) => r.startsWith(m)))
+    if (/(^|\/)tests?\.rs$/.test(r) || [...MODEL, ...CATALOG].some((m) => r.startsWith(m)))
       continue;
     const n = rustCount(readFileSync(f, "utf8"));
     if (n) found[r] = n;

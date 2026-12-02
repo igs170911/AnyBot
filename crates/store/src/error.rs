@@ -2,6 +2,10 @@
 
 use std::path::PathBuf;
 
+fn msg(code: &str, params: &[(&str, &str)]) -> String {
+    anybot_core::render(anybot_core::Lang::ZhTw, &format!("err.{code}"), params)
+}
+
 /// Everything that can go wrong in the store.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -46,20 +50,20 @@ pub enum Error {
     #[error("{0}")]
     Setting(#[from] anybot_core::SettingError),
     /// The target does not fit the setting's scope.
-    #[error("這個設定不能放在這裡：{0}")]
+    #[error("{}", msg("bad_target", &[("detail", .0)]))]
     BadTarget(String),
     /// Stored JSON could not be read or written.
     #[error("json: {0}")]
     Json(#[from] serde_json::Error),
     /// No such event, or it is not a setting change.
-    #[error("找不到這筆設定變更：{0}")]
+    #[error("{}", msg("no_such_change", &[("id", &.0.to_string())]))]
     NoSuchChange(u64),
     /// The master key exists but cannot be used, or cannot be stored. A new
     /// one is never made in its place.
-    #[error("主金鑰有問題：{0}")]
+    #[error("{}", msg("master_key", &[("detail", .0)]))]
     MasterKey(String),
     /// A stored secret does not decrypt with the master key.
-    #[error("解不開已存的秘密 {0}")]
+    #[error("{}", msg("secret_unreadable", &[("id", &.0.to_string())]))]
     SecretUnreadable(i64),
     /// A secret was refused; the text says why and never contains a value.
     #[error("{0}")]
@@ -68,40 +72,40 @@ pub enum Error {
     #[error("{0}")]
     SecretInUse(String),
     /// No such secret.
-    #[error("找不到這筆秘密")]
+    #[error("{}", msg("not_found_secret", &[]))]
     NoSuchSecret(i64),
     /// Another Bot that is not deleted already has this name.
-    #[error("已經有叫 {0} 的 Bot")]
+    #[error("{}", msg("bot_name_taken", &[("name", .0)]))]
     BotNameTaken(String),
     /// No such Bot.
-    #[error("找不到這個 Bot")]
+    #[error("{}", msg("not_found_bot", &[]))]
     NoSuchBot(i64),
     /// More than one main model and three fallbacks.
-    #[error("最多一個主要模型加三個備援")]
+    #[error("{}", msg("too_many_models", &[]))]
     TooManyModels,
     /// A model refers to a service that does not exist.
-    #[error("找不到服務 {0}")]
+    #[error("{}", msg("no_such_provider", &[("id", &.0.to_string())]))]
     NoSuchProvider(i64),
     /// Bots still use this service, so it cannot be deleted.
-    #[error("這些 Bot 還在用這個服務：{}。先幫它們換模型", .0.join("、"))]
+    #[error("{}", msg("provider_in_use", &[("bots", &.0.join("、"))]))]
     ProviderInUse(Vec<String>),
     /// A custom thread title is too long or has several lines.
-    #[error("標題最多 40 個字，不能換行")]
+    #[error("{}", msg("bad_title", &[]))]
     BadTitle,
     /// A rail section name is empty or longer than 20 characters.
-    #[error("分區名稱要 1 到 20 個字")]
+    #[error("{}", msg("bad_group_name", &[]))]
     BadGroupName,
     /// Another rail section already has this name.
-    #[error("已經有叫這個名字的分區")]
+    #[error("{}", msg("group_name_taken", &[]))]
     GroupNameTaken,
     /// No such rail section.
-    #[error("找不到這個分區")]
+    #[error("{}", msg("not_found_group", &[]))]
     NoSuchGroup(i64),
     /// A group chat needs at least two Bots to start with.
-    #[error("至少要有 2 個 Bot 才能建群組聊天")]
+    #[error("{}", msg("group_too_small", &[]))]
     GroupTooSmall,
     /// A group member is a group, deleted, unknown or listed twice.
-    #[error("群組成員只能是沒刪掉的 Bot，而且不能重複")]
+    #[error("{}", msg("bad_members", &[]))]
     BadMembers,
     /// The writer thread is gone.
     #[error("writer thread is not running")]

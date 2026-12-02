@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useT } from "../../../i18n";
 import { ApiError, api, type HttpsStatus } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
 
@@ -10,6 +11,7 @@ export function CustomCertForm({
   onDone: (s: HttpsStatus) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const [cert, setCert] = useState<File | null>(null);
   const [key, setKey] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,7 +24,9 @@ export function CustomCertForm({
     try {
       onDone(await api.uploadCert(await cert.text(), await key.text()));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "傳不上去");
+      setError(
+        e instanceof ApiError ? e.message : t("system.cert.uploadFailed"),
+      );
     } finally {
       setBusy(false);
     }
@@ -37,7 +41,7 @@ export function CustomCertForm({
       }}
     >
       <label>
-        <span>憑證檔（含中繼憑證的 .pem 或 .crt）</span>
+        <span>{t("system.cert.certFile")}</span>
         <input
           type="file"
           accept=".pem,.crt,.cer"
@@ -45,7 +49,7 @@ export function CustomCertForm({
         />
       </label>
       <label>
-        <span>私鑰檔（.key 或 .pem）</span>
+        <span>{t("system.cert.keyFile")}</span>
         <input
           type="file"
           accept=".pem,.key"
@@ -58,13 +62,13 @@ export function CustomCertForm({
         </p>
       )}
       <div className="actions">
-        <Button onClick={onCancel}>取消</Button>
+        <Button onClick={onCancel}>{t("common.cancel")}</Button>
         <button
           type="submit"
           className="btn primary"
           disabled={!cert || !key || busy}
         >
-          使用這張憑證
+          {t("system.cert.use")}
         </button>
       </div>
     </form>

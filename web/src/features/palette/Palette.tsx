@@ -15,6 +15,7 @@ import {
   useState,
 } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
+import { useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import { go, useRoute } from "../../lib/router";
 import { applyTheme } from "../../theme/theme";
@@ -45,6 +46,7 @@ const ICONS: Record<Icon, ReactNode> = {
 
 /** ⌘K (Ctrl+K elsewhere): a centred box to jump to a Bot, a conversation, or a setting. */
 export function Palette() {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
@@ -87,7 +89,7 @@ export function Palette() {
       newThread: (b) =>
         void api
           .createThread(b.id)
-          .then((t) => go(`#/chat/${b.id}/${t.id}`))
+          .then((th) => go(`#/chat/${b.id}/${th.id}`))
           .catch(() => {}),
       toggleTheme,
       dark,
@@ -125,13 +127,13 @@ export function Palette() {
         type="button"
         className="pal-bg"
         tabIndex={-1}
-        aria-label="關閉"
+        aria-label={t("palette.close")}
         onClick={close}
       />
       <div
         className="pal"
         role="dialog"
-        aria-label="快速跳轉"
+        aria-label={t("palette.dialog")}
         onKeyDown={onKeyDown}
       >
         <label className="pal-input">
@@ -141,8 +143,8 @@ export function Palette() {
             role="combobox"
             aria-expanded="true"
             aria-controls="pal-list"
-            aria-label="搜尋"
-            placeholder="搜尋 Bot、對話、設定"
+            aria-label={t("palette.search")}
+            placeholder={t("palette.placeholder")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -161,17 +163,18 @@ export function Palette() {
             dark={dark}
           />
           {items.length === 0 ? (
-            <p className="pal-none">找不到符合的項目</p>
+            <p className="pal-none">{t("palette.none")}</p>
           ) : null}
         </div>
         <footer className="pal-foot">
           <span>
             <kbd>↑</kbd>
-            <kbd>↓</kbd> 選 <kbd>↵</kbd> 打開
+            <kbd>↓</kbd> {t("palette.hintPick")} <kbd>↵</kbd>{" "}
+            {t("palette.hintOpen")}
           </span>
           <span>
             <kbd>{MOD}</kbd>
-            <kbd>K</kbd> 隨時叫出
+            <kbd>K</kbd> {t("palette.hintAnytime")}
           </span>
         </footer>
       </div>
@@ -187,6 +190,7 @@ function Rows(props: {
   bots: Bot[];
   dark: boolean;
 }) {
+  const t = useT();
   const out: ReactNode[] = [];
   let last = "";
   props.items.forEach((item, i) => {
@@ -194,7 +198,7 @@ function Rows(props: {
       last = item.group;
       out.push(
         <p className="pal-head" key={`h${item.group}`} role="presentation">
-          {GROUP_LABEL[item.group]}
+          {t(GROUP_LABEL[item.group])}
         </p>,
       );
     }

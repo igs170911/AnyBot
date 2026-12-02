@@ -1,6 +1,8 @@
+import { getLang, t } from "../i18n";
 import type { PlanRow } from "./api";
 
-const DAYS = ["日", "一", "二", "三", "四", "五", "六"];
+const weekday = (d: Date) =>
+  new Intl.DateTimeFormat(getLang(), { weekday: "short" }).format(d);
 
 const hhmm = (d: Date) =>
   `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -9,12 +11,12 @@ const hhmm = (d: Date) =>
 export function resetClock(ms: number, now: Date = new Date()): string {
   const at = new Date(ms);
   const today = at.toDateString() === now.toDateString();
-  return `${today ? "" : `週${DAYS[at.getDay()]} `}${hhmm(at)}`;
+  return `${today ? "" : `${weekday(at)} `}${hhmm(at)}`;
 }
 
 /** "09:00 重置" when it is today, otherwise "週一 09:00 重置". */
 export function resetText(ms: number, now: Date = new Date()): string {
-  return `${resetClock(ms, now)} 重置`;
+  return t("lib.resetAt", { when: resetClock(ms, now) });
 }
 
 /** When a row resets, in words: the exact time if known, else the agent's. */

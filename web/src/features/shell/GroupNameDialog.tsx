@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useT } from "../../i18n";
 import { ApiError, api, type Group } from "../../lib/api";
 
 /** Asks for a name and makes a new section with it. */
@@ -9,6 +10,7 @@ export function GroupNameDialog({
   close: () => void;
   made: (g: Group) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -18,7 +20,7 @@ export function GroupNameDialog({
     try {
       made(await api.createGroup(name));
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "建不起來");
+      setError(e instanceof ApiError ? e.message : t("shell.createFailed"));
       setBusy(false);
     }
   };
@@ -27,17 +29,17 @@ export function GroupNameDialog({
       <form
         className="dialog"
         role="dialog"
-        aria-label="新增分區"
+        aria-label={t("shell.groupNew.label")}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        <h2>新增分區</h2>
+        <h2>{t("shell.groupNew.label")}</h2>
         <input
           className="dialog-input"
-          aria-label="分區名稱"
-          placeholder="分區名稱"
+          aria-label={t("shell.group.name")}
+          placeholder={t("shell.groupNew.placeholder")}
           value={name}
           maxLength={20}
           ref={(el) => el?.focus()}
@@ -46,14 +48,14 @@ export function GroupNameDialog({
         {error ? <p className="error">{error}</p> : null}
         <div className="actions">
           <button type="button" className="btn" onClick={close}>
-            取消
+            {t("shell.group.cancel")}
           </button>
           <button
             type="submit"
             className="btn primary"
             disabled={busy || name.trim() === ""}
           >
-            建立
+            {t("shell.groupNew.create")}
           </button>
         </div>
       </form>

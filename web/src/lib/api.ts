@@ -1,5 +1,5 @@
+import { errorText, offlineText } from "./apiError";
 import { splitSse } from "./postStream";
-
 import { ApiError, request } from "./request";
 
 export { ApiError };
@@ -213,11 +213,7 @@ export async function tryAsk(
   });
   if (!res.ok || !res.body) {
     const data: unknown = await res.json().catch(() => null);
-    const msg =
-      typeof data === "object" && data !== null && "error" in data
-        ? String((data as { error: unknown }).error)
-        : `錯誤 ${res.status}`;
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, errorText(res.status, data));
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -379,15 +375,11 @@ export const api = {
         },
       );
     } catch {
-      throw new ApiError(0, "連不上伺服器");
+      throw new ApiError(0, offlineText());
     }
     const data: unknown = await res.json().catch(() => null);
     if (!res.ok) {
-      const msg =
-        typeof data === "object" && data !== null && "error" in data
-          ? String((data as { error: unknown }).error)
-          : `錯誤 ${res.status}`;
-      throw new ApiError(res.status, msg);
+      throw new ApiError(res.status, errorText(res.status, data));
     }
     return data as AttachmentInfo;
   },

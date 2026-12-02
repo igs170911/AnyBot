@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useT } from "../../i18n";
 import { CopyButton } from "./CopyButton";
 import { highlight, languageReady, loadLanguage } from "./highlight";
 
@@ -25,6 +26,7 @@ export function CodeBlock(props: {
   lang?: string;
   live?: boolean;
 }) {
+  const t = useT();
   const { code, lang, live = false } = props;
   const [open, setOpen] = useState(false);
   const settled = useSettled(code, live, SETTLE_MS);
@@ -61,7 +63,7 @@ export function CodeBlock(props: {
           className="md-expand"
           onClick={() => setOpen(true)}
         >
-          展開（共 {lines} 行）
+          {t("ui.md.expand", { lines })}
         </button>
       ) : null}
     </div>

@@ -1,5 +1,6 @@
 import { AppWindow, Share, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { useT } from "../../i18n";
 import { go } from "../../lib/router";
 import type { Install } from "./InstallCard";
 
@@ -14,6 +15,7 @@ function Sheet({
   phone?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className={`overlay${phone ? " sheet-wrap" : ""}`}>
       <div
@@ -27,7 +29,7 @@ function Sheet({
           <button
             type="button"
             className="icon-btn dialog-x"
-            aria-label="關閉"
+            aria-label={t("pwa.close")}
             onClick={close}
           >
             <X size={16} />
@@ -41,47 +43,45 @@ function Sheet({
 
 /** The instructions for the ways of installing that the page cannot trigger itself. */
 export function InstallDialog({ install }: { install: Install }) {
+  const t = useT();
   const { dialog, closeDialog } = install;
   if (!dialog) return null;
   if (dialog === "ios") {
     return (
-      <Sheet title="把 AnyBot 加到主畫面" close={closeDialog} phone>
+      <Sheet title={t("pwa.ios.title")} close={closeDialog} phone>
         <ol className="steps">
           <li>
-            點下面的「分享」
+            {t("pwa.ios.share")}
             <Share size={14} aria-hidden="true" />
           </li>
-          <li>選「加入主畫面」</li>
-          <li>從主畫面的 AnyBot 打開</li>
+          <li>{t("pwa.ios.add")}</li>
+          <li>{t("pwa.ios.open")}</li>
         </ol>
-        <p className="sub">加入主畫面後才收得到通知（iOS 16.4 以上）。</p>
+        <p className="sub">{t("pwa.ios.note")}</p>
       </Sheet>
     );
   }
   if (dialog === "safari") {
     return (
-      <Sheet title="安裝成 App" close={closeDialog}>
+      <Sheet title={t("pwa.app.title")} close={closeDialog}>
         <ol className="steps">
-          <li>在選單列點「檔案」</li>
-          <li>選「加入 Dock」</li>
-          <li>從 Dock 的 AnyBot 打開</li>
+          <li>{t("pwa.safari.file")}</li>
+          <li>{t("pwa.safari.dock")}</li>
+          <li>{t("pwa.safari.open")}</li>
         </ol>
       </Sheet>
     );
   }
   if (dialog === "manual") {
     return (
-      <Sheet title="安裝成 App" close={closeDialog}>
-        <p>請用瀏覽器選單裡的「安裝 AnyBot」（有些瀏覽器叫「加到主畫面」）。</p>
+      <Sheet title={t("pwa.app.title")} close={closeDialog}>
+        <p>{t("pwa.manual.body")}</p>
       </Sheet>
     );
   }
   return (
-    <Sheet title="要安裝成 App，請先打開 https" close={closeDialog}>
-      <p className="sub">
-        現在是用 http 連線，瀏覽器不讓網頁安裝成 App。先在「系統」頁打開
-        https，再回來安裝。
-      </p>
+    <Sheet title={t("pwa.https.title")} close={closeDialog}>
+      <p className="sub">{t("pwa.https.body")}</p>
       <div className="actions">
         <button
           type="button"
@@ -91,7 +91,7 @@ export function InstallDialog({ install }: { install: Install }) {
             go("#/manage/system");
           }}
         >
-          前往系統設定
+          {t("pwa.https.go")}
         </button>
       </div>
     </Sheet>

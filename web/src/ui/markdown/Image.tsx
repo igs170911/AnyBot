@@ -6,6 +6,7 @@ import {
   X,
 } from "lucide-react";
 import { createContext, useContext, useEffect, useState } from "react";
+import { useT } from "../../i18n";
 
 /** Lets an image ask the surrounding reply to open the lightbox. */
 export const GalleryContext = createContext<(src: string) => void>(() => {});
@@ -31,6 +32,7 @@ function domainOf(src: string): string {
 
 /** An image in a reply. External ones wait for a click before any request. */
 export function Image(props: { src?: string; alt?: string }) {
+  const t = useT();
   const { src, alt = "" } = props;
   const [loaded, setLoaded] = useState(false);
   const open = useContext(GalleryContext);
@@ -46,7 +48,7 @@ export function Image(props: { src?: string; alt?: string }) {
         onClick={() => setLoaded(true)}
       >
         <ImageDown size={16} />
-        <span>外部圖片 · {domainOf(src)} · 點一下載入</span>
+        <span>{t("ui.md.externalImage", { domain: domainOf(src) })}</span>
       </button>
     );
   }
@@ -79,6 +81,7 @@ export function Lightbox(props: {
   onClose: () => void;
 }) {
   const { srcs, index, onIndex, onClose } = props;
+  const t = useT();
   const n = srcs.length;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -94,19 +97,19 @@ export function Lightbox(props: {
       className="md-lightbox"
       role="dialog"
       aria-modal="true"
-      aria-label="圖片"
+      aria-label={t("ui.md.image")}
     >
       <button
         type="button"
         className="md-lb-backdrop"
-        aria-label="關閉"
+        aria-label={t("common.close")}
         onClick={onClose}
       />
       <img src={srcs[index]} alt="" referrerPolicy="no-referrer" />
       <button
         type="button"
         className="md-lb-btn close"
-        aria-label="關閉"
+        aria-label={t("common.close")}
         onClick={onClose}
       >
         <X size={20} />
@@ -116,7 +119,7 @@ export function Lightbox(props: {
           <button
             type="button"
             className="md-lb-btn prev"
-            aria-label="上一張"
+            aria-label={t("ui.md.prev")}
             onClick={(e) => {
               e.stopPropagation();
               onIndex((index + n - 1) % n);
@@ -127,7 +130,7 @@ export function Lightbox(props: {
           <button
             type="button"
             className="md-lb-btn next"
-            aria-label="下一張"
+            aria-label={t("ui.md.next")}
             onClick={(e) => {
               e.stopPropagation();
               onIndex((index + 1) % n);

@@ -1,5 +1,6 @@
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
+import { t, useT } from "../../../i18n";
 import { api, type Provider } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
 import { saving } from "../../../ui/toastStore";
@@ -12,6 +13,7 @@ export function KeyRow({
   p: Provider;
   onChanged: () => Promise<void>;
 }) {
+  useT();
   const [editing, setEditing] = useState(false);
   const [key, setKey] = useState("");
 
@@ -34,10 +36,14 @@ export function KeyRow({
     return (
       <div className="key-row">
         <KeyRound size={15} />
-        <span>金鑰</span>
-        <b>已設定 ••••</b>
-        <Button onClick={() => setEditing(true)}>換一把</Button>
-        <Button onClick={() => save({ clear_key: true })}>清除金鑰</Button>
+        <span>{t("models.key.label")}</span>
+        <b>{t("models.key.set")}</b>
+        <Button onClick={() => setEditing(true)}>
+          {t("models.key.change")}
+        </Button>
+        <Button onClick={() => save({ clear_key: true })}>
+          {t("models.key.clear")}
+        </Button>
       </div>
     );
   }
@@ -45,12 +51,12 @@ export function KeyRow({
     <div className="key-row">
       <KeyRound size={15} />
       <label>
-        <span>金鑰</span>
+        <span>{t("models.key.label")}</span>
         <input
           type="password"
           autoComplete="off"
           value={key}
-          placeholder="貼上新的金鑰"
+          placeholder={t("models.key.paste")}
           onChange={(e) => setKey(e.target.value)}
         />
       </label>
@@ -59,9 +65,11 @@ export function KeyRow({
         disabled={!key.trim()}
         onClick={() => save({ key })}
       >
-        存金鑰
+        {t("models.key.save")}
       </Button>
-      {editing && <Button onClick={() => setEditing(false)}>取消</Button>}
+      {editing && (
+        <Button onClick={() => setEditing(false)}>{t("common.cancel")}</Button>
+      )}
     </div>
   );
 }

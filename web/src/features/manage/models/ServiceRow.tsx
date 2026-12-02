@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronRight, Ellipsis, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { t, useT } from "../../../i18n";
 import { ApiError, api, type Provider } from "../../../lib/api";
-import { LOCALITY } from "../../../lib/destination";
+import { localityLabel } from "../../../lib/destination";
 import { BrandLogo } from "../../../ui/BrandLogo";
 import { usePlacement } from "../../../ui/usePlacement";
 import { ServicePanel } from "./ServicePanel";
@@ -17,6 +18,7 @@ function MoreMenu({
   onDeleted: () => Promise<void>;
   onError: (m: string) => void;
 }) {
+  useT();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const pop = usePlacement(open, box, { align: "end" });
@@ -39,12 +41,13 @@ function MoreMenu({
 
   async function remove() {
     setOpen(false);
-    if (!window.confirm(`刪除「${p.name}」？`)) return;
+    if (!window.confirm(t("models.row.confirmDelete", { name: p.name })))
+      return;
     try {
       await api.deleteProvider(p.id);
       await onDeleted();
     } catch (e) {
-      onError(e instanceof ApiError ? e.message : "刪不掉");
+      onError(e instanceof ApiError ? e.message : t("models.row.deleteFailed"));
     }
   }
 
@@ -53,7 +56,7 @@ function MoreMenu({
       <button
         type="button"
         className="icon-btn"
-        aria-label="更多"
+        aria-label={t("models.row.more")}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -64,7 +67,7 @@ function MoreMenu({
         <div className="more-menu" role="menu" ref={pop}>
           <button type="button" role="menuitem" onClick={remove}>
             <Trash2 size={15} />
-            刪除
+            {t("models.row.delete")}
           </button>
         </div>
       )}
@@ -84,6 +87,7 @@ export function ServiceRow({
   onToggle: () => void;
   onChanged: () => Promise<void>;
 }) {
+  useT();
   const [note, setNote] = useState("");
   const st = statusOf(p);
   const local = p.locality === "local";
@@ -101,11 +105,11 @@ export function ServiceRow({
             <span className="svc-name">
               <b>{p.name}</b>
               <span className={local ? "tag local" : "tag"}>
-                {LOCALITY[p.locality]}
+                {localityLabel(p.locality)}
               </span>
               {!local && (
                 <span className="tag">
-                  {p.mode === "agent" ? "訂閱" : "API"}
+                  {p.mode === "agent" ? t("models.row.subscription") : "API"}
                 </span>
               )}
             </span>

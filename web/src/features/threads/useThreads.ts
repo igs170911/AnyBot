@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 
@@ -41,7 +42,7 @@ export function useThreads(botId: number | undefined, archived: boolean) {
       setNext(r.next_before);
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "讀不到對話");
+      setError(e instanceof Error ? e.message : t("threads.loadFailed"));
     }
   }, [botId, archived]);
 

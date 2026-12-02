@@ -1,3 +1,4 @@
+import { t } from "../../../i18n";
 import type { PlanRow, Provider } from "../../../lib/api";
 
 export { resetText, rowReset } from "../../../lib/planReset";
@@ -20,26 +21,27 @@ export function percentOf(used: number | null): number {
 /** "已用 32% · 剩 68%". */
 export function usedLeft(used: number): string {
   const u = percentOf(used);
-  return `已用 ${u}% · 剩 ${100 - u}%`;
+  return t("models.plan.usedLeft", { used: u, left: 100 - u });
 }
 
-const STATE: Record<string, string> = {
-  normal: "正常",
-  warning: "快到上限",
-  critical: "已達上限",
-};
+const STATE = {
+  normal: "models.plan.normal",
+  warning: "models.plan.warning",
+  critical: "models.plan.critical",
+} as const;
 
 /** What a row says when it has no percentage. */
 export function stateText(r: PlanRow): string {
-  return STATE[r.severity ?? "normal"] ?? "正常";
+  const sev = r.severity as keyof typeof STATE | null;
+  return t(STATE[sev ?? "normal"] ?? STATE.normal);
 }
 
 /** "N 分鐘前更新" (hours past the first hour). */
 export function agoText(atMs: number, nowMs: number = Date.now()): string {
   const min = Math.max(0, Math.floor((nowMs - atMs) / 60_000));
-  if (min < 1) return "剛剛更新";
-  if (min < 60) return `${min} 分鐘前更新`;
-  return `${Math.floor(min / 60)} 小時前更新`;
+  if (min < 1) return t("models.plan.justNow");
+  if (min < 60) return t("models.plan.minAgo", { n: min });
+  return t("models.plan.hourAgo", { n: Math.floor(min / 60) });
 }
 
 /** The row used the most, among those with a percentage. */

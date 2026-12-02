@@ -36,7 +36,7 @@ async fn search(
     Query(q): Query<SearchQuery>,
 ) -> Result<Json<Value>, ApiError> {
     if q.q.chars().count() > MAX_QUERY {
-        return Err(ApiError::bad_request("搜尋的字太多了"));
+        return Err(ApiError::bad("search_long"));
     }
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let hits = state

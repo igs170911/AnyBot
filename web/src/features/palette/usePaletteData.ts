@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "../../i18n";
 import { api, type Bot, type ChatThread } from "../../lib/api";
 import type { Item } from "./items";
 import { whenLabel } from "./match";
@@ -10,18 +11,18 @@ const SEARCH_MAX = 6;
 type Open = (bot: number, thread: number) => void;
 
 function threadItem(
-  t: { id: number; bot_id: number; title: string; updated_ms?: number },
+  th: { id: number; bot_id: number; title: string; updated_ms?: number },
   bots: Bot[],
   open: Open,
 ): Item {
-  const who = bots.find((b) => b.id === t.bot_id)?.name ?? "";
-  const when = t.updated_ms ? whenLabel(t.updated_ms) : "";
+  const who = bots.find((b) => b.id === th.bot_id)?.name ?? "";
+  const when = th.updated_ms ? whenLabel(th.updated_ms) : "";
   return {
-    key: `thread${t.id}`,
+    key: `thread${th.id}`,
     group: "thread",
-    label: t.title || "新對話",
+    label: th.title || t("palette.item.newThread"),
     right: [who, when].filter(Boolean).join(" · "),
-    run: () => open(t.bot_id, t.id),
+    run: () => open(th.bot_id, th.id),
   };
 }
 

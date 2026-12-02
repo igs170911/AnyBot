@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
 import { go } from "../../lib/router";
 import type { ThreadActions } from "./ThreadItem";
@@ -29,7 +30,7 @@ export function useThreadActions(
       await f();
       await refresh();
     } catch (e) {
-      setProblem(e instanceof Error ? e.message : "沒有成功");
+      setProblem(e instanceof Error ? e.message : t("threads.failed"));
     }
   };
   const actions: ThreadActions = {

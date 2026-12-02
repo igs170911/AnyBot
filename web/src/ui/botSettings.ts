@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { t } from "../i18n";
 import { api, type BotSettings } from "../lib/api";
 import { saving } from "./toastStore";
 
@@ -12,29 +13,68 @@ export type Kind =
 export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
   {
     key: "bot.max_steps",
-    label: "步數上限",
+    get label() {
+      return t("ui.advanced.maxSteps");
+    },
     kind: { type: "int", min: 1, max: 100000 },
   },
   {
     key: "bot.max_threads",
-    label: "同時對話數",
+    get label() {
+      return t("ui.advanced.maxThreads");
+    },
     kind: { type: "int", min: 1, max: 10 },
   },
   {
     key: "bot.stuck_action",
-    label: "卡住時",
+    get label() {
+      return t("ui.advanced.stuck");
+    },
     kind: {
       type: "choice",
       options: [
-        { value: "ask", label: "問我" },
-        { value: "switch", label: "換備援" },
-        { value: "stop", label: "停下" },
+        {
+          value: "ask",
+          get label() {
+            return t("ui.advanced.ask");
+          },
+        },
+        {
+          value: "switch",
+          get label() {
+            return t("ui.advanced.switch");
+          },
+        },
+        {
+          value: "stop",
+          get label() {
+            return t("ui.advanced.stop");
+          },
+        },
       ],
     },
   },
-  { key: "bot.summary_model", label: "摘要模型", kind: { type: "text" } },
-  { key: "bot.memory_curate", label: "整理記憶", kind: { type: "bool" } },
-  { key: "bot.post_check", label: "事後檢查", kind: { type: "bool" } },
+  {
+    key: "bot.summary_model",
+    get label() {
+      return t("ui.advanced.summaryModel");
+    },
+    kind: { type: "text" },
+  },
+  {
+    key: "bot.memory_curate",
+    get label() {
+      return t("ui.advanced.memory");
+    },
+    kind: { type: "bool" },
+  },
+  {
+    key: "bot.post_check",
+    get label() {
+      return t("ui.advanced.postCheck");
+    },
+    kind: { type: "bool" },
+  },
 ];
 
 type Call = () => Promise<{ value: unknown; source: string }>;
@@ -48,7 +88,7 @@ export function useBotSettings(who: string) {
     api
       .botSettings(who)
       .then(setSettings)
-      .catch(() => setError("讀不到設定"));
+      .catch(() => setError(t("ui.advanced.loadFailed")));
   }, [who]);
 
   const apply = useCallback(async (key: string, call: Call, what?: string) => {

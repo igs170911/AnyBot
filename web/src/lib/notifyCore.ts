@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 /** What decides whether system notifications can be turned on here. */
 export type NotifyEnv = {
   /** https or localhost: the only places the browser allows push. */
@@ -35,7 +36,7 @@ export function notifyState(env: NotifyEnv): NotifyState {
 
 /** The right-hand text of 「通知」 in the 「你」 menu. */
 export function stateLabel(state: NotifyState): string {
-  return state === "on" ? "已開啟" : "關閉";
+  return state === "on" ? t("lib.notifyOn") : t("lib.notifyOff");
 }
 
 /** The page title with the unread count in front, like `(3) AnyBot`. */
@@ -69,7 +70,7 @@ export function deviceLabel(ua: string, standalone: boolean): string {
           ? "Windows"
           : /Linux/.test(ua)
             ? "Linux"
-            : "這台裝置";
+            : t("lib.thisDevice");
   const browser = /Edg\//.test(ua)
     ? "Edge"
     : /Firefox\//.test(ua)
@@ -78,6 +79,6 @@ export function deviceLabel(ua: string, standalone: boolean): string {
         ? "Chrome"
         : /Safari\//.test(ua)
           ? "Safari"
-          : "瀏覽器";
-  return `${os} · ${browser}${standalone ? "（已安裝成 App）" : ""}`;
+          : t("lib.browser");
+  return `${os} · ${browser}${standalone ? t("lib.installedAsApp") : ""}`;
 }

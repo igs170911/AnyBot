@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { useT } from "../../i18n";
 import {
   ApiError,
   api,
@@ -21,6 +22,7 @@ export function NewBotTab({
   close: () => void;
   created: (id: number) => void;
 }) {
+  const t = useT();
   const [templates, setTemplates] = useState<BotTemplate[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [chosen, setChosen] = useState("blank");
@@ -33,14 +35,14 @@ export function NewBotTab({
     api
       .botTemplates()
       .then(setTemplates)
-      .catch(() => setError("讀不到範本"));
+      .catch(() => setError(t("shell.new.loadFailed")));
     api
       .providers()
       .then(setProviders)
       .catch(() => {});
-  }, []);
+  }, [t]);
 
-  const label = templates.find((t) => t.id === chosen)?.label ?? "";
+  const label = templates.find((x) => x.id === chosen)?.label ?? "";
   const name = (typed ?? label).trim();
   const taken = nameTaken(bots, name);
   const fallback = defaultModel(providers);
@@ -66,7 +68,7 @@ export function NewBotTab({
           .catch(() => undefined);
       created(bot.id);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "建不起來");
+      setError(e instanceof ApiError ? e.message : t("shell.new.createFailed"));
       setBusy(false);
     }
   }
@@ -74,27 +76,27 @@ export function NewBotTab({
   return (
     <>
       <ul className="new-tiles">
-        {templates.map((t) => (
-          <li key={t.id}>
+        {templates.map((tpl) => (
+          <li key={tpl.id}>
             <button
               type="button"
-              className={`new-tile${chosen === t.id ? " on" : ""}`}
-              aria-pressed={chosen === t.id}
-              onClick={() => setChosen(t.id)}
+              className={`new-tile${chosen === tpl.id ? " on" : ""}`}
+              aria-pressed={chosen === tpl.id}
+              onClick={() => setChosen(tpl.id)}
             >
-              <BotFace face={t.face} scale={2.5} />
+              <BotFace face={tpl.face} scale={2.5} />
               <span>
-                <b>{t.label}</b>
-                <small>{t.description}</small>
+                <b>{tpl.label}</b>
+                <small>{tpl.description}</small>
               </span>
             </button>
           </li>
         ))}
       </ul>
       <label className="new-field">
-        <span>名字</span>
+        <span>{t("shell.new.name")}</span>
         <input
-          aria-label="名字"
+          aria-label={t("shell.new.name")}
           value={typed ?? label}
           maxLength={60}
           aria-invalid={taken}
@@ -102,19 +104,21 @@ export function NewBotTab({
         />
       </label>
       {taken ? (
-        <p className="msg bad new-error">已經有叫 {name} 的 Bot</p>
+        <p className="msg bad new-error">{t("shell.new.taken", { name })}</p>
       ) : null}
       <label className="new-field">
-        <span>模型</span>
+        <span>{t("shell.new.model")}</span>
         <select
-          aria-label="模型"
+          aria-label={t("shell.new.model")}
           value={choice}
           onChange={(e) => setChoice(e.target.value)}
         >
           <option value="">
             {fallback
-              ? `跟預設一樣（${fallback.provider.name} · ${fallback.model}）`
-              : "跟預設一樣（還沒有模型）"}
+              ? t("shell.new.modelDefault", {
+                  model: `${fallback.provider.name} · ${fallback.model}`,
+                })
+              : t("shell.new.modelNone")}
           </option>
           {providers.flatMap((p) =>
             p.models.map((m) => (
@@ -127,14 +131,14 @@ export function NewBotTab({
       </label>
       {error ? <p className="msg bad new-error">{error}</p> : null}
       <div className="new-foot">
-        <span className="sub">建好直接開始聊天，其他設定之後在聊天裡改</span>
-        <Button onClick={close}>取消</Button>
+        <span className="sub">{t("shell.new.botHint")}</span>
+        <Button onClick={close}>{t("shell.new.cancel")}</Button>
         <Button
           variant="primary"
           disabled={busy || name === "" || taken}
           onClick={() => void start()}
         >
-          開始聊天
+          {t("shell.new.start")}
           <ArrowRight size={15} />
         </Button>
       </div>

@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { type ComponentType, useState } from "react";
+import { type Key, useT } from "../../i18n";
 import { BotsPage } from "./bots/BotsPage";
 import { ModelsPage } from "./models/ModelsPage";
 import { SecurityPage } from "./security/SecurityPage";
@@ -16,28 +17,29 @@ import { SystemPage } from "./system/SystemPage";
 
 export const ITEMS: {
   id: string;
-  label: string;
+  label: Key;
   Icon: ComponentType<{ size?: number }>;
 }[] = [
-  { id: "bot", label: "Bot", Icon: Bot },
-  { id: "models", label: "模型", Icon: Cpu },
-  { id: "skills", label: "技能", Icon: Puzzle },
-  { id: "machines", label: "機器", Icon: HardDrive },
-  { id: "security", label: "安全", Icon: Lock },
-  { id: "system", label: "系統", Icon: SlidersHorizontal },
+  { id: "bot", label: "manage.bot", Icon: Bot },
+  { id: "models", label: "manage.models", Icon: Cpu },
+  { id: "skills", label: "manage.skills", Icon: Puzzle },
+  { id: "machines", label: "manage.machines", Icon: HardDrive },
+  { id: "security", label: "manage.security", Icon: Lock },
+  { id: "system", label: "manage.system", Icon: SlidersHorizontal },
 ];
 
 export function ManageShell({ item, sub }: { item: string; sub?: string }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const current = ITEMS.find((i) => i.id === item) ?? ITEMS[0];
   return (
     <div className="app manage">
-      <nav className="rail" aria-label="管理">
+      <nav className="rail" aria-label={t("manage.nav")}>
         <a href="#/" className="back">
           <ArrowLeft size={16} />
-          聊天
+          {t("manage.chat")}
         </a>
-        <h2>管理</h2>
+        <h2>{t("manage.nav")}</h2>
         <ul className="entries">
           {ITEMS.map(({ id, label, Icon }) => (
             <li key={id}>
@@ -46,7 +48,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
                 className={current?.id === id ? "on" : ""}
               >
                 <Icon size={18} />
-                {label}
+                {t(label)}
               </a>
             </li>
           ))}
@@ -55,8 +57,8 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
           <Search size={15} />
           <input
             type="search"
-            placeholder="搜尋"
-            aria-label="搜尋"
+            placeholder={t("manage.search")}
+            aria-label={t("manage.search")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -64,7 +66,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
       </nav>
       <main className="main manage-main">
         <div className={current?.id === "models" ? "col wide" : "col"}>
-          {current?.id !== "bot" && <h1>{current?.label}</h1>}
+          {current && current.id !== "bot" && <h1>{t(current.label)}</h1>}
           {current?.id === "bot" ? (
             <BotsPage sub={sub} />
           ) : current?.id === "system" ? (
@@ -74,7 +76,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
           ) : current?.id === "models" ? (
             <ModelsPage sub={sub} />
           ) : (
-            <div className="empty">這裡還是空的</div>
+            <div className="empty">{t("manage.empty")}</div>
           )}
         </div>
       </main>

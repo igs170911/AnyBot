@@ -1,22 +1,24 @@
 import { RefreshCw, X } from "lucide-react";
+import { useT } from "../../i18n";
 import { applyUpdate, updates, useUpdates } from "../../lib/pwa";
 import { bannerVisible } from "../../lib/updateStore";
 import "./pwa.css";
 
 export function UpdateBanner() {
+  const t = useT();
   const state = useUpdates();
   if (!bannerVisible(state)) return null;
   return (
     <div className="update-banner" role="status">
       <RefreshCw size={15} aria-hidden="true" />
-      <span>有新版本</span>
+      <span>{t("pwa.update.new")}</span>
       <button type="button" className="update-go" onClick={applyUpdate}>
-        點一下重新整理
+        {t("pwa.update.go")}
       </button>
       <button
         type="button"
         className="update-x"
-        aria-label="先不要"
+        aria-label={t("pwa.card.later")}
         onClick={updates.dismiss}
       >
         <X size={14} />

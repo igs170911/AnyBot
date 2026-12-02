@@ -1,6 +1,7 @@
 import { AppWindow, Bell, LogOut } from "lucide-react";
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { stateLabel } from "../../lib/notifyCore";
 import { NotifyDialog } from "../notify/NotifyDialog";
@@ -16,6 +17,7 @@ export function YouMenu({
   install: Install;
   loggedOut: () => void;
 }) {
+  const t = useT();
   const pop = usePopover({ align: "start" });
   const notify = useNotify();
   const [notifying, setNotifying] = useState(false);
@@ -29,9 +31,9 @@ export function YouMenu({
         onClick={() => pop.setOpen(!pop.open)}
       >
         <i className="me-dot" aria-hidden="true">
-          你
+          {t("shell.you.name")}
         </i>
-        你
+        {t("shell.you.name")}
       </button>
       {pop.open ? (
         <div className="rail-pop you-pop" ref={pop.popRef} role="menu">
@@ -45,7 +47,7 @@ export function YouMenu({
             }}
           >
             <Bell size={15} aria-hidden="true" />
-            通知
+            {t("shell.you.notify")}
             <span className="you-state">{stateLabel(notify.state)}</span>
           </button>
           {install.showMenu ? (
@@ -58,7 +60,7 @@ export function YouMenu({
               }}
             >
               <AppWindow size={15} aria-hidden="true" />
-              安裝成 App
+              {t("shell.you.install")}
             </button>
           ) : null}
           {install.showMenu ? <hr /> : null}
@@ -71,7 +73,7 @@ export function YouMenu({
             }}
           >
             <LogOut size={15} aria-hidden="true" />
-            登出這台裝置
+            {t("shell.you.logout")}
           </button>
         </div>
       ) : null}

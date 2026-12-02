@@ -85,9 +85,15 @@ pub(crate) async fn ensure(
 fn parse_chain(pem: &str) -> Result<Vec<CertificateDer<'static>>, TlsError> {
     let chain: Vec<_> = CertificateDer::pem_slice_iter(pem.as_bytes())
         .collect::<Result<_, _>>()
-        .map_err(|e| TlsError::Pem(format!("憑證格式不對：{e}")))?;
+        .map_err(|e| TlsError::Pem {
+            code: "cert_format",
+            detail: e.to_string(),
+        })?;
     if chain.is_empty() {
-        return Err(TlsError::Pem("憑證裡沒有 CERTIFICATE 區塊".to_owned()));
+        return Err(TlsError::Pem {
+            code: "cert_no_block",
+            detail: String::new(),
+        });
     }
     Ok(chain)
 }
@@ -98,8 +104,10 @@ pub(crate) fn config_from_pem(
     key_pem: &str,
 ) -> Result<Arc<ServerConfig>, TlsError> {
     let chain = parse_chain(cert_pem)?;
-    let key = PrivateKeyDer::from_pem_slice(key_pem.as_bytes())
-        .map_err(|e| TlsError::Pem(format!("私鑰格式不對：{e}")))?;
+    let key = PrivateKeyDer::from_pem_slice(key_pem.as_bytes()).map_err(|e| TlsError::Pem {
+        code: "key_format",
+        detail: e.to_string(),
+    })?;
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let mut config = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()?
@@ -128,8 +136,11 @@ pub(crate) fn validate_custom(cert_pem: &str, key_pem: &str) -> Result<i64, TlsE
     config_from_pem(cert_pem, key_pem)?;
     let chain = parse_chain(cert_pem)?;
     let leaf = chain.first().ok_or(TlsError::Missing)?;
-    let (_, parsed) = x509_parser::parse_x509_certificate(leaf.as_ref())
-        .map_err(|e| TlsError::Pem(format!("看不懂這張憑證：{e}")))?;
+    let (_, parsed) =
+        x509_parser::parse_x509_certificate(leaf.as_ref()).map_err(|e| TlsError::Pem {
+            code: "cert_unreadable",
+            detail: e.to_string(),
+        })?;
     Ok(parsed.validity().not_after.timestamp().saturating_mul(1000))
 }
 

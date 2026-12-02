@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { PixelBot } from "../../avatar/PixelBot";
 import type { State } from "../../avatar/pix";
-import { STEP_TEXT } from "./setupState";
+import { useT } from "../../i18n";
 import "./setup.css";
 
 const MOOD: Record<1 | 2 | 3, State> = { 1: "idle", 2: "wait", 3: "done" };
@@ -14,7 +14,7 @@ export function SetupFrame({
   step: 1 | 2 | 3;
   children: ReactNode;
 }) {
-  const text = STEP_TEXT[step];
+  const t = useT();
   return (
     <main className="setup">
       <div className="setup-col">
@@ -22,14 +22,14 @@ export function SetupFrame({
         <div
           className="setup-bars"
           role="img"
-          aria-label={`第 ${step} 步，共 3 步`}
+          aria-label={t("setup.stepOf", { step })}
         >
           {[1, 2, 3].map((n) => (
             <i key={n} className={n <= step ? "on" : ""} />
           ))}
         </div>
-        <h1>{text.title}</h1>
-        <p className="setup-sub">{text.sub}</p>
+        <h1>{t(`setup.step${step}Title`)}</h1>
+        <p className="setup-sub">{t(`setup.step${step}Sub`)}</p>
         {children}
       </div>
     </main>
@@ -40,7 +40,7 @@ export function SetupFrame({
 export function SetupNav({
   onBack,
   onNext,
-  nextLabel = "下一步",
+  nextLabel,
   nextDisabled,
 }: {
   onBack: (() => void) | null;
@@ -48,6 +48,7 @@ export function SetupNav({
   nextLabel?: string;
   nextDisabled: boolean;
 }) {
+  const t = useT();
   return (
     <div className="setup-nav">
       <button
@@ -56,7 +57,7 @@ export function SetupNav({
         disabled={onBack === null}
         onClick={onBack ?? undefined}
       >
-        上一步
+        {t("setup.back")}
       </button>
       <button
         type="button"
@@ -64,7 +65,7 @@ export function SetupNav({
         disabled={nextDisabled}
         onClick={onNext}
       >
-        {nextLabel}
+        {nextLabel ?? t("setup.next")}
       </button>
     </div>
   );

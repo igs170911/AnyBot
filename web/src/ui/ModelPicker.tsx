@@ -1,7 +1,8 @@
 import { Check, ChevronsUpDown, Search, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../i18n";
 import type { BotModelRef, Provider } from "../lib/api";
-import { LOCALITY } from "../lib/destination";
+import { localityLabel } from "../lib/destination";
 import { BrandLogo } from "./BrandLogo";
 import { usePlacement } from "./usePlacement";
 import "./picker.css";
@@ -41,6 +42,7 @@ export function ModelPicker({
   onPick: (provider_id: number, model: string) => void;
   onManual: () => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
@@ -99,7 +101,7 @@ export function ModelPicker({
       >
         <BrandLogo size={compact ? 24 : 30} provider={current} />
         <span className="picker-text">
-          <b>{current?.name ?? "未設定"}</b>
+          <b>{current?.name ?? t("ui.picker.unset")}</b>
           <span className="mono">{value?.model ?? ""}</span>
         </span>
         <ChevronsUpDown size={16} className="chev" />
@@ -111,9 +113,9 @@ export function ModelPicker({
             <input
               // the search box takes the keys the moment the list opens
               ref={(el) => el?.focus()}
-              aria-label="找模型或服務"
+              aria-label={t("ui.picker.search")}
               onKeyDown={key}
-              placeholder="找模型或服務"
+              placeholder={t("ui.picker.search")}
               value={q}
               onChange={(e) => {
                 setQ(e.target.value);
@@ -133,8 +135,8 @@ export function ModelPicker({
                     <BrandLogo size={28} provider={p} />
                     <b>{p.name}</b>
                     <span>
-                      {LOCALITY[p.locality]} ·{" "}
-                      {p.mode === "agent" ? "訂閱" : "API"}
+                      {localityLabel(p.locality)} ·{" "}
+                      {p.mode === "agent" ? t("ui.picker.subscription") : "API"}
                     </span>
                   </div>
                   {rows.map((c) => {
@@ -153,7 +155,7 @@ export function ModelPicker({
                         onClick={() => choose(c)}
                       >
                         {c.model}
-                        {on && <small>目前</small>}
+                        {on && <small>{t("ui.picker.current")}</small>}
                         {on && <Check size={15} />}
                       </button>
                     );
@@ -161,7 +163,9 @@ export function ModelPicker({
                 </div>
               );
             })}
-            {list.length === 0 && <p className="pop-none">沒有符合的</p>}
+            {list.length === 0 && (
+              <p className="pop-none">{t("ui.picker.none")}</p>
+            )}
             {list.at(-1)?.kind === "manual" && (
               <button
                 type="button"
@@ -171,13 +175,13 @@ export function ModelPicker({
                 onMouseEnter={() => setActive(list.length - 1)}
                 onClick={() => choose({ kind: "manual" })}
               >
-                手動輸入…
+                {t("ui.picker.manual")}
               </button>
             )}
           </div>
           <a className="pop-foot" href="#/manage/models">
             <Settings size={13} />
-            沒有想要的？到「管理 › 模型」加服務
+            {t("ui.picker.foot")}
           </a>
         </div>
       )}

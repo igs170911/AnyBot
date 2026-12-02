@@ -6,7 +6,6 @@ mod tests;
 use anybot_core::Face;
 use anybot_store::{Bot, BotModel, Error, NewBot, Target};
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
 use axum::routing::{get, post, put};
 use axum::{Extension, Json, Router};
 use serde::Deserialize;
@@ -29,17 +28,13 @@ pub fn routes() -> Router<AppState> {
 const THINKING: &[&str] = &["auto", "fast", "balanced", "deep"];
 
 fn not_found() -> ApiError {
-    ApiError::new(StatusCode::NOT_FOUND, "找不到這個 Bot")
+    ApiError::missing("not_found_bot")
 }
 
 fn map_error(e: Error) -> ApiError {
     match e {
-        Error::BotNameTaken(_) => ApiError::conflict(e.to_string()),
-        Error::TooManyModels
-        | Error::NoSuchProvider(_)
-        | Error::NoSuchGroup(_)
-        | Error::GroupTooSmall
-        | Error::BadMembers => ApiError::bad_request(e.to_string()),
+        // A missing section in a request is the caller's mistake, not a missing page.
+        Error::NoSuchGroup(_) => ApiError::bad("not_found_group"),
         other => other.into(),
     }
 }
@@ -86,7 +81,7 @@ async fn detail(state: &AppState, bot: &Bot) -> Result<Json<Value>, ApiError> {
 fn checked_name(name: &str) -> Result<String, ApiError> {
     let name = name.trim().to_owned();
     if name.is_empty() || name.chars().count() > 60 {
-        return Err(ApiError::bad_request("名稱要 1 到 60 個字"));
+        return Err(ApiError::bad("name_length"));
     }
     Ok(name)
 }
@@ -166,11 +161,12 @@ async fn create(
     match body.kind.as_deref() {
         None | Some("bot") => {}
         Some("group") => return create_group(&state, body).await,
-        Some(_) => return Err(ApiError::bad_request("不認得的種類")),
+        Some(_) => return Err(ApiError::bad("bad_kind")),
     }
     let name = checked_name(body.name.as_deref().unwrap_or_default())?;
     let id = body.template.as_deref().unwrap_or("blank");
-    let t = anybot_core::template(id).ok_or_else(|| ApiError::bad_request("不認得的範本"))?;
+    let lang = crate::lang::of_device(&state, &device.id).await;
+    let t = anybot_core::template(id).ok_or_else(|| ApiError::bad("bad_template"))?;
     // The blank template has no face of its own: the name decides.
     let face = if t.id == "blank" {
         anybot_core::face_from_name(&name)
@@ -188,8 +184,8 @@ async fn create(
         .db()
         .create_bot(NewBot {
             name,
-            description: t.description.to_owned(),
-            instructions: t.instructions.to_owned(),
+            description: t.description(lang).to_owned(),
+            instructions: t.instructions(lang).to_owned(),
             face,
             pinned: first,
             sort: None,
@@ -239,10 +235,10 @@ fn merged(old: &Bot, b: UpdateBody) -> Result<NewBot, ApiError> {
     let description = b.description.unwrap_or_else(|| old.description.clone());
     let instructions = b.instructions.unwrap_or_else(|| old.instructions.clone());
     if description.chars().count() > 200 {
-        return Err(ApiError::bad_request("簡介最多 200 個字"));
+        return Err(ApiError::bad("desc_long"));
     }
     if instructions.chars().count() > 20_000 {
-        return Err(ApiError::bad_request("指示最多 20000 個字"));
+        return Err(ApiError::bad("instructions_long"));
     }
     Ok(NewBot {
         name: match b.name {
@@ -326,22 +322,21 @@ struct ModelsBody {
 /// failed. Then the name the user typed is taken as it is.
 async fn check_model(state: &AppState, m: &ModelBody) -> Result<(), ApiError> {
     if m.model.trim().is_empty() {
-        return Err(ApiError::bad_request("要選一個模型"));
+        return Err(ApiError::bad("pick_model"));
     }
     if !THINKING.contains(&m.thinking.as_str()) {
-        return Err(ApiError::bad_request("不認得的思考程度"));
+        return Err(ApiError::bad("bad_thinking"));
     }
     let p = state
         .db()
         .get_provider(m.provider_id)
         .await
         .map_err(map_error)?
-        .ok_or_else(|| ApiError::bad_request("找不到這個服務"))?;
+        .ok_or_else(|| ApiError::bad("not_found_provider"))?;
     if !p.models.is_empty() && p.last_test_ok != Some(false) && !p.models.contains(&m.model) {
-        return Err(ApiError::bad_request(format!(
-            "{} 沒有 {} 這個模型",
-            p.name, m.model
-        )));
+        return Err(
+            ApiError::bad("provider_no_model").with(&[("provider", &p.name), ("model", &m.model)])
+        );
     }
     Ok(())
 }
@@ -353,15 +348,13 @@ async fn set_models(
 ) -> Result<Json<Value>, ApiError> {
     let chat = state.db().get_bot(id).await.map_err(map_error)?;
     if chat.is_some_and(|b| b.kind == "group") {
-        return Err(ApiError::bad_request(
-            "群組聊天沒有自己的模型，由成員各自回答",
-        ));
+        return Err(ApiError::bad("group_no_model"));
     }
     if body.fallbacks.len() > 3 {
-        return Err(ApiError::bad_request(Error::TooManyModels.to_string()));
+        return Err(ApiError::bad("too_many_models"));
     }
     if body.main.is_none() && !body.fallbacks.is_empty() {
-        return Err(ApiError::bad_request("備援要有主要模型才有用"));
+        return Err(ApiError::bad("fallback_needs_main"));
     }
     let mut models = Vec::new();
     for (rank, m) in (0_i64..).zip(body.main.iter().chain(&body.fallbacks)) {
@@ -407,14 +400,18 @@ async fn set_members(
     Ok(Json(json!({ "members": saved })))
 }
 
-async fn templates() -> Json<Value> {
+async fn templates(
+    State(state): State<AppState>,
+    Extension(device): Extension<Device>,
+) -> Json<Value> {
+    let lang = crate::lang::of_device(&state, &device.id).await;
     let all: Vec<Value> = anybot_core::TEMPLATES
         .iter()
         .map(|t| {
             json!({
                 "id": t.id,
-                "label": t.label,
-                "description": t.description,
+                "label": t.label(lang),
+                "description": t.description(lang),
                 "face": t.face().to_json(),
             })
         })

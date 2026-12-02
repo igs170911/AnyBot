@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { PixelBot } from "../../avatar/PixelBot";
+import { useT } from "../../i18n";
 import { ApiError, api } from "../../lib/api";
 import { go } from "../../lib/router";
 
@@ -16,6 +17,7 @@ export function AuthPage({
   /** Only the form: the first-run steps supply the Bot and the title. */
   embedded?: boolean;
 }) {
+  const t = useT();
   const [pw, setPw] = useState("");
   const [again, setAgain] = useState("");
   const [error, setError] = useState("");
@@ -24,8 +26,9 @@ export function AuthPage({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (setup && pw.length < MIN) return setError(`密碼至少要 ${MIN} 個字`);
-    if (setup && pw !== again) return setError("兩次輸入的不一樣");
+    if (setup && pw.length < MIN)
+      return setError(t("auth.tooShort", { n: MIN }));
+    if (setup && pw !== again) return setError(t("auth.mismatch"));
     setBusy(true);
     setError("");
     try {
@@ -33,7 +36,7 @@ export function AuthPage({
       go("#/");
       done();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "發生錯誤");
+      setError(err instanceof ApiError ? err.message : t("auth.error"));
     } finally {
       setBusy(false);
     }
@@ -44,11 +47,11 @@ export function AuthPage({
       {!embedded && (
         <>
           <PixelBot shape="blob" color="#c06244" state="idle" scale={5} />
-          <h1>{setup ? "設定密碼" : "登入"}</h1>
+          <h1>{setup ? t("auth.setPassword") : t("auth.login")}</h1>
         </>
       )}
       <label>
-        密碼
+        {t("auth.password")}
         <input
           type="password"
           autoComplete={setup ? "new-password" : "current-password"}
@@ -58,7 +61,7 @@ export function AuthPage({
       </label>
       {setup && (
         <label>
-          再輸入一次
+          {t("auth.again")}
           <input
             type="password"
             autoComplete="new-password"
@@ -73,7 +76,7 @@ export function AuthPage({
         </p>
       )}
       <button type="submit" className="primary" disabled={busy || pw === ""}>
-        {setup ? "設定" : "登入"}
+        {setup ? t("auth.set") : t("auth.login")}
       </button>
     </form>
   );

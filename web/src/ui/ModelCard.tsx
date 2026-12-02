@@ -1,5 +1,6 @@
 import { Cloud, Cpu, Plus, X } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
+import { t as tr, useT } from "../i18n";
 import {
   api,
   type BotModelRef,
@@ -12,11 +13,11 @@ import { ModelPicker } from "./ModelPicker";
 import { Segmented } from "./Segmented";
 import { saving } from "./toastStore";
 
-const THINKING = [
-  { value: "auto", label: "自動" },
-  { value: "fast", label: "快速" },
-  { value: "balanced", label: "平衡" },
-  { value: "deep", label: "深入" },
+const THINKING = (): { value: string; label: string }[] => [
+  { value: "auto", label: tr("ui.model.thinkAuto") },
+  { value: "fast", label: tr("ui.model.thinkFast") },
+  { value: "balanced", label: tr("ui.model.thinkBalanced") },
+  { value: "deep", label: tr("ui.model.thinkDeep") },
 ];
 
 /** Where a chosen model's conversation goes, in one sentence. */
@@ -27,6 +28,7 @@ function Destination({
   providers: Provider[];
   value: BotModelRef | null;
 }) {
+  useT();
   const p = providers.find((x) => x.id === value?.provider_id);
   if (!p) return null;
   const Where = p.locality === "cloud" ? Cloud : Cpu;
@@ -51,14 +53,15 @@ function ManualRow({
   const first =
     providers.find((p) => p.models.length === 0 || p.last_test_ok === false) ??
     providers[0];
+  const t = useT();
   const [provider, setProvider] = useState(first?.id ?? 0);
   const [name, setName] = useState("");
   return (
     <div className="line manual">
-      <span>手動輸入</span>
+      <span>{t("ui.model.manual")}</span>
       <span className="manual-fields">
         <select
-          aria-label="服務"
+          aria-label={t("ui.model.service")}
           value={provider}
           onChange={(e) => setProvider(Number(e.target.value))}
         >
@@ -69,9 +72,9 @@ function ManualRow({
           ))}
         </select>
         <input
-          aria-label="模型名稱"
+          aria-label={t("ui.model.name")}
           value={name}
-          placeholder="模型名稱"
+          placeholder={t("ui.model.name")}
           onChange={(e) => setName(e.target.value)}
         />
         <Button
@@ -79,12 +82,12 @@ function ManualRow({
           disabled={!name.trim() || !provider}
           onClick={() => onUse(provider, name.trim())}
         >
-          用這個
+          {t("ui.model.useThis")}
         </Button>
         <button
           type="button"
           className="icon-btn"
-          aria-label="取消手動輸入"
+          aria-label={t("ui.model.cancelManual")}
           onClick={onCancel}
         >
           <X size={15} />
@@ -93,10 +96,6 @@ function ManualRow({
     </div>
   );
 }
-
-const THINKING_NAME: Record<string, string> = Object.fromEntries(
-  THINKING.map((t) => [t.value, t.label]),
-);
 
 /**
  * The model section of a Bot. `drawer` is the short form in the chat's Bot
@@ -111,6 +110,7 @@ export function ModelCard({
   initial: BotModels;
   drawer?: boolean;
 }) {
+  const t = useT();
   const [models, setModels] = useState(initial);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [error, setError] = useState("");
@@ -121,7 +121,7 @@ export function ModelCard({
     api
       .providers()
       .then(setProviders)
-      .catch(() => setError("讀不到服務清單"));
+      .catch(() => setError(tr("ui.model.loadFailed")));
   }, []);
 
   async function save(next: BotModels, what?: string) {
@@ -137,7 +137,10 @@ export function ModelCard({
   function pickMain(provider_id: number, model: string) {
     const main = { provider_id, model, thinking };
     const name = providers.find((p) => p.id === provider_id)?.name ?? model;
-    void save({ main, fallbacks: models.fallbacks }, `模型改成 ${name}`);
+    void save(
+      { main, fallbacks: models.fallbacks },
+      t("ui.model.changedTo", { name }),
+    );
   }
   function pickFallback(rank: number, provider_id: number, model: string) {
     const m = { provider_id, model, thinking };
@@ -157,14 +160,15 @@ export function ModelCard({
     const f = { provider_id: first.id, model, thinking };
     void save({ ...models, fallbacks: [...models.fallbacks, f] });
   }
-  function setThinking(t: string) {
+  function setThinking(level: string) {
+    const names = Object.fromEntries(THINKING().map((o) => [o.value, o.label]));
     if (!models.main) return;
     void save(
       {
-        main: { ...models.main, thinking: t },
-        fallbacks: models.fallbacks.map((f) => ({ ...f, thinking: t })),
+        main: { ...models.main, thinking: level },
+        fallbacks: models.fallbacks.map((f) => ({ ...f, thinking: level })),
       },
-      `思考改成 ${THINKING_NAME[t] ?? t}`,
+      t("ui.model.thinkingChanged", { name: names[level] ?? level }),
     );
   }
 
@@ -172,10 +176,10 @@ export function ModelCard({
     return (
       <div className="model-drawer">
         {providers.length === 0 && (
-          <p className="sub">先到「模型」加一個服務</p>
+          <p className="sub">{t("ui.model.addFirst")}</p>
         )}
         <ModelPicker
-          label="主要模型"
+          label={t("ui.model.main")}
           providers={providers}
           value={models.main}
           onPick={pickMain}
@@ -189,11 +193,11 @@ export function ModelCard({
           />
         )}
         <div className="model-think">
-          <span className="model-cap">思考</span>
+          <span className="model-cap">{t("ui.model.thinking")}</span>
           <Segmented
-            label="思考"
+            label={t("ui.model.thinking")}
             value={thinking}
-            options={THINKING}
+            options={THINKING()}
             onChange={setThinking}
           />
         </div>
@@ -203,15 +207,17 @@ export function ModelCard({
 
   return (
     <section className="card model-card">
-      <h3>模型</h3>
-      {providers.length === 0 && <p className="sub">先到「模型」加一個服務</p>}
+      <h3>{t("ui.model.title")}</h3>
+      {providers.length === 0 && (
+        <p className="sub">{t("ui.model.addFirst")}</p>
+      )}
       <div className="model-row">
         <div className="model-lab">
-          <span>主要模型</span>
+          <span>{t("ui.model.main")}</span>
           <Destination providers={providers} value={models.main} />
         </div>
         <ModelPicker
-          label="主要模型"
+          label={t("ui.model.main")}
           providers={providers}
           value={models.main}
           onPick={pickMain}
@@ -226,23 +232,23 @@ export function ModelCard({
         />
       )}
       <div className="model-sub">
-        <span className="model-cap">思考</span>
+        <span className="model-cap">{t("ui.model.thinking")}</span>
         <Segmented
-          label="思考"
+          label={t("ui.model.thinking")}
           value={thinking}
-          options={THINKING}
+          options={THINKING()}
           onChange={setThinking}
         />
       </div>
       {(ranked.length > 0 || models.main) && (
         <div className="model-sub">
-          <span className="model-cap">備援</span>
+          <span className="model-cap">{t("ui.model.fallback")}</span>
           {ranked.map(({ f, rank }) => (
             <Fragment key={rank}>
               <div className="backup">
                 <i className="n">{rank + 1}</i>
                 <ModelPicker
-                  label={`備援 ${rank + 1}`}
+                  label={t("ui.model.fallbackN", { n: rank + 1 })}
                   providers={providers}
                   value={f}
                   compact
@@ -252,7 +258,7 @@ export function ModelCard({
                 <button
                   type="button"
                   className="icon-btn"
-                  aria-label={`移除備援 ${rank + 1}`}
+                  aria-label={t("ui.model.removeFallbackN", { n: rank + 1 })}
                   onClick={() =>
                     void save({
                       ...models,
@@ -275,10 +281,10 @@ export function ModelCard({
           {models.main && models.fallbacks.length < 3 && (
             <Button onClick={addFallback}>
               <Plus size={15} />
-              加備援
+              {t("ui.model.addFallback")}
             </Button>
           )}
-          <p className="sub">主要的不能用時，依序換下一個。</p>
+          <p className="sub">{t("ui.model.fallbackHelp")}</p>
         </div>
       )}
       {error && <p className="msg bad">{error}</p>}

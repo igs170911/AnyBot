@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { useT } from "../../i18n";
 import { ApiError, api, type TestResult } from "../../lib/api";
 
 /** The test button and its answer, for a service typed in by address. */
@@ -20,6 +21,7 @@ export function TestLine({
   const [own, setOwn] = useState<TestResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const t = useT();
   const result = own ?? autoResult ?? null;
 
   async function test() {
@@ -30,7 +32,7 @@ export function TestLine({
       setOwn(r);
       onPassed(r.ok);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "測試失敗");
+      setError(e instanceof ApiError ? e.message : t("setup.testFailed"));
       onPassed(false);
     } finally {
       setBusy(false);
@@ -46,12 +48,12 @@ export function TestLine({
         onClick={test}
       >
         <RefreshCw size={15} />
-        測試連線
+        {t("setup.testConnection")}
       </button>
       {result?.ok === true && (
         <span className="msg ok">
           <CircleCheck size={16} />
-          連上了，找到 {result.models.length} 個模型
+          {t("setup.connected", { n: result.models.length })}
         </span>
       )}
       {result?.ok === false && (

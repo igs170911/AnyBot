@@ -154,7 +154,7 @@ async fn test_event(
     Json(body): Json<TestEventBody>,
 ) -> Result<Json<Value>, ApiError> {
     if body.client_id.trim().is_empty() {
-        return Err(ApiError::bad_request("client_id 不能是空的"));
+        return Err(ApiError::bad("client_id_empty"));
     }
     let mut event = NewEvent::new("test", "you", json!({ "text": body.text }).to_string());
     event.client_id = Some(body.client_id);

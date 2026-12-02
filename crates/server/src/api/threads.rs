@@ -10,7 +10,6 @@ mod tests;
 use anybot_agent::{SendMode, SendOutcome, ThreadState};
 use anybot_store::{Device, Thread};
 use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
 use serde::Deserialize;
@@ -44,13 +43,13 @@ pub fn routes() -> Router<AppState> {
 }
 
 pub(super) fn not_found() -> ApiError {
-    ApiError::new(StatusCode::NOT_FOUND, "找不到這個對話")
+    ApiError::missing("not_found_thread")
 }
 
 pub(super) fn map(e: anybot_agent::Error) -> ApiError {
     match e {
         anybot_agent::Error::NotFound => not_found(),
-        anybot_agent::Error::Busy => ApiError::conflict("對話進行中，不能這樣做"),
+        anybot_agent::Error::Busy => ApiError::clash("thread_busy"),
         anybot_agent::Error::Invalid(m) => ApiError::bad_request(m),
         anybot_agent::Error::Store(e) => e.into(),
     }
@@ -82,7 +81,7 @@ async fn open(
         .await?
         .is_some_and(|b| b.deleted_ms.is_none());
     if !live {
-        return Err(ApiError::new(StatusCode::NOT_FOUND, "找不到這個 Bot"));
+        return Err(ApiError::missing("not_found_bot"));
     }
     let t = state
         .agent()
@@ -149,19 +148,19 @@ async fn send(
 ) -> Result<Json<Value>, ApiError> {
     let id_len = body.client_id.chars().count();
     if id_len == 0 || id_len > MAX_CLIENT_ID {
-        return Err(ApiError::bad_request("client_id 不能是空的"));
+        return Err(ApiError::bad("client_id_empty"));
     }
     if (body.text.trim().is_empty() && body.attachments.is_empty())
         || body.text.chars().count() > MAX_TEXT
     {
-        return Err(ApiError::bad_request("訊息不能空白，也不能太長"));
+        return Err(ApiError::bad("message_bad"));
     }
     let mut files = Vec::new();
     for fid in &body.attachments {
         let a = state.db().get_attachment(fid).await?;
-        files.push(super::attachments::view(&a.ok_or_else(|| {
-            ApiError::bad_request("找不到這個附件，請再加一次")
-        })?));
+        files.push(super::attachments::view(
+            &a.ok_or_else(|| ApiError::bad("attachment_missing"))?,
+        ));
     }
     let mode = match body.mode {
         Mode::Queue => SendMode::Queue,
@@ -194,7 +193,7 @@ async fn put_draft(
     Json(body): Json<DraftBody>,
 ) -> Result<Json<Value>, ApiError> {
     if body.text.chars().count() > MAX_TEXT {
-        return Err(ApiError::bad_request("草稿太長"));
+        return Err(ApiError::bad("draft_long"));
     }
     state.agent().thread(id).await.map_err(map)?;
     state.db().set_draft(id, &body.text).await?;
@@ -255,10 +254,7 @@ async fn cancel(
 ) -> Result<Json<Value>, ApiError> {
     let done = state.agent().cancel_queued(id, seq).await.map_err(map)?;
     if !done {
-        return Err(ApiError::new(
-            StatusCode::NOT_FOUND,
-            "這則排隊的訊息已經不在了",
-        ));
+        return Err(ApiError::missing("queued_gone"));
     }
     Ok(Json(json!({ "ok": true })))
 }
@@ -269,10 +265,7 @@ async fn promote(
 ) -> Result<Json<Value>, ApiError> {
     let done = state.agent().promote_queued(id, seq).await.map_err(map)?;
     if !done {
-        return Err(ApiError::new(
-            StatusCode::NOT_FOUND,
-            "這則排隊的訊息已經不在了",
-        ));
+        return Err(ApiError::missing("queued_gone"));
     }
     Ok(Json(json!({ "ok": true })))
 }

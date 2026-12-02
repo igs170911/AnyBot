@@ -8,6 +8,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { type Key, useT } from "../../../i18n";
 import { api, type HttpsStatus } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
 import { Toggle } from "../../../ui/Toggle";
@@ -23,15 +24,17 @@ import {
 import "./https.css";
 import { Button } from "../../../ui/Button";
 import { TrustPanel } from "./TrustPanel";
+import { MARK, WithCode } from "./WithCode";
 
-const BLOCKED = [
-  "安裝成 App（獨立視窗、Dock 圖示、加入主畫面）",
-  "系統通知（App 關掉也收得到）",
-  "直接複製到剪貼簿（現在用替代方法）",
+const BLOCKED: Key[] = [
+  "system.https.blockedInstall",
+  "system.https.blockedNotify",
+  "system.https.blockedCopy",
 ];
 
 /** 「連線」: http or https, and how a device learns to trust AnyBot. */
 export function HttpsCard() {
+  const t = useT();
   const [status, setStatus] = useState<HttpsStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -42,8 +45,8 @@ export function HttpsCard() {
     api
       .httpsStatus()
       .then(setStatus)
-      .catch(() => setError("讀不到連線設定"));
-  }, []);
+      .catch(() => setError(t("system.https.loadFailed")));
+  }, [t]);
 
   async function run(action: () => Promise<HttpsStatus>) {
     setBusy(true);
@@ -64,7 +67,7 @@ export function HttpsCard() {
   if (!status) {
     return (
       <section className="card net">
-        <h3>連線</h3>
+        <h3>{t("system.https.title")}</h3>
         {error && (
           <p className="error" role="alert">
             {error}
@@ -80,7 +83,7 @@ export function HttpsCard() {
     <section className="card net">
       <div className="net-head">
         {status.enabled ? <Lock size={16} /> : <LockOpen size={16} />}
-        <h3>連線</h3>
+        <h3>{t("system.https.title")}</h3>
         {status.enabled ? (
           <>
             <span className="net-chip ok">
@@ -140,32 +143,33 @@ function Off({
   onEnable: () => void;
   onCustom: () => void;
 }) {
+  const t = useT();
   return (
     <>
       <p className="sub net-lead">
-        現在用 <code>{`${location.protocol}//${location.host}`}</code>{" "}
-        連線。區網內沒問題，但瀏覽器在 http 下不給這些功能：
+        <WithCode
+          text={t("system.https.using", { url: MARK })}
+          code={`${location.protocol}//${location.host}`}
+        />
       </p>
       <div className="net-warn">
         <TriangleAlert size={16} aria-hidden="true" />
         <ul>
-          {BLOCKED.map((t) => (
-            <li key={t}>{t}</li>
+          {BLOCKED.map((k) => (
+            <li key={k}>{t(k)}</li>
           ))}
         </ul>
       </div>
       <div className="net-switch">
         <div>
           <div>https</div>
-          <div className="sub">
-            AnyBot 自己發憑證；每台裝置信任一次就好，之後到期、換 IP 都自動處理
-          </div>
+          <div className="sub">{t("system.https.switchHelp")}</div>
         </div>
         <Toggle label="https" on={false} onChange={() => !busy && onEnable()} />
       </div>
       <button type="button" className="net-link" onClick={onCustom}>
         <Upload size={14} aria-hidden="true" />
-        改用我自己的憑證（例如 Tailscale、自己的網域）
+        {t("system.https.custom")}
       </button>
     </>
   );
@@ -186,39 +190,43 @@ function On({
   onCopy: (text: string) => void;
   onDrop: () => void;
 }) {
+  const t = useT();
   const print = status.root_fingerprint_sha256;
   const onHttp = location.protocol === "http:";
   return (
     <>
       {onHttp && (
         <p className="net-go">
-          https 開好了，新網址是 <code>{address}</code>
+          <WithCode
+            text={t("system.https.ready", { address: MARK })}
+            code={address}
+          />
           <Button onClick={() => location.assign(httpsVersionOf(location))}>
             <ExternalLink size={14} aria-hidden="true" />
-            前往 https 網址
+            {t("system.https.goHttps")}
           </Button>
         </p>
       )}
       <dl className="net-rows">
-        <dt>網址</dt>
+        <dt>{t("system.https.address")}</dt>
         <dd className="mono">
           <AddressList addresses={status.addresses} />
         </dd>
-        <dt>網站憑證</dt>
+        <dt>{t("system.https.siteCert")}</dt>
         <dd>
-          {status.custom && "你上傳的憑證，"}
+          {status.custom && t("system.https.yourCert")}
           {status.site_expires_ms !== null &&
             expiryText(status.site_expires_ms)}
-          {!status.custom && "，快到期會自動重發"}
+          {!status.custom && t("system.https.autoRenew")}
           {status.custom && (
             <button type="button" className="net-link inline" onClick={onDrop}>
-              改回 AnyBot 自己發的
+              {t("system.https.useOwn")}
             </button>
           )}
         </dd>
         {!status.custom && print && (
           <>
-            <dt>根憑證指紋</dt>
+            <dt>{t("system.https.fingerprint")}</dt>
             <dd>
               <span className="mono" title={print}>
                 {shortFingerprint(print)}
@@ -229,7 +237,7 @@ function On({
                 onClick={() => onCopy(print)}
               >
                 <Copy size={12} aria-hidden="true" />
-                {copied ? "已複製" : "複製"}
+                {copied ? t("system.https.copied") : t("system.https.copy")}
               </button>
             </dd>
           </>
@@ -242,13 +250,14 @@ function On({
 
 /** The likeliest address, the others folded away (a host can have many: Docker, VPNs). */
 function AddressList(props: { addresses: string[] }) {
+  const t = useT();
   const [first, ...rest] = orderAddresses(props.addresses, location.hostname);
   return (
     <>
       {first ? <span>{first}</span> : null}
       {rest.length > 0 ? (
         <details className="net-more">
-          <summary>其他位址（{rest.length}）</summary>
+          <summary>{t("system.https.others", { n: rest.length })}</summary>
           {rest.map((a) => (
             <span key={a}>{a}</span>
           ))}
