@@ -3,6 +3,7 @@
 mod attachments;
 mod auth;
 mod bots;
+mod commands;
 mod db;
 mod error;
 mod events;

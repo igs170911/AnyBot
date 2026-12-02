@@ -72,7 +72,7 @@ impl Drop for StopOnDrop {
 async fn search(files: &Files, args: &Value, ctx: &ToolContext) -> Result<String, String> {
     let pattern = arg_str(args, "pattern").ok_or_else(|| words::need("pattern"))?;
     let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id).await?;
-    let root = paths::resolve(&work, arg_str(args, "path").unwrap_or("."));
+    let root = paths::resolve(&work, arg_str(args, "path").unwrap_or("."))?;
     if paths::is_private(&ctx.db, &root) {
         return Err(words::SAFE_HOME.to_owned());
     }

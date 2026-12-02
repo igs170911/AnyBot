@@ -1,0 +1,126 @@
+//! The gate and the tools as the program wires them: a tool runs only with
+//! the permit the gate signed for that very call (NFR-gate-1, NFR-files-6).
+
+use std::sync::Arc;
+
+use anybot_files::Files;
+use anybot_gate::PermissionGate;
+use anybot_store::Target;
+use anybot_tools::{GateCall, Permit, Tool, ToolContext, Verdict};
+use serde_json::{Value, json};
+
+use crate::test_support::vault_of;
+
+struct Wired {
+    s: anybot_tools::test_support::Setup,
+    gate: PermissionGate,
+    files: Files,
+    work: std::path::PathBuf,
+}
+
+async fn wired(name: &str) -> Wired {
+    let s = anybot_tools::test_support::setup(name, 0).await;
+    let data = s.db.path().parent().unwrap().to_path_buf();
+    let work = std::path::PathBuf::from(format!("{}-work", data.display()));
+    std::fs::create_dir_all(&work).unwrap();
+    let work = work.canonicalize().unwrap();
+    for (k, v) in [
+        ("bot.work_dir", Value::from(work.to_str().unwrap())),
+        ("bot.permission_mode", "allow_all".into()),
+    ] {
+        s.db.set_setting(k, Target::Bot(s.bot), v, "test")
+            .await
+            .unwrap();
+    }
+    let gate = PermissionGate::new(s.db.clone(), data.clone());
+    let files = Files::new(vault_of(&s.db)).with_permit_check(gate.permit_check());
+    Wired {
+        s,
+        gate,
+        files,
+        work,
+    }
+}
+
+impl Wired {
+    fn ctx(&self, call_id: &str, permit: Permit) -> ToolContext {
+        ToolContext {
+            db: self.s.db.clone(),
+            bot_id: self.s.bot,
+            thread_id: self.s.thread,
+            turn_id: 1,
+            step: 1,
+            call_id: call_id.into(),
+            stop: tokio::sync::watch::channel(false).1,
+            permit,
+        }
+    }
+
+    async fn permit(&self, call_id: &str, tool: &str, args: &Value) -> Permit {
+        let call = GateCall {
+            bot_id: self.s.bot,
+            thread_id: self.s.thread,
+            turn_id: 1,
+            step: 1,
+            call_id: call_id.into(),
+            tool: tool.into(),
+            category: Some("files".into()),
+            args: args.clone(),
+            stop: tokio::sync::watch::channel(false).1,
+        };
+        match self.gate.check(&call).await {
+            Verdict::Allow(p) => p,
+            Verdict::Deny(why) => panic!("denied: {why}"),
+        }
+    }
+
+    fn tool(&self, name: &str) -> Arc<dyn Tool> {
+        self.files
+            .tools()
+            .into_iter()
+            .find(|t| t.name() == name)
+            .unwrap()
+    }
+}
+
+use anybot_tools::Gate as _;
+
+#[tokio::test]
+async fn a_tool_runs_with_the_gates_permit_and_refuses_any_other() {
+    let w = wired("wired-permit").await;
+    std::fs::write(w.work.join("a.txt"), "one").unwrap();
+    let args = json!({ "path": "a.txt", "old_text": "one", "new_text": "two" });
+    let good = w.permit("c1", "edit_file", &args).await;
+    let edit = w.tool("edit_file");
+    // the same permit for other arguments, another call or another tool
+    let other = json!({ "path": "b.txt", "old_text": "", "new_text": "x" });
+    let o = edit.run(other, w.ctx("c1", good.clone())).await;
+    assert!(o.is_error && !w.work.join("b.txt").exists(), "{}", o.text);
+    assert!(
+        edit.run(args.clone(), w.ctx("c2", good.clone()))
+            .await
+            .is_error
+    );
+    let sh = json!({ "command": "touch made" });
+    assert!(
+        w.tool("shell")
+            .run(sh, w.ctx("c1", good.clone()))
+            .await
+            .is_error
+    );
+    assert!(!w.work.join("made").exists());
+    // a made-up permit, or one with its text changed
+    let forged = Permit::signed(format!("{}0", good.token()));
+    assert!(edit.run(args.clone(), w.ctx("c1", forged)).await.is_error);
+    assert_eq!(
+        std::fs::read_to_string(w.work.join("a.txt")).unwrap(),
+        "one"
+    );
+    // the real one works
+    let o = edit.run(args, w.ctx("c1", good)).await;
+    assert!(!o.is_error, "{}", o.text);
+    assert_eq!(
+        std::fs::read_to_string(w.work.join("a.txt")).unwrap(),
+        "two"
+    );
+}

@@ -11,15 +11,15 @@ pub enum Command {
     Run { data: Option<PathBuf> },
     /// `anybot join` (not implemented yet).
     Join,
-    /// `anybot reset-password` (not implemented yet).
-    ResetPassword,
+    /// `anybot reset-password [--data <dir>]`: a new password, set on the host.
+    ResetPassword { data: Option<PathBuf> },
 }
 
 /// Usage text shown on a bad command line.
 pub const USAGE: &str = "usage:
   anybot [--data <dir>]   start (default ~/.local/share/anybot)
   anybot join
-  anybot reset-password";
+  anybot reset-password [--data <dir>]   set a new password (stop AnyBot first)";
 
 /// Parse the arguments (without the program name).
 pub fn parse_args<I>(args: I) -> Result<Command, String>
@@ -32,13 +32,13 @@ where
     let mut sub: Option<Command> = None;
     while let Some(arg) = parser.next().map_err(|e| e.to_string())? {
         match arg {
-            Long("data") if sub.is_none() => {
+            Long("data") if data.is_none() && !matches!(sub, Some(Command::Join)) => {
                 data = Some(PathBuf::from(parser.value().map_err(|e| e.to_string())?));
             }
-            Value(v) if sub.is_none() && data.is_none() => {
+            Value(v) if sub.is_none() => {
                 sub = Some(match v.to_str() {
-                    Some("join") => Command::Join,
-                    Some("reset-password") => Command::ResetPassword,
+                    Some("join") if data.is_none() => Command::Join,
+                    Some("reset-password") => Command::ResetPassword { data: None },
                     _ => return Err(format!("unknown argument: {}", v.to_string_lossy())),
                 });
             }
@@ -47,7 +47,11 @@ where
             Value(v) => return Err(format!("unexpected argument: {}", v.to_string_lossy())),
         }
     }
-    Ok(sub.unwrap_or(Command::Run { data }))
+    Ok(match sub {
+        Some(Command::ResetPassword { .. }) => Command::ResetPassword { data },
+        Some(other) => other,
+        None => Command::Run { data },
+    })
 }
 
 #[cfg(test)]
@@ -76,6 +80,22 @@ mod tests {
             })
         );
         assert_eq!(parse(&["join"]), Ok(Command::Join));
-        assert_eq!(parse(&["reset-password"]), Ok(Command::ResetPassword));
+        assert_eq!(
+            parse(&["reset-password"]),
+            Ok(Command::ResetPassword { data: None })
+        );
+        for args in [
+            &["reset-password", "--data", "d"][..],
+            &["--data", "d", "reset-password"][..],
+        ] {
+            assert_eq!(
+                parse(args),
+                Ok(Command::ResetPassword {
+                    data: Some("d".into())
+                })
+            );
+        }
+        assert!(parse(&["reset-password", "--data", "a", "--data", "b"]).is_err());
+        assert!(parse(&["reset-password", "join"]).is_err());
     }
 }

@@ -78,6 +78,11 @@ export function AuthPage({
       <button type="submit" className="primary" disabled={busy || pw === ""}>
         {setup ? t("auth.set") : t("auth.login")}
       </button>
+      {!setup && !embedded && (
+        <p className="auth-forgot">
+          {t("auth.forgot", { command: "anybot reset-password" })}
+        </p>
+      )}
     </form>
   );
   return embedded ? form : <main className="auth">{form}</main>;

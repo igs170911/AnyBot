@@ -130,6 +130,41 @@ fn the_mac_profile_denies_the_paths() {
     assert!(!profile(&[], &pats(&["/a"])).contains("file-read"));
 }
 
+/// `scripts/mac-sandbox-check.py` builds its profile with a copy of
+/// [`profile`]; the check on the Mac only means something while they agree.
+#[test]
+fn the_mac_check_script_builds_the_same_profile() {
+    let script =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/mac-sandbox-check.py");
+    let read = [
+        "/h/.ssh/**",
+        "**/.env*",
+        "/h/a?.key",
+        "/h/d ir/*.pem",
+        "/h/x\"y/**",
+    ];
+    let write = ["/h/.bashrc", "/h/data/**", "~/odd(1)+[x]"];
+    let mut cmd = std::process::Command::new("python3");
+    cmd.arg("-I").arg(&script).arg("--print-profile");
+    for p in read {
+        cmd.args(["-R", p]);
+    }
+    for p in write {
+        cmd.args(["-W", p]);
+    }
+    let Ok(out) = cmd.output() else {
+        eprintln!("SKIPPED: no python3 here");
+        return;
+    };
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let theirs = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(theirs, profile(&pats(&read), &pats(&write)));
+}
+
 struct Fixed(SandboxRules, Vec<(String, String)>);
 
 impl Closed for Fixed {

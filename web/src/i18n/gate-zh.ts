@@ -150,6 +150,7 @@ export const gateZh = {
     allowAll: "全部放行，什麼都不擋",
     askAll: "「全部問我」模式，所以問你",
     noSandbox: "這台沒有沙盒，所以每個指令都問你",
+    ownData: "這是 AnyBot 自己的資料夾（資料庫、金鑰、憑證），三種模式都擋",
     unreadable: "這個指令沒辦法分析：{reason}",
     actions: "拆開來看",
     working: "判斷中…",

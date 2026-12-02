@@ -202,7 +202,14 @@ async fn login_card_contact_are_added_and_never_listed_with_values() {
     );
     // The list has no values; the card number cannot be changed, the holder can.
     let list = c.get("/api/secrets").await;
-    for secret in ["Hunter2", "GEZDGNBV", "4242424242424242", "987", "d@x.io"] {
+    // the security code as a JSON string: a creation time may well contain 987
+    for secret in [
+        "Hunter2",
+        "GEZDGNBV",
+        "4242424242424242",
+        "\"987\"",
+        "d@x.io",
+    ] {
         assert!(!list.text.contains(secret), "{secret}: {}", list.text);
     }
     let url = format!("/api/secrets/{card_id}");

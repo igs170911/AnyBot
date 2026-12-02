@@ -108,12 +108,15 @@ impl std::fmt::Debug for Agent {
 }
 
 impl Agent {
-    /// An agent working on `db`, calling models through `gateway`.
+    /// An agent working on `db`, calling models through `gateway`, with the
+    /// built-in tools behind a gate that allows everything (tests).
+    #[cfg(test)]
     pub fn new(db: Db, gateway: Arc<dyn Gateway>) -> Self {
-        Self::with_toolbox(db, gateway, Toolbox::default())
+        let open = Arc::new(anybot_tools::test_support::AllowAll);
+        Self::with_toolbox(db, gateway, Toolbox::default().with_gate(open))
     }
 
-    /// Like [`Agent::new`], with the tools and the gate in front of them
+    /// Like `Agent::new`, with the tools and the gate in front of them
     /// chosen by the caller.
     pub fn with_toolbox(db: Db, gateway: Arc<dyn Gateway>, tools: Toolbox) -> Self {
         Self {

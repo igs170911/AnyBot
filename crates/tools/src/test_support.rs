@@ -1,10 +1,35 @@
 //! Helpers for the tests of the crates built on these interfaces: a temp
-//! database with a Bot and a thread (enable the `test-support` feature).
+//! database with a Bot and a thread, a gate that allows everything and a
+//! permit check that takes any permit (enable the `test-support` feature).
+//! Never in a build of the program.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use anybot_store::{BotModel, Db, NewBot, NewProvider};
+use serde_json::Value;
+
+use crate::{BoxFuture, Gate, GateCall, Permit, PermitCheck, ToolContext, Verdict};
+
+/// A gate that allows everything with an unsigned permit.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AllowAll;
+
+impl Gate for AllowAll {
+    fn check<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, Verdict> {
+        Box::pin(async { Verdict::Allow(Permit::unchecked()) })
+    }
+}
+
+/// A permit check that takes any permit.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct AcceptAll;
+
+impl PermitCheck for AcceptAll {
+    fn verify(&self, _tool: &str, _args: &Value, _ctx: &ToolContext) -> Result<(), String> {
+        Ok(())
+    }
+}
 
 /// The value, or stop the test with `what` (this module is not test code to clippy, so no `unwrap`).
 fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {

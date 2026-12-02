@@ -66,7 +66,10 @@ impl Turn<'_> {
         detail: Option<Value>,
         began: Instant,
     ) -> Result<Ran> {
-        let text = clip(text);
+        // every result passes the secret filter here, whatever tool made it (FR-sec-11)
+        let db = self.agent.db();
+        let (text, detail) = self.agent.toolbox().redact(db, text, detail).await;
+        let text = clip(&text);
         let mut body = json!({
             "id": call.id,
             "name": call.name,

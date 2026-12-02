@@ -92,7 +92,7 @@ async fn send(args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
         return Err(words::machine_offline(machine));
     }
     let work = paths::ensure_work_dir(&ctx.db, ctx.bot_id).await?;
-    let path = paths::resolve(&work, raw);
+    let path = paths::resolve(&work, raw)?;
     let name = paths::shown(&work, &path);
     if paths::is_private(&ctx.db, &path) {
         return Err(words::SAFE_HOME.to_owned());

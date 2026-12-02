@@ -1,7 +1,5 @@
 //! Judging a call without doing anything about it: no card, no log.
 
-use anybot_core::Mode;
-
 use super::PermissionGate;
 use super::extract::Where;
 use super::judge::{Call, judge_call};
@@ -13,10 +11,8 @@ impl PermissionGate {
         let Ok(s) = self.setup(call.bot_id).await else {
             return false;
         };
-        if s.mode == Mode::AllowAll {
-            return true;
-        }
         let (home, work) = (self.inner.home.as_path(), s.work.as_path());
+        let own = self.inner.own.as_path();
         let c = Call {
             tool: &call.tool,
             category: call.category.as_deref(),
@@ -26,7 +22,7 @@ impl PermissionGate {
             s.mode,
             &s.rules,
             &c,
-            &Where { home, work },
+            &Where { home, work, own },
             &Base { home, work },
         );
         self.ask_if_unsandboxed(&mut j, &call.tool);

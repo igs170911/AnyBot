@@ -32,6 +32,7 @@ function reason(r: Tried): string {
   if (r.why === "allow_all") return t("gate.try.allowAll");
   if (r.why === "ask_all") return t("gate.try.askAll");
   if (r.why === "no_sandbox") return t("gate.try.noSandbox");
+  if (r.why === "own_data") return t("gate.try.ownData");
   if (r.why === "unreadable")
     return t("gate.try.unreadable", { reason: unreadableText(r.unreadable) });
   if (r.rule) return t("gate.try.byRule", { rule: ruleName(r.rule) });

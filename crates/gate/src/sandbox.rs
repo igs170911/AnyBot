@@ -1,6 +1,13 @@
 //! The sandbox's list of forbidden paths, made from the same rules the gate
 //! uses (FR-gate-18): one list of 「block」 file rules, never two. The
 //! sandbox itself (Landlock, sandbox-exec) is built from this in `anybot-sandbox`.
+//!
+//! AnyBot's own data folder is on the list for every Bot in every mode, also
+//! 「allow all」 (NFR-bot-3), so the list is never empty and a command always
+//! starts in a sandbox where the machine has one. Where it has none, the
+//! file tools still refuse the folder and the gate blocks a command that names
+//! a path in it, in every mode; that is best effort, since a path a command
+//! builds while it runs (from a variable, say) cannot be seen beforehand.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -15,16 +22,31 @@ use super::matcher::Outcome;
 use super::path::expand_pattern;
 use super::{PermissionGate, Setup, Why};
 
-/// The paths the sandbox of this Bot keeps closed on `machine`. In
-/// 「allow all」 mode nothing is closed (FR-gate-17), so pass `open = true`.
+/// The pattern that closes AnyBot's own data folder `own`.
+pub fn own_pattern(own: &Path) -> String {
+    format!("{}/**", own.to_string_lossy().trim_end_matches('/'))
+}
+
+/// What is closed on this machine whatever the rules and the mode say.
+pub fn always_closed(machine: &str, own: &Path) -> SandboxRules {
+    let mut out = SandboxRules::default();
+    if machine == "host" {
+        out.deny_read.push(own_pattern(own));
+        out.deny_write.push(own_pattern(own));
+    }
+    out
+}
+
+/// The paths the sandbox of this Bot keeps closed on `machine`: AnyBot's own
+/// data folder (`own`), and the 「block」 file rules. In 「allow all」 mode
+/// (`open = true`) only the data folder (FR-gate-17, NFR-bot-3).
 pub fn sandbox_rules(
     rules: &[GateRule],
     machine: &str,
     open: bool,
-    home: &Path,
-    work: &Path,
+    (home, work, own): (&Path, &Path, &Path),
 ) -> SandboxRules {
-    let mut out = SandboxRules::default();
+    let mut out = always_closed(machine, own);
     if open {
         return out;
     }
@@ -51,10 +73,13 @@ pub(super) fn rule_names(
     rules: &[GateRule],
     machine: &str,
     open: bool,
-    home: &Path,
-    work: &Path,
+    (home, work, own): (&Path, &Path, &Path),
 ) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = Vec::new();
+    let mut out: Vec<(String, String)> = always_closed(machine, own)
+        .deny_read
+        .into_iter()
+        .map(|p| (own.to_string_lossy().into_owned(), p))
+        .collect();
     for r in rules {
         let here = r.machine == "*" || r.machine == machine;
         let blocks = r.enabled && r.result == "block" && r.category == "file";
@@ -85,12 +110,11 @@ impl ClosedState {
         }
     }
 
-    pub(super) fn get(&self, bot_id: i64) -> Kept {
+    pub(super) fn get(&self, bot_id: i64) -> Option<Kept> {
         self.by_bot
             .lock()
             .ok()
             .and_then(|m| m.get(&bot_id).cloned())
-            .unwrap_or_default()
     }
 
     pub(super) fn set_missing(&self, missing: bool) {
@@ -119,9 +143,13 @@ impl PermissionGate {
     /// Keep what the sandbox must close for the Bot, as of this judging.
     pub(super) fn remember_closed(&self, bot_id: i64, setup: &Setup) {
         let open = setup.mode == Mode::AllowAll;
-        let (home, work) = (self.inner.home.as_path(), setup.work.as_path());
-        let rules = sandbox_rules(&setup.rules, "host", open, home, work);
-        let names = rule_names(&setup.rules, "host", open, home, work);
+        let at = (
+            self.inner.home.as_path(),
+            setup.work.as_path(),
+            self.inner.own.as_path(),
+        );
+        let rules = sandbox_rules(&setup.rules, "host", open, at);
+        let names = rule_names(&setup.rules, "host", open, at);
         self.inner.closed.remember(bot_id, rules, names);
     }
 
@@ -138,13 +166,25 @@ impl PermissionGate {
     }
 }
 
+impl PermissionGate {
+    /// What the sandbox closes for a Bot: as of its last judged call, or
+    /// (none judged yet) at least AnyBot's own data folder.
+    fn kept(&self, bot_id: i64) -> Kept {
+        self.inner.closed.get(bot_id).unwrap_or_else(|| {
+            let own = self.inner.own.as_path();
+            let names = rule_names(&[], "host", true, (own, own, own));
+            (always_closed("host", own), names)
+        })
+    }
+}
+
 impl anybot_tools::Closed for PermissionGate {
     fn closed(&self, bot_id: i64) -> SandboxRules {
-        self.inner.closed.get(bot_id).0
+        self.kept(bot_id).0
     }
 
     fn names(&self, bot_id: i64) -> Vec<(String, String)> {
-        self.inner.closed.get(bot_id).1
+        self.kept(bot_id).1
     }
 }
 
@@ -180,10 +220,22 @@ mod tests {
             rule("ask", "write", "/ask/**"),
             off,
         ];
-        let s = sandbox_rules(&rules, "host", false, Path::new("/h"), Path::new("/h/w"));
-        assert_eq!(s.deny_read, ["/h/.ssh/**", "/h/w/private/**"]);
-        assert_eq!(s.deny_write, ["/h/.ssh/**", "/data/**"]);
-        let open = sandbox_rules(&rules, "host", true, Path::new("/h"), Path::new("/h/w"));
-        assert_eq!(open, SandboxRules::default());
+        let at = (Path::new("/h"), Path::new("/h/w"), Path::new("/h/own"));
+        let s = sandbox_rules(&rules, "host", false, at);
+        assert_eq!(s.deny_read, ["/h/own/**", "/h/.ssh/**", "/h/w/private/**"]);
+        assert_eq!(s.deny_write, ["/h/own/**", "/h/.ssh/**", "/data/**"]);
+    }
+
+    #[test]
+    fn the_own_data_folder_is_closed_even_in_allow_all_and_with_no_rules() {
+        let at = (Path::new("/h"), Path::new("/h/w"), Path::new("/h/own/"));
+        let rules = [rule("block", "*", "~/.ssh/**")];
+        let open = sandbox_rules(&rules, "host", true, at);
+        assert_eq!(open.deny_read, ["/h/own/**"]);
+        assert_eq!(open.deny_write, ["/h/own/**"]);
+        let none = sandbox_rules(&[], "host", false, at);
+        assert!(!none.deny_read.is_empty() && !none.deny_write.is_empty());
+        let names = rule_names(&rules, "host", true, at);
+        assert_eq!(names, [("/h/own/".to_owned(), "/h/own/**".to_owned())]);
     }
 }

@@ -1,6 +1,12 @@
 //! `{{secret:名稱}}` in a command: filled in only at execution time, never shown to the model.
+//!
+//! The value never goes into the command line (anyone can read a process's
+//! arguments with `ps`): each placeholder becomes a reference to an
+//! environment variable `ANYBOT_SECRET_<n>` that only the command gets,
+//! quoted for where it stands (outside quotes, inside `"…"`, inside `'…'`).
 
 use rusqlite::params;
+use zeroize::Zeroize;
 
 use super::Vault;
 use super::records::{Kind, Use};
@@ -10,19 +16,75 @@ use crate::error::{Error, Result};
 const OPEN: &str = "{{secret:";
 const CLOSE: &str = "}}";
 
-/// A command with its placeholders filled in. Run `command`, but show
-/// `display` (the text the model wrote) in the steps and the log; both the
-/// output and any error text still go through [`Vault::redactor`].
+/// A command with its placeholders filled in. Run `command` with `env`, but
+/// show `display` (the text the model wrote) in the steps and the log; both
+/// the output and any error text still go through [`Vault::redactor`]. The
+/// values in `env` are wiped from memory when this is dropped (NFR-sec-2).
 pub struct Resolved {
-    /// The command to execute. Contains secret values.
+    /// The command to execute: placeholders turned into variable references,
+    /// no secret value in it.
     pub command: String,
     /// The command as written, placeholders intact. Safe to show.
     pub display: String,
     /// Names of the secrets that were filled in.
     pub used: Vec<String>,
-    /// Environment variables to set for the command (`ENV=value`), for the
-    /// command keys named in the call. Values are secret.
+    /// Environment variables to set for the command (`ENV=value`): one per
+    /// placeholder, and the command keys named in the call. Values are secret.
     pub env: Vec<(String, String)>,
+}
+
+impl Drop for Resolved {
+    fn drop(&mut self) {
+        for (_, value) in &mut self.env {
+            value.zeroize();
+        }
+    }
+}
+
+/// The variable a placeholder's value travels in.
+pub const SECRET_VAR: &str = "ANYBOT_SECRET_";
+
+/// How a shell reads the text at a point of a command line.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Quote {
+    None,
+    Double,
+    Single,
+}
+
+/// `text` with every `{{secret:name}}` replaced by a reference to the
+/// variable `vars` gives for `name`, quoted so the shell expands it whole.
+fn with_refs(text: &str, vars: &[(String, String)]) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut state = Quote::None;
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if let Some(after) = rest.strip_prefix(OPEN)
+            && let Some(end) = after.find(CLOSE)
+            && let Some((_, var)) = vars.iter().find(|(n, _)| n == &after[..end])
+        {
+            out.push_str(&match state {
+                Quote::None => format!("\"${{{var}}}\""),
+                Quote::Double => format!("${{{var}}}"),
+                Quote::Single => format!("'\"${{{var}}}\"'"),
+            });
+            rest = &after[end + CLOSE.len()..];
+            continue;
+        }
+        let mut step = c.len_utf8();
+        match (state, c) {
+            (Quote::None, '\'') => state = Quote::Single,
+            (Quote::Single, '\'') | (Quote::Double, '"') => state = Quote::None,
+            (Quote::None, '"') => state = Quote::Double,
+            (Quote::None | Quote::Double, '\\') => {
+                step += rest[step..].chars().next().map_or(0, char::len_utf8);
+            }
+            _ => {}
+        }
+        out.push_str(&rest[..step]);
+        rest = &rest[step..];
+    }
+    out
 }
 
 impl std::fmt::Debug for Resolved {
@@ -103,10 +165,16 @@ impl Vault {
         with_env: &[String],
         using: Use<'_>,
     ) -> Result<Resolved> {
-        let mut command = text.to_owned();
-        let mut used: Vec<String> = Vec::new();
+        // filled as values are opened, so an error half way still wipes them
+        let mut out = Resolved {
+            command: String::new(),
+            display: text.to_owned(),
+            used: Vec::new(),
+            env: Vec::new(),
+        };
+        let mut vars: Vec<(String, String)> = Vec::new();
         for name in names_in(text)? {
-            if used.iter().any(|u| u == name) {
+            if out.used.iter().any(|u| u == name) {
                 continue;
             }
             let id = self
@@ -114,10 +182,12 @@ impl Vault {
                 .await?
                 .ok_or_else(|| Error::bad_secret("placeholder_unknown", &[("name", name)]))?;
             let value = self.reveal_for_bot(db, id, using).await?;
-            command = command.replace(&format!("{OPEN}{name}{CLOSE}"), &value);
-            used.push(name.to_owned());
+            let var = format!("{SECRET_VAR}{}", vars.len() + 1);
+            vars.push((name.to_owned(), var.clone()));
+            out.env.push((var, value));
+            out.used.push(name.to_owned());
         }
-        let mut env = Vec::new();
+        out.command = with_refs(text, &vars);
         for name in with_env {
             let id = self
                 .command_key_id(db, name)
@@ -128,16 +198,41 @@ impl Vault {
                 .await?
                 .ok_or(Error::NoSuchSecret(id))?;
             let value = self.reveal_for_bot(db, id, using).await?;
-            env.push((info.env_name.unwrap_or_default(), value));
-            if !used.contains(name) {
-                used.push(name.clone());
+            out.env.push((info.env_name.unwrap_or_default(), value));
+            if !out.used.contains(name) {
+                out.used.push(name.clone());
             }
         }
-        Ok(Resolved {
-            command,
-            display: text.to_owned(),
-            used,
-            env,
-        })
+        Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(command: &str, value: &str) -> String {
+        let vars = [("k".to_owned(), "ANYBOT_SECRET_1".to_owned())];
+        let line = with_refs(command, &vars);
+        assert!(!line.contains(value));
+        let out = std::process::Command::new("/bin/sh")
+            .args(["-c", &line])
+            .env("ANYBOT_SECRET_1", value)
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
+    #[test]
+    fn a_placeholder_becomes_the_whole_value_wherever_it_stands() {
+        let v = "a b'c\"d $HOME `x` \\ *";
+        assert_eq!(run("printf %s {{secret:k}}", v), v);
+        assert_eq!(run("printf %s \"{{secret:k}}\"", v), v);
+        assert_eq!(run("printf %s '{{secret:k}}'", v), v);
+        assert_eq!(run("printf %s \"x={{secret:k}}!\"", v), format!("x={v}!"));
+        assert_eq!(run("printf %s 'x={{secret:k}}!'", v), format!("x={v}!"));
+        assert_eq!(run("printf %s \\'{{secret:k}}", v), format!("'{v}"));
+        // an unknown name is left as written (resolve_command refuses it before)
+        assert_eq!(with_refs("{{secret:other}}", &[]), "{{secret:other}}");
     }
 }

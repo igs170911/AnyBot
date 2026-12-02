@@ -42,6 +42,12 @@ button {
   font-size: 15px;
 }
 
+.auth-forgot {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  text-align: center;
+}
+
 .error {
   color: var(--bad);
   font-size: 13px;

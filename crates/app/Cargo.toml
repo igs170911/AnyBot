@@ -19,3 +19,9 @@ dirs = "7.0.0"
 lexopt = "0.3.2"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "signal", "macros"] }
 serde_json = "1.0.154"
+
+[dev-dependencies]
+anybot-files = { path = "../files" }
+anybot-gate = { path = "../gate" }
+anybot-sandbox = { path = "../sandbox" }
+anybot-tools = { path = "../tools", features = ["test-support"] }
