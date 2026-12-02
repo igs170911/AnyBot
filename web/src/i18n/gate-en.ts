@@ -132,7 +132,7 @@ export const gateEn: Shape<typeof gateZh> = {
     rules: "Follow the rules",
     allow_all: "Allow everything",
     drawerTitle: "Permissions",
-    drawerLink: "Change in full settings",
+    drawerLink: "Change in Manage",
   },
   try: {
     title: "Try it",

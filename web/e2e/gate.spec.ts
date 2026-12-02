@@ -214,7 +214,7 @@ test("the mode is changed on the Bot page; the drawer only shows it", async ({
   const drawer = page.getByRole("dialog", { name: "Bot 設定" });
   await expect(drawer.locator("[data-mode]")).toContainText("全部放行");
   await expect(drawer.getByRole("radio", { name: "全部問我" })).toHaveCount(0);
-  await drawer.getByRole("link", { name: "到完整設定改" }).click();
+  await drawer.getByRole("link", { name: "到管理頁改" }).click();
   await expect(page).toHaveURL(new RegExp(`#/manage/bot/${bot}$`));
   // allow-all: no card, the call just runs
   await page.goto(`/#/chat/${bot}`);

@@ -14,7 +14,6 @@ export function SecurityPage() {
   const onList = useCallback((l: SecretList) => setMeta(l), []);
   return (
     <>
-      <RulesPanel bot={0} />
       <SecretsCard onList={onList} />
       {meta && (
         <RecoveryCard
@@ -24,6 +23,7 @@ export function SecurityPage() {
           onChanged={() => secretsApi.list().then(setMeta)}
         />
       )}
+      <RulesPanel bot={0} />
     </>
   );
 }

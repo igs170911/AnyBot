@@ -124,7 +124,7 @@ export const gateZh = {
     rules: "照規則",
     allow_all: "全部放行",
     drawerTitle: "權限",
-    drawerLink: "到完整設定改",
+    drawerLink: "到管理頁改",
   },
   try: {
     title: "試試看",
