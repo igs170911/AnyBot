@@ -27,7 +27,8 @@ pub enum Why {
     Refused,
     /// This machine has no sandbox, so a command is asked (FR-gate-19).
     NoSandbox,
-    /// It touches AnyBot's own data folder: blocked in every mode (NFR-bot-3).
+    /// It touches a protected place: AnyBot's own data folder (NFR-bot-3), or
+    /// writes a shell startup file, `~/.ssh` or `.git/hooks`; blocked in every mode.
     OwnData,
 }
 
@@ -118,7 +119,7 @@ pub fn judge_call(
     let own: Vec<(Action, Judged)> = ex
         .actions
         .iter()
-        .filter(|a| a.category == "file" && at.is_own(&a.target))
+        .filter(|a| super::protect::protected(a, at))
         .map(|a| {
             (
                 a.clone(),

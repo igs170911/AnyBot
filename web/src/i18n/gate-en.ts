@@ -161,7 +161,7 @@ export const gateEn: Shape<typeof gateZh> = {
     askAll: "“Ask about everything” mode, so it asks you",
     noSandbox: "no sandbox on this machine, so every command asks you",
     ownData:
-      "This is AnyBot's own data folder (database, keys, certificates), blocked in every mode",
+      "This is a protected place: AnyBot's own data folder (database, keys, certificates, permission rules), or a write to a shell startup file, ~/.ssh, .git/hooks or .git/config. No mode and no rule opens it",
     unreadable: "This command cannot be analysed: {reason}",
     actions: "Taken apart",
     working: "Judging…",

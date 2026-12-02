@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::*;
 
-fn rule(id: i64, result: &str, category: &str, action: &str, target: &str) -> GateRule {
+pub(super) fn rule(id: i64, result: &str, category: &str, action: &str, target: &str) -> GateRule {
     GateRule {
         id,
         bot_id: 1,

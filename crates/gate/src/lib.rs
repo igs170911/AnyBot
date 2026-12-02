@@ -15,6 +15,7 @@ mod judge;
 mod matcher;
 mod path;
 mod permit;
+mod protect;
 mod sandbox;
 mod shell;
 mod try_it;
@@ -285,7 +286,7 @@ impl PermissionGate {
     /// The reason a blocked call gives the model.
     fn blocked_reason(j: &Judgement, rules: &[GateRule]) -> String {
         if j.why == Why::OwnData {
-            return "blocked: this is AnyBot's own data folder, closed to every Bot in every mode. It cannot be done; do not retry it".to_owned();
+            return "blocked: this is a protected place (AnyBot's own data folder, or a write to a shell startup file, ~/.ssh, .git/hooks or .git/config) that no rule and no mode opens. It cannot be done; do not retry it, and do not try another way to change it".to_owned();
         }
         let rule = j.rule.and_then(|id| rules.iter().find(|r| r.id == id));
         match rule {
@@ -432,3 +433,6 @@ mod bypass_tests;
 
 #[cfg(test)]
 mod compound_tests;
+
+#[cfg(test)]
+mod protected_tests;
