@@ -16,8 +16,8 @@ pub enum Command {
 }
 
 /// Usage text shown on a bad command line.
-pub const USAGE: &str = "用法：
-  anybot [--data <資料夾>]   啟動（預設 ~/.local/share/anybot）
+pub const USAGE: &str = "usage:
+  anybot [--data <dir>]   start (default ~/.local/share/anybot)
   anybot join
   anybot reset-password";
 
@@ -39,12 +39,12 @@ where
                 sub = Some(match v.to_str() {
                     Some("join") => Command::Join,
                     Some("reset-password") => Command::ResetPassword,
-                    _ => return Err(format!("不認得的參數：{}", v.to_string_lossy())),
+                    _ => return Err(format!("unknown argument: {}", v.to_string_lossy())),
                 });
             }
-            Long(name) => return Err(format!("不認得的參數：--{name}")),
-            Short(c) => return Err(format!("不認得的參數：-{c}")),
-            Value(v) => return Err(format!("多出來的參數：{}", v.to_string_lossy())),
+            Long(name) => return Err(format!("unknown argument: --{name}")),
+            Short(c) => return Err(format!("unknown argument: -{c}")),
+            Value(v) => return Err(format!("unexpected argument: {}", v.to_string_lossy())),
         }
     }
     Ok(sub.unwrap_or(Command::Run { data }))
