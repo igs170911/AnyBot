@@ -9,7 +9,7 @@ use serde_json::json;
 use tokio::sync::watch;
 
 use super::*;
-use crate::test_support::setup;
+use anybot_tools::test_support::setup;
 
 fn call(
     bot: i64,
@@ -33,13 +33,13 @@ fn call(
     (c, tx)
 }
 
-async fn gate_for(name: &str) -> (PermissionGate, crate::test_support::Setup) {
+async fn gate_for(name: &str) -> (PermissionGate, anybot_tools::test_support::Setup) {
     let s = setup(name, 1).await;
     let home = std::path::PathBuf::from("/h/u");
     (PermissionGate::new(s.db.clone(), home), s)
 }
 
-async fn kinds(s: &crate::test_support::Setup, kind: &str) -> Vec<serde_json::Value> {
+async fn kinds(s: &anybot_tools::test_support::Setup, kind: &str) -> Vec<serde_json::Value> {
     let events = s.db.read_since(0, 1000).await.unwrap();
     events
         .into_iter()

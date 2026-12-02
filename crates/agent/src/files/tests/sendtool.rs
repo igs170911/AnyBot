@@ -1,13 +1,10 @@
 //! send_file: copy once by hash, folders as zip, the size limit, the gate.
 
-use std::path::Path;
-
 use anybot_store::FileFilter;
 use serde_json::json;
 
 use super::rig::rig;
 use crate::files::{data_dir, words, zip};
-use crate::gate::extract::{Where, extract};
 
 fn blobs(r: &super::rig::Rig) -> usize {
     std::fs::read_dir(data_dir(&r.db).join("files")).map_or(0, Iterator::count)
@@ -90,21 +87,6 @@ async fn the_gate_sees_it_as_a_file_read() {
         .unwrap();
     assert_eq!(tool.category(), Some("files"));
     assert_eq!(tool.kind(), Some("send"));
-    let at = Where {
-        home: Path::new("/h"),
-        work: Path::new("/h/w"),
-    };
-    let e = extract(
-        "send_file",
-        Some("files"),
-        &json!({ "path": "~/.ssh/id_rsa" }),
-        &at,
-    );
-    let a = &e.actions[0];
-    assert_eq!(
-        (a.category, a.action, a.target.as_str()),
-        ("file", "read", "/h/.ssh/id_rsa")
-    );
 }
 
 #[tokio::test]

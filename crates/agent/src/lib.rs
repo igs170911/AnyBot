@@ -6,7 +6,6 @@ mod control;
 mod cooldown;
 mod error;
 mod files;
-mod gate;
 mod gateway;
 mod group;
 mod interject;
@@ -38,10 +37,6 @@ pub use error::{Error, Result};
 pub use files::{
     Files, Hide, NoSandbox, Sandbox, SandboxCall, data_dir, ensure_work_dir, is_private,
     resolve_path, save_to_inbox, work_dir,
-};
-pub use gate::{
-    Answer, Call, Choice, Claims, Judgement, Outcome, PERMIT_TTL_MS, PermissionGate, Permit,
-    PermitError, Permits, SandboxRules, TryInput, Why, sandbox_rules,
 };
 pub use gateway::Gateway;
 pub use interject::{SendMode, SendOutcome};

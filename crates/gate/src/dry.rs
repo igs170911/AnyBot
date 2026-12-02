@@ -9,7 +9,7 @@ use super::matcher::{Base, Outcome};
 
 impl PermissionGate {
     /// Whether the rules let `call` run at once (neither asked nor blocked).
-    pub(super) async fn allows_at_once(&self, call: &crate::tools::GateCall) -> bool {
+    pub(super) async fn allows_at_once(&self, call: &anybot_tools::GateCall) -> bool {
         let Ok(s) = self.setup(call.bot_id).await else {
             return false;
         };
@@ -41,8 +41,8 @@ mod tests {
     use tokio::sync::watch;
 
     use super::PermissionGate;
-    use crate::test_support::setup;
-    use crate::tools::{Gate, GateCall};
+    use anybot_tools::test_support::setup;
+    use anybot_tools::{Gate, GateCall};
 
     fn call(bot: i64, thread: i64, tool: &str, args: serde_json::Value) -> GateCall {
         GateCall {

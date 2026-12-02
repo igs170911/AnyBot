@@ -14,7 +14,7 @@ use tokio::sync::oneshot;
 use super::draft::drafts;
 use super::judge::{Judgement, Why};
 use super::{Inner, PermissionGate, now_ms};
-use crate::tools::{GateCall, Verdict};
+use anybot_tools::{GateCall, Verdict};
 
 /// A button of the card (FR-gate-13).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

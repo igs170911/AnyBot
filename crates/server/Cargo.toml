@@ -11,6 +11,7 @@ workspace = true
 anybot-core = { version = "0.1.0", path = "../core" }
 anybot-store = { version = "0.1.0", path = "../store" }
 anybot-agent = { version = "0.1.0", path = "../agent" }
+anybot-gate = { version = "0.1.0", path = "../gate" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-sandbox = { version = "0.1.0", path = "../sandbox" }
 argon2 = { version = "0.5.3", features = ["std", "rand"] }

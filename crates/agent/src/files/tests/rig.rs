@@ -69,7 +69,7 @@ impl Rig {
             step: 1,
             call_id: "c1".into(),
             stop: self.stop_rx.clone(),
-            permit: crate::Permit::unchecked(),
+            permit: anybot_tools::Permit::unchecked(),
         }
     }
 

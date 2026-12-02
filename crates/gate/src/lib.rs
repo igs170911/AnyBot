@@ -1,7 +1,7 @@
 //! The permission gate (#113, wiki 09): three modes per Bot, rules in the
 //! database, block > ask > allow, the approval card, permits.
 //!
-//! [`PermissionGate`] implements [`crate::Gate`]. Every tool run asks it
+//! [`PermissionGate`] implements [`anybot_tools::Gate`]. Every tool run asks it
 //! first (`check`); it answers with a permit, a refusal with its reason, or
 //! waits for the user at an approval card. A tool the rules block for good
 //! is hidden from the model (`hides`, FR-loop-2).
@@ -9,7 +9,7 @@
 mod ask;
 mod draft;
 mod dry;
-pub(crate) mod extract;
+mod extract;
 
 mod judge;
 mod matcher;
@@ -38,7 +38,7 @@ pub use permit::{Claims, PERMIT_TTL_MS, Permit, PermitError, Permits};
 pub use sandbox::sandbox_rules;
 pub use try_it::TryInput;
 
-use crate::tools::{BoxFuture, Gate, GateCall, Verdict};
+use anybot_tools::{BoxFuture, Gate, GateCall, Verdict};
 
 pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
@@ -77,10 +77,10 @@ impl std::fmt::Debug for PermissionGate {
 }
 
 /// What a call is judged with, read fresh for every call (FR-gate-2).
-pub(super) struct Setup {
-    pub(super) mode: Mode,
-    pub(super) rules: Vec<GateRule>,
-    pub(super) work: PathBuf,
+pub(crate) struct Setup {
+    pub(crate) mode: Mode,
+    pub(crate) rules: Vec<GateRule>,
+    pub(crate) work: PathBuf,
 }
 
 impl PermissionGate {
@@ -159,7 +159,7 @@ impl PermissionGate {
         self.inner.home.join("AnyBot").join(name)
     }
 
-    pub(super) async fn setup(&self, bot_id: i64) -> Result<Setup, anybot_store::Error> {
+    pub(crate) async fn setup(&self, bot_id: i64) -> Result<Setup, anybot_store::Error> {
         let rules = self.inner.db.gate_rules(bot_id).await?;
         Ok(Setup {
             mode: self.mode_of(bot_id).await,
@@ -209,7 +209,7 @@ impl PermissionGate {
         Some(rule.target.clone())
     }
 
-    pub(super) async fn emit(&self, call: &GateCall, kind: &str, body: Value) {
+    pub(crate) async fn emit(&self, call: &GateCall, kind: &str, body: Value) {
         let mut e = NewEvent::new(kind, "gate", body.to_string());
         e.bot_id = Some(call.bot_id);
         e.thread_id = Some(call.thread_id);
@@ -219,7 +219,7 @@ impl PermissionGate {
         let _ = self.inner.db.append(e).await;
     }
 
-    pub(super) fn permit(&self, call: &GateCall) -> Verdict {
+    pub(crate) fn permit(&self, call: &GateCall) -> Verdict {
         Verdict::Allow(self.inner.permits.issue(
             call.bot_id,
             &call.call_id,
@@ -233,7 +233,7 @@ impl PermissionGate {
         format!("{}|{}", call.tool, call.args)
     }
 
-    pub(super) fn remember_refusal(&self, call: &GateCall) {
+    pub(crate) fn remember_refusal(&self, call: &GateCall) {
         if let Ok(mut m) = self.inner.refused.lock() {
             if m.len() > 200 {
                 m.clear();

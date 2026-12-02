@@ -76,7 +76,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::gate::extract::{Where, extract};
+    use crate::extract::{Where, extract};
 
     fn from(tool: &str, cat: Option<&str>, args: Value) -> Vec<Draft> {
         let at = Where {

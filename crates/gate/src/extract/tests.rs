@@ -36,6 +36,13 @@ fn file_tools_name_a_real_path() {
     assert_eq!(kinds(&e), [("file", "write", "/h/u/AnyBot/B/b.txt", false)]);
     let e = extract("list_dir", Some("files"), &json!({}), &at());
     assert_eq!(kinds(&e), [("file", "read", "/h/u/AnyBot/B", false)]);
+    let e = extract(
+        "send_file",
+        Some("files"),
+        &json!({"path": "~/.ssh/id_rsa"}),
+        &at(),
+    );
+    assert_eq!(kinds(&e), [("file", "read", "/h/u/.ssh/id_rsa", false)]);
 }
 
 #[test]

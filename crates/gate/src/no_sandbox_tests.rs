@@ -6,8 +6,8 @@ use serde_json::json;
 use tokio::sync::watch;
 
 use super::*;
-use crate::test_support::setup;
 use anybot_tools::Closed;
+use anybot_tools::test_support::setup;
 
 fn input(category: &str, text: &str) -> TryInput {
     TryInput {
@@ -17,7 +17,7 @@ fn input(category: &str, text: &str) -> TryInput {
     }
 }
 
-async fn gate(name: &str, sandbox: bool) -> (PermissionGate, crate::test_support::Setup) {
+async fn gate(name: &str, sandbox: bool) -> (PermissionGate, anybot_tools::test_support::Setup) {
     let s = setup(name, 1).await;
     let g = PermissionGate::new(s.db.clone(), "/h/u".into()).with_sandbox_support(sandbox);
     (g, s)

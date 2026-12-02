@@ -5,7 +5,7 @@ use std::path::Path;
 use anybot_store::GateRule;
 
 use super::*;
-use crate::gate::extract::{Where, extract};
+use crate::extract::{Where, extract};
 
 fn rule(id: i64, result: &str, category: &str, action: &str, target: &str) -> GateRule {
     GateRule {
@@ -200,7 +200,7 @@ fn browser_screen_mcp_and_attachment_rules() {
     );
     assert_eq!(judge(&[mcp], &e.actions[0], "host", &base()).rule, Some(3));
     let pem = rule(4, "block", "attachment", "upload", "*.pem");
-    let a = crate::gate::extract::attachment("Key.PEM");
+    let a = crate::extract::attachment("Key.PEM");
     assert_eq!(judge(&[pem], &a, "host", &base()).outcome, Outcome::Block);
 }
 

@@ -60,10 +60,8 @@ dependencies = [
  "ignore",
  "nix 0.29.0",
  "portable-pty",
- "rand_core 0.6.4",
  "serde",
  "serde_json",
- "sha2 0.10.9",
  "similar",
  "thiserror 2.0.21",
  "tokio",
@@ -90,6 +88,19 @@ dependencies = [
  "chrono-tz",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "anybot-gate"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-store",
+ "anybot-tools",
+ "rand_core 0.6.4",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
 ]
 
 [[package]]
@@ -120,6 +131,7 @@ dependencies = [
  "aes-gcm",
  "anybot-agent",
  "anybot-core",
+ "anybot-gate",
  "anybot-provider",
  "anybot-sandbox",
  "anybot-store",
