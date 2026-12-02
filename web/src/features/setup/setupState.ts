@@ -27,9 +27,3 @@ export function hostOf(url: string): string {
 
 /** Only these templates are offered as cloud APIs. */
 export const CLOUD_NAMES = ["OpenAI", "Claude", "xAI", "Gemini", "OpenRouter"];
-
-export const STEP_TEXT = {
-  1: { title: "設定密碼", sub: "之後打開這個網頁，都要用它登入" },
-  2: { title: "接一個模型", sub: "Bot 要靠它思考" },
-  3: { title: "選一個範本", sub: "之後隨時可以改" },
-} as const;

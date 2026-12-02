@@ -1,13 +1,16 @@
 /** Wording and small helpers for the 連線 card. */
+import { getLang, t } from "../../../i18n";
 
 export type Platform = "mac" | "ios" | "android" | "windows";
 
-export const PLATFORMS: { value: Platform; label: string }[] = [
-  { value: "mac", label: "Mac" },
-  { value: "ios", label: "iPhone／iPad" },
-  { value: "android", label: "Android" },
-  { value: "windows", label: "Windows" },
-];
+export function platforms(): { value: Platform; label: string }[] {
+  return [
+    { value: "mac", label: "Mac" },
+    { value: "ios", label: t("system.trust.ios") },
+    { value: "android", label: "Android" },
+    { value: "windows", label: "Windows" },
+  ];
+}
 
 /** The tab to open first, from the browser's own description of itself. */
 export function guessPlatform(userAgent: string): Platform {
@@ -17,10 +20,22 @@ export function guessPlatform(userAgent: string): Platform {
   return "mac";
 }
 
-/** "到 2027年12月2日"; the date as the browser's own time zone sees it. */
+/** "到 2027年12月2日" / "until Dec 2, 2027"; the date in the browser's own time zone. */
 export function expiryText(ms: number): string {
   const d = new Date(ms);
-  return `到 ${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  const date =
+    getLang() === "en"
+      ? d.toLocaleDateString("en", {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+        })
+      : t("system.https.date", {
+          y: d.getFullYear(),
+          m: d.getMonth() + 1,
+          d: d.getDate(),
+        });
+  return t("system.https.expiry", { date });
 }
 
 /** `SHA-256 4F:9A:1C:…:E2:07:B5`: the first and last three bytes. */
@@ -36,14 +51,14 @@ export function downloadFor(platform: Platform) {
     ? {
         href: "/anybot-root.mobileconfig",
         kind: "mobileconfig" as const,
-        button: "下載描述檔",
+        button: t("system.trust.downloadProfile"),
         file: "AnyBot.mobileconfig",
       }
     : {
         href: "/anybot-root.cer",
         kind: "cer" as const,
-        button: "下載根憑證",
-        file: "AnyBot-根憑證.cer",
+        button: t("system.trust.downloadRoot"),
+        file: t("system.trust.rootFile"),
       };
 }
 
@@ -51,19 +66,13 @@ export function downloadFor(platform: Platform) {
 export function stepsAfterDownload(platform: Platform): string[] {
   switch (platform) {
     case "mac":
-      return [
-        "打開下載的檔案，加入「鑰匙圈存取」的「系統」",
-        "在鑰匙圈雙擊「AnyBot 根憑證」› 信任 › 選「永遠信任」",
-      ];
+      return [t("system.trust.mac1"), t("system.trust.mac2")];
     case "ios":
-      return [
-        "設定 › 已下載描述檔 › 安裝",
-        "設定 › 一般 › 關於本機 › 憑證信任設定 › 打開 AnyBot 根憑證的完整信任",
-      ];
+      return [t("system.trust.ios1"), t("system.trust.ios2")];
     case "android":
-      return ["設定 › 安全性 › 安裝憑證 › CA 憑證，選剛下載的檔案"];
+      return [t("system.trust.android1")];
     case "windows":
-      return ["打開檔案 › 安裝憑證，放進「受信任的根憑證授權單位」"];
+      return [t("system.trust.windows1")];
   }
 }
 

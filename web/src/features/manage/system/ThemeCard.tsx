@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { type Key, useT } from "../../../i18n";
 import { api } from "../../../lib/api";
 import {
   applyTheme,
@@ -9,13 +10,14 @@ import { Segmented } from "../../../ui/Segmented";
 import { saving } from "../../../ui/toastStore";
 
 const KEY = "appearance.theme";
-const OPTIONS: { value: ThemeChoice; label: string }[] = [
-  { value: "light", label: "淺色" },
-  { value: "dark", label: "深色" },
-  { value: "system", label: "跟系統" },
+const OPTIONS: { value: ThemeChoice; label: Key }[] = [
+  { value: "light", label: "system.theme.light" },
+  { value: "dark", label: "system.theme.dark" },
+  { value: "system", label: "system.theme.system" },
 ];
 
 export function ThemeCard() {
+  const t = useT();
   const [value, setValue] = useState<ThemeChoice | null>(null);
   const [error, setError] = useState("");
 
@@ -23,8 +25,8 @@ export function ThemeCard() {
     api
       .getSetting(KEY)
       .then((r) => setValue(isThemeChoice(r.value) ? r.value : "system"))
-      .catch(() => setError("讀不到設定"));
-  }, []);
+      .catch(() => setError(t("system.theme.loadFailed")));
+  }, [t]);
 
   async function choose(next: ThemeChoice) {
     const before = value;
@@ -39,14 +41,14 @@ export function ThemeCard() {
 
   return (
     <section className="card">
-      <h3>外觀</h3>
+      <h3>{t("system.theme.appearance")}</h3>
       <div className="row">
-        <span>主題</span>
+        <span>{t("system.theme.theme")}</span>
         {value && (
           <Segmented
-            label="主題"
+            label={t("system.theme.theme")}
             value={value}
-            options={OPTIONS}
+            options={OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
             onChange={choose}
           />
         )}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
+import { useT } from "../../i18n";
 import { ApiError, api, type BotTemplate } from "../../lib/api";
 import { SetupNav } from "./SetupFrame";
 
@@ -11,6 +12,7 @@ export function StepBot({
   back: () => void;
   finished: (botId: number) => void;
 }) {
+  const t = useT();
   const [templates, setTemplates] = useState<BotTemplate[]>([]);
   const [chosen, setChosen] = useState("blank");
   const [typed, setTyped] = useState<string | null>(null);
@@ -21,10 +23,10 @@ export function StepBot({
     api
       .botTemplates()
       .then(setTemplates)
-      .catch(() => setError("讀不到範本"));
-  }, []);
+      .catch(() => setError(t("setup.templatesFailed")));
+  }, [t]);
 
-  const label = templates.find((t) => t.id === chosen)?.label ?? "";
+  const label = templates.find((x) => x.id === chosen)?.label ?? "";
   const name = (typed ?? label).trim();
 
   async function start() {
@@ -35,7 +37,7 @@ export function StepBot({
       await giveModel(bot.id);
       finished(bot.id);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "建不起來");
+      setError(e instanceof ApiError ? e.message : t("setup.createFailed"));
       setBusy(false);
     }
   }
@@ -43,22 +45,22 @@ export function StepBot({
   return (
     <>
       <ul className="setup-tiles">
-        {templates.map((t) => (
-          <li key={t.id}>
+        {templates.map((x) => (
+          <li key={x.id}>
             <button
               type="button"
-              className={chosen === t.id ? "setup-tile on" : "setup-tile"}
-              aria-pressed={chosen === t.id}
-              onClick={() => setChosen(t.id)}
+              className={chosen === x.id ? "setup-tile on" : "setup-tile"}
+              aria-pressed={chosen === x.id}
+              onClick={() => setChosen(x.id)}
             >
-              <BotFace face={t.face} scale={3} />
-              <span>{t.label}</span>
+              <BotFace face={x.face} scale={3} />
+              <span>{x.label}</span>
             </button>
           </li>
         ))}
       </ul>
       <label className="field setup-name">
-        <span>名字</span>
+        <span>{t("setup.name")}</span>
         <input
           value={typed ?? label}
           maxLength={60}
@@ -68,7 +70,7 @@ export function StepBot({
       {error && <p className="msg bad">{error}</p>}
       <SetupNav
         onBack={back}
-        nextLabel="開始聊天"
+        nextLabel={t("setup.startChat")}
         nextDisabled={busy || name === ""}
         onNext={start}
       />

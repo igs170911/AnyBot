@@ -1,13 +1,15 @@
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { useT } from "../../../i18n";
 import { Segmented } from "../../../ui/Segmented";
 import {
   downloadFor,
   guessPlatform,
-  PLATFORMS,
   type Platform,
+  platforms,
   stepsAfterDownload,
 } from "./https";
+import { MARK, WithCode } from "./WithCode";
 
 /** How to make one device trust AnyBot's root certificate, with a QR code for phones. */
 export function TrustPanel({
@@ -17,6 +19,7 @@ export function TrustPanel({
   address: string;
   trusted: boolean;
 }) {
+  const t = useT();
   const [platform, setPlatform] = useState<Platform>(() =>
     guessPlatform(navigator.userAgent),
   );
@@ -25,13 +28,15 @@ export function TrustPanel({
   return (
     <div className="net-trust">
       <div className="net-trust-head">
-        <h4>讓裝置信任 AnyBot（每台一次）</h4>
-        {trusted && <span className="net-chip ok">這台已信任</span>}
+        <h4>{t("system.trust.title")}</h4>
+        {trusted && (
+          <span className="net-chip ok">{t("system.trust.trusted")}</span>
+        )}
       </div>
       <Segmented
-        label="裝置"
+        label={t("system.trust.device")}
         value={platform}
-        options={PLATFORMS}
+        options={platforms()}
         onChange={setPlatform}
       />
       <div className="net-trust-body">
@@ -42,29 +47,32 @@ export function TrustPanel({
                 <Download size={14} aria-hidden="true" />
                 {file.button}
               </a>
-              <span className="sub">（{file.file}）</span>
+              <span className="sub">
+                {t("system.trust.fileNote", { file: file.file })}
+              </span>
             </span>
           </li>
-          {steps.map((t) => (
-            <li key={t}>{t}</li>
+          {steps.map((step) => (
+            <li key={step}>{step}</li>
           ))}
           <li>
-            重新打開 <code>{address}</code>
+            <WithCode
+              text={t("system.trust.reopen", { address: MARK })}
+              code={address}
+            />
           </li>
         </ol>
         <figure className="net-qr">
           <img
             src={`/api/system/https/qr?kind=${file.kind}`}
-            alt="下載根憑證的 QR code"
+            alt={t("system.trust.qrAlt")}
             width={132}
             height={132}
           />
-          <figcaption className="sub">手機掃這個下載</figcaption>
+          <figcaption className="sub">{t("system.trust.scan")}</figcaption>
         </figure>
       </div>
-      <p className="sub net-note">
-        裝置第一次打開時，比對網址列憑證的指紋跟上面一樣，就確定沒連錯台。
-      </p>
+      <p className="sub net-note">{t("system.trust.note")}</p>
     </div>
   );
 }
