@@ -49,3 +49,13 @@ export function saveCollapsed(keys: Set<string>) {
     /* private window: the choice just is not remembered */
   }
 }
+
+/** The Bots in the order the rail shows them: pinned, the "Bot" block, then each section. */
+export function railOrder(bots: Bot[], groups: Group[]): Bot[] {
+  const s = sectionsOf(bots, groups);
+  return [
+    ...bots.filter((b) => b.pinned),
+    ...s.loose,
+    ...s.groups.flatMap((g) => g.bots),
+  ];
+}

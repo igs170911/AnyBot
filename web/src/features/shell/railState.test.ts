@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Bot, Group } from "../../lib/api";
-import { sectionsOf } from "./railState";
+import { railOrder, sectionsOf } from "./railState";
 
 const face = { shape: "squircle", accessory: null, color: "#888888" };
 const bot = (id: number, over: Partial<Bot> = {}): Bot => ({
@@ -36,5 +36,20 @@ describe("sectionsOf", () => {
     expect(s.groups[0]?.bots.map((b) => b.id)).toEqual([4, 3]);
     // an empty section is still there
     expect(s.groups[1]?.bots).toEqual([]);
+  });
+});
+
+describe("railOrder", () => {
+  it("rail_order_for_ctrl_digits", () => {
+    const order = railOrder(
+      [
+        bot(1, { group_id: 5, last_active_ms: 5 }),
+        bot(2, { pinned: true }),
+        bot(3),
+        bot(4, { group_id: 5, last_active_ms: 9 }),
+      ],
+      [group(5)],
+    );
+    expect(order.map((b) => b.id)).toEqual([2, 3, 4, 1]);
   });
 });

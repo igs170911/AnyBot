@@ -1,5 +1,5 @@
 import { ArrowUp, Square } from "lucide-react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Bot } from "../../lib/api";
 import { GroupPlus, MentionList } from "./GroupExtras";
 import { isTouchDevice, keyAction } from "./keys";
@@ -17,10 +17,17 @@ export function Composer(props: {
   group?: { chat: Bot; members: Bot[] };
   running: boolean;
   disabled: boolean;
+  /** The unsent text, kept by the caller so it can be saved as a draft. */
+  text: string;
+  setText: (v: string | ((prev: string) => string)) => void;
+  /** Called after a send, to empty the saved draft. */
+  clearDraft: () => void;
+  /** The user's last message: the up arrow in an empty box brings it back. */
+  lastText: string;
   onSend: (text: string, mode: "queue" | "now") => void;
   onStop: () => void;
 }) {
-  const [text, setText] = useState("");
+  const { text, setText } = props;
   const box = useRef<HTMLTextAreaElement>(null);
   const has = text.trim() !== "";
   const [at, setAt] = useState<MentionQuery | null>(null);
@@ -48,14 +55,17 @@ export function Composer(props: {
   const submit = (mode: "queue" | "now") => {
     if (!has || props.disabled) return;
     props.onSend(text.trim(), mode);
-    setText("");
-    if (box.current) box.current.style.height = "";
+    props.clearDraft();
   };
 
-  const grow = (el: HTMLTextAreaElement) => {
+  // The box follows its text; CSS stops it at 40% of the window height.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    void text;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  };
+    el.style.height = `${el.scrollHeight}px`;
+  }, [text]);
 
   return (
     <div className="composer">
@@ -73,7 +83,6 @@ export function Composer(props: {
         aria-label="訊息"
         onChange={(e) => {
           setText(e.target.value);
-          grow(e.target);
           look(e.target);
         }}
         onKeyUp={(e) => {
@@ -99,6 +108,16 @@ export function Composer(props: {
               setAt(null);
               return;
             }
+          }
+          if (
+            e.key === "ArrowUp" &&
+            text === "" &&
+            props.lastText !== "" &&
+            !e.nativeEvent.isComposing
+          ) {
+            e.preventDefault();
+            setText(props.lastText);
+            return;
           }
           const act = keyAction(
             {

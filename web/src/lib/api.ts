@@ -402,6 +402,14 @@ export const api = {
     request<{ ok: boolean }>("DELETE", `/threads/${id}`),
   forkThread: (id: number, seq: number) =>
     request<ChatThread>("POST", `/threads/${id}/fork`, { seq }),
+  draft: (id: number) =>
+    request<{ text: string }>("GET", `/threads/${id}/draft`).then(
+      (r) => r.text,
+    ),
+  saveDraft: (id: number, text: string) =>
+    request<{ ok: boolean }>("PUT", `/threads/${id}/draft`, { text }),
+  viewed: (id: number) =>
+    request<{ ok: boolean }>("POST", `/threads/${id}/viewed`, {}),
   markRead: (id: number, seq: number) =>
     request<{ ok: boolean }>("POST", `/threads/${id}/read`, { seq }),
   search: (q: string) =>

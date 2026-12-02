@@ -59,6 +59,8 @@ export function useChat(botId: number, threadId?: number) {
       ready = true;
       setThread(t);
       setState(s);
+      // This device opens this thread again next time (FR-thr-2).
+      api.viewed(t.id).catch(() => {});
     })().catch((e) => {
       if (!alive) return;
       // A thread that is gone (deleted): show the Bot's latest one instead.

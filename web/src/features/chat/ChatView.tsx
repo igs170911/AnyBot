@@ -3,9 +3,10 @@ import { BotFace } from "../../avatar/BotFace";
 import { api, type Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 import { Composer } from "./Composer";
-import { itemFor, moodOf, nowAnswering } from "./chatState";
+import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { Messages } from "./Messages";
 import { useChat } from "./useChat";
+import { useDraft } from "./useDraft";
 import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
 import "./chat.css";
@@ -34,6 +35,7 @@ export function ChatView({
   seq?: number;
 }) {
   const chat = useChat(bot.id, threadId);
+  const draft = useDraft(chat.threadId);
   const { members } = useMembers(bot);
   const isGroup = bot.kind === "group";
   const { state } = chat;
@@ -178,6 +180,10 @@ export function ChatView({
             group={isGroup ? { chat: bot, members } : undefined}
             running={state.running || state.queued}
             disabled={!chat.ready}
+            text={draft.text}
+            setText={draft.set}
+            clearDraft={draft.clear}
+            lastText={lastUserText(state.items, state.inherited)}
             onSend={(t, m) => chat.send(t, m)}
             onStop={() => chat.stop()}
           />

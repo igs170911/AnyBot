@@ -5,6 +5,7 @@ import {
   applyEvent,
   emptyChat,
   itemFor,
+  lastUserText,
   metaLine,
   moodOf,
   nowAnswering,
@@ -201,5 +202,20 @@ describe("group chat", () => {
     const bot = s.items.at(-1);
     expect(bot?.kind === "bot" && bot.notes).toEqual(["換不了模型"]);
     expect(bot?.kind === "bot" && metaLine(bot)).not.toContain("token");
+  });
+});
+
+describe("lastUserText", () => {
+  const user = (seq: number, text: string): ChatItem => ({
+    kind: "user",
+    seq,
+    at_ms: 0,
+    text,
+  });
+  it("arrow_up_takes_last_user_message", () => {
+    const items = [user(1, "甲"), user(2, "乙")];
+    expect(lastUserText(items, [])).toBe("乙");
+    expect(lastUserText([], [user(1, "舊")])).toBe("舊");
+    expect(lastUserText([], [])).toBe("");
   });
 });

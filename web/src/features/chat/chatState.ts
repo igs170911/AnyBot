@@ -311,3 +311,13 @@ export function speakerTags(items: ChatItem[]): boolean[] {
     return !(before?.kind === "bot" && before.speaker === i.speaker);
   });
 }
+
+/** The text of the user's last message, for the up arrow in an empty box. */
+export function lastUserText(items: ChatItem[], inherited: ChatItem[]): string {
+  for (const list of [items, inherited])
+    for (let i = list.length - 1; i >= 0; i--) {
+      const it = list[i];
+      if (it?.kind === "user") return it.text;
+    }
+  return "";
+}
