@@ -6,6 +6,7 @@ import { Composer } from "./Composer";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
+import { StatusText } from "./StatusText";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useMembers } from "./useMembers";
@@ -13,14 +14,6 @@ import { useMood } from "./useMood";
 import { useProviderNames } from "./useProviderNames";
 import "./chat.css";
 import "./messages.css";
-
-const MOOD_LABEL = {
-  idle: "待命",
-  think: "思考中",
-  type: "回答中",
-  done: "完成",
-  fail: "出錯了",
-} as const;
 
 /** How close to the bottom counts as "following" the newest text. */
 const FOLLOW_PX = 160;
@@ -228,18 +221,22 @@ export function ChatView({
           <div className="mood" aria-live="polite">
             <BotFace
               face={(isGroup ? shown : undefined)?.face ?? bot.face}
-              scale={3}
+              scale={2}
+              crop
               state={mood === "idle" ? undefined : mood}
             />
-            <b>
-              {speaker
-                ? `${speaker.name} 正在回答${
-                    answering?.nth != null && answering.total != null
-                      ? `（${answering.nth}/${answering.total}）`
-                      : ""
-                  }`
-                : MOOD_LABEL[mood]}
-            </b>
+            <StatusText
+              mood={mood}
+              override={
+                speaker
+                  ? `${speaker.name} 正在回答${
+                      answering?.nth != null && answering.total != null
+                        ? `（${answering.nth}/${answering.total}）`
+                        : ""
+                    }`
+                  : undefined
+              }
+            />
           </div>
           {state.queued ? (
             <p className="sub waiting-note">排隊中，前面的對話結束就輪到這個</p>

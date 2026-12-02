@@ -272,3 +272,41 @@
   font-weight: 600;
   color: var(--acc);
 }
+
+.mood {
+  min-height: 40px;
+  gap: 10px;
+}
+
+.mood b {
+  font-size: 13.5px;
+}
+
+.shimmer {
+  font-size: 13.5px;
+  background: linear-gradient(
+    90deg,
+    var(--sub) 30%,
+    var(--ink) 50%,
+    var(--sub) 70%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+    background: none;
+    color: var(--ink);
+  }
+}
