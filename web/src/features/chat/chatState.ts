@@ -1,4 +1,5 @@
 import type {
+  AttachmentInfo,
   ChatItem,
   MessagesPage,
   QueuedMessage,
@@ -13,6 +14,8 @@ export type PendingMessage = {
   failed: boolean;
   /** The server has stored it; the event has not come back yet. */
   sent?: boolean;
+  /** Files sent with it. */
+  files?: AttachmentInfo[];
 };
 
 /** The small line under a message that is not in the chat yet. */
@@ -122,6 +125,12 @@ export function prepend(state: ChatState, p: MessagesPage): ChatState {
 
 type Body = Record<string, unknown>;
 
+/** The files an event body lists, if any. */
+const filesOf = (b: Body): AttachmentInfo[] | undefined =>
+  Array.isArray(b.attachments)
+    ? (b.attachments as AttachmentInfo[])
+    : undefined;
+
 const str = (v: unknown) => (typeof v === "string" ? v : "");
 const num = (v: unknown) => (typeof v === "number" ? v : null);
 
@@ -179,7 +188,13 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
         ...next,
         items: [
           ...state.items,
-          { kind: "user", seq: ev.seq, at_ms: ev.at_ms, text: str(b.text) },
+          {
+            kind: "user",
+            seq: ev.seq,
+            at_ms: ev.at_ms,
+            text: str(b.text),
+            attachments: filesOf(b),
+          },
         ],
       };
     case "interject.queued":
@@ -192,6 +207,7 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
             at_ms: ev.at_ms,
             text: str(b.text),
             now: b.now === true,
+            attachments: filesOf(b),
           },
         ],
       };

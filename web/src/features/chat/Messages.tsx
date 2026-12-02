@@ -1,10 +1,16 @@
 import { GitBranch, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
-import type { Bot, ChatItem, QueuedMessage } from "../../lib/api";
+import type {
+  AttachmentInfo,
+  Bot,
+  ChatItem,
+  QueuedMessage,
+} from "../../lib/api";
 import { CopyButton } from "../../ui/markdown/CopyButton";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { Markdown } from "../../ui/markdown/Markdown";
+import { FileCard } from "./Attachments";
 import {
   metaLine,
   type PendingMessage,
@@ -42,6 +48,18 @@ function Reply({ item, who }: { item: BotItem; who?: Bot }) {
           ) : null}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** The files that went with a message, under its words. */
+function Files({ files }: { files?: AttachmentInfo[] }) {
+  if (!files || files.length === 0) return null;
+  return (
+    <div className="att-list">
+      {files.map((f) => (
+        <FileCard key={f.id} file={f} />
+      ))}
     </div>
   );
 }
@@ -112,7 +130,8 @@ export function Messages(props: {
           <div key={`u${i.seq}`} className="msg-row user" data-seq={i.seq}>
             {onFork ? <MessageMenu onFork={() => onFork(i.seq)} /> : null}
             <div className="bubble">
-              <Linkify text={i.text} />
+              {i.text ? <Linkify text={i.text} /> : null}
+              <Files files={i.attachments} />
             </div>
           </div>
         ) : (
@@ -131,7 +150,10 @@ export function Messages(props: {
       )}
       {queue.map((q) => (
         <div key={`q${q.seq}`} className="msg-pending" data-queued={q.seq}>
-          <div className="bubble pending">{q.text}</div>
+          <div className="bubble pending">
+            {q.text}
+            <Files files={q.attachments} />
+          </div>
           <p className="bubble-state">{queuedStatus(q)}</p>
         </div>
       ))}
@@ -139,6 +161,7 @@ export function Messages(props: {
         <div key={`p${p.clientId}`} className="msg-pending">
           <div className={p.failed ? "bubble failed" : "bubble pending"}>
             {p.text}
+            <Files files={p.files} />
             {p.failed ? (
               <button
                 type="button"

@@ -108,6 +108,8 @@ export async function fakeService(
     rich?: string;
     say?: string;
     delay?: number;
+    /** Answer 400 to any request that carries a picture. */
+    noImages?: boolean;
   } = {},
 ) {
   const asked: string[] = [];
@@ -145,6 +147,19 @@ export async function fakeService(
       const text = JSON.stringify(last?.content ?? "");
       asked.push(text);
       models.push(body.model ?? "");
+      if (
+        opts.noImages &&
+        JSON.stringify(body.messages).includes("image_url")
+      ) {
+        res.statusCode = 400;
+        res.setHeader("Content-Type", "application/json");
+        res.end(
+          JSON.stringify({
+            error: { message: "image input is not supported" },
+          }),
+        );
+        return;
+      }
       res.setHeader("Content-Type", "text/event-stream");
       const say = opts.say;
       if (say !== undefined && !text.includes("慢")) {

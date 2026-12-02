@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, api, type ServerEvent } from "../../lib/api";
+import {
+  ApiError,
+  type AttachmentInfo,
+  api,
+  type ServerEvent,
+} from "../../lib/api";
 import { eventsStarted, freshId, onServerEvent } from "../../lib/eventStream";
 import { replace } from "../../lib/router";
 import {
@@ -88,15 +93,25 @@ export function useChat(botId: number, threadId?: number) {
     setState((s) => setPendingFailed(s, m.clientId, false));
     try {
       // Stays shown until its event arrives, so there is no gap or flicker.
-      await api.sendMessage(id, m.clientId, m.text, m.mode);
+      await api.sendMessage(
+        id,
+        m.clientId,
+        m.text,
+        m.mode,
+        (m.files ?? []).map((f) => f.id),
+      );
       setState((s) => markSent(s, m.clientId));
     } catch {
       setState((s) => setPendingFailed(s, m.clientId, true));
     }
   };
-  const send = (text: string, mode: "queue" | "now") => {
+  const send = (
+    text: string,
+    mode: "queue" | "now",
+    files: AttachmentInfo[] = [],
+  ) => {
     if (!thread) return Promise.resolve();
-    const m = { clientId: freshId(), text, mode, failed: false };
+    const m = { clientId: freshId(), text, mode, failed: false, files };
     setState((s) => addPending(s, m));
     return post(thread.id, m);
   };

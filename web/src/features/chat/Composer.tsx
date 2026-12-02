@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Bot } from "../../lib/api";
+import type { AttachmentInfo, Bot } from "../../lib/api";
+import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
+import { pastedName, useAttachments } from "./attachments";
 import { GroupPlus, MentionList } from "./GroupExtras";
 import { isTouchDevice, keyAction } from "./keys";
 import {
@@ -24,12 +26,18 @@ export function Composer(props: {
   clearDraft: () => void;
   /** The user's last message: the up arrow in an empty box brings it back. */
   lastText: string;
-  onSend: (text: string, mode: "queue" | "now") => void;
+  onSend: (
+    text: string,
+    mode: "queue" | "now",
+    files: AttachmentInfo[],
+  ) => void;
   onStop: () => void;
 }) {
   const { text, setText } = props;
   const box = useRef<HTMLTextAreaElement>(null);
-  const has = text.trim() !== "";
+  const att = useAttachments();
+  const has = text.trim() !== "" || att.files.length > 0;
+  const over = useDropFiles(att.add);
   const [at, setAt] = useState<MentionQuery | null>(null);
   const [active, setActive] = useState(0);
   const matches =
@@ -53,9 +61,10 @@ export function Composer(props: {
   };
 
   const submit = (mode: "queue" | "now") => {
-    if (!has || props.disabled) return;
-    props.onSend(text.trim(), mode);
+    if (!has || props.disabled || att.busy) return;
+    props.onSend(text.trim(), mode, att.files);
     props.clearDraft();
+    att.clear();
   };
 
   // The box follows its text; CSS stops it at 40% of the window height.
@@ -67,80 +76,102 @@ export function Composer(props: {
     el.style.height = `${el.scrollHeight}px`;
   }, [text]);
 
+  const paste = (e: React.ClipboardEvent) => {
+    const pics = Array.from(e.clipboardData.files).filter((f) =>
+      f.type.startsWith("image/"),
+    );
+    if (pics.length === 0) return;
+    e.preventDefault();
+    att.add(
+      pics.map((f, i) => new File([f], pastedName(f, i), { type: f.type })),
+    );
+  };
+
   return (
-    <div className="composer">
-      {props.group ? (
-        <GroupPlus chat={props.group.chat} members={props.group.members} />
-      ) : null}
-      {picking ? (
-        <MentionList matches={matches} active={active} pick={pick} />
-      ) : null}
-      <textarea
-        ref={box}
-        rows={1}
-        value={text}
-        placeholder={`傳訊息給 ${props.botName}`}
-        aria-label="訊息"
-        onChange={(e) => {
-          setText(e.target.value);
-          look(e.target);
-        }}
-        onKeyUp={(e) => {
-          if (e.key.startsWith("Arrow") && !picking) look(e.currentTarget);
-        }}
-        onClick={(e) => look(e.currentTarget)}
-        onKeyDown={(e) => {
-          if (picking && !e.nativeEvent.isComposing) {
-            const n = matches.length;
-            const chosen = matches[active];
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    <>
+      {over ? <DropCover /> : null}
+      <Chips
+        files={att.files}
+        busy={att.busy}
+        error={att.error}
+        onRemove={att.remove}
+      />
+      <div className="composer">
+        {props.group ? (
+          <GroupPlus chat={props.group.chat} members={props.group.members} />
+        ) : null}
+        {picking ? (
+          <MentionList matches={matches} active={active} pick={pick} />
+        ) : null}
+        <PaperclipButton onPick={att.add} />
+        <textarea
+          ref={box}
+          onPaste={paste}
+          rows={1}
+          value={text}
+          placeholder={`傳訊息給 ${props.botName}`}
+          aria-label="訊息"
+          onChange={(e) => {
+            setText(e.target.value);
+            look(e.target);
+          }}
+          onKeyUp={(e) => {
+            if (e.key.startsWith("Arrow") && !picking) look(e.currentTarget);
+          }}
+          onClick={(e) => look(e.currentTarget)}
+          onKeyDown={(e) => {
+            if (picking && !e.nativeEvent.isComposing) {
+              const n = matches.length;
+              const chosen = matches[active];
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive((active + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+                return;
+              }
+              if ((e.key === "Enter" || e.key === "Tab") && chosen) {
+                e.preventDefault();
+                pick(chosen);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setAt(null);
+                return;
+              }
+            }
+            if (
+              e.key === "ArrowUp" &&
+              text === "" &&
+              props.lastText !== "" &&
+              !e.nativeEvent.isComposing
+            ) {
               e.preventDefault();
-              setActive((active + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
+              setText(props.lastText);
               return;
             }
-            if ((e.key === "Enter" || e.key === "Tab") && chosen) {
-              e.preventDefault();
-              pick(chosen);
-              return;
-            }
-            if (e.key === "Escape") {
-              e.preventDefault();
-              setAt(null);
-              return;
-            }
-          }
-          if (
-            e.key === "ArrowUp" &&
-            text === "" &&
-            props.lastText !== "" &&
-            !e.nativeEvent.isComposing
-          ) {
+            const act = keyAction(
+              {
+                key: e.key,
+                shiftKey: e.shiftKey,
+                metaKey: e.metaKey,
+                ctrlKey: e.ctrlKey,
+                isComposing: e.nativeEvent.isComposing,
+              },
+              isTouchDevice(),
+            );
+            if (act === "none") return;
             e.preventDefault();
-            setText(props.lastText);
-            return;
-          }
-          const act = keyAction(
-            {
-              key: e.key,
-              shiftKey: e.shiftKey,
-              metaKey: e.metaKey,
-              ctrlKey: e.ctrlKey,
-              isComposing: e.nativeEvent.isComposing,
-            },
-            isTouchDevice(),
-          );
-          if (act === "none") return;
-          e.preventDefault();
-          submit(act === "send" ? "queue" : "now");
-        }}
-      />
-      <SendButtons
-        running={props.running}
-        has={has}
-        disabled={props.disabled}
-        onSend={submit}
-        onStop={props.onStop}
-      />
-    </div>
+            submit(act === "send" ? "queue" : "now");
+          }}
+        />
+        <SendButtons
+          running={props.running}
+          has={has}
+          disabled={props.disabled}
+          onSend={submit}
+          onStop={props.onStop}
+        />
+      </div>
+    </>
   );
 }

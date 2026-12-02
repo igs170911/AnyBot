@@ -53,10 +53,24 @@ export type ServerEvent = {
   bot_id: number | null;
 };
 
+/** A file that went with a message (or waits to). */
+export type AttachmentInfo = {
+  id: string;
+  name: string;
+  bytes: number;
+  image: boolean;
+  mime: string;
+};
 export type TurnStatus = "running" | "done" | "stopped" | "failed";
 /** One entry of a conversation, as the server projects it from events. */
 export type ChatItem =
-  | { kind: "user"; seq: number; at_ms: number; text: string }
+  | {
+      kind: "user";
+      seq: number;
+      at_ms: number;
+      text: string;
+      attachments?: AttachmentInfo[];
+    }
   | {
       kind: "bot";
       turn_id: number;
@@ -86,6 +100,7 @@ export type QueuedMessage = {
   text: string;
   /** Sent with "interject now": it stops the turn and runs next. */
   now: boolean;
+  attachments?: AttachmentInfo[];
 };
 export type MessagesPage = {
   items: ChatItem[];
@@ -384,12 +399,39 @@ export const api = {
     clientId: string,
     text: string,
     mode: "queue" | "now",
+    attachments: string[] = [],
   ) =>
     request<{ seq: number; queued: boolean; duplicate: boolean }>(
       "POST",
       `/threads/${threadId}/messages`,
-      { client_id: clientId, text, mode },
+      { client_id: clientId, text, mode, attachments },
     ),
+  /** Keep a file on the server; it is sent with the next message by its id. */
+  uploadAttachment: async (file: File): Promise<AttachmentInfo> => {
+    let res: Response;
+    try {
+      res = await fetch(
+        `/api/attachments?name=${encodeURIComponent(file.name)}`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file,
+        },
+      );
+    } catch {
+      throw new ApiError(0, "連不上伺服器");
+    }
+    const data: unknown = await res.json().catch(() => null);
+    if (!res.ok) {
+      const msg =
+        typeof data === "object" && data !== null && "error" in data
+          ? String((data as { error: unknown }).error)
+          : `錯誤 ${res.status}`;
+      throw new ApiError(res.status, msg);
+    }
+    return data as AttachmentInfo;
+  },
   threads: (
     botId: number,
     archived: boolean,

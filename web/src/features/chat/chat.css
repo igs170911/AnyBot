@@ -400,3 +400,103 @@
 .send-pop button:hover {
   background: var(--raise);
 }
+
+.round.ghost {
+  background: none;
+  color: var(--sub);
+}
+
+.round.ghost:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.composer-attach {
+  flex: none;
+  margin-left: -10px;
+}
+
+.chips {
+  margin: 0 0 6px;
+}
+
+.chips .error {
+  margin: 0 0 4px 4px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.file-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 13px;
+}
+
+.file-card a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.file-thumb {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.file-icon {
+  flex: none;
+  color: var(--sub);
+}
+
+.file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-size {
+  flex: none;
+  color: var(--sub);
+}
+
+.file-x {
+  flex: none;
+  display: inline-flex;
+  color: var(--sub);
+}
+
+.att-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.drop-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  border: 2px dashed var(--line);
+  font-size: 18px;
+  color: var(--ink);
+  pointer-events: none;
+}

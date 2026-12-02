@@ -198,7 +198,7 @@ export function ChatView({
             setText={draft.set}
             clearDraft={draft.clear}
             lastText={lastUserText(state.items, state.inherited)}
-            onSend={(t, m) => chat.send(t, m)}
+            onSend={(t, m, f) => chat.send(t, m, f)}
             onStop={() =>
               chat.stop().then((back) => {
                 // What the turn never read goes back into the box, before what is there.
