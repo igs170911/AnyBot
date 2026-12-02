@@ -99,13 +99,27 @@ pub const EMPTY_DIR: &str = "（空資料夾）";
 pub const NO_MATCH: &str = "（沒有找到）";
 pub const NO_OUTPUT: &str = "（完成，沒有輸出）";
 pub const STOPPED: &str = "已停止";
-pub const NOT_FOUND_TEXT: &str = "找不到要換的文字";
 
 pub fn too_big(mb: u64, max: u64) -> String {
     format!("太大了（{mb} MB），最多讀 {max} MB")
 }
 pub fn missing(path: &str) -> String {
     format!("找不到 {path}")
+}
+pub fn not_found(path: &str, alike: &[String], work: &str) -> String {
+    let mut out = format!("找不到 {path}。");
+    match alike {
+        [] => {}
+        [one] => out.push_str(&format!("你是不是要找 {one}？")),
+        [first, rest @ ..] => out.push_str(&format!(
+            "你是不是要找 {first}？其他相近的：{}。",
+            rest.join("、")
+        )),
+    }
+    out.push_str(&format!(
+        "相對路徑從工作資料夾 {work} 算起；不確定時先列出資料夾看看。"
+    ));
+    out
 }
 pub fn is_dir(path: &str) -> String {
     format!("{path} 是資料夾，要看內容請用 list_dir")
@@ -119,8 +133,20 @@ pub fn need(arg: &str) -> String {
 pub fn more_lines(n: usize, next: usize) -> String {
     format!("（還有 {n} 行，用 offset: {next} 繼續讀）")
 }
-pub fn many_found(n: usize) -> String {
-    format!("要換的文字出現了 {n} 次，請多給一點前後文，讓它剛好出現 1 次")
+pub fn text_not_found(nearest: Option<(usize, &str)>) -> String {
+    let mut out = "找不到要換的文字（old_text 要跟檔案內容一字不差，不要帶行號）。檔案可能被改過，先用 read_file 再看一次。".to_owned();
+    if let Some((n, line)) = nearest {
+        out.push_str(&format!("最接近的是第 {n} 行：{line}"));
+    }
+    out
+}
+pub fn many_found(n: usize, lines: &[usize]) -> String {
+    let shown: Vec<String> = lines.iter().take(5).map(usize::to_string).collect();
+    let more = if lines.len() > 5 { "…" } else { "" };
+    format!(
+        "要換的文字出現了 {n} 次（第 {}{more} 行）。多帶幾行前後文，讓它剛好出現 1 次。",
+        shown.join("、")
+    )
 }
 pub fn io_error(what: &str, why: &str) -> String {
     format!("{what}失敗：{why}")

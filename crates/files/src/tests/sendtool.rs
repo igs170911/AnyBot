@@ -59,7 +59,11 @@ async fn too_big_missing_private_and_other_machines_are_refused() {
     assert!(o.is_error);
     assert_eq!(o.text, words::file_too_big(2, 1));
     let o = r.call("send_file", json!({ "path": "nope.txt" })).await;
-    assert_eq!(o.text, words::missing("nope.txt"));
+    assert!(
+        o.text.starts_with(&words::missing("nope.txt")),
+        "{}",
+        o.text
+    );
     let own = data_dir(&r.db).join("anybot.db");
     let o = r.call("send_file", json!({ "path": own })).await;
     assert_eq!(o.text, words::SAFE_HOME);

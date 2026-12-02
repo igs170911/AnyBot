@@ -7,8 +7,11 @@ use std::time::{Duration, SystemTime};
 use serde_json::{Value, json};
 use similar::{ChangeTag, TextDiff};
 
-use super::{Files, arg_str, object, paths, words};
+use super::{Files, arg_str, object, paths, suggest, words};
+
+mod locate;
 use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
+use locate::{Located, line_of, locate};
 
 /// Files this big or bigger are not kept before an edit.
 const MAX_BACKUP: usize = 2 * 1024 * 1024;
@@ -51,12 +54,11 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
     let before = read_old(&path, &name).await?;
     let (after, creating) = match &before {
         _ if old_text.is_empty() => (new_text.to_owned(), before.is_none()),
-        None => return Err(words::missing(&name)),
-        Some(text) => match text.matches(old_text).count() {
-            0 => return Err(words::NOT_FOUND_TEXT.to_owned()),
-            1 => (text.replacen(old_text, new_text, 1), false),
-            n => return Err(words::many_found(n)),
-        },
+        None => {
+            let shows = |p: &Path| !files.hidden(&ctx.db, ctx.bot_id, p);
+            return Err(suggest::not_found(&work, &path, &name, shows));
+        }
+        Some(text) => (replace(text, old_text, new_text)?, false),
     };
     let old = before.unwrap_or_default();
     keep_old(&ctx.db, ctx.turn_id, &path, &old);
@@ -88,6 +90,26 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
         "cut": diff.chars().count() > MAX_DIFF,
     });
     Ok(ToolOutput::ok(text).with_detail(detail))
+}
+
+/// `text` with `old` replaced by `new`, where it is exactly once.
+fn replace(text: &str, old: &str, new: &str) -> Result<String, String> {
+    match locate(text, old, new) {
+        Located::Missing(near) => Err(words::text_not_found(
+            near.as_ref().map(|(n, l)| (*n, l.as_str())),
+        )),
+        Located::Found { places, .. } if places.len() > 1 => {
+            let lines: Vec<usize> = places.iter().map(|p| line_of(text, p.start)).collect();
+            Err(words::many_found(places.len(), &lines))
+        }
+        Located::Found { places, new } => {
+            let mut out = text.to_owned();
+            for p in places.iter().rev() {
+                out.replace_range(p.clone(), &new);
+            }
+            Ok(out)
+        }
+    }
 }
 
 /// The file's text, `None` if it does not exist.

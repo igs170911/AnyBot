@@ -25,6 +25,7 @@ mod read_result;
 mod search;
 mod send;
 mod shell;
+mod suggest;
 mod terminal;
 mod vault;
 mod watch;

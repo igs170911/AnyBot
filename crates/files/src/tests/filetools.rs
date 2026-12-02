@@ -35,7 +35,11 @@ async fn read_file_numbers_lines_and_pages() {
 async fn read_file_refuses_what_it_cannot_read() {
     let r = rig("read-bad").await;
     let o = r.call("read_file", json!({ "path": "nope" })).await;
-    assert!(o.is_error && o.text == words::missing("nope"));
+    assert!(
+        o.is_error && o.text.starts_with(&words::missing("nope")),
+        "{}",
+        o.text
+    );
     std::fs::create_dir_all(r.path("d")).unwrap();
     assert!(r.call("read_file", json!({ "path": "d" })).await.is_error);
     std::fs::write(r.path("bin"), b"abc\0def").unwrap();
@@ -83,14 +87,18 @@ async fn edit_file_replaces_exactly_one_piece() {
             json!({ "path": "f.txt", "old_text": "beta", "new_text": "x" }),
         )
         .await;
-    assert!(o.is_error && o.text == words::many_found(2));
+    assert!(
+        o.is_error && o.text.contains("2 次") && o.text.contains("第 "),
+        "{}",
+        o.text
+    );
     let o = r
         .call(
             "edit_file",
             json!({ "path": "f.txt", "old_text": "zzz", "new_text": "x" }),
         )
         .await;
-    assert!(o.is_error && o.text == words::NOT_FOUND_TEXT);
+    assert!(o.is_error && o.text.contains("read_file"), "{}", o.text);
     assert!(
         std::fs::read_to_string(r.path("f.txt"))
             .unwrap()

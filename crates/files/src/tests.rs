@@ -3,6 +3,7 @@
 mod describe;
 mod filetools;
 mod lenient;
+mod nextstep;
 mod rig;
 mod secrets;
 mod sendtool;

@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Files, arg_str, object, output, paths, words};
+use super::{Files, arg_str, object, output, paths, suggest, words};
 use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 /// Most entries listed.
@@ -31,9 +31,11 @@ async fn list(files: &Files, args: &Value, ctx: &ToolContext) -> Result<String, 
     if paths::is_private(&ctx.db, &path) {
         return Err(words::SAFE_HOME.to_owned());
     }
-    let meta = tokio::fs::metadata(&path)
-        .await
-        .map_err(|_| words::missing(&name))?;
+    let meta = tokio::fs::metadata(&path).await.map_err(|_| {
+        suggest::not_found(&work, &path, &name, |p| {
+            !files.hidden(&ctx.db, ctx.bot_id, p)
+        })
+    })?;
     if !meta.is_dir() {
         return Err(words::not_dir(&name));
     }

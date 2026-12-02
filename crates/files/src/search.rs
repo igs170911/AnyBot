@@ -12,7 +12,7 @@ use ignore::overrides::OverrideBuilder;
 use ignore::{WalkBuilder, WalkState};
 use serde_json::{Value, json};
 
-use super::{Files, arg_str, object, output, paths, words};
+use super::{Files, arg_str, object, output, paths, suggest, words};
 use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 
 /// Most lines given back.
@@ -77,7 +77,12 @@ async fn search(files: &Files, args: &Value, ctx: &ToolContext) -> Result<String
         return Err(words::SAFE_HOME.to_owned());
     }
     if !root.exists() {
-        return Err(words::missing(&paths::shown(&work, &root)));
+        return Err(suggest::not_found(
+            &work,
+            &root,
+            &paths::shown(&work, &root),
+            |p| !files.hidden(&ctx.db, ctx.bot_id, p),
+        ));
     }
     let q = Query {
         pattern: pattern.to_owned(),
