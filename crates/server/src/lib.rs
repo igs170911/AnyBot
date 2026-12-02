@@ -5,10 +5,13 @@ mod auth;
 mod error;
 mod gateway;
 mod listen;
+mod push;
 mod state;
 mod static_files;
 mod tls;
 
+#[cfg(test)]
+mod test_push;
 #[cfg(test)]
 mod test_support;
 
@@ -45,6 +48,7 @@ pub async fn serve(
         eprintln!("https 憑證準備失敗，先用 http：{e}");
     }
     tokio::spawn(daily_tls_upkeep(state.clone()));
+    tokio::spawn(push::run(state.clone()));
     axum::serve(
         listener,
         router(state)

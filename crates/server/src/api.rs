@@ -6,6 +6,7 @@ mod events;
 mod groups;
 mod https;
 mod providers;
+mod push;
 mod search;
 mod settings;
 mod setup;
@@ -31,6 +32,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(https::routes())
         .merge(settings::routes())
         .merge(providers::routes())
+        .merge(push::routes())
         .merge(setup::routes())
         .merge(try_it::routes())
         .merge(threads::routes())

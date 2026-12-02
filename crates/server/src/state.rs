@@ -12,6 +12,7 @@ use tokio::sync::{broadcast, watch};
 use crate::api::ScanConfig;
 use crate::auth::Lockouts;
 use crate::gateway::SavedServices;
+use crate::push::{Presence, Pusher};
 use crate::tls::Tls;
 
 fn make_agent(db: &Db, vault: &Vault, backoff: Backoff, acp: &AcpPool) -> Agent {
@@ -32,6 +33,8 @@ pub struct AppState {
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
+    presence: Presence,
+    pusher: Pusher,
 }
 
 impl AppState {
@@ -50,6 +53,8 @@ impl AppState {
             backoff,
             scan: ScanConfig::default(),
             tls: Tls::default(),
+            presence: Presence::default(),
+            pusher: Pusher::default(),
         }
     }
 
@@ -79,6 +84,16 @@ impl AppState {
     /// https: whether it is on and which certificate is served.
     pub(crate) fn tls(&self) -> &Tls {
         &self.tls
+    }
+
+    /// Which thread each device is looking at.
+    pub(crate) fn presence(&self) -> &Presence {
+        &self.presence
+    }
+
+    /// Sends Web Push messages.
+    pub(crate) fn pusher(&self) -> &Pusher {
+        &self.pusher
     }
 
     /// What the first-run Ollama scan looks at.
