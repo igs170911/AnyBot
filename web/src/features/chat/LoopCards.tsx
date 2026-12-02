@@ -1,4 +1,9 @@
-import { Hourglass, LifeBuoy, RotateCcw } from "lucide-react";
+import {
+  Hourglass,
+  LifeBuoy,
+  MessageCircleQuestionMark,
+  RotateCcw,
+} from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../i18n";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
@@ -11,6 +16,7 @@ import "./loop.css";
 
 type Card = Extract<LoopCard, { kind: "limit" }>;
 type Stuck = Extract<LoopCard, { kind: "stuck" }>;
+type Ask = Extract<LoopCard, { kind: "ask" }>;
 
 /** 「已經做了 8,000 步，要繼續嗎？」 */
 export function LimitCard(props: {
@@ -127,6 +133,54 @@ export function StuckCard(props: {
   );
 }
 
+/** The Bot's question (FR-chat-16): click a choice, or answer in your own words. */
+export function AskCard(props: {
+  card: Ask;
+  botName: string;
+  onDecide: (d: Decision) => void;
+}) {
+  useT();
+  const { card, onDecide } = props;
+  const [text, setText] = useState("");
+  const title = t("chat.loop.askTitle", { name: props.botName });
+  const answer = (a: string) => onDecide({ decision: "answer", text: a });
+  return (
+    <section className="loop-card ask-card" aria-label={title}>
+      <MessageCircleQuestionMark size={18} />
+      <div className="loop-body">
+        <p>{title}</p>
+        <b className="ask-question">{card.question}</b>
+        {card.choices.length > 0 ? (
+          <div className="loop-actions">
+            {card.choices.map((c) => (
+              <Button key={c} size="sm" onClick={() => answer(c)}>
+                {c}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+        <div className="loop-teach">
+          <textarea
+            aria-label={t("chat.loop.askOwn")}
+            value={text}
+            rows={2}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={t("chat.loop.askOwn")}
+          />
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={text.trim() === ""}
+            onClick={() => answer(text)}
+          >
+            {t("chat.loop.send")}
+          </Button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** A turn a restart cut off: what may have been half done, and 「繼續」. */
 export function ResumeCard(props: {
   tools: ResumeTool[];
@@ -158,7 +212,7 @@ export function ResumeCard(props: {
   );
 }
 
-/** The card a turn waits at: an approval, the step limit, or being stuck. */
+/** The card a turn waits at: an approval, the step limit, being stuck, or a question. */
 export function TurnCard(props: {
   card: LoopCard;
   turnId: number | null;
@@ -172,5 +226,7 @@ export function TurnCard(props: {
     );
   if (card.kind === "limit")
     return <LimitCard card={card} onDecide={onDecide} />;
+  if (card.kind === "ask")
+    return <AskCard card={card} botName={props.botName} onDecide={onDecide} />;
   return <StuckCard card={card} onDecide={onDecide} />;
 }

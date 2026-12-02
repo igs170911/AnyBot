@@ -144,6 +144,8 @@ export const chat = {
     teachLabel: "告訴它該怎麼做",
     send: "送出",
     teach: "我來教你",
+    askTitle: "{name} 問你",
+    askOwn: "自己回答",
     cutLabel: "被中斷",
     cutTitle: "這一輪被中斷了",
     cutBody: "伺服器重新啟動，做到一半停住了。做完的步驟不會再做一次。",

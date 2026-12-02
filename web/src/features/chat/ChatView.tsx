@@ -12,7 +12,7 @@ import { EmptyState } from "./EmptyState";
 import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
-import { waitingForYou } from "./steps";
+import { waitingCard } from "./steps";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useErrorEnv } from "./useErrorEnv";
@@ -268,11 +268,13 @@ export function ChatView({
                           })
                         : ""
                     }`
-                  : waitingForYou(state.items)
-                    ? t("chat.status.decide")
-                    : step
-                      ? activityText(step)
-                      : undefined
+                  : waitingCard(state.items) === "ask"
+                    ? t("shell.dot.waiting")
+                    : waitingCard(state.items)
+                      ? t("chat.status.decide")
+                      : step
+                        ? activityText(step)
+                        : undefined
               }
             />
           </div>
