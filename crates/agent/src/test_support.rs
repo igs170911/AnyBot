@@ -53,6 +53,8 @@ pub enum Step {
 #[derive(Default)]
 pub struct Fake {
     scripts: Mutex<HashMap<i64, Vec<Step>>>,
+    /// Used instead of `scripts` when the request carries a picture.
+    image_scripts: Mutex<HashMap<i64, Vec<Step>>>,
     /// Requests of turns seen, as (provider id, request).
     pub seen: Mutex<Vec<(i64, Request)>>,
     /// Requests for thread titles seen (they set `max_tokens`).
@@ -63,6 +65,11 @@ pub struct Fake {
 impl Fake {
     pub fn script(&self, provider: i64, steps: Vec<Step>) {
         self.scripts.lock().unwrap().insert(provider, steps);
+    }
+
+    /// What the provider does with a request that carries a picture.
+    pub fn script_with_image(&self, provider: i64, steps: Vec<Step>) {
+        self.image_scripts.lock().unwrap().insert(provider, steps);
     }
 
     /// What the model answers when asked for a title.
@@ -91,9 +98,18 @@ impl Gateway for Fake {
             let own = self.title_steps.lock().unwrap().clone();
             own.unwrap_or_else(|| vec![Step::Text("標題"), Step::Done])
         } else {
+            let with_image = req.messages.iter().any(anybot_provider::Message::has_image);
             self.seen.lock().unwrap().push((provider_id, req));
+            let images = self
+                .image_scripts
+                .lock()
+                .unwrap()
+                .get(&provider_id)
+                .cloned();
             let scripts = self.scripts.lock().unwrap();
-            let own = scripts.get(&provider_id).cloned();
+            let own = images
+                .filter(|_| with_image)
+                .or_else(|| scripts.get(&provider_id).cloned());
             own.unwrap_or_else(|| vec![Step::Text("好"), Step::Done])
         };
         Box::pin(async move {
