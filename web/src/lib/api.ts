@@ -181,14 +181,34 @@ export type Provider = {
   model_count: number;
   last_test_ok: boolean | null;
   has_key: boolean;
-  /** Subscription allowance an external agent reported, by limit kind. */
-  plan: Record<string, PlanLimit> | null;
+  /** The allowance an external agent reported, as last asked for. */
+  plan: Plan | null;
 };
-export type PlanLimit = {
-  percent: number | null;
+export type PlanRow = {
+  label: string;
+  /** Null when the agent gave no percentage, only its state. */
+  used_percent: number | null;
   resets_at_ms: number | null;
-  status: "allowed" | "allowed_warning" | "rejected" | string;
+  /** The reset as the agent worded it, when it gave no exact time. */
+  reset_text: string | null;
+  severity: "normal" | "warning" | "critical" | string | null;
+};
+export type Plan = {
+  rows: PlanRow[];
+  /** The agent's own words, kept when no row could be read. */
+  text: string | null;
   at_ms: number;
+};
+export type WeekUse = {
+  model: string;
+  calls: number;
+  input: number;
+  output: number;
+};
+export type Usage = {
+  plan: Plan | null;
+  plan_supported: boolean;
+  week: WeekUse[];
 };
 export type ProviderInput = {
   name: string;
@@ -351,6 +371,13 @@ export const api = {
     ),
   addProvider: (p: ProviderInput) => request<Provider>("POST", "/providers", p),
   addAgent: (p: AgentInput) => request<Provider>("POST", "/providers", p),
+  usage: (id: number, sinceMs: number) =>
+    request<Usage>("GET", `/providers/${id}/usage?since_ms=${sinceMs}`),
+  refreshUsage: (id: number, sinceMs: number) =>
+    request<Usage>(
+      "POST",
+      `/providers/${id}/usage/refresh?since_ms=${sinceMs}`,
+    ),
   testAgent: (id: number) =>
     request<AgentTest>("POST", `/providers/${id}/test`),
   updateProvider: (id: number, p: ProviderInput) =>

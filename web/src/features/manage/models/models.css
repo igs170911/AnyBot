@@ -169,7 +169,7 @@
 
 .plan-row {
   display: grid;
-  grid-template-columns: 110px minmax(120px, 1fr) 44px minmax(120px, auto);
+  grid-template-columns: 120px minmax(120px, 1fr) 150px minmax(120px, auto);
   align-items: center;
   gap: 10px;
 }
@@ -181,6 +181,49 @@
 
 .plan-pct {
   text-align: right;
+}
+
+.plan h3 .btn {
+  margin-left: 8px;
+}
+
+.plan-ago {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--sub);
+}
+
+.plan-row.state-only {
+  grid-template-columns: 120px 1fr minmax(120px, auto);
+}
+
+.plan-text {
+  white-space: pre-wrap;
+  background: var(--raise);
+  padding: 8px;
+  border-radius: 6px;
+}
+
+.week h4 {
+  font-size: 13px;
+  margin: 8px 0 4px;
+}
+
+.week table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.week th,
+.week td {
+  padding: 4px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+
+.week th:first-child,
+.week td:first-child {
+  text-align: left;
 }
 
 .plan-bar {
