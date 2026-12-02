@@ -56,7 +56,7 @@ flowchart TD
 3. **agent 收訊息**：`crates/agent/src/interject.rs` 的 `send_with`。如果這個討論串已經有一輪在跑，就寫一筆 `interject.queued`（排隊或「立刻插話」）；沒有就寫 `chat.user` 事件，然後 `start` 起一個 runner。
 4. **runner**：`crates/agent/src/runner.rs` 的 `run_thread`：一輪接一輪跑到沒有訊息在排隊（群組走 `group.rs`，輪流發言）。
 5. **一輪**：`crates/agent/src/turn.rs` 和 `turn/`（`start.rs` 決定誰回答、用哪些模型和工具，`record.rs` 寫這一輪自己的事件）。`prompt.rs` 把事件投影成給模型的訊息；`turn/machine.rs` 是步驟迴圈：每一步寫 `step.model`，呼叫模型，執行模型要的工具，把結果交回去，直到模型不再要工具，寫 `text.done` 和 `turn.ended`。
-6. **呼叫模型**：`turn/call.rs` 透過 `Gateway`（server 的 `SavedServices`）呼叫 `provider`，一邊收一邊寫 `text.delta`；第一個模型失敗會換後備模型（`cooldown.rs` 讓壞掉的模型休息一陣子）。
+6. **呼叫模型**（提示詞快取：系統訊息整段固定不變，日期跟著第一則使用者訊息、換日時再說一次；Anthropic 的請求在系統訊息和最後一則訊息標快取點，`provider/src/anthropic/request.rs`）：`turn/call.rs` 透過 `Gateway`（server 的 `SavedServices`）呼叫 `provider`，一邊收一邊寫 `text.delta`；第一個模型失敗會換後備模型（`cooldown.rs` 讓壞掉的模型休息一陣子）。
 7. **事件表**：每個事件都是 `events` 表的一列（見第五節）。**所有事情都只寫事件表**，沒有別的路。
 8. **SSE**：`crates/server/src/api/events.rs` 的 `pump` 發現新事件（資料庫的 broadcast 提醒），從資料庫讀出來，用 SSE 送給每個開著的分頁。
 9. **網頁**：`web/src/lib/eventStream.ts` 維持一條 `EventSource`；`features/chat/chatEvents.ts` 的 `applyEvent` 把事件套進畫面狀態（文字一邊長出來、工具卡、核准卡）。

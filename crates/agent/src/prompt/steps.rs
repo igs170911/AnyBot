@@ -12,8 +12,10 @@ pub struct Replay<'a> {
     /// The model that will read it: Claude's thinking goes back only to the
     /// model that wrote it (FR-loop-15).
     pub model: Option<&'a str>,
-    /// The environment block, placed after the Bot's own instructions.
-    pub env: Option<&'a str>,
+    /// Say the date (UTC) with the first user message and again whenever a
+    /// message is from another day. It is not in the system message, which
+    /// stays the same for the whole conversation and so can be cached (#293).
+    pub dated: bool,
     /// The model can look up the activity log (`activity_search`): a
     /// summary says the details are still there.
     pub search: bool,

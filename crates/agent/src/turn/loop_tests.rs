@@ -52,7 +52,7 @@ async fn a_tool_call_runs_and_its_result_goes_back() {
 }
 
 #[tokio::test]
-async fn the_prompt_has_instructions_then_environment_then_conversation_then_tools() {
+async fn the_prompt_has_instructions_then_conversation_with_the_date_then_tools() {
     let l = lp("loop-order", vec![Probe::ok("look")], None, |_| {
         Reply::text("好")
     })
@@ -61,14 +61,20 @@ async fn the_prompt_has_instructions_then_environment_then_conversation_then_too
     l.wait("turn.ended", 1).await;
     let r = &l.gw.steps()[0];
     let system = all_text(r, Role::System);
-    let (i, e, d) = (
+    let (i, d) = (
         system.find("你是測試").unwrap(),
-        system.find("【環境】").unwrap(),
         system.find("【顯示方式】").unwrap(),
     );
-    assert!(i < e && e < d);
+    assert!(i < d);
+    // the date goes with the first user message, so the system message
+    // never changes and can be cached (#293)
+    assert!(!system.contains("【環境】"));
     assert_eq!(r.messages[0].role, Role::System);
-    assert_eq!(all_text(r, Role::User), "嗨");
+    let user = all_text(r, Role::User);
+    assert!(
+        user.starts_with("【環境】今天的日期是 ") && user.ends_with("嗨"),
+        "{user}"
+    );
     assert_eq!(
         r.tools.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
         ["look"]

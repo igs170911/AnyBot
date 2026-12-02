@@ -1,6 +1,8 @@
 //! Building the model's messages from a Bot's instructions and a thread's history.
 
 mod attach;
+#[cfg(test)]
+mod cache_tests;
 mod steps;
 #[cfg(test)]
 mod steps_tests;
@@ -132,14 +134,13 @@ fn replaced_turns(events: &[Event]) -> Vec<(Option<i64>, i64)> {
         .collect()
 }
 
-/// The system message: the Bot's instructions (①), the environment (②),
-/// how to report work, then what the screen can draw.
-fn system_text(instructions: &str, replay: Replay<'_>) -> String {
+/// The system message: the Bot's instructions, how to report work, then
+/// what the screen can draw. Nothing in it changes during a conversation.
+fn system_text(instructions: &str) -> String {
     let mut parts = Vec::new();
     if !instructions.trim().is_empty() {
         parts.push(instructions);
     }
-    parts.extend(replay.env);
     parts.push(crate::words::WORK_RULES);
     parts.push(RENDER_NOTE);
     parts.join("\n\n")
@@ -152,10 +153,7 @@ fn build(
     files: &Files,
     replay: Replay<'_>,
 ) -> Vec<Message> {
-    let mut out = vec![Message::text(
-        Role::System,
-        system_text(instructions, replay),
-    )];
+    let mut out = vec![Message::text(Role::System, system_text(instructions))];
     let replaced = replaced_turns(events);
     let summary = steps::Summary::latest(events);
     let collapse = steps::collapse_before(events);
@@ -163,6 +161,7 @@ fn build(
         out.push(s.message(replay.search));
     }
     let mut calls = steps::Calls::default();
+    let mut date = String::new();
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
             continue;
@@ -197,6 +196,11 @@ fn build(
                         _ => parts.insert(0, Part::Text("【使用者】".to_owned())),
                     }
                 }
+                if replay.dated
+                    && let Some(note) = date_note(e, &mut date)
+                {
+                    parts.insert(0, Part::Text(note));
+                }
                 if !parts.is_empty() {
                     push_parts(&mut out, Role::User, parts);
                 }
@@ -230,4 +234,16 @@ fn final_text_of(e: &Event) -> Option<String> {
         .and_then(Value::as_str)
         .or_else(|| v.get("text")?.as_str())?;
     (!t.trim().is_empty()).then(|| t.to_owned())
+}
+
+/// The date line for a user message: with the first one, and when the day
+/// (UTC) changed since the last one that had it.
+fn date_note(e: &Event, last: &mut String) -> Option<String> {
+    let text = anybot_tools::utc_text(e.at_ms.div_euclid(1000));
+    let day = text.get(..10).unwrap_or(&text).to_owned();
+    if *last == day {
+        return None;
+    }
+    *last = day;
+    Some(crate::words::environment(last))
 }
