@@ -124,3 +124,13 @@ async fn a_tool_runs_with_the_gates_permit_and_refuses_any_other() {
         "two"
     );
 }
+
+#[tokio::test]
+async fn a_shutdown_begun_before_anyone_listens_is_still_seen() {
+    let db = crate::test_support::temp_db("state-early-shutdown");
+    let state = crate::AppState::new(db.clone(), vault_of(&db));
+    state.begin_shutdown();
+    tokio::time::timeout(std::time::Duration::from_secs(2), state.shutting_down())
+        .await
+        .expect("shutting_down() resolves after an earlier begin_shutdown()");
+}

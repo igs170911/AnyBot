@@ -116,6 +116,20 @@ mod real {
     }
 
     #[tokio::test]
+    async fn a_stop_sent_right_after_the_banner_still_ends_cleanly() {
+        let d = prepared("serve-early-term", free_port()).await;
+        let mut run = start(&d);
+        let pid = run.child.id().to_string();
+        let sent = Command::new("kill").args(["-TERM", &pid]).status().unwrap();
+        assert!(sent.success());
+        let mut rest = String::new();
+        run.out.read_to_string(&mut rest).unwrap();
+        let status = run.child.wait().unwrap();
+        assert!(status.success(), "{status:?}");
+        assert!(rest.contains("stop signal received"), "{rest}");
+    }
+
+    #[tokio::test]
     async fn it_also_ends_cleanly_on_sigint() {
         let d = prepared("serve-int", free_port()).await;
         let run = start(&d);

@@ -1,5 +1,5 @@
 import { Check, Copy, Eye, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Key, t, useT } from "../../../i18n";
 import { ApiError } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
@@ -25,12 +25,15 @@ export function RevealDialog({
   const [shown, setShown] = useState<Revealed | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // The values are not kept on screen for long.
+  // The values are not kept on screen for long. The parent may pass a new
+  // onClose on every render; the clock must not restart because of that.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!shown) return;
-    const timer = setTimeout(onClose, 60_000);
+    const timer = setTimeout(() => close.current(), 60_000);
     return () => clearTimeout(timer);
-  }, [shown, onClose]);
+  }, [shown]);
 
   async function show() {
     setBusy(true);
