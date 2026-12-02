@@ -69,6 +69,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 禁止 | `#[allow]` 屬性（`allow_attributes`）、`unsafe`（`forbid`）、`mod.rs`（`mod_module_files`） | `Cargo.toml` |
 | 禁止 | `std::env::var`、`var_os`、`vars` | `clippy.toml` `disallowed-methods` |
 | Rust 測試 | `cargo test --workspace` 全過 | `Makefile` |
+| 依賴方向 | crate 之間只能照第九節「依賴方向」依賴（只看一般依賴，不看 dev-dependencies）；多一條邊就擋。改依賴方向要同一次改 `scripts/deps-allowed.json` 和第九節那行字 | `scripts/check-deps.mjs`、`scripts/deps-allowed.json` |
 | 模組要有測試 | `crates/*/src` 裡超過 80 行、有函式的檔案，要有自己的 `#[cfg(test)]`、`名稱/tests.rs`／`名稱_tests.rs`，或 `crates/<c>/tests/` 裡有檔案提到它；舊的例外逐檔列在允許清單，只能減少（有了測試就要從清單刪掉） | `scripts/check-tests.mjs`、`scripts/test-allow.json` |
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check .`：Biome 建議規則全開、2 格空白縮排 | `web/biome.json` |
@@ -77,7 +78,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **不在 commit 關卡裡、但交票前一定要跑**：`make e2e`（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）。
 
-**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。依賴方向檢查、`make check`（文件、doctest）排在 M2.5（#273），開了就補進上表。
+**現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。`make check`（文件、doctest、沒用到的依賴）排在 M2.5（#273），開了就補進上表。
 
 **完成**的定義：check-fast 綠；`make e2e` 綠；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
@@ -145,7 +146,7 @@ scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wik
 docs/        給 agent 看的規範（SUPERVISOR.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。

@@ -5,6 +5,7 @@ MAX_LINES ?= 500
 check-fast: file-size web-check
 	node scripts/check-i18n.mjs
 	node scripts/check-tests.mjs
+	node scripts/check-deps.mjs
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cargo test --workspace --quiet
