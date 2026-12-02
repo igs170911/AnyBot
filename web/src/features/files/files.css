@@ -148,3 +148,8 @@
   align-self: center;
   text-decoration: none;
 }
+
+.drawer-body .fi-list,
+.drawer-body .pg-note {
+  padding: var(--s3);
+}

@@ -1,6 +1,7 @@
 //! `/api/files`: the files page, one file's details, and its bytes.
 
 mod content;
+mod sheet;
 #[cfg(test)]
 mod tests;
 
@@ -13,6 +14,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 pub(super) use content::serve;
+pub(super) use sheet::{answer as table_answer, is_workbook};
 
 use crate::error::ApiError;
 use crate::state::AppState;
@@ -116,6 +118,9 @@ struct BytesQuery {
     download: Option<u8>,
     /// `1` when the person opened it (the second tick); a thumbnail does not.
     view: Option<u8>,
+    /// `1` for a workbook as a table (JSON), with `sheet` the number of the sheet.
+    table: Option<u8>,
+    sheet: Option<usize>,
 }
 
 async fn bytes(
@@ -131,6 +136,9 @@ async fn bytes(
     let download = q.download == Some(1);
     if download || q.view == Some(1) {
         state.db().record_file_view(&id, &device.id).await?;
+    }
+    if q.table == Some(1) && sheet::is_workbook(&f.mime, &f.name) {
+        return sheet::answer(data, q.sheet.unwrap_or(0)).await;
     }
     Ok(serve(data, &f.name, &f.mime, download))
 }

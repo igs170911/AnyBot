@@ -15,6 +15,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_provider", "找不到這個服務"),
     ("err.not_found_secret", "找不到這筆秘密"),
     ("err.not_found_file", "找不到這個檔案"),
+    ("err.table_unreadable", "讀不了這份試算表"),
     ("err.price_bad", "價格要是 0 到 1,000,000 的數字"),
     ("err.workdir_outside", "這個位置不在工作資料夾裡"),
     ("err.workdir_offline", "這台機器離線，看不到它的工作資料夾"),

@@ -7,6 +7,8 @@ import { CodeBlock } from "../markdown/CodeBlock";
 import { Markdown } from "../markdown/Markdown";
 import { parseCsv } from "./csv";
 import { KindIcon } from "./fileBits";
+import { Table } from "./Table";
+import { Workbook } from "./Workbook";
 import "./files.css";
 
 /** What the preview needs to know about a file, wherever it lives. */
@@ -33,8 +35,20 @@ export type PreviewKind =
   | "html"
   | "markdown"
   | "table"
+  | "workbook"
   | "text"
   | "none";
+
+/** Excel and OpenDocument sheets: read by the server, shown as tables. */
+export function isWorkbook(mime: string): boolean {
+  return (
+    mime.startsWith(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml",
+    ) ||
+    mime === "application/vnd.ms-excel" ||
+    mime === "application/vnd.oasis.opendocument.spreadsheet"
+  );
+}
 
 /** How a file is shown, by its media type. */
 export function previewKind(mime: string): PreviewKind {
@@ -44,6 +58,7 @@ export function previewKind(mime: string): PreviewKind {
   if (mime.startsWith("video/")) return "video";
   if (mime === "text/html") return "html";
   if (mime === "text/markdown") return "markdown";
+  if (isWorkbook(mime)) return "workbook";
   if (mime === "text/csv" || mime === "text/tab-separated-values")
     return "table";
   if (
@@ -76,37 +91,6 @@ function useText(url: string, wanted: boolean): string | null | undefined {
     };
   }, [url, wanted]);
   return text;
-}
-
-/** Cells and rows carry their position as an id: the table never reorders. */
-function withIds<T>(items: T[]): { id: number; v: T }[] {
-  return items.map((v, id) => ({ id, v }));
-}
-
-function Table({ rows }: { rows: string[][] }) {
-  const [head, ...body] = withIds(rows);
-  return (
-    <div className="fp-table">
-      <table>
-        <thead>
-          <tr>
-            {withIds(head?.v ?? []).map((c) => (
-              <th key={c.id}>{c.v}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {body.map((r) => (
-            <tr key={r.id}>
-              {withIds(r.v).map((c) => (
-                <td key={c.id}>{c.v}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 function Body({ f }: { f: Previewable }) {
@@ -143,6 +127,8 @@ function Body({ f }: { f: Previewable }) {
           sandbox=""
         />
       );
+    case "workbook":
+      return <Workbook url={f.viewUrl} />;
     case "none":
       return <p className="fp-none">{t("outputs.preview.none")}</p>;
     default:

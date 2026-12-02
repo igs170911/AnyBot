@@ -56,13 +56,29 @@ impl Db {
         let sha = crate::files::sha_hex(&data);
         self.write(move |conn| {
             std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+            // written under a temporary name and renamed when whole, so a
+            // write that stops midway never stands in for the file
+            let tmp = dir.join(format!("{}{}", crate::files::TEMP_PREFIX, a.id));
             let file = dir.join(&a.id);
-            std::fs::write(&file, &data).map_err(|e| Error::io(&file, e))?;
-            conn.execute(
+            if file.exists() {
+                return Err(Error::BadAttachment);
+            }
+            let put = std::fs::write(&tmp, &data)
+                .and_then(|()| std::fs::rename(&tmp, &file))
+                .map_err(|e| Error::io(&file, e));
+            if let Err(e) = put {
+                let _ = std::fs::remove_file(&tmp);
+                return Err(e);
+            }
+            let row = conn.execute(
                 "INSERT INTO attachments (id, name, bytes, mime, image, created_ms, sha256)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![a.id, a.name, a.bytes, a.mime, a.image, now_ms(), sha],
-            )?;
+            );
+            if row.is_err() {
+                let _ = std::fs::remove_file(&file);
+            }
+            row?;
             Ok(())
         })
         .await

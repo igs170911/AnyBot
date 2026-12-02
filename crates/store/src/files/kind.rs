@@ -40,6 +40,8 @@ fn mime_by_ext(e: &str) -> Option<&'static str> {
         "mp4" | "mov" => "video/mp4",
         "webm" => "video/webm",
         "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xls" => "application/vnd.ms-excel",
+        "ods" => "application/vnd.oasis.opendocument.spreadsheet",
         "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "zip" => "application/zip",
         _ => return None,

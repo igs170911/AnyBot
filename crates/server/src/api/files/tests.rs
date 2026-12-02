@@ -124,3 +124,27 @@ async fn same_content_twice_is_one_copy_of_space() {
     );
     assert_eq!(u.json["biggest"][0]["bytes"], 10);
 }
+
+#[tokio::test]
+async fn workbook_comes_back_as_a_table() {
+    let mut c = login("files-table").await;
+    let id = add(
+        &c,
+        "b.xlsx",
+        include_bytes!("../../../tests/fixtures/book.xlsx"),
+    )
+    .await;
+    let r = c
+        .get(&format!("/api/files/{id}/content?table=1&sheet=1"))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let v = r.json;
+    assert_eq!(v["sheets"], json!(["Sales", "Notes"]));
+    assert_eq!(v["rows"][0], json!(["hello"]));
+    let txt = add(&c, "t.txt", b"hi").await;
+    let r = c.get(&format!("/api/files/{txt}/content?table=1")).await;
+    assert_eq!(r.text, "hi");
+    let bad = add(&c, "bad.xlsx", b"nope").await;
+    let r = c.get(&format!("/api/files/{bad}/content?table=1")).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}

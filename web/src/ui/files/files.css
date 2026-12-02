@@ -151,3 +151,19 @@
 .wd-list .btn {
   text-decoration: none;
 }
+
+.fp-sheets {
+  overflow-x: auto;
+  padding-bottom: var(--s1);
+}
+
+.fp-capped {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.fp-book {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
