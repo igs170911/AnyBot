@@ -92,6 +92,7 @@ struct Rescue {
     images: bool,
     collapse: bool,
     summary: bool,
+    all: bool,
 }
 
 struct Turn<'a> {

@@ -88,7 +88,7 @@ impl Summary {
 }
 
 /// Seq before which tool results are collapsed (0: none).
-pub(super) fn collapse_before(events: &[Event]) -> u64 {
+pub(crate) fn collapse_before(events: &[Event]) -> u64 {
     events
         .iter()
         .filter(|e| e.data.kind == "context.collapsed")

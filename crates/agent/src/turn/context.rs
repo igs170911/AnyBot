@@ -58,6 +58,10 @@ impl Turn<'_> {
             if self.wait_summary().await? == Waited::Stopped {
                 return Ok(Some(End::Stopped));
             }
+            // the newest results may be what made it too long (#293)
+            if self.fullness() >= self.set.stop_pct && self.collapse_all().await? {
+                self.say("note_too_long_collapse").await?;
+            }
             if self.fullness() >= self.set.stop_pct {
                 let kind = ErrorKind::ContextTooLong.name().to_owned();
                 return Ok(Some(End::Failed(kind, anybot_core::coded(TOO_LONG, &[]))));
@@ -91,6 +95,27 @@ impl Turn<'_> {
             return Ok(false);
         }
         self.emit("context.collapsed", json!({ "before_seq": boundary }))
+            .await?;
+        self.reload().await?;
+        Ok(true)
+    }
+
+    /// Every long tool result becomes a one-line note, the newest too: the
+    /// last way to fit before giving up (they stay readable with
+    /// `read_result`). `false` if there was none.
+    async fn collapse_all(&mut self) -> Result<bool> {
+        let events = self.agent.prompt_history(self.thread).await?;
+        let Some(last) = events.last().map(|e| e.seq) else {
+            return Ok(false);
+        };
+        let done = crate::prompt::collapsed_before(&events);
+        let worth = events
+            .iter()
+            .any(|e| e.data.kind == "tool.finished" && e.seq >= done && long_result(e));
+        if !worth {
+            return Ok(false);
+        }
+        self.emit("context.collapsed", json!({ "before_seq": last + 1 }))
             .await?;
         self.reload().await?;
         Ok(true)
@@ -223,6 +248,12 @@ impl Turn<'_> {
             self.rescue.summary = true;
             if self.wait_summary().await? == Waited::Applied {
                 return self.say("note_too_long_summary").await;
+            }
+        }
+        if !self.rescue.all {
+            self.rescue.all = true;
+            if self.collapse_all().await? {
+                return self.say("note_too_long_collapse").await;
             }
         }
         Ok(false)

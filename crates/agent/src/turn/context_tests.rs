@@ -247,3 +247,25 @@ async fn manual_summary_and_the_length_bar() {
     let err = l.agent.summarize_now(fresh).await.unwrap_err();
     assert!(err.to_string().contains("nothing_to_summarize"));
 }
+
+#[tokio::test]
+async fn a_tool_result_that_overfills_is_put_away_before_sending() {
+    let rule = |r: &Request| {
+        if is_aside(r) {
+            Reply::summary("目標：測試")
+        } else if results_in(r) == 0 {
+            Reply::calls(&[("c", "look", json!({}))])
+        } else {
+            Reply::text("用 read_result 分段讀")
+        }
+    };
+    let l = lp("ctx-overfill", vec![big(14_000)], None, rule).await;
+    small_window(&l).await;
+    l.say("c1", "做").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "done");
+    let second = &l.gw.steps()[1];
+    let tokens = crate::looping::Estimator::raw(&second.messages, &second.tools);
+    assert!(tokens * 100 / 4000 < 85, "{tokens}");
+    assert!(all_text(second, Role::User).contains("read_result"));
+}
