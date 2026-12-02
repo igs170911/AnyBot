@@ -9,6 +9,13 @@ use std::process::ExitCode;
 use cli::Command;
 
 fn main() -> ExitCode {
+    // `anybot __anybot_sandbox <rules> -- program args`: this binary as the
+    // launcher that closes a command in (the sandbox, #115); not for people.
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|a| a == anybot_server::SANDBOX_ARG) {
+        let rest: Vec<std::ffi::OsString> = args.collect();
+        anybot_server::sandbox_launch(&rest);
+    }
     match run(std::env::args_os().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(msg) => {

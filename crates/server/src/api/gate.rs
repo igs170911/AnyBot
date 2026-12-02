@@ -27,6 +27,7 @@ pub fn routes() -> Router<AppState> {
         .route("/gate/try", post(try_it))
         .route("/gate/answer", post(answer))
         .route("/gate/sandbox", get(sandbox))
+        .route("/gate/sandbox/status", get(sandbox_status))
 }
 
 fn code(c: &str) -> ApiError {
@@ -275,4 +276,11 @@ async fn sandbox(
         .await
         .map_err(map)?;
     Ok(Json(rules.to_json()))
+}
+
+/// Whether commands run in a sandbox on this machine and which one (管理 › 系統
+/// says 「這台沒有沙盒」 when not, FR-gate-19).
+async fn sandbox_status(State(state): State<AppState>) -> Json<Value> {
+    let e = state.engine();
+    Json(json!({ "engine": e.code(), "available": e.available() }))
 }
