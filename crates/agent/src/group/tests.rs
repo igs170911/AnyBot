@@ -238,6 +238,15 @@ async fn stopping_the_first_answer_stops_the_whole_round() {
 #[tokio::test]
 async fn the_title_is_made_with_the_first_members_model() {
     let c = chat("group-title").await;
+    // the summary model is the first member's setting
+    c.db.set_setting(
+        "bot.summary_model",
+        anybot_store::Target::Bot(c.members[0]),
+        "model-甲".into(),
+        "t",
+    )
+    .await
+    .unwrap();
     c.say("@乙 你看").await;
     wait_for(&c.db, c.thread, "thread.titled", 1).await;
     // 乙 answered, but the group has no model: the first member's is used

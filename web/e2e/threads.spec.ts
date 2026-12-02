@@ -55,8 +55,9 @@ test("new_thread_while_other_runs", async ({ page, context }) => {
     await expect(rail(page).getByRole("img", { name: "進行中" })).toHaveCount(
       0,
     );
-    // the second thread got a title from the model
-    await expect(rows(page).first()).toContainText("測試標題");
+    // no summary model is set: the title is the first words
+    await expect(rows(page).filter({ hasText: "你好" })).toHaveCount(1);
+    await expect(rows(page).filter({ hasText: "慢慢說" })).toHaveCount(1);
   } finally {
     await svc.stop();
   }
@@ -276,7 +277,7 @@ test("rail_with_many_bots_keeps_threads_visible", async ({ page, context }) => {
     await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
     // header: only the thread title and its menu
     const top = page.locator(".top");
-    await expect(top.locator(".title")).toHaveText("測試標題");
+    await expect(top.locator(".title")).toHaveText("第二題");
     await expect(top.locator(".bot-name")).toHaveCount(0);
     // pin from the row menu, unpin from the grid cell menu
     await list.locator(".bot-row", { hasText: "夥伴09" }).hover();
