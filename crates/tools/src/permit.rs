@@ -89,7 +89,11 @@ impl Tool for Guarded {
             let text = crate::words::refused_permit(&why);
             return Box::pin(async move { ToolOutput::error(text) });
         }
-        self.tool.run(args, ctx)
+        // checked as sent; then taken the way models really write it
+        match crate::args::coerce(&self.tool.schema(), args) {
+            Ok(args) => self.tool.run(args, ctx),
+            Err(why) => Box::pin(async move { ToolOutput::error(why) }),
+        }
     }
 }
 

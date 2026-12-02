@@ -82,6 +82,7 @@ impl Tool for Wait {
         })
     }
     fn run(&self, args: Value, mut ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        let args = crate::args::coerce(&self.schema(), args).unwrap_or_default();
         Box::pin(async move {
             let Some(s) = args["seconds"].as_f64().filter(|s| *s >= 0.0) else {
                 return ToolOutput::error(crate::words::WAIT_BAD_SECONDS);

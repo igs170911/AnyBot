@@ -2,6 +2,7 @@
 
 mod describe;
 mod filetools;
+mod lenient;
 mod rig;
 mod secrets;
 mod sendtool;

@@ -14,6 +14,7 @@
 //!   dropped (`kill_on_drop`) or when `ctx.cancelled()` resolves: both happen
 //!   when the user presses stop (FR-loop-16).
 
+mod args;
 mod builtin;
 mod describe;
 mod gate;
