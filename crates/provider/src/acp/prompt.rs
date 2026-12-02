@@ -1,13 +1,9 @@
 //! The text sent to the agent for one turn.
 
-use crate::types::{Message, Part, Request, Role};
+use crate::types::{Message, Request, Role};
 
 fn text_of(m: &Message) -> String {
-    m.content
-        .iter()
-        .map(|Part::Text(t)| t.as_str())
-        .collect::<Vec<_>>()
-        .join("\n")
+    m.text_joined()
 }
 
 fn label(role: Role) -> &'static str {
@@ -61,7 +57,7 @@ pub(super) fn text(req: &Request, primed: bool) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::text;
-    use crate::types::{Message, Request, Role};
+    use crate::types::{Message, Part, Request, Role};
 
     fn req(msgs: Vec<Message>) -> Request {
         let mut r = Request::ask("default", "");
@@ -92,5 +88,23 @@ mod tests {
             text(&req(vec![Message::text(Role::Assistant, "x")]), true),
             None
         );
+    }
+
+    #[test]
+    fn acp_image_becomes_note() {
+        let r = req(vec![Message {
+            role: Role::User,
+            content: vec![
+                Part::Text("看這張".into()),
+                Part::Image {
+                    name: "a.png".into(),
+                    mime: "image/png".into(),
+                    data: vec![1],
+                },
+            ],
+        }]);
+        let t = text(&r, true).unwrap();
+        assert!(t.contains("看這張"));
+        assert!(t.contains("[圖片「a.png」沒有送給模型"));
     }
 }

@@ -2,6 +2,7 @@
 
 mod acp;
 mod anthropic;
+mod base64;
 mod error;
 mod http;
 mod lines;

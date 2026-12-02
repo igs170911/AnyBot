@@ -17,7 +17,7 @@ use crate::http::{Failure, http_failure, transport};
 use crate::lines::Lines;
 use crate::retry::{Backoff, MAX_RETRIES};
 use crate::timeouts::Timeouts;
-use crate::types::{Event, Part, Request, Role, Thinking};
+use crate::types::{Event, Message, Part, Request, Role, Thinking};
 use sse::{Parser, Step};
 
 /// One OpenAI-compatible service. Cheap to clone.
@@ -47,20 +47,31 @@ fn effort(t: Thinking) -> Option<&'static str> {
     }
 }
 
+/// A message's content: a string, or (with pictures) a list of parts.
+fn content_of(m: &Message) -> Value {
+    if !m.has_image() {
+        return Value::String(m.text_joined());
+    }
+    let parts: Vec<Value> = m
+        .content
+        .iter()
+        .map(|p| match p {
+            Part::Text(t) => json!({ "type": "text", "text": t }),
+            Part::Image { mime, data, .. } => json!({
+                "type": "image_url",
+                "image_url": { "url": format!("data:{mime};base64,{}", crate::base64::encode(data)) },
+            }),
+        })
+        .collect();
+    Value::Array(parts)
+}
+
 /// The JSON body of a streaming chat request.
 fn chat_body(req: &Request) -> Value {
     let messages: Vec<Value> = req
         .messages
         .iter()
-        .map(|m| {
-            let text: String = m
-                .content
-                .iter()
-                .map(|Part::Text(t)| t.as_str())
-                .collect::<Vec<_>>()
-                .join("\n");
-            json!({ "role": role(m.role), "content": text })
-        })
+        .map(|m| json!({ "role": role(m.role), "content": content_of(m) }))
         .collect();
     let mut body = json!({
         "model": req.model,
@@ -258,5 +269,33 @@ impl OpenAi {
         ids.sort();
         ids.dedup();
         Ok(ids)
+    }
+}
+
+#[cfg(test)]
+mod body_tests {
+    use super::chat_body;
+    use crate::types::{Message, Part, Request, Role};
+
+    #[test]
+    fn openai_image_part_is_data_url() {
+        let mut r = Request::ask("m", "");
+        r.messages = vec![Message {
+            role: Role::User,
+            content: vec![
+                Part::Text("看這張".into()),
+                Part::Image {
+                    name: "a.png".into(),
+                    mime: "image/png".into(),
+                    data: b"foo".to_vec(),
+                },
+            ],
+        }];
+        let b = chat_body(&r);
+        let c = &b["messages"][0]["content"];
+        assert_eq!(c[0]["text"], "看這張");
+        assert_eq!(c[1]["image_url"]["url"], "data:image/png;base64,Zm9v");
+        let plain = chat_body(&Request::ask("m", "嗨"));
+        assert_eq!(plain["messages"][0]["content"], "嗨");
     }
 }
