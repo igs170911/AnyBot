@@ -13,6 +13,8 @@ export const system: Messages["system"] = {
     outputs: "Tool output",
     backups: "Backups",
     temp: "Temporary (backups before edits)",
+    logs: "Log files",
+    download: "Download",
     other: "Other (keys, external agents)",
   },
   theme: {

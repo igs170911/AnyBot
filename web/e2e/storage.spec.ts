@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { login, SCREENS, startServer } from "./helpers";
@@ -29,7 +29,20 @@ for (const [name, width, height] of [
       await expect(card.locator('[data-part="database"]')).toContainText(
         /KB|MB/,
       );
-      await expect(card.locator("li")).toHaveCount(6);
+      await expect(card.locator("li")).toHaveCount(7);
+      // the log files download from their own row, with request ids and no secrets
+      const [dl] = await Promise.all([
+        page.waitForEvent("download"),
+        card
+          .locator('[data-part="logs"]')
+          .getByRole("link", { name: "下載" })
+          .click(),
+      ]);
+      const log = readFileSync((await dl.path()) ?? "", "utf8");
+      expect(log).toMatch(
+        /request id=\S+ GET \/api\/system\/storage status=200/,
+      );
+      expect(log).not.toContain("e2e-password");
       await card.scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${SCREENS}/storage-${name}.png` });
     } finally {

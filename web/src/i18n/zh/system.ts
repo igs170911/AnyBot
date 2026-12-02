@@ -11,6 +11,8 @@ export const system = {
     outputs: "工具輸出",
     backups: "備份",
     temp: "暫存（編輯前的備份）",
+    logs: "紀錄檔",
+    download: "下載",
     other: "其他（金鑰、外接 Agent）",
   },
   theme: {
