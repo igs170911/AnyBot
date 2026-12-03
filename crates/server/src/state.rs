@@ -95,6 +95,7 @@ pub struct AppState {
     presence: Presence,
     pusher: Pusher,
     logs: Logs,
+    skill_remote: anybot_skills::Remote,
 }
 
 impl AppState {
@@ -132,6 +133,7 @@ impl AppState {
             presence: Presence::default(),
             pusher: Pusher::default(),
             logs,
+            skill_remote: anybot_skills::Remote::default(),
         }
     }
 
@@ -156,6 +158,18 @@ impl AppState {
     pub fn with_scan(mut self, scan: ScanConfig) -> Self {
         self.scan = scan;
         self
+    }
+
+    /// Fetch skills from another GitHub (tests use a fake one on this machine).
+    #[must_use]
+    pub fn with_skill_remote(mut self, remote: anybot_skills::Remote) -> Self {
+        self.skill_remote = remote;
+        self
+    }
+
+    /// Where skills are fetched from.
+    pub(crate) fn skill_remote(&self) -> &anybot_skills::Remote {
+        &self.skill_remote
     }
 
     /// Issue certificates for `names` instead of this machine's (tests have no fixed network).

@@ -137,7 +137,7 @@ crates/
   tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、now／wait；test-support 功能開關給後面的 crate 的測試用
   sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
-  skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 8 個、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查
+  skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 8 個、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集
   files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search
   browser/   瀏覽器工具：browser（最小 CDP 用戶端、Chromium 啟動、設定檔、17 種動作、每次換網址過權限閘）、web_fetch
   memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget

@@ -130,4 +130,60 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("tls.file_name", "AnyBot-根憑證"),
     ("tls.profile_description", "讓這台裝置信任 AnyBot 發的憑證"),
     ("tls.profile_name", "AnyBot 根憑證"),
+    (
+        "err.skill_path_absolute",
+        "技能裡的「{path}」不能用絕對路徑，整包不收",
+    ),
+    (
+        "err.skill_path_outside",
+        "技能裡的「{path}」不能跳到技能資料夾外面（..），整包不收",
+    ),
+    (
+        "err.skill_path_hidden",
+        "技能裡的「{path}」不能是隱藏檔，整包不收",
+    ),
+    (
+        "err.skill_path_secret",
+        "技能裡的「{path}」看起來是金鑰檔（.pem、.key、credentials），整包不收",
+    ),
+    (
+        "err.skill_path_symlink",
+        "技能裡的「{path}」不能是符號連結，整包不收",
+    ),
+    (
+        "err.skill_path_twice",
+        "技能裡的「{path}」重複出現了，整包不收",
+    ),
+    (
+        "err.skill_too_big",
+        "技能太大：{files} 個檔、{mb} MB（上限 {max_files} 個檔、{max_mb} MB）",
+    ),
+    ("err.skill_no_md", "這裡面沒有 SKILL.md"),
+    ("err.skill_bad_front", "SKILL.md 開頭的「{field}」寫得不對"),
+    ("err.skill_name_taken", "已經有叫「{name}」的技能了"),
+    ("err.skill_zip_bad", "這不是可以讀的 zip 檔"),
+    (
+        "err.skill_source_unknown",
+        "看不懂這個來源，請貼 GitHub 資料夾網址、owner/repo/路徑，或 SKILL.md 的網址",
+    ),
+    ("err.skill_remote_failed", "抓不到技能：{why}"),
+    ("err.skill_remote_internal", "不能從本機或內部網路抓技能"),
+    ("err.skill_remote_missing", "那裡找不到東西，請確認網址"),
+    (
+        "err.skill_remote_slow",
+        "抓得太久（超過 20 秒），請稍後再試",
+    ),
+    (
+        "err.skill_github_limited",
+        "GitHub 暫時不讓抓，請稍後再試，或下載 zip 後上傳",
+    ),
+    (
+        "err.skill_github_truncated",
+        "這個 repo 太大，GitHub 列不完檔案，請改用 zip 上傳",
+    ),
+    (
+        "err.not_found_pending_skill",
+        "這個待安裝的技能不見了，請重新加入",
+    ),
+    ("err.not_found_market_skill", "市集裡沒有這個技能"),
 ];

@@ -228,4 +228,78 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "Makes this device trust the certificate AnyBot issued",
     ),
     ("tls.profile_name", "AnyBot root certificate"),
+    (
+        "err.skill_path_absolute",
+        "\"{path}\" in the skill must not be an absolute path. Nothing was kept",
+    ),
+    (
+        "err.skill_path_outside",
+        "\"{path}\" in the skill must not climb out of the skill folder (..). Nothing was kept",
+    ),
+    (
+        "err.skill_path_hidden",
+        "\"{path}\" in the skill must not be a hidden file. Nothing was kept",
+    ),
+    (
+        "err.skill_path_secret",
+        "\"{path}\" in the skill looks like a key file (.pem, .key, credentials). Nothing was kept",
+    ),
+    (
+        "err.skill_path_symlink",
+        "\"{path}\" in the skill must not be a symbolic link. Nothing was kept",
+    ),
+    (
+        "err.skill_path_twice",
+        "\"{path}\" in the skill appears twice. Nothing was kept",
+    ),
+    (
+        "err.skill_too_big",
+        "Skill too big: {files} files, {mb} MB (limit {max_files} files, {max_mb} MB)",
+    ),
+    ("err.skill_no_md", "There is no SKILL.md in here"),
+    (
+        "err.skill_bad_front",
+        "The \"{field}\" at the top of SKILL.md is not right",
+    ),
+    (
+        "err.skill_name_taken",
+        "There is already a skill called \"{name}\"",
+    ),
+    (
+        "err.skill_zip_bad",
+        "That is not a zip file that can be read",
+    ),
+    (
+        "err.skill_source_unknown",
+        "Cannot tell what this is. Paste a GitHub folder address, owner/repo/path, or the address of a SKILL.md",
+    ),
+    (
+        "err.skill_remote_failed",
+        "Could not fetch the skill: {why}",
+    ),
+    (
+        "err.skill_remote_internal",
+        "Skills cannot be fetched from this machine or an internal network",
+    ),
+    (
+        "err.skill_remote_missing",
+        "Nothing there. Check the address",
+    ),
+    (
+        "err.skill_remote_slow",
+        "That took too long (over 20 seconds). Try again later",
+    ),
+    (
+        "err.skill_github_limited",
+        "GitHub is not letting us fetch for now. Try again later, or download the zip and upload it",
+    ),
+    (
+        "err.skill_github_truncated",
+        "This repo is too big for GitHub to list. Upload a zip instead",
+    ),
+    (
+        "err.not_found_pending_skill",
+        "This skill waiting to be installed is gone. Add it again",
+    ),
+    ("err.not_found_market_skill", "The market has no such skill"),
 ];

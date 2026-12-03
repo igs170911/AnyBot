@@ -45,6 +45,19 @@ pub struct Packed {
     pub files: Vec<SkillFile>,
 }
 
+/// The refusal for a skill of `files` files and `bytes` bytes that is over the limits.
+pub fn too_big(files: usize, bytes: usize) -> Error {
+    Error::bad(
+        "skill_too_big",
+        &[
+            ("files", &files.to_string()),
+            ("mb", &bytes.div_ceil(MB).to_string()),
+            ("max_files", &MAX_FILES.to_string()),
+            ("max_mb", &(MAX_BYTES / MB).to_string()),
+        ],
+    )
+}
+
 fn secret_name(file: &str) -> bool {
     let low = file.to_lowercase();
     let ext = low.rsplit_once('.').map_or("", |(_, e)| e);
@@ -85,22 +98,14 @@ pub fn pack(files: Vec<Incoming>) -> Result<Packed> {
         };
         if let Some(why) = why {
             return Err(Error::bad(
-                "skill_bad_path",
-                &[("path", &f.path), ("why", why)],
+                &format!("skill_path_{why}"),
+                &[("path", &f.path)],
             ));
         }
     }
     let bytes: usize = files.iter().map(|f| f.content.len()).sum();
     if files.len() > MAX_FILES || bytes > MAX_BYTES {
-        return Err(Error::bad(
-            "skill_too_big",
-            &[
-                ("files", &files.len().to_string()),
-                ("mb", &bytes.div_ceil(MB).to_string()),
-                ("max_files", &MAX_FILES.to_string()),
-                ("max_mb", &(MAX_BYTES / MB).to_string()),
-            ],
-        ));
+        return Err(too_big(files.len(), bytes));
     }
     let md = files
         .iter()

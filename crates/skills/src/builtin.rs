@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use anybot_store::{Db, NewSkill};
+use anybot_store::{Db, MarketRow, NewSkill};
 use rust_embed::RustEmbed;
 
 use crate::error::Result;
@@ -26,8 +26,11 @@ pub const KEYS: [&str; 8] = [
     "skill-creator",
 ];
 
+/// Built-in skills that are in the market but are not put in the library on the first start.
+pub const OPTIONAL_KEYS: [&str; 3] = ["news-digest", "daily-checkin", "report-capture"];
+
 /// The files of the built-in skill `key`.
-fn files_of(key: &str) -> Vec<Incoming> {
+pub(crate) fn files_of(key: &str) -> Vec<Incoming> {
     let prefix = format!("{key}/");
     let by_path: BTreeMap<String, Vec<u8>> = Assets::iter()
         .filter_map(|p| {
@@ -39,6 +42,25 @@ fn files_of(key: &str) -> Vec<Incoming> {
         .into_iter()
         .map(|(path, content)| Incoming::new(path, content))
         .collect()
+}
+
+/// The built-in skills that are not put in the library by themselves are listed in the market.
+async fn add_optional_to_market(db: &Db) -> Result<()> {
+    for (i, key) in OPTIONAL_KEYS.iter().enumerate() {
+        let packed = pack(files_of(key))?;
+        let row = MarketRow {
+            key: (*key).to_owned(),
+            name: packed.meta.name,
+            description: packed.meta.description,
+            kind: "builtin".to_owned(),
+            reference: (*key).to_owned(),
+            latest_hash: String::new(),
+            checked_ms: None,
+        };
+        db.market_put(row, 9 + i64::try_from(i).unwrap_or(0))
+            .await?;
+    }
+    Ok(())
 }
 
 /// Put the built-in skills that were never put in the library there. Returns
@@ -65,6 +87,7 @@ pub async fn seed(db: &Db) -> Result<usize> {
         }
         db.skill_mark_seeded(key).await?;
     }
+    add_optional_to_market(db).await?;
     Ok(added)
 }
 
@@ -100,6 +123,27 @@ mod tests {
         assert_eq!(seed(&db).await.unwrap(), 0);
         assert!(db.skill_by_name("pdf").await.unwrap().is_none());
         assert_eq!(db.skills_list(false).await.unwrap().len(), 7);
+    }
+
+    // FR-skill-7, FR-skill-8
+    #[tokio::test]
+    async fn the_other_three_are_in_the_market_but_not_in_the_library() {
+        let db = anybot_tools::test_support::temp_db("skills-optional");
+        seed(&db).await.unwrap();
+        assert!(db.skill_by_name("每日打卡").await.unwrap().is_none());
+        let market = db.market_list().await.unwrap();
+        let builtin = market.iter().filter(|m| m.kind == "builtin").count();
+        assert_eq!(builtin, 11);
+        for key in OPTIONAL_KEYS {
+            assert!(pack(files_of(key)).is_ok(), "{key}");
+            assert!(
+                market
+                    .iter()
+                    .any(|m| m.key == key && !m.description.is_empty())
+            );
+        }
+        assert_eq!(seed(&db).await.unwrap(), 0);
+        assert_eq!(db.market_list().await.unwrap().len(), market.len());
     }
 
     #[tokio::test]
