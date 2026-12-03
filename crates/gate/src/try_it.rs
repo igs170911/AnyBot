@@ -64,7 +64,7 @@ impl PermissionGate {
             }
             "browser" => {
                 let (url, words) = text.split_once(" text:").unwrap_or((text, ""));
-                let kind = ["open", "read", "click", "type", "upload"]
+                let kind = crate::extract::BROWSER_ACTIONS
                     .into_iter()
                     .find(|k| *k == input.action)
                     .unwrap_or("open");

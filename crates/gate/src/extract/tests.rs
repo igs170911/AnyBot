@@ -127,3 +127,31 @@ fn an_empty_command_is_unreadable() {
     let e = extract("shell", None, &json!({"command": "  "}), &at());
     assert_eq!(e.unreadable, Some("empty"));
 }
+
+#[test]
+fn every_browser_action_counts_as_one_of_the_rule_actions() {
+    let a = |action: &str| {
+        let e = extract(
+            "browser",
+            Some("browser"),
+            &json!({"action": action, "url": "https://a.com"}),
+            &at(),
+        );
+        e.actions[0].action
+    };
+    for (given, rule) in [
+        ("open", "open"),
+        ("back", "open"),
+        ("screenshot", "read"),
+        ("hover", "read"),
+        ("click", "click"),
+        ("dialog", "click"),
+        ("press", "type"),
+        ("select", "type"),
+        ("upload", "upload"),
+        ("download", "download"),
+        ("eval", "eval"),
+    ] {
+        assert_eq!(a(given), rule, "{given}");
+    }
+}

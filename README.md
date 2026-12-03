@@ -28,6 +28,7 @@ crates/
   sandbox/   指令沙盒（Landlock、sandbox-exec）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
   files/     檔案和指令工具（讀、改、搜尋、shell、terminal…）
+  browser/   瀏覽器工具（browser、web_fetch；Chromium 用 CDP 控制）
   memory/    記憶：筆記、全文搜尋、recall／remember／update_note／forget
   skills/    技能庫、內建技能、use_skill、提示詞裡的技能清單
   provider/  模型服務（OpenAI、Anthropic、外接 Agent）

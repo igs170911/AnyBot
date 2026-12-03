@@ -147,6 +147,14 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0033_skill_harmless.sql"),
     },
     Migration {
+        name: "0034_browser",
+        sql: include_str!("../../migrations/0034_browser.sql"),
+    },
+    Migration {
+        name: "0035_browser_click_type",
+        sql: include_str!("../../migrations/0035_browser_click_type.sql"),
+    },
+    Migration {
         name: "0036_memory",
         sql: include_str!("../../migrations/0036_memory.sql"),
     },
