@@ -21,6 +21,8 @@ pub struct Replay<'a> {
     pub search: bool,
     /// The skill list of section ③ of the prompt (FR-loop-1); `None` or empty adds nothing.
     pub skills: Option<&'a str>,
+    /// The notes that are always there (section ④ of FR-loop-1); `None` or empty adds nothing.
+    pub memory: Option<&'a str>,
 }
 
 /// Results longer than this are collapsed once they are old.

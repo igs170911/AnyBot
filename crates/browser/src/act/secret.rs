@@ -5,11 +5,12 @@ use anybot_store::{Kind, Use};
 use anybot_tools::ToolContext;
 use serde_json::{Value, json};
 
-use super::step::locate;
+use super::step::{Target, locate};
 use super::{Snapshot, arg, int, report};
 use crate::error::{Error, Result};
 use crate::page::Page;
 use crate::pool::Browser;
+use crate::send::{self, How};
 use crate::words;
 
 const FIND: &str = include_str!("../js/secretfield.js");
@@ -49,6 +50,18 @@ fn fields_of(kind: Kind) -> &'static [&'static str] {
         Kind::Card => &["number", "expiry", "cvv", "holder"],
         _ => &["name", "phone", "email", "address"],
     }
+}
+
+/// The field to fill: the one `args` names (`id`, `text`), else the one the fixed finder picks for `field`.
+async fn field_of(page: &Page, args: &Value, field: &str) -> Result<Target> {
+    if int(args, "id").is_some() || arg(args, "text").is_some() {
+        return locate(page, args).await;
+    }
+    let found = page.script(FIND, &json!({ "field": field })).await?;
+    let n = found.get("id").and_then(Value::as_u64);
+    locate(page, &json!({ "id": n }))
+        .await
+        .map_err(|_| Error::Other(words::FILL_NO_FIELD.to_owned()))
 }
 
 /// Fill one field of the saved secret `args.secret` into the page.
@@ -95,16 +108,7 @@ pub async fn fill(
     if host_of(&page.url_title().await.0) != host {
         return Err(Error::Other(words::FILL_URL_CHANGED.to_owned()));
     }
-    let target = match (int(args, "id"), arg(args, "text")) {
-        (None, None) => {
-            let found = page.script(FIND, &json!({ "field": field })).await?;
-            let n = found.get("id").and_then(Value::as_u64);
-            locate(page, &json!({ "id": n }))
-                .await
-                .map_err(|_| Error::Other(words::FILL_NO_FIELD.to_owned()))?
-        }
-        _ => locate(page, args).await?,
-    };
+    let target = field_of(page, args, field).await?;
     if !target.editable {
         return Err(Error::Other(words::not_editable(&target.label)));
     }
@@ -128,14 +132,18 @@ pub async fn fill(
         .await?;
     // from here on this tab takes no eval, even if the rest fails (FR-sec-17)
     page.state().mark_secret();
+    let mut sending = None;
     if args.get("submit").and_then(Value::as_bool) == Some(true) {
+        // a form that sends something is asked about like any other send (FR-br-16)
+        sending = send::before(browser, page, ctx, How::Enter, &target.label).await?;
         super::step::press_enter(page).await?;
     }
     let out = report(page, &before).await;
-    Ok(format!(
+    let said = format!(
         "{}\n{out}",
         words::secret_filled(&info.name, field, &target.label)
-    ))
+    );
+    super::step::finish(browser, page, sending, said).await
 }
 
 #[cfg(test)]

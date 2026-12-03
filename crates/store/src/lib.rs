@@ -6,6 +6,7 @@ mod blobs;
 mod bot_pack;
 mod bots;
 mod browser;
+mod browser_posts;
 mod commands;
 mod db;
 mod error;
@@ -16,6 +17,7 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod memory;
 mod plan_usage;
 mod providers;
 mod push;
@@ -37,6 +39,7 @@ pub use blobs::{
 pub use bot_pack::PackUse;
 pub use bots::{Bot, BotModel, NewBot};
 pub use browser::{BrowserProfile, ProfileUse};
+pub use browser_posts::{BrowserPost, NewBrowserPost, PostFilter};
 pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
@@ -48,6 +51,10 @@ pub use gate::{GateRule, NewGateRule, TEMPLATE as GATE_TEMPLATE};
 pub use groups::Group;
 pub use history::{Change, change_json};
 pub use https::{CertRole, CertRow};
+pub use memory::{
+    ChunkHit, ChunkIn, MemChunk, MemFilter, MemNote, MemSave, MemSource, MemStats, MemVersion,
+    NoteLink, Origin, title_key,
+};
 pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};

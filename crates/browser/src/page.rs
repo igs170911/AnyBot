@@ -61,6 +61,7 @@ pub struct PageState {
     blocked: Mutex<Vec<String>>,
     allowed_once: Mutex<Vec<String>>,
     secret_filled: AtomicBool,
+    profile: AtomicI64,
 }
 
 impl PageState {
@@ -75,7 +76,17 @@ impl PageState {
             blocked: Mutex::default(),
             allowed_once: Mutex::default(),
             secret_filled: AtomicBool::new(false),
+            profile: AtomicI64::new(0),
         }
+    }
+
+    pub(crate) fn set_profile(&self, id: i64) {
+        self.profile.store(id, Ordering::Relaxed);
+    }
+
+    /// The profile this tab belongs to (0 until it is set).
+    pub fn profile_id(&self) -> i64 {
+        self.profile.load(Ordering::Relaxed)
     }
 
     pub(crate) fn caller(&self) -> Option<Caller> {

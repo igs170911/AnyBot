@@ -44,7 +44,8 @@ async fn turn_streams_deltas_then_done() {
     say(&s, "c1", "嗨").await;
     wait_for(&s.db, s.thread, "turn.ended", 1).await;
     wait_idle(&s).await;
-    let k = kinds(&s.db, s.thread).await;
+    let mut k = kinds(&s.db, s.thread).await;
+    k.retain(|k| k != "memory.carried");
     assert_eq!(k[0], "chat.user");
     assert_eq!(k[1], "turn.started");
     assert_eq!(&k[k.len() - 3..], ["model.call", "text.done", "turn.ended"]);

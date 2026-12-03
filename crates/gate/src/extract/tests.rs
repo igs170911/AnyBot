@@ -151,6 +151,7 @@ fn every_browser_action_counts_as_one_of_the_rule_actions() {
         ("upload", "upload"),
         ("download", "download"),
         ("eval", "eval"),
+        ("submit", "submit"),
     ] {
         assert_eq!(a(given), rule, "{given}");
     }

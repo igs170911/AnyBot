@@ -8,6 +8,7 @@ use super::{Snapshot, arg, int, report};
 use crate::error::{Error, Result};
 use crate::page::Page;
 use crate::pool::Browser;
+use crate::send::{self, How};
 use crate::words;
 
 const TARGET: &str = include_str!("../js/target.js");
@@ -76,17 +77,35 @@ async fn ask_label(page: &Page, action: &str, args: &Value, label: &str) -> Resu
     page.ask(action, label).await.map_err(Error::Other)
 }
 
-async fn click(page: &Page, args: &Value) -> Result<String> {
+async fn click(browser: &Browser, page: &Page, args: &Value, ctx: &ToolContext) -> Result<String> {
     let t = locate(page, args).await?;
     ask_label(page, "click", args, &t.label).await?;
     if t.disabled {
         return Err(Error::Other(words::is_disabled(&t.label)));
     }
+    let how = How::Click {
+        word: send::is_send_word(&t.label),
+    };
+    let sending = send::before(browser, page, ctx, how, &t.label).await?;
     let before = Snapshot::of(page).await;
     mouse(page, "mouseMoved", &t, "none", 0).await?;
     mouse(page, "mousePressed", &t, "left", 1).await?;
     mouse(page, "mouseReleased", &t, "left", 1).await?;
-    Ok(report(page, &before).await)
+    let out = report(page, &before).await;
+    finish(browser, page, sending, out).await
+}
+
+/// The result of a step, with what the page showed after it if it sent something.
+pub(super) async fn finish(
+    browser: &Browser,
+    page: &Page,
+    sending: Option<send::Pending>,
+    out: String,
+) -> Result<String> {
+    match sending {
+        Some(p) => send::after(browser, page, p, out).await,
+        None => Ok(out),
+    }
 }
 
 async fn hover(page: &Page, args: &Value) -> Result<String> {
@@ -148,12 +167,12 @@ async fn key(page: &Page, name: &str) -> Result<()> {
     page.input("Input.dispatchKeyEvent", up).await
 }
 
-/// Press Enter (after a secret was filled in).
+/// Press Enter after a secret was filled in, as `type` with `submit` does.
 pub(super) async fn press_enter(page: &Page) -> Result<()> {
     key(page, "Enter").await
 }
 
-async fn press(page: &Page, args: &Value) -> Result<String> {
+async fn press(browser: &Browser, page: &Page, args: &Value, ctx: &ToolContext) -> Result<String> {
     let name = arg(args, "key").ok_or_else(|| Error::Other(words::need("key")))?;
     if key_of(name).is_none() {
         return Err(Error::Other(words::bad_key(name)));
@@ -163,12 +182,23 @@ async fn press(page: &Page, args: &Value) -> Result<String> {
         page.script(FILL, &json!({ "id": t.id, "clear": false }))
             .await?;
     }
+    let sending = if key_of(name).is_some_and(|k| k.0 == "Enter") {
+        send::before(browser, page, ctx, How::Enter, name).await?
+    } else {
+        None
+    };
     let before = Snapshot::of(page).await;
     key(page, name).await?;
-    Ok(report(page, &before).await)
+    let out = report(page, &before).await;
+    finish(browser, page, sending, out).await
 }
 
-async fn type_text(page: &Page, args: &Value) -> Result<String> {
+async fn type_text(
+    browser: &Browser,
+    page: &Page,
+    args: &Value,
+    ctx: &ToolContext,
+) -> Result<String> {
     let value = args
         .get("value")
         .and_then(Value::as_str)
@@ -185,7 +215,9 @@ async fn type_text(page: &Page, args: &Value) -> Result<String> {
     // a paste: one event for the whole text, line breaks included
     page.cmd("Input.insertText", json!({ "text": value }))
         .await?;
+    let mut sending = None;
     if args.get("submit").and_then(Value::as_bool) == Some(true) {
+        sending = send::before(browser, page, ctx, How::Enter, &t.label).await?;
         key(page, "Enter").await?;
     }
     let mut out = report(page, &before).await;
@@ -201,7 +233,7 @@ async fn type_text(page: &Page, args: &Value) -> Result<String> {
     };
     out.push('\n');
     out.push_str(&words::field_now(&t.label, &shown));
-    Ok(out)
+    finish(browser, page, sending, out).await
 }
 
 async fn select(page: &Page, args: &Value) -> Result<String> {
@@ -270,19 +302,22 @@ pub async fn run(
     args: &Value,
     ctx: &ToolContext,
 ) -> Result<ToolOutput> {
+    if action == "type" && args.get("secret").is_some() && browser.vault().is_none() {
+        return Err(Error::Other(words::NO_VAULT.to_owned()));
+    }
     let page = page_of(browser, args, ctx).await?;
     // a dialog that is open blocks every step except answering it
     if action != "dialog" && page.state().dialog().is_some() {
         return Err(Error::Dialog);
     }
     let text = match action {
-        "click" => click(&page, args).await?,
+        "click" => click(browser, &page, args, ctx).await?,
         "hover" => hover(&page, args).await?,
         "type" if args.get("secret").is_some() => {
             super::secret::fill(browser, &page, args, ctx).await?
         }
-        "type" => type_text(&page, args).await?,
-        "press" => press(&page, args).await?,
+        "type" => type_text(browser, &page, args, ctx).await?,
+        "press" => press(browser, &page, args, ctx).await?,
         "select" => select(&page, args).await?,
         "scroll" => scroll(&page, args).await?,
         _ => dialog(&page, args).await?,

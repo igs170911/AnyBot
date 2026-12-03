@@ -22,6 +22,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_provider", "Service not found"),
     ("err.not_found_secret", "Secret not found"),
     ("err.not_found_file", "File not found"),
+    ("err.not_found_note", "Note not found"),
+    (
+        "err.note_title",
+        "A title is 1 to 80 characters on one line",
+    ),
+    ("err.note_taken", "A note with this title already exists"),
+    (
+        "err.note_scope",
+        "A note with no owner can only be for all Bots",
+    ),
     ("err.table_unreadable", "This spreadsheet could not be read"),
     (
         "err.price_bad",
@@ -314,6 +324,22 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.browser.close_when_done.help",
         "When a run ends and nothing else uses the browser, quit it (logins are kept).",
+    ),
+    (
+        "settings.browser.confirm_s.label",
+        "Seconds to confirm a post",
+    ),
+    (
+        "settings.browser.confirm_s.help",
+        "After a Bot sends something it re-reads the page for this long to see that it went out.",
+    ),
+    (
+        "settings.browser.post_keep_days.label",
+        "Days to keep the post log",
+    ),
+    (
+        "settings.browser.post_keep_days.help",
+        "A profile answers the same article only once within this many days.",
     ),
     (
         "err.bad_browser_profile",

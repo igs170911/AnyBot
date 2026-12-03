@@ -6,6 +6,9 @@ mod batch;
 mod call;
 #[cfg(test)]
 mod call_tests;
+mod carry;
+#[cfg(test)]
+mod carry_tests;
 mod context;
 #[cfg(test)]
 mod context_tests;
@@ -139,6 +142,8 @@ struct Turn<'a> {
     base: Base,
     /// The skill list of the prompt, worked out when the turn starts.
     skills: String,
+    /// The notes that are always in the prompt, read when the turn started so the prompt stays the same all turn (NFR-mem-7).
+    memory: String,
     set: LoopSettings,
     /// The tools offered to the model.
     tools: Vec<Arc<dyn Tool>>,
