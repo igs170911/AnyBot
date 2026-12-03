@@ -21,9 +21,11 @@ fn big(chars: usize) -> std::sync::Arc<Probe> {
     Probe::new("look", move |_| ToolOutput::ok("x".repeat(chars)))
 }
 
-async fn small_window(l: &L) {
-    l.set("bot.context_tokens", json!(4000)).await;
-    l.set("bot.keep_messages", json!(2)).await;
+fn small_window(l: &L) {
+    l.tune(|t| {
+        t.window = 4000;
+        t.keep = 2;
+    });
 }
 
 /// Long words and a call in every step, until `n` steps; then the answer.
@@ -54,7 +56,7 @@ async fn old_tool_results_are_collapsed_first_without_asking_the_model() {
         }
     };
     let l = lp("ctx-collapse", vec![big(2000)], None, rule).await;
-    small_window(&l).await;
+    small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
     assert!(!l.bodies("context.collapsed").await.is_empty());
@@ -84,7 +86,7 @@ async fn old_tool_results_are_collapsed_first_without_asking_the_model() {
 async fn the_summary_is_written_in_the_background_and_put_in_between_two_steps() {
     let rule = talkative(8, 600, Duration::from_millis(500));
     let l = lp("ctx-summary", vec![Probe::ok("look")], None, rule).await;
-    small_window(&l).await;
+    small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
     let all = l.gw.requests();
@@ -121,7 +123,7 @@ async fn the_summary_is_written_in_the_background_and_put_in_between_two_steps()
 async fn at_the_hard_limit_the_loop_waits_for_the_summary() {
     let rule = talkative(9, 600, Duration::from_millis(400));
     let l = lp("ctx-wait", vec![Probe::ok("look")], None, rule).await;
-    small_window(&l).await;
+    small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
     let steps: Vec<_> = l.gw.steps();
@@ -144,7 +146,7 @@ async fn when_even_a_summary_does_not_fit_the_turn_ends_with_the_reason() {
         Reply::calls(&[("c", "look", json!({ "n": k }))]).with_text(&"字".repeat(10_000))
     };
     let l = lp("ctx-nofit", vec![Probe::ok("look")], None, rule).await;
-    small_window(&l).await;
+    small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
     let end = l.ended().await;
@@ -229,7 +231,7 @@ async fn manual_summary_and_the_length_bar() {
         }
     };
     let l = lp("ctx-manual", vec![], None, rule).await;
-    l.set("bot.keep_messages", json!(2)).await;
+    l.tune(|t| t.keep = 2);
     for (i, t) in ["一", "二", "三"].iter().enumerate() {
         l.say(&format!("c{i}"), &t.repeat(300)).await;
         l.wait("turn.ended", i + 1).await;
@@ -266,7 +268,7 @@ async fn a_tool_result_that_overfills_is_put_away_before_sending() {
         }
     };
     let l = lp("ctx-overfill", vec![big(14_000)], None, rule).await;
-    small_window(&l).await;
+    small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
     assert_eq!(l.ended().await["reason"], "done");

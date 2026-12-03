@@ -95,7 +95,6 @@ export const err: Messages["err"] = {
   setting_wrong_bool: "Wrong type: yes or no is needed",
   setting_range: "Out of range: {min} to {max}",
   setting_option: "Choose one of: {options}",
-  setting_timezone: "Unknown time zone",
   turn_not_interrupted: "That turn was not interrupted",
   nothing_to_summarize: "There is nothing to summarize yet",
   no_model: "This Bot has no model yet",

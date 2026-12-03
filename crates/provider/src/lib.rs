@@ -27,6 +27,6 @@ pub use locality::{Locality, locality, normalize_base_url};
 pub use openai::{Credit, OpenAi};
 pub use retry::{Backoff, MAX_RETRIES};
 pub use service::Service;
-pub use timeouts::{CONNECT_KEY, FIRST_TOKEN_KEY, IDLE_KEY, Timeouts};
+pub use timeouts::Timeouts;
 pub use types::{DoneReason, Event, Message, Part, Request, Role, Thinking, Tool, Usage};
 pub use words::CHECK_PROMPT;

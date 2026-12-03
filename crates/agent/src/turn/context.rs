@@ -137,11 +137,7 @@ impl Turn<'_> {
         let Some(m) = self.model().cloned() else {
             return Ok(());
         };
-        let model = if self.set.summary_model.is_empty() {
-            m.model
-        } else {
-            self.set.summary_model.clone()
-        };
+        let model = m.model;
         let recent = recent_user(&events, boundary, crate::looping::RECENT_SAYINGS);
         let gateway = self.agent.inner.gateway.clone();
         let (tx, rx) = tokio::sync::oneshot::channel();

@@ -78,7 +78,7 @@ test("bot_change_history_lists_before_after_and_restores", async ({
 test("system_change_history_on_phone", async ({ browser }) => {
   const { server, ctx } = await start(browser, 390, 844, true);
   try {
-    await ctx.request.put("/api/settings/provider.idle_timeout_s", {
+    await ctx.request.put("/api/settings/files.max_mb", {
       data: { value: 99 },
     });
     const page = await ctx.newPage();
@@ -91,9 +91,7 @@ test("system_change_history_on_phone", async ({ browser }) => {
     await box.getByRole("button", { name: /^還原/ }).click();
     await expect
       .poll(async () => {
-        const r = await ctx.request.get(
-          "/api/settings/provider.idle_timeout_s",
-        );
+        const r = await ctx.request.get("/api/settings/files.max_mb");
         return ((await r.json()) as { source: string }).source;
       })
       .toBe("builtin");

@@ -2,12 +2,11 @@
 
 use std::time::Duration;
 
-use anybot_provider::{Acp, AcpPool, AgentSpec, ErrorKind, Failure, ProviderError};
+use anybot_provider::{Acp, AcpPool, AgentSpec, ErrorKind, Failure, ProviderError, Timeouts};
 use anybot_store::{Db, Provider};
 use axum::Json;
 use serde_json::{Value, json};
 
-use super::timeouts_of;
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -16,7 +15,7 @@ const TEST_LIMIT: Duration = Duration::from_secs(60);
 
 /// A client for an external agent: its start command is the user's own or
 /// the default of its kind; working folders live in `<data>/agents`.
-pub(super) async fn client(db: &Db, pool: &AcpPool, p: &Provider) -> Result<Acp, ProviderError> {
+pub(super) fn client(db: &Db, pool: &AcpPool, p: &Provider) -> Result<Acp, ProviderError> {
     let kind = p.agent_kind.as_deref().and_then(anybot_core::agent_kind);
     let Some(kind) = kind else {
         return Err(ProviderError::new(ErrorKind::Unsupported));
@@ -32,10 +31,7 @@ pub(super) async fn client(db: &Db, pool: &AcpPool, p: &Provider) -> Result<Acp,
         .path()
         .parent()
         .map_or_else(|| "agents".into(), |d| d.join("agents"));
-    let t = timeouts_of(db)
-        .await
-        .map_err(|_| ProviderError::new(ErrorKind::Other))?;
-    Ok(Acp::new(spec, dir, pool.clone(), t))
+    Ok(Acp::new(spec, dir, pool.clone(), Timeouts::default()))
 }
 
 fn answer(state: &str, agent: Option<&str>, message: &str) -> Value {
@@ -56,7 +52,7 @@ pub(super) fn level_of(p: &Provider) -> Option<&str> {
 /// answer is `{state, level, agent, message}` where state is `missing`,
 /// `login`, `ok` or `error`; the result is remembered with the services.
 pub(super) async fn test(state: &AppState, p: &Provider) -> Result<Json<Value>, ApiError> {
-    let acp = match client(state.db(), state.acp(), p).await {
+    let acp = match client(state.db(), state.acp(), p) {
         Ok(a) => a,
         Err(e) => return Ok(Json(answer("error", None, &e.message))),
     };

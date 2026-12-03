@@ -82,8 +82,8 @@ test("drawer_changes_model_without_leaving_chat", async ({ page, context }) => {
     await expect(
       drawer.getByRole("button", { name: "主要模型" }),
     ).toContainText("服務乙桌");
-    await drawer.getByLabel("瀏覽器").click();
-    await expect(page.getByText("已儲存：瀏覽器開啟")).toBeVisible();
+    await drawer.getByLabel("檔案與指令").click();
+    await expect(page.getByText(/已儲存：檔案與指令(開啟|關閉)/)).toBeVisible();
     expect(page.url()).toBe(url);
     expect(b).toBeGreaterThan(0);
     await page.screenshot({ path: `${SCREENS}/drawer.png` });

@@ -15,7 +15,7 @@ fn rule(target: &str, result: &str) -> NewGateRule {
     }
 }
 
-// FR-gate-4, FR-gate-7
+// FR-gate-4, FR-gate-6, FR-gate-7, FR-set-8
 #[tokio::test]
 async fn a_bot_gets_a_copy_of_the_template_once() {
     let db = Db::open(&temp_dir("gate-seed")).unwrap();
@@ -72,7 +72,7 @@ async fn a_bad_rule_is_refused_with_a_code() {
 
 // FR-gate-20
 #[tokio::test]
-async fn hits_are_counted_and_lists_can_be_copied() {
+async fn hits_are_counted() {
     let db = Db::open(&temp_dir("gate-hits")).unwrap();
     let rules = db.gate_rules(1).await.unwrap();
     let id = rules[0].id;
@@ -80,12 +80,6 @@ async fn hits_are_counted_and_lists_can_be_copied() {
     let again = db.gate_rules(1).await.unwrap();
     assert_eq!(again[0].hits, 2);
     assert!(again[0].last_hit_ms.is_some());
-    db.gate_add_rule(1, rule("/only/mine", "ask"))
-        .await
-        .unwrap();
-    let n = db.gate_copy_rules(1, 2).await.unwrap();
-    assert_eq!(n, rules.len() + 1);
-    assert_eq!(db.gate_rules(2).await.unwrap().len(), n);
 }
 
 #[tokio::test]

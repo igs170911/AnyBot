@@ -18,11 +18,12 @@ test("create_bot_from_template", async ({ page, context }) => {
   await newBot(page, "研究助理", "小研");
   await expect(page.getByLabel("指示")).not.toBeEmpty();
   await expect(
-    page.getByRole("switch", { name: "瀏覽器", exact: true }),
-  ).toBeChecked();
-  await expect(
-    page.getByRole("switch", { name: "螢幕", exact: true }),
+    page.getByRole("switch", { name: "檔案與指令", exact: true }),
   ).not.toBeChecked();
+  // browser and screen are sockets in the settings list, not drawn (wiki 103)
+  await expect(
+    page.getByRole("switch", { name: "瀏覽器", exact: true }),
+  ).toHaveCount(0);
   await page.screenshot({ path: `${SCREENS}/bot-page.png`, fullPage: true });
 
   // a second Bot with the same name (any case) is refused
@@ -75,16 +76,18 @@ test("bot_setting_override_and_reset", async ({ page, context }) => {
   await newBot(page, "空白", "設定測試");
   const advanced = page.getByRole("button", { name: /進階/ });
   await advanced.click();
-  const threads = page.getByLabel("同時對話數", { exact: true });
-  await expect(threads).toHaveValue("3");
-  await threads.fill("5");
-  await threads.blur();
+  const steps = page.getByLabel("步數上限", { exact: true });
+  await expect(steps).toHaveValue("8000");
+  await steps.fill("5");
+  await steps.blur();
   await expect(advanced).toContainText("有 1 項跟預設不同");
   await page.reload();
   await page.getByRole("button", { name: /進階/ }).click();
-  await expect(page.getByLabel("同時對話數", { exact: true })).toHaveValue("5");
-  await page.getByRole("button", { name: "還原 同時對話數" }).click();
-  await expect(page.getByLabel("同時對話數", { exact: true })).toHaveValue("3");
+  await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("5");
+  await page.getByRole("button", { name: "還原 步數上限" }).click();
+  await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue(
+    "8000",
+  );
   await expect(page.getByRole("button", { name: /進階/ })).not.toContainText(
     "跟預設不同",
   );
@@ -92,13 +95,13 @@ test("bot_setting_override_and_reset", async ({ page, context }) => {
   // the shared default is inherited until the Bot sets its own value
   await page.goto("/#/manage/bot/default");
   await page.getByRole("button", { name: /進階/ }).click();
-  await page.getByLabel("同時對話數", { exact: true }).fill("2");
-  await page.getByLabel("同時對話數", { exact: true }).blur();
+  await page.getByLabel("步數上限", { exact: true }).fill("2");
+  await page.getByLabel("步數上限", { exact: true }).blur();
   await expect(page.getByRole("button", { name: /進階/ })).toContainText(
     "有 1 項改過",
   );
   await page.goto("/#/manage/bot");
   await page.getByRole("link", { name: "設定測試" }).click();
   await page.getByRole("button", { name: /進階/ }).click();
-  await expect(page.getByLabel("同時對話數", { exact: true })).toHaveValue("2");
+  await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("2");
 });

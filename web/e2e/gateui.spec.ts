@@ -89,17 +89,17 @@ test("a setting changed in one tab shows in another without a reload", async ({
   const bot = ((await r.json()) as { id: number }).id;
   await page.goto(`/#/manage/bot/${bot}`);
   await page.getByRole("button", { name: /進階/ }).click();
-  const threads = page.getByLabel("同時對話數", { exact: true });
-  const first = await threads.inputValue();
+  const steps = page.getByLabel("步數上限", { exact: true });
+  const first = await steps.inputValue();
   const next = first === "7" ? "8" : "7";
   // the other tab
   const other = await context.newPage();
   await other.goto(`/#/manage/bot/${bot}`);
   await other.getByRole("button", { name: /進階/ }).click();
-  const there = other.getByLabel("同時對話數", { exact: true });
+  const there = other.getByLabel("步數上限", { exact: true });
   await there.fill(next);
   await there.blur();
-  await expect(threads).toHaveValue(next);
+  await expect(steps).toHaveValue(next);
   await page.screenshot({ path: `${SCREENS}/settings-sync-1440.png` });
   // the theme follows too
   await page.goto("/#/manage/system");

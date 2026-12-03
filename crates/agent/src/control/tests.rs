@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use anybot_provider::{ErrorKind, Request};
-use anybot_store::{BotModel, NewBot, NewProvider, Target};
+use anybot_store::{BotModel, NewBot, NewProvider};
 use serde_json::json;
 
 use crate::test_support::lp::{L, lp};
@@ -23,7 +23,7 @@ fn plain(r: &Request) -> Reply {
 /// `n` finished turns, each with a long question.
 async fn talked(name: &str, n: usize, rule: fn(&Request) -> Reply) -> L {
     let l = lp(name, vec![], None, rule).await;
-    l.set("bot.keep_messages", json!(2)).await;
+    l.tune(|t| t.keep = 2);
     for i in 0..n {
         l.say(&format!("c{i}"), &"字".repeat(200)).await;
         l.wait("turn.ended", i + 1).await;
@@ -135,7 +135,7 @@ async fn a_failed_summary_says_why_and_stores_nothing() {
 }
 
 #[tokio::test]
-async fn the_summary_is_written_by_the_chosen_model() {
+async fn the_summary_is_written_by_the_bots_own_model() {
     let l = talked("ctl-model", 3, plain).await;
     l.agent.summarize_now(l.thread).await.unwrap();
     let asked = |l: &L| -> Vec<String> {
@@ -145,18 +145,7 @@ async fn the_summary_is_written_by_the_chosen_model() {
             .map(|r| r.model.clone())
             .collect()
     };
-    assert_eq!(asked(&l), ["m0"], "the Bot's own model by default");
-    l.set("bot.summary_model", json!("cheap")).await;
-    for i in 3..5 {
-        l.say(&format!("c{i}"), &"字".repeat(200)).await;
-        l.wait("turn.ended", i + 1).await;
-        // a turn lets go of the thread a moment after storing its end
-        while l.agent.is_running(l.thread) {
-            tokio::task::yield_now().await;
-        }
-    }
-    l.agent.summarize_now(l.thread).await.unwrap();
-    assert_eq!(asked(&l), ["m0", "cheap"]);
+    assert_eq!(asked(&l), ["m0"]);
 }
 
 #[tokio::test]
@@ -178,11 +167,13 @@ async fn a_manual_summary_records_where_it_stops_and_what_the_user_said() {
 
 // FR-loop-13, FR-loop-20
 #[tokio::test]
-async fn the_length_bar_follows_the_settings() {
+async fn the_length_bar_follows_the_internal_values() {
     let l = talked("ctl-bar", 2, plain).await;
-    l.set("bot.context_tokens", json!(4000)).await;
-    l.set("bot.summary_start_pct", json!(20)).await;
-    l.set("bot.summary_stop_pct", json!(40)).await;
+    l.tune(|t| {
+        t.window = 4000;
+        t.start_pct = 20;
+        t.stop_pct = 40;
+    });
     let i = l.agent.context_info(l.thread).await.unwrap();
     assert_eq!((i.window, i.start_pct, i.stop_pct), (4000, 20, 40));
     assert_eq!(u64::from(i.percent), i.tokens * 100 / 4000);
@@ -216,7 +207,7 @@ async fn the_latest_real_count_corrects_the_guess() {
 }
 
 #[tokio::test]
-async fn a_group_chat_uses_its_first_members_settings() {
+async fn a_group_chat_is_measured_for_its_first_member() {
     let db = temp_db("ctl-group");
     let fake = Arc::new(Fake::default());
     let gw: Arc<dyn Gateway> = fake;
@@ -250,25 +241,10 @@ async fn a_group_chat_uses_its_first_members_settings() {
     }
     let group = db.create_group_chat(None, None).await.unwrap();
     let thread = db.thread_for_bot(group.id).await.unwrap().unwrap().id;
-    let first = db.group_members(group.id).await.unwrap()[0];
-    let other = members.iter().find(|m| **m != first).unwrap();
-    db.set_setting(
-        "bot.context_tokens",
-        Target::Bot(first),
-        json!(4000),
-        "test",
-    )
-    .await
-    .unwrap();
-    db.set_setting(
-        "bot.context_tokens",
-        Target::Bot(*other),
-        json!(9000),
-        "test",
-    )
-    .await
-    .unwrap();
-    assert_eq!(agent.context_info(thread).await.unwrap().window, 4000);
+    let info = agent.context_info(thread).await.unwrap();
+    assert_eq!(info.window, 128_000);
+    assert!(info.tokens > 0);
+    assert!(!info.summarized);
 }
 
 // FR-loop-3

@@ -44,14 +44,6 @@ export const ui: Messages["ui"] = {
   },
   advanced: {
     maxSteps: "Step limit",
-    maxThreads: "Concurrent chats",
-    stuck: "When stuck",
-    ask: "Ask me",
-    switch: "Switch to backup",
-    stop: "Stop",
-    summaryModel: "Summary model",
-    memory: "Tidy memory",
-    postCheck: "Check afterwards",
     loadFailed: "Couldn't load the settings",
   },
   md: {
@@ -80,8 +72,6 @@ export const ui: Messages["ui"] = {
   },
   ability: {
     files: "Files and commands",
-    browser: "Browser",
-    screen: "Screen",
     askAll: "Ask for all",
     rules: "By rules",
     allowAll: "Allow all",
