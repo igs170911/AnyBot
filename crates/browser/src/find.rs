@@ -36,7 +36,7 @@ fn is_program(p: &Path) -> bool {
     std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
-/// The first browser found in `dirs` (by [`NAMES`] order), then in `mac`.
+/// The first browser found in `dirs` (by `NAMES` order), then in `mac`.
 pub fn find_in(dirs: &[PathBuf], mac: &[PathBuf]) -> Option<PathBuf> {
     NAMES
         .iter()
