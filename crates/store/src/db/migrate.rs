@@ -142,6 +142,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0032_skills",
         sql: include_str!("../../migrations/0032_skills.sql"),
     },
+    Migration {
+        name: "0033_skill_harmless",
+        sql: include_str!("../../migrations/0033_skill_harmless.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

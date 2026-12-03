@@ -69,6 +69,10 @@ pub async fn serve(
     if let Err(e) = state.tls().refresh(state.db(), state.vault()).await {
         eprintln!("https certificate setup failed, using http: {e}");
     }
+    // the built-in skills go in the library the first time (FR-skill-7)
+    if let Err(e) = anybot_skills::seed(state.db()).await {
+        eprintln!("adding the built-in skills failed: {e}");
+    }
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));
     tokio::spawn(logs::trace_turns(state.clone()));

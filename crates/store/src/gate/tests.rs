@@ -136,3 +136,24 @@ async fn an_older_database_gets_the_new_harmless_tools_once() {
         "a removed rule stays removed"
     );
 }
+
+const MIGRATION_0033: &str = include_str!("../../migrations/0033_skill_harmless.sql");
+
+#[tokio::test]
+async fn an_older_database_gets_use_skill_allowed_once() {
+    let db = Db::open(&temp_dir("gate-0033")).unwrap();
+    for bot in [7, 8] {
+        for r in db.gate_rules(bot).await.unwrap() {
+            if r.target == "use_skill" || (bot == 8 && r.note == "@harmless") {
+                db.gate_delete_rule(r.id).await.unwrap();
+            }
+        }
+    }
+    for _ in 0..2 {
+        db.write(|c| Ok(c.execute_batch(MIGRATION_0033)?))
+            .await
+            .unwrap();
+    }
+    assert_eq!(targets(&db.gate_rules(7).await.unwrap(), "use_skill"), 1);
+    assert_eq!(targets(&db.gate_rules(8).await.unwrap(), "use_skill"), 0);
+}
