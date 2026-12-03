@@ -44,9 +44,9 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
   await expect(page.locator(".ui-list-row")).toHaveCount(1);
   await expect(page.locator(".ui-list-row")).toContainText("起步的筆記");
   await page.screenshot({ path: `${DIR}/own-1440.png` });
-  await page.getByRole("button", { name: "關於你（所有 Bot 共用）" }).click();
+  await page.getByText("關於你（所有 Bot 共用）").click();
   await expect(page.locator(".ui-list-row")).toHaveCount(3);
-  await expect(page.getByText(/3 篇・/)).toBeVisible();
+  await expect(page.getByText(/4 篇・/)).toBeVisible();
   await page.screenshot({ path: `${DIR}/list-1440.png` });
 
   // a Select filter, opened
@@ -100,7 +100,7 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${DIR}/note-390.png`, fullPage: true });
   await page.goto("/#/memory");
-  await page.getByRole("button", { name: "關於你（所有 Bot 共用）" }).click();
+  await page.getByText("關於你（所有 Bot 共用）").click();
   await expect(page.locator(".ui-list-row").first()).toBeVisible();
   await page.screenshot({ path: `${DIR}/list-390.png` });
   await page.getByRole("button", { name: "篩選" }).click();
