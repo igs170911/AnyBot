@@ -1,0 +1,130 @@
+import { Check, ChevronsUpDown } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { MENU } from "./Menu";
+import { usePlacement } from "./usePlacement";
+import "./form.css";
+
+export type SelectOption<T extends string> = { value: T; label: string };
+
+/**
+ * Pick one from a list (never a native `<select>`). The list is placed by
+ * usePlacement and wears the menu look. Keys: Up/Down move, Enter picks, Esc
+ * closes, typing jumps to the next option that starts with those letters.
+ */
+export function Select<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: SelectOption<T>[];
+  onChange: (v: T) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const typed = useRef({ text: "", at: 0 });
+  const pop = usePlacement(open, box, { align: "start", scroll: true });
+  const current = options.find((o) => o.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (!(e.target instanceof Node && box.current?.contains(e.target)))
+        setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
+
+  const openList = () => {
+    setActive(
+      Math.max(
+        0,
+        options.findIndex((o) => o.value === value),
+      ),
+    );
+    setOpen(true);
+  };
+  const close = () => {
+    setOpen(false);
+    btn.current?.focus();
+  };
+  const choose = (o: SelectOption<T> | undefined) => {
+    if (!o) return;
+    onChange(o.value);
+    close();
+  };
+  const jump = (ch: string) => {
+    const now = Date.now();
+    const text = (now - typed.current.at > 700 ? "" : typed.current.text) + ch;
+    typed.current = { text, at: now };
+    const lower = text.toLowerCase();
+    const at = options.findIndex((o) =>
+      o.label.toLowerCase().startsWith(lower),
+    );
+    if (at >= 0) setActive(at);
+  };
+  const key = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      close();
+    } else if (e.key === "ArrowDown")
+      setActive((a) => Math.min(a + 1, options.length - 1));
+    else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
+    else if (e.key === "Enter") choose(options[active]);
+    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) jump(e.key);
+    else return;
+    e.preventDefault();
+  };
+
+  return (
+    <div className="ui-select" ref={box}>
+      <button
+        type="button"
+        ref={btn}
+        className="ui-select-btn"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => (open ? setOpen(false) : openList())}
+      >
+        <span>{current?.label ?? ""}</span>
+        <ChevronsUpDown size={16} aria-hidden="true" />
+      </button>
+      {open ? (
+        <div
+          className={`${MENU} ui-select-list`}
+          role="listbox"
+          aria-label={label}
+          tabIndex={-1}
+          ref={(el) => {
+            pop.current = el;
+            el?.focus();
+          }}
+          onKeyDown={key}
+        >
+          {options.map((o, i) => (
+            <button
+              key={o.value}
+              type="button"
+              role="option"
+              aria-selected={o.value === value}
+              className={`ui-menu-item${i === active ? " active" : ""}`}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(o)}
+            >
+              <span className="ui-menu-label">{o.label}</span>
+              {o.value === value ? (
+                <Check size={16} aria-hidden="true" />
+              ) : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}

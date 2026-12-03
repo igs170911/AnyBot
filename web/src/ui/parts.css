@@ -1,0 +1,223 @@
+/* Section, FieldRow, ListRow, TileCard, Disclosure, EmptyState, Skeleton, ErrorNote (docs/UI.md 第三、七節) */
+.ui-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+}
+
+.ui-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ui-section-head h2 {
+  flex: 1;
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+
+.ui-section-hint {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.ui-field-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+}
+
+.ui-field-row + .ui-field-row {
+  border-top: 1px solid var(--line);
+}
+
+.ui-field-label {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: none;
+  width: 200px;
+}
+
+.ui-field-row.inherit .ui-field-label {
+  color: var(--sub);
+}
+
+.ui-field-row.own .ui-field-label {
+  font-weight: 600;
+}
+
+.ui-field-label i {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--rpill);
+  background: var(--acc);
+}
+
+.ui-field-control {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s1);
+}
+
+.ui-list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+}
+
+.ui-list-row + .ui-list-row {
+  border-top: 1px solid var(--line);
+}
+
+.ui-list-icon {
+  flex: none;
+  color: var(--sub);
+}
+
+.ui-list-lead {
+  flex: none;
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-list-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.ui-list-title {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-list-meta,
+.ui-list-time {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.ui-list-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-list-time {
+  flex: none;
+}
+
+.ui-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.ui-tile-pic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ui-tile-name {
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.ui-disclosure-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--sub);
+}
+
+.ui-disclosure-body {
+  padding-top: var(--s2);
+}
+
+.ui-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s4) var(--s3);
+  color: var(--sub);
+  text-align: center;
+}
+
+.ui-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.ui-skeleton i {
+  height: 40px;
+  border-radius: var(--r1);
+  background: var(--raise);
+  animation: ui-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes ui-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.ui-error-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r1);
+  background: var(--st-error-bg);
+  color: var(--st-error);
+}
+
+.ui-error-note span {
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .ui-field-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s1);
+  }
+
+  .ui-field-label {
+    width: auto;
+  }
+
+  .ui-field-control {
+    justify-content: flex-start;
+  }
+}

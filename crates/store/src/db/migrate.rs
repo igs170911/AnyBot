@@ -159,6 +159,18 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0036_memory.sql"),
     },
     Migration {
+        name: "0037_browser_posts",
+        sql: include_str!("../../migrations/0037_browser_posts.sql"),
+    },
+    Migration {
+        name: "0038_skill_pending",
+        sql: include_str!("../../migrations/0038_skill_pending.sql"),
+    },
+    Migration {
+        name: "0039_skill_market",
+        sql: include_str!("../../migrations/0039_skill_market.sql"),
+    },
+    Migration {
         name: "0041_memory_curate",
         sql: include_str!("../../migrations/0041_memory_curate.sql"),
     },

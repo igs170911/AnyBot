@@ -1,9 +1,3 @@
-.page-head {
-  position: absolute;
-  top: -2px;
-  right: 0;
-}
-
 .services {
   list-style: none;
   border: 1px solid var(--line);

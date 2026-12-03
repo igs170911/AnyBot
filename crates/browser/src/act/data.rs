@@ -27,6 +27,9 @@ fn home() -> PathBuf {
 /// Run `args.js` in the page; the browser refuses anything that would change it.
 async fn eval(page: &Page, args: &Value) -> Result<String> {
     let js = arg(args, "js").ok_or_else(|| Error::Other(words::need("js")))?;
+    if page.state().has_secret() {
+        return Err(Error::Other(words::EVAL_AFTER_SECRET.to_owned()));
+    }
     match page.evaluate_as(js, true).await {
         Ok(v) => {
             let text = match v {

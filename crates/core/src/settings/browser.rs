@@ -33,4 +33,26 @@ pub(super) static DEFS: &[SettingDef] = &[
         kind: SettingKind::Bool { default: true },
         internal: true,
     },
+    SettingDef {
+        key: "browser.confirm_s",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 60,
+            default: 8,
+        },
+        internal: true,
+    },
+    SettingDef {
+        key: "browser.post_keep_days",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Int {
+            min: 1,
+            max: 3650,
+            default: 60,
+        },
+        internal: true,
+    },
 ];

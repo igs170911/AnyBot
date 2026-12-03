@@ -8,7 +8,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Instant;
 
-use anybot_store::{BrowserProfile, Db, ViewCtx};
+use anybot_store::{BrowserProfile, Db, Vault, ViewCtx};
 use anybot_tools::{Gate, ToolContext};
 use tokio::sync::Mutex;
 
@@ -58,6 +58,7 @@ pub(crate) struct Inner {
     pub(crate) db: Db,
     gate: Arc<dyn Gate>,
     exe: StdMutex<Option<PathBuf>>,
+    vault: StdMutex<Option<Vault>>,
     running: Mutex<HashMap<i64, Running>>,
     watching: AtomicBool,
 }
@@ -95,6 +96,7 @@ impl Browser {
                 db,
                 gate,
                 exe: StdMutex::new(None),
+                vault: StdMutex::new(None),
                 running: Mutex::new(HashMap::new()),
                 watching: AtomicBool::new(false),
             }),
@@ -107,6 +109,19 @@ impl Browser {
 
     pub(crate) fn db(&self) -> &Db {
         &self.inner.db
+    }
+
+    /// Let `type` fill logins, cards and contacts from this vault (FR-sec-13).
+    #[must_use]
+    pub fn with_vault(self, vault: Vault) -> Self {
+        if let Ok(mut v) = self.inner.vault.lock() {
+            *v = Some(vault);
+        }
+        self
+    }
+
+    pub(crate) fn vault(&self) -> Option<Vault> {
+        self.inner.vault.lock().ok().and_then(|v| v.clone())
     }
 
     /// Start this program instead of looking for one (tests).
@@ -127,7 +142,7 @@ impl Browser {
         }
     }
 
-    async fn int_setting(&self, key: &str, fallback: i64) -> i64 {
+    pub(crate) async fn int_setting(&self, key: &str, fallback: i64) -> i64 {
         let ctx = ViewCtx {
             bot: None,
             device: None,
@@ -211,6 +226,7 @@ impl Browser {
         let tab = run.inst.open_tab().await?;
         let page = Page::attach(run.inst.cdp().clone(), tab, self.inner.gate.clone()).await?;
         page.set_caller(ctx);
+        page.state.set_profile(profile.id);
         run.tabs.push(Entry {
             page: page.clone(),
             owner,

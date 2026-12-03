@@ -2,16 +2,34 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--s3) var(--s2) var(--s4);
+  padding: var(--s4) var(--s3) var(--s4);
 }
 
 .pg-col {
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
+  gap: var(--s3);
   width: 100%;
-  max-width: 880px;
+  max-width: var(--col);
   margin: 0 auto;
+}
+
+.pg-full .pg-col {
+  max-width: none;
+}
+
+.pg-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  align-self: flex-start;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  text-decoration: none;
+}
+
+.pg-fill {
+  flex: 1;
 }
 
 .pg-head {
@@ -19,11 +37,19 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--s2);
+  margin-bottom: var(--s1);
 }
 
 .pg-head h1 {
   flex: 1;
   font-size: var(--fs-page);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .pg {
+    padding: var(--s3) var(--s3) var(--s4);
+  }
 }
 
 .pg-filters {

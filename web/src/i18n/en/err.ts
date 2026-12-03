@@ -11,6 +11,37 @@ export const err: Messages["err"] = {
   origin_forbidden: "This origin is not allowed",
   not_found_bot: "Bot not found",
   not_found_skill: "Skill not found",
+  skill_path_absolute:
+    '"{path}" in the skill must not be an absolute path. Nothing was kept',
+  skill_path_outside:
+    '"{path}" in the skill must not climb out of the skill folder (..). Nothing was kept',
+  skill_path_hidden:
+    '"{path}" in the skill must not be a hidden file. Nothing was kept',
+  skill_path_secret:
+    '"{path}" in the skill looks like a key file (.pem, .key, credentials). Nothing was kept',
+  skill_path_symlink:
+    '"{path}" in the skill must not be a symbolic link. Nothing was kept',
+  skill_path_twice: '"{path}" in the skill appears twice. Nothing was kept',
+  skill_too_big:
+    "Skill too big: {files} files, {mb} MB (limit {max_files} files, {max_mb} MB)",
+  skill_no_md: "There is no SKILL.md in here",
+  skill_bad_front: 'The "{field}" at the top of SKILL.md is not right',
+  skill_name_taken: 'There is already a skill called "{name}"',
+  skill_zip_bad: "That is not a zip file that can be read",
+  skill_source_unknown:
+    "Cannot tell what this is. Paste a GitHub folder address, owner/repo/path, or the address of a SKILL.md",
+  skill_remote_failed: "Could not fetch the skill: {why}",
+  skill_remote_internal:
+    "Skills cannot be fetched from this machine or an internal network",
+  skill_remote_missing: "Nothing there. Check the address",
+  skill_remote_slow: "That took too long (over 20 seconds). Try again later",
+  skill_github_limited:
+    "GitHub is not letting us fetch for now. Try again later, or download the zip and upload it",
+  skill_github_truncated:
+    "This repo is too big for GitHub to list. Upload a zip instead",
+  not_found_pending_skill:
+    "This skill waiting to be installed is gone. Add it again",
+  not_found_market_skill: "The market has no such skill",
   not_found_thread: "Chat not found",
   not_found_group: "Section not found",
   not_found_provider: "Service not found",
@@ -159,6 +190,7 @@ export const err: Messages["err"] = {
     "The master key is not usable, so the value cannot be changed",
   secret_in_use: '"{name}" is still in use ({used}) and cannot be deleted',
   secret_not_allowed: 'This Bot may not use "{name}"',
+  secret_not_fillable: '"{name}" cannot be filled into a web page',
   attachment_id_bad: "The attachment id is not valid",
   face_shape: "Unknown shape",
   face_accessory: "Unknown accessory",

@@ -79,6 +79,9 @@ pub fn judge(rules: &[GateRule], a: &Action, machine: &str, base: &Base<'_>) -> 
         if a.block_only && out != Outcome::Block {
             continue;
         }
+        if a.each_time && out == Outcome::Allow {
+            continue;
+        }
         if best.is_some_and(|(b, _)| b.strength() >= out.strength()) || !target_matches(r, a, base)
         {
             continue;

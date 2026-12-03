@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::future::Future;
 
 use anybot_agent::Agent;
+use anybot_browser::Browser;
 use anybot_files::Files;
 use anybot_gate::PermissionGate;
 use anybot_memory::Memory;
@@ -39,6 +40,7 @@ fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
+    browser: &Browser,
 ) -> (Agent, Files, Curation) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
@@ -66,6 +68,7 @@ fn make_agent(
         .with_vault(vault.clone())
         .with_tools(files.tools())
         .with_tools(memory.tools())
+        .with_tools(browser.tools(&gate.permit_check()))
         .with_tools([Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));
@@ -93,12 +96,14 @@ pub struct AppState {
     curation: Curation,
     gate: PermissionGate,
     engine: Engine,
+    browser: Browser,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
     presence: Presence,
     pusher: Pusher,
     logs: Logs,
+    skill_remote: anybot_skills::Remote,
 }
 
 impl AppState {
@@ -116,13 +121,16 @@ impl AppState {
         let engine = detect_engine();
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
-        let (agent, files, curation) = make_agent(&db, &vault, backoff, &acp, &gate, &engine);
+        let browser = Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
+        let (agent, files, curation) =
+            make_agent(&db, &vault, backoff, &acp, &gate, &engine, &browser);
         Self {
             agent,
             files,
             curation,
             engine,
             gate,
+            browser,
             acp,
             db,
             vault,
@@ -135,6 +143,7 @@ impl AppState {
             presence: Presence::default(),
             pusher: Pusher::default(),
             logs,
+            skill_remote: anybot_skills::Remote::default(),
         }
     }
 
@@ -149,6 +158,7 @@ impl AppState {
             &self.acp,
             &self.gate,
             &self.engine,
+            &self.browser,
         );
         self
     }
@@ -158,6 +168,18 @@ impl AppState {
     pub fn with_scan(mut self, scan: ScanConfig) -> Self {
         self.scan = scan;
         self
+    }
+
+    /// Fetch skills from another GitHub (tests use a fake one on this machine).
+    #[must_use]
+    pub fn with_skill_remote(mut self, remote: anybot_skills::Remote) -> Self {
+        self.skill_remote = remote;
+        self
+    }
+
+    /// Where skills are fetched from.
+    pub(crate) fn skill_remote(&self) -> &anybot_skills::Remote {
+        &self.skill_remote
     }
 
     /// Issue certificates for `names` instead of this machine's (tests have no fixed network).

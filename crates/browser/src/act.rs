@@ -14,6 +14,7 @@ use crate::words;
 
 mod data;
 mod nav;
+mod secret;
 mod see;
 mod step;
 #[cfg(test)]
@@ -121,7 +122,7 @@ pub async fn dispatch(browser: &Browser, args: &Value, ctx: &ToolContext) -> Res
             step::run(browser, action, args, ctx).await
         }
         "upload" | "download" | "eval" => data::run(browser, action, args, ctx).await,
-        "sent" => Ok(ToolOutput::error(words::NO_SENT_LOG)),
+        "sent" => Ok(ToolOutput::ok(crate::send::sent(browser, args, ctx).await?)),
         other => Err(Error::Other(words::bad_action(other))),
     }
 }
