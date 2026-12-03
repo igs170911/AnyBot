@@ -5,8 +5,8 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding: 120px 16px 16px;
-  background: rgb(0 0 0 / 0.18);
+  padding: var(--s4) var(--s3) var(--s3);
+  background: var(--scrim);
 }
 
 .pal {
@@ -19,16 +19,14 @@
   border-radius: var(--r2);
   background: var(--card);
   color: var(--ink);
-  box-shadow:
-    0 18px 50px rgb(0 0 0 / 0.22),
-    0 0 0 1px var(--line);
+  box-shadow: var(--pop-shadow);
 }
 
 .pal-input {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 16px 18px;
+  gap: var(--s1);
+  padding: var(--s3) var(--s3);
   border-bottom: 1px solid var(--line);
   color: var(--sub);
 }
@@ -39,20 +37,20 @@
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 16px;
+  font-size: var(--fs-section);
   color: var(--ink);
 }
 
 .pal kbd {
   display: inline-block;
   min-width: 18px;
-  margin-right: 3px;
-  padding: 0 5px;
+  margin-right: calc(var(--s1) / 2);
+  padding: 0 calc(var(--s1) / 2);
   border: 1px solid var(--line);
   border-radius: var(--r1);
   background: var(--raise);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-caption);
   line-height: 18px;
   text-align: center;
   color: var(--sub);
@@ -61,21 +59,21 @@
 .pal-list {
   flex: 1;
   overflow-y: auto;
-  padding-bottom: 6px;
+  padding-bottom: var(--s1);
 }
 
 .pal-head {
-  padding: 10px 18px 4px;
-  font-size: 11.5px;
+  padding: var(--s1) var(--s3) calc(var(--s1) / 2);
+  font-size: var(--fs-caption);
   color: var(--sub);
 }
 
 .pal-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s2);
   min-height: 42px;
-  padding: 0 18px;
+  padding: 0 var(--s3);
   cursor: pointer;
 }
 
@@ -105,12 +103,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--sub);
 }
 
 .pal-none {
-  padding: 24px 18px;
+  padding: var(--s4) var(--s3);
   text-align: center;
   color: var(--sub);
 }
@@ -118,15 +116,15 @@
 .pal-foot {
   display: flex;
   justify-content: space-between;
-  padding: 9px 18px;
+  padding: var(--s1) var(--s3);
   border-top: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--sub);
 }
 
 @media (max-width: 640px) {
   .pal-scrim {
-    padding-top: 56px;
+    padding-top: var(--s4);
   }
 }
 

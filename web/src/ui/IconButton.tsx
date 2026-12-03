@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import "./ui.css";
 
 /** A button that is only an icon: the label is both its name and its tooltip. */
@@ -9,7 +9,7 @@ export function IconButton({
   className,
   type = "button",
   ...rest
-}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "title"> & {
+}: Omit<ComponentProps<"button">, "aria-label" | "title"> & {
   icon: LucideIcon;
   label: string;
 }) {

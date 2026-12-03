@@ -11,7 +11,9 @@ import {
   type TestResult,
 } from "../../lib/api";
 import { AgentCardGrid } from "../../ui/AgentCards";
+import { RowButton } from "../../ui/RowButton";
 import { Segmented } from "../../ui/Segmented";
+import { TextField } from "../../ui/TextField";
 import { TestLine } from "./AddressRow";
 import { SetupNav } from "./SetupFrame";
 import { CLOUD_NAMES, canNext, hostOf, type Way } from "./setupState";
@@ -42,8 +44,7 @@ function Row({
   const label = t("setup.testPassed");
   return (
     <li className={open ? "setup-row open" : "setup-row"}>
-      <button
-        type="button"
+      <RowButton
         className="setup-row-head"
         aria-expanded={open}
         onClick={toggle}
@@ -54,7 +55,7 @@ function Row({
         {passed && (
           <CircleCheck className="tick" size={20} aria-label={label} />
         )}
-      </button>
+      </RowButton>
       {open && <div className="setup-row-body">{children}</div>}
     </li>
   );
@@ -201,9 +202,10 @@ export function StepModel({ next }: { next: () => void }) {
           passed={passed.ollama === true}
           toggle={() => toggle("ollama")}
         >
-          <label className="field">
+          <div className="field">
             <span>{t("setup.address")}</span>
-            <input
+            <TextField
+              aria-label={t("setup.address")}
               className="mono"
               value={ollamaUrl}
               placeholder={t("setup.hostPlaceholder")}
@@ -213,7 +215,7 @@ export function StepModel({ next }: { next: () => void }) {
                 setFound(null);
               }}
             />
-          </label>
+          </div>
           <TestLine
             key={ollamaUrl}
             url={ollamaUrl}
@@ -240,9 +242,10 @@ export function StepModel({ next }: { next: () => void }) {
               mark("cloud", false);
             }}
           />
-          <label className="field">
+          <div className="field">
             <span>{t("setup.key")}</span>
-            <input
+            <TextField
+              aria-label={t("setup.key")}
               type="password"
               autoComplete="off"
               value={key}
@@ -251,10 +254,11 @@ export function StepModel({ next }: { next: () => void }) {
                 mark("cloud", false);
               }}
             />
-          </label>
-          <label className="field">
+          </div>
+          <div className="field">
             <span>{t("setup.address")}</span>
-            <input
+            <TextField
+              aria-label={t("setup.address")}
               className="mono"
               value={cloudUrl ?? tpl?.base_url ?? ""}
               onChange={(e) => {
@@ -262,7 +266,7 @@ export function StepModel({ next }: { next: () => void }) {
                 mark("cloud", false);
               }}
             />
-          </label>
+          </div>
           <TestLine
             key={`${cloud}-${key}-${cloudUrl}`}
             url={cloudUrl ?? tpl?.base_url ?? ""}

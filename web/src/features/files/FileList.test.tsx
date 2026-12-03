@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { FileInfo } from "../../lib/activityApi";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { pickOption, stubBrowser } from "../../ui/browser.testutil";
 import { emit } from "../shell/events.testutil";
 import { bot } from "../shell/fixtures.testutil";
 
@@ -57,6 +58,7 @@ function file(id: string, over: Partial<FileInfo> = {}): FileInfo {
 
 let intersect: (() => void) | null = null;
 beforeEach(() => {
+  stubBrowser();
   vi.stubGlobal(
     "IntersectionObserver",
     class {
@@ -114,15 +116,9 @@ describe("FileList", () => {
     const api = fakeApi({ "GET /files": { files: [], next: null } });
     render(<FileList bots={BOTS} />);
     expect(await screen.findByText(t("outputs.empty"))).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(t("outputs.filter.kind")), {
-      target: { value: "image" },
-    });
-    fireEvent.change(screen.getByLabelText(t("outputs.filter.bot")), {
-      target: { value: "1" },
-    });
-    fireEvent.change(screen.getByLabelText(t("outputs.filter.date")), {
-      target: { value: "today" },
-    });
+    pickOption(t("outputs.filter.kind"), t("outputs.kind.image"));
+    pickOption(t("outputs.filter.bot"), "Alpha");
+    pickOption(t("outputs.filter.date"), t("outputs.filter.today"));
     fireEvent.change(screen.getByLabelText(t("outputs.filter.search")), {
       target: { value: " cat " },
     });
@@ -134,9 +130,7 @@ describe("FileList", () => {
       expect(u?.searchParams.get("q")).toBe("cat");
       expect(u?.searchParams.get("from")).not.toBeNull();
     });
-    fireEvent.change(screen.getByLabelText(t("outputs.filter.kind")), {
-      target: { value: "all" },
-    });
+    pickOption(t("outputs.filter.kind"), t("outputs.filter.allKinds"));
     fireEvent.click(
       screen.getByRole("button", { name: t("outputs.layout.list") }),
     );

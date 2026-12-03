@@ -10,6 +10,7 @@ import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
+import { RowButton } from "../../ui/RowButton";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { useLastBot } from "./lastBot";
 import { PhoneHome } from "./PhoneHome";
@@ -146,17 +147,16 @@ export function ChatShell(props: {
       />
       <main className="main">
         <header className="top">
-          <button
-            type="button"
+          <RowButton
             className="menu-btn"
             aria-label={t("shell.backToBots")}
             onClick={() => (phone && (bot || page) ? go("#/") : setOpen(true))}
           >
             <ChevronLeft size={22} />
-          </button>
+          </RowButton>
           {bot ? (
             props.title(bot, props.threadId)
-          ) : (
+          ) : page ? null : (
             <span className="title">{title || "AnyBot"}</span>
           )}
         </header>

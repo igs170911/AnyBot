@@ -11,7 +11,10 @@ import {
 import { useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Group } from "../../lib/api";
+import { Button } from "../../ui/Button";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
+import { RowButton } from "../../ui/RowButton";
+import { TextField } from "../../ui/TextField";
 import { usePopover } from "./usePopover";
 
 /** The small title of a section: click folds it; the "..." menu manages it. */
@@ -71,7 +74,7 @@ export function GroupHead({
   return (
     <div ref={pop.ref} className="group-head">
       {editing ? (
-        <input
+        <TextField
           className="group-edit"
           aria-label={t("shell.group.name")}
           value={draft}
@@ -85,8 +88,7 @@ export function GroupHead({
           }}
         />
       ) : (
-        <button
-          type="button"
+        <RowButton
           className="group-toggle"
           aria-expanded={!collapsed}
           title={t("shell.group.renameHint")}
@@ -105,17 +107,16 @@ export function GroupHead({
         >
           {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
           {group.name}
-        </button>
+        </RowButton>
       )}
-      <button
-        type="button"
+      <RowButton
         className="more-btn"
         aria-label={t("shell.group.options", { name: group.name })}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >
         <MoreHorizontal size={15} />
-      </button>
+      </RowButton>
       {pop.open ? (
         <div
           className={MENU}
@@ -163,23 +164,18 @@ export function GroupHead({
             <h2>{t("shell.group.deleteTitle", { name: group.name })}</h2>
             <p className="sub">{t("shell.group.deleteBody")}</p>
             <div className="actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setConfirm(false)}
-              >
+              <Button onClick={() => setConfirm(false)}>
                 {t("shell.group.cancel")}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
+              </Button>
+              <Button
                 onClick={() => {
                   setConfirm(false);
                   void run(() => api.deleteGroup(group.id));
                 }}
+                variant="primary"
               >
                 {t("shell.group.delete")}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ import { KindIcon } from "../../ui/files/fileBits";
 import { TickButton } from "../../ui/files/ViewsPopover";
 import "../../ui/files/files.css";
 import "./fileCards.css";
+import { RowButton } from "../../ui/RowButton";
 
 type Sent = {
   id: string;
@@ -63,8 +64,7 @@ function Card({ f }: { f: Sent }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="fc" data-kind={f.kind}>
-      <button
-        type="button"
+      <RowButton
         className="fc-open"
         aria-label={f.name}
         onClick={() => setOpen(true)}
@@ -88,7 +88,7 @@ function Card({ f }: { f: Sent }) {
             {humanBytes(f.bytes)}
           </span>
         </span>
-      </button>
+      </RowButton>
       <a
         className="btn sm fc-dl"
         href={fileUrl(f.id, "download")}

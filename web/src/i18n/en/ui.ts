@@ -187,6 +187,7 @@ export const ui: Messages["ui"] = {
     rowMeta2: "Second fact",
     rowTime: "3 min ago",
     tileName: "Name",
+    rowButton: "Whole row clickable",
     disclosure: "Advanced",
     disclosureBody: "Tucked-away content",
     tag: "Command key",

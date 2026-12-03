@@ -5,9 +5,10 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { pickOption, stubBrowser } from "../../ui/browser.testutil";
 import { bot } from "../shell/fixtures.testutil";
 
 vi.mock("../../ui/files/FilePreview", () => ({
@@ -34,6 +35,9 @@ vi.mock("../../ui/files/FilePreview", () => ({
 
 import { WorkDirBrowser } from "./WorkDirBrowser";
 
+beforeEach(() => {
+  stubBrowser();
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -117,9 +121,7 @@ describe("WorkDirBrowser", () => {
     render(<WorkDirBrowser bots={BOTS} />);
     await screen.findByText("notes.md");
     expect(screen.queryByRole("option", { name: "Team" })).toBeNull();
-    fireEvent.change(screen.getByLabelText(t("outputs.filter.bot")), {
-      target: { value: "2" },
-    });
+    pickOption(t("outputs.filter.bot"), "Beta");
     await waitFor(() =>
       expect(
         api.called("GET /workdir").at(-1)?.url.searchParams.get("bot"),
@@ -144,9 +146,7 @@ describe("WorkDirBrowser", () => {
     const api = setup();
     render(<WorkDirBrowser bots={BOTS} />);
     await screen.findByText("notes.md");
-    fireEvent.change(screen.getByLabelText(t("outputs.work.machine")), {
-      target: { value: "host" },
-    });
+    pickOption(t("outputs.work.machine"), t("outputs.work.host"));
     expect(api.called("GET /workdir").length).toBeGreaterThanOrEqual(1);
   });
 });

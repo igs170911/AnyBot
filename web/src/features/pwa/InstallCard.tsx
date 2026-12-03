@@ -2,6 +2,7 @@ import { AppWindow, Download, X } from "lucide-react";
 import { useT } from "../../i18n";
 import type { useInstall } from "../../lib/install";
 import "./pwa.css";
+import { RowButton } from "../../ui/RowButton";
 
 export type Install = ReturnType<typeof useInstall>;
 
@@ -14,24 +15,19 @@ export function InstallCard({ install }: { install: Install }) {
       <div className="install-head">
         <AppWindow size={14} aria-hidden="true" />
         <strong>{t("pwa.card.title")}</strong>
-        <button
-          type="button"
+        <RowButton
           className="install-x"
           aria-label={t("pwa.card.later")}
           onClick={install.closeCard}
         >
           <X size={14} />
-        </button>
+        </RowButton>
       </div>
       <p>{t("pwa.card.body")}</p>
-      <button
-        type="button"
-        className="install-go"
-        onClick={() => void install.start()}
-      >
+      <RowButton className="install-go" onClick={() => void install.start()}>
         <Download size={14} aria-hidden="true" />
         {t("pwa.card.install")}
-      </button>
+      </RowButton>
     </aside>
   );
 }

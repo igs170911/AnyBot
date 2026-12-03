@@ -2,6 +2,7 @@ import { ArrowUp, ChevronDown, Square, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import { MENU, MenuItem } from "../../ui/Menu";
+import { RowButton } from "../../ui/RowButton";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** How long a finger must stay on the send button to interject (ms). */
@@ -58,8 +59,7 @@ export function SendButtons(props: {
     <>
       {interjecting ? (
         <span ref={box} className="send-split">
-          <button
-            type="button"
+          <RowButton
             className="round"
             aria-label={t("chat.composer.send")}
             onPointerDown={press}
@@ -70,16 +70,15 @@ export function SendButtons(props: {
             }}
           >
             <ArrowUp size={18} />
-          </button>
-          <button
-            type="button"
+          </RowButton>
+          <RowButton
             className="send-more"
             aria-label={t("chat.composer.moreWays")}
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
             <ChevronDown size={14} />
-          </button>
+          </RowButton>
           {open ? (
             <span className={`send-pop ${MENU}`} role="menu" ref={pop}>
               <MenuItem
@@ -95,24 +94,22 @@ export function SendButtons(props: {
         </span>
       ) : null}
       {running ? (
-        <button
-          type="button"
+        <RowButton
           className="round dark"
           aria-label={t("chat.composer.stop")}
           onClick={onStop}
         >
           <Square size={14} fill="currentColor" />
-        </button>
+        </RowButton>
       ) : (
-        <button
-          type="button"
+        <RowButton
           className={`round${has ? " dark" : ""}`}
           aria-label={t("chat.composer.send")}
           disabled={!has}
           onClick={() => onSend("queue")}
         >
           <ArrowUp size={18} />
-        </button>
+        </RowButton>
       )}
     </>
   );

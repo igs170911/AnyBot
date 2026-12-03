@@ -5,6 +5,7 @@ import type { Bot, Group } from "../../lib/api";
 import { plainText } from "../../lib/plainText";
 import { go } from "../../lib/router";
 import { useBotDelete } from "../../ui/BotDelete";
+import { RowButton } from "../../ui/RowButton";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import type { Answering } from "./useAnswering";
 import { usePopover } from "./usePopover";
@@ -97,15 +98,14 @@ export function BotRow({
         </span>
         <BotDot bot={bot} current={current} />
       </a>
-      <button
-        type="button"
+      <RowButton
         className="more-btn"
         aria-label={t("shell.menu.options", { name: bot.name })}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >
         <MoreHorizontal size={15} />
-      </button>
+      </RowButton>
       {pop.open ? (
         <BotMenu
           bot={bot}
@@ -159,15 +159,14 @@ export function PinnedCell({
         <span className="name">{bot.name}</span>
         <BotDot bot={bot} current={current} />
       </a>
-      <button
-        type="button"
+      <RowButton
         className="more-btn"
         aria-label={t("shell.menu.options", { name: bot.name })}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >
         <MoreHorizontal size={15} />
-      </button>
+      </RowButton>
       {pop.open ? (
         <BotMenu
           bot={bot}

@@ -1,3 +1,4 @@
+import { BarChart3 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type Usage } from "../../lib/activityApi";
@@ -12,12 +13,15 @@ import {
 } from "../../lib/activityState";
 import { ApiError, type Bot } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
+import { EmptyState } from "../../ui/EmptyState";
+import { ErrorNote } from "../../ui/ErrorNote";
+import { Section } from "../../ui/Section";
 import { Segmented } from "../../ui/Segmented";
 
 type Span = "today" | "week" | "month";
 
 /** Tokens and cost per Bot per day, and how often each tool was used. */
-export function UsagePage({ bots }: { bots: Bot[] }) {
+export function UsageTab({ bots }: { bots: Bot[] }) {
   const t = useT();
   const [span, setSpan] = useState<Span>("today");
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -65,7 +69,7 @@ export function UsagePage({ bots }: { bots: Bot[] }) {
           { value: "month", label: t("tasks.usage.month") },
         ]}
       />
-      {error ? <p className="msg bad">{error}</p> : null}
+      {error ? <ErrorNote text={error} retry={() => void load()} /> : null}
       <section className="us-totals" aria-label={t("tasks.usage.total")}>
         <div className="pg-box">
           <span className="sub">{t("tasks.usage.input")}</span>
@@ -87,21 +91,14 @@ export function UsagePage({ bots }: { bots: Bot[] }) {
         </p>
       ) : null}
       {usage && days.length === 0 ? (
-        <p className="pg-note">{t("tasks.usage.empty")}</p>
+        <EmptyState icon={BarChart3} text={t("tasks.usage.empty")} />
       ) : null}
       {days.map((d) => (
-        <section
+        <Section
           key={d.day}
-          className="pg-box us-day"
-          aria-label={dayLabel(d.day)}
+          title={dayLabel(d.day)}
+          hint={`${t("tasks.usage.tokens", { n: tokensText(d.input + d.output) })} · ${usd(d.cost)}`}
         >
-          <h3>
-            {dayLabel(d.day)}
-            <span className="sub">
-              {t("tasks.usage.tokens", { n: tokensText(d.input + d.output) })} ·{" "}
-              {usd(d.cost)}
-            </span>
-          </h3>
           <table className="us-table">
             <thead>
               <tr>
@@ -128,11 +125,10 @@ export function UsagePage({ bots }: { bots: Bot[] }) {
               ))}
             </tbody>
           </table>
-        </section>
+        </Section>
       ))}
       {botIds.length > 0 ? (
-        <section className="pg-box" aria-label={t("tasks.usage.tools")}>
-          <h3>{t("tasks.usage.tools")}</h3>
+        <Section title={t("tasks.usage.tools")}>
           <ul className="us-tools">
             {botIds.map((id) => (
               <li key={id}>
@@ -148,7 +144,7 @@ export function UsagePage({ bots }: { bots: Bot[] }) {
               </li>
             ))}
           </ul>
-        </section>
+        </Section>
       ) : null}
     </>
   );

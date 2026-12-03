@@ -2,7 +2,7 @@ import { Puzzle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../i18n";
 import { api, type InstallCard } from "../../lib/api";
-import { Button } from "../../ui/Button";
+import { RowButton } from "../../ui/RowButton";
 import { SkillConfirm } from "../../ui/SkillConfirm";
 
 /**
@@ -26,17 +26,30 @@ export function SkillSaveStep({
       .then(setCard)
       .catch(() => setCard(null));
   }, [pendingId]);
-  return (
-    <span className="step-line step-skill">
+  const line = (
+    <>
       <Puzzle size={13} />
       <b>{t("skills.save.line", { name })}</b>
+    </>
+  );
+  return (
+    <>
       {card ? (
-        <Button size="sm" onClick={() => setOpen(true)}>
-          {t("skills.save.review")}
-        </Button>
-      ) : card === null ? (
-        <span className="step-args">{t("skills.save.gone")}</span>
-      ) : null}
+        <RowButton
+          className="step-line step-skill"
+          onClick={() => setOpen(true)}
+        >
+          {line}
+          <span className="step-args">{t("skills.save.review")}</span>
+        </RowButton>
+      ) : (
+        <span className="step-line step-skill">
+          {line}
+          {card === null ? (
+            <span className="step-args">{t("skills.save.gone")}</span>
+          ) : null}
+        </span>
+      )}
       {open && card ? (
         <SkillConfirm
           card={card}
@@ -45,6 +58,6 @@ export function SkillSaveStep({
           installed={() => setCard(null)}
         />
       ) : null}
-    </span>
+    </>
   );
 }

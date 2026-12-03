@@ -57,7 +57,8 @@ async function newGroupChat(page: Page) {
   await page.getByRole("menuitem", { name: "群組聊天" }).click();
   // the 新增 dialog: tick the three Bots, then open the group's settings
   const dlg = page.getByRole("dialog", { name: "新增" });
-  for (const n of NAMES) await dlg.getByLabel(n, { exact: true }).check();
+  for (const n of NAMES)
+    await dlg.getByRole("checkbox", { name: n, exact: true }).click();
   await dlg.getByRole("button", { name: /開始聊天/ }).click();
   await expect(page).toHaveURL(/#\/chat\/\d+(\/\d+)?$/);
   const id = /#\/chat\/(\d+)/.exec(page.url())?.[1];
@@ -265,7 +266,7 @@ test("a_group_needs_two_bots", async ({ browser }) => {
     await rail.getByRole("button", { name: "新增" }).click();
     await page.getByRole("menuitem", { name: "群組聊天" }).click();
     const dlg = page.getByRole("dialog", { name: "新增" });
-    await dlg.getByLabel("甲", { exact: true }).check();
+    await dlg.getByRole("checkbox", { name: "甲", exact: true }).click();
     await expect(dlg.getByRole("button", { name: /開始聊天/ })).toBeDisabled();
     await expect(dlg.getByText("至少選兩個 Bot")).toBeVisible();
     await expect(page).toHaveURL(/#\/$/);

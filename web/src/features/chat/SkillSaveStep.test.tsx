@@ -37,7 +37,9 @@ describe("SkillSaveStep", () => {
     fakeApi({ "GET /skills/pending/:id": card });
     render(<SkillSaveStep pendingId={5} name="weekly" />);
     fireEvent.click(
-      await screen.findByRole("button", { name: t("skills.save.review") }),
+      await screen.findByRole("button", {
+        name: new RegExp(t("skills.save.review")),
+      }),
     );
     expect(await screen.findByRole("dialog", { name: "weekly" })).toBeTruthy();
     expect(

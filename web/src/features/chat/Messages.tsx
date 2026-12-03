@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { t, useT } from "../../i18n";
 import type { Bot, ChatItem, QueuedMessage } from "../../lib/api";
 import { codedText } from "../../lib/codedText";
+import { RowButton } from "../../ui/RowButton";
 import { BotRow } from "./BotRow";
 import {
   type PendingMessage,
@@ -113,13 +114,9 @@ export function Messages(props: {
             <BubbleText text={p.text} />
             <Files files={p.files} />
             {p.failed ? (
-              <button
-                type="button"
-                className="retry"
-                onClick={() => onRetry(p.clientId)}
-              >
+              <RowButton className="retry" onClick={() => onRetry(p.clientId)}>
                 {t("chat.msg.retry")}
-              </button>
+              </RowButton>
             ) : null}
           </div>
           <p className="bubble-state">{pendingStatus(p)}</p>

@@ -7,7 +7,7 @@ import { StepModel } from "./StepModel";
  * The three first-run steps. `step` is what the server worked out from the
  * data; going back only looks, it never deletes what was saved.
  */
-export function SetupPage({
+export function SetupFlow({
   step,
   passwordStep,
   finished,

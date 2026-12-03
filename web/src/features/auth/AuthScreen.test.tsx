@@ -8,7 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
-import { AuthPage } from "./AuthPage";
+import { AuthScreen } from "./AuthScreen";
 
 afterEach(() => {
   cleanup();
@@ -23,12 +23,12 @@ const pwFields = () =>
 const submit = () =>
   fireEvent.submit(document.querySelector("form") as HTMLFormElement);
 
-describe("AuthPage", () => {
+describe("AuthScreen", () => {
   it("login posts the password, goes home and calls done", async () => {
     const api = fakeApi({ "POST /auth/login": { device_id: "d" } });
     const done = vi.fn();
     window.location.hash = "#/manage/bot";
-    render(<AuthPage mode="login" done={done} />);
+    render(<AuthScreen mode="login" done={done} />);
     expect(
       screen.getByText(t("auth.forgot", { command: "anybot reset-password" })),
     ).toBeTruthy();
@@ -51,7 +51,7 @@ describe("AuthPage", () => {
   it("a wrong password shows the server's message", async () => {
     fakeApi({ "POST /auth/login": () => reply(401, { error: "nope" }) });
     const done = vi.fn();
-    render(<AuthPage mode="login" done={done} />);
+    render(<AuthScreen mode="login" done={done} />);
     fireEvent.change(pwFields()[0], { target: { value: "x" } });
     submit();
     expect((await screen.findByRole("alert")).textContent).toBeTruthy();
@@ -60,7 +60,7 @@ describe("AuthPage", () => {
 
   it("setup refuses a short password and a mismatch without calling the server", () => {
     const api = fakeApi({});
-    render(<AuthPage mode="setup" done={() => {}} />);
+    render(<AuthScreen mode="setup" done={() => {}} />);
     const [a, b] = pwFields();
     fireEvent.change(a, { target: { value: "short" } });
     submit();
@@ -77,7 +77,7 @@ describe("AuthPage", () => {
   it("setup with matching passwords posts to /auth/setup; embedded has no title", async () => {
     const api = fakeApi({ "POST /auth/setup": { device_id: "d" } });
     const done = vi.fn();
-    render(<AuthPage mode="setup" done={done} embedded />);
+    render(<AuthScreen mode="setup" done={done} embedded />);
     expect(screen.queryByRole("heading")).toBeNull();
     const [a, b] = pwFields();
     fireEvent.change(a, { target: { value: "longenough1" } });

@@ -1,9 +1,13 @@
+import { ListChecks } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type Task } from "../../lib/activityApi";
 import type { Bot } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { useInfinite } from "../../lib/useInfinite";
+import { EmptyState } from "../../ui/EmptyState";
+import { ErrorNote } from "../../ui/ErrorNote";
+import { Skeleton } from "../../ui/Skeleton";
 import { filterQuery, NO_FILTERS, TaskFilters } from "./TaskFilters";
 import { TaskRow } from "./TaskRow";
 
@@ -45,11 +49,14 @@ export function TaskList({ bots }: { bots: Bot[] }) {
     <>
       <TaskFilters bots={bots} value={filters} onChange={setFilters} />
       {list.items.length === 0 && list.done ? (
-        <p className="pg-note">
-          {key === JSON.stringify(NO_FILTERS)
-            ? t("tasks.empty")
-            : t("tasks.emptyFiltered")}
-        </p>
+        <EmptyState
+          icon={ListChecks}
+          text={
+            key === JSON.stringify(NO_FILTERS)
+              ? t("tasks.empty")
+              : t("tasks.emptyFiltered")
+          }
+        />
       ) : (
         <ul className="tk-list" aria-label={t("tasks.title")}>
           {list.items.map((task) => (
@@ -65,14 +72,9 @@ export function TaskList({ bots }: { bots: Bot[] }) {
         </ul>
       )}
       {list.failed ? (
-        <p className="pg-note">
-          {t("tasks.loadFailed")}{" "}
-          <button type="button" className="btn sm" onClick={list.reload}>
-            {t("tasks.retry")}
-          </button>
-        </p>
+        <ErrorNote text={t("tasks.loadFailed")} retry={list.reload} />
       ) : null}
-      {list.loading ? <p className="pg-note">{t("tasks.loading")}</p> : null}
+      {list.loading ? <Skeleton rows={2} /> : null}
       <div className="pg-end" ref={list.sentinel} />
     </>
   );

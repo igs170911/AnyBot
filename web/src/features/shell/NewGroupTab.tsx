@@ -4,6 +4,8 @@ import { BotFace } from "../../avatar/BotFace";
 import { useT } from "../../i18n";
 import { ApiError, api, type Bot } from "../../lib/api";
 import { Button } from "../../ui/Button";
+import { RowButton } from "../../ui/RowButton";
+import { TextField } from "../../ui/TextField";
 import { canCreateGroup } from "./newState";
 
 /** The group tab: a name and the member Bots; 「開始聊天」 makes the group and opens its chat. */
@@ -42,31 +44,32 @@ export function NewGroupTab({
 
   return (
     <>
-      <label className="new-field">
+      <div className="new-field">
         <span>{t("shell.new.name")}</span>
-        <input
+        <TextField
           aria-label={t("shell.new.groupName")}
           value={name}
           maxLength={60}
           placeholder={t("shell.addGroupChat")}
           onChange={(e) => setName(e.target.value)}
         />
-      </label>
+      </div>
       <fieldset className="new-members">
         <legend>{t("shell.new.members")}</legend>
         {list.length === 0 ? (
           <p className="sub">{t("shell.railEmpty")}</p>
         ) : null}
         {list.map((b) => (
-          <label key={b.id} className={members.includes(b.id) ? "on" : ""}>
-            <input
-              type="checkbox"
-              checked={members.includes(b.id)}
-              onChange={() => toggle(b.id)}
-            />
+          <RowButton
+            key={b.id}
+            role="checkbox"
+            aria-checked={members.includes(b.id)}
+            className={`new-member${members.includes(b.id) ? " on" : ""}`}
+            onClick={() => toggle(b.id)}
+          >
             <BotFace face={b.face} scale={1.5} />
             <span>{b.name}</span>
-          </label>
+          </RowButton>
         ))}
       </fieldset>
       {error ? <p className="msg bad new-error">{error}</p> : null}
