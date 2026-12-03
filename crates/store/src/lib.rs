@@ -6,6 +6,7 @@ mod blobs;
 mod bot_pack;
 mod bots;
 mod browser;
+mod browser_posts;
 mod commands;
 mod db;
 mod error;
@@ -38,6 +39,7 @@ pub use blobs::{
 pub use bot_pack::PackUse;
 pub use bots::{Bot, BotModel, NewBot};
 pub use browser::{BrowserProfile, ProfileUse};
+pub use browser_posts::{BrowserPost, NewBrowserPost, PostFilter};
 pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};

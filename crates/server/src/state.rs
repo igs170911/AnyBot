@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::future::Future;
 
 use anybot_agent::Agent;
+use anybot_browser::Browser;
 use anybot_files::Files;
 use anybot_gate::PermissionGate;
 use anybot_memory::Memory;
@@ -38,6 +39,7 @@ fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
+    browser: &Browser,
 ) -> (Agent, Files) {
     let gateway = SavedServices::new(db.clone(), vault.clone(), backoff, acp.clone());
     let jail = Arc::new(Jail::new(
@@ -60,6 +62,7 @@ fn make_agent(
         .with_vault(vault.clone())
         .with_tools(files.tools())
         .with_tools(memory.tools())
+        .with_tools(browser.tools(&gate.permit_check()))
         .with_tools([Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>]);
     (
         Agent::with_toolbox(db.clone(), Arc::new(gateway), tools).with_prompt_context(Arc::new(
@@ -85,6 +88,7 @@ pub struct AppState {
     files: Files,
     gate: PermissionGate,
     engine: Engine,
+    browser: Browser,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
@@ -108,12 +112,14 @@ impl AppState {
         let engine = detect_engine();
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
-        let (agent, files) = make_agent(&db, &vault, backoff, &acp, &gate, &engine);
+        let browser = Browser::new(db.clone(), Arc::new(gate.clone()));
+        let (agent, files) = make_agent(&db, &vault, backoff, &acp, &gate, &engine, &browser);
         Self {
             agent,
             files,
             engine,
             gate,
+            browser,
             acp,
             db,
             vault,
@@ -140,6 +146,7 @@ impl AppState {
             &self.acp,
             &self.gate,
             &self.engine,
+            &self.browser,
         );
         self
     }

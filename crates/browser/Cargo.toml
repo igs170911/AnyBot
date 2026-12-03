@@ -22,6 +22,8 @@ tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "proce
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["connect", "handshake"] }
 
 [dev-dependencies]
+# a second connection to the test database, to make writes fail
+rusqlite = { version = "0.37", features = ["bundled"] }
 anybot-core = { version = "0.1.0", path = "../core" }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "fs"] }

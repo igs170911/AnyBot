@@ -110,6 +110,7 @@ fn browser_action(args: &Value) -> &'static str {
         "upload" => "upload",
         "download" => "download",
         "eval" => "eval",
+        "submit" => "submit",
         _ => "open",
     }
 }
