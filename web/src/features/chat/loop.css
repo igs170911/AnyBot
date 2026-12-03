@@ -115,19 +115,21 @@
 }
 
 .loop-teach {
+  flex-wrap: nowrap;
   align-items: flex-end;
 }
 
-.loop-teach textarea {
+.loop-teach .ui-field {
   flex: 1;
-  min-width: 200px;
-  padding: var(--s1) var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-body);
+}
+
+.loop-teach textarea {
+  resize: none;
+  overflow-y: hidden;
+}
+
+.ask-live {
+  margin-top: var(--s1);
 }
 
 .loop-methods,

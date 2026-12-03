@@ -78,6 +78,7 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
       ? { call: [{ name: "now", args: {} }], say: "我來看看。" }
       : { say: "收到時間了。" },
   );
+  const askStops: (() => Promise<void>)[] = [];
   try {
     const bot = await loopBot(context, "展示甲", svc, {
       "bot.permission_mode": "allow_all",
@@ -106,6 +107,32 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
     await say(page, "現在幾點");
     await expect(page.getByRole("region", { name: "權限核准" })).toBeVisible();
     await shootAll(page, "chat-approval", () => page.goto(`/#/chat/${ask1}`));
+
+    const asking = await loopService((_s, n) =>
+      n === 0
+        ? {
+            call: [
+              {
+                name: "ask_user",
+                args: {
+                  question: "要部署到哪裡？",
+                  choices: ["正式機", "測試機"],
+                },
+              },
+            ],
+            say: "部署之前先問一下。",
+          }
+        : { say: "好。" },
+    );
+    askStops.push(asking.stop);
+    const asker = await loopBot(context, "問題丙", asking);
+    await page.goto(`/#/chat/${asker}`);
+    await say(page, "幫我部署");
+    await expect(
+      page.getByRole("region", { name: "問題丙 問你" }),
+    ).toBeVisible();
+    await page.getByLabel("自己回答").fill("先備份\n再說");
+    await shootAll(page, "chat-question", () => page.goto(`/#/chat/${asker}`));
 
     const mk = async (title: string, body: string) =>
       (await (
@@ -139,6 +166,7 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
   } finally {
     await svc.stop();
     await ask.stop();
+    for (const stop of askStops) await stop();
   }
 
   // signed out, then a first run on an empty data folder

@@ -2,6 +2,7 @@ import {
   Hourglass,
   LifeBuoy,
   MessageCircleQuestionMark,
+  MonitorPlay,
   RotateCcw,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -174,8 +175,9 @@ export function AskCard(props: {
           </div>
         ) : null}
         {live ? (
-          <div className="loop-actions">
+          <div className="ask-live">
             <Button size="sm" onClick={openBrowserLive}>
+              <MonitorPlay size={16} aria-hidden="true" />
               {t("threads.live.open")}
             </Button>
           </div>
@@ -184,8 +186,23 @@ export function AskCard(props: {
           <TextArea
             aria-label={t("chat.loop.askOwn")}
             value={text}
-            rows={2}
-            onChange={(e) => setText(e.target.value)}
+            rows={1}
+            onChange={(e) => {
+              // grows with what is typed, so no drag handle is needed
+              e.target.style.height = "auto";
+              e.target.style.height = `${e.target.scrollHeight}px`;
+              setText(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                if (text.trim() !== "") answer(text);
+              }
+            }}
             placeholder={t("chat.loop.askOwn")}
           />
           <Button

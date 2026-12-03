@@ -112,4 +112,24 @@ describe("the question card", () => {
       text: "先備份再說",
     });
   });
+
+  it("Enter sends the own answer, Shift+Enter only breaks the line", () => {
+    const onDecide = vi.fn();
+    render(
+      <TurnCard
+        card={ask([])}
+        turnId={1}
+        botName="小幫手"
+        onDecide={onDecide}
+      />,
+    );
+    const box = screen.getByRole("textbox", { name: t("chat.loop.askOwn") });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "好" } });
+    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onDecide).toHaveBeenCalledWith({ decision: "answer", text: "好" });
+  });
 });
