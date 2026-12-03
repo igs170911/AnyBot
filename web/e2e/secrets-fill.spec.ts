@@ -45,6 +45,14 @@ async function allowUntil(page: Page, text: string) {
   await expect(reply).toContainText(text);
 }
 
+/** What the tests of this file saved: removed after each, the server is shared. */
+const made: number[] = [];
+
+test.afterEach(async ({ context }) => {
+  for (const id of made.splice(0))
+    await context.request.delete(`/api/secrets/${id}`);
+});
+
 async function addSecret(
   context: Parameters<typeof login>[0],
   body: Record<string, unknown>,
@@ -53,7 +61,9 @@ async function addSecret(
     data: { bots: [], hint: "", ...body },
   });
   expect(r.ok(), await r.text()).toBeTruthy();
-  return ((await r.json()) as { secret: { id: number } }).secret.id;
+  const id = ((await r.json()) as { secret: { id: number } }).secret.id;
+  made.push(id);
+  return id;
 }
 
 async function ask(page: Page, bot: number, text: string) {
