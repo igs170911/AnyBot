@@ -13,6 +13,7 @@ import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import type { Decision } from "../../lib/loopApi";
 import { Button } from "../../ui/Button";
+import { ChoiceList } from "../../ui/ChoiceList";
 import { ApprovalCard } from "./ApprovalCard";
 import { limitTitle, methodLetter, resumeLine } from "./steps";
 import "./loop.css";
@@ -166,13 +167,11 @@ export function AskCard(props: {
         <p>{title}</p>
         <b className="ask-question">{codedText(card.question)}</b>
         {card.choices.length > 0 ? (
-          <div className="loop-actions">
-            {card.choices.map((c) => (
-              <Button key={c} size="sm" onClick={() => answer(c)}>
-                {codedText(c)}
-              </Button>
-            ))}
-          </div>
+          <ChoiceList
+            label={title}
+            items={card.choices.map((c) => ({ key: c, text: codedText(c) }))}
+            onPick={(i) => answer(card.choices[i] ?? "")}
+          />
         ) : null}
         {live ? (
           <div className="ask-live">

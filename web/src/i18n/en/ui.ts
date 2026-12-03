@@ -242,6 +242,7 @@ export const ui: Messages["ui"] = {
     moreAgentFail: "Not found",
     moreDeleteBot: "Delete Bot dialog",
     moreDeleteOpen: "Open the check",
+    moreChoices: "Pick an answer",
     moreHistory: "Change history",
     moreHistoryKey: "Sample setting",
     moreModels: "Model choice",

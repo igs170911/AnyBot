@@ -7,6 +7,7 @@ import { AgentCardGrid, AgentResult } from "./AgentCards";
 import { BotDeleteDialog } from "./BotDelete";
 import { Button } from "./Button";
 import { ChangeHistory } from "./ChangeHistory";
+import { ChoiceList } from "./ChoiceList";
 import { MENU, MenuItem, MenuNote, MenuSep, MenuSub } from "./Menu";
 import { ModeLine } from "./ModeLine";
 import { ModelCard } from "./ModelCard";
@@ -151,6 +152,16 @@ export function DesignMore() {
         <ChangeHistory
           load={() => Promise.resolve(CHANGES)}
           reverted={() => undefined}
+        />
+        <h2>{t("ui.design.moreChoices")}</h2>
+        <ChoiceList
+          label={t("ui.design.moreChoices")}
+          items={[
+            { key: "a", text: t("ui.design.optionA") },
+            { key: "b", text: t("ui.design.optionB") },
+            { key: "c", text: t("ui.design.optionC") },
+          ]}
+          onPick={() => undefined}
         />
         <h2>{t("ui.design.moreModels")}</h2>
         <ModelPicker
