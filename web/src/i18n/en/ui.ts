@@ -253,6 +253,7 @@ export const ui: Messages["ui"] = {
       "## Sample heading\n\nSome text with **bold**, `code` and a [link](https://example.com).\n\n| Name | Count |\n|---|---|\n| A | 3 |\n| B | 12 |\n\n```ts\nconst answer: number = 42;\n```\n\n$$E = mc^2$$",
     mdPieces: "Single parts",
     mdImage: "Image",
+    mention: "Mention (@name)",
     mdLightbox: "Open the viewer",
     mdDiagram: "Diagrams",
     mdFailed: "A diagram that failed",

@@ -1,0 +1,29 @@
+.mention,
+.md a.mention,
+.bubble a.mention {
+  display: inline;
+  padding: 0 var(--s1);
+  border-radius: var(--rpill);
+  background: var(--acc-soft);
+  color: var(--acc);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mention:hover,
+.md a.mention:hover,
+.bubble a.mention:hover {
+  text-decoration: underline;
+}
+
+.mention.gone,
+.md .mention.gone {
+  background: var(--raise);
+  color: var(--sub);
+  cursor: default;
+}
+
+.mention.gone:hover {
+  text-decoration: none;
+}

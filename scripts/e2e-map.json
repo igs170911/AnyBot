@@ -138,7 +138,8 @@
     "railmenu.spec.ts",
     "design.spec.ts",
     "shell.spec.ts",
-    "pages.spec.ts"
+    "pages.spec.ts",
+    "mention.spec.ts"
   ],
   "web/src/i18n/": [
     "i18n.spec.ts"
@@ -213,5 +214,9 @@
     "preview.spec.ts",
     "outputs.spec.ts",
     "outputs-more.spec.ts"
+  ],
+  "web/src/lib/mentions": [
+    "mention.spec.ts",
+    "rich.spec.ts"
   ]
 }

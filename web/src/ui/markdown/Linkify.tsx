@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { FileLinkCard } from "../files/FileLinkCard";
 import { fileIdOf } from "../files/fileLink";
 import { MemoryLinkCard, memoryIdOf } from "../MemoryLinkCard";
+import { MentionText } from "../Mention";
 
 const URL_RE = /(https?:\/\/[^\s<>"'）)」』，。]+)/g;
 
@@ -51,7 +52,7 @@ export function Linkify({ text }: { text: string }) {
             {p}
           </a>
         ) : (
-          <span key={key}>{p}</span>
+          <MentionText key={key} text={p} />
         );
       })}
     </>

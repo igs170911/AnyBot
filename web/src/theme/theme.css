@@ -48,6 +48,7 @@
   --st-untested-bg: #efece6;
   --st-running: #c06244;
   --st-running-bg: #f8e6de;
+  --acc-soft: #f8e6de;
   --on-error: #ffffff;
   --qr-bg: #ffffff;
   --toast-bg: #25221f;
@@ -95,6 +96,7 @@
   --st-untested-bg: #2f2d2a;
   --st-running: #d88366;
   --st-running-bg: #35241e;
+  --acc-soft: #35241e;
   --toast-bg: #f2f0eb;
   --toast-ink: #1e1d1b;
   --scrim: rgb(0 0 0 / 0.55);

@@ -9,6 +9,7 @@ import {
 import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
+import { setMentionBots } from "../../lib/mentions";
 import { go } from "../../lib/router";
 import { RowButton } from "../../ui/RowButton";
 import { PHONE, useMedia } from "../../ui/useMedia";
@@ -55,6 +56,25 @@ export function ChatShell(props: {
       .catch(() => {});
   }, []);
   useEffect(reload, [reload]);
+  // the names a 「@名字」 in a message may mean; deleted Bots are asked for once
+  const [gone, setGone] = useState<Bot[]>([]);
+  const loadGone = useCallback(() => {
+    api
+      .bots(true)
+      .then(setGone)
+      .catch(() => {});
+  }, []);
+  useEffect(loadGone, [loadGone]);
+  useEffect(
+    () =>
+      onServerEvent((ev) => {
+        if (ev.kind === "bot.deleted" || ev.kind === "bot.restored") loadGone();
+      }),
+    [loadGone],
+  );
+  useEffect(() => {
+    if (bots) setMentionBots(bots, gone);
+  }, [bots, gone]);
   // Opening a thread reads it: look again so the blue dot of its Bot goes away.
   const thread = props.threadId;
   useEffect(() => {

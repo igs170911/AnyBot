@@ -249,6 +249,7 @@ export const ui = {
       "## 範例標題\n\n一段有 **粗體**、`程式碼` 和 [連結](https://example.com) 的文字。\n\n| 名稱 | 數量 |\n|---|---|\n| 甲 | 3 |\n| 乙 | 12 |\n\n```ts\nconst answer: number = 42;\n```\n\n$$E = mc^2$$",
     mdPieces: "單獨的零件",
     mdImage: "圖片",
+    mention: "提到 Bot（@名字）",
     mdLightbox: "放大看",
     mdDiagram: "圖表",
     mdFailed: "畫不出來的圖",
