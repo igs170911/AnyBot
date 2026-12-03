@@ -143,5 +143,5 @@ async fn search_sees_only_what_the_bot_may_and_deleted_notes_are_kept_then_purge
     assert!(db.memory_delete(mine.id).await.unwrap());
     assert_eq!(db.memory_purge(i64::MAX).await.unwrap(), 1);
     assert!(db.memory_list(gone).await.unwrap().is_empty());
-    assert_eq!(db.memory_stats().await.unwrap().notes, 1);
+    assert_eq!(db.memory_stats(None, None).await.unwrap().notes, 1);
 }

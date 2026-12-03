@@ -42,7 +42,7 @@ describe("memoryApi", () => {
     await memoryApi.update(1, { pinned: true });
     await memoryApi.remove(1);
     await memoryApi.restore(1);
-    await memoryApi.suggestions();
+    await memoryApi.suggestions({ side: "shared" });
     await memoryApi.keepBoth(1, 2);
     await memoryApi.merge(1, 2);
     expect(api.called("POST /memory")[0]?.body).toEqual({

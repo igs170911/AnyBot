@@ -256,3 +256,37 @@ async fn a_note_for_a_bot_is_its_own_and_the_scope_filter_tells_them_from_the_sh
     assert_eq!(titles(&c.get("/api/memory?scope=all").await), vec!["共用"]);
     assert_eq!(titles(&c.get("/api/memory?scope=any").await).len(), 2);
 }
+
+// FR-mem-31, FR-mem-34
+#[tokio::test]
+async fn the_totals_and_suggestions_follow_the_scope() {
+    let mut c = login("memory_scope").await;
+    let bot = c
+        .post("/api/bots", json!({"name": "甲", "kind": "bot"}))
+        .await;
+    let bot = bot.json["id"].as_i64().unwrap_or(1);
+    let same = "A 公司負責合約，電話 0988-111-222";
+    for (title, owner) in [
+        ("王小明", Some(bot)),
+        ("王小明二", Some(bot)),
+        ("咖啡", None),
+    ] {
+        let r = c
+            .post(
+                "/api/memory",
+                json!({"title": title, "body": if owner.is_some() { same } else { "喜歡手沖" }, "bot": owner}),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    }
+    let own = c.get(&format!("/api/memory?scope=bot&bot={bot}")).await;
+    let shared = c.get("/api/memory?scope=all").await;
+    assert_eq!(own.json["stats"]["notes"], 2);
+    assert_eq!(shared.json["stats"]["notes"], 1);
+    let own = c
+        .get(&format!("/api/memory/suggestions?scope=bot&bot={bot}"))
+        .await;
+    let shared = c.get("/api/memory/suggestions?scope=all").await;
+    assert_eq!(own.json["similar"].as_array().unwrap().len(), 1);
+    assert!(shared.json["similar"].as_array().unwrap().is_empty());
+}

@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../lib/api";
 import {
@@ -73,6 +79,25 @@ function setup(
 }
 
 describe("MemoryPage", () => {
+  // FR-mem-31
+  it("switching_the_side_fetches_the_totals_and_suggestions_again", async () => {
+    setup();
+    const tidy = vi.mocked(memoryApi.suggestions);
+    render(<MemoryPage bot={4} />);
+    await screen.findByText("王小明");
+    await waitFor(() =>
+      expect(tidy).toHaveBeenLastCalledWith({ side: "own", bot: 4 }),
+    );
+    fireEvent.click(screen.getByText("關於你（所有 Bot 共用）"));
+    await waitFor(() =>
+      expect(tidy).toHaveBeenLastCalledWith({ side: "shared" }),
+    );
+    expect(memoryApi.list).toHaveBeenLastCalledWith(
+      { side: "shared" },
+      expect.anything(),
+    );
+  });
+
   // FR-mem-31
   it("lists_the_notes_with_the_totals_on_top", async () => {
     setup();

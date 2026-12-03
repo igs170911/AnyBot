@@ -1,7 +1,11 @@
 import { GitMerge, Hash } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../i18n";
-import { type Suggestions as Found, memoryApi } from "../../lib/memoryApi";
+import {
+  type Suggestions as Found,
+  type MemorySide,
+  memoryApi,
+} from "../../lib/memoryApi";
 import { Disclosure } from "../../ui/Disclosure";
 import { ListRow } from "../../ui/ListRow";
 import { RowActions } from "../../ui/RowActions";
@@ -12,12 +16,19 @@ import { saving } from "../../ui/toastStore";
  * and never suggest the pair again) and notes not brought in for half a year.
  * Nothing is done until a button is pressed (FR-mem-34).
  */
-export function Suggestions({ changed }: { changed: () => void }) {
+export function Suggestions({
+  changed,
+  where,
+}: {
+  changed: () => void;
+  where: MemorySide;
+}) {
   useT();
   const [found, setFound] = useState<Found | null>(null);
   const load = useCallback(
-    () => void memoryApi.suggestions().then(setFound, () => setFound(null)),
-    [],
+    () =>
+      void memoryApi.suggestions(where).then(setFound, () => setFound(null)),
+    [where],
   );
   useEffect(load, [load]);
   const done = () => {

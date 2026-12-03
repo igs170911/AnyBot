@@ -331,15 +331,18 @@ impl Db {
         .await
     }
 
-    /// How much memory there is.
-    pub async fn memory_stats(&self) -> Result<MemStats> {
-        self.read(|c| {
+    /// How much memory there is among the notes `bot` sees, limited to `scope` when given.
+    pub async fn memory_stats(&self, bot: Option<i64>, scope: Option<String>) -> Result<MemStats> {
+        self.read(move |c| {
+            let sql = format!(
+                "SELECT COALESCE(SUM(n.deleted_ms IS NULL), 0), COALESCE(SUM(n.deleted_ms IS NULL AND n.pinned = 1), 0),
+                        COALESCE(SUM(n.deleted_ms IS NOT NULL), 0),
+                        COALESCE(SUM((SELECT COUNT(*) FROM note_chunks k WHERE k.note_id = n.id AND n.deleted_ms IS NULL)), 0)
+                 FROM notes n WHERE {VISIBLE} AND (?2 IS NULL OR n.scope = ?2)"
+            );
             Ok(c.query_row(
-                "SELECT COALESCE(SUM(deleted_ms IS NULL), 0), COALESCE(SUM(deleted_ms IS NULL AND pinned = 1), 0),
-                        COALESCE(SUM(deleted_ms IS NOT NULL), 0),
-                        (SELECT COUNT(*) FROM note_chunks k JOIN notes m ON m.id = k.note_id WHERE m.deleted_ms IS NULL)
-                 FROM notes",
-                [],
+                &sql,
+                params![bot, scope],
                 |r| {
                     Ok(MemStats {
                         notes: r.get(0)?,
@@ -451,8 +454,12 @@ mod tests {
             .map(|n| n.title)
             .collect();
         assert_eq!(titles, ["c", "a"], "shared and pinned, latest first");
-        let s = db.memory_stats().await.unwrap();
+        let s = db.memory_stats(None, None).await.unwrap();
         assert_eq!((s.notes, s.chunks, s.pinned, s.deleted), (4, 4, 2, 0));
+        let shared = db.memory_stats(None, Some("all".into())).await.unwrap();
+        let own = db.memory_stats(Some(1), Some("bot".into())).await.unwrap();
+        assert!(shared.notes < s.notes && own.notes < s.notes);
+        assert_eq!(shared.notes + own.notes, 3, "the shared and Bot 1's own");
         assert_eq!(
             db.memory_find("A", Some(1)).await.unwrap().map(|n| n.title),
             Some("a".into())
