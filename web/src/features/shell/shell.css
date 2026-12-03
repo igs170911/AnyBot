@@ -66,12 +66,9 @@
   background: var(--paper);
 }
 
-.pinned-grid a[aria-current="page"] {
-  background: var(--card);
-}
-
 .pinned-grid .name {
   max-width: 100%;
+  color: var(--sub);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -371,4 +368,10 @@ button.me:hover {
 
 .bot-filter-list {
   list-style: none;
+}
+
+/* the Bot you are in: no card behind it, only its name turns bold (使用者 12-04：白卡像貼上去的) */
+.pinned-grid a[aria-current="page"] .name {
+  color: var(--ink);
+  font-weight: 600;
 }
