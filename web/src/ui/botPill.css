@@ -1,21 +1,21 @@
-/* BotPill: the chat header's capsule */
+/* BotPill: the chat header's title (face + name). No fill at rest, like the icon buttons beside it; a soft fill on hover or while open (使用者 12-04：灰底膠囊像貼上去的) */
 .bot-pill {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
   max-width: 100%;
-  height: calc(var(--s4) + var(--s1));
-  padding: 0 var(--s2) 0 var(--s1);
-  border-radius: var(--rpill);
-  background: var(--raise);
+  height: var(--field-h);
+  padding: 0 var(--s1);
+  border-radius: var(--r1);
+  background: transparent;
   color: var(--ink);
   font-size: var(--fs-body);
 }
 
 .bot-pill:hover,
 .bot-pill[aria-expanded="true"] {
-  background: var(--pop-hover);
+  background: var(--raise);
 }
 
 .bot-pill-name {
