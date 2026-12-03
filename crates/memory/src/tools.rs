@@ -2,7 +2,7 @@
 
 mod forget;
 mod recall;
-mod remember;
+pub(crate) mod remember;
 mod update;
 
 #[cfg(test)]
@@ -103,7 +103,7 @@ impl Memory {
     }
 
     /// Whether `text` holds the value of a secret (FR-mem-25, NFR-mem-10).
-    async fn has_secret(&self, db: &Db, text: &str) -> bool {
+    pub(crate) async fn has_secret(&self, db: &Db, text: &str) -> bool {
         let Some(v) = &self.vault else { return false };
         // when the secrets cannot be read nothing is remembered
         v.redactor(db)
@@ -183,6 +183,6 @@ async fn origin(ctx: &ToolContext) -> Option<Origin> {
 }
 
 /// A Bot works on its own notes and the ones for all Bots.
-fn mine(note: &MemNote, bot: i64) -> bool {
+pub(crate) fn mine(note: &MemNote, bot: i64) -> bool {
     note.deleted_ms.is_none() && (note.scope == "all" || note.owner_bot == Some(bot))
 }

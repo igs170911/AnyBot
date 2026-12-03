@@ -31,6 +31,7 @@ describe("ADVANCED rows", () => {
     expect(ADVANCED.map((r) => r.key)).toEqual([
       "bot.max_steps",
       "bot.work_dir",
+      "bot.memory.curate",
     ]);
     for (const r of ADVANCED) expect(r.label).toBeTruthy();
   });

@@ -128,6 +128,56 @@ pub fn task_line(id: i64, when: &str, text: &str) -> String {
     format!("任務 {id}（{when}）：{short}")
 }
 
+/// Author written on versions the background work makes (FR-mem-26).
+pub const CURATE_AUTHOR: &str = "curate";
+
+pub const CURATE_SYSTEM: &str = "你負責整理一個 Bot 的長期記憶。下面是剛結束的一段對話，以及記憶裡可能相關的段落（每段有編號）。\n\
+只記以後還用得到、而且是事實的內容：人的偏好和資料、決定、專案的狀態、約定。寒暄、一次性的問題、猜測都不記。\n\
+只回一個 JSON 陣列，沒有要記的就回 []。每一項是下列其中一種：\n\
+{\"op\":\"add\",\"title\":\"筆記標題（一個人、專案或主題）\",\"content\":\"要記的內容\",\"kind\":\"person|project|topic\"}\n\
+{\"op\":\"update\",\"chunk\":段落編號,\"text\":\"改寫後的整段內容\"}\n\
+{\"op\":\"stale\",\"chunk\":段落編號}\n\
+已經記過的不要重複記；內容有變就用 update，不再成立就用 stale。內容用繁體中文，要連到別的筆記就寫 [[標題]]。\n\
+密碼、金鑰這類秘密的值一律不記。";
+
+pub fn curate_input(conversation: &str, related: &str) -> String {
+    let near = if related.is_empty() {
+        "（沒有）"
+    } else {
+        related
+    };
+    format!("記憶裡相關的段落：\n{near}\n\n剛結束的對話：\n{conversation}")
+}
+
+pub fn curate_related(note: i64, title: &str, chunk: i64, text: &str) -> String {
+    format!("〔{title}〕筆記 {note}・段落 {chunk}\n{text}")
+}
+
+pub fn curate_user(text: &str) -> String {
+    format!("使用者：{text}")
+}
+
+pub fn curate_bot(text: &str) -> String {
+    format!("Bot：{text}")
+}
+
+pub const JOURNAL_SYSTEM: &str = "你替一個 Bot 寫當天的日誌。下面是這一天新增的對話（使用者和 Bot 說的話），以及當天記進記憶的筆記。\n\
+用繁體中文、Markdown 條列寫三件事：做了什麼、決定了什麼、連到哪些筆記（寫成 [[筆記標題]]）。\n\
+只寫對話裡有的，不要猜。直接回日誌內容，不要加開場白。";
+
+pub fn journal_input(day: &str, conversation: &str, touched: &[String]) -> String {
+    let notes = if touched.is_empty() {
+        "（沒有）".to_owned()
+    } else {
+        touched.join("、")
+    };
+    format!("日期：{day}\n當天記進記憶的筆記：{notes}\n\n對話：\n{conversation}")
+}
+
+pub fn journal_title(day: &str) -> String {
+    format!("日誌 {day}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

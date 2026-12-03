@@ -11,7 +11,7 @@ use crate::notes::{Edit, KINDS, NoteWrite, edit_chunk, save};
 use crate::{text, words};
 
 /// Share of terms two texts have in common above which they say the same.
-const SAME: f64 = 0.6;
+pub(crate) const SAME: f64 = 0.6;
 const MAX_CHARS: usize = 8000;
 
 pub(super) fn schema() -> Value {

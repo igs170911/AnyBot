@@ -77,6 +77,7 @@ pub async fn serve(
     tokio::spawn(push::run(state.clone()));
     tokio::spawn(logs::trace_turns(state.clone()));
     tokio::spawn(hourly_file_cleanup(state.clone()));
+    tokio::spawn(nightly_journal(state.clone()));
     axum::serve(
         listener,
         router(state)
@@ -119,6 +120,32 @@ async fn hourly_file_cleanup(state: AppState) {
         tokio::select! {
             () = tokio::time::sleep(HOUR) => {}
             () = state.shutting_down() => return,
+        }
+    }
+}
+
+/// The hour (UTC) the journals are written: late evening in Taiwan (FR-mem-8).
+const JOURNAL_HOUR_UTC: i64 = 15;
+
+/// Every night: each Bot's journal of the day, from the events that are new (FR-mem-8).
+/// Checked every hour; what was already written is never read again, so a night
+/// the machine slept through is made up the next time.
+async fn nightly_journal(state: AppState) {
+    const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
+    loop {
+        tokio::select! {
+            () = tokio::time::sleep(HOUR) => {}
+            () = state.shutting_down() => return,
+        }
+        let now = anybot_memory::now_ms();
+        if (now / 3_600_000).rem_euclid(24) != JOURNAL_HOUR_UTC {
+            continue;
+        }
+        let Ok(tail) = state.db().tail_seq().await else {
+            continue;
+        };
+        if let Err(e) = state.curation().journal(tail).await {
+            eprintln!("writing the journals failed: {e}");
         }
     }
 }

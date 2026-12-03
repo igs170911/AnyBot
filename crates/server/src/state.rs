@@ -8,6 +8,7 @@ use anybot_agent::Agent;
 use anybot_files::Files;
 use anybot_gate::PermissionGate;
 use anybot_memory::Memory;
+use anybot_memory::curate::Curation;
 use anybot_provider::{AcpPool, Backoff};
 use anybot_sandbox::{Engine, Jail};
 use anybot_store::{Db, Vault};
@@ -38,8 +39,13 @@ fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-) -> (Agent, Files) {
-    let gateway = SavedServices::new(db.clone(), vault.clone(), backoff, acp.clone());
+) -> (Agent, Files, Curation) {
+    let gateway = Arc::new(SavedServices::new(
+        db.clone(),
+        vault.clone(),
+        backoff,
+        acp.clone(),
+    ));
     let jail = Arc::new(Jail::new(
         engine.clone(),
         Arc::new(gate.clone()),
@@ -61,15 +67,16 @@ fn make_agent(
         .with_tools(files.tools())
         .with_tools(memory.tools())
         .with_tools([Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>]);
-    (
-        Agent::with_toolbox(db.clone(), Arc::new(gateway), tools).with_prompt_context(Arc::new(
-            anybot_memory::context::MemoryContext::new(
-                db.clone(),
-                Arc::new(anybot_skills::SkillsContext::new(db.clone())),
-            ),
-        )),
-        files,
-    )
+    // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
+    let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));
+    let curation = Curation::new(db.clone(), memory, ask);
+    let agent = Agent::with_toolbox(db.clone(), gateway, tools)
+        .with_prompt_context(Arc::new(anybot_memory::context::MemoryContext::new(
+            db.clone(),
+            Arc::new(anybot_skills::SkillsContext::new(db.clone())),
+        )))
+        .with_curator(Arc::new(curation.clone()));
+    (agent, files, curation)
 }
 
 /// Cheap to clone; every handler gets one.
@@ -83,6 +90,7 @@ pub struct AppState {
     backoff: Backoff,
     agent: Agent,
     files: Files,
+    curation: Curation,
     gate: PermissionGate,
     engine: Engine,
     acp: AcpPool,
@@ -108,10 +116,11 @@ impl AppState {
         let engine = detect_engine();
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
-        let (agent, files) = make_agent(&db, &vault, backoff, &acp, &gate, &engine);
+        let (agent, files, curation) = make_agent(&db, &vault, backoff, &acp, &gate, &engine);
         Self {
             agent,
             files,
+            curation,
             engine,
             gate,
             acp,
@@ -133,7 +142,7 @@ impl AppState {
     #[must_use]
     pub fn with_backoff(mut self, backoff: Backoff) -> Self {
         self.backoff = backoff;
-        (self.agent, self.files) = make_agent(
+        (self.agent, self.files, self.curation) = make_agent(
             &self.db,
             &self.vault,
             backoff,
@@ -207,6 +216,11 @@ impl AppState {
     /// The conversation engine.
     pub(crate) fn agent(&self) -> &Agent {
         &self.agent
+    }
+
+    /// The memory's background tidying and daily journal.
+    pub(crate) fn curation(&self) -> &Curation {
+        &self.curation
     }
 
     /// The file and command tools (their background commands).

@@ -140,7 +140,7 @@ crates/
   skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 8 個、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查
   files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search
   browser/   瀏覽器工具：browser（最小 CDP 用戶端、Chromium 啟動、設定檔、17 種動作、每次換網址過權限閘）、web_fetch
-  memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget
+  memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget、背景整理（curate）和每日日誌
   agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組）
   provider/  模型服務
     src/<協定>/                openai/、anthropic/、acp/，各自一個資料夾

@@ -44,6 +44,7 @@ export const ui: Messages["ui"] = {
   },
   advanced: {
     maxSteps: "Step limit",
+    memoryCurate: "Tidy memory in the background",
     loadFailed: "Couldn't load the settings",
   },
   md: {

@@ -126,6 +126,8 @@ export type AuthPasswordResetBody = { devices_logged_out: number; where: string 
 export type MemoryChangedBody = { note_id: number };
 /** `memory.carried` (v1): the memory found for a user message when it was sent (kept as it was) */
 export type MemoryCarriedBody = { seq: number; text: string };
+/** `memory.noted` (v1): the background tidying wrote notes after a conversation (shown in the chat as a margin note) */
+export type MemoryNotedBody = { items: { note_id: number; title: string; action: "add" | "append" | "update" | "stale"; version: number | null; before: number | null; text: string }[] };
 /** `test` (v1): a test event from the diagnostics page */
 export type TestBody = { text: string };
 
@@ -194,6 +196,7 @@ export type EventBodies = {
   "auth.password_reset": AuthPasswordResetBody;
   "memory.changed": MemoryChangedBody;
   "memory.carried": MemoryCarriedBody;
+  "memory.noted": MemoryNotedBody;
   "test": TestBody;
 };
 
@@ -264,5 +267,6 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.password_reset": 1,
   "memory.changed": 1,
   "memory.carried": 1,
+  "memory.noted": 1,
   "test": 1,
 };

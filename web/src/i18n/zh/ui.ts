@@ -41,6 +41,7 @@ export const ui = {
   },
   advanced: {
     maxSteps: "步數上限",
+    memoryCurate: "背景整理記憶",
     loadFailed: "讀不到設定",
   },
   md: {

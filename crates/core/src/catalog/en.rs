@@ -369,4 +369,12 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.bot.skills.mode.help",
         "Know every skill, or only the ticked ones.",
     ),
+    (
+        "settings.bot.memory.curate.label",
+        "Tidy memory in the background",
+    ),
+    (
+        "settings.bot.memory.curate.help",
+        "After a conversation goes quiet, write what is worth keeping into memory; off keeps only what you say outright.",
+    ),
 ];
