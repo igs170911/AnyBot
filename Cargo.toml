@@ -35,6 +35,12 @@ too_many_lines = "deny"
 cognitive_complexity = "deny"
 mod_module_files = "deny"
 
+# Smaller release binary (M2.5-26): no symbols, whole-program LTO, one codegen unit.
+[profile.release]
+strip = true
+lto = "fat"
+codegen-units = 1
+
 [profile.dev]
 debug = "line-tables-only"
 
