@@ -5,7 +5,7 @@ use anybot_skills::{github, market, pending, upload};
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use base64::Engine;
 use serde::Deserialize;
@@ -35,12 +35,13 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/skills/pending/market", post(from_market))
         .route("/skills/pending/{id}", get(card).delete(cancel))
         .route("/skills/pending/{id}/file", get(file))
+        .route("/skills/pending/{id}/md", put(edit))
         .route("/skills/pending/{id}/install", post(install))
         .route("/skills/market", get(market_list))
         .route("/skills/market/refresh", post(market_refresh))
 }
 
-fn api(e: anybot_skills::Error) -> ApiError {
+pub(super) fn api(e: anybot_skills::Error) -> ApiError {
     match e {
         anybot_skills::Error::Bad(text) => ApiError::from_coded(StatusCode::BAD_REQUEST, &text),
         anybot_skills::Error::Store(e) => e.into(),
@@ -160,6 +161,24 @@ async fn file(
         .ok_or_else(|| ApiError::missing("not_found_pending_skill"))?;
     let text = String::from_utf8(f.content).ok();
     Ok(Json(json!({ "path": f.path, "text": text })))
+}
+
+#[derive(Deserialize)]
+struct Text {
+    text: String,
+}
+
+/// 「Change SKILL.md first」: the card is made again with the new text and its new id sent.
+async fn edit(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<Text>,
+) -> Result<Json<Value>, ApiError> {
+    let new = pending::replace_md(state.db(), id, &body.text)
+        .await
+        .map_err(api)?
+        .ok_or_else(|| ApiError::missing("not_found_pending_skill"))?;
+    show(&state, new).await
 }
 
 async fn install(

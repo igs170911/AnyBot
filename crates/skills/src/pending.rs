@@ -147,7 +147,10 @@ async fn knows_all(db: &Db, bot: i64) -> bool {
         .is_ok_and(|(v, _)| v.as_str() == Some("selected"))
 }
 
-async fn bots_that_would_know(db: &Db, existing: Option<&SkillRow>) -> Result<Vec<(i64, String)>> {
+pub(crate) async fn bots_that_would_know(
+    db: &Db,
+    existing: Option<&SkillRow>,
+) -> Result<Vec<(i64, String)>> {
     let ticked = match existing {
         Some(s) => db.skill_ticks_of_skill(s.id).await?,
         None => Vec::new(),
@@ -212,6 +215,9 @@ pub async fn install(db: &Db, id: i64) -> Result<Option<Installed>> {
         return Ok(None);
     };
     let updated = db.skill_by_name(&p.name).await?.is_some();
+    let saved_by = (p.source == "bot")
+        .then(|| p.source_ref.parse::<i64>().ok())
+        .flatten();
     let note = if updated { "update" } else { "install" };
     let (skill_id, version) = db
         .skill_save(NewSkill {
@@ -226,12 +232,40 @@ pub async fn install(db: &Db, id: i64) -> Result<Option<Installed>> {
         .await?;
     db.skill_set_origin(skill_id, &p.source, &p.source_ref, &p.source_hash)
         .await?;
+    if let Some(bot) = saved_by {
+        // a skill the Bot saved is one it knows (FR-skill-20)
+        let mut ticked = db.skill_ticks_of_bot(bot).await?;
+        if !ticked.contains(&skill_id) {
+            ticked.push(skill_id);
+            db.skill_set_ticks(bot, ticked).await?;
+        }
+    }
     Ok(Some(Installed {
         skill_id,
         name: p.name,
         version,
         updated,
     }))
+}
+
+/// The user changed `SKILL.md` on the card before installing: the waiting skill
+/// is made again with the new text (checked like any other) and the old one
+/// goes. Returns the new id, `None` when there is no such waiting skill.
+pub async fn replace_md(db: &Db, id: i64, text: &str) -> Result<Option<i64>> {
+    let Some(p) = db.pending_get(id).await? else {
+        return Ok(None);
+    };
+    let mut files: Vec<Incoming> = db
+        .pending_files(id)
+        .await?
+        .into_iter()
+        .filter(|f| f.path != "SKILL.md")
+        .map(|f| Incoming::new(f.path, f.content))
+        .collect();
+    files.push(Incoming::new("SKILL.md", text));
+    let new = stage(db, &p.source, &p.source_ref, None, files).await?;
+    db.pending_remove(id).await?;
+    Ok(Some(new))
 }
 
 /// The user said no.
@@ -421,5 +455,44 @@ mod tests {
         let c = card(&db, id).await.unwrap().unwrap();
         assert_eq!(c.bots, vec![(all.id, "甲".to_owned())]);
         assert_eq!(c.to_json()["bots"][0]["name"], "甲");
+    }
+
+    // FR-skill-18
+    #[tokio::test]
+    async fn editing_the_card_makes_the_card_again_and_a_bot_save_ticks_the_bot() {
+        let db = db("pending-replace");
+        let bot = db
+            .create_bot(anybot_store::NewBot {
+                name: "甲".into(),
+                description: String::new(),
+                instructions: String::new(),
+                face: anybot_core::face_from_name("甲"),
+                pinned: true,
+                sort: None,
+                group_id: None,
+            })
+            .await
+            .unwrap();
+        let id = stage(&db, "bot", &bot.id.to_string(), None, files("a", "one"))
+            .await
+            .unwrap();
+        let new = replace_md(&db, id, &md("a", "two")).await.unwrap().unwrap();
+        assert!(
+            card(&db, id).await.unwrap().is_none(),
+            "the old card is gone"
+        );
+        assert!(replace_md(&db, id, "x").await.unwrap().is_none());
+        assert!(replace_md(&db, new, "no front matter").await.is_err());
+        let done = install(&db, new).await.unwrap().unwrap();
+        let body = db
+            .skill_file(done.skill_id, "SKILL.md")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&body.content).contains("two"));
+        assert_eq!(
+            db.skill_ticks_of_bot(bot.id).await.unwrap(),
+            vec![done.skill_id]
+        );
     }
 }

@@ -48,3 +48,19 @@ pub const CACHE_FAILED: &str = "（技能的檔案放不到硬碟上，所以現
 pub fn appended_arguments(args: &str) -> String {
     format!("\n\n參數：{args}")
 }
+
+pub const SAVE_DESC: &str = "把一套做法存成技能。只有使用者在聊天裡按「存」才會真的存進技能庫；\
+你呼叫它只是把草稿交給使用者確認。使用者教過你、或你花了力氣才摸出可重複的做法時才用。";
+pub const SAVE_NAME: &str = "技能名稱，短、好認，不能有 / 或換行";
+pub const SAVE_DESCRIPTION: &str = "一句話寫什麼時候該用這個技能（提示詞裡每個技能只列這一句）";
+pub const SAVE_INSTRUCTIONS: &str = "做法本文（Markdown）：步驟、要注意的地方";
+pub const SAVE_FILES: &str =
+    "附帶的檔案（腳本、參考資料），每個有 path（例如 scripts/run.py）和 content";
+pub const SAVE_NEEDS: &str = "save_skill 需要 name、description、instructions";
+
+/// What the model is told after the draft went to the user.
+pub fn saved_draft(name: &str) -> String {
+    format!(
+        "已把技能「{name}」的草稿交給使用者確認；使用者按「存」之後才會存進技能庫，不要當作已經存好。"
+    )
+}

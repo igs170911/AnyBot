@@ -222,6 +222,35 @@
   }
 }
 
+/* DiffLines */
+.ui-diff {
+  margin: 0;
+  padding: var(--s2);
+  border-radius: var(--r1);
+  background: var(--raise);
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.ui-diff code {
+  display: block;
+  font-family: inherit;
+}
+
+.ui-diff .add {
+  background: var(--st-ok-bg);
+  color: var(--st-ok);
+}
+
+.ui-diff .del {
+  background: var(--st-error-bg);
+  color: var(--st-error);
+}
+
 .ui-tile.on {
   border-color: var(--ink);
   box-shadow: 0 0 0 1px var(--ink);

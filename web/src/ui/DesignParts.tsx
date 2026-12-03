@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useT } from "../i18n";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { DiffLines } from "./DiffLines";
 import { Disclosure } from "./Disclosure";
 import { EmptyState } from "./EmptyState";
 import { ErrorNote } from "./ErrorNote";
@@ -16,6 +17,8 @@ import { SearchField } from "./SearchField";
 import { Section } from "./Section";
 import { Select } from "./Select";
 import { Skeleton } from "./Skeleton";
+import { SkillConfirm } from "./SkillConfirm";
+import { ChangeList, FileText } from "./SkillFiles";
 import { StatusPill } from "./StatusPill";
 import { Tag } from "./Tag";
 import { TextArea } from "./TextArea";
@@ -26,6 +29,7 @@ import { TileCard } from "./TileCard";
 export function DesignParts() {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [card, setCard] = useState(false);
   const [pick, setPick] = useState("a");
   const [q, setQ] = useState("");
   const options = [
@@ -126,12 +130,46 @@ export function DesignParts() {
       </Disclosure>
       <EmptyState icon={Inbox} text={t("ui.design.emptyText")} />
       <Skeleton rows={2} />
+      <DiffLines lines={["+ new line", "- old line", "  kept line"]} />
+      <ChangeList
+        changes={[
+          {
+            path: "SKILL.md",
+            kind: "changed",
+            lines: ["- old line", "+ new line"],
+          },
+        ]}
+      />
+      <FileText read={() => Promise.resolve({ text: "print(1)" })} />
       <ErrorNote text={t("ui.design.errorText")} retry={() => undefined} />
       <div className="ds-row">
         <Button onClick={() => setOpen(true)}>
           {t("ui.design.openDialog")}
         </Button>
+        <Button onClick={() => setCard(true)}>
+          {t("ui.design.skillCard")}
+        </Button>
       </div>
+      {card ? (
+        <SkillConfirm
+          card={{
+            id: 0,
+            source: "upload",
+            source_ref: "",
+            name: t("ui.design.skillName"),
+            description: t("ui.design.skillDescription"),
+            files: [
+              { path: "SKILL.md", size: 400, script: false },
+              { path: "scripts/run.py", size: 2000, script: true },
+            ],
+            scripts: 1,
+            update: null,
+            bots: [],
+          }}
+          close={() => setCard(false)}
+          installed={() => setCard(false)}
+        />
+      ) : null}
       {open ? (
         <Dialog
           title={t("ui.design.dialogTitle")}

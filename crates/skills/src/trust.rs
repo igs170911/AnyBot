@@ -7,6 +7,8 @@ use anybot_store::{Db, GateRule, NewGateRule};
 use crate::error::Result;
 use crate::{cache, format};
 
+pub mod shared;
+
 /// What was done for a skill: the rules added and the entries that cannot be one.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Made {

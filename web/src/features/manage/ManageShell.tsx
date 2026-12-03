@@ -14,6 +14,7 @@ import { Page } from "../../ui/Page";
 import { BotsPage } from "./bots/BotsPage";
 import { ModelsPage } from "./models/ModelsPage";
 import { SecurityPage } from "./security/SecurityPage";
+import { SkillsRoute } from "./skills/SkillsRoute";
 import { SystemPage } from "./system/SystemPage";
 
 export const ITEMS: {
@@ -63,6 +64,8 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
           <SecurityPage />
         ) : current?.id === "models" ? (
           <ModelsPage sub={sub} />
+        ) : current?.id === "skills" ? (
+          <SkillsRoute sub={sub} />
         ) : (
           <Page title={current ? t(current.label) : undefined}>
             <EmptyState icon={current?.Icon ?? Bot} text={t("manage.empty")} />

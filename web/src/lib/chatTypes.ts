@@ -58,7 +58,17 @@ export type FileDetail = {
 };
 /** The skill a use_skill call read: its page opens from the step line. */
 export type SkillDetail = { kind: "skill"; skill_id: number; skill: string };
-export type StepDetail = DiffDetail | FileDetail | SkillDetail;
+/** The draft a save_skill call made: it waits for the user's confirm card. */
+export type SkillSaveDetail = {
+  kind: "skill_save";
+  pending_id: number;
+  skill: string;
+};
+export type StepDetail =
+  | DiffDetail
+  | FileDetail
+  | SkillDetail
+  | SkillSaveDetail;
 /** What the permission gate asks about, as its `gate.asked` event says. */
 export type ApprovalCardData = { kind: "approve" } & GateAskedBody;
 export type BotItem = Extract<ChatItem, { kind: "bot" }>;

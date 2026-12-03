@@ -4,6 +4,7 @@ import type { Key } from "../../i18n";
 import { t, useT } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
 import { StatusPill } from "../../ui/StatusPill";
+import { SkillSaveStep } from "./SkillSaveStep";
 import { StepResult } from "./StepResult";
 import { argLine, resultTip, stateLabel, stateStatus } from "./steps";
 import "./loop.css";
@@ -28,6 +29,11 @@ export function Steps({
         <li key={s.id} className="step" data-state={s.state}>
           {s.detail?.kind === "skill" ? (
             <SkillLine step={s} />
+          ) : s.detail?.kind === "skill_save" ? (
+            <SkillSaveStep
+              pendingId={s.detail.pending_id}
+              name={s.detail.skill}
+            />
           ) : (
             <RowButton
               className="step-line"

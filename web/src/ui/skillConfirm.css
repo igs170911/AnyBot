@@ -1,0 +1,44 @@
+/* SkillConfirm and its parts (files, differences) */
+.sk-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sk-file {
+  margin: 0;
+  padding: var(--s2);
+  border-radius: var(--r1);
+  background: var(--raise);
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.sk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.sk-caption {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.sk-change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ui-area.sk-md {
+  min-height: 280px;
+  font-family: var(--mono);
+}

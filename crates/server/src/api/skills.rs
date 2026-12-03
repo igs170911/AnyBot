@@ -3,6 +3,9 @@
 mod install;
 #[cfg(test)]
 mod install_tests;
+mod library;
+#[cfg(test)]
+mod library_tests;
 mod trust;
 
 #[cfg(test)]
@@ -22,6 +25,13 @@ pub fn routes() -> Router<AppState> {
         .route("/bots/{id}/skills", get(of_bot))
         .route("/bots/{id}/skill-ticks", get(ticks).put(set_ticks))
         .route("/skills", get(list))
+        .route("/skills/{id}", get(library::detail).delete(library::delete))
+        .route("/skills/{id}/file", get(library::file))
+        .route("/skills/{id}/md", put(library::edit))
+        .route("/skills/{id}/diff", get(library::changes))
+        .route("/skills/{id}/restore", post(library::restore))
+        .route("/skills/{id}/undelete", post(library::undelete))
+        .route("/skills/{id}/export", get(library::export))
         .route("/skills/{id}/enabled", put(set_enabled))
         .route("/skills/{id}/trust", post(trust::scripts))
         .route("/skills/{id}/allowed-tools", get(trust::tools))

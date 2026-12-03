@@ -336,3 +336,40 @@ async fn installing_needs_login() {
         .await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
 }
+
+// FR-skill-18
+#[tokio::test]
+async fn changing_skill_md_on_the_card_makes_a_new_card_and_the_old_one_goes() {
+    let mut c = login("skills_card_edit", None).await;
+    let body = zip_of(&[("SKILL.md", MD)]);
+    let card = c
+        .send_bytes(Method::POST, "/api/skills/pending/zip", body)
+        .await
+        .json;
+    let id = card["id"].as_i64().unwrap();
+    let md = "---\nname: xlsx\ndescription: 改過\n---\nbody2";
+    let r = c
+        .send(
+            Method::PUT,
+            &format!("/api/skills/pending/{id}/md"),
+            Some(json!({ "text": md })),
+            &[],
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json["description"], "改過");
+    assert_ne!(r.json["id"], card["id"]);
+    assert_eq!(
+        c.get(&format!("/api/skills/pending/{id}")).await.status,
+        StatusCode::NOT_FOUND
+    );
+    let bad = c
+        .send(
+            Method::PUT,
+            &format!("/api/skills/pending/{}/md", r.json["id"]),
+            Some(json!({ "text": "x" })),
+            &[],
+        )
+        .await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+}

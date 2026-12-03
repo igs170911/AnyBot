@@ -1,0 +1,30 @@
+/* layout of the skills pages; the look comes from ui/ */
+
+.sk-plain {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.sk-add {
+  display: flex;
+  gap: var(--s2);
+  align-items: flex-start;
+}
+
+.sk-add .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .sk-add {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .sk-plain {
+    text-align: left;
+  }
+}

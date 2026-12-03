@@ -1,0 +1,149 @@
+//! Tests of one skill of the library: edit, versions, diff, restore, delete, zip, trust for everyone.
+
+use axum::http::{Method, StatusCode};
+use serde_json::json;
+
+use super::tests::add;
+use crate::test_support::Client;
+
+async fn login(name: &str) -> Client {
+    let mut c = Client::fresh(name);
+    let r = c
+        .post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    c
+}
+
+async fn put(c: &mut Client, path: &str, body: serde_json::Value) -> crate::test_support::Reply {
+    c.send(Method::PUT, path, Some(body), &[]).await
+}
+
+// FR-skill-4, FR-skill-22
+#[tokio::test]
+async fn an_edit_is_a_version_the_diff_shows_it_and_restore_goes_back() {
+    let mut c = login("skill_library_edit").await;
+    let id = add(&c, "xlsx", "").await;
+    let md = "---\nname: xlsx\ndescription: new line\n---\n內容改了";
+    let r = put(&mut c, &format!("/api/skills/{id}/md"), json!({"text": md})).await;
+    assert_eq!(
+        (r.status, r.json["version"].as_i64()),
+        (StatusCode::OK, Some(2))
+    );
+    let d = c.get(&format!("/api/skills/{id}")).await;
+    assert_eq!(d.json["skill"]["version"], 2);
+    assert_eq!(d.json["versions"].as_array().unwrap().len(), 2);
+    assert_eq!(d.json["skill"]["description"], "new line");
+    let diff = c.get(&format!("/api/skills/{id}/diff?from=1&to=2")).await;
+    assert_eq!(diff.json["changes"][0]["path"], "SKILL.md");
+    assert_eq!(diff.json["changes"][0]["kind"], "changed");
+    let back = c
+        .post(&format!("/api/skills/{id}/restore"), json!({"version": 1}))
+        .await;
+    assert_eq!(back.json["version"], 3);
+    let f = c.get(&format!("/api/skills/{id}/file?path=SKILL.md")).await;
+    assert!(f.json["text"].as_str().unwrap().contains("內容"));
+    assert!(!f.json["text"].as_str().unwrap().contains("改了"));
+    let bad = put(
+        &mut c,
+        &format!("/api/skills/{id}/md"),
+        json!({"text": "x"}),
+    )
+    .await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+    assert_eq!(c.get("/api/skills/999").await.status, StatusCode::NOT_FOUND);
+}
+
+// FR-skill-21
+#[tokio::test]
+async fn delete_goes_to_recently_deleted_and_comes_back() {
+    let mut c = login("skill_library_delete").await;
+    let id = add(&c, "pdf", "").await;
+    let r = c
+        .send(Method::DELETE, &format!("/api/skills/{id}"), None, &[])
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(
+        c.get("/api/skills").await.json["skills"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let gone = c.get("/api/skills?deleted=true").await;
+    assert_eq!(gone.json["skills"].as_array().unwrap().len(), 1);
+    let r = c
+        .post(&format!("/api/skills/{id}/undelete"), json!({}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(
+        c.get("/api/skills").await.json["skills"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+// FR-skill-21
+#[tokio::test]
+async fn the_zip_is_a_download() {
+    let c = login("skill_library_zip").await;
+    let id = add(&c, "pdf", "").await;
+    let res = c.open(&format!("/api/skills/{id}/export"), &[]).await;
+    assert_eq!(res.status(), StatusCode::OK);
+    let disposition = res.headers()["content-disposition"]
+        .to_str()
+        .unwrap()
+        .to_owned();
+    assert!(disposition.contains("pdf.zip"));
+    let body = axum::body::to_bytes(res.into_body(), 1 << 20)
+        .await
+        .unwrap();
+    assert_eq!(&body[..2], b"PK");
+}
+
+// FR-skill-16
+#[tokio::test]
+async fn trust_without_a_bot_is_for_everyone_and_shows_in_the_page() {
+    let mut c = login("skill_library_trust").await;
+    let b = c.post("/api/bots", json!({"name": "甲"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let id = add(&c, "tool", "").await;
+    c.db.skill_save(anybot_store::NewSkill {
+        id: Some(id),
+        name: "tool".into(),
+        description: "d".into(),
+        source: "manual".into(),
+        builtin_key: None,
+        note: String::new(),
+        files: vec![
+            anybot_store::SkillFile::new(
+                "SKILL.md",
+                b"---\nname: tool\ndescription: d\n---\nx".to_vec(),
+            ),
+            anybot_store::SkillFile::new("scripts/run.py", b"print(1)".to_vec()),
+        ],
+    })
+    .await
+    .unwrap();
+    let before = c.get(&format!("/api/skills/{id}")).await;
+    assert_eq!(before.json["trust"], json!({"total": 1, "trusted": 0}));
+    let r = c.post(&format!("/api/skills/{id}/trust"), json!({})).await;
+    assert_eq!(r.status, StatusCode::OK);
+    let after = c.get(&format!("/api/skills/{id}")).await;
+    assert_eq!(after.json["trust"], json!({"total": 1, "trusted": 1}));
+    assert!(
+        after.json["bots"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x["id"] == b)
+    );
+    let rules = c.db.gate_rules(b).await.unwrap();
+    assert!(
+        rules
+            .iter()
+            .any(|r| r.note == "skill-trust:tool" && r.target.ends_with("scripts/run.py"))
+    );
+}
