@@ -3,6 +3,7 @@ export const gateZh = {
   workdir: "{工作資料夾}",
   card: {
     aria: "權限核准",
+    phishing: "可能是仿冒網站：這個網址不在這筆登入資訊的網站清單裡",
     title: "{bot} 想做一件事，等你決定",
     doing: "要做的事",
     where: "在哪台機器",

@@ -7,6 +7,8 @@ export const gateEn: Shape<typeof gateZh> = {
   workdir: "{workfolder}",
   card: {
     aria: "Permission approval",
+    phishing:
+      "Possibly a fake site: this address is not in the sites saved with this login",
     title: "{bot} wants to do something and is waiting for you",
     doing: "What it wants to do",
     where: "On which machine",

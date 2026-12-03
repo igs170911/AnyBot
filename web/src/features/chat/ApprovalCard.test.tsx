@@ -68,6 +68,19 @@ describe("ApprovalCard", () => {
     ).not.toBeNull();
   });
 
+  // FR-sec-15
+  it("a phishing warning shows in red and offers no allow-always", () => {
+    render(
+      <ApprovalCard
+        card={card({ warning: "phishing" })}
+        turnId={1}
+        botName="Bot"
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe(t("gate.card.phishing"));
+    expect(always()).toBeNull();
+  });
+
   it("hides allow-always when the gate says a rule could not help (#294)", () => {
     render(
       <ApprovalCard

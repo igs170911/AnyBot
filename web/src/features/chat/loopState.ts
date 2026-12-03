@@ -49,6 +49,8 @@ export function approvalOf(b: Body): ApprovalCardData {
     shown: str(b.shown),
     actions: list(b.actions),
     drafts: list(b.drafts),
+    allow_always: typeof b.allow_always === "boolean" ? b.allow_always : null,
+    warning: typeof b.warning === "string" ? b.warning : null,
     deadline_ms: num(b.deadline_ms),
   };
 }
