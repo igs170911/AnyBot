@@ -33,6 +33,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "A note with no owner can only be for all Bots",
     ),
     ("err.table_unreadable", "This spreadsheet could not be read"),
+    ("err.archive_unreadable", "This archive could not be read"),
     (
         "err.price_bad",
         "A price must be a number from 0 to 1,000,000",
@@ -344,6 +345,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "err.bad_browser_profile",
         "A profile name must be 1 to 60 characters",
+    ),
+    (
+        "settings.files.office_command.label",
+        "Program that turns Office files into PDF",
+    ),
+    (
+        "settings.files.office_command.help",
+        "Empty looks for LibreOffice in the usual places; off never converts and only lists the text.",
     ),
     ("settings.files.max_mb.label", "Largest file (MB)"),
     (

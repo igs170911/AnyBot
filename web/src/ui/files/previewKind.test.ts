@@ -26,6 +26,9 @@ describe("previewKind", () => {
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "docx",
     ],
+    ["application/vnd.ms-powerpoint", "office"],
+    ["application/vnd.oasis.opendocument.text", "office"],
+    ["application/rtf", "office"],
     ["application/octet-stream", "none"],
   ])("%s_is_shown_as_%s", (mime, kind) => {
     expect(previewKind(mime)).toBe(kind);
@@ -52,6 +55,12 @@ describe("previewKind", () => {
       ["a.patch", "text"],
       ["a.mmd", "mermaid"],
       ["a.docx", "docx"],
+      ["a.pptx", "office"],
+      ["a.ppt", "office"],
+      ["a.odp", "office"],
+      ["a.odt", "office"],
+      ["a.doc", "office"],
+      ["a.rtf", "office"],
     ])
       expect(previewKind(guessType(name).mime)).toBe(kind);
   });

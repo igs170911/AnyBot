@@ -21,6 +21,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.note_taken", "已經有一篇叫這個名字的筆記"),
     ("err.note_scope", "沒有主人的筆記只能給全部的 Bot"),
     ("err.table_unreadable", "讀不了這份試算表"),
+    ("err.archive_unreadable", "讀不了這個壓縮檔"),
     ("err.price_bad", "價格要是 0 到 1,000,000 的數字"),
     ("err.workdir_outside", "這個位置不在工作資料夾裡"),
     ("err.workdir_offline", "這台機器離線，看不到它的工作資料夾"),
@@ -225,6 +226,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "同一個設定檔對同一篇文章，這麼多天內只能回一次。",
     ),
     ("err.bad_browser_profile", "設定檔名稱要 1 到 60 個字"),
+    (
+        "settings.files.office_command.label",
+        "Office 轉 PDF 的程式",
+    ),
+    (
+        "settings.files.office_command.help",
+        "空白就在常見的位置找 LibreOffice；填 off 就不轉檔，只列出文字。",
+    ),
     ("settings.files.max_mb.label", "單一檔案上限（MB）"),
     (
         "settings.files.max_mb.help",

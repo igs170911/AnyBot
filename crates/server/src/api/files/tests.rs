@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::test_support::Client;
 
-async fn login(name: &str) -> Client {
+pub(super) async fn login(name: &str) -> Client {
     let mut c = Client::fresh(name);
     let r = c
         .post("/api/auth/setup", json!({"password": "longenough"}))
@@ -15,7 +15,7 @@ async fn login(name: &str) -> Client {
     c
 }
 
-async fn add(c: &Client, name: &str, data: &[u8]) -> String {
+pub(super) async fn add(c: &Client, name: &str, data: &[u8]) -> String {
     let src = c.db.path().parent().unwrap().join(format!("src-{name}"));
     std::fs::write(&src, data).unwrap();
     let f = NewFile {

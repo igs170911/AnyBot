@@ -40,6 +40,10 @@ export const outputs: Messages["outputs"] = {
     loading: "Loading…",
     failed: "Could not read this file",
     sheets: "Sheets",
+    officeText:
+      "LibreOffice is not installed on this host, so only the text of each page is listed. Download the file to see the full layout.",
+    slide: "Page {n}",
+    untitled: "(no title)",
     capped:
       "Showing the first {rows} rows and {cols} columns ({total} rows and {allCols} columns in all). Download the file to see everything.",
   },

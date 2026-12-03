@@ -52,6 +52,7 @@ export const err: Messages["err"] = {
   note_taken: "A note with this title already exists",
   note_scope: "A note with no owner can only be for all Bots",
   table_unreadable: "This spreadsheet could not be read",
+  archive_unreadable: "This archive could not be read",
   price_bad: "A price must be a number from 0 to 1,000,000",
   workdir_outside: "That place is not inside the work folder",
   workdir_offline:

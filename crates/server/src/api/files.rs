@@ -1,6 +1,9 @@
 //! `/api/files`: the files page, one file's details, and its bytes.
 
+mod archive;
 mod content;
+mod office;
+mod office_text;
 mod sheet;
 #[cfg(test)]
 mod tests;
@@ -121,6 +124,10 @@ struct BytesQuery {
     /// `1` for a workbook as a table (JSON), with `sheet` the number of the sheet.
     table: Option<u8>,
     sheet: Option<usize>,
+    /// `1` for a zip's entries (JSON).
+    zip: Option<u8>,
+    /// `1` for how to show an Office file (JSON), `pdf` for the PDF made of it.
+    office: Option<String>,
 }
 
 async fn bytes(
@@ -139,6 +146,12 @@ async fn bytes(
     }
     if q.table == Some(1) && sheet::is_workbook(&f.mime, &f.name) {
         return sheet::answer(data, q.sheet.unwrap_or(0)).await;
+    }
+    if q.zip == Some(1) {
+        return archive::answer(data).await;
+    }
+    if let Some(mode) = q.office.as_deref().filter(|_| office::is_office(&f.name)) {
+        return office::answer(state.db(), &f, data, mode == "pdf").await;
     }
     Ok(serve(data, &f.name, &f.mime, download))
 }

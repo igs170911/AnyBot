@@ -12,6 +12,7 @@ export type PreviewKind =
   | "table"
   | "workbook"
   | "docx"
+  | "office"
   | "text"
   | "none";
 
@@ -34,6 +35,20 @@ export function isDocx(mime: string): boolean {
   );
 }
 
+const OFFICE = new Set([
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.oasis.opendocument.presentation",
+  "application/vnd.oasis.opendocument.text",
+  "application/msword",
+  "application/rtf",
+]);
+
+/** PowerPoint, OpenDocument text and presentations, and the old Word formats: the server converts them. */
+export function isOffice(mime: string): boolean {
+  return OFFICE.has(mime);
+}
+
 /** How a file is shown, by its media type. */
 export function previewKind(mime: string): PreviewKind {
   if (
@@ -51,6 +66,7 @@ export function previewKind(mime: string): PreviewKind {
   if (mime === "text/vnd.mermaid") return "mermaid";
   if (isWorkbook(mime)) return "workbook";
   if (isDocx(mime)) return "docx";
+  if (isOffice(mime)) return "office";
   if (mime === "text/csv" || mime === "text/tab-separated-values")
     return "table";
   if (mime.startsWith("text/") || mime === "application/json") return "text";

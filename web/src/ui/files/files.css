@@ -183,3 +183,32 @@
   background: var(--card);
   box-shadow: var(--shadow-pop);
 }
+
+.fp-slides ol {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fp-slides li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.fp-slides li:first-child {
+  border-top: 0;
+}
+
+.fp-slides p {
+  margin: 0;
+}
+
+.fp-slide-n {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}

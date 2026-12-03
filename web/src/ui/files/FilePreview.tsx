@@ -10,6 +10,7 @@ import { parseCsv } from "./csv";
 import { DocxView } from "./DocxView";
 import { KindIcon } from "./fileBits";
 import { MediaView } from "./MediaView";
+import { OfficeView } from "./OfficeView";
 import { langOf, previewKind } from "./previewKind";
 import { SvgView } from "./SvgView";
 import { Table } from "./Table";
@@ -82,6 +83,8 @@ function Body({ f }: { f: Previewable }) {
       );
     case "docx":
       return <DocxView url={f.viewUrl} />;
+    case "office":
+      return <OfficeView url={f.viewUrl} />;
     case "workbook":
       return <Workbook url={f.viewUrl} />;
     case "none":

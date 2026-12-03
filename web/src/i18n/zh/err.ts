@@ -43,6 +43,7 @@ export const err = {
   note_taken: "已經有一篇叫這個名字的筆記",
   note_scope: "沒有主人的筆記只能給全部的 Bot",
   table_unreadable: "讀不了這份試算表",
+  archive_unreadable: "讀不了這個壓縮檔",
   price_bad: "價格要是 0 到 1,000,000 的數字",
   workdir_outside: "這個位置不在工作資料夾裡",
   workdir_offline: "這台機器離線，看不到它的工作資料夾",

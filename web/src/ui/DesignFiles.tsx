@@ -1,6 +1,7 @@
 import { DocxView } from "./files/DocxView";
 import type { Previewable } from "./files/FilePreview";
 import { MediaView } from "./files/MediaView";
+import { OfficeView } from "./files/OfficeView";
 import { SvgView } from "./files/SvgView";
 
 const SVG =
@@ -21,6 +22,7 @@ export function DesignFiles() {
     <>
       <SvgView f={sample("sample.svg", "image/svg+xml", SVG)} />
       <DocxView url="/design-sample.docx" />
+      <OfficeView url="/design-sample.pptx" />
       <MediaView f={sample("sample.mp3", "audio/mpeg", "")} video={false} />
     </>
   );
