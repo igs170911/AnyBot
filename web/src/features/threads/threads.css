@@ -118,11 +118,6 @@
   background: var(--raise);
 }
 
-/* the conversation you are in: an accent line at the left */
-.ts-list .thread-row.current {
-  box-shadow: inset 2px 0 var(--acc);
-}
-
 .thread-ico {
   flex: none;
 }

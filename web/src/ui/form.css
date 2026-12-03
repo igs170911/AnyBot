@@ -41,9 +41,15 @@
   color: var(--sub);
 }
 
+/* typing in a field: only the border darkens, no accent ring (使用者 12-04：不要「特寫」) */
+.ui-input:focus-visible,
 .ui-search:focus-within {
-  outline: var(--focus);
-  outline-offset: 2px;
+  outline: 0;
+  border-color: var(--sub);
+}
+
+.ui-search input:focus-visible {
+  outline: 0;
 }
 
 .ui-search input {
