@@ -17,7 +17,7 @@ export async function designPopoverCases(page: Page, tag: string) {
   await expect(list).toHaveCount(0);
   await expect(pick).toContainText("選項二");
 
-  const more = page.getByRole("button", { name: "更多" });
+  const more = page.getByRole("button", { name: "更多" }).first();
   await more.scrollIntoViewIfNeeded();
   await more.click();
   await expand(page, `${tag}-ui-row-menu`, menu(page), more);

@@ -7,6 +7,8 @@ import {
   isThemeChoice,
   type ThemeChoice,
 } from "../../../theme/theme";
+import { FieldRow } from "../../../ui/FieldRow";
+import { Section } from "../../../ui/Section";
 import { Segmented } from "../../../ui/Segmented";
 import { saving } from "../../../ui/toastStore";
 
@@ -43,10 +45,8 @@ export function ThemeCard() {
   }
 
   return (
-    <section className="card">
-      <h3>{t("system.theme.appearance")}</h3>
-      <div className="row">
-        <span>{t("system.theme.theme")}</span>
+    <Section title={t("system.theme.appearance")}>
+      <FieldRow label={t("system.theme.theme")}>
         {value && (
           <Segmented
             label={t("system.theme.theme")}
@@ -55,12 +55,12 @@ export function ThemeCard() {
             onChange={choose}
           />
         )}
-      </div>
+      </FieldRow>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-    </section>
+    </Section>
   );
 }

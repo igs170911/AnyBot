@@ -12,7 +12,8 @@ import { t, useT } from "../../../i18n";
 import type { Bot } from "../../../lib/api";
 import { codedText } from "../../../lib/codedText";
 import type { Secret, SecretKind } from "../../../lib/secretsApi";
-import { Button } from "../../../ui/Button";
+import { ListRow } from "../../../ui/ListRow";
+import { RowActions } from "../../../ui/RowActions";
 import { brandLabel } from "./fields";
 import { dateText, kindLabel, lastUsedText } from "./secrets";
 
@@ -67,60 +68,42 @@ export function SecretRow({
   const about = summary(s);
   return (
     <li className="secret-row">
-      <Icon size={18} aria-hidden="true" />
-      <div className="secret-main">
-        <b>{s.name}</b>
-        <span className="secret-kind">{kindLabel(s.kind)}</span>
-        {s.env_name && <code>{s.env_name}</code>}
-        {about && <span className="secret-about">{about}</span>}
-        <span className="secret-dots" aria-hidden="true">
-          ••••••••
-        </span>
-        <span className="sub">{s.hint}</span>
-      </div>
-      <dl className="secret-facts">
-        <div>
-          <dt>{t("security.row.usedIn")}</dt>
-          <dd>{usedText(s, bots)}</dd>
-        </div>
-        <div>
-          <dt>{t("security.row.lastUsed")}</dt>
-          <dd>{lastUsedText(s)}</dd>
-        </div>
-        <div>
-          <dt>{t("security.row.created")}</dt>
-          <dd>{dateText(s.created_ms)}</dd>
-        </div>
-      </dl>
-      <div className="secret-actions">
-        <Button
-          size="sm"
-          onClick={onReveal}
-          aria-label={t("security.row.revealName", { name: s.name })}
-        >
-          <Eye size={14} />
-          {t("security.row.reveal")}
-        </Button>
-        <Button
-          size="sm"
-          onClick={onEdit}
-          aria-label={t("security.row.editName", { name: s.name })}
-        >
-          <Pencil size={14} />
-          {t("security.row.edit")}
-        </Button>
-        <Button
-          size="sm"
-          variant="danger"
-          onClick={onDelete}
-          disabled={s.used_by.length > 0}
-          title={s.used_by.length ? t("security.row.inUse") : undefined}
-          aria-label={t("security.row.deleteName", { name: s.name })}
-        >
-          <Trash2 size={14} />
-          {t("security.row.delete")}
-        </Button>
-      </div>
+      <ListRow
+        icon={Icon}
+        title={s.name}
+        meta={[
+          kindLabel(s.kind),
+          s.env_name ?? "",
+          about,
+          s.hint,
+          `${t("security.row.usedIn")} ${usedText(s, bots)}`,
+          `${t("security.row.lastUsed")} ${lastUsedText(s)}`,
+          `${t("security.row.created")} ${dateText(s.created_ms)}`,
+        ]}
+        actions={
+          <RowActions
+            primary={{
+              icon: Pencil,
+              label: t("security.row.editName", { name: s.name }),
+              onClick: onEdit,
+            }}
+            items={[
+              {
+                icon: Eye,
+                label: t("security.row.revealName", { name: s.name }),
+                onSelect: onReveal,
+              },
+              {
+                icon: Trash2,
+                label: t("security.row.deleteName", { name: s.name }),
+                danger: true,
+                disabled: s.used_by.length > 0,
+                onSelect: onDelete,
+              },
+            ]}
+          />
+        }
+      />
     </li>
   );
 }

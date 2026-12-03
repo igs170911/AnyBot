@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { type Lang, setLang, useT } from "../../../i18n";
 import { api } from "../../../lib/api";
 import { useSettingSync } from "../../../lib/settingSync";
+import { FieldRow } from "../../../ui/FieldRow";
+import { Section } from "../../../ui/Section";
 import { Segmented } from "../../../ui/Segmented";
 import { saving } from "../../../ui/toastStore";
 
@@ -37,22 +39,22 @@ export function LanguageCard() {
   }
 
   return (
-    <section className="card" data-testid="language-card">
-      <h3>{t("system.language.title")}</h3>
-      <div className="row">
-        <span>{t("system.language.label")}</span>
-        {value && (
-          <Segmented
-            label={t("system.language.label")}
-            value={value}
-            options={[
-              { value: "zh-TW", label: t("system.language.zh") },
-              { value: "en", label: t("system.language.en") },
-            ]}
-            onChange={choose}
-          />
-        )}
-      </div>
-    </section>
+    <div data-testid="language-card">
+      <Section title={t("system.language.title")}>
+        <FieldRow label={t("system.language.label")}>
+          {value && (
+            <Segmented
+              label={t("system.language.label")}
+              value={value}
+              options={[
+                { value: "zh-TW", label: t("system.language.zh") },
+                { value: "en", label: t("system.language.en") },
+              ]}
+              onChange={choose}
+            />
+          )}
+        </FieldRow>
+      </Section>
+    </div>
   );
 }

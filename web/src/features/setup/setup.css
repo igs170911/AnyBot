@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px 16px;
+  padding: var(--s4) var(--s3);
 }
 
 .setup-col {
@@ -12,30 +12,30 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: var(--s2);
 }
 
 .setup-col h1 {
-  font-size: 24px;
-  margin-top: 14px;
+  font-size: var(--fs-page);
+  margin-top: var(--s2);
 }
 
 .setup-sub {
   color: var(--sub);
-  margin-top: -6px;
-  margin-bottom: 8px;
+  margin-top: calc(-1 * var(--s1));
+  margin-bottom: var(--s1);
 }
 
 .setup-bars {
   display: flex;
-  gap: 10px;
-  margin-top: 6px;
+  gap: var(--s1);
+  margin-top: var(--s1);
 }
 
 .setup-bars i {
   width: 40px;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--r1);
   background: var(--line);
 }
 
@@ -52,7 +52,7 @@
   width: 100%;
   border: 1px solid var(--line);
   background: var(--card);
-  border-radius: 20px;
+  border-radius: var(--r3);
   overflow: hidden;
 }
 
@@ -64,17 +64,17 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 18px 24px;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
   text-align: left;
   color: var(--ink);
-  font-size: 17px;
+  font-size: var(--fs-section);
 }
 
 .setup-row-head span {
   flex: 1;
   color: var(--sub);
-  font-size: 15px;
+  font-size: var(--fs-section);
 }
 
 .setup-row-head .tick {
@@ -84,15 +84,15 @@
 .setup-row-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 0 24px 20px;
+  gap: var(--s2);
+  padding: 0 var(--s4) var(--s3);
 }
 
 .setup-test {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--s1);
 }
 
 .setup-have {
@@ -106,7 +106,7 @@
 }
 
 .setup-nav .btn {
-  padding: 11px 22px;
+  padding: var(--s2) var(--s4);
 }
 
 .setup-tiles {
@@ -114,7 +114,7 @@
   width: 100%;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 12px;
+  gap: var(--s2);
 }
 
 .setup-tile {
@@ -124,10 +124,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 12px 8px;
+  gap: var(--s1);
+  padding: var(--s2) var(--s1);
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: var(--r2);
   background: var(--card);
   color: var(--ink);
 }

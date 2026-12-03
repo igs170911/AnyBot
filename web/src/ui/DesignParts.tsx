@@ -13,6 +13,7 @@ import { ListRow } from "./ListRow";
 import { MemoryLinkCard } from "./MemoryLinkCard";
 import { NoteEditDialog } from "./NoteEditDialog";
 import { RowActions } from "./RowActions";
+import { RowButton } from "./RowButton";
 import { SearchField } from "./SearchField";
 import { Section } from "./Section";
 import { Select } from "./Select";
@@ -121,6 +122,7 @@ export function DesignParts() {
           <Bot size={20} aria-hidden="true" />
         </TileCard>
         <Tag>{t("ui.design.tag")}</Tag>
+        <RowButton>{t("ui.design.rowButton")}</RowButton>
       </div>
       <div className="ds-row">
         <MemoryLinkCard id={1}>{t("ui.design.noteCard")}</MemoryLinkCard>

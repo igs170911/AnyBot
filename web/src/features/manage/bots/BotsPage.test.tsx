@@ -124,7 +124,7 @@ describe("NewBotDialog", () => {
     fakeApi({ "GET /bots": { bots: [] }, "GET /bot-templates": TEMPLATES });
     render(<BotsPage sub="new" />);
     fireEvent.click(
-      await screen.findByRole("button", { name: t("bots.cancel") }),
+      await screen.findByRole("button", { name: t("common.cancel") }),
     );
     expect(window.location.hash).toBe("#/manage/bot");
     expect(screen.queryByRole("dialog")).toBeNull();

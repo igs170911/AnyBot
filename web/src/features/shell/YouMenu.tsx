@@ -5,6 +5,7 @@ import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { stateLabel } from "../../lib/notifyCore";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
+import { RowButton } from "../../ui/RowButton";
 import { NotifyDialog } from "../notify/NotifyDialog";
 import { useNotify } from "../notify/useNotify";
 import type { Install } from "../pwa/InstallCard";
@@ -24,8 +25,7 @@ export function YouMenu({
   const [notifying, setNotifying] = useState(false);
   return (
     <div ref={pop.ref} className="you-menu">
-      <button
-        type="button"
+      <RowButton
         className="me"
         aria-haspopup="menu"
         aria-expanded={pop.open}
@@ -35,7 +35,7 @@ export function YouMenu({
           {t("shell.you.name")}
         </i>
         {t("shell.you.name")}
-      </button>
+      </RowButton>
       {pop.open ? (
         <div className={`${MENU} you-pop`} ref={pop.popRef} role="menu">
           <MenuItem

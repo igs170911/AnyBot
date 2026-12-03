@@ -2,6 +2,7 @@ import { File as FileIcon, Paperclip, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { AttachmentInfo } from "../../lib/api";
+import { RowButton } from "../../ui/RowButton";
 import { humanSize } from "./attachments";
 
 /** The paperclip: opens the system's file picker. */
@@ -10,14 +11,13 @@ export function PaperclipButton({ onPick }: { onPick: (f: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <span className="composer-attach">
-      <button
-        type="button"
+      <RowButton
         className="round ghost"
         aria-label={t("chat.files.attach")}
         onClick={() => input.current?.click()}
       >
         <Paperclip size={18} />
-      </button>
+      </RowButton>
       <input
         ref={input}
         type="file"
@@ -110,14 +110,13 @@ export function FileCard(props: {
       </span>
       <span className="file-size">{humanSize(file.bytes)}</span>
       {onRemove ? (
-        <button
-          type="button"
+        <RowButton
           className="file-x"
           aria-label={t("chat.files.remove", { name: file.name })}
           onClick={onRemove}
         >
           <X size={14} />
-        </button>
+        </RowButton>
       ) : null}
     </span>
   );

@@ -16,6 +16,8 @@ export function ListRow({
   time,
   actions,
   href,
+  expanded,
+  onToggle,
 }: {
   icon?: LucideIcon;
   lead?: ReactNode;
@@ -25,6 +27,9 @@ export function ListRow({
   time?: string;
   actions?: ReactNode;
   href?: string;
+  /** With `onToggle`: the text is a button that opens or closes something below the row. */
+  expanded?: boolean;
+  onToggle?: () => void;
 }) {
   const facts = (meta ?? []).filter(Boolean).join(" · ");
   const text = (
@@ -40,7 +45,16 @@ export function ListRow({
       ) : Icon ? (
         <Icon size={20} aria-hidden="true" className="ui-list-icon" />
       ) : null}
-      {href ? (
+      {onToggle ? (
+        <button
+          type="button"
+          className="ui-list-text"
+          aria-expanded={expanded}
+          onClick={onToggle}
+        >
+          {text}
+        </button>
+      ) : href ? (
         <a className="ui-list-text" href={href}>
           {text}
         </a>

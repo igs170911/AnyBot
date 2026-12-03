@@ -89,18 +89,6 @@
   padding: 2px 0;
 }
 
-.gate-drafts input,
-.gate-drafts select {
-  min-width: 0;
-  padding: 4px var(--s1);
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-caption);
-}
-
 .gate-drafts input {
   font-family: var(--mono);
 }

@@ -241,3 +241,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.ui-tile.on {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+button.ui-list-text {
+  align-items: flex-start;
+  text-align: left;
+}

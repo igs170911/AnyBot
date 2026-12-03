@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { api, type Bot, type Group } from "../../lib/api";
+import { RowButton } from "../../ui/RowButton";
 import type { NewGroup } from "./BotMenu";
 import { BotRow } from "./BotRow";
 import { GroupHead } from "./GroupHead";
@@ -91,8 +92,7 @@ export function BotGroups(props: {
       {sections.loose.length > 0 && (
         <DropZone groupId={null} changed={changed} label="Bot">
           <div className="group-head">
-            <button
-              type="button"
+            <RowButton
               className="group-toggle"
               aria-expanded={!collapsed.has(LOOSE)}
               onClick={() => flip(LOOSE)}
@@ -103,7 +103,7 @@ export function BotGroups(props: {
                 <ChevronDown size={14} />
               )}
               Bot
-            </button>
+            </RowButton>
           </div>
           {!collapsed.has(LOOSE) && rows(sections.loose)}
         </DropZone>

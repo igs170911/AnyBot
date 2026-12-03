@@ -103,25 +103,21 @@ describe("ChatShell", () => {
     expect(await screen.findByText(t("shell.pickBot"))).toBeTruthy();
   });
 
-  it("a rail page (such as 任務) takes the centre and its title the header", async () => {
+  it("a rail page (such as 任務) takes the centre and the header repeats no title", async () => {
     routes();
     shell({
       view: "activity",
       page: (v) => <section data-testid="page">{v}</section>,
     });
     expect((await screen.findByTestId("page")).textContent).toBe("activity");
-    expect(document.querySelector("header .title")?.textContent).toBe(
-      t("shell.views.activity"),
-    );
+    expect(document.querySelector("header .title")).toBeNull();
   });
 
-  it("the usage page is titled like the activity view", async () => {
+  it("the usage page has no header title either", async () => {
     routes();
     shell({ view: "usage", page: () => <b data-testid="page">u</b> });
     await screen.findByTestId("page");
-    expect(document.querySelector("header .title")?.textContent).toBe(
-      t("shell.views.activity"),
-    );
+    expect(document.querySelector("header .title")).toBeNull();
   });
 
   it("falls back to the app name as title for an unknown view", async () => {

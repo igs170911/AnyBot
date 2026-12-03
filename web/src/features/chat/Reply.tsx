@@ -3,6 +3,7 @@ import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
 import { codedText } from "../../lib/codedText";
 import { Markdown } from "../../ui/markdown/Markdown";
+import { RowButton } from "../../ui/RowButton";
 import { stepsSummary } from "./activity";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { FileCards } from "./FileCards";
@@ -56,8 +57,7 @@ export function Reply(props: {
         </p>
       ))}
       {shown.steps?.length ? (
-        <button
-          type="button"
+        <RowButton
           className="steps-line"
           aria-expanded={!!props.steps}
           onClick={props.onSteps}
@@ -68,7 +68,7 @@ export function Reply(props: {
             <ChevronRight size={14} aria-hidden="true" />
           )}
           {stepsSummary(shown.steps)}
-        </button>
+        </RowButton>
       ) : null}
       {props.steps && shown.steps?.length ? (
         <Steps steps={shown.steps} threadId={props.threadId} />

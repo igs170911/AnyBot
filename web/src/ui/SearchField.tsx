@@ -1,4 +1,5 @@
 import { Search, X } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useT } from "../i18n";
 import "./form.css";
 
@@ -8,11 +9,11 @@ export function SearchField({
   value,
   onChange,
   placeholder,
-}: {
+  ...rest
+}: Omit<ComponentProps<"input">, "value" | "onChange" | "aria-label"> & {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  placeholder?: string;
 }) {
   const t = useT();
   return (
@@ -24,6 +25,7 @@ export function SearchField({
         placeholder={placeholder ?? label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        {...rest}
       />
       {value ? (
         <button

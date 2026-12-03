@@ -13,6 +13,7 @@ import { Button } from "../../ui/Button";
 import { ApprovalCard } from "./ApprovalCard";
 import { limitTitle, methodLetter, resumeLine } from "./steps";
 import "./loop.css";
+import { TextArea } from "../../ui/TextArea";
 
 type Card = Extract<LoopCard, { kind: "limit" }>;
 type Stuck = Extract<LoopCard, { kind: "stuck" }>;
@@ -97,7 +98,7 @@ export function StuckCard(props: {
         ) : null}
         {teaching ? (
           <div className="loop-teach">
-            <textarea
+            <TextArea
               aria-label={t("chat.loop.teachLabel")}
               value={text}
               rows={3}
@@ -160,7 +161,7 @@ export function AskCard(props: {
           </div>
         ) : null}
         <div className="loop-teach">
-          <textarea
+          <TextArea
             aria-label={t("chat.loop.askOwn")}
             value={text}
             rows={2}

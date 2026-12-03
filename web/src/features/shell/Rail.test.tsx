@@ -168,7 +168,7 @@ describe("Rail", () => {
     const dlg = await screen.findByRole("dialog", { name: t("bots.delete") });
     expect(within(dlg).getByText(t("bots.deleteBody", { n: 4 }))).toBeTruthy();
     fireEvent.click(
-      within(dlg).getByRole("button", { name: t("bots.cancel") }),
+      within(dlg).getByRole("button", { name: t("common.cancel") }),
     );
     expect(api.called("DELETE /bots/:id")).toHaveLength(0);
 
@@ -280,9 +280,7 @@ describe("Rail", () => {
     fireEvent.keyDown(box, { key: "Escape" });
     expect(screen.getByText("Name3")).toBeTruthy();
     fireEvent.change(box, { target: { value: "n" } });
-    fireEvent.click(
-      screen.getByRole("button", { name: t("shell.filterClear") }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: t("common.clear") }));
     expect((box as HTMLInputElement).value).toBe("");
   });
 
