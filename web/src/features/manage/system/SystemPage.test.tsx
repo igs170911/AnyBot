@@ -188,6 +188,9 @@ describe("SystemPage cards", () => {
     });
     render(<SystemPage />);
     fireEvent.click(
+      screen.getByRole("button", { name: t("system.diag.title") }),
+    );
+    fireEvent.click(
       screen.getByRole("button", { name: t("system.diag.send") }),
     );
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());

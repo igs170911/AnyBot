@@ -10,6 +10,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { getLang, t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import type { GateRule } from "../../../lib/gateApi";
+import { actionText, categoryText, resultText } from "../../../lib/gateText";
+import { pick } from "../../../ui/select.testutil";
 import { resetToasts } from "../../../ui/toastStore";
 import { RulesPanel } from "./RulesPanel";
 
@@ -97,7 +99,10 @@ describe("RulesPanel", () => {
     });
     render(<RulesPanel bot={1} />);
     fireEvent.click(
-      await screen.findByRole("button", {
+      await screen.findByRole("button", { name: t("common.more") }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", {
         name: new RegExp(t("gate.rules.remove")),
       }),
     );
@@ -123,12 +128,9 @@ describe("RulesPanel", () => {
       name: t("gate.rules.save"),
     }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    const [cat, act, res] = Array.from(
-      document.querySelectorAll<HTMLSelectElement>(".gate-dialog select"),
-    );
-    fireEvent.change(cat, { target: { value: "command" } });
-    fireEvent.change(res, { target: { value: "allow" } });
-    expect(act.value).not.toBe("");
+    const box = screen.getByRole("dialog");
+    pick(t("gate.rules.category"), categoryText("command"), box);
+    pick(t("gate.rules.result"), resultText("allow"), box);
     fireEvent.change(dlg.getByLabelText(t("gate.rules.target")), {
       target: { value: "ls *" },
     });
@@ -241,17 +243,9 @@ describe("TryBox", () => {
       }),
     });
     render(<RulesPanel bot={1} />);
-    fireEvent.change(
-      await screen.findByLabelText(t("gate.rules.category"), {
-        selector: "select.gate-try-form select, form select",
-      }),
-      {
-        target: { value: "file" },
-      },
-    );
-    fireEvent.change(screen.getByLabelText(t("gate.rules.action")), {
-      target: { value: "write" },
-    });
+    await screen.findByLabelText(t("gate.try.title"), { selector: "input" });
+    pick(t("gate.rules.category"), categoryText("file"));
+    pick(t("gate.rules.action"), actionText("write"));
     fireEvent.change(
       screen.getByLabelText(t("gate.try.title"), { selector: "input" }),
       {

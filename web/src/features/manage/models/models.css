@@ -1,72 +1,29 @@
-.services {
-  list-style: none;
-  border: 1px solid var(--line);
-  background: var(--card);
-  border-radius: var(--r3);
-  overflow: hidden;
-}
-
-.services > li + li {
-  border-top: 1px solid var(--line);
-}
-
 .meta {
   color: var(--sub);
-}
-
-.key-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.key-row input::placeholder {
-  color: var(--sub);
-}
-
-.key-row label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.field input {
-  flex: 1;
-  min-width: 0;
 }
 
 .agents {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s1);
 }
 
 .agent-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s1);
   align-items: flex-start;
 }
 
-.agent-form details,
-.agent-form .field {
+.agent-form .ui-disclosure,
+.agent-form .ui-field-row {
   width: 100%;
-}
-
-.dialog {
-  max-height: 92vh;
-  overflow-y: auto;
 }
 
 .agents .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-}
-
-.agent-form .field span {
-  width: 64px;
+  gap: var(--s1);
 }
 
 .dialog .actions .primary {
@@ -77,7 +34,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 16px;
+  padding: var(--s1) var(--s2);
 }
 
 .plan-empty {
@@ -88,9 +45,9 @@
   display: grid;
   grid-template-columns: 128px 1fr 150px 108px;
   align-items: center;
-  gap: 14px;
-  padding: 6px 0;
-  font-size: 13px;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  font-size: var(--fs-caption);
 }
 
 .plan-name,
@@ -109,13 +66,13 @@
 .plan-text {
   white-space: pre-wrap;
   background: var(--raise);
-  padding: 8px;
+  padding: var(--s1);
   border-radius: var(--r1);
 }
 
 .week h4 {
-  font-size: 13px;
-  margin: 14px 0 4px;
+  font-size: var(--fs-caption);
+  margin: var(--s2) 0 var(--s1);
 }
 
 .week td:first-child {
@@ -129,7 +86,7 @@
 
 .week th,
 .week td {
-  padding: 4px 8px;
+  padding: var(--s1);
   text-align: right;
   border-bottom: 1px solid var(--line);
 }
@@ -162,10 +119,15 @@
 
 .plan-reset .bad {
   color: var(--bad);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .test-why {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.dialog {
+  max-height: 92vh;
+  overflow-y: auto;
 }

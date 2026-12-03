@@ -98,11 +98,11 @@ test("create_from_plus_menu_tick_and_order_members_then_chat", async ({
     const rows = page.locator(".member-row");
     await expect(rows).toHaveText(["甲", "乙", "丙"]);
     for (const n of NAMES)
-      await expect(page.getByRole("checkbox", { name: n })).toBeChecked();
+      await expect(page.getByRole("switch", { name: n })).toBeChecked();
     // untick and tick again: the member goes last; the choice is saved
-    await page.getByRole("checkbox", { name: "甲" }).uncheck();
+    await page.getByRole("switch", { name: "甲" }).click();
     await expect(rows).toHaveText(["乙", "丙", "甲"]);
-    await page.getByRole("checkbox", { name: "甲" }).check();
+    await page.getByRole("switch", { name: "甲" }).click();
     await expect(rows).toHaveText(["乙", "丙", "甲"]);
     // drag 甲 in front of 乙
     await rows.filter({ hasText: "甲" }).dragTo(rows.filter({ hasText: "乙" }));

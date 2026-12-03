@@ -215,7 +215,7 @@ describe("SecretDialog add", () => {
 
   it("close_button_calls_onClose", () => {
     const { onClose } = open();
-    fireEvent.click(screen.getByLabelText(t("security.dialog.close")));
+    fireEvent.click(screen.getByRole("button", { name: t("common.cancel") }));
     expect(onClose).toHaveBeenCalled();
   });
 });
@@ -286,9 +286,9 @@ describe("SecretDialog edit", () => {
       env_name: "GH",
       bots: [2],
     });
-    expect((screen.getByLabelText("Ben") as HTMLInputElement).checked).toBe(
-      true,
-    );
+    expect(
+      screen.getByRole("switch", { name: "Ben" }).getAttribute("aria-checked"),
+    ).toBe("true");
     fireEvent.click(
       screen.getByRole("button", { name: t("security.dialog.save") }),
     );

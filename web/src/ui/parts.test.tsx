@@ -88,6 +88,31 @@ describe("ListRow and TileCard", () => {
   });
 });
 
+describe("picked tile and toggling row", () => {
+  it("a_selected_tile_says_so_and_a_toggle_row_text_is_a_button", () => {
+    const f = vi.fn();
+    render(
+      <>
+        <TileCard name="B" selected onClick={() => undefined}>
+          q
+        </TileCard>
+        <ListRow title="row" expanded onToggle={f} />
+        <Section title="S" label="named">
+          x
+        </Section>
+      </>,
+    );
+    expect(
+      screen.getByRole("button", { name: /B/ }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    const row = screen.getByRole("button", { name: /row/ });
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(row);
+    expect(f).toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "named" })).toBeTruthy();
+  });
+});
+
 describe("Disclosure, Tag, states", () => {
   it("disclosure_opens_and_closes_on_click", () => {
     render(<Disclosure title="進階">內容</Disclosure>);

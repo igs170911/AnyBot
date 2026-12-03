@@ -413,3 +413,7 @@
 .dialog-x {
   margin-left: auto;
 }
+
+.btn[aria-pressed="true"] {
+  border-color: var(--ink);
+}

@@ -1,54 +1,30 @@
-.net-head {
+/* Layout of the connection card; looks come from ui/. */
+.net-trust code,
+.net-go code,
+.net-warn code,
+.mono {
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+}
+
+.net-ok {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-
-.net-head h3 {
-  margin: 0;
-  flex: 1;
-}
-
-.net-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border-radius: var(--rpill);
-  background: var(--raise);
-  color: var(--sub);
-  font: 600 12px var(--mono);
-}
-
-.net-chip.ok {
-  background: color-mix(in srgb, var(--ok) 12%, var(--card));
-  color: var(--ok);
-}
-
-.net-lead {
-  margin: 4px 0 10px;
-}
-
-.net code,
-.net .mono {
-  font-family: var(--mono);
-  font-size: 12px;
+  gap: var(--s1);
 }
 
 .net-warn {
   display: flex;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: var(--s2);
+  padding: var(--s2);
   border-radius: var(--r2);
-  background: var(--amberbg);
+  background: var(--st-wait-bg);
   color: var(--ink);
 }
 
 .net-warn svg {
   flex: none;
-  margin-top: 2px;
-  color: var(--amber);
+  color: var(--st-wait);
 }
 
 .net-warn ul {
@@ -59,98 +35,55 @@
   gap: 2px;
 }
 
-.net-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.net-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  color: var(--acc);
-}
-
-.net-link.inline {
-  margin: 0 0 0 8px;
-  font-size: 13px;
-}
-
 .net-go {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin: 6px 0 10px;
-  padding: 10px 12px;
+  gap: var(--s1);
+  padding: var(--s2);
   border-radius: var(--r2);
   background: var(--raise);
 }
 
-.net-rows {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 6px 12px;
-  margin: 8px 0 14px;
-}
-
-.net-rows dt {
-  color: var(--sub);
-}
-
-.net-rows dd {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
+.net-addr {
+  display: block;
 }
 
 .net-trust-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
 }
 
-.net-trust-head h4 {
-  margin: 0;
-  font-size: 14px;
+.net-trust-head h3 {
+  font-size: var(--fs-section);
+  font-weight: 600;
 }
 
 .net-trust-body {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  margin-top: 14px;
+  gap: var(--s3);
+  margin-top: var(--s2);
 }
 
 .net-steps {
   margin: 0;
-  padding-left: 20px;
+  padding-left: var(--s3);
   display: grid;
-  gap: 8px;
+  gap: var(--s1);
   align-content: start;
 }
 
 .net-steps .net-get {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s1);
 }
 
-.net a.btn {
+.net-trust a.btn {
   text-decoration: none;
-}
-
-.net .toggle.on {
-  background: var(--acc);
 }
 
 .net-qr {
@@ -167,25 +100,24 @@
 }
 
 .net-qr figcaption {
-  margin-top: 6px;
-  font-size: 12px;
+  margin-top: var(--s1);
+  font-size: var(--fs-caption);
 }
 
 .net-note {
-  margin: 14px 0 0;
+  margin: var(--s2) 0 0;
 }
 
 .net-custom {
   display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
+  gap: var(--s2);
+  padding-top: var(--s2);
   border-top: 1px solid var(--line);
 }
 
 .net-custom label {
   display: grid;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 @media (max-width: 600px) {
@@ -195,31 +127,10 @@
   }
 }
 
-.net-more summary {
-  cursor: pointer;
-  color: var(--sub);
-  font-family: inherit;
-  font-size: 12.5px;
-  list-style-position: inside;
-}
-
-.net-more span {
-  display: block;
-}
-
 .files-biggest {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   margin: 0 0 var(--s1);
   padding: 0;
   list-style: none;
-}
-
-.files-biggest li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--s2);
 }
 
 .files-max {

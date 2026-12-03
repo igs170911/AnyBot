@@ -21,7 +21,7 @@ describe("StorageCard", () => {
     render(<StorageCard />);
     const link = await screen.findByRole("link", { name: "下載" });
     expect(link.getAttribute("href")).toBe("/api/system/logs");
-    expect(link.closest("li")?.getAttribute("data-part")).toBe("logs");
+    expect(link.closest("[data-part]")?.getAttribute("data-part")).toBe("logs");
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 });

@@ -50,7 +50,7 @@ export function ServicePanel({
   return (
     <div className="service-panel">
       <p className="meta sends-to">
-        <Where size={14} />
+        <Where size={16} />
         {sendsTo(p)}
       </p>
       <TestCard

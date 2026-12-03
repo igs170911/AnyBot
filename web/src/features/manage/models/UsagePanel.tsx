@@ -1,4 +1,4 @@
-import { Gauge, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../../lib/api";
 import { codedText } from "../../../lib/codedText";
 import { Button } from "../../../ui/Button";
+import { Section } from "../../../ui/Section";
 import {
   agoText,
   num,
@@ -66,7 +67,7 @@ function Week({ u }: { u: Usage }) {
   useT();
   return (
     <div className="week">
-      <h4>{t("models.usage.week")}</h4>
+      <h3>{t("models.usage.week")}</h3>
       {u.week.length === 0 ? (
         <p className="plan-empty">{t("models.usage.weekEmpty")}</p>
       ) : (
@@ -142,21 +143,21 @@ export function UsagePanel({ p }: { p: Provider }) {
   }, [p.id, ask]);
 
   return (
-    <section className="sec" aria-label={t("models.usage.title")}>
-      <div className="sec-h">
-        <h3>
-          <Gauge size={15} />
-          {t("models.usage.title")}
-        </h3>
-        <span className="sp" />
-        <span className="ago">{u?.plan && agoText(u.plan.at_ms)}</span>
-        {u?.plan_supported && (
-          <Button size="sm" disabled={busy} onClick={() => void ask(true)}>
-            <RefreshCw size={14} />
-            {t("models.usage.refresh")}
-          </Button>
-        )}
-      </div>
+    <Section
+      title={t("models.usage.title")}
+      label={t("models.usage.title")}
+      action={
+        <>
+          <span className="ago">{u?.plan && agoText(u.plan.at_ms)}</span>
+          {u?.plan_supported && (
+            <Button size="sm" disabled={busy} onClick={() => void ask(true)}>
+              <RefreshCw size={16} />
+              {t("models.usage.refresh")}
+            </Button>
+          )}
+        </>
+      }
+    >
       {error && <p className="msg bad">{error}</p>}
       {u && !u.plan_supported && (
         <p className="plan-empty">{t("models.usage.unsupported")}</p>
@@ -167,7 +168,7 @@ export function UsagePanel({ p }: { p: Provider }) {
         </p>
       )}
       {(u?.plan?.rows.length ?? 0) > 0 && (
-        <div className="sbox plan">
+        <div className="plan">
           {u?.plan?.rows.map((r) => (
             <Row key={r.label} r={r} />
           ))}
@@ -175,6 +176,6 @@ export function UsagePanel({ p }: { p: Provider }) {
       )}
       {u?.plan?.text && <pre className="plan-text">{u.plan.text}</pre>}
       {u && <Week u={u} />}
-    </section>
+    </Section>
   );
 }

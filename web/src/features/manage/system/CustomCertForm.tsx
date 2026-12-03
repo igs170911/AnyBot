@@ -63,13 +63,13 @@ export function CustomCertForm({
       )}
       <div className="actions">
         <Button onClick={onCancel}>{t("common.cancel")}</Button>
-        <button
+        <Button
           type="submit"
-          className="btn primary"
+          variant="primary"
           disabled={!cert || !key || busy}
         >
           {t("system.cert.use")}
-        </button>
+        </Button>
       </div>
     </form>
   );
