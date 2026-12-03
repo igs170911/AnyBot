@@ -275,3 +275,13 @@ export async function openSwitcher(page: Page) {
   await expect(switcher(page)).toBeVisible();
   return switcher(page);
 }
+
+/** Pick an option of a Select (the button named `label`, then the option by its text). */
+export async function pick(
+  scope: Pick<Page, "getByRole">,
+  label: string | RegExp,
+  option: string,
+) {
+  await scope.getByRole("button", { name: label, exact: true }).click();
+  await scope.getByRole("option", { name: option, exact: true }).click();
+}

@@ -169,7 +169,7 @@
 }
 
 .composer textarea {
-  flex: 1;
+  flex: none;
   min-width: 0;
   border: 0;
   outline: 0;

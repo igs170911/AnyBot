@@ -156,7 +156,7 @@ export function ChatShell(props: {
           </RowButton>
           {bot ? (
             props.title(bot, props.threadId)
-          ) : (
+          ) : page ? null : (
             <span className="title">{title || "AnyBot"}</span>
           )}
         </header>
