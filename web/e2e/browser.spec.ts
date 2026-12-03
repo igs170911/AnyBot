@@ -149,3 +149,56 @@ test("clicking a button called 付款 asks first", async ({ page, context }) => 
   await site.stop();
   await svc.stop();
 });
+
+// FR-br-13, NFR-br-2
+test("the drawer 「Bot 的瀏覽器」 shows the tab's picture and stops with it", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const site = await shop();
+  // the tab lives as long as the turn: the Bot opens the page, then waits
+  const svc = await loopService(
+    (_s, n): Move =>
+      n === 0
+        ? {
+            call: [
+              { name: "browser", args: { action: "open", url: site.url } },
+            ],
+          }
+        : n === 1
+          ? { call: [{ name: "wait", args: { seconds: 25 } }] }
+          : { say: "開好了。" },
+  );
+  await login(context);
+  const bot = await loopBot(context, "瀏覽丁", svc);
+  await page.goto(`/#/chat/${bot}`);
+  await say(page, "打開商店");
+  for (let i = 0; i < 6; i++) {
+    const ask = card(page);
+    if (await ask.isVisible().catch(() => false))
+      await ask.getByRole("button", { name: "這次允許" }).click();
+    await page.waitForTimeout(1000);
+  }
+  await page.screenshot({ path: `${SCREENS}/browser-drawer-closed-1440.png` });
+  await page.getByRole("button", { name: "對話選項" }).click();
+  await page.getByRole("menuitem", { name: "Bot 的瀏覽器" }).click();
+  const drawer = page.locator(".ui-drawer");
+  await expect(drawer).toContainText("Bot 的瀏覽器");
+  await expect(
+    drawer.getByRole("img", { name: /瀏覽器現在的畫面/ }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(drawer).toContainText("店");
+  await page.screenshot({ path: `${SCREENS}/browser-drawer-open-1440.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SCREENS}/browser-drawer-open-390.png` });
+  await drawer.getByRole("button", { name: "關閉" }).click();
+  await expect(drawer).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "停止" })
+    .click()
+    .catch(() => {});
+  await site.stop();
+  await svc.stop();
+});

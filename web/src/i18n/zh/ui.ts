@@ -157,6 +157,8 @@ export const ui = {
     primary: "主要",
     secondary: "次要",
     text: "文字",
+    openDrawer: "打開抽屜",
+    drawerTitle: "抽屜標題",
     delete: "刪除",
     small: "小的",
     fontSizes: "字級",

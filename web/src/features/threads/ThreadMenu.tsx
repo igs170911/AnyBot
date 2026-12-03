@@ -2,6 +2,7 @@ import { MoreHorizontal } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
+import { openBrowserLive } from "../../lib/browserLiveStore";
 import { onServerEvent } from "../../lib/eventStream";
 import { go } from "../../lib/router";
 import { openThreadFiles } from "../../lib/threadFilesStore";
@@ -76,6 +77,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
           actions={actions}
           edit={actions.rename}
           files={openThreadFiles}
+          browser={openBrowserLive}
           close={() => setOpen(false)}
         />
       ) : null}

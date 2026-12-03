@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { Disclosure } from "./Disclosure";
+import { Drawer } from "./Drawer";
 import { EmptyState } from "./EmptyState";
 import { ErrorNote } from "./ErrorNote";
 import { FieldRow } from "./FieldRow";
@@ -25,6 +26,7 @@ import { TileCard } from "./TileCard";
 export function DesignParts() {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [drawer, setDrawer] = useState(false);
   const [pick, setPick] = useState("a");
   const [q, setQ] = useState("");
   const options = [
@@ -129,7 +131,18 @@ export function DesignParts() {
         <Button onClick={() => setOpen(true)}>
           {t("ui.design.openDialog")}
         </Button>
+        <Button onClick={() => setDrawer(true)}>
+          {t("ui.design.openDrawer")}
+        </Button>
       </div>
+      {drawer ? (
+        <Drawer
+          title={t("ui.design.drawerTitle")}
+          onClose={() => setDrawer(false)}
+        >
+          <p className="sub">{t("ui.design.dialogBody")}</p>
+        </Drawer>
+      ) : null}
       {open ? (
         <Dialog
           title={t("ui.design.dialogTitle")}

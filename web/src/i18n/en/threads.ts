@@ -49,6 +49,7 @@ export const threads: Messages["threads"] = {
   item: {
     rename: "Rename",
     files: "Files in this chat",
+    browser: "The Bot's browser",
     archive: "Archive",
     busyTitle: "This chat is in progress, so it can't be archived",
     busyHint: "A chat in progress can't be archived",
@@ -68,4 +69,10 @@ export const threads: Messages["threads"] = {
     close: "Close",
   },
   deleteBtn: "Delete",
+  live: {
+    title: "The Bot's browser",
+    alt: "What the Bot's browser shows now",
+    waiting: "Waiting for the first picture",
+    none: "The Bot has no page open",
+  },
 };

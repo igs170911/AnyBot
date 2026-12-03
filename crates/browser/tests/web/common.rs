@@ -280,6 +280,11 @@ impl Call {
         dir
     }
 
+    /// The browser this call runs in.
+    pub fn browser(&self) -> &Browser {
+        &self.browser
+    }
+
     /// The current tab.
     pub async fn page(&self) -> anybot_browser::Page {
         ok(self.browser.page(&self.ctx, None).await, "current tab")

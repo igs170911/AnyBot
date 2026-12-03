@@ -60,3 +60,12 @@ async fn a_profile_is_added_and_given_to_bots_and_the_list_says_so() {
         .await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn the_live_view_needs_login() {
+    let mut c = Client::fresh("browser_live_login");
+    assert_eq!(
+        c.get("/api/threads/1/browser/live").await.status,
+        StatusCode::UNAUTHORIZED
+    );
+}

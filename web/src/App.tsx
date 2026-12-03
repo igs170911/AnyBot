@@ -3,6 +3,7 @@ import { FaceGallery } from "./avatar/FaceGallery";
 import { AuthPage } from "./features/auth/AuthPage";
 import { BotDrawer, BotDrawerButton } from "./features/botdrawer/BotDrawer";
 import { openBotDrawer } from "./features/botdrawer/drawerStore";
+import { LiveDrawer } from "./features/browserlive/LiveDrawer";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { CONTEXT_SLOT } from "./features/chat/ContextChip";
@@ -135,6 +136,7 @@ function AppBody() {
             {thread === undefined ? null : (
               <ThreadFilesDrawer bot={bot} threadId={thread} />
             )}
+            {thread === undefined ? null : <LiveDrawer threadId={thread} />}
             <BotDrawer
               bot={bot}
               faceEditor={(b, close) => (

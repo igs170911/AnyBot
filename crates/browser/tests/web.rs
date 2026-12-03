@@ -8,6 +8,8 @@ mod common;
 mod gated;
 #[path = "web/instance.rs"]
 mod instance;
+#[path = "web/live.rs"]
+mod live;
 #[path = "web/pool.rs"]
 mod pool;
 #[path = "web/post.rs"]

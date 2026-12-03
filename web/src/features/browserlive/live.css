@@ -1,0 +1,16 @@
+.live-where {
+  margin: 0 0 var(--s2);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+}

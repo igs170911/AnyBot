@@ -161,6 +161,8 @@ export const ui: Messages["ui"] = {
     primary: "Primary",
     secondary: "Secondary",
     text: "Text",
+    openDrawer: "Open a drawer",
+    drawerTitle: "Drawer title",
     delete: "Delete",
     small: "Small",
     fontSizes: "Font sizes",

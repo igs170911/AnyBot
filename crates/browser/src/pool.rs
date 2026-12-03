@@ -63,6 +63,7 @@ pub(crate) struct Inner {
     post_check: StdMutex<Option<Arc<dyn PostCheck>>>,
     questions: StdMutex<Option<Questions>>,
     watching: AtomicBool,
+    viewers: StdMutex<HashMap<String, usize>>,
 }
 
 /// The browsers of this program. Cheap to clone.
@@ -103,6 +104,7 @@ impl Browser {
                 post_check: StdMutex::new(None),
                 questions: StdMutex::new(None),
                 watching: AtomicBool::new(false),
+                viewers: StdMutex::new(HashMap::new()),
             }),
         }
     }
@@ -301,6 +303,30 @@ impl Browser {
         entry.last_used = Instant::now();
         entry.page.set_caller(ctx);
         Ok(entry.page.clone())
+    }
+
+    /// The tab of the newest turn of `thread_id`, the one used last.
+    pub(crate) async fn page_of_thread(&self, thread_id: i64) -> Option<Page> {
+        let all = self.inner.running.lock().await;
+        all.values()
+            .flat_map(|r| r.tabs.iter())
+            .filter(|e| e.owner.thread_id == thread_id)
+            .max_by_key(|e| (e.owner.turn_id, e.last_used))
+            .map(|e| e.page.clone())
+    }
+
+    /// Add `by` to the number of watchers of a tab; returns the new number.
+    pub(crate) fn count_viewer(&self, target: &str, by: isize) -> usize {
+        let Ok(mut v) = self.inner.viewers.lock() else {
+            return 0;
+        };
+        let n = v.entry(target.to_owned()).or_insert(0);
+        *n = n.saturating_add_signed(by);
+        let now = *n;
+        if now == 0 {
+            v.remove(target);
+        }
+        now
     }
 
     /// The tabs of `ctx`'s turn, in the order they were opened.
