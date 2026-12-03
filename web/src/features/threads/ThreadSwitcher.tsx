@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
+import { setBaseTitle } from "../../lib/tabAlert";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { usePlacement } from "../../ui/usePlacement";
 import { SwitcherPanel } from "./SwitcherPanel";
@@ -36,11 +37,8 @@ export function ThreadSwitcher({
 
   // the tab says which conversation this is: 「對話標題 · Bot 名字」
   useEffect(() => {
-    const before = document.title;
-    document.title = `${title} · ${bot.name}`;
-    return () => {
-      document.title = before;
-    };
+    setBaseTitle(`${title} · ${bot.name}`);
+    return () => setBaseTitle(null);
   }, [title, bot.name]);
 
   useEffect(() => {

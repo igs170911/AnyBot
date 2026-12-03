@@ -148,7 +148,7 @@ test("new_dialog_makes_a_bot_and_opens_its_chat", async ({ page, context }) => {
     await dlg.getByRole("button", { name: /開始聊天/ }).click();
     await expect(dlg).toHaveCount(0);
     await expect(page).toHaveURL(/#\/chat\/\d+(\/\d+)?$/);
-    await expect(page.locator(".top .ts-bot")).toHaveText("研究員新");
+    await expect(page.locator(".top .bot-pill-name")).toHaveText("研究員新");
   } finally {
     await svc.stop();
   }
@@ -177,7 +177,7 @@ test("new_dialog_makes_a_group_chat", async ({ page, context }) => {
     await go.click();
     await expect(dlg).toHaveCount(0);
     await expect(page).toHaveURL(/#\/chat\/\d+(\/\d+)?$/);
-    await expect(page.locator(".top .ts-bot")).toHaveText("週會群");
+    await expect(page.locator(".top .bot-pill-name")).toHaveText("週會群");
   } finally {
     await svc.stop();
   }
