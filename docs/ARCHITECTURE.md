@@ -45,7 +45,7 @@ flowchart TD
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
 | `browser` | 瀏覽器工具：`browser`（17 種動作）和 `web_fetch`；自己寫的最小 CDP 用戶端（`cdp.rs`）、找瀏覽器（`find.rs`）、啟動關閉（`launch.rs`、`instance.rs`）；對外連線只有這台機器上的瀏覽器和公開網頁 | `crates/browser/src/lib.rs` |
-| `skills` | 技能（wiki 91）：技能庫（正本在資料庫，`skills-cache/<編號>/` 只當 cache，用雜湊檢查）、內建 8 個（編進執行檔，第一次啟動放進技能庫）、`use_skill` 工具、參數替換、檔案格式與上限檢查（`pack`）、提示詞第 ③ 段的技能清單（`SkillsContext` 實作 `tools` 的 `PromptContext`） | `crates/skills/src/lib.rs` |
+| `skills` | 技能（wiki 91）：技能庫（正本在資料庫，`skills-cache/<編號>/` 只當 cache，用雜湊檢查）、內建 8 個（編進執行檔，第一次啟動放進技能庫）、`use_skill` 工具、參數替換、檔案格式與上限檢查（`pack`）、提示詞第 ③ 段的技能清單（`SkillsContext` 實作 `tools` 的 `PromptContext`）、所有安裝入口共用的「待安裝」和確認卡（`pending`：先檢查、先存成待安裝，按「安裝」才進技能庫，同名時附版本和差異 `diff`）、上傳 zip／資料夾（`upload`） | `crates/skills/src/lib.rs` |
 | `provider` | 模型服務：OpenAI、Anthropic、外接 Agent（ACP）；一種請求、一串事件；`bin/fake_acp_agent.rs` 是測試用的假 Agent | `crates/provider/src/lib.rs` |
 | `agent` | 對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組） | `crates/agent/src/agent.rs`、`turn.rs` |
 | `server` | HTTP：JSON API（一個資源一個檔，路由集中在 `api.rs`）、SSE、登入、HTTPS、內嵌網頁（文字資產由 `web/scripts/compress.mjs` 預先壓成 br／gz、不留原檔，`static_files.rs` 依 Accept-Encoding 送）；把以上模組接起來 | `crates/server/src/api.rs`、`state.rs` |

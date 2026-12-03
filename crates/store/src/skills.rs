@@ -1,7 +1,9 @@
 //! The skill library: skills, their versions and files (wiki 91, FR-skill-2, 4).
 
 mod links;
+mod pending;
 pub use links::SkillUse;
+pub use pending::{NewPending, Origin, Pending};
 #[cfg(test)]
 mod tests;
 

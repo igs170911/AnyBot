@@ -130,4 +130,20 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("tls.file_name", "AnyBot-根憑證"),
     ("tls.profile_description", "讓這台裝置信任 AnyBot 發的憑證"),
     ("tls.profile_name", "AnyBot 根憑證"),
+    (
+        "err.skill_bad_path",
+        "技能裡有不合法的路徑「{path}」（{why}），整包不收",
+    ),
+    (
+        "err.skill_too_big",
+        "技能太大：{files} 個檔、{mb} MB（上限 {max_files} 個檔、{max_mb} MB）",
+    ),
+    ("err.skill_no_md", "這裡面沒有 SKILL.md"),
+    ("err.skill_bad_front", "SKILL.md 開頭的「{field}」寫得不對"),
+    ("err.skill_name_taken", "已經有叫「{name}」的技能了"),
+    ("err.skill_zip_bad", "這不是可以讀的 zip 檔"),
+    (
+        "err.not_found_pending_skill",
+        "這個待安裝的技能不見了，請重新加入",
+    ),
 ];

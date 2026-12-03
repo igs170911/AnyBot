@@ -154,6 +154,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0035_browser_click_type",
         sql: include_str!("../../migrations/0035_browser_click_type.sql"),
     },
+    Migration {
+        name: "0038_skill_pending",
+        sql: include_str!("../../migrations/0038_skill_pending.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

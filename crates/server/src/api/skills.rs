@@ -1,5 +1,8 @@
 //! `/api/skills` and `/api/bots/{id}/skills`: the skill library and what a Bot knows of it.
 
+mod install;
+#[cfg(test)]
+mod install_tests;
 mod trust;
 
 #[cfg(test)]
@@ -23,6 +26,7 @@ pub fn routes() -> Router<AppState> {
         .route("/skills/{id}/trust", post(trust::scripts))
         .route("/skills/{id}/allowed-tools", get(trust::tools))
         .route("/skills/{id}/allowed-tools/rules", post(trust::tool_rules))
+        .merge(install::routes())
 }
 
 async fn check_bot(state: &AppState, id: i64) -> Result<(), ApiError> {

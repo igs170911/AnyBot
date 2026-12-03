@@ -11,6 +11,16 @@ export const err: Messages["err"] = {
   origin_forbidden: "This origin is not allowed",
   not_found_bot: "Bot not found",
   not_found_skill: "Skill not found",
+  skill_bad_path:
+    'The skill has a path that is not allowed: "{path}" ({why}). Nothing was kept',
+  skill_too_big:
+    "Skill too big: {files} files, {mb} MB (limit {max_files} files, {max_mb} MB)",
+  skill_no_md: "There is no SKILL.md in here",
+  skill_bad_front: 'The "{field}" at the top of SKILL.md is not right',
+  skill_name_taken: 'There is already a skill called "{name}"',
+  skill_zip_bad: "That is not a zip file that can be read",
+  not_found_pending_skill:
+    "This skill waiting to be installed is gone. Add it again",
   not_found_thread: "Chat not found",
   not_found_group: "Section not found",
   not_found_provider: "Service not found",

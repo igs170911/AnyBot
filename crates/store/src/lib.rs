@@ -56,7 +56,10 @@ pub use secrets::{
     Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, check_fields,
 };
 pub use settings::{Source, Target, ViewCtx};
-pub use skills::{KEEP_DELETED_MS, NewSkill, SkillFile, SkillRow, SkillUse, SkillVersion, hash_of};
+pub use skills::{
+    KEEP_DELETED_MS, NewPending, NewSkill, Origin, Pending, SkillFile, SkillRow, SkillUse,
+    SkillVersion, hash_of,
+};
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
 pub use threads::{BotActivity, ForkLink, SearchHit, Thread, ThreadRow, TitleHit};
 

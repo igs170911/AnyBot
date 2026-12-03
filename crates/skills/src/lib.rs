@@ -6,16 +6,21 @@
 //! * [`cache`] puts a skill's files on disk when a script or an attachment is needed.
 //! * [`SkillsContext`] gives the agent section ③ of the prompt.
 //! * [`UseSkill`] is the tool.
+//! * [`pending`] holds every skill that came in until the user confirms the card;
+//!   [`upload`] is one way in.
 
 mod args;
 mod builtin;
 pub mod cache;
+pub mod diff;
 mod error;
 pub mod format;
 mod index;
 pub mod pack;
+pub mod pending;
 mod tool;
 pub mod trust;
+pub mod upload;
 mod words;
 
 pub use args::{substitute, words_of};

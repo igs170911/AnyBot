@@ -27,7 +27,7 @@ pub const KEYS: [&str; 8] = [
 ];
 
 /// The files of the built-in skill `key`.
-fn files_of(key: &str) -> Vec<Incoming> {
+pub(crate) fn files_of(key: &str) -> Vec<Incoming> {
     let prefix = format!("{key}/");
     let by_path: BTreeMap<String, Vec<u8>> = Assets::iter()
         .filter_map(|p| {
