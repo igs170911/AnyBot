@@ -13,7 +13,9 @@ import {
   whatText,
 } from "../../../lib/gateText";
 import { Button } from "../../../ui/Button";
+import { Select } from "../../../ui/Select";
 import { StatusPill } from "../../../ui/StatusPill";
+import { TextField } from "../../../ui/TextField";
 
 const PLACEHOLDER: Record<string, Key> = {
   command: "gate.try.placeholderCommand",
@@ -64,7 +66,7 @@ export function TryBox({ bot }: { bot: number }) {
 
   return (
     <section className="gate-try" aria-label={t("gate.try.title")}>
-      <h4>{t("gate.try.title")}</h4>
+      <h3 className="gate-try-title">{t("gate.try.title")}</h3>
       <p className="sub">{t("gate.try.hint")}</p>
       <form
         className="gate-try-form"
@@ -73,34 +75,30 @@ export function TryBox({ bot }: { bot: number }) {
           void go();
         }}
       >
-        <select
-          aria-label={t("gate.rules.category")}
+        <Select
+          label={t("gate.rules.category")}
           value={category}
-          onChange={(e) => {
-            setCategory(e.target.value);
+          options={categories().map((c) => ({
+            value: c,
+            label: categoryText(c),
+          }))}
+          onChange={(c) => {
+            setCategory(c);
             setResult(null);
           }}
-        >
-          {categories().map((c) => (
-            <option key={c} value={c}>
-              {categoryText(c)}
-            </option>
-          ))}
-        </select>
+        />
         {category === "file" ? (
-          <select
-            aria-label={t("gate.rules.action")}
+          <Select
+            label={t("gate.rules.action")}
             value={action}
-            onChange={(e) => setAction(e.target.value)}
-          >
-            {["read", "write", "delete"].map((a) => (
-              <option key={a} value={a}>
-                {actionText(a)}
-              </option>
-            ))}
-          </select>
+            options={["read", "write", "delete"].map((a) => ({
+              value: a,
+              label: actionText(a),
+            }))}
+            onChange={setAction}
+          />
         ) : null}
-        <input
+        <TextField
           aria-label={t("gate.try.title")}
           value={text}
           placeholder={t(PLACEHOLDER[category] ?? "gate.try.placeholderTool")}

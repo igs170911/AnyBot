@@ -10,6 +10,9 @@ import {
   type Provider,
 } from "../../lib/api";
 import { Button } from "../../ui/Button";
+import { RowButton } from "../../ui/RowButton";
+import { Select } from "../../ui/Select";
+import { TextField } from "../../ui/TextField";
 import { defaultModel, nameTaken, parseChoice } from "./newState";
 
 /** The Bot tab: a template, a name, a model; 「開始聊天」 makes the Bot and opens its chat. */
@@ -78,8 +81,7 @@ export function NewBotTab({
       <ul className="new-tiles">
         {templates.map((tpl) => (
           <li key={tpl.id}>
-            <button
-              type="button"
+            <RowButton
               className={`new-tile${chosen === tpl.id ? " on" : ""}`}
               aria-pressed={chosen === tpl.id}
               onClick={() => setChosen(tpl.id)}
@@ -89,46 +91,47 @@ export function NewBotTab({
                 <b>{tpl.label}</b>
                 <small>{tpl.description}</small>
               </span>
-            </button>
+            </RowButton>
           </li>
         ))}
       </ul>
-      <label className="new-field">
+      <div className="new-field">
         <span>{t("shell.new.name")}</span>
-        <input
+        <TextField
           aria-label={t("shell.new.name")}
           value={typed ?? label}
           maxLength={60}
           aria-invalid={taken}
           onChange={(e) => setTyped(e.target.value)}
         />
-      </label>
+      </div>
       {taken ? (
         <p className="msg bad new-error">{t("shell.new.taken", { name })}</p>
       ) : null}
-      <label className="new-field">
+      <div className="new-field">
         <span>{t("shell.new.model")}</span>
-        <select
-          aria-label={t("shell.new.model")}
+        <Select
+          label={t("shell.new.model")}
           value={choice}
-          onChange={(e) => setChoice(e.target.value)}
-        >
-          <option value="">
-            {fallback
-              ? t("shell.new.modelDefault", {
-                  model: `${fallback.provider.name} · ${fallback.model}`,
-                })
-              : t("shell.new.modelNone")}
-          </option>
-          {providers.flatMap((p) =>
-            p.models.map((m) => (
-              <option key={`${p.id}|${m}`} value={`${p.id}|${m}`}>
-                {p.name} · {m}
-              </option>
-            )),
-          )}
-        </select>
-      </label>
+          onChange={setChoice}
+          options={[
+            {
+              value: "",
+              label: fallback
+                ? t("shell.new.modelDefault", {
+                    model: `${fallback.provider.name} · ${fallback.model}`,
+                  })
+                : t("shell.new.modelNone"),
+            },
+            ...providers.flatMap((p) =>
+              p.models.map((m) => ({
+                value: `${p.id}|${m}`,
+                label: `${p.name} · ${m}`,
+              })),
+            ),
+          ]}
+        />
+      </div>
       {error ? <p className="msg bad new-error">{error}</p> : null}
       <div className="new-foot">
         <span className="sub">{t("shell.new.botHint")}</span>

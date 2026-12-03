@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { login, SCREENS, startServer } from "./helpers";
+import { login, pick, SCREENS, startServer } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 
 /** Tasks, usage, output files and the files page, on a server of their own. */
@@ -161,9 +161,9 @@ test("a turn that reads, edits, runs and sends shows on the task, usage and file
     await expect(did).toContainText("約 $");
     await page.screenshot({ path: `${SCREENS}/task-detail.png` });
     // filters: another Bot's tasks are not this one's
-    await page.getByLabel("狀態").selectOption("failed");
+    await pick(page, "狀態", "失敗");
     await expect(page.getByText("沒有符合的任務")).toBeVisible();
-    await page.getByLabel("狀態").selectOption("all");
+    await pick(page, "狀態", "所有狀態");
     await expect(row).toHaveCount(1);
     await page.getByRole("button", { name: "打開這段對話" }).click();
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+\/\d+$/);
@@ -174,21 +174,21 @@ test("a turn that reads, edits, runs and sends shows on the task, usage and file
     await expect(page.getByTestId("us-cost")).not.toHaveText("$0");
     const today = new Date();
     const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    await expect(page.getByRole("region", { name: stamp })).toContainText(
+    await expect(page.locator(".ui-section", { hasText: stamp })).toContainText(
       "交付Bot",
     );
     await expect(
-      page.getByRole("region", { name: "用了哪些工具" }),
+      page.locator(".ui-section", { hasText: "用了哪些工具" }),
     ).toContainText("send_file ×2");
     await page.screenshot({ path: `${SCREENS}/usage.png` });
 
     // the files page: filter, search, layout, the work folder
     await page.goto("/#/outputs");
     await expect(page.locator(".fi")).toHaveCount(2);
-    await page.getByLabel("種類").selectOption("image");
+    await pick(page, "種類", "圖片");
     await expect(page.locator(".fi")).toHaveCount(1);
     await expect(page.locator(".fi")).toContainText("pic.png");
-    await page.getByLabel("種類").selectOption("all");
+    await pick(page, "種類", "所有種類");
     await page.getByLabel("用檔名搜尋").fill("report");
     await expect(page.locator(".fi")).toHaveCount(1);
     await page.getByLabel("用檔名搜尋").fill("");
@@ -200,10 +200,7 @@ test("a turn that reads, edits, runs and sends shows on the task, usage and file
       "list",
     );
     await page.getByRole("radio", { name: "工作資料夾" }).check();
-    await page
-      .getByRole("main")
-      .getByLabel("Bot", { exact: true })
-      .selectOption({ label: "交付Bot" });
+    await pick(page.getByRole("main"), "Bot", "交付Bot");
     await expect(
       page.getByRole("button", { name: /leftover\.txt/ }),
     ).toBeVisible();

@@ -1,4 +1,4 @@
-import { Check, Copy, Eye, X } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type Key, t, useT } from "../../../i18n";
 import { ApiError } from "../../../lib/api";
@@ -9,6 +9,8 @@ import {
   secretsApi,
 } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
+import { Dialog } from "../../../ui/Dialog";
+import { TextField } from "../../../ui/TextField";
 import { SecretValue } from "./SecretValue";
 
 /** Values are dots; seeing them takes the login password again (FR-sec-19). */
@@ -47,63 +49,42 @@ export function RevealDialog({
     setBusy(false);
   }
 
+  const title = t("security.reveal.title", { name: secret.name });
   return (
-    <div className="overlay">
-      <div
-        className="dialog secret-dialog"
-        role="dialog"
-        aria-label={t("security.reveal.title", { name: secret.name })}
-      >
-        <h2>
-          <Eye size={18} />
-          {t("security.reveal.title", { name: secret.name })}
-          <button
-            type="button"
-            className="icon-btn dialog-x"
-            aria-label={t("security.dialog.close")}
-            onClick={onClose}
-          >
-            <X size={18} />
-          </button>
-        </h2>
-        {shown ? (
-          <Shown shown={shown} />
-        ) : (
-          <form
-            className="secret-reveal-ask"
-            onSubmit={(e) => {
-              e.preventDefault();
-              show();
+    <Dialog
+      title={title}
+      label={title}
+      onClose={onClose}
+      confirm={{
+        label: t("security.reveal.show"),
+        disabled: busy || !password || shown !== null,
+        onClick: () => void show(),
+      }}
+    >
+      {shown ? (
+        <Shown shown={shown} />
+      ) : (
+        <div className="secret-reveal-ask">
+          <p className="sub">{t("security.reveal.ask")}</p>
+          <TextField
+            type="password"
+            aria-label={t("security.recovery.password")}
+            placeholder={t("security.recovery.password")}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && password && !busy) void show();
             }}
-          >
-            <p className="sub">{t("security.reveal.ask")}</p>
-            <input
-              type="password"
-              aria-label={t("security.recovery.password")}
-              placeholder={t("security.recovery.password")}
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {error && (
-              <p className="error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="actions">
-              <Button onClick={onClose}>{t("security.dialog.cancel")}</Button>
-              <Button
-                variant="primary"
-                type="submit"
-                disabled={busy || !password}
-              >
-                {t("security.reveal.show")}
-              </Button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+          />
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
+    </Dialog>
   );
 }
 
@@ -138,7 +119,7 @@ function Shown({ shown }: { shown: Revealed }) {
                 setTimeout(() => setCopied(false), 1500);
               }}
             >
-              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? <Check size={16} /> : <Copy size={16} />}
               {copied
                 ? t("security.recovery.copied")
                 : t("security.recovery.copy")}

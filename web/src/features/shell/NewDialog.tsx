@@ -7,6 +7,8 @@ import { useFocusTrap } from "../../ui/useFocusTrap";
 import { NewBotTab } from "./NewBotTab";
 import { NewGroupTab } from "./NewGroupTab";
 import "./newDialog.css";
+import { IconButton } from "../../ui/IconButton";
+import { RowButton } from "../../ui/RowButton";
 
 export type NewKind = "bot" | "group";
 
@@ -47,14 +49,11 @@ export function NewDialog({
       >
         <header className="new-head">
           <h2>{t("shell.add")}</h2>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t("shell.newDialog.close")}
+          <IconButton
             onClick={close}
-          >
-            <X size={18} />
-          </button>
+            icon={X}
+            label={t("shell.newDialog.close")}
+          />
         </header>
         <div className="new-tabs" role="tablist">
           {(
@@ -63,16 +62,15 @@ export function NewDialog({
               ["group", t("shell.addGroupChat")],
             ] as const
           ).map(([id, label]) => (
-            <button
+            <RowButton
+              className={tab === id ? "on" : ""}
               key={id}
-              type="button"
               role="tab"
               aria-selected={tab === id}
-              className={tab === id ? "on" : ""}
               onClick={() => setTab(id)}
             >
               {label}
-            </button>
+            </RowButton>
           ))}
         </div>
         {tab === "bot" ? (

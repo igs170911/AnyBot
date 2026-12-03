@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import type { Secret } from "../../../lib/secretsApi";
+import "../../../ui/select.testutil";
 import { resetToasts } from "../../../ui/toastStore";
 import { SecretsCard } from "./SecretsCard";
 
@@ -19,6 +20,15 @@ afterEach(() => {
   resetToasts();
   vi.unstubAllGlobals();
 });
+
+/** Open the ⋯ menu of the row titled `row` and click its item `item`. */
+async function viaMenu(row: string, item: string) {
+  const line = (await screen.findByText(row)).closest(".ui-list-row");
+  fireEvent.click(
+    within(line as HTMLElement).getByRole("button", { name: t("common.more") }),
+  );
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
 
 const base = {
   env_name: null,
@@ -82,23 +92,28 @@ describe("SecretsCard list", () => {
   it("rows_show_summary_usage_and_never_the_value", async () => {
     const { onList } = setup();
     expect(await screen.findByText("github")).toBeTruthy();
-    expect(screen.getByText("GITHUB_TOKEN")).toBeTruthy();
+    expect(screen.getByText(/GITHUB_TOKEN/)).toBeTruthy();
     expect(screen.getByText(/joe/)).toBeTruthy();
     expect(screen.getByText(/Visa •••• 4242/)).toBeTruthy();
-    expect(
-      screen.getAllByText(/Ann/, { selector: "dd" }).length,
-    ).toBeGreaterThan(1);
+    expect(screen.getAllByText(/Ann/).length).toBeGreaterThan(1);
     expect(screen.getByText(/gh pr list/)).toBeTruthy();
-    expect(screen.getAllByText("2026/01/05", { selector: "dd" })).toHaveLength(
-      3,
-    );
+    expect(screen.getAllByText(/2026\/01\/05/)).toHaveLength(3);
     expect(onList).toHaveBeenCalledWith(
       expect.objectContaining({ locked: null }),
     );
-    const del = screen.getByRole("button", {
-      name: t("security.row.deleteName", { name: "visa" }),
-    }) as HTMLButtonElement;
-    expect(del.disabled).toBe(true);
+    const visa = (await screen.findByText("visa")).closest(".ui-list-row");
+    fireEvent.click(
+      within(visa as HTMLElement).getByRole("button", {
+        name: t("common.more"),
+      }),
+    );
+    expect(
+      (
+        screen.getByRole("menuitem", {
+          name: t("security.row.deleteName", { name: "visa" }),
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
   });
 
   // FR-sec-19
@@ -128,20 +143,12 @@ describe("SecretsCard list", () => {
 describe("SecretsCard actions", () => {
   it("delete_asks_then_removes_and_reloads", async () => {
     const { api } = setup(undefined, { "DELETE /secrets/:id": null });
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: t("security.row.deleteName", { name: "github" }),
-      }),
-    );
+    await viaMenu("github", t("security.row.deleteName", { name: "github" }));
     fireEvent.click(
       screen.getByRole("button", { name: t("security.del.cancel") }),
     );
     expect(api.called("DELETE /secrets/:id")).toHaveLength(0);
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: t("security.row.deleteName", { name: "github" }),
-      }),
-    );
+    await viaMenu("github", t("security.row.deleteName", { name: "github" }));
     fireEvent.click(
       screen.getByRole("button", { name: t("security.del.delete") }),
     );
@@ -163,11 +170,7 @@ describe("SecretsCard actions", () => {
         totp_left: 12,
       }),
     });
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: t("security.row.revealName", { name: "shop" }),
-      }),
-    );
+    await viaMenu("shop", t("security.row.revealName", { name: "shop" }));
     const show = screen.getByRole("button", {
       name: t("security.reveal.show"),
     }) as HTMLButtonElement;
@@ -191,11 +194,7 @@ describe("SecretsCard actions", () => {
     const { api } = setup(undefined, {
       "POST /secrets/:id/reveal": () => reply(403, { error: "wrong password" }),
     });
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: t("security.row.revealName", { name: "github" }),
-      }),
-    );
+    await viaMenu("github", t("security.row.revealName", { name: "github" }));
     fireEvent.change(screen.getByLabelText(t("security.recovery.password")), {
       target: { value: "bad" },
     });
@@ -225,11 +224,7 @@ describe("SecretsCard actions", () => {
           totp_left: null,
         },
       });
-      fireEvent.click(
-        await screen.findByRole("button", {
-          name: t("security.row.revealName", { name: "github" }),
-        }),
-      );
+      await viaMenu("github", t("security.row.revealName", { name: "github" }));
       fireEvent.change(screen.getByLabelText(t("security.recovery.password")), {
         target: { value: "pw" },
       });
@@ -315,7 +310,7 @@ describe("SecretsCard actions", () => {
     });
     const dlg = within(screen.getByRole("dialog"));
     expect(await dlg.findByRole("alert")).toBeTruthy();
-    fireEvent.click(dlg.getByLabelText(t("security.dialog.close")));
+    fireEvent.click(dlg.getByRole("button", { name: t("common.cancel") }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

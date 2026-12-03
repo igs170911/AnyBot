@@ -8,7 +8,7 @@
   justify-content: center;
   gap: var(--s1);
   min-height: 32px;
-  padding: 4px var(--s2);
+  padding: calc(var(--s1) / 2) var(--s2);
   background: var(--st-error);
   color: var(--paper);
   font-size: var(--fs-caption);
@@ -28,5 +28,5 @@
 html[data-open-bar] #root {
   box-sizing: border-box;
   height: 100%;
-  padding-top: 32px;
+  padding-top: var(--s4);
 }

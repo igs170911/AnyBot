@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { fakeService, login, makeBot, SCREENS } from "./helpers";
 
 /** Every route, once at desktop and once at phone width (docs/UI.md 第十一節). */
 const ROUTES: { name: string; hash: string }[] = [
@@ -63,4 +63,46 @@ figure{margin:0}img{width:100%;border:1px solid #999}</style>
     path: path.join(dir, "overview.png"),
     fullPage: true,
   });
+});
+
+// docs/UI.md 第十一節: the opened states of the management pages, at both sizes.
+test("manage_pages_expanded_states", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await login(context);
+  const svc = await fakeService();
+  try {
+    const bot = await makeBot(context, "展開乙", [svc]);
+    const dir = path.join(SCREENS, "pages");
+    mkdirSync(dir, { recursive: true });
+    for (const size of SIZES) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      const shot = (n: string) =>
+        page.screenshot({
+          path: path.join(dir, `manage-${n}-${size.tag}.png`),
+        });
+      // a Bot: the header's ⋯ menu
+      await page.goto(`/#/manage/bot/${bot}`);
+      await page.getByRole("button", { name: "更多" }).first().click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await shot("bot-menu");
+      await page.keyboard.press("Escape");
+      // the rules: add dialog with its Select opened
+      await page.getByRole("button", { name: "新增規則" }).click();
+      const dlg = page.getByRole("dialog", { name: "新增規則" });
+      await dlg.getByRole("button", { name: "類別" }).click();
+      await expect(page.getByRole("listbox")).toBeVisible();
+      await shot("select");
+      await page.keyboard.press("Escape");
+      await shot("rule-dialog");
+      await dlg.getByRole("button", { name: "取消" }).click();
+      // a service: the row opens and its ⋯ menu
+      await page.goto("/#/manage/models");
+      await page.locator(".ui-list-text", { hasText: "展開乙" }).click();
+      await shot("service-open");
+      await page.getByRole("button", { name: "更多" }).first().click();
+      await shot("service-menu");
+    }
+  } finally {
+    await svc.stop();
+  }
 });

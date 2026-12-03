@@ -12,7 +12,7 @@
   align-items: center;
   gap: var(--s1);
   width: 100%;
-  padding: 4px var(--s1);
+  padding: calc(var(--s1) / 2) var(--s1);
   border: 0;
   border-radius: var(--r1);
   background: transparent;
@@ -162,7 +162,7 @@
 .sum-head {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(var(--s1) / 2);
   width: 100%;
   padding: var(--s1) var(--s2);
   border: 0;
@@ -195,7 +195,7 @@
 .ctx-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
   height: 32px;
   padding: 0 var(--s1);
   border-radius: var(--r1);
@@ -303,9 +303,9 @@
 .steps-line {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(var(--s1) / 2);
   margin: 0 0 var(--s1);
-  padding: 2px var(--s1) 2px 4px;
+  padding: 2px var(--s1) 2px calc(var(--s1) / 2);
   border-radius: var(--r1);
   color: var(--sub);
   font-size: var(--fs-caption);
@@ -315,4 +315,14 @@
 .steps-line[aria-expanded="true"] {
   background: var(--raise);
   color: var(--ink);
+}
+
+.step-live {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 0 var(--s1);
+  color: var(--acc);
+  font: inherit;
+  cursor: pointer;
 }

@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { t, useT } from "../../i18n";
 import type { AttachmentInfo } from "../../lib/api";
 import { Linkify } from "../../ui/markdown/Linkify";
+import { RowButton } from "../../ui/RowButton";
 import { Files, Row } from "./MessageParts";
 import {
   copyItem,
@@ -42,10 +43,10 @@ export function UserRow(props: {
       {ops && props.noReply ? (
         <p className="noreply">
           {t("chat.msg.noReply")}
-          <button type="button" onClick={ops.onResend}>
+          <RowButton onClick={ops.onResend}>
             <RefreshCw size={13} />
             {t("chat.msg.resend")}
-          </button>
+          </RowButton>
         </p>
       ) : null}
     </>

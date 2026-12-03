@@ -188,6 +188,7 @@ export const ui = {
     rowMeta2: "第二項",
     rowTime: "3 分鐘前",
     tileName: "名稱",
+    rowButton: "整列可按",
     disclosure: "進階",
     disclosureBody: "收起來的內容",
     tag: "指令密鑰",

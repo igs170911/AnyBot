@@ -9,6 +9,8 @@ import {
 } from "../../../lib/api";
 import { BrandLogo } from "../../../ui/BrandLogo";
 import { Button } from "../../../ui/Button";
+import { Section } from "../../../ui/Section";
+import { TextField } from "../../../ui/TextField";
 
 /** 試問一句: the model is the one picked in the test card (or typed when there is no list). */
 export function TryAsk({
@@ -58,15 +60,12 @@ export function TryAsk({
   const can = !running && text.trim() && model.trim();
 
   return (
-    <section className="sec" aria-label={t("models.try.title")}>
-      <div className="sec-h">
-        <h3>{t("models.try.title")}</h3>
-      </div>
+    <Section title={t("models.try.title")} label={t("models.try.title")}>
       <div className="try">
         {typed && (
           <div className="try-model">
             <p className="meta">{t("models.try.noList")}</p>
-            <input
+            <TextField
               aria-label={t("models.try.model")}
               value={model}
               placeholder={t("models.try.modelName")}
@@ -76,7 +75,7 @@ export function TryAsk({
         )}
         <div className="try-in">
           <BrandLogo size={22} provider={p} />
-          <input
+          <TextField
             aria-label={t("models.try.question")}
             value={text}
             placeholder={t("models.try.ask")}
@@ -86,7 +85,7 @@ export function TryAsk({
             }}
           />
           <Button variant="primary" size="sm" disabled={!can} onClick={ask}>
-            <Send size={14} />
+            <Send size={16} />
             {t("models.try.title")}
           </Button>
         </div>
@@ -110,6 +109,6 @@ export function TryAsk({
         )}
         {error && <p className="msg bad">{error}</p>}
       </div>
-    </section>
+    </Section>
   );
 }

@@ -141,3 +141,36 @@ async fn upload_goes_through_the_file_read_gate_and_download_lands_in_the_work_f
     assert!(work.join("got.txt").is_file(), "{}", out.text);
     c.end().await;
 }
+
+// FR-br-14
+#[tokio::test]
+async fn a_link_the_person_clicks_while_driving_is_not_asked_about_but_the_bots_is() {
+    let gate = Recorder::new("next.html");
+    let Some((c, _s)) = start("person_nav", gate.clone(), "index.html").await else {
+        return;
+    };
+    let page = c.page().await;
+    let at = page
+        .evaluate(
+            "(() => { const r = [...document.links].find(a => a.textContent === 'Next page').getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + r.height / 2}; })()",
+        )
+        .await
+        .unwrap_or_default();
+    let before = gate.asked().len();
+    let click = json!({"type": "click", "x": at["x"], "y": at["y"]});
+    anybot_browser::send_input(&page, &click)
+        .await
+        .expect("click");
+    tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+    let (url, _) = page.url_title().await;
+    assert!(
+        url.ends_with("/next.html"),
+        "the person's click went through: {url}"
+    );
+    assert_eq!(
+        gate.asked().len(),
+        before,
+        "no card for the person's own click"
+    );
+    c.end().await;
+}

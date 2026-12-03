@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import "./ui.css";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
@@ -10,7 +10,7 @@ export function Button({
   className,
   type = "button",
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentProps<"button"> & {
   variant?: ButtonVariant;
   size?: "md" | "sm";
 }) {

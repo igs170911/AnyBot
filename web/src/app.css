@@ -9,7 +9,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: var(--s3);
 }
 
 .auth-card {
@@ -18,28 +18,20 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: var(--s2);
 }
 
 .auth-card h1 {
-  font-size: 20px;
+  font-size: var(--fs-page);
 }
 
-.auth-card label {
+.auth-field {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
+  gap: calc(var(--s1) / 2);
+  font-size: var(--fs-body);
   color: var(--sub);
-}
-
-.auth-card input {
-  border: 1px solid var(--line);
-  background: var(--card);
-  border-radius: 10px;
-  padding: 9px 12px;
-  font-size: 15px;
 }
 
 .auth-forgot {
@@ -50,13 +42,13 @@ button {
 
 .error {
   color: var(--bad);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 .primary {
   width: 100%;
-  padding: 9px 14px;
-  border-radius: 10px;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r1);
   background: var(--ink);
   color: var(--paper);
   font-weight: 600;
@@ -78,8 +70,8 @@ button {
   background: var(--raise);
   display: flex;
   flex-direction: column;
-  padding: 16px 12px;
-  gap: 16px;
+  padding: var(--s3) var(--s2);
+  gap: var(--s3);
   overflow-y: auto;
 }
 
@@ -89,7 +81,7 @@ button {
 
 .sub {
   color: var(--sub);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 
 .entries {
@@ -99,21 +91,21 @@ button {
 .entries a {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r1);
   color: var(--ink);
   text-decoration: none;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .manage-link {
   display: flex;
   align-items: center;
-  gap: 6px;
-  border-radius: 8px;
+  gap: var(--s1);
+  border-radius: var(--r1);
   color: var(--sub);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .main {
@@ -127,13 +119,13 @@ button {
   height: 54px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 22px;
+  gap: var(--s2);
+  padding: 0 var(--s4);
 }
 
 .top .title {
-  font-weight: 700;
-  font-size: 15px;
+  font-weight: 600;
+  font-size: var(--fs-section);
 }
 
 .menu-btn {
@@ -147,7 +139,7 @@ button {
   align-items: center;
   justify-content: center;
   color: var(--sub);
-  padding: 16px;
+  padding: var(--s3);
   text-align: center;
 }
 
@@ -173,7 +165,7 @@ button {
     position: fixed;
     inset: 0;
     z-index: 10;
-    background: rgba(0, 0, 0, 0.35);
+    background: var(--scrim);
   }
 
   .menu-btn {
@@ -181,7 +173,7 @@ button {
   }
 
   .top {
-    padding: 0 16px;
+    padding: 0 var(--s3);
   }
 }
 .manage-link {
@@ -190,26 +182,26 @@ button {
 }
 
 .manage .rail h2 {
-  font-size: 15px;
-  padding: 0 12px;
+  font-size: var(--fs-section);
+  padding: 0 var(--s2);
 }
 
 .back {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
   color: var(--sub);
   text-decoration: none;
-  font-size: 12.5px;
-  padding: 0 12px;
+  font-size: var(--fs-caption);
+  padding: 0 var(--s2);
 }
 
 .manage-search {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border-radius: 12px;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r2);
   background: var(--card);
   border: 1px solid var(--line);
   color: var(--sub);
@@ -226,37 +218,37 @@ button {
 .card {
   border: 1px solid var(--line);
   background: var(--card);
-  border-radius: 16px;
-  padding: 16px 20px;
+  border-radius: var(--r2);
+  padding: var(--s3) var(--s3);
 }
 
 .card h3 {
-  font-size: 14px;
-  margin-bottom: 8px;
+  font-size: var(--fs-body);
+  margin-bottom: var(--s1);
 }
 
 .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
+  gap: var(--s2);
+  padding: var(--s1) 0;
   min-height: 48px;
 }
 
 .seg {
   border: 0;
   display: inline-flex;
-  padding: 3px;
-  border-radius: 12px;
+  padding: calc(var(--s1) / 2);
+  border-radius: var(--r2);
   background: var(--raise);
 }
 
 .seg label {
   cursor: pointer;
   position: relative;
-  padding: 5px 14px;
-  border-radius: 9px;
+  padding: calc(var(--s1) / 2) var(--s2);
+  border-radius: var(--r1);
   color: var(--sub);
 }
 
@@ -275,14 +267,14 @@ button {
     position: static;
     width: 100%;
     transform: none;
-    padding: 12px 16px;
-    gap: 8px;
+    padding: var(--s2) var(--s3);
+    gap: var(--s1);
   }
 
   .manage .entries {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: calc(var(--s1) / 2);
   }
 }
 
@@ -310,8 +302,8 @@ button {
   inset: 0 0 auto 0;
   z-index: 30;
   text-align: center;
-  font-size: 12px;
-  padding: 2px 8px;
+  font-size: var(--fs-caption);
+  padding: 2px var(--s1);
   background: var(--amberbg);
   color: var(--amber);
   border-bottom: 1px solid var(--amber);
@@ -320,26 +312,26 @@ button {
 .diag summary {
   cursor: pointer;
   color: var(--sub);
-  padding: 4px 0;
+  padding: calc(var(--s1) / 2) 0;
 }
 
 .diag-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 8px 0;
+  gap: var(--s1);
+  padding: var(--s1) 0;
 }
 
 .btn {
   align-self: flex-start;
-  padding: 6px 14px;
-  border-radius: 9px;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r1);
   background: var(--raise);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 .events {
   list-style: none;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   overflow-wrap: anywhere;
 }

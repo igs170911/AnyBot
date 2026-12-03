@@ -14,17 +14,24 @@ import { FilterBar } from "../../../ui/FilterBar";
 import { ListRow } from "../../../ui/ListRow";
 import { SearchField } from "../../../ui/SearchField";
 import { Section } from "../../../ui/Section";
+import { Segmented } from "../../../ui/Segmented";
 import { Select } from "../../../ui/Select";
-import { TextField } from "../../../ui/TextField";
 import { ago, dateText } from "./secrets";
 
 const DAY_MS = 24 * 3600 * 1000;
 
-/** Local midnight of a `YYYY-MM-DD` the date field gave; `undefined` when empty. */
-function dayStart(value: string): number | undefined {
-  if (!value) return undefined;
-  const [y, m, d] = value.split("-").map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).getTime();
+type Span = "any" | "today" | "week" | "month";
+
+/** The time the log is read from for a span (the start of today, or 7 or 30 days back). */
+export function spanFrom(
+  span: Span,
+  now: number = Date.now(),
+): number | undefined {
+  if (span === "any") return undefined;
+  if (span === "week") return now - 7 * DAY_MS;
+  if (span === "month") return now - 30 * DAY_MS;
+  const d = new Date(now);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
 /** 管理 › 安全 › 發文紀錄: what the browser sent, by Bot, site and date (FR-br-22). */
@@ -33,8 +40,7 @@ export function PostsCard() {
   const [bots, setBots] = useState<Bot[]>([]);
   const [bot, setBot] = useState("all");
   const [site, setSite] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [span, setSpan] = useState<Span>("any");
   const [posts, setPosts] = useState<BrowserPost[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -44,13 +50,10 @@ export function PostsCard() {
       .catch(() => undefined);
   }, []);
   const load = useCallback(() => {
-    const end = dayStart(to);
     const q: PostQuery = {
       bot: bot === "all" ? undefined : Number(bot),
       site: site.trim(),
-      from: dayStart(from),
-      // the whole last day is included
-      to: end === undefined ? undefined : end + DAY_MS,
+      from: spanFrom(span),
     };
     browserApi
       .posts(q)
@@ -59,7 +62,7 @@ export function PostsCard() {
         setFailed(false);
       })
       .catch(() => setFailed(true));
-  }, [bot, site, from, to]);
+  }, [bot, site, span]);
   useEffect(() => {
     load();
     // a post just written (the log is kept in the activity events of the profile)
@@ -80,17 +83,16 @@ export function PostsCard() {
               ]}
               onChange={setBot}
             />
-            <TextField
-              type="date"
-              aria-label={t("security.posts.from")}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-            <TextField
-              type="date"
-              aria-label={t("security.posts.to")}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
+            <Segmented<Span>
+              label={t("security.posts.span")}
+              value={span}
+              onChange={setSpan}
+              options={[
+                { value: "any", label: t("tasks.filter.anyDate") },
+                { value: "today", label: t("tasks.filter.today") },
+                { value: "week", label: t("tasks.filter.week") },
+                { value: "month", label: t("tasks.filter.month") },
+              ]}
             />
           </>
         }

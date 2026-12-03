@@ -8,7 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
 import { fakeApi } from "../../../lib/fakeApi.testutil";
-import { PostsCard } from "./PostsCard";
+import { PostsCard, spanFrom } from "./PostsCard";
 
 vi.mock("../../../lib/eventStream", () => ({
   onServerEvent: () => () => {},
@@ -55,7 +55,7 @@ describe("PostsCard", () => {
   });
 
   // FR-br-22
-  it("asks_again_with_the_site_and_the_dates_typed", async () => {
+  it("asks_again_with_the_site_and_the_time_span_chosen", async () => {
     const api = fakeApi({
       "GET /browser/posts": { posts: [] },
       "GET /bots": { bots: [] },
@@ -65,15 +65,21 @@ describe("PostsCard", () => {
     fireEvent.change(screen.getByLabelText(t("security.posts.site")), {
       target: { value: "forum.test" },
     });
-    fireEvent.change(screen.getByLabelText(t("security.posts.from")), {
-      target: { value: "2026-12-01" },
-    });
+    fireEvent.click(
+      screen.getByRole("radio", { name: t("tasks.filter.week") }),
+    );
     await waitFor(() => {
       const last = api.called("GET /browser/posts").at(-1);
       expect(last?.url.searchParams.get("site")).toBe("forum.test");
-      expect(last?.url.searchParams.get("from")).toBe(
-        String(new Date(2026, 11, 1).getTime()),
-      );
+      expect(last?.url.searchParams.get("from")).not.toBeNull();
     });
+  });
+
+  it("a_span_starts_today_or_seven_or_thirty_days_back", () => {
+    const now = new Date(2026, 11, 10, 15, 30).getTime();
+    expect(spanFrom("any", now)).toBeUndefined();
+    expect(spanFrom("today", now)).toBe(new Date(2026, 11, 10).getTime());
+    expect(now - (spanFrom("week", now) ?? 0)).toBe(7 * 24 * 3600 * 1000);
+    expect(now - (spanFrom("month", now) ?? 0)).toBe(30 * 24 * 3600 * 1000);
   });
 });

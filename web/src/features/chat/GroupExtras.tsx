@@ -3,6 +3,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { MENU, MenuItem } from "../../ui/Menu";
+import { RowButton } from "../../ui/RowButton";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** The composer's ＋: its first line names the members and opens the group's settings. */
@@ -21,15 +22,14 @@ export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
   }, [open]);
   return (
     <span ref={box} className="composer-plus">
-      <button
-        type="button"
+      <RowButton
         className="round"
         aria-label={t("chat.composer.more")}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         <Plus size={18} />
-      </button>
+      </RowButton>
       {open ? (
         <span className={MENU} role="menu" ref={pop}>
           <MenuItem
@@ -70,8 +70,7 @@ export function MentionList({
     >
       {matches.map((m, i) => (
         <li key={m.id}>
-          <button
-            type="button"
+          <RowButton
             className={i === active ? "on" : ""}
             tabIndex={-1}
             aria-current={i === active}
@@ -81,7 +80,7 @@ export function MentionList({
             }}
           >
             {m.name}
-          </button>
+          </RowButton>
         </li>
       ))}
     </ul>

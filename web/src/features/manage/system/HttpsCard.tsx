@@ -1,16 +1,13 @@
-import {
-  Check,
-  Copy,
-  ExternalLink,
-  Lock,
-  LockOpen,
-  TriangleAlert,
-  Upload,
-} from "lucide-react";
+import { Copy, ExternalLink, TriangleAlert, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Key, useT } from "../../../i18n";
 import { api, type HttpsStatus } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
+import { Disclosure } from "../../../ui/Disclosure";
+import { FieldRow } from "../../../ui/FieldRow";
+import { Section } from "../../../ui/Section";
+import { StatusPill } from "../../../ui/StatusPill";
+import { Tag } from "../../../ui/Tag";
 import { Toggle } from "../../../ui/Toggle";
 import { saving } from "../../../ui/toastStore";
 import { CustomCertForm } from "./CustomCertForm";
@@ -66,30 +63,25 @@ export function HttpsCard() {
 
   if (!status) {
     return (
-      <section className="card net">
-        <h3>{t("system.https.title")}</h3>
+      <Section title={t("system.https.title")}>
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-      </section>
+      </Section>
     );
   }
 
   const trusted = location.protocol === "https:" && window.isSecureContext;
   const address = httpsAddress(status.addresses, location.host);
   return (
-    <section className="card net">
-      <div className="net-head">
-        {status.enabled ? <Lock size={16} /> : <LockOpen size={16} />}
-        <h3>{t("system.https.title")}</h3>
-        {status.enabled ? (
+    <Section
+      title={t("system.https.title")}
+      action={
+        status.enabled ? (
           <>
-            <span className="net-chip ok">
-              <Check size={12} aria-hidden="true" />
-              https
-            </span>
+            <StatusPill status="ok">https</StatusPill>
             <Toggle
               label="https"
               on
@@ -97,9 +89,10 @@ export function HttpsCard() {
             />
           </>
         ) : (
-          <span className="net-chip">http</span>
-        )}
-      </div>
+          <Tag>http</Tag>
+        )
+      }
+    >
       {status.enabled ? (
         <On
           status={status}
@@ -130,7 +123,7 @@ export function HttpsCard() {
           {error}
         </p>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -153,24 +146,23 @@ function Off({
         />
       </p>
       <div className="net-warn">
-        <TriangleAlert size={16} aria-hidden="true" />
+        <TriangleAlert size={20} aria-hidden="true" />
         <ul>
           {BLOCKED.map((k) => (
             <li key={k}>{t(k)}</li>
           ))}
         </ul>
       </div>
-      <div className="net-switch">
-        <div>
-          <div>https</div>
-          <div className="sub">{t("system.https.switchHelp")}</div>
-        </div>
+      <FieldRow label="https">
+        <span className="sub">{t("system.https.switchHelp")}</span>
         <Toggle label="https" on={false} onChange={() => !busy && onEnable()} />
+      </FieldRow>
+      <div>
+        <Button variant="ghost" size="sm" onClick={onCustom}>
+          <Upload size={16} aria-hidden="true" />
+          {t("system.https.custom")}
+        </Button>
       </div>
-      <button type="button" className="net-link" onClick={onCustom}>
-        <Upload size={14} aria-hidden="true" />
-        {t("system.https.custom")}
-      </button>
     </>
   );
 }
@@ -202,47 +194,37 @@ function On({
             code={address}
           />
           <Button onClick={() => location.assign(httpsVersionOf(location))}>
-            <ExternalLink size={14} aria-hidden="true" />
+            <ExternalLink size={16} aria-hidden="true" />
             {t("system.https.goHttps")}
           </Button>
         </p>
       )}
-      <dl className="net-rows">
-        <dt>{t("system.https.address")}</dt>
-        <dd className="mono">
+      <FieldRow label={t("system.https.address")}>
+        <span className="mono">
           <AddressList addresses={status.addresses} />
-        </dd>
-        <dt>{t("system.https.siteCert")}</dt>
-        <dd>
-          {status.custom && t("system.https.yourCert")}
-          {status.site_expires_ms !== null &&
-            expiryText(status.site_expires_ms)}
-          {!status.custom && t("system.https.autoRenew")}
-          {status.custom && (
-            <button type="button" className="net-link inline" onClick={onDrop}>
-              {t("system.https.useOwn")}
-            </button>
-          )}
-        </dd>
-        {!status.custom && print && (
-          <>
-            <dt>{t("system.https.fingerprint")}</dt>
-            <dd>
-              <span className="mono" title={print}>
-                {shortFingerprint(print)}
-              </span>
-              <button
-                type="button"
-                className="net-link inline"
-                onClick={() => onCopy(print)}
-              >
-                <Copy size={12} aria-hidden="true" />
-                {copied ? t("system.https.copied") : t("system.https.copy")}
-              </button>
-            </dd>
-          </>
+        </span>
+      </FieldRow>
+      <FieldRow label={t("system.https.siteCert")}>
+        {status.custom && t("system.https.yourCert")}
+        {status.site_expires_ms !== null && expiryText(status.site_expires_ms)}
+        {!status.custom && t("system.https.autoRenew")}
+        {status.custom && (
+          <Button variant="ghost" size="sm" onClick={onDrop}>
+            {t("system.https.useOwn")}
+          </Button>
         )}
-      </dl>
+      </FieldRow>
+      {!status.custom && print && (
+        <FieldRow label={t("system.https.fingerprint")}>
+          <span className="mono" title={print}>
+            {shortFingerprint(print)}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => onCopy(print)}>
+            <Copy size={16} aria-hidden="true" />
+            {copied ? t("system.https.copied") : t("system.https.copy")}
+          </Button>
+        </FieldRow>
+      )}
       {!status.custom && <TrustPanel address={address} trusted={trusted} />}
     </>
   );
@@ -256,12 +238,13 @@ function AddressList(props: { addresses: string[] }) {
     <>
       {first ? <span>{first}</span> : null}
       {rest.length > 0 ? (
-        <details className="net-more">
-          <summary>{t("system.https.others", { n: rest.length })}</summary>
+        <Disclosure title={t("system.https.others", { n: rest.length })}>
           {rest.map((a) => (
-            <span key={a}>{a}</span>
+            <span className="net-addr" key={a}>
+              {a}
+            </span>
           ))}
-        </details>
+        </Disclosure>
       ) : null}
     </>
   );

@@ -204,6 +204,9 @@ describe("AddServiceDialog agent way", () => {
   it("editing_the_launch_command_sends_it_with_the_form_button", async () => {
     const { api } = await openAgents();
     fireEvent.click(screen.getByText("Claude Code"));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("models.agent.advanced") }),
+    );
     const launch = screen.getByLabelText(
       t("models.agent.launch"),
     ) as HTMLInputElement;

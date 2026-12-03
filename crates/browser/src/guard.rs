@@ -132,7 +132,12 @@ pub(crate) async fn judge(
         return Err(why);
     }
     let main_page = resource == "Document" && frame == page.tab.target_id;
-    if !main_page || url == "about:blank" || page.state().used_once(url) {
+    // a link the person clicked while driving is their own act: only the hard blocks apply
+    if !main_page
+        || url == "about:blank"
+        || page.state().used_once(url)
+        || page.state().person_is_driving()
+    {
         return Ok(());
     }
     page.state().pending().fetch_add(1, Ordering::Relaxed);

@@ -83,6 +83,9 @@ fn mouse(kind: &str, v: &Value, buttons: u32) -> Value {
 /// Forward one input of the person to `page`: `click`, `move`, `wheel`, `key` or `text`.
 pub async fn send_input(page: &Page, v: &Value) -> Result<()> {
     let kind = v.get("type").and_then(Value::as_str).unwrap_or_default();
+    if matches!(kind, "click" | "key" | "text") {
+        page.state().touched_by_person();
+    }
     match kind {
         "click" => {
             page.input("Input.dispatchMouseEvent", mouse("mouseMoved", v, 0))

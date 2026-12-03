@@ -15,8 +15,8 @@
 
 .ph-head h1 {
   flex: 1;
-  font-size: 28px;
-  font-weight: 700;
+  font-size: var(--fs-page);
+  font-weight: 600;
 }
 
 .ph-search {

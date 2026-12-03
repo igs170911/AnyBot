@@ -116,7 +116,10 @@ test("phone_manage_delete_dialog", async ({ browser }) => {
     const page = await ctx.newPage();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/#/manage/bot/${id}`);
-    await page.getByRole("button", { name: "更多", exact: true }).click();
+    await page
+      .getByRole("button", { name: "更多", exact: true })
+      .first()
+      .click();
     await page.getByRole("menuitem", { name: "刪除" }).click();
     await expect(page.getByRole("dialog", { name: "刪除" })).toBeVisible();
     await page.screenshot({
@@ -146,7 +149,7 @@ test("no_tasks_entry_in_the_rail_or_the_phone_home", async ({ browser }) => {
     await page.screenshot({ path: `${SCREENS}/railmenu-rail-no-tasks.png` });
     // the page itself still opens from its old link
     await page.goto("/#/activity");
-    await expect(page.locator("header .title")).toHaveText("任務");
+    await expect(page.locator(".pg-head h1")).toHaveText("任務");
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/#/");

@@ -29,6 +29,8 @@ import {
 import { step } from "./match";
 import { usePaletteData } from "./usePaletteData";
 import "./palette.css";
+import { RowButton } from "../../ui/RowButton";
+import { TextField } from "../../ui/TextField";
 
 const MAC =
   typeof navigator !== "undefined" &&
@@ -123,8 +125,7 @@ export function Palette() {
   };
   return (
     <div className="pal-scrim">
-      <button
-        type="button"
+      <RowButton
         className="pal-bg"
         tabIndex={-1}
         aria-label={t("palette.close")}
@@ -136,9 +137,9 @@ export function Palette() {
         aria-label={t("palette.dialog")}
         onKeyDown={onKeyDown}
       >
-        <label className="pal-input">
+        <div className="pal-input">
           <Search size={18} />
-          <input
+          <TextField
             ref={(el) => el?.focus()}
             role="combobox"
             aria-expanded="true"
@@ -152,7 +153,7 @@ export function Palette() {
             }}
           />
           <kbd>esc</kbd>
-        </label>
+        </div>
         <div className="pal-list" id="pal-list" role="listbox" ref={listRef}>
           <Rows
             items={items}

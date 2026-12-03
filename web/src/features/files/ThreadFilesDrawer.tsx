@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Files, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type FileInfo, fileUrl } from "../../lib/activityApi";
@@ -15,6 +15,9 @@ import { FilePreview } from "../../ui/files/FilePreview";
 import { useFocusTrap } from "../../ui/useFocusTrap";
 import { FileItem } from "./FileItem";
 import "./files.css";
+import { EmptyState } from "../../ui/EmptyState";
+import { IconButton } from "../../ui/IconButton";
+import { RowButton } from "../../ui/RowButton";
 
 function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
   const t = useT();
@@ -54,8 +57,7 @@ function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
   }, []);
   return (
     <>
-      <button
-        type="button"
+      <RowButton
         className="drawer-scrim"
         aria-label={t("common.close")}
         tabIndex={-1}
@@ -72,18 +74,15 @@ function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
           <div className="drawer-who">
             <b>{t("threads.item.files")}</b>
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t("common.close")}
+          <IconButton
             onClick={closeThreadFiles}
-          >
-            <X size={18} />
-          </button>
+            icon={X}
+            label={t("common.close")}
+          />
         </header>
         <div className="drawer-body">
           {list.items.length === 0 && list.done ? (
-            <p className="pg-note">{t("outputs.thread.empty")}</p>
+            <EmptyState icon={Files} text={t("outputs.thread.empty")} />
           ) : (
             <ul
               className="fi-list"

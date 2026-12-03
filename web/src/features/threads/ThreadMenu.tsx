@@ -9,6 +9,9 @@ import { openThreadFiles } from "../../lib/threadFilesStore";
 import { ThreadPop } from "./ThreadItem";
 import { titleOf } from "./threadState";
 import "./threads.css";
+import { Button } from "../../ui/Button";
+import { IconButton } from "../../ui/IconButton";
+import { TextField } from "../../ui/TextField";
 
 type Asking = "rename" | "delete" | null;
 
@@ -61,15 +64,12 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
   };
   return (
     <div className="thread-menu" ref={wrap}>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label={t("threads.item.options")}
+      <IconButton
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-      >
-        <MoreHorizontal size={18} />
-      </button>
+        icon={MoreHorizontal}
+        label={t("threads.item.options")}
+      />
       {open ? (
         <ThreadPop
           t={th}
@@ -91,8 +91,7 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
             {asking === "rename" ? (
               <>
                 <h2>{t("threads.menu.rename")}</h2>
-                <input
-                  className="dialog-input"
+                <TextField
                   aria-label={t("threads.item.name")}
                   value={draft}
                   maxLength={40}
@@ -108,16 +107,10 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
             )}
             {problem ? <p className="error">{problem}</p> : null}
             <div className="actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setAsking(null)}
-              >
+              <Button onClick={() => setAsking(null)}>
                 {t("threads.cancel")}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
+              </Button>
+              <Button
                 onClick={() =>
                   void attempt(async () => {
                     if (asking === "rename") {
@@ -128,11 +121,12 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
                     }
                   })
                 }
+                variant="primary"
               >
                 {asking === "rename"
                   ? t("threads.menu.ok")
                   : t("threads.deleteBtn")}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

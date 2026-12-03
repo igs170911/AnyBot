@@ -121,7 +121,7 @@ test("enable_in_dialog_saves_subscription_and_test_button_sends", async ({
     const kinds = page.waitForRequest((r) =>
       r.url().endsWith("/api/push/kinds"),
     );
-    await dialog.getByLabel(/Bot 問你問題/).uncheck();
+    await dialog.getByRole("switch", { name: /Bot 問你問題/ }).click();
     expect((await kinds).postDataJSON()).toMatchObject({ ask: false });
 
     // the test button calls the API; the server posts an encrypted message to the push service

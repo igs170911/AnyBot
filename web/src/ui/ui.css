@@ -413,3 +413,13 @@
 .dialog-x {
   margin-left: auto;
 }
+
+.btn[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+.row-btn {
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}

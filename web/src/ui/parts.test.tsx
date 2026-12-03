@@ -7,6 +7,7 @@ import { EmptyState } from "./EmptyState";
 import { ErrorNote } from "./ErrorNote";
 import { FieldRow } from "./FieldRow";
 import { ListRow } from "./ListRow";
+import { RowButton } from "./RowButton";
 import { Section } from "./Section";
 import { Skeleton } from "./Skeleton";
 import { Tag } from "./Tag";
@@ -85,6 +86,31 @@ describe("ListRow and TileCard", () => {
     expect(screen.getByRole("link", { name: /L/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /B/ }));
     expect(f).toHaveBeenCalled();
+  });
+});
+
+describe("picked tile and toggling row", () => {
+  it("a_selected_tile_says_so_and_a_toggle_row_text_is_a_button", () => {
+    const f = vi.fn();
+    render(
+      <>
+        <TileCard name="B" selected onClick={() => undefined}>
+          q
+        </TileCard>
+        <ListRow title="row" expanded onToggle={f} />
+        <Section title="S" label="named">
+          x
+        </Section>
+      </>,
+    );
+    expect(
+      screen.getByRole("button", { name: /B/ }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    const row = screen.getByRole("button", { name: /row/ });
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(row);
+    expect(f).toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "named" })).toBeTruthy();
   });
 });
 
@@ -182,5 +208,21 @@ describe("Dialog", () => {
     expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
       true,
     );
+  });
+});
+
+describe("RowButton", () => {
+  it("is_a_plain_button_that_keeps_the_callers_class", () => {
+    const click = vi.fn();
+    render(
+      <RowButton className="mine" onClick={click}>
+        row
+      </RowButton>,
+    );
+    const b = screen.getByRole("button", { name: "row" });
+    expect(b.getAttribute("type")).toBe("button");
+    expect(b.className).toBe("row-btn mine");
+    fireEvent.click(b);
+    expect(click).toHaveBeenCalled();
   });
 });

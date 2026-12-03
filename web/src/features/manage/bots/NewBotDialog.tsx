@@ -1,9 +1,11 @@
-import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type BotTemplate } from "../../../lib/api";
-import { Button } from "../../../ui/Button";
+import { Dialog } from "../../../ui/Dialog";
+import { FieldRow } from "../../../ui/FieldRow";
+import { TextField } from "../../../ui/TextField";
+import { TileCard } from "../../../ui/TileCard";
 
 export function NewBotDialog({
   close,
@@ -38,46 +40,38 @@ export function NewBotDialog({
   }
 
   return (
-    <div className="overlay">
-      <div className="dialog" role="dialog" aria-label={t("bots.newBot")}>
-        <h2>
-          <Plus size={18} />
-          {t("bots.newBot")}
-        </h2>
-        <div className="tiles">
-          {templates.map((tpl) => (
-            <button
-              key={tpl.id}
-              type="button"
-              className={`tile small${chosen === tpl.id ? " on" : ""}`}
-              aria-pressed={chosen === tpl.id}
+    <Dialog
+      title={t("bots.newBot")}
+      label={t("bots.newBot")}
+      onClose={close}
+      confirm={{
+        label: t("bots.create"),
+        disabled: busy || !name.trim(),
+        onClick: () => void create(),
+      }}
+    >
+      <ul className="bot-grid small">
+        {templates.map((tpl) => (
+          <li key={tpl.id}>
+            <TileCard
+              name={tpl.label}
+              selected={chosen === tpl.id}
               onClick={() => setChosen(tpl.id)}
             >
               <BotFace face={tpl.face} scale={3} />
-              <span>{tpl.label}</span>
-            </button>
-          ))}
-        </div>
-        <label className="field">
-          <span>{t("bots.name")}</span>
-          <input
-            value={name}
-            maxLength={60}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        {error && <p className="msg bad">{error}</p>}
-        <div className="actions">
-          <Button onClick={close}>{t("bots.cancel")}</Button>
-          <Button
-            variant="primary"
-            disabled={busy || !name.trim()}
-            onClick={create}
-          >
-            {t("bots.create")}
-          </Button>
-        </div>
-      </div>
-    </div>
+            </TileCard>
+          </li>
+        ))}
+      </ul>
+      <FieldRow label={t("bots.name")}>
+        <TextField
+          aria-label={t("bots.name")}
+          value={name}
+          maxLength={60}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </FieldRow>
+      {error && <p className="msg bad">{error}</p>}
+    </Dialog>
   );
 }

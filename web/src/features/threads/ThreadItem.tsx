@@ -12,6 +12,8 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { ChatThread } from "../../lib/api";
 import { MENU, MenuItem, MenuNote, MenuSep } from "../../ui/Menu";
+import { RowButton } from "../../ui/RowButton";
+import { TextField } from "../../ui/TextField";
 import { usePlacement } from "../../ui/usePlacement";
 import { statusOf, titleOf } from "./threadState";
 
@@ -157,7 +159,7 @@ export function ThreadItem(props: {
       className={`thread-row${current ? " current" : ""}${props.kb ? " kb" : ""}`}
     >
       {editing ? (
-        <input
+        <TextField
           className="thread-edit"
           aria-label={t("threads.item.name")}
           value={draft}
@@ -182,18 +184,16 @@ export function ThreadItem(props: {
       )}
       {!editing && <Status t={th} current={current} />}
       {archived ? (
-        <button
-          type="button"
+        <RowButton
           className="thread-more"
           aria-label={t("threads.item.restore")}
           title={t("threads.item.restore")}
           onClick={() => actions.restore(th)}
         >
           <ArchiveRestore size={15} />
-        </button>
+        </RowButton>
       ) : (
-        <button
-          type="button"
+        <RowButton
           className="thread-more"
           aria-label={t("threads.item.options")}
           aria-expanded={menu}
@@ -203,7 +203,7 @@ export function ThreadItem(props: {
           }}
         >
           <MoreHorizontal size={15} />
-        </button>
+        </RowButton>
       )}
       {menu ? (
         <ThreadPop

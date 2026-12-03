@@ -57,7 +57,8 @@ async function newGroupChat(page: Page) {
   await page.getByRole("menuitem", { name: "群組聊天" }).click();
   // the 新增 dialog: tick the three Bots, then open the group's settings
   const dlg = page.getByRole("dialog", { name: "新增" });
-  for (const n of NAMES) await dlg.getByLabel(n, { exact: true }).check();
+  for (const n of NAMES)
+    await dlg.getByRole("checkbox", { name: n, exact: true }).click();
   await dlg.getByRole("button", { name: /開始聊天/ }).click();
   await expect(page).toHaveURL(/#\/chat\/\d+(\/\d+)?$/);
   const id = /#\/chat\/(\d+)/.exec(page.url())?.[1];
@@ -98,11 +99,11 @@ test("create_from_plus_menu_tick_and_order_members_then_chat", async ({
     const rows = page.locator(".member-row");
     await expect(rows).toHaveText(["甲", "乙", "丙"]);
     for (const n of NAMES)
-      await expect(page.getByRole("checkbox", { name: n })).toBeChecked();
+      await expect(page.getByRole("switch", { name: n })).toBeChecked();
     // untick and tick again: the member goes last; the choice is saved
-    await page.getByRole("checkbox", { name: "甲" }).uncheck();
+    await page.getByRole("switch", { name: "甲" }).click();
     await expect(rows).toHaveText(["乙", "丙", "甲"]);
-    await page.getByRole("checkbox", { name: "甲" }).check();
+    await page.getByRole("switch", { name: "甲" }).click();
     await expect(rows).toHaveText(["乙", "丙", "甲"]);
     // drag 甲 in front of 乙
     await rows.filter({ hasText: "甲" }).dragTo(rows.filter({ hasText: "乙" }));
@@ -265,7 +266,7 @@ test("a_group_needs_two_bots", async ({ browser }) => {
     await rail.getByRole("button", { name: "新增" }).click();
     await page.getByRole("menuitem", { name: "群組聊天" }).click();
     const dlg = page.getByRole("dialog", { name: "新增" });
-    await dlg.getByLabel("甲", { exact: true }).check();
+    await dlg.getByRole("checkbox", { name: "甲", exact: true }).click();
     await expect(dlg.getByRole("button", { name: /開始聊天/ })).toBeDisabled();
     await expect(dlg.getByText("至少選兩個 Bot")).toBeVisible();
     await expect(page).toHaveURL(/#\/$/);

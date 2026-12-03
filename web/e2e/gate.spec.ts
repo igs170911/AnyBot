@@ -170,16 +170,19 @@ test("the rules page: list, add, switch off, delete, and 試試看", async ({
   // add
   await panel.getByRole("button", { name: "新增規則" }).click();
   const dlg = page.getByRole("dialog", { name: "新增規則" });
-  await dlg.getByLabel("類別").selectOption("command");
+  await dlg.getByRole("button", { name: "類別" }).click();
+  await page.getByRole("option", { name: "指令", exact: true }).click();
   await dlg.getByLabel("對象").fill("make");
-  await dlg.getByLabel("結果").selectOption("allow");
+  await dlg.getByRole("button", { name: "結果" }).click();
+  await page.getByRole("option", { name: "允許", exact: true }).click();
   await dlg.getByRole("button", { name: "儲存" }).click();
   const row = panel.locator(".gate-rule", { hasText: "make" });
   await expect(row).toBeVisible();
   // switch off, then delete
   await row.getByRole("switch").click();
   await expect(row).toHaveAttribute("data-off", "true");
-  await row.getByRole("button", { name: /刪除/ }).click();
+  await row.getByRole("button", { name: "更多" }).click();
+  await page.getByRole("menuitem", { name: /刪除/ }).click();
   await expect(row).toHaveCount(0);
   // 試試看
   const box = panel.getByRole("region", { name: "試試看" });

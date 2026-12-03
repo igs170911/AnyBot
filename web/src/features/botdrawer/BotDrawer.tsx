@@ -11,6 +11,9 @@ import { saving } from "../../ui/toastStore";
 import { useFocusTrap } from "../../ui/useFocusTrap";
 import { closeBotDrawer, openBotDrawer, useBotDrawerOpen } from "./drawerStore";
 import "./botdrawer.css";
+import { IconButton } from "../../ui/IconButton";
+import { RowButton } from "../../ui/RowButton";
+import { TextArea } from "../../ui/TextArea";
 
 const SAVE_AFTER_MS = 800;
 
@@ -33,7 +36,7 @@ function Instructions({ bot }: { bot: BotDetail }) {
   };
   useEffect(() => () => flush.current(), []);
   return (
-    <textarea
+    <TextArea
       className="drawer-text"
       aria-label={t("bots.instructions")}
       value={text}
@@ -104,8 +107,7 @@ function Panel({
   const group = bot.kind === "group";
   return (
     <>
-      <button
-        type="button"
+      <RowButton
         className="drawer-scrim"
         aria-label={t("bots.drawer.closeScrim")}
         tabIndex={-1}
@@ -123,24 +125,17 @@ function Panel({
           <div className="drawer-who">
             <b>{bot.name}</b>
             {group ? null : (
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => setFace(true)}
-              >
+              <RowButton className="link-btn" onClick={() => setFace(true)}>
                 <Wand2 size={14} />
                 {t("bots.face")}
-              </button>
+              </RowButton>
             )}
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={t("bots.drawer.close")}
+          <IconButton
             onClick={closeBotDrawer}
-          >
-            <X size={18} />
-          </button>
+            icon={X}
+            label={t("bots.drawer.close")}
+          />
         </header>
         <div className="drawer-body">
           {group ? (
@@ -196,14 +191,11 @@ export function BotDrawerButton() {
   useT();
   const open = useBotDrawerOpen();
   return (
-    <button
-      type="button"
-      className="icon-btn"
-      aria-label={t("bots.drawer.title")}
+    <IconButton
       aria-expanded={open}
       onClick={openBotDrawer}
-    >
-      <SlidersHorizontal size={18} />
-    </button>
+      icon={SlidersHorizontal}
+      label={t("bots.drawer.title")}
+    />
   );
 }

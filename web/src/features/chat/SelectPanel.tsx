@@ -1,5 +1,6 @@
 import { t, useT } from "../../i18n";
 import { copyText } from "../../lib/clipboard";
+import { RowButton } from "../../ui/RowButton";
 
 /**
  * The words of one message in a panel above the box, where they can be
@@ -14,18 +15,17 @@ export function SelectPanel(props: { text: string; done: () => void }) {
         {props.text}
       </div>
       <div className="select-bar">
-        <button
-          type="button"
+        <RowButton
           onClick={() => {
             const picked = window.getSelection()?.toString() ?? "";
             if (picked) void copyText(picked);
           }}
         >
           {t("chat.select.copy")}
-        </button>
-        <button type="button" className="strong" onClick={props.done}>
+        </RowButton>
+        <RowButton className="strong" onClick={props.done}>
           {t("chat.select.done")}
-        </button>
+        </RowButton>
       </div>
     </section>
   );

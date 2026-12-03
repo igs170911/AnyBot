@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FaceGallery } from "./avatar/FaceGallery";
-import { AuthPage } from "./features/auth/AuthPage";
+import { AuthScreen } from "./features/auth/AuthScreen";
 import { BotDrawer, BotDrawerButton } from "./features/botdrawer/BotDrawer";
 import { openBotDrawer } from "./features/botdrawer/drawerStore";
 import { LiveDrawer } from "./features/browserlive/LiveDrawer";
@@ -14,7 +14,7 @@ import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { ManageShell } from "./features/manage/ManageShell";
 import { Palette } from "./features/palette/Palette";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";
-import { SetupPage } from "./features/setup/SetupPage";
+import { SetupFlow } from "./features/setup/SetupFlow";
 import { Shell } from "./features/shell/Shell";
 import { TasksPage } from "./features/tasks/TasksPage";
 import { Search } from "./features/threads/Search";
@@ -73,18 +73,18 @@ function AppBody() {
   }
   if (!auth.password_set) {
     return (
-      <SetupPage
+      <SetupFlow
         step={1}
-        passwordStep={<AuthPage mode="setup" embedded done={refresh} />}
+        passwordStep={<AuthScreen mode="setup" embedded done={refresh} />}
         finished={() => undefined}
       />
     );
   }
-  if (!auth.logged_in) return <AuthPage mode="login" done={refresh} />;
+  if (!auth.logged_in) return <AuthScreen mode="login" done={refresh} />;
   if (step === undefined) return <main className="auth" />;
   if (step !== null) {
     return (
-      <SetupPage
+      <SetupFlow
         step={step}
         passwordStep={null}
         finished={(id) => {
