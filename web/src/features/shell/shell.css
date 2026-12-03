@@ -44,6 +44,13 @@
   position: relative;
 }
 
+/* an odd one out (a single pin, or the last row's lone cell) sits in the middle */
+.pinned-grid li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc((100% - 4px) / 2);
+}
+
 .pinned-grid a {
   display: flex;
   flex-direction: column;

@@ -95,7 +95,8 @@
     "fixes.spec.ts",
     "tips.spec.ts",
     "expand.spec.ts",
-    "gateui.spec.ts"
+    "gateui.spec.ts",
+    "railmenu.spec.ts"
   ],
   "web/src/features/tasks/": [
     "outputs.spec.ts",
@@ -113,6 +114,7 @@
   ],
   "web/src/ui/": [
     "expand.spec.ts",
+    "railmenu.spec.ts",
     "design.spec.ts",
     "shell.spec.ts"
   ],
