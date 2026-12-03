@@ -137,6 +137,7 @@ crates/
   tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、now／wait；test-support 功能開關給後面的 crate 的測試用
   sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
+  skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 8 個、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查
   files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search
   agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組）
   provider/  模型服務
@@ -157,7 +158,7 @@ scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wik
 docs/        給 agent 看的規範（SUPERVISOR.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox`、`skills` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox`、`skills` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。

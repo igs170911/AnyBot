@@ -19,6 +19,8 @@ pub struct Replay<'a> {
     /// The model can look up the activity log (`activity_search`): a
     /// summary says the details are still there.
     pub search: bool,
+    /// The skill list of section ③ of the prompt (FR-loop-1); `None` or empty adds nothing.
+    pub skills: Option<&'a str>,
 }
 
 /// Results longer than this are collapsed once they are old.

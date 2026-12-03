@@ -1,0 +1,15 @@
+//! Skills (wiki 91): the library kept in the database, the list in the
+//! prompt and the checks every skill passes before it is stored.
+//!
+//! * [`pack`] checks the files of a skill (limits, paths) before anything is kept.
+//! * [`cache`] puts a skill's files on disk when a script or an attachment is needed.
+//! * [`SkillsContext`] gives the agent section ③ of the prompt.
+
+pub mod cache;
+mod error;
+pub mod format;
+mod index;
+pub mod pack;
+
+pub use error::{Error, Result};
+pub use index::{MAX_INDEX_TOKENS, SkillsContext, index_of, offered, tokens_of};

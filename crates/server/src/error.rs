@@ -106,7 +106,7 @@ impl From<anybot_store::Error> for ApiError {
                 Self::coded(StatusCode::INTERNAL_SERVER_ERROR, "secret_unreadable")
                     .with(&[("id", &id.to_string())])
             }
-            anybot_store::Error::BadSecret(ref text) => {
+            anybot_store::Error::BadSecret(ref text) | anybot_store::Error::Skill(ref text) => {
                 Self::from_coded(StatusCode::BAD_REQUEST, text)
             }
             anybot_store::Error::Setting(ref se) => {

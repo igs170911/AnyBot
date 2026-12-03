@@ -64,3 +64,23 @@ async fn two_steps_of_a_conversation_send_the_same_beginning() {
     );
     assert_eq!(a.tools, b.tools);
 }
+
+// FR-skill-11
+#[test]
+fn the_skill_list_is_the_last_part_of_the_system_message_and_never_changes() {
+    let events = vec![user(1, 1_000, "一")];
+    let list = "pdf: 處理 PDF\nxlsx: 做試算表";
+    let build = || {
+        let replay = Replay {
+            skills: Some(list),
+            ..Replay::default()
+        };
+        build_messages_with("你是助理", &events, &Files::new(), replay)
+    };
+    let system = build()[0].text_joined();
+    assert!(system.ends_with(list), "{system}");
+    assert!(system.find("你是助理") < system.find("【你會的技能】"));
+    assert_eq!(system, build()[0].text_joined());
+    let none = build_messages_with("你是助理", &events, &Files::new(), Replay::default());
+    assert!(!none[0].text_joined().contains("技能"));
+}

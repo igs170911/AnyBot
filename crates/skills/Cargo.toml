@@ -1,0 +1,19 @@
+[package]
+name = "anybot-skills"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anybot-core = { version = "0.1.0", path = "../core" }
+anybot-store = { version = "0.1.0", path = "../store" }
+anybot-tools = { version = "0.1.0", path = "../tools" }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt", "fs"] }
+
+[dev-dependencies]
+anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }

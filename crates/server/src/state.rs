@@ -58,7 +58,8 @@ fn make_agent(
         .with_vault(vault.clone())
         .with_tools(files.tools());
     (
-        Agent::with_toolbox(db.clone(), Arc::new(gateway), tools),
+        Agent::with_toolbox(db.clone(), Arc::new(gateway), tools)
+            .with_prompt_context(Arc::new(anybot_skills::SkillsContext::new(db.clone()))),
         files,
     )
 }

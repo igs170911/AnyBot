@@ -77,6 +77,14 @@ pub const WORK_RULES: &str = "【做事的規則】\n\
 - 用使用者說話的語言回答；中文一律用繁體中文（台灣用語），不用簡體字。\n\
 - 不用 emoji 和裝飾符號，像同事說話一樣直接；標題和清單只在真的需要時用。";
 
+/// Section ③ of the prompt: the skill list, `lines` one per skill; nothing when there are none.
+pub fn skills_section(lines: &str) -> String {
+    if lines.trim().is_empty() {
+        return String::new();
+    }
+    format!("【你會的技能】要用哪個，先呼叫 use_skill 讀全文再做：\n{lines}")
+}
+
 /// A message the user sent while the Bot was working, as the model reads it.
 pub fn interjected(text: &str) -> String {
     format!(

@@ -1,0 +1,157 @@
+//! The skill list in the prompt (FR-skill-11, NFR-skill-3) and which skills a Bot knows (FR-skill-9, 10).
+
+use anybot_store::{Db, SkillRow, ViewCtx};
+use anybot_tools::{BoxFuture, PromptContext};
+
+/// The list is too long for the prompt past this many tokens; the skills page warns.
+pub const MAX_INDEX_TOKENS: usize = 2000;
+
+/// Longest description in the list, in characters.
+const MAX_LINE_DESC: usize = 120;
+
+/// A rough count of tokens: four ASCII characters or one other character each.
+pub fn tokens_of(text: &str) -> usize {
+    let ascii = text.chars().filter(char::is_ascii).count();
+    let other = text.chars().count() - ascii;
+    ascii.div_ceil(4) + other
+}
+
+/// The first sentence of `description`, cut to a sensible length.
+fn one_sentence(description: &str) -> String {
+    let flat = description.split_whitespace().collect::<Vec<_>>().join(" ");
+    let end = flat
+        .char_indices()
+        .find(|(i, c)| match c {
+            '。' | '！' | '？' => true,
+            '.' => flat[i + 1..].starts_with(' ') || flat[i + 1..].is_empty(),
+            _ => false,
+        })
+        .map_or(flat.len(), |(i, c)| i + c.len_utf8());
+    let sentence = flat[..end].trim_end_matches(['。', '.']);
+    if sentence.chars().count() <= MAX_LINE_DESC {
+        return sentence.to_owned();
+    }
+    let cut: String = sentence.chars().take(MAX_LINE_DESC).collect();
+    format!("{cut}…")
+}
+
+/// One line per skill, `name: description`, in the order given.
+pub fn index_of(skills: &[SkillRow]) -> String {
+    skills
+        .iter()
+        .map(|s| format!("{}: {}", s.name, one_sentence(&s.description)))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The skills `bot` is offered: on, not deleted, and, when the Bot knows only
+/// the ones it ticked, those. By name.
+pub async fn offered(db: &Db, bot: i64) -> Vec<SkillRow> {
+    let ctx = ViewCtx {
+        bot: Some(bot),
+        device: None,
+    };
+    let only_ticked = db
+        .get_setting("bot.skills.mode", ctx)
+        .await
+        .is_ok_and(|(v, _)| v.as_str() == Some("selected"));
+    db.skills_of_bot(bot, only_ticked).await.unwrap_or_default()
+}
+
+/// Gives the agent the skill list of each Bot.
+#[derive(Debug, Clone)]
+pub struct SkillsContext {
+    db: Db,
+}
+
+impl SkillsContext {
+    /// Skill lists read from `db`.
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+}
+
+impl PromptContext for SkillsContext {
+    fn skills_index(&self, bot: i64) -> BoxFuture<'_, String> {
+        Box::pin(async move { index_of(&offered(&self.db, bot).await) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use anybot_store::{NewSkill, SkillFile};
+
+    use super::*;
+
+    fn row(name: &str, description: &str) -> SkillRow {
+        SkillRow {
+            id: 1,
+            name: name.into(),
+            description: description.into(),
+            source: "manual".into(),
+            builtin_key: None,
+            enabled: true,
+            version: 1,
+            uses: 0,
+            last_thread_id: None,
+            last_used_ms: None,
+            scripts: 0,
+            created_ms: 0,
+            deleted_ms: None,
+        }
+    }
+
+    // FR-skill-11
+    #[test]
+    fn each_skill_is_one_line_with_its_first_sentence() {
+        let list = index_of(&[
+            row("pdf", "處理 PDF。當使用者要合併時先載入本技能。"),
+            row("a", "Make things. Use it often."),
+        ]);
+        assert_eq!(list, "pdf: 處理 PDF\na: Make things");
+    }
+
+    // NFR-skill-3
+    #[test]
+    fn fifty_skills_fit_in_two_thousand_tokens() {
+        let skills: Vec<SkillRow> = (0..50)
+            .map(|i| {
+                row(
+                    &format!("skill-{i}"),
+                    "把表格整理成 Excel 檔，加上圖表與格式。",
+                )
+            })
+            .collect();
+        let n = tokens_of(&index_of(&skills));
+        assert!(n <= MAX_INDEX_TOKENS, "{n}");
+    }
+
+    #[test]
+    fn a_long_description_is_cut() {
+        let long = "字".repeat(300);
+        assert!(index_of(&[row("a", &long)]).chars().count() < 140);
+    }
+
+    // FR-skill-10
+    #[tokio::test]
+    async fn a_bot_is_offered_what_is_on_and_what_it_knows() {
+        let s = anybot_tools::test_support::setup("skills-index", 0).await;
+        let save = |name: &str| NewSkill {
+            id: None,
+            name: name.into(),
+            description: format!("{name} 做法"),
+            source: "manual".into(),
+            builtin_key: None,
+            note: String::new(),
+            files: vec![SkillFile::new("SKILL.md", b"x".to_vec())],
+        };
+        let (a, _) = s.db.skill_save(save("a")).await.unwrap();
+        let (b, _) = s.db.skill_save(save("b")).await.unwrap();
+        let ctx = SkillsContext::new(s.db.clone());
+        assert_eq!(ctx.skills_index(s.bot).await, "a: a 做法\nb: b 做法");
+        s.db.skill_set_enabled(b, false).await.unwrap();
+        assert_eq!(ctx.skills_index(s.bot).await, "a: a 做法");
+        assert_eq!(ctx.skills_index(s.bot).await, ctx.skills_index(s.bot).await);
+        let _ = a;
+    }
+}
