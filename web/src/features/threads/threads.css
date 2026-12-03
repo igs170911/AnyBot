@@ -213,44 +213,6 @@
   }
 }
 
-/* placed by usePlacement */
-.thread-pop {
-  z-index: 30;
-  min-width: 140px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
-  background: var(--card);
-}
-
-.thread-pop button {
-  display: block;
-  width: 100%;
-  padding: 6px 10px;
-  border-radius: var(--r1);
-  text-align: left;
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.thread-pop button:hover:not(:disabled) {
-  background: var(--raise);
-}
-
-.thread-pop button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.thread-pop .danger {
-  color: var(--bad);
-}
-
-.thread-pop .hint {
-  padding: 0 10px 4px;
-  font-size: 11.5px;
-}
-
 .thread-menu {
   position: relative;
 }

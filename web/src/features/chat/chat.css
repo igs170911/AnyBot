@@ -285,29 +285,6 @@
   }
 }
 
-.msg-pop {
-  z-index: 5;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card);
-}
-
-.msg-pop button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  white-space: nowrap;
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.msg-pop button:hover {
-  background: var(--raise);
-}
-
 .inherited {
   opacity: 0.55;
 }
@@ -352,29 +329,6 @@
   position: relative;
   flex: none;
   margin-left: -10px;
-}
-
-/* placed by usePlacement */
-.composer-pop {
-  z-index: 5;
-  min-width: 200px;
-  padding: 6px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--card);
-}
-
-.composer-pop a {
-  display: block;
-  padding: 8px 10px;
-  border-radius: 10px;
-  color: var(--ink);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.composer-pop a:hover {
-  background: var(--raise);
 }
 
 .mention-list {
@@ -428,25 +382,6 @@
   align-items: center;
   justify-content: center;
   color: var(--sub);
-}
-
-.send-pop {
-  min-width: 140px;
-}
-
-.send-pop button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 10px;
-  color: var(--ink);
-  white-space: nowrap;
-}
-
-.send-pop button:hover {
-  background: var(--raise);
 }
 
 .round.ghost {

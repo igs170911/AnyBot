@@ -6,7 +6,7 @@ export const shell: Messages["shell"] = {
     unpin: "Unpin",
     pin: "Pin",
     moveNew: "Move to new section",
-    move: "Move to ›",
+    move: "Move to",
     moveLabel: "Move to",
     noSection: "No section",
     newSection: "New section…",

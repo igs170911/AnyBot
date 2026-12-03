@@ -1,9 +1,13 @@
 import {
+  Bot as BotIcon,
   Brain,
   FolderOpen,
+  FolderPlus,
   ListChecks,
   Plus,
   Settings,
+  Upload,
+  Users,
   Workflow,
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
@@ -11,6 +15,7 @@ import { type Key, useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { useInstall } from "../../lib/install";
 import { go } from "../../lib/router";
+import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { botPack } from "../../ui/useBotPack";
 import { InstallCard } from "../pwa/InstallCard";
 import { InstallDialog } from "../pwa/InstallDialog";
@@ -81,45 +86,40 @@ function AddMenu({
         <Plus size={18} />
       </button>
       {pop.open ? (
-        <div className="rail-pop" ref={pop.popRef} role="menu">
+        <div className={MENU} ref={pop.popRef} role="menu">
           {(
             [
-              ["bot", t("shell.addBot")],
-              ["group", t("shell.addGroupChat")],
+              ["bot", BotIcon, t("shell.addBot")],
+              ["group", Users, t("shell.addGroupChat")],
             ] as const
-          ).map(([kind, label]) => (
-            <button
+          ).map(([kind, icon, label]) => (
+            <MenuItem
               key={kind}
-              type="button"
-              role="menuitem"
-              onClick={() => {
+              icon={icon}
+              label={label}
+              onSelect={() => {
                 pop.setOpen(false);
                 setMaking(kind);
               }}
-            >
-              {label}
-            </button>
+            />
           ))}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
+          <MenuItem
+            icon={FolderPlus}
+            label={t("shell.addSection")}
+            onSelect={() => {
               pop.setOpen(false);
               newGroup(() => {});
             }}
-          >
-            {t("shell.addSection")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
+          />
+          <MenuSep />
+          <MenuItem
+            icon={Upload}
+            label={t("ui.pack.import")}
+            onSelect={() => {
               pop.setOpen(false);
               void pack.importFile();
             }}
-          >
-            {t("ui.pack.import")}
-          </button>
+          />
         </div>
       ) : null}
       {making ? (

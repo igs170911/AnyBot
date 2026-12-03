@@ -1,15 +1,17 @@
-import { MoreHorizontal, Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { type LucideIcon, MoreHorizontal, Sparkles } from "lucide-react";
+import { Fragment, useEffect, useRef } from "react";
 import { t, useT } from "../../i18n";
+import { MenuItem as Line, MENU, MenuNote, MenuSep } from "../../ui/Menu";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** One line of a message's ⋯ menu. */
 export type MenuItem = {
   key: string;
   label: string;
-  icon: ReactNode;
+  icon: LucideIcon;
   run: () => void;
+  /** Lines about the words (copy, quote) come first; lines about the turn after a divider. */
+  group?: "text" | "turn";
 };
 
 /** How long a finger must stay down for the menu to open. */
@@ -95,28 +97,29 @@ export function MessageMenu(props: {
         <MoreHorizontal size={16} />
       </button>
       {open ? (
-        <span className="msg-pop" role="menu" ref={pop}>
-          {items.map((it) => (
-            <button
-              key={it.key}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                it.run();
-              }}
-            >
-              {it.icon}
-              {it.label}
-            </button>
+        <span className={`msg-pop ${MENU}`} role="menu" ref={pop}>
+          {items.map((it, i) => (
+            <Fragment key={it.key}>
+              {i > 0 &&
+              (it.group ?? "text") !== (items[i - 1]?.group ?? "text") ? (
+                <MenuSep />
+              ) : null}
+              <Line
+                icon={it.icon}
+                label={it.label}
+                onSelect={() => {
+                  setOpen(false);
+                  it.run();
+                }}
+              />
+            </Fragment>
           ))}
           {info ? (
             <>
-              <span className="msg-sep" />
-              <span className="msg-info">
-                <Sparkles size={12} />
+              <MenuSep />
+              <MenuNote icon={Sparkles} className="msg-info">
                 {info}
-              </span>
+              </MenuNote>
             </>
           ) : null}
         </span>

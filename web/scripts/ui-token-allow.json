@@ -9,7 +9,7 @@
   },
   "features/chat/chat.css": {
     "hex": 0,
-    "radius": 15
+    "radius": 10
   },
   "features/chat/messages.css": {
     "hex": 0,
@@ -29,11 +29,7 @@
   },
   "features/shell/shell.css": {
     "hex": 0,
-    "radius": 9
-  },
-  "features/threads/threads.css": {
-    "hex": 0,
-    "radius": 11
+    "radius": 7
   },
   "ui/BrandLogo.tsx": {
     "hex": 4,

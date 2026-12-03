@@ -176,6 +176,9 @@ async function railCases(page: Page, tag: string) {
   await botMore.scrollIntoViewIfNeeded();
   await botMore.click();
   await expand(page, `${tag}-rail-bot-menu`, menu(page), botMore);
+  // 移至 opens its sections inside the same menu, which must still fit
+  await page.getByRole("menuitem", { name: "移至", exact: true }).click();
+  await expand(page, `${tag}-rail-bot-menu-move`, menu(page).first(), botMore);
   await dismiss(page, menu(page));
 
   const cell = rail.locator(".pinned-grid li").first();

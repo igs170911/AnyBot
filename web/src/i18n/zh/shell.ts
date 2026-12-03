@@ -4,7 +4,7 @@ export const shell = {
     unpin: "取消釘選",
     pin: "釘選",
     moveNew: "移至新分區",
-    move: "移至 ›",
+    move: "移至",
     moveLabel: "移至",
     noSection: "沒有分區",
     newSection: "新增分區…",

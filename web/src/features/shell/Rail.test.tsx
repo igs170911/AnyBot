@@ -160,6 +160,10 @@ describe("Rail", () => {
     const items = screen.getAllByRole("menuitem");
     const del = screen.getByRole("menuitem", { name: t("shell.menu.delete") });
     expect(items.at(-1)).toBe(del);
+    // its own group under a thin line, red, and every line has an icon
+    expect(del.previousElementSibling?.tagName).toBe("HR");
+    expect(del.classList).toContain("danger");
+    for (const it of items) expect(it.querySelector("svg")).not.toBeNull();
     fireEvent.click(del);
     const dlg = await screen.findByRole("dialog", { name: t("bots.delete") });
     expect(within(dlg).getByText(t("bots.deleteBody", { n: 4 }))).toBeTruthy();

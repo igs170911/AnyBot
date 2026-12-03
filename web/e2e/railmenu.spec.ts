@@ -161,3 +161,29 @@ test("no_tasks_entry_in_the_rail_or_the_phone_home", async ({ browser }) => {
     await server.stop();
   }
 });
+
+/** Every menu wears one look: check it in the dark theme too. */
+test("menus_in_the_dark", async ({ browser }) => {
+  const { server, ctx } = await start(browser, true);
+  try {
+    const first = await bot(ctx, "小研", true);
+    await bot(ctx, "寫作", false);
+    await ctx.request.post("/api/groups", { data: { name: "工作" } });
+    const page = await ctx.newPage();
+    await page.goto(`/#/chat/${first}`);
+    const row = rail(page).locator(".bot-row", { hasText: "寫作" });
+    await row.hover();
+    await row.getByRole("button", { name: "寫作 選項" }).click();
+    await page.getByRole("menuitem", { name: "移至", exact: true }).click();
+    await expect(page.getByRole("menu", { name: "移至" })).toBeVisible();
+    await page.screenshot({ path: `${SCREENS}/railmenu-dark-bot-menu.png` });
+    await page.keyboard.press("Escape");
+    const you = rail(page).getByRole("button", { name: "你", exact: true });
+    await you.click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.screenshot({ path: `${SCREENS}/railmenu-dark-you-menu.png` });
+  } finally {
+    await ctx.close();
+    await server.stop();
+  }
+});

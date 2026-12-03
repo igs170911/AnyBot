@@ -274,46 +274,6 @@
   font-size: 12px;
 }
 
-.rail-pop {
-  position: fixed;
-  z-index: 30;
-  min-width: 150px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card);
-}
-
-.rail-pop button,
-.rail-sub button {
-  display: block;
-  width: 100%;
-  padding: 6px 10px;
-  border-radius: 8px;
-  text-align: left;
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.rail-pop button:hover:not(:disabled) {
-  background: var(--raise);
-}
-
-.rail-pop button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.rail-pop .danger {
-  color: var(--bad);
-}
-
-.rail-sub {
-  margin: 0 0 2px 10px;
-  padding-left: 4px;
-  border-left: 2px solid var(--line);
-}
-
 .entries a.on {
   background: var(--paper);
   font-weight: 600;
@@ -360,12 +320,6 @@
   flex: none;
 }
 
-.rail-pop-error {
-  max-width: 220px;
-  padding: 6px 12px;
-  font-size: 12px;
-}
-
 .you-menu {
   display: flex;
 }
@@ -382,29 +336,6 @@ button.me:hover {
 
 .you-pop {
   width: 212px;
-}
-
-.rail-pop button svg {
-  vertical-align: -3px;
-  margin-right: 8px;
-  color: var(--sub);
-}
-
-.rail-pop hr {
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 4px 6px;
-}
-
-.rail-pop button.you-notify {
-  display: flex;
-  align-items: center;
-}
-
-.you-state {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--sub);
 }
 
 .bot-filter {

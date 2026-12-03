@@ -43,7 +43,7 @@ export function copyItem(text: string): MenuItem {
   return {
     key: "copy",
     label: t("chat.menu.copy"),
-    icon: <Copy size={14} />,
+    icon: Copy,
     run: () => void copyText(text),
   };
 }
@@ -56,7 +56,7 @@ export function quoteItem(
   return {
     key: "quote",
     label: t("chat.menu.quote"),
-    icon: <Quote size={14} />,
+    icon: Quote,
     run: () => ops.onQuote(splitQuote(text).rest || text, who),
   };
 }
@@ -65,7 +65,7 @@ export function plainItem(text: string): MenuItem {
   return {
     key: "plain",
     label: t("chat.menu.plain"),
-    icon: <ClipboardType size={14} />,
+    icon: ClipboardType,
     run: () => void copyText(plainLines(text)),
   };
 }
@@ -74,7 +74,7 @@ export function selectItem(ops: MessageOps, text: string): MenuItem {
   return {
     key: "select",
     label: t("chat.menu.select"),
-    icon: <TextSelect size={14} />,
+    icon: TextSelect,
     run: () => ops.onSelect(plainLines(text)),
   };
 }
@@ -83,7 +83,8 @@ export function forkItem(ops: MessageOps, seq: number): MenuItem {
   return {
     key: "fork",
     label: t("chat.menu.fork"),
-    icon: <GitBranch size={14} />,
+    icon: GitBranch,
+    group: "turn",
     run: () => ops.onFork(seq),
   };
 }

@@ -1,6 +1,7 @@
 import { ArrowUp, ChevronDown, Square, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
+import { MENU, MenuItem } from "../../ui/Menu";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** How long a finger must stay on the send button to interject (ms). */
@@ -80,18 +81,15 @@ export function SendButtons(props: {
             <ChevronDown size={14} />
           </button>
           {open ? (
-            <span className="composer-pop send-pop" role="menu" ref={pop}>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
+            <span className={MENU} role="menu" ref={pop}>
+              <MenuItem
+                icon={Zap}
+                label={t("chat.composer.interject")}
+                onSelect={() => {
                   setOpen(false);
                   onSend("now");
                 }}
-              >
-                <Zap size={14} />
-                {t("chat.composer.interject")}
-              </button>
+              />
             </span>
           ) : null}
         </span>
