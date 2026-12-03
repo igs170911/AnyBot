@@ -14,9 +14,10 @@ import remarkAlert from "remark-github-blockquote-alert";
 import type { PluggableList } from "unified";
 import { type Key, t } from "../../i18n";
 import { CodeBlock } from "./CodeBlock";
+import { Diagram } from "./diagram/Diagram";
+import { diagramKind } from "./diagram/kind";
 import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
-import { Mermaid } from "./Mermaid";
 import { Table, Th } from "./Table";
 import "./markdown.css";
 import "./rich.css";
@@ -103,8 +104,9 @@ function makeComponents(live: boolean, total: number): Components {
         ?.slice(9);
       const text = textOf(code).replace(/\n$/, "");
       const end = node?.position?.end.offset ?? 0;
-      if (lang === "mermaid" && !(live && end >= total))
-        return <Mermaid code={text} />;
+      const kind = diagramKind(lang, text);
+      if (kind && !(live && end >= total))
+        return <Diagram kind={kind} code={text} lang={lang ?? ""} />;
       return <CodeBlock code={text} lang={lang} live={live && end >= total} />;
     },
   };

@@ -41,7 +41,7 @@ flowchart TD
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
 | `provider` | 模型服務：OpenAI、Anthropic、外接 Agent（ACP）；一種請求、一串事件；`bin/fake_acp_agent.rs` 是測試用的假 Agent | `crates/provider/src/lib.rs` |
 | `agent` | 對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組） | `crates/agent/src/agent.rs`、`turn.rs` |
-| `server` | HTTP：JSON API（一個資源一個檔，路由集中在 `api.rs`）、SSE、登入、HTTPS、內嵌網頁；把以上模組接起來 | `crates/server/src/api.rs`、`state.rs` |
+| `server` | HTTP：JSON API（一個資源一個檔，路由集中在 `api.rs`）、SSE、登入、HTTPS、內嵌網頁（文字資產由 `web/scripts/compress.mjs` 預先壓成 br／gz、不留原檔，`static_files.rs` 依 Accept-Encoding 送）；把以上模組接起來 | `crates/server/src/api.rs`、`state.rs` |
 | `app` | 執行檔：只負責參數、開資料夾、起伺服器 | `crates/app/src/main.rs` |
 | `web/` | 網頁：`lib/`（api、事件串流）、`ui/`（共用元件）、`features/<功能>/` | `web/src/lib/api.ts`、`eventStream.ts` |
 

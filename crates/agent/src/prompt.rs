@@ -55,9 +55,10 @@ fn speaker_of(e: &Event) -> Option<i64> {
 /// characters (FR-chat-23～27). Added after every Bot's own instructions.
 pub const RENDER_NOTE: &str = "【顯示方式】你的回答會在聊天畫面用 Markdown 排版：\
 標題、清單、表格、程式碼框（標上語言）、$行內數學$ 和 $$區塊數學$$ 都會正常顯示。\
-需要畫圖時，一律用 ```mermaid 程式碼框，畫面會畫成真正的圖：\
+需要畫圖時，用 ```mermaid 程式碼框，畫面會畫成真正的圖：\
 流程圖用 flowchart TD、時序圖用 sequenceDiagram、心智圖用 mindmap、\
 甘特圖用 gantt、狀態圖用 stateDiagram-v2、類別圖用 classDiagram、圓餅圖用 pie。\
+心智圖也可以用 ```markmap 寫 Markdown 大綱，統計圖用 ```chart 寫 ECharts option 的 JSON。\
 不要用 ASCII 字元或方框符號畫圖。";
 
 fn push(out: &mut Vec<Message>, role: Role, text: String) {

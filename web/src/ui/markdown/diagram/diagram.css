@@ -1,0 +1,263 @@
+/* the card every drawn block (mind map, flowchart, chart, mermaid) sits in */
+.md .md-diagram {
+  display: flex;
+  flex-direction: column;
+  margin: 0.7em 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.md .md-diagram-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1);
+  padding: var(--s1) var(--s1) var(--s1) var(--s2);
+  border-bottom: 1px solid var(--line);
+  color: var(--sub);
+  font-family: var(--font-ui);
+  font-size: var(--fs-caption);
+  line-height: 1.6;
+}
+
+.md .md-diagram-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.md .md-diagram-tools {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.md .md-diagram-tool {
+  padding: 4px;
+}
+
+.md .md-diagram-bar .md-copy:hover {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.md .md-diagram > .md-code {
+  margin: var(--s1);
+}
+
+.md .md-diagram-canvas {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.md .md-diagram-canvas[hidden] {
+  display: none;
+}
+
+.md .md-diagram-loading {
+  padding: 0 var(--s2) var(--s1);
+}
+
+.md .md-diagram.full {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+}
+
+.md .md-diagram.full .md-diagram-canvas {
+  flex: 1;
+}
+
+/* mermaid inside the card */
+.md .md-diagram.mermaid .md-diagram-canvas {
+  overflow: auto;
+  padding: var(--s2);
+  text-align: center;
+}
+
+.md .md-diagram.mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* mind map: markmap reads its colours from these variables */
+.md .md-diagram svg.markmap {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  --markmap-font: 400 14px / 20px var(--font-ui);
+  --markmap-text-color: var(--ink);
+  --markmap-a-color: var(--blue);
+  --markmap-a-hover-color: var(--acc);
+  --markmap-code-bg: var(--raise);
+  --markmap-code-color: var(--ink);
+  --markmap-circle-open-bg: var(--card);
+  --markmap-highlight-bg: var(--amberbg);
+  --markmap-highlight-node-bg: var(--raise);
+}
+
+.md .md-diagram svg.markmap:active {
+  cursor: grabbing;
+}
+
+.md .md-diagram svg.markmap circle {
+  cursor: pointer;
+}
+
+/* flowchart: React Flow reads its colours from these variables */
+.md .md-diagram .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--sub);
+  --xy-edge-stroke-width: 1.5;
+  --xy-edge-label-background-color: var(--card);
+  --xy-edge-label-color: var(--ink);
+  --xy-minimap-background-color: var(--paper);
+  --xy-minimap-mask-background-color: color-mix(
+    in srgb,
+    var(--ink) 8%,
+    transparent
+  );
+  --xy-minimap-mask-stroke-color: var(--line);
+  --xy-minimap-node-background-color: var(--line);
+  --xy-minimap-node-stroke-color: transparent;
+  --xy-background-pattern-dots-color: var(--line);
+  --xy-attribution-background-color: transparent;
+  font-family: var(--font-ui);
+}
+
+/* the minimap draws to its viewBox, so the box size is set here */
+.md .md-diagram .react-flow__minimap svg {
+  display: block;
+  width: 132px;
+  height: 88px;
+}
+
+.md .md-diagram .react-flow__minimap {
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  overflow: hidden;
+}
+
+.md .md-diagram .react-flow__attribution {
+  display: none;
+}
+
+.md .md-diagram .flow-edge.dotted path.react-flow__edge-path {
+  stroke-dasharray: 5 4;
+}
+
+.md .md-diagram .flow-edge.thick path.react-flow__edge-path {
+  stroke-width: 3;
+}
+
+.md .md-diagram .react-flow__edge-text {
+  fill: var(--ink);
+  font-size: var(--fs-caption);
+}
+
+.md .md-diagram .react-flow__edge-textbg {
+  fill: var(--card);
+}
+
+.md .flow-node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--s2);
+  border: 1.5px solid color-mix(in srgb, var(--sub) 55%, var(--line));
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  line-height: 20px;
+  text-align: center;
+  white-space: pre-line;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.md .flow-node.round,
+.md .flow-node.cylinder {
+  border-radius: var(--r2);
+}
+
+.md .flow-node.stadium,
+.md .flow-node.circle {
+  border-radius: var(--rpill);
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 10%, var(--card));
+}
+
+.md .flow-node.subroutine {
+  box-shadow:
+    inset 6px 0 0 -4px var(--sub),
+    inset -6px 0 0 -4px var(--sub);
+}
+
+.md .flow-node.slant,
+.md .flow-node.hexagon {
+  border-color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 8%, var(--card));
+}
+
+/* the diamond is drawn as an svg so its border follows the slanted edges */
+.md .flow-node.diamond {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.md .flow-node.diamond svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.md .flow-node.diamond polygon {
+  fill: color-mix(in srgb, var(--amber) 12%, var(--card));
+  stroke: var(--amber);
+  stroke-width: 1.5;
+}
+
+.md .flow-node.diamond span {
+  position: relative;
+  max-width: 70%;
+}
+
+.md .flow-node .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 600px) {
+  .md .md-diagram-tools .md-copy > span {
+    display: none;
+  }
+
+  .md .md-diagram .react-flow__minimap svg {
+    width: 80px;
+    height: 54px;
+  }
+}
+
+.md .md-chart {
+  width: 100%;
+  height: 100%;
+}

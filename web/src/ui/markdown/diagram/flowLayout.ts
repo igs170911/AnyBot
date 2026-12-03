@@ -1,0 +1,106 @@
+/** Places a parsed flowchart with dagre and turns it into React Flow nodes and edges. */
+import { Graph, layout } from "@dagrejs/dagre";
+import { type Edge, MarkerType, type Node, Position } from "@xyflow/react";
+import type { Direction, Flow, FlowEdge, Shape } from "./flowParse";
+
+export type FlowData = { label: string; shape: Shape };
+export type FlowNodeType = Node<FlowData, "flow">;
+
+export type Placed = {
+  nodes: FlowNodeType[];
+  edges: Edge[];
+  width: number;
+  height: number;
+};
+
+/** About how wide the text is at 14px: CJK glyphs are square, the rest about half. */
+export function textWidth(text: string): number {
+  let w = 0;
+  for (const ch of text) w += (ch.codePointAt(0) ?? 0) >= 0x2e80 ? 14 : 7.6;
+  return w;
+}
+
+/** The box a node needs for its words and shape. */
+export function nodeSize(label: string, shape: Shape): [number, number] {
+  const lines = label.split("\n");
+  const w = Math.max(...lines.map(textWidth)) + 32;
+  const h = lines.length * 20 + 20;
+  if (shape === "diamond") {
+    const side = Math.max(w * 0.75 + h * 0.75, 80);
+    return [Math.round(side * 1.3), Math.round(side * 0.9)];
+  }
+  if (shape === "circle") {
+    const d = Math.max(w, h, 56);
+    return [Math.round(d), Math.round(d)];
+  }
+  const extra = shape === "hexagon" || shape === "slant" ? 24 : 0;
+  return [Math.round(Math.max(w + extra, 72)), Math.round(Math.max(h, 40))];
+}
+
+const SIDES: Record<Direction, [Position, Position]> = {
+  TB: [Position.Bottom, Position.Top],
+  BT: [Position.Top, Position.Bottom],
+  LR: [Position.Right, Position.Left],
+  RL: [Position.Left, Position.Right],
+};
+
+function toEdge(e: FlowEdge, i: number): Edge {
+  const marker = { type: MarkerType.ArrowClosed, width: 18, height: 18 };
+  return {
+    id: `e${i}`,
+    source: e.from,
+    target: e.to,
+    type: "smoothstep",
+    label: e.label || undefined,
+    className: `flow-edge ${e.line}`,
+    markerEnd: e.head ? marker : undefined,
+    markerStart: e.tail ? marker : undefined,
+  };
+}
+
+/** Positions from dagre (top-left corners), sized to fit each label. */
+export function placeFlow(flow: Flow): Placed {
+  const g = new Graph({ multigraph: true });
+  g.setGraph({
+    rankdir: flow.dir,
+    nodesep: 36,
+    ranksep: 56,
+    edgesep: 16,
+    marginx: 8,
+    marginy: 8,
+  });
+  g.setDefaultEdgeLabel(() => ({}));
+  for (const n of flow.nodes) {
+    const [width, height] = nodeSize(n.label, n.shape);
+    g.setNode(n.id, { width, height });
+  }
+  flow.edges.forEach((e, i) => {
+    const [width, height] = e.label ? [textWidth(e.label) + 12, 22] : [0, 0];
+    g.setEdge(e.from, e.to, { width, height, labelpos: "c" }, `e${i}`);
+  });
+  layout(g);
+  const [sourcePosition, targetPosition] = SIDES[flow.dir];
+  const nodes = flow.nodes.map((n): FlowNodeType => {
+    const box = g.node(n.id);
+    return {
+      id: n.id,
+      type: "flow",
+      position: { x: box.x - box.width / 2, y: box.y - box.height / 2 },
+      width: box.width,
+      height: box.height,
+      data: { label: n.label, shape: n.shape },
+      sourcePosition,
+      targetPosition,
+      draggable: false,
+      connectable: false,
+      selectable: false,
+    };
+  });
+  const size = g.graph();
+  return {
+    nodes,
+    edges: flow.edges.map(toEdge),
+    width: size.width ?? 0,
+    height: size.height ?? 0,
+  };
+}

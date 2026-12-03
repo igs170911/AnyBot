@@ -1,88 +1,89 @@
-import { Code, Workflow } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { useT } from "../../i18n";
-import { CodeBlock } from "./CodeBlock";
-
-const VARS = [
-  "--paper",
-  "--ink",
-  "--sub",
-  "--line",
-  "--raise",
-  "--acc",
-  "--card",
-];
-
-function cssVar(name: string): string {
-  return getComputedStyle(document.documentElement)
-    .getPropertyValue(name)
-    .trim();
-}
+import { DiagramFailed } from "./diagram/Failed";
+import { DiagramFrame } from "./diagram/Frame";
+import { cssVar, palette, useThemeName } from "./diagram/tokens";
 
 /** Mermaid colours taken from the current theme's variables. */
 export function themeVariables(
   theme: string,
 ): Record<string, string | boolean> {
-  const [paper, ink, sub, line, raise, acc, card] = VARS.map(cssVar) as [
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-  ];
+  const [paper, ink, sub, line, raise, card, amberbg] = [
+    "--paper",
+    "--ink",
+    "--sub",
+    "--line",
+    "--raise",
+    "--card",
+    "--amberbg",
+  ].map(cssVar) as [string, string, string, string, string, string, string];
+  const colors = palette(theme);
+  const pies = Object.fromEntries(
+    colors.map((c, i) => [`pie${i + 1}`, c] as const),
+  );
+  const scale = Object.fromEntries(
+    colors.map((c, i) => [`cScale${i}`, c] as const),
+  );
   return {
     darkMode: theme === "dark",
     background: paper,
-    primaryColor: raise,
+    primaryColor: card,
     primaryTextColor: ink,
-    primaryBorderColor: line,
-    secondaryColor: card,
+    primaryBorderColor: sub,
+    secondaryColor: raise,
     tertiaryColor: paper,
     lineColor: sub,
     textColor: ink,
-    mainBkg: raise,
-    nodeBorder: line,
-    clusterBkg: card,
+    mainBkg: card,
+    nodeBorder: sub,
+    clusterBkg: raise,
     clusterBorder: line,
-    edgeLabelBackground: paper,
-    noteBkgColor: card,
+    edgeLabelBackground: card,
+    noteBkgColor: amberbg,
     noteTextColor: ink,
-    actorBkg: raise,
-    actorBorder: line,
+    noteBorderColor: line,
+    actorBkg: card,
+    actorBorder: sub,
+    actorTextColor: ink,
+    actorLineColor: line,
     signalColor: ink,
+    signalTextColor: ink,
     labelBoxBkgColor: raise,
+    labelBoxBorderColor: line,
+    labelTextColor: ink,
+    loopTextColor: sub,
+    activationBkgColor: raise,
+    activationBorderColor: sub,
+    sequenceNumberColor: card,
     titleColor: ink,
-    pie1: acc,
-    fontFamily: "Noto Sans CJK TC, Noto Sans TC, sans-serif",
+    sectionBkgColor: raise,
+    altSectionBkgColor: card,
+    gridColor: line,
+    taskBkgColor: colors[1] ?? sub,
+    taskBorderColor: colors[1] ?? sub,
+    doneTaskBkgColor: colors[2] ?? sub,
+    critBkgColor: colors[5] ?? sub,
+    todayLineColor: colors[0] ?? sub,
+    pieStrokeColor: card,
+    pieOuterStrokeColor: line,
+    pieTitleTextColor: ink,
+    pieSectionTextColor: card,
+    pieLegendTextColor: ink,
+    ...pies,
+    ...scale,
+    fontFamily: cssVar("--font-ui") || "sans-serif",
   };
 }
 
-const readTheme = () => document.documentElement.dataset.theme ?? "";
-
-function useThemeName(): string {
-  const [name, setName] = useState(readTheme);
-  useEffect(() => {
-    const obs = new MutationObserver(() => setName(readTheme()));
-    obs.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-    return () => obs.disconnect();
-  }, []);
-  return name;
-}
-
-type State = "loading" | "ok" | "failed";
+type State =
+  | { kind: "loading" }
+  | { kind: "ok" }
+  | { kind: "failed"; why: string };
 
 /** A Mermaid diagram (library loaded on demand); falls back to its source. */
-export function Mermaid({ code }: { code: string }) {
-  const t = useT();
+export default function Mermaid({ code }: { code: string }) {
   const id = `mmd${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const box = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<State>("loading");
-  const [source, setSource] = useState(false);
+  const [state, setState] = useState<State>({ kind: "loading" });
   const theme = useThemeName();
   useEffect(() => {
     let alive = true;
@@ -98,44 +99,33 @@ export function Mermaid({ code }: { code: string }) {
         const { svg } = await mermaid.render(id, code);
         if (!alive) return;
         if (box.current) box.current.innerHTML = svg;
-        setState("ok");
-      } catch {
+        setState({ kind: "ok" });
+      } catch (e) {
         document.getElementById(`d${id}`)?.remove();
-        if (alive) setState("failed");
+        if (alive)
+          setState({ kind: "failed", why: (e as Error)?.message ?? "" });
       }
     })();
     return () => {
       alive = false;
     };
   }, [code, id, theme]);
-  if (state === "failed") {
-    return (
-      <div className="md-mermaid-failed">
-        <CodeBlock code={code} lang="mermaid" />
-        <p className="md-note">{t("ui.md.mermaidFailed")}</p>
-      </div>
-    );
-  }
+  if (state.kind === "failed")
+    return <DiagramFailed code={code} lang="mermaid" why={state.why} />;
   return (
-    <div className="md-mermaid">
-      <button
-        type="button"
-        className="md-copy md-mermaid-toggle"
-        aria-label={source ? t("ui.md.viewDiagram") : t("ui.md.viewSource")}
-        onClick={() => setSource(!source)}
-      >
-        {source ? <Workflow size={13} /> : <Code size={13} />}
-        <span>{source ? t("ui.md.diagram") : t("ui.md.source")}</span>
-      </button>
-      {source ? <CodeBlock code={code} lang="mermaid" /> : null}
-      <div
-        ref={box}
-        className="md-mermaid-svg"
-        hidden={source || state !== "ok"}
-      />
-      {state === "loading" && !source ? (
-        <p className="md-note">{t("ui.md.mermaidLoading")}</p>
-      ) : null}
-    </div>
+    <DiagramFrame
+      kind="mermaid"
+      code={code}
+      lang="mermaid"
+      loading={state.kind === "loading"}
+    >
+      {() => (
+        <div
+          ref={box}
+          className="md-mermaid-svg"
+          hidden={state.kind !== "ok"}
+        />
+      )}
+    </DiagramFrame>
   );
 }

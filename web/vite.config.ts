@@ -17,7 +17,30 @@ function katexWoff2Only(): Plugin {
   };
 }
 
+/**
+ * Mermaid's elk layout and the cytoscape layouts (architecture diagrams, and
+ * mermaid mind maps, which markmap draws instead) are about 2 MB we never use:
+ * they resolve to a stub that throws, so such a diagram shows its source.
+ */
+const UNBUNDLED =
+  /^(elkjs|cytoscape|cytoscape-cose-bilkent|cytoscape-fcose)(\/|$)/;
+const STUB = "\0anybot-unbundled-layout";
+
+export function dropUnusedLayouts(): Plugin {
+  return {
+    name: "drop-unused-mermaid-layouts",
+    enforce: "pre",
+    resolveId(id) {
+      return UNBUNDLED.test(id) ? STUB : null;
+    },
+    load(id) {
+      if (id !== STUB) return null;
+      return 'export default function unbundled() { throw new Error("This diagram layout is not bundled"); }';
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [katexWoff2Only(), react(), swPrecache()],
+  plugins: [dropUnusedLayouts(), katexWoff2Only(), react(), swPrecache()],
   server: { proxy: { "/api": "http://127.0.0.1:7700" } },
 });
