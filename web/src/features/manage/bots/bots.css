@@ -66,16 +66,6 @@
   gap: 16px;
 }
 
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  align-self: flex-start;
-  color: var(--sub);
-  text-decoration: none;
-  font-size: 12.5px;
-}
-
 .bot-head {
   display: flex;
   align-items: center;

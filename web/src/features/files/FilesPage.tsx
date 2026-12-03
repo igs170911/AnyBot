@@ -16,7 +16,7 @@ export function FilesPage({ bots }: { bots: Bot[] }) {
   return (
     <Page
       title={t("outputs.title")}
-      actions={
+      tabs={
         <Segmented<Tab>
           label={t("outputs.tabsLabel")}
           value={tab}
