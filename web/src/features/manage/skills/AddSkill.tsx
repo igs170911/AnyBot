@@ -9,10 +9,10 @@ import { IconButton } from "../../../ui/IconButton";
 import { ListRow } from "../../../ui/ListRow";
 import { Page } from "../../../ui/Page";
 import { Section } from "../../../ui/Section";
+import { SkillConfirm } from "../../../ui/SkillConfirm";
 import { Tag } from "../../../ui/Tag";
 import { TextField } from "../../../ui/TextField";
 import { reasonOf, toast } from "../../../ui/toastStore";
-import { InstallCardDialog } from "./InstallCardDialog";
 
 function MarketRows({
   entries,
@@ -178,10 +178,10 @@ export function AddSkill() {
         </Section>
       ) : null}
       {card ? (
-        <InstallCardDialog
+        <SkillConfirm
           card={card}
           close={() => setCard(null)}
-          installed={(id) => go(`#/manage/skills/${id}`)}
+          installed={(done) => go(`#/manage/skills/${done.id}`)}
         />
       ) : null}
     </Page>

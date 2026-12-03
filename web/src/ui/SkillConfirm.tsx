@@ -1,30 +1,73 @@
-import { useState } from "react";
-import { t, useT } from "../../../i18n";
-import { api, type InstallCard } from "../../../lib/api";
-import { Dialog } from "../../../ui/Dialog";
-import { Disclosure } from "../../../ui/Disclosure";
-import { Tag } from "../../../ui/Tag";
-import { reasonOf, toast } from "../../../ui/toastStore";
-import { ChangeList } from "./ChangeList";
-import { FileText, kb } from "./FilesSection";
+import { useEffect, useState } from "react";
+import { t, useT } from "../i18n";
+import { api, type InstallCard } from "../lib/api";
+import { Dialog } from "./Dialog";
+import { Disclosure } from "./Disclosure";
+import { ChangeList, FileText, kb } from "./SkillFiles";
+import { Tag } from "./Tag";
+import { TextArea } from "./TextArea";
+import { reasonOf, toast } from "./toastStore";
+import "./skillConfirm.css";
+
+/** What an install did, for the caller to go on with. */
+export type Installed = {
+  id: number;
+  name: string;
+  version: number;
+  updated: boolean;
+};
+
+/** SKILL.md as the waiting skill has it, to be changed before it is kept. */
+function MdEdit({
+  id,
+  text,
+  setText,
+}: {
+  id: number;
+  text: string | null;
+  setText: (v: string) => void;
+}) {
+  const tr = useT();
+  useEffect(() => {
+    api
+      .pendingSkillFile(id, "SKILL.md")
+      .then((f) => setText(f.text ?? ""))
+      .catch(() => undefined);
+  }, [id, setText]);
+  return (
+    <TextArea
+      className="sk-md"
+      aria-label={tr("skills.card.mdLabel")}
+      value={text ?? ""}
+      spellCheck={false}
+      onChange={(e) => setText(e.target.value)}
+    />
+  );
+}
 
 /**
- * The card every way of adding a skill ends in (FR-skill-6, NFR-skill-5): the
- * name, what it says, its files (scripts open to read), which Bots would know
- * it, and for the same name which versions and what differs. Nothing is kept
- * until 「安裝」; closing the card throws the waiting skill away.
+ * The card every way of bringing in a skill ends in (FR-skill-6, NFR-skill-5):
+ * the name, what it says, its files (scripts open to read), which Bots would
+ * know it, and for the same name which versions and what differs. Nothing is
+ * kept until the confirm button; closing the card throws the waiting skill
+ * away. With `editable` (a Bot's own draft in the chat) SKILL.md can be
+ * changed first (FR-skill-18).
  */
-export function InstallCardDialog({
+export function SkillConfirm({
   card,
   close,
   installed,
+  editable = false,
 }: {
   card: InstallCard;
   close: () => void;
-  installed: (id: number) => void;
+  installed: (done: Installed) => void;
+  editable?: boolean;
 }) {
   const tr = useT();
   const [busy, setBusy] = useState(false);
+  const [md, setMd] = useState<string | null>(null);
+  const [first, setFirst] = useState<string | null>(null);
   const update = card.update;
 
   const cancel = () => {
@@ -35,7 +78,10 @@ export function InstallCardDialog({
     if (busy) return;
     setBusy(true);
     try {
-      const done = await api.installSkill(card.id);
+      let id = card.id;
+      if (editable && md !== null && first !== null && md !== first)
+        id = (await api.editPendingSkillMd(card.id, md)).id;
+      const done = await api.installSkill(id);
       close();
       toast.undoable(
         done.updated
@@ -47,11 +93,16 @@ export function InstallCardDialog({
             .catch((e: unknown) => toast.failed(reasonOf(e)));
         },
       );
-      installed(done.id);
+      installed(done);
     } catch (e) {
       setBusy(false);
       toast.failed(reasonOf(e));
     }
+  };
+  // the text as it came, to tell whether it was changed
+  const setText = (v: string) => {
+    setMd(v);
+    setFirst((f) => f ?? v);
   };
   return (
     <Dialog
@@ -105,6 +156,11 @@ export function InstallCardDialog({
           <p className="sk-caption">
             {tr("skills.card.scripts", { n: card.scripts })}
           </p>
+        ) : null}
+        {editable ? (
+          <Disclosure title={tr("skills.card.edit")}>
+            <MdEdit id={card.id} text={md} setText={setText} />
+          </Disclosure>
         ) : null}
         {update ? (
           <Disclosure title={tr("skills.card.changes")} defaultOpen>

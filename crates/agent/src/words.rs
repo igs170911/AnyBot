@@ -60,7 +60,9 @@ pub fn hint_method(letter: char, method: &str) -> String {
     format!("用方法 {letter}：{method}")
 }
 pub fn hint_teach(text: &str) -> String {
-    format!("使用者教你怎麼做：{text}")
+    format!(
+        "使用者教你怎麼做：{text}\n（照做；解決之後，如果這是以後還會用到的做法，提議存成技能：呼叫 save_skill 把草稿交給使用者確認，不要直接當作存好。）"
+    )
 }
 pub const NUDGE_SAME_CALL: &str = "【提醒】你好像在原地打轉：同樣的呼叫、同樣的參數連續做了好幾次。先想想為什麼沒有進展，換個做法。";
 pub const NUDGE_SAME_ERROR: &str =

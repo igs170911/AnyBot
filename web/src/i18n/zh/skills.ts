@@ -140,6 +140,12 @@ export const skills = {
     installed: "已加入 {name}",
     updated: "已更新 {name}（第 {n} 版）",
     cancelFailed: "沒取消成",
-    size: "{n} KB",
+    mdLabel: "SKILL.md 內容",
+    edit: "先改 SKILL.md 再存",
+  },
+  save: {
+    line: "想把「{name}」存成技能",
+    review: "確認",
+    gone: "已處理",
   },
 };

@@ -1,47 +1,10 @@
 /* layout of the skills pages; the look comes from ui/ */
-.sk-files {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sk-file {
-  margin: 0;
-  padding: var(--s2);
-  border-radius: var(--r1);
-  background: var(--raise);
-  font-family: var(--mono);
-  font-size: var(--fs-caption);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 240px;
-  overflow-y: auto;
-}
-
-.sk-md {
-  min-height: 280px;
-  font-family: var(--mono);
-}
-
-.sk-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-}
 
 .sk-plain {
   flex: 1;
   min-width: 0;
   text-align: right;
   overflow-wrap: anywhere;
-}
-
-.sk-caption {
-  color: var(--sub);
-  font-size: var(--fs-caption);
 }
 
 .sk-add {
@@ -53,12 +16,6 @@
 .sk-add .ui-field {
   flex: 1;
   min-width: 0;
-}
-
-.sk-change {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
 }
 
 @media (max-width: 640px) {

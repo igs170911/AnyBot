@@ -141,6 +141,12 @@ export const skills = {
     installed: "Added {name}",
     updated: "Updated {name} (version {n})",
     cancelFailed: "Could not cancel",
-    size: "{n} KB",
+    mdLabel: "SKILL.md text",
+    edit: "Change SKILL.md first",
+  },
+  save: {
+    line: 'Wants to save "{name}" as a skill',
+    review: "Review",
+    gone: "Handled",
   },
 };

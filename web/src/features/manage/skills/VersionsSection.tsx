@@ -6,9 +6,9 @@ import { Dialog } from "../../../ui/Dialog";
 import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { Section } from "../../../ui/Section";
+import { ChangeList } from "../../../ui/SkillFiles";
 import { Tag } from "../../../ui/Tag";
 import { saving } from "../../../ui/toastStore";
-import { ChangeList } from "./ChangeList";
 import { noteOf, when } from "./when";
 
 function noteText(note: string): string | undefined {

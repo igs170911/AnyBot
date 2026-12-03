@@ -65,6 +65,12 @@ export const skillInstallApi = {
       "GET",
       `/skills/pending/${id}/file?path=${encodeURIComponent(path)}`,
     ),
+  /** The card of a waiting skill. */
+  pendingSkill: (id: number) =>
+    request<InstallCard>("GET", `/skills/pending/${id}`),
+  /** Change SKILL.md on the card: the card is made again, with a new id. */
+  editPendingSkillMd: (id: number, text: string) =>
+    request<InstallCard>("PUT", `/skills/pending/${id}/md`, { text }),
   installSkill: (id: number) =>
     request<{ id: number; name: string; version: number; updated: boolean }>(
       "POST",

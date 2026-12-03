@@ -26,6 +26,7 @@ pub mod market;
 pub mod pack;
 pub mod pending;
 pub mod remote;
+mod save;
 mod tool;
 pub mod trust;
 pub mod upload;
@@ -38,4 +39,5 @@ pub use index::{
     MAX_INDEX_TOKENS, SkillsContext, SlashEntry, index_of, offered, slash_entries, tokens_of,
 };
 pub use remote::Remote;
+pub use save::{SaveSkill, skill_md};
 pub use tool::{MAX_FILE_BYTES, UseSkill};
