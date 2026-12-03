@@ -10,6 +10,7 @@ import {
   queuedStatus,
   speakerTags,
 } from "./chatState";
+import { MarginNotes } from "./MarginNotes";
 import { Files } from "./MessageParts";
 import type { MessageOps } from "./messageOps";
 import { BubbleText } from "./ReplyQuote";
@@ -19,7 +20,7 @@ import { UserRow } from "./UserRow";
 
 /** A line of the chat itself rather than a message or answer. */
 const aside = (i: ChatItem | undefined) =>
-  i?.kind === "notice" || i?.kind === "summary";
+  i?.kind === "notice" || i?.kind === "summary" || i?.kind === "margin";
 
 /** Time of the message or answer before `at` (lines of the chat itself do not count). */
 function stampBefore(items: ChatItem[], at: number): number | null {
@@ -75,6 +76,8 @@ export function Messages(props: {
               <p className="notice" data-seq={i.seq}>
                 {codedText(i.text)}
               </p>
+            ) : i.kind === "margin" ? (
+              <MarginNotes items={i.items} />
             ) : i.kind === "summary" ? (
               <SummaryBox text={i.text} seq={i.seq} />
             ) : i.kind === "user" ? (

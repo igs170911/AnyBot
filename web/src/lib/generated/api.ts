@@ -1,5 +1,5 @@
 // Generated from the Rust types in crates/agent by `make gen-types`. Do not edit.
-import type { AttachmentInfo, MemoryUse, StepDetail, ToolState } from "../chatTypes";
+import type { AttachmentInfo, MarginNote, MemoryUse, StepDetail, ToolState } from "../chatTypes";
 import type { GateAskedBody } from "./events";
 
 export type TurnStatus = "running" | "done" | "stopped" | "failed" | "interrupted";
@@ -256,7 +256,19 @@ at_ms: number,
 /**
  * The summary.
  */
-text: string, } | { "kind": "notice", 
+text: string, } | { "kind": "margin", 
+/**
+ * Seq of the event.
+ */
+seq: number, 
+/**
+ * Time, milliseconds since the Unix epoch.
+ */
+at_ms: number, 
+/**
+ * Each note written, with what it was before (FR-mem-27).
+ */
+items: MarginNote[], } | { "kind": "notice", 
 /**
  * Seq of the event.
  */

@@ -46,6 +46,18 @@ export type MemoryUse = {
   recent: boolean;
   stale: boolean;
 };
+/** One note the background tidying wrote after a conversation (FR-mem-27). */
+export type MarginNote = {
+  note_id: number;
+  title: string;
+  action: "add" | "append" | "update" | "stale";
+  /** The version it made; null when none. */
+  version: number | null;
+  /** The version before (what 「撤銷」 goes back to); null for a new note. */
+  before: number | null;
+  /** What was written. */
+  text: string;
+};
 /** How one tool call of a turn stands. */
 export type ToolState =
   | "waiting"

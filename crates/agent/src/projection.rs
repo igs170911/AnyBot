@@ -122,6 +122,16 @@ pub enum Item {
         /// The summary.
         text: String,
     },
+    /// What the background tidying wrote into memory after a conversation (a margin note).
+    Margin {
+        /// Seq of the event.
+        seq: u64,
+        /// Time, milliseconds since the Unix epoch.
+        at_ms: i64,
+        /// Each note written, with what it was before (FR-mem-27).
+        #[ts(type = "MarginNote[]")]
+        items: Vec<Value>,
+    },
     /// A line of the chat itself, such as the hand-off limit being reached.
     Notice {
         /// Seq of the event.
@@ -140,6 +150,7 @@ impl Item {
             Self::User { seq, .. }
             | Self::Bot { seq, .. }
             | Self::Notice { seq, .. }
+            | Self::Margin { seq, .. }
             | Self::Summary { seq, .. } => *seq,
         }
     }
@@ -214,6 +225,10 @@ pub fn project(events: &[Event]) -> Vec<Item> {
             carried.extend(carried_of(e));
             continue;
         }
+        if e.data.kind == "memory.noted" {
+            items.extend(margin_of(e));
+            continue;
+        }
         if e.data.kind == "context.summary" {
             items.push(Item::Summary {
                 seq: e.seq,
@@ -254,6 +269,16 @@ pub fn project(events: &[Event]) -> Vec<Item> {
     }
     show_memory(&mut items, carried);
     items
+}
+
+/// The margin note a `memory.noted` event makes, when it wrote something.
+fn margin_of(e: &Event) -> Option<Item> {
+    let items = body(e).get("items")?.as_array()?.clone();
+    (!items.is_empty()).then_some(Item::Margin {
+        seq: e.seq,
+        at_ms: e.at_ms,
+        items,
+    })
 }
 
 /// The message a `memory.carried` event is about and the chunks it kept.

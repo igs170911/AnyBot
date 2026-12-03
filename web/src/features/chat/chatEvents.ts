@@ -1,4 +1,5 @@
 import type { ServerEvent } from "../../lib/api";
+import type { MarginNote } from "../../lib/chatTypes";
 import { type ChatState, dropPending } from "./chatModel";
 import { applyLoopEvent } from "./loopState";
 import { reactTo } from "./reactions";
@@ -53,6 +54,21 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
             : i,
         ),
       };
+    case "memory.noted":
+      return Array.isArray(b.items) && b.items.length > 0
+        ? {
+            ...next,
+            items: [
+              ...state.items,
+              {
+                kind: "margin",
+                seq: ev.seq,
+                at_ms: ev.at_ms,
+                items: b.items as MarginNote[],
+              },
+            ],
+          }
+        : next;
     case "interject.queued":
       return {
         ...next,

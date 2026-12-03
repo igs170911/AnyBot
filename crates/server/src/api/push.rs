@@ -171,6 +171,14 @@ async fn presence(
     Extension(device): Extension<Device>,
     Json(body): Json<PresenceBody>,
 ) -> Json<Value> {
-    state.presence().report(&device.id, body.thread_id);
+    // moving to another conversation lets the memory take in the one left (FR-mem-26)
+    if let Some(left) = state.presence().report(&device.id, body.thread_id) {
+        let curation = state.curation().clone();
+        tokio::spawn(async move {
+            if let Err(e) = curation.curate_thread(left).await {
+                eprintln!("tidying the memory of thread {left} failed: {e}");
+            }
+        });
+    }
     Json(json!({}))
 }

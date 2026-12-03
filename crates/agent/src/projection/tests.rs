@@ -279,3 +279,22 @@ fn the_memory_found_for_a_message_is_shown_on_it() {
     );
     assert!(matches!(&items[1], Item::User { memory, .. } if memory.is_empty()));
 }
+
+// FR-mem-27
+#[test]
+fn what_the_tidying_wrote_is_a_margin_note_and_an_empty_one_is_not() {
+    let events = vec![
+        stored(1, None, "chat.user", &json!({ "text": "我換電話了" })),
+        stored(
+            2,
+            None,
+            "memory.noted",
+            &json!({ "items": [{ "note_id": 3, "title": "王小明", "action": "update",
+                "version": 5, "before": 4, "text": "電話 0912" }] }),
+        ),
+        stored(3, None, "memory.noted", &json!({ "items": [] })),
+    ];
+    let items = project(&events);
+    assert_eq!(items.len(), 2);
+    assert!(matches!(&items[1], Item::Margin { items, .. } if items[0]["title"] == "王小明"));
+}

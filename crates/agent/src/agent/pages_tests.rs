@@ -36,6 +36,7 @@ fn texts(items: &[Item]) -> Vec<String> {
             | Item::Bot { text, .. }
             | Item::Notice { text, .. }
             | Item::Summary { text, .. } => text.clone(),
+            Item::Margin { .. } => String::new(),
         })
         .collect()
 }
