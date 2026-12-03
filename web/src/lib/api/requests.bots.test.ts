@@ -248,6 +248,11 @@ runCases("bots_settings_providers_system_requests", [
     route: "DELETE /providers/:id",
   },
   {
+    name: "restoreProvider",
+    call: () => api.restoreProvider(2),
+    route: "POST /providers/:id/restore",
+  },
+  {
     name: "testProvider",
     call: () => api.testProvider(2),
     route: "POST /providers/:id/test",

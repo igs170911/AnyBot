@@ -1,6 +1,6 @@
 .md {
   font-family: var(--font-answer);
-  font-size: 15.5px;
+  font-size: var(--fs-answer);
   line-height: 1.85;
   overflow-wrap: anywhere;
 }
@@ -30,7 +30,7 @@
 .md h5,
 .md h6 {
   font-family: var(--font-ui);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.4;
   margin: 1.2em 0 0.5em;
 }
@@ -92,14 +92,14 @@
 }
 
 .md .md-host {
-  margin-left: 4px;
+  margin-left: calc(var(--s1) / 2);
   color: var(--sub);
   font-size: 0.78em;
 }
 
 .md :not(pre) > code {
-  padding: 1px 5px;
-  border-radius: 6px;
+  padding: 1px calc(var(--s1) / 2);
+  border-radius: var(--r1);
   background: var(--raise);
   font-family: var(--mono);
   font-size: 0.88em;
@@ -113,7 +113,7 @@
 .md .md-code {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r2);
   background: var(--raise);
   overflow: hidden;
   font-family: var(--mono);
@@ -123,20 +123,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 8px 2px 12px;
+  padding: 2px var(--s1) 2px var(--s2);
   border-bottom: 1px solid var(--line);
   color: var(--sub);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   line-height: 1.6;
 }
 
 .md-code pre {
   margin: 0;
-  padding: 10px 14px;
+  padding: var(--s2) var(--s2);
   overflow-x: auto;
   font-family: var(--mono);
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.6;
   tab-size: 4;
 }
@@ -167,26 +167,26 @@
   bottom: 8px;
   z-index: 1;
   transform: translateX(-50%);
-  padding: 2px 12px;
-  border-radius: 999px;
+  padding: 2px var(--s2);
+  border-radius: var(--rpill);
   background: var(--card);
   border: 1px solid var(--line);
   color: var(--ink);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   cursor: pointer;
 }
 
 .md-copy {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 1px 6px;
-  border-radius: 6px;
+  gap: calc(var(--s1) / 2);
+  padding: 1px var(--s1);
+  border-radius: var(--r1);
   background: none;
   border: 0;
   color: var(--sub);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   cursor: pointer;
 }
 
@@ -199,7 +199,7 @@
 .md .md-table {
   position: relative;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r3);
   background: var(--card);
   overflow: hidden;
 }
@@ -212,13 +212,13 @@
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: var(--fs-body);
   line-height: 1.6;
 }
 
 .md th,
 .md td {
-  padding: 6px 12px;
+  padding: var(--s1) var(--s2);
   border-bottom: 1px solid var(--line);
   text-align: left;
   white-space: nowrap;
@@ -238,7 +238,7 @@
 
 .md th {
   background: var(--raise);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .md [data-num="1"] {
@@ -301,7 +301,7 @@
 }
 
 .hljs-strong {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* images */
@@ -310,22 +310,22 @@
   max-width: 100%;
   height: auto;
   margin: 0.7em 0;
-  border-radius: 10px;
+  border-radius: var(--r2);
   cursor: zoom-in;
 }
 
 .md .md-img-card {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
   margin: 0.4em 0;
-  padding: 6px 12px;
+  padding: var(--s1) var(--s2);
   border: 1px dashed var(--line);
-  border-radius: 10px;
+  border-radius: var(--r2);
   background: var(--raise);
   color: var(--sub);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 
@@ -342,7 +342,7 @@
 .md-lightbox img {
   max-width: 92vw;
   max-height: 90vh;
-  border-radius: 8px;
+  border-radius: var(--r1);
 }
 
 .md-lb-btn {
@@ -353,7 +353,7 @@
   width: 40px;
   height: 40px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--rpill);
   background: var(--card);
   color: var(--ink);
   cursor: pointer;
@@ -378,7 +378,7 @@
 .md .md-note {
   margin: 0.3em 0;
   color: var(--sub);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 
 .md-img-btn {

@@ -1,29 +1,4 @@
 {
-  "features/manage/bots/face/ColorCard.tsx": {
-    "native": 7
-  },
-  "features/manage/bots/face/FaceEditor.tsx": {
-    "native": 6
-  },
-  "features/manage/bots/face/FaceStage.tsx": {
-    "native": 1
-  },
-  "features/manage/bots/face/Panels.tsx": {
-    "native": 1
-  },
-  "features/manage/bots/face/SharePopover.tsx": {
-    "native": 4
-  },
-  "features/manage/bots/face/Tile.tsx": {
-    "native": 2
-  },
-  "features/manage/bots/face/Wardrobe.tsx": {
-    "native": 2
-  },
-  "features/manage/bots/face/face-editor.css": {
-    "fontWeight": 3,
-    "spacing": 16
-  },
   "ui/AbilityCards.tsx": {
     "design": 2
   },
@@ -35,8 +10,7 @@
   },
   "ui/BrandLogo.tsx": {
     "color": 4,
-    "fontSize": 1,
-    "design": 1
+    "fontSize": 1
   },
   "ui/ChangeHistory.tsx": {
     "design": 1
@@ -56,21 +30,11 @@
   "ui/Page.tsx": {
     "design": 1
   },
-  "ui/Segmented.tsx": {
-    "design": 1
-  },
   "ui/Toast.tsx": {
-    "design": 1
-  },
-  "ui/Toggle.tsx": {
     "design": 1
   },
   "ui/botSettings.ts": {
     "design": 1
-  },
-  "ui/design.css": {
-    "fontWeight": 2,
-    "spacing": 2
   },
   "ui/files/FileLinkCard.tsx": {
     "design": 1
@@ -90,13 +54,7 @@
   "ui/files/fileBits.tsx": {
     "design": 2
   },
-  "ui/files/files.css": {
-    "color": 1
-  },
   "ui/markdown/CodeBlock.tsx": {
-    "design": 1
-  },
-  "ui/markdown/CopyButton.tsx": {
     "design": 1
   },
   "ui/markdown/Image.tsx": {
@@ -129,9 +87,6 @@
   "ui/markdown/diagram/chartOption.ts": {
     "design": 1
   },
-  "ui/markdown/diagram/diagram.css": {
-    "spacing": 1
-  },
   "ui/markdown/diagram/flowLayout.ts": {
     "spacing": 2
   },
@@ -140,29 +95,13 @@
     "fontSize": 1
   },
   "ui/markdown/markdown.css": {
-    "radius": 9,
-    "fontSize": 13,
-    "fontWeight": 3,
-    "spacing": 10
+    "fontSize": 5
   },
   "ui/markdown/rich.css": {
-    "radius": 1,
-    "fontSize": 7,
-    "spacing": 10
-  },
-  "ui/picker.css": {
-    "color": 1,
-    "fontSize": 9,
-    "spacing": 22
+    "fontSize": 1
   },
   "ui/placement.ts": {
     "design": 2
-  },
-  "ui/ui.css": {
-    "color": 2,
-    "fontSize": 4,
-    "fontWeight": 1,
-    "spacing": 22
   },
   "ui/useMedia.ts": {
     "design": 1

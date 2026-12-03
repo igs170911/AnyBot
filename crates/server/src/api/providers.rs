@@ -28,6 +28,7 @@ pub fn routes() -> Router<AppState> {
         .route("/providers/templates", get(templates::templates))
         .route("/providers/test", post(testing::test_address))
         .route("/providers/{id}", put(update).delete(remove))
+        .route("/providers/{id}/restore", post(restore))
         .route("/providers/{id}/test", post(testing::test_saved))
         .route("/providers/{id}/usage", get(usage::get))
         .route("/providers/{id}/usage/refresh", post(usage::refresh))
@@ -219,10 +220,21 @@ async fn remove(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
-    if !state.db().delete_provider(id).await? {
+    if !state.db().archive_provider(id).await? {
         return Err(not_found());
     }
     Ok(Json(json!({ "ok": true })))
+}
+
+async fn restore(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    if !state.db().restore_provider(id).await? {
+        return Err(not_found());
+    }
+    let p = state.db().get_provider(id).await?.ok_or_else(not_found)?;
+    Ok(Json(view(&p)))
 }
 
 pub fn not_found() -> ApiError {

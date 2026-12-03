@@ -9,14 +9,17 @@ import "./parts.css";
 export function FieldRow({
   label,
   mode = "plain",
+  stacked,
   children,
 }: {
   label: string;
   mode?: "plain" | "inherit" | "own";
+  /** Label above, control full width: for forms inside a dialog. */
+  stacked?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className={`ui-field-row ${mode}`}>
+    <div className={`ui-field-row ${mode}${stacked ? " stacked" : ""}`}>
       <span className="ui-field-label">
         {mode === "own" ? <i aria-hidden="true" /> : null}
         {label}

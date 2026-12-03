@@ -25,6 +25,8 @@ import { itemLabel, patternLabel } from "../../../../avatar/names";
 import { PATTERN_COLOR } from "../../../../avatar/patterns";
 import { t, useT } from "../../../../i18n";
 import { Button } from "../../../../ui/Button";
+import { IconButton } from "../../../../ui/IconButton";
+import { RowButton } from "../../../../ui/RowButton";
 import { saving } from "../../../../ui/toastStore";
 import { ColorCard } from "./ColorCard";
 import { FaceStage } from "./FaceStage";
@@ -123,16 +125,15 @@ function Card({
             aria-label={t("face.whichColor")}
           >
             {[false, true].map((s) => (
-              <button
+              <RowButton
                 key={String(s)}
-                type="button"
                 role="tab"
                 aria-selected={s === useSecond}
                 className={s === useSecond ? "on" : ""}
                 onClick={() => setSecond(s)}
               >
                 {s ? t("face.second") : t("face.main")}
-              </button>
+              </RowButton>
             ))}
           </div>
         )
@@ -187,44 +188,35 @@ export function FaceEditor({
     >
       <aside className="fe-left">
         <div className="fe-top">
-          <button
-            type="button"
+          <IconButton
+            icon={X}
             className="fe-icon plain"
-            aria-label={t("face.close")}
+            label={t("face.close")}
             onClick={close}
-          >
-            <X size={18} />
-          </button>
+          />
           <b>{t("face.title")}</b>
           <span className="grow" />
-          <button
-            type="button"
+          <IconButton
+            icon={Undo2}
             className="fe-icon"
-            aria-label={t("face.undo")}
+            label={t("face.undo")}
             disabled={hist.length < 2}
             onClick={() => setHist((h) => h.slice(0, -1))}
-          >
-            <Undo2 size={16} />
-          </button>
-          <button
-            type="button"
+          />
+          <IconButton
+            icon={Dices}
             className="fe-icon"
-            aria-label={t("face.reroll")}
-            title={t("face.rerollTip")}
+            label={t("face.reroll")}
             onClick={() => commit(randomFace(face, Math.random, locked))}
-          >
-            <Dices size={16} />
-          </button>
-          <button
+          />
+          <IconButton
             ref={shareBtn}
-            type="button"
+            icon={Share2}
             className="fe-icon"
-            aria-label={t("face.share")}
+            label={t("face.share")}
             aria-expanded={sharing}
             onClick={() => setSharing((v) => !v)}
-          >
-            <Share2 size={16} />
-          </button>
+          />
           {sharing && (
             <SharePopover
               anchor={shareBtn}
@@ -243,9 +235,8 @@ export function FaceEditor({
           aria-label={t("face.categories")}
         >
           {TABS.map((tb) => (
-            <button
+            <RowButton
               key={tb.id}
-              type="button"
               role="tab"
               aria-selected={tab === tb.id}
               className={tab === tb.id ? "on" : ""}
@@ -253,7 +244,7 @@ export function FaceEditor({
             >
               {tb.icon}
               {t(`face.tabs.${tb.id}`)}
-            </button>
+            </RowButton>
           ))}
         </div>
         {tab === "wear" && (

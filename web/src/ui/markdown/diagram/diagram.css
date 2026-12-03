@@ -39,7 +39,7 @@
 }
 
 .md .md-diagram-tool {
-  padding: 4px;
+  padding: calc(var(--s1) / 2);
 }
 
 .md .md-diagram-bar .md-copy:hover {

@@ -10,6 +10,9 @@ import {
 } from "../../../../avatar/colors";
 import { paletteLabel } from "../../../../avatar/names";
 import { t, useT } from "../../../../i18n";
+import { RowButton } from "../../../../ui/RowButton";
+import { Slider } from "../../../../ui/Slider";
+import { TextField } from "../../../../ui/TextField";
 
 type EyeDropperCtor = new () => { open: () => Promise<{ sRGBHex: string }> };
 
@@ -70,24 +73,22 @@ export function ColorCard({
           aria-label={t("face.color.palette")}
         >
           {PALETTES.map((p) => (
-            <button
+            <RowButton
               key={p.id}
-              type="button"
               role="tab"
               aria-selected={p.id === palette}
               className={p.id === palette ? "on" : ""}
               onClick={() => setPalette(p.id)}
             >
               {paletteLabel(p.id)}
-            </button>
+            </RowButton>
           ))}
         </div>
       </div>
       <div className="fe-swatches">
         {colors.map((c) => (
-          <button
+          <RowButton
             key={c}
-            type="button"
             className={`fe-sw${c === color ? " on" : ""}`}
             style={{ background: c }}
             aria-label={t("face.color.pick", { c })}
@@ -95,8 +96,7 @@ export function ColorCard({
           />
         ))}
         {Dropper && (
-          <button
-            type="button"
+          <RowButton
             className="fe-sw tool"
             aria-label={t("face.color.dropper")}
             onClick={() =>
@@ -107,9 +107,9 @@ export function ColorCard({
             }
           >
             <Pipette size={14} />
-          </button>
+          </RowButton>
         )}
-        <input
+        <TextField
           className="mono fe-hex"
           aria-label={t("face.color.custom")}
           value={text}
@@ -125,9 +125,8 @@ export function ColorCard({
           <span className="fe-recent">
             <small>{t("face.color.recent")}</small>
             {recent.slice(0, 6).map((c) => (
-              <button
+              <RowButton
                 key={c}
-                type="button"
                 className="fe-sw sm"
                 style={{ background: c }}
                 aria-label={t("face.color.recentC", { c })}
@@ -137,10 +136,9 @@ export function ColorCard({
           </span>
         )}
       </div>
-      <label className="fe-slider">
+      <div className="fe-slider">
         <span>{t("face.color.hue")}</span>
-        <input
-          type="range"
+        <Slider
           min={0}
           max={359}
           value={hue}
@@ -150,12 +148,11 @@ export function ColorCard({
           onPointerUp={() => setRecent(rememberColor(color))}
         />
         <em>{hue}°</em>
-      </label>
+      </div>
       {setAlpha && (
-        <label className="fe-slider">
+        <div className="fe-slider">
           <span>{t("face.color.alpha")}</span>
-          <input
-            type="range"
+          <Slider
             className="alpha"
             min={5}
             max={100}
@@ -169,7 +166,7 @@ export function ColorCard({
             onChange={(e) => setAlpha(Number(e.target.value))}
           />
           <em>{a}%</em>
-        </label>
+        </div>
       )}
     </section>
   );

@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../i18n";
@@ -72,8 +73,8 @@ describe("ModelsPage list", () => {
     ).toBeTruthy();
   });
 
-  it("add_service_button_opens_the_dialog_and_closing_reloads", async () => {
-    const api = fakeApi({
+  it("add_service_button_opens_the_dialog_and_cancel_closes_it", async () => {
+    fakeApi({
       "GET /providers": list(),
       "GET /providers/templates": { templates: [], agents: [] },
     });
@@ -82,12 +83,8 @@ describe("ModelsPage list", () => {
       await screen.findByRole("button", { name: t("models.addService") }),
     );
     expect(await screen.findByRole("dialog")).toBeTruthy();
-    const before = api.called("GET /providers").length;
-    fireEvent.click(screen.getByLabelText(t("common.close")));
+    fireEvent.click(screen.getByText(t("common.cancel")));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() =>
-      expect(api.called("GET /providers").length).toBe(before + 1),
-    );
   });
 });
 
@@ -98,23 +95,24 @@ describe("ServiceRow actions", () => {
       "DELETE /providers/:id": { ok: true },
       ...PANEL_ROUTES,
     });
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal("confirm", confirm);
     render(<ModelsPage sub="1" />);
     fireEvent.click(await screen.findByLabelText(t("models.row.more")));
     fireEvent.click(screen.getByRole("menuitem"));
+    expect(api.called("DELETE /providers/:id")).toHaveLength(0);
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByText(t("models.row.delete")),
+    );
     await waitFor(() =>
       expect(api.called("DELETE /providers/:id")[0]?.path).toBe("/providers/1"),
     );
-    expect(confirm).toHaveBeenCalledOnce();
   });
 
   it("declining_the_confirmation_deletes_nothing", async () => {
     const api = fakeApi({ "GET /providers": list(API_SVC), ...PANEL_ROUTES });
-    vi.stubGlobal("confirm", () => false);
     render(<ModelsPage sub="1" />);
     fireEvent.click(await screen.findByLabelText(t("models.row.more")));
     fireEvent.click(screen.getByRole("menuitem"));
+    fireEvent.click(screen.getByText(t("common.cancel")));
     expect(api.called("DELETE /providers/:id")).toHaveLength(0);
   });
 
@@ -128,10 +126,12 @@ describe("ServiceRow actions", () => {
       "DELETE /providers/:id": () => reply(409, { error: "in use" }),
       ...PANEL_ROUTES,
     });
-    vi.stubGlobal("confirm", () => true);
     render(<ModelsPage sub="1" />);
     fireEvent.click(await screen.findByLabelText(t("models.row.more")));
     fireEvent.click(screen.getByRole("menuitem"));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByText(t("models.row.delete")),
+    );
     await waitFor(() =>
       expect(document.querySelector(".test-why")?.textContent).toBeTruthy(),
     );

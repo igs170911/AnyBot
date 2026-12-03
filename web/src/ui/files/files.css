@@ -128,7 +128,7 @@
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: var(--card);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  box-shadow: var(--shadow-pop);
 }
 
 .views-pop ul {

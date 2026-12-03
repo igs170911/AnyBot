@@ -117,7 +117,7 @@ export function SecretDialog({
           onChange={(kind) => set({ kind })}
         />
       )}
-      <FieldRow label={t("security.dialog.name")}>
+      <FieldRow label={t("security.dialog.name")} stacked>
         <TextField
           aria-label={t("security.dialog.name")}
           value={d.name}
@@ -126,7 +126,7 @@ export function SecretDialog({
         />
       </FieldRow>
       {forCommand && (
-        <FieldRow label={t("security.dialog.variable")}>
+        <FieldRow label={t("security.dialog.variable")} stacked>
           <TextField
             aria-label={t("security.dialog.variable")}
             className="mono"
@@ -159,7 +159,7 @@ export function SecretDialog({
         />
       )}
       {fieldKind === null && (
-        <FieldRow label={t("security.dialog.value")}>
+        <FieldRow label={t("security.dialog.value")} stacked>
           <TextField
             aria-label={t("security.dialog.value")}
             className="mono"
@@ -174,7 +174,7 @@ export function SecretDialog({
           </Button>
         </FieldRow>
       )}
-      <FieldRow label={t("security.dialog.hint")}>
+      <FieldRow label={t("security.dialog.hint")} stacked>
         <TextField
           aria-label={t("security.dialog.hint")}
           value={d.hint}

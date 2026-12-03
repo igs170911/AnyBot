@@ -16,10 +16,12 @@ import { RowActions } from "./RowActions";
 import { RowButton } from "./RowButton";
 import { SearchField } from "./SearchField";
 import { Section } from "./Section";
+import { Segmented } from "./Segmented";
 import { Select } from "./Select";
 import { Skeleton } from "./Skeleton";
 import { SkillConfirm } from "./SkillConfirm";
 import { ChangeList, FileText } from "./SkillFiles";
+import { Slider } from "./Slider";
 import { StatusPill } from "./StatusPill";
 import { Tag } from "./Tag";
 import { TextArea } from "./TextArea";
@@ -34,6 +36,8 @@ export function DesignParts() {
   const [drawer, setDrawer] = useState(false);
   const [pick, setPick] = useState("a");
   const [q, setQ] = useState("");
+  const [seg, setSeg] = useState("all");
+  const [level, setLevel] = useState(60);
   const options = [
     { value: "a", label: t("ui.design.optionA") },
     { value: "b", label: t("ui.design.optionB") },
@@ -110,6 +114,25 @@ export function DesignParts() {
             onClick={() => undefined}
           />
         }
+      />
+      <div className="ds-narrow">
+        <Segmented
+          label={t("ui.design.segLabel")}
+          value={seg}
+          options={[
+            { value: "all", label: t("ui.design.segAll") },
+            { value: "some", label: t("ui.design.segSome") },
+            { value: "none", label: t("ui.design.segNone") },
+          ]}
+          onChange={setSeg}
+        />
+      </div>
+      <Slider
+        aria-label={t("ui.design.sliderLabel")}
+        min={0}
+        max={100}
+        value={level}
+        onChange={(e) => setLevel(Number(e.target.value))}
       />
       <TextField
         aria-label={t("ui.design.textLabel")}

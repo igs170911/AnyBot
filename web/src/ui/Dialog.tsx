@@ -5,7 +5,9 @@ import { useFocusTrap } from "./useFocusTrap";
 
 /**
  * The one dialog: title, body, then 「取消」 (secondary) and the confirm button
- * (primary, or danger for deleting) at the bottom right. Esc and 「取消」 call
+ * (primary, or danger for deleting) at the bottom right; `footer` replaces
+ * that button row when the buttons depend on the body (it then brings its own
+ * 「取消」). `wide` is for a body with a grid of cards. Esc and 「取消」 call
  * `onClose`; focus stays inside while it is open. Render it where it should be
  * (or in a portal): it covers the window.
  */
@@ -14,18 +16,22 @@ export function Dialog({
   label,
   onClose,
   confirm,
+  footer,
+  wide,
   children,
 }: {
   title: string;
   /** The accessible name, when it should not be the visible title. */
   label?: string;
   onClose: () => void;
-  confirm: {
+  confirm?: {
     label: string;
     onClick: () => void;
     variant?: "primary" | "danger";
     disabled?: boolean;
   };
+  footer?: ReactNode;
+  wide?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -40,7 +46,7 @@ export function Dialog({
   return (
     <div className="overlay">
       <div
-        className="dialog"
+        className={wide ? "dialog wide" : "dialog"}
         role="dialog"
         aria-modal="true"
         aria-label={label}
@@ -50,14 +56,20 @@ export function Dialog({
         <h2 id={id}>{title}</h2>
         {children}
         <div className="actions">
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button
-            variant={confirm.variant ?? "primary"}
-            disabled={confirm.disabled}
-            onClick={confirm.onClick}
-          >
-            {confirm.label}
-          </Button>
+          {footer ?? (
+            <>
+              <Button onClick={onClose}>{t("common.cancel")}</Button>
+              {confirm && (
+                <Button
+                  variant={confirm.variant ?? "primary"}
+                  disabled={confirm.disabled}
+                  onClick={confirm.onClick}
+                >
+                  {confirm.label}
+                </Button>
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

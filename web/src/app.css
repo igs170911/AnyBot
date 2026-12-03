@@ -239,12 +239,18 @@ button {
 .seg {
   border: 0;
   display: inline-flex;
+  flex: none;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
   padding: calc(var(--s1) / 2);
   border-radius: var(--r2);
   background: var(--raise);
 }
 
 .seg label {
+  flex: none;
+  white-space: nowrap;
   cursor: pointer;
   position: relative;
   padding: calc(var(--s1) / 2) var(--s2);
