@@ -1,0 +1,117 @@
+/* TextField, TextArea, SearchField, Select, RowActions, FilterBar (docs/UI.md 第四、五節) */
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.ui-input,
+.ui-search,
+.ui-select-btn {
+  min-height: var(--field-h);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+
+.ui-input {
+  width: 100%;
+  padding: 0 var(--s2);
+}
+
+.ui-area {
+  padding: var(--s1) var(--s2);
+  resize: vertical;
+}
+
+.ui-field-error {
+  color: var(--st-error);
+  font-size: var(--fs-caption);
+}
+
+.ui-search {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  padding: 0 var(--s2);
+  color: var(--sub);
+}
+
+.ui-search:focus-within {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+.ui-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+
+.ui-search-clear {
+  display: inline-flex;
+  color: var(--sub);
+}
+
+.ui-select {
+  display: inline-block;
+  min-width: 0;
+}
+
+.ui-select-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s1);
+  width: 100%;
+  padding: 0 var(--s2);
+  text-align: left;
+}
+
+.ui-select-btn svg {
+  flex: none;
+  color: var(--sub);
+}
+
+.ui-select-list {
+  min-width: 160px;
+}
+
+.ui-select-list .ui-menu-item.active {
+  background: var(--pop-hover);
+}
+
+.ui-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.ui-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.ui-filter-main {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.ui-filter-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-filter-fold {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}

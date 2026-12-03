@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build && node scripts/compress.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "biome check --error-on-warnings .",
-    "tokens": "node scripts/check-ui-tokens.mjs",
+    "check-ui": "node scripts/check-ui.mjs",
     "test": "vitest run"
   },
   "dependencies": {

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dismiss, expand, filesDrawerCases, menu } from "./expandHelpers";
 import { securityCases } from "./expandSecurity";
+import { designPopoverCases } from "./expandUi";
 import { fakeService, login, makeBot, SCREENS } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
 
@@ -459,5 +460,16 @@ for (const [tag, size] of [
     } finally {
       await svc.stop();
     }
+  });
+}
+
+for (const [tag, size] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`expand_shared_ui_${tag}`, async ({ page, context }) => {
+    await login(context);
+    await page.setViewportSize(size);
+    await designPopoverCases(page, tag);
   });
 }

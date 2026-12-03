@@ -19,7 +19,7 @@ export function TasksPage({
   return (
     <Page
       title={t("tasks.title")}
-      actions={
+      tabs={
         <Segmented<"tasks" | "usage">
           label={t("tasks.tabsLabel")}
           value={tab}

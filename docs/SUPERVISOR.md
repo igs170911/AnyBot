@@ -79,7 +79,7 @@
 - 12-02 規格盤點（M0～M2，393 條：✅243 🟡83 ❌39 ❓28）：報告 `target/audit/m2-spec-audit.md`，摘要在 wiki 102（附錄底下）。依它開了 #281（M2.5 安全補洞，等 #258 拆完再做）、#282～#287（M3），補進 #134、#139、#249、#264、#273。7 條規格和程式不一致已由使用者決定並改了規格頁（79、92、95、78）。
 - 合併順序教訓：#114（會真的跑指令）一定要在 #113 權限閘之後合；兩邊都改 ToolContext／StepItem，合完要補 permit 欄位。
 - 設計來源：規格頁文字存在 target/spec/（txt80 迴圈、txt81 權限閘、txt82 檔案與指令、txt86 秘密、txt87 活動紀錄、txt89 產出檔案）。
-- 合併時常見衝突：App.tsx（chatKey、Palette/Tips、ThreadSwitcher）、MessageMenu.tsx；新 CSS 要用設計變數，不然 `npm run tokens` 會擋。
+- 合併時常見衝突：App.tsx（chatKey、Palette/Tips、ThreadSwitcher）、MessageMenu.tsx；新 CSS 要用設計變數，不然 `npm run check-ui` 會擋。
 - **合併一律用 `git merge --no-ff --no-commit <分支>` 再 `git commit`**：沒有衝突的 `git merge -F` 不會跑 pre-commit，12-03 #264 就這樣把 check-tests 擋得下的檔案合進 main，害別的工作區 commit 不了。
 - 背景跑測試時不要用 `cmd &` 接在 `cd` 後面（後面的指令會在別的資料夾跑）；用 Bash 的背景執行。
 - 12-04 清晨：**M2.5 全部做完**（使用者 /goal：「明天早上起來要看到 M2.5 都做完了」）。除了 #277、#314 已是 0，其他 M2.5 票都設 2 並寫了「給你驗收」。複查結果在 wiki 104（✅257 🟡28 ❌4），wiki 102 底下有連結。等使用者決定的：wiki 103（#312 留／簡化／砍）、#290 的 A～E 清單（規格落後程式的 12 條建議直接改規格）、#294 與 #292 的項目、Mac 沙盒腳本、`acp-real-check.py --record`。

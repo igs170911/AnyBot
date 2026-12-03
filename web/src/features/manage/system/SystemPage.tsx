@@ -1,6 +1,8 @@
 import { Fragment, useState } from "react";
+import { useT } from "../../../i18n";
 import { api } from "../../../lib/api";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
+import { Page } from "../../../ui/Page";
 import { Diagnostics } from "./Diagnostics";
 import { FilesCard } from "./FilesCard";
 import { HttpsCard } from "./HttpsCard";
@@ -12,8 +14,9 @@ import { ThemeCard } from "./ThemeCard";
 export function SystemPage() {
   // putting a change back makes the cards read their values again
   const [rev, setRev] = useState(0);
+  const t = useT();
   return (
-    <>
+    <Page kind="settings" title={t("manage.system")}>
       <Fragment key={rev}>
         <ThemeCard />
         <LanguageCard />
@@ -27,6 +30,6 @@ export function SystemPage() {
         load={api.systemHistory}
         reverted={() => setRev((n) => n + 1)}
       />
-    </>
+    </Page>
   );
 }
