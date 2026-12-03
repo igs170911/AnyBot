@@ -280,9 +280,7 @@ describe("Rail", () => {
     fireEvent.keyDown(box, { key: "Escape" });
     expect(screen.getByText("Name3")).toBeTruthy();
     fireEvent.change(box, { target: { value: "n" } });
-    fireEvent.click(
-      screen.getByRole("button", { name: t("shell.filterClear") }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: t("common.clear") }));
     expect((box as HTMLInputElement).value).toBe("");
   });
 

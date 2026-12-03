@@ -3,6 +3,7 @@ import { useT } from "../../i18n";
 import { applyUpdate, updates, useUpdates } from "../../lib/pwa";
 import { bannerVisible } from "../../lib/updateStore";
 import "./pwa.css";
+import { RowButton } from "../../ui/RowButton";
 
 export function UpdateBanner() {
   const t = useT();
@@ -12,17 +13,16 @@ export function UpdateBanner() {
     <div className="update-banner" role="status">
       <RefreshCw size={15} aria-hidden="true" />
       <span>{t("pwa.update.new")}</span>
-      <button type="button" className="update-go" onClick={applyUpdate}>
+      <RowButton className="update-go" onClick={applyUpdate}>
         {t("pwa.update.go")}
-      </button>
-      <button
-        type="button"
+      </RowButton>
+      <RowButton
         className="update-x"
         aria-label={t("pwa.card.later")}
         onClick={updates.dismiss}
       >
         <X size={14} />
-      </button>
+      </RowButton>
     </div>
   );
 }

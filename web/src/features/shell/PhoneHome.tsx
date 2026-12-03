@@ -1,7 +1,6 @@
 import {
   FolderOpen,
   MessageCircle,
-  Search,
   Settings,
   SquarePen,
   Upload,
@@ -21,6 +20,8 @@ import { byActivity } from "./railState";
 import type { Answering } from "./useAnswering";
 import { YouMenu } from "./YouMenu";
 import "./phone.css";
+import { IconButton } from "../../ui/IconButton";
+import { SearchField } from "../../ui/SearchField";
 
 const WAIT_MS = 250;
 
@@ -122,33 +123,18 @@ export function PhoneHome({
       <header className="ph-head">
         <h1>AnyBot</h1>
         <YouMenu install={install} loggedOut={onLoggedOut} />
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={t("ui.pack.importPhone")}
+        <IconButton
           onClick={() => void botPack(changed).importFile()}
-        >
-          <Upload size={20} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={t("shell.add")}
-          onClick={() => setMaking(true)}
-        >
-          <SquarePen size={20} />
-        </button>
-      </header>
-      <label className="ph-search">
-        <Search size={16} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label={t("shell.phone.search")}
-          placeholder={t("shell.phone.search")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
+          icon={Upload}
+          label={t("ui.pack.importPhone")}
         />
-      </label>
+        <IconButton
+          onClick={() => setMaking(true)}
+          icon={SquarePen}
+          label={t("shell.add")}
+        />
+      </header>
+      <SearchField label={t("shell.phone.search")} value={q} onChange={setQ} />
       <div className="ph-list">
         {bots.length === 0 ? (
           <p className="empty">{t("shell.phone.noBots")}</p>

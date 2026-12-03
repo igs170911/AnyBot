@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, useId } from "react";
+import { type ComponentProps, useId } from "react";
 import "./form.css";
 
 /** One line of text: 36px high, `--r1` corners, and the error (if any) on the line below. */
@@ -6,7 +6,7 @@ export function TextField({
   error,
   className,
   ...rest
-}: InputHTMLAttributes<HTMLInputElement> & { error?: string }) {
+}: ComponentProps<"input"> & { error?: string }) {
   const id = useId();
   return (
     <span className="ui-field">

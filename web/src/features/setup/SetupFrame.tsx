@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
+import { BRAND_BOT_COLOR } from "../../avatar/brand";
 import { PixelBot } from "../../avatar/PixelBot";
 import type { State } from "../../avatar/pix";
 import { useT } from "../../i18n";
 import "./setup.css";
+import { Button } from "../../ui/Button";
 
 const MOOD: Record<1 | 2 | 3, State> = { 1: "idle", 2: "wait", 3: "done" };
 
@@ -18,7 +20,12 @@ export function SetupFrame({
   return (
     <main className="setup">
       <div className="setup-col">
-        <PixelBot shape="blob" color="#c06244" state={MOOD[step]} scale={6} />
+        <PixelBot
+          shape="blob"
+          color={BRAND_BOT_COLOR}
+          state={MOOD[step]}
+          scale={6}
+        />
         <div
           className="setup-bars"
           role="img"
@@ -51,22 +58,12 @@ export function SetupNav({
   const t = useT();
   return (
     <div className="setup-nav">
-      <button
-        type="button"
-        className="btn"
-        disabled={onBack === null}
-        onClick={onBack ?? undefined}
-      >
+      <Button disabled={onBack === null} onClick={onBack ?? undefined}>
         {t("setup.back")}
-      </button>
-      <button
-        type="button"
-        className="btn primary"
-        disabled={nextDisabled}
-        onClick={onNext}
-      >
+      </Button>
+      <Button disabled={nextDisabled} onClick={onNext} variant="primary">
         {nextLabel ?? t("setup.next")}
-      </button>
+      </Button>
     </div>
   );
 }

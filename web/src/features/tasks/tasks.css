@@ -93,7 +93,7 @@
 .td-kind h4 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
   font-size: var(--fs-body);
 }
 
@@ -147,15 +147,6 @@
   font-size: var(--fs-page);
 }
 
-.us-day h3,
-.pg-box h3 {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s1);
-  margin-bottom: var(--s1);
-  font-size: var(--fs-section);
-}
-
 .us-table {
   width: 100%;
   border-collapse: collapse;
@@ -164,7 +155,7 @@
 
 .us-table th,
 .us-table td {
-  padding: 4px var(--s1);
+  padding: calc(var(--s1) / 2) var(--s1);
   text-align: right;
 }
 
@@ -175,7 +166,7 @@
 
 .us-table th {
   color: var(--sub);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .us-tools {

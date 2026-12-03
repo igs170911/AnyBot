@@ -7,8 +7,8 @@
 .search-box {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: var(--s1);
+  padding: var(--s1) var(--s1);
   border-radius: var(--r1);
   background: var(--paper);
   color: var(--sub);
@@ -21,7 +21,7 @@
   outline: 0;
   background: none;
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 /* our own clear button replaces the browser's */
@@ -39,13 +39,13 @@
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s1);
   width: 320px;
-  padding: 8px;
+  padding: var(--s1);
   border: 1px solid var(--line);
   border-radius: var(--r1);
   background: var(--card);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
+  box-shadow: var(--pop-shadow);
 }
 
 .search-results {
@@ -53,7 +53,7 @@
   min-height: 0;
   overflow-y: auto;
   list-style: none;
-  padding: 4px;
+  padding: calc(var(--s1) / 2);
   border: 1px solid var(--line);
   border-radius: var(--r1);
   background: var(--paper);
@@ -68,7 +68,7 @@
   flex-direction: column;
   gap: 2px;
   width: 100%;
-  padding: 7px 10px;
+  padding: var(--s1) var(--s1);
   border-radius: var(--r1);
   text-align: left;
   color: var(--ink);
@@ -80,16 +80,16 @@
 
 .hit-where {
   color: var(--sub);
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 
 .hit-text {
-  font-size: 13px;
+  font-size: var(--fs-body);
   overflow-wrap: anywhere;
 }
 
 .empty-hit {
-  padding: 8px 10px;
+  padding: var(--s1) var(--s1);
 }
 
 .threads {
@@ -107,8 +107,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-right: 6px;
+  gap: var(--s1);
+  padding-right: var(--s1);
   border-radius: var(--r1);
 }
 
@@ -127,11 +127,11 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 6px 8px 12px;
+  gap: var(--s1);
+  padding: var(--s1) var(--s1) var(--s1) var(--s2);
   color: var(--sub);
   text-decoration: none;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .thread-row.current > a {
@@ -151,8 +151,8 @@
 .thread-edit {
   flex: 1;
   min-width: 0;
-  margin: 3px 0 3px 8px;
-  padding: 4px 6px;
+  margin: calc(var(--s1) / 2) 0 calc(var(--s1) / 2) var(--s1);
+  padding: calc(var(--s1) / 2) var(--s1);
   border: 1px solid var(--line);
   border-radius: var(--r1);
   background: var(--card);
@@ -178,7 +178,7 @@
 .thread-age {
   flex: none;
   color: var(--sub);
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 
 .thread-tag.amber {
@@ -221,7 +221,7 @@
   border: 1px solid var(--line);
   background: var(--paper);
   border-radius: var(--r1);
-  padding: 8px 12px;
+  padding: var(--s1) var(--s2);
 }
 
 /* ---- the title switcher: 「Bot ／ 對話 ▾」 and what it opens ---- */
@@ -229,13 +229,13 @@
 .ts-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s1);
   min-width: 0;
   max-width: 100%;
-  padding: 8px 12px;
+  padding: var(--s1) var(--s2);
   border-radius: var(--r1);
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--fs-section);
 }
 
 .ts-btn .title {
@@ -284,7 +284,7 @@
   padding: 0 var(--s1);
   border-radius: var(--r1);
   color: var(--ink);
-  font-size: 15px;
+  font-size: var(--fs-section);
 }
 
 button.ts-bot-btn:hover {
@@ -302,11 +302,11 @@ button.ts-bot-btn:hover {
   display: flex;
   flex-direction: column;
   z-index: 40;
-  padding: 8px;
+  padding: var(--s1);
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: var(--card);
-  box-shadow: 0 12px 36px rgb(0 0 0 / 0.16);
+  box-shadow: var(--pop-shadow);
 }
 
 .ts-pop {
@@ -318,28 +318,28 @@ button.ts-bot-btn:hover {
   position: fixed;
   inset: auto 8px 8px;
   max-height: calc(100dvh - 96px);
-  padding: 12px 8px 8px;
+  padding: var(--s2) var(--s1) var(--s1);
 }
 
 .ts-scrim {
   position: fixed;
   inset: 0;
   z-index: 35;
-  background: rgb(0 0 0 / 0.35);
+  background: var(--scrim);
 }
 
 .ts-panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s1);
   min-height: 0;
 }
 
 .ts-search {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
   border: 1px solid var(--line);
   border-radius: var(--r1);
   background: var(--paper);
@@ -353,7 +353,7 @@ button.ts-bot-btn:hover {
   outline: 0;
   background: none;
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 
 .ts-panel .threads {
@@ -370,28 +370,28 @@ button.ts-bot-btn:hover {
 }
 
 .ts-none {
-  padding: 8px 12px;
+  padding: var(--s1) var(--s2);
 }
 
 .ts-error {
-  padding: 0 12px;
+  padding: 0 var(--s2);
 }
 
 .ts-sep {
   height: 1px;
-  margin: 0 8px;
+  margin: 0 var(--s1);
   background: var(--line);
 }
 
 .ts-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s1);
   width: 100%;
-  padding: 8px 12px;
+  padding: var(--s1) var(--s2);
   border-radius: var(--r1);
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   text-align: left;
 }
 
@@ -407,7 +407,7 @@ button.ts-bot-btn:hover {
   margin-left: auto;
   color: var(--sub);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 
 /* a phone's title: the Bot over the conversation, as in the chat list */

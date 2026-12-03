@@ -15,7 +15,7 @@
   max-width: 100%;
   background: var(--card);
   border-left: 1px solid var(--line);
-  box-shadow: -12px 0 40px rgb(60 40 20 / 0.1);
+  box-shadow: var(--pop-shadow);
   animation: drawer-in 0.18s ease-out;
 }
 
@@ -57,7 +57,7 @@
 .drawer-who .link-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(var(--s1) / 2);
   padding: 0;
   color: var(--acc);
   align-self: flex-start;

@@ -4,7 +4,7 @@ import { go } from "../../lib/router";
 import { Page } from "../../ui/Page";
 import { Segmented } from "../../ui/Segmented";
 import { TaskList } from "./TaskList";
-import { UsagePage } from "./UsagePage";
+import { UsageTab } from "./UsageTab";
 import "./tasks.css";
 
 /** The 任務 page (every Bot's tasks) and its 用量 tab. */
@@ -31,7 +31,7 @@ export function TasksPage({
         />
       }
     >
-      {tab === "tasks" ? <TaskList bots={bots} /> : <UsagePage bots={bots} />}
+      {tab === "tasks" ? <TaskList bots={bots} /> : <UsageTab bots={bots} />}
     </Page>
   );
 }

@@ -413,3 +413,9 @@
 .dialog-x {
   margin-left: auto;
 }
+
+.row-btn {
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}

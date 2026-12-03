@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Plus, Search } from "lucide-react";
+import { Archive, ArrowLeft, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
@@ -8,6 +8,9 @@ import { titleOf } from "./threadState";
 import { startThread, useThreadActions } from "./useThreadActions";
 import { useThreads } from "./useThreads";
 import "./threads.css";
+import { Button } from "../../ui/Button";
+import { RowButton } from "../../ui/RowButton";
+import { SearchField } from "../../ui/SearchField";
 
 /** The shortcut shown beside 「新對話」: ⌘N on a Mac, Ctrl N elsewhere. */
 export const NEW_HINT = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -76,28 +79,20 @@ export function SwitcherPanel({
   const count = `${gone.threads.length}${gone.hasMore ? "+" : ""}`;
   return (
     <div className="ts-panel">
-      <label className="ts-search">
-        <Search size={15} />
-        <input
-          aria-label={
-            archived
-              ? t("threads.panel.findArchived")
-              : t("threads.panel.findBot")
-          }
-          placeholder={
-            archived
-              ? t("threads.panel.findArchived")
-              : t("threads.panel.findBot")
-          }
-          ref={(el) => el?.focus({ preventScroll: true })}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setActive(-1);
-          }}
-          onKeyDown={key}
-        />
-      </label>
+      <SearchField
+        label={
+          archived
+            ? t("threads.panel.findArchived")
+            : t("threads.panel.findBot")
+        }
+        ref={(el) => el?.focus({ preventScroll: true })}
+        value={q}
+        onChange={(v) => {
+          setQ(v);
+          setActive(-1);
+        }}
+        onKeyDown={key}
+      />
       <section
         className="threads"
         aria-label={
@@ -138,8 +133,7 @@ export function SwitcherPanel({
       ) : null}
       <div className="ts-sep" />
       {archived ? (
-        <button
-          type="button"
+        <RowButton
           className="ts-item"
           onClick={() => {
             setArchived(false);
@@ -148,16 +142,15 @@ export function SwitcherPanel({
         >
           <ArrowLeft size={16} />
           {t("threads.panel.back")}
-        </button>
+        </RowButton>
       ) : (
         <>
-          <button type="button" className="ts-item" onClick={create}>
+          <RowButton className="ts-item" onClick={create}>
             <Plus size={16} />
             {t("threads.panel.new")}
             <kbd>{NEW_HINT}</kbd>
-          </button>
-          <button
-            type="button"
+          </RowButton>
+          <RowButton
             className="ts-item"
             onClick={() => {
               setArchived(true);
@@ -166,7 +159,7 @@ export function SwitcherPanel({
           >
             <Archive size={16} />
             {t("threads.panel.archivedCount", { count })}
-          </button>
+          </RowButton>
         </>
       )}
       {acts.confirm ? (
@@ -181,20 +174,12 @@ export function SwitcherPanel({
             </h2>
             <p className="sub">{t("threads.delete.body")}</p>
             <div className="actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => acts.setConfirm(null)}
-              >
+              <Button onClick={() => acts.setConfirm(null)}>
                 {t("threads.cancel")}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                onClick={acts.removeConfirmed}
-              >
+              </Button>
+              <Button onClick={acts.removeConfirmed} variant="primary">
                 {t("threads.deleteBtn")}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

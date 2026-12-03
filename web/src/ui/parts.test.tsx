@@ -7,6 +7,7 @@ import { EmptyState } from "./EmptyState";
 import { ErrorNote } from "./ErrorNote";
 import { FieldRow } from "./FieldRow";
 import { ListRow } from "./ListRow";
+import { RowButton } from "./RowButton";
 import { Section } from "./Section";
 import { Skeleton } from "./Skeleton";
 import { Tag } from "./Tag";
@@ -182,5 +183,21 @@ describe("Dialog", () => {
     expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(
       true,
     );
+  });
+});
+
+describe("RowButton", () => {
+  it("is_a_plain_button_that_keeps_the_callers_class", () => {
+    const click = vi.fn();
+    render(
+      <RowButton className="mine" onClick={click}>
+        row
+      </RowButton>,
+    );
+    const b = screen.getByRole("button", { name: "row" });
+    expect(b.getAttribute("type")).toBe("button");
+    expect(b.className).toBe("row-btn mine");
+    fireEvent.click(b);
+    expect(click).toHaveBeenCalled();
   });
 });
