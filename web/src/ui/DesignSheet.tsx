@@ -1,7 +1,9 @@
 import { type Key, useT } from "../i18n";
 import { Button } from "./Button";
 import { DesignExtra } from "./DesignExtra";
+import { DesignMore } from "./DesignMore";
 import { DesignParts } from "./DesignParts";
+import { DesignRich } from "./DesignRich";
 import { SkillsLine } from "./SkillsLine";
 import { StatusPill } from "./StatusPill";
 import { ToastView } from "./Toast";
@@ -98,6 +100,8 @@ export function DesignSheet() {
         </section>
         <DesignParts />
         <DesignExtra />
+        <DesignMore />
+        <DesignRich />
         <section className="ds-card">
           <h2>{t("ui.design.botParts")}</h2>
           <SkillsLine botId={0} settings={{}} set={() => {}} />

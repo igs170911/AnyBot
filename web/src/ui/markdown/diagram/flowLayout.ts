@@ -58,6 +58,9 @@ function toEdge(e: FlowEdge, i: number): Edge {
   };
 }
 
+/** Space around the whole graph, in the graph library's own units. */
+const MARGIN = 8;
+
 /** Positions from dagre (top-left corners), sized to fit each label. */
 export function placeFlow(flow: Flow): Placed {
   const g = new Graph({ multigraph: true });
@@ -66,8 +69,8 @@ export function placeFlow(flow: Flow): Placed {
     nodesep: 36,
     ranksep: 56,
     edgesep: 16,
-    marginx: 8,
-    marginy: 8,
+    marginx: MARGIN,
+    marginy: MARGIN,
   });
   g.setDefaultEdgeLabel(() => ({}));
   for (const n of flow.nodes) {

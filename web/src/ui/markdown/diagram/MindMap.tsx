@@ -12,6 +12,9 @@ import { palette, useThemeName } from "./tokens";
 
 type Parsed = { root: IPureNode; leaves: number } | { error: string };
 
+/** Space inside a mind-map node, in the library's own units. */
+const NODE_PAD = 10;
+
 function leaves(n: IPureNode): number {
   return n.children?.length ? n.children.reduce((s, c) => s + leaves(c), 0) : 1;
 }
@@ -54,7 +57,7 @@ function MindCanvas(props: {
       maxInitialScale: 1.25,
       duration: 300,
       maxWidth: 280,
-      paddingX: 10,
+      paddingX: NODE_PAD,
       spacingVertical: 10,
       spacingHorizontal: 72,
       lineWidth: (n) => Math.max(1.5, 4 - (n.state?.depth ?? 0) * 0.8),

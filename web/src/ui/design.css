@@ -1,4 +1,5 @@
 .ds {
+  color: var(--ink);
   min-height: 100%;
   padding: var(--s4) var(--s4);
   background: var(--paper);
@@ -118,4 +119,11 @@
 
 .ds-narrow {
   max-width: 200px;
+}
+
+.ds-frame {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--paper);
+  overflow: hidden;
 }

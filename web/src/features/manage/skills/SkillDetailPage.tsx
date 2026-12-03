@@ -91,7 +91,7 @@ export function SkillDetailPage({ id }: { id: number }) {
     >
       <Section title={tr("skills.detail.basics")}>
         <FieldRow label={tr("skills.detail.description")}>
-          <span className="sk-plain">{s.description}</span>
+          <span className="sk-plain sk-text">{s.description}</span>
         </FieldRow>
         <FieldRow label={tr("skills.detail.on")}>
           <span className="sk-caption">{tr("skills.detail.onHint")}</span>
