@@ -105,7 +105,7 @@ test("phone_has_import_and_manage_header_menu_has_copy", async ({
     ).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/botpack-phone-390.png` });
     await page.goto(`/#/manage/bot/${id}`);
-    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("button", { name: "更多" }).first().click();
     await expect(
       page.getByRole("menuitem", { name: "複製 Bot" }),
     ).toBeVisible();

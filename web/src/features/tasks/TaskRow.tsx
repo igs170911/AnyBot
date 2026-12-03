@@ -11,6 +11,7 @@ import { useT } from "../../i18n";
 import type { Task } from "../../lib/activityApi";
 import { statusPill, whenText } from "../../lib/activityState";
 import type { Bot } from "../../lib/api";
+import { RowButton } from "../../ui/RowButton";
 import { StatusPill } from "../../ui/StatusPill";
 import { TaskDetail } from "./TaskDetail";
 
@@ -55,12 +56,7 @@ export function TaskRow({
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <li className="tk" data-status={task.status} data-open={open}>
-      <button
-        type="button"
-        className="tk-line"
-        aria-expanded={open}
-        onClick={onToggle}
-      >
+      <RowButton className="tk-line" aria-expanded={open} onClick={onToggle}>
         <Chevron size={16} />
         <span className="tk-bot">
           {bot ? <BotFace face={bot.face} scale={2} /> : null}
@@ -75,7 +71,7 @@ export function TaskRow({
           <span className="tk-stuck">{t("tasks.stuck")}</span>
         ) : null}
         <time className="tk-when">{whenText(task.started_ms, now)}</time>
-      </button>
+      </RowButton>
       {open ? <TaskDetail task={task} /> : null}
     </li>
   );

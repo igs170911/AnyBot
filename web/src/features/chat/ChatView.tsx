@@ -21,6 +21,7 @@ import { useMood } from "./useMood";
 import { useProviderNames } from "./useProviderNames";
 import "./chat.css";
 import "./messages.css";
+import { RowButton } from "../../ui/RowButton";
 
 /** How close to the bottom counts as "following" the newest text. */
 const FOLLOW_PX = 160;
@@ -288,12 +289,12 @@ export function ChatView({
               <span className="q-text">
                 {t("chat.status.queuedText", { text: q.text, bot: bot.name })}
               </span>
-              <button type="button" onClick={() => chat.promote(q.seq)}>
+              <RowButton onClick={() => chat.promote(q.seq)}>
                 {t("chat.composer.interject")}
-              </button>
-              <button type="button" onClick={() => chat.cancel(q.seq)}>
+              </RowButton>
+              <RowButton onClick={() => chat.cancel(q.seq)}>
                 {t("chat.status.cancel")}
-              </button>
+              </RowButton>
             </p>
           ))}
           <Composer

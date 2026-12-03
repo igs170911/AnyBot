@@ -17,7 +17,7 @@ vi.mock(
   async () => (await import("../shell/events.testutil")).eventStreamMock,
 );
 
-import { UsagePage } from "./UsagePage";
+import { UsageTab } from "./UsageTab";
 
 afterEach(() => {
   cleanup();
@@ -53,10 +53,10 @@ const USAGE = {
   ],
 };
 
-describe("UsagePage", () => {
+describe("UsageTab", () => {
   it("shows totals, a table per day with unknown Bots as #id, and tool counts", async () => {
     fakeApi({ "GET /usage": USAGE });
-    render(<UsagePage bots={BOTS} />);
+    render(<UsageTab bots={BOTS} />);
     await screen.findByText("#9");
     expect(screen.getByTestId("us-input").textContent).toBe("1.3k");
     expect(screen.getByTestId("us-output").textContent).toBe("850");
@@ -75,7 +75,7 @@ describe("UsagePage", () => {
 
   it("asks for a wider range when the span changes", async () => {
     const api = fakeApi({ "GET /usage": { days: [], tools: [] } });
-    render(<UsagePage bots={BOTS} />);
+    render(<UsageTab bots={BOTS} />);
     await screen.findByText(t("tasks.usage.empty"));
     const span = (i: number) => {
       const u = api.called("GET /usage")[i].url;
@@ -95,16 +95,16 @@ describe("UsagePage", () => {
 
   it("shows the server's error", async () => {
     fakeApi({ "GET /usage": () => reply(500, { error: "db down" }) });
-    render(<UsagePage bots={BOTS} />);
+    render(<UsageTab bots={BOTS} />);
     await waitFor(() =>
-      expect(document.querySelector(".msg.bad")).toBeTruthy(),
+      expect(document.querySelector(".ui-error-note")).toBeTruthy(),
     );
   });
 
   // FR-act-19
   it("a finished turn refreshes the numbers", async () => {
     const api = fakeApi({ "GET /usage": { days: [], tools: [] } });
-    render(<UsagePage bots={BOTS} />);
+    render(<UsageTab bots={BOTS} />);
     await screen.findByText(t("tasks.usage.empty"));
     // the refresh waits a moment; fake time steps past it instead of sleeping
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

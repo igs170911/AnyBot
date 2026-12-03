@@ -30,7 +30,7 @@ async fn login_card_contact_roundtrip_and_safe_listing() {
         .await
         .unwrap();
     let card =
-        json!({"number": "4242 4242 4242 4242", "expiry": "12/29", "cvv": "987", "holder": "A B"});
+        json!({"number": "4242 4242 4242 4242", "expiry": "12/29", "cvv": "4096", "holder": "A B"});
     vault
         .add_secret(&db, new(Kind::Card, "visa", &card))
         .await
@@ -46,7 +46,7 @@ async fn login_card_contact_roundtrip_and_safe_listing() {
         "Hunter2-pass",
         "GEZDGNBV",
         "4242424242424242",
-        "987",
+        "4096",
         "0912",
     ] {
         assert!(!listed.contains(secret), "{secret} leaked: {listed}");
@@ -55,7 +55,7 @@ async fn login_card_contact_roundtrip_and_safe_listing() {
 
     // The filter hides what a Bot must never print, field by field.
     let r = vault.redactor(&db).await.unwrap();
-    let said = r.redact("pw Hunter2-pass card 4242424242424242 cvv 987 totp GEZDGNBVGY3TQOJQ");
+    let said = r.redact("pw Hunter2-pass card 4242424242424242 cvv 4096 totp GEZDGNBVGY3TQOJQ");
     for secret in ["Hunter2-pass", "4242424242424242", "GEZDGNBV"] {
         assert!(!said.contains(secret), "{said}");
     }
@@ -72,7 +72,7 @@ async fn editing_keeps_other_fields_and_locks_the_card_number() {
         .await
         .unwrap();
     let card =
-        json!({"number": "4242 4242 4242 4242", "expiry": "12/29", "cvv": "987", "holder": "A B"});
+        json!({"number": "4242 4242 4242 4242", "expiry": "12/29", "cvv": "4096", "holder": "A B"});
     let c = vault
         .add_secret(&db, new(Kind::Card, "visa", &card))
         .await

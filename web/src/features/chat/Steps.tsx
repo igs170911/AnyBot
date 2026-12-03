@@ -4,9 +4,11 @@ import type { Key } from "../../i18n";
 import { t, useT } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
 import { StatusPill } from "../../ui/StatusPill";
+import { SkillSaveStep } from "./SkillSaveStep";
 import { StepResult } from "./StepResult";
 import { argLine, resultTip, stateLabel, stateStatus } from "./steps";
 import "./loop.css";
+import { RowButton } from "../../ui/RowButton";
 
 /**
  * The steps of a turn, one line per tool: its state, name and arguments.
@@ -27,9 +29,13 @@ export function Steps({
         <li key={s.id} className="step" data-state={s.state}>
           {s.detail?.kind === "skill" ? (
             <SkillLine step={s} />
+          ) : s.detail?.kind === "skill_save" ? (
+            <SkillSaveStep
+              pendingId={s.detail.pending_id}
+              name={s.detail.skill}
+            />
           ) : (
-            <button
-              type="button"
+            <RowButton
               className="step-line"
               title={resultTip(s.result)}
               aria-expanded={open === s.id}
@@ -46,7 +52,7 @@ export function Steps({
                 </span>
               ) : null}
               <span className="step-args">{argLine(s.args)}</span>
-            </button>
+            </RowButton>
           )}
           {open === s.id ? <StepResult step={s} threadId={threadId} /> : null}
         </li>

@@ -67,7 +67,7 @@ async function wordsIn(page: Page, selector: string): Promise<string> {
     // the sidebar lists every Bot of the shared test server, named in Chinese
     const root = live.cloneNode(true) as HTMLElement;
     // (and the Bot checkboxes of the secret dialog, named by the user)
-    for (const own of root.querySelectorAll("nav, .secret-bots label"))
+    for (const own of root.querySelectorAll("nav, .secret-bots .ui-field-row"))
       own.remove();
     return [
       root.textContent ?? "",

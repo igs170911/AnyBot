@@ -6,6 +6,7 @@ import { onServerEvent } from "../../lib/eventStream";
 import { gateApi } from "../../lib/gateApi";
 import { saving } from "../../ui/toastStore";
 import "./openBar.css";
+import { RowButton } from "../../ui/RowButton";
 
 type Open = { id: number; name: string }[];
 
@@ -49,9 +50,9 @@ export function OpenBar() {
       <span>
         {t("shell.openBar", { names: open.map((b) => b.name).join("、") })}
       </span>
-      <button type="button" onClick={() => void back()}>
+      <RowButton onClick={() => void back()}>
         {t("shell.openBarBack")}
-      </button>
+      </RowButton>
     </div>
   );
 }

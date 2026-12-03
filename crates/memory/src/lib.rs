@@ -3,6 +3,7 @@
 
 pub mod chunk;
 pub mod context;
+pub mod curate;
 pub mod diff;
 pub mod notes;
 pub mod search;

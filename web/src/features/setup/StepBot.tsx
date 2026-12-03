@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { useT } from "../../i18n";
 import { ApiError, api, type BotTemplate } from "../../lib/api";
+import { RowButton } from "../../ui/RowButton";
+import { TextField } from "../../ui/TextField";
 import { SetupNav } from "./SetupFrame";
 
 /** Step 3: pick a template, name the Bot, and go to its chat. */
@@ -47,26 +49,26 @@ export function StepBot({
       <ul className="setup-tiles">
         {templates.map((x) => (
           <li key={x.id}>
-            <button
-              type="button"
+            <RowButton
               className={chosen === x.id ? "setup-tile on" : "setup-tile"}
               aria-pressed={chosen === x.id}
               onClick={() => setChosen(x.id)}
             >
               <BotFace face={x.face} scale={3} />
               <span>{x.label}</span>
-            </button>
+            </RowButton>
           </li>
         ))}
       </ul>
-      <label className="field setup-name">
+      <div className="field setup-name">
         <span>{t("setup.name")}</span>
-        <input
+        <TextField
+          aria-label={t("setup.name")}
           value={typed ?? label}
           maxLength={60}
           onChange={(e) => setTyped(e.target.value)}
         />
-      </label>
+      </div>
       {error && <p className="msg bad">{error}</p>}
       <SetupNav
         onBack={back}

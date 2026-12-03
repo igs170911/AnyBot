@@ -1,0 +1,154 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../../i18n";
+import { fakeApi } from "../../../lib/fakeApi.testutil";
+import { resetToasts } from "../../../ui/toastStore";
+import { SkillDetailPage } from "./SkillDetailPage";
+import { detail } from "./skills.testutil";
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  resetToasts();
+  vi.unstubAllGlobals();
+});
+
+const MD = "---\nname: xlsx\ndescription: d\n---\nbody";
+
+function routes(extra: Record<string, unknown> = {}) {
+  return fakeApi({
+    "GET /skills/:id": detail(),
+    "GET /bots": { bots: [{ id: 1, name: "Ann" }] },
+    "GET /skills/:id/file": { path: "SKILL.md", text: MD },
+    ...extra,
+  });
+}
+
+describe("SkillDetailPage", () => {
+  it("shows_who_knows_it_versions_and_files", async () => {
+    routes();
+    render(<SkillDetailPage id={7} />);
+    expect(await screen.findByRole("heading", { name: "xlsx" })).toBeTruthy();
+    expect(screen.getByText("Ann", { selector: ".sk-plain" })).toBeTruthy();
+    expect(
+      screen.getByText(t("skills.note.edit"), { exact: false }),
+    ).toBeTruthy();
+    expect(screen.getByText(t("skills.detail.current"))).toBeTruthy();
+    fireEvent.click(screen.getByText(/scripts\/run\.py/));
+  });
+
+  // FR-skill-4
+  it("editing_skill_md_saves_a_new_version", async () => {
+    const api = routes({ "PUT /skills/:id/md": { id: 7, version: 3 } });
+    render(<SkillDetailPage id={7} />);
+    const area = (await screen.findByLabelText(
+      t("skills.detail.mdLabel"),
+    )) as HTMLTextAreaElement;
+    await waitFor(() => expect(area.value).toBe(MD));
+    const save = screen.getByRole("button", {
+      name: t("skills.detail.saveNew"),
+    });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(area, { target: { value: `${MD}\nmore` } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(api.called("PUT /skills/:id/md")).toHaveLength(1),
+    );
+    expect(api.called("PUT /skills/:id/md")[0]?.body).toEqual({
+      text: `${MD}\nmore`,
+    });
+  });
+
+  // FR-skill-4, FR-skill-22
+  it("an_older_version_shows_the_diff_and_goes_back", async () => {
+    const api = routes({
+      "GET /skills/:id/diff": {
+        changes: [
+          { path: "SKILL.md", kind: "changed", lines: ["- old", "+ new"] },
+        ],
+      },
+      "POST /skills/:id/restore": { id: 7, version: 3 },
+    });
+    render(<SkillDetailPage id={7} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("skills.detail.diff") }),
+    );
+    expect(await screen.findByText("+ new")).toBeTruthy();
+    expect(api.called("GET /skills/:id/diff")[0]?.url.search).toContain(
+      "from=1&to=2",
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("skills.detail.restoreTo", { n: 1 }),
+      }),
+    );
+    await waitFor(() =>
+      expect(api.called("POST /skills/:id/restore")).toHaveLength(1),
+    );
+    expect(api.called("POST /skills/:id/restore")[0]?.body).toEqual({
+      version: 1,
+    });
+  });
+
+  // FR-skill-16
+  it("trust_is_for_every_bot_and_asks_again_when_scripts_were_added", async () => {
+    const api = routes({
+      "POST /skills/:id/trust": { rules: [], skipped: [] },
+    });
+    render(<SkillDetailPage id={7} />);
+    expect(
+      await screen.findByText(t("skills.trust.again", { n: 1 })),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("skills.trust.button") }),
+    );
+    await waitFor(() =>
+      expect(api.called("POST /skills/:id/trust")).toHaveLength(1),
+    );
+    expect(api.called("POST /skills/:id/trust")[0]?.body).toEqual({});
+  });
+
+  // FR-skill-17
+  it("allowed_tools_are_shown_and_become_rules_only_on_the_button", async () => {
+    const api = routes({
+      "POST /skills/:id/allowed-tools/rules": { rules: [], skipped: ["Read"] },
+    });
+    render(<SkillDetailPage id={7} />);
+    expect(await screen.findByText(/frobnicate/)).toBeTruthy();
+    expect(api.called("POST /skills/:id/allowed-tools/rules")).toHaveLength(0);
+    fireEvent.click(
+      screen.getByRole("button", { name: t("skills.trust.addRules") }),
+    );
+    await waitFor(() =>
+      expect(api.called("POST /skills/:id/allowed-tools/rules")).toHaveLength(
+        1,
+      ),
+    );
+  });
+
+  it("a_missing_skill_says_so_and_retries", async () => {
+    fakeApi({ "GET /bots": { bots: [] } });
+    render(<SkillDetailPage id={7} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+});

@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Cpu, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Provider } from "../../../lib/api";
@@ -8,6 +8,8 @@ import { ServiceRow } from "./ServiceRow";
 import "./models.css";
 import "./service.css";
 import { Button } from "../../../ui/Button";
+import { EmptyState } from "../../../ui/EmptyState";
+import { Page } from "../../../ui/Page";
 
 /** `#/manage/models/<id>` opens that service (the error card's 看用量 goes there). */
 export function ModelsPage({ sub }: { sub?: string }) {
@@ -43,15 +45,18 @@ export function ModelsPage({ sub }: { sub?: string }) {
   );
 
   return (
-    <>
-      <div className="page-head">
+    <Page
+      kind="settings"
+      title={t("manage.models")}
+      actions={
         <Button onClick={() => setAdding(true)}>
           <Plus size={16} />
           {t("models.addService")}
         </Button>
-      </div>
+      }
+    >
       {error && <p className="msg bad">{error}</p>}
-      {list?.length === 0 && <div className="empty">{t("models.empty")}</div>}
+      {list?.length === 0 && <EmptyState icon={Cpu} text={t("models.empty")} />}
       {list && list.length > 0 && (
         <ul className="services">
           {list.map((p) => (
@@ -74,6 +79,6 @@ export function ModelsPage({ sub }: { sub?: string }) {
           }}
         />
       )}
-    </>
+    </Page>
   );
 }

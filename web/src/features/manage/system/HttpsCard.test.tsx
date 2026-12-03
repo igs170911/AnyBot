@@ -52,6 +52,7 @@ describe("HttpsCard", () => {
     const set = vi.spyOn(api, "setHttps").mockResolvedValue(ON);
     render(<HttpsCard />);
     fireEvent.click(await screen.findByRole("switch", { name: "https" }));
+    fireEvent.click(await screen.findByRole("button", { name: /其他/ }));
     expect(await screen.findByText("https://mac.local:7700")).toBeTruthy();
     expect(set).toHaveBeenCalledWith(true);
     expect(screen.getByText(/到 2027年12月2日/)).toBeTruthy();

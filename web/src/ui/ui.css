@@ -32,6 +32,33 @@
   font-size: var(--fs-caption);
 }
 
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--field-h);
+  height: var(--field-h);
+  border-radius: var(--r1);
+  background: transparent;
+  color: var(--sub);
+}
+
+.icon-btn:hover:not(:disabled) {
+  background: var(--raise);
+  color: var(--ink);
+}
+
+.icon-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* the one focus ring: 2px accent, 2px off (docs/UI.md 第五節) */
+:focus-visible {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
 .btn:disabled {
   opacity: 0.45;
   cursor: default;
@@ -274,8 +301,7 @@
   border-radius: var(--rpill);
   background: var(--raise);
   color: var(--sub);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--fs-caption);
 }
 
 .tag.local {
@@ -386,4 +412,14 @@
 
 .dialog-x {
   margin-left: auto;
+}
+
+.btn[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+
+.row-btn {
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
 }

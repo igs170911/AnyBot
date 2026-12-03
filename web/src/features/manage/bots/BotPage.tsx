@@ -7,11 +7,14 @@ import { useBotDelete } from "../../../ui/BotDelete";
 import { useBotSettings } from "../../../ui/botSettings";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
 import { ModelCard } from "../../../ui/ModelCard";
+import { Page } from "../../../ui/Page";
+import { Section } from "../../../ui/Section";
+import { TextArea } from "../../../ui/TextArea";
 import { saving } from "../../../ui/toastStore";
 import { botPack } from "../../../ui/useBotPack";
 import { RulesPanel } from "../gate/RulesPanel";
 import { AdvancedCard } from "./AdvancedCard";
-import { BackLink, BotHeader, DefaultHeader } from "./BotHeader";
+import { BotHeader, DefaultHeader } from "./BotHeader";
 import { FaceDialog } from "./FaceDialog";
 import { GroupMembers } from "./GroupMembers";
 
@@ -25,17 +28,16 @@ function Instructions({
   useT();
   const [text, setText] = useState(value);
   return (
-    <section className="card">
-      <h3>{t("bots.instructions")}</h3>
-      <textarea
-        className="serif instructions"
+    <Section title={t("bots.instructions")}>
+      <TextArea
+        className="serif"
         aria-label={t("bots.instructions")}
         value={text}
         rows={4}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => text !== value && save(text)}
       />
-    </section>
+    </Section>
   );
 }
 
@@ -112,60 +114,61 @@ export function BotPage({ who }: { who: string }) {
   }
 
   return (
-    <div className="bot-page">
-      <BackLink />
-      {isDefault && <DefaultHeader />}
-      {bot && (
-        <BotHeader
-          key={bot.name}
-          bot={bot}
-          rename={(name) => void save({ name })}
-          editFace={() => setFace(true)}
-          togglePin={() => void save({ pinned: !bot.pinned })}
-          copy={() => void pack.copy(bot)}
-          exportFile={() => void pack.exportFile(bot)}
-          remove={() => del.ask(bot)}
-        />
-      )}
-      {error && <p className="msg bad">{error}</p>}
-      {bot?.kind === "group" && <GroupBody chat={bot} />}
-      {bot && bot.kind !== "group" && (
-        <Instructions
-          key={bot.instructions}
-          value={bot.instructions}
-          save={(instructions) => void save({ instructions })}
-        />
-      )}
-      {bot && bot.kind !== "group" && (
-        <ModelCard id={bot.id} initial={bot.models} />
-      )}
-      {(isDefault || (bot && bot.kind !== "group")) && (
-        <Cards key={rev} who={who} isDefault={isDefault} />
-      )}
-      {bot && bot.kind !== "group" && (
-        <ChangeHistory
-          load={() => api.botHistory(bot.id)}
-          reverted={() => {
-            setRev((n) => n + 1);
-            api
-              .bot(bot.id)
-              .then(setBot)
-              .catch(() => {});
-          }}
-        />
-      )}
-      {face && bot && (
-        <FaceDialog
-          face={bot.face}
-          name={bot.name}
-          close={() => setFace(false)}
-          save={(f) => {
-            setFace(false);
-            void save({ face: f });
-          }}
-        />
-      )}
-      {del.dialog}
-    </div>
+    <Page kind="settings" back={{ label: "Bot", href: "#/manage/bot" }}>
+      <div className="bot-page">
+        {isDefault && <DefaultHeader />}
+        {bot && (
+          <BotHeader
+            key={bot.name}
+            bot={bot}
+            rename={(name) => void save({ name })}
+            editFace={() => setFace(true)}
+            togglePin={() => void save({ pinned: !bot.pinned })}
+            copy={() => void pack.copy(bot)}
+            exportFile={() => void pack.exportFile(bot)}
+            remove={() => del.ask(bot)}
+          />
+        )}
+        {error && <p className="msg bad">{error}</p>}
+        {bot?.kind === "group" && <GroupBody chat={bot} />}
+        {bot && bot.kind !== "group" && (
+          <Instructions
+            key={bot.instructions}
+            value={bot.instructions}
+            save={(instructions) => void save({ instructions })}
+          />
+        )}
+        {bot && bot.kind !== "group" && (
+          <ModelCard id={bot.id} initial={bot.models} />
+        )}
+        {(isDefault || (bot && bot.kind !== "group")) && (
+          <Cards key={rev} who={who} isDefault={isDefault} />
+        )}
+        {bot && bot.kind !== "group" && (
+          <ChangeHistory
+            load={() => api.botHistory(bot.id)}
+            reverted={() => {
+              setRev((n) => n + 1);
+              api
+                .bot(bot.id)
+                .then(setBot)
+                .catch(() => {});
+            }}
+          />
+        )}
+        {face && bot && (
+          <FaceDialog
+            face={bot.face}
+            name={bot.name}
+            close={() => setFace(false)}
+            save={(f) => {
+              setFace(false);
+              void save({ face: f });
+            }}
+          />
+        )}
+        {del.dialog}
+      </div>
+    </Page>
   );
 }

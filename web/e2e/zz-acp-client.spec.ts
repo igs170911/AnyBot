@@ -38,7 +38,7 @@ test("the models page shows level A for an agent that uses AnyBot's files and te
   ).toBeTruthy();
   await page.goto("/#/manage/models");
   await expect(
-    page.locator(".service-row", { hasText: "等級 A" }),
+    page.locator(".ui-list-row", { hasText: "等級 A" }),
   ).toContainText("A 級");
   await page.screenshot({ path: `${SCREENS}/acp-level-a.png` });
 });

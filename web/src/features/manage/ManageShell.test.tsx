@@ -51,7 +51,7 @@ describe("ManageShell", () => {
 
   it("sections_without_a_page_yet_say_empty_and_unknown_items_fall_back_to_bots", async () => {
     fakeApi(ROUTES);
-    const { rerender } = render(<ManageShell item="skills" />);
+    const { rerender } = render(<ManageShell item="machines" />);
     expect(screen.getByText(t("manage.empty"))).toBeTruthy();
     rerender(<ManageShell item="nonsense" />);
     expect(await screen.findByText(t("bots.defaultAll"))).toBeTruthy();

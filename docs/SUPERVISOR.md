@@ -33,10 +33,11 @@
    - 打開 `target/screens/` 的截圖，**跟設計圖並排比**版面、順序、間距、圖示、狀態。
    - 跟舊版比操作流程。
    - 第二輪還有的問題開新票，不擋這一次。
+   - **動到 `ui/` 共用元件或三頁以上畫面的分支，合進 main 前要有一次「全套 e2e」的結果（`make e2e`，失敗的單獨重跑分辨負載），不能只跑相關的幾個**（12-03 教訓：8.5、8.7 只重跑了自己改過的 spec，合進去才發現模型、系統、用量頁的 8 個 e2e 壞了）。合併後在 main 上再跑一次同一組確認。
 4. **交驗收**：先把分支合進 main，在 main 上跑一次 `make check-all`（完整 check＋全套 e2e＋覆蓋率）綠了再交。票設 2，描述最後加「給你驗收」：做了什麼、怎麼親手試、還沒驗過的（真的金鑰、真的 CLI 等）。截圖傳給使用者看。使用者說好才設 0。
 
 
-**平行開發（同時交給好幾個子 agent）**：每個 agent 一個自己的 worktree，用 `scripts/worktree.sh <名稱>` 開（建 `target/wt/<名稱>`、分支 `<名稱>` 從 main 出發，印出路徑）。`web/package-lock.json` 跟主 repo 一樣時，`web/node_modules` 是連到主 repo 的連結（不用每份裝 500 MB，一個 worktree 約 12 MB）；不一樣才自己 `npm ci`。Rust 的 `target/` **不共用**（同時建置會互相刪掉檔案），所以每個 worktree 第一次 check-fast 要多花幾分鐘建置。合併後用 `scripts/worktree.sh --remove <名稱>` 收掉（分支沒合進 main 或工作樹有未 commit 的東西會拒絕）。不要在 worktree 裡對 `web/node_modules` 跑 `npm ci` 或 `npm install`：那會改到主 repo 的。
+**平行開發（同時交給好幾個子 agent）**：**同時最多 3 條**（使用者 12-03：5 條同時編譯和跑 e2e 時 load 到 28，e2e 一直逾時、看起來像卡住；其他的排隊，前面的合進 main 再開）。每個 agent 一個自己的 worktree，用 `scripts/worktree.sh <名稱>` 開（建 `target/wt/<名稱>`、分支 `<名稱>` 從 main 出發，印出路徑）。`web/package-lock.json` 跟主 repo 一樣時，`web/node_modules` 是連到主 repo 的連結（不用每份裝 500 MB，一個 worktree 約 12 MB）；不一樣才自己 `npm ci`。Rust 的 `target/` **不共用**（同時建置會互相刪掉檔案），所以每個 worktree 第一次 check-fast 要多花幾分鐘建置。合併後用 `scripts/worktree.sh --remove <名稱>` 收掉（分支沒合進 main 或工作樹有未 commit 的東西會拒絕）。不要在 worktree 裡對 `web/node_modules` 跑 `npm ci` 或 `npm install`：那會改到主 repo 的。
 
 ## 三之一、每次設計和審核都要自己檢查的（使用者說過，不要再等他提醒）
 
@@ -79,7 +80,7 @@
 - 12-02 規格盤點（M0～M2，393 條：✅243 🟡83 ❌39 ❓28）：報告 `target/audit/m2-spec-audit.md`，摘要在 wiki 102（附錄底下）。依它開了 #281（M2.5 安全補洞，等 #258 拆完再做）、#282～#287（M3），補進 #134、#139、#249、#264、#273。7 條規格和程式不一致已由使用者決定並改了規格頁（79、92、95、78）。
 - 合併順序教訓：#114（會真的跑指令）一定要在 #113 權限閘之後合；兩邊都改 ToolContext／StepItem，合完要補 permit 欄位。
 - 設計來源：規格頁文字存在 target/spec/（txt80 迴圈、txt81 權限閘、txt82 檔案與指令、txt86 秘密、txt87 活動紀錄、txt89 產出檔案）。
-- 合併時常見衝突：App.tsx（chatKey、Palette/Tips、ThreadSwitcher）、MessageMenu.tsx；新 CSS 要用設計變數，不然 `npm run tokens` 會擋。
+- 合併時常見衝突：App.tsx（chatKey、Palette/Tips、ThreadSwitcher）、MessageMenu.tsx；新 CSS 要用設計變數，不然 `npm run check-ui` 會擋。
 - **合併一律用 `git merge --no-ff --no-commit <分支>` 再 `git commit`**：沒有衝突的 `git merge -F` 不會跑 pre-commit，12-03 #264 就這樣把 check-tests 擋得下的檔案合進 main，害別的工作區 commit 不了。
 - 背景跑測試時不要用 `cmd &` 接在 `cd` 後面（後面的指令會在別的資料夾跑）；用 Bash 的背景執行。
 - 12-04 清晨：**M2.5 全部做完**（使用者 /goal：「明天早上起來要看到 M2.5 都做完了」）。除了 #277、#314 已是 0，其他 M2.5 票都設 2 並寫了「給你驗收」。複查結果在 wiki 104（✅257 🟡28 ❌4），wiki 102 底下有連結。等使用者決定的：wiki 103（#312 留／簡化／砍）、#290 的 A～E 清單（規格落後程式的 12 條建議直接改規格）、#294 與 #292 的項目、Mac 沙盒腳本、`acp-real-check.py --record`。
@@ -90,3 +91,5 @@
 - M3 平行：worktree pbrowser（#119）、pskill（#121，會建 tools 的 `PromptContext`，記憶 #122 等它合進 main 再開）。之後 #397、#120 接 pbrowser，#411 接 pskill，#123 接 #122。
 - 12-03 下午：上一段對話中斷，從 worktree 和看板接回。**使用者：「終極目標是讓產品看起來是一個整體」** → 寫了 `docs/UI.md`（畫面唯一規則：四種範本、一個欄寬、元件、按鈕分級、機器檢查），開 #428 M3-8 畫面統一（子任務 429～436）。順序：8.1～8.4 底座先合進 main；M3 還沒做的畫面子任務（#119 1.7、#121 3.5、#122 4.4／4.5）等底座進 main 再用新元件做；8.5～8.7 換舊頁可以和 M3 平行。
 - 12-03 傍晚：pskill（#121 3.1～3.4）、pbrowser（#119 1.1～1.6）已合進 main。**平行分支的遷移編號要先分配**（這次撞號：main 0032／0033 技能，瀏覽器改成 0034／0035）：記憶 0036、發文 0037、技能安裝 0038～0039、秘密 0040 起。後端先做：#120 2.1～2.2（pbrowser）、#397 6.1～6.2（psecret）、#411 7.1～7.2（pskill）、#122 4.3（pmem）；所有畫面子任務等 #428 底座。偶發測試另開 #437。
+- 12-03 晚：#121 3.1～3.4、#411 7.1～7.2、#119 1.1～1.6、#120 2.1～2.2、#397 6.1～6.2、#122 4.1～4.3＋4.5 後端、#123 5.1／5.3、#428 8.1～8.4 都已合進 main（ead2bc2）。合併時抓到的：兩邊各加同名型別 `Origin`（改 `SkillOrigin`）、新 check-ui 擋下別條分支的新畫面。第二批（全部照 docs/UI.md）：umanage（8.5）、uchat（8.6～8.7）、pskill（3.5、7.1～7.3 畫面）、pmem（4.4、4.5、5.2）、pbrowser（FR-br-19、1.7、2.3～2.5）。psecret 的畫面（6.1 畫面、6.3 紅字核准卡）等 8.5、8.7 合進 main 再開。截圖比較在 target/ui-compare/。
+- 12-03 17:15：照使用者要求改成同時最多 3 條；pskill、pmem 暫停排隊，等 umanage、uchat 合進 main 再叫回來（工作樹保留，不 stash）。

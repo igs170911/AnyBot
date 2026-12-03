@@ -3,6 +3,7 @@ import { t, useT } from "../../../i18n";
 import type { Provider } from "../../../lib/api";
 import { codedText } from "../../../lib/codedText";
 import { Button } from "../../../ui/Button";
+import { Section } from "../../../ui/Section";
 import { statusOf } from "./status";
 
 function aboutLevel(level: Provider["level"]): string {
@@ -36,67 +37,67 @@ export function TestCard({
   const ok = st.tone === "ok";
   const why = note || (!ok && tested ? codedText(p.test_message) : "");
   return (
-    <section className="sec" aria-label={t("models.test.title")}>
-      <div className="sec-h">
-        <h3>{t("models.test.title")}</h3>
-        <span className="sp" />
-        {fresh && <span className="ago">{t("models.test.justNow")}</span>}
-        <Button size="sm" disabled={busy} onClick={onRetest}>
-          <RefreshCw size={14} />
-          {t("models.test.retest")}
-        </Button>
-      </div>
-      <div className="sbox">
-        {tested ? (
-          <div className="teststat">
-            <span className={ok ? "ic" : "ic bad"}>
-              {ok ? <CircleCheck size={20} /> : <CircleAlert size={20} />}
-            </span>
-            <div>
-              <b>
-                {st.text}
-                {ok &&
-                  p.mode === "agent" &&
-                  t("models.test.level", { level: p.level ?? "C" })}
-              </b>
-              <div className={ok ? "ds" : "ds test-why"}>
-                {ok
-                  ? t("models.test.replied", {
-                      name: p.name,
-                      n: p.model_count,
-                    }) + (p.mode === "agent" ? aboutLevel(p.level) : "")
-                  : why}
-              </div>
+    <Section
+      title={t("models.test.title")}
+      label={t("models.test.title")}
+      action={
+        <>
+          {fresh && <span className="ago">{t("models.test.justNow")}</span>}
+          <Button size="sm" disabled={busy} onClick={onRetest}>
+            <RefreshCw size={16} />
+            {t("models.test.retest")}
+          </Button>
+        </>
+      }
+    >
+      {tested ? (
+        <div className="teststat">
+          <span className={ok ? "ic" : "ic bad"}>
+            {ok ? <CircleCheck size={20} /> : <CircleAlert size={20} />}
+          </span>
+          <div>
+            <b>
+              {st.text}
+              {ok &&
+                p.mode === "agent" &&
+                t("models.test.level", { level: p.level ?? "C" })}
+            </b>
+            <div className={ok ? "ds" : "ds test-why"}>
+              {ok
+                ? t("models.test.replied", {
+                    name: p.name,
+                    n: p.model_count,
+                  }) + (p.mode === "agent" ? aboutLevel(p.level) : "")
+                : why}
             </div>
           </div>
-        ) : (
-          <div className="ds">{t("models.test.untested")}</div>
-        )}
-        {p.models.length > 0 && (
-          <>
-            <div className="chips-h">
-              {t("models.test.models")} <span>{t("models.test.pickHint")}</span>
-            </div>
-            <div className="chips">
-              {p.models.map((m) => (
-                <button
-                  type="button"
-                  key={m}
-                  className={m === model ? "chip on" : "chip"}
-                  aria-pressed={m === model}
-                  onClick={() => onPick(m)}
-                >
-                  {m === model && <Check size={13} />}
-                  {m}
-                  {m === model && (
-                    <small className="cur">{t("models.test.current")}</small>
-                  )}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </section>
+        </div>
+      ) : (
+        <div className="ds">{t("models.test.untested")}</div>
+      )}
+      {p.models.length > 0 && (
+        <>
+          <div className="chips-h">
+            {t("models.test.models")} <span>{t("models.test.pickHint")}</span>
+          </div>
+          <div className="chips">
+            {p.models.map((m) => (
+              <Button
+                key={m}
+                size="sm"
+                aria-pressed={m === model}
+                onClick={() => onPick(m)}
+              >
+                {m === model && <Check size={16} />}
+                {m}
+                {m === model && (
+                  <small className="cur">{t("models.test.current")}</small>
+                )}
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
+    </Section>
   );
 }

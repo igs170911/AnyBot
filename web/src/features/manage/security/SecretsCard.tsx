@@ -1,4 +1,4 @@
-import { FileUp, Plus, Search } from "lucide-react";
+import { FileUp, KeyRound, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { api, type Bot } from "../../../lib/api";
@@ -9,6 +9,9 @@ import {
   secretsApi,
 } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
+import { EmptyState } from "../../../ui/EmptyState";
+import { SearchField } from "../../../ui/SearchField";
+import { Section } from "../../../ui/Section";
 import { Segmented } from "../../../ui/Segmented";
 import { DeleteSecretDialog } from "./DeleteSecretDialog";
 import { ImportDialog } from "./ImportDialog";
@@ -59,21 +62,22 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
 
   const shown = list ? filterSecrets(list, tab, query) : [];
   return (
-    <section className="card secrets">
-      <div className="secrets-head">
-        <h3>{t("security.card.title")}</h3>
-        <div className="secrets-head-actions">
+    <Section
+      title={t("security.card.title")}
+      hint={t("security.card.blurb")}
+      action={
+        <>
           <Button size="sm" onClick={() => setImporting(true)}>
-            <FileUp size={14} />
+            <FileUp size={16} />
             {t("security.card.import")}
           </Button>
           <Button variant="primary" size="sm" onClick={() => setEditing("new")}>
-            <Plus size={14} />
+            <Plus size={16} />
             {t("security.card.add")}
           </Button>
-        </div>
-      </div>
-      <p className="sub">{t("security.card.blurb")}</p>
+        </>
+      }
+    >
       <div className="secrets-bar">
         <Segmented
           label={t("security.card.kind")}
@@ -81,16 +85,13 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
           options={tabs()}
           onChange={setTab}
         />
-        <label className="manage-search secrets-search">
-          <Search size={15} />
-          <input
-            type="search"
-            placeholder={t("security.card.search")}
-            aria-label={t("security.card.search")}
+        <div className="secrets-search">
+          <SearchField
+            label={t("security.card.search")}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={setQuery}
           />
-        </label>
+        </div>
       </div>
       {error && (
         <p className="error" role="alert">
@@ -98,11 +99,14 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
         </p>
       )}
       {list && shown.length === 0 && (
-        <div className="empty">
-          {list.length === 0
-            ? t("security.card.none")
-            : t("security.card.noMatch")}
-        </div>
+        <EmptyState
+          icon={KeyRound}
+          text={
+            list.length === 0
+              ? t("security.card.none")
+              : t("security.card.noMatch")
+          }
+        />
       )}
       <ul className="secret-list">
         {shown.map((s) => (
@@ -137,6 +141,6 @@ export function SecretsCard({ onList }: { onList: (l: SecretList) => void }) {
           onDeleted={done}
         />
       )}
-    </section>
+    </Section>
   );
 }

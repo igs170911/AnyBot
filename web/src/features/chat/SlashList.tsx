@@ -2,6 +2,7 @@ import { Puzzle } from "lucide-react";
 import type { RefObject } from "react";
 import { t, useT } from "../../i18n";
 import type { SlashSkill } from "../../lib/api";
+import { RowButton } from "../../ui/RowButton";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** The skills matching what follows the `/`, to pick with the arrow keys (FR-chat-6). */
@@ -27,8 +28,7 @@ export function SlashList({
     >
       {matches.map((s, i) => (
         <li key={s.id}>
-          <button
-            type="button"
+          <RowButton
             className={i === active ? "on" : ""}
             tabIndex={-1}
             aria-current={i === active}
@@ -38,10 +38,10 @@ export function SlashList({
               pick(s);
             }}
           >
-            <Puzzle size={14} aria-hidden="true" />
+            <Puzzle size={16} aria-hidden="true" />
             <b>{s.name}</b>
             {s.hint ? <span className="slash-hint">{s.hint}</span> : null}
-          </button>
+          </RowButton>
         </li>
       ))}
     </ul>

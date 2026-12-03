@@ -2,6 +2,7 @@ import { type LucideIcon, MoreHorizontal, Sparkles } from "lucide-react";
 import { Fragment, useEffect, useRef } from "react";
 import { t, useT } from "../../i18n";
 import { MenuItem as Line, MENU, MenuNote, MenuSep } from "../../ui/Menu";
+import { RowButton } from "../../ui/RowButton";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** One line of a message's ⋯ menu. */
@@ -82,8 +83,7 @@ export function MessageMenu(props: {
   }, [open, setOpen]);
   return (
     <span className="msg-menu" ref={box}>
-      <button
-        type="button"
+      <RowButton
         className="msg-more"
         aria-label={t("chat.msg.moreOptions")}
         aria-expanded={open}
@@ -95,7 +95,7 @@ export function MessageMenu(props: {
         }}
       >
         <MoreHorizontal size={16} />
-      </button>
+      </RowButton>
       {open ? (
         <span className={`msg-pop ${MENU}`} role="menu" ref={pop}>
           {items.map((it, i) => (

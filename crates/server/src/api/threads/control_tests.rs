@@ -65,7 +65,7 @@ async fn the_length_bar_reports_percent_and_limits() {
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.json["window"], 128_000);
     // an empty conversation: only the system prompt and the tool list
-    assert!(r.json["percent"].as_u64().unwrap() <= 1, "{}", r.json);
+    assert!(r.json["percent"].as_u64().unwrap() <= 3, "{}", r.json);
     assert_eq!(r.json["start_pct"], 50);
     assert_eq!(r.json["summarized"], false);
 }

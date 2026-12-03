@@ -1,10 +1,10 @@
-import { FileUp, X } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError } from "../../../lib/api";
 import { errorText } from "../../../lib/apiError";
 import { type ImportRow, secretsApi } from "../../../lib/secretsApi";
-import { Button } from "../../../ui/Button";
+import { Dialog } from "../../../ui/Dialog";
+import { ListRow } from "../../../ui/ListRow";
 import { StatusPill } from "../../../ui/StatusPill";
 import { saving } from "../../../ui/toastStore";
 
@@ -50,58 +50,45 @@ export function ImportDialog({
 
   const ready = rows?.filter((r) => r.status === "ok").length ?? 0;
   return (
-    <div className="overlay">
-      <div
-        className="dialog secret-dialog secret-import"
-        role="dialog"
-        aria-label={t("security.import.title")}
-      >
-        <h2>
-          <FileUp size={18} />
-          {t("security.import.title")}
-          <button
-            type="button"
-            className="icon-btn dialog-x"
-            aria-label={t("security.dialog.close")}
-            onClick={onClose}
-          >
-            <X size={18} />
-          </button>
-        </h2>
-        <p className="sub">{t("security.import.blurb")}</p>
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          aria-label={t("security.import.file")}
-          onChange={(e) => pick(e.target.files?.[0])}
-        />
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {rows && (
-          <ul className="import-rows">
-            {rows.map((r) => (
-              <li key={r.line}>
-                <b>{r.name}</b>
-                <span className="sub">
-                  {[r.username, r.site]
-                    .filter(Boolean)
-                    .join(t("security.join"))}
-                </span>
-                <StatusPill status={PILL[r.status]}>{statusText(r)}</StatusPill>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="actions">
-          <Button onClick={onClose}>{t("security.dialog.cancel")}</Button>
-          <Button variant="primary" disabled={ready === 0} onClick={run}>
-            {t("security.import.run", { n: ready })}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <Dialog
+      title={t("security.import.title")}
+      label={t("security.import.title")}
+      onClose={onClose}
+      confirm={{
+        label: t("security.import.run", { n: ready }),
+        disabled: ready === 0,
+        onClick: () => void run(),
+      }}
+    >
+      <p className="sub">{t("security.import.blurb")}</p>
+      <input
+        type="file"
+        accept=".csv,text/csv"
+        aria-label={t("security.import.file")}
+        onChange={(e) => pick(e.target.files?.[0])}
+      />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {rows && (
+        <ul className="import-rows">
+          {rows.map((r) => (
+            <li key={r.line}>
+              <ListRow
+                title={r.name}
+                meta={[r.username, r.site]}
+                status={
+                  <StatusPill status={PILL[r.status]}>
+                    {statusText(r)}
+                  </StatusPill>
+                }
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
   );
 }

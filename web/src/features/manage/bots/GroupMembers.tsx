@@ -1,8 +1,11 @@
-import { GripVertical } from "lucide-react";
 import { useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
 import { t, useT } from "../../../i18n";
 import { api, type Bot } from "../../../lib/api";
+import { ListRow } from "../../../ui/ListRow";
+import { RowActions } from "../../../ui/RowActions";
+import { Section } from "../../../ui/Section";
+import { Toggle } from "../../../ui/Toggle";
 import { saving } from "../../../ui/toastStore";
 import { moveMember, toggleMember } from "./members";
 
@@ -34,9 +37,7 @@ export function GroupMembers({
   }
 
   return (
-    <section className="card">
-      <h3>{t("bots.groupMembers")}</h3>
-      <p className="sub">{t("bots.groupHint")}</p>
+    <Section title={t("bots.groupMembers")} hint={t("bots.groupHint")}>
       <ul className="member-list">
         {rows.map((b) => {
           const on = members.includes(b.id);
@@ -54,22 +55,25 @@ export function GroupMembers({
                 setDragging(null);
               }}
             >
-              <span className="grip" aria-hidden="true">
-                {on ? <GripVertical size={16} /> : null}
-              </span>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={on}
-                  onChange={() => void save(toggleMember(members, b.id))}
-                />
-                <BotFace face={b.face} scale={1.5} />
-                <span>{b.name}</span>
-              </label>
+              <ListRow
+                lead={<BotFace face={b.face} scale={1.5} />}
+                title={b.name}
+                actions={
+                  <RowActions
+                    toggle={
+                      <Toggle
+                        label={b.name}
+                        on={on}
+                        onChange={() => void save(toggleMember(members, b.id))}
+                      />
+                    }
+                  />
+                }
+              />
             </li>
           );
         })}
       </ul>
-    </section>
+    </Section>
   );
 }

@@ -1,10 +1,11 @@
-import "../../../ui/page.css";
-import { CircleDollarSign } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useT } from "../../../i18n";
 import { activityApi } from "../../../lib/activityApi";
 import type { Provider } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
+import { FieldRow } from "../../../ui/FieldRow";
+import { Section } from "../../../ui/Section";
+import { TextField } from "../../../ui/TextField";
 import { saving } from "../../../ui/toastStore";
 
 const text = (n: number | null) => (n === null ? "" : String(n));
@@ -32,16 +33,13 @@ export function PricePanel({ p }: { p: Provider }) {
   }, [p.id]);
   const bad = [input, output].some((s) => s.trim() !== "" && !(Number(s) >= 0));
   return (
-    <section className="sec" aria-label={t("models.price.title")}>
-      <div className="sec-h">
-        <h3>
-          <CircleDollarSign size={15} />
-          {t("models.price.title")}
-        </h3>
-      </div>
-      <p className="sub">{t("models.price.help")}</p>
+    <Section
+      title={t("models.price.title")}
+      label={t("models.price.title")}
+      hint={t("models.price.help")}
+    >
       <form
-        className="price-row"
+        className="price-form"
         onSubmit={(e) => {
           e.preventDefault();
           void saving(
@@ -50,28 +48,28 @@ export function PricePanel({ p }: { p: Provider }) {
           );
         }}
       >
-        <label>
-          {t("models.price.input")}
-          <input
-            className="pg-field"
+        <FieldRow label={t("models.price.input")}>
+          <TextField
+            aria-label={t("models.price.input")}
             inputMode="decimal"
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
-        </label>
-        <label>
-          {t("models.price.output")}
-          <input
-            className="pg-field"
+        </FieldRow>
+        <FieldRow label={t("models.price.output")}>
+          <TextField
+            aria-label={t("models.price.output")}
             inputMode="decimal"
             value={output}
             onChange={(e) => setOutput(e.target.value)}
           />
-        </label>
-        <Button type="submit" size="sm" disabled={bad}>
-          {t("models.price.save")}
-        </Button>
+        </FieldRow>
+        <FieldRow label="">
+          <Button type="submit" size="sm" disabled={bad}>
+            {t("models.price.save")}
+          </Button>
+        </FieldRow>
       </form>
-    </section>
+    </Section>
   );
 }

@@ -35,6 +35,7 @@ export const SETTINGS = {
     "bot.permission_mode": set("rules", "bot"),
     "bot.max_steps": set(50, "bot"),
     "bot.work_dir": set(""),
+    "bot.memory.curate": set(true),
   },
 };
 

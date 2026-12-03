@@ -51,14 +51,18 @@ export async function securityCases(page: Page, context: Context, tag: string) {
   await dlg.getByRole("button", { name: "取消" }).click();
   await expect(dlg).toHaveCount(0);
 
-  await page.getByRole("button", { name: `顯示 登入${tag} 的內容` }).click();
+  await page
+    .locator(".ui-list-row", { hasText: `登入${tag}` })
+    .getByRole("button", { name: "更多" })
+    .click();
+  await page.getByRole("menuitem", { name: `顯示 登入${tag} 的內容` }).click();
   const reveal = page.getByRole("dialog", { name: `登入${tag} 的內容` });
   await expand(page, `${tag}-secret-reveal-dialog`, reveal);
   await reveal.getByLabel("登入密碼").fill(PASSWORD);
   await reveal.getByRole("button", { name: "顯示", exact: true }).click();
   await expect(reveal).toContainText("pw-expand-1");
   await expand(page, `${tag}-secret-revealed`, reveal);
-  await reveal.getByRole("button", { name: "關閉" }).click();
+  await reveal.getByRole("button", { name: "取消" }).click();
 
   await page.getByRole("button", { name: "匯入 CSV" }).click();
   await expand(
@@ -71,8 +75,12 @@ export async function securityCases(page: Page, context: Context, tag: string) {
     .getByRole("button", { name: "取消" })
     .click();
 
-  await page.getByRole("button", { name: `刪除 展開${tag}` }).click();
-  const ask = page.getByRole("alertdialog", { name: "刪除秘密" });
+  await page
+    .locator(".ui-list-row", { hasText: `展開${tag}` })
+    .getByRole("button", { name: "更多" })
+    .click();
+  await page.getByRole("menuitem", { name: `刪除 展開${tag}` }).click();
+  const ask = page.getByRole("dialog", { name: "刪除秘密" });
   await expand(page, `${tag}-secret-delete-dialog`, ask);
   await ask.getByRole("button", { name: "取消" }).click();
   await context.request.delete(`/api/secrets/${secret.id}`);

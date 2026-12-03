@@ -51,11 +51,13 @@ test("secret_add_edit_delete_and_value_never_returned", async ({
 
   // Delete asks first.
   const renamed = page.locator(".secret-row", { hasText: "github-ci" });
-  await renamed.getByRole("button", { name: "刪除 github-ci" }).click();
-  const ask = page.getByRole("alertdialog", { name: "刪除秘密" });
+  await renamed.getByRole("button", { name: "更多" }).click();
+  await page.getByRole("menuitem", { name: "刪除 github-ci" }).click();
+  const ask = page.getByRole("dialog", { name: "刪除秘密" });
   await ask.getByRole("button", { name: "取消" }).click();
   await expect(renamed).toBeVisible();
-  await renamed.getByRole("button", { name: "刪除 github-ci" }).click();
+  await renamed.getByRole("button", { name: "更多" }).click();
+  await page.getByRole("menuitem", { name: "刪除 github-ci" }).click();
   await ask.getByRole("button", { name: "刪除", exact: true }).click();
   await expect(renamed).toHaveCount(0);
 });
@@ -114,7 +116,7 @@ test("recovery_key_first_time_then_password", async ({ page, context }) => {
   await login(context);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/manage/security");
-  const card = page.locator(".card.recovery");
+  const card = page.locator(".ui-section", { hasText: "還原金鑰" });
   await expect(card).toBeVisible();
   const first = card.getByRole("button", { name: "顯示還原金鑰" });
   if (await first.isVisible()) {
@@ -136,6 +138,6 @@ test("recovery_key_first_time_then_password", async ({ page, context }) => {
   // Typing wrong words into the restore box changes nothing and says why.
   await card.getByText("換電腦或鑰匙圈壞了").click();
   await card.getByLabel("24 個還原字").fill("abandon abandon abandon");
-  await card.getByRole("button", { name: "解鎖" }).click();
+  await card.getByRole("button", { name: "解鎖", exact: true }).click();
   await expect(page.getByText(/還原金鑰不對/)).toBeVisible();
 });

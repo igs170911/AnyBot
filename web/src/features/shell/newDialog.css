@@ -136,7 +136,7 @@
   font-size: var(--fs-caption);
 }
 
-.new-members label {
+.new-member {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -146,7 +146,7 @@
   font-size: var(--fs-body);
 }
 
-.new-members label.on {
+.new-member.on {
   border-color: var(--ink);
 }
 

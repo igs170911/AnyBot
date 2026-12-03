@@ -8,6 +8,10 @@ import { BotPage } from "./BotPage";
 import { NewBotDialog } from "./NewBotDialog";
 import "./bots.css";
 import { Button } from "../../../ui/Button";
+import { ListRow } from "../../../ui/ListRow";
+import { Page } from "../../../ui/Page";
+import { RowActions } from "../../../ui/RowActions";
+import { TileCard } from "../../../ui/TileCard";
 
 function Grid({ openNew }: { openNew: boolean }) {
   useT();
@@ -38,48 +42,50 @@ function Grid({ openNew }: { openNew: boolean }) {
   }
 
   return (
-    <>
-      <div className="page-head">
+    <Page
+      title="Bot"
+      actions={
         <Button onClick={() => setAdding(true)}>
           <Plus size={16} />
           {t("bots.newBot")}
         </Button>
-      </div>
+      }
+    >
       {error && <p className="msg bad">{error}</p>}
       {bots && (
-        <ul className="tiles big">
+        <ul className="bot-grid">
           {bots.map((b) => (
             <li key={b.id}>
-              <a className="tile" href={`#/manage/bot/${b.id}`}>
+              <TileCard name={b.name} href={`#/manage/bot/${b.id}`}>
                 <ChatFace bot={b} bots={bots} scale={5} />
-                <span>{b.name}</span>
-              </a>
+              </TileCard>
             </li>
           ))}
           <li>
-            <a className="tile dashed" href="#/manage/bot/default">
+            <TileCard name={t("bots.defaultAll")} href="#/manage/bot/default">
               <SlidersHorizontal size={28} />
-              <span>{t("bots.defaultAll")}</span>
-            </a>
+            </TileCard>
           </li>
         </ul>
       )}
       {gone.length > 0 && (
-        <ul className="gone">
+        <div>
           {gone.map((b) => (
-            <li key={b.id}>
-              <span className="sub">{t("bots.deleted", { name: b.name })}</span>
-              <button
-                type="button"
-                className="link-btn"
-                onClick={() => void restore(b.id)}
-              >
-                <Undo2 size={14} />
-                {t("bots.restore")}
-              </button>
-            </li>
+            <ListRow
+              key={b.id}
+              title={t("bots.deleted", { name: b.name })}
+              actions={
+                <RowActions
+                  primary={{
+                    icon: Undo2,
+                    label: t("bots.restore"),
+                    onClick: () => void restore(b.id),
+                  }}
+                />
+              }
+            />
           ))}
-        </ul>
+        </div>
       )}
       {adding && (
         <NewBotDialog
@@ -90,16 +96,11 @@ function Grid({ openNew }: { openNew: boolean }) {
           created={(id) => go(`#/manage/bot/${id}`)}
         />
       )}
-    </>
+    </Page>
   );
 }
 
 export function BotsPage({ sub }: { sub?: string }) {
   if (sub && sub !== "new") return <BotPage key={sub} who={sub} />;
-  return (
-    <>
-      <h1>Bot</h1>
-      <Grid key={sub} openNew={sub === "new"} />
-    </>
-  );
+  return <Grid key={sub} openNew={sub === "new"} />;
 }

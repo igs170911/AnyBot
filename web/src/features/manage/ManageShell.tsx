@@ -4,20 +4,23 @@ import {
   Cpu,
   HardDrive,
   Lock,
+  type LucideIcon,
   Puzzle,
   SlidersHorizontal,
 } from "lucide-react";
-import type { ComponentType } from "react";
 import { type Key, useT } from "../../i18n";
+import { EmptyState } from "../../ui/EmptyState";
+import { Page } from "../../ui/Page";
 import { BotsPage } from "./bots/BotsPage";
 import { ModelsPage } from "./models/ModelsPage";
 import { SecurityPage } from "./security/SecurityPage";
+import { SkillsRoute } from "./skills/SkillsRoute";
 import { SystemPage } from "./system/SystemPage";
 
 export const ITEMS: {
   id: string;
   label: Key;
-  Icon: ComponentType<{ size?: number }>;
+  Icon: LucideIcon;
 }[] = [
   { id: "bot", label: "manage.bot", Icon: Bot },
   { id: "models", label: "manage.models", Icon: Cpu },
@@ -52,21 +55,22 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
           ))}
         </ul>
       </nav>
-      <main className="main manage-main">
-        <div className={current?.id === "models" ? "col wide" : "col"}>
-          {current && current.id !== "bot" && <h1>{t(current.label)}</h1>}
-          {current?.id === "bot" ? (
-            <BotsPage sub={sub} />
-          ) : current?.id === "system" ? (
-            <SystemPage />
-          ) : current?.id === "security" ? (
-            <SecurityPage />
-          ) : current?.id === "models" ? (
-            <ModelsPage sub={sub} />
-          ) : (
-            <div className="empty">{t("manage.empty")}</div>
-          )}
-        </div>
+      <main className="main">
+        {current?.id === "bot" ? (
+          <BotsPage sub={sub} />
+        ) : current?.id === "system" ? (
+          <SystemPage />
+        ) : current?.id === "security" ? (
+          <SecurityPage />
+        ) : current?.id === "models" ? (
+          <ModelsPage sub={sub} />
+        ) : current?.id === "skills" ? (
+          <SkillsRoute sub={sub} />
+        ) : (
+          <Page title={current ? t(current.label) : undefined}>
+            <EmptyState icon={current?.Icon ?? Bot} text={t("manage.empty")} />
+          </Page>
+        )}
       </main>
     </div>
   );

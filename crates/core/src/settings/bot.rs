@@ -67,4 +67,11 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
         internal: false,
     },
+    SettingDef {
+        key: "bot.memory.curate",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Bool { default: true },
+        internal: false,
+    },
 ];

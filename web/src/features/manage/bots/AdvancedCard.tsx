@@ -1,8 +1,12 @@
-import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { t, useT } from "../../../i18n";
 import type { BotSettings } from "../../../lib/api";
 import { ADVANCED, type Kind } from "../../../ui/botSettings";
+import { Disclosure } from "../../../ui/Disclosure";
+import { FieldRow } from "../../../ui/FieldRow";
+import { IconButton } from "../../../ui/IconButton";
+import { TextField } from "../../../ui/TextField";
+import { Toggle } from "../../../ui/Toggle";
 
 function Control({
   label,
@@ -16,9 +20,11 @@ function Control({
   onChange: (v: unknown) => void;
 }) {
   useT();
+  if (kind.type === "bool")
+    return <Toggle label={label} on={value !== false} onChange={onChange} />;
   const numeric = kind.type === "int";
   return (
-    <input
+    <TextField
       aria-label={label}
       key={String(value)}
       type={numeric ? "number" : "text"}
@@ -48,67 +54,44 @@ export function AdvancedCard({
   reset: (key: string) => void;
 }) {
   useT();
-  const [open, setOpen] = useState(false);
   const ownSource = isDefault ? "default" : "bot";
   const own = ADVANCED.filter(
     (a) => settings[a.key]?.source === ownSource,
   ).length;
+  const summary =
+    own > 0
+      ? `${t("bots.advanced")}${t("common.dot")}${
+          isDefault
+            ? t("bots.changedDefault", { n: own })
+            : t("bots.changedBot", { n: own })
+        }`
+      : t("bots.advanced");
   return (
-    <section className="advanced">
-      <button
-        type="button"
-        className="adv-head"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-        {t("bots.advanced")}
-        {own > 0 && (
-          <span className="sub">
-            {t("common.dot")}
-            {isDefault
-              ? t("bots.changedDefault", { n: own })
-              : t("bots.changedBot", { n: own })}
-          </span>
-        )}
-      </button>
-      {open && (
-        <div className="card list">
-          {ADVANCED.map(({ key, label, kind }) => {
-            const s = settings[key];
-            const mine = s?.source === ownSource;
-            return (
-              <div key={key} className={`line${mine ? " own" : ""}`}>
-                <span>{label}</span>
-                <span className="val">
-                  <Control
-                    label={label}
-                    kind={kind}
-                    value={s?.value}
-                    onChange={(v) => set(key, v)}
-                  />
-                  {mine && <i className="own-dot" />}
-                </span>
-                {mine && (
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={t("bots.restoreItem", { label })}
-                    onClick={() => reset(key)}
-                  >
-                    <RotateCcw size={15} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-      {open && (
-        <p className="legend sub">
-          {isDefault ? t("bots.legendDefault") : t("bots.legendBot")}
-        </p>
-      )}
-    </section>
+    <Disclosure title={summary}>
+      {ADVANCED.map(({ key, label, kind }) => {
+        const s = settings[key];
+        const mine = s?.source === ownSource;
+        return (
+          <FieldRow key={key} label={label} mode={mine ? "own" : "inherit"}>
+            <Control
+              label={label}
+              kind={kind}
+              value={s?.value}
+              onChange={(v) => set(key, v)}
+            />
+            {mine && (
+              <IconButton
+                icon={RotateCcw}
+                label={t("bots.restoreItem", { label })}
+                onClick={() => reset(key)}
+              />
+            )}
+          </FieldRow>
+        );
+      })}
+      <p className="legend sub">
+        {isDefault ? t("bots.legendDefault") : t("bots.legendBot")}
+      </p>
+    </Disclosure>
   );
 }

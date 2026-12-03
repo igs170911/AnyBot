@@ -1,8 +1,7 @@
-import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import { type Secret, secretsApi } from "../../../lib/secretsApi";
-import { Button } from "../../../ui/Button";
+import { Dialog } from "../../../ui/Dialog";
 import { saving } from "../../../ui/toastStore";
 
 /** Deleting cannot be undone, so it asks first. */
@@ -27,24 +26,18 @@ export function DeleteSecretDialog({
     if (done) onDeleted();
   }
   return (
-    <div className="overlay">
-      <div
-        className="dialog"
-        role="alertdialog"
-        aria-label={t("security.del.label")}
-      >
-        <h2>
-          <Trash2 size={18} />
-          {t("security.del.title", { name: secret.name })}
-        </h2>
-        <p>{t("security.del.body")}</p>
-        <div className="actions">
-          <Button onClick={onClose}>{t("security.del.cancel")}</Button>
-          <Button variant="danger" disabled={busy} onClick={remove}>
-            {t("security.del.delete")}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <Dialog
+      title={t("security.del.title", { name: secret.name })}
+      label={t("security.del.label")}
+      onClose={onClose}
+      confirm={{
+        label: t("security.del.delete"),
+        variant: "danger",
+        disabled: busy,
+        onClick: () => void remove(),
+      }}
+    >
+      <p>{t("security.del.body")}</p>
+    </Dialog>
   );
 }

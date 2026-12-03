@@ -38,7 +38,7 @@ function setup(extra: Record<string, unknown> = {}) {
   });
 }
 const openMenu = async () =>
-  fireEvent.click(await screen.findByLabelText(t("bots.more")));
+  fireEvent.click(await screen.findByLabelText(t("common.more")));
 
 describe("BotPage header", () => {
   it("renaming_on_blur_puts_the_new_name_and_blank_restores_the_old", async () => {
@@ -106,7 +106,7 @@ describe("BotPage header", () => {
     await openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: t("bots.delete") }));
     expect(screen.getByText(t("bots.deleteBody", { n: 3 }))).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: t("bots.cancel") }));
+    fireEvent.click(screen.getByRole("button", { name: t("common.cancel") }));
     expect(api.called("DELETE /bots/:id")).toHaveLength(0);
     await openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: t("bots.delete") }));
@@ -218,6 +218,32 @@ describe("BotPage body", () => {
     expect(screen.queryByLabelText(t("ui.advanced.maxSteps"))).toBeNull();
   });
 
+  // FR-mem-28
+  it("advanced_card_switches_the_background_tidying_of_memory", async () => {
+    const api = setup({
+      "PUT /settings/:key": (b: unknown) => ({
+        value: (b as { value: unknown }).value,
+        source: "bot",
+      }),
+    });
+    render(<BotsPage sub="1" />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(t("bots.advanced")),
+      }),
+    );
+    const sw = screen.getByRole("switch", {
+      name: t("ui.advanced.memoryCurate"),
+    });
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(sw);
+    await waitFor(() =>
+      expect(
+        api.called("PUT /settings/:key").map((c) => [c.path, c.body]),
+      ).toEqual([["/settings/bot.memory.curate", { value: false }]]),
+    );
+  });
+
   it("history_restore_reloads_the_bot_and_its_settings", async () => {
     const api = setup({
       "GET /history/bot/:id": {
@@ -299,7 +325,7 @@ describe("Group chat page", () => {
     render(<BotsPage sub="5" />);
     await screen.findByText(t("bots.groupMembers"));
     const names = Array.from(
-      document.querySelectorAll(".member-row label span"),
+      document.querySelectorAll(".member-row .ui-list-title"),
     ).map((e) => e.textContent);
     expect(names).toEqual(["Ben", "Ann"]);
     expect(screen.queryByLabelText(t("bots.instructions"))).toBeNull();
@@ -311,7 +337,7 @@ describe("Group chat page", () => {
   it("unticking_saves_the_members_and_a_failure_puts_them_back", async () => {
     const api = group();
     render(<BotsPage sub="5" />);
-    const ann = (await screen.findByLabelText("Ann")) as HTMLInputElement;
+    const ann = await screen.findByRole("switch", { name: "Ann" });
     fireEvent.click(ann);
     await waitFor(() =>
       expect(api.called("PUT /bots/:id/members")[0]?.body).toEqual({
@@ -323,7 +349,7 @@ describe("Group chat page", () => {
     await waitFor(() =>
       expect(api.called("PUT /bots/:id/members")).toHaveLength(2),
     );
-    await waitFor(() => expect(ann.checked).toBe(false));
+    await waitFor(() => expect(ann.getAttribute("aria-checked")).toBe("false"));
   });
 
   it("dragging_a_member_onto_another_reorders_them", async () => {

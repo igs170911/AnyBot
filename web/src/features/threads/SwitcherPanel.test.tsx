@@ -54,7 +54,7 @@ function routes(
     "POST /bots/:id/threads": thread(50, 1),
   });
 }
-const find = () => screen.getByRole("textbox") as HTMLInputElement;
+const find = () => screen.getByRole("searchbox") as HTMLInputElement;
 
 describe("SwitcherPanel", () => {
   it("lists the Bot's conversations and marks the current one", async () => {

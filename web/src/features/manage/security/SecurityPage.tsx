@@ -1,5 +1,7 @@
 import { useCallback, useState } from "react";
+import { useT } from "../../../i18n";
 import { type SecretList, secretsApi } from "../../../lib/secretsApi";
+import { Page } from "../../../ui/Page";
 import { RulesPanel } from "../gate/RulesPanel";
 import { RecoveryCard } from "./RecoveryCard";
 import { SecretsCard } from "./SecretsCard";
@@ -12,8 +14,9 @@ export function SecurityPage() {
     "locked" | "recovery_acknowledged"
   > | null>(null);
   const onList = useCallback((l: SecretList) => setMeta(l), []);
+  const t = useT();
   return (
-    <>
+    <Page kind="settings" title={t("manage.security")}>
       <SecretsCard onList={onList} />
       {meta && (
         <RecoveryCard
@@ -24,6 +27,6 @@ export function SecurityPage() {
         />
       )}
       <RulesPanel bot={0} />
-    </>
+    </Page>
   );
 }

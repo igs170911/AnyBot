@@ -50,6 +50,12 @@ export const zhTW = {
   common: {
     save: "儲存",
     cancel: "取消",
+    confirm: "確定",
+    retry: "重試",
+    loading: "載入中",
+    clear: "清除",
+    more: "更多",
+    filter: "篩選",
     close: "關閉",
     done: "完成",
     gotIt: "知道了",

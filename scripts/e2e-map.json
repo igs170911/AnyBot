@@ -25,13 +25,15 @@
     "ui-agent.spec.ts",
     "expand.spec.ts",
     "zz-acp-client.spec.ts",
-    "loop-ask.spec.ts"
+    "loop-ask.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/files/": [
     "files.spec.ts",
     "outputs.spec.ts",
     "outputs-more.spec.ts",
-    "expand.spec.ts"
+    "expand.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/manage/bots/": [
     "bots.spec.ts",
@@ -40,12 +42,19 @@
     "face.spec.ts",
     "group.spec.ts",
     "expand.spec.ts",
-    "gateui.spec.ts"
+    "gateui.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/manage/gate/": [
     "gate.spec.ts",
     "expand.spec.ts",
-    "gateui.spec.ts"
+    "gateui.spec.ts",
+    "pages.spec.ts"
+  ],
+  "web/src/features/manage/skills/": [
+    "skills.spec.ts",
+    "expand.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/manage/models/": [
     "models.spec.ts",
@@ -53,25 +62,29 @@
     "usage.spec.ts",
     "p149.spec.ts",
     "expand.spec.ts",
-    "usage-credit.spec.ts"
+    "usage-credit.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/manage/security/": [
     "secrets.spec.ts",
     "secrets-kinds.spec.ts",
-    "expand.spec.ts"
+    "expand.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/manage/system/": [
     "https.spec.ts",
     "storage.spec.ts",
     "sandbox.spec.ts",
     "i18n.spec.ts",
-    "expand.spec.ts"
+    "expand.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/manage/ManageShell": [
     "bots.spec.ts",
     "models.spec.ts",
     "secrets.spec.ts",
-    "shell.spec.ts"
+    "shell.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/notify/": [
     "notify.spec.ts",
@@ -96,13 +109,15 @@
     "tips.spec.ts",
     "expand.spec.ts",
     "gateui.spec.ts",
-    "railmenu.spec.ts"
+    "railmenu.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/tasks/": [
     "outputs.spec.ts",
     "usage.spec.ts",
     "activity.spec.ts",
-    "usage-credit.spec.ts"
+    "usage-credit.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/features/threads/": [
     "threads.spec.ts",
@@ -116,7 +131,8 @@
     "expand.spec.ts",
     "railmenu.spec.ts",
     "design.spec.ts",
-    "shell.spec.ts"
+    "shell.spec.ts",
+    "pages.spec.ts"
   ],
   "web/src/i18n/": [
     "i18n.spec.ts"

@@ -1,6 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dismiss, expand, filesDrawerCases, menu } from "./expandHelpers";
 import { securityCases } from "./expandSecurity";
+import { skillsCases } from "./expandSkills";
+import { designPopoverCases } from "./expandUi";
 import { fakeService, login, makeBot, SCREENS } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
 
@@ -238,7 +240,9 @@ async function manageCases(page: Page, tag: string, mainId: number) {
   await model.click();
   await expand(page, `${tag}-model-picker`, page.getByRole("listbox"), model);
   await page.keyboard.press("Escape");
-  const headMore = page.getByRole("button", { name: "更多", exact: true });
+  const headMore = page
+    .getByRole("button", { name: "更多", exact: true })
+    .first();
   await headMore.click();
   await expand(page, `${tag}-bot-more-menu`, menu(page), headMore);
 
@@ -270,6 +274,7 @@ for (const [tag, size] of [
       else await railCases(page, tag);
       await manageCases(page, tag, main);
       await securityCases(page, context, tag);
+      await skillsCases(page, tag);
     } finally {
       await svc.stop();
     }
@@ -459,5 +464,16 @@ for (const [tag, size] of [
     } finally {
       await svc.stop();
     }
+  });
+}
+
+for (const [tag, size] of [
+  ["desktop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`expand_shared_ui_${tag}`, async ({ page, context }) => {
+    await login(context);
+    await page.setViewportSize(size);
+    await designPopoverCases(page, tag);
   });
 }

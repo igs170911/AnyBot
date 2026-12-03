@@ -1,6 +1,7 @@
 import { SmilePlus } from "lucide-react";
 import { type RefObject, useRef } from "react";
 import { t, useT } from "../../i18n";
+import { RowButton } from "../../ui/RowButton";
 import { type Align, usePlacement } from "../../ui/usePlacement";
 
 /** The reactions offered at once; the rest sit under 「更多表情符號」. */
@@ -51,30 +52,28 @@ export function ReactionPicker(props: {
     >
       <div className="react-quick">
         {QUICK.map((e) => (
-          <button
-            key={e}
-            type="button"
+          <RowButton
             className={props.mine.includes(e) ? "on" : undefined}
+            key={e}
             aria-label={e}
             onClick={() => props.onPick(e)}
           >
             {e}
-          </button>
+          </RowButton>
         ))}
       </div>
       <div className="react-sep" />
       <p className="react-cap">{t("chat.react.more")}</p>
       <div className="react-grid">
         {MORE.map((e) => (
-          <button
-            key={e}
-            type="button"
+          <RowButton
             className={props.mine.includes(e) ? "on" : undefined}
+            key={e}
             aria-label={e}
             onClick={() => props.onPick(e)}
           >
             {e}
-          </button>
+          </RowButton>
         ))}
       </div>
     </div>
@@ -102,20 +101,18 @@ export function ReactionPills(props: {
   return (
     <div className="reacts">
       {props.emojis.map((e) => (
-        <button
-          key={e}
-          type="button"
+        <RowButton
           className={fresh.includes(e) ? "react mine fresh" : "react mine"}
+          key={e}
           title={t("chat.react.mine")}
           aria-label={t("chat.react.remove", { e })}
           onClick={() => props.onRemove(e)}
         >
           <span className="react-e">{e}</span>
           <span className="react-n">1</span>
-        </button>
+        </RowButton>
       ))}
-      <button
-        type="button"
+      <RowButton
         className="react add"
         ref={add}
         title={t("chat.react.add")}
@@ -124,7 +121,7 @@ export function ReactionPills(props: {
         onClick={() => props.setPicking(!props.picking)}
       >
         <SmilePlus size={15} />
-      </button>
+      </RowButton>
       {props.picking ? (
         <ReactionPicker
           anchor={add}

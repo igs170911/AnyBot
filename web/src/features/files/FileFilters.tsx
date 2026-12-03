@@ -1,7 +1,10 @@
 import { LayoutGrid, List } from "lucide-react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
-import { Button } from "../../ui/Button";
+import { FilterBar } from "../../ui/FilterBar";
+import { IconButton } from "../../ui/IconButton";
+import { SearchField } from "../../ui/SearchField";
+import { Select } from "../../ui/Select";
 
 export type FileRange = "all" | "today" | "week" | "month";
 export type FileFilter = {
@@ -43,75 +46,68 @@ export function FileFilters({
 }) {
   const t = useT();
   const set = (patch: Partial<FileFilter>) => onChange({ ...value, ...patch });
+  const bot = bots.filter((b) => b.kind === "bot");
   return (
-    <search className="pg-filters">
-      <select
-        className="pg-field"
-        aria-label={t("outputs.filter.kind")}
-        value={value.kind}
-        onChange={(e) => set({ kind: e.target.value })}
-      >
-        <option value="all">{t("outputs.filter.allKinds")}</option>
-        {KINDS.map((k) => (
-          <option key={k} value={k}>
-            {t(`outputs.kind.${k}`)}
-          </option>
-        ))}
-      </select>
-      <select
-        className="pg-field"
-        aria-label={t("outputs.filter.bot")}
-        value={value.bot ?? ""}
-        onChange={(e) =>
-          set({ bot: e.target.value ? Number(e.target.value) : null })
-        }
-      >
-        <option value="">{t("outputs.filter.allBots")}</option>
-        {bots
-          .filter((b) => b.kind === "bot")
-          .map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-      </select>
-      <select
-        className="pg-field"
-        aria-label={t("outputs.filter.date")}
-        value={value.range}
-        onChange={(e) => set({ range: e.target.value as FileRange })}
-      >
-        <option value="all">{t("outputs.filter.anyDate")}</option>
-        <option value="today">{t("outputs.filter.today")}</option>
-        <option value="week">{t("outputs.filter.week")}</option>
-        <option value="month">{t("outputs.filter.month")}</option>
-      </select>
-      <input
-        type="search"
-        className="pg-field pg-search"
-        aria-label={t("outputs.filter.search")}
-        placeholder={t("outputs.filter.search")}
-        value={value.q}
-        onChange={(e) => set({ q: e.target.value })}
-      />
-      <Button
-        variant={layout === "grid" ? "primary" : "secondary"}
-        size="sm"
-        aria-label={t("outputs.layout.grid")}
-        aria-pressed={layout === "grid"}
-        onClick={() => onLayout("grid")}
-      >
-        <LayoutGrid size={14} />
-      </Button>
-      <Button
-        variant={layout === "list" ? "primary" : "secondary"}
-        size="sm"
-        aria-label={t("outputs.layout.list")}
-        aria-pressed={layout === "list"}
-        onClick={() => onLayout("list")}
-      >
-        <List size={14} />
-      </Button>
-    </search>
+    <FilterBar
+      selects={
+        <>
+          <Select
+            label={t("outputs.filter.kind")}
+            value={value.kind}
+            onChange={(kind) => set({ kind })}
+            options={[
+              { value: "all", label: t("outputs.filter.allKinds") },
+              ...KINDS.map((k) => ({
+                value: k,
+                label: t(`outputs.kind.${k}`),
+              })),
+            ]}
+          />
+          <Select
+            label={t("outputs.filter.bot")}
+            value={value.bot === null ? "" : String(value.bot)}
+            onChange={(v) => set({ bot: v ? Number(v) : null })}
+            options={[
+              { value: "", label: t("outputs.filter.allBots") },
+              ...bot.map((b) => ({ value: String(b.id), label: b.name })),
+            ]}
+          />
+          <Select<FileRange>
+            label={t("outputs.filter.date")}
+            value={value.range}
+            onChange={(range) => set({ range })}
+            options={[
+              { value: "all", label: t("outputs.filter.anyDate") },
+              { value: "today", label: t("outputs.filter.today") },
+              { value: "week", label: t("outputs.filter.week") },
+              { value: "month", label: t("outputs.filter.month") },
+            ]}
+          />
+        </>
+      }
+      search={
+        <SearchField
+          label={t("outputs.filter.search")}
+          value={value.q}
+          onChange={(q) => set({ q })}
+        />
+      }
+      tools={
+        <>
+          <IconButton
+            icon={LayoutGrid}
+            label={t("outputs.layout.grid")}
+            aria-pressed={layout === "grid"}
+            onClick={() => onLayout("grid")}
+          />
+          <IconButton
+            icon={List}
+            label={t("outputs.layout.list")}
+            aria-pressed={layout === "list"}
+            onClick={() => onLayout("list")}
+          />
+        </>
+      }
+    />
   );
 }

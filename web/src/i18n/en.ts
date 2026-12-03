@@ -48,6 +48,12 @@ export const en: Messages = {
   common: {
     save: "Save",
     cancel: "Cancel",
+    confirm: "OK",
+    retry: "Retry",
+    loading: "Loading",
+    clear: "Clear",
+    more: "More",
+    filter: "Filter",
     close: "Close",
     done: "Done",
     gotIt: "Got it",

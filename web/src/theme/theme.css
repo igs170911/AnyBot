@@ -28,6 +28,10 @@
   --fs-body: 14px;
   --fs-answer: 15.5px;
   --fs-caption: 12px;
+  /* the one page column (pages and chat), the focus ring, input height (docs/UI.md) */
+  --col: 720px;
+  --focus: 2px solid var(--acc);
+  --field-h: 36px;
   /* status colours: text and soft background */
   --st-ok: #2e7d3f;
   --st-ok-bg: #e4f2e7;
@@ -44,6 +48,7 @@
   --toast-bg: #25221f;
   --toast-ink: #faf9f6;
   /* menus and other popovers: the lift, and a row under the pointer */
+  --scrim: rgb(0 0 0 / 0.35);
   --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06);
   --pop-hover: #f2efe9;
   --font-ui:
@@ -85,6 +90,7 @@
   --st-running-bg: #35241e;
   --toast-bg: #f2f0eb;
   --toast-ink: #1e1d1b;
+  --scrim: rgb(0 0 0 / 0.55);
   --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
   --pop-hover: #34322e;
   --syn-comment: #8a857d;

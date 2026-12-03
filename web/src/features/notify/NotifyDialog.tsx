@@ -5,9 +5,11 @@ import { deviceLabel, type NotifyState } from "../../lib/notifyCore";
 import type { PushKinds } from "../../lib/pushApi";
 import { go } from "../../lib/router";
 import { setTabAlert, useTabAlert } from "../../lib/tabAlert";
-import { Toggle } from "../../ui/Toggle";
 import type { Notify } from "./useNotify";
 import "./notify.css";
+import { IconButton } from "../../ui/IconButton";
+import { RowButton } from "../../ui/RowButton";
+import { Toggle } from "../../ui/Toggle";
 
 /** Why the switch cannot be flipped, when it cannot. */
 function Notice({ state, close }: { state: NotifyState; close: () => void }) {
@@ -16,8 +18,7 @@ function Notice({ state, close }: { state: NotifyState; close: () => void }) {
     return (
       <p className="nf-note">
         {t("notify.http")}
-        <button
-          type="button"
+        <RowButton
           className="nf-link"
           onClick={() => {
             close();
@@ -25,7 +26,7 @@ function Notice({ state, close }: { state: NotifyState; close: () => void }) {
           }}
         >
           {t("notify.httpLink")}
-        </button>
+        </RowButton>
       </p>
     );
   if (state === "ios-install")
@@ -75,14 +76,12 @@ export function NotifyDialog({
         <h2>
           <Bell size={16} aria-hidden="true" />
           {t("notify.title")}
-          <button
-            type="button"
-            className="icon-btn dialog-x"
-            aria-label={t("notify.close")}
+          <IconButton
+            className="dialog-x"
             onClick={close}
-          >
-            <X size={16} />
-          </button>
+            icon={X}
+            label={t("notify.close")}
+          />
         </h2>
         <p className="nf-sub">
           {t("notify.device", {
@@ -106,29 +105,28 @@ export function NotifyDialog({
         <h3>{t("notify.whatFor")}</h3>
         <div className="nf-list">
           {KINDS.map((k) => (
-            <label
+            <div
               key={k.key}
               className={`nf-kind${usable && !k.later ? "" : " off"}`}
             >
-              <input
-                type="checkbox"
-                checked={notify.kinds[k.key]}
-                disabled={!usable || k.later || notify.busy}
-                onChange={(e) => void notify.setKind(k.key, e.target.checked)}
-              />
               <span>
                 {t(k.label)}
                 {k.hint ? <small>{t(k.hint)}</small> : null}
               </span>
-            </label>
+              <Toggle
+                label={t(k.label)}
+                on={notify.kinds[k.key]}
+                disabled={!usable || k.later || notify.busy}
+                onChange={(on) => void notify.setKind(k.key, on)}
+              />
+            </div>
           ))}
         </div>
         <h3>{t("notify.tab")}</h3>
         <div className="nf-row">
           <strong>{t("notify.tabAlert")}</strong>
           <div className="nf-row-end">
-            <button
-              type="button"
+            <RowButton
               className="nf-test nf-preview"
               aria-label={t("notify.previewAria")}
               onClick={() => {
@@ -138,7 +136,7 @@ export function NotifyDialog({
             >
               <Volume2 size={14} aria-hidden="true" />
               {t("notify.preview")}
-            </button>
+            </RowButton>
             <Toggle
               label={t("notify.tabAlert")}
               on={tab}
@@ -146,15 +144,14 @@ export function NotifyDialog({
             />
           </div>
         </div>
-        <button
-          type="button"
+        <RowButton
           className="nf-test"
           disabled={!usable || notify.busy}
           onClick={() => void notify.sendTest()}
         >
           <Send size={14} aria-hidden="true" />
           {t("notify.test")}
-        </button>
+        </RowButton>
         {notify.message ? (
           <p className="nf-msg" role="status">
             {notify.message}

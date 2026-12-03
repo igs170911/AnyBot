@@ -265,4 +265,9 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.bot.skills.mode.help",
         "全部技能都會，或只會勾選的。",
     ),
+    ("settings.bot.memory.curate.label", "背景整理記憶"),
+    (
+        "settings.bot.memory.curate.help",
+        "對話停下來之後，自動把值得記的事寫進記憶；關掉就只記你明講的。",
+    ),
 ];

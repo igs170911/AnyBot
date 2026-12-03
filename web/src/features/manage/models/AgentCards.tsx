@@ -8,6 +8,9 @@ import {
 } from "../../../lib/api";
 import { AgentCardGrid } from "../../../ui/AgentCards";
 import { Button } from "../../../ui/Button";
+import { Disclosure } from "../../../ui/Disclosure";
+import { FieldRow } from "../../../ui/FieldRow";
+import { TextField } from "../../../ui/TextField";
 
 /** The second row of the add dialog: one card per external agent. */
 export function AgentCards({
@@ -73,17 +76,16 @@ export function AgentCards({
       />
       {current && (
         <div className="agent-form">
-          <details key={chosen}>
-            <summary>{t("models.agent.advanced")}</summary>
-            <label className="field">
-              <span>{t("models.agent.launch")}</span>
-              <input
+          <Disclosure key={chosen} title={t("models.agent.advanced")}>
+            <FieldRow label={t("models.agent.launch")}>
+              <TextField
                 className="mono"
+                aria-label={t("models.agent.launch")}
                 value={launch}
                 onChange={(e) => setLaunch(e.target.value)}
               />
-            </label>
-          </details>
+            </FieldRow>
+          </Disclosure>
         </div>
       )}
       {error && <p className="msg bad">{error}</p>}

@@ -6,16 +6,30 @@
 //! * [`cache`] puts a skill's files on disk when a script or an attachment is needed.
 //! * [`SkillsContext`] gives the agent section ③ of the prompt.
 //! * [`UseSkill`] is the tool.
+//! * [`pending`] holds every skill that came in until the user confirms the card;
+//!   [`upload`], [`github`] and [`market`] are the ways in.
 
+#[cfg(test)]
+mod anthropic_tests;
 mod args;
 mod builtin;
 pub mod cache;
+pub mod diff;
 mod error;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fake;
 pub mod format;
+pub mod github;
 mod index;
+pub mod library;
+pub mod market;
 pub mod pack;
+pub mod pending;
+pub mod remote;
+mod save;
 mod tool;
 pub mod trust;
+pub mod upload;
 mod words;
 
 pub use args::{substitute, words_of};
@@ -24,4 +38,6 @@ pub use error::{Error, Result};
 pub use index::{
     MAX_INDEX_TOKENS, SkillsContext, SlashEntry, index_of, offered, slash_entries, tokens_of,
 };
+pub use remote::Remote;
+pub use save::{SaveSkill, skill_md};
 pub use tool::{MAX_FILE_BYTES, UseSkill};

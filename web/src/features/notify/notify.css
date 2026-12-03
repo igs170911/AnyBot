@@ -1,20 +1,20 @@
 .dialog.nf {
-  gap: 10px;
+  gap: var(--s1);
   max-width: 520px;
 }
 
 .nf h3 {
-  margin-top: 8px;
-  padding-bottom: 6px;
+  margin-top: var(--s1);
+  padding-bottom: var(--s1);
   border-bottom: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 400;
   color: var(--sub);
 }
 
 .nf-sub {
-  margin-top: -8px;
-  font-size: 13px;
+  margin-top: calc(-1 * var(--s1));
+  font-size: var(--fs-body);
   color: var(--sub);
 }
 
@@ -22,14 +22,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
+  gap: var(--s2);
+  font-size: var(--fs-body);
 }
 
 .nf-row-end {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s1);
 }
 
 .nf-preview {
@@ -40,7 +40,7 @@
 .nf-kind small {
   display: block;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 400;
   color: var(--sub);
 }
@@ -53,19 +53,18 @@
 .nf-kind {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 9px 0;
+  gap: var(--s1);
+  padding: var(--s1) 0;
   border-bottom: 1px solid var(--line);
-  font-size: 14px;
+  font-size: var(--fs-body);
 }
 
 .nf-kind:last-child {
   border-bottom: 0;
 }
 
-.nf-kind input {
-  margin-top: 3px;
-  accent-color: var(--acc);
+.nf-kind span {
+  flex: 1;
 }
 
 .nf-kind.off {
@@ -73,27 +72,27 @@
 }
 
 .nf-note {
-  padding: 8px 10px;
+  padding: var(--s1) var(--s1);
   border-radius: var(--r1);
   background: var(--raise);
-  font-size: 13px;
+  font-size: var(--fs-body);
   line-height: 1.6;
 }
 
 .nf-link {
-  margin-left: 6px;
+  margin-left: var(--s1);
   color: var(--acc);
 }
 
 .nf-test {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
   align-self: flex-start;
-  padding: 7px 12px;
+  padding: var(--s1) var(--s2);
   border-radius: var(--r1);
   background: var(--raise);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 .nf-test:disabled {
@@ -101,11 +100,11 @@
 }
 
 .nf-msg {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--sub);
 }
 
 .nf-foot {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--sub);
 }

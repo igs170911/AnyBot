@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { Task } from "../../lib/activityApi";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { pickOption, stubBrowser } from "../../ui/browser.testutil";
 import { emit } from "../shell/events.testutil";
 import { bot } from "../shell/fixtures.testutil";
 
@@ -50,6 +51,7 @@ function task(id: number, over: Partial<Task> = {}): Task {
 
 let intersect: (() => void) | null = null;
 beforeEach(() => {
+  stubBrowser();
   window.location.hash = "#/activity";
   vi.stubGlobal(
     "IntersectionObserver",
@@ -89,7 +91,7 @@ describe("TaskList", () => {
     });
     render(<TaskList bots={BOTS} />);
     expect(await screen.findByText("do thing 1")).toBeTruthy();
-    expect(screen.getAllByText("Beta").length).toBeGreaterThan(1);
+    expect(screen.getAllByText("Beta").length).toBeGreaterThan(0);
     expect(
       screen.getAllByText(t("tasks.status.running")).length,
     ).toBeGreaterThan(0);
@@ -101,9 +103,7 @@ describe("TaskList", () => {
     const api = fakeApi({ "GET /tasks": { tasks: [], next: null } });
     render(<TaskList bots={BOTS} />);
     expect(await screen.findByText(t("tasks.empty"))).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(t("tasks.filter.status")), {
-      target: { value: "failed" },
-    });
+    pickOption(t("tasks.filter.status"), t("tasks.status.failed"));
     expect(await screen.findByText(t("tasks.emptyFiltered"))).toBeTruthy();
     const last = api.called("GET /tasks").at(-1);
     expect(last?.url.searchParams.get("status")).toBe("failed");
@@ -113,15 +113,11 @@ describe("TaskList", () => {
     const api = fakeApi({ "GET /tasks": { tasks: [task(1)], next: null } });
     render(<TaskList bots={BOTS} />);
     await screen.findByText("do thing 1");
-    fireEvent.change(screen.getByLabelText(t("tasks.filter.bot")), {
-      target: { value: "2" },
-    });
+    pickOption(t("tasks.filter.bot"), "Beta");
     fireEvent.change(screen.getByLabelText(t("tasks.filter.search")), {
       target: { value: "zebra" },
     });
-    fireEvent.change(screen.getByLabelText(t("tasks.filter.date")), {
-      target: { value: "week" },
-    });
+    pickOption(t("tasks.filter.date"), t("tasks.filter.week"));
     await waitFor(() => {
       const u = api.called("GET /tasks").at(-1)?.url;
       expect(u?.searchParams.get("bot")).toBe("2");

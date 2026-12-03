@@ -30,6 +30,8 @@ import type { Answering } from "./useAnswering";
 import { usePopover } from "./usePopover";
 import { YouMenu } from "./YouMenu";
 import "./shell.css";
+import { IconButton } from "../../ui/IconButton";
+import { RowButton } from "../../ui/RowButton";
 
 export const VIEWS: {
   id: string;
@@ -76,15 +78,12 @@ function AddMenu({
   const pack = botPack(changed);
   return (
     <div ref={pop.ref} className="add-menu">
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label={t("shell.add")}
+      <IconButton
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
-      >
-        <Plus size={18} />
-      </button>
+        icon={Plus}
+        label={t("shell.add")}
+      />
       {pop.open ? (
         <div className={MENU} ref={pop.popRef} role="menu">
           {(
@@ -158,8 +157,7 @@ export function Rail(props: {
   return (
     <>
       {open && (
-        <button
-          type="button"
+        <RowButton
           className="scrim"
           aria-label={t("shell.closeMenu")}
           onClick={close}
@@ -245,8 +243,7 @@ export function Rail(props: {
         <InstallCard install={install} />
         <div className="rail-foot">
           <YouMenu install={install} loggedOut={props.onLoggedOut} />
-          <button
-            type="button"
+          <RowButton
             className="manage-link"
             onClick={() => {
               close();
@@ -255,7 +252,7 @@ export function Rail(props: {
           >
             <Settings size={18} />
             {t("shell.manage")}
-          </button>
+          </RowButton>
         </div>
       </nav>
       <InstallDialog install={install} />

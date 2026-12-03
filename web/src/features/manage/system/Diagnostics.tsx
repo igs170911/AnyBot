@@ -3,6 +3,7 @@ import { useT } from "../../../i18n";
 import { ApiError, api } from "../../../lib/api";
 import { freshId, useEvents } from "../../../lib/eventStream";
 import { Button } from "../../../ui/Button";
+import { Disclosure } from "../../../ui/Disclosure";
 
 function eventText(body: unknown): string {
   if (typeof body === "object" && body !== null && "text" in body) {
@@ -29,8 +30,7 @@ export function Diagnostics() {
   }
 
   return (
-    <details className="diag">
-      <summary>{t("system.diag.title")}</summary>
+    <Disclosure title={t("system.diag.title")}>
       <div className="diag-body">
         <Button onClick={send}>{t("system.diag.send")}</Button>
         {error && (
@@ -46,6 +46,6 @@ export function Diagnostics() {
           ))}
         </ol>
       </div>
-    </details>
+    </Disclosure>
   );
 }

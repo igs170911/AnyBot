@@ -21,8 +21,16 @@ export async function request<T>(
       method,
       credentials: "same-origin",
       headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+        body === undefined
+          ? undefined
+          : {
+              "Content-Type":
+                body instanceof Blob ? body.type : "application/json",
+            },
+      body:
+        body === undefined || body instanceof Blob
+          ? body
+          : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, offlineText());

@@ -8,7 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
-import { SetupPage } from "./SetupPage";
+import { SetupFlow } from "./SetupFlow";
 import { StepBot } from "./StepBot";
 
 afterEach(() => {
@@ -84,7 +84,7 @@ describe("StepBot", () => {
   });
 });
 
-describe("SetupPage", () => {
+describe("SetupFlow", () => {
   it("steps forward to the bot step and back again", async () => {
     fakeApi({
       "GET /providers": { providers: [{ id: 1, name: "S", models: [] }] },
@@ -92,7 +92,7 @@ describe("SetupPage", () => {
       "POST /setup/ollama-scan": { urls: [] },
       "GET /bot-templates": TPL,
     });
-    render(<SetupPage step={2} passwordStep={<p>pw</p>} finished={() => {}} />);
+    render(<SetupFlow step={2} passwordStep={<p>pw</p>} finished={() => {}} />);
     await screen.findByText(t("setup.haveService", { name: "S" }));
     fireEvent.click(screen.getByRole("button", { name: t("setup.next") }));
     await screen.findByRole("button", { name: /Blank/ });
@@ -103,7 +103,7 @@ describe("SetupPage", () => {
   it("step 1 shows the password form it was given", () => {
     fakeApi({});
     render(
-      <SetupPage step={1} passwordStep={<p>pw form</p>} finished={() => {}} />,
+      <SetupFlow step={1} passwordStep={<p>pw form</p>} finished={() => {}} />,
     );
     expect(screen.getByText("pw form")).toBeTruthy();
     expect(

@@ -2,6 +2,8 @@ import { AppWindow, Share, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { go } from "../../lib/router";
+import { Button } from "../../ui/Button";
+import { IconButton } from "../../ui/IconButton";
 import type { Install } from "./InstallCard";
 
 function Sheet({
@@ -26,14 +28,12 @@ function Sheet({
         <h2>
           <AppWindow size={16} aria-hidden="true" />
           {title}
-          <button
-            type="button"
-            className="icon-btn dialog-x"
-            aria-label={t("pwa.close")}
+          <IconButton
+            className="dialog-x"
             onClick={close}
-          >
-            <X size={16} />
-          </button>
+            icon={X}
+            label={t("pwa.close")}
+          />
         </h2>
         {children}
       </div>
@@ -83,16 +83,15 @@ export function InstallDialog({ install }: { install: Install }) {
     <Sheet title={t("pwa.https.title")} close={closeDialog}>
       <p className="sub">{t("pwa.https.body")}</p>
       <div className="actions">
-        <button
-          type="button"
-          className="btn primary"
+        <Button
           onClick={() => {
             closeDialog();
             go("#/manage/system");
           }}
+          variant="primary"
         >
           {t("pwa.https.go")}
-        </button>
+        </Button>
       </div>
     </Sheet>
   );

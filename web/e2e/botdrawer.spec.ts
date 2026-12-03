@@ -169,9 +169,9 @@ test("new_dialog_makes_a_group_chat", async ({ page, context }) => {
     );
     await dlg.getByLabel("群組名字").fill("週會群");
     const go = dlg.getByRole("button", { name: /開始聊天/ });
-    await dlg.getByLabel("主角群").check();
+    await dlg.getByRole("checkbox", { name: "主角群" }).click();
     await expect(go).toBeDisabled();
-    await dlg.getByLabel("同事群").check();
+    await dlg.getByRole("checkbox", { name: "同事群" }).click();
     await expect(go).toBeEnabled();
     await page.screenshot({ path: `${SCREENS}/new-group.png` });
     await go.click();
