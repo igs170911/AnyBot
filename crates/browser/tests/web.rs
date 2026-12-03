@@ -4,3 +4,5 @@
 mod common;
 #[path = "web/instance.rs"]
 mod instance;
+#[path = "web/pool.rs"]
+mod pool;

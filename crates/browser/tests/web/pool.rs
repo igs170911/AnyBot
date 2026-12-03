@@ -1,0 +1,190 @@
+//! Profiles, tabs and the end of a turn against a real browser (FR-br-2 to FR-br-4, NFR-br-4).
+//! Covers `pool` and `pool/turns` (the end of a turn closes tabs and the browser).
+
+use std::time::Duration;
+
+use anybot_browser::{Browser, Error};
+use anybot_store::{NewEvent, Target};
+use anybot_tools::test_support::setup;
+use serde_json::json;
+
+use super::common::{Site, browser_of, browser_or_skip, ok, second_ctx};
+
+const WAIT: Duration = Duration::from_secs(12);
+
+async fn cookie(
+    browser: &Browser,
+    ctx: &anybot_tools::ToolContext,
+    site: &Site,
+    path: &str,
+) -> String {
+    let profile = ok(browser.profile_for(ctx, None).await, "profile");
+    let page = ok(browser.new_page(ctx, &profile).await, "new page");
+    ok(page.navigate(&site.url(path), WAIT).await, "navigate");
+    let v = ok(page.evaluate("document.cookie").await, "cookie");
+    browser.close_page(ctx, &page).await;
+    v.as_str().unwrap_or_default().to_owned()
+}
+
+// NFR-br-4
+#[tokio::test]
+async fn one_bots_cookie_is_not_visible_to_another_bot() {
+    let Some(exe) = browser_or_skip("one_bots_cookie_is_not_visible_to_another_bot") else {
+        return;
+    };
+    let s = setup("pool-cookie", 0).await;
+    let site = Site::start().await;
+    let browser = browser_of(&s, exe);
+    let (a, _stop) = s.ctx("call-a");
+    let b = second_ctx(&s).await;
+    assert_eq!(cookie(&browser, &a, &site, "set-cookie").await, "sid=A1");
+    assert_eq!(cookie(&browser, &a, &site, "index.html").await, "sid=A1");
+    assert_eq!(cookie(&browser, &b, &site, "index.html").await, "");
+    let pa = browser.profile_for(&a, None).await.unwrap();
+    let pb = browser.profile_for(&b, None).await.unwrap();
+    assert_ne!(pa.id, pb.id);
+    assert_eq!(browser.running().await, 2);
+}
+
+// FR-br-4
+#[tokio::test]
+async fn the_browser_closes_when_the_turn_ends_and_the_login_stays() {
+    let Some(exe) = browser_or_skip("the_browser_closes_when_the_turn_ends_and_the_login_stays")
+    else {
+        return;
+    };
+    let s = setup("pool-end", 0).await;
+    let site = Site::start().await;
+    let browser = browser_of(&s, exe);
+    let (ctx, _stop) = s.ctx("call-1");
+    assert_eq!(cookie(&browser, &ctx, &site, "set-cookie").await, "sid=A1");
+    // the tab was closed by the call; a tab left open is closed with the turn
+    let profile = browser.profile_for(&ctx, None).await.unwrap();
+    browser.new_page(&ctx, &profile).await.unwrap();
+    assert_eq!(browser.running().await, 1);
+    browser.end_turn(anybot_browser::Owner::of(&ctx)).await;
+    assert_eq!(browser.running().await, 0, "nothing else uses it");
+    assert!(browser.page(&ctx, None).await.is_err());
+    // a new browser on the same profile folder still has the cookie
+    assert_eq!(cookie(&browser, &ctx, &site, "index.html").await, "sid=A1");
+}
+
+// FR-br-4
+#[tokio::test]
+async fn with_the_setting_off_the_tabs_close_but_the_browser_stays() {
+    let Some(exe) = browser_or_skip("with_the_setting_off_the_tabs_close_but_the_browser_stays")
+    else {
+        return;
+    };
+    let s = setup("pool-keep", 0).await;
+    let browser = browser_of(&s, exe);
+    ok(
+        s.db.set_setting(
+            "browser.close_when_done",
+            Target::System,
+            json!(false),
+            "test",
+        )
+        .await,
+        "set",
+    );
+    let (ctx, _stop) = s.ctx("call-1");
+    let profile = browser.profile_for(&ctx, None).await.unwrap();
+    browser.new_page(&ctx, &profile).await.unwrap();
+    browser.end_turn(anybot_browser::Owner::of(&ctx)).await;
+    assert_eq!(browser.running().await, 1);
+    assert!(browser.tabs(&ctx).await.is_empty());
+}
+
+// FR-br-3
+#[tokio::test]
+async fn a_turn_sees_only_its_own_tabs_and_the_least_used_one_is_closed_over_the_limit() {
+    let Some(exe) = browser_or_skip("a_turn_sees_only_its_own_tabs") else {
+        return;
+    };
+    let s = setup("pool-tabs", 0).await;
+    let site = Site::start().await;
+    let browser = browser_of(&s, exe);
+    ok(
+        s.db.set_setting("browser.max_tabs", Target::System, json!(2), "test")
+            .await,
+        "set",
+    );
+    let (ctx, _stop) = s.ctx("call-1");
+    let profile = browser.profile_for(&ctx, None).await.unwrap();
+    for page in ["index.html", "form.html", "next.html"] {
+        let p = browser.new_page(&ctx, &profile).await.unwrap();
+        p.navigate(&site.url(page), WAIT).await.unwrap();
+    }
+    let tabs = browser.tabs(&ctx).await;
+    assert_eq!(tabs.len(), 2, "the first tab was closed");
+    assert_eq!(tabs[0].title, "Form page");
+    assert!(tabs[1].current && tabs[1].title == "Next page");
+    // the first tab (number 1) can be picked and becomes the current one
+    let p = browser.page(&ctx, Some(1)).await.unwrap();
+    assert_eq!(p.url_title().await.1, "Form page");
+    assert!(browser.tabs(&ctx).await[0].current);
+    assert!(matches!(
+        browser.page(&ctx, Some(3)).await,
+        Err(Error::NoSuchTab(3))
+    ));
+    // another turn of the same thread sees nothing of this
+    let mut next = ctx.clone();
+    next.turn_id = 2;
+    assert!(matches!(browser.page(&next, None).await, Err(Error::NoTab)));
+    assert!(browser.tabs(&next).await.is_empty());
+    browser.end_turn(anybot_browser::Owner::of(&ctx)).await;
+}
+
+// FR-br-2
+#[tokio::test]
+async fn a_bot_may_only_pick_a_profile_given_to_it() {
+    let s = setup("pool-pick", 0).await;
+    let browser = Browser::new(
+        s.db.clone(),
+        std::sync::Arc::new(anybot_tools::test_support::AllowAll),
+    );
+    let (ctx, _stop) = s.ctx("call-1");
+    let own = browser.profile_for(&ctx, None).await.unwrap();
+    assert_eq!(
+        browser.profile_for(&ctx, Some(&own.name)).await.unwrap(),
+        own
+    );
+    let shop = s.db.create_browser_profile("Shop").await.unwrap();
+    let e = browser.profile_for(&ctx, Some("Shop")).await.unwrap_err();
+    assert!(matches!(e, Error::NotAssigned(_)));
+    s.db.set_browser_profile_bots(shop.id, vec![ctx.bot_id])
+        .await
+        .unwrap();
+    assert_eq!(browser.profile_for(&ctx, Some("Shop")).await.unwrap(), shop);
+    assert_eq!(
+        browser.profile_for(&ctx, None).await.unwrap(),
+        own,
+        "the default stays"
+    );
+}
+
+// FR-br-4
+#[tokio::test]
+async fn the_turn_ended_event_closes_the_browser_by_itself() {
+    let Some(exe) = browser_or_skip("the_turn_ended_event_closes_the_browser_by_itself") else {
+        return;
+    };
+    let s = setup("pool-event", 0).await;
+    let browser = browser_of(&s, exe);
+    let (ctx, _stop) = s.ctx("call-1");
+    let profile = browser.profile_for(&ctx, None).await.unwrap();
+    browser.new_page(&ctx, &profile).await.unwrap();
+    let mut e = NewEvent::new("turn.ended", "bot", r#"{"reason":"done","usage":{}}"#);
+    e.bot_id = Some(ctx.bot_id);
+    e.thread_id = Some(ctx.thread_id);
+    e.turn_id = Some(ctx.turn_id);
+    ok(s.db.append(e).await, "append");
+    for _ in 0..100 {
+        if browser.running().await == 0 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(browser.running().await, 0, "the browser should have closed");
+}

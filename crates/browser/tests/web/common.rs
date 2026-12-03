@@ -2,6 +2,12 @@
 
 use std::path::{Path, PathBuf};
 
+use std::sync::Arc;
+
+use anybot_browser::Browser;
+use anybot_store::NewBot;
+use anybot_tools::ToolContext;
+use anybot_tools::test_support::{AllowAll, Setup};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -37,6 +43,35 @@ pub fn browser_or_skip(test: &str) -> Option<PathBuf> {
     found
 }
 
+/// The browser of a test: starts `exe`, tabs are guarded by a gate that allows everything.
+pub fn browser_of(setup: &Setup, exe: PathBuf) -> Browser {
+    Browser::new(setup.db.clone(), Arc::new(AllowAll)).with_executable(exe)
+}
+
+/// A second Bot in the same database, and the context of its calls.
+pub async fn second_ctx(setup: &Setup) -> ToolContext {
+    let bot = ok(
+        setup
+            .db
+            .create_bot(NewBot {
+                name: "Second".into(),
+                description: String::new(),
+                instructions: String::new(),
+                face: anybot_core::face_from_name("Second"),
+                pinned: false,
+                sort: None,
+                group_id: None,
+            })
+            .await,
+        "create the second Bot",
+    );
+    let thread = ok(setup.db.thread_for_bot(bot.id).await, "thread").map_or(0, |t| t.id);
+    let (mut ctx, _) = setup.ctx("call-b");
+    ctx.bot_id = bot.id;
+    ctx.thread_id = thread;
+    ctx
+}
+
 /// A fresh folder for a browser profile under `target/`.
 pub fn temp_profile(name: &str) -> PathBuf {
     let d = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -69,6 +104,14 @@ fn answer(path: &str) -> Vec<u8> {
             "302 Found",
             &[("Location", "http://169.254.169.254/latest/meta-data/")],
             b"",
+        ),
+        "/set-cookie" => reply(
+            "200 OK",
+            &[
+                ("Set-Cookie", "sid=A1; Max-Age=3600; Path=/"),
+                ("Content-Type", "text/html"),
+            ],
+            b"<title>cookie set</title>",
         ),
         "/redirect" => reply("302 Found", &[("Location", "/next.html")], b""),
         "/big5" => reply(

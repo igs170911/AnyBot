@@ -6,6 +6,7 @@ use crate::catalog::{Lang, render};
 
 mod appearance;
 mod bot;
+mod browser;
 mod files;
 mod system;
 
@@ -130,7 +131,13 @@ fn any_text(_: &str) -> Result<(), SettingError> {
     Ok(())
 }
 
-const AREAS: &[&[SettingDef]] = &[system::DEFS, appearance::DEFS, bot::DEFS, files::DEFS];
+const AREAS: &[&[SettingDef]] = &[
+    system::DEFS,
+    appearance::DEFS,
+    bot::DEFS,
+    files::DEFS,
+    browser::DEFS,
+];
 
 const COUNT: usize = {
     let mut n = 0;

@@ -194,6 +194,22 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.files.env_strip.help",
         "名稱含有這些字（逗號分開）的環境變數，跑指令前會先拿掉。",
     ),
+    ("settings.browser.open_wait_s.label", "開網頁最多等幾秒"),
+    (
+        "settings.browser.open_wait_s.help",
+        "Bot 打開一個網址後，最多等這麼久讓頁面載入；時間到就先回報現在的狀態。",
+    ),
+    ("settings.browser.max_tabs.label", "每一輪最多開幾個分頁"),
+    (
+        "settings.browser.max_tabs.help",
+        "Bot 一輪裡同時開著的分頁上限；多的會關掉最久沒用的那個。",
+    ),
+    ("settings.browser.close_when_done.label", "做完就關瀏覽器"),
+    (
+        "settings.browser.close_when_done.help",
+        "一輪結束、沒有別的工作在用瀏覽器時，就關掉整個瀏覽器（登入資料會留著）。",
+    ),
+    ("err.bad_browser_profile", "設定檔名稱要 1 到 60 個字"),
     ("settings.files.max_mb.label", "單一檔案上限（MB）"),
     (
         "settings.files.max_mb.help",

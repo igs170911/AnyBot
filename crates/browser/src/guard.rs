@@ -1,0 +1,157 @@
+//! The guard in front of every request a tab makes (FR-br-11, NFR-br-5): cloud
+//! metadata addresses and Docker ports are refused outright, and a navigation
+//! of the page itself (a link, a redirect, back) is asked about at the
+//! permission gate like `open`.
+
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+use anybot_tools::{Gate, GateCall, Verdict};
+use serde_json::{Value, json};
+
+use crate::page::Page;
+use crate::words;
+
+#[cfg(test)]
+mod tests;
+
+/// Host names of cloud metadata services.
+const METADATA_HOSTS: &[&str] = &[
+    "metadata.google.internal",
+    "metadata.goog",
+    "metadata.azure.com",
+    "instance-data",
+];
+/// The Docker daemon's ports.
+const DOCKER_PORTS: &[u16] = &[2375, 2376];
+
+/// Whether `ip` is a metadata service address (link-local, the Alibaba and Oracle ones).
+fn metadata_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            v4.octets()[..2] == [169, 254]
+                || v4 == Ipv4Addr::new(100, 100, 100, 200)
+                || v4 == Ipv4Addr::new(192, 0, 0, 192)
+        }
+        IpAddr::V6(v6) => {
+            v6 == Ipv6Addr::new(0xfd00, 0xec2, 0, 0, 0, 0, 0, 0x254)
+                || v6
+                    .to_ipv4_mapped()
+                    .is_some_and(|v4| metadata_ip(IpAddr::V4(v4)))
+                || (v6.segments()[0] & 0xffc0) == 0xfe80
+        }
+    }
+}
+
+/// Why `url` must never be opened, whatever the rules say; `None` if the rules may decide.
+pub fn hard_block(url: &str) -> Option<String> {
+    let lower = url.trim().to_lowercase();
+    if lower == "about:blank" {
+        return None;
+    }
+    let Ok(parsed) = url::Url::parse(url.trim()) else {
+        return Some(words::blocked_scheme(url));
+    };
+    if !matches!(parsed.scheme(), "http" | "https") {
+        // inline pages and downloads the page makes itself carry no address to reach
+        return if matches!(parsed.scheme(), "data" | "blob") {
+            None
+        } else {
+            Some(words::blocked_scheme(url))
+        };
+    }
+    let host = parsed
+        .host_str()
+        .unwrap_or_default()
+        .trim_matches(['[', ']'])
+        .to_lowercase();
+    let is_meta = METADATA_HOSTS.contains(&host.as_str())
+        || host.parse::<IpAddr>().is_ok_and(metadata_ip)
+        // 0xA9FEA9FE and the like: the URL parser turns these into dotted form already
+        || host.ends_with(".metadata.google.internal");
+    if is_meta {
+        return Some(words::blocked_metadata(url));
+    }
+    if parsed.port().is_some_and(|p| DOCKER_PORTS.contains(&p)) {
+        return Some(words::blocked_port(url));
+    }
+    None
+}
+
+/// A navigation of the page itself: ask the gate as `browser open <domain>`.
+async fn ask_gate(page: &Page, gate: &Arc<dyn Gate>, url: &str) -> Result<(), String> {
+    let Some(c) = page.state().caller() else {
+        return Err(words::NAV_NO_CONTEXT.to_owned());
+    };
+    let n = page.state().next_nav();
+    let call = GateCall {
+        bot_id: c.bot_id,
+        thread_id: c.thread_id,
+        turn_id: c.turn_id,
+        step: c.step,
+        call_id: format!("{}~nav{n}", c.call_id),
+        tool: "browser".to_owned(),
+        category: Some("browser".to_owned()),
+        args: json!({ "action": "open", "url": url }),
+        stop: c.stop,
+    };
+    match gate.check(&call).await {
+        Verdict::Allow(_) => Ok(()),
+        Verdict::Deny(why) => Err(words::blocked_by_gate(url, &why)),
+    }
+}
+
+/// Decide on one paused request; `Err` carries the reason it is refused.
+pub(crate) async fn judge(
+    page: &Page,
+    gate: &Arc<dyn Gate>,
+    url: &str,
+    resource: &str,
+    frame: &str,
+) -> Result<(), String> {
+    if let Some(why) = hard_block(url) {
+        return Err(why);
+    }
+    let main_page = resource == "Document" && frame == page.tab.target_id;
+    if !main_page || url == "about:blank" || page.state().used_once(url) {
+        return Ok(());
+    }
+    page.state().pending().fetch_add(1, Ordering::Relaxed);
+    let verdict = ask_gate(page, gate, url).await;
+    page.state().pending().fetch_sub(1, Ordering::Relaxed);
+    verdict
+}
+
+/// One `Fetch.requestPaused` event: let the request through or fail it.
+pub(crate) async fn on_paused(page: Page, gate: Arc<dyn Gate>, params: Value) {
+    let text = |p: &str| {
+        params
+            .pointer(p)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let (id, url) = (text("/requestId"), text("/request/url"));
+    let verdict = judge(
+        &page,
+        &gate,
+        &url,
+        &text("/resourceType"),
+        &text("/frameId"),
+    )
+    .await;
+    let reply = match verdict {
+        Ok(()) => {
+            page.cmd("Fetch.continueRequest", json!({ "requestId": id }))
+                .await
+        }
+        Err(why) => {
+            page.state().note_blocked(why);
+            let fail = json!({ "requestId": id, "errorReason": "BlockedByClient" });
+            page.cmd("Fetch.failRequest", fail).await
+        }
+    };
+    // the tab may have closed while the gate waited
+    let _ = reply;
+}

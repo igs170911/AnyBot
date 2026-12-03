@@ -18,6 +18,21 @@ pub enum Error {
     /// A command did not answer in time.
     #[error("timed out waiting for {0}")]
     Timeout(String),
+    /// The page has a JavaScript dialog open that must be answered first.
+    #[error("the page has a dialog open")]
+    Dialog,
+    /// There is no open tab in this turn.
+    #[error("no tab is open")]
+    NoTab,
+    /// The turn has no tab with this number.
+    #[error("no tab {0}")]
+    NoSuchTab(u64),
+    /// The profile is not one given to this Bot.
+    #[error("profile {0} is not given to this Bot")]
+    NotAssigned(String),
+    /// A navigation was refused by the guard; the reasons are on the page.
+    #[error("navigation blocked")]
+    Blocked,
     /// The database failed.
     #[error("database: {0}")]
     Store(String),

@@ -5,10 +5,17 @@
 mod cdp;
 mod error;
 mod find;
+mod guard;
 mod instance;
 mod launch;
+mod page;
+mod pool;
+mod words;
 
 pub use cdp::{Cdp, Event};
 pub use error::{Error, Result};
 pub use find::{find_browser, find_in};
+pub use guard::hard_block;
 pub use instance::{Instance, Tab};
+pub use page::{Caller, DialogInfo, Page, PageState};
+pub use pool::{Browser, Owner, TabView};
