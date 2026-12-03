@@ -103,24 +103,27 @@ describe("ThreadSwitcher", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/chat/1/77"));
   });
 
-  it("the Bot's name is a button only when onBot is given", async () => {
+  it("the capsule shows the Bot, not the title, and sets the tab title", async () => {
     routes();
-    const onBot = vi.fn();
-    const { rerender } = render(
-      <ThreadSwitcher bot={B} title="Plan" onBot={onBot} />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: t("threads.sw.bot", { name: "Alpha" }),
-      }),
-    );
-    expect(onBot).toHaveBeenCalled();
-    rerender(<ThreadSwitcher bot={B} title="Plan" />);
-    expect(
-      screen.queryByRole("button", {
-        name: t("threads.sw.bot", { name: "Alpha" }),
-      }),
-    ).toBeNull();
+    render(<ThreadSwitcher bot={B} threadId={10} title="Plan" />);
+    const pill = screen.getByRole("button", {
+      name: t("threads.sw.button", { name: "Alpha", title: "Plan" }),
+    });
+    expect(pill.textContent).toBe("Alpha");
+    expect(document.title).toBe("Plan · Alpha");
     await act(async () => {});
+  });
+
+  it("the list ends with Bot settings, which goes to the Bot's page", async () => {
+    routes();
+    render(<ThreadSwitcher bot={B} threadId={10} title="Plan" />);
+    fireEvent.click(screen.getByRole("button", { name: /Alpha/ }));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: t("threads.panel.botSettings"),
+      }),
+    );
+    expect(window.location.hash).toBe("#/manage/bot/1");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

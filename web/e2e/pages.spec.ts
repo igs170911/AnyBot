@@ -96,6 +96,14 @@ test("every_page_in_three_looks", async ({ page, context, browser }) => {
       await page.locator(".msg-row:not(.user) .msg-more").first().click();
       await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
     });
+    await shootAll(page, "chat-switcher", async () => {
+      await page.goto("/#/faces");
+      await page.goto(`/#/chat/${bot}`);
+      await page.locator(".top .ts-btn").click();
+      await expect(
+        page.getByRole("dialog", { name: "切換對話" }),
+      ).toBeVisible();
+    });
     await shootAll(page, "manage-bot-real", () =>
       page.goto(`/#/manage/bot/${bot}`),
     );

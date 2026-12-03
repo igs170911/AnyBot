@@ -1,10 +1,13 @@
 import { Copy } from "lucide-react";
 import { useState } from "react";
+import { BotFace } from "../avatar/BotFace";
+import { FACE_COLORS } from "../avatar/faces";
 import { useT } from "../i18n";
 import type { AgentTemplate, Change, Provider } from "../lib/api";
 import { AbilityCards, ToolToggles } from "./AbilityCards";
 import { AgentCardGrid, AgentResult } from "./AgentCards";
 import { BotDeleteDialog } from "./BotDelete";
+import { BotPill } from "./BotPill";
 import { Button } from "./Button";
 import { ChangeHistory } from "./ChangeHistory";
 import { ChoiceList } from "./ChoiceList";
@@ -28,6 +31,12 @@ const AGENTS: AgentTemplate[] = [
     installed: true,
   },
 ];
+
+const SAMPLE_FACE = {
+  shape: "blob",
+  accessory: null,
+  color: FACE_COLORS[0] ?? "",
+};
 
 const SERVICE: Provider = {
   id: 1,
@@ -85,7 +94,7 @@ export function DesignMore() {
       </section>
       <section className="ds-card">
         <h2>{t("ui.design.moreMenu")}</h2>
-        <div className={MENU} role="menu">
+        <div className={`${MENU} ds-static`} role="menu">
           <MenuItem
             icon={Copy}
             label={t("ui.design.moreMenuItem")}
@@ -153,6 +162,13 @@ export function DesignMore() {
           load={() => Promise.resolve(CHANGES)}
           reverted={() => undefined}
         />
+        <h2>{t("ui.design.morePill")}</h2>
+        <div className="ds-row">
+          <BotPill
+            face={<BotFace face={SAMPLE_FACE} scale={1.5} />}
+            name={t("ui.design.moreAgentName")}
+          />
+        </div>
         <h2>{t("ui.design.moreChoices")}</h2>
         <ChoiceList
           label={t("ui.design.moreChoices")}

@@ -24,6 +24,7 @@ export const threads: Messages["threads"] = {
     titleMatch: "Chat name matches",
   },
   panel: {
+    botSettings: "Bot settings",
     findArchived: "Find an archived chat",
     findBot: "Find a chat with this Bot",
     archived: "Archived",

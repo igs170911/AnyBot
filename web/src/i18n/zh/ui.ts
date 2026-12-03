@@ -238,6 +238,7 @@ export const ui = {
     moreAgentFail: "找不到程式",
     moreDeleteBot: "刪除 Bot 對話框",
     moreDeleteOpen: "打開確認",
+    morePill: "Bot 膠囊",
     moreChoices: "選一個答案",
     moreHistory: "修改紀錄",
     moreHistoryKey: "範例設定",

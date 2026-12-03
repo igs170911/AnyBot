@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { FaceGallery } from "./avatar/FaceGallery";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { BotDrawer, BotDrawerButton } from "./features/botdrawer/BotDrawer";
-import { openBotDrawer } from "./features/botdrawer/drawerStore";
 import { LiveDrawer } from "./features/browserlive/LiveDrawer";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
@@ -117,12 +116,7 @@ function AppBody() {
             <ChatTitle
               threadId={thread}
               switcher={(title) => (
-                <ThreadSwitcher
-                  bot={bot}
-                  threadId={thread}
-                  title={title}
-                  onBot={openBotDrawer}
-                />
+                <ThreadSwitcher bot={bot} threadId={thread} title={title} />
               )}
               menu={
                 <>

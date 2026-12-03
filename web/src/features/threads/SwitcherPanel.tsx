@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Plus } from "lucide-react";
+import { Archive, ArrowLeft, Plus, Settings } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
@@ -162,6 +162,17 @@ export function SwitcherPanel({
           </RowButton>
         </>
       )}
+      <div className="ts-sep" />
+      <RowButton
+        className="ts-item"
+        onClick={() => {
+          close();
+          go(`#/manage/bot/${bot.id}`);
+        }}
+      >
+        <Settings size={16} />
+        {t("threads.panel.botSettings")}
+      </RowButton>
       {acts.confirm ? (
         <div className="overlay">
           <div
