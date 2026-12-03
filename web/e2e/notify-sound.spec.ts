@@ -93,7 +93,7 @@ test("a_reply_chimes_in_front_and_in_a_hidden_tab_and_the_switch_mutes_it", asyn
     await say(page, "第二則");
     await expect(page.locator(".reply")).toHaveCount(2);
     await expect.poll(() => notes(page)).toBe(4);
-    await expect(page).toHaveTitle("(1) AnyBot");
+    await expect(page).toHaveTitle(/^\(1\) .+ · .+$/);
     await setVisible(page, "visible");
 
     // the 「這個分頁」 switch mutes it

@@ -60,7 +60,8 @@ async function newGroupChat(page: Page) {
   for (const n of NAMES)
     await dlg.getByRole("checkbox", { name: n, exact: true }).click();
   await dlg.getByRole("button", { name: /開始聊天/ }).click();
-  await expect(page).toHaveURL(/#\/chat\/\d+(\/\d+)?$/);
+  // wait for the chat to settle on its conversation: a late redirect would undo the goto below
+  await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
   const id = /#\/chat\/(\d+)/.exec(page.url())?.[1];
   await page.goto(`/#/manage/bot/${id}`);
   await expect(page).toHaveURL(/#\/manage\/bot\/\d+$/);
