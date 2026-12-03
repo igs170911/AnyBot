@@ -65,6 +65,26 @@ fn alike(a: &HashSet<String>, b: &HashSet<String>) -> f64 {
     }
 }
 
+const KEPT: &str = "kept:";
+
+/// Remember that the user wants both notes of a pair kept: the pair is not suggested again.
+pub async fn keep_both(db: &Db, a: i64, b: i64) -> Result<()> {
+    let (a, b) = (a.min(b), a.max(b));
+    db.memory_set_cursor(&format!("{KEPT}{a}:{b}"), 1).await?;
+    Ok(())
+}
+
+async fn kept_pairs(db: &Db) -> Result<HashSet<(i64, i64)>> {
+    let names = db.memory_cursor_names(KEPT).await?;
+    Ok(names
+        .iter()
+        .filter_map(|n| {
+            let (a, b) = n.strip_prefix(KEPT)?.split_once(':')?;
+            Some((a.parse().ok()?, b.parse().ok()?))
+        })
+        .collect())
+}
+
 /// Find what is worth tidying; nothing is changed.
 pub async fn suggest(db: &Db, now_ms: i64) -> Result<Suggestions> {
     let mut all = db.memory_list(MemFilter::default()).await?;
@@ -72,12 +92,13 @@ pub async fn suggest(db: &Db, now_ms: i64) -> Result<Suggestions> {
     all.sort_by_key(|n| n.id);
     all.truncate(MAX_COMPARED);
     let sets: Vec<HashSet<String>> = all.iter().map(words).collect();
+    let kept = kept_pairs(db).await?;
     let mut out = Suggestions::default();
     for i in 0..all.len() {
         for j in i + 1..all.len() {
             let (a, b) = (&all[i], &all[j]);
             let same_reach = a.scope == b.scope && (a.scope == "all" || a.owner_bot == b.owner_bot);
-            if same_reach && alike(&sets[i], &sets[j]) >= ALIKE {
+            if same_reach && !kept.contains(&(a.id, b.id)) && alike(&sets[i], &sets[j]) >= ALIKE {
                 out.similar.push((a.clone(), b.clone()));
             }
         }

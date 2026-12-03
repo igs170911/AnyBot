@@ -2,7 +2,15 @@ import { useSyncExternalStore } from "react";
 
 /** Hash routes: `#/` is the chat shell, `#/chat/<botId>[/<threadId>[/<seq>]]` a Bot's chat (a thread, scrolled to a message), `#/manage/<item>[/<sub>]` the settings. */
 export type Route =
-  | { page: "chat"; view: string; bot?: number; thread?: number; seq?: number }
+  | {
+      page: "chat";
+      view: string;
+      bot?: number;
+      thread?: number;
+      seq?: number;
+      /** The note of `#/memory/<id>`. */
+      note?: number;
+    }
   | { page: "manage"; item: string; sub?: string };
 
 export function parseRoute(hash: string): Route {
@@ -18,6 +26,14 @@ export function parseRoute(hash: string): Route {
     const thread = bot === undefined ? undefined : id(parts[2]);
     const seq = thread === undefined ? undefined : id(parts[3]);
     return { page: "chat", view: "chat", bot, thread, seq };
+  }
+  if (parts[0] === "memory") {
+    const n = Number(parts[1]);
+    return {
+      page: "chat",
+      view: "memory",
+      note: Number.isInteger(n) && n > 0 ? n : undefined,
+    };
   }
   return { page: "chat", view: parts[0] ?? "" };
 }

@@ -28,6 +28,7 @@ pub fn routes() -> Router<AppState> {
         .route("/memory", get(list).post(create))
         .route("/memory/suggestions", get(suggestions))
         .route("/memory/merge", post(merge))
+        .route("/memory/keep", post(keep))
         .route("/memory/{id}", get(one).put(change))
         .route("/memory/{id}/delete", post(delete))
         .route("/memory/{id}/restore", post(restore))
@@ -289,4 +290,20 @@ async fn merge(
         .await
         .map_err(map_error)?;
     Ok(Json(summary(&n)))
+}
+
+async fn keep(
+    State(state): State<AppState>,
+    Json(m): Json<Merge2>,
+) -> Result<Json<Value>, ApiError> {
+    suggest::keep_both(state.db(), m.a, m.b)
+        .await
+        .map_err(map_error)?;
+    Ok(Json(json!({"ok": true})))
+}
+
+#[derive(Deserialize)]
+struct Merge2 {
+    a: i64,
+    b: i64,
 }

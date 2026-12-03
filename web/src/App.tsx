@@ -11,6 +11,7 @@ import { FilesPage } from "./features/files/FilesPage";
 import { ThreadFilesDrawer } from "./features/files/ThreadFilesDrawer";
 import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { ManageShell } from "./features/manage/ManageShell";
+import { MemoryRoute } from "./features/memory/MemoryRoute";
 import { Palette } from "./features/palette/Palette";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";
 import { SetupFlow } from "./features/setup/SetupFlow";
@@ -156,6 +157,7 @@ function AppBody() {
         page={(view, bots) => {
           if (view === "activity") return <TasksPage bots={bots} tab="tasks" />;
           if (view === "usage") return <TasksPage bots={bots} tab="usage" />;
+          if (view === "memory") return <MemoryRoute />;
           if (view === "outputs") return <FilesPage bots={bots} />;
           return null;
         }}

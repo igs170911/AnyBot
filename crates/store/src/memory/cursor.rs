@@ -40,6 +40,17 @@ impl Db {
         .await
     }
 
+    /// The names of the rows that start with `prefix`.
+    pub async fn memory_cursor_names(&self, prefix: &str) -> Result<Vec<String>> {
+        let like = format!("{}%", prefix.replace(['%', '_'], ""));
+        self.read(move |c| {
+            let mut st = c.prepare("SELECT name FROM memory_cursors WHERE name LIKE ?1")?;
+            let rows = st.query_map([&like], |r| r.get::<_, String>(0))?;
+            Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
+        })
+        .await
+    }
+
     /// The events of one Bot of the given `kinds` with `after < seq <= upto`, oldest first, at most `limit`.
     pub async fn bot_events_between(
         &self,
@@ -83,6 +94,10 @@ mod tests {
         db.memory_set_cursor("curate:1", 50).await.unwrap();
         assert_eq!(db.memory_cursor("curate:1").await.unwrap(), 50);
         assert_eq!(db.memory_cursor("curate:2").await.unwrap(), 0);
+        assert_eq!(
+            db.memory_cursor_names("curate:").await.unwrap(),
+            vec!["curate:1".to_owned()]
+        );
     }
 
     #[tokio::test]

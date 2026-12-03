@@ -188,3 +188,37 @@ async fn alike_notes_are_suggested_and_merging_folds_one_into_the_other() {
             .is_empty()
     );
 }
+
+// FR-mem-34
+#[tokio::test]
+async fn keeping_both_of_an_alike_pair_stops_suggesting_it() {
+    let mut c = login("memory_keep").await;
+    let body = json!({"body": "A 公司負責合約，電話 0988-111-222"});
+    let mk = |t: &str| {
+        let mut b = body.clone();
+        b["title"] = json!(t);
+        b
+    };
+    let a = c.post("/api/memory", mk("王小明")).await;
+    let b = c.post("/api/memory", mk("王小明二")).await;
+    assert_eq!(
+        c.get("/api/memory/suggestions").await.json["similar"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    let k = c
+        .post(
+            "/api/memory/keep",
+            json!({"a": b.json["id"], "b": a.json["id"]}),
+        )
+        .await;
+    assert_eq!(k.status, StatusCode::OK);
+    assert!(
+        c.get("/api/memory/suggestions").await.json["similar"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+}

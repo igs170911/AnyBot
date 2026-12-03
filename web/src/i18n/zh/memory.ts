@@ -59,6 +59,7 @@ export const memory = {
     title: "整理建議（{n}）",
     similar: "很像的兩篇",
     merge: "合併",
+    keepBoth: "兩條都留著",
     mergeHint: "留下較新的",
     idle: "半年沒帶過",
     merged: "已合併「{title}」",

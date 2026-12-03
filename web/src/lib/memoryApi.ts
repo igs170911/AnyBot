@@ -33,6 +33,7 @@ export type MemoryStats = {
 
 export type MemoryFilter = {
   kind: string;
+  /** "any", "bot" or "all"; filtered here, the server does not. */
   scope: string;
   by: string;
   /** "all" | "pinned" | "deleted" */
@@ -42,7 +43,7 @@ export type MemoryFilter = {
 
 export const NO_MEMORY_FILTER: MemoryFilter = {
   kind: "all",
-  scope: "all",
+  scope: "any",
   by: "all",
   show: "all",
   q: "",
@@ -99,7 +100,6 @@ export type NoteEdit = {
 function query(f: MemoryFilter): string {
   const p = new URLSearchParams();
   if (f.kind !== "all") p.set("kind", f.kind);
-  if (f.scope !== "all") p.set("scope", f.scope);
   if (f.by !== "all") p.set("by", f.by);
   if (f.show === "pinned") p.set("pinned", "true");
   if (f.show === "deleted") p.set("deleted", "true");
@@ -121,6 +121,8 @@ export const memoryApi = {
   restore: (id: number) =>
     request<{ ok: boolean }>("POST", `/memory/${id}/restore`),
   suggestions: () => request<Suggestions>("GET", "/memory/suggestions"),
+  keepBoth: (a: number, b: number) =>
+    request<{ ok: boolean }>("POST", "/memory/keep", { a, b }),
   merge: (keep: number, drop: number) =>
     request<NoteSummary>("POST", "/memory/merge", { keep, drop }),
 };

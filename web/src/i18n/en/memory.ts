@@ -63,6 +63,7 @@ export const memory: Messages["memory"] = {
     title: "Tidy-up suggestions ({n})",
     similar: "Two alike",
     merge: "Merge",
+    keepBoth: "Keep both",
     mergeHint: "keep the newer",
     idle: "Not brought in for half a year",
     merged: 'Merged "{title}"',
