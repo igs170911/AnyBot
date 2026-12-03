@@ -57,4 +57,14 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
         internal: false,
     },
+    SettingDef {
+        key: "bot.skills.mode",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Choice {
+            options: &["all", "selected"],
+            default: "all",
+        },
+        internal: false,
+    },
 ];

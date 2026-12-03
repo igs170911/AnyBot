@@ -59,9 +59,15 @@ fn make_agent(
         .with_gate(Arc::new(gate.clone()))
         .with_vault(vault.clone())
         .with_tools(files.tools())
-        .with_tools(memory.tools());
+        .with_tools(memory.tools())
+        .with_tools([Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>]);
     (
-        Agent::with_toolbox(db.clone(), Arc::new(gateway), tools),
+        Agent::with_toolbox(db.clone(), Arc::new(gateway), tools).with_prompt_context(Arc::new(
+            anybot_memory::context::MemoryContext::new(
+                db.clone(),
+                Arc::new(anybot_skills::SkillsContext::new(db.clone())),
+            ),
+        )),
         files,
     )
 }

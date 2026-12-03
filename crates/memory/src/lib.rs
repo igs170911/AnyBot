@@ -2,6 +2,7 @@
 //! the Bot uses (`recall`, `remember`, `update_note`, `forget`).
 
 pub mod chunk;
+pub mod context;
 pub mod diff;
 pub mod notes;
 pub mod search;

@@ -8,6 +8,7 @@ export const err = {
   wrong_password: "密碼不對",
   origin_forbidden: "來源不被允許",
   not_found_bot: "找不到這個 Bot",
+  not_found_skill: "找不到這個技能",
   not_found_thread: "找不到這個對話",
   not_found_group: "找不到這個分區",
   not_found_provider: "找不到這個服務",

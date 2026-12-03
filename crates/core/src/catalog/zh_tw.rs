@@ -10,6 +10,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.wrong_password", "密碼不對"),
     ("err.origin_forbidden", "來源不被允許"),
     ("err.not_found_bot", "找不到這個 Bot"),
+    ("err.not_found_skill", "找不到這個技能"),
     ("err.not_found_thread", "找不到這個對話"),
     ("err.not_found_group", "找不到這個分區"),
     ("err.not_found_provider", "找不到這個服務"),
@@ -232,5 +233,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.bot.permission_mode.help",
         "全部都問、照規則、或全部允許。",
+    ),
+    ("settings.bot.skills.mode.label", "會的技能"),
+    (
+        "settings.bot.skills.mode.help",
+        "全部技能都會，或只會勾選的。",
     ),
 ];

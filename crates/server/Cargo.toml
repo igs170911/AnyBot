@@ -17,6 +17,7 @@ anybot-memory = { version = "0.1.0", path = "../memory" }
 anybot-gate = { version = "0.1.0", path = "../gate" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-sandbox = { version = "0.1.0", path = "../sandbox" }
+anybot-skills = { version = "0.1.0", path = "../skills" }
 argon2 = { version = "0.5.3", features = ["std", "rand"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
 axum = "0.8.9"

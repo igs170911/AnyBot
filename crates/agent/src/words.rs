@@ -77,6 +77,40 @@ pub const WORK_RULES: &str = "【做事的規則】\n\
 - 用使用者說話的語言回答；中文一律用繁體中文（台灣用語），不用簡體字。\n\
 - 不用 emoji 和裝飾符號，像同事說話一樣直接；標題和清單只在真的需要時用。";
 
+/// Section ③ of the prompt: the skill list, `lines` one per skill; nothing when there are none.
+pub fn skills_section(lines: &str) -> String {
+    if lines.trim().is_empty() {
+        return String::new();
+    }
+    format!("【你會的技能】要用哪個，先呼叫 use_skill 讀全文再做：\n{lines}")
+}
+
+/// Section ④ of the prompt: the notes that are always there; nothing when there are none.
+pub fn memory_section(text: &str) -> String {
+    if text.trim().is_empty() {
+        return String::new();
+    }
+    format!("【你記得的事】釘選的和關於使用者的筆記。用之前先確認還對不對：\n{text}")
+}
+
+/// The memory found for one message, put after it; the age says how old each is.
+pub fn memory_found(text: &str) -> String {
+    format!("〔和這則訊息有關的記憶〕標著多久以前的，用之前先確認還對不對：\n{text}")
+}
+
+/// What a message that starts with `/name` becomes for the model when `name`
+/// is a skill the Bot knows (FR-skill-14); `args` is what follows the name.
+pub fn slash_instruction(name: &str, args: &str) -> String {
+    let task = if args.is_empty() {
+        String::new()
+    } else {
+        format!("\n使用者要做的事：{args}")
+    };
+    format!(
+        "使用者指定用「{name}」這個技能：先呼叫 use_skill（name 填 {name}，arguments 填下面使用者寫的內容）讀它的做法，再照做。{task}"
+    )
+}
+
 /// A message the user sent while the Bot was working, as the model reads it.
 pub fn interjected(text: &str) -> String {
     format!(

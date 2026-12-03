@@ -15,6 +15,7 @@ import { pwa } from "./zh/pwa";
 import { security } from "./zh/security";
 import { setup } from "./zh/setup";
 import { shell } from "./zh/shell";
+import { skills } from "./zh/skills";
 import { system } from "./zh/system";
 import { tasks } from "./zh/tasks";
 import { threads } from "./zh/threads";
@@ -39,6 +40,7 @@ export const zhTW = {
   avatar,
   face,
   security,
+  skills,
   models,
   system,
   tasks,

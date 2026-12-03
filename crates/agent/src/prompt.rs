@@ -78,15 +78,33 @@ fn push_parts(out: &mut Vec<Message>, role: Role, parts: Vec<Part>) {
     });
 }
 
+/// `/name rest` as the instruction to use that skill, when `name` is one of
+/// the skills in `index` (the lines `name: description` of the prompt),
+/// ignoring case (FR-skill-14, FR-chat-6). Anything else is not a command.
+fn slash_skill(text: &str, index: Option<&str>) -> Option<String> {
+    let rest = text.trim_start().strip_prefix('/')?;
+    let (typed, args) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+    let name = index?
+        .lines()
+        .filter_map(|l| l.split_once(": ").map(|(n, _)| n))
+        .find(|n| !typed.is_empty() && n.to_lowercase() == typed.to_lowercase())?;
+    Some(crate::words::slash_instruction(name, args.trim()))
+}
+
 /// A user message: its words (if any), then what its files become.
-fn user_parts(e: &Event, files: &Files) -> Vec<Part> {
+fn user_parts(e: &Event, files: &Files, skills: Option<&str>) -> Vec<Part> {
     let body: Value = serde_json::from_str(&e.data.body).unwrap_or(Value::Null);
     // a message sent while the Bot worked says so (#292)
     let wrap = |t: String| match body.get("interjected").and_then(Value::as_bool) {
         Some(true) => crate::words::interjected(&t),
         _ => t,
     };
-    let mut parts: Vec<Part> = text_of(e).map(wrap).into_iter().map(Part::Text).collect();
+    let mut parts: Vec<Part> = text_of(e)
+        .map(|t| slash_skill(&t, skills).unwrap_or(t))
+        .map(wrap)
+        .into_iter()
+        .map(Part::Text)
+        .collect();
     for a in attachments_of(&body) {
         parts.extend(attach::parts_for(&a, files));
     }
@@ -135,15 +153,19 @@ fn replaced_turns(events: &[Event]) -> Vec<(Option<i64>, i64)> {
         .collect()
 }
 
-/// The system message: the Bot's instructions, how to report work, then
-/// what the screen can draw. Nothing in it changes during a conversation.
-fn system_text(instructions: &str) -> String {
+/// The system message: the Bot's instructions, how to report work, what the
+/// screen can draw, then the skills the Bot knows (③ of FR-loop-1). Nothing in it changes during a conversation.
+fn system_text(instructions: &str, skills: Option<&str>, memory: Option<&str>) -> String {
     let mut parts = Vec::new();
     if !instructions.trim().is_empty() {
         parts.push(instructions);
     }
     parts.push(crate::words::WORK_RULES);
     parts.push(RENDER_NOTE);
+    let skills = skills.map(crate::words::skills_section);
+    parts.extend(skills.as_deref());
+    let memory = memory.map(crate::words::memory_section);
+    parts.extend(memory.as_deref());
     parts.join("\n\n")
 }
 
@@ -154,10 +176,12 @@ fn build(
     files: &Files,
     replay: Replay<'_>,
 ) -> Vec<Message> {
-    let mut out = vec![Message::text(Role::System, system_text(instructions))];
+    let system = system_text(instructions, replay.skills, replay.memory);
+    let mut out = vec![Message::text(Role::System, system)];
     let replaced = replaced_turns(events);
     let summary = steps::Summary::latest(events);
     let collapse = steps::collapse_before(events);
+    let carried = carried_memory(events);
     if let Some(s) = &summary {
         out.push(s.message(replay.search));
     }
@@ -189,13 +213,16 @@ fn build(
         match kind {
             "chat.user" => {
                 calls.flush(&mut out);
-                let mut parts = user_parts(e, files);
+                let mut parts = user_parts(e, files, replay.skills);
                 if group.is_some() && !parts.is_empty() {
                     // in a group the user's words are labelled like the members'
                     match parts.first_mut() {
                         Some(Part::Text(s)) => s.insert_str(0, "【使用者】"),
                         _ => parts.insert(0, Part::Text("【使用者】".to_owned())),
                     }
+                }
+                if let Some(found) = carried.get(&e.seq).filter(|t| !t.trim().is_empty()) {
+                    parts.push(Part::Text(crate::words::memory_found(found)));
                 }
                 if replay.dated
                     && let Some(note) = date_note(e, &mut date)
@@ -224,6 +251,19 @@ fn build(
     }
     calls.flush(&mut out);
     out
+}
+
+/// The memory found for each user message when it was sent, by the message's seq (FR-mem-19):
+/// written once and never changed, so the prompt stays the same and can be cached.
+fn carried_memory(events: &[Event]) -> std::collections::HashMap<u64, String> {
+    events
+        .iter()
+        .filter(|e| e.data.kind == "memory.carried")
+        .filter_map(|e| {
+            let v: Value = serde_json::from_str(&e.data.body).ok()?;
+            Some((v.get("seq")?.as_u64()?, v.get("text")?.as_str()?.to_owned()))
+        })
+        .collect()
 }
 
 /// The last step's words when the turn had steps (the earlier ones are in

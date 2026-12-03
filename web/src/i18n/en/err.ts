@@ -10,6 +10,7 @@ export const err: Messages["err"] = {
   wrong_password: "Wrong password",
   origin_forbidden: "This origin is not allowed",
   not_found_bot: "Bot not found",
+  not_found_skill: "Skill not found",
   not_found_thread: "Chat not found",
   not_found_group: "Section not found",
   not_found_provider: "Service not found",

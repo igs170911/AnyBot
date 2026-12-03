@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 30] = [
+pub(super) const ADMIN: [EventDef; 31] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -174,6 +174,11 @@ pub(super) const ADMIN: [EventDef; 30] = [
         "memory.changed",
         "a memory note was written, deleted or brought back",
         &[f("note_id", Int)],
+    ),
+    ev(
+        "memory.carried",
+        "the memory found for a user message when it was sent (kept as it was)",
+        &[f("seq", Int), f("text", Str)],
     ),
     ev(
         "test",

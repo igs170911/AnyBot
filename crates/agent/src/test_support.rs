@@ -203,8 +203,26 @@ pub async fn build(
     gateway: Arc<dyn Gateway>,
     tools: Toolbox,
 ) -> (Db, Agent, i64, i64) {
+    build_with(
+        name,
+        providers,
+        gateway,
+        tools,
+        Arc::new(anybot_tools::NoContext),
+    )
+    .await
+}
+
+/// Like [`build`] with a prompt context (skills, memory) of the test's own.
+pub async fn build_with(
+    name: &str,
+    providers: usize,
+    gateway: Arc<dyn Gateway>,
+    tools: Toolbox,
+    context: Arc<dyn anybot_tools::PromptContext>,
+) -> (Db, Agent, i64, i64) {
     let db = temp_db(name);
-    let agent = Agent::with_toolbox(db.clone(), gateway, tools);
+    let agent = Agent::with_toolbox(db.clone(), gateway, tools).with_prompt_context(context);
     let mut models = Vec::new();
     for i in 0..providers {
         let p = db
