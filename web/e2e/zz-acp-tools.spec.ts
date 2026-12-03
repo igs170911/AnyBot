@@ -161,8 +161,8 @@ test("the models page shows the level of each external agent", async ({
     ).toBeTruthy();
   }
   await page.goto("/#/manage/models");
-  const b = page.locator(".service-row", { hasText: "等級 B" });
-  const c = page.locator(".service-row", { hasText: "等級 C" });
+  const b = page.locator(".ui-list-row", { hasText: "等級 B" });
+  const c = page.locator(".ui-list-row", { hasText: "等級 C" });
   await expect(b).toContainText("B 級");
   await expect(c).toContainText("C 級");
   await page.screenshot({ path: `${SCREENS}/acp-levels.png` });

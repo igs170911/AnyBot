@@ -93,7 +93,7 @@ async function agent(context: BrowserContext) {
     .toBe(1);
 
   // opening the panel asks the agent at once: nothing was asked before
-  const row = page.locator(".service-row", { hasText: "Claude Code" });
+  const row = page.locator(".ui-list-row", { hasText: "Claude Code" });
   await row.click();
   const panel = page.getByRole("region", { name: "用量" });
   const bars = [
@@ -142,7 +142,7 @@ async function api(
     .toBe(1);
   const page = await context.newPage();
   await page.goto("/#/manage/models");
-  const row = page.locator(".service-row", { hasText: "用量乙服務0" });
+  const row = page.locator(".ui-list-row", { hasText: "用量乙服務0" });
   await row.click();
   const panel = page.getByRole("region", { name: "用量" });
   await expect(panel).toContainText("這家沒有提供剩餘額度");
