@@ -33,10 +33,13 @@ pub fn tokens(text: &str) -> usize {
 }
 
 /// The most tokens the pinned notes cost one Bot each turn: the shared ones plus that Bot's own, the largest Bot.
-pub async fn pinned_tokens(db: &Db) -> Result<usize> {
+/// `scope` and `bot` cut it down the way the notes list is cut.
+pub async fn pinned_tokens(db: &Db, scope: Option<String>, bot: Option<i64>) -> Result<usize> {
     let pinned = db
         .memory_list(MemFilter {
             pinned: Some(true),
+            scope,
+            bot,
             ..MemFilter::default()
         })
         .await?;
@@ -72,8 +75,20 @@ pub async fn keep_both(db: &Db, a: i64, b: i64) -> Result<()> {
 }
 
 /// Find what is worth tidying; nothing is changed.
-pub async fn suggest(db: &Db, now_ms: i64) -> Result<Suggestions> {
-    let mut all = db.memory_list(MemFilter::default()).await?;
+/// `scope` and `bot` cut the notes looked at the way the notes list is cut.
+pub async fn suggest(
+    db: &Db,
+    now_ms: i64,
+    scope: Option<String>,
+    bot: Option<i64>,
+) -> Result<Suggestions> {
+    let mut all = db
+        .memory_list(MemFilter {
+            scope,
+            bot,
+            ..MemFilter::default()
+        })
+        .await?;
     all.retain(|n| n.kind != "journal");
     all.sort_by_key(|n| n.id);
     all.truncate(MAX_COMPARED);

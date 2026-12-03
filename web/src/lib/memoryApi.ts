@@ -97,12 +97,16 @@ export type NoteEdit = {
 /** Which notes the page shows: one Bot's own, or the shared ones (「關於你」). */
 export type MemorySide = { side: "own"; bot: number } | { side: "shared" };
 
-function query(f: MemoryFilter, where: MemorySide): string {
-  const p = new URLSearchParams();
+function sideParams(p: URLSearchParams, where: MemorySide) {
   if (where.side === "own") {
     p.set("scope", "bot");
     p.set("bot", String(where.bot));
   } else p.set("scope", "all");
+}
+
+function query(f: MemoryFilter, where: MemorySide): string {
+  const p = new URLSearchParams();
+  sideParams(p, where);
   if (f.kind !== "all") p.set("kind", f.kind);
   if (f.by !== "all") p.set("by", f.by);
   if (f.show === "pinned") p.set("pinned", "true");
@@ -125,7 +129,11 @@ export const memoryApi = {
     request<{ ok: boolean }>("POST", `/memory/${id}/delete`),
   restore: (id: number) =>
     request<{ ok: boolean }>("POST", `/memory/${id}/restore`),
-  suggestions: () => request<Suggestions>("GET", "/memory/suggestions"),
+  suggestions: (where: MemorySide) => {
+    const p = new URLSearchParams();
+    sideParams(p, where);
+    return request<Suggestions>("GET", `/memory/suggestions?${p}`);
+  },
   keepBoth: (a: number, b: number) =>
     request<{ ok: boolean }>("POST", "/memory/keep", { a, b }),
   merge: (keep: number, drop: number) =>

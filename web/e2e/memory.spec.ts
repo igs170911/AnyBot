@@ -43,10 +43,14 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
   // the Bot's own side first: only its own note
   await expect(page.locator(".ui-list-row")).toHaveCount(1);
   await expect(page.locator(".ui-list-row")).toContainText("起步的筆記");
+  // the totals follow the side: one note of its own
+  await expect(page.getByText(/1 篇・/)).toBeVisible();
   await page.screenshot({ path: `${DIR}/own-1440.png` });
   await page.getByText("關於你（所有 Bot 共用）").click();
   await expect(page.locator(".ui-list-row")).toHaveCount(3);
-  await expect(page.getByText(/4 篇・/)).toBeVisible();
+  // the totals change with the side: the 3 shared notes, not all 4
+  await expect(page.getByText(/3 篇・/)).toBeVisible();
+  await expect(page.getByText(/1 篇・/)).toHaveCount(0);
   await page.screenshot({ path: `${DIR}/list-1440.png` });
 
   // a Select filter, opened

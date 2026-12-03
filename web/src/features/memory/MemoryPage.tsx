@@ -10,7 +10,7 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { whenText } from "../../lib/activityState";
 import { api, type Bot } from "../../lib/api";
@@ -162,13 +162,17 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
     }
   }, [wanted]);
   const botId = picked ?? bots[0]?.id;
-  const where: MemorySide | null =
+  const whereKey = JSON.stringify(
     side === "shared"
       ? { side: "shared" }
       : botId === undefined
         ? null
-        : { side: "own", bot: botId };
-  const whereKey = JSON.stringify(where);
+        : { side: "own", bot: botId },
+  );
+  const where: MemorySide | null = useMemo(
+    () => JSON.parse(whereKey),
+    [whereKey],
+  );
   const [filter, setFilter] = useState<MemoryFilter>(NO_MEMORY_FILTER);
   const [data, setData] = useState<MemoryList | null>(null);
   const [failed, setFailed] = useState(false);
@@ -296,7 +300,9 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
           />
         }
       />
-      {filter.show !== "deleted" ? <Suggestions changed={load} /> : null}
+      {filter.show !== "deleted" && where ? (
+        <Suggestions changed={load} where={where} />
+      ) : null}
       {failed ? (
         <ErrorNote text={t("memory.list.loadFailed")} retry={load} />
       ) : data === null ? (

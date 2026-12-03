@@ -41,7 +41,7 @@ async fn alike_notes_are_suggested_and_different_ones_are_not() {
     notes::save(&db, write("咖啡", "喜歡手沖，不加糖"))
         .await
         .unwrap();
-    let s = suggest(&db, crate::now_ms()).await.unwrap();
+    let s = suggest(&db, crate::now_ms(), None, None).await.unwrap();
     assert_eq!(s.similar.len(), 1);
     assert_eq!(s.similar[0].0.title, "王小明");
     assert!(s.idle.is_empty());
@@ -64,7 +64,7 @@ async fn a_note_untouched_for_half_a_year_is_idle_unless_pinned() {
     .await
     .unwrap();
     let later = crate::now_ms() + IDLE_MS + 1000;
-    let s = suggest(&db, later).await.unwrap();
+    let s = suggest(&db, later, None, None).await.unwrap();
     let ids: Vec<i64> = s.idle.iter().map(|n| n.id).collect();
     assert_eq!(ids, [a.id]);
     assert_ne!(ids, [b.id]);
@@ -92,7 +92,7 @@ async fn merging_keeps_both_texts_in_one_note_and_deletes_the_other() {
 async fn pinned_notes_cost_tokens() {
     // FR-mem-17, FR-mem-34
     let db = db("suggest-tokens");
-    assert_eq!(pinned_tokens(&db).await.unwrap(), 0);
+    assert_eq!(pinned_tokens(&db, None, None).await.unwrap(), 0);
     notes::save(
         &db,
         NoteWrite {
@@ -102,6 +102,44 @@ async fn pinned_notes_cost_tokens() {
     )
     .await
     .unwrap();
-    assert!(pinned_tokens(&db).await.unwrap() >= 12);
+    assert!(pinned_tokens(&db, None, None).await.unwrap() >= 12);
     assert_eq!(tokens("abcdefgh"), 2);
+}
+
+#[tokio::test]
+async fn suggestions_and_pinned_cost_follow_the_scope() {
+    // FR-mem-34
+    let db = db("suggest-scope");
+    let shared = |title: &str, body: &str| NoteWrite {
+        owner_bot: None,
+        scope: Some("all".into()),
+        pinned: Some(true),
+        ..write(title, body)
+    };
+    notes::save(&db, write("王小明", "A 公司負責合約，電話 0988-111-222"))
+        .await
+        .unwrap();
+    notes::save(
+        &db,
+        write("王小明（舊）", "A 公司負責合約，電話 0988-111-222"),
+    )
+    .await
+    .unwrap();
+    notes::save(&db, shared("咖啡", "喜歡手沖，不加糖一二三四五六七八九十"))
+        .await
+        .unwrap();
+    let now = crate::now_ms();
+    let own = suggest(&db, now, Some("bot".into()), Some(1))
+        .await
+        .unwrap();
+    assert_eq!(own.similar.len(), 1);
+    let about_you = suggest(&db, now, Some("all".into()), None).await.unwrap();
+    assert!(about_you.similar.is_empty());
+    assert_eq!(
+        pinned_tokens(&db, Some("bot".into()), Some(1))
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(pinned_tokens(&db, Some("all".into()), None).await.unwrap() >= 12);
 }

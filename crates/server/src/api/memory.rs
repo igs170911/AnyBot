@@ -86,7 +86,7 @@ async fn list(
     let mut notes = db
         .memory_list(MemFilter {
             kind: keep(q.kind),
-            scope,
+            scope: scope.clone(),
             pinned: q.pinned,
             by: keep(q.by),
             deleted: q.deleted.unwrap_or(false),
@@ -112,8 +112,10 @@ async fn list(
         });
     }
     notes.truncate(LIST_MAX);
-    let stats = db.memory_stats().await?;
-    let pinned_tokens = suggest::pinned_tokens(db).await.map_err(map_error)?;
+    let stats = db.memory_stats(q.bot, scope.clone()).await?;
+    let pinned_tokens = suggest::pinned_tokens(db, scope.clone(), q.bot)
+        .await
+        .map_err(map_error)?;
     Ok(Json(json!({
         "stats": {
             "notes": stats.notes, "chunks": stats.chunks, "pinned": stats.pinned,
@@ -278,8 +280,18 @@ async fn restore(
     Ok(Json(json!({"ok": true})))
 }
 
-async fn suggestions(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
-    let s = suggest::suggest(state.db(), now_ms())
+#[derive(Deserialize)]
+struct ScopeQuery {
+    scope: Option<String>,
+    bot: Option<i64>,
+}
+
+async fn suggestions(
+    State(state): State<AppState>,
+    Query(q): Query<ScopeQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let scope = q.scope.filter(|s| !s.is_empty() && s != "any");
+    let s = suggest::suggest(state.db(), now_ms(), scope, q.bot)
         .await
         .map_err(map_error)?;
     let pair = |(a, b): &(MemNote, MemNote)| json!({"a": {"id": a.id, "title": a.title}, "b": {"id": b.id, "title": b.title}});
