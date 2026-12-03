@@ -192,6 +192,7 @@ test("the drawer 「Bot 的瀏覽器」 shows the tab's picture and stops with i
   }
   await page.screenshot({ path: `${SCREENS}/browser-drawer-closed-1440.png` });
   await page.getByRole("button", { name: "對話選項" }).click();
+  await page.screenshot({ path: `${SCREENS}/browser-menu-1440.png` });
   await page.getByRole("menuitem", { name: "Bot 的瀏覽器" }).click();
   const drawer = page.locator(".ui-drawer");
   await expect(drawer).toContainText("Bot 的瀏覽器");
