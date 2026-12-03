@@ -20,7 +20,7 @@ test("bubble_shows_sending_then_queued_then_interjected", async ({
   page,
   context,
 }) => {
-  const svc = await fakeService({ pause: 6000 });
+  const svc = await fakeService({ hold: true });
   try {
     await login(context);
     await makeBot(context, "泡甲", [svc]);
@@ -78,7 +78,7 @@ test("bubble_shows_sending_then_queued_then_interjected", async ({
 
 // FR-chat-15
 test("stop_puts_queued_text_back", async ({ page, context }) => {
-  const svc = await fakeService({ pause: 8000 });
+  const svc = await fakeService({ hold: true });
   try {
     await login(context);
     await makeBot(context, "停甲", [svc]);
@@ -104,7 +104,7 @@ test("stop_puts_queued_text_back", async ({ page, context }) => {
 
 // FR-chat-14
 test("long_press_send_interjects", async ({ browser }) => {
-  const svc = await fakeService({ pause: 8000 });
+  const svc = await fakeService({ hold: true });
   const context = await browser.newContext({
     hasTouch: true,
     isMobile: true,

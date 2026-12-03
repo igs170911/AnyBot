@@ -38,6 +38,11 @@ test("design_sheet_and_font_slices", async ({ page, context }) => {
   expect(sw).toContain('startsWith("/fonts/")');
 });
 
+// the default every Bot inherits is shared by every later spec
+test.afterEach(async ({ context }) => {
+  await context.request.delete("/api/settings/bot.max_steps?bot=default");
+});
+
 // FR-set-5
 test("settings_save_shows_saved_and_error_toast_with_retry", async ({
   page,

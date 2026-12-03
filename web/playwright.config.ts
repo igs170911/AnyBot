@@ -9,7 +9,8 @@ export default defineConfig({
   timeout: 30_000,
   // other builds on the same machine can slow a page load past the default 5 s
   expect: { timeout: 10_000 },
-  reporter: "list",
+  // the second reporter fails the run when a spec leaves shared state changed
+  reporter: [["list"], ["./e2e/stateGuard.reporter.ts"]],
   outputDir: path.resolve(import.meta.dirname, "../target/e2e-results"),
   use: {
     screenshot: "only-on-failure",

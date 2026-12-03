@@ -92,16 +92,21 @@ test("bot_setting_override_and_reset", async ({ page, context }) => {
     "跟預設不同",
   );
 
-  // the shared default is inherited until the Bot sets its own value
-  await page.goto("/#/manage/bot/default");
-  await page.getByRole("button", { name: /進階/ }).click();
-  await page.getByLabel("步數上限", { exact: true }).fill("2");
-  await page.getByLabel("步數上限", { exact: true }).blur();
-  await expect(page.getByRole("button", { name: /進階/ })).toContainText(
-    "有 1 項改過",
-  );
-  await page.goto("/#/manage/bot");
-  await page.getByRole("link", { name: "設定測試" }).click();
-  await page.getByRole("button", { name: /進階/ }).click();
-  await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("2");
+  try {
+    // the shared default is inherited until the Bot sets its own value
+    await page.goto("/#/manage/bot/default");
+    await page.getByRole("button", { name: /進階/ }).click();
+    await page.getByLabel("步數上限", { exact: true }).fill("2");
+    await page.getByLabel("步數上限", { exact: true }).blur();
+    await expect(page.getByRole("button", { name: /進階/ })).toContainText(
+      "有 1 項改過",
+    );
+    await page.goto("/#/manage/bot");
+    await page.getByRole("link", { name: "設定測試" }).click();
+    await page.getByRole("button", { name: /進階/ }).click();
+    await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("2");
+  } finally {
+    // the default is shared by every later spec: put it back
+    await context.request.delete("/api/settings/bot.max_steps?bot=default");
+  }
 });
