@@ -5,7 +5,7 @@
 
 ## 一、crate 和依賴方向
 
-箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。
+箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`memory`、`sandbox` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。
 這張圖由 `scripts/deps-allowed.json` 擋住（`make check-fast` 裡的 `scripts/check-deps.mjs`）。
 
 ```mermaid
@@ -14,12 +14,14 @@ flowchart TD
   server --> agent
   server --> gate
   server --> files
+  server --> memory
   server --> sandbox
   server --> provider
   agent --> tools
   agent --> provider
   gate --> tools
   files --> tools
+  memory --> tools
   sandbox --> tools
   tools --> store
   store --> core
@@ -27,7 +29,7 @@ flowchart TD
   tools --> core
 ```
 
-（`server`、`agent`、`gate`、`files`、`sandbox` 也直接用 `store` 和 `core`，圖裡省略。）
+（`server`、`agent`、`gate`、`files`、`memory`、`sandbox` 也直接用 `store` 和 `core`，圖裡省略。）
 
 ## 二、每個 crate 管什麼
 
@@ -39,6 +41,7 @@ flowchart TD
 | `sandbox` | 指令沙盒：Linux 用 Landlock，macOS 用 sandbox-exec；`anybot` 自己當 launcher | `crates/sandbox/src/lib.rs`、`launch.rs` |
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
+| `memory` | 記憶（#122）：筆記切段（`chunk.rs`）、全文索引用的字（`text.rs`：OpenCC 轉繁體、中文兩字一組）、寫筆記和版本（`notes.rs`）、搜尋（`search.rs`）、`recall`／`remember`／`update_note`／`forget` 四個工具；SQL 在 `store/src/memory.rs` | `crates/memory/src/lib.rs` |
 | `provider` | 模型服務：OpenAI、Anthropic、外接 Agent（ACP）；一種請求、一串事件；`bin/fake_acp_agent.rs` 是測試用的假 Agent | `crates/provider/src/lib.rs` |
 | `agent` | 對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組） | `crates/agent/src/agent.rs`、`turn.rs` |
 | `server` | HTTP：JSON API（一個資源一個檔，路由集中在 `api.rs`）、SSE、登入、HTTPS、內嵌網頁（文字資產由 `web/scripts/compress.mjs` 預先壓成 br／gz、不留原檔，`static_files.rs` 依 Accept-Encoding 送）；把以上模組接起來 | `crates/server/src/api.rs`、`state.rs` |

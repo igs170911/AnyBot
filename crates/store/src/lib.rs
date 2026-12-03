@@ -15,6 +15,7 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod memory;
 mod plan_usage;
 mod providers;
 mod push;
@@ -45,6 +46,10 @@ pub use gate::{GateRule, NewGateRule, TEMPLATE as GATE_TEMPLATE};
 pub use groups::Group;
 pub use history::{Change, change_json};
 pub use https::{CertRole, CertRow};
+pub use memory::{
+    ChunkHit, ChunkIn, MemChunk, MemFilter, MemNote, MemSave, MemSource, MemStats, MemVersion,
+    NoteLink, Origin, title_key,
+};
 pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};

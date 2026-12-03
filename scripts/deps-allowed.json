@@ -6,6 +6,7 @@
   "anybot-sandbox": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-gate": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-files": ["anybot-core", "anybot-store", "anybot-tools"],
+  "anybot-memory": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-agent": ["anybot-core", "anybot-store", "anybot-tools", "anybot-provider"],
   "anybot-server": [
     "anybot-core",
@@ -15,6 +16,7 @@
     "anybot-agent",
     "anybot-gate",
     "anybot-files",
+    "anybot-memory",
     "anybot-sandbox"
   ],
   "anybot-app": ["anybot-core", "anybot-store", "anybot-server"]
