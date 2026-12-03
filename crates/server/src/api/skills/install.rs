@@ -1,7 +1,7 @@
-//! Bringing a skill in (FR-skill-5, FR-skill-6): every way in makes
+//! Bringing a skill in (FR-skill-5, FR-skill-6, FR-skill-8): every way in makes
 //! a waiting skill and a card; only 「install」 puts it in the library.
 
-use anybot_skills::{pending, upload};
+use anybot_skills::{github, market, pending, upload};
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
@@ -30,9 +30,14 @@ pub(super) fn routes() -> Router<AppState> {
             "/skills/pending/folder",
             post(from_folder).layer(DefaultBodyLimit::max(MAX_FOLDER)),
         )
+        .route("/skills/pending/github", post(from_remote))
+        .route("/skills/pending/url", post(from_remote))
+        .route("/skills/pending/market", post(from_market))
         .route("/skills/pending/{id}", get(card).delete(cancel))
         .route("/skills/pending/{id}/file", get(file))
         .route("/skills/pending/{id}/install", post(install))
+        .route("/skills/market", get(market_list))
+        .route("/skills/market/refresh", post(market_refresh))
 }
 
 fn api(e: anybot_skills::Error) -> ApiError {
@@ -92,6 +97,48 @@ async fn from_folder(
     show(&state, id).await
 }
 
+#[derive(Deserialize)]
+struct Remote {
+    /// A GitHub address, `owner/repo/path`, or the address of a SKILL.md.
+    source: String,
+}
+
+async fn from_remote(
+    State(state): State<AppState>,
+    Json(body): Json<Remote>,
+) -> Result<Json<Value>, ApiError> {
+    let remote = state.skill_remote();
+    let source = github::parse(&body.source, &remote.raw).map_err(api)?;
+    let fetched = github::fetch(remote, &source).await.map_err(api)?;
+    let reference = body.source.trim().to_owned();
+    let id = pending::stage(
+        state.db(),
+        "github",
+        &reference,
+        Some(fetched.hash),
+        fetched.files,
+    )
+    .await
+    .map_err(api)?;
+    show(&state, id).await
+}
+
+#[derive(Deserialize)]
+struct Key {
+    key: String,
+}
+
+async fn from_market(
+    State(state): State<AppState>,
+    Json(body): Json<Key>,
+) -> Result<Json<Value>, ApiError> {
+    let id = market::stage(state.db(), state.skill_remote(), &body.key)
+        .await
+        .map_err(api)?
+        .ok_or_else(|| ApiError::missing("not_found_market_skill"))?;
+    show(&state, id).await
+}
+
 async fn card(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
     show(&state, id).await
 }
@@ -136,4 +183,28 @@ async fn cancel(
         return Err(ApiError::missing("not_found_pending_skill"));
     }
     Ok(Json(json!({ "id": id })))
+}
+
+fn entry_json(e: &market::Entry) -> Value {
+    json!({
+        "key": e.row.key, "name": e.row.name, "description": e.row.description,
+        "kind": e.row.kind, "reference": e.row.reference, "state": e.state.word(),
+        "skill_id": e.skill_id, "checked_ms": e.row.checked_ms,
+    })
+}
+
+async fn market_list(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let list = market::list(state.db()).await.map_err(api)?;
+    let skills: Vec<Value> = list.iter().map(entry_json).collect();
+    Ok(Json(json!({ "skills": skills })))
+}
+
+/// Look at the sources again, so 「update available」 is up to date.
+async fn market_refresh(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let checked = market::refresh(state.db(), state.skill_remote())
+        .await
+        .map_err(api)?;
+    let list = market::list(state.db()).await.map_err(api)?;
+    let skills: Vec<Value> = list.iter().map(entry_json).collect();
+    Ok(Json(json!({ "checked": checked, "skills": skills })))
 }

@@ -250,7 +250,36 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "That is not a zip file that can be read",
     ),
     (
+        "err.skill_source_unknown",
+        "Cannot tell what this is. Paste a GitHub folder address, owner/repo/path, or the address of a SKILL.md",
+    ),
+    (
+        "err.skill_remote_failed",
+        "Could not fetch the skill: {why}",
+    ),
+    (
+        "err.skill_remote_internal",
+        "Skills cannot be fetched from this machine or an internal network",
+    ),
+    (
+        "err.skill_remote_missing",
+        "Nothing there. Check the address",
+    ),
+    (
+        "err.skill_remote_slow",
+        "That took too long (over 20 seconds). Try again later",
+    ),
+    (
+        "err.skill_github_limited",
+        "GitHub is not letting us fetch for now. Try again later, or download the zip and upload it",
+    ),
+    (
+        "err.skill_github_truncated",
+        "This repo is too big for GitHub to list. Upload a zip instead",
+    ),
+    (
         "err.not_found_pending_skill",
         "This skill waiting to be installed is gone. Add it again",
     ),
+    ("err.not_found_market_skill", "The market has no such skill"),
 ];

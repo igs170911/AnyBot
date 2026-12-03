@@ -13,12 +13,19 @@ anybot-store = { version = "0.1.0", path = "../store" }
 anybot-tools = { version = "0.1.0", path = "../tools" }
 # the built-in skills are compiled into the binary
 rust-embed = { version = "8.14.0", features = ["debug-embed"] }
+# skills come from GitHub and from addresses; the only network code of this crate is `remote`
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
 serde_json = "1.0.154"
 thiserror = "2.0.21"
-tokio = { version = "1.54.1", features = ["rt", "fs"] }
+tokio = { version = "1.54.1", features = ["rt", "fs", "net", "sync", "time", "io-util"] }
+url = "=2.5.8"
 # uploads are zips; already in the build through calamine
 zip = { version = "=9.3.0", default-features = false, features = ["deflate"] }
 
+[features]
+# a fake GitHub on this machine, for the tests of crates that install skills
+test-support = []
+
 [dev-dependencies]
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }

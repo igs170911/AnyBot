@@ -7,17 +7,24 @@
 //! * [`SkillsContext`] gives the agent section ③ of the prompt.
 //! * [`UseSkill`] is the tool.
 //! * [`pending`] holds every skill that came in until the user confirms the card;
-//!   [`upload`] is one way in.
+//!   [`upload`], [`github`] and [`market`] are the ways in.
 
+#[cfg(test)]
+mod anthropic_tests;
 mod args;
 mod builtin;
 pub mod cache;
 pub mod diff;
 mod error;
+#[cfg(any(test, feature = "test-support"))]
+pub mod fake;
 pub mod format;
+pub mod github;
 mod index;
+pub mod market;
 pub mod pack;
 pub mod pending;
+pub mod remote;
 mod tool;
 pub mod trust;
 pub mod upload;
@@ -29,4 +36,5 @@ pub use error::{Error, Result};
 pub use index::{
     MAX_INDEX_TOKENS, SkillsContext, SlashEntry, index_of, offered, slash_entries, tokens_of,
 };
+pub use remote::Remote;
 pub use tool::{MAX_FILE_BYTES, UseSkill};

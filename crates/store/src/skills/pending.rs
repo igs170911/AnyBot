@@ -1,5 +1,5 @@
-//! Skills waiting for the user's 「install」 and where an installed skill came
-//! from (FR-skill-6, NFR-skill-5).
+//! Skills waiting for the user's 「install」, where an installed skill came
+//! from, and the market list (FR-skill-6, FR-skill-8, NFR-skill-5).
 
 use rusqlite::{OptionalExtension, params};
 
@@ -55,6 +55,25 @@ pub struct Origin {
     pub source_hash: String,
     /// Its built-in key, if it is one.
     pub builtin_key: Option<String>,
+}
+
+/// One line of the market.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarketRow {
+    /// Stable key.
+    pub key: String,
+    /// The skill's name.
+    pub name: String,
+    /// One line.
+    pub description: String,
+    /// `builtin` or `github`.
+    pub kind: String,
+    /// The built-in key or `owner/repo/path`.
+    pub reference: String,
+    /// Fingerprint at the last check; empty when never checked.
+    pub latest_hash: String,
+    /// When it was last checked.
+    pub checked_ms: Option<i64>,
 }
 
 fn pending_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Pending> {
@@ -184,6 +203,55 @@ impl Db {
         })
         .await
     }
+
+    /// The market list, in its order.
+    pub async fn market_list(&self) -> Result<Vec<MarketRow>> {
+        self.read(|c| {
+            let mut st = c.prepare(
+                "SELECT key, name, description, kind, reference, latest_hash, checked_ms \
+                 FROM skill_market ORDER BY sort, key",
+            )?;
+            let rows = st.query_map([], |r| {
+                Ok(MarketRow {
+                    key: r.get(0)?,
+                    name: r.get(1)?,
+                    description: r.get(2)?,
+                    kind: r.get(3)?,
+                    reference: r.get(4)?,
+                    latest_hash: r.get(5)?,
+                    checked_ms: r.get(6)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
+    /// Remember what a market source looked like just now.
+    pub async fn market_set_latest(&self, key: &str, hash: &str) -> Result<bool> {
+        let (k, h) = (key.to_owned(), hash.to_owned());
+        self.write(move |c| {
+            Ok(c.execute(
+                "UPDATE skill_market SET latest_hash = ?2, checked_ms = ?3 WHERE key = ?1",
+                params![k, h, now_ms()],
+            )? > 0)
+        })
+        .await
+    }
+
+    /// Add or replace a market line (the list can be updated).
+    pub async fn market_put(&self, row: MarketRow, sort: i64) -> Result<()> {
+        self.write(move |c| {
+            c.execute(
+                "INSERT INTO skill_market (key, name, description, kind, reference, sort) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
+                 ON CONFLICT(key) DO UPDATE SET name = ?2, description = ?3, kind = ?4, reference = ?5, sort = ?6",
+                params![row.key, row.name, row.description, row.kind, row.reference, sort],
+            )?;
+            Ok(())
+        })
+        .await
+    }
 }
 
 fn pending_files(c: &rusqlite::Connection, id: i64) -> Result<Vec<SkillFile>> {
@@ -229,10 +297,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn old_pending_skills_are_purged() {
+    async fn old_pending_skills_are_purged_and_the_market_is_seeded() {
         let db = Db::open(&temp_dir("pending-purge")).unwrap();
         let id = db.pending_add(new("a")).await.unwrap();
         assert_eq!(db.pending_purge(i64::MAX).await.unwrap(), 1);
         assert!(db.pending_get(id).await.unwrap().is_none());
+        let market = db.market_list().await.unwrap();
+        assert!(
+            market
+                .iter()
+                .any(|m| m.kind == "builtin" && m.key == "xlsx")
+        );
+        assert!(market.iter().any(|m| m.kind == "github"));
+        assert!(db.market_set_latest("xlsx", "z").await.unwrap());
+        assert!(!db.market_set_latest("nope", "z").await.unwrap());
     }
 }

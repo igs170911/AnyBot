@@ -57,8 +57,8 @@ pub use secrets::{
 };
 pub use settings::{Source, Target, ViewCtx};
 pub use skills::{
-    KEEP_DELETED_MS, NewPending, NewSkill, Origin, Pending, SkillFile, SkillRow, SkillUse,
-    SkillVersion, hash_of,
+    KEEP_DELETED_MS, MarketRow, NewPending, NewSkill, Origin, Pending, SkillFile, SkillRow,
+    SkillUse, SkillVersion, hash_of,
 };
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
 pub use threads::{BotActivity, ForkLink, SearchHit, Thread, ThreadRow, TitleHit};

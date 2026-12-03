@@ -212,10 +212,12 @@ dependencies = [
  "anybot-core",
  "anybot-store",
  "anybot-tools",
+ "reqwest",
  "rust-embed",
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
+ "url",
  "zip",
 ]
 

@@ -3,7 +3,7 @@
 mod links;
 mod pending;
 pub use links::SkillUse;
-pub use pending::{NewPending, Origin, Pending};
+pub use pending::{MarketRow, NewPending, Origin, Pending};
 #[cfg(test)]
 mod tests;
 
