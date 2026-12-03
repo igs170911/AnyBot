@@ -119,6 +119,15 @@ describe("Toast", () => {
     expect(currentToasts()).toHaveLength(0);
   });
 
+  it("an_undoable_toast_offers_undo_which_dismisses_and_runs_it", () => {
+    const undo = vi.fn();
+    render(<ToastHost />);
+    act(() => toast.undoable("已刪除 Ann", undo));
+    fireEvent.click(screen.getByText(t("ui.toast.undo")));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(currentToasts()).toHaveLength(0);
+  });
+
   it("a_saved_toast_has_no_retry_button", () => {
     render(<ToastView toast={{ id: 1, kind: "saved", text: "OK" }} />);
     expect(screen.getByText("OK")).toBeTruthy();

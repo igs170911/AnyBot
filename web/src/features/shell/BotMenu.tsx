@@ -7,13 +7,14 @@ import { botPack } from "../../ui/useBotPack";
 
 export type NewGroup = (then: (g: Group) => void) => void;
 
-/** The menu of one Bot: pin, move to a section, edit. */
+/** The menu of one Bot: pin, move to a section, edit; 刪除 last. */
 export function BotMenu({
   bot,
   groups,
   changed,
   newGroup,
   close,
+  remove,
   popRef,
 }: {
   bot: Bot;
@@ -21,6 +22,8 @@ export function BotMenu({
   changed: () => void;
   newGroup: NewGroup;
   close: () => void;
+  /** Asks before deleting (the manage page's dialog). */
+  remove: () => void;
   popRef: Ref<HTMLDivElement>;
 }) {
   const t = useT();
@@ -149,6 +152,18 @@ export function BotMenu({
         }}
       >
         {t("shell.menu.editBot")}
+      </button>
+      <hr />
+      <button
+        type="button"
+        role="menuitem"
+        className="danger"
+        onClick={() => {
+          close();
+          remove();
+        }}
+      >
+        {t("shell.menu.delete")}
       </button>
     </div>
   );

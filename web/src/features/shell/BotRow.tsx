@@ -3,6 +3,8 @@ import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { plainText } from "../../lib/plainText";
+import { go } from "../../lib/router";
+import { useBotDelete } from "../../ui/BotDelete";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import type { Answering } from "./useAnswering";
 import { usePopover } from "./usePopover";
@@ -40,6 +42,17 @@ type Shared = {
   current?: number;
 };
 
+/** The rail's 刪除: ask, delete, and leave the chat of a Bot that is gone. */
+function useRailDelete(changed: () => void) {
+  return useBotDelete({
+    deleted: (id) => {
+      changed();
+      if (new RegExp(`^#/chat/${id}(/|$)`).test(window.location.hash)) go("#/");
+    },
+    restored: changed,
+  });
+}
+
 /** One Bot in a section: face, name, last line; the "..." menu or a right click opens its menu. */
 export function BotRow({
   bot,
@@ -52,6 +65,7 @@ export function BotRow({
 }: Shared & { bot: Bot }) {
   const t = useT();
   const pop = usePopover<HTMLLIElement>();
+  const del = useRailDelete(changed);
   return (
     <li
       ref={pop.ref}
@@ -99,9 +113,11 @@ export function BotRow({
           changed={changed}
           newGroup={newGroup}
           close={() => pop.setOpen(false)}
+          remove={() => del.ask(bot)}
           popRef={pop.popRef}
         />
       ) : null}
+      {del.dialog}
     </li>
   );
 }
@@ -118,6 +134,7 @@ export function PinnedCell({
 }: Shared & { bot: Bot }) {
   const t = useT();
   const pop = usePopover<HTMLLIElement>();
+  const del = useRailDelete(changed);
   return (
     <li
       ref={pop.ref}
@@ -158,9 +175,11 @@ export function PinnedCell({
           changed={changed}
           newGroup={newGroup}
           close={() => pop.setOpen(false)}
+          remove={() => del.ask(bot)}
           popRef={pop.popRef}
         />
       ) : null}
+      {del.dialog}
     </li>
   );
 }

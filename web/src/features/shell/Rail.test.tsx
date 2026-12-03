@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
+import { currentToasts, resetToasts } from "../../ui/toastStore";
 import { bot } from "./fixtures.testutil";
 
 vi.mock(
@@ -37,6 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetToasts();
   vi.unstubAllGlobals();
 });
 
@@ -142,6 +144,49 @@ describe("Rail", () => {
     await waitFor(() => expect(props.changed).toHaveBeenCalled());
     expect(api.called("PUT /bots/:id")[0].path).toBe("/bots/3");
     expect(api.called("PUT /bots/:id")[0].body).toEqual({ pinned: true });
+  });
+
+  // FR-bot-13
+  it("the bot menu's 刪除 asks with the thread count, deletes, and 復原 brings it back", async () => {
+    window.location.hash = "#/chat/3/7";
+    const { api, props } = setup(undefined, {
+      routes: {
+        "GET /bots/:id": { ...bot(3, { name: "Gamma" }), threads: 4 },
+        "DELETE /bots/:id": { ok: true },
+        "POST /bots/:id/restore": { ...bot(3, { name: "Gamma" }), threads: 4 },
+      },
+    } as never);
+    menuOf("Gamma");
+    const items = screen.getAllByRole("menuitem");
+    const del = screen.getByRole("menuitem", { name: t("shell.menu.delete") });
+    expect(items.at(-1)).toBe(del);
+    fireEvent.click(del);
+    const dlg = await screen.findByRole("dialog", { name: t("bots.delete") });
+    expect(within(dlg).getByText(t("bots.deleteBody", { n: 4 }))).toBeTruthy();
+    fireEvent.click(
+      within(dlg).getByRole("button", { name: t("bots.cancel") }),
+    );
+    expect(api.called("DELETE /bots/:id")).toHaveLength(0);
+
+    menuOf("Gamma");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.delete") }),
+    );
+    const again = await screen.findByRole("dialog", { name: t("bots.delete") });
+    fireEvent.click(
+      within(again).getByRole("button", { name: t("bots.delete") }),
+    );
+    await waitFor(() => expect(api.called("DELETE /bots/:id")).toHaveLength(1));
+    expect(api.called("DELETE /bots/:id")[0].path).toBe("/bots/3");
+    // the open chat was that Bot's: it leaves for home
+    await waitFor(() => expect(window.location.hash).toBe("#/"));
+    const [done] = currentToasts();
+    expect(done.text).toBe(t("bots.deleted", { name: "Gamma" }));
+    done.undo?.();
+    await waitFor(() =>
+      expect(api.called("POST /bots/:id/restore")).toHaveLength(1),
+    );
+    await waitFor(() => expect(props.changed).toHaveBeenCalledTimes(2));
   });
 
   it("move to a section, and out of it", async () => {

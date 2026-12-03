@@ -11,6 +11,7 @@ export const shell = {
     editBot: "編輯 Bot",
     stop: "停止這個 Bot",
     stopped: "Bot 已停止",
+    delete: "刪除",
   },
   dot: {
     waiting: "等你回答",

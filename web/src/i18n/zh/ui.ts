@@ -35,6 +35,7 @@ export const ui = {
     savedWhat: "已儲存：{what}",
     failed: "沒存上：{reason}",
     retry: "重試",
+    undo: "復原",
     rejected: "主機沒接受",
     unreachable: "連不到主機",
   },

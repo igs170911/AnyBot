@@ -24,6 +24,7 @@ export function ToastView({
     kind: "saved" | "error";
     text: string;
     retry?: () => void;
+    undo?: () => void;
   };
 }) {
   const t = useT();
@@ -40,6 +41,17 @@ export function ToastView({
           }}
         >
           {t("ui.toast.retry")}
+        </button>
+      ) : null}
+      {toast.undo ? (
+        <button
+          type="button"
+          onClick={() => {
+            dismissToast(toast.id);
+            toast.undo?.();
+          }}
+        >
+          {t("ui.toast.undo")}
         </button>
       ) : null}
     </div>

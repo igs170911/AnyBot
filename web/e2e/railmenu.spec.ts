@@ -75,3 +75,62 @@ test("pinned_grid_centres_the_odd_one", async ({ browser }) => {
     await server.stop();
   }
 });
+
+test("rail_bot_menu_deletes_with_the_manage_dialog_and_undoes", async ({
+  browser,
+}) => {
+  const { server, ctx } = await start(browser);
+  try {
+    const keep = await bot(ctx, "小研", true);
+    await bot(ctx, "寫作", false);
+    const page = await ctx.newPage();
+    await page.goto(`/#/chat/${keep}`);
+    const row = rail(page).locator(".bot-row", { hasText: "寫作" });
+    await row.hover();
+    await row.getByRole("button", { name: "寫作 選項" }).click();
+    const menu = page.getByRole("menu", { name: "寫作 選項" });
+    await expect(menu.getByRole("menuitem").last()).toHaveText("刪除");
+    await page.screenshot({ path: `${SCREENS}/railmenu-bot-menu.png` });
+    await menu.getByRole("menuitem", { name: "刪除" }).click();
+    const dlg = page.getByRole("dialog", { name: "刪除" });
+    await expect(dlg).toContainText("刪除 寫作？");
+    await expect(dlg).toContainText("0 段對話");
+    await page.screenshot({ path: `${SCREENS}/railmenu-delete-dialog.png` });
+    await dlg.getByRole("button", { name: "刪除" }).click();
+    await expect(row).toHaveCount(0);
+    const toast = page.locator(".toast");
+    await expect(toast).toContainText("已刪除 寫作");
+    await page.screenshot({ path: `${SCREENS}/railmenu-deleted-toast.png` });
+    await toast.getByRole("button", { name: "復原" }).click();
+    await expect(row).toHaveCount(1);
+  } finally {
+    await ctx.close();
+    await server.stop();
+  }
+});
+
+test("phone_manage_delete_dialog", async ({ browser }) => {
+  const { server, ctx } = await start(browser);
+  try {
+    const id = await bot(ctx, "寫作", false);
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/#/manage/bot/${id}`);
+    await page.getByRole("button", { name: "更多", exact: true }).click();
+    await page.getByRole("menuitem", { name: "刪除" }).click();
+    await expect(page.getByRole("dialog", { name: "刪除" })).toBeVisible();
+    await page.screenshot({
+      path: `${SCREENS}/railmenu-phone-delete-dialog.png`,
+    });
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "刪除" })
+      .click();
+    await expect(page.locator(".toast")).toContainText("已刪除 寫作");
+    await page.locator(".toast").getByRole("button", { name: "復原" }).click();
+    await expect(page).toHaveURL(new RegExp(`#/manage/bot/${id}$`));
+  } finally {
+    await ctx.close();
+    await server.stop();
+  }
+});
