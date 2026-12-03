@@ -5,6 +5,8 @@
   { "result": "block", "category": "attachment", "action": "upload", "note": "@private", "targets": ["*.pem", "*.key", "id_rsa*"] },
   { "result": "ask", "category": "browser", "action": "click", "note": "@payment", "targets": ["* text:付款|購買|刪除|送出|寄出|轉帳|pay|buy|delete|submit|send"] },
   { "result": "ask", "category": "browser", "action": "type", "note": "@payment", "targets": ["* text:付款|購買|刪除|送出|寄出|轉帳|pay|buy|delete|submit|send"] },
+  { "result": "allow", "category": "browser", "action": "click", "note": "@public_web", "targets": ["*"] },
+  { "result": "allow", "category": "browser", "action": "type", "note": "@public_web", "targets": ["*"] },
   { "result": "ask", "category": "file", "action": "delete", "note": "@unrecoverable", "targets": ["**"] },
   { "result": "ask", "category": "screen", "action": "operate", "note": "@screen", "targets": ["*"] },
   { "result": "allow", "category": "file", "action": "read", "note": "@workdir", "targets": ["{workdir}/**"] },

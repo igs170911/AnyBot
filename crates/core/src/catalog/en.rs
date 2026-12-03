@@ -294,6 +294,31 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.files.env_strip.help",
         "Environment variables whose name contains one of these (comma separated) are removed before a command runs.",
     ),
+    (
+        "settings.browser.open_wait_s.label",
+        "Seconds to wait for a page",
+    ),
+    (
+        "settings.browser.open_wait_s.help",
+        "After a Bot opens an address it waits this long for the page to load, then reports how things stand.",
+    ),
+    ("settings.browser.max_tabs.label", "Tabs per run"),
+    (
+        "settings.browser.max_tabs.help",
+        "The most tabs a Bot keeps open in one run; the one unused longest is closed first.",
+    ),
+    (
+        "settings.browser.close_when_done.label",
+        "Close the browser when done",
+    ),
+    (
+        "settings.browser.close_when_done.help",
+        "When a run ends and nothing else uses the browser, quit it (logins are kept).",
+    ),
+    (
+        "err.bad_browser_profile",
+        "A profile name must be 1 to 60 characters",
+    ),
     ("settings.files.max_mb.label", "Largest file (MB)"),
     (
         "settings.files.max_mb.help",

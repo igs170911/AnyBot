@@ -1,0 +1,295 @@
+//! The running browsers (one per profile), the tabs each turn owns, and when
+//! they close (FR-br-2, FR-br-3, FR-br-4, NFR-br-3, NFR-br-4).
+
+use std::collections::HashMap;
+use std::collections::hash_map::Entry as Slot;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex as StdMutex};
+use std::time::Instant;
+
+use anybot_store::{BrowserProfile, Db, ViewCtx};
+use anybot_tools::{Gate, ToolContext};
+use tokio::sync::Mutex;
+
+use crate::error::{Error, Result};
+use crate::find::find_browser;
+use crate::instance::Instance;
+use crate::page::Page;
+
+mod turns;
+
+/// Whose tab it is: tabs belong to one turn of one thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Owner {
+    /// The Bot.
+    pub bot_id: i64,
+    /// The thread.
+    pub thread_id: i64,
+    /// The turn.
+    pub turn_id: i64,
+}
+
+impl Owner {
+    /// The owner of the tabs `ctx`'s call opens.
+    pub fn of(ctx: &ToolContext) -> Self {
+        Self {
+            bot_id: ctx.bot_id,
+            thread_id: ctx.thread_id,
+            turn_id: ctx.turn_id,
+        }
+    }
+}
+
+/// A tab with who opened it and when it was last used.
+struct Entry {
+    page: Page,
+    owner: Owner,
+    last_used: Instant,
+}
+
+/// One running browser and its tabs.
+struct Running {
+    inst: Instance,
+    tabs: Vec<Entry>,
+}
+
+pub(crate) struct Inner {
+    pub(crate) db: Db,
+    gate: Arc<dyn Gate>,
+    exe: StdMutex<Option<PathBuf>>,
+    running: Mutex<HashMap<i64, Running>>,
+    watching: AtomicBool,
+}
+
+/// The browsers of this program. Cheap to clone.
+#[derive(Clone)]
+pub struct Browser {
+    pub(crate) inner: Arc<Inner>,
+}
+
+impl std::fmt::Debug for Browser {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Browser")
+    }
+}
+
+/// A tab as listed for the model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TabView {
+    /// Its number among this turn's tabs, from 1.
+    pub n: usize,
+    /// Whether it is the one actions use unless told otherwise.
+    pub current: bool,
+    /// Its address.
+    pub url: String,
+    /// Its title.
+    pub title: String,
+}
+
+impl Browser {
+    /// Browsers whose tabs are guarded by `gate`.
+    pub fn new(db: Db, gate: Arc<dyn Gate>) -> Self {
+        Self {
+            inner: Arc::new(Inner {
+                db,
+                gate,
+                exe: StdMutex::new(None),
+                running: Mutex::new(HashMap::new()),
+                watching: AtomicBool::new(false),
+            }),
+        }
+    }
+
+    pub(crate) fn gate(&self) -> Arc<dyn Gate> {
+        self.inner.gate.clone()
+    }
+
+    pub(crate) fn db(&self) -> &Db {
+        &self.inner.db
+    }
+
+    /// Start this program instead of looking for one (tests).
+    #[must_use]
+    pub fn with_executable(self, exe: PathBuf) -> Self {
+        if let Ok(mut e) = self.inner.exe.lock() {
+            *e = Some(exe);
+        }
+        self
+    }
+
+    /// The browser that would be started, if there is one.
+    pub fn executable(&self) -> Option<PathBuf> {
+        let set = self.inner.exe.lock().ok().and_then(|e| e.clone());
+        match set {
+            Some(p) => p.is_file().then_some(p),
+            None => find_browser(),
+        }
+    }
+
+    async fn int_setting(&self, key: &str, fallback: i64) -> i64 {
+        let ctx = ViewCtx {
+            bot: None,
+            device: None,
+        };
+        match self.inner.db.get_setting(key, ctx).await {
+            Ok((v, _)) => v.as_i64().unwrap_or(fallback),
+            Err(_) => fallback,
+        }
+    }
+
+    /// The profile `ctx`'s Bot opens pages in: the one it names (by name or
+    /// id) among those given to it, else its default (made the first time).
+    pub async fn profile_for(
+        &self,
+        ctx: &ToolContext,
+        named: Option<&str>,
+    ) -> Result<BrowserProfile> {
+        let db = &self.inner.db;
+        let name = match db.get_bot(ctx.bot_id).await {
+            Ok(Some(b)) => b.name,
+            _ => format!("Bot {}", ctx.bot_id),
+        };
+        let own = db
+            .default_browser_profile(ctx.bot_id, &name)
+            .await
+            .map_err(|e| Error::Store(e.to_string()))?;
+        let Some(want) = named.filter(|n| !n.trim().is_empty()) else {
+            return Ok(own);
+        };
+        let given = db
+            .bot_browser_profiles(ctx.bot_id)
+            .await
+            .map_err(|e| Error::Store(e.to_string()))?;
+        given
+            .into_iter()
+            .find(|p| p.name == want || p.id.to_string() == want)
+            .ok_or_else(|| Error::NotAssigned(want.to_owned()))
+    }
+
+    fn profile_dir(&self, id: i64) -> PathBuf {
+        anybot_tools::paths::data_dir(&self.inner.db)
+            .join("browser/profiles")
+            .join(id.to_string())
+    }
+
+    /// Open a new tab for `ctx`'s turn in `profile`, starting the browser if
+    /// it is not running; the oldest unused tab of the turn is closed when
+    /// the turn would go over the limit (FR-br-3).
+    pub async fn new_page(&self, ctx: &ToolContext, profile: &BrowserProfile) -> Result<Page> {
+        self.watch_turns();
+        let max =
+            usize::try_from(self.int_setting("browser.max_tabs", 6).await.max(1)).unwrap_or(6);
+        let owner = Owner::of(ctx);
+        let mut all = self.inner.running.lock().await;
+        if all.get_mut(&profile.id).is_some_and(|r| !r.inst.alive()) {
+            all.remove(&profile.id);
+        }
+        if let Slot::Vacant(slot) = all.entry(profile.id) {
+            let exe = self.executable().ok_or(Error::NoBrowser)?;
+            let inst = Instance::start(&exe, &self.profile_dir(profile.id)).await?;
+            slot.insert(Running {
+                inst,
+                tabs: Vec::new(),
+            });
+        }
+        let Some(run) = all.get_mut(&profile.id) else {
+            return Err(Error::Closed);
+        };
+        while run.tabs.iter().filter(|e| e.owner == owner).count() >= max {
+            let oldest = run
+                .tabs
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.owner == owner)
+                .min_by_key(|(_, e)| e.last_used)
+                .map(|(i, _)| i);
+            let Some(i) = oldest else { break };
+            let gone = run.tabs.remove(i);
+            run.inst.close_tab(&gone.page.tab.target_id).await;
+        }
+        let tab = run.inst.open_tab().await?;
+        let page = Page::attach(run.inst.cdp().clone(), tab, self.inner.gate.clone()).await?;
+        page.set_caller(ctx);
+        run.tabs.push(Entry {
+            page: page.clone(),
+            owner,
+            last_used: Instant::now(),
+        });
+        Ok(page)
+    }
+
+    /// The tab `ctx`'s turn means: number `n` of its tabs (from 1), else the
+    /// one used last. Marks it as used.
+    pub async fn page(&self, ctx: &ToolContext, n: Option<u64>) -> Result<Page> {
+        let owner = Owner::of(ctx);
+        let mut all = self.inner.running.lock().await;
+        let mut mine: Vec<&mut Entry> = all
+            .values_mut()
+            .flat_map(|r| r.tabs.iter_mut())
+            .filter(|e| e.owner == owner)
+            .collect();
+        let pick = match n {
+            Some(n) => {
+                let i = usize::try_from(n).unwrap_or(0).checked_sub(1);
+                i.filter(|i| *i < mine.len()).ok_or(Error::NoSuchTab(n))?
+            }
+            None => mine
+                .iter()
+                .enumerate()
+                .max_by_key(|(_, e)| e.last_used)
+                .map(|(i, _)| i)
+                .ok_or(Error::NoTab)?,
+        };
+        let entry = &mut mine[pick];
+        entry.last_used = Instant::now();
+        entry.page.set_caller(ctx);
+        Ok(entry.page.clone())
+    }
+
+    /// The tabs of `ctx`'s turn, in the order they were opened.
+    pub async fn tabs(&self, ctx: &ToolContext) -> Vec<TabView> {
+        let owner = Owner::of(ctx);
+        let pages: Vec<(Page, Instant)> = {
+            let all = self.inner.running.lock().await;
+            all.values()
+                .flat_map(|r| r.tabs.iter())
+                .filter(|e| e.owner == owner)
+                .map(|e| (e.page.clone(), e.last_used))
+                .collect()
+        };
+        let newest = pages.iter().map(|(_, t)| *t).max();
+        let mut out = Vec::new();
+        for (i, (page, used)) in pages.iter().enumerate() {
+            let (url, title) = page.url_title().await;
+            out.push(TabView {
+                n: i + 1,
+                current: Some(*used) == newest,
+                url,
+                title,
+            });
+        }
+        out
+    }
+
+    /// Close one tab of `ctx`'s turn.
+    pub async fn close_page(&self, ctx: &ToolContext, page: &Page) {
+        let owner = Owner::of(ctx);
+        let mut all = self.inner.running.lock().await;
+        for run in all.values_mut() {
+            if let Some(i) = run
+                .tabs
+                .iter()
+                .position(|e| e.owner == owner && e.page.tab == page.tab)
+            {
+                let gone = run.tabs.remove(i);
+                run.inst.close_tab(&gone.page.tab.target_id).await;
+            }
+        }
+    }
+
+    /// How many browsers are running (tests, the manage page).
+    pub async fn running(&self) -> usize {
+        self.inner.running.lock().await.len()
+    }
+}

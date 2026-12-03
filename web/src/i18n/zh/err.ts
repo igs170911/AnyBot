@@ -62,6 +62,7 @@ export const err = {
   too_many_models: "最多一個主要模型加三個備援",
   no_such_provider: "找不到服務 {id}",
   provider_in_use: "這些 Bot 還在用這個服務：{bots}。先幫它們換模型",
+  bad_browser_profile: "設定檔名稱要 1 到 60 個字",
   bad_title: "標題最多 40 個字，不能換行",
   bad_group_name: "分區名稱要 1 到 20 個字",
   group_name_taken: "已經有叫這個名字的分區",
