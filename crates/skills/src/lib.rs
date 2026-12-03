@@ -15,6 +15,7 @@ pub mod format;
 mod index;
 pub mod pack;
 mod tool;
+pub mod trust;
 mod words;
 
 pub use args::{substitute, words_of};

@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import { t, useT } from "../i18n";
+import { api, type BotSettings, type SkillInfo } from "../lib/api";
+import { Segmented } from "./Segmented";
+import { Toggle } from "./Toggle";
+import { saving } from "./toastStore";
+
+/**
+ * 會的技能 in the 「what it can do」 card: all of them (the default) or only
+ * the ticked ones (FR-skill-9). Switching a skill off in the library is not
+ * done here (FR-skill-10), and the ticks stay when it is switched off (FR-skill-22).
+ */
+export function SkillsLine({
+  botId,
+  settings,
+  set,
+}: {
+  botId: number;
+  settings: BotSettings;
+  set: (key: string, v: unknown, what?: string) => void;
+}) {
+  useT();
+  const mode =
+    settings["bot.skills.mode"]?.value === "selected" ? "selected" : "all";
+  const [library, setLibrary] = useState<SkillInfo[]>([]);
+  const [ticks, setTicks] = useState<number[]>([]);
+  useEffect(() => {
+    let live = true;
+    Promise.all([api.skills(), api.botSkillTicks(botId)])
+      .then(([all, ids]) => {
+        if (!live) return;
+        setLibrary(all);
+        setTicks(ids);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [botId]);
+  const options = [
+    { value: "all" as const, label: t("skills.mine.all") },
+    { value: "selected" as const, label: t("skills.mine.ticked") },
+  ];
+  const tick = (s: SkillInfo, on: boolean) => {
+    const ids = on ? [...ticks, s.id] : ticks.filter((i) => i !== s.id);
+    setTicks(ids);
+    void saving(
+      () => api.setBotSkillTicks(botId, ids),
+      t(on ? "skills.mine.on" : "skills.mine.off", { name: s.name }),
+    );
+  };
+  return (
+    <>
+      <div className="line">
+        <span>{t("skills.mine.title")}</span>
+        <Segmented
+          label={t("skills.mine.title")}
+          value={mode}
+          options={options}
+          onChange={(v) =>
+            set(
+              "bot.skills.mode",
+              v,
+              t("skills.mine.mode", {
+                label: t("skills.mine.title"),
+                value: options.find((o) => o.value === v)?.label ?? v,
+              }),
+            )
+          }
+        />
+      </div>
+      {mode === "selected"
+        ? library.map((s) => (
+            <div key={s.id} className="line">
+              <span title={s.description}>{s.name}</span>
+              <Toggle
+                label={s.name}
+                on={ticks.includes(s.id)}
+                onChange={(on) => tick(s, on)}
+              />
+            </div>
+          ))
+        : null}
+    </>
+  );
+}
