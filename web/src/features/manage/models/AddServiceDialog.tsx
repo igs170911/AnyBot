@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, RefreshCw, X } from "lucide-react";
+import { CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import {
@@ -8,11 +8,11 @@ import {
   type TestResult,
 } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
+import { Dialog } from "../../../ui/Dialog";
 import { FieldRow } from "../../../ui/FieldRow";
-import { IconButton } from "../../../ui/IconButton";
 import { Segmented } from "../../../ui/Segmented";
 import { TextField } from "../../../ui/TextField";
-import { AgentCards } from "./AgentCards";
+import { AgentCards, useAgentAdd } from "./AgentCards";
 
 export function AddServiceDialog({
   onClose,
@@ -76,108 +76,109 @@ export function AddServiceDialog({
     }
   }
 
-  return (
-    <div className="overlay">
-      <div
-        className={way === "agent" ? "dialog wide" : "dialog"}
-        role="dialog"
-        aria-label={t("models.addService")}
+  const agent = useAgentAdd(way === "agent");
+  const agentFooter = (
+    <>
+      <Button onClick={agent.added ? onAdded : onClose}>
+        {agent.added ? t("common.done") : t("common.cancel")}
+      </Button>
+      <Button
+        variant="primary"
+        disabled={agent.busy || !agent.current || !agent.launch.trim()}
+        onClick={() => agent.current && agent.add(agent.current, agent.launch)}
       >
-        <h2>
-          {t("models.addService")}
-          <IconButton
-            icon={X}
-            label={t("common.close")}
-            className="dialog-x"
-            onClick={onAdded}
+        {t("models.agent.addAndTest")}
+      </Button>
+    </>
+  );
+
+  return (
+    <Dialog
+      title={t("models.addService")}
+      onClose={agent.added ? onAdded : onClose}
+      wide={way === "agent"}
+      footer={way === "agent" ? agentFooter : undefined}
+      confirm={{
+        label: t("models.add.submit"),
+        disabled: busy || !name.trim() || !url.trim(),
+        onClick: () => void add(),
+      }}
+    >
+      <Segmented
+        label={t("models.add.way")}
+        value={way}
+        options={[
+          { value: "api", label: "API" },
+          { value: "agent", label: t("models.agent.title") },
+        ]}
+        onChange={setWay}
+      />
+      {way === "agent" ? (
+        <AgentCards agent={agent} />
+      ) : (
+        <>
+          <Segmented
+            label={t("models.add.template")}
+            value={chosen || (templates.find((x) => !x.base_url)?.name ?? "")}
+            options={templates.map((x) => ({
+              value: x.name,
+              label: x.base_url ? x.name : t("models.add.custom"),
+            }))}
+            onChange={pick}
           />
-        </h2>
-        <Segmented
-          label={t("models.add.way")}
-          value={way}
-          options={[
-            { value: "api", label: "API" },
-            { value: "agent", label: t("models.agent.title") },
-          ]}
-          onChange={setWay}
-        />
-        {way === "agent" ? (
-          <AgentCards onClose={onClose} onFinish={onAdded} />
-        ) : (
-          <>
-            <Segmented
-              label={t("models.add.template")}
-              value={chosen || (templates.find((x) => !x.base_url)?.name ?? "")}
-              options={templates.map((x) => ({
-                value: x.name,
-                label: x.base_url ? x.name : t("models.add.custom"),
-              }))}
-              onChange={pick}
+          <FieldRow label={t("models.add.name")}>
+            <TextField
+              aria-label={t("models.add.name")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
             />
-            <FieldRow label={t("models.add.name")}>
-              <TextField
-                aria-label={t("models.add.name")}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </FieldRow>
-            <FieldRow label={t("models.add.url")}>
-              <TextField
-                aria-label={t("models.add.url")}
-                className="mono"
-                value={url}
-                placeholder={t("models.add.urlHint")}
-                onChange={(e) => {
-                  setUrl(e.target.value);
-                  setResult(null);
-                }}
-              />
-            </FieldRow>
-            <FieldRow label={t("models.key.label")}>
-              <TextField
-                aria-label={t("models.key.label")}
-                type="password"
-                autoComplete="off"
-                value={key}
-                placeholder={t("models.add.keyHint")}
-                onChange={(e) => {
-                  setKey(e.target.value);
-                  setResult(null);
-                }}
-              />
-            </FieldRow>
-            <div className="test-row">
-              <Button disabled={busy || !url} onClick={test}>
-                <RefreshCw size={16} />
-                {t("models.add.testConn")}
-              </Button>
-              {result?.ok === true && (
-                <span className="msg ok">
-                  <CircleCheck size={16} />
-                  {t("models.add.connected", { n: result.models.length })}
-                </span>
-              )}
-              {result?.ok === false && (
-                <span className="msg bad">
-                  <CircleAlert size={16} />
-                  {result.error.message}
-                </span>
-              )}
-            </div>
-            {error && <p className="msg bad">{error}</p>}
-            <div className="actions">
-              <Button onClick={onClose}>{t("common.cancel")}</Button>
-              <Button
-                variant="primary"
-                disabled={busy || !name.trim() || !url.trim()}
-                onClick={add}
-              >
-                {t("models.add.submit")}
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+          </FieldRow>
+          <FieldRow label={t("models.add.url")}>
+            <TextField
+              aria-label={t("models.add.url")}
+              className="mono"
+              value={url}
+              placeholder={t("models.add.urlHint")}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setResult(null);
+              }}
+            />
+          </FieldRow>
+          <FieldRow label={t("models.key.label")}>
+            <TextField
+              aria-label={t("models.key.label")}
+              type="password"
+              autoComplete="off"
+              value={key}
+              placeholder={t("models.add.keyHint")}
+              onChange={(e) => {
+                setKey(e.target.value);
+                setResult(null);
+              }}
+            />
+          </FieldRow>
+          <div className="test-row">
+            <Button disabled={busy || !url} onClick={test}>
+              <RefreshCw size={16} />
+              {t("models.add.testConn")}
+            </Button>
+            {result?.ok === true && (
+              <span className="msg ok">
+                <CircleCheck size={16} />
+                {t("models.add.connected", { n: result.models.length })}
+              </span>
+            )}
+            {result?.ok === false && (
+              <span className="msg bad">
+                <CircleAlert size={16} />
+                {result.error.message}
+              </span>
+            )}
+          </div>
+          {error && <p className="msg bad">{error}</p>}
+        </>
+      )}
+    </Dialog>
   );
 }

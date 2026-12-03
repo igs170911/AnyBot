@@ -173,12 +173,12 @@
 .fe-name {
   position: relative;
   font-size: var(--fs-page);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .fe-summary {
   position: relative;
-  padding: 3px var(--s2);
+  padding: 2px var(--s2);
   border-radius: var(--rpill);
   background: var(--card);
   color: var(--sub);
@@ -193,14 +193,14 @@
   justify-content: center;
   gap: 2px;
   margin-top: var(--s1);
-  padding: 4px;
+  padding: calc(var(--s1) / 2);
   border-radius: var(--rpill);
   background: var(--card);
   box-shadow: 0 0 0 1px var(--line);
 }
 
 .fe-states button {
-  padding: 6px var(--s2);
+  padding: calc(var(--s1) * 3 / 4) var(--s2);
   border-radius: var(--rpill);
   color: var(--sub);
   font-size: var(--fs-caption);
@@ -276,7 +276,7 @@
   display: flex;
   align-self: flex-start;
   gap: 2px;
-  padding: 4px;
+  padding: calc(var(--s1) / 2);
   border-radius: var(--r2);
   background: var(--raise);
   max-width: 100%;
@@ -286,7 +286,7 @@
 .fe-tabs button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(var(--s1) * 3 / 4);
   padding: var(--s1) var(--s2);
   border-radius: var(--r1);
   color: var(--sub);
@@ -297,7 +297,7 @@
 .fe-tabs button.on {
   background: var(--card);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: 0 0 0 1px var(--line);
 }
 
@@ -326,7 +326,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  padding: 4px var(--s2) 4px 4px;
+  padding: calc(var(--s1) / 2) var(--s2) calc(var(--s1) / 2) calc(var(--s1) / 2);
   border-radius: var(--rpill);
   color: var(--ink);
   font-size: var(--fs-caption);
@@ -353,7 +353,7 @@
 .fe-eye {
   display: inline-flex;
   padding: var(--s1);
-  margin-right: 4px;
+  margin-right: calc(var(--s1) / 2);
   border-radius: 50%;
   color: var(--sub);
 }
@@ -382,7 +382,7 @@
 
 .fe-lock {
   display: inline-flex;
-  padding: 4px;
+  padding: calc(var(--s1) / 2);
   border-radius: var(--r1);
   color: var(--sub);
 }
@@ -404,7 +404,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: calc(var(--s1) / 2);
   min-height: 108px;
   padding: var(--s1);
   border-radius: var(--r3);
@@ -435,7 +435,7 @@
   top: var(--s1);
   right: var(--s1);
   display: inline-flex;
-  padding: 3px;
+  padding: 2px;
   border-radius: 50%;
   background: var(--acc);
   color: var(--paper);
@@ -511,7 +511,7 @@
 }
 
 .fe-pal button {
-  padding: 4px var(--s2);
+  padding: calc(var(--s1) / 2) var(--s2);
   border-radius: var(--rpill);
   color: var(--sub);
   font-size: var(--fs-caption);
@@ -520,7 +520,7 @@
 .fe-pal button.on {
   background: var(--raise);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .fe-swatches {
@@ -558,7 +558,7 @@
 
 .fe-hex {
   width: 88px;
-  padding: 6px var(--s1);
+  padding: calc(var(--s1) * 3 / 4) var(--s1);
   border-radius: var(--r1);
   background: var(--raise);
   color: var(--ink);
@@ -569,7 +569,7 @@
 .fe-recent {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: calc(var(--s1) * 3 / 4);
   margin-left: auto;
 }
 
@@ -659,7 +659,7 @@
 .fe-code input {
   flex: 1;
   min-width: 0;
-  padding: 6px var(--s1);
+  padding: calc(var(--s1) * 3 / 4) var(--s1);
   border: 0;
   border-radius: var(--r1);
   background: var(--raise);
@@ -692,7 +692,7 @@
   flex: 1;
   align-items: center;
   gap: var(--s1);
-  padding: 4px var(--s1);
+  padding: calc(var(--s1) / 2) var(--s1);
   border-radius: var(--r1);
   color: var(--ink);
   text-align: left;
@@ -732,7 +732,7 @@
   .fe-tabs button {
     flex: 1;
     justify-content: center;
-    padding: var(--s1) 4px;
+    padding: var(--s1) calc(var(--s1) / 2);
   }
 
   .fe-stage {

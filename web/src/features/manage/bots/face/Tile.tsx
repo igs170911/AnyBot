@@ -1,6 +1,8 @@
 import { Check, Lock, LockOpen } from "lucide-react";
 import type { ReactNode } from "react";
 import { t, useT } from "../../../../i18n";
+import { IconButton } from "../../../../ui/IconButton";
+import { RowButton } from "../../../../ui/RowButton";
 
 /** A big rounded choice: selected shows the accent ring and a check. */
 export function Tile({
@@ -22,8 +24,7 @@ export function Tile({
   none?: boolean;
 }) {
   return (
-    <button
-      type="button"
+    <RowButton
       className={`fe-tile${on ? " on" : ""}${none ? " none" : ""}`}
       aria-label={label}
       aria-pressed={on}
@@ -36,7 +37,7 @@ export function Tile({
         </span>
       )}
       <span className="fe-tile-name">{name}</span>
-    </button>
+    </RowButton>
   );
 }
 
@@ -56,18 +57,15 @@ export function Section({
       <span>{title}</span>
       <i />
       {toggleLock && (
-        <button
-          type="button"
+        <IconButton
+          icon={locked ? Lock : LockOpen}
           className={`fe-lock${locked ? " on" : ""}`}
-          aria-label={t(locked ? "face.lock.unlock" : "face.lock.lock", {
+          label={t(locked ? "face.lock.unlock" : "face.lock.lock", {
             title,
           })}
           aria-pressed={locked}
-          title={t(locked ? "face.lock.lockedTip" : "face.lock.unlockedTip")}
           onClick={toggleLock}
-        >
-          {locked ? <Lock size={14} /> : <LockOpen size={14} />}
-        </button>
+        />
       )}
     </div>
   );

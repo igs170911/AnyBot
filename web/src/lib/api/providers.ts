@@ -167,6 +167,8 @@ export const providersApi = {
     request<Provider>("PUT", `/providers/${id}`, p),
   deleteProvider: (id: number) =>
     request<{ ok: boolean }>("DELETE", `/providers/${id}`),
+  restoreProvider: (id: number) =>
+    request<Provider>("POST", `/providers/${id}/restore`),
   testProvider: (id: number) =>
     request<TestResult>("POST", `/providers/${id}/test`),
   testAddress: (base_url: string, protocol: string, key?: string) =>

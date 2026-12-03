@@ -3,22 +3,22 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 14px;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 .md .md-table-title {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
   font-weight: 600;
 }
 
 .md .md-table-tools {
   display: inline-flex;
-  gap: 4px;
+  gap: calc(var(--s1) / 2);
 }
 
 .md .md-table-bar .md-copy {
@@ -42,7 +42,7 @@
   top: 0;
   z-index: 1;
   background: var(--raise);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: var(--sub);
 }
@@ -62,7 +62,7 @@
 .md .md-sort {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(var(--s1) / 2);
   padding: 0;
   font: inherit;
   color: inherit;
@@ -80,10 +80,10 @@
 }
 
 .md .md-table-foot {
-  padding: 6px 14px;
+  padding: var(--s1) var(--s2);
   border-top: 1px solid var(--line);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--sub);
 }
 
@@ -91,9 +91,9 @@
 .md .markdown-alert {
   --kind: var(--blue);
   margin: 0.7em 0;
-  padding: 8px 14px 8px 16px;
+  padding: var(--s1) var(--s2) var(--s1) var(--s3);
   border-left: 3px solid var(--kind);
-  border-radius: 12px;
+  border-radius: var(--r2);
   background: var(--raise);
   color: var(--ink);
 }
@@ -121,9 +121,9 @@
 .md .markdown-alert-title {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s1);
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--kind);
 }
@@ -147,7 +147,7 @@
   margin-top: 1.2em;
   padding-top: 0.6em;
   border-top: 1px solid var(--line);
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--sub);
 }
 
@@ -174,16 +174,16 @@
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: calc(var(--s1) / 2);
   max-width: 100%;
 }
 
 .md .md-cap {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(var(--s1) / 2);
   font-family: var(--font-ui);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   line-height: 1.4;
   color: var(--sub);
 }

@@ -61,6 +61,9 @@ export const models: Messages["models"] = {
   row: {
     confirmDelete: "Delete “{name}”?",
     deleteFailed: "Couldn't delete it",
+    deleteBody: "You can undo it right after.",
+    deleted: "Deleted “{name}”",
+    restoreFailed: "Could not restore it",
     more: "More",
     delete: "Delete",
     subscription: "Subscription",

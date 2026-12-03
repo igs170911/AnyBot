@@ -6,6 +6,8 @@ import { ITEMS, itemDef, SLOTS, type Slot } from "../../../../avatar/items";
 import { itemLabel, slotLabel, variantLabel } from "../../../../avatar/names";
 import { MANNEQUIN, VARIANTS } from "../../../../avatar/variants";
 import { t, useT } from "../../../../i18n";
+import { IconButton } from "../../../../ui/IconButton";
+import { RowButton } from "../../../../ui/RowButton";
 import { Section, Tile } from "./Tile";
 
 /** The window of the canvas that shows the part of the face an item sits on. */
@@ -60,8 +62,7 @@ export function WornRow({
             key={s}
             className={`fe-chip${s === slot ? " on" : ""}${w ? "" : " vacant"}`}
           >
-            <button
-              type="button"
+            <RowButton
               className="fe-chip-main"
               aria-label={
                 name
@@ -82,19 +83,17 @@ export function WornRow({
                 {slotLabel(s)}
                 <small> {name ?? t("face.wear.add")}</small>
               </span>
-            </button>
+            </RowButton>
             {w && (
-              <button
-                type="button"
+              <IconButton
+                icon={w.hide ? EyeOff : Eye}
                 className="fe-eye"
-                aria-label={t(w.hide ? "face.wear.show" : "face.wear.hide", {
+                label={t(w.hide ? "face.wear.show" : "face.wear.hide", {
                   slot: slotLabel(s),
                 })}
                 aria-pressed={!w.hide}
                 onClick={() => patch(s, { ...w, hide: !w.hide })}
-              >
-                {w.hide ? <EyeOff size={14} /> : <Eye size={14} />}
-              </button>
+              />
             )}
           </div>
         );

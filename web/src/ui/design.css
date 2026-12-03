@@ -1,6 +1,6 @@
 .ds {
   min-height: 100%;
-  padding: 56px 60px;
+  padding: var(--s4) var(--s4);
   background: var(--paper);
   overflow-y: auto;
 }
@@ -22,7 +22,7 @@
 
 .ds-card {
   min-height: 324px;
-  padding: var(--s4) 20px;
+  padding: var(--s4) var(--s3);
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: var(--card);
@@ -87,12 +87,12 @@
 
 .ds-t1 {
   font-size: var(--fs-page);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .ds-t2 {
   font-size: var(--fs-section);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .ds-t4 {
@@ -114,4 +114,8 @@
 
 .ds-wide {
   grid-column: 1 / -1;
+}
+
+.ds-narrow {
+  max-width: 200px;
 }

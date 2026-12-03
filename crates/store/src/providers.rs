@@ -119,12 +119,61 @@ fn log(conn: &mut Connection, kind: &str, id: i64, name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Delete (`keep` false) or archive (`keep` true) one service, unless a Bot
+/// still uses it.
+fn remove(conn: &mut Connection, id: i64, keep: bool) -> Result<bool> {
+    let name: Option<String> = conn
+        .query_row(
+            "SELECT name FROM providers WHERE id = ?1 AND (?2 = 0 OR deleted_ms IS NULL)",
+            params![id, keep],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(name) = name else {
+        return Ok(false);
+    };
+    let mut users = conn.prepare(
+        "SELECT DISTINCT b.name, b.deleted_ms IS NOT NULL FROM bot_models m
+         JOIN bots b ON b.id = m.bot_id WHERE m.provider_id = ?1 ORDER BY b.name",
+    )?;
+    let names = users
+        .query_map([id], |r| {
+            let name: String = r.get(0)?;
+            let gone: bool = r.get(1)?;
+            Ok(if gone {
+                format!("{name} (deleted)")
+            } else {
+                name
+            })
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    drop(users);
+    if !names.is_empty() {
+        return Err(Error::ProviderInUse(names));
+    }
+    if keep {
+        conn.execute(
+            "UPDATE providers SET deleted_ms = ?2 WHERE id = ?1",
+            params![id, now_ms()],
+        )?;
+        return log(conn, "provider.removed", id, &name).map(|()| true);
+    }
+    conn.execute(
+        "DELETE FROM secrets WHERE id = (SELECT key_secret_id FROM providers WHERE id = ?1)",
+        [id],
+    )?;
+    conn.execute("DELETE FROM providers WHERE id = ?1", [id])?;
+    log(conn, "provider.removed", id, &name)?;
+    Ok(true)
+}
+
 impl Db {
     /// All services, oldest first.
     pub async fn list_providers(&self) -> Result<Vec<Provider>> {
         self.read(|conn| {
-            let mut stmt =
-                conn.prepare_cached(&format!("SELECT {COLUMNS} FROM providers ORDER BY id"))?;
+            let mut stmt = conn.prepare_cached(&format!(
+                "SELECT {COLUMNS} FROM providers WHERE deleted_ms IS NULL ORDER BY id"
+            ))?;
             let rows = stmt.query_map([], from_row)?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
         })
@@ -136,7 +185,9 @@ impl Db {
         self.read(move |conn| {
             Ok(conn
                 .query_row(
-                    &format!("SELECT {COLUMNS} FROM providers WHERE id = ?1"),
+                    &format!(
+                        "SELECT {COLUMNS} FROM providers WHERE id = ?1 AND deleted_ms IS NULL"
+                    ),
                     [id],
                     from_row,
                 )
@@ -195,38 +246,34 @@ impl Db {
         .await
     }
 
-    /// Remove a service. Returns false if there is no such service.
+    /// Remove a service for good, with its key. Returns false if there is no
+    /// such service.
     pub async fn delete_provider(&self, id: i64) -> Result<bool> {
+        self.write(move |conn| remove(conn, id, false)).await
+    }
+
+    /// Hide a service but keep it and its key, so [`Db::restore_provider`] can
+    /// bring it back. Refused while a Bot uses it; false if there is no such
+    /// service.
+    pub async fn archive_provider(&self, id: i64) -> Result<bool> {
+        self.write(move |conn| remove(conn, id, true)).await
+    }
+
+    /// Bring an archived service back. False if there is none to restore.
+    pub async fn restore_provider(&self, id: i64) -> Result<bool> {
         self.write(move |conn| {
             let name: Option<String> = conn
-                .query_row("SELECT name FROM providers WHERE id = ?1", [id], |r| {
-                    r.get(0)
-                })
+                .query_row(
+                    "SELECT name FROM providers WHERE id = ?1 AND deleted_ms IS NOT NULL",
+                    [id],
+                    |r| r.get(0),
+                )
                 .optional()?;
             let Some(name) = name else {
                 return Ok(false);
             };
-            let mut users = conn.prepare(
-                "SELECT DISTINCT b.name, b.deleted_ms IS NOT NULL FROM bot_models m
-                 JOIN bots b ON b.id = m.bot_id WHERE m.provider_id = ?1 ORDER BY b.name",
-            )?;
-            let names = users
-                .query_map([id], |r| {
-                    let name: String = r.get(0)?;
-                    let gone: bool = r.get(1)?;
-                    Ok(if gone { format!("{name} (deleted)") } else { name })
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?;
-            drop(users);
-            if !names.is_empty() {
-                return Err(Error::ProviderInUse(names));
-            }
-            conn.execute(
-                "DELETE FROM secrets WHERE id = (SELECT key_secret_id FROM providers WHERE id = ?1)",
-                [id],
-            )?;
-            conn.execute("DELETE FROM providers WHERE id = ?1", [id])?;
-            log(conn, "provider.removed", id, &name)?;
+            conn.execute("UPDATE providers SET deleted_ms = NULL WHERE id = ?1", [id])?;
+            log(conn, "provider.added", id, &name)?;
             Ok(true)
         })
         .await
@@ -361,5 +408,29 @@ mod tests {
         let got = db.get_provider(p.id).await.unwrap().unwrap();
         assert_eq!(got.launch.as_deref(), Some("my-agent --acp"));
         assert_eq!((got.last_test_ok, got.models.len()), (None, 0));
+    }
+
+    #[tokio::test]
+    async fn archived_service_hides_and_comes_back() {
+        let db = Db::open(&temp_dir("provider_archive")).unwrap();
+        let p = db
+            .add_provider(NewProvider {
+                name: "svc".into(),
+                protocol: "openai".into(),
+                base_url: "http://x".into(),
+                mode: "api".into(),
+                agent_kind: None,
+                launch: None,
+            })
+            .await
+            .unwrap();
+        assert!(db.archive_provider(p.id).await.unwrap());
+        assert!(db.get_provider(p.id).await.unwrap().is_none());
+        assert!(db.list_providers().await.unwrap().is_empty());
+        assert!(!db.archive_provider(p.id).await.unwrap());
+        assert!(db.restore_provider(p.id).await.unwrap());
+        assert_eq!(db.list_providers().await.unwrap().len(), 1);
+        assert!(!db.restore_provider(p.id).await.unwrap());
+        assert!(!db.restore_provider(999).await.unwrap());
     }
 }

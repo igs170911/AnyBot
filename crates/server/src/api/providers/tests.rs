@@ -121,6 +121,26 @@ async fn provider_crud() {
             .len(),
         2
     );
+    // 復原 brings the deleted service back; a second restore finds nothing
+    let back = c
+        .send(
+            Method::POST,
+            &format!("/api/providers/{id}/restore"),
+            None,
+            &[],
+        )
+        .await;
+    assert_eq!(back.status, StatusCode::OK);
+    assert_eq!(back.json["name"], "新名字");
+    let twice = c
+        .send(
+            Method::POST,
+            &format!("/api/providers/{id}/restore"),
+            None,
+            &[],
+        )
+        .await;
+    assert_eq!(twice.status, StatusCode::NOT_FOUND);
 }
 
 // FR-prov-2, FR-prov-11

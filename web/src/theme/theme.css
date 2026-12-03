@@ -49,6 +49,7 @@
   --toast-ink: #faf9f6;
   /* menus and other popovers: the lift, and a row under the pointer */
   --scrim: rgb(0 0 0 / 0.35);
+  --shadow-pop: 0 6px 24px rgb(0 0 0 / 0.18);
   --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.06);
   --pop-hover: #f2efe9;
   --font-ui:
@@ -91,6 +92,7 @@
   --toast-bg: #f2f0eb;
   --toast-ink: #1e1d1b;
   --scrim: rgb(0 0 0 / 0.55);
+  --shadow-pop: 0 6px 24px rgb(0 0 0 / 0.5);
   --pop-shadow: 0 12px 32px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.3);
   --pop-hover: #34322e;
   --syn-comment: #8a857d;

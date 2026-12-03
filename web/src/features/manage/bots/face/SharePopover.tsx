@@ -5,6 +5,9 @@ import { decodeFace, encodeFace, type FaceData } from "../../../../avatar/face";
 import { t, useT } from "../../../../i18n";
 import { copyText } from "../../../../lib/clipboard";
 import { Button } from "../../../../ui/Button";
+import { IconButton } from "../../../../ui/IconButton";
+import { RowButton } from "../../../../ui/RowButton";
+import { TextField } from "../../../../ui/TextField";
 import { saving } from "../../../../ui/toastStore";
 import { usePlacement } from "../../../../ui/usePlacement";
 import { loadPresets, type Preset, removePreset } from "./presets";
@@ -69,7 +72,7 @@ export function SharePopover({
     >
       <b>{t("face.sharing.code")}</b>
       <div className="fe-code">
-        <input
+        <TextField
           className="mono"
           readOnly
           value={code}
@@ -90,7 +93,7 @@ export function SharePopover({
         </Button>
       </div>
       <div className="fe-code">
-        <input
+        <TextField
           className="mono"
           placeholder={t("face.sharing.paste")}
           aria-label={t("face.sharing.pasteLabel")}
@@ -114,8 +117,7 @@ export function SharePopover({
         <ul className="fe-presets">
           {presets.map((p) => (
             <li key={p.id}>
-              <button
-                type="button"
+              <RowButton
                 className="fe-preset"
                 aria-label={t("face.sharing.applyName", { name: p.name })}
                 onClick={() => {
@@ -125,18 +127,16 @@ export function SharePopover({
               >
                 <BotFace face={p.face} scale={1.2} />
                 <span>{p.name}</span>
-              </button>
-              <button
-                type="button"
+              </RowButton>
+              <IconButton
+                icon={Trash2}
                 className="fe-eye"
-                aria-label={t("face.sharing.deleteName", { name: p.name })}
+                label={t("face.sharing.deleteName", { name: p.name })}
                 onClick={async () => {
                   const l = await saving(() => removePreset(p.id));
                   if (l) setPresets(l);
                 }}
-              >
-                <Trash2 size={14} />
-              </button>
+              />
             </li>
           ))}
         </ul>

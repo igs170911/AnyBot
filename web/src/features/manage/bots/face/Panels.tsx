@@ -18,6 +18,7 @@ import {
 } from "../../../../avatar/names";
 import { PK } from "../../../../avatar/palette";
 import { t, useT } from "../../../../i18n";
+import { Button } from "../../../../ui/Button";
 import { Section, Tile } from "./Tile";
 
 export type PanelProps = {
@@ -148,9 +149,9 @@ export function ExprPanel({
   return (
     <>
       {over && (
-        <button type="button" className="fe-link" onClick={clear}>
+        <Button variant="ghost" size="sm" className="fe-link" onClick={clear}>
           {t("face.panel.clear", { state: stateName(state) })}
-        </button>
+        </Button>
       )}
       <Section
         title={

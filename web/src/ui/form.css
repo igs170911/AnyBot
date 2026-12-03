@@ -115,3 +115,8 @@
   flex-wrap: wrap;
   gap: var(--s1);
 }
+
+.ui-slider {
+  accent-color: var(--acc);
+  cursor: pointer;
+}

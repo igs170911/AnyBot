@@ -6,6 +6,7 @@ import {
 } from "../../../../avatar/face";
 import { patternLabel, shapeLabel, stateName } from "../../../../avatar/names";
 import { t, useT } from "../../../../i18n";
+import { RowButton } from "../../../../ui/RowButton";
 
 const STATE_LIST: ExprState[] = [
   "idle",
@@ -67,15 +68,14 @@ export function FaceStage({
         aria-label={t("face.stage.previewState")}
       >
         {STATE_LIST.map((s) => (
-          <button
+          <RowButton
             key={s}
-            type="button"
             className={s === state ? "on" : ""}
             aria-pressed={s === state}
             onClick={() => setState(s)}
           >
             {stateName(s)}
-          </button>
+          </RowButton>
         ))}
       </div>
       <div className="fe-minis">
