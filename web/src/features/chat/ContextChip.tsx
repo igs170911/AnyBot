@@ -6,6 +6,7 @@ import { Button } from "../../ui/Button";
 import { reasonOf } from "../../ui/toastStore";
 import { usePlacement } from "../../ui/usePlacement";
 import "./loop.css";
+import { RowButton } from "../../ui/RowButton";
 
 /** How full it is: ok, getting long (the summary starts), or at the limit. */
 export function levelOf(i: ContextInfo): "ok" | "long" | "full" {
@@ -102,10 +103,9 @@ export function ContextChip(props: {
   const label = `${t("chat.context.label")} ${info.percent}%`;
   return createPortal(
     <span className="ctx" data-level={levelOf(info)}>
-      <button
-        ref={anchor}
-        type="button"
+      <RowButton
         className="ctx-chip"
+        ref={anchor}
         aria-label={label}
         title={label}
         aria-expanded={open}
@@ -113,7 +113,7 @@ export function ContextChip(props: {
       >
         <Ring percent={info.percent} />
         <span className="ctx-pct">{info.percent}%</span>
-      </button>
+      </RowButton>
       {open ? (
         <div ref={pop} className="ctx-pop" role="dialog" aria-label={label}>
           <div className="ctx-head">

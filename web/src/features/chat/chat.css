@@ -163,6 +163,11 @@
   background: var(--card);
 }
 
+.composer .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
 .composer textarea {
   flex: 1;
   min-width: 0;
@@ -341,6 +346,7 @@
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: var(--card);
+  box-shadow: var(--pop-shadow);
 }
 
 .mention-list button {

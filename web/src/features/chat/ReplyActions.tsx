@@ -1,6 +1,7 @@
 import { Reply, Smile } from "lucide-react";
 import { useRef } from "react";
 import { t, useT } from "../../i18n";
+import { RowButton } from "../../ui/RowButton";
 import { type MenuItem, MessageMenu } from "./MessageMenu";
 import { ReactionPicker } from "./Reactions";
 import { clock } from "./time";
@@ -26,8 +27,7 @@ export function ReplyActions(props: {
   const smile = useRef<HTMLButtonElement>(null);
   return (
     <div className="hov">
-      <button
-        type="button"
+      <RowButton
         className="ib"
         ref={smile}
         title={t("chat.react.add")}
@@ -39,17 +39,16 @@ export function ReplyActions(props: {
         }}
       >
         <Smile size={16} />
-      </button>
+      </RowButton>
       {props.onQuote ? (
-        <button
-          type="button"
+        <RowButton
           className="ib"
           title={t("chat.reply.reply")}
           aria-label={t("chat.reply.reply")}
           onClick={props.onQuote}
         >
           <Reply size={16} />
-        </button>
+        </RowButton>
       ) : null}
       <MessageMenu
         items={props.items}
