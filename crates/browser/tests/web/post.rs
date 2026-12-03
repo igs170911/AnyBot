@@ -174,3 +174,91 @@ async fn sent_lists_what_this_profile_posted() {
     assert_eq!(rows.len(), 1);
     c.end().await;
 }
+
+// FR-br-20
+#[tokio::test]
+async fn the_page_is_read_again_and_each_of_the_three_outcomes_is_reported() {
+    let Some((c, _s)) = start("post_outcomes", Recorder::new("")).await else {
+        return;
+    };
+    ok(
+        c.setup
+            .db
+            .set_setting(
+                "browser.confirm_s",
+                anybot_store::Target::System,
+                json!(1),
+                "test",
+            )
+            .await,
+        "confirm_s",
+    );
+    write(&c, "Words that stay in the box").await;
+    let out = c.run(json!({"action": "click", "text": "Send"})).await;
+    assert!(out.text.contains("沒有送出"), "{}", out.text);
+    assert!(
+        ok(
+            c.setup.db.browser_posts(PostFilter::default()).await,
+            "rows"
+        )
+        .is_empty()
+    );
+    c.run(json!({"action": "click", "text": "Post"})).await;
+    write(&c, "Words that vanish without a trace").await;
+    let out = c.run(json!({"action": "click", "text": "Post"})).await;
+    assert!(
+        out.text.contains("還沒確認，") || out.text.contains("還沒確認："),
+        "{}",
+        out.text
+    );
+    assert!(out.text.contains("不要再送一次"), "{}", out.text);
+    assert!(
+        ok(
+            c.setup.db.browser_posts(PostFilter::default()).await,
+            "rows"
+        )
+        .is_empty(),
+        "no evidence, nothing written"
+    );
+    write(&c, "Words that appear on the page").await;
+    let out = c.run(json!({"action": "click", "text": "Reply"})).await;
+    assert!(
+        out.text.contains("已送出：http") && out.text.contains("comment-1"),
+        "{}",
+        out.text
+    );
+    let rows = ok(
+        c.setup.db.browser_posts(PostFilter::default()).await,
+        "rows",
+    );
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0].sent_url.ends_with("/comment-1"), "{:?}", rows[0]);
+    c.end().await;
+}
+
+// FR-br-21
+#[tokio::test]
+async fn a_log_that_cannot_be_written_is_an_error_not_a_silent_skip() {
+    let Some((c, _s)) = start("post_logfail", Recorder::new("")).await else {
+        return;
+    };
+    let other = ok(
+        rusqlite::Connection::open(c.setup.db.path()),
+        "second connection",
+    );
+    ok(
+        other.execute_batch(
+            "CREATE TRIGGER no_posts BEFORE INSERT ON browser_posts
+             BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+        ),
+        "trigger",
+    );
+    write(&c, "Words that go out but cannot be logged").await;
+    let out = c.run(json!({"action": "click", "text": "Reply"})).await;
+    assert!(
+        out.is_error && out.text.contains("發文紀錄寫不進去"),
+        "{}",
+        out.text
+    );
+    c.end().await;
+}
