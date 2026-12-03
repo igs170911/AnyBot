@@ -80,7 +80,7 @@ pub fn hard_block(url: &str) -> Option<String> {
 }
 
 /// A navigation of the page itself: ask the gate as `browser open <domain>`.
-async fn ask_gate(page: &Page, gate: &Arc<dyn Gate>, url: &str) -> Result<(), String> {
+pub(crate) async fn ask_gate(page: &Page, gate: &Arc<dyn Gate>, args: Value) -> Result<(), String> {
     let Some(c) = page.state().caller() else {
         return Err(words::NAV_NO_CONTEXT.to_owned());
     };
@@ -93,12 +93,12 @@ async fn ask_gate(page: &Page, gate: &Arc<dyn Gate>, url: &str) -> Result<(), St
         call_id: format!("{}~nav{n}", c.call_id),
         tool: "browser".to_owned(),
         category: Some("browser".to_owned()),
-        args: json!({ "action": "open", "url": url }),
+        args: args.clone(),
         stop: c.stop,
     };
     match gate.check(&call).await {
         Verdict::Allow(_) => Ok(()),
-        Verdict::Deny(why) => Err(words::blocked_by_gate(url, &why)),
+        Verdict::Deny(why) => Err(why),
     }
 }
 
@@ -118,7 +118,9 @@ pub(crate) async fn judge(
         return Ok(());
     }
     page.state().pending().fetch_add(1, Ordering::Relaxed);
-    let verdict = ask_gate(page, gate, url).await;
+    let verdict = ask_gate(page, gate, json!({ "action": "open", "url": url }))
+        .await
+        .map_err(|why| words::blocked_by_gate(url, &why));
     page.state().pending().fetch_sub(1, Ordering::Relaxed);
     verdict
 }

@@ -2,6 +2,7 @@
 //! client, per-Bot profiles, and `web_fetch`. Outbound connections are allowed
 //! here (DevTools on this machine, public web pages); nothing here listens.
 
+mod act;
 mod cdp;
 mod error;
 mod find;
@@ -10,6 +11,9 @@ mod instance;
 mod launch;
 mod page;
 mod pool;
+mod read;
+mod shot;
+mod tool;
 mod words;
 
 pub use cdp::{Cdp, Event};
@@ -19,3 +23,6 @@ pub use guard::hard_block;
 pub use instance::{Instance, Tab};
 pub use page::{Caller, DialogInfo, Page, PageState};
 pub use pool::{Browser, Owner, TabView};
+pub use read::{MAX_ELEMENTS, MAX_TEXT, Mode, render as render_read};
+pub use shot::png_size;
+pub use tool::{ACTIONS, schema as tool_schema};

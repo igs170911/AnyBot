@@ -6,3 +6,5 @@ mod common;
 mod instance;
 #[path = "web/pool.rs"]
 mod pool;
+#[path = "web/see.rs"]
+mod see;

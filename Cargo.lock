@@ -91,6 +91,7 @@ dependencies = [
  "anybot-core",
  "anybot-store",
  "anybot-tools",
+ "base64 0.22.1",
  "futures-util",
  "serde_json",
  "thiserror 2.0.21",

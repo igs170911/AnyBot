@@ -18,3 +18,137 @@ pub const NAV_NO_CONTEXT: &str = "擋下：這次換網址不屬於任何一次�
 pub fn blocked_by_gate(url: &str, why: &str) -> String {
     format!("沒有打開 {url}：{why}")
 }
+
+pub const FILLED: &str = " 值：（已填）";
+pub const CHECKED: &str = " 已勾選";
+pub const UNCHECKED: &str = " 未勾選";
+pub const DISABLED: &str = " （停用）";
+pub const NO_ELEMENTS: &str = "這一頁沒有可以操作的元素。";
+pub const ELEMENTS_HEAD: &str = "可以操作的元素（用編號指定）：";
+pub const NO_TABLES: &str = "這一頁沒有表格。";
+pub const NOT_FOUND: &str = "頁面文字裡找不到這個字。";
+pub const TEXT_CUT: &str = "…（頁面文字太長，後面的省略了）";
+
+pub fn value_is(v: &str) -> String {
+    format!(" 值：「{v}」")
+}
+
+pub fn options_are(list: &str) -> String {
+    format!(" 選項：{list}")
+}
+
+pub fn more_elements(n: u64) -> String {
+    format!("…還有 {n} 個元素沒列出（用 scroll 往下，或 read 的 find 找字）")
+}
+
+pub fn table_head(n: usize) -> String {
+    format!("表格 {n}：")
+}
+
+pub fn page_head(url: &str, title: &str) -> String {
+    format!("網址：{url}\n標題：{title}")
+}
+
+pub fn need(name: &str) -> String {
+    format!("缺少參數 {name}")
+}
+
+pub fn bad_action(a: &str) -> String {
+    format!("沒有「{a}」這個動作")
+}
+
+pub const BAD_URL: &str = "網址要是 http:// 或 https:// 開頭的完整網址";
+
+pub fn opened(url: &str, title: &str) -> String {
+    format!("已打開 {url}\n標題：{title}\n用 read 看內容。")
+}
+
+pub fn still_loading(secs: u64) -> String {
+    format!("{secs} 秒內還沒載入完，先回報現在的狀態。")
+}
+
+pub fn tab_line(n: usize, current: bool, url: &str, title: &str) -> String {
+    let mark = if current { "（目前）" } else { "" };
+    format!("[{n}]{mark} {title} — {url}")
+}
+
+pub const NO_TABS: &str = "這一輪還沒有開任何分頁。";
+pub const NO_BACK: &str = "沒有上一頁可以回。";
+pub const WAIT_STOPPED: &str = "等待被停止了";
+
+pub fn waited_secs(s: f64) -> String {
+    format!("等了 {s} 秒")
+}
+
+pub fn now_at(url: &str) -> String {
+    format!("網址變成：{url}")
+}
+
+pub fn title_now(t: &str) -> String {
+    format!("標題變成：{t}")
+}
+
+pub fn new_text(t: &str) -> String {
+    format!("新出現的文字：\n{t}")
+}
+
+pub const NO_CHANGE: &str = "頁面沒有明顯變化。";
+
+pub fn dialog_opened(kind: &str, msg: &str) -> String {
+    format!("頁面跳出了 {kind} 對話框：「{msg}」，用 dialog 處理")
+}
+
+pub const DIALOG_OPEN: &str = "頁面有對話框，用 dialog 處理";
+pub const NO_TAB: &str = "還沒有開著的網頁，先用 open 打開一個網址";
+
+pub fn no_such_tab(n: u64) -> String {
+    format!("沒有第 {n} 個分頁，用 tabs 看現在有哪些")
+}
+
+pub fn no_such_profile(name: &str) -> String {
+    format!("沒有叫「{name}」的設定檔指定給這個 Bot")
+}
+
+pub const NO_BROWSER: &str =
+    "主機上找不到 Chrome 或 Chromium，沒辦法開瀏覽器；只是讀公開網頁的話，改用 web_fetch。";
+
+pub fn launch_failed(why: &str) -> String {
+    format!("瀏覽器開不起來：{why}")
+}
+
+pub fn failed(why: &str) -> String {
+    format!("瀏覽器出錯了：{why}")
+}
+
+pub const SHOT_NOTHING: &str = "截圖失敗：瀏覽器沒有回圖。";
+
+pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
+    let b = if boxes {
+        "，元素上畫了編號框"
+    } else {
+        ""
+    };
+    format!("已截圖 {name}（{w}×{h}{b}）")
+}
+
+pub const BROWSER_DESC: &str = "用真的瀏覽器上網：開網頁、讀內容、點、打字、上傳、下載。用 action 選動作：open、read、screenshot、tabs、back、click、hover、type、press、select、scroll、upload、download、dialog、wait、eval、sent。";
+
+pub fn no_element(what: &str, by_id: bool) -> String {
+    if by_id {
+        format!("這一頁找不到 [{what}]，請重讀頁面")
+    } else {
+        format!("這一頁找不到文字是「{what}」的元素，請重讀頁面")
+    }
+}
+
+pub const NOTE_READ: &str =
+    "先 open 網址，再 read 看頁面；read 會給每個可操作的元素一個編號 [n]，之後用 id 指定它。";
+
+pub const NOTE_REREAD: &str = "頁面變了就重新 read；編號找不到時工具會告訴你，不要猜編號。";
+
+pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
+
+pub const NOTE_LOGIN: &str = "需要登入或碰到驗證碼時，不要硬試，問使用者。";
+
+#[cfg(test)]
+mod tests;

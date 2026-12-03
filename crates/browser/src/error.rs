@@ -21,6 +21,9 @@ pub enum Error {
     /// The page has a JavaScript dialog open that must be answered first.
     #[error("the page has a dialog open")]
     Dialog,
+    /// No element on the page has this number (or this text); true when it was a number.
+    #[error("no element {0}")]
+    NoElement(String, bool),
     /// There is no open tab in this turn.
     #[error("no tab is open")]
     NoTab,

@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use anybot_browser::Browser;
 use anybot_store::NewBot;
-use anybot_tools::ToolContext;
-use anybot_tools::test_support::{AllowAll, Setup};
+use anybot_tools::test_support::{AcceptAll, AllowAll, Setup};
+use anybot_tools::{PermitCheck, Tool, ToolContext};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -174,5 +174,78 @@ impl Site {
     /// The address of a page.
     pub fn url(&self, page: &str) -> String {
         format!("{}/{page}", self.base)
+    }
+}
+
+/// One Bot's calls of the `browser` tool in one turn, with a gate that allows everything.
+pub struct Call {
+    pub setup: Setup,
+    browser: Browser,
+    tool: Arc<dyn Tool>,
+    ctx: ToolContext,
+    _stop: tokio::sync::watch::Sender<bool>,
+    count: std::sync::atomic::AtomicU32,
+}
+
+impl Call {
+    pub async fn new(name: &str, exe: PathBuf) -> Self {
+        Self::with_gate(name, exe, Arc::new(AllowAll)).await
+    }
+
+    /// Like `new`, with `gate` judging the steps the browser asks about.
+    pub async fn with_gate(name: &str, exe: PathBuf, gate: Arc<dyn anybot_tools::Gate>) -> Self {
+        let setup = anybot_tools::test_support::setup(&format!("call-{name}"), 0).await;
+        let browser = Browser::new(setup.db.clone(), gate).with_executable(exe);
+        let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+        let tool = browser.tools(&check).remove(0);
+        let (ctx, stop) = setup.ctx("call");
+        Self {
+            setup,
+            browser,
+            tool,
+            ctx,
+            _stop: stop,
+            count: std::sync::atomic::AtomicU32::new(0),
+        }
+    }
+
+    /// Run the tool with `args`.
+    pub async fn run(&self, args: serde_json::Value) -> anybot_tools::ToolOutput {
+        let n = self
+            .count
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let mut ctx = self.ctx.clone();
+        ctx.call_id = format!("call-{n}");
+        self.tool.run(args, ctx).await
+    }
+
+    /// The current tab.
+    pub async fn page(&self) -> anybot_browser::Page {
+        ok(self.browser.page(&self.ctx, None).await, "current tab")
+    }
+
+    /// End the turn: tabs and browser close.
+    pub async fn end(&self) {
+        self.browser
+            .end_turn(anybot_browser::Owner::of(&self.ctx))
+            .await;
+    }
+
+    /// Width and height of the picture a screenshot result points to.
+    pub fn shot_size(&self, out: &anybot_tools::ToolOutput) -> (u32, u32) {
+        let sha = out
+            .detail
+            .as_ref()
+            .and_then(|d| d.pointer("/file/sha256"))
+            .and_then(|v| v.as_str())
+            .unwrap_or_default();
+        let bytes = ok(
+            std::fs::read(self.setup.db.files_folder().join(sha)),
+            "read the stored screenshot",
+        );
+        ok(
+            anybot_browser::png_size(&bytes).ok_or("not a png"),
+            "png header",
+        )
     }
 }

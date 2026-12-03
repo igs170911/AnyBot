@@ -10,6 +10,7 @@ workspace = true
 [dependencies]
 anybot-store = { version = "0.1.0", path = "../store" }
 anybot-tools = { version = "0.1.0", path = "../tools" }
+base64 = "=0.22.1"
 futures-util = { version = "=0.3.34", default-features = false, features = ["sink"] }
 serde_json = "1.0.154"
 url = "=2.5.8"

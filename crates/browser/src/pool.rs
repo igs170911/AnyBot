@@ -101,6 +101,10 @@ impl Browser {
         }
     }
 
+    pub(crate) fn db(&self) -> &Db {
+        &self.inner.db
+    }
+
     /// Start this program instead of looking for one (tests).
     #[must_use]
     pub fn with_executable(self, exe: PathBuf) -> Self {
@@ -112,12 +116,11 @@ impl Browser {
 
     /// The browser that would be started, if there is one.
     pub fn executable(&self) -> Option<PathBuf> {
-        self.inner
-            .exe
-            .lock()
-            .ok()
-            .and_then(|e| e.clone())
-            .or_else(find_browser)
+        let set = self.inner.exe.lock().ok().and_then(|e| e.clone());
+        match set {
+            Some(p) => p.is_file().then_some(p),
+            None => find_browser(),
+        }
     }
 
     async fn int_setting(&self, key: &str, fallback: i64) -> i64 {

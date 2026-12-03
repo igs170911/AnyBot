@@ -15,12 +15,19 @@ use crate::error::{Error, Result};
 use crate::guard;
 use crate::instance::Tab;
 
+const COMMON: &str = include_str!("js/common.js");
+
 /// How long after the last sign of activity a page counts as settled.
 const QUIET: Duration = Duration::from_millis(400);
 /// What a step waits before it looks, so a click that navigates has started to.
 const START_WAIT: Duration = Duration::from_millis(250);
 /// The longest a script may run.
 const SCRIPT_MAX: Duration = Duration::from_secs(15);
+
+/// `url` without its `#fragment`, which the browser does not send.
+fn without_fragment(url: &str) -> String {
+    url.split_once('#').map_or(url, |(u, _)| u).to_owned()
+}
 
 /// A JavaScript dialog the page has open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,13 +105,14 @@ impl PageState {
     /// The next navigation to exactly `url` was already allowed with the call itself.
     pub(crate) fn allow_once(&self, url: &str) {
         if let Ok(mut a) = self.allowed_once.lock() {
-            a.push(url.to_owned());
+            a.push(without_fragment(url));
         }
     }
 
     pub(crate) fn used_once(&self, url: &str) -> bool {
         self.allowed_once.lock().is_ok_and(|mut a| {
-            a.iter().position(|u| u == url).is_some_and(|i| {
+            let url = without_fragment(url);
+            a.iter().position(|u| *u == url).is_some_and(|i| {
                 a.remove(i);
                 true
             })
@@ -168,23 +176,37 @@ impl PageState {
 }
 
 /// A tab that tools can act on. Cheap to clone.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Page {
     pub(crate) cdp: Cdp,
+    pub(crate) gate: Arc<dyn Gate>,
     /// The tab.
     pub tab: Tab,
     pub(crate) state: Arc<PageState>,
+}
+
+impl std::fmt::Debug for Page {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Page").field("tab", &self.tab).finish()
+    }
 }
 
 impl Page {
     /// Attach to `tab`: turn on the events we need and put the navigation guard in front of it.
     pub async fn attach(cdp: Cdp, tab: Tab, gate: Arc<dyn Gate>) -> Result<Self> {
         let state = Arc::new(PageState::new());
-        let page = Self { cdp, tab, state };
+        let page = Self {
+            cdp,
+            gate: gate.clone(),
+            tab,
+            state,
+        };
         let mut events = page.cdp.subscribe();
         for method in ["Page.enable", "Network.enable"] {
             page.cmd(method, json!({})).await?;
         }
+        let view = json!({ "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": false });
+        page.cmd("Emulation.setDeviceMetricsOverride", view).await?;
         let guard_on = json!({ "patterns": [{ "urlPattern": "*", "requestStage": "Request" }] });
         page.cmd("Fetch.enable", guard_on).await?;
         let (p, session, target) = (
@@ -211,6 +233,15 @@ impl Page {
         Ok(page)
     }
 
+    /// Run `body` (the statements of a function that takes `opts` and uses the
+    /// helpers `AB` of `js/common.js`) in the page and return what it returns.
+    pub(crate) async fn script(&self, body: &str, opts: &Value) -> Result<Value> {
+        self.evaluate(&format!(
+            "(function(opts){{var AB={COMMON};\n{body}\n}})({opts})"
+        ))
+        .await
+    }
+
     /// Say who is calling, so a navigation the page makes is asked about under this call.
     pub fn set_caller(&self, ctx: &ToolContext) {
         if let Ok(mut c) = self.state.caller.lock() {
@@ -223,6 +254,26 @@ impl Page {
                 stop: ctx.stop.clone(),
             });
         }
+    }
+
+    /// Ask the permission gate about a step on the page now: `action` (`click`,
+    /// `type`) on the button or field called `text` (FR-br-12).
+    pub async fn ask(&self, action: &str, text: &str) -> std::result::Result<(), String> {
+        let (url, _) = self.url_title().await;
+        guard::ask_gate(
+            self,
+            &self.gate,
+            json!({ "action": action, "url": url, "text": text }),
+        )
+        .await
+    }
+
+    /// Check a navigation of this tab that the tool starts itself (back): the
+    /// hard blocks and the gate, as for any other navigation.
+    pub async fn check_nav(&self, url: &str) -> std::result::Result<(), String> {
+        guard::judge(self, &self.gate, url, "Document", &self.tab.target_id).await?;
+        self.state.allow_once(url);
+        Ok(())
     }
 
     /// What the page is doing, for the tools.
