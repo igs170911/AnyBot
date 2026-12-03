@@ -65,6 +65,8 @@ pub(crate) struct Inner {
     pub(crate) born_ms: i64,
     /// Whether the task that watches background commands runs.
     pub(crate) watching: std::sync::atomic::AtomicBool,
+    /// Fills the sections of the prompt other crates own (skills, memory).
+    pub(crate) context: Arc<dyn anybot_tools::PromptContext>,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
@@ -122,8 +124,19 @@ impl Agent {
                 locks: Mutex::new(HashMap::new()),
                 born_ms: now_ms(),
                 watching: std::sync::atomic::AtomicBool::new(false),
+                context: Arc::new(anybot_tools::NoContext),
             }),
         }
+    }
+
+    /// Fill the skill list (and later the memory) of the prompt from `context`.
+    /// Call it right after making the agent, before it is cloned.
+    #[must_use]
+    pub fn with_prompt_context(mut self, context: Arc<dyn anybot_tools::PromptContext>) -> Self {
+        if let Some(inner) = Arc::get_mut(&mut self.inner) {
+            inner.context = context;
+        }
+        self
     }
 
     /// The tools the Bot's loop can call, and the gate in front of them.
@@ -133,6 +146,10 @@ impl Agent {
 
     pub(crate) fn tuning(&self) -> crate::looping::Tuning {
         *lock(&self.inner.tuning)
+    }
+
+    pub(crate) fn context(&self) -> &Arc<dyn anybot_tools::PromptContext> {
+        &self.inner.context
     }
 
     pub(crate) fn db(&self) -> &Db {

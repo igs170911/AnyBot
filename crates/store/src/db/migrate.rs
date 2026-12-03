@@ -139,12 +139,20 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0031_cut_settings.sql"),
     },
     Migration {
-        name: "0032_browser",
-        sql: include_str!("../../migrations/0032_browser.sql"),
+        name: "0032_skills",
+        sql: include_str!("../../migrations/0032_skills.sql"),
     },
     Migration {
-        name: "0033_browser_click_type",
-        sql: include_str!("../../migrations/0033_browser_click_type.sql"),
+        name: "0033_skill_harmless",
+        sql: include_str!("../../migrations/0033_skill_harmless.sql"),
+    },
+    Migration {
+        name: "0034_browser",
+        sql: include_str!("../../migrations/0034_browser.sql"),
+    },
+    Migration {
+        name: "0035_browser_click_type",
+        sql: include_str!("../../migrations/0035_browser_click_type.sql"),
     },
 ];
 

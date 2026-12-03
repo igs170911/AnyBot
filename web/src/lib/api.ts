@@ -2,6 +2,7 @@ import { botsApi } from "./api/bots";
 import { historyApi } from "./api/history";
 import { providersApi } from "./api/providers";
 import { settingsApi } from "./api/settings";
+import { skillLibraryApi, skillsApi } from "./api/skills";
 import { systemApi } from "./api/system";
 import { threadsApi } from "./api/threads";
 import { ApiError } from "./request";
@@ -35,6 +36,7 @@ export type {
 } from "./api/providers";
 export { tryAsk } from "./api/providers";
 export type { BotSettings, SettingValue } from "./api/settings";
+export type { MadeRules, SkillInfo, SlashSkill } from "./api/skills";
 export type {
   AuthState,
   HttpsStatus,
@@ -63,4 +65,6 @@ export const api = {
   ...historyApi,
   ...providersApi,
   ...threadsApi,
+  ...skillsApi,
+  ...skillLibraryApi,
 };

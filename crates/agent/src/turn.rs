@@ -137,6 +137,8 @@ struct Turn<'a> {
     /// The Bot whose models, tools and settings are used.
     who: i64,
     base: Base,
+    /// The skill list of the prompt, worked out when the turn starts.
+    skills: String,
     set: LoopSettings,
     /// The tools offered to the model.
     tools: Vec<Arc<dyn Tool>>,

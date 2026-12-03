@@ -35,6 +35,11 @@ pub(crate) async fn run(
             }
         }
     };
+    let skills = if voice.is_some() {
+        String::new()
+    } else {
+        agent.context().skills_index(who).await
+    };
     let set = LoopSettings::load(db, agent.tuning(), who).await;
     let models = candidates(agent, db.get_bot_models(who).await?);
     // A group member answers with words only; its tools come later.
@@ -65,6 +70,7 @@ pub(crate) async fn run(
         regenerates: crate::agent::lock(&active.regen).take(),
         who,
         base,
+        skills,
         tracker: Tracker::new(set.stuck_count),
         allowed: set.max_steps,
         set,

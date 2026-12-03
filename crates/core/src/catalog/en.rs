@@ -16,6 +16,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.wrong_password", "Wrong password"),
     ("err.origin_forbidden", "This origin is not allowed"),
     ("err.not_found_bot", "Bot not found"),
+    ("err.not_found_skill", "Skill not found"),
     ("err.not_found_thread", "Chat not found"),
     ("err.not_found_group", "Section not found"),
     ("err.not_found_provider", "Service not found"),
@@ -352,5 +353,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.bot.permission_mode.help",
         "Ask for everything, follow the rules, or allow everything.",
+    ),
+    ("settings.bot.skills.mode.label", "Skills"),
+    (
+        "settings.bot.skills.mode.help",
+        "Know every skill, or only the ticked ones.",
     ),
 ];

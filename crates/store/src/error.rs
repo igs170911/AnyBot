@@ -124,6 +124,9 @@ pub enum Error {
     /// A permission rule was refused; the text is a code the web translates.
     #[error("{0}")]
     BadRule(String),
+    /// A skill was refused; a coded string (`anybot_core::coded`) that says why.
+    #[error("{}", anybot_core::flat(.0))]
+    Skill(String),
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,
@@ -136,6 +139,11 @@ impl Error {
     /// A refused secret: `code` and `params` are what the web translates.
     pub(crate) fn bad_secret(code: &str, params: &[(&str, &str)]) -> Self {
         Self::BadSecret(anybot_core::coded(code, params))
+    }
+
+    /// A refused skill: `code` and `params` are what the web translates.
+    pub fn skill(code: &str, params: &[(&str, &str)]) -> Self {
+        Self::Skill(anybot_core::coded(code, params))
     }
 
     /// A master key problem: `code` and `params` are what the web translates.
