@@ -21,8 +21,6 @@ export const shell: Messages["shell"] = {
     unread: "New reply",
   },
   reconnecting: "Reconnecting…",
-  openBar: "{names} is in allow-all mode",
-  openBarBack: "Back to rules",
   you: {
     name: "You",
     notify: "Notifications",

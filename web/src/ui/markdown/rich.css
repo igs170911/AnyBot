@@ -139,7 +139,7 @@
 /* footnotes */
 .md sup a {
   color: var(--acc);
-  font-size: 0.85em;
+  font-size: var(--fs-aside);
   text-decoration: none;
 }
 

@@ -22,6 +22,7 @@ export const threads = {
     titleMatch: "對話名字相符",
   },
   panel: {
+    botSettings: "Bot 設定",
     findArchived: "找已封存的對話",
     findBot: "找這個 Bot 的對話",
     archived: "已封存",

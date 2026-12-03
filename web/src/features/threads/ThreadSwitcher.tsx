@@ -1,17 +1,18 @@
-import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
+import { setBaseTitle } from "../../lib/tabAlert";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { usePlacement } from "../../ui/usePlacement";
 import { SwitcherPanel } from "./SwitcherPanel";
 import { startThread } from "./useThreadActions";
 import "./threads.css";
+import { BotPill } from "../../ui/BotPill";
 import { RowButton } from "../../ui/RowButton";
 
 /**
- * The chat header's title: 「Bot 名稱 ／ 對話名稱 ▾」. It opens the Bot's
+ * The chat header's capsule (Bot face, name, chevron). It opens the Bot's
  * conversation list as a popover (a bottom sheet on a phone). ⌘N / Ctrl+N
  * starts a new conversation from anywhere in the chat.
  */
@@ -19,13 +20,10 @@ export function ThreadSwitcher({
   bot,
   threadId,
   title,
-  onBot,
 }: {
   bot: Bot;
   threadId?: number;
   title: string;
-  /** Clicking the Bot's face and name (opens its settings). */
-  onBot?: () => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -36,6 +34,12 @@ export function ThreadSwitcher({
     scroll: false,
   });
   const close = () => setOpen(false);
+
+  // the tab says which conversation this is: 「對話標題 · Bot 名字」
+  useEffect(() => {
+    setBaseTitle(`${title} · ${bot.name}`);
+    return () => setBaseTitle(null);
+  }, [title, bot.name]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -76,35 +80,16 @@ export function ThreadSwitcher({
   const panel = <SwitcherPanel bot={bot} current={threadId} close={close} />;
   return (
     <>
-      <div className="ts">
-        {onBot ? (
-          <RowButton
-            className="ts-bot-btn"
-            aria-label={t("threads.sw.bot", { name: bot.name })}
-            onClick={onBot}
-          >
-            <BotFace face={bot.face} scale={1.5} />
-            <b className="ts-bot">{bot.name}</b>
-          </RowButton>
-        ) : (
-          <span className="ts-bot-btn">
-            <BotFace face={bot.face} scale={1.5} />
-            <b className="ts-bot">{bot.name}</b>
-          </span>
-        )}
-        <span className="ts-slash" aria-hidden="true" />
-        <RowButton
-          className="ts-btn"
-          ref={button}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label={t("threads.sw.button", { name: bot.name, title })}
-          onClick={() => setOpen(!open)}
-        >
-          <span className="title">{title}</span>
-          <ChevronDown size={15} aria-hidden="true" />
-        </RowButton>
-      </div>
+      <BotPill
+        className="ts-btn"
+        ref={button}
+        face={<BotFace face={bot.face} scale={1.5} />}
+        name={bot.name}
+        open={open}
+        aria-haspopup="dialog"
+        aria-label={t("threads.sw.button", { name: bot.name, title })}
+        onClick={() => setOpen(!open)}
+      />
       {open && !phone ? (
         <div
           className="ts-pop"

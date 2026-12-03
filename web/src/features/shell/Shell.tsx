@@ -9,7 +9,6 @@ import { startTabAlert } from "../../lib/tabAlert";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
 import { UpdateBanner } from "../pwa/UpdateBanner";
 import { ChatShell, type RailSlots } from "./ChatShell";
-import { OpenBar } from "./OpenBar";
 import { ReconnectBar } from "./ReconnectBar";
 
 export function Shell(props: {
@@ -64,7 +63,6 @@ export function Shell(props: {
   return (
     <>
       <ReconnectBar />
-      <OpenBar />
       <UpdateBanner />
       {route.page === "manage" ? (
         props.manage(route.item, route.sub)

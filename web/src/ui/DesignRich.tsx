@@ -1,0 +1,122 @@
+import { useState } from "react";
+import { useT } from "../i18n";
+import { Button } from "./Button";
+import { FileLinkCard } from "./files/FileLinkCard";
+import { FilePreview } from "./files/FilePreview";
+import { KindIcon, Ticks } from "./files/fileBits";
+import { Table as FileTable } from "./files/Table";
+import { TickButton } from "./files/ViewsPopover";
+import { Workbook } from "./files/Workbook";
+import { CodeBlock } from "./markdown/CodeBlock";
+import { Diagram } from "./markdown/diagram/Diagram";
+import { DiagramFailed } from "./markdown/diagram/Failed";
+import { DiagramFrame } from "./markdown/diagram/Frame";
+import { Image, Lightbox } from "./markdown/Image";
+import { Linkify, SafeLink } from "./markdown/Linkify";
+import { Markdown } from "./markdown/Markdown";
+import { Table, Th } from "./markdown/Table";
+
+const PICTURE = "/icon-192.png";
+const MINDMAP = "# Sample\n## One\n## Two\n### Deeper";
+const SAMPLE_FILE = {
+  name: "sample.md",
+  mime: "text/markdown",
+  kind: "text",
+  bytes: 24,
+  viewUrl: "data:text/markdown,%23%20Sample%0A%0AHello.",
+  downloadUrl: "data:text/markdown,%23%20Sample",
+};
+
+/** The `#/design` samples of the rich-text parts (Markdown and diagrams) and of the file parts. */
+export function DesignRich() {
+  const t = useT();
+  const [light, setLight] = useState(false);
+  const [preview, setPreview] = useState(false);
+  return (
+    <>
+      <section className="ds-card ds-wide">
+        <h2>{t("ui.design.mdTitle")}</h2>
+        <Markdown text={t("ui.design.mdSample")} />
+        <h2>{t("ui.design.mdPieces")}</h2>
+        <CodeBlock code={"fn main() {}"} lang="rust" />
+        <Table>
+          <thead>
+            <tr>
+              <Th>A</Th>
+              <Th>B</Th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>1</td>
+              <td>2</td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td>4</td>
+            </tr>
+          </tbody>
+        </Table>
+        <p>
+          <Linkify text="https://example.com/a" />{" "}
+          <SafeLink href="https://example.com">example</SafeLink>
+        </p>
+        <h2>{t("ui.design.mdImage")}</h2>
+        <Image src={PICTURE} alt="sample" />
+        <div className="ds-row">
+          <Button onClick={() => setLight(true)}>
+            {t("ui.design.mdLightbox")}
+          </Button>
+        </div>
+        {light ? (
+          <Lightbox
+            srcs={[PICTURE]}
+            index={0}
+            onIndex={() => undefined}
+            onClose={() => setLight(false)}
+          />
+        ) : null}
+      </section>
+      <section className="ds-card ds-wide">
+        <h2>{t("ui.design.mdDiagram")}</h2>
+        <Diagram kind="mindmap" code={MINDMAP} lang="markmap" />
+        <h2>{t("ui.design.mdFailed")}</h2>
+        <DiagramFailed
+          code="a --> b"
+          lang="mermaid"
+          why={t("ui.design.mdFailedWhy")}
+        />
+        <h2>{t("ui.design.mdFrame")}</h2>
+        <DiagramFrame kind="flow" code="a --> b" lang="mermaid">
+          {() => <p>{t("ui.design.mdFrameBody")}</p>}
+        </DiagramFrame>
+      </section>
+      <section className="ds-card ds-wide">
+        <h2>{t("ui.design.filesTitle")}</h2>
+        <div className="ds-row">
+          <KindIcon kind="image" />
+          <KindIcon kind="table" />
+          <Ticks viewed={false} />
+          <Ticks viewed />
+          <TickButton id="sample" viewed={false} />
+          <FileLinkCard id="sample">{t("ui.design.filesLink")}</FileLinkCard>
+          <Button onClick={() => setPreview(true)}>
+            {t("ui.design.filesPreview")}
+          </Button>
+        </div>
+        {preview ? (
+          <FilePreview file={SAMPLE_FILE} onClose={() => setPreview(false)} />
+        ) : null}
+        <h2>{t("ui.design.filesTable")}</h2>
+        <FileTable
+          rows={[
+            ["A", "B"],
+            ["1", "2"],
+          ]}
+        />
+        <h2>{t("ui.design.filesSheet")}</h2>
+        <Workbook url="/design-sample.xlsx" />
+      </section>
+    </>
+  );
+}

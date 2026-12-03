@@ -75,7 +75,11 @@ export function echartsTheme(theme: string): Record<string, unknown> {
     textStyle: { color: ink, fontFamily },
     title: {
       left: "center",
-      textStyle: { color: ink, fontSize: 14, fontWeight: 600 },
+      textStyle: {
+        color: ink,
+        fontSize: Number.parseFloat(cssVar("--fs-body")) || 14,
+        fontWeight: 600,
+      },
       subtextStyle: { color: sub },
     },
     legend: {
@@ -90,8 +94,7 @@ export function echartsTheme(theme: string): Record<string, unknown> {
       borderColor: line,
       borderWidth: 1,
       textStyle: { color: ink, fontFamily },
-      extraCssText:
-        "border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.12);",
+      extraCssText: `border-radius: ${cssVar("--r1")}; box-shadow: ${cssVar("--pop-shadow")};`,
     },
     categoryAxis: axis(ink, sub, line, false),
     valueAxis: axis(ink, sub, line, true),

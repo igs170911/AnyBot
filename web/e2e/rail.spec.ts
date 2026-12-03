@@ -125,7 +125,7 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
       "本機",
     ]);
     // the title bar is 「Bot ／ 對話 ▾」 and a menu
-    await expect(page.locator(".top .ts-bot")).toHaveText("小研");
+    await expect(page.locator(".top .bot-pill-name")).toHaveText("小研");
     await expect(
       page.locator(".top").getByRole("button", { name: "對話選項" }),
     ).toBeVisible();

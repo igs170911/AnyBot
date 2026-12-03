@@ -28,6 +28,11 @@
   --fs-body: 14px;
   --fs-answer: 15.5px;
   --fs-caption: 12px;
+  /* Markdown headings and small text inside an answer, relative to the answer size */
+  --fs-h1: 1.25em;
+  --fs-h2: 1.12em;
+  --fs-h3: 1em;
+  --fs-aside: 0.88em;
   /* the one page column (pages and chat), the focus ring, input height (docs/UI.md) */
   --col: 720px;
   --focus: 2px solid var(--acc);
@@ -85,6 +90,7 @@
   --st-wait-bg: #2e2719;
   --st-error: #e26e6e;
   --st-error-bg: #35201f;
+  --on-error: #1e1d1b;
   --st-untested: #9a958d;
   --st-untested-bg: #2f2d2a;
   --st-running: #d88366;

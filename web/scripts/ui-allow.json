@@ -1,109 +1,10 @@
 {
-  "ui/AbilityCards.tsx": {
-    "design": 2
-  },
-  "ui/AgentCards.tsx": {
-    "design": 2
-  },
-  "ui/BotDelete.tsx": {
-    "design": 1
-  },
   "ui/BrandLogo.tsx": {
     "color": 4,
     "fontSize": 1
   },
-  "ui/ChangeHistory.tsx": {
-    "design": 1
-  },
-  "ui/Menu.tsx": {
-    "design": 5
-  },
-  "ui/ModeLine.tsx": {
-    "design": 1
-  },
-  "ui/ModelCard.tsx": {
-    "design": 1
-  },
-  "ui/ModelPicker.tsx": {
-    "design": 1
-  },
-  "ui/Page.tsx": {
-    "design": 1
-  },
-  "ui/Toast.tsx": {
-    "design": 1
-  },
-  "ui/botSettings.ts": {
-    "design": 1
-  },
-  "ui/files/FileLinkCard.tsx": {
-    "design": 1
-  },
-  "ui/files/FilePreview.tsx": {
-    "design": 1
-  },
-  "ui/files/Table.tsx": {
-    "design": 1
-  },
-  "ui/files/ViewsPopover.tsx": {
-    "design": 1
-  },
-  "ui/files/Workbook.tsx": {
-    "design": 1
-  },
-  "ui/files/fileBits.tsx": {
-    "design": 2
-  },
-  "ui/markdown/CodeBlock.tsx": {
-    "design": 1
-  },
-  "ui/markdown/Image.tsx": {
-    "design": 3
-  },
-  "ui/markdown/Linkify.tsx": {
-    "design": 2
-  },
-  "ui/markdown/Markdown.tsx": {
-    "design": 1
-  },
-  "ui/markdown/Table.tsx": {
-    "design": 2
-  },
-  "ui/markdown/diagram/Diagram.tsx": {
-    "design": 1
-  },
-  "ui/markdown/diagram/EChart.tsx": {
-    "design": 1
-  },
-  "ui/markdown/diagram/Failed.tsx": {
-    "design": 1
-  },
-  "ui/markdown/diagram/Frame.tsx": {
-    "design": 1
-  },
-  "ui/markdown/diagram/MindMap.tsx": {
-    "spacing": 1
-  },
-  "ui/markdown/diagram/chartOption.ts": {
-    "design": 1
-  },
-  "ui/markdown/diagram/flowLayout.ts": {
-    "spacing": 2
-  },
   "ui/markdown/diagram/tokens.ts": {
     "color": 1,
     "fontSize": 1
-  },
-  "ui/markdown/markdown.css": {
-    "fontSize": 5
-  },
-  "ui/markdown/rich.css": {
-    "fontSize": 1
-  },
-  "ui/placement.ts": {
-    "design": 2
-  },
-  "ui/useMedia.ts": {
-    "design": 1
   }
 }

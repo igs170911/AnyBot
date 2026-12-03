@@ -112,11 +112,20 @@ export const isPageFile = (rel) =>
   /^features\/[^/]+\/(?:.*\/)?\w*Page\.tsx$/.test(rel);
 export const usesPage = (text) => /\bui\/Page["']/.test(text);
 
-/** Names a `ui/` file exports as components (capitalised), to look up on #/design. */
+/**
+ * Names a `ui/` file exports as components, to look up on #/design: a capitalised
+ * `function`, or a capitalised `const` that is an arrow function, `memo` or
+ * `forwardRef`. Constants (`MENU`), contexts and plain `.ts` files hold no JSX
+ * and so have nothing to show.
+ */
 export function exportedComponents(text) {
-  return [...text.matchAll(/export (?:function|const) ([A-Z]\w*)/g)].map(
-    (m) => m[1],
-  );
+  const fn = [...text.matchAll(/export function ([A-Z]\w*)/g)].map((m) => m[1]);
+  const arrow = [
+    ...text.matchAll(
+      /export const ([A-Z]\w*)\s*(?::[^=]+)?=\s*(?:\(|async\b|memo\(|forwardRef\(|\w+\s*=>)/g,
+    ),
+  ].map((m) => m[1]);
+  return [...fn, ...arrow].filter((n) => /[a-z]/.test(n));
 }
 
 /** Every counted file under `src`, with its counts (zero kinds left out). */
@@ -137,7 +146,11 @@ export function collect(src) {
     const c = { ...countValues(text, css), native: 0, page: 0, design: 0 };
     if (rel.startsWith("features/") && !css) c.native = countNative(text);
     if (isPageFile(rel) && !usesPage(text)) c.page = 1;
-    if (rel.startsWith("ui/") && !css && !/^ui\/Design\w*\.tsx$/.test(rel))
+    if (
+      rel.startsWith("ui/") &&
+      f.endsWith(".tsx") &&
+      !/^ui\/Design\w*\.tsx$/.test(rel)
+    )
       c.design = exportedComponents(text).filter(
         (n) => !new RegExp(`\\b${n}\\b`).test(sheet),
       ).length;

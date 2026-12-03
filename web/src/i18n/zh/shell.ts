@@ -19,8 +19,6 @@ export const shell = {
     unread: "有新回覆",
   },
   reconnecting: "重新連線中…",
-  openBar: "{names} 正在全部放行",
-  openBarBack: "切回照規則",
   you: {
     name: "你",
     notify: "通知",

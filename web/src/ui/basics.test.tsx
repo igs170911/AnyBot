@@ -101,7 +101,9 @@ describe("DesignSheet", () => {
       removeEventListener: () => {},
     }));
     const { container } = render(<DesignSheet />);
-    expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).length).toBeGreaterThan(
+      0,
+    );
     expect(
       container.querySelectorAll(".ds-card").length,
     ).toBeGreaterThanOrEqual(3);

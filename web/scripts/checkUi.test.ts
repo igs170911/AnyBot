@@ -96,7 +96,23 @@ describe("pages and the design sheet", () => {
       exportedComponents(
         "export function Dialog() {}\nexport const MENU = 1;\nexport function useX() {}\nexport const Tag = () => null;",
       ),
-    ).toEqual(["Dialog", "MENU", "Tag"]);
+    ).toEqual(["Dialog", "Tag"]);
+  });
+});
+
+describe("exportedComponents ignores what has no JSX", () => {
+  it("constants_contexts_and_lowercase_are_not_components", () => {
+    expect(
+      exportedComponents(
+        "export const EDGE = 12;\nexport const Ctx = createContext(1);\nexport const Box = memo(function Box() {});\nexport const Row = async () => 1;\nexport function useX() {}",
+      ),
+    ).toEqual(["Box", "Row"]);
+  });
+  it("a_ts_file_is_never_counted_for_the_sheet", () => {
+    const src = mkdtempSync(path.join(tmpdir(), "check-ui-ts-"));
+    mkdirSync(path.join(src, "ui"), { recursive: true });
+    writeFileSync(path.join(src, "ui/helper.ts"), "export function Thing() {}");
+    expect(collect(src)).toEqual({});
   });
 });
 

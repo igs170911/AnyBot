@@ -306,8 +306,8 @@ test("rail_with_many_bots_shows_only_bots", async ({ page, context }) => {
     await expect(r.locator(".threads, .thread-row")).toHaveCount(0);
     await expect(r.getByRole("button", { name: "新對話" })).toHaveCount(0);
     const top = page.locator(".top");
-    await expect(top.locator(".ts-bot")).toHaveText("活躍");
-    await expect(top.locator(".title")).toHaveText("測試標題");
+    await expect(top.locator(".bot-pill-name")).toHaveText("活躍");
+    await expect(page).toHaveTitle(/^測試標題 · 活躍$/);
     // pin from the row menu, unpin from the grid cell menu
     await list.locator(".bot-row", { hasText: "夥伴09" }).hover();
     await r.getByRole("button", { name: "夥伴09 選項" }).click();

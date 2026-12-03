@@ -46,7 +46,11 @@ export async function dismiss(page: Page, pop: Locator) {
   await expect(pop).toHaveCount(0);
 }
 
-export const menu = (page: Page) => page.locator("[role=menu], [role=listbox]");
+/** Open menus and lists; the fixed samples on #/design (`.ds-static`) are not popups. */
+export const menu = (page: Page) =>
+  page.locator(
+    ":is([role=menu], [role=listbox]):not(.ds-static, .ds-static *)",
+  );
 
 /** The drawer of this conversation's files: inside the window, the whole window on a phone. */
 export async function filesDrawerCases(page: Page, tag: string) {

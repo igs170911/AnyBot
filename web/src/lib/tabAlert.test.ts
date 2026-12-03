@@ -43,6 +43,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("the title of a tab", () => {
+  it("a_chat_names_the_tab_and_leaving_puts_the_page_title_back", async () => {
+    const mod = await import("./tabAlert");
+    document.title = "AnyBot";
+    stop();
+    stop = mod.startTabAlert();
+    mod.setBaseTitle("計畫 · 小研");
+    expect(document.title).toBe("計畫 · 小研");
+    visibility("hidden");
+    emit(ev("turn.ended", { reason: "done" }));
+    expect(document.title).toBe("(1) 計畫 · 小研");
+    mod.setBaseTitle(null);
+    expect(document.title).toBe("(1) AnyBot");
+  });
+});
+
 describe("the chime of a tab", () => {
   it("sounds_for_a_finished_task_in_front_and_in_the_background", () => {
     emit(ev("turn.ended", { reason: "done" }));

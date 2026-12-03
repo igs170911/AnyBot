@@ -2,6 +2,7 @@ import {
   Hourglass,
   LifeBuoy,
   MessageCircleQuestionMark,
+  MonitorPlay,
   RotateCcw,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import type { Decision } from "../../lib/loopApi";
 import { Button } from "../../ui/Button";
+import { ChoiceList } from "../../ui/ChoiceList";
 import { ApprovalCard } from "./ApprovalCard";
 import { limitTitle, methodLetter, resumeLine } from "./steps";
 import "./loop.css";
@@ -165,17 +167,16 @@ export function AskCard(props: {
         <p>{title}</p>
         <b className="ask-question">{codedText(card.question)}</b>
         {card.choices.length > 0 ? (
-          <div className="loop-actions">
-            {card.choices.map((c) => (
-              <Button key={c} size="sm" onClick={() => answer(c)}>
-                {codedText(c)}
-              </Button>
-            ))}
-          </div>
+          <ChoiceList
+            label={title}
+            items={card.choices.map((c) => ({ key: c, text: codedText(c) }))}
+            onPick={(i) => answer(card.choices[i] ?? "")}
+          />
         ) : null}
         {live ? (
-          <div className="loop-actions">
+          <div className="ask-live">
             <Button size="sm" onClick={openBrowserLive}>
+              <MonitorPlay size={16} aria-hidden="true" />
               {t("threads.live.open")}
             </Button>
           </div>
@@ -184,8 +185,23 @@ export function AskCard(props: {
           <TextArea
             aria-label={t("chat.loop.askOwn")}
             value={text}
-            rows={2}
-            onChange={(e) => setText(e.target.value)}
+            rows={1}
+            onChange={(e) => {
+              // grows with what is typed, so no drag handle is needed
+              e.target.style.height = "auto";
+              e.target.style.height = `${e.target.scrollHeight}px`;
+              setText(e.target.value);
+            }}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                if (text.trim() !== "") answer(text);
+              }
+            }}
             placeholder={t("chat.loop.askOwn")}
           />
           <Button

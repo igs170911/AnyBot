@@ -7,6 +7,10 @@
   overflow-wrap: anywhere;
 }
 
+.sk-text {
+  text-align: left;
+}
+
 .sk-add {
   display: flex;
   gap: var(--s2);

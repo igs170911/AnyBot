@@ -262,7 +262,7 @@ test("hidden_tab_counts_replies_in_the_title_and_the_server_pushes", async ({
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await hidden;
-    await expect(page).toHaveTitle("(1) AnyBot");
+    await expect(page).toHaveTitle(/^\(1\) .+ · 通知小研$/);
     // the server pushed the finished answer to the device that was not looking
     await expect.poll(() => push.hits.length).toBe(1);
     expect(push.hits[0]?.headers.topic).toBe(`bot-${botId}`);
@@ -272,7 +272,7 @@ test("hidden_tab_counts_replies_in_the_title_and_the_server_pushes", async ({
       (window as unknown as { __vis: string }).__vis = "visible";
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect(page).toHaveTitle("AnyBot");
+    await expect(page).toHaveTitle(/^[^(].* · 通知小研$/);
 
     // the 「這個分頁」 switch turns the count off
     await openDialog(page);
@@ -288,7 +288,7 @@ test("hidden_tab_counts_replies_in_the_title_and_the_server_pushes", async ({
     await page.getByLabel("訊息").press("Enter");
     await expect(page.locator(".reply .text").last()).toContainText("整理好了");
     await expect(page.locator(".reply")).toHaveCount(2);
-    await expect(page).toHaveTitle("AnyBot");
+    await expect(page).toHaveTitle(/^[^(].* · 通知小研$/);
   } finally {
     await push.stop();
     await svc.stop();

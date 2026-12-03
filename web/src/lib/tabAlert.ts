@@ -7,6 +7,7 @@ const KEY = "anybot.tab.alert";
 const listeners = new Set<() => void>();
 let unread = 0;
 let baseTitle = "";
+let pageTitle = "";
 
 function stored(): boolean {
   try {
@@ -21,6 +22,15 @@ let on = stored();
 function apply() {
   document.title = tabTitle(baseTitle, on ? unread : 0);
   for (const l of listeners) l();
+}
+
+/**
+ * What the tab is called while a chat is open (「對話標題 · Bot 名字」); `null`
+ * puts the page's own title back. The unread count still goes in front.
+ */
+export function setBaseTitle(title: string | null) {
+  baseTitle = title ?? pageTitle;
+  apply();
 }
 
 /** The setting of 「這個分頁」: title count and a sound, for this device only. */
@@ -52,6 +62,7 @@ export function useTabAlert(): boolean {
  */
 export function startTabAlert(): () => void {
   baseTitle = document.title.replace(/^\(\d+\+?\)\s*/, "");
+  pageTitle = baseTitle;
   const gate = createSoundGate(playChime);
   const unprime = primeOnFirstGesture();
   const stop = onServerEvent((e) => {
