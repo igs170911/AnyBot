@@ -10,11 +10,14 @@ import { parseCsv } from "./csv";
 import { DocxView } from "./DocxView";
 import { KindIcon } from "./fileBits";
 import { MediaView } from "./MediaView";
+import { NotebookView } from "./NotebookView";
 import { OfficeView } from "./OfficeView";
+import { PdfView } from "./PdfView";
 import { langOf, previewKind } from "./previewKind";
 import { SvgView } from "./SvgView";
 import { Table } from "./Table";
 import { Workbook } from "./Workbook";
+import { ZipView } from "./ZipView";
 import "./files.css";
 
 /** What the preview needs to know about a file, wherever it lives. */
@@ -67,7 +70,11 @@ function Body({ f }: { f: Previewable }) {
     case "svg":
       return <SvgView f={f} />;
     case "pdf":
-      return <iframe className="fp-frame" src={f.viewUrl} title={f.name} />;
+      return <PdfView url={f.viewUrl} />;
+    case "zip":
+      return <ZipView url={f.viewUrl} />;
+    case "notebook":
+      return <NotebookView url={f.viewUrl} />;
     case "audio":
     case "video":
       return <MediaView f={f} video={kind === "video"} />;

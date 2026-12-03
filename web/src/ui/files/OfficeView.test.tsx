@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { OfficeView, officeUrl } from "./OfficeView";
 
+vi.mock("./PdfView", () => ({
+  PdfView: ({ url }: { url: string }) => (
+    <div data-testid="pdf" data-url={url} />
+  ),
+}));
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -18,11 +24,9 @@ describe("OfficeView", () => {
   // FR-out-6
   it("a_converted_file_is_shown_as_the_pdf", async () => {
     const f = answer({ pdf: true });
-    const { container } = render(<OfficeView url="/f/x?view=1" />);
-    await vi.waitFor(() =>
-      expect(container.querySelector("iframe")?.getAttribute("src")).toBe(
-        "/f/x?view=1&office=pdf",
-      ),
+    render(<OfficeView url="/f/x?view=1" />);
+    expect((await screen.findByTestId("pdf")).dataset.url).toBe(
+      "/f/x?view=1&office=pdf",
     );
     expect(f).toHaveBeenCalledWith("/f/x?view=1&office=1", {
       credentials: "same-origin",

@@ -29,6 +29,8 @@ describe("previewKind", () => {
     ["application/vnd.ms-powerpoint", "office"],
     ["application/vnd.oasis.opendocument.text", "office"],
     ["application/rtf", "office"],
+    ["application/zip", "zip"],
+    ["application/x-ipynb+json", "notebook"],
     ["application/octet-stream", "none"],
   ])("%s_is_shown_as_%s", (mime, kind) => {
     expect(previewKind(mime)).toBe(kind);
@@ -61,6 +63,9 @@ describe("previewKind", () => {
       ["a.odt", "office"],
       ["a.doc", "office"],
       ["a.rtf", "office"],
+      ["a.zip", "zip"],
+      ["a.ipynb", "notebook"],
+      ["a.pdf", "pdf"],
     ])
       expect(previewKind(guessType(name).mime)).toBe(kind);
   });

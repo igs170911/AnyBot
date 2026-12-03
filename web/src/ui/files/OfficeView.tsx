@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
+import { PdfView } from "./PdfView";
 
 /** What the server says of an Office file (`?office=1`). */
 export type OfficeInfo = {
@@ -41,10 +42,7 @@ export function OfficeView({ url }: { url: string }) {
     return <p className="fp-none">{t("outputs.preview.loading")}</p>;
   if (info === null)
     return <p className="fp-none">{t("outputs.preview.failed")}</p>;
-  if (info.pdf)
-    return (
-      <iframe className="fp-frame" src={officeUrl(url, "pdf")} title="office" />
-    );
+  if (info.pdf) return <PdfView url={officeUrl(url, "pdf")} />;
   if (!info.slides || info.slides.length === 0)
     return <p className="fp-none">{t("outputs.preview.none")}</p>;
   return (

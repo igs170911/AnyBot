@@ -40,6 +40,8 @@ const BY_EXT: Record<string, [string, FileKind]> = {
   html: ["text/html", "code"],
   htm: ["text/html", "code"],
   json: ["application/json", "code"],
+  ipynb: ["application/x-ipynb+json", "code"],
+  zip: ["application/zip", "other"],
   mp3: ["audio/mpeg", "media"],
   wav: ["audio/wav", "media"],
   ogg: ["audio/ogg", "media"],

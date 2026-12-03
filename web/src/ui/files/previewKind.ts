@@ -13,6 +13,8 @@ export type PreviewKind =
   | "workbook"
   | "docx"
   | "office"
+  | "zip"
+  | "notebook"
   | "text"
   | "none";
 
@@ -67,6 +69,8 @@ export function previewKind(mime: string): PreviewKind {
   if (isWorkbook(mime)) return "workbook";
   if (isDocx(mime)) return "docx";
   if (isOffice(mime)) return "office";
+  if (mime === "application/zip") return "zip";
+  if (mime === "application/x-ipynb+json") return "notebook";
   if (mime === "text/csv" || mime === "text/tab-separated-values")
     return "table";
   if (mime.startsWith("text/") || mime === "application/json") return "text";

@@ -203,5 +203,15 @@
     "memory.spec.ts",
     "pages.spec.ts",
     "expand.spec.ts"
+  ],
+  "web/src/ui/files/": [
+    "preview.spec.ts",
+    "outputs.spec.ts",
+    "outputs-more.spec.ts"
+  ],
+  "crates/server/src/api/files": [
+    "preview.spec.ts",
+    "outputs.spec.ts",
+    "outputs-more.spec.ts"
   ]
 }

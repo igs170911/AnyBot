@@ -35,7 +35,7 @@ describe("FilePreview dialog", () => {
   it("shows_name_size_sha_and_a_download_link", () => {
     render(
       <FilePreview
-        file={file("application/zip", { sha12: "abc123" })}
+        file={file("application/octet-stream", { sha12: "abc123" })}
         onClose={() => {}}
       />,
     );
@@ -50,7 +50,9 @@ describe("FilePreview dialog", () => {
 
   it("the_close_button_and_escape_both_close", () => {
     const onClose = vi.fn();
-    render(<FilePreview file={file("application/zip")} onClose={onClose} />);
+    render(
+      <FilePreview file={file("application/octet-stream")} onClose={onClose} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: t("common.close") }));
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.keyDown(window, { key: "a" });
@@ -63,8 +65,6 @@ describe("FilePreview dialog", () => {
       <FilePreview file={file("image/png")} onClose={() => {}} />,
     );
     expect(container.querySelector("img")?.getAttribute("src")).toBe(view);
-    rerender(<FilePreview file={file("application/pdf")} onClose={() => {}} />);
-    expect(container.querySelector("iframe")?.getAttribute("src")).toBe(view);
     rerender(<FilePreview file={file("audio/mpeg")} onClose={() => {}} />);
     expect(container.querySelector("audio")?.getAttribute("src")).toBe(view);
     rerender(<FilePreview file={file("video/mp4")} onClose={() => {}} />);
