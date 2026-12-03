@@ -30,6 +30,20 @@ const RELATED: usize = 8;
 /// The setting that turns the tidying off (FR-mem-28).
 pub const SETTING: &str = "bot.memory.curate";
 
+/// How many seconds the local time is ahead of UTC at a moment (milliseconds since the epoch).
+pub type Zone = Arc<dyn Fn(i64) -> i64 + Send + Sync>;
+
+/// This computer's own time zone, daylight saving included.
+fn local_zone() -> Zone {
+    use chrono::{Local, Offset, TimeZone};
+    Arc::new(|ms| {
+        Local
+            .timestamp_millis_opt(ms)
+            .single()
+            .map_or(0, |t| i64::from(t.offset().fix().local_minus_utc()))
+    })
+}
+
 type Locks = Mutex<HashMap<i64, Arc<tokio::sync::Mutex<()>>>>;
 
 struct Inner {
@@ -37,6 +51,8 @@ struct Inner {
     mem: Memory,
     ask: Arc<dyn ModelAsk>,
     idle: Duration,
+    /// The time zone days and the nightly hour are counted in.
+    zone: Zone,
     /// How many turns of each thread ended; a waiting task runs only if no newer one did.
     turns: Mutex<HashMap<i64, u64>>,
     /// One tidying of a thread at a time.
@@ -98,6 +114,22 @@ impl Curation {
                 mem,
                 ask,
                 idle: IDLE,
+                zone: local_zone(),
+                turns: Mutex::new(HashMap::new()),
+                running: Mutex::new(HashMap::new()),
+            }),
+        }
+    }
+
+    fn rebuilt(&self, idle: Duration, zone: Zone) -> Self {
+        let i = &self.inner;
+        Self {
+            inner: Arc::new(Inner {
+                db: i.db.clone(),
+                mem: i.mem.clone(),
+                ask: i.ask.clone(),
+                idle,
+                zone,
                 turns: Mutex::new(HashMap::new()),
                 running: Mutex::new(HashMap::new()),
             }),
@@ -107,17 +139,25 @@ impl Curation {
     /// Wait this long instead of [`IDLE`] (tests).
     #[must_use]
     pub fn with_idle(self, idle: Duration) -> Self {
-        let i = &self.inner;
-        Self {
-            inner: Arc::new(Inner {
-                db: i.db.clone(),
-                mem: i.mem.clone(),
-                ask: i.ask.clone(),
-                idle,
-                turns: Mutex::new(HashMap::new()),
-                running: Mutex::new(HashMap::new()),
-            }),
-        }
+        let zone = self.inner.zone.clone();
+        self.rebuilt(idle, zone)
+    }
+
+    /// Count days in another time zone than this computer's (tests).
+    #[must_use]
+    pub fn with_zone(self, zone: Zone) -> Self {
+        let idle = self.inner.idle;
+        self.rebuilt(idle, zone)
+    }
+
+    /// `ms` (UTC) as milliseconds on this computer's wall clock.
+    pub(crate) fn local_ms(&self, ms: i64) -> i64 {
+        ms + (self.inner.zone)(ms) * 1000
+    }
+
+    /// The hour of the day (0 to 23) it is here at `ms`.
+    pub fn local_hour(&self, ms: i64) -> i64 {
+        self.local_ms(ms).div_euclid(3_600_000).rem_euclid(24)
     }
 
     /// Whether the Bot lets its conversations be tidied (FR-mem-28; on unless turned off).

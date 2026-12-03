@@ -61,7 +61,8 @@ async fn rig(name: &str) -> Rig {
     let mem = Memory::new(Vault::new(Arc::new(FileSource::new(&data))))
         .with_permit_check(Arc::new(AcceptAll));
     let model = Arc::new(FakeModel::default());
-    let cur = Curation::new(s.db.clone(), mem, model.clone());
+    // the tests do not depend on the time zone of the machine they run on
+    let cur = Curation::new(s.db.clone(), mem, model.clone()).with_zone(Arc::new(|_| 0));
     Rig { s, model, cur }
 }
 
@@ -360,4 +361,34 @@ async fn a_day_without_events_has_no_journal_and_no_model_means_it_waits() {
     assert_eq!(r.cur.journal(upto).await.unwrap(), 0);
     r.model.says(&["- 說了一句"]);
     assert_eq!(r.cur.journal(upto).await.unwrap(), 1);
+}
+
+// FR-mem-8
+#[tokio::test]
+async fn days_are_counted_on_the_local_clock() {
+    let r = rig("journal-zone").await;
+    // Taiwan: UTC+8
+    let cur = r.cur.clone().with_zone(Arc::new(|_| 8 * 3600));
+    let bot = r.s.bot;
+    // 23:00 and 17:00 UTC of one UTC day are 07:00 and 01:00 the next day here: one local day
+    // each side of 16:00 UTC, two days
+    let events = vec![
+        {
+            let mut e = at(1, "chat.user", "晚上十一點前說的", 0);
+            e.at_ms = DAY0 + 15 * 3_600_000;
+            e
+        },
+        {
+            let mut e = at(2, "chat.user", "過了本地午夜說的", 0);
+            e.at_ms = DAY0 + 17 * 3_600_000;
+            e
+        },
+    ];
+    r.model.says(&["- 前一天", "- 後一天"]);
+    assert_eq!(cur.journal_events(bot, 0, &events).await.unwrap(), 2);
+    assert!(r.note(&words::journal_title(&date(0))).await.is_some());
+    assert!(r.note(&words::journal_title(&date(1))).await.is_some());
+    // 15:00 UTC is 23:00 here
+    assert_eq!(cur.local_hour(DAY0 + 15 * 3_600_000), 23);
+    assert_eq!(cur.local_hour(DAY0 + 17 * 3_600_000), 1);
 }

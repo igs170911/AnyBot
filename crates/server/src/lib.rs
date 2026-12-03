@@ -124,8 +124,8 @@ async fn hourly_file_cleanup(state: AppState) {
     }
 }
 
-/// The hour (UTC) the journals are written: late evening in Taiwan (FR-mem-8).
-const JOURNAL_HOUR_UTC: i64 = 15;
+/// The hour (this computer's own time) the journals are written: late evening (FR-mem-8).
+const JOURNAL_HOUR: i64 = 23;
 
 /// Every night: each Bot's journal of the day, from the events that are new (FR-mem-8).
 /// Checked every hour; what was already written is never read again, so a night
@@ -138,7 +138,7 @@ async fn nightly_journal(state: AppState) {
             () = state.shutting_down() => return,
         }
         let now = anybot_memory::now_ms();
-        if (now / 3_600_000).rem_euclid(24) != JOURNAL_HOUR_UTC {
+        if state.curation().local_hour(now) != JOURNAL_HOUR {
             continue;
         }
         let Ok(tail) = state.db().tail_seq().await else {

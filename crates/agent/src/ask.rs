@@ -92,6 +92,43 @@ mod tests {
         assert_eq!(calls[0].1.model, own[0].model);
     }
 
+    async fn two_models(name: &str) -> (Setup, Vec<anybot_store::BotModel>) {
+        let s = setup(name, 2).await;
+        let mut models = s.db.get_bot_models(s.bot).await.unwrap();
+        models.sort_by_key(|m| m.provider_id);
+        for (i, m) in models.iter_mut().enumerate() {
+            m.rank = i64::try_from(i).unwrap();
+        }
+        s.db.set_bot_models(s.bot, models.clone()).await.unwrap();
+        (s, models)
+    }
+
+    // FR-mem-26
+    #[tokio::test]
+    async fn a_failing_main_model_falls_back_to_the_next() {
+        let (s, m) = two_models("ask-fallback").await;
+        s.fake.title_script_for(
+            m[0].provider_id,
+            vec![Step::Fail(anybot_provider::ErrorKind::Temporary)],
+        );
+        s.fake
+            .title_script_for(m[1].provider_id, vec![Step::Text("備援答"), Step::Done]);
+        assert_eq!(ask(&s, s.bot).await.as_deref(), Some("備援答"));
+        let used: Vec<i64> = s.fake.title_calls().iter().map(|c| c.0).collect();
+        assert_eq!(used, vec![m[0].provider_id, m[1].provider_id]);
+    }
+
+    #[tokio::test]
+    async fn a_working_main_model_never_calls_the_fallback() {
+        let (s, m) = two_models("ask-main-only").await;
+        s.fake
+            .title_script_for(m[0].provider_id, vec![Step::Text("主答"), Step::Done]);
+        s.fake
+            .title_script_for(m[1].provider_id, vec![Step::Text("備援答"), Step::Done]);
+        assert_eq!(ask(&s, s.bot).await.as_deref(), Some("主答"));
+        assert_eq!(s.fake.title_calls().len(), 1);
+    }
+
     #[tokio::test]
     async fn a_bot_without_a_model_or_a_failing_model_gives_none() {
         let s = setup("ask-none", 1).await;

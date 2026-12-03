@@ -67,8 +67,8 @@ impl Curation {
         let mut written = 0;
         let mut rest = events;
         while let Some(first) = rest.first() {
-            let day = first.at_ms.div_euclid(DAY_MS);
-            let n = rest.partition_point(|e| e.at_ms.div_euclid(DAY_MS) == day);
+            let day = self.local_ms(first.at_ms).div_euclid(DAY_MS);
+            let n = rest.partition_point(|e| self.local_ms(e.at_ms).div_euclid(DAY_MS) == day);
             let (today, later) = rest.split_at(n);
             rest = later;
             let touched: Vec<String> = today
