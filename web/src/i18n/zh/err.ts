@@ -140,6 +140,7 @@ export const err = {
   master_key_no_edit: "主金鑰不能用，不能改值",
   secret_in_use: "「{name}」還被使用中（{used}），不能刪",
   secret_not_allowed: "這個 Bot 不能用「{name}」",
+  secret_not_fillable: "「{name}」不能填進網頁",
   attachment_id_bad: "附件代號不對",
   face_shape: "不認得的形狀",
   face_accessory: "不認得的配件",

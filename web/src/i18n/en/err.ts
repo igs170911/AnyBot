@@ -155,6 +155,7 @@ export const err: Messages["err"] = {
     "The master key is not usable, so the value cannot be changed",
   secret_in_use: '"{name}" is still in use ({used}) and cannot be deleted',
   secret_not_allowed: 'This Bot may not use "{name}"',
+  secret_not_fillable: '"{name}" cannot be filled into a web page',
   attachment_id_bad: "The attachment id is not valid",
   face_shape: "Unknown shape",
   face_accessory: "Unknown accessory",

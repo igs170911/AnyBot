@@ -131,6 +131,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "\"{name}\" is still in use ({used}) and cannot be deleted",
     ),
     ("err.secret_not_allowed", "This Bot may not use \"{name}\""),
+    (
+        "err.secret_not_fillable",
+        "\"{name}\" cannot be filled into a web page",
+    ),
     ("err.attachment_id_bad", "The attachment id is not valid"),
     ("err.face_shape", "Unknown shape"),
     ("err.face_accessory", "Unknown accessory"),
