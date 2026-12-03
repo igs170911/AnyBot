@@ -374,33 +374,7 @@
   top: 50%;
 }
 
-/* diagrams */
-.md .md-mermaid {
-  position: relative;
-  margin: 0.7em 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-}
-
-.md-mermaid-toggle {
-  position: absolute;
-  top: 6px;
-  right: 8px;
-  z-index: 1;
-}
-
-.md-mermaid-svg {
-  overflow-x: auto;
-  text-align: center;
-}
-
-.md-mermaid-svg svg {
-  max-width: 100%;
-  height: auto;
-}
-
+/* diagrams: diagram/diagram.css */
 .md .md-note {
   margin: 0.3em 0;
   color: var(--sub);

@@ -19,7 +19,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const diagram = "```mermaid\ngraph TD\n  A-->B\n```";
+const diagram = "```mermaid\nsequenceDiagram\n  A->>B: hi\n```";
 
 describe("mermaid", () => {
   // FR-chat-27
@@ -34,15 +34,17 @@ describe("mermaid", () => {
       theme: "base",
     });
     fireEvent.click(screen.getByRole("button", { name: "看原始碼" }));
-    expect(container.querySelector(".md-code")?.textContent).toContain("A-->B");
+    expect(container.querySelector(".md-code")?.textContent).toContain("A->>B");
   });
 
   it("falls_back_to_source_when_it_cannot_draw", async () => {
     mermaid.render.mockRejectedValue(new Error("bad"));
     const { container } = render(<Markdown text={diagram} />);
-    await waitFor(() => expect(screen.getByText("圖畫不出來")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText("圖畫不出來：bad")).toBeTruthy(),
+    );
     expect(container.querySelector(".md-code")?.textContent).toContain(
-      "graph TD",
+      "sequenceDiagram",
     );
   });
 
