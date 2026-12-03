@@ -119,6 +119,7 @@ impl Browser {
         let tool: Arc<dyn Tool> = Arc::new(BrowserTool {
             browser: self.clone(),
         });
-        anybot_tools::guarded(vec![tool], check)
+        let fetch: Arc<dyn Tool> = Arc::new(crate::fetch::WebFetch::new(self.gate()));
+        anybot_tools::guarded(vec![tool, fetch], check)
     }
 }

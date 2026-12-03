@@ -5,8 +5,10 @@
 mod act;
 mod cdp;
 mod error;
+mod fetch;
 mod find;
 mod guard;
+mod html;
 mod instance;
 mod launch;
 mod page;
@@ -18,6 +20,7 @@ mod words;
 
 pub use cdp::{Cdp, Event};
 pub use error::{Error, Result};
+pub use fetch::{WebFetch, internal_ip};
 pub use find::{find_browser, find_in};
 pub use guard::hard_block;
 pub use instance::{Instance, Tab};

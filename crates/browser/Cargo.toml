@@ -11,7 +11,9 @@ workspace = true
 anybot-store = { version = "0.1.0", path = "../store" }
 anybot-tools = { version = "0.1.0", path = "../tools" }
 base64 = "=0.22.1"
+encoding_rs = "=0.8.44"
 futures-util = { version = "=0.3.34", default-features = false, features = ["sink"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 serde_json = "1.0.154"
 url = "=2.5.8"
 thiserror = "2.0.21"

@@ -221,3 +221,24 @@ pub fn eval_result(v: &str) -> String {
 }
 
 pub const NO_SENT_LOG: &str = "還沒有發文紀錄";
+
+pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不開瀏覽器，不能登入、不能點）。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
+pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
+pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
+pub const FETCH_TOO_MANY_REDIRECTS: &str = "轉址超過 10 次，停下來了";
+pub const FETCH_TOO_SLOW: &str = "20 秒內沒讀完，停下來了";
+pub const FETCH_NOT_TEXT: &str =
+    "這不是文字內容（圖片、檔案等），web_fetch 讀不了；要存檔請用 browser 的 download";
+pub const FETCH_BIG: &str = "…（網頁超過 3 MB，後面的沒讀）";
+
+pub fn fetch_status(code: u16) -> String {
+    format!("對方回了 {code}，沒有讀到內容")
+}
+
+pub fn fetch_failed(why: &str) -> String {
+    format!("讀不到這個網址：{why}")
+}
+
+pub fn fetch_redirect_blocked(url: &str, why: &str) -> String {
+    format!("轉址到 {url} 被擋下：{why}")
+}

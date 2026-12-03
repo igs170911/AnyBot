@@ -101,6 +101,10 @@ impl Browser {
         }
     }
 
+    pub(crate) fn gate(&self) -> Arc<dyn Gate> {
+        self.inner.gate.clone()
+    }
+
     pub(crate) fn db(&self) -> &Db {
         &self.inner.db
     }
