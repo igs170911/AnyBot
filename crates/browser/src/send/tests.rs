@@ -43,3 +43,18 @@ fn the_words_looked_for_skip_links_and_blank_lines() {
             <= 20
     );
 }
+
+// FR-br-17
+#[test]
+fn tracking_parameters_do_not_make_another_article_but_others_do_and_order_does_not() {
+    let a = post_key("https://a.test/v?t=5&utm_source=x&fbclid=1&ref=home");
+    assert_eq!(a, post_key("https://a.test/v?t=5"));
+    assert_eq!(
+        post_key("https://a.test/v?b=2&a=1"),
+        post_key("https://a.test/v?a=1&b=2")
+    );
+    assert_ne!(
+        post_key("https://a.test/v?t=5"),
+        post_key("https://a.test/v?t=6")
+    );
+}

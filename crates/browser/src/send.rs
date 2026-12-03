@@ -43,7 +43,17 @@ pub fn is_send_word(label: &str) -> bool {
     words::SEND_WORDS.contains(&l.as_str())
 }
 
-/// The article an address means, in one shape: no `#fragment`, no trailing `/`, host in lower case.
+/// Whether a query name only says where a visitor came from.
+fn tracking(name: &str) -> bool {
+    let n = name.to_lowercase();
+    n.starts_with("utm_")
+        || matches!(
+            n.as_str(),
+            "fbclid" | "gclid" | "mc_cid" | "mc_eid" | "ref" | "ref_src"
+        )
+}
+
+/// The article an address means, in one shape: no `#fragment`, no trailing `/`, no tracking parameters, host in lower case.
 pub fn post_key(url: &str) -> String {
     let u = url.split_once('#').map_or(url, |(u, _)| u).trim();
     match url::Url::parse(u) {
@@ -55,9 +65,16 @@ pub fn post_key(url: &str) -> String {
                 None => host,
             };
             let path = p.path().trim_end_matches('/');
-            match p.query() {
-                Some(q) => format!("{host}{path}?{q}"),
-                None => format!("{host}{path}"),
+            let mut kept: Vec<String> = p
+                .query_pairs()
+                .filter(|(k, _)| !tracking(k))
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect();
+            kept.sort();
+            if kept.is_empty() {
+                format!("{host}{path}")
+            } else {
+                format!("{host}{path}?{}", kept.join("&"))
             }
         }
         Err(_) => u.to_owned(),
