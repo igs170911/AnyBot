@@ -223,13 +223,14 @@ test("a turn that reads, edits, runs and sends shows on the task, usage and file
     ).toContainText("沒有交的檔案");
     await page.keyboard.press("Escape");
 
-    // the sidebar: the entries exist, nothing waits
+    // the sidebar: 檔案 has an entry; 任務 has none for now (#374) but its
+    // route still opens
     await page.goto("/#/activity");
     await expect(
       page
         .getByRole("navigation", { name: "側邊欄" })
         .getByRole("link", { name: "任務" }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
       page
         .getByRole("navigation", { name: "側邊欄" })

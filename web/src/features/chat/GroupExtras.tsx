@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
+import { MENU, MenuItem } from "../../ui/Menu";
 import { usePlacement } from "../../ui/usePlacement";
 
 /** The composer's ＋: its first line names the members and opens the group's settings. */
@@ -30,14 +31,16 @@ export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
         <Plus size={18} />
       </button>
       {open ? (
-        <span className="composer-pop" role="menu" ref={pop}>
-          <a role="menuitem" href={`#/manage/bot/${chat.id}`}>
-            {t("chat.composer.membersLine", {
+        <span className={MENU} role="menu" ref={pop}>
+          <MenuItem
+            icon={Users}
+            href={`#/manage/bot/${chat.id}`}
+            label={t("chat.composer.membersLine", {
               names: members
                 .map((m) => m.name)
                 .join(t("chat.composer.nameSep")),
             })}
-          </a>
+          />
         </span>
       ) : null}
     </span>

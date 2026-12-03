@@ -1,19 +1,34 @@
+import {
+  CircleStop,
+  Copy,
+  Download,
+  Folder,
+  FolderInput,
+  FolderPlus,
+  FolderX,
+  Pin,
+  PinOff,
+  SquarePen,
+  Trash2,
+} from "lucide-react";
 import { type Ref, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Bot, type Group } from "../../lib/api";
 import { go } from "../../lib/router";
+import { MENU, MenuItem, MenuSep, MenuSub } from "../../ui/Menu";
 import { saving } from "../../ui/toastStore";
 import { botPack } from "../../ui/useBotPack";
 
 export type NewGroup = (then: (g: Group) => void) => void;
 
-/** The menu of one Bot: pin, move to a section, edit. */
+/** The menu of one Bot: pin, move to a section, edit; 刪除 last. */
 export function BotMenu({
   bot,
   groups,
   changed,
   newGroup,
   close,
+  remove,
   popRef,
 }: {
   bot: Bot;
@@ -21,6 +36,8 @@ export function BotMenu({
   changed: () => void;
   newGroup: NewGroup;
   close: () => void;
+  /** Asks before deleting (the manage page's dialog). */
+  remove: () => void;
   popRef: Ref<HTMLDivElement>;
 }) {
   const t = useT();
@@ -33,123 +50,111 @@ export function BotMenu({
       .then(changed)
       .catch(() => {});
   };
+  const isBot = bot.kind === "bot";
   return (
     <div
-      className="rail-pop"
+      className={MENU}
       ref={popRef}
       role="menu"
       aria-label={t("shell.menu.options", { name: bot.name })}
     >
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => patch({ pinned: !bot.pinned })}
-      >
-        {bot.pinned ? t("shell.menu.unpin") : t("shell.menu.pin")}
-      </button>
+      <MenuItem
+        icon={bot.pinned ? PinOff : Pin}
+        label={bot.pinned ? t("shell.menu.unpin") : t("shell.menu.pin")}
+        onSelect={() => patch({ pinned: !bot.pinned })}
+      />
       {groups.length === 0 ? (
-        <button
-          type="button"
-          role="menuitem"
-          onClick={() => {
+        <MenuItem
+          icon={FolderPlus}
+          label={t("shell.menu.moveNew")}
+          onSelect={() => {
             close();
             newGroup((g) => patch({ group_id: g.id }));
           }}
-        >
-          {t("shell.menu.moveNew")}
-        </button>
+        />
       ) : (
-        <button
-          type="button"
-          role="menuitem"
-          aria-haspopup="menu"
-          aria-expanded={moving}
-          onClick={() => setMoving(!moving)}
-        >
-          {t("shell.menu.move")}
-        </button>
+        <MenuItem
+          icon={FolderInput}
+          label={t("shell.menu.move")}
+          sub={{ open: moving }}
+          onSelect={() => setMoving(!moving)}
+        />
       )}
       {moving && groups.length > 0 ? (
-        <div
-          className="rail-sub"
-          role="menu"
-          aria-label={t("shell.menu.moveLabel")}
-        >
+        <MenuSub label={t("shell.menu.moveLabel")}>
           {groups.map((g) => (
-            <button
+            <MenuItem
               key={g.id}
-              type="button"
-              role="menuitem"
+              icon={Folder}
+              label={g.name}
               disabled={bot.group_id === g.id}
-              onClick={() => patch({ group_id: g.id })}
-            >
-              {g.name}
-            </button>
+              onSelect={() => patch({ group_id: g.id })}
+            />
           ))}
-          <button
-            type="button"
-            role="menuitem"
+          <MenuItem
+            icon={FolderX}
+            label={t("shell.menu.noSection")}
             disabled={bot.group_id === null}
-            onClick={() => patch({ group_id: null })}
-          >
-            {t("shell.menu.noSection")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
+            onSelect={() => patch({ group_id: null })}
+          />
+          <MenuItem
+            icon={FolderPlus}
+            label={t("shell.menu.newSection")}
+            onSelect={() => {
               close();
               newGroup((g) => patch({ group_id: g.id }));
             }}
-          >
-            {t("shell.menu.newSection")}
-          </button>
-        </div>
+          />
+        </MenuSub>
       ) : null}
-      {bot.kind === "bot" ? (
+      <MenuSep />
+      {isBot ? (
         <>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
+          <MenuItem
+            icon={Copy}
+            label={t("ui.pack.copy")}
+            onSelect={() => {
               close();
               void pack.copy(bot);
             }}
-          >
-            {t("ui.pack.copy")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
+          />
+          <MenuItem
+            icon={Download}
+            label={t("ui.pack.export")}
+            onSelect={() => {
               close();
               void pack.exportFile(bot);
             }}
-          >
-            {t("ui.pack.export")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
+          />
+          <MenuSep />
+          <MenuItem
+            icon={CircleStop}
+            label={t("shell.menu.stop")}
+            onSelect={() => {
               close();
               void saving(() => api.stopBot(bot.id), t("shell.menu.stopped"));
             }}
-          >
-            {t("shell.menu.stop")}
-          </button>
+          />
         </>
       ) : null}
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
+      <MenuItem
+        icon={SquarePen}
+        label={t("shell.menu.editBot")}
+        onSelect={() => {
           close();
           go(`#/manage/bot/${bot.id}`);
         }}
-      >
-        {t("shell.menu.editBot")}
-      </button>
+      />
+      <MenuSep />
+      <MenuItem
+        icon={Trash2}
+        label={t("shell.menu.delete")}
+        danger
+        onSelect={() => {
+          close();
+          remove();
+        }}
+      />
     </div>
   );
 }

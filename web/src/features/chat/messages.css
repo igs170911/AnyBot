@@ -126,7 +126,6 @@
 }
 
 /* placed by usePlacement (fixed, kept inside the window) */
-.hov .msg-pop,
 .react-pop {
   z-index: 6;
   padding: 6px;
@@ -136,27 +135,11 @@
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.14);
 }
 
-.hov .msg-pop {
-  min-width: 240px;
-}
-
-.msg-sep,
 .react-sep {
   display: block;
   height: 1px;
   margin: 6px 4px;
   background: var(--line);
-}
-
-.msg-info {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px 4px;
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--sub);
-  font-variant-numeric: tabular-nums;
 }
 
 .react-quick {

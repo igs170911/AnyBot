@@ -13,6 +13,7 @@ import { useRef, useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
 import { t, useT } from "../../../i18n";
 import type { BotDetail } from "../../../lib/api";
+import { MENU, MenuItem, MenuSep } from "../../../ui/Menu";
 import { usePlacement } from "../../../ui/usePlacement";
 
 export function DefaultHeader() {
@@ -85,55 +86,46 @@ export function BotHeader({
           <Ellipsis size={20} />
         </button>
         {menu && (
-          <div className="menu" role="menu" ref={pop}>
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
+          <div className={MENU} role="menu" ref={pop}>
+            <MenuItem
+              icon={bot.pinned ? PinOff : Pin}
+              label={bot.pinned ? t("bots.unpin") : t("bots.pin")}
+              onSelect={() => {
                 setMenu(false);
                 togglePin();
               }}
-            >
-              {bot.pinned ? <PinOff size={15} /> : <Pin size={15} />}
-              {bot.pinned ? t("bots.unpin") : t("bots.pin")}
-            </button>
+            />
             {bot.kind === "bot" ? (
               <>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
+                <MenuSep />
+                <MenuItem
+                  icon={Copy}
+                  label={t("ui.pack.copy")}
+                  onSelect={() => {
                     setMenu(false);
                     copy();
                   }}
-                >
-                  <Copy size={15} />
-                  {t("ui.pack.copy")}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
+                />
+                <MenuItem
+                  icon={Download}
+                  label={t("ui.pack.export")}
+                  onSelect={() => {
                     setMenu(false);
                     exportFile();
                   }}
-                >
-                  <Download size={15} />
-                  {t("ui.pack.export")}
-                </button>
+                />
               </>
             ) : null}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
+            <MenuSep />
+            <MenuItem
+              icon={Trash2}
+              label={t("bots.delete")}
+              danger
+              onSelect={() => {
                 setMenu(false);
                 remove();
               }}
-            >
-              <Trash2 size={15} />
-              {t("bots.delete")}
-            </button>
+            />
           </div>
         )}
       </div>

@@ -1,7 +1,16 @@
-import { ArchiveRestore, MessageSquare, MoreHorizontal } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  FolderOpen,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { ChatThread } from "../../lib/api";
+import { MENU, MenuItem, MenuNote, MenuSep } from "../../ui/Menu";
 import { usePlacement } from "../../ui/usePlacement";
 import { statusOf, titleOf } from "./threadState";
 
@@ -78,33 +87,36 @@ export function ThreadPop(props: {
     f();
   };
   return (
-    <div className="thread-pop" role="menu" ref={ref}>
-      <button type="button" role="menuitem" onClick={run(edit)}>
-        {t("threads.item.rename")}
-      </button>
+    <div className={`thread-pop ${MENU}`} role="menu" ref={ref}>
+      <MenuItem
+        icon={Pencil}
+        label={t("threads.item.rename")}
+        onSelect={run(edit)}
+      />
       {files ? (
-        <button type="button" role="menuitem" onClick={run(files)}>
-          {t("threads.item.files")}
-        </button>
+        <MenuItem
+          icon={FolderOpen}
+          label={t("threads.item.files")}
+          onSelect={run(files)}
+        />
       ) : null}
-      <button
-        type="button"
-        role="menuitem"
+      <MenuItem
+        icon={Archive}
+        label={t("threads.item.archive")}
         disabled={busy}
         title={busy ? t("threads.item.busyTitle") : undefined}
-        onClick={run(() => actions.archive(th))}
-      >
-        {t("threads.item.archive")}
-      </button>
-      {busy ? <p className="sub hint">{t("threads.item.busyHint")}</p> : null}
-      <button
-        type="button"
-        role="menuitem"
-        className="danger"
-        onClick={run(() => actions.remove(th))}
-      >
-        {t("threads.deleteBtn")}
-      </button>
+        onSelect={run(() => actions.archive(th))}
+      />
+      {busy ? (
+        <MenuNote className="hint wrap">{t("threads.item.busyHint")}</MenuNote>
+      ) : null}
+      <MenuSep />
+      <MenuItem
+        icon={Trash2}
+        label={t("threads.deleteBtn")}
+        danger
+        onSelect={run(() => actions.remove(th))}
+      />
     </div>
   );
 }

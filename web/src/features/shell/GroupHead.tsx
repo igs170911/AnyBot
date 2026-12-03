@@ -1,7 +1,17 @@
-import { ChevronDown, ChevronRight, MoreHorizontal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  type LucideIcon,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Group } from "../../lib/api";
+import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { usePopover } from "./usePopover";
 
 /** The small title of a section: click folds it; the "..." menu manages it. */
@@ -42,18 +52,21 @@ export function GroupHead({
     if (name === "" || name === group.name) return setEditing(false);
     if (await run(() => api.renameGroup(group.id, name))) setEditing(false);
   };
-  const item = (label: string, f: () => void, disabled = false) => (
-    <button
-      type="button"
-      role="menuitem"
+  const item = (
+    icon: LucideIcon,
+    label: string,
+    f: () => void,
+    disabled = false,
+  ) => (
+    <MenuItem
+      icon={icon}
+      label={label}
       disabled={disabled}
-      onClick={() => {
+      onSelect={() => {
         pop.setOpen(false);
         f();
       }}
-    >
-      {label}
-    </button>
+    />
   );
   return (
     <div ref={pop.ref} className="group-head">
@@ -105,36 +118,38 @@ export function GroupHead({
       </button>
       {pop.open ? (
         <div
-          className="rail-pop"
+          className={MENU}
           ref={pop.popRef}
           role="menu"
           aria-label={t("shell.group.actions")}
         >
-          {item(t("shell.group.rename"), () => {
+          {item(Pencil, t("shell.group.rename"), () => {
             setDraft(group.name);
             setEditing(true);
           })}
+          <MenuSep />
           {item(
+            ArrowUp,
             t("shell.group.up"),
             () => void run(() => api.moveGroup(group.id, "up")),
             first,
           )}
           {item(
+            ArrowDown,
             t("shell.group.down"),
             () => void run(() => api.moveGroup(group.id, "down")),
             last,
           )}
-          <button
-            type="button"
-            role="menuitem"
-            className="danger"
-            onClick={() => {
+          <MenuSep />
+          <MenuItem
+            icon={Trash2}
+            label={t("shell.group.delete")}
+            danger
+            onSelect={() => {
               pop.setOpen(false);
               setConfirm(true);
             }}
-          >
-            {t("shell.group.delete")}
-          </button>
+          />
         </div>
       ) : null}
       {problem ? <p className="error">{problem}</p> : null}

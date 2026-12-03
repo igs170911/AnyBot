@@ -2,12 +2,16 @@ import { useSyncExternalStore } from "react";
 import { t } from "../i18n";
 import { ApiError } from "../lib/api";
 
-/** One toast: 「已儲存」 for a success, or the reason a save failed with a retry. */
+/**
+ * One toast: 「已儲存」 for a success, the reason a save failed with a retry,
+ * or something just done that can be taken back (「已刪除 …　復原」).
+ */
 export type ToastItem = {
   id: number;
   kind: "saved" | "error";
   text: string;
   retry?: () => void;
+  undo?: () => void;
 };
 
 let items: ToastItem[] = [];
@@ -17,6 +21,7 @@ const timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 const SAVED_MS = 2200;
 const ERROR_MS = 8000;
+const UNDO_MS = 8000;
 
 function publish(list: ToastItem[]) {
   items = list;
@@ -62,6 +67,9 @@ export const toast = {
       { kind: "error", text: t("ui.toast.failed", { reason }), retry },
       ERROR_MS,
     ),
+  /** Something done that can be taken back: 「已刪除 Ann　復原」. */
+  undoable: (text: string, undo: () => void) =>
+    show({ kind: "saved", text, undo }, UNDO_MS),
 };
 
 /**

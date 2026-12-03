@@ -3,7 +3,7 @@ import { t, useT } from "../../../i18n";
 import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
 import { go } from "../../../lib/router";
 import { AbilityCards } from "../../../ui/AbilityCards";
-import { Button } from "../../../ui/Button";
+import { useBotDelete } from "../../../ui/BotDelete";
 import { useBotSettings } from "../../../ui/botSettings";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
 import { ModelCard } from "../../../ui/ModelCard";
@@ -76,34 +76,6 @@ function GroupBody({ chat }: { chat: BotDetail }) {
   return <GroupMembers chat={chat.id} bots={bots} initial={chat.members} />;
 }
 
-function DeleteDialog({
-  name,
-  threads,
-  cancel,
-  confirm,
-}: {
-  name: string;
-  threads: number;
-  cancel: () => void;
-  confirm: () => void;
-}) {
-  useT();
-  return (
-    <div className="overlay">
-      <div className="dialog" role="dialog" aria-label={t("bots.delete")}>
-        <h2>{t("bots.deleteAsk", { name })}</h2>
-        <p className="sub">{t("bots.deleteBody", { n: threads })}</p>
-        <div className="actions">
-          <Button onClick={cancel}>{t("bots.cancel")}</Button>
-          <Button variant="primary" onClick={confirm}>
-            {t("bots.delete")}
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** One Bot, or the shared default when `who` is `default`. */
 export function BotPage({ who }: { who: string }) {
   useT();
@@ -111,7 +83,10 @@ export function BotPage({ who }: { who: string }) {
   const [bot, setBot] = useState<BotDetail | null>(null);
   const [error, setError] = useState("");
   const [face, setFace] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const del = useBotDelete({
+    deleted: () => go("#/manage/bot"),
+    restored: (id) => go(`#/manage/bot/${id}`),
+  });
   // putting a change back makes the values below read themselves again
   const [rev, setRev] = useState(0);
   const pack = botPack(() => {});
@@ -130,12 +105,6 @@ export function BotPage({ who }: { who: string }) {
     if (next) setBot(next);
   }
 
-  async function remove() {
-    if (!bot) return;
-    await api.deleteBot(bot.id).catch(() => setError(t("bots.deleteFailed")));
-    go("#/manage/bot");
-  }
-
   return (
     <div className="bot-page">
       <BackLink />
@@ -149,7 +118,7 @@ export function BotPage({ who }: { who: string }) {
           togglePin={() => void save({ pinned: !bot.pinned })}
           copy={() => void pack.copy(bot)}
           exportFile={() => void pack.exportFile(bot)}
-          remove={() => setDeleting(true)}
+          remove={() => del.ask(bot)}
         />
       )}
       {error && <p className="msg bad">{error}</p>}
@@ -190,14 +159,7 @@ export function BotPage({ who }: { who: string }) {
           }}
         />
       )}
-      {deleting && bot && (
-        <DeleteDialog
-          name={bot.name}
-          threads={bot.threads}
-          cancel={() => setDeleting(false)}
-          confirm={() => void remove()}
-        />
-      )}
+      {del.dialog}
     </div>
   );
 }

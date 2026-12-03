@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
+import { currentToasts, resetToasts } from "../../ui/toastStore";
 import { bot } from "./fixtures.testutil";
 
 vi.mock(
@@ -37,6 +38,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  resetToasts();
   vi.unstubAllGlobals();
 });
 
@@ -144,6 +146,53 @@ describe("Rail", () => {
     expect(api.called("PUT /bots/:id")[0].body).toEqual({ pinned: true });
   });
 
+  // FR-bot-13
+  it("the bot menu's 刪除 asks with the thread count, deletes, and 復原 brings it back", async () => {
+    window.location.hash = "#/chat/3/7";
+    const { api, props } = setup(undefined, {
+      routes: {
+        "GET /bots/:id": { ...bot(3, { name: "Gamma" }), threads: 4 },
+        "DELETE /bots/:id": { ok: true },
+        "POST /bots/:id/restore": { ...bot(3, { name: "Gamma" }), threads: 4 },
+      },
+    } as never);
+    menuOf("Gamma");
+    const items = screen.getAllByRole("menuitem");
+    const del = screen.getByRole("menuitem", { name: t("shell.menu.delete") });
+    expect(items.at(-1)).toBe(del);
+    // its own group under a thin line, red, and every line has an icon
+    expect(del.previousElementSibling?.tagName).toBe("HR");
+    expect(del.classList).toContain("danger");
+    for (const it of items) expect(it.querySelector("svg")).not.toBeNull();
+    fireEvent.click(del);
+    const dlg = await screen.findByRole("dialog", { name: t("bots.delete") });
+    expect(within(dlg).getByText(t("bots.deleteBody", { n: 4 }))).toBeTruthy();
+    fireEvent.click(
+      within(dlg).getByRole("button", { name: t("bots.cancel") }),
+    );
+    expect(api.called("DELETE /bots/:id")).toHaveLength(0);
+
+    menuOf("Gamma");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: t("shell.menu.delete") }),
+    );
+    const again = await screen.findByRole("dialog", { name: t("bots.delete") });
+    fireEvent.click(
+      within(again).getByRole("button", { name: t("bots.delete") }),
+    );
+    await waitFor(() => expect(api.called("DELETE /bots/:id")).toHaveLength(1));
+    expect(api.called("DELETE /bots/:id")[0].path).toBe("/bots/3");
+    // the open chat was that Bot's: it leaves for home
+    await waitFor(() => expect(window.location.hash).toBe("#/"));
+    const [done] = currentToasts();
+    expect(done.text).toBe(t("bots.deleted", { name: "Gamma" }));
+    done.undo?.();
+    await waitFor(() =>
+      expect(api.called("POST /bots/:id/restore")).toHaveLength(1),
+    );
+    await waitFor(() => expect(props.changed).toHaveBeenCalledTimes(2));
+  });
+
   it("move to a section, and out of it", async () => {
     const { api } = setup();
     menuOf("Gamma");
@@ -237,28 +286,21 @@ describe("Rail", () => {
     expect((box as HTMLInputElement).value).toBe("");
   });
 
-  it("the rail links go to 檔案 and 任務, and 管理 closes the rail and opens settings", () => {
+  it("the rail links go to 檔案 (no 任務 for now), and 管理 closes the rail and opens settings", () => {
     const { props } = setup();
+    const files = screen.getByRole("link", {
+      name: new RegExp(t("shell.views.outputs")),
+    });
+    expect(files.getAttribute("href")).toBe("#/outputs");
     expect(
-      screen
-        .getByRole("link", { name: new RegExp(t("shell.views.outputs")) })
-        .getAttribute("href"),
-    ).toBe("#/outputs");
-    fireEvent.click(
-      screen.getByRole("link", { name: new RegExp(t("shell.views.activity")) }),
-    );
+      screen.queryByRole("link", {
+        name: new RegExp(t("shell.views.activity")),
+      }),
+    ).toBeNull();
+    fireEvent.click(files);
     fireEvent.click(screen.getByRole("button", { name: t("shell.manage") }));
     expect(window.location.hash).toBe("#/manage/bot");
     expect(props.close).toHaveBeenCalledTimes(2);
-  });
-
-  it("the task badge shows how many tasks wait", async () => {
-    setup(undefined, {
-      routes: { "GET /tasks/counts": { waiting: 2, running: 1 } },
-    } as never);
-    expect(
-      await screen.findByTitle(t("shell.taskBadge", { n: 3 })),
-    ).toBeTruthy();
   });
 
   it("when open, the scrim closes the rail", () => {

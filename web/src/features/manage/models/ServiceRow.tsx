@@ -4,6 +4,7 @@ import { t, useT } from "../../../i18n";
 import { ApiError, api, type Provider } from "../../../lib/api";
 import { localityLabel } from "../../../lib/destination";
 import { BrandLogo } from "../../../ui/BrandLogo";
+import { MENU, MenuItem } from "../../../ui/Menu";
 import { usePlacement } from "../../../ui/usePlacement";
 import { ServicePanel } from "./ServicePanel";
 import { detailOf, statusOf } from "./status";
@@ -64,11 +65,13 @@ function MoreMenu({
         <Ellipsis size={18} />
       </button>
       {open && (
-        <div className="more-menu" role="menu" ref={pop}>
-          <button type="button" role="menuitem" onClick={remove}>
-            <Trash2 size={15} />
-            {t("models.row.delete")}
-          </button>
+        <div className={MENU} role="menu" ref={pop}>
+          <MenuItem
+            icon={Trash2}
+            label={t("models.row.delete")}
+            danger
+            onSelect={() => void remove()}
+          />
         </div>
       )}
     </div>

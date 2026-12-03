@@ -38,6 +38,7 @@ export const ui: Messages["ui"] = {
     savedWhat: "Saved: {what}",
     failed: "Not saved: {reason}",
     retry: "Retry",
+    undo: "Undo",
     rejected: "The host did not accept it",
     unreachable: "Can't reach the host",
   },

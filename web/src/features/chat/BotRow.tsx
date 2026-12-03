@@ -49,7 +49,8 @@ export function BotRow(props: {
       menuItems.push({
         key: "again",
         label: t("chat.msg.regenerate"),
-        icon: <RefreshCw size={14} />,
+        icon: RefreshCw,
+        group: "turn",
         run: ops.onRegenerate,
       });
     const n = shown.steps?.length ?? 0;
@@ -57,7 +58,8 @@ export function BotRow(props: {
       menuItems.push({
         key: "steps",
         label: stepsLabel(n, stepsOpen),
-        icon: <ListChecks size={14} />,
+        icon: ListChecks,
+        group: "turn",
         run: () => setStepsOpen(!stepsOpen),
       });
     menuItems.push(forkItem(ops, item.end_seq));
