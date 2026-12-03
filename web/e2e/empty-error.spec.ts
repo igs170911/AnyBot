@@ -100,7 +100,7 @@ test("login_error_card_retries_and_links_to_settings", async ({
   }
 });
 
-test("font_answer_serif_and_gensen", async ({ page, context }) => {
+test("font_answer_is_the_rounded_ui_font", async ({ page, context }) => {
   const svc = await fakeService({
     say: "這是一段回答，用來比較字型。\n\n- 第一點\n- 第二點",
   });
@@ -111,13 +111,13 @@ test("font_answer_serif_and_gensen", async ({ page, context }) => {
     await openChat(page, "字型甲");
     await page.getByLabel("訊息").fill("你好");
     await page.getByLabel("訊息").press("Enter");
-    await expect(page.locator(".reply .text")).toContainText("用來比較字型");
+    const answer = page.locator(".reply .text");
+    await expect(answer).toContainText("用來比較字型");
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: `${SCREENS}/font-answer-serif.png` });
-    await page.addStyleTag({
-      content: ":root { --font-answer: var(--font-ui) !important; }",
-    });
-    await page.evaluate(() => document.fonts.ready);
+    const family = await answer.evaluate(
+      (el) => getComputedStyle(el).fontFamily,
+    );
+    expect(family).toMatch(/^"?GenSenRounded2 TW/);
     await page.screenshot({ path: `${SCREENS}/font-answer-gensen.png` });
   } finally {
     await svc.stop();

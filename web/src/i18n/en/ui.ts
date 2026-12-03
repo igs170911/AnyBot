@@ -163,7 +163,7 @@ export const ui: Messages["ui"] = {
     t1: "Page title 22",
     t2: "Section title 15",
     t3: "Body 14",
-    t4: "Bot answer 15.5 (serif)",
+    t4: "Bot answer 15.5",
     t5: "Help 12",
     statusColors: "Status colors",
     ok: "Ready",

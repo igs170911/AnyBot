@@ -48,9 +48,8 @@
   --pop-hover: #f2efe9;
   --font-ui:
     "GenSenRounded2 TW", "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
-  --font-serif: "Noto Serif CJK TC", "Noto Serif TC", serif;
-  /* the one switch point for the Bot's answer font: serif or var(--font-ui) */
-  --font-answer: var(--font-serif);
+  /* one font everywhere (weights differ); only code keeps --mono */
+  --font-answer: var(--font-ui);
   --mono: ui-monospace, "JetBrains Mono", "Noto Sans Mono CJK TC", monospace;
   --syn-comment: #8a847c;
   --syn-keyword: #b0452c;

@@ -5,7 +5,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 14px;
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-size: 13px;
 }
 
@@ -82,7 +82,7 @@
 .md .md-table-foot {
   padding: 6px 14px;
   border-top: 1px solid var(--line);
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-size: 12px;
   color: var(--sub);
 }
@@ -122,7 +122,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-size: 13px;
   font-weight: 600;
   color: var(--kind);
@@ -182,7 +182,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-family: "Noto Sans CJK TC", "Noto Sans TC", sans-serif;
+  font-family: var(--font-ui);
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--sub);
