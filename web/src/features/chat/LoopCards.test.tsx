@@ -34,6 +34,27 @@ describe("the question card", () => {
     });
   });
 
+  // FR-br-19
+  it("shows a question and choices the server wrote as codes, and answers with the code", () => {
+    const onDecide = vi.fn();
+    const send = '@i18n:{"code":"post_check_send"}';
+    render(
+      <TurnCard
+        card={{
+          ...ask([send, '@i18n:{"code":"post_check_stop"}']),
+          question:
+            '@i18n:{"code":"post_check_failed","params":{"why":"no model"}}',
+        }}
+        turnId={1}
+        botName="小幫手"
+        onDecide={onDecide}
+      />,
+    );
+    expect(screen.getByText(/no model/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "直接送出" }));
+    expect(onDecide).toHaveBeenCalledWith({ decision: "answer", text: send });
+  });
+
   it("takes an answer in the user's own words, not an empty one", () => {
     const onDecide = vi.fn();
     render(

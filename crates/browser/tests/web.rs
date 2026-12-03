@@ -1,5 +1,7 @@
 //! Tests that drive a real Chromium against the local pages in `fixtures/` (NFR-br-7).
 
+#[path = "web/check.rs"]
+mod check;
 #[path = "web/common.rs"]
 mod common;
 #[path = "web/gated.rs"]

@@ -386,6 +386,22 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "Know every skill, or only the ticked ones.",
     ),
     (
+        "settings.bot.browser.post_check.label",
+        "Check before posting",
+    ),
+    (
+        "settings.bot.browser.post_check.help",
+        "A model reads the words before they are sent; they stay back if it says no.",
+    ),
+    (
+        "settings.bot.browser.post_rules.label",
+        "Rules for the check",
+    ),
+    (
+        "settings.bot.browser.post_rules.help",
+        "The rules a post must follow, such as tone or what not to mention.",
+    ),
+    (
         "settings.bot.memory.curate.label",
         "Tidy memory in the background",
     ),

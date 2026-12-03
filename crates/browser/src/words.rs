@@ -288,6 +288,36 @@ pub fn post_log_unreadable(why: &str) -> String {
     format!("沒有送出：發文紀錄讀不出來（{why}），沒辦法確定這一篇回過沒有")
 }
 
+pub fn check_refused(why: &str) -> String {
+    format!("沒有送出：發布前檢查沒通過（{why}）。照理由改過再送，或不要送。")
+}
+
+pub const CHECK_NOT_SENT: &str =
+    "沒有送出：發布前檢查沒辦法執行，使用者選了不要送出。不要再送一次。";
+
+pub const CHECK_NO_CARD: &str = "沒有送出：發布前檢查沒辦法執行，又沒辦法問使用者，所以不送。";
+
+pub const CHECK_SYSTEM: &str = "你是發文前的檢查員。使用者會給你一段 Bot 準備發出去的文字，和使用者訂的規則（可能沒有）。判斷這段文字能不能發。第一行只寫 PASS 或 FAIL；FAIL 的話，在同一行 FAIL 後面用一句話說理由。不要寫其他東西。";
+
+pub const CHECK_EMPTY: &str = "檢查的模型沒有給答案";
+
+pub const CHECK_NO_REASON: &str = "沒有說明理由";
+
+pub fn check_unreadable(line: &str) -> String {
+    let head: String = line.chars().take(40).collect();
+    format!("檢查的答案看不懂（{head}）")
+}
+
+pub fn check_user(rules: &str, text: &str) -> String {
+    let rules = rules.trim();
+    let rules = if rules.is_empty() {
+        "（沒有特別訂規則：看有沒有不當、洩漏隱私、明顯錯誤的地方）"
+    } else {
+        rules
+    };
+    format!("規則：\n{rules}\n\n要發的文字：\n{text}")
+}
+
 pub const NOT_SENT: &str =
     "沒有送出：字還留在輸入框裡，這一下沒有把它送出去。先看畫面確認，不要直接再送一次。";
 

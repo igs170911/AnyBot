@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Instant;
 
 use anybot_store::{BrowserProfile, Db, Vault, ViewCtx};
-use anybot_tools::{Gate, ToolContext};
+use anybot_tools::{Gate, PostCheck, Questions, ToolContext};
 use tokio::sync::Mutex;
 
 use crate::error::{Error, Result};
@@ -60,6 +60,8 @@ pub(crate) struct Inner {
     exe: StdMutex<Option<PathBuf>>,
     vault: StdMutex<Option<Vault>>,
     running: Mutex<HashMap<i64, Running>>,
+    post_check: StdMutex<Option<Arc<dyn PostCheck>>>,
+    questions: StdMutex<Option<Questions>>,
     watching: AtomicBool,
 }
 
@@ -98,6 +100,8 @@ impl Browser {
                 exe: StdMutex::new(None),
                 vault: StdMutex::new(None),
                 running: Mutex::new(HashMap::new()),
+                post_check: StdMutex::new(None),
+                questions: StdMutex::new(None),
                 watching: AtomicBool::new(false),
             }),
         }
@@ -118,6 +122,42 @@ impl Browser {
             *v = Some(vault);
         }
         self
+    }
+
+    /// Read the words about to be sent through `check` (FR-br-19).
+    #[must_use]
+    pub fn with_post_check(self, check: Arc<dyn PostCheck>) -> Self {
+        self.set_post_check(check);
+        self
+    }
+
+    /// Like [`Browser::with_post_check`], for a browser already shared.
+    pub fn set_post_check(&self, check: Arc<dyn PostCheck>) {
+        if let Ok(mut c) = self.inner.post_check.lock() {
+            *c = Some(check);
+        }
+    }
+
+    /// Ask the person through these question cards when a check cannot run (FR-br-19).
+    #[must_use]
+    pub fn with_questions(self, questions: Questions) -> Self {
+        self.set_questions(questions);
+        self
+    }
+
+    /// Like [`Browser::with_questions`], for a browser already shared.
+    pub fn set_questions(&self, questions: Questions) {
+        if let Ok(mut q) = self.inner.questions.lock() {
+            *q = Some(questions);
+        }
+    }
+
+    pub(crate) fn post_check(&self) -> Option<Arc<dyn PostCheck>> {
+        self.inner.post_check.lock().ok().and_then(|c| c.clone())
+    }
+
+    pub(crate) fn questions(&self) -> Option<Questions> {
+        self.inner.questions.lock().ok().and_then(|q| q.clone())
     }
 
     pub(crate) fn vault(&self) -> Option<Vault> {

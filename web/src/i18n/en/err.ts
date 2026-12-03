@@ -105,6 +105,10 @@ export const err: Messages["err"] = {
   provider_in_use:
     "These Bots still use this service: {bots}. Change their models first",
   bad_browser_profile: "A profile name must be 1 to 60 characters",
+  post_check_failed:
+    "The check before posting could not run ({why}). Send it anyway?",
+  post_check_send: "Send it",
+  post_check_stop: "Do not send",
   bad_title: "A title can be at most 40 characters on one line",
   bad_group_name: "A section name must be 1 to 20 characters",
   group_name_taken: "A section with this name already exists",

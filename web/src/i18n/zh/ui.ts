@@ -42,6 +42,8 @@ export const ui = {
   advanced: {
     maxSteps: "步數上限",
     memoryCurate: "背景整理記憶",
+    postCheck: "發布前檢查",
+    postRules: "檢查規則",
     loadFailed: "讀不到設定",
   },
   md: {
@@ -80,6 +82,7 @@ export const ui = {
   },
   ability: {
     files: "檔案與指令",
+    browser: "瀏覽器",
     askAll: "全部問我",
     rules: "照規則",
     allowAll: "全部放行",

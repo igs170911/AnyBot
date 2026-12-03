@@ -45,6 +45,8 @@ export const ui: Messages["ui"] = {
   advanced: {
     maxSteps: "Step limit",
     memoryCurate: "Tidy memory in the background",
+    postCheck: "Check before posting",
+    postRules: "Rules for the check",
     loadFailed: "Couldn't load the settings",
   },
   md: {
@@ -83,6 +85,7 @@ export const ui: Messages["ui"] = {
   },
   ability: {
     files: "Files and commands",
+    browser: "Browser",
     askAll: "Ask for all",
     rules: "By rules",
     allowAll: "Allow all",

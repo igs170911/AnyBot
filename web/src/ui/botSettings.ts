@@ -7,6 +7,7 @@ import { saving } from "./toastStore";
 export type Kind =
   | { type: "int"; min: number; max: number }
   | { type: "text"; placeholder: string }
+  | { type: "area" }
   | { type: "bool" };
 
 /** The rows of the 進階 card, in order. */
@@ -31,6 +32,20 @@ export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
       return t("ui.advanced.memoryCurate");
     },
     kind: { type: "bool" },
+  },
+  {
+    key: "bot.browser.post_check",
+    get label() {
+      return t("ui.advanced.postCheck");
+    },
+    kind: { type: "bool" },
+  },
+  {
+    key: "bot.browser.post_rules",
+    get label() {
+      return t("ui.advanced.postRules");
+    },
+    kind: { type: "area" },
   },
 ];
 

@@ -13,6 +13,7 @@ use crate::page::Page;
 use crate::pool::Browser;
 use crate::words;
 
+mod check;
 #[cfg(test)]
 mod tests;
 
@@ -182,6 +183,7 @@ pub async fn before(
         let gone = (now_ms() - old.created_ms) / DAY_MS;
         return Err(Error::Other(words::already_replied(gone, &url)));
     }
+    check::run(browser, ctx, &p.text).await?;
     page.ask("submit", label).await.map_err(Error::Other)?;
     Ok(Some(p))
 }

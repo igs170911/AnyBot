@@ -149,12 +149,12 @@ export function AskCard(props: {
       <MessageCircleQuestionMark size={18} />
       <div className="loop-body">
         <p>{title}</p>
-        <b className="ask-question">{card.question}</b>
+        <b className="ask-question">{codedText(card.question)}</b>
         {card.choices.length > 0 ? (
           <div className="loop-actions">
             {card.choices.map((c) => (
               <Button key={c} size="sm" onClick={() => answer(c)}>
-                {c}
+                {codedText(c)}
               </Button>
             ))}
           </div>

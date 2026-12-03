@@ -63,7 +63,9 @@ fn make_agent(
         _ => files,
     };
     let memory = Memory::new(vault.clone()).with_permit_check(gate.permit_check());
+    let questions = anybot_tools::Questions::default();
     let tools = Toolbox::default()
+        .with_questions(questions.clone())
         .with_gate(Arc::new(gate.clone()))
         .with_vault(vault.clone())
         .with_tools(files.tools())
@@ -72,6 +74,12 @@ fn make_agent(
         .with_tools([Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));
+    // the check before publishing reads with the Bot's own model, and asks through the same cards as `ask_user`
+    browser.set_post_check(Arc::new(anybot_browser::ModelPostCheck::new(
+        db.clone(),
+        ask.clone(),
+    )));
+    browser.set_questions(questions);
     let curation = Curation::new(db.clone(), memory, ask);
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)
         .with_prompt_context(Arc::new(anybot_memory::context::MemoryContext::new(

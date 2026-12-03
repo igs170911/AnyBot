@@ -12,8 +12,12 @@ describe("ToolToggles", () => {
     render(<ToolToggles settings={{ "bot.tools.files": on }} set={set} />);
     const files = screen.getByRole("switch", { name: t("ui.ability.files") });
     expect(files.getAttribute("aria-checked")).toBe("true");
-    // browser and screen stay sockets in the settings list, not drawn
-    expect(screen.getAllByRole("switch")).toHaveLength(1);
+    // FR-bot-16: the browser has its own switch; the screen stays a socket, not drawn
+    const browser = screen.getByRole("switch", {
+      name: t("ui.ability.browser"),
+    });
+    expect(browser.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getAllByRole("switch")).toHaveLength(2);
     fireEvent.click(files);
     expect(set).toHaveBeenLastCalledWith(
       "bot.tools.files",
