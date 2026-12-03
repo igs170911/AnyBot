@@ -38,6 +38,7 @@
 
 .ds-row {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--s1);
 }

@@ -6,7 +6,10 @@ import { Page } from "./Page";
 import { StatusPill } from "./StatusPill";
 import { Toggle } from "./Toggle";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("Button", () => {
   it("variant_and_size_become_classes_and_type_defaults_to_button", () => {
@@ -92,6 +95,11 @@ describe("Page kinds", () => {
 
 describe("DesignSheet", () => {
   it("shows_the_tokens_and_shared_components", () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     const { container } = render(<DesignSheet />);
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
     expect(

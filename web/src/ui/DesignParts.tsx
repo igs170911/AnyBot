@@ -1,4 +1,4 @@
-import { Bot, Inbox } from "lucide-react";
+import { Bot, Copy, Inbox, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../i18n";
 import { Button } from "./Button";
@@ -7,17 +7,31 @@ import { Disclosure } from "./Disclosure";
 import { EmptyState } from "./EmptyState";
 import { ErrorNote } from "./ErrorNote";
 import { FieldRow } from "./FieldRow";
+import { FilterBar } from "./FilterBar";
+import { IconButton } from "./IconButton";
 import { ListRow } from "./ListRow";
+import { RowActions } from "./RowActions";
+import { SearchField } from "./SearchField";
 import { Section } from "./Section";
+import { Select } from "./Select";
 import { Skeleton } from "./Skeleton";
 import { StatusPill } from "./StatusPill";
 import { Tag } from "./Tag";
+import { TextArea } from "./TextArea";
+import { TextField } from "./TextField";
 import { TileCard } from "./TileCard";
 
 /** The `#/design` samples of the section, row and state components. */
 export function DesignParts() {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [pick, setPick] = useState("a");
+  const [q, setQ] = useState("");
+  const options = [
+    { value: "a", label: t("ui.design.optionA") },
+    { value: "b", label: t("ui.design.optionB") },
+    { value: "c", label: t("ui.design.optionC") },
+  ];
   return (
     <section className="ds-card ds-wide">
       <h2>{t("ui.design.partsA")}</h2>
@@ -42,6 +56,62 @@ export function DesignParts() {
         meta={[t("ui.design.rowMeta1"), t("ui.design.rowMeta2")]}
         status={<StatusPill status="ok">{t("ui.design.ok")}</StatusPill>}
         time={t("ui.design.rowTime")}
+        actions={
+          <RowActions
+            primary={{
+              icon: Pencil,
+              label: t("ui.design.rowEdit"),
+              onClick: () => undefined,
+            }}
+            items={[
+              {
+                icon: Copy,
+                label: t("ui.design.rowCopy"),
+                onSelect: () => undefined,
+              },
+              {
+                icon: Trash2,
+                label: t("ui.design.rowDelete"),
+                onSelect: () => undefined,
+                danger: true,
+              },
+            ]}
+          />
+        }
+      />
+      <h2>{t("ui.design.sampleForm")}</h2>
+      <FilterBar
+        selects={
+          <Select
+            label={t("ui.design.selectLabel")}
+            value={pick}
+            options={options}
+            onChange={setPick}
+          />
+        }
+        search={
+          <SearchField
+            label={t("ui.design.searchLabel")}
+            value={q}
+            onChange={setQ}
+          />
+        }
+        tools={
+          <IconButton
+            icon={Copy}
+            label={t("ui.design.rowCopy")}
+            onClick={() => undefined}
+          />
+        }
+      />
+      <TextField
+        aria-label={t("ui.design.textLabel")}
+        placeholder={t("ui.design.textLabel")}
+      />
+      <TextArea
+        aria-label={t("ui.design.areaLabel")}
+        placeholder={t("ui.design.areaLabel")}
+        error={t("ui.design.errorText")}
       />
       <div className="ds-row">
         <TileCard name={t("ui.design.tileName")} onClick={() => undefined}>
