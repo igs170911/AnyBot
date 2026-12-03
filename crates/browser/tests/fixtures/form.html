@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Form page</title></head>
+<body>
+<h1>Contact form</h1>
+<form onsubmit="return false">
+  <label for="name">Name</label>
+  <input id="name" name="name" placeholder="Your name" value="old">
+  <label for="color">Color</label>
+  <select id="color" name="color"><option value="red">Red</option><option value="blue">Blue</option></select>
+  <label for="msg">Message</label>
+  <textarea id="msg" name="msg"></textarea>
+  <input type="checkbox" id="agree"><label for="agree">I agree</label>
+  <button id="send" type="button" onclick="document.getElementById('out').textContent='Thanks '+document.getElementById('name').value">Save</button>
+  <button id="pay" type="button" onclick="document.getElementById('out').textContent='Paid'">付款</button>
+  <button id="hov" type="button" onmouseover="document.getElementById('out').textContent='Hovered'">Hover me</button>
+</form>
+<p id="out">Nothing yet</p>
+<input id="up" type="file">
+<a id="dl" href="/file.txt" download>Download file</a>
+<table><tr><th>Item</th><th>Price</th></tr><tr><td>Tea</td><td>3</td></tr><tr><td>Cake</td><td>5</td></tr></table>
+<script>document.getElementById('msg').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.ctrlKey) { document.getElementById('out').textContent = 'Sent by key'; } });</script>
+</body></html>

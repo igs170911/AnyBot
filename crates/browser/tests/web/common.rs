@@ -1,0 +1,135 @@
+//! A local web server for the fixture pages and the way tests find a browser.
+
+use std::path::{Path, PathBuf};
+
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+/// The value, or stop the test with `what` (helpers are not test functions to clippy, so no `unwrap`).
+pub fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
+    match r {
+        Ok(v) => v,
+        Err(e) => unreachable!("{what}: {e:?}"),
+    }
+}
+
+/// Playwright's Chromium if it is downloaded, else a browser found on the usual paths.
+pub fn test_browser() -> Option<PathBuf> {
+    let cache = std::env::home_dir()?.join(".cache/ms-playwright");
+    let mut found: Vec<PathBuf> = std::fs::read_dir(cache)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("chromium-"))
+        .map(|e| e.path().join("chrome-linux64/chrome"))
+        .filter(|p| p.is_file())
+        .collect();
+    found.sort();
+    found.pop().or_else(anybot_browser::find_browser)
+}
+
+/// The browser to test with, or a printed reason to skip.
+pub fn browser_or_skip(test: &str) -> Option<PathBuf> {
+    let found = test_browser();
+    if found.is_none() {
+        eprintln!("skipping {test}: no Chromium found (install Playwright's or a system one)");
+    }
+    found
+}
+
+/// A fresh folder for a browser profile under `target/`.
+pub fn temp_profile(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/browser-tests")
+        .join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    d
+}
+
+/// The fixture pages served over HTTP on a free local port.
+pub struct Site {
+    /// `http://127.0.0.1:<port>`
+    pub base: String,
+}
+
+fn reply(status: &str, headers: &[(&str, &str)], body: &[u8]) -> Vec<u8> {
+    let mut out = format!("HTTP/1.1 {status}\r\nConnection: close\r\n").into_bytes();
+    for (k, v) in headers {
+        out.extend_from_slice(format!("{k}: {v}\r\n").as_bytes());
+    }
+    out.extend_from_slice(format!("Content-Length: {}\r\n\r\n", body.len()).as_bytes());
+    out.extend_from_slice(body);
+    out
+}
+
+fn answer(path: &str) -> Vec<u8> {
+    let path = path.split('?').next().unwrap_or("/");
+    match path {
+        "/go-metadata" => reply(
+            "302 Found",
+            &[("Location", "http://169.254.169.254/latest/meta-data/")],
+            b"",
+        ),
+        "/redirect" => reply("302 Found", &[("Location", "/next.html")], b""),
+        "/big5" => reply(
+            "200 OK",
+            &[("Content-Type", "text/html; charset=big5")],
+            &[
+                b"<html><body><p>".as_slice(),
+                &[0xA7, 0x41, 0xA6, 0x6E], // 你好
+                b"</p></body></html>",
+            ]
+            .concat(),
+        ),
+        _ => {
+            let name = if path == "/" {
+                "index.html"
+            } else {
+                &path[1..]
+            };
+            let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(name);
+            match std::fs::read(&file) {
+                Ok(body) => {
+                    let kind = if name.ends_with(".txt") {
+                        "text/plain"
+                    } else {
+                        "text/html; charset=utf-8"
+                    };
+                    reply("200 OK", &[("Content-Type", kind)], &body)
+                }
+                Err(_) => reply("404 Not Found", &[], b"not found"),
+            }
+        }
+    }
+}
+
+impl Site {
+    /// Start serving; the server lives as long as the test's runtime.
+    pub async fn start() -> Self {
+        let listener = ok(TcpListener::bind("127.0.0.1:0").await, "bind");
+        let base = format!("http://{}", ok(listener.local_addr(), "local address"));
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else {
+                    break;
+                };
+                tokio::spawn(async move {
+                    let mut buf = vec![0u8; 8192];
+                    let n = sock.read(&mut buf).await.unwrap_or(0);
+                    let head = String::from_utf8_lossy(&buf[..n]).into_owned();
+                    let path = head.split_whitespace().nth(1).unwrap_or("/").to_owned();
+                    let _ = sock.write_all(&answer(&path)).await;
+                    let _ = sock.shutdown().await;
+                });
+            }
+        });
+        Self { base }
+    }
+
+    /// The address of a page.
+    pub fn url(&self, page: &str) -> String {
+        format!("{}/{page}", self.base)
+    }
+}
