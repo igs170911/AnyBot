@@ -119,3 +119,12 @@ fn a_reaction_is_never_part_of_the_prompt() {
     ));
     assert_eq!(build_messages("x", &base), build_messages("x", &with));
 }
+
+#[test]
+fn every_prompt_asks_for_traditional_chinese_and_no_emoji() {
+    let m = build_messages("", &[stored(1, "chat.user", &json!({ "text": "嗨" }))]);
+    let system = texts(&m[0]).join("\n");
+    assert!(system.contains("繁體中文"), "{system}");
+    assert!(system.contains("不用簡體字"), "{system}");
+    assert!(system.contains("不用 emoji"), "{system}");
+}
