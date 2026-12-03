@@ -46,6 +46,9 @@ export const en: Messages = {
   common: {
     save: "Save",
     cancel: "Cancel",
+    confirm: "OK",
+    retry: "Retry",
+    loading: "Loading",
     close: "Close",
     done: "Done",
     gotIt: "Got it",

@@ -110,3 +110,7 @@
   align-items: flex-start;
   gap: var(--s2);
 }
+
+.ds-wide {
+  grid-column: 1 / -1;
+}

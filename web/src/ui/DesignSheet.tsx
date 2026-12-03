@@ -1,5 +1,6 @@
 import { type Key, useT } from "../i18n";
 import { Button } from "./Button";
+import { DesignParts } from "./DesignParts";
 import { StatusPill } from "./StatusPill";
 import { ToastView } from "./Toast";
 import "./design.css";
@@ -93,6 +94,7 @@ export function DesignSheet() {
             />
           </div>
         </section>
+        <DesignParts />
       </div>
     </main>
   );
