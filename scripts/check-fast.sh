@@ -28,7 +28,7 @@ fi
 
 if [ "$WEB" = 1 ]; then
   cd web
-  { [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci; }
+  ../scripts/web-deps.sh
   npm run --silent typecheck
   # shellcheck disable=SC2086
   [ -z "$WEBFILES" ] || npm exec --no -- biome check --error-on-warnings --no-errors-on-unmatched $WEBFILES

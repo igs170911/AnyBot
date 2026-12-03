@@ -7,7 +7,7 @@ root=$PWD
 data=$root/target/e2e-data
 log=$root/target/e2e-server.log
 
-(cd web && { [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci; } && npm run build) || exit 1
+(cd web && ../scripts/web-deps.sh && npm run build) || exit 1
 cargo build -p anybot-app || exit 1
 cargo build -p anybot-provider --bin fake_acp_agent || exit 1
 
