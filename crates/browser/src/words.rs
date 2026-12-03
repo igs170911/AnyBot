@@ -220,8 +220,6 @@ pub fn eval_result(v: &str) -> String {
     format!("結果：{v}")
 }
 
-pub const NO_SENT_LOG: &str = "還沒有發文紀錄";
-
 pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不開瀏覽器，不能登入、不能點）。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
 pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
 pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
@@ -241,4 +239,67 @@ pub fn fetch_failed(why: &str) -> String {
 
 pub fn fetch_redirect_blocked(url: &str, why: &str) -> String {
     format!("轉址到 {url} 被擋下：{why}")
+}
+
+/// Button texts that send what is in the box; the whole text must be one of these (FR-br-16).
+pub const SEND_WORDS: &[&str] = &[
+    "送出", "發佈", "發文", "傳送", "貼文", "回覆", "post", "send", "publish", "submit", "reply",
+];
+
+pub fn already_replied(days: i64, url: &str) -> String {
+    let when = if days <= 0 {
+        "今天".to_owned()
+    } else {
+        format!("{days} 天前")
+    };
+    format!("沒有送出：這個帳號{when}回過這一篇（{url}）。同一篇不要再回，換下一篇。")
+}
+
+pub fn post_log_unreadable(why: &str) -> String {
+    format!("沒有送出：發文紀錄讀不出來（{why}），沒辦法確定這一篇回過沒有")
+}
+
+pub const NOT_SENT: &str =
+    "沒有送出：字還留在輸入框裡，這一下沒有把它送出去。先看畫面確認，不要直接再送一次。";
+
+pub fn sent_ok(post: &str, link: &str) -> String {
+    if link.is_empty() {
+        format!("已送出：{post}（頁面上看得到，沒找到它自己的網址）")
+    } else {
+        format!("已送出：{link}")
+    }
+}
+
+pub const SENT_UNCONFIRMED: &str =
+    "還沒確認：輸入框清空了，但頁面上還沒看到這段字。不要再送一次，先回原本那篇看看。";
+
+pub fn post_log_failed(why: &str) -> String {
+    format!("字已經送出了，但發文紀錄寫不進去（{why}）：同一篇之後可能被重複回覆，請告訴使用者")
+}
+
+pub fn ago(ms: i64) -> String {
+    let mins = ms / 60_000;
+    if mins < 60 {
+        format!("{} 分鐘前", mins.max(1))
+    } else if mins < 24 * 60 {
+        format!("{} 小時前", mins / 60)
+    } else {
+        format!("{} 天前", mins / (24 * 60))
+    }
+}
+
+pub fn no_posts(days: i64) -> String {
+    format!("這個設定檔 {days} 天內沒有發文紀錄")
+}
+
+pub fn posts_head(n: usize, profile: &str) -> String {
+    format!("設定檔「{profile}」最近的發文（{n} 筆，新的在前）：")
+}
+
+pub fn post_line(when: &str, post: &str, sent: &str) -> String {
+    if sent.is_empty() {
+        format!("- {when} 回覆 {post}")
+    } else {
+        format!("- {when} 回覆 {post} → {sent}")
+    }
 }

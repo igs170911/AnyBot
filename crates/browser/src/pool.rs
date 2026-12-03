@@ -127,7 +127,7 @@ impl Browser {
         }
     }
 
-    async fn int_setting(&self, key: &str, fallback: i64) -> i64 {
+    pub(crate) async fn int_setting(&self, key: &str, fallback: i64) -> i64 {
         let ctx = ViewCtx {
             bot: None,
             device: None,
@@ -211,6 +211,7 @@ impl Browser {
         let tab = run.inst.open_tab().await?;
         let page = Page::attach(run.inst.cdp().clone(), tab, self.inner.gate.clone()).await?;
         page.set_caller(ctx);
+        page.state.set_profile(profile.id);
         run.tabs.push(Entry {
             page: page.clone(),
             owner,

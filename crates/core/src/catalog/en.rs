@@ -316,6 +316,22 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "When a run ends and nothing else uses the browser, quit it (logins are kept).",
     ),
     (
+        "settings.browser.confirm_s.label",
+        "Seconds to confirm a post",
+    ),
+    (
+        "settings.browser.confirm_s.help",
+        "After a Bot sends something it re-reads the page for this long to see that it went out.",
+    ),
+    (
+        "settings.browser.post_keep_days.label",
+        "Days to keep the post log",
+    ),
+    (
+        "settings.browser.post_keep_days.help",
+        "A profile answers the same article only once within this many days.",
+    ),
+    (
         "err.bad_browser_profile",
         "A profile name must be 1 to 60 characters",
     ),

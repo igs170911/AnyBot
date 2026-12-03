@@ -210,6 +210,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.browser.close_when_done.help",
         "一輪結束、沒有別的工作在用瀏覽器時，就關掉整個瀏覽器（登入資料會留著）。",
     ),
+    ("settings.browser.confirm_s.label", "送出後確認幾秒"),
+    (
+        "settings.browser.confirm_s.help",
+        "Bot 送出東西後，會重讀頁面這麼久，確認它真的送出去了。",
+    ),
+    ("settings.browser.post_keep_days.label", "發文紀錄保留幾天"),
+    (
+        "settings.browser.post_keep_days.help",
+        "同一個設定檔對同一篇文章，這麼多天內只能回一次。",
+    ),
     ("err.bad_browser_profile", "設定檔名稱要 1 到 60 個字"),
     ("settings.files.max_mb.label", "單一檔案上限（MB）"),
     (
