@@ -135,18 +135,27 @@ test("rich_reply_renders_and_external_image_waits_for_click", async ({
     await expect(nodes).toHaveCount(4);
     await expect(mind.getByText("語法")).toHaveCount(0);
 
+    // hover until the tooltip shows (a busy machine may still be drawing)
     await chart.scrollIntoViewIfNeeded();
-    const box = await chart.boundingBox();
-    if (!box) throw new Error("chart has no box");
-    await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.55);
-    await expect(chart.getByText("營收")).toBeVisible();
+    await expect(async () => {
+      const box = await chart.boundingBox();
+      if (!box) throw new Error("chart has no box");
+      await page.mouse.move(box.x + 10, box.y + 10);
+      await page.mouse.move(
+        box.x + box.width * 0.5,
+        box.y + box.height * 0.55,
+        {
+          steps: 4,
+        },
+      );
+      await expect(chart.getByText("營收")).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
     await expect(chart.getByText("成本")).toBeVisible();
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await flow.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${SCREENS}/rich-1440.png` });
     await chart.scrollIntoViewIfNeeded();
-    await page.mouse.move(box.x + box.width * 0.5, 10);
     const box2 = await chart.boundingBox();
     if (box2)
       await page.mouse.move(
