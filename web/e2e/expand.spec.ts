@@ -8,16 +8,25 @@ import { loopBot, loopService } from "./loopHelpers";
 
 /** 全部展開: every popover, menu, picker and dialog stays in the window and leaves its opener uncovered. */
 
+/** Bots a test made for itself; removed after it so later specs see a short rail. */
+const made: number[] = [];
+test.afterEach(async ({ context }) => {
+  for (const id of made.splice(0))
+    await context.request.delete(`/api/bots/${id}`);
+});
+
 async function seed(context: Parameters<typeof login>[0], tag: string) {
   const svc = await fakeService({ pause: 6000, rich: "**粗** 文字" });
   await login(context);
   const main = await makeBot(context, `主角${tag}`, [svc]);
+  made.push(main);
   await context.request.put(`/api/bots/${main}`, { data: { pinned: true } });
   for (let i = 1; i <= 14; i++) {
     const r = await context.request.post("/api/bots", {
       data: { name: `夥伴${tag}${String(i).padStart(2, "0")}` },
     });
     const { id } = (await r.json()) as { id: number };
+    made.push(id);
     if (i <= 3)
       await context.request.put(`/api/bots/${id}`, { data: { pinned: true } });
   }

@@ -42,6 +42,13 @@ async function menu(page: Page, row: number, item: string) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
+/** Bots a test made for itself; removed after it so later specs see a short rail. */
+const made: number[] = [];
+test.afterEach(async ({ context }) => {
+  for (const id of made.splice(0))
+    await context.request.delete(`/api/bots/${id}`);
+});
+
 // FR-thr-9
 test("new_thread_while_other_runs", async ({ page, context }) => {
   const svc = await fakeService({ hold: true });
@@ -123,7 +130,7 @@ test("search_jumps_to_message", async ({ page, context }) => {
 
 // FR-thr-13
 test("archive_and_restore", async ({ page, context }) => {
-  const svc = await fakeService({ pause: 5000 });
+  const svc = await fakeService({ hold: true });
   try {
     await login(context);
     await makeBot(context, "串丙", [svc]);
@@ -229,7 +236,7 @@ test("fork_from_message", async ({ page, context }) => {
 
 // FR-thr-6
 test("unread_dot", async ({ page, context }) => {
-  const svc = await fakeService({ pause: 6000 });
+  const svc = await fakeService({ hold: true });
   try {
     await login(context);
     await makeBot(context, "串己", [svc]);
@@ -242,6 +249,7 @@ test("unread_dot", async ({ page, context }) => {
     const dot = switcher(page).getByRole("img", { name: "有新回覆" });
     await expect(dot).toHaveCount(0);
     // the other thread finishes while this one is open
+    svc.release();
     await expect(dot).toHaveCount(1, { timeout: 15_000 });
     await expect(
       switcher(page).getByRole("img", { name: "進行中" }),
@@ -272,6 +280,7 @@ test("rail_with_many_bots_shows_only_bots", async ({ page, context }) => {
     await login(context);
     await page.setViewportSize({ width: 1440, height: 900 });
     const active = await makeBot(context, "活躍", [svc]);
+    made.push(active);
     // the very first Bot of a fresh server starts pinned; this one should not be
     await context.request.put(`/api/bots/${active}`, {
       data: { pinned: false },
@@ -281,6 +290,7 @@ test("rail_with_many_bots_shows_only_bots", async ({ page, context }) => {
         data: { name: `夥伴${String(i).padStart(2, "0")}` },
       });
       const { id } = (await r.json()) as { id: number };
+      made.push(id);
       if (i <= 5)
         await context.request.put(`/api/bots/${id}`, {
           data: { pinned: true },

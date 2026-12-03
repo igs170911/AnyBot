@@ -86,6 +86,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **不在 commit 關卡裡**：做票時跑 `make e2e-changed`（只跑相關的 e2e 規格，對照表在 `scripts/e2e-map.json`；對不到的路徑跑全部）。**合併到 main 後、交驗收前**跑 `make check-all`：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）、覆蓋率（`make coverage`，見上表）。
 
+**e2e 共用狀態檢查**（#438，監督者決定）：全套 e2e 共用一個伺服器和一份資料，`web/e2e/stateGuard.reporter.ts`（`playwright.config.ts` 的第二個 reporter）在每個 spec 檔案結束時讀共用預設、系統設定、秘密、技能，跟上一個檔案結束時比；不一樣就印出「哪個檔案改了什麼」並讓整次 e2e 失敗。spec 改了共用的東西要在 `afterAll`／`finally` 改回來，或只用自己建的 Bot；自己大量建的 Bot 要在 `afterEach` 刪掉。
+
 **現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。
 
 **完成**的定義：check-fast 綠；`make e2e-changed` 綠（最後一次交驗收前 `make check-all` 綠）；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。

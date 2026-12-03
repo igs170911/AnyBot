@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
 import { skillMd, zipOf } from "./skillsHelpers";
 
@@ -20,6 +20,27 @@ const names = async (page: Page) =>
       skills: { name: string; version: number; id: number }[];
     }
   ).skills;
+
+// skills this file installs are removed again: the list is shared by later specs
+let before: number[] = [];
+const listed = async (browser: Browser) => {
+  const context = await browser.newContext();
+  await login(context);
+  const res = await context.request.get("/api/skills");
+  const { skills } = (await res.json()) as { skills: { id: number }[] };
+  return { context, ids: skills.map((s) => s.id) };
+};
+test.beforeAll(async ({ browser }) => {
+  const { context, ids } = await listed(browser);
+  before = ids;
+  await context.close();
+});
+test.afterAll(async ({ browser }) => {
+  const { context, ids } = await listed(browser);
+  for (const id of ids.filter((i) => !before.includes(i)))
+    await context.request.delete(`/api/skills/${id}`);
+  await context.close();
+});
 
 // FR-skill-21
 test("skills_list_has_the_builtin_ones_and_searches", async ({
