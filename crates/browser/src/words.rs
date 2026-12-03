@@ -152,3 +152,44 @@ pub const NOTE_LOGIN: &str = "需要登入或碰到驗證碼時，不要硬試�
 
 #[cfg(test)]
 mod tests;
+
+pub const DIALOG_NONE: &str = "現在沒有對話框要處理";
+pub const SELECT_ONLY: &str = "這個元素不是下拉選單，不能用 select";
+
+pub fn not_editable(label: &str) -> String {
+    format!("「{label}」不是可以輸入文字的欄位")
+}
+
+pub fn is_disabled(label: &str) -> String {
+    format!("「{label}」是停用的，點不了")
+}
+
+pub fn no_option(want: &str, options: &str) -> String {
+    format!("選單裡沒有「{want}」，有這些選項：{options}")
+}
+
+pub fn field_now(label: &str, value: &str) -> String {
+    format!("欄位「{label}」現在是「{value}」")
+}
+
+pub fn selected(label: &str, chosen: &str) -> String {
+    format!("「{label}」選了「{chosen}」")
+}
+
+pub fn scrolled(y: i64, max: i64) -> String {
+    format!("捲動後位置 {y} / {max}")
+}
+
+pub fn bad_key(k: &str) -> String {
+    format!(
+        "不認得按鍵「{k}」；可以用 Enter、Tab、Escape、Backspace、Delete、方向鍵、Home、End、PageUp、PageDown、空白鍵，或單一字元"
+    )
+}
+
+pub fn dialog_answered(accept: bool) -> String {
+    if accept {
+        "已按確定".to_owned()
+    } else {
+        "已按取消".to_owned()
+    }
+}

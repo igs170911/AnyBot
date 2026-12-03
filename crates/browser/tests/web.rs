@@ -8,3 +8,5 @@ mod instance;
 mod pool;
 #[path = "web/see.rs"]
 mod see;
+#[path = "web/steps.rs"]
+mod steps;

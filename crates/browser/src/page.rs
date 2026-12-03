@@ -286,6 +286,16 @@ impl Page {
         self.cdp.call(method, params, Some(&self.tab.session)).await
     }
 
+    /// An input command (mouse, key). A dialog the step opens may keep the
+    /// command from answering, so it also ends when a dialog shows up.
+    pub async fn input(&self, method: &str, params: Value) -> Result<()> {
+        let mut dialog = self.state.dialog.subscribe();
+        tokio::select! {
+            r = self.cmd(method, params) => r.map(|_| ()),
+            _ = dialog.wait_for(Option::is_some) => Ok(()),
+        }
+    }
+
     /// Run `expr` in the page and return its value. A dialog the page opens
     /// stops it (the script cannot finish until the dialog is answered).
     pub async fn evaluate(&self, expr: &str) -> Result<Value> {

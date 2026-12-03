@@ -14,6 +14,7 @@ use crate::words;
 
 mod nav;
 mod see;
+mod step;
 #[cfg(test)]
 mod tests;
 
@@ -113,6 +114,9 @@ pub async fn dispatch(browser: &Browser, args: &Value, ctx: &ToolContext) -> Res
     match action {
         "open" | "back" | "tabs" | "wait" => nav::run(browser, action, args, ctx).await,
         "read" | "screenshot" => see::run(browser, action, args, ctx).await,
+        "click" | "hover" | "type" | "press" | "select" | "scroll" | "dialog" => {
+            step::run(browser, action, args, ctx).await
+        }
         other => Err(Error::Other(words::bad_action(other))),
     }
 }
