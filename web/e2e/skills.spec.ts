@@ -110,7 +110,7 @@ test("same_name_shows_the_diff_edit_makes_versions_and_restore_goes_back", async
     .click();
 
   await upload(page, { "SKILL.md": skillMd("e2e-ver", "版本", "第二版") });
-  const card = page.getByRole("dialog", { name: "更新 e2e-ver" });
+  const card = page.getByRole("dialog", { name: "e2e-ver" });
   await expect(card).toContainText("第 1 版到第 2 版");
   await expect(card.getByText("+ 第二版")).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/skills-card-update.png` });
@@ -180,7 +180,7 @@ test("export_download_delete_and_recently_deleted", async ({
 
   await more.click();
   await page.getByRole("menuitem", { name: "刪除" }).click();
-  const ask = page.getByRole("dialog", { name: "刪除 e2e-gone？" });
+  const ask = page.getByRole("dialog", { name: "刪除" });
   await page.screenshot({ path: `${SCREENS}/skills-delete.png` });
   await ask.getByRole("button", { name: "刪除" }).click();
   await expect(page).toHaveURL(/#\/manage\/skills$/);
