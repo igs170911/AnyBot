@@ -32,6 +32,7 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
             eprintln!("thread error: {e}");
         }
         agent.start_title(&thread);
+        agent.inner.curator.turn_ended(thread.bot_id, thread.id);
         let l = agent.lock_of(thread.id);
         let _g = l.lock().await;
         let first = Agent::take_first(&active);

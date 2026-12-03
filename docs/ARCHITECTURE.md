@@ -41,12 +41,12 @@ flowchart TD
 |---|---|---|
 | `core` | 型別、設定清單、權限模式、沙盒規則、顯示用文字目錄（`catalog/`）。不做 IO，不依賴別人 | `crates/core/src/lib.rs`、`settings.rs` |
 | `store` | 唯一碰 SQL 的地方：事件表、設定、帳號、Bot、討論串、金鑰、權限規則。`migrations/` 一版一檔只往前；`db/` 開檔、遷移、唯一寫入者 | `crates/store/src/lib.rs`、`events.rs`、`db/writer.rs` |
-| `tools` | 工具之間的介面：`Tool`、`Gate`、`ToolContext`、`Toolbox`、`Permit`、`Sandbox`／`Hide`／`Closed`、`PromptContext`（其他 crate 填進提示詞的技能清單和記憶）；每個 Bot 都有的內建工具：`now`、`wait`、`work_notes`（工作筆記）、`ask_user`（問題卡，回答經 `Toolbox::questions` 交回，`/api/threads/{id}/decide` 的 `answer`） | `crates/tools/src/lib.rs` |
+| `tools` | 工具之間的介面：`Tool`、`Gate`、`ToolContext`、`Toolbox`、`Permit`、`Sandbox`／`Hide`／`Closed`、`PromptContext`（其他 crate 填進提示詞的技能清單和記憶）、`Curator`（agent 在一輪結束、摘要前通知記憶的背景整理）和 `ModelAsk`（問 Bot 自己的模型一句話，agent 的 `GatewayAsk` 實作）；每個 Bot 都有的內建工具：`now`、`wait`、`work_notes`（工作筆記）、`ask_user`（問題卡，回答經 `Toolbox::questions` 交回，`/api/threads/{id}/decide` 的 `answer`） | `crates/tools/src/lib.rs` |
 | `sandbox` | 指令沙盒：Linux 用 Landlock，macOS 用 sandbox-exec；`anybot` 自己當 launcher | `crates/sandbox/src/lib.rs`、`launch.rs` |
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
 | `browser` | 瀏覽器工具：`browser`（17 種動作）和 `web_fetch`；自己寫的最小 CDP 用戶端（`cdp.rs`）、找瀏覽器（`find.rs`）、啟動關閉（`launch.rs`、`instance.rs`）；對外連線只有這台機器上的瀏覽器和公開網頁 | `crates/browser/src/lib.rs` |
-| `memory` | 記憶（#122）：帶給模型（`context.rs`：釘選和關於你每輪放系統提示、每則訊息找 5 段並用 `memory.carried` 事件固定）、筆記切段（`chunk.rs`）、全文索引用的字（`text.rs`：OpenCC 轉繁體、中文兩字一組）、寫筆記和版本（`notes.rs`）、搜尋（`search.rs`）、`recall`／`remember`／`update_note`／`forget` 四個工具；SQL 在 `store/src/memory.rs` | `crates/memory/src/lib.rs` |
+| `memory` | 記憶（#122）：帶給模型（`context.rs`：釘選和關於你每輪放系統提示、每則訊息找 5 段並用 `memory.carried` 事件固定）、筆記切段（`chunk.rs`）、全文索引用的字（`text.rs`：OpenCC 轉繁體、中文兩字一組）、寫筆記和版本（`notes.rs`）、搜尋（`search.rs`）、`recall`／`remember`／`update_note`／`forget` 四個工具、背景整理和每日日誌（`curate.rs`：一輪結束閒置 2 分鐘或摘要前，用 `ModelAsk` 讀新對話、寫筆記、發 `memory.noted` 事件；進度記在 `memory_cursors`）；SQL 在 `store/src/memory.rs` | `crates/memory/src/lib.rs` |
 | `skills` | 技能（wiki 91）：技能庫（正本在資料庫，`skills-cache/<編號>/` 只當 cache，用雜湊檢查）、內建 8 個（編進執行檔，第一次啟動放進技能庫）、`use_skill` 工具、參數替換、檔案格式與上限檢查（`pack`）、提示詞第 ③ 段的技能清單（`SkillsContext` 實作 `tools` 的 `PromptContext`）、所有安裝入口共用的「待安裝」和確認卡（`pending`：先檢查、先存成待安裝，按「安裝」才進技能庫，同名時附版本和差異 `diff`）、上傳 zip／資料夾（`upload`）、GitHub 資料夾和單一網址安裝（`github`，只用 `remote` 對外連線：不連本機和內部網路、每次轉址重查、最多等 20 秒）、市集清單與「已加入／有更新」（`market`，清單在資料庫 `skill_market`） | `crates/skills/src/lib.rs` |
 | `provider` | 模型服務：OpenAI、Anthropic、外接 Agent（ACP）；一種請求、一串事件；`bin/fake_acp_agent.rs` 是測試用的假 Agent | `crates/provider/src/lib.rs` |
 | `agent` | 對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組） | `crates/agent/src/agent.rs`、`turn.rs` |

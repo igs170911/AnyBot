@@ -218,6 +218,32 @@ describe("BotPage body", () => {
     expect(screen.queryByLabelText(t("ui.advanced.maxSteps"))).toBeNull();
   });
 
+  // FR-mem-28
+  it("advanced_card_switches_the_background_tidying_of_memory", async () => {
+    const api = setup({
+      "PUT /settings/:key": (b: unknown) => ({
+        value: (b as { value: unknown }).value,
+        source: "bot",
+      }),
+    });
+    render(<BotsPage sub="1" />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: new RegExp(t("bots.advanced")),
+      }),
+    );
+    const sw = screen.getByRole("switch", {
+      name: t("ui.advanced.memoryCurate"),
+    });
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(sw);
+    await waitFor(() =>
+      expect(
+        api.called("PUT /settings/:key").map((c) => [c.path, c.body]),
+      ).toEqual([["/settings/bot.memory.curate", { value: false }]]),
+    );
+  });
+
   it("history_restore_reloads_the_bot_and_its_settings", async () => {
     const api = setup({
       "GET /history/bot/:id": {

@@ -2,6 +2,7 @@
 //! runner that streams a model's answer into the event log.
 
 mod agent;
+mod ask;
 mod control;
 mod cooldown;
 mod error;
@@ -26,6 +27,7 @@ mod words;
 mod test_support;
 
 pub use agent::{Agent, Decision, MessagesPage};
+pub use ask::GatewayAsk;
 pub use control::ContextInfo;
 pub use error::{Error, Result};
 pub use gateway::Gateway;

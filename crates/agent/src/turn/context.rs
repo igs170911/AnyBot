@@ -140,8 +140,12 @@ impl Turn<'_> {
         let model = m.model;
         let recent = recent_user(&events, boundary, crate::looping::RECENT_SAYINGS);
         let gateway = self.agent.inner.gateway.clone();
+        let curator = self.agent.inner.curator.clone();
+        let thread = self.thread.id;
         let (tx, rx) = tokio::sync::oneshot::channel();
         tokio::spawn(async move {
+            // what was said is taken into memory before the summary can swallow it (FR-mem-26)
+            curator.before_summary(thread).await;
             let result = summarize(gateway, m.provider_id, model, text).await;
             let _ = tx.send(Written {
                 result,
