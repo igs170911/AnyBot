@@ -35,7 +35,7 @@ pub(crate) async fn run(
             }
         }
     };
-    let set = LoopSettings::load(db, who).await;
+    let set = LoopSettings::load(db, agent.tuning(), who).await;
     let models = candidates(agent, db.get_bot_models(who).await?);
     // A group member answers with words only; its tools come later.
     let tools = if voice.is_some() {
@@ -80,7 +80,6 @@ pub(crate) async fn run(
         summarized_at: 0,
         rescue: Rescue::default(),
         strip: false,
-        auto_tried: false,
         hints: Vec::new(),
         cut: (false, 0),
     };

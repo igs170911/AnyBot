@@ -71,9 +71,9 @@ async fn setting_rejects_bad_value_and_key() {
 #[tokio::test]
 async fn system_setting_is_shared() {
     let mut a = login("settings_system").await;
-    let r = put(&mut a, "system.timezone", json!("Asia/Taipei")).await;
-    assert_eq!(r.json, json!({"value": "Asia/Taipei", "source": "system"}));
-    let r = put(&mut a, "system.timezone", json!("Mars/Base")).await;
+    let r = put(&mut a, "files.max_mb", json!(20)).await;
+    assert_eq!(r.json, json!({"value": 20, "source": "system"}));
+    let r = put(&mut a, "files.max_mb", json!(0)).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
 }
 
@@ -96,7 +96,7 @@ async fn bot_settings_by_bot_and_default() {
     let path = |key: &str, who: &str| format!("/api/settings/{key}?bot={who}");
     let id = bot.id.to_string();
     let put_to = |who: String, v: serde_json::Value| {
-        let p = path("bot.max_threads", &who);
+        let p = path("bot.max_steps", &who);
         (p, json!({ "value": v }))
     };
     let (p, body) = put_to("default".into(), json!(5));
@@ -104,23 +104,23 @@ async fn bot_settings_by_bot_and_default() {
         a.send(Method::PUT, &p, Some(body), &[]).await.json,
         json!({"value": 5, "source": "default"})
     );
-    let r = a.get(&path("bot.max_threads", &id)).await;
+    let r = a.get(&path("bot.max_steps", &id)).await;
     assert_eq!(r.json, json!({"value": 5, "source": "default"}));
     let (p, body) = put_to(id.clone(), json!(2));
     let r = a.send(Method::PUT, &p, Some(body), &[]).await;
     assert_eq!(r.json, json!({"value": 2, "source": "bot"}));
     let r = a.get(&format!("/api/settings?bot={id}")).await;
-    assert_eq!(r.json["settings"]["bot.max_threads"]["source"], "bot");
+    assert_eq!(r.json["settings"]["bot.max_steps"]["source"], "bot");
     assert_eq!(r.json["settings"]["bot.permission_mode"]["value"], "rules");
     let r = a
-        .send(Method::DELETE, &path("bot.max_threads", &id), None, &[])
+        .send(Method::DELETE, &path("bot.max_steps", &id), None, &[])
         .await;
     assert_eq!(r.json, json!({"value": 5, "source": "default"}));
     assert_eq!(
         a.get("/api/settings?bot=999").await.status,
         StatusCode::NOT_FOUND
     );
-    let (p, body) = put_to(id, json!(99));
+    let (p, body) = put_to(id, json!(0));
     assert_eq!(
         a.send(Method::PUT, &p, Some(body), &[]).await.status,
         StatusCode::BAD_REQUEST
@@ -159,7 +159,7 @@ async fn every_change_and_reset_sends_a_setting_changed_event_for_the_other_tabs
     assert_eq!(r.status, StatusCode::OK);
     let b = c.post("/api/bots", json!({"name": "同步"})).await;
     let id = b.json["id"].as_i64().unwrap();
-    let url = format!("/api/settings/bot.max_threads?bot={id}");
+    let url = format!("/api/settings/bot.max_steps?bot={id}");
     c.send(Method::PUT, &url, Some(json!({"value": 5})), &[])
         .await;
     c.send(Method::DELETE, &url, None, &[]).await;

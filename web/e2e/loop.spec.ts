@@ -253,16 +253,17 @@ test("the length bar shows the percent and 整理對話 makes the summary box", 
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const svc = await loopService(() => ({ say: "好的，記下了。" }), {
-    summary: "目標：測試摘要\n已經做完的：聊了三輪",
+    // long enough for what it covers (a summary under 500 characters of a
+    // long talk is written again, #293)
+    summary: `目標：測試摘要\n已經做完的：聊了四輪\n${"細節".repeat(260)}`,
   });
   await login(context);
-  const bot = await loopBot(context, "長度Bot", svc, {
-    "bot.context_tokens": 4000,
-    "bot.keep_messages": 2,
-  });
+  const bot = await loopBot(context, "長度Bot", svc);
   await page.goto(`/#/chat/${bot}`);
-  for (const [i, t] of ["第一", "第二", "第三"].entries()) {
-    await say(page, `${t}句，${"很長的話".repeat(150)}`);
+  // four rounds: more than the 6 messages always kept, so 整理對話 has
+  // something older to cover
+  for (const [i, t] of ["第一", "第二", "第三", "第四"].entries()) {
+    await say(page, `${t}句，${"很長的話".repeat(600)}`);
     await expect(page.locator(".reply .text")).toHaveCount(i + 1);
     await expect(page.getByLabel("訊息")).toBeEnabled();
   }

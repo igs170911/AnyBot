@@ -72,7 +72,7 @@ fn an_answer_has_the_state_level_agent_and_message() {
 async fn a_failure_is_worded_by_its_kind() {
     let s = state("agent-failed");
     let p = provider(Some("claude"), Some("no-such-agent-xyz --acp"));
-    let acp = client(s.db(), s.acp(), &p).await.unwrap();
+    let acp = client(s.db(), s.acp(), &p).unwrap();
     let missing = failed(&acp, Failure::Missing);
     assert_eq!(
         (missing["state"].as_str(), missing["level"].as_str()),
@@ -99,16 +99,11 @@ async fn a_service_without_a_known_agent_kind_cannot_get_a_client() {
     let s = state("agent-unsupported");
     for kind in [None, Some("no-such-kind")] {
         let err = client(s.db(), s.acp(), &provider(kind, None))
-            .await
             .err()
             .unwrap();
         assert_eq!(err.kind, ErrorKind::Unsupported);
     }
-    assert!(
-        client(s.db(), s.acp(), &provider(Some("claude"), None))
-            .await
-            .is_ok()
-    );
+    assert!(client(s.db(), s.acp(), &provider(Some("claude"), None)).is_ok());
 }
 
 #[tokio::test]

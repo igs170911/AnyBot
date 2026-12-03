@@ -1,4 +1,4 @@
-import { Globe, Monitor, Terminal } from "lucide-react";
+import { Terminal } from "lucide-react";
 import type { ComponentType } from "react";
 import { type Key, t, useT } from "../i18n";
 import type { BotSettings } from "../lib/api";
@@ -9,11 +9,7 @@ const TOOLS: {
   key: string;
   label: Key;
   Icon: ComponentType<{ size?: number }>;
-}[] = [
-  { key: "bot.tools.files", label: "ui.ability.files", Icon: Terminal },
-  { key: "bot.tools.browser", label: "ui.ability.browser", Icon: Globe },
-  { key: "bot.tools.screen", label: "ui.ability.screen", Icon: Monitor },
-];
+}[] = [{ key: "bot.tools.files", label: "ui.ability.files", Icon: Terminal }];
 
 const MODES = (): { value: string; label: string }[] => [
   { value: "ask_all", label: t("ui.ability.askAll") },
@@ -21,7 +17,9 @@ const MODES = (): { value: string; label: string }[] => [
   { value: "allow_all", label: t("ui.ability.allowAll") },
 ];
 
-/** The three tool toggles; also used by the chat's Bot settings panel. */
+/** The tool toggles; also used by the chat's Bot settings panel. The
+ * browser and screen settings stay in the list as sockets, not drawn until
+ * their tools exist (wiki 103). */
 export function ToolToggles({
   settings,
   set,
@@ -60,7 +58,7 @@ export function ToolToggles({
   );
 }
 
-/** 能做什麼 and 權限: three toggles and a three-way choice. */
+/** 能做什麼 and 權限: the tool toggles and a three-way choice. */
 export function AbilityCards({
   settings,
   set,

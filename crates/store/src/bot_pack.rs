@@ -28,6 +28,11 @@ pub struct PackUse {
     pub numbered: String,
 }
 
+/// A setting cut from the list (wiki 103): an older Bot file may still have it.
+fn cut(key: &str) -> bool {
+    anybot_core::CUT_SETTINGS.contains(&key)
+}
+
 fn bad(code: &'static str) -> Error {
     Error::BadPack(code)
 }
@@ -166,7 +171,7 @@ impl Db {
         .map_err(Error::BadBotText)?;
         Face::from_json(b.get("face").unwrap_or(&Value::Null)).map_err(|_| bad("pack_broken"))?;
         let settings = pack.get("settings").and_then(Value::as_object);
-        for (k, v) in settings.into_iter().flatten() {
+        for (k, v) in settings.into_iter().flatten().filter(|(k, _)| !cut(k)) {
             let def = anybot_core::find(k).filter(|d| d.scope == Scope::Bot);
             let def = def.ok_or_else(|| SettingError::UnknownKey(k.clone()))?;
             def.check(v)?;
@@ -235,7 +240,7 @@ impl Db {
             .await?;
         let actor = "import";
         let settings = pack.get("settings").and_then(Value::as_object);
-        for (k, v) in settings.into_iter().flatten() {
+        for (k, v) in settings.into_iter().flatten().filter(|(k, _)| !cut(k)) {
             self.set_setting(k, Target::Bot(bot.id), v.clone(), actor)
                 .await?;
         }

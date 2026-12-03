@@ -11,6 +11,7 @@ pub(super) static DEFS: &[SettingDef] = &[
             default: "_API_KEY,_TOKEN,_SECRET,LD_PRELOAD",
             validate: any_text,
         },
+        internal: true,
     },
     SettingDef {
         key: "files.max_mb",
@@ -21,5 +22,6 @@ pub(super) static DEFS: &[SettingDef] = &[
             max: 1000,
             default: 50,
         },
+        internal: false,
     },
 ];

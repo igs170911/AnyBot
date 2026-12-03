@@ -8,6 +8,5 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-chrono-tz = "0.10.4"
 serde_json = "1.0.145"
 thiserror = "2.0.21"

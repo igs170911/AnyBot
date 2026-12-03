@@ -22,7 +22,6 @@ use crate::state::AppState;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/gate/rules", get(list).post(add))
-        .route("/gate/rules/copy", post(copy))
         .route("/gate/rules/{id}", put(update).delete(remove))
         .route("/gate/open", get(open_bots))
         .route("/gate/try", post(try_it))
@@ -144,31 +143,6 @@ async fn remove(
 ) -> Result<Json<Value>, ApiError> {
     if !state.db().gate_delete_rule(id).await.map_err(map)? {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "gate:no_rule"));
-    }
-    Ok(Json(json!({ "ok": true })))
-}
-
-#[derive(Deserialize)]
-struct CopyBody {
-    from: i64,
-    to: Vec<i64>,
-}
-
-/// Replace the rules of other Bots with this list (FR-gate-6).
-async fn copy(
-    State(state): State<AppState>,
-    Json(body): Json<CopyBody>,
-) -> Result<Json<Value>, ApiError> {
-    check_bot(&state, body.from).await?;
-    for id in &body.to {
-        check_bot(&state, *id).await?;
-        if *id != body.from {
-            state
-                .db()
-                .gate_copy_rules(body.from, *id)
-                .await
-                .map_err(map)?;
-        }
     }
     Ok(Json(json!({ "ok": true })))
 }

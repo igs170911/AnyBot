@@ -28,14 +28,11 @@ describe("ADVANCED rows", () => {
     const zh = row?.label;
     setLang("en");
     expect(row?.label).not.toBe(zh);
-    const stuck = ADVANCED.find((r) => r.key === "bot.stuck_action");
-    expect(
-      stuck?.kind.type === "choice" && stuck.kind.options.map((o) => o.value),
-    ).toEqual(["ask", "switch", "stop"]);
-    expect(ADVANCED.map((r) => r.kind.type)).toContain("bool");
+    expect(ADVANCED.map((r) => r.key)).toEqual([
+      "bot.max_steps",
+      "bot.work_dir",
+    ]);
     for (const r of ADVANCED) expect(r.label).toBeTruthy();
-    if (stuck?.kind.type === "choice")
-      for (const o of stuck.kind.options) expect(o.label).toBeTruthy();
   });
 });
 

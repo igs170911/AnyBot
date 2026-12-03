@@ -319,27 +319,4 @@ impl Db {
         })
         .await
     }
-
-    /// Replace a Bot's rules with those of another list (FR-gate-6: apply
-    /// this list to other Bots).
-    pub async fn gate_copy_rules(&self, from: i64, to: i64) -> Result<usize> {
-        let dir = self.data_dir_text();
-        self.write(move |conn| {
-            let tx = conn.transaction()?;
-            seed(&tx, from, &dir)?;
-            seed(&tx, to, &dir)?;
-            tx.execute("DELETE FROM gate_rules WHERE bot_id = ?1", [to])?;
-            let n = tx.execute(
-                "INSERT INTO gate_rules
-                   (bot_id, category, action, target, machine, result, note, enabled, sort, created_ms)
-                 SELECT ?1, category, action, target, machine, result, note, enabled, sort, ?2
-                   FROM gate_rules WHERE bot_id = ?3 ORDER BY sort, id",
-                params![to, now_ms(), from],
-            )?;
-            changed(&tx, to)?;
-            tx.commit()?;
-            Ok(n)
-        })
-        .await
-    }
 }

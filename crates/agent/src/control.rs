@@ -55,7 +55,7 @@ impl Agent {
                 status: Status::Interrupted,
                 ..
             }) => {
-                self.start_with(&thread, None).await;
+                self.start_with(&thread, None);
                 Ok(())
             }
             _ => Err(Error::invalid("turn_not_interrupted")),
@@ -66,7 +66,7 @@ impl Agent {
     pub async fn context_info(&self, thread_id: i64) -> Result<ContextInfo> {
         let thread = self.thread(thread_id).await?;
         let who = self.speaker_of(&thread).await?;
-        let set = LoopSettings::load(self.db(), who).await;
+        let set = LoopSettings::load(self.db(), self.tuning(), who).await;
         let events = self.prompt_history(&thread).await?;
         let model = self.db().get_bot_models(who).await?.into_iter().next();
         let messages = self
@@ -93,7 +93,7 @@ impl Agent {
             return Err(Error::Busy);
         }
         let who = self.speaker_of(&thread).await?;
-        let set = LoopSettings::load(self.db(), who).await;
+        let set = LoopSettings::load(self.db(), self.tuning(), who).await;
         let events = self.prompt_history(&thread).await?;
         let Some(boundary) = boundary_seq(&events, set.keep) else {
             return Err(Error::invalid("nothing_to_summarize"));
@@ -111,12 +111,7 @@ impl Agent {
                 .plain_messages(&thread, &before, Some(&m.model))
                 .await?,
         );
-        let model = if set.summary_model.is_empty() {
-            m.model
-        } else {
-            set.summary_model
-        };
-        let got = summarize(self.inner.gateway.clone(), m.provider_id, model, text).await;
+        let got = summarize(self.inner.gateway.clone(), m.provider_id, m.model, text).await;
         let text = match got {
             Ok(t) if !t.trim().is_empty() => t,
             Ok(_) => return Err(Error::invalid("summary_empty")),

@@ -161,8 +161,6 @@ struct Turn<'a> {
     rescue: Rescue,
     /// Pictures are left out of requests.
     strip: bool,
-    /// The stuck handling already tried a method by itself.
-    auto_tried: bool,
     /// Words for the model that go after the next tool results.
     hints: Vec<String>,
     /// The last call stopped at the output limit, and how many times the

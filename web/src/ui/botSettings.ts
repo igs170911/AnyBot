@@ -5,10 +5,8 @@ import { touchesBot, useSettingSync } from "../lib/settingSync";
 import { saving } from "./toastStore";
 
 export type Kind =
-  | { type: "bool" }
   | { type: "int"; min: number; max: number }
-  | { type: "choice"; options: { value: string; label: string }[] }
-  | { type: "text"; placeholder?: string };
+  | { type: "text"; placeholder: string };
 
 /** The rows of the 進階 card, in order. */
 export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
@@ -20,68 +18,11 @@ export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
     kind: { type: "int", min: 1, max: 100000 },
   },
   {
-    key: "bot.max_threads",
-    get label() {
-      return t("ui.advanced.maxThreads");
-    },
-    kind: { type: "int", min: 1, max: 10 },
-  },
-  {
-    key: "bot.stuck_action",
-    get label() {
-      return t("ui.advanced.stuck");
-    },
-    kind: {
-      type: "choice",
-      options: [
-        {
-          value: "ask",
-          get label() {
-            return t("ui.advanced.ask");
-          },
-        },
-        {
-          value: "switch",
-          get label() {
-            return t("ui.advanced.switch");
-          },
-        },
-        {
-          value: "stop",
-          get label() {
-            return t("ui.advanced.stop");
-          },
-        },
-      ],
-    },
-  },
-  {
     key: "bot.work_dir",
     get label() {
       return t("files.workDir");
     },
     kind: { type: "text", placeholder: "~/AnyBot/…" },
-  },
-  {
-    key: "bot.summary_model",
-    get label() {
-      return t("ui.advanced.summaryModel");
-    },
-    kind: { type: "text" },
-  },
-  {
-    key: "bot.memory_curate",
-    get label() {
-      return t("ui.advanced.memory");
-    },
-    kind: { type: "bool" },
-  },
-  {
-    key: "bot.post_check",
-    get label() {
-      return t("ui.advanced.postCheck");
-    },
-    kind: { type: "bool" },
   },
 ];
 

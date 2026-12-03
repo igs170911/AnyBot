@@ -97,6 +97,11 @@ impl L {
         self.db.set_setting(key, target, v, "test").await.unwrap();
     }
 
+    /// Change the loop's internal values (wiki 103 made them internal).
+    pub fn tune(&self, f: impl FnOnce(&mut crate::looping::Tuning)) {
+        f(&mut crate::agent::lock(&self.agent.inner.tuning));
+    }
+
     /// How the last turn ended.
     pub async fn ended(&self) -> Value {
         self.bodies("turn.ended").await.pop().unwrap()

@@ -71,9 +71,7 @@ async fn fetch(state: &AppState, p: &Provider) -> Result<(Value, Option<String>)
         let credit = service.credit().await.map_err(|e| bad(e.message))?;
         return Ok((credit_rows(&credit), None));
     }
-    let acp = super::agent::client(state.db(), state.acp(), p)
-        .await
-        .map_err(|e| bad(e.message))?;
+    let acp = super::agent::client(state.db(), state.acp(), p).map_err(|e| bad(e.message))?;
     let plan = acp.plan().await.map_err(|e| bad(e.message))?;
     let rows = serde_json::to_value(&plan.rows).map_err(|_| ApiError::internal())?;
     Ok((rows, plan.text))

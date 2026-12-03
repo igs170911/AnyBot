@@ -40,14 +40,6 @@ export const ui = {
   },
   advanced: {
     maxSteps: "步數上限",
-    maxThreads: "同時對話數",
-    stuck: "卡住時",
-    ask: "問我",
-    switch: "換備援",
-    stop: "停下",
-    summaryModel: "摘要模型",
-    memory: "整理記憶",
-    postCheck: "事後檢查",
     loadFailed: "讀不到設定",
   },
   md: {
@@ -86,8 +78,6 @@ export const ui = {
   },
   ability: {
     files: "檔案與指令",
-    browser: "瀏覽器",
-    screen: "螢幕",
     askAll: "全部問我",
     rules: "照規則",
     allowAll: "全部放行",
