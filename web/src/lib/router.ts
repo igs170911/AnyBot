@@ -10,6 +10,8 @@ export type Route =
       seq?: number;
       /** The note of `#/memory/<id>`. */
       note?: number;
+      /** The Bot of `#/memory/bot/<id>`. */
+      memoryBot?: number;
     }
   | { page: "manage"; item: string; sub?: string };
 
@@ -33,7 +35,7 @@ export function parseRoute(hash: string): Route {
     const n = Number(ofBot ? parts[2] : parts[1]);
     const id = Number.isInteger(n) && n > 0 ? n : undefined;
     return ofBot
-      ? { page: "chat", view: "memory", bot: id }
+      ? { page: "chat", view: "memory", memoryBot: id }
       : { page: "chat", view: "memory", note: id };
   }
   return { page: "chat", view: parts[0] ?? "" };

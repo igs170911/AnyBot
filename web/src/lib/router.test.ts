@@ -14,7 +14,7 @@ describe("router", () => {
     expect(parseRoute("#/memory/bot/3")).toEqual({
       page: "chat",
       view: "memory",
-      bot: 3,
+      memoryBot: 3,
     });
     expect(parseRoute("#/chat/7")).toEqual({
       page: "chat",
