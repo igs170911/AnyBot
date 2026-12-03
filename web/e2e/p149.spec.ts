@@ -94,11 +94,11 @@ test("p149_screens_models_and_agents", async ({ browser }) => {
     await page.screenshot({ path: `${SCREENS}/p149-add-agent.png` });
     await page.getByRole("button", { name: "完成" }).click();
     await expect(
-      page.locator(".service-row", { hasText: "OpenCode" }),
+      page.locator(".ui-list-row", { hasText: "OpenCode" }),
     ).toBeVisible();
 
     await page.screenshot({ path: `${SCREENS}/p149-service-list.png` });
-    await page.locator(".service-row", { hasText: "Claude Code" }).click();
+    await page.locator(".ui-list-row", { hasText: "Claude Code" }).click();
     await page.getByLabel("問題").fill("用一句話介紹你自己");
     await page.getByRole("button", { name: "試問一句" }).click();
     await expect(page.locator(".answer")).not.toHaveText("");

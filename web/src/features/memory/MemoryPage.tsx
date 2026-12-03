@@ -13,10 +13,12 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { whenText } from "../../lib/activityState";
+import { api, type Bot } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import {
   type MemoryFilter,
   type MemoryList,
+  type MemorySide,
   memoryApi,
   NO_MEMORY_FILTER,
   type NoteSummary,
@@ -31,6 +33,8 @@ import { useNoteDelete } from "../../ui/noteDelete";
 import { Page } from "../../ui/Page";
 import { RowActions } from "../../ui/RowActions";
 import { SearchField } from "../../ui/SearchField";
+import { Segmented } from "../../ui/Segmented";
+import { Select } from "../../ui/Select";
 import { Skeleton } from "../../ui/Skeleton";
 import { Tag } from "../../ui/Tag";
 import { TextField } from "../../ui/TextField";
@@ -39,6 +43,15 @@ import { MemoryFilters } from "./MemoryFilters";
 import { Suggestions } from "./Suggestions";
 import { titleOf } from "./titleOf";
 import "./memory.css";
+
+const NO_STATS = {
+  notes: 0,
+  chunks: 0,
+  pinned: 0,
+  deleted: 0,
+  pinned_tokens: 0,
+  pinned_budget: 2000,
+};
 
 const KIND_ICON = {
   person: User,
@@ -131,8 +144,31 @@ function NoteRow({
 }
 
 /** The 記憶 page: add something to remember, filters, the notes, and tidy-up suggestions. */
-export function MemoryPage() {
+export function MemoryPage({ bot: wanted }: { bot?: number }) {
   const t = useT();
+  const [side, setSide] = useState<"own" | "shared">("own");
+  const [bots, setBots] = useState<Bot[]>([]);
+  const [picked, setPicked] = useState<number | undefined>(wanted);
+  useEffect(() => {
+    api
+      .bots()
+      .then((all) => setBots(all.filter((b) => b.kind === "bot")))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (wanted !== undefined) {
+      setPicked(wanted);
+      setSide("own");
+    }
+  }, [wanted]);
+  const botId = picked ?? bots[0]?.id;
+  const where: MemorySide | null =
+    side === "shared"
+      ? { side: "shared" }
+      : botId === undefined
+        ? null
+        : { side: "own", bot: botId };
+  const whereKey = JSON.stringify(where);
   const [filter, setFilter] = useState<MemoryFilter>(NO_MEMORY_FILTER);
   const [data, setData] = useState<MemoryList | null>(null);
   const [failed, setFailed] = useState(false);
@@ -141,8 +177,13 @@ export function MemoryPage() {
   const latest = useRef(0);
   const load = useCallback(() => {
     const mine = ++latest.current;
+    const there: MemorySide | null = JSON.parse(whereKey);
+    if (!there) {
+      setData({ stats: NO_STATS, notes: [] });
+      return;
+    }
     memoryApi
-      .list(filter)
+      .list(there, filter)
       .then((d) => {
         if (mine !== latest.current) return;
         setData(d);
@@ -150,7 +191,7 @@ export function MemoryPage() {
         setNow(Date.now());
       })
       .catch(() => mine === latest.current && setFailed(true));
-  }, [filter]);
+  }, [filter, whereKey]);
   useEffect(load, [load]);
   const again = useRef(load);
   again.current = load;
@@ -164,19 +205,43 @@ export function MemoryPage() {
   const add = async () => {
     const body = text.trim();
     if (!body) return;
-    const made = await saving(() => memoryApi.create(titleOf(body), body));
+    const made = await saving(() =>
+      memoryApi.create(
+        titleOf(body),
+        body,
+        where?.side === "own" ? where.bot : undefined,
+      ),
+    );
     if (made) {
       setText("");
       load();
     }
   };
-  const notes = (data?.notes ?? []).filter(
-    (n) => filter.scope === "any" || n.scope === filter.scope,
-  );
+  const notes = data?.notes ?? [];
   const s = data?.stats;
   const filtered = JSON.stringify(filter) !== JSON.stringify(NO_MEMORY_FILTER);
   return (
-    <Page title={t("memory.title")}>
+    <Page
+      title={t("memory.title")}
+      tabs={
+        <Segmented<"own" | "shared">
+          label={t("memory.title")}
+          value={side}
+          onChange={setSide}
+          options={[
+            {
+              value: "own",
+              label: t("memory.side.own", {
+                name:
+                  bots.find((b) => b.id === botId)?.name ??
+                  t("memory.scope.bot"),
+              }),
+            },
+            { value: "shared", label: t("memory.side.shared") },
+          ]}
+        />
+      }
+    >
       <div className="mem-add">
         <TextField
           aria-label={t("memory.list.addLabel")}
@@ -207,7 +272,22 @@ export function MemoryPage() {
         </p>
       ) : null}
       <FilterBar
-        selects={<MemoryFilters value={filter} onChange={setFilter} />}
+        selects={
+          <>
+            {side === "own" && bots.length > 0 ? (
+              <Select
+                label={t("memory.side.bot")}
+                value={String(botId ?? "")}
+                onChange={(v) => setPicked(Number(v))}
+                options={bots.map((b) => ({
+                  value: String(b.id),
+                  label: b.name,
+                }))}
+              />
+            ) : null}
+            <MemoryFilters value={filter} onChange={setFilter} />
+          </>
+        }
         search={
           <SearchField
             label={t("memory.list.search")}

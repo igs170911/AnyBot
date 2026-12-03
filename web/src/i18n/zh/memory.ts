@@ -27,6 +27,11 @@ export const memory = {
     topic: "主題",
     journal: "日誌",
   },
+  side: {
+    own: "「{name}」自己的",
+    shared: "關於你（所有 Bot 共用）",
+    bot: "Bot",
+  },
   scope: { bot: "這個 Bot", all: "全部 Bot" },
   by: { user: "你", bot: "Bot" },
   list: {
@@ -37,8 +42,6 @@ export const memory = {
     add: "記住",
     kind: "種類",
     allKinds: "全部種類",
-    scopeLabel: "範圍",
-    allScopes: "全部範圍",
     byLabel: "誰記的",
     allBy: "全部人",
     showLabel: "顯示",

@@ -143,7 +143,7 @@ async fn a_bad_title_a_taken_title_and_a_bad_scope_are_refused() {
     let r = c
         .post(
             "/api/memory",
-            json!({"title": "乙", "scope": "bot", "body": "y"}),
+            json!({"title": "乙", "bot": 9999, "body": "y"}),
         )
         .await;
     assert_eq!(r.json["code"], "note_scope");
@@ -221,4 +221,38 @@ async fn keeping_both_of_an_alike_pair_stops_suggesting_it() {
             .unwrap()
             .is_empty()
     );
+}
+
+// FR-mem-31
+#[tokio::test]
+async fn a_note_for_a_bot_is_its_own_and_the_scope_filter_tells_them_from_the_shared_ones() {
+    let mut c = login("memory_scope").await;
+    let bot = c.post("/api/bots", json!({"name": "甲Bot"})).await.json["id"].clone();
+    let other = c.post("/api/bots", json!({"name": "乙Bot"})).await.json["id"].clone();
+    c.post(
+        "/api/memory",
+        json!({"title": "共用", "body": "大家都知道"}),
+    )
+    .await;
+    let own = c
+        .post(
+            "/api/memory",
+            json!({"title": "自己的", "body": "只有甲知道", "bot": bot}),
+        )
+        .await;
+    assert_eq!(own.json["scope"], "bot");
+    assert_eq!(own.json["owner_bot"], bot);
+    let titles = |r: &crate::test_support::Reply| -> Vec<String> {
+        r.json["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n["title"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let r = c.get(&format!("/api/memory?scope=bot&bot={bot}")).await;
+    assert_eq!(titles(&r), vec!["自己的"]);
+    assert!(titles(&c.get(&format!("/api/memory?scope=bot&bot={other}")).await).is_empty());
+    assert_eq!(titles(&c.get("/api/memory?scope=all").await), vec!["共用"]);
+    assert_eq!(titles(&c.get("/api/memory?scope=any").await).len(), 2);
 }

@@ -29,6 +29,11 @@ export const memory: Messages["memory"] = {
     topic: "Topic",
     journal: "Journal",
   },
+  side: {
+    own: "{name}'s own",
+    shared: "About you (shared by all Bots)",
+    bot: "Bot",
+  },
   scope: { bot: "This Bot", all: "All Bots" },
   by: { user: "You", bot: "Bot" },
   list: {
@@ -41,8 +46,6 @@ export const memory: Messages["memory"] = {
     add: "Remember",
     kind: "Kind",
     allKinds: "All kinds",
-    scopeLabel: "Scope",
-    allScopes: "All scopes",
     byLabel: "Written by",
     allBy: "Everyone",
     showLabel: "Show",

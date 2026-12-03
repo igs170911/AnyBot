@@ -28,9 +28,23 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
   });
   expect(put.ok()).toBeTruthy();
 
+  const all = (await (await context.request.get("/api/bots")).json()) as {
+    bots: { id: number; kind: string }[];
+  };
+  const botId = all.bots.find((b) => b.kind === "bot")?.id ?? 0;
+  const own = await context.request.post("/api/memory", {
+    data: { title: "起步的筆記", body: "只有起步知道", bot: botId },
+  });
+  expect(own.ok()).toBeTruthy();
+
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/#/memory");
+  await page.goto(`/#/memory/bot/${botId}`);
   await expect(page.getByRole("heading", { name: "記憶" })).toBeVisible();
+  // the Bot's own side first: only its own note
+  await expect(page.locator(".ui-list-row")).toHaveCount(1);
+  await expect(page.locator(".ui-list-row")).toContainText("起步的筆記");
+  await page.screenshot({ path: `${DIR}/own-1440.png` });
+  await page.getByRole("button", { name: "關於你（所有 Bot 共用）" }).click();
   await expect(page.locator(".ui-list-row")).toHaveCount(3);
   await expect(page.getByText(/3 篇・/)).toBeVisible();
   await page.screenshot({ path: `${DIR}/list-1440.png` });
@@ -78,14 +92,15 @@ test("the memory page lists, filters, tidies and shows a note with its versions"
   await page.locator(`a[href="#/memory/${a.id}"]`).click();
   await expect(page).toHaveURL(new RegExp(`#/memory/${a.id}$`));
   await expect(page.getByText("電話 0912-333-444").first()).toBeVisible();
-  await expect(page.locator(".mem-diff-add").first()).toContainText("0912");
-  await expect(page.locator(".mem-diff-del").first()).toContainText("0988");
+  await expect(page.locator(".ui-diff .add").first()).toContainText("0912");
+  await expect(page.locator(".ui-diff .del").first()).toContainText("0988");
   await page.screenshot({ path: `${DIR}/note-1440.png`, fullPage: true });
 
   // phone width
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${DIR}/note-390.png`, fullPage: true });
   await page.goto("/#/memory");
+  await page.getByRole("button", { name: "關於你（所有 Bot 共用）" }).click();
   await expect(page.locator(".ui-list-row").first()).toBeVisible();
   await page.screenshot({ path: `${DIR}/list-390.png` });
   await page.getByRole("button", { name: "篩選" }).click();

@@ -28,12 +28,13 @@ export function parseRoute(hash: string): Route {
     return { page: "chat", view: "chat", bot, thread, seq };
   }
   if (parts[0] === "memory") {
-    const n = Number(parts[1]);
-    return {
-      page: "chat",
-      view: "memory",
-      note: Number.isInteger(n) && n > 0 ? n : undefined,
-    };
+    // `#/memory/bot/<id>`: that Bot's own notes; `#/memory/<id>`: one note
+    const ofBot = parts[1] === "bot";
+    const n = Number(ofBot ? parts[2] : parts[1]);
+    const id = Number.isInteger(n) && n > 0 ? n : undefined;
+    return ofBot
+      ? { page: "chat", view: "memory", bot: id }
+      : { page: "chat", view: "memory", note: id };
   }
   return { page: "chat", view: parts[0] ?? "" };
 }

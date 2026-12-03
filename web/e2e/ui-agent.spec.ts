@@ -41,14 +41,14 @@ test("agent_chat_only", async ({ page, context }) => {
   );
   await page.screenshot({ path: `${SCREENS}/agents.png` });
   await page.getByRole("button", { name: "完成" }).click();
-  const row = page.locator(".service-row", { hasText: "Gemini CLI" });
+  const row = page.locator(".ui-list-row", { hasText: "Gemini CLI" });
   await expect(row).toContainText("訂閱");
   await expect(row).toContainText("可以用");
   await expect(
-    page.locator(".service-row", { hasText: "Codex" }),
+    page.locator(".ui-list-row", { hasText: "Codex" }),
   ).toContainText("沒登入");
   await expect(
-    page.locator(".service-row", { hasText: "Claude Code" }),
+    page.locator(".ui-list-row", { hasText: "Claude Code" }),
   ).toContainText("沒安裝");
   await row.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${SCREENS}/models.png` });
@@ -107,7 +107,7 @@ test("agent_test_reason_survives_reload", async ({ page, context }) => {
   // a fresh page load still knows why it failed
   await page.goto("/#/manage/models");
   await page.reload();
-  await page.locator(".service-row", { hasText: "OpenCode" }).click();
+  await page.locator(".ui-list-row", { hasText: "OpenCode" }).click();
   await expect(page.locator(".test-why")).toContainText("boom");
   await page.screenshot({ path: `${SCREENS}/agent-test-reason.png` });
 });

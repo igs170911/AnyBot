@@ -6,6 +6,16 @@ describe("router", () => {
     expect(parseRoute("")).toEqual({ page: "chat", view: "" });
     expect(parseRoute("#/")).toEqual({ page: "chat", view: "" });
     expect(parseRoute("#/memory")).toEqual({ page: "chat", view: "memory" });
+    expect(parseRoute("#/memory/7")).toEqual({
+      page: "chat",
+      view: "memory",
+      note: 7,
+    });
+    expect(parseRoute("#/memory/bot/3")).toEqual({
+      page: "chat",
+      view: "memory",
+      bot: 3,
+    });
     expect(parseRoute("#/chat/7")).toEqual({
       page: "chat",
       view: "chat",

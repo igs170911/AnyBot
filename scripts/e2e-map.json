@@ -52,6 +52,11 @@
     "gateui.spec.ts",
     "pages.spec.ts"
   ],
+  "web/src/features/manage/skills/": [
+    "skills.spec.ts",
+    "expand.spec.ts",
+    "pages.spec.ts"
+  ],
   "web/src/features/manage/models/": [
     "models.spec.ts",
     "provider-fill.spec.ts",

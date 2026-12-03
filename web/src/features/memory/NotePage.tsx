@@ -10,6 +10,7 @@ import {
 } from "../../lib/memoryApi";
 import { go } from "../../lib/router";
 import { Button } from "../../ui/Button";
+import { DiffLines } from "../../ui/DiffLines";
 import { Disclosure } from "../../ui/Disclosure";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { FieldRow } from "../../ui/FieldRow";
@@ -25,7 +26,6 @@ import { Tag } from "../../ui/Tag";
 import { TextArea } from "../../ui/TextArea";
 import { Toggle } from "../../ui/Toggle";
 import { saving } from "../../ui/toastStore";
-import { DiffView } from "./DiffView";
 import "./memory.css";
 
 const KINDS = ["person", "project", "topic", "journal"] as const;
@@ -46,7 +46,11 @@ function Versions({ versions, now }: { versions: NoteVersion[]; now: number }) {
           title={`${t("memory.note.version", { n: versions.length - i })} · ${authorText(v)} · ${whenText(v.created_ms, now)}`}
         >
           {v.diff.some((l) => l.op !== "=") ? (
-            <DiffView lines={v.diff} />
+            <DiffLines
+              lines={v.diff.map(
+                (l) => `${l.op === "=" ? " " : l.op} ${l.text}`,
+              )}
+            />
           ) : (
             <p className="sub">{t("memory.note.noChange")}</p>
           )}

@@ -85,14 +85,14 @@ describe("NotePage", () => {
     const { container } = render(<NotePage id={7} />);
     await screen.findByText("聯絡");
     expect(screen.getByText(/第 2 版/)).toBeTruthy();
-    expect(container.querySelector(".mem-diff-del")?.textContent).toContain(
+    expect(container.querySelector(".ui-diff .del")?.textContent).toContain(
       "0988",
     );
-    expect(container.querySelector(".mem-diff-add")?.textContent).toContain(
+    expect(container.querySelector(".ui-diff .add")?.textContent).toContain(
       "0912",
     );
     fireEvent.click(screen.getByText(/第 1 版/));
-    expect(container.querySelectorAll(".mem-diff").length).toBe(2);
+    expect(container.querySelectorAll(".ui-diff").length).toBe(2);
   });
 
   // FR-mem-32

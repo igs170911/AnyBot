@@ -38,36 +38,3 @@
   gap: var(--s1);
   margin-top: var(--s2);
 }
-
-.mem-diff {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  font-family: var(--mono);
-  font-size: var(--fs-caption);
-}
-
-.mem-diff-line {
-  display: flex;
-  gap: var(--s1);
-  padding: 0 var(--s1);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.mem-diff-line span {
-  flex: none;
-  width: 16px;
-}
-
-.mem-diff-add {
-  background: var(--st-ok-bg);
-  color: var(--st-ok);
-}
-
-.mem-diff-del {
-  background: var(--st-error-bg);
-  color: var(--st-error);
-}

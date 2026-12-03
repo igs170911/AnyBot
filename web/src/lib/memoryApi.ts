@@ -33,8 +33,6 @@ export type MemoryStats = {
 
 export type MemoryFilter = {
   kind: string;
-  /** "any", "bot" or "all"; filtered here, the server does not. */
-  scope: string;
   by: string;
   /** "all" | "pinned" | "deleted" */
   show: string;
@@ -43,7 +41,6 @@ export type MemoryFilter = {
 
 export const NO_MEMORY_FILTER: MemoryFilter = {
   kind: "all",
-  scope: "any",
   by: "all",
   show: "all",
   q: "",
@@ -97,8 +94,15 @@ export type NoteEdit = {
   body?: string;
 };
 
-function query(f: MemoryFilter): string {
+/** Which notes the page shows: one Bot's own, or the shared ones (「關於你」). */
+export type MemorySide = { side: "own"; bot: number } | { side: "shared" };
+
+function query(f: MemoryFilter, where: MemorySide): string {
   const p = new URLSearchParams();
+  if (where.side === "own") {
+    p.set("scope", "bot");
+    p.set("bot", String(where.bot));
+  } else p.set("scope", "all");
   if (f.kind !== "all") p.set("kind", f.kind);
   if (f.by !== "all") p.set("by", f.by);
   if (f.show === "pinned") p.set("pinned", "true");
@@ -109,11 +113,12 @@ function query(f: MemoryFilter): string {
 }
 
 export const memoryApi = {
-  list: (f: MemoryFilter = NO_MEMORY_FILTER) =>
-    request<MemoryList>("GET", `/memory${query(f)}`),
+  list: (where: MemorySide, f: MemoryFilter = NO_MEMORY_FILTER) =>
+    request<MemoryList>("GET", `/memory${query(f, where)}`),
   note: (id: number) => request<NoteDetail>("GET", `/memory/${id}`),
-  create: (title: string, body: string) =>
-    request<NoteSummary>("POST", "/memory", { title, body }),
+  /** A new note: of `bot` when given, else shared with every Bot. */
+  create: (title: string, body: string, bot?: number) =>
+    request<NoteSummary>("POST", "/memory", { title, body, bot }),
   update: (id: number, edit: NoteEdit) =>
     request<NoteSummary>("PUT", `/memory/${id}`, edit),
   remove: (id: number) =>

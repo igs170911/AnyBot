@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dismiss, expand, filesDrawerCases, menu } from "./expandHelpers";
 import { securityCases } from "./expandSecurity";
+import { skillsCases } from "./expandSkills";
 import { designPopoverCases } from "./expandUi";
 import { fakeService, login, makeBot, SCREENS } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
@@ -273,6 +274,7 @@ for (const [tag, size] of [
       else await railCases(page, tag);
       await manageCases(page, tag, main);
       await securityCases(page, context, tag);
+      await skillsCases(page, tag);
     } finally {
       await svc.stop();
     }

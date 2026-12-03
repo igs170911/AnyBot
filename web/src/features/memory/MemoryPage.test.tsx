@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../lib/api";
 import {
   type MemoryList,
   memoryApi,
@@ -54,9 +55,13 @@ const list = (notes: NoteSummary[]): MemoryList => ({
 function setup(
   notes: NoteSummary[] = [
     note(),
-    note({ id: 2, title: "咖啡", kind: "topic", scope: "bot" }),
+    note({ id: 2, title: "咖啡", kind: "topic" }),
   ],
 ) {
+  vi.spyOn(api, "bots").mockResolvedValue([
+    { id: 4, name: "甲Bot", kind: "bot" },
+    { id: 5, name: "乙Bot", kind: "bot" },
+  ] as never);
   const listing = vi.spyOn(memoryApi, "list").mockResolvedValue(list(notes));
   vi.spyOn(memoryApi, "suggestions").mockResolvedValue({
     similar: [
@@ -90,24 +95,71 @@ describe("MemoryPage", () => {
     });
     fireEvent.click(screen.getByText("記住"));
     await vi.waitFor(() =>
-      expect(create).toHaveBeenCalledWith("喜歡靠窗的座位", "喜歡靠窗的座位"),
+      expect(create).toHaveBeenCalledWith(
+        "喜歡靠窗的座位",
+        "喜歡靠窗的座位",
+        4,
+      ),
     );
   });
 
   // FR-mem-31
-  it("filters_ask_the_server_and_the_scope_is_filtered_here", async () => {
+  it("the_top_switch_asks_for_the_bots_own_notes_or_the_shared_ones_and_a_new_note_goes_to_the_side_shown", async () => {
+    const listing = setup();
+    const create = vi.spyOn(memoryApi, "create").mockResolvedValue(note());
+    render(<MemoryPage bot={5} />);
+    await vi.waitFor(() =>
+      expect(listing).toHaveBeenLastCalledWith(
+        { side: "own", bot: 5 },
+        expect.anything(),
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("新增一條要記得的事"), {
+      target: { value: "只有乙知道" },
+    });
+    fireEvent.click(screen.getByText("記住"));
+    await vi.waitFor(() =>
+      expect(create).toHaveBeenCalledWith("只有乙知道", "只有乙知道", 5),
+    );
+    pick("Bot", "甲Bot");
+    await vi.waitFor(() =>
+      expect(listing).toHaveBeenLastCalledWith(
+        { side: "own", bot: 4 },
+        expect.anything(),
+      ),
+    );
+    fireEvent.click(screen.getByText("關於你（所有 Bot 共用）"));
+    await vi.waitFor(() =>
+      expect(listing).toHaveBeenLastCalledWith(
+        { side: "shared" },
+        expect.anything(),
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("新增一條要記得的事"), {
+      target: { value: "大家都知道" },
+    });
+    fireEvent.click(screen.getByText("記住"));
+    await vi.waitFor(() =>
+      expect(create).toHaveBeenLastCalledWith(
+        "大家都知道",
+        "大家都知道",
+        undefined,
+      ),
+    );
+  });
+
+  // FR-mem-31
+  it("filters_ask_the_server", async () => {
     const listing = setup();
     render(<MemoryPage />);
     await screen.findByText("王小明");
     pick("種類", "人");
     await vi.waitFor(() =>
       expect(listing).toHaveBeenLastCalledWith(
+        expect.anything(),
         expect.objectContaining({ kind: "person" }),
       ),
     );
-    pick("範圍", "這個 Bot");
-    await vi.waitFor(() => expect(screen.queryByText("王小明")).toBeNull());
-    expect(screen.getByText("咖啡")).toBeTruthy();
   });
 
   // FR-mem-34

@@ -2,6 +2,7 @@ import { botsApi } from "./api/bots";
 import { historyApi } from "./api/history";
 import { providersApi } from "./api/providers";
 import { settingsApi } from "./api/settings";
+import { skillInstallApi } from "./api/skillInstall";
 import { skillLibraryApi, skillsApi } from "./api/skills";
 import { systemApi } from "./api/system";
 import { threadsApi } from "./api/threads";
@@ -36,7 +37,14 @@ export type {
 } from "./api/providers";
 export { tryAsk } from "./api/providers";
 export type { BotSettings, SettingValue } from "./api/settings";
-export type { MadeRules, SkillInfo, SlashSkill } from "./api/skills";
+export type { InstallCard, MarketEntry } from "./api/skillInstall";
+export type {
+  FileChange,
+  MadeRules,
+  SkillDetail,
+  SkillInfo,
+  SlashSkill,
+} from "./api/skills";
 export type {
   AuthState,
   HttpsStatus,
@@ -68,4 +76,5 @@ export const api = {
   ...threadsApi,
   ...skillsApi,
   ...skillLibraryApi,
+  ...skillInstallApi,
 };

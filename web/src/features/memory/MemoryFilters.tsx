@@ -4,7 +4,7 @@ import { Select } from "../../ui/Select";
 
 const KINDS = ["person", "project", "topic", "journal"] as const;
 
-/** The four filters of the memory page: kind, scope, who wrote it, and which ones to show. */
+/** The three filters of the memory page: kind, who wrote it, and which ones to show. */
 export function MemoryFilters({
   value,
   onChange,
@@ -24,16 +24,6 @@ export function MemoryFilters({
         options={[
           { value: "all", label: t("memory.list.allKinds") },
           ...KINDS.map((k) => ({ value: k, label: t(`memory.kind.${k}`) })),
-        ]}
-      />
-      <Select
-        label={t("memory.list.scopeLabel")}
-        value={value.scope}
-        onChange={(scope) => set({ scope })}
-        options={[
-          { value: "any", label: t("memory.list.allScopes") },
-          { value: "bot", label: t("memory.scope.bot") },
-          { value: "all", label: t("memory.scope.all") },
         ]}
       />
       <Select

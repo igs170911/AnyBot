@@ -6,5 +6,9 @@ import { NotePage } from "./NotePage";
 export function MemoryRoute() {
   const route = useRoute();
   const id = route.page === "chat" ? route.note : undefined;
-  return id === undefined ? <MemoryPage /> : <NotePage id={id} key={id} />;
+  return id === undefined ? (
+    <MemoryPage bot={route.page === "chat" ? route.bot : undefined} />
+  ) : (
+    <NotePage id={id} key={id} />
+  );
 }
