@@ -36,7 +36,12 @@ impl Mode {
 pub const CATEGORIES: &[(&str, &[&str])] = &[
     ("file", &["read", "write", "delete"]),
     ("command", &["run"]),
-    ("browser", &["open", "read", "click", "type", "upload"]),
+    (
+        "browser",
+        &[
+            "open", "read", "click", "type", "upload", "download", "eval", "submit",
+        ],
+    ),
     ("screen", &["look", "operate"]),
     ("mcp", &["call"]),
     ("attachment", &["upload"]),

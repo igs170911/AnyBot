@@ -35,7 +35,16 @@ const CATEGORIES = [
 const ACTIONS: Record<string, string[]> = {
   file: ["read", "write", "delete"],
   command: ["run"],
-  browser: ["open", "read", "click", "type", "upload"],
+  browser: [
+    "open",
+    "read",
+    "click",
+    "type",
+    "upload",
+    "download",
+    "eval",
+    "submit",
+  ],
   screen: ["look", "operate"],
   mcp: ["call"],
   attachment: ["upload"],

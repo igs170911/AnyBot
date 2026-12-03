@@ -1,0 +1,244 @@
+//! Text the browser tools write for the model (not interface text, so it is
+//! not translated through the catalog; `scripts/check-i18n.mjs` skips it).
+
+pub fn blocked_metadata(url: &str) -> String {
+    format!("擋下：{url} 是雲端中繼資料位址，一律不連")
+}
+
+pub fn blocked_port(url: &str) -> String {
+    format!("擋下：{url} 用的是 Docker 的埠，一律不連")
+}
+
+pub fn blocked_scheme(url: &str) -> String {
+    format!("擋下：{url} 不是網頁網址，不連")
+}
+
+pub const NAV_NO_CONTEXT: &str = "擋下：這次換網址不屬於任何一次工具呼叫";
+
+pub fn blocked_by_gate(url: &str, why: &str) -> String {
+    format!("沒有打開 {url}：{why}")
+}
+
+pub const FILLED: &str = " 值：（已填）";
+pub const CHECKED: &str = " 已勾選";
+pub const UNCHECKED: &str = " 未勾選";
+pub const DISABLED: &str = " （停用）";
+pub const NO_ELEMENTS: &str = "這一頁沒有可以操作的元素。";
+pub const ELEMENTS_HEAD: &str = "可以操作的元素（用編號指定）：";
+pub const NO_TABLES: &str = "這一頁沒有表格。";
+pub const NOT_FOUND: &str = "頁面文字裡找不到這個字。";
+pub const TEXT_CUT: &str = "…（頁面文字太長，後面的省略了）";
+
+pub fn value_is(v: &str) -> String {
+    format!(" 值：「{v}」")
+}
+
+pub fn options_are(list: &str) -> String {
+    format!(" 選項：{list}")
+}
+
+pub fn more_elements(n: u64) -> String {
+    format!("…還有 {n} 個元素沒列出（用 scroll 往下，或 read 的 find 找字）")
+}
+
+pub fn table_head(n: usize) -> String {
+    format!("表格 {n}：")
+}
+
+pub fn page_head(url: &str, title: &str) -> String {
+    format!("網址：{url}\n標題：{title}")
+}
+
+pub fn need(name: &str) -> String {
+    format!("缺少參數 {name}")
+}
+
+pub fn bad_action(a: &str) -> String {
+    format!("沒有「{a}」這個動作")
+}
+
+pub const BAD_URL: &str = "網址要是 http:// 或 https:// 開頭的完整網址";
+
+pub fn opened(url: &str, title: &str) -> String {
+    format!("已打開 {url}\n標題：{title}\n用 read 看內容。")
+}
+
+pub fn still_loading(secs: u64) -> String {
+    format!("{secs} 秒內還沒載入完，先回報現在的狀態。")
+}
+
+pub fn tab_line(n: usize, current: bool, url: &str, title: &str) -> String {
+    let mark = if current { "（目前）" } else { "" };
+    format!("[{n}]{mark} {title} — {url}")
+}
+
+pub const NO_TABS: &str = "這一輪還沒有開任何分頁。";
+pub const NO_BACK: &str = "沒有上一頁可以回。";
+pub const WAIT_STOPPED: &str = "等待被停止了";
+
+pub fn waited_secs(s: f64) -> String {
+    format!("等了 {s} 秒")
+}
+
+pub fn now_at(url: &str) -> String {
+    format!("網址變成：{url}")
+}
+
+pub fn title_now(t: &str) -> String {
+    format!("標題變成：{t}")
+}
+
+pub fn new_text(t: &str) -> String {
+    format!("新出現的文字：\n{t}")
+}
+
+pub const NO_CHANGE: &str = "頁面沒有明顯變化。";
+
+pub fn dialog_opened(kind: &str, msg: &str) -> String {
+    format!("頁面跳出了 {kind} 對話框：「{msg}」，用 dialog 處理")
+}
+
+pub const DIALOG_OPEN: &str = "頁面有對話框，用 dialog 處理";
+pub const NO_TAB: &str = "還沒有開著的網頁，先用 open 打開一個網址";
+
+pub fn no_such_tab(n: u64) -> String {
+    format!("沒有第 {n} 個分頁，用 tabs 看現在有哪些")
+}
+
+pub fn no_such_profile(name: &str) -> String {
+    format!("沒有叫「{name}」的設定檔指定給這個 Bot")
+}
+
+pub const NO_BROWSER: &str =
+    "主機上找不到 Chrome 或 Chromium，沒辦法開瀏覽器；只是讀公開網頁的話，改用 web_fetch。";
+
+pub fn launch_failed(why: &str) -> String {
+    format!("瀏覽器開不起來：{why}")
+}
+
+pub fn failed(why: &str) -> String {
+    format!("瀏覽器出錯了：{why}")
+}
+
+pub const SHOT_NOTHING: &str = "截圖失敗：瀏覽器沒有回圖。";
+
+pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
+    let b = if boxes {
+        "，元素上畫了編號框"
+    } else {
+        ""
+    };
+    format!("已截圖 {name}（{w}×{h}{b}）")
+}
+
+pub const BROWSER_DESC: &str = "用真的瀏覽器上網：開網頁、讀內容、點、打字、上傳、下載。用 action 選動作：open、read、screenshot、tabs、back、click、hover、type、press、select、scroll、upload、download、dialog、wait、eval、sent。";
+
+pub fn no_element(what: &str, by_id: bool) -> String {
+    if by_id {
+        format!("這一頁找不到 [{what}]，請重讀頁面")
+    } else {
+        format!("這一頁找不到文字是「{what}」的元素，請重讀頁面")
+    }
+}
+
+pub const NOTE_READ: &str =
+    "先 open 網址，再 read 看頁面；read 會給每個可操作的元素一個編號 [n]，之後用 id 指定它。";
+
+pub const NOTE_REREAD: &str = "頁面變了就重新 read；編號找不到時工具會告訴你，不要猜編號。";
+
+pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
+
+pub const NOTE_LOGIN: &str = "需要登入或碰到驗證碼時，不要硬試，問使用者。";
+
+#[cfg(test)]
+mod tests;
+
+pub const DIALOG_NONE: &str = "現在沒有對話框要處理";
+pub const SELECT_ONLY: &str = "這個元素不是下拉選單，不能用 select";
+
+pub fn not_editable(label: &str) -> String {
+    format!("「{label}」不是可以輸入文字的欄位")
+}
+
+pub fn is_disabled(label: &str) -> String {
+    format!("「{label}」是停用的，點不了")
+}
+
+pub fn no_option(want: &str, options: &str) -> String {
+    format!("選單裡沒有「{want}」，有這些選項：{options}")
+}
+
+pub fn field_now(label: &str, value: &str) -> String {
+    format!("欄位「{label}」現在是「{value}」")
+}
+
+pub fn selected(label: &str, chosen: &str) -> String {
+    format!("「{label}」選了「{chosen}」")
+}
+
+pub fn scrolled(y: i64, max: i64) -> String {
+    format!("捲動後位置 {y} / {max}")
+}
+
+pub fn bad_key(k: &str) -> String {
+    format!(
+        "不認得按鍵「{k}」；可以用 Enter、Tab、Escape、Backspace、Delete、方向鍵、Home、End、PageUp、PageDown、空白鍵，或單一字元"
+    )
+}
+
+pub fn dialog_answered(accept: bool) -> String {
+    if accept {
+        "已按確定".to_owned()
+    } else {
+        "已按取消".to_owned()
+    }
+}
+
+pub const EVAL_WRITES: &str =
+    "eval 只能讀頁面，這段腳本會改東西，沒有執行。要改頁面請用 click、type 這些動作。";
+pub const NOT_FILE_INPUT: &str = "這個元素不是選檔案的欄位，不能用 upload";
+
+pub fn no_such_file(path: &str) -> String {
+    format!("找不到檔案 {path}")
+}
+
+pub fn uploaded(label: &str, name: &str) -> String {
+    format!("已把 {name} 放進「{label}」")
+}
+
+pub const DOWNLOAD_NOTHING: &str = "沒有開始下載：要給 url，或指定會下載的連結（id 或 text）";
+
+pub fn download_failed(why: &str) -> String {
+    format!("下載沒有完成：{why}")
+}
+
+pub fn downloaded(path: &str, bytes: u64) -> String {
+    format!("已下載到 {path}（{bytes} 位元組）")
+}
+
+pub fn eval_result(v: &str) -> String {
+    format!("結果：{v}")
+}
+
+pub const NO_SENT_LOG: &str = "還沒有發文紀錄";
+
+pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不開瀏覽器，不能登入、不能點）。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
+pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
+pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
+pub const FETCH_TOO_MANY_REDIRECTS: &str = "轉址超過 10 次，停下來了";
+pub const FETCH_TOO_SLOW: &str = "20 秒內沒讀完，停下來了";
+pub const FETCH_NOT_TEXT: &str =
+    "這不是文字內容（圖片、檔案等），web_fetch 讀不了；要存檔請用 browser 的 download";
+pub const FETCH_BIG: &str = "…（網頁超過 3 MB，後面的沒讀）";
+
+pub fn fetch_status(code: u16) -> String {
+    format!("對方回了 {code}，沒有讀到內容")
+}
+
+pub fn fetch_failed(why: &str) -> String {
+    format!("讀不到這個網址：{why}")
+}
+
+pub fn fetch_redirect_blocked(url: &str, why: &str) -> String {
+    format!("轉址到 {url} 被擋下：{why}")
+}

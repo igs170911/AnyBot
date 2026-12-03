@@ -75,7 +75,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check --error-on-warnings .`：Biome 建議規則全開、2 格空白縮排，警告也當錯誤 | `web/biome.json` |
 | 網頁測試 | `vitest run` 全過 | `web/package.json` |
-| 設計值 | `web/src` 裡不准新增寫死的 `border-radius: 〇px` 和十六進位顏色；舊的例外逐檔列在允許清單，數量只能減少 | `web/scripts/check-ui-tokens.mjs`、`web/scripts/ui-token-allow.json` |
+| 設計值 | `web/src` 裡不准新增寫死的 `border-radius: 〇px` 和十六進位顏色；舊的例外逐檔列在允許清單，數量只能減少（#428 會換成 `check-ui.mjs`，多擋字級、粗細、間距、原生元件、頁面沒用 `ui/Page`，見 `docs/UI.md` 第十節） | `web/scripts/check-ui-tokens.mjs`、`web/scripts/ui-token-allow.json` |
 | 文件連結 | `cargo doc --workspace --no-deps`，警告當錯誤：壞掉的 `[`型別`]` 連結、連到私有項目都不過（只在 `make check`） | `Makefile` 的 `check`（`RUSTDOCFLAGS="-D warnings"`） |
 | doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
 | 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
@@ -139,6 +139,7 @@ crates/
   gate/      權限閘：規則判斷、核准卡、permit 簽章
   skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 8 個、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查
   files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search
+  browser/   瀏覽器工具：browser（最小 CDP 用戶端、Chromium 啟動、設定檔、17 種動作、每次換網址過權限閘）、web_fetch
   agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組）
   provider/  模型服務
     src/<協定>/                openai/、anthropic/、acp/，各自一個資料夾
@@ -155,10 +156,10 @@ web/src/
   features/<功能>/   一個功能一個資料夾，元件、css、測試放在一起
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
 scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
-docs/        給 agent 看的規範（SUPERVISOR.md）和架構說明（ARCHITECTURE.md）
+docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox`、`skills` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox`、`skills` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`sandbox`、`browser`、`skills` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`sandbox`、`browser`、`skills` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。
@@ -186,6 +187,8 @@ docs/        給 agent 看的規範（SUPERVISOR.md）和架構說明（ARCHITEC
 
 ## 十、畫面規則
 
+- **畫面的完整規則在 `docs/UI.md`，做任何畫面之前先讀它**（頁面範本、欄寬、卡片和列、按鈕分級、表單元件、字級和粗細、空／載入／錯誤狀態、用詞、做新畫面的步驟）。這一節是摘要；兩邊不一樣時以 `docs/UI.md` 為準。
+- **每一頁都是四種範本之一**（清單頁、設定頁、對話頁、全畫面工具），用 `ui/Page`；中欄寬度全站只有一個 `--col`。`ui/` 沒有的元件先做進 `ui/`、上 `#/design`，功能資料夾裡不准做「差不多的」元件；功能的 CSS 只放版面，不放外觀。
 - **版面照 wiki 19 的設計圖**；只有 Bot 頭像是像素風。圖示一律用 `lucide-react`，**不用 emoji**；顏色只能用 `theme/` 的 CSS 變數；設定越簡單越好。
 - **新畫面只用 token 和共用元件**：間距 `--s1..--s4`（8/12/16/24）、圓角 `--r1`（按鈕、輸入）`--r2`（卡片）`--r3`（對話框）、字級 `--fs-*`、狀態色 `--st-*`；按鈕用 `ui/Button`、狀態用 `ui/StatusPill`、存檔結果用 `ui/toastStore` 的 `saving()`（成功顯示「已儲存」，失敗顯示「沒存上：原因　重試」）。所有 token 和元件的樣張在 `#/design`。字型是源泉圓體（`web/public/fonts/gensen/`，用 `scripts/make-fonts.sh` 重新產生）；Bot 回答的字型只改 `--font-answer`。
 - **操作流程照舊版**：入口、選單文字、點的順序都照舊版 feature-map 的「使用者怎麼到」。不要自己發明新的對話框或流程；不得不改的地方寫進票。
