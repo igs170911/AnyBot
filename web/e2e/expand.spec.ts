@@ -239,7 +239,9 @@ async function manageCases(page: Page, tag: string, mainId: number) {
   await model.click();
   await expand(page, `${tag}-model-picker`, page.getByRole("listbox"), model);
   await page.keyboard.press("Escape");
-  const headMore = page.getByRole("button", { name: "更多", exact: true });
+  const headMore = page
+    .getByRole("button", { name: "更多", exact: true })
+    .first();
   await headMore.click();
   await expand(page, `${tag}-bot-more-menu`, menu(page), headMore);
 

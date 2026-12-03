@@ -1,4 +1,4 @@
-import { KeyRound, TriangleAlert, X } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { type Key, t, useT } from "../../../i18n";
 import type { Bot } from "../../../lib/api";
@@ -8,7 +8,11 @@ import {
   secretsApi,
 } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
+import { Dialog } from "../../../ui/Dialog";
+import { FieldRow } from "../../../ui/FieldRow";
 import { Segmented } from "../../../ui/Segmented";
+import { TextField } from "../../../ui/TextField";
+import { Toggle } from "../../../ui/Toggle";
 import { saving } from "../../../ui/toastStore";
 import {
   brandLabel,
@@ -88,147 +92,127 @@ export function SecretDialog({
     if (done) onSaved();
   }
 
+  const title = editing ? t("security.dialog.edit") : t("security.dialog.add");
   return (
-    <div className="overlay">
-      <div
-        className="dialog secret-dialog"
-        role="dialog"
-        aria-label={
-          editing ? t("security.dialog.edit") : t("security.dialog.add")
-        }
-      >
-        <h2>
-          <KeyRound size={18} />
-          {editing ? t("security.dialog.edit") : t("security.dialog.add")}
-          <button
-            type="button"
-            className="icon-btn dialog-x"
-            aria-label={t("security.dialog.close")}
-            onClick={onClose}
-          >
-            <X size={18} />
-          </button>
-        </h2>
-        {!editing && (
-          <Segmented
-            label={t("security.dialog.kind")}
-            value={d.kind}
-            options={ADD_KINDS.map((k) => ({
-              value: k,
-              label: t(`security.kind.${k}` as Key),
-            }))}
-            onChange={(kind) => set({ kind })}
+    <Dialog
+      title={title}
+      label={title}
+      onClose={onClose}
+      confirm={{
+        label: editing
+          ? t("security.dialog.save")
+          : t("security.dialog.addBtn"),
+        disabled: busy || problem !== "",
+        onClick: () => void save(),
+      }}
+    >
+      {!editing && (
+        <Segmented
+          label={t("security.dialog.kind")}
+          value={d.kind}
+          options={ADD_KINDS.map((k) => ({
+            value: k,
+            label: t(`security.kind.${k}` as Key),
+          }))}
+          onChange={(kind) => set({ kind })}
+        />
+      )}
+      <FieldRow label={t("security.dialog.name")}>
+        <TextField
+          aria-label={t("security.dialog.name")}
+          value={d.name}
+          placeholder="github"
+          onChange={(e) => set({ name: e.target.value })}
+        />
+      </FieldRow>
+      {forCommand && (
+        <FieldRow label={t("security.dialog.variable")}>
+          <TextField
+            aria-label={t("security.dialog.variable")}
+            className="mono"
+            value={d.env_name}
+            placeholder="GITHUB_TOKEN"
+            onChange={(e) => set({ env_name: e.target.value })}
           />
-        )}
-        <label className="field">
-          <span>{t("security.dialog.name")}</span>
-          <input
-            value={d.name}
-            placeholder="github"
-            onChange={(e) => set({ name: e.target.value })}
+        </FieldRow>
+      )}
+      {d.kind === "login" && (
+        <LoginForm
+          d={f.login}
+          editing={editing}
+          set={(p) => setField("login", p)}
+        />
+      )}
+      {d.kind === "card" && (
+        <CardForm
+          d={f.card}
+          editing={editing}
+          locked={`${brandLabel(secret?.meta.brand)} •••• ${secret?.meta.last4 ?? ""}`}
+          set={(p) => setField("card", p)}
+        />
+      )}
+      {d.kind === "contact" && (
+        <ContactForm
+          d={f.contact}
+          editing={editing}
+          set={(p) => setField("contact", p)}
+        />
+      )}
+      {fieldKind === null && (
+        <FieldRow label={t("security.dialog.value")}>
+          <TextField
+            aria-label={t("security.dialog.value")}
+            className="mono"
+            type={shown ? "text" : "password"}
+            autoComplete="off"
+            value={d.value}
+            placeholder={editing ? t("security.dialog.valueKeep") : ""}
+            onChange={(e) => set({ value: e.target.value })}
           />
-        </label>
-        {forCommand && (
-          <label className="field">
-            <span>{t("security.dialog.variable")}</span>
-            <input
-              className="mono"
-              value={d.env_name}
-              placeholder="GITHUB_TOKEN"
-              onChange={(e) => set({ env_name: e.target.value })}
-            />
-          </label>
-        )}
-        {d.kind === "login" && (
-          <LoginForm
-            d={f.login}
-            editing={editing}
-            set={(p) => setField("login", p)}
-          />
-        )}
-        {d.kind === "card" && (
-          <CardForm
-            d={f.card}
-            editing={editing}
-            locked={`${brandLabel(secret?.meta.brand)} •••• ${secret?.meta.last4 ?? ""}`}
-            set={(p) => setField("card", p)}
-          />
-        )}
-        {d.kind === "contact" && (
-          <ContactForm
-            d={f.contact}
-            editing={editing}
-            set={(p) => setField("contact", p)}
-          />
-        )}
-        {fieldKind === null && (
-          <div className="field">
-            <span>{t("security.dialog.value")}</span>
-            <input
-              aria-label={t("security.dialog.value")}
-              className="mono"
-              type={shown ? "text" : "password"}
-              autoComplete="off"
-              value={d.value}
-              placeholder={editing ? t("security.dialog.valueKeep") : ""}
-              onChange={(e) => set({ value: e.target.value })}
-            />
-            <Button size="sm" onClick={() => setShown(!shown)}>
-              {shown ? t("security.dialog.hide") : t("security.dialog.show")}
-            </Button>
-          </div>
-        )}
-        <label className="field">
-          <span>{t("security.dialog.hint")}</span>
-          <input
-            value={d.hint}
-            placeholder={t("security.dialog.hintPlaceholder")}
-            onChange={(e) => set({ hint: e.target.value })}
-          />
-        </label>
-        {forCommand && (
-          <fieldset className="secret-bots">
-            <legend>{t("security.dialog.botsCan")}</legend>
-            {bots.length === 0 && (
-              <p className="sub">{t("security.dialog.noBot")}</p>
-            )}
-            {bots
-              .filter((b) => b.kind === "bot")
-              .map((b) => (
-                <label key={b.id}>
-                  <input
-                    type="checkbox"
-                    checked={d.bots.includes(b.id)}
-                    onChange={() => set({ bots: toggleBot(d.bots, b.id) })}
-                  />
-                  {b.name}
-                </label>
-              ))}
-            <p className="sub">
-              {t("security.dialog.botsNote", {
-                ph: `{{secret:${t("security.dialog.phName")}}}`,
-              })}
-            </p>
-          </fieldset>
-        )}
-        {insecure && (
-          <p className="secret-warn" role="note">
-            <TriangleAlert size={14} />
-            {t("security.dialog.insecure")}
-          </p>
-        )}
-        {problem && d.name !== "" && <p className="error">{problem}</p>}
-        <div className="actions">
-          <Button onClick={onClose}>{t("security.dialog.cancel")}</Button>
-          <Button
-            variant="primary"
-            disabled={busy || problem !== ""}
-            onClick={save}
-          >
-            {editing ? t("security.dialog.save") : t("security.dialog.addBtn")}
+          <Button size="sm" onClick={() => setShown(!shown)}>
+            {shown ? t("security.dialog.hide") : t("security.dialog.show")}
           </Button>
-        </div>
-      </div>
-    </div>
+        </FieldRow>
+      )}
+      <FieldRow label={t("security.dialog.hint")}>
+        <TextField
+          aria-label={t("security.dialog.hint")}
+          value={d.hint}
+          placeholder={t("security.dialog.hintPlaceholder")}
+          onChange={(e) => set({ hint: e.target.value })}
+        />
+      </FieldRow>
+      {forCommand && (
+        <fieldset className="secret-bots">
+          <legend>{t("security.dialog.botsCan")}</legend>
+          {bots.length === 0 && (
+            <p className="sub">{t("security.dialog.noBot")}</p>
+          )}
+          {bots
+            .filter((b) => b.kind === "bot")
+            .map((b) => (
+              <FieldRow key={b.id} label={b.name}>
+                <Toggle
+                  label={b.name}
+                  on={d.bots.includes(b.id)}
+                  onChange={() => set({ bots: toggleBot(d.bots, b.id) })}
+                />
+              </FieldRow>
+            ))}
+          <p className="sub">
+            {t("security.dialog.botsNote", {
+              ph: `{{secret:${t("security.dialog.phName")}}}`,
+            })}
+          </p>
+        </fieldset>
+      )}
+      {insecure && (
+        <p className="secret-warn" role="note">
+          <TriangleAlert size={16} />
+          {t("security.dialog.insecure")}
+        </p>
+      )}
+      {problem && d.name !== "" && <p className="error">{problem}</p>}
+    </Dialog>
   );
 }

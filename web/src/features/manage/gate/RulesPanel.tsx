@@ -12,6 +12,10 @@ import {
   whatText,
 } from "../../../lib/gateText";
 import { Button } from "../../../ui/Button";
+import { EmptyState } from "../../../ui/EmptyState";
+import { ListRow } from "../../../ui/ListRow";
+import { RowActions } from "../../../ui/RowActions";
+import { Section } from "../../../ui/Section";
 import { StatusPill } from "../../../ui/StatusPill";
 import { Toggle } from "../../../ui/Toggle";
 import { saving } from "../../../ui/toastStore";
@@ -36,15 +40,10 @@ function Row(props: { rule: GateRule; edit: () => void; changed: () => void }) {
   }
   return (
     <li className="gate-rule" data-off={!rule.enabled} data-rule={rule.id}>
-      <StatusPill status={PILL[rule.result]}>
-        {resultText(rule.result)}
-      </StatusPill>
-      <span className="gate-rule-what">
-        {whatText(rule.category, rule.action)}
-      </span>
-      <code className="gate-rule-target">{targetShown(rule.target)}</code>
-      <span className="gate-rule-meta">
-        {[
+      <ListRow
+        title={targetShown(rule.target)}
+        meta={[
+          whatText(rule.category, rule.action),
           machineText(rule.machine),
           rule.note ? noteText(rule.note) : "",
           rule.hits > 0
@@ -57,33 +56,37 @@ function Row(props: { rule: GateRule; edit: () => void; changed: () => void }) {
                 },
               )}`
             : t("gate.rules.never"),
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </span>
-      <span className="gate-rule-tools">
-        <Toggle
-          label={`${rule.enabled ? t("gate.rules.on") : t("gate.rules.off")}${t("common.colon")}${whatText(rule.category, rule.action)} ${targetShown(rule.target)}`}
-          on={rule.enabled}
-          onChange={() => void flip()}
-        />
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={`${t("gate.rules.edit")}${t("common.colon")}${targetShown(rule.target)}`}
-          onClick={edit}
-        >
-          <Pencil size={16} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label={`${t("gate.rules.remove")}${t("common.colon")}${targetShown(rule.target)}`}
-          onClick={() => void remove()}
-        >
-          <Trash2 size={16} />
-        </button>
-      </span>
+        ]}
+        status={
+          <StatusPill status={PILL[rule.result]}>
+            {resultText(rule.result)}
+          </StatusPill>
+        }
+        actions={
+          <RowActions
+            toggle={
+              <Toggle
+                label={`${rule.enabled ? t("gate.rules.on") : t("gate.rules.off")}${t("common.colon")}${whatText(rule.category, rule.action)} ${targetShown(rule.target)}`}
+                on={rule.enabled}
+                onChange={() => void flip()}
+              />
+            }
+            primary={{
+              icon: Pencil,
+              label: `${t("gate.rules.edit")}${t("common.colon")}${targetShown(rule.target)}`,
+              onClick: edit,
+            }}
+            items={[
+              {
+                icon: Trash2,
+                label: `${t("gate.rules.remove")}${t("common.colon")}${targetShown(rule.target)}`,
+                danger: true,
+                onSelect: () => void remove(),
+              },
+            ]}
+          />
+        }
+      />
     </li>
   );
 }
@@ -121,14 +124,17 @@ export function RulesPanel(props: { bot: number; mode?: string }) {
   );
 
   return (
-    <section className="card gate-panel" aria-label={t("gate.rules.list")}>
-      <h3 className="with-icon">
-        <ShieldCheck size={18} />
-        {template ? t("gate.rules.templateTitle") : t("gate.rules.title")}
-      </h3>
-      <p className="sub">
-        {template ? t("gate.rules.templateIntro") : t("gate.rules.intro")}
-      </p>
+    <Section
+      title={template ? t("gate.rules.templateTitle") : t("gate.rules.title")}
+      label={t("gate.rules.list")}
+      hint={template ? t("gate.rules.templateIntro") : t("gate.rules.intro")}
+      action={
+        <Button size="sm" onClick={() => setEditing("new")}>
+          <Plus size={16} />
+          {t("gate.rules.add")}
+        </Button>
+      }
+    >
       {mode === "allow_all" ? (
         <p className="gate-banner danger">{t("gate.rules.modeAllowAll")}</p>
       ) : null}
@@ -139,19 +145,13 @@ export function RulesPanel(props: { bot: number; mode?: string }) {
         <p className="msg bad">{error || t("gate.rules.loadFailed")}</p>
       ) : null}
       {rules && rules.length === 0 ? (
-        <p className="sub">{t("gate.rules.empty")}</p>
+        <EmptyState icon={ShieldCheck} text={t("gate.rules.empty")} />
       ) : null}
       <ul className="gate-rules">
         {(rules ?? []).map((r) => (
           <Row key={r.id} rule={r} edit={() => setEditing(r)} changed={load} />
         ))}
       </ul>
-      <div className="actions gate-add">
-        <Button size="sm" onClick={() => setEditing("new")}>
-          <Plus size={14} />
-          {t("gate.rules.add")}
-        </Button>
-      </div>
       <TryBox bot={bot} />
       {editing ? (
         <RuleDialog
@@ -164,6 +164,6 @@ export function RulesPanel(props: { bot: number; mode?: string }) {
           }}
         />
       ) : null}
-    </section>
+    </Section>
   );
 }

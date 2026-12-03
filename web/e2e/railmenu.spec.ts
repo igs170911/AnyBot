@@ -116,7 +116,10 @@ test("phone_manage_delete_dialog", async ({ browser }) => {
     const page = await ctx.newPage();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/#/manage/bot/${id}`);
-    await page.getByRole("button", { name: "更多", exact: true }).click();
+    await page
+      .getByRole("button", { name: "更多", exact: true })
+      .first()
+      .click();
     await page.getByRole("menuitem", { name: "刪除" }).click();
     await expect(page.getByRole("dialog", { name: "刪除" })).toBeVisible();
     await page.screenshot({

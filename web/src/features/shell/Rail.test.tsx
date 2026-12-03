@@ -168,7 +168,7 @@ describe("Rail", () => {
     const dlg = await screen.findByRole("dialog", { name: t("bots.delete") });
     expect(within(dlg).getByText(t("bots.deleteBody", { n: 4 }))).toBeTruthy();
     fireEvent.click(
-      within(dlg).getByRole("button", { name: t("bots.cancel") }),
+      within(dlg).getByRole("button", { name: t("common.cancel") }),
     );
     expect(api.called("DELETE /bots/:id")).toHaveLength(0);
 

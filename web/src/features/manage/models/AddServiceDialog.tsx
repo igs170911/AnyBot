@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Plus, RefreshCw, X } from "lucide-react";
+import { CircleAlert, CircleCheck, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import {
@@ -8,7 +8,10 @@ import {
   type TestResult,
 } from "../../../lib/api";
 import { Button } from "../../../ui/Button";
+import { FieldRow } from "../../../ui/FieldRow";
+import { IconButton } from "../../../ui/IconButton";
 import { Segmented } from "../../../ui/Segmented";
+import { TextField } from "../../../ui/TextField";
 import { AgentCards } from "./AgentCards";
 
 export function AddServiceDialog({
@@ -81,16 +84,13 @@ export function AddServiceDialog({
         aria-label={t("models.addService")}
       >
         <h2>
-          <Plus size={18} />
           {t("models.addService")}
-          <button
-            type="button"
-            className="icon-btn dialog-x"
-            aria-label={t("common.close")}
+          <IconButton
+            icon={X}
+            label={t("common.close")}
+            className="dialog-x"
             onClick={onAdded}
-          >
-            <X size={18} />
-          </button>
+          />
         </h2>
         <Segmented
           label={t("models.add.way")}
@@ -114,13 +114,16 @@ export function AddServiceDialog({
               }))}
               onChange={pick}
             />
-            <label className="field">
-              <span>{t("models.add.name")}</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} />
-            </label>
-            <label className="field">
-              <span>{t("models.add.url")}</span>
-              <input
+            <FieldRow label={t("models.add.name")}>
+              <TextField
+                aria-label={t("models.add.name")}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </FieldRow>
+            <FieldRow label={t("models.add.url")}>
+              <TextField
+                aria-label={t("models.add.url")}
                 className="mono"
                 value={url}
                 placeholder={t("models.add.urlHint")}
@@ -129,10 +132,10 @@ export function AddServiceDialog({
                   setResult(null);
                 }}
               />
-            </label>
-            <label className="field">
-              <span>{t("models.key.label")}</span>
-              <input
+            </FieldRow>
+            <FieldRow label={t("models.key.label")}>
+              <TextField
+                aria-label={t("models.key.label")}
                 type="password"
                 autoComplete="off"
                 value={key}
@@ -142,10 +145,10 @@ export function AddServiceDialog({
                   setResult(null);
                 }}
               />
-            </label>
+            </FieldRow>
             <div className="test-row">
               <Button disabled={busy || !url} onClick={test}>
-                <RefreshCw size={15} />
+                <RefreshCw size={16} />
                 {t("models.add.testConn")}
               </Button>
               {result?.ok === true && (

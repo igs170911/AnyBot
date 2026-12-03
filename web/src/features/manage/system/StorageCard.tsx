@@ -4,6 +4,9 @@ import { type Key, useT } from "../../../i18n";
 import { humanBytes } from "../../../lib/activityState";
 import { api, type Storage } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
+import { FieldRow } from "../../../ui/FieldRow";
+import { IconButton } from "../../../ui/IconButton";
+import { Section } from "../../../ui/Section";
 import { toast } from "../../../ui/toastStore";
 import "./storage.css";
 
@@ -23,49 +26,50 @@ export function StorageCard() {
       toast.saved(t("system.storage.copied"));
   };
   return (
-    <section className="card" data-testid="storage-card">
-      <h3>{t("system.storage.title")}</h3>
-      {failed ? (
-        <p className="msg bad">{t("system.storage.loadFailed")}</p>
-      ) : null}
-      {data ? (
-        <>
-          <div className="row storage-path">
-            <span className="sub">{t("system.storage.path")}</span>
-            <code data-testid="storage-path">{data.path}</code>
-            <button
-              type="button"
-              className="icon-btn"
-              title={t("system.storage.copy")}
-              aria-label={t("system.storage.copy")}
-              onClick={() => void copy()}
-            >
-              <Copy size={15} />
-            </button>
-          </div>
-          <ul className="storage-parts">
+    <div data-testid="storage-card">
+      <Section
+        title={t("system.storage.title")}
+        hint={
+          data
+            ? t("system.storage.total", { size: humanBytes(data.total) })
+            : undefined
+        }
+      >
+        {failed ? (
+          <p className="msg bad">{t("system.storage.loadFailed")}</p>
+        ) : null}
+        {data ? (
+          <>
+            <FieldRow label={t("system.storage.path")}>
+              <code className="storage-path" data-testid="storage-path">
+                {data.path}
+              </code>
+              <IconButton
+                icon={Copy}
+                label={t("system.storage.copy")}
+                onClick={() => void copy()}
+              />
+            </FieldRow>
             {data.parts.map((p) => (
-              <li key={p.id} data-part={p.id}>
-                <span>{t(`system.storage.${p.id}` as Key)}</span>
-                <span className="sub">
-                  {humanBytes(p.bytes)}
-                  {p.id === "logs" ? (
-                    <>
-                      {" · "}
-                      <a href="/api/system/logs" download="anybot-logs.txt">
-                        {t("system.storage.download")}
-                      </a>
-                    </>
-                  ) : null}
-                </span>
-              </li>
+              <div key={p.id} data-part={p.id}>
+                <FieldRow label={t(`system.storage.${p.id}` as Key)}>
+                  <span className="sub">
+                    {humanBytes(p.bytes)}
+                    {p.id === "logs" ? (
+                      <>
+                        {" · "}
+                        <a href="/api/system/logs" download="anybot-logs.txt">
+                          {t("system.storage.download")}
+                        </a>
+                      </>
+                    ) : null}
+                  </span>
+                </FieldRow>
+              </div>
             ))}
-          </ul>
-          <p className="sub">
-            {t("system.storage.total", { size: humanBytes(data.total) })}
-          </p>
-        </>
-      ) : null}
-    </section>
+          </>
+        ) : null}
+      </Section>
+    </div>
   );
 }

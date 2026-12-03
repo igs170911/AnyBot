@@ -117,8 +117,9 @@ test("values_are_dots_and_need_the_login_password", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/manage/security");
   const row = page.locator(".secret-row", { hasText: "threads" });
-  await expect(row.locator(".secret-dots")).toContainText("••••");
-  await row.getByRole("button", { name: "顯示 threads 的內容" }).click();
+  await expect(row).not.toContainText(PW);
+  await row.getByRole("button", { name: "更多" }).click();
+  await page.getByRole("menuitem", { name: "顯示 threads 的內容" }).click();
   const dlg = page.getByRole("dialog", { name: "threads 的內容" });
   await expect(dlg).not.toContainText(PW);
   await dlg.getByLabel("登入密碼").fill("not-the-password");
@@ -131,7 +132,7 @@ test("values_are_dots_and_need_the_login_password", async ({
   await expect(dlg).toContainText("me@example.com");
   await expect(dlg.locator(".secret-code")).toHaveText(/^\d{6}$/);
   await page.screenshot({ path: `${SCREENS}/secrets-reveal.png` });
-  await dlg.getByRole("button", { name: "關閉" }).click();
+  await dlg.getByRole("button", { name: "取消" }).click();
   await expect(dlg).toHaveCount(0);
 });
 

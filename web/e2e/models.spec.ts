@@ -46,12 +46,12 @@ test("try_streams_answer", async ({ page, context }) => {
     await expect(page.getByText("連上了，找到 2 個模型")).toBeVisible();
     await page.getByRole("button", { name: "加入", exact: true }).click();
 
-    const row = page.getByRole("button", { name: /測試服務/ });
+    const row = page.locator(".ui-list-row", { hasText: "測試服務" });
     await expect(row).toContainText("本機");
     await expect(row).toContainText("2 個模型");
     await page.screenshot({ path: `${SCREENS}/models.png` });
 
-    await row.click();
+    await row.locator(".ui-list-text").click();
     await page.getByLabel("問題").fill("嗨");
     await page.getByRole("button", { name: "試問一句" }).click();
     const answer = page.locator(".answer");
@@ -146,7 +146,7 @@ test("anthropic_try_streams_answer", async ({ page, context }) => {
     await expect(page.getByText("連上了，找到 1 個模型")).toBeVisible();
     await page.getByRole("button", { name: "加入", exact: true }).click();
 
-    await page.locator(".service-row", { hasText: "Claude" }).click();
+    await page.locator(".ui-list-text", { hasText: "Claude" }).click();
     await expect(page.getByText("已設定 ••••")).toBeVisible();
     await expect(page.getByRole("button", { name: "換一把" })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(CANARY);

@@ -113,29 +113,6 @@
   "features/files/files.css": {
     "spacing": 1
   },
-  "features/manage/bots/AdvancedCard.tsx": {
-    "native": 3
-  },
-  "features/manage/bots/BotHeader.tsx": {
-    "native": 3
-  },
-  "features/manage/bots/BotPage.tsx": {
-    "native": 1
-  },
-  "features/manage/bots/BotsPage.tsx": {
-    "native": 1
-  },
-  "features/manage/bots/GroupMembers.tsx": {
-    "native": 1
-  },
-  "features/manage/bots/NewBotDialog.tsx": {
-    "native": 2
-  },
-  "features/manage/bots/bots.css": {
-    "fontSize": 1,
-    "fontWeight": 2,
-    "spacing": 29
-  },
   "features/manage/bots/face/ColorCard.tsx": {
     "native": 7
   },
@@ -160,86 +137,6 @@
   "features/manage/bots/face/face-editor.css": {
     "fontWeight": 3,
     "spacing": 16
-  },
-  "features/manage/gate/RuleDialog.tsx": {
-    "native": 6
-  },
-  "features/manage/gate/RulesPanel.tsx": {
-    "native": 2
-  },
-  "features/manage/gate/TryBox.tsx": {
-    "native": 3
-  },
-  "features/manage/models/AddServiceDialog.tsx": {
-    "native": 4
-  },
-  "features/manage/models/AgentCards.tsx": {
-    "native": 2
-  },
-  "features/manage/models/KeyRow.tsx": {
-    "native": 1
-  },
-  "features/manage/models/PricePanel.tsx": {
-    "native": 2
-  },
-  "features/manage/models/ServiceRow.tsx": {
-    "native": 2
-  },
-  "features/manage/models/TestCard.tsx": {
-    "native": 1
-  },
-  "features/manage/models/TryAsk.tsx": {
-    "native": 2
-  },
-  "features/manage/models/models.css": {
-    "fontSize": 2,
-    "fontWeight": 1,
-    "spacing": 11
-  },
-  "features/manage/models/service.css": {
-    "fontSize": 13,
-    "fontWeight": 1,
-    "spacing": 32
-  },
-  "features/manage/security/ImportDialog.tsx": {
-    "native": 1
-  },
-  "features/manage/security/KindForms.tsx": {
-    "native": 4
-  },
-  "features/manage/security/RecoveryCard.tsx": {
-    "native": 3
-  },
-  "features/manage/security/RevealDialog.tsx": {
-    "native": 2
-  },
-  "features/manage/security/SecretDialog.tsx": {
-    "native": 6
-  },
-  "features/manage/security/SecretValue.tsx": {
-    "native": 1
-  },
-  "features/manage/security/SecretsCard.tsx": {
-    "native": 1
-  },
-  "features/manage/system/CustomCertForm.tsx": {
-    "native": 1
-  },
-  "features/manage/system/Diagnostics.tsx": {
-    "native": 1
-  },
-  "features/manage/system/FilesCard.tsx": {
-    "native": 1
-  },
-  "features/manage/system/HttpsCard.tsx": {
-    "native": 4
-  },
-  "features/manage/system/StorageCard.tsx": {
-    "native": 1
-  },
-  "features/manage/system/https.css": {
-    "fontSize": 5,
-    "spacing": 32
   },
   "features/notify/NotifyDialog.tsx": {
     "native": 5

@@ -1,4 +1,4 @@
-import { Check, Copy, ShieldCheck } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError } from "../../../lib/api";
@@ -6,6 +6,10 @@ import { copyText } from "../../../lib/clipboard";
 import { codedText } from "../../../lib/codedText";
 import { secretsApi } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
+import { Disclosure } from "../../../ui/Disclosure";
+import { Section } from "../../../ui/Section";
+import { TextArea } from "../../../ui/TextArea";
+import { TextField } from "../../../ui/TextField";
 import { saving } from "../../../ui/toastStore";
 import { Words } from "./Words";
 
@@ -25,7 +29,7 @@ export function RecoveryCard({
   const [password, setPassword] = useState("");
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
-  const [restoring, setRestoring] = useState(locked !== null);
+  const restoring = locked !== null;
   const [typed, setTyped] = useState("");
 
   async function show(pw?: string) {
@@ -59,33 +63,33 @@ export function RecoveryCard({
     });
     if (ok) {
       setTyped("");
-      setRestoring(false);
       onChanged();
     }
   }
 
   return (
-    <section className="card recovery">
-      <div className="secrets-head">
-        <h3>
-          <ShieldCheck size={16} /> {t("security.recovery.title")}
-        </h3>
-      </div>
+    <Section
+      title={t("security.recovery.title")}
+      hint={t("security.recovery.blurb")}
+    >
       {locked && (
         <p className="error" role="alert">
           {t("security.recovery.locked", { reason: codedText(locked) })}
         </p>
       )}
-      <p className="sub">{t("security.recovery.blurb")}</p>
       {!acknowledged && !words && (
-        <Button variant="primary" onClick={() => show()}>
-          {t("security.recovery.show")}
-        </Button>
+        <div>
+          <Button variant="primary" onClick={() => show()}>
+            {t("security.recovery.show")}
+          </Button>
+        </div>
       )}
       {acknowledged && !words && !asking && (
-        <Button onClick={() => setAsking(true)}>
-          {t("security.recovery.again")}
-        </Button>
+        <div>
+          <Button onClick={() => setAsking(true)}>
+            {t("security.recovery.again")}
+          </Button>
+        </div>
       )}
       {asking && (
         <form
@@ -95,7 +99,7 @@ export function RecoveryCard({
             show(password);
           }}
         >
-          <input
+          <TextField
             type="password"
             aria-label={t("security.recovery.password")}
             placeholder={t("security.recovery.password")}
@@ -116,7 +120,7 @@ export function RecoveryCard({
           <Words words={words} />
           <div className="actions">
             <Button onClick={copy}>
-              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? <Check size={16} /> : <Copy size={16} />}
               {copied
                 ? t("security.recovery.copied")
                 : t("security.recovery.copy")}
@@ -138,25 +142,29 @@ export function RecoveryCard({
           {error}
         </p>
       )}
-      <details
-        className="recovery-restore"
-        open={restoring}
-        onToggle={(e) => setRestoring(e.currentTarget.open)}
+      <Disclosure
+        title={t("security.recovery.restoreSummary")}
+        defaultOpen={restoring}
       >
-        <summary>{t("security.recovery.restoreSummary")}</summary>
-        <textarea
-          aria-label={t("security.recovery.wordsLabel")}
-          rows={3}
-          placeholder={t("security.recovery.wordsPlaceholder")}
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-        />
-        <div className="actions">
-          <Button variant="primary" disabled={!typed.trim()} onClick={restore}>
-            {t("security.recovery.unlock")}
-          </Button>
+        <div className="recovery-restore">
+          <TextArea
+            aria-label={t("security.recovery.wordsLabel")}
+            rows={3}
+            placeholder={t("security.recovery.wordsPlaceholder")}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <div className="actions">
+            <Button
+              variant="primary"
+              disabled={!typed.trim()}
+              onClick={restore}
+            >
+              {t("security.recovery.unlock")}
+            </Button>
+          </div>
         </div>
-      </details>
-    </section>
+      </Disclosure>
+    </Section>
   );
 }
