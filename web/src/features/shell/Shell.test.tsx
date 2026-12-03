@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { fakeApi } from "../../lib/fakeApi.testutil";
 import { emit, link, started } from "./events.testutil";
 import { bot } from "./fixtures.testutil";
 
@@ -18,7 +18,6 @@ vi.mock(
   async () => (await import("./events.testutil")).eventStreamMock,
 );
 
-import { OpenBar } from "./OpenBar";
 import { ReconnectBar } from "./ReconnectBar";
 import { Shell } from "./Shell";
 import { useAnswering } from "./useAnswering";
@@ -52,7 +51,6 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  document.documentElement.removeAttribute("data-open-bar");
   delete document.documentElement.dataset.theme;
 });
 
@@ -96,6 +94,20 @@ describe("Shell", () => {
     );
     view.unmount();
     expect(started.stop).toBe(p0 + 1);
+  });
+
+  // FR-gate-3: allow-all is shown in the Bot's permission setting, not by a bar across the site
+  it("shows no bar when a Bot is in allow-all mode", async () => {
+    fakeApi({
+      ...base(),
+      "GET /gate/open": { bots: [{ id: 1, name: "Alpha" }] },
+    });
+    const view = shell();
+    await waitFor(() =>
+      expect(document.documentElement.dataset.theme).toBe("dark"),
+    );
+    expect(view.container.querySelector(".open-bar")).toBeNull();
+    expect(document.documentElement.hasAttribute("data-open-bar")).toBe(false);
   });
 
   it("the manage route shows the manage slot instead of the chat shell", async () => {
@@ -184,69 +196,6 @@ describe("ReconnectBar", () => {
     expect(screen.getByRole("status").textContent).toBe(
       t("shell.reconnecting"),
     );
-  });
-});
-
-describe("OpenBar", () => {
-  it("is silent when no bot is in allow-all mode", async () => {
-    const api = fakeApi({ "GET /gate/open": { bots: [] } });
-    const { container } = render(<OpenBar />);
-    await waitFor(() => expect(api.called("GET /gate/open")).toHaveLength(1));
-    expect(container.textContent).toBe("");
-    expect(document.documentElement.hasAttribute("data-open-bar")).toBe(false);
-  });
-
-  it("names the open bots and one click puts them back on rules", async () => {
-    let open = [
-      { id: 1, name: "Alpha" },
-      { id: 2, name: "Beta" },
-    ];
-    const api = fakeApi({
-      "GET /gate/open": () => ({ bots: open }),
-      "PUT /settings/:key": () => {
-        open = [];
-        return {};
-      },
-    });
-    render(<OpenBar />);
-    await screen.findByText(t("shell.openBar", { names: "Alpha、Beta" }));
-    expect(document.documentElement.hasAttribute("data-open-bar")).toBe(true);
-    fireEvent.click(
-      screen.getByRole("button", { name: t("shell.openBarBack") }),
-    );
-    await waitFor(() =>
-      expect(api.called("PUT /settings/:key")).toHaveLength(2),
-    );
-    expect(api.called("PUT /settings/:key")[0].path).toBe(
-      "/settings/bot.permission_mode",
-    );
-    expect(
-      api.called("PUT /settings/:key")[0].url.searchParams.get("bot"),
-    ).toBe("1");
-    expect(
-      api.called("PUT /settings/:key")[1].url.searchParams.get("bot"),
-    ).toBe("2");
-    expect(api.called("PUT /settings/:key")[0].body).toEqual({
-      value: "rules",
-    });
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
-  });
-
-  it("looks again when a setting or a bot changes", async () => {
-    const api = fakeApi({ "GET /gate/open": { bots: [] } });
-    render(<OpenBar />);
-    await waitFor(() => expect(api.called("GET /gate/open")).toHaveLength(1));
-    act(() => emit("setting.changed"));
-    act(() => emit("bot.updated"));
-    act(() => emit("turn.ended"));
-    await waitFor(() => expect(api.called("GET /gate/open")).toHaveLength(3));
-  });
-
-  it("ignores a failing read", async () => {
-    fakeApi({ "GET /gate/open": () => reply(500, {}) });
-    const { container } = render(<OpenBar />);
-    await act(async () => {});
-    expect(container.textContent).toBe("");
   });
 });
 
