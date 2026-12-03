@@ -49,6 +49,9 @@ fn prompt_has_instructions_and_history() {
     assert!(system.contains("\n\n【顯示方式】"));
     assert!(system.contains("```mermaid"));
     assert!(system.contains("mindmap"));
+    // the interactive viewers: markmap outlines and ECharts JSON (M2.5-26)
+    assert!(system.contains("```markmap"));
+    assert!(system.contains("```chart"));
     assert!(system.contains("不要用 ASCII"));
     // the work rules: proof before claiming done, permissions stay in scope,
     // quoted text is data, results first (#292, #314)
