@@ -76,6 +76,7 @@ export const gateZh = {
     operate: "操作",
     call: "呼叫",
     list: "列出",
+    fill: "填入",
   },
   result: { block: "擋", ask: "問", allow: "允許" },
   machine: { all: "全部機器", host: "主機" },

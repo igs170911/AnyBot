@@ -2,7 +2,7 @@
 //! doing (dialogs, requests, navigations waiting for the gate) and the
 //! commands every action builds on.
 
-use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,7 @@ use crate::error::{Error, Result};
 use crate::guard;
 use crate::instance::Tab;
 
-const COMMON: &str = include_str!("js/common.js");
+pub(crate) const COMMON: &str = include_str!("js/common.js");
 
 /// How long after the last sign of activity a page counts as settled.
 const QUIET: Duration = Duration::from_millis(400);
@@ -60,6 +60,7 @@ pub struct PageState {
     last_event: Mutex<Instant>,
     blocked: Mutex<Vec<String>>,
     allowed_once: Mutex<Vec<String>>,
+    secret_filled: AtomicBool,
 }
 
 impl PageState {
@@ -73,6 +74,7 @@ impl PageState {
             last_event: Mutex::new(Instant::now()),
             blocked: Mutex::default(),
             allowed_once: Mutex::default(),
+            secret_filled: AtomicBool::new(false),
         }
     }
 
@@ -117,6 +119,16 @@ impl PageState {
                 true
             })
         })
+    }
+
+    /// A saved secret was typed into this tab: from now on it takes no `eval` (FR-sec-17).
+    pub(crate) fn mark_secret(&self) {
+        self.secret_filled.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether a saved secret was ever typed into this tab.
+    pub fn has_secret(&self) -> bool {
+        self.secret_filled.load(Ordering::Relaxed)
     }
 
     fn touch(&self) {
@@ -262,6 +274,20 @@ impl Page {
         let (url, _) = self.url_title().await;
         let args = json!({ "action": action, "url": url, "text": text });
         guard::ask_gate(self, &self.gate, "browser", args).await
+    }
+
+    /// Ask the gate whether the secret `id` of `kind` may be filled in at `url`,
+    /// the tab's own address; `listed` is whether a login lists that site (FR-sec-13 to 15).
+    pub async fn ask_fill(
+        &self,
+        id: i64,
+        kind: &str,
+        listed: bool,
+        url: &str,
+    ) -> std::result::Result<(), String> {
+        let args =
+            json!({ "action": "fill", "url": url, "secret": id, "kind": kind, "listed": listed });
+        guard::ask_gate_in(self, &self.gate, "browser", Some("secret"), args).await
     }
 
     /// Ask the gate whether the file at `path` (already a real path) may be read, as `read_file` is asked.

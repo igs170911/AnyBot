@@ -148,7 +148,7 @@ pub const NOTE_REREAD: &str = "頁面變了就重新 read；編號找不到時�
 
 pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
 
-pub const NOTE_LOGIN: &str = "需要登入或碰到驗證碼時，不要硬試，問使用者。";
+pub const NOTE_LOGIN: &str = "需要登入時，先用 vault_list 看有沒有存過；有的話用 type 帶 secret 和 field 填（不要自己問密碼、也看不到值）。沒存過，或碰到圖形驗證碼時，不要硬試，問使用者。";
 
 #[cfg(test)]
 mod tests;
@@ -196,6 +196,8 @@ pub fn dialog_answered(accept: bool) -> String {
 
 pub const EVAL_WRITES: &str =
     "eval 只能讀頁面，這段腳本會改東西，沒有執行。要改頁面請用 click、type 這些動作。";
+pub const EVAL_AFTER_SECRET: &str =
+    "這個分頁填過秘密（帳密、卡片），之後不能再用 eval。要看頁面請用 read 或 screenshot。";
 pub const NOT_FILE_INPUT: &str = "這個元素不是選檔案的欄位，不能用 upload";
 
 pub fn no_such_file(path: &str) -> String {
@@ -241,4 +243,31 @@ pub fn fetch_failed(why: &str) -> String {
 
 pub fn fetch_redirect_blocked(url: &str, why: &str) -> String {
     format!("轉址到 {url} 被擋下：{why}")
+}
+
+pub const NO_VAULT: &str = "這裡沒有秘密庫，不能填秘密";
+pub const FILL_NEED_FIELD: &str = "要填哪一欄：field 要寫 username、password 或 otp（卡片：number、expiry、cvv、holder；聯絡資訊：name、phone、email、address）";
+pub const FILL_NO_VALUE: &str = "這筆秘密沒有這一欄的值";
+pub const FILL_URL_CHANGED: &str = "等待核准的時候分頁換了網址，已取消填入";
+pub const FILL_CARD_HTTPS: &str = "卡片只填進 https 的網頁（本機 localhost 除外），這個網頁不是";
+pub const FILL_NO_FIELD: &str = "頁面上找不到這一欄；可以先 read，再用 id 指定";
+
+pub fn no_such_secret(id: i64) -> String {
+    format!("沒有編號 {id} 的秘密；用 vault_list 看有哪些")
+}
+
+pub fn not_fillable(name: &str) -> String {
+    format!("「{name}」不是登入資訊、卡片或聯絡資訊，不能填進網頁")
+}
+
+pub fn bad_fill_field(field: &str) -> String {
+    format!("這種秘密沒有「{field}」這一欄")
+}
+
+pub fn fill_refused(why: &str) -> String {
+    format!("沒有填入：{why}")
+}
+
+pub fn secret_filled(name: &str, field: &str, label: &str) -> String {
+    format!("已把「{name}」的 {field} 填進「{label}」（值不顯示）")
 }

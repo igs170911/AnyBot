@@ -47,6 +47,8 @@ pub fn schema() -> Value {
             "id": { "type": "integer", "description": "the number [n] of the element from read" },
             "text": { "type": "string", "description": "the visible text of the element, when there is no id" },
             "value": { "type": "string", "description": "type: what to put in the field; select: the option" },
+            "secret": { "type": "integer", "description": "type: the number of a saved login, card or contact (from vault_list) to fill in instead of value; you never see what it holds" },
+            "field": { "type": "string", "description": "type with secret: which part (username, password or otp for a login; number, expiry, cvv, holder for a card; name, phone, email, address for a contact). Without id or text the field is found on the page" },
             "clear": { "type": "boolean", "description": "type: empty the field first (default true)" },
             "submit": { "type": "boolean", "description": "type: press Enter afterwards" },
             "key": { "type": "string", "description": "press: a key such as Enter, Tab, Escape, ArrowDown" },

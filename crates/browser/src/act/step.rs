@@ -148,6 +148,11 @@ async fn key(page: &Page, name: &str) -> Result<()> {
     page.input("Input.dispatchKeyEvent", up).await
 }
 
+/// Press Enter (after a secret was filled in).
+pub(super) async fn press_enter(page: &Page) -> Result<()> {
+    key(page, "Enter").await
+}
+
 async fn press(page: &Page, args: &Value) -> Result<String> {
     let name = arg(args, "key").ok_or_else(|| Error::Other(words::need("key")))?;
     if key_of(name).is_none() {
@@ -273,6 +278,9 @@ pub async fn run(
     let text = match action {
         "click" => click(&page, args).await?,
         "hover" => hover(&page, args).await?,
+        "type" if args.get("secret").is_some() => {
+            super::secret::fill(browser, &page, args, ctx).await?
+        }
         "type" => type_text(&page, args).await?,
         "press" => press(&page, args).await?,
         "select" => select(&page, args).await?,

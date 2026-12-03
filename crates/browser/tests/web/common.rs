@@ -194,8 +194,31 @@ impl Call {
 
     /// Like `new`, with `gate` judging the steps the browser asks about.
     pub async fn with_gate(name: &str, exe: PathBuf, gate: Arc<dyn anybot_tools::Gate>) -> Self {
+        Self::with_vault(name, exe, gate, false).await
+    }
+
+    /// Like `with_gate`; with `vault`, `type` can fill saved secrets (the key is a `master.key` next to the database).
+    pub async fn with_vault(
+        name: &str,
+        exe: PathBuf,
+        gate: Arc<dyn anybot_tools::Gate>,
+        vault: bool,
+    ) -> Self {
         let setup = anybot_tools::test_support::setup(&format!("call-{name}"), 0).await;
-        let browser = Browser::new(setup.db.clone(), gate).with_executable(exe);
+        let mut browser = Browser::new(setup.db.clone(), gate).with_executable(exe);
+        if vault {
+            let dir = ok(
+                setup
+                    .db
+                    .path()
+                    .parent()
+                    .map(Path::to_path_buf)
+                    .ok_or("no folder"),
+                "the database folder",
+            );
+            let source = Arc::new(anybot_store::FileSource::new(&dir));
+            browser = browser.with_vault(anybot_store::Vault::new(source));
+        }
         let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
         let tool = browser.tools(&check).remove(0);
         let (ctx, stop) = setup.ctx("call");

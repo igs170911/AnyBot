@@ -17,6 +17,16 @@ pub const MAX_WIDTH: f64 = 1280.0;
 pub const MAX_HEIGHT: f64 = 4000.0;
 
 const BOXES: &str = include_str!("js/shot.js");
+const MASK: &str = include_str!("js/mask.js");
+
+/// Turn the black blocks over password and card fields on or off (FR-sec-12).
+async fn mask(page: &Page, on: bool) -> Result<Value> {
+    let common = crate::page::COMMON;
+    page.evaluate(&format!(
+        "(function(){{var AB={common};return ({MASK})({on});}})()"
+    ))
+    .await
+}
 
 /// The part of a page of `w`×`h` that is shot, and the scale it is shot at.
 pub fn clip_of(w: f64, h: f64) -> (f64, f64, f64) {
@@ -40,6 +50,8 @@ async fn capture(page: &Page, boxes: bool) -> Result<Vec<u8>> {
         scan(page, None).await?;
         page.evaluate(&format!("({BOXES})(true)")).await?;
     }
+    // password and card fields are covered whether or not the boxes are drawn
+    let masked = mask(page, true).await;
     let shot = async {
         let m = page.cmd("Page.getLayoutMetrics", json!({})).await?;
         let size = |k: &str| {
@@ -53,6 +65,9 @@ async fn capture(page: &Page, boxes: bool) -> Result<Vec<u8>> {
         page.cmd("Page.captureScreenshot", params).await
     }
     .await;
+    if masked.is_ok() {
+        let _ = mask(page, false).await;
+    }
     if boxes {
         // the boxes are never left on the page, whether the shot worked or not
         let _ = page.evaluate(&format!("({BOXES})(false)")).await;
