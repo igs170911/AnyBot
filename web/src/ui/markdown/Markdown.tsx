@@ -7,17 +7,20 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkAlert from "remark-github-blockquote-alert";
 import type { PluggableList } from "unified";
 import { type Key, t } from "../../i18n";
+import { type MentionBot, useMentionBots } from "../../lib/mentions";
+import { Mention } from "../Mention";
 import { CodeBlock } from "./CodeBlock";
 import { Diagram } from "./diagram/Diagram";
 import { diagramKind } from "./diagram/kind";
 import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
+import { MENTION_HREF, remarkMention } from "./remarkMention";
 import { Table, Th } from "./Table";
 import "./markdown.css";
 import "./rich.css";
@@ -81,9 +84,21 @@ function textOf(node: unknown): string {
   return (n.children ?? []).map(textOf).join("");
 }
 
-function makeComponents(live: boolean, total: number): Components {
+function makeComponents(
+  live: boolean,
+  total: number,
+  bots: MentionBot[],
+): Components {
   return {
-    a: ({ href, children }) => <SafeLink href={href}>{children}</SafeLink>,
+    a: ({ href, children }) => {
+      if (href?.startsWith(MENTION_HREF)) {
+        const bot = bots.find(
+          (b) => b.id === Number(href.slice(MENTION_HREF.length)),
+        );
+        if (bot) return <Mention bot={bot}>{children}</Mention>;
+      }
+      return <SafeLink href={href}>{children}</SafeLink>;
+    },
     table: ({ children }) => <Table>{children}</Table>,
     th: ({ children }) => <Th>{children}</Th>,
     p: ({ className, children }) => (
@@ -155,6 +170,8 @@ export const Markdown = memo(function Markdown(props: {
   const { text, streaming = false } = props;
   const live = streaming && hasOpenFence(text);
   const math = useMath(text);
+  const bots = useMentionBots();
+  const mention = useMemo(() => remarkMention(bots), [bots]);
   const root = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ srcs: string[]; index: number }>();
   const open = useCallback((src: string) => {
@@ -167,9 +184,14 @@ export const Markdown = memo(function Markdown(props: {
     <div className="md" ref={root}>
       <GalleryContext.Provider value={open}>
         <ReactMarkdown
-          remarkPlugins={[remarkGfm, remarkAlert, ...(math?.remark ?? [])]}
+          remarkPlugins={[
+            remarkGfm,
+            remarkAlert,
+            mention,
+            ...(math?.remark ?? []),
+          ]}
           rehypePlugins={math?.rehype}
-          components={makeComponents(live, text.trimEnd().length)}
+          components={makeComponents(live, text.trimEnd().length, bots)}
         >
           {text}
         </ReactMarkdown>

@@ -7,6 +7,7 @@ import { KindIcon, Ticks } from "./files/fileBits";
 import { Table as FileTable } from "./files/Table";
 import { TickButton } from "./files/ViewsPopover";
 import { Workbook } from "./files/Workbook";
+import { Mention, MentionText } from "./Mention";
 import { CodeBlock } from "./markdown/CodeBlock";
 import { Diagram } from "./markdown/diagram/Diagram";
 import { DiagramFailed } from "./markdown/diagram/Failed";
@@ -60,6 +61,16 @@ export function DesignRich() {
         <p>
           <Linkify text="https://example.com/a" />{" "}
           <SafeLink href="https://example.com">example</SafeLink>
+        </p>
+        <h2>{t("ui.design.mention")}</h2>
+        <p>
+          <Mention bot={{ id: 1, name: "AnyBot", gone: false }}>
+            @AnyBot
+          </Mention>{" "}
+          <Mention bot={{ id: 2, name: "Old", gone: true }}>@Old</Mention>
+        </p>
+        <p>
+          <MentionText text="@AnyBot" />
         </p>
         <h2>{t("ui.design.mdImage")}</h2>
         <Image src={PICTURE} alt="sample" />
