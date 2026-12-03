@@ -84,3 +84,32 @@ fn the_skill_list_is_the_last_part_of_the_system_message_and_never_changes() {
     let none = build_messages_with("你是助理", &events, &Files::new(), Replay::default());
     assert!(!none[0].text_joined().contains("技能"));
 }
+
+// FR-skill-14, FR-chat-6
+#[test]
+fn a_slash_and_a_skill_name_becomes_the_instruction_to_read_that_skill() {
+    let events = vec![
+        user(1, 1_000, "/XLSX 把這份轉成表格"),
+        user(2, 2_000, "/etc/hosts 是什麼"),
+        user(3, 3_000, "/pdf"),
+    ];
+    let replay = Replay {
+        skills: Some("pdf: 處理 PDF\nxlsx: 做試算表"),
+        ..Replay::default()
+    };
+    let m = build_messages_with("", &events, &Files::new(), replay);
+    let text = m[1].text_joined();
+    assert!(
+        text.contains("use_skill") && text.contains("「xlsx」"),
+        "{text}"
+    );
+    assert!(text.contains("使用者要做的事：把這份轉成表格"));
+    assert!(
+        text.contains("/etc/hosts 是什麼"),
+        "not a skill: left as typed"
+    );
+    assert!(text.contains("「pdf」") && !text.contains("/pdf"));
+    // a Bot that does not know the skill sees the words as typed
+    let none = build_messages_with("", &events, &Files::new(), Replay::default());
+    assert!(none[1].text_joined().contains("/XLSX 把這份轉成表格"));
+}

@@ -15,6 +15,7 @@ mod search;
 mod secrets;
 mod settings;
 mod setup;
+mod skills;
 mod storage;
 mod tasks;
 mod threads;
@@ -53,5 +54,6 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(threads::routes())
         .merge(search::routes())
         .merge(secrets::routes())
+        .merge(skills::routes())
         .layer(axum::middleware::from_fn_with_state(state, auth::guard))
 }

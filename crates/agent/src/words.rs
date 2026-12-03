@@ -85,6 +85,19 @@ pub fn skills_section(lines: &str) -> String {
     format!("【你會的技能】要用哪個，先呼叫 use_skill 讀全文再做：\n{lines}")
 }
 
+/// What a message that starts with `/name` becomes for the model when `name`
+/// is a skill the Bot knows (FR-skill-14); `args` is what follows the name.
+pub fn slash_instruction(name: &str, args: &str) -> String {
+    let task = if args.is_empty() {
+        String::new()
+    } else {
+        format!("\n使用者要做的事：{args}")
+    };
+    format!(
+        "使用者指定用「{name}」這個技能：先呼叫 use_skill（name 填 {name}，arguments 填下面使用者寫的內容）讀它的做法，再照做。{task}"
+    )
+}
+
 /// A message the user sent while the Bot was working, as the model reads it.
 pub fn interjected(text: &str) -> String {
     format!(

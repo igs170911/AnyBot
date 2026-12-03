@@ -58,6 +58,41 @@ pub async fn offered(db: &Db, bot: i64) -> Vec<SkillRow> {
     db.skills_of_bot(bot, only_ticked).await.unwrap_or_default()
 }
 
+/// What the 「/」 menu shows for one skill.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlashEntry {
+    /// The skill's id.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Its description.
+    pub description: String,
+    /// What to type after the name (`argument-hint`).
+    pub hint: String,
+}
+
+/// The skills `bot` is offered, as the 「/」 menu lists them (FR-chat-6, FR-skill-15).
+pub async fn slash_entries(db: &Db, bot: i64) -> Vec<SlashEntry> {
+    let mut out = Vec::new();
+    for s in offered(db, bot).await {
+        let md = db.skill_file(s.id, "SKILL.md").await.ok().flatten();
+        let hint = md
+            .map(|f| {
+                crate::format::split(&String::from_utf8_lossy(&f.content))
+                    .0
+                    .argument_hint
+            })
+            .unwrap_or_default();
+        out.push(SlashEntry {
+            id: s.id,
+            name: s.name,
+            description: s.description,
+            hint,
+        });
+    }
+    out
+}
+
 /// Gives the agent the skill list of each Bot.
 #[derive(Debug, Clone)]
 pub struct SkillsContext {
@@ -153,5 +188,29 @@ mod tests {
         assert_eq!(ctx.skills_index(s.bot).await, "a: a 做法");
         assert_eq!(ctx.skills_index(s.bot).await, ctx.skills_index(s.bot).await);
         let _ = a;
+    }
+
+    // FR-chat-6
+    #[tokio::test]
+    async fn the_slash_menu_lists_the_skills_with_their_hints() {
+        let s = anybot_tools::test_support::setup("skills-slash", 0).await;
+        let md = "---\nname: xlsx\ndescription: d\nargument-hint: \"[file]\"\n---\nx";
+        s.db.skill_save(NewSkill {
+            id: None,
+            name: "xlsx".into(),
+            description: "做表".into(),
+            source: "manual".into(),
+            builtin_key: None,
+            note: String::new(),
+            files: vec![SkillFile::new("SKILL.md", md.as_bytes().to_vec())],
+        })
+        .await
+        .unwrap();
+        let list = slash_entries(&s.db, s.bot).await;
+        assert_eq!(list.len(), 1);
+        assert_eq!(
+            (list[0].name.as_str(), list[0].hint.as_str()),
+            ("xlsx", "[file]")
+        );
     }
 }

@@ -78,15 +78,33 @@ fn push_parts(out: &mut Vec<Message>, role: Role, parts: Vec<Part>) {
     });
 }
 
+/// `/name rest` as the instruction to use that skill, when `name` is one of
+/// the skills in `index` (the lines `name: description` of the prompt),
+/// ignoring case (FR-skill-14, FR-chat-6). Anything else is not a command.
+fn slash_skill(text: &str, index: Option<&str>) -> Option<String> {
+    let rest = text.trim_start().strip_prefix('/')?;
+    let (typed, args) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
+    let name = index?
+        .lines()
+        .filter_map(|l| l.split_once(": ").map(|(n, _)| n))
+        .find(|n| !typed.is_empty() && n.to_lowercase() == typed.to_lowercase())?;
+    Some(crate::words::slash_instruction(name, args.trim()))
+}
+
 /// A user message: its words (if any), then what its files become.
-fn user_parts(e: &Event, files: &Files) -> Vec<Part> {
+fn user_parts(e: &Event, files: &Files, skills: Option<&str>) -> Vec<Part> {
     let body: Value = serde_json::from_str(&e.data.body).unwrap_or(Value::Null);
     // a message sent while the Bot worked says so (#292)
     let wrap = |t: String| match body.get("interjected").and_then(Value::as_bool) {
         Some(true) => crate::words::interjected(&t),
         _ => t,
     };
-    let mut parts: Vec<Part> = text_of(e).map(wrap).into_iter().map(Part::Text).collect();
+    let mut parts: Vec<Part> = text_of(e)
+        .map(|t| slash_skill(&t, skills).unwrap_or(t))
+        .map(wrap)
+        .into_iter()
+        .map(Part::Text)
+        .collect();
     for a in attachments_of(&body) {
         parts.extend(attach::parts_for(&a, files));
     }
@@ -192,7 +210,7 @@ fn build(
         match kind {
             "chat.user" => {
                 calls.flush(&mut out);
-                let mut parts = user_parts(e, files);
+                let mut parts = user_parts(e, files, replay.skills);
                 if group.is_some() && !parts.is_empty() {
                     // in a group the user's words are labelled like the members'
                     match parts.first_mut() {

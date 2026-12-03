@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
-import type { AttachmentInfo, Bot } from "../../lib/api";
+import type { AttachmentInfo, Bot, SlashSkill } from "../../lib/api";
 import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
 import { pastedName, useAttachments } from "./attachments";
 import { GroupPlus, MentionList } from "./GroupExtras";
@@ -14,6 +14,9 @@ import {
 import { asQuote } from "./quote";
 import { ReplyBar } from "./ReplyQuote";
 import { SendButtons } from "./SendButtons";
+import { SlashList } from "./SlashList";
+import { applySlash, matchSkills, type SlashQuery, slashQuery } from "./slash";
+import { useBotSkills } from "./useBotSkills";
 
 /** The input box. Enter sends, Shift+Enter breaks the line, Ctrl/Cmd+Enter interjects. */
 export function Composer(props: {
@@ -50,7 +53,10 @@ export function Composer(props: {
   const [active, setActive] = useState(0);
   const matches =
     at && props.group ? matchMembers(props.group.members, at.query) : [];
-  const picking = matches.length > 0;
+  const [slash, setSlash] = useState<SlashQuery | null>(null);
+  const skills = useBotSkills(props.botId, slash !== null);
+  const slashMatches = slash ? matchSkills(skills, slash.query) : [];
+  const picking = matches.length > 0 || slashMatches.length > 0;
 
   const [replying, setReplying] = useState<{
     text: string;
@@ -65,7 +71,19 @@ export function Composer(props: {
 
   const look = (el: HTMLTextAreaElement) => {
     setAt(props.group ? mentionQuery(el.value, el.selectionStart) : null);
+    setSlash(props.group ? null : slashQuery(el.value, el.selectionStart));
     setActive(0);
+  };
+  const pickSkill = (s: SlashSkill) => {
+    const el = box.current;
+    if (!el) return;
+    const r = applySlash(s);
+    setText(r.text);
+    setSlash(null);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(r.caret, r.caret);
+    });
   };
   const pick = (b: Bot) => {
     const el = box.current;
@@ -140,6 +158,14 @@ export function Composer(props: {
             anchor={bar}
           />
         ) : null}
+        {slashMatches.length > 0 ? (
+          <SlashList
+            matches={slashMatches}
+            active={active}
+            pick={pickSkill}
+            anchor={bar}
+          />
+        ) : null}
         <PaperclipButton onPick={att.add} />
         <textarea
           ref={box}
@@ -158,21 +184,24 @@ export function Composer(props: {
           onClick={(e) => look(e.currentTarget)}
           onKeyDown={(e) => {
             if (picking && !e.nativeEvent.isComposing) {
-              const n = matches.length;
-              const chosen = matches[active];
+              const n = matches.length || slashMatches.length;
+              const bot = matches[active];
+              const skill = bot ? undefined : slashMatches[active];
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
                 setActive((active + (e.key === "ArrowDown" ? 1 : n - 1)) % n);
                 return;
               }
-              if ((e.key === "Enter" || e.key === "Tab") && chosen) {
+              if ((e.key === "Enter" || e.key === "Tab") && (bot || skill)) {
                 e.preventDefault();
-                pick(chosen);
+                if (bot) pick(bot);
+                else if (skill) pickSkill(skill);
                 return;
               }
               if (e.key === "Escape") {
                 e.preventDefault();
                 setAt(null);
+                setSlash(null);
                 return;
               }
             }

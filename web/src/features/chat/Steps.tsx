@@ -1,4 +1,4 @@
-import { Wrench } from "lucide-react";
+import { Puzzle, Wrench } from "lucide-react";
 import { useState } from "react";
 import type { Key } from "../../i18n";
 import { t, useT } from "../../i18n";
@@ -25,28 +25,48 @@ export function Steps({
     <ul className="steps" aria-label={t("chat.steps.label")}>
       {steps.map((s) => (
         <li key={s.id} className="step" data-state={s.state}>
-          <button
-            type="button"
-            className="step-line"
-            title={resultTip(s.result)}
-            aria-expanded={open === s.id}
-            onClick={() => setOpen(open === s.id ? null : s.id)}
-          >
-            <Wrench size={13} />
-            <StatusPill status={stateStatus(s.state)}>
-              {stateLabel(s.state)}
-            </StatusPill>
-            <b>{s.name}</b>
-            {s.decision ? (
-              <span className="step-decision">
-                {t(`gate.decision.${s.decision}` as Key)}
-              </span>
-            ) : null}
-            <span className="step-args">{argLine(s.args)}</span>
-          </button>
+          {s.detail?.kind === "skill" ? (
+            <SkillLine step={s} />
+          ) : (
+            <button
+              type="button"
+              className="step-line"
+              title={resultTip(s.result)}
+              aria-expanded={open === s.id}
+              onClick={() => setOpen(open === s.id ? null : s.id)}
+            >
+              <Wrench size={13} />
+              <StatusPill status={stateStatus(s.state)}>
+                {stateLabel(s.state)}
+              </StatusPill>
+              <b>{s.name}</b>
+              {s.decision ? (
+                <span className="step-decision">
+                  {t(`gate.decision.${s.decision}` as Key)}
+                </span>
+              ) : null}
+              <span className="step-args">{argLine(s.args)}</span>
+            </button>
+          )}
           {open === s.id ? <StepResult step={s} threadId={threadId} /> : null}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A use_skill call: 「用了技能 xlsx」 with the puzzle icon; a click opens the skill's page (FR-skill-13). */
+function SkillLine({ step }: { step: StepLine }) {
+  const d = step.detail;
+  if (d?.kind !== "skill") return null;
+  return (
+    <a
+      className="step-line step-skill"
+      href={`#/manage/skills/${d.skill_id}`}
+      title={t("skills.open")}
+    >
+      <Puzzle size={13} />
+      <b>{t("skills.used", { name: d.skill })}</b>
+    </a>
   );
 }

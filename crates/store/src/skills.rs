@@ -258,6 +258,28 @@ impl Db {
         .await
     }
 
+    /// One file of the current version of a skill.
+    pub async fn skill_file(&self, id: i64, path: &str) -> Result<Option<SkillFile>> {
+        let path = path.to_owned();
+        self.read(move |c| {
+            Ok(c.query_row(
+                "SELECT f.path, f.content, f.hash FROM skill_files f JOIN skills s
+                 ON s.id = f.skill_id AND s.version = f.version
+                 WHERE f.skill_id = ?1 AND f.path = ?2",
+                params![id, path],
+                |r| {
+                    Ok(SkillFile {
+                        path: r.get(0)?,
+                        content: r.get(1)?,
+                        hash: r.get(2)?,
+                    })
+                },
+            )
+            .optional()?)
+        })
+        .await
+    }
+
     /// Every saved version of a skill, newest first.
     pub async fn skill_versions(&self, id: i64) -> Result<Vec<SkillVersion>> {
         self.read(move |c| {

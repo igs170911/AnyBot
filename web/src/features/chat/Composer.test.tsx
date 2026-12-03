@@ -284,3 +284,46 @@ describe("Composer files", () => {
     expect(api.called("POST /attachments")).toHaveLength(1);
   });
 });
+
+describe("Composer 「/」 menu", () => {
+  const skills = [
+    { id: 1, name: "xlsx", description: "做表", hint: "[file]" },
+    { id: 2, name: "pdf", description: "PDF", hint: "" },
+  ];
+
+  // FR-chat-6
+  it("a_slash_lists_the_skills_and_picking_one_writes_slash_name_and_a_space", async () => {
+    fakeApi({ "GET /bots/1/skills": { skills } });
+    setup();
+    type("/");
+    const list = await screen.findByRole("list", {
+      name: t("skills.slash.label"),
+    });
+    expect(list.textContent).toContain("xlsx");
+    expect(list.textContent).toContain("[file]");
+    type("/x");
+    await waitFor(() => expect(list.textContent).not.toContain("pdf"));
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(box().value).toBe("/xlsx ");
+    expect(
+      screen.queryByRole("list", { name: t("skills.slash.label") }),
+    ).toBeNull();
+  });
+
+  it("escape_closes_it_and_a_space_ends_it", async () => {
+    fakeApi({ "GET /bots/1/skills": { skills } });
+    const { onSend } = setup();
+    type("/");
+    await screen.findByRole("list", { name: t("skills.slash.label") });
+    fireEvent.keyDown(box(), { key: "Escape" });
+    expect(
+      screen.queryByRole("list", { name: t("skills.slash.label") }),
+    ).toBeNull();
+    type("/xlsx 把這份轉成表格");
+    expect(
+      screen.queryByRole("list", { name: t("skills.slash.label") }),
+    ).toBeNull();
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("/xlsx 把這份轉成表格", "queue", []);
+  });
+});

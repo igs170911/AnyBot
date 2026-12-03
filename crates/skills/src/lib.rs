@@ -20,5 +20,7 @@ mod words;
 pub use args::{substitute, words_of};
 pub use builtin::{KEYS as BUILTIN_KEYS, seed};
 pub use error::{Error, Result};
-pub use index::{MAX_INDEX_TOKENS, SkillsContext, index_of, offered, tokens_of};
+pub use index::{
+    MAX_INDEX_TOKENS, SkillsContext, SlashEntry, index_of, offered, slash_entries, tokens_of,
+};
 pub use tool::{MAX_FILE_BYTES, UseSkill};

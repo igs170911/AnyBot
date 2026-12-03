@@ -114,7 +114,7 @@ impl Tool for UseSkill {
                 Some(file) => read_file(skill, file, &ctx).await,
                 None => read_skill(skill, arg(&args, "arguments").unwrap_or(""), &ctx).await,
             };
-            out.with_detail(json!({ "skill_id": skill.id, "skill": skill.name }))
+            out.with_detail(json!({ "kind": "skill", "skill_id": skill.id, "skill": skill.name }))
         })
     }
 }
