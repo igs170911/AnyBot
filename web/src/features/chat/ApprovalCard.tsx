@@ -113,11 +113,17 @@ export function ApprovalCard(props: {
   }
 
   const keys = card.drafts.map((d) => `${d.category}|${d.action}|${d.target}`);
+  const phishing = card.warning === "phishing";
   const canSave = rules.length > 0 && rules.every((r) => r.target.trim());
   return (
     <section className="gate-card" aria-label={t("gate.card.aria")}>
       <ShieldQuestion size={18} />
       <div className="gate-body">
+        {phishing ? (
+          <p className="gate-phishing" role="alert">
+            {t("gate.card.phishing")}
+          </p>
+        ) : null}
         <b>{t("gate.card.title", { bot: botName })}</b>
         <dl className="gate-facts">
           <dt>{t("gate.card.doing")}</dt>
@@ -190,7 +196,9 @@ export function ApprovalCard(props: {
             >
               {t("gate.card.allowOnce")}
             </Button>
-            {card.drafts.length > 0 && card.allow_always !== false ? (
+            {card.drafts.length > 0 &&
+            card.allow_always !== false &&
+            !phishing ? (
               <Button
                 size="sm"
                 disabled={busy}

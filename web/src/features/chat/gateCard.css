@@ -22,6 +22,12 @@
   flex: 1;
 }
 
+.gate-phishing {
+  margin: 0 0 var(--s1);
+  color: var(--st-error);
+  font-weight: 600;
+}
+
 .gate-facts {
   display: grid;
   grid-template-columns: max-content 1fr;

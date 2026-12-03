@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ServerEvent } from "../../lib/api";
 import type { BotItem } from "../../lib/chatTypes";
 import { applyEvent, emptyChat } from "./chatState";
+import { approvalOf } from "./loopState";
 
 let seq = 0;
 const ev = (kind: string, body: unknown, turn: number | null = 1) =>
@@ -130,5 +131,15 @@ describe("loop events", () => {
       ev("context.summary", { text: "目標：測試" }, null),
     ]);
     expect(s.items[1]).toMatchObject({ kind: "summary", text: "目標：測試" });
+  });
+});
+
+describe("approvalOf", () => {
+  // FR-sec-15
+  it("keeps the phishing warning and allow_always of the event", () => {
+    const c = approvalOf({ warning: "phishing", allow_always: false });
+    expect(c.warning).toBe("phishing");
+    expect(c.allow_always).toBe(false);
+    expect(approvalOf({}).warning).toBeNull();
   });
 });
