@@ -53,7 +53,11 @@ export function MemoryUsed({ items }: { items: MemoryUse[] }) {
           return (
             <ListRow
               key={m.chunk_id}
-              title={m.heading ? `${m.title} › ${m.heading}` : m.title}
+              title={
+                m.heading && m.heading !== m.title
+                  ? `${m.title} › ${m.heading}`
+                  : m.title
+              }
               meta={[m.text, ...whyText(m)]}
               href={missing ? undefined : `#/memory/${m.note_id}`}
               actions={

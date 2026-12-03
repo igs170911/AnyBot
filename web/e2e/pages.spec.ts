@@ -6,6 +6,7 @@ import { fakeService, login, makeBot, SCREENS } from "./helpers";
 /** Every route, once at desktop and once at phone width (docs/UI.md 第十一節). */
 const ROUTES: { name: string; hash: string }[] = [
   { name: "chat", hash: "/" },
+  { name: "memory", hash: "/memory" },
   { name: "files", hash: "/outputs" },
   { name: "tasks", hash: "/activity" },
   { name: "usage", hash: "/usage" },

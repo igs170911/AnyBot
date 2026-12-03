@@ -62,7 +62,7 @@ function Chunks({ d }: { d: NoteDetail }) {
     <>
       {d.chunks.map((c) => (
         <div key={c.id} className="mem-chunk">
-          {c.heading ? <b>{c.heading}</b> : null}
+          {c.heading && c.heading !== d.note.title ? <b>{c.heading}</b> : null}
           {c.stale ? <Tag>{t("memory.note.stale")}</Tag> : null}
           <Markdown text={c.body} />
           {c.sources.map((s) => (
