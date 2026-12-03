@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../../i18n";
 import { Segmented } from "../../../ui/Segmented";
+import { StatusPill } from "../../../ui/StatusPill";
 import {
   downloadFor,
   guessPlatform,
@@ -28,9 +29,9 @@ export function TrustPanel({
   return (
     <div className="net-trust">
       <div className="net-trust-head">
-        <h4>{t("system.trust.title")}</h4>
+        <h3>{t("system.trust.title")}</h3>
         {trusted && (
-          <span className="net-chip ok">{t("system.trust.trusted")}</span>
+          <StatusPill status="ok">{t("system.trust.trusted")}</StatusPill>
         )}
       </div>
       <Segmented
@@ -44,7 +45,7 @@ export function TrustPanel({
           <li>
             <span className="net-get">
               <a className="btn" href={file.href} download>
-                <Download size={14} aria-hidden="true" />
+                <Download size={16} aria-hidden="true" />
                 {file.button}
               </a>
               <span className="sub">

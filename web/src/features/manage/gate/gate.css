@@ -1,9 +1,5 @@
 /* permission rules and the 「試試看」 box */
 
-.gate-panel .sub {
-  margin: 2px 0 var(--s2);
-}
-
 .gate-banner {
   margin: 0 0 var(--s2);
   padding: var(--s1) var(--s2);
@@ -26,58 +22,19 @@
   list-style: none;
 }
 
-.gate-rule {
-  display: grid;
-  grid-template-columns: 72px 104px minmax(0, 1fr) max-content;
-  align-items: center;
-  gap: 2px var(--s2);
-  padding: var(--s1) 0;
-  border-top: 1px solid var(--line);
-}
-
 .gate-rule[data-off="true"] {
   opacity: 0.55;
 }
 
-.gate-rule-what {
-  color: var(--sub);
-  font-size: var(--fs-caption);
-}
-
-.gate-rule-target {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--mono);
-  font-size: var(--fs-caption);
-}
-
-.gate-rule-meta {
-  grid-column: 3;
-  color: var(--sub);
-  font-size: var(--fs-caption);
-}
-
-.gate-rule-tools {
+.gate-target {
   display: flex;
-  grid-column: 4;
-  grid-row: 1 / span 2;
-  align-items: center;
+  flex-direction: column;
   gap: var(--s1);
+  flex: 1;
 }
 
-.gate-add {
-  margin-top: var(--s2);
-}
-
-.gate-dialog select,
-.gate-dialog input {
+.gate-target .ui-field {
   width: 100%;
-  padding: var(--s1) var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
 }
 
 .gate-try {
@@ -86,8 +43,9 @@
   border-top: 1px solid var(--line);
 }
 
-.gate-try h4 {
-  margin: 0;
+.gate-try-title {
+  font-size: var(--fs-section);
+  font-weight: 600;
 }
 
 .gate-try-form {
@@ -96,23 +54,9 @@
   gap: var(--s1);
 }
 
-.gate-try-form input {
+.gate-try-form .ui-field {
   flex: 1;
   min-width: 200px;
-}
-
-.gate-try-form select,
-.gate-try-form input {
-  padding: var(--s1) var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
-}
-
-.gate-try-form input {
-  font-family: var(--mono);
 }
 
 .gate-try-result {
@@ -124,20 +68,4 @@
   margin: var(--s1) 0 0;
   padding: 0;
   list-style: none;
-}
-
-@media (max-width: 600px) {
-  .gate-rule {
-    grid-template-columns: max-content minmax(0, 1fr);
-  }
-
-  .gate-rule-target,
-  .gate-rule-meta {
-    grid-column: 1 / -1;
-  }
-
-  .gate-rule-tools {
-    grid-column: 1 / -1;
-    grid-row: auto;
-  }
 }

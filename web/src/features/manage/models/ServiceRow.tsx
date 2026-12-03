@@ -1,82 +1,17 @@
-import { ChevronDown, ChevronRight, Ellipsis, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Provider } from "../../../lib/api";
 import { localityLabel } from "../../../lib/destination";
 import { BrandLogo } from "../../../ui/BrandLogo";
-import { MENU, MenuItem } from "../../../ui/Menu";
-import { usePlacement } from "../../../ui/usePlacement";
+import { ListRow } from "../../../ui/ListRow";
+import { RowActions } from "../../../ui/RowActions";
+import { StatusPill } from "../../../ui/StatusPill";
+import { Tag } from "../../../ui/Tag";
 import { ServicePanel } from "./ServicePanel";
 import { detailOf, statusOf } from "./status";
 
-/** The 刪除 menu on an open service. */
-function MoreMenu({
-  p,
-  onDeleted,
-  onError,
-}: {
-  p: Provider;
-  onDeleted: () => Promise<void>;
-  onError: (m: string) => void;
-}) {
-  useT();
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const pop = usePlacement(open, box, { align: "end" });
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!(e.target instanceof Node && box.current?.contains(e.target)))
-        setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
-
-  async function remove() {
-    setOpen(false);
-    if (!window.confirm(t("models.row.confirmDelete", { name: p.name })))
-      return;
-    try {
-      await api.deleteProvider(p.id);
-      await onDeleted();
-    } catch (e) {
-      onError(e instanceof ApiError ? e.message : t("models.row.deleteFailed"));
-    }
-  }
-
-  return (
-    <div className="more" ref={box}>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label={t("models.row.more")}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Ellipsis size={18} />
-      </button>
-      {open && (
-        <div className={MENU} role="menu" ref={pop}>
-          <MenuItem
-            icon={Trash2}
-            label={t("models.row.delete")}
-            danger
-            onSelect={() => void remove()}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
+const PILL = { ok: "ok", bad: "error", "": "untested" } as const;
 
 /** One service: the header line, and the panel under it when open. */
 export function ServiceRow({
@@ -94,44 +29,55 @@ export function ServiceRow({
   const [note, setNote] = useState("");
   const st = statusOf(p);
   const local = p.locality === "local";
+
+  async function remove() {
+    if (!window.confirm(t("models.row.confirmDelete", { name: p.name })))
+      return;
+    try {
+      await api.deleteProvider(p.id);
+      await onChanged();
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : t("models.row.deleteFailed"));
+    }
+  }
+
   return (
-    <li className={open ? "svc open" : "svc"}>
-      <div className="svc-head">
-        <button
-          type="button"
-          className="service-row"
-          aria-expanded={open}
-          onClick={onToggle}
-        >
-          <BrandLogo size={36} provider={p} />
-          <span className="svc-main">
-            <span className="svc-name">
-              <b>{p.name}</b>
-              <span className={local ? "tag local" : "tag"}>
-                {localityLabel(p.locality)}
-              </span>
-              {!local && (
-                <span className="tag">
-                  {p.mode === "agent" ? t("models.row.subscription") : "API"}
-                </span>
-              )}
-              {p.mode === "agent" && p.level && (
-                <span className="tag level">
-                  {t("models.row.level", { level: p.level })}
-                </span>
-              )}
-            </span>
-            <span className="meta svc-detail">{detailOf(p)}</span>
-          </span>
-          <span className={`pill ${st.tone}`}>{st.text}</span>
-          {open ? (
-            <ChevronDown size={18} className="chev" />
-          ) : (
-            <ChevronRight size={18} className="chev" />
-          )}
-        </button>
-        {open && <MoreMenu p={p} onDeleted={onChanged} onError={setNote} />}
-      </div>
+    <li className="svc">
+      <ListRow
+        lead={<BrandLogo size={32} provider={p} />}
+        title={p.name}
+        meta={[detailOf(p)]}
+        expanded={open}
+        onToggle={onToggle}
+        status={
+          <>
+            <Tag>{localityLabel(p.locality)}</Tag>
+            {!local && (
+              <Tag>
+                {p.mode === "agent" ? t("models.row.subscription") : "API"}
+              </Tag>
+            )}
+            {p.mode === "agent" && p.level && (
+              <Tag>{t("models.row.level", { level: p.level })}</Tag>
+            )}
+            <StatusPill status={PILL[st.tone]}>{st.text}</StatusPill>
+          </>
+        }
+        actions={
+          open ? (
+            <RowActions
+              items={[
+                {
+                  icon: Trash2,
+                  label: t("models.row.delete"),
+                  danger: true,
+                  onSelect: () => void remove(),
+                },
+              ]}
+            />
+          ) : undefined
+        }
+      />
       {open && (
         <ServicePanel
           p={p}

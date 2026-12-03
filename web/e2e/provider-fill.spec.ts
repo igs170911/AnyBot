@@ -55,7 +55,7 @@ test("typed_model_and_destination_sentence", async ({ page, context }) => {
 
     // the service panel: where the conversation goes, the typed model, the key
     await page.goto("/#/manage/models");
-    await page.locator(".service-row", { hasText: "沒有清單" }).click();
+    await page.locator(".ui-list-text", { hasText: "沒有清單" }).click();
     await expect(page.locator(".sends-to")).toHaveText(
       /對話會送到 127\.0\.0\.1:\d+（本機）/,
     );

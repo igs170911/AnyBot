@@ -1,25 +1,4 @@
-.card.secrets,
-.card.recovery {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  margin-bottom: var(--s3);
-}
-
-.secrets-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s1);
-}
-
-.secrets-head h3 {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  margin: 0;
-}
-
+/* Layout of the security page; looks come from ui/. */
 .secrets-bar {
   display: flex;
   align-items: center;
@@ -32,93 +11,36 @@
   min-width: 160px;
 }
 
-.secret-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
+.secret-list,
+.import-rows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.secret-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: var(--s2) var(--s2);
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
+.import-rows {
+  max-height: 280px;
+  overflow-y: auto;
 }
 
-.secret-main {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s1);
-  min-width: 0;
-}
-
-.secret-kind {
-  padding: 2px var(--s1);
-  border-radius: var(--r1);
-  background: var(--raise);
-  color: var(--sub);
-  font-size: var(--fs-caption);
-}
-
-.secret-main code {
-  font-size: var(--fs-caption);
-}
-
-.secret-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s1) var(--s3);
-  grid-column: 2;
-  margin: 0;
-  color: var(--sub);
-  font-size: var(--fs-caption);
-}
-
-.secret-facts div {
-  display: flex;
-  gap: var(--s1);
-}
-
-.secret-facts dt {
-  font-weight: 600;
-}
-
-.secret-facts dd {
-  margin: 0;
-}
-
-.secret-actions {
-  display: flex;
-  gap: var(--s1);
-  grid-row: 1 / span 2;
-  grid-column: 3;
-}
-
-.secret-dialog .field span {
-  width: 124px;
-}
-
-.secret-bots {
+.secret-bots,
+.secret-sites {
   display: flex;
   flex-direction: column;
   gap: var(--s1);
   margin: 0;
-  padding: var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
+  padding: 0;
+  border: 0;
 }
 
-.secret-bots label {
+.secret-site {
   display: flex;
   align-items: center;
   gap: var(--s1);
+}
+
+.secret-site .ui-field {
+  flex: 1;
 }
 
 .secret-warn {
@@ -164,73 +86,16 @@
   gap: var(--s1);
 }
 
-.recovery-ask input,
-.recovery-restore textarea {
-  padding: var(--s1) var(--s2);
-  border: 0;
-  border-radius: var(--r1);
-  background: var(--raise);
-  color: var(--ink);
-}
-
 .recovery-restore {
   display: flex;
   flex-direction: column;
   gap: var(--s1);
 }
 
-.recovery-restore textarea {
-  width: 100%;
-  margin: var(--s1) 0;
-  font-family: var(--mono);
-  resize: vertical;
-}
-
 @media (max-width: 640px) {
-  .secret-row {
-    grid-template-columns: auto 1fr;
-  }
-
-  .secret-facts,
-  .secret-actions {
-    grid-column: 1 / -1;
-    grid-row: auto;
-  }
-
   .recovery-words {
     grid-template-columns: repeat(2, 1fr);
   }
-}
-
-.secrets-head-actions {
-  display: flex;
-  gap: var(--s1);
-}
-
-.secret-about {
-  color: var(--sub);
-  font-size: var(--fs-caption);
-  overflow-wrap: anywhere;
-}
-
-.secret-dots {
-  color: var(--sub);
-  letter-spacing: 1px;
-}
-
-.secret-sites {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  margin: 0;
-  padding: var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-}
-
-.secret-sites .field input {
-  flex: 1;
-  min-width: 0;
 }
 
 .secret-reveal-ask {
@@ -276,22 +141,4 @@
 .secret-code {
   font-size: var(--fs-section);
   letter-spacing: 2px;
-}
-
-.import-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  max-height: 280px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.import-rows li {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s1) var(--s2);
 }

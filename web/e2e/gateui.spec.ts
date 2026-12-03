@@ -139,7 +139,7 @@ test("stop this Bot ends its running turn; delete says how many conversations", 
     await expect(page.getByText("Bot 已停止")).toBeVisible();
     // delete: the confirm says how many conversations go with it
     await page.goto(`/#/manage/bot/${bot}`);
-    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("button", { name: "更多" }).first().click();
     await page.getByRole("menuitem", { name: "刪除" }).click();
     await expect(page.getByRole("dialog", { name: "刪除" })).toContainText(
       "1 段對話",
@@ -151,8 +151,9 @@ test("stop this Bot ends its running turn; delete says how many conversations", 
       .click();
     await expect(page).toHaveURL(/#\/manage\/bot$/);
     // the list's 「已刪除 停止甲　復原」 line (the toast says the same)
-    await expect(page.locator(".gone")).toContainText("已刪除 停止甲");
-    await page.locator(".gone").getByRole("button", { name: "復原" }).click();
+    const gone = page.locator(".ui-list-row", { hasText: "已刪除 停止甲" });
+    await expect(gone).toBeVisible();
+    await gone.getByRole("button", { name: "復原" }).click();
     await expect(page.getByRole("link", { name: "停止甲" })).toBeVisible();
   } finally {
     await svc.stop();

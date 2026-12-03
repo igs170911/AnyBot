@@ -8,6 +8,8 @@ import { useBotSettings } from "../../../ui/botSettings";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
 import { ModelCard } from "../../../ui/ModelCard";
 import { Page } from "../../../ui/Page";
+import { Section } from "../../../ui/Section";
+import { TextArea } from "../../../ui/TextArea";
 import { saving } from "../../../ui/toastStore";
 import { botPack } from "../../../ui/useBotPack";
 import { RulesPanel } from "../gate/RulesPanel";
@@ -26,17 +28,16 @@ function Instructions({
   useT();
   const [text, setText] = useState(value);
   return (
-    <section className="card">
-      <h3>{t("bots.instructions")}</h3>
-      <textarea
-        className="serif instructions"
+    <Section title={t("bots.instructions")}>
+      <TextArea
+        className="serif"
         aria-label={t("bots.instructions")}
         value={text}
         rows={4}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => text !== value && save(text)}
       />
-    </section>
+    </Section>
   );
 }
 

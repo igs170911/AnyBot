@@ -6,11 +6,14 @@ export function TileCard({
   name,
   href,
   onClick,
+  selected,
   children,
 }: {
   name: string;
   href?: string;
   onClick?: () => void;
+  /** For a tile that picks one of several: shows it picked. */
+  selected?: boolean;
   children: ReactNode;
 }) {
   const body = (
@@ -26,7 +29,12 @@ export function TileCard({
       </a>
     );
   return (
-    <button type="button" className="ui-tile" onClick={onClick}>
+    <button
+      type="button"
+      className={`ui-tile${selected ? " on" : ""}`}
+      aria-pressed={selected}
+      onClick={onClick}
+    >
       {body}
     </button>
   );

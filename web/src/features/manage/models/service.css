@@ -1,258 +1,100 @@
-.svc.open {
-  background: color-mix(in srgb, var(--raise) 55%, var(--card));
-}
-
-.svc-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.service-row {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  text-align: left;
-  color: var(--ink);
-}
-
-.svc-main {
-  flex: 1;
-  min-width: 0;
+/* Layout of an open service; looks come from ui/. */
+.services {
+  list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 1px;
-}
-
-.svc-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.svc-name b {
-  font-size: 14.5px;
-}
-
-.svc-detail {
-  font-size: 12.5px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chev {
-  color: var(--sub);
-}
-
-.icon-btn {
-  display: inline-flex;
-  padding: 6px;
-  border-radius: var(--r1);
-  color: var(--sub);
-}
-
-.icon-btn:hover {
-  background: var(--raise);
-}
-
-.more {
-  position: relative;
-  margin-right: 14px;
+  gap: var(--s1);
 }
 
 .service-panel {
-  padding: 2px 18px 18px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  border-top: 1px solid var(--line);
+  gap: var(--s3);
+  padding: var(--s1) 0 var(--s3);
 }
 
 .sends-to {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 12px;
-  font-size: 12.5px;
+  gap: var(--s1);
+  font-size: var(--fs-caption);
 }
 
-.sec-h {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.sec-h h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13.5px;
-  font-weight: 700;
-}
-
-.sec-h .sp {
-  flex: 1;
-}
-
-.sec-h .ago {
+.ago,
+.ds,
+.chips-h {
   color: var(--sub);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 
-.btn.sm {
-  padding: 5px 11px;
-  font-size: 12.5px;
-  border-radius: var(--r1);
-}
-
-.sbox {
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  background: var(--card);
+.ds {
+  overflow-wrap: anywhere;
 }
 
 .teststat {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s2);
 }
 
 .teststat .ic {
-  width: 36px;
-  height: 36px;
-  flex: none;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--ok) 13%, var(--card));
-  color: var(--ok);
+  color: var(--st-ok);
 }
 
 .teststat .ic.bad {
-  background: color-mix(in srgb, var(--bad) 11%, var(--card));
-  color: var(--bad);
-}
-
-.teststat b {
-  font-size: 14.5px;
-}
-
-.teststat .ds,
-.sbox > .ds {
-  color: var(--sub);
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
+  color: var(--st-error);
 }
 
 .chips-h {
-  margin: 14px 0 8px;
-  color: var(--sub);
-  font-size: 12.5px;
-}
-
-.chips-h span {
-  margin-left: 6px;
-  opacity: 0.8;
+  margin: var(--s2) 0 var(--s1);
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--s1);
 }
 
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--rpill);
-  background: var(--card);
-  color: var(--ink);
+.chips .btn {
   font-family: var(--mono);
-  font-size: 13px;
 }
 
-.chip.on {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.chip .cur {
+.chips .cur {
   font-family: inherit;
-  font-size: 11px;
-  opacity: 0.75;
+  font-size: var(--fs-caption);
 }
 
 .try {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  background: var(--card);
+  gap: var(--s2);
 }
 
 .try-model {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.try-model input,
-.key-row input {
-  padding: 7px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
+  gap: var(--s1);
 }
 
 .try-in {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 6px 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  background: var(--paper);
+  gap: var(--s1);
 }
 
-.try-in input {
+.try-in .ui-field {
   flex: 1;
-  min-width: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-}
-
-.try-in input:focus-visible,
-.try-model input:focus-visible,
-.key-row input:focus-visible {
-  outline: 2px solid var(--acc);
-  outline-offset: 1px;
 }
 
 .ans {
   display: flex;
-  gap: 10px;
+  gap: var(--s2);
 }
 
 .answer {
   white-space: pre-wrap;
-  font-size: 14px;
+  font-size: var(--fs-answer);
   line-height: 1.8;
   min-height: 26px;
 }
@@ -260,41 +102,17 @@
 .ans-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  gap: var(--s1);
+  margin-top: var(--s1);
   color: var(--sub);
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 
 .ans-meta span::before {
   content: "·";
-  margin-right: 6px;
-  opacity: 0.6;
+  margin-right: var(--s1);
 }
 
-.key-row {
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--r2);
-  background: var(--card);
-}
-
-.price-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--s2);
-  margin-top: var(--s1);
-}
-
-.price-row label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--fs-caption);
-  color: var(--sub);
-}
-
-.price-row .pg-field {
-  width: 110px;
+.price-form .ui-field {
+  width: 140px;
 }

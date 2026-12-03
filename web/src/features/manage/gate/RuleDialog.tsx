@@ -11,7 +11,10 @@ import {
   targetShown,
   targetStored,
 } from "../../../lib/gateText";
-import { Button } from "../../../ui/Button";
+import { Dialog } from "../../../ui/Dialog";
+import { FieldRow } from "../../../ui/FieldRow";
+import { Select } from "../../../ui/Select";
+import { TextField } from "../../../ui/TextField";
 import { saving } from "../../../ui/toastStore";
 
 const HINT: Record<string, Key> = {
@@ -67,46 +70,43 @@ export function RuleDialog(props: {
     if (done) onSaved();
   }
 
+  const title = rule ? t("gate.rules.dialogEdit") : t("gate.rules.dialogAdd");
   return (
-    <div className="overlay">
-      <div
-        className="dialog gate-dialog"
-        role="dialog"
-        aria-label={
-          rule ? t("gate.rules.dialogEdit") : t("gate.rules.dialogAdd")
-        }
-      >
-        <h2>{rule ? t("gate.rules.dialogEdit") : t("gate.rules.dialogAdd")}</h2>
-        <label className="field">
-          <span>{t("gate.rules.category")}</span>
-          <select
-            value={d.category}
-            onChange={(e) => pickCategory(e.target.value)}
-          >
-            {categories().map((c) => (
-              <option key={c} value={c}>
-                {categoryText(c)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t("gate.rules.action")}</span>
-          <select
-            value={d.action}
-            onChange={(e) => set({ action: e.target.value })}
-          >
-            <option value="*">{actionText("*")}</option>
-            {actionsOf(d.category).map((a) => (
-              <option key={a} value={a}>
-                {actionText(a)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t("gate.rules.target")}</span>
-          <input
+    <Dialog
+      title={title}
+      label={title}
+      onClose={onClose}
+      confirm={{
+        label: t("gate.rules.save"),
+        disabled: busy || !d.target.trim(),
+        onClick: () => void save(),
+      }}
+    >
+      <FieldRow label={t("gate.rules.category")}>
+        <Select
+          label={t("gate.rules.category")}
+          value={d.category}
+          options={categories().map((c) => ({
+            value: c,
+            label: categoryText(c),
+          }))}
+          onChange={pickCategory}
+        />
+      </FieldRow>
+      <FieldRow label={t("gate.rules.action")}>
+        <Select
+          label={t("gate.rules.action")}
+          value={d.action}
+          options={["*", ...actionsOf(d.category)].map((a) => ({
+            value: a,
+            label: actionText(a),
+          }))}
+          onChange={(action) => set({ action })}
+        />
+      </FieldRow>
+      <FieldRow label={t("gate.rules.target")}>
+        <div className="gate-target">
+          <TextField
             aria-label={t("gate.rules.target")}
             value={targetShown(d.target)}
             onChange={(e) => set({ target: e.target.value })}
@@ -114,46 +114,34 @@ export function RuleDialog(props: {
           <small className="sub">
             {t(HINT[d.category] ?? "gate.rules.targetTool")}
           </small>
-        </label>
-        <label className="field">
-          <span>{t("gate.rules.machine")}</span>
-          <input
-            value={d.machine}
-            onChange={(e) => set({ machine: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span>{t("gate.rules.result")}</span>
-          <select
-            value={d.result}
-            onChange={(e) => set({ result: e.target.value })}
-          >
-            {["block", "ask", "allow"].map((r) => (
-              <option key={r} value={r}>
-                {resultText(r)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>{t("gate.rules.note")}</span>
-          <input
-            value={d.note.startsWith("@") ? "" : d.note}
-            placeholder={d.note.startsWith("@") ? d.note : ""}
-            onChange={(e) => set({ note: e.target.value })}
-          />
-        </label>
-        <div className="actions">
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button
-            variant="primary"
-            disabled={busy || !d.target.trim()}
-            onClick={() => void save()}
-          >
-            {t("gate.rules.save")}
-          </Button>
         </div>
-      </div>
-    </div>
+      </FieldRow>
+      <FieldRow label={t("gate.rules.machine")}>
+        <TextField
+          aria-label={t("gate.rules.machine")}
+          value={d.machine}
+          onChange={(e) => set({ machine: e.target.value })}
+        />
+      </FieldRow>
+      <FieldRow label={t("gate.rules.result")}>
+        <Select
+          label={t("gate.rules.result")}
+          value={d.result}
+          options={["block", "ask", "allow"].map((r) => ({
+            value: r,
+            label: resultText(r),
+          }))}
+          onChange={(result) => set({ result })}
+        />
+      </FieldRow>
+      <FieldRow label={t("gate.rules.note")}>
+        <TextField
+          aria-label={t("gate.rules.note")}
+          value={d.note.startsWith("@") ? "" : d.note}
+          placeholder={d.note.startsWith("@") ? d.note : ""}
+          onChange={(e) => set({ note: e.target.value })}
+        />
+      </FieldRow>
+    </Dialog>
   );
 }

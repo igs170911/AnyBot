@@ -4,11 +4,12 @@ import {
   Cpu,
   HardDrive,
   Lock,
+  type LucideIcon,
   Puzzle,
   SlidersHorizontal,
 } from "lucide-react";
-import type { ComponentType } from "react";
 import { type Key, useT } from "../../i18n";
+import { EmptyState } from "../../ui/EmptyState";
 import { Page } from "../../ui/Page";
 import { BotsPage } from "./bots/BotsPage";
 import { ModelsPage } from "./models/ModelsPage";
@@ -19,7 +20,7 @@ import { SystemPage } from "./system/SystemPage";
 export const ITEMS: {
   id: string;
   label: Key;
-  Icon: ComponentType<{ size?: number }>;
+  Icon: LucideIcon;
 }[] = [
   { id: "bot", label: "manage.bot", Icon: Bot },
   { id: "models", label: "manage.models", Icon: Cpu },
@@ -67,7 +68,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
           <SkillsRoute sub={sub} />
         ) : (
           <Page title={current ? t(current.label) : undefined}>
-            <div className="empty">{t("manage.empty")}</div>
+            <EmptyState icon={current?.Icon ?? Bot} text={t("manage.empty")} />
           </Page>
         )}
       </main>

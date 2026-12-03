@@ -2,6 +2,9 @@ import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import { Button } from "../../../ui/Button";
+import { FieldRow } from "../../../ui/FieldRow";
+import { IconButton } from "../../../ui/IconButton";
+import { TextField } from "../../../ui/TextField";
 import {
   type CardDraft,
   type ContactDraft,
@@ -31,9 +34,9 @@ function Field({
   autoComplete?: string;
 }) {
   return (
-    <label className="field">
-      <span>{label}</span>
-      <input
+    <FieldRow label={label}>
+      <TextField
+        aria-label={label}
         className={mono ? "mono" : undefined}
         type={type}
         value={value}
@@ -42,7 +45,7 @@ function Field({
         autoComplete={autoComplete}
         onChange={(e) => onChange(e.target.value)}
       />
-    </label>
+    </FieldRow>
   );
 }
 
@@ -60,9 +63,8 @@ function Hidden({
 }) {
   const [shown, setShown] = useState(false);
   return (
-    <div className="field">
-      <span>{label}</span>
-      <input
+    <FieldRow label={label}>
+      <TextField
         aria-label={label}
         className="mono"
         type={shown ? "text" : "password"}
@@ -74,7 +76,7 @@ function Hidden({
       <Button size="sm" onClick={() => setShown(!shown)}>
         {shown ? t("security.dialog.hide") : t("security.dialog.show")}
       </Button>
-    </div>
+    </FieldRow>
   );
 }
 
@@ -97,24 +99,21 @@ export function LoginForm({
       <fieldset className="secret-sites">
         <legend>{t("security.login.sites")}</legend>
         {d.sites.map((site, i) => (
-          <div className="field" key={site.key}>
-            <input
+          <div className="secret-site" key={site.key}>
+            <TextField
               aria-label={t("security.login.siteN", { n: i + 1 })}
               value={site.url}
               placeholder="https://example.com"
               onChange={(e) => setSite(i, e.target.value)}
             />
             {d.sites.length > 1 && (
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={t("security.login.removeSite", { n: i + 1 })}
+              <IconButton
+                icon={X}
+                label={t("security.login.removeSite", { n: i + 1 })}
                 onClick={() =>
                   set({ sites: d.sites.filter((_, j) => j !== i) })
                 }
-              >
-                <X size={16} />
-              </button>
+              />
             )}
           </div>
         ))}
@@ -123,7 +122,7 @@ export function LoginForm({
             size="sm"
             onClick={() => set({ sites: [...d.sites, newSite()] })}
           >
-            <Plus size={14} />
+            <Plus size={16} />
             {t("security.login.addSite")}
           </Button>
         )}
