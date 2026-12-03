@@ -56,7 +56,9 @@ export type FileDetail = {
     sha256: string;
   };
 };
-export type StepDetail = DiffDetail | FileDetail;
+/** The skill a use_skill call read: its page opens from the step line. */
+export type SkillDetail = { kind: "skill"; skill_id: number; skill: string };
+export type StepDetail = DiffDetail | FileDetail | SkillDetail;
 /** What the permission gate asks about, as its `gate.asked` event says. */
 export type ApprovalCardData = { kind: "approve" } & GateAskedBody;
 export type BotItem = Extract<ChatItem, { kind: "bot" }>;

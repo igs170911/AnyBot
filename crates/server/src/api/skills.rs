@@ -1,0 +1,118 @@
+//! `/api/skills` and `/api/bots/{id}/skills`: the skill library and what a Bot knows of it.
+
+mod trust;
+
+#[cfg(test)]
+mod tests;
+
+use axum::extract::{Path, Query, State};
+use axum::routing::{get, post, put};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::error::ApiError;
+use crate::state::AppState;
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/bots/{id}/skills", get(of_bot))
+        .route("/bots/{id}/skill-ticks", get(ticks).put(set_ticks))
+        .route("/skills", get(list))
+        .route("/skills/{id}/enabled", put(set_enabled))
+        .route("/skills/{id}/trust", post(trust::scripts))
+        .route("/skills/{id}/allowed-tools", get(trust::tools))
+        .route("/skills/{id}/allowed-tools/rules", post(trust::tool_rules))
+}
+
+async fn check_bot(state: &AppState, id: i64) -> Result<(), ApiError> {
+    if state.db().get_bot(id).await?.is_none() {
+        return Err(ApiError::missing("not_found_bot"));
+    }
+    Ok(())
+}
+
+/// The skills a Bot is offered, for the 「/」 menu of its chat (FR-chat-6).
+async fn of_bot(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, id).await?;
+    let list = anybot_skills::slash_entries(state.db(), id).await;
+    let skills: Vec<Value> = list
+        .iter()
+        .map(
+            |s| json!({ "id": s.id, "name": s.name, "description": s.description, "hint": s.hint }),
+        )
+        .collect();
+    Ok(Json(json!({ "skills": skills })))
+}
+
+/// The skills ticked for a Bot (used when its 「skills」 setting is 「only the ticked」).
+async fn ticks(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, id).await?;
+    let ids = state.db().skill_ticks_of_bot(id).await?;
+    Ok(Json(json!({ "ids": ids })))
+}
+
+#[derive(Deserialize)]
+struct Ticks {
+    ids: Vec<i64>,
+}
+
+async fn set_ticks(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<Ticks>,
+) -> Result<Json<Value>, ApiError> {
+    check_bot(&state, id).await?;
+    state.db().skill_set_ticks(id, body.ids).await?;
+    let ids = state.db().skill_ticks_of_bot(id).await?;
+    Ok(Json(json!({ "ids": ids })))
+}
+
+#[derive(Deserialize)]
+struct ListQuery {
+    #[serde(default)]
+    deleted: bool,
+}
+
+/// The library: name, one line, where it came from, on or off, how often used.
+async fn list(
+    State(state): State<AppState>,
+    Query(q): Query<ListQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let rows = state.db().skills_list(q.deleted).await?;
+    let skills: Vec<Value> = rows
+        .iter()
+        .map(|s| {
+            json!({
+                "id": s.id, "name": s.name, "description": s.description, "source": s.source,
+                "enabled": s.enabled, "version": s.version, "uses": s.uses,
+                "scripts": s.scripts, "last_used_ms": s.last_used_ms,
+                "last_thread_id": s.last_thread_id, "deleted_ms": s.deleted_ms,
+            })
+        })
+        .collect();
+    Ok(Json(json!({ "skills": skills })))
+}
+
+#[derive(Deserialize)]
+struct Enabled {
+    enabled: bool,
+}
+
+/// Turn a skill on or off for every Bot (FR-skill-10); who knows it is not touched (FR-skill-22).
+async fn set_enabled(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<Enabled>,
+) -> Result<Json<Value>, ApiError> {
+    if !state.db().skill_set_enabled(id, body.enabled).await? {
+        return Err(ApiError::missing("not_found_skill"));
+    }
+    Ok(Json(json!({ "id": id, "enabled": body.enabled })))
+}

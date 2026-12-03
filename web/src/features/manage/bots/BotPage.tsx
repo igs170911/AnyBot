@@ -43,7 +43,13 @@ function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
   const { settings, error, set, reset } = useBotSettings(who);
   return (
     <>
-      {settings && <AbilityCards settings={settings} set={set} />}
+      {settings && (
+        <AbilityCards
+          settings={settings}
+          set={set}
+          botId={isDefault ? undefined : Number(who)}
+        />
+      )}
       {settings && (
         <RulesPanel
           bot={isDefault ? 0 : Number(who)}

@@ -28,6 +28,7 @@ crates/
   sandbox/   指令沙盒（Landlock、sandbox-exec）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
   files/     檔案和指令工具（讀、改、搜尋、shell、terminal…）
+  skills/    技能庫、內建技能、use_skill、提示詞裡的技能清單
   provider/  模型服務（OpenAI、Anthropic、外接 Agent）
   agent/     對話引擎：組 prompt、跑一輪、串流、停止、插話、群組
   server/    HTTP：JSON API、SSE、登入、網頁檔

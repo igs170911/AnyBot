@@ -36,6 +36,7 @@ impl Turn<'_> {
             model: model.as_deref(),
             dated: true,
             search: self.tools.iter().any(|t| t.name() == "activity_search"),
+            skills: Some(&self.skills),
         };
         match &self.base {
             Base::Group {

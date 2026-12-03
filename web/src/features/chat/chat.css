@@ -356,6 +356,22 @@
   background: var(--raise);
 }
 
+.slash-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.slash-list button > svg {
+  flex: none;
+  color: var(--sub);
+}
+
+.slash-hint {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
 .msg-pending {
   display: flex;
   flex-direction: column;

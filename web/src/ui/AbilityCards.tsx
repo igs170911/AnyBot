@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { type Key, t, useT } from "../i18n";
 import type { BotSettings } from "../lib/api";
 import { Segmented } from "./Segmented";
+import { SkillsLine } from "./SkillsLine";
 import { Toggle } from "./Toggle";
 
 const TOOLS: {
@@ -62,7 +63,10 @@ export function ToolToggles({
 export function AbilityCards({
   settings,
   set,
+  botId,
 }: {
+  /** The Bot; left out for the defaults of new Bots, which have no skills of their own. */
+  botId?: number;
   settings: BotSettings;
   set: (key: string, v: unknown, what?: string) => void;
 }) {
@@ -73,6 +77,9 @@ export function AbilityCards({
       <section className="card">
         <h3>{t("ui.ability.title")}</h3>
         <ToolToggles settings={settings} set={set} />
+        {botId ? (
+          <SkillsLine botId={botId} settings={settings} set={set} />
+        ) : null}
       </section>
       <section className="card">
         <h3>{t("ui.ability.permission")}</h3>

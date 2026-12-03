@@ -14,6 +14,7 @@ import { pwa } from "./en/pwa";
 import { security } from "./en/security";
 import { setup } from "./en/setup";
 import { shell } from "./en/shell";
+import { skills } from "./en/skills";
 import { system } from "./en/system";
 import { tasks } from "./en/tasks";
 import { threads } from "./en/threads";
@@ -37,6 +38,7 @@ export const en: Messages = {
   avatar,
   face,
   security,
+  skills,
   models,
   system,
   tasks,

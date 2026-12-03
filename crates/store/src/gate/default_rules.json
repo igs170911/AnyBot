@@ -12,5 +12,5 @@
   { "result": "allow", "category": "command", "action": "run", "note": "@readonly", "targets": ["ls", "cat", "head", "tail", "wc", "grep", "find", "pwd", "git status", "git log", "git diff", "echo", "date", "whoami", "uname", "stat", "file", "du", "df", "tree", "sort", "uniq", "which", "diff"] },
   { "result": "allow", "category": "browser", "action": "open", "note": "@public_web", "targets": ["*"] },
   { "result": "allow", "category": "browser", "action": "read", "note": "@public_web", "targets": ["*"] },
-  { "result": "allow", "category": "tool", "action": "run", "note": "@harmless", "targets": ["now", "wait", "read_result", "work_notes", "ask_user", "activity_search"] }
+  { "result": "allow", "category": "tool", "action": "run", "note": "@harmless", "targets": ["now", "wait", "read_result", "work_notes", "ask_user", "activity_search", "use_skill"] }
 ]

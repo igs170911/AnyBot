@@ -24,6 +24,7 @@ mod gate;
 mod notes;
 pub mod paths;
 mod permit;
+mod prompt_context;
 mod sandbox;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
@@ -40,6 +41,7 @@ pub use describe::{Note, render};
 pub use gate::{Gate, GateCall, NoGate, Verdict};
 pub use notes::{NOTES_EVENT, notes_text};
 pub use permit::{Permit, PermitCheck, RefuseAll, guarded};
+pub use prompt_context::{NoContext, PromptContext};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip};
 pub use toolbox::Toolbox;
