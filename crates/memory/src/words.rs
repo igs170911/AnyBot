@@ -118,6 +118,16 @@ pub fn conversation_header() -> &'static str {
     "原始對話："
 }
 
+pub fn sources_line(seqs: &[i64]) -> String {
+    let list: Vec<String> = seqs.iter().map(|s| format!("#{s}")).collect();
+    format!("出處：訊息 {}", list.join("、"))
+}
+
+pub fn task_line(id: i64, when: &str, text: &str) -> String {
+    let short: String = text.chars().take(120).collect();
+    format!("任務 {id}（{when}）：{short}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -3,5 +3,9 @@
 
 pub mod chunk;
 pub mod notes;
+pub mod search;
 pub mod text;
+mod tools;
 pub mod words;
+
+pub use tools::Memory;

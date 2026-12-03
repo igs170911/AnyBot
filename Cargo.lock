@@ -166,6 +166,7 @@ dependencies = [
  "anybot-core",
  "anybot-files",
  "anybot-gate",
+ "anybot-memory",
  "anybot-provider",
  "anybot-sandbox",
  "anybot-store",
