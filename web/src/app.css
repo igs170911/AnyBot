@@ -341,3 +341,7 @@ button {
   font-size: var(--fs-caption);
   overflow-wrap: anywhere;
 }
+
+.auth-card .btn {
+  width: 100%;
+}
