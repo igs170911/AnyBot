@@ -75,12 +75,14 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check --error-on-warnings .`：Biome 建議規則全開、2 格空白縮排，警告也當錯誤 | `web/biome.json` |
 | 網頁測試 | `vitest run` 全過 | `web/package.json` |
-| 設計值 | `web/src` 裡不准新增寫死的 `border-radius: 〇px` 和十六進位顏色；舊的例外逐檔列在允許清單，數量只能減少（#428 會換成 `check-ui.mjs`，多擋字級、粗細、間距、原生元件、頁面沒用 `ui/Page`，見 `docs/UI.md` 第十節） | `web/scripts/check-ui-tokens.mjs`、`web/scripts/ui-token-allow.json` |
+| 畫面規則（設計值） | `web/src` 裡不准新增：寫死的顏色（十六進位、`rgb(`）、`border-radius: 〇px`、不是 `var(--fs-*)` 的 `font-size`、不是 400／600 的 `font-weight`、`padding`／`margin`／`gap` 的 px（`0`、`1px`、`2px` 除外）；`features/` 裡不准直接寫 `<button`／`<select`／`<details`／`<textarea`／`<input`（`type="file"`、`hidden` 除外）；路由頁面（`features/*/…Page.tsx`）要用 `ui/Page`；`ui/` 匯出的元件要出現在 `#/design`（`ui/Design*.tsx`）。舊的例外逐檔列在允許清單，數量只能減少，新檔案一律 0（`docs/UI.md` 第十節） | `web/scripts/check-ui.mjs`（計數在 `checkUi.mjs`）、`web/scripts/ui-allow.json` |
 | 文件連結 | `cargo doc --workspace --no-deps`，警告當錯誤：壞掉的 `[`型別`]` 連結、連到私有項目都不過（只在 `make check`） | `Makefile` 的 `check`（`RUSTDOCFLAGS="-D warnings"`） |
 | doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
 | 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
 | 每條 FR 對到測試 | 規格頁 01～05、09～12、15、16、20、21 上排在 M0～M2.5 的每條 FR／NFR，至少一個測試用註解點名它（例如 `// FR-gate-16`，標在真的證明它的測試旁邊）；還沒有測試的逐條寫原因放 `untested`，只能減少；排到後面里程碑的放 `later`。規格頁的編號用 `python3 -I scripts/fr-scope.py` 更新（只在 `make check`） | `scripts/check-fr.mjs`、`scripts/fr-scope.json` |
 | 覆蓋率 | 每個 crate 的 `src`（不算 `bin/fake_*`、開發工具 `bin/gen_types.rs`、`test_support`、`tests.rs`／`*_tests.rs`）和 `web/src`（不算 `i18n/`、`main.tsx`）**各自**行覆蓋率 ≥ 85%，而且不低於棘輪檔的值；棘輪只能升（跑一次自動升到量到的值少 1 點，比 main 低就擋）（只在 `make check-all`） | `scripts/coverage.sh`、`scripts/check-coverage.mjs`、`scripts/coverage-floor.json` |
+
+**全部頁面截圖**（`web/e2e/pages.spec.ts`，使用者 12-03 授權新增）：每個路由在 1440×900 和 390×844 各拍一張到 `target/screens/pages/`（外加 `overview.png` 總覽），並檢查沒有橫向捲動；改了頁面骨架、`ui/`、管理／檔案／任務就會跑它；審核時拿來並排比欄寬、頁首、卡片。
 
 **不在 commit 關卡裡**：做票時跑 `make e2e-changed`（只跑相關的 e2e 規格，對照表在 `scripts/e2e-map.json`；對不到的路徑跑全部）。**合併到 main 後、交驗收前**跑 `make check-all`：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）、覆蓋率（`make coverage`，見上表）。
 
