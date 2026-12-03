@@ -7,6 +7,7 @@ import { CodeBlock } from "../markdown/CodeBlock";
 import { Diagram } from "../markdown/diagram/Diagram";
 import { Markdown } from "../markdown/Markdown";
 import { parseCsv } from "./csv";
+import { DocxView } from "./DocxView";
 import { KindIcon } from "./fileBits";
 import { MediaView } from "./MediaView";
 import { langOf, previewKind } from "./previewKind";
@@ -79,6 +80,8 @@ function Body({ f }: { f: Previewable }) {
           sandbox=""
         />
       );
+    case "docx":
+      return <DocxView url={f.viewUrl} />;
     case "workbook":
       return <Workbook url={f.viewUrl} />;
     case "none":

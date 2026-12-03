@@ -24,6 +24,10 @@ const BY_EXT: Record<string, [string, FileKind]> = {
   ],
   xls: ["application/vnd.ms-excel", "sheet"],
   ods: ["application/vnd.oasis.opendocument.spreadsheet", "sheet"],
+  docx: [
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "doc",
+  ],
   html: ["text/html", "code"],
   htm: ["text/html", "code"],
   json: ["application/json", "code"],

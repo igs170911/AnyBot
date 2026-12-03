@@ -11,6 +11,7 @@ export type PreviewKind =
   | "mermaid"
   | "table"
   | "workbook"
+  | "docx"
   | "text"
   | "none";
 
@@ -22,6 +23,14 @@ export function isWorkbook(mime: string): boolean {
     ) ||
     mime === "application/vnd.ms-excel" ||
     mime === "application/vnd.oasis.opendocument.spreadsheet"
+  );
+}
+
+/** A Word file: drawn in the browser by docx-preview. */
+export function isDocx(mime: string): boolean {
+  return (
+    mime ===
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
   );
 }
 
@@ -41,6 +50,7 @@ export function previewKind(mime: string): PreviewKind {
   if (mime === "text/markdown") return "markdown";
   if (mime === "text/vnd.mermaid") return "mermaid";
   if (isWorkbook(mime)) return "workbook";
+  if (isDocx(mime)) return "docx";
   if (mime === "text/csv" || mime === "text/tab-separated-values")
     return "table";
   if (mime.startsWith("text/") || mime === "application/json") return "text";

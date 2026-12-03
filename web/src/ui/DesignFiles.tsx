@@ -1,3 +1,4 @@
+import { DocxView } from "./files/DocxView";
 import type { Previewable } from "./files/FilePreview";
 import { MediaView } from "./files/MediaView";
 import { SvgView } from "./files/SvgView";
@@ -14,11 +15,12 @@ const sample = (name: string, mime: string, url: string): Previewable => ({
   downloadUrl: url,
 });
 
-/** The `#/design` samples of the file viewers: SVG as a picture, sound and film. */
+/** The `#/design` samples of the file viewers: SVG as a picture, sound, film and Word. */
 export function DesignFiles() {
   return (
     <>
       <SvgView f={sample("sample.svg", "image/svg+xml", SVG)} />
+      <DocxView url="/design-sample.docx" />
       <MediaView f={sample("sample.mp3", "audio/mpeg", "")} video={false} />
     </>
   );

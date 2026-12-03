@@ -167,3 +167,19 @@
   flex-direction: column;
   gap: var(--s2);
 }
+
+.fp-docx {
+  overflow: auto;
+}
+
+.fp-docx .docx-wrapper {
+  padding: var(--s2);
+  background: var(--raise);
+}
+
+.fp-docx .docx-wrapper > section.docx {
+  margin: 0 auto var(--s2);
+  max-width: none;
+  background: var(--card);
+  box-shadow: var(--shadow-pop);
+}

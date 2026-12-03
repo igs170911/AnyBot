@@ -22,6 +22,10 @@ describe("previewKind", () => {
     ["text/tab-separated-values", "table"],
     ["application/json", "text"],
     ["text/x-python", "text"],
+    [
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "docx",
+    ],
     ["application/octet-stream", "none"],
   ])("%s_is_shown_as_%s", (mime, kind) => {
     expect(previewKind(mime)).toBe(kind);
@@ -47,6 +51,7 @@ describe("previewKind", () => {
       ["a.diff", "text"],
       ["a.patch", "text"],
       ["a.mmd", "mermaid"],
+      ["a.docx", "docx"],
     ])
       expect(previewKind(guessType(name).mime)).toBe(kind);
   });
