@@ -98,8 +98,8 @@ pub fn pack(files: Vec<Incoming>) -> Result<Packed> {
         };
         if let Some(why) = why {
             return Err(Error::bad(
-                "skill_bad_path",
-                &[("path", &f.path), ("why", why)],
+                &format!("skill_path_{why}"),
+                &[("path", &f.path)],
             ));
         }
     }

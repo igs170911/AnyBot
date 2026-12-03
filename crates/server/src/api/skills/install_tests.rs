@@ -123,9 +123,10 @@ async fn a_zip_with_a_path_that_climbs_out_is_refused_and_says_why() {
         .send_bytes(Method::POST, "/api/skills/pending/zip", z)
         .await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
-    assert_eq!(r.json["code"], "skill_bad_path");
+    assert_eq!(r.json["code"], "skill_path_outside");
     assert_eq!(r.json["params"]["path"], "../x");
-    assert!(r.json["error"].as_str().unwrap().contains("../x"));
+    let said = r.json["error"].as_str().unwrap();
+    assert!(said.contains("../x") && !said.contains("outside"), "{said}");
     assert!(library(&mut c).await.is_empty());
     assert_eq!(
         c.get("/api/skills/pending/1").await.status,

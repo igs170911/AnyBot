@@ -9,7 +9,14 @@ export const err = {
   origin_forbidden: "來源不被允許",
   not_found_bot: "找不到這個 Bot",
   not_found_skill: "找不到這個技能",
-  skill_bad_path: "技能裡有不合法的路徑「{path}」（{why}），整包不收",
+  skill_path_absolute: "技能裡的「{path}」不能用絕對路徑，整包不收",
+  skill_path_outside:
+    "技能裡的「{path}」不能跳到技能資料夾外面（..），整包不收",
+  skill_path_hidden: "技能裡的「{path}」不能是隱藏檔，整包不收",
+  skill_path_secret:
+    "技能裡的「{path}」看起來是金鑰檔（.pem、.key、credentials），整包不收",
+  skill_path_symlink: "技能裡的「{path}」不能是符號連結，整包不收",
+  skill_path_twice: "技能裡的「{path}」重複出現了，整包不收",
   skill_too_big:
     "技能太大：{files} 個檔、{mb} MB（上限 {max_files} 個檔、{max_mb} MB）",
   skill_no_md: "這裡面沒有 SKILL.md",

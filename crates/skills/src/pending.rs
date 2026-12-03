@@ -106,6 +106,22 @@ pub async fn stage(
     hash: Option<String>,
     files: Vec<Incoming>,
 ) -> Result<i64> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
+    stage_at(db, now, source, source_ref, hash, files).await
+}
+
+/// [`stage`] at a given time: what waited too long is thrown away first.
+async fn stage_at(
+    db: &Db,
+    now_ms: i64,
+    source: &str,
+    source_ref: &str,
+    hash: Option<String>,
+    files: Vec<Incoming>,
+) -> Result<i64> {
+    purge(db, now_ms).await?;
     let Packed { meta, files } = pack::pack(files)?;
     let source_hash = hash.unwrap_or_else(|| fingerprint(&files));
     Ok(db
@@ -329,6 +345,49 @@ mod tests {
         assert_eq!(purge(&db, i64::MAX / 2).await.unwrap(), 1);
         assert!(card(&db, b).await.unwrap().is_none());
         assert!(file(&db, b, "SKILL.md").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn bringing_in_a_new_skill_throws_away_what_waited_over_a_day() {
+        let db = db("pending-auto-purge");
+        let old = stage(&db, "upload", "", None, files("a", "x"))
+            .await
+            .unwrap();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
+        let soon = stage_at(
+            &db,
+            now + KEEP_PENDING_MS / 2,
+            "upload",
+            "",
+            None,
+            files("b", "x"),
+        )
+        .await
+        .unwrap();
+        assert!(
+            card(&db, old).await.unwrap().is_some(),
+            "half a day is not too long"
+        );
+        let late = stage_at(
+            &db,
+            now + KEEP_PENDING_MS * 2,
+            "upload",
+            "",
+            None,
+            files("c", "x"),
+        )
+        .await
+        .unwrap();
+        // row ids are reused once the table is empty, so look at the names
+        let names = |id| {
+            let db = db.clone();
+            async move { card(&db, id).await.unwrap().map(|c| c.pending.name) }
+        };
+        assert_eq!(names(late).await.as_deref(), Some("c"));
+        assert_ne!(names(old).await.as_deref(), Some("a"));
+        assert_ne!(names(soon).await.as_deref(), Some("b"));
     }
 
     #[tokio::test]

@@ -11,8 +11,17 @@ export const err: Messages["err"] = {
   origin_forbidden: "This origin is not allowed",
   not_found_bot: "Bot not found",
   not_found_skill: "Skill not found",
-  skill_bad_path:
-    'The skill has a path that is not allowed: "{path}" ({why}). Nothing was kept',
+  skill_path_absolute:
+    '"{path}" in the skill must not be an absolute path. Nothing was kept',
+  skill_path_outside:
+    '"{path}" in the skill must not climb out of the skill folder (..). Nothing was kept',
+  skill_path_hidden:
+    '"{path}" in the skill must not be a hidden file. Nothing was kept',
+  skill_path_secret:
+    '"{path}" in the skill looks like a key file (.pem, .key, credentials). Nothing was kept',
+  skill_path_symlink:
+    '"{path}" in the skill must not be a symbolic link. Nothing was kept',
+  skill_path_twice: '"{path}" in the skill appears twice. Nothing was kept',
   skill_too_big:
     "Skill too big: {files} files, {mb} MB (limit {max_files} files, {max_mb} MB)",
   skill_no_md: "There is no SKILL.md in here",

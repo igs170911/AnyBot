@@ -131,8 +131,28 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("tls.profile_description", "讓這台裝置信任 AnyBot 發的憑證"),
     ("tls.profile_name", "AnyBot 根憑證"),
     (
-        "err.skill_bad_path",
-        "技能裡有不合法的路徑「{path}」（{why}），整包不收",
+        "err.skill_path_absolute",
+        "技能裡的「{path}」不能用絕對路徑，整包不收",
+    ),
+    (
+        "err.skill_path_outside",
+        "技能裡的「{path}」不能跳到技能資料夾外面（..），整包不收",
+    ),
+    (
+        "err.skill_path_hidden",
+        "技能裡的「{path}」不能是隱藏檔，整包不收",
+    ),
+    (
+        "err.skill_path_secret",
+        "技能裡的「{path}」看起來是金鑰檔（.pem、.key、credentials），整包不收",
+    ),
+    (
+        "err.skill_path_symlink",
+        "技能裡的「{path}」不能是符號連結，整包不收",
+    ),
+    (
+        "err.skill_path_twice",
+        "技能裡的「{path}」重複出現了，整包不收",
     ),
     (
         "err.skill_too_big",

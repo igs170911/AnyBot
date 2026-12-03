@@ -229,8 +229,28 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("tls.profile_name", "AnyBot root certificate"),
     (
-        "err.skill_bad_path",
-        "The skill has a path that is not allowed: \"{path}\" ({why}). Nothing was kept",
+        "err.skill_path_absolute",
+        "\"{path}\" in the skill must not be an absolute path. Nothing was kept",
+    ),
+    (
+        "err.skill_path_outside",
+        "\"{path}\" in the skill must not climb out of the skill folder (..). Nothing was kept",
+    ),
+    (
+        "err.skill_path_hidden",
+        "\"{path}\" in the skill must not be a hidden file. Nothing was kept",
+    ),
+    (
+        "err.skill_path_secret",
+        "\"{path}\" in the skill looks like a key file (.pem, .key, credentials). Nothing was kept",
+    ),
+    (
+        "err.skill_path_symlink",
+        "\"{path}\" in the skill must not be a symbolic link. Nothing was kept",
+    ),
+    (
+        "err.skill_path_twice",
+        "\"{path}\" in the skill appears twice. Nothing was kept",
     ),
     (
         "err.skill_too_big",

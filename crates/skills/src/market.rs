@@ -255,6 +255,27 @@ mod tests {
         assert_eq!(state_of(&list(&db).await.unwrap(), "xlsx"), State::Added);
     }
 
+    // FR-skill-8
+    #[tokio::test]
+    async fn an_optional_built_in_skill_is_added_through_the_card() {
+        let db = anybot_tools::test_support::temp_db("market-optional");
+        crate::seed(&db).await.unwrap();
+        assert_eq!(
+            state_of(&list(&db).await.unwrap(), "daily-checkin"),
+            State::New
+        );
+        let id = stage(&db, &Remote::default(), "daily-checkin")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(db.skill_by_name("每日打卡").await.unwrap().is_none());
+        pending::install(&db, id).await.unwrap().unwrap();
+        assert_eq!(
+            state_of(&list(&db).await.unwrap(), "daily-checkin"),
+            State::Added
+        );
+    }
+
     #[tokio::test]
     async fn a_rate_limit_stops_the_refresh() {
         let (db, fake) = db_with_fake_entry("market-limited").await;
