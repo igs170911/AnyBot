@@ -40,6 +40,16 @@ export const outputs: Messages["outputs"] = {
     loading: "Loading…",
     failed: "Could not read this file",
     sheets: "Sheets",
+    officeText:
+      "LibreOffice is not installed on this host, so only the text of each page is listed. Download the file to see the full layout.",
+    slide: "Page {n}",
+    untitled: "(no title)",
+    zipName: "Name",
+    zipSize: "Size",
+    zipCount:
+      "{total} items, showing the first {shown}. Download the file to see them all.",
+    zipTotal: "{total} items, about {size} unpacked",
+    notebookEmpty: "This notebook is empty",
     capped:
       "Showing the first {rows} rows and {cols} columns ({total} rows and {allCols} columns in all). Download the file to see everything.",
   },

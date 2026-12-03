@@ -4,11 +4,20 @@ import { useT } from "../../i18n";
 import { humanBytes } from "../../lib/activityState";
 import { Button } from "../Button";
 import { CodeBlock } from "../markdown/CodeBlock";
+import { Diagram } from "../markdown/diagram/Diagram";
 import { Markdown } from "../markdown/Markdown";
 import { parseCsv } from "./csv";
+import { DocxView } from "./DocxView";
 import { KindIcon } from "./fileBits";
+import { MediaView } from "./MediaView";
+import { NotebookView } from "./NotebookView";
+import { OfficeView } from "./OfficeView";
+import { PdfView } from "./PdfView";
+import { langOf, previewKind } from "./previewKind";
+import { SvgView } from "./SvgView";
 import { Table } from "./Table";
 import { Workbook } from "./Workbook";
+import { ZipView } from "./ZipView";
 import "./files.css";
 
 /** What the preview needs to know about a file, wherever it lives. */
@@ -26,54 +35,6 @@ export type Previewable = {
 
 /** Most of a text file shown. */
 const TEXT_LIMIT = 200_000;
-
-export type PreviewKind =
-  | "image"
-  | "pdf"
-  | "audio"
-  | "video"
-  | "html"
-  | "markdown"
-  | "table"
-  | "workbook"
-  | "text"
-  | "none";
-
-/** Excel and OpenDocument sheets: read by the server, shown as tables. */
-export function isWorkbook(mime: string): boolean {
-  return (
-    mime.startsWith(
-      "application/vnd.openxmlformats-officedocument.spreadsheetml",
-    ) ||
-    mime === "application/vnd.ms-excel" ||
-    mime === "application/vnd.oasis.opendocument.spreadsheet"
-  );
-}
-
-/** How a file is shown, by its media type. */
-export function previewKind(mime: string): PreviewKind {
-  if (/^image\/(png|jpeg|gif|webp)$/.test(mime)) return "image";
-  if (mime === "application/pdf") return "pdf";
-  if (mime.startsWith("audio/")) return "audio";
-  if (mime.startsWith("video/")) return "video";
-  if (mime === "text/html") return "html";
-  if (mime === "text/markdown") return "markdown";
-  if (isWorkbook(mime)) return "workbook";
-  if (mime === "text/csv" || mime === "text/tab-separated-values")
-    return "table";
-  if (
-    mime.startsWith("text/") ||
-    mime === "application/json" ||
-    mime === "image/svg+xml"
-  )
-    return "text";
-  return "none";
-}
-
-function extOf(name: string): string | undefined {
-  const i = name.lastIndexOf(".");
-  return i < 0 ? undefined : name.slice(i + 1).toLowerCase();
-}
 
 function useText(url: string, wanted: boolean): string | null | undefined {
   // undefined: loading; null: could not be read
@@ -98,25 +59,25 @@ function Body({ f }: { f: Previewable }) {
   const kind = previewKind(f.mime);
   const text = useText(
     f.viewUrl,
-    kind === "markdown" || kind === "table" || kind === "text",
+    kind === "markdown" ||
+      kind === "table" ||
+      kind === "text" ||
+      kind === "mermaid",
   );
   switch (kind) {
     case "image":
       return <img className="fp-image" src={f.viewUrl} alt={f.name} />;
+    case "svg":
+      return <SvgView f={f} />;
     case "pdf":
-      return <iframe className="fp-frame" src={f.viewUrl} title={f.name} />;
+      return <PdfView url={f.viewUrl} />;
+    case "zip":
+      return <ZipView url={f.viewUrl} />;
+    case "notebook":
+      return <NotebookView url={f.viewUrl} />;
     case "audio":
-      return (
-        <audio className="fp-audio" src={f.viewUrl} controls>
-          <track kind="captions" />
-        </audio>
-      );
     case "video":
-      return (
-        <video className="fp-video" src={f.viewUrl} controls>
-          <track kind="captions" />
-        </video>
-      );
+      return <MediaView f={f} video={kind === "video"} />;
     case "html":
       // no scripts, no same-origin: it cannot read the login or call out
       return (
@@ -127,6 +88,10 @@ function Body({ f }: { f: Previewable }) {
           sandbox=""
         />
       );
+    case "docx":
+      return <DocxView url={f.viewUrl} />;
+    case "office":
+      return <OfficeView url={f.viewUrl} />;
     case "workbook":
       return <Workbook url={f.viewUrl} />;
     case "none":
@@ -143,9 +108,11 @@ function Body({ f }: { f: Previewable }) {
         <Markdown text={text} />
       </div>
     );
+  if (kind === "mermaid")
+    return <Diagram kind="mermaid" code={text} lang="mermaid" />;
   if (kind === "table")
     return <Table rows={parseCsv(text, f.mime === "text/csv" ? "," : "\t")} />;
-  return <CodeBlock code={text} lang={extOf(f.name)} />;
+  return <CodeBlock code={text} lang={langOf(f.name)} />;
 }
 
 /** The preview dialog: shows the file where the browser can, and always offers 「下載」. */

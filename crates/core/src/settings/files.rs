@@ -13,6 +13,17 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
         internal: true,
     },
+    // The program that turns Office files into PDF: empty looks for LibreOffice in the usual places, `off` never converts.
+    SettingDef {
+        key: "files.office_command",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Text {
+            default: "",
+            validate: any_text,
+        },
+        internal: true,
+    },
     SettingDef {
         key: "files.max_mb",
         group: Group::System,

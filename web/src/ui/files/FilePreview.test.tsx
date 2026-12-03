@@ -7,12 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import {
-  FilePreview,
-  isWorkbook,
-  type Previewable,
-  previewKind,
-} from "./FilePreview";
+import { FilePreview, type Previewable } from "./FilePreview";
 
 afterEach(() => {
   cleanup();
@@ -35,36 +30,12 @@ function serve(body: string | null, ok = true) {
   return f;
 }
 
-describe("previewKind", () => {
-  it.each([
-    ["image/png", "image"],
-    ["image/svg+xml", "text"],
-    ["application/pdf", "pdf"],
-    ["audio/mpeg", "audio"],
-    ["video/mp4", "video"],
-    ["text/html", "html"],
-    ["text/markdown", "markdown"],
-    ["text/tab-separated-values", "table"],
-    ["application/json", "text"],
-    ["text/x-python", "text"],
-    ["application/zip", "none"],
-  ])("%s_is_shown_as_%s", (mime, kind) => {
-    expect(previewKind(mime)).toBe(kind);
-  });
-  it("opendocument_sheets_are_workbooks", () => {
-    expect(isWorkbook("application/vnd.oasis.opendocument.spreadsheet")).toBe(
-      true,
-    );
-    expect(isWorkbook("application/pdf")).toBe(false);
-  });
-});
-
 describe("FilePreview dialog", () => {
   // FR-out-5, FR-out-7
   it("shows_name_size_sha_and_a_download_link", () => {
     render(
       <FilePreview
-        file={file("application/zip", { sha12: "abc123" })}
+        file={file("application/octet-stream", { sha12: "abc123" })}
         onClose={() => {}}
       />,
     );
@@ -79,7 +50,9 @@ describe("FilePreview dialog", () => {
 
   it("the_close_button_and_escape_both_close", () => {
     const onClose = vi.fn();
-    render(<FilePreview file={file("application/zip")} onClose={onClose} />);
+    render(
+      <FilePreview file={file("application/octet-stream")} onClose={onClose} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: t("common.close") }));
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.keyDown(window, { key: "a" });
@@ -92,8 +65,6 @@ describe("FilePreview dialog", () => {
       <FilePreview file={file("image/png")} onClose={() => {}} />,
     );
     expect(container.querySelector("img")?.getAttribute("src")).toBe(view);
-    rerender(<FilePreview file={file("application/pdf")} onClose={() => {}} />);
-    expect(container.querySelector("iframe")?.getAttribute("src")).toBe(view);
     rerender(<FilePreview file={file("audio/mpeg")} onClose={() => {}} />);
     expect(container.querySelector("audio")?.getAttribute("src")).toBe(view);
     rerender(<FilePreview file={file("video/mp4")} onClose={() => {}} />);

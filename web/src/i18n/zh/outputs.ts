@@ -38,6 +38,15 @@ export const outputs = {
     loading: "載入中…",
     failed: "讀不到這個檔案",
     sheets: "工作表",
+    officeText:
+      "這台主機沒有裝 LibreOffice，只列出每頁的文字；要看完整排版請下載。",
+    slide: "第 {n} 頁",
+    untitled: "（沒有標題）",
+    zipName: "名稱",
+    zipSize: "大小",
+    zipCount: "共 {total} 項，列出前 {shown} 項；要看全部請下載。",
+    zipTotal: "共 {total} 項，解開後約 {size}",
+    notebookEmpty: "這個筆記本沒有內容",
     capped:
       "只顯示前 {rows} 列、{cols} 欄（全部有 {total} 列、{allCols} 欄），要看全部請下載。",
   },

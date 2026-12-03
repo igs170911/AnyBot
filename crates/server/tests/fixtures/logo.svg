@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120">
+  <script>document.title = "SVG SCRIPT RAN"; window.__svgRan = true;</script>
+  <rect x="8" y="8" width="224" height="104" rx="12" fill="#e8f0fe" stroke="#3b6ef5" stroke-width="3"/>
+  <circle cx="60" cy="60" r="28" fill="#3b6ef5"/>
+  <text x="104" y="68" font-size="24" fill="#1c2a4a">AnyBot SVG</text>
+</svg>

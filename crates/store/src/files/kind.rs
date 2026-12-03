@@ -7,14 +7,16 @@ pub const KINDS: [&str; 6] = ["image", "doc", "sheet", "code", "media", "other"]
 const CODE: &[&str] = &[
     "rs", "ts", "tsx", "js", "jsx", "mjs", "py", "go", "java", "c", "h", "cpp", "hpp", "cs", "rb",
     "php", "sh", "bash", "zsh", "sql", "json", "yaml", "yml", "toml", "xml", "html", "htm", "css",
-    "scss", "lua", "kt", "swift", "svg", "ini", "conf", "lock", "vue",
+    "scss", "lua", "kt", "swift", "svg", "ini", "conf", "lock", "vue", "diff", "patch", "mmd",
+    "ipynb",
 ];
+const IMAGE: &[&str] = &["avif", "bmp", "ico"];
 const DOC: &[&str] = &[
-    "md", "markdown", "txt", "pdf", "doc", "docx", "rtf", "odt", "log", "tex",
+    "md", "markdown", "txt", "pdf", "doc", "docx", "rtf", "odt", "log", "tex", "ppt", "pptx", "odp",
 ];
 const SHEET: &[&str] = &["csv", "tsv", "xls", "xlsx", "ods"];
 const MEDIA: &[&str] = &[
-    "mp3", "wav", "ogg", "m4a", "flac", "mp4", "webm", "mov", "mkv", "avi",
+    "mp3", "wav", "ogg", "m4a", "flac", "aac", "opus", "mp4", "webm", "mov", "mkv", "avi",
 ];
 
 fn ext(name: &str) -> String {
@@ -34,10 +36,24 @@ fn mime_by_ext(e: &str) -> Option<&'static str> {
         "svg" => "image/svg+xml",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
-        "ogg" => "audio/ogg",
+        "ogg" | "opus" => "audio/ogg",
         "m4a" => "audio/mp4",
         "flac" => "audio/flac",
-        "mp4" | "mov" => "video/mp4",
+        "aac" => "audio/aac",
+        "mp4" => "video/mp4",
+        "mov" => "video/quicktime",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "diff" | "patch" => "text/x-diff",
+        "mmd" => "text/vnd.mermaid",
+        "ipynb" => "application/x-ipynb+json",
+        "pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "ppt" => "application/vnd.ms-powerpoint",
+        "odp" => "application/vnd.oasis.opendocument.presentation",
+        "odt" => "application/vnd.oasis.opendocument.text",
+        "doc" => "application/msword",
+        "rtf" => "application/rtf",
         "webm" => "video/webm",
         "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "xls" => "application/vnd.ms-excel",
@@ -78,7 +94,12 @@ pub fn detect(head: &[u8], name: &str) -> (&'static str, String) {
     } else if head.len() > 12 && &head[..4] == b"RIFF" && &head[8..12] == b"WAVE" {
         Some(("media", "audio/wav"))
     } else if head.len() > 12 && &head[4..8] == b"ftyp" {
-        Some(("media", "video/mp4"))
+        Some(match &head[8..12] {
+            b"avif" | b"avis" => ("image", "image/avif"),
+            b"qt  " => ("media", "video/quicktime"),
+            b"M4A " => ("media", "audio/mp4"),
+            _ => ("media", "video/mp4"),
+        })
     } else {
         None
     };
@@ -87,7 +108,9 @@ pub fn detect(head: &[u8], name: &str) -> (&'static str, String) {
     }
     let e = ext(name);
     let by = |list: &[&str]| list.contains(&e.as_str());
-    let kind = if by(SHEET) {
+    let kind = if by(IMAGE) {
+        "image"
+    } else if by(SHEET) {
         "sheet"
     } else if by(DOC) {
         "doc"
@@ -132,5 +155,23 @@ mod tests {
         assert_eq!(detect(&[0, 1, 2], "blob").0, "other");
         // named like a picture, but not one
         assert_eq!(detect(&[0, 1, 2], "fake.png").0, "other");
+    }
+
+    // FR-out-6
+    #[test]
+    fn newer_formats_are_known_by_name_and_brand() {
+        assert_eq!(detect(b"\0\0\0\x1cftypavif\0\0", "a.avif").1, "image/avif");
+        assert_eq!(
+            detect(b"\0\0\0\x14ftypqt  \0\0", "a.mov").1,
+            "video/quicktime"
+        );
+        assert_eq!(detect(b"\0\0\0\x18ftypisom\0\0", "a.mp4").1, "video/mp4");
+        assert_eq!(detect(&[0, 1], "i.ico"), ("image", "image/x-icon".into()));
+        assert_eq!(detect(b"--- a", "x.patch"), ("code", "text/x-diff".into()));
+        assert_eq!(detect(b"graph TD", "g.mmd").1, "text/vnd.mermaid");
+        assert_eq!(detect(&[0, 1], "s.pptx").0, "doc");
+        assert_eq!(detect(b"{}", "n.ipynb").1, "application/x-ipynb+json");
+        assert_eq!(detect(&[0], "a.opus").1, "audio/ogg");
+        assert_eq!(detect(&[0], "a.aac").0, "media");
     }
 }

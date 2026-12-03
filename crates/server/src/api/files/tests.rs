@@ -6,7 +6,7 @@ use serde_json::json;
 
 use crate::test_support::Client;
 
-async fn login(name: &str) -> Client {
+pub(super) async fn login(name: &str) -> Client {
     let mut c = Client::fresh(name);
     let r = c
         .post("/api/auth/setup", json!({"password": "longenough"}))
@@ -15,7 +15,7 @@ async fn login(name: &str) -> Client {
     c
 }
 
-async fn add(c: &Client, name: &str, data: &[u8]) -> String {
+pub(super) async fn add(c: &Client, name: &str, data: &[u8]) -> String {
     let src = c.db.path().parent().unwrap().join(format!("src-{name}"));
     std::fs::write(&src, data).unwrap();
     let f = NewFile {
@@ -150,4 +150,23 @@ async fn workbook_comes_back_as_a_table() {
     let bad = add(&c, "bad.xlsx", b"nope").await;
     let r = c.get(&format!("/api/files/{bad}/content?table=1")).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+// FR-out-6, NFR-out-3
+#[tokio::test]
+async fn svg_is_a_picture_that_cannot_run_a_script() {
+    let mut c = login("files-svg").await;
+    let id = add(
+        &c,
+        "logo.svg",
+        b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>",
+    )
+    .await;
+    let r = c.get(&format!("/api/files/{id}/content?view=1")).await;
+    assert_eq!(r.headers[header::CONTENT_TYPE], "image/svg+xml");
+    let csp = r.headers[header::CONTENT_SECURITY_POLICY].to_str().unwrap();
+    assert!(csp.starts_with("sandbox;") && csp.contains("default-src 'none'"));
+    let mov = add(&c, "clip.mov", b"\0\0\0\x14ftypqt  \0\0\0\0\0").await;
+    let r = c.get(&format!("/api/files/{mov}/content?view=1")).await;
+    assert_eq!(r.headers[header::CONTENT_TYPE], "video/quicktime");
 }

@@ -6,7 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { previewKind } from "./FilePreview";
+import { previewKind } from "./previewKind";
 import { sheetUrl, Workbook } from "./Workbook";
 
 afterEach(() => {
