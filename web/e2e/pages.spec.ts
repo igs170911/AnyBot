@@ -1,9 +1,18 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import {
+  fakeService,
+  login,
+  makeBot,
+  PASSWORD,
+  SCREENS,
+  startServer,
+} from "./helpers";
+import { loopBot, loopService } from "./loopHelpers";
+import { shootAll, writeOverviews } from "./pagesShots";
 
-/** Every route, once at desktop and once at phone width (docs/UI.md 第十一節). */
+/** Every route, in light and dark at desktop width and light at phone width (docs/UI.md 第十一節). */
 const ROUTES: { name: string; hash: string }[] = [
   { name: "chat", hash: "/" },
   { name: "memory", hash: "/memory" },
@@ -14,57 +23,177 @@ const ROUTES: { name: string; hash: string }[] = [
   { name: "manage-bot", hash: "/manage/bot/default" },
   { name: "manage-models", hash: "/manage/models" },
   { name: "manage-skills", hash: "/manage/skills" },
+  { name: "manage-skills-add", hash: "/manage/skills/add" },
   { name: "manage-machines", hash: "/manage/machines" },
   { name: "manage-security", hash: "/manage/security" },
   { name: "manage-system", hash: "/manage/system" },
+  { name: "faces", hash: "/faces" },
   { name: "design", hash: "/design" },
 ];
+
 const SIZES = [
   { tag: "1440", width: 1440, height: 900 },
   { tag: "390", width: 390, height: 844 },
 ];
 
-test("every_page_at_desktop_and_phone_width", async ({ page, context }) => {
-  test.setTimeout(120_000);
+const say = async (page: Page, text: string) => {
+  await page.getByLabel("訊息").fill(text);
+  await page.getByLabel("訊息").press("Enter");
+};
+
+const RICH = `## 比較結果
+
+先看結論：
+
+- Python：好上手
+- Rust：安全又快
+
+| 語言 | 年份 |
+|---|---|
+| Python | 1991 |
+| Rust | 2015 |
+
+\`\`\`python
+def greet(name):
+    return f"hello {name}"
+\`\`\`
+
+速度大約是 $t = \\frac{n}{v}$。
+`;
+
+test("every_page_in_three_looks", async ({ page, context, browser }) => {
+  test.setTimeout(420_000);
   await login(context);
-  const dir = path.join(SCREENS, "pages");
-  mkdirSync(dir, { recursive: true });
-  const shots: string[] = [];
-  for (const size of SIZES) {
-    await page.setViewportSize({ width: size.width, height: size.height });
-    for (const r of ROUTES) {
-      await page.goto(`/#${r.hash}`);
-      await page.evaluate(() => document.fonts.ready);
-      await page.waitForTimeout(500);
-      // no page may scroll sideways
-      const wide = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth >
-          document.documentElement.clientWidth,
-      );
-      expect(wide, `${r.name} at ${size.tag}`).toBe(false);
-      const file = `${r.name}-${size.tag}.png`;
-      await page.screenshot({ path: path.join(dir, file) });
-      shots.push(file);
-    }
+  for (const r of ROUTES)
+    await shootAll(page, r.name, () => page.goto(`/#${r.hash}`));
+
+  // the pages that need something in them
+  const svc = await loopService((_s, n) =>
+    n % 2 === 0
+      ? { call: [{ name: "now", args: {} }], say: "我來看看。" }
+      : { say: RICH },
+  );
+  const ask = await loopService((_s, n) =>
+    n % 2 === 0
+      ? { call: [{ name: "now", args: {} }], say: "我來看看。" }
+      : { say: "收到時間了。" },
+  );
+  try {
+    const bot = await loopBot(context, "展示甲", svc, {
+      "bot.permission_mode": "allow_all",
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/#/chat/${bot}`);
+    await say(page, "請整理一下");
+    await expect(page.locator(".reply .md h2")).toBeVisible({
+      timeout: 20_000,
+    });
+    await shootAll(page, "chat-reply", () => page.goto(`/#/chat/${bot}`));
+    await shootAll(page, "chat-steps", async () => {
+      await page.goto(`/#/chat/${bot}`);
+      await page.locator(".reply .text").first().hover();
+      await page.locator(".msg-row:not(.user) .msg-more").first().click();
+      await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
+    });
+    await shootAll(page, "manage-bot-real", () =>
+      page.goto(`/#/manage/bot/${bot}`),
+    );
+
+    const ask1 = await loopBot(context, "核准乙", ask, {
+      "bot.permission_mode": "ask_all",
+    });
+    await page.goto(`/#/chat/${ask1}`);
+    await say(page, "現在幾點");
+    await expect(page.getByRole("region", { name: "權限核准" })).toBeVisible();
+    await shootAll(page, "chat-approval", () => page.goto(`/#/chat/${ask1}`));
+
+    const mk = async (title: string, body: string) =>
+      (await (
+        await context.request.post("/api/memory", { data: { title, body } })
+      ).json()) as { id: number };
+    const note = await mk("王小明", "A 公司負責合約，電話 0988-111-222");
+    await context.request.put(`/api/memory/${note.id}`, {
+      data: { body: "A 公司負責合約，電話 0912-333-444", pinned: true },
+    });
+    await shootAll(page, "memory-note", () =>
+      page.goto(`/#/memory/${note.id}`),
+    );
+
+    const skills = (await (
+      await context.request.get("/api/skills")
+    ).json()) as {
+      skills: { id: number }[];
+    };
+    const first = skills.skills[0]?.id ?? 0;
+    await shootAll(page, "manage-skill", () =>
+      page.goto(`/#/manage/skills/${first}`),
+    );
+
+    await shootAll(page, "face-editor", async () => {
+      // the editor is open from the last look: leave the page to close it
+      await page.goto("/#/faces");
+      await page.goto(`/#/manage/bot/${bot}`);
+      await page.getByRole("button", { name: "捏臉" }).click();
+      await expect(page.getByRole("dialog", { name: "捏臉" })).toBeVisible();
+    });
+  } finally {
+    await svc.stop();
+    await ask.stop();
   }
-  // one overview sheet of all of them, to see the margins and headers side by side
-  const cell = (f: string) =>
-    `<figure><img src="${f}"><figcaption>${f}</figcaption></figure>`;
-  const html = `<!doctype html><meta charset="utf-8"><style>
-body{margin:0;padding:16px;background:#ddd;font:12px sans-serif}
-.g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-figure{margin:0}img{width:100%;border:1px solid #999}</style>
-<div class="g">${shots.map(cell).join("")}</div>`;
-  writeFileSync(path.join(dir, "index.html"), html);
-  await page.setViewportSize({ width: 1800, height: 1200 });
-  await page.goto(`file://${path.join(dir, "index.html")}`);
-  await page.waitForLoadState("load");
-  await page.screenshot({
-    path: path.join(dir, "overview.png"),
-    fullPage: true,
+
+  // signed out, then a first run on an empty data folder
+  await context.clearCookies();
+  await shootAll(page, "login", async () => {
+    await page.goto("/");
+    await page.reload();
+    await expect(page.getByLabel("密碼", { exact: true })).toBeVisible();
   });
+  await login(context);
+  await firstRun(browser);
+  await writeOverviews(page);
 });
+
+/** A server on an empty data folder: the password step, then the two steps after it. */
+async function firstRun(browser: Browser) {
+  const dir = path.resolve(import.meta.dirname, "../../target/e2e-pages-setup");
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/master.key`, "ab".repeat(32), { mode: 0o600 });
+  const server = await startServer(dir);
+  const svc = await fakeService();
+  try {
+    const ctx = await browser.newContext({ baseURL: server.url });
+    const page = await ctx.newPage();
+    await shootAll(page, "setup-password", async () => {
+      await page.goto("/");
+      await expect(
+        page.getByRole("heading", { name: "設定密碼" }),
+      ).toBeVisible();
+    });
+    const set = await ctx.request.post("/api/auth/setup", {
+      data: { password: PASSWORD },
+    });
+    expect(set.ok()).toBeTruthy();
+    await shootAll(page, "setup-model", async () => {
+      await page.goto("/");
+      await expect(
+        page.getByRole("heading", { name: "接一個模型" }),
+      ).toBeVisible();
+    });
+    const p = await ctx.request.post("/api/providers", {
+      data: { name: "起步服務", protocol: "openai", base_url: svc.url },
+    });
+    expect(p.ok()).toBeTruthy();
+    await shootAll(page, "setup-bot", async () => {
+      await page.goto("/");
+      await page.waitForTimeout(500);
+    });
+    await ctx.close();
+  } finally {
+    await svc.stop();
+    await server.stop();
+  }
+}
 
 // docs/UI.md 第十一節: the opened states of the management pages, at both sizes.
 test("manage_pages_expanded_states", async ({ page, context }) => {
