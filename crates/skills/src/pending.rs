@@ -147,7 +147,10 @@ async fn knows_all(db: &Db, bot: i64) -> bool {
         .is_ok_and(|(v, _)| v.as_str() == Some("selected"))
 }
 
-async fn bots_that_would_know(db: &Db, existing: Option<&SkillRow>) -> Result<Vec<(i64, String)>> {
+pub(crate) async fn bots_that_would_know(
+    db: &Db,
+    existing: Option<&SkillRow>,
+) -> Result<Vec<(i64, String)>> {
     let ticked = match existing {
         Some(s) => db.skill_ticks_of_skill(s.id).await?,
         None => Vec::new(),

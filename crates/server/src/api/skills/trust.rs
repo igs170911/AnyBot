@@ -11,7 +11,8 @@ use crate::state::AppState;
 
 #[derive(Deserialize)]
 pub(super) struct ForBot {
-    bot: i64,
+    /// One Bot; left out, the rules go to every Bot (the skills page is not per Bot).
+    bot: Option<i64>,
 }
 
 fn view(m: &Made) -> Value {
@@ -37,9 +38,14 @@ pub(super) async fn scripts(
     Path(id): Path<i64>,
     Json(b): Json<ForBot>,
 ) -> Result<Json<Value>, ApiError> {
-    super::check_bot(&state, b.bot).await?;
     let data = anybot_tools::paths::data_dir(state.db());
-    made(trust::trust_scripts(state.db(), &data, id, b.bot).await)
+    match b.bot {
+        Some(bot) => {
+            super::check_bot(&state, bot).await?;
+            made(trust::trust_scripts(state.db(), &data, id, bot).await)
+        }
+        None => made(trust::shared::trust_scripts_everywhere(state.db(), &data, id).await),
+    }
 }
 
 /// What the skill's `allowed-tools` lists; shown, never applied by itself.
@@ -62,6 +68,11 @@ pub(super) async fn tool_rules(
     Path(id): Path<i64>,
     Json(b): Json<ForBot>,
 ) -> Result<Json<Value>, ApiError> {
-    super::check_bot(&state, b.bot).await?;
-    made(trust::trust_tools(state.db(), id, b.bot).await)
+    match b.bot {
+        Some(bot) => {
+            super::check_bot(&state, bot).await?;
+            made(trust::trust_tools(state.db(), id, bot).await)
+        }
+        None => made(trust::shared::trust_tools_everywhere(state.db(), id).await),
+    }
 }

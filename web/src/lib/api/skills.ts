@@ -32,6 +32,38 @@ export type SkillInfo = {
   deleted_ms: number | null;
 };
 
+/** One file of a skill: its size, and whether it is a script. */
+export type SkillFileInfo = { path: string; size: number; script: boolean };
+
+export type SkillVersionInfo = {
+  version: number;
+  created_ms: number;
+  note: string;
+};
+
+/** A Bot that knows a skill. */
+export type SkillBot = { id: number; name: string };
+
+/** One file that differs between two versions; `lines` are `+ …` and `- …`. */
+export type FileChange = {
+  path: string;
+  kind: "added" | "changed" | "removed";
+  lines: string[];
+};
+
+/** Everything the page of one skill shows. */
+export type SkillDetail = {
+  skill: SkillInfo;
+  files: SkillFileInfo[];
+  versions: SkillVersionInfo[];
+  bots: SkillBot[];
+  uses: { bot_id: number; thread_id: number; used_ms: number }[];
+  /** Scripts that can be trusted and how many already are; null when unknown. */
+  trust: { total: number; trusted: number } | null;
+  /** The `allowed-tools` the SKILL.md lists. */
+  tools: string[];
+};
+
 /** What 「trust the scripts」 and 「add rules like this」 made. */
 export type MadeRules = {
   rules: { id: number; category: string; action: string; target: string }[];
@@ -56,12 +88,35 @@ export const skillLibraryApi = {
     request<{ ids: number[] }>("PUT", `/bots/${botId}/skill-ticks`, {
       ids,
     }).then((r) => r.ids),
-  trustSkillScripts: (id: number, bot: number) =>
+  trustSkillScripts: (id: number, bot?: number) =>
     request<MadeRules>("POST", `/skills/${id}/trust`, { bot }),
   skillAllowedTools: (id: number) =>
     request<{ tools: string[] }>("GET", `/skills/${id}/allowed-tools`).then(
       (r) => r.tools,
     ),
-  addSkillToolRules: (id: number, bot: number) =>
+  addSkillToolRules: (id: number, bot?: number) =>
     request<MadeRules>("POST", `/skills/${id}/allowed-tools/rules`, { bot }),
+  skill: (id: number) => request<SkillDetail>("GET", `/skills/${id}`),
+  skillFile: (id: number, path: string, version?: number) =>
+    request<{ path: string; text: string | null }>(
+      "GET",
+      `/skills/${id}/file?path=${encodeURIComponent(path)}${version ? `&version=${version}` : ""}`,
+    ),
+  editSkillMd: (id: number, text: string) =>
+    request<{ id: number; version: number }>("PUT", `/skills/${id}/md`, {
+      text,
+    }),
+  skillDiff: (id: number, from: number, to: number) =>
+    request<{ changes: FileChange[] }>(
+      "GET",
+      `/skills/${id}/diff?from=${from}&to=${to}`,
+    ).then((r) => r.changes),
+  restoreSkill: (id: number, version: number) =>
+    request<{ id: number; version: number }>("POST", `/skills/${id}/restore`, {
+      version,
+    }),
+  deleteSkill: (id: number) =>
+    request<{ id: number }>("DELETE", `/skills/${id}`),
+  undeleteSkill: (id: number) =>
+    request<{ id: number }>("POST", `/skills/${id}/undelete`, {}),
 };

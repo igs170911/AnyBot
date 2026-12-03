@@ -21,6 +21,7 @@ pub mod fake;
 pub mod format;
 pub mod github;
 mod index;
+pub mod library;
 pub mod market;
 pub mod pack;
 pub mod pending;

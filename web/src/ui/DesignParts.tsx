@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useT } from "../i18n";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
+import { DiffLines } from "./DiffLines";
 import { Disclosure } from "./Disclosure";
 import { EmptyState } from "./EmptyState";
 import { ErrorNote } from "./ErrorNote";
@@ -124,6 +125,7 @@ export function DesignParts() {
       </Disclosure>
       <EmptyState icon={Inbox} text={t("ui.design.emptyText")} />
       <Skeleton rows={2} />
+      <DiffLines lines={["+ new line", "- old line", "  kept line"]} />
       <ErrorNote text={t("ui.design.errorText")} retry={() => undefined} />
       <div className="ds-row">
         <Button onClick={() => setOpen(true)}>

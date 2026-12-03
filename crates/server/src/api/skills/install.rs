@@ -40,7 +40,7 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/skills/market/refresh", post(market_refresh))
 }
 
-fn api(e: anybot_skills::Error) -> ApiError {
+pub(super) fn api(e: anybot_skills::Error) -> ApiError {
     match e {
         anybot_skills::Error::Bad(text) => ApiError::from_coded(StatusCode::BAD_REQUEST, &text),
         anybot_skills::Error::Store(e) => e.into(),
