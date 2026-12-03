@@ -5,10 +5,9 @@ import {
   HardDrive,
   Lock,
   Puzzle,
-  Search,
   SlidersHorizontal,
 } from "lucide-react";
-import { type ComponentType, useState } from "react";
+import type { ComponentType } from "react";
 import { type Key, useT } from "../../i18n";
 import { BotsPage } from "./bots/BotsPage";
 import { ModelsPage } from "./models/ModelsPage";
@@ -30,7 +29,6 @@ export const ITEMS: {
 
 export function ManageShell({ item, sub }: { item: string; sub?: string }) {
   const t = useT();
-  const [query, setQuery] = useState("");
   const current = ITEMS.find((i) => i.id === item) ?? ITEMS[0];
   return (
     <div className="app manage">
@@ -53,16 +51,6 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
             </li>
           ))}
         </ul>
-        <label className="manage-search">
-          <Search size={15} />
-          <input
-            type="search"
-            placeholder={t("manage.search")}
-            aria-label={t("manage.search")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
       </nav>
       <main className="main manage-main">
         <div className={current?.id === "models" ? "col wide" : "col"}>

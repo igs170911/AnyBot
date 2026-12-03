@@ -53,7 +53,7 @@ async fn turn(l: &L, n: usize, text: &str) {
 #[tokio::test]
 async fn the_work_notes_come_back_word_for_word_after_a_summary() {
     let l = lp("own-notes", vec![builtin("work_notes")], None, noting).await;
-    l.set("bot.keep_messages", json!(2)).await;
+    l.tune(|t| t.keep = 2);
     turn(&l, 1, "改設定").await;
     assert_eq!(l.bodies("work.notes").await[0]["text"], PLAN);
     turn(&l, 2, &"字".repeat(200)).await;

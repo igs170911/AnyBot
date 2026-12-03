@@ -22,7 +22,7 @@ impl Agent {
             Some(Item::Bot {
                 turn_id, status, ..
             }) if status != Status::Running => {
-                self.start_with(&thread, Some(turn_id)).await;
+                self.start_with(&thread, Some(turn_id));
                 Ok(())
             }
             _ => Err(Error::invalid("regenerate_not_last")),
@@ -39,7 +39,7 @@ impl Agent {
         self.ready_to_rerun(&thread).await?;
         match self.last_item(&thread).await? {
             Some(Item::User { .. }) => {
-                self.start_with(&thread, None).await;
+                self.start_with(&thread, None);
                 Ok(())
             }
             _ => Err(Error::invalid("resend_already_answered")),

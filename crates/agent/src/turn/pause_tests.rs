@@ -129,41 +129,6 @@ async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     assert!(hint[1]["text"].as_str().unwrap().contains("去 ~/文件 找"));
 }
 
-// FR-loop-20
-#[tokio::test]
-async fn switch_tries_the_first_method_alone_then_asks() {
-    let probe = Probe::ok("look");
-    let rule = |r: &Request| {
-        if is_aside(r) {
-            Reply::text("{\"summary\":\"打轉\",\"methods\":[\"先換路徑\",\"再問人\"]}")
-        } else {
-            Reply::calls(&[("c", "look", json!({ "same": true }))])
-        }
-    };
-    let l = lp("pause-switch", vec![probe.clone()], None, rule).await;
-    l.set("bot.stuck_action", json!("switch")).await;
-    l.say("c1", "做").await;
-    l.wait("loop.paused", 1).await;
-    // the first stuck went by without a card: a method was tried by itself
-    assert_eq!(l.bodies("loop.auto").await.len(), 1);
-    assert_eq!(probe.count(), 6);
-    assert!(all_text(&l.gw.steps().pop().unwrap(), Role::User).contains("用方法 A：先換路徑"));
-    l.agent.decide(l.thread, Decision::Stop);
-    l.wait("turn.ended", 1).await;
-}
-
-#[tokio::test]
-async fn stop_action_ends_the_turn_when_stuck() {
-    let l = lp("pause-stopact", vec![Probe::ok("look")], None, circling).await;
-    l.set("bot.stuck_action", json!("stop")).await;
-    l.say("c1", "做").await;
-    l.wait("turn.ended", 1).await;
-    let end = l.ended().await;
-    assert_eq!(end["reason"], "failed");
-    assert_eq!(end["error_kind"], "stuck");
-    assert!(l.bodies("loop.paused").await.is_empty());
-}
-
 #[tokio::test]
 async fn nobody_answering_ends_the_turn() {
     let l = lp("pause-timeout", vec![Probe::ok("look")], None, forever).await;

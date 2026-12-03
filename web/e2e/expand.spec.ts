@@ -329,9 +329,7 @@ for (const [tag, size] of [
       await card.getByRole("button", { name: "停止", exact: true }).click();
       await expect(card).toHaveCount(0);
 
-      const plain = await loopBot(context, `長${tag}`, svc, {
-        "bot.keep_messages": 2,
-      });
+      const plain = await loopBot(context, `長${tag}`, svc);
       await page.goto(`/#/chat/${plain}`);
       // one at a time: a message sent while the last answer runs is queued
       // and answered together with the next one

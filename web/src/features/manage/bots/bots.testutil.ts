@@ -34,12 +34,7 @@ export const SETTINGS = {
     "bot.tools.screen": set(false),
     "bot.permission_mode": set("rules", "bot"),
     "bot.max_steps": set(50, "bot"),
-    "bot.max_threads": set(3),
-    "bot.stuck_action": set("ask"),
     "bot.work_dir": set(""),
-    "bot.summary_model": set(""),
-    "bot.memory_curate": set(true),
-    "bot.post_check": set(false),
   },
 };
 

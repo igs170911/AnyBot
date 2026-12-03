@@ -27,7 +27,9 @@ pub use face::{
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
 pub use sandbox::{SandboxRules, glob_match, name_match};
-pub use settings::{Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate};
+pub use settings::{
+    CUT_SETTINGS, Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate,
+};
 
 /// Product name shown to users.
 pub const PRODUCT_NAME: &str = "AnyBot";

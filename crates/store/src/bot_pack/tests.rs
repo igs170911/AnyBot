@@ -34,7 +34,7 @@ async fn sample(db: &Db) -> i64 {
     for (k, v) in [
         ("bot.max_steps", json!(50)),
         ("bot.permission_mode", json!("allow_all")),
-        ("bot.stuck_action", json!("ask")),
+        ("bot.work_dir", json!("~/x")),
     ] {
         db.set_setting(k, Target::Bot(bot.id), v, "t")
             .await
@@ -135,8 +135,13 @@ async fn import_refuses_bad_files_and_unknown_machines_become_local() {
         Err(Error::BadPack(_))
     ));
     let mut range = ok.clone();
-    range["settings"]["bot.max_threads"] = json!(99);
+    range["settings"]["bot.max_steps"] = json!(0);
     assert!(db.import_bot(&range, PackUse::default()).await.is_err());
+    // a setting cut from the list (wiki 103) in an older file is left out
+    let mut old = ok.clone();
+    old["settings"]["bot.stuck_action"] = json!("stop");
+    db.import_bot(&old, PackUse::default()).await.unwrap();
+    assert_eq!(stored(&db, "bot.stuck_action").await, 0);
     let mut long = ok.clone();
     long["bot"]["name"] = json!("x".repeat(anybot_core::NAME_MAX + 1));
     assert!(matches!(
@@ -148,8 +153,9 @@ async fn import_refuses_bad_files_and_unknown_machines_become_local() {
     let made = db.import_bot(&far, PackUse::default()).await.unwrap();
     let rules = db.gate_rules(made.id).await.unwrap();
     assert_eq!(rules[0].machine, "host");
-    // nothing half-made was left by the refused files
-    assert_eq!(db.list_bots(false).await.unwrap().len(), 2);
+    // nothing half-made was left by the refused files (the sample, the
+    // older file and the far one)
+    assert_eq!(db.list_bots(false).await.unwrap().len(), 3);
 }
 
 // FR-bot-21, NFR-bot-2
@@ -172,4 +178,17 @@ async fn import_refuses_every_out_of_range_setting() {
     pack["models"][0]["thinking"] = json!("galaxy-brain");
     assert!(db.import_bot(&pack, PackUse::default()).await.is_err());
     assert_eq!(db.list_bots(false).await.unwrap().len(), 1);
+}
+
+/// How many stored values the setting `key` has.
+async fn stored(db: &Db, key: &'static str) -> i64 {
+    db.read(move |c| {
+        Ok(
+            c.query_row("SELECT COUNT(*) FROM settings WHERE key = ?1", [key], |r| {
+                r.get(0)
+            })?,
+        )
+    })
+    .await
+    .unwrap()
 }

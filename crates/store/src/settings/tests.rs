@@ -229,3 +229,47 @@ async fn every_setting_refuses_out_of_range_values_without_a_trace() {
     }
     assert_eq!(db.tail_seq().await.unwrap(), before);
 }
+
+const MIGRATION_0031: &str = include_str!("../../migrations/0031_cut_settings.sql");
+
+/// An older database that holds values of the settings cut on 12-04 (wiki
+/// 103) loses them, and keeps every other value.
+#[tokio::test]
+async fn the_cut_settings_are_dropped_from_an_older_database() {
+    let db = Db::open(&temp_dir("settings-0031")).unwrap();
+    db.set_setting("bot.max_steps", Target::Bot(3), json!(40), "t")
+        .await
+        .unwrap();
+    db.write(|c| {
+        for (scope, owner, key) in [
+            ("bot", "3", "bot.stuck_action"),
+            ("default", "", "bot.context_tokens"),
+            ("system", "", "provider.idle_timeout_s"),
+            ("system", "", "system.timezone"),
+        ] {
+            c.execute(
+                "INSERT INTO settings (scope, owner, key, value_json, updated_ms)
+                 VALUES (?1, ?2, ?3, '1', 0)",
+                [scope, owner, key],
+            )?;
+        }
+        Ok(())
+    })
+    .await
+    .unwrap();
+    db.write(|c| Ok(c.execute_batch(MIGRATION_0031)?))
+        .await
+        .unwrap();
+    let left: Vec<String> = db
+        .read(|c| {
+            let mut q = c.prepare("SELECT key FROM settings ORDER BY key")?;
+            let rows = q.query_map([], |r| r.get(0))?;
+            Ok(rows.collect::<std::result::Result<_, _>>()?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(left, ["bot.max_steps"]);
+    for key in anybot_core::CUT_SETTINGS {
+        assert!(MIGRATION_0031.contains(&format!("'{key}'")), "{key}");
+    }
+}

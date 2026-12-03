@@ -11,7 +11,7 @@ use super::Turn;
 use super::machine::{End, Phase};
 use crate::agent::{Decision, lock};
 use crate::error::Result;
-use crate::looping::{Analysis, StuckAction, analysis_request, ask_text, hint_for, parse_analysis};
+use crate::looping::{Analysis, analysis_request, ask_text, hint_for, parse_analysis};
 
 /// How long a card waits for an answer (the same as an approval card).
 pub(crate) const WAIT: Duration = Duration::from_secs(30 * 60);
@@ -87,25 +87,12 @@ impl Turn<'_> {
         Ok(Phase::Prepare)
     }
 
-    /// Ask the model to think about being stuck, then show the card (or try
-    /// the first method alone, if the Bot is set to change its own way).
+    /// Ask the model to think about being stuck, then show the card: the
+    /// user picks a method, teaches, or stops it there.
     pub(super) async fn stuck(&mut self, why: &'static str) -> Result<Phase> {
-        if self.set.stuck_action == StuckAction::Stop {
-            let message =
-                anybot_core::coded("stuck_stopped", &[("why", &anybot_core::coded(why, &[]))]);
-            return Ok(Phase::End(End::Failed("stuck".into(), message)));
-        }
         let Some(a) = self.analyze().await? else {
             return Ok(Phase::End(End::Stopped));
         };
-        if self.set.stuck_action == StuckAction::Switch && !self.auto_tried && !a.methods.is_empty()
-        {
-            self.auto_tried = true;
-            let text = hint_for(Some((0, &a.methods[0])), None);
-            self.emit("loop.auto", json!({ "text": text })).await?;
-            self.add_hint(text).await?;
-            return Ok(Phase::Prepare);
-        }
         let body = json!({
             "kind": "stuck",
             "reason": anybot_core::coded(why, &[]),

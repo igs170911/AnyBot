@@ -117,7 +117,6 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.setting_wrong_bool", "型別不對：需要是或否"),
     ("err.setting_range", "超出範圍：{min}～{max}"),
     ("err.setting_option", "只能選：{options}"),
-    ("err.setting_timezone", "不認得的時區"),
     ("push.test_body", "這是一則測試通知，看到它就表示通知正常"),
     ("push.done_body", "做好了"),
     ("default.device_name", "未命名的裝置"),
@@ -169,32 +168,6 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.server.https.help",
         "開啟後同一個連接埠也能用 https；沒開時只能用 http。",
-    ),
-    ("settings.system.timezone.label", "時區"),
-    (
-        "settings.system.timezone.help",
-        "留空表示跟著這台電腦；否則填 IANA 名稱，例如 Asia/Taipei。",
-    ),
-    (
-        "settings.provider.connect_timeout_s.label",
-        "連線等待（秒）",
-    ),
-    (
-        "settings.provider.connect_timeout_s.help",
-        "連上模型服務最多等幾秒。",
-    ),
-    (
-        "settings.provider.first_token_timeout_s.label",
-        "等第一個字（秒）",
-    ),
-    (
-        "settings.provider.first_token_timeout_s.help",
-        "送出問題後最多等幾秒，模型還沒開始回就放棄。",
-    ),
-    ("settings.provider.idle_timeout_s.label", "中途停頓（秒）"),
-    (
-        "settings.provider.idle_timeout_s.help",
-        "模型開始回答後，停頓超過幾秒就當作斷線。",
     ),
     ("settings.appearance.theme.label", "外觀"),
     ("settings.appearance.theme.help", "淺色、深色，或跟著裝置。"),
@@ -256,54 +229,4 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.bot.permission_mode.help",
         "全部都問、照規則、或全部允許。",
     ),
-    ("settings.bot.max_threads.label", "同時對話數"),
-    (
-        "settings.bot.max_threads.help",
-        "同一個 Bot 同時最多進行幾個對話。",
-    ),
-    ("settings.bot.stuck_action.label", "卡住時"),
-    (
-        "settings.bot.stuck_action.help",
-        "卡住時（一直重複同樣的動作或錯誤）：問我、自己換方法、或停下。",
-    ),
-    ("settings.bot.stuck_count.label", "卡住判定次數"),
-    (
-        "settings.bot.stuck_count.help",
-        "連續幾次呼叫同一個工具、參數一樣，或得到同一種錯誤，就算卡住。",
-    ),
-    ("settings.bot.summary_start_pct.label", "開始整理的百分比"),
-    (
-        "settings.bot.summary_start_pct.help",
-        "對話用到這個百分比時，在背景開始整理成摘要。",
-    ),
-    (
-        "settings.bot.summary_stop_pct.label",
-        "一定要停下來等的百分比",
-    ),
-    (
-        "settings.bot.summary_stop_pct.help",
-        "對話用到這個百分比而摘要還沒好，就停下來等。",
-    ),
-    ("settings.bot.keep_messages.label", "保留原文的訊息數"),
-    (
-        "settings.bot.keep_messages.help",
-        "整理時，最近這幾則訊息永遠保留原文。",
-    ),
-    ("settings.bot.context_tokens.label", "模型可讀長度（token）"),
-    (
-        "settings.bot.context_tokens.help",
-        "用來算「對話長度」的百分比；填模型一次能讀的長度。",
-    ),
-    ("settings.bot.summary_model.label", "摘要用的模型"),
-    (
-        "settings.bot.summary_model.help",
-        "整理長對話時用的模型；留空表示跟 Bot 一樣。",
-    ),
-    ("settings.bot.memory_curate.label", "整理記憶"),
-    (
-        "settings.bot.memory_curate.help",
-        "對話結束後讓 Bot 自己整理要記住的事。",
-    ),
-    ("settings.bot.post_check.label", "事後檢查"),
-    ("settings.bot.post_check.help", "做完後再檢查一次結果。"),
 ];

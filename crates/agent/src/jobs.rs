@@ -213,7 +213,7 @@ impl Agent {
             return Ok(());
         };
         if self.note_ended_jobs(&thread).await? {
-            self.start(&thread).await;
+            self.start(&thread);
         }
         Ok(())
     }

@@ -11,6 +11,7 @@ pub(super) static DEFS: &[SettingDef] = &[
             options: &["light", "dark", "system"],
             default: "system",
         },
+        internal: false,
     },
     SettingDef {
         key: "appearance.language",
@@ -20,6 +21,7 @@ pub(super) static DEFS: &[SettingDef] = &[
             options: &["zh-TW", "en"],
             default: "zh-TW",
         },
+        internal: false,
     },
     SettingDef {
         key: "device.last_bot",
@@ -30,5 +32,6 @@ pub(super) static DEFS: &[SettingDef] = &[
             max: 1_000_000_000,
             default: 0,
         },
+        internal: true,
     },
 ];

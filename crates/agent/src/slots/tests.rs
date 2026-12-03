@@ -84,12 +84,9 @@ async fn fourth_thread_waits() {
 
 // FR-thr-3
 #[tokio::test]
-async fn limit_follows_the_bot_setting_and_stop_leaves_the_line() {
+async fn limit_follows_the_internal_value_and_stop_leaves_the_line() {
     let s = setup("slots-setting", 1).await;
-    let target = anybot_store::Target::Bot(s.bot);
-    s.db.set_setting("bot.max_threads", target, 1.into(), "test")
-        .await
-        .unwrap();
+    crate::agent::lock(&s.agent.inner.tuning).max_threads = 1;
     let gate = gated(&s, "嗨");
     let ids = threads(&s, 2).await;
     say(&s, ids[0], "甲").await;

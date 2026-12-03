@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use crate::error::ApiError;
 use crate::state::AppState;
 
-pub use clients::{saved_client, saved_client_of, timeouts_of};
+pub use clients::{saved_client, saved_client_of};
 
 pub fn routes() -> Router<AppState> {
     Router::new()

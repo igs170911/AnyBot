@@ -32,7 +32,7 @@ const BLOCKED: Key[] = [
   "system.https.blockedCopy",
 ];
 
-/** 「連線」: http or https, and how a device learns to trust AnyBot. */
+/** 「連線」: http or https (the `server.https` setting, through /api/https), and how a device learns to trust AnyBot. */
 export function HttpsCard() {
   const t = useT();
   const [status, setStatus] = useState<HttpsStatus | null>(null);

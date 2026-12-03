@@ -3,7 +3,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 
-use anybot_store::{Thread, ViewCtx};
+use anybot_store::Thread;
 use serde::Serialize;
 
 use crate::agent::{Active, Agent, lock};
@@ -11,9 +11,6 @@ use crate::runner;
 
 #[cfg(test)]
 mod tests;
-
-/// Used when the setting cannot be read.
-const DEFAULT_MAX_THREADS: usize = 3;
 
 /// What a thread is doing now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -38,29 +35,16 @@ pub(crate) struct BotSlots {
 }
 
 impl Agent {
-    async fn max_threads(&self, bot_id: i64) -> usize {
-        let ctx = ViewCtx {
-            bot: Some(bot_id),
-            device: None,
-        };
-        let got = self.db().get_setting("bot.max_threads", ctx).await;
-        got.ok()
-            .and_then(|(v, _)| v.as_u64())
-            .and_then(|n| usize::try_from(n).ok())
-            .filter(|n| *n > 0)
-            .unwrap_or(DEFAULT_MAX_THREADS)
-    }
-
     /// Start the thread's runner, or put it in line behind the Bot's other
     /// threads. The caller holds the thread's lock.
-    pub(crate) async fn start(&self, thread: &Thread) {
-        self.start_with(thread, None).await;
+    pub(crate) fn start(&self, thread: &Thread) {
+        self.start_with(thread, None);
     }
 
     /// Like [`Agent::start`]; the first turn replaces the answer of turn `regen`.
-    pub(crate) async fn start_with(&self, thread: &Thread, regen: Option<i64>) {
+    pub(crate) fn start_with(&self, thread: &Thread, regen: Option<i64>) {
         self.watch_jobs();
-        let limit = self.max_threads(thread.bot_id).await;
+        let limit = self.tuning().max_threads;
         let active = self.activate(thread.id, regen);
         let go = {
             let mut slots = lock(&self.inner.slots);
