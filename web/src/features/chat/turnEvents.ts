@@ -1,5 +1,10 @@
 import { t } from "../../i18n";
-import type { AttachmentInfo, BotItem, ChatItem } from "../../lib/api";
+import type {
+  AttachmentInfo,
+  BotItem,
+  ChatItem,
+  MemoryUse,
+} from "../../lib/api";
 import { codedText } from "../../lib/codedText";
 import { closeSteps, resumeOf } from "./loopState";
 
@@ -8,6 +13,10 @@ export type Body = Record<string, unknown>;
 /** The files an event body lists, if any. */
 export const filesOf = (b: Body): AttachmentInfo[] =>
   Array.isArray(b.attachments) ? (b.attachments as AttachmentInfo[]) : [];
+
+/** The memory chunks a `memory.carried` body lists, if any. */
+export const memoryOf = (b: Body): MemoryUse[] =>
+  Array.isArray(b.items) ? (b.items as MemoryUse[]) : [];
 
 export const str = (v: unknown) => (typeof v === "string" ? v : "");
 export const num = (v: unknown) => (typeof v === "number" ? v : null);

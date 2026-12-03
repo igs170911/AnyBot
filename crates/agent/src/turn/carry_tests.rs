@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use anybot_provider::Role;
-use anybot_tools::{BoxFuture, PromptContext, Toolbox};
+use anybot_tools::{BoxFuture, Carried, PromptContext, Toolbox};
 use serde_json::json;
 
 use crate::test_support::build_with;
@@ -24,9 +24,14 @@ impl PromptContext for Fake {
         Box::pin(async { "〔關於你〕名字叫小明".to_owned() })
     }
 
-    fn memory_for_message(&self, _bot: i64, _text: &str) -> BoxFuture<'_, String> {
+    fn memory_for_message(&self, _bot: i64, _text: &str) -> BoxFuture<'_, Carried> {
         let n = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
-        Box::pin(async move { format!("〔舊事{n}〕內容{n}") })
+        Box::pin(async move {
+            Carried {
+                text: format!("〔舊事{n}〕內容{n}"),
+                items: vec![json!({ "note_id": n, "title": format!("舊事{n}"), "place": 1 })],
+            }
+        })
     }
 }
 
@@ -93,4 +98,54 @@ async fn pinned_memory_is_in_the_system_message_and_each_message_keeps_what_was_
         "once per message, never again"
     );
     assert_eq!(l.bodies("memory.carried").await.len(), 2);
+}
+
+// FR-mem-18, FR-mem-29
+#[tokio::test]
+async fn a_message_sent_while_the_bot_works_brings_memory_and_shows_it() {
+    let gw = Scripted::new(|r| {
+        if results_in(r) >= 1 {
+            Reply::text("好")
+        } else {
+            Reply::calls(&[("c", "act", json!({}))])
+        }
+    });
+    let fake = Arc::new(Fake {
+        asked: AtomicUsize::new(0),
+    });
+    let mut tb = Toolbox::empty().with_gate(Arc::new(anybot_tools::test_support::AllowAll));
+    tb.register(Probe::slow("act", std::time::Duration::from_millis(600)));
+    let (db, agent, bot, thread) =
+        build_with("carry-interject", 1, gw.clone(), tb, fake.clone()).await;
+    let l = L {
+        db,
+        agent,
+        bot,
+        thread,
+        gw,
+    };
+    l.say("c1", "做").await;
+    l.wait("tool.started", 1).await;
+    l.agent
+        .send(l.thread, "c2".into(), "等一下".into(), crate::SendMode::Now)
+        .await
+        .unwrap();
+    l.wait("turn.ended", 1).await;
+    assert_eq!(
+        fake.asked.load(Ordering::SeqCst),
+        2,
+        "the first message and the interjection"
+    );
+    let kept = l.bodies("memory.carried").await;
+    assert_eq!(kept.len(), 2);
+    assert_eq!(kept[1]["items"][0]["title"], "舊事2");
+    let last =
+        l.gw.steps()
+            .last()
+            .unwrap()
+            .messages
+            .last()
+            .unwrap()
+            .text_joined();
+    assert!(last.contains("〔舊事2〕"), "{last}");
 }

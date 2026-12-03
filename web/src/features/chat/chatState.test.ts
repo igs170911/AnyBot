@@ -56,6 +56,7 @@ describe("jump target", () => {
     const user = (seq: number): ChatItem => ({
       kind: "user",
       attachments: [],
+      memory: [],
       seq,
       at_ms: 0,
       text: "",
@@ -71,6 +72,7 @@ describe("lastUserText", () => {
   const user = (seq: number, text: string): ChatItem => ({
     kind: "user",
     attachments: [],
+    memory: [],
     seq,
     at_ms: 0,
     text,

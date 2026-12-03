@@ -221,6 +221,7 @@ describe("group chat", () => {
     const user = (seq: number): ChatItem => ({
       kind: "user",
       attachments: [],
+      memory: [],
       seq,
       at_ms: 0,
       text: `m${seq}`,

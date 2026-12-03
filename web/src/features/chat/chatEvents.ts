@@ -6,6 +6,7 @@ import {
   type Body,
   filesOf,
   mapTurn,
+  memoryOf,
   moreToCome,
   num,
   startTurn,
@@ -39,8 +40,18 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
             at_ms: ev.at_ms,
             text: str(b.text),
             attachments: filesOf(b),
+            memory: [],
           },
         ],
+      };
+    case "memory.carried":
+      return {
+        ...next,
+        items: state.items.map((i) =>
+          i.kind === "user" && i.seq === num(b.seq)
+            ? { ...i, memory: memoryOf(b) }
+            : i,
+        ),
       };
     case "interject.queued":
       return {

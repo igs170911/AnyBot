@@ -80,6 +80,7 @@ export function Messages(props: {
               <UserRow
                 text={i.text}
                 files={i.attachments}
+                memory={i.memory}
                 seq={i.seq}
                 ops={ops}
                 noReply={at === last && !!ops?.idle && pending.length === 0}

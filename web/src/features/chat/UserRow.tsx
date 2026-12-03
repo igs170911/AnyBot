@@ -1,7 +1,8 @@
 import { RefreshCw } from "lucide-react";
 import { t, useT } from "../../i18n";
-import type { AttachmentInfo } from "../../lib/api";
+import type { AttachmentInfo, MemoryUse } from "../../lib/api";
 import { Linkify } from "../../ui/markdown/Linkify";
+import { MemoryUsed } from "./MemoryUsed";
 import { Files, Row } from "./MessageParts";
 import {
   copyItem,
@@ -15,6 +16,7 @@ import { BubbleText } from "./ReplyQuote";
 export function UserRow(props: {
   text: string;
   files?: AttachmentInfo[];
+  memory?: MemoryUse[];
   seq: number;
   ops?: MessageOps;
   noReply: boolean;
@@ -39,6 +41,9 @@ export function UserRow(props: {
           <Files files={props.files} />
         </div>
       </Row>
+      {props.memory && props.memory.length > 0 ? (
+        <MemoryUsed items={props.memory} />
+      ) : null}
       {ops && props.noReply ? (
         <p className="noreply">
           {t("chat.msg.noReply")}

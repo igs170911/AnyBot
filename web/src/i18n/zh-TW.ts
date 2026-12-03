@@ -7,6 +7,7 @@ import { err } from "./zh/err";
 import { face } from "./zh/face";
 import { lib } from "./zh/lib";
 import { manage } from "./zh/manage";
+import { memory } from "./zh/memory";
 import { models } from "./zh/models";
 import { notify } from "./zh/notify";
 import { outputs } from "./zh/outputs";
@@ -36,6 +37,7 @@ export const zhTW = {
   setup,
   auth,
   manage,
+  memory,
   bots,
   avatar,
   face,

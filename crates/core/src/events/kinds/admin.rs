@@ -178,7 +178,16 @@ pub(super) const ADMIN: [EventDef; 32] = [
     ev(
         "memory.carried",
         "the memory found for a user message when it was sent (kept as it was)",
-        &[f("seq", Int), f("text", Str)],
+        &[
+            f("seq", Int),
+            f("text", Str),
+            f(
+                "items",
+                Ts(
+                    "{ note_id: number; title: string; chunk_id: number; heading: string; text: string; place: number; score: number; text_rank: number | null; coverage: number; via: string | null; pinned: boolean; recent: boolean; stale: boolean }[]",
+                ),
+            ),
+        ],
     ),
     ev(
         "memory.noted",

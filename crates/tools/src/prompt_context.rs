@@ -1,7 +1,19 @@
 //! What the server adds to a Bot's prompt that the agent does not own: the
 //! skill list (③) and the memory (④) of FR-loop-1.
 
+use serde_json::Value;
+
 use crate::BoxFuture;
+
+/// What was found in memory for one message: the text the model reads, and one
+/// record per chunk (note, chunk, why it was found) for the chat to show.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Carried {
+    /// The lines put in the prompt; empty when nothing was near enough.
+    pub text: String,
+    /// One JSON object per chunk, best first.
+    pub items: Vec<Value>,
+}
 
 /// Text for the sections of the prompt that other crates fill. The agent asks
 /// for them when a turn starts; an implementation must give the same text for
@@ -17,8 +29,8 @@ pub trait PromptContext: Send + Sync {
     }
 
     /// Section ④, the part found for this message. Empty by default.
-    fn memory_for_message(&self, _bot: i64, _text: &str) -> BoxFuture<'_, String> {
-        Box::pin(async { String::new() })
+    fn memory_for_message(&self, _bot: i64, _text: &str) -> BoxFuture<'_, Carried> {
+        Box::pin(async { Carried::default() })
     }
 }
 
@@ -41,6 +53,6 @@ mod tests {
         let c = NoContext;
         assert!(c.skills_index(1).await.is_empty());
         assert!(c.memory_pinned(1).await.is_empty());
-        assert!(c.memory_for_message(1, "hi").await.is_empty());
+        assert!(c.memory_for_message(1, "hi").await.text.is_empty());
     }
 }
