@@ -81,7 +81,7 @@ export function SendButtons(props: {
             <ChevronDown size={14} />
           </button>
           {open ? (
-            <span className={MENU} role="menu" ref={pop}>
+            <span className={`send-pop ${MENU}`} role="menu" ref={pop}>
               <MenuItem
                 icon={Zap}
                 label={t("chat.composer.interject")}
