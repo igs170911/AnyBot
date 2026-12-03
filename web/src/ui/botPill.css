@@ -2,11 +2,11 @@
 .bot-pill {
   display: inline-flex;
   align-items: center;
-  gap: var(--s1);
+  gap: 2px;
   min-width: 0;
   max-width: 100%;
   height: calc(var(--s4) + var(--s1));
-  padding: 0 var(--s2);
+  padding: 0 var(--s2) 0 var(--s1);
   border-radius: var(--rpill);
   background: var(--raise);
   color: var(--ink);
@@ -16,11 +16,6 @@
 .bot-pill:hover,
 .bot-pill[aria-expanded="true"] {
   background: var(--pop-hover);
-}
-
-.bot-pill svg:last-child {
-  flex: none;
-  color: var(--sub);
 }
 
 .bot-pill-name {

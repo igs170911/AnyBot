@@ -1,10 +1,9 @@
-import { ChevronDown } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { RowButton } from "./RowButton";
 import "./botPill.css";
 
 /**
- * The chat header's capsule: the Bot's small face, its name and a chevron.
+ * The chat header's capsule: just the Bot's small face and its name (使用者 12-04：緊湊、不要向下箭頭).
  * Pressing it opens the conversation list (docs/UI.md 第三節).
  */
 export function BotPill({
@@ -26,7 +25,6 @@ export function BotPill({
     >
       {face}
       <b className="bot-pill-name">{name}</b>
-      <ChevronDown size={16} aria-hidden="true" />
     </RowButton>
   );
 }
