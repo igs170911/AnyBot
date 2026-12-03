@@ -64,6 +64,7 @@ pub(crate) struct Inner {
     questions: StdMutex<Option<Questions>>,
     watching: AtomicBool,
     viewers: StdMutex<HashMap<String, usize>>,
+    taken: crate::input::Taken,
 }
 
 /// The browsers of this program. Cheap to clone.
@@ -105,8 +106,13 @@ impl Browser {
                 questions: StdMutex::new(None),
                 watching: AtomicBool::new(false),
                 viewers: StdMutex::new(HashMap::new()),
+                taken: crate::input::Taken::default(),
             }),
         }
+    }
+
+    pub(crate) fn taken(&self) -> &crate::input::Taken {
+        &self.inner.taken
     }
 
     pub(crate) fn gate(&self) -> Arc<dyn Gate> {

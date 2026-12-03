@@ -1,5 +1,6 @@
 //! `/api/browser`: the browser profiles and which Bots may use them (FR-br-1, FR-br-2).
 
+mod control;
 mod live;
 #[cfg(test)]
 mod tests;
@@ -17,6 +18,7 @@ use crate::state::AppState;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .merge(live::routes())
+        .merge(control::routes())
         .route("/browser", get(overview))
         .route("/browser/profiles", axum::routing::post(create))
         .route("/browser/profiles/{id}/bots", put(assign))

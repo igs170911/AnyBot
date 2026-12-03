@@ -39,9 +39,10 @@ async fn live(State(state): State<AppState>, Path(thread): Path<i64>) -> impl In
 }
 
 /// What the tab shows now, for the `state` event.
-async fn tab_state(page: &anybot_browser::Page) -> Value {
+async fn tab_state(state: &AppState, thread: i64, page: &anybot_browser::Page) -> Value {
     let (url, title) = page.url_title().await;
-    json!({ "live": true, "url": url, "title": title })
+    let taken = state.browser().is_taken(thread);
+    json!({ "live": true, "url": url, "title": title, "taken": taken })
 }
 
 /// Tell the viewer `now` if it differs from `last`; `false` when the viewer is gone.
@@ -69,7 +70,7 @@ async fn follow(
         return true;
     };
     loop {
-        if !tell(tx, last, tab_state(page).await).await {
+        if !tell(tx, last, tab_state(state, thread, page).await).await {
             return false;
         }
         let frame = tokio::select! {

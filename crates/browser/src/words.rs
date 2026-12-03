@@ -148,7 +148,7 @@ pub const NOTE_REREAD: &str = "頁面變了就重新 read；編號找不到時�
 
 pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
 
-pub const NOTE_LOGIN: &str = "需要登入時，先用 vault_list 看有沒有存過；有的話用 type 帶 secret 和 field 填（不要自己問密碼、也看不到值）。沒存過，或碰到圖形驗證碼時，不要硬試，問使用者。";
+pub const NOTE_LOGIN: &str = "需要登入時，先用 vault_list 看有沒有存過；有的話用 type 帶 secret 和 field 填（不要自己問密碼、也看不到值）。沒存過、碰到圖形驗證碼或兩步驟驗證時，不要硬試：用 ask_user 請使用者接手（問題卡上有「打開即時畫面」，使用者會自己登入再交還給你），他說好了再往下做。";
 
 #[cfg(test)]
 mod tests;

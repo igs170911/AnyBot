@@ -1,7 +1,8 @@
-import { Globe } from "lucide-react";
+import { Globe, Hand } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import {
+  browserLiveApi,
   type LiveFrame,
   type LiveState,
   watchBrowser,
@@ -10,8 +11,12 @@ import {
   closeBrowserLive,
   useBrowserLiveOpen,
 } from "../../lib/browserLiveStore";
+import { Button } from "../../ui/Button";
 import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
+import { StatusPill } from "../../ui/StatusPill";
+import { saving } from "../../ui/toastStore";
+import { Shot } from "./Shot";
 import "./live.css";
 
 function Panel({ threadId }: { threadId: number }) {
@@ -32,21 +37,42 @@ function Panel({ threadId }: { threadId: number }) {
       closeBrowserLive();
     };
   }, [threadId]);
+  const taken = state.taken === true;
+  const foot = state.live ? (
+    taken ? (
+      <>
+        <StatusPill status="running">{t("threads.live.driving")}</StatusPill>
+        <Button
+          variant="primary"
+          onClick={() =>
+            void saving(() => browserLiveApi.take(threadId, false))
+          }
+        >
+          {t("threads.live.giveBack")}
+        </Button>
+      </>
+    ) : (
+      <Button
+        onClick={() => void saving(() => browserLiveApi.take(threadId, true))}
+      >
+        <Hand size={16} aria-hidden="true" />
+        {t("threads.live.takeOver")}
+      </Button>
+    )
+  ) : undefined;
   return (
-    <Drawer title={t("threads.live.title")} onClose={closeBrowserLive}>
+    <Drawer
+      title={t("threads.live.title")}
+      onClose={closeBrowserLive}
+      foot={foot}
+    >
       {state.live ? (
         <>
           <p className="live-where" title={state.url}>
             {state.title || state.url}
           </p>
           {frame ? (
-            <img
-              className="live-shot"
-              alt={t("threads.live.alt")}
-              src={`data:image/jpeg;base64,${frame.data}`}
-              width={frame.w || undefined}
-              height={frame.h || undefined}
-            />
+            <Shot threadId={threadId} frame={frame} taken={taken} />
           ) : (
             <EmptyState icon={Globe} text={t("threads.live.waiting")} />
           )}

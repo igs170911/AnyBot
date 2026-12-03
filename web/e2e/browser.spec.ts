@@ -7,7 +7,7 @@ import { loopBot, loopService, type Move } from "./loopHelpers";
 /** The browser: its card on 管理 › 安全, the Bot's switch, and the gate in front of a click. */
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>店</title>
-<h1>結帳</h1><button id="pay" onclick="document.title='paid'">付款</button>`;
+<h1>結帳</h1><button id="pay" style="display:block;width:300px;height:200px" onclick="document.title='paid'">付款</button>`;
 
 async function shop() {
   const server = createServer((_req, res) => {
@@ -190,6 +190,25 @@ test("the drawer 「Bot 的瀏覽器」 shows the tab's picture and stops with i
   ).toBeVisible({ timeout: 15_000 });
   await expect(drawer).toContainText("店");
   await page.screenshot({ path: `${SCREENS}/browser-drawer-open-1440.png` });
+  // 我來操作: the person's click reaches the page (FR-br-14)
+  await drawer.getByRole("button", { name: "我來操作" }).click();
+  await expect(drawer).toContainText("你在操作");
+  const shot = drawer.getByRole("img", { name: /瀏覽器現在的畫面/ });
+  const w = Number(await shot.getAttribute("width"));
+  const h = Number(await shot.getAttribute("height"));
+  const box = await shot.boundingBox();
+  if (!box || !w || !h) throw new Error("no picture to click");
+  const sent = page.waitForResponse((r) => r.url().includes("/browser/input"));
+  await page.mouse.click(
+    box.x + (box.width * 150) / w,
+    box.y + (box.height * 170) / h,
+  );
+  const reply = await sent;
+  expect(reply.status(), await reply.text()).toBe(200);
+  await expect(drawer).toContainText("paid", { timeout: 10_000 });
+  await page.screenshot({ path: `${SCREENS}/browser-drawer-driving-1440.png` });
+  await drawer.getByRole("button", { name: "交還給 Bot" }).click();
+  await expect(drawer.getByRole("button", { name: "我來操作" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SCREENS}/browser-drawer-open-390.png` });

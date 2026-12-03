@@ -74,5 +74,10 @@ export const threads: Messages["threads"] = {
     alt: "What the Bot's browser shows now",
     waiting: "Waiting for the first picture",
     none: "The Bot has no page open",
+    takeOver: "Take over",
+    giveBack: "Give back to the Bot",
+    driving: "You are driving",
+    driveLabel: "Click here to drive the Bot's browser",
+    open: "Open the live view",
   },
 };

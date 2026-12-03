@@ -69,3 +69,36 @@ async fn the_live_view_needs_login() {
         StatusCode::UNAUTHORIZED
     );
 }
+
+// FR-br-14
+#[tokio::test]
+async fn taking_over_needs_an_open_tab_and_input_needs_taking_over() {
+    let mut c = login("browser_take").await;
+    let off = c.get("/api/threads/1/browser").await;
+    assert_eq!(off.json, json!({"live": false, "taken": false}));
+    let none = c
+        .send(
+            Method::PUT,
+            "/api/threads/1/browser/taken",
+            Some(json!({"taken": true})),
+            &[],
+        )
+        .await;
+    assert_eq!(none.status, StatusCode::NOT_FOUND);
+    let back = c
+        .send(
+            Method::PUT,
+            "/api/threads/1/browser/taken",
+            Some(json!({"taken": false})),
+            &[],
+        )
+        .await;
+    assert_eq!(back.status, StatusCode::OK);
+    let typed = c
+        .post(
+            "/api/threads/1/browser/input",
+            json!({"type": "text", "text": "x"}),
+        )
+        .await;
+    assert_eq!(typed.status, StatusCode::CONFLICT);
+}

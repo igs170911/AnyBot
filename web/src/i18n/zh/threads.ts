@@ -72,5 +72,10 @@ export const threads = {
     alt: "Bot 瀏覽器現在的畫面",
     waiting: "等第一張畫面",
     none: "Bot 現在沒有開網頁",
+    takeOver: "我來操作",
+    giveBack: "交還給 Bot",
+    driving: "你在操作",
+    driveLabel: "點這裡操作 Bot 的瀏覽器",
+    open: "打開即時畫面",
   },
 };
