@@ -219,6 +219,25 @@ impl Call {
             let source = Arc::new(anybot_store::FileSource::new(&dir));
             browser = browser.with_vault(anybot_store::Vault::new(source));
         }
+        Self::of(setup, browser)
+    }
+
+    /// Like `new`, with the check before publishing and the cards it asks through.
+    pub async fn with_check(
+        name: &str,
+        exe: PathBuf,
+        check: Arc<dyn anybot_tools::PostCheck>,
+        questions: anybot_tools::Questions,
+    ) -> Self {
+        let setup = anybot_tools::test_support::setup(&format!("call-{name}"), 0).await;
+        let browser = Browser::new(setup.db.clone(), Arc::new(AllowAll))
+            .with_executable(exe)
+            .with_post_check(check)
+            .with_questions(questions);
+        Self::of(setup, browser)
+    }
+
+    fn of(setup: Setup, browser: Browser) -> Self {
         let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
         let tool = browser.tools(&check).remove(0);
         let (ctx, stop) = setup.ctx("call");
@@ -259,6 +278,11 @@ impl Call {
             "set the work folder",
         );
         dir
+    }
+
+    /// The browser this call runs in.
+    pub fn browser(&self) -> &Browser {
+        &self.browser
     }
 
     /// The current tab.

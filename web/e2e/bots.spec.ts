@@ -20,10 +20,10 @@ test("create_bot_from_template", async ({ page, context }) => {
   await expect(
     page.getByRole("switch", { name: "檔案與指令", exact: true }),
   ).not.toBeChecked();
-  // browser and screen are sockets in the settings list, not drawn (wiki 103)
+  // the browser has its own switch, on by default (FR-bot-16); the screen is not drawn yet
   await expect(
     page.getByRole("switch", { name: "瀏覽器", exact: true }),
-  ).toHaveCount(0);
+  ).toBeChecked();
   await page.screenshot({ path: `${SCREENS}/bot-page.png`, fullPage: true });
 
   // a second Bot with the same name (any case) is refused

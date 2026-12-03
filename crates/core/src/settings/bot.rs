@@ -31,13 +31,12 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
         internal: false,
     },
-    // A socket for the browser tools: kept in the list, not drawn until they exist.
     SettingDef {
         key: "bot.tools.browser",
         group: Group::Bot,
         scope: Scope::Bot,
-        kind: SettingKind::Bool { default: false },
-        internal: true,
+        kind: SettingKind::Bool { default: true },
+        internal: false,
     },
     // A socket for the screen tools, like the browser.
     SettingDef {
@@ -72,6 +71,23 @@ pub(super) static DEFS: &[SettingDef] = &[
         group: Group::Bot,
         scope: Scope::Bot,
         kind: SettingKind::Bool { default: true },
+        internal: false,
+    },
+    SettingDef {
+        key: "bot.browser.post_check",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Bool { default: false },
+        internal: false,
+    },
+    SettingDef {
+        key: "bot.browser.post_rules",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Text {
+            default: "",
+            validate: any_text,
+        },
         internal: false,
     },
 ];

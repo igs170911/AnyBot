@@ -265,6 +265,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.bot.skills.mode.help",
         "全部技能都會，或只會勾選的。",
     ),
+    ("settings.bot.browser.post_check.label", "發布前檢查"),
+    (
+        "settings.bot.browser.post_check.help",
+        "送出文字前，先讓模型讀一遍；沒通過就不送。",
+    ),
+    ("settings.bot.browser.post_rules.label", "檢查規則"),
+    (
+        "settings.bot.browser.post_rules.help",
+        "寫下發文要守的規則，例如語氣、不能提的事。",
+    ),
     ("settings.bot.memory.curate.label", "背景整理記憶"),
     (
         "settings.bot.memory.curate.help",

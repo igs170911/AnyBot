@@ -83,6 +83,7 @@ export function Reply(props: {
         <TurnCard
           card={card}
           turnId={shown.turn_id}
+          threadId={props.threadId}
           botName={props.who?.name ?? props.botName ?? ""}
           onDecide={ops.onDecide}
         />

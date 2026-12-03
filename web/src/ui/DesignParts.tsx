@@ -5,6 +5,7 @@ import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { DiffLines } from "./DiffLines";
 import { Disclosure } from "./Disclosure";
+import { Drawer } from "./Drawer";
 import { EmptyState } from "./EmptyState";
 import { ErrorNote } from "./ErrorNote";
 import { FieldRow } from "./FieldRow";
@@ -30,6 +31,7 @@ export function DesignParts() {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [card, setCard] = useState(false);
+  const [drawer, setDrawer] = useState(false);
   const [pick, setPick] = useState("a");
   const [q, setQ] = useState("");
   const options = [
@@ -149,6 +151,9 @@ export function DesignParts() {
         <Button onClick={() => setCard(true)}>
           {t("ui.design.skillCard")}
         </Button>
+        <Button onClick={() => setDrawer(true)}>
+          {t("ui.design.openDrawer")}
+        </Button>
       </div>
       {card ? (
         <SkillConfirm
@@ -169,6 +174,14 @@ export function DesignParts() {
           close={() => setCard(false)}
           installed={() => setCard(false)}
         />
+      ) : null}
+      {drawer ? (
+        <Drawer
+          title={t("ui.design.drawerTitle")}
+          onClose={() => setDrawer(false)}
+        >
+          <p className="sub">{t("ui.design.dialogBody")}</p>
+        </Drawer>
       ) : null}
       {open ? (
         <Dialog

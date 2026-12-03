@@ -59,7 +59,8 @@ test("language_switch_shows_english_then_back_to_chinese", async ({
 
 const CJK = /[㐀-鿿]/;
 /** The starter Bot, the fake model's thread title and a tool's own result line (the model reads it too) and the rule patterns that match page text are data, not interface words. */
-const OWN_DATA = /起步 Bot|標題|已新建|（\d+ 行）|服務|text:[\w|㐀-鿿]+/g;
+const OWN_DATA =
+  /起步 Bot|卡片(?:desktop|phone)|標題|已新建|（\d+ 行）|服務|text:[\w|㐀-鿿]+/g;
 
 /** The text of a region, plus its labels, hints and placeholders. */
 async function wordsIn(page: Page, selector: string): Promise<string> {

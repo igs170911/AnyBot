@@ -54,6 +54,16 @@ impl Toolbox {
         &self.questions
     }
 
+    /// Take the questions of another owner, so a tool outside the toolbox can put
+    /// a card in front of the user through the same list `ask_user` uses.
+    #[must_use]
+    pub fn with_questions(mut self, questions: Questions) -> Self {
+        self.questions = questions;
+        let ask = self.questions.tool();
+        self.register(ask);
+        self
+    }
+
     /// Add a tool; one with the same name is replaced.
     pub fn register(&mut self, tool: Arc<dyn Tool>) {
         self.tools.retain(|t| t.name() != tool.name());

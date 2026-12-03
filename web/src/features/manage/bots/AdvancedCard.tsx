@@ -5,6 +5,7 @@ import { ADVANCED, type Kind } from "../../../ui/botSettings";
 import { Disclosure } from "../../../ui/Disclosure";
 import { FieldRow } from "../../../ui/FieldRow";
 import { IconButton } from "../../../ui/IconButton";
+import { TextArea } from "../../../ui/TextArea";
 import { TextField } from "../../../ui/TextField";
 import { Toggle } from "../../../ui/Toggle";
 
@@ -22,6 +23,18 @@ function Control({
   useT();
   if (kind.type === "bool")
     return <Toggle label={label} on={value !== false} onChange={onChange} />;
+  if (kind.type === "area")
+    return (
+      <TextArea
+        aria-label={label}
+        key={String(value)}
+        rows={3}
+        defaultValue={String(value ?? "")}
+        onBlur={(e) => {
+          if (e.target.value !== value) onChange(e.target.value);
+        }}
+      />
+    );
   const numeric = kind.type === "int";
   return (
     <TextField

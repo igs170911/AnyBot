@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Instant;
 
 use anybot_store::{BrowserProfile, Db, Vault, ViewCtx};
-use anybot_tools::{Gate, ToolContext};
+use anybot_tools::{Gate, PostCheck, Questions, ToolContext};
 use tokio::sync::Mutex;
 
 use crate::error::{Error, Result};
@@ -60,7 +60,11 @@ pub(crate) struct Inner {
     exe: StdMutex<Option<PathBuf>>,
     vault: StdMutex<Option<Vault>>,
     running: Mutex<HashMap<i64, Running>>,
+    post_check: StdMutex<Option<Arc<dyn PostCheck>>>,
+    questions: StdMutex<Option<Questions>>,
     watching: AtomicBool,
+    viewers: StdMutex<HashMap<String, usize>>,
+    taken: crate::input::Taken,
 }
 
 /// The browsers of this program. Cheap to clone.
@@ -98,9 +102,17 @@ impl Browser {
                 exe: StdMutex::new(None),
                 vault: StdMutex::new(None),
                 running: Mutex::new(HashMap::new()),
+                post_check: StdMutex::new(None),
+                questions: StdMutex::new(None),
                 watching: AtomicBool::new(false),
+                viewers: StdMutex::new(HashMap::new()),
+                taken: crate::input::Taken::default(),
             }),
         }
+    }
+
+    pub(crate) fn taken(&self) -> &crate::input::Taken {
+        &self.inner.taken
     }
 
     pub(crate) fn gate(&self) -> Arc<dyn Gate> {
@@ -118,6 +130,42 @@ impl Browser {
             *v = Some(vault);
         }
         self
+    }
+
+    /// Read the words about to be sent through `check` (FR-br-19).
+    #[must_use]
+    pub fn with_post_check(self, check: Arc<dyn PostCheck>) -> Self {
+        self.set_post_check(check);
+        self
+    }
+
+    /// Like [`Browser::with_post_check`], for a browser already shared.
+    pub fn set_post_check(&self, check: Arc<dyn PostCheck>) {
+        if let Ok(mut c) = self.inner.post_check.lock() {
+            *c = Some(check);
+        }
+    }
+
+    /// Ask the person through these question cards when a check cannot run (FR-br-19).
+    #[must_use]
+    pub fn with_questions(self, questions: Questions) -> Self {
+        self.set_questions(questions);
+        self
+    }
+
+    /// Like [`Browser::with_questions`], for a browser already shared.
+    pub fn set_questions(&self, questions: Questions) {
+        if let Ok(mut q) = self.inner.questions.lock() {
+            *q = Some(questions);
+        }
+    }
+
+    pub(crate) fn post_check(&self) -> Option<Arc<dyn PostCheck>> {
+        self.inner.post_check.lock().ok().and_then(|c| c.clone())
+    }
+
+    pub(crate) fn questions(&self) -> Option<Questions> {
+        self.inner.questions.lock().ok().and_then(|q| q.clone())
     }
 
     pub(crate) fn vault(&self) -> Option<Vault> {
@@ -261,6 +309,30 @@ impl Browser {
         entry.last_used = Instant::now();
         entry.page.set_caller(ctx);
         Ok(entry.page.clone())
+    }
+
+    /// The tab of the newest turn of `thread_id`, the one used last.
+    pub(crate) async fn page_of_thread(&self, thread_id: i64) -> Option<Page> {
+        let all = self.inner.running.lock().await;
+        all.values()
+            .flat_map(|r| r.tabs.iter())
+            .filter(|e| e.owner.thread_id == thread_id)
+            .max_by_key(|e| (e.owner.turn_id, e.last_used))
+            .map(|e| e.page.clone())
+    }
+
+    /// Add `by` to the number of watchers of a tab; returns the new number.
+    pub(crate) fn count_viewer(&self, target: &str, by: isize) -> usize {
+        let Ok(mut v) = self.inner.viewers.lock() else {
+            return 0;
+        };
+        let n = v.entry(target.to_owned()).or_insert(0);
+        *n = n.saturating_add_signed(by);
+        let now = *n;
+        if now == 0 {
+            v.remove(target);
+        }
+        now
     }
 
     /// The tabs of `ctx`'s turn, in the order they were opened.

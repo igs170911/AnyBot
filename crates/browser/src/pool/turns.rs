@@ -48,6 +48,8 @@ impl Browser {
 
     /// The turn of `owner` is over: close its tabs, and the browser when it is idle.
     pub async fn end_turn(&self, owner: Owner) {
+        // the turn is over: whatever the person was driving goes back
+        self.set_taken(owner.thread_id, false);
         let ctx = ViewCtx {
             bot: None,
             device: None,

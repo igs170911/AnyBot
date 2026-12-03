@@ -69,7 +69,8 @@
     "secrets.spec.ts",
     "secrets-kinds.spec.ts",
     "expand.spec.ts",
-    "pages.spec.ts"
+    "pages.spec.ts",
+    "browser.spec.ts"
   ],
   "web/src/features/manage/system/": [
     "https.spec.ts",

@@ -1,0 +1,149 @@
+//! Tests of the browser profiles API.
+
+use axum::http::{Method, StatusCode};
+use serde_json::json;
+
+use crate::test_support::Client;
+
+async fn login(name: &str) -> Client {
+    let mut c = Client::fresh(name);
+    let r = c
+        .post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    c
+}
+
+#[tokio::test]
+async fn the_browser_page_needs_login() {
+    let mut c = Client::fresh("browser_login");
+    assert_eq!(c.get("/api/browser").await.status, StatusCode::UNAUTHORIZED);
+}
+
+// FR-br-2
+#[tokio::test]
+async fn a_profile_is_added_and_given_to_bots_and_the_list_says_so() {
+    let mut c = login("browser_profiles").await;
+    let first = c.get("/api/browser").await;
+    assert_eq!(first.status, StatusCode::OK);
+    assert!(first.json["available"].is_boolean());
+    assert_eq!(first.json["profiles"], json!([]));
+    let bad = c.post("/api/browser/profiles", json!({"name": "  "})).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+    let made = c
+        .post("/api/browser/profiles", json!({"name": " Work "}))
+        .await;
+    assert_eq!(made.status, StatusCode::OK);
+    assert_eq!(made.json["name"], "Work");
+    let id = made.json["id"].as_i64().unwrap_or(0);
+    let bot = c.post("/api/bots", json!({"name": "Helper"})).await.json["id"]
+        .as_i64()
+        .unwrap_or(0);
+    let url = format!("/api/browser/profiles/{id}/bots");
+    let put = c
+        .send(Method::PUT, &url, Some(json!({"bots": [bot]})), &[])
+        .await;
+    assert_eq!(put.status, StatusCode::OK);
+    let list = c.get("/api/browser").await.json;
+    assert_eq!(list["profiles"][0]["bots"], json!([bot]));
+    let nobody = c
+        .send(Method::PUT, &url, Some(json!({"bots": [9999]})), &[])
+        .await;
+    assert_eq!(nobody.status, StatusCode::NOT_FOUND);
+    let missing = c
+        .send(
+            Method::PUT,
+            "/api/browser/profiles/9999/bots",
+            Some(json!({"bots": []})),
+            &[],
+        )
+        .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn the_live_view_needs_login() {
+    let mut c = Client::fresh("browser_live_login");
+    assert_eq!(
+        c.get("/api/threads/1/browser/live").await.status,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+// FR-br-14
+#[tokio::test]
+async fn taking_over_needs_an_open_tab_and_input_needs_taking_over() {
+    let mut c = login("browser_take").await;
+    let off = c.get("/api/threads/1/browser").await;
+    assert_eq!(off.json, json!({"live": false, "taken": false}));
+    let none = c
+        .send(
+            Method::PUT,
+            "/api/threads/1/browser/taken",
+            Some(json!({"taken": true})),
+            &[],
+        )
+        .await;
+    assert_eq!(none.status, StatusCode::NOT_FOUND);
+    let back = c
+        .send(
+            Method::PUT,
+            "/api/threads/1/browser/taken",
+            Some(json!({"taken": false})),
+            &[],
+        )
+        .await;
+    assert_eq!(back.status, StatusCode::OK);
+    let typed = c
+        .post(
+            "/api/threads/1/browser/input",
+            json!({"type": "text", "text": "x"}),
+        )
+        .await;
+    assert_eq!(typed.status, StatusCode::CONFLICT);
+}
+
+// FR-br-22
+#[tokio::test]
+async fn the_post_log_can_be_searched_by_bot_site_and_date() {
+    let mut c = login("browser_posts").await;
+    let bot = |n: &str| json!({"name": n});
+    let a = c.post("/api/bots", bot("A")).await.json["id"]
+        .as_i64()
+        .unwrap_or(0);
+    let b = c.post("/api/bots", bot("B")).await.json["id"]
+        .as_i64()
+        .unwrap_or(0);
+    let profile = c
+        .post("/api/browser/profiles", json!({"name": "p"}))
+        .await
+        .json["id"]
+        .as_i64()
+        .unwrap_or(0);
+    for (bot_id, site, url) in [
+        (a, "forum.test", "forum.test/t/1"),
+        (b, "forum.test", "forum.test/t/2"),
+        (a, "news.test", "news.test/n/1"),
+    ] {
+        let row = anybot_store::NewBrowserPost {
+            profile_id: profile,
+            bot_id,
+            thread_id: 0,
+            site: site.to_owned(),
+            post_url: url.to_owned(),
+            sent_url: format!("https://{url}#c1"),
+            text: "hello".to_owned(),
+        };
+        c.db.record_browser_post(row, 60).await.expect("record");
+    }
+    let all = c.get("/api/browser/posts").await.json;
+    assert_eq!(all["posts"].as_array().map(Vec::len), Some(3));
+    let mine = c.get(&format!("/api/browser/posts?bot={a}")).await.json;
+    assert_eq!(mine["posts"].as_array().map(Vec::len), Some(2));
+    let site = c.get("/api/browser/posts?site=Forum.test").await.json;
+    assert_eq!(site["posts"].as_array().map(Vec::len), Some(2));
+    let later = c.get("/api/browser/posts?from=99999999999999").await.json;
+    assert_eq!(later["posts"], json!([]));
+    let sent = &all["posts"][0]["sent_url"];
+    assert!(sent.as_str().is_some_and(|s| s.ends_with("#c1")));
+}

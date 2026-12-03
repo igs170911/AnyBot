@@ -1,7 +1,8 @@
-import { Puzzle, Wrench } from "lucide-react";
+import { Globe, Puzzle, Wrench } from "lucide-react";
 import { useState } from "react";
 import type { Key } from "../../i18n";
 import { t, useT } from "../../i18n";
+import { openBrowserLive } from "../../lib/browserLiveStore";
 import type { StepLine } from "../../lib/chatTypes";
 import { StatusPill } from "../../ui/StatusPill";
 import { SkillSaveStep } from "./SkillSaveStep";
@@ -54,6 +55,12 @@ export function Steps({
               <span className="step-args">{argLine(s.args)}</span>
             </RowButton>
           )}
+          {s.name === "browser" && s.state === "running" ? (
+            <RowButton className="step-live" onClick={openBrowserLive}>
+              <Globe size={13} aria-hidden="true" />
+              {t("threads.live.open")}
+            </RowButton>
+          ) : null}
           {open === s.id ? <StepResult step={s} threadId={threadId} /> : null}
         </li>
       ))}

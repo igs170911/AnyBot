@@ -148,7 +148,7 @@ pub const NOTE_REREAD: &str = "頁面變了就重新 read；編號找不到時�
 
 pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
 
-pub const NOTE_LOGIN: &str = "需要登入時，先用 vault_list 看有沒有存過；有的話用 type 帶 secret 和 field 填（不要自己問密碼、也看不到值）。沒存過，或碰到圖形驗證碼時，不要硬試，問使用者。";
+pub const NOTE_LOGIN: &str = "需要登入時，先用 vault_list 看有沒有存過；有的話用 type 帶 secret 和 field 填（不要自己問密碼、也看不到值）。沒存過、碰到圖形驗證碼或兩步驟驗證時，不要硬試：用 ask_user 請使用者接手（問題卡上有「打開即時畫面」，使用者會自己登入再交還給你），他說好了再往下做。";
 
 #[cfg(test)]
 mod tests;
@@ -286,6 +286,36 @@ pub fn already_replied(days: i64, url: &str) -> String {
 
 pub fn post_log_unreadable(why: &str) -> String {
     format!("沒有送出：發文紀錄讀不出來（{why}），沒辦法確定這一篇回過沒有")
+}
+
+pub fn check_refused(why: &str) -> String {
+    format!("沒有送出：發布前檢查沒通過（{why}）。照理由改過再送，或不要送。")
+}
+
+pub const CHECK_NOT_SENT: &str =
+    "沒有送出：發布前檢查沒辦法執行，使用者選了不要送出。不要再送一次。";
+
+pub const CHECK_NO_CARD: &str = "沒有送出：發布前檢查沒辦法執行，又沒辦法問使用者，所以不送。";
+
+pub const CHECK_SYSTEM: &str = "你是發文前的檢查員。使用者會給你一段 Bot 準備發出去的文字，和使用者訂的規則（可能沒有）。判斷這段文字能不能發。第一行只寫 PASS 或 FAIL；FAIL 的話，在同一行 FAIL 後面用一句話說理由。不要寫其他東西。";
+
+pub const CHECK_EMPTY: &str = "檢查的模型沒有給答案";
+
+pub const CHECK_NO_REASON: &str = "沒有說明理由";
+
+pub fn check_unreadable(line: &str) -> String {
+    let head: String = line.chars().take(40).collect();
+    format!("檢查的答案看不懂（{head}）")
+}
+
+pub fn check_user(rules: &str, text: &str) -> String {
+    let rules = rules.trim();
+    let rules = if rules.is_empty() {
+        "（沒有特別訂規則：看有沒有不當、洩漏隱私、明顯錯誤的地方）"
+    } else {
+        rules
+    };
+    format!("規則：\n{rules}\n\n要發的文字：\n{text}")
 }
 
 pub const NOT_SENT: &str =

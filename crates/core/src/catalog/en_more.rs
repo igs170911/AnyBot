@@ -153,6 +153,13 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "The name needs 1 to 40 characters",
     ),
     ("err.not_found_preset", "That style was not found"),
+    (
+        "err.not_found_browser_profile",
+        "That profile was not found",
+    ),
+    ("err.browser_not_open", "The Bot has no page open"),
+    ("err.browser_not_taken", "Take over first"),
+    ("err.browser_input", "That input could not be sent"),
     ("err.service_gone", "This service no longer exists"),
     (
         "err.kind_temporary",

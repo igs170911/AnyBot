@@ -32,6 +32,8 @@ describe("ADVANCED rows", () => {
       "bot.max_steps",
       "bot.work_dir",
       "bot.memory.curate",
+      "bot.browser.post_check",
+      "bot.browser.post_rules",
     ]);
     for (const r of ADVANCED) expect(r.label).toBeTruthy();
   });

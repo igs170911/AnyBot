@@ -107,6 +107,8 @@ impl Tool for BrowserTool {
     }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
+            // the person may be driving this tab (FR-br-14): the step waits for the hand-back
+            self.browser.wait_released(&ctx).await;
             match act::dispatch(&self.browser, &args, &ctx).await {
                 Ok(out) => out,
                 Err(e) => ToolOutput::error(model_text(&e)),

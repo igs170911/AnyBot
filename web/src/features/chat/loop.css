@@ -316,3 +316,13 @@
   background: var(--raise);
   color: var(--ink);
 }
+
+.step-live {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 0 var(--s1);
+  color: var(--acc);
+  font: inherit;
+  cursor: pointer;
+}

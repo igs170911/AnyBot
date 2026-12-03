@@ -53,6 +53,7 @@ export const threads = {
     restore: "還原",
     options: "對話選項",
     files: "這段對話的檔案",
+    browser: "Bot 的瀏覽器",
   },
   menu: {
     chat: "對話",
@@ -66,4 +67,15 @@ export const threads = {
     close: "關閉",
   },
   deleteBtn: "刪除",
+  live: {
+    title: "Bot 的瀏覽器",
+    alt: "Bot 瀏覽器現在的畫面",
+    waiting: "等第一張畫面",
+    none: "Bot 現在沒有開網頁",
+    takeOver: "我來操作",
+    giveBack: "交還給 Bot",
+    driving: "你在操作",
+    driveLabel: "點這裡操作 Bot 的瀏覽器",
+    open: "打開即時畫面",
+  },
 };

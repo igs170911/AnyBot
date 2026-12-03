@@ -18,6 +18,9 @@ use crate::instance::Tab;
 pub(crate) const COMMON: &str = include_str!("js/common.js");
 
 /// How long after the last sign of activity a page counts as settled.
+/// How long after the person's last input a navigation still counts as theirs.
+const PERSON_WINDOW: Duration = Duration::from_secs(10);
+
 const QUIET: Duration = Duration::from_millis(400);
 /// What a step waits before it looks, so a click that navigates has started to.
 const START_WAIT: Duration = Duration::from_millis(250);
@@ -62,9 +65,26 @@ pub struct PageState {
     allowed_once: Mutex<Vec<String>>,
     secret_filled: AtomicBool,
     profile: AtomicI64,
+    human: Mutex<Option<Instant>>,
 }
 
 impl PageState {
+    /// The person just clicked or typed in this tab (it is theirs to steer, FR-br-14).
+    pub(crate) fn touched_by_person(&self) {
+        if let Ok(mut h) = self.human.lock() {
+            *h = Some(Instant::now());
+        }
+    }
+
+    /// Whether a request that starts now comes from the person's own click, not the Bot's step.
+    pub(crate) fn person_is_driving(&self) -> bool {
+        self.human
+            .lock()
+            .ok()
+            .and_then(|h| *h)
+            .is_some_and(|t| t.elapsed() < PERSON_WINDOW)
+    }
+
     fn new() -> Self {
         Self {
             caller: Mutex::new(None),
@@ -77,6 +97,7 @@ impl PageState {
             allowed_once: Mutex::default(),
             secret_filled: AtomicBool::new(false),
             profile: AtomicI64::new(0),
+            human: Mutex::new(None),
         }
     }
 

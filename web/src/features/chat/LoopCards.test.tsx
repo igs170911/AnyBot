@@ -3,6 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { TurnCard } from "./LoopCards";
 
+const status = vi.fn();
+vi.mock("../../lib/browserLive", () => ({
+  browserLiveApi: { status: (...a: unknown[]) => status(...(a as [])) },
+}));
+
 afterEach(cleanup);
 
 const ask = (choices: string[]) =>
@@ -32,6 +37,59 @@ describe("the question card", () => {
       decision: "answer",
       text: "測試機",
     });
+  });
+
+  // FR-br-19
+  it("shows a question and choices the server wrote as codes, and answers with the code", () => {
+    const onDecide = vi.fn();
+    const send = '@i18n:{"code":"post_check_send"}';
+    render(
+      <TurnCard
+        card={{
+          ...ask([send, '@i18n:{"code":"post_check_stop"}']),
+          question:
+            '@i18n:{"code":"post_check_failed","params":{"why":"no model"}}',
+        }}
+        turnId={1}
+        botName="小幫手"
+        onDecide={onDecide}
+      />,
+    );
+    expect(screen.getByText(/no model/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "直接送出" }));
+    expect(onDecide).toHaveBeenCalledWith({ decision: "answer", text: send });
+  });
+
+  // FR-br-15
+  it("offers_the_live_view_only_while_the_bot_has_a_page_open", async () => {
+    status.mockResolvedValueOnce({ live: true, taken: false });
+    const { unmount } = render(
+      <TurnCard
+        card={ask([])}
+        turnId={1}
+        threadId={5}
+        botName="小幫手"
+        onDecide={vi.fn()}
+      />,
+    );
+    expect(
+      await screen.findByRole("button", { name: t("threads.live.open") }),
+    ).toBeTruthy();
+    unmount();
+    status.mockResolvedValueOnce({ live: false, taken: false });
+    render(
+      <TurnCard
+        card={ask([])}
+        turnId={1}
+        threadId={5}
+        botName="小幫手"
+        onDecide={vi.fn()}
+      />,
+    );
+    await Promise.resolve();
+    expect(
+      screen.queryByRole("button", { name: t("threads.live.open") }),
+    ).toBeNull();
   });
 
   it("takes an answer in the user's own words, not an empty one", () => {

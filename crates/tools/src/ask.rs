@@ -127,16 +127,20 @@ struct AskUser {
     q: Questions,
 }
 
-impl AskUser {
-    async fn ask(
+impl Questions {
+    /// Show a question card for this call's thread and wait for the answer (or
+    /// stop, or the wait running out). `Ok` is the user's own words; `Err` says in
+    /// words for the model why there is no answer. Used by `ask_user` and by tools
+    /// that must ask something themselves (the browser's check before publishing).
+    pub async fn ask_card(
         &self,
         question: String,
         choices: Vec<String>,
         mut ctx: ToolContext,
-    ) -> ToolOutput {
-        let wait = *lock(&self.q.wait);
-        let Some((rx, _taken)) = self.q.open(ctx.thread_id, &ctx.call_id) else {
-            return ToolOutput::error(crate::words::ASK_BUSY);
+    ) -> Result<String, String> {
+        let wait = *lock(&self.wait);
+        let Some((rx, _taken)) = self.open(ctx.thread_id, &ctx.call_id) else {
+            return Err(crate::words::ASK_BUSY.to_owned());
         };
         let deadline = now_ms() + i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
         let card = json!({
@@ -147,23 +151,32 @@ impl AskUser {
             "deadline_ms": deadline,
         });
         if let Err(e) = ctx.emit("loop.paused", &card).await {
-            return ToolOutput::error(crate::words::ask_not_shown(&e.to_string()));
+            return Err(crate::words::ask_not_shown(&e.to_string()));
         }
         let (decision, out) = tokio::select! {
             got = rx => match got {
-                Ok(text) => ("answer", ToolOutput::ok(crate::words::answered(&text))),
-                Err(_) => ("stop", ToolOutput::error(crate::words::ASK_STOPPED)),
+                Ok(text) => ("answer", Ok(text)),
+                Err(_) => ("stop", Err(crate::words::ASK_STOPPED.to_owned())),
             },
             () = tokio::time::sleep(wait) => {
                 let minutes = wait.as_secs().div_ceil(60);
-                ("timeout", ToolOutput::error(crate::words::no_answer(minutes)))
+                ("timeout", Err(crate::words::no_answer(minutes)))
             }
-            () = ctx.cancelled() => return ToolOutput::error(crate::words::ASK_STOPPED),
+            () = ctx.cancelled() => return Err(crate::words::ASK_STOPPED.to_owned()),
         };
         let done = json!({ "kind": "ask", "id": ctx.call_id, "decision": decision });
         // the result still reaches the model; a lost event only leaves the card up until the turn ends
         let _ = ctx.emit("loop.resolved", &done).await;
         out
+    }
+}
+
+impl AskUser {
+    async fn ask(&self, question: String, choices: Vec<String>, ctx: ToolContext) -> ToolOutput {
+        match self.q.ask_card(question, choices, ctx).await {
+            Ok(text) => ToolOutput::ok(crate::words::answered(&text)),
+            Err(e) => ToolOutput::error(e),
+        }
     }
 }
 

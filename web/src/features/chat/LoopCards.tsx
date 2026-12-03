@@ -4,8 +4,10 @@ import {
   MessageCircleQuestionMark,
   RotateCcw,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { t, useT } from "../../i18n";
+import { browserLiveApi } from "../../lib/browserLive";
+import { openBrowserLive } from "../../lib/browserLiveStore";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import type { Decision } from "../../lib/loopApi";
@@ -138,11 +140,22 @@ export function StuckCard(props: {
 export function AskCard(props: {
   card: Ask;
   botName: string;
+  /** The conversation, to see whether the Bot has a browser tab to show. */
+  threadId?: number | null;
   onDecide: (d: Decision) => void;
 }) {
   useT();
-  const { card, onDecide } = props;
+  const { card, onDecide, threadId } = props;
   const [text, setText] = useState("");
+  // a question asked while the Bot has a page open may be about it (a login): offer the live view
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    if (!threadId) return;
+    browserLiveApi
+      .status(threadId)
+      .then((s) => setLive(s.live))
+      .catch(() => undefined);
+  }, [threadId]);
   const title = t("chat.loop.askTitle", { name: props.botName });
   const answer = (a: string) => onDecide({ decision: "answer", text: a });
   return (
@@ -150,14 +163,21 @@ export function AskCard(props: {
       <MessageCircleQuestionMark size={18} />
       <div className="loop-body">
         <p>{title}</p>
-        <b className="ask-question">{card.question}</b>
+        <b className="ask-question">{codedText(card.question)}</b>
         {card.choices.length > 0 ? (
           <div className="loop-actions">
             {card.choices.map((c) => (
               <Button key={c} size="sm" onClick={() => answer(c)}>
-                {c}
+                {codedText(c)}
               </Button>
             ))}
+          </div>
+        ) : null}
+        {live ? (
+          <div className="loop-actions">
+            <Button size="sm" onClick={openBrowserLive}>
+              {t("threads.live.open")}
+            </Button>
           </div>
         ) : null}
         <div className="loop-teach">
@@ -218,6 +238,7 @@ export function TurnCard(props: {
   card: LoopCard;
   turnId: number | null;
   botName: string;
+  threadId?: number | null;
   onDecide: (d: Decision) => void;
 }) {
   const { card, onDecide } = props;
@@ -228,6 +249,13 @@ export function TurnCard(props: {
   if (card.kind === "limit")
     return <LimitCard card={card} onDecide={onDecide} />;
   if (card.kind === "ask")
-    return <AskCard card={card} botName={props.botName} onDecide={onDecide} />;
+    return (
+      <AskCard
+        card={card}
+        botName={props.botName}
+        threadId={props.threadId}
+        onDecide={onDecide}
+      />
+    );
   return <StuckCard card={card} onDecide={onDecide} />;
 }

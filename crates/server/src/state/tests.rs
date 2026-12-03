@@ -144,10 +144,20 @@ async fn a_bot_with_the_browser_switch_on_is_offered_browser_and_web_fetch() {
     let names = |tools: Vec<Arc<dyn Tool>>| -> Vec<String> {
         tools.iter().map(|t| t.name().to_owned()).collect()
     };
+    let on = names(state.agent().toolbox().offered(&s.db, s.bot).await);
+    assert!(on.contains(&"browser".to_owned()), "on by default: {on:?}");
+    s.db.set_setting(
+        "bot.tools.browser",
+        Target::Bot(s.bot),
+        json!(false),
+        "test",
+    )
+    .await
+    .unwrap();
     let off = state.agent().toolbox().offered(&s.db, s.bot).await;
     assert!(
         !names(off).contains(&"browser".to_owned()),
-        "off by default"
+        "off when the switch is off"
     );
     s.db.set_setting("bot.tools.browser", Target::Bot(s.bot), json!(true), "test")
         .await

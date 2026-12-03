@@ -42,12 +42,13 @@ async fn login_card_contact_roundtrip_and_safe_listing() {
         .unwrap();
 
     let listed = format!("{:?}", vault.list_secrets(&db).await.unwrap());
+    // digits-only values are checked quoted: a millisecond time in the listing can contain them (#437)
     for secret in [
         "Hunter2-pass",
         "GEZDGNBV",
         "4242424242424242",
-        "987",
-        "0912",
+        "\"987\"",
+        "0912-345-678",
     ] {
         assert!(!listed.contains(secret), "{secret} leaked: {listed}");
     }

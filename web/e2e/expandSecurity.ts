@@ -75,6 +75,39 @@ export async function securityCases(page: Page, context: Context, tag: string) {
     .getByRole("button", { name: "取消" })
     .click();
 
+  // the browser card: add a profile and give it to Bots
+  const addProfile = page.getByRole("button", { name: "新增設定檔" });
+  await addProfile.click();
+  const newProfile = page.getByRole("dialog", { name: "新增設定檔" });
+  await expand(page, `${tag}-browser-new-profile`, newProfile);
+  await newProfile.getByLabel("設定檔名稱").fill(`展開${tag}`);
+  await newProfile.getByRole("button", { name: "新增", exact: true }).click();
+  await expect(newProfile).toHaveCount(0);
+  await page.getByRole("button", { name: "指定給 Bot" }).last().click();
+  await expand(
+    page,
+    `${tag}-browser-assign-dialog`,
+    page.getByRole("dialog", { name: /給哪些 Bot 用/ }),
+  );
+  await page
+    .getByRole("dialog", { name: /給哪些 Bot 用/ })
+    .getByRole("button", { name: "取消" })
+    .click();
+
+  // the post log's Bot filter
+  // on a phone the filters fold behind 「篩選」
+  const fold = page.getByRole("button", { name: "篩選" });
+  if (await fold.isVisible()) await fold.click();
+  const botFilter = page.getByRole("button", { name: "Bot", exact: true });
+  await botFilter.click();
+  await expand(
+    page,
+    `${tag}-post-log-bot-filter`,
+    page.getByRole("listbox"),
+    botFilter,
+  );
+  await page.keyboard.press("Escape");
+
   await page
     .locator(".ui-list-row", { hasText: `展開${tag}` })
     .getByRole("button", { name: "更多" })

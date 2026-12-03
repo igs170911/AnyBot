@@ -2,6 +2,7 @@ import {
   Archive,
   ArchiveRestore,
   FolderOpen,
+  Globe,
   MessageSquare,
   MoreHorizontal,
   Pencil,
@@ -60,12 +61,14 @@ export function ThreadPop(props: {
   edit: () => void;
   /** Opens the drawer of this conversation's files (the chat header's menu only). */
   files?: () => void;
+  /** Opens 「Bot 的瀏覽器」 (the chat header's menu only). */
+  browser?: () => void;
   close: () => void;
   /** The row (or button) the menu hangs from. */
   anchor: RefObject<HTMLElement | null>;
 }) {
   const t = useT();
-  const { t: th, actions, edit, files, close, anchor } = props;
+  const { t: th, actions, edit, files, browser, close, anchor } = props;
   const ref = usePlacement<HTMLDivElement>(true, anchor, { align: "end" });
   // Close on Escape or a click outside the row (or header) that owns the menu.
   useEffect(() => {
@@ -100,6 +103,13 @@ export function ThreadPop(props: {
           icon={FolderOpen}
           label={t("threads.item.files")}
           onSelect={run(files)}
+        />
+      ) : null}
+      {browser ? (
+        <MenuItem
+          icon={Globe}
+          label={t("threads.item.browser")}
+          onSelect={run(browser)}
         />
       ) : null}
       <MenuItem

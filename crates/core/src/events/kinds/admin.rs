@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 32] = [
+pub(super) const ADMIN: [EventDef; 33] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -151,6 +151,15 @@ pub(super) const ADMIN: [EventDef; 32] = [
             opt("detail", Obj),
             opt("purpose", Str),
             opt("approved_by", Str),
+        ],
+    ),
+    ev(
+        "browser.profile",
+        "a browser profile was added or given to other Bots",
+        &[
+            f("action", Ts("\"create\" | \"assign\"")),
+            f("id", Int),
+            f("name", Str),
         ],
     ),
     ev("auth.setup", "the password was set", &[f("device_id", Str)]),
