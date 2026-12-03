@@ -260,3 +260,22 @@ button.ui-list-text {
   align-items: flex-start;
   text-align: left;
 }
+
+.ui-field-row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s1);
+  border-top: 0;
+}
+
+.ui-field-row.stacked .ui-field-label {
+  width: auto;
+}
+
+.ui-field-row.stacked .ui-field-control {
+  justify-content: flex-start;
+}
+
+.ui-field-row.stacked .ui-field-control > * {
+  flex: 1;
+}

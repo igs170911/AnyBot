@@ -34,7 +34,7 @@ function Field({
   autoComplete?: string;
 }) {
   return (
-    <FieldRow label={label}>
+    <FieldRow label={label} stacked>
       <TextField
         aria-label={label}
         className={mono ? "mono" : undefined}
@@ -63,7 +63,7 @@ function Hidden({
 }) {
   const [shown, setShown] = useState(false);
   return (
-    <FieldRow label={label}>
+    <FieldRow label={label} stacked>
       <TextField
         aria-label={label}
         className="mono"
