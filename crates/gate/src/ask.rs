@@ -135,7 +135,7 @@ impl PermissionGate {
                 .collect()
         };
         let deadline = now_ms() + i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
-        json!({
+        let mut card = json!({
             "id": call.call_id,
             "thread_id": call.thread_id,
             "tool": call.tool,
@@ -150,7 +150,12 @@ impl PermissionGate {
             // false hides 「always allow」: its rule would not stop the next card
             "allow_always": !drafts.is_empty() && super::narrow::always_allow_helps(j),
             "deadline_ms": deadline,
-        })
+        });
+        // a login on a site it does not list: the card warns in red (FR-sec-15)
+        if j.results.iter().any(|(a, _)| a.phishing) {
+            card["warning"] = json!("phishing");
+        }
+        card
     }
 
     /// How long a card waits: the system setting, in minutes.

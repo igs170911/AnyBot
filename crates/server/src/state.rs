@@ -113,7 +113,7 @@ impl AppState {
         let engine = detect_engine();
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
-        let browser = Browser::new(db.clone(), Arc::new(gate.clone()));
+        let browser = Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
         let (agent, files) = make_agent(&db, &vault, backoff, &acp, &gate, &engine, &browser);
         Self {
             agent,

@@ -14,6 +14,7 @@ use crate::words;
 
 mod data;
 mod nav;
+mod secret;
 mod see;
 mod step;
 #[cfg(test)]

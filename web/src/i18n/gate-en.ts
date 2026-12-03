@@ -80,6 +80,7 @@ export const gateEn: Shape<typeof gateZh> = {
     operate: "operate",
     call: "call",
     list: "list",
+    fill: "fill in",
   },
   result: { block: "Block", ask: "Ask", allow: "Allow" },
   machine: { all: "All machines", host: "Host" },

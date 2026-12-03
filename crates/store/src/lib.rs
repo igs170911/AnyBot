@@ -59,8 +59,8 @@ pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};
 pub use secrets::{
-    CommandKeyHint, FileSource, KeySource, KeyState, Kind, LastUse, MAX_SITES, NewSecret, Redactor,
-    Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, check_fields,
+    CommandKeyHint, FileSource, Fill, KeySource, KeyState, Kind, LastUse, MAX_SITES, NewSecret,
+    Redactor, Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, check_fields,
 };
 pub use settings::{Source, Target, ViewCtx};
 pub use skills::{
