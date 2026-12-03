@@ -146,7 +146,7 @@ test("title_is_made_by_the_bot_model_without_a_summary_model", async ({
     await box.press("Enter");
     await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
     // no summary model: the Bot's own model names the thread
-    await expect(page.locator(".top .title")).toHaveText("測試標題");
+    await expect(page).toHaveTitle(/^測試標題 · /);
     expect(svc.asked.length).toBe(1);
   } finally {
     await svc.stop();
