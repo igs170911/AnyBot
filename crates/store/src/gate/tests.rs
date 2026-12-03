@@ -136,3 +136,40 @@ async fn an_older_database_gets_the_new_harmless_tools_once() {
         "a removed rule stays removed"
     );
 }
+
+const MIGRATION_0033: &str = include_str!("../../migrations/0033_browser_click_type.sql");
+
+fn browser_allows(rules: &[crate::GateRule], action: &str) -> usize {
+    rules
+        .iter()
+        .filter(|r| {
+            r.category == "browser" && r.action == action && r.target == "*" && r.result == "allow"
+        })
+        .count()
+}
+
+#[tokio::test]
+async fn an_older_bot_gets_the_browser_click_and_type_rules_once() {
+    let db = Db::open(&temp_dir("gate-0033")).unwrap();
+    // Bot 7 was made before the two rules existed
+    for r in db.gate_rules(7).await.unwrap() {
+        if r.category == "browser"
+            && ["click", "type"].contains(&r.action.as_str())
+            && r.result == "allow"
+        {
+            db.gate_delete_rule(r.id).await.unwrap();
+        }
+    }
+    assert_eq!(browser_allows(&db.gate_rules(7).await.unwrap(), "click"), 0);
+    // Bot 8 keeps its copy untouched
+    let before = db.gate_rules(8).await.unwrap().len();
+    for _ in 0..2 {
+        db.write(|c| Ok(c.execute_batch(MIGRATION_0033)?))
+            .await
+            .unwrap();
+    }
+    let seven = db.gate_rules(7).await.unwrap();
+    assert_eq!(browser_allows(&seven, "click"), 1);
+    assert_eq!(browser_allows(&seven, "type"), 1);
+    assert_eq!(db.gate_rules(8).await.unwrap().len(), before, "no repeats");
+}
