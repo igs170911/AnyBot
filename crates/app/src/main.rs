@@ -141,6 +141,13 @@ fn stop_signal() -> impl std::future::Future<Output = ()> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn cargo_run_starts_the_server() {
+        // make run uses plain `cargo run`; with more than one binary in this
+        // crate it only works while default-run names the server
+        assert!(include_str!("../Cargo.toml").contains("default-run = \"anybot\""));
+    }
+
+    #[test]
     fn workspace_builds() {
         assert_eq!(anybot_core::PRODUCT_NAME, "AnyBot");
         assert_eq!(anybot_store::name(), "store");

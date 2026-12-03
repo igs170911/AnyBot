@@ -32,7 +32,14 @@ export function Shell(props: {
   useEffect(() => {
     // ⌘/Ctrl + , opens 管理, like the 「管理」 link at the bottom left (FR-set-1)
     const manage = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === ",") {
+      // never while typing: an input method can send "," with a modifier
+      if (e.isComposing || typing(e.target)) return;
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key === ","
+      ) {
         e.preventDefault();
         go("#/manage/bot");
       }
@@ -75,5 +82,16 @@ export function Shell(props: {
         />
       )}
     </>
+  );
+}
+
+/** Focus is in a box the user types into. */
+function typing(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
   );
 }

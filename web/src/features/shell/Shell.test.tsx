@@ -126,6 +126,18 @@ describe("Shell", () => {
     await waitFor(() => expect(screen.queryByTestId("manage")).toBeNull());
   });
 
+  it("ctrl_comma_does_nothing_while_typing_in_a_box", async () => {
+    fakeApi(base());
+    shell();
+    const box = document.createElement("textarea");
+    document.body.append(box);
+    box.focus();
+    fireEvent.keyDown(box, { key: ",", ctrlKey: true });
+    fireEvent.keyDown(document, { key: ",", ctrlKey: true, isComposing: true });
+    await waitFor(() => expect(screen.queryByTestId("manage")).toBeNull());
+    box.remove();
+  });
+
   it("a chat route shows the chat; an appearance change from another tab re-reads the look", async () => {
     const api = fakeApi(base());
     window.location.hash = "#/chat/1";
