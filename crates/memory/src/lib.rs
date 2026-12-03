@@ -2,10 +2,12 @@
 //! the Bot uses (`recall`, `remember`, `update_note`, `forget`).
 
 pub mod chunk;
+pub mod diff;
 pub mod notes;
 pub mod search;
+pub mod suggest;
 pub mod text;
 mod tools;
 pub mod words;
 
-pub use tools::Memory;
+pub use tools::{Memory, now_ms};

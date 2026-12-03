@@ -1,0 +1,292 @@
+//! `/api/memory`: the memory page — the notes list and search, one note with its chunks, sources, links and versions, editing, deleting and tidying (FR-mem-31, 32, 34).
+
+#[cfg(test)]
+mod tests;
+
+use anybot_memory::notes::{self, NoteWrite};
+use anybot_memory::search::{self, Ask};
+use anybot_memory::{diff, now_ms, suggest};
+use anybot_store::{MemFilter, MemNote};
+use axum::extract::{Path, Query, State};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::error::ApiError;
+use crate::state::AppState;
+
+/// Most notes the list answers with.
+const LIST_MAX: usize = 500;
+/// Most chunks a search of the list looks at.
+const FOUND_MAX: usize = 60;
+/// Longest preview of a note, in characters.
+const PREVIEW: usize = 90;
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/memory", get(list).post(create))
+        .route("/memory/suggestions", get(suggestions))
+        .route("/memory/merge", post(merge))
+        .route("/memory/{id}", get(one).put(change))
+        .route("/memory/{id}/delete", post(delete))
+        .route("/memory/{id}/restore", post(restore))
+}
+
+fn map_error(e: notes::Error) -> ApiError {
+    match e {
+        notes::Error::NoNote(_) | notes::Error::NoChunk(_) => ApiError::missing("not_found_note"),
+        notes::Error::BadKind(_) => ApiError::bad("bad_kind"),
+        notes::Error::BadTitle => ApiError::bad("note_title"),
+        notes::Error::TitleTaken(_) => ApiError::clash("note_taken"),
+        notes::Error::Store(e) => e.into(),
+    }
+}
+
+/// The first line of text of a note, without heading marks.
+fn preview(body: &str) -> String {
+    let line = body
+        .lines()
+        .map(|l| l.trim().trim_start_matches('#').trim())
+        .find(|l| !l.is_empty())
+        .unwrap_or("");
+    line.chars().take(PREVIEW).collect()
+}
+
+fn summary(n: &MemNote) -> Value {
+    json!({
+        "id": n.id, "title": n.title, "kind": n.kind, "scope": n.scope,
+        "owner_bot": n.owner_bot, "by": n.by, "pinned": n.pinned, "uses": n.uses,
+        "used_ms": n.used_ms, "created_ms": n.created_ms, "updated_ms": n.updated_ms,
+        "deleted_ms": n.deleted_ms, "chunks": n.chunks, "preview": preview(&n.body),
+    })
+}
+
+#[derive(Deserialize)]
+struct ListQuery {
+    kind: Option<String>,
+    scope: Option<String>,
+    pinned: Option<bool>,
+    by: Option<String>,
+    deleted: Option<bool>,
+    q: Option<String>,
+}
+
+async fn list(
+    State(state): State<AppState>,
+    Query(q): Query<ListQuery>,
+) -> Result<Json<Value>, ApiError> {
+    let db = state.db();
+    let keep = |s: Option<String>| s.filter(|s| !s.is_empty() && s != "all");
+    let mut notes = db
+        .memory_list(MemFilter {
+            kind: keep(q.kind),
+            scope: keep(q.scope),
+            pinned: q.pinned,
+            by: keep(q.by),
+            deleted: q.deleted.unwrap_or(false),
+            bot: None,
+        })
+        .await?;
+    let word = q.q.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    if let Some(word) = word {
+        let ask = Ask {
+            bot: None,
+            limit: FOUND_MAX,
+            now_ms: now_ms(),
+        };
+        let found = search::search(db, word, ask).await.map_err(map_error)?;
+        let order: Vec<i64> = found.iter().map(|f| f.hit.chunk.note_id).collect();
+        let lower = word.to_lowercase();
+        notes.retain(|n| order.contains(&n.id) || n.title.to_lowercase().contains(&lower));
+        notes.sort_by_key(|n| {
+            order
+                .iter()
+                .position(|id| *id == n.id)
+                .unwrap_or(usize::MAX)
+        });
+    }
+    notes.truncate(LIST_MAX);
+    let stats = db.memory_stats().await?;
+    let pinned_tokens = suggest::pinned_tokens(db).await.map_err(map_error)?;
+    Ok(Json(json!({
+        "stats": {
+            "notes": stats.notes, "chunks": stats.chunks, "pinned": stats.pinned,
+            "deleted": stats.deleted, "pinned_tokens": pinned_tokens,
+            "pinned_budget": 2000,
+        },
+        "notes": notes.iter().map(summary).collect::<Vec<_>>(),
+    })))
+}
+
+async fn one(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
+    let db = state.db();
+    let note = db
+        .memory_note(id)
+        .await?
+        .ok_or_else(|| ApiError::missing("not_found_note"))?;
+    let chunks = db.memory_chunks(id).await?;
+    let sources = db
+        .memory_sources(chunks.iter().map(|c| c.id).collect())
+        .await?;
+    let chunks: Vec<Value> = chunks
+        .iter()
+        .map(|c| {
+            let from: Vec<Value> = sources
+                .iter()
+                .filter(|s| s.chunk_id == c.id)
+                .map(
+                    |s| json!({"seq": s.message_seq, "thread_id": s.thread_id, "bot_id": s.bot_id}),
+                )
+                .collect();
+            json!({"id": c.id, "idx": c.idx, "heading": c.heading, "body": c.body,
+                   "stale": c.stale, "sources": from})
+        })
+        .collect();
+    let mut versions = db.memory_versions(id).await?;
+    versions.sort_by_key(|v| v.id);
+    let mut before = "";
+    let mut shown = Vec::new();
+    for v in &versions {
+        let lines: Vec<Value> = diff::lines(before, &v.body)
+            .into_iter()
+            .map(|l| json!({"op": l.op.to_string(), "text": l.text}))
+            .collect();
+        shown.push(json!({"id": v.id, "body": v.body, "author": v.author,
+            "message_seq": v.message_seq, "created_ms": v.created_ms, "diff": lines}));
+        before = &v.body;
+    }
+    shown.reverse();
+    let links: Vec<Value> = db
+        .memory_links(id)
+        .await?
+        .iter()
+        .map(|l| json!({"title": l.title, "target": l.target}))
+        .collect();
+    let backlinks: Vec<Value> = db
+        .memory_backlinks(id)
+        .await?
+        .iter()
+        .map(|(id, title)| json!({"id": id, "title": title}))
+        .collect();
+    let mut note_json = summary(&note);
+    note_json["body"] = json!(note.body);
+    Ok(Json(json!({
+        "note": note_json, "chunks": chunks, "versions": shown,
+        "links": links, "backlinks": backlinks,
+    })))
+}
+
+#[derive(Deserialize)]
+struct Body {
+    title: Option<String>,
+    kind: Option<String>,
+    scope: Option<String>,
+    pinned: Option<bool>,
+    body: Option<String>,
+}
+
+async fn create(
+    State(state): State<AppState>,
+    Json(b): Json<Body>,
+) -> Result<Json<Value>, ApiError> {
+    let scope = b.scope.unwrap_or_else(|| "all".into());
+    if scope != "all" {
+        return Err(ApiError::bad("note_scope"));
+    }
+    let n = notes::save(
+        state.db(),
+        NoteWrite {
+            title: b.title,
+            kind: b.kind,
+            scope: Some(scope),
+            pinned: b.pinned,
+            body: b.body.unwrap_or_default(),
+            made_by: "user".into(),
+            author: "user".into(),
+            ..NoteWrite::default()
+        },
+    )
+    .await
+    .map_err(map_error)?;
+    Ok(Json(summary(&n)))
+}
+
+async fn change(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(b): Json<Body>,
+) -> Result<Json<Value>, ApiError> {
+    let db = state.db();
+    let now = db
+        .memory_note(id)
+        .await?
+        .ok_or_else(|| ApiError::missing("not_found_note"))?;
+    if b.scope.as_deref() == Some("bot") && now.owner_bot.is_none() {
+        return Err(ApiError::bad("note_scope"));
+    }
+    let n = notes::save(
+        db,
+        NoteWrite {
+            note_id: Some(id),
+            title: b.title,
+            kind: b.kind,
+            scope: b.scope,
+            pinned: b.pinned,
+            body: b.body.unwrap_or(now.body),
+            made_by: now.by,
+            author: "user".into(),
+            ..NoteWrite::default()
+        },
+    )
+    .await
+    .map_err(map_error)?;
+    Ok(Json(summary(&n)))
+}
+
+async fn delete(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    if !state.db().memory_delete(id).await? {
+        return Err(ApiError::missing("not_found_note"));
+    }
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn restore(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    if !state.db().memory_restore(id).await? {
+        return Err(ApiError::clash("note_taken"));
+    }
+    Ok(Json(json!({"ok": true})))
+}
+
+async fn suggestions(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let s = suggest::suggest(state.db(), now_ms())
+        .await
+        .map_err(map_error)?;
+    let pair = |(a, b): &(MemNote, MemNote)| json!({"a": {"id": a.id, "title": a.title}, "b": {"id": b.id, "title": b.title}});
+    Ok(Json(json!({
+        "similar": s.similar.iter().map(pair).collect::<Vec<_>>(),
+        "idle": s.idle.iter().map(|n| json!({"id": n.id, "title": n.title})).collect::<Vec<_>>(),
+    })))
+}
+
+#[derive(Deserialize)]
+struct Merge {
+    keep: i64,
+    drop: i64,
+}
+
+async fn merge(
+    State(state): State<AppState>,
+    Json(m): Json<Merge>,
+) -> Result<Json<Value>, ApiError> {
+    let n = suggest::merge(state.db(), m.keep, m.drop, "user")
+        .await
+        .map_err(map_error)?;
+    Ok(Json(summary(&n)))
+}

@@ -13,6 +13,7 @@ use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
 use crate::Db;
 use crate::error::Result;
+use crate::events::{NewEvent, insert_in};
 use crate::settings::now_ms;
 
 pub use query::{ChunkHit, MemFilter, MemSource, MemStats, MemVersion, NoteLink};
@@ -279,7 +280,18 @@ fn save_in(tx: &Transaction<'_>, s: &MemSave) -> Result<i64> {
         }
     }
     write_links(tx, id, &s.links)?;
+    changed(tx, id)?;
     Ok(id)
+}
+
+/// Tell the open pages that a note changed.
+fn changed(tx: &Transaction<'_>, note_id: i64) -> Result<()> {
+    let body = serde_json::json!({ "note_id": note_id });
+    insert_in(
+        tx,
+        &NewEvent::new("memory.changed", "user", body.to_string()),
+    )?;
+    Ok(())
 }
 
 impl Db {
@@ -297,10 +309,15 @@ impl Db {
     /// Put a note in 「最近刪除」 (it is gone for good after 30 days).
     pub async fn memory_delete(&self, id: i64) -> Result<bool> {
         self.write(move |c| {
-            let n = c.execute(
+            let tx = c.transaction()?;
+            let n = tx.execute(
                 "UPDATE notes SET deleted_ms = ?2 WHERE id = ?1 AND deleted_ms IS NULL",
                 params![id, now_ms()],
             )?;
+            if n > 0 {
+                changed(&tx, id)?;
+            }
+            tx.commit()?;
             Ok(n > 0)
         })
         .await
@@ -309,12 +326,17 @@ impl Db {
     /// Bring a deleted note back; `false` when its title was taken meanwhile.
     pub async fn memory_restore(&self, id: i64) -> Result<bool> {
         self.write(move |c| {
-            let n = c
+            let tx = c.transaction()?;
+            let n = tx
                 .execute(
                     "UPDATE notes SET deleted_ms = NULL, updated_ms = ?2 WHERE id = ?1 AND deleted_ms IS NOT NULL",
                     params![id, now_ms()],
                 )
                 .unwrap_or(0);
+            if n > 0 {
+                changed(&tx, id)?;
+            }
+            tx.commit()?;
             Ok(n > 0)
         })
         .await
