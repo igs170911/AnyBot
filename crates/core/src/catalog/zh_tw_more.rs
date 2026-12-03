@@ -91,6 +91,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.face_layer_pattern", "不認得的花紋"),
     ("err.preset_name_length", "名稱要 1 到 40 個字"),
     ("err.not_found_preset", "找不到這個風格"),
+    ("err.not_found_browser_profile", "找不到這個設定檔"),
     ("err.service_gone", "這個服務已經不存在"),
     ("err.kind_temporary", "服務暫時沒空，請稍後再試"),
     ("err.kind_quota_exceeded", "額度用完了"),

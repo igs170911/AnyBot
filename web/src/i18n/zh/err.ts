@@ -187,6 +187,7 @@ export const err = {
   face_layer_pattern: "不認得的花紋",
   preset_name_length: "名稱要 1 到 40 個字",
   not_found_preset: "找不到這個風格",
+  not_found_browser_profile: "找不到這個設定檔",
   service_gone: "這個服務已經不存在",
   kind_temporary: "服務暫時沒空，請稍後再試",
   kind_quota_exceeded: "額度用完了",

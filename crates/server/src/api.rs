@@ -2,6 +2,7 @@
 
 mod attachments;
 mod bots;
+mod browser;
 mod events;
 mod face_presets;
 mod files;
@@ -37,6 +38,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(auth::routes())
         .merge(attachments::routes())
         .merge(bots::routes())
+        .merge(browser::routes())
         .merge(events::routes())
         .merge(gate::routes())
         .merge(groups::routes())

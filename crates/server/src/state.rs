@@ -258,6 +258,11 @@ impl AppState {
         &self.files
     }
 
+    /// The browsers (their profiles, and whether one is installed).
+    pub(crate) fn browser(&self) -> &Browser {
+        &self.browser
+    }
+
     /// The database.
     pub fn db(&self) -> &Db {
         &self.db

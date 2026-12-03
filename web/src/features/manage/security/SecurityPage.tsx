@@ -3,11 +3,12 @@ import { useT } from "../../../i18n";
 import { type SecretList, secretsApi } from "../../../lib/secretsApi";
 import { Page } from "../../../ui/Page";
 import { RulesPanel } from "../gate/RulesPanel";
+import { BrowserCard } from "./BrowserCard";
 import { RecoveryCard } from "./RecoveryCard";
 import { SecretsCard } from "./SecretsCard";
 import "./security.css";
 
-/** 管理 › 安全: the secrets and the recovery key. */
+/** 管理 › 安全: the secrets, the recovery key, the permission rules and the browser. */
 export function SecurityPage() {
   const [meta, setMeta] = useState<Pick<
     SecretList,
@@ -27,6 +28,7 @@ export function SecurityPage() {
         />
       )}
       <RulesPanel bot={0} />
+      <BrowserCard />
     </Page>
   );
 }

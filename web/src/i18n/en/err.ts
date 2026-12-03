@@ -210,6 +210,7 @@ export const err: Messages["err"] = {
   face_layer_pattern: "Unknown pattern",
   preset_name_length: "The name needs 1 to 40 characters",
   not_found_preset: "That style was not found",
+  not_found_browser_profile: "That profile was not found",
   service_gone: "This service no longer exists",
   kind_temporary: "The service is busy, please try again shortly",
   kind_quota_exceeded: "The quota is used up",

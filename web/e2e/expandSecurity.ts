@@ -71,6 +71,25 @@ export async function securityCases(page: Page, context: Context, tag: string) {
     .getByRole("button", { name: "取消" })
     .click();
 
+  // the browser card: add a profile and give it to Bots
+  const addProfile = page.getByRole("button", { name: "新增設定檔" });
+  await addProfile.click();
+  const newProfile = page.getByRole("dialog", { name: "新增設定檔" });
+  await expand(page, `${tag}-browser-new-profile`, newProfile);
+  await newProfile.getByLabel("設定檔名稱").fill(`展開${tag}`);
+  await newProfile.getByRole("button", { name: "新增", exact: true }).click();
+  await expect(newProfile).toHaveCount(0);
+  await page.getByRole("button", { name: "指定給 Bot" }).last().click();
+  await expand(
+    page,
+    `${tag}-browser-assign-dialog`,
+    page.getByRole("dialog", { name: /給哪些 Bot 用/ }),
+  );
+  await page
+    .getByRole("dialog", { name: /給哪些 Bot 用/ })
+    .getByRole("button", { name: "取消" })
+    .click();
+
   await page.getByRole("button", { name: `刪除 展開${tag}` }).click();
   const ask = page.getByRole("alertdialog", { name: "刪除秘密" });
   await expand(page, `${tag}-secret-delete-dialog`, ask);

@@ -1,0 +1,135 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../../i18n";
+import { fakeApi } from "../../../lib/fakeApi.testutil";
+import { resetToasts } from "../../../ui/toastStore";
+import { BrowserCard } from "./BrowserCard";
+
+vi.mock("../../../lib/eventStream", () => ({
+  onServerEvent: () => () => {},
+}));
+
+afterEach(() => {
+  cleanup();
+  resetToasts();
+  vi.unstubAllGlobals();
+});
+
+const BOTS = {
+  bots: [
+    { id: 7, name: "Ann" },
+    { id: 8, name: "Bob" },
+  ],
+};
+const profile = { id: 1, name: "Work", created_ms: 0, bots: [7] };
+
+function routes(available: boolean) {
+  return {
+    "GET /browser": { available, profiles: [profile] },
+    "GET /bots": BOTS,
+    "GET /settings/:key": { value: 12, source: "default" },
+  };
+}
+
+describe("BrowserCard", () => {
+  // FR-br-1
+  it("says_so_when_the_machine_has_no_browser", async () => {
+    fakeApi(routes(false));
+    render(<BrowserCard />);
+    expect(
+      await screen.findByText(t("security.browser.noBrowser")),
+    ).toBeTruthy();
+  });
+
+  // FR-br-2
+  it("lists_each_profile_with_the_bots_that_may_use_it", async () => {
+    fakeApi(routes(true));
+    render(<BrowserCard />);
+    expect(await screen.findByText("Work")).toBeTruthy();
+    expect(
+      screen.getByText(t("security.browser.usedBy", { names: "Ann" })),
+    ).toBeTruthy();
+  });
+
+  // FR-br-2
+  it("adds_a_profile_by_name", async () => {
+    const api = fakeApi({
+      ...routes(true),
+      "POST /browser/profiles": {
+        id: 2,
+        name: "Shop",
+        created_ms: 0,
+        bots: [],
+      },
+    });
+    render(<BrowserCard />);
+    await screen.findByText("Work");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("security.browser.add") }),
+    );
+    fireEvent.change(screen.getByLabelText(t("security.browser.nameLabel")), {
+      target: { value: " Shop " },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: t("security.browser.create") }),
+    );
+    await waitFor(() =>
+      expect(api.called("POST /browser/profiles")[0].body).toEqual({
+        name: "Shop",
+      }),
+    );
+  });
+
+  // FR-br-2
+  it("gives_a_profile_to_other_bots", async () => {
+    const api = fakeApi({
+      ...routes(true),
+      "PUT /browser/profiles/:id/bots": { ok: true },
+    });
+    render(<BrowserCard />);
+    await screen.findByText("Work");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("security.browser.assign") }),
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Bob" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("security.browser.save") }),
+    );
+    await waitFor(() =>
+      expect(api.called("PUT /browser/profiles/:id/bots")[0].body).toEqual({
+        bots: [7, 8],
+      }),
+    );
+  });
+
+  // FR-br-24
+  it("saves_a_setting_when_its_box_is_left", async () => {
+    const api = fakeApi({
+      ...routes(true),
+      "PUT /settings/:key": { value: 20, source: "system" },
+    });
+    render(<BrowserCard />);
+    await screen.findByText("Work");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("security.browser.advanced") }),
+    );
+    const label = t("security.browser.openWait");
+    await waitFor(() =>
+      expect((screen.getByLabelText(label) as HTMLInputElement).value).toBe(
+        "12",
+      ),
+    );
+    const box = screen.getByLabelText(label);
+    fireEvent.change(box, { target: { value: "20" } });
+    fireEvent.blur(box);
+    await waitFor(() =>
+      expect(api.called("PUT /settings/:key")[0].body).toEqual({ value: 20 }),
+    );
+  });
+});
