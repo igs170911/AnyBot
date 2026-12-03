@@ -82,7 +82,7 @@ export function RuleDialog(props: {
         onClick: () => void save(),
       }}
     >
-      <FieldRow label={t("gate.rules.category")}>
+      <FieldRow label={t("gate.rules.category")} stacked>
         <Select
           label={t("gate.rules.category")}
           value={d.category}
@@ -93,7 +93,7 @@ export function RuleDialog(props: {
           onChange={pickCategory}
         />
       </FieldRow>
-      <FieldRow label={t("gate.rules.action")}>
+      <FieldRow label={t("gate.rules.action")} stacked>
         <Select
           label={t("gate.rules.action")}
           value={d.action}
@@ -104,7 +104,7 @@ export function RuleDialog(props: {
           onChange={(action) => set({ action })}
         />
       </FieldRow>
-      <FieldRow label={t("gate.rules.target")}>
+      <FieldRow label={t("gate.rules.target")} stacked>
         <div className="gate-target">
           <TextField
             aria-label={t("gate.rules.target")}
@@ -116,14 +116,14 @@ export function RuleDialog(props: {
           </small>
         </div>
       </FieldRow>
-      <FieldRow label={t("gate.rules.machine")}>
+      <FieldRow label={t("gate.rules.machine")} stacked>
         <TextField
           aria-label={t("gate.rules.machine")}
           value={d.machine}
           onChange={(e) => set({ machine: e.target.value })}
         />
       </FieldRow>
-      <FieldRow label={t("gate.rules.result")}>
+      <FieldRow label={t("gate.rules.result")} stacked>
         <Select
           label={t("gate.rules.result")}
           value={d.result}
@@ -134,7 +134,7 @@ export function RuleDialog(props: {
           onChange={(result) => set({ result })}
         />
       </FieldRow>
-      <FieldRow label={t("gate.rules.note")}>
+      <FieldRow label={t("gate.rules.note")} stacked>
         <TextField
           aria-label={t("gate.rules.note")}
           value={d.note.startsWith("@") ? "" : d.note}

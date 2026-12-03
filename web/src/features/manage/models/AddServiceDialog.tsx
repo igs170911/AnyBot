@@ -126,14 +126,14 @@ export function AddServiceDialog({
             }))}
             onChange={pick}
           />
-          <FieldRow label={t("models.add.name")}>
+          <FieldRow label={t("models.add.name")} stacked>
             <TextField
               aria-label={t("models.add.name")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </FieldRow>
-          <FieldRow label={t("models.add.url")}>
+          <FieldRow label={t("models.add.url")} stacked>
             <TextField
               aria-label={t("models.add.url")}
               className="mono"
@@ -145,7 +145,7 @@ export function AddServiceDialog({
               }}
             />
           </FieldRow>
-          <FieldRow label={t("models.key.label")}>
+          <FieldRow label={t("models.key.label")} stacked>
             <TextField
               aria-label={t("models.key.label")}
               type="password"

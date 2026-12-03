@@ -276,6 +276,6 @@ button.ui-list-text {
   justify-content: flex-start;
 }
 
-.ui-field-row.stacked .ui-field-control > * {
+.ui-field-row.stacked .ui-field-control > .ui-field {
   flex: 1;
 }

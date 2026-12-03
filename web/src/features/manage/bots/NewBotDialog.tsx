@@ -63,7 +63,7 @@ export function NewBotDialog({
           </li>
         ))}
       </ul>
-      <FieldRow label={t("bots.name")}>
+      <FieldRow label={t("bots.name")} stacked>
         <TextField
           aria-label={t("bots.name")}
           value={name}

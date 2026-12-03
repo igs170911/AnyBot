@@ -92,7 +92,7 @@ export function AgentCards({ agent }: { agent: AgentAdd }) {
       {current && (
         <div className="agent-form">
           <Disclosure key={chosen} title={t("models.agent.advanced")}>
-            <FieldRow label={t("models.agent.launch")}>
+            <FieldRow label={t("models.agent.launch")} stacked>
               <TextField
                 className="mono"
                 aria-label={t("models.agent.launch")}

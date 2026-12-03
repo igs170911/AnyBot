@@ -190,7 +190,6 @@
 }
 
 .dialog .seg {
-  flex-wrap: wrap;
   align-self: flex-start;
 }
 

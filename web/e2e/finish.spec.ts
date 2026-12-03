@@ -21,6 +21,15 @@ test("add_service_dialog_and_delete_with_undo", async ({ page, context }) => {
   await page.getByRole("button", { name: "加服務" }).click();
   const dialog = page.getByRole("dialog", { name: "加服務" });
   await expect(dialog.getByRole("button", { name: "取消" })).toBeVisible();
+  // the segments stay on one line (scroll sideways when they do not fit)
+  for (const label of await dialog.locator(".seg label").all()) {
+    expect((await label.boundingBox())?.height ?? 0).toBeLessThan(40);
+  }
+  const name = dialog.getByLabel("名稱", { exact: true });
+  expect(
+    ((await name.boundingBox())?.width ?? 0) /
+      ((await dialog.boundingBox())?.width ?? 1),
+  ).toBeGreaterThan(0.8);
   await page.screenshot({ path: `${SCREENS}/finish-add-service-1440.png` });
   await dialog.getByLabel("外接 Agent").check({ force: true });
   await expect(
@@ -96,5 +105,11 @@ test("command_secret_dialog_is_stacked", async ({ page, context }) => {
   // the field fills the dialog: its width is most of the dialog's
   const [f, d] = await Promise.all([name.boundingBox(), dlg.boundingBox()]);
   expect((f?.width ?? 0) / (d?.width ?? 1)).toBeGreaterThan(0.8);
+  // the value field fills the row and 顯示 stays a small button beside it
+  const value = dlg.getByLabel("值", { exact: true });
+  const show = dlg.getByRole("button", { name: "顯示" });
+  const [v, b] = await Promise.all([value.boundingBox(), show.boundingBox()]);
+  expect(v?.width ?? 0).toBeGreaterThan(300);
+  expect(b?.width ?? 999).toBeLessThan(100);
   await page.screenshot({ path: `${SCREENS}/finish-secret-command-1440.png` });
 });
