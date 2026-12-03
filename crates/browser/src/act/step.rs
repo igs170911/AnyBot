@@ -67,8 +67,18 @@ async fn mouse(page: &Page, kind: &str, t: &Target, button: &str, count: u32) ->
     page.input("Input.dispatchMouseEvent", p).await
 }
 
+/// Ask the gate about the button or field by its own words, when the model
+/// named it by number: a call that gave the words was judged with the call (FR-br-12).
+async fn ask_label(page: &Page, action: &str, args: &Value, label: &str) -> Result<()> {
+    if arg(args, "text").is_some() {
+        return Ok(());
+    }
+    page.ask(action, label).await.map_err(Error::Other)
+}
+
 async fn click(page: &Page, args: &Value) -> Result<String> {
     let t = locate(page, args).await?;
+    ask_label(page, "click", args, &t.label).await?;
     if t.disabled {
         return Err(Error::Other(words::is_disabled(&t.label)));
     }
@@ -162,6 +172,7 @@ async fn type_text(page: &Page, args: &Value) -> Result<String> {
     if !t.editable {
         return Err(Error::Other(words::not_editable(&t.label)));
     }
+    ask_label(page, "type", args, &t.label).await?;
     let before = Snapshot::of(page).await;
     let clear = args.get("clear").and_then(Value::as_bool) != Some(false);
     page.script(FILL, &json!({ "id": t.id, "clear": clear }))

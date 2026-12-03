@@ -219,6 +219,25 @@ impl Call {
         self.tool.run(args, ctx).await
     }
 
+    /// Make the Bot's work folder a fresh one under `target/` and return it.
+    pub async fn work_folder(&self, name: &str) -> PathBuf {
+        let dir = temp_profile(&format!("work-{name}"));
+        ok(std::fs::create_dir_all(&dir), "create the work folder");
+        ok(
+            self.setup
+                .db
+                .set_setting(
+                    "bot.work_dir",
+                    anybot_store::Target::Bot(self.setup.bot),
+                    serde_json::Value::from(dir.to_string_lossy().into_owned()),
+                    "test",
+                )
+                .await,
+            "set the work folder",
+        );
+        dir
+    }
+
     /// The current tab.
     pub async fn page(&self) -> anybot_browser::Page {
         ok(self.browser.page(&self.ctx, None).await, "current tab")
@@ -247,5 +266,47 @@ impl Call {
             anybot_browser::png_size(&bytes).ok_or("not a png"),
             "png header",
         )
+    }
+}
+
+/// A gate that writes down what it is asked and refuses the calls whose arguments contain `deny`.
+pub struct Recorder {
+    pub seen: std::sync::Mutex<Vec<anybot_tools::GateCall>>,
+    pub deny: &'static str,
+}
+
+impl anybot_tools::Gate for Recorder {
+    fn check<'a>(
+        &'a self,
+        call: &'a anybot_tools::GateCall,
+    ) -> anybot_tools::BoxFuture<'a, anybot_tools::Verdict> {
+        if let Ok(mut s) = self.seen.lock() {
+            s.push(call.clone());
+        }
+        let denied = !self.deny.is_empty() && call.args.to_string().contains(self.deny);
+        Box::pin(async move {
+            if denied {
+                anybot_tools::Verdict::Deny("refused for the test".to_owned())
+            } else {
+                anybot_tools::Verdict::Allow(anybot_tools::Permit::unchecked())
+            }
+        })
+    }
+}
+
+impl Recorder {
+    pub fn new(deny: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            seen: std::sync::Mutex::new(Vec::new()),
+            deny,
+        })
+    }
+
+    /// The `args` of every call asked so far, as text.
+    pub fn asked(&self) -> Vec<String> {
+        self.seen
+            .lock()
+            .map(|s| s.iter().map(|c| format!("{}:{}", c.tool, c.args)).collect())
+            .unwrap_or_default()
     }
 }

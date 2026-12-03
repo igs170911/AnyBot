@@ -193,3 +193,31 @@ pub fn dialog_answered(accept: bool) -> String {
         "已按取消".to_owned()
     }
 }
+
+pub const EVAL_WRITES: &str =
+    "eval 只能讀頁面，這段腳本會改東西，沒有執行。要改頁面請用 click、type 這些動作。";
+pub const NOT_FILE_INPUT: &str = "這個元素不是選檔案的欄位，不能用 upload";
+
+pub fn no_such_file(path: &str) -> String {
+    format!("找不到檔案 {path}")
+}
+
+pub fn uploaded(label: &str, name: &str) -> String {
+    format!("已把 {name} 放進「{label}」")
+}
+
+pub const DOWNLOAD_NOTHING: &str = "沒有開始下載：要給 url，或指定會下載的連結（id 或 text）";
+
+pub fn download_failed(why: &str) -> String {
+    format!("下載沒有完成：{why}")
+}
+
+pub fn downloaded(path: &str, bytes: u64) -> String {
+    format!("已下載到 {path}（{bytes} 位元組）")
+}
+
+pub fn eval_result(v: &str) -> String {
+    format!("結果：{v}")
+}
+
+pub const NO_SENT_LOG: &str = "還沒有發文紀錄";

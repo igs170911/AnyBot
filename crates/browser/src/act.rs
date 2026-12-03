@@ -12,6 +12,7 @@ use crate::page::Page;
 use crate::pool::Browser;
 use crate::words;
 
+mod data;
 mod nav;
 mod see;
 mod step;
@@ -117,6 +118,8 @@ pub async fn dispatch(browser: &Browser, args: &Value, ctx: &ToolContext) -> Res
         "click" | "hover" | "type" | "press" | "select" | "scroll" | "dialog" => {
             step::run(browser, action, args, ctx).await
         }
+        "upload" | "download" | "eval" => data::run(browser, action, args, ctx).await,
+        "sent" => Ok(ToolOutput::error(words::NO_SENT_LOG)),
         other => Err(Error::Other(words::bad_action(other))),
     }
 }

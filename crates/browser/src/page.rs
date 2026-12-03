@@ -260,12 +260,13 @@ impl Page {
     /// `type`) on the button or field called `text` (FR-br-12).
     pub async fn ask(&self, action: &str, text: &str) -> std::result::Result<(), String> {
         let (url, _) = self.url_title().await;
-        guard::ask_gate(
-            self,
-            &self.gate,
-            json!({ "action": action, "url": url, "text": text }),
-        )
-        .await
+        let args = json!({ "action": action, "url": url, "text": text });
+        guard::ask_gate(self, &self.gate, "browser", args).await
+    }
+
+    /// Ask the gate whether the file at `path` (already a real path) may be read, as `read_file` is asked.
+    pub async fn ask_file(&self, path: &str) -> std::result::Result<(), String> {
+        guard::ask_gate(self, &self.gate, "read_file", json!({ "path": path })).await
     }
 
     /// Check a navigation of this tab that the tool starts itself (back): the
@@ -299,10 +300,20 @@ impl Page {
     /// Run `expr` in the page and return its value. A dialog the page opens
     /// stops it (the script cannot finish until the dialog is answered).
     pub async fn evaluate(&self, expr: &str) -> Result<Value> {
+        self.evaluate_as(expr, false).await
+    }
+
+    /// Like [`Page::evaluate`], and with `read_only` the browser refuses a
+    /// script that would change anything on the page.
+    pub async fn evaluate_as(&self, expr: &str, read_only: bool) -> Result<Value> {
         if self.state.dialog().is_some() {
             return Err(Error::Dialog);
         }
-        let params = json!({ "expression": expr, "returnByValue": true, "awaitPromise": true });
+        let mut params =
+            json!({ "expression": expr, "returnByValue": true, "awaitPromise": !read_only });
+        if read_only {
+            params["throwOnSideEffect"] = json!(true);
+        }
         let mut dialog = self.state.dialog.subscribe();
         let call = self.cmd("Runtime.evaluate", params);
         let got = tokio::select! {

@@ -95,6 +95,25 @@ fn file_action(action: &'static str, raw: &str, at: &Where<'_>) -> Action {
 }
 
 /// The category's own action when `args.action` names a valid one.
+/// The actions a rule of the `browser` category can name.
+pub(crate) const BROWSER_ACTIONS: [&str; 8] = [
+    "open", "read", "click", "type", "upload", "download", "eval", "submit",
+];
+
+/// The rule action the model's browser action counts as: looking is `read`,
+/// putting text in is `type`, answering a dialog is `click`.
+fn browser_action(args: &Value) -> &'static str {
+    match arg(args, "action").unwrap_or("open") {
+        "read" | "screenshot" | "tabs" | "wait" | "scroll" | "hover" | "sent" => "read",
+        "click" | "dialog" => "click",
+        "type" | "press" | "select" => "type",
+        "upload" => "upload",
+        "download" => "download",
+        "eval" => "eval",
+        _ => "open",
+    }
+}
+
 fn named(args: &Value, options: &[&'static str], default: &'static str) -> &'static str {
     let given = arg(args, "action");
     options
@@ -145,11 +164,7 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
         ("shell", _) => command(arg(args, "command").unwrap_or(""), at, &mut out),
         (_, Some("browser")) => {
             let url = arg(args, "url").unwrap_or("");
-            let mut a = Action::new(
-                "browser",
-                named(args, &["open", "read", "click", "type", "upload"], "open"),
-                domain_of(url),
-            );
+            let mut a = Action::new("browser", browser_action(args), domain_of(url));
             a.text = arg(args, "text").unwrap_or("").to_lowercase();
             out.actions.push(a);
         }

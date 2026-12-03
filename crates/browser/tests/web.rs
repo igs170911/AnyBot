@@ -2,6 +2,8 @@
 
 #[path = "web/common.rs"]
 mod common;
+#[path = "web/gated.rs"]
+mod gated;
 #[path = "web/instance.rs"]
 mod instance;
 #[path = "web/pool.rs"]
