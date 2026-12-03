@@ -169,6 +169,7 @@ version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "anybot-agent",
+ "anybot-browser",
  "anybot-core",
  "anybot-files",
  "anybot-gate",
