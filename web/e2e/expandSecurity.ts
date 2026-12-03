@@ -91,6 +91,9 @@ export async function securityCases(page: Page, context: Context, tag: string) {
     .click();
 
   // the post log's Bot filter
+  // on a phone the filters fold behind 「篩選」
+  const fold = page.getByRole("button", { name: "篩選" });
+  if (await fold.isVisible()) await fold.click();
   const botFilter = page.getByRole("button", { name: "Bot", exact: true });
   await botFilter.click();
   await expand(

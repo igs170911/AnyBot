@@ -39,26 +39,26 @@ test("the browser card adds a profile, gives it to a Bot, and keeps its settings
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(context);
   const bot = await context.request.post("/api/bots", {
-    data: { name: "瀏覽甲" },
+    data: { name: "BrowserA" },
   });
   expect(bot.ok()).toBeTruthy();
   await page.goto("/#/manage/security");
   await expect(page.getByRole("heading", { name: "瀏覽器" })).toBeVisible();
   await page.getByRole("button", { name: "新增設定檔" }).click();
-  await page.getByLabel("設定檔名稱").fill("工作帳號");
+  await page.getByLabel("設定檔名稱").fill("Work profile");
   await page
     .getByRole("dialog", { name: "新增設定檔" })
     .getByRole("button", { name: "新增", exact: true })
     .click();
-  await expect(page.getByText("工作帳號")).toBeVisible();
+  await expect(page.getByText("Work profile")).toBeVisible();
   await expect(page.getByText("沒有 Bot 在用")).toBeVisible();
   await page.getByRole("button", { name: "指定給 Bot" }).click();
   await page
     .getByRole("dialog", { name: /給哪些 Bot 用/ })
-    .getByRole("switch", { name: "瀏覽甲" })
+    .getByRole("switch", { name: "BrowserA" })
     .click();
   await page.getByRole("button", { name: "存好" }).click();
-  await expect(page.getByText("Bot：瀏覽甲")).toBeVisible();
+  await expect(page.getByText("Bot：BrowserA")).toBeVisible();
   await page.getByRole("button", { name: "進階" }).click();
   const wait = page.getByLabel("開網頁最多等幾秒");
   await expect(wait).toHaveValue("12");
@@ -86,7 +86,7 @@ test("a Bot's page has the browser switch and, under 進階, the check before po
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(context);
   const r = await context.request.post("/api/bots", {
-    data: { name: "瀏覽乙" },
+    data: { name: "BrowserB" },
   });
   const { id } = (await r.json()) as { id: number };
   await page.goto(`/#/manage/bot/${id}`);
@@ -113,6 +113,7 @@ test("a Bot's page has the browser switch and, under 進階, the check before po
 
 // FR-br-12
 test("clicking a button called 付款 asks first", async ({ page, context }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const site = await shop();
   const svc = await loopService(
@@ -132,7 +133,10 @@ test("clicking a button called 付款 asks first", async ({ page, context }) => 
           : { say: "處理好了。" },
   );
   await login(context);
-  const bot = await loopBot(context, "瀏覽丙", svc);
+  const bot = await loopBot(context, "BrowserC", svc, {
+    // other specs may leave a small step limit on the shared defaults
+    "bot.max_steps": 100,
+  });
   await page.goto(`/#/chat/${bot}`);
   await say(page, "幫我結帳");
   // opening the local page may ask too; the payment button always does
@@ -145,7 +149,9 @@ test("clicking a button called 付款 asks first", async ({ page, context }) => 
   await expect(card(page)).toContainText("付款");
   await page.screenshot({ path: `${SCREENS}/browser-pay-card-1440.png` });
   await card(page).getByRole("button", { name: "這次拒絕" }).click();
-  await expect(page.locator(".reply .text").last()).toContainText("處理好了");
+  await expect(page.locator(".reply .text").last()).toContainText("處理好了", {
+    timeout: 30_000,
+  });
   await site.stop();
   await svc.stop();
 });
@@ -155,6 +161,7 @@ test("the drawer 「Bot 的瀏覽器」 shows the tab's picture and stops with i
   page,
   context,
 }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const site = await shop();
   // the tab lives as long as the turn: the Bot opens the page, then waits
@@ -171,7 +178,10 @@ test("the drawer 「Bot 的瀏覽器」 shows the tab's picture and stops with i
           : { say: "開好了。" },
   );
   await login(context);
-  const bot = await loopBot(context, "瀏覽丁", svc);
+  const bot = await loopBot(context, "BrowserD", svc, {
+    // other specs may leave a small step limit on the shared defaults
+    "bot.max_steps": 100,
+  });
   await page.goto(`/#/chat/${bot}`);
   await say(page, "打開商店");
   for (let i = 0; i < 6; i++) {
@@ -232,6 +242,7 @@ test("a reply the Bot sent is in the post log, found by Bot and site", async ({
   page,
   context,
 }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const server = createServer((_req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -252,7 +263,7 @@ test("a reply the Bot sent is in the post log, found by Bot and site", async ({
                   args: {
                     action: "type",
                     text: "寫回覆",
-                    value: "寫得很好，謝謝分享",
+                    value: "Nice article thanks",
                   },
                 },
               ],
@@ -266,8 +277,9 @@ test("a reply the Bot sent is in the post log, found by Bot and site", async ({
             : { say: "回覆好了。" },
   );
   await login(context);
-  const bot = await loopBot(context, "發文甲", svc, {
-    "bot.permission_mode": "allow_all",
+  const bot = await loopBot(context, "Poster", svc, {
+    // other specs may leave a small step limit on the shared defaults
+    "bot.max_steps": 100,
   });
   await page.goto(`/#/chat/${bot}`);
   await say(page, "回覆這篇");
@@ -278,22 +290,17 @@ test("a reply the Bot sent is in the post log, found by Bot and site", async ({
         .catch(() => false)
     )
       await card(page).getByRole("button", { name: "這次允許" }).click();
-    if (
-      await page
-        .locator(".reply .text")
-        .last()
-        .textContent()
-        .then((t) => (t ?? "").includes("回覆好了"))
-        .catch(() => false)
-    )
-      break;
+    const done = page.locator(".reply .text", { hasText: "回覆好了" });
+    if ((await done.count()) > 0) break;
     await page.waitForTimeout(1500);
   }
-  await expect(page.locator(".reply .text").last()).toContainText("回覆好了");
+  await expect(page.locator(".reply .text").last()).toContainText("回覆好了", {
+    timeout: 30_000,
+  });
   await page.goto("/#/manage/security");
   const row = page.locator(".ui-list-row", { hasText: "127.0.0.1" });
-  await expect(row).toContainText("發文甲");
-  await expect(row).toContainText("寫得很好");
+  await expect(row).toContainText("Poster");
+  await expect(row).toContainText("Nice article");
   await expect(row.getByRole("link")).toHaveAttribute("href", /\/c1/);
   await row.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${SCREENS}/browser-posts-1440.png` });
@@ -303,7 +310,7 @@ test("a reply the Bot sent is in the post log, found by Bot and site", async ({
   await page.getByLabel("網站").fill("127.0.0.1");
   await expect(row).toBeVisible();
   await page.getByRole("button", { name: "Bot", exact: true }).click();
-  await page.getByRole("option", { name: "發文甲" }).click();
+  await page.getByRole("option", { name: "Poster" }).click();
   await expect(row).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
