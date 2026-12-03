@@ -7,6 +7,7 @@ use std::future::Future;
 use anybot_agent::Agent;
 use anybot_files::Files;
 use anybot_gate::PermissionGate;
+use anybot_memory::Memory;
 use anybot_provider::{AcpPool, Backoff};
 use anybot_sandbox::{Engine, Jail};
 use anybot_store::{Db, Vault};
@@ -53,14 +54,20 @@ fn make_agent(
         Ok(me) if !cfg!(test) => files.with_watchdog(me),
         _ => files,
     };
+    let memory = Memory::new(vault.clone()).with_permit_check(gate.permit_check());
     let tools = Toolbox::default()
         .with_gate(Arc::new(gate.clone()))
         .with_vault(vault.clone())
         .with_tools(files.tools())
+        .with_tools(memory.tools())
         .with_tools([Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>]);
     (
-        Agent::with_toolbox(db.clone(), Arc::new(gateway), tools)
-            .with_prompt_context(Arc::new(anybot_skills::SkillsContext::new(db.clone()))),
+        Agent::with_toolbox(db.clone(), Arc::new(gateway), tools).with_prompt_context(Arc::new(
+            anybot_memory::context::MemoryContext::new(
+                db.clone(),
+                Arc::new(anybot_skills::SkillsContext::new(db.clone())),
+            ),
+        )),
         files,
     )
 }

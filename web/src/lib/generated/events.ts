@@ -122,6 +122,10 @@ export type AuthLogoutBody = { device_id: string };
 export type DeviceRevokedBody = { device_id: string; by: string };
 /** `auth.password_reset` (v1): the password was reset on the host */
 export type AuthPasswordResetBody = { devices_logged_out: number; where: string };
+/** `memory.changed` (v1): a memory note was written, deleted or brought back */
+export type MemoryChangedBody = { note_id: number };
+/** `memory.carried` (v1): the memory found for a user message when it was sent (kept as it was) */
+export type MemoryCarriedBody = { seq: number; text: string };
 /** `test` (v1): a test event from the diagnostics page */
 export type TestBody = { text: string };
 
@@ -188,6 +192,8 @@ export type EventBodies = {
   "auth.logout": AuthLogoutBody;
   "device.revoked": DeviceRevokedBody;
   "auth.password_reset": AuthPasswordResetBody;
+  "memory.changed": MemoryChangedBody;
+  "memory.carried": MemoryCarriedBody;
   "test": TestBody;
 };
 
@@ -256,5 +262,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.logout": 1,
   "device.revoked": 1,
   "auth.password_reset": 1,
+  "memory.changed": 1,
+  "memory.carried": 1,
   "test": 1,
 };

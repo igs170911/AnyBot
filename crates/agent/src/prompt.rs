@@ -155,7 +155,7 @@ fn replaced_turns(events: &[Event]) -> Vec<(Option<i64>, i64)> {
 
 /// The system message: the Bot's instructions, how to report work, what the
 /// screen can draw, then the skills the Bot knows (③ of FR-loop-1). Nothing in it changes during a conversation.
-fn system_text(instructions: &str, skills: Option<&str>) -> String {
+fn system_text(instructions: &str, skills: Option<&str>, memory: Option<&str>) -> String {
     let mut parts = Vec::new();
     if !instructions.trim().is_empty() {
         parts.push(instructions);
@@ -164,6 +164,8 @@ fn system_text(instructions: &str, skills: Option<&str>) -> String {
     parts.push(RENDER_NOTE);
     let skills = skills.map(crate::words::skills_section);
     parts.extend(skills.as_deref());
+    let memory = memory.map(crate::words::memory_section);
+    parts.extend(memory.as_deref());
     parts.join("\n\n")
 }
 
@@ -174,11 +176,12 @@ fn build(
     files: &Files,
     replay: Replay<'_>,
 ) -> Vec<Message> {
-    let system = system_text(instructions, replay.skills);
+    let system = system_text(instructions, replay.skills, replay.memory);
     let mut out = vec![Message::text(Role::System, system)];
     let replaced = replaced_turns(events);
     let summary = steps::Summary::latest(events);
     let collapse = steps::collapse_before(events);
+    let carried = carried_memory(events);
     if let Some(s) = &summary {
         out.push(s.message(replay.search));
     }
@@ -218,6 +221,9 @@ fn build(
                         _ => parts.insert(0, Part::Text("【使用者】".to_owned())),
                     }
                 }
+                if let Some(found) = carried.get(&e.seq).filter(|t| !t.trim().is_empty()) {
+                    parts.push(Part::Text(crate::words::memory_found(found)));
+                }
                 if replay.dated
                     && let Some(note) = date_note(e, &mut date)
                 {
@@ -245,6 +251,19 @@ fn build(
     }
     calls.flush(&mut out);
     out
+}
+
+/// The memory found for each user message when it was sent, by the message's seq (FR-mem-19):
+/// written once and never changed, so the prompt stays the same and can be cached.
+fn carried_memory(events: &[Event]) -> std::collections::HashMap<u64, String> {
+    events
+        .iter()
+        .filter(|e| e.data.kind == "memory.carried")
+        .filter_map(|e| {
+            let v: Value = serde_json::from_str(&e.data.body).ok()?;
+            Some((v.get("seq")?.as_u64()?, v.get("text")?.as_str()?.to_owned()))
+        })
+        .collect()
 }
 
 /// The last step's words when the turn had steps (the earlier ones are in

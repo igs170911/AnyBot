@@ -22,6 +22,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_provider", "Service not found"),
     ("err.not_found_secret", "Secret not found"),
     ("err.not_found_file", "File not found"),
+    ("err.not_found_note", "Note not found"),
+    (
+        "err.note_title",
+        "A title is 1 to 80 characters on one line",
+    ),
+    ("err.note_taken", "A note with this title already exists"),
+    (
+        "err.note_scope",
+        "A note with no owner can only be for all Bots",
+    ),
     ("err.table_unreadable", "This spreadsheet could not be read"),
     (
         "err.price_bad",

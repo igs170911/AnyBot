@@ -13,6 +13,7 @@ anybot-store = { version = "0.1.0", path = "../store" }
 anybot-tools = { version = "0.1.0", path = "../tools" }
 anybot-agent = { version = "0.1.0", path = "../agent" }
 anybot-files = { version = "0.1.0", path = "../files" }
+anybot-memory = { version = "0.1.0", path = "../memory" }
 anybot-gate = { version = "0.1.0", path = "../gate" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-sandbox = { version = "0.1.0", path = "../sandbox" }
