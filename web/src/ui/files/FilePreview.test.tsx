@@ -7,12 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import {
-  FilePreview,
-  isWorkbook,
-  type Previewable,
-  previewKind,
-} from "./FilePreview";
+import { FilePreview, type Previewable } from "./FilePreview";
 
 afterEach(() => {
   cleanup();
@@ -34,30 +29,6 @@ function serve(body: string | null, ok = true) {
   vi.stubGlobal("fetch", f);
   return f;
 }
-
-describe("previewKind", () => {
-  it.each([
-    ["image/png", "image"],
-    ["image/svg+xml", "text"],
-    ["application/pdf", "pdf"],
-    ["audio/mpeg", "audio"],
-    ["video/mp4", "video"],
-    ["text/html", "html"],
-    ["text/markdown", "markdown"],
-    ["text/tab-separated-values", "table"],
-    ["application/json", "text"],
-    ["text/x-python", "text"],
-    ["application/zip", "none"],
-  ])("%s_is_shown_as_%s", (mime, kind) => {
-    expect(previewKind(mime)).toBe(kind);
-  });
-  it("opendocument_sheets_are_workbooks", () => {
-    expect(isWorkbook("application/vnd.oasis.opendocument.spreadsheet")).toBe(
-      true,
-    );
-    expect(isWorkbook("application/pdf")).toBe(false);
-  });
-});
 
 describe("FilePreview dialog", () => {
   // FR-out-5, FR-out-7

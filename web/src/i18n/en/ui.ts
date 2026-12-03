@@ -264,5 +264,6 @@ export const ui: Messages["ui"] = {
     filesPreview: "Open the preview",
     filesTable: "Table",
     filesSheet: "Workbook",
+    filesMore: "Other formats: pictures, sound, documents",
   },
 };

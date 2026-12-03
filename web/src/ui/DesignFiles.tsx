@@ -1,0 +1,25 @@
+import type { Previewable } from "./files/FilePreview";
+import { MediaView } from "./files/MediaView";
+import { SvgView } from "./files/SvgView";
+
+const SVG =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60'%3E%3Crect width='120' height='60' rx='8' fill='%23e8f0fe'/%3E%3C/svg%3E";
+
+const sample = (name: string, mime: string, url: string): Previewable => ({
+  name,
+  mime,
+  kind: "other",
+  bytes: 1,
+  viewUrl: url,
+  downloadUrl: url,
+});
+
+/** The `#/design` samples of the file viewers: SVG as a picture, sound and film. */
+export function DesignFiles() {
+  return (
+    <>
+      <SvgView f={sample("sample.svg", "image/svg+xml", SVG)} />
+      <MediaView f={sample("sample.mp3", "audio/mpeg", "")} video={false} />
+    </>
+  );
+}

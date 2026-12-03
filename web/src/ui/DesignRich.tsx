@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useT } from "../i18n";
 import { Button } from "./Button";
+import { DesignFiles } from "./DesignFiles";
 import { FileLinkCard } from "./files/FileLinkCard";
 import { FilePreview } from "./files/FilePreview";
 import { KindIcon, Ticks } from "./files/fileBits";
@@ -116,6 +117,8 @@ export function DesignRich() {
         />
         <h2>{t("ui.design.filesSheet")}</h2>
         <Workbook url="/design-sample.xlsx" />
+        <h2>{t("ui.design.filesMore")}</h2>
+        <DesignFiles />
       </section>
     </>
   );

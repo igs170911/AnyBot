@@ -1,0 +1,62 @@
+/** How a file is shown in the preview, decided by its media type. */
+
+export type PreviewKind =
+  | "image"
+  | "svg"
+  | "pdf"
+  | "audio"
+  | "video"
+  | "html"
+  | "markdown"
+  | "mermaid"
+  | "table"
+  | "workbook"
+  | "text"
+  | "none";
+
+/** Excel and OpenDocument sheets: read by the server, shown as tables. */
+export function isWorkbook(mime: string): boolean {
+  return (
+    mime.startsWith(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml",
+    ) ||
+    mime === "application/vnd.ms-excel" ||
+    mime === "application/vnd.oasis.opendocument.spreadsheet"
+  );
+}
+
+/** How a file is shown, by its media type. */
+export function previewKind(mime: string): PreviewKind {
+  if (
+    /^image\/(png|jpeg|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)$/.test(
+      mime,
+    )
+  )
+    return "image";
+  if (mime === "image/svg+xml") return "svg";
+  if (mime === "application/pdf") return "pdf";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("video/")) return "video";
+  if (mime === "text/html") return "html";
+  if (mime === "text/markdown") return "markdown";
+  if (mime === "text/vnd.mermaid") return "mermaid";
+  if (isWorkbook(mime)) return "workbook";
+  if (mime === "text/csv" || mime === "text/tab-separated-values")
+    return "table";
+  if (mime.startsWith("text/") || mime === "application/json") return "text";
+  return "none";
+}
+
+const LANG: Record<string, string> = { patch: "diff" };
+
+/** The file's extension in lower case. */
+export function extOf(name: string): string | undefined {
+  const i = name.lastIndexOf(".");
+  return i < 0 ? undefined : name.slice(i + 1).toLowerCase();
+}
+
+/** The language its source is coloured as. */
+export function langOf(name: string): string | undefined {
+  const e = extOf(name);
+  return e === undefined ? undefined : (LANG[e] ?? e);
+}

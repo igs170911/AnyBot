@@ -260,5 +260,6 @@ export const ui = {
     filesPreview: "打開預覽",
     filesTable: "試算表",
     filesSheet: "活頁簿",
+    filesMore: "圖片、聲音、文件的其他格式",
   },
 };
