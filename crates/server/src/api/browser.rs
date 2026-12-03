@@ -2,6 +2,7 @@
 
 mod control;
 mod live;
+mod posts;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +20,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .merge(live::routes())
         .merge(control::routes())
+        .merge(posts::routes())
         .route("/browser", get(overview))
         .route("/browser/profiles", axum::routing::post(create))
         .route("/browser/profiles/{id}/bots", put(assign))

@@ -4,6 +4,7 @@ import { type SecretList, secretsApi } from "../../../lib/secretsApi";
 import { Page } from "../../../ui/Page";
 import { RulesPanel } from "../gate/RulesPanel";
 import { BrowserCard } from "./BrowserCard";
+import { PostsCard } from "./PostsCard";
 import { RecoveryCard } from "./RecoveryCard";
 import { SecretsCard } from "./SecretsCard";
 import "./security.css";
@@ -29,6 +30,7 @@ export function SecurityPage() {
       )}
       <RulesPanel bot={0} />
       <BrowserCard />
+      <PostsCard />
     </Page>
   );
 }

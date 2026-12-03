@@ -156,6 +156,17 @@ export const security = {
     failed: "讀不到這個檔案",
     run: "匯入 {n} 筆",
   },
+  posts: {
+    title: "發文紀錄",
+    bot: "Bot",
+    allBots: "全部 Bot",
+    site: "網站",
+    from: "從",
+    to: "到",
+    none: "還沒有發文紀錄",
+    loadFailed: "讀不到發文紀錄",
+    noLink: "沒抓到網址",
+  },
   browser: {
     title: "瀏覽器",
     add: "新增設定檔",

@@ -163,6 +163,17 @@ export const security: Messages["security"] = {
     failed: "Could not read this file",
     run: "Import {n}",
   },
+  posts: {
+    title: "Post log",
+    bot: "Bot",
+    allBots: "All Bots",
+    site: "Site",
+    from: "From",
+    to: "To",
+    none: "Nothing posted yet",
+    loadFailed: "Could not read the post log",
+    noLink: "No link found",
+  },
   browser: {
     title: "Browser",
     add: "Add profile",

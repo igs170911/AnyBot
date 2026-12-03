@@ -90,6 +90,17 @@ export async function securityCases(page: Page, context: Context, tag: string) {
     .getByRole("button", { name: "取消" })
     .click();
 
+  // the post log's Bot filter
+  const botFilter = page.getByRole("button", { name: "Bot", exact: true });
+  await botFilter.click();
+  await expand(
+    page,
+    `${tag}-post-log-bot-filter`,
+    page.getByRole("listbox"),
+    botFilter,
+  );
+  await page.keyboard.press("Escape");
+
   await page.getByRole("button", { name: `刪除 展開${tag}` }).click();
   const ask = page.getByRole("alertdialog", { name: "刪除秘密" });
   await expand(page, `${tag}-secret-delete-dialog`, ask);

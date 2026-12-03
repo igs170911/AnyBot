@@ -221,3 +221,94 @@ test("the drawer 「Bot 的瀏覽器」 shows the tab's picture and stops with i
   await site.stop();
   await svc.stop();
 });
+
+const FORUM = `<!doctype html><meta charset="utf-8"><title>論壇</title>
+<h1>一篇文章</h1><textarea id="box" placeholder="寫回覆"></textarea>
+<button id="go" onclick="var d=document.createElement('div');d.textContent=document.getElementById('box').value;var a=document.createElement('a');a.href='/c1';a.textContent='permalink';d.appendChild(a);document.getElementById('c').appendChild(d);document.getElementById('box').value=''">回覆</button>
+<div id="c"></div>`;
+
+// FR-br-17, FR-br-20, FR-br-22
+test("a reply the Bot sent is in the post log, found by Bot and site", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const server = createServer((_req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.end(FORUM);
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address() as AddressInfo;
+  const url = `http://127.0.0.1:${port}/article`;
+  const svc = await loopService(
+    (_s, n): Move =>
+      n === 0
+        ? { call: [{ name: "browser", args: { action: "open", url } }] }
+        : n === 1
+          ? {
+              call: [
+                {
+                  name: "browser",
+                  args: {
+                    action: "type",
+                    text: "寫回覆",
+                    value: "寫得很好，謝謝分享",
+                  },
+                },
+              ],
+            }
+          : n === 2
+            ? {
+                call: [
+                  { name: "browser", args: { action: "click", text: "回覆" } },
+                ],
+              }
+            : { say: "回覆好了。" },
+  );
+  await login(context);
+  const bot = await loopBot(context, "發文甲", svc, {
+    "bot.permission_mode": "allow_all",
+  });
+  await page.goto(`/#/chat/${bot}`);
+  await say(page, "回覆這篇");
+  for (let i = 0; i < 12; i++) {
+    if (
+      await card(page)
+        .isVisible()
+        .catch(() => false)
+    )
+      await card(page).getByRole("button", { name: "這次允許" }).click();
+    if (
+      await page
+        .locator(".reply .text")
+        .last()
+        .textContent()
+        .then((t) => (t ?? "").includes("回覆好了"))
+        .catch(() => false)
+    )
+      break;
+    await page.waitForTimeout(1500);
+  }
+  await expect(page.locator(".reply .text").last()).toContainText("回覆好了");
+  await page.goto("/#/manage/security");
+  const row = page.locator(".ui-list-row", { hasText: "127.0.0.1" });
+  await expect(row).toContainText("發文甲");
+  await expect(row).toContainText("寫得很好");
+  await expect(row.getByRole("link")).toHaveAttribute("href", /\/c1/);
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SCREENS}/browser-posts-1440.png` });
+  // a site that never got a post matches nothing
+  await page.getByLabel("網站").fill("nowhere.test");
+  await expect(page.getByText("還沒有發文紀錄")).toBeVisible();
+  await page.getByLabel("網站").fill("127.0.0.1");
+  await expect(row).toBeVisible();
+  await page.getByRole("button", { name: "Bot", exact: true }).click();
+  await page.getByRole("option", { name: "發文甲" }).click();
+  await expect(row).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  await row.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SCREENS}/browser-posts-390.png` });
+  await new Promise<void>((r) => server.close(() => r()));
+  await svc.stop();
+});

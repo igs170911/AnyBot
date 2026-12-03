@@ -102,3 +102,48 @@ async fn taking_over_needs_an_open_tab_and_input_needs_taking_over() {
         .await;
     assert_eq!(typed.status, StatusCode::CONFLICT);
 }
+
+// FR-br-22
+#[tokio::test]
+async fn the_post_log_can_be_searched_by_bot_site_and_date() {
+    let mut c = login("browser_posts").await;
+    let bot = |n: &str| json!({"name": n});
+    let a = c.post("/api/bots", bot("A")).await.json["id"]
+        .as_i64()
+        .unwrap_or(0);
+    let b = c.post("/api/bots", bot("B")).await.json["id"]
+        .as_i64()
+        .unwrap_or(0);
+    let profile = c
+        .post("/api/browser/profiles", json!({"name": "p"}))
+        .await
+        .json["id"]
+        .as_i64()
+        .unwrap_or(0);
+    for (bot_id, site, url) in [
+        (a, "forum.test", "forum.test/t/1"),
+        (b, "forum.test", "forum.test/t/2"),
+        (a, "news.test", "news.test/n/1"),
+    ] {
+        let row = anybot_store::NewBrowserPost {
+            profile_id: profile,
+            bot_id,
+            thread_id: 0,
+            site: site.to_owned(),
+            post_url: url.to_owned(),
+            sent_url: format!("https://{url}#c1"),
+            text: "hello".to_owned(),
+        };
+        c.db.record_browser_post(row, 60).await.expect("record");
+    }
+    let all = c.get("/api/browser/posts").await.json;
+    assert_eq!(all["posts"].as_array().map(Vec::len), Some(3));
+    let mine = c.get(&format!("/api/browser/posts?bot={a}")).await.json;
+    assert_eq!(mine["posts"].as_array().map(Vec::len), Some(2));
+    let site = c.get("/api/browser/posts?site=Forum.test").await.json;
+    assert_eq!(site["posts"].as_array().map(Vec::len), Some(2));
+    let later = c.get("/api/browser/posts?from=99999999999999").await.json;
+    assert_eq!(later["posts"], json!([]));
+    let sent = &all["posts"][0]["sent_url"];
+    assert!(sent.as_str().is_some_and(|s| s.ends_with("#c1")));
+}
