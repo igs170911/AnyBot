@@ -82,3 +82,5 @@
 - 新關卡：`make coverage`（每個 crate 和 web ≥85%，門檻只升不降）、`scripts/check-fr.mjs`（每條 FR 要有測試標編號，在 make check）、11 條 clippy pedantic、e2e 失敗留 trace（`target/e2e-results/*/trace.zip`）。
 - 移除工作區前先把 `target/` 裡要交的檔案搬出來：`worktree.sh --remove` 會連 target 一起刪（12-04 #290 的複查稿就這樣沒了，請代理重寫）。
 - 還沒查到原因的偶發：gateui「停止這個 Bot」在全套 e2e 中偶爾超過 30 秒（單獨跑 8 次都 2～4 秒）。已開 trace，下次失敗看 trace 是哪一步卡住。
+- 12-03：使用者驗收 M2.5（票都 0），#389 字型統一圓體設 2。**使用者指示開始 M3：整理票、對照規格、補缺的，然後開工。** M3 整理成 7 張（#119、#397 從 #119 拆出、#120、#121、#411 從 #121 拆出、#122、#123），設計和子任務寫在票上；記憶的向量、地圖等照 wiki 97 留在 M6 #137。規格頁 81、83、86、97 已同步（瀏覽器類別補下載／執行腳本／送出、秘密類別加填入、fill 改成 type 帶秘密編號）。`scripts/fr-scope.json` 加入 06、13、14 三頁，M3 條目列在 untested 並標票號。M3 日期 12-04～12-18。
+- M3 平行：worktree pbrowser（#119）、pskill（#121，會建 tools 的 `PromptContext`，記憶 #122 等它合進 main 再開）。之後 #397、#120 接 pbrowser，#411 接 pskill，#123 接 #122。
