@@ -2,6 +2,7 @@ import { CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../i18n";
 import { ApiError, api, type TestResult } from "../../lib/api";
+import { Button } from "../../ui/Button";
 
 /** The test button and its answer, for a service typed in by address. */
 export function TestLine({
@@ -41,15 +42,10 @@ export function TestLine({
 
   return (
     <div className="setup-test">
-      <button
-        type="button"
-        className="btn"
-        disabled={busy || !url.trim()}
-        onClick={test}
-      >
+      <Button disabled={busy || !url.trim()} onClick={test}>
         <RefreshCw size={15} />
         {t("setup.testConnection")}
-      </button>
+      </Button>
       {result?.ok === true && (
         <span className="msg ok">
           <CircleCheck size={16} />

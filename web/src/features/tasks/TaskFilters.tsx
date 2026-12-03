@@ -3,6 +3,9 @@ import { useT } from "../../i18n";
 import { queryString, type TaskQuery } from "../../lib/activityApi";
 import { rangeOf } from "../../lib/activityState";
 import type { Bot } from "../../lib/api";
+import { FilterBar } from "../../ui/FilterBar";
+import { SearchField } from "../../ui/SearchField";
+import { Select } from "../../ui/Select";
 
 export type RangeKind = "all" | "today" | "week" | "month";
 export type Filters = {
@@ -57,65 +60,63 @@ export function TaskFilters({
   const t = useT();
   const set = (patch: Partial<Filters>) => onChange({ ...value, ...patch });
   return (
-    <search className="pg-filters">
-      <select
-        className="pg-field"
-        aria-label={t("tasks.filter.bot")}
-        value={value.bot ?? ""}
-        onChange={(e) =>
-          set({ bot: e.target.value ? Number(e.target.value) : null })
-        }
-      >
-        <option value="">{t("tasks.filter.allBots")}</option>
-        {bots
-          .filter((b) => b.kind === "bot")
-          .map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-      </select>
-      <select
-        className="pg-field"
-        aria-label={t("tasks.filter.status")}
-        value={value.status}
-        onChange={(e) => set({ status: e.target.value })}
-      >
-        <option value="all">{t("tasks.filter.allStatus")}</option>
-        {STATUSES.map((s) => (
-          <option key={s} value={s}>
-            {t(`tasks.status.${s}` as "tasks.status.done")}
-          </option>
-        ))}
-      </select>
-      <select
-        className="pg-field"
-        aria-label={t("tasks.filter.date")}
-        value={value.range}
-        onChange={(e) => set({ range: e.target.value as RangeKind })}
-      >
-        <option value="all">{t("tasks.filter.anyDate")}</option>
-        <option value="today">{t("tasks.filter.today")}</option>
-        <option value="week">{t("tasks.filter.week")}</option>
-        <option value="month">{t("tasks.filter.month")}</option>
-      </select>
-      <input
-        type="search"
-        className="pg-field pg-search"
-        aria-label={t("tasks.filter.search")}
-        placeholder={t("tasks.filter.search")}
-        value={value.q}
-        onChange={(e) => set({ q: e.target.value })}
-      />
-      <a
-        className="btn sm"
-        href={exportHref(value)}
-        download="anybot-activity.json"
-        aria-label={t("tasks.filter.export")}
-        title={t("tasks.filter.export")}
-      >
-        <Download size={14} aria-hidden="true" />
-      </a>
-    </search>
+    <FilterBar
+      selects={
+        <>
+          <Select
+            label={t("tasks.filter.bot")}
+            value={value.bot === null ? "" : String(value.bot)}
+            onChange={(v) => set({ bot: v ? Number(v) : null })}
+            options={[
+              { value: "", label: t("tasks.filter.allBots") },
+              ...bots
+                .filter((b) => b.kind === "bot")
+                .map((b) => ({ value: String(b.id), label: b.name })),
+            ]}
+          />
+          <Select
+            label={t("tasks.filter.status")}
+            value={value.status}
+            onChange={(status) => set({ status })}
+            options={[
+              { value: "all", label: t("tasks.filter.allStatus") },
+              ...STATUSES.map((s) => ({
+                value: s,
+                label: t(`tasks.status.${s}` as "tasks.status.done"),
+              })),
+            ]}
+          />
+          <Select<RangeKind>
+            label={t("tasks.filter.date")}
+            value={value.range}
+            onChange={(range) => set({ range })}
+            options={[
+              { value: "all", label: t("tasks.filter.anyDate") },
+              { value: "today", label: t("tasks.filter.today") },
+              { value: "week", label: t("tasks.filter.week") },
+              { value: "month", label: t("tasks.filter.month") },
+            ]}
+          />
+        </>
+      }
+      search={
+        <SearchField
+          label={t("tasks.filter.search")}
+          value={value.q}
+          onChange={(q) => set({ q })}
+        />
+      }
+      tools={
+        <a
+          className="icon-btn"
+          href={exportHref(value)}
+          download="anybot-activity.json"
+          aria-label={t("tasks.filter.export")}
+          title={t("tasks.filter.export")}
+        >
+          <Download size={16} aria-hidden="true" />
+        </a>
+      }
+    />
   );
 }

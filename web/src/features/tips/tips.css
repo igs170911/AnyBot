@@ -2,22 +2,22 @@
   position: fixed;
   z-index: 50;
   width: 240px;
-  padding: 10px 14px 10px;
+  padding: var(--s1) var(--s2) var(--s1);
   border-radius: var(--r1);
   background: var(--ink);
   color: var(--paper);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   line-height: 1.5;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  box-shadow: var(--pop-shadow);
 }
 
 .tip b {
   display: block;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 
 .tip p {
-  margin: 2px 0 8px;
+  margin: 2px 0 var(--s1);
 }
 
 .tip::before {
@@ -42,7 +42,7 @@
   align-items: center;
   justify-content: space-between;
   color: color-mix(in srgb, var(--paper) 70%, var(--ink));
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 
 .tip-foot button {
@@ -50,7 +50,7 @@
   background: transparent;
   color: var(--paper);
   cursor: pointer;
-  padding: 2px 0 2px 12px;
+  padding: 2px 0 2px var(--s2);
 }
 
 .tip-foot button:hover {

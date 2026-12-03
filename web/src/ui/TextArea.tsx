@@ -1,4 +1,4 @@
-import { type TextareaHTMLAttributes, useId } from "react";
+import { type ComponentProps, useId } from "react";
 import "./form.css";
 
 /** Several lines of text, looking like TextField. */
@@ -6,7 +6,7 @@ export function TextArea({
   error,
   className,
   ...rest
-}: TextareaHTMLAttributes<HTMLTextAreaElement> & { error?: string }) {
+}: ComponentProps<"textarea"> & { error?: string }) {
   const id = useId();
   return (
     <span className="ui-field">

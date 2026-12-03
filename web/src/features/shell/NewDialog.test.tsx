@@ -8,10 +8,12 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { pickOption, stubBrowser } from "../../ui/browser.testutil";
 import { bot } from "./fixtures.testutil";
 import { NewDialog, type NewKind } from "./NewDialog";
 
 beforeEach(() => {
+  stubBrowser();
   window.location.hash = "#/";
 });
 afterEach(() => {
@@ -79,9 +81,7 @@ describe("NewDialog bot tab", () => {
   it("uses the model picked in the list", async () => {
     const { api } = setup("bot");
     await screen.findByRole("button", { name: /Coder/ });
-    fireEvent.change(screen.getByLabelText(t("shell.new.model")), {
-      target: { value: "5|c1" },
-    });
+    pickOption(t("shell.new.model"), "Cloud · c1");
     fireEvent.click(start());
     await waitFor(() =>
       expect(api.called("PUT /bots/:id/models")).toHaveLength(1),
@@ -122,9 +122,9 @@ describe("NewDialog group tab", () => {
     const { api } = setup("group", { "POST /bots": { id: 30 } });
     expect(screen.queryByLabelText("Team")).toBeNull();
     expect((start() as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText("Alpha"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
     expect((start() as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText("Beta"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
     fireEvent.change(screen.getByLabelText(t("shell.new.groupName")), {
       target: { value: " Duo " },
     });
@@ -139,11 +139,11 @@ describe("NewDialog group tab", () => {
 
   it("unticking a member removes it; a failure shows the error", async () => {
     setup("group", { "POST /bots": () => reply(400, { error: "nope" }) });
-    fireEvent.click(screen.getByLabelText("Alpha"));
-    fireEvent.click(screen.getByLabelText("Beta"));
-    fireEvent.click(screen.getByLabelText("Alpha"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
     expect((start() as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText("Alpha"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Alpha" }));
     fireEvent.click(start());
     await waitFor(() =>
       expect(document.querySelector(".new-error")).toBeTruthy(),

@@ -4,6 +4,7 @@ import { t, useT } from "../../i18n";
 import { api, type Bot, type BotTemplate } from "../../lib/api";
 import { introLine, pickSuggestions, templateOf } from "./suggestions";
 import "./empty.css";
+import { RowButton } from "../../ui/RowButton";
 
 let cached: Promise<BotTemplate[]> | null = null;
 const templates = () => {
@@ -36,9 +37,9 @@ export function EmptyState(props: { bot: Bot; send: (text: string) => void }) {
       <p className="empty-intro">{introLine(bot, list)}</p>
       <div className="empty-chips">
         {pickSuggestions(templateOf(bot, list)).map((s) => (
-          <button key={s} type="button" onClick={() => send(s)}>
+          <RowButton key={s} onClick={() => send(s)}>
             {s}
-          </button>
+          </RowButton>
         ))}
       </div>
     </div>

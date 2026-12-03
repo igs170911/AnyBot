@@ -8,6 +8,7 @@ import { usePlacement } from "../../ui/usePlacement";
 import { SwitcherPanel } from "./SwitcherPanel";
 import { startThread } from "./useThreadActions";
 import "./threads.css";
+import { RowButton } from "../../ui/RowButton";
 
 /**
  * The chat header's title: 「Bot 名稱 ／ 對話名稱 ▾」. It opens the Bot's
@@ -77,15 +78,14 @@ export function ThreadSwitcher({
     <>
       <div className="ts">
         {onBot ? (
-          <button
-            type="button"
+          <RowButton
             className="ts-bot-btn"
             aria-label={t("threads.sw.bot", { name: bot.name })}
             onClick={onBot}
           >
             <BotFace face={bot.face} scale={1.5} />
             <b className="ts-bot">{bot.name}</b>
-          </button>
+          </RowButton>
         ) : (
           <span className="ts-bot-btn">
             <BotFace face={bot.face} scale={1.5} />
@@ -93,10 +93,9 @@ export function ThreadSwitcher({
           </span>
         )}
         <span className="ts-slash" aria-hidden="true" />
-        <button
-          type="button"
-          ref={button}
+        <RowButton
           className="ts-btn"
+          ref={button}
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-label={t("threads.sw.button", { name: bot.name, title })}
@@ -104,7 +103,7 @@ export function ThreadSwitcher({
         >
           <span className="title">{title}</span>
           <ChevronDown size={15} aria-hidden="true" />
-        </button>
+        </RowButton>
       </div>
       {open && !phone ? (
         <div
@@ -118,8 +117,7 @@ export function ThreadSwitcher({
       ) : null}
       {open && phone ? (
         <>
-          <button
-            type="button"
+          <RowButton
             className="ts-scrim"
             aria-label={t("threads.sw.close")}
             onClick={close}

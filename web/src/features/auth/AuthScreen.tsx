@@ -1,13 +1,16 @@
 import { type FormEvent, useState } from "react";
+import { BRAND_BOT_COLOR } from "../../avatar/brand";
 import { PixelBot } from "../../avatar/PixelBot";
 import { useT } from "../../i18n";
 import { ApiError, api } from "../../lib/api";
 import { go } from "../../lib/router";
+import { Button } from "../../ui/Button";
+import { TextField } from "../../ui/TextField";
 
 const MIN = 8;
 
 /** First run: choose the password. Afterwards: log in. */
-export function AuthPage({
+export function AuthScreen({
   mode,
   done,
   embedded = false,
@@ -46,38 +49,45 @@ export function AuthPage({
     <form className="auth-card" onSubmit={submit}>
       {!embedded && (
         <>
-          <PixelBot shape="blob" color="#c06244" state="idle" scale={5} />
+          <PixelBot
+            shape="blob"
+            color={BRAND_BOT_COLOR}
+            state="idle"
+            scale={5}
+          />
           <h1>{setup ? t("auth.setPassword") : t("auth.login")}</h1>
         </>
       )}
-      <label>
-        {t("auth.password")}
-        <input
+      <div className="auth-field">
+        <span>{t("auth.password")}</span>
+        <TextField
+          aria-label={t("auth.password")}
           type="password"
           autoComplete={setup ? "new-password" : "current-password"}
           value={pw}
           onChange={(e) => setPw(e.target.value)}
         />
-      </label>
+      </div>
       {setup && (
-        <label>
-          {t("auth.again")}
-          <input
+        <div className="auth-field">
+          <span>{t("auth.again")}</span>
+          <TextField
+            aria-label={t("auth.again")}
             type="password"
             autoComplete="new-password"
             value={again}
             onChange={(e) => setAgain(e.target.value)}
           />
-        </label>
+        </div>
       )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <button type="submit" className="primary" disabled={busy || pw === ""}>
+      <Button type="submit" disabled={busy || pw === ""} variant="primary">
         {setup ? t("auth.set") : t("auth.login")}
-      </button>
+      </Button>
       {!setup && !embedded && (
         <p className="auth-forgot">
           {t("auth.forgot", { command: "anybot reset-password" })}

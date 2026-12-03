@@ -16,6 +16,8 @@ import {
 import { Button } from "../../ui/Button";
 import { StatusPill } from "../../ui/StatusPill";
 import "./gateCard.css";
+import { Select } from "../../ui/Select";
+import { TextField } from "../../ui/TextField";
 
 const OUTCOME = { block: "error", ask: "wait", allow: "ok" } as const;
 
@@ -61,19 +63,20 @@ function Drafts(props: {
       {rules.map((r, i) => (
         <li key={keys[i]}>
           <span className="gate-what">{whatText(r.category, r.action)}</span>
-          <input
+          <TextField
             aria-label={t("gate.card.target")}
             value={targetShown(r.target)}
             onChange={(e) => edit(i, { target: targetStored(e.target.value) })}
           />
-          <select
-            aria-label={t("gate.card.machine")}
+          <Select
+            label={t("gate.card.machine")}
             value={r.machine === "*" ? "*" : "host"}
-            onChange={(e) => edit(i, { machine: e.target.value })}
-          >
-            <option value="*">{machineText("*")}</option>
-            <option value="host">{machineText("host")}</option>
-          </select>
+            onChange={(machine) => edit(i, { machine })}
+            options={[
+              { value: "*", label: machineText("*") },
+              { value: "host", label: machineText("host") },
+            ]}
+          />
         </li>
       ))}
     </ul>

@@ -128,9 +128,7 @@ describe("Search", () => {
     open();
     type("rome");
     await screen.findByText("go to Rome");
-    fireEvent.click(
-      screen.getByRole("button", { name: t("threads.search.clear") }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: t("common.clear") }));
     expect(box().value).toBe("");
     expect(screen.queryByText("go to Rome")).toBeNull();
     fireEvent.keyDown(box(), { key: "Escape" });

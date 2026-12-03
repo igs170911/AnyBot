@@ -1,3 +1,4 @@
+import { Files } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { activityApi, type FileInfo, fileUrl } from "../../lib/activityApi";
@@ -5,7 +6,10 @@ import { rangeOf } from "../../lib/activityState";
 import type { Bot } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { useInfinite } from "../../lib/useInfinite";
+import { EmptyState } from "../../ui/EmptyState";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { FilePreview } from "../../ui/files/FilePreview";
+import { Skeleton } from "../../ui/Skeleton";
 import { FileFilters, type FileLayout, NO_FILE_FILTER } from "./FileFilters";
 import { FileItem } from "./FileItem";
 
@@ -54,11 +58,14 @@ export function FileList({ bots }: { bots: Bot[] }) {
         onLayout={setLayout}
       />
       {list.items.length === 0 && list.done ? (
-        <p className="pg-note">
-          {key === JSON.stringify(NO_FILE_FILTER)
-            ? t("outputs.empty")
-            : t("outputs.emptyFiltered")}
-        </p>
+        <EmptyState
+          icon={Files}
+          text={
+            key === JSON.stringify(NO_FILE_FILTER)
+              ? t("outputs.empty")
+              : t("outputs.emptyFiltered")
+          }
+        />
       ) : (
         <ul
           className="fi-list"
@@ -77,8 +84,10 @@ export function FileList({ bots }: { bots: Bot[] }) {
           ))}
         </ul>
       )}
-      {list.failed ? <p className="pg-note">{t("tasks.loadFailed")}</p> : null}
-      {list.loading ? <p className="pg-note">{t("tasks.loading")}</p> : null}
+      {list.failed ? (
+        <ErrorNote text={t("tasks.loadFailed")} retry={list.reload} />
+      ) : null}
+      {list.loading ? <Skeleton rows={2} /> : null}
       <div className="pg-end" ref={list.sentinel} />
       {open ? (
         <FilePreview

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useT } from "../../i18n";
 import { ApiError, api, type Group } from "../../lib/api";
+import { Button } from "../../ui/Button";
+import { TextField } from "../../ui/TextField";
 
 /** Asks for a name and makes a new section with it. */
 export function GroupNameDialog({
@@ -36,8 +38,7 @@ export function GroupNameDialog({
         }}
       >
         <h2>{t("shell.groupNew.label")}</h2>
-        <input
-          className="dialog-input"
+        <TextField
           aria-label={t("shell.group.name")}
           placeholder={t("shell.groupNew.placeholder")}
           value={name}
@@ -47,16 +48,14 @@ export function GroupNameDialog({
         />
         {error ? <p className="error">{error}</p> : null}
         <div className="actions">
-          <button type="button" className="btn" onClick={close}>
-            {t("shell.group.cancel")}
-          </button>
-          <button
+          <Button onClick={close}>{t("shell.group.cancel")}</Button>
+          <Button
             type="submit"
-            className="btn primary"
             disabled={busy || name.trim() === ""}
+            variant="primary"
           >
             {t("shell.groupNew.create")}
-          </button>
+          </Button>
         </div>
       </form>
     </div>

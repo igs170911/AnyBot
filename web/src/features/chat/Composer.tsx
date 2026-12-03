@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { AttachmentInfo, Bot, SlashSkill } from "../../lib/api";
+import { TextArea } from "../../ui/TextArea";
 import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
 import { pastedName, useAttachments } from "./attachments";
 import { GroupPlus, MentionList } from "./GroupExtras";
@@ -167,7 +168,7 @@ export function Composer(props: {
           />
         ) : null}
         <PaperclipButton onPick={att.add} />
-        <textarea
+        <TextArea
           ref={box}
           onPaste={paste}
           rows={1}

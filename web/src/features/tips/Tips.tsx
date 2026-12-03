@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Key, useT } from "../../i18n";
 import { hasSeen, markSeen, nextTip, placeTip, type TipId } from "./tipState";
 import "./tips.css";
+import { RowButton } from "../../ui/RowButton";
 
 const TEXT: Record<TipId, { title: Key; body: Key; n: number }> = {
   reply: { title: "tips.replyTitle", body: "tips.replyBody", n: 1 },
@@ -144,9 +145,7 @@ function Tip(props: {
       <p>{tr(t.body)}</p>
       <div className="tip-foot">
         <span>{tr("tips.step", { n: t.n, total: 2 })}</span>
-        <button type="button" onClick={done}>
-          {tr("common.gotIt")}
-        </button>
+        <RowButton onClick={done}>{tr("common.gotIt")}</RowButton>
       </div>
     </div>
   );

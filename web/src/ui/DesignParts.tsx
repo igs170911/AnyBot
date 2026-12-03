@@ -11,6 +11,7 @@ import { FilterBar } from "./FilterBar";
 import { IconButton } from "./IconButton";
 import { ListRow } from "./ListRow";
 import { RowActions } from "./RowActions";
+import { RowButton } from "./RowButton";
 import { SearchField } from "./SearchField";
 import { Section } from "./Section";
 import { Select } from "./Select";
@@ -118,6 +119,7 @@ export function DesignParts() {
           <Bot size={20} aria-hidden="true" />
         </TileCard>
         <Tag>{t("ui.design.tag")}</Tag>
+        <RowButton>{t("ui.design.rowButton")}</RowButton>
       </div>
       <Disclosure title={t("ui.design.disclosure")}>
         {t("ui.design.disclosureBody")}
