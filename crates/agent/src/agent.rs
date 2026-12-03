@@ -54,6 +54,8 @@ pub(crate) struct Inner {
     pub(crate) tools: Toolbox,
     /// How long a pause card waits for an answer.
     pub(crate) pause_wait: Mutex<Duration>,
+    /// The loop's internal values (tests make them small).
+    pub(crate) tuning: Mutex<crate::looping::Tuning>,
     active: Mutex<HashMap<i64, Arc<Active>>>,
     pub(crate) slots: Mutex<HashMap<i64, BotSlots>>,
     pub(crate) titling: Mutex<HashSet<i64>>,
@@ -113,6 +115,7 @@ impl Agent {
                 cooldown: Cooldown::new(COOLDOWN),
                 tools,
                 pause_wait: Mutex::new(crate::turn::PAUSE_WAIT),
+                tuning: Mutex::new(crate::looping::Tuning::default()),
                 active: Mutex::new(HashMap::new()),
                 slots: Mutex::new(HashMap::new()),
                 titling: Mutex::new(HashSet::new()),
@@ -126,6 +129,10 @@ impl Agent {
     /// The tools the Bot's loop can call, and the gate in front of them.
     pub fn toolbox(&self) -> &Toolbox {
         &self.inner.tools
+    }
+
+    pub(crate) fn tuning(&self) -> crate::looping::Tuning {
+        *lock(&self.inner.tuning)
     }
 
     pub(crate) fn db(&self) -> &Db {

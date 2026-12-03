@@ -47,9 +47,9 @@ test("settings_save_shows_saved_and_error_toast_with_retry", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#/manage/bot/default");
   await advanced(page).click();
-  const threads = page.getByLabel("同時對話數", { exact: true });
-  await threads.fill("4");
-  await threads.blur();
+  const steps = page.getByLabel("步數上限", { exact: true });
+  await steps.fill("4");
+  await steps.blur();
   const toast = page.getByRole("status");
   await expect(toast).toContainText("已儲存");
   await page.screenshot({ path: `${SCREENS}/ds-manage-bot.png` });
@@ -66,8 +66,8 @@ test("settings_save_shows_saved_and_error_toast_with_retry", async ({
       });
     else await route.continue();
   });
-  await threads.fill("6");
-  await threads.blur();
+  await steps.fill("6");
+  await steps.blur();
   await expect(toast).toContainText("沒存上");
   await page.screenshot({ path: `${SCREENS}/ds-toast-error.png` });
   fail = false;
@@ -75,5 +75,5 @@ test("settings_save_shows_saved_and_error_toast_with_retry", async ({
   await expect(toast).toContainText("已儲存");
   await page.reload();
   await advanced(page).click();
-  await expect(page.getByLabel("同時對話數", { exact: true })).toHaveValue("6");
+  await expect(page.getByLabel("步數上限", { exact: true })).toHaveValue("6");
 });

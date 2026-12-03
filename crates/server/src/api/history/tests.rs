@@ -30,7 +30,7 @@ async fn a_system_setting_change_is_listed_and_can_be_put_back() {
     let r = c
         .send(
             axum::http::Method::PUT,
-            "/api/settings/provider.idle_timeout_s",
+            "/api/settings/files.max_mb",
             Some(json!({"value": 90})),
             &[],
         )
@@ -38,7 +38,7 @@ async fn a_system_setting_change_is_listed_and_can_be_put_back() {
     assert_eq!(r.status, StatusCode::OK);
     let h = c.get("/api/history/system").await;
     let first = &h.json["changes"][0];
-    assert_eq!(first["key"], "provider.idle_timeout_s");
+    assert_eq!(first["key"], "files.max_mb");
     assert_eq!(first["before"], json!(null));
     assert_eq!(first["after"], 90);
     let seq = first["seq"].as_u64().unwrap();
@@ -46,7 +46,7 @@ async fn a_system_setting_change_is_listed_and_can_be_put_back() {
         .post(&format!("/api/history/{seq}/revert"), json!({}))
         .await;
     assert_eq!(back.status, StatusCode::OK);
-    let now = c.get("/api/settings/provider.idle_timeout_s").await;
+    let now = c.get("/api/settings/files.max_mb").await;
     assert_eq!(now.json["source"], "builtin");
     let gone = c.post("/api/history/99999/revert", json!({})).await;
     assert_eq!(gone.status, StatusCode::NOT_FOUND);

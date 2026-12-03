@@ -12,5 +12,5 @@ pub(crate) use context::{
     Estimator, RECENT_SAYINGS, ask_text, boundary_seq, percent, prompt_json, recent_user, render,
     summarize,
 };
-pub(crate) use settings::{LoopSettings, StuckAction};
+pub(crate) use settings::{LoopSettings, Tuning};
 pub(crate) use stuck::{Analysis, Tracker, analysis_request, hint_for, parse_analysis};

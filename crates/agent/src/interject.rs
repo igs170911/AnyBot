@@ -103,7 +103,7 @@ impl Agent {
             self.db().touch_thread(thread_id).await?;
         }
         if new || older > 0 {
-            self.start(&thread).await;
+            self.start(&thread);
         }
         Ok(SendOutcome {
             seq,
@@ -163,7 +163,7 @@ impl Agent {
             }
         } else {
             self.drain_queue(&thread, &[seq]).await?;
-            self.start(&thread).await;
+            self.start(&thread);
         }
         Ok(true)
     }

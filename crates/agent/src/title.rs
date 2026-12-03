@@ -6,7 +6,7 @@ mod tests;
 use std::time::Duration;
 
 use anybot_provider::{Event, Message, Request, Role, Thinking};
-use anybot_store::{Event as Stored, Thread, ViewCtx};
+use anybot_store::{Event as Stored, Thread};
 use serde_json::Value;
 
 use crate::agent::{Agent, lock};
@@ -102,8 +102,7 @@ impl Agent {
         Ok(())
     }
 
-    /// Ask the summary model for a title; when none is set, the Bot's own
-    /// main model. `None` if anything goes wrong (the title is then the
+    /// Ask the Bot's own main model for a title. `None` if anything goes wrong (the title is then the
     /// first words).
     async fn ask_title(&self, thread: &Thread, question: &str, answer: &str) -> Option<String> {
         let db = self.db();
@@ -113,19 +112,8 @@ impl Agent {
             _ => thread.bot_id,
         };
         let main = db.get_bot_models(titler).await.ok()?.into_iter().next()?;
-        let ctx = ViewCtx {
-            bot: Some(titler),
-            device: None,
-        };
-        let (setting, _) = db.get_setting("bot.summary_model", ctx).await.ok()?;
-        // Empty means the Bot's own model (FR-loop-20).
-        let chosen = setting
-            .as_str()
-            .map(str::trim)
-            .filter(|m| !m.is_empty())
-            .unwrap_or(&main.model);
         let req = Request {
-            model: chosen.to_owned(),
+            model: main.model.clone(),
             messages: vec![
                 Message::text(Role::System, ASK),
                 Message::text(

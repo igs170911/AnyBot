@@ -86,7 +86,7 @@ async fn every_bot_change_is_listed_with_before_and_after_and_can_be_put_back() 
 #[tokio::test]
 async fn system_history_holds_only_system_settings() {
     let db = Db::open(&temp_dir("hist-sys")).unwrap();
-    let key = "provider.idle_timeout_s";
+    let key = "files.max_mb";
     db.set_setting(key, Target::System, json!(60), "device:d1")
         .await
         .unwrap();

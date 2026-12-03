@@ -3,7 +3,6 @@ import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import type { BotSettings } from "../../../lib/api";
 import { ADVANCED, type Kind } from "../../../ui/botSettings";
-import { Toggle } from "../../../ui/Toggle";
 
 function Control({
   label,
@@ -17,22 +16,6 @@ function Control({
   onChange: (v: unknown) => void;
 }) {
   useT();
-  if (kind.type === "bool")
-    return <Toggle label={label} on={value === true} onChange={onChange} />;
-  if (kind.type === "choice")
-    return (
-      <select
-        aria-label={label}
-        value={String(value)}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {kind.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    );
   const numeric = kind.type === "int";
   return (
     <input
@@ -42,11 +25,7 @@ function Control({
       min={kind.type === "int" ? kind.min : undefined}
       max={kind.type === "int" ? kind.max : undefined}
       defaultValue={String(value)}
-      placeholder={
-        kind.type === "text"
-          ? (kind.placeholder ?? t("bots.sameAsBot"))
-          : undefined
-      }
+      placeholder={kind.type === "text" ? kind.placeholder : undefined}
       onBlur={(e) => {
         const text = e.target.value;
         const next = numeric ? Number(text) : text;

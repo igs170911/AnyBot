@@ -198,7 +198,6 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.setting_wrong_bool", "Wrong type: yes or no is needed"),
     ("err.setting_range", "Out of range: {min} to {max}"),
     ("err.setting_option", "Choose one of: {options}"),
-    ("err.setting_timezone", "Unknown time zone"),
     (
         "push.test_body",
         "This is a test notification. If you can see it, notifications work.",
@@ -262,35 +261,6 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.server.https.help",
         "When on, the same port also serves https; when off, only http.",
-    ),
-    ("settings.system.timezone.label", "Time zone"),
-    (
-        "settings.system.timezone.help",
-        "Leave empty to follow this computer; otherwise an IANA name such as Asia/Taipei.",
-    ),
-    (
-        "settings.provider.connect_timeout_s.label",
-        "Connect wait (s)",
-    ),
-    (
-        "settings.provider.connect_timeout_s.help",
-        "How many seconds to wait at most when connecting to a model service.",
-    ),
-    (
-        "settings.provider.first_token_timeout_s.label",
-        "Wait for first word (s)",
-    ),
-    (
-        "settings.provider.first_token_timeout_s.help",
-        "How long to wait after sending a question before giving up on a model that has not started.",
-    ),
-    (
-        "settings.provider.idle_timeout_s.label",
-        "Pause while answering (s)",
-    ),
-    (
-        "settings.provider.idle_timeout_s.help",
-        "If a model stops for longer than this while answering, treat it as disconnected.",
     ),
     ("settings.appearance.theme.label", "Appearance"),
     (
@@ -357,61 +327,5 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.bot.permission_mode.help",
         "Ask for everything, follow the rules, or allow everything.",
-    ),
-    ("settings.bot.max_threads.label", "Chats at once"),
-    (
-        "settings.bot.max_threads.help",
-        "The most chats one Bot may run at the same time.",
-    ),
-    ("settings.bot.stuck_action.label", "When stuck"),
-    (
-        "settings.bot.stuck_action.help",
-        "When it keeps repeating the same action or error: ask me, try another way, or stop.",
-    ),
-    ("settings.bot.stuck_count.label", "Stuck after"),
-    (
-        "settings.bot.stuck_count.help",
-        "How many identical tool calls, or the same error in a row, count as stuck.",
-    ),
-    (
-        "settings.bot.summary_start_pct.label",
-        "Start summarising at (%)",
-    ),
-    (
-        "settings.bot.summary_start_pct.help",
-        "When a chat has used this percentage, start summarising it in the background.",
-    ),
-    ("settings.bot.summary_stop_pct.label", "Must wait at (%)"),
-    (
-        "settings.bot.summary_stop_pct.help",
-        "When a chat has used this percentage and the summary is not ready, stop and wait.",
-    ),
-    ("settings.bot.keep_messages.label", "Messages kept verbatim"),
-    (
-        "settings.bot.keep_messages.help",
-        "When summarising, the latest messages are always kept as written.",
-    ),
-    (
-        "settings.bot.context_tokens.label",
-        "Model context length (tokens)",
-    ),
-    (
-        "settings.bot.context_tokens.help",
-        "Used for the chat-length percentage; enter how much the model can read at once.",
-    ),
-    ("settings.bot.summary_model.label", "Summary model"),
-    (
-        "settings.bot.summary_model.help",
-        "The model used to summarise long chats; empty means the same as the Bot.",
-    ),
-    ("settings.bot.memory_curate.label", "Curate memory"),
-    (
-        "settings.bot.memory_curate.help",
-        "After a chat, let the Bot tidy what it should remember.",
-    ),
-    ("settings.bot.post_check.label", "Check afterwards"),
-    (
-        "settings.bot.post_check.help",
-        "Check the result once more when done.",
     ),
 ];

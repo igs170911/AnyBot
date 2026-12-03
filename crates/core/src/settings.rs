@@ -75,6 +75,9 @@ pub struct SettingDef {
     pub scope: Scope,
     /// Type, limits and default.
     pub kind: SettingKind,
+    /// Read by code only and not drawn on any manage page; every other
+    /// setting is drawn on one (NFR-set-3).
+    pub internal: bool,
 }
 
 /// Why a value was refused. Messages are meant for the user.
@@ -97,9 +100,6 @@ pub enum SettingError {
     /// Not one of the allowed options.
     #[error("{}", self.message(Lang::ZhTw))]
     NotAnOption(String),
-    /// Not a known time zone name.
-    #[error("{}", self.message(Lang::ZhTw))]
-    BadTimezone,
 }
 
 impl SettingError {
@@ -115,7 +115,6 @@ impl SettingError {
                 vec![("min", min.to_string()), ("max", max.to_string())],
             ),
             Self::NotAnOption(o) => ("setting_option", vec![("options", o.clone())]),
-            Self::BadTimezone => ("setting_timezone", vec![]),
         }
     }
 
@@ -163,6 +162,26 @@ const ALL: [SettingDef; COUNT] = joined();
 
 /// All settings.
 pub static SETTINGS: &[SettingDef] = &ALL;
+
+/// Settings cut from the list on 12-04 (wiki 103); their values are internal
+/// now. A database drops their stored values (store migration 0031) and a
+/// Bot file that still has them is imported without them.
+pub static CUT_SETTINGS: &[&str] = &[
+    "bot.max_threads",
+    "bot.stuck_action",
+    "bot.stuck_count",
+    "bot.summary_start_pct",
+    "bot.summary_stop_pct",
+    "bot.keep_messages",
+    "bot.context_tokens",
+    "bot.summary_model",
+    "bot.memory_curate",
+    "bot.post_check",
+    "system.timezone",
+    "provider.connect_timeout_s",
+    "provider.first_token_timeout_s",
+    "provider.idle_timeout_s",
+];
 
 fn catalog_text(lang: Lang, key: &str, field: &str) -> &'static str {
     crate::catalog::lookup(lang, &format!("settings.{key}.{field}")).unwrap_or("")

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
@@ -55,13 +55,5 @@ describe("ManageShell", () => {
     expect(screen.getByText(t("manage.empty"))).toBeTruthy();
     rerender(<ManageShell item="nonsense" />);
     expect(await screen.findByText(t("bots.defaultAll"))).toBeTruthy();
-  });
-
-  it("the_search_box_keeps_what_is_typed", () => {
-    fakeApi(ROUTES);
-    render(<ManageShell item="skills" />);
-    const box = screen.getByLabelText(t("manage.search")) as HTMLInputElement;
-    fireEvent.change(box, { target: { value: "abc" } });
-    expect(box.value).toBe("abc");
   });
 });

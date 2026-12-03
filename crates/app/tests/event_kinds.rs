@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use anybot_core::{EVENTS, Lang, SETTINGS, event_def, text};
+use anybot_core::{CUT_SETTINGS, EVENTS, Lang, SETTINGS, event_def, text};
 
 fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
     let Ok(list) = std::fs::read_dir(dir) else {
@@ -100,7 +100,8 @@ fn every_kind_in_the_code_is_registered() {
             let marked = WRITES.iter().any(|m| line.contains(m));
             for lit in dotted_literals(line) {
                 let family = lit.split_once('.').map_or("", |(f, _)| f);
-                let setting = SETTINGS.iter().any(|s| s.key == lit);
+                let setting =
+                    SETTINGS.iter().any(|s| s.key == lit) || CUT_SETTINGS.contains(&lit.as_str());
                 let catalog = text(Lang::ZhTw, &lit) != lit;
                 let kindish = families.contains(family) || marked;
                 if kindish && !setting && !catalog && event_def(&lit).is_none() {

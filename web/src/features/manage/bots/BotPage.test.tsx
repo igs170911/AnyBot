@@ -153,15 +153,15 @@ describe("BotPage body", () => {
     });
     render(<BotsPage sub="1" />);
     fireEvent.click(
-      await screen.findByRole("switch", { name: t("ui.ability.browser") }),
+      await screen.findByRole("switch", { name: t("ui.ability.files") }),
     );
     await waitFor(() =>
       expect(api.called("PUT /settings/:key")).toHaveLength(1),
     );
     const call = api.called("PUT /settings/:key")[0];
-    expect(call.path).toBe("/settings/bot.tools.browser");
+    expect(call.path).toBe("/settings/bot.tools.files");
     expect(call.url.searchParams.get("bot")).toBe("1");
-    expect(call.body).toEqual({ value: true });
+    expect(call.body).toEqual({ value: false });
     fireEvent.click(screen.getByLabelText(t("ui.ability.allowAll")));
     await waitFor(() =>
       expect(api.called("PUT /settings/:key")[1]?.body).toEqual({
@@ -172,7 +172,7 @@ describe("BotPage body", () => {
   });
 
   // FR-bot-13
-  it("advanced_card_edits_numbers_choices_and_restores_to_the_default", async () => {
+  it("advanced_card_edits_the_step_limit_and_work_folder_and_restores_to_the_default", async () => {
     const api = setup({
       "PUT /settings/:key": (b: unknown) => ({
         value: (b as { value: unknown }).value,
@@ -193,12 +193,6 @@ describe("BotPage body", () => {
     fireEvent.blur(steps);
     fireEvent.change(steps, { target: { value: "75" } });
     fireEvent.blur(steps);
-    fireEvent.change(screen.getByLabelText(t("ui.advanced.stuck")), {
-      target: { value: "stop" },
-    });
-    fireEvent.click(
-      screen.getByRole("switch", { name: t("ui.advanced.postCheck") }),
-    );
     const workDir = screen.getByLabelText(t("files.workDir"));
     fireEvent.change(workDir, { target: { value: "~/x" } });
     fireEvent.blur(workDir);
@@ -207,8 +201,6 @@ describe("BotPage body", () => {
         api.called("PUT /settings/:key").map((c) => [c.path, c.body]),
       ).toEqual([
         ["/settings/bot.max_steps", { value: 75 }],
-        ["/settings/bot.stuck_action", { value: "stop" }],
-        ["/settings/bot.post_check", { value: true }],
         ["/settings/bot.work_dir", { value: "~/x" }],
       ]),
     );

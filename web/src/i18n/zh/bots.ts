@@ -25,7 +25,6 @@ export const bots = {
   groupMembers: "群組成員",
   groupHint: "勾選的 Bot 會依下面的順序輪流回答；拖曳可以調順序。",
   advanced: "進階",
-  sameAsBot: "跟 Bot 一樣",
   changedDefault: "有 {n} 項改過",
   changedBot: "有 {n} 項跟預設不同",
   restoreItem: "還原 {label}",

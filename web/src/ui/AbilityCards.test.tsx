@@ -12,24 +12,13 @@ describe("ToolToggles", () => {
     render(<ToolToggles settings={{ "bot.tools.files": on }} set={set} />);
     const files = screen.getByRole("switch", { name: t("ui.ability.files") });
     expect(files.getAttribute("aria-checked")).toBe("true");
-    expect(
-      screen
-        .getByRole("switch", { name: t("ui.ability.browser") })
-        .getAttribute("aria-checked"),
-    ).toBe("false");
+    // browser and screen stay sockets in the settings list, not drawn
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
     fireEvent.click(files);
     expect(set).toHaveBeenLastCalledWith(
       "bot.tools.files",
       false,
       t("ui.ability.toggledOff", { label: t("ui.ability.files") }),
-    );
-    fireEvent.click(
-      screen.getByRole("switch", { name: t("ui.ability.screen") }),
-    );
-    expect(set).toHaveBeenLastCalledWith(
-      "bot.tools.screen",
-      true,
-      t("ui.ability.toggledOn", { label: t("ui.ability.screen") }),
     );
   });
 });

@@ -27,7 +27,6 @@ export const bots: Messages["bots"] = {
   groupHint:
     "Checked Bots answer in turn, in the order below; drag to change the order.",
   advanced: "Advanced",
-  sameAsBot: "Same as the Bot",
   changedDefault: "{n} changed",
   changedBot: "{n} differ from the defaults",
   restoreItem: "Reset {label}",
