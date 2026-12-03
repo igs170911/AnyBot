@@ -29,9 +29,9 @@ test("design_sheet_and_font_slices", async ({ page, context }) => {
     path: `${SCREENS}/ds-font-zoom.png`,
     clip: { x: 40, y: 40, width: 480, height: 80 },
   });
-  // only the slices this page needs, not all 48 (14 here: a handful per weight)
+  // only the slices this page needs, not all 48 (about half here: the sheet shows rich text, files and diagrams)
   expect(fonts.length).toBeGreaterThan(0);
-  expect(fonts.length).toBeLessThanOrEqual(20);
+  expect(fonts.length).toBeLessThanOrEqual(32);
   // the worker's precache list holds the shell only, never a font slice
   const sw = await (await page.request.get("/sw.js")).text();
   expect(sw).not.toContain("woff2");
