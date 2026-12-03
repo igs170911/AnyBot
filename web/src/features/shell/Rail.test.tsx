@@ -282,28 +282,21 @@ describe("Rail", () => {
     expect((box as HTMLInputElement).value).toBe("");
   });
 
-  it("the rail links go to 檔案 and 任務, and 管理 closes the rail and opens settings", () => {
+  it("the rail links go to 檔案 (no 任務 for now), and 管理 closes the rail and opens settings", () => {
     const { props } = setup();
+    const files = screen.getByRole("link", {
+      name: new RegExp(t("shell.views.outputs")),
+    });
+    expect(files.getAttribute("href")).toBe("#/outputs");
     expect(
-      screen
-        .getByRole("link", { name: new RegExp(t("shell.views.outputs")) })
-        .getAttribute("href"),
-    ).toBe("#/outputs");
-    fireEvent.click(
-      screen.getByRole("link", { name: new RegExp(t("shell.views.activity")) }),
-    );
+      screen.queryByRole("link", {
+        name: new RegExp(t("shell.views.activity")),
+      }),
+    ).toBeNull();
+    fireEvent.click(files);
     fireEvent.click(screen.getByRole("button", { name: t("shell.manage") }));
     expect(window.location.hash).toBe("#/manage/bot");
     expect(props.close).toHaveBeenCalledTimes(2);
-  });
-
-  it("the task badge shows how many tasks wait", async () => {
-    setup(undefined, {
-      routes: { "GET /tasks/counts": { waiting: 2, running: 1 } },
-    } as never);
-    expect(
-      await screen.findByTitle(t("shell.taskBadge", { n: 3 })),
-    ).toBeTruthy();
   });
 
   it("when open, the scrim closes the rail", () => {

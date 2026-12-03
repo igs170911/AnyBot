@@ -40,7 +40,6 @@ export const shell = {
   addSection: "新增分區",
   closeMenu: "關閉選單",
   sidebar: "側邊欄",
-  taskBadge: "{n} 個任務等你或進行中",
   railEmpty: "還沒有 Bot",
   manage: "管理",
   noBotsManage: "還沒有 Bot，先到管理新增一個",

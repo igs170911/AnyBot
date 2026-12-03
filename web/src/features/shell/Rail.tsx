@@ -8,11 +8,9 @@ import {
 } from "lucide-react";
 import { type ComponentType, type ReactNode, useState } from "react";
 import { type Key, useT } from "../../i18n";
-import { badgeCount } from "../../lib/activityState";
 import type { Bot, Group } from "../../lib/api";
 import { useInstall } from "../../lib/install";
 import { go } from "../../lib/router";
-import { useTaskCounts } from "../../lib/useTaskCounts";
 import { botPack } from "../../ui/useBotPack";
 import { InstallCard } from "../pwa/InstallCard";
 import { InstallDialog } from "../pwa/InstallDialog";
@@ -48,11 +46,13 @@ export const VIEWS: {
     Icon: Workflow,
     ready: false,
   },
+  // no rail entry for now (user, 12-04): it comes back as the calendar in M5;
+  // the page and its route stay so old links still open it
   {
     id: "activity",
     label: "shell.views.activity",
     Icon: ListChecks,
-    ready: true,
+    ready: false,
   },
 ];
 
@@ -148,7 +148,6 @@ export function Rail(props: {
 }) {
   const t = useT();
   const install = useInstall();
-  const tasks = badgeCount(useTaskCounts());
   const { bots, answering, groups, current, changed, open, close } = props;
   const [naming, setNaming] = useState<((g: Group) => void) | null>(null);
   const newGroup: NewGroup = (then) => setNaming(() => then);
@@ -237,14 +236,6 @@ export function Rail(props: {
                 >
                   <Icon size={18} />
                   {t(label)}
-                  {id === "activity" && tasks > 0 ? (
-                    <span
-                      className="rail-badge"
-                      title={t("shell.taskBadge", { n: tasks })}
-                    >
-                      {tasks}
-                    </span>
-                  ) : null}
                 </a>
               </li>
             ))}

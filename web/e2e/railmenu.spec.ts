@@ -134,3 +134,30 @@ test("phone_manage_delete_dialog", async ({ browser }) => {
     await server.stop();
   }
 });
+
+test("no_tasks_entry_in_the_rail_or_the_phone_home", async ({ browser }) => {
+  const { server, ctx } = await start(browser);
+  try {
+    const id = await bot(ctx, "小研", true);
+    const page = await ctx.newPage();
+    await page.goto(`/#/chat/${id}`);
+    await expect(rail(page).getByRole("link", { name: "檔案" })).toBeVisible();
+    await expect(rail(page).getByRole("link", { name: "任務" })).toHaveCount(0);
+    await page.screenshot({ path: `${SCREENS}/railmenu-rail-no-tasks.png` });
+    // the page itself still opens from its old link
+    await page.goto("/#/activity");
+    await expect(page.locator("header .title")).toHaveText("任務");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/#/");
+    const tabs = page.getByRole("navigation", { name: "主選單" });
+    await expect(tabs.getByRole("link", { name: "檔案" })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: "任務" })).toHaveCount(0);
+    await page.screenshot({
+      path: `${SCREENS}/railmenu-phone-home-no-tasks.png`,
+    });
+  } finally {
+    await ctx.close();
+    await server.stop();
+  }
+});

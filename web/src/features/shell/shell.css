@@ -407,18 +407,6 @@ button.me:hover {
   color: var(--sub);
 }
 
-.rail-badge {
-  margin-left: auto;
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: var(--rpill);
-  background: var(--st-wait-bg);
-  color: var(--st-wait);
-  font-size: var(--fs-caption);
-  font-weight: 600;
-  text-align: center;
-}
-
 .bot-filter {
   display: flex;
   align-items: center;

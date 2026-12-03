@@ -42,7 +42,6 @@ export const shell: Messages["shell"] = {
   addSection: "New section",
   closeMenu: "Close menu",
   sidebar: "Sidebar",
-  taskBadge: "{n} tasks waiting for you or running",
   railEmpty: "No Bots yet",
   manage: "Manage",
   noBotsManage: "No Bots yet. Add one in Manage first.",

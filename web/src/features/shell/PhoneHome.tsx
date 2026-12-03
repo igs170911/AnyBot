@@ -1,6 +1,5 @@
 import {
   FolderOpen,
-  ListChecks,
   MessageCircle,
   Search,
   Settings,
@@ -186,10 +185,6 @@ export function PhoneHome({
         <a href="#/" className="on" aria-current="page">
           <MessageCircle size={22} />
           {t("shell.phone.chat")}
-        </a>
-        <a href="#/activity">
-          <ListChecks size={22} />
-          {t("shell.views.activity")}
         </a>
         <a href="#/outputs">
           <FolderOpen size={22} />
