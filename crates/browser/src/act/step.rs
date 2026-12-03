@@ -96,7 +96,7 @@ async fn click(browser: &Browser, page: &Page, args: &Value, ctx: &ToolContext) 
 }
 
 /// The result of a step, with what the page showed after it if it sent something.
-async fn finish(
+pub(super) async fn finish(
     browser: &Browser,
     page: &Page,
     sending: Option<send::Pending>,
@@ -165,6 +165,11 @@ async fn key(page: &Page, name: &str) -> Result<()> {
     let mut up = base;
     up["type"] = json!("keyUp");
     page.input("Input.dispatchKeyEvent", up).await
+}
+
+/// Press Enter after a secret was filled in, as `type` with `submit` does.
+pub(super) async fn press_enter(page: &Page) -> Result<()> {
+    key(page, "Enter").await
 }
 
 async fn press(browser: &Browser, page: &Page, args: &Value, ctx: &ToolContext) -> Result<String> {
@@ -297,6 +302,9 @@ pub async fn run(
     args: &Value,
     ctx: &ToolContext,
 ) -> Result<ToolOutput> {
+    if action == "type" && args.get("secret").is_some() && browser.vault().is_none() {
+        return Err(Error::Other(words::NO_VAULT.to_owned()));
+    }
     let page = page_of(browser, args, ctx).await?;
     // a dialog that is open blocks every step except answering it
     if action != "dialog" && page.state().dialog().is_some() {
@@ -305,6 +313,9 @@ pub async fn run(
     let text = match action {
         "click" => click(browser, &page, args, ctx).await?,
         "hover" => hover(&page, args).await?,
+        "type" if args.get("secret").is_some() => {
+            super::secret::fill(browser, &page, args, ctx).await?
+        }
         "type" => type_text(browser, &page, args, ctx).await?,
         "press" => press(browser, &page, args, ctx).await?,
         "select" => select(&page, args).await?,

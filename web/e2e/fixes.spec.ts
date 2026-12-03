@@ -147,7 +147,7 @@ test("new_bot_button_sits_with_the_title", async ({ page, context }) => {
       );
       return {
         b: rect(button ?? null),
-        h1: rect(document.querySelector(".col h1")),
+        h1: rect(document.querySelector(".pg-head h1")),
       };
     });
     expect(b.y).toBeGreaterThanOrEqual(EDGE);

@@ -86,6 +86,19 @@ pub(crate) async fn ask_gate(
     tool: &str,
     args: Value,
 ) -> Result<(), String> {
+    let category = (tool == "browser").then_some("browser");
+    ask_gate_in(page, gate, tool, category, args).await
+}
+
+/// Ask the gate about `args` as a call of `tool` in `category` (a fill from
+/// the vault is the `secret` category, FR-sec-13).
+pub(crate) async fn ask_gate_in(
+    page: &Page,
+    gate: &Arc<dyn Gate>,
+    tool: &str,
+    category: Option<&str>,
+    args: Value,
+) -> Result<(), String> {
     let Some(c) = page.state().caller() else {
         return Err(words::NAV_NO_CONTEXT.to_owned());
     };
@@ -97,7 +110,7 @@ pub(crate) async fn ask_gate(
         step: c.step,
         call_id: format!("{}~nav{n}", c.call_id),
         tool: tool.to_owned(),
-        category: (tool == "browser").then(|| "browser".to_owned()),
+        category: category.map(str::to_owned),
         args,
         stop: c.stop,
     };

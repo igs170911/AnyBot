@@ -16,6 +16,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_provider", "找不到這個服務"),
     ("err.not_found_secret", "找不到這筆秘密"),
     ("err.not_found_file", "找不到這個檔案"),
+    ("err.not_found_note", "找不到這篇筆記"),
+    ("err.note_title", "標題要 1 到 80 個字，不能換行"),
+    ("err.note_taken", "已經有一篇叫這個名字的筆記"),
+    ("err.note_scope", "沒有主人的筆記只能給全部的 Bot"),
     ("err.table_unreadable", "讀不了這份試算表"),
     ("err.price_bad", "價格要是 0 到 1,000,000 的數字"),
     ("err.workdir_outside", "這個位置不在工作資料夾裡"),
@@ -260,5 +264,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.bot.skills.mode.help",
         "全部技能都會，或只會勾選的。",
+    ),
+    ("settings.bot.memory.curate.label", "背景整理記憶"),
+    (
+        "settings.bot.memory.curate.help",
+        "對話停下來之後，自動把值得記的事寫進記憶；關掉就只記你明講的。",
     ),
 ];

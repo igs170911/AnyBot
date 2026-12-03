@@ -10,6 +10,8 @@ mod instance;
 mod pool;
 #[path = "web/post.rs"]
 mod post;
+#[path = "web/secrets.rs"]
+mod secrets;
 #[path = "web/see.rs"]
 mod see;
 #[path = "web/steps.rs"]

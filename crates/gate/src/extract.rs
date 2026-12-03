@@ -39,6 +39,12 @@ pub struct Action {
     /// Only a rule that blocks can say anything about it: a word of a
     /// command that may or may not be a file.
     pub block_only: bool,
+    /// No rule may allow it: it is asked every time (a card being filled in,
+    /// a login on a site it does not list). Rules that block or ask still count.
+    pub each_time: bool,
+    /// A login about to be filled in on a site that is not in its list
+    /// (FR-sec-15): the card warns in red.
+    pub phishing: bool,
 }
 
 impl Action {
@@ -50,6 +56,8 @@ impl Action {
             words: Vec::new(),
             text: String::new(),
             block_only: false,
+            each_time: false,
+            phishing: false,
         }
     }
 }
@@ -63,6 +71,9 @@ pub struct Extracted {
     pub machine: String,
     /// Why it cannot be followed, as a code, if it cannot.
     pub unreadable: Option<&'static str>,
+    /// The tool judges this call itself, later, with what only it can see
+    /// (the real address of the tab, FR-sec-15): nothing to decide now.
+    pub deferred: bool,
 }
 
 /// Where paths are resolved from.
@@ -132,6 +143,19 @@ pub(super) fn domain_of(url: &str) -> String {
     host.split(':').next().unwrap_or("").to_lowercase()
 }
 
+/// Filling a saved login, card or contact into a page, as the browser tool
+/// asks about it with the tab's real address in `args.url` (FR-sec-13 to 16):
+/// `args.kind` is what is filled and `args.listed` whether a login lists the
+/// site. A card is asked every time, a login on an unlisted site is a
+/// possible fake and is asked every time with a warning.
+fn fill_action(args: &Value) -> Action {
+    let mut a = Action::new("secret", "fill", domain_of(arg(args, "url").unwrap_or("")));
+    let kind = arg(args, "kind").unwrap_or("login");
+    a.phishing = kind == "login" && args.get("listed").and_then(Value::as_bool) != Some(true);
+    a.each_time = a.phishing || kind == "card";
+    a
+}
+
 /// A file the user attaches to a message, by name.
 pub fn attachment(name: &str) -> Action {
     Action::new("attachment", "upload", name.to_owned())
@@ -163,6 +187,13 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
         }
         ("edit_file", _) => out.actions.push(file_action("write", path, at)),
         ("shell", _) => command(arg(args, "command").unwrap_or(""), at, &mut out),
+        (_, Some("secret")) => out.actions.push(fill_action(args)),
+        // only a `type` is filled from the vault: the tool asks again with the real address
+        (_, Some("browser"))
+            if arg(args, "action") == Some("type") && args.get("secret").is_some() =>
+        {
+            out.deferred = true;
+        }
         (_, Some("browser")) => {
             let url = arg(args, "url").unwrap_or("");
             let mut a = Action::new("browser", browser_action(args), domain_of(url));

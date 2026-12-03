@@ -6,7 +6,8 @@ import { saving } from "./toastStore";
 
 export type Kind =
   | { type: "int"; min: number; max: number }
-  | { type: "text"; placeholder: string };
+  | { type: "text"; placeholder: string }
+  | { type: "bool" };
 
 /** The rows of the 進階 card, in order. */
 export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
@@ -23,6 +24,13 @@ export const ADVANCED: { key: string; label: string; kind: Kind }[] = [
       return t("files.workDir");
     },
     kind: { type: "text", placeholder: "~/AnyBot/…" },
+  },
+  {
+    key: "bot.memory.curate",
+    get label() {
+      return t("ui.advanced.memoryCurate");
+    },
+    kind: { type: "bool" },
   },
 ];
 

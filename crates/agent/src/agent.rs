@@ -67,6 +67,8 @@ pub(crate) struct Inner {
     pub(crate) watching: std::sync::atomic::AtomicBool,
     /// Fills the sections of the prompt other crates own (skills, memory).
     pub(crate) context: Arc<dyn anybot_tools::PromptContext>,
+    /// The memory's background tidying of conversations.
+    pub(crate) curator: Arc<dyn anybot_tools::Curator>,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
@@ -125,6 +127,7 @@ impl Agent {
                 born_ms: now_ms(),
                 watching: std::sync::atomic::AtomicBool::new(false),
                 context: Arc::new(anybot_tools::NoContext),
+                curator: Arc::new(anybot_tools::NoCurator),
             }),
         }
     }
@@ -135,6 +138,16 @@ impl Agent {
     pub fn with_prompt_context(mut self, context: Arc<dyn anybot_tools::PromptContext>) -> Self {
         if let Some(inner) = Arc::get_mut(&mut self.inner) {
             inner.context = context;
+        }
+        self
+    }
+
+    /// Tell `curator` when a turn ends and before a conversation is summarised
+    /// (the memory's background tidying). Call it right after making the agent.
+    #[must_use]
+    pub fn with_curator(mut self, curator: Arc<dyn anybot_tools::Curator>) -> Self {
+        if let Some(inner) = Arc::get_mut(&mut self.inner) {
+            inner.curator = curator;
         }
         self
     }

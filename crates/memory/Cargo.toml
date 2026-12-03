@@ -1,0 +1,22 @@
+[package]
+name = "anybot-memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anybot-store = { version = "0.1.0", path = "../store" }
+anybot-tools = { version = "0.1.0", path = "../tools" }
+ferrous-opencc = "=0.4.0"
+serde_json = "1.0.154"
+similar = "3.2.1"
+thiserror = "2.0.21"
+chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
+tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }

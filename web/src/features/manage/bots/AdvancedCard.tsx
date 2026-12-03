@@ -3,6 +3,7 @@ import { useState } from "react";
 import { t, useT } from "../../../i18n";
 import type { BotSettings } from "../../../lib/api";
 import { ADVANCED, type Kind } from "../../../ui/botSettings";
+import { Toggle } from "../../../ui/Toggle";
 
 function Control({
   label,
@@ -16,6 +17,8 @@ function Control({
   onChange: (v: unknown) => void;
 }) {
   useT();
+  if (kind.type === "bool")
+    return <Toggle label={label} on={value !== false} onChange={onChange} />;
   const numeric = kind.type === "int";
   return (
     <input

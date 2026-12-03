@@ -32,7 +32,7 @@ impl Draft {
 
 /// The narrow draft for one action; `None` for a word that may not be a file.
 pub fn draft_of(a: &Action) -> Option<Draft> {
-    if a.block_only {
+    if a.block_only || a.each_time {
         return None;
     }
     let target = match a.category {

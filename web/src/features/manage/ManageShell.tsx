@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 import { type Key, useT } from "../../i18n";
+import { Page } from "../../ui/Page";
 import { BotsPage } from "./bots/BotsPage";
 import { ModelsPage } from "./models/ModelsPage";
 import { SecurityPage } from "./security/SecurityPage";
@@ -52,21 +53,20 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
           ))}
         </ul>
       </nav>
-      <main className="main manage-main">
-        <div className={current?.id === "models" ? "col wide" : "col"}>
-          {current && current.id !== "bot" && <h1>{t(current.label)}</h1>}
-          {current?.id === "bot" ? (
-            <BotsPage sub={sub} />
-          ) : current?.id === "system" ? (
-            <SystemPage />
-          ) : current?.id === "security" ? (
-            <SecurityPage />
-          ) : current?.id === "models" ? (
-            <ModelsPage sub={sub} />
-          ) : (
+      <main className="main">
+        {current?.id === "bot" ? (
+          <BotsPage sub={sub} />
+        ) : current?.id === "system" ? (
+          <SystemPage />
+        ) : current?.id === "security" ? (
+          <SecurityPage />
+        ) : current?.id === "models" ? (
+          <ModelsPage sub={sub} />
+        ) : (
+          <Page title={current ? t(current.label) : undefined}>
             <div className="empty">{t("manage.empty")}</div>
-          )}
-        </div>
+          </Page>
+        )}
       </main>
     </div>
   );

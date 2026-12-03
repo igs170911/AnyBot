@@ -6,7 +6,10 @@ import { Page } from "./Page";
 import { StatusPill } from "./StatusPill";
 import { Toggle } from "./Toggle";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("Button", () => {
   it("variant_and_size_become_classes_and_type_defaults_to_button", () => {
@@ -63,8 +66,40 @@ describe("StatusPill and Page", () => {
   });
 });
 
+describe("Page kinds", () => {
+  it("kind_picks_the_column_and_back_and_tabs_render", () => {
+    const { container } = render(
+      <Page
+        kind="settings"
+        title="T"
+        back={{ label: "上層", href: "#/up" }}
+        tabs={<i>tabs</i>}
+        actions={<b>act</b>}
+      >
+        x
+      </Page>,
+    );
+    expect(container.querySelector(".pg.pg-settings")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "上層" }).getAttribute("href"),
+    ).toBe("#/up");
+    const head = container.querySelector(".pg-head");
+    expect(head?.textContent).toBe("Ttabsact");
+  });
+  it("no_title_no_head_and_full_has_its_class", () => {
+    const { container } = render(<Page kind="full">x</Page>);
+    expect(container.querySelector(".pg-head")).toBeNull();
+    expect(container.querySelector(".pg.pg-full")).toBeTruthy();
+  });
+});
+
 describe("DesignSheet", () => {
   it("shows_the_tokens_and_shared_components", () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     const { container } = render(<DesignSheet />);
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
     expect(

@@ -138,6 +138,9 @@ pub fn judge_call(
         j.why = Why::AllowAll;
         return j;
     }
+    if ex.deferred {
+        return j;
+    }
     j.results = ex
         .actions
         .into_iter()

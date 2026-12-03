@@ -1,0 +1,536 @@
+{
+  "app.css": {
+    "color": 1,
+    "radius": 9,
+    "fontSize": 14,
+    "fontWeight": 1,
+    "spacing": 33
+  },
+  "features/auth/AuthPage.tsx": {
+    "color": 1,
+    "native": 3,
+    "page": 1
+  },
+  "features/botdrawer/BotDrawer.tsx": {
+    "native": 5
+  },
+  "features/botdrawer/botdrawer.css": {
+    "color": 1,
+    "spacing": 1
+  },
+  "features/chat/ApprovalCard.tsx": {
+    "native": 2
+  },
+  "features/chat/Attachments.tsx": {
+    "native": 2
+  },
+  "features/chat/ChatView.tsx": {
+    "native": 2
+  },
+  "features/chat/Composer.tsx": {
+    "native": 1
+  },
+  "features/chat/ContextChip.tsx": {
+    "native": 1
+  },
+  "features/chat/EmptyState.tsx": {
+    "native": 1
+  },
+  "features/chat/FileCards.tsx": {
+    "native": 1
+  },
+  "features/chat/GroupExtras.tsx": {
+    "native": 2
+  },
+  "features/chat/LoopCards.tsx": {
+    "native": 2
+  },
+  "features/chat/MessageMenu.tsx": {
+    "native": 1
+  },
+  "features/chat/Messages.tsx": {
+    "native": 1
+  },
+  "features/chat/Reactions.tsx": {
+    "native": 4
+  },
+  "features/chat/Reply.tsx": {
+    "native": 1
+  },
+  "features/chat/ReplyActions.tsx": {
+    "native": 2
+  },
+  "features/chat/ReplyQuote.tsx": {
+    "native": 1
+  },
+  "features/chat/SelectPanel.tsx": {
+    "native": 2
+  },
+  "features/chat/SendButtons.tsx": {
+    "native": 4
+  },
+  "features/chat/Steps.tsx": {
+    "native": 1
+  },
+  "features/chat/SummaryBox.tsx": {
+    "native": 1
+  },
+  "features/chat/UserRow.tsx": {
+    "native": 1
+  },
+  "features/chat/VersionSwitch.tsx": {
+    "native": 2
+  },
+  "features/chat/chat.css": {
+    "radius": 10,
+    "fontSize": 14,
+    "spacing": 47
+  },
+  "features/chat/gateCard.css": {
+    "spacing": 1
+  },
+  "features/chat/loop.css": {
+    "spacing": 5
+  },
+  "features/chat/messages.css": {
+    "color": 1,
+    "radius": 9,
+    "fontSize": 13,
+    "spacing": 30
+  },
+  "features/files/FileFilters.tsx": {
+    "native": 4
+  },
+  "features/files/FileItem.tsx": {
+    "native": 1
+  },
+  "features/files/ThreadFilesDrawer.tsx": {
+    "native": 2
+  },
+  "features/files/WorkDirBrowser.tsx": {
+    "native": 5
+  },
+  "features/files/files.css": {
+    "spacing": 1
+  },
+  "features/manage/bots/AdvancedCard.tsx": {
+    "native": 3
+  },
+  "features/manage/bots/BotHeader.tsx": {
+    "native": 3
+  },
+  "features/manage/bots/BotPage.tsx": {
+    "native": 1
+  },
+  "features/manage/bots/BotsPage.tsx": {
+    "native": 1
+  },
+  "features/manage/bots/GroupMembers.tsx": {
+    "native": 1
+  },
+  "features/manage/bots/NewBotDialog.tsx": {
+    "native": 2
+  },
+  "features/manage/bots/bots.css": {
+    "fontSize": 1,
+    "fontWeight": 2,
+    "spacing": 29
+  },
+  "features/manage/bots/face/ColorCard.tsx": {
+    "native": 7
+  },
+  "features/manage/bots/face/FaceEditor.tsx": {
+    "native": 6
+  },
+  "features/manage/bots/face/FaceStage.tsx": {
+    "native": 1
+  },
+  "features/manage/bots/face/Panels.tsx": {
+    "native": 1
+  },
+  "features/manage/bots/face/SharePopover.tsx": {
+    "native": 4
+  },
+  "features/manage/bots/face/Tile.tsx": {
+    "native": 2
+  },
+  "features/manage/bots/face/Wardrobe.tsx": {
+    "native": 2
+  },
+  "features/manage/bots/face/face-editor.css": {
+    "fontWeight": 3,
+    "spacing": 16
+  },
+  "features/manage/gate/RuleDialog.tsx": {
+    "native": 6
+  },
+  "features/manage/gate/RulesPanel.tsx": {
+    "native": 2
+  },
+  "features/manage/gate/TryBox.tsx": {
+    "native": 3
+  },
+  "features/manage/models/AddServiceDialog.tsx": {
+    "native": 4
+  },
+  "features/manage/models/AgentCards.tsx": {
+    "native": 2
+  },
+  "features/manage/models/KeyRow.tsx": {
+    "native": 1
+  },
+  "features/manage/models/PricePanel.tsx": {
+    "native": 2
+  },
+  "features/manage/models/ServiceRow.tsx": {
+    "native": 2
+  },
+  "features/manage/models/TestCard.tsx": {
+    "native": 1
+  },
+  "features/manage/models/TryAsk.tsx": {
+    "native": 2
+  },
+  "features/manage/models/models.css": {
+    "fontSize": 2,
+    "fontWeight": 1,
+    "spacing": 11
+  },
+  "features/manage/models/service.css": {
+    "fontSize": 13,
+    "fontWeight": 1,
+    "spacing": 32
+  },
+  "features/manage/security/ImportDialog.tsx": {
+    "native": 1
+  },
+  "features/manage/security/KindForms.tsx": {
+    "native": 4
+  },
+  "features/manage/security/RecoveryCard.tsx": {
+    "native": 3
+  },
+  "features/manage/security/RevealDialog.tsx": {
+    "native": 2
+  },
+  "features/manage/security/SecretDialog.tsx": {
+    "native": 6
+  },
+  "features/manage/security/SecretValue.tsx": {
+    "native": 1
+  },
+  "features/manage/security/SecretsCard.tsx": {
+    "native": 1
+  },
+  "features/manage/system/CustomCertForm.tsx": {
+    "native": 1
+  },
+  "features/manage/system/Diagnostics.tsx": {
+    "native": 1
+  },
+  "features/manage/system/FilesCard.tsx": {
+    "native": 1
+  },
+  "features/manage/system/HttpsCard.tsx": {
+    "native": 4
+  },
+  "features/manage/system/StorageCard.tsx": {
+    "native": 1
+  },
+  "features/manage/system/https.css": {
+    "fontSize": 5,
+    "spacing": 32
+  },
+  "features/notify/NotifyDialog.tsx": {
+    "native": 5
+  },
+  "features/notify/notify.css": {
+    "fontSize": 9,
+    "spacing": 13
+  },
+  "features/palette/Palette.tsx": {
+    "native": 2
+  },
+  "features/palette/palette.css": {
+    "color": 2,
+    "fontSize": 5,
+    "spacing": 12
+  },
+  "features/pwa/InstallCard.tsx": {
+    "native": 2
+  },
+  "features/pwa/InstallDialog.tsx": {
+    "native": 2
+  },
+  "features/pwa/OfflineScreen.tsx": {
+    "native": 1
+  },
+  "features/pwa/UpdateBanner.tsx": {
+    "native": 2
+  },
+  "features/pwa/pwa.css": {
+    "color": 9,
+    "radius": 6,
+    "fontSize": 9,
+    "spacing": 18
+  },
+  "features/setup/AddressRow.tsx": {
+    "native": 1
+  },
+  "features/setup/SetupFrame.tsx": {
+    "color": 1,
+    "native": 2
+  },
+  "features/setup/SetupPage.tsx": {
+    "page": 1
+  },
+  "features/setup/StepBot.tsx": {
+    "native": 2
+  },
+  "features/setup/StepModel.tsx": {
+    "native": 4
+  },
+  "features/setup/setup.css": {
+    "radius": 3,
+    "fontSize": 3,
+    "spacing": 16
+  },
+  "features/shell/BotFilter.tsx": {
+    "native": 2
+  },
+  "features/shell/BotGroups.tsx": {
+    "native": 1
+  },
+  "features/shell/BotRow.tsx": {
+    "native": 2
+  },
+  "features/shell/ChatShell.tsx": {
+    "native": 1
+  },
+  "features/shell/GroupHead.tsx": {
+    "native": 5
+  },
+  "features/shell/GroupNameDialog.tsx": {
+    "native": 3
+  },
+  "features/shell/NewBotTab.tsx": {
+    "native": 3
+  },
+  "features/shell/NewDialog.tsx": {
+    "native": 2
+  },
+  "features/shell/NewGroupTab.tsx": {
+    "native": 2
+  },
+  "features/shell/OpenBar.tsx": {
+    "native": 1
+  },
+  "features/shell/PhoneHome.tsx": {
+    "native": 3
+  },
+  "features/shell/Rail.tsx": {
+    "native": 3
+  },
+  "features/shell/YouMenu.tsx": {
+    "native": 1
+  },
+  "features/shell/openBar.css": {
+    "spacing": 2
+  },
+  "features/shell/phone.css": {
+    "fontSize": 1,
+    "fontWeight": 1
+  },
+  "features/shell/shell.css": {
+    "radius": 7,
+    "fontSize": 7,
+    "spacing": 22
+  },
+  "features/tasks/TaskFilters.tsx": {
+    "native": 4
+  },
+  "features/tasks/TaskList.tsx": {
+    "native": 1
+  },
+  "features/tasks/TaskRow.tsx": {
+    "native": 1
+  },
+  "features/tasks/UsagePage.tsx": {
+    "page": 1
+  },
+  "features/tasks/tasks.css": {
+    "fontWeight": 1,
+    "spacing": 2
+  },
+  "features/threads/Search.tsx": {
+    "native": 4
+  },
+  "features/threads/SwitcherPanel.tsx": {
+    "native": 6
+  },
+  "features/threads/ThreadItem.tsx": {
+    "native": 3
+  },
+  "features/threads/ThreadMenu.tsx": {
+    "native": 4
+  },
+  "features/threads/ThreadSwitcher.tsx": {
+    "native": 3
+  },
+  "features/threads/threads.css": {
+    "color": 3,
+    "fontSize": 10,
+    "spacing": 26
+  },
+  "features/tips/Tips.tsx": {
+    "native": 1
+  },
+  "features/tips/tips.css": {
+    "color": 1,
+    "fontSize": 3,
+    "spacing": 3
+  },
+  "ui/AbilityCards.tsx": {
+    "design": 2
+  },
+  "ui/AgentCards.tsx": {
+    "design": 2
+  },
+  "ui/BotDelete.tsx": {
+    "design": 1
+  },
+  "ui/BrandLogo.tsx": {
+    "color": 4,
+    "fontSize": 1,
+    "design": 1
+  },
+  "ui/ChangeHistory.tsx": {
+    "design": 1
+  },
+  "ui/Menu.tsx": {
+    "design": 5
+  },
+  "ui/ModeLine.tsx": {
+    "design": 1
+  },
+  "ui/ModelCard.tsx": {
+    "design": 1
+  },
+  "ui/ModelPicker.tsx": {
+    "design": 1
+  },
+  "ui/Page.tsx": {
+    "design": 1
+  },
+  "ui/Segmented.tsx": {
+    "design": 1
+  },
+  "ui/Toast.tsx": {
+    "design": 1
+  },
+  "ui/Toggle.tsx": {
+    "design": 1
+  },
+  "ui/botSettings.ts": {
+    "design": 1
+  },
+  "ui/design.css": {
+    "fontWeight": 2,
+    "spacing": 2
+  },
+  "ui/files/FileLinkCard.tsx": {
+    "design": 1
+  },
+  "ui/files/FilePreview.tsx": {
+    "design": 1
+  },
+  "ui/files/Table.tsx": {
+    "design": 1
+  },
+  "ui/files/ViewsPopover.tsx": {
+    "design": 1
+  },
+  "ui/files/Workbook.tsx": {
+    "design": 1
+  },
+  "ui/files/fileBits.tsx": {
+    "design": 2
+  },
+  "ui/files/files.css": {
+    "color": 1
+  },
+  "ui/markdown/CodeBlock.tsx": {
+    "design": 1
+  },
+  "ui/markdown/CopyButton.tsx": {
+    "design": 1
+  },
+  "ui/markdown/Image.tsx": {
+    "design": 3
+  },
+  "ui/markdown/Linkify.tsx": {
+    "design": 2
+  },
+  "ui/markdown/Markdown.tsx": {
+    "design": 1
+  },
+  "ui/markdown/Table.tsx": {
+    "design": 2
+  },
+  "ui/markdown/diagram/Diagram.tsx": {
+    "design": 1
+  },
+  "ui/markdown/diagram/EChart.tsx": {
+    "design": 1
+  },
+  "ui/markdown/diagram/Failed.tsx": {
+    "design": 1
+  },
+  "ui/markdown/diagram/Frame.tsx": {
+    "design": 1
+  },
+  "ui/markdown/diagram/MindMap.tsx": {
+    "spacing": 1
+  },
+  "ui/markdown/diagram/chartOption.ts": {
+    "design": 1
+  },
+  "ui/markdown/diagram/diagram.css": {
+    "spacing": 1
+  },
+  "ui/markdown/diagram/flowLayout.ts": {
+    "spacing": 2
+  },
+  "ui/markdown/diagram/tokens.ts": {
+    "color": 1,
+    "fontSize": 1
+  },
+  "ui/markdown/markdown.css": {
+    "radius": 9,
+    "fontSize": 13,
+    "fontWeight": 3,
+    "spacing": 10
+  },
+  "ui/markdown/rich.css": {
+    "radius": 1,
+    "fontSize": 7,
+    "spacing": 10
+  },
+  "ui/picker.css": {
+    "color": 1,
+    "fontSize": 9,
+    "spacing": 22
+  },
+  "ui/placement.ts": {
+    "design": 2
+  },
+  "ui/ui.css": {
+    "color": 2,
+    "fontSize": 4,
+    "fontWeight": 1,
+    "spacing": 22
+  },
+  "ui/useMedia.ts": {
+    "design": 1
+  }
+}
