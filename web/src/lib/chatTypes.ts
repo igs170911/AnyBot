@@ -26,6 +26,38 @@ export type AttachmentInfo = {
   image: boolean;
   mime: string;
 };
+/** One chunk of memory that came with a message, and why it was found (FR-mem-29). */
+export type MemoryUse = {
+  note_id: number;
+  title: string;
+  chunk_id: number;
+  heading: string;
+  text: string;
+  /** Place among the chunks found (1 is best). */
+  place: number;
+  score: number;
+  /** Place in the full-text list; null when it came along a link. */
+  text_rank: number | null;
+  /** Share of the message's words the chunk holds (0 to 1). */
+  coverage: number;
+  /** Title of the note whose link led here. */
+  via: string | null;
+  pinned: boolean;
+  recent: boolean;
+  stale: boolean;
+};
+/** One note the background tidying wrote after a conversation (FR-mem-27). */
+export type MarginNote = {
+  note_id: number;
+  title: string;
+  action: "add" | "append" | "update" | "stale";
+  /** The version it made; null when none. */
+  version: number | null;
+  /** The version before (what 「撤銷」 goes back to); null for a new note. */
+  before: number | null;
+  /** What was written. */
+  text: string;
+};
 /** How one tool call of a turn stands. */
 export type ToolState =
   | "waiting"

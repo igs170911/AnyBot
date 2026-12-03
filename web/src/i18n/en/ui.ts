@@ -222,6 +222,8 @@ export const ui: Messages["ui"] = {
     rowMenu: "More",
     rowEdit: "Edit",
     rowCopy: "Copy",
+    noteCard: "Memory note",
+    openNote: "Edit a note",
     rowDelete: "Delete",
   },
 };

@@ -64,6 +64,7 @@ const user: ChatItem = {
   at_ms: at,
   text: "Hi",
   attachments: [],
+  memory: [],
 };
 
 const approval: ApprovalCardData = {

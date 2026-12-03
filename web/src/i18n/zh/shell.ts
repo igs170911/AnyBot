@@ -1,5 +1,6 @@
 export const shell = {
   menu: {
+    memory: "記憶…",
     options: "{name} 選項",
     unpin: "取消釘選",
     pin: "釘選",

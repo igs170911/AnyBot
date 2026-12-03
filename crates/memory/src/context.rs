@@ -4,7 +4,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use anybot_store::Db;
-use anybot_tools::{BoxFuture, PromptContext, utc_text};
+use anybot_tools::{BoxFuture, Carried, PromptContext, utc_text};
+use serde_json::json;
 
 use crate::search::{Ask, search};
 use crate::words;
@@ -39,8 +40,11 @@ pub async fn pinned_text(db: &Db, bot: i64) -> String {
         .join("\n\n")
 }
 
-/// Up to [`PER_MESSAGE`] chunks found for `text`, with how long ago each was written; empty when nothing is near enough.
-pub async fn found_text(db: &Db, bot: i64, text: &str, now_ms: i64) -> String {
+/// Longest piece of a chunk kept in the record the chat shows, in characters.
+const SHOWN: usize = 160;
+
+/// Up to [`PER_MESSAGE`] chunks found for `text`: the lines for the prompt (with how long ago each was written) and a record of each with why it was found; empty when nothing is near enough.
+pub async fn found_text(db: &Db, bot: i64, text: &str, now_ms: i64) -> Carried {
     let always: HashSet<i64> = db
         .memory_always(bot)
         .await
@@ -54,7 +58,7 @@ pub async fn found_text(db: &Db, bot: i64, text: &str, now_ms: i64) -> String {
         now_ms,
     };
     let Ok(mut found) = search(db, text, ask).await else {
-        return String::new();
+        return Carried::default();
     };
     found.retain(|f| !always.contains(&f.hit.chunk.note_id));
     found.truncate(PER_MESSAGE);
@@ -74,9 +78,27 @@ pub async fn found_text(db: &Db, bot: i64, text: &str, now_ms: i64) -> String {
             )
         })
         .collect();
+    let items = found
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let c = &f.hit.chunk;
+            json!({
+                "note_id": c.note_id, "title": f.hit.title, "chunk_id": c.id,
+                "heading": c.heading, "text": c.body.chars().take(SHOWN).collect::<String>(),
+                "place": i + 1, "score": (f.score * 100.0).round() / 100.0,
+                "text_rank": f.why.text_rank, "coverage": (f.why.coverage * 100.0).round() / 100.0,
+                "via": f.why.via, "pinned": f.why.pinned, "recent": f.why.recent,
+                "stale": f.why.stale,
+            })
+        })
+        .collect();
     let notes: Vec<i64> = found.iter().map(|f| f.hit.chunk.note_id).collect();
     let _ = db.memory_touch(notes).await;
-    lines.join("\n\n")
+    Carried {
+        text: lines.join("\n\n"),
+        items,
+    }
 }
 
 impl PromptContext for MemoryContext {
@@ -88,7 +110,7 @@ impl PromptContext for MemoryContext {
         Box::pin(async move { pinned_text(&self.db, bot).await })
     }
 
-    fn memory_for_message(&self, bot: i64, text: &str) -> BoxFuture<'_, String> {
+    fn memory_for_message(&self, bot: i64, text: &str) -> BoxFuture<'_, Carried> {
         let text = text.to_owned();
         Box::pin(async move { found_text(&self.db, bot, &text, crate::now_ms()).await })
     }

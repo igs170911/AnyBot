@@ -59,6 +59,7 @@ export const userItem = (s: number, text: string): ChatItem => ({
   at_ms: 1_700_000_000_000,
   text,
   attachments: [],
+  memory: [],
 });
 
 export const botItem = (s: number, text: string, over = {}): BotItem => ({

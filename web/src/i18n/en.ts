@@ -6,6 +6,7 @@ import { err } from "./en/err";
 import { face } from "./en/face";
 import { lib } from "./en/lib";
 import { manage } from "./en/manage";
+import { memory } from "./en/memory";
 import { models } from "./en/models";
 import { notify } from "./en/notify";
 import { outputs } from "./en/outputs";
@@ -34,6 +35,7 @@ export const en: Messages = {
   setup,
   auth,
   manage,
+  memory,
   bots,
   avatar,
   face,

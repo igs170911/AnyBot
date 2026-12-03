@@ -118,6 +118,8 @@ export async function fakeService(
     failAnswers?: number;
     /** What a failing request answers (default 401 invalid_api_key): 429 is a temporary failure. */
     failWith?: { status: number; code?: string };
+    /** What the memory tidying (a request with max_tokens that is not a title) answers. */
+    tidy?: string;
     /** Answer 400 to any request that carries a picture. */
     noImages?: boolean;
   } = {},
@@ -155,6 +157,17 @@ export async function fakeService(
         if (how.status === 429) res.setHeader("Retry-After", "0");
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify({ error: { code: how.code } }));
+        return;
+      }
+      if (
+        body.max_tokens !== undefined &&
+        opts.tidy !== undefined &&
+        JSON.stringify(body.messages).includes("整理一個 Bot 的長期記憶")
+      ) {
+        // the memory tidying asks one question after a conversation
+        res.setHeader("Content-Type", "text/event-stream");
+        res.write(chunk(opts.tidy));
+        res.end("data: [DONE]\n\n");
         return;
       }
       if (body.max_tokens !== undefined) {

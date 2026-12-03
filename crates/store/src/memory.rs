@@ -6,6 +6,7 @@
 //! `memory/query.rs`.
 
 mod cursor;
+mod pairs;
 mod query;
 #[cfg(test)]
 mod tests;

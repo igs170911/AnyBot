@@ -11,7 +11,7 @@ use crate::{ForkInfo, MessagesPage};
 /// Types the generated file takes from the web's own code or the event file
 /// (shapes the server builds as JSON, not as Rust structs).
 const HEADER: &str = "// Generated from the Rust types in crates/agent by `make gen-types`. Do not edit.\n\
-import type { AttachmentInfo, StepDetail, ToolState } from \"../chatTypes\";\n\
+import type { AttachmentInfo, MarginNote, MemoryUse, StepDetail, ToolState } from \"../chatTypes\";\n\
 import type { GateAskedBody } from \"./events\";\n\n";
 
 /// The whole generated file.

@@ -40,7 +40,7 @@ export const VIEWS: {
   /** Shown in the rail only once the feature exists; the routes stay. */
   ready: boolean;
 }[] = [
-  { id: "memory", label: "shell.views.memory", Icon: Brain, ready: false },
+  { id: "memory", label: "shell.views.memory", Icon: Brain, ready: true },
   {
     id: "outputs",
     label: "shell.views.outputs",

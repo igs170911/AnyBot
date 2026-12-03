@@ -21,3 +21,15 @@ fn presence_expires_and_matches_the_thread() {
     p.report("d", None);
     assert!(!p.watching("d", 4));
 }
+
+// FR-mem-26
+#[test]
+fn moving_to_another_thread_says_which_one_was_left() {
+    let p = Presence::default();
+    assert_eq!(p.report("d", Some(4)), None);
+    assert_eq!(p.report("d", Some(4)), None, "the heartbeat");
+    assert_eq!(p.report("d", None), None);
+    assert_eq!(p.report("d", Some(4)), None, "back to the same one");
+    assert_eq!(p.report("d", Some(5)), Some(4));
+    assert_eq!(p.report("e", Some(5)), None, "another device");
+}

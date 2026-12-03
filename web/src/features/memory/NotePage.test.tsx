@@ -1,0 +1,119 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { memoryApi, type NoteDetail } from "../../lib/memoryApi";
+import "../../ui/select.testutil";
+import { NotePage } from "./NotePage";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const detail: NoteDetail = {
+  note: {
+    id: 7,
+    title: "王小明",
+    kind: "person",
+    scope: "all",
+    owner_bot: null,
+    by: "bot",
+    pinned: false,
+    uses: 2,
+    used_ms: 1,
+    created_ms: 1,
+    updated_ms: 2,
+    deleted_ms: null,
+    chunks: 1,
+    preview: "",
+    body: "電話 0912",
+  },
+  chunks: [
+    {
+      id: 1,
+      idx: 0,
+      heading: "聯絡",
+      body: "電話 0912",
+      stale: false,
+      sources: [{ seq: 42, thread_id: 9, bot_id: 3 }],
+    },
+  ],
+  versions: [
+    {
+      id: 2,
+      body: "電話 0912",
+      author: "user",
+      message_seq: null,
+      created_ms: 2,
+      diff: [
+        { op: "-", text: "電話 0988" },
+        { op: "+", text: "電話 0912" },
+      ],
+    },
+    {
+      id: 1,
+      body: "電話 0988",
+      author: "bot",
+      message_seq: 42,
+      created_ms: 1,
+      diff: [{ op: "+", text: "電話 0988" }],
+    },
+  ],
+  links: [{ title: "A 公司", target: 8 }],
+  backlinks: [{ id: 5, title: "合約" }],
+};
+
+describe("NotePage", () => {
+  // FR-mem-32
+  it("shows_the_text_with_its_source_the_links_and_the_backlinks", async () => {
+    vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+    render(<NotePage id={7} />);
+    expect(await screen.findByText("聯絡")).toBeTruthy();
+    expect(screen.getByText(/出處 #42/).getAttribute("href")).toBe(
+      "#/chat/3/9/42",
+    );
+    expect(screen.getByText("A 公司").closest("a")?.getAttribute("href")).toBe(
+      "#/memory/8",
+    );
+    expect(screen.getByText("合約").closest("a")?.getAttribute("href")).toBe(
+      "#/memory/5",
+    );
+  });
+
+  // FR-mem-32
+  it("each_version_shows_what_it_changed", async () => {
+    vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+    const { container } = render(<NotePage id={7} />);
+    await screen.findByText("聯絡");
+    expect(screen.getByText(/第 2 版/)).toBeTruthy();
+    expect(container.querySelector(".ui-diff .del")?.textContent).toContain(
+      "0988",
+    );
+    expect(container.querySelector(".ui-diff .add")?.textContent).toContain(
+      "0912",
+    );
+    fireEvent.click(screen.getByText(/第 1 版/));
+    expect(container.querySelectorAll(".ui-diff").length).toBe(2);
+  });
+
+  // FR-mem-32
+  it("the_text_can_be_edited_and_saved", async () => {
+    vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
+    const update = vi.spyOn(memoryApi, "update").mockResolvedValue({} as never);
+    render(<NotePage id={7} />);
+    await screen.findByText("聯絡");
+    fireEvent.click(screen.getByText("編輯"));
+    fireEvent.change(screen.getByDisplayValue("電話 0912"), {
+      target: { value: "電話 0933" },
+    });
+    fireEvent.click(screen.getByText("儲存"));
+    await vi.waitFor(() =>
+      expect(update).toHaveBeenCalledWith(7, { body: "電話 0933" }),
+    );
+  });
+
+  it("a_missing_note_says_so", async () => {
+    vi.spyOn(memoryApi, "note").mockRejectedValue(new Error("no"));
+    render(<NotePage id={7} />);
+    expect(await screen.findByText("找不到這篇筆記")).toBeTruthy();
+  });
+});

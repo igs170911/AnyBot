@@ -18,7 +18,9 @@ fn user_texts(items: &[Item]) -> Vec<&str> {
         .iter()
         .filter_map(|i| match i {
             Item::User { text, .. } => Some(text.as_str()),
-            Item::Bot { .. } | Item::Notice { .. } | Item::Summary { .. } => None,
+            Item::Bot { .. } | Item::Notice { .. } | Item::Summary { .. } | Item::Margin { .. } => {
+                None
+            }
         })
         .collect()
 }
@@ -84,7 +86,10 @@ async fn immediate_interject_restarts() {
             Item::Bot {
                 text, interrupted, ..
             } => Some((text.as_str(), *interrupted)),
-            Item::User { .. } | Item::Notice { .. } | Item::Summary { .. } => None,
+            Item::User { .. }
+            | Item::Notice { .. }
+            | Item::Summary { .. }
+            | Item::Margin { .. } => None,
         })
         .collect();
     assert_eq!(texts, [("慢慢寫", true), ("新答案", false)]);

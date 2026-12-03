@@ -61,6 +61,9 @@ pub enum Item {
         /// Files sent with it: `{id, name, bytes, image, mime}` each.
         #[ts(type = "AttachmentInfo[]")]
         attachments: Vec<Value>,
+        /// The memory found for it, best first, each with why (FR-mem-29); empty when none.
+        #[ts(type = "MemoryUse[]")]
+        memory: Vec<Value>,
     },
     /// A reply of the Bot.
     Bot {
@@ -119,6 +122,16 @@ pub enum Item {
         /// The summary.
         text: String,
     },
+    /// What the background tidying wrote into memory after a conversation (a margin note).
+    Margin {
+        /// Seq of the event.
+        seq: u64,
+        /// Time, milliseconds since the Unix epoch.
+        at_ms: i64,
+        /// Each note written, with what it was before (FR-mem-27).
+        #[ts(type = "MarginNote[]")]
+        items: Vec<Value>,
+    },
     /// A line of the chat itself, such as the hand-off limit being reached.
     Notice {
         /// Seq of the event.
@@ -137,6 +150,7 @@ impl Item {
             Self::User { seq, .. }
             | Self::Bot { seq, .. }
             | Self::Notice { seq, .. }
+            | Self::Margin { seq, .. }
             | Self::Summary { seq, .. } => *seq,
         }
     }
@@ -184,6 +198,7 @@ pub fn project(events: &[Event]) -> Vec<Item> {
     let mut items: Vec<Item> = Vec::new();
     let mut by_turn: HashMap<i64, usize> = HashMap::new();
     let mut reacted: Vec<(u64, String, bool)> = Vec::new();
+    let mut carried: Vec<(u64, Vec<Value>)> = Vec::new();
     for e in events {
         if e.data.kind == "chat.reaction" {
             let b = body(e);
@@ -202,7 +217,16 @@ pub fn project(events: &[Event]) -> Vec<Item> {
                 text: text_of(&body(e)),
                 client_id: e.data.client_id.clone(),
                 attachments: attachments_of(&body(e)),
+                memory: Vec::new(),
             });
+            continue;
+        }
+        if e.data.kind == "memory.carried" {
+            carried.extend(carried_of(e));
+            continue;
+        }
+        if e.data.kind == "memory.noted" {
+            items.extend(margin_of(e));
             continue;
         }
         if e.data.kind == "context.summary" {
@@ -243,7 +267,38 @@ pub fn project(events: &[Event]) -> Vec<Item> {
     for (target, emoji, on) in &reacted {
         react(&mut items, *target, emoji, *on);
     }
+    show_memory(&mut items, carried);
     items
+}
+
+/// The margin note a `memory.noted` event makes, when it wrote something.
+fn margin_of(e: &Event) -> Option<Item> {
+    let items = body(e).get("items")?.as_array()?.clone();
+    (!items.is_empty()).then_some(Item::Margin {
+        seq: e.seq,
+        at_ms: e.at_ms,
+        items,
+    })
+}
+
+/// The message a `memory.carried` event is about and the chunks it kept.
+fn carried_of(e: &Event) -> Option<(u64, Vec<Value>)> {
+    let b = body(e);
+    let found = b.get("items")?.as_array()?;
+    Some((b.get("seq")?.as_u64()?, found.clone()))
+}
+
+/// Put the memory found for each message on it.
+fn show_memory(items: &mut [Item], carried: Vec<(u64, Vec<Value>)>) {
+    for (seq, found) in carried {
+        for item in &mut *items {
+            if let Item::User { seq: s, memory, .. } = item
+                && *s == seq
+            {
+                memory.clone_from(&found);
+            }
+        }
+    }
 }
 
 /// Messages queued and neither cancelled nor sent, oldest first, from the

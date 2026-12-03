@@ -1,0 +1,188 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../../lib/api";
+import {
+  type MemoryList,
+  memoryApi,
+  type NoteSummary,
+} from "../../lib/memoryApi";
+import { pick } from "../../ui/select.testutil";
+import { MemoryPage } from "./MemoryPage";
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const note = (over: Partial<NoteSummary> = {}): NoteSummary => ({
+  id: 1,
+  title: "王小明",
+  kind: "person",
+  scope: "all",
+  owner_bot: null,
+  by: "bot",
+  pinned: false,
+  uses: 0,
+  used_ms: null,
+  created_ms: 1,
+  updated_ms: 1,
+  deleted_ms: null,
+  chunks: 1,
+  preview: "A 公司負責合約",
+  ...over,
+});
+
+const list = (notes: NoteSummary[]): MemoryList => ({
+  stats: {
+    notes: notes.length,
+    chunks: 3,
+    pinned: 0,
+    deleted: 0,
+    pinned_tokens: 120,
+    pinned_budget: 2000,
+  },
+  notes,
+});
+
+function setup(
+  notes: NoteSummary[] = [
+    note(),
+    note({ id: 2, title: "咖啡", kind: "topic" }),
+  ],
+) {
+  vi.spyOn(api, "bots").mockResolvedValue([
+    { id: 4, name: "甲Bot", kind: "bot" },
+    { id: 5, name: "乙Bot", kind: "bot" },
+  ] as never);
+  const listing = vi.spyOn(memoryApi, "list").mockResolvedValue(list(notes));
+  vi.spyOn(memoryApi, "suggestions").mockResolvedValue({
+    similar: [
+      { a: { id: 1, title: "王小明" }, b: { id: 3, title: "王小明二" } },
+    ],
+    idle: [],
+  });
+  return listing;
+}
+
+describe("MemoryPage", () => {
+  // FR-mem-31
+  it("lists_the_notes_with_the_totals_on_top", async () => {
+    setup();
+    render(<MemoryPage />);
+    expect(await screen.findByText("王小明")).toBeTruthy();
+    expect(screen.getByText("咖啡")).toBeTruthy();
+    expect(
+      screen.getByText(/2 篇・3 段・釘選每輪約 120／2000 token/),
+    ).toBeTruthy();
+  });
+
+  // FR-mem-31
+  it("a_sentence_typed_at_the_top_is_remembered_with_its_first_line_as_the_title", async () => {
+    setup();
+    const create = vi.spyOn(memoryApi, "create").mockResolvedValue(note());
+    render(<MemoryPage />);
+    await screen.findByText("王小明");
+    fireEvent.change(screen.getByLabelText("新增一條要記得的事"), {
+      target: { value: "喜歡靠窗的座位" },
+    });
+    fireEvent.click(screen.getByText("記住"));
+    await vi.waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        "喜歡靠窗的座位",
+        "喜歡靠窗的座位",
+        4,
+      ),
+    );
+  });
+
+  // FR-mem-31
+  it("the_top_switch_asks_for_the_bots_own_notes_or_the_shared_ones_and_a_new_note_goes_to_the_side_shown", async () => {
+    const listing = setup();
+    const create = vi.spyOn(memoryApi, "create").mockResolvedValue(note());
+    render(<MemoryPage bot={5} />);
+    await vi.waitFor(() =>
+      expect(listing).toHaveBeenLastCalledWith(
+        { side: "own", bot: 5 },
+        expect.anything(),
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("新增一條要記得的事"), {
+      target: { value: "只有乙知道" },
+    });
+    fireEvent.click(screen.getByText("記住"));
+    await vi.waitFor(() =>
+      expect(create).toHaveBeenCalledWith("只有乙知道", "只有乙知道", 5),
+    );
+    pick("Bot", "甲Bot");
+    await vi.waitFor(() =>
+      expect(listing).toHaveBeenLastCalledWith(
+        { side: "own", bot: 4 },
+        expect.anything(),
+      ),
+    );
+    fireEvent.click(screen.getByText("關於你（所有 Bot 共用）"));
+    await vi.waitFor(() =>
+      expect(listing).toHaveBeenLastCalledWith(
+        { side: "shared" },
+        expect.anything(),
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("新增一條要記得的事"), {
+      target: { value: "大家都知道" },
+    });
+    fireEvent.click(screen.getByText("記住"));
+    await vi.waitFor(() =>
+      expect(create).toHaveBeenLastCalledWith(
+        "大家都知道",
+        "大家都知道",
+        undefined,
+      ),
+    );
+  });
+
+  // FR-mem-31
+  it("filters_ask_the_server", async () => {
+    const listing = setup();
+    render(<MemoryPage />);
+    await screen.findByText("王小明");
+    pick("種類", "人");
+    await vi.waitFor(() =>
+      expect(listing).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ kind: "person" }),
+      ),
+    );
+  });
+
+  // FR-mem-34
+  it("an_alike_pair_can_be_merged_keeping_the_newer_or_both_kept", async () => {
+    setup();
+    const merge = vi.spyOn(memoryApi, "merge").mockResolvedValue(note());
+    const keep = vi
+      .spyOn(memoryApi, "keepBoth")
+      .mockResolvedValue({ ok: true });
+    render(<MemoryPage />);
+    fireEvent.click(await screen.findByText("整理建議（1）"));
+    fireEvent.click(screen.getByLabelText("合併（留下較新的）"));
+    await vi.waitFor(() => expect(merge).toHaveBeenCalledWith(3, 1));
+    const more = screen.getAllByLabelText("更多");
+    fireEvent.click(more[0] as HTMLElement);
+    fireEvent.click(screen.getByText("兩條都留著"));
+    await vi.waitFor(() => expect(keep).toHaveBeenCalledWith(1, 3));
+  });
+
+  // FR-mem-31
+  it("an_empty_memory_says_so", async () => {
+    setup([]);
+    render(<MemoryPage />);
+    expect(await screen.findByText("還沒有記憶")).toBeTruthy();
+  });
+});

@@ -26,7 +26,8 @@
     "expand.spec.ts",
     "zz-acp-client.spec.ts",
     "loop-ask.spec.ts",
-    "pages.spec.ts"
+    "pages.spec.ts",
+    "memory.spec.ts"
   ],
   "web/src/features/files/": [
     "files.spec.ts",
@@ -197,5 +198,10 @@
   ],
   "crates/app/": [
     "*"
+  ],
+  "web/src/features/memory/": [
+    "memory.spec.ts",
+    "pages.spec.ts",
+    "expand.spec.ts"
   ]
 }

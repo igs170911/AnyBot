@@ -505,3 +505,9 @@
   color: var(--ink);
   pointer-events: none;
 }
+
+/* 「用了 N 段記憶」 under a message: its own width, kept clear of the bubble's right edge */
+.mem-used {
+  margin: 0 0 var(--s2);
+  padding: 0 var(--s2);
+}

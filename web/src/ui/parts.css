@@ -222,6 +222,26 @@
   }
 }
 
+.ui-mem-card {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  max-width: 100%;
+  padding: 2px var(--s1);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+.ui-mem-card b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* DiffLines */
 .ui-diff {
   margin: 0;

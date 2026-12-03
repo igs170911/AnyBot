@@ -1,4 +1,5 @@
 import {
+  Brain,
   CircleStop,
   Copy,
   Download,
@@ -110,6 +111,14 @@ export function BotMenu({
       <MenuSep />
       {isBot ? (
         <>
+          <MenuItem
+            icon={Brain}
+            label={t("shell.menu.memory")}
+            onSelect={() => {
+              close();
+              go(`#/memory/bot/${bot.id}`);
+            }}
+          />
           <MenuItem
             icon={Copy}
             label={t("ui.pack.copy")}

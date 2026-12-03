@@ -27,7 +27,6 @@ pub(super) async fn sections(
 
 /// Look in memory for the latest message of the thread, unless that was done
 /// before (a retry, a regenerated answer or a later turn reuses what was kept).
-/// A message sent while the Bot worked brings none.
 pub(super) async fn carry(agent: &Agent, thread: &Thread, who: i64) -> Result<()> {
     let db = agent.db();
     let history = db.thread_history(thread.id).await?;
@@ -43,18 +42,31 @@ pub(super) async fn carry(agent: &Agent, thread: &Thread, who: i64) -> Result<()
     });
     let body: Value = serde_json::from_str(&last.data.body).unwrap_or(Value::Null);
     let text = body.get("text").and_then(Value::as_str).unwrap_or("");
-    let interjected = body.get("interjected").and_then(Value::as_bool) == Some(true);
-    if done || interjected || text.trim().is_empty() {
+    if done || text.trim().is_empty() {
         return Ok(());
     }
+    keep_for(agent, thread, who, last.seq, text).await?;
+    Ok(())
+}
+
+/// Look in memory for the message at `seq` and keep what was found in an event;
+/// returns the text for the model (empty when nothing was found). Also used for
+/// a message sent while the Bot worked, so it brings memory like any other.
+pub(super) async fn keep_for(
+    agent: &Agent,
+    thread: &Thread,
+    who: i64,
+    seq: u64,
+    text: &str,
+) -> Result<String> {
     let found = agent.context().memory_for_message(who, text).await;
     let mut event = NewEvent::new(
         "memory.carried",
         "system",
-        json!({ "seq": last.seq, "text": found }).to_string(),
+        json!({ "seq": seq, "text": found.text, "items": found.items }).to_string(),
     );
     event.thread_id = Some(thread.id);
     event.bot_id = Some(who);
-    db.append(event).await?;
-    Ok(())
+    agent.db().append(event).await?;
+    Ok(found.text)
 }

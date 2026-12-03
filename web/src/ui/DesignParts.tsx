@@ -12,6 +12,8 @@ import { FieldRow } from "./FieldRow";
 import { FilterBar } from "./FilterBar";
 import { IconButton } from "./IconButton";
 import { ListRow } from "./ListRow";
+import { MemoryLinkCard } from "./MemoryLinkCard";
+import { NoteEditDialog } from "./NoteEditDialog";
 import { RowActions } from "./RowActions";
 import { RowButton } from "./RowButton";
 import { SearchField } from "./SearchField";
@@ -32,6 +34,7 @@ import { TileCard } from "./TileCard";
 export function DesignParts() {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [card, setCard] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [pick, setPick] = useState("a");
@@ -150,6 +153,19 @@ export function DesignParts() {
         <Tag>{t("ui.design.tag")}</Tag>
         <RowButton>{t("ui.design.rowButton")}</RowButton>
       </div>
+      <div className="ds-row">
+        <MemoryLinkCard id={1}>{t("ui.design.noteCard")}</MemoryLinkCard>
+        <Button onClick={() => setNoteOpen(true)}>
+          {t("ui.design.openNote")}
+        </Button>
+      </div>
+      {noteOpen ? (
+        <NoteEditDialog
+          id={0}
+          title={t("ui.design.noteCard")}
+          onClose={() => setNoteOpen(false)}
+        />
+      ) : null}
       <Disclosure title={t("ui.design.disclosure")}>
         {t("ui.design.disclosureBody")}
       </Disclosure>

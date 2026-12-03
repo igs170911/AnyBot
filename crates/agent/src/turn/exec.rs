@@ -226,8 +226,14 @@ impl Turn<'_> {
                 body["attachments"] = json!(q.attachments);
             }
             let e: NewEvent = thread_event(self.thread, "chat.user", &body);
-            db.append(e).await?;
+            let seq = db.append(e).await?;
             said.push(crate::words::interjected(&q.text));
+            // it brings memory like any message (FR-mem-18)
+            let found =
+                super::carry::keep_for(self.agent, self.thread, self.who, seq, &q.text).await?;
+            if !found.trim().is_empty() {
+                said.push(crate::words::memory_found(&found));
+            }
         }
         Ok(said)
     }

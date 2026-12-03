@@ -58,6 +58,7 @@ export type {
   BotItem,
   ChatItem,
   ChatThread,
+  MemoryUse,
   MessagesPage,
   QueuedMessage,
   ThreadPage,

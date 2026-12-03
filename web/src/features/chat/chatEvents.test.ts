@@ -221,6 +221,7 @@ describe("group chat", () => {
     const user = (seq: number): ChatItem => ({
       kind: "user",
       attachments: [],
+      memory: [],
       seq,
       at_ms: 0,
       text: `m${seq}`,
@@ -268,5 +269,33 @@ describe("model switch note", () => {
     expect(item?.kind === "bot" && item.notes).toEqual([
       "改用 b・乙 繼續（a・甲：金鑰不能用）",
     ]);
+  });
+
+  // FR-mem-29
+  it("the_memory_found_for_a_message_goes_onto_it", () => {
+    let s = applyEvent(emptyChat, ev("chat.user", { text: "合約" }));
+    const at = s.items[0]?.seq;
+    s = applyEvent(
+      s,
+      ev("memory.carried", { seq: at, text: "x", items: [{ note_id: 3 }] }, 1),
+    );
+    const u = s.items[0];
+    expect(u?.kind === "user" && u.memory.length).toBe(1);
+  });
+
+  // FR-mem-27
+  it("what_the_tidying_wrote_is_a_margin_note_and_nothing_is_not", () => {
+    let s = applyEvent(emptyChat, ev("chat.user", { text: "問" }));
+    s = applyEvent(s, ev("memory.noted", { items: [] }, 1));
+    expect(s.items).toHaveLength(1);
+    s = applyEvent(
+      s,
+      ev(
+        "memory.noted",
+        { items: [{ note_id: 3, title: "王", action: "add" }] },
+        2,
+      ),
+    );
+    expect(s.items[1]?.kind).toBe("margin");
   });
 });

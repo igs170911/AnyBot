@@ -218,6 +218,8 @@ export const ui = {
     rowMenu: "更多",
     rowEdit: "修改",
     rowCopy: "複製",
+    noteCard: "記憶筆記",
+    openNote: "編輯筆記",
     rowDelete: "刪除",
   },
 };

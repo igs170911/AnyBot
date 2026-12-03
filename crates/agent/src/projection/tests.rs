@@ -258,3 +258,43 @@ fn reactions_are_folded_from_events_and_stay_with_their_version() {
         other => unreachable!("{other:?}"),
     }
 }
+
+// FR-mem-29
+#[test]
+fn the_memory_found_for_a_message_is_shown_on_it() {
+    let events = vec![
+        stored(1, None, "chat.user", &json!({ "text": "合約" })),
+        stored(
+            2,
+            None,
+            "memory.carried",
+            &json!({ "seq": 1, "text": "x", "items": [{ "note_id": 7, "title": "合約", "place": 1 }] }),
+        ),
+        stored(3, None, "chat.user", &json!({ "text": "別的" })),
+        stored(4, None, "memory.carried", &json!({ "seq": 3, "text": "" })),
+    ];
+    let items = project(&events);
+    assert!(
+        matches!(&items[0], Item::User { memory, .. } if memory.len() == 1 && memory[0]["note_id"] == 7)
+    );
+    assert!(matches!(&items[1], Item::User { memory, .. } if memory.is_empty()));
+}
+
+// FR-mem-27
+#[test]
+fn what_the_tidying_wrote_is_a_margin_note_and_an_empty_one_is_not() {
+    let events = vec![
+        stored(1, None, "chat.user", &json!({ "text": "我換電話了" })),
+        stored(
+            2,
+            None,
+            "memory.noted",
+            &json!({ "items": [{ "note_id": 3, "title": "王小明", "action": "update",
+                "version": 5, "before": 4, "text": "電話 0912" }] }),
+        ),
+        stored(3, None, "memory.noted", &json!({ "items": [] })),
+    ];
+    let items = project(&events);
+    assert_eq!(items.len(), 2);
+    assert!(matches!(&items[1], Item::Margin { items, .. } if items[0]["title"] == "王小明"));
+}

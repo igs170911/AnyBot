@@ -84,6 +84,6 @@ impl Agent {
         let events = self.db().thread_history(thread.id).await?;
         Ok(project(&events)
             .into_iter()
-            .rfind(|i| !matches!(i, Item::Notice { .. })))
+            .rfind(|i| !matches!(i, Item::Notice { .. } | Item::Margin { .. })))
     }
 }

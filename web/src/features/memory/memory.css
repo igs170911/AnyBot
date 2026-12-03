@@ -1,0 +1,40 @@
+/* Layout only: the look comes from ui/. */
+.mem-add {
+  display: flex;
+  gap: var(--s1);
+}
+
+.mem-add .ui-field {
+  flex: 1;
+}
+
+.mem-stats {
+  margin: 0;
+}
+
+.mem-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mem-chunk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s2) 0;
+}
+
+.mem-chunk + .mem-chunk {
+  border-top: 1px solid var(--line);
+}
+
+.mem-source {
+  text-decoration: none;
+}
+
+.mem-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}

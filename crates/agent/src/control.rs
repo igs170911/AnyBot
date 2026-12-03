@@ -49,7 +49,7 @@ impl Agent {
         let events = self.db().thread_history(thread_id).await?;
         match project(&events)
             .into_iter()
-            .rfind(|i| !matches!(i, Item::Notice { .. }))
+            .rfind(|i| !matches!(i, Item::Notice { .. } | Item::Margin { .. }))
         {
             Some(Item::Bot {
                 status: Status::Interrupted,

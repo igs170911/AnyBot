@@ -2,6 +2,7 @@ import type { Messages } from "../zh-TW";
 
 export const shell: Messages["shell"] = {
   menu: {
+    memory: "Memory…",
     options: "{name} options",
     unpin: "Unpin",
     pin: "Pin",

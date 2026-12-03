@@ -28,6 +28,7 @@ pub fn routes() -> Router<AppState> {
         .route("/memory", get(list).post(create))
         .route("/memory/suggestions", get(suggestions))
         .route("/memory/merge", post(merge))
+        .route("/memory/keep", post(keep))
         .route("/memory/{id}", get(one).put(change))
         .route("/memory/{id}/delete", post(delete))
         .route("/memory/{id}/restore", post(restore))
@@ -70,6 +71,8 @@ struct ListQuery {
     by: Option<String>,
     deleted: Option<bool>,
     q: Option<String>,
+    /// Only what this Bot sees; with `scope=bot` only what is its own.
+    bot: Option<i64>,
 }
 
 async fn list(
@@ -78,20 +81,22 @@ async fn list(
 ) -> Result<Json<Value>, ApiError> {
     let db = state.db();
     let keep = |s: Option<String>| s.filter(|s| !s.is_empty() && s != "all");
+    // `scope` is `bot` (a Bot's own), `all` (shared, 「關於你」) or `any`
+    let scope = q.scope.filter(|s| !s.is_empty() && s != "any");
     let mut notes = db
         .memory_list(MemFilter {
             kind: keep(q.kind),
-            scope: keep(q.scope),
+            scope,
             pinned: q.pinned,
             by: keep(q.by),
             deleted: q.deleted.unwrap_or(false),
-            bot: None,
+            bot: q.bot,
         })
         .await?;
     let word = q.q.as_deref().map(str::trim).filter(|s| !s.is_empty());
     if let Some(word) = word {
         let ask = Ask {
-            bot: None,
+            bot: q.bot,
             limit: FOUND_MAX,
             now_ms: now_ms(),
         };
@@ -184,22 +189,31 @@ struct Body {
     scope: Option<String>,
     pinned: Option<bool>,
     body: Option<String>,
+    /// For a new note: the Bot it belongs to; without it the note is shared (「關於你」).
+    bot: Option<i64>,
 }
 
 async fn create(
     State(state): State<AppState>,
     Json(b): Json<Body>,
 ) -> Result<Json<Value>, ApiError> {
-    let scope = b.scope.unwrap_or_else(|| "all".into());
-    if scope != "all" {
-        return Err(ApiError::bad("note_scope"));
-    }
+    let (scope, owner_bot) = match b.bot {
+        Some(bot) => {
+            let known = state.db().get_bot(bot).await?;
+            if known.is_none_or(|k| k.kind != "bot") {
+                return Err(ApiError::bad("note_scope"));
+            }
+            ("bot", Some(bot))
+        }
+        None => ("all", None),
+    };
     let n = notes::save(
         state.db(),
         NoteWrite {
             title: b.title,
             kind: b.kind,
-            scope: Some(scope),
+            scope: Some(scope.into()),
+            owner_bot,
             pinned: b.pinned,
             body: b.body.unwrap_or_default(),
             made_by: "user".into(),
@@ -289,4 +303,20 @@ async fn merge(
         .await
         .map_err(map_error)?;
     Ok(Json(summary(&n)))
+}
+
+async fn keep(
+    State(state): State<AppState>,
+    Json(m): Json<Merge2>,
+) -> Result<Json<Value>, ApiError> {
+    suggest::keep_both(state.db(), m.a, m.b)
+        .await
+        .map_err(map_error)?;
+    Ok(Json(json!({"ok": true})))
+}
+
+#[derive(Deserialize)]
+struct Merge2 {
+    a: i64,
+    b: i64,
 }
