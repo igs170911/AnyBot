@@ -16,6 +16,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.not_found_provider", "找不到這個服務"),
     ("err.not_found_secret", "找不到這筆秘密"),
     ("err.not_found_file", "找不到這個檔案"),
+    ("err.not_found_note", "找不到這篇筆記"),
+    ("err.note_title", "標題要 1 到 80 個字，不能換行"),
+    ("err.note_taken", "已經有一篇叫這個名字的筆記"),
+    ("err.note_scope", "沒有主人的筆記只能給全部的 Bot"),
     ("err.table_unreadable", "讀不了這份試算表"),
     ("err.price_bad", "價格要是 0 到 1,000,000 的數字"),
     ("err.workdir_outside", "這個位置不在工作資料夾裡"),
@@ -210,6 +214,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.browser.close_when_done.help",
         "一輪結束、沒有別的工作在用瀏覽器時，就關掉整個瀏覽器（登入資料會留著）。",
     ),
+    ("settings.browser.confirm_s.label", "送出後確認幾秒"),
+    (
+        "settings.browser.confirm_s.help",
+        "Bot 送出東西後，會重讀頁面這麼久，確認它真的送出去了。",
+    ),
+    ("settings.browser.post_keep_days.label", "發文紀錄保留幾天"),
+    (
+        "settings.browser.post_keep_days.help",
+        "同一個設定檔對同一篇文章，這麼多天內只能回一次。",
+    ),
     ("err.bad_browser_profile", "設定檔名稱要 1 到 60 個字"),
     ("settings.files.max_mb.label", "單一檔案上限（MB）"),
     (
@@ -250,5 +264,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.bot.skills.mode.help",
         "全部技能都會，或只會勾選的。",
+    ),
+    ("settings.bot.memory.curate.label", "背景整理記憶"),
+    (
+        "settings.bot.memory.curate.help",
+        "對話停下來之後，自動把值得記的事寫進記憶；關掉就只記你明講的。",
     ),
 ];

@@ -32,7 +32,7 @@ if [ "$WEB" = 1 ]; then
   npm run --silent typecheck
   # shellcheck disable=SC2086
   [ -z "$WEBFILES" ] || npm exec --no -- biome check --error-on-warnings --no-errors-on-unmatched $WEBFILES
-  npm run --silent tokens
+  npm run --silent check-ui
   # shellcheck disable=SC2086
   [ -z "$WEBFILES" ] || npm exec --no -- vitest related --run --passWithNoTests $WEBFILES
 fi

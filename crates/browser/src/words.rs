@@ -148,7 +148,7 @@ pub const NOTE_REREAD: &str = "頁面變了就重新 read；編號找不到時�
 
 pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
 
-pub const NOTE_LOGIN: &str = "需要登入或碰到驗證碼時，不要硬試，問使用者。";
+pub const NOTE_LOGIN: &str = "需要登入時，先用 vault_list 看有沒有存過；有的話用 type 帶 secret 和 field 填（不要自己問密碼、也看不到值）。沒存過，或碰到圖形驗證碼時，不要硬試，問使用者。";
 
 #[cfg(test)]
 mod tests;
@@ -196,6 +196,8 @@ pub fn dialog_answered(accept: bool) -> String {
 
 pub const EVAL_WRITES: &str =
     "eval 只能讀頁面，這段腳本會改東西，沒有執行。要改頁面請用 click、type 這些動作。";
+pub const EVAL_AFTER_SECRET: &str =
+    "這個分頁填過秘密（帳密、卡片），之後不能再用 eval。要看頁面請用 read 或 screenshot。";
 pub const NOT_FILE_INPUT: &str = "這個元素不是選檔案的欄位，不能用 upload";
 
 pub fn no_such_file(path: &str) -> String {
@@ -220,8 +222,6 @@ pub fn eval_result(v: &str) -> String {
     format!("結果：{v}")
 }
 
-pub const NO_SENT_LOG: &str = "還沒有發文紀錄";
-
 pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不開瀏覽器，不能登入、不能點）。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
 pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
 pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
@@ -241,4 +241,94 @@ pub fn fetch_failed(why: &str) -> String {
 
 pub fn fetch_redirect_blocked(url: &str, why: &str) -> String {
     format!("轉址到 {url} 被擋下：{why}")
+}
+
+pub const NO_VAULT: &str = "這裡沒有秘密庫，不能填秘密";
+pub const FILL_NEED_FIELD: &str = "要填哪一欄：field 要寫 username、password 或 otp（卡片：number、expiry、cvv、holder；聯絡資訊：name、phone、email、address）";
+pub const FILL_NO_VALUE: &str = "這筆秘密沒有這一欄的值";
+pub const FILL_URL_CHANGED: &str = "等待核准的時候分頁換了網址，已取消填入";
+pub const FILL_CARD_HTTPS: &str = "卡片只填進 https 的網頁（本機 localhost 除外），這個網頁不是";
+pub const FILL_NO_FIELD: &str = "頁面上找不到這一欄；可以先 read，再用 id 指定";
+
+pub fn no_such_secret(id: i64) -> String {
+    format!("沒有編號 {id} 的秘密；用 vault_list 看有哪些")
+}
+
+pub fn not_fillable(name: &str) -> String {
+    format!("「{name}」不是登入資訊、卡片或聯絡資訊，不能填進網頁")
+}
+
+pub fn bad_fill_field(field: &str) -> String {
+    format!("這種秘密沒有「{field}」這一欄")
+}
+
+pub fn fill_refused(why: &str) -> String {
+    format!("沒有填入：{why}")
+}
+
+pub fn secret_filled(name: &str, field: &str, label: &str) -> String {
+    format!("已把「{name}」的 {field} 填進「{label}」（值不顯示）")
+}
+
+/// Button texts that send what is in the box; the whole text must be one of these (FR-br-16).
+pub const SEND_WORDS: &[&str] = &[
+    "送出", "發佈", "發文", "傳送", "貼文", "回覆", "post", "send", "publish", "submit", "reply",
+];
+
+pub fn already_replied(days: i64, url: &str) -> String {
+    let when = if days <= 0 {
+        "今天".to_owned()
+    } else {
+        format!("{days} 天前")
+    };
+    format!("沒有送出：這個帳號{when}回過這一篇（{url}）。同一篇不要再回，換下一篇。")
+}
+
+pub fn post_log_unreadable(why: &str) -> String {
+    format!("沒有送出：發文紀錄讀不出來（{why}），沒辦法確定這一篇回過沒有")
+}
+
+pub const NOT_SENT: &str =
+    "沒有送出：字還留在輸入框裡，這一下沒有把它送出去。先看畫面確認，不要直接再送一次。";
+
+pub fn sent_ok(post: &str, link: &str) -> String {
+    if link.is_empty() {
+        format!("已送出：{post}（頁面上看得到，沒找到它自己的網址）")
+    } else {
+        format!("已送出：{link}")
+    }
+}
+
+pub const SENT_UNCONFIRMED: &str =
+    "還沒確認：輸入框清空了，但頁面上還沒看到這段字。不要再送一次，先回原本那篇看看。";
+
+pub fn post_log_failed(why: &str) -> String {
+    format!("字已經送出了，但發文紀錄寫不進去（{why}）：同一篇之後可能被重複回覆，請告訴使用者")
+}
+
+pub fn ago(ms: i64) -> String {
+    let mins = ms / 60_000;
+    if mins < 60 {
+        format!("{} 分鐘前", mins.max(1))
+    } else if mins < 24 * 60 {
+        format!("{} 小時前", mins / 60)
+    } else {
+        format!("{} 天前", mins / (24 * 60))
+    }
+}
+
+pub fn no_posts(days: i64) -> String {
+    format!("這個設定檔 {days} 天內沒有發文紀錄")
+}
+
+pub fn posts_head(n: usize, profile: &str) -> String {
+    format!("設定檔「{profile}」最近的發文（{n} 筆，新的在前）：")
+}
+
+pub fn post_line(when: &str, post: &str, sent: &str) -> String {
+    if sent.is_empty() {
+        format!("- {when} 回覆 {post}")
+    } else {
+        format!("- {when} 回覆 {post} → {sent}")
+    }
 }

@@ -1,0 +1,115 @@
+//! Tests of the post log.
+
+use super::{NewBrowserPost, PostFilter};
+use crate::Db;
+use crate::test_support::temp_dir;
+
+fn post(profile: i64, url: &str) -> NewBrowserPost {
+    NewBrowserPost {
+        profile_id: profile,
+        bot_id: 1,
+        thread_id: 1,
+        site: "example.test".into(),
+        post_url: url.into(),
+        sent_url: String::new(),
+        text: "hello".into(),
+    }
+}
+
+// FR-br-17
+#[tokio::test]
+async fn a_profile_is_found_by_id_for_the_same_article_only() {
+    let db = Db::open(&temp_dir("posts-find")).unwrap();
+    db.record_browser_post(post(1, "a.test/p/1"), 60)
+        .await
+        .unwrap();
+    assert!(
+        db.recent_browser_post(1, "a.test/p/1", 60)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        db.recent_browser_post(2, "a.test/p/1", 60)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        db.recent_browser_post(1, "a.test/p/2", 60)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+// FR-br-17, FR-br-24
+#[tokio::test]
+async fn posts_older_than_the_keep_days_do_not_count_and_are_dropped() {
+    let db = Db::open(&temp_dir("posts-old")).unwrap();
+    db.record_browser_post(post(1, "a.test/p/1"), 60)
+        .await
+        .unwrap();
+    db.write(|c| {
+        c.execute(
+            "UPDATE browser_posts SET created_ms = created_ms - 61 * 86400000",
+            [],
+        )?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    assert!(
+        db.recent_browser_post(1, "a.test/p/1", 60)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    db.record_browser_post(post(1, "a.test/p/2"), 60)
+        .await
+        .unwrap();
+    let all = db.browser_posts(PostFilter::default()).await.unwrap();
+    assert_eq!(all.len(), 1, "the old one was dropped");
+}
+
+// FR-br-22
+#[tokio::test]
+async fn the_log_can_be_filtered_by_bot_site_and_date() {
+    let db = Db::open(&temp_dir("posts-filter")).unwrap();
+    db.record_browser_post(post(1, "a.test/1"), 60)
+        .await
+        .unwrap();
+    let mut other = post(1, "b.test/1");
+    other.bot_id = 2;
+    other.site = "b.test".into();
+    db.record_browser_post(other, 60).await.unwrap();
+    let by = |f: PostFilter| {
+        let db = db.clone();
+        async move { db.browser_posts(f).await.unwrap().len() }
+    };
+    assert_eq!(by(PostFilter::default()).await, 2);
+    assert_eq!(
+        by(PostFilter {
+            bot_id: Some(2),
+            ..Default::default()
+        })
+        .await,
+        1
+    );
+    assert_eq!(
+        by(PostFilter {
+            site: Some("b.test".into()),
+            ..Default::default()
+        })
+        .await,
+        1
+    );
+    assert_eq!(
+        by(PostFilter {
+            from_ms: Some(i64::MAX),
+            ..Default::default()
+        })
+        .await,
+        0
+    );
+}

@@ -59,7 +59,7 @@ export type ContextSummaryBody = { text: string; keep_from_seq: number; recent_u
 /** `gate.decided` (v1): the permission gate let a call run or blocked it */
 export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string };
 /** `gate.asked` (v1): the permission gate asks the person (approval card) */
-export type GateAskedBody = { id: string; thread_id: number; tool: string; machine: string; mode: string; why: string; unreadable: string | null; rule: { id: number; category: string; action: string; target: string; note: string } | null; shown: string; actions: { category: string; action: string; target: string; outcome: string }[]; drafts: { category: string; action: string; target: string; machine: string }[]; allow_always?: boolean | null; deadline_ms: number };
+export type GateAskedBody = { id: string; thread_id: number; tool: string; machine: string; mode: string; why: string; unreadable: string | null; rule: { id: number; category: string; action: string; target: string; note: string } | null; shown: string; actions: { category: string; action: string; target: string; outcome: string }[]; drafts: { category: string; action: string; target: string; machine: string }[]; allow_always?: boolean | null; warning?: string | null; deadline_ms: number };
 /** `gate.answered` (v1): the approval card was answered */
 export type GateAnsweredBody = { id: string; choice: string };
 /** `gate.rules_changed` (v1): a Bot's permission rules changed */
@@ -122,6 +122,12 @@ export type AuthLogoutBody = { device_id: string };
 export type DeviceRevokedBody = { device_id: string; by: string };
 /** `auth.password_reset` (v1): the password was reset on the host */
 export type AuthPasswordResetBody = { devices_logged_out: number; where: string };
+/** `memory.changed` (v1): a memory note was written, deleted or brought back */
+export type MemoryChangedBody = { note_id: number };
+/** `memory.carried` (v1): the memory found for a user message when it was sent (kept as it was) */
+export type MemoryCarriedBody = { seq: number; text: string };
+/** `memory.noted` (v1): the background tidying wrote notes after a conversation (shown in the chat as a margin note) */
+export type MemoryNotedBody = { items: { note_id: number; title: string; action: "add" | "append" | "update" | "stale"; version: number | null; before: number | null; text: string }[] };
 /** `test` (v1): a test event from the diagnostics page */
 export type TestBody = { text: string };
 
@@ -188,6 +194,9 @@ export type EventBodies = {
   "auth.logout": AuthLogoutBody;
   "device.revoked": DeviceRevokedBody;
   "auth.password_reset": AuthPasswordResetBody;
+  "memory.changed": MemoryChangedBody;
+  "memory.carried": MemoryCarriedBody;
+  "memory.noted": MemoryNotedBody;
   "test": TestBody;
 };
 
@@ -256,5 +265,8 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.logout": 1,
   "device.revoked": 1,
   "auth.password_reset": 1,
+  "memory.changed": 1,
+  "memory.carried": 1,
+  "memory.noted": 1,
   "test": 1,
 };

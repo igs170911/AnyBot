@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   Copy,
   Download,
   Ellipsis,
@@ -130,14 +129,5 @@ export function BotHeader({
         )}
       </div>
     </header>
-  );
-}
-
-export function BackLink() {
-  return (
-    <a href="#/manage/bot" className="back-link">
-      <ArrowLeft size={15} />
-      Bot
-    </a>
   );
 }

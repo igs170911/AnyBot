@@ -312,6 +312,7 @@ const GATE: [EventDef; 5] = [
                 Ts("{ category: string; action: string; target: string; machine: string }[]"),
             ),
             opt("allow_always", Bool),
+            opt("warning", Str),
             f("deadline_ms", Int),
         ],
     ),

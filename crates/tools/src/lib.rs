@@ -19,6 +19,7 @@
 mod args;
 mod ask;
 mod builtin;
+mod curate;
 mod describe;
 mod gate;
 mod notes;
@@ -37,6 +38,7 @@ mod tests;
 
 pub use ask::{ASK_WAIT, Questions};
 pub use builtin::{builtin_tools, utc_text};
+pub use curate::{Curator, ModelAsk, NoCurator};
 pub use describe::{Note, render};
 pub use gate::{Gate, GateCall, NoGate, Verdict};
 pub use notes::{NOTES_EVENT, notes_text};

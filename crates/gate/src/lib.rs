@@ -396,3 +396,6 @@ mod protected_tests;
 
 #[cfg(test)]
 mod narrow_tests;
+
+#[cfg(test)]
+mod secret_tests;

@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 import { t, useT } from "../i18n";
 import { api } from "../lib/api";
-import { Button } from "./Button";
+import { Dialog } from "./Dialog";
 import { reasonOf, toast } from "./toastStore";
 
 /** 「刪除 Ann？」 with how many conversations go with it. */
@@ -19,18 +19,14 @@ export function BotDeleteDialog({
 }) {
   useT();
   return (
-    <div className="overlay">
-      <div className="dialog" role="dialog" aria-label={t("bots.delete")}>
-        <h2>{t("bots.deleteAsk", { name })}</h2>
-        <p className="sub">{t("bots.deleteBody", { n: threads })}</p>
-        <div className="actions">
-          <Button onClick={cancel}>{t("bots.cancel")}</Button>
-          <Button variant="primary" onClick={confirm}>
-            {t("bots.delete")}
-          </Button>
-        </div>
-      </div>
-    </div>
+    <Dialog
+      title={t("bots.deleteAsk", { name })}
+      label={t("bots.delete")}
+      onClose={cancel}
+      confirm={{ label: t("bots.delete"), onClick: confirm, variant: "danger" }}
+    >
+      <p className="sub">{t("bots.deleteBody", { n: threads })}</p>
+    </Dialog>
   );
 }
 

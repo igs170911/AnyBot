@@ -111,6 +111,7 @@ impl Agent {
                 .plain_messages(&thread, &before, Some(&m.model))
                 .await?,
         );
+        self.inner.curator.before_summary(thread.id).await;
         let got = summarize(self.inner.gateway.clone(), m.provider_id, m.model, text).await;
         let text = match got {
             Ok(t) if !t.trim().is_empty() => t,

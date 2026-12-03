@@ -8,6 +8,7 @@ import { BotPage } from "./BotPage";
 import { NewBotDialog } from "./NewBotDialog";
 import "./bots.css";
 import { Button } from "../../../ui/Button";
+import { Page } from "../../../ui/Page";
 
 function Grid({ openNew }: { openNew: boolean }) {
   useT();
@@ -38,13 +39,15 @@ function Grid({ openNew }: { openNew: boolean }) {
   }
 
   return (
-    <>
-      <div className="page-head">
+    <Page
+      title="Bot"
+      actions={
         <Button onClick={() => setAdding(true)}>
           <Plus size={16} />
           {t("bots.newBot")}
         </Button>
-      </div>
+      }
+    >
       {error && <p className="msg bad">{error}</p>}
       {bots && (
         <ul className="tiles big">
@@ -90,16 +93,11 @@ function Grid({ openNew }: { openNew: boolean }) {
           created={(id) => go(`#/manage/bot/${id}`)}
         />
       )}
-    </>
+    </Page>
   );
 }
 
 export function BotsPage({ sub }: { sub?: string }) {
   if (sub && sub !== "new") return <BotPage key={sub} who={sub} />;
-  return (
-    <>
-      <h1>Bot</h1>
-      <Grid key={sub} openNew={sub === "new"} />
-    </>
-  );
+  return <Grid key={sub} openNew={sub === "new"} />;
 }

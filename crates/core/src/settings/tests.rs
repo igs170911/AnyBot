@@ -130,5 +130,5 @@ fn the_cut_settings_are_not_in_the_list() {
     for key in CUT_SETTINGS {
         assert!(find(key).is_none(), "{key}");
     }
-    assert_eq!(SETTINGS.len(), 19);
+    assert_eq!(SETTINGS.len(), 22);
 }

@@ -32,6 +32,18 @@ impl Vault {
             .reveal_for_request(db, id)
             .await?
             .ok_or(Error::NoSuchSecret(id))?;
+        self.record_use(db, id, &info.name, using).await?;
+        Ok(value)
+    }
+
+    /// Write down one use of secret `id` by a Bot: the last-used columns and an activity event (never the value).
+    pub(in crate::secrets) async fn record_use(
+        &self,
+        db: &Db,
+        id: i64,
+        name: &str,
+        using: Use<'_>,
+    ) -> Result<()> {
         let (bot, purpose) = (using.bot_id, using.purpose.to_owned());
         db.write(move |c| {
             let by: String = c
@@ -48,12 +60,12 @@ impl Vault {
         let mut ev = NewEvent::new(
             "secret",
             "bot",
-            json!({"action": "use", "id": id, "name": info.name, "purpose": using.purpose, "approved_by": using.approved_by})
+            json!({"action": "use", "id": id, "name": name, "purpose": using.purpose, "approved_by": using.approved_by})
                 .to_string(),
         );
         ev.bot_id = Some(using.bot_id);
         db.append(ev).await?;
-        Ok(value)
+        Ok(())
     }
 
     /// Every `(name, value)`, opened. For the output filter only. A login,

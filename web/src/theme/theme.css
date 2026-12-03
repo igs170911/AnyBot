@@ -28,6 +28,10 @@
   --fs-body: 14px;
   --fs-answer: 15.5px;
   --fs-caption: 12px;
+  /* the one page column (pages and chat), the focus ring, input height (docs/UI.md) */
+  --col: 720px;
+  --focus: 2px solid var(--acc);
+  --field-h: 36px;
   /* status colours: text and soft background */
   --st-ok: #2e7d3f;
   --st-ok-bg: #e4f2e7;

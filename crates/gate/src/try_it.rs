@@ -28,6 +28,8 @@ fn action(category: &'static str, action: &'static str, target: String) -> Actio
         words: Vec::new(),
         text: String::new(),
         block_only: false,
+        each_time: false,
+        phishing: false,
     }
 }
 

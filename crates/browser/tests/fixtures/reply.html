@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Reply page</title></head>
+<body>
+<h1>An article</h1>
+<textarea id="box" placeholder="Write a reply"></textarea>
+<input id="search" placeholder="Search here">
+<button id="b-reply" type="button" onclick="reply()">Reply</button>
+<button id="b-post" type="button" onclick="document.getElementById('box').value=''">Post</button>
+<button id="b-send" type="button">Send</button>
+<button id="b-postal" type="button" onclick="document.getElementById('out').textContent='postal ok'">postal</button>
+<p id="out">Nothing yet</p>
+<div id="comments"></div>
+<script>
+var n = 0;
+function reply() {
+  var box = document.getElementById('box');
+  var d = document.createElement('div');
+  var s = document.createElement('span');
+  s.textContent = box.value;
+  var a = document.createElement('a');
+  a.href = '/comment-' + (++n);
+  a.textContent = 'permalink';
+  d.appendChild(s);
+  d.appendChild(a);
+  document.getElementById('comments').appendChild(d);
+  box.value = '';
+}
+</script>
+</body></html>

@@ -71,6 +71,7 @@ mod tests {
     // eight digits, the last six are what a 6-digit code is.
     const SECRET: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 
+    // FR-sec-5
     #[test]
     fn rfc6238_vectors() {
         for (t, want) in [

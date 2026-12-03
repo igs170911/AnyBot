@@ -1,0 +1,33 @@
+import type { ReactNode } from "react";
+import "./parts.css";
+
+/** A tile of a grid (Bots, file thumbnails): the picture, the name centred under it. */
+export function TileCard({
+  name,
+  href,
+  onClick,
+  children,
+}: {
+  name: string;
+  href?: string;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  const body = (
+    <>
+      <span className="ui-tile-pic">{children}</span>
+      <span className="ui-tile-name">{name}</span>
+    </>
+  );
+  if (href !== undefined)
+    return (
+      <a className="ui-tile" href={href}>
+        {body}
+      </a>
+    );
+  return (
+    <button type="button" className="ui-tile" onClick={onClick}>
+      {body}
+    </button>
+  );
+}

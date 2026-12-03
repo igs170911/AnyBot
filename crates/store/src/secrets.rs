@@ -6,6 +6,7 @@
 //! [`Vault::reveal_for_request`], for the code that is about to send it.
 
 mod checks;
+mod fill;
 mod key_source;
 mod kinds;
 mod placeholder;
@@ -34,6 +35,7 @@ use tokio::sync::Mutex;
 use crate::Db;
 use crate::error::{Error, Result};
 use crate::settings::now_ms;
+pub use fill::Fill;
 pub use key_source::{FileSource, Key, KeySource, Standard};
 pub use kinds::MAX_SITES;
 pub use placeholder::{CommandKeyHint, Resolved};

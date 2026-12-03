@@ -3,7 +3,7 @@
 //! which have a newer version at their source. Adding or updating one goes
 //! through the confirm card like everything else.
 
-use anybot_store::{Db, MarketRow, Origin, SkillRow};
+use anybot_store::{Db, MarketRow, SkillOrigin, SkillRow};
 
 use crate::builtin;
 use crate::error::{Error, Result};
@@ -58,9 +58,9 @@ fn builtin_hash(key: &str) -> Option<String> {
 /// The installed skill a line stands for, and whether it was installed from that very source.
 fn find<'a>(
     row: &MarketRow,
-    origins: &'a [Origin],
+    origins: &'a [SkillOrigin],
     skills: &[SkillRow],
-) -> Option<(&'a Origin, bool)> {
+) -> Option<(&'a SkillOrigin, bool)> {
     let marker = format!("builtin:{}", row.reference);
     let exact = origins.iter().find(|o| {
         o.source_ref == marker

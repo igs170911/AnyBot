@@ -46,7 +46,7 @@ pub struct NewPending {
 
 /// Where an installed skill came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Origin {
+pub struct SkillOrigin {
     /// The skill's id.
     pub skill_id: i64,
     /// What it was installed from.
@@ -186,13 +186,13 @@ impl Db {
     }
 
     /// Where every skill in the library came from.
-    pub async fn skill_origins(&self) -> Result<Vec<Origin>> {
+    pub async fn skill_origins(&self) -> Result<Vec<SkillOrigin>> {
         self.read(|c| {
             let mut st = c.prepare(
                 "SELECT id, source_ref, source_hash, builtin_key FROM skills WHERE deleted_ms IS NULL ORDER BY id",
             )?;
             let rows = st.query_map([], |r| {
-                Ok(Origin {
+                Ok(SkillOrigin {
                     skill_id: r.get(0)?,
                     source_ref: r.get(1)?,
                     source_hash: r.get(2)?,

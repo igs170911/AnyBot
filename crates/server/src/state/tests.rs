@@ -135,3 +135,40 @@ async fn a_shutdown_begun_before_anyone_listens_is_still_seen() {
         .await
         .expect("shutting_down() resolves after an earlier begin_shutdown()");
 }
+
+// FR-bot-16, FR-br-1
+#[tokio::test]
+async fn a_bot_with_the_browser_switch_on_is_offered_browser_and_web_fetch() {
+    let s = anybot_tools::test_support::setup("state_browser", 0).await;
+    let state = crate::AppState::new(s.db.clone(), vault_of(&s.db));
+    let names = |tools: Vec<Arc<dyn Tool>>| -> Vec<String> {
+        tools.iter().map(|t| t.name().to_owned()).collect()
+    };
+    let off = state.agent().toolbox().offered(&s.db, s.bot).await;
+    assert!(
+        !names(off).contains(&"browser".to_owned()),
+        "off by default"
+    );
+    s.db.set_setting("bot.tools.browser", Target::Bot(s.bot), json!(true), "test")
+        .await
+        .unwrap();
+    let on = names(state.agent().toolbox().offered(&s.db, s.bot).await);
+    assert!(on.contains(&"browser".to_owned()), "{on:?}");
+    assert!(on.contains(&"web_fetch".to_owned()), "{on:?}");
+}
+
+// FR-sec-13: the browser the program wires can fill saved secrets, so `type` with a
+// `secret` does not stop at "no vault" (it goes on to need a tab).
+#[tokio::test]
+async fn the_browser_tool_of_the_program_has_the_vault() {
+    let s = anybot_tools::test_support::setup("state-browser-vault", 0).await;
+    let state = crate::AppState::new(s.db.clone(), vault_of(&s.db));
+    let check: Arc<dyn anybot_tools::PermitCheck> = Arc::new(anybot_tools::test_support::AcceptAll);
+    let tools = state.browser.tools(&check);
+    let tool = tools.iter().find(|t| t.name() == "browser").unwrap();
+    let (ctx, _stop) = s.ctx("call-1");
+    let args = json!({"action": "type", "secret": 1, "field": "password"});
+    let out = tool.run(args, ctx).await;
+    assert!(out.is_error);
+    assert!(!out.text.contains("秘密庫"), "{}", out.text);
+}

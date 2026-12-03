@@ -44,7 +44,8 @@ async fn ended(s: &Setup) -> Value {
 async fn a_bot_with_no_model_starts_a_turn_and_ends_it_failed_for_that_reason() {
     let s = setup("machine-nomodel", 0).await;
     say_and_wait(&s, "hi").await;
-    let k = kinds(&s.db, s.thread).await;
+    let mut k = kinds(&s.db, s.thread).await;
+    k.retain(|k| k != "memory.carried");
     assert_eq!(&k[..2], ["chat.user", "turn.started"]);
     let body = ended(&s).await;
     assert_eq!(body["reason"], "failed");

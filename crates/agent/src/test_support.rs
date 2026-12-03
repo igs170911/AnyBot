@@ -64,6 +64,8 @@ pub struct Fake {
     /// Requests for thread titles seen (they set `max_tokens`).
     pub titles: Mutex<Vec<(i64, Request)>>,
     title_steps: Mutex<Option<Vec<Step>>>,
+    /// Like `title_steps`, for one provider only (wins over it).
+    title_steps_of: Mutex<HashMap<i64, Vec<Step>>>,
 }
 
 impl Fake {
@@ -79,6 +81,11 @@ impl Fake {
     /// What the model answers when asked for a title.
     pub fn title_script(&self, steps: Vec<Step>) {
         *self.title_steps.lock().unwrap() = Some(steps);
+    }
+
+    /// What one provider answers when asked for a title (or any one-off question).
+    pub fn title_script_for(&self, provider: i64, steps: Vec<Step>) {
+        self.title_steps_of.lock().unwrap().insert(provider, steps);
     }
 
     pub fn title_calls(&self) -> Vec<(i64, Request)> {
@@ -99,7 +106,13 @@ impl Gateway for Fake {
     {
         let steps = if req.max_tokens.is_some() {
             self.titles.lock().unwrap().push((provider_id, req));
-            let own = self.title_steps.lock().unwrap().clone();
+            let own = self
+                .title_steps_of
+                .lock()
+                .unwrap()
+                .get(&provider_id)
+                .cloned();
+            let own = own.or_else(|| self.title_steps.lock().unwrap().clone());
             own.unwrap_or_else(|| vec![Step::Text("標題"), Step::Done])
         } else {
             let with_image = req.messages.iter().any(anybot_provider::Message::has_image);
@@ -203,8 +216,26 @@ pub async fn build(
     gateway: Arc<dyn Gateway>,
     tools: Toolbox,
 ) -> (Db, Agent, i64, i64) {
+    build_with(
+        name,
+        providers,
+        gateway,
+        tools,
+        Arc::new(anybot_tools::NoContext),
+    )
+    .await
+}
+
+/// Like [`build`] with a prompt context (skills, memory) of the test's own.
+pub async fn build_with(
+    name: &str,
+    providers: usize,
+    gateway: Arc<dyn Gateway>,
+    tools: Toolbox,
+    context: Arc<dyn anybot_tools::PromptContext>,
+) -> (Db, Agent, i64, i64) {
     let db = temp_db(name);
-    let agent = Agent::with_toolbox(db.clone(), gateway, tools);
+    let agent = Agent::with_toolbox(db.clone(), gateway, tools).with_prompt_context(context);
     let mut models = Vec::new();
     for i in 0..providers {
         let p = db

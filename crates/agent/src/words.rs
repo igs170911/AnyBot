@@ -85,6 +85,19 @@ pub fn skills_section(lines: &str) -> String {
     format!("【你會的技能】要用哪個，先呼叫 use_skill 讀全文再做：\n{lines}")
 }
 
+/// Section ④ of the prompt: the notes that are always there; nothing when there are none.
+pub fn memory_section(text: &str) -> String {
+    if text.trim().is_empty() {
+        return String::new();
+    }
+    format!("【你記得的事】釘選的和關於使用者的筆記。用之前先確認還對不對：\n{text}")
+}
+
+/// The memory found for one message, put after it; the age says how old each is.
+pub fn memory_found(text: &str) -> String {
+    format!("〔和這則訊息有關的記憶〕標著多久以前的，用之前先確認還對不對：\n{text}")
+}
+
 /// What a message that starts with `/name` becomes for the model when `name`
 /// is a skill the Bot knows (FR-skill-14); `args` is what follows the name.
 pub fn slash_instruction(name: &str, args: &str) -> String {

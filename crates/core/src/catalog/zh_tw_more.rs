@@ -75,6 +75,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "「{name}」還被使用中（{used}），不能刪",
     ),
     ("err.secret_not_allowed", "這個 Bot 不能用「{name}」"),
+    ("err.secret_not_fillable", "「{name}」不能填進網頁"),
     ("err.attachment_id_bad", "附件代號不對"),
     ("err.face_shape", "不認得的形狀"),
     ("err.face_accessory", "不認得的配件"),
