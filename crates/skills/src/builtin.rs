@@ -69,6 +69,7 @@ pub async fn seed(db: &Db) -> Result<usize> {
     let mut added = 0;
     for key in KEYS {
         if db.skill_seeded(key).await? {
+            refresh(db, key).await?;
             continue;
         }
         let packed = pack(files_of(key))?;
@@ -89,6 +90,49 @@ pub async fn seed(db: &Db) -> Result<usize> {
     }
     add_optional_to_market(db).await?;
     Ok(added)
+}
+
+/// A built-in skill nobody changed follows the copy in this build: when its
+/// files differ, the new text becomes its next version. One the user edited
+/// (its current version is not a built-in one) is left alone.
+async fn refresh(db: &Db, key: &str) -> Result<()> {
+    let Some(row) = db
+        .skills_list(false)
+        .await?
+        .into_iter()
+        .find(|s| s.builtin_key.as_deref() == Some(key))
+    else {
+        return Ok(());
+    };
+    let ours = db
+        .skill_versions(row.id)
+        .await?
+        .first()
+        .is_some_and(|v| v.note == "builtin");
+    if !ours {
+        return Ok(());
+    }
+    let packed = pack(files_of(key))?;
+    let hashes = |f: &[anybot_store::SkillFile]| {
+        let mut h: Vec<(String, String)> =
+            f.iter().map(|f| (f.path.clone(), f.hash.clone())).collect();
+        h.sort();
+        h
+    };
+    if hashes(&db.skill_files(row.id, None).await?) == hashes(&packed.files) {
+        return Ok(());
+    }
+    db.skill_save(NewSkill {
+        id: Some(row.id),
+        name: packed.meta.name,
+        description: packed.meta.description,
+        source: "builtin".into(),
+        builtin_key: Some(key.to_owned()),
+        note: "builtin".into(),
+        files: packed.files,
+    })
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -170,5 +214,48 @@ mod tests {
             db.skill_by_name("pdf").await.unwrap().unwrap().description,
             "mine"
         );
+    }
+
+    fn old_text(note: &str, id: i64) -> NewSkill {
+        let old = pack(vec![Incoming::new(
+            "SKILL.md",
+            "---\nname: browser-automation\ndescription: old\n---\nuse browser_open\n",
+        )])
+        .unwrap();
+        NewSkill {
+            id: Some(id),
+            name: "browser-automation".into(),
+            description: old.meta.description,
+            source: "builtin".into(),
+            builtin_key: Some("browser-automation".into()),
+            note: note.into(),
+            files: old.files,
+        }
+    }
+
+    // a built-in skill nobody edited follows the build's copy; an edited one stays
+    #[tokio::test]
+    async fn an_unchanged_built_in_skill_gets_the_new_text_and_an_edited_one_stays() {
+        let db = anybot_tools::test_support::temp_db("skills-refresh");
+        seed(&db).await.unwrap();
+        let id = db
+            .skill_by_name("browser-automation")
+            .await
+            .unwrap()
+            .unwrap()
+            .id;
+        db.skill_save(old_text("builtin", id)).await.unwrap();
+        seed(&db).await.unwrap();
+        let now = db.skill_get(id).await.unwrap().unwrap();
+        assert_ne!(now.description, "old");
+        assert_eq!(now.version, 3);
+        seed(&db).await.unwrap();
+        assert_eq!(db.skill_get(id).await.unwrap().unwrap().version, 3);
+
+        db.skill_save(old_text("edited by the user", id))
+            .await
+            .unwrap();
+        seed(&db).await.unwrap();
+        assert_eq!(db.skill_get(id).await.unwrap().unwrap().description, "old");
     }
 }

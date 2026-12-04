@@ -60,12 +60,13 @@ pub(super) static DEFS: &[SettingDef] = &[
         kind: SettingKind::Bool { default: true },
         internal: false,
     },
-    // A socket for the screen tools, like the browser.
+    // The screen tool, on for every Bot like the browser (使用者 12-04: no switch; the
+    // gate keeps it safe: looking is allowed, clicking and typing ask first).
     SettingDef {
         key: "bot.tools.screen",
         group: Group::Bot,
         scope: Scope::Bot,
-        kind: SettingKind::Bool { default: false },
+        kind: SettingKind::Bool { default: true },
         internal: true,
     },
     SettingDef {
