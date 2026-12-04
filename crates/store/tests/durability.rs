@@ -1,7 +1,8 @@
 //! An acknowledged event must survive the process being killed.
 
+use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use anybot_store::Db;
 
@@ -14,16 +15,21 @@ async fn acked_event_survives_kill() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
 
-    let out = Command::new(env!("CARGO_BIN_EXE_abort-after-append"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_abort-after-append"))
         .arg(&dir)
-        .output()
+        .stdout(Stdio::piped())
+        .spawn()
         .unwrap();
-    assert!(!out.status.success(), "child must die by abort");
-    let seq: u64 = String::from_utf8(out.stdout)
-        .unwrap()
-        .trim()
-        .parse()
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
         .unwrap();
+    child.kill().unwrap();
+    assert!(
+        !child.wait().unwrap().success(),
+        "child must die by the kill"
+    );
+    let seq: u64 = line.trim().parse().unwrap();
 
     let db = Db::open(&dir).unwrap();
     let got = db.read_since(seq - 1, 10).await.unwrap();

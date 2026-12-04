@@ -1,4 +1,5 @@
-//! Test helper: append one event, print its seq, then die without cleanup.
+//! Test helper: append one event, print its seq, then wait to be killed
+//! (SIGKILL: no cleanup, and unlike abort no core dump or crash notice).
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -24,5 +25,7 @@ fn main() {
     let mut out = std::io::stdout();
     let _ = writeln!(out, "{seq}");
     let _ = out.flush();
-    std::process::abort();
+    loop {
+        std::thread::park();
+    }
 }
