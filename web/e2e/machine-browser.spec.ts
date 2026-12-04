@@ -219,7 +219,10 @@ test("the_page_the_bot_opened_on_a_hand_is_shown_and_the_person_can_drive_it", a
     const drawer = page.locator(".ui-drawer");
     const shot = drawer.getByRole("img", { name: /瀏覽器現在的畫面/ });
     await expect(shot).toBeVisible({ timeout: 30_000 });
-    await expect(drawer).toContainText("Hand site");
+    await expect(drawer.getByRole("textbox", { name: "網址" })).toHaveAttribute(
+      "title",
+      "Hand site",
+    );
     await page.screenshot({ path: `${SCREENS}/live-hand-browser-1440.png` });
     const box = await shot.boundingBox();
     if (!box) throw new Error("no picture to click");

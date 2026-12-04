@@ -55,9 +55,12 @@ pub(super) async fn apply_input(
             .await
             .map_err(|_| ApiError::clash("browser_not_open")),
         Some(_) => {
-            let page = state.browser().live_page(thread).await;
-            let page = page.ok_or_else(|| ApiError::missing("browser_not_open"))?;
-            anybot_browser::send_input(&page, &body)
+            if state.browser().live_page(thread).await.is_none() {
+                return Err(ApiError::missing("browser_not_open"));
+            }
+            state
+                .browser()
+                .input(thread, &body)
                 .await
                 .map_err(|_| ApiError::bad("browser_input"))
         }

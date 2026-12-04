@@ -1,6 +1,6 @@
 //! The tab the Bot works in on a hand, as the host's live view sees it: followed when the host asks, and given the person's input.
 
-use anybot_browser::{Browser, send_input};
+use anybot_browser::Browser;
 use anybot_machine::LiveBrowser;
 use anybot_tools::BoxFuture;
 use serde_json::Value;
@@ -16,12 +16,10 @@ impl LiveBrowser for HandTabs {
 
     fn input(&self, thread: i64, input: Value) -> BoxFuture<'_, Result<(), String>> {
         Box::pin(async move {
-            let page = self
-                .0
-                .live_page(thread)
+            self.0
+                .input(thread, &input)
                 .await
-                .ok_or_else(|| "no tab".to_owned())?;
-            send_input(&page, &input).await.map_err(|e| e.to_string())
+                .map_err(|e| e.to_string())
         })
     }
 }

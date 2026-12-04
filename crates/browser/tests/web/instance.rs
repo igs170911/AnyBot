@@ -17,6 +17,10 @@ async fn a_started_browser_loads_a_local_page_and_quits() {
     let tab = inst.open_tab().await.unwrap();
     let cdp = inst.cdp();
     let s = Some(tab.session.as_str());
+    // a new page is held at its start until it is told to run
+    cdp.call("Runtime.runIfWaitingForDebugger", json!({}), s)
+        .await
+        .unwrap();
     cdp.call("Page.enable", json!({}), s).await.unwrap();
     let mut events = cdp.subscribe();
     cdp.call("Page.navigate", json!({"url": site.url("index.html")}), s)

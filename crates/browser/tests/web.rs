@@ -12,8 +12,12 @@ mod identity;
 mod instance;
 #[path = "web/live.rs"]
 mod live;
+#[path = "web/perf.rs"]
+mod perf;
 #[path = "web/pool.rs"]
 mod pool;
+#[path = "web/popup.rs"]
+mod popup;
 #[path = "web/post.rs"]
 mod post;
 #[path = "web/search.rs"]
@@ -24,3 +28,5 @@ mod secrets;
 mod see;
 #[path = "web/steps.rs"]
 mod steps;
+#[path = "web/toolbar.rs"]
+mod toolbar;

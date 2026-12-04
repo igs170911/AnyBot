@@ -50,3 +50,30 @@
   gap: var(--s2);
   margin-top: var(--s2);
 }
+
+.live-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-bottom: var(--s2);
+}
+
+.live-address {
+  flex: 1;
+  min-width: 0;
+}
+
+.live-address .ui-field,
+.live-address .ui-input {
+  width: 100%;
+}
+
+.live-tabs .live-tab {
+  display: flex;
+  align-items: center;
+}
+
+.live-tabs .live-tab .ui-menu-item {
+  flex: 1;
+  min-width: 0;
+}

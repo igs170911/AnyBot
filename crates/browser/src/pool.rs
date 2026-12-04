@@ -17,6 +17,8 @@ use crate::find::find_browser;
 use crate::instance::Instance;
 use crate::page::Page;
 
+mod popups;
+mod toolbar;
 mod turns;
 
 /// Whose tab it is: tabs belong to one turn of one thread.
@@ -312,6 +314,7 @@ impl Browser {
             if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
                 anybot_tools::watchdog::start(&program, pgid);
             }
+            self.watch_popups(profile.id, inst.cdp().clone(), inst.pgid());
             slot.insert(Running {
                 inst,
                 tabs: Vec::new(),

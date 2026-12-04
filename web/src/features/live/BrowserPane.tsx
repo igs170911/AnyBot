@@ -8,9 +8,11 @@ import {
 } from "../../lib/browserLive";
 import { useLiveView } from "../../lib/useLiveView";
 import { EmptyState } from "../../ui/EmptyState";
+import { BrowserToolbar } from "./BrowserToolbar";
 import { Frame } from "./Frame";
 import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
+import { useDrive } from "./useDrive";
 
 /** 「Bot 的瀏覽器」: the live picture of the tab the Bot works in. */
 export function BrowserPane({
@@ -30,6 +32,11 @@ export function BrowserPane({
   const state: LiveState = view.state ?? { live: false };
   const frame = state.live ? view.frame : null;
   const taken = state.taken === true;
+  const drive = useDrive(
+    taken,
+    () => browserLiveApi.take(threadId, true),
+    view.send,
+  );
   return (
     <Frame
       title={title ?? t("threads.live.title")}
@@ -43,9 +50,7 @@ export function BrowserPane({
     >
       {state.live ? (
         <>
-          <p className="live-where" title={state.url}>
-            {state.title || state.url}
-          </p>
+          <BrowserToolbar state={state} drive={drive} />
           {frame ? (
             <Shot
               size={frame}

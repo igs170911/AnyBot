@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { keyInput, type LiveInput, modsOf } from "../../lib/liveInput";
 import { Button } from "../../ui/Button";
 import { TextArea } from "../../ui/TextArea";
-import { reasonOf, toast } from "../../ui/toastStore";
+import { useDrive } from "./useDrive";
 
 /** The most often a moving pointer is told (a drag is told as often; the press and the release are never dropped). */
 const MOVE_EVERY_MS = 30;
@@ -33,23 +33,11 @@ export function Shot({
   const keys = useRef<HTMLTextAreaElement>(null);
   const last = useRef({ at: 0, held: 0 });
   const composing = useRef(false);
-  /** The take-over the first input made, so the ones after it wait for it and none makes another. */
-  const taking = useRef<Promise<unknown> | null>(null);
-  useEffect(() => {
-    if (!taken) taking.current = null;
-  }, [taken]);
+  const drive = useDrive(taken, take, send);
   const go = (input: LiveInput) => {
-    if (taken) return send(input);
     // hovering is not driving
-    if (input.type === "move") return;
-    if (!taking.current) {
-      taking.current = take().catch((err) => {
-        taking.current = null;
-        toast.failed(reasonOf(err));
-        throw err;
-      });
-    }
-    taking.current.then(() => send(input)).catch(() => undefined);
+    if (input.type === "move" && !taken) return;
+    drive(input);
   };
   /** Where in the picture a mouse event happened (it is shown scaled). */
   const at = (e: { clientX: number; clientY: number }) => {

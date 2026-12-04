@@ -97,5 +97,15 @@ export const threads: Messages["threads"] = {
     screenNone: "This machine has no screen",
     streamFail: "The live picture could not start: {why}",
     screenDrive: "Click here to drive the screen of {machine}",
+    bar: {
+      back: "Back",
+      forward: "Forward",
+      reload: "Reload",
+      address: "Address",
+      tabs: "Tabs ({n})",
+      tabsList: "Tabs of this conversation",
+      closeTab: "Close tab",
+      untitled: "(no title)",
+    },
   },
 };

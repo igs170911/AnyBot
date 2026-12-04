@@ -238,6 +238,16 @@ impl std::fmt::Debug for Page {
 impl Page {
     /// Attach to `tab`: turn on the events we need and put the navigation guard in front of it.
     pub async fn attach(cdp: Cdp, tab: Tab, gate: Arc<dyn Gate>) -> Result<Self> {
+        Self::attach_from(cdp, tab, gate, None).await
+    }
+
+    /// Like `attach`, for a page that `opener` opened: it starts as the opener's (its first request is asked of the gate as the opener's turn).
+    pub(crate) async fn attach_from(
+        cdp: Cdp,
+        tab: Tab,
+        gate: Arc<dyn Gate>,
+        opener: Option<&Page>,
+    ) -> Result<Self> {
         let state = Arc::new(PageState::new());
         let page = Self {
             cdp,
@@ -245,15 +255,10 @@ impl Page {
             tab,
             state,
         };
-        let mut events = page.cdp.subscribe();
-        for method in ["Page.enable", "Network.enable"] {
-            page.cmd(method, json!({})).await?;
+        if let Some(opener) = opener {
+            page.inherit_from(opener);
         }
-        let view = json!({ "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": false });
-        page.cmd("Emulation.setDeviceMetricsOverride", view).await?;
-        crate::identity::apply(&page).await;
-        let guard_on = json!({ "patterns": [{ "urlPattern": "*", "requestStage": "Request" }] });
-        page.cmd("Fetch.enable", guard_on).await?;
+        let mut events = page.cdp.subscribe();
         let (p, session, target) = (
             page.clone(),
             page.tab.session.clone(),
@@ -275,7 +280,35 @@ impl Page {
                 }
             }
         });
+        // A page the browser holds at its start answers only once it runs, so all of this is sent
+        // together: the guard goes first and the release last, and the browser takes them in order.
+        let guard_on = json!({ "patterns": [{ "urlPattern": "*", "requestStage": "Request" }] });
+        let view = json!({ "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": false });
+        let (fetch, enable, network, size, _, run) = tokio::join!(
+            page.cmd("Fetch.enable", guard_on),
+            page.cmd("Page.enable", json!({})),
+            page.cmd("Network.enable", json!({})),
+            page.cmd("Emulation.setDeviceMetricsOverride", view),
+            crate::identity::apply(&page),
+            page.cmd("Runtime.runIfWaitingForDebugger", json!({})),
+        );
+        for done in [fetch, enable, network, size, run] {
+            done?;
+        }
         Ok(page)
+    }
+
+    /// A page that `opener` opened is the same turn's work and the same person's hands.
+    pub(crate) fn inherit_from(&self, opener: &Page) {
+        if let Some(c) = opener.state.caller()
+            && let Ok(mut mine) = self.state.caller.lock()
+        {
+            *mine = Some(c);
+        }
+        self.state.set_profile(opener.state.profile_id());
+        if opener.state.person_is_driving() {
+            self.state.touched_by_person();
+        }
     }
 
     pub(crate) fn cdp(&self) -> &Cdp {

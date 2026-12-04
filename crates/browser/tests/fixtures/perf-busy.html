@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Busy</title></head>
+<body style="margin:0"><canvas id="c" width="1200" height="700"></canvas>
+<script>
+const g = document.getElementById('c').getContext('2d');
+let n = 0;
+function f() {
+  n++;
+  for (let i = 0; i < 60; i++) {
+    g.fillStyle = 'hsl(' + ((n * 3 + i * 7) % 360) + ',80%,50%)';
+    g.fillRect((i * 37 + n * 5) % 1100, (i * 53) % 650, 90, 50);
+  }
+  const t = Date.now();
+  while (Date.now() - t < 12);
+  requestAnimationFrame(f);
+}
+f();
+</script></body></html>

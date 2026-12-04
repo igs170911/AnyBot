@@ -6,6 +6,15 @@ export type LiveState = {
   title?: string;
   /** The person is driving the tab. */
   taken?: boolean;
+  /** Every tab of the conversation, the one shown marked. */
+  tabs?: LiveTab[];
+};
+
+export type LiveTab = {
+  id: string;
+  title: string;
+  url: string;
+  current: boolean;
 };
 
 /** The live view's socket of a thread's browser tab (the screencast runs only while it is open). */
