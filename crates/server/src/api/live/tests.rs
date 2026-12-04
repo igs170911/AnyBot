@@ -37,17 +37,20 @@ async fn login(name: &str) -> (Client, crate::state::AppState) {
 async fn a_conversation_is_told_which_picture_it_has() {
     let (mut c, state) = login("live_of_thread").await;
     let r = c.get("/api/threads/7/live").await;
-    assert_eq!(r.json["kind"], "none");
-    assert_eq!(r.json["machine"], Value::Null);
+    assert_eq!(r.json["current"], "none");
+    assert_eq!(r.json["browser"], Value::Null);
+    assert_eq!(r.json["screen"], Value::Null);
     assert_eq!(state.screen_hold().claim(1, 3, 7), Ok(()));
     let r = c.get("/api/threads/7/live").await;
-    assert_eq!(r.json["kind"], "screen");
-    assert_eq!(r.json["machine"]["id"], 1);
-    assert_eq!(r.json["taken"], false);
+    assert_eq!(r.json["current"], "screen");
+    assert_eq!(r.json["screen"]["machine"]["id"], 1);
+    assert_eq!(r.json["screen"]["taken"], false);
+    assert_eq!(r.json["browser"], Value::Null);
     // another conversation has none
-    assert_eq!(c.get("/api/threads/8/live").await.json["kind"], "none");
+    assert_eq!(c.get("/api/threads/8/live").await.json["current"], "none");
     state.screen_hold().set_taken(1, true);
-    assert_eq!(c.get("/api/threads/7/live").await.json["taken"], true);
+    let taken = c.get("/api/threads/7/live").await.json;
+    assert_eq!(taken["screen"]["taken"], true);
 }
 
 #[tokio::test]

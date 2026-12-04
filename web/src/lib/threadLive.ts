@@ -1,11 +1,22 @@
 import { request } from "./request";
 
-/** The Bot's picture in a conversation: its browser tab or a machine's screen, whichever it used last. */
-export type ThreadLive = {
-  kind: "browser" | "screen" | "none";
-  machine: { id: number; name: string; is_host: boolean } | null;
-  /** The person is driving it. */
+/** What the Bot's picture can be: its browser tab, or the screen of a machine. */
+export type LiveKind = "browser" | "screen";
+
+/** One of the Bot's pictures: where it is, and whether the person drives it. */
+export type LiveView = {
+  machine: { id: number; name: string; is_host: boolean };
   taken: boolean;
+};
+
+/**
+ * The Bot's pictures in a conversation: which it used last (`current`), and each one it has (`null`
+ * when it has none). The page shows `current` first and may switch when both are there.
+ */
+export type ThreadLive = {
+  current: LiveKind | "none";
+  browser: LiveView | null;
+  screen: LiveView | null;
 };
 
 /** `GET /api/threads/{id}/live`. */

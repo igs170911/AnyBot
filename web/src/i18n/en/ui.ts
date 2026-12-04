@@ -149,6 +149,10 @@ export const ui: Messages["ui"] = {
     manual: "Type it in…",
     foot: "Not here? Add a service under Manage › Models",
   },
+  drawer: {
+    bigger: "Make bigger",
+    smaller: "Make smaller",
+  },
   design: {
     r1: "10 buttons, inputs",
     r2: "14 cards",
@@ -162,6 +166,7 @@ export const ui: Messages["ui"] = {
     secondary: "Secondary",
     text: "Text",
     openDrawer: "Open a drawer",
+    openWide: "Open a wide drawer",
     drawerTitle: "Drawer title",
     delete: "Delete",
     small: "Small",

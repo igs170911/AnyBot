@@ -4,6 +4,7 @@ import { browserLiveApi } from "../../lib/browserLive";
 import type { StepLine } from "../../lib/chatTypes";
 import { openLive } from "../../lib/liveStore";
 import { screenLiveApi } from "../../lib/screenLive";
+import type { LiveKind } from "../../lib/threadLive";
 import { useThreadLive } from "../../lib/useThreadLive";
 
 /** What the status line above the input says and offers about the Bot's picture (FR-scr-14, FR-scr-15). */
@@ -25,17 +26,23 @@ export function useLiveLine(
 ): LiveLine {
   const live = useThreadLive(threadId, step?.id ?? null);
   return useMemo(() => {
-    if (!live || live.kind === "none" || threadId === null)
+    if (!live || live.current === "none" || threadId === null)
       return { driving: false };
-    if (!live.taken) return { driving: false, open: openLive };
+    // the one the person drives (the one the Bot used last, if both)
+    const order: LiveKind[] =
+      live.current === "screen" ? ["screen", "browser"] : ["browser", "screen"];
+    const drives = order.find((k) => live[k]?.taken);
+    if (!drives) return { driving: false, open: () => openLive() };
+    const view = live[drives];
+    const machine = view?.machine;
     const giveBack =
-      live.kind === "screen" && live.machine
-        ? () => void screenLiveApi.take(live.machine?.id ?? 0, false)
+      drives === "screen" && machine
+        ? () => void screenLiveApi.take(machine.id, false)
         : () => void browserLiveApi.take(threadId, false);
     const text =
-      live.kind === "screen"
-        ? t("chat.status.driving", { machine: live.machine?.name ?? "" })
+      drives === "screen"
+        ? t("chat.status.driving", { machine: machine?.name ?? "" })
         : t("chat.status.drivingBrowser");
-    return { driving: true, text, open: openLive, giveBack };
+    return { driving: true, text, open: () => openLive(), giveBack };
   }, [live, threadId]);
 }

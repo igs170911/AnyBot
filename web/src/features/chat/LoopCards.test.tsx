@@ -23,7 +23,7 @@ const ask = (choices: string[]) =>
     deadline_ms: Date.now() + 60_000,
   }) as const;
 
-const Probe = () => <i data-testid="live">{String(useLive())}</i>;
+const Probe = () => <i data-testid="live">{JSON.stringify(useLive())}</i>;
 
 describe("the question card", () => {
   it("says who asks and answers with the choice clicked", () => {
@@ -126,9 +126,12 @@ describe("the question card and the Bot's picture", () => {
   it("opens_the_drawer_once_when_the_bot_has_a_picture_and_the_button_opens_it_again", async () => {
     const api = fakeApi({
       "GET /threads/:id/live": {
-        kind: "browser",
-        machine: { id: 1, name: "studio", is_host: true },
-        taken: false,
+        current: "browser",
+        browser: {
+          machine: { id: 1, name: "studio", is_host: true },
+          taken: false,
+        },
+        screen: null,
       },
     });
     const { rerender } = render(card(5));
@@ -136,21 +139,25 @@ describe("the question card and the Bot's picture", () => {
       name: t("threads.live.open"),
     });
     await waitFor(() =>
-      expect(screen.getByTestId("live").textContent).toBe("true"),
+      expect(screen.getByTestId("live").textContent).toContain('"open":true'),
+    );
+    // it opens on the tool this card is about
+    expect(screen.getByTestId("live").textContent).toContain(
+      '"want":"browser"',
     );
     // the person closes it: it does not come back by itself
     act(() => closeLive());
     rerender(card(5));
     expect(api.called("GET /threads/:id/live")).toHaveLength(1);
-    expect(screen.getByTestId("live").textContent).toBe("false");
+    expect(screen.getByTestId("live").textContent).toContain('"open":false');
     fireEvent.click(open);
-    expect(screen.getByTestId("live").textContent).toBe("true");
+    expect(screen.getByTestId("live").textContent).toContain('"open":true');
     closeLive();
   });
 
   it("neither_opens_nor_offers_anything_when_the_bot_has_no_picture", async () => {
     const api = fakeApi({
-      "GET /threads/:id/live": { kind: "none", machine: null, taken: false },
+      "GET /threads/:id/live": { current: "none", browser: null, screen: null },
     });
     render(card(5));
     await waitFor(() =>
@@ -159,6 +166,6 @@ describe("the question card and the Bot's picture", () => {
     expect(
       screen.queryByRole("button", { name: t("threads.live.open") }),
     ).toBeNull();
-    expect(screen.getByTestId("live").textContent).toBe("false");
+    expect(screen.getByTestId("live").textContent).toContain('"open":false');
   });
 });

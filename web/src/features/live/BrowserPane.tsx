@@ -1,5 +1,5 @@
 import { Globe } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import {
   browserLiveApi,
@@ -14,7 +14,13 @@ import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
 
 /** 「Bot 的瀏覽器」: the live picture of the tab the Bot works in. */
-export function BrowserPane({ threadId }: { threadId: number }) {
+export function BrowserPane({
+  threadId,
+  switcher,
+}: {
+  threadId: number;
+  switcher?: ReactNode;
+}) {
   const t = useT();
   const [state, setState] = useState<LiveState>({ live: false });
   const [frame, setFrame] = useState<LiveFrame | null>(null);
@@ -33,6 +39,8 @@ export function BrowserPane({ threadId }: { threadId: number }) {
   return (
     <Drawer
       title={t("threads.live.title")}
+      size="wide"
+      tools={switcher}
       onClose={closeLive}
       foot={
         state.live ? (

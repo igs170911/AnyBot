@@ -52,16 +52,17 @@ vi.mock("../../lib/screenLive", () => ({
 import { LiveDrawer } from "./LiveDrawer";
 
 const HOST = { id: 1, name: "studio", is_host: true };
-/** The server says what the Bot's picture of thread 5 is. */
-const bots = (kind: ThreadLive["kind"]) =>
+/** The server says what the Bot's pictures of thread 5 are. */
+const view = { machine: HOST, taken: false };
+const bots = (current: ThreadLive["current"], both = false) =>
   fakeApi({
     "GET /threads/:id/live": {
-      kind,
-      machine: kind === "none" ? null : HOST,
-      taken: false,
+      current,
+      browser: current === "browser" || both ? view : null,
+      screen: current === "screen" || both ? view : null,
     },
   });
-const opened = async (kind: ThreadLive["kind"]) => {
+const opened = async (kind: "browser" | "screen") => {
   bots(kind);
   render(<LiveDrawer threadId={5} />);
   act(() => openLive());
@@ -250,5 +251,53 @@ describe("LiveDrawer on a screen", () => {
       }),
     );
     expect(screen.getByText(/輔助使用/)).toBeTruthy();
+  });
+});
+
+describe("LiveDrawer with both", () => {
+  // FR-scr-14
+  it("shows_the_one_used_last_and_switches_to_the_other_in_the_title_bar", async () => {
+    bots("screen", true);
+    render(<LiveDrawer threadId={5} />);
+    act(() => openLive());
+    await waitFor(() => expect(watchScreen).toHaveBeenCalled());
+    expect(watch).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("radio", { name: t("threads.live.segBrowser") }),
+    );
+    await waitFor(() =>
+      expect(watch).toHaveBeenCalledWith(5, expect.anything()),
+    );
+    expect(stopScreen).toHaveBeenCalled();
+  });
+
+  it("opens_on_the_picture_asked_for_even_when_the_other_was_used_last", async () => {
+    bots("screen", true);
+    render(<LiveDrawer threadId={5} />);
+    act(() => openLive("browser"));
+    await waitFor(() => expect(watch).toHaveBeenCalled());
+    expect(watchScreen).not.toHaveBeenCalled();
+  });
+
+  it("has_no_switch_with_one_picture", async () => {
+    await opened("screen");
+    expect(
+      screen.queryByRole("radio", { name: t("threads.live.segBrowser") }),
+    ).toBeNull();
+  });
+
+  // the drawer is wide and can cover the chat
+  it("is_wide_and_has_one_button_to_make_it_bigger", async () => {
+    await opened("browser");
+    const drawer = document.querySelector(".ui-drawer") as HTMLElement;
+    expect(drawer.dataset.size).toBe("wide");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("ui.drawer.bigger") }),
+    );
+    expect(drawer.dataset.full).toBe("true");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("ui.drawer.smaller") }),
+    );
+    expect(drawer.dataset.full).toBeUndefined();
   });
 });

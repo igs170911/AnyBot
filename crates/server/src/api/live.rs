@@ -83,25 +83,36 @@ pub(super) async fn taken(
     Ok(())
 }
 
+/// The state of the Bot's tab and of its screen in a conversation, and which one it used last; the
+/// page shows `current` first and may switch to the other when both are there.
 async fn live(
     State(state): State<AppState>,
     Path(thread): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
-    let browser = tab_of(&state, thread).await;
+    let tab = tab_of(&state, thread).await;
     let screen = state.screen_hold().held_since(thread);
-    Ok(Json(match pick(browser, screen) {
-        Pick::None => json!({ "kind": "none", "machine": Value::Null, "taken": false }),
-        Pick::Browser(m) => json!({
-            "kind": "browser",
+    let current = match pick(tab, screen) {
+        Pick::None => "none",
+        Pick::Browser(_) => "browser",
+        Pick::Screen(_) => "screen",
+    };
+    let browser = match tab {
+        Some((m, _)) => Some(json!({
             "machine": machine_json(&state, m).await?,
             "taken": state.browser().is_taken(thread),
-        }),
-        Pick::Screen(id) => json!({
-            "kind": "screen",
-            "machine": machine_json(&state, id).await?,
-            "taken": state.screen_hold().is_taken(id),
-        }),
-    }))
+        })),
+        None => None,
+    };
+    let screen = match screen {
+        Some((m, _)) => Some(json!({
+            "machine": machine_json(&state, m).await?,
+            "taken": state.screen_hold().is_taken(m),
+        })),
+        None => None,
+    };
+    Ok(Json(
+        json!({ "current": current, "browser": browser, "screen": screen }),
+    ))
 }
 
 #[cfg(test)]

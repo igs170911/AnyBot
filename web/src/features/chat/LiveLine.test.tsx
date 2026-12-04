@@ -66,7 +66,13 @@ const atScreen = () =>
     last_seq: 3,
   });
 
-const Probe = () => <i data-testid="live">{String(useLive())}</i>;
+const Probe = () => <i data-testid="live">{JSON.stringify(useLive())}</i>;
+
+/** What the server says: the Bot has one picture, on the host. */
+const liveOf = (kind: "screen" | "browser", taken: boolean) => ({
+  current: kind,
+  [kind]: { machine: { id: 1, name: "studio", is_host: true }, taken },
+});
 
 function setup(kind: "screen" | "browser" = "screen") {
   const api = fakeApi({
@@ -92,11 +98,7 @@ function setup(kind: "screen" | "browser" = "screen") {
     },
     "GET /machines": { machines: [HOST], host_version: "1" },
     "GET /threads/:id/machine": { current: 1, machines: [HOST] },
-    "GET /threads/:id/live": {
-      kind,
-      machine: { id: 1, name: "studio", is_host: true },
-      taken: false,
-    },
+    "GET /threads/:id/live": liveOf(kind, false),
     "PUT /machines/:id/screen/taken": { taken: true },
     "PUT /threads/:id/browser/taken": { taken: false },
   });
@@ -118,7 +120,7 @@ describe("the status line at the Bot's picture", () => {
     // the line is clickable once the server has said the Bot has a picture
     await waitFor(() => {
       fireEvent.click(screen.getByText(words));
-      expect(screen.getByTestId("live").textContent).toBe("true");
+      expect(screen.getByTestId("live").textContent).toContain('"open":true');
     });
     expect(
       screen.queryByRole("button", { name: t("threads.live.takeOver") }),
@@ -129,11 +131,7 @@ describe("the status line at the Bot's picture", () => {
   it("says_the_person_drives_a_screen_and_offers_to_give_it_back", async () => {
     const api = setup();
     await screen.findByText(t("chat.activity.screen", { machine: "studio" }));
-    api.on("GET /threads/:id/live", {
-      kind: "screen",
-      machine: { id: 1, name: "studio", is_host: true },
-      taken: true,
-    });
+    api.on("GET /threads/:id/live", liveOf("screen", true));
     act(() => push("live.taken", { thread: 1, kind: "screen", machine: 1 }));
     await screen.findByText(t("chat.status.driving", { machine: "studio" }));
     api.on("PUT /machines/:id/screen/taken", { taken: false });
@@ -151,11 +149,7 @@ describe("the status line at the Bot's picture", () => {
   it("says_the_same_when_the_person_drives_the_browser", async () => {
     const api = setup("browser");
     await screen.findByText(t("chat.activity.screen", { machine: "studio" }));
-    api.on("GET /threads/:id/live", {
-      kind: "browser",
-      machine: { id: 1, name: "studio", is_host: true },
-      taken: true,
-    });
+    api.on("GET /threads/:id/live", liveOf("browser", true));
     act(() => push("live.taken", { thread: 1, kind: "browser", machine: 1 }));
     await screen.findByText(t("chat.status.drivingBrowser"));
     fireEvent.click(
