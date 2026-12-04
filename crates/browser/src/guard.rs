@@ -140,6 +140,11 @@ pub(crate) async fn judge(
     {
         return Ok(());
     }
+    ask_open(page, gate, url).await
+}
+
+/// Ask the gate about opening `url` in the page itself, the way the Bot's own `open` is asked.
+pub(crate) async fn ask_open(page: &Page, gate: &Arc<dyn Gate>, url: &str) -> Result<(), String> {
     page.state().pending().fetch_add(1, Ordering::Relaxed);
     let verdict = ask_gate(
         page,

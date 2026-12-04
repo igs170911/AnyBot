@@ -36,7 +36,8 @@ impl Browser {
     /// What the tab shows now, for the `state` event.
     async fn tab_state(&self, thread: i64, page: &Page) -> Value {
         let (url, title) = page.url_title().await;
-        json!({ "live": true, "url": url, "title": title, "taken": self.is_taken(thread) })
+        let tabs = self.thread_tabs(thread).await;
+        json!({ "live": true, "url": url, "title": title, "taken": self.is_taken(thread), "tabs": tabs })
     }
 
     /// Send the frames of `page` until the thread's tab is another one; `false` when the viewer is gone.

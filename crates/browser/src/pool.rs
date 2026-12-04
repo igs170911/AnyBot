@@ -18,6 +18,7 @@ use crate::instance::Instance;
 use crate::page::Page;
 
 mod popups;
+mod toolbar;
 mod turns;
 
 /// Whose tab it is: tabs belong to one turn of one thread.

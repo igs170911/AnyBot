@@ -26,3 +26,5 @@ mod secrets;
 mod see;
 #[path = "web/steps.rs"]
 mod steps;
+#[path = "web/toolbar.rs"]
+mod toolbar;

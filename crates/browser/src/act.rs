@@ -17,10 +17,9 @@ mod nav;
 mod secret;
 mod see;
 mod step;
+pub(crate) use nav::normalize;
 #[cfg(test)]
 mod tests;
-
-pub(crate) use nav::normalize;
 
 /// Longest a step waits for the page to settle (FR-br-6).
 pub const SETTLE_MAX: Duration = Duration::from_secs(4);
