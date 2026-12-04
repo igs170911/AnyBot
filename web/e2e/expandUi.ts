@@ -68,6 +68,9 @@ export async function liveCases(page: Page, tag: string, head: Locator) {
   await head.click();
   await page.getByRole("menuitem", { name: "Bot 的畫面" }).click();
   const pics = page.getByRole("button", { name: "要看哪一個" });
+  // nothing can be looked at yet: the drawer lists every picture and why, not just "nothing to see"
+  await expect(page.getByText("這段對話還沒開過瀏覽器").first()).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/live-empty-${tag}.png` });
   await pics.click();
   await expand(
     page,

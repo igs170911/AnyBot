@@ -98,6 +98,14 @@
   text-align: left;
 }
 
+.ui-select-list .ui-menu-item:disabled {
+  opacity: 1;
+}
+
+.ui-select-list .ui-menu-item:disabled .ui-menu-label {
+  opacity: 0.45;
+}
+
 .ui-select-note {
   color: var(--sub);
   font-size: var(--fs-caption);

@@ -223,6 +223,8 @@ export const ui: Messages["ui"] = {
     areaLabel: "Several lines",
     optionA: "Option one",
     optionB: "Option two",
+    optionD: "Option four (cannot be picked)",
+    optionDNote: "Why it cannot be picked",
     optionC: "Option three",
     rowMenu: "More",
     rowEdit: "Edit",

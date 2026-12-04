@@ -1,13 +1,16 @@
-import { MonitorPlay } from "lucide-react";
-import { useEffect } from "react";
+import { Globe, Monitor, MonitorPlay } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { onServerEvent } from "../../lib/eventStream";
 import { chooseLive, closeLive, followBot, useLive } from "../../lib/liveStore";
+import { machinesApi } from "../../lib/machinesApi";
 import { screenWhy } from "../../lib/screenWhy";
 import type { LiveSource, ThreadLive } from "../../lib/threadLive";
 import { useThreadLive } from "../../lib/useThreadLive";
+import { Button } from "../../ui/Button";
 import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
+import { ListRow } from "../../ui/ListRow";
 import { Select } from "../../ui/Select";
 import { BrowserPane } from "./BrowserPane";
 import { ScreenPane } from "./ScreenPane";
@@ -33,6 +36,15 @@ function why(s: LiveSource, t: ReturnType<typeof useT>): string {
   return screenWhy(code, s.params);
 }
 
+/** A reason that checking the screen tool again may clear (not "no such thing" or "not connected"). */
+function retryable(s: LiveSource): boolean {
+  return (
+    s.kind === "screen" &&
+    !s.ok &&
+    !["offline", "no_screen", "no_browser"].includes(s.reason ?? "")
+  );
+}
+
 function label(s: LiveSource, t: ReturnType<typeof useT>): string {
   return s.kind === "browser"
     ? t("threads.live.title")
@@ -42,7 +54,8 @@ function label(s: LiveSource, t: ReturnType<typeof useT>): string {
 function Panel({ threadId }: { threadId: number }) {
   const t = useT();
   const { pick } = useLive();
-  const live = useThreadLive(threadId, null);
+  const [again, setAgain] = useState(0);
+  const live = useThreadLive(threadId, again ? `again${again}` : null);
   const now = live ? shown(live, pick) : null;
   // the person's pick holds for this turn only
   useEffect(
@@ -63,6 +76,7 @@ function Panel({ threadId }: { threadId: number }) {
         disabled: !s.ok,
         note: s.ok ? undefined : why(s, t),
       }))}
+      placeholder={t("threads.live.pickOne")}
       onChange={chooseLive}
     />
   ) : undefined;
@@ -83,10 +97,39 @@ function Panel({ threadId }: { threadId: number }) {
       tools={switcher}
       onClose={closeLive}
     >
-      <EmptyState
-        icon={MonitorPlay}
-        text={t(live ? "threads.live.none" : "threads.live.waiting")}
-      />
+      {live && live.sources.length > 0 ? (
+        <div className="live-sources">
+          {live.sources.map((s) => (
+            <ListRow
+              key={s.id}
+              icon={s.kind === "browser" ? Globe : Monitor}
+              title={label(s, t)}
+              meta={[why(s, t)]}
+              actions={
+                s.machine && retryable(s) ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      const id = s.machine?.id ?? 0;
+                      void machinesApi
+                        .screenRetry(id)
+                        .catch(() => undefined)
+                        .then(() => setAgain((n) => n + 1));
+                    }}
+                  >
+                    {t("threads.live.retry")}
+                  </Button>
+                ) : undefined
+              }
+            />
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          icon={MonitorPlay}
+          text={t(live ? "threads.live.none" : "threads.live.waiting")}
+        />
+      )}
     </Drawer>
   );
 }

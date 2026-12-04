@@ -148,12 +148,47 @@ describe("LiveDrawer", () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  // FR-br-13
-  it("says_the_bot_has_nothing_to_show_when_it_has_no_picture", async () => {
-    bots("none");
+  // FR-br-13, FR-scr-24
+  it("lists_every_source_with_its_reason_when_none_can_be_looked_at_and_retries_the_screen", async () => {
+    const api = fakeApi({
+      "GET /threads/:id/live": {
+        current: "none",
+        browser: null,
+        screen: null,
+        sources: [
+          { id: "browser", kind: "browser", ok: false, reason: "no_browser" },
+          {
+            id: "screen:1",
+            kind: "screen",
+            machine: HOST,
+            ok: false,
+            reason: "permission",
+            params: { which: "輔助使用" },
+          },
+        ],
+      },
+      "POST /machines/:id/screen/retry": {},
+    });
     render(<LiveDrawer threadId={5} />);
     act(() => openLive());
-    expect(await screen.findByText(t("threads.live.none"))).toBeTruthy();
+    expect(
+      await screen.findByText(t("threads.live.why.no_browser")),
+    ).toBeTruthy();
+    expect(screen.getByText(/輔助使用/)).toBeTruthy();
+    // the button says what to pick, not just an arrow
+    expect(
+      screen.getByRole("button", { name: t("threads.live.segLabel") })
+        .textContent,
+    ).toContain(t("threads.live.pickOne"));
+    // only the screen can be tried again
+    const retry = screen.getAllByRole("button", {
+      name: t("threads.live.retry"),
+    });
+    expect(retry.length).toBe(1);
+    fireEvent.click(retry[0]);
+    await waitFor(() =>
+      expect(api.called("POST /machines/:id/screen/retry").length).toBe(1),
+    );
     expect(watch).not.toHaveBeenCalled();
     expect(watchScreen).not.toHaveBeenCalled();
   });

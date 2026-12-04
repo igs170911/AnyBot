@@ -22,11 +22,14 @@ export function Select<T extends string>({
   value,
   options,
   onChange,
+  placeholder,
 }: {
   label: string;
   value: T;
   options: SelectOption<T>[];
   onChange: (v: T) => void;
+  /** The words on the button when no option is selected. */
+  placeholder?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -98,7 +101,7 @@ export function Select<T extends string>({
         aria-expanded={open}
         onClick={() => (open ? setOpen(false) : openList())}
       >
-        <span>{current?.label ?? ""}</span>
+        <span>{current?.label ?? placeholder ?? ""}</span>
         <ChevronsUpDown size={16} aria-hidden="true" />
       </button>
       {open ? (

@@ -80,6 +80,8 @@ export const threads = {
       no_screen: "這台機器沒有螢幕",
       no_browser: "這段對話還沒開過瀏覽器",
     },
+    pickOne: "選一個畫面",
+    retry: "重試",
     segLabel: "要看哪一個",
     driving: "你在操作",
     driveLabel: "點這裡操作 Bot 的瀏覽器",

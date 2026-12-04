@@ -82,6 +82,8 @@ export const threads: Messages["threads"] = {
       no_screen: "This machine has no screen",
       no_browser: "No browser has been opened in this conversation yet",
     },
+    pickOne: "Pick a picture",
+    retry: "Retry",
     segLabel: "Which one to show",
     driving: "You are driving",
     driveLabel: "Click here to drive the Bot's browser",
