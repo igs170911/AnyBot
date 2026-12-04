@@ -216,3 +216,22 @@ async fn open_app_does_not_open_a_file_the_gate_refuses_to_let_the_bot_read() {
     assert!(out.is_error, "{}", out.text);
     assert_eq!(w.fake.acts().len(), before);
 }
+
+#[tokio::test]
+async fn open_app_gives_a_web_address_to_the_program_as_it_is_and_reads_a_file_address_as_a_path() {
+    let w = world("screen-open-url").await;
+    let out = w
+        .call(json!({"action": "open_app", "app": "files", "file": "https://example.com/a?b=1"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    assert!(
+        matches!(w.fake.acts().last(), Some(Act::OpenApp { file: Some(f), .. }) if f == "https://example.com/a?b=1")
+    );
+    let out = w
+        .call(json!({"action": "open_app", "app": "files", "file": "file:///srv/notes/a.html"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    assert!(
+        matches!(w.fake.acts().last(), Some(Act::OpenApp { file: Some(f), .. }) if f == "/srv/notes/a.html")
+    );
+}

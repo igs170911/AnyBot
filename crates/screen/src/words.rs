@@ -48,7 +48,10 @@ pub fn not_ready(n: &NotReady) -> String {
     let why = match n.code.as_str() {
         "no_driver" => "這個版本還沒有可用的螢幕操作底層".to_owned(),
         "no_adapter" => "螢幕操作的底層已經準備好，但這個版本還沒有接上它".to_owned(),
-        "no_desktop" => "這台機器找不到桌面".to_owned(),
+        "no_desktop" => match text("tried").as_str() {
+            "" => "這台機器找不到桌面".to_owned(),
+            tried => format!("這台機器找不到桌面（{tried}）"),
+        },
         "download_failed" => format!("螢幕操作的底層下載失敗：{}", text("why")),
         "bad_checksum" => "螢幕操作的底層下載回來，但檢查碼對不上，沒有使用".to_owned(),
         "permission" => format!("需要在系統設定打開：{}", text("which")),

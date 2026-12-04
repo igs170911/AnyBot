@@ -1,0 +1,117 @@
+//! Finding the desktop when the program was not started from it (#514): a server begun from a service, ssh or an
+//! agent's shell has no `WAYLAND_DISPLAY`, `DISPLAY` or `XDG_RUNTIME_DIR`, yet the person's desktop is running. Its
+//! sockets are in well-known places, so they are looked for there, and the variables that would have said so are
+//! handed to the programs started for the screen (the driver, `hyprctl`).
+
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
+
+/// The runtime folder of the user this program runs as (`/run/user/<uid>`), when there is one.
+pub fn runtime_dir() -> Option<PathBuf> {
+    let uid = std::fs::metadata("/proc/self").ok()?.uid();
+    let dir = PathBuf::from(format!("/run/user/{uid}"));
+    dir.is_dir().then_some(dir)
+}
+
+fn names_in(dir: &Path, keep: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| keep(n))
+        .collect();
+    names.sort();
+    names
+}
+
+/// The Wayland sockets in a runtime folder (`wayland-0`, `wayland-1`…), not their `.lock` files.
+pub fn wayland_sockets(runtime: &Path) -> Vec<String> {
+    names_in(runtime, |n| {
+        n.starts_with("wayland-") && !n.ends_with(".lock")
+    })
+}
+
+/// The X displays that have a socket in `x11` (`:0`, `:1`…).
+pub fn x_displays(x11: &Path) -> Vec<String> {
+    names_in(x11, |n| {
+        n.strip_prefix('X')
+            .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+    })
+    .into_iter()
+    .map(|n| format!(":{}", &n[1..]))
+    .collect()
+}
+
+/// The one running Hyprland of a runtime folder (the name `hyprctl` needs to find it), when there is exactly one.
+pub fn hyprland_signature(runtime: &Path) -> Option<String> {
+    let mut found = names_in(&runtime.join("hypr"), |n| !n.starts_with('.'));
+    (found.len() == 1).then(|| found.remove(0))
+}
+
+/// Where X sockets are.
+pub const X11_DIR: &str = "/tmp/.X11-unix";
+
+/// The variables for a driver to see the Wayland desktop with `socket`, and the X display next to it.
+pub fn wayland_env(runtime: &Path, socket: &str) -> Vec<(String, String)> {
+    let mut env = vec![
+        ("XDG_RUNTIME_DIR".to_owned(), runtime.display().to_string()),
+        ("WAYLAND_DISPLAY".to_owned(), socket.to_owned()),
+    ];
+    if let Some(d) = x_displays(Path::new(X11_DIR)).into_iter().next() {
+        env.push(("DISPLAY".to_owned(), d));
+    }
+    if let Some(sig) = hyprland_signature(runtime) {
+        env.push(("HYPRLAND_INSTANCE_SIGNATURE".to_owned(), sig));
+    }
+    env
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(name: &str, files: &[&str]) -> PathBuf {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/screen-tests")
+            .join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+        for f in files {
+            let _ = std::fs::create_dir_all(dir.join(f));
+        }
+        dir
+    }
+
+    #[test]
+    fn wayland_sockets_are_found_without_their_lock_files() {
+        let d = folder(
+            "locate-wl",
+            &["wayland-1", "wayland-1.lock", "bus", "wayland-0"],
+        );
+        assert_eq!(wayland_sockets(&d), ["wayland-0", "wayland-1"]);
+    }
+
+    #[test]
+    fn x_displays_are_the_numbered_sockets() {
+        let d = folder("locate-x", &["X0", "X11", "Xauth", "X"]);
+        assert_eq!(x_displays(&d), [":0", ":11"]);
+    }
+
+    #[test]
+    fn a_hyprland_is_named_only_when_there_is_exactly_one() {
+        let one = folder("locate-hypr1", &["hypr/abc_1"]);
+        assert_eq!(hyprland_signature(&one).as_deref(), Some("abc_1"));
+        let two = folder("locate-hypr2", &["hypr/a", "hypr/b"]);
+        assert_eq!(hyprland_signature(&two), None);
+        assert_eq!(hyprland_signature(&folder("locate-hypr0", &[])), None);
+    }
+
+    #[test]
+    fn the_driver_is_told_where_the_wayland_desktop_is() {
+        let d = folder("locate-env", &[]);
+        let env = wayland_env(&d, "wayland-3");
+        assert!(env.contains(&("WAYLAND_DISPLAY".to_owned(), "wayland-3".to_owned())));
+        assert!(env.iter().any(|(k, _)| k == "XDG_RUNTIME_DIR"));
+    }
+}

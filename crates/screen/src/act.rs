@@ -259,8 +259,13 @@ async fn drag(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Str
 }
 
 /// The absolute path of a file to open, after the permission gate allowed reading it
-/// (the same rules as the read tool).
+/// (the same rules as the read tool). A web address (`https://…`) goes to the program as it is, so
+/// "open the browser on this page" is one `open_app`; a `file://` address is the path it names (#514).
 async fn readable_file(s: &Screen, ctx: &ToolContext, raw: &str) -> Result<String, String> {
+    if raw.starts_with("http://") || raw.starts_with("https://") {
+        return Ok(raw.to_owned());
+    }
+    let raw = raw.strip_prefix("file://").unwrap_or(raw);
     s.ask_read(ctx, raw).await?;
     let home = std::env::home_dir().unwrap_or_default();
     let work = anybot_tools::paths::work_dir(&ctx.db, ctx.bot_id, &home).await;

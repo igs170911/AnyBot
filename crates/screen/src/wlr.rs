@@ -152,6 +152,8 @@ struct Session {
 /// The virtual pointer and keyboard of one wlroots desktop.
 pub struct Wlr {
     session: Mutex<Session>,
+    /// Variables `hyprctl` needs when this program did not start from the desktop.
+    env: Vec<(String, String)>,
     screen: Mutex<(i32, i32)>,
     no_hyprctl: AtomicBool,
 }
@@ -160,11 +162,26 @@ fn failed(why: impl std::fmt::Display) -> Error {
     Error::Failed(format!("wayland: {why}"))
 }
 
-/// Connect to the desktop of this session and bind what is needed.
+/// Connect to the desktop the environment names and bind what is needed.
 pub fn probe() -> Probe {
-    let Ok(conn) = Connection::connect_to_env() else {
+    match Connection::connect_to_env() {
+        Ok(conn) => probe_on(conn, Vec::new()),
+        Err(_) => Probe::NoWayland,
+    }
+}
+
+/// The same for the Wayland socket `name` of the runtime folder `runtime`; `env` is what the programs started for it need.
+pub fn probe_at(runtime: &std::path::Path, name: &str, env: Vec<(String, String)>) -> Probe {
+    let Ok(stream) = std::os::unix::net::UnixStream::connect(runtime.join(name)) else {
         return Probe::NoWayland;
     };
+    match Connection::from_socket(stream) {
+        Ok(conn) => probe_on(conn, env),
+        Err(_) => Probe::NoWayland,
+    }
+}
+
+fn probe_on(conn: Connection, env: Vec<(String, String)>) -> Probe {
     let Ok((globals, mut queue)) = registry_queue_init::<State>(&conn) else {
         return Probe::NoWayland;
     };
@@ -206,6 +223,7 @@ pub fn probe() -> Probe {
     session.shared.modifiers(0, 0, 0, 0);
     Probe::Ready(Box::new(Wlr {
         session: Mutex::new(session),
+        env,
         screen: Mutex::new((0, 0)),
         no_hyprctl: AtomicBool::new(false),
     }))
@@ -443,6 +461,7 @@ impl Input for Wlr {
         }
         let out = std::process::Command::new("hyprctl")
             .args(["-j", "cursorpos"])
+            .envs(self.env.iter().map(|(k, v)| (k, v)))
             .output()
             .ok()
             .filter(|o| o.status.success());

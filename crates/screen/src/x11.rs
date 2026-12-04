@@ -36,7 +36,12 @@ fn failed(why: impl std::fmt::Display) -> Error {
 
 /// Connect to the X11 desktop of this session when it has XTest.
 pub fn probe() -> Option<X11> {
-    let (conn, num) = RustConnection::connect(None).ok()?;
+    probe_display(None)
+}
+
+/// The same for the display `name` (`:0`).
+pub fn probe_display(name: Option<&str>) -> Option<X11> {
+    let (conn, num) = RustConnection::connect(name).ok()?;
     let root = conn.setup().roots.get(num)?.root;
     conn.xtest_get_version(2, 2).ok()?.reply().ok()?;
     Some(X11 {
