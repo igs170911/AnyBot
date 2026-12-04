@@ -1,53 +1,54 @@
-//! `/api/machines/{id}/screen/live`: the live view of a machine's screen as server-sent events (FR-scr-14).
+//! `/api/machines/{id}/screen/live`: the live view of a machine's screen on one WebSocket (FR-scr-14, FR-scr-15).
 //!
-//! `state` says which screen it is, whether it is ready, who has it and whether the person drives it;
-//! `frame` carries one JPEG (base64) with its size and the screen's. The host looks at its screen only
-//! while this stream is open, about three times a second, and sends a frame only when the picture changed
-//! (NFR-scr-2).
+//! Down: `state` (which screen it is, whether it is ready, who has it and whether the person drives it) as
+//! text, and each picture as a binary JPEG (see `live_ws`). Up: the person's input. The host looks at its
+//! screen only while the socket is open, as fast as the last picture can be sent (up to about fifteen a
+//! second), and sends a picture only when it changed (NFR-scr-2); an input makes it look at once.
 
-use std::convert::Infallible;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use anybot_machine::Caps;
+use anybot_machine::{Caps, Pace};
 use anybot_screen::{Backend, Status};
 use anybot_store::Machine;
 use axum::Router;
+use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{Path, State};
-use axum::response::IntoResponse;
-use axum::response::sse::{self, KeepAlive, Sse};
+use axum::response::Response;
 use axum::routing::get;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
-use tokio_stream::wrappers::ReceiverStream;
+use tokio::sync::{Notify, mpsc};
 
+use crate::api::live_ws::{Down, down_of, frame, serve};
 use crate::error::ApiError;
 use crate::state::AppState;
 
-type Item = Result<sse::Event, Infallible>;
-
-/// How often the host looks at its own screen while somebody watches.
-const EVERY: Duration = anybot_machine::LIVE_EVERY;
-/// How often the state of a hand's screen is looked at again when no picture came.
+/// How often the state of a screen is looked at again.
 const STATE_EVERY: Duration = Duration::from_millis(500);
 
 pub fn routes() -> Router<AppState> {
     Router::new().route("/machines/{id}/screen/live", get(live))
 }
 
-fn event(name: &str, body: &Value) -> Item {
-    Ok(sse::Event::default().event(name).data(body.to_string()))
-}
-
 async fn live(
     State(state): State<AppState>,
     Path(id): Path<i64>,
-) -> Result<impl IntoResponse, ApiError> {
+    upgrade: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
     let m = super::machine(&state, id).await?;
-    let (tx, rx) = mpsc::channel(4);
-    tokio::spawn(pump(state, m, tx));
-    Ok(Sse::new(ReceiverStream::new(rx))
-        .keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
+    Ok(upgrade.on_upgrade(move |socket| {
+        let input = state.clone();
+        serve(
+            socket,
+            move |tx, poke| pump(state, m, tx, poke),
+            move |body| {
+                let state = input.clone();
+                async move {
+                    let _ = super::apply_input(&state, id, body).await;
+                }
+            },
+        )
+    }))
 }
 
 /// Whether the machine has a screen, and whether its screen tool works (FR-scr-24).
@@ -129,22 +130,21 @@ async fn state_now(state: &AppState, id: i64) -> Value {
     })
 }
 
-/// Look at the host's screen and send what changed since `last`; `false` when the viewer is gone.
+/// Look at the host's screen and send it when it changed since `last`; `None` when the viewer is gone, else whether it changed.
 async fn host_frame(
     backend: &Arc<dyn Backend>,
-    tx: &mpsc::Sender<Item>,
+    tx: &mpsc::Sender<Down>,
     last: &mut Option<u64>,
-) -> bool {
-    let Ok(frame) = backend.live().await else {
-        return true;
+) -> Option<bool> {
+    let Ok(shot) = backend.live().await else {
+        return Some(false);
     };
-    let Some(p) = anybot_screen::picture_unless(&frame, *last) else {
-        return true;
+    let Some(p) = anybot_screen::picture_unless(&shot, *last) else {
+        return Some(false);
     };
     *last = Some(p.fingerprint);
-    tx.send(event("frame", &crate::screen_here::frame_body(&p)))
-        .await
-        .is_ok()
+    let size = (p.w, p.h, p.screen_w, p.screen_h);
+    tx.send(frame(&p.image, size)).await.ok().map(|()| true)
 }
 
 /// The pictures of a hand's screen, passed on while the hand is ready and the page is there.
@@ -167,10 +167,10 @@ async fn hand_frames(
 }
 
 /// Tell the page the state when it changed; `false` when the page is gone.
-async fn tell(state: &AppState, id: i64, told: &mut Value, tx: &mpsc::Sender<Item>) -> bool {
+async fn tell(state: &AppState, id: i64, told: &mut Value, tx: &mpsc::Sender<Down>) -> bool {
     let now = state_now(state, id).await;
     if now != *told {
-        if tx.send(event("state", &now)).await.is_err() {
+        if tx.send(Down::State(now.clone())).await.is_err() {
             return false;
         }
         *told = now;
@@ -179,7 +179,7 @@ async fn tell(state: &AppState, id: i64, told: &mut Value, tx: &mpsc::Sender<Ite
 }
 
 /// Wait for a picture of the hand (or for the state to be looked at again); `false` when the page is gone.
-async fn hand_wait(watch: &mut Option<anybot_machine::LiveWatch>, tx: &mpsc::Sender<Item>) -> bool {
+async fn hand_wait(watch: &mut Option<anybot_machine::LiveWatch>, tx: &mpsc::Sender<Down>) -> bool {
     let got = match watch.as_mut() {
         Some(w) => tokio::select! {
             () = tx.closed() => return false,
@@ -191,43 +191,62 @@ async fn hand_wait(watch: &mut Option<anybot_machine::LiveWatch>, tx: &mpsc::Sen
             () = tokio::time::sleep(STATE_EVERY) => None,
         },
     };
-    match got {
-        Some(data) => tx
-            .send(Ok(sse::Event::default().event("frame").data(data)))
-            .await
-            .is_ok(),
+    let down = got
+        .and_then(|data| serde_json::from_str::<Value>(&data).ok())
+        .and_then(|body| down_of("frame", &body));
+    match down {
+        Some(d) => tx.send(d).await.is_ok(),
         None => true,
     }
 }
 
-async fn pump(state: AppState, m: Machine, tx: mpsc::Sender<Item>) {
+/// Look at the host's screen until the page is gone; the looks come as fast as the last picture went, and at once after an input.
+async fn host_loop(state: &AppState, tx: &mpsc::Sender<Down>, poke: &Notify, id: i64) {
+    let backend = state.screen().backend().clone();
+    let (mut told, mut last, mut pace) = (Value::Null, None, Pace::default());
+    let mut state_at: Option<Instant> = None;
+    loop {
+        let started = tokio::time::Instant::now();
+        if state_at.is_none_or(|t| t.elapsed() >= STATE_EVERY) {
+            if !tell(state, id, &mut told, tx).await {
+                return;
+            }
+            state_at = Some(Instant::now());
+        }
+        let ready = told["ready"].as_bool().unwrap_or(false);
+        let changed = if ready {
+            match host_frame(&backend, tx, &mut last).await {
+                Some(c) => c,
+                None => return,
+            }
+        } else {
+            false
+        };
+        pace.looked(changed);
+        tokio::select! {
+            () = tx.closed() => return,
+            _ = pace.wait(started, poke) => {}
+        }
+    }
+}
+
+/// Send the state and the pictures of the screen of `m` until the page is gone.
+pub(super) async fn pump(state: AppState, m: Machine, tx: mpsc::Sender<Down>, poke: Arc<Notify>) {
+    if m.is_host {
+        host_loop(&state, &tx, &poke, m.id).await;
+        return;
+    }
     let mut told = Value::Null;
-    let mut last: Option<u64> = None;
     let mut watch: Option<anybot_machine::LiveWatch> = None;
     loop {
         if !tell(&state, m.id, &mut told, &tx).await {
             return;
         }
         let ready = told["ready"].as_bool().unwrap_or(false);
-        let go_on = if m.is_host {
-            let backend = state.screen().backend().clone();
-            let seen = !ready || host_frame(&backend, &tx, &mut last).await;
-            seen && wait_a_while(&tx).await
-        } else {
-            hand_frames(&state, m.id, &mut watch, ready).await;
-            hand_wait(&mut watch, &tx).await
-        };
-        if !go_on {
+        hand_frames(&state, m.id, &mut watch, ready).await;
+        if !hand_wait(&mut watch, &tx).await {
             return;
         }
-    }
-}
-
-/// Wait until the next look at the host's screen; `false` when the page is gone.
-async fn wait_a_while(tx: &mpsc::Sender<Item>) -> bool {
-    tokio::select! {
-        () = tx.closed() => false,
-        () = tokio::time::sleep(EVERY) => true,
     }
 }
 

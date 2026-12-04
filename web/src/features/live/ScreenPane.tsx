@@ -1,14 +1,14 @@
 import { Monitor } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import { closeLive } from "../../lib/liveStore";
 import {
-  type ScreenFrame,
   type ScreenState,
   screenLiveApi,
-  watchScreen,
+  screenLivePath,
 } from "../../lib/screenLive";
 import { screenWhy } from "../../lib/screenWhy";
+import { useLiveView } from "../../lib/useLiveView";
 import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
 import { Shot } from "./Shot";
@@ -26,19 +26,9 @@ export function ScreenPane({
   switcher?: ReactNode;
 }) {
   const t = useT();
-  const [state, setState] = useState<ScreenState | null>(null);
-  const [frame, setFrame] = useState<ScreenFrame | null>(null);
-  useEffect(() => {
-    setState(null);
-    setFrame(null);
-    return watchScreen(machine, {
-      state: (s) => {
-        setState(s);
-        if (!s.screen || !s.ready) setFrame(null);
-      },
-      frame: setFrame,
-    });
-  }, [machine]);
+  const { state, frame, send } = useLiveView<ScreenState>(
+    screenLivePath(machine),
+  );
   const taken = state?.taken === true;
   const shown = state?.machine || name;
   const usable = state?.screen === true && state.ready === true;
@@ -63,7 +53,7 @@ export function ScreenPane({
         taken={taken}
         alt={t("threads.live.screenAlt", { machine: shown })}
         driveLabel={t("threads.live.screenDrive", { machine: shown })}
-        send={(input) => screenLiveApi.send(machine, input)}
+        send={send}
       />
     );
   } else {

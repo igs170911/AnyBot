@@ -1,27 +1,25 @@
-//! `/api/threads/{id}/browser/live`: the live view of the Bot's tab as server-sent events (FR-br-13).
+//! `/api/threads/{id}/browser/live`: the live view of the Bot's tab on one WebSocket (FR-br-13, FR-br-14).
 //!
-//! `state` says whether a tab is open and what it shows; `frame` carries one JPEG (base64) and the
-//! page size. Frames flow only while this stream is open: when the viewer leaves, the screencast stops.
-//! The tab is on the host, or on a hand (its frames come over the hand's line, FR-mach-8).
+//! Down: `state` (whether a tab is open and what it shows) as text, each picture as a binary JPEG with the
+//! page size (see `live_ws`). Up: the person's input. Frames flow only while the socket is open: when the
+//! viewer leaves, the screencast stops. The tab is on the host, or on a hand (its frames come over the
+//! hand's line, FR-mach-8).
 
-use std::convert::Infallible;
 use std::time::Duration;
 
 use anybot_machine::LiveWatch;
 use anybot_store::HOST_ID;
 use axum::Router;
+use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{Path, State};
-use axum::response::IntoResponse;
-use axum::response::sse::{self, KeepAlive, Sse};
+use axum::response::Response;
 use axum::routing::get;
 use serde_json::Value;
 use tokio::sync::mpsc;
-use tokio_stream::wrappers::ReceiverStream;
 
 use crate::api::live::pictures;
+use crate::api::live_ws::{Down, down_of, serve};
 use crate::state::AppState;
-
-type Item = Result<sse::Event, Infallible>;
 
 /// How often the page looks again where the tab is, and tells a change of who drives it.
 const EVERY: Duration = Duration::from_millis(500);
@@ -30,18 +28,28 @@ pub fn routes() -> Router<AppState> {
     Router::new().route("/threads/{id}/browser/live", get(live))
 }
 
-fn event(name: &str, body: &Value) -> Item {
-    Ok(sse::Event::default().event(name).data(body.to_string()))
-}
-
-async fn live(State(state): State<AppState>, Path(thread): Path<i64>) -> impl IntoResponse {
-    let (tx, rx) = mpsc::channel(4);
-    tokio::spawn(pump(state, thread, tx));
-    Sse::new(ReceiverStream::new(rx)).keep_alive(KeepAlive::new().interval(Duration::from_secs(15)))
+async fn live(
+    State(state): State<AppState>,
+    Path(thread): Path<i64>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    upgrade.on_upgrade(move |socket| {
+        let input = state.clone();
+        serve(
+            socket,
+            move |tx, _poke| pump(state, thread, tx),
+            move |body| {
+                let state = input.clone();
+                async move {
+                    let _ = super::control::apply_input(&state, thread, body).await;
+                }
+            },
+        )
+    })
 }
 
 /// The tab is on the host: its events until the tab moves to a hand; `false` when the viewer is gone.
-async fn on_host(state: &AppState, thread: i64, tx: &mpsc::Sender<Item>) -> bool {
+async fn on_host(state: &AppState, thread: i64, tx: &mpsc::Sender<Down>) -> bool {
     let (events, mut seen) = mpsc::channel(4);
     let follow = state.browser().follow(thread, events);
     tokio::pin!(follow);
@@ -51,7 +59,7 @@ async fn on_host(state: &AppState, thread: i64, tx: &mpsc::Sender<Item>) -> bool
             () = &mut follow => return true,
             () = tx.closed() => return false,
             Some((name, body)) = seen.recv() => {
-                if tx.send(event(name, &body)).await.is_err() {
+                if let Some(d) = down_of(name, &body) && tx.send(d).await.is_err() {
                     return false;
                 }
             }
@@ -78,7 +86,7 @@ fn parse(data: &str) -> Option<(String, Value)> {
 }
 
 /// The tab is on the hand `hand`: its events, with who drives it as the host knows it; `false` when the viewer is gone.
-async fn on_hand(state: &AppState, hand: i64, thread: i64, tx: &mpsc::Sender<Item>) -> bool {
+async fn on_hand(state: &AppState, hand: i64, thread: i64, tx: &mpsc::Sender<Down>) -> bool {
     let Ok(mut watch) = state.hub().watch_tab(hand, thread).await else {
         return tokio::time::timeout(EVERY, tx.closed()).await.is_err();
     };
@@ -91,7 +99,7 @@ async fn on_hand(state: &AppState, hand: i64, thread: i64, tx: &mpsc::Sender<Ite
             let mut now = last.clone();
             now["taken"] = state.browser().is_taken(thread).into();
             if now != told {
-                if tx.send(event("state", &now)).await.is_err() {
+                if tx.send(Down::State(now.clone())).await.is_err() {
                     return false;
                 }
                 told = now;
@@ -105,7 +113,7 @@ async fn on_hand(state: &AppState, hand: i64, thread: i64, tx: &mpsc::Sender<Ite
 }
 
 /// Wait a while for what the hand sends; a frame goes on to the viewer, a state is kept in `last`. `false` when the viewer is gone.
-async fn hand_event(watch: &mut LiveWatch, tx: &mpsc::Sender<Item>, last: &mut Value) -> bool {
+async fn hand_event(watch: &mut LiveWatch, tx: &mpsc::Sender<Down>, last: &mut Value) -> bool {
     let got = tokio::select! {
         () = tx.closed() => return false,
         data = watch.next() => data,
@@ -118,10 +126,13 @@ async fn hand_event(watch: &mut LiveWatch, tx: &mpsc::Sender<Item>, last: &mut V
         *last = body;
         return true;
     }
-    tx.send(event(&name, &body)).await.is_ok()
+    match down_of(&name, &body) {
+        Some(d) => tx.send(d).await.is_ok(),
+        None => true,
+    }
 }
 
-async fn pump(state: AppState, thread: i64, tx: mpsc::Sender<Item>) {
+async fn pump(state: AppState, thread: i64, tx: mpsc::Sender<Down>) {
     loop {
         let hand = browser_machine(&state, thread)
             .await
@@ -156,7 +167,7 @@ mod tests {
         let state = AppState::new(s.db.clone(), vault_of(&s.db));
         let (tx, mut rx) = mpsc::channel(4);
         let task = tokio::spawn(pump(state, s.thread, tx));
-        let first = rx.recv().await.expect("a state event").expect("infallible");
+        let first = rx.recv().await.expect("a state event");
         let text = format!("{first:?}");
         assert!(text.contains("live") && text.contains("false"), "{text}");
         drop(rx);

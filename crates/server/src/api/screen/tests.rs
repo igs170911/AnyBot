@@ -1,6 +1,7 @@
 //! Tests of taking the screen of a machine.
 
 use axum::http::{Method, StatusCode};
+use axum::response::IntoResponse;
 use serde_json::{Value, json};
 
 use std::sync::Arc;
@@ -71,38 +72,32 @@ async fn login_with_screen(name: &str) -> (Client, AppState, FakeScreen) {
     (c, state, fake)
 }
 
-async fn send(c: &mut Client, body: Value) -> (StatusCode, Value) {
-    let r = c
-        .send(
-            Method::POST,
-            "/api/machines/1/screen/input",
-            Some(body),
-            &[],
-        )
-        .await;
-    (r.status, r.json)
+async fn send(state: &AppState, body: Value) -> Result<(), StatusCode> {
+    super::apply_input(state, 1, body)
+        .await
+        .map_err(|e| e.into_response().status())
 }
 
 // FR-scr-15
 #[tokio::test]
 async fn input_needs_taken_and_lands_in_screen_pixels() {
-    let (mut c, _state, fake) = login_with_screen("screen_input").await;
+    let (mut c, state, fake) = login_with_screen("screen_input").await;
     // the picture the page shows is half the size of the screen: (40, 110) there is (80, 220) here
     let click = json!({"type": "click", "x": 40, "y": 110, "w": 640, "h": 360});
-    let (status, body) = send(&mut c, click.clone()).await;
-    assert_eq!(status, StatusCode::CONFLICT, "{body}");
-    assert_eq!(body["code"], "screen_not_taken");
+    assert_eq!(send(&state, click.clone()).await, Err(StatusCode::CONFLICT));
     assert!(fake.acts().is_empty());
     put(&mut c, 1, true).await;
-    assert_eq!(send(&mut c, click).await.0, StatusCode::OK);
+    assert_eq!(send(&state, click).await, Ok(()));
     let acts = fake.acts();
     assert!(
         matches!(acts.as_slice(), [Act::Click { at: (80, 220), .. }]),
         "{acts:?}"
     );
     // what the page cannot say is refused
-    let (status, _) = send(&mut c, json!({"type": "dance"})).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        send(&state, json!({"type": "dance"})).await,
+        Err(StatusCode::BAD_REQUEST)
+    );
 }
 
 // FR-scr-15
@@ -111,10 +106,8 @@ async fn the_input_is_written_as_a_record_without_the_text_typed() {
     let (mut c, state, _fake) = login_with_screen("screen_input_record").await;
     put(&mut c, 1, true).await;
     assert_eq!(
-        send(&mut c, json!({"type": "text", "text": "hunter2"}))
-            .await
-            .0,
-        StatusCode::OK
+        send(&state, json!({"type": "text", "text": "hunter2"})).await,
+        Ok(())
     );
     let events = state.db().read_since(0, 1000).await.unwrap_or_default();
     let inputs: Vec<&str> = events

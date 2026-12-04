@@ -1,13 +1,13 @@
 import { Globe } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import {
   browserLiveApi,
-  type LiveFrame,
+  browserLivePath,
   type LiveState,
-  watchBrowser,
 } from "../../lib/browserLive";
 import { closeLive } from "../../lib/liveStore";
+import { useLiveView } from "../../lib/useLiveView";
 import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
 import { Shot } from "./Shot";
@@ -22,19 +22,9 @@ export function BrowserPane({
   switcher?: ReactNode;
 }) {
   const t = useT();
-  const [state, setState] = useState<LiveState>({ live: false });
-  const [frame, setFrame] = useState<LiveFrame | null>(null);
-  useEffect(
-    () =>
-      watchBrowser(threadId, {
-        state: (s) => {
-          setState(s);
-          if (!s.live) setFrame(null);
-        },
-        frame: setFrame,
-      }),
-    [threadId],
-  );
+  const view = useLiveView<LiveState>(browserLivePath(threadId));
+  const state: LiveState = view.state ?? { live: false };
+  const frame = state.live ? view.frame : null;
   const taken = state.taken === true;
   return (
     <Drawer
@@ -62,7 +52,7 @@ export function BrowserPane({
               taken={taken}
               alt={t("threads.live.alt")}
               driveLabel={t("threads.live.driveLabel")}
-              send={(input) => browserLiveApi.send(threadId, input)}
+              send={view.send}
             />
           ) : (
             <EmptyState icon={Globe} text={t("threads.live.waiting")} />

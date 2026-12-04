@@ -1,11 +1,11 @@
 //! `/api/machines/{id}/screen/…`: the person's hands on the screen of a machine (FR-scr-15):
-//! 「我來操作」 pauses the Bots, 「交還給 Bot」 lets them go on; the live picture is in `live`.
+//! taking the screen pauses the Bots, 「交還給 Bot」 lets them go on; the live picture and the input are in `live`.
 
 pub(crate) mod live;
 
 use anybot_store::Machine;
 use axum::extract::{Path, State};
-use axum::routing::{post, put};
+use axum::routing::put;
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -16,7 +16,6 @@ use crate::state::AppState;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/machines/{id}/screen/taken", put(take))
-        .route("/machines/{id}/screen/input", post(input))
         .merge(live::routes())
 }
 
@@ -50,15 +49,11 @@ async fn take(
     Ok(Json(json!({ "taken": body.taken })))
 }
 
-/// What the person did in the live view of a machine's screen: a click, a turn of the wheel or a key,
-/// in the picture they see. Only while they have the screen in their hands (FR-scr-15); this is the person,
-/// so the gate is not asked, and the record says what kind of input it was (never the text).
-async fn input(
-    State(state): State<AppState>,
-    Path(id): Path<i64>,
-    Json(body): Json<Value>,
-) -> Result<Json<Value>, ApiError> {
-    let m = machine(&state, id).await?;
+/// What the person did in the live view of a machine's screen (a move, a press, a click, a turn of the wheel,
+/// a key, text), in the picture they see. Only while they have the screen in their hands (FR-scr-15); this is
+/// the person, so the gate is not asked, and the record says what kind of input it was (never the text).
+async fn apply_input(state: &AppState, id: i64, body: Value) -> Result<(), ApiError> {
+    let m = machine(state, id).await?;
     if !state.screen_hold().is_taken(id) {
         return Err(ApiError::clash("screen_not_taken"));
     }
@@ -82,10 +77,13 @@ async fn input(
             .map_err(|_| ApiError::clash("screen_none"))?;
     }
     let kind = body["type"].as_str().unwrap_or_default();
-    let note = json!({ "machine": id, "input": kind });
-    let e = anybot_store::NewEvent::new("screen.input", "user", note.to_string());
-    state.db().append(e).await?;
-    Ok(Json(json!({ "ok": true })))
+    // a pointer that only moved is not a record
+    if kind != "move" {
+        let note = json!({ "machine": id, "input": kind });
+        let e = anybot_store::NewEvent::new("screen.input", "user", note.to_string());
+        state.db().append(e).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
