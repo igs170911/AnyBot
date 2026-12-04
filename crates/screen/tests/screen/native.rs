@@ -295,11 +295,17 @@ async fn where_the_driver_presses_things_the_actions_go_to_it_in_screen_pixels()
     );
     assert!(
         n.act(Act::OpenApp {
-            name: "calculator".into()
+            name: "calculator".into(),
+            file: None,
         })
         .await
         .is_ok()
     );
+    let with_file = Act::OpenApp {
+        name: "writer".into(),
+        file: Some("/home/u/a.docx".into()),
+    };
+    assert!(n.act(with_file).await.is_ok());
     let l = log(&d);
     assert!(
         l.contains(r#""scope":"desktop""#) && l.contains(r#""count":2"#),
@@ -314,6 +320,10 @@ async fn where_the_driver_presses_things_the_actions_go_to_it_in_screen_pixels()
         "{l}"
     );
     assert!(l.contains(r#"launch_app {"name":"calculator"}"#), "{l}");
+    assert!(
+        l.contains(r#""additional_arguments":["/home/u/a.docx"]"#),
+        "{l}"
+    );
     // a refusal says so, by either of the ways the driver says it
     let typed = Act::Type {
         text: "refuse".into(),

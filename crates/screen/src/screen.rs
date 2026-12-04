@@ -162,6 +162,26 @@ impl Screen {
     }
 
     /// Ask the permission gate about one action on the screen, `kind` being `look` or `operate`.
+    /// Ask the gate whether the Bot may read the file `path`, the way the read tool is asked.
+    pub(crate) async fn ask_read(&self, ctx: &ToolContext, path: &str) -> Result<(), String> {
+        let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
+        let call = GateCall {
+            bot_id: ctx.bot_id,
+            thread_id: ctx.thread_id,
+            turn_id: ctx.turn_id,
+            step: ctx.step,
+            call_id: format!("{}~scr{n}", ctx.call_id),
+            tool: "read_file".to_owned(),
+            category: None,
+            args: json!({ "path": path }),
+            stop: ctx.stop.clone(),
+        };
+        match self.gate.check(&call).await {
+            Verdict::Allow(_) => Ok(()),
+            Verdict::Deny(why) => Err(words::blocked(&why)),
+        }
+    }
+
     pub(crate) async fn ask(&self, ctx: &ToolContext, kind: &str, f: &Facts) -> Result<(), String> {
         let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
         let call = GateCall {

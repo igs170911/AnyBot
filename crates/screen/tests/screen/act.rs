@@ -2,6 +2,7 @@
 
 use anybot_screen::Act;
 use serde_json::json;
+use std::sync::PoisonError;
 
 use crate::support::{decode, file_of, num, open_world, world};
 
@@ -182,4 +183,36 @@ async fn a_region_is_enlarged_and_asked_about_as_looking() {
             .await
             .is_error
     );
+}
+
+#[tokio::test]
+async fn open_app_with_a_file_passes_its_absolute_path_after_the_gate_allows_reading_it() {
+    let w = world("screen-open-file").await;
+    let out = w
+        .call(json!({"action": "open_app", "app": "files", "file": "/srv/notes/a.docx"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    let acts = w.fake.acts();
+    assert!(
+        matches!(acts.last(), Some(Act::OpenApp { file: Some(f), .. }) if f == "/srv/notes/a.docx"),
+        "{acts:?}"
+    );
+    let asked = w.judge.asked.lock().unwrap_or_else(PoisonError::into_inner);
+    assert!(
+        asked
+            .iter()
+            .any(|c| c.tool == "read_file" && c.args["path"] == "/srv/notes/a.docx")
+    );
+}
+
+#[tokio::test]
+async fn open_app_does_not_open_a_file_the_gate_refuses_to_let_the_bot_read() {
+    let w = world("screen-open-file-deny").await;
+    *w.judge.deny.lock().unwrap_or_else(PoisonError::into_inner) = Some("no".to_owned());
+    let before = w.fake.acts().len();
+    let out = w
+        .call(json!({"action": "open_app", "app": "files", "file": "~/.ssh/id_rsa"}))
+        .await;
+    assert!(out.is_error, "{}", out.text);
+    assert_eq!(w.fake.acts().len(), before);
 }

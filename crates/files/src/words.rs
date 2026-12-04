@@ -67,6 +67,10 @@ pub const SHELL_NOTES: &[Note] = &[
         "需要互動的程式（ssh、會問 y/n 的安裝程式）設 interactive: true 開虛擬終端機，再用 terminal 打字。",
     ),
     Note::with(
+        &["computer"],
+        "要開桌面程式給使用者看（例如打開一個文件）請用 computer 的 open_app（要開檔案就加 file 參數）；在這裡開有視窗的程式會被沙盒擋掉。這裡只跑沒有視窗的指令。",
+    ),
+    Note::with(
         &["read_result"],
         "輸出太長時只給頭尾，中間省略的部分照截斷訊息用 read_result 讀。",
     ),
@@ -197,6 +201,8 @@ pub fn sandbox_denied(rule: &str) -> String {
 }
 /// macOS refused an Apple event (AppleScript error -1743): what the user has to switch on.
 pub const AUTOMATION_DENIED: &str = "macOS blocked this: the user has not allowed AnyBot Hand to control that app. Ask them to open System Settings > Privacy & Security > Automation and turn it on for AnyBot Hand, then try again.";
+/// A command tried to open a window inside the sandbox: point the model at the computer tool.
+pub const NO_WINDOW: &str = "A desktop program cannot open a window from the shell (it runs in a sandbox with no display). To show an app or a file to the user, use the computer tool's open_app (pass the file path as `file` to open a file); use the shell only for commands without a window.";
 pub fn moved_to_background(id: u32, secs: u64) -> String {
     format!("已移到背景 #{id}（{secs} 秒還沒結束）。用 terminal 加編號 {id} 查進度。目前的輸出：")
 }

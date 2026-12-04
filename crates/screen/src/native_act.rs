@@ -87,15 +87,16 @@ impl Native {
             }
             Act::Scroll { at, lines } => on_input(input, move |i| i.scroll(at, lines)).await,
             Act::Drag { from, to } => on_input(input, move |i| i.drag(from, to)).await,
-            Act::OpenApp { name } => self.open_app(&name).await,
+            Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
         }
     }
 
-    async fn open_app(&self, name: &str) -> Result<()> {
-        self.cua
-            .call("launch_app", json!({"name": name}))
-            .await
-            .map(|_| ())
+    async fn open_app(&self, name: &str, file: Option<&str>) -> Result<()> {
+        let args = match file {
+            Some(f) => json!({"name": name, "additional_arguments": [f]}),
+            None => json!({"name": name}),
+        };
+        self.cua.call("launch_app", args).await.map(|_| ())
     }
 
     async fn call_act(&self, tool: &str, args: Value) -> Result<()> {
@@ -153,7 +154,7 @@ impl Native {
                     "to_x": to.0, "to_y": to.1});
                 self.call_act("drag", args).await
             }
-            Act::OpenApp { name } => self.open_app(&name).await,
+            Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
         }
     }
 }

@@ -264,7 +264,7 @@ impl State {
                 self.scroll += lines;
                 Ok(())
             }
-            Act::OpenApp { name } => {
+            Act::OpenApp { name, .. } => {
                 let found = self
                     .scene
                     .screens
