@@ -73,7 +73,7 @@ pub use skills::{
     SkillUse, SkillVersion, hash_of,
 };
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
-pub use threads::{BotActivity, ForkLink, SearchHit, Thread, ThreadRow, TitleHit};
+pub use threads::{BotActivity, ForkLink, LastCall, SearchHit, Thread, ThreadRow, TitleHit};
 
 /// Name of the storage layer, used to prove the crate links.
 pub fn name() -> &'static str {

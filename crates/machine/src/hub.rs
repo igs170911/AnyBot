@@ -87,8 +87,6 @@ pub(crate) struct Live {
     pub calls: crate::calls::Pending,
     /// What pages watch of the hand: its screen (`None`) and the tab of a conversation (`Some`).
     pub feeds: Mutex<HashMap<Option<i64>, watch::Feed>>,
-    /// The tabs of conversations a call of the host ran on this hand, and when the last one did.
-    pub tabs: Mutex<HashMap<i64, Instant>>,
 }
 
 pub(crate) struct Inner {
@@ -336,7 +334,6 @@ impl Hub {
             kick: Notify::new(),
             calls: crate::calls::Pending::default(),
             feeds: Mutex::default(),
-            tabs: Mutex::default(),
         });
         let ready = Msg::Ready {
             machine_id: machine.id,

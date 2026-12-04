@@ -18,7 +18,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::api::live::tab_of;
+use crate::api::live::pictures;
 use crate::state::AppState;
 
 type Item = Result<sse::Event, Infallible>;
@@ -56,12 +56,18 @@ async fn on_host(state: &AppState, thread: i64, tx: &mpsc::Sender<Item>) -> bool
                 }
             }
             _ = tick.tick() => {
-                if tab_of(state, thread).await.is_some_and(|(m, _)| m != HOST_ID) {
+                if browser_machine(state, thread).await.is_some_and(|m| m != HOST_ID) {
                     return true;
                 }
             }
         }
     }
+}
+
+/// The machine of the Bot's newest `browser` call in the conversation; `None` when it never used one.
+pub(super) async fn browser_machine(state: &AppState, thread: i64) -> Option<i64> {
+    let seen = pictures(state, thread).await.ok()?;
+    seen.browser.map(|(m, _)| m)
 }
 
 /// What a hand sent about its tab: `{"event": "state" | "frame", "body": …}`.
@@ -91,7 +97,7 @@ async fn on_hand(state: &AppState, hand: i64, thread: i64, tx: &mpsc::Sender<Ite
                 told = now;
             }
         }
-        let here = tab_of(state, thread).await.map(|(m, _)| m);
+        let here = browser_machine(state, thread).await;
         if here != Some(hand) || !state.hub().watching_current(hand, &watch) {
             return true;
         }
@@ -117,9 +123,8 @@ async fn hand_event(watch: &mut LiveWatch, tx: &mpsc::Sender<Item>, last: &mut V
 
 async fn pump(state: AppState, thread: i64, tx: mpsc::Sender<Item>) {
     loop {
-        let hand = tab_of(&state, thread)
+        let hand = browser_machine(&state, thread)
             .await
-            .map(|(m, _)| m)
             .filter(|m| *m != HOST_ID);
         let go_on = match hand {
             Some(hand) => on_hand(&state, hand, thread, &tx).await,

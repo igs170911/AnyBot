@@ -107,7 +107,6 @@ fn make_agent(
         .with_curator(Arc::new(anybot_tools::Curators::new(vec![
             Arc::new(curation.clone()),
             Arc::new(hold.clone()),
-            Arc::new(hub.clone()),
         ])));
     (agent, files, curation)
 }

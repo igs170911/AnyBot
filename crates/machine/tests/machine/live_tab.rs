@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use anybot_machine::{LiveBrowser, LiveWatch};
-use anybot_tools::{BoxFuture, Curator};
+use anybot_tools::BoxFuture;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -89,17 +89,4 @@ async fn input_reaches_the_tab_of_the_conversation() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     assert_eq!(*tabs.inputs.lock().unwrap(), vec![(7, key)]);
-}
-
-// FR-br-13
-#[tokio::test]
-async fn the_host_knows_which_hand_the_bot_used_a_tab_on_until_the_turn_ends() {
-    let c = connected_tabs("tab-where", Arc::new(Tabs::default())).await;
-    assert!(c.rig.hub.tab_of(c.thread).is_none());
-    let (ctx, _stop) = c.ctx("b1");
-    // a call of the browser tool ran there (whatever it answered)
-    let _ = c.rig.hub.call(c.machine, "browser", json!({}), ctx).await;
-    assert_eq!(c.rig.hub.tab_of(c.thread).map(|(m, _)| m), Some(c.machine));
-    c.rig.hub.turn_ended(c.bot, c.thread);
-    assert!(c.rig.hub.tab_of(c.thread).is_none());
 }

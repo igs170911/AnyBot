@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::api::live::tab_of;
+use super::live::browser_machine;
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -29,7 +29,7 @@ async fn take(
     Path(thread): Path<i64>,
     Json(body): Json<Taken>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.taken && tab_of(&state, thread).await.is_none() {
+    if body.taken && browser_machine(&state, thread).await.is_none() {
         return Err(ApiError::missing("browser_not_open"));
     }
     let was = state.browser().is_taken(thread);
@@ -48,8 +48,8 @@ async fn input(
     if !state.browser().is_taken(thread) {
         return Err(ApiError::clash("browser_not_taken"));
     }
-    match tab_of(&state, thread).await {
-        Some((hand, _)) if hand != HOST_ID => state
+    match browser_machine(&state, thread).await {
+        Some(hand) if hand != HOST_ID => state
             .hub()
             .live_input(hand, Some(thread), body)
             .await

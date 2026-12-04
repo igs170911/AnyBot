@@ -2,9 +2,7 @@
 //! conversation, while a page looks at it, and passes the person's input on (FR-scr-14, FR-scr-15, FR-br-13).
 
 use std::sync::Arc;
-use std::time::Instant;
 
-use anybot_tools::Curator;
 use serde_json::Value;
 use tokio::sync::broadcast::{self, error::RecvError};
 
@@ -142,25 +140,5 @@ impl Hub {
             .send(Msg::Input { input, thread })
             .await
             .map_err(|_| words::lost(&live.name))
-    }
-
-    /// The hand where the Bot last used a tab for `thread` in this turn, and when.
-    pub fn tab_of(&self, thread: i64) -> Option<(i64, Instant)> {
-        let seen: Vec<(i64, Instant)> = lock(&self.inner.live)
-            .values()
-            .filter_map(|l| lock(&l.tabs).get(&thread).map(|at| (l.id, *at)))
-            .collect();
-        seen.into_iter()
-            .filter(|(id, _)| self.is_online(*id))
-            .max_by_key(|(_, at)| *at)
-    }
-}
-
-/// A turn that ended closes its tabs on the hands: the host forgets where they were.
-impl Curator for Hub {
-    fn turn_ended(&self, _bot: i64, thread: i64) {
-        for l in lock(&self.inner.live).values() {
-            lock(&l.tabs).remove(&thread);
-        }
     }
 }

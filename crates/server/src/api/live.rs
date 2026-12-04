@@ -1,9 +1,7 @@
 //! `GET /api/threads/{id}/live`: which picture is "the Bot's screen" in a conversation right now (the
 //! browser tab or a machine's screen, whichever the Bot used last) and whether the person drives it.
 
-use std::time::Instant;
-
-use anybot_store::HOST_ID;
+use anybot_store::{HOST_ID, parse_machine_ref};
 use axum::extract::{Path, State};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -24,8 +22,8 @@ enum Pick {
     None,
 }
 
-/// The more recent of the two; the browser when both are equally recent.
-fn pick(browser: Option<(i64, Instant)>, screen: Option<(i64, Instant)>) -> Pick {
+/// The later of the two calls (the seq of the event says which); the browser when there is no screen call.
+fn pick(browser: Option<(i64, u64)>, screen: Option<(i64, u64)>) -> Pick {
     match (browser, screen) {
         (None, None) => Pick::None,
         (Some((m, _)), None) => Pick::Browser(m),
@@ -40,18 +38,41 @@ fn pick(browser: Option<(i64, Instant)>, screen: Option<(i64, Instant)>) -> Pick
     }
 }
 
-/// Where the Bot's tab for `thread` is (the host or a hand) and when it last used it.
-pub(super) async fn tab_of(state: &AppState, thread: i64) -> Option<(i64, Instant)> {
-    let host = state
-        .browser()
-        .live_used(thread)
-        .await
-        .map(|at| (HOST_ID, at));
-    let hand = state.hub().tab_of(thread);
-    match (host, hand) {
-        (Some(h), Some(r)) => Some(if r.1 > h.1 { r } else { h }),
-        (h, r) => h.or(r),
+/// The machine and the seq of the Bot's newest `browser` and `computer` calls in a conversation, read from its events.
+pub(super) struct Pictures {
+    pub browser: Option<(i64, u64)>,
+    pub screen: Option<(i64, u64)>,
+}
+
+/// What the Bot last did in a conversation with its browser and with the screen (it stays true after the turn ended).
+pub(super) async fn pictures(state: &AppState, thread: i64) -> Result<Pictures, ApiError> {
+    let calls = state
+        .db()
+        .last_calls(thread, &["browser", "computer"])
+        .await?;
+    let mut out = Pictures {
+        browser: None,
+        screen: None,
+    };
+    for call in calls {
+        let named = serde_json::from_str::<Value>(&call.args)
+            .ok()
+            .and_then(|a| a["machine"].as_str().and_then(parse_machine_ref));
+        let machine = match named {
+            Some(m) => m,
+            None => match state.db().get_thread(thread).await? {
+                Some(t) => state.db().machine_of_thread(thread, t.bot_id).await?,
+                None => HOST_ID,
+            },
+        };
+        let seen = Some((machine, call.seq));
+        if call.name == "browser" {
+            out.browser = seen;
+        } else {
+            out.screen = seen;
+        }
     }
+    Ok(out)
 }
 
 async fn machine_json(state: &AppState, id: i64) -> Result<Value, ApiError> {
@@ -89,21 +110,20 @@ async fn live(
     State(state): State<AppState>,
     Path(thread): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
-    let tab = tab_of(&state, thread).await;
-    let screen = state.screen_hold().held_since(thread);
-    let current = match pick(tab, screen) {
+    let seen = pictures(&state, thread).await?;
+    let current = match pick(seen.browser, seen.screen) {
         Pick::None => "none",
         Pick::Browser(_) => "browser",
         Pick::Screen(_) => "screen",
     };
-    let browser = match tab {
+    let browser = match seen.browser {
         Some((m, _)) => Some(json!({
             "machine": machine_json(&state, m).await?,
             "taken": state.browser().is_taken(thread),
         })),
         None => None,
     };
-    let screen = match screen {
+    let screen = match seen.screen {
         Some((m, _)) => Some(json!({
             "machine": machine_json(&state, m).await?,
             "taken": state.screen_hold().is_taken(m),

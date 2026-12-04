@@ -1,7 +1,5 @@
 //! Tests of which picture a conversation shows.
 
-use std::time::{Duration, Instant};
-
 use serde_json::{Value, json};
 
 use super::{Pick, pick};
@@ -9,15 +7,12 @@ use crate::test_support::Client;
 
 // FR-scr-16
 #[test]
-fn the_tool_used_last_is_the_one_shown() {
-    let now = Instant::now();
-    let earlier = now.checked_sub(Duration::from_secs(5)).unwrap_or(now);
+fn the_later_call_decides() {
     assert_eq!(pick(None, None), Pick::None);
-    assert_eq!(pick(Some((1, now)), None), Pick::Browser(1));
-    assert_eq!(pick(None, Some((3, now))), Pick::Screen(3));
-    assert_eq!(pick(Some((1, earlier)), Some((3, now))), Pick::Screen(3));
-    assert_eq!(pick(Some((2, now)), Some((3, earlier))), Pick::Browser(2));
-    assert_eq!(pick(Some((2, now)), Some((3, now))), Pick::Browser(2));
+    assert_eq!(pick(Some((1, 5)), None), Pick::Browser(1));
+    assert_eq!(pick(None, Some((3, 5))), Pick::Screen(3));
+    assert_eq!(pick(Some((1, 4)), Some((3, 5))), Pick::Screen(3));
+    assert_eq!(pick(Some((2, 6)), Some((3, 5))), Pick::Browser(2));
 }
 
 async fn login(name: &str) -> (Client, crate::state::AppState) {
@@ -40,17 +35,38 @@ async fn a_conversation_is_told_which_picture_it_has() {
     assert_eq!(r.json["current"], "none");
     assert_eq!(r.json["browser"], Value::Null);
     assert_eq!(r.json["screen"], Value::Null);
-    assert_eq!(state.screen_hold().claim(1, 3, 7), Ok(()));
+    // a screenshot alone (no lock was taken) is the Bot's screen; the call stays true after the turn ended
+    call(&state, 7, "computer", r#"{"action":"screenshot"}"#).await;
     let r = c.get("/api/threads/7/live").await;
     assert_eq!(r.json["current"], "screen");
     assert_eq!(r.json["screen"]["machine"]["id"], 1);
     assert_eq!(r.json["screen"]["taken"], false);
     assert_eq!(r.json["browser"], Value::Null);
+    // then a page: the later call is the current one, both are there
+    call(
+        &state,
+        7,
+        "browser",
+        r#"{"action":"open","machine":"host"}"#,
+    )
+    .await;
+    let r = c.get("/api/threads/7/live").await;
+    assert_eq!(r.json["current"], "browser");
+    assert_eq!(r.json["browser"]["machine"]["id"], 1);
+    assert_eq!(r.json["screen"]["machine"]["id"], 1);
     // another conversation has none
     assert_eq!(c.get("/api/threads/8/live").await.json["current"], "none");
     state.screen_hold().set_taken(1, true);
     let taken = c.get("/api/threads/7/live").await.json;
     assert_eq!(taken["screen"]["taken"], true);
+    assert_eq!(taken["browser"]["taken"], false);
+}
+
+async fn call(state: &crate::state::AppState, thread: i64, name: &str, args: &str) {
+    let body = format!(r#"{{"id":"c","name":"{name}","args":{args}}}"#);
+    let mut e = anybot_store::NewEvent::new("tool.call", "bot", body);
+    e.thread_id = Some(thread);
+    state.db().append(e).await.unwrap();
 }
 
 #[tokio::test]
