@@ -92,16 +92,14 @@ fn hand_tools(
     (tools, tabs)
 }
 
-/// On Linux, write the systemd user unit; what to tell the user about switching it on (FR-mach-23).
+/// Write what keeps this hand running after a reboot (systemd on Linux, an app and a
+/// launchd agent on a Mac); what to tell the user to run (FR-mach-23).
 fn keep_running(dir: &Path, host_name: &str) -> Option<String> {
-    if !cfg!(target_os = "linux") {
-        return None;
-    }
     let exe = std::env::current_exe().ok()?;
-    match crate::hand_service::write_unit(dir, &exe, host_name) {
-        Ok(how) => Some(how),
+    match crate::hand_service::write(dir, &exe, host_name) {
+        Ok(how) => how,
         Err(e) => {
-            eprintln!("could not write the systemd unit: {e}");
+            eprintln!("could not set up the background service: {e}");
             None
         }
     }
