@@ -29,8 +29,13 @@ export function useThreadLive(
       onServerEvent((e) => {
         if (e.kind === "live.taken" || e.kind === "live.given_back")
           void load(null);
+        // the Bot began to use its browser or the screen: which one it used last may have changed
+        if (e.kind === "tool.call" && e.thread_id === threadId) {
+          const name = (e.body as { name?: string }).name;
+          if (name === "browser" || name === "computer") void load(null);
+        }
       }),
-    [load],
+    [load, threadId],
   );
   return info;
 }

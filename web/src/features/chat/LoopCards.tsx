@@ -11,7 +11,7 @@ import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import { openLive } from "../../lib/liveStore";
 import type { Decision } from "../../lib/loopApi";
-import { type LiveKind, threadLiveApi } from "../../lib/threadLive";
+import { threadLiveApi } from "../../lib/threadLive";
 import { Button } from "../../ui/Button";
 import { ChoiceList } from "../../ui/ChoiceList";
 import { ApprovalCard } from "./ApprovalCard";
@@ -152,7 +152,6 @@ export function AskCard(props: {
   // a question asked while the Bot has a picture (a page or a screen) may be about it (a login): the
   // drawer opens once, with this card; the button opens it again after the person closed it
   const [hasLive, setHasLive] = useState(false);
-  const [liveKind, setLiveKind] = useState<LiveKind>("browser");
   useEffect(() => {
     if (!threadId) return;
     threadLiveApi
@@ -160,8 +159,7 @@ export function AskCard(props: {
       .then((s) => {
         if (s.current === "none") return;
         setHasLive(true);
-        setLiveKind(s.current);
-        openLive(s.current);
+        openLive();
       })
       .catch(() => undefined);
   }, [threadId]);
@@ -182,7 +180,7 @@ export function AskCard(props: {
         ) : null}
         {hasLive ? (
           <div className="ask-live">
-            <Button size="sm" onClick={() => openLive(liveKind)}>
+            <Button size="sm" onClick={openLive}>
               <MonitorPlay size={16} aria-hidden="true" />
               {t("threads.live.open")}
             </Button>

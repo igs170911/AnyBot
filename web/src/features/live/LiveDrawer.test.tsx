@@ -49,6 +49,18 @@ vi.mock("../../lib/screenLive", () => ({
   },
 }));
 
+const taps = new Set<(e: unknown) => void>();
+vi.mock("../../lib/eventStream", () => ({
+  onServerEvent: (fn: (e: unknown) => void) => {
+    taps.add(fn);
+    return () => taps.delete(fn);
+  },
+}));
+/** An event of thread 5 from the server. */
+const push = (kind: string, body: object) => {
+  for (const t of [...taps]) t({ seq: 1, kind, body, thread_id: 5 });
+};
+
 import { LiveDrawer } from "./LiveDrawer";
 
 const HOST = { id: 1, name: "studio", is_host: true };
@@ -271,12 +283,33 @@ describe("LiveDrawer with both", () => {
     expect(stopScreen).toHaveBeenCalled();
   });
 
-  it("opens_on_the_picture_asked_for_even_when_the_other_was_used_last", async () => {
-    bots("screen", true);
+  // the drawer follows the Bot until the person picks one, for the rest of the turn
+  it("follows_the_bot_to_the_other_tool_unless_the_person_picked_one", async () => {
+    const api = bots("browser", true);
     render(<LiveDrawer threadId={5} />);
-    act(() => openLive("browser"));
+    act(() => openLive());
     await waitFor(() => expect(watch).toHaveBeenCalled());
-    expect(watchScreen).not.toHaveBeenCalled();
+    const live = (current: "browser" | "screen") =>
+      api.on("GET /threads/:id/live", {
+        current,
+        browser: view,
+        screen: view,
+      });
+    // the Bot calls the computer tool: the drawer moves to the screen
+    live("screen");
+    act(() => push("tool.call", { id: "c", name: "computer", args: {} }));
+    await waitFor(() => expect(watchScreen).toHaveBeenCalled());
+    // the person picks the browser: it stays there when the Bot uses the screen again
+    fireEvent.click(
+      screen.getByRole("radio", { name: t("threads.live.segBrowser") }),
+    );
+    await waitFor(() => expect(watch).toHaveBeenCalledTimes(2));
+    act(() => push("tool.call", { id: "d", name: "computer", args: {} }));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(watchScreen).toHaveBeenCalledTimes(1);
+    // the turn ends: it follows the Bot again
+    act(() => push("turn.ended", { reason: "done" }));
+    await waitFor(() => expect(watchScreen).toHaveBeenCalledTimes(2));
   });
 
   it("has_no_switch_with_one_picture", async () => {

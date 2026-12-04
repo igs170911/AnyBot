@@ -141,10 +141,6 @@ describe("the question card and the Bot's picture", () => {
     await waitFor(() =>
       expect(screen.getByTestId("live").textContent).toContain('"open":true'),
     );
-    // it opens on the tool this card is about
-    expect(screen.getByTestId("live").textContent).toContain(
-      '"want":"browser"',
-    );
     // the person closes it: it does not come back by itself
     act(() => closeLive());
     rerender(card(5));
