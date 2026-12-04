@@ -146,6 +146,30 @@ impl Db {
         .await
     }
 
+    /// The address each device signed in from, by device id (the last sign-in event of each).
+    pub async fn device_ips(&self) -> Result<std::collections::HashMap<String, String>> {
+        self.read(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT json_extract(body, '$.device_id'), json_extract(body, '$.ip')
+                 FROM events WHERE kind IN ('auth.setup', 'auth.login') ORDER BY seq",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                Ok((
+                    r.get::<_, Option<String>>(0)?,
+                    r.get::<_, Option<String>>(1)?,
+                ))
+            })?;
+            let mut out = std::collections::HashMap::new();
+            for row in rows {
+                if let (Some(id), Some(ip)) = row? {
+                    out.insert(id, ip);
+                }
+            }
+            Ok(out)
+        })
+        .await
+    }
+
     /// Revoke every device (the password was reset): each must log in again.
     /// How many were logged in.
     pub async fn revoke_all_devices(&self) -> Result<usize> {

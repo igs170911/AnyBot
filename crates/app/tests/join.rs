@@ -67,7 +67,7 @@ mod real {
         assert!(sent.success());
     }
 
-    // FR-mach-4, FR-mach-5, FR-mach-6, FR-mach-7, NFR-mach-7
+    // FR-mach-4, FR-mach-5, FR-mach-6, FR-mach-7, NFR-mach-2, NFR-mach-7
     #[tokio::test]
     async fn the_same_binary_joins_a_host_and_shows_up_online() {
         let port = free_port();
@@ -80,6 +80,7 @@ mod real {
         let hand_d = dir("join-hand");
         std::fs::create_dir_all(&hand_d).unwrap();
         std::fs::write(hand_d.join("master.key"), "cd".repeat(32)).unwrap();
+        let pasted = Instant::now();
         let (mut hand, mut hand_out) = spawn(&["join", &addr, "123456"], &hand_d);
         let mut line = String::new();
         hand_out.read_line(&mut line).unwrap();
@@ -98,6 +99,21 @@ mod real {
             assert!(started.elapsed() < Duration::from_secs(5), "never online");
             tokio::time::sleep(Duration::from_millis(100)).await;
         };
+        // NFR-mach-2: from pasting the command to the host listing it online
+        assert!(
+            pasted.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            pasted.elapsed()
+        );
+        // an idle hand stays small (a debug build here; the spec's 30 MB is for the release build)
+        let status = std::fs::read_to_string(format!("/proc/{}/status", hand.id())).unwrap();
+        let rss_kb: u64 = status
+            .lines()
+            .find_map(|l| l.strip_prefix("VmRSS:"))
+            .and_then(|v| v.split_whitespace().next())
+            .and_then(|v| v.parse().ok())
+            .unwrap();
+        assert!(rss_kb < 48 * 1024, "{rss_kb} kB");
         assert!(!seen.caps_json.is_empty() && seen.caps_json != "{}");
         assert!(!seen.fingerprint.is_empty());
 

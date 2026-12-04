@@ -48,6 +48,20 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.not_found_task", "Task not found"),
     ("err.not_found_device", "Device not found"),
+    ("err.not_found_machine", "Machine not found"),
+    (
+        "err.machine_name_bad",
+        "A machine needs a name; name and alias take at most 60 characters",
+    ),
+    (
+        "err.machine_name_taken",
+        "Another machine already has that name or alias",
+    ),
+    ("err.machine_host_fixed", "The host cannot be removed"),
+    (
+        "err.machine_offline",
+        "That machine is offline, cannot switch to it",
+    ),
     ("err.queued_gone", "That queued message is gone"),
     ("err.name_length", "The name must be 1 to 60 characters"),
     ("bot.copy_suffix", " (copy)"),

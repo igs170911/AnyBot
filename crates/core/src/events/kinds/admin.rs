@@ -162,11 +162,15 @@ pub(super) const ADMIN: [EventDef; 34] = [
             f("name", Str),
         ],
     ),
-    ev("auth.setup", "the password was set", &[f("device_id", Str)]),
+    ev(
+        "auth.setup",
+        "the password was set",
+        &[f("device_id", Str), opt("ip", Str)],
+    ),
     ev(
         "auth.login",
         "a device signed in",
-        &[f("device_id", Str), f("name", Str)],
+        &[f("device_id", Str), f("name", Str), opt("ip", Str)],
     ),
     ev("auth.logout", "a device signed out", &[f("device_id", Str)]),
     ev(

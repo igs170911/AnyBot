@@ -17,6 +17,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/auth/logout", post(logout))
         .route("/devices", get(list))
+        .route("/devices/revoke-all", post(revoke_all))
         .route("/devices/{id}", delete(revoke))
 }
 
@@ -41,6 +42,7 @@ async fn list(
     State(state): State<AppState>,
     Extension(me): Extension<Device>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    let ips = state.db().device_ips().await?;
     let devices: Vec<_> = state
         .db()
         .list_devices()
@@ -51,6 +53,7 @@ async fn list(
                 "id": d.id,
                 "name": d.name,
                 "user_agent": d.user_agent,
+                "ip": ips.get(&d.id).cloned().unwrap_or_default(),
                 "created_ms": d.created_ms,
                 "last_seen_ms": d.last_seen_ms,
                 "current": d.id == me.id,
@@ -58,6 +61,23 @@ async fn list(
         })
         .collect();
     Ok(Json(json!({ "devices": devices })))
+}
+
+/// 全部登出 (FR-mach-17): every device, this one too; each signs in again.
+async fn revoke_all(
+    State(state): State<AppState>,
+    Extension(me): Extension<Device>,
+) -> Result<Response, ApiError> {
+    for d in state.db().list_devices().await? {
+        state.revoke_device(&d.id).await?;
+        log(
+            &state,
+            "device.revoked",
+            json!({ "device_id": d.id, "by": me.id }),
+        )
+        .await?;
+    }
+    clearing(json!({ "ok": true }))
 }
 
 async fn revoke(

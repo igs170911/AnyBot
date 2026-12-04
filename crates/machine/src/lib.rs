@@ -25,7 +25,7 @@ mod words;
 pub use caps::{Caps, PROTOCOL, compatible};
 pub use error::{DEFAULT_PORT, JoinError, split_addr};
 pub use hand::{Ended, Hand};
-pub use hub::{Hub, Identity, Timing};
+pub use hub::{Hub, Identity, Timing, now_ms};
 pub use join::{ANSWER_WAIT, next_msg, open, pair};
 pub use link::{Link, link_of};
 pub use proto::{BLOB_BYTES, CHUNK_CHARS, Msg, split};

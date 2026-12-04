@@ -53,16 +53,24 @@ pub fn switched(name: &str, machine: &str) -> String {
     )
 }
 
-/// A choice of the card that asks whether the Bot may use a machine: only this time.
-pub const ONCE: &str = "這次";
-/// Put it on the Bot's list.
-pub const ADD: &str = "加進清單";
-/// Not at all.
-pub const NO: &str = "不要";
-
-/// The question of that card.
+/// The question of the card that asks whether the Bot may use a machine; coded, so the page says it in its own language.
 pub fn may_use(name: &str) -> String {
-    format!("要讓這個 Bot 使用 {name} 嗎？")
+    anybot_core::coded("machine_may_use", &[("name", name)])
+}
+
+/// A choice of that card: only this time.
+pub fn once() -> String {
+    anybot_core::coded("machine_once", &[])
+}
+
+/// Put it on the Bot's list.
+pub fn add() -> String {
+    anybot_core::coded("machine_add", &[])
+}
+
+/// Not at all.
+pub fn no() -> String {
+    anybot_core::coded("machine_no", &[])
 }
 
 /// The user said no.
@@ -75,3 +83,19 @@ pub const DESC: &str = "切換這段對話目前的機器：之後檔案、指�
 
 /// Its one argument.
 pub const ARG: &str = "機器的名稱、別名或編號；主機寫 host";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_card_texts_are_coded_and_the_offline_line_names_the_machine() {
+        assert!(may_use("nas").contains("machine_may_use"));
+        assert_ne!(once(), add());
+        assert_ne!(add(), no());
+        assert!(offline("nas", Some(3)).contains("3 分鐘"));
+        assert!(offline("nas", None).contains("nas"));
+        assert!(no_machine("x", &["a".into(), "b".into()]).contains("a、b"));
+        assert!(switched("nas", "2").contains("nas"));
+    }
+}

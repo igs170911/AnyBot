@@ -81,6 +81,7 @@ async fn hash_off_thread(password: String) -> Result<String, ApiError> {
 
 async fn setup(
     State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     Json(body): Json<SetupBody>,
 ) -> Result<Response, ApiError> {
@@ -95,7 +96,12 @@ async fn setup(
         return Err(ApiError::clash("password_set"));
     }
     let (id, token) = start_session(&state, &headers, &body.device_name).await?;
-    log(&state, "auth.setup", json!({ "device_id": id })).await?;
+    log(
+        &state,
+        "auth.setup",
+        json!({ "device_id": id, "ip": peer.ip().to_string() }),
+    )
+    .await?;
     with_cookie(&session::set_cookie(&token), json!({ "device_id": id }))
 }
 
@@ -128,7 +134,7 @@ async fn login(
     log(
         &state,
         "auth.login",
-        json!({ "device_id": id, "name": body.device_name.trim() }),
+        json!({ "device_id": id, "name": body.device_name.trim(), "ip": ip.to_string() }),
     )
     .await?;
     with_cookie(&session::set_cookie(&token), json!({ "device_id": id }))

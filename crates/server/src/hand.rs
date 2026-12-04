@@ -13,7 +13,7 @@ use tokio::sync::watch;
 use crate::tls::hostname;
 
 /// What this computer can do, as far as can be seen without asking the user.
-fn caps_here(engine_ready: bool) -> Caps {
+pub(crate) fn caps_here(engine_ready: bool) -> Caps {
     let browser = anybot_browser::find_browser().is_some();
     Caps::here(has_screen(), browser, engine_ready)
 }

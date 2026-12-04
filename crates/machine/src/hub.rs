@@ -54,7 +54,8 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-pub(crate) fn now_ms() -> i64 {
+/// Now, in milliseconds since the Unix epoch.
+pub fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -130,6 +131,11 @@ impl Hub {
         let live = lock(&self.inner.live);
         live.get(&id)
             .is_some_and(|l| lock(&l.beat).elapsed() < self.inner.timing.dead)
+    }
+
+    /// Tell everyone watching that machine `id` changed (renamed, removed…).
+    pub fn changed(&self, id: i64) -> bool {
+        self.inner.changes.send(id).is_ok()
     }
 
     /// What the connected hand `id` reported when it connected.

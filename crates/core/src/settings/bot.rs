@@ -41,7 +41,7 @@ pub(super) static DEFS: &[SettingDef] = &[
             default: "[]",
             validate: any_text,
         },
-        internal: true,
+        internal: false,
     },
     SettingDef {
         key: "bot.machine_default",
@@ -51,7 +51,7 @@ pub(super) static DEFS: &[SettingDef] = &[
             default: "host",
             validate: any_text,
         },
-        internal: true,
+        internal: false,
     },
     SettingDef {
         key: "bot.tools.browser",

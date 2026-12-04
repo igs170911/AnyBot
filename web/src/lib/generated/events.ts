@@ -115,9 +115,9 @@ export type SecretBody = { action: "add" | "update" | "delete" | "reveal" | "use
 /** `browser.profile` (v1): a browser profile was added or given to other Bots */
 export type BrowserProfileBody = { action: "create" | "assign"; id: number; name: string };
 /** `auth.setup` (v1): the password was set */
-export type AuthSetupBody = { device_id: string };
+export type AuthSetupBody = { device_id: string; ip?: string | null };
 /** `auth.login` (v1): a device signed in */
-export type AuthLoginBody = { device_id: string; name: string };
+export type AuthLoginBody = { device_id: string; name: string; ip?: string | null };
 /** `auth.logout` (v1): a device signed out */
 export type AuthLogoutBody = { device_id: string };
 /** `device.revoked` (v1): a device was signed out by another */

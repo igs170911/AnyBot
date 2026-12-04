@@ -59,20 +59,16 @@ impl UseMachine {
             .await
             .map_err(|e| e.to_string())?;
         if !m.is_host && !allowed.contains(&m.id) {
-            let choices = vec![
-                words::ONCE.to_owned(),
-                words::ADD.to_owned(),
-                words::NO.to_owned(),
-            ];
+            let choices = vec![words::once(), words::add(), words::no()];
             let answer = self
                 .questions
                 .ask_card(words::may_use(&m.name), choices, ctx.clone())
                 .await?;
-            if answer == words::ADD {
+            if answer == words::add() {
                 db.allow_machine(ctx.bot_id, m.id)
                     .await
                     .map_err(|e| e.to_string())?;
-            } else if answer != words::ONCE {
+            } else if answer != words::once() {
                 return Err(words::not_allowed(&m.name));
             }
         }

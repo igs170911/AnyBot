@@ -47,6 +47,7 @@ afterEach(() => {
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe("registerWorker", () => {
+  // FR-mach-18
   it("registers_sw_js_and_exposes_the_test_hook", async () => {
     const pwa = await load();
     pwa.registerWorker();

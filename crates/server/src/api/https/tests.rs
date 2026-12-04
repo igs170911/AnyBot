@@ -65,6 +65,7 @@ async fn https_api_needs_login_but_root_downloads_do_not() {
 }
 
 #[tokio::test]
+// FR-mach-2
 async fn enable_shows_addresses_fingerprint_and_public_downloads() {
     let mut c = login("https_enable").await;
     let r = c.send(Method::GET, "/api/system/https", None, HOST).await;

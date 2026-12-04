@@ -71,7 +71,8 @@ async fn a_machine_outside_the_list_asks_and_once_or_add_both_switch() {
     assert_eq!(r.current().await, HOST_ID);
     // 「這次」: switched, not on the list
     let ask = r.run("NAS", "u1");
-    let (out, ()) = tokio::join!(ask, r.answer("這次"));
+    let choice = anybot_core::coded("machine_once", &[]);
+    let (out, ()) = tokio::join!(ask, r.answer(&choice));
     assert!(!out.is_error, "{}", out.text);
     assert_eq!(r.current().await, r.c.machine);
     assert!(r.c.rig.db.bot_machines(r.c.bot).await.unwrap().is_empty());
@@ -82,7 +83,7 @@ async fn a_machine_outside_the_list_asks_and_once_or_add_both_switch() {
             .await
             .unwrap();
     assert!(
-        cards[0].data.body.contains("要讓這個 Bot 使用"),
+        cards[0].data.body.contains("machine_may_use"),
         "{}",
         cards[0].data.body
     );
@@ -104,7 +105,8 @@ async fn a_machine_outside_the_list_asks_and_once_or_add_both_switch() {
     assert_eq!(r.current().await, HOST_ID);
     // 「加進清單」: switched and on the list; the next time no card
     let ask = r.run("nas", "u3");
-    let (out, ()) = tokio::join!(ask, r.answer("加進清單"));
+    let choice = anybot_core::coded("machine_add", &[]);
+    let (out, ()) = tokio::join!(ask, r.answer(&choice));
     assert!(!out.is_error, "{}", out.text);
     assert_eq!(
         r.c.rig.db.bot_machines(r.c.bot).await.unwrap(),
@@ -121,7 +123,8 @@ async fn a_machine_outside_the_list_asks_and_once_or_add_both_switch() {
 async fn saying_no_to_the_card_leaves_the_conversation_where_it_was() {
     let r = rig("use-no").await;
     let ask = r.run("nas", "u1");
-    let (out, ()) = tokio::join!(ask, r.answer("不要"));
+    let choice = anybot_core::coded("machine_no", &[]);
+    let (out, ()) = tokio::join!(ask, r.answer(&choice));
     assert!(out.is_error, "{}", out.text);
     assert_eq!(r.current().await, HOST_ID);
     assert!(r.c.rig.db.bot_machines(r.c.bot).await.unwrap().is_empty());

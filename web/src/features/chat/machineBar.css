@@ -1,0 +1,5 @@
+/* The line above the input box that says which machine the chat works on. */
+.machine-bar {
+  display: flex;
+  padding: 0 var(--s1);
+}

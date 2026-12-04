@@ -8,6 +8,7 @@ use serde_json::json;
 
 use crate::test_support::Client;
 
+// FR-mach-15
 #[tokio::test]
 async fn first_visit_requires_set_password() {
     let mut c = Client::fresh("setup");
@@ -70,6 +71,7 @@ async fn first_visit_requires_set_password() {
 
 // NFR-set-6
 #[tokio::test]
+// FR-mach-16
 async fn wrong_password_locks_after_5() {
     let mut c = Client::fresh("lockout");
     c.post("/api/auth/setup", json!({"password": "longenough"}))
@@ -94,6 +96,7 @@ async fn wrong_password_locks_after_5() {
 
 // NFR-set-6
 #[tokio::test]
+// FR-mach-16
 async fn lockout_is_per_ip() {
     let mut owner = Client::fresh("lockout-ip");
     owner
