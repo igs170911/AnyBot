@@ -8,10 +8,11 @@ import {
 import { useEffect, useState } from "react";
 import { t, useT } from "../../i18n";
 import { browserLiveApi } from "../../lib/browserLive";
-import { openBrowserLive } from "../../lib/browserLiveStore";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
+import { openBrowserLive, openScreenLive } from "../../lib/liveStore";
 import type { Decision } from "../../lib/loopApi";
+import { screenLiveApi } from "../../lib/screenLive";
 import { Button } from "../../ui/Button";
 import { ChoiceList } from "../../ui/ChoiceList";
 import { ApprovalCard } from "./ApprovalCard";
@@ -149,13 +150,20 @@ export function AskCard(props: {
   useT();
   const { card, onDecide, threadId } = props;
   const [text, setText] = useState("");
-  // a question asked while the Bot has a page open may be about it (a login): offer the live view
-  const [live, setLive] = useState(false);
+  // a question asked while the Bot has a page open, or the screen of a machine, may be about it (a login): offer the live view
+  const [live, setLive] = useState<(() => void) | null>(null);
   useEffect(() => {
     if (!threadId) return;
     browserLiveApi
       .status(threadId)
-      .then((s) => setLive(s.live))
+      .then((s) => s.live && setLive(() => openBrowserLive))
+      .catch(() => undefined);
+    screenLiveApi
+      .ofThread(threadId)
+      .then((s) => {
+        const id = s.machine?.id;
+        if (id !== undefined) setLive(() => () => openScreenLive(id));
+      })
       .catch(() => undefined);
   }, [threadId]);
   const title = t("chat.loop.askTitle", { name: props.botName });
@@ -175,7 +183,7 @@ export function AskCard(props: {
         ) : null}
         {live ? (
           <div className="ask-live">
-            <Button size="sm" onClick={openBrowserLive}>
+            <Button size="sm" onClick={live}>
               <MonitorPlay size={16} aria-hidden="true" />
               {t("threads.live.open")}
             </Button>

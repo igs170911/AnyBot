@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { fakeApi } from "../../lib/fakeApi.testutil";
+import { closeLive, useLive } from "../../lib/liveStore";
 import { TurnCard } from "./LoopCards";
 
 const status = vi.fn();
@@ -18,6 +20,8 @@ const ask = (choices: string[]) =>
     choices,
     deadline_ms: Date.now() + 60_000,
   }) as const;
+
+const Probe = () => <i data-testid="live">{JSON.stringify(useLive())}</i>;
 
 describe("the question card", () => {
   it("says who asks and answers with the choice clicked", () => {
@@ -131,5 +135,36 @@ describe("the question card", () => {
     expect(onDecide).not.toHaveBeenCalled();
     fireEvent.keyDown(box, { key: "Enter" });
     expect(onDecide).toHaveBeenCalledWith({ decision: "answer", text: "好" });
+  });
+});
+
+describe("the question card and a screen", () => {
+  // FR-scr-16
+  it("offers_the_live_view_of_the_screen_the_conversation_holds", async () => {
+    status.mockResolvedValue({ live: false, taken: false });
+    const api = fakeApi({
+      "GET /threads/:id/screen": {
+        machine: { id: 2, name: "nas", is_host: false },
+        taken: false,
+      },
+    });
+    render(
+      <>
+        <TurnCard
+          card={ask([])}
+          turnId={1}
+          threadId={5}
+          botName="小幫手"
+          onDecide={vi.fn()}
+        />
+        <Probe />
+      </>,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("threads.live.open") }),
+    );
+    expect(api.called("GET /threads/:id/screen")).toHaveLength(1);
+    expect(screen.getByTestId("live").textContent).toContain('"machine":2');
+    closeLive();
   });
 });

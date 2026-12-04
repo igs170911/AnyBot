@@ -72,6 +72,7 @@ export const chat: Messages["chat"] = {
     type1: "Writing a reply",
     type2: "Putting the answer together",
     screen: "Using the screen",
+    driving: "You are driving the screen of {machine}; the Bot is paused",
     idle: "Ready",
     done: "Done",
     fail: "Something went wrong",

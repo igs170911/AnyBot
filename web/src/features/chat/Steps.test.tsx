@@ -12,7 +12,7 @@ import { setMentionBots } from "../../lib/mentions";
 import { Steps } from "./Steps";
 
 const opened = vi.fn();
-vi.mock("../../lib/browserLiveStore", () => ({
+vi.mock("../../lib/liveStore", () => ({
   openBrowserLive: () => opened(),
 }));
 
