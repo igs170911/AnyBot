@@ -167,7 +167,8 @@ mod real {
         let mut c = Command::new(ANYBOT);
         c.args(args);
         if let Some(h) = data_home {
-            c.env("XDG_DATA_HOME", h);
+            // Linux reads XDG_DATA_HOME, macOS the home folder
+            c.env("XDG_DATA_HOME", h).env("HOME", h);
         }
         c.output().unwrap()
     }
@@ -201,7 +202,12 @@ mod real {
         let o = run_args(&["reset-password"], Some(&home));
         assert!(!o.status.success());
         let err = String::from_utf8_lossy(&o.stderr);
-        let want = format!("no AnyBot data in {}", home.join("anybot").display());
+        let folder = if cfg!(target_os = "macos") {
+            home.join("Library/Application Support/anybot")
+        } else {
+            home.join("anybot")
+        };
+        let want = format!("no AnyBot data in {}", folder.display());
         assert!(err.contains(&want), "{err}");
     }
 

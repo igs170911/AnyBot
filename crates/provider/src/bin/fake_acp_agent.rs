@@ -61,7 +61,6 @@ fn reply(id: &Value, result: &Value) {
 }
 
 fn key_vars_present() -> String {
-    let raw = std::fs::read("/proc/self/environ").unwrap_or_default();
     let names = [
         "ANTHROPIC_API_KEY",
         "OPENAI_API_KEY",
@@ -71,11 +70,10 @@ fn key_vars_present() -> String {
         "CURSOR_API_KEY",
         "OPENROUTER_API_KEY",
     ];
-    let found: Vec<String> = raw
-        .split(|b| *b == 0)
-        .filter_map(|kv| {
-            let text = String::from_utf8_lossy(kv).into_owned();
-            let name = text.split('=').next().unwrap_or_default().to_owned();
+    // a test double: it only has to say which of the key variables reached it
+    let found: Vec<String> = std::env::vars_os()
+        .filter_map(|(k, _)| {
+            let name = k.to_string_lossy().into_owned();
             names.contains(&name.as_str()).then_some(name)
         })
         .collect();

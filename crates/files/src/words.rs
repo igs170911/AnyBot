@@ -195,6 +195,8 @@ pub fn exit_code(n: i32) -> String {
 pub fn sandbox_denied(rule: &str) -> String {
     format!("這是 AnyBot 沙盒擋的（{rule}），不是電腦壞了")
 }
+/// macOS refused an Apple event (AppleScript error -1743): what the user has to switch on.
+pub const AUTOMATION_DENIED: &str = "macOS blocked this: the user has not allowed AnyBot Hand to control that app. Ask them to open System Settings > Privacy & Security > Automation and turn it on for AnyBot Hand, then try again.";
 pub fn moved_to_background(id: u32, secs: u64) -> String {
     format!("已移到背景 #{id}（{secs} 秒還沒結束）。用 terminal 加編號 {id} 查進度。目前的輸出：")
 }

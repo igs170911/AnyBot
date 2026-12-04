@@ -185,11 +185,16 @@ pub async fn ended_text(
         work_dir: work,
         output: &text,
     };
-    if text.contains("Permission denied")
+    // Landlock refuses with EACCES, sandbox-exec (macOS) with EPERM
+    if (text.contains("Permission denied") || text.contains("Operation not permitted"))
         && let Some(rule) = files.sandbox.blame(&call)
     {
         text.push('\n');
         text.push_str(&words::sandbox_denied(&rule));
+    }
+    if text.contains("(-1743)") {
+        text.push('\n');
+        text.push_str(words::AUTOMATION_DENIED);
     }
     output::for_model(&ctx.db, &text)
 }

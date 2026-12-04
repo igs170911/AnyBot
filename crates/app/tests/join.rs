@@ -87,9 +87,12 @@ mod real {
         assert!(line.starts_with("paired with"), "{line}");
         assert!(hand_d.join("hand.json").is_file());
         // FR-mach-23: a unit file for systemd, in the hand's own folder (nothing is installed)
-        let unit = std::fs::read_to_string(hand_d.join("anybot-hand.service")).unwrap();
-        assert!(unit.contains("join --data"), "{unit}");
-        assert!(unit.contains("Restart=always"), "{unit}");
+        #[cfg(target_os = "linux")]
+        {
+            let unit = std::fs::read_to_string(hand_d.join("anybot-hand.service")).unwrap();
+            assert!(unit.contains("join --data"), "{unit}");
+            assert!(unit.contains("Restart=always"), "{unit}");
+        }
 
         // the host lists it and has heard from it
         let db = Db::open(&host_d).unwrap();
@@ -110,13 +113,11 @@ mod real {
             pasted.elapsed()
         );
         // an idle hand stays small (a debug build here; the spec's 30 MB is for the release build)
-        let status = std::fs::read_to_string(format!("/proc/{}/status", hand.id())).unwrap();
-        let rss_kb: u64 = status
-            .lines()
-            .find_map(|l| l.strip_prefix("VmRSS:"))
-            .and_then(|v| v.split_whitespace().next())
-            .and_then(|v| v.parse().ok())
+        let ps = Command::new("ps")
+            .args(["-o", "rss=", "-p", &hand.id().to_string()])
+            .output()
             .unwrap();
+        let rss_kb: u64 = String::from_utf8_lossy(&ps.stdout).trim().parse().unwrap();
         assert!(rss_kb < 48 * 1024, "{rss_kb} kB");
         assert!(!seen.caps_json.is_empty() && seen.caps_json != "{}");
         assert!(!seen.fingerprint.is_empty());

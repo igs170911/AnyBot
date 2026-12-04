@@ -107,12 +107,12 @@ impl Rig {
 
 /// Whether a process is still there (a zombie waiting for its parent is gone).
 pub fn alive(pid: i32) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/stat"))
-        .ok()
-        .and_then(|s| {
-            s.rsplit(')')
-                .next()
-                .map(|r| r.trim_start().starts_with(['Z', 'X']))
+    // `ps` knows the state on Linux and macOS alike: nothing at all, or Z, is gone
+    std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .is_ok_and(|o| {
+            let state = String::from_utf8_lossy(&o.stdout);
+            !state.trim().is_empty() && !state.trim().starts_with(['Z', 'X'])
         })
-        .is_some_and(|dead| !dead)
 }

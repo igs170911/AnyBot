@@ -24,9 +24,12 @@ mod table;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 mod tool;
+#[cfg(target_os = "linux")]
 mod wlr;
 mod words;
+#[cfg(target_os = "linux")]
 mod x11;
+#[cfg(target_os = "linux")]
 mod xkb;
 
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};

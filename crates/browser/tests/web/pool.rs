@@ -191,12 +191,12 @@ async fn the_turn_ended_event_closes_the_browser_by_itself() {
 
 /// Whether any process still has `needle` in its command line.
 fn process_with(needle: &str) -> bool {
-    std::fs::read_dir("/proc").is_ok_and(|d| {
-        d.flatten().any(|e| {
-            std::fs::read(e.path().join("cmdline"))
-                .is_ok_and(|c| String::from_utf8_lossy(&c).contains(needle))
-        })
-    })
+    let out = std::process::Command::new("ps")
+        .args(["-Ao", "args="])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    out.contains(needle)
 }
 
 // when the program stops, the browsers it started stop with it

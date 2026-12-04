@@ -11,11 +11,13 @@
 //! * Neither: [`Engine::None`]. The gate then asks about every command in
 //!   「照規則」 mode (FR-gate-19) and 管理 says so.
 
+#[cfg(any(target_os = "linux", test))]
 mod expand;
 mod jail;
 #[cfg(target_os = "linux")]
 mod landlock_sys;
 mod launch;
+#[cfg(any(target_os = "linux", test))]
 mod plan;
 mod profile;
 mod spec;
