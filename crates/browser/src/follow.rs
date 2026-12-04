@@ -40,6 +40,28 @@ impl Browser {
         json!({ "live": true, "url": url, "title": title, "taken": self.is_taken(thread), "tabs": tabs })
     }
 
+    /// Keep the viewer told what the tab shows, and end when the thread's tab is another one (`true`) or
+    /// the viewer is gone (`false`); with the last state told. It is looked at beside the pictures, not
+    /// between them: a busy page answers slowly, and no picture should wait for that.
+    async fn watch_state(
+        &self,
+        thread: i64,
+        page: &Page,
+        tx: &mpsc::Sender<LiveEvent>,
+        mut last: Value,
+    ) -> (bool, Value) {
+        loop {
+            if !tell(tx, &mut last, self.tab_state(thread, page).await).await {
+                return (false, last);
+            }
+            tokio::time::sleep(CHECK_EVERY).await;
+            let current = self.live_page(thread).await;
+            if current.as_ref().map(|p| &p.tab) != Some(&page.tab) {
+                return (true, last);
+            }
+        }
+    }
+
     /// Send the frames of `page` until the thread's tab is another one; `false` when the viewer is gone.
     async fn follow_page(
         &self,
@@ -52,27 +74,21 @@ impl Browser {
             tokio::time::sleep(IDLE).await;
             return true;
         };
-        let mut checked: Option<tokio::time::Instant> = None;
+        let state = self.watch_state(thread, page, tx, last.clone());
+        tokio::pin!(state);
         loop {
-            let due = checked.is_none_or(|t| t.elapsed() >= CHECK_EVERY);
-            if due && !tell(tx, last, self.tab_state(thread, page).await).await {
-                return false;
-            }
             let frame = tokio::select! {
                 () = tx.closed() => return false,
+                (go_on, told) = &mut state => {
+                    *last = told;
+                    return go_on;
+                }
                 f = cast.next(WAIT) => f,
             };
             if let Some(f) = frame {
                 let body = json!({ "data": f.data, "w": f.width, "h": f.height });
                 if tx.send(("frame", body)).await.is_err() {
                     return false;
-                }
-            }
-            if due {
-                checked = Some(tokio::time::Instant::now());
-                let current = self.live_page(thread).await;
-                if current.as_ref().map(|p| &p.tab) != Some(&page.tab) {
-                    return true;
                 }
             }
         }
