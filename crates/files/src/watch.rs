@@ -28,9 +28,6 @@ use nix::unistd::{Pid, getppid};
 
 use super::jobs::Job;
 
-/// The first argument that makes the binary a watchdog instead of the app.
-pub const WATCH_ARG: &str = "__anybot_watch";
-
 /// How often the watchdog looks.
 const EVERY: Duration = Duration::from_millis(200);
 
@@ -88,25 +85,6 @@ pub fn watch(args: &[OsString]) -> ! {
     }
 }
 
-/// Start a watchdog (`program` is the AnyBot binary) for group `pgid`.
-fn start_watchdog(program: &Path, pgid: i32) {
-    let child = tokio::process::Command::new(program)
-        .arg(WATCH_ARG)
-        .arg(pgid.to_string())
-        .arg(std::process::id().to_string())
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn();
-    if let Ok(mut child) = child {
-        // reap it when it leaves
-        tokio::spawn(async move {
-            let _ = child.wait().await;
-        });
-    }
-}
-
 /// Note the command's group and give it a watchdog (`watchdog` is the AnyBot
 /// binary), so it ends with AnyBot; forget it when it is gone.
 pub(crate) async fn track(watchdog: Option<&Path>, ctx: &ToolContext, job: &Arc<Job>) {
@@ -116,7 +94,7 @@ pub(crate) async fn track(watchdog: Option<&Path>, ctx: &ToolContext, job: &Arc<
     }
     note(&ctx.db, pgid, ctx.bot_id).await;
     if let Some(program) = watchdog {
-        start_watchdog(program, pgid);
+        anybot_tools::watchdog::start(program, pgid);
     }
     let (db, mut exit) = (ctx.db.clone(), job.exit.clone());
     tokio::spawn(async move {

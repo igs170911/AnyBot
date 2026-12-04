@@ -153,7 +153,12 @@ impl AppState {
         let engine = detect_engine();
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
-        let browser = Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
+        let mut browser =
+            Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
+        // a browser ends with AnyBot, even when AnyBot is killed (NFR-files-5)
+        if let (false, Ok(me)) = (cfg!(test), std::env::current_exe()) {
+            browser = browser.with_watchdog(me);
+        }
         let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default())
             .with_gate(Arc::new(gate.clone()))
             .with_closed(Arc::new(gate.clone()))
@@ -377,7 +382,9 @@ impl AppState {
         // later shutting_down() still sees it.
         self.shutdown.send_replace(true);
         let pool = self.acp.clone();
+        let browser = self.browser.clone();
         tokio::spawn(async move { pool.close_all().await });
+        tokio::spawn(async move { browser.shutdown_all().await });
     }
 
     /// Resolves when shutdown begins.

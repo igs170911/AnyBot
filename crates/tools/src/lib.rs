@@ -34,6 +34,7 @@ mod sandbox;
 pub mod test_support;
 mod tool;
 mod toolbox;
+pub mod watchdog;
 mod words;
 
 #[cfg(test)]
