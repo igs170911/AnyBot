@@ -51,14 +51,14 @@ async fn live(
 }
 
 /// Whether the machine has a screen, and whether its screen tool works (FR-scr-24).
-struct Readiness {
-    screen: bool,
-    ready: bool,
-    code: String,
-    params: Value,
+pub(crate) struct Readiness {
+    pub screen: bool,
+    pub ready: bool,
+    pub code: String,
+    pub params: Value,
 }
 
-async fn readiness(state: &AppState, m: &Machine) -> Readiness {
+pub(crate) async fn readiness(state: &AppState, m: &Machine) -> Readiness {
     let none = Readiness {
         screen: false,
         ready: false,
