@@ -30,7 +30,7 @@ use wayland_protocols_wlr::virtual_pointer::v1::client::{
 use crate::backend::{App, Error, Result};
 use crate::input::{Button, Input};
 use crate::keys::keysym_of_char;
-use crate::xkb::{SAFE_CODES, chunks, keymap_text};
+use crate::xkb::{Layout, chunks, layout, standard_syms};
 
 const BTN_LEFT: u32 = 0x110;
 const BTN_RIGHT: u32 = 0x111;
@@ -142,6 +142,10 @@ struct Session {
     pointer: ZwlrVirtualPointerV1,
     keyboards: ZwpVirtualKeyboardManagerV1,
     seat: WlSeat,
+    /// The one keyboard of the connection, with the full standard layout.
+    shared: ZwpVirtualKeyboardV1,
+    /// Which key (evdev code) the shared keyboard has for a keysym.
+    codes: HashMap<u32, u32>,
     start: Instant,
 }
 
@@ -179,16 +183,29 @@ pub fn probe() -> Probe {
     let _: std::result::Result<ZwlrForeignToplevelManagerV1, _> = globals.bind(&qh, 1..=3, ());
     let mut state = State::default();
     let _ = queue.roundtrip(&mut state);
+    let std_layout = layout(&standard_syms());
+    let shared = keyboards.create_virtual_keyboard(&seat, &qh, ());
+    if send_layout(&shared, &std_layout).is_err() {
+        return Probe::Unsupported;
+    }
+    let mut session = Session {
+        conn,
+        queue,
+        state,
+        pointer,
+        keyboards,
+        seat,
+        shared,
+        codes: std_layout.code_of,
+        start: Instant::now(),
+    };
+    // the programs must have the layout before the first key, and nothing is held
+    if session.flush().is_err() {
+        return Probe::Unsupported;
+    }
+    session.shared.modifiers(0, 0, 0, 0);
     Probe::Ready(Box::new(Wlr {
-        session: Mutex::new(Session {
-            conn,
-            queue,
-            state,
-            pointer,
-            keyboards,
-            seat,
-            start: Instant::now(),
-        }),
+        session: Mutex::new(session),
         screen: Mutex::new((0, 0)),
         no_hyprctl: AtomicBool::new(false),
     }))
@@ -224,26 +241,21 @@ impl Session {
         self.pointer.frame();
     }
 
-    /// A keyboard of its own with a layout holding exactly these keysyms. A compositor
-    /// sends a client a new layout only for a new keyboard, so each batch of keys gets one.
-    fn keyboard(&mut self, syms: &[u32]) -> Result<ZwpVirtualKeyboardV1> {
+    /// A short-lived keyboard whose layout holds exactly these keysyms (for characters the
+    /// shared layout has no key for). A compositor sends a client a new layout only for a
+    /// new keyboard.
+    fn temporary(&mut self, syms: &[u32]) -> Result<(ZwpVirtualKeyboardV1, Layout)> {
         let kb = self
             .keyboards
             .create_virtual_keyboard(&self.seat, &self.queue.handle(), ());
-        let text = keymap_text(syms);
-        let fd = rustix::fs::memfd_create("anybot-keymap", rustix::fs::MemfdFlags::CLOEXEC)
-            .map_err(failed)?;
-        let mut file = std::fs::File::from(fd);
-        file.write_all(text.as_bytes()).map_err(failed)?;
-        file.write_all(&[0]).map_err(failed)?;
-        // 1 = xkb text format v1
-        kb.keymap(1, file.as_fd(), (text.len() + 1) as u32);
-        // the programs must have the layout before the first key
+        let l = layout(syms);
+        send_layout(&kb, &l)?;
         self.flush()?;
         std::thread::sleep(STEP * 4);
-        Ok(kb)
+        Ok((kb, l))
     }
 
+    /// Press and let go of one key; the modifiers are held for it alone.
     fn tap(&self, kb: &ZwpVirtualKeyboardV1, code: u32, mods: u32) {
         if mods != 0 {
             kb.modifiers(mods, 0, 0, 0);
@@ -251,10 +263,44 @@ impl Session {
         kb.key(self.now(), code, 1);
         std::thread::sleep(KEY_GAP);
         kb.key(self.now(), code, 0);
-        if mods != 0 {
-            kb.modifiers(0, 0, 0, 0);
-        }
+        // the end of every batch: nothing stays held
+        kb.modifiers(0, 0, 0, 0);
     }
+
+    /// Type keysyms the shared layout lacks, through a temporary keyboard.
+    fn type_extra(&mut self, syms: &[u32]) -> Result<()> {
+        for part in chunks(syms) {
+            let mut used: Vec<u32> = Vec::new();
+            for &sym in part {
+                if !used.contains(&sym) {
+                    used.push(sym);
+                }
+            }
+            let (kb, l) = self.temporary(&used)?;
+            for sym in part {
+                if let Some(code) = l.code_of.get(sym) {
+                    self.tap(&kb, *code, 0);
+                    std::thread::sleep(KEY_GAP);
+                }
+            }
+            kb.modifiers(0, 0, 0, 0);
+            kb.destroy();
+            self.flush()?;
+        }
+        Ok(())
+    }
+}
+
+/// Give a virtual keyboard its layout.
+fn send_layout(kb: &ZwpVirtualKeyboardV1, l: &Layout) -> Result<()> {
+    let fd = rustix::fs::memfd_create("anybot-keymap", rustix::fs::MemfdFlags::CLOEXEC)
+        .map_err(failed)?;
+    let mut file = std::fs::File::from(fd);
+    file.write_all(l.text.as_bytes()).map_err(failed)?;
+    file.write_all(&[0]).map_err(failed)?;
+    // 1 = xkb text format v1
+    kb.keymap(1, file.as_fd(), (l.text.len() + 1) as u32);
+    Ok(())
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -285,13 +331,9 @@ impl Input for Wlr {
         };
         let mut s = lock(&self.session);
         s.move_to(at, screen);
-        let held = if mods == 0 {
-            None
-        } else {
-            let kb = s.keyboard(&[0x20])?;
-            kb.modifiers(mods, 0, 0, 0);
-            Some(kb)
-        };
+        if mods != 0 {
+            s.shared.modifiers(mods, 0, 0, 0);
+        }
         std::thread::sleep(STEP);
         for _ in 0..count.max(1) {
             s.button(code, true);
@@ -299,39 +341,43 @@ impl Input for Wlr {
             s.button(code, false);
             std::thread::sleep(STEP);
         }
-        if let Some(kb) = held {
-            kb.modifiers(0, 0, 0, 0);
-            kb.destroy();
-        }
+        s.shared.modifiers(0, 0, 0, 0);
         s.flush()
     }
 
     fn type_text(&self, text: &str) -> Result<()> {
-        let syms: Vec<u32> = text.chars().map(keysym_of_char).collect();
         let mut s = lock(&self.session);
-        for part in chunks(&syms) {
-            let mut used: Vec<u32> = Vec::new();
-            for &sym in part {
-                if !used.contains(&sym) {
-                    used.push(sym);
+        let mut extra: Vec<u32> = Vec::new();
+        for c in text.chars() {
+            let sym = keysym_of_char(c);
+            if let Some(code) = s.codes.get(&sym).copied() {
+                if !extra.is_empty() {
+                    s.type_extra(&std::mem::take(&mut extra))?;
                 }
-            }
-            let kb = s.keyboard(&used)?;
-            for &sym in part {
-                let at = used.iter().position(|&u| u == sym).unwrap_or(0);
-                s.tap(&kb, SAFE_CODES[at.min(SAFE_CODES.len() - 1)], 0);
+                let kb = s.shared.clone();
+                s.tap(&kb, code, 0);
                 std::thread::sleep(KEY_GAP);
+            } else {
+                extra.push(sym);
             }
-            kb.destroy();
-            s.flush()?;
         }
-        Ok(())
+        if !extra.is_empty() {
+            s.type_extra(&extra)?;
+        }
+        s.flush()
     }
 
     fn key(&self, mods: u32, keysym: u32) -> Result<()> {
         let mut s = lock(&self.session);
-        let kb = s.keyboard(&[keysym])?;
-        s.tap(&kb, SAFE_CODES[0], mods);
+        if let Some(code) = s.codes.get(&keysym).copied() {
+            let kb = s.shared.clone();
+            s.tap(&kb, code, mods);
+            return s.flush();
+        }
+        let (kb, l) = s.temporary(&[keysym])?;
+        if let Some(code) = l.code_of.get(&keysym) {
+            s.tap(&kb, *code, mods);
+        }
         kb.destroy();
         s.flush()
     }
