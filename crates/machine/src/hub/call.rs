@@ -13,6 +13,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 
 use super::{Hub, Live, asked, lock, now_ms};
+use crate::proto::PROGRESS;
 use crate::{Msg, sign, words};
 
 /// How long a hand gets to answer a call that was cancelled.
@@ -73,6 +74,10 @@ impl Hub {
         let call = format!("{}-{}", ctx.call_id, CALLS.fetch_add(1, Ordering::Relaxed));
         let permit = sign(&live.key, ctx.bot_id, &ctx.call_id, tool, &args, now_ms());
         let mut rx = live.calls.open(&call);
+        let closed = lock(&self.inner.closed).clone();
+        let shut = closed
+            .map(|c| c.closed_on(ctx.bot_id, &machine_ref(id)))
+            .unwrap_or_default();
         let msg = Msg::Call {
             id: call.clone(),
             tool: tool.to_owned(),
@@ -83,6 +88,8 @@ impl Hub {
             turn_id: ctx.turn_id,
             step: ctx.step,
             call_id: ctx.call_id.clone(),
+            deny_read: shut.deny_read,
+            deny_write: shut.deny_write,
         };
         if live.out.send(msg).await.is_err() {
             live.calls.close(&call);
@@ -126,7 +133,9 @@ impl Hub {
                 }
             };
             match next {
-                Some(Msg::Progress { text, .. }) => ctx.progress(&text).await,
+                Some(Msg::Stream { kind, data, .. }) if kind == PROGRESS => {
+                    ctx.progress(&data).await;
+                }
                 Some(Msg::Chunk { text, .. }) => pieces.push(text),
                 Some(Msg::Ask {
                     req, what, body, ..

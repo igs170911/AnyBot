@@ -32,7 +32,7 @@ impl PermissionGate {
             &Where { home, work, own },
             &Base { home, work },
         );
-        self.ask_if_unsandboxed(&mut j, &call.tool);
+        self.ask_if_unsandboxed(&mut j, &call.tool).await;
         Some(j.outcome)
     }
 }

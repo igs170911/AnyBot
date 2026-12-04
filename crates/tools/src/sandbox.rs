@@ -50,4 +50,9 @@ pub trait Closed: Send + Sync {
     fn closed(&self, bot_id: i64) -> SandboxRules;
     /// The rules as the user wrote them, each with its pattern as the sandbox sees it.
     fn names(&self, bot_id: i64) -> Vec<(String, String)>;
+    /// What the hand `machine` is told to close for a Bot, patterns as the
+    /// rules wrote them (the hand fills in its own `~` and work folder).
+    fn closed_on(&self, _bot_id: i64, _machine: &str) -> SandboxRules {
+        SandboxRules::default()
+    }
 }

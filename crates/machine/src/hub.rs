@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anybot_store::{Db, PairError, hash_text};
-use anybot_tools::{Fills, Gate, NoFills, NoGate, PermitCheck};
+use anybot_tools::{Closed, Fills, Gate, NoFills, NoGate, PermitCheck};
 use rand_core::{OsRng, RngCore};
 use tokio::sync::{Notify, broadcast, mpsc};
 
@@ -91,6 +91,8 @@ pub(crate) struct Inner {
     pub gate: Mutex<Arc<dyn Gate>>,
     /// Where the secrets a hand fills come from (FR-sec-18).
     pub fills: Mutex<Arc<dyn Fills>>,
+    /// What each hand is told to keep closed to its commands (FR-files-6).
+    pub closed: Mutex<Option<Arc<dyn Closed>>>,
     pub live: Mutex<HashMap<i64, Arc<Live>>>,
     pub changes: broadcast::Sender<i64>,
 }
@@ -117,6 +119,7 @@ impl Hub {
                 timing,
                 gate: Mutex::new(Arc::new(NoGate)),
                 fills: Mutex::new(Arc::new(NoFills)),
+                closed: Mutex::new(None),
                 live: Mutex::default(),
                 changes: broadcast::channel(64).0,
             }),
@@ -134,6 +137,13 @@ impl Hub {
     #[must_use]
     pub fn with_fills(self, fills: Arc<dyn Fills>) -> Self {
         *lock(&self.inner.fills) = fills;
+        self
+    }
+
+    /// Send the sandbox rules `closed` knows with every call to a hand.
+    #[must_use]
+    pub fn with_closed(self, closed: Arc<dyn Closed>) -> Self {
+        *lock(&self.inner.closed) = Some(closed);
         self
     }
 

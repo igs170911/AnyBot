@@ -109,6 +109,8 @@ async fn the_hand_refuses_a_call_without_the_hosts_permit() {
         turn_id: 1,
         step: 1,
         call_id: id.into(),
+        deny_read: Vec::new(),
+        deny_write: Vec::new(),
     };
     let forged = anybot_machine::sign(
         "another-session",

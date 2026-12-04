@@ -4,13 +4,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+use anybot_core::SandboxRules;
 use anybot_store::Db;
 use anybot_tools::{Permit, Tool, ToolContext, ToolOutput};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
-use crate::Asker;
 use crate::pin::pinned;
+use crate::{Asker, HandRules};
 use crate::{Caps, JoinError, Link, Msg, Saved, SessionCheck, Timing, next_msg, open, split};
 
 /// What ended a hand's run.
@@ -31,6 +32,7 @@ pub struct Hand {
     tools: HashMap<String, Arc<dyn Tool>>,
     check: SessionCheck,
     asker: Asker,
+    rules: Arc<HandRules>,
     timing: Timing,
     dir: std::path::PathBuf,
 }
@@ -59,7 +61,7 @@ impl Hand {
         (saved, key, caps): (Saved, String, Caps),
         (db, dir): (Db, std::path::PathBuf),
         tools: Vec<Arc<dyn Tool>>,
-        (check, asker): (SessionCheck, Asker),
+        (check, asker, rules): (SessionCheck, Asker, Arc<HandRules>),
         timing: Timing,
     ) -> Self {
         let tools = tools
@@ -74,6 +76,7 @@ impl Hand {
             tools,
             check,
             asker,
+            rules,
             timing,
             dir,
         }
@@ -152,6 +155,11 @@ impl Hand {
         let (out_tx, mut out_rx) = mpsc::channel::<Msg>(256);
         self.asker.begin(out_tx.clone());
         let mut running: JoinSet<()> = JoinSet::new();
+        running.spawn(crate::progress::forward(
+            self.db.clone(),
+            self.asker.clone(),
+            out_tx.clone(),
+        ));
         let mut cancels: HashMap<String, watch::Sender<bool>> = HashMap::new();
         let mut tick = tokio::time::interval(self.timing.beat);
         let mut heard = Instant::now();
@@ -161,18 +169,8 @@ impl Hand {
                     let Some(text) = frame else { return Over::Dropped };
                     heard = Instant::now();
                     match Msg::parse(&text) {
-                        Some(Msg::Call { id, tool: name, args, permit, bot_id, thread_id, turn_id, step, call_id, .. }) => {
-                            let (cancel_tx, stop_rx) = watch::channel(false);
-                            cancels.insert(id.clone(), cancel_tx);
-                            let ctx = ToolContext {
-                                db: self.db.clone(),
-                                bot_id, thread_id, turn_id, step, call_id,
-                                stop: stop_rx,
-                                permit: Permit::signed(permit),
-                            };
-                            let tool = self.tools.get(&name).cloned();
-                            self.asker.track(&ctx.call_id, &id);
-                            running.spawn(run_call(Call { id, name, tool, args }, ctx, (out_tx.clone(), self.asker.clone())));
+                        Some(call @ Msg::Call { .. }) => {
+                            self.begin_call(call, &out_tx, &mut running, &mut cancels);
                         }
                         Some(Msg::Cancel { id }) => {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
@@ -198,6 +196,69 @@ impl Hand {
                 () = stopped(stop) => return Over::Stop,
             }
         }
+    }
+}
+
+impl Hand {
+    /// Start the call `msg` (a [`Msg::Call`]): its tool runs with the permit and the sandbox rules the host sent.
+    fn begin_call(
+        &self,
+        msg: Msg,
+        out: &mpsc::Sender<Msg>,
+        running: &mut JoinSet<()>,
+        cancels: &mut HashMap<String, watch::Sender<bool>>,
+    ) {
+        let Msg::Call {
+            id,
+            tool: name,
+            args,
+            permit,
+            bot_id,
+            thread_id,
+            turn_id,
+            step,
+            call_id,
+            deny_read,
+            deny_write,
+        } = msg
+        else {
+            return;
+        };
+        let (cancel_tx, stop) = watch::channel(false);
+        cancels.insert(id.clone(), cancel_tx);
+        let ctx = ToolContext {
+            db: self.db.clone(),
+            bot_id,
+            thread_id,
+            turn_id,
+            step,
+            call_id,
+            stop,
+            permit: Permit::signed(permit),
+        };
+        self.asker.track(&ctx.call_id, &id);
+        let tool = self.tools.get(&name).cloned();
+        let wires = (out.clone(), self.asker.clone());
+        let (rules, home) = (self.rules.clone(), std::env::home_dir().unwrap_or_default());
+        running.spawn(async move {
+            let work = anybot_tools::paths::work_dir(&ctx.db, bot_id, &home).await;
+            let sent = SandboxRules {
+                deny_read,
+                deny_write,
+            };
+            rules.set(bot_id, &sent, &work);
+            run_call(
+                Call {
+                    id,
+                    name,
+                    tool,
+                    args,
+                },
+                ctx,
+                wires,
+            )
+            .await;
+        });
     }
 }
 

@@ -77,6 +77,11 @@ impl Asker {
         lock(&self.inner.calls).remove(call_id);
     }
 
+    /// The id on the wire of the running call that its tools know as `call_id`.
+    pub(crate) fn wire_id(&self, call_id: &str) -> Option<String> {
+        lock(&self.inner.calls).get(call_id).cloned()
+    }
+
     /// The host answered `req`.
     pub(crate) fn answered(&self, req: u64, body: Value) {
         if let Some(tx) = lock(&self.inner.open).remove(&req) {

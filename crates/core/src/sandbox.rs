@@ -1,6 +1,8 @@
 //! What the sandbox keeps closed (the list the gate makes, FR-gate-18) and the
 //! glob matching both the gate and the sandbox use on its patterns. No IO.
 
+use std::path::Path;
+
 use serde_json::{Value, json};
 
 /// Paths a command may neither read nor write, as glob patterns with `~` and
@@ -17,6 +19,20 @@ impl SandboxRules {
     /// As the API sends it.
     pub fn to_json(&self) -> Value {
         json!({ "deny_read": self.deny_read, "deny_write": self.deny_write })
+    }
+}
+
+/// A rule's pattern with `{workdir}` and a leading `~` filled in.
+pub fn expand_pattern(pattern: &str, home: &Path, work: &Path) -> String {
+    let p = pattern.replace("{workdir}", &work.to_string_lossy());
+    if p == "~" || p.starts_with("~/") {
+        format!(
+            "{}{}",
+            home.to_string_lossy().trim_end_matches('/'),
+            &p[1..]
+        )
+    } else {
+        p
     }
 }
 

@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use anybot_files::Files;
 use anybot_machine::{
-    Asker, Caps, Ended, Hand, HandPostCheck, RemoteFills, RemoteGate, Saved, SessionCheck, Timing,
-    pair,
+    Asker, Caps, Ended, Hand, HandPostCheck, HandRules, RemoteFills, RemoteGate, Saved,
+    SessionCheck, Timing, pair,
 };
 use anybot_store::{Db, Vault};
 use anybot_tools::{PermitCheck, Tool};
@@ -91,7 +91,14 @@ pub async fn join(
         .map_err(|e| e.to_string())?
         .ok_or("the key of this machine is missing; pair again")?;
     let check = SessionCheck::default();
-    let files = Files::new(vault.clone()).with_permit_check(Arc::new(check.clone()));
+    // commands here start in this computer's own sandbox, closed to what the host says (FR-files-6)
+    let home = std::env::home_dir().unwrap_or_default();
+    let rules = Arc::new(HandRules::new(dir, home.clone()));
+    let jail = Arc::new(anybot_sandbox::Jail::new(engine, rules.clone(), home));
+    let files = Files::new(vault.clone())
+        .with_sandbox(jail.clone())
+        .with_hide(jail)
+        .with_permit_check(Arc::new(check.clone()));
     // a command the hand started ends when the hand dies (NFR-files-5)
     let files = match std::env::current_exe() {
         Ok(me) if !cfg!(test) => files.with_watchdog(me),
@@ -110,7 +117,7 @@ pub async fn join(
         (saved, key, caps),
         (db, dir.to_path_buf()),
         tools,
-        (check, asker),
+        (check, asker, rules),
         Timing::default(),
     );
     let (stop_tx, stop_rx) = watch::channel(false);

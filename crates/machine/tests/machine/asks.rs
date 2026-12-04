@@ -110,7 +110,7 @@ async fn rig(name: &str) -> (Connected, Arc<Judge>, Arc<Safe>) {
         given: Mutex::new(0),
     });
     let (j, s) = (judge.clone(), safe.clone());
-    let c = connected_asking(name, Timing::default(), Some((j, s)), |check, asker| {
+    let c = connected_asking(name, Timing::default(), Some((j, s)), |check, asker, _| {
         let tool = page_tool(RemoteGate::new(asker.clone()), RemoteFills::new(asker));
         anybot_tools::guarded(vec![tool], &check)
     })

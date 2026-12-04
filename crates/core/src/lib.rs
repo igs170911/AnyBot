@@ -26,7 +26,7 @@ pub use face::{
 };
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
-pub use sandbox::{SandboxRules, glob_match, name_match};
+pub use sandbox::{SandboxRules, expand_pattern, glob_match, name_match};
 pub use settings::{
     CUT_SETTINGS, Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate,
 };

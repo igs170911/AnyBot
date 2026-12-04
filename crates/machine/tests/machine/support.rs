@@ -177,7 +177,7 @@ impl Rig {
     }
 }
 
-use anybot_machine::{Asker, Caps, Ended, Hand as Runner, SessionCheck, pair};
+use anybot_machine::{Asker, Caps, Ended, Hand as Runner, HandRules, SessionCheck, pair};
 use anybot_tools::{BoxFuture, Fills, Gate, PermitCheck, Tool, ToolContext, ToolOutput, guarded};
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -247,18 +247,18 @@ pub async fn connected_with(
     timing: Timing,
     build: impl FnOnce(Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
-    connected_asking(name, timing, None, |check, _| build(check)).await
+    connected_asking(name, timing, None, |check, _, _| build(check)).await
 }
 
 /// What the host answers a hand's questions with: its gate and its secrets.
 pub type Answers = (Arc<dyn Gate>, Arc<dyn Fills>);
 
-/// Like [`connected_with`], with the host answering the hand's questions from `answers`, and the hand's tools given the [`Asker`] they ask through.
+/// Like [`connected_with`], with the host answering the hand's questions from `answers`, and the hand's tools given the [`Asker`] they ask through and the [`HandRules`] their commands are closed by.
 pub async fn connected_asking(
     name: &str,
     timing: Timing,
     answers: Option<Answers>,
-    build: impl FnOnce(Arc<dyn PermitCheck>, Asker) -> Vec<Arc<dyn Tool>>,
+    build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
     let setup = anybot_tools::test_support::setup(&format!("machine-{name}"), 0).await;
     ok(setup.db.ensure_host_name("main".into()).await, "host name");
@@ -291,12 +291,16 @@ pub async fn connected_asking(
     let check = SessionCheck::default();
     let permit_check: Arc<dyn PermitCheck> = Arc::new(check.clone());
     let asker = Asker::default();
-    let tools = build(permit_check, asker.clone());
+    let rules = Arc::new(HandRules::new(
+        &hand.dir,
+        std::env::home_dir().unwrap_or_default(),
+    ));
+    let tools = build(permit_check, asker.clone(), rules.clone());
     let runner = Runner::new(
         (saved, key, caps()),
         (hand.db.clone(), hand.dir.clone()),
         tools,
-        (check, asker),
+        (check, asker, rules),
         timing,
     );
     let (stop, stop_rx) = watch::channel(false);
