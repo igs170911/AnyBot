@@ -35,7 +35,8 @@ async fn a_group_without_members_starts_with_the_first_three_bots() {
     bot(&db, "丁").await;
     let g = db.create_group_chat(None, None).await.unwrap();
     assert_eq!(g.kind, "group");
-    assert!(g.pinned);
+    // a new group is not pinned (使用者 12-04)
+    assert!(!g.pinned);
     assert_eq!(db.group_members(g.id).await.unwrap(), [a, b, c]);
 }
 

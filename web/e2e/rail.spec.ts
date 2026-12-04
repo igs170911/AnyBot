@@ -115,8 +115,10 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
       [...[grid, loose, g1, g2]].sort((a, b) => a - b),
     );
     expect(grid).toBeGreaterThanOrEqual(0);
+    // the starter Bot is not pinned either (使用者 12-04: nothing is pinned on creation)
     expect(await order(page)).toEqual([
       "Bot",
+      "起步 Bot",
       "雜務",
       "工作",
       "程式",

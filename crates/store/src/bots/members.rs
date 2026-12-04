@@ -96,7 +96,7 @@ impl Db {
             let tx = conn.transaction()?;
             tx.execute(
                 "INSERT INTO bots (name, description, instructions, face_json, pinned, sort, created_ms, kind)
-                 VALUES (?1, '', '', ?2, 1, (SELECT COALESCE(MAX(sort) + 1, 0) FROM bots), ?3, 'group')",
+                 VALUES (?1, '', '', ?2, 0, (SELECT COALESCE(MAX(sort) + 1, 0) FROM bots), ?3, 'group')",
                 params![name, face, now_ms()],
             )?;
             let id = tx.last_insert_rowid();

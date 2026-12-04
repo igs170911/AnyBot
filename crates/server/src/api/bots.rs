@@ -175,13 +175,7 @@ async fn create(
     } else {
         t.face()
     };
-    // Only the very first Bot starts in the rail; later ones are pinned by hand.
-    let first = state
-        .db()
-        .list_bots(false)
-        .await
-        .map_err(map_error)?
-        .is_empty();
+    // A new Bot is never pinned: you pin it by hand from its menu (使用者 12-04).
     let bot = state
         .db()
         .create_bot(NewBot {
@@ -189,7 +183,7 @@ async fn create(
             description: t.description(lang).to_owned(),
             instructions: t.instructions(lang).to_owned(),
             face,
-            pinned: first,
+            pinned: false,
             sort: None,
             group_id: None,
         })

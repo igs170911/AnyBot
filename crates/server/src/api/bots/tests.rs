@@ -183,11 +183,12 @@ async fn at_most_three_fallbacks() {
 }
 
 #[tokio::test]
-async fn only_the_first_bot_starts_pinned() {
+async fn a_new_bot_is_never_pinned() {
+    // 使用者 12-04: neither the first Bot nor later ones are pinned on creation
     let mut c = login("bot_first_pinned").await;
     let a = c.post("/api/bots", json!({"name": "甲"})).await;
     let b = c.post("/api/bots", json!({"name": "乙"})).await;
-    assert_eq!(a.json["pinned"], true);
+    assert_eq!(a.json["pinned"], false);
     assert_eq!(b.json["pinned"], false);
 }
 
