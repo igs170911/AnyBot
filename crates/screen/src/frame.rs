@@ -12,6 +12,8 @@ use crate::backend::Rect;
 pub const LONG_EDGE: u32 = 1024;
 /// A screenshot file stays under this many bytes.
 pub const MAX_BYTES: usize = 1024 * 1024;
+/// Quality of the JPEG copy of a screenshot (1 to 100).
+pub const JPEG_QUALITY: u8 = 85;
 
 /// Pixels, four bytes each (red, green, blue, alpha), row by row.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -100,6 +102,17 @@ impl Frame {
         h
     }
 
+    /// This picture as a JPEG (no colour subsampling); `None` if a side is over 65535.
+    pub fn to_jpeg(&self) -> Option<Vec<u8>> {
+        let (w, h) = (u16::try_from(self.w).ok()?, u16::try_from(self.h).ok()?);
+        let mut out = Vec::new();
+        let mut enc = jpeg_encoder::Encoder::new(&mut out, JPEG_QUALITY);
+        enc.set_sampling_factor(jpeg_encoder::SamplingFactor::F_1_1);
+        enc.encode(&self.rgba, w, h, jpeg_encoder::ColorType::Rgba)
+            .ok()?;
+        Some(out)
+    }
+
     /// This picture as a PNG.
     pub fn to_png(&self) -> Vec<u8> {
         let stride = self.w as usize * 4;
@@ -145,8 +158,24 @@ pub fn fit(w: u32, h: u32) -> (u32, u32, f64) {
     (shrink(w), shrink(h), scale)
 }
 
-/// `frame` as a PNG of the size the model gets, shrunk further until the file is small enough.
-pub fn shown(frame: &Frame) -> (Vec<u8>, u32, u32) {
+/// `frame` at the size the model gets (shrunk until the file is small enough), written as whichever of PNG and JPEG is smaller; the second
+/// value is the file extension. Keeps the chat's copy of a screenshot small.
+pub fn shown_small(frame: &Frame) -> (Vec<u8>, &'static str, u32, u32) {
+    let (shot, png) = shrunk(frame);
+    let (bytes, ext) = smaller(&shot, png);
+    (bytes, ext, shot.w, shot.h)
+}
+
+/// `shot` as the smaller of its PNG (given) and a JPEG of quality
+/// [`JPEG_QUALITY`] with full colour resolution, so text edges stay clean.
+pub fn smaller(shot: &Frame, png: Vec<u8>) -> (Vec<u8>, &'static str) {
+    match shot.to_jpeg() {
+        Some(jpeg) if jpeg.len() < png.len() => (jpeg, "jpg"),
+        _ => (png, "png"),
+    }
+}
+
+fn shrunk(frame: &Frame) -> (Frame, Vec<u8>) {
     let (mut w, mut h, _) = fit(frame.w, frame.h);
     loop {
         let shot = if (w, h) == (frame.w, frame.h) {
@@ -156,7 +185,7 @@ pub fn shown(frame: &Frame) -> (Vec<u8>, u32, u32) {
         };
         let png = shot.to_png();
         if png.len() <= MAX_BYTES || w <= 64 {
-            return (png, w, h);
+            return (shot, png);
         }
         (w, h) = (w * 3 / 4, h * 3 / 4);
     }
@@ -166,8 +195,32 @@ pub fn shown(frame: &Frame) -> (Vec<u8>, u32, u32) {
 mod tests {
     use super::*;
 
+    fn shown(frame: &Frame) -> (Vec<u8>, u32, u32) {
+        let (shot, png) = shrunk(frame);
+        (png, shot.w, shot.h)
+    }
+
     fn r(x: i32, y: i32, w: i32, h: i32) -> Rect {
         Rect { x, y, w, h }
+    }
+
+    #[test]
+    fn a_screen_of_text_is_stored_as_the_smaller_of_png_and_jpeg() {
+        // noisy pixels: PNG cannot squeeze them, a JPEG can
+        let mut f = Frame::new(320, 200, [255; 4]);
+        let mut x: u32 = 12345;
+        for px in f.rgba.chunks_mut(4) {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            let v = (x % 40) as u8 + 100;
+            px.copy_from_slice(&[v, 255 - v, v / 2, 255]);
+        }
+        let (small, ext, w, h) = shown_small(&f);
+        assert_eq!((w, h), (320, 200));
+        assert_eq!(ext, "jpg");
+        assert_eq!(&small[..2], &[0xff, 0xd8]);
+        assert!(small.len() < shown(&f).0.len());
     }
 
     #[test]

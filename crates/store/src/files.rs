@@ -3,6 +3,7 @@
 
 mod kind;
 mod list;
+mod temp;
 #[cfg(test)]
 mod tests;
 
@@ -15,6 +16,7 @@ use sha2::{Digest, Sha256};
 
 pub use kind::{KINDS, detect};
 pub use list::{FileFilter, FileRow, FileUsage};
+pub use temp::TEMP_KEEP;
 
 use crate::error::{Error, Result};
 use crate::settings::now_ms;
@@ -127,6 +129,16 @@ impl Db {
     /// stands in for the file. `remove_src` deletes `src` afterwards (a zip
     /// made for the purpose).
     pub async fn import_file(&self, src: PathBuf, f: NewFile, remove_src: bool) -> Result<FileRow> {
+        self.import_with(src, f, remove_src, false).await
+    }
+
+    async fn import_with(
+        &self,
+        src: PathBuf,
+        f: NewFile,
+        remove_src: bool,
+        temp: bool,
+    ) -> Result<FileRow> {
         let dir = self.files_folder();
         let (sha, size, mime, kind) = {
             let (dir, src, name) = (dir.clone(), src.clone(), f.name.clone());
@@ -138,13 +150,21 @@ impl Db {
         let row = (id.clone(), sha.clone());
         self.write(move |conn| {
             conn.execute(
-                "INSERT INTO files (id, blob, sha256, name, bytes, mime, kind, dir, bot_id, thread_id, machine, created_ms)
-                 VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6, 'out', ?7, ?8, ?9, ?10)",
+                "INSERT INTO files (id, blob, sha256, name, bytes, mime, kind, dir, bot_id, thread_id, machine, created_ms, temp)
+                 VALUES (?1, ?2, ?2, ?3, ?4, ?5, ?6, 'out', ?7, ?8, ?9, ?10, ?11)",
                 params![
                     row.0, row.1, f.name, size, mime, kind, f.bot_id, f.thread_id, f.machine,
-                    now_ms()
+                    now_ms(),
+                    temp
                 ],
             )?;
+            if !temp {
+                // sent on purpose: the same bytes made earlier only to be looked at stay too
+                conn.execute(
+                    "UPDATE files SET temp = 0 WHERE blob = ?1 AND temp = 1",
+                    [&row.1],
+                )?;
+            }
             Ok(())
         })
         .await?;

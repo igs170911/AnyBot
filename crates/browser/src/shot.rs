@@ -1,5 +1,5 @@
-//! `screenshot`: the page as a PNG with a numbered box on every element
-//! (FR-br-8), saved as a file the chat shows.
+//! `screenshot`: the page as a PNG or JPEG (the smaller) with a numbered box on every element
+//! (FR-br-8), saved as a temporary file the chat shows (removed after a week).
 
 use anybot_store::NewFile;
 use anybot_tools::{ToolContext, ToolOutput};
@@ -44,7 +44,19 @@ pub fn png_size(bytes: &[u8]) -> Option<(u32, u32)> {
     Some((be(16), be(20)))
 }
 
-async fn capture(page: &Page, boxes: bool) -> Result<Vec<u8>> {
+/// JPEG quality of the second copy of a shot (1 to 100).
+const JPEG_QUALITY: u32 = 85;
+
+async fn shoot(page: &Page, params: Value) -> Result<Vec<u8>> {
+    let data = page.cmd("Page.captureScreenshot", params).await?;
+    let b64 = data.get("data").and_then(Value::as_str).unwrap_or("");
+    base64::engine::general_purpose::STANDARD
+        .decode(b64)
+        .map_err(|_| Error::Other(words::SHOT_NOTHING.to_owned()))
+}
+
+/// The page as a PNG and as a JPEG of the same part.
+async fn capture(page: &Page, boxes: bool) -> Result<(Vec<u8>, Vec<u8>)> {
     if boxes {
         // numbers the elements the same way read does, then draws them
         scan(page, None).await?;
@@ -61,8 +73,10 @@ async fn capture(page: &Page, boxes: bool) -> Result<Vec<u8>> {
         };
         let (w, h, scale) = clip_of(size("width"), size("height"));
         let clip = json!({ "x": 0, "y": 0, "width": w, "height": h, "scale": scale });
-        let params = json!({ "format": "png", "clip": clip, "captureBeyondViewport": true });
-        page.cmd("Page.captureScreenshot", params).await
+        let png = json!({ "format": "png", "clip": clip, "captureBeyondViewport": true });
+        let jpeg = json!({ "format": "jpeg", "quality": JPEG_QUALITY, "clip": clip,
+            "captureBeyondViewport": true });
+        Ok::<_, Error>((shoot(page, png).await?, shoot(page, jpeg).await.ok()))
     }
     .await;
     if masked.is_ok() {
@@ -72,38 +86,46 @@ async fn capture(page: &Page, boxes: bool) -> Result<Vec<u8>> {
         // the boxes are never left on the page, whether the shot worked or not
         let _ = page.evaluate(&format!("({BOXES})(false)")).await;
     }
-    let data = shot?;
-    let b64 = data.get("data").and_then(Value::as_str).unwrap_or("");
-    base64::engine::general_purpose::STANDARD
-        .decode(b64)
-        .map_err(|_| Error::Other(words::SHOT_NOTHING.to_owned()))
+    let (png, jpeg) = shot?;
+    Ok((png, jpeg.unwrap_or_default()))
+}
+
+/// The smaller of the two copies of a shot, and its file extension; an empty
+/// JPEG (the second capture failed) means the PNG.
+fn smaller(png: Vec<u8>, jpeg: Vec<u8>) -> (Vec<u8>, &'static str) {
+    if !jpeg.is_empty() && jpeg.len() < png.len() {
+        (jpeg, "jpg")
+    } else {
+        (png, "png")
+    }
 }
 
 /// Take the shot and hand it to the chat as a file.
 pub async fn screenshot(page: &Page, ctx: &ToolContext, boxes: bool) -> Result<ToolOutput> {
-    let png = capture(page, boxes).await?;
+    let (png, jpeg) = capture(page, boxes).await?;
     let (w, h) = png_size(&png).ok_or_else(|| Error::Other(words::SHOT_NOTHING.to_owned()))?;
     let dir = ctx.db.files_folder();
     tokio::fs::create_dir_all(&dir)
         .await
         .map_err(|e| Error::Other(e.to_string()))?;
+    let (bytes, ext) = smaller(png, jpeg);
     let tmp = dir.join(format!(
         "tmp-shot-{}-{}",
         ctx.thread_id,
         ctx.call_id.replace('/', "_")
     ));
-    tokio::fs::write(&tmp, &png)
+    tokio::fs::write(&tmp, &bytes)
         .await
         .map_err(|e| Error::Other(e.to_string()))?;
     let new = NewFile {
-        name: format!("screenshot-{}.png", ctx.call_id.replace('/', "_")),
+        name: format!("screenshot-{}.{ext}", ctx.call_id.replace('/', "_")),
         bot_id: ctx.bot_id,
         thread_id: Some(ctx.thread_id),
         machine: "host".to_owned(),
     };
     let row = ctx
         .db
-        .import_file(tmp, new, true)
+        .import_temp_file(tmp, new, true)
         .await
         .map_err(|e| Error::Other(e.to_string()))?;
     let detail = json!({ "kind": "file", "file": {
@@ -126,6 +148,13 @@ mod tests {
         assert_eq!((w, h), (2560.0, 4000.0));
         assert!((s - 0.5).abs() < 1e-9);
         assert_eq!(clip_of(0.0, 0.0), (1.0, 1.0, 1.0));
+    }
+
+    #[test]
+    fn the_smaller_copy_is_stored() {
+        assert_eq!(smaller(vec![0; 10], vec![0; 4]), (vec![0; 4], "jpg"));
+        assert_eq!(smaller(vec![0; 10], vec![0; 40]).1, "png");
+        assert_eq!(smaller(vec![0; 10], vec![]).1, "png");
     }
 
     #[test]

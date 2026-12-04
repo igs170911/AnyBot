@@ -7,13 +7,19 @@ use anybot_store::NewFile;
 use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
-use crate::frame::shown;
+use crate::frame::shown_small;
 use crate::screen::Seen;
 use crate::table::{MAX_ELEMENTS, shown_rect};
 use crate::words;
 
-/// Store `png` as a file of this call's thread and say so in a detail the chat draws.
-pub(crate) async fn save_png(ctx: &ToolContext, png: &[u8], tag: &str) -> Result<Value, String> {
+/// Store the picture (`ext` is `png` or `jpg`) as a temporary file of this call's thread
+/// (removed after a week) and say so in a detail the chat draws.
+pub(crate) async fn save_png(
+    ctx: &ToolContext,
+    png: &[u8],
+    ext: &str,
+    tag: &str,
+) -> Result<Value, String> {
     let dir = ctx.db.files_folder();
     let call = ctx.call_id.replace('/', "_");
     tokio::fs::create_dir_all(&dir)
@@ -24,14 +30,14 @@ pub(crate) async fn save_png(ctx: &ToolContext, png: &[u8], tag: &str) -> Result
         .await
         .map_err(|e| words::failed(&e.to_string()))?;
     let new = NewFile {
-        name: format!("screen-{call}-{tag}.png"),
+        name: format!("screen-{call}-{tag}.{ext}"),
         bot_id: ctx.bot_id,
         thread_id: Some(ctx.thread_id),
         machine: "host".to_owned(),
     };
     let row = ctx
         .db
-        .import_file(tmp, new, true)
+        .import_temp_file(tmp, new, true)
         .await
         .map_err(|e| words::failed(&e.to_string()))?;
     Ok(json!({ "kind": "file", "file": {
@@ -96,13 +102,13 @@ pub(crate) async fn report(
     lines: &[String],
     remind: bool,
 ) -> ToolOutput {
-    let (png, w, h) = shown(&seen.shot.frame);
+    let (png, ext, w, h) = shown_small(&seen.shot.frame);
     let mut text: Vec<String> = lines.to_vec();
     text.extend(delta_lines(seen, remind));
     let front = &seen.shot.front;
     text.push(words::header(&front.program, &front.title, w, h));
     text.push(element_lines(seen));
-    match save_png(ctx, &png, "shot").await {
+    match save_png(ctx, &png, ext, "shot").await {
         Ok(detail) => ToolOutput::ok(text.join("\n")).with_detail(detail),
         Err(why) => ToolOutput::error(why),
     }
