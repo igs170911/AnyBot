@@ -1,0 +1,183 @@
+//! The seam to whatever sees and drives the screen (NFR-scr-5, NFR-scr-7): the
+//! tool and the permission rules only ever talk to a [`Backend`].
+
+use anybot_tools::BoxFuture;
+use serde_json::Value;
+
+use crate::frame::Frame;
+
+/// A rectangle on the screen, in the screen's own pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Rect {
+    /// Whether the point is inside.
+    pub fn contains(&self, x: i32, y: i32) -> bool {
+        x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
+    }
+
+    /// Pixels covered.
+    pub fn area(&self) -> i64 {
+        i64::from(self.w.max(0)) * i64::from(self.h.max(0))
+    }
+
+    /// The middle.
+    pub fn center(&self) -> (i32, i32) {
+        (self.x + self.w / 2, self.y + self.h / 2)
+    }
+}
+
+/// The program in front and the title of its window.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct App {
+    /// The program's name, the one the rules know it by.
+    pub program: String,
+    /// The window title (it changes all the time; only the AnyBot rule reads it).
+    pub title: String,
+}
+
+/// Something on the screen the user could press or fill in.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Element {
+    /// Stays the same for as long as it is the same element, so its number does.
+    pub key: String,
+    /// `button`, `link`, `text field`, `menu item`…
+    pub role: String,
+    /// The text on it.
+    pub name: String,
+    /// What a field holds, when it can be read.
+    pub value: String,
+    /// Where it is.
+    pub rect: Rect,
+    /// The program it belongs to.
+    pub app: String,
+}
+
+/// What the screen looks like at one moment, in its own pixels.
+#[derive(Debug, Clone)]
+pub struct Shot {
+    /// The picture.
+    pub frame: Frame,
+    /// What can be operated, in the order to number them.
+    pub elements: Vec<Element>,
+    /// The program in front.
+    pub front: App,
+}
+
+/// One thing to do to the screen, in its own pixels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Act {
+    Click {
+        at: (i32, i32),
+        /// The element it lands on, for a driver that can press it without the pointer.
+        element: Option<Element>,
+        right: bool,
+        double: bool,
+        mods: Vec<String>,
+    },
+    Type {
+        text: String,
+        /// The field to click first.
+        into: Option<Element>,
+    },
+    Key {
+        combo: String,
+    },
+    Scroll {
+        at: (i32, i32),
+        /// Lines; negative is up.
+        lines: i32,
+    },
+    Drag {
+        from: (i32, i32),
+        to: (i32, i32),
+    },
+    OpenApp {
+        name: String,
+    },
+}
+
+/// Why the screen cannot be used now, as a code the web translates and the words the model reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotReady {
+    /// `no_driver`, `no_desktop`, `download_failed`, `permission`, `no_background`…
+    pub code: String,
+    /// What the code's sentence mentions.
+    pub params: Value,
+}
+
+impl NotReady {
+    /// A reason with no parameters.
+    pub fn new(code: &str) -> Self {
+        Self::with(code, Value::Null)
+    }
+
+    /// A reason with parameters.
+    pub fn with(code: &str, params: Value) -> Self {
+        Self {
+            code: code.to_owned(),
+            params,
+        }
+    }
+}
+
+/// Whether the screen can be used now (FR-scr-24).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Status {
+    Ready,
+    NotReady(NotReady),
+}
+
+/// What went wrong with one request to the backend.
+#[derive(Debug, thiserror::Error, Clone, PartialEq, Eq)]
+pub enum Error {
+    #[error("the screen is not ready: {}", .0.code)]
+    NotReady(NotReady),
+    #[error("{0}")]
+    Failed(String),
+}
+
+/// What the backend gives back.
+pub type Result<T> = std::result::Result<T, Error>;
+
+/// Sees and drives one screen. A different backend (the driver AnyBot brings,
+/// or the fake one of the tests) changes nothing above this trait.
+pub trait Backend: Send + Sync {
+    /// Whether it works now (checked before every action).
+    fn status(&self) -> BoxFuture<'_, Status>;
+    /// The picture and the elements, as they are now.
+    fn shot(&self) -> BoxFuture<'_, Result<Shot>>;
+    /// The program in front now, without a picture.
+    fn front(&self) -> BoxFuture<'_, Result<App>>;
+    /// Do one thing.
+    fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
+    /// Check again whether it works, trying to get ready first (a download, a permission).
+    fn recheck(&self) -> BoxFuture<'_, Status> {
+        self.status()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_point_is_inside_a_rectangle_by_its_top_left_edge() {
+        let r = Rect {
+            x: 10,
+            y: 20,
+            w: 30,
+            h: 40,
+        };
+        assert!(r.contains(10, 20) && r.contains(39, 59));
+        assert!(!r.contains(40, 20) && !r.contains(10, 60) && !r.contains(9, 20));
+        assert_eq!(r.center(), (25, 40));
+        assert_eq!(r.area(), 1200);
+        assert_eq!(Rect::default().area(), 0);
+    }
+}

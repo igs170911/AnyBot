@@ -1,0 +1,204 @@
+//! Text the screen tool writes for the model (not interface text, so it is
+//! not translated through the catalog; `scripts/check-i18n.mjs` skips it).
+
+use serde_json::Value;
+
+use crate::backend::NotReady;
+
+pub const DESC: &str = "看一台機器的螢幕、用滑鼠和鍵盤操作桌面程式。這是最後的辦法：能用指令、網頁（browser）或程式自己的介面做的事，不要用它，因為它最慢也最容易點錯。";
+pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（每個動作做完也會附新的截圖）；點和打字優先用編號（id）或元件上的字（name），最後才用座標（x、y，用截圖上的像素）。";
+pub const NOTE_KEYS: &str =
+    "key 和沒有指定欄位的 type 只會送到截圖時最前面的程式；中途換了程式就不送。";
+pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟可以用 batch 一次做完，每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
+pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
+
+pub const FIRST_SHOT: &str = "第一張截圖。";
+pub const SAME_SCREEN: &str = "畫面跟上一步一樣，這個動作可能沒有作用。";
+pub const ELEMENTS_HEAD: &str = "可以操作的元件（用編號指定）：";
+pub const NO_ELEMENTS: &str = "畫面上沒有讀到可以操作的元件，只能看圖用座標。";
+pub const FIELD_VALUE: &str = " 內容：";
+pub const NO_LOOK_YET: &str = "還沒有截過圖。先用 screenshot 看一下畫面。";
+pub const NO_ACTION: &str =
+    "action 要寫 screenshot、zoom、click、type、key、scroll、drag、open_app 或 batch";
+pub const NEED_TARGET: &str = "要給 id、name 或 x 和 y 其中一種";
+pub const NEED_TEXT: &str = "type 要給 text";
+pub const NEED_KEY: &str = "key 要給按鍵，例如 ctrl+s";
+pub const NEED_APP: &str = "open_app 要給 app 的名字";
+pub const NEED_REGION: &str = "zoom 要給 x、y、w、h（截圖上的像素）";
+pub const REGION_EMPTY: &str = "這一塊不在畫面上";
+pub const NEED_STEPS: &str = "batch 要給 2 到 16 個步驟 steps";
+pub const BATCH_NO_APP: &str =
+    "batch 裡不能切換程式（open_app、alt+tab、super 這類鍵）；先用 open_app 切過去再 screenshot";
+pub const BATCH_NESTED: &str = "batch 裡不能再放 batch，也不能放 screenshot";
+
+pub fn not_ready(n: &NotReady) -> String {
+    let text = |k: &str| {
+        n.params
+            .get(k)
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned()
+    };
+    let why = match n.code.as_str() {
+        "no_driver" => "這個版本還沒有可用的螢幕操作底層".to_owned(),
+        "no_adapter" => "螢幕操作的底層已經準備好，但這個版本還沒有接上它".to_owned(),
+        "no_desktop" => "這台機器找不到桌面".to_owned(),
+        "download_failed" => format!("螢幕操作的底層下載失敗：{}", text("why")),
+        "bad_checksum" => "螢幕操作的底層下載回來，但檢查碼對不上，沒有使用".to_owned(),
+        "permission" => format!("需要在系統設定打開：{}", text("which")),
+        "no_background" => "這台不支援背景操作".to_owned(),
+        other => format!("原因代碼 {other}"),
+    };
+    format!("螢幕操作還沒準備好：{why}")
+}
+
+pub fn failed(why: &str) -> String {
+    format!("螢幕操作失敗：{why}")
+}
+
+pub fn app_is(name: &str) -> String {
+    format!("最前面的程式：{name}")
+}
+
+pub fn front_changed(from: &str, to: &str) -> String {
+    format!("最前面的程式從 {from} 換成 {to}。")
+}
+
+pub fn header(app: &str, title: &str, w: u32, h: u32) -> String {
+    if title.is_empty() {
+        format!("{} 截圖 {w}×{h}", app_is(app))
+    } else {
+        format!("{}（{title}） 截圖 {w}×{h}", app_is(app))
+    }
+}
+
+pub fn list_added(names: &[String]) -> String {
+    format!("多了：{}", names.join("、"))
+}
+
+pub fn list_gone(names: &[String]) -> String {
+    format!("不見了：{}", names.join("、"))
+}
+
+pub fn list_changed(names: &[String]) -> String {
+    format!("變了：{}", names.join("、"))
+}
+
+pub fn no_such_number(n: u32) -> String {
+    format!("畫面上沒有編號 {n}，它可能已經不在了；先 screenshot 再選")
+}
+
+pub fn no_such_name(name: &str) -> String {
+    format!("畫面上找不到字是「{name}」的元件")
+}
+
+pub fn many_names(name: &str, found: &[String]) -> String {
+    format!("「{name}」有好幾個：{}；用編號指定", found.join("、"))
+}
+
+pub fn nothing_there(x: i64, y: i64) -> String {
+    format!("座標 ({x}, {y}) 不在畫面上")
+}
+
+pub fn not_in_front(now: &str, then: &str) -> String {
+    format!("沒有按：現在最前面的是 {now}，不是截圖時的 {then}；先 screenshot")
+}
+
+pub fn blocked(why: &str) -> String {
+    format!("沒有做：{why}")
+}
+
+pub fn done(what: &str) -> String {
+    format!("已經{what}。")
+}
+
+pub fn expect_missing(step: usize, text: &str) -> String {
+    format!("第 {step} 步做完，畫面上沒有看到「{text}」，後面的步驟沒有做")
+}
+
+pub fn step_failed(step: usize, why: &str) -> String {
+    format!("第 {step} 步沒做成：{why}；後面的步驟沒有做")
+}
+
+pub fn step_ok(step: usize, what: &str) -> String {
+    format!("第 {step} 步：{what}")
+}
+
+pub fn batch_front(step: usize, from: &str, to: &str) -> String {
+    format!("第 {step} 步做完，最前面的程式從 {from} 換成 {to}，後面的步驟沒有做")
+}
+
+pub fn bad_steps(n: usize) -> String {
+    format!("batch 要 2 到 16 個步驟，現在有 {n} 個")
+}
+
+pub fn in_use(bot: &str) -> String {
+    format!("螢幕由 {bot} 使用中，等它做完（兩分鐘沒有動作就會放開）")
+}
+
+pub fn clicked(what: &str, right: bool, double: bool) -> String {
+    let how = match (right, double) {
+        (true, _) => "右鍵點了",
+        (_, true) => "連點兩下",
+        _ => "點了",
+    };
+    format!("{how} {what}")
+}
+
+pub fn typed_into(what: &str) -> String {
+    format!("在 {what} 打了字")
+}
+
+pub fn typed_front(app: &str) -> String {
+    format!("對最前面的 {app} 打了字")
+}
+
+pub fn pressed(combo: &str, app: &str) -> String {
+    format!("對 {app} 按了 {combo}")
+}
+
+pub fn scrolled(up: bool, n: i64) -> String {
+    format!("往{}捲了 {n} 格", if up { "上" } else { "下" })
+}
+
+pub fn dragged(from: &str, to: &str) -> String {
+    format!("從 {from} 拖到 {to}")
+}
+
+pub fn opened(app: &str) -> String {
+    format!("打開 {app}，它在最前面了")
+}
+
+pub fn opened_not_front(app: &str, front: &str) -> String {
+    format!("送出了打開 {app}，但 2.5 秒內最前面的還是 {front}")
+}
+
+pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
+    format!("放大了截圖上 ({x}, {y}) 起 {w}×{h} 的一塊，{times} 倍")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn every_reason_the_screen_is_not_ready_has_a_sentence_with_its_details() {
+        let say = |code: &str, params: Value| not_ready(&NotReady::with(code, params));
+        assert!(say("download_failed", json!({"why": "連不上"})).contains("連不上"));
+        assert!(say("permission", json!({"which": "輔助使用"})).contains("輔助使用"));
+        for code in [
+            "no_driver",
+            "no_adapter",
+            "no_desktop",
+            "bad_checksum",
+            "no_background",
+        ] {
+            assert!(
+                say(code, Value::Null).starts_with("螢幕操作還沒準備好："),
+                "{code}"
+            );
+        }
+        assert!(say("something_new", Value::Null).contains("something_new"));
+    }
+}

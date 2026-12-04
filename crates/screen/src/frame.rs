@@ -1,0 +1,240 @@
+//! A picture of the screen as pixels: painting black over it, cutting and
+//! scaling it, and writing it as the PNG the model is given.
+
+use std::io::Write;
+
+use flate2::Compression;
+use flate2::write::ZlibEncoder;
+
+use crate::backend::Rect;
+
+/// The longest side of a screenshot the model gets (FR-scr-1).
+pub const LONG_EDGE: u32 = 1024;
+/// A screenshot file stays under this many bytes.
+pub const MAX_BYTES: usize = 1024 * 1024;
+
+/// Pixels, four bytes each (red, green, blue, alpha), row by row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    pub w: u32,
+    pub h: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl Frame {
+    /// A picture of one colour.
+    pub fn new(w: u32, h: u32, color: [u8; 4]) -> Self {
+        let n = w as usize * h as usize;
+        Self {
+            w,
+            h,
+            rgba: color.iter().copied().cycle().take(n * 4).collect(),
+        }
+    }
+
+    /// Paint `r` (clamped to the picture) in `color`.
+    pub fn fill(&mut self, r: Rect, color: [u8; 4]) {
+        let Some((x0, y0, x1, y1)) = self.clamp(r) else {
+            return;
+        };
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let i = (y * self.w as usize + x) * 4;
+                self.rgba[i..i + 4].copy_from_slice(&color);
+            }
+        }
+    }
+
+    fn clamp(&self, r: Rect) -> Option<(usize, usize, usize, usize)> {
+        let x0 = r.x.max(0);
+        let y0 = r.y.max(0);
+        let x1 = r.x.saturating_add(r.w).min(i32::try_from(self.w).ok()?);
+        let y1 = r.y.saturating_add(r.h).min(i32::try_from(self.h).ok()?);
+        (x1 > x0 && y1 > y0).then_some((x0 as usize, y0 as usize, x1 as usize, y1 as usize))
+    }
+
+    /// The part inside `r`, or `None` when nothing of it is on the picture.
+    pub fn crop(&self, r: Rect) -> Option<Self> {
+        let (x0, y0, x1, y1) = self.clamp(r)?;
+        let (w, h) = (x1 - x0, y1 - y0);
+        let mut rgba = Vec::with_capacity(w * h * 4);
+        for y in y0..y1 {
+            let from = (y * self.w as usize + x0) * 4;
+            rgba.extend_from_slice(&self.rgba[from..from + w * 4]);
+        }
+        Some(Self {
+            w: w as u32,
+            h: h as u32,
+            rgba,
+        })
+    }
+
+    /// The same picture at `w`×`h`, each new pixel taken from the nearest old one.
+    pub fn resized(&self, w: u32, h: u32) -> Self {
+        let (w, h) = (w.max(1), h.max(1));
+        let mut rgba = Vec::with_capacity(w as usize * h as usize * 4);
+        for y in 0..h {
+            let sy = (u64::from(y) * u64::from(self.h) / u64::from(h)) as usize;
+            for x in 0..w {
+                let sx = (u64::from(x) * u64::from(self.w) / u64::from(w)) as usize;
+                let i = (sy * self.w as usize + sx) * 4;
+                rgba.extend_from_slice(&self.rgba[i..i + 4]);
+            }
+        }
+        Self { w, h, rgba }
+    }
+
+    /// A number that is the same for the same pixels.
+    pub fn fingerprint(&self) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for b in self
+            .w
+            .to_le_bytes()
+            .iter()
+            .chain(&self.h.to_le_bytes())
+            .chain(&self.rgba)
+        {
+            h ^= u64::from(*b);
+            h = h.wrapping_mul(0x0100_0000_01b3);
+        }
+        h
+    }
+
+    /// This picture as a PNG.
+    pub fn to_png(&self) -> Vec<u8> {
+        let stride = self.w as usize * 4;
+        let mut raw = Vec::with_capacity((stride + 1) * self.h as usize);
+        for row in self.rgba.chunks(stride.max(1)) {
+            raw.push(0);
+            raw.extend_from_slice(row);
+        }
+        let mut z = ZlibEncoder::new(Vec::new(), Compression::fast());
+        // writing into memory cannot fail
+        let _ = z.write_all(&raw);
+        let data = z.finish().unwrap_or_default();
+        let mut out = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+        let mut head = Vec::with_capacity(13);
+        head.extend_from_slice(&self.w.to_be_bytes());
+        head.extend_from_slice(&self.h.to_be_bytes());
+        head.extend_from_slice(&[8, 6, 0, 0, 0]);
+        chunk(&mut out, b"IHDR", &head);
+        chunk(&mut out, b"IDAT", &data);
+        chunk(&mut out, b"IEND", &[]);
+        out
+    }
+}
+
+fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&u32::try_from(data.len()).unwrap_or(u32::MAX).to_be_bytes());
+    out.extend_from_slice(kind);
+    out.extend_from_slice(data);
+    let mut crc = flate2::Crc::new();
+    crc.update(kind);
+    crc.update(data);
+    out.extend_from_slice(&crc.sum().to_be_bytes());
+}
+
+/// The size a screen of `w`×`h` is shown at, and how many screen pixels one shown pixel is (FR-scr-1).
+pub fn fit(w: u32, h: u32) -> (u32, u32, f64) {
+    let long = w.max(h).max(1);
+    if long <= LONG_EDGE {
+        return (w.max(1), h.max(1), 1.0);
+    }
+    let scale = f64::from(long) / f64::from(LONG_EDGE);
+    let shrink = |n: u32| ((f64::from(n) / scale).round() as u32).max(1);
+    (shrink(w), shrink(h), scale)
+}
+
+/// `frame` as a PNG of the size the model gets, shrunk further until the file is small enough.
+pub fn shown(frame: &Frame) -> (Vec<u8>, u32, u32) {
+    let (mut w, mut h, _) = fit(frame.w, frame.h);
+    loop {
+        let shot = if (w, h) == (frame.w, frame.h) {
+            frame.clone()
+        } else {
+            frame.resized(w, h)
+        };
+        let png = shot.to_png();
+        if png.len() <= MAX_BYTES || w <= 64 {
+            return (png, w, h);
+        }
+        (w, h) = (w * 3 / 4, h * 3 / 4);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn r(x: i32, y: i32, w: i32, h: i32) -> Rect {
+        Rect { x, y, w, h }
+    }
+
+    #[test]
+    fn painting_stays_inside_the_picture() {
+        let mut f = Frame::new(4, 4, [255; 4]);
+        f.fill(r(-2, -2, 4, 4), [0, 0, 0, 255]);
+        assert_eq!(&f.rgba[..4], &[0, 0, 0, 255]);
+        assert_eq!(&f.rgba[(2 * 4 + 2) * 4..(2 * 4 + 2) * 4 + 4], &[255; 4]);
+        f.fill(r(10, 10, 5, 5), [1; 4]);
+        f.fill(r(0, 0, 0, 3), [1; 4]);
+        assert_eq!(f.rgba.len(), 64);
+    }
+
+    #[test]
+    fn a_crop_is_the_pixels_inside_and_nothing_when_outside() {
+        let mut f = Frame::new(4, 4, [10; 4]);
+        f.fill(r(1, 1, 2, 2), [99; 4]);
+        let c = f.crop(r(1, 1, 5, 5)).unwrap_or_else(|| unreachable!());
+        assert_eq!((c.w, c.h), (3, 3));
+        assert_eq!(&c.rgba[..4], &[99; 4]);
+        assert!(f.crop(r(8, 8, 2, 2)).is_none());
+    }
+
+    #[test]
+    fn resizing_keeps_the_colours_and_the_fingerprint_follows_the_pixels() {
+        let f = Frame::new(100, 50, [7, 8, 9, 255]);
+        let s = f.resized(10, 5);
+        assert_eq!((s.w, s.h), (10, 5));
+        assert_eq!(&s.rgba[..4], &[7, 8, 9, 255]);
+        let mut g = f.clone();
+        assert_eq!(f.fingerprint(), g.fingerprint());
+        g.fill(r(0, 0, 1, 1), [0; 4]);
+        assert_ne!(f.fingerprint(), g.fingerprint());
+    }
+
+    // FR-scr-1
+    #[test]
+    fn a_big_screen_is_shown_with_its_long_side_at_1024() {
+        assert_eq!(fit(800, 600), (800, 600, 1.0));
+        let (w, h, s) = fit(2560, 1440);
+        assert_eq!((w, h), (1024, 576));
+        assert!((s - 2.5).abs() < 1e-9);
+        assert_eq!(fit(1000, 4000).1, 1024);
+        let (png, w, _) = shown(&Frame::new(2560, 1440, [30, 30, 30, 255]));
+        assert_eq!(w, 1024);
+        assert!(png.len() < MAX_BYTES);
+    }
+
+    #[test]
+    fn the_png_has_its_header_and_a_checksummed_end() {
+        let png = Frame::new(3, 2, [1, 2, 3, 255]).to_png();
+        assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+        assert_eq!(&png[16..24], &[0, 0, 0, 3, 0, 0, 0, 2]);
+        assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
+    }
+
+    #[test]
+    fn a_picture_too_heavy_for_one_megabyte_is_shrunk_until_it_fits() {
+        // noise does not compress: 1024x768 of it is over the limit at full size
+        let mut f = Frame::new(1024, 768, [0; 4]);
+        let mut x: u32 = 12345;
+        for b in &mut f.rgba {
+            x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            *b = (x >> 24) as u8;
+        }
+        let (png, w, _) = shown(&f);
+        assert!(png.len() <= MAX_BYTES);
+        assert!(w < 1024);
+    }
+}

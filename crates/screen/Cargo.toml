@@ -1,0 +1,28 @@
+[package]
+name = "anybot-screen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# a fake screen and helpers for the tests of the crates built on this one; never in a build of the program
+test-support = []
+
+[dependencies]
+anybot-store = { version = "0.1.0", path = "../store" }
+anybot-tools = { version = "0.1.0", path = "../tools" }
+# screenshots are PNG; the zlib stream and the checksum of the chunks
+flate2 = "1.1.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "fs"] }
+
+[dev-dependencies]
+anybot-core = { version = "0.1.0", path = "../core" }
+anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
+anybot-screen = { version = "0.1.0", path = ".", features = ["test-support"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }

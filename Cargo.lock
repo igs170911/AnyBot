@@ -209,6 +209,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-screen"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-screen",
+ "anybot-store",
+ "anybot-tools",
+ "flate2",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "anybot-server"
 version = "0.1.0"
 dependencies = [
