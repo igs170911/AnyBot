@@ -97,6 +97,17 @@ pub enum Act {
         from: (i32, i32),
         to: (i32, i32),
     },
+    /// The pointer goes there (the person's hand in the live view; with a button held, it drags).
+    Move {
+        at: (i32, i32),
+    },
+    /// A button goes down or comes up there, with the modifier keys held (the person's hand in the live view).
+    Press {
+        at: (i32, i32),
+        right: bool,
+        down: bool,
+        mods: Vec<String>,
+    },
     OpenApp {
         name: String,
         /// A file for the program to open, as an absolute path.
@@ -158,6 +169,11 @@ pub trait Backend: Send + Sync {
     fn front(&self) -> BoxFuture<'_, Result<App>>;
     /// Do one thing.
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
+    /// Do one thing the person did in the live view. The person's own hand is not "someone else moving the
+    /// mouse", so a backend that waits for a moving pointer (FR-scr-17) does not wait for this.
+    fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
+        self.act(act)
+    }
     /// What is known without trying anything (nothing is downloaded to find out), for the page that lists machines.
     /// The picture for the live view (FR-scr-14): only the pixels, without reading the elements.
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {

@@ -232,12 +232,20 @@ describe("LiveDrawer", () => {
     const area = screen.getByRole("button", {
       name: t("threads.live.driveLabel"),
     });
-    fireEvent.click(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseUp(window, { clientX: 0, clientY: 0 });
     expect(lastSock().send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "click" }),
+      expect.objectContaining({ type: "down" }),
     );
-    fireEvent.keyDown(area, { key: "a" });
-    expect(lastSock().send).toHaveBeenCalledWith({ type: "key", key: "a" });
+    expect(lastSock().send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "up" }),
+    );
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "a" });
+    expect(lastSock().send).toHaveBeenCalledWith({
+      type: "key",
+      key: "a",
+      mods: [],
+    });
     fireEvent.click(
       screen.getByRole("button", { name: t("threads.live.giveBack") }),
     );
@@ -286,16 +294,24 @@ describe("LiveDrawer on a screen", () => {
     const area = screen.getByRole("button", {
       name: t("threads.live.screenDrive", { machine: "studio" }),
     });
-    fireEvent.click(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseUp(window, { clientX: 0, clientY: 0 });
     expect(lastSock().send).toHaveBeenCalledWith({
-      type: "click",
+      type: "down",
+      button: "left",
+      count: 1,
+      mods: [],
       x: 0,
       y: 0,
       w: 640,
       h: 360,
     });
-    fireEvent.keyDown(area, { key: "Enter" });
-    expect(lastSock().send).toHaveBeenCalledWith({ type: "key", key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(lastSock().send).toHaveBeenCalledWith({
+      type: "key",
+      key: "Enter",
+      mods: [],
+    });
     fireEvent.click(
       screen.getByRole("button", { name: t("threads.live.giveBack") }),
     );

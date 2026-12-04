@@ -1,9 +1,13 @@
-import { useRef } from "react";
-import type { LiveInput } from "../../lib/liveInput";
+import { useEffect, useRef } from "react";
+import { keyInput, type LiveInput, modsOf } from "../../lib/liveInput";
 import type { LiveFrame } from "../../lib/liveSocket";
 import { Button } from "../../ui/Button";
+import { TextArea } from "../../ui/TextArea";
 
-/** The picture; while the person drives, clicks, the wheel and keys go to what it shows. */
+/** The most often a moving pointer is told (a drag is told as often; the press and the release are never dropped). */
+const MOVE_EVERY_MS = 30;
+
+/** The picture; while the person drives, the pointer, the wheel, the keys, an input method and a paste go to what it shows. */
 export function Shot({
   frame,
   taken,
@@ -18,6 +22,10 @@ export function Shot({
   send: (input: LiveInput) => void;
 }) {
   const img = useRef<HTMLImageElement>(null);
+  const surface = useRef<HTMLButtonElement>(null);
+  const keys = useRef<HTMLTextAreaElement>(null);
+  const last = useRef({ at: 0, held: 0 });
+  const composing = useRef(false);
   /** Where in the picture a mouse event happened (it is shown scaled). */
   const at = (e: { clientX: number; clientY: number }) => {
     const r = img.current?.getBoundingClientRect();
@@ -29,6 +37,54 @@ export function Shot({
       ...size,
     };
   };
+  const move = (e: MouseEvent | React.MouseEvent) => {
+    const now = Date.now();
+    if (now - last.current.at < MOVE_EVERY_MS) return;
+    last.current.at = now;
+    send({ type: "move", buttons: last.current.held, ...at(e) });
+  };
+  // the wheel is the picture's, not the drawer's: a listener that may stop the page from scrolling
+  useEffect(() => {
+    const el = surface.current;
+    if (!taken || !el) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      send({ type: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY });
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  });
+  const press = (e: React.MouseEvent) => {
+    if (e.button > 2 || e.button === 1) return;
+    e.preventDefault();
+    keys.current?.focus();
+    const button = e.button === 2 ? "right" : "left";
+    last.current.held = e.button === 2 ? 2 : 1;
+    last.current.at = 0;
+    const mods = modsOf(e);
+    send({
+      type: "down",
+      button,
+      count: Math.max(1, e.detail),
+      mods,
+      ...at(e),
+    });
+    // the drag goes on outside the picture, and the release is told wherever it is
+    const drag = (m: MouseEvent) => move(m);
+    const release = (u: MouseEvent) => {
+      window.removeEventListener("mousemove", drag);
+      window.removeEventListener("mouseup", release);
+      last.current.held = 0;
+      send({ type: "up", button, count: 1, mods: modsOf(u), ...at(u) });
+    };
+    window.addEventListener("mousemove", drag);
+    window.addEventListener("mouseup", release);
+  };
+  /** Text came in (an input method, a paste, a keyboard with no key names): it is sent, and the box is empty again. */
+  const typed = (text: string) => {
+    if (keys.current) keys.current.value = "";
+    if (text) send({ type: "text", text });
+  };
   const picture = (
     <img
       ref={img}
@@ -37,25 +93,59 @@ export function Shot({
       src={frame.url}
       width={frame.w || undefined}
       height={frame.h || undefined}
+      draggable={false}
     />
   );
   if (!taken) return picture;
   return (
-    <Button
-      variant="ghost"
-      className="live-drive"
-      aria-label={driveLabel}
-      onClick={(e) => send({ type: "click", ...at(e) })}
-      onWheel={(e) =>
-        send({ type: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY })
-      }
-      onKeyDown={(e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        e.preventDefault();
-        send({ type: "key", key: e.key });
-      }}
-    >
-      {picture}
-    </Button>
+    <div className="live-drive-box">
+      <Button
+        ref={surface}
+        variant="ghost"
+        className="live-drive"
+        aria-label={driveLabel}
+        onMouseDown={press}
+        onMouseMove={(e) => {
+          if (last.current.held === 0) move(e);
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {picture}
+      </Button>
+      <TextArea
+        ref={keys}
+        className="live-keys"
+        aria-label={driveLabel}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          const input = keyInput({
+            key: e.key,
+            ctrlKey: e.ctrlKey,
+            altKey: e.altKey,
+            shiftKey: e.shiftKey,
+            metaKey: e.metaKey,
+            isComposing: composing.current || e.nativeEvent.isComposing,
+          });
+          if (!input) return;
+          e.preventDefault();
+          send(input);
+        }}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={(e) => {
+          composing.current = false;
+          typed(e.data);
+        }}
+        onPaste={(e) => {
+          e.preventDefault();
+          typed(e.clipboardData.getData("text"));
+        }}
+        onInput={(e) => {
+          const data = (e.nativeEvent as InputEvent).data;
+          if (!composing.current && data) typed(data);
+        }}
+      />
+    </div>
   );
 }

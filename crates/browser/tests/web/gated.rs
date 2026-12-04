@@ -2,7 +2,7 @@
 
 use serde_json::json;
 
-use super::common::{Call, Recorder, Site, browser_or_skip, ok};
+use super::common::{Call, Recorder, Site, browser_or_skip, click, ok};
 
 async fn start(name: &str, gate: std::sync::Arc<Recorder>, page: &str) -> Option<(Call, Site)> {
     let exe = browser_or_skip(name)?;
@@ -157,10 +157,7 @@ async fn a_link_the_person_clicks_while_driving_is_not_asked_about_but_the_bots_
         .await
         .unwrap_or_default();
     let before = gate.asked().len();
-    let click = json!({"type": "click", "x": at["x"], "y": at["y"]});
-    anybot_browser::send_input(&page, &click)
-        .await
-        .expect("click");
+    click(&page, &at).await;
     tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
     let (url, _) = page.url_title().await;
     assert!(

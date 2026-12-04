@@ -397,6 +397,27 @@ impl Input for Wlr {
         s.flush()
     }
 
+    fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {
+        let screen = self.screen();
+        let mut s = lock(&self.session);
+        s.move_to(at, screen);
+        if let Some((button, down)) = press {
+            let code = if button == Button::Right {
+                BTN_RIGHT
+            } else {
+                BTN_LEFT
+            };
+            if mods != 0 {
+                s.shared.modifiers(mods, 0, 0, 0);
+            }
+            s.button(code, down);
+            if mods != 0 {
+                s.shared.modifiers(0, 0, 0, 0);
+            }
+        }
+        s.flush()
+    }
+
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
         let screen = self.screen();
         let mut s = lock(&self.session);

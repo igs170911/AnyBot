@@ -81,6 +81,16 @@ impl Backend for Prepared {
         Box::pin(async move { self.get().await.map_err(Error::NotReady)?.act(act).await })
     }
 
+    fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            self.get()
+                .await
+                .map_err(Error::NotReady)?
+                .act_by_person(act)
+                .await
+        })
+    }
+
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {
         Box::pin(async move { self.get().await.map_err(Error::NotReady)?.live().await })
     }

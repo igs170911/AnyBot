@@ -28,3 +28,18 @@
   flex-direction: column;
   gap: var(--s1);
 }
+
+/* the keyboard of the picture: a text box nobody sees, so the page gets keys, input methods and pastes */
+.live-drive-box {
+  position: relative;
+}
+
+.live-drive-box .ui-field {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}

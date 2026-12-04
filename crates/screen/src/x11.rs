@@ -240,6 +240,23 @@ impl Input for X11 {
         self.sync()
     }
 
+    fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {
+        let _g = guard(&self.lock);
+        self.move_to(at)?;
+        if let Some((button, down)) = press {
+            let held = self.modifier_keys(mods)?;
+            for k in &held {
+                self.fake(KEY_PRESS, *k, 0, 0)?;
+            }
+            let b = if button == Button::Right { 3 } else { 1 };
+            self.fake(if down { BUTTON_PRESS } else { BUTTON_RELEASE }, b, 0, 0)?;
+            for k in held.iter().rev() {
+                self.fake(KEY_RELEASE, *k, 0, 0)?;
+            }
+        }
+        self.sync()
+    }
+
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
         let _g = guard(&self.lock);
         self.move_to(from)?;

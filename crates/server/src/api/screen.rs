@@ -66,7 +66,7 @@ async fn apply_input(state: &AppState, id: i64, body: Value) -> Result<(), ApiEr
         let act = anybot_screen::input_act(&body, (frame.w, frame.h))
             .ok_or_else(|| ApiError::bad("screen_input"))?;
         backend
-            .act(act)
+            .act_by_person(act)
             .await
             .map_err(|_| ApiError::bad("screen_input"))?;
     } else {
