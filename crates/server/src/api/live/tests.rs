@@ -13,10 +13,11 @@ fn the_tool_used_last_is_the_one_shown() {
     let now = Instant::now();
     let earlier = now.checked_sub(Duration::from_secs(5)).unwrap_or(now);
     assert_eq!(pick(None, None), Pick::None);
-    assert_eq!(pick(Some(now), None), Pick::Browser);
+    assert_eq!(pick(Some((1, now)), None), Pick::Browser(1));
     assert_eq!(pick(None, Some((3, now))), Pick::Screen(3));
-    assert_eq!(pick(Some(earlier), Some((3, now))), Pick::Screen(3));
-    assert_eq!(pick(Some(now), Some((3, earlier))), Pick::Browser);
+    assert_eq!(pick(Some((1, earlier)), Some((3, now))), Pick::Screen(3));
+    assert_eq!(pick(Some((2, now)), Some((3, earlier))), Pick::Browser(2));
+    assert_eq!(pick(Some((2, now)), Some((3, now))), Pick::Browser(2));
 }
 
 async fn login(name: &str) -> (Client, crate::state::AppState) {

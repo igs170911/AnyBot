@@ -270,7 +270,7 @@ pub async fn connected_checking(
     (answers, rechecker): (Option<Answers>, Option<Arc<dyn anybot_machine::Rechecker>>),
     build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
-    connected_full(name, timing, (answers, rechecker, None), build).await
+    connected_full(name, timing, (answers, rechecker, None, None), build).await
 }
 
 /// Like [`connected_checking`], and the host can watch the hand's screen through `live`.
@@ -278,8 +278,24 @@ pub async fn connected_live(name: &str, live: Arc<dyn anybot_machine::LiveScreen
     connected_full(
         name,
         Timing::default(),
-        (None, None, Some(live)),
+        (None, None, Some(live), None),
         |_, _, _| Vec::new(),
+    )
+    .await
+}
+
+/// A hand whose browser has tabs the host can watch (and a browser tool that opens anything).
+pub async fn connected_tabs(name: &str, tabs: Arc<dyn anybot_machine::LiveBrowser>) -> Connected {
+    connected_full(
+        name,
+        Timing::default(),
+        (None, None, None, Some(tabs)),
+        |check, _, _| {
+            let browser = Fake::tool("browser", |_, _| {
+                Box::pin(async { anybot_tools::ToolOutput::ok("opened") })
+            });
+            anybot_tools::guarded(vec![browser], &check)
+        },
     )
     .await
 }
@@ -288,12 +304,13 @@ type Extras = (
     Option<Answers>,
     Option<Arc<dyn anybot_machine::Rechecker>>,
     Option<Arc<dyn anybot_machine::LiveScreen>>,
+    Option<Arc<dyn anybot_machine::LiveBrowser>>,
 );
 
 async fn connected_full(
     name: &str,
     timing: Timing,
-    (answers, rechecker, live): Extras,
+    (answers, rechecker, live, tabs): Extras,
     build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
     let setup = anybot_tools::test_support::setup(&format!("machine-{name}"), 0).await;
@@ -344,6 +361,9 @@ async fn connected_full(
     }
     if let Some(l) = live {
         runner = runner.with_live(l);
+    }
+    if let Some(l) = tabs {
+        runner = runner.with_live_browser(l);
     }
     let (stop, stop_rx) = watch::channel(false);
     let task = tokio::spawn(async move { runner.run(stop_rx).await });

@@ -53,7 +53,7 @@ impl Pane {
     }
 }
 
-async fn frame(w: &mut anybot_machine::ScreenWatch, wait: Duration) -> Option<String> {
+async fn frame(w: &mut anybot_machine::LiveWatch, wait: Duration) -> Option<String> {
     tokio::time::timeout(wait, w.next()).await.ok().flatten()
 }
 
@@ -112,7 +112,7 @@ async fn input_reaches_the_hand() {
     let click = json!({"type": "click", "x": 3, "y": 4, "w": 10, "h": 10});
     c.rig
         .hub
-        .screen_input(c.machine, click.clone())
+        .live_input(c.machine, None, click.clone())
         .await
         .unwrap();
     for _ in 0..50 {
@@ -123,5 +123,5 @@ async fn input_reaches_the_hand() {
     }
     assert_eq!(*pane.inputs.lock().unwrap(), vec![click]);
     // a hand that is not there answers at once
-    assert!(c.rig.hub.screen_input(999, json!({})).await.is_err());
+    assert!(c.rig.hub.live_input(999, None, json!({})).await.is_err());
 }

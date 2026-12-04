@@ -5,7 +5,7 @@ mod call;
 mod recheck;
 mod watch;
 
-pub use watch::ScreenWatch;
+pub use watch::LiveWatch;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -85,10 +85,10 @@ pub(crate) struct Live {
     /// Pulled to end the session (the machine was removed).
     pub kick: Notify,
     pub calls: crate::calls::Pending,
-    /// The pictures of the hand's screen, for the pages that watch it.
-    pub frames: broadcast::Sender<String>,
-    /// How many pages watch the hand's screen now.
-    pub viewers: Mutex<usize>,
+    /// What pages watch of the hand: its screen (`None`) and the tab of a conversation (`Some`).
+    pub feeds: Mutex<HashMap<Option<i64>, watch::Feed>>,
+    /// The tabs of conversations a call of the host ran on this hand, and when the last one did.
+    pub tabs: Mutex<HashMap<i64, Instant>>,
 }
 
 pub(crate) struct Inner {
@@ -335,8 +335,8 @@ impl Hub {
             caps,
             kick: Notify::new(),
             calls: crate::calls::Pending::default(),
-            frames: broadcast::channel(4).0,
-            viewers: Mutex::new(0),
+            feeds: Mutex::default(),
+            tabs: Mutex::default(),
         });
         let ready = Msg::Ready {
             machine_id: machine.id,
@@ -378,8 +378,8 @@ impl Hub {
                             *lock(&live.beat) = Instant::now();
                             let _ = self.inner.db.touch_machine(live.id, now_ms()).await;
                         }
-                        Some(Msg::Stream { kind, data, .. }) if kind == crate::LIVE_SCREEN => {
-                            let _ = live.frames.send(data);
+                        Some(Msg::Stream { id, kind, data }) if watch::is_live(&kind) => {
+                            watch::deliver(live, &id, &kind, data);
                         }
                         Some(other) => live.calls.route(other),
                         None => {}

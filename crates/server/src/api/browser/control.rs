@@ -8,6 +8,7 @@ use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::api::live::tab_of;
 use crate::error::ApiError;
 use crate::state::AppState;
 
@@ -28,7 +29,7 @@ async fn take(
     Path(thread): Path<i64>,
     Json(body): Json<Taken>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.taken && state.browser().live_page(thread).await.is_none() {
+    if body.taken && tab_of(&state, thread).await.is_none() {
         return Err(ApiError::missing("browser_not_open"));
     }
     let was = state.browser().is_taken(thread);
@@ -47,11 +48,20 @@ async fn input(
     if !state.browser().is_taken(thread) {
         return Err(ApiError::clash("browser_not_taken"));
     }
-    let Some(page) = state.browser().live_page(thread).await else {
-        return Err(ApiError::missing("browser_not_open"));
-    };
-    anybot_browser::send_input(&page, &body)
-        .await
-        .map_err(|_| ApiError::bad("browser_input"))?;
+    match tab_of(&state, thread).await {
+        Some((hand, _)) if hand != HOST_ID => state
+            .hub()
+            .live_input(hand, Some(thread), body)
+            .await
+            .map_err(|_| ApiError::clash("browser_not_open"))?,
+        Some(_) => {
+            let page = state.browser().live_page(thread).await;
+            let page = page.ok_or_else(|| ApiError::missing("browser_not_open"))?;
+            anybot_browser::send_input(&page, &body)
+                .await
+                .map_err(|_| ApiError::bad("browser_input"))?;
+        }
+        None => return Err(ApiError::missing("browser_not_open")),
+    }
     Ok(Json(json!({ "ok": true })))
 }

@@ -77,7 +77,7 @@ async fn input(
     } else {
         state
             .hub()
-            .screen_input(id, body.clone())
+            .live_input(id, None, body.clone())
             .await
             .map_err(|_| ApiError::clash("screen_none"))?;
     }

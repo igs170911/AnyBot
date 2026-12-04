@@ -80,7 +80,7 @@ fn make_agent(
                 .into_iter()
                 .map(|t| HeldComputer::wrap(t, hold)),
         )
-        .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold)))
+        .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold, browser)))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
             Arc::new(anybot_skills::SaveSkill) as Arc<dyn anybot_tools::Tool>,
@@ -107,6 +107,7 @@ fn make_agent(
         .with_curator(Arc::new(anybot_tools::Curators::new(vec![
             Arc::new(curation.clone()),
             Arc::new(hold.clone()),
+            Arc::new(hub.clone()),
         ])));
     (agent, files, curation)
 }

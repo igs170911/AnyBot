@@ -49,7 +49,7 @@ impl Browser {
     }
 
     /// Wait while the person drives this call's thread; ends at once when the user stops the turn.
-    pub(crate) async fn wait_released(&self, ctx: &ToolContext) {
+    pub async fn wait_released(&self, ctx: &ToolContext) {
         let mut ctx = ctx.clone();
         loop {
             let wake = self.taken().released.notified();

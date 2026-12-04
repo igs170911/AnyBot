@@ -6,6 +6,7 @@ mod error;
 mod gateway;
 mod hand;
 mod hand_service;
+mod hand_tab;
 mod lang;
 mod listen;
 mod logs;

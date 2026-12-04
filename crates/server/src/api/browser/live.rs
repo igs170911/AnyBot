@@ -2,27 +2,29 @@
 //!
 //! `state` says whether a tab is open and what it shows; `frame` carries one JPEG (base64) and the
 //! page size. Frames flow only while this stream is open: when the viewer leaves, the screencast stops.
+//! The tab is on the host, or on a hand (its frames come over the hand's line, FR-mach-8).
 
 use std::convert::Infallible;
 use std::time::Duration;
 
+use anybot_machine::LiveWatch;
+use anybot_store::HOST_ID;
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::response::IntoResponse;
 use axum::response::sse::{self, KeepAlive, Sse};
 use axum::routing::get;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 
+use crate::api::live::tab_of;
 use crate::state::AppState;
 
 type Item = Result<sse::Event, Infallible>;
 
-/// How long a quiet page may go without a frame before the loop looks at the tab again.
-const WAIT: Duration = Duration::from_millis(800);
-/// How long to wait before looking for a tab again when there is none.
-const IDLE: Duration = Duration::from_secs(1);
+/// How often the page looks again where the tab is, and tells a change of who drives it.
+const EVERY: Duration = Duration::from_millis(500);
 
 pub fn routes() -> Router<AppState> {
     Router::new().route("/threads/{id}/browser/live", get(live))
@@ -38,71 +40,92 @@ async fn live(State(state): State<AppState>, Path(thread): Path<i64>) -> impl In
     Sse::new(ReceiverStream::new(rx)).keep_alive(KeepAlive::new().interval(Duration::from_secs(15)))
 }
 
-/// What the tab shows now, for the `state` event.
-async fn tab_state(state: &AppState, thread: i64, page: &anybot_browser::Page) -> Value {
-    let (url, title) = page.url_title().await;
-    let taken = state.browser().is_taken(thread);
-    json!({ "live": true, "url": url, "title": title, "taken": taken })
-}
-
-/// Tell the viewer `now` if it differs from `last`; `false` when the viewer is gone.
-async fn tell(tx: &mpsc::Sender<Item>, last: &mut Value, now: Value) -> bool {
-    if *last == now {
-        return true;
-    }
-    if tx.send(event("state", &now)).await.is_err() {
-        return false;
-    }
-    *last = now;
-    true
-}
-
-/// Send the frames of `page` until the thread's tab is another one; `false` when the viewer is gone.
-async fn follow(
-    state: &AppState,
-    thread: i64,
-    page: &anybot_browser::Page,
-    tx: &mpsc::Sender<Item>,
-    last: &mut Value,
-) -> bool {
-    let Ok(mut cast) = state.browser().watch(page).await else {
-        tokio::time::sleep(IDLE).await;
-        return true;
-    };
+/// The tab is on the host: its events until the tab moves to a hand; `false` when the viewer is gone.
+async fn on_host(state: &AppState, thread: i64, tx: &mpsc::Sender<Item>) -> bool {
+    let (events, mut seen) = mpsc::channel(4);
+    let follow = state.browser().follow(thread, events);
+    tokio::pin!(follow);
+    let mut tick = tokio::time::interval(EVERY);
     loop {
-        if !tell(tx, last, tab_state(state, thread, page).await).await {
-            return false;
-        }
-        let frame = tokio::select! {
+        tokio::select! {
+            () = &mut follow => return true,
             () = tx.closed() => return false,
-            f = cast.next(WAIT) => f,
-        };
-        if let Some(f) = frame {
-            let body = json!({ "data": f.data, "w": f.width, "h": f.height });
-            if tx.send(event("frame", &body)).await.is_err() {
-                return false;
+            Some((name, body)) = seen.recv() => {
+                if tx.send(event(name, &body)).await.is_err() {
+                    return false;
+                }
+            }
+            _ = tick.tick() => {
+                if tab_of(state, thread).await.is_some_and(|(m, _)| m != HOST_ID) {
+                    return true;
+                }
             }
         }
-        let current = state.browser().live_page(thread).await;
-        if current.as_ref().map(|p| &p.tab) != Some(&page.tab) {
+    }
+}
+
+/// What a hand sent about its tab: `{"event": "state" | "frame", "body": …}`.
+fn parse(data: &str) -> Option<(String, Value)> {
+    let mut v: Value = serde_json::from_str(data).ok()?;
+    let name = v["event"].as_str()?.to_owned();
+    Some((name, v["body"].take()))
+}
+
+/// The tab is on the hand `hand`: its events, with who drives it as the host knows it; `false` when the viewer is gone.
+async fn on_hand(state: &AppState, hand: i64, thread: i64, tx: &mpsc::Sender<Item>) -> bool {
+    let Ok(mut watch) = state.hub().watch_tab(hand, thread).await else {
+        return tokio::time::timeout(EVERY, tx.closed()).await.is_err();
+    };
+    let (mut last, mut told) = (Value::Null, Value::Null);
+    loop {
+        if !hand_event(&mut watch, tx, &mut last).await {
+            return false;
+        }
+        if last.is_object() {
+            let mut now = last.clone();
+            now["taken"] = state.browser().is_taken(thread).into();
+            if now != told {
+                if tx.send(event("state", &now)).await.is_err() {
+                    return false;
+                }
+                told = now;
+            }
+        }
+        let here = tab_of(state, thread).await.map(|(m, _)| m);
+        if here != Some(hand) || !state.hub().watching_current(hand, &watch) {
             return true;
         }
     }
 }
 
+/// Wait a while for what the hand sends; a frame goes on to the viewer, a state is kept in `last`. `false` when the viewer is gone.
+async fn hand_event(watch: &mut LiveWatch, tx: &mpsc::Sender<Item>, last: &mut Value) -> bool {
+    let got = tokio::select! {
+        () = tx.closed() => return false,
+        data = watch.next() => data,
+        () = tokio::time::sleep(EVERY) => return true,
+    };
+    let Some((name, body)) = got.as_deref().and_then(parse) else {
+        return true;
+    };
+    if name == "state" {
+        *last = body;
+        return true;
+    }
+    tx.send(event(&name, &body)).await.is_ok()
+}
+
 async fn pump(state: AppState, thread: i64, tx: mpsc::Sender<Item>) {
-    let mut last = Value::Null;
     loop {
-        let Some(page) = state.browser().live_page(thread).await else {
-            if !tell(&tx, &mut last, json!({ "live": false })).await {
-                return;
-            }
-            tokio::select! {
-                () = tx.closed() => return,
-                () = tokio::time::sleep(IDLE) => continue,
-            }
+        let hand = tab_of(&state, thread)
+            .await
+            .map(|(m, _)| m)
+            .filter(|m| *m != HOST_ID);
+        let go_on = match hand {
+            Some(hand) => on_hand(&state, hand, thread, &tx).await,
+            None => on_host(&state, thread, &tx).await,
         };
-        if !follow(&state, thread, &page, &tx, &mut last).await {
+        if !go_on {
             return;
         }
     }
@@ -112,6 +135,14 @@ async fn pump(state: AppState, thread: i64, tx: mpsc::Sender<Item>) {
 mod tests {
     use super::*;
     use crate::test_support::vault_of;
+
+    #[test]
+    fn what_a_hand_sends_is_read_as_an_event_and_a_body() {
+        let got = parse(r#"{"event":"frame","body":{"w":1}}"#);
+        assert_eq!(got, Some(("frame".to_owned(), serde_json::json!({"w": 1}))));
+        assert_eq!(parse("nope"), None);
+        assert_eq!(parse(r#"{"body":1}"#), None);
+    }
 
     // FR-br-13
     #[tokio::test]

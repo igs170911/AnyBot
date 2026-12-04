@@ -138,6 +138,7 @@ flowchart TD
 ## 即時畫面和取得控制權（#127）
 
 - 鎖在主機：`server/src/screen_hold.rs` 每台機器記一份「哪個 Bot、哪段對話」（只在記憶體，120 秒或一輪結束放掉，`Curators` 把 turn_ended 同時通知記憶和鎖）；本機的 `computer` 工具包 `HeldComputer`，手腳的由包住 Hub 的 `HeldMachines` 擋（`screenshot`、`zoom` 不擋）。使用者按「我來操作」（`PUT /api/machines/{id}/screen/taken`；瀏覽器是 `PUT /api/threads/{id}/browser/taken`，兩邊都寫 `live.taken`／`live.given_back` 事件，`GET /api/threads/{id}/live` 說這段對話的「Bot 的畫面」是瀏覽器還是哪台機器的螢幕）後 Bot 的動作等，交還後那一步不做、請 Bot 先截圖。
-- 看：`GET /api/machines/{id}/screen/live`（SSE，`state`、`frame`）；本機每 300 毫秒看一次、畫面沒變不送、連線斷了就不抓；手腳由主機送 `Watch{on}`，手腳用 `Stream{id:"live",kind:"screen"}` 回畫面（`machine/src/live.rs`、`hub/watch.rs`，PROTOCOL 2）。
+- 看：`GET /api/machines/{id}/screen/live`（SSE，`state`、`frame`）；本機每 300 毫秒看一次、畫面沒變不送、連線斷了就不抓；手腳由主機送 `Watch{on}`，手腳用 `Stream{id:"live",kind:"screen"}` 回畫面（`machine/src/live.rs`、`hub/watch.rs`，PROTOCOL 3）。
+- 手腳上的瀏覽器分頁同一個模式：`Watch{on, thread}`、`Input{input, thread}`，手腳用 `Stream{id:"live:<對話>", kind:"browser"}` 回 `{event: state|frame, body}`（`LiveBrowser`、`browser/src/follow.rs`）；`GET /api/threads/{id}/browser/live` 依 `Hub::tab_of`（最近在哪台手腳用過 browser 工具）決定轉送手腳還是看主機自己的分頁；主機用 `HeldMachines` 在使用者接手時擋住送往手腳的 browser 呼叫。
 - 操作：`POST /api/machines/{id}/screen/input`，只有 taken 時收；本機直接給 `Backend::act`，手腳用 `Input` 訊息；不過權限閘，記一筆 `screen.input` 事件（不記打的字）。
 - 假螢幕：cargo 功能 `fake-screen`（app、server），資料夾裡有 `fake-screen` 檔才啟用，e2e 和 `make run-fake-screen` 用，正式建置沒有。

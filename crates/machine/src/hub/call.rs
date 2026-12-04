@@ -69,6 +69,9 @@ impl Hub {
         if let Err(why) = self.inner.check.verify(tool, &args, &ctx) {
             return ToolOutput::error(words::refused(&why));
         }
+        if tool == "browser" {
+            lock(&live.tabs).insert(ctx.thread_id, std::time::Instant::now());
+        }
         let args_asked = args.clone();
         let args = on_hand(&args);
         let call = format!("{}-{}", ctx.call_id, CALLS.fetch_add(1, Ordering::Relaxed));

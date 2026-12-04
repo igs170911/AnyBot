@@ -16,27 +16,41 @@ pub fn routes() -> Router<AppState> {
     Router::new().route("/threads/{id}/live", get(live))
 }
 
-/// Which tool the Bot used last: its tab (`browser`) or the screen of a machine (`screen`).
+/// Which tool the Bot used last: its tab (on a machine) or the screen of a machine.
 #[derive(Debug, PartialEq, Eq)]
 enum Pick {
-    Browser,
+    Browser(i64),
     Screen(i64),
     None,
 }
 
 /// The more recent of the two; the browser when both are equally recent.
-fn pick(browser: Option<Instant>, screen: Option<(i64, Instant)>) -> Pick {
+fn pick(browser: Option<(i64, Instant)>, screen: Option<(i64, Instant)>) -> Pick {
     match (browser, screen) {
         (None, None) => Pick::None,
-        (Some(_), None) => Pick::Browser,
+        (Some((m, _)), None) => Pick::Browser(m),
         (None, Some((m, _))) => Pick::Screen(m),
-        (Some(b), Some((m, s))) => {
-            if s > b {
+        (Some((b, at)), Some((m, s))) => {
+            if s > at {
                 Pick::Screen(m)
             } else {
-                Pick::Browser
+                Pick::Browser(b)
             }
         }
+    }
+}
+
+/// Where the Bot's tab for `thread` is (the host or a hand) and when it last used it.
+pub(super) async fn tab_of(state: &AppState, thread: i64) -> Option<(i64, Instant)> {
+    let host = state
+        .browser()
+        .live_used(thread)
+        .await
+        .map(|at| (HOST_ID, at));
+    let hand = state.hub().tab_of(thread);
+    match (host, hand) {
+        (Some(h), Some(r)) => Some(if r.1 > h.1 { r } else { h }),
+        (h, r) => h.or(r),
     }
 }
 
@@ -73,13 +87,13 @@ async fn live(
     State(state): State<AppState>,
     Path(thread): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
-    let browser = state.browser().live_used(thread).await;
+    let browser = tab_of(&state, thread).await;
     let screen = state.screen_hold().held_since(thread);
     Ok(Json(match pick(browser, screen) {
         Pick::None => json!({ "kind": "none", "machine": Value::Null, "taken": false }),
-        Pick::Browser => json!({
+        Pick::Browser(m) => json!({
             "kind": "browser",
-            "machine": machine_json(&state, HOST_ID).await?,
+            "machine": machine_json(&state, m).await?,
             "taken": state.browser().is_taken(thread),
         }),
         Pick::Screen(id) => json!({

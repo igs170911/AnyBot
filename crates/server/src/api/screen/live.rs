@@ -151,7 +151,7 @@ async fn host_frame(
 async fn hand_frames(
     state: &AppState,
     id: i64,
-    watch: &mut Option<anybot_machine::ScreenWatch>,
+    watch: &mut Option<anybot_machine::LiveWatch>,
     ready: bool,
 ) {
     if !ready {
@@ -179,10 +179,7 @@ async fn tell(state: &AppState, id: i64, told: &mut Value, tx: &mpsc::Sender<Ite
 }
 
 /// Wait for a picture of the hand (or for the state to be looked at again); `false` when the page is gone.
-async fn hand_wait(
-    watch: &mut Option<anybot_machine::ScreenWatch>,
-    tx: &mpsc::Sender<Item>,
-) -> bool {
+async fn hand_wait(watch: &mut Option<anybot_machine::LiveWatch>, tx: &mpsc::Sender<Item>) -> bool {
     let got = match watch.as_mut() {
         Some(w) => tokio::select! {
             () = tx.closed() => return false,
@@ -206,7 +203,7 @@ async fn hand_wait(
 async fn pump(state: AppState, m: Machine, tx: mpsc::Sender<Item>) {
     let mut told = Value::Null;
     let mut last: Option<u64> = None;
-    let mut watch: Option<anybot_machine::ScreenWatch> = None;
+    let mut watch: Option<anybot_machine::LiveWatch> = None;
     loop {
         if !tell(&state, m.id, &mut told, &tx).await {
             return;
