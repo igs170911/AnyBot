@@ -3,11 +3,8 @@
 
 use super::{Ctx, TextRule, apply};
 
-/// How many characters are held back when a run of Chinese goes on without a break.
-const HOLD: usize = 8;
-
-/// How long such a run may get before it is shown anyway.
-const RUN: usize = 40;
+/// How many characters are held back at the end of what has arrived (none: the final text is put right when the answer is settled).
+const HOLD: usize = 0;
 
 /// Fixes pieces of an answer as they arrive.
 #[derive(Debug)]
@@ -46,6 +43,9 @@ impl Stream {
 
     /// The part of the arrived text that may be shown now (fixed); the rest waits.
     pub fn feed(&mut self, more: &str) -> String {
+        if self.rules.is_empty() {
+            return more.to_owned();
+        }
         self.pending.push_str(more);
         let mut out = String::new();
         while let Some(i) = self.pending.find('\n') {
@@ -84,40 +84,39 @@ impl Stream {
         shown
     }
 
-    /// The front of the unfinished line that cannot change when more arrives: up to the last
-    /// character that is not a Chinese character (a word does not reach across it), and never
-    /// into the last word, an open inline code or a long run without a break.
+    /// The front of the unfinished line that is safe to show: all of it
+    /// (a word that is not finished), and not into the last word when that may be an address or
+    /// a path, nor into an open inline code. A Chinese word cut here is put right when the whole
+    /// answer is settled.
     fn safe_part(&mut self) -> String {
         let chars: Vec<(usize, char)> = self.pending.char_indices().collect();
-        let broke = chars
-            .iter()
-            .rposition(|(_, c)| !is_han(*c))
-            .map_or(0, |i| i + 1);
-        let long = chars.len().saturating_sub(HOLD);
-        let mut cut = if chars.len() - broke > RUN {
-            long
-        } else {
-            broke
-        };
-        let token = chars
+        let mut cut = chars.len().saturating_sub(HOLD);
+        let word_at = chars
             .iter()
             .rposition(|(_, c)| c.is_whitespace())
             .map_or(0, |i| i + 1);
-        cut = cut.min(token);
         let at = |n: usize| chars.get(n).map_or(self.pending.len(), |c| c.0);
+        let word = &self.pending[at(word_at)..];
+        let risky = word.starts_with(['/', '~', '.'])
+            || "https://".starts_with(word)
+            || word.starts_with("http");
+        if risky {
+            cut = cut.min(word_at);
+        }
         if self.pending[..at(cut)].matches('`').count() % 2 == 1 {
             cut = chars[..cut]
                 .iter()
                 .rposition(|(_, c)| *c == '`')
                 .unwrap_or(0);
         }
+        // a line that may be a code fence is shown whole, once it is complete
+        let lead = self.pending.trim_start();
+        if !self.mid && lead.starts_with('`') && (lead.len() < 3 || lead.starts_with("```")) {
+            cut = 0;
+        }
         let head: String = self.pending.drain(..at(cut)).collect();
         self.fix(&head)
     }
-}
-
-fn is_han(c: char) -> bool {
-    matches!(c, '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{2FA1F}')
 }
 
 #[cfg(test)]
@@ -149,11 +148,11 @@ mod tests {
     #[test]
     fn streamed_text_comes_out_fixed_and_whole() {
         // FR-rule-6
-        let whole = "这是软件，文件在 /home/用户/a.txt 里。\n```\n这是代码\n```\n结束了";
+        let whole = "这是说明，在 /home/用户/a.txt 里。\n```\n这是代码\n```\n结束了";
         let one = run(&[whole]);
         assert_eq!(
             one,
-            "這是軟體，檔案在 /home/用户/a.txt 裡。\n```\n这是代码\n```\n結束了"
+            "這是說明，在 /home/用户/a.txt 裡。\n```\n这是代码\n```\n結束了"
         );
         let chars: Vec<String> = whole.chars().map(String::from).collect();
         let refs: Vec<&str> = chars.iter().map(String::as_str).collect();

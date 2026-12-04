@@ -126,6 +126,7 @@ dependencies = [
 name = "anybot-files"
 version = "0.1.0"
 dependencies = [
+ "anybot-core",
  "anybot-store",
  "anybot-tools",
  "grep-regex",
@@ -138,6 +139,7 @@ dependencies = [
  "tokio",
  "vt100",
  "zeroize",
+ "zip",
 ]
 
 [[package]]

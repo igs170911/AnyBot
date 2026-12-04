@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
 import { codedText } from "../../lib/codedText";
+import { Disclosure } from "../../ui/Disclosure";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { RowButton } from "../../ui/RowButton";
 import { stepsSummary } from "./activity";
@@ -77,6 +78,11 @@ export function Reply(props: {
         <div className="text">
           <Markdown text={shown.text} streaming={shown.status === "running"} />
         </div>
+      ) : null}
+      {shown.original ? (
+        <Disclosure title={t("chat.msg.original")}>
+          <p className="reply-original">{shown.original}</p>
+        </Disclosure>
       ) : null}
       <FileCards steps={shown.steps} />
       {ops && card ? (

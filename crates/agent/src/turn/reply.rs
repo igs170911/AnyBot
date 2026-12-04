@@ -9,9 +9,9 @@ mod phases;
 #[cfg(test)]
 mod phases_tests;
 
-use anybot_core::{Applied, Ctx, TextRule, apply, coded};
+use anybot_core::{Applied, Ctx, Stream, TextRule, apply, coded};
 use anybot_store::{Db, engine_rule};
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::Turn;
 use crate::error::Result;
@@ -35,6 +35,8 @@ pub(super) struct Replies {
     pub(super) asked: u32,
     /// The user's message was already read by the rules of that moment.
     pub(super) message_done: bool,
+    /// Fixes the words as they stream (when the answer is not held).
+    stream: Option<Stream>,
 }
 
 impl Replies {
@@ -46,22 +48,16 @@ impl Replies {
             .iter()
             .map(engine_rule)
             .collect();
-        let user = db
-            .thread_history(thread)
-            .await?
-            .iter()
-            .rev()
-            .find(|e| e.data.kind == "chat.user")
-            .and_then(|e| serde_json::from_str::<Value>(&e.data.body).ok())
-            .and_then(|b| b.get("text").and_then(|t| t.as_str().map(str::to_owned)))
-            .unwrap_or_default();
+        let user = db.last_user_text(thread).await?.unwrap_or_default();
         let hold = rules
             .iter()
             .any(|r| r.phase == "reply" && (r.how == "retry" || r.how == "ask"));
+        let stream = Some(Stream::new(&rules, &user));
         Ok(Self {
             rules,
             user,
             hold,
+            stream,
             ..Self::default()
         })
     }
@@ -112,23 +108,36 @@ impl Turn<'_> {
             self.replies.held.push_str(raw);
             return Ok(());
         }
-        self.emit_text(raw).await
+        let shown = match &mut self.replies.stream {
+            Some(s) => s.feed(raw),
+            None => raw.to_owned(),
+        };
+        self.emit_shown(shown).await
     }
 
-    async fn emit_text(&mut self, raw: &str) -> Result<()> {
-        let shown = self.replies.run("reply", raw).text;
+    async fn emit_shown(&mut self, shown: String) -> Result<()> {
+        if shown.is_empty() {
+            return Ok(());
+        }
         self.emit("text.delta", json!({ "text": shown })).await?;
         self.text.push_str(&shown);
         Ok(())
     }
 
-    /// Show what was held: the step is not going to be thrown away.
+    /// Show what was held back: the step is not going to be thrown away. (An answer that is
+    /// checked first is held whole; the others only wait for a word to be finished.)
     pub(super) async fn release_reply(&mut self) -> Result<()> {
         let held = std::mem::take(&mut self.replies.held);
-        if held.is_empty() {
-            return Ok(());
-        }
-        self.emit_text(&held).await
+        let shown = if held.is_empty() {
+            self.replies
+                .stream
+                .as_mut()
+                .map(Stream::finish)
+                .unwrap_or_default()
+        } else {
+            self.replies.run("reply", &held).text
+        };
+        self.emit_shown(shown).await
     }
 
     /// Run the reply rules over the whole answer: what they change is the text that is kept,
@@ -169,6 +178,13 @@ impl Turn<'_> {
         self.rule_errors(&only_fixes, "reply").await?;
         self.text = got.text;
         Ok(())
+    }
+
+    /// Add what the model said to `text.done` when the rules changed it, so the user can look at it.
+    pub(super) fn keep_original(&self, body: &mut serde_json::Value) {
+        if !self.replies.raw.is_empty() && self.replies.raw != self.text {
+            body["original"] = json!(self.replies.raw);
+        }
     }
 
     /// Write down the rules that failed; the text stays as it was for them (FR-rule-7).

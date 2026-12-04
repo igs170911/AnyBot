@@ -23,7 +23,7 @@ export type RuleHitBody = { rule: number; phase: string; how: string; from?: str
 /** `text.delta` (v1): more text of the answer */
 export type TextDeltaBody = { text: string };
 /** `text.done` (v1): the whole text of the answer */
-export type TextDoneBody = { text: string; interrupted: boolean; final?: string | null; speaker?: number | null };
+export type TextDoneBody = { text: string; interrupted: boolean; final?: string | null; speaker?: number | null; original?: string | null };
 /** `step.prompt` (v2): what a step sends to the model (only what was added when it only grew; large messages as blob hashes) */
 export type StepPromptBody = { step: number; model: string | null; provider_id: number | null; est_tokens: number; tools: string[]; messages: unknown[]; after?: { step: number; len: number } | null };
 /** `step.model` (v1): what the model answered in a step */

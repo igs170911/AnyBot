@@ -118,6 +118,8 @@ const TURN: [EventDef; 9] = [
             f("interrupted", Bool),
             opt("final", Str),
             opt("speaker", Int),
+            // what the model said before the rules changed it (FR-rule-6)
+            opt("original", Str),
         ],
     ),
     EventDef {

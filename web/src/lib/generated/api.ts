@@ -186,6 +186,10 @@ status: TurnStatus,
  */
 interrupted: boolean, 
 /**
+ * What the model said, when the rules changed it (09-2, FR-rule-6).
+ */
+original?: string | null, 
+/**
  * Service used last.
  */
 provider_id?: number | null, 

@@ -46,6 +46,7 @@ export const chat: Messages["chat"] = {
     summary: "Earlier messages were summarized",
     ctxLength: "Chat length",
     summarizing: "Summarizing…",
+    original: "Show the original",
     summarize: "Summarize chat",
   },
   status: {

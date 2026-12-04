@@ -78,11 +78,12 @@ impl Turn<'_> {
         self.settle().await?;
         let stopped = reason == "stopped";
         if !stopped || !self.text.is_empty() {
-            let body = json!({
+            let mut body = json!({
                 "text": self.text,
                 "final": self.step_text,
                 "interrupted": stopped,
             });
+            self.keep_original(&mut body);
             self.emit("text.done", body).await?;
         }
         let body = json!({
@@ -100,7 +101,9 @@ impl Turn<'_> {
     pub(super) async fn finish_failed(&mut self, error_kind: &str, message: &str) -> Result<()> {
         self.settle().await?;
         if !self.text.is_empty() {
-            let body = json!({ "text": self.text, "final": self.step_text, "interrupted": true });
+            let mut body =
+                json!({ "text": self.text, "final": self.step_text, "interrupted": true });
+            self.keep_original(&mut body);
             self.emit("text.done", body).await?;
         }
         let body = json!({
