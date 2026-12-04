@@ -15,6 +15,8 @@ use crate::yuv::{I420, fit, from_rgba};
 pub const MAX_WIDTH: usize = 1600;
 /// The most pictures grabbed a second.
 const FPS: u64 = 30;
+/// Once the screen has stayed the same this many looks in a row, it is looked at at half the rate.
+const STILL_AFTER: u32 = 15;
 /// A screen that stays the same is sent again this often, so a viewer who arrived late is not left waiting.
 const KEEPALIVE: Duration = Duration::from_secs(1);
 
@@ -132,11 +134,13 @@ pub async fn run(mut screen: impl Grab, make: Arc<dyn Make>, out: Out) {
     let mut last: Option<Raster> = None;
     let mut work: Option<Work> = None;
     let mut sent = Instant::now();
+    let mut still = 0u32;
     loop {
         let started = Instant::now();
         let got = screen.grab().await;
         let key = out.take_key();
         let changed = got.as_ref().is_some_and(|g| last.as_ref() != Some(g));
+        still = if changed { 0 } else { still.saturating_add(1) };
         if changed || ((key || sent.elapsed() >= KEEPALIVE) && work.is_some()) {
             let raster = if changed { got.clone() } else { None };
             if let Some(r) = got.as_ref().filter(|_| changed) {
@@ -168,6 +172,11 @@ pub async fn run(mut screen: impl Grab, make: Arc<dyn Make>, out: Out) {
         } else if key {
             out.want_key();
         }
+        let period = if still >= STILL_AFTER {
+            period * 2
+        } else {
+            period
+        };
         if let Some(rest) = period.checked_sub(started.elapsed()) {
             tokio::time::sleep(rest).await;
         }
