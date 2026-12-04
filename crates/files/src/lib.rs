@@ -46,12 +46,13 @@ use serde_json::{Value, json};
 
 use anybot_tools::{BoxFuture, Note, PermitCheck, RefuseAll, Tool, ToolContext, ToolOutput};
 
+pub use anybot_tools::watchdog::WATCH_ARG;
 pub use anybot_tools::{Hide, NoSandbox, Sandbox, SandboxCall};
 pub use inbox::save_to_inbox;
 pub(crate) use output::read_stored;
 pub use output::sweep_legacy_outputs;
 pub use paths::{data_dir, ensure_work_dir, is_private, resolve_path, work_dir};
-pub use watch::{WATCH_ARG, end_leftovers, watch};
+pub use watch::{end_leftovers, watch};
 
 /// What the tools share.
 #[derive(Clone)]

@@ -1,13 +1,13 @@
-//! Starts the AnyBot watchdog next to a browser so it ends with AnyBot, even after `kill -9`.
+//! The watchdog that ends a process group when AnyBot dies (commands and browsers, NFR-files-5).
 
 use std::path::Path;
 use std::process::Stdio;
 
-/// The first argument that makes the AnyBot binary a watchdog (same as the one that ends commands).
-const WATCH_ARG: &str = "__anybot_watch";
+/// The first argument that makes the AnyBot binary a watchdog instead of the app.
+pub const WATCH_ARG: &str = "__anybot_watch";
 
-/// Run `program __anybot_watch <pgid> <our pid>`; it ends group `pgid` when this process is gone.
-pub(crate) fn start(program: &Path, pgid: u32) {
+/// Run `program __anybot_watch <pgid> <our pid>` in a group of its own; it ends group `pgid` when this process is gone.
+pub fn start(program: &Path, pgid: i32) {
     let child = tokio::process::Command::new(program)
         .arg(WATCH_ARG)
         .arg(pgid.to_string())

@@ -47,8 +47,8 @@ impl Instance {
     }
 
     /// The process group the browser and its helper processes run in.
-    pub fn pgid(&self) -> Option<u32> {
-        self.child.id()
+    pub fn pgid(&self) -> Option<i32> {
+        self.child.id().and_then(|p| i32::try_from(p).ok())
     }
 
     /// The connection, for commands and events.

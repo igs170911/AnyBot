@@ -279,7 +279,7 @@ impl Browser {
             let inst = Instance::start(&exe, &self.profile_dir(profile.id)).await?;
             let watchdog = self.inner.watchdog.lock().ok().and_then(|w| w.clone());
             if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
-                crate::watchdog::start(&program, pgid);
+                anybot_tools::watchdog::start(&program, pgid);
             }
             slot.insert(Running {
                 inst,
