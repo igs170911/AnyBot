@@ -29,15 +29,15 @@
 1. **設計**：讀規格頁的條目、設計圖、舊版 feature-map 的「使用者怎麼到」。畫面流程照舊版，不要自己發明。把設計寫進票：目標、設計細節、拆成哪幾步、舊版對照、驗收（每條對到一個測試）、這次不做的、親手試。每一步開一個子任務。
 2. **實作**：交給 Sonnet 子 agent。告訴它要讀 `AGENTS.md`、要做哪張票的哪個子任務；**不准啟動真的外接 Agent CLI、不准打真的雲端 API**。一個子任務一次 commit。
 3. **審核**（最多兩輪）：
-   - 看 diff 有沒有照設計；`make check-fast`、`make e2e-changed` 自己跑過（都只跑動到的部分）。
+   - 看 diff 有沒有照設計；看截圖；不在審核時跑全套。
    - 打開 `target/screens/` 的截圖，**跟設計圖並排比**版面、順序、間距、圖示、狀態。
    - 跟舊版比操作流程。
    - 第二輪還有的問題開新票，不擋這一次。
-   - **動到 `ui/` 共用元件或三頁以上畫面的分支，合進 main 前要有一次「全套 e2e」的結果（`make e2e`，失敗的單獨重跑分辨負載），不能只跑相關的幾個**（12-03 教訓：8.5、8.7 只重跑了自己改過的 spec，合進去才發現模型、系統、用量頁的 8 個 e2e 壞了）。合併後在 main 上再跑一次同一組確認。
-4. **交驗收**：先把分支合進 main，在 main 上跑一次 `make check-all`（完整 check＋全套 e2e＋覆蓋率）綠了再交。票設 2，描述最後加「給你驗收」：做了什麼、怎麼親手試、還沒驗過的（真的金鑰、真的 CLI 等）。截圖傳給使用者看。使用者說好才設 0。
+   - **全套 e2e 和 check-all 一批只跑一次**（2026-12-04 使用者：「最後大檢查只要做一次，越少越好」）：分支合進 main 時只靠 check-fast；幾張票都合進 main 後，在 main 上跑一次 `make check-all`，失敗的單獨重跑分辨負載，真的壞了開修正（修完只重跑失敗的規格）。代理不准自己跑全套 e2e。
+4. **交驗收**：一批票合進 main 後，在 main 上跑一次 `make check-all`（完整 check＋全套 e2e＋覆蓋率）綠了，這一批一起交。票設 2，描述最後加「給你驗收」：做了什麼、怎麼親手試、還沒驗過的（真的金鑰、真的 CLI 等）。截圖傳給使用者看。使用者說好才設 0。
 
 
-**平行開發（同時交給好幾個子 agent）**：**同時最多 3 條**（使用者 12-03：5 條同時編譯和跑 e2e 時 load 到 28，e2e 一直逾時、看起來像卡住；其他的排隊，前面的合進 main 再開）。每個 agent 一個自己的 worktree，用 `scripts/worktree.sh <名稱>` 開（建 `target/wt/<名稱>`、分支 `<名稱>` 從 main 出發，印出路徑）。`web/package-lock.json` 跟主 repo 一樣時，`web/node_modules` 是連到主 repo 的連結（不用每份裝 500 MB，一個 worktree 約 12 MB）；不一樣才自己 `npm ci`。Rust 的 `target/` **不共用**（同時建置會互相刪掉檔案），所以每個 worktree 第一次 check-fast 要多花幾分鐘建置。合併後用 `scripts/worktree.sh --remove <名稱>` 收掉（分支沒合進 main 或工作樹有未 commit 的東西會拒絕）。不要在 worktree 裡對 `web/node_modules` 跑 `npm ci` 或 `npm install`：那會改到主 repo 的。
+**平行開發（同時交給好幾個子 agent）**：**同時最多 3 條**（使用者 12-03：5 條同時編譯和跑 e2e 時 load 到 28；12-04 起 commit 不跑測試、e2e 全機一次只跑一個（鎖在 `scripts/e2e.sh`），平行的負擔主要剩編譯）。每個 agent 一個自己的 worktree，用 `scripts/worktree.sh <名稱>` 開（建 `target/wt/<名稱>`、分支 `<名稱>` 從 main 出發，印出路徑）。`web/package-lock.json` 跟主 repo 一樣時，`web/node_modules` 是連到主 repo 的連結（不用每份裝 500 MB，一個 worktree 約 12 MB）；不一樣才自己 `npm ci`。Rust 的 `target/` **不共用**（同時建置會互相刪掉檔案），所以每個 worktree 第一次 check-fast 要多花幾分鐘建置。合併後用 `scripts/worktree.sh --remove <名稱>` 收掉（分支沒合進 main 或工作樹有未 commit 的東西會拒絕）。不要在 worktree 裡對 `web/node_modules` 跑 `npm ci` 或 `npm install`：那會改到主 repo 的。
 
 ## 三之一、每次設計和審核都要自己檢查的（使用者說過，不要再等他提醒）
 

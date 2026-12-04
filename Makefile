@@ -1,4 +1,4 @@
-.PHONY: gen-types hooks stop e2e e2e-changed perf check-fast check-full check check-all coverage test file-size web-check run
+.PHONY: gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -6,7 +6,16 @@ MAX_LINES ?= 500
 check-fast:
 	@./scripts/check-fast.sh
 
-# Every check-fast gate on the whole repo.
+# The check-fast gates (no tests) on the whole repo.
+check-static: file-size
+	node scripts/check-i18n.mjs
+	node scripts/check-tests.mjs
+	node scripts/check-deps.mjs
+	cargo fmt --all --check
+	cargo clippy --workspace --all-targets --quiet -- -D warnings
+	cd web && ../scripts/web-deps.sh && npm run --silent typecheck && npm run --silent lint && npm run --silent check-ui
+
+# Every static gate and every unit test on the whole repo.
 check-full: file-size web-check
 	node scripts/check-i18n.mjs
 	node scripts/check-tests.mjs
