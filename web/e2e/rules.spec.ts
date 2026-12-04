@@ -53,6 +53,15 @@ test("an answer in simplified is shown and kept in traditional, code stays, the 
       "這是軟體的說明",
     );
     await expect(page.getByRole("button", { name: "顯示原文" })).toBeVisible();
+    // the list, the search and the preview see the fixed text, not the original
+    const bots = (await (await context.request.get("/api/bots")).json()) as {
+      bots: { name: string; last_line?: string }[];
+    };
+    const mine = bots.bots.find((x) => x.name === "規則甲");
+    expect(mine?.last_line).toContain("這是軟體的說明");
+    await expect(
+      page.locator("aside, nav").getByText("這是軟體的說明").first(),
+    ).toBeVisible();
     // the user asks for simplified: nothing is changed
     await say(page, "幫我寫簡體文案");
     await expect(page.locator(".reply .text").nth(1)).toContainText(
