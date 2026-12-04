@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { dismiss, expand, menu } from "./expandHelpers";
 import { SCREENS } from "./helpers";
 
@@ -61,4 +61,20 @@ export async function wideDrawerCases(page: Page, tag: string) {
   });
   await drawer.getByRole("button", { name: "關閉" }).click();
   await expect(drawer).toHaveCount(0);
+}
+
+/** The header menu's 「Bot 的畫面」 and the list of pictures in its drawer's title bar. */
+export async function liveCases(page: Page, tag: string, head: Locator) {
+  await head.click();
+  await page.getByRole("menuitem", { name: "Bot 的畫面" }).click();
+  const pics = page.getByRole("button", { name: "要看哪一個" });
+  await pics.click();
+  await expand(
+    page,
+    `${tag}-live-sources`,
+    page.getByRole("listbox", { name: "要看哪一個" }),
+    pics,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "關閉" }).click();
 }

@@ -191,8 +191,11 @@ test("the drawer opened from the status line shows the tab's picture and stops w
     await page.waitForTimeout(1000);
   }
   await page.screenshot({ path: `${SCREENS}/browser-drawer-closed-1440.png` });
-  // the status line above the input is the way in once the Bot has a picture
-  await page.locator(".mood-open").click();
+  // the way in is the conversation's own ⋯ menu
+  const head = page.locator(".top").getByRole("button", { name: "對話選項" });
+  await head.click();
+  await page.screenshot({ path: `${SCREENS}/live-menu-1440.png` });
+  await page.getByRole("menuitem", { name: "Bot 的畫面" }).click();
   const drawer = page.locator(".ui-drawer");
   await expect(drawer).toContainText("Bot 的瀏覽器");
   await expect(
@@ -200,6 +203,11 @@ test("the drawer opened from the status line shows the tab's picture and stops w
   ).toBeVisible({ timeout: 15_000 });
   await expect(drawer).toContainText("店");
   await page.screenshot({ path: `${SCREENS}/browser-drawer-open-1440.png` });
+  // the list of pictures in the title bar: the browser and every screen, the ones that cannot be looked at greyed
+  await drawer.getByRole("button", { name: "要看哪一個" }).click();
+  await expect(page.getByRole("listbox", { name: "要看哪一個" })).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/live-sources-1440.png` });
+  await page.keyboard.press("Escape");
   // 我來操作: the person's click reaches the page (FR-br-14)
   await drawer.getByRole("button", { name: "我來操作" }).click();
   await expect(drawer).toContainText("你在操作");

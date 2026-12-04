@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { dismiss, expand, filesDrawerCases, menu } from "./expandHelpers";
 import { securityCases } from "./expandSecurity";
 import { skillsCases } from "./expandSkills";
-import { designPopoverCases, wideDrawerCases } from "./expandUi";
+import { designPopoverCases, liveCases, wideDrawerCases } from "./expandUi";
 import { fakeService, login, makeBot, SCREENS } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
 
@@ -69,6 +69,7 @@ async function chatCases(page: Page, tag: string) {
   await expand(page, `${tag}-thread-menu`, menu(page), head);
   await page.getByRole("menuitem", { name: "這段對話的檔案" }).click();
   await filesDrawerCases(page, tag);
+  await liveCases(page, tag, head);
   await head.click();
   await page.getByRole("menuitem", { name: "刪除" }).click();
   const del = page.getByRole("dialog", { name: "對話", exact: true });
