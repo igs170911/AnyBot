@@ -14,6 +14,9 @@ pub type LiveEvent = (&'static str, Value);
 
 /// How long a quiet page may go without a frame before the loop looks at the tab again.
 const WAIT: Duration = Duration::from_millis(800);
+/// How often the title and address are looked at again and the tab is checked to still be the Bot's (not per picture: a
+/// busy page sends many pictures a second).
+const CHECK_EVERY: Duration = Duration::from_millis(400);
 /// How long to wait before looking for a tab again when there is none.
 const IDLE: Duration = Duration::from_secs(1);
 
@@ -48,8 +51,10 @@ impl Browser {
             tokio::time::sleep(IDLE).await;
             return true;
         };
+        let mut checked: Option<tokio::time::Instant> = None;
         loop {
-            if !tell(tx, last, self.tab_state(thread, page).await).await {
+            let due = checked.is_none_or(|t| t.elapsed() >= CHECK_EVERY);
+            if due && !tell(tx, last, self.tab_state(thread, page).await).await {
                 return false;
             }
             let frame = tokio::select! {
@@ -62,9 +67,12 @@ impl Browser {
                     return false;
                 }
             }
-            let current = self.live_page(thread).await;
-            if current.as_ref().map(|p| &p.tab) != Some(&page.tab) {
-                return true;
+            if due {
+                checked = Some(tokio::time::Instant::now());
+                let current = self.live_page(thread).await;
+                if current.as_ref().map(|p| &p.tab) != Some(&page.tab) {
+                    return true;
+                }
             }
         }
     }

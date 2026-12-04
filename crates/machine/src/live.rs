@@ -176,3 +176,39 @@ impl Watching {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_changing_screen_is_looked_at_fast_and_a_still_one_slowly_until_somebody_acts() {
+        let mut pace = Pace::default();
+        assert_eq!(pace.gap(), LIVE_GAP);
+        for _ in 0..LIVE_STILL_AFTER {
+            pace.looked(false);
+        }
+        assert_eq!(pace.gap(), LIVE_IDLE_GAP);
+        pace.looked(true);
+        assert_eq!(pace.gap(), LIVE_GAP);
+        for _ in 0..LIVE_STILL_AFTER {
+            pace.looked(false);
+        }
+        pace.poked();
+        assert_eq!(pace.gap(), LIVE_GAP);
+    }
+
+    #[tokio::test]
+    async fn a_poke_ends_the_wait_at_once() {
+        let mut pace = Pace::default();
+        for _ in 0..LIVE_STILL_AFTER {
+            pace.looked(false);
+        }
+        let poke = Notify::new();
+        poke.notify_one();
+        let t = Instant::now();
+        assert!(pace.wait(t, &poke).await);
+        assert!(t.elapsed() < Duration::from_millis(50));
+        assert_eq!(pace.gap(), LIVE_GAP);
+    }
+}
