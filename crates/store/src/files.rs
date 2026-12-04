@@ -158,6 +158,13 @@ impl Db {
                     temp
                 ],
             )?;
+            if !temp {
+                // sent on purpose: the same bytes made earlier only to be looked at stay too
+                conn.execute(
+                    "UPDATE files SET temp = 0 WHERE blob = ?1 AND temp = 1",
+                    [&row.1],
+                )?;
+            }
             Ok(())
         })
         .await?;

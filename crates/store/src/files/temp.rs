@@ -108,6 +108,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(shared.blob, kept.blob);
+        // sending the same bytes on purpose makes the screenshot an ordinary file
+        assert!(db.get_file(&shared.id).await.unwrap().is_some());
         db.write(move |c| {
             c.execute(
                 "UPDATE files SET created_ms = created_ms - ?1 WHERE name IN ('screen-1-shot.png', 'screen-3-shot.png', 'report.txt')",
@@ -117,10 +119,13 @@ mod tests {
         })
         .await
         .unwrap();
-        assert_eq!(db.sweep_temp_files(TEMP_KEEP).await.unwrap(), 2);
+        assert_eq!(db.sweep_temp_files(TEMP_KEEP).await.unwrap(), 1);
         assert!(db.get_file(&shot.id).await.unwrap().is_none());
         assert!(!db.file_path(&shot).exists());
-        assert!(db.get_file(&shared.id).await.unwrap().is_none());
+        assert!(
+            db.get_file(&shared.id).await.unwrap().is_some(),
+            "sent on purpose"
+        );
         assert!(db.file_path(&kept).exists(), "shared bytes stay");
         assert!(db.get_file(&fresh.id).await.unwrap().is_some());
         assert!(db.file_path(&fresh).exists());

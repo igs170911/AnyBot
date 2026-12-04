@@ -310,10 +310,31 @@ impl Call {
             "read the stored screenshot",
         );
         ok(
-            anybot_browser::png_size(&bytes).ok_or("not a png"),
-            "png header",
+            anybot_browser::png_size(&bytes)
+                .or_else(|| jpeg_size(&bytes))
+                .ok_or("not a png or jpeg"),
+            "picture header",
         )
     }
+}
+
+/// Width and height of a JPEG, from its start-of-frame marker.
+fn jpeg_size(b: &[u8]) -> Option<(u32, u32)> {
+    let mut at = 2;
+    while at + 9 < b.len() && b.starts_with(&[0xff, 0xd8]) {
+        if b[at] != 0xff {
+            return None;
+        }
+        let marker = b[at + 1];
+        let len = usize::from(u16::from_be_bytes([b[at + 2], b[at + 3]]));
+        if matches!(marker, 0xc0..=0xc2) {
+            let h = u32::from(u16::from_be_bytes([b[at + 5], b[at + 6]]));
+            let w = u32::from(u16::from_be_bytes([b[at + 7], b[at + 8]]));
+            return Some((w, h));
+        }
+        at += 2 + len;
+    }
+    None
 }
 
 /// A gate that writes down what it is asked and refuses the calls whose arguments contain `deny`.
