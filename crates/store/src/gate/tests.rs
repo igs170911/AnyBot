@@ -194,3 +194,39 @@ async fn an_older_bot_gets_the_browser_click_and_type_rules_once() {
     assert_eq!(browser_allows(&seven, "type"), 1);
     assert_eq!(db.gate_rules(8).await.unwrap().len(), before, "no repeats");
 }
+
+const MIGRATION_0050: &str = include_str!("../../migrations/0050_ask_bot_allowed.sql");
+
+fn ask_rules(rules: &[crate::GateRule]) -> usize {
+    rules
+        .iter()
+        .filter(|r| r.category == "bot" && r.action == "ask" && r.result == "allow")
+        .count()
+}
+
+#[tokio::test]
+async fn an_older_bot_gets_asking_another_bot_allowed_once() {
+    let db = Db::open(&temp_dir("gate-0050")).unwrap();
+    assert_eq!(
+        ask_rules(&db.gate_rules(7).await.unwrap()),
+        1,
+        "new Bots start with it"
+    );
+    for r in db.gate_rules(7).await.unwrap() {
+        if r.category == "bot" {
+            db.gate_delete_rule(r.id).await.unwrap();
+        }
+    }
+    db.gate_rules(8).await.unwrap();
+    for _ in 0..2 {
+        db.write(|c| Ok(c.execute_batch(MIGRATION_0050)?))
+            .await
+            .unwrap();
+    }
+    assert_eq!(ask_rules(&db.gate_rules(7).await.unwrap()), 1, "added once");
+    assert_eq!(
+        ask_rules(&db.gate_rules(8).await.unwrap()),
+        1,
+        "not doubled"
+    );
+}

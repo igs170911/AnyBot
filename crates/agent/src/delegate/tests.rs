@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use anybot_provider::{ErrorKind, Request};
 use anybot_store::{Bot, NewBot};
+use anybot_tools::BoxFuture;
 use serde_json::{Value, json};
 
 use super::{MAX_CHAIN, pick, result_of};
@@ -339,4 +340,87 @@ fn only_bots_can_be_asked_by_name_ignoring_case() {
 #[test]
 fn a_result_says_why_there_is_no_answer() {
     assert!(result_of("乙", &[]).is_error);
+}
+
+/// A gate that lets everything through except asking the Bot called 丙.
+struct NotBing(std::sync::Arc<dyn anybot_tools::Gate>);
+
+impl anybot_tools::Gate for NotBing {
+    fn check<'a>(
+        &'a self,
+        call: &'a anybot_tools::GateCall,
+    ) -> BoxFuture<'a, anybot_tools::Verdict> {
+        if call.tool == "ask_bot" && call.args["bot"] == "丙" {
+            let no = anybot_tools::Verdict::Deny("規則擋掉了".into());
+            return Box::pin(async move { no });
+        }
+        self.0.check(call)
+    }
+    fn would_block<'a>(&'a self, call: &'a anybot_tools::GateCall) -> BoxFuture<'a, bool> {
+        let blocked = call.args["bot"] == "丙";
+        Box::pin(async move { blocked })
+    }
+}
+
+async fn describe(l: &L, name: &str, about: &str) {
+    let b = l.db.list_bots(false).await.unwrap();
+    let id = b.iter().find(|b| b.name == name).unwrap().id;
+    let mut n = NewBot {
+        name: name.into(),
+        description: about.into(),
+        instructions: format!("你是{name}"),
+        face: anybot_core::face_from_name(name),
+        pinned: false,
+        sort: None,
+        group_id: None,
+    };
+    n.description = about.into();
+    l.db.update_bot(id, n).await.unwrap();
+}
+
+// FR-ask-6
+#[tokio::test]
+async fn the_prompt_lists_the_bots_that_can_be_asked_with_what_they_do() {
+    let gate: std::sync::Arc<dyn anybot_tools::Gate> = std::sync::Arc::new(NotBing(
+        std::sync::Arc::new(anybot_tools::test_support::AllowAll),
+    ));
+    let l = lp("ask-list", vec![], Some(gate), simple).await;
+    add_bot(&l, "乙").await;
+    add_bot(&l, "丙").await;
+    add_bot(&l, "丁").await;
+    describe(&l, "乙", "查資料、整理來源").await;
+    l.say("c1", "問問乙").await;
+    l.wait("turn.ended", 1).await;
+    let seen = l.gw.steps();
+    let system = sys(seen.iter().find(|r| sys(r).contains("你是測試")).unwrap());
+    assert!(system.contains("【可以找的 Bot】"), "{system}");
+    assert!(
+        system.contains("乙: 查資料、整理來源"),
+        "with its description"
+    );
+    assert!(system.contains("\n丁"), "a Bot without one is only a name");
+    assert!(!system.contains("丙"), "a blocked Bot is not listed");
+    assert!(!system.contains("測試:"), "not itself");
+}
+
+// FR-ask-4
+#[tokio::test]
+async fn a_blocked_bot_cannot_be_asked_and_the_asking_bot_is_told_why() {
+    let gate: std::sync::Arc<dyn anybot_tools::Gate> = std::sync::Arc::new(NotBing(
+        std::sync::Arc::new(anybot_tools::test_support::AllowAll),
+    ));
+    let rule = |r: &Request| {
+        if results_in(r) == 0 {
+            asking("丙", "寄信")
+        } else {
+            Reply::text("算了")
+        }
+    };
+    let l = lp("ask-blocked", vec![], Some(gate), rule).await;
+    add_bot(&l, "丙").await;
+    l.say("c1", "找丙").await;
+    l.wait("turn.ended", 1).await;
+    let done = l.bodies("tool.finished").await;
+    assert_eq!(done[0]["outcome"], "denied");
+    assert!(done[0]["text"].as_str().unwrap().contains("規則擋掉了"));
 }

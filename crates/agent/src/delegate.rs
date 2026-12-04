@@ -208,6 +208,39 @@ impl Agent {
         Ok((ended, stop))
     }
 
+    /// The Bots `who` may ask, one line each (`name: description`, or just the
+    /// name), for the prompt: those a rule blocks are left out (FR-ask-6).
+    pub(crate) async fn askable_list(&self, who: i64) -> Result<String> {
+        let gate = self.toolbox().gate();
+        let mut lines = Vec::new();
+        for b in self.db().list_bots(false).await? {
+            if b.kind != "bot" || b.id == who {
+                continue;
+            }
+            let call = anybot_tools::GateCall {
+                bot_id: who,
+                thread_id: 0,
+                turn_id: 0,
+                step: 0,
+                call_id: String::new(),
+                tool: "ask_bot".into(),
+                category: None,
+                args: json!({ "bot": b.name }),
+                stop: watch::channel(false).1,
+            };
+            if gate.would_block(&call).await {
+                continue;
+            }
+            let about = b.description.trim();
+            lines.push(if about.is_empty() {
+                b.name
+            } else {
+                format!("{}: {about}", b.name)
+            });
+        }
+        Ok(lines.join("\n"))
+    }
+
     /// `ask_bot` for the turn of `who`, unless there is no other Bot to ask
     /// or a rule hides it (the gate was refreshed when the tools were listed).
     pub(crate) async fn ask_bot_offer(&self, who: i64) -> Result<Option<Arc<dyn Tool>>> {

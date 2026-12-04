@@ -23,6 +23,8 @@ pub struct Replay<'a> {
     pub skills: Option<&'a str>,
     /// The notes that are always there (section ④ of FR-loop-1); `None` or empty adds nothing.
     pub memory: Option<&'a str>,
+    /// The Bots this one may ask for help (`name: description`, one per line); `None` or empty adds nothing.
+    pub bots: Option<&'a str>,
 }
 
 /// Results longer than this are collapsed once they are old.

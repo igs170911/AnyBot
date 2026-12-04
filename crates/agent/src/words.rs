@@ -168,6 +168,13 @@ pub fn interrupted_note(jobs: &[(u64, String)]) -> String {
 
 pub const ASK_BOT_DESC: &str = "請另一個 Bot 幫忙：把一個問題交給它，它在自己的新對話裡用它自己的模型、技能和記憶做完，你等它做完，拿到它最後的回答再接著做。\
 只在別的 Bot 比你更適合做這件事時才用。它看不到你和使用者的對話，問題要寫完整。";
+/// Section of the prompt: the Bots that can be asked, `lines` one per Bot.
+pub fn bots_section(lines: &str) -> String {
+    if lines.trim().is_empty() {
+        return String::new();
+    }
+    format!("【可以找的 Bot】需要別的 Bot 幫忙時，呼叫 ask_bot（bot 填名字）：\n{lines}")
+}
 pub const ASK_BOT_NAME: &str = "要找的 Bot 的名字";
 pub const ASK_BOT_QUESTION: &str = "要它做的事或問題，連它需要的背景一起寫";
 pub const ASK_BOT_NEEDS: &str = "ask_bot 需要 bot（名字）和 question（要它做的事）";

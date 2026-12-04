@@ -160,17 +160,19 @@ fn replaced_turns(events: &[Event]) -> Vec<(Option<i64>, i64)> {
 
 /// The system message: the Bot's instructions, how to report work, what the
 /// screen can draw, then the skills the Bot knows (③ of FR-loop-1). Nothing in it changes during a conversation.
-fn system_text(instructions: &str, skills: Option<&str>, memory: Option<&str>) -> String {
+fn system_text(instructions: &str, replay: &Replay<'_>) -> String {
     let mut parts = Vec::new();
     if !instructions.trim().is_empty() {
         parts.push(instructions);
     }
     parts.push(crate::words::WORK_RULES);
     parts.push(RENDER_NOTE);
-    let skills = skills.map(crate::words::skills_section);
+    let skills = replay.skills.map(crate::words::skills_section);
     parts.extend(skills.as_deref());
-    let memory = memory.map(crate::words::memory_section);
+    let memory = replay.memory.map(crate::words::memory_section);
     parts.extend(memory.as_deref());
+    let bots = replay.bots.map(crate::words::bots_section);
+    parts.extend(bots.as_deref());
     parts.join("\n\n")
 }
 
@@ -181,7 +183,7 @@ fn build(
     files: &Files,
     replay: Replay<'_>,
 ) -> Vec<Message> {
-    let system = system_text(instructions, replay.skills, replay.memory);
+    let system = system_text(instructions, &replay);
     let mut out = vec![Message::text(Role::System, system)];
     let replaced = replaced_turns(events);
     let summary = steps::Summary::latest(events);

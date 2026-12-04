@@ -38,6 +38,7 @@ impl Turn<'_> {
             search: self.tools.iter().any(|t| t.name() == "activity_search"),
             skills: Some(&self.skills),
             memory: Some(&self.memory),
+            bots: Some(&self.bots),
         };
         match &self.base {
             Base::Group {

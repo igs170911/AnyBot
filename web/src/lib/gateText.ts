@@ -31,6 +31,7 @@ const CATEGORIES = [
   "attachment",
   "secret",
   "tool",
+  "bot",
 ] as const;
 const ACTIONS: Record<string, string[]> = {
   file: ["read", "write", "delete"],
@@ -50,6 +51,7 @@ const ACTIONS: Record<string, string[]> = {
   attachment: ["upload"],
   secret: ["list", "fill"],
   tool: ["run"],
+  bot: ["ask"],
 };
 
 export const categories = (): readonly string[] => CATEGORIES;

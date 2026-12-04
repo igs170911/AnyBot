@@ -50,6 +50,12 @@ pub trait Gate: Send + Sync {
         Box::pin(async { true })
     }
 
+    /// Whether the rules block the call outright. Judges without waiting or
+    /// writing; a call that would only be asked about is not blocked.
+    fn would_block<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(async { false })
+    }
+
     /// Whether `tool` is kept from the model entirely for this Bot (a rule
     /// of 「一律擋」). Such a tool is not even in the list it is shown.
     fn hides(&self, _bot_id: i64, _tool: &str) -> bool {
@@ -76,5 +82,33 @@ pub struct NoGate;
 impl Gate for NoGate {
     fn check<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, Verdict> {
         Box::pin(async { Verdict::Deny(crate::words::NO_GATE.to_owned()) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call() -> GateCall {
+        GateCall {
+            bot_id: 1,
+            thread_id: 1,
+            turn_id: 1,
+            step: 1,
+            call_id: "c".into(),
+            tool: "now".into(),
+            category: None,
+            args: serde_json::json!({}),
+            stop: tokio::sync::watch::channel(false).1,
+        }
+    }
+
+    #[tokio::test]
+    async fn the_gate_before_the_real_one_refuses_and_hides_and_blocks_nothing_else() {
+        let g = NoGate;
+        assert!(matches!(g.check(&call()).await, Verdict::Deny(_)));
+        assert!(g.would_allow(&call()).await);
+        assert!(!g.would_block(&call()).await);
+        assert!(!g.hides(1, "now"));
     }
 }
