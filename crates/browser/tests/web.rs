@@ -14,6 +14,8 @@ mod live;
 mod pool;
 #[path = "web/post.rs"]
 mod post;
+#[path = "web/search.rs"]
+mod search;
 #[path = "web/secrets.rs"]
 mod secrets;
 #[path = "web/see.rs"]

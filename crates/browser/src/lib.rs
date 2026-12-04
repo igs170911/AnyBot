@@ -18,6 +18,7 @@ mod page;
 mod pool;
 mod read;
 mod review;
+mod search;
 mod send;
 mod shot;
 mod tool;

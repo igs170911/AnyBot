@@ -60,6 +60,8 @@ pub(crate) struct Inner {
     exe: StdMutex<Option<PathBuf>>,
     watchdog: StdMutex<Option<PathBuf>>,
     fills: StdMutex<Option<Arc<dyn Fills>>>,
+    vault: StdMutex<Option<Vault>>,
+    search: StdMutex<crate::search::Endpoints>,
     running: Mutex<HashMap<i64, Running>>,
     post_check: StdMutex<Option<Arc<dyn PostCheck>>>,
     questions: StdMutex<Option<Questions>>,
@@ -103,6 +105,8 @@ impl Browser {
                 exe: StdMutex::new(None),
                 watchdog: StdMutex::new(None),
                 fills: StdMutex::new(None),
+                vault: StdMutex::new(None),
+                search: StdMutex::new(crate::search::Endpoints::default()),
                 running: Mutex::new(HashMap::new()),
                 post_check: StdMutex::new(None),
                 questions: StdMutex::new(None),
@@ -111,6 +115,30 @@ impl Browser {
                 taken: crate::input::Taken::default(),
             }),
         }
+    }
+
+    pub(crate) fn vault(&self) -> Option<Vault> {
+        self.inner.vault.lock().ok().and_then(|v| v.clone())
+    }
+
+    pub(crate) fn search_endpoints(&self) -> crate::search::Endpoints {
+        self.inner
+            .search
+            .lock()
+            .map(|e| e.clone())
+            .unwrap_or_default()
+    }
+
+    /// Search through these addresses instead of the real ones (tests use a local server).
+    #[must_use]
+    pub fn with_search_endpoints(self, exa: &str, page: &str) -> Self {
+        if let Ok(mut e) = self.inner.search.lock() {
+            *e = crate::search::Endpoints {
+                exa: exa.to_owned(),
+                page: page.to_owned(),
+            };
+        }
+        self
     }
 
     pub(crate) fn taken(&self) -> &crate::input::Taken {
@@ -128,6 +156,9 @@ impl Browser {
     /// Let `type` fill logins, cards and contacts from this vault (FR-sec-13).
     #[must_use]
     pub fn with_vault(self, vault: Vault) -> Self {
+        if let Ok(mut v) = self.inner.vault.lock() {
+            *v = Some(vault.clone());
+        }
         self.with_fills(Arc::new(VaultFills(vault)))
     }
 
