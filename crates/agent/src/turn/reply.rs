@@ -9,7 +9,7 @@ mod phases;
 #[cfg(test)]
 mod phases_tests;
 
-use anybot_core::{Applied, Ctx, Stream, TextRule, apply, coded};
+use anybot_core::{Applied, Ctx, Run, Stream, TextRule, apply, coded};
 use anybot_store::{Db, engine_rule};
 use serde_json::json;
 
@@ -37,6 +37,10 @@ pub(super) struct Replies {
     pub(super) message_done: bool,
     /// Fixes the words as they stream (when the answer is not held).
     stream: Option<Stream>,
+    /// The tool calls of this turn, in the order they ended (for the check of FR-rule-18).
+    runs: std::sync::Mutex<Vec<Run>>,
+    /// This turn changed something and never checked it; worked out when the answer is checked.
+    pub(super) unverified: bool,
 }
 
 impl Replies {
@@ -65,13 +69,38 @@ impl Replies {
     pub(super) fn ctx(&self) -> Ctx<'_> {
         Ctx {
             user: &self.user,
-            unverified: false,
+            unverified: self.unverified,
         }
     }
 
     /// `text` as the rules of `phase` make it.
     pub(super) fn run(&self, phase: &str, text: &str) -> Applied {
         apply(&self.rules, phase, text, &self.ctx())
+    }
+
+    /// Write down how a tool call ended.
+    pub(super) fn note_run(&self, name: &str, args_json: &str, ok: bool) {
+        let action = serde_json::from_str::<serde_json::Value>(args_json)
+            .ok()
+            .and_then(|v| v.get("action").and_then(|a| a.as_str().map(str::to_owned)));
+        let mut runs = self
+            .runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        runs.push(Run {
+            name: name.to_owned(),
+            action,
+            ok,
+        });
+    }
+
+    /// Whether the turn so far changed something and never checked it, and the answer does not say so.
+    pub(super) fn check_unverified(&mut self, answer: &str) {
+        let runs = self
+            .runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.unverified = anybot_core::unverified(&runs, answer);
     }
 
     /// A step begins: its words are the ones a retry throws away.
@@ -84,10 +113,19 @@ impl Replies {
 /// words of their own in the web.
 pub(super) fn label(r: &TextRule) -> String {
     match r.note.strip_prefix('@') {
+        Some("unverified") => coded("rule_unverified", &[]),
         Some(code) => coded(&format!("rule_note_{code}"), &[]),
         None if !r.note.trim().is_empty() => r.note.clone(),
         None => format!("{}: {}", r.cond, r.param),
     }
+}
+
+/// The note under an answer a rule marked.
+pub(super) fn flag_text(r: &TextRule) -> String {
+    if r.note == "@unverified" {
+        return coded("rule_unverified", &[]);
+    }
+    coded("rule_flag", &[("rule", &label(r))])
 }
 
 /// How a rule is named to the model.

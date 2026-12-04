@@ -4,10 +4,12 @@
 mod cond;
 mod shield;
 mod stream;
+mod verify;
 mod words;
 
 pub use cond::{CONDITIONS, FIXABLE, wants_simplified};
 pub use stream::Stream;
+pub use verify::{Run, unverified};
 pub use words::{model_question, model_says_yes, rewrite as rewrite_hint};
 
 /// The moments a rule can run at: the user's message arrives, the Bot is about to act (the

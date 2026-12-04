@@ -239,6 +239,7 @@ export const err = {
   rule_failed: "沒通過規則「{rule}」，已重寫兩次，照原樣顯示",
   rule_error: "規則「{rule}」出錯了，這則回答沒有被它改動",
   rule_ask: "這則回答碰到規則「{rule}」，怎麼辦？",
+  rule_unverified: "這一輪沒有驗證",
   rule_send: "照樣送出",
   rule_rewrite: "請它重寫",
   rule_note_traditional: "回答一律轉成繁體",

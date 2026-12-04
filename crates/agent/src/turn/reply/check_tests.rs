@@ -4,6 +4,7 @@ use crate::test_support::lp::lp;
 use crate::test_support::scripted::Reply;
 use anybot_provider::Role;
 use anybot_store::{Hook, NewGateRule};
+use serde_json::json;
 
 use crate::test_support::scripted::{all_text, results_in};
 
@@ -166,4 +167,52 @@ async fn the_model_is_asked_as_a_last_resort() {
         l.bodies("text.done").await.pop().unwrap()["text"],
         "polite words"
     );
+}
+
+// FR-rule-18
+#[tokio::test]
+async fn an_answer_after_a_change_nobody_checked_is_marked_and_a_check_clears_it() {
+    use crate::test_support::scripted::Probe;
+    let edit = Probe::ok("edit_file");
+    let read = Probe::ok("read_file");
+    let tools: Vec<std::sync::Arc<dyn anybot_tools::Tool>> = vec![edit, read];
+    let l = lp("reply-unverified", tools, None, |r| match results_in(r) {
+        0 => Reply::calls(&[("c1", "edit_file", json!({}))]),
+        _ => Reply::text("做好了"),
+    })
+    .await;
+    l.say("m1", "改一下").await;
+    l.wait("turn.ended", 1).await;
+    assert!(has_note(&l, "rule_unverified").await);
+    let rules = l.db.gate_text_rules(l.bot).await.unwrap();
+    assert!(rules.iter().any(|r| r.note == "@unverified" && r.hits == 1));
+    // the same turn with the file read back is not marked
+    let l2 = lp(
+        "reply-verified",
+        vec![Probe::ok("edit_file"), Probe::ok("read_file")],
+        None,
+        |r| match results_in(r) {
+            0 => Reply::calls(&[("c1", "edit_file", json!({}))]),
+            1 => Reply::calls(&[("c2", "read_file", json!({}))]),
+            _ => Reply::text("做好了"),
+        },
+    )
+    .await;
+    l2.say("m1", "改一下").await;
+    l2.wait("turn.ended", 1).await;
+    assert!(!has_note(&l2, "rule_unverified").await);
+    // and an answer that says it is not marked either
+    let l3 = lp(
+        "reply-said",
+        vec![Probe::ok("edit_file")],
+        None,
+        |r| match results_in(r) {
+            0 => Reply::calls(&[("c1", "edit_file", json!({}))]),
+            _ => Reply::text("做好了\n沒驗證：沒讀回來"),
+        },
+    )
+    .await;
+    l3.say("m1", "改一下").await;
+    l3.wait("turn.ended", 1).await;
+    assert!(!has_note(&l3, "rule_unverified").await);
 }

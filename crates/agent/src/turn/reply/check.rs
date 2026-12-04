@@ -8,7 +8,7 @@ use anybot_provider::{Message, Role};
 use anybot_tools::{ModelAsk, Permit, ToolContext};
 use serde_json::json;
 
-use super::{label, label_for_model};
+use super::{flag_text, label, label_for_model};
 use crate::ask::GatewayAsk;
 use crate::error::Result;
 use crate::turn::Turn;
@@ -36,7 +36,9 @@ impl Turn<'_> {
         if !any {
             return Ok(None);
         }
-        let got = self.replies.run("reply", &self.step_text.clone());
+        let said = self.step_text.clone();
+        self.replies.check_unverified(&said);
+        let got = self.replies.run("reply", &said);
         self.rule_errors(&got, "reply").await?;
         let mut found: Vec<TextRule> = got
             .hits
@@ -126,7 +128,7 @@ impl Turn<'_> {
     /// Mark the answer with the rules that only mark.
     async fn mark(&self, found: &[TextRule]) -> Result<()> {
         for r in found {
-            let note = coded("rule_flag", &[("rule", &label(r))]);
+            let note = flag_text(r);
             self.emit("turn.note", json!({ "text": note })).await?;
         }
         Ok(())

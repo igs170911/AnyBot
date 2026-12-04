@@ -1,11 +1,10 @@
 //! The other two moments rules run at: the user's message arrives (it is read before the Bot
 //! sees it) and a tool finished (its result is read before the Bot sees it).
 
-use anybot_core::coded;
 use anybot_provider::{Part, Role};
 use serde_json::json;
 
-use super::label;
+use super::flag_text;
 use crate::error::Result;
 use crate::turn::Turn;
 
@@ -83,7 +82,7 @@ impl Turn<'_> {
 
     async fn flag_note(&self, rule: i64) -> Result<()> {
         if let Some(r) = self.replies.rules.iter().find(|r| r.id == rule) {
-            let note = coded("rule_flag", &[("rule", &label(r))]);
+            let note = flag_text(r);
             self.emit("turn.note", json!({ "text": note })).await?;
         }
         Ok(())

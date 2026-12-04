@@ -30,9 +30,9 @@ pub use face::{
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
 pub use rules::{
-    Applied, CONDITIONS, Ctx, FIXABLE, HOWS, Hit, MAX_MODEL_ASKS, MAX_RETRIES, PHASES, Stream,
+    Applied, CONDITIONS, Ctx, FIXABLE, HOWS, Hit, MAX_MODEL_ASKS, MAX_RETRIES, PHASES, Run, Stream,
     TextRule, apply, check_text_rule, model_question, model_says_yes, passes_case, rewrite_hint,
-    wants_simplified,
+    unverified, wants_simplified,
 };
 pub use sandbox::{SandboxRules, glob_match, name_match};
 pub use settings::{

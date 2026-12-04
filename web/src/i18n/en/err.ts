@@ -263,6 +263,7 @@ export const err: Messages["err"] = {
   rule_failed: 'Did not pass rule "{rule}" after two rewrites; shown as it is',
   rule_error: 'Rule "{rule}" failed, so it did not change this answer',
   rule_ask: 'This answer breaks rule "{rule}". What now?',
+  rule_unverified: "Nothing was checked this turn",
   rule_send: "Send it anyway",
   rule_rewrite: "Rewrite it",
   rule_note_traditional: "Answers are always turned into Traditional Chinese",

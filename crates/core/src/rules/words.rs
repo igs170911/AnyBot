@@ -49,3 +49,6 @@ pub fn model_says_yes(answer: &str) -> bool {
     let a = answer.trim().to_lowercase();
     a.starts_with("yes") || a.starts_with('是') || a.starts_with("符合")
 }
+
+/// How an answer says that something was not checked (FR-rule-18).
+pub const UNVERIFIED_SAID: &[&str] = &["沒驗證：", "沒驗證:"];
