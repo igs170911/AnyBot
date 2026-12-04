@@ -21,6 +21,7 @@ mod review;
 mod send;
 mod shot;
 mod tool;
+mod watchdog;
 mod words;
 
 pub use cdp::{Cdp, Event};

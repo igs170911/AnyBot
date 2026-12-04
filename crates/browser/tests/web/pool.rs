@@ -188,3 +188,40 @@ async fn the_turn_ended_event_closes_the_browser_by_itself() {
     }
     assert_eq!(browser.running().await, 0, "the browser should have closed");
 }
+
+/// Whether any process still has `needle` in its command line.
+fn process_with(needle: &str) -> bool {
+    std::fs::read_dir("/proc").is_ok_and(|d| {
+        d.flatten().any(|e| {
+            std::fs::read(e.path().join("cmdline"))
+                .is_ok_and(|c| String::from_utf8_lossy(&c).contains(needle))
+        })
+    })
+}
+
+// when the program stops, the browsers it started stop with it
+#[tokio::test]
+async fn shutting_down_quits_every_running_browser() {
+    let Some(exe) = browser_or_skip("shutting_down_quits_every_running_browser") else {
+        return;
+    };
+    let s = setup("pool-shutdown", 0).await;
+    let browser = browser_of(&s, exe);
+    let (ctx, _stop) = s.ctx("call-1");
+    let profile = ok(browser.profile_for(&ctx, None).await, "profile");
+    ok(browser.new_page(&ctx, &profile).await, "new page");
+    assert_eq!(browser.running().await, 1);
+    let marker = anybot_tools::paths::data_dir(&s.db)
+        .join("browser/profiles")
+        .join(profile.id.to_string())
+        .display()
+        .to_string();
+    assert!(process_with(&marker));
+    browser.shutdown_all().await;
+    assert_eq!(browser.running().await, 0);
+    let began = std::time::Instant::now();
+    while process_with(&marker) && began.elapsed() < Duration::from_secs(5) {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert!(!process_with(&marker));
+}

@@ -51,10 +51,14 @@ fn browser_tools(
     asker: &Asker,
     check: &Arc<dyn PermitCheck>,
 ) -> (anybot_browser::Browser, Vec<Arc<dyn Tool>>) {
-    let browser =
+    let mut browser =
         anybot_browser::Browser::new(db.clone(), Arc::new(RemoteGate::new(asker.clone())))
             .with_fills(Arc::new(RemoteFills::new(asker.clone())))
             .with_post_check(Arc::new(RemotePostCheck::new(asker.clone())));
+    // a browser ends with the hand, even when the hand is killed
+    if let (false, Ok(me)) = (cfg!(test), std::env::current_exe()) {
+        browser = browser.with_watchdog(me);
+    }
     let tools = browser
         .tools(check)
         .into_iter()
@@ -168,6 +172,7 @@ pub async fn join(
         engine_ready,
         screen,
     }));
+    let browser = tabs.clone();
     let hand = match tabs {
         Some(browser) => hand.with_live_browser(Arc::new(crate::hand_tab::HandTabs(browser))),
         None => hand,
@@ -177,7 +182,11 @@ pub async fn join(
         stop.await;
         let _ = stop_tx.send(true);
     });
-    match hand.run(stop_rx).await {
+    let ended = hand.run(stop_rx).await;
+    if let Some(browser) = browser {
+        browser.shutdown_all().await;
+    }
+    match ended {
         Ended::Stopped => Ok(()),
         Ended::Fatal(e) => Err(e.to_string()),
     }

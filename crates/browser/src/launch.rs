@@ -72,6 +72,8 @@ pub async fn launch(exe: &Path, user_data_dir: &Path) -> Result<Launched> {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true)
+        // its own group, so one signal reaches the renderers too
+        .process_group(0)
         .spawn()
         .map_err(|e| Error::Launch(e.to_string()))?;
     let deadline = tokio::time::Instant::now() + START_WAIT;

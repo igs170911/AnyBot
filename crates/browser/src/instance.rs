@@ -46,6 +46,11 @@ impl Instance {
         })
     }
 
+    /// The process group the browser and its helper processes run in.
+    pub fn pgid(&self) -> Option<u32> {
+        self.child.id()
+    }
+
     /// The connection, for commands and events.
     pub fn cdp(&self) -> &Cdp {
         &self.cdp

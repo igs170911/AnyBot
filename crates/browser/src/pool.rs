@@ -58,6 +58,7 @@ pub(crate) struct Inner {
     pub(crate) db: Db,
     gate: Arc<dyn Gate>,
     exe: StdMutex<Option<PathBuf>>,
+    watchdog: StdMutex<Option<PathBuf>>,
     fills: StdMutex<Option<Arc<dyn Fills>>>,
     running: Mutex<HashMap<i64, Running>>,
     post_check: StdMutex<Option<Arc<dyn PostCheck>>>,
@@ -100,6 +101,7 @@ impl Browser {
                 db,
                 gate,
                 exe: StdMutex::new(None),
+                watchdog: StdMutex::new(None),
                 fills: StdMutex::new(None),
                 running: Mutex::new(HashMap::new()),
                 post_check: StdMutex::new(None),
@@ -187,6 +189,24 @@ impl Browser {
         self
     }
 
+    /// Give each browser a watchdog (`program` is the AnyBot binary) that ends
+    /// its process group when this program dies without a goodbye (`kill -9`).
+    #[must_use]
+    pub fn with_watchdog(self, program: PathBuf) -> Self {
+        if let Ok(mut w) = self.inner.watchdog.lock() {
+            *w = Some(program);
+        }
+        self
+    }
+
+    /// Quit every running browser (the program is stopping).
+    pub async fn shutdown_all(&self) {
+        let all: Vec<_> = self.inner.running.lock().await.drain().collect();
+        for (_, run) in all {
+            run.inst.shutdown().await;
+        }
+    }
+
     /// The browser that would be started, if there is one.
     pub fn executable(&self) -> Option<PathBuf> {
         let set = self.inner.exe.lock().ok().and_then(|e| e.clone());
@@ -257,6 +277,10 @@ impl Browser {
         if let Slot::Vacant(slot) = all.entry(profile.id) {
             let exe = self.executable().ok_or(Error::NoBrowser)?;
             let inst = Instance::start(&exe, &self.profile_dir(profile.id)).await?;
+            let watchdog = self.inner.watchdog.lock().ok().and_then(|w| w.clone());
+            if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
+                crate::watchdog::start(&program, pgid);
+            }
             slot.insert(Running {
                 inst,
                 tabs: Vec::new(),
