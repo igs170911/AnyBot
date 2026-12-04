@@ -106,11 +106,8 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
       .not.toBe(before);
 
     // the Bot goes on while the person drives: its click waits and is not sent
-    // (the wide drawer covers the card: close it, answer, and open it again from the status line)
-    await page.keyboard.press("Escape");
-    await expect(drawer).toHaveCount(0);
+    // (the drawer sits beside the chat: the card can be clicked with it open)
     await card.getByRole("button", { name: "我完成了" }).click();
-    await page.locator(".mood-open").click();
     await page.waitForTimeout(1500);
     expect(svc.seen.length).toBe(4);
     await drawer.getByRole("button", { name: "交還給 Bot" }).click();
@@ -198,6 +195,13 @@ test("a_question_after_a_page_opens_the_page_and_the_title_bar_switches_to_the_s
     const wide = await drawer.boundingBox();
     expect(wide?.width ?? 0).toBeGreaterThan(700);
     await shot(page, "live-both-browser");
+    // the question card is beside the drawer, not under it: it can be clicked
+    const choice = card.getByRole("button", { name: "好了" });
+    const at = await choice.boundingBox();
+    expect(
+      (at?.x ?? 0) + (at?.width ?? 0),
+      "card left of drawer",
+    ).toBeLessThanOrEqual(wide?.x ?? 0);
     // the title bar switches to the screen; taking over works the same
     await drawer.getByRole("radio", { name: "螢幕" }).click();
     await expect(drawer.getByAltText(/的螢幕現在的畫面/)).toBeVisible();
@@ -215,6 +219,10 @@ test("a_question_after_a_page_opens_the_page_and_the_title_bar_switches_to_the_s
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     await shot(page, "live-both-390");
+    const phone = await drawer.boundingBox();
+    expect(phone?.width ?? 0, "full width on a phone").toBeGreaterThanOrEqual(
+      389,
+    );
   } finally {
     await ctx.close();
     await svc.stop();

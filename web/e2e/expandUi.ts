@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { dismiss, expand, menu } from "./expandHelpers";
+import { SCREENS } from "./helpers";
 
 /** `#/design`: the shared Select list and the row's ⋯ menu stay in the window and off their buttons. */
 export async function designPopoverCases(page: Page, tag: string) {
@@ -24,4 +25,40 @@ export async function designPopoverCases(page: Page, tag: string) {
   await more.click();
   await expand(page, `${tag}-ui-row-menu`, menu(page), more);
   await dismiss(page, menu(page));
+}
+
+/** `#/design`: the wide drawer is about 60% wide on a desktop, covers a phone, and covers the window when made bigger. */
+export async function wideDrawerCases(page: Page, tag: string) {
+  await page.goto("/#/design");
+  const open = page.getByRole("button", { name: "打開寬抽屜" });
+  const fold = page.getByRole("button", { name: "篩選" });
+  await fold.or(open).first().waitFor();
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const drawer = page.locator(".ui-drawer");
+  await expect(drawer).toBeVisible();
+  const view = page.viewportSize();
+  const box = await drawer.boundingBox();
+  if (!box || !view) throw new Error("wide drawer: nothing to measure");
+  expect(box.x, "drawer left").toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, "drawer right").toBeLessThanOrEqual(view.width);
+  if (view.width > 720) {
+    // about 60% of the window (the page beside it is checked in screen-live.spec.ts)
+    expect(box.width, "desktop width").toBeLessThanOrEqual(view.width * 0.61);
+  } else {
+    expect(box.width, "phone width").toBeGreaterThanOrEqual(view.width - 1);
+  }
+  await page.screenshot({
+    path: `${SCREENS}/expand-${tag}-ui-wide-drawer.png`,
+  });
+  await drawer.getByRole("button", { name: "放大" }).click();
+  const full = await drawer.boundingBox();
+  expect(full?.width ?? 0, "made bigger").toBeGreaterThanOrEqual(
+    view.width - 1,
+  );
+  await page.screenshot({
+    path: `${SCREENS}/expand-${tag}-ui-wide-drawer-full.png`,
+  });
+  await drawer.getByRole("button", { name: "關閉" }).click();
+  await expect(drawer).toHaveCount(0);
 }
