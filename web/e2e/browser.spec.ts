@@ -201,7 +201,10 @@ test("the drawer opened from the status line shows the tab's picture and stops w
   await expect(
     drawer.getByRole("img", { name: /瀏覽器現在的畫面/ }),
   ).toBeVisible({ timeout: 15_000 });
-  await expect(drawer).toContainText("店");
+  await expect(drawer.getByRole("textbox", { name: "網址" })).toHaveAttribute(
+    "title",
+    "店",
+  );
   await page.screenshot({ path: `${SCREENS}/browser-drawer-open-1440.png` });
   // the list of pictures in the title bar: the browser and every screen, the ones that cannot be looked at greyed
   await drawer.getByRole("button", { name: "要看哪一個" }).click();
@@ -219,7 +222,11 @@ test("the drawer opened from the status line shows the tab's picture and stops w
     box.y + (box.height * 170) / h,
   );
   await expect(drawer).toContainText("你在操作");
-  await expect(drawer).toContainText("paid", { timeout: 10_000 });
+  await expect(drawer.getByRole("textbox", { name: "網址" })).toHaveAttribute(
+    "title",
+    "paid",
+    { timeout: 10_000 },
+  );
   await page.screenshot({ path: `${SCREENS}/browser-drawer-driving-1440.png` });
   await drawer.getByRole("button", { name: "交還給 Bot" }).click();
   await expect(drawer.getByText("你在操作")).toHaveCount(0);

@@ -143,7 +143,13 @@ describe("LiveDrawer", () => {
     act(() => lastSock().on.frame(show(800, 600)));
     const img = screen.getByAltText(t("threads.live.alt")) as HTMLImageElement;
     expect(img.src).toBe("blob:pic");
-    expect(screen.getByText("店")).toBeTruthy();
+    expect(
+      (
+        screen.getByRole("textbox", {
+          name: t("threads.live.bar.address"),
+        }) as HTMLInputElement
+      ).title,
+    ).toBe("店");
     act(() => tell({ live: false }));
     expect(screen.getByText(t("threads.live.none"))).toBeTruthy();
   });
@@ -173,7 +179,10 @@ describe("LiveDrawer", () => {
     ]);
     act(() => tell({ live: true, title: "店", taken: true }));
     expect(screen.getByText(t("threads.live.driving"))).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole("textbox"), { key: "a" });
+    fireEvent.keyDown(
+      screen.getByRole("textbox", { name: t("threads.live.driveLabel") }),
+      { key: "a" },
+    );
     expect(lastSock().send).toHaveBeenLastCalledWith({
       type: "key",
       key: "a",

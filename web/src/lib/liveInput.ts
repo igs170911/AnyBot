@@ -16,6 +16,9 @@ export type LiveInput =
       mods: string[];
     } & LivePoint)
   | ({ type: "wheel"; dx: number; dy: number } & LivePoint)
+  | { type: "nav"; op: "back" | "forward" | "reload" }
+  | { type: "nav"; op: "go"; url: string }
+  | { type: "tab"; op: "switch" | "close"; id: string }
   | { type: "key"; key: string; mods: string[] }
   | { type: "text"; text: string };
 

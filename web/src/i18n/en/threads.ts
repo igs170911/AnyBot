@@ -96,5 +96,15 @@ export const threads: Messages["threads"] = {
     screenAlt: "What the screen of {machine} shows now",
     screenNone: "This machine has no screen",
     screenDrive: "Click here to drive the screen of {machine}",
+    bar: {
+      back: "Back",
+      forward: "Forward",
+      reload: "Reload",
+      address: "Address",
+      tabs: "Tabs ({n})",
+      tabsList: "Tabs of this conversation",
+      closeTab: "Close tab",
+      untitled: "(no title)",
+    },
   },
 };

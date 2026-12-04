@@ -94,5 +94,15 @@ export const threads = {
     screenAlt: "{machine} 的螢幕現在的畫面",
     screenNone: "這台機器沒有螢幕",
     screenDrive: "點這裡操作 {machine} 的螢幕",
+    bar: {
+      back: "上一頁",
+      forward: "下一頁",
+      reload: "重新整理",
+      address: "網址",
+      tabs: "分頁（{n}）",
+      tabsList: "這段對話的分頁",
+      closeTab: "關閉分頁",
+      untitled: "（沒有標題）",
+    },
   },
 };

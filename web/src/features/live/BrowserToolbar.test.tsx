@@ -1,0 +1,96 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
+import type { LiveState } from "../../lib/browserLive";
+import { BrowserToolbar } from "./BrowserToolbar";
+
+const state: LiveState = {
+  live: true,
+  url: "http://a.test/",
+  title: "店",
+  tabs: [
+    { id: "t1", title: "店", url: "http://a.test/", current: false },
+    { id: "t2", title: "登入", url: "http://b.test/login", current: true },
+  ],
+};
+
+const bar = () => {
+  const drive = vi.fn();
+  render(<BrowserToolbar state={state} drive={drive} />);
+  return drive;
+};
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+});
+afterEach(cleanup);
+
+describe("BrowserToolbar", () => {
+  // FR-br-14
+  it("back_forward_and_reload_are_inputs", () => {
+    const drive = bar();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("threads.live.bar.back") }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: t("threads.live.bar.forward") }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: t("threads.live.bar.reload") }),
+    );
+    expect(drive.mock.calls.map((c) => c[0])).toEqual([
+      { type: "nav", op: "back" },
+      { type: "nav", op: "forward" },
+      { type: "nav", op: "reload" },
+    ]);
+  });
+
+  // FR-br-14
+  it("the_address_shows_the_page_and_enter_goes_to_what_was_typed", () => {
+    const drive = bar();
+    const field = screen.getByRole("textbox", {
+      name: t("threads.live.bar.address"),
+    }) as HTMLInputElement;
+    expect(field.value).toBe("http://a.test/");
+    fireEvent.change(field, { target: { value: "b.test/x" } });
+    expect(field.value).toBe("b.test/x");
+    fireEvent.submit(field);
+    expect(drive).toHaveBeenCalledWith({
+      type: "nav",
+      op: "go",
+      url: "b.test/x",
+    });
+    // sent: the field shows the page again
+    expect(field.value).toBe("http://a.test/");
+  });
+
+  // FR-br-13
+  it("the_tab_list_switches_and_closes", () => {
+    const drive = bar();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("threads.live.bar.tabs", { n: 2 }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: /店/ }));
+    expect(drive).toHaveBeenCalledWith({ type: "tab", op: "switch", id: "t1" });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("threads.live.bar.tabs", { n: 2 }),
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /關閉分頁.*登入/ }));
+    expect(drive).toHaveBeenLastCalledWith({
+      type: "tab",
+      op: "close",
+      id: "t2",
+    });
+  });
+});
