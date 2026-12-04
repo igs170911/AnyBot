@@ -182,7 +182,7 @@ docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）
 - 每個檔案第一行寫 `//!`，用一句話說這個檔案負責什麼。
 - 單元測試：短的放在同一個檔案的 `#[cfg(test)] mod tests`；長的放 `名稱/tests.rs`。跨模組或要起程序的測試放 `crates/<c>/tests/`。
 - 測試用的假伺服器和共用輔助函式放 `src/test_support.rs`（加 `#[cfg(test)]`）；錄好的資料放 `tests/fixtures/`。
-- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch）、`skills`（從 GitHub、網址安裝）和 `machine`（手腳連主機）。
+- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）和 `screen`（第一次要用時下載螢幕操作的底層）。
 - 錯誤用每個 crate 自己的 `Error` 列舉（thiserror）；給人看的訊息用中文，寫在最靠近使用者的那一層。
 - 檔案快到 500 行、函式快到 80 行：照職責拆成子模組，不要硬擠。
 

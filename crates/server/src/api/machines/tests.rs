@@ -275,3 +275,41 @@ async fn devices_show_where_they_signed_in_from_and_all_can_be_signed_out() {
     assert_eq!(c.get("/api/devices").await.status, StatusCode::UNAUTHORIZED);
     assert!(c.db.list_devices().await.unwrap().is_empty());
 }
+
+// FR-scr-24
+#[tokio::test]
+async fn the_host_says_how_its_screen_tool_stands_and_retry_tries_again() {
+    let mut c = login("machines_screen").await;
+    let r = c.get("/api/machines").await;
+    let host = &r.json["machines"][0];
+    let desktop = host["caps"]["screen"].as_bool().unwrap();
+    let code = host["caps"]["screen_state"]["code"].as_str();
+    // nothing was downloaded to find out: a computer with a desktop has not been checked yet
+    assert_eq!(code, if desktop { Some("not_checked") } else { None });
+    let id = host["id"].as_i64().unwrap();
+    let r = c
+        .send(
+            Method::POST,
+            &format!("/api/machines/{id}/screen/retry"),
+            Some(json!({})),
+            &[],
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let state = &r.json["caps"]["screen_state"];
+    // this build pins no driver yet, so the honest answer is that there is none
+    assert!(state["ready"].is_null() || state["ready"] == false);
+    assert_eq!(
+        state["code"].as_str(),
+        if desktop { Some("no_driver") } else { None }
+    );
+    let missing = c
+        .send(
+            Method::POST,
+            "/api/machines/9999/screen/retry",
+            Some(json!({})),
+            &[],
+        )
+        .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+}

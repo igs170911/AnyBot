@@ -3,5 +3,6 @@
 mod calls;
 mod files;
 mod pairing;
+mod recheck;
 mod support;
 mod use_machine;

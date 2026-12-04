@@ -61,6 +61,10 @@ pub enum Msg {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fill: Option<Value>,
     },
+    /// Host to hand: check again whether the screen tool can be used (getting it ready first), and answer with [`Msg::Rechecked`].
+    Recheck { id: String },
+    /// Hand to host: what the hand can do now, after a [`Msg::Recheck`].
+    Rechecked { id: String, caps: Caps },
     /// Host to hand: stop the call.
     Cancel { id: String },
     /// Hand to host: the output so far of a running command.

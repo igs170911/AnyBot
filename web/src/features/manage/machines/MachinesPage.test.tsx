@@ -276,4 +276,67 @@ describe("登入過的裝置", () => {
       await screen.findByText(t("machines.devices.loadFailed")),
     ).toBeTruthy();
   });
+
+  // FR-scr-24
+  it("a_screen_tool_that_is_not_ready_says_why_and_the_menu_retries_it", async () => {
+    const notReady = {
+      ...HOST,
+      caps: {
+        ...caps,
+        screen: true,
+        screen_state: {
+          ready: false,
+          code: "download_failed",
+          params: { why: "HTTP 404" },
+        },
+      },
+    };
+    const api = setup([notReady, NAS], {
+      "POST /machines/:id/screen/retry": {
+        ...notReady,
+        caps: { ...notReady.caps, screen_state: { ready: true, code: "" } },
+      },
+    });
+    expect(
+      await screen.findByText(/螢幕操作還沒準備好：底層下載失敗（HTTP 404）/),
+    ).toBeTruthy();
+    await viaMenu("studio", t("machines.screenRetry"));
+    await waitFor(() =>
+      expect(api.called("POST /machines/:id/screen/retry")).toHaveLength(1),
+    );
+  });
+
+  // FR-scr-24
+  it("a_ready_screen_tool_says_so_and_offers_no_retry", async () => {
+    const ready = {
+      ...HOST,
+      caps: { ...caps, screen: true, screen_state: { ready: true, code: "" } },
+    };
+    setup([ready, NAS]);
+    expect(await screen.findByText(/螢幕操作：準備好/)).toBeTruthy();
+    const line = screen.getByText("studio").closest(".ui-list-row");
+    // the host has nothing else in its menu, so there is no menu
+    expect(
+      within(line as HTMLElement).queryByRole("button", {
+        name: t("common.more"),
+      }),
+    ).toBeNull();
+  });
+
+  // FR-scr-4
+  it("the_cover_for_card_numbers_is_a_switch_that_is_saved", async () => {
+    const api = setup([HOST, NAS], {
+      "GET /settings/:key": { value: true, source: "default" },
+      "PUT /settings/:key": { value: false, source: "system" },
+    });
+    const sw = await screen.findByRole("switch", {
+      name: t("machines.screenMask"),
+    });
+    fireEvent.click(sw);
+    await waitFor(() =>
+      expect(api.called("PUT /settings/:key")[0].body).toEqual({
+        value: false,
+      }),
+    );
+  });
 });

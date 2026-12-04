@@ -19,7 +19,7 @@ pub(crate) fn caps_here(engine_ready: bool) -> Caps {
 }
 
 /// Whether a desktop is running here: a display socket exists (Linux), always on a Mac.
-fn has_screen() -> bool {
+pub(crate) fn has_screen() -> bool {
     if cfg!(target_os = "macos") {
         return true;
     }
@@ -51,7 +51,8 @@ pub async fn join(
     let db = Db::open(dir).map_err(|e| format!("cannot open the database: {e}"))?;
     let vault = Vault::for_data_dir(dir);
     let engine = anybot_sandbox::Engine::detect("/proc/self/exe".into());
-    let caps = caps_here(engine.available());
+    let screen = crate::screen_here::backend_in(dir);
+    let caps = crate::screen_here::caps_now(engine.available(), screen.as_ref()).await;
     let saved = match host {
         Some((addr, code)) => {
             let saved = pair(addr, code, &hostname(), caps.clone(), (&db, &vault, dir))
@@ -84,7 +85,11 @@ pub async fn join(
         files.tools(),
         check,
         Timing::default(),
-    );
+    )
+    .with_rechecker(Arc::new(crate::screen_here::HandRecheck {
+        engine_ready: engine.available(),
+        screen,
+    }));
     let (stop_tx, stop_rx) = watch::channel(false);
     tokio::spawn(async move {
         stop.await;

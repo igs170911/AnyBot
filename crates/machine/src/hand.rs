@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use anybot_store::Db;
-use anybot_tools::{Permit, Tool, ToolContext, ToolOutput};
+use anybot_tools::{BoxFuture, Permit, Tool, ToolContext, ToolOutput};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
@@ -21,11 +21,19 @@ pub enum Ended {
     Fatal(JoinError),
 }
 
+/// How a hand finds out again what it can do: the screen tool may get ready
+/// (a download, a permission) when the host asks it to try again (FR-scr-24).
+pub trait Rechecker: Send + Sync {
+    /// Try again and say what this machine can do now.
+    fn recheck(&self) -> BoxFuture<'_, Caps>;
+}
+
 /// A paired computer that runs tools for the host.
 pub struct Hand {
     saved: Saved,
     key: String,
-    caps: Caps,
+    caps: std::sync::Mutex<Caps>,
+    rechecker: Option<Arc<dyn Rechecker>>,
     db: Db,
     tools: HashMap<String, Arc<dyn Tool>>,
     check: SessionCheck,
@@ -66,13 +74,41 @@ impl Hand {
         Self {
             saved,
             key,
-            caps,
+            caps: std::sync::Mutex::new(caps),
+            rechecker: None,
             db,
             tools,
             check,
             timing,
             dir,
         }
+    }
+
+    /// Let the host ask this hand to check again what it can do.
+    #[must_use]
+    pub fn with_rechecker(mut self, r: Arc<dyn Rechecker>) -> Self {
+        self.rechecker = Some(r);
+        self
+    }
+
+    fn caps(&self) -> Caps {
+        self.caps
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Check again, remember the answer for the next connection, and send it to the host.
+    async fn rechecked(&self, id: String, out: mpsc::Sender<Msg>) {
+        let caps = match &self.rechecker {
+            Some(r) => r.recheck().await,
+            None => self.caps(),
+        };
+        *self
+            .caps
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = caps.clone();
+        let _ = out.send(Msg::Rechecked { id, caps }).await;
     }
 
     /// Stay connected until `stop` turns true or the host sends this hand away. Waits 1, 2, 4… seconds (at most 30) between tries (NFR-mach-3).
@@ -118,7 +154,7 @@ impl Hand {
         };
         let hello = Msg::Hello {
             key: self.key.clone(),
-            caps: self.caps.clone(),
+            caps: self.caps(),
         };
         if !link.send(&hello).await {
             return Over::Dropped;
@@ -130,7 +166,7 @@ impl Hand {
                 host_version,
             }) if reason == "update" => {
                 return Over::Fatal(JoinError::Update {
-                    mine: self.caps.version.clone(),
+                    mine: self.caps().version,
                     host: host_version,
                 });
             }
@@ -167,6 +203,7 @@ impl Hand {
                             let tool = self.tools.get(&name).cloned();
                             running.spawn(run_call(Call { id, name, tool, args }, ctx, out_tx.clone()));
                         }
+                        Some(Msg::Recheck { id }) => self.rechecked(id, out_tx.clone()).await,
                         Some(Msg::Cancel { id }) => {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
                         }

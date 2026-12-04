@@ -7,6 +7,5 @@ pub(super) static DEFS: &[SettingDef] = &[SettingDef {
     group: Group::System,
     scope: Scope::System,
     kind: SettingKind::Bool { default: true },
-    // drawn on 管理 › 機器 with the screen's state (M4-3.4)
-    internal: true,
+    internal: false,
 }];

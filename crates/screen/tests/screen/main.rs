@@ -2,6 +2,7 @@
 
 mod act;
 mod batch;
+mod provision;
 mod secure;
 mod see;
 mod support;

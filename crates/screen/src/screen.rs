@@ -217,3 +217,9 @@ impl Screen {
         Err(words::in_use(&name))
     }
 }
+
+impl std::fmt::Debug for Screen {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Screen")
+    }
+}

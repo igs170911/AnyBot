@@ -156,6 +156,10 @@ pub trait Backend: Send + Sync {
     fn front(&self) -> BoxFuture<'_, Result<App>>;
     /// Do one thing.
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
+    /// What is known without trying anything (nothing is downloaded to find out), for the page that lists machines.
+    fn peek(&self) -> BoxFuture<'_, Status> {
+        self.status()
+    }
     /// Check again whether it works, trying to get ready first (a download, a permission).
     fn recheck(&self) -> BoxFuture<'_, Status> {
         self.status()

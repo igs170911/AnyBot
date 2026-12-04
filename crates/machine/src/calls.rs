@@ -20,6 +20,7 @@ fn call_of(msg: &Msg) -> Option<&str> {
         Msg::Progress { id, .. }
         | Msg::Done { id, .. }
         | Msg::Chunk { id, .. }
+        | Msg::Rechecked { id, .. }
         | Msg::Blob { id, .. }
         | Msg::Stream { id, .. } => Some(id),
         _ => None,

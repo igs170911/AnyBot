@@ -23,6 +23,7 @@ pub fn routes() -> Router<AppState> {
         .route("/machines", get(list))
         .route("/machines/pair-code", post(pair_code))
         .route("/machines/{id}", patch(edit).delete(remove))
+        .route("/machines/{id}/screen/retry", post(screen_retry))
         .route(
             "/threads/{id}/machine",
             get(thread_machine).put(switch_thread_machine),
@@ -140,10 +141,11 @@ async fn pair_code(
 }
 
 /// A machine as the pages show it.
-fn shown(state: &AppState, m: &Machine) -> Value {
+async fn shown(state: &AppState, m: &Machine) -> Value {
     let online = m.is_host || state.hub().is_online(m.id);
     let caps = if m.is_host {
-        Some(crate::hand::caps_here(state.engine().available()))
+        let screen = state.screen().backend();
+        Some(crate::screen_here::caps_now(state.engine().available(), screen.as_ref()).await)
     } else {
         anybot_machine::Caps::from_json(&m.caps_json)
     };
@@ -165,7 +167,10 @@ fn shown(state: &AppState, m: &Machine) -> Value {
 /// 管理 › 機器: the host and every hand, with who is online (FR-mach-7).
 async fn list(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
     let all = state.db().list_machines().await?;
-    let machines: Vec<Value> = all.iter().map(|m| shown(&state, m)).collect();
+    let mut machines = Vec::new();
+    for m in &all {
+        machines.push(shown(&state, m).await);
+    }
     Ok(Json(json!({
         "machines": machines,
         "host_version": env!("CARGO_PKG_VERSION"),
@@ -213,7 +218,30 @@ async fn edit(
     state.db().rename_machine(id, name, alias).await?;
     let _ = state.hub().changed(id);
     let now = state.db().get_machine(id).await?;
-    Ok(Json(now.map_or(Value::Null, |m| shown(&state, &m))))
+    Ok(Json(match now {
+        Some(m) => shown(&state, &m).await,
+        None => Value::Null,
+    }))
+}
+
+/// 管理 › 機器 › 重試: get the screen tool of this computer or of a hand ready again, and say how it stands (FR-scr-24).
+async fn screen_retry(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    let m = state
+        .db()
+        .get_machine(id)
+        .await?
+        .ok_or_else(|| ApiError::missing("not_found_machine"))?;
+    if m.is_host {
+        let screen = state.screen().backend();
+        screen.recheck().await;
+    } else if let Err(why) = state.hub().recheck(id).await {
+        return Err(ApiError::new(axum::http::StatusCode::BAD_GATEWAY, why));
+    }
+    let now = state.db().get_machine(id).await?.unwrap_or(m);
+    Ok(Json(shown(&state, &now).await))
 }
 
 /// Remove a hand: its key stops working at once, the line is cut and what it was running ends (FR-mach-9).
@@ -244,7 +272,10 @@ async fn thread_machine(
         .ok_or_else(|| ApiError::missing("not_found_thread"))?;
     let current = state.db().machine_of_thread(thread, t.bot_id).await?;
     let all = state.db().list_machines().await?;
-    let machines: Vec<Value> = all.iter().map(|m| shown(&state, m)).collect();
+    let mut machines = Vec::new();
+    for m in &all {
+        machines.push(shown(&state, m).await);
+    }
     Ok(Json(json!({ "current": current, "machines": machines })))
 }
 

@@ -8,6 +8,31 @@ export function titleOf(m: Machine): string {
   return m.alias ? `${m.name} (${m.alias})` : m.name;
 }
 
+/** Why the screen tool is not ready, in words (FR-scr-24). */
+export function screenWhy(
+  code: string,
+  params?: Record<string, unknown> | null,
+) {
+  const key = `machines.screenWhy.${code}` as Parameters<typeof t>[0];
+  const text = t(key, (params ?? {}) as Record<string, string>);
+  return text === key ? code : text;
+}
+
+function screenFact(c: NonNullable<Machine["caps"]>): string {
+  const s = c.screen_state;
+  if (!s) return t("machines.screen");
+  return s.ready
+    ? t("machines.screenReady")
+    : t("machines.screenNot", { why: screenWhy(s.code, s.params) });
+}
+
+/** Whether the row offers 「重試螢幕操作」. */
+export function screenNotReady(m: Machine): boolean {
+  return Boolean(
+    m.caps?.screen && m.caps.screen_state && !m.caps.screen_state.ready,
+  );
+}
+
 /** What a machine can do, as short facts for the grey line of its row. */
 export function facts(m: Machine): string[] {
   const c = m.caps;
@@ -16,7 +41,7 @@ export function facts(m: Machine): string[] {
   return [
     role,
     `${c.os} ${c.arch}`,
-    c.screen ? t("machines.screen") : t("machines.noScreen"),
+    c.screen ? screenFact(c) : t("machines.noScreen"),
     c.browser ? t("machines.browser") : t("machines.noBrowser"),
     c.sandbox ? t("machines.sandbox") : t("machines.noSandbox"),
     t("machines.version", { version: c.version || m.version }),

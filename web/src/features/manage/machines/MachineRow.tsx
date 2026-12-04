@@ -1,10 +1,10 @@
-import { HardDrive, Monitor, Pencil, Trash2 } from "lucide-react";
+import { HardDrive, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
 import { t, useT } from "../../../i18n";
 import type { Machine } from "../../../lib/machinesApi";
 import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { StatusPill } from "../../../ui/StatusPill";
-import { facts, seen, state, titleOf } from "./machines";
+import { facts, screenNotReady, seen, state, titleOf } from "./machines";
 
 /** One machine: what it can do, whether it is online, and rename or remove. */
 export function MachineRow({
@@ -12,11 +12,13 @@ export function MachineRow({
   hostVersion,
   onEdit,
   onRemove,
+  onRetryScreen,
 }: {
   machine: Machine;
   hostVersion: string;
   onEdit: () => void;
   onRemove: () => void;
+  onRetryScreen: () => void;
 }) {
   useT();
   const s = state(machine, hostVersion);
@@ -29,8 +31,17 @@ export function MachineRow({
       actions={
         <RowActions
           primary={{ icon: Pencil, label: t("machines.edit"), onClick: onEdit }}
-          items={
-            machine.is_host
+          items={[
+            ...(screenNotReady(machine) && machine.online
+              ? [
+                  {
+                    icon: RotateCw,
+                    label: t("machines.screenRetry"),
+                    onSelect: onRetryScreen,
+                  },
+                ]
+              : []),
+            ...(machine.is_host
               ? []
               : [
                   {
@@ -39,8 +50,8 @@ export function MachineRow({
                     onSelect: onRemove,
                     danger: true,
                   },
-                ]
-          }
+                ]),
+          ]}
         />
       }
     />

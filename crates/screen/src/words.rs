@@ -50,6 +50,7 @@ pub fn not_ready(n: &NotReady) -> String {
         "download_failed" => format!("螢幕操作的底層下載失敗：{}", text("why")),
         "bad_checksum" => "螢幕操作的底層下載回來，但檢查碼對不上，沒有使用".to_owned(),
         "permission" => format!("需要在系統設定打開：{}", text("which")),
+        "not_checked" => "還沒檢查過，按「重試」會準備好底層並檢查".to_owned(),
         "no_background" => "這台不支援背景操作".to_owned(),
         other => format!("原因代碼 {other}"),
     };

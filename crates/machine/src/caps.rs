@@ -5,6 +5,18 @@ use serde::{Deserialize, Serialize};
 /// The version of the wire protocol; a hand and a host that differ do not talk (FR-mach-10).
 pub const PROTOCOL: u32 = 1;
 
+/// Whether the screen tool can be used on a machine, and why not (FR-scr-24).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScreenState {
+    pub ready: bool,
+    /// Why it is not ready, as a code the web translates (`no_driver`, `download_failed`…); empty when ready.
+    #[serde(default)]
+    pub code: String,
+    /// What the code's sentence mentions.
+    #[serde(default)]
+    pub params: serde_json::Value,
+}
+
 /// What a machine can do.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Caps {
@@ -14,6 +26,9 @@ pub struct Caps {
     pub arch: String,
     /// Whether it has a desktop to look at (screen tools).
     pub screen: bool,
+    /// Whether the screen tool works there; `None` when it was not checked (nothing was downloaded yet).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen_state: Option<ScreenState>,
     /// Whether a Chromium-family browser is installed.
     pub browser: bool,
     /// Whether commands can be closed in a sandbox there.
@@ -31,11 +46,19 @@ impl Caps {
             os: std::env::consts::OS.to_owned(),
             arch: std::env::consts::ARCH.to_owned(),
             screen,
+            screen_state: None,
             browser,
             sandbox,
             version: env!("CARGO_PKG_VERSION").to_owned(),
             protocol: PROTOCOL,
         }
+    }
+
+    /// The same, with what is known about the screen tool.
+    #[must_use]
+    pub fn with_screen_state(mut self, state: Option<ScreenState>) -> Self {
+        self.screen_state = state;
+        self
     }
 
     /// As the JSON the machine table keeps.
@@ -66,6 +89,23 @@ mod tests {
         assert_eq!(c.protocol, PROTOCOL);
         assert!(!c.os.is_empty() && !c.version.is_empty());
         assert_eq!(Caps::from_json("{}"), None);
+    }
+
+    // FR-scr-24
+    #[test]
+    fn the_state_of_the_screen_tool_travels_with_the_caps_and_is_optional() {
+        let c = Caps::here(true, false, true);
+        assert!(!c.to_json().contains("screen_state"));
+        let s = ScreenState {
+            ready: false,
+            code: "download_failed".into(),
+            params: serde_json::json!({"why": "x"}),
+        };
+        let c = c.with_screen_state(Some(s.clone()));
+        assert_eq!(
+            Caps::from_json(&c.to_json()).and_then(|c| c.screen_state),
+            Some(s)
+        );
     }
 
     // FR-mach-10

@@ -5,7 +5,7 @@ use serde_json::json;
 
 use crate::support::{decode, file_of, num, open_world};
 
-// FR-scr-1
+// FR-scr-1, NFR-scr-6
 #[tokio::test]
 async fn a_screenshot_lists_the_elements_with_numbers_and_comes_with_a_picture() {
     let w = open_world("screen-see").await;

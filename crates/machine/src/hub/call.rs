@@ -38,7 +38,7 @@ fn on_hand(args: &Value) -> Value {
 
 impl Hub {
     /// The connected hand `id` if it has sent a beat lately, else the sentence that says it is offline (FR-mach-14).
-    async fn alive(&self, id: i64) -> Result<Arc<Live>, String> {
+    pub(super) async fn alive(&self, id: i64) -> Result<Arc<Live>, String> {
         let live = lock(&self.inner.live).get(&id).cloned();
         match live.filter(|_| self.is_online(id)) {
             Some(l) => Ok(l),

@@ -1,6 +1,7 @@
 //! The host's side: who is connected, the pairing and the handshake, the heartbeat.
 
 mod call;
+mod recheck;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
