@@ -15,6 +15,11 @@ use crate::frame::Frame;
 use crate::input::Input;
 use crate::shoot::Shoot;
 
+/// The most elements one read of a window's tree gives, and the most milliseconds it may take: every action reads it once,
+/// and a page's whole tree takes over a second (#533).
+const WALK_ELEMENTS: u32 = 120;
+const WALK_MS: u32 = 500;
+
 /// What sees and drives this computer's screen.
 pub struct Native {
     pub(crate) cua: Cua,
@@ -29,6 +34,8 @@ pub struct Native {
     /// Milliseconds each action spent waiting to see the user is not moving the mouse, and pressing, since the log was last taken
     /// (#533: the evaluation splits a step's time).
     pub(crate) pressed: Mutex<Vec<(u64, u64)>>,
+    /// Where our own input last left the pointer: if it is somewhere else now, someone moved it (FR-scr-17).
+    pub(crate) left_at: Mutex<Option<(i32, i32)>>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -128,7 +135,7 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
 }
 
 /// Which window of the driver's list is the one in front.
-pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64)> {
+pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64, (i32, i32))> {
     let list = windows.get("windows")?.as_array()?;
     let named = |w: &&Value| {
         let name = w.get("app_name").and_then(Value::as_str).unwrap_or("");
@@ -141,7 +148,14 @@ pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64)> {
         .iter()
         .filter(named)
         .max_by_key(|w| w.get("z_index").and_then(Value::as_i64).unwrap_or(-1))?;
-    Some((best.get("pid")?.as_i64()?, best.get("window_id")?.as_i64()?))
+    let origin = best
+        .get("bounds")
+        .map_or((0, 0), |b| (int(b, "x"), int(b, "y")));
+    Some((
+        best.get("pid")?.as_i64()?,
+        best.get("window_id")?.as_i64()?,
+        origin,
+    ))
 }
 
 impl Native {
@@ -155,6 +169,7 @@ impl Native {
             shooter: None,
             permissions: false,
             pressed: Mutex::new(Vec::new()),
+            left_at: Mutex::new(None),
         }
     }
 
@@ -293,24 +308,32 @@ impl Native {
         let Ok(windows) = self.windows().await else {
             return Vec::new();
         };
-        let Some((pid, id)) = pick_window(&windows, front) else {
+        let Some((pid, id, origin)) = pick_window(&windows, front) else {
             return Vec::new();
         };
-        let Ok(file) = self.scratch_file("window.png").await else {
-            return Vec::new();
-        };
+        // the tree only: the window's own screenshot is a second picture nobody uses (#533)
         let args = json!({"pid": pid, "window_id": id, "tree_format": "elements",
-            "screenshot_out_file": file.to_string_lossy()});
+            "include_screenshot": false, "max_elements": WALK_ELEMENTS, "timeout_ms": WALK_MS});
         let state = self.cua.call("get_window_state", args).await;
-        let _ = tokio::fs::remove_file(&file).await;
         state.map_or_else(
             |_| Vec::new(),
-            |s| elements_of(&s.data, &front.program, screen),
+            |s| {
+                let mut list = elements_of(&s.data, &front.program, screen);
+                // a Wayland program's elements are placed from its own window's corner, not the screen's (#533)
+                if self.presser() == "wlr" {
+                    for e in &mut list {
+                        e.rect.x += origin.0;
+                        e.rect.y += origin.1;
+                    }
+                }
+                list
+            },
         )
     }
 
     async fn look(&self) -> Result<Shot> {
-        let frame = self.desktop().await?;
+        // the picture is the quick one when there is one: the driver's screenshot is a file written and read back
+        let frame = self.live_frame().await?;
         let front = self.front_app().await?;
         let screen = (frame.w as i32, frame.h as i32);
         let elements = self.elements(&front, screen).await;

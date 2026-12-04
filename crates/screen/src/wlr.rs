@@ -34,9 +34,14 @@ const BTN_RIGHT: u32 = 0x111;
 /// The gap between the events of one gesture, so the program sees them as separate.
 const STEP: Duration = Duration::from_millis(12);
 /// How long the compositor is given to move the pointer into a window before the wheel turns.
-const ENTER: Duration = Duration::from_millis(120);
-/// How long a key is held, and the pause after it.
+const ENTER: Duration = Duration::from_millis(60);
+/// How long a key of a shortcut is held.
 const KEY_GAP: Duration = Duration::from_millis(25);
+/// How long a typed character's key is held, and the pause after it: typing is a stream of keys the compositor queues in
+/// order, so it needs no more than a moment between two (#533: 25 and 25 made 20 characters a second).
+const TYPE_GAP: Duration = Duration::from_millis(3);
+/// After this many typed characters the connection is flushed, so the queue never gets long.
+const TYPE_BATCH: usize = 24;
 
 mod state;
 use state::State;
@@ -191,11 +196,16 @@ impl Session {
 
     /// Press and let go of one key; the modifiers are held for it alone.
     fn tap(&self, kb: &ZwpVirtualKeyboardV1, code: u32, mods: u32) {
+        self.tap_for(kb, code, mods, KEY_GAP);
+    }
+
+    /// The same, holding the key for `hold`.
+    fn tap_for(&self, kb: &ZwpVirtualKeyboardV1, code: u32, mods: u32, hold: Duration) {
         if mods != 0 {
             kb.modifiers(mods, 0, 0, 0);
         }
         kb.key(self.now(), code, 1);
-        std::thread::sleep(KEY_GAP);
+        std::thread::sleep(hold);
         kb.key(self.now(), code, 0);
         // the end of every batch: nothing stays held
         kb.modifiers(0, 0, 0, 0);
@@ -213,8 +223,8 @@ impl Session {
             let (kb, l) = self.temporary(&used)?;
             for sym in part {
                 if let Some(code) = l.code_of.get(sym) {
-                    self.tap(&kb, *code, 0);
-                    std::thread::sleep(KEY_GAP);
+                    self.tap_for(&kb, *code, 0, TYPE_GAP);
+                    std::thread::sleep(TYPE_GAP);
                 }
             }
             kb.modifiers(0, 0, 0, 0);
@@ -287,15 +297,18 @@ impl Input for Wlr {
     fn type_text(&self, text: &str) -> Result<()> {
         let mut s = lock(&self.session);
         let mut extra: Vec<u32> = Vec::new();
-        for c in text.chars() {
+        for (i, c) in text.chars().enumerate() {
             let sym = keysym_of_char(c);
             if let Some(code) = s.codes.get(&sym).copied() {
                 if !extra.is_empty() {
                     s.type_extra(&std::mem::take(&mut extra))?;
                 }
                 let kb = s.shared.clone();
-                s.tap(&kb, code, 0);
-                std::thread::sleep(KEY_GAP);
+                s.tap_for(&kb, code, 0, TYPE_GAP);
+                std::thread::sleep(TYPE_GAP);
+                if i % TYPE_BATCH == TYPE_BATCH - 1 {
+                    s.flush()?;
+                }
             } else {
                 extra.push(sym);
             }

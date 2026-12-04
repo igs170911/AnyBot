@@ -20,6 +20,19 @@ fn far(a: (i32, i32), b: (i32, i32)) -> bool {
     (a.0 - b.0).abs() > MOVED || (a.1 - b.1).abs() > MOVED
 }
 
+/// Where the pointer is after `act`, when it moves it.
+fn pointer_after(act: &Act) -> Option<(i32, i32)> {
+    match act {
+        Act::Click { at, .. }
+        | Act::Scroll { at, .. }
+        | Act::Move { at }
+        | Act::Press { at, .. } => Some(*at),
+        Act::Drag { to, .. } => Some(*to),
+        Act::Type { into: Some(el), .. } => Some(el.rect.center()),
+        Act::Type { into: None, .. } | Act::Key { .. } | Act::OpenApp { .. } => None,
+    }
+}
+
 async fn on_input<T: Send + 'static>(
     input: &Arc<dyn Input>,
     f: impl FnOnce(&dyn Input) -> Result<T> + Send + 'static,
@@ -41,6 +54,11 @@ impl Native {
         let Ok(Some(first)) = tokio::task::spawn_blocking(move || i.cursor()).await else {
             return false;
         };
+        // after our own input the pointer should be where it was left: one look says whether it was moved since
+        let left = *crate::native::lock(&self.left_at);
+        if let Some(mine) = left {
+            return far(first, mine);
+        }
         tokio::time::sleep(LOOK_AGAIN).await;
         let Ok(Some(second)) = tokio::task::spawn_blocking(move || input.cursor()).await else {
             return false;
@@ -64,10 +82,15 @@ impl Native {
 
     /// What the person does in the live view: it is the person who moves the pointer, so nobody is waited for.
     pub(crate) async fn do_act_now(&self, act: Act) -> Result<()> {
-        match self.input.clone() {
+        let rests = pointer_after(&act);
+        let done = match self.input.clone() {
             Some(input) => self.act_own(&input, act).await,
             None => self.act_driver(act).await,
+        };
+        if done.is_ok() && rests.is_some() {
+            *crate::native::lock(&self.left_at) = rests;
         }
+        done
     }
 
     async fn act_own(&self, input: &Arc<dyn Input>, act: Act) -> Result<()> {

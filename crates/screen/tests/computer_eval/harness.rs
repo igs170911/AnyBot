@@ -50,9 +50,19 @@ fn window_pids() -> std::collections::HashSet<i64> {
 impl Drop for Eval {
     /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number.
     fn drop(&mut self) {
-        for pid in window_pids().difference(&self.before) {
+        let mine = |before: &std::collections::HashSet<i64>| -> Vec<i64> {
+            window_pids().difference(before).copied().collect()
+        };
+        for pid in mine(&self.before) {
             let _ = std::process::Command::new("kill")
                 .arg(pid.to_string())
+                .status();
+        }
+        // a program with a "save changes?" question ignores a polite end: its windows must not stay for the next run
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        for pid in mine(&self.before) {
+            let _ = std::process::Command::new("kill")
+                .args(["-9", &pid.to_string()])
                 .status();
         }
     }
