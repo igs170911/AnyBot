@@ -11,15 +11,18 @@ import "./mention.css";
 export function Mention({
   bot,
   thread,
+  seq,
   children,
 }: {
   bot: MentionBot;
   /** Open this conversation of the Bot instead of its latest one. */
   thread?: number;
+  /** Scroll that conversation to this message (needs `thread`). */
+  seq?: number;
   children: ReactNode;
 }) {
   if (bot.gone) return <span className="mention gone">{children}</span>;
-  const href = `#/chat/${bot.id}${thread ? `/${thread}` : ""}`;
+  const href = `#/chat/${bot.id}${thread ? `/${thread}${seq ? `/${seq}` : ""}` : ""}`;
   return (
     <a
       className="mention"

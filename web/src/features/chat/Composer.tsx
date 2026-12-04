@@ -26,6 +26,8 @@ export function Composer(props: {
   botId: number;
   /** In a group chat: the chat and its members (for the ＋ line and @ names). */
   group?: { chat: Bot; members: Bot[] };
+  /** In a one-to-one chat: the Bots an `@` can name, which the Bot is then asked (#449 9.2). */
+  askable?: { id: number; name: string }[];
   /** A message to reply to: shown above the box and sent in front of what is typed. */
   quote?: { text: string; who: string };
   running: boolean;
@@ -52,8 +54,8 @@ export function Composer(props: {
   const over = useDropFiles(att.add);
   const [at, setAt] = useState<MentionQuery | null>(null);
   const [active, setActive] = useState(0);
-  const matches =
-    at && props.group ? matchMembers(props.group.members, at.query) : [];
+  const names = props.group?.members ?? props.askable ?? [];
+  const matches = at ? matchMembers(names, at.query) : [];
   const [slash, setSlash] = useState<SlashQuery | null>(null);
   const skills = useBotSkills(props.botId, slash !== null);
   const slashMatches = slash ? matchSkills(skills, slash.query) : [];
@@ -71,7 +73,7 @@ export function Composer(props: {
   }, [quote]);
 
   const look = (el: HTMLTextAreaElement) => {
-    setAt(props.group ? mentionQuery(el.value, el.selectionStart) : null);
+    setAt(names.length > 0 ? mentionQuery(el.value, el.selectionStart) : null);
     setSlash(props.group ? null : slashQuery(el.value, el.selectionStart));
     setActive(0);
   };
@@ -86,7 +88,7 @@ export function Composer(props: {
       el.setSelectionRange(r.caret, r.caret);
     });
   };
-  const pick = (b: Bot) => {
+  const pick = (b: { name: string }) => {
     const el = box.current;
     if (!at || !el) return;
     const r = applyMention(text, el.selectionStart, at, b.name);
@@ -154,6 +156,9 @@ export function Composer(props: {
         {picking ? (
           <MentionList
             matches={matches}
+            label={t(
+              props.group ? "chat.composer.members" : "chat.composer.askable",
+            )}
             active={active}
             pick={pick}
             anchor={bar}

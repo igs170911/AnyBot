@@ -333,6 +333,23 @@
   cursor: default;
 }
 
+.asked-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+  margin: var(--s1) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.asked-line li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
 .asked-by {
   margin: 0 0 var(--s1);
   color: var(--sub);

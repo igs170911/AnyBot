@@ -65,6 +65,7 @@ impl Turn<'_> {
         if self.note_model_change(&first).await? && self.collapse_old().await? {
             self.reload().await?;
         }
+        self.forced = self.mentions().await?;
         let mut phase = Phase::Prepare;
         loop {
             phase = match phase {
@@ -122,6 +123,13 @@ impl Turn<'_> {
 
     /// The model answers; either that is the end, or tools were asked for.
     async fn model_step(&mut self) -> Result<Phase> {
+        // a Bot the user @-named is asked first, whatever the model would do
+        if !self.forced.is_empty() {
+            self.step_calls = std::mem::take(&mut self.forced);
+            self.cut.0 = false;
+            self.record_step().await?;
+            return Ok(Phase::Tools(self.step_calls.clone()));
+        }
         Ok(match self.call_models().await? {
             ModelEnd::Stopped => Phase::End(End::Stopped),
             ModelEnd::Failed(e) => {

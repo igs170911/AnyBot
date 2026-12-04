@@ -12,21 +12,21 @@ use crate::projection::{Item, Status, project};
 use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Reply, results_in};
 
-fn sys(r: &Request) -> String {
+pub(super) fn sys(r: &Request) -> String {
     r.messages
         .first()
         .map(anybot_provider::Message::text_joined)
         .unwrap_or_default()
 }
 
-fn last(r: &Request) -> String {
+pub(super) fn last(r: &Request) -> String {
     r.messages
         .last()
         .map(anybot_provider::Message::text_joined)
         .unwrap_or_default()
 }
 
-fn asking(bot: &str, question: &str) -> Reply {
+pub(super) fn asking(bot: &str, question: &str) -> Reply {
     let args = json!({ "bot": bot, "question": question });
     Reply::calls(&[("a1", "ask_bot", args)])
 }
@@ -45,7 +45,7 @@ fn simple(r: &Request) -> Reply {
 }
 
 /// Another Bot with the models of the first one; returns its id.
-async fn add_bot(l: &L, name: &str) -> i64 {
+pub(super) async fn add_bot(l: &L, name: &str) -> i64 {
     let bot =
         l.db.create_bot(NewBot {
             name: name.into(),
@@ -343,7 +343,7 @@ fn a_result_says_why_there_is_no_answer() {
 }
 
 /// A gate that lets everything through except asking the Bot called 丙.
-struct NotBing(std::sync::Arc<dyn anybot_tools::Gate>);
+pub(super) struct NotBing(pub(super) std::sync::Arc<dyn anybot_tools::Gate>);
 
 impl anybot_tools::Gate for NotBing {
     fn check<'a>(

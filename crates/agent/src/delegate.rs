@@ -8,6 +8,10 @@
 //! that led here; that is what the chain checks and the chat's links read.
 
 #[cfg(test)]
+mod fixed_tests;
+#[cfg(test)]
+mod mention_tests;
+#[cfg(test)]
 mod tests;
 
 use std::sync::Arc;
@@ -145,6 +149,38 @@ impl Agent {
         Ok(chain)
     }
 
+    /// The arguments of the `ask_bot` calls the thread's last message stands
+    /// for: one per other Bot it `@`-names, with the message as the question.
+    /// Nothing if the message was itself a Bot's question.
+    pub(crate) async fn mention_asks(&self, thread_id: i64, who: i64) -> Result<Vec<Value>> {
+        let history = self.db().thread_history(thread_id).await?;
+        let Some(body) = history
+            .iter()
+            .rev()
+            .find(|e| e.data.kind == "chat.user")
+            .and_then(|e| serde_json::from_str::<Value>(&e.data.body).ok())
+        else {
+            return Ok(Vec::new());
+        };
+        let text = body["text"].as_str().unwrap_or_default().trim().to_owned();
+        if text.is_empty() || !body["asked_by"].is_null() {
+            return Ok(Vec::new());
+        }
+        let names: Vec<(i64, String)> = self
+            .db()
+            .list_bots(false)
+            .await?
+            .into_iter()
+            .filter(|b| b.kind == "bot" && b.id != who)
+            .map(|b| (b.id, b.name))
+            .collect();
+        Ok(crate::group::mentions(&text, &names)
+            .into_iter()
+            .filter_map(|id| names.iter().find(|(i, _)| *i == id))
+            .map(|(_, name)| json!({ "bot": name, "question": text }))
+            .collect())
+    }
+
     async fn ask_bot(&self, args: &Value, ctx: &ToolContext) -> Result<ToolOutput> {
         let text = |k: &str| args[k].as_str().unwrap_or_default().trim().to_owned();
         let (name, question) = (text("bot"), text("question"));
@@ -158,21 +194,32 @@ impl Agent {
             Err(why) => return Ok(ToolOutput::error(why)),
         };
         let me = bots.iter().find(|b| b.id == ctx.bot_id);
+        let title: String = format!("@{}", me.map_or("?", |b| b.name.as_str()))
+            .chars()
+            .take(40)
+            .collect();
+        let thread = self
+            .db()
+            .asked_thread(target.id, ctx.bot_id, title)
+            .await?
+            .ok_or(crate::error::Error::NotFound)?;
+        let mut link = json!({ "kind": "asked_bot", "bot_id": target.id, "thread_id": thread.id });
+        // the link is there while the Bot works, so the user can open its conversation
+        let live = json!({ "id": ctx.call_id, "text": "", "detail": link });
+        let call_seq = ctx.emit("tool.progress", &live).await?;
         let asked_by = json!({
             "bot_id": ctx.bot_id,
             "name": me.map_or("?", |b| b.name.as_str()),
             "thread_id": ctx.thread_id,
             "turn_id": ctx.turn_id,
+            "seq": call_seq,
             "chain": chain,
         });
-        let thread = self.create_thread(target.id).await?;
-        let link = json!({ "kind": "asked_bot", "bot_id": target.id, "thread_id": thread.id });
-        // the link is there while the Bot works, so the user can open its conversation
-        let live = json!({ "id": ctx.call_id, "text": "", "detail": link });
-        ctx.emit("tool.progress", &live).await?;
-        let (mut ended, mut stop) = self
+        let (mut ended, mut stop, asked_seq) = self
             .start_asked(&thread, &question, &asked_by, &ctx.call_id)
             .await?;
+        // the question's place in the conversation, for the link from the answer
+        link["seq"] = json!(asked_seq);
         let _ = ended.wait_for(|over| *over).await;
         stop.armed = false;
         let items = project(&self.db().thread_history(thread.id).await?);
@@ -188,13 +235,24 @@ impl Agent {
         question: &str,
         asked_by: &Value,
         call_id: &str,
-    ) -> Result<(watch::Receiver<bool>, StopWithMe)> {
+    ) -> Result<(watch::Receiver<bool>, StopWithMe, u64)> {
+        // the thread is the one these two Bots always use: wait while it is busy
         let l = self.lock_of(thread.id);
-        let _g = l.lock().await;
+        let _g = loop {
+            let g = l.clone().lock_owned().await;
+            let Some(busy) = self.active(thread.id) else {
+                break g;
+            };
+            drop(g);
+            let _ = busy.ended.subscribe().wait_for(|over| *over).await;
+        };
         let body = json!({ "text": question, "asked_by": asked_by });
         let mut e = thread_event(thread, "chat.user", &body);
-        e.client_id = Some(format!("ask-{call_id}-{}", thread.id));
-        self.db().append(e).await?;
+        e.client_id = Some(format!(
+            "ask-{}-{}-{call_id}",
+            asked_by["thread_id"], asked_by["turn_id"]
+        ));
+        let asked_seq = self.db().append(e).await?;
         self.db().touch_thread(thread.id).await?;
         self.start(thread);
         let ended = self
@@ -205,7 +263,7 @@ impl Agent {
             thread_id: thread.id,
             armed: true,
         };
-        Ok((ended, stop))
+        Ok((ended, stop, asked_seq))
     }
 
     /// The Bots `who` may ask, one line each (`name: description`, or just the

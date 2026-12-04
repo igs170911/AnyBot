@@ -78,6 +78,42 @@ fn clean_title(title: &str) -> Result<Option<String>> {
 }
 
 impl Db {
+    /// The conversation of `bot_id` that holds the questions `asker` puts to
+    /// it: the one not deleted, else a new one titled `title`. `None` if
+    /// `bot_id` does not exist.
+    pub async fn asked_thread(
+        &self,
+        bot_id: i64,
+        asker: i64,
+        title: String,
+    ) -> Result<Option<Thread>> {
+        self.write(move |conn| {
+            let found = conn
+                .query_row(
+                    &format!(
+                        "SELECT {THREAD_COLUMNS} FROM threads
+                         WHERE bot_id = ?1 AND asked_by_bot = ?2 AND deleted_ms IS NULL
+                         ORDER BY id LIMIT 1"
+                    ),
+                    params![bot_id, asker],
+                    thread_row,
+                )
+                .optional()?;
+            if found.is_some() {
+                return Ok(found);
+            }
+            let Some(t) = insert_thread(conn, bot_id)? else {
+                return Ok(None);
+            };
+            conn.execute(
+                "UPDATE threads SET asked_by_bot = ?1, title_custom = ?2 WHERE id = ?3",
+                params![asker, title, t.id],
+            )?;
+            load(conn, t.id)
+        })
+        .await
+    }
+
     /// A new, empty thread for the Bot. `None` if there is no such Bot.
     pub async fn create_thread(&self, bot_id: i64) -> Result<Option<Thread>> {
         self.write(move |conn| insert_thread(conn, bot_id)).await

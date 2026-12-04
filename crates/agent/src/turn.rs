@@ -31,6 +31,7 @@ mod machine;
 mod machine_call_tests;
 #[cfg(test)]
 mod machine_tests;
+mod mention;
 #[cfg(test)]
 mod own_tools_tests;
 #[cfg(test)]
@@ -183,6 +184,9 @@ struct Turn<'a> {
     /// The last call stopped at the output limit, and how many times the
     /// answer was continued after that (#292).
     cut: (bool, u32),
+    /// Calls the first step makes instead of asking the model: the Bots the
+    /// user @-named (#449 9.2).
+    forced: Vec<Call>,
 }
 
 fn thinking_of(s: &str) -> Thinking {

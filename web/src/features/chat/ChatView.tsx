@@ -3,6 +3,7 @@ import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
 import type { Decision } from "../../lib/loopApi";
+import { useMentionBots } from "../../lib/mentions";
 import { go } from "../../lib/router";
 import { activityText, runningStep } from "./activity";
 import { Composer } from "./Composer";
@@ -44,6 +45,8 @@ export function ChatView({
   const draft = useDraft(chat.threadId);
   const { members } = useMembers(bot);
   const isGroup = bot.kind === "group";
+  const everyone = useMentionBots();
+  const askable = everyone.filter((b) => !b.gone && b.id !== bot.id);
   const { state } = chat;
   const mood = useMood(moodOf(state));
   const answering = nowAnswering(state);
@@ -305,6 +308,7 @@ export function ChatView({
             botName={bot.name}
             botId={bot.id}
             group={isGroup ? { chat: bot, members } : undefined}
+            askable={isGroup ? undefined : askable}
             quote={quote}
             running={state.running || state.queued}
             text={draft.text}
