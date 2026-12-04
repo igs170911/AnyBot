@@ -103,18 +103,34 @@ pub(crate) fn config_from_pem(
     cert_pem: &str,
     key_pem: &str,
 ) -> Result<Arc<ServerConfig>, TlsError> {
+    let mut config = build_config(cert_pem, key_pem)?;
+    // axum is built with HTTP/1 only here; offering h2 would make browsers speak what it cannot read.
+    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    Ok(Arc::new(config))
+}
+
+fn build_config(cert_pem: &str, key_pem: &str) -> Result<ServerConfig, TlsError> {
     let chain = parse_chain(cert_pem)?;
     let key = PrivateKeyDer::from_pem_slice(key_pem.as_bytes()).map_err(|e| TlsError::Pem {
         code: "key_format",
         detail: e.to_string(),
     })?;
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let mut config = ServerConfig::builder_with_provider(provider)
+    Ok(ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()?
         .with_no_client_auth()
-        .with_single_cert(chain, key)?;
-    // axum is built with HTTP/1 only here; offering h2 would make browsers speak what it cannot read.
-    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+        .with_single_cert(chain, key)?)
+}
+
+/// The configuration for hands (FR-mach-5): always the site certificate the
+/// root signed, never an uploaded one, whether https is on or not.
+pub(crate) async fn machine_config(db: &Db, vault: &Vault) -> Result<Arc<ServerConfig>, TlsError> {
+    let row = db
+        .get_cert(CertRole::Site)
+        .await?
+        .ok_or(TlsError::Missing)?;
+    let mut config = build_config(&row.cert_pem, &key_of(db, vault, &row).await?)?;
+    config.alpn_protocols = vec![anybot_machine::pin::ALPN.to_vec()];
     Ok(Arc::new(config))
 }
 

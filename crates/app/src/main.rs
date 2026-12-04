@@ -40,7 +40,7 @@ where
 {
     let command = cli::parse_args(args).map_err(|e| format!("{e}\n{}", cli::USAGE))?;
     match command {
-        Command::Join => Err("not implemented yet".to_string()),
+        Command::Join { host, data } => join(host.as_ref(), data),
         Command::ResetPassword { data } => {
             let dir = match data {
                 Some(d) => d,
@@ -61,6 +61,22 @@ where
             serve_forever(&db, opened.path())
         }
     }
+}
+
+/// `anybot join`: pair (when given a host and a code) and work for that host until stopped.
+fn join(host: Option<&(String, String)>, data: Option<PathBuf>) -> Result<(), String> {
+    let dir = match data {
+        Some(d) => d,
+        None => data_dir::default_data_dir()?,
+    };
+    let dir = std::path::absolute(&dir).map_err(|e| format!("cannot use the folder: {e}"))?;
+    let opened = data_dir::open(&dir)?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| format!("cannot start the runtime: {e}"))?;
+    let host = host.map(|(h, c)| (h.as_str(), c.as_str()));
+    runtime.block_on(async { anybot_server::join(opened.path(), host, stop_signal()).await })
 }
 
 /// Read a setting, turning errors into a message.

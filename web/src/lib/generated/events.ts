@@ -115,15 +115,17 @@ export type SecretBody = { action: "add" | "update" | "delete" | "reveal" | "use
 /** `browser.profile` (v1): a browser profile was added or given to other Bots */
 export type BrowserProfileBody = { action: "create" | "assign"; id: number; name: string };
 /** `auth.setup` (v1): the password was set */
-export type AuthSetupBody = { device_id: string };
+export type AuthSetupBody = { device_id: string; ip?: string | null };
 /** `auth.login` (v1): a device signed in */
-export type AuthLoginBody = { device_id: string; name: string };
+export type AuthLoginBody = { device_id: string; name: string; ip?: string | null };
 /** `auth.logout` (v1): a device signed out */
 export type AuthLogoutBody = { device_id: string };
 /** `device.revoked` (v1): a device was signed out by another */
 export type DeviceRevokedBody = { device_id: string; by: string };
 /** `auth.password_reset` (v1): the password was reset on the host */
 export type AuthPasswordResetBody = { devices_logged_out: number; where: string };
+/** `machine.changed` (v1): a machine paired, went online or offline, was renamed or removed (id 0: a new one) */
+export type MachineChangedBody = { id: number };
 /** `memory.changed` (v1): a memory note was written, deleted or brought back */
 export type MemoryChangedBody = { note_id: number };
 /** `memory.carried` (v1): the memory found for a user message when it was sent (kept as it was) */
@@ -197,6 +199,7 @@ export type EventBodies = {
   "auth.logout": AuthLogoutBody;
   "device.revoked": DeviceRevokedBody;
   "auth.password_reset": AuthPasswordResetBody;
+  "machine.changed": MachineChangedBody;
   "memory.changed": MemoryChangedBody;
   "memory.carried": MemoryCarriedBody;
   "memory.noted": MemoryNotedBody;
@@ -269,6 +272,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.logout": 1,
   "device.revoked": 1,
   "auth.password_reset": 1,
+  "machine.changed": 1,
   "memory.changed": 1,
   "memory.carried": 1,
   "memory.noted": 1,

@@ -126,3 +126,38 @@ async fn the_sandbox_reads_the_rules_of_the_last_judged_call() {
         "allow all closes only AnyBot's own folder"
     );
 }
+
+// FR-gate-19, FR-mach-13
+#[tokio::test]
+async fn a_command_on_another_machine_is_asked_even_where_the_host_has_a_sandbox() {
+    let (g, s) = gate("nosb-hand", true).await;
+    let g = g.with_timeout(Duration::from_millis(50));
+    let call = |machine: serde_json::Value, id: &str| {
+        let (_tx, stop) = watch::channel(false);
+        GateCall {
+            bot_id: s.bot,
+            thread_id: s.thread,
+            turn_id: 1,
+            step: 1,
+            call_id: id.into(),
+            tool: "shell".into(),
+            category: None,
+            args: json!({"command": "ls", "machine": machine}),
+            stop,
+        }
+    };
+    assert!(matches!(
+        g.check(&call(json!("host"), "h1")).await,
+        Verdict::Allow(_)
+    ));
+    assert!(matches!(
+        g.check(&call(json!("2"), "h2")).await,
+        Verdict::Deny(_)
+    ));
+    let asked = s.db.read_since(0, 100).await.unwrap();
+    assert!(
+        asked
+            .iter()
+            .any(|e| e.data.kind == "gate.asked" && e.data.body.contains("\"machine\":\"2\""))
+    );
+}

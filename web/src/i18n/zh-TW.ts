@@ -6,6 +6,7 @@ import { chat } from "./zh/chat";
 import { err } from "./zh/err";
 import { face } from "./zh/face";
 import { lib } from "./zh/lib";
+import { machines } from "./zh/machines";
 import { manage } from "./zh/manage";
 import { memory } from "./zh/memory";
 import { models } from "./zh/models";
@@ -37,6 +38,7 @@ export const zhTW = {
   setup,
   auth,
   manage,
+  machines,
   memory,
   bots,
   avatar,

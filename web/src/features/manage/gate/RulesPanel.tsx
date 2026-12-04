@@ -11,6 +11,7 @@ import {
   targetShown,
   whatText,
 } from "../../../lib/gateText";
+import { useMachines } from "../../../lib/useMachines";
 import { Button } from "../../../ui/Button";
 import { EmptyState } from "../../../ui/EmptyState";
 import { ListRow } from "../../../ui/ListRow";
@@ -27,6 +28,7 @@ const PILL = { block: "error", ask: "wait", allow: "ok" } as const;
 
 function Row(props: { rule: GateRule; edit: () => void; changed: () => void }) {
   const { rule, edit, changed } = props;
+  useMachines();
   async function flip() {
     const body = { ...rule, enabled: !rule.enabled };
     if (

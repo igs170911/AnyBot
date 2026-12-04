@@ -4,6 +4,7 @@ mod api;
 mod auth;
 mod error;
 mod gateway;
+mod hand;
 mod lang;
 mod listen;
 mod logs;
@@ -25,6 +26,7 @@ pub use anybot_files::{WATCH_ARG, end_leftovers as end_leftover_commands, watch 
 pub use anybot_sandbox::{LAUNCH_ARG as SANDBOX_ARG, launch as sandbox_launch};
 pub use api::ScanConfig;
 pub use auth::{ResetError, reset_password};
+pub use hand::join;
 pub use listen::{FALLBACK_PORTS, bind};
 pub use logs::Logs;
 pub use state::AppState;
@@ -73,6 +75,11 @@ pub async fn serve(
     if let Err(e) = anybot_skills::seed(state.db()).await {
         eprintln!("adding the built-in skills failed: {e}");
     }
+    // the host is a machine too, named after this computer (FR-mach-3)
+    if let Err(e) = state.db().ensure_host_name(tls::hostname()).await {
+        eprintln!("naming the host machine failed: {e}");
+    }
+    tokio::spawn(machine_events(state.clone()));
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));
     tokio::spawn(logs::trace_turns(state.clone()));
@@ -147,6 +154,24 @@ async fn nightly_journal(state: AppState) {
         if let Err(e) = state.curation().journal(tail).await {
             eprintln!("writing the journals failed: {e}");
         }
+    }
+}
+
+/// Every machine that pairs, goes online or offline is written as an event, so every open page updates.
+async fn machine_events(state: AppState) {
+    let mut changes = state.hub().changes();
+    loop {
+        let id = tokio::select! {
+            r = changes.recv() => match r {
+                Ok(id) => id,
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => 0,
+                Err(_) => return,
+            },
+            () = state.shutting_down() => return,
+        };
+        let body = serde_json::json!({ "id": id });
+        let e = anybot_store::NewEvent::new("machine.changed", "system", body.to_string());
+        let _ = state.db().append(e).await;
     }
 }
 

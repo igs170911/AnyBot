@@ -22,6 +22,7 @@ pub(crate) use certs::{
 };
 pub(crate) use downloads::routes as download_routes;
 pub(crate) use mux::{Mux, Peer};
+pub(crate) use names::hostname;
 pub(crate) use redirect::{Plain, to_https};
 
 fn msg(code: &str, params: &[(&str, &str)]) -> String {
@@ -77,6 +78,8 @@ pub struct Tls {
 struct Inner {
     enabled: AtomicBool,
     config: RwLock<Option<Arc<ServerConfig>>>,
+    /// What hands are answered with (FR-mach-5), ready whether https is on or not.
+    machine: RwLock<Option<Arc<ServerConfig>>>,
     names: Option<Vec<String>>,
 }
 
@@ -101,6 +104,32 @@ impl Tls {
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
+    }
+
+    /// The certificate to answer a hand's TLS connection with.
+    pub(crate) fn machine_config(&self) -> Option<Arc<ServerConfig>> {
+        self.inner
+            .machine
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Make sure the authority and the site certificate exist and hands can
+    /// connect over TLS, whether https is on or not.
+    pub(crate) async fn refresh_machine(
+        &self,
+        db: &anybot_store::Db,
+        vault: &anybot_store::Vault,
+    ) -> Result<(), TlsError> {
+        certs::ensure(db, vault, &self.names(), time::OffsetDateTime::now_utc()).await?;
+        let config = certs::machine_config(db, vault).await?;
+        *self
+            .inner
+            .machine
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(config);
+        Ok(())
     }
 
     /// The names a site certificate must cover now.
@@ -146,6 +175,8 @@ impl Tls {
         db: &anybot_store::Db,
         vault: &anybot_store::Vault,
     ) -> Result<(), TlsError> {
+        // hands always need the site certificate, whatever the https setting says
+        self.refresh_machine(db, vault).await?;
         let (on, _) = db
             .get_setting("server.https", anybot_store::ViewCtx::default())
             .await?;

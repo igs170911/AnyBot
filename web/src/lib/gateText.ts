@@ -4,6 +4,7 @@ import type { Key } from "../i18n";
 import { t } from "../i18n";
 import { zhTW } from "../i18n/zh-TW";
 import type { GateRule } from "./gateApi";
+import { machineName } from "./useMachines";
 
 const WORKDIR = "{workdir}";
 
@@ -85,7 +86,7 @@ export function resultText(r: string): string {
 export function machineText(m: string): string {
   if (m === "*") return t("gate.machine.all");
   if (m === "host") return t("gate.machine.host");
-  return m;
+  return machineName(m);
 }
 
 /** A note is text, or `@code` for one of the built-in notes. */

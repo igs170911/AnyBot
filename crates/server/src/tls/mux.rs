@@ -8,10 +8,11 @@ use std::time::Duration;
 
 use axum::extract::connect_info::Connected;
 use axum::serve::{IncomingStream, Listener};
+use rustls::server::Acceptor;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
-use tokio_rustls::TlsAcceptor;
+use tokio_rustls::LazyConfigAcceptor;
 use tokio_rustls::server::TlsStream;
 
 use super::Tls;
@@ -132,8 +133,24 @@ async fn sort_out(stream: TcpStream, addr: SocketAddr, tls: &Tls) -> Option<(Mux
             },
         ));
     }
-    let config = tls.config()?;
-    let done = tokio::time::timeout(FIRST_BYTE_WAIT, TlsAcceptor::from(config).accept(stream))
+    let start = tokio::time::timeout(
+        FIRST_BYTE_WAIT,
+        LazyConfigAcceptor::new(Acceptor::default(), stream),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    // a hand says so in its hello and is answered with the certificate made for hands
+    let from_hand = start
+        .client_hello()
+        .alpn()
+        .is_some_and(|mut a| a.any(|p| p == anybot_machine::pin::ALPN));
+    let config = if from_hand {
+        tls.machine_config()?
+    } else {
+        tls.config()?
+    };
+    let done = tokio::time::timeout(FIRST_BYTE_WAIT, start.into_stream(config))
         .await
         .ok()?
         .ok()?;

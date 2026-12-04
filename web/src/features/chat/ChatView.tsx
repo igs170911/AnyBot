@@ -9,6 +9,7 @@ import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
 import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
+import { MachineBar } from "./MachineBar";
 import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
@@ -297,6 +298,9 @@ export function ChatView({
               </RowButton>
             </p>
           ))}
+          {chat.threadId !== null ? (
+            <MachineBar threadId={chat.threadId} />
+          ) : null}
           <Composer
             botName={bot.name}
             botId={bot.id}

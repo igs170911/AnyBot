@@ -95,7 +95,9 @@ impl Turn<'_> {
         let began = Instant::now();
         let tool = self.tools.iter().find(|t| t.name() == call.name).cloned();
         let schema = tool.as_ref().map_or(Value::Null, |t| t.schema());
-        let (args, several) = super::args::parse(&call.args_json, &schema).unwrap_or_default();
+        let (mut args, several) = super::args::parse(&call.args_json, &schema).unwrap_or_default();
+        // which machine the call is for goes into its arguments before anyone judges it (FR-mach-11)
+        let placed = self.place(&call.name, &mut args).await;
         let shown = match several {
             None if !args.is_null() => args.clone(),
             _ => json!(call.args_json),
@@ -106,6 +108,9 @@ impl Turn<'_> {
         }
         self.emit_step("tool.call", body).await?;
         let over = |ran| Ok(Admit::Over(ran, false));
+        if let Err(text) = placed {
+            return over(self.finished(call, "failed", &text, began).await?);
+        }
         let Some(tool) = tool else {
             let text = crate::words::no_such_tool(&call.name);
             return over(self.finished(call, "failed", &text, began).await?);
@@ -169,10 +174,17 @@ impl Turn<'_> {
             permit: r.permit,
         };
         let mut stop = self.stop.clone();
+        let machines = self.agent.toolbox().machines();
+        let hand = super::place::hand_of(&r.args).filter(|_| machines.remote(&call.name));
         let out = tokio::select! {
             biased;
             _ = stop.wait_for(|v| *v) => None,
-            o = r.tool.run(r.args, ctx) => Some(o),
+            o = async {
+                match hand {
+                    Some(id) => machines.run(id, &call.name, r.args, ctx).await,
+                    None => r.tool.run(r.args, ctx).await,
+                }
+            } => Some(o),
         };
         match out {
             None => {

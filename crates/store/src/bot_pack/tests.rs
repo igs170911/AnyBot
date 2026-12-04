@@ -192,3 +192,34 @@ async fn stored(db: &Db, key: &'static str) -> i64 {
     .await
     .unwrap()
 }
+
+// FR-bot-9, FR-mach-11
+#[tokio::test]
+async fn a_file_leaves_out_the_machines_of_this_host_and_a_copy_keeps_them() {
+    let db = Db::open(&temp_dir("pack-machines")).unwrap();
+    let id = sample(&db).await;
+    let nas = db
+        .add_machine(
+            "nas".into(),
+            "h".into(),
+            String::new(),
+            "{}".into(),
+            "1".into(),
+        )
+        .await
+        .unwrap();
+    db.allow_machine(id, nas).await.unwrap();
+    db.set_setting(
+        "bot.machine_default",
+        Target::Bot(id),
+        json!(nas.to_string()),
+        "t",
+    )
+    .await
+    .unwrap();
+    let file = db.export_bot(id, true).await.unwrap();
+    assert!(file["settings"].get("bot.machines").is_none());
+    assert!(file["settings"].get("bot.machine_default").is_none());
+    let copy = db.export_bot(id, false).await.unwrap();
+    assert!(copy["settings"].get("bot.machines").is_some());
+}

@@ -7,10 +7,12 @@ import {
   actionText,
   categories,
   categoryText,
+  machineText,
   resultText,
   targetShown,
   targetStored,
 } from "../../../lib/gateText";
+import { machineOptions, useMachines } from "../../../lib/useMachines";
 import { Dialog } from "../../../ui/Dialog";
 import { FieldRow } from "../../../ui/FieldRow";
 import { Select } from "../../../ui/Select";
@@ -52,6 +54,7 @@ export function RuleDialog(props: {
   const { rule, bot, onClose, onSaved } = props;
   const [d, setD] = useState<RuleDraft>(() => start(rule));
   const [busy, setBusy] = useState(false);
+  const machines = useMachines();
   const set = (p: Partial<RuleDraft>) => setD((x) => ({ ...x, ...p }));
   const pickCategory = (category: string) =>
     set({ category, action: actionsOf(category)[0] ?? "*" });
@@ -118,10 +121,11 @@ export function RuleDialog(props: {
         </div>
       </FieldRow>
       <FieldRow label={t("gate.rules.machine")} stacked>
-        <TextField
-          aria-label={t("gate.rules.machine")}
+        <Select
+          label={t("gate.rules.machine")}
           value={d.machine}
-          onChange={(e) => set({ machine: e.target.value })}
+          options={machineOptions(machines, d.machine, machineText)}
+          onChange={(machine) => set({ machine })}
         />
       </FieldRow>
       <FieldRow label={t("gate.rules.result")} stacked>

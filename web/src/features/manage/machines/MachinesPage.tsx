@@ -1,0 +1,108 @@
+import { HardDrive, Plus } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { t, useT } from "../../../i18n";
+import { onServerEvent } from "../../../lib/eventStream";
+import {
+  type Machine,
+  type MachineList,
+  machinesApi,
+} from "../../../lib/machinesApi";
+import { Button } from "../../../ui/Button";
+import { EmptyState } from "../../../ui/EmptyState";
+import { ErrorNote } from "../../../ui/ErrorNote";
+import { Page } from "../../../ui/Page";
+import { Section } from "../../../ui/Section";
+import { Skeleton } from "../../../ui/Skeleton";
+import { AddMachineDialog } from "./AddMachineDialog";
+import { DevicesCard } from "./DevicesCard";
+import { EditMachineDialog } from "./EditMachineDialog";
+import { MachineRow } from "./MachineRow";
+import { RemoveMachineDialog } from "./RemoveMachineDialog";
+
+/** 管理 › 機器: the host and the hands (FR-mach-3～10), then the devices that signed in (FR-mach-17). */
+export function MachinesPage() {
+  useT();
+  const [list, setList] = useState<MachineList | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Machine | null>(null);
+  const [removing, setRemoving] = useState<Machine | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setList(await machinesApi.list());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+    // a machine paired, went online or offline, or was changed on another page
+    return onServerEvent((e) => {
+      if (e.kind === "machine.changed") void load();
+    });
+  }, [load]);
+
+  const hands = list?.machines.filter((m) => !m.is_host) ?? [];
+  return (
+    <Page kind="settings" title={t("manage.machines")}>
+      <Section
+        title={t("machines.title")}
+        action={
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Plus size={16} />
+            {t("machines.add")}
+          </Button>
+        }
+      >
+        {failed ? (
+          <ErrorNote
+            text={t("machines.loadFailed")}
+            retry={() => void load()}
+          />
+        ) : null}
+        {list === null && !failed ? <Skeleton /> : null}
+        {list?.machines.map((m) => (
+          <MachineRow
+            key={m.id}
+            machine={m}
+            hostVersion={list.host_version}
+            onEdit={() => setEditing(m)}
+            onRemove={() => setRemoving(m)}
+          />
+        ))}
+        {list && hands.length === 0 ? (
+          <EmptyState icon={HardDrive} text={t("machines.empty")} />
+        ) : null}
+      </Section>
+      <DevicesCard />
+      {adding ? (
+        <AddMachineDialog
+          machines={list?.machines ?? []}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
+      {editing ? (
+        <EditMachineDialog
+          machine={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            void load();
+          }}
+        />
+      ) : null}
+      {removing ? (
+        <RemoveMachineDialog
+          machine={removing}
+          onClose={() => setRemoving(null)}
+          onRemoved={() => {
+            setRemoving(null);
+            void load();
+          }}
+        />
+      ) : null}
+    </Page>
+  );
+}

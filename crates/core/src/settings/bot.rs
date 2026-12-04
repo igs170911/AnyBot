@@ -31,6 +31,28 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
         internal: false,
     },
+    // The machines besides the host this Bot may use (JSON list of machine refs) and where a
+    // conversation starts; the Bot page has its own row for them.
+    SettingDef {
+        key: "bot.machines",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Text {
+            default: "[]",
+            validate: any_text,
+        },
+        internal: false,
+    },
+    SettingDef {
+        key: "bot.machine_default",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Text {
+            default: "host",
+            validate: any_text,
+        },
+        internal: false,
+    },
     SettingDef {
         key: "bot.tools.browser",
         group: Group::Bot,

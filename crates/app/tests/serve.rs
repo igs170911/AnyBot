@@ -102,6 +102,7 @@ mod real {
         }
     }
 
+    // FR-mach-1
     #[tokio::test]
     async fn it_serves_on_the_configured_port_and_ends_cleanly_on_sigterm() {
         let d = prepared("serve-term", free_port()).await;
@@ -181,10 +182,16 @@ mod real {
     }
 
     #[test]
-    fn join_is_not_implemented_yet() {
-        let o = run_args(&["join"], None);
+    fn join_needs_both_a_host_and_a_code_or_a_folder_that_paired() {
+        let o = run_args(&["join", "onlyhost"], None);
         assert!(!o.status.success());
-        assert!(String::from_utf8_lossy(&o.stderr).contains("not implemented yet"));
+        assert!(String::from_utf8_lossy(&o.stderr).contains("both or neither"));
+        let home = dir("serve-join-home");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::write(home.join("master.key"), "ab".repeat(32)).unwrap();
+        let o = run_args(&["join", "--data", home.to_str().unwrap()], None);
+        assert!(!o.status.success());
+        assert!(String::from_utf8_lossy(&o.stderr).contains("has not paired"));
     }
 
     // FR-set-2

@@ -1,0 +1,158 @@
+//! `anybot join` with the real binary: a second data folder on this computer is the hand of the first (no second computer, no container).
+
+#[cfg(test)]
+mod real {
+    use std::io::{BufRead, BufReader, Read};
+    use std::net::TcpListener;
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    use anybot_store::{Db, Target};
+    use serde_json::json;
+
+    const ANYBOT: &str = env!("CARGO_BIN_EXE_anybot");
+
+    fn dir(name: &str) -> PathBuf {
+        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/app-tests")
+            .join(format!("{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+
+    fn free_port() -> u16 {
+        TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port()
+    }
+
+    /// A data folder with a master key whose settings say to listen on `port` here only.
+    async fn host_dir(name: &str, port: u16, code: &str) -> PathBuf {
+        let d = dir(name);
+        let db = Db::open(&d).unwrap();
+        std::fs::write(d.join("master.key"), "ab".repeat(32)).unwrap();
+        for (key, value) in [
+            ("server.port", json!(port)),
+            ("server.bind", json!("127.0.0.1")),
+        ] {
+            db.set_setting(key, Target::System, value, "test")
+                .await
+                .unwrap();
+        }
+        db.open_pair_code(code).await.unwrap();
+        d
+    }
+
+    fn spawn(args: &[&str], d: &Path) -> (Child, BufReader<std::process::ChildStdout>) {
+        let mut child = Command::new(ANYBOT)
+            .args(args)
+            .arg("--data")
+            .arg(d)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let out = BufReader::new(child.stdout.take().unwrap());
+        (child, out)
+    }
+
+    fn term(child: &Child) {
+        let sent = Command::new("kill")
+            .args(["-TERM", &child.id().to_string()])
+            .status()
+            .unwrap();
+        assert!(sent.success());
+    }
+
+    // FR-mach-4, FR-mach-5, FR-mach-6, FR-mach-7, NFR-mach-2, NFR-mach-7
+    #[tokio::test]
+    async fn the_same_binary_joins_a_host_and_shows_up_online() {
+        let port = free_port();
+        let host_d = host_dir("join-host", port, "123456").await;
+        let (mut host, mut host_out) = spawn(&[], &host_d);
+        let mut banner = String::new();
+        host_out.read_line(&mut banner).unwrap();
+        let addr = format!("127.0.0.1:{}", banner.trim().rsplit(':').next().unwrap());
+
+        let hand_d = dir("join-hand");
+        std::fs::create_dir_all(&hand_d).unwrap();
+        std::fs::write(hand_d.join("master.key"), "cd".repeat(32)).unwrap();
+        let pasted = Instant::now();
+        let (mut hand, mut hand_out) = spawn(&["join", &addr, "123456"], &hand_d);
+        let mut line = String::new();
+        hand_out.read_line(&mut line).unwrap();
+        assert!(line.starts_with("paired with"), "{line}");
+        assert!(hand_d.join("hand.json").is_file());
+
+        // the host lists it and has heard from it
+        let db = Db::open(&host_d).unwrap();
+        let started = Instant::now();
+        let seen = loop {
+            let all = db.list_machines().await.unwrap();
+            let hand_row = all.into_iter().find(|m| !m.is_host);
+            if let Some(m) = hand_row.filter(|m| m.last_seen_ms.is_some()) {
+                break m;
+            }
+            assert!(started.elapsed() < Duration::from_secs(5), "never online");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        };
+        // NFR-mach-2: from pasting the command to the host listing it online
+        assert!(
+            pasted.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            pasted.elapsed()
+        );
+        // an idle hand stays small (a debug build here; the spec's 30 MB is for the release build)
+        let status = std::fs::read_to_string(format!("/proc/{}/status", hand.id())).unwrap();
+        let rss_kb: u64 = status
+            .lines()
+            .find_map(|l| l.strip_prefix("VmRSS:"))
+            .and_then(|v| v.split_whitespace().next())
+            .and_then(|v| v.parse().ok())
+            .unwrap();
+        assert!(rss_kb < 48 * 1024, "{rss_kb} kB");
+        assert!(!seen.caps_json.is_empty() && seen.caps_json != "{}");
+        assert!(!seen.fingerprint.is_empty());
+
+        // a code works once: a second computer with the same code is refused
+        let other_d = dir("join-other");
+        std::fs::create_dir_all(&other_d).unwrap();
+        std::fs::write(other_d.join("master.key"), "ef".repeat(32)).unwrap();
+        let again = Command::new(ANYBOT)
+            .args(["join", &addr, "123456", "--data"])
+            .arg(&other_d)
+            .output()
+            .unwrap();
+        assert!(!again.status.success());
+        assert!(String::from_utf8_lossy(&again.stderr).contains("pairing code"));
+
+        term(&hand);
+        let mut rest = String::new();
+        hand_out.read_to_string(&mut rest).unwrap();
+        assert!(hand.wait().unwrap().success());
+        term(&host);
+        host.wait().unwrap();
+    }
+
+    #[test]
+    fn an_unreachable_host_says_so() {
+        let d = dir("join-unreachable");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("master.key"), "ab".repeat(32)).unwrap();
+        let port = free_port().to_string();
+        let out = Command::new(ANYBOT)
+            .args(["join", &format!("127.0.0.1:{port}"), "123456", "--data"])
+            .arg(&d)
+            .output()
+            .unwrap();
+        assert!(!out.status.success());
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            err.contains("cannot reach") && err.contains("firewall"),
+            "{err}"
+        );
+    }
+}

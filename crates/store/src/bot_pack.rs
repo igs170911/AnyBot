@@ -28,6 +28,11 @@ pub struct PackUse {
     pub numbered: String,
 }
 
+/// A setting that names machines by number: it means something only on this host, so a file leaves it out.
+fn names_machines(key: &str) -> bool {
+    matches!(key, "bot.machines" | "bot.machine_default")
+}
+
 /// A setting cut from the list (wiki 103): an older Bot file may still have it.
 fn cut(key: &str) -> bool {
     anybot_core::CUT_SETTINGS.contains(&key)
@@ -98,6 +103,7 @@ impl Db {
                 for def in anybot_core::SETTINGS
                     .iter()
                     .filter(|d| d.scope == Scope::Bot)
+                    .filter(|d| !(for_file && names_machines(d.key)))
                 {
                     if let Some(v) = read_row(conn, def.key, &Target::Bot(id))? {
                         out.insert(def.key.to_owned(), v);

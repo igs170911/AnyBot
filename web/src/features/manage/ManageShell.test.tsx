@@ -59,10 +59,14 @@ describe("ManageShell", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Bot");
   });
 
-  it("sections_without_a_page_yet_say_empty_and_unknown_items_fall_back_to_bots", async () => {
-    fakeApi(ROUTES);
+  it("machines_has_its_page_and_unknown_items_fall_back_to_bots", async () => {
+    fakeApi({
+      ...ROUTES,
+      "GET /machines": { machines: [], host_version: "0.1.0" },
+      "GET /devices": { devices: [] },
+    });
     const { rerender } = render(<ManageShell item="machines" />);
-    expect(screen.getByText(t("manage.empty"))).toBeTruthy();
+    expect(await screen.findByText(t("machines.empty"))).toBeTruthy();
     rerender(<ManageShell item="nonsense" />);
     expect(await screen.findByText(t("bots.defaultAll"))).toBeTruthy();
   });

@@ -208,6 +208,10 @@ pub fn asked_by(name: &str, text: &str) -> String {
         "{name} 問你：{text}\n（這是另一個 Bot 交給你的事，不是使用者直接問的；你最後的回答會交回給 {name}。）"
     )
 }
+/// The model named a machine there is not.
+pub fn no_machine(text: &str, names: &[String]) -> String {
+    format!("沒有叫「{text}」的機器；有：{}", names.join("、"))
+}
 
 #[cfg(test)]
 mod tests {

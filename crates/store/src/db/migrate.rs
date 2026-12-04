@@ -183,6 +183,18 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0043_provider_soft_delete.sql"),
     },
     Migration {
+        name: "0044_machines",
+        sql: include_str!("../../migrations/0044_machines.sql"),
+    },
+    Migration {
+        name: "0045_thread_machine",
+        sql: include_str!("../../migrations/0045_thread_machine.sql"),
+    },
+    Migration {
+        name: "0046_use_machine_harmless",
+        sql: include_str!("../../migrations/0046_use_machine_harmless.sql"),
+    },
+    Migration {
         name: "0050_ask_bot_allowed",
         sql: include_str!("../../migrations/0050_ask_bot_allowed.sql"),
     },

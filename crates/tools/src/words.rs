@@ -17,6 +17,9 @@ pub fn waited(s: f64) -> String {
 
 pub const CLIPPED: &str = "…（太長，後面的省略了）";
 
+/// A call for another machine reached a program that has none.
+pub const NO_MACHINES: &str = "沒有其他機器可以用";
+
 pub const NO_CHECKER: &str = "沒有權限閘可以核對";
 
 pub fn refused_permit(why: &str) -> String {

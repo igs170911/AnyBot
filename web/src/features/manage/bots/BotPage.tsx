@@ -17,6 +17,7 @@ import { AdvancedCard } from "./AdvancedCard";
 import { BotHeader, DefaultHeader } from "./BotHeader";
 import { FaceDialog } from "./FaceDialog";
 import { GroupMembers } from "./GroupMembers";
+import { MachinesCard } from "./MachinesCard";
 
 function Instructions({
   value,
@@ -52,6 +53,7 @@ function Cards({ who, isDefault }: { who: string; isDefault: boolean }) {
           botId={isDefault ? undefined : Number(who)}
         />
       )}
+      {settings && <MachinesCard settings={settings} set={set} />}
       {settings && (
         <RulesPanel
           bot={isDefault ? 0 : Number(who)}

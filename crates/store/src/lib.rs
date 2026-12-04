@@ -17,6 +17,7 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod machines;
 mod memory;
 mod plan_usage;
 mod providers;
@@ -51,6 +52,10 @@ pub use gate::{GateRule, NewGateRule, TEMPLATE as GATE_TEMPLATE};
 pub use groups::Group;
 pub use history::{Change, change_json};
 pub use https::{CertRole, CertRow};
+pub use machines::{
+    HOST_ID, Machine, PAIR_MAX_FAILS, PAIR_TTL_MS, PairError, hash_text, machine_ref,
+    parse_machine_ref,
+};
 pub use memory::{
     ChunkHit, ChunkIn, MemChunk, MemFilter, MemNote, MemSave, MemSource, MemStats, MemVersion,
     NoteLink, Origin, title_key,

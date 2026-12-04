@@ -13,6 +13,7 @@ import {
   unreadableText,
   whatText,
 } from "../../lib/gateText";
+import { machineOptions, useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
 import { StatusPill } from "../../ui/StatusPill";
 import "./gateCard.css";
@@ -56,6 +57,7 @@ function Drafts(props: {
   onChange: (r: CardRule[]) => void;
 }) {
   const { rules, keys, onChange } = props;
+  const machines = useMachines();
   const edit = (i: number, p: Partial<CardRule>) =>
     onChange(rules.map((r, n) => (n === i ? { ...r, ...p } : r)));
   return (
@@ -70,12 +72,9 @@ function Drafts(props: {
           />
           <Select
             label={t("gate.card.machine")}
-            value={r.machine === "*" ? "*" : "host"}
+            value={r.machine}
             onChange={(machine) => edit(i, { machine })}
-            options={[
-              { value: "*", label: machineText("*") },
-              { value: "host", label: machineText("host") },
-            ]}
+            options={machineOptions(machines, r.machine, machineText)}
           />
         </li>
       ))}
@@ -95,6 +94,8 @@ export function ApprovalCard(props: {
 }) {
   useT();
   const { card, turnId, botName } = props;
+  // names of the machines come with the page: the card shows 「在 nas 上」, not a number
+  useMachines();
   const [drafting, setDrafting] = useState<"allow" | "deny" | null>(null);
   const [rules, setRules] = useState<CardRule[]>(card.drafts);
   const [busy, setBusy] = useState(false);

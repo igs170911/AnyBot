@@ -15,6 +15,8 @@ const PUBLIC: &[&str] = &[
     "/api/auth/setup",
     "/api/auth/login",
     "/api/setup",
+    // a hand proves itself with its own key in the first message
+    "/api/machine/ws",
 ];
 
 /// Whether `Origin` (if present) names the same host as `Host`. A missing

@@ -27,6 +27,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.workdir_offline", "這台機器離線，看不到它的工作資料夾"),
     ("err.not_found_task", "找不到這個任務"),
     ("err.not_found_device", "找不到這個裝置"),
+    ("err.not_found_machine", "找不到這台機器"),
+    (
+        "err.machine_name_bad",
+        "機器名稱不能留空，名稱和別名最多 60 個字",
+    ),
+    ("err.machine_name_taken", "已經有機器用這個名稱或別名了"),
+    ("err.machine_host_fixed", "主機不能移除"),
+    ("err.machine_offline", "這台機器離線，切不過去"),
     ("err.queued_gone", "這則排隊的訊息已經不在了"),
     ("err.name_length", "名稱要 1 到 60 個字"),
     ("bot.copy_suffix", "（副本）"),
@@ -189,6 +197,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     (
         "settings.gate.ask_timeout_min.help",
         "核准卡等多久沒人回，就當作拒絕。",
+    ),
+    ("settings.bot.machines.label", "可以用的機器"),
+    (
+        "settings.bot.machines.help",
+        "這個 Bot 可以用的機器（主機一定可以）；用到清單外的機器會先問你。",
+    ),
+    ("settings.bot.machine_default.label", "預設機器"),
+    (
+        "settings.bot.machine_default.help",
+        "每段新對話一開始在哪一台機器上做事；對話裡可以隨時切換。",
     ),
     ("settings.bot.work_dir.label", "工作資料夾"),
     (
