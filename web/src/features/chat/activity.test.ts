@@ -35,4 +35,14 @@ describe("activity", () => {
       "2 個步驟 · 1 個執行中",
     );
   });
+
+  // the status line at the screen (FR scr 14, the drawer is #127)
+  it("says_which_machine_s_screen_the_bot_is_at", () => {
+    expect(
+      activityText(step("computer", { action: "click", machine: "7" })),
+    ).toBe("正在操作 7 的螢幕");
+    expect(activityText(step("computer", { action: "screenshot" }))).toBe(
+      "正在操作 host 的螢幕",
+    );
+  });
 });

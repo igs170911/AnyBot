@@ -9,7 +9,7 @@
 //! | `edit_file` | file / write | `args.path` |
 //! | `shell` | command / run, plus a file action for each path in it | `args.command` |
 //! | a tool whose `category()` is `browser` | browser / `args.action` (default `open`) | `args.url` and `args.text` |
-//! | a tool whose `category()` is `screen` | screen / `args.action` (default `operate`) | `args.app` |
+//! | a tool whose `category()` is `screen` | screen / `args.action` (`look` or `operate`); the tool asks itself with `args.judged` | `args.app`, with `args.text` and `args.title` |
 //! | `vault_list` | secret / list | `args.kind`, or `*` |
 //! | `ask_bot` | bot / ask | `args.bot` (the Bot's name) |
 //! | a tool named `mcp__<server>__<tool>` | mcp / call | `<server>/<tool>` |
@@ -35,8 +35,10 @@ pub struct Action {
     pub target: String,
     /// For a command: its words, program first.
     pub words: Vec<String>,
-    /// For a browser step: the text on the button or field.
+    /// For a browser or screen step: the text on the button or field.
     pub text: String,
+    /// For a screen step: the title of the window in front.
+    pub title: String,
     /// Only a rule that blocks can say anything about it: a word of a
     /// command that may or may not be a file.
     pub block_only: bool,
@@ -56,6 +58,7 @@ impl Action {
             target,
             words: Vec::new(),
             text: String::new(),
+            title: String::new(),
             block_only: false,
             each_time: false,
             phishing: false,
@@ -171,6 +174,7 @@ pub fn scope_of(tool: &str) -> (&'static str, &'static str) {
         n if n.starts_with("mcp__") => ("mcp", "call"),
         "vault_list" => ("secret", "list"),
         "ask_bot" => ("bot", "ask"),
+        "computer" => ("screen", "operate"),
         _ => ("tool", "run"),
     }
 }
@@ -202,10 +206,18 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
             a.text = arg(args, "text").unwrap_or("").to_lowercase();
             out.actions.push(a);
         }
+        // what the screen tool does is judged by the tool itself, once it has looked: the program,
+        // the window and the text on the button are only known then (FR-scr-10, FR-scr-12)
+        (_, Some("screen")) if args.get("judged").and_then(Value::as_bool) != Some(true) => {
+            out.deferred = true;
+        }
         (_, Some("screen")) => {
-            let app = arg(args, "app").unwrap_or("*").to_owned();
+            let app = arg(args, "app").unwrap_or("*").to_lowercase();
             let action = named(args, &["look", "operate"], "operate");
-            out.actions.push(Action::new("screen", action, app));
+            let mut a = Action::new("screen", action, app);
+            a.text = arg(args, "text").unwrap_or("").to_lowercase();
+            a.title = arg(args, "title").unwrap_or("").to_lowercase();
+            out.actions.push(a);
         }
         ("vault_list", _) => {
             let kind = arg(args, "kind").unwrap_or("*").to_owned();

@@ -15,6 +15,7 @@ pub const REMOTE_TOOLS: &[&str] = &[
     "shell",
     "terminal",
     "browser",
+    "computer",
 ];
 
 impl Machines for Hub {
@@ -53,6 +54,7 @@ mod tests {
             "shell",
             "terminal",
             "browser",
+            "computer",
         ] {
             assert!(hub.remote(t), "{t}");
         }

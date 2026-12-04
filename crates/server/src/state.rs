@@ -13,6 +13,7 @@ use anybot_memory::Memory;
 use anybot_memory::curate::Curation;
 use anybot_provider::{AcpPool, Backoff};
 use anybot_sandbox::{Engine, Jail};
+use anybot_screen::Screen;
 use anybot_store::{Db, Vault};
 use anybot_tools::Toolbox;
 use tokio::sync::{broadcast, watch};
@@ -41,7 +42,7 @@ fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-    (browser, hub): (&Browser, &Hub),
+    (browser, hub, screen): (&Browser, &Hub, &Screen),
 ) -> (Agent, Files, Curation) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
@@ -72,6 +73,7 @@ fn make_agent(
         .with_tools(files.tools())
         .with_tools(memory.tools())
         .with_tools(browser.tools(&gate.permit_check()))
+        .with_tools(screen.tools(&gate.permit_check()))
         .with_machines(Arc::new(hub.clone()))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
@@ -114,6 +116,7 @@ pub struct AppState {
     gate: PermissionGate,
     engine: Engine,
     browser: Browser,
+    screen: Screen,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
@@ -144,8 +147,23 @@ impl AppState {
             .with_gate(Arc::new(gate.clone()))
             .with_closed(Arc::new(gate.clone()))
             .with_fills(Arc::new(anybot_tools::VaultFills(vault.clone())));
-        let (agent, files, curation) =
-            make_agent(&db, &vault, backoff, &acp, &gate, &engine, (&browser, &hub));
+        let data_dir = db
+            .path()
+            .parent()
+            .map_or_else(|| ".".into(), std::path::Path::to_path_buf);
+        let screen = Screen::new(
+            crate::screen_here::backend_in(&data_dir),
+            Arc::new(gate.clone()),
+        );
+        let (agent, files, curation) = make_agent(
+            &db,
+            &vault,
+            backoff,
+            &acp,
+            &gate,
+            &engine,
+            (&browser, &hub, &screen),
+        );
         Self {
             agent,
             files,
@@ -153,6 +171,7 @@ impl AppState {
             engine,
             gate,
             browser,
+            screen,
             acp,
             db,
             vault,
@@ -181,7 +200,7 @@ impl AppState {
             &self.acp,
             &self.gate,
             &self.engine,
-            (&self.browser, &self.hub),
+            (&self.browser, &self.hub, &self.screen),
         );
         self
     }
@@ -281,6 +300,11 @@ impl AppState {
     /// The browsers (their profiles, and whether one is installed).
     pub(crate) fn browser(&self) -> &Browser {
         &self.browser
+    }
+
+    /// The screen tool of this computer.
+    pub(crate) fn screen(&self) -> &Screen {
+        &self.screen
     }
 
     /// The database.

@@ -32,6 +32,10 @@ export function StatusText(props: { mood: FaceMood; override?: string }) {
     const t = window.setInterval(() => setN((k) => k + 1), PHRASE_MS);
     return () => window.clearInterval(t);
   }, [list]);
+  if (mood === "screen")
+    return (
+      <span className="shimmer">{override ?? t("chat.status.screen")}</span>
+    );
   if (!list) return <b>{override ?? t(LABEL[mood as keyof typeof LABEL])}</b>;
   return (
     <span className="shimmer">

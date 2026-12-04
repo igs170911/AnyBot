@@ -4,6 +4,8 @@ mod asks;
 mod calls;
 mod files;
 mod pairing;
+mod recheck;
+mod screen;
 mod shut;
 mod support;
 mod use_machine;

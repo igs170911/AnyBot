@@ -161,6 +161,7 @@ version = "0.1.0"
 dependencies = [
  "anybot-core",
  "anybot-files",
+ "anybot-screen",
  "anybot-store",
  "anybot-tools",
  "base64 0.22.1",
@@ -213,6 +214,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-screen"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-screen",
+ "anybot-store",
+ "anybot-tools",
+ "flate2",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "anybot-server"
 version = "0.1.0"
 dependencies = [
@@ -226,6 +244,7 @@ dependencies = [
  "anybot-memory",
  "anybot-provider",
  "anybot-sandbox",
+ "anybot-screen",
  "anybot-skills",
  "anybot-store",
  "anybot-tools",

@@ -19,6 +19,7 @@ anybot-memory = { version = "0.1.0", path = "../memory" }
 anybot-gate = { version = "0.1.0", path = "../gate" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-sandbox = { version = "0.1.0", path = "../sandbox" }
+anybot-screen = { version = "0.1.0", path = "../screen" }
 anybot-skills = { version = "0.1.0", path = "../skills" }
 argon2 = { version = "0.5.3", features = ["std", "rand"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
@@ -50,6 +51,7 @@ zip = { version = "=9.3.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 anybot-skills = { version = "0.1.0", path = "../skills", features = ["test-support"] }
+anybot-screen = { version = "0.1.0", path = "../screen", features = ["test-support"] }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }

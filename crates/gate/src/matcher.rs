@@ -126,7 +126,8 @@ fn target_matches(r: &GateRule, a: &Action, base: &Base<'_>) -> bool {
         }
         "command" => command_matches(&r.target, &a.words),
         "browser" => browser_matches(&r.target, a),
-        "screen" | "bot" => name_match(&r.target.to_lowercase(), &a.target.to_lowercase()),
+        "screen" => screen_matches(&r.target, a),
+        "bot" => name_match(&r.target.to_lowercase(), &a.target.to_lowercase()),
         _ => glob_match(&r.target, &a.target),
     }
 }
@@ -177,6 +178,32 @@ fn browser_matches(target: &str, a: &Action) -> bool {
                 .map(str::to_lowercase)
                 .any(|word| !word.is_empty() && a.text.contains(&word))
     })
+}
+
+/// `app`, `app text:words` or `app title:words`: the words are looked for in
+/// the text on the button or in the window title, ignoring case; both may be given.
+fn screen_matches(target: &str, a: &Action) -> bool {
+    let mut parts = target.split(" text:");
+    let head = parts.next().unwrap_or("");
+    let (head, title) = match head.split_once(" title:") {
+        Some((h, t)) => (h, Some(t)),
+        None => (head, None),
+    };
+    let (words, title) = match parts.next() {
+        Some(w) => match w.split_once(" title:") {
+            Some((w, t)) => (Some(w), Some(t)),
+            None => (Some(w), title),
+        },
+        None => (None, title),
+    };
+    let has = |haystack: &str, list: &str| {
+        list.split('|')
+            .map(str::to_lowercase)
+            .any(|word| !word.is_empty() && haystack.contains(&word))
+    };
+    name_match(&head.trim().to_lowercase(), &a.target)
+        && words.is_none_or(|w| !a.text.is_empty() && has(&a.text, w))
+        && title.is_none_or(|t| !a.title.is_empty() && has(&a.title, t))
 }
 
 fn is_flag(w: &str) -> bool {

@@ -26,9 +26,9 @@ mod use_machine;
 mod words;
 
 pub use ask::{Asker, RemoteFills, RemoteGate, RemotePostCheck};
-pub use caps::{Caps, PROTOCOL, compatible};
+pub use caps::{Caps, PROTOCOL, ScreenState, compatible};
 pub use error::{DEFAULT_PORT, JoinError, split_addr};
-pub use hand::{Ended, Hand};
+pub use hand::{Ended, Hand, Rechecker};
 pub use hub::{Hub, Identity, Timing, now_ms};
 pub use join::{ANSWER_WAIT, next_msg, open, pair};
 pub use link::{Link, link_of};

@@ -19,6 +19,7 @@ fn call_of(msg: &Msg) -> Option<&str> {
     match msg {
         Msg::Done { id, .. }
         | Msg::Chunk { id, .. }
+        | Msg::Rechecked { id, .. }
         | Msg::Blob { id, .. }
         | Msg::Stream { id, .. }
         | Msg::Ask { id, .. } => Some(id),

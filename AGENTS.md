@@ -145,6 +145,7 @@ crates/
   skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 8 個、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集
   files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search
   browser/   瀏覽器工具：browser（最小 CDP 用戶端、Chromium 啟動、設定檔、17 種動作、每次換網址過權限閘）、web_fetch
+  screen/    螢幕操作：computer 工具（截圖、元件編號每個 Bot 一份、點擊打字按鍵）、遮蔽卡號驗證碼、底層介面 Backend 和假螢幕；只依賴 tools／store，底層由 server／手腳交給它
   machine/   多機：機器（主機和手腳）、配對、TLS 指紋、心跳、連線協定、遠端執行器（`anybot join` 的手腳那一端）、use_machine；只依賴 tools／store／core，手腳用的工具由 server 交給它
   memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget、背景整理（curate）和每日日誌
   agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組）
@@ -166,7 +167,7 @@ scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wik
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`memory`、`sandbox`、`skills`、`machine` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`browser`、`memory`、`sandbox`、`skills`、`machine` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`memory`、`sandbox`、`skills`、`machine` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`browser`、`screen`、`memory`、`sandbox`、`skills`、`machine` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。
@@ -181,7 +182,7 @@ docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）
 - 每個檔案第一行寫 `//!`，用一句話說這個檔案負責什麼。
 - 單元測試：短的放在同一個檔案的 `#[cfg(test)] mod tests`；長的放 `名稱/tests.rs`。跨模組或要起程序的測試放 `crates/<c>/tests/`。
 - 測試用的假伺服器和共用輔助函式放 `src/test_support.rs`（加 `#[cfg(test)]`）；錄好的資料放 `tests/fixtures/`。
-- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch）、`skills`（從 GitHub、網址安裝）和 `machine`（手腳連主機）。
+- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）和 `screen`（第一次要用時下載螢幕操作的底層）。
 - 錯誤用每個 crate 自己的 `Error` 列舉（thiserror）；給人看的訊息用中文，寫在最靠近使用者的那一層。
 - 檔案快到 500 行、函式快到 80 行：照職責拆成子模組，不要硬擠。
 

@@ -260,6 +260,16 @@ pub async fn connected_asking(
     answers: Option<Answers>,
     build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
+    connected_checking(name, timing, (answers, None), build).await
+}
+
+/// Like [`connected_asking`], and the hand can be asked to check again what it can do.
+pub async fn connected_checking(
+    name: &str,
+    timing: Timing,
+    (answers, rechecker): (Option<Answers>, Option<Arc<dyn anybot_machine::Rechecker>>),
+    build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
+) -> Connected {
     let setup = anybot_tools::test_support::setup(&format!("machine-{name}"), 0).await;
     ok(setup.db.ensure_host_name("main".into()).await, "host name");
     let certs = certs("Test Root");
@@ -296,13 +306,16 @@ pub async fn connected_asking(
         std::env::home_dir().unwrap_or_default(),
     ));
     let tools = build(permit_check, asker.clone(), rules.clone());
-    let runner = Runner::new(
+    let mut runner = Runner::new(
         (saved, key, caps()),
         (hand.db.clone(), hand.dir.clone()),
         tools,
         (check, asker, rules),
         timing,
     );
+    if let Some(r) = rechecker {
+        runner = runner.with_rechecker(r);
+    }
     let (stop, stop_rx) = watch::channel(false);
     let task = tokio::spawn(async move { runner.run(stop_rx).await });
     let conn = Connected {

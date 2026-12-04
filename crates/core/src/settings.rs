@@ -8,6 +8,7 @@ mod appearance;
 mod bot;
 mod browser;
 mod files;
+mod screen;
 mod system;
 
 /// Who a setting value belongs to.
@@ -137,6 +138,7 @@ const AREAS: &[&[SettingDef]] = &[
     bot::DEFS,
     files::DEFS,
     browser::DEFS,
+    screen::DEFS,
 ];
 
 const COUNT: usize = {

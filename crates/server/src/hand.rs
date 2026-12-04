@@ -23,7 +23,7 @@ pub(crate) fn caps_here(engine_ready: bool) -> Caps {
 }
 
 /// Whether a desktop is running here: a display socket exists (Linux), always on a Mac. A server with no desktop has none, so it reports no screen (FR-mach-23).
-fn has_screen() -> bool {
+pub(crate) fn has_screen() -> bool {
     cfg!(target_os = "macos") || has_display_in(Path::new("/tmp/.X11-unix"), Path::new("/run/user"))
 }
 
@@ -84,7 +84,8 @@ pub async fn join(
     let db = Db::open(dir).map_err(|e| format!("cannot open the database: {e}"))?;
     let vault = Vault::for_data_dir(dir);
     let engine = anybot_sandbox::Engine::detect("/proc/self/exe".into());
-    let caps = caps_here(engine.available());
+    let screen = crate::screen_here::backend_in(dir);
+    let caps = crate::screen_here::caps_now(engine.available(), screen.as_ref()).await;
     let saved = match host {
         Some((addr, code)) => {
             let saved = pair(addr, code, &hostname(), caps.clone(), (&db, &vault, dir))
@@ -131,13 +132,25 @@ pub async fn join(
             &(Arc::new(check.clone()) as Arc<dyn PermitCheck>),
         ));
     }
+    // the screen tool of this computer asks the host's gate for each action (program, window, button)
+    let permit: Arc<dyn PermitCheck> = Arc::new(check.clone());
+    let screen_tool = anybot_screen::Screen::new(
+        screen.clone(),
+        Arc::new(anybot_machine::RemoteGate::new(asker.clone())),
+    );
+    tools.extend(screen_tool.tools(&permit));
+    let engine_ready = caps.sandbox;
     let hand = Hand::new(
         (saved, key, caps),
         (db, dir.to_path_buf()),
         tools,
         (check, asker, rules),
         Timing::default(),
-    );
+    )
+    .with_rechecker(Arc::new(crate::screen_here::HandRecheck {
+        engine_ready,
+        screen,
+    }));
     let (stop_tx, stop_rx) = watch::channel(false);
     tokio::spawn(async move {
         stop.await;

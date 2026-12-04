@@ -411,4 +411,7 @@ mod protected_tests;
 mod narrow_tests;
 
 #[cfg(test)]
+mod screen_tests;
+
+#[cfg(test)]
 mod secret_tests;

@@ -186,7 +186,7 @@ async fn usage_is_per_bot_per_day_in_the_viewers_time_zone() {
         let call = json!({ "provider_id": 1, "model": "m", "input": 100, "output": 10 });
         ev(&db, bot, 10, "model.call", call).await;
     }
-    let body = json!({ "id": "1", "name": "screen", "kind": "run", "args": { "action": "click" } });
+    let body = json!({ "id": "1", "name": "computer", "kind": "run", "args": { "action": "click", "x": 3, "y": 4 } });
     ev(&db, 1, 10, "tool.call", body).await;
     db.set_provider_price(1, Some(10.0), Some(20.0))
         .await
@@ -199,7 +199,7 @@ async fn usage_is_per_bot_per_day_in_the_viewers_time_zone() {
     assert!(!one.unpriced);
     let clicks = r.tools.iter().find(|t| t.tool == "click").unwrap();
     assert_eq!((clicks.bot_id, clicks.n), (1, 1));
-    assert!(r.tools.iter().any(|t| t.tool == "screen"));
+    assert!(r.tools.iter().any(|t| t.tool == "computer"));
 }
 
 // NFR-act-5
@@ -260,4 +260,26 @@ async fn search_finds_words_in_any_event_of_the_task_only() {
     // the message itself still matches, and a word nowhere matches nothing
     assert_eq!(find("second").await.len(), 1);
     assert!(find("giraffe").await.is_empty());
+}
+
+// FR-act-16
+#[tokio::test]
+async fn only_clicks_at_a_point_of_the_screen_count_as_clicks_on_coordinates() {
+    let db = Db::open(&temp_dir("tasks-clicks")).unwrap();
+    start(&db, 1, 10, "x").await;
+    let calls = [
+        ("computer", json!({ "action": "click", "x": 1, "y": 2 })),
+        ("computer", json!({ "action": "click", "x": 1, "y": 2 })),
+        ("computer", json!({ "action": "click", "id": 5 })),
+        ("computer", json!({ "action": "click", "name": "Save" })),
+        ("computer", json!({ "action": "type", "text": "x" })),
+        ("browser", json!({ "action": "click", "id": 3 })),
+    ];
+    for (i, (name, args)) in calls.into_iter().enumerate() {
+        let body = json!({ "id": i.to_string(), "name": name, "kind": "run", "args": args });
+        ev(&db, 1, 10, "tool.call", body).await;
+    }
+    let r = db.usage_report(0, i64::MAX / 2, 0).await.unwrap();
+    let clicks = r.tools.iter().find(|t| t.tool == "click").unwrap();
+    assert_eq!(clicks.n, 2);
 }

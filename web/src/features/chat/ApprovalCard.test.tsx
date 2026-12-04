@@ -134,4 +134,26 @@ describe("ApprovalCard", () => {
     );
     expect((deny as HTMLButtonElement).disabled).toBe(false);
   });
+
+  // FR-scr-10
+  it("a_screen_action_shows_the_app_and_the_text_on_the_button", () => {
+    const a = {
+      category: "screen",
+      action: "operate",
+      target: "shop",
+      text: "pay now",
+      outcome: "ask",
+    };
+    render(
+      <ApprovalCard
+        card={card({ tool: "computer", shown: "shop", actions: [a] })}
+        turnId={1}
+        botName="Bot"
+      />,
+    );
+    expect(
+      screen.getByText("shop", { selector: "code.gate-shown" }),
+    ).not.toBeNull();
+    expect(screen.getByText('"pay now"')).not.toBeNull();
+  });
 });

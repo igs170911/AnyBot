@@ -18,7 +18,7 @@ use crate::words;
 static ASKS: AtomicU64 = AtomicU64::new(0);
 
 /// The tools whose steps a hand may put to the gate.
-const ASKABLE: &[&str] = &["browser", "read_file"];
+const ASKABLE: &[&str] = &["browser", "read_file", "computer"];
 
 /// What one call lets its hand ask for.
 #[derive(Debug)]

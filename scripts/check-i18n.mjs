@@ -30,6 +30,7 @@ const MODEL = [
   "crates/store/src/secrets/words.rs",
   "crates/skills/src/words.rs",
   "crates/machine/src/words.rs",
+  "crates/screen/src/words.rs",
   // the scripted test agent speaks Chinese so the tests can check what reaches the chat
   "crates/provider/src/bin/fake_acp_agent.rs",
 ];

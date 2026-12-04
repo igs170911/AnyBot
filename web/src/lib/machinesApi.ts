@@ -5,6 +5,12 @@ export type MachineCaps = {
   os: string;
   arch: string;
   screen: boolean;
+  /** Whether the screen tool works there; missing when it was not checked. */
+  screen_state?: {
+    ready: boolean;
+    code: string;
+    params?: Record<string, unknown> | null;
+  };
   browser: boolean;
   sandbox: boolean;
   version: string;
@@ -51,6 +57,8 @@ export const machinesApi = {
   pairCode: () => request<PairCode>("POST", "/machines/pair-code", {}),
   edit: (id: number, patch: { name?: string; alias?: string }) =>
     request<Machine>("PATCH", `/machines/${id}`, patch),
+  screenRetry: (id: number) =>
+    request<Machine>("POST", `/machines/${id}/screen/retry`, {}),
   remove: (id: number) => request<{ ok: boolean }>("DELETE", `/machines/${id}`),
   devices: () =>
     request<{ devices: DeviceRow[] }>("GET", "/devices").then((r) => r.devices),

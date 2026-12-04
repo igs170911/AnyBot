@@ -89,6 +89,8 @@ export const gateZh = {
     unrecoverable: "收不回來",
     payment: "收不回來的動作",
     screen: "影響範圍大",
+    screen_look: "只看螢幕",
+    own_web: "AnyBot 自己的網頁",
     workdir: "Bot 平常工作的地方",
     readonly: "只看不改",
     public_web: "公開網頁",

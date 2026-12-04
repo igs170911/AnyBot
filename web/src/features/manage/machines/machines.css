@@ -26,3 +26,8 @@
   color: var(--sub);
   font-size: var(--fs-caption);
 }
+
+/* the reason the screen tool is not ready, under its row, aligned with the row's text */
+.machine-screen-note {
+  padding: 0 0 var(--s2) calc(var(--s4) + var(--s2));
+}

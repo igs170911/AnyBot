@@ -13,11 +13,13 @@ import { ErrorNote } from "../../../ui/ErrorNote";
 import { Page } from "../../../ui/Page";
 import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
+import { saving } from "../../../ui/toastStore";
 import { AddMachineDialog } from "./AddMachineDialog";
 import { DevicesCard } from "./DevicesCard";
 import { EditMachineDialog } from "./EditMachineDialog";
 import { MachineRow } from "./MachineRow";
 import { RemoveMachineDialog } from "./RemoveMachineDialog";
+import { ScreenCard } from "./ScreenCard";
 
 /** 管理 › 機器: the host and the hands (FR-mach-3～10), then the devices that signed in (FR-mach-17). */
 export function MachinesPage() {
@@ -70,12 +72,19 @@ export function MachinesPage() {
             hostVersion={list.host_version}
             onEdit={() => setEditing(m)}
             onRemove={() => setRemoving(m)}
+            onRetryScreen={() =>
+              void saving(
+                () => machinesApi.screenRetry(m.id),
+                t("machines.screenRetried"),
+              ).then(() => load())
+            }
           />
         ))}
         {list && hands.length === 0 ? (
           <EmptyState icon={HardDrive} text={t("machines.empty")} />
         ) : null}
       </Section>
+      <ScreenCard />
       <DevicesCard />
       {adding ? (
         <AddMachineDialog

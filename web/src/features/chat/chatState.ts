@@ -17,13 +17,22 @@ export function nowAnswering(state: ChatState) {
   return { speaker: last.speaker, nth: last.nth, total: last.total };
 }
 
-export type FaceMood = "idle" | "think" | "type" | "done" | "fail";
+export type FaceMood = "idle" | "think" | "type" | "screen" | "done" | "fail";
 
 /** How the Bot's face looks above the input. */
 export function moodOf(state: ChatState): FaceMood {
   const last = [...state.items].reverse().find((i) => i.kind === "bot");
   if (last?.kind !== "bot") return "idle";
-  if (last.status === "running") return last.text === "" ? "think" : "type";
+  if (last.status === "running") {
+    // the Bot is at the screen (FR-scr-14): its face shows it
+    if (
+      (last.steps ?? []).some(
+        (s) => s.state === "running" && s.name === "computer",
+      )
+    )
+      return "screen";
+    return last.text === "" ? "think" : "type";
+  }
   if (last.status === "done") return "done";
   if (last.status === "failed") return "fail";
   return "idle";

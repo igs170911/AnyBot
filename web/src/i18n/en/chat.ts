@@ -71,6 +71,7 @@ export const chat: Messages["chat"] = {
     think3: "Collecting thoughts",
     type1: "Writing a reply",
     type2: "Putting the answer together",
+    screen: "Using the screen",
     idle: "Ready",
     done: "Done",
     fail: "Something went wrong",
@@ -217,6 +218,7 @@ export const chat: Messages["chat"] = {
     list: "Looking in {path}",
     search: "Searching for {pattern}",
     terminal: "Using the terminal",
+    screen: "Using the screen of {machine}",
     tool: "Using {name}",
   },
   stepsLine: {

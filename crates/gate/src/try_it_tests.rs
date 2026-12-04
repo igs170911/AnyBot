@@ -159,7 +159,7 @@ async fn screen_input_is_look_or_operate() {
     );
     let any = judged(&g, &s, "screen", "anything", "Firefox").await;
     assert_eq!(any.results[0].0.action, "operate");
-    assert_eq!(any.results[0].0.target, "Firefox");
+    assert_eq!(any.results[0].0.target, "firefox");
 }
 
 #[tokio::test]

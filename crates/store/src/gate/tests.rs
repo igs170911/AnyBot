@@ -231,3 +231,53 @@ async fn an_older_bot_gets_asking_another_bot_allowed_once() {
         "not doubled"
     );
 }
+
+const MIGRATION_0051: &str = include_str!("../../migrations/0051_screen_rules.sql");
+
+fn screen_rules(rules: &[crate::GateRule]) -> Vec<(String, String, String)> {
+    let mut v: Vec<_> = rules
+        .iter()
+        .filter(|r| r.category == "screen")
+        .map(|r| (r.action.clone(), r.result.clone(), r.note.clone()))
+        .collect();
+    v.sort();
+    v
+}
+
+#[tokio::test]
+async fn an_older_bot_gets_the_screen_rules_once_and_loses_the_ask_everything_rule() {
+    let db = Db::open(&temp_dir("gate-0051")).unwrap();
+    let want = [
+        ("look", "allow", "@screen_look"),
+        ("operate", "ask", "@payment"),
+        ("operate", "block", "@own_web"),
+    ]
+    .map(|(a, b, c)| (a.to_owned(), b.to_owned(), c.to_owned()));
+    assert_eq!(
+        screen_rules(&db.gate_rules(7).await.unwrap()),
+        want,
+        "new Bots start with them"
+    );
+    // a Bot made before this: only the old rule, which asked about everything
+    for r in db.gate_rules(7).await.unwrap() {
+        if r.category == "screen" {
+            db.gate_delete_rule(r.id).await.unwrap();
+        }
+    }
+    db.write(|c| {
+        Ok(c.execute(
+            "INSERT INTO gate_rules (bot_id, category, action, target, machine, result, note, enabled, sort, created_ms)
+             VALUES (7, 'screen', 'operate', '*', '*', 'ask', '@screen', 1, 99, 0)",
+            [],
+        )
+        .map(|_| ())?)
+    })
+    .await
+    .unwrap();
+    for _ in 0..2 {
+        db.write(|c| Ok(c.execute_batch(MIGRATION_0051)?))
+            .await
+            .unwrap();
+    }
+    assert_eq!(screen_rules(&db.gate_rules(7).await.unwrap()), want);
+}
