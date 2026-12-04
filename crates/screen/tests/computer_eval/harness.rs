@@ -107,6 +107,7 @@ impl Eval {
         } else {
             check(&out)
         };
+        let _ = std::fs::write(self.dir.join(format!("{n:02}.txt")), &out.text);
         let shot = self.keep_picture(n, label, before);
         eprintln!("{n:02} {label}: {} ({ms} ms)", verdict.is_ok());
         self.last.clone_from(&out.text);

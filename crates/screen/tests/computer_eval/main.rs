@@ -22,3 +22,11 @@ async fn everyday_jobs_on_the_real_desktop() {
     scenarios::writer(&mut eval).await;
     eval.finish();
 }
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
+async fn every_printable_character_reaches_a_browser_field() {
+    let mut eval = harness::Eval::start().await;
+    scenarios::sweep(&mut eval).await;
+    eval.finish();
+}

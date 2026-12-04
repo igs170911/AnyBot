@@ -15,6 +15,11 @@ const BOUND_ALONE: [u32; 18] = [
     67, 99, 113, 114, 115, 116, 119, 140, 142, 161, 163, 164, 165, 190, 191, 192, 193, 194,
 ];
 
+/// Keys with no name in the kernel's table (84, 112) or a rarely-used one (KPJPCOMMA 95, LINEFEED 101): Chromium
+/// throws away a key it cannot name, so the letters d, o, r and `}` that sat on them never arrived (#514, tried on
+/// Hyprland 12-05 by typing every printable character into a Chromium field).
+const UNNAMED: [u32; 4] = [84, 95, 101, 112];
+
 /// Keys that are modifiers or lock keys on a normal keyboard.
 const MODIFIERS: [u32; 10] = [29, 42, 54, 56, 58, 69, 70, 97, 100, 125];
 
@@ -24,7 +29,13 @@ const MODIFIERS: [u32; 10] = [29, 42, 54, 56, 58, 69, 70, 97, 100, 125];
 /// remains is far more than the ASCII set needs.
 pub fn pool() -> Vec<u32> {
     (8..=195)
-        .filter(|c| !BOUND_ALONE.contains(c) && !MODIFIERS.contains(c) && *c != 126 && *c != 127)
+        .filter(|c| {
+            !BOUND_ALONE.contains(c)
+                && !UNNAMED.contains(c)
+                && !MODIFIERS.contains(c)
+                && *c != 126
+                && *c != 127
+        })
         .collect()
 }
 
@@ -143,7 +154,9 @@ mod tests {
             assert!(!p.contains(&bad), "{bad}");
         }
         // no modifier or lock key, and nothing above what reaches a program
-        for bad in [29, 42, 54, 56, 58, 97, 100, 125, 126, 196, 224] {
+        for bad in [
+            29, 42, 54, 56, 58, 97, 100, 125, 126, 196, 224, 84, 95, 101, 112,
+        ] {
             assert!(!p.contains(&bad), "{bad}");
         }
         assert!(p.windows(2).all(|w| w[0] < w[1]));

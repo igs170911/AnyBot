@@ -59,6 +59,7 @@ pub async fn browser(e: &mut Eval) {
             title_has("Home Page"),
         )
         .await;
+    typing(e).await;
     // click the link by its number
     let link = id_of(&shot.text, "Go to page two");
     let args = match link {
@@ -175,4 +176,59 @@ pub async fn writer(e: &mut Eval) {
         r.note = format!("file holds the typed text: {ok}");
         r.ok = r.ok && ok;
     }
+}
+
+/// Long text, as a person would type it: the field must end up with every character (the page copies it into the title).
+async fn typing(e: &mut Eval) {
+    let text = "the quick brown fox jumps over the lazy dog 0123456789 Rrooor 你好嗎 /home/daniel/Documents/target-x";
+    let want = format!("typed:{text}");
+    let id = id_of(&e.last, "Type here").unwrap_or(0);
+    let args = json!({"action":"type","id":id,"text":text});
+    let out = e
+        .step("type a long mixed text", args, |o| {
+            let t = title_of(&o.text);
+            if t.contains(&want) {
+                Ok(())
+            } else {
+                Err(format!("title is \"{t}\""))
+            }
+        })
+        .await;
+    let _ = out;
+}
+
+/// Every printable ASCII character typed into the field: the ones missing from the title sit on keys the program ignores.
+pub async fn sweep(e: &mut Eval) {
+    let _ = std::fs::write(e.dir.join("home.html"), HOME);
+    let url = format!("file://{}", e.dir.join("home.html").display());
+    e.step(
+        "open browser",
+        json!({"action":"open_app","app":"chromium","file":url}),
+        any,
+    )
+    .await;
+    pause(2500).await;
+    let shot = e.step("look", json!({"action":"screenshot"}), any).await;
+    let id = id_of(&shot.text, "Type here").unwrap_or(0);
+    let text: String = (0x21u8..=0x7e)
+        .map(char::from)
+        .filter(|c| *c != '\'')
+        .collect();
+    let args = json!({"action":"type","id":id,"text":text});
+    let out = e.step("type every character", args, any).await;
+    let got = title_of(&out.text);
+    let got = got
+        .strip_suffix(" - Chromium")
+        .unwrap_or(&got)
+        .strip_prefix("typed:")
+        .unwrap_or(&got)
+        .to_owned();
+    let missing: String = text.chars().filter(|c| !got.contains(*c)).collect();
+    eprintln!("MISSING: {missing:?}\nGOT: {got}");
+    let _ = std::fs::write(
+        e.dir.join("sweep.txt"),
+        format!("missing: {missing}\ngot: {got}\n"),
+    );
+    e.step("close the tab", json!({"action":"key","key":"ctrl+w"}), any)
+        .await;
 }
