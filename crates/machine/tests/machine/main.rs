@@ -3,6 +3,7 @@
 mod asks;
 mod calls;
 mod files;
+mod live;
 mod pairing;
 mod recheck;
 mod screen;

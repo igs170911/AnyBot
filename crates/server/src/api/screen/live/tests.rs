@@ -88,3 +88,47 @@ async fn a_screen_that_is_not_ready_says_why_and_is_not_looked_at() {
     drop(rx);
     let _ = task.await;
 }
+
+// FR-mach-23, FR-scr-24
+#[tokio::test]
+async fn a_hand_without_a_screen_or_offline_is_told_so_and_nothing_is_watched() {
+    let (_fake, state) = start("live_hand");
+    let nas = state
+        .db()
+        .add_machine(
+            "nas".into(),
+            "k".into(),
+            "f".into(),
+            anybot_machine::Caps::here(false, false, true).to_json(),
+            "0.1.0".into(),
+        )
+        .await
+        .unwrap();
+    let with = state
+        .db()
+        .add_machine(
+            "studio".into(),
+            "k2".into(),
+            "f2".into(),
+            anybot_machine::Caps::here(true, false, true).to_json(),
+            "0.1.0".into(),
+        )
+        .await
+        .unwrap();
+    for (id, screen) in [(nas, false), (with, true)] {
+        let m = state.db().get_machine(id).await.unwrap().unwrap();
+        let (tx, mut rx) = mpsc::channel(4);
+        let task = tokio::spawn(pump(state.clone(), m, tx));
+        let first = named(&next(&mut rx, Duration::from_secs(5)).await.unwrap());
+        assert!(
+            first.contains(&format!("\\\"screen\\\":{screen}")),
+            "{first}"
+        );
+        // not connected: not ready, so no picture
+        assert!(first.contains("\\\"ready\\\":false"), "{first}");
+        assert!(next(&mut rx, Duration::from_millis(800)).await.is_none());
+        drop(rx);
+        let _ = task.await;
+    }
+    assert_eq!(state.hub().viewers(with), 0);
+}

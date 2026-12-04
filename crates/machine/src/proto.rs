@@ -8,6 +8,11 @@ use crate::Caps;
 /// The `kind` of a [`Msg::Stream`] that carries the output so far of a command.
 pub const PROGRESS: &str = "progress";
 
+/// The `id` of the [`Msg::Stream`] frames of a screen being watched.
+pub const LIVE_STREAM: &str = "live";
+/// The `kind` of those frames; `data` is the JSON text the web page gets as a `frame` event.
+pub const LIVE_SCREEN: &str = "screen";
+
 /// A result longer than this many characters is sent in pieces.
 pub const CHUNK_CHARS: usize = 200_000;
 /// A file goes over in pieces of this many bytes (before base64).
@@ -71,6 +76,11 @@ pub enum Msg {
     Recheck { id: String },
     /// Hand to host: what the hand can do now, after a [`Msg::Recheck`].
     Rechecked { id: String, caps: Caps },
+    /// Host to hand: start (`on`) or stop sending the picture of the screen as [`Msg::Stream`] frames
+    /// (`id` [`LIVE_STREAM`], `kind` [`LIVE_SCREEN`]). Every `on` sends a picture again at once.
+    Watch { on: bool },
+    /// Host to hand: the person's click, wheel turn or key on the screen, as the web page sent it.
+    Input { input: Value },
     /// Host to hand: stop the call.
     Cancel { id: String },
     /// Hand to host: a question about call `id` that only the host can answer (the `ask` module).
@@ -163,6 +173,23 @@ mod tests {
         assert_eq!(Msg::parse("not json"), None);
         assert_eq!(Msg::parse("{\"t\":\"nope\"}"), None);
         assert_eq!(Msg::parse(&Msg::Beat.to_text()), Some(Msg::Beat));
+    }
+
+    #[test]
+    fn watching_and_input_messages_round_trip() {
+        for m in [
+            Msg::Watch { on: true },
+            Msg::Input {
+                input: json!({"type": "click", "x": 1, "y": 2, "w": 3, "h": 4}),
+            },
+            Msg::Stream {
+                id: LIVE_STREAM.into(),
+                kind: LIVE_SCREEN.into(),
+                data: "{}".into(),
+            },
+        ] {
+            assert_eq!(Msg::parse(&m.to_text()), Some(m));
+        }
     }
 
     // big results go in pieces

@@ -81,7 +81,11 @@ async fn input(
             .await
             .map_err(|_| ApiError::bad("screen_input"))?;
     } else {
-        return Err(ApiError::clash("screen_none"));
+        state
+            .hub()
+            .screen_input(id, body.clone())
+            .await
+            .map_err(|_| ApiError::clash("screen_none"))?;
     }
     let kind = body["type"].as_str().unwrap_or_default();
     let note = json!({ "machine": id, "input": kind });
