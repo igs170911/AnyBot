@@ -136,7 +136,7 @@ commit 訊息：一行繁體中文，`M<里程碑>-<切片>.<子任務>：做了
 crates/
   core/      型別、設定清單、權限模式、沙盒規則和 glob。不做任何 IO，不依賴其他 crate
   store/     唯一碰 SQL 的地方
-    migrations/NNNN_名稱.sql   四位數編號，一版一檔，只往前；已經 commit 的不准改
+    migrations/NNNN_名稱.sql   四位數編號，一版一檔，只往前；已經 commit 的不准改；`db/migrate.rs` 的清單照「合進 main 的先後」只往後加（不照編號插隊，資料庫版本是清單的第幾個）
     src/db/                    開檔、遷移、唯一寫入者
     src/<領域>.rs              一個領域一個檔：events、settings、auth、providers、groups…
   tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、now／wait；test-support 功能開關給後面的 crate 的測試用
