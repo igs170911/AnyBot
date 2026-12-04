@@ -270,6 +270,32 @@ pub async fn connected_checking(
     (answers, rechecker): (Option<Answers>, Option<Arc<dyn anybot_machine::Rechecker>>),
     build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
+    connected_full(name, timing, (answers, rechecker, None), build).await
+}
+
+/// Like [`connected_checking`], and the host can watch the hand's screen through `live`.
+pub async fn connected_live(name: &str, live: Arc<dyn anybot_machine::LiveScreen>) -> Connected {
+    connected_full(
+        name,
+        Timing::default(),
+        (None, None, Some(live)),
+        |_, _, _| Vec::new(),
+    )
+    .await
+}
+
+type Extras = (
+    Option<Answers>,
+    Option<Arc<dyn anybot_machine::Rechecker>>,
+    Option<Arc<dyn anybot_machine::LiveScreen>>,
+);
+
+async fn connected_full(
+    name: &str,
+    timing: Timing,
+    (answers, rechecker, live): Extras,
+    build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
+) -> Connected {
     let setup = anybot_tools::test_support::setup(&format!("machine-{name}"), 0).await;
     ok(setup.db.ensure_host_name("main".into()).await, "host name");
     let certs = certs("Test Root");
@@ -315,6 +341,9 @@ pub async fn connected_checking(
     );
     if let Some(r) = rechecker {
         runner = runner.with_rechecker(r);
+    }
+    if let Some(l) = live {
+        runner = runner.with_live(l);
     }
     let (stop, stop_rx) = watch::channel(false);
     let task = tokio::spawn(async move { runner.run(stop_rx).await });

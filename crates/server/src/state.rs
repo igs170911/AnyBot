@@ -23,6 +23,7 @@ use crate::auth::Lockouts;
 use crate::gateway::SavedServices;
 use crate::logs::Logs;
 use crate::push::{Presence, Pusher};
+use crate::screen_hold::{HeldComputer, HeldMachines, ScreenHold};
 use crate::tls::Tls;
 
 /// How this machine sandboxes commands (FR-gate-17). In this crate's own tests
@@ -42,7 +43,7 @@ fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-    (browser, hub, screen): (&Browser, &Hub, &Screen),
+    (browser, hub, screen, hold): (&Browser, &Hub, &Screen, &ScreenHold),
 ) -> (Agent, Files, Curation) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
@@ -73,8 +74,13 @@ fn make_agent(
         .with_tools(files.tools())
         .with_tools(memory.tools())
         .with_tools(browser.tools(&gate.permit_check()))
-        .with_tools(screen.tools(&gate.permit_check()))
-        .with_machines(Arc::new(hub.clone()))
+        .with_tools(
+            screen
+                .tools(&gate.permit_check())
+                .into_iter()
+                .map(|t| HeldComputer::wrap(t, hold)),
+        )
+        .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold)))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
             Arc::new(anybot_skills::SaveSkill) as Arc<dyn anybot_tools::Tool>,
@@ -97,7 +103,11 @@ fn make_agent(
             db.clone(),
             Arc::new(anybot_skills::SkillsContext::new(db.clone())),
         )))
-        .with_curator(Arc::new(curation.clone()));
+        // one turn ends for the memory and for the screen it held
+        .with_curator(Arc::new(anybot_tools::Curators::new(vec![
+            Arc::new(curation.clone()),
+            Arc::new(hold.clone()),
+        ])));
     (agent, files, curation)
 }
 
@@ -117,6 +127,7 @@ pub struct AppState {
     engine: Engine,
     browser: Browser,
     screen: Screen,
+    hold: ScreenHold,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
@@ -155,6 +166,7 @@ impl AppState {
             crate::screen_here::backend_in(&data_dir),
             Arc::new(gate.clone()),
         );
+        let hold = ScreenHold::default();
         let (agent, files, curation) = make_agent(
             &db,
             &vault,
@@ -162,7 +174,7 @@ impl AppState {
             &acp,
             &gate,
             &engine,
-            (&browser, &hub, &screen),
+            (&browser, &hub, &screen, &hold),
         );
         Self {
             agent,
@@ -172,6 +184,7 @@ impl AppState {
             gate,
             browser,
             screen,
+            hold,
             acp,
             db,
             vault,
@@ -200,7 +213,24 @@ impl AppState {
             &self.acp,
             &self.gate,
             &self.engine,
-            (&self.browser, &self.hub, &self.screen),
+            (&self.browser, &self.hub, &self.screen, &self.hold),
+        );
+        self
+    }
+
+    /// Use another screen backend on this computer (tests use the fake screen).
+    #[cfg(any(test, feature = "fake-screen"))]
+    #[must_use]
+    pub fn with_screen_backend(mut self, backend: Arc<dyn anybot_screen::Backend>) -> Self {
+        self.screen = Screen::new(backend, Arc::new(self.gate.clone()));
+        (self.agent, self.files, self.curation) = make_agent(
+            &self.db,
+            &self.vault,
+            self.backoff,
+            &self.acp,
+            &self.gate,
+            &self.engine,
+            (&self.browser, &self.hub, &self.screen, &self.hold),
         );
         self
     }
@@ -300,6 +330,11 @@ impl AppState {
     /// The browsers (their profiles, and whether one is installed).
     pub(crate) fn browser(&self) -> &Browser {
         &self.browser
+    }
+
+    /// Who has the screen of each machine, and which ones the person drives.
+    pub(crate) fn screen_hold(&self) -> &ScreenHold {
+        &self.hold
     }
 
     /// The screen tool of this computer.

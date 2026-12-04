@@ -172,11 +172,11 @@ describe("App", () => {
     routes();
     window.location.hash = "#/design";
     render(<App />);
-    expect(screen.getByText("design sheet")).toBeTruthy();
+    expect(await screen.findByText("design sheet")).toBeTruthy();
     cleanup();
     window.location.hash = "#/faces";
     render(<App />);
-    expect(screen.getByText("face gallery")).toBeTruthy();
+    expect(await screen.findByText("face gallery")).toBeTruthy();
   });
 
   it("a host that does not answer shows the offline screen, and retry recovers", async () => {

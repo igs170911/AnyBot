@@ -12,6 +12,7 @@ import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
 import { MachineBar } from "./MachineBar";
 import { Messages } from "./Messages";
+import { ScreenButtons } from "./ScreenButtons";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
 import { waitingCard } from "./steps";
@@ -21,6 +22,7 @@ import { useErrorEnv } from "./useErrorEnv";
 import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
 import { useProviderNames } from "./useProviderNames";
+import { useScreenLine } from "./useScreenLine";
 import "./chat.css";
 import "./messages.css";
 import { RowButton } from "../../ui/RowButton";
@@ -178,6 +180,7 @@ export function ChatView({
     threadId: chat.threadId,
   };
   const step = runningStep(state.items);
+  const screenLine = useScreenLine(chat.threadId, step);
   const summaries = state.items.filter((i) => i.kind === "summary").length;
 
   return (
@@ -263,26 +266,30 @@ export function ChatView({
               state={mood === "idle" ? undefined : mood}
             />
             <StatusText
-              mood={mood}
+              mood={screenLine.driving ? "screen" : mood}
+              onOpen={screenLine.open}
               override={
-                speaker
-                  ? `${t("chat.status.answering", { name: speaker.name })}${
-                      answering?.nth != null && answering.total != null
-                        ? t("chat.status.answeringNth", {
-                            nth: answering.nth,
-                            total: answering.total,
-                          })
-                        : ""
-                    }`
-                  : waitingCard(state.items) === "ask"
-                    ? t("shell.dot.waiting")
-                    : waitingCard(state.items)
-                      ? t("chat.status.decide")
-                      : step
-                        ? activityText(step)
-                        : undefined
+                screenLine.driving
+                  ? screenLine.text
+                  : speaker
+                    ? `${t("chat.status.answering", { name: speaker.name })}${
+                        answering?.nth != null && answering.total != null
+                          ? t("chat.status.answeringNth", {
+                              nth: answering.nth,
+                              total: answering.total,
+                            })
+                          : ""
+                      }`
+                    : waitingCard(state.items) === "ask"
+                      ? t("shell.dot.waiting")
+                      : waitingCard(state.items)
+                        ? t("chat.status.decide")
+                        : step
+                          ? activityText(step)
+                          : undefined
               }
             />
+            <ScreenButtons line={screenLine} />
           </div>
           {state.queued ? (
             <p className="sub waiting-note">{t("chat.status.waitTurn")}</p>

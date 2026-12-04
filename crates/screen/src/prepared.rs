@@ -10,6 +10,7 @@ use anybot_tools::BoxFuture;
 use tokio::sync::Mutex;
 
 use crate::backend::{Act, App, Backend, Error, NotReady, Result, Shot, Status};
+use crate::frame::Frame;
 use crate::provision::Provision;
 
 /// Opens the backend that talks to the driver at a path.
@@ -78,6 +79,10 @@ impl Backend for Prepared {
 
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move { self.get().await.map_err(Error::NotReady)?.act(act).await })
+    }
+
+    fn live(&self) -> BoxFuture<'_, Result<Frame>> {
+        Box::pin(async move { self.get().await.map_err(Error::NotReady)?.live().await })
     }
 
     fn peek(&self) -> BoxFuture<'_, Status> {

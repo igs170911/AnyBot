@@ -11,6 +11,7 @@ mod listen;
 mod logs;
 mod push;
 mod screen_here;
+mod screen_hold;
 mod state;
 mod static_files;
 mod tls;

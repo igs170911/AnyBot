@@ -94,6 +94,7 @@ export const chat = {
     type1: "正在寫回覆",
     type2: "正在整理回答",
     screen: "正在操作螢幕",
+    driving: "你在操作 {machine} 的螢幕，Bot 已暫停",
     idle: "待命",
     done: "完成",
     fail: "出錯了",

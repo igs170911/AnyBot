@@ -1,4 +1,4 @@
-.PHONY: release gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
+.PHONY: release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -57,6 +57,12 @@ release:
 run:
 	cd web && ../scripts/web-deps.sh && npm run build
 	cargo run -p anybot-app -- --data target/dev-data
+
+# Like run, with a fake screen as this computer's screen (to try the screen live view without a real desktop driver).
+run-fake-screen:
+	cd web && ../scripts/web-deps.sh && npm run build
+	mkdir -p target/dev-data && touch target/dev-data/fake-screen
+	cargo run -p anybot-app --features fake-screen -- --data target/dev-data
 
 e2e:
 	./scripts/e2e.sh

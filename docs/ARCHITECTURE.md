@@ -50,7 +50,7 @@ flowchart TD
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
 | `browser` | 瀏覽器工具：`browser`（17 種動作）和 `web_fetch`；自己寫的最小 CDP 用戶端（`cdp.rs`）、找瀏覽器（`find.rs`）、啟動關閉（`launch.rs`、`instance.rs`）；對外連線只有這台機器上的瀏覽器和公開網頁 | `crates/browser/src/lib.rs` |
-| `screen` | 螢幕操作（#126）：`computer` 工具（`tool.rs`、`act.rs`、`batch.rs`）、每個 Bot 一份的元件編號和「哪裡變了」（`table.rs`）、遮蔽卡號和驗證碼（`redact.rs`）、畫面像素和 PNG（`frame.rs`）；底層藏在 `Backend`（`backend.rs`）後面，`test_support.rs` 是 CI 用的假螢幕。每個動作先問權限閘（帶程式名稱、視窗標題、按鈕上的字）再送給底層；底層由 `provision.rs` 找（安裝檔旁的或下載到 `<資料夾>/tools/`，釘版本、核對 sha256，不用 sudo），`prepared.rs` 沒準備好就說原因。底層是 cua-driver 0.53.0（Linux／Mac 是 tar.gz、Windows 是 zip，解開放在 `tools/0.53.0/<檔名>.d/`，核對的是壓縮檔的 sha256）。**cua-driver 自己固定把設定和快取放在 `~/.cua-driver`（0.53.0 的環境變數改不掉）**：AnyBot 啟動它時先執行 `telemetry disable`；移除 AnyBot 時使用者可以刪掉那個資料夾，裡面沒有 AnyBot 的資料。對外連線只有下載底層一次 | `crates/screen/src/lib.rs` |
+| `screen` | 螢幕操作（#126）：`computer` 工具（`tool.rs`、`act.rs`、`batch.rs`）、每個 Bot 一份的元件編號和「哪裡變了」（`table.rs`）、遮蔽卡號和驗證碼（`redact.rs`）、畫面像素和 PNG（`frame.rs`）；底層藏在 `Backend`（`backend.rs`）後面，`test_support.rs` 是 CI 用的假螢幕。每個動作先問權限閘（帶程式名稱、視窗標題、按鈕上的字）再送給底層；底層由 `provision.rs` 找（安裝檔旁的或下載到 `<資料夾>/tools/`，釘版本、核對 sha256，不用 sudo），`prepared.rs` 沒準備好就說原因。底層是 cua-driver 0.53.0（Linux／Mac 是 tar.gz、Windows 是 zip，解開放在 `tools/0.53.0/<檔名>.d/`，核對的是壓縮檔的 sha256）。**cua-driver 自己固定把設定和快取放在 `~/.cua-driver`（0.53.0 的環境變數改不掉）**：AnyBot 啟動它時先執行 `telemetry disable`；移除 AnyBot 時使用者可以刪掉那個資料夾，裡面沒有 AnyBot 的資料。對外連線只有下載底層一次。即時畫面用的 `live.rs`（縮圖、把網頁的點擊和按鍵換成動作）和 `Backend::live()` 也在這裡 | `crates/screen/src/lib.rs` |
 | `machine` | 多機（#124）：機器和能力（`caps.rs`）、手腳和主機之間的訊息（`proto.rs`）、配對與 TLS 指紋、心跳、重連、遠端執行器、`use_machine`；`anybot join` 用同一個執行檔當手腳。手腳上的工具可以問主機的權限閘（`Ask`／`Answer`，螢幕工具用它帶程式名稱和按鈕字），主機可以叫手腳重新檢查能力（`Recheck`，螢幕底層下載重試）。對外連線只有手腳連主機（WebSocket over TLS，只認配對時記下的憑證）；SQL 在 `store/src/machines.rs` | `crates/machine/src/lib.rs` |
 | `memory` | 記憶（#122）：帶給模型（`context.rs`：釘選和關於你每輪放系統提示、每則訊息找 5 段並用 `memory.carried` 事件固定）、筆記切段（`chunk.rs`）、全文索引用的字（`text.rs`：OpenCC 轉繁體、中文兩字一組）、寫筆記和版本（`notes.rs`）、搜尋（`search.rs`）、`recall`／`remember`／`update_note`／`forget` 四個工具、背景整理和每日日誌（`curate.rs`：一輪結束閒置 2 分鐘或摘要前，用 `ModelAsk` 讀新對話、寫筆記、發 `memory.noted` 事件；進度記在 `memory_cursors`）；SQL 在 `store/src/memory.rs` | `crates/memory/src/lib.rs` |
 | `skills` | 技能（wiki 91）：技能庫（正本在資料庫，`skills-cache/<編號>/` 只當 cache，用雜湊檢查）、內建 8 個（編進執行檔，第一次啟動放進技能庫）、`use_skill` 工具、參數替換、檔案格式與上限檢查（`pack`）、提示詞第 ③ 段的技能清單（`SkillsContext` 實作 `tools` 的 `PromptContext`）、所有安裝入口共用的「待安裝」和確認卡（`pending`：先檢查、先存成待安裝，按「安裝」才進技能庫，同名時附版本和差異 `diff`）、上傳 zip／資料夾（`upload`）、GitHub 資料夾和單一網址安裝（`github`，只用 `remote` 對外連線：不連本機和內部網路、每次轉址重查、最多等 20 秒）、市集清單與「已加入／有更新」（`market`，清單在資料庫 `skill_market`） | `crates/skills/src/lib.rs` |
@@ -134,3 +134,10 @@ flowchart TD
 | `turn/host.rs` | 208 | 175 | 外接 Agent 的一輪 |
 
 （2026-12-03 量；`wc -l` 和 `grep -vcE '^\s*(//|$)'`。改了迴圈就重量一次，核心超過 500 行就照職責拆。）
+
+## 即時畫面和取得控制權（#127）
+
+- 鎖在主機：`server/src/screen_hold.rs` 每台機器記一份「哪個 Bot、哪段對話」（只在記憶體，120 秒或一輪結束放掉，`Curators` 把 turn_ended 同時通知記憶和鎖）；本機的 `computer` 工具包 `HeldComputer`，手腳的由包住 Hub 的 `HeldMachines` 擋（`screenshot`、`zoom` 不擋）。使用者按「我來操作」（`PUT /api/machines/{id}/screen/taken`）後 Bot 的動作等，交還後那一步不做、請 Bot 先截圖。
+- 看：`GET /api/machines/{id}/screen/live`（SSE，`state`、`frame`）；本機每 300 毫秒看一次、畫面沒變不送、連線斷了就不抓；手腳由主機送 `Watch{on}`，手腳用 `Stream{id:"live",kind:"screen"}` 回畫面（`machine/src/live.rs`、`hub/watch.rs`，PROTOCOL 2）。
+- 操作：`POST /api/machines/{id}/screen/input`，只有 taken 時收；本機直接給 `Backend::act`，手腳用 `Input` 訊息；不過權限閘，記一筆 `screen.input` 事件（不記打的字）。
+- 假螢幕：cargo 功能 `fake-screen`（app、server），資料夾裡有 `fake-screen` 檔才啟用，e2e 和 `make run-fake-screen` 用，正式建置沒有。

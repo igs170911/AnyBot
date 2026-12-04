@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 34] = [
+pub(super) const ADMIN: [EventDef; 37] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -187,6 +187,21 @@ pub(super) const ADMIN: [EventDef; 34] = [
         "machine.changed",
         "a machine paired, went online or offline, was renamed or removed (id 0: a new one)",
         &[f("id", Int)],
+    ),
+    ev(
+        "screen.taken",
+        "the person took the screen of a machine into their own hands: the Bots wait",
+        &[f("machine", Int)],
+    ),
+    ev(
+        "screen.given_back",
+        "the person gave the screen of a machine back to the Bots",
+        &[f("machine", Int)],
+    ),
+    ev(
+        "screen.input",
+        "the person clicked, scrolled or typed on the screen of a machine (kept as a record: this is not judged by the gate)",
+        &[f("machine", Int), f("input", Str)],
     ),
     ev(
         "memory.changed",

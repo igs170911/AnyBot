@@ -314,3 +314,13 @@ async fn a_driver_can_be_checked_again_and_still_looks() {
     assert_eq!(n.recheck().await, Status::Ready);
     assert!(n.shot().await.is_ok());
 }
+
+// FR-scr-14
+#[tokio::test]
+async fn the_live_picture_is_only_the_desktop_without_reading_elements() {
+    let d = dir("live");
+    let n = native(&d, None);
+    let f = n.live().await.ok();
+    assert_eq!(f.map(|f| (f.w, f.h)), Some((1280, 800)));
+    assert!(!log(&d).contains("get_window_state"));
+}

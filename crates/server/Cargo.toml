@@ -7,6 +7,10 @@ license.workspace = true
 [lints]
 workspace = true
 
+[features]
+# the computer of this machine is a fake screen (for the end-to-end tests and trying the screen live view); never in a build of the program
+fake-screen = ["anybot-screen/test-support"]
+
 [dependencies]
 anybot-core = { version = "0.1.0", path = "../core" }
 anybot-store = { version = "0.1.0", path = "../store" }

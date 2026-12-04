@@ -1,22 +1,24 @@
-import { useCallback, useEffect, useState } from "react";
-import { FaceGallery } from "./avatar/FaceGallery";
+import {
+  type ComponentType,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { BotDrawer, BotDrawerButton } from "./features/botdrawer/BotDrawer";
-import { LiveDrawer } from "./features/browserlive/LiveDrawer";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { CONTEXT_SLOT } from "./features/chat/ContextChip";
 import { makeChatKey } from "./features/chat/chatKey";
-import { FilesPage } from "./features/files/FilesPage";
 import { ThreadFilesDrawer } from "./features/files/ThreadFilesDrawer";
+import { LiveDrawer } from "./features/live/LiveDrawer";
 import { FaceDialog } from "./features/manage/bots/FaceDialog";
-import { ManageShell } from "./features/manage/ManageShell";
-import { MemoryRoute } from "./features/memory/MemoryRoute";
 import { Palette } from "./features/palette/Palette";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";
 import { SetupFlow } from "./features/setup/SetupFlow";
 import { Shell } from "./features/shell/Shell";
-import { TasksPage } from "./features/tasks/TasksPage";
 import { Search } from "./features/threads/Search";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { ThreadSwitcher } from "./features/threads/ThreadSwitcher";
@@ -24,9 +26,37 @@ import { Tips } from "./features/tips/Tips";
 import { t } from "./i18n";
 import { type AuthState, api } from "./lib/api";
 import { go, useRoute } from "./lib/router";
-import { DesignSheet } from "./ui/DesignSheet";
 import { ToastHost } from "./ui/Toast";
 import { saving } from "./ui/toastStore";
+
+/** A page the first screen does not need, loaded the first time it opens. */
+function later<P extends object>(load: () => Promise<ComponentType<P>>) {
+  const Page = lazy(() => load().then((c) => ({ default: c })));
+  return (props: P) => (
+    <Suspense fallback={null}>
+      <Page {...props} />
+    </Suspense>
+  );
+}
+
+const FaceGallery = later(() =>
+  import("./avatar/FaceGallery").then((m) => m.FaceGallery),
+);
+const FilesPage = later(() =>
+  import("./features/files/FilesPage").then((m) => m.FilesPage),
+);
+const ManageShell = later(() =>
+  import("./features/manage/ManageShell").then((m) => m.ManageShell),
+);
+const MemoryRoute = later(() =>
+  import("./features/memory/MemoryRoute").then((m) => m.MemoryRoute),
+);
+const TasksPage = later(() =>
+  import("./features/tasks/TasksPage").then((m) => m.TasksPage),
+);
+const DesignSheet = later(() =>
+  import("./ui/DesignSheet").then((m) => m.DesignSheet),
+);
 
 /** One per page: see makeChatKey. */
 const chatKey = makeChatKey();

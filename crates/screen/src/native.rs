@@ -273,6 +273,10 @@ impl Backend for Native {
         Box::pin(self.do_act(act))
     }
 
+    fn live(&self) -> BoxFuture<'_, Result<Frame>> {
+        Box::pin(self.desktop())
+    }
+
     fn recheck(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
             self.cua.close().await;

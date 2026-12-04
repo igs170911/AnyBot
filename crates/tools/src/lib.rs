@@ -41,7 +41,7 @@ mod tests;
 
 pub use ask::{ASK_WAIT, Questions};
 pub use builtin::{builtin_tools, utc_text};
-pub use curate::{Curator, ModelAsk, NoCurator};
+pub use curate::{Curator, Curators, ModelAsk, NoCurator};
 pub use describe::{Note, render};
 pub use fills::{FillInfo, Fills, NoFills, VaultFills};
 pub use gate::{Gate, GateCall, NoGate, Verdict};

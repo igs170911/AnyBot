@@ -80,5 +80,12 @@ export const threads: Messages["threads"] = {
     driving: "You are driving",
     driveLabel: "Click here to drive the Bot's browser",
     open: "Open the live view",
+    screenTitle: "Screen of {machine}",
+    screenAlt: "What the screen of {machine} shows now",
+    screenNone: "This machine has no screen",
+    screenDrive: "Click here to drive the screen of {machine}",
+    segLabel: "Which one to show",
+    segScreen: "Screen",
+    segBrowser: "Browser",
   },
 };

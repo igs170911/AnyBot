@@ -3,6 +3,9 @@
 mod asked;
 mod call;
 mod recheck;
+mod watch;
+
+pub use watch::ScreenWatch;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -82,6 +85,10 @@ pub(crate) struct Live {
     /// Pulled to end the session (the machine was removed).
     pub kick: Notify,
     pub calls: crate::calls::Pending,
+    /// The pictures of the hand's screen, for the pages that watch it.
+    pub frames: broadcast::Sender<String>,
+    /// How many pages watch the hand's screen now.
+    pub viewers: Mutex<usize>,
 }
 
 pub(crate) struct Inner {
@@ -328,6 +335,8 @@ impl Hub {
             caps,
             kick: Notify::new(),
             calls: crate::calls::Pending::default(),
+            frames: broadcast::channel(4).0,
+            viewers: Mutex::new(0),
         });
         let ready = Msg::Ready {
             machine_id: machine.id,
@@ -368,6 +377,9 @@ impl Hub {
                         Some(Msg::Beat) => {
                             *lock(&live.beat) = Instant::now();
                             let _ = self.inner.db.touch_machine(live.id, now_ms()).await;
+                        }
+                        Some(Msg::Stream { kind, data, .. }) if kind == crate::LIVE_SCREEN => {
+                            let _ = live.frames.send(data);
                         }
                         Some(other) => live.calls.route(other),
                         None => {}
