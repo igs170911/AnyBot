@@ -7,7 +7,12 @@
 mod act;
 mod backend;
 mod batch;
+mod cua;
 mod frame;
+mod input;
+pub mod keys;
+mod native;
+mod native_act;
 mod prepared;
 mod provision;
 mod redact;
@@ -21,7 +26,10 @@ mod words;
 
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 pub use batch::switches_programs;
+pub use cua::{Cua, Out};
 pub use frame::Frame;
+pub use input::{Button, Input};
+pub use native::Native;
 pub use prepared::{Opener, Prepared};
 pub use provision::{Entry, Manifest, Pack, Provision, pinned};
 pub use screen::Screen;

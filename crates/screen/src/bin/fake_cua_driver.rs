@@ -1,0 +1,77 @@
+//! A stand-in for `cua-driver mcp` for the tests: answers the calls the screen
+//! backend makes from recorded replies (`tests/fixtures/cua/`), writes a plain
+//! screenshot, and notes every action it is asked to do in `<this program>.log`.
+
+use std::io::{BufRead, Write};
+
+use anybot_screen::Frame;
+use serde_json::{Value, json};
+
+const LIST_WINDOWS: &str = include_str!("../../tests/fixtures/cua/list_windows.json");
+const WINDOW_STATE: &str = include_str!("../../tests/fixtures/cua/window_state.json");
+
+fn plain(text: &str) -> Value {
+    json!({"content": [{"type": "text", "text": text}], "structuredContent": {}})
+}
+
+fn reply(tool: &str, args: &Value) -> Value {
+    match tool {
+        "list_windows" => serde_json::from_str(LIST_WINDOWS).unwrap_or_default(),
+        "get_window_state" => serde_json::from_str(WINDOW_STATE).unwrap_or_default(),
+        "get_desktop_state" => {
+            if let Some(file) = args.get("screenshot_out_file").and_then(Value::as_str) {
+                let _ = std::fs::write(file, Frame::new(1280, 800, [10, 20, 30, 255]).to_png());
+            }
+            json!({"content": [{"type": "text", "text": "ok"}],
+                "structuredContent": {"screen_width": 1280, "screen_height": 800}})
+        }
+        "type_text" if args.get("text").and_then(Value::as_str) == Some("refuse") => {
+            json!({"content": [{"type": "text", "text": "no"}],
+                "structuredContent": {"effect": "refused"}})
+        }
+        "press_key" if args.get("key").and_then(Value::as_str) == Some("Boom") => {
+            json!({"content": [{"type": "text", "text": "Background delivery is not available"}],
+                "isError": true})
+        }
+        _ => plain("ok"),
+    }
+}
+
+fn main() {
+    let first = std::env::args().nth(1).unwrap_or_default();
+    if first != "mcp" {
+        return;
+    }
+    let log = std::env::current_exe()
+        .map(|p| p.with_extension("log"))
+        .ok();
+    let mut out = std::io::stdout();
+    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+        let Ok(msg) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        let Some(id) = msg.get("id") else { continue };
+        let result = if msg.get("method").and_then(Value::as_str) == Some("tools/call") {
+            let p = msg.get("params").cloned().unwrap_or_default();
+            let tool = p.get("name").and_then(Value::as_str).unwrap_or("");
+            let args = p.get("arguments").cloned().unwrap_or_default();
+            if let Some(log) = &log
+                && let Ok(mut f) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(log)
+            {
+                let _ = writeln!(f, "{tool} {args}");
+            }
+            reply(tool, &args)
+        } else {
+            json!({})
+        };
+        let _ = writeln!(
+            out,
+            "{}",
+            json!({"jsonrpc": "2.0", "id": id, "result": result})
+        );
+        let _ = out.flush();
+    }
+}

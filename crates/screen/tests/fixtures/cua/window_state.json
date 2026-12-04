@@ -1,0 +1,181 @@
+{
+ "content": [
+  {
+   "text": "window_id=107907950088672 pid=4079677 elements=128 walk_ms=582 snapshot_id=s00000001\n\n(tree is in structuredContent.elements; pass tree_format \"markdown\" for the compact text rendering)",
+   "type": "text"
+  }
+ ],
+ "structuredContent": {
+  "app_name": "libreoffice-writer",
+  "bounds_complete": true,
+  "capture_id": "capture_9991841f68424d1e8a826b94554ce885_0000000000000000",
+  "coordinate_frame": "window",
+  "element_count": 128,
+  "elements": [
+   {
+    "actions": [
+     "click"
+    ],
+    "depth": 3,
+    "description": "Close Document",
+    "element_index": 0,
+    "element_token": "s00000001:0",
+    "enabled": true,
+    "frame": {
+     "h": 16,
+     "w": 16,
+     "x": 1244,
+     "y": 38
+    },
+    "label": "Close Document",
+    "role": "button"
+   },
+   {
+    "actions": [
+     "click"
+    ],
+    "depth": 6,
+    "description": "closed menu with 33 items; not expanded: click it to open",
+    "element_index": 1,
+    "element_token": "s00000001:1",
+    "enabled": true,
+    "frame": {
+     "h": 24,
+     "w": 36,
+     "x": 12,
+     "y": 34
+    },
+    "label": "File",
+    "role": "menu"
+   },
+   {
+    "actions": [
+     "click"
+    ],
+    "depth": 6,
+    "description": "closed menu with 29 items; not expanded: click it to open",
+    "element_index": 2,
+    "element_token": "s00000001:2",
+    "enabled": true,
+    "frame": {
+     "h": 24,
+     "w": 37,
+     "x": 48,
+     "y": 34
+    },
+    "label": "Edit",
+    "role": "menu"
+   },
+   {
+    "actions": [
+     "click"
+    ],
+    "depth": 6,
+    "description": "closed menu with 34 items; not expanded: click it to open",
+    "element_index": 3,
+    "element_token": "s00000001:3",
+    "enabled": true,
+    "frame": {
+     "h": 24,
+     "w": 44,
+     "x": 85,
+     "y": 34
+    },
+    "label": "View",
+    "role": "menu"
+   },
+   {
+    "actions": [
+     "click"
+    ],
+    "depth": 6,
+    "description": "closed menu with 34 items; not expanded: click it to open",
+    "element_index": 4,
+    "element_token": "s00000001:4",
+    "enabled": true,
+    "frame": {
+     "h": 24,
+     "w": 48,
+     "x": 129,
+     "y": 34
+    },
+    "label": "Insert",
+    "role": "menu"
+   },
+   {
+    "actions": [
+     "click"
+    ],
+    "depth": 6,
+    "description": "closed menu with 33 items; not expanded: click it to open",
+    "element_index": 5,
+    "element_token": "s00000001:5",
+    "enabled": true,
+    "frame": {
+     "h": 24,
+     "w": 57,
+     "x": 177,
+     "y": 34
+    },
+    "label": "Format",
+    "role": "menu"
+   },
+   {
+    "actions": [
+     "click"
+    ],
+    "depth": 6,
+    "description": "closed menu with 30 items; not expanded: click it to open",
+    "element_index": 6,
+    "element_token": "s00000001:6",
+    "enabled": true,
+    "frame": {
+     "h": 24,
+     "w": 51,
+     "x": 234,
+     "y": 34
+    },
+    "label": "Styles",
+    "role": "menu"
+   },
+   {
+    "actions": [
+     "click"
+    ],
+    "depth": 6,
+    "description": "closed menu with 26 items; not expanded: click it to open",
+    "element_index": 7,
+    "element_token": "s00000001:7",
+    "enabled": true,
+    "frame": {
+     "h": 24,
+     "w": 47,
+     "x": 285,
+     "y": 34
+    },
+    "label": "Table",
+    "role": "menu"
+   }
+  ],
+  "elements_complete": true,
+  "pid": 4079677,
+  "returned_element_count": 128,
+  "screenshot_frame_valid": true,
+  "screenshot_height": 754,
+  "screenshot_mime_type": "image/png",
+  "screenshot_width": 1256,
+  "snapshot_id": "s00000001",
+  "timeout_ms": 2000,
+  "total_element_count": 128,
+  "tree_format": "elements",
+  "truncated": false,
+  "window_bounds": {
+   "height": 754,
+   "width": 1256,
+   "x": 12,
+   "y": 34
+  },
+  "window_id": 107907950088672,
+  "window_title": "Untitled 1 \u2014 LibreOffice Writer"
+ }
+}
