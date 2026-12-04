@@ -23,7 +23,7 @@ const LIVE_IDLE_GAP: Duration = Duration::from_millis(250);
 /// How many looks in a row that found the same picture make the screen "still".
 const LIVE_STILL_AFTER: u32 = 8;
 
-/// How often a screen that somebody watches is looked at: as fast as [`LIVE_GAP`] while it changes,
+/// How often a screen that somebody watches is looked at: as fast as every 66 ms while it changes,
 /// slower once it stays the same, and fast again when the person did something.
 #[derive(Debug, Default)]
 pub struct Pace {
