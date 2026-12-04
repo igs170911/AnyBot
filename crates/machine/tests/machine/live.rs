@@ -125,3 +125,29 @@ async fn input_reaches_the_hand() {
     // a hand that is not there answers at once
     assert!(c.rig.hub.live_input(999, None, json!({})).await.is_err());
 }
+
+// FR-scr-14
+#[tokio::test]
+async fn a_still_screen_is_looked_at_slowly_and_an_input_makes_it_look_at_once() {
+    let pane = Arc::new(Pane::default());
+    pane.show("calc");
+    let c = connected_live("live-poke", pane.clone()).await;
+    let mut w = c.rig.hub.watch(c.machine).await.unwrap();
+    assert!(frame(&mut w, Duration::from_secs(5)).await.is_some());
+    // it settles: the looks come far apart now
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    pane.show("files");
+    let started = std::time::Instant::now();
+    c.rig
+        .hub
+        .live_input(c.machine, None, json!({"type": "key", "key": "a"}))
+        .await
+        .unwrap();
+    let got = frame(&mut w, Duration::from_secs(5)).await.unwrap();
+    assert!(got.contains("files"));
+    assert!(
+        started.elapsed() < Duration::from_millis(200),
+        "answered after {:?}",
+        started.elapsed()
+    );
+}

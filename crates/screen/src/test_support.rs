@@ -251,7 +251,11 @@ impl State {
 
     fn apply(&mut self, act: &Act) -> Result<()> {
         match act {
-            Act::Click { at, .. } => self.click(*at),
+            // a button let go is a click where the pointer is
+            Act::Click { at, .. }
+            | Act::Press {
+                at, down: false, ..
+            } => self.click(*at),
             Act::Type { text, into } => {
                 if let Some(e) = into {
                     self.focus = Some(e.key.clone());
@@ -279,7 +283,7 @@ impl State {
                     None => Err(Error::Failed(format!("no app {name}"))),
                 }
             }
-            Act::Key { .. } | Act::Drag { .. } => Ok(()),
+            Act::Key { .. } | Act::Drag { .. } | Act::Move { .. } | Act::Press { .. } => Ok(()),
         }
     }
 }

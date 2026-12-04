@@ -105,7 +105,7 @@ impl LiveScreen for HandScreen {
             let frame = self.0.live().await.map_err(|e| e.to_string())?;
             let act = anybot_screen::input_act(&input, (frame.w, frame.h))
                 .ok_or_else(|| "not an input".to_owned())?;
-            self.0.act(act).await.map_err(|e| e.to_string())
+            self.0.act_by_person(act).await.map_err(|e| e.to_string())
         })
     }
 }

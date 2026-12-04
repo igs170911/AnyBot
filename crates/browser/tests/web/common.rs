@@ -357,3 +357,11 @@ impl Recorder {
             .unwrap_or_default()
     }
 }
+
+/// The person clicks (a press and a release of the left button) at `at` (`{x, y}`) in the tab.
+pub async fn click(page: &anybot_browser::Page, at: &serde_json::Value) {
+    for kind in ["down", "up"] {
+        let ev = serde_json::json!({"type": kind, "x": at["x"], "y": at["y"], "button": "left", "count": 1});
+        ok(anybot_browser::send_input(page, &ev).await, "click");
+    }
+}

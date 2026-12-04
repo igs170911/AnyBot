@@ -114,14 +114,11 @@ function setup(kind: "screen" | "browser" = "screen") {
 
 describe("the status line at the Bot's picture", () => {
   // FR-scr-14
-  it("has_no_open_button_in_the_line_and_no_take_over_button", async () => {
+  it("has_no_open_button_in_the_line", async () => {
     setup();
     await screen.findByText(t("chat.activity.screen", { machine: "studio" }));
     expect(
       screen.queryByRole("button", { name: t("threads.live.open") }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: t("threads.live.takeOver") }),
     ).toBeNull();
   });
 

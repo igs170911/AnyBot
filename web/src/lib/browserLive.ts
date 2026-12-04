@@ -1,4 +1,3 @@
-import { openLiveStream } from "./liveStream";
 import { request } from "./request";
 
 export type LiveState = {
@@ -8,32 +7,15 @@ export type LiveState = {
   /** The person is driving the tab. */
   taken?: boolean;
 };
-export type LiveFrame = { data: string; w: number; h: number };
 
-/**
- * Open the live view of a thread's browser tab. Frames arrive only while this is open; closing it
- * stops them on the server. Returns the function that closes it.
- */
-export function watchBrowser(
-  threadId: number,
-  on: { state: (s: LiveState) => void; frame: (f: LiveFrame) => void },
-): () => void {
-  return openLiveStream(`/api/threads/${threadId}/browser/live`, on);
-}
+/** The live view's socket of a thread's browser tab (the screencast runs only while it is open). */
+export const browserLivePath = (threadId: number) =>
+  `/api/threads/${threadId}/browser/live`;
 
-/** What the person does in the live view, in page coordinates. */
-export type LiveInput =
-  | { type: "click" | "move"; x: number; y: number }
-  | { type: "wheel"; x: number; y: number; dx: number; dy: number }
-  | { type: "key"; key: string }
-  | { type: "text"; text: string };
-
-/** `/api/threads/{id}/browser/…`: take the tab over, hand it back, send the person's input. */
+/** `/api/threads/{id}/browser/taken`: take the tab over, or hand it back. */
 export const browserLiveApi = {
   take: (thread: number, taken: boolean) =>
     request<{ taken: boolean }>("PUT", `/threads/${thread}/browser/taken`, {
       taken,
     }),
-  send: (thread: number, input: LiveInput) =>
-    request<{ ok: boolean }>("POST", `/threads/${thread}/browser/input`, input),
 };

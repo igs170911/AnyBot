@@ -8,111 +8,55 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import type { LiveFrame, LiveState } from "../../lib/browserLive";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { closeLive, openLive } from "../../lib/liveStore";
-import type { ScreenFrame, ScreenState } from "../../lib/screenLive";
-import type { ThreadLive } from "../../lib/threadLive";
+import {
+  BROWSER,
+  bots,
+  count,
+  eventMock,
+  HOST,
+  lastSock,
+  opens,
+  pickSource,
+  push,
+  SCREEN,
+  show,
+  socketMock,
+  socks,
+  sourcesOf,
+  tell,
+  view,
+} from "./liveTest.testutil";
 
-let handlers: { state: (s: LiveState) => void; frame: (f: LiveFrame) => void };
-const stop = vi.fn();
-const watch = vi.fn((_thread: number, h: typeof handlers) => {
-  handlers = h;
-  return stop;
-});
+vi.mock("../../lib/liveSocket", async (orig) =>
+  socketMock(await orig<object>()),
+);
 const take = vi.fn(() => Promise.resolve({ taken: true }));
-const send = vi.fn(() => Promise.resolve({ ok: true }));
-vi.mock("../../lib/browserLive", () => ({
-  watchBrowser: (thread: number, h: typeof handlers) => watch(thread, h),
-  browserLiveApi: {
-    take: (...a: unknown[]) => take(...(a as [])),
-    send: (...a: unknown[]) => send(...(a as [])),
-  },
+vi.mock("../../lib/browserLive", async (orig) => ({
+  ...(await orig<typeof import("../../lib/browserLive")>()),
+  browserLiveApi: { take: (...a: unknown[]) => take(...(a as [])) },
 }));
-
-let seen: {
-  state: (s: ScreenState) => void;
-  frame: (f: ScreenFrame) => void;
-};
-const stopScreen = vi.fn();
-const watchScreen = vi.fn((_machine: number, h: typeof seen) => {
-  seen = h;
-  return stopScreen;
-});
 const takeScreen = vi.fn(() => Promise.resolve({ taken: true }));
-const sendScreen = vi.fn(() => Promise.resolve({ ok: true }));
-vi.mock("../../lib/screenLive", () => ({
-  watchScreen: (machine: number, h: typeof seen) => watchScreen(machine, h),
-  screenLiveApi: {
-    take: (...a: unknown[]) => takeScreen(...(a as [])),
-    send: (...a: unknown[]) => sendScreen(...(a as [])),
-  },
+vi.mock("../../lib/screenLive", async (orig) => ({
+  ...(await orig<typeof import("../../lib/screenLive")>()),
+  screenLiveApi: { take: (...a: unknown[]) => takeScreen(...(a as [])) },
 }));
-
-const taps = new Set<(e: unknown) => void>();
-vi.mock("../../lib/eventStream", () => ({
-  onServerEvent: (fn: (e: unknown) => void) => {
-    taps.add(fn);
-    return () => taps.delete(fn);
-  },
-}));
-/** An event of thread 5 from the server. */
-const push = (kind: string, body: object) => {
-  for (const t of [...taps]) t({ seq: 1, kind, body, thread_id: 5 });
-};
+vi.mock("../../lib/eventStream", () => eventMock());
 
 import { LiveDrawer } from "./LiveDrawer";
 
-const HOST = { id: 1, name: "studio", is_host: true };
-/** The server says what the Bot's pictures of thread 5 are. */
-const view = { machine: HOST, taken: false };
-/** The list the server gives: the browser and the host's screen, each looked at or greyed. */
-const sourcesOf = (browser: boolean, screen = true): ThreadLive["sources"] => [
-  browser
-    ? { id: "browser", kind: "browser", ok: true }
-    : { id: "browser", kind: "browser", ok: false, reason: "no_browser" },
-  screen
-    ? { id: "screen:1", kind: "screen", machine: HOST, ok: true }
-    : {
-        id: "screen:1",
-        kind: "screen",
-        machine: HOST,
-        ok: false,
-        reason: "no_screen",
-      },
-];
-const bots = (current: ThreadLive["current"], both = false) => {
-  const browser = current === "browser" || both;
-  const scr = current === "screen" || both;
-  return fakeApi({
-    "GET /threads/:id/live": {
-      current,
-      browser: browser ? view : null,
-      screen: scr ? view : null,
-      sources:
-        current === "none" ? sourcesOf(false, false) : sourcesOf(browser, true),
-    },
-  });
-};
-/** Open the list in the title bar and pick the line with these words. */
-const pickSource = async (name: string) => {
-  fireEvent.click(
-    await screen.findByRole("button", { name: t("threads.live.segLabel") }),
-  );
-  fireEvent.click(
-    await screen.findByRole("option", { name: new RegExp(name) }),
-  );
-};
 const opened = async (kind: "browser" | "screen") => {
   bots(kind);
   render(<LiveDrawer threadId={5} />);
   act(() => openLive());
   await waitFor(() =>
-    expect(kind === "screen" ? watchScreen : watch).toHaveBeenCalled(),
+    expect(opens(kind === "screen" ? SCREEN : BROWSER)).toBe(true),
   );
 };
 
 beforeEach(() => {
+  URL.revokeObjectURL = vi.fn();
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -126,11 +70,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   closeLive();
-  for (const m of [watch, take, send, stop, watchScreen, stopScreen]) {
-    m.mockClear();
-  }
+  socks.length = 0;
+  take.mockClear();
   takeScreen.mockClear();
-  sendScreen.mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -139,13 +81,11 @@ describe("LiveDrawer", () => {
   it("opens_no_stream_until_it_is_opened_and_closes_it_with_the_drawer", async () => {
     bots("browser");
     render(<LiveDrawer threadId={5} />);
-    expect(watch).not.toHaveBeenCalled();
+    expect(socks).toHaveLength(0);
     act(() => openLive());
-    await waitFor(() =>
-      expect(watch).toHaveBeenCalledWith(5, expect.anything()),
-    );
+    await waitFor(() => expect(opens(BROWSER)).toBe(true));
     act(() => closeLive());
-    expect(stop).toHaveBeenCalled();
+    expect(lastSock().close).toHaveBeenCalled();
   });
 
   // FR-br-13, FR-scr-24
@@ -189,54 +129,66 @@ describe("LiveDrawer", () => {
     await waitFor(() =>
       expect(api.called("POST /machines/:id/screen/retry").length).toBe(1),
     );
-    expect(watch).not.toHaveBeenCalled();
-    expect(watchScreen).not.toHaveBeenCalled();
+    expect(count(BROWSER)).toBe(0);
+    expect(count(SCREEN)).toBe(0);
   });
 
   // FR-br-13
   it("shows_the_pages_title_and_the_picture", async () => {
     await opened("browser");
-    act(() => handlers.state({ live: false }));
+    act(() => tell({ live: false }));
     expect(screen.getByText(t("threads.live.none"))).toBeTruthy();
-    act(() =>
-      handlers.state({ live: true, url: "http://a.test/", title: "店" }),
-    );
+    act(() => tell({ live: true, url: "http://a.test/", title: "店" }));
     expect(screen.getByText(t("threads.live.waiting"))).toBeTruthy();
-    act(() => handlers.frame({ data: "AAAA", w: 800, h: 600 }));
+    act(() => lastSock().on.frame(show(800, 600)));
     const img = screen.getByAltText(t("threads.live.alt")) as HTMLImageElement;
-    expect(img.src).toContain("data:image/jpeg;base64,AAAA");
+    expect(img.src).toBe("blob:pic");
     expect(screen.getByText("店")).toBeTruthy();
-    act(() => handlers.state({ live: false }));
+    act(() => tell({ live: false }));
     expect(screen.getByText(t("threads.live.none"))).toBeTruthy();
   });
 
   // FR-br-14
-  it("takes_over_and_gives_back_and_sends_the_persons_clicks_and_keys", async () => {
+  it("the_first_press_takes_the_tab_over_then_gives_it_back_on_the_button", async () => {
     await opened("browser");
-    act(() =>
-      handlers.state({ live: true, url: "http://a.test/", title: "店" }),
-    );
-    act(() => handlers.frame({ data: "AAAA", w: 800, h: 600 }));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("threads.live.takeOver") }),
-    );
-    expect(take).toHaveBeenCalledWith(5, true);
-    act(() => handlers.state({ live: true, title: "店", taken: true }));
-    expect(screen.getByText(t("threads.live.driving"))).toBeTruthy();
+    act(() => tell({ live: true, url: "http://a.test/", title: "店" }));
+    act(() => lastSock().on.frame(show(800, 600)));
+    // nothing to press first: the picture is the way in
+    expect(screen.queryByText(t("threads.live.driving"))).toBeNull();
     const area = screen.getByRole("button", {
       name: t("threads.live.driveLabel"),
     });
-    fireEvent.click(area, { clientX: 0, clientY: 0 });
-    expect(send).toHaveBeenCalledWith(
-      5,
-      expect.objectContaining({ type: "click" }),
-    );
-    fireEvent.keyDown(area, { key: "a" });
-    expect(send).toHaveBeenCalledWith(5, { type: "key", key: "a" });
+    // a pointer passing over it takes nothing
+    fireEvent.mouseMove(area, { clientX: 5, clientY: 5 });
+    expect(take).not.toHaveBeenCalled();
+    fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseUp(window, { clientX: 0, clientY: 0 });
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(take).toHaveBeenCalledWith(5, true);
+    // the press and the release go after the take-over, in order
+    await waitFor(() => expect(lastSock().send).toHaveBeenCalledTimes(2));
+    expect(lastSock().send.mock.calls.map((c) => c[0].type)).toEqual([
+      "down",
+      "up",
+    ]);
+    act(() => tell({ live: true, title: "店", taken: true }));
+    expect(screen.getByText(t("threads.live.driving"))).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "a" });
+    expect(lastSock().send).toHaveBeenLastCalledWith({
+      type: "key",
+      key: "a",
+      mods: [],
+    });
+    expect(take).toHaveBeenCalledTimes(1);
     fireEvent.click(
       screen.getByRole("button", { name: t("threads.live.giveBack") }),
     );
-    expect(take).toHaveBeenCalledWith(5, false);
+    expect(take).toHaveBeenLastCalledWith(5, false);
+    // handed back, the next press takes it again
+    act(() => tell({ live: true, title: "店", taken: false }));
+    fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseUp(window);
+    expect(take).toHaveBeenLastCalledWith(5, true);
   });
 });
 
@@ -244,55 +196,46 @@ describe("LiveDrawer on a screen", () => {
   // FR-scr-14
   it("is_titled_with_the_machine_and_shows_its_picture", async () => {
     await opened("screen");
-    expect(watchScreen).toHaveBeenCalledWith(1, expect.anything());
-    act(() =>
-      seen.state({ id: 1, machine: "studio", screen: true, ready: true }),
-    );
+    act(() => tell({ id: 1, machine: "studio", screen: true, ready: true }));
     expect(
       screen.getAllByText(t("threads.live.screenTitle", { machine: "studio" }))
         .length,
     ).toBeGreaterThan(0);
     expect(screen.getByText(t("threads.live.waiting"))).toBeTruthy();
-    act(() =>
-      seen.frame({
-        data: "BBBB",
-        mime: "image/png",
-        w: 1280,
-        h: 720,
-        sw: 2560,
-        sh: 1440,
-      }),
-    );
+    act(() => lastSock().on.frame(show(1280, 720, 2560, 1440)));
     const img = screen.getByAltText(
       t("threads.live.screenAlt", { machine: "studio" }),
     ) as HTMLImageElement;
-    expect(img.src).toContain("data:image/png;base64,BBBB");
+    expect(img.src).toBe("blob:pic");
     act(() => closeLive());
-    expect(stopScreen).toHaveBeenCalled();
+    expect(lastSock().close).toHaveBeenCalled();
   });
 
   // FR-scr-15
-  it("takes_over_sends_clicks_in_the_pictures_pixels_and_gives_back", async () => {
+  it("the_first_press_takes_the_screen_and_the_press_is_in_the_pictures_pixels", async () => {
     await opened("screen");
-    act(() =>
-      seen.state({ id: 1, machine: "studio", screen: true, ready: true }),
-    );
-    act(() =>
-      seen.frame({
-        data: "B",
-        mime: "image/png",
+    act(() => tell({ id: 1, machine: "studio", screen: true, ready: true }));
+    act(() => lastSock().on.frame(show(640, 360, 1, 1)));
+    const area = screen.getByRole("button", {
+      name: t("threads.live.screenDrive", { machine: "studio" }),
+    });
+    fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseUp(window, { clientX: 0, clientY: 0 });
+    expect(takeScreen).toHaveBeenCalledWith(1, true);
+    await waitFor(() =>
+      expect(lastSock().send).toHaveBeenCalledWith({
+        type: "down",
+        button: "left",
+        count: 1,
+        mods: [],
+        x: 0,
+        y: 0,
         w: 640,
         h: 360,
-        sw: 1,
-        sh: 1,
       }),
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: t("threads.live.takeOver") }),
-    );
-    expect(takeScreen).toHaveBeenCalledWith(1, true);
     act(() =>
-      seen.state({
+      tell({
         id: 1,
         machine: "studio",
         screen: true,
@@ -301,19 +244,12 @@ describe("LiveDrawer on a screen", () => {
       }),
     );
     expect(screen.getByText(t("threads.live.driving"))).toBeTruthy();
-    const area = screen.getByRole("button", {
-      name: t("threads.live.screenDrive", { machine: "studio" }),
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(lastSock().send).toHaveBeenLastCalledWith({
+      type: "key",
+      key: "Enter",
+      mods: [],
     });
-    fireEvent.click(area, { clientX: 0, clientY: 0 });
-    expect(sendScreen).toHaveBeenCalledWith(1, {
-      type: "click",
-      x: 0,
-      y: 0,
-      w: 640,
-      h: 360,
-    });
-    fireEvent.keyDown(area, { key: "Enter" });
-    expect(sendScreen).toHaveBeenCalledWith(1, { type: "key", key: "Enter" });
     fireEvent.click(
       screen.getByRole("button", { name: t("threads.live.giveBack") }),
     );
@@ -323,13 +259,13 @@ describe("LiveDrawer on a screen", () => {
   // FR-scr-14, FR-scr-24
   it("says_when_the_machine_has_no_screen_or_its_screen_tool_is_not_ready", async () => {
     await opened("screen");
-    act(() => seen.state({ id: 1, machine: "studio", screen: false }));
+    act(() => tell({ id: 1, machine: "studio", screen: false }));
     expect(screen.getByText(t("threads.live.screenNone"))).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: t("threads.live.takeOver") }),
+      screen.queryByRole("button", { name: /screenDrive|操作/ }),
     ).toBeNull();
     act(() =>
-      seen.state({
+      tell({
         id: 1,
         machine: "studio",
         screen: true,
@@ -348,13 +284,11 @@ describe("LiveDrawer with both", () => {
     bots("screen", true);
     render(<LiveDrawer threadId={5} />);
     act(() => openLive());
-    await waitFor(() => expect(watchScreen).toHaveBeenCalled());
-    expect(watch).not.toHaveBeenCalled();
+    await waitFor(() => expect(opens(SCREEN)).toBe(true));
+    expect(count(BROWSER)).toBe(0);
     await pickSource(t("threads.live.title"));
-    await waitFor(() =>
-      expect(watch).toHaveBeenCalledWith(5, expect.anything()),
-    );
-    expect(stopScreen).toHaveBeenCalled();
+    await waitFor(() => expect(opens(BROWSER)).toBe(true));
+    expect(socks.find((x) => x.path === SCREEN)?.close).toHaveBeenCalled();
   });
 
   // the drawer follows the Bot until the person picks one, for the rest of the turn
@@ -362,7 +296,7 @@ describe("LiveDrawer with both", () => {
     const api = bots("browser", true);
     render(<LiveDrawer threadId={5} />);
     act(() => openLive());
-    await waitFor(() => expect(watch).toHaveBeenCalled());
+    await waitFor(() => expect(opens(BROWSER)).toBe(true));
     const live = (current: "browser" | "screen") =>
       api.on("GET /threads/:id/live", {
         current,
@@ -373,16 +307,16 @@ describe("LiveDrawer with both", () => {
     // the Bot calls the computer tool: the drawer moves to the screen
     live("screen");
     act(() => push("tool.call", { id: "c", name: "computer", args: {} }));
-    await waitFor(() => expect(watchScreen).toHaveBeenCalled());
+    await waitFor(() => expect(opens(SCREEN)).toBe(true));
     // the person picks the browser: it stays there when the Bot uses the screen again
     await pickSource(t("threads.live.title"));
-    await waitFor(() => expect(watch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(count(BROWSER)).toBe(2));
     act(() => push("tool.call", { id: "d", name: "computer", args: {} }));
     await new Promise((r) => setTimeout(r, 100));
-    expect(watchScreen).toHaveBeenCalledTimes(1);
+    expect(count(SCREEN)).toBe(1);
     // the turn ends: it follows the Bot again
     act(() => push("turn.ended", { reason: "done" }));
-    await waitFor(() => expect(watchScreen).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(count(SCREEN)).toBe(2));
   });
 
   // the list shows every picture; the ones that cannot be looked at are greyed with the reason
@@ -422,7 +356,7 @@ describe("LiveDrawer with both", () => {
     });
     render(<LiveDrawer threadId={5} />);
     act(() => openLive());
-    await waitFor(() => expect(watchScreen).toHaveBeenCalled());
+    await waitFor(() => expect(opens(SCREEN)).toBe(true));
     fireEvent.click(
       screen.getByRole("button", { name: t("threads.live.segLabel") }),
     );
@@ -441,7 +375,7 @@ describe("LiveDrawer with both", () => {
     expect(screen.getByText(/輔助使用/)).toBeTruthy();
     // a greyed one cannot be picked
     fireEvent.click(items[2]);
-    expect(watchScreen).toHaveBeenCalledTimes(1);
+    expect(count(SCREEN)).toBe(1);
   });
 
   // the drawer is wide and can cover the chat

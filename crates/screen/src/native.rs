@@ -313,6 +313,10 @@ impl Backend for Native {
         Box::pin(self.do_act(act))
     }
 
+    fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
+        Box::pin(self.do_act_now(act))
+    }
+
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {
         Box::pin(self.desktop())
     }

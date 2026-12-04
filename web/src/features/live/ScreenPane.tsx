@@ -1,16 +1,15 @@
 import { Monitor } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useT } from "../../i18n";
-import { closeLive } from "../../lib/liveStore";
 import {
-  type ScreenFrame,
   type ScreenState,
   screenLiveApi,
-  watchScreen,
+  screenLivePath,
 } from "../../lib/screenLive";
 import { screenWhy } from "../../lib/screenWhy";
-import { Drawer } from "../../ui/Drawer";
+import { useLiveView } from "../../lib/useLiveView";
 import { EmptyState } from "../../ui/EmptyState";
+import { Frame } from "./Frame";
 import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
 
@@ -19,26 +18,21 @@ export function ScreenPane({
   machine,
   name,
   switcher,
+  title,
+  standalone,
 }: {
   machine: number;
   /** The machine's name until the stream says it. */
   name: string;
   switcher?: ReactNode;
+  /** Instead of 「○○ 的螢幕」. */
+  title?: string;
+  standalone?: boolean;
 }) {
   const t = useT();
-  const [state, setState] = useState<ScreenState | null>(null);
-  const [frame, setFrame] = useState<ScreenFrame | null>(null);
-  useEffect(() => {
-    setState(null);
-    setFrame(null);
-    return watchScreen(machine, {
-      state: (s) => {
-        setState(s);
-        if (!s.screen || !s.ready) setFrame(null);
-      },
-      frame: setFrame,
-    });
-  }, [machine]);
+  const { state, frame, send } = useLiveView<ScreenState>(
+    screenLivePath(machine),
+  );
   const taken = state?.taken === true;
   const shown = state?.machine || name;
   const usable = state?.screen === true && state.ready === true;
@@ -63,28 +57,25 @@ export function ScreenPane({
         taken={taken}
         alt={t("threads.live.screenAlt", { machine: shown })}
         driveLabel={t("threads.live.screenDrive", { machine: shown })}
-        send={(input) => screenLiveApi.send(machine, input)}
+        take={() => screenLiveApi.take(machine, true)}
+        send={send}
       />
     );
   } else {
     body = <EmptyState icon={Monitor} text={t("threads.live.waiting")} />;
   }
   return (
-    <Drawer
-      title={t("threads.live.screenTitle", { machine: shown })}
-      size="wide"
+    <Frame
+      title={title ?? t("threads.live.screenTitle", { machine: shown })}
       tools={switcher}
-      onClose={closeLive}
+      standalone={standalone}
       foot={
-        usable ? (
-          <Takeover
-            taken={taken}
-            take={(on) => screenLiveApi.take(machine, on)}
-          />
+        usable && taken ? (
+          <Takeover take={(on) => screenLiveApi.take(machine, on)} />
         ) : undefined
       }
     >
       {body}
-    </Drawer>
+    </Frame>
   );
 }

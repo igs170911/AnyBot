@@ -87,20 +87,22 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
     await card.getByRole("button", { name: "Bot 的畫面" }).click();
     await expect(drawer).toBeVisible();
 
-    // take over: the status line says the Bot is paused, the picture takes clicks
-    await drawer.getByRole("button", { name: "我來操作" }).click();
-    await expect(drawer.getByText("你在操作")).toBeVisible();
-    await expect(page.locator(".mood")).toContainText("Bot 已暫停");
-    await shot(page, "screen-live-taken");
-    const before = await img.getAttribute("src");
+    // a pointer passing over the picture takes nothing
     const box = await img.boundingBox();
     expect(box).not.toBeNull();
     if (!box) return;
+    await page.mouse.move(box.x + 30, box.y + 30);
+    await expect(drawer.getByText("你在操作")).toHaveCount(0);
+    // the first press takes it over (no button to press first): the Bot is paused and the click lands
+    const before = await img.getAttribute("src");
     // the fake screen is 1280×720: its 「Calculator」 button is at (80, 220)
     await page.mouse.click(
       box.x + (80 / 1280) * box.width,
       box.y + (220 / 720) * box.height,
     );
+    await expect(drawer.getByText("你在操作")).toBeVisible();
+    await expect(page.locator(".mood")).toContainText("Bot 已暫停");
+    await shot(page, "screen-live-taken");
     await expect
       .poll(async () => await img.getAttribute("src"), { timeout: 15_000 })
       .not.toBe(before);
@@ -210,7 +212,9 @@ test("a_question_after_a_page_opens_the_page_and_the_title_bar_switches_to_the_s
     await pick(/的螢幕/);
     await expect(drawer.getByAltText(/的螢幕現在的畫面/)).toBeVisible();
     await shot(page, "live-both-screen");
-    await drawer.getByRole("button", { name: "我來操作" }).click();
+    await drawer
+      .getByAltText(/的螢幕現在的畫面/)
+      .click({ position: { x: 5, y: 5 } });
     await expect(page.locator(".mood")).toContainText("Bot 已暫停");
     await drawer.getByRole("button", { name: "放大" }).click();
     await shot(page, "live-both-full");
@@ -233,5 +237,96 @@ test("a_question_after_a_page_opens_the_page_and_the_title_bar_switches_to_the_s
     await server.stop();
     web.closeAllConnections();
     web.close();
+  }
+});
+
+// FR-scr-14, FR-scr-15: pin the picture (it is still there after a reload and says which conversation it is),
+// open it in a window of its own, and drag in it
+test("a_pinned_screen_stays_opens_in_its_own_window_and_takes_a_drag", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const dir = freshDir("e2e-live-pin");
+  writeFileSync(`${dir}/fake-screen`, "");
+  const server = await startServer(dir);
+  const svc = await loopService((s): Move => {
+    switch (s.results) {
+      case 0:
+        return { call: [{ name: "computer", args: { action: "screenshot" } }] };
+      case 1:
+        return {
+          call: [
+            {
+              name: "ask_user",
+              args: { question: "請看一下螢幕", choices: ["好了"] },
+            },
+          ],
+        };
+      default:
+        return { say: "好。" };
+    }
+  });
+  const ctx = await browser.newContext({
+    baseURL: server.url,
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    await login(ctx);
+    const bot = await loopBot(ctx, "釘住手", svc, {
+      "bot.tools.screen": true,
+      "bot.permission_mode": "allow_all",
+    });
+    const page = await ctx.newPage();
+    await page.goto(`/#/chat/${bot}`);
+    await page.getByLabel("訊息").fill("看螢幕");
+    await page.getByLabel("訊息").press("Enter");
+    const card = page.getByRole("region", { name: "釘住手 問你" });
+    await expect(card).toBeVisible({ timeout: 60_000 });
+    const drawer = page.locator(".ui-drawer");
+    const img = drawer.getByAltText(/的螢幕現在的畫面/);
+    await expect(img).toBeVisible();
+    // pin: the title says which machine and which conversation
+    await drawer.getByRole("button", { name: "釘住", exact: true }).click();
+    await expect(
+      drawer.getByRole("button", { name: "取消釘住" }),
+    ).toBeVisible();
+    await expect(drawer.locator("b").first()).toContainText("的螢幕（");
+    await shot(page, "live-pinned-1440");
+    // drag in the picture: the press takes it over, and the pointer goes on outside the picture
+    const box = await img.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 120, { steps: 6 });
+    await expect(drawer.getByText("你在操作")).toBeVisible();
+    await shot(page, "live-dragging-1440");
+    await page.mouse.up();
+    await drawer.getByRole("button", { name: "交還給 Bot" }).click();
+    // a reload: the pinned picture is still open
+    await page.reload();
+    await expect(page.locator(".ui-drawer")).toContainText("的螢幕（");
+    // the same picture in a window of its own
+    const opened = ctx.waitForEvent("page");
+    await page
+      .locator(".ui-drawer")
+      .getByRole("button", { name: "在新視窗開" })
+      .click();
+    const win = await opened;
+    await win.setViewportSize({ width: 1440, height: 900 });
+    await expect(win.getByAltText(/的螢幕現在的畫面/)).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(win.locator(".ui-drawer")).toHaveCount(0);
+    await win.screenshot({ path: `${SCREENS}/live-window-1440.png` });
+    await win.close();
+    await page
+      .locator(".ui-drawer")
+      .getByRole("button", { name: "關閉" })
+      .click();
+  } finally {
+    await ctx.close();
+    await svc.stop();
+    await server.stop();
   }
 });

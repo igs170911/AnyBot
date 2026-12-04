@@ -70,6 +70,9 @@ impl Input for FakeInput {
     fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
         self.note(format!("scroll {at:?} {lines}"))
     }
+    fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {
+        self.note(format!("pointer {at:?} {press:?} mods={mods}"))
+    }
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
         self.note(format!("drag {from:?} {to:?}"))
     }
@@ -264,6 +267,53 @@ async fn the_bot_waits_while_the_user_moves_the_mouse() {
     *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) = vec![(300, 300)];
     assert!(n.act(Act::Key { combo: "a".into() }).await.is_ok());
     assert_eq!(input.calls().len(), 1);
+}
+
+// FR-scr-15, FR-scr-17
+#[tokio::test]
+async fn the_persons_own_hand_is_not_waited_for_and_presses_and_moves_reach_the_pointer() {
+    let d = dir("person");
+    let input = Arc::new(FakeInput::default());
+    let n = native(&d, Some(input.clone()));
+    // the pointer is moving (it is the person's), and still the person's actions go through
+    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) = vec![(10, 10), (80, 40)];
+    let press = |down| Act::Press {
+        at: (5, 6),
+        right: true,
+        down,
+        mods: vec!["ctrl".into()],
+    };
+    assert!(n.act_by_person(Act::Move { at: (1, 2) }).await.is_ok());
+    assert!(n.act_by_person(press(true)).await.is_ok());
+    assert!(n.act_by_person(press(false)).await.is_ok());
+    assert_eq!(
+        input.calls(),
+        [
+            "pointer (1, 2) None mods=0",
+            "pointer (5, 6) Some((Right, true)) mods=4",
+            "pointer (5, 6) Some((Right, false)) mods=4",
+        ]
+    );
+    // the Bot's own act still waits
+    let r = n.act(Act::Move { at: (1, 2) }).await;
+    assert!(matches!(r, Err(Error::NotReady(n)) if n.code == "user_active"));
+}
+
+#[tokio::test]
+async fn where_the_driver_does_it_a_press_and_release_is_one_click_and_a_move_is_nothing() {
+    let d = dir("person-driver");
+    let n = native(&d, None);
+    assert!(n.act_by_person(Act::Move { at: (1, 2) }).await.is_ok());
+    let press = |down| Act::Press {
+        at: (7, 8),
+        right: false,
+        down,
+        mods: vec![],
+    };
+    assert!(n.act_by_person(press(true)).await.is_ok());
+    assert!(log(&d).is_empty() || !log(&d).contains("click"));
+    assert!(n.act_by_person(press(false)).await.is_ok());
+    assert!(log(&d).contains("click"), "{}", log(&d));
 }
 
 #[tokio::test]

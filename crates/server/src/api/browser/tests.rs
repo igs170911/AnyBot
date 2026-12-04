@@ -94,13 +94,9 @@ async fn taking_over_needs_an_open_tab_and_input_needs_taking_over() {
         )
         .await;
     assert_eq!(back.status, StatusCode::OK);
-    let typed = c
-        .post(
-            "/api/threads/1/browser/input",
-            json!({"type": "text", "text": "x"}),
-        )
-        .await;
-    assert_eq!(typed.status, StatusCode::CONFLICT);
+    let state = crate::state::AppState::new(c.db.clone(), crate::test_support::vault_of(&c.db));
+    let typed = super::control::apply_input(&state, 1, json!({"type": "text", "text": "x"})).await;
+    assert!(typed.is_err());
 }
 
 // FR-br-22

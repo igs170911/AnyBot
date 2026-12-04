@@ -1,38 +1,56 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { keyInput, type LiveInput, modsOf } from "../../lib/liveInput";
+import type { LiveFrame } from "../../lib/liveSocket";
 import { Button } from "../../ui/Button";
+import { TextArea } from "../../ui/TextArea";
+import { reasonOf, toast } from "../../ui/toastStore";
 
-/** One picture of a live view: base64 data, its size, and its type (a browser tab sends JPEG, a screen PNG). */
-export type ShotFrame = { data: string; w: number; h: number; mime?: string };
+/** The most often a moving pointer is told (a drag is told as often; the press and the release are never dropped). */
+const MOVE_EVERY_MS = 30;
 
-/** What the person did, in the picture's own pixels (`w`, `h` is the picture's size). */
-export type ShotInput =
-  | { type: "click"; x: number; y: number; w: number; h: number }
-  | {
-      type: "wheel";
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-      dx: number;
-      dy: number;
-    }
-  | { type: "key"; key: string };
-
-/** The picture; while the person drives, clicks, the wheel and keys go to what it shows. */
+/**
+ * The picture. What the person does on it (a press, the wheel, a key, an input method, a paste) goes to what it
+ * shows, and the first of it takes the picture over (the Bot waits); a pointer only passing over is not that.
+ */
 export function Shot({
   frame,
   taken,
   alt,
   driveLabel,
+  take,
   send,
 }: {
-  frame: ShotFrame;
+  frame: LiveFrame;
   taken: boolean;
   alt: string;
   driveLabel: string;
-  send: (input: ShotInput) => Promise<unknown>;
+  /** Take the picture over (the Bot pauses). */
+  take: () => Promise<unknown>;
+  send: (input: LiveInput) => void;
 }) {
   const img = useRef<HTMLImageElement>(null);
+  const surface = useRef<HTMLButtonElement>(null);
+  const keys = useRef<HTMLTextAreaElement>(null);
+  const last = useRef({ at: 0, held: 0 });
+  const composing = useRef(false);
+  /** The take-over the first input made, so the ones after it wait for it and none makes another. */
+  const taking = useRef<Promise<unknown> | null>(null);
+  useEffect(() => {
+    if (!taken) taking.current = null;
+  }, [taken]);
+  const go = (input: LiveInput) => {
+    if (taken) return send(input);
+    // hovering is not driving
+    if (input.type === "move") return;
+    if (!taking.current) {
+      taking.current = take().catch((err) => {
+        taking.current = null;
+        toast.failed(reasonOf(err));
+        throw err;
+      });
+    }
+    taking.current.then(() => send(input)).catch(() => undefined);
+  };
   /** Where in the picture a mouse event happened (it is shown scaled). */
   const at = (e: { clientX: number; clientY: number }) => {
     const r = img.current?.getBoundingClientRect();
@@ -44,34 +62,114 @@ export function Shot({
       ...size,
     };
   };
-  const go = (input: ShotInput) => void send(input).catch(() => undefined);
+  const move = (e: MouseEvent | React.MouseEvent) => {
+    const now = Date.now();
+    if (now - last.current.at < MOVE_EVERY_MS) return;
+    last.current.at = now;
+    go({ type: "move", buttons: last.current.held, ...at(e) });
+  };
+  // the wheel is the picture's, not the drawer's: a listener that may stop the page from scrolling
+  useEffect(() => {
+    const el = surface.current;
+    if (!taken || !el) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      go({ type: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY });
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  });
+  const press = (e: React.MouseEvent) => {
+    if (e.button > 2 || e.button === 1) return;
+    e.preventDefault();
+    keys.current?.focus();
+    const button = e.button === 2 ? "right" : "left";
+    last.current.held = e.button === 2 ? 2 : 1;
+    last.current.at = 0;
+    const mods = modsOf(e);
+    go({
+      type: "down",
+      button,
+      count: Math.max(1, e.detail),
+      mods,
+      ...at(e),
+    });
+    // the drag goes on outside the picture, and the release is told wherever it is
+    const drag = (m: MouseEvent) => move(m);
+    const release = (u: MouseEvent) => {
+      window.removeEventListener("mousemove", drag);
+      window.removeEventListener("mouseup", release);
+      last.current.held = 0;
+      go({ type: "up", button, count: 1, mods: modsOf(u), ...at(u) });
+    };
+    window.addEventListener("mousemove", drag);
+    window.addEventListener("mouseup", release);
+  };
+  /** Text came in (an input method, a paste, a keyboard with no key names): it is sent, and the box is empty again. */
+  const typed = (text: string) => {
+    if (keys.current) keys.current.value = "";
+    if (text) go({ type: "text", text });
+  };
   const picture = (
     <img
       ref={img}
       className="live-shot"
       alt={alt}
-      src={`data:${frame.mime ?? "image/jpeg"};base64,${frame.data}`}
+      src={frame.url}
       width={frame.w || undefined}
       height={frame.h || undefined}
+      draggable={false}
     />
   );
-  if (!taken) return picture;
   return (
-    <Button
-      variant="ghost"
-      className="live-drive"
-      aria-label={driveLabel}
-      onClick={(e) => go({ type: "click", ...at(e) })}
-      onWheel={(e) =>
-        go({ type: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY })
-      }
-      onKeyDown={(e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) return;
-        e.preventDefault();
-        go({ type: "key", key: e.key });
-      }}
-    >
-      {picture}
-    </Button>
+    <div className="live-drive-box">
+      <Button
+        ref={surface}
+        variant="ghost"
+        className="live-drive"
+        aria-label={driveLabel}
+        onMouseDown={press}
+        onMouseMove={(e) => {
+          if (last.current.held === 0) move(e);
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {picture}
+      </Button>
+      <TextArea
+        ref={keys}
+        className="live-keys"
+        aria-label={driveLabel}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          const input = keyInput({
+            key: e.key,
+            ctrlKey: e.ctrlKey,
+            altKey: e.altKey,
+            shiftKey: e.shiftKey,
+            metaKey: e.metaKey,
+            isComposing: composing.current || e.nativeEvent.isComposing,
+          });
+          if (!input) return;
+          e.preventDefault();
+          go(input);
+        }}
+        onCompositionStart={() => {
+          composing.current = true;
+        }}
+        onCompositionEnd={(e) => {
+          composing.current = false;
+          typed(e.data);
+        }}
+        onPaste={(e) => {
+          e.preventDefault();
+          typed(e.clipboardData.getData("text"));
+        }}
+        onInput={(e) => {
+          const data = (e.nativeEvent as InputEvent).data;
+          if (!composing.current && data) typed(data);
+        }}
+      />
+    </div>
   );
 }

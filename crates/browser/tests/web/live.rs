@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use super::common::{Call, Site, browser_or_skip};
+use super::common::{Call, Site, browser_or_skip, click};
 
 // FR-br-13, NFR-br-2
 #[tokio::test]
@@ -53,20 +53,14 @@ async fn the_person_can_click_and_type_in_the_bots_tab() {
     assert!(!out.is_error, "{}", out.text);
     let page = c.page().await;
     let at = center(&page, "b-postal").await;
-    let click = json!({"type": "click", "x": at["x"], "y": at["y"]});
-    anybot_browser::send_input(&page, &click)
-        .await
-        .expect("click");
+    click(&page, &at).await;
     let said = page
         .evaluate("document.getElementById('out').textContent")
         .await
         .expect("read");
     assert_eq!(said, "postal ok");
     let at = center(&page, "box").await;
-    let focus = json!({"type": "click", "x": at["x"], "y": at["y"]});
-    anybot_browser::send_input(&page, &focus)
-        .await
-        .expect("focus");
+    click(&page, &at).await;
     let words = json!({"type": "text", "text": "typed by a person"});
     anybot_browser::send_input(&page, &words)
         .await
@@ -81,5 +75,77 @@ async fn the_person_can_click_and_type_in_the_bots_tab() {
             .await
             .is_err()
     );
+    c.end().await;
+}
+
+// FR-br-14
+#[tokio::test]
+async fn the_person_can_drag_press_a_shortcut_and_use_the_right_button_in_the_bots_tab() {
+    let Some(exe) = browser_or_skip("take_over_full_input") else {
+        return;
+    };
+    let c = Call::new("take_over_full_input", exe).await;
+    let site = Site::start().await;
+    let out = c
+        .run(json!({"action": "open", "url": site.url("reply.html")}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    let page = c.page().await;
+    let send = |v: serde_json::Value| {
+        let page = page.clone();
+        async move { anybot_browser::send_input(&page, &v).await.expect("input") }
+    };
+    let at = center(&page, "box").await;
+    click(&page, &at).await;
+    send(json!({"type": "text", "text": "hello world"})).await;
+    // a drag from the left edge of the box to the right selects what it crosses
+    let x = at["x"].as_f64().unwrap_or(0.0);
+    let rect = page
+        .evaluate("(() => { const r = document.getElementById('box').getBoundingClientRect(); return [r.x, r.y]; })()")
+        .await
+        .unwrap_or_default();
+    let box_x = rect[0].as_f64().unwrap_or(0.0);
+    // the first line of the box, where the text is
+    let y = rect[1].as_f64().unwrap_or(0.0) + 10.0;
+    let left = json!({"x": box_x + 4.0, "y": y, "button": "left", "count": 1});
+    let mut down = left.clone();
+    down["type"] = json!("down");
+    send(down).await;
+    for step in 1..=4 {
+        let at_x = box_x + 4.0 + (x - box_x - 4.0) * f64::from(step) / 4.0;
+        send(json!({"type": "move", "x": at_x, "y": y, "buttons": 1})).await;
+    }
+    send(json!({"type": "up", "x": x, "y": y, "button": "left", "count": 1})).await;
+    let selected = page
+        .evaluate("(() => { const b = document.getElementById('box'); return b.selectionEnd - b.selectionStart; })()")
+        .await
+        .unwrap_or_default();
+    assert!(
+        selected.as_i64().unwrap_or(0) > 0,
+        "the drag selected {selected}"
+    );
+    // ctrl+a then a letter replaces everything
+    send(json!({"type": "key", "key": "a", "mods": ["ctrl"]})).await;
+    send(json!({"type": "key", "key": "x", "mods": []})).await;
+    let value = page
+        .evaluate("document.getElementById('box').value")
+        .await
+        .unwrap_or_default();
+    assert_eq!(value, "x");
+    send(json!({"type": "key", "key": "Backspace", "mods": []})).await;
+    let value = page
+        .evaluate("document.getElementById('box').value")
+        .await
+        .unwrap_or_default();
+    assert_eq!(value, "");
+    // the right button reaches the page as a context menu
+    page.evaluate("window.menus = 0; document.addEventListener('contextmenu', (e) => { window.menus++; e.preventDefault(); })")
+        .await
+        .expect("listen");
+    for kind in ["down", "up"] {
+        send(json!({"type": kind, "x": x, "y": y, "button": "right", "count": 1})).await;
+    }
+    let menus = page.evaluate("window.menus").await.unwrap_or_default();
+    assert_eq!(menus, 1);
     c.end().await;
 }

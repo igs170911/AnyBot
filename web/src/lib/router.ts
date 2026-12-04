@@ -12,6 +12,8 @@ export type Route =
       note?: number;
       /** The Bot of `#/memory/bot/<id>`. */
       memoryBot?: number;
+      /** `#/live/<thread>/<source>`: one picture of a conversation in a window of its own. */
+      live?: { thread: number; source: string };
     }
   | { page: "manage"; item: string; sub?: string };
 
@@ -28,6 +30,16 @@ export function parseRoute(hash: string): Route {
     const thread = bot === undefined ? undefined : id(parts[2]);
     const seq = thread === undefined ? undefined : id(parts[3]);
     return { page: "chat", view: "chat", bot, thread, seq };
+  }
+  if (parts[0] === "live") {
+    const thread = Number(parts[1]);
+    const source = decodeURIComponent(parts[2] ?? "");
+    const ok = Number.isInteger(thread) && thread > 0 && source !== "";
+    return {
+      page: "chat",
+      view: "live",
+      live: ok ? { thread, source } : undefined,
+    };
   }
   if (parts[0] === "memory") {
     // `#/memory/bot/<id>`: that Bot's own notes; `#/memory/<id>`: one note

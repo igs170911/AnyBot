@@ -52,6 +52,11 @@ impl Native {
         if self.user_is_moving().await {
             return Err(Error::NotReady(NotReady::new("user_active")));
         }
+        self.do_act_now(act).await
+    }
+
+    /// What the person does in the live view: it is the person who moves the pointer, so nobody is waited for.
+    pub(crate) async fn do_act_now(&self, act: Act) -> Result<()> {
         match self.input.clone() {
             Some(input) => self.act_own(&input, act).await,
             None => self.act_driver(act).await,
@@ -87,6 +92,17 @@ impl Native {
             }
             Act::Scroll { at, lines } => on_input(input, move |i| i.scroll(at, lines)).await,
             Act::Drag { from, to } => on_input(input, move |i| i.drag(from, to)).await,
+            Act::Move { at } => on_input(input, move |i| i.pointer(at, None, 0)).await,
+            Act::Press {
+                at,
+                right,
+                down,
+                mods,
+            } => {
+                let button = if right { Button::Right } else { Button::Left };
+                let held = mods_of(&mods);
+                on_input(input, move |i| i.pointer(at, Some((button, down)), held)).await
+            }
             Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
         }
     }
@@ -153,6 +169,16 @@ impl Native {
                 let args = json!({"scope": "desktop", "from_x": from.0, "from_y": from.1,
                     "to_x": to.0, "to_y": to.1});
                 self.call_act("drag", args).await
+            }
+            // the driver has no pointer that stays: moving is nothing, and a press and release is one click
+            // (so the live view clicks but cannot drag on a Mac or Windows)
+            Act::Move { .. } | Act::Press { down: true, .. } => Ok(()),
+            Act::Press {
+                at, right, mods, ..
+            } => {
+                let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
+                    "button": if right { "right" } else { "left" }, "count": 1, "modifier": mods});
+                self.call_act("click", args).await
             }
             Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
         }

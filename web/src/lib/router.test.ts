@@ -44,4 +44,22 @@ describe("router", () => {
       item: "system",
     });
   });
+
+  // FR-scr-14
+  it("a_live_window_names_a_conversation_and_a_picture", () => {
+    expect(parseRoute("#/live/5/browser")).toEqual({
+      page: "chat",
+      view: "live",
+      live: { thread: 5, source: "browser" },
+    });
+    expect(
+      (parseRoute("#/live/7/screen%3A2") as { live?: unknown }).live,
+    ).toEqual({
+      thread: 7,
+      source: "screen:2",
+    });
+    expect(
+      (parseRoute("#/live/x/browser") as { live?: unknown }).live,
+    ).toBeUndefined();
+  });
 });

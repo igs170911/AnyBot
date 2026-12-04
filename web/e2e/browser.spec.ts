@@ -208,25 +208,21 @@ test("the drawer opened from the status line shows the tab's picture and stops w
   await expect(page.getByRole("listbox", { name: "要看哪一個" })).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/live-sources-1440.png` });
   await page.keyboard.press("Escape");
-  // 我來操作: the person's click reaches the page (FR-br-14)
-  await drawer.getByRole("button", { name: "我來操作" }).click();
-  await expect(drawer).toContainText("你在操作");
+  // the first press on the picture takes the tab over and reaches the page (FR-br-14)
   const shot = drawer.getByRole("img", { name: /瀏覽器現在的畫面/ });
   const w = Number(await shot.getAttribute("width"));
   const h = Number(await shot.getAttribute("height"));
   const box = await shot.boundingBox();
   if (!box || !w || !h) throw new Error("no picture to click");
-  const sent = page.waitForResponse((r) => r.url().includes("/browser/input"));
   await page.mouse.click(
     box.x + (box.width * 150) / w,
     box.y + (box.height * 170) / h,
   );
-  const reply = await sent;
-  expect(reply.status(), await reply.text()).toBe(200);
+  await expect(drawer).toContainText("你在操作");
   await expect(drawer).toContainText("paid", { timeout: 10_000 });
   await page.screenshot({ path: `${SCREENS}/browser-drawer-driving-1440.png` });
   await drawer.getByRole("button", { name: "交還給 Bot" }).click();
-  await expect(drawer.getByRole("button", { name: "我來操作" })).toBeVisible();
+  await expect(drawer.getByText("你在操作")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SCREENS}/browser-drawer-open-390.png` });

@@ -1,15 +1,14 @@
 import { Globe } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import {
   browserLiveApi,
-  type LiveFrame,
+  browserLivePath,
   type LiveState,
-  watchBrowser,
 } from "../../lib/browserLive";
-import { closeLive } from "../../lib/liveStore";
-import { Drawer } from "../../ui/Drawer";
+import { useLiveView } from "../../lib/useLiveView";
 import { EmptyState } from "../../ui/EmptyState";
+import { Frame } from "./Frame";
 import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
 
@@ -17,37 +16,28 @@ import { Takeover } from "./Takeover";
 export function BrowserPane({
   threadId,
   switcher,
+  title,
+  standalone,
 }: {
   threadId: number;
   switcher?: ReactNode;
+  /** Instead of 「Bot 的瀏覽器」. */
+  title?: string;
+  standalone?: boolean;
 }) {
   const t = useT();
-  const [state, setState] = useState<LiveState>({ live: false });
-  const [frame, setFrame] = useState<LiveFrame | null>(null);
-  useEffect(
-    () =>
-      watchBrowser(threadId, {
-        state: (s) => {
-          setState(s);
-          if (!s.live) setFrame(null);
-        },
-        frame: setFrame,
-      }),
-    [threadId],
-  );
+  const view = useLiveView<LiveState>(browserLivePath(threadId));
+  const state: LiveState = view.state ?? { live: false };
+  const frame = state.live ? view.frame : null;
   const taken = state.taken === true;
   return (
-    <Drawer
-      title={t("threads.live.title")}
-      size="wide"
+    <Frame
+      title={title ?? t("threads.live.title")}
       tools={switcher}
-      onClose={closeLive}
+      standalone={standalone}
       foot={
-        state.live ? (
-          <Takeover
-            taken={taken}
-            take={(on) => browserLiveApi.take(threadId, on)}
-          />
+        state.live && taken ? (
+          <Takeover take={(on) => browserLiveApi.take(threadId, on)} />
         ) : undefined
       }
     >
@@ -62,7 +52,8 @@ export function BrowserPane({
               taken={taken}
               alt={t("threads.live.alt")}
               driveLabel={t("threads.live.driveLabel")}
-              send={(input) => browserLiveApi.send(threadId, input)}
+              take={() => browserLiveApi.take(threadId, true)}
+              send={view.send}
             />
           ) : (
             <EmptyState icon={Globe} text={t("threads.live.waiting")} />
@@ -71,6 +62,6 @@ export function BrowserPane({
       ) : (
         <EmptyState icon={Globe} text={t("threads.live.none")} />
       )}
-    </Drawer>
+    </Frame>
   );
 }

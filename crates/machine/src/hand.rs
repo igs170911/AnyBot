@@ -206,11 +206,18 @@ impl Hand {
     }
 
     /// What the person did in a live view: on the screen, or in the tab of `thread`.
-    fn person_input(&self, input: Value, thread: Option<i64>, running: &mut JoinSet<()>) {
+    fn person_input(
+        &self,
+        input: Value,
+        thread: Option<i64>,
+        (running, poke): (&mut JoinSet<()>, Arc<tokio::sync::Notify>),
+    ) {
         match (thread, self.live.clone(), self.live_tab.clone()) {
             (None, Some(live), _) => {
                 running.spawn(async move {
                     let _ = live.input(input).await;
+                    // the screen is looked at at once, the person is waiting for it to answer
+                    poke.notify_one();
                 });
             }
             (Some(t), _, Some(tab)) => {
@@ -255,7 +262,7 @@ impl Hand {
                         Some(Msg::Watch { on, thread }) => {
                             watching.set((on, thread), (&self.live, &self.live_tab), &out_tx);
                         }
-                        Some(Msg::Input { input, thread }) => self.person_input(input, thread, &mut running),
+                        Some(Msg::Input { input, thread }) => self.person_input(input, thread, (&mut running, watching.poke())),
                         Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
                         Some(Msg::Removed) => return Over::Fatal(JoinError::Removed),
                         _ => {}

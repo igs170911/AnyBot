@@ -1,9 +1,12 @@
 //! The hand's side of the live view of its screen: while the host says someone watches, the picture goes
-//! over about three times a second, and only when it changed (FR-scr-14, NFR-scr-2).
+//! over as fast as it can be looked at (up to about fifteen times a second), only when it changed, and at once
+//! after the person's input (FR-scr-14, NFR-scr-2).
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::Notify;
+use tokio::time::Instant;
 
 use anybot_tools::BoxFuture;
 use serde_json::{Value, json};
@@ -13,8 +16,56 @@ use tokio::task::{AbortHandle, JoinSet};
 use crate::Msg;
 use crate::proto::{LIVE_BROWSER, LIVE_SCREEN, LIVE_STREAM};
 
-/// How often the screen is looked at while somebody watches.
-pub const LIVE_EVERY: Duration = Duration::from_millis(300);
+/// The shortest time between two looks at a screen somebody watches (about fifteen a second).
+const LIVE_GAP: Duration = Duration::from_millis(66);
+/// The time between looks once the screen has stayed the same for a while.
+const LIVE_IDLE_GAP: Duration = Duration::from_millis(250);
+/// How many looks in a row that found the same picture make the screen "still".
+const LIVE_STILL_AFTER: u32 = 8;
+
+/// How often a screen that somebody watches is looked at: as fast as [`LIVE_GAP`] while it changes,
+/// slower once it stays the same, and fast again when the person did something.
+#[derive(Debug, Default)]
+pub struct Pace {
+    same: u32,
+}
+
+impl Pace {
+    /// A look found the screen changed (`true`) or the same.
+    pub fn looked(&mut self, changed: bool) {
+        self.same = if changed {
+            0
+        } else {
+            self.same.saturating_add(1)
+        };
+    }
+
+    /// The person did something: the screen is about to change.
+    pub fn poked(&mut self) {
+        self.same = 0;
+    }
+
+    /// The time from the start of one look to the start of the next.
+    pub fn gap(&self) -> Duration {
+        if self.same >= LIVE_STILL_AFTER {
+            LIVE_IDLE_GAP
+        } else {
+            LIVE_GAP
+        }
+    }
+
+    /// Wait until the next look is due, or until `poke` says the person did something (then `true`).
+    pub async fn wait(&mut self, started: Instant, poke: &Notify) -> bool {
+        let poked = tokio::select! {
+            () = poke.notified() => true,
+            () = tokio::time::sleep_until(started + self.gap()) => false,
+        };
+        if poked {
+            self.poked();
+        }
+        poked
+    }
+}
 
 /// What the hand shows of its screen and lets the person do on it; the screen crate is behind it.
 pub trait LiveScreen: Send + Sync {
@@ -26,13 +77,17 @@ pub trait LiveScreen: Send + Sync {
 }
 
 /// Send the picture of `screen` to the host until the task is dropped or the line closes.
-pub(crate) async fn stream(screen: Arc<dyn LiveScreen>, out: mpsc::Sender<Msg>) {
+pub(crate) async fn stream(screen: Arc<dyn LiveScreen>, out: mpsc::Sender<Msg>, poke: Arc<Notify>) {
     let mut last: Option<u64> = None;
+    let mut pace = Pace::default();
     loop {
+        let started = Instant::now();
+        let mut changed = false;
         if let Some((fingerprint, data)) = screen.look().await
             && last != Some(fingerprint)
         {
             last = Some(fingerprint);
+            changed = true;
             let frame = Msg::Stream {
                 id: LIVE_STREAM.to_owned(),
                 kind: LIVE_SCREEN.to_owned(),
@@ -42,7 +97,8 @@ pub(crate) async fn stream(screen: Arc<dyn LiveScreen>, out: mpsc::Sender<Msg>) 
                 return;
             }
         }
-        tokio::time::sleep(LIVE_EVERY).await;
+        pace.looked(changed);
+        pace.wait(started, &poke).await;
     }
 }
 
@@ -84,9 +140,15 @@ pub(crate) struct Watching {
     screen: JoinSet<()>,
     tabs: JoinSet<()>,
     of: HashMap<i64, AbortHandle>,
+    poke: Arc<Notify>,
 }
 
 impl Watching {
+    /// Ask the screen's stream to look at once (the person did something on it).
+    pub(crate) fn poke(&self) -> Arc<Notify> {
+        self.poke.clone()
+    }
+
     /// The host says to start (`on`) or stop sending the screen, or the tab of `thread`.
     pub(crate) fn set(
         &mut self,
@@ -98,7 +160,8 @@ impl Watching {
             None => {
                 self.screen.abort_all();
                 if let (true, Some(screen)) = (on, screen) {
-                    self.screen.spawn(stream(screen.clone(), out.clone()));
+                    self.screen
+                        .spawn(stream(screen.clone(), out.clone(), self.poke.clone()));
                 }
             }
             Some(thread) => {
@@ -111,5 +174,41 @@ impl Watching {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_changing_screen_is_looked_at_fast_and_a_still_one_slowly_until_somebody_acts() {
+        let mut pace = Pace::default();
+        assert_eq!(pace.gap(), LIVE_GAP);
+        for _ in 0..LIVE_STILL_AFTER {
+            pace.looked(false);
+        }
+        assert_eq!(pace.gap(), LIVE_IDLE_GAP);
+        pace.looked(true);
+        assert_eq!(pace.gap(), LIVE_GAP);
+        for _ in 0..LIVE_STILL_AFTER {
+            pace.looked(false);
+        }
+        pace.poked();
+        assert_eq!(pace.gap(), LIVE_GAP);
+    }
+
+    #[tokio::test]
+    async fn a_poke_ends_the_wait_at_once() {
+        let mut pace = Pace::default();
+        for _ in 0..LIVE_STILL_AFTER {
+            pace.looked(false);
+        }
+        let poke = Notify::new();
+        poke.notify_one();
+        let t = Instant::now();
+        assert!(pace.wait(t, &poke).await);
+        assert!(t.elapsed() < Duration::from_millis(50));
+        assert_eq!(pace.gap(), LIVE_GAP);
     }
 }

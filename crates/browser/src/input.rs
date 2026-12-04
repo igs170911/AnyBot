@@ -13,6 +13,7 @@ use crate::error::{Error, Result};
 use crate::page::Page;
 use crate::pool::Browser;
 
+mod keys;
 #[cfg(test)]
 mod tests;
 
@@ -71,38 +72,76 @@ fn num(v: &Value, key: &str) -> f64 {
     v.get(key).and_then(Value::as_f64).unwrap_or(0.0)
 }
 
-fn mouse(kind: &str, v: &Value, buttons: u32) -> Value {
-    let moving = kind == "mouseMoved";
+/// The modifier keys held, as the bits CDP wants (alt 1, ctrl 2, meta 4, shift 8).
+fn modifiers(v: &Value) -> u32 {
+    let names = v.get("mods").and_then(Value::as_array);
+    names
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .fold(0, |bits, name| {
+            bits | match name {
+                "alt" => 1,
+                "ctrl" => 2,
+                "meta" => 4,
+                "shift" => 8,
+                _ => 0,
+            }
+        })
+}
+
+/// The mouse button of an input and its bit in `buttons`.
+fn button(v: &Value) -> (&'static str, u32) {
+    if v.get("button").and_then(Value::as_str) == Some("right") {
+        ("right", 2)
+    } else {
+        ("left", 1)
+    }
+}
+
+/// `Input.dispatchMouseEvent` for `move` (with the buttons held, so a drag selects), `down` and `up`.
+fn mouse(kind: &str, v: &Value) -> Value {
+    let (name, bit) = button(v);
+    let (cdp, held, which) = match kind {
+        "move" => {
+            let held = num(v, "buttons") as u32;
+            let which = if held & 1 != 0 {
+                "left"
+            } else if held & 2 != 0 {
+                "right"
+            } else {
+                "none"
+            };
+            ("mouseMoved", held, which)
+        }
+        "down" => ("mousePressed", bit, name),
+        _ => ("mouseReleased", 0, name),
+    };
     json!({
-        "type": kind, "x": num(v, "x"), "y": num(v, "y"),
-        "button": if moving { "none" } else { "left" }, "buttons": buttons,
-        "clickCount": u32::from(!moving),
+        "type": cdp, "x": num(v, "x"), "y": num(v, "y"), "button": which, "buttons": held,
+        "clickCount": if kind == "move" { 0 } else { (num(v, "count") as u32).max(1) },
+        "modifiers": modifiers(v),
     })
 }
 
-/// Forward one input of the person to `page`: `click`, `move`, `wheel`, `key` or `text`.
+/// Forward one input of the person to `page`: `move`, `down`, `up`, `wheel`, `key` or `text`.
 pub async fn send_input(page: &Page, v: &Value) -> Result<()> {
     let kind = v.get("type").and_then(Value::as_str).unwrap_or_default();
-    if matches!(kind, "click" | "key" | "text") {
+    if matches!(kind, "down" | "key" | "text") {
         page.state().touched_by_person();
     }
     match kind {
-        "click" => {
-            page.input("Input.dispatchMouseEvent", mouse("mouseMoved", v, 0))
+        "move" | "up" => page.input("Input.dispatchMouseEvent", mouse(kind, v)).await,
+        "down" => {
+            // the pointer is there before it presses, as with a real mouse
+            page.input("Input.dispatchMouseEvent", mouse("move", v))
                 .await?;
-            page.input("Input.dispatchMouseEvent", mouse("mousePressed", v, 1))
-                .await?;
-            page.input("Input.dispatchMouseEvent", mouse("mouseReleased", v, 0))
-                .await
-        }
-        "move" => {
-            page.input("Input.dispatchMouseEvent", mouse("mouseMoved", v, 0))
-                .await
+            page.input("Input.dispatchMouseEvent", mouse(kind, v)).await
         }
         "wheel" => {
             let ev = json!({
                 "type": "mouseWheel", "x": num(v, "x"), "y": num(v, "y"),
-                "deltaX": num(v, "dx"), "deltaY": num(v, "dy"),
+                "deltaX": num(v, "dx"), "deltaY": num(v, "dy"), "modifiers": modifiers(v),
             });
             page.input("Input.dispatchMouseEvent", ev).await
         }
@@ -111,15 +150,9 @@ pub async fn send_input(page: &Page, v: &Value) -> Result<()> {
             if key.is_empty() {
                 return Err(Error::Other("no key".to_owned()));
             }
-            let text = if key.chars().count() == 1 { key } else { "" };
-            let text = if key == "Enter" { "\r" } else { text };
-            let down = json!({ "type": if text.is_empty() { "rawKeyDown" } else { "keyDown" }, "key": key, "text": text });
+            let (down, up) = keys::events(key, modifiers(v));
             page.input("Input.dispatchKeyEvent", down).await?;
-            page.input(
-                "Input.dispatchKeyEvent",
-                json!({ "type": "keyUp", "key": key }),
-            )
-            .await
+            page.input("Input.dispatchKeyEvent", up).await
         }
         "text" => {
             let text = v.get("text").and_then(Value::as_str).unwrap_or_default();

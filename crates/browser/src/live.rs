@@ -128,7 +128,7 @@ impl Drop for Screencast {
 async fn start(page: &Page) -> Result<()> {
     page.cmd(
         "Page.startScreencast",
-        json!({ "format": "jpeg", "quality": 60, "maxWidth": 1280, "maxHeight": 1280, "everyNthFrame": 2 }),
+        json!({ "format": "jpeg", "quality": 70, "maxWidth": 1280, "maxHeight": 1280, "everyNthFrame": 1 }),
     )
     .await
     .map(|_| ())

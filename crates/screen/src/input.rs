@@ -25,6 +25,9 @@ pub trait Input: Send + Sync {
     fn key(&self, mods: u32, keysym: u32) -> Result<()>;
     /// Turn the wheel at a point; negative lines is up.
     fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()>;
+    /// Put the pointer at a point; with `press`, a button goes down (`true`) or comes up there (`false`) while
+    /// the modifier keys `mods` are held. A button held across calls is a drag.
+    fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()>;
     /// Press at `from`, move to `to`, let go.
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()>;
     /// Where the pointer is now, when this desktop can tell (to see the user moving it).

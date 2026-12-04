@@ -11,6 +11,7 @@ mod groups;
 mod history;
 mod https;
 mod live;
+mod live_ws;
 mod machines;
 mod memory;
 mod providers;
