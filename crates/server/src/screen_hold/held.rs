@@ -6,7 +6,7 @@ use anybot_store::HOST_ID;
 use anybot_tools::{BoxFuture, Machines, Note, Tool, ToolContext, ToolOutput};
 use serde_json::Value;
 
-use super::ScreenHold;
+use super::{Pass, ScreenHold};
 
 /// A tool that asks the hold of the host's own screen before it acts.
 pub(crate) struct HeldComputer {
@@ -46,8 +46,9 @@ impl Tool for HeldComputer {
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             match self.hold.pass(HOST_ID, &args, &ctx).await {
-                Ok(()) => self.inner.run(args, ctx).await,
-                Err(why) => ToolOutput::error(why),
+                Pass::Go => self.inner.run(args, ctx).await,
+                Pass::Refused(why) => ToolOutput::error(why),
+                Pass::GaveBack => ToolOutput::ok(anybot_screen::given_back()),
             }
         })
     }
@@ -82,10 +83,12 @@ impl<M: Machines> Machines for HeldMachines<M> {
         ctx: ToolContext,
     ) -> BoxFuture<'a, ToolOutput> {
         Box::pin(async move {
-            if tool == "computer"
-                && let Err(why) = self.hold.pass(machine, &args, &ctx).await
-            {
-                return ToolOutput::error(why);
+            if tool == "computer" {
+                match self.hold.pass(machine, &args, &ctx).await {
+                    Pass::Go => {}
+                    Pass::Refused(why) => return ToolOutput::error(why),
+                    Pass::GaveBack => return ToolOutput::ok(anybot_screen::given_back()),
+                }
             }
             self.inner.run(machine, tool, args, ctx).await
         })

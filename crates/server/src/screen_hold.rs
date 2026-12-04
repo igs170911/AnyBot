@@ -6,12 +6,13 @@ mod held;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anybot_tools::{Curator, ToolContext};
 use serde_json::Value;
+use tokio::sync::Notify;
 
 pub(crate) use held::{HeldComputer, HeldMachines};
 
@@ -27,10 +28,22 @@ struct Hold {
     at: Instant,
 }
 
-/// The holds of every machine; cheap to clone, in memory only.
+/// What a call finds when it asks to act on a screen.
+pub(crate) enum Pass {
+    /// The screen is free for this conversation.
+    Go,
+    /// Not now; this is what to tell the Bot.
+    Refused(String),
+    /// The person drove the screen while the call waited: it is not done, the Bot must look again.
+    GaveBack,
+}
+
+/// The holds of every machine, and the machines whose screen the person drives; cheap to clone, in memory only.
 #[derive(Clone)]
 pub(crate) struct ScreenHold {
     holds: Arc<Mutex<HashMap<i64, Hold>>>,
+    taken: Arc<Mutex<HashSet<i64>>>,
+    released: Arc<Notify>,
     lease: Duration,
 }
 
@@ -38,6 +51,8 @@ impl Default for ScreenHold {
     fn default() -> Self {
         Self {
             holds: Arc::default(),
+            taken: Arc::default(),
+            released: Arc::default(),
             lease: LEASE,
         }
     }
@@ -91,24 +106,61 @@ impl ScreenHold {
         self.holds().retain(|_, h| h.thread != thread);
     }
 
-    /// May the call `args` of this conversation go on the screen of `machine`? `Err` is what to tell the Bot.
-    pub(crate) async fn pass(
-        &self,
-        machine: i64,
-        args: &Value,
-        ctx: &ToolContext,
-    ) -> Result<(), String> {
+    /// The person takes the screen of `machine` into their hands (`true`) or hands it back (`false`).
+    pub(crate) fn set_taken(&self, machine: i64, taken: bool) {
+        let mut set = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        if taken {
+            set.insert(machine);
+        } else {
+            set.remove(&machine);
+            self.released.notify_waiters();
+        }
+    }
+
+    /// Whether the person drives the screen of `machine`.
+    pub(crate) fn is_taken(&self, machine: i64) -> bool {
+        let set = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        set.contains(&machine)
+    }
+
+    /// Wait while the person drives `machine`; `false` when the user stopped the turn first.
+    async fn wait_released(&self, machine: i64, ctx: &ToolContext) -> bool {
+        let mut ctx = ctx.clone();
+        loop {
+            let wake = self.released.notified();
+            tokio::pin!(wake);
+            // register before looking, so a hand-back between the two is not missed
+            wake.as_mut().enable();
+            if !self.is_taken(machine) {
+                return true;
+            }
+            tokio::select! {
+                () = &mut wake => {}
+                () = ctx.cancelled() => return false,
+            }
+        }
+    }
+
+    /// May the call `args` of this conversation act on the screen of `machine`?
+    pub(crate) async fn pass(&self, machine: i64, args: &Value, ctx: &ToolContext) -> Pass {
         if only_looks(args) {
-            return Ok(());
+            return Pass::Go;
+        }
+        if self.is_taken(machine) {
+            return if self.wait_released(machine, ctx).await {
+                Pass::GaveBack
+            } else {
+                Pass::Refused(anybot_screen::stopped())
+            };
         }
         let Err(bot) = self.claim(machine, ctx.bot_id, ctx.thread_id) else {
-            return Ok(());
+            return Pass::Go;
         };
         let name = match ctx.db.get_bot(bot).await {
             Ok(Some(b)) => b.name,
             _ => bot.to_string(),
         };
-        Err(anybot_screen::in_use(&name))
+        Pass::Refused(anybot_screen::in_use(&name))
     }
 }
 

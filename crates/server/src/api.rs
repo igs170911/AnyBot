@@ -14,6 +14,7 @@ mod machines;
 mod memory;
 mod providers;
 mod push;
+mod screen;
 mod search;
 mod secrets;
 mod settings;
@@ -45,6 +46,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(groups::routes())
         .merge(history::routes())
         .merge(machines::routes())
+        .merge(screen::routes())
         .merge(memory::routes())
         .merge(face_presets::routes())
         .merge(files::routes())

@@ -315,6 +315,11 @@ impl AppState {
         &self.browser
     }
 
+    /// Who has the screen of each machine, and which ones the person drives.
+    pub(crate) fn screen_hold(&self) -> &ScreenHold {
+        &self.hold
+    }
+
     /// The screen tool of this computer.
     pub(crate) fn screen(&self) -> &Screen {
         &self.screen

@@ -74,6 +74,7 @@ const NOTES: &[Note] = &[
     Note::plain(words::NOTE_KEYS),
     Note::plain(words::NOTE_BATCH),
     Note::plain(words::NOTE_ZOOM),
+    Note::plain(words::NOTE_HANDOFF),
 ];
 
 /// Only look: the picture and the numbered elements.

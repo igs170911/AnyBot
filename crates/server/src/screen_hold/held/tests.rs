@@ -188,3 +188,66 @@ async fn two_threads_take_turns_on_a_hand_screen() {
     let reached = hands.0.lock().map(|h| h.len()).unwrap_or(0);
     assert_eq!(reached, 5);
 }
+
+/// Wait until the call has had time to reach its wait.
+async fn let_it_wait() {
+    tokio::time::sleep(Duration::from_millis(100)).await;
+}
+
+// NFR-scr-3
+#[tokio::test]
+async fn nothing_reaches_the_screen_while_the_person_drives() {
+    let w = Arc::new(world("hold-driven", ScreenHold::default()).await);
+    w.hold.set_taken(anybot_store::HOST_ID, true);
+    // looking goes on
+    let looked = w.call(&w.mine, json!({"action": "screenshot"})).await;
+    assert!(!looked.is_error, "{}", looked.text);
+    let waiting = {
+        let w = w.clone();
+        tokio::spawn(async move { w.call(&w.mine, click()).await })
+    };
+    let_it_wait().await;
+    assert!(!waiting.is_finished());
+    assert!(w.fake.acts().is_empty());
+    // the Bot's step is not done when it is handed back
+    w.hold.set_taken(anybot_store::HOST_ID, false);
+    let out = waiting.await.unwrap_or_else(|_| ToolOutput::error("lost"));
+    assert!(!out.is_error);
+    assert!(out.text.contains("screenshot"), "{}", out.text);
+    assert!(w.fake.acts().is_empty());
+}
+
+// FR-scr-15
+#[tokio::test]
+async fn after_giving_back_the_bot_looks_again_and_then_acts() {
+    let w = Arc::new(world("hold-back", ScreenHold::default()).await);
+    w.hold.set_taken(anybot_store::HOST_ID, true);
+    let waiting = {
+        let w = w.clone();
+        tokio::spawn(async move { w.call(&w.mine, click()).await })
+    };
+    let_it_wait().await;
+    w.hold.set_taken(anybot_store::HOST_ID, false);
+    let told = waiting.await.unwrap_or_else(|_| ToolOutput::error("lost"));
+    assert!(told.text.contains("使用者剛剛自己操作過"));
+    assert!(
+        !w.call(&w.mine, json!({"action": "screenshot"}))
+            .await
+            .is_error
+    );
+    assert!(!w.call(&w.mine, click()).await.is_error);
+    assert_eq!(w.fake.acts().len(), 1);
+}
+
+// FR-scr-15
+#[tokio::test]
+async fn the_stop_button_ends_the_wait_for_the_person() {
+    let w = world("hold-stop", ScreenHold::default()).await;
+    w.hold.set_taken(anybot_store::HOST_ID, true);
+    let (ctx, stop) = w.mine.ctx("c1");
+    let waiting = w.tool.run(click(), ctx);
+    let _ = stop.send(true);
+    let out = tokio::time::timeout(Duration::from_secs(5), waiting).await;
+    assert!(out.is_ok_and(|o| o.is_error));
+    assert!(w.hold.is_taken(anybot_store::HOST_ID));
+}
