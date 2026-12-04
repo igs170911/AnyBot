@@ -26,7 +26,7 @@ use wayland_protocols_wlr::virtual_pointer::v1::client::{
 
 use crate::backend::{App, Error, Result};
 use crate::input::{Button, Input};
-use crate::keys::keysym_of_char;
+use crate::keys::{ALT, SHIFT, keysym_of_char};
 use crate::xkb::{Layout, chunks, layout, standard_syms};
 
 const BTN_LEFT: u32 = 0x110;
@@ -36,10 +36,11 @@ const STEP: Duration = Duration::from_millis(12);
 /// How long the compositor is given to move the pointer into a window before the wheel turns.
 const ENTER: Duration = Duration::from_millis(60);
 /// How long a key of a shortcut is held.
+const TAB: u32 = 0xff09;
 const KEY_GAP: Duration = Duration::from_millis(25);
 /// How long a typed character's key is held, and the pause after it: typing is a stream of keys the compositor queues in
 /// order, so it needs no more than a moment between two (#533: 25 and 25 made 20 characters a second).
-const TYPE_GAP: Duration = Duration::from_millis(3);
+const TYPE_GAP: Duration = Duration::from_millis(8);
 /// After this many typed characters the connection is flushed, so the queue never gets long.
 const TYPE_BATCH: usize = 24;
 
@@ -211,6 +212,44 @@ impl Session {
         kb.modifiers(0, 0, 0, 0);
     }
 
+    /// Bring the window after (or, going back, before) the one in front to the front; `false` when there is no other.
+    fn next_window(&mut self, back: bool) -> Result<bool> {
+        // only the windows of the program in front: the list does not say which workspace a window is on, and a
+        // switch must not carry the screen to another workspace or into someone else's window
+        let front = self
+            .state
+            .tops
+            .values()
+            .find(|t| t.activated)
+            .map(|t| t.app_id.clone())
+            .unwrap_or_default();
+        let mut ids: Vec<u32> = self
+            .state
+            .tops
+            .iter()
+            .filter(|(_, t)| t.handle.is_some() && !front.is_empty() && t.app_id == front)
+            .map(|(id, _)| *id)
+            .collect();
+        ids.sort_unstable();
+        let here = ids
+            .iter()
+            .position(|id| self.state.tops.get(id).is_some_and(|t| t.activated));
+        let n = ids.len();
+        let Some(at) = here.filter(|_| n > 1) else {
+            return Ok(false);
+        };
+        let to = if back { (at + n - 1) % n } else { (at + 1) % n };
+        if let Some(handle) = ids
+            .get(to)
+            .and_then(|id| self.state.tops.get(id))
+            .and_then(|t| t.handle.as_ref())
+        {
+            handle.activate(&self.seat);
+        }
+        self.flush()?;
+        Ok(true)
+    }
+
     /// Type keysyms the shared layout lacks, through a temporary keyboard.
     fn type_extra(&mut self, syms: &[u32]) -> Result<()> {
         for part in chunks(syms) {
@@ -321,6 +360,14 @@ impl Input for Wlr {
 
     fn key(&self, mods: u32, keysym: u32) -> Result<()> {
         let mut s = lock(&self.session);
+        // Alt+Tab: the compositor does not see a held Alt that only a modifiers event says is down (Hyprland's own
+        // Alt+Tab never fired from here, #533), so the next window is asked for in its own protocol
+        if keysym == TAB
+            && (mods == ALT || mods == ALT | SHIFT)
+            && s.next_window(mods & SHIFT != 0)?
+        {
+            return Ok(());
+        }
         if let Some(code) = s.codes.get(&keysym).copied() {
             let kb = s.shared.clone();
             s.tap(&kb, code, mods);

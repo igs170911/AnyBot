@@ -135,7 +135,7 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
 }
 
 /// Which window of the driver's list is the one in front.
-pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64, (i32, i32))> {
+pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64)> {
     let list = windows.get("windows")?.as_array()?;
     let named = |w: &&Value| {
         let name = w.get("app_name").and_then(Value::as_str).unwrap_or("");
@@ -148,14 +148,7 @@ pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64, (i3
         .iter()
         .filter(named)
         .max_by_key(|w| w.get("z_index").and_then(Value::as_i64).unwrap_or(-1))?;
-    let origin = best
-        .get("bounds")
-        .map_or((0, 0), |b| (int(b, "x"), int(b, "y")));
-    Some((
-        best.get("pid")?.as_i64()?,
-        best.get("window_id")?.as_i64()?,
-        origin,
-    ))
+    Some((best.get("pid")?.as_i64()?, best.get("window_id")?.as_i64()?))
 }
 
 impl Native {
@@ -308,7 +301,7 @@ impl Native {
         let Ok(windows) = self.windows().await else {
             return Vec::new();
         };
-        let Some((pid, id, origin)) = pick_window(&windows, front) else {
+        let Some((pid, id)) = pick_window(&windows, front) else {
             return Vec::new();
         };
         // the tree only: the window's own screenshot is a second picture nobody uses (#533)
@@ -317,17 +310,7 @@ impl Native {
         let state = self.cua.call("get_window_state", args).await;
         state.map_or_else(
             |_| Vec::new(),
-            |s| {
-                let mut list = elements_of(&s.data, &front.program, screen);
-                // a Wayland program's elements are placed from its own window's corner, not the screen's (#533)
-                if self.presser() == "wlr" {
-                    for e in &mut list {
-                        e.rect.x += origin.0;
-                        e.rect.y += origin.1;
-                    }
-                }
-                list
-            },
+            |s| elements_of(&s.data, &front.program, screen),
         )
     }
 

@@ -36,9 +36,28 @@ pub struct Eval {
     before: std::collections::HashSet<i64>,
 }
 
+/// `hyprctl` for the running Hyprland, even from a shell that does not say which one it is.
+pub fn hyprctl() -> std::process::Command {
+    let mut c = std::process::Command::new("hyprctl");
+    let uid =
+        std::fs::metadata("/proc/self").map_or(0, |m| std::os::unix::fs::MetadataExt::uid(&m));
+    let runtime = format!("/run/user/{uid}");
+    let names: Vec<String> = std::fs::read_dir(format!("{runtime}/hypr"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    if let [one] = names.as_slice() {
+        c.env("XDG_RUNTIME_DIR", &runtime)
+            .env("HYPRLAND_INSTANCE_SIGNATURE", one);
+    }
+    c
+}
+
 /// The processes that own a window on the desktop now (Hyprland).
 fn window_pids() -> std::collections::HashSet<i64> {
-    let out = std::process::Command::new("hyprctl")
+    let out = hyprctl()
         .args(["-j", "clients"])
         .output()
         .map(|o| o.stdout)
@@ -162,7 +181,19 @@ impl Eval {
         self.native.driver().take_calls();
         self.native.take_pressed();
         let t = Instant::now();
-        let out = self.tool.run(args, ctx).await;
+        let mut out = self.tool.run(args.clone(), ctx).await;
+        let mut retried = false;
+        // the tool does not press into another program than the one it last saw (FR-scr-6) and says to look first; a window
+        // that was still closing makes it so, and a person looks and goes on
+        if out.is_error && out.text.contains("先 screenshot") {
+            let (look_ctx, _stop2) = self.setup.ctx(&format!("s{n}-look"));
+            self.tool
+                .run(serde_json::json!({"action":"screenshot"}), look_ctx)
+                .await;
+            let (again_ctx, _stop3) = self.setup.ctx(&format!("s{n}-again"));
+            out = self.tool.run(args, again_ctx).await;
+            retried = true;
+        }
         let ms = t.elapsed().as_millis();
         let calls = self.native.driver().take_calls();
         let (guard_ms, press_ms) = self
@@ -188,7 +219,13 @@ impl Eval {
             cua: calls,
             guard_ms,
             press_ms,
-            note: verdict.err().unwrap_or_default(),
+            note: verdict.err().unwrap_or_else(|| {
+                if retried {
+                    "looked first and pressed again".to_owned()
+                } else {
+                    String::new()
+                }
+            }),
             shot,
         });
         out
@@ -206,6 +243,7 @@ impl Eval {
     /// Look until the screen's text has `needle` (a program, a title, an element), up to `secs`; a slow program is waited for like a person would.
     pub async fn wait_for(&mut self, label: &str, needle: &str, secs: u64) -> ToolOutput {
         let end = Instant::now() + std::time::Duration::from_secs(secs);
+        let first_row = self.rows.len();
         loop {
             let want = needle.to_owned();
             let out = self
@@ -221,8 +259,21 @@ impl Eval {
                     },
                 )
                 .await;
-            if out.text.contains(needle) || Instant::now() >= end {
+            if out.text.contains(needle) {
+                // the looks before it only waited: they are not failures
+                for r in self.rows.iter_mut().skip(first_row) {
+                    r.ok = true;
+                    r.note = "waited".to_owned();
+                }
                 return out;
+            }
+            if Instant::now() >= end {
+                return out;
+            }
+            // LibreOffice's "tip of the day" comes up over a document on a fresh profile; a person closes it and goes on
+            if out.text.contains("Show tips on startup") {
+                let key = serde_json::json!({"action":"key","key":"Escape"});
+                self.step("close the tip of the day", key, |_| Ok(())).await;
             }
             tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
         }

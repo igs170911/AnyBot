@@ -36,7 +36,13 @@ fn platform_input() -> Result<Found, NotReady> {
     let quick = |s: Option<wlr_shot::WlrShot>| s.map(|s| Arc::new(s) as Arc<dyn Shoot>);
     match wlr::probe() {
         wlr::Probe::Ready(w) => {
-            return Ok((Some(Arc::new(*w)), quick(wlr_shot::probe()), Vec::new()));
+            // the driver places a window's elements on the screen only when it can ask Hyprland where the window is, and
+            // a program started from an agent's shell may not have the variable that says which Hyprland (#533)
+            let env = locate::runtime_dir()
+                .and_then(|d| locate::hyprland_signature(&d))
+                .map(|sig| vec![("HYPRLAND_INSTANCE_SIGNATURE".to_owned(), sig)])
+                .unwrap_or_default();
+            return Ok((Some(Arc::new(*w)), quick(wlr_shot::probe()), env));
         }
         // GNOME and KDE: the RemoteDesktop portal is the way in, and it is not done yet
         wlr::Probe::Unsupported => return Err(unsupported()),

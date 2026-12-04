@@ -83,11 +83,13 @@ impl Native {
     /// What the person does in the live view: it is the person who moves the pointer, so nobody is waited for.
     pub(crate) async fn do_act_now(&self, act: Act) -> Result<()> {
         let rests = pointer_after(&act);
+        let refocuses = matches!(act, Act::Key { .. } | Act::OpenApp { .. });
         let done = match self.input.clone() {
             Some(input) => self.act_own(&input, act).await,
             None => self.act_driver(act).await,
         };
-        if done.is_ok() && rests.is_some() {
+        // a key or a new program can move the focus, and the compositor takes the pointer along: nothing is known of where it is then
+        if done.is_ok() && (rests.is_some() || refocuses) {
             *crate::native::lock(&self.left_at) = rests;
         }
         done

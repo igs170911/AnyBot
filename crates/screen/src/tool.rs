@@ -153,6 +153,7 @@ async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOut
         "batch" => batch::run(s, ctx, args).await,
         _ => {
             let what = step(s, ctx, action, args).await?;
+            tokio::time::sleep(s.typing_wait(args)).await;
             let remind = matches!(action, "click" | "scroll" | "drag");
             after(s, ctx, what, remind).await
         }

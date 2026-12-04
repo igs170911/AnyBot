@@ -152,20 +152,28 @@ impl Screen {
         Ok(shot)
     }
 
-    /// The look once the picture has stopped changing, for at most a second (FR-scr-5). Reading the elements takes
-    /// longer than a pause, so it is the wait: when a quick picture afterwards is the one the look was made of,
-    /// nothing moved meanwhile (#533).
+    /// The look once the picture has stopped changing, for at most a second (FR-scr-5). The quick pictures are compared
+    /// first, because they cost almost nothing; the elements are read once after that, which takes longer than a
+    /// pause, and a quick picture afterwards that is the one the look was made of says nothing moved meanwhile (#533).
     pub(crate) async fn settled(&self) -> Result<Shot, String> {
         let end = Instant::now() + SETTLE_MAX;
-        // what an action does shows a moment later: the first look is not made at once
+        // what an action does shows a moment later: the first picture is not taken at once
         tokio::time::sleep(self.settle).await;
         loop {
+            let mut prev = self.glance().await?;
+            while Instant::now() < end {
+                tokio::time::sleep(self.settle).await;
+                let cur = self.glance().await?;
+                let same = cur == prev;
+                prev = cur;
+                if same {
+                    break;
+                }
+            }
             let shot = self.shot().await?;
-            let same = self.glance().await? == shot.frame.fingerprint();
-            if same || Instant::now() >= end {
+            if prev == shot.frame.fingerprint() || Instant::now() >= end {
                 return Ok(shot);
             }
-            tokio::time::sleep(self.settle).await;
         }
     }
 
@@ -205,6 +213,17 @@ impl Screen {
     pub(crate) async fn look(&self, ctx: &ToolContext) -> Result<Seen, String> {
         let shot = self.shot().await?;
         Ok(self.see(ctx, shot).await)
+    }
+
+    /// How long a program may take to catch up with typed text before the screen is looked at: the keys are sent faster
+    /// than a page handles them, and its title and fields follow a moment later (#533). Nothing for other actions.
+    pub(crate) fn typing_wait(&self, args: &serde_json::Value) -> Duration {
+        let chars = args
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .map_or(0, |t| t.chars().count());
+        let chars = u32::try_from(chars).unwrap_or(u32::MAX);
+        (self.settle * chars / 20).min(self.settle * 6)
     }
 
     /// The program that was in front when this Bot last looked.
@@ -261,5 +280,23 @@ impl Screen {
 impl std::fmt::Debug for Screen {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Screen")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::FakeScreen;
+    use anybot_tools::test_support::AllowAll;
+
+    #[test]
+    fn typed_text_is_given_time_to_catch_up_in_proportion_and_other_actions_none() {
+        let s = Screen::new(Arc::new(FakeScreen::demo()), Arc::new(AllowAll))
+            .with_settle(Duration::from_millis(100));
+        let wait = |text: &str| s.typing_wait(&json!({"action": "type", "text": text}));
+        assert_eq!(wait(""), Duration::ZERO);
+        assert_eq!(wait(&"x".repeat(20)), Duration::from_millis(100));
+        assert_eq!(wait(&"x".repeat(1000)), Duration::from_millis(600));
+        assert_eq!(s.typing_wait(&json!({"action": "key"})), Duration::ZERO);
     }
 }
