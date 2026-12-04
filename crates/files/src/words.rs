@@ -67,10 +67,6 @@ pub const SHELL_NOTES: &[Note] = &[
         "需要互動的程式（ssh、會問 y/n 的安裝程式）設 interactive: true 開虛擬終端機，再用 terminal 打字。",
     ),
     Note::with(
-        &["computer"],
-        "要開桌面程式給使用者看（例如打開一個文件）請用 computer 的 open_app（要開檔案就加 file 參數）；在這裡開有視窗的程式會被沙盒擋掉。這裡只跑沒有視窗的指令。",
-    ),
-    Note::with(
         &["read_result"],
         "輸出太長時只給頭尾，中間省略的部分照截斷訊息用 read_result 讀。",
     ),
