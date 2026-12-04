@@ -69,7 +69,7 @@ pub enum Msg {
     },
     /// Host to hand: stop the call.
     Cancel { id: String },
-    /// Hand to host: a question about call `id` that only the host can answer (see [`crate::ask`]).
+    /// Hand to host: a question about call `id` that only the host can answer (the `ask` module).
     Ask {
         id: String,
         req: u64,
