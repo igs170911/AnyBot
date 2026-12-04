@@ -124,6 +124,7 @@ async fn state_now(state: &AppState, id: i64) -> Value {
         "params": r.params,
         "holder": holder,
         "taken": state.screen_hold().is_taken(id),
+        "stream_error": state.video().error(id),
     })
 }
 

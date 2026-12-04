@@ -57,7 +57,14 @@ export function ScreenPane({
         {video.size ? null : (
           <EmptyState
             icon={Monitor}
-            text={video.error ?? t("threads.live.waiting")}
+            text={
+              video.error ??
+              (state.stream_error
+                ? t("threads.live.streamFail", {
+                    why: screenWhy(state.stream_error),
+                  })
+                : t("threads.live.waiting"))
+            }
           />
         )}
         <div hidden={!video.size}>

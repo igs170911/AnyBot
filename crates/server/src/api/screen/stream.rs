@@ -75,6 +75,7 @@ async fn offer(
         Arc::new(HandProducer {
             hub: state.hub().clone(),
             id,
+            video: video.clone(),
         })
     };
     let viewer = video.streams.join(id, || producer);

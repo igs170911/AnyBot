@@ -265,6 +265,28 @@ describe("LiveDrawer on a screen", () => {
     expect(takeScreen).toHaveBeenCalledWith(1, false);
   });
 
+  // FR-scr-24
+  it("says_why_when_the_hand_cannot_send_the_video_instead_of_waiting_for_ever", async () => {
+    await opened("screen");
+    act(() =>
+      tell({
+        id: 1,
+        machine: "studio",
+        screen: true,
+        ready: true,
+        stream_error: "no_picture",
+      }),
+    );
+    expect(
+      screen.getByText(
+        t("threads.live.streamFail", {
+          why: t("machines.screenWhy.no_picture"),
+        }),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(t("threads.live.waiting"))).toBeNull();
+  });
+
   // FR-scr-14, FR-scr-24
   it("says_when_the_machine_has_no_screen_or_its_screen_tool_is_not_ready", async () => {
     await opened("screen");

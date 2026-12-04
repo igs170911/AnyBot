@@ -95,6 +95,7 @@ export const threads: Messages["threads"] = {
     screenTitle: "Screen of {machine}",
     screenAlt: "What the screen of {machine} shows now",
     screenNone: "This machine has no screen",
+    streamFail: "The live picture could not start: {why}",
     screenDrive: "Click here to drive the screen of {machine}",
   },
 };

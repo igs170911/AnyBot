@@ -16,6 +16,24 @@ pub const VIDEO: u8 = 1;
 /// `data` is the JSON text of one event of the tab, `{"event": "state" | "frame", "body": …}`.
 pub const LIVE_BROWSER: &str = "browser";
 
+/// The first byte of a binary frame that says why the hand cannot send its screen's video (the rest is the reason as text).
+pub const VIDEO_ERROR: u8 = 2;
+
+/// A binary frame telling the host why the video cannot be sent.
+pub fn video_error_frame(why: &str) -> Vec<u8> {
+    let mut out = vec![VIDEO_ERROR];
+    out.extend_from_slice(why.as_bytes());
+    out
+}
+
+/// The reason in a [`video_error_frame`]; `None` for any other frame.
+pub fn parse_video_error(frame: &[u8]) -> Option<String> {
+    match frame {
+        [VIDEO_ERROR, why @ ..] => Some(String::from_utf8_lossy(why).into_owned()),
+        _ => None,
+    }
+}
+
 /// A binary video frame: [`VIDEO`], whether it is a key picture, then the access unit (Annex B).
 pub fn video_frame(key: bool, unit: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(unit.len() + 2);
@@ -203,6 +221,14 @@ mod tests {
         assert_eq!(Msg::parse("not json"), None);
         assert_eq!(Msg::parse("{\"t\":\"nope\"}"), None);
         assert_eq!(Msg::parse(&Msg::Beat.to_text()), Some(Msg::Beat));
+    }
+
+    #[test]
+    fn a_video_error_frame_carries_the_reason_and_is_not_a_video_frame() {
+        let f = video_error_frame("no encoder");
+        assert_eq!(parse_video_error(&f).as_deref(), Some("no encoder"));
+        assert_eq!(parse_video(&f), None);
+        assert_eq!(parse_video_error(&video_frame(true, &[1])), None);
     }
 
     #[test]

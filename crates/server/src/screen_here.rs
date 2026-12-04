@@ -79,10 +79,7 @@ pub(crate) struct HandScreen(pub Arc<dyn Backend>, pub Arc<crate::video::Encoder
 
 impl LiveScreen for HandScreen {
     fn video(&self, out: tokio::sync::mpsc::Sender<Vec<u8>>) -> BoxFuture<'_, ()> {
-        let video = crate::video::HandVideo {
-            backend: self.0.clone(),
-            encoders: self.1.clone(),
-        };
+        let video = crate::video::HandVideo::new(self.0.clone(), self.1.clone());
         Box::pin(async move { video.send(out).await })
     }
 

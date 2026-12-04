@@ -19,6 +19,7 @@ export const machines: Messages["machines"] = {
   screenRetried: "Checked screen control again",
   screenWhy: {
     no_driver: "this version has no driver yet",
+    no_picture: "the screen gave no picture",
     no_adapter: "the driver is ready but this version cannot talk to it yet",
     no_desktop: "no desktop was found",
     download_failed: "the driver could not be downloaded ({why})",
