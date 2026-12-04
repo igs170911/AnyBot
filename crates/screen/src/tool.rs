@@ -7,6 +7,7 @@ use serde_json::{Map, Value, json};
 
 use crate::act::{step, text};
 use crate::batch;
+use crate::frame::smaller;
 use crate::report::{report, save_png};
 use crate::screen::{Facts, Screen};
 use crate::words;
@@ -123,7 +124,8 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
         (f64::from(crop.w) * times) as u32,
         (f64::from(crop.h) * times) as u32,
     );
-    let detail = save_png(ctx, &big.to_png(), "zoom").await?;
+    let (bytes, ext) = smaller(&big, big.to_png());
+    let detail = save_png(ctx, &bytes, ext, "zoom").await?;
     Ok(ToolOutput::ok(words::zoomed(x, y, w, h, times)).with_detail(detail))
 }
 

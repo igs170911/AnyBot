@@ -46,7 +46,8 @@ pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
 pub use face_presets::FacePreset;
 pub use files::{
-    FileFilter, FileRow, FileUsage, KINDS as FILE_KINDS, NewFile, detect as detect_file_kind,
+    FileFilter, FileRow, FileUsage, KINDS as FILE_KINDS, NewFile, TEMP_KEEP,
+    detect as detect_file_kind,
 };
 pub use gate::{GateRule, Hook, NewGateRule, Proposed, TEMPLATE as GATE_TEMPLATE, engine_rule};
 pub use groups::Group;

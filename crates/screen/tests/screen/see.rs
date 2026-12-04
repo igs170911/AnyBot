@@ -28,6 +28,30 @@ async fn a_screenshot_lists_the_elements_with_numbers_and_comes_with_a_picture()
 
 // FR-scr-1
 #[tokio::test]
+async fn a_screenshot_is_a_temporary_file_a_sweep_removes() {
+    let w = open_world("screen-temp").await;
+    let out = w.shot().await;
+    let id = out.detail.as_ref().and_then(|d| d["file"]["id"].as_str());
+    let id = id.unwrap_or_default().to_owned();
+    let row = w.setup.db.get_file(&id).await.ok().flatten();
+    assert!(row.as_ref().is_some_and(|r| r.name.starts_with("screen-")));
+    // a week is not over yet: it stays; with no time to keep it goes
+    let week = anybot_store::TEMP_KEEP;
+    assert_eq!(w.setup.db.sweep_temp_files(week).await.unwrap_or(9), 0);
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    assert_eq!(
+        w.setup
+            .db
+            .sweep_temp_files(std::time::Duration::ZERO)
+            .await
+            .unwrap_or(0),
+        1
+    );
+    assert!(w.setup.db.get_file(&id).await.ok().flatten().is_none());
+}
+
+// FR-scr-1
+#[tokio::test]
 async fn a_number_stays_while_the_element_is_there_and_what_changed_is_told() {
     let w = open_world("screen-numbers").await;
     let first = w.shot().await;

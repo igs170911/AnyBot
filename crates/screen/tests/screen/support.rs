@@ -98,9 +98,21 @@ impl World {
     }
 }
 
-/// Width, height and pixels of a PNG this crate wrote (filter 0, RGBA 8 bit).
+/// Width, height and RGBA pixels of a picture this crate wrote: a PNG
+/// (filter 0, RGBA 8 bit) or a JPEG (the smaller of the two is stored).
 pub fn decode(png: &[u8]) -> (usize, usize, Vec<u8>) {
     use std::io::Read;
+    if png.starts_with(&[0xff, 0xd8]) {
+        let opts = zune_jpeg::zune_core::options::DecoderOptions::default()
+            .jpeg_set_out_colorspace(zune_jpeg::zune_core::colorspace::ColorSpace::RGBA);
+        let mut dec = zune_jpeg::JpegDecoder::new_with_options(
+            zune_jpeg::zune_core::bytestream::ZCursor::new(png),
+            opts,
+        );
+        let px = dec.decode().unwrap_or_default();
+        let (w, h) = dec.dimensions().unwrap_or_default();
+        return (w, h, px);
+    }
     let be = |i: usize| u32::from_be_bytes([png[i], png[i + 1], png[i + 2], png[i + 3]]) as usize;
     let (w, h) = (be(16), be(20));
     let mut at = 8;
