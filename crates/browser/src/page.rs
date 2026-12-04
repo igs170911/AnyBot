@@ -238,6 +238,16 @@ impl std::fmt::Debug for Page {
 impl Page {
     /// Attach to `tab`: turn on the events we need and put the navigation guard in front of it.
     pub async fn attach(cdp: Cdp, tab: Tab, gate: Arc<dyn Gate>) -> Result<Self> {
+        Self::attach_from(cdp, tab, gate, None).await
+    }
+
+    /// Like `attach`, for a page that `opener` opened: it starts as the opener's (its first request is asked of the gate as the opener's turn).
+    pub(crate) async fn attach_from(
+        cdp: Cdp,
+        tab: Tab,
+        gate: Arc<dyn Gate>,
+        opener: Option<&Page>,
+    ) -> Result<Self> {
         let state = Arc::new(PageState::new());
         let page = Self {
             cdp,
@@ -245,6 +255,9 @@ impl Page {
             tab,
             state,
         };
+        if let Some(opener) = opener {
+            page.inherit_from(opener);
+        }
         let mut events = page.cdp.subscribe();
         let (p, session, target) = (
             page.clone(),

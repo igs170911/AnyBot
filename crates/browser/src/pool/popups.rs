@@ -92,10 +92,11 @@ impl Browser {
             target_id: target_id.to_owned(),
             session: session.to_owned(),
         };
-        let Ok(page) = Page::attach(cdp.clone(), tab, self.inner.gate.clone()).await else {
+        let Ok(page) =
+            Page::attach_from(cdp.clone(), tab, self.inner.gate.clone(), Some(&parent)).await
+        else {
             return;
         };
-        page.inherit_from(&parent);
         let mut all = self.inner.running.lock().await;
         if let Some(run) = all.get_mut(&profile) {
             run.tabs.push(Entry {
