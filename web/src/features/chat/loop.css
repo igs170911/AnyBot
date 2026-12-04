@@ -328,3 +328,13 @@
   font: inherit;
   cursor: pointer;
 }
+
+.step-ask {
+  cursor: default;
+}
+
+.asked-by {
+  margin: 0 0 var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}

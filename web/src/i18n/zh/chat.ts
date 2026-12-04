@@ -127,6 +127,8 @@ export const chat = {
     maybeDone: "這一步可能已經執行過：{name}",
     notRun: "這一步還沒執行：{name}",
     argSep: "，",
+    asked: "問了",
+    askedYou: "問你：",
   },
   loop: {
     limitLabel: "步數上限",

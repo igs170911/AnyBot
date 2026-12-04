@@ -106,6 +106,8 @@ export const chat: Messages["chat"] = {
     maybeDone: "This step may already have run: {name}",
     notRun: "This step has not run yet: {name}",
     argSep: ", ",
+    asked: "Asked",
+    askedYou: "asks you:",
   },
   loop: {
     limitLabel: "Step limit",

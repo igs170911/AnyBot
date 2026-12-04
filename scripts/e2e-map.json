@@ -8,6 +8,7 @@
     "botdrawer.spec.ts"
   ],
   "web/src/features/chat/": [
+    "ask-bot.spec.ts",
     "chat.spec.ts",
     "chat-polish.spec.ts",
     "composer.spec.ts",
@@ -180,6 +181,7 @@
     "zz-acp-client.spec.ts"
   ],
   "crates/agent/": [
+    "ask-bot.spec.ts",
     "chat.spec.ts",
     "loop.spec.ts",
     "loop-resume.spec.ts",
