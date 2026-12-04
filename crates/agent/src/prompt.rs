@@ -194,6 +194,7 @@ fn build(
     }
     let mut calls = steps::Calls::default();
     let mut date = String::new();
+    let this_turn = summary.is_some().then(|| steps::this_turn_tools(events));
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
             continue;
@@ -230,6 +231,11 @@ fn build(
                 }
                 if let Some(found) = carried.get(&e.seq).filter(|t| !t.trim().is_empty()) {
                     parts.push(Part::Text(crate::words::memory_found(found)));
+                }
+                if let Some((seq, names)) = &this_turn
+                    && *seq == e.seq
+                {
+                    parts.push(Part::Text(crate::words::turn_tools(names)));
                 }
                 if replay.dated
                     && let Some(note) = date_note(e, &mut date)
