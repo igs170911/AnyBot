@@ -165,6 +165,28 @@ async fn a_working_driver_is_ready_and_a_missing_one_is_a_reason() {
     assert!(matches!(s, Status::NotReady(n) if n.code == "driver_failed"));
 }
 
+// FR-scr-24
+#[tokio::test]
+async fn missing_system_permissions_are_a_reason_the_user_can_act_on() {
+    let d = dir("permissions");
+    let n = native(&d, None).checking_permissions(true);
+    assert_eq!(n.status().await, Status::Ready);
+    // without the check the driver is not asked at all
+    std::fs::write(d.join("permissions-missing"), "").unwrap();
+    let plain = Native::new(Cua::new(d.join("cua-driver")), None, d.join("shots"));
+    assert_eq!(plain.status().await, Status::Ready);
+    let s = n.status().await;
+    let Status::NotReady(why) = s else {
+        panic!("ready without the screen recording permission");
+    };
+    assert_eq!(why.code, "mac_permission");
+    assert_eq!(
+        why.params["missing"],
+        serde_json::json!(["screen_recording"])
+    );
+    assert!(log(&d).contains("check_permissions {\"prompt\":false}"));
+}
+
 // FR-scr-18
 #[tokio::test]
 async fn our_own_input_does_the_clicks_typing_and_keys() {

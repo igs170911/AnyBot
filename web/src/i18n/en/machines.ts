@@ -25,6 +25,8 @@ export const machines: Messages["machines"] = {
     bad_checksum:
       "the driver came down with the wrong checksum and was not used",
     permission: "turn on {which} in the system settings",
+    mac_permission:
+      "in System Settings > Privacy & Security, turn on Accessibility and Screen Recording for AnyBot Hand (if it is not in the list, press + and add AnyBot Hand.app from the hand's folder)",
     input_unsupported:
       "mouse and keyboard control is not supported on this desktop ({desktop}) yet",
     driver_failed: "the driver did not answer ({why})",

@@ -48,6 +48,8 @@ pub fn opener() -> Opener {
         let scratch = exe
             .parent()
             .map_or_else(|| PathBuf::from("shots"), |p| p.join("shots"));
-        Ok(Arc::new(Native::new(Cua::new(exe), input, scratch)) as Arc<dyn Backend>)
+        let native = Native::new(Cua::new(exe), input, scratch)
+            .checking_permissions(cfg!(target_os = "macos"));
+        Ok(Arc::new(native) as Arc<dyn Backend>)
     })
 }

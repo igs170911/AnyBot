@@ -129,6 +129,20 @@ mod tests {
 
     // FR-scr-24
     #[tokio::test]
+    async fn the_mac_permission_reason_reaches_the_machines_page_as_its_code() {
+        let fake = FakeScreen::demo();
+        fake.set_status(Status::NotReady(NotReady::with(
+            "mac_permission",
+            json!({"missing": ["accessibility"]}),
+        )));
+        let c = caps_after_retry(true, &fake).await;
+        let state = c.screen_state.unwrap();
+        assert!(!state.ready);
+        assert_eq!(state.code, "mac_permission");
+    }
+
+    // FR-scr-24
+    #[tokio::test]
     async fn a_machine_with_a_desktop_reports_the_state_of_its_screen_tool_and_one_without_does_not()
      {
         let fake = FakeScreen::demo();
