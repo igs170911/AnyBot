@@ -25,7 +25,7 @@ mod token;
 mod use_machine;
 mod words;
 
-pub use ask::{Asker, HandPostCheck, RemoteFills, RemoteGate};
+pub use ask::{Asker, RemoteFills, RemoteGate, RemotePostCheck};
 pub use caps::{Caps, PROTOCOL, compatible};
 pub use error::{DEFAULT_PORT, JoinError, split_addr};
 pub use hand::{Ended, Hand};

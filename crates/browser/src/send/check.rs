@@ -25,7 +25,7 @@ pub(super) async fn run(browser: &Browser, ctx: &ToolContext, text: &str) -> Res
     let Some(check) = browser.post_check() else {
         return Ok(());
     };
-    match check.check(ctx.bot_id, text).await {
+    match check.check(ctx, text).await {
         Ok(None) => Ok(()),
         Ok(Some(why)) => Err(Error::Other(words::check_refused(&why))),
         Err(why) => ask_what_now(browser, ctx, &why).await,

@@ -47,6 +47,20 @@ async fn turn_on(db: &anybot_store::Db, bot: i64, rules: &str) {
     }
 }
 
+/// The call that is about to send, for `bot`.
+fn ctx(db: &anybot_store::Db, bot: i64) -> anybot_tools::ToolContext {
+    anybot_tools::ToolContext {
+        db: db.clone(),
+        bot_id: bot,
+        thread_id: 1,
+        turn_id: 1,
+        step: 1,
+        call_id: "c".into(),
+        stop: tokio::sync::watch::channel(false).1,
+        permit: anybot_tools::Permit::unchecked(),
+    }
+}
+
 // FR-br-19
 #[tokio::test]
 async fn it_is_off_until_the_bot_turns_it_on_and_then_carries_the_rules() {
@@ -54,14 +68,18 @@ async fn it_is_off_until_the_bot_turns_it_on_and_then_carries_the_rules() {
     let bot = 1;
     let said = Arc::new(Said(Mutex::default(), Ok("FAIL: no names".into())));
     let check = ModelPostCheck::new(db.clone(), said.clone());
-    assert_eq!(check.check(bot, "hello").await, Ok(None), "off by default");
+    assert_eq!(
+        check.check(&ctx(&db, bot), "hello").await,
+        Ok(None),
+        "off by default"
+    );
     assert!(
         said.0.lock().expect("lock").is_empty(),
         "no model call while off"
     );
     turn_on(&db, bot, "No real names").await;
     assert_eq!(
-        check.check(bot, "hello Bob").await,
+        check.check(&ctx(&db, bot), "hello Bob").await,
         Ok(Some("no names".to_owned()))
     );
     let seen = said.0.lock().expect("lock");
@@ -74,6 +92,9 @@ async fn a_model_that_cannot_answer_is_an_error_not_a_pass() {
     let db = db("review-err").await;
     turn_on(&db, 1, "").await;
     let said = Arc::new(Said(Mutex::default(), Err("no model".into())));
-    let check = ModelPostCheck::new(db, said);
-    assert_eq!(check.check(1, "hi").await, Err("no model".to_owned()));
+    let check = ModelPostCheck::new(db.clone(), said);
+    assert_eq!(
+        check.check(&ctx(&db, 1), "hi").await,
+        Err("no model".to_owned())
+    );
 }

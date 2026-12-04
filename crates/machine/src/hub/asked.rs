@@ -12,7 +12,7 @@ use anybot_tools::{GateCall, ToolContext, Verdict};
 use serde_json::{Value, json};
 
 use super::Hub;
-use crate::ask::{GATE, REVEAL, SECRET_INFO};
+use crate::ask::{CHECK, GATE, REVEAL, SECRET_INFO};
 use crate::words;
 
 static ASKS: AtomicU64 = AtomicU64::new(0);
@@ -25,6 +25,8 @@ const ASKABLE: &[&str] = &["browser", "read_file"];
 pub(super) struct Rule {
     /// The secret the call names, if it is a `browser` call that fills one.
     secret: Option<i64>,
+    /// The call is a `browser` call: only it sends words.
+    browser: bool,
     /// The gate said yes to filling it, and it was not handed over yet.
     approved: AtomicBool,
 }
@@ -35,6 +37,7 @@ impl Rule {
             .then(|| args["secret"].as_i64())
             .flatten();
         Arc::new(Self {
+            browser: tool == "browser",
             secret,
             approved: AtomicBool::new(false),
         })
@@ -65,6 +68,7 @@ impl Hub {
             GATE => self.ask_gate(machine, ctx, rule, &body).await,
             SECRET_INFO => self.secret_info(ctx, rule, &body).await,
             REVEAL => self.reveal(ctx, rule, &body).await,
+            CHECK => self.check_words(ctx, rule, &body).await,
             _ => error(words::no_such_question()),
         }
     }
@@ -99,6 +103,23 @@ impl Hub {
                 json!({ "allow": true })
             }
             Verdict::Deny(why) => json!({ "allow": false, "reason": why }),
+        }
+    }
+
+    /// Read the words the hand's browser is about to send, as the host's own would be read.
+    async fn check_words(&self, ctx: &ToolContext, rule: &Rule, body: &Value) -> Value {
+        if !rule.browser {
+            return error(words::not_askable());
+        }
+        let text = body["text"].as_str().unwrap_or_default();
+        let check = super::lock(&self.inner.post_check).clone();
+        let Some(check) = check else {
+            return json!({});
+        };
+        match check.check(ctx, text).await {
+            Ok(None) => json!({}),
+            Ok(Some(why)) => json!({ "refused": why }),
+            Err(why) => error(&why),
         }
     }
 

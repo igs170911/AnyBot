@@ -26,9 +26,6 @@ pub fn host_gone() -> &'static str {
     "和主機的連線斷了，沒辦法問主機"
 }
 
-/// The check that reads words before they are sent runs on the host only.
-pub const CHECK_ON_HOST: &str = "檢查要送出的字只能在主機上做，這台機器的瀏覽器先不送出";
-
 /// A hand asked something it may not ask.
 pub fn not_askable() -> &'static str {
     "這個問題不能由手腳來問"

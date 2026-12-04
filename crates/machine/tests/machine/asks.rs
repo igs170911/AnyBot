@@ -165,3 +165,65 @@ async fn a_secret_the_call_did_not_name_is_not_even_described() {
     assert_eq!(out, ToolOutput::error("no such secret"));
     assert_eq!(safe.given.lock().map(|g| *g).unwrap_or(0), 0);
 }
+
+/// A check that keeps back words with `bad` in them.
+struct Reader;
+
+impl anybot_tools::PostCheck for Reader {
+    fn check<'a>(
+        &'a self,
+        ctx: &'a ToolContext,
+        text: &'a str,
+    ) -> BoxFuture<'a, Result<Option<String>, String>> {
+        Box::pin(async move {
+            // the host reads it for the call that sends, not for what the hand says
+            assert_eq!(ctx.call_id, "send1");
+            if text.contains("bad") {
+                Ok(Some("no bad words".to_owned()))
+            } else if text.contains("unsure") {
+                Err("no answer".to_owned())
+            } else {
+                Ok(None)
+            }
+        })
+    }
+}
+
+// FR-br-19
+#[tokio::test]
+async fn the_words_a_hand_is_about_to_send_are_read_by_the_hosts_check() {
+    let send = |check: Arc<anybot_machine::RemotePostCheck>| {
+        Fake::tool("browser", move |args: Value, ctx: ToolContext| {
+            let check = check.clone();
+            Box::pin(async move {
+                let text = args["text"].as_str().unwrap_or_default().to_owned();
+                match anybot_tools::PostCheck::check(check.as_ref(), &ctx, &text).await {
+                    Ok(None) => ToolOutput::ok("sent"),
+                    Ok(Some(why)) => ToolOutput::error(format!("kept back: {why}")),
+                    Err(why) => ToolOutput::error(format!("could not check: {why}")),
+                }
+            })
+        })
+    };
+    let c = connected_asking("ask-check", Timing::default(), None, |permit, asker, _| {
+        let tool = send(Arc::new(anybot_machine::RemotePostCheck::new(asker)));
+        anybot_tools::guarded(vec![tool], &permit)
+    })
+    .await;
+    c.rig.hub.set_post_check(Arc::new(Reader));
+    let go = |text: &str| {
+        let (ctx, _stop) = c.ctx("send1");
+        let hub = c.rig.hub.clone();
+        let (machine, args) = (c.machine, json!({ "text": text }));
+        async move { hub.call(machine, "browser", args, ctx).await }
+    };
+    assert_eq!(go("hello").await, ToolOutput::ok("sent"));
+    assert_eq!(
+        go("a bad one").await,
+        ToolOutput::error("kept back: no bad words")
+    );
+    assert_eq!(
+        go("unsure").await,
+        ToolOutput::error("could not check: no answer")
+    );
+}

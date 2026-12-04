@@ -5,7 +5,7 @@ use anybot_tools::{
 };
 use serde_json::{Value, json};
 
-use super::{Asker, GATE, REVEAL, SECRET_INFO};
+use super::{Asker, CHECK, GATE, REVEAL, SECRET_INFO};
 
 /// The gate of a hand is the host's.
 #[derive(Debug, Clone)]
@@ -115,15 +115,36 @@ impl Fills for RemoteFills {
     }
 }
 
-/// What a hand does with words about to be sent: the model that reads them
-/// runs on the host and the check has no way to tell which call it is for, so
-/// the hand cannot run it; the browser then refuses to send (FR-br-19).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct HandPostCheck;
+/// The words about to be sent are read by the host's check (FR-br-19): the
+/// model that reads them, and the Bot's setting for it, are the host's.
+#[derive(Debug, Clone)]
+pub struct RemotePostCheck {
+    asker: Asker,
+}
 
-impl PostCheck for HandPostCheck {
-    fn check(&self, _bot: i64, _text: &str) -> BoxFuture<'_, Result<Option<String>, String>> {
-        Box::pin(async { Err(crate::words::CHECK_ON_HOST.to_owned()) })
+impl RemotePostCheck {
+    /// A check that asks through `asker`.
+    pub fn new(asker: Asker) -> Self {
+        Self { asker }
+    }
+}
+
+impl PostCheck for RemotePostCheck {
+    fn check<'a>(
+        &'a self,
+        ctx: &'a ToolContext,
+        text: &'a str,
+    ) -> BoxFuture<'a, Result<Option<String>, String>> {
+        Box::pin(async move {
+            let a = self
+                .asker
+                .ask(&ctx.call_id, CHECK, json!({ "text": text }))
+                .await?;
+            if let Some(why) = failure(&a) {
+                return Err(why);
+            }
+            Ok(a["refused"].as_str().map(str::to_owned))
+        })
     }
 }
 
@@ -146,10 +167,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn without_a_session_the_gate_of_a_hand_denies_and_the_check_refuses_to_send() {
+    async fn without_a_session_the_gate_of_a_hand_denies_and_the_check_cannot_be_asked() {
         let asker = Asker::default();
         let gate = RemoteGate::new(asker.clone());
         assert!(matches!(gate.check(&call()).await, Verdict::Deny(_)));
-        assert!(HandPostCheck.check(1, "words").await.is_err());
+        let ctx = anybot_tools::test_support::setup("machine-remote-check", 0).await;
+        let (ctx, _stop) = ctx.ctx("c1");
+        assert!(
+            RemotePostCheck::new(asker)
+                .check(&ctx, "words")
+                .await
+                .is_err()
+        );
     }
 }

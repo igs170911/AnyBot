@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anybot_store::{Db, PairError, hash_text};
-use anybot_tools::{Closed, Fills, Gate, NoFills, NoGate, PermitCheck};
+use anybot_tools::{Closed, Fills, Gate, NoFills, NoGate, PermitCheck, PostCheck};
 use rand_core::{OsRng, RngCore};
 use tokio::sync::{Notify, broadcast, mpsc};
 
@@ -91,6 +91,8 @@ pub(crate) struct Inner {
     pub gate: Mutex<Arc<dyn Gate>>,
     /// Where the secrets a hand fills come from (FR-sec-18).
     pub fills: Mutex<Arc<dyn Fills>>,
+    /// Reads the words a hand's browser is about to send (FR-br-19).
+    pub post_check: Mutex<Option<Arc<dyn PostCheck>>>,
     /// What each hand is told to keep closed to its commands (FR-files-6).
     pub closed: Mutex<Option<Arc<dyn Closed>>>,
     pub live: Mutex<HashMap<i64, Arc<Live>>>,
@@ -120,6 +122,7 @@ impl Hub {
                 gate: Mutex::new(Arc::new(NoGate)),
                 fills: Mutex::new(Arc::new(NoFills)),
                 closed: Mutex::new(None),
+                post_check: Mutex::new(None),
                 live: Mutex::default(),
                 changes: broadcast::channel(64).0,
             }),
@@ -138,6 +141,11 @@ impl Hub {
     pub fn with_fills(self, fills: Arc<dyn Fills>) -> Self {
         *lock(&self.inner.fills) = fills;
         self
+    }
+
+    /// Let hands have the words they are about to send read by `check`, as the host's own browser does.
+    pub fn set_post_check(&self, check: Arc<dyn PostCheck>) {
+        *lock(&self.inner.post_check) = Some(check);
     }
 
     /// Send the sandbox rules `closed` knows with every call to a hand.

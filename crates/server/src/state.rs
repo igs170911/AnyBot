@@ -85,10 +85,9 @@ fn make_agent(
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));
     // the check before publishing reads with the Bot's own model, and asks through the same cards as `ask_user`
-    browser.set_post_check(Arc::new(anybot_browser::ModelPostCheck::new(
-        db.clone(),
-        ask.clone(),
-    )));
+    let post_check = Arc::new(anybot_browser::ModelPostCheck::new(db.clone(), ask.clone()));
+    browser.set_post_check(post_check.clone());
+    hub.set_post_check(post_check);
     browser.set_questions(questions);
     let curation = Curation::new(db.clone(), memory, ask);
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)

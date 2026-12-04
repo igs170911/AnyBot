@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anybot_files::Files;
 use anybot_machine::{
-    Asker, Caps, Ended, Hand, HandPostCheck, HandRules, RemoteFills, RemoteGate, Saved,
+    Asker, Caps, Ended, Hand, HandRules, RemoteFills, RemoteGate, RemotePostCheck, Saved,
     SessionCheck, Timing, pair,
 };
 use anybot_store::{Db, Vault};
@@ -45,12 +45,12 @@ fn has_display_in(x11: &Path, run_user: &Path) -> bool {
 
 /// The browser of a hand: its gate and its secrets are the host's, so every
 /// page it opens and every password it types was approved there (FR-mach-23,
-/// FR-sec-18); the check that reads words before they are sent cannot run here.
+/// FR-sec-18); the check that reads words before they are sent is the host's too.
 fn browser_tools(db: &Db, asker: &Asker, check: &Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>> {
     let browser =
         anybot_browser::Browser::new(db.clone(), Arc::new(RemoteGate::new(asker.clone())))
             .with_fills(Arc::new(RemoteFills::new(asker.clone())))
-            .with_post_check(Arc::new(HandPostCheck));
+            .with_post_check(Arc::new(RemotePostCheck::new(asker.clone())));
     browser
         .tools(check)
         .into_iter()

@@ -17,12 +17,14 @@ use tokio::sync::{mpsc, oneshot};
 use crate::hub::lock;
 use crate::{Msg, words};
 
-pub use remote::{HandPostCheck, RemoteFills, RemoteGate};
+pub use remote::{RemoteFills, RemoteGate, RemotePostCheck};
 
 /// Ask the host's gate about a step (`tool`, `category`, `args`); the answer says `allow` and why not.
 pub const GATE: &str = "gate";
 /// What the secret `secret` is, without its value.
 pub const SECRET_INFO: &str = "secret_info";
+/// Read `text` before it is sent, as the host's check does; the answer is `ok`, `refused` (with why) or `error`.
+pub const CHECK: &str = "check";
 /// The text of `field` of the secret `secret`, for `purpose`; once per approval.
 pub const REVEAL: &str = "reveal";
 
