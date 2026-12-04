@@ -23,7 +23,7 @@ pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Sho
 pub use batch::switches_programs;
 pub use frame::Frame;
 pub use prepared::{Opener, Prepared};
-pub use provision::{Entry, Manifest, Provision, pinned};
+pub use provision::{Entry, Manifest, Pack, Provision, pinned};
 pub use screen::Screen;
 pub use table::MAX_ELEMENTS;
 pub use tool::{ACTIONS, schema};

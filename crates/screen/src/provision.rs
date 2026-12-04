@@ -14,6 +14,17 @@ use crate::backend::NotReady;
 /// The largest driver file taken, in bytes.
 const MAX_BYTES: u64 = 300 * 1024 * 1024;
 
+/// How the downloaded file is packed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pack {
+    /// The file is the program itself.
+    Plain,
+    /// A `.tar.gz` with the program and the files beside it.
+    TarGz,
+    /// A `.zip` with the program and the files beside it.
+    Zip,
+}
+
 /// One driver file for one platform.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -21,6 +32,9 @@ pub struct Entry {
     pub arch: String,
     /// The file's name, in the shipped folder and under `tools/<version>/`.
     pub file: String,
+    pub pack: Pack,
+    /// The program, relative to the folder the file is unpacked into (the file's own name when plain).
+    pub exe: String,
     pub url: String,
     /// Lower-case hex of the file's SHA-256.
     pub sha256: String,
@@ -33,12 +47,63 @@ pub struct Manifest {
     pub entries: Vec<Entry>,
 }
 
-/// The list this build ships with. It stays empty until the trial (#65) has
-/// chosen the driver and its files: until then no platform has one.
+const BASE: &str = "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.53.0/";
+
+fn pinned_entry(os: &str, arch: &str, file: &str, sha256: &str) -> Entry {
+    let zip = Path::new(file)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("zip"));
+    Entry {
+        os: os.to_owned(),
+        arch: arch.to_owned(),
+        file: file.to_owned(),
+        pack: if zip { Pack::Zip } else { Pack::TarGz },
+        exe: if os == "windows" {
+            "cua-driver.exe"
+        } else {
+            "cua-driver"
+        }
+        .to_owned(),
+        url: format!("{BASE}{file}"),
+        sha256: sha256.to_owned(),
+    }
+}
+
+/// The list this build ships with: cua-driver 0.53.0 (the trial #65 chose it; released
+/// 2026-11-17). The checksums are the ones in the release's own `checksums.txt`.
 pub fn pinned() -> Manifest {
+    let mac = "cua-driver-rs-0.53.0-darwin-universal-binary.tar.gz";
+    let mac_sum = "2dae2548618c2223461bcd17d211c6e8c0409fef27923b7917755739f0e66a12";
     Manifest {
-        version: "none".to_owned(),
-        entries: Vec::new(),
+        version: "0.53.0".to_owned(),
+        entries: vec![
+            pinned_entry(
+                "linux",
+                "x86_64",
+                "cua-driver-rs-0.53.0-linux-x86_64-binary.tar.gz",
+                "fdee86c42b3f1f43916887f05e38cc6b79883668cde55c29ca862abb09db1908",
+            ),
+            pinned_entry(
+                "linux",
+                "aarch64",
+                "cua-driver-rs-0.53.0-linux-arm64-binary.tar.gz",
+                "4dcb9e1cfb3cebc995b99d85ee218978682520eae7dfa552555016e2ea9afbc4",
+            ),
+            pinned_entry("macos", "aarch64", mac, mac_sum),
+            pinned_entry("macos", "x86_64", mac, mac_sum),
+            pinned_entry(
+                "windows",
+                "x86_64",
+                "cua-driver-rs-0.53.0-windows-x86_64-binary.zip",
+                "5a0cb66baaeb0dbd5ac9efb135d3a3fecbf6383796d556f25122b37cbc58e713",
+            ),
+            pinned_entry(
+                "windows",
+                "aarch64",
+                "cua-driver-rs-0.53.0-windows-arm64-binary.zip",
+                "93cef9716856da3c416fe4097716e8d009e2064b16dacb7b62118944d9f60ea1",
+            ),
+        ],
     }
 }
 
@@ -100,17 +165,47 @@ impl Provision {
             .ok_or_else(|| NotReady::new("no_driver"))?;
         if let Some(dir) = &self.shipped {
             let path = dir.join(&entry.file);
-            if is_good(&path, &entry.sha256).await {
+            if entry.pack == Pack::Plain && is_good(&path, &entry.sha256).await {
                 return Ok(path);
             }
         }
         let dir = self.tools.join(&self.manifest.version);
         let path = dir.join(&entry.file);
-        if is_good(&path, &entry.sha256).await {
+        if entry.pack == Pack::Plain {
+            if !is_good(&path, &entry.sha256).await {
+                self.download(entry, &dir, &path).await?;
+            }
             return Ok(path);
         }
-        self.download(entry, &dir, &path).await?;
-        Ok(path)
+        let folder = dir.join(format!("{}.d", entry.file));
+        let exe = folder.join(&entry.exe);
+        let marker = folder.join(".sha256");
+        let unpacked = tokio::fs::read_to_string(&marker)
+            .await
+            .is_ok_and(|m| m.trim().eq_ignore_ascii_case(&entry.sha256));
+        if unpacked && tokio::fs::metadata(&exe).await.is_ok() {
+            return Ok(exe);
+        }
+        if !is_good(&path, &entry.sha256).await {
+            let shipped = self.shipped.as_ref().map(|d| d.join(&entry.file));
+            match shipped {
+                Some(from) if is_good(&from, &entry.sha256).await => {
+                    tokio::fs::create_dir_all(&dir).await.map_err(failed)?;
+                    tokio::fs::copy(&from, &path).await.map_err(failed)?;
+                }
+                _ => self.download(entry, &dir, &path).await?,
+            }
+        }
+        let (archive, to, pack) = (path.clone(), folder.clone(), entry.pack);
+        tokio::task::spawn_blocking(move || unpack(&archive, &to, pack))
+            .await
+            .map_err(failed)?
+            .map_err(failed)?;
+        tokio::fs::write(&marker, &entry.sha256)
+            .await
+            .map_err(failed)?;
+        let _ = tokio::fs::remove_file(&path).await;
+        Ok(exe)
     }
 
     async fn download(&self, e: &Entry, dir: &Path, path: &Path) -> Result<(), NotReady> {
@@ -138,8 +233,24 @@ impl Provision {
             let _ = tokio::fs::remove_file(&part).await;
             return Err(NotReady::new("bad_checksum"));
         }
-        make_runnable(&part).await?;
+        if e.pack == Pack::Plain {
+            make_runnable(&part).await?;
+        }
         tokio::fs::rename(&part, path).await.map_err(failed)
+    }
+}
+
+/// Unpack an archive into `to` (replacing what is there); every file keeps its mode.
+fn unpack(archive: &Path, to: &Path, pack: Pack) -> std::io::Result<()> {
+    let _ = std::fs::remove_dir_all(to);
+    std::fs::create_dir_all(to)?;
+    let file = std::fs::File::open(archive)?;
+    match pack {
+        Pack::TarGz => tar::Archive::new(flate2::read::GzDecoder::new(file)).unpack(to),
+        Pack::Zip => zip::ZipArchive::new(file)
+            .and_then(|mut z| z.extract(to))
+            .map_err(std::io::Error::other),
+        Pack::Plain => Ok(()),
     }
 }
 
@@ -169,7 +280,16 @@ mod tests {
     }
 
     #[test]
-    fn this_build_pins_no_driver_until_the_trial_has_chosen_one() {
-        assert!(pinned().entries.is_empty());
+    fn this_build_pins_cua_driver_0_53_0_for_every_platform_it_knows() {
+        let m = pinned();
+        assert_eq!(m.version, "0.53.0");
+        assert_eq!(m.entries.len(), 6);
+        for e in &m.entries {
+            assert_eq!(e.sha256.len(), 64, "{}", e.file);
+            assert!(e.url.ends_with(&e.file) && e.url.contains("v0.53.0"));
+        }
+        let win = m.entries.iter().find(|e| e.os == "windows");
+        assert_eq!(win.map(|e| e.pack), Some(Pack::Zip));
+        assert_eq!(win.map(|e| e.exe.as_str()), Some("cua-driver.exe"));
     }
 }
