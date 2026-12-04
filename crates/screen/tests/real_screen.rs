@@ -148,7 +148,7 @@ async fn writer_is_opened_typed_into_saved_and_read_back() {
         mods: vec![],
     };
     step(backend.as_ref(), click, "click the page").await;
-    let text = "AnyBot real screen 123 \u{4e2d}\u{6587}";
+    let text = "AnyBot real screen 123 \u{4e2d}\u{6587} ok";
     step(
         backend.as_ref(),
         Act::Type {
@@ -164,9 +164,9 @@ async fn writer_is_opened_typed_into_saved_and_read_back() {
     step(
         backend.as_ref(),
         Act::Key {
-            combo: "ctrl+shift+s".into(),
+            combo: "ctrl+s".into(),
         },
-        "save as",
+        "save",
     )
     .await;
     if let Ok(s) = backend.shot().await {
