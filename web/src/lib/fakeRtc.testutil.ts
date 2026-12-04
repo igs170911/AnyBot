@@ -1,0 +1,21 @@
+/** A stand-in for `RTCPeerConnection`: it remembers what it was told and plays nothing. */
+export class FakeRtc {
+  static made: FakeRtc[] = [];
+  connectionState = "new";
+  closed = false;
+  remote: RTCSessionDescriptionInit | null = null;
+  ontrack: ((e: unknown) => void) | null = null;
+  onconnectionstatechange: (() => void) | null = null;
+  constructor() {
+    FakeRtc.made.push(this);
+  }
+  addTransceiver() {}
+  createOffer = async () => ({ type: "offer", sdp: "offer-sdp" });
+  setLocalDescription = async () => undefined;
+  setRemoteDescription = async (d: RTCSessionDescriptionInit) => {
+    this.remote = d;
+  };
+  close() {
+    this.closed = true;
+  }
+}

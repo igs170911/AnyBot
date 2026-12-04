@@ -48,13 +48,21 @@ export function BrowserPane({
           </p>
           {frame ? (
             <Shot
-              frame={frame}
+              size={frame}
               taken={taken}
-              alt={t("threads.live.alt")}
               driveLabel={t("threads.live.driveLabel")}
               take={() => browserLiveApi.take(threadId, true)}
               send={view.send}
-            />
+            >
+              <img
+                className="live-shot"
+                alt={t("threads.live.alt")}
+                src={frame.url}
+                width={frame.w || undefined}
+                height={frame.h || undefined}
+                draggable={false}
+              />
+            </Shot>
           ) : (
             <EmptyState icon={Globe} text={t("threads.live.waiting")} />
           )}

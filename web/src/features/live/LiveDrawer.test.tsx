@@ -15,6 +15,7 @@ import {
   bots,
   count,
   eventMock,
+  FakeRtc,
   HOST,
   lastSock,
   opens,
@@ -22,6 +23,7 @@ import {
   push,
   SCREEN,
   show,
+  showVideo,
   socketMock,
   socks,
   sourcesOf,
@@ -56,6 +58,8 @@ const opened = async (kind: "browser" | "screen") => {
 };
 
 beforeEach(() => {
+  FakeRtc.made.length = 0;
+  vi.stubGlobal("RTCPeerConnection", FakeRtc);
   URL.revokeObjectURL = vi.fn();
   vi.stubGlobal(
     "ResizeObserver",
@@ -202,20 +206,25 @@ describe("LiveDrawer on a screen", () => {
         .length,
     ).toBeGreaterThan(0);
     expect(screen.getByText(t("threads.live.waiting"))).toBeTruthy();
-    act(() => lastSock().on.frame(show(1280, 720, 2560, 1440)));
-    const img = screen.getByAltText(
-      t("threads.live.screenAlt", { machine: "studio" }),
-    ) as HTMLImageElement;
-    expect(img.src).toBe("blob:pic");
+    // the video is offered to the server, and its answer is taken
+    await waitFor(() =>
+      expect(FakeRtc.made[0]?.remote?.sdp).toBe("answer-sdp"),
+    );
+    showVideo(1280, 720);
+    expect(
+      screen.getByLabelText(t("threads.live.screenAlt", { machine: "studio" })),
+    ).toBeTruthy();
+    expect(screen.queryByText(t("threads.live.waiting"))).toBeNull();
     act(() => closeLive());
     expect(lastSock().close).toHaveBeenCalled();
+    expect(FakeRtc.made[0]?.closed).toBe(true);
   });
 
   // FR-scr-15
   it("the_first_press_takes_the_screen_and_the_press_is_in_the_pictures_pixels", async () => {
     await opened("screen");
     act(() => tell({ id: 1, machine: "studio", screen: true, ready: true }));
-    act(() => lastSock().on.frame(show(640, 360, 1, 1)));
+    showVideo(640, 360);
     const area = screen.getByRole("button", {
       name: t("threads.live.screenDrive", { machine: "studio" }),
     });

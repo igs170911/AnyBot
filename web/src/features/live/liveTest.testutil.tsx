@@ -1,8 +1,12 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { type Mock, vi } from "vitest";
 import { t } from "../../i18n";
 import type { LiveState } from "../../lib/browserLive";
 import { fakeApi } from "../../lib/fakeApi.testutil";
+import { FakeRtc } from "../../lib/fakeRtc.testutil";
+
+export { FakeRtc };
+
 import type { LiveFrame } from "../../lib/liveSocket";
 import type { ScreenState } from "../../lib/screenLive";
 import type { ThreadLive } from "../../lib/threadLive";
@@ -39,6 +43,16 @@ export const show = (w: number, h: number, sw = w, sh = h): LiveFrame => ({
   sw,
   sh,
 });
+
+/** The video the screen's pane plays has a picture of this size now. */
+export const showVideo = (w: number, h: number) => {
+  const v = document.querySelector("video") as HTMLVideoElement;
+  Object.defineProperty(v, "videoWidth", { value: w, configurable: true });
+  Object.defineProperty(v, "videoHeight", { value: h, configurable: true });
+  act(() => {
+    v.dispatchEvent(new Event("loadedmetadata"));
+  });
+};
 
 /** The server's events (the pages tap them): `push` gives one of thread 5. */
 export const taps = new Set<(e: unknown) => void>();
@@ -77,6 +91,7 @@ export const bots = (current: ThreadLive["current"], both = false) => {
   const browser = current === "browser" || both;
   const scr = current === "screen" || both;
   return fakeApi({
+    "POST /machines/:id/screen/stream": { sdp: "answer-sdp" },
     "GET /threads/:id/live": {
       current,
       browser: browser ? view : null,

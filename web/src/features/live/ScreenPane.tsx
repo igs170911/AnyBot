@@ -8,12 +8,13 @@ import {
 } from "../../lib/screenLive";
 import { screenWhy } from "../../lib/screenWhy";
 import { useLiveView } from "../../lib/useLiveView";
+import { useScreenVideo } from "../../lib/useScreenVideo";
 import { EmptyState } from "../../ui/EmptyState";
 import { Frame } from "./Frame";
 import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
 
-/** 「○○ 的螢幕」: the live picture of a machine's screen, and the person's hands on it. */
+/** 「○○ 的螢幕」: the live video of a machine's screen, and the person's hands on it. */
 export function ScreenPane({
   machine,
   name,
@@ -30,12 +31,12 @@ export function ScreenPane({
   standalone?: boolean;
 }) {
   const t = useT();
-  const { state, frame, send } = useLiveView<ScreenState>(
-    screenLivePath(machine),
-  );
+  // the socket carries the state and the person's input; the picture is the video
+  const { state, send } = useLiveView<ScreenState>(screenLivePath(machine));
   const taken = state?.taken === true;
   const shown = state?.machine || name;
   const usable = state?.screen === true && state.ready === true;
+  const video = useScreenVideo(machine, usable);
   let body: ReactNode;
   if (!state) {
     body = <EmptyState icon={Monitor} text={t("threads.live.waiting")} />;
@@ -50,19 +51,35 @@ export function ScreenPane({
         })}
       />
     );
-  } else if (frame) {
-    body = (
-      <Shot
-        frame={frame}
-        taken={taken}
-        alt={t("threads.live.screenAlt", { machine: shown })}
-        driveLabel={t("threads.live.screenDrive", { machine: shown })}
-        take={() => screenLiveApi.take(machine, true)}
-        send={send}
-      />
-    );
   } else {
-    body = <EmptyState icon={Monitor} text={t("threads.live.waiting")} />;
+    body = (
+      <>
+        {video.size ? null : (
+          <EmptyState
+            icon={Monitor}
+            text={video.error ?? t("threads.live.waiting")}
+          />
+        )}
+        <div hidden={!video.size}>
+          <Shot
+            size={video.size ?? { w: 0, h: 0 }}
+            taken={taken}
+            driveLabel={t("threads.live.screenDrive", { machine: shown })}
+            take={() => screenLiveApi.take(machine, true)}
+            send={send}
+          >
+            <video
+              ref={video.ref}
+              className="live-shot"
+              aria-label={t("threads.live.screenAlt", { machine: shown })}
+              muted
+              playsInline
+              autoPlay
+            />
+          </Shot>
+        </div>
+      </>
+    );
   }
   return (
     <Frame
