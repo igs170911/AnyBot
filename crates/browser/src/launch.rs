@@ -114,6 +114,12 @@ mod tests {
         assert!(switches(Path::new("/p"), true).contains(&"--no-sandbox".to_owned()));
     }
 
+    // FR-mach-23: no desktop is needed, the browser always runs headless
+    #[test]
+    fn the_browser_always_runs_headless_so_a_machine_with_no_desktop_can_use_it() {
+        assert!(switches(Path::new("/p"), false).contains(&"--headless=new".to_owned()));
+    }
+
     #[tokio::test]
     async fn a_program_that_exits_at_once_is_a_launch_error() {
         let dir =

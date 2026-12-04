@@ -85,10 +85,9 @@ fn make_agent(
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));
     // the check before publishing reads with the Bot's own model, and asks through the same cards as `ask_user`
-    browser.set_post_check(Arc::new(anybot_browser::ModelPostCheck::new(
-        db.clone(),
-        ask.clone(),
-    )));
+    let post_check = Arc::new(anybot_browser::ModelPostCheck::new(db.clone(), ask.clone()));
+    browser.set_post_check(post_check.clone());
+    hub.set_post_check(post_check);
     browser.set_questions(questions);
     let curation = Curation::new(db.clone(), memory, ask);
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)
@@ -141,7 +140,10 @@ impl AppState {
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
         let browser = Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
-        let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default());
+        let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default())
+            .with_gate(Arc::new(gate.clone()))
+            .with_closed(Arc::new(gate.clone()))
+            .with_fills(Arc::new(anybot_tools::VaultFills(vault.clone())));
         let (agent, files, curation) =
             make_agent(&db, &vault, backoff, &acp, &gate, &engine, (&browser, &hub));
         Self {

@@ -1,4 +1,4 @@
-.PHONY: gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
+.PHONY: release gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -47,6 +47,12 @@ web-check:
 
 file-size:
 	@git ls-files -co --exclude-standard '*.rs' '*.ts' '*.tsx' | xargs -r wc -l | awk -v m=$(MAX_LINES) '$$2 != "total" && $$1 > m { print "over " m " lines: " $$2; bad = 1 } END { exit bad }'
+
+# One executable with the web page inside: the same file is the host and, on another computer, the hand (`anybot join`).
+release:
+	cd web && ../scripts/web-deps.sh && npm run build
+	cargo build --release -p anybot-app
+	@echo "built: $(CURDIR)/target/release/anybot"
 
 run:
 	cd web && ../scripts/web-deps.sh && npm run build

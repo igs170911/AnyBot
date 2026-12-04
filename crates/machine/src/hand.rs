@@ -4,12 +4,14 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+use anybot_core::SandboxRules;
 use anybot_store::Db;
 use anybot_tools::{Permit, Tool, ToolContext, ToolOutput};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
 use crate::pin::pinned;
+use crate::{Asker, HandRules};
 use crate::{Caps, JoinError, Link, Msg, Saved, SessionCheck, Timing, next_msg, open, split};
 
 /// What ended a hand's run.
@@ -29,6 +31,8 @@ pub struct Hand {
     db: Db,
     tools: HashMap<String, Arc<dyn Tool>>,
     check: SessionCheck,
+    asker: Asker,
+    rules: Arc<HandRules>,
     timing: Timing,
     dir: std::path::PathBuf,
 }
@@ -51,12 +55,13 @@ enum Over {
 
 impl Hand {
     /// A hand with the key it paired for. `tools` must be built with `check`
-    /// as their permit check, so nothing runs without the host's permit.
+    /// as their permit check, so nothing runs without the host's permit, and
+    /// the tools that ask the host (`asker`) must be the ones of this hand.
     pub fn new(
         (saved, key, caps): (Saved, String, Caps),
         (db, dir): (Db, std::path::PathBuf),
         tools: Vec<Arc<dyn Tool>>,
-        check: SessionCheck,
+        (check, asker, rules): (SessionCheck, Asker, Arc<HandRules>),
         timing: Timing,
     ) -> Self {
         let tools = tools
@@ -70,6 +75,8 @@ impl Hand {
             db,
             tools,
             check,
+            asker,
+            rules,
             timing,
             dir,
         }
@@ -138,6 +145,7 @@ impl Hand {
             _ => return Over::Dropped,
         }
         let over = self.serve(link, stop).await;
+        self.asker.end();
         self.check.end();
         over
     }
@@ -145,7 +153,15 @@ impl Hand {
     /// Answer the host until the line drops.
     async fn serve(&self, mut link: Link, stop: &mut watch::Receiver<bool>) -> Over {
         let (out_tx, mut out_rx) = mpsc::channel::<Msg>(256);
+        self.asker.begin(out_tx.clone());
         let mut running: JoinSet<()> = JoinSet::new();
+        let from = self.db.tail_seq().await.unwrap_or(0);
+        running.spawn(crate::progress::forward(
+            self.db.clone(),
+            self.asker.clone(),
+            out_tx.clone(),
+            from,
+        ));
         let mut cancels: HashMap<String, watch::Sender<bool>> = HashMap::new();
         let mut tick = tokio::time::interval(self.timing.beat);
         let mut heard = Instant::now();
@@ -155,21 +171,13 @@ impl Hand {
                     let Some(text) = frame else { return Over::Dropped };
                     heard = Instant::now();
                     match Msg::parse(&text) {
-                        Some(Msg::Call { id, tool: name, args, permit, bot_id, thread_id, turn_id, step, call_id, .. }) => {
-                            let (cancel_tx, stop_rx) = watch::channel(false);
-                            cancels.insert(id.clone(), cancel_tx);
-                            let ctx = ToolContext {
-                                db: self.db.clone(),
-                                bot_id, thread_id, turn_id, step, call_id,
-                                stop: stop_rx,
-                                permit: Permit::signed(permit),
-                            };
-                            let tool = self.tools.get(&name).cloned();
-                            running.spawn(run_call(Call { id, name, tool, args }, ctx, out_tx.clone()));
+                        Some(call @ Msg::Call { .. }) => {
+                            self.begin_call(call, &out_tx, &mut running, &mut cancels);
                         }
                         Some(Msg::Cancel { id }) => {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
                         }
+                        Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
                         Some(Msg::Removed) => return Over::Fatal(JoinError::Removed),
                         _ => {}
                     }
@@ -193,6 +201,69 @@ impl Hand {
     }
 }
 
+impl Hand {
+    /// Start the call `msg` (a [`Msg::Call`]): its tool runs with the permit and the sandbox rules the host sent.
+    fn begin_call(
+        &self,
+        msg: Msg,
+        out: &mpsc::Sender<Msg>,
+        running: &mut JoinSet<()>,
+        cancels: &mut HashMap<String, watch::Sender<bool>>,
+    ) {
+        let Msg::Call {
+            id,
+            tool: name,
+            args,
+            permit,
+            bot_id,
+            thread_id,
+            turn_id,
+            step,
+            call_id,
+            deny_read,
+            deny_write,
+        } = msg
+        else {
+            return;
+        };
+        let (cancel_tx, stop) = watch::channel(false);
+        cancels.insert(id.clone(), cancel_tx);
+        let ctx = ToolContext {
+            db: self.db.clone(),
+            bot_id,
+            thread_id,
+            turn_id,
+            step,
+            call_id,
+            stop,
+            permit: Permit::signed(permit),
+        };
+        self.asker.track(&ctx.call_id, &id);
+        let tool = self.tools.get(&name).cloned();
+        let wires = (out.clone(), self.asker.clone());
+        let (rules, home) = (self.rules.clone(), std::env::home_dir().unwrap_or_default());
+        running.spawn(async move {
+            let work = anybot_tools::paths::work_dir(&ctx.db, bot_id, &home).await;
+            let sent = SandboxRules {
+                deny_read,
+                deny_write,
+            };
+            rules.set(bot_id, &sent, &work);
+            run_call(
+                Call {
+                    id,
+                    name,
+                    tool,
+                    args,
+                },
+                ctx,
+                wires,
+            )
+            .await;
+        });
+    }
+}
+
 /// Resolves when stop is asked (or can no longer be asked).
 async fn stopped(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|v| *v).await;
@@ -207,8 +278,8 @@ struct Call {
 }
 
 /// Run one call and send what came of it, in pieces when it is long; a file that `send_file` stored here goes along first.
-async fn run_call(call: Call, ctx: ToolContext, out: mpsc::Sender<Msg>) {
-    let db = ctx.db.clone();
+async fn run_call(call: Call, ctx: ToolContext, (out, asker): (mpsc::Sender<Msg>, Asker)) {
+    let (db, call_id) = (ctx.db.clone(), ctx.call_id.clone());
     let Call {
         id,
         name,
@@ -227,6 +298,9 @@ async fn run_call(call: Call, ctx: ToolContext, out: mpsc::Sender<Msg>) {
     {
         output = ToolOutput::error(crate::words::file_not_sent());
     }
+    // the last lines of output go before the end of the call
+    crate::progress::flush(&db, &asker).await;
+    asker.untrack(&call_id);
     let pieces = split(&output.text);
     for (seq, text) in pieces.iter().enumerate() {
         let seq = u32::try_from(seq).unwrap_or(u32::MAX);

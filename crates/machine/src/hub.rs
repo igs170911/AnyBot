@@ -1,5 +1,6 @@
 //! The host's side: who is connected, the pairing and the handshake, the heartbeat.
 
+mod asked;
 mod call;
 
 use std::collections::HashMap;
@@ -7,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anybot_store::{Db, PairError, hash_text};
-use anybot_tools::PermitCheck;
+use anybot_tools::{Closed, Fills, Gate, NoFills, NoGate, PermitCheck, PostCheck};
 use rand_core::{OsRng, RngCore};
 use tokio::sync::{Notify, broadcast, mpsc};
 
@@ -86,6 +87,14 @@ pub(crate) struct Inner {
     pub db: Db,
     pub check: Arc<dyn PermitCheck>,
     pub timing: Timing,
+    /// Judges what a hand asks about (FR-mach-23).
+    pub gate: Mutex<Arc<dyn Gate>>,
+    /// Where the secrets a hand fills come from (FR-sec-18).
+    pub fills: Mutex<Arc<dyn Fills>>,
+    /// Reads the words a hand's browser is about to send (FR-br-19).
+    pub post_check: Mutex<Option<Arc<dyn PostCheck>>>,
+    /// What each hand is told to keep closed to its commands (FR-files-6).
+    pub closed: Mutex<Option<Arc<dyn Closed>>>,
     pub live: Mutex<HashMap<i64, Arc<Live>>>,
     pub changes: broadcast::Sender<i64>,
 }
@@ -110,10 +119,40 @@ impl Hub {
                 db,
                 check,
                 timing,
+                gate: Mutex::new(Arc::new(NoGate)),
+                fills: Mutex::new(Arc::new(NoFills)),
+                closed: Mutex::new(None),
+                post_check: Mutex::new(None),
                 live: Mutex::default(),
                 changes: broadcast::channel(64).0,
             }),
         }
+    }
+
+    /// Let hands ask `gate` about the steps of their tools (a page to open, a secret to fill).
+    #[must_use]
+    pub fn with_gate(self, gate: Arc<dyn Gate>) -> Self {
+        *lock(&self.inner.gate) = gate;
+        self
+    }
+
+    /// Let hands ask for the secrets `fills` holds.
+    #[must_use]
+    pub fn with_fills(self, fills: Arc<dyn Fills>) -> Self {
+        *lock(&self.inner.fills) = fills;
+        self
+    }
+
+    /// Let hands have the words they are about to send read by `check`, as the host's own browser does.
+    pub fn set_post_check(&self, check: Arc<dyn PostCheck>) {
+        *lock(&self.inner.post_check) = Some(check);
+    }
+
+    /// Send the sandbox rules `closed` knows with every call to a hand.
+    #[must_use]
+    pub fn with_closed(self, closed: Arc<dyn Closed>) -> Self {
+        *lock(&self.inner.closed) = Some(closed);
+        self
     }
 
     /// The machine ids that go online or offline, as they happen.

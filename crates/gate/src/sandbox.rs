@@ -46,7 +46,29 @@ pub fn sandbox_rules(
     open: bool,
     (home, work, own): (&Path, &Path, &Path),
 ) -> SandboxRules {
-    let mut out = always_closed(machine, own);
+    collect(rules, (machine, open), always_closed(machine, own), &|t| {
+        expand_pattern(t, home, work)
+    })
+}
+
+/// What a hand is told to keep closed, patterns as written: the hand fills in
+/// its own `~` and work folder, and closes its own data folder itself (FR-files-6).
+pub fn hand_rules(rules: &[GateRule], machine: &str, open: bool) -> SandboxRules {
+    collect(
+        rules,
+        (machine, open),
+        SandboxRules::default(),
+        &str::to_owned,
+    )
+}
+
+/// `start` and the 「block」 file rules that apply on `machine`, each pattern passed through `expand`.
+fn collect(
+    rules: &[GateRule],
+    (machine, open): (&str, bool),
+    mut out: SandboxRules,
+    expand: &dyn Fn(&str) -> String,
+) -> SandboxRules {
     if open {
         return out;
     }
@@ -55,7 +77,7 @@ pub fn sandbox_rules(
         if !r.enabled || r.result != "block" || r.category != "file" || !here {
             continue;
         }
-        let pattern = expand_pattern(&r.target, home, work);
+        let pattern = expand(&r.target);
         if matches!(r.action.as_str(), "read" | "*") && !out.deny_read.contains(&pattern) {
             out.deny_read.push(pattern.clone());
         }
@@ -100,6 +122,8 @@ type Kept = (SandboxRules, Vec<(String, String)>);
 #[derive(Default)]
 pub(super) struct ClosedState {
     by_bot: Mutex<HashMap<i64, Kept>>,
+    /// What each hand is told to close for a Bot, as of the last call judged for it.
+    by_hand: Mutex<HashMap<(i64, String), SandboxRules>>,
     missing: AtomicBool,
 }
 
@@ -108,6 +132,20 @@ impl ClosedState {
         if let Ok(mut m) = self.by_bot.lock() {
             m.insert(bot_id, (rules, names));
         }
+    }
+
+    pub(super) fn remember_hand(&self, bot_id: i64, machine: &str, rules: SandboxRules) {
+        if let Ok(mut m) = self.by_hand.lock() {
+            m.insert((bot_id, machine.to_owned()), rules);
+        }
+    }
+
+    pub(super) fn hand(&self, bot_id: i64, machine: &str) -> SandboxRules {
+        self.by_hand
+            .lock()
+            .ok()
+            .and_then(|m| m.get(&(bot_id, machine.to_owned())).cloned())
+            .unwrap_or_default()
     }
 
     pub(super) fn get(&self, bot_id: i64) -> Option<Kept> {
@@ -153,16 +191,41 @@ impl PermissionGate {
         self.inner.closed.remember(bot_id, rules, names);
     }
 
-    /// 「No sandbox」: a command the rules allow is asked instead.
-    pub(super) fn ask_if_unsandboxed(&self, j: &mut Judgement, tool: &str) {
-        // a hand has none of our sandbox: its commands are asked even where the host has one
-        let on_hand = j.machine != "host";
-        if (self.sandbox_missing() || on_hand)
-            && tool == "shell"
-            && j.mode == Mode::Rules
-            && j.outcome == Outcome::Allow
-        {
+    /// Keep what the hand `machine` is to close for the Bot, as of this judging.
+    pub(super) fn remember_hand(&self, bot_id: i64, machine: &str, setup: &Setup) {
+        let rules = hand_rules(&setup.rules, machine, setup.mode == Mode::AllowAll);
+        self.inner.closed.remember_hand(bot_id, machine, rules);
+    }
+
+    /// 「No sandbox」: a command the rules allow is asked instead. On a hand
+    /// it is the hand that says whether it has one (FR-files-6).
+    pub(super) async fn ask_if_unsandboxed(&self, j: &mut Judgement, tool: &str) {
+        if tool != "shell" || j.mode != Mode::Rules || j.outcome != Outcome::Allow {
+            return;
+        }
+        let missing = if j.machine == "host" {
+            self.sandbox_missing()
+        } else {
+            self.hand_has_no_sandbox(&j.machine).await
+        };
+        if missing {
             (j.outcome, j.why) = (Outcome::Ask, Why::NoSandbox);
+        }
+    }
+
+    /// Whether the hand `machine` reported that it cannot close commands in a sandbox (or is not known).
+    async fn hand_has_no_sandbox(&self, machine: &str) -> bool {
+        let Some(id) = anybot_store::parse_machine_ref(machine) else {
+            return true;
+        };
+        match self.inner.db.get_machine(id).await {
+            Ok(Some(m)) => {
+                serde_json::from_str::<serde_json::Value>(&m.caps_json)
+                    .ok()
+                    .and_then(|c| c["sandbox"].as_bool())
+                    != Some(true)
+            }
+            _ => true,
         }
     }
 }
@@ -186,6 +249,10 @@ impl anybot_tools::Closed for PermissionGate {
 
     fn names(&self, bot_id: i64) -> Vec<(String, String)> {
         self.kept(bot_id).1
+    }
+
+    fn closed_on(&self, bot_id: i64, machine: &str) -> SandboxRules {
+        self.inner.closed.hand(bot_id, machine)
     }
 }
 
