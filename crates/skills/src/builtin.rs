@@ -154,6 +154,18 @@ mod tests {
         );
     }
 
+    // the research skills tell the Bot to search first, never guess an address, and ask a person only when it must
+    #[test]
+    fn the_research_skills_say_search_first_and_do_not_guess_addresses() {
+        for name in ["deep-research", "browser-automation"] {
+            let path = format!("{}/builtin/{name}/SKILL.md", env!("CARGO_MANIFEST_DIR"));
+            let text = std::fs::read_to_string(path).unwrap();
+            for word in ["web_search", "web.archive.org", "ask_user"] {
+                assert!(text.contains(word), "{name}: {word}");
+            }
+        }
+    }
+
     // FR-skill-7
     #[tokio::test]
     async fn the_first_start_adds_eight_and_a_deleted_one_stays_deleted() {

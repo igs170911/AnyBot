@@ -86,6 +86,7 @@ const NOTES: &[Note] = &[
     Note::plain(words::NOTE_READ),
     Note::plain(words::NOTE_REREAD),
     Note::with(&["web_fetch"], words::NOTE_FETCH),
+    Note::with(&["web_search"], words::NOTE_SEARCH),
     Note::plain(words::NOTE_LOGIN),
 ];
 
@@ -123,7 +124,9 @@ impl Browser {
         let tool: Arc<dyn Tool> = Arc::new(BrowserTool {
             browser: self.clone(),
         });
-        let fetch: Arc<dyn Tool> = Arc::new(crate::fetch::WebFetch::new(self.gate()));
-        anybot_tools::guarded(vec![tool, fetch], check)
+        let fetch: Arc<dyn Tool> =
+            Arc::new(crate::fetch::WebFetch::new(self.gate()).with_browser(self.clone()));
+        let search: Arc<dyn Tool> = Arc::new(crate::search::WebSearch::new(self.clone()));
+        anybot_tools::guarded(vec![tool, fetch, search], check)
     }
 }

@@ -165,6 +165,7 @@ async fn a_bot_with_the_browser_switch_on_is_offered_browser_and_web_fetch() {
     let on = names(state.agent().toolbox().offered(&s.db, s.bot).await);
     assert!(on.contains(&"browser".to_owned()), "{on:?}");
     assert!(on.contains(&"web_fetch".to_owned()), "{on:?}");
+    assert!(on.contains(&"web_search".to_owned()), "{on:?}");
 }
 
 // FR-sec-13: the browser the program wires can fill saved secrets, so `type` with a

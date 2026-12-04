@@ -222,7 +222,7 @@ pub fn eval_result(v: &str) -> String {
     format!("結果：{v}")
 }
 
-pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不開瀏覽器，不能登入、不能點）。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
+pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
 pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
 pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
 pub const FETCH_TOO_MANY_REDIRECTS: &str = "轉址超過 10 次，停下來了";
@@ -362,3 +362,38 @@ pub fn post_line(when: &str, post: &str, sent: &str) -> String {
         format!("- {when} 回覆 {post} → {sent}")
     }
 }
+
+pub const NOTE_SEARCH: &str = "要查資料先用 web_search 找，再用 web_fetch 讀結果裡的網址；不要憑印象猜網址。讀不到就換另一個搜尋結果或 web.archive.org 的存檔，不要一直重試同一個。";
+pub const SEARCH_DESC: &str = "在網路上搜尋，回傳每筆結果的標題、網址、日期和摘要。要找資料、不知道網址時先用這個，再用 web_fetch 讀你挑的網址。";
+pub const SEARCH_ARG_QUERY: &str = "要搜尋的字詞，像在搜尋引擎打的那樣";
+pub const SEARCH_ARG_COUNT: &str = "最多幾筆結果（預設 8，最多 10）";
+pub const SEARCH_BROWSER: &str = "瀏覽器搜尋頁";
+pub const SEARCH_NONE: &str = "沒有找到結果。換個關鍵字再試；如果一直沒有，可能是搜尋頁要驗證：請使用者設定 Exa 金鑰（秘密頁加一把叫 EXA_API_KEY 的指令金鑰，並勾選這個 Bot）。";
+
+pub fn search_exa_failed(why: &str) -> String {
+    format!("（Exa 搜尋失敗：{why}，改用瀏覽器搜尋頁）\n")
+}
+
+pub fn search_failed(why: &str) -> String {
+    format!("搜尋失敗：{why}")
+}
+
+pub fn search_result(query: &str, source: &str, hits: &[crate::search::Hit]) -> String {
+    if hits.is_empty() {
+        return format!("搜尋「{query}」（{source}）：{SEARCH_NONE}");
+    }
+    let mut out = format!("搜尋「{query}」（{source}）找到 {} 筆：\n", hits.len());
+    for (i, h) in hits.iter().enumerate() {
+        out.push_str(&format!("\n{}. {}\n   {}\n", i + 1, h.title, h.url));
+        if !h.date.is_empty() {
+            out.push_str(&format!("   日期：{}\n", h.date));
+        }
+        if !h.snippet.is_empty() {
+            let one_line = h.snippet.split_whitespace().collect::<Vec<_>>().join(" ");
+            out.push_str(&format!("   {one_line}\n"));
+        }
+    }
+    out
+}
+
+pub const FETCH_VIA_BROWSER: &str = "（直接讀被擋或是空的，這是用 Bot 的瀏覽器讀到的）";

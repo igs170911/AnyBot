@@ -11,10 +11,10 @@ use tokio::net::TcpListener;
 use super::*;
 
 /// A status line, headers and a body.
-type Reply = (String, Vec<(String, String)>, Vec<u8>);
+pub(super) type Reply = (String, Vec<(String, String)>, Vec<u8>);
 
 /// Serve `route(path)` on a free port.
-async fn serve(route: fn(&str, u16) -> Reply) -> u16 {
+pub(super) async fn serve(route: fn(&str, u16, &str) -> Reply) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").await.ok();
     let Some(listener) = listener else {
         return 0;
@@ -27,7 +27,7 @@ async fn serve(route: fn(&str, u16) -> Reply) -> u16 {
                 let n = s.read(&mut buf).await.unwrap_or(0);
                 let req = String::from_utf8_lossy(&buf[..n]).into_owned();
                 let path = req.split_whitespace().nth(1).unwrap_or("/").to_owned();
-                let (status, headers, body) = route(&path, port);
+                let (status, headers, body) = route(&path, port, &req);
                 let mut out = format!(
                     "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Length: {}\r\n",
                     body.len()
@@ -45,7 +45,7 @@ async fn serve(route: fn(&str, u16) -> Reply) -> u16 {
     port
 }
 
-fn route(path: &str, port: u16) -> Reply {
+fn route(path: &str, port: u16, _request: &str) -> Reply {
     let h = |k: &str, v: &str| vec![(k.to_owned(), v.to_owned())];
     match path {
         "/big5" => (
@@ -79,7 +79,7 @@ fn route(path: &str, port: u16) -> Reply {
     }
 }
 
-struct Deny;
+pub(super) struct Deny;
 
 impl Gate for Deny {
     fn check<'a>(&'a self, _call: &'a GateCall) -> BoxFuture<'a, Verdict> {
@@ -87,7 +87,7 @@ impl Gate for Deny {
     }
 }
 
-async fn fetch(tool: &WebFetch, url: String) -> anybot_tools::ToolOutput {
+pub(super) async fn fetch(tool: &WebFetch, url: String) -> anybot_tools::ToolOutput {
     let s = setup("web-fetch", 0).await;
     let (ctx, _stop) = s.ctx("call");
     tool.run(json!({ "url": url }), ctx).await
