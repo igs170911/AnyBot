@@ -51,6 +51,31 @@ debug = false
 [profile.dev.package.sha2]
 opt-level = 3
 
+# the live view of a screen decodes, shrinks and encodes a desktop picture three times a second (#127)
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.crc32fast]
+opt-level = 3
+
+[profile.dev.package.flate2]
+opt-level = 3
+
+[profile.dev.package.simd-adler32]
+opt-level = 3
+
+[profile.dev.package.jpeg-encoder]
+opt-level = 3
+
+[profile.dev.package.anybot-screen]
+opt-level = 3
+
 [profile.dev.package.base64]
 opt-level = 3
 
