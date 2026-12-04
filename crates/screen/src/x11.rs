@@ -281,3 +281,24 @@ impl Input for X11 {
         Some(App { program, title })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn map(per: u8, syms: Vec<u32>) -> GetKeyboardMappingReply {
+        GetKeyboardMappingReply {
+            keysyms_per_keycode: per,
+            sequence: 0,
+            keysyms: syms,
+        }
+    }
+
+    #[test]
+    fn a_keysym_is_found_on_its_key_with_or_without_shift() {
+        let m = map(2, vec![0x61, 0x41, 0x62, 0x42]);
+        assert_eq!(find(&m, 8, 0x61), Some((8, false)));
+        assert_eq!(find(&m, 8, 0x42), Some((9, true)));
+        assert_eq!(find(&m, 8, 0x63), None);
+    }
+}

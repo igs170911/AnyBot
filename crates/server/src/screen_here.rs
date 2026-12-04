@@ -27,13 +27,13 @@ pub(crate) fn backend_in(data_dir: &Path) -> Arc<dyn Backend> {
     let shipped = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|p| p.join("tools")));
-    // the tests of this crate never download a driver: they pin none
-    #[cfg(test)]
+    // the tests of this crate and the end-to-end build never download a driver: they pin none
+    #[cfg(any(test, feature = "fake-screen"))]
     let manifest = anybot_screen::Manifest {
         version: "none".to_owned(),
         entries: Vec::new(),
     };
-    #[cfg(not(test))]
+    #[cfg(not(any(test, feature = "fake-screen")))]
     let manifest = anybot_screen::pinned();
     let provision = Provision::new(data_dir.join("tools"), shipped, manifest);
     Arc::new(Prepared::new(

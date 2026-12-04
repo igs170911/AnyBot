@@ -7,6 +7,8 @@ export async function designPopoverCases(page: Page, tag: string) {
   const pick = page.getByRole("button", { name: "挑一個" });
   // on a phone the filter's selects fold behind 篩選
   const fold = page.getByRole("button", { name: "篩選" });
+  // the sheet page loads on demand: wait until it shows either the fold or the picker
+  await fold.or(pick).first().waitFor();
   if (await fold.isVisible()) await fold.click();
   await pick.scrollIntoViewIfNeeded();
   await pick.click();
