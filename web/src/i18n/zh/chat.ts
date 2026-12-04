@@ -67,6 +67,7 @@ export const chat = {
     summary: "較早的對話已整理成摘要",
     ctxLength: "對話長度",
     summarizing: "整理中…",
+    original: "顯示原文",
     summarize: "整理對話",
   },
   status: {

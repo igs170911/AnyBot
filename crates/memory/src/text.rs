@@ -1,24 +1,9 @@
 //! What the full-text index holds: Traditional Chinese (OpenCC), CJK cut into overlapping two-character grams, Latin words whole (FR-mem-13, NFR-mem-8).
 
-use std::sync::OnceLock;
-
-use ferrous_opencc::OpenCC;
-use ferrous_opencc::config::BuiltinConfig;
+use anybot_core::to_traditional;
 
 /// Most terms one query is turned into.
 const MAX_TERMS: usize = 40;
-
-fn converter() -> Option<&'static OpenCC> {
-    static CONVERTER: OnceLock<Option<OpenCC>> = OnceLock::new();
-    CONVERTER
-        .get_or_init(|| OpenCC::from_config(BuiltinConfig::S2t).ok())
-        .as_ref()
-}
-
-/// `text` with every Simplified character turned into Traditional.
-pub fn to_traditional(text: &str) -> String {
-    converter().map_or_else(|| text.to_owned(), |c| c.convert(text))
-}
 
 fn is_cjk(c: char) -> bool {
     matches!(c, '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{20000}'..='\u{2FA1F}')
@@ -120,7 +105,6 @@ mod tests {
         // NFR-mem-8
         assert_eq!(terms("联系电话"), terms("聯繫電話"));
         assert_eq!(terms("合约"), terms("合約"));
-        assert_eq!(to_traditional("开放中文转换"), "開放中文轉換");
     }
 
     #[test]

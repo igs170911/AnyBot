@@ -236,6 +236,24 @@ impl Db {
         .await
     }
 
+    /// What the user said last in a thread (a message of theirs, an interjection too).
+    pub async fn last_user_text(&self, thread_id: i64) -> Result<Option<String>> {
+        self.read(move |conn| {
+            let body: Option<String> = conn
+                .query_row(
+                    "SELECT body FROM events WHERE thread_id = ?1 AND kind = 'chat.user'
+                     ORDER BY seq DESC LIMIT 1",
+                    params![thread_id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(body
+                .and_then(|b| serde_json::from_str::<serde_json::Value>(&b).ok())
+                .and_then(|v| v.get("text").and_then(|t| t.as_str().map(str::to_owned))))
+        })
+        .await
+    }
+
     /// The interjection events of a thread, oldest first.
     pub async fn thread_interjections(&self, thread_id: i64) -> Result<Vec<Event>> {
         self.read(move |conn| {

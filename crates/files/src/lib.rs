@@ -13,6 +13,7 @@
 
 mod activity;
 mod announce;
+mod document;
 mod edit;
 mod env;
 mod inbox;

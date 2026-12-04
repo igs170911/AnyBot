@@ -80,6 +80,7 @@ fn make_agent(
                 questions.clone(),
                 hub.clone(),
             )),
+            Arc::new(anybot_gate::ProposeRule) as Arc<dyn anybot_tools::Tool>,
         ]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));

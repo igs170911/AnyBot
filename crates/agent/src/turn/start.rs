@@ -38,16 +38,8 @@ pub(crate) async fn run(
     let (skills, memory) = super::carry::sections(agent, thread, who, voice.is_some()).await?;
     let set = LoopSettings::load(db, agent.tuning(), who).await;
     let models = candidates(agent, db.get_bot_models(who).await?);
-    // A group member answers with words only; its tools come later.
-    let mut tools = Vec::new();
-    let mut bots = String::new();
-    if voice.is_none() {
-        tools = agent.toolbox().offered(db, who).await;
-        if let Some(ask) = agent.ask_bot_offer(who).await? {
-            tools.push(ask);
-            bots = agent.askable_list(who).await?;
-        }
-    }
+    let (tools, bots) = offered(agent, who, voice.is_some()).await?;
+    let replies = super::reply::Replies::load(db, who, thread.id).await?;
     let mut turn = Turn {
         agent,
         thread,
@@ -89,6 +81,7 @@ pub(crate) async fn run(
         rescue: Rescue::default(),
         strip: false,
         hints: Vec::new(),
+        replies,
         cut: (false, 0),
     };
     turn.reload().await?;
@@ -97,6 +90,25 @@ pub(crate) async fn run(
     result?;
     turn.outcome.text = std::mem::take(&mut turn.text);
     Ok(turn.outcome)
+}
+
+/// The tools the Bot may call this turn and the Bots it may ask. A group
+/// member answers with words only; its tools come later.
+async fn offered(
+    agent: &Agent,
+    who: i64,
+    in_group: bool,
+) -> Result<(Vec<std::sync::Arc<dyn anybot_tools::Tool>>, String)> {
+    if in_group {
+        return Ok((Vec::new(), String::new()));
+    }
+    let mut tools = agent.toolbox().offered(agent.db(), who).await;
+    let mut bots = String::new();
+    if let Some(ask) = agent.ask_bot_offer(who).await? {
+        tools.push(ask);
+        bots = agent.askable_list(who).await?;
+    }
+    Ok((tools, bots))
 }
 
 /// Models in rank order, leaving out the ones resting after a failure

@@ -22,6 +22,7 @@ async fn rule(s: &Setup, category: &str, action: &str, target: &str, result: &st
         result: result.into(),
         note: String::new(),
         enabled: true,
+        hook: Default::default(),
     };
     s.db.gate_add_rule(s.bot, r).await.unwrap().id
 }

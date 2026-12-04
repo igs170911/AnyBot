@@ -341,6 +341,7 @@ async fn a_tool_with_a_block_everything_rule_is_hidden() {
         result: "block".into(),
         note: String::new(),
         enabled: true,
+        hook: Default::default(),
     };
     s.db.gate_add_rule(s.bot, rule).await.unwrap();
     g.refresh(s.bot).await;

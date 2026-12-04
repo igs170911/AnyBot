@@ -51,7 +51,8 @@ export type MemoryUse = {
 export type MarginNote = {
   note_id: number;
   title: string;
-  action: "add" | "append" | "update" | "stale";
+  /** `rule`: a candidate rule the tidying found; `note_id` is the rule and `text` why. */
+  action: "add" | "append" | "update" | "stale" | "rule";
   /** The version it made; null when none. */
   version: number | null;
   /** The version before (what 「撤銷」 goes back to); null for a new note. */
@@ -103,12 +104,19 @@ export type AskedBotDetail = {
   bot_id: number;
   thread_id: number;
 };
+/** The rule a propose_rule call made: a candidate that waits for the user's yes. */
+export type RuleProposeDetail = {
+  kind: "rule_propose";
+  rule_id: number;
+  why: string;
+};
 export type StepDetail =
   | AskedBotDetail
   | DiffDetail
   | FileDetail
   | SkillDetail
-  | SkillSaveDetail;
+  | SkillSaveDetail
+  | RuleProposeDetail;
 /** What the permission gate asks about, as its `gate.asked` event says. */
 export type ApprovalCardData = { kind: "approve" } & GateAskedBody;
 export type BotItem = Extract<ChatItem, { kind: "bot" }>;

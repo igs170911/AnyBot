@@ -15,6 +15,7 @@ pub(super) fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
         text: String::new(),
         status: Status::Running,
         interrupted: false,
+        original: None,
         provider_id: None,
         model: None,
         duration_ms: None,
@@ -90,6 +91,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) {
         text,
         status,
         interrupted,
+        original,
         provider_id,
         model,
         duration_ms,
@@ -124,6 +126,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) {
         "text.done" => {
             *text = text_of(&b);
             *interrupted = b.get("interrupted").and_then(Value::as_bool) == Some(true);
+            *original = b.get("original").and_then(Value::as_str).map(str::to_owned);
         }
         "model.switched" => {
             if let Some(to) = b.get("to") {

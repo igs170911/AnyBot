@@ -8,9 +8,11 @@ import { ListRow } from "../../ui/ListRow";
 import { NoteEditDialog } from "../../ui/NoteEditDialog";
 import { RowActions } from "../../ui/RowActions";
 import { reasonOf, toast } from "../../ui/toastStore";
+import { RuleProposeStep } from "./RuleProposeStep";
 
 /** The line for one note the tidying wrote. */
 export function noteLine(n: MarginNote): string {
+  if (n.action === "rule") return n.text;
   const key = {
     add: "memory.margin.added",
     append: "memory.margin.appended",
@@ -42,6 +44,9 @@ function Line({
   onUndone: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  if (note.action === "rule") {
+    return <RuleProposeStep ruleId={note.note_id} why={note.text} />;
+  }
   const undo = () =>
     undoNote(note).then(
       () => {

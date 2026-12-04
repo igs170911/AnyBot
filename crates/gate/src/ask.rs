@@ -274,6 +274,7 @@ impl PermissionGate {
                     result: result.into(),
                     note: String::new(),
                     enabled: true,
+                    hook: Default::default(),
                 });
             }
         }

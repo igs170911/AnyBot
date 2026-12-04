@@ -15,5 +15,7 @@
   { "result": "allow", "category": "browser", "action": "open", "note": "@public_web", "targets": ["*"] },
   { "result": "allow", "category": "browser", "action": "read", "note": "@public_web", "targets": ["*"] },
   { "result": "allow", "category": "bot", "action": "ask", "note": "@bots", "targets": ["*"] },
-  { "result": "allow", "category": "tool", "action": "run", "note": "@harmless", "targets": ["now", "wait", "read_result", "work_notes", "ask_user", "activity_search", "use_skill", "save_skill", "recall", "remember", "update_note", "forget", "use_machine"] }
+  { "result": "allow", "category": "tool", "action": "run", "note": "@harmless", "targets": ["now", "wait", "read_result", "work_notes", "ask_user", "activity_search", "use_skill", "save_skill", "propose_rule", "recall", "remember", "update_note", "forget", "use_machine"] },
+  { "result": "allow", "category": "text", "action": "simplified", "note": "@traditional", "phase": "reply", "how": "fix", "targets": ["*"] },
+  { "result": "allow", "category": "text", "action": "unverified", "note": "@unverified", "phase": "reply", "how": "flag", "targets": ["*"] }
 ]

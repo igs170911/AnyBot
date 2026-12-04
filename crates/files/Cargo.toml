@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+anybot-core = { version = "0.1.0", path = "../core" }
 anybot-store = { version = "0.1.0", path = "../store" }
 anybot-tools = { version = "0.1.0", path = "../tools" }
 grep-regex = "0.1.15"
@@ -19,6 +20,8 @@ serde_json = "1.0.154"
 similar = "3.2.1"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "process", "io-util", "fs"] }
 vt100 = "0.16.2"
+# the Word files a Bot writes are fixed by the reply rules (FR-rule-13); already in the build through the server
+zip = { version = "=9.3.0", default-features = false, features = ["deflate"] }
 # wipe secret values from memory once a command has them (NFR-sec-2)
 zeroize = "=1.9.2"
 

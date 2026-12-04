@@ -136,6 +136,7 @@ async fn a_site_the_login_does_not_list_warns_and_no_rule_allows_it() {
         result: "allow".into(),
         note: String::new(),
         enabled: true,
+        hook: Default::default(),
     };
     s.db.gate_add_rule(s.bot, rule).await.unwrap();
     let url = "https://threads-login.example/";

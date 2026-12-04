@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# `make check-fast`: run only what the change touches (scripts/changed.mjs).
-# Anything it cannot tell, or a build/config/scripts change, runs everything.
+# `make check-fast`: the static gates (format, lint, types, UI and repo rules) on
+# what the change touches (scripts/changed.mjs). No tests run here: the author
+# runs the tests they touched, and `make check-all` runs every test once per
+# batch on main (AGENTS.md 第五節). Unclear or build/config change = static gates
+# on the whole repo.
 #   scripts/check-fast.sh [--staged]    (the pre-commit hook passes --staged)
 set -eu
 cd "$(dirname "$0")/.."
 eval "$(node scripts/changed.mjs "$@" --env)"
 
 if [ "$ALL" = 1 ]; then
-  echo "check-fast: running everything ($REASON)"
-  exec make --no-print-directory check-full
+  echo "check-fast: static gates on the whole repo ($REASON)"
+  exec make --no-print-directory check-static
 fi
 echo "check-fast: $NFILES changed file(s); rust crates: ${CRATES:-none}; web files: ${WEBFILES:-none}"
 
@@ -22,8 +25,6 @@ if [ "$RUST" = 1 ]; then
   cargo fmt --all --check
   # shellcheck disable=SC2086
   cargo clippy $CRATES --all-targets --quiet -- -D warnings
-  # shellcheck disable=SC2086
-  cargo test $CRATES --quiet
 fi
 
 if [ "$WEB" = 1 ]; then
@@ -33,7 +34,5 @@ if [ "$WEB" = 1 ]; then
   # shellcheck disable=SC2086
   [ -z "$WEBFILES" ] || npm exec --no -- biome check --error-on-warnings --no-errors-on-unmatched $WEBFILES
   npm run --silent check-ui
-  # shellcheck disable=SC2086
-  [ -z "$WEBFILES" ] || npm exec --no -- vitest related --run --passWithNoTests $WEBFILES
 fi
 echo "check-fast: ok"

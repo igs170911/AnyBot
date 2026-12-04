@@ -195,6 +195,18 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0046_use_machine_harmless.sql"),
     },
     Migration {
+        name: "0047_rules",
+        sql: include_str!("../../migrations/0047_rules.sql"),
+    },
+    Migration {
+        name: "0048_builtin_text_rules",
+        sql: include_str!("../../migrations/0048_builtin_text_rules.sql"),
+    },
+    Migration {
+        name: "0049_propose_rule",
+        sql: include_str!("../../migrations/0049_propose_rule.sql"),
+    },
+    Migration {
         name: "0050_ask_bot_allowed",
         sql: include_str!("../../migrations/0050_ask_bot_allowed.sql"),
     },

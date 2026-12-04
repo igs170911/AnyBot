@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../i18n";
 import type { MarginNote } from "../../lib/chatTypes";
+import { fakeApi } from "../../lib/fakeApi.testutil";
 import { memoryApi } from "../../lib/memoryApi";
 import { MarginNotes, noteLine, undoNote } from "./MarginNotes";
 
@@ -78,5 +80,48 @@ describe("MarginNotes", () => {
     fireEvent.click(screen.getByText("撤銷"));
     await vi.waitFor(() => expect(remove).toHaveBeenCalledWith(3));
     await vi.waitFor(() => expect(screen.getByText(/已撤銷/)).toBeTruthy());
+  });
+
+  // FR-rule-17
+  it("a_candidate_rule_the_tidying_found_is_asked_about_on_its_card", async () => {
+    fakeApi({
+      "GET /gate/rules/:id/one": {
+        id: 8,
+        bot_id: 1,
+        category: "text",
+        action: "emoji",
+        target: "*",
+        machine: "*",
+        result: "allow",
+        note: "",
+        enabled: true,
+        hits: 0,
+        last_hit_ms: null,
+        phase: "reply",
+        how: "fix",
+        replace: "",
+        status: "candidate",
+        version: 1,
+        can_restore: false,
+        cases: ["a", "b", "c"],
+      },
+    });
+    render(
+      <MarginNotes
+        items={[
+          note({
+            note_id: 8,
+            action: "rule",
+            text: "他不要 emoji",
+            version: null,
+            before: null,
+          }),
+        ]}
+      />,
+    );
+    expect(await screen.findByText(/他不要 emoji/)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: t("gate.text.yes") }),
+    ).toBeTruthy();
   });
 });

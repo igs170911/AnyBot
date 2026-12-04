@@ -23,6 +23,10 @@ const MODEL = [
   "crates/agent/src/words.rs",
   "crates/tools/src/words.rs",
   "crates/provider/src/words.rs",
+  // the words the rules look for in text and say to the model (09-2)
+  "crates/core/src/rules/words.rs",
+  // what propose_rule tells the model
+  "crates/gate/src/words.rs",
   "crates/store/src/secrets/words.rs",
   "crates/skills/src/words.rs",
   "crates/machine/src/words.rs",
