@@ -1,0 +1,134 @@
+import { expect, type Page, test } from "@playwright/test";
+import { fakeService, login, makeBot, SCREENS } from "./helpers";
+
+/** Rules about text (09-2, M4): the answer is kept in Traditional Chinese, and the rules page. */
+
+async function openChat(page: Page, name: string) {
+  await page.goto("/#/");
+  await page
+    .getByRole("navigation", { name: "側邊欄" })
+    .getByRole("link", { name })
+    .click();
+  await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
+}
+
+async function say(page: Page, text: string) {
+  const box = page.getByLabel("訊息");
+  await box.fill(text);
+  await box.press("Enter");
+}
+
+const SIMPLIFIED = "这是软件的说明。\n```\n这是代码\n```\n好了";
+
+// FR-rule-6, FR-rule-11, FR-rule-12
+test("an answer in simplified is shown and kept in traditional, code stays, the original can be shown", async ({
+  page,
+  context,
+}) => {
+  const svc = await fakeService({ say: SIMPLIFIED, delay: 100 });
+  try {
+    await login(context);
+    await makeBot(context, "規則甲", [svc]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openChat(page, "規則甲");
+    await say(page, "嗨");
+    const text = page.locator(".reply .text").first();
+    await expect(text).toContainText("這是軟體的說明");
+    await expect(text).not.toContainText("这是软件");
+    // the code block is not changed
+    await expect(text.locator("pre")).toContainText("这是代码");
+    await page.locator(".mood").getByText("完成").waitFor();
+    // what the model said is one click away
+    await page.getByRole("button", { name: "顯示原文" }).click();
+    await expect(page.locator(".reply-original")).toContainText(
+      "这是软件的说明",
+    );
+    await page.screenshot({ path: `${SCREENS}/rules-original-1440.png` });
+    // what is kept is the fixed text
+    await page.reload();
+    await expect(page.locator(".reply .text").first()).toContainText(
+      "這是軟體的說明",
+    );
+    await expect(page.getByRole("button", { name: "顯示原文" })).toBeVisible();
+    // the user asks for simplified: nothing is changed
+    await say(page, "幫我寫簡體文案");
+    await expect(page.locator(".reply .text").nth(1)).toContainText(
+      "这是软件的说明",
+    );
+    await expect(page.getByRole("button", { name: "顯示原文" })).toHaveCount(1);
+  } finally {
+    await svc.stop();
+  }
+});
+
+// FR-rule-10
+test("the rules page filters by moment, shows candidates, hits and versions, and tries a text", async ({
+  page,
+  context,
+}) => {
+  await login(context);
+  const r = await context.request.post("/api/bots", {
+    data: { name: "規則乙" },
+  });
+  const bot = ((await r.json()) as { id: number }).id;
+  const add = (data: object) =>
+    context.request.post(`/api/gate/rules?bot=${bot}`, {
+      data: { category: "text", result: "allow", phase: "reply", ...data },
+    });
+  await add({
+    action: "contains",
+    target: "foo",
+    how: "flag",
+    status: "candidate",
+    cases: ["a foo", "b foo", "c foo"],
+  });
+  const made = await add({
+    action: "emoji",
+    target: "*",
+    how: "fix",
+    note: "不用 emoji",
+    cases: ["好 😀"],
+  });
+  const id = ((await made.json()) as { id: number }).id;
+  await context.request.put(`/api/gate/rules/${id}`, {
+    data: {
+      category: "text",
+      action: "emoji",
+      target: "*",
+      result: "allow",
+      phase: "reply",
+      how: "flag",
+      note: "不用 emoji",
+      cases: ["好 😀"],
+    },
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/#/manage/bot/${bot}`);
+  const list = page.getByRole("region", { name: "規則清單" });
+  await expect(list.getByText("回答一律轉成繁體")).toBeVisible();
+  await expect(list.getByText("第 2 版")).toBeVisible();
+  await list.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SCREENS}/rules-page-1440.png` });
+  const filter = page.locator(".gate-filter");
+  await filter.getByRole("button", { name: "時機" }).click();
+  await page.getByRole("option", { name: "候選" }).click();
+  await expect(list.getByText("含「foo」")).toBeVisible();
+  await expect(list.getByText("還沒生效：3 個案例")).toBeVisible();
+  await expect(list.getByText("回答一律轉成繁體")).toHaveCount(0);
+  await list.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SCREENS}/rules-candidates-1440.png` });
+  await filter.getByRole("button", { name: "時機" }).click();
+  await page.getByRole("option", { name: "動手前" }).click();
+  await expect(list.getByText("含「foo」")).toHaveCount(0);
+  // try a text
+  await page.getByLabel("貼一段文字，看規則會怎麼處理").fill("这是软件");
+  await page.getByRole("button", { name: "試試看" }).last().click();
+  await expect(page.locator(".gate-try-text")).toHaveText("這是軟體");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await list.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SCREENS}/rules-page-390.png` });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await list.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SCREENS}/rules-page-dark.png` });
+});

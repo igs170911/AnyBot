@@ -175,9 +175,10 @@ export const gateZh = {
     tryError: "出錯的規則：{rule}",
   },
   rules: {
-    title: "權限規則",
+    title: "規則",
     templateTitle: "權限範本",
-    intro: "擋 > 問 > 允許，和規則排第幾條無關；都沒有符合就問你。",
+    intro:
+      "動手前的規則：擋 > 問 > 允許，和排第幾條無關，都沒有符合就問你。其他時機的規則：直接修的先做。",
     templateIntro:
       "新建的 Bot 會從這份範本複製一份規則；已經有的 Bot 不受影響。",
     add: "新增規則",

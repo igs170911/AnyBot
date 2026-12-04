@@ -8,26 +8,27 @@
     "botdrawer.spec.ts"
   ],
   "web/src/features/chat/": [
-    "chat.spec.ts",
     "chat-polish.spec.ts",
+    "chat.spec.ts",
     "composer.spec.ts",
     "empty-error.spec.ts",
+    "expand.spec.ts",
+    "gate.spec.ts",
+    "loop-ask.spec.ts",
+    "loop-resume.spec.ts",
+    "loop.spec.ts",
+    "memory.spec.ts",
     "messages.spec.ts",
+    "pages.spec.ts",
     "paging.spec.ts",
     "rich.spec.ts",
+    "rules.spec.ts",
     "select.spec.ts",
     "send.spec.ts",
-    "upload.spec.ts",
-    "loop.spec.ts",
-    "loop-resume.spec.ts",
-    "gate.spec.ts",
-    "zz-acp-tools.spec.ts",
     "ui-agent.spec.ts",
-    "expand.spec.ts",
+    "upload.spec.ts",
     "zz-acp-client.spec.ts",
-    "loop-ask.spec.ts",
-    "pages.spec.ts",
-    "memory.spec.ts"
+    "zz-acp-tools.spec.ts"
   ],
   "web/src/features/files/": [
     "files.spec.ts",
@@ -48,10 +49,11 @@
     "pages.spec.ts"
   ],
   "web/src/features/manage/gate/": [
-    "gate.spec.ts",
     "expand.spec.ts",
+    "gate.spec.ts",
     "gateui.spec.ts",
-    "pages.spec.ts"
+    "pages.spec.ts",
+    "rules.spec.ts"
   ],
   "web/src/features/manage/skills/": [
     "skills.spec.ts",
@@ -218,5 +220,11 @@
   "web/src/lib/mentions": [
     "mention.spec.ts",
     "rich.spec.ts"
+  ],
+  "crates/core/src/rules": [
+    "rules.spec.ts"
+  ],
+  "crates/agent/src/turn/reply": [
+    "rules.spec.ts"
   ]
 }

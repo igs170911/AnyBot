@@ -1,12 +1,19 @@
 import { useState } from "react";
 import type { Key } from "../../../i18n";
 import { t, useT } from "../../../i18n";
-import { type GateRule, gateApi, type RuleDraft } from "../../../lib/gateApi";
+import {
+  type GateRule,
+  gateApi,
+  type Phase,
+  type RuleDraft,
+} from "../../../lib/gateApi";
 import {
   actionsOf,
   actionText,
   categories,
   categoryText,
+  MOMENTS,
+  momentText,
   resultText,
   targetShown,
   targetStored,
@@ -16,6 +23,7 @@ import { FieldRow } from "../../../ui/FieldRow";
 import { Select } from "../../../ui/Select";
 import { TextField } from "../../../ui/TextField";
 import { saving } from "../../../ui/toastStore";
+import { TextRuleFields } from "./TextRuleFields";
 
 const HINT: Record<string, Key> = {
   file: "gate.rules.targetFile",
@@ -37,6 +45,11 @@ function start(rule: GateRule | null): RuleDraft {
     result: rule?.result ?? "ask",
     note: rule?.note ?? "",
     enabled: rule?.enabled ?? true,
+    phase: rule?.phase ?? "before",
+    how: rule?.how ?? "",
+    replace: rule?.replace ?? "",
+    status: rule?.status ?? "active",
+    cases: rule?.cases ?? [],
   };
 }
 
@@ -54,6 +67,19 @@ export function RuleDialog(props: {
   const set = (p: Partial<RuleDraft>) => setD((x) => ({ ...x, ...p }));
   const pickCategory = (category: string) =>
     set({ category, action: actionsOf(category)[0] ?? "*" });
+  const text = d.phase !== "before";
+  // a rule about text keeps the category `text`; a permission rule goes back to a file rule
+  const pickMoment = (phase: Phase) =>
+    phase === "before"
+      ? set({ phase, category: "file", action: "read", target: "", how: "" })
+      : set({
+          phase,
+          category: "text",
+          action: "simplified",
+          target: "*",
+          how: "fix",
+          result: "allow",
+        });
 
   async function save() {
     setBusy(true);
@@ -82,58 +108,72 @@ export function RuleDialog(props: {
         onClick: () => void save(),
       }}
     >
-      <FieldRow label={t("gate.rules.category")} stacked>
+      <FieldRow label={t("gate.text.moment_label")} stacked>
         <Select
-          label={t("gate.rules.category")}
-          value={d.category}
-          options={categories().map((c) => ({
-            value: c,
-            label: categoryText(c),
-          }))}
-          onChange={pickCategory}
+          label={t("gate.text.moment_label")}
+          value={d.phase ?? "before"}
+          options={MOMENTS.map((m) => ({ value: m, label: momentText(m) }))}
+          onChange={pickMoment}
         />
       </FieldRow>
-      <FieldRow label={t("gate.rules.action")} stacked>
-        <Select
-          label={t("gate.rules.action")}
-          value={d.action}
-          options={["*", ...actionsOf(d.category)].map((a) => ({
-            value: a,
-            label: actionText(a),
-          }))}
-          onChange={(action) => set({ action })}
-        />
-      </FieldRow>
-      <FieldRow label={t("gate.rules.target")} stacked>
-        <div className="gate-target">
-          <TextField
-            aria-label={t("gate.rules.target")}
-            value={targetShown(d.target)}
-            onChange={(e) => set({ target: e.target.value })}
-          />
-          <small className="sub">
-            {t(HINT[d.category] ?? "gate.rules.targetTool")}
-          </small>
-        </div>
-      </FieldRow>
-      <FieldRow label={t("gate.rules.machine")} stacked>
-        <TextField
-          aria-label={t("gate.rules.machine")}
-          value={d.machine}
-          onChange={(e) => set({ machine: e.target.value })}
-        />
-      </FieldRow>
-      <FieldRow label={t("gate.rules.result")} stacked>
-        <Select
-          label={t("gate.rules.result")}
-          value={d.result}
-          options={["block", "ask", "allow"].map((r) => ({
-            value: r,
-            label: resultText(r),
-          }))}
-          onChange={(result) => set({ result })}
-        />
-      </FieldRow>
+      {text ? (
+        <TextRuleFields d={d} set={set} />
+      ) : (
+        <>
+          <FieldRow label={t("gate.rules.category")} stacked>
+            <Select
+              label={t("gate.rules.category")}
+              value={d.category}
+              options={categories().map((c) => ({
+                value: c,
+                label: categoryText(c),
+              }))}
+              onChange={pickCategory}
+            />
+          </FieldRow>
+          <FieldRow label={t("gate.rules.action")} stacked>
+            <Select
+              label={t("gate.rules.action")}
+              value={d.action}
+              options={["*", ...actionsOf(d.category)].map((a) => ({
+                value: a,
+                label: actionText(a),
+              }))}
+              onChange={(action) => set({ action })}
+            />
+          </FieldRow>
+          <FieldRow label={t("gate.rules.target")} stacked>
+            <div className="gate-target">
+              <TextField
+                aria-label={t("gate.rules.target")}
+                value={targetShown(d.target)}
+                onChange={(e) => set({ target: e.target.value })}
+              />
+              <small className="sub">
+                {t(HINT[d.category] ?? "gate.rules.targetTool")}
+              </small>
+            </div>
+          </FieldRow>
+          <FieldRow label={t("gate.rules.machine")} stacked>
+            <TextField
+              aria-label={t("gate.rules.machine")}
+              value={d.machine}
+              onChange={(e) => set({ machine: e.target.value })}
+            />
+          </FieldRow>
+          <FieldRow label={t("gate.rules.result")} stacked>
+            <Select
+              label={t("gate.rules.result")}
+              value={d.result}
+              options={["block", "ask", "allow"].map((r) => ({
+                value: r,
+                label: resultText(r),
+              }))}
+              onChange={(result) => set({ result })}
+            />
+          </FieldRow>
+        </>
+      )}
       <FieldRow label={t("gate.rules.note")} stacked>
         <TextField
           aria-label={t("gate.rules.note")}

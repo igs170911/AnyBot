@@ -180,10 +180,10 @@ export const gateEn: Shape<typeof gateZh> = {
     tryError: "Rule that failed: {rule}",
   },
   rules: {
-    title: "Permission rules",
+    title: "Rules",
     templateTitle: "Permission template",
     intro:
-      "Block > ask > allow, whatever the order of the rules; if none matches it asks you.",
+      "Before it acts: block > ask > allow, whatever the order; if none matches it asks you. Other moments: fixes run first.",
     templateIntro:
       "A new Bot gets a copy of these rules; Bots that already exist are not touched.",
     add: "Add a rule",
