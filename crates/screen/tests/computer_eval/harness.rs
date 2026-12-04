@@ -15,7 +15,10 @@ pub struct Row {
     pub action: String,
     pub ok: bool,
     pub ms: u128,
-    pub cua: Vec<String>,
+    pub cua: Vec<(String, u64)>,
+    /// Milliseconds spent checking the mouse before an action, and pressing.
+    pub guard_ms: u64,
+    pub press_ms: u64,
     pub note: String,
     pub shot: String,
 }
@@ -147,11 +150,16 @@ impl Eval {
         let before = SystemTime::now();
         let action = args["action"].as_str().unwrap_or("").to_owned();
         self.native.driver().take_calls();
+        self.native.take_pressed();
         let t = Instant::now();
         let out = self.tool.run(args, ctx).await;
         let ms = t.elapsed().as_millis();
-        let mut calls = self.native.driver().take_calls();
-        calls.dedup();
+        let calls = self.native.driver().take_calls();
+        let (guard_ms, press_ms) = self
+            .native
+            .take_pressed()
+            .iter()
+            .fold((0, 0), |a, p| (a.0 + p.0, a.1 + p.1));
         let verdict = if out.is_error {
             Err(out.text.clone())
         } else {
@@ -168,6 +176,8 @@ impl Eval {
             ok: verdict.is_ok(),
             ms,
             cua: calls,
+            guard_ms,
+            press_ms,
             note: verdict.err().unwrap_or_default(),
             shot,
         });
@@ -258,26 +268,67 @@ impl Eval {
         }
     }
 
+    /// The most milliseconds a step of this action should take on an idle desktop (#533); `None` for no target.
+    fn target(action: &str) -> Option<u128> {
+        match action {
+            "click" | "key" | "scroll" | "drag" => Some(600),
+            "type" => Some(1500),
+            "screenshot" | "zoom" => Some(400),
+            _ => None,
+        }
+    }
+
+    /// The table of steps and, per kind of action, how many there were, the middle and the slowest time.
     pub fn finish(&self) {
         let mut md = format!("# Computer evaluation: {}\n\n", self.name);
         md.push_str(&format!(
-            "Seeing (screenshot, windows, element list) is cua-driver `{}`: its tool names are in the column below. Pressing (pointer, keys, typing) is our own `{}` input; only `open_app` goes to cua-driver (`launch_app`).\n\n",
+            "Seeing (screenshot, windows, element list) is cua-driver `{}`. Pressing (pointer, keys, typing) is our own `{}` input; only `open_app` goes to cua-driver (`launch_app`). Times are milliseconds: `ms` is the whole step, `cua` the time inside driver calls, `guard` the check that nobody else moves the mouse, `press` our own input, `rest` is what is left (our own work, waiting for the picture to settle).\n\n",
             self.version,
             self.native.presser()
         ));
-        md.push_str("| # | step | action | pressed by | ok | ms | cua-driver calls | note | picture |\n|---|---|---|---|---|---|---|---|---|\n");
+        md.push_str("| # | step | action | pressed by | ok | ms | target | cua | guard | press | rest | cua-driver calls | note | picture |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         for r in &self.rows {
+            let cua: u64 = r.cua.iter().map(|c| c.1).sum();
+            let rest = (r.ms as i128 - i128::from(cua + r.guard_ms + r.press_ms)).max(0);
+            let calls: Vec<String> = r.cua.iter().map(|c| format!("{} {}", c.0, c.1)).collect();
             md.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 r.n,
                 r.label,
                 r.action,
                 self.pressed_by(&r.action),
                 if r.ok { "yes" } else { "NO" },
                 r.ms,
-                r.cua.join(", "),
+                Self::target(&r.action).map_or(String::new(), |t| t.to_string()),
+                cua,
+                r.guard_ms,
+                r.press_ms,
+                rest,
+                calls.join(", "),
                 r.note.replace('\n', " ").replace('|', "/"),
                 r.shot
+            ));
+        }
+        md.push_str("\n| action | steps | median ms | slowest ms | target | over target |\n|---|---|---|---|---|---|\n");
+        let mut kinds: Vec<&str> = self.rows.iter().map(|r| r.action.as_str()).collect();
+        kinds.sort_unstable();
+        kinds.dedup();
+        for k in kinds {
+            let mut ms: Vec<u128> = self
+                .rows
+                .iter()
+                .filter(|r| r.action == k)
+                .map(|r| r.ms)
+                .collect();
+            ms.sort_unstable();
+            let target = Self::target(k);
+            let over = target.map_or(0, |t| ms.iter().filter(|m| **m > t).count());
+            md.push_str(&format!(
+                "| {k} | {} | {} | {} | {} | {over} |\n",
+                ms.len(),
+                ms[ms.len() / 2],
+                ms[ms.len() - 1],
+                target.map_or(String::new(), |t| t.to_string()),
             ));
         }
         let passed = self.rows.iter().filter(|r| r.ok).count();
@@ -286,5 +337,13 @@ impl Eval {
             self.rows.len()
         ));
         let _ = std::fs::write(self.dir.join("report.md"), md);
+        // a step that failed fails the evaluation (#533): "test result: ok" must mean it all worked
+        let failed: Vec<String> = self
+            .rows
+            .iter()
+            .filter(|r| !r.ok)
+            .map(|r| format!("{} {} ({})", r.n, r.label, r.note))
+            .collect();
+        assert!(failed.is_empty(), "steps that failed: {failed:?}");
     }
 }

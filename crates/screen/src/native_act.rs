@@ -49,10 +49,17 @@ impl Native {
     }
 
     pub(crate) async fn do_act(&self, act: Act) -> Result<()> {
-        if self.user_is_moving().await {
+        let started = std::time::Instant::now();
+        let moving = self.user_is_moving().await;
+        let guard = started.elapsed();
+        if moving {
             return Err(Error::NotReady(NotReady::new("user_active")));
         }
-        self.do_act_now(act).await
+        let done = self.do_act_now(act).await;
+        let ms = |d: Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
+        let all = started.elapsed();
+        crate::native::lock(&self.pressed).push((ms(guard), ms(all - guard)));
+        done
     }
 
     /// What the person does in the live view: it is the person who moves the pointer, so nobody is waited for.

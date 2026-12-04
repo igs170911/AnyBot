@@ -26,6 +26,9 @@ pub struct Native {
     shooter: Option<Arc<dyn Shoot>>,
     /// Whether to ask the driver which system permissions the app has (macOS).
     permissions: bool,
+    /// Milliseconds each action spent waiting to see the user is not moving the mouse, and pressing, since the log was last taken
+    /// (#533: the evaluation splits a step's time).
+    pub(crate) pressed: Mutex<Vec<(u64, u64)>>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -151,6 +154,7 @@ impl Native {
             scratch,
             shooter: None,
             permissions: false,
+            pressed: Mutex::new(Vec::new()),
         }
     }
 
@@ -181,6 +185,11 @@ impl Native {
         } else {
             frame.resized(w, h)
         })
+    }
+
+    /// For each action since this was last asked: the milliseconds spent checking the mouse, and pressing.
+    pub fn take_pressed(&self) -> Vec<(u64, u64)> {
+        std::mem::take(&mut *lock(&self.pressed))
     }
 
     /// The driver, to ask what it was used for.

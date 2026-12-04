@@ -54,7 +54,7 @@ pub struct Cua {
     env: Vec<(String, String)>,
     conn: Mutex<Option<Conn>>,
     /// The tools called since the log was last taken (#514: shows what the driver was used for).
-    log: std::sync::Mutex<Vec<String>>,
+    log: std::sync::Mutex<Vec<(String, u64)>>,
 }
 
 fn failed(why: impl std::fmt::Display) -> Error {
@@ -79,8 +79,8 @@ impl Cua {
         self
     }
 
-    /// The names of the tools called since the last time this was asked.
-    pub fn take_calls(&self) -> Vec<String> {
+    /// The names of the tools called, and how many milliseconds each took, since the last time this was asked.
+    pub fn take_calls(&self) -> Vec<(String, u64)> {
         std::mem::take(
             &mut *self
                 .log
@@ -161,10 +161,17 @@ impl Cua {
     /// Call one tool. A refusal by the driver is an `Err` with its reason; a broken
     /// connection is dropped so the next call starts the driver again.
     pub async fn call(&self, tool: &str, args: Value) -> Result<Out> {
+        let started = std::time::Instant::now();
+        let out = self.call_inner(tool, args).await;
+        let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         self.log
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push(tool.to_owned());
+            .push((tool.to_owned(), ms));
+        out
+    }
+
+    async fn call_inner(&self, tool: &str, args: Value) -> Result<Out> {
         let mut guard = self.conn.lock().await;
         if guard.is_none() {
             *guard = Some(self.open().await?);
