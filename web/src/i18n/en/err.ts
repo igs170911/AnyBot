@@ -227,6 +227,7 @@ export const err: Messages["err"] = {
   screen_not_taken: "Take over first",
   screen_input: "That input could not be sent to the screen",
   screen_none: "This machine cannot operate its screen right now",
+  screen_stream: "The live picture could not start: {why}",
   browser_not_taken: "Take over first",
   browser_input: "That input could not be sent",
   service_gone: "This service no longer exists",

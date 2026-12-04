@@ -8,13 +8,30 @@ use crate::Caps;
 /// The `kind` of a [`Msg::Stream`] that carries the output so far of a command.
 pub const PROGRESS: &str = "progress";
 
-/// The `id` of the [`Msg::Stream`] frames of a screen being watched.
+/// The `id` of the [`Msg::Stream`] frames of a tab being watched (followed by a colon and the conversation).
 pub const LIVE_STREAM: &str = "live";
-/// The `kind` of those frames; `data` is the JSON text the web page gets as a `frame` event.
-pub const LIVE_SCREEN: &str = "screen";
+/// The first byte of a binary frame that carries one H.264 access unit of the screen's video.
+pub const VIDEO: u8 = 1;
 /// The `kind` of the frames of a tab being watched (`id` is [`LIVE_STREAM`], a colon and the conversation);
 /// `data` is the JSON text of one event of the tab, `{"event": "state" | "frame", "body": …}`.
 pub const LIVE_BROWSER: &str = "browser";
+
+/// A binary video frame: [`VIDEO`], whether it is a key picture, then the access unit (Annex B).
+pub fn video_frame(key: bool, unit: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(unit.len() + 2);
+    out.push(VIDEO);
+    out.push(u8::from(key));
+    out.extend_from_slice(unit);
+    out
+}
+
+/// What a binary frame carries: whether it is a key picture and the access unit; `None` for anything else.
+pub fn parse_video(frame: &[u8]) -> Option<(bool, &[u8])> {
+    match frame {
+        [VIDEO, key, unit @ ..] if !unit.is_empty() => Some((*key == 1, unit)),
+        _ => None,
+    }
+}
 
 /// A result longer than this many characters is sent in pieces.
 pub const CHUNK_CHARS: usize = 200_000;
@@ -79,9 +96,9 @@ pub enum Msg {
     Recheck { id: String },
     /// Hand to host: what the hand can do now, after a [`Msg::Recheck`].
     Rechecked { id: String, caps: Caps },
-    /// Host to hand: start (`on`) or stop sending the picture of the screen as [`Msg::Stream`] frames
-    /// (`id` [`LIVE_STREAM`], `kind` [`LIVE_SCREEN`]); with a `thread`, of that conversation's tab
-    /// instead (`kind` [`LIVE_BROWSER`]). Every `on` sends a picture again at once.
+    /// Host to hand: start (`on`) or stop sending the video of the screen as binary frames
+    /// (see [`video_frame`]); with a `thread`, the picture of that conversation's tab as [`Msg::Stream`]
+    /// frames instead (`kind` [`LIVE_BROWSER`]). Every `on` starts again from a key picture.
     Watch {
         on: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -189,6 +206,19 @@ mod tests {
     }
 
     #[test]
+    fn a_video_frame_carries_its_key_flag_and_the_unit() {
+        let f = video_frame(true, &[0, 0, 0, 1, 0x65]);
+        assert_eq!(parse_video(&f), Some((true, &[0, 0, 0, 1, 0x65][..])));
+        assert_eq!(
+            parse_video(&video_frame(false, &[9])),
+            Some((false, &[9][..]))
+        );
+        assert_eq!(parse_video(&[VIDEO, 1]), None);
+        assert_eq!(parse_video(&[7, 1, 2]), None);
+        assert_eq!(parse_video(&[]), None);
+    }
+
+    #[test]
     fn watching_and_input_messages_round_trip() {
         for m in [
             Msg::Watch {
@@ -210,7 +240,7 @@ mod tests {
             },
             Msg::Stream {
                 id: LIVE_STREAM.into(),
-                kind: LIVE_SCREEN.into(),
+                kind: PROGRESS.into(),
                 data: "{}".into(),
             },
         ] {

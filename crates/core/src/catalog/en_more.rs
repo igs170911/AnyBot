@@ -167,6 +167,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.screen_none",
         "This machine cannot operate its screen right now",
     ),
+    (
+        "err.screen_stream",
+        "The live picture could not start: {why}",
+    ),
     ("err.browser_not_taken", "Take over first"),
     ("err.browser_input", "That input could not be sent"),
     ("err.service_gone", "This service no longer exists"),

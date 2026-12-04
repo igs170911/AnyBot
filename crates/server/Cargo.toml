@@ -9,7 +9,7 @@ workspace = true
 
 [features]
 # the computer of this machine is a fake screen (for the end-to-end tests and trying the screen live view); never in a build of the program
-fake-screen = ["anybot-screen/test-support"]
+fake-screen = ["anybot-screen/test-support", "anybot-stream/test-support"]
 
 [dependencies]
 anybot-core = { version = "0.1.0", path = "../core" }
@@ -24,6 +24,7 @@ anybot-gate = { version = "0.1.0", path = "../gate" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-sandbox = { version = "0.1.0", path = "../sandbox" }
 anybot-screen = { version = "0.1.0", path = "../screen" }
+anybot-stream = { version = "0.1.0", path = "../stream" }
 anybot-skills = { version = "0.1.0", path = "../skills" }
 argon2 = { version = "0.5.3", features = ["std", "rand"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
@@ -56,6 +57,7 @@ zip = { version = "=9.3.0", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 anybot-skills = { version = "0.1.0", path = "../skills", features = ["test-support"] }
 anybot-screen = { version = "0.1.0", path = "../screen", features = ["test-support"] }
+anybot-stream = { version = "0.1.0", path = "../stream", features = ["test-support"] }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 http-body-util = "0.1.5"
 # a real WebSocket client for the live view's socket (already in the build through the browser and machine crates)

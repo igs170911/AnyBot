@@ -78,6 +78,10 @@ impl Streams {
         let mut inner = lock(&self.inner);
         inner.next += 1;
         let fresh = inner.next;
+        // a producer that ended (a hand that went away) is started again for the next one to come
+        if inner.map.get(&key).is_some_and(|r| r.task.is_finished()) {
+            inner.map.remove(&key);
+        }
         let r = inner.map.entry(key).or_insert_with(|| {
             let out = Out::default();
             Running {

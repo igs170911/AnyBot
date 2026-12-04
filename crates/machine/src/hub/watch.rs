@@ -7,11 +7,13 @@ use serde_json::Value;
 use tokio::sync::broadcast::{self, error::RecvError};
 
 use super::{Hub, Live, lock};
-use crate::{LIVE_BROWSER, LIVE_SCREEN, LIVE_STREAM, Msg, words};
+use crate::{LIVE_BROWSER, LIVE_STREAM, Msg, words};
 
 /// What the pages watching one picture of a hand are given: the pictures, and how many pages there are.
 pub(crate) struct Feed {
     frames: broadcast::Sender<String>,
+    /// The binary video frames of the screen (see [`crate::video_frame`]).
+    media: broadcast::Sender<Arc<Vec<u8>>>,
     viewers: usize,
 }
 
@@ -21,6 +23,7 @@ pub struct LiveWatch {
     /// `None` is the screen, `Some` the tab of that conversation.
     of: Option<i64>,
     frames: broadcast::Receiver<String>,
+    media: broadcast::Receiver<Arc<Vec<u8>>>,
 }
 
 impl LiveWatch {
@@ -31,6 +34,27 @@ impl LiveWatch {
             match self.frames.recv().await {
                 Ok(data) => return Some(data),
                 Err(RecvError::Lagged(_)) => {}
+                Err(RecvError::Closed) => return None,
+            }
+        }
+    }
+}
+
+impl LiveWatch {
+    /// The next binary frame of the screen's video (see [`crate::parse_video`]); `None` when the hand's session ended.
+    /// Frames missed because this was too slow make the hand start over from a key picture.
+    pub async fn next_media(&mut self) -> Option<Arc<Vec<u8>>> {
+        loop {
+            match self.media.recv().await {
+                Ok(data) => return Some(data),
+                Err(RecvError::Lagged(_)) => {
+                    // frames were lost, so what follows cannot be played: the hand starts over from a key picture
+                    let on = Msg::Watch {
+                        on: true,
+                        thread: self.of,
+                    };
+                    let _ = self.live.out.try_send(on);
+                }
                 Err(RecvError::Closed) => return None,
             }
         }
@@ -55,7 +79,14 @@ impl Drop for LiveWatch {
 
 /// Whether a stream frame of `kind` is a picture for the pages.
 pub(super) fn is_live(kind: &str) -> bool {
-    kind == LIVE_SCREEN || kind == LIVE_BROWSER
+    kind == LIVE_BROWSER
+}
+
+/// Give the binary frame `data` of the screen's video to the pages watching the screen.
+pub(super) fn deliver_media(live: &Live, data: Vec<u8>) {
+    if let Some(feed) = lock(&live.feeds).get(&None) {
+        let _ = feed.media.send(Arc::new(data));
+    }
 }
 
 /// Give the frame `data` of stream `id` to the pages watching what it shows.
@@ -79,21 +110,23 @@ pub(super) fn deliver(live: &Live, id: &str, kind: &str, data: String) {
 impl Hub {
     async fn watch_of(&self, id: i64, of: Option<i64>) -> Result<LiveWatch, String> {
         let live = self.alive(id).await?;
-        let frames = {
+        let (frames, media) = {
             let mut feeds = lock(&live.feeds);
             let feed = feeds.entry(of).or_insert_with(|| Feed {
                 frames: broadcast::channel(4).0,
+                media: broadcast::channel(32).0,
                 viewers: 0,
             });
             feed.viewers += 1;
-            feed.frames.subscribe()
+            (feed.frames.subscribe(), feed.media.subscribe())
         };
         let watch = LiveWatch {
             live: live.clone(),
             of,
             frames,
+            media,
         };
-        // every page that joins gets a picture at once, so the hand starts over
+        // every page that joins gets a picture at once, so the hand starts over (from a key picture)
         let on = Msg::Watch {
             on: true,
             thread: of,

@@ -8,8 +8,7 @@ use std::sync::Arc;
 use anybot_machine::{Caps, LiveScreen, Rechecker, ScreenState};
 use anybot_screen::{Backend, NotReady, Prepared, Provision, Status};
 use anybot_tools::BoxFuture;
-use base64::Engine;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::hand::{caps_here, has_screen};
 
@@ -75,29 +74,16 @@ fn with_state(mut caps: Caps, status: Status) -> Caps {
     caps.with_screen_state(state)
 }
 
-/// The picture of a screen as the `frame` event the page gets: the PNG, its size, the screen's size.
-pub(crate) fn frame_body(picture: &anybot_screen::Picture) -> Value {
-    json!({
-        "data": base64::engine::general_purpose::STANDARD.encode(&picture.image),
-        "mime": picture.mime,
-        "w": picture.w, "h": picture.h,
-        "sw": picture.screen_w, "sh": picture.screen_h,
-    })
-}
-
-/// The screen of a hand as the host's live view sees it: looked at when the host asks, and given the person's input.
-pub(crate) struct HandScreen(pub Arc<dyn Backend>);
+/// The screen of a hand as the host's live view sees it: its video is sent when the host asks, and it is given the person's input.
+pub(crate) struct HandScreen(pub Arc<dyn Backend>, pub Arc<crate::video::Encoders>);
 
 impl LiveScreen for HandScreen {
-    fn look(&self) -> BoxFuture<'_, Option<(u64, String)>> {
-        Box::pin(async move {
-            if !matches!(self.0.peek().await, Status::Ready) {
-                return None;
-            }
-            let frame = self.0.live().await.ok()?;
-            let picture = anybot_screen::picture(&frame);
-            Some((picture.fingerprint, frame_body(&picture).to_string()))
-        })
+    fn video(&self, out: tokio::sync::mpsc::Sender<Vec<u8>>) -> BoxFuture<'_, ()> {
+        let video = crate::video::HandVideo {
+            backend: self.0.clone(),
+            encoders: self.1.clone(),
+        };
+        Box::pin(async move { video.send(out).await })
     }
 
     fn input(&self, input: Value) -> BoxFuture<'_, Result<(), String>> {
@@ -126,6 +112,7 @@ impl Rechecker for HandRecheck {
 mod tests {
     use super::*;
     use anybot_screen::test_support::FakeScreen;
+    use serde_json::json;
 
     // FR-scr-24
     #[tokio::test]

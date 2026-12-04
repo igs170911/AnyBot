@@ -1,35 +1,47 @@
-//! Watching the screen of a hand from the host: the picture comes only while someone watches, and the person's input reaches the hand (FR-scr-14, FR-scr-15).
+//! Watching the screen of a hand from the host: the video comes only while someone watches, and the person's input reaches the hand (FR-scr-14, FR-scr-15).
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use anybot_machine::LiveScreen;
+use anybot_machine::{LiveScreen, parse_video, video_frame};
 use anybot_tools::BoxFuture;
 use serde_json::{Value, json};
+use tokio::sync::mpsc;
 
 use super::support::connected_live;
 
-/// A screen that is a word; `look` counts how often it was looked at.
+/// A screen whose video is a numbered access unit every 20 ms; it counts how often the hand started it and how many run now.
 #[derive(Default)]
 struct Pane {
-    shows: Mutex<String>,
-    looks: Mutex<u32>,
+    starts: AtomicU32,
+    running: AtomicU32,
     inputs: Mutex<Vec<Value>>,
 }
 
+struct Running<'a>(&'a AtomicU32);
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 impl LiveScreen for Pane {
-    fn look(&self) -> BoxFuture<'_, Option<(u64, String)>> {
+    fn video(&self, out: mpsc::Sender<Vec<u8>>) -> BoxFuture<'_, ()> {
         Box::pin(async move {
-            *self.looks.lock().unwrap_or_else(PoisonError::into_inner) += 1;
-            let text = self
-                .shows
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
-            let sum = text
-                .bytes()
-                .fold(0u64, |h, b| h.wrapping_mul(31).wrapping_add(u64::from(b)));
-            Some((sum, json!({ "data": text }).to_string()))
+            let n = self.starts.fetch_add(1, Ordering::SeqCst) + 1;
+            self.running.fetch_add(1, Ordering::SeqCst);
+            let _guard = Running(&self.running);
+            // the first one is a key picture
+            let mut key = true;
+            loop {
+                let unit = [0, 0, 0, 1, u8::try_from(n).unwrap_or(0)];
+                if out.send(video_frame(key, &unit)).await.is_err() {
+                    return;
+                }
+                key = false;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
         })
     }
 
@@ -44,64 +56,60 @@ impl LiveScreen for Pane {
     }
 }
 
-impl Pane {
-    fn show(&self, text: &str) {
-        text.clone_into(&mut self.shows.lock().unwrap_or_else(PoisonError::into_inner));
-    }
-    fn looks(&self) -> u32 {
-        *self.looks.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-}
-
-async fn frame(w: &mut anybot_machine::LiveWatch, wait: Duration) -> Option<String> {
-    tokio::time::timeout(wait, w.next()).await.ok().flatten()
+async fn unit(w: &mut anybot_machine::LiveWatch) -> Option<(bool, Vec<u8>)> {
+    let got = tokio::time::timeout(Duration::from_secs(5), w.next_media())
+        .await
+        .ok()??;
+    parse_video(&got).map(|(key, u)| (key, u.to_vec()))
 }
 
 // NFR-scr-2
 #[tokio::test]
-async fn watch_streams_and_unwatch_stops() {
+async fn watch_sends_the_video_as_binary_frames_and_unwatch_stops_it() {
     let pane = Arc::new(Pane::default());
-    pane.show("calc");
     let c = connected_live("live-watch", pane.clone()).await;
-    // nobody watches: the hand does not look
-    tokio::time::sleep(Duration::from_millis(700)).await;
-    assert_eq!(pane.looks(), 0);
+    // nobody watches: the hand does not encode
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(pane.starts.load(Ordering::SeqCst), 0);
     let mut w = c.rig.hub.watch(c.machine).await.unwrap();
     assert_eq!(c.rig.hub.viewers(c.machine), 1);
-    let first = frame(&mut w, Duration::from_secs(5)).await.unwrap();
-    assert!(first.contains("calc"));
-    // the same picture is not sent again, a new one is
-    assert!(frame(&mut w, Duration::from_millis(900)).await.is_none());
-    pane.show("files");
-    assert!(
-        frame(&mut w, Duration::from_secs(5))
-            .await
-            .unwrap()
-            .contains("files")
-    );
+    let (key, first) = unit(&mut w).await.unwrap();
+    assert!(key && first.starts_with(&[0, 0, 0, 1]));
+    let (key, _) = unit(&mut w).await.unwrap();
+    assert!(!key);
     // the last one to leave stops it
     drop(w);
     assert_eq!(c.rig.hub.viewers(c.machine), 0);
-    tokio::time::sleep(Duration::from_millis(500)).await;
-    let then = pane.looks();
-    tokio::time::sleep(Duration::from_millis(900)).await;
-    assert_eq!(pane.looks(), then);
+    for _ in 0..50 {
+        if pane.running.load(Ordering::SeqCst) == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(pane.running.load(Ordering::SeqCst), 0);
 }
 
-// NFR-scr-2
+// FR-scr-14
 #[tokio::test]
-async fn a_second_page_gets_a_picture_at_once_and_the_first_leaving_does_not_stop_it() {
+async fn a_page_that_joins_starts_the_video_over_from_a_key_picture_and_the_first_leaving_does_not_stop_it()
+ {
     let pane = Arc::new(Pane::default());
-    pane.show("calc");
     let c = connected_live("live-two", pane.clone()).await;
     let mut a = c.rig.hub.watch(c.machine).await.unwrap();
-    assert!(frame(&mut a, Duration::from_secs(5)).await.is_some());
+    assert!(unit(&mut a).await.is_some());
     let mut b = c.rig.hub.watch(c.machine).await.unwrap();
-    assert!(frame(&mut b, Duration::from_secs(5)).await.is_some());
+    // the hand started again: the new run is number 2 and begins with a key picture
+    loop {
+        let (key, u) = unit(&mut b).await.unwrap();
+        if u.last() == Some(&2) {
+            assert!(key);
+            break;
+        }
+    }
     drop(a);
     assert_eq!(c.rig.hub.viewers(c.machine), 1);
-    pane.show("files");
-    assert!(frame(&mut b, Duration::from_secs(5)).await.is_some());
+    assert!(unit(&mut b).await.is_some());
+    assert_eq!(pane.running.load(Ordering::SeqCst), 1);
 }
 
 // FR-scr-15
@@ -124,30 +132,4 @@ async fn input_reaches_the_hand() {
     assert_eq!(*pane.inputs.lock().unwrap(), vec![click]);
     // a hand that is not there answers at once
     assert!(c.rig.hub.live_input(999, None, json!({})).await.is_err());
-}
-
-// FR-scr-14
-#[tokio::test]
-async fn a_still_screen_is_looked_at_slowly_and_an_input_makes_it_look_at_once() {
-    let pane = Arc::new(Pane::default());
-    pane.show("calc");
-    let c = connected_live("live-poke", pane.clone()).await;
-    let mut w = c.rig.hub.watch(c.machine).await.unwrap();
-    assert!(frame(&mut w, Duration::from_secs(5)).await.is_some());
-    // it settles: the looks come far apart now
-    tokio::time::sleep(Duration::from_millis(1500)).await;
-    pane.show("files");
-    let started = std::time::Instant::now();
-    c.rig
-        .hub
-        .live_input(c.machine, None, json!({"type": "key", "key": "a"}))
-        .await
-        .unwrap();
-    let got = frame(&mut w, Duration::from_secs(5)).await.unwrap();
-    assert!(got.contains("files"));
-    assert!(
-        started.elapsed() < Duration::from_millis(200),
-        "answered after {:?}",
-        started.elapsed()
-    );
 }

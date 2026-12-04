@@ -38,7 +38,7 @@ pub use cua::{Cua, Out};
 pub use desktop::opener;
 pub use frame::Frame;
 pub use input::{Button, Input};
-pub use live::{LIVE_EDGE, Picture, input_act, picture, picture_unless};
+pub use live::input_act;
 pub use native::Native;
 pub use prepared::{Opener, Prepared};
 pub use provision::{Entry, Manifest, Pack, Provision, pinned};

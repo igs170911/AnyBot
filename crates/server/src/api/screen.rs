@@ -2,6 +2,7 @@
 //! taking the screen pauses the Bots, 「交還給 Bot」 lets them go on; the live picture and the input are in `live`.
 
 pub(crate) mod live;
+mod stream;
 
 use anybot_store::Machine;
 use axum::extract::{Path, State};
@@ -17,6 +18,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/machines/{id}/screen/taken", put(take))
         .merge(live::routes())
+        .merge(stream::routes())
 }
 
 /// The machine `id`, or the error for a machine that is not there.

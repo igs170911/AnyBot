@@ -1,82 +1,9 @@
-//! The live picture of a screen and the person's input to it (FR-scr-14, FR-scr-15): a frame
-//! made small enough to send about three times a second, and a click, wheel turn or key from
-//! the page turned into an action on the screen.
+//! The person's input to the live view of a screen (FR-scr-15): a click, wheel turn or key from the page
+//! turned into an action on the screen. (The picture is video: `anybot-stream`.)
 
 use serde_json::Value;
 
 use crate::backend::Act;
-use crate::frame::Frame;
-
-/// The longest side of the live picture; the screen's own size is sent next to it.
-pub const LIVE_EDGE: u32 = 1280;
-/// JPEG quality of the live picture: a desktop stays readable at a fraction of a PNG's size.
-const JPEG_QUALITY: u8 = 70;
-
-/// One live frame, ready to send.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Picture {
-    /// The JPEG.
-    pub image: Vec<u8>,
-    /// Its media type.
-    pub mime: &'static str,
-    /// Size of the picture.
-    pub w: u32,
-    pub h: u32,
-    /// Size of the screen it shows.
-    pub screen_w: u32,
-    pub screen_h: u32,
-    /// The same for the same pixels: a still screen is not sent again.
-    pub fingerprint: u64,
-}
-
-/// `frame` shrunk to [`LIVE_EDGE`] on its long side.
-fn shrunk(frame: &Frame) -> Frame {
-    let long = frame.w.max(frame.h).max(1);
-    if long <= LIVE_EDGE {
-        return frame.clone();
-    }
-    let scale = f64::from(LIVE_EDGE) / f64::from(long);
-    let shrink = |n: u32| ((f64::from(n) * scale).round() as u32).max(1);
-    frame.resized(shrink(frame.w), shrink(frame.h))
-}
-
-fn encode(frame: &Frame, shown: &Frame, fingerprint: u64) -> Picture {
-    let mut image = Vec::new();
-    let sides = (u16::try_from(shown.w), u16::try_from(shown.h));
-    if let (Ok(w), Ok(h)) = sides {
-        // writing into memory cannot fail
-        let _ = jpeg_encoder::Encoder::new(&mut image, JPEG_QUALITY).encode(
-            &shown.rgba,
-            w,
-            h,
-            jpeg_encoder::ColorType::Rgba,
-        );
-    }
-    Picture {
-        image,
-        mime: "image/jpeg",
-        w: shown.w,
-        h: shown.h,
-        screen_w: frame.w,
-        screen_h: frame.h,
-        fingerprint,
-    }
-}
-
-/// The live picture of `frame`.
-pub fn picture(frame: &Frame) -> Picture {
-    let shown = shrunk(frame);
-    let fingerprint = shown.fingerprint();
-    encode(frame, &shown, fingerprint)
-}
-
-/// The live picture of `frame`, or `None` when it looks the same as the one with fingerprint `last`
-/// (the small picture is compared, and a still screen is not encoded at all).
-pub fn picture_unless(frame: &Frame, last: Option<u64>) -> Option<Picture> {
-    let shown = shrunk(frame);
-    let fingerprint = shown.fingerprint();
-    (last != Some(fingerprint)).then(|| encode(frame, &shown, fingerprint))
-}
 
 fn number(v: &Value, key: &str) -> Option<f64> {
     v.get(key).and_then(Value::as_f64)
@@ -168,23 +95,6 @@ pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
 mod tests {
     use super::*;
     use serde_json::json;
-
-    // FR-scr-14
-    #[test]
-    fn a_big_screen_is_sent_smaller_and_the_same_pixels_have_the_same_fingerprint() {
-        let big = Frame::new(2560, 1440, [10, 20, 30, 255]);
-        let p = picture(&big);
-        assert_eq!((p.w, p.h), (1280, 720));
-        assert_eq!((p.screen_w, p.screen_h), (2560, 1440));
-        assert!(p.image.starts_with(&[0xff, 0xd8]));
-        assert_eq!(p.mime, "image/jpeg");
-        assert!(picture_unless(&big, Some(p.fingerprint)).is_none());
-        assert!(picture_unless(&big, None).is_some());
-        assert_eq!(p.fingerprint, picture(&big).fingerprint);
-        let small = picture(&Frame::new(800, 600, [0; 4]));
-        assert_eq!((small.w, small.h), (800, 600));
-        assert_ne!(small.fingerprint, p.fingerprint);
-    }
 
     // FR-scr-15
     #[test]
