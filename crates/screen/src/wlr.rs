@@ -324,8 +324,11 @@ impl Input for Wlr {
     fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
         let screen = self.screen();
         let mut s = lock(&self.session);
+        // the window under the pointer has to be told the pointer is there before a wheel turn means anything to it
+        // (#514): come in beside the point, land on it, and give it a moment
+        s.move_to((at.0 - 2, at.1), screen);
+        std::thread::sleep(STEP);
         s.move_to(at, screen);
-        // the window under the pointer has to be told the pointer is there before a wheel turn means anything to it (#514)
         s.flush()?;
         std::thread::sleep(ENTER);
         s.pointer.axis_source(AxisSource::Wheel);

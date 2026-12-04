@@ -99,6 +99,12 @@ impl Eval {
         let config = root().join("config");
         let _ = std::fs::remove_dir_all(&config);
         let _ = std::fs::create_dir_all(&config);
+        // Chromium reads its command line flags from the person's config, and without Wayland it runs as an X11 program
+        // that our keyboard cannot type into; the person's other flags (the keyring, extensions) are left out
+        let _ = std::fs::write(
+            config.join("chromium-flags.conf"),
+            "--ozone-platform=wayland\n--ozone-platform-hint=wayland\n--password-store=basic\n",
+        );
         let version = std::process::Command::new(&exe)
             .arg("--version")
             .output()

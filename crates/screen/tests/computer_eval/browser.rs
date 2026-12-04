@@ -14,7 +14,7 @@ const HOME: &str = r#"<!doctype html><meta charset=utf-8><title>Home Page</title
 <p style="font-size:30px">The quick brown fox jumps over the lazy dog</p>
 <div style="height:3000px">tall</div><p>Bottom marker</p>
 <script>
-onscroll=()=>{document.title='scrolled:'+Math.round(scrollY)};
+onscroll=()=>{if(scrollY>0)document.title='scrolled:'+Math.round(scrollY)};
 document.onselectionchange=()=>{const s=getSelection().toString();if(s)document.title='sel:'+s};
 </script>"#;
 const TWO: &str = "<!doctype html><meta charset=utf-8><title>Page Two</title><h1>Second page</h1><a href=\"home.html\">Back home</a>";
