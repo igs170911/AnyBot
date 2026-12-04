@@ -8,6 +8,8 @@
 //! that led here; that is what the chain checks and the chat's links read.
 
 #[cfg(test)]
+mod fixed_tests;
+#[cfg(test)]
 mod tests;
 
 use std::sync::Arc;
@@ -165,7 +167,15 @@ impl Agent {
             "turn_id": ctx.turn_id,
             "chain": chain,
         });
-        let thread = self.create_thread(target.id).await?;
+        let title: String = format!("@{}", me.map_or("?", |b| b.name.as_str()))
+            .chars()
+            .take(40)
+            .collect();
+        let thread = self
+            .db()
+            .asked_thread(target.id, ctx.bot_id, title)
+            .await?
+            .ok_or(crate::error::Error::NotFound)?;
         let link = json!({ "kind": "asked_bot", "bot_id": target.id, "thread_id": thread.id });
         // the link is there while the Bot works, so the user can open its conversation
         let live = json!({ "id": ctx.call_id, "text": "", "detail": link });
@@ -189,11 +199,22 @@ impl Agent {
         asked_by: &Value,
         call_id: &str,
     ) -> Result<(watch::Receiver<bool>, StopWithMe)> {
+        // the thread is the one these two Bots always use: wait while it is busy
         let l = self.lock_of(thread.id);
-        let _g = l.lock().await;
+        let _g = loop {
+            let g = l.clone().lock_owned().await;
+            let Some(busy) = self.active(thread.id) else {
+                break g;
+            };
+            drop(g);
+            let _ = busy.ended.subscribe().wait_for(|over| *over).await;
+        };
         let body = json!({ "text": question, "asked_by": asked_by });
         let mut e = thread_event(thread, "chat.user", &body);
-        e.client_id = Some(format!("ask-{call_id}-{}", thread.id));
+        e.client_id = Some(format!(
+            "ask-{}-{}-{call_id}",
+            asked_by["thread_id"], asked_by["turn_id"]
+        ));
         self.db().append(e).await?;
         self.db().touch_thread(thread.id).await?;
         self.start(thread);

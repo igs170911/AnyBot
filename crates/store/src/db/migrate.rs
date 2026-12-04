@@ -210,6 +210,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0050_ask_bot_allowed",
         sql: include_str!("../../migrations/0050_ask_bot_allowed.sql"),
     },
+    Migration {
+        name: "0056_asked_by_bot",
+        sql: include_str!("../../migrations/0056_asked_by_bot.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.
