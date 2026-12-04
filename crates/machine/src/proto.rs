@@ -65,6 +65,15 @@ pub enum Msg {
     Recheck { id: String },
     /// Hand to host: what the hand can do now, after a [`Msg::Recheck`].
     Rechecked { id: String, caps: Caps },
+    /// Hand to host: a running tool needs the permission gate's word on something only it can see (the screen tool, which program and which button); `id` is the call.
+    Ask { id: String, n: u64, args: Value },
+    /// Host to hand: the gate's answer to [`Msg::Ask`] `n` of call `id`; `why` is the reason when not allowed.
+    Answer {
+        id: String,
+        n: u64,
+        allow: bool,
+        why: String,
+    },
     /// Host to hand: stop the call.
     Cancel { id: String },
     /// Hand to host: the output so far of a running command.

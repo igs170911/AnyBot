@@ -77,6 +77,12 @@ pub async fn open_world(name: &str) -> World {
 }
 
 impl World {
+    /// Make the tool again over `self.screen` (after it was changed).
+    pub fn rewire(&mut self) {
+        let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+        self.tool = self.screen.tools(&check).remove(0);
+    }
+
     pub async fn call(&self, args: Value) -> ToolOutput {
         let (ctx, _stop) = self.setup.ctx("c1");
         self.tool.run(args, ctx).await

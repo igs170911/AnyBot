@@ -34,6 +34,7 @@ pub struct Hand {
     key: String,
     caps: std::sync::Mutex<Caps>,
     rechecker: Option<Arc<dyn Rechecker>>,
+    gate: Option<Arc<crate::hand_gate::HandGate>>,
     db: Db,
     tools: HashMap<String, Arc<dyn Tool>>,
     check: SessionCheck,
@@ -76,6 +77,7 @@ impl Hand {
             key,
             caps: std::sync::Mutex::new(caps),
             rechecker: None,
+            gate: None,
             db,
             tools,
             check,
@@ -88,6 +90,13 @@ impl Hand {
     #[must_use]
     pub fn with_rechecker(mut self, r: Arc<dyn Rechecker>) -> Self {
         self.rechecker = Some(r);
+        self
+    }
+
+    /// Let this hand's tools ask the host's permission gate through `gate`.
+    #[must_use]
+    pub fn with_gate(mut self, gate: Arc<crate::hand_gate::HandGate>) -> Self {
+        self.gate = Some(gate);
         self
     }
 
@@ -201,7 +210,22 @@ impl Hand {
                                 permit: Permit::signed(permit),
                             };
                             let tool = self.tools.get(&name).cloned();
-                            running.spawn(run_call(Call { id, name, tool, args }, ctx, out_tx.clone()));
+                            let gate = self.gate.clone();
+                            if let Some(g) = &gate {
+                                g.begin(&ctx.call_id, &id, out_tx.clone());
+                            }
+                            let (out, call_id) = (out_tx.clone(), ctx.call_id.clone());
+                            running.spawn(async move {
+                                run_call(Call { id, tool, args }, ctx, out).await;
+                                if let Some(g) = gate {
+                                    g.end(&call_id);
+                                }
+                            });
+                        }
+                        Some(Msg::Answer { id, n, allow, why }) => {
+                            if let Some(g) = &self.gate {
+                                g.answered(&id, n, allow, why);
+                            }
                         }
                         Some(Msg::Recheck { id }) => self.rechecked(id, out_tx.clone()).await,
                         Some(Msg::Cancel { id }) => {
@@ -238,7 +262,6 @@ async fn stopped(stop: &mut watch::Receiver<bool>) {
 /// One call as the host sent it.
 struct Call {
     id: String,
-    name: String,
     tool: Option<Arc<dyn Tool>>,
     args: serde_json::Value,
 }
@@ -246,20 +269,15 @@ struct Call {
 /// Run one call and send what came of it, in pieces when it is long; a file that `send_file` stored here goes along first.
 async fn run_call(call: Call, ctx: ToolContext, out: mpsc::Sender<Msg>) {
     let db = ctx.db.clone();
-    let Call {
-        id,
-        name,
-        tool,
-        args,
-        ..
-    } = call;
+    let Call { id, tool, args } = call;
     let mut output = match tool {
         Some(t) => t.run(args, ctx).await,
         None => ToolOutput::error(crate::words::no_such_tool()),
     };
-    if name == "send_file"
-        && !output.is_error
+    // a file the tool made on this machine (send_file, a screenshot) goes to the host
+    if !output.is_error
         && let Some(detail) = &output.detail
+        && detail["kind"] == "file"
         && !crate::hand_file::stream(&db, detail, &id, &out).await
     {
         output = ToolOutput::error(crate::words::file_not_sent());

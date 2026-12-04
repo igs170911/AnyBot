@@ -145,6 +145,7 @@ impl AppState {
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
         let browser = Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
         let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default());
+        hub.set_gate(Arc::new(gate.clone()));
         let data_dir = db
             .path()
             .parent()

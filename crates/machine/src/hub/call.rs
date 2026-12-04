@@ -131,6 +131,7 @@ impl Hub {
                         break ToolOutput::error(why);
                     }
                 }
+                Some(Msg::Ask { n, args, .. }) => self.ask_gate(live, call, n, args, ctx),
                 Some(Msg::Done {
                     is_error, detail, ..
                 }) => {

@@ -23,6 +23,7 @@ export const chat = {
     list: "正在看資料夾 {path}",
     search: "正在搜尋 {pattern}",
     terminal: "正在操作終端機",
+    screen: "正在操作 {machine} 的螢幕",
     tool: "正在使用 {name}",
   },
   stepsLine: {
@@ -91,6 +92,7 @@ export const chat = {
     think3: "正在整理思緒",
     type1: "正在寫回覆",
     type2: "正在整理回答",
+    screen: "正在操作螢幕",
     idle: "待命",
     done: "完成",
     fail: "出錯了",

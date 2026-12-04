@@ -1,5 +1,6 @@
 //! The host's side: who is connected, the pairing and the handshake, the heartbeat.
 
+mod ask;
 mod call;
 mod recheck;
 
@@ -89,6 +90,8 @@ pub(crate) struct Inner {
     pub timing: Timing,
     pub live: Mutex<HashMap<i64, Arc<Live>>>,
     pub changes: broadcast::Sender<i64>,
+    /// The permission gate, for what a hand's tool asks about while it runs.
+    pub gate: Mutex<Option<Arc<dyn anybot_tools::Gate>>>,
 }
 
 /// The connected hands. Cheap to clone.
@@ -113,6 +116,7 @@ impl Hub {
                 timing,
                 live: Mutex::default(),
                 changes: broadcast::channel(64).0,
+                gate: Mutex::new(None),
             }),
         }
     }

@@ -42,6 +42,7 @@ pub struct Screen {
     gate: Arc<dyn Gate>,
     shared: Arc<Shared>,
     settle: Duration,
+    lease: Duration,
 }
 
 /// One look at the screen, after covering what must be covered and numbering it.
@@ -82,6 +83,7 @@ impl Screen {
             gate,
             shared: Arc::default(),
             settle: Duration::from_millis(100),
+            lease: LEASE,
         }
     }
 
@@ -89,6 +91,13 @@ impl Screen {
     #[must_use]
     pub fn with_settle(mut self, settle: Duration) -> Self {
         self.settle = settle;
+        self
+    }
+
+    /// Keep the screen from another conversation for this long after the last action (tests use a short time).
+    #[must_use]
+    pub fn with_lease(mut self, lease: Duration) -> Self {
+        self.lease = lease;
         self
     }
 
@@ -198,7 +207,7 @@ impl Screen {
             let mut lease = lock(&self.shared.lease);
             let busy = lease
                 .as_ref()
-                .filter(|l| l.thread != ctx.thread_id && l.at.elapsed() < LEASE)
+                .filter(|l| l.thread != ctx.thread_id && l.at.elapsed() < self.lease)
                 .map(|l| l.bot);
             if busy.is_none() {
                 *lease = Some(Lease {

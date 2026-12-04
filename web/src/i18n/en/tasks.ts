@@ -65,6 +65,6 @@ export const tasks: Messages["tasks"] = {
     calls: "Calls",
     noPrice: "No price",
     tools: "Tools used",
-    clicks: "Clicks",
+    clicks: "Clicks by position",
   },
 };

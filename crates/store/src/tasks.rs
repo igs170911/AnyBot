@@ -107,6 +107,19 @@ fn hour_bump(tx: &Transaction<'_>, at_ms: i64, bot: i64, tool: &str) -> Result<(
     Ok(())
 }
 
+/// A click of the screen tool at a point of the picture, not on an element it named:
+/// the usage page counts these, so a Bot that clicks too much by position can be taught another way (FR-act-16).
+fn coordinate_click(tool: &str, args: Option<&Value>) -> bool {
+    let Some(a) = args else { return false };
+    let is = |k: &str| a.get(k).is_some_and(|v| !v.is_null());
+    matches!(tool, "computer" | "screen")
+        && a.get("action").and_then(Value::as_str) == Some("click")
+        && is("x")
+        && is("y")
+        && !is("id")
+        && !is("name")
+}
+
 fn tool_call(tx: &Transaction<'_>, task: i64, at_ms: i64, bot: i64, b: &Value) -> Result<()> {
     let column = match b.get("kind").and_then(Value::as_str) {
         Some("read") => Some("reads"),
@@ -122,9 +135,7 @@ fn tool_call(tx: &Transaction<'_>, task: i64, at_ms: i64, bot: i64, b: &Value) -
     )?;
     let name = b.get("name").and_then(Value::as_str).unwrap_or("?");
     hour_bump(tx, at_ms, bot, name)?;
-    let args = b.get("args");
-    let action = args.and_then(|a| a.get("action")).and_then(Value::as_str);
-    if matches!(action, Some("click" | "left_click" | "double_click")) {
+    if coordinate_click(name, b.get("args")) {
         hour_bump(tx, at_ms, bot, "click")?;
     }
     Ok(())

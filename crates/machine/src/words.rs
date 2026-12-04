@@ -84,6 +84,14 @@ pub const DESC: &str = "切換這段對話目前的機器：之後檔案、指�
 /// Its one argument.
 pub const ARG: &str = "機器的名稱、別名或編號；主機寫 host";
 
+pub fn no_gate() -> String {
+    "主機沒有權限閘可以問，沒有做".to_owned()
+}
+
+pub fn not_connected() -> String {
+    "沒有連到主機，沒辦法問權限，沒有做".to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

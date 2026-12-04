@@ -35,7 +35,7 @@ async fn the_host_asks_a_hand_to_try_again_and_keeps_what_it_says() {
         "recheck",
         Timing::default(),
         |_| Vec::new(),
-        Some(Arc::new(Second(AtomicBool::new(false)))),
+        (Some(Arc::new(Second(AtomicBool::new(false)))), None),
     )
     .await;
     let first = c.rig.hub.recheck(c.machine).await.unwrap();
@@ -61,7 +61,13 @@ async fn the_host_asks_a_hand_to_try_again_and_keeps_what_it_says() {
 
 #[tokio::test]
 async fn a_hand_that_is_not_there_cannot_be_asked() {
-    let c = connected_full("recheck-off", Timing::default(), |_| Vec::new(), None).await;
+    let c = connected_full(
+        "recheck-off",
+        Timing::default(),
+        |_| Vec::new(),
+        (None, None),
+    )
+    .await;
     assert!(c.rig.hub.recheck(9999).await.is_err());
     // a hand with nothing to check answers with what it reported
     let same = c.rig.hub.recheck(c.machine).await.unwrap();

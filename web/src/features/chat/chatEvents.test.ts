@@ -110,6 +110,22 @@ describe("chat state", () => {
     expect(bot?.kind === "bot" && metaLine(bot)).toBe("m · 2.5 秒 · 7 token");
   });
 
+  // the face at the screen (second half of FR scr 14, the drawer is #127)
+  it("the_face_shows_the_screen_while_a_computer_step_runs", () => {
+    let s = applyEvent(emptyChat, ev("turn.started", { model: "m" }, 1));
+    s = applyEvent(
+      s,
+      ev("tool.call", { id: "c1", name: "computer", args: {} }, 1),
+    );
+    s = applyEvent(s, ev("tool.started", { id: "c1" }, 1));
+    expect(moodOf(s)).toBe("screen");
+    s = applyEvent(
+      s,
+      ev("tool.finished", { id: "c1", outcome: "done", text: "ok" }, 1),
+    );
+    expect(moodOf(s)).not.toBe("screen");
+  });
+
   it("chat_state_skips_old_events_and_tracks_queue", () => {
     let s = applyEvent(emptyChat, ev("chat.user", { text: "a" }));
     const old = { ...ev("chat.user", { text: "b" }), seq: 1 };

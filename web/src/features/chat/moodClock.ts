@@ -19,7 +19,8 @@ export class MoodClock {
     const before = this.raw;
     this.raw = next;
     if (next === "done") {
-      if (before === "think" || before === "type") this.show("done", true);
+      if (before === "think" || before === "type" || before === "screen")
+        this.show("done", true);
       else if (before === null) this.show("idle", false);
       return;
     }

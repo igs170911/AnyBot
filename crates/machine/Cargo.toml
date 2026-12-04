@@ -26,6 +26,7 @@ tokio-tungstenite = { version = "=0.30.0", default-features = false, features = 
 
 [dev-dependencies]
 anybot-files = { version = "0.1.0", path = "../files" }
+anybot-screen = { version = "0.1.0", path = "../screen", features = ["test-support"] }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 rcgen = { version = "=0.14.10", default-features = false, features = ["crypto", "pem", "aws_lc_rs"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }

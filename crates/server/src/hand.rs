@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anybot_files::Files;
-use anybot_machine::{Caps, Ended, Hand, Saved, SessionCheck, Timing, pair};
+use anybot_machine::{Caps, Ended, Hand, HandGate, Saved, SessionCheck, Timing, pair};
 use anybot_store::{Db, Vault};
 use tokio::sync::watch;
 
@@ -79,13 +79,20 @@ pub async fn join(
         Ok(me) if !cfg!(test) => files.with_watchdog(me),
         _ => files,
     };
+    // the screen tool of this computer asks the host's gate for what it is about to do
+    let asks = Arc::new(HandGate::default());
+    let screen_tool = anybot_screen::Screen::new(screen.clone(), asks.clone());
+    let permit: Arc<dyn anybot_tools::PermitCheck> = Arc::new(check.clone());
+    let mut tools = files.tools();
+    tools.extend(screen_tool.tools(&permit));
     let hand = Hand::new(
         (saved, key, caps),
         (db, dir.to_path_buf()),
-        files.tools(),
+        tools,
         check,
         Timing::default(),
     )
+    .with_gate(asks)
     .with_rechecker(Arc::new(crate::screen_here::HandRecheck {
         engine_ready: engine.available(),
         screen,

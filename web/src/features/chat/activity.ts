@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import type { ChatItem, StepLine } from "../../lib/chatTypes";
+import { machineName } from "../../lib/useMachines";
 
 /** The step the last turn is running now, if any. */
 export function runningStep(items: ChatItem[]): StepLine | null {
@@ -43,6 +44,10 @@ export function activityText(step: StepLine): string {
       });
     case "terminal":
       return t("chat.activity.terminal");
+    case "computer":
+      return t("chat.activity.screen", {
+        machine: machineName(arg(a, "machine") || "host"),
+      });
     default:
       return t("chat.activity.tool", { name: step.name });
   }

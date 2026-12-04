@@ -183,3 +183,95 @@ async fn a_region_is_enlarged_and_asked_about_as_looking() {
             .is_error
     );
 }
+
+// FR-thr-4
+#[tokio::test]
+async fn a_screen_in_use_by_another_conversation_is_not_taken_but_looking_is_free() {
+    let w = open_world("screen-lease").await;
+    w.shot().await;
+    let first = w.call(json!({"action": "click", "name": "Ready"})).await;
+    assert!(!first.is_error, "{}", first.text);
+    // the same conversation goes on
+    assert!(
+        !w.call(json!({"action": "click", "name": "Ready"}))
+            .await
+            .is_error
+    );
+    let other = w
+        .setup
+        .db
+        .create_bot(anybot_store::NewBot {
+            name: "第二個".into(),
+            description: String::new(),
+            instructions: String::new(),
+            face: anybot_core::face_from_name("第二個"),
+            pinned: false,
+            sort: None,
+            group_id: None,
+        })
+        .await
+        .map_or(0, |b| b.id);
+    let thread = w
+        .setup
+        .db
+        .thread_for_bot(other)
+        .await
+        .ok()
+        .flatten()
+        .map_or(0, |t| t.id);
+    let looked = w
+        .call_as(other, thread, json!({"action": "screenshot"}))
+        .await;
+    assert!(!looked.is_error, "{}", looked.text);
+    let blocked = w
+        .call_as(other, thread, json!({"action": "click", "name": "Ready"}))
+        .await;
+    assert!(
+        blocked.is_error && blocked.text.contains("螢幕由 測試 使用中"),
+        "{}",
+        blocked.text
+    );
+    assert_eq!(w.fake.acts().len(), 2);
+}
+
+// FR-thr-4
+#[tokio::test]
+async fn the_screen_is_free_again_once_the_other_conversation_has_been_quiet_long_enough() {
+    let mut w = open_world("screen-lease-over").await;
+    w.screen = w.screen.clone().with_lease(std::time::Duration::ZERO);
+    w.rewire();
+    w.shot().await;
+    assert!(
+        !w.call(json!({"action": "click", "name": "Ready"}))
+            .await
+            .is_error
+    );
+    let other = w
+        .setup
+        .db
+        .create_bot(anybot_store::NewBot {
+            name: "第二個".into(),
+            description: String::new(),
+            instructions: String::new(),
+            face: anybot_core::face_from_name("第二個"),
+            pinned: false,
+            sort: None,
+            group_id: None,
+        })
+        .await
+        .map_or(0, |b| b.id);
+    let thread = w
+        .setup
+        .db
+        .thread_for_bot(other)
+        .await
+        .ok()
+        .flatten()
+        .map_or(0, |t| t.id);
+    w.call_as(other, thread, json!({"action": "screenshot"}))
+        .await;
+    let out = w
+        .call_as(other, thread, json!({"action": "click", "name": "Ready"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+}
