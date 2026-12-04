@@ -114,7 +114,7 @@ impl PermissionGate {
             .iter()
             .filter(|(a, _)| !a.block_only)
             .map(|(a, v)| {
-                json!({ "category": a.category, "action": a.action, "target": a.target, "outcome": v.outcome.name() })
+                json!({ "category": a.category, "action": a.action, "target": a.target, "text": a.text, "outcome": v.outcome.name() })
             })
             .collect();
         let rule = j.rule.and_then(|id| rules.iter().find(|r| r.id == id)).map(|r| {

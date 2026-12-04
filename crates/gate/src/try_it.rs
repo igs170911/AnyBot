@@ -27,10 +27,25 @@ fn action(category: &'static str, action: &'static str, target: String) -> Actio
         target,
         words: Vec::new(),
         text: String::new(),
+        title: String::new(),
         block_only: false,
         each_time: false,
         phishing: false,
     }
+}
+
+/// A screen input: `calc`, `calc text:pay` or `* title:anybot`, the way a rule's target is written.
+fn screen_action(kind: &str, text: &str) -> Action {
+    let (app, rest) = text.split_once(' ').unwrap_or((text, ""));
+    let kind = if kind == "look" { "look" } else { "operate" };
+    let mut a = action("screen", kind, app.to_lowercase());
+    let rest = format!(" {rest}");
+    let (before, title) = rest.split_once(" title:").unwrap_or((&rest, ""));
+    a.title = title.to_lowercase();
+    a.text = before
+        .split_once(" text:")
+        .map_or(String::new(), |(_, w)| w.to_lowercase());
+    a
 }
 
 impl PermissionGate {
@@ -75,15 +90,7 @@ impl PermissionGate {
                 a.text = words.to_lowercase();
                 a
             }
-            "screen" => action(
-                "screen",
-                if input.action == "look" {
-                    "look"
-                } else {
-                    "operate"
-                },
-                text.to_owned(),
-            ),
+            "screen" => screen_action(&input.action, text),
             "mcp" => action("mcp", "call", text.to_owned()),
             "attachment" => action("attachment", "upload", text.to_owned()),
             "secret" => action("secret", "list", text.to_owned()),

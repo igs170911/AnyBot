@@ -101,8 +101,21 @@ fn other_tools_by_category_name_and_machine() {
         (e.actions[0].action, e.actions[0].text.as_str()),
         ("click", "pay now")
     );
-    let e = extract("see", Some("screen"), &json!({"app": "Terminal"}), &at());
-    assert_eq!(kinds(&e), [("screen", "operate", "Terminal", false)]);
+    // the screen tool judges its own actions once it has looked: its call is deferred
+    let e = extract(
+        "see",
+        Some("screen"),
+        &json!({"action": "click", "id": 2}),
+        &at(),
+    );
+    assert!(e.deferred && e.actions.is_empty());
+    let own = json!({"judged": true, "app": "Terminal", "text": "Save", "title": "Docs"});
+    let e = extract("see", Some("screen"), &own, &at());
+    assert_eq!(kinds(&e), [("screen", "operate", "terminal", false)]);
+    assert_eq!(
+        (e.actions[0].text.as_str(), e.actions[0].title.as_str()),
+        ("save", "docs")
+    );
     let e = extract(
         "mcp__github__create_issue",
         None,

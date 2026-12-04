@@ -61,7 +61,7 @@ export type ContextSummaryBody = { text: string; keep_from_seq: number; recent_u
 /** `gate.decided` (v1): the permission gate let a call run or blocked it */
 export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string };
 /** `gate.asked` (v1): the permission gate asks the person (approval card) */
-export type GateAskedBody = { id: string; thread_id: number; tool: string; machine: string; mode: string; why: string; unreadable: string | null; rule: { id: number; category: string; action: string; target: string; note: string } | null; shown: string; actions: { category: string; action: string; target: string; outcome: string }[]; drafts: { category: string; action: string; target: string; machine: string }[]; allow_always?: boolean | null; warning?: string | null; deadline_ms: number };
+export type GateAskedBody = { id: string; thread_id: number; tool: string; machine: string; mode: string; why: string; unreadable: string | null; rule: { id: number; category: string; action: string; target: string; note: string } | null; shown: string; actions: { category: string; action: string; target: string; text?: string; outcome: string }[]; drafts: { category: string; action: string; target: string; machine: string }[]; allow_always?: boolean | null; warning?: string | null; deadline_ms: number };
 /** `gate.answered` (v1): the approval card was answered */
 export type GateAnsweredBody = { id: string; choice: string };
 /** `gate.rules_changed` (v1): a Bot's permission rules changed */

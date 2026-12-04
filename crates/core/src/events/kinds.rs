@@ -322,7 +322,9 @@ const GATE: [EventDef; 5] = [
             f("shown", Str),
             f(
                 "actions",
-                Ts("{ category: string; action: string; target: string; outcome: string }[]"),
+                Ts(
+                    "{ category: string; action: string; target: string; text?: string; outcome: string }[]",
+                ),
             ),
             f(
                 "drafts",

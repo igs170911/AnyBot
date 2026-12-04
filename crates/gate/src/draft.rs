@@ -50,6 +50,7 @@ pub fn draft_of(a: &Action) -> Option<Draft> {
             );
             parts.join(" ")
         }
+        // 「always allow this app」: the program, not the button that was asked about
         "browser" if !a.text.is_empty() && matches!(a.action, "click" | "type") => {
             format!("{} text:{}", a.target, a.text)
         }

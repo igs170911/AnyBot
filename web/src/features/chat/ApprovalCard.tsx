@@ -143,6 +143,7 @@ export function ApprovalCard(props: {
                       {whatText(a.category, a.action)}
                     </span>
                     <code>{a.target}</code>
+                    {a.text ? <code>{`"${a.text}"`}</code> : null}
                   </li>
                 ))}
               </ul>

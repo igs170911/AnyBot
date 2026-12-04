@@ -94,6 +94,8 @@ export const gateEn: Shape<typeof gateZh> = {
     unrecoverable: "Cannot be undone",
     payment: "Actions that cannot be undone",
     screen: "Wide effect",
+    screen_look: "Only looking at the screen",
+    own_web: "AnyBot's own web pages",
     workdir: "Where a Bot normally works",
     readonly: "Look only, change nothing",
     public_web: "Public web pages",
