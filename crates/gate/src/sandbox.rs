@@ -155,9 +155,10 @@ impl PermissionGate {
 
     /// 「No sandbox」: a command the rules allow is asked instead.
     pub(super) fn ask_if_unsandboxed(&self, j: &mut Judgement, tool: &str) {
-        let runs_here = tool == "shell" && j.machine == "host";
-        if self.sandbox_missing()
-            && runs_here
+        // a hand has none of our sandbox: its commands are asked even where the host has one
+        let on_hand = j.machine != "host";
+        if (self.sandbox_missing() || on_hand)
+            && tool == "shell"
             && j.mode == Mode::Rules
             && j.outcome == Outcome::Allow
         {

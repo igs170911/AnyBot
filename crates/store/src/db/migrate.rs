@@ -190,6 +190,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0045_thread_machine",
         sql: include_str!("../../migrations/0045_thread_machine.sql"),
     },
+    Migration {
+        name: "0046_use_machine_harmless",
+        sql: include_str!("../../migrations/0046_use_machine_harmless.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

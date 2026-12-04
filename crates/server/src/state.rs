@@ -41,7 +41,7 @@ fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-    browser: &Browser,
+    (browser, hub): (&Browser, &Hub),
 ) -> (Agent, Files, Curation) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
@@ -72,9 +72,14 @@ fn make_agent(
         .with_tools(files.tools())
         .with_tools(memory.tools())
         .with_tools(browser.tools(&gate.permit_check()))
+        .with_machines(Arc::new(hub.clone()))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
             Arc::new(anybot_skills::SaveSkill) as Arc<dyn anybot_tools::Tool>,
+            Arc::new(anybot_machine::UseMachine::new(
+                questions.clone(),
+                hub.clone(),
+            )),
         ]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));
@@ -135,9 +140,9 @@ impl AppState {
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
         let browser = Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
-        let (agent, files, curation) =
-            make_agent(&db, &vault, backoff, &acp, &gate, &engine, &browser);
         let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default());
+        let (agent, files, curation) =
+            make_agent(&db, &vault, backoff, &acp, &gate, &engine, (&browser, &hub));
         Self {
             agent,
             files,
@@ -173,7 +178,7 @@ impl AppState {
             &self.acp,
             &self.gate,
             &self.engine,
-            &self.browser,
+            (&self.browser, &self.hub),
         );
         self
     }

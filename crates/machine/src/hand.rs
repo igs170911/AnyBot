@@ -155,7 +155,7 @@ impl Hand {
                     let Some(text) = frame else { return Over::Dropped };
                     heard = Instant::now();
                     match Msg::parse(&text) {
-                        Some(Msg::Call { id, tool, args, permit, bot_id, thread_id, turn_id, step, call_id, fill }) => {
+                        Some(Msg::Call { id, tool: name, args, permit, bot_id, thread_id, turn_id, step, call_id, .. }) => {
                             let (cancel_tx, stop_rx) = watch::channel(false);
                             cancels.insert(id.clone(), cancel_tx);
                             let ctx = ToolContext {
@@ -164,8 +164,8 @@ impl Hand {
                                 stop: stop_rx,
                                 permit: Permit::signed(permit),
                             };
-                            let tool = self.tools.get(&tool).cloned();
-                            running.spawn(run_call(id, tool, args, fill, ctx, out_tx.clone()));
+                            let tool = self.tools.get(&name).cloned();
+                            running.spawn(run_call(Call { id, name, tool, args }, ctx, out_tx.clone()));
                         }
                         Some(Msg::Cancel { id }) => {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
@@ -198,19 +198,35 @@ async fn stopped(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|v| *v).await;
 }
 
-/// Run one call and send what came of it, in pieces when it is long.
-async fn run_call(
+/// One call as the host sent it.
+struct Call {
     id: String,
+    name: String,
     tool: Option<Arc<dyn Tool>>,
     args: serde_json::Value,
-    _fill: Option<serde_json::Value>,
-    ctx: ToolContext,
-    out: mpsc::Sender<Msg>,
-) {
-    let output = match tool {
+}
+
+/// Run one call and send what came of it, in pieces when it is long; a file that `send_file` stored here goes along first.
+async fn run_call(call: Call, ctx: ToolContext, out: mpsc::Sender<Msg>) {
+    let db = ctx.db.clone();
+    let Call {
+        id,
+        name,
+        tool,
+        args,
+        ..
+    } = call;
+    let mut output = match tool {
         Some(t) => t.run(args, ctx).await,
         None => ToolOutput::error(crate::words::no_such_tool()),
     };
+    if name == "send_file"
+        && !output.is_error
+        && let Some(detail) = &output.detail
+        && !crate::hand_file::stream(&db, detail, &id, &out).await
+    {
+        output = ToolOutput::error(crate::words::file_not_sent());
+    }
     let pieces = split(&output.text);
     for (seq, text) in pieces.iter().enumerate() {
         let seq = u32::try_from(seq).unwrap_or(u32::MAX);

@@ -292,6 +292,16 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.gate.ask_timeout_min.help",
         "How long an approval card waits for an answer before it counts as a refusal.",
     ),
+    ("settings.bot.machines.label", "Machines it may use"),
+    (
+        "settings.bot.machines.help",
+        "The machines this Bot may use (the host always); one outside the list is asked about first.",
+    ),
+    ("settings.bot.machine_default.label", "Default machine"),
+    (
+        "settings.bot.machine_default.help",
+        "Where each new conversation starts working; it can be switched in the chat.",
+    ),
     ("settings.bot.work_dir.label", "Work folder"),
     (
         "settings.bot.work_dir.help",

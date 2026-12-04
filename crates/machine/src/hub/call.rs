@@ -1,11 +1,16 @@
 //! Running a tool on a hand: sign the call, send it, collect the pieces of the answer (FR-mach-8, FR-mach-14).
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
+use anybot_store::{NewFile, machine_ref};
 use anybot_tools::{ToolContext, ToolOutput};
-use serde_json::Value;
+use base64::Engine;
+use serde_json::{Value, json};
+use tokio::io::AsyncWriteExt;
+use tokio::sync::mpsc;
 
 use super::{Hub, Live, lock, now_ms};
 use crate::{Msg, sign, words};
@@ -14,6 +19,22 @@ use crate::{Msg, sign, words};
 const CANCEL_WAIT: Duration = Duration::from_secs(5);
 
 static CALLS: AtomicU64 = AtomicU64::new(0);
+
+/// What the hand sent back for one call.
+struct Gathered {
+    out: ToolOutput,
+    /// A file that came with it (`send_file`), and where it was put down.
+    file: Option<PathBuf>,
+}
+
+/// `args` without `machine`: on the hand the machine is always itself.
+fn on_hand(args: &Value) -> Value {
+    let mut args = args.clone();
+    if let Some(map) = args.as_object_mut() {
+        map.remove("machine");
+    }
+    args
+}
 
 impl Hub {
     /// The connected hand `id` if it has sent a beat lately, else the sentence that says it is offline (FR-mach-14).
@@ -37,7 +58,8 @@ impl Hub {
     /// Run `tool` with `args` on the hand `id` and wait for what it says. The
     /// gate's permit in `ctx` is checked first and replaced by one signed for
     /// that hand's session; a hand that is offline answers at once and the
-    /// call is not kept for later.
+    /// call is not kept for later. A file the tool sends (`send_file`) is
+    /// brought over and put in the host's own files.
     pub async fn call(&self, id: i64, tool: &str, args: Value, mut ctx: ToolContext) -> ToolOutput {
         let live = match self.alive(id).await {
             Ok(l) => l,
@@ -46,6 +68,7 @@ impl Hub {
         if let Err(why) = self.inner.check.verify(tool, &args, &ctx) {
             return ToolOutput::error(words::refused(&why));
         }
+        let args = on_hand(&args);
         let call = format!("{}-{}", ctx.call_id, CALLS.fetch_add(1, Ordering::Relaxed));
         let permit = sign(&live.key, ctx.bot_id, &ctx.call_id, tool, &args, now_ms());
         let mut rx = live.calls.open(&call);
@@ -65,7 +88,24 @@ impl Hub {
             live.calls.close(&call);
             return ToolOutput::error(words::lost(&live.name));
         }
+        let got = self.gather(&live, &call, &mut rx, &mut ctx).await;
+        live.calls.close(&call);
+        match got.file {
+            Some(tmp) => bring_in(&ctx, id, got.out, tmp).await,
+            None => got.out,
+        }
+    }
+
+    /// Collect the pieces of the answer to `call`, passing the user's stop on.
+    async fn gather(
+        &self,
+        live: &Live,
+        call: &str,
+        rx: &mut mpsc::UnboundedReceiver<Msg>,
+        ctx: &mut ToolContext,
+    ) -> Gathered {
         let mut pieces: Vec<String> = Vec::new();
+        let mut file: Option<PathBuf> = None;
         let mut cancelled = false;
         let out = loop {
             let next = if cancelled {
@@ -77,7 +117,7 @@ impl Hub {
                 tokio::select! {
                     m = rx.recv() => m,
                     () = ctx.cancelled() => {
-                        let _ = live.out.send(Msg::Cancel { id: call.clone() }).await;
+                        let _ = live.out.send(Msg::Cancel { id: call.to_owned() }).await;
                         cancelled = true;
                         continue;
                     }
@@ -86,6 +126,11 @@ impl Hub {
             match next {
                 Some(Msg::Progress { text, .. }) => ctx.progress(&text).await,
                 Some(Msg::Chunk { text, .. }) => pieces.push(text),
+                Some(Msg::Blob { data, seq, .. }) => {
+                    if let Err(why) = put_down(ctx, call, &mut file, &data, seq).await {
+                        break ToolOutput::error(why);
+                    }
+                }
                 Some(Msg::Done {
                     is_error, detail, ..
                 }) => {
@@ -99,8 +144,69 @@ impl Hub {
                 None => break ToolOutput::error(words::lost(&live.name)),
             }
         };
-        live.calls.close(&call);
-        out
+        if out.is_error
+            && let Some(tmp) = file.take()
+        {
+            let _ = tokio::fs::remove_file(tmp).await;
+        }
+        Gathered { out, file }
+    }
+}
+
+/// Put one piece of a file down in a temporary file of the host's files folder.
+async fn put_down(
+    ctx: &ToolContext,
+    call: &str,
+    file: &mut Option<PathBuf>,
+    data: &str,
+    seq: u32,
+) -> Result<(), String> {
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| words::file_failed(&e.to_string()))?;
+    let dir = ctx.db.files_folder();
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| words::file_failed(&e.to_string()))?;
+    let path = file
+        .get_or_insert_with(|| dir.join(format!("tmp-hand-{call}")))
+        .clone();
+    let mut f = tokio::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(seq > 0)
+        .truncate(seq == 0)
+        .open(&path)
+        .await
+        .map_err(|e| words::file_failed(&e.to_string()))?;
+    f.write_all(&bytes)
+        .await
+        .map_err(|e| words::file_failed(&e.to_string()))
+}
+
+/// The file the hand sent, put in the host's own files as coming from `machine`; the result then points at the host's copy.
+async fn bring_in(ctx: &ToolContext, machine: i64, out: ToolOutput, tmp: PathBuf) -> ToolOutput {
+    let name = out
+        .detail
+        .as_ref()
+        .and_then(|d| d["file"]["name"].as_str())
+        .unwrap_or("file")
+        .to_owned();
+    let new = NewFile {
+        name,
+        bot_id: ctx.bot_id,
+        thread_id: Some(ctx.thread_id),
+        machine: machine_ref(machine),
+    };
+    match ctx.db.import_file(tmp, new, true).await {
+        Ok(row) => {
+            let detail = json!({ "kind": "file", "file": {
+                "id": row.id, "name": row.name, "bytes": row.bytes, "mime": row.mime,
+                "kind": row.kind, "sha256": row.sha256,
+            } });
+            ToolOutput::ok(out.text).with_detail(detail)
+        }
+        Err(e) => ToolOutput::error(words::file_failed(&e.to_string())),
     }
 }
 
@@ -131,5 +237,12 @@ mod tests {
         assert!(out.is_error && out.text.contains("nas"), "{}", out.text);
         assert!(!hub.is_online(id));
         assert!(hub.online().is_empty());
+    }
+
+    #[test]
+    fn the_machine_is_dropped_from_what_the_hand_gets() {
+        let args = json!({"path": "a", "machine": "2"});
+        assert_eq!(on_hand(&args), json!({"path": "a"}));
+        assert_eq!(on_hand(&json!("text")), json!("text"));
     }
 }

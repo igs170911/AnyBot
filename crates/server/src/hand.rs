@@ -3,6 +3,9 @@
 use std::future::Future;
 use std::path::Path;
 
+use std::sync::Arc;
+
+use anybot_files::Files;
 use anybot_machine::{Caps, Ended, Hand, Saved, SessionCheck, Timing, pair};
 use anybot_store::{Db, Vault};
 use tokio::sync::watch;
@@ -69,10 +72,16 @@ pub async fn join(
         .map_err(|e| e.to_string())?
         .ok_or("the key of this machine is missing; pair again")?;
     let check = SessionCheck::default();
+    let files = Files::new(vault.clone()).with_permit_check(Arc::new(check.clone()));
+    // a command the hand started ends when the hand dies (NFR-files-5)
+    let files = match std::env::current_exe() {
+        Ok(me) if !cfg!(test) => files.with_watchdog(me),
+        _ => files,
+    };
     let hand = Hand::new(
         (saved, key, caps),
         (db, dir.to_path_buf()),
-        Vec::new(),
+        files.tools(),
         check,
         Timing::default(),
     );

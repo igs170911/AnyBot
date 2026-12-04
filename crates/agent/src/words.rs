@@ -166,6 +166,11 @@ pub fn interrupted_note(jobs: &[(u64, String)]) -> String {
     t
 }
 
+/// The model named a machine there is not.
+pub fn no_machine(text: &str, names: &[String]) -> String {
+    format!("沒有叫「{text}」的機器；有：{}", names.join("、"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

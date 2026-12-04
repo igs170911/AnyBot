@@ -28,6 +28,8 @@ mod interject_tests;
 mod loop_tests;
 mod machine;
 #[cfg(test)]
+mod machine_call_tests;
+#[cfg(test)]
 mod machine_tests;
 #[cfg(test)]
 mod own_tools_tests;
@@ -36,6 +38,7 @@ mod parallel_tests;
 mod pause;
 #[cfg(test)]
 mod pause_tests;
+mod place;
 mod rebuild;
 mod record;
 #[cfg(test)]

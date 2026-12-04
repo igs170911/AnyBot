@@ -6,7 +6,7 @@ use anybot_store::{Db, Vault, ViewCtx};
 use serde_json::Value;
 
 use crate::builtin::builtin_tools;
-use crate::{Gate, NoGate, Questions, Tool};
+use crate::{Gate, Machines, NoGate, NoMachines, Questions, Tool};
 
 #[derive(Clone)]
 pub struct Toolbox {
@@ -14,6 +14,7 @@ pub struct Toolbox {
     gate: Arc<dyn Gate>,
     vault: Option<Vault>,
     questions: Questions,
+    machines: Arc<dyn Machines>,
 }
 
 impl std::fmt::Debug for Toolbox {
@@ -46,6 +47,7 @@ impl Toolbox {
             gate: Arc::new(NoGate),
             vault: None,
             questions: Questions::default(),
+            machines: Arc::new(NoMachines),
         }
     }
 
@@ -84,6 +86,18 @@ impl Toolbox {
     pub fn with_gate(mut self, gate: Arc<dyn Gate>) -> Self {
         self.gate = gate;
         self
+    }
+
+    /// Run the calls that name another machine through `machines` (FR-mach-11).
+    #[must_use]
+    pub fn with_machines(mut self, machines: Arc<dyn Machines>) -> Self {
+        self.machines = machines;
+        self
+    }
+
+    /// The machines other than the host.
+    pub fn machines(&self) -> &Arc<dyn Machines> {
+        &self.machines
     }
 
     /// Hide every secret of `vault` in what any tool returns, before the
@@ -128,8 +142,10 @@ impl Toolbox {
     pub async fn offered(&self, db: &Db, bot_id: i64) -> Vec<Arc<dyn Tool>> {
         let mut out = Vec::new();
         self.gate.refresh(bot_id).await;
+        // switching machines is pointless while the host is the only one
+        let alone = db.list_machines().await.map_or(true, |m| m.len() < 2);
         for t in &self.tools {
-            if self.gate.hides(bot_id, t.name()) {
+            if self.gate.hides(bot_id, t.name()) || (alone && t.name() == crate::USE_MACHINE) {
                 continue;
             }
             if let Some(cat) = t.category() {

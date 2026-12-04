@@ -1,5 +1,7 @@
 //! The machines: the host, the hands that paired with it, the pairing code, and the machine a conversation works on.
 
+mod bot;
+
 use rusqlite::{OptionalExtension, Row, params};
 use sha2::{Digest, Sha256};
 

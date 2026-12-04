@@ -47,6 +47,13 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# the 50 MB hand-to-host file check (NFR-out-1) hashes and encodes a lot in a debug build
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.base64]
+opt-level = 3
+
 [profile.dev.package.argon2]
 opt-level = 3
 

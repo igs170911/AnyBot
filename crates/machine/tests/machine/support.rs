@@ -238,6 +238,15 @@ pub async fn connected(
     timing: Timing,
     tools: impl FnOnce() -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
+    connected_with(name, timing, |check| guarded(tools(), &check)).await
+}
+
+/// Like [`connected`], with the tools made by `build` from the hand's permit check (tools that guard themselves).
+pub async fn connected_with(
+    name: &str,
+    timing: Timing,
+    build: impl FnOnce(Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>>,
+) -> Connected {
     let setup = anybot_tools::test_support::setup(&format!("machine-{name}"), 0).await;
     ok(setup.db.ensure_host_name("main".into()).await, "host name");
     let certs = certs("Test Root");
@@ -265,7 +274,7 @@ pub async fn connected(
     let machine = saved.machine_id;
     let check = SessionCheck::default();
     let permit_check: Arc<dyn PermitCheck> = Arc::new(check.clone());
-    let tools = guarded(tools(), &permit_check);
+    let tools = build(permit_check);
     let runner = Runner::new(
         (saved, key, caps()),
         (hand.db.clone(), hand.dir.clone()),
