@@ -96,11 +96,18 @@ export type SkillSaveDetail = {
   pending_id: number;
   skill: string;
 };
+/** The rule a propose_rule call made: a candidate that waits for the user's yes. */
+export type RuleProposeDetail = {
+  kind: "rule_propose";
+  rule_id: number;
+  why: string;
+};
 export type StepDetail =
   | DiffDetail
   | FileDetail
   | SkillDetail
-  | SkillSaveDetail;
+  | SkillSaveDetail
+  | RuleProposeDetail;
 /** What the permission gate asks about, as its `gate.asked` event says. */
 export type ApprovalCardData = { kind: "approve" } & GateAskedBody;
 export type BotItem = Extract<ChatItem, { kind: "bot" }>;

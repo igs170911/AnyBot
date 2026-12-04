@@ -121,3 +121,47 @@ export function gateError(message: string): string {
   const text = t(key as Key, { rule: rest.join(":"), text: message });
   return text === key ? t("gate.error.unknown", { text: message }) : text;
 }
+
+export const MOMENTS = ["message", "before", "after", "reply"] as const;
+export const HOWS = ["fix", "retry", "ask", "flag"] as const;
+export const CONDITIONS = [
+  "simplified",
+  "emoji",
+  "contains",
+  "pattern",
+  "length",
+  "no_source",
+  "unverified",
+  "model",
+] as const;
+/** The blocks that can also fix what they found. */
+export const FIXABLE = ["simplified", "emoji", "contains", "pattern"];
+
+export const momentText = (m: string) => t(`gate.text.moment.${m}` as Key);
+export const howText = (h: string) => t(`gate.text.how.${h}` as Key);
+export const condText = (c: string) => t(`gate.text.cond.${c}` as Key);
+
+/** What a rule about text looks for: 「含「foo」」. */
+export function condLine(
+  r: Pick<GateRule, "action" | "target" | "note">,
+): string {
+  if (r.note.startsWith("@")) return noteText(r.note);
+  const value = r.target;
+  if (r.action === "simplified") {
+    return value === "*"
+      ? t("gate.text.line.simplified")
+      : t("gate.text.line.simplifiedExcept", { value });
+  }
+  return t(`gate.text.line.${r.action}` as Key, { value });
+}
+
+/** The question on the card of a proposed rule. */
+export function proposalAsk(
+  r: Pick<GateRule, "action" | "target" | "note" | "phase" | "how">,
+): string {
+  return t("gate.text.ask", {
+    moment: momentText(r.phase),
+    cond: condLine(r),
+    how: howText(r.how),
+  });
+}

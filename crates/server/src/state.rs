@@ -74,6 +74,7 @@ fn make_agent(
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
             Arc::new(anybot_skills::SaveSkill) as Arc<dyn anybot_tools::Tool>,
+            Arc::new(anybot_gate::ProposeRule) as Arc<dyn anybot_tools::Tool>,
         ]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));

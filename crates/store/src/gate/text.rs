@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::{COLUMNS, GateRule, NewGateRule, changed, from_row};
 use crate::Db;
+
 use crate::error::{Error, Result};
 
 #[cfg(test)]
@@ -160,7 +161,109 @@ fn restored(now: &GateRule) -> Option<NewGateRule> {
     })
 }
 
+/// What became of a proposed rule.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Proposed {
+    /// A new candidate: the user is asked.
+    New(GateRule),
+    /// The same candidate was there; the example is one more case of it.
+    Added(GateRule),
+    /// The same rule is already in force.
+    Active(GateRule),
+    /// The user turned the same rule down before: nothing is shown, the sighting is counted.
+    Dismissed(GateRule),
+}
+
+/// A rule as it would be written new (everything the user can edit).
+fn editable(r: &GateRule) -> NewGateRule {
+    NewGateRule {
+        category: r.category.clone(),
+        action: r.action.clone(),
+        target: r.target.clone(),
+        machine: r.machine.clone(),
+        result: r.result.clone(),
+        note: r.note.clone(),
+        enabled: r.enabled,
+        hook: super::Hook {
+            version: r.hook.version,
+            prev: String::new(),
+            ..r.hook.clone()
+        },
+    }
+}
+
+fn same(r: &GateRule, n: &NewGateRule) -> bool {
+    r.category == n.category
+        && r.action == n.action
+        && r.target == n.target
+        && r.hook.phase == n.hook.phase
+        && r.hook.how == n.hook.how
+        && r.hook.replace == n.hook.replace
+}
+
 impl Db {
+    /// A Bot proposes a rule (or the tidying finds one): it becomes a candidate with `case` (the
+    /// text that was wrong) as its first test case, unless the same rule is there already.
+    /// Rules that exist are never changed, only given the case (FR-rule-8, 16).
+    pub async fn gate_propose(
+        &self,
+        bot_id: i64,
+        mut rule: NewGateRule,
+        case: Option<String>,
+    ) -> Result<Proposed> {
+        rule.hook.status = "candidate".into();
+        rule.hook.cases = case.clone().into_iter().collect();
+        check(&rule)?;
+        let found = self
+            .gate_all_rules(bot_id)
+            .await?
+            .into_iter()
+            .find(|r| same(r, &rule));
+        let Some(old) = found else {
+            return Ok(Proposed::New(self.gate_add_rule(bot_id, rule).await?));
+        };
+        if old.hook.status == "active" {
+            return Ok(Proposed::Active(old));
+        }
+        let mut now = old.clone();
+        if let Some(c) = case {
+            now = self.gate_add_case(old.id, c).await?.unwrap_or(old);
+        }
+        if now.hook.status == "dismissed" {
+            self.gate_note_hits(vec![now.id]).await?;
+            now.hits += 1;
+            return Ok(Proposed::Dismissed(now));
+        }
+        Ok(Proposed::Added(now))
+    }
+
+    /// The user says yes: the candidate is in force, if it catches its test cases.
+    pub async fn gate_accept_rule(&self, id: i64) -> Result<Option<GateRule>> {
+        self.set_status(id, "active").await
+    }
+
+    /// The user says no: the rule is kept but never proposed again.
+    pub async fn gate_dismiss_rule(&self, id: i64) -> Result<Option<GateRule>> {
+        self.set_status(id, "dismissed").await
+    }
+
+    async fn set_status(&self, id: i64, status: &str) -> Result<Option<GateRule>> {
+        let Some(owner) = self.gate_rule_owner(id).await? else {
+            return Ok(None);
+        };
+        let Some(r) = self
+            .gate_all_rules(owner)
+            .await?
+            .into_iter()
+            .find(|r| r.id == id)
+        else {
+            return Ok(None);
+        };
+        let mut n = editable(&r);
+        n.hook.status = status.to_owned();
+        self.gate_update_rule(id, n).await
+    }
+
     /// The rules about text that are in force for a Bot, in the order they run.
     pub async fn gate_text_rules(&self, bot_id: i64) -> Result<Vec<GateRule>> {
         Ok(self

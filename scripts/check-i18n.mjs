@@ -25,6 +25,8 @@ const MODEL = [
   "crates/provider/src/words.rs",
   // the words the rules look for in text and say to the model (09-2)
   "crates/core/src/rules/words.rs",
+  // what propose_rule tells the model
+  "crates/gate/src/words.rs",
   "crates/store/src/secrets/words.rs",
   "crates/skills/src/words.rs",
   // the scripted test agent speaks Chinese so the tests can check what reaches the chat

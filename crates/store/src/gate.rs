@@ -3,7 +3,7 @@
 
 mod text;
 
-pub use text::engine_rule;
+pub use text::{Proposed, engine_rule};
 #[cfg(test)]
 mod tests;
 

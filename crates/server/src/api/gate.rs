@@ -4,6 +4,9 @@
 //! Errors are codes after `gate:` (for example `gate:bad_target`); the web
 //! turns them into words.
 
+mod review;
+#[cfg(test)]
+mod review_tests;
 #[cfg(test)]
 mod tests;
 
@@ -28,6 +31,7 @@ pub fn routes() -> Router<AppState> {
         .route("/gate/answer", post(answer))
         .route("/gate/sandbox", get(sandbox))
         .route("/gate/sandbox/status", get(sandbox_status))
+        .merge(review::routes())
 }
 
 fn code(c: &str) -> ApiError {

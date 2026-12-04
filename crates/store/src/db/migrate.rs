@@ -190,6 +190,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0048_builtin_text_rules",
         sql: include_str!("../../migrations/0048_builtin_text_rules.sql"),
     },
+    Migration {
+        name: "0049_propose_rule",
+        sql: include_str!("../../migrations/0049_propose_rule.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

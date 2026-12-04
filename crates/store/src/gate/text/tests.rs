@@ -1,7 +1,7 @@
 //! Tests of the rules about text in the rules table.
 
 use crate::test_support::temp_dir;
-use crate::{Db, Error, Hook, NewGateRule};
+use crate::{Db, Error, Hook, NewGateRule, Proposed};
 
 fn text_rule(cond: &str, target: &str, how: &str, cases: &[&str]) -> NewGateRule {
     NewGateRule {
@@ -27,7 +27,11 @@ async fn every_bot_has_the_traditional_chinese_rule_and_the_gate_does_not_see_it
     let db = Db::open(&temp_dir("text-builtin")).unwrap();
     for bot in [0, 7] {
         let text = db.gate_text_rules(bot).await.unwrap();
-        assert_eq!(text.len(), 1);
+        assert_eq!(
+            text.len(),
+            2,
+            "turned into Traditional, and marked when unchecked"
+        );
         let r = &text[0];
         assert_eq!(
             (
@@ -46,7 +50,7 @@ async fn every_bot_has_the_traditional_chinese_rule_and_the_gate_does_not_see_it
                 .all(|r| !r.hook.is_text())
         );
         let all = db.gate_all_rules(bot).await.unwrap();
-        assert_eq!(all.len(), db.gate_rules(bot).await.unwrap().len() + 1);
+        assert_eq!(all.len(), db.gate_rules(bot).await.unwrap().len() + 2);
     }
 }
 
@@ -158,4 +162,92 @@ async fn cases_are_added_once_and_the_oldest_go_first() {
     assert_eq!(got.hook.cases.len(), 20);
     assert_eq!(got.hook.cases.last().map(String::as_str), Some("last 😀"));
     assert!(db.gate_add_case(9999, "x".into()).await.unwrap().is_none());
+}
+
+fn candidate(target: &str) -> NewGateRule {
+    let mut r = text_rule("contains", target, "fix", &[]);
+    r.hook.status = "candidate".into();
+    r.hook.replace = "ok".into();
+    r
+}
+
+// FR-rule-8, FR-rule-9, FR-rule-16
+#[tokio::test]
+async fn a_proposal_is_a_candidate_that_only_the_user_can_make_active() {
+    let db = Db::open(&temp_dir("text-propose")).unwrap();
+    let got = db
+        .gate_propose(3, candidate("foo"), Some("say foo".into()))
+        .await
+        .unwrap();
+    let Proposed::New(r) = got else {
+        panic!("{got:?}")
+    };
+    assert_eq!(
+        (r.hook.status.as_str(), r.hook.cases.len()),
+        ("candidate", 1)
+    );
+    assert!(
+        !db.gate_text_rules(3)
+            .await
+            .unwrap()
+            .iter()
+            .any(|t| t.id == r.id)
+    );
+    // the same rule again is the same rule, with one more case
+    let again = db
+        .gate_propose(3, candidate("foo"), Some("more foo".into()))
+        .await
+        .unwrap();
+    let Proposed::Added(r2) = again else {
+        panic!("{again:?}")
+    };
+    assert_eq!((r2.id, r2.hook.cases.len()), (r.id, 2));
+    // a case the rule does not catch is refused when it is made active
+    db.gate_add_case(r.id, "nothing here".into()).await.unwrap();
+    assert!(matches!(
+        db.gate_accept_rule(r.id).await,
+        Err(Error::BadRule(c)) if c == "case_failed"
+    ));
+    let mut fixed = candidate("foo");
+    fixed.hook.cases = vec!["say foo".into()];
+    db.gate_update_rule(r.id, fixed).await.unwrap();
+    let on = db.gate_accept_rule(r.id).await.unwrap().unwrap();
+    assert_eq!(on.hook.status, "active");
+    assert!(
+        db.gate_text_rules(3)
+            .await
+            .unwrap()
+            .iter()
+            .any(|t| t.id == r.id)
+    );
+    // an active rule is not proposed again
+    let dup = db.gate_propose(3, candidate("foo"), None).await.unwrap();
+    assert!(matches!(dup, Proposed::Active(_)));
+}
+
+// FR-rule-16
+#[tokio::test]
+async fn a_turned_down_candidate_is_not_proposed_again_but_counts() {
+    let db = Db::open(&temp_dir("text-dismiss")).unwrap();
+    let Proposed::New(r) = db
+        .gate_propose(3, candidate("bar"), Some("a bar".into()))
+        .await
+        .unwrap()
+    else {
+        panic!()
+    };
+    let off = db.gate_dismiss_rule(r.id).await.unwrap().unwrap();
+    assert_eq!(off.hook.status, "dismissed");
+    let again = db
+        .gate_propose(3, candidate("bar"), Some("b bar".into()))
+        .await
+        .unwrap();
+    let Proposed::Dismissed(d) = again else {
+        panic!("{again:?}")
+    };
+    assert_eq!(
+        (d.id, d.hits, d.hook.cases.len()),
+        (r.id, 1, 2),
+        "counted, not shown"
+    );
 }
