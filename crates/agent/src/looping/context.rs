@@ -126,19 +126,19 @@ pub(crate) fn boundary_seq(events: &[Event], keep: usize) -> Option<u64> {
     units.get(at).map(|e| e.seq).filter(|s| *s > from)
 }
 
-/// The user's last `n` messages before `seq`, oldest first.
+/// The user's last `n` messages before `seq`, oldest first, each led by the
+/// time it was said (UTC), so a Bot reading it later can tell it is old.
 pub(crate) fn recent_user(events: &[Event], seq: u64, n: usize) -> Vec<String> {
     let mut out: Vec<String> = events
         .iter()
         .filter(|e| e.data.kind == "chat.user" && e.seq < seq)
         .filter_map(|e| {
-            serde_json::from_str::<Value>(&e.data.body)
-                .ok()?
-                .get("text")?
-                .as_str()
-                .map(str::to_owned)
+            let v = serde_json::from_str::<Value>(&e.data.body).ok()?;
+            let text = v.get("text")?.as_str()?;
+            let at = anybot_tools::utc_text(e.at_ms.div_euclid(1000));
+            let at = at.get(..16).unwrap_or(&at);
+            (!text.trim().is_empty()).then(|| format!("[{at} UTC] {text}"))
         })
-        .filter(|t| !t.trim().is_empty())
         .collect();
     let drop = out.len().saturating_sub(n);
     out.drain(..drop);
@@ -370,7 +370,9 @@ mod tests {
         assert_eq!(boundary_seq(&events, 6), Some(3));
         assert_eq!(boundary_seq(&events, 8), None);
         assert_eq!(boundary_seq(&events[..4], 6), None);
-        assert_eq!(recent_user(&events, 5, 12).len(), 2);
+        let said = recent_user(&events, 5, 12);
+        assert_eq!(said.len(), 2);
+        assert!(said[0].starts_with("[1970-01-01 00:00 UTC] "), "{said:?}");
     }
 
     #[test]

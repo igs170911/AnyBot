@@ -172,3 +172,44 @@ fn a_hint_or_an_interjection_joins_the_results_message() {
     assert_eq!(m.len(), 4);
     assert!(matches!(parts(&m[3]).last(), Some(Part::Text(t)) if t.contains("用方法 A")));
 }
+
+// #496: an old ask_bot is told apart from this turn's
+#[test]
+fn after_a_summary_the_turn_says_what_it_called_and_old_words_are_dated() {
+    let mut e = vec![
+        stored(1, "chat.user", &json!({ "text": "@研究助理 幫我查" })),
+        stored(
+            2,
+            "step.model",
+            &json!({ "text": "", "calls": [{ "id": "a", "name": "ask_bot", "args": {} }] }),
+        ),
+        stored(3, "text.done", &json!({ "text": "問了", "final": "問了" })),
+        stored(4, "chat.user", &json!({ "text": "汽座研究" })),
+        stored(
+            5,
+            "step.model",
+            &json!({ "text": "", "calls": [{ "id": "b", "name": "web_fetch", "args": {} }] }),
+        ),
+    ];
+    e.push(stored(
+        6,
+        "context.summary",
+        &json!({ "text": "目標：研究", "keep_from_seq": 4,
+            "recent_user": ["[2026-12-04 10:17 UTC] @研究助理 幫我查"] }),
+    ));
+    let m = build(&e, None);
+    let all: String = m
+        .iter()
+        .map(Message::text_joined)
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(all.contains("[2026-12-04 10:17 UTC] @研究助理"), "{all}");
+    assert!(all.contains("不是這一輪的要求"), "{all}");
+    assert!(
+        all.contains("呼叫過的工具：web_fetch。") && !all.contains("呼叫過的工具：ask_bot"),
+        "{all}"
+    );
+    // with no summary nothing is added
+    let none = build(&e[..5], None);
+    assert!(!none.iter().any(|m| m.text_joined().contains("【事實")));
+}

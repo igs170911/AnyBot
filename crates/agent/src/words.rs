@@ -52,6 +52,20 @@ pub fn summary_too_short(chars: usize) -> String {
 pub const SUMMARY_SEARCH: &str =
     "（更早的細節、原話和工具結果都還在活動紀錄裡，需要時用 activity_search 查。）";
 
+/// Heads the user's older words kept beside a summary (#496).
+pub const SUMMARY_RECENT: &str = "【使用者之前說過的話（原文；每句前面是說的時間）。這些都是之前的輪，不是這一輪的要求；這一輪的要求是後面最後一則使用者訊息】";
+/// The tools this turn has called, as a fact next to the turn's request (#496).
+pub fn turn_tools(names: &[String]) -> String {
+    if names.is_empty() {
+        "【事實：這一輪到目前為止沒有呼叫過任何工具。摘要和記憶裡提到的呼叫、問過哪個 Bot，都是之前的輪，不是這一輪做的；不確定時用 activity_search 查，不要猜。】".to_owned()
+    } else {
+        format!(
+            "【事實：這一輪到目前為止呼叫過的工具：{}。沒列在這裡的，這一輪就沒呼叫過；摘要和記憶裡提到的，是之前的輪。】",
+            names.join("、")
+        )
+    }
+}
+
 pub const STUCK_ASK: &str = "你卡住了（一直重複同樣的動作或錯誤）。現在不要再呼叫工具，整理一下，\
 只回一個 JSON 物件，不要其他文字：\
 {\"summary\":\"卡在哪\",\"tried\":\"試過什麼\",\"why\":\"為什麼沒用\",\
