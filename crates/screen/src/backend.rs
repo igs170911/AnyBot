@@ -99,6 +99,8 @@ pub enum Act {
     },
     OpenApp {
         name: String,
+        /// A file for the program to open, as an absolute path.
+        file: Option<String>,
     },
 }
 

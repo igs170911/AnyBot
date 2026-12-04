@@ -15,7 +15,7 @@ pub const NOTE_KEYS: &str =
     "key 和沒有指定欄位的 type 只會送到截圖時最前面的程式；中途換了程式就不送。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟可以用 batch 一次做完，每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
 pub const NOTE_HANDOFF: &str = "登入、輸入驗證碼、付款確認這類要本人做的事：用 ask_user 請使用者接手（選項「我完成了」「跳過」），他會在即時畫面自己操作；回來之後先 screenshot 再繼續。使用者正在操作螢幕時，你的動作會等，不會送出。";
-pub const NOTE_OPEN: &str = "要開程式或用程式打開檔案給使用者看：用 open_app 開程式（只收程式名字，不收檔案路徑），再在程式裡用開檔（ctrl+o）選檔案；不要用 shell 開有視窗的程式，會被沙盒擋掉。";
+pub const NOTE_OPEN: &str = "要開程式或用程式打開檔案給使用者看：用 open_app 開程式，要開檔案就加 file（檔案路徑，要有讀取權限）；不要用 shell 開有視窗的程式，會被沙盒擋掉。";
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";

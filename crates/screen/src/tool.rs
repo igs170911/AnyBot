@@ -45,6 +45,7 @@ fn properties() -> Map<String, Value> {
         "to_x": { "type": "integer", "description": "drag: the point to drop on" },
         "to_y": { "type": "integer", "description": "drag: the point to drop on" },
         "app": { "type": "string", "description": "open_app: the name of the program" },
+        "file": { "type": "string", "description": "open_app: a file for the program to open (a path; ~ and relative paths work)" },
         "w": { "type": "integer", "description": "zoom: width of the region" },
         "h": { "type": "integer", "description": "zoom: height of the region" },
         "scale": { "type": "number", "description": "zoom: how many times larger (at most 4, default 2)" },
