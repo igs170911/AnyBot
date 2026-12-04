@@ -3,10 +3,12 @@
 mod agents;
 mod bots;
 mod catalog;
+mod chinese;
 mod coded;
 mod events;
 mod face;
 mod gate;
+mod rules;
 mod sandbox;
 mod settings;
 
@@ -16,6 +18,7 @@ pub use bots::{
     check_bot_text, check_model_entry, template,
 };
 pub use catalog::{Lang, render, render_coded, text};
+pub use chinese::{has_simplified, to_taiwan, to_traditional};
 pub use coded::{CODED_PREFIX, coded, decode, flat};
 pub use events::{
     EVENTS, EventDef, EventError, Field, Need, Ty, check_event, event_def, events_ts,
@@ -26,6 +29,10 @@ pub use face::{
 };
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
+pub use rules::{
+    Applied, CONDITIONS, Ctx, FIXABLE, HOWS, Hit, MAX_RETRIES, PHASES, Stream, TextRule, apply,
+    check_text_rule, passes_case, rewrite_hint, wants_simplified,
+};
 pub use sandbox::{SandboxRules, glob_match, name_match};
 pub use settings::{
     CUT_SETTINGS, Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate,

@@ -18,6 +18,8 @@ export type TurnStartedBody = { provider_id?: number | null; model?: string | nu
 export type TurnEndedBody = { reason: "done" | "stopped" | "failed" | "interrupted"; usage: Record<string, unknown>; steps?: number | null; duration_ms?: number | null; provider_id?: number | null; model?: string | null; error_kind?: string | null; message?: string | null; resume?: { name: string; state: "maybe" | "not_run" }[] | null };
 /** `turn.note` (v1): a note under the answer */
 export type TurnNoteBody = { text: string };
+/** `rule.hit` (v1): a rule about text matched (what it changed, or why it failed) */
+export type RuleHitBody = { rule: number; phase: string; how: string; from?: string | null; to?: string | null; error?: string | null };
 /** `text.delta` (v1): more text of the answer */
 export type TextDeltaBody = { text: string };
 /** `text.done` (v1): the whole text of the answer */
@@ -144,6 +146,7 @@ export type EventBodies = {
   "turn.started": TurnStartedBody;
   "turn.ended": TurnEndedBody;
   "turn.note": TurnNoteBody;
+  "rule.hit": RuleHitBody;
   "text.delta": TextDeltaBody;
   "text.done": TextDoneBody;
   "step.prompt": StepPromptBody;
@@ -216,6 +219,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "turn.started": 1,
   "turn.ended": 1,
   "turn.note": 1,
+  "rule.hit": 1,
   "text.delta": 1,
   "text.done": 1,
   "step.prompt": 2,

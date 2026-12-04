@@ -44,6 +44,7 @@ pub(crate) async fn run(
     } else {
         agent.toolbox().offered(db, who).await
     };
+    let replies = super::reply::Replies::load(db, who, thread.id).await?;
     let mut turn = Turn {
         agent,
         thread,
@@ -84,6 +85,7 @@ pub(crate) async fn run(
         rescue: Rescue::default(),
         strip: false,
         hints: Vec::new(),
+        replies,
         cut: (false, 0),
     };
     turn.reload().await?;

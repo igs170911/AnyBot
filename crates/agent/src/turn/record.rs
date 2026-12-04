@@ -74,7 +74,8 @@ impl Turn<'_> {
         Ok(true)
     }
 
-    pub(super) async fn finish(&self, reason: &str, m: &BotModel) -> Result<()> {
+    pub(super) async fn finish(&mut self, reason: &str, m: &BotModel) -> Result<()> {
+        self.settle().await?;
         let stopped = reason == "stopped";
         if !stopped || !self.text.is_empty() {
             let body = json!({
@@ -96,7 +97,8 @@ impl Turn<'_> {
         Ok(())
     }
 
-    pub(super) async fn finish_failed(&self, error_kind: &str, message: &str) -> Result<()> {
+    pub(super) async fn finish_failed(&mut self, error_kind: &str, message: &str) -> Result<()> {
+        self.settle().await?;
         if !self.text.is_empty() {
             let body = json!({ "text": self.text, "final": self.step_text, "interrupted": true });
             self.emit("text.done", body).await?;

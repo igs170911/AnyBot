@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 
 use crate::error::{Error, Result};
 use crate::settings::{Target, read_row};
-use crate::{Bot, BotModel, Db, GateRule, NewBot, NewGateRule};
+use crate::{Bot, BotModel, Db, GateRule, Hook, NewBot, NewGateRule};
 
 /// The version written to and accepted from a pack.
 const VERSION: i64 = 1;
@@ -41,6 +41,8 @@ fn rule_view(r: &GateRule) -> Value {
     json!({
         "category": r.category, "action": r.action, "target": r.target,
         "machine": r.machine, "result": r.result, "note": r.note, "enabled": r.enabled,
+        "phase": r.hook.phase, "how": r.hook.how, "replace": r.hook.replace,
+        "status": r.hook.status, "cases": r.hook.cases,
     })
 }
 
@@ -74,15 +76,42 @@ fn rule_from(v: &Value, data_dir: Option<&str>) -> Result<NewGateRule> {
         result: text(v, "result"),
         note,
         enabled: v.get("enabled").and_then(Value::as_bool).unwrap_or(true),
+        hook: Hook {
+            phase: v
+                .get("phase")
+                .and_then(Value::as_str)
+                .unwrap_or("before")
+                .to_owned(),
+            how: text(v, "how"),
+            replace: text(v, "replace"),
+            status: v
+                .get("status")
+                .and_then(Value::as_str)
+                .unwrap_or("active")
+                .to_owned(),
+            cases: v
+                .get("cases")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default(),
+            ..Hook::default()
+        },
     };
-    anybot_core::check_rule(
-        &rule.category,
-        &rule.action,
-        &rule.target,
-        &rule.machine,
-        &rule.result,
-    )
-    .map_err(|code| Error::BadRule(code.to_owned()))?;
+    if !rule.hook.is_text() && rule.category != "text" {
+        anybot_core::check_rule(
+            &rule.category,
+            &rule.action,
+            &rule.target,
+            &rule.machine,
+            &rule.result,
+        )
+        .map_err(|code| Error::BadRule(code.to_owned()))?;
+    }
     Ok(rule)
 }
 
@@ -120,7 +149,12 @@ impl Db {
             }
             models.push(v);
         }
-        let rules: Vec<Value> = self.gate_rules(id).await?.iter().map(rule_view).collect();
+        let rules: Vec<Value> = self
+            .gate_all_rules(id)
+            .await?
+            .iter()
+            .map(rule_view)
+            .collect();
         Ok(json!({
             "anybot": VERSION,
             "bot": {
@@ -273,7 +307,7 @@ impl Db {
         if let Some(rules) = pack.get("rules").and_then(Value::as_array) {
             let dir = self.pack_data_dir();
             let own = how.foreign.then_some(dir.as_str());
-            for old in self.gate_rules(bot.id).await? {
+            for old in self.gate_all_rules(bot.id).await? {
                 self.gate_delete_rule(old.id).await?;
             }
             for r in rules {

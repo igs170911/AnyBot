@@ -8,7 +8,7 @@
 mod tests;
 
 use anybot_gate::{Choice, Judgement, TryInput};
-use anybot_store::{Error, GATE_TEMPLATE, GateRule, NewGateRule, ViewCtx};
+use anybot_store::{Error, GATE_TEMPLATE, GateRule, Hook, NewGateRule, ViewCtx};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post, put};
@@ -46,6 +46,9 @@ fn view(r: &GateRule) -> Value {
         "id": r.id, "bot_id": r.bot_id, "category": r.category, "action": r.action,
         "target": r.target, "machine": r.machine, "result": r.result, "note": r.note,
         "enabled": r.enabled, "hits": r.hits, "last_hit_ms": r.last_hit_ms,
+        "phase": r.hook.phase, "how": r.hook.how, "replace": r.hook.replace,
+        "status": r.hook.status, "version": r.hook.version, "can_restore": !r.hook.prev.is_empty(),
+        "cases": r.hook.cases,
     })
 }
 
@@ -68,7 +71,7 @@ async fn list(
     Query(q): Query<BotQuery>,
 ) -> Result<Json<Value>, ApiError> {
     check_bot(&state, q.bot).await?;
-    let rules = state.db().gate_rules(q.bot).await.map_err(map)?;
+    let rules = state.db().gate_all_rules(q.bot).await.map_err(map)?;
     let views: Vec<Value> = rules.iter().map(view).collect();
     Ok(Json(json!({ "rules": views })))
 }
@@ -85,6 +88,24 @@ struct RuleBody {
     note: String,
     #[serde(default = "yes")]
     enabled: bool,
+    #[serde(default = "before")]
+    phase: String,
+    #[serde(default)]
+    how: String,
+    #[serde(default)]
+    replace: String,
+    #[serde(default = "active")]
+    status: String,
+    #[serde(default)]
+    cases: Vec<String>,
+}
+
+fn before() -> String {
+    "before".into()
+}
+
+fn active() -> String {
+    "active".into()
 }
 
 fn every_machine() -> String {
@@ -105,6 +126,14 @@ impl From<RuleBody> for NewGateRule {
             result: b.result,
             note: b.note,
             enabled: b.enabled,
+            hook: Hook {
+                phase: b.phase,
+                how: b.how,
+                replace: b.replace,
+                status: b.status,
+                cases: b.cases,
+                ..Hook::default()
+            },
         }
     }
 }
