@@ -29,6 +29,7 @@ crates/
   gate/      權限閘：規則判斷、核准卡、permit 簽章
   files/     檔案和指令工具（讀、改、搜尋、shell、terminal…）
   browser/   瀏覽器工具（browser、web_fetch；Chromium 用 CDP 控制）
+  stream/    螢幕即時畫面：H.264 編碼（Cisco openh264）和 WebRTC
   screen/    螢幕操作：computer 工具、元件編號、遮蔽卡號、底層介面和假螢幕
   machine/   多機：主機和手腳、配對、心跳、遠端執行器、use_machine
   memory/    記憶：筆記、全文搜尋、recall／remember／update_note／forget

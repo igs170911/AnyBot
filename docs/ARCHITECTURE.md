@@ -5,7 +5,7 @@
 
 ## 一、crate 和依賴方向
 
-箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`screen`、`memory`、`sandbox`、`skills`、`machine` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。
+箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。
 這張圖由 `scripts/deps-allowed.json` 擋住（`make check-fast` 裡的 `scripts/check-deps.mjs`）。
 
 ```mermaid
@@ -19,6 +19,7 @@ flowchart TD
   server --> browser
   server --> skills
   server --> screen
+  server --> stream
   server --> machine
   server --> provider
   agent --> tools
@@ -30,6 +31,7 @@ flowchart TD
   sandbox --> tools
   skills --> tools
   screen --> tools
+  stream --> tools
   machine --> tools
   tools --> store
   store --> core
@@ -37,7 +39,7 @@ flowchart TD
   tools --> core
 ```
 
-（`server`、`agent`、`gate`、`files`、`browser`、`screen`、`memory`、`sandbox`、`skills`、`machine` 也直接用 `store` 和 `core`，圖裡省略。）
+（`server`、`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine` 也直接用 `store` 和 `core`，圖裡省略。）
 
 ## 二、每個 crate 管什麼
 
@@ -50,6 +52,7 @@ flowchart TD
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
 | `browser` | 瀏覽器工具：`browser`（17 種動作）和 `web_fetch`；自己寫的最小 CDP 用戶端（`cdp.rs`）、找瀏覽器（`find.rs`）、啟動關閉（`launch.rs`、`instance.rs`）；對外連線只有這台機器上的瀏覽器和公開網頁 | `crates/browser/src/lib.rs` |
+| `stream` | 螢幕即時畫面（#518）：`yuv.rs`（RGBA 縮到 ≤1600 寬、轉 I420，用區塊平均不用最近點）、`encoder.rs`（Cisco openh264 用 `openh264` crate 的 libloading 載入，載入時 crate 會核對 Cisco 公佈的 sha256，我們自己沒有 unsafe；`Fixed` 是測試用的固定畫面）、`provision.rs`（釘 2.7.0，從 Cisco 的 `ciscobinary.openh264.org` 下載 `.bz2` 一次放 `<資料夾>/tools/openh264-2.7.0/`，壓縮檔和解開後各核對 sha256）、`feed.rs`（抓畫面→編碼→`Out`，沒變不送、每秒補一張、有人要 key 就重送）、`streams.rs`（一個畫面一個 `Producer`，最後一個觀看者走了就停）、`session.rs`（str0m：瀏覽器的 offer→answer，UDP 埠 7810～7899，一個觀看者一個，PLI 變成要 key 的旗標）。不知道螢幕、機器、HTTP：畫面和位址由 server／手腳交給它 | `crates/stream/src/lib.rs` |
 | `screen` | 螢幕操作（#126）：`computer` 工具（`tool.rs`、`act.rs`、`batch.rs`）、每個 Bot 一份的元件編號和「哪裡變了」（`table.rs`）、遮蔽卡號和驗證碼（`redact.rs`）、畫面像素和 PNG（`frame.rs`）；底層藏在 `Backend`（`backend.rs`）後面，`test_support.rs` 是 CI 用的假螢幕。每個動作先問權限閘（帶程式名稱、視窗標題、按鈕上的字）再送給底層；底層由 `provision.rs` 找（安裝檔旁的或下載到 `<資料夾>/tools/`，釘版本、核對 sha256，不用 sudo），`prepared.rs` 沒準備好就說原因。底層是 cua-driver 0.53.0（Linux／Mac 是 tar.gz、Windows 是 zip，解開放在 `tools/0.53.0/<檔名>.d/`，核對的是壓縮檔的 sha256）。**cua-driver 自己固定把設定和快取放在 `~/.cua-driver`（0.53.0 的環境變數改不掉）**：AnyBot 啟動它時先執行 `telemetry disable`；移除 AnyBot 時使用者可以刪掉那個資料夾，裡面沒有 AnyBot 的資料。對外連線只有下載底層一次。即時畫面用的 `live.rs`（縮圖、把網頁的點擊和按鍵換成動作）和 `Backend::live()` 也在這裡 | `crates/screen/src/lib.rs` |
 | `machine` | 多機（#124）：機器和能力（`caps.rs`）、手腳和主機之間的訊息（`proto.rs`）、配對與 TLS 指紋、心跳、重連、遠端執行器、`use_machine`；`anybot join` 用同一個執行檔當手腳。手腳上的工具可以問主機的權限閘（`Ask`／`Answer`，螢幕工具用它帶程式名稱和按鈕字），主機可以叫手腳重新檢查能力（`Recheck`，螢幕底層下載重試）。對外連線只有手腳連主機（WebSocket over TLS，只認配對時記下的憑證）；SQL 在 `store/src/machines.rs` | `crates/machine/src/lib.rs` |
 | `memory` | 記憶（#122）：帶給模型（`context.rs`：釘選和關於你每輪放系統提示、每則訊息找 5 段並用 `memory.carried` 事件固定）、筆記切段（`chunk.rs`）、全文索引用的字（`text.rs`：OpenCC 轉繁體、中文兩字一組）、寫筆記和版本（`notes.rs`）、搜尋（`search.rs`）、`recall`／`remember`／`update_note`／`forget` 四個工具、背景整理和每日日誌（`curate.rs`：一輪結束閒置 2 分鐘或摘要前，用 `ModelAsk` 讀新對話、寫筆記、發 `memory.noted` 事件；進度記在 `memory_cursors`）；SQL 在 `store/src/memory.rs` | `crates/memory/src/lib.rs` |
