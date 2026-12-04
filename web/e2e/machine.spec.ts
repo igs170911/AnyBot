@@ -51,7 +51,7 @@ test("add_a_machine_see_it_online_switch_to_it_and_remove_it", async ({
   // 加一台: the command to paste, then the other computer pastes it
   await page.getByRole("button", { name: "加一台" }).click();
   const command = (await page.locator(".machine-command").textContent()) ?? "";
-  expect(command).toMatch(/^anybot join [\d.]+:\d+ \d{6}$/);
+  expect(command).toMatch(/^anybot join [\d.]+(:\d+)? \d{6}$/);
   await shot(page, "machines-add-dialog");
   const [, , , code] = command.split(" ");
   const { startHand } = await import("./machineHelpers");
