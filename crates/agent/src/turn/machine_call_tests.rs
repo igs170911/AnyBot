@@ -18,7 +18,7 @@ struct Hands {
 
 impl Machines for Hands {
     fn remote(&self, tool: &str) -> bool {
-        tool == "act"
+        tool == "act" || tool == "computer"
     }
 
     fn run<'a>(
@@ -45,16 +45,20 @@ struct Rig {
 }
 
 async fn rig(name: &str, args: Value) -> Rig {
+    rig_of(name, "act", args).await
+}
+
+async fn rig_of(name: &str, tool: &'static str, args: Value) -> Rig {
     let args2 = args.clone();
     let rule = move |r: &Request| {
         if results_in(r) == 0 {
-            Reply::calls(&[("c1", "act", args2.clone())])
+            Reply::calls(&[("c1", tool, args2.clone())])
         } else {
             Reply::text("好")
         }
     };
     let gw = Scripted::new(rule);
-    let count = Probe::ok("act");
+    let count = Probe::ok(tool);
     let hands = Arc::new(Hands::default());
     let mut tb = Toolbox::empty()
         .with_gate(Arc::new(anybot_tools::test_support::AllowAll))
@@ -164,4 +168,36 @@ async fn a_machine_the_model_names_is_found_by_alias_and_an_unknown_one_fails() 
         "{}",
         r2.result().await
     );
+}
+
+// FR-mach-12
+#[tokio::test]
+async fn a_screen_call_that_names_a_machine_goes_to_that_hand_and_naming_the_host_keeps_it_here() {
+    let args = json!({"action": "screenshot", "machine": "nas"});
+    let r = rig_of("mc-screen-hand", "computer", args).await;
+    let nas =
+        r.db.add_machine(
+            "nas".into(),
+            "h".into(),
+            String::new(),
+            "{}".into(),
+            "1".into(),
+        )
+        .await
+        .unwrap();
+    r.turn("t1").await;
+    assert_eq!(r.count.count(), 0, "nothing reached the host's screen");
+    let seen = r.hands.seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1);
+    assert_eq!((seen[0].0, seen[0].1.as_str()), (nas, "computer"));
+
+    let here = rig_of(
+        "mc-screen-host",
+        "computer",
+        json!({"action": "screenshot", "machine": "host"}),
+    )
+    .await;
+    here.turn("t1").await;
+    assert_eq!(here.count.count(), 1, "the host's own screen was used");
+    assert!(here.hands.seen.lock().unwrap().is_empty());
 }

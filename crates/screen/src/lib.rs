@@ -13,6 +13,8 @@ mod frame;
 mod input;
 pub mod keys;
 mod live;
+#[cfg(target_os = "linux")]
+mod locate;
 #[cfg(target_os = "macos")]
 mod mac_shot;
 mod native;
@@ -40,7 +42,7 @@ mod xkb;
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 pub use batch::switches_programs;
 pub use cua::{Cua, Out};
-pub use desktop::opener;
+pub use desktop::{native_here, native_with, opener};
 pub use frame::Frame;
 pub use input::{Button, Input};
 pub use live::input_act;

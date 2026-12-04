@@ -2,6 +2,7 @@
 
 mod act;
 mod batch;
+mod cua_used;
 mod native;
 mod provision;
 mod secure;

@@ -183,6 +183,16 @@ impl Native {
         })
     }
 
+    /// The driver, to ask what it was used for.
+    pub fn driver(&self) -> &Cua {
+        &self.cua
+    }
+
+    /// Which way the pointer and keys are pressed (`wlr`, `x11`), or `cua` when the driver does it.
+    pub fn presser(&self) -> &'static str {
+        self.input.as_ref().map_or("cua", |i| i.name())
+    }
+
     /// Say the screen is not ready while the system permissions of the app are not given (macOS:
     /// Accessibility and Screen Recording, which only the user can switch on).
     #[must_use]

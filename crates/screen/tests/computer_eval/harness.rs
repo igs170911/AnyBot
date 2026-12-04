@@ -1,0 +1,290 @@
+//! The runner: calls the tool, times it, notes what drove it, keeps the pictures, writes the report.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Instant, SystemTime};
+
+use anybot_screen::{Backend, Native, Provision, Screen, native_with, pinned};
+use anybot_tools::test_support::{AcceptAll, AllowAll, Setup, setup};
+use anybot_tools::{PermitCheck, Tool, ToolOutput};
+use serde_json::Value;
+
+pub struct Row {
+    pub n: usize,
+    pub label: String,
+    pub action: String,
+    pub ok: bool,
+    pub ms: u128,
+    pub cua: Vec<String>,
+    pub note: String,
+    pub shot: String,
+}
+
+pub struct Eval {
+    pub name: String,
+    tool: Arc<dyn Tool>,
+    setup: Setup,
+    pub native: Arc<Native>,
+    pub dir: PathBuf,
+    pub rows: Vec<Row>,
+    pub last: String,
+    version: String,
+    /// The processes that had windows when the evaluation began: anything else it opened is closed at the end.
+    before: std::collections::HashSet<i64>,
+}
+
+/// The processes that own a window on the desktop now (Hyprland).
+fn window_pids() -> std::collections::HashSet<i64> {
+    let out = std::process::Command::new("hyprctl")
+        .args(["-j", "clients"])
+        .output()
+        .map(|o| o.stdout)
+        .unwrap_or_default();
+    let list: Vec<Value> = serde_json::from_slice(&out).unwrap_or_default();
+    list.iter().filter_map(|c| c["pid"].as_i64()).collect()
+}
+
+impl Drop for Eval {
+    /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number.
+    fn drop(&mut self) {
+        for pid in window_pids().difference(&self.before) {
+            let _ = std::process::Command::new("kill")
+                .arg(pid.to_string())
+                .status();
+        }
+    }
+}
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/computer-eval")
+}
+
+pub fn stamp() -> String {
+    let out = std::process::Command::new("date")
+        .arg("+%m%d-%H%M%S")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
+    out.unwrap_or_else(|_| "now".to_owned())
+}
+
+/// The number `[n]` of the first listed element whose line has `needle`.
+pub fn id_of(text: &str, needle: &str) -> Option<i64> {
+    text.lines()
+        .filter(|l| l.starts_with('['))
+        .find(|l| l.contains(needle))
+        .and_then(|l| l.trim_start_matches('[').split(']').next())
+        .and_then(|n| n.parse().ok())
+}
+
+/// The window title in the header line of a report.
+pub fn title_of(text: &str) -> String {
+    text.lines()
+        .find(|l| l.contains(" 截圖 "))
+        .and_then(|l| l.split_once('（'))
+        .and_then(|(_, rest)| rest.rsplit_once('）'))
+        .map(|(t, _)| t.to_owned())
+        .unwrap_or_default()
+}
+
+impl Eval {
+    pub async fn start(name: &str) -> Self {
+        let dir = root().join(format!("{}-{name}", stamp()));
+        let _ = std::fs::create_dir_all(&dir);
+        let data = root().join("data");
+        let exe = Provision::new(data.join("tools"), None, pinned())
+            .ensure()
+            .await
+            .unwrap_or_else(|e| unreachable!("driver: {e:?}"));
+        // the programs it starts keep their settings (LibreOffice's recovery list, Chromium's profile) in a folder of this evaluation, not the person's
+        let config = root().join("config");
+        let _ = std::fs::remove_dir_all(&config);
+        let _ = std::fs::create_dir_all(&config);
+        // Chromium reads its command line flags from the person's config, and without Wayland it runs as an X11 program
+        // that our keyboard cannot type into; the person's other flags (the keyring, extensions) are left out
+        let _ = std::fs::write(
+            config.join("chromium-flags.conf"),
+            "--ozone-platform=wayland\n--ozone-platform-hint=wayland\n--password-store=basic\n",
+        );
+        let version = std::process::Command::new(&exe)
+            .arg("--version")
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+            .unwrap_or_default();
+        let native = Arc::new(
+            native_with(
+                exe,
+                vec![("XDG_CONFIG_HOME".to_owned(), config.display().to_string())],
+            )
+            .unwrap_or_else(|e| unreachable!("desktop: {e:?}")),
+        );
+        let backend: Arc<dyn Backend> = native.clone();
+        let screen = Screen::new(backend, Arc::new(AllowAll));
+        let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+        let tool = screen.tools(&check).remove(0);
+        eprintln!("presser: {}; report in {}", native.presser(), dir.display());
+        Self {
+            name: name.to_owned(),
+            tool,
+            setup: setup("computer-eval", 0).await,
+            native,
+            dir,
+            rows: Vec::new(),
+            last: String::new(),
+            version,
+            before: window_pids(),
+        }
+    }
+
+    /// One call of the tool; `check` says whether what came back is what a person would have got.
+    pub async fn step(
+        &mut self,
+        label: &str,
+        args: Value,
+        check: impl Fn(&ToolOutput) -> Result<(), String>,
+    ) -> ToolOutput {
+        let n = self.rows.len() + 1;
+        let (ctx, _stop) = self.setup.ctx(&format!("s{n}"));
+        let before = SystemTime::now();
+        let action = args["action"].as_str().unwrap_or("").to_owned();
+        self.native.driver().take_calls();
+        let t = Instant::now();
+        let out = self.tool.run(args, ctx).await;
+        let ms = t.elapsed().as_millis();
+        let mut calls = self.native.driver().take_calls();
+        calls.dedup();
+        let verdict = if out.is_error {
+            Err(out.text.clone())
+        } else {
+            check(&out)
+        };
+        let _ = std::fs::write(self.dir.join(format!("{n:02}.txt")), &out.text);
+        let shot = self.keep_picture(n, label, before);
+        eprintln!("{n:02} {label}: {} ({ms} ms)", verdict.is_ok());
+        self.last.clone_from(&out.text);
+        self.rows.push(Row {
+            n,
+            label: label.to_owned(),
+            action,
+            ok: verdict.is_ok(),
+            ms,
+            cua: calls,
+            note: verdict.err().unwrap_or_default(),
+            shot,
+        });
+        out
+    }
+
+    /// Say whether the last step really did what it was for (a file on disk, say), with a note.
+    pub fn mark_last(&mut self, ok: bool, note: &str) {
+        eprintln!("{note}");
+        if let Some(r) = self.rows.last_mut() {
+            r.ok = ok;
+            r.note = note.to_owned();
+        }
+    }
+
+    /// Look until the screen's text has `needle` (a program, a title, an element), up to `secs`; a slow program is waited for like a person would.
+    pub async fn wait_for(&mut self, label: &str, needle: &str, secs: u64) -> ToolOutput {
+        let end = Instant::now() + std::time::Duration::from_secs(secs);
+        loop {
+            let want = needle.to_owned();
+            let out = self
+                .step(
+                    label,
+                    serde_json::json!({"action":"screenshot"}),
+                    move |o| {
+                        if o.text.contains(&want) {
+                            Ok(())
+                        } else {
+                            Err(format!("no \"{want}\" on the screen yet"))
+                        }
+                    },
+                )
+                .await;
+            if out.text.contains(needle) || Instant::now() >= end {
+                return out;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+        }
+    }
+
+    /// Click the element of the last look whose line has `needle`, by its number; looks first when it is not there.
+    pub async fn click_text(&mut self, label: &str, needle: &str, right: bool) -> ToolOutput {
+        if id_of(&self.last, needle).is_none() {
+            self.step("look", serde_json::json!({"action":"screenshot"}), |_| {
+                Ok(())
+            })
+            .await;
+        }
+        let id = id_of(&self.last, needle);
+        let args = match id {
+            Some(id) => {
+                serde_json::json!({"action":"click","id":id,"button": if right {"right"} else {"left"}})
+            }
+            None => {
+                serde_json::json!({"action":"click","name":needle,"button": if right {"right"} else {"left"}})
+            }
+        };
+        self.step(label, args, |_| Ok(())).await
+    }
+
+    /// The picture the tool stored for this step, copied next to the report.
+    fn keep_picture(&self, n: usize, label: &str, since: SystemTime) -> String {
+        let folder = self.setup.db.files_folder();
+        let name = format!("{n:02}-{}.png", label.replace([' ', '/'], "-"));
+        let newest = std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| {
+                e.metadata()
+                    .and_then(|m| m.modified())
+                    .is_ok_and(|m| m >= since)
+            })
+            .map(|e| e.path())
+            .find(|p| p.is_file());
+        match newest {
+            Some(p) if std::fs::copy(&p, self.dir.join(&name)).is_ok() => name,
+            _ => String::new(),
+        }
+    }
+
+    /// Who does an action: nothing for a look, cua-driver for `open_app`, else our own input.
+    fn pressed_by(&self, action: &str) -> String {
+        match action {
+            "screenshot" | "zoom" => "-".to_owned(),
+            "open_app" => "cua (launch_app)".to_owned(),
+            _ => self.native.presser().to_owned(),
+        }
+    }
+
+    pub fn finish(&self) {
+        let mut md = format!("# Computer evaluation: {}\n\n", self.name);
+        md.push_str(&format!(
+            "Seeing (screenshot, windows, element list) is cua-driver `{}`: its tool names are in the column below. Pressing (pointer, keys, typing) is our own `{}` input; only `open_app` goes to cua-driver (`launch_app`).\n\n",
+            self.version,
+            self.native.presser()
+        ));
+        md.push_str("| # | step | action | pressed by | ok | ms | cua-driver calls | note | picture |\n|---|---|---|---|---|---|---|---|---|\n");
+        for r in &self.rows {
+            md.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                r.n,
+                r.label,
+                r.action,
+                self.pressed_by(&r.action),
+                if r.ok { "yes" } else { "NO" },
+                r.ms,
+                r.cua.join(", "),
+                r.note.replace('\n', " ").replace('|', "/"),
+                r.shot
+            ));
+        }
+        let passed = self.rows.iter().filter(|r| r.ok).count();
+        md.push_str(&format!(
+            "\n{passed} of {} steps worked.\n",
+            self.rows.len()
+        ));
+        let _ = std::fs::write(self.dir.join("report.md"), md);
+    }
+}

@@ -18,7 +18,9 @@ description: >-
    - `browser` 開的是 Bot 自己的瀏覽器（在背景跑），使用者在桌面上看不到它；要請使用者看或接手，請他打開即時畫面。
 2. **操作桌面 App 才用 `computer`**：
    - 先用 `action: "screenshot"` 看清楚元件編號與目前視窗；字太小用 `zoom`。
-   - 開程式用 `open_app`；點按、打字、按鍵用 `click`／`type`／`key`，盡量指定元件編號 `id`，不要猜座標。
+   - 開程式用 `open_app`（**要用電腦開瀏覽器或任何有視窗的程式，一律走 `computer` 的 `open_app`，不要用 `shell` 去開，會被沙盒擋掉**）：`app` 寫程式名（如 `chromium`），要直接開某個網頁就把網址（`https://…`）放在 `file`，開完用 `screenshot` 看；
+   - 想用別台機器的螢幕，在 `computer` 加 `machine`（機器名稱或別名，`host` 是 AnyBot 這台）；
+   - 點按、打字、按鍵用 `click`／`type`／`key`，盡量指定元件編號 `id`，不要猜座標。
    - 連續確定無誤的小步驟用 `batch`，每步可寫 `expect`（做完畫面上應該出現的字），不符就自動停下。
 
 ## 2. 帳號登入、驗證碼與保險庫協作

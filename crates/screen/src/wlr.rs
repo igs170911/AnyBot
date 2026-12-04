@@ -10,18 +10,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use wayland_client::globals::{GlobalListContents, registry_queue_init};
+use wayland_client::globals::registry_queue_init;
 use wayland_client::protocol::wl_pointer::{Axis, AxisSource, ButtonState};
-use wayland_client::protocol::{wl_registry::WlRegistry, wl_seat::WlSeat};
-use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, event_created_child};
+use wayland_client::protocol::wl_seat::WlSeat;
+use wayland_client::{Connection, EventQueue};
 use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
     zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1,
     zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
 };
-use wayland_protocols_wlr::foreign_toplevel::v1::client::{
-    zwlr_foreign_toplevel_handle_v1::{self, ZwlrForeignToplevelHandleV1},
-    zwlr_foreign_toplevel_manager_v1::{self, ZwlrForeignToplevelManagerV1},
-};
+use wayland_protocols_wlr::foreign_toplevel::v1::client::zwlr_foreign_toplevel_manager_v1::ZwlrForeignToplevelManagerV1;
 use wayland_protocols_wlr::virtual_pointer::v1::client::{
     zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1,
     zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
@@ -36,94 +33,13 @@ const BTN_LEFT: u32 = 0x110;
 const BTN_RIGHT: u32 = 0x111;
 /// The gap between the events of one gesture, so the program sees them as separate.
 const STEP: Duration = Duration::from_millis(12);
+/// How long the compositor is given to move the pointer into a window before the wheel turns.
+const ENTER: Duration = Duration::from_millis(120);
 /// How long a key is held, and the pause after it.
 const KEY_GAP: Duration = Duration::from_millis(25);
 
-#[derive(Default)]
-struct Top {
-    title: String,
-    app_id: String,
-    activated: bool,
-}
-
-#[derive(Default)]
-struct State {
-    tops: HashMap<u32, Top>,
-}
-
-macro_rules! ignore_events {
-    ($($iface:ty),*) => {$(
-        impl Dispatch<$iface, ()> for State {
-            fn event(_: &mut Self, _: &$iface, _: <$iface as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
-        }
-    )*};
-}
-ignore_events!(
-    WlSeat,
-    ZwlrVirtualPointerManagerV1,
-    ZwlrVirtualPointerV1,
-    ZwpVirtualKeyboardManagerV1,
-    ZwpVirtualKeyboardV1
-);
-
-impl Dispatch<WlRegistry, GlobalListContents> for State {
-    fn event(
-        _: &mut Self,
-        _: &WlRegistry,
-        _: <WlRegistry as Proxy>::Event,
-        _: &GlobalListContents,
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-    }
-}
-
-impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for State {
-    fn event(
-        _: &mut Self,
-        _: &ZwlrForeignToplevelManagerV1,
-        _: zwlr_foreign_toplevel_manager_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-    }
-
-    event_created_child!(State, ZwlrForeignToplevelManagerV1, [
-        zwlr_foreign_toplevel_manager_v1::EVT_TOPLEVEL_OPCODE => (ZwlrForeignToplevelHandleV1, ())
-    ]);
-}
-
-impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for State {
-    fn event(
-        state: &mut Self,
-        handle: &ZwlrForeignToplevelHandleV1,
-        event: zwlr_foreign_toplevel_handle_v1::Event,
-        _: &(),
-        _: &Connection,
-        _: &QueueHandle<Self>,
-    ) {
-        use zwlr_foreign_toplevel_handle_v1::Event as E;
-        let id = handle.id().protocol_id();
-        match event {
-            E::Title { title } => state.tops.entry(id).or_default().title = title,
-            E::AppId { app_id } => state.tops.entry(id).or_default().app_id = app_id,
-            E::State { state: bytes } => {
-                // an array of u32, native endian; 2 is "activated"
-                let on = bytes
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .any(|c| u32::from_ne_bytes(*c) == 2);
-                state.tops.entry(id).or_default().activated = on;
-            }
-            E::Closed => {
-                state.tops.remove(&id);
-            }
-            _ => {}
-        }
-    }
-}
+mod state;
+use state::State;
 
 /// What connecting to the Wayland desktop found.
 pub enum Probe {
@@ -152,6 +68,8 @@ struct Session {
 /// The virtual pointer and keyboard of one wlroots desktop.
 pub struct Wlr {
     session: Mutex<Session>,
+    /// Variables `hyprctl` needs when this program did not start from the desktop.
+    env: Vec<(String, String)>,
     screen: Mutex<(i32, i32)>,
     no_hyprctl: AtomicBool,
 }
@@ -160,11 +78,26 @@ fn failed(why: impl std::fmt::Display) -> Error {
     Error::Failed(format!("wayland: {why}"))
 }
 
-/// Connect to the desktop of this session and bind what is needed.
+/// Connect to the desktop the environment names and bind what is needed.
 pub fn probe() -> Probe {
-    let Ok(conn) = Connection::connect_to_env() else {
+    match Connection::connect_to_env() {
+        Ok(conn) => probe_on(conn, Vec::new()),
+        Err(_) => Probe::NoWayland,
+    }
+}
+
+/// The same for the Wayland socket `name` of the runtime folder `runtime`; `env` is what the programs started for it need.
+pub fn probe_at(runtime: &std::path::Path, name: &str, env: Vec<(String, String)>) -> Probe {
+    let Ok(stream) = std::os::unix::net::UnixStream::connect(runtime.join(name)) else {
         return Probe::NoWayland;
     };
+    match Connection::from_socket(stream) {
+        Ok(conn) => probe_on(conn, env),
+        Err(_) => Probe::NoWayland,
+    }
+}
+
+fn probe_on(conn: Connection, env: Vec<(String, String)>) -> Probe {
     let Ok((globals, mut queue)) = registry_queue_init::<State>(&conn) else {
         return Probe::NoWayland;
     };
@@ -206,6 +139,7 @@ pub fn probe() -> Probe {
     session.shared.modifiers(0, 0, 0, 0);
     Probe::Ready(Box::new(Wlr {
         session: Mutex::new(session),
+        env,
         screen: Mutex::new((0, 0)),
         no_hyprctl: AtomicBool::new(false),
     }))
@@ -330,11 +264,16 @@ impl Input for Wlr {
             BTN_LEFT
         };
         let mut s = lock(&self.session);
+        // a toolkit picks the item under the pointer from motion inside the window, not from the pointer
+        // arriving: come in beside the point, then land on it, and give it a moment before the press
+        s.move_to((at.0 - 2, at.1), screen);
+        std::thread::sleep(STEP);
         s.move_to(at, screen);
+        s.flush()?;
+        std::thread::sleep(ENTER);
         if mods != 0 {
             s.shared.modifiers(mods, 0, 0, 0);
         }
-        std::thread::sleep(STEP);
         for _ in 0..count.max(1) {
             s.button(code, true);
             std::thread::sleep(STEP);
@@ -385,7 +324,13 @@ impl Input for Wlr {
     fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
         let screen = self.screen();
         let mut s = lock(&self.session);
+        // the window under the pointer has to be told the pointer is there before a wheel turn means anything to it
+        // (#514): come in beside the point, land on it, and give it a moment
+        s.move_to((at.0 - 2, at.1), screen);
+        std::thread::sleep(STEP);
         s.move_to(at, screen);
+        s.flush()?;
+        std::thread::sleep(ENTER);
         s.pointer.axis_source(AxisSource::Wheel);
         s.pointer.axis_discrete(
             s.now(),
@@ -421,18 +366,24 @@ impl Input for Wlr {
     fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
         let screen = self.screen();
         let mut s = lock(&self.session);
-        s.move_to(from, screen);
+        s.move_to((from.0 - 2, from.1), screen);
         std::thread::sleep(STEP);
+        s.move_to(from, screen);
+        s.flush()?;
+        std::thread::sleep(ENTER);
         s.button(BTN_LEFT, true);
-        for i in 1..=8 {
+        // a toolkit starts a drag only after the pointer has gone some way with the button down, and the place to
+        // drop shows itself only after the pointer has rested on it
+        for i in 1..=16 {
             std::thread::sleep(STEP);
             let p = (
-                from.0 + (to.0 - from.0) * i / 8,
-                from.1 + (to.1 - from.1) * i / 8,
+                from.0 + (to.0 - from.0) * i / 16,
+                from.1 + (to.1 - from.1) * i / 16,
             );
             s.move_to(p, screen);
+            s.flush()?;
         }
-        std::thread::sleep(STEP);
+        std::thread::sleep(ENTER);
         s.button(BTN_LEFT, false);
         s.flush()
     }
@@ -443,6 +394,7 @@ impl Input for Wlr {
         }
         let out = std::process::Command::new("hyprctl")
             .args(["-j", "cursorpos"])
+            .envs(self.env.iter().map(|(k, v)| (k, v)))
             .output()
             .ok()
             .filter(|o| o.status.success());

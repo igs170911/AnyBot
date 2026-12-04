@@ -15,54 +15,103 @@ use crate::native::Native;
 use crate::prepared::Opener;
 use crate::shoot::Shoot;
 #[cfg(target_os = "linux")]
-use crate::{wlr, wlr_shot, x11};
+use crate::{locate, wlr, wlr_shot, x11};
 #[cfg(target_os = "linux")]
 use serde_json::json;
 
-/// How this computer is pressed (when the driver cannot) and looked at quickly.
-type Hands = (Option<Arc<dyn Input>>, Option<Arc<dyn Shoot>>);
+/// What was found of this computer's desktop: how to press things (when the driver cannot), how to look at
+/// it quickly for the live view, and the variables the driver needs to see it.
+type Found = (
+    Option<Arc<dyn Input>>,
+    Option<Arc<dyn Shoot>>,
+    Vec<(String, String)>,
+);
 
-/// The input and the quick look of this Linux desktop, or why there is no input.
+/// The input of this Linux desktop, or why there is none. The environment is tried first; when the program
+/// did not start from the desktop (a service, ssh, an agent's shell) the sockets are looked for (#514).
+/// Wayland comes before X11: a Wayland desktop has an X server too, and XTest cannot press a Wayland window.
 #[cfg(target_os = "linux")]
-fn platform_input() -> Result<Hands, NotReady> {
+fn platform_input() -> Result<Found, NotReady> {
+    let unsupported = || NotReady::with("input_unsupported", json!({"desktop": "portal"}));
+    let quick = |s: Option<wlr_shot::WlrShot>| s.map(|s| Arc::new(s) as Arc<dyn Shoot>);
     match wlr::probe() {
         wlr::Probe::Ready(w) => {
-            let shot = wlr_shot::probe().map(|s| Arc::new(s) as Arc<dyn Shoot>);
-            return Ok((Some(Arc::new(*w)), shot));
+            return Ok((Some(Arc::new(*w)), quick(wlr_shot::probe()), Vec::new()));
         }
-        wlr::Probe::Unsupported => {
-            // GNOME and KDE: the RemoteDesktop portal is the way in, and it is not done yet
-            return Err(NotReady::with(
-                "input_unsupported",
-                json!({"desktop": "portal"}),
-            ));
-        }
+        // GNOME and KDE: the RemoteDesktop portal is the way in, and it is not done yet
+        wlr::Probe::Unsupported => return Err(unsupported()),
         wlr::Probe::NoWayland => {}
     }
-    let x = Arc::new(x11::probe().ok_or_else(|| NotReady::new("no_desktop"))?);
-    Ok((Some(x.clone()), Some(x)))
+    let runtime = locate::runtime_dir();
+    if let Some(dir) = &runtime {
+        for name in locate::wayland_sockets(dir) {
+            let env = locate::wayland_env(dir, &name);
+            match wlr::probe_at(dir, &name, env.clone()) {
+                wlr::Probe::Ready(w) => {
+                    return Ok((
+                        Some(Arc::new(*w)),
+                        quick(wlr_shot::probe_at(dir, &name)),
+                        env,
+                    ));
+                }
+                wlr::Probe::Unsupported => return Err(unsupported()),
+                wlr::Probe::NoWayland => {}
+            }
+        }
+    }
+    if let Some(x) = x11::probe() {
+        let x = Arc::new(x);
+        return Ok((Some(x.clone()), Some(x), Vec::new()));
+    }
+    for display in locate::x_displays(std::path::Path::new(locate::X11_DIR)) {
+        if let Some(x) = x11::probe_display(Some(&display)) {
+            let x = Arc::new(x);
+            return Ok((
+                Some(x.clone()),
+                Some(x),
+                vec![("DISPLAY".to_owned(), display)],
+            ));
+        }
+    }
+    let wayland = runtime.map_or_else(
+        || "no runtime folder".to_owned(),
+        |d| format!("no usable socket in {}", d.display()),
+    );
+    let tried = format!(
+        "wayland: {wayland}; x11: no usable display in {}",
+        locate::X11_DIR
+    );
+    Err(NotReady::with("no_desktop", json!({"tried": tried})))
 }
 
 /// Mac and Windows: the driver presses things itself; a Mac looks with ScreenCaptureKit.
 #[cfg(not(target_os = "linux"))]
-fn platform_input() -> Result<Hands, NotReady> {
+fn platform_input() -> Result<Found, NotReady> {
     #[cfg(target_os = "macos")]
     let shot = mac_shot::probe().map(|s| Arc::new(s) as Arc<dyn Shoot>);
     #[cfg(not(target_os = "macos"))]
     let shot = None;
-    Ok((None, shot))
+    Ok((None, shot, Vec::new()))
+}
+
+/// The backend of this computer on the driver at a path (the same one `opener` opens; the evaluation of #514 keeps it as a `Native` to ask what was used).
+pub fn native_here(exe: PathBuf) -> Result<Native, NotReady> {
+    native_with(exe, Vec::new())
+}
+
+/// The same, with more variables for the programs the driver starts (the evaluation gives them a settings folder of their own).
+pub fn native_with(exe: PathBuf, more: Vec<(String, String)>) -> Result<Native, NotReady> {
+    let (input, shooter, mut env) = platform_input()?;
+    env.extend(more);
+    let scratch = exe
+        .parent()
+        .map_or_else(|| PathBuf::from("shots"), |p| p.join("shots"));
+    Ok(Native::new(Cua::new(exe).with_env(env), input, scratch)
+        .with_shooter(shooter)
+        .checking_permissions(cfg!(target_os = "macos")))
 }
 
 /// Opens the backend of this computer on the driver at a path.
 pub fn opener() -> Opener {
-    Arc::new(|exe: PathBuf| {
-        let (input, shooter) = platform_input()?;
-        let scratch = exe
-            .parent()
-            .map_or_else(|| PathBuf::from("shots"), |p| p.join("shots"));
-        let native = Native::new(Cua::new(exe), input, scratch)
-            .with_shooter(shooter)
-            .checking_permissions(cfg!(target_os = "macos"));
-        Ok(Arc::new(native) as Arc<dyn Backend>)
-    })
+    Arc::new(|exe: PathBuf| native_here(exe).map(|n| Arc::new(n) as Arc<dyn Backend>))
 }

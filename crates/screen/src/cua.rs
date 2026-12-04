@@ -50,7 +50,11 @@ struct Conn {
 /// The driver process and the connection to it, opened when first needed.
 pub struct Cua {
     exe: PathBuf,
+    /// Variables to start the driver with, for a program that was not started from the desktop (#514).
+    env: Vec<(String, String)>,
     conn: Mutex<Option<Conn>>,
+    /// The tools called since the log was last taken (#514: shows what the driver was used for).
+    log: std::sync::Mutex<Vec<String>>,
 }
 
 fn failed(why: impl std::fmt::Display) -> Error {
@@ -62,8 +66,27 @@ impl Cua {
     pub fn new(exe: PathBuf) -> Self {
         Self {
             exe,
+            env: Vec::new(),
             conn: Mutex::new(None),
+            log: std::sync::Mutex::default(),
         }
+    }
+
+    /// Start the driver with these variables as well (where the desktop is).
+    #[must_use]
+    pub fn with_env(mut self, env: Vec<(String, String)>) -> Self {
+        self.env = env;
+        self
+    }
+
+    /// The names of the tools called since the last time this was asked.
+    pub fn take_calls(&self) -> Vec<String> {
+        std::mem::take(
+            &mut *self
+                .log
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
     }
 
     /// The driver's program.
@@ -85,6 +108,7 @@ impl Cua {
             // native Wayland windows are listed only with this; the driver's own flag, not ours
             .env("CUA_DRIVER_RS_ENABLE_WAYLAND", "1")
             .env("CUA_DRIVER_NO_MODIFY_PATH", "1")
+            .envs(self.env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -137,6 +161,10 @@ impl Cua {
     /// Call one tool. A refusal by the driver is an `Err` with its reason; a broken
     /// connection is dropped so the next call starts the driver again.
     pub async fn call(&self, tool: &str, args: Value) -> Result<Out> {
+        self.log
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(tool.to_owned());
         let mut guard = self.conn.lock().await;
         if guard.is_none() {
             *guard = Some(self.open().await?);

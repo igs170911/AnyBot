@@ -111,7 +111,16 @@ fn failed(why: impl std::fmt::Display) -> Error {
 
 /// Connect to the desktop of this session when it offers a screen copy.
 pub fn probe() -> Option<WlrShot> {
-    let conn = Connection::connect_to_env().ok()?;
+    probe_on(Connection::connect_to_env().ok()?)
+}
+
+/// The same for the Wayland socket `name` of the runtime folder `runtime` (found without the environment, #514).
+pub fn probe_at(runtime: &std::path::Path, name: &str) -> Option<WlrShot> {
+    let stream = std::os::unix::net::UnixStream::connect(runtime.join(name)).ok()?;
+    probe_on(Connection::from_socket(stream).ok()?)
+}
+
+fn probe_on(conn: Connection) -> Option<WlrShot> {
     let (globals, queue) = registry_queue_init::<State>(&conn).ok()?;
     let qh = queue.handle();
     let manager = globals.bind(&qh, 1..=3, ()).ok()?;
