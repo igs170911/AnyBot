@@ -23,6 +23,8 @@ pub(super) struct Top {
     pub(super) title: String,
     pub(super) app_id: String,
     pub(super) activated: bool,
+    /// What to ask the compositor to bring this window to the front with.
+    pub(super) handle: Option<ZwlrForeignToplevelHandleV1>,
 }
 
 #[derive(Default)]
@@ -84,6 +86,7 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for State {
     ) {
         use zwlr_foreign_toplevel_handle_v1::Event as E;
         let id = handle.id().protocol_id();
+        state.tops.entry(id).or_default().handle = Some(handle.clone());
         match event {
             E::Title { title } => state.tops.entry(id).or_default().title = title,
             E::AppId { app_id } => state.tops.entry(id).or_default().app_id = app_id,

@@ -15,6 +15,11 @@ use crate::frame::Frame;
 use crate::input::Input;
 use crate::shoot::Shoot;
 
+/// The most elements one read of a window's tree gives, and the most milliseconds it may take: every action reads it once,
+/// and a page's whole tree takes over a second (#533).
+const WALK_ELEMENTS: u32 = 120;
+const WALK_MS: u32 = 500;
+
 /// What sees and drives this computer's screen.
 pub struct Native {
     pub(crate) cua: Cua,
@@ -26,6 +31,11 @@ pub struct Native {
     shooter: Option<Arc<dyn Shoot>>,
     /// Whether to ask the driver which system permissions the app has (macOS).
     permissions: bool,
+    /// Milliseconds each action spent waiting to see the user is not moving the mouse, and pressing, since the log was last taken
+    /// (#533: the evaluation splits a step's time).
+    pub(crate) pressed: Mutex<Vec<(u64, u64)>>,
+    /// Where our own input last left the pointer: if it is somewhere else now, someone moved it (FR-scr-17).
+    pub(crate) left_at: Mutex<Option<(i32, i32)>>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -151,6 +161,8 @@ impl Native {
             scratch,
             shooter: None,
             permissions: false,
+            pressed: Mutex::new(Vec::new()),
+            left_at: Mutex::new(None),
         }
     }
 
@@ -181,6 +193,11 @@ impl Native {
         } else {
             frame.resized(w, h)
         })
+    }
+
+    /// For each action since this was last asked: the milliseconds spent checking the mouse, and pressing.
+    pub fn take_pressed(&self) -> Vec<(u64, u64)> {
+        std::mem::take(&mut *lock(&self.pressed))
     }
 
     /// The driver, to ask what it was used for.
@@ -287,13 +304,10 @@ impl Native {
         let Some((pid, id)) = pick_window(&windows, front) else {
             return Vec::new();
         };
-        let Ok(file) = self.scratch_file("window.png").await else {
-            return Vec::new();
-        };
+        // the tree only: the window's own screenshot is a second picture nobody uses (#533)
         let args = json!({"pid": pid, "window_id": id, "tree_format": "elements",
-            "screenshot_out_file": file.to_string_lossy()});
+            "include_screenshot": false, "max_elements": WALK_ELEMENTS, "timeout_ms": WALK_MS});
         let state = self.cua.call("get_window_state", args).await;
-        let _ = tokio::fs::remove_file(&file).await;
         state.map_or_else(
             |_| Vec::new(),
             |s| elements_of(&s.data, &front.program, screen),
@@ -301,7 +315,8 @@ impl Native {
     }
 
     async fn look(&self) -> Result<Shot> {
-        let frame = self.desktop().await?;
+        // the picture is the quick one when there is one: the driver's screenshot is a file written and read back
+        let frame = self.live_frame().await?;
         let front = self.front_app().await?;
         let screen = (frame.w as i32, frame.h as i32);
         let elements = self.elements(&front, screen).await;
@@ -399,5 +414,35 @@ mod tests {
         assert_eq!(ga.rgba, vec![9, 9, 9, 7]);
         assert_eq!((gray.w, gray.h), (1, 1));
         assert!(decode_png(b"not a png").is_err());
+    }
+
+    #[test]
+    fn an_indexed_picture_is_refused() {
+        let mut out = Vec::new();
+        let mut enc = png::Encoder::new(&mut out, 1, 1);
+        enc.set_color(png::ColorType::Indexed);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.set_palette(vec![1, 2, 3]);
+        let mut w = enc.write_header().expect("header");
+        w.write_image_data(&[0]).expect("data");
+        w.finish().expect("finish");
+        assert!(decode_png(&out).is_err());
+    }
+
+    #[test]
+    fn only_enabled_elements_on_the_screen_with_a_frame_are_listed_and_a_description_names_one() {
+        let state = json!({"elements": [
+            {"role": "push_button", "description": "Save", "frame": {"x": 1, "y": 2, "w": 3, "h": 4}},
+            {"role": "x", "label": "no frame"},
+            {"role": "x", "label": "off", "frame": {"x": 5000, "y": 0, "w": 3, "h": 4}},
+            {"role": "x", "label": "disabled", "enabled": false, "frame": {"x": 1, "y": 2, "w": 3, "h": 4}},
+        ]});
+        let list = elements_of(&state, "app", (100, 100));
+        assert_eq!(list.len(), 1);
+        assert_eq!(
+            (list[0].name.as_str(), list[0].role.as_str()),
+            ("Save", "push button")
+        );
+        assert!(elements_of(&json!({}), "app", (1, 1)).is_empty());
     }
 }

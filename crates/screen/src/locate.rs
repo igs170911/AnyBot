@@ -114,4 +114,13 @@ mod tests {
         assert!(env.contains(&("WAYLAND_DISPLAY".to_owned(), "wayland-3".to_owned())));
         assert!(env.iter().any(|(k, _)| k == "XDG_RUNTIME_DIR"));
     }
+
+    #[test]
+    fn the_runtime_folder_is_the_one_of_this_user_when_it_exists() {
+        let uid = std::fs::metadata("/proc/self")
+            .map(|m| m.uid())
+            .unwrap_or(0);
+        let expected = PathBuf::from(format!("/run/user/{uid}"));
+        assert_eq!(runtime_dir(), expected.is_dir().then_some(expected));
+    }
 }

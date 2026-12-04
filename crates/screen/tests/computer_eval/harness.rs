@@ -15,7 +15,10 @@ pub struct Row {
     pub action: String,
     pub ok: bool,
     pub ms: u128,
-    pub cua: Vec<String>,
+    pub cua: Vec<(String, u64)>,
+    /// Milliseconds spent checking the mouse before an action, and pressing.
+    pub guard_ms: u64,
+    pub press_ms: u64,
     pub note: String,
     pub shot: String,
 }
@@ -33,9 +36,28 @@ pub struct Eval {
     before: std::collections::HashSet<i64>,
 }
 
+/// `hyprctl` for the running Hyprland, even from a shell that does not say which one it is.
+pub fn hyprctl() -> std::process::Command {
+    let mut c = std::process::Command::new("hyprctl");
+    let uid =
+        std::fs::metadata("/proc/self").map_or(0, |m| std::os::unix::fs::MetadataExt::uid(&m));
+    let runtime = format!("/run/user/{uid}");
+    let names: Vec<String> = std::fs::read_dir(format!("{runtime}/hypr"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    if let [one] = names.as_slice() {
+        c.env("XDG_RUNTIME_DIR", &runtime)
+            .env("HYPRLAND_INSTANCE_SIGNATURE", one);
+    }
+    c
+}
+
 /// The processes that own a window on the desktop now (Hyprland).
 fn window_pids() -> std::collections::HashSet<i64> {
-    let out = std::process::Command::new("hyprctl")
+    let out = hyprctl()
         .args(["-j", "clients"])
         .output()
         .map(|o| o.stdout)
@@ -47,9 +69,19 @@ fn window_pids() -> std::collections::HashSet<i64> {
 impl Drop for Eval {
     /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number.
     fn drop(&mut self) {
-        for pid in window_pids().difference(&self.before) {
+        let mine = |before: &std::collections::HashSet<i64>| -> Vec<i64> {
+            window_pids().difference(before).copied().collect()
+        };
+        for pid in mine(&self.before) {
             let _ = std::process::Command::new("kill")
                 .arg(pid.to_string())
+                .status();
+        }
+        // a program with a "save changes?" question ignores a polite end: its windows must not stay for the next run
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        for pid in mine(&self.before) {
+            let _ = std::process::Command::new("kill")
+                .args(["-9", &pid.to_string()])
                 .status();
         }
     }
@@ -147,11 +179,28 @@ impl Eval {
         let before = SystemTime::now();
         let action = args["action"].as_str().unwrap_or("").to_owned();
         self.native.driver().take_calls();
+        self.native.take_pressed();
         let t = Instant::now();
-        let out = self.tool.run(args, ctx).await;
+        let mut out = self.tool.run(args.clone(), ctx).await;
+        let mut retried = false;
+        // the tool does not press into another program than the one it last saw (FR-scr-6) and says to look first; a window
+        // that was still closing makes it so, and a person looks and goes on
+        if out.is_error && out.text.contains("先 screenshot") {
+            let (look_ctx, _stop2) = self.setup.ctx(&format!("s{n}-look"));
+            self.tool
+                .run(serde_json::json!({"action":"screenshot"}), look_ctx)
+                .await;
+            let (again_ctx, _stop3) = self.setup.ctx(&format!("s{n}-again"));
+            out = self.tool.run(args, again_ctx).await;
+            retried = true;
+        }
         let ms = t.elapsed().as_millis();
-        let mut calls = self.native.driver().take_calls();
-        calls.dedup();
+        let calls = self.native.driver().take_calls();
+        let (guard_ms, press_ms) = self
+            .native
+            .take_pressed()
+            .iter()
+            .fold((0, 0), |a, p| (a.0 + p.0, a.1 + p.1));
         let verdict = if out.is_error {
             Err(out.text.clone())
         } else {
@@ -168,7 +217,15 @@ impl Eval {
             ok: verdict.is_ok(),
             ms,
             cua: calls,
-            note: verdict.err().unwrap_or_default(),
+            guard_ms,
+            press_ms,
+            note: verdict.err().unwrap_or_else(|| {
+                if retried {
+                    "looked first and pressed again".to_owned()
+                } else {
+                    String::new()
+                }
+            }),
             shot,
         });
         out
@@ -186,6 +243,7 @@ impl Eval {
     /// Look until the screen's text has `needle` (a program, a title, an element), up to `secs`; a slow program is waited for like a person would.
     pub async fn wait_for(&mut self, label: &str, needle: &str, secs: u64) -> ToolOutput {
         let end = Instant::now() + std::time::Duration::from_secs(secs);
+        let first_row = self.rows.len();
         loop {
             let want = needle.to_owned();
             let out = self
@@ -201,8 +259,21 @@ impl Eval {
                     },
                 )
                 .await;
-            if out.text.contains(needle) || Instant::now() >= end {
+            if out.text.contains(needle) {
+                // the looks before it only waited: they are not failures
+                for r in self.rows.iter_mut().skip(first_row) {
+                    r.ok = true;
+                    r.note = "waited".to_owned();
+                }
                 return out;
+            }
+            if Instant::now() >= end {
+                return out;
+            }
+            // LibreOffice's "tip of the day" comes up over a document on a fresh profile; a person closes it and goes on
+            if out.text.contains("Show tips on startup") {
+                let key = serde_json::json!({"action":"key","key":"Escape"});
+                self.step("close the tip of the day", key, |_| Ok(())).await;
             }
             tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
         }
@@ -258,26 +329,67 @@ impl Eval {
         }
     }
 
+    /// The most milliseconds a step of this action should take on an idle desktop (#533); `None` for no target.
+    fn target(action: &str) -> Option<u128> {
+        match action {
+            "click" | "key" | "scroll" | "drag" => Some(600),
+            "type" => Some(1500),
+            "screenshot" | "zoom" => Some(400),
+            _ => None,
+        }
+    }
+
+    /// The table of steps and, per kind of action, how many there were, the middle and the slowest time.
     pub fn finish(&self) {
         let mut md = format!("# Computer evaluation: {}\n\n", self.name);
         md.push_str(&format!(
-            "Seeing (screenshot, windows, element list) is cua-driver `{}`: its tool names are in the column below. Pressing (pointer, keys, typing) is our own `{}` input; only `open_app` goes to cua-driver (`launch_app`).\n\n",
+            "Seeing (screenshot, windows, element list) is cua-driver `{}`. Pressing (pointer, keys, typing) is our own `{}` input; only `open_app` goes to cua-driver (`launch_app`). Times are milliseconds: `ms` is the whole step, `cua` the time inside driver calls, `guard` the check that nobody else moves the mouse, `press` our own input, `rest` is what is left (our own work, waiting for the picture to settle).\n\n",
             self.version,
             self.native.presser()
         ));
-        md.push_str("| # | step | action | pressed by | ok | ms | cua-driver calls | note | picture |\n|---|---|---|---|---|---|---|---|---|\n");
+        md.push_str("| # | step | action | pressed by | ok | ms | target | cua | guard | press | rest | cua-driver calls | note | picture |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         for r in &self.rows {
+            let cua: u64 = r.cua.iter().map(|c| c.1).sum();
+            let rest = (r.ms as i128 - i128::from(cua + r.guard_ms + r.press_ms)).max(0);
+            let calls: Vec<String> = r.cua.iter().map(|c| format!("{} {}", c.0, c.1)).collect();
             md.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 r.n,
                 r.label,
                 r.action,
                 self.pressed_by(&r.action),
                 if r.ok { "yes" } else { "NO" },
                 r.ms,
-                r.cua.join(", "),
+                Self::target(&r.action).map_or(String::new(), |t| t.to_string()),
+                cua,
+                r.guard_ms,
+                r.press_ms,
+                rest,
+                calls.join(", "),
                 r.note.replace('\n', " ").replace('|', "/"),
                 r.shot
+            ));
+        }
+        md.push_str("\n| action | steps | median ms | slowest ms | target | over target |\n|---|---|---|---|---|---|\n");
+        let mut kinds: Vec<&str> = self.rows.iter().map(|r| r.action.as_str()).collect();
+        kinds.sort_unstable();
+        kinds.dedup();
+        for k in kinds {
+            let mut ms: Vec<u128> = self
+                .rows
+                .iter()
+                .filter(|r| r.action == k)
+                .map(|r| r.ms)
+                .collect();
+            ms.sort_unstable();
+            let target = Self::target(k);
+            let over = target.map_or(0, |t| ms.iter().filter(|m| **m > t).count());
+            md.push_str(&format!(
+                "| {k} | {} | {} | {} | {} | {over} |\n",
+                ms.len(),
+                ms[ms.len() / 2],
+                ms[ms.len() - 1],
+                target.map_or(String::new(), |t| t.to_string()),
             ));
         }
         let passed = self.rows.iter().filter(|r| r.ok).count();
@@ -286,5 +398,13 @@ impl Eval {
             self.rows.len()
         ));
         let _ = std::fs::write(self.dir.join("report.md"), md);
+        // a step that failed fails the evaluation (#533): "test result: ok" must mean it all worked
+        let failed: Vec<String> = self
+            .rows
+            .iter()
+            .filter(|r| !r.ok)
+            .map(|r| format!("{} {} ({})", r.n, r.label, r.note))
+            .collect();
+        assert!(failed.is_empty(), "steps that failed: {failed:?}");
     }
 }

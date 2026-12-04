@@ -144,6 +144,17 @@ async fn drag_into_folder(e: &mut Eval, dir: &std::path::Path) {
     .await;
 }
 
+/// The address of the window that has the focus (Hyprland), to tell two windows of one program apart.
+fn active_window() -> String {
+    let out = super::harness::hyprctl()
+        .args(["-j", "activewindow"])
+        .output()
+        .map(|o| o.stdout)
+        .unwrap_or_default();
+    let v: serde_json::Value = serde_json::from_slice(&out).unwrap_or_default();
+    v["address"].as_str().unwrap_or("").to_owned()
+}
+
 /// Alt+Tab to another window and back; the program in front must change and come back.
 async fn switch_windows(e: &mut Eval) {
     e.step(
@@ -167,13 +178,15 @@ async fn switch_windows(e: &mut Eval) {
             .to_owned()
     };
     let before = program(&first.text);
+    let window_before = active_window();
     e.step("alt+tab", json!({"action":"key","key":"alt+Tab"}), any)
         .await;
     pause(800).await;
     let after = e
         .step("look after alt+tab", json!({"action":"screenshot"}), any)
         .await;
-    let moved = program(&after.text) != before;
+    // two windows of one program (a file manager's second window) have the same program name: the compositor says which window has the focus
+    let moved = program(&after.text) != before || active_window() != window_before;
     e.mark_last(moved, &format!("the window in front changed: {moved}"));
     e.step(
         "close this window",

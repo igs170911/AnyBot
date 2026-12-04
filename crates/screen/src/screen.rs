@@ -20,10 +20,25 @@ use crate::words;
 /// How long to wait for a picture to stop changing (FR-scr-5).
 pub const SETTLE_MAX: Duration = Duration::from_secs(1);
 
+/// How long "the backend works" is believed without asking again (#533: asking costs a driver call per action).
+const READY_FOR: Duration = Duration::from_secs(5);
+/// How long the screen may look the same before its numbered elements are read again.
+const SEEN_FOR: Duration = Duration::from_secs(30);
+
+/// The last full look and the quick picture taken just before it: when the quick picture is the same again, so is
+/// everything the full look found (#533).
+struct Looked {
+    glance: u64,
+    shot: Shot,
+    at: Instant,
+}
+
 #[derive(Default)]
 struct Shared {
     tables: Mutex<HashMap<i64, Table>>,
     asks: AtomicU64,
+    ready_until: Mutex<Option<Instant>>,
+    looked: Mutex<Option<Looked>>,
 }
 
 /// The screen tool's state; cheap to clone.
@@ -91,14 +106,75 @@ impl Screen {
 
     /// `Ok` when the backend works, else the reason as the model reads it.
     pub(crate) async fn ready(&self) -> Result<(), String> {
+        if lock(&self.shared.ready_until).is_some_and(|t| t > Instant::now()) {
+            return Ok(());
+        }
         match self.backend.status().await {
-            Status::Ready => Ok(()),
-            Status::NotReady(n) => Err(words::not_ready(&n)),
+            Status::Ready => {
+                *lock(&self.shared.ready_until) = Some(Instant::now() + READY_FOR);
+                Ok(())
+            }
+            Status::NotReady(n) => {
+                *lock(&self.shared.ready_until) = None;
+                Err(words::not_ready(&n))
+            }
         }
     }
 
+    /// The quick picture: only the pixels, as cheap as the backend can give them.
+    async fn glance(&self) -> Result<u64, String> {
+        let frame = self.backend.live().await.map_err(|e| said(&e))?;
+        Ok(frame.fingerprint())
+    }
+
+    /// The screen as it is now, with its elements. When the pixels are the same as at the last full look, that look is
+    /// still true and is not made again (#533: one look per action, not three).
     pub(crate) async fn shot(&self) -> Result<Shot, String> {
-        self.backend.shot().await.map_err(|e| said(&e))
+        let glance = self.glance().await.ok();
+        let same = glance.and_then(|g| {
+            let looked = lock(&self.shared.looked);
+            let l = looked.as_ref()?;
+            (l.glance == g && l.at.elapsed() < SEEN_FOR).then(|| l.shot.clone())
+        });
+        if let Some(mut shot) = same {
+            // the program in front can change without a pixel changing
+            if let Ok(front) = self.backend.front().await {
+                shot.front = front;
+            }
+            return Ok(shot);
+        }
+        let shot = self.backend.shot().await.map_err(|e| said(&e))?;
+        *lock(&self.shared.looked) = Some(Looked {
+            glance: shot.frame.fingerprint(),
+            shot: shot.clone(),
+            at: Instant::now(),
+        });
+        Ok(shot)
+    }
+
+    /// The look once the picture has stopped changing, for at most a second (FR-scr-5). The quick pictures are compared
+    /// first, because they cost almost nothing; the elements are read once after that, which takes longer than a
+    /// pause, and a quick picture afterwards that is the one the look was made of says nothing moved meanwhile (#533).
+    pub(crate) async fn settled(&self) -> Result<Shot, String> {
+        let end = Instant::now() + SETTLE_MAX;
+        // what an action does shows a moment later: the first picture is not taken at once
+        tokio::time::sleep(self.settle).await;
+        loop {
+            let mut prev = self.glance().await?;
+            while Instant::now() < end {
+                tokio::time::sleep(self.settle).await;
+                let cur = self.glance().await?;
+                let same = cur == prev;
+                prev = cur;
+                if same {
+                    break;
+                }
+            }
+            let shot = self.shot().await?;
+            if prev == shot.frame.fingerprint() || Instant::now() >= end {
+                return Ok(shot);
+            }
+        }
     }
 
     pub(crate) async fn front(&self) -> Result<App, String> {
@@ -139,19 +215,15 @@ impl Screen {
         Ok(self.see(ctx, shot).await)
     }
 
-    /// The picture once it has stopped changing, for at most a second (FR-scr-5).
-    pub(crate) async fn settled(&self) -> Result<Shot, String> {
-        let end = Instant::now() + SETTLE_MAX;
-        let mut prev = self.shot().await?;
-        loop {
-            tokio::time::sleep(self.settle).await;
-            let cur = self.shot().await?;
-            let same = cur.frame.fingerprint() == prev.frame.fingerprint();
-            prev = cur;
-            if same || Instant::now() >= end {
-                return Ok(prev);
-            }
-        }
+    /// How long a program may take to catch up with typed text before the screen is looked at: the keys are sent faster
+    /// than a page handles them, and its title and fields follow a moment later (#533). Nothing for other actions.
+    pub(crate) fn typing_wait(&self, args: &serde_json::Value) -> Duration {
+        let chars = args
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .map_or(0, |t| t.chars().count());
+        let chars = u32::try_from(chars).unwrap_or(u32::MAX);
+        (self.settle * chars / 20).min(self.settle * 6)
     }
 
     /// The program that was in front when this Bot last looked.
@@ -208,5 +280,23 @@ impl Screen {
 impl std::fmt::Debug for Screen {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Screen")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::FakeScreen;
+    use anybot_tools::test_support::AllowAll;
+
+    #[test]
+    fn typed_text_is_given_time_to_catch_up_in_proportion_and_other_actions_none() {
+        let s = Screen::new(Arc::new(FakeScreen::demo()), Arc::new(AllowAll))
+            .with_settle(Duration::from_millis(100));
+        let wait = |text: &str| s.typing_wait(&json!({"action": "type", "text": text}));
+        assert_eq!(wait(""), Duration::ZERO);
+        assert_eq!(wait(&"x".repeat(20)), Duration::from_millis(100));
+        assert_eq!(wait(&"x".repeat(1000)), Duration::from_millis(600));
+        assert_eq!(s.typing_wait(&json!({"action": "key"})), Duration::ZERO);
     }
 }
