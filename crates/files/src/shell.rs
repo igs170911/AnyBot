@@ -196,7 +196,24 @@ pub async fn ended_text(
         text.push('\n');
         text.push_str(words::AUTOMATION_DENIED);
     }
+    if wants_window(&text, code) {
+        text.push('\n');
+        text.push_str(words::NO_WINDOW);
+    }
     output::for_model(&ctx.db, &text)
+}
+
+/// The typical output of a desktop program that was started without a display.
+fn wants_window(text: &str, code: i32) -> bool {
+    const NO_DISPLAY: [&str; 5] = [
+        "cannot open display",
+        "Cannot open display",
+        "Failed to connect to the X server",
+        "Failed to connect to Wayland display",
+        "could not connect to display",
+    ];
+    NO_DISPLAY.iter().any(|s| text.contains(s))
+        || (code == 134 && text.contains("Gtk") && text.contains("assert"))
 }
 
 async fn pipe_result(

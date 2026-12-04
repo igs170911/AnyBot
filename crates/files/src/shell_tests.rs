@@ -268,6 +268,20 @@ async fn an_apple_event_refused_by_macos_says_which_switch_to_turn_on() {
 }
 
 #[tokio::test]
+async fn a_program_that_wants_a_window_is_pointed_at_open_app() {
+    let r = rig("shell-ended-window").await;
+    let ctx = r.ctx();
+    let said = "Gtk-WARNING **: cannot open display: ";
+    let text = ended_text(&r.files, &ctx, &r.work, 1, said).await;
+    assert!(text.ends_with(words::NO_WINDOW), "{text}");
+    let gtk = "Gtk:ERROR:gtkwindow.c: assertion failed";
+    let text = ended_text(&r.files, &ctx, &r.work, 134, gtk).await;
+    assert!(text.contains("open_app"), "{text}");
+    let other = ended_text(&r.files, &ctx, &r.work, 1, "no such file").await;
+    assert!(!other.contains("open_app"), "{other}");
+}
+
+#[tokio::test]
 async fn a_terminal_command_that_ends_at_once_returns_its_screen() {
     let r = rig("shell-pty-end").await;
     let o = sh(
