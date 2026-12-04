@@ -170,3 +170,157 @@ pub fn hand(name: &str) -> Hand {
         dir,
     }
 }
+impl Rig {
+    /// The host stops: its port is closed and its connections end.
+    pub fn shut(&self) {
+        self.task.abort();
+    }
+}
+
+use anybot_machine::{Caps, Ended, Hand as Runner, SessionCheck, pair};
+use anybot_tools::{BoxFuture, PermitCheck, Tool, ToolContext, ToolOutput, guarded};
+use serde_json::{Value, json};
+use tokio::sync::watch;
+
+type Body = Arc<dyn Fn(Value, ToolContext) -> BoxFuture<'static, ToolOutput> + Send + Sync>;
+
+/// A tool made of a closure.
+pub struct Fake {
+    name: &'static str,
+    body: Body,
+}
+
+impl Fake {
+    pub fn tool<F>(name: &'static str, f: F) -> Arc<dyn Tool>
+    where
+        F: Fn(Value, ToolContext) -> BoxFuture<'static, ToolOutput> + Send + Sync + 'static,
+    {
+        Arc::new(Self {
+            name,
+            body: Arc::new(f),
+        })
+    }
+}
+
+impl Tool for Fake {
+    fn name(&self) -> &str {
+        self.name
+    }
+    fn description(&self) -> &str {
+        "a test tool"
+    }
+    fn schema(&self) -> Value {
+        json!({"type": "object", "properties": {}})
+    }
+    fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        (self.body)(args, ctx)
+    }
+}
+
+pub fn caps() -> Caps {
+    Caps::here(false, false, true)
+}
+
+/// A host and a paired hand that is connected and running `tools`.
+pub struct Connected {
+    pub rig: Rig,
+    pub machine: i64,
+    pub stop: watch::Sender<bool>,
+    pub _task: tokio::task::JoinHandle<Ended>,
+    pub _hand: Hand,
+    pub bot: i64,
+    pub thread: i64,
+    pub certs: Certs,
+}
+
+pub async fn connected(
+    name: &str,
+    timing: Timing,
+    tools: impl FnOnce() -> Vec<Arc<dyn Tool>>,
+) -> Connected {
+    let setup = anybot_tools::test_support::setup(&format!("machine-{name}"), 0).await;
+    ok(setup.db.ensure_host_name("main".into()).await, "host name");
+    let certs = certs("Test Root");
+    let rig = rig_with(setup.db.clone(), &certs, timing).await;
+    let hand = hand(&format!("{name}-hand"));
+    ok(rig.db.open_pair_code("123456").await, "code");
+    let saved = ok(
+        pair(
+            &rig.addr,
+            "123456",
+            "nas",
+            caps(),
+            (&hand.db, &hand.vault, &hand.dir),
+        )
+        .await,
+        "pair",
+    );
+    let key = ok(
+        hand.vault
+            .reveal_for_request(&hand.db, saved.key_secret_id)
+            .await,
+        "key",
+    )
+    .unwrap_or_default();
+    let machine = saved.machine_id;
+    let check = SessionCheck::default();
+    let permit_check: Arc<dyn PermitCheck> = Arc::new(check.clone());
+    let tools = guarded(tools(), &permit_check);
+    let runner = Runner::new(
+        (saved, key, caps()),
+        (hand.db.clone(), hand.dir.clone()),
+        tools,
+        check,
+        timing,
+    );
+    let (stop, stop_rx) = watch::channel(false);
+    let task = tokio::spawn(async move { runner.run(stop_rx).await });
+    let conn = Connected {
+        rig,
+        machine,
+        stop,
+        _task: task,
+        _hand: hand,
+        bot: setup.bot,
+        thread: setup.thread,
+        certs,
+    };
+    conn.wait_online().await;
+    conn
+}
+
+impl Connected {
+    pub async fn wait_online(&self) {
+        for _ in 0..100 {
+            if self.rig.hub.is_online(self.machine) {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        unreachable!("the hand never came online");
+    }
+}
+
+impl Connected {
+    /// What a tool of the host's thread runs with, and the stop switch.
+    pub fn ctx(&self, call_id: &str) -> (ToolContext, watch::Sender<bool>) {
+        let (tx, stop) = watch::channel(false);
+        let ctx = ToolContext {
+            db: self.rig.db.clone(),
+            bot_id: self.bot,
+            thread_id: self.thread,
+            turn_id: 1,
+            step: 1,
+            call_id: call_id.into(),
+            stop,
+            permit: anybot_tools::Permit::unchecked(),
+        };
+        (ctx, tx)
+    }
+}
+
+impl Drop for Connected {
+    fn drop(&mut self) {
+        let _ = self.stop.send(true);
+    }
+}

@@ -1,0 +1,201 @@
+//! Calls to a hand over real TLS and WebSocket: results, big results, cancel, the permit, offline, reconnect.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+use anybot_machine::{Msg, Timing};
+use anybot_tools::ToolOutput;
+use serde_json::json;
+
+use super::support::{Connected, Fake, connected, rig_on};
+
+fn echo() -> Arc<dyn anybot_tools::Tool> {
+    Fake::tool("echo", |args, _ctx| {
+        Box::pin(async move {
+            ToolOutput::ok(format!(
+                "echo {}",
+                args["text"].as_str().unwrap_or_default()
+            ))
+            .with_detail(json!({"n": 1}))
+        })
+    })
+}
+
+async fn call(c: &Connected, tool: &str, args: serde_json::Value, id: &str) -> ToolOutput {
+    let (ctx, _stop) = c.ctx(id);
+    c.rig.hub.call(c.machine, tool, args, ctx).await
+}
+
+// FR-mach-8
+#[tokio::test]
+async fn a_call_runs_on_the_hand_and_comes_back_with_its_detail() {
+    let c = connected("call-echo", Timing::default(), || vec![echo()]).await;
+    let out = call(&c, "echo", json!({"text": "hi"}), "c1").await;
+    assert_eq!(out, ToolOutput::ok("echo hi").with_detail(json!({"n": 1})));
+    let missing = call(&c, "nope", json!({}), "c2").await;
+    assert!(missing.is_error);
+}
+
+// NFR-mach-1
+#[tokio::test]
+async fn the_trip_to_the_hand_and_back_takes_under_50_ms() {
+    let c = connected("call-speed", Timing::default(), || vec![echo()]).await;
+    let began = Instant::now();
+    for i in 0..100 {
+        let out = call(&c, "echo", json!({"text": "x"}), &format!("c{i}")).await;
+        assert!(!out.is_error);
+    }
+    let each = began.elapsed() / 100;
+    assert!(each < Duration::from_millis(50), "{each:?} per call");
+}
+
+#[tokio::test]
+async fn a_big_result_comes_in_pieces_and_joins_back() {
+    let big = Fake::tool("big", |_a, _c| {
+        Box::pin(async { ToolOutput::ok("字".repeat(500_000)) })
+    });
+    let c = connected("call-big", Timing::default(), || vec![big]).await;
+    let out = call(&c, "big", json!({}), "c1").await;
+    assert_eq!(out.text.chars().count(), 500_000);
+    assert!(!out.is_error);
+}
+
+#[tokio::test]
+async fn stop_reaches_the_tool_on_the_hand() {
+    let saw = Arc::new(AtomicUsize::new(0));
+    let s = saw.clone();
+    let slow = Fake::tool("slow", move |_a, mut ctx| {
+        let s = s.clone();
+        Box::pin(async move {
+            ctx.cancelled().await;
+            s.fetch_add(1, Ordering::SeqCst);
+            ToolOutput::error("stopped on the hand")
+        })
+    });
+    let c = connected("call-stop", Timing::default(), || vec![slow]).await;
+    let (ctx, stop) = c.ctx("c1");
+    let hub = c.rig.hub.clone();
+    let machine = c.machine;
+    let run = tokio::spawn(async move { hub.call(machine, "slow", json!({}), ctx).await });
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    stop.send(true).unwrap();
+    let out = run.await.unwrap();
+    assert_eq!(out.text, "stopped on the hand");
+    assert_eq!(saw.load(Ordering::SeqCst), 1);
+}
+
+// FR-mach-8, NFR-sys-15
+#[tokio::test]
+async fn the_hand_refuses_a_call_without_the_hosts_permit() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let r = ran.clone();
+    let count = Fake::tool("count", move |_a, _c| {
+        let r = r.clone();
+        Box::pin(async move {
+            r.fetch_add(1, Ordering::SeqCst);
+            ToolOutput::ok("ran")
+        })
+    });
+    let c = connected("call-permit", Timing::default(), || vec![count]).await;
+    // sent straight to the hand: no permit, or one signed with a key of another session
+    let bad = |id: &str, permit: String| Msg::Call {
+        id: id.into(),
+        tool: "count".into(),
+        args: json!({}),
+        permit,
+        bot_id: c.bot,
+        thread_id: c.thread,
+        turn_id: 1,
+        step: 1,
+        call_id: id.into(),
+        fill: None,
+    };
+    let forged = anybot_machine::sign(
+        "another-session",
+        c.bot,
+        "p2",
+        "count",
+        &json!({}),
+        i64::MAX / 2,
+    );
+    assert!(c.rig.hub.send_to(c.machine, bad("p1", String::new())).await);
+    assert!(c.rig.hub.send_to(c.machine, bad("p2", forged)).await);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        ran.load(Ordering::SeqCst),
+        0,
+        "it ran without a good permit"
+    );
+    // the same tool through the host runs
+    let out = call(&c, "count", json!({}), "c3").await;
+    assert_eq!(out.text, "ran");
+    assert_eq!(ran.load(Ordering::SeqCst), 1);
+}
+
+// FR-mach-14
+#[tokio::test]
+async fn a_hand_that_is_gone_answers_offline_at_once() {
+    let c = connected("call-offline", Timing::default(), || vec![echo()]).await;
+    let _ = c.stop.send(true);
+    for _ in 0..50 {
+        if !c.rig.hub.is_online(c.machine) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let began = Instant::now();
+    let out = call(&c, "echo", json!({"text": "x"}), "c1").await;
+    assert!(out.is_error && out.text.contains("nas"), "{}", out.text);
+    assert!(began.elapsed() < Duration::from_secs(1));
+}
+
+// NFR-mach-3
+#[tokio::test]
+async fn a_hand_comes_back_after_the_host_restarts_with_growing_waits() {
+    let timing = Timing {
+        beat: Duration::from_millis(100),
+        dead: Duration::from_millis(400),
+        backoff_start: Duration::from_millis(50),
+        backoff_max: Duration::from_millis(400),
+    };
+    let c = connected("call-restart", timing, || vec![echo()]).await;
+    let port: u16 = c.rig.addr.rsplit(':').next().unwrap().parse().unwrap();
+    let db = c.rig.db.clone();
+    // the host goes away; something answers the port and hangs up, so the tries can be counted
+    let (certs, machine) = (c.certs.clone(), c.machine);
+    c.rig.shut();
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+        .await
+        .unwrap();
+    let mut gaps = Vec::new();
+    let mut last = Instant::now();
+    let until = Instant::now() + Duration::from_millis(1200);
+    while Instant::now() < until {
+        if let Ok(Ok((s, _))) =
+            tokio::time::timeout(Duration::from_millis(300), listener.accept()).await
+        {
+            gaps.push(last.elapsed());
+            last = Instant::now();
+            drop(s);
+        }
+    }
+    drop(listener);
+    assert!(gaps.len() >= 3, "{gaps:?}");
+    assert!(gaps[2] > gaps[0], "waits did not grow: {gaps:?}");
+    assert!(
+        gaps.iter().all(|g| *g < Duration::from_millis(800)),
+        "{gaps:?}"
+    );
+    // the host is back: the hand is online again within the longest wait
+    let back = rig_on(db, &certs, timing, port).await;
+    let began = Instant::now();
+    while !back.hub.is_online(machine) {
+        assert!(
+            began.elapsed() < Duration::from_secs(3),
+            "the hand did not come back"
+        );
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
