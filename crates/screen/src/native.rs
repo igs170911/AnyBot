@@ -284,3 +284,33 @@ impl Backend for Native {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn png_of(color: png::ColorType, data: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut enc = png::Encoder::new(&mut out, 1, 1);
+        enc.set_color(color);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().expect("header");
+        w.write_image_data(data).expect("data");
+        w.finish().expect("finish");
+        out
+    }
+
+    #[test]
+    fn every_png_color_type_becomes_rgba_pixels() {
+        let rgb = decode_png(&png_of(png::ColorType::Rgb, &[1, 2, 3])).expect("rgb");
+        assert_eq!(rgb.rgba, vec![1, 2, 3, 255]);
+        let rgba = decode_png(&png_of(png::ColorType::Rgba, &[1, 2, 3, 4])).expect("rgba");
+        assert_eq!(rgba.rgba, vec![1, 2, 3, 4]);
+        let gray = decode_png(&png_of(png::ColorType::Grayscale, &[9])).expect("gray");
+        assert_eq!(gray.rgba, vec![9, 9, 9, 255]);
+        let ga = decode_png(&png_of(png::ColorType::GrayscaleAlpha, &[9, 7])).expect("ga");
+        assert_eq!(ga.rgba, vec![9, 9, 9, 7]);
+        assert_eq!((gray.w, gray.h), (1, 1));
+        assert!(decode_png(b"not a png").is_err());
+    }
+}

@@ -227,4 +227,16 @@ mod tests {
         }
         assert!(say("something_new", Value::Null).contains("something_new"));
     }
+
+    #[test]
+    fn the_short_sentences_carry_their_arguments() {
+        assert!(header("Writer", "", 10, 20).contains("10×20"));
+        assert!(header("Writer", "doc", 10, 20).contains("（doc）"));
+        assert!(front_changed("A", "B").contains('A') && front_changed("A", "B").contains('B'));
+        assert!(bad_steps(40).contains("40"));
+        assert!(in_use("小幫手").contains("小幫手"));
+        assert!(stopped().contains("停止"));
+        assert!(opened("Writer").contains("Writer"));
+        assert!(opened_not_front("Writer", "Term").contains("Term"));
+    }
 }
