@@ -9,5 +9,9 @@
   "server": 93,
   "store": 94,
   "tools": 95,
-  "web": 95
+  "web": 95,
+  "browser": 90,
+  "machine": 89,
+  "memory": 93,
+  "skills": 96
 }
