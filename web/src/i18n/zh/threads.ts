@@ -80,7 +80,7 @@ export const threads = {
     segBrowser: "瀏覽器",
     driving: "你在操作",
     driveLabel: "點這裡操作 Bot 的瀏覽器",
-    open: "打開即時畫面",
+    open: "Bot 的畫面",
     screenTitle: "{machine} 的螢幕",
     screenAlt: "{machine} 的螢幕現在的畫面",
     screenNone: "這台機器沒有螢幕",

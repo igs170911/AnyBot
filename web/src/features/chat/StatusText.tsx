@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { type Key, t, useT } from "../../i18n";
-import { RowButton } from "../../ui/RowButton";
 import type { FaceMood } from "./chatState";
 
 /** The keys of the old app's phrases, each list turning every 3 seconds. */
@@ -22,22 +21,9 @@ const LABEL = {
  * What the Bot is doing, next to its face: while working a shimmering phrase
  * that changes every 3 seconds; otherwise a plain bold word, no motion.
  */
-export function StatusText(props: {
-  mood: FaceMood;
-  override?: string;
-  /** Makes the text a button (the Bot's picture opens in the drawer). */
-  onOpen?: () => void;
-}) {
+export function StatusText(props: { mood: FaceMood; override?: string }) {
   useT();
-  const { mood, override, onOpen } = props;
-  const text = <PlainStatus mood={mood} override={override} />;
-  return onOpen ? (
-    <RowButton className="mood-open" onClick={onOpen}>
-      {text}
-    </RowButton>
-  ) : (
-    text
-  );
+  return <PlainStatus mood={props.mood} override={props.override} />;
 }
 
 function PlainStatus(props: { mood: FaceMood; override?: string }) {

@@ -113,15 +113,14 @@ function setup(kind: "screen" | "browser" = "screen") {
 
 describe("the status line at the Bot's picture", () => {
   // FR-scr-14
-  it("its_text_opens_the_drawer_and_there_is_no_take_over_button_in_the_line", async () => {
+  it("a_visible_button_opens_the_drawer_and_there_is_no_take_over_button_in_the_line", async () => {
     setup();
-    const words = t("chat.activity.screen", { machine: "studio" });
-    await screen.findByText(words);
-    // the line is clickable once the server has said the Bot has a picture
-    await waitFor(() => {
-      fireEvent.click(screen.getByText(words));
-      expect(screen.getByTestId("live").textContent).toContain('"open":true');
-    });
+    await screen.findByText(t("chat.activity.screen", { machine: "studio" }));
+    // the button shows once the server has said the Bot has a picture
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("threads.live.open") }),
+    );
+    expect(screen.getByTestId("live").textContent).toContain('"open":true');
     expect(
       screen.queryByRole("button", { name: t("threads.live.takeOver") }),
     ).toBeNull();
