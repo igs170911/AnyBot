@@ -39,6 +39,16 @@ export function Drawer({
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [onClose]);
+  // a wide drawer that does not cover the window makes the page move aside (drawer.css)
+  const beside = size === "wide" && !full;
+  useEffect(() => {
+    if (!beside) return;
+    const root = document.documentElement;
+    root.dataset.sideWide = "true";
+    return () => {
+      delete root.dataset.sideWide;
+    };
+  }, [beside]);
   return (
     <aside
       className="ui-drawer"
