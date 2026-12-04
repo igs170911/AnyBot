@@ -252,3 +252,6 @@ pub(super) async fn pump(state: AppState, m: Machine, tx: mpsc::Sender<Down>, po
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod socket_tests;

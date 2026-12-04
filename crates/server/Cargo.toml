@@ -58,4 +58,7 @@ anybot-skills = { version = "0.1.0", path = "../skills", features = ["test-suppo
 anybot-screen = { version = "0.1.0", path = "../screen", features = ["test-support"] }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 http-body-util = "0.1.5"
+# a real WebSocket client for the live view's socket (already in the build through the browser and machine crates)
+tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["connect", "handshake"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink"] }
 tower = { version = "0.5.3", features = ["util"] }
