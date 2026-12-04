@@ -99,7 +99,12 @@ function AskLine({ step }: { step: StepLine }) {
         {stateLabel(step.state)}
       </StatusPill>
       <b>{t("chat.steps.asked")}</b>
-      <BotLink id={d.bot_id} name={args.bot ?? ""} thread={d.thread_id} />
+      <BotLink
+        id={d.bot_id}
+        name={args.bot ?? ""}
+        thread={d.thread_id}
+        seq={d.seq}
+      />
       <span className="step-args">{args.question ?? ""}</span>
     </div>
   );

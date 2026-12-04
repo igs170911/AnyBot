@@ -50,24 +50,23 @@ export function GroupPlus({ chat, members }: { chat: Bot; members: Bot[] }) {
 /** The members matching what follows the `@`, to pick with the arrow keys. */
 export function MentionList({
   matches,
+  label,
   active,
   pick,
   anchor,
 }: {
-  matches: Bot[];
+  matches: { id: number; name: string }[];
+  /** What the list is of: the members, or the Bots that can be asked. */
+  label: string;
   active: number;
-  pick: (b: Bot) => void;
+  pick: (b: { id: number; name: string }) => void;
   /** The input box it opens above. */
   anchor: RefObject<HTMLElement | null>;
 }) {
   useT();
   const pop = usePlacement<HTMLUListElement>(true, anchor, { side: "above" });
   return (
-    <ul
-      className="mention-list"
-      aria-label={t("chat.composer.members")}
-      ref={pop}
-    >
+    <ul className="mention-list" aria-label={label} ref={pop}>
       {matches.map((m, i) => (
         <li key={m.id}>
           <RowButton

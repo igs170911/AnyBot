@@ -94,6 +94,16 @@ async function chatCases(page: Page, tag: string) {
   );
   await smile.click();
 
+  // the @ list of the Bots this one can ask
+  const input = page.getByLabel("訊息");
+  await input.fill("@夥");
+  await expand(
+    page,
+    `${tag}-ask-list`,
+    page.getByRole("list", { name: "可以找的 Bot" }),
+    input,
+  );
+  await input.fill("");
   // the send arrow's menu, with a queued line above the box
   await say("慢慢說");
   await expect(page.locator(".reply .text").last()).toHaveText("第一段");

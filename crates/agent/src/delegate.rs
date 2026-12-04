@@ -194,13 +194,6 @@ impl Agent {
             Err(why) => return Ok(ToolOutput::error(why)),
         };
         let me = bots.iter().find(|b| b.id == ctx.bot_id);
-        let asked_by = json!({
-            "bot_id": ctx.bot_id,
-            "name": me.map_or("?", |b| b.name.as_str()),
-            "thread_id": ctx.thread_id,
-            "turn_id": ctx.turn_id,
-            "chain": chain,
-        });
         let title: String = format!("@{}", me.map_or("?", |b| b.name.as_str()))
             .chars()
             .take(40)
@@ -210,13 +203,23 @@ impl Agent {
             .asked_thread(target.id, ctx.bot_id, title)
             .await?
             .ok_or(crate::error::Error::NotFound)?;
-        let link = json!({ "kind": "asked_bot", "bot_id": target.id, "thread_id": thread.id });
+        let mut link = json!({ "kind": "asked_bot", "bot_id": target.id, "thread_id": thread.id });
         // the link is there while the Bot works, so the user can open its conversation
         let live = json!({ "id": ctx.call_id, "text": "", "detail": link });
-        ctx.emit("tool.progress", &live).await?;
-        let (mut ended, mut stop) = self
+        let call_seq = ctx.emit("tool.progress", &live).await?;
+        let asked_by = json!({
+            "bot_id": ctx.bot_id,
+            "name": me.map_or("?", |b| b.name.as_str()),
+            "thread_id": ctx.thread_id,
+            "turn_id": ctx.turn_id,
+            "seq": call_seq,
+            "chain": chain,
+        });
+        let (mut ended, mut stop, asked_seq) = self
             .start_asked(&thread, &question, &asked_by, &ctx.call_id)
             .await?;
+        // the question's place in the conversation, for the link from the answer
+        link["seq"] = json!(asked_seq);
         let _ = ended.wait_for(|over| *over).await;
         stop.armed = false;
         let items = project(&self.db().thread_history(thread.id).await?);
@@ -232,7 +235,7 @@ impl Agent {
         question: &str,
         asked_by: &Value,
         call_id: &str,
-    ) -> Result<(watch::Receiver<bool>, StopWithMe)> {
+    ) -> Result<(watch::Receiver<bool>, StopWithMe, u64)> {
         // the thread is the one these two Bots always use: wait while it is busy
         let l = self.lock_of(thread.id);
         let _g = loop {
@@ -249,7 +252,7 @@ impl Agent {
             "ask-{}-{}-{call_id}",
             asked_by["thread_id"], asked_by["turn_id"]
         ));
-        self.db().append(e).await?;
+        let asked_seq = self.db().append(e).await?;
         self.db().touch_thread(thread.id).await?;
         self.start(thread);
         let ended = self
@@ -260,7 +263,7 @@ impl Agent {
             thread_id: thread.id,
             armed: true,
         };
-        Ok((ended, stop))
+        Ok((ended, stop, asked_seq))
     }
 
     /// The Bots `who` may ask, one line each (`name: description`, or just the

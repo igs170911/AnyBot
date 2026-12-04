@@ -54,6 +54,9 @@ pub struct AskedBy {
     pub thread_id: i64,
     /// Its turn that made the call.
     pub turn_id: i64,
+    /// An event of that call in its conversation, to scroll back to; absent in old questions.
+    #[ts(optional = nullable)]
+    pub seq: Option<u64>,
 }
 
 fn asked_by_of(b: &Value) -> Option<AskedBy> {
@@ -67,6 +70,7 @@ fn asked_by_of(b: &Value) -> Option<AskedBy> {
             .to_owned(),
         thread_id: a.get("thread_id")?.as_i64()?,
         turn_id: a.get("turn_id")?.as_i64()?,
+        seq: a.get("seq").and_then(Value::as_u64),
     })
 }
 

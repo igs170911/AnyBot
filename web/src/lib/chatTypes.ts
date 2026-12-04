@@ -103,6 +103,8 @@ export type AskedBotDetail = {
   kind: "asked_bot";
   bot_id: number;
   thread_id: number;
+  /** The question's message in that conversation. */
+  seq?: number;
 };
 /** The rule a propose_rule call made: a candidate that waits for the user's yes. */
 export type RuleProposeDetail = {

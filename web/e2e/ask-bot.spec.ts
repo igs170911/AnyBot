@@ -83,3 +83,64 @@ test("a_bot_asks_another_and_the_two_conversations_link_to_each_other", async ({
     await helper.stop();
   }
 });
+
+// #449 9.2, 9.3: @ in a one-to-one chat asks that Bot; one conversation for the two of them
+test("naming_a_bot_asks_it_and_the_two_keep_one_conversation", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const helper = await loopService(() => ({ say: "二" }));
+  // the boss never asks by itself: it only answers with what came back
+  const boss = await loopService((s) => ({
+    say: s.results === 0 ? "沒有問" : "找乙說：二",
+  }));
+  const made: number[] = [];
+  try {
+    await login(context, { bot: false });
+    const a = await loopBot(context, "找甲", boss);
+    const b = await loopBot(context, "找乙", helper);
+    made.push(a, b);
+    await page.goto(`/#/chat/${a}`);
+    const box = page.getByLabel("訊息");
+    await box.fill("@找");
+    const list = page.getByRole("list", { name: "可以找的 Bot" });
+    await expect(list.getByRole("button", { name: "找乙" })).toBeVisible();
+    await page.screenshot({ path: `${SCREENS}/ask-bot-at-list-1440.png` });
+    await list.getByRole("button", { name: "找乙" }).click();
+    await expect(box).toHaveValue("@找乙 ");
+    await box.pressSequentially("幫我算一加一");
+    await box.press("Enter");
+    await expect(page.locator(".reply .text").last()).toContainText(
+      "找乙說：二",
+    );
+    expect(helper.seen[0]?.user).toContain("找甲 問你：@找乙 幫我算一加一");
+    // under the answer, not behind the steps
+    const line = page.locator(".reply .asked-line");
+    await expect(line).toContainText("問了");
+    await expect(line.locator("a.mention")).toHaveText("@找乙");
+    await shoot(page, "mention");
+    await line.locator("a.mention").click();
+    await expect(page).toHaveURL(new RegExp(`#/chat/${b}/\\d+/\\d+`));
+    const first = page.url();
+    const asked = page.locator(".msg-row.user .asked-by");
+    await expect(asked).toContainText("@找甲");
+    await shoot(page, "mention-asked");
+    await asked.locator("a.mention").click();
+    await expect(page).toHaveURL(new RegExp(`#/chat/${a}/\\d+/\\d+`));
+    // the second time it is the same conversation, with both questions in it
+    await box.fill("@找乙 再算一次");
+    await box.press("Enter");
+    await expect(page.locator(".reply .asked-line")).toHaveCount(2);
+    await page.locator(".reply .asked-line a.mention").last().click();
+    await expect(page.locator(".msg-row.user")).toHaveCount(2);
+    expect(page.url().split("/").slice(0, 6).join("/")).toBe(
+      first.split("/").slice(0, 6).join("/"),
+    );
+    await shoot(page, "mention-twice");
+  } finally {
+    for (const id of made) await context.request.delete(`/api/bots/${id}`);
+    await boss.stop();
+    await helper.stop();
+  }
+});

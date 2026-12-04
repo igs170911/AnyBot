@@ -5,6 +5,7 @@ import { codedText } from "../../lib/codedText";
 import { Disclosure } from "../../ui/Disclosure";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { RowButton } from "../../ui/RowButton";
+import { AskedLine } from "./AskedLine";
 import { stepsSummary } from "./activity";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { FileCards } from "./FileCards";
@@ -95,6 +96,7 @@ export function Reply(props: {
           />
         ) : null,
       )}
+      <AskedLine steps={shown.steps} />
       {ops && card ? (
         <TurnCard
           card={card}

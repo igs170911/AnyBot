@@ -48,6 +48,7 @@ export const chat = {
     stop: "停止",
     more: "更多",
     members: "成員",
+    askable: "可以找的 Bot",
     membersLine: "成員：{names}",
     nameSep: "、",
   },
@@ -130,6 +131,7 @@ export const chat = {
     argSep: "，",
     asked: "問了",
     askedYou: "問你：",
+    askedLabel: "問了哪些 Bot",
   },
   loop: {
     limitLabel: "步數上限",
