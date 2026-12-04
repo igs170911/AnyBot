@@ -3,22 +3,29 @@ import { keyInput, type LiveInput, modsOf } from "../../lib/liveInput";
 import type { LiveFrame } from "../../lib/liveSocket";
 import { Button } from "../../ui/Button";
 import { TextArea } from "../../ui/TextArea";
+import { reasonOf, toast } from "../../ui/toastStore";
 
 /** The most often a moving pointer is told (a drag is told as often; the press and the release are never dropped). */
 const MOVE_EVERY_MS = 30;
 
-/** The picture; while the person drives, the pointer, the wheel, the keys, an input method and a paste go to what it shows. */
+/**
+ * The picture. What the person does on it (a press, the wheel, a key, an input method, a paste) goes to what it
+ * shows, and the first of it takes the picture over (the Bot waits); a pointer only passing over is not that.
+ */
 export function Shot({
   frame,
   taken,
   alt,
   driveLabel,
+  take,
   send,
 }: {
   frame: LiveFrame;
   taken: boolean;
   alt: string;
   driveLabel: string;
+  /** Take the picture over (the Bot pauses). */
+  take: () => Promise<unknown>;
   send: (input: LiveInput) => void;
 }) {
   const img = useRef<HTMLImageElement>(null);
@@ -26,6 +33,24 @@ export function Shot({
   const keys = useRef<HTMLTextAreaElement>(null);
   const last = useRef({ at: 0, held: 0 });
   const composing = useRef(false);
+  /** The take-over the first input made, so the ones after it wait for it and none makes another. */
+  const taking = useRef<Promise<unknown> | null>(null);
+  useEffect(() => {
+    if (!taken) taking.current = null;
+  }, [taken]);
+  const go = (input: LiveInput) => {
+    if (taken) return send(input);
+    // hovering is not driving
+    if (input.type === "move") return;
+    if (!taking.current) {
+      taking.current = take().catch((err) => {
+        taking.current = null;
+        toast.failed(reasonOf(err));
+        throw err;
+      });
+    }
+    taking.current.then(() => send(input)).catch(() => undefined);
+  };
   /** Where in the picture a mouse event happened (it is shown scaled). */
   const at = (e: { clientX: number; clientY: number }) => {
     const r = img.current?.getBoundingClientRect();
@@ -41,7 +66,7 @@ export function Shot({
     const now = Date.now();
     if (now - last.current.at < MOVE_EVERY_MS) return;
     last.current.at = now;
-    send({ type: "move", buttons: last.current.held, ...at(e) });
+    go({ type: "move", buttons: last.current.held, ...at(e) });
   };
   // the wheel is the picture's, not the drawer's: a listener that may stop the page from scrolling
   useEffect(() => {
@@ -49,7 +74,7 @@ export function Shot({
     if (!taken || !el) return;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      send({ type: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY });
+      go({ type: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY });
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
@@ -62,7 +87,7 @@ export function Shot({
     last.current.held = e.button === 2 ? 2 : 1;
     last.current.at = 0;
     const mods = modsOf(e);
-    send({
+    go({
       type: "down",
       button,
       count: Math.max(1, e.detail),
@@ -75,7 +100,7 @@ export function Shot({
       window.removeEventListener("mousemove", drag);
       window.removeEventListener("mouseup", release);
       last.current.held = 0;
-      send({ type: "up", button, count: 1, mods: modsOf(u), ...at(u) });
+      go({ type: "up", button, count: 1, mods: modsOf(u), ...at(u) });
     };
     window.addEventListener("mousemove", drag);
     window.addEventListener("mouseup", release);
@@ -83,7 +108,7 @@ export function Shot({
   /** Text came in (an input method, a paste, a keyboard with no key names): it is sent, and the box is empty again. */
   const typed = (text: string) => {
     if (keys.current) keys.current.value = "";
-    if (text) send({ type: "text", text });
+    if (text) go({ type: "text", text });
   };
   const picture = (
     <img
@@ -96,7 +121,6 @@ export function Shot({
       draggable={false}
     />
   );
-  if (!taken) return picture;
   return (
     <div className="live-drive-box">
       <Button
@@ -128,7 +152,7 @@ export function Shot({
           });
           if (!input) return;
           e.preventDefault();
-          send(input);
+          go(input);
         }}
         onCompositionStart={() => {
           composing.current = true;

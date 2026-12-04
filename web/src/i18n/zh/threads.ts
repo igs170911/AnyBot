@@ -73,7 +73,6 @@ export const threads = {
     alt: "Bot 瀏覽器現在的畫面",
     waiting: "等第一張畫面",
     none: "Bot 現在沒有畫面可看",
-    takeOver: "我來操作",
     giveBack: "交還給 Bot",
     why: {
       offline: "機器離線中",

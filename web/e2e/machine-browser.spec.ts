@@ -221,16 +221,12 @@ test("the_page_the_bot_opened_on_a_hand_is_shown_and_the_person_can_drive_it", a
     await expect(shot).toBeVisible({ timeout: 30_000 });
     await expect(drawer).toContainText("Hand site");
     await page.screenshot({ path: `${SCREENS}/live-hand-browser-1440.png` });
-    await drawer.getByRole("button", { name: "我來操作" }).click();
-    await expect(page.locator(".mood")).toContainText("Bot 已暫停");
-    const sent = page.waitForResponse((r) =>
-      r.url().includes("/browser/input"),
-    );
-    await expect(drawer).toContainText("你在操作");
     const box = await shot.boundingBox();
     if (!box) throw new Error("no picture to click");
+    // the first press takes the hand's tab over
     await page.mouse.click(box.x + 20, box.y + 20);
-    expect((await sent).status()).toBe(200);
+    await expect(page.locator(".mood")).toContainText("Bot 已暫停");
+    await expect(drawer).toContainText("你在操作");
     await drawer.getByRole("button", { name: "交還給 Bot" }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);

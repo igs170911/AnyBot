@@ -75,7 +75,6 @@ export const threads: Messages["threads"] = {
     alt: "What the Bot's browser shows now",
     waiting: "Waiting for the first picture",
     none: "The Bot has nothing to show right now",
-    takeOver: "Take over",
     giveBack: "Give back to the Bot",
     why: {
       offline: "The machine is offline",

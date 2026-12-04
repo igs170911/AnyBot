@@ -5,6 +5,7 @@ import { Shot } from "./Shot";
 
 const frame = { url: "blob:p", w: 800, h: 600, sw: 1600, sh: 1200 };
 let sent: LiveInput[] = [];
+const take = vi.fn(() => Promise.resolve());
 
 /** The picture is shown at half size, 10 from the left and 20 from the top. */
 beforeEach(() => {
@@ -37,21 +38,30 @@ const shown = (taken = true) => {
       taken={taken}
       alt="pic"
       driveLabel="drive"
+      take={take}
       send={(i) => sent.push(i)}
     />,
   );
   return {
-    surface: taken ? screen.getByRole("button", { name: "drive" }) : null,
-    keys: taken ? screen.getByRole("textbox", { name: "drive" }) : null,
+    surface: screen.getByRole("button", { name: "drive" }),
+    keys: screen.getByRole("textbox", { name: "drive" }),
   };
 };
 
 describe("Shot", () => {
   // FR-scr-15
-  it("is_only_a_picture_until_the_person_drives", () => {
-    const { surface } = shown(false);
-    expect(surface).toBeNull();
-    expect((screen.getByAltText("pic") as HTMLImageElement).src).toBe("blob:p");
+  it("does_not_send_a_pointer_passing_over_and_the_first_press_takes_it_over_before_it_is_sent", async () => {
+    vi.useRealTimers();
+    const { surface, keys } = shown(false);
+    fireEvent.mouseMove(surface as HTMLElement, { clientX: 20, clientY: 30 });
+    expect(sent).toEqual([]);
+    expect(take).not.toHaveBeenCalled();
+    fireEvent.keyDown(keys as HTMLElement, { key: "a" });
+    fireEvent.keyDown(keys as HTMLElement, { key: "b" });
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(sent).toEqual([]);
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent.map((s) => (s as { key: string }).key)).toEqual(["a", "b"]);
   });
 
   // FR-scr-15

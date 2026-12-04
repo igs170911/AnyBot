@@ -53,6 +53,7 @@ export function ScreenPane({
         taken={taken}
         alt={t("threads.live.screenAlt", { machine: shown })}
         driveLabel={t("threads.live.screenDrive", { machine: shown })}
+        take={() => screenLiveApi.take(machine, true)}
         send={send}
       />
     );
@@ -66,11 +67,8 @@ export function ScreenPane({
       tools={switcher}
       onClose={closeLive}
       foot={
-        usable ? (
-          <Takeover
-            taken={taken}
-            take={(on) => screenLiveApi.take(machine, on)}
-          />
+        usable && taken ? (
+          <Takeover take={(on) => screenLiveApi.take(machine, on)} />
         ) : undefined
       }
     >

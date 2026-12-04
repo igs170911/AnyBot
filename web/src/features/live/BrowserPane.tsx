@@ -33,11 +33,8 @@ export function BrowserPane({
       tools={switcher}
       onClose={closeLive}
       foot={
-        state.live ? (
-          <Takeover
-            taken={taken}
-            take={(on) => browserLiveApi.take(threadId, on)}
-          />
+        state.live && taken ? (
+          <Takeover take={(on) => browserLiveApi.take(threadId, on)} />
         ) : undefined
       }
     >
@@ -52,6 +49,7 @@ export function BrowserPane({
               taken={taken}
               alt={t("threads.live.alt")}
               driveLabel={t("threads.live.driveLabel")}
+              take={() => browserLiveApi.take(threadId, true)}
               send={view.send}
             />
           ) : (

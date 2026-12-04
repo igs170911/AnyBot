@@ -219,37 +219,46 @@ describe("LiveDrawer", () => {
   });
 
   // FR-br-14
-  it("takes_over_and_gives_back_and_sends_the_persons_clicks_and_keys", async () => {
+  it("the_first_press_takes_the_tab_over_then_gives_it_back_on_the_button", async () => {
     await opened("browser");
     act(() => tell({ live: true, url: "http://a.test/", title: "店" }));
     act(() => lastSock().on.frame(show(800, 600)));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("threads.live.takeOver") }),
-    );
-    expect(take).toHaveBeenCalledWith(5, true);
-    act(() => tell({ live: true, title: "店", taken: true }));
-    expect(screen.getByText(t("threads.live.driving"))).toBeTruthy();
+    // nothing to press first: the picture is the way in
+    expect(screen.queryByText(t("threads.live.driving"))).toBeNull();
     const area = screen.getByRole("button", {
       name: t("threads.live.driveLabel"),
     });
+    // a pointer passing over it takes nothing
+    fireEvent.mouseMove(area, { clientX: 5, clientY: 5 });
+    expect(take).not.toHaveBeenCalled();
     fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
     fireEvent.mouseUp(window, { clientX: 0, clientY: 0 });
-    expect(lastSock().send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "down" }),
-    );
-    expect(lastSock().send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "up" }),
-    );
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(take).toHaveBeenCalledWith(5, true);
+    // the press and the release go after the take-over, in order
+    await waitFor(() => expect(lastSock().send).toHaveBeenCalledTimes(2));
+    expect(lastSock().send.mock.calls.map((c) => c[0].type)).toEqual([
+      "down",
+      "up",
+    ]);
+    act(() => tell({ live: true, title: "店", taken: true }));
+    expect(screen.getByText(t("threads.live.driving"))).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "a" });
-    expect(lastSock().send).toHaveBeenCalledWith({
+    expect(lastSock().send).toHaveBeenLastCalledWith({
       type: "key",
       key: "a",
       mods: [],
     });
+    expect(take).toHaveBeenCalledTimes(1);
     fireEvent.click(
       screen.getByRole("button", { name: t("threads.live.giveBack") }),
     );
-    expect(take).toHaveBeenCalledWith(5, false);
+    expect(take).toHaveBeenLastCalledWith(5, false);
+    // handed back, the next press takes it again
+    act(() => tell({ live: true, title: "店", taken: false }));
+    fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseUp(window);
+    expect(take).toHaveBeenLastCalledWith(5, true);
   });
 });
 
@@ -273,14 +282,28 @@ describe("LiveDrawer on a screen", () => {
   });
 
   // FR-scr-15
-  it("takes_over_sends_clicks_in_the_pictures_pixels_and_gives_back", async () => {
+  it("the_first_press_takes_the_screen_and_the_press_is_in_the_pictures_pixels", async () => {
     await opened("screen");
     act(() => tell({ id: 1, machine: "studio", screen: true, ready: true }));
     act(() => lastSock().on.frame(show(640, 360, 1, 1)));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("threads.live.takeOver") }),
-    );
+    const area = screen.getByRole("button", {
+      name: t("threads.live.screenDrive", { machine: "studio" }),
+    });
+    fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
+    fireEvent.mouseUp(window, { clientX: 0, clientY: 0 });
     expect(takeScreen).toHaveBeenCalledWith(1, true);
+    await waitFor(() =>
+      expect(lastSock().send).toHaveBeenCalledWith({
+        type: "down",
+        button: "left",
+        count: 1,
+        mods: [],
+        x: 0,
+        y: 0,
+        w: 640,
+        h: 360,
+      }),
+    );
     act(() =>
       tell({
         id: 1,
@@ -291,23 +314,8 @@ describe("LiveDrawer on a screen", () => {
       }),
     );
     expect(screen.getByText(t("threads.live.driving"))).toBeTruthy();
-    const area = screen.getByRole("button", {
-      name: t("threads.live.screenDrive", { machine: "studio" }),
-    });
-    fireEvent.mouseDown(area, { clientX: 0, clientY: 0 });
-    fireEvent.mouseUp(window, { clientX: 0, clientY: 0 });
-    expect(lastSock().send).toHaveBeenCalledWith({
-      type: "down",
-      button: "left",
-      count: 1,
-      mods: [],
-      x: 0,
-      y: 0,
-      w: 640,
-      h: 360,
-    });
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
-    expect(lastSock().send).toHaveBeenCalledWith({
+    expect(lastSock().send).toHaveBeenLastCalledWith({
       type: "key",
       key: "Enter",
       mods: [],
@@ -324,7 +332,7 @@ describe("LiveDrawer on a screen", () => {
     act(() => tell({ id: 1, machine: "studio", screen: false }));
     expect(screen.getByText(t("threads.live.screenNone"))).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: t("threads.live.takeOver") }),
+      screen.queryByRole("button", { name: /screenDrive|操作/ }),
     ).toBeNull();
     act(() =>
       tell({

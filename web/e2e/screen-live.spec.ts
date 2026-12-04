@@ -87,20 +87,22 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
     await card.getByRole("button", { name: "Bot 的畫面" }).click();
     await expect(drawer).toBeVisible();
 
-    // take over: the status line says the Bot is paused, the picture takes clicks
-    await drawer.getByRole("button", { name: "我來操作" }).click();
-    await expect(drawer.getByText("你在操作")).toBeVisible();
-    await expect(page.locator(".mood")).toContainText("Bot 已暫停");
-    await shot(page, "screen-live-taken");
-    const before = await img.getAttribute("src");
+    // a pointer passing over the picture takes nothing
     const box = await img.boundingBox();
     expect(box).not.toBeNull();
     if (!box) return;
+    await page.mouse.move(box.x + 30, box.y + 30);
+    await expect(drawer.getByText("你在操作")).toHaveCount(0);
+    // the first press takes it over (no button to press first): the Bot is paused and the click lands
+    const before = await img.getAttribute("src");
     // the fake screen is 1280×720: its 「Calculator」 button is at (80, 220)
     await page.mouse.click(
       box.x + (80 / 1280) * box.width,
       box.y + (220 / 720) * box.height,
     );
+    await expect(drawer.getByText("你在操作")).toBeVisible();
+    await expect(page.locator(".mood")).toContainText("Bot 已暫停");
+    await shot(page, "screen-live-taken");
     await expect
       .poll(async () => await img.getAttribute("src"), { timeout: 15_000 })
       .not.toBe(before);
@@ -210,7 +212,9 @@ test("a_question_after_a_page_opens_the_page_and_the_title_bar_switches_to_the_s
     await pick(/的螢幕/);
     await expect(drawer.getByAltText(/的螢幕現在的畫面/)).toBeVisible();
     await shot(page, "live-both-screen");
-    await drawer.getByRole("button", { name: "我來操作" }).click();
+    await drawer
+      .getByAltText(/的螢幕現在的畫面/)
+      .click({ position: { x: 5, y: 5 } });
     await expect(page.locator(".mood")).toContainText("Bot 已暫停");
     await drawer.getByRole("button", { name: "放大" }).click();
     await shot(page, "live-both-full");
