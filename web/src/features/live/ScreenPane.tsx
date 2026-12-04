@@ -1,7 +1,6 @@
 import { Monitor } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
-import { closeLive } from "../../lib/liveStore";
 import {
   type ScreenState,
   screenLiveApi,
@@ -9,8 +8,8 @@ import {
 } from "../../lib/screenLive";
 import { screenWhy } from "../../lib/screenWhy";
 import { useLiveView } from "../../lib/useLiveView";
-import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
+import { Frame } from "./Frame";
 import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
 
@@ -19,11 +18,16 @@ export function ScreenPane({
   machine,
   name,
   switcher,
+  title,
+  standalone,
 }: {
   machine: number;
   /** The machine's name until the stream says it. */
   name: string;
   switcher?: ReactNode;
+  /** Instead of 「○○ 的螢幕」. */
+  title?: string;
+  standalone?: boolean;
 }) {
   const t = useT();
   const { state, frame, send } = useLiveView<ScreenState>(
@@ -61,11 +65,10 @@ export function ScreenPane({
     body = <EmptyState icon={Monitor} text={t("threads.live.waiting")} />;
   }
   return (
-    <Drawer
-      title={t("threads.live.screenTitle", { machine: shown })}
-      size="wide"
+    <Frame
+      title={title ?? t("threads.live.screenTitle", { machine: shown })}
       tools={switcher}
-      onClose={closeLive}
+      standalone={standalone}
       foot={
         usable && taken ? (
           <Takeover take={(on) => screenLiveApi.take(machine, on)} />
@@ -73,6 +76,6 @@ export function ScreenPane({
       }
     >
       {body}
-    </Drawer>
+    </Frame>
   );
 }

@@ -6,51 +6,32 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import {
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  type Mock,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import type { LiveState } from "../../lib/browserLive";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import type { LiveFrame } from "../../lib/liveSocket";
 import { closeLive, openLive } from "../../lib/liveStore";
-import type { ScreenState } from "../../lib/screenLive";
-import type { ThreadLive } from "../../lib/threadLive";
+import {
+  BROWSER,
+  bots,
+  count,
+  eventMock,
+  HOST,
+  lastSock,
+  opens,
+  pickSource,
+  push,
+  SCREEN,
+  show,
+  socketMock,
+  socks,
+  sourcesOf,
+  tell,
+  view,
+} from "./liveTest.testutil";
 
-type On = {
-  state: (s: never) => void;
-  frame: (f: LiveFrame) => void;
-};
-/** The live sockets the panes opened, newest last. */
-const socks: { path: string; on: On; send: Mock; close: Mock }[] = [];
-vi.mock("../../lib/liveSocket", async (orig) => ({
-  ...(await orig<typeof import("../../lib/liveSocket")>()),
-  openLiveSocket: (path: string, on: On) => {
-    const s = { path, on, send: vi.fn(), close: vi.fn() };
-    socks.push(s);
-    return { send: s.send, close: s.close };
-  },
-}));
-const lastSock = () => socks[socks.length - 1] as (typeof socks)[number];
-const BROWSER = "/api/threads/5/browser/live";
-const SCREEN = "/api/machines/1/screen/live";
-const count = (path: string) => socks.filter((s) => s.path === path).length;
-const opens = (path: string) => count(path) > 0;
-/** What a pane's socket is told: the state of the browser tab or of the screen. */
-const tell = (s: LiveState | ScreenState) => lastSock().on.state(s as never);
-const show = (w: number, h: number, sw = w, sh = h): LiveFrame => ({
-  url: "blob:pic",
-  w,
-  h,
-  sw,
-  sh,
-});
+vi.mock("../../lib/liveSocket", async (orig) =>
+  socketMock(await orig<object>()),
+);
 const take = vi.fn(() => Promise.resolve({ taken: true }));
 vi.mock("../../lib/browserLive", async (orig) => ({
   ...(await orig<typeof import("../../lib/browserLive")>()),
@@ -61,61 +42,10 @@ vi.mock("../../lib/screenLive", async (orig) => ({
   ...(await orig<typeof import("../../lib/screenLive")>()),
   screenLiveApi: { take: (...a: unknown[]) => takeScreen(...(a as [])) },
 }));
-
-const taps = new Set<(e: unknown) => void>();
-vi.mock("../../lib/eventStream", () => ({
-  onServerEvent: (fn: (e: unknown) => void) => {
-    taps.add(fn);
-    return () => taps.delete(fn);
-  },
-}));
-/** An event of thread 5 from the server. */
-const push = (kind: string, body: object) => {
-  for (const t of [...taps]) t({ seq: 1, kind, body, thread_id: 5 });
-};
+vi.mock("../../lib/eventStream", () => eventMock());
 
 import { LiveDrawer } from "./LiveDrawer";
 
-const HOST = { id: 1, name: "studio", is_host: true };
-/** The server says what the Bot's pictures of thread 5 are. */
-const view = { machine: HOST, taken: false };
-/** The list the server gives: the browser and the host's screen, each looked at or greyed. */
-const sourcesOf = (browser: boolean, screen = true): ThreadLive["sources"] => [
-  browser
-    ? { id: "browser", kind: "browser", ok: true }
-    : { id: "browser", kind: "browser", ok: false, reason: "no_browser" },
-  screen
-    ? { id: "screen:1", kind: "screen", machine: HOST, ok: true }
-    : {
-        id: "screen:1",
-        kind: "screen",
-        machine: HOST,
-        ok: false,
-        reason: "no_screen",
-      },
-];
-const bots = (current: ThreadLive["current"], both = false) => {
-  const browser = current === "browser" || both;
-  const scr = current === "screen" || both;
-  return fakeApi({
-    "GET /threads/:id/live": {
-      current,
-      browser: browser ? view : null,
-      screen: scr ? view : null,
-      sources:
-        current === "none" ? sourcesOf(false, false) : sourcesOf(browser, true),
-    },
-  });
-};
-/** Open the list in the title bar and pick the line with these words. */
-const pickSource = async (name: string) => {
-  fireEvent.click(
-    await screen.findByRole("button", { name: t("threads.live.segLabel") }),
-  );
-  fireEvent.click(
-    await screen.findByRole("option", { name: new RegExp(name) }),
-  );
-};
 const opened = async (kind: "browser" | "screen") => {
   bots(kind);
   render(<LiveDrawer threadId={5} />);

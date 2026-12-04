@@ -6,10 +6,9 @@ import {
   browserLivePath,
   type LiveState,
 } from "../../lib/browserLive";
-import { closeLive } from "../../lib/liveStore";
 import { useLiveView } from "../../lib/useLiveView";
-import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
+import { Frame } from "./Frame";
 import { Shot } from "./Shot";
 import { Takeover } from "./Takeover";
 
@@ -17,9 +16,14 @@ import { Takeover } from "./Takeover";
 export function BrowserPane({
   threadId,
   switcher,
+  title,
+  standalone,
 }: {
   threadId: number;
   switcher?: ReactNode;
+  /** Instead of 「Bot 的瀏覽器」. */
+  title?: string;
+  standalone?: boolean;
 }) {
   const t = useT();
   const view = useLiveView<LiveState>(browserLivePath(threadId));
@@ -27,11 +31,10 @@ export function BrowserPane({
   const frame = state.live ? view.frame : null;
   const taken = state.taken === true;
   return (
-    <Drawer
-      title={t("threads.live.title")}
-      size="wide"
+    <Frame
+      title={title ?? t("threads.live.title")}
       tools={switcher}
-      onClose={closeLive}
+      standalone={standalone}
       foot={
         state.live && taken ? (
           <Takeover take={(on) => browserLiveApi.take(threadId, on)} />
@@ -59,6 +62,6 @@ export function BrowserPane({
       ) : (
         <EmptyState icon={Globe} text={t("threads.live.none")} />
       )}
-    </Drawer>
+    </Frame>
   );
 }

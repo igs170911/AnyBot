@@ -14,6 +14,7 @@ import { CONTEXT_SLOT } from "./features/chat/ContextChip";
 import { makeChatKey } from "./features/chat/chatKey";
 import { ThreadFilesDrawer } from "./features/files/ThreadFilesDrawer";
 import { LiveDrawer } from "./features/live/LiveDrawer";
+import { LiveWindow } from "./features/live/LiveWindow";
 import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { Palette } from "./features/palette/Palette";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";
@@ -124,6 +125,9 @@ function AppBody() {
       />
     );
   }
+  if (route.page === "chat" && route.view === "live" && route.live) {
+    return <LiveWindow thread={route.live.thread} source={route.live.source} />;
+  }
   return (
     <>
       <Palette />
@@ -161,7 +165,7 @@ function AppBody() {
             {thread === undefined ? null : (
               <ThreadFilesDrawer bot={bot} threadId={thread} />
             )}
-            {thread === undefined ? null : <LiveDrawer threadId={thread} />}
+            <LiveDrawer threadId={thread} />
             <BotDrawer
               bot={bot}
               faceEditor={(b, close) => (

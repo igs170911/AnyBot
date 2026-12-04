@@ -43,3 +43,10 @@
   overflow: hidden;
   opacity: 0;
 }
+
+.live-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
