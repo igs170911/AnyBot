@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { login } from "./helpers";
+import { login, SCREENS } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 import {
   freshDir,
@@ -149,6 +149,90 @@ test("the_hand_browser_asks_the_host_gate_for_every_page_and_the_password_goes_o
     expect(out).not.toContain(PW);
     // the hand never kept it
     expect(filesWith(handDir, PW)).toEqual([]);
+    await svc.stop();
+  } finally {
+    await web.stop();
+    await hand.kill();
+    for (const m of (
+      (await (await ctx.request.get("/api/machines")).json()) as {
+        machines: { id: number; is_host: boolean }[];
+      }
+    ).machines.filter((x) => !x.is_host))
+      await ctx.request.delete(`/api/machines/${m.id}`);
+    await ctx.close();
+  }
+});
+
+// FR-br-13, FR-br-14, FR-mach-8: the page a Bot opened on a hand is shown in the same drawer, and the
+// person's click goes over the hand's line
+test("the_page_the_bot_opened_on_a_hand_is_shown_and_the_person_can_drive_it", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const ctx = await browser.newContext({
+    baseURL: server.url,
+    viewport: { width: 1440, height: 900 },
+  });
+  await login(ctx);
+  const hand = await joinHand(ctx, server.url, freshDir("e2e-hand-live-hand"));
+  const web = await site();
+  try {
+    const machines = (await (
+      await ctx.request.get("/api/machines")
+    ).json()) as {
+      machines: { id: number; is_host: boolean }[];
+    };
+    const machine = String(machines.machines.find((m) => !m.is_host)?.id);
+    const svc = await loopService(
+      (_s, n): Move =>
+        n === 0
+          ? {
+              call: [
+                {
+                  name: "browser",
+                  args: { action: "open", url: web.url, machine },
+                },
+              ],
+            }
+          : n === 1
+            ? { call: [{ name: "wait", args: { seconds: 40 } }] }
+            : { say: "看完了。" },
+    );
+    const bot = await loopBot(ctx, "手腳畫面", svc, {
+      "bot.tools.browser": true,
+      "bot.permission_mode": "allow_all",
+      "bot.max_steps": 100,
+    });
+    const page = await ctx.newPage();
+    await page.goto(`/#/chat/${bot}`);
+    await page.getByLabel("訊息").fill("在手腳上開網頁");
+    await page.getByLabel("訊息").press("Enter");
+    // the status line is the way in once the Bot has a picture
+    await expect(page.locator(".mood-open")).toBeVisible({ timeout: 90_000 });
+    await page.locator(".mood-open").click();
+    const drawer = page.locator(".ui-drawer");
+    const shot = drawer.getByRole("img", { name: /瀏覽器現在的畫面/ });
+    await expect(shot).toBeVisible({ timeout: 30_000 });
+    await expect(drawer).toContainText("Hand site");
+    await page.screenshot({ path: `${SCREENS}/live-hand-browser-1440.png` });
+    await drawer.getByRole("button", { name: "我來操作" }).click();
+    await expect(page.locator(".mood")).toContainText("Bot 已暫停");
+    const sent = page.waitForResponse((r) =>
+      r.url().includes("/browser/input"),
+    );
+    await expect(drawer).toContainText("你在操作");
+    const box = await shot.boundingBox();
+    if (!box) throw new Error("no picture to click");
+    await page.mouse.click(box.x + 20, box.y + 20);
+    expect((await sent).status()).toBe(200);
+    await drawer.getByRole("button", { name: "交還給 Bot" }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SCREENS}/live-hand-browser-390.png` });
+    await page
+      .getByRole("button", { name: "停止" })
+      .click({ timeout: 5000 })
+      .catch(() => {});
     await svc.stop();
   } finally {
     await web.stop();
