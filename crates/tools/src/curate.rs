@@ -1,5 +1,7 @@
 //! What the agent asks of the memory's background work and of a model, without knowing either (FR-mem-26, NFR-mem-4).
 
+use std::sync::Arc;
+
 use crate::BoxFuture;
 
 /// The memory's background tidying of a conversation. The agent tells it when a turn ended and
@@ -23,6 +25,33 @@ impl Curator for NoCurator {
     fn turn_ended(&self, _bot: i64, _thread: i64) {}
 }
 
+/// Several listeners to the end of a turn and to a summary: each one is told, in the order given.
+#[derive(Clone, Default)]
+pub struct Curators(Vec<Arc<dyn Curator>>);
+
+impl Curators {
+    /// The listeners, told in this order.
+    pub fn new(listeners: Vec<Arc<dyn Curator>>) -> Self {
+        Self(listeners)
+    }
+}
+
+impl Curator for Curators {
+    fn turn_ended(&self, bot: i64, thread: i64) {
+        for one in &self.0 {
+            one.turn_ended(bot, thread);
+        }
+    }
+
+    fn before_summary(&self, thread: i64) -> BoxFuture<'_, ()> {
+        Box::pin(async move {
+            for one in &self.0 {
+                one.before_summary(thread).await;
+            }
+        })
+    }
+}
+
 /// One question to the models a Bot has: a system text and a user text in, the answer text out.
 /// The Bot's own models are tried in order (its main model, then the fallbacks); there is no
 /// separate "summary model" setting. Shared by everything that needs a one-off model call
@@ -41,5 +70,32 @@ mod tests {
         let c = NoCurator;
         c.turn_ended(1, 2);
         c.before_summary(2).await;
+    }
+
+    #[derive(Default)]
+    struct Count(std::sync::Mutex<Vec<(i64, i64)>>);
+
+    impl Curator for Count {
+        fn turn_ended(&self, bot: i64, thread: i64) {
+            self.0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .push((bot, thread));
+        }
+    }
+
+    #[tokio::test]
+    async fn every_listener_hears_the_end_of_a_turn() {
+        let (a, b) = (Arc::new(Count::default()), Arc::new(Count::default()));
+        let all = Curators::new(vec![a.clone(), b.clone()]);
+        all.turn_ended(1, 2);
+        all.before_summary(2).await;
+        for one in [a, b] {
+            let heard = one
+                .0
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            assert_eq!(*heard, vec![(1, 2)]);
+        }
     }
 }

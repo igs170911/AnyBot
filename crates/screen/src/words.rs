@@ -138,7 +138,7 @@ pub fn bad_steps(n: usize) -> String {
 }
 
 pub fn in_use(bot: &str) -> String {
-    format!("螢幕由 {bot} 使用中，等它做完（兩分鐘沒有動作就會放開）")
+    format!("螢幕由 {bot} 使用中，等它做完（它這一輪結束、或兩分鐘沒有動作就會放開）")
 }
 
 pub fn clicked(what: &str, right: bool, double: bool) -> String {

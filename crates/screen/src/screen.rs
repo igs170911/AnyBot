@@ -17,21 +17,12 @@ use crate::redact;
 use crate::table::{Delta, Table, View};
 use crate::words;
 
-/// How long a Bot that acted last keeps the screen from another conversation (FR-scr-13).
-pub const LEASE: Duration = Duration::from_secs(120);
 /// How long to wait for a picture to stop changing (FR-scr-5).
 pub const SETTLE_MAX: Duration = Duration::from_secs(1);
-
-struct Lease {
-    bot: i64,
-    thread: i64,
-    at: Instant,
-}
 
 #[derive(Default)]
 struct Shared {
     tables: Mutex<HashMap<i64, Table>>,
-    lease: Mutex<Option<Lease>>,
     asks: AtomicU64,
 }
 
@@ -42,7 +33,6 @@ pub struct Screen {
     gate: Arc<dyn Gate>,
     shared: Arc<Shared>,
     settle: Duration,
-    lease: Duration,
 }
 
 /// One look at the screen, after covering what must be covered and numbering it.
@@ -83,7 +73,6 @@ impl Screen {
             gate,
             shared: Arc::default(),
             settle: Duration::from_millis(100),
-            lease: LEASE,
         }
     }
 
@@ -95,12 +84,6 @@ impl Screen {
     }
 
     /// Keep the screen from another conversation for this long after the last action (tests use a short time).
-    #[must_use]
-    pub fn with_lease(mut self, lease: Duration) -> Self {
-        self.lease = lease;
-        self
-    }
-
     /// The backend.
     pub fn backend(&self) -> &Arc<dyn Backend> {
         &self.backend
@@ -199,31 +182,6 @@ impl Screen {
             Verdict::Allow(_) => Ok(()),
             Verdict::Deny(why) => Err(words::blocked(&why)),
         }
-    }
-
-    /// Take the screen for this conversation, unless another one used it in the last two minutes (FR-scr-13, FR-thr-4).
-    pub(crate) async fn claim(&self, ctx: &ToolContext) -> Result<(), String> {
-        let holder = {
-            let mut lease = lock(&self.shared.lease);
-            let busy = lease
-                .as_ref()
-                .filter(|l| l.thread != ctx.thread_id && l.at.elapsed() < self.lease)
-                .map(|l| l.bot);
-            if busy.is_none() {
-                *lease = Some(Lease {
-                    bot: ctx.bot_id,
-                    thread: ctx.thread_id,
-                    at: Instant::now(),
-                });
-            }
-            busy
-        };
-        let Some(bot) = holder else { return Ok(()) };
-        let name = match ctx.db.get_bot(bot).await {
-            Ok(Some(b)) => b.name,
-            _ => bot.to_string(),
-        };
-        Err(words::in_use(&name))
     }
 }
 

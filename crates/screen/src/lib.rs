@@ -27,3 +27,4 @@ pub use provision::{Entry, Manifest, Provision, pinned};
 pub use screen::Screen;
 pub use table::MAX_ELEMENTS;
 pub use tool::{ACTIONS, schema};
+pub use words::in_use;
