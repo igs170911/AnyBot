@@ -6,32 +6,35 @@
 //!   is the hand's side of pairing, and the hand trusts only the authority it
 //!   met then ([`pin`]).
 
+mod ask;
 mod calls;
 mod caps;
 mod error;
 mod hand;
 mod hand_file;
-mod hand_gate;
 mod hub;
 mod join;
 mod link;
 pub mod pin;
+mod progress;
 mod proto;
 mod remote;
+mod rules;
 mod state;
 mod token;
 mod use_machine;
 mod words;
 
+pub use ask::{Asker, RemoteFills, RemoteGate, RemotePostCheck};
 pub use caps::{Caps, PROTOCOL, ScreenState, compatible};
 pub use error::{DEFAULT_PORT, JoinError, split_addr};
 pub use hand::{Ended, Hand, Rechecker};
-pub use hand_gate::HandGate;
 pub use hub::{Hub, Identity, Timing, now_ms};
 pub use join::{ANSWER_WAIT, next_msg, open, pair};
 pub use link::{Link, link_of};
-pub use proto::{BLOB_BYTES, CHUNK_CHARS, Msg, split};
+pub use proto::{BLOB_BYTES, CHUNK_CHARS, Msg, PROGRESS, split};
 pub use remote::REMOTE_TOOLS;
+pub use rules::HandRules;
 pub use state::Saved;
 pub use token::{SessionCheck, TTL_MS, sign};
 pub use use_machine::UseMachine;

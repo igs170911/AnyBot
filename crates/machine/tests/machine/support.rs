@@ -177,8 +177,8 @@ impl Rig {
     }
 }
 
-use anybot_machine::{Caps, Ended, Hand as Runner, SessionCheck, pair};
-use anybot_tools::{BoxFuture, PermitCheck, Tool, ToolContext, ToolOutput, guarded};
+use anybot_machine::{Asker, Caps, Ended, Hand as Runner, HandRules, SessionCheck, pair};
+use anybot_tools::{BoxFuture, Fills, Gate, PermitCheck, Tool, ToolContext, ToolOutput, guarded};
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
@@ -247,23 +247,36 @@ pub async fn connected_with(
     timing: Timing,
     build: impl FnOnce(Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
-    connected_full(name, timing, build, (None, None)).await
+    connected_asking(name, timing, None, |check, _, _| build(check)).await
 }
 
-/// Like [`connected_with`], and the hand can be asked to check again what it can do.
-pub async fn connected_full(
+/// What the host answers a hand's questions with: its gate and its secrets.
+pub type Answers = (Arc<dyn Gate>, Arc<dyn Fills>);
+
+/// Like [`connected_with`], with the host answering the hand's questions from `answers`, and the hand's tools given the [`Asker`] they ask through and the [`HandRules`] their commands are closed by.
+pub async fn connected_asking(
     name: &str,
     timing: Timing,
-    build: impl FnOnce(Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>>,
-    (rechecker, gate): (
-        Option<Arc<dyn anybot_machine::Rechecker>>,
-        Option<Arc<anybot_machine::HandGate>>,
-    ),
+    answers: Option<Answers>,
+    build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
+) -> Connected {
+    connected_checking(name, timing, (answers, None), build).await
+}
+
+/// Like [`connected_asking`], and the hand can be asked to check again what it can do.
+pub async fn connected_checking(
+    name: &str,
+    timing: Timing,
+    (answers, rechecker): (Option<Answers>, Option<Arc<dyn anybot_machine::Rechecker>>),
+    build: impl FnOnce(Arc<dyn PermitCheck>, Asker, Arc<HandRules>) -> Vec<Arc<dyn Tool>>,
 ) -> Connected {
     let setup = anybot_tools::test_support::setup(&format!("machine-{name}"), 0).await;
     ok(setup.db.ensure_host_name("main".into()).await, "host name");
     let certs = certs("Test Root");
     let rig = rig_with(setup.db.clone(), &certs, timing).await;
+    if let Some((gate, fills)) = answers {
+        let _ = rig.hub.clone().with_gate(gate).with_fills(fills);
+    }
     let hand = hand(&format!("{name}-hand"));
     ok(rig.db.open_pair_code("123456").await, "code");
     let saved = ok(
@@ -287,19 +300,21 @@ pub async fn connected_full(
     let machine = saved.machine_id;
     let check = SessionCheck::default();
     let permit_check: Arc<dyn PermitCheck> = Arc::new(check.clone());
-    let tools = build(permit_check);
+    let asker = Asker::default();
+    let rules = Arc::new(HandRules::new(
+        &hand.dir,
+        std::env::home_dir().unwrap_or_default(),
+    ));
+    let tools = build(permit_check, asker.clone(), rules.clone());
     let mut runner = Runner::new(
         (saved, key, caps()),
         (hand.db.clone(), hand.dir.clone()),
         tools,
-        check,
+        (check, asker, rules),
         timing,
     );
     if let Some(r) = rechecker {
         runner = runner.with_rechecker(r);
-    }
-    if let Some(g) = gate {
-        runner = runner.with_gate(g);
     }
     let (stop, stop_rx) = watch::channel(false);
     let task = tokio::spawn(async move { runner.run(stop_rx).await });

@@ -4,7 +4,14 @@ import type { Machine } from "../../../lib/machinesApi";
 import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { StatusPill } from "../../../ui/StatusPill";
-import { facts, screenNotReady, seen, state, titleOf } from "./machines";
+import {
+  facts,
+  screenNote,
+  screenNotReady,
+  seen,
+  state,
+  titleOf,
+} from "./machines";
 
 /** One machine: what it can do, whether it is online, and rename or remove. */
 export function MachineRow({
@@ -22,38 +29,48 @@ export function MachineRow({
 }) {
   useT();
   const s = state(machine, hostVersion);
+  const note = screenNote(machine);
   return (
-    <ListRow
-      icon={machine.is_host ? Monitor : HardDrive}
-      title={titleOf(machine)}
-      meta={[...facts(machine), seen(machine)]}
-      status={<StatusPill status={s.status}>{s.label}</StatusPill>}
-      actions={
-        <RowActions
-          primary={{ icon: Pencil, label: t("machines.edit"), onClick: onEdit }}
-          items={[
-            ...(screenNotReady(machine) && machine.online
-              ? [
-                  {
-                    icon: RotateCw,
-                    label: t("machines.screenRetry"),
-                    onSelect: onRetryScreen,
-                  },
-                ]
-              : []),
-            ...(machine.is_host
-              ? []
-              : [
-                  {
-                    icon: Trash2,
-                    label: t("machines.remove"),
-                    onSelect: onRemove,
-                    danger: true,
-                  },
-                ]),
-          ]}
-        />
-      }
-    />
+    <>
+      <ListRow
+        icon={machine.is_host ? Monitor : HardDrive}
+        title={titleOf(machine)}
+        meta={[...facts(machine), seen(machine)]}
+        status={<StatusPill status={s.status}>{s.label}</StatusPill>}
+        actions={
+          <RowActions
+            primary={{
+              icon: Pencil,
+              label: t("machines.edit"),
+              onClick: onEdit,
+            }}
+            items={[
+              ...(screenNotReady(machine) && machine.online
+                ? [
+                    {
+                      icon: RotateCw,
+                      label: t("machines.screenRetry"),
+                      onSelect: onRetryScreen,
+                    },
+                  ]
+                : []),
+              ...(machine.is_host
+                ? []
+                : [
+                    {
+                      icon: Trash2,
+                      label: t("machines.remove"),
+                      onSelect: onRemove,
+                      danger: true,
+                    },
+                  ]),
+            ]}
+          />
+        }
+      />
+      {note ? (
+        <p className="machine-add-hint machine-screen-note">{note}</p>
+      ) : null}
+    </>
   );
 }

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use anybot_store::{Db, ViewCtx};
-use anybot_tools::{BoxFuture, ModelAsk, PostCheck};
+use anybot_tools::{BoxFuture, ModelAsk, PostCheck, ToolContext};
 
 use crate::words;
 
@@ -72,8 +72,12 @@ pub fn verdict(answer: &str) -> Result<Option<String>, String> {
 }
 
 impl PostCheck for ModelPostCheck {
-    fn check(&self, bot: i64, text: &str) -> BoxFuture<'_, Result<Option<String>, String>> {
-        let text = text.to_owned();
+    fn check<'a>(
+        &'a self,
+        ctx: &'a ToolContext,
+        text: &'a str,
+    ) -> BoxFuture<'a, Result<Option<String>, String>> {
+        let bot = ctx.bot_id;
         Box::pin(async move {
             if self.setting(bot, ENABLED).await.and_then(|v| v.as_bool()) != Some(true) {
                 return Ok(None);
@@ -83,7 +87,7 @@ impl PostCheck for ModelPostCheck {
                 .await
                 .and_then(|v| v.as_str().map(str::to_owned))
                 .unwrap_or_default();
-            let user = words::check_user(&rules, &text);
+            let user = words::check_user(&rules, text);
             let answer = self.ask.ask(bot, words::CHECK_SYSTEM, &user).await?;
             verdict(&answer)
         })

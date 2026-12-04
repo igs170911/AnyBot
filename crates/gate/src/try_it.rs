@@ -68,7 +68,7 @@ impl PermissionGate {
                 args: &args,
             };
             let mut j = judge_call(s.mode, &s.rules, &call, &at, &base);
-            self.ask_if_unsandboxed(&mut j, "shell");
+            self.ask_if_unsandboxed(&mut j, "shell").await;
             return Ok(j);
         }
         let a = match input.category.as_str() {

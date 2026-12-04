@@ -302,7 +302,7 @@ pub async fn run(
     args: &Value,
     ctx: &ToolContext,
 ) -> Result<ToolOutput> {
-    if action == "type" && args.get("secret").is_some() && browser.vault().is_none() {
+    if action == "type" && args.get("secret").is_some() && browser.fills().is_none() {
         return Err(Error::Other(words::NO_VAULT.to_owned()));
     }
     let page = page_of(browser, args, ctx).await?;

@@ -21,9 +21,14 @@ export function screenWhy(
 function screenFact(c: NonNullable<Machine["caps"]>): string {
   const s = c.screen_state;
   if (!s) return t("machines.screen");
-  return s.ready
-    ? t("machines.screenReady")
-    : t("machines.screenNot", { why: screenWhy(s.code, s.params) });
+  return s.ready ? t("machines.screenReady") : t("machines.screenShort");
+}
+
+/** The sentence under a row whose screen tool is not ready: why, and what to do. */
+export function screenNote(m: Machine): string | null {
+  const s = m.caps?.screen ? m.caps.screen_state : undefined;
+  if (!s || s.ready) return null;
+  return t("machines.screenNot", { why: screenWhy(s.code, s.params) });
 }
 
 /** Whether the row offers 「重試螢幕操作」. */

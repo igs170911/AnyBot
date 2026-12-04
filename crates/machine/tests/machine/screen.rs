@@ -3,13 +3,13 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use anybot_machine::{HandGate, Timing};
+use anybot_machine::{RemoteGate, Timing};
 use anybot_screen::Screen;
 use anybot_screen::test_support::FakeScreen;
 use anybot_tools::{BoxFuture, Gate, GateCall, Permit, PermitCheck, Verdict};
 use serde_json::{Value, json};
 
-use super::support::{Connected, connected_full};
+use super::support::{Answers, Connected, connected_asking};
 
 /// The host's gate: remembers what it was asked, refuses what `deny` names.
 #[derive(Default)]
@@ -40,17 +40,21 @@ impl Gate for Host {
 
 async fn with_screen(name: &str) -> (Connected, FakeScreen, Arc<Host>) {
     let fake = FakeScreen::demo();
-    let gate = Arc::new(HandGate::default());
-    let screen = Screen::new(Arc::new(fake.clone()), gate.clone()).with_settle(Duration::ZERO);
-    let c = connected_full(
+    let host = Arc::new(Host::default());
+    let fills: Arc<dyn anybot_tools::Fills> = Arc::new(anybot_tools::NoFills);
+    let answers: Answers = (host.clone(), fills);
+    let backend = fake.clone();
+    let c = connected_asking(
         name,
         Timing::default(),
-        |check: Arc<dyn PermitCheck>| screen.tools(&check),
-        (None, Some(gate)),
+        Some(answers),
+        move |check: Arc<dyn PermitCheck>, asker, _rules| {
+            let screen = Screen::new(Arc::new(backend), Arc::new(RemoteGate::new(asker)))
+                .with_settle(Duration::ZERO);
+            screen.tools(&check)
+        },
     )
     .await;
-    let host = Arc::new(Host::default());
-    c.rig.hub.set_gate(host.clone());
     (c, fake, host)
 }
 

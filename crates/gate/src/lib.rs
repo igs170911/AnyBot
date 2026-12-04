@@ -280,9 +280,12 @@ impl PermissionGate {
         let rules = (!broken).then_some(setup.rules.as_slice());
         let at = Where { home, work, own };
         let mut j = judge_read(setup.mode, rules, &c, &at, &Base { home, work });
-        self.ask_if_unsandboxed(&mut j, &call.tool);
+        self.ask_if_unsandboxed(&mut j, &call.tool).await;
         if !broken {
             self.remember_closed(call.bot_id, &setup);
+            if j.machine != "host" {
+                self.remember_hand(call.bot_id, &j.machine, &setup);
+            }
         }
         let _ = self.inner.db.gate_note_hits(j.rule_ids()).await;
         match j.outcome {

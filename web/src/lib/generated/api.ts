@@ -148,7 +148,11 @@ thread_id: number,
 /**
  * Its turn that made the call.
  */
-turn_id: number, };
+turn_id: number, 
+/**
+ * An event of that call in its conversation, to scroll back to; absent in old questions.
+ */
+seq?: number | null, };
 
 export type ChatItem = { "kind": "user", 
 /**

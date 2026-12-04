@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Instant;
 
 use anybot_store::{BrowserProfile, Db, Vault, ViewCtx};
-use anybot_tools::{Gate, PostCheck, Questions, ToolContext};
+use anybot_tools::{Fills, Gate, PostCheck, Questions, ToolContext, VaultFills};
 use tokio::sync::Mutex;
 
 use crate::error::{Error, Result};
@@ -58,7 +58,7 @@ pub(crate) struct Inner {
     pub(crate) db: Db,
     gate: Arc<dyn Gate>,
     exe: StdMutex<Option<PathBuf>>,
-    vault: StdMutex<Option<Vault>>,
+    fills: StdMutex<Option<Arc<dyn Fills>>>,
     running: Mutex<HashMap<i64, Running>>,
     post_check: StdMutex<Option<Arc<dyn PostCheck>>>,
     questions: StdMutex<Option<Questions>>,
@@ -100,7 +100,7 @@ impl Browser {
                 db,
                 gate,
                 exe: StdMutex::new(None),
-                vault: StdMutex::new(None),
+                fills: StdMutex::new(None),
                 running: Mutex::new(HashMap::new()),
                 post_check: StdMutex::new(None),
                 questions: StdMutex::new(None),
@@ -126,8 +126,14 @@ impl Browser {
     /// Let `type` fill logins, cards and contacts from this vault (FR-sec-13).
     #[must_use]
     pub fn with_vault(self, vault: Vault) -> Self {
-        if let Ok(mut v) = self.inner.vault.lock() {
-            *v = Some(vault);
+        self.with_fills(Arc::new(VaultFills(vault)))
+    }
+
+    /// Let `type` fill from `fills` (a hand asks the host, FR-sec-18).
+    #[must_use]
+    pub fn with_fills(self, fills: Arc<dyn Fills>) -> Self {
+        if let Ok(mut v) = self.inner.fills.lock() {
+            *v = Some(fills);
         }
         self
     }
@@ -168,8 +174,8 @@ impl Browser {
         self.inner.questions.lock().ok().and_then(|q| q.clone())
     }
 
-    pub(crate) fn vault(&self) -> Option<Vault> {
-        self.inner.vault.lock().ok().and_then(|v| v.clone())
+    pub(crate) fn fills(&self) -> Option<Arc<dyn Fills>> {
+        self.inner.fills.lock().ok().and_then(|v| v.clone())
     }
 
     /// Start this program instead of looking for one (tests).

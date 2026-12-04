@@ -86,6 +86,10 @@ mod real {
         hand_out.read_line(&mut line).unwrap();
         assert!(line.starts_with("paired with"), "{line}");
         assert!(hand_d.join("hand.json").is_file());
+        // FR-mach-23: a unit file for systemd, in the hand's own folder (nothing is installed)
+        let unit = std::fs::read_to_string(hand_d.join("anybot-hand.service")).unwrap();
+        assert!(unit.contains("join --data"), "{unit}");
+        assert!(unit.contains("Restart=always"), "{unit}");
 
         // the host lists it and has heard from it
         let db = Db::open(&host_d).unwrap();

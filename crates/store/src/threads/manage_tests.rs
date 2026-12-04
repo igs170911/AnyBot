@@ -232,3 +232,28 @@ async fn deleting_marks_the_thread_but_keeps_its_events_and_wakes_listeners() {
         "message and the delete record"
     );
 }
+
+#[tokio::test]
+async fn a_bot_keeps_one_conversation_per_asker_until_it_is_deleted() {
+    let db = Db::open(&temp_dir("asked-thread")).unwrap();
+    let (a, b, c) = (
+        bot(&db, "甲").await,
+        bot(&db, "乙").await,
+        bot(&db, "丙").await,
+    );
+    let first = db.asked_thread(b, a, "@甲".into()).await.unwrap().unwrap();
+    assert_eq!(first.title(), "@甲");
+    let again = db.asked_thread(b, a, "@甲".into()).await.unwrap().unwrap();
+    assert_eq!(again.id, first.id);
+    let other = db.asked_thread(b, c, "@丙".into()).await.unwrap().unwrap();
+    assert_ne!(other.id, first.id, "each asker has its own");
+    db.delete_thread(first.id).await.unwrap();
+    let fresh = db.asked_thread(b, a, "@甲".into()).await.unwrap().unwrap();
+    assert_ne!(fresh.id, first.id);
+    assert!(
+        db.asked_thread(9999, a, "@甲".into())
+            .await
+            .unwrap()
+            .is_none()
+    );
+}

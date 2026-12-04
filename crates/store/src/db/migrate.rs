@@ -16,7 +16,9 @@ pub struct Migration {
     pub sql: &'static str,
 }
 
-/// All migrations, in order. Version N means the first N were applied.
+/// All migrations, in the order they reached main (append only: a branch's
+/// migrations go after everything already on main, whatever their number;
+/// the number is only a name). Version N means the first N were applied.
 pub const MIGRATIONS: &[Migration] = &[
     Migration {
         name: "0001_events",
@@ -195,6 +197,10 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0046_use_machine_harmless.sql"),
     },
     Migration {
+        name: "0050_ask_bot_allowed",
+        sql: include_str!("../../migrations/0050_ask_bot_allowed.sql"),
+    },
+    Migration {
         name: "0047_rules",
         sql: include_str!("../../migrations/0047_rules.sql"),
     },
@@ -207,8 +213,8 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0049_propose_rule.sql"),
     },
     Migration {
-        name: "0050_ask_bot_allowed",
-        sql: include_str!("../../migrations/0050_ask_bot_allowed.sql"),
+        name: "0056_asked_by_bot",
+        sql: include_str!("../../migrations/0056_asked_by_bot.sql"),
     },
     Migration {
         name: "0051_screen_rules",

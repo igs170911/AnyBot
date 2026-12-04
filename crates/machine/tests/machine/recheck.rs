@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use anybot_machine::{Caps, Rechecker, ScreenState, Timing};
 use anybot_tools::BoxFuture;
 
-use super::support::{caps, connected_full};
+use super::support::{caps, connected_checking};
 
 /// A hand whose screen tool gets ready the second time it is asked.
 struct Second(AtomicBool);
@@ -31,11 +31,11 @@ impl Rechecker for Second {
 // FR-scr-24
 #[tokio::test]
 async fn the_host_asks_a_hand_to_try_again_and_keeps_what_it_says() {
-    let c = connected_full(
+    let c = connected_checking(
         "recheck",
         Timing::default(),
-        |_| Vec::new(),
-        (Some(Arc::new(Second(AtomicBool::new(false)))), None),
+        (None, Some(Arc::new(Second(AtomicBool::new(false))))),
+        |_, _, _| Vec::new(),
     )
     .await;
     let first = c.rig.hub.recheck(c.machine).await.unwrap();
@@ -61,12 +61,9 @@ async fn the_host_asks_a_hand_to_try_again_and_keeps_what_it_says() {
 
 #[tokio::test]
 async fn a_hand_that_is_not_there_cannot_be_asked() {
-    let c = connected_full(
-        "recheck-off",
-        Timing::default(),
-        |_| Vec::new(),
-        (None, None),
-    )
+    let c = connected_checking("recheck-off", Timing::default(), (None, None), |_, _, _| {
+        Vec::new()
+    })
     .await;
     assert!(c.rig.hub.recheck(9999).await.is_err());
     // a hand with nothing to check answers with what it reported

@@ -46,6 +46,7 @@ export function UserRow(props: {
                 id={props.askedBy.bot_id}
                 name={props.askedBy.name}
                 thread={props.askedBy.thread_id}
+                seq={props.askedBy.seq ?? undefined}
               />{" "}
               {t("chat.steps.askedYou")}
             </p>

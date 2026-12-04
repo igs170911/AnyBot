@@ -13,6 +13,7 @@ export const machines: Messages["machines"] = {
   screen: "Screen",
   noScreen: "No screen",
   screenReady: "Screen control: ready",
+  screenShort: "Screen control: not ready",
   screenNot: "Screen control is not ready: {why}",
   screenRetry: "Retry screen control",
   screenRetried: "Checked screen control again",

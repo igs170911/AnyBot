@@ -54,7 +54,9 @@ test("the_screen_tool_says_why_it_is_not_ready_and_retry_asks_again", async ({
   await page.goto("/#/manage/machines");
   const rows = page.locator(".ui-list-row");
   const host = rows.nth(0);
-  await expect(host.getByText(/螢幕操作還沒準備好：還沒檢查過/)).toBeVisible();
+  await expect(
+    page.getByText(/螢幕操作還沒準備好：還沒檢查過/).first(),
+  ).toBeVisible();
   await shot(page, "screen-machines-not-checked");
 
   // the host: 重試螢幕操作 from the menu
@@ -62,18 +64,18 @@ test("the_screen_tool_says_why_it_is_not_ready_and_retry_asks_again", async ({
   await shot(page, "screen-machines-menu");
   await page.getByRole("menuitem", { name: "重試螢幕操作" }).click();
   await expect(
-    host.getByText(/螢幕操作還沒準備好：這個版本還沒有可用的底層/),
+    page.getByText(/螢幕操作還沒準備好：這個版本還沒有可用的底層/).first(),
   ).toBeVisible();
   await shot(page, "screen-machines-no-driver");
 
   // the other computer: asked over the line, it answers with its own state
   const other = rows.nth(1);
-  await expect(other.getByText(/螢幕操作還沒準備好/)).toBeVisible();
+  await expect(page.getByText(/螢幕操作還沒準備好/).last()).toBeVisible();
   await other.getByRole("button", { name: "更多" }).click();
   await page.getByRole("menuitem", { name: "重試螢幕操作" }).click();
   await expect(
-    other.getByText(/螢幕操作還沒準備好：這個版本還沒有可用的底層/),
-  ).toBeVisible();
+    page.getByText(/螢幕操作還沒準備好：這個版本還沒有可用的底層/),
+  ).toHaveCount(2);
 
   // the cover for card numbers and codes: on, and a switch
   const card = page.locator(".ui-section", { hasText: "螢幕操作" }).last();

@@ -21,6 +21,26 @@ pub fn lost(name: &str) -> String {
     format!("{name} 在執行途中斷線了，不知道這個動作有沒有做完")
 }
 
+/// The line to the host is down, so a question to it cannot be asked.
+pub fn host_gone() -> &'static str {
+    "和主機的連線斷了，沒辦法問主機"
+}
+
+/// A hand asked something it may not ask.
+pub fn not_askable() -> &'static str {
+    "這個問題不能由手腳來問"
+}
+
+/// A secret was asked for without the gate's yes.
+pub fn not_approved() -> &'static str {
+    "權限閘還沒同意填這筆秘密"
+}
+
+/// A question the host does not know.
+pub fn no_such_question() -> &'static str {
+    "主機不認得這種問題"
+}
+
 /// The host refused to send a call that carries no valid permit.
 pub fn refused(why: &str) -> String {
     format!("沒有送到機器：許可憑證不對（{why}）")
@@ -83,14 +103,6 @@ pub const DESC: &str = "切換這段對話目前的機器：之後檔案、指�
 
 /// Its one argument.
 pub const ARG: &str = "機器的名稱、別名或編號；主機寫 host";
-
-pub fn no_gate() -> String {
-    "主機沒有權限閘可以問，沒有做".to_owned()
-}
-
-pub fn not_connected() -> String {
-    "沒有連到主機，沒辦法問權限，沒有做".to_owned()
-}
 
 #[cfg(test)]
 mod tests {

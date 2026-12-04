@@ -34,7 +34,7 @@ pub use rules::{
     TextRule, apply, check_text_rule, model_question, model_says_yes, passes_case, rewrite_hint,
     unverified, wants_simplified,
 };
-pub use sandbox::{SandboxRules, glob_match, name_match};
+pub use sandbox::{SandboxRules, expand_pattern, glob_match, name_match};
 pub use settings::{
     CUT_SETTINGS, Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate,
 };

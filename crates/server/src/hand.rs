@@ -6,8 +6,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anybot_files::Files;
-use anybot_machine::{Caps, Ended, Hand, HandGate, Saved, SessionCheck, Timing, pair};
+use anybot_machine::{
+    Asker, Caps, Ended, Hand, HandRules, RemoteFills, RemoteGate, RemotePostCheck, Saved,
+    SessionCheck, Timing, pair,
+};
 use anybot_store::{Db, Vault};
+use anybot_tools::{PermitCheck, Tool};
 use tokio::sync::watch;
 
 use crate::tls::hostname;
@@ -18,18 +22,17 @@ pub(crate) fn caps_here(engine_ready: bool) -> Caps {
     Caps::here(has_screen(), browser, engine_ready)
 }
 
-/// Whether a desktop is running here: a display socket exists (Linux), always on a Mac.
+/// Whether a desktop is running here: a display socket exists (Linux), always on a Mac. A server with no desktop has none, so it reports no screen (FR-mach-23).
 pub(crate) fn has_screen() -> bool {
-    if cfg!(target_os = "macos") {
+    cfg!(target_os = "macos") || has_display_in(Path::new("/tmp/.X11-unix"), Path::new("/run/user"))
+}
+
+/// Whether `x11` holds an X socket or a folder of `run_user` holds a Wayland one.
+fn has_display_in(x11: &Path, run_user: &Path) -> bool {
+    if x11.read_dir().is_ok_and(|mut d| d.next().is_some()) {
         return true;
     }
-    if Path::new("/tmp/.X11-unix")
-        .read_dir()
-        .is_ok_and(|mut d| d.next().is_some())
-    {
-        return true;
-    }
-    std::fs::read_dir("/run/user").is_ok_and(|users| {
+    std::fs::read_dir(run_user).is_ok_and(|users| {
         users.flatten().any(|u| {
             std::fs::read_dir(u.path()).is_ok_and(|files| {
                 files
@@ -38,6 +41,36 @@ pub(crate) fn has_screen() -> bool {
             })
         })
     })
+}
+
+/// The browser of a hand: its gate and its secrets are the host's, so every
+/// page it opens and every password it types was approved there (FR-mach-23,
+/// FR-sec-18); the check that reads words before they are sent is the host's too.
+fn browser_tools(db: &Db, asker: &Asker, check: &Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>> {
+    let browser =
+        anybot_browser::Browser::new(db.clone(), Arc::new(RemoteGate::new(asker.clone())))
+            .with_fills(Arc::new(RemoteFills::new(asker.clone())))
+            .with_post_check(Arc::new(RemotePostCheck::new(asker.clone())));
+    browser
+        .tools(check)
+        .into_iter()
+        .filter(|t| t.name() == "browser")
+        .collect()
+}
+
+/// On Linux, write the systemd user unit; what to tell the user about switching it on (FR-mach-23).
+fn keep_running(dir: &Path, host_name: &str) -> Option<String> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    match crate::hand_service::write_unit(dir, &exe, host_name) {
+        Ok(how) => Some(how),
+        Err(e) => {
+            eprintln!("could not write the systemd unit: {e}");
+            None
+        }
+    }
 }
 
 /// Pair with the host at `host` using `code` (when given), then stay connected
@@ -58,10 +91,14 @@ pub async fn join(
             let saved = pair(addr, code, &hostname(), caps.clone(), (&db, &vault, dir))
                 .await
                 .map_err(|e| e.to_string())?;
+            let how = keep_running(dir, &saved.host_name);
             println!(
                 "paired with {} as machine {}; fingerprint {}",
                 saved.host_name, saved.machine_id, saved.fingerprint
             );
+            if let Some(how) = how {
+                println!("{how}");
+            }
             saved
         }
         None => Saved::load(dir)
@@ -73,28 +110,45 @@ pub async fn join(
         .map_err(|e| e.to_string())?
         .ok_or("the key of this machine is missing; pair again")?;
     let check = SessionCheck::default();
-    let files = Files::new(vault.clone()).with_permit_check(Arc::new(check.clone()));
+    // commands here start in this computer's own sandbox, closed to what the host says (FR-files-6)
+    let home = std::env::home_dir().unwrap_or_default();
+    let rules = Arc::new(HandRules::new(dir, home.clone()));
+    let jail = Arc::new(anybot_sandbox::Jail::new(engine, rules.clone(), home));
+    let files = Files::new(vault.clone())
+        .with_sandbox(jail.clone())
+        .with_hide(jail)
+        .with_permit_check(Arc::new(check.clone()));
     // a command the hand started ends when the hand dies (NFR-files-5)
     let files = match std::env::current_exe() {
         Ok(me) if !cfg!(test) => files.with_watchdog(me),
         _ => files,
     };
-    // the screen tool of this computer asks the host's gate for what it is about to do
-    let asks = Arc::new(HandGate::default());
-    let screen_tool = anybot_screen::Screen::new(screen.clone(), asks.clone());
-    let permit: Arc<dyn anybot_tools::PermitCheck> = Arc::new(check.clone());
+    let asker = Asker::default();
     let mut tools = files.tools();
+    if caps.browser {
+        tools.extend(browser_tools(
+            &db,
+            &asker,
+            &(Arc::new(check.clone()) as Arc<dyn PermitCheck>),
+        ));
+    }
+    // the screen tool of this computer asks the host's gate for each action (program, window, button)
+    let permit: Arc<dyn PermitCheck> = Arc::new(check.clone());
+    let screen_tool = anybot_screen::Screen::new(
+        screen.clone(),
+        Arc::new(anybot_machine::RemoteGate::new(asker.clone())),
+    );
     tools.extend(screen_tool.tools(&permit));
+    let engine_ready = caps.sandbox;
     let hand = Hand::new(
         (saved, key, caps),
         (db, dir.to_path_buf()),
         tools,
-        check,
+        (check, asker, rules),
         Timing::default(),
     )
-    .with_gate(asks)
     .with_rechecker(Arc::new(crate::screen_here::HandRecheck {
-        engine_ready: engine.available(),
+        engine_ready,
         screen,
     }));
     let (stop_tx, stop_rx) = watch::channel(false);
@@ -111,6 +165,22 @@ pub async fn join(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // FR-mach-23
+    #[test]
+    fn a_computer_with_no_display_socket_reports_no_screen() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/display");
+        let _ = std::fs::remove_dir_all(&base);
+        let (x11, run) = (base.join("x11"), base.join("run"));
+        std::fs::create_dir_all(run.join("1000")).unwrap();
+        std::fs::create_dir_all(&x11).unwrap();
+        assert!(!has_display_in(&x11, &run));
+        std::fs::write(run.join("1000/wayland-0"), "").unwrap();
+        assert!(has_display_in(&x11, &run));
+        std::fs::remove_file(run.join("1000/wayland-0")).unwrap();
+        std::fs::write(x11.join("X0"), "").unwrap();
+        assert!(has_display_in(&x11, &run));
+    }
 
     // FR-mach-6
     #[test]

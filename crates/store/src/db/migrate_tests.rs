@@ -44,14 +44,28 @@ fn count(db: &Path, table: &str) -> i64 {
         .unwrap()
 }
 
+// The list is in the order migrations reached main, not by number: a branch
+// merged later appends after what main already shipped, so a database at
+// version N keeps meaning the same first N steps.
 #[test]
-fn the_shipped_list_is_ordered_and_every_step_has_sql() {
-    let mut last = "";
+fn the_shipped_list_has_unique_numbers_and_every_step_has_sql() {
+    let mut seen = std::collections::HashSet::new();
     for m in MIGRATIONS {
         assert!(!m.sql.trim().is_empty(), "{} is empty", m.name);
-        assert!(m.name > last, "{} does not come after {last}", m.name);
-        last = m.name;
+        assert!(seen.insert(&m.name[..4]), "{} reuses its number", m.name);
     }
+}
+
+// What main shipped before each later merge stays a prefix of the list.
+#[test]
+fn shipped_steps_keep_their_place() {
+    let names: Vec<&str> = MIGRATIONS.iter().map(|m| m.name).collect();
+    let at = |n: &str| names.iter().position(|x| *x == n).unwrap();
+    assert_eq!(
+        at("0046_use_machine_harmless") + 1,
+        at("0050_ask_bot_allowed")
+    );
+    assert_eq!(at("0050_ask_bot_allowed") + 1, at("0047_rules"));
 }
 
 #[test]

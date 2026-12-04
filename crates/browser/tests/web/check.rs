@@ -14,7 +14,11 @@ struct Fixed(
 );
 
 impl PostCheck for Fixed {
-    fn check(&self, _bot: i64, _text: &str) -> BoxFuture<'_, Result<Option<String>, String>> {
+    fn check<'a>(
+        &'a self,
+        _ctx: &'a anybot_tools::ToolContext,
+        _text: &'a str,
+    ) -> BoxFuture<'a, Result<Option<String>, String>> {
         self.1.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let r = self.0.clone();
         Box::pin(async move { r })

@@ -60,7 +60,7 @@ test("bot_filter_shows_only_above_eight_and_finds_name_or_description", async ({
     await box.fill("沒有這個");
     await expect(rail(page).getByText("沒有符合的 Bot")).toBeVisible();
     await page.getByRole("button", { name: "清除", exact: true }).click();
-    await expect(rail(page).locator(".bot-row")).toHaveCount(8);
+    await expect(rail(page).locator(".bot-row")).toHaveCount(9); // 8 made + 會計; new Bots are never pinned
   } finally {
     await ctx.close();
     await server.stop();

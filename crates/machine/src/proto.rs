@@ -5,6 +5,9 @@ use serde_json::Value;
 
 use crate::Caps;
 
+/// The `kind` of a [`Msg::Stream`] that carries the output so far of a command.
+pub const PROGRESS: &str = "progress";
+
 /// A result longer than this many characters is sent in pieces.
 pub const CHUNK_CHARS: usize = 200_000;
 /// A file goes over in pieces of this many bytes (before base64).
@@ -57,27 +60,28 @@ pub enum Msg {
         turn_id: i64,
         step: u32,
         call_id: String,
-        /// A secret to type once (FR-sec-18); never kept after the call.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        fill: Option<Value>,
+        /// Paths the command may not read, as the rules wrote them (the hand fills in its own `~`).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        deny_read: Vec<String>,
+        /// Paths the command may not write.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        deny_write: Vec<String>,
     },
     /// Host to hand: check again whether the screen tool can be used (getting it ready first), and answer with [`Msg::Rechecked`].
     Recheck { id: String },
     /// Hand to host: what the hand can do now, after a [`Msg::Recheck`].
     Rechecked { id: String, caps: Caps },
-    /// Hand to host: a running tool needs the permission gate's word on something only it can see (the screen tool, which program and which button); `id` is the call.
-    Ask { id: String, n: u64, args: Value },
-    /// Host to hand: the gate's answer to [`Msg::Ask`] `n` of call `id`; `why` is the reason when not allowed.
-    Answer {
-        id: String,
-        n: u64,
-        allow: bool,
-        why: String,
-    },
     /// Host to hand: stop the call.
     Cancel { id: String },
-    /// Hand to host: the output so far of a running command.
-    Progress { id: String, text: String },
+    /// Hand to host: a question about call `id` that only the host can answer (the `ask` module).
+    Ask {
+        id: String,
+        req: u64,
+        what: String,
+        body: Value,
+    },
+    /// Host to hand: the answer to the question `req`.
+    Answer { req: u64, body: Value },
     /// Hand to host: a call ended; its text follows in `chunks` pieces.
     Done {
         id: String,
@@ -94,7 +98,8 @@ pub enum Msg {
         data: String,
         last: bool,
     },
-    /// Hand to host: a live stream (the headless browser's picture, the screen), for later.
+    /// Hand to host: a live stream of call `id`: the output so far of a running
+    /// command (`progress`), later the headless browser's picture and the screen.
     Stream {
         id: String,
         kind: String,
@@ -151,7 +156,8 @@ mod tests {
             turn_id: 4,
             step: 5,
             call_id: "c".into(),
-            fill: None,
+            deny_read: vec!["a".into()],
+            deny_write: Vec::new(),
         };
         assert_eq!(Msg::parse(&m.to_text()), Some(m));
         assert_eq!(Msg::parse("not json"), None);

@@ -11,6 +11,7 @@ export const machines = {
   screen: "螢幕",
   noScreen: "沒有螢幕",
   screenReady: "螢幕操作：準備好",
+  screenShort: "螢幕操作：還沒準備好",
   screenNot: "螢幕操作還沒準備好：{why}",
   screenRetry: "重試螢幕操作",
   screenRetried: "已重新檢查螢幕操作",

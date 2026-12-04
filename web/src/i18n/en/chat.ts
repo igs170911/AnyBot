@@ -27,6 +27,7 @@ export const chat: Messages["chat"] = {
     stop: "Stop",
     more: "More",
     members: "Members",
+    askable: "Bots you can ask",
     membersLine: "Members: {names}",
     nameSep: ", ",
   },
@@ -110,6 +111,7 @@ export const chat: Messages["chat"] = {
     argSep: ", ",
     asked: "Asked",
     askedYou: "asks you:",
+    askedLabel: "Bots asked",
   },
   loop: {
     limitLabel: "Step limit",

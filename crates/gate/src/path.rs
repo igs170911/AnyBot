@@ -11,19 +11,7 @@ pub(super) fn real_path(raw: &str, home: &Path, work: &Path) -> String {
         .into_owned()
 }
 
-/// A pattern of a rule with `~` and `{workdir}` filled in.
-pub(super) fn expand_pattern(pattern: &str, home: &Path, work: &Path) -> String {
-    let p = pattern.replace("{workdir}", &work.to_string_lossy());
-    if p == "~" || p.starts_with("~/") {
-        format!(
-            "{}{}",
-            home.to_string_lossy().trim_end_matches('/'),
-            &p[1..]
-        )
-    } else {
-        p
-    }
-}
+pub(super) use anybot_core::expand_pattern;
 
 #[cfg(test)]
 mod tests {

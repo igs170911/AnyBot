@@ -17,13 +17,12 @@ pub(crate) struct Pending {
 /// The id a message from the hand is about.
 fn call_of(msg: &Msg) -> Option<&str> {
     match msg {
-        Msg::Progress { id, .. }
-        | Msg::Done { id, .. }
+        Msg::Done { id, .. }
         | Msg::Chunk { id, .. }
         | Msg::Rechecked { id, .. }
-        | Msg::Ask { id, .. }
         | Msg::Blob { id, .. }
-        | Msg::Stream { id, .. } => Some(id),
+        | Msg::Stream { id, .. }
+        | Msg::Ask { id, .. } => Some(id),
         _ => None,
     }
 }
@@ -64,16 +63,18 @@ mod tests {
         let p = Pending::default();
         let mut a = p.open("a");
         let mut b = p.open("b");
-        p.route(Msg::Progress {
+        p.route(Msg::Stream {
             id: "a".into(),
-            text: "x".into(),
+            kind: "progress".into(),
+            data: "x".into(),
         });
         p.route(Msg::Beat);
-        p.route(Msg::Progress {
+        p.route(Msg::Stream {
             id: "zzz".into(),
-            text: "lost".into(),
+            kind: "progress".into(),
+            data: "lost".into(),
         });
-        assert!(matches!(a.recv().await, Some(Msg::Progress { .. })));
+        assert!(matches!(a.recv().await, Some(Msg::Stream { .. })));
         assert!(b.try_recv().is_err());
         p.close("a");
         assert!(a.recv().await.is_none());
