@@ -2,6 +2,7 @@
 
 mod apply;
 mod journal;
+mod rule;
 #[cfg(test)]
 mod tests;
 

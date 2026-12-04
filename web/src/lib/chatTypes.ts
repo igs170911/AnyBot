@@ -50,7 +50,8 @@ export type MemoryUse = {
 export type MarginNote = {
   note_id: number;
   title: string;
-  action: "add" | "append" | "update" | "stale";
+  /** `rule`: a candidate rule the tidying found; `note_id` is the rule and `text` why. */
+  action: "add" | "append" | "update" | "stale" | "rule";
   /** The version it made; null when none. */
   version: number | null;
   /** The version before (what 「撤銷」 goes back to); null for a new note. */
