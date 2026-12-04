@@ -1,0 +1,409 @@
+//! Driving a wlroots desktop (Hyprland, Sway…) with the compositor's own
+//! virtual devices: `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1`.
+//! No permission is asked and no window pops up. The program in front comes
+//! from `zwlr_foreign_toplevel_management_v1`.
+
+use std::collections::HashMap;
+use std::io::Write;
+use std::os::fd::AsFd;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use wayland_client::globals::{GlobalListContents, registry_queue_init};
+use wayland_client::protocol::wl_pointer::{Axis, AxisSource, ButtonState};
+use wayland_client::protocol::{wl_registry::WlRegistry, wl_seat::WlSeat};
+use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, event_created_child};
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
+    zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1,
+    zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
+};
+use wayland_protocols_wlr::foreign_toplevel::v1::client::{
+    zwlr_foreign_toplevel_handle_v1::{self, ZwlrForeignToplevelHandleV1},
+    zwlr_foreign_toplevel_manager_v1::{self, ZwlrForeignToplevelManagerV1},
+};
+use wayland_protocols_wlr::virtual_pointer::v1::client::{
+    zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1,
+    zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
+};
+
+use crate::backend::{App, Error, Result};
+use crate::input::{Button, Input};
+use crate::keys::keysym_of_char;
+use crate::xkb::{SAFE_CODES, chunks, keymap_text};
+
+const BTN_LEFT: u32 = 0x110;
+const BTN_RIGHT: u32 = 0x111;
+/// The gap between the events of one gesture, so the program sees them as separate.
+const STEP: Duration = Duration::from_millis(12);
+/// How long a key is held, and the pause after it.
+const KEY_GAP: Duration = Duration::from_millis(25);
+
+#[derive(Default)]
+struct Top {
+    title: String,
+    app_id: String,
+    activated: bool,
+}
+
+#[derive(Default)]
+struct State {
+    tops: HashMap<u32, Top>,
+}
+
+macro_rules! ignore_events {
+    ($($iface:ty),*) => {$(
+        impl Dispatch<$iface, ()> for State {
+            fn event(_: &mut Self, _: &$iface, _: <$iface as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+        }
+    )*};
+}
+ignore_events!(
+    WlSeat,
+    ZwlrVirtualPointerManagerV1,
+    ZwlrVirtualPointerV1,
+    ZwpVirtualKeyboardManagerV1,
+    ZwpVirtualKeyboardV1
+);
+
+impl Dispatch<WlRegistry, GlobalListContents> for State {
+    fn event(
+        _: &mut Self,
+        _: &WlRegistry,
+        _: <WlRegistry as Proxy>::Event,
+        _: &GlobalListContents,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for State {
+    fn event(
+        _: &mut Self,
+        _: &ZwlrForeignToplevelManagerV1,
+        _: zwlr_foreign_toplevel_manager_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+
+    event_created_child!(State, ZwlrForeignToplevelManagerV1, [
+        zwlr_foreign_toplevel_manager_v1::EVT_TOPLEVEL_OPCODE => (ZwlrForeignToplevelHandleV1, ())
+    ]);
+}
+
+impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for State {
+    fn event(
+        state: &mut Self,
+        handle: &ZwlrForeignToplevelHandleV1,
+        event: zwlr_foreign_toplevel_handle_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        use zwlr_foreign_toplevel_handle_v1::Event as E;
+        let id = handle.id().protocol_id();
+        match event {
+            E::Title { title } => state.tops.entry(id).or_default().title = title,
+            E::AppId { app_id } => state.tops.entry(id).or_default().app_id = app_id,
+            E::State { state: bytes } => {
+                // an array of u32, native endian; 2 is "activated"
+                let on = bytes
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|c| u32::from_ne_bytes(*c) == 2);
+                state.tops.entry(id).or_default().activated = on;
+            }
+            E::Closed => {
+                state.tops.remove(&id);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// What connecting to the Wayland desktop found.
+pub enum Probe {
+    /// There is no Wayland desktop to talk to.
+    NoWayland,
+    /// There is one, but it does not offer the virtual devices (GNOME, KDE).
+    Unsupported,
+    /// The devices are there.
+    Ready(Box<Wlr>),
+}
+
+struct Session {
+    conn: Connection,
+    queue: EventQueue<State>,
+    state: State,
+    pointer: ZwlrVirtualPointerV1,
+    keyboards: ZwpVirtualKeyboardManagerV1,
+    seat: WlSeat,
+    start: Instant,
+}
+
+/// The virtual pointer and keyboard of one wlroots desktop.
+pub struct Wlr {
+    session: Mutex<Session>,
+    screen: Mutex<(i32, i32)>,
+    no_hyprctl: AtomicBool,
+}
+
+fn failed(why: impl std::fmt::Display) -> Error {
+    Error::Failed(format!("wayland: {why}"))
+}
+
+/// Connect to the desktop of this session and bind what is needed.
+pub fn probe() -> Probe {
+    let Ok(conn) = Connection::connect_to_env() else {
+        return Probe::NoWayland;
+    };
+    let Ok((globals, mut queue)) = registry_queue_init::<State>(&conn) else {
+        return Probe::NoWayland;
+    };
+    let qh = queue.handle();
+    let bound = (|| {
+        let seat: WlSeat = globals.bind(&qh, 1..=1, ()).ok()?;
+        let pm: ZwlrVirtualPointerManagerV1 = globals.bind(&qh, 1..=2, ()).ok()?;
+        let km: ZwpVirtualKeyboardManagerV1 = globals.bind(&qh, 1..=1, ()).ok()?;
+        let pointer = pm.create_virtual_pointer(Some(&seat), &qh, ());
+        Some((pointer, km, seat))
+    })();
+    let Some((pointer, keyboards, seat)) = bound else {
+        return Probe::Unsupported;
+    };
+    // the list of windows is nice to have, not needed
+    let _: std::result::Result<ZwlrForeignToplevelManagerV1, _> = globals.bind(&qh, 1..=3, ());
+    let mut state = State::default();
+    let _ = queue.roundtrip(&mut state);
+    Probe::Ready(Box::new(Wlr {
+        session: Mutex::new(Session {
+            conn,
+            queue,
+            state,
+            pointer,
+            keyboards,
+            seat,
+            start: Instant::now(),
+        }),
+        screen: Mutex::new((0, 0)),
+        no_hyprctl: AtomicBool::new(false),
+    }))
+}
+
+impl Session {
+    fn now(&self) -> u32 {
+        (self.start.elapsed().as_millis() & 0xffff_ffff) as u32
+    }
+
+    fn flush(&mut self) -> Result<()> {
+        self.queue
+            .roundtrip(&mut self.state)
+            .map(|_| ())
+            .map_err(failed)
+    }
+
+    fn move_to(&self, at: (i32, i32), screen: (i32, i32)) {
+        let (w, h) = (screen.0.max(1) as u32, screen.1.max(1) as u32);
+        let x = at.0.clamp(0, screen.0.max(1) - 1) as u32;
+        let y = at.1.clamp(0, screen.1.max(1) - 1) as u32;
+        self.pointer.motion_absolute(self.now(), x, y, w, h);
+        self.pointer.frame();
+    }
+
+    fn button(&self, button: u32, down: bool) {
+        let s = if down {
+            ButtonState::Pressed
+        } else {
+            ButtonState::Released
+        };
+        self.pointer.button(self.now(), button, s);
+        self.pointer.frame();
+    }
+
+    /// A keyboard of its own with a layout holding exactly these keysyms. A compositor
+    /// sends a client a new layout only for a new keyboard, so each batch of keys gets one.
+    fn keyboard(&mut self, syms: &[u32]) -> Result<ZwpVirtualKeyboardV1> {
+        let kb = self
+            .keyboards
+            .create_virtual_keyboard(&self.seat, &self.queue.handle(), ());
+        let text = keymap_text(syms);
+        let fd = rustix::fs::memfd_create("anybot-keymap", rustix::fs::MemfdFlags::CLOEXEC)
+            .map_err(failed)?;
+        let mut file = std::fs::File::from(fd);
+        file.write_all(text.as_bytes()).map_err(failed)?;
+        file.write_all(&[0]).map_err(failed)?;
+        // 1 = xkb text format v1
+        kb.keymap(1, file.as_fd(), (text.len() + 1) as u32);
+        // the programs must have the layout before the first key
+        self.flush()?;
+        std::thread::sleep(STEP * 4);
+        Ok(kb)
+    }
+
+    fn tap(&self, kb: &ZwpVirtualKeyboardV1, code: u32, mods: u32) {
+        if mods != 0 {
+            kb.modifiers(mods, 0, 0, 0);
+        }
+        kb.key(self.now(), code, 1);
+        std::thread::sleep(KEY_GAP);
+        kb.key(self.now(), code, 0);
+        if mods != 0 {
+            kb.modifiers(0, 0, 0, 0);
+        }
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Wlr {
+    fn screen(&self) -> (i32, i32) {
+        *lock(&self.screen)
+    }
+}
+
+impl Input for Wlr {
+    fn name(&self) -> &'static str {
+        "wlr"
+    }
+
+    fn set_screen(&self, w: i32, h: i32) {
+        *lock(&self.screen) = (w, h);
+    }
+
+    fn click(&self, at: (i32, i32), button: Button, count: u8, mods: u32) -> Result<()> {
+        let screen = self.screen();
+        let code = if button == Button::Right {
+            BTN_RIGHT
+        } else {
+            BTN_LEFT
+        };
+        let mut s = lock(&self.session);
+        s.move_to(at, screen);
+        let held = if mods == 0 {
+            None
+        } else {
+            let kb = s.keyboard(&[0x20])?;
+            kb.modifiers(mods, 0, 0, 0);
+            Some(kb)
+        };
+        std::thread::sleep(STEP);
+        for _ in 0..count.max(1) {
+            s.button(code, true);
+            std::thread::sleep(STEP);
+            s.button(code, false);
+            std::thread::sleep(STEP);
+        }
+        if let Some(kb) = held {
+            kb.modifiers(0, 0, 0, 0);
+            kb.destroy();
+        }
+        s.flush()
+    }
+
+    fn type_text(&self, text: &str) -> Result<()> {
+        let syms: Vec<u32> = text.chars().map(keysym_of_char).collect();
+        let mut s = lock(&self.session);
+        for part in chunks(&syms) {
+            let mut used: Vec<u32> = Vec::new();
+            for &sym in part {
+                if !used.contains(&sym) {
+                    used.push(sym);
+                }
+            }
+            let kb = s.keyboard(&used)?;
+            for &sym in part {
+                let at = used.iter().position(|&u| u == sym).unwrap_or(0);
+                s.tap(&kb, SAFE_CODES[at.min(SAFE_CODES.len() - 1)], 0);
+                std::thread::sleep(KEY_GAP);
+            }
+            kb.destroy();
+            s.flush()?;
+        }
+        Ok(())
+    }
+
+    fn key(&self, mods: u32, keysym: u32) -> Result<()> {
+        let mut s = lock(&self.session);
+        let kb = s.keyboard(&[keysym])?;
+        s.tap(&kb, SAFE_CODES[0], mods);
+        kb.destroy();
+        s.flush()
+    }
+
+    fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
+        let screen = self.screen();
+        let mut s = lock(&self.session);
+        s.move_to(at, screen);
+        s.pointer.axis_source(AxisSource::Wheel);
+        s.pointer.axis_discrete(
+            s.now(),
+            Axis::VerticalScroll,
+            f64::from(lines) * 10.0,
+            lines,
+        );
+        s.pointer.frame();
+        s.flush()
+    }
+
+    fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
+        let screen = self.screen();
+        let mut s = lock(&self.session);
+        s.move_to(from, screen);
+        std::thread::sleep(STEP);
+        s.button(BTN_LEFT, true);
+        for i in 1..=8 {
+            std::thread::sleep(STEP);
+            let p = (
+                from.0 + (to.0 - from.0) * i / 8,
+                from.1 + (to.1 - from.1) * i / 8,
+            );
+            s.move_to(p, screen);
+        }
+        std::thread::sleep(STEP);
+        s.button(BTN_LEFT, false);
+        s.flush()
+    }
+
+    fn cursor(&self) -> Option<(i32, i32)> {
+        if self.no_hyprctl.load(Ordering::Relaxed) {
+            return None;
+        }
+        let out = std::process::Command::new("hyprctl")
+            .args(["-j", "cursorpos"])
+            .output()
+            .ok()
+            .filter(|o| o.status.success());
+        let pos = out.and_then(|o| {
+            let v: serde_json::Value = serde_json::from_slice(&o.stdout).ok()?;
+            Some((
+                i32::try_from(v.get("x")?.as_i64()?).ok()?,
+                i32::try_from(v.get("y")?.as_i64()?).ok()?,
+            ))
+        });
+        if pos.is_none() {
+            self.no_hyprctl.store(true, Ordering::Relaxed);
+        }
+        pos
+    }
+
+    fn front(&self) -> Option<App> {
+        let mut s = lock(&self.session);
+        let _ = s.conn.flush();
+        let Session { queue, state, .. } = &mut *s;
+        let _ = queue.roundtrip(state);
+        let top = state
+            .tops
+            .values()
+            .find(|t| t.activated && !t.app_id.is_empty())?;
+        Some(App {
+            program: top.app_id.clone(),
+            title: top.title.clone(),
+        })
+    }
+}

@@ -8,6 +8,7 @@ mod act;
 mod backend;
 mod batch;
 mod cua;
+mod desktop;
 mod frame;
 mod input;
 pub mod keys;
@@ -22,11 +23,15 @@ mod table;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 mod tool;
+mod wlr;
 mod words;
+mod x11;
+mod xkb;
 
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 pub use batch::switches_programs;
 pub use cua::{Cua, Out};
+pub use desktop::opener;
 pub use frame::Frame;
 pub use input::{Button, Input};
 pub use native::Native;

@@ -1,0 +1,49 @@
+//! Choosing how this computer's screen is driven (#478): cua-driver does it
+//! all on Mac and Windows; on Linux it only sees, and the desktop decides who
+//! presses: wlroots Wayland (Hyprland, Sway) gets its virtual devices, X11
+//! gets XTest, GNOME and KDE (portal) are reported as not supported yet.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde_json::json;
+
+use crate::backend::{Backend, NotReady};
+use crate::cua::Cua;
+use crate::input::Input;
+use crate::native::Native;
+use crate::prepared::Opener;
+use crate::{wlr, x11};
+
+/// The input of this Linux desktop, or why there is none.
+fn linux_input() -> Result<Arc<dyn Input>, NotReady> {
+    match wlr::probe() {
+        wlr::Probe::Ready(w) => return Ok(Arc::new(*w)),
+        wlr::Probe::Unsupported => {
+            // GNOME and KDE: the RemoteDesktop portal is the way in, and it is not done yet
+            return Err(NotReady::with(
+                "input_unsupported",
+                json!({"desktop": "portal"}),
+            ));
+        }
+        wlr::Probe::NoWayland => {}
+    }
+    x11::probe()
+        .map(|x| Arc::new(x) as Arc<dyn Input>)
+        .ok_or_else(|| NotReady::new("no_desktop"))
+}
+
+/// Opens the backend of this computer on the driver at a path.
+pub fn opener() -> Opener {
+    Arc::new(|exe: PathBuf| {
+        let input = if cfg!(target_os = "linux") {
+            Some(linux_input()?)
+        } else {
+            None
+        };
+        let scratch = exe
+            .parent()
+            .map_or_else(|| PathBuf::from("shots"), |p| p.join("shots"));
+        Ok(Arc::new(Native::new(Cua::new(exe), input, scratch)) as Arc<dyn Backend>)
+    })
+}

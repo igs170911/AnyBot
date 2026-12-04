@@ -1,0 +1,283 @@
+//! Driving an X11 desktop with the XTest extension: the pointer and keys are
+//! sent as if a real device made them. The program in front is the window
+//! `_NET_ACTIVE_WINDOW` names.
+
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use x11rb::connection::Connection;
+use x11rb::protocol::xproto::{
+    AtomEnum, ConnectionExt as _, GetKeyboardMappingReply, Keycode, Window,
+};
+use x11rb::protocol::xtest::ConnectionExt as _;
+use x11rb::rust_connection::RustConnection;
+
+use crate::backend::{App, Error, Result};
+use crate::input::{Button, Input};
+use crate::keys::{ALT, CTRL, SHIFT, SUPER, keysym_of_char};
+
+const KEY_PRESS: u8 = 2;
+const KEY_RELEASE: u8 = 3;
+const BUTTON_PRESS: u8 = 4;
+const BUTTON_RELEASE: u8 = 5;
+const MOTION: u8 = 6;
+const STEP: Duration = Duration::from_millis(8);
+
+/// The XTest connection of one X11 desktop.
+pub struct X11 {
+    conn: RustConnection,
+    root: Window,
+    lock: Mutex<()>,
+}
+
+fn failed(why: impl std::fmt::Display) -> Error {
+    Error::Failed(format!("x11: {why}"))
+}
+
+/// Connect to the X11 desktop of this session when it has XTest.
+pub fn probe() -> Option<X11> {
+    let (conn, num) = RustConnection::connect(None).ok()?;
+    let root = conn.setup().roots.get(num)?.root;
+    conn.xtest_get_version(2, 2).ok()?.reply().ok()?;
+    Some(X11 {
+        conn,
+        root,
+        lock: Mutex::new(()),
+    })
+}
+
+/// Where a keysym is on the keyboard: the key, and whether Shift is held.
+fn find(map: &GetKeyboardMappingReply, first: Keycode, sym: u32) -> Option<(Keycode, bool)> {
+    let per = usize::from(map.keysyms_per_keycode).max(1);
+    for (i, row) in map.keysyms.chunks(per).enumerate() {
+        let code = Keycode::try_from(i).ok()?.checked_add(first)?;
+        if row.first() == Some(&sym) {
+            return Some((code, false));
+        }
+        if row.get(1) == Some(&sym) {
+            return Some((code, true));
+        }
+    }
+    None
+}
+
+impl X11 {
+    fn fake(&self, kind: u8, detail: u8, x: i16, y: i16) -> Result<()> {
+        self.conn
+            .xtest_fake_input(kind, detail, 0, self.root, x, y, 0)
+            .map_err(failed)?;
+        Ok(())
+    }
+
+    fn sync(&self) -> Result<()> {
+        self.conn.flush().map_err(failed)?;
+        self.conn
+            .get_input_focus()
+            .map_err(failed)?
+            .reply()
+            .map_err(failed)?;
+        Ok(())
+    }
+
+    fn move_to(&self, at: (i32, i32)) -> Result<()> {
+        let x = i16::try_from(at.0).map_err(failed)?;
+        let y = i16::try_from(at.1).map_err(failed)?;
+        self.fake(MOTION, 0, x, y)
+    }
+
+    fn map(&self) -> Result<(GetKeyboardMappingReply, Keycode)> {
+        let setup = self.conn.setup();
+        let (min, max) = (setup.min_keycode, setup.max_keycode);
+        let reply = self
+            .conn
+            .get_keyboard_mapping(min, max - min + 1)
+            .map_err(failed)?
+            .reply()
+            .map_err(failed)?;
+        Ok((reply, min))
+    }
+
+    fn modifier_keys(&self, mods: u32) -> Result<Vec<Keycode>> {
+        let (map, first) = self.map()?;
+        let mut out = Vec::new();
+        for (bit, sym) in [
+            (SHIFT, 0xffe1),
+            (CTRL, 0xffe3),
+            (ALT, 0xffe9),
+            (SUPER, 0xffeb),
+        ] {
+            if mods & bit != 0 {
+                out.push(
+                    find(&map, first, sym)
+                        .ok_or_else(|| failed("no modifier key"))?
+                        .0,
+                );
+            }
+        }
+        Ok(out)
+    }
+
+    /// Press and release one keysym, binding a spare key to it when no key makes it.
+    fn press_sym(&self, sym: u32, held: &[Keycode]) -> Result<()> {
+        let (map, first) = self.map()?;
+        let (code, shift, borrowed) = if let Some((c, s)) = find(&map, first, sym) {
+            (c, s, None)
+        } else {
+            let per = usize::from(map.keysyms_per_keycode).max(1);
+            let spare = map
+                .keysyms
+                .chunks(per)
+                .position(|r| r.iter().all(|&s| s == 0))
+                .and_then(|i| Keycode::try_from(i).ok())
+                .and_then(|i| i.checked_add(first))
+                .ok_or_else(|| failed("no spare key"))?;
+            let syms = vec![sym; per];
+            self.conn
+                .change_keyboard_mapping(1, spare, u8::try_from(per).map_err(failed)?, &syms)
+                .map_err(failed)?;
+            self.sync()?;
+            (spare, false, Some((spare, per)))
+        };
+        let shift_key = if shift && held.is_empty() {
+            self.modifier_keys(SHIFT)?
+        } else {
+            Vec::new()
+        };
+        for k in held.iter().chain(&shift_key) {
+            self.fake(KEY_PRESS, *k, 0, 0)?;
+        }
+        self.fake(KEY_PRESS, code, 0, 0)?;
+        self.fake(KEY_RELEASE, code, 0, 0)?;
+        for k in held.iter().chain(&shift_key).rev() {
+            self.fake(KEY_RELEASE, *k, 0, 0)?;
+        }
+        self.sync()?;
+        std::thread::sleep(STEP);
+        if let Some((spare, per)) = borrowed {
+            let none = vec![0u32; per];
+            self.conn
+                .change_keyboard_mapping(1, spare, u8::try_from(per).map_err(failed)?, &none)
+                .map_err(failed)?;
+            self.sync()?;
+        }
+        Ok(())
+    }
+
+    fn atom(&self, name: &str) -> Option<u32> {
+        Some(
+            self.conn
+                .intern_atom(false, name.as_bytes())
+                .ok()?
+                .reply()
+                .ok()?
+                .atom,
+        )
+    }
+
+    fn property(&self, w: Window, name: &str, kind: impl Into<u32>) -> Option<Vec<u8>> {
+        let prop = self.atom(name)?;
+        let r = self
+            .conn
+            .get_property(false, w, prop, kind, 0, 1024)
+            .ok()?
+            .reply()
+            .ok()?;
+        Some(r.value)
+    }
+}
+
+fn guard(m: &Mutex<()>) -> std::sync::MutexGuard<'_, ()> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Input for X11 {
+    fn name(&self) -> &'static str {
+        "x11"
+    }
+
+    fn set_screen(&self, _w: i32, _h: i32) {}
+
+    fn click(&self, at: (i32, i32), button: Button, count: u8, mods: u32) -> Result<()> {
+        let _g = guard(&self.lock);
+        let held = self.modifier_keys(mods)?;
+        self.move_to(at)?;
+        for k in &held {
+            self.fake(KEY_PRESS, *k, 0, 0)?;
+        }
+        let b = if button == Button::Right { 3 } else { 1 };
+        for _ in 0..count.max(1) {
+            self.fake(BUTTON_PRESS, b, 0, 0)?;
+            self.fake(BUTTON_RELEASE, b, 0, 0)?;
+        }
+        for k in held.iter().rev() {
+            self.fake(KEY_RELEASE, *k, 0, 0)?;
+        }
+        self.sync()
+    }
+
+    fn type_text(&self, text: &str) -> Result<()> {
+        let _g = guard(&self.lock);
+        for c in text.chars() {
+            self.press_sym(keysym_of_char(c), &[])?;
+        }
+        Ok(())
+    }
+
+    fn key(&self, mods: u32, keysym: u32) -> Result<()> {
+        let _g = guard(&self.lock);
+        let held = self.modifier_keys(mods)?;
+        self.press_sym(keysym, &held)
+    }
+
+    fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
+        let _g = guard(&self.lock);
+        self.move_to(at)?;
+        let b = if lines < 0 { 4 } else { 5 };
+        for _ in 0..lines.unsigned_abs() {
+            self.fake(BUTTON_PRESS, b, 0, 0)?;
+            self.fake(BUTTON_RELEASE, b, 0, 0)?;
+        }
+        self.sync()
+    }
+
+    fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
+        let _g = guard(&self.lock);
+        self.move_to(from)?;
+        self.fake(BUTTON_PRESS, 1, 0, 0)?;
+        for i in 1..=8 {
+            self.sync()?;
+            std::thread::sleep(STEP);
+            self.move_to((
+                from.0 + (to.0 - from.0) * i / 8,
+                from.1 + (to.1 - from.1) * i / 8,
+            ))?;
+        }
+        self.fake(BUTTON_RELEASE, 1, 0, 0)?;
+        self.sync()
+    }
+
+    fn cursor(&self) -> Option<(i32, i32)> {
+        let r = self.conn.query_pointer(self.root).ok()?.reply().ok()?;
+        Some((i32::from(r.root_x), i32::from(r.root_y)))
+    }
+
+    fn front(&self) -> Option<App> {
+        let raw = self.property(self.root, "_NET_ACTIVE_WINDOW", AtomEnum::WINDOW)?;
+        let w = u32::from_ne_bytes(raw.get(..4)?.try_into().ok()?);
+        if w == 0 {
+            return None;
+        }
+        let class = self.property(w, "WM_CLASS", AtomEnum::STRING)?;
+        let program = class
+            .split(|b| *b == 0)
+            .nth(1)
+            .map(|c| String::from_utf8_lossy(c).into_owned())
+            .filter(|c| !c.is_empty())?;
+        let utf8 = self.atom("UTF8_STRING")?;
+        let title = self
+            .property(w, "_NET_WM_NAME", utf8)
+            .map(|t| String::from_utf8_lossy(&t).into_owned())
+            .unwrap_or_default();
+        Some(App { program, title })
+    }
+}
