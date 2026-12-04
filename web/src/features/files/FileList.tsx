@@ -8,7 +8,7 @@ import { onServerEvent } from "../../lib/eventStream";
 import { useInfinite } from "../../lib/useInfinite";
 import { EmptyState } from "../../ui/EmptyState";
 import { ErrorNote } from "../../ui/ErrorNote";
-import { FilePreview } from "../../ui/files/FilePreview";
+import { FilePreview } from "../../ui/files/LazyFilePreview";
 import { Skeleton } from "../../ui/Skeleton";
 import { FileFilters, type FileLayout, NO_FILE_FILTER } from "./FileFilters";
 import { FileItem } from "./FileItem";

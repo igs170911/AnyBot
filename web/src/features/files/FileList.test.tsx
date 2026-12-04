@@ -145,7 +145,7 @@ describe("FileList", () => {
     fakeApi({ "GET /files": { files: [file("a")], next: null } });
     render(<FileList bots={BOTS} />);
     fireEvent.click(await screen.findByRole("button", { name: "a.txt" }));
-    expect(screen.getByTestId("urls").textContent).toBe(
+    expect((await screen.findByTestId("urls")).textContent).toBe(
       "/api/files/a/content?view=1 /api/files/a/content?download=1",
     );
     fireEvent.click(screen.getByRole("button", { name: "close preview" }));

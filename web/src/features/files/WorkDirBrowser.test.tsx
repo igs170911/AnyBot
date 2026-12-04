@@ -108,7 +108,9 @@ describe("WorkDirBrowser", () => {
     setup();
     render(<WorkDirBrowser bots={BOTS} />);
     fireEvent.click(await screen.findByRole("button", { name: /notes.md/ }));
-    expect(screen.getByText("notes.md|text/markdown|doc|1500")).toBeTruthy();
+    expect(
+      await screen.findByText("notes.md|text/markdown|doc|1500"),
+    ).toBeTruthy();
     expect(screen.getByTestId("urls").textContent).toBe(
       "/api/workdir/file?bot=1&path=notes.md /api/workdir/file?bot=1&path=notes.md&download=1",
     );

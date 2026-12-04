@@ -11,7 +11,7 @@ import {
 } from "../../lib/threadFilesStore";
 import { useInfinite } from "../../lib/useInfinite";
 import { Button } from "../../ui/Button";
-import { FilePreview } from "../../ui/files/FilePreview";
+import { FilePreview } from "../../ui/files/LazyFilePreview";
 import { useFocusTrap } from "../../ui/useFocusTrap";
 import { FileItem } from "./FileItem";
 import "./files.css";

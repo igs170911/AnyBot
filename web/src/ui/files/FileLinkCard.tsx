@@ -1,12 +1,9 @@
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { activityApi, type FileInfo, fileUrl } from "../../lib/activityApi";
 import { humanBytes } from "../../lib/activityState";
 import { KindIcon } from "./fileBits";
+import { FilePreview } from "./LazyFilePreview";
 import "./files.css";
-
-const FilePreview = lazy(() =>
-  import("./FilePreview").then((m) => ({ default: m.FilePreview })),
-);
 
 /** A link a Bot wrote that points at one of its output files, as a small card. */
 export function FileLinkCard({
@@ -37,20 +34,18 @@ export function FileLinkCard({
         <span className="sub">{humanBytes(file.bytes)}</span>
       </button>
       {open ? (
-        <Suspense fallback={null}>
-          <FilePreview
-            file={{
-              name: file.name,
-              mime: file.mime,
-              kind: file.kind,
-              bytes: file.bytes,
-              sha12: file.sha12,
-              viewUrl: fileUrl(file.id, "view"),
-              downloadUrl: fileUrl(file.id, "download"),
-            }}
-            onClose={() => setOpen(false)}
-          />
-        </Suspense>
+        <FilePreview
+          file={{
+            name: file.name,
+            mime: file.mime,
+            kind: file.kind,
+            bytes: file.bytes,
+            sha12: file.sha12,
+            viewUrl: fileUrl(file.id, "view"),
+            downloadUrl: fileUrl(file.id, "download"),
+          }}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </>
   );

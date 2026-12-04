@@ -128,7 +128,7 @@ describe("ThreadFilesDrawer", () => {
     render(<ThreadFilesDrawer bot={B} threadId={5} />);
     act(() => openThreadFiles());
     fireEvent.click(await screen.findByRole("button", { name: "a.txt" }));
-    expect(screen.getByRole("dialog", { name: "preview" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "preview" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "close preview" }));
     expect(screen.queryByRole("dialog", { name: "preview" })).toBeNull();
   });
