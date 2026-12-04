@@ -35,6 +35,10 @@ wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
 x11rb = { version = "0.14.0", features = ["xtest"] }
 
+# a Mac looks at its screen with ScreenCaptureKit for the live view (built only there)
+[target.'cfg(target_os = "macos")'.dependencies]
+scap = "0.0.8"
+
 [dev-dependencies]
 anybot-core = { version = "0.1.0", path = "../core" }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
