@@ -48,7 +48,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 5. 不准把金鑰、帳號、個人資料放進 repo。
 6. 不准在程式碼裡關掉檢查（`#[allow`、`#[expect`、`biome-ignore`、`@ts-ignore`、`@ts-expect-error`）：改程式讓它過。
 7. 規格沒寫、舊版也看不出來的行為，不要猜：票設 1，寫進「卡住」。
-8. 測試和試跑**不准用真的外部服務**：不啟動真的外接 Agent CLI（claude、codex、gemini…），用 `fake_acp_agent`；不打真的雲端 API，用 `provider/tests/fixtures` 和假伺服器；不碰系統 keyring，在資料夾放 `master.key`。
+8. 測試和試跑**不准用真的外部服務**：不啟動真的外接 Agent CLI（claude、codex、gemini…），用 `fake_acp_agent`；不打真的雲端 API，用 `provider/tests/fixtures` 和假伺服器；不碰系統 keyring，在資料夾放 `master.key`。**例外（使用者 12-04）**：螢幕操作可以用這台電腦真的螢幕和真的螢幕底層（cua-driver）做「親手試」和開發時的確認；但自動測試（`cargo test`、vitest、e2e）一律用假螢幕，碰真螢幕的 Rust 測試要標 `#[ignore]`、寫明怎麼手動跑。用真螢幕前先在回報說會動到滑鼠鍵盤，跑完把開的視窗關掉。
 9. 不准自己加新的關卡，也不准自己開新的頂層資料夾；覺得需要就交回監督者。
 10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 用 `scripts/worktree.sh` 開（會連好或裝好 `web/node_modules`），之後用 `npm run …` 或 `npm exec --no -- <工具>`。
 11. 複製到剪貼簿一律用 `web/src/lib/clipboard.ts` 的 `copyText()`：使用者用 `http://區網IP:7700` 打開，瀏覽器在非 https 不給 `navigator.clipboard`。同樣的限制也擋 service worker、安裝成 App、系統通知：這些功能都要在 http 時顯示「請打開 https」，不能假設一定是 https（#246～#248）。

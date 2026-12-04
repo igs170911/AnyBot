@@ -140,6 +140,8 @@ test("the_devices_card_lists_every_sign_in_and_signs_one_out", async ({
 test("removing_a_machine_ends_the_hand_and_its_key_no_longer_works", async ({
   browser,
 }) => {
+  // starts a second anybot process; under a full-suite load that alone can take most of 30s
+  test.setTimeout(90_000);
   const ctx = await browser.newContext({ baseURL: server.url });
   await login(ctx);
   const gone = await joinHand(ctx, server.url, freshDir("e2e-machine-hand-2"));

@@ -192,3 +192,26 @@ fn restoring_from_a_missing_backup_reports_the_database_path() {
         "{err}"
     );
 }
+
+// A database that counted 0050 as step 42 skipped 0044 (12-04): the repair
+// step brings back the machines tables and the host; on a whole database it
+// changes nothing.
+#[test]
+fn the_repair_step_brings_back_skipped_machine_tables() {
+    let at = |n: &str| MIGRATIONS.iter().position(|m| m.name == n).unwrap();
+    let repair = at("0057_machines_repair");
+    let (dir, db) = paths("migrate-repair");
+    migrate(&dir, &db, &MIGRATIONS[..repair]).unwrap();
+    {
+        let conn = Connection::open(&db).unwrap();
+        conn.execute_batch("DROP TABLE machine_pair; DROP TABLE machines;")
+            .unwrap();
+    }
+    migrate(&dir, &db, &MIGRATIONS[..=repair]).unwrap();
+    assert_eq!(count(&db, "machines"), 1);
+    assert_eq!(count(&db, "machine_pair"), 0);
+
+    let (dir2, db2) = paths("migrate-repair-whole");
+    migrate(&dir2, &db2, MIGRATIONS).unwrap();
+    assert_eq!(count(&db2, "machines"), 1);
+}
