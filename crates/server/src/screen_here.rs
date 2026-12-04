@@ -78,8 +78,8 @@ fn with_state(mut caps: Caps, status: Status) -> Caps {
 /// The picture of a screen as the `frame` event the page gets: the PNG, its size, the screen's size.
 pub(crate) fn frame_body(picture: &anybot_screen::Picture) -> Value {
     json!({
-        "data": base64::engine::general_purpose::STANDARD.encode(&picture.png),
-        "mime": "image/png",
+        "data": base64::engine::general_purpose::STANDARD.encode(&picture.image),
+        "mime": picture.mime,
         "w": picture.w, "h": picture.h,
         "sw": picture.screen_w, "sh": picture.screen_h,
     })

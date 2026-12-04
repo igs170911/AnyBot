@@ -9,12 +9,16 @@ use crate::frame::Frame;
 
 /// The longest side of the live picture; the screen's own size is sent next to it.
 pub const LIVE_EDGE: u32 = 1280;
+/// JPEG quality of the live picture: a desktop stays readable at a fraction of a PNG's size.
+const JPEG_QUALITY: u8 = 70;
 
 /// One live frame, ready to send.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Picture {
-    /// The PNG.
-    pub png: Vec<u8>,
+    /// The JPEG.
+    pub image: Vec<u8>,
+    /// Its media type.
+    pub mime: &'static str,
     /// Size of the picture.
     pub w: u32,
     pub h: u32,
@@ -26,23 +30,52 @@ pub struct Picture {
 }
 
 /// `frame` shrunk to [`LIVE_EDGE`] on its long side.
-pub fn picture(frame: &Frame) -> Picture {
+fn shrunk(frame: &Frame) -> Frame {
     let long = frame.w.max(frame.h).max(1);
-    let shown = if long <= LIVE_EDGE {
-        frame.clone()
-    } else {
-        let scale = f64::from(LIVE_EDGE) / f64::from(long);
-        let shrink = |n: u32| ((f64::from(n) * scale).round() as u32).max(1);
-        frame.resized(shrink(frame.w), shrink(frame.h))
-    };
+    if long <= LIVE_EDGE {
+        return frame.clone();
+    }
+    let scale = f64::from(LIVE_EDGE) / f64::from(long);
+    let shrink = |n: u32| ((f64::from(n) * scale).round() as u32).max(1);
+    frame.resized(shrink(frame.w), shrink(frame.h))
+}
+
+fn encode(frame: &Frame, shown: &Frame, fingerprint: u64) -> Picture {
+    let mut image = Vec::new();
+    let sides = (u16::try_from(shown.w), u16::try_from(shown.h));
+    if let (Ok(w), Ok(h)) = sides {
+        // writing into memory cannot fail
+        let _ = jpeg_encoder::Encoder::new(&mut image, JPEG_QUALITY).encode(
+            &shown.rgba,
+            w,
+            h,
+            jpeg_encoder::ColorType::Rgba,
+        );
+    }
     Picture {
-        png: shown.to_png(),
+        image,
+        mime: "image/jpeg",
         w: shown.w,
         h: shown.h,
         screen_w: frame.w,
         screen_h: frame.h,
-        fingerprint: frame.fingerprint(),
+        fingerprint,
     }
+}
+
+/// The live picture of `frame`.
+pub fn picture(frame: &Frame) -> Picture {
+    let shown = shrunk(frame);
+    let fingerprint = shown.fingerprint();
+    encode(frame, &shown, fingerprint)
+}
+
+/// The live picture of `frame`, or `None` when it looks the same as the one with fingerprint `last`
+/// (the small picture is compared, and a still screen is not encoded at all).
+pub fn picture_unless(frame: &Frame, last: Option<u64>) -> Option<Picture> {
+    let shown = shrunk(frame);
+    let fingerprint = shown.fingerprint();
+    (last != Some(fingerprint)).then(|| encode(frame, &shown, fingerprint))
 }
 
 fn number(v: &Value, key: &str) -> Option<f64> {
@@ -123,7 +156,10 @@ mod tests {
         let p = picture(&big);
         assert_eq!((p.w, p.h), (1280, 720));
         assert_eq!((p.screen_w, p.screen_h), (2560, 1440));
-        assert!(p.png.starts_with(&[0x89, b'P', b'N', b'G']));
+        assert!(p.image.starts_with(&[0xff, 0xd8]));
+        assert_eq!(p.mime, "image/jpeg");
+        assert!(picture_unless(&big, Some(p.fingerprint)).is_none());
+        assert!(picture_unless(&big, None).is_some());
         assert_eq!(p.fingerprint, picture(&big).fingerprint);
         let small = picture(&Frame::new(800, 600, [0; 4]));
         assert_eq!((small.w, small.h), (800, 600));

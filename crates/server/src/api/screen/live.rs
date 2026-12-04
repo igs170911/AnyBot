@@ -1,7 +1,7 @@
 //! `/api/machines/{id}/screen/live`: the live view of a machine's screen as server-sent events (FR-scr-14).
 //!
 //! `state` says which screen it is, whether it is ready, who has it and whether the person drives it;
-//! `frame` carries one PNG (base64) with its size and the screen's. The host looks at its screen only
+//! `frame` carries one JPEG (base64) with its size and the screen's. The host looks at its screen only
 //! while this stream is open, about three times a second, and sends a frame only when the picture changed
 //! (NFR-scr-2).
 
@@ -129,15 +129,6 @@ async fn state_now(state: &AppState, id: i64) -> Value {
     })
 }
 
-/// One frame of the host's screen as the `frame` event, with the number that tells whether it changed.
-fn frame_event(frame: &anybot_screen::Frame) -> (u64, Item) {
-    let p = anybot_screen::picture(frame);
-    (
-        p.fingerprint,
-        event("frame", &crate::screen_here::frame_body(&p)),
-    )
-}
-
 /// Look at the host's screen and send what changed since `last`; `false` when the viewer is gone.
 async fn host_frame(
     backend: &Arc<dyn Backend>,
@@ -147,12 +138,13 @@ async fn host_frame(
     let Ok(frame) = backend.live().await else {
         return true;
     };
-    if *last == Some(frame.fingerprint()) {
+    let Some(p) = anybot_screen::picture_unless(&frame, *last) else {
         return true;
-    }
-    let (fingerprint, item) = frame_event(&frame);
-    *last = Some(fingerprint);
-    tx.send(item).await.is_ok()
+    };
+    *last = Some(p.fingerprint);
+    tx.send(event("frame", &crate::screen_here::frame_body(&p)))
+        .await
+        .is_ok()
 }
 
 /// The pictures of a hand's screen, passed on while the hand is ready and the page is there.
