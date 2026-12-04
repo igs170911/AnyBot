@@ -56,7 +56,12 @@ test("a_mention_in_a_chat_is_a_tag_that_opens_that_bots_chat", async ({
     await expect(page.locator(".msg-row.user a.mention")).toHaveCount(1);
     await expect(page.locator(".msg-row.user")).toContainText("@沒這隻");
     await checkTag(page, ".reply", "@麥乙", idB);
-    await expect(page.locator(".reply a.mention")).toHaveCount(1);
+    // one tag in the answer's words, one in the "asked @麥乙" line: the user's
+    // @麥乙 made the engine ask 麥乙 first (#449)
+    await expect(
+      page.locator(".reply a.mention:not(.asked-line *)"),
+    ).toHaveCount(1);
+    await expect(page.locator(".reply .asked-line a.mention")).toHaveCount(1);
     await shoot(page, "chat");
     const tag = page.locator(".reply a.mention").first();
     await tag.click();
