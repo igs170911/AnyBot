@@ -12,6 +12,7 @@ fn rule(target: &str, result: &str) -> NewGateRule {
         result: result.into(),
         note: String::new(),
         enabled: true,
+        hook: Default::default(),
     }
 }
 

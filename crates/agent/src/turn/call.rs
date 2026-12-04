@@ -335,10 +335,8 @@ impl Turn<'_> {
         } else {
             text.clone()
         };
-        self.emit("text.delta", json!({ "text": shown })).await?;
-        self.text.push_str(&shown);
         self.step_text.push_str(&text);
-        Ok(())
+        self.show(&shown).await
     }
 
     async fn log_call(

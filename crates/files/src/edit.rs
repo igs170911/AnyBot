@@ -55,6 +55,14 @@ async fn edit(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
         return Err(words::SAFE_HOME.to_owned());
     }
     let before = read_old(&path, &name).await?;
+    // what the Bot writes into a Markdown or text document goes through the reply rules (FR-rule-13)
+    let fixed;
+    let new_text = if super::document::is_text_document(&path) {
+        fixed = super::document::Fixer::load(ctx).await.text(new_text);
+        fixed.as_str()
+    } else {
+        new_text
+    };
     let (after, creating, sites) = match &before {
         _ if old_text.is_empty() => (new_text.to_owned(), before.is_none(), Vec::new()),
         None => {

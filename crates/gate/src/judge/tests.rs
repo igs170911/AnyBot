@@ -19,6 +19,7 @@ fn rule(id: i64, result: &str, category: &str, action: &str, target: &str) -> Ga
         enabled: true,
         hits: 0,
         last_hit_ms: None,
+        hook: Default::default(),
     }
 }
 

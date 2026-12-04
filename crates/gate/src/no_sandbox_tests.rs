@@ -176,6 +176,7 @@ async fn a_hand_with_a_sandbox_runs_by_the_rules_and_is_told_what_to_close() {
             result: "block".into(),
             note: String::new(),
             enabled: true,
+            hook: anybot_store::Hook::default(),
         },
     )
     .await

@@ -144,6 +144,7 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
           ...i,
           text: str(b.text),
           interrupted: b.interrupted === true,
+          original: str(b.original) || undefined,
         })),
       };
     case "model.switched":

@@ -4,6 +4,15 @@
 set -u
 cd "$(dirname "$0")/.."
 root=$PWD
+# One e2e at a time on this computer, across every worktree: the lock file sits
+# in the main checkout's target/ (git's common dir is shared by all worktrees).
+lockdir=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/target
+mkdir -p "$lockdir"
+exec 9>"$lockdir/e2e.lock"
+if ! flock -n 9; then
+  echo "e2e: another e2e is running on this computer; waiting for it"
+  flock 9
+fi
 data=$root/target/e2e-data
 log=$root/target/e2e-server.log
 

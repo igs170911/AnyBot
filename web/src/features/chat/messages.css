@@ -408,3 +408,11 @@
   background: var(--card);
   color: var(--ink);
 }
+
+/* what the model said before the rules changed it */
+.reply-original {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}

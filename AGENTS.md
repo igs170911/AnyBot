@@ -23,8 +23,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 做一個子任務：
 1. 讀票和子任務的描述。只讀它點名的規格條目和舊版檔案，不要四處逛。
 2. 子任務設 4，開始做。
-3. 做完：`make check-fast` 要綠（只跑這次動到的部分）→ `git commit` → 把紀錄寫進子任務描述（第八節）→ 子任務設 0。
-4. 整張票的子任務都做完：跑 `make e2e-changed`（只跑相關規格；有動到畫面的票一定要跑；動到共用的地方會自動跑全部）→ 照票上「親手試」自己跑一次 → 票設 2，描述最後加「給你驗收」。使用者驗收過才設 0。
+3. 做完：自己跑這次寫的、改到的測試（`cargo test -p <套件> <名稱>`、`npm exec --no -- vitest run <檔>`）→ `git commit`（commit 前自動跑 check-fast，只有靜態檢查，幾秒到一兩分鐘） → 把紀錄寫進子任務描述（第八節）→ 子任務設 0。
+4. 整張票的子任務都做完：有畫面的票**只跑這張票自己的 e2e 規格**（`./scripts/e2e.sh <自己的>.spec.ts`，拍截圖用），**不跑 `e2e-changed`、不跑全套**→ 照票上「親手試」自己跑一次 → 票設 2，描述最後加「給你驗收」。使用者驗收過才設 0。
 
 卡住超過 15 分鐘，或要做的跟規格不一樣：票設 1，在描述最後加「卡住」一段，寫清楚卡在哪、有哪些選擇，然後停下來。
 
@@ -56,7 +56,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 
-`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：動到的 crate 和依賴它們的 crate 才跑 fmt、clippy、cargo test；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，vitest 用 `related`，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**全部跑**（`make check-full`），不會默默跳過。
+`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：**只有靜態檢查，不跑任何測試**（2026-12-04 使用者：開發要快，測試集中到最後一次）：動到的 crate 和依賴它們的 crate 跑 fmt、clippy；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**整個專案跑靜態檢查**（例外：檢查自己讀的資料檔 `scripts/fr-scope.json`、`test-allow.json`、`deps-allowed.json`、`coverage-floor.json`、`web/scripts/ui-allow.json` 只跑讀它們的那道檢查，那幾道本來就整個跑）（`make check-static`），不會默默跳過。
 
 | 關卡 | 規則 | 設定在哪 |
 |---|---|---|
@@ -84,25 +84,26 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **全部頁面截圖**（`web/e2e/pages.spec.ts`，使用者 12-03 授權新增）：每個路由在 1440×900 和 390×844 各拍一張到 `target/screens/pages/`（外加 `overview.png` 總覽），並檢查沒有橫向捲動；改了頁面骨架、`ui/`、管理／檔案／任務就會跑它；審核時拿來並排比欄寬、頁首、卡片。
 
-**不在 commit 關卡裡**：做票時跑 `make e2e-changed`（只跑相關的 e2e 規格，對照表在 `scripts/e2e-map.json`；對不到的路徑跑全部）。**合併到 main 後、交驗收前**跑 `make check-all`：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉）、覆蓋率（`make coverage`，見上表）。
+**不在 commit 關卡裡**（2026-12-04 使用者定：檢查集中在最後一次）：單元測試由寫的人跑自己改到的；e2e 做票時只跑自己那一個規格。**一批票都合進 main 之後、交驗收前，在 main 上只跑一次** `make check-all`（壞了就修、修完再跑那一次失敗的部分，不重跑全部）：完整 `make check`（全部關卡加文件連結、doctest、沒用到的依賴）、全套 e2e（Playwright 全部規格，自己起一個暫時的伺服器，跑完用 PID 收掉；`scripts/e2e.sh` 有全機共用的鎖，同一時間只跑一個 e2e，其他的排隊）、覆蓋率（`make coverage`，見上表）。
 
 **e2e 共用狀態檢查**（#438，監督者決定）：全套 e2e 共用一個伺服器和一份資料，`web/e2e/stateGuard.reporter.ts`（`playwright.config.ts` 的第二個 reporter）在每個 spec 檔案結束時讀共用預設、系統設定、秘密、技能，跟上一個檔案結束時比；不一樣就印出「哪個檔案改了什麼」並讓整次 e2e 失敗。spec 改了共用的東西要在 `afterAll`／`finally` 改回來，或只用自己建的 Bot；自己大量建的 Bot 要在 `afterEach` 刪掉。
 
 **現在不開、之後由使用者決定**：完整的 OpenAPI、手機多情境端對端測試、Windows、發佈流程。
 
-**完成**的定義：check-fast 綠；`make e2e-changed` 綠（最後一次交驗收前 `make check-all` 綠）；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
+**完成**的定義：check-fast 綠；自己改到的測試和自己的 e2e 規格綠（整批交驗收前 main 上 `make check-all` 綠一次）；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
 ## 六、常用指令
 
 | 指令 | 做什麼 |
 |---|---|
 | `make hooks` | clone 後跑一次，裝 commit 前的檢查 |
-| `make check-fast` | 第五節除了標「只在 `make check`」以外的關卡，**只跑動到的部分**（看不出來就全跑） |
+| `make check-fast` | 第五節的靜態關卡（不跑測試），**只跑動到的部分**（看不出來就整個專案跑 `make check-static`） |
+| `make check-full` | 靜態關卡加全部單元測試（Rust、vitest） |
 | `make check-full` | 上面那些關卡整個專案全跑（不看動到什麼） |
 | `make check` | check-full，再加文件連結、doctest、沒用到的依賴、每條 FR 對到測試（單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
-| `cargo test -p <套件> <名稱>` | 只跑相關的測試（平常用這個，最後才跑 check-fast） |
-| `make e2e-changed` | 只跑和這次變動相關的 e2e 規格（做票時用這個） |
-| `make check-all` | 完整 check ＋ 全套 e2e ＋ 覆蓋率（合併到 main 後、交驗收前；使用者在里程碑收尾時也跑） |
+| `cargo test -p <套件> <名稱>` | 只跑相關的測試（平常用這個） |
+| `./scripts/e2e.sh <規格>` | 只跑一個 e2e 規格（做票時用這個；`make e2e-changed` 不再用） |
+| `make check-all` | 完整 check ＋ 全套 e2e ＋ 覆蓋率（一批票合進 main 後只跑一次，交驗收前） |
 | `make e2e` 或 `./scripts/e2e.sh <spec>` | 端對端；截圖在 `target/screens/`，失敗的紀錄在 `target/e2e-results/` |
 | `make run` | 建網頁 + 用 `target/dev-data` 起伺服器 |
 | `scripts/worktree.sh <名稱>`／`--remove <名稱>` | 開／收平行開發用的 worktree（`target/wt/<名稱>`，共用 `web/node_modules`，不共用 Rust `target/`） |
@@ -209,5 +210,5 @@ docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）
 ## 十二、省 token
 
 - 先讀舊版 feature-map 那一區，再 grep 舊版程式碼，只打開相關的函式。
-- 測試只跑相關的，最後才跑 `make check-fast` 和 `make e2e-changed`。
+- 測試只跑相關的；e2e 只跑自己的規格。
 - 輸出只貼最後幾行。不要重讀已經讀過的檔案；不要為了改幾行就整份重寫。

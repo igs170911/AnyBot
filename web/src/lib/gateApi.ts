@@ -13,7 +13,17 @@ export type GateRule = {
   enabled: boolean;
   hits: number;
   last_hit_ms: number | null;
+  /** `before` is the permission gate; the others are rules about text (09-2). */
+  phase: Phase;
+  how: string;
+  replace: string;
+  status: "active" | "candidate" | "dismissed";
+  version: number;
+  can_restore: boolean;
+  cases: string[];
 };
+
+export type Phase = "message" | "before" | "after" | "reply";
 
 /** The editable part of a rule. */
 export type RuleDraft = {
@@ -24,6 +34,21 @@ export type RuleDraft = {
   result: string;
   note: string;
   enabled: boolean;
+  phase?: Phase;
+  how?: string;
+  replace?: string;
+  status?: GateRule["status"];
+  cases?: string[];
+};
+
+/** What the rules of a moment made of a sample text. */
+export type TriedText = {
+  text: string;
+  hits: { rule: number; how: string; from: string | null; to: string | null }[];
+  retry: number | null;
+  ask: number | null;
+  flags: number[];
+  errors: { rule: number; error: string }[];
 };
 
 /** One thing a call does, and what the rules said about it. */
@@ -72,6 +97,15 @@ export const gateApi = {
     request<GateRule>("PUT", `/gate/rules/${id}`, r),
   remove: (id: number) =>
     request<{ ok: boolean }>("DELETE", `/gate/rules/${id}`),
+  rule: (id: number) => request<GateRule>("GET", `/gate/rules/${id}/one`),
+  accept: (id: number) =>
+    request<GateRule>("POST", `/gate/rules/${id}/accept`, {}),
+  dismiss: (id: number) =>
+    request<GateRule>("POST", `/gate/rules/${id}/dismiss`, {}),
+  restore: (id: number) =>
+    request<GateRule>("POST", `/gate/rules/${id}/restore`, {}),
+  tryText: (bot: number, phase: Phase, text: string, user = "") =>
+    request<TriedText>("POST", "/gate/try_text", { bot, phase, text, user }),
   tryIt: (bot: number, category: string, action: string, text: string) =>
     request<Tried>("POST", "/gate/try", { bot, category, action, text }),
   answer: (

@@ -27,6 +27,7 @@ fn allow(category: &str, action: &str, target: String, note: String) -> NewGateR
         result: "allow".into(),
         note,
         enabled: true,
+        hook: Default::default(),
     }
 }
 

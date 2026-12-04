@@ -32,6 +32,13 @@ const RULE: GateRule = {
   enabled: true,
   hits: 2,
   last_hit_ms: 1_700_000_000_000,
+  phase: "before",
+  how: "",
+  replace: "",
+  status: "active",
+  version: 1,
+  can_restore: false,
+  cases: [],
 };
 
 const rules = (...r: GateRule[]) => ({ rules: r });

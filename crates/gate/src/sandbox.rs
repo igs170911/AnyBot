@@ -273,6 +273,7 @@ mod tests {
             enabled: true,
             hits: 0,
             last_hit_ms: None,
+            hook: Default::default(),
         }
     }
 
