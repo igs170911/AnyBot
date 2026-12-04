@@ -6,6 +6,8 @@ mod check;
 mod common;
 #[path = "web/gated.rs"]
 mod gated;
+#[path = "web/identity.rs"]
+mod identity;
 #[path = "web/instance.rs"]
 mod instance;
 #[path = "web/live.rs"]

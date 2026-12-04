@@ -251,6 +251,7 @@ impl Page {
         }
         let view = json!({ "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": false });
         page.cmd("Emulation.setDeviceMetricsOverride", view).await?;
+        crate::identity::apply(&page).await;
         let guard_on = json!({ "patterns": [{ "urlPattern": "*", "requestStage": "Request" }] });
         page.cmd("Fetch.enable", guard_on).await?;
         let (p, session, target) = (
@@ -275,6 +276,10 @@ impl Page {
             }
         });
         Ok(page)
+    }
+
+    pub(crate) fn cdp(&self) -> &Cdp {
+        &self.cdp
     }
 
     /// Run `body` (the statements of a function that takes `opts` and uses the
