@@ -5,7 +5,7 @@
 
 ## 一、crate 和依賴方向
 
-箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`memory`、`sandbox`、`skills` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。
+箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`memory`、`sandbox`、`skills`、`machine` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。
 這張圖由 `scripts/deps-allowed.json` 擋住（`make check-fast` 裡的 `scripts/check-deps.mjs`）。
 
 ```mermaid
@@ -18,6 +18,7 @@ flowchart TD
   server --> sandbox
   server --> browser
   server --> skills
+  server --> machine
   server --> provider
   agent --> tools
   agent --> provider
@@ -27,13 +28,14 @@ flowchart TD
   memory --> tools
   sandbox --> tools
   skills --> tools
+  machine --> tools
   tools --> store
   store --> core
   provider --> core
   tools --> core
 ```
 
-（`server`、`agent`、`gate`、`files`、`browser`、`memory`、`sandbox`、`skills` 也直接用 `store` 和 `core`，圖裡省略。）
+（`server`、`agent`、`gate`、`files`、`browser`、`memory`、`sandbox`、`skills`、`machine` 也直接用 `store` 和 `core`，圖裡省略。）
 
 ## 二、每個 crate 管什麼
 
@@ -46,6 +48,7 @@ flowchart TD
 | `gate` | 權限閘：規則判斷（擋＞問＞允許）、核准卡、permit 簽章 | `crates/gate/src/lib.rs`（`PermissionGate`） |
 | `files` | 檔案和指令工具：read／edit／list／search／shell／terminal／send_file | `crates/files/src/lib.rs` |
 | `browser` | 瀏覽器工具：`browser`（17 種動作）和 `web_fetch`；自己寫的最小 CDP 用戶端（`cdp.rs`）、找瀏覽器（`find.rs`）、啟動關閉（`launch.rs`、`instance.rs`）；對外連線只有這台機器上的瀏覽器和公開網頁 | `crates/browser/src/lib.rs` |
+| `machine` | 多機（#124）：機器和能力（`caps.rs`）、手腳和主機之間的訊息（`proto.rs`）、配對與 TLS 指紋、心跳、重連、遠端執行器、`use_machine`；`anybot join` 用同一個執行檔當手腳。對外連線只有手腳連主機（WebSocket over TLS，只認配對時記下的憑證）；SQL 在 `store/src/machines.rs` | `crates/machine/src/lib.rs` |
 | `memory` | 記憶（#122）：帶給模型（`context.rs`：釘選和關於你每輪放系統提示、每則訊息找 5 段並用 `memory.carried` 事件固定）、筆記切段（`chunk.rs`）、全文索引用的字（`text.rs`：OpenCC 轉繁體、中文兩字一組）、寫筆記和版本（`notes.rs`）、搜尋（`search.rs`）、`recall`／`remember`／`update_note`／`forget` 四個工具、背景整理和每日日誌（`curate.rs`：一輪結束閒置 2 分鐘或摘要前，用 `ModelAsk` 讀新對話、寫筆記、發 `memory.noted` 事件；進度記在 `memory_cursors`）；SQL 在 `store/src/memory.rs` | `crates/memory/src/lib.rs` |
 | `skills` | 技能（wiki 91）：技能庫（正本在資料庫，`skills-cache/<編號>/` 只當 cache，用雜湊檢查）、內建 8 個（編進執行檔，第一次啟動放進技能庫）、`use_skill` 工具、參數替換、檔案格式與上限檢查（`pack`）、提示詞第 ③ 段的技能清單（`SkillsContext` 實作 `tools` 的 `PromptContext`）、所有安裝入口共用的「待安裝」和確認卡（`pending`：先檢查、先存成待安裝，按「安裝」才進技能庫，同名時附版本和差異 `diff`）、上傳 zip／資料夾（`upload`）、GitHub 資料夾和單一網址安裝（`github`，只用 `remote` 對外連線：不連本機和內部網路、每次轉址重查、最多等 20 秒）、市集清單與「已加入／有更新」（`market`，清單在資料庫 `skill_market`） | `crates/skills/src/lib.rs` |
 | `provider` | 模型服務：OpenAI、Anthropic、外接 Agent（ACP）；一種請求、一串事件；`bin/fake_acp_agent.rs` 是測試用的假 Agent | `crates/provider/src/lib.rs` |

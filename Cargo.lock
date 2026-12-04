@@ -152,6 +152,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-machine"
+version = "0.1.0"
+dependencies = [
+ "anybot-core",
+ "anybot-store",
+ "anybot-tools",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "anybot-memory"
 version = "0.1.0"
 dependencies = [

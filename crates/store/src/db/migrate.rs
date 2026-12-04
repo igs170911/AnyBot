@@ -182,6 +182,14 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0043_provider_soft_delete",
         sql: include_str!("../../migrations/0043_provider_soft_delete.sql"),
     },
+    Migration {
+        name: "0044_machines",
+        sql: include_str!("../../migrations/0044_machines.sql"),
+    },
+    Migration {
+        name: "0045_thread_machine",
+        sql: include_str!("../../migrations/0045_thread_machine.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.
