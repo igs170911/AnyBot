@@ -47,6 +47,7 @@ pub const CATEGORIES: &[(&str, &[&str])] = &[
     ("attachment", &["upload"]),
     ("secret", &["list", "fill"]),
     ("tool", &["run"]),
+    ("bot", &["ask"]),
 ];
 
 /// What a rule decides, strongest first.

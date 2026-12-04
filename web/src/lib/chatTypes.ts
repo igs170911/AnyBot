@@ -7,6 +7,7 @@ import type { ChatItem } from "./generated/api";
 import type { GateAskedBody } from "./generated/events";
 
 export type {
+  AskedBy,
   ChatItem,
   ForkInfo,
   LoopCard,
@@ -96,7 +97,14 @@ export type SkillSaveDetail = {
   pending_id: number;
   skill: string;
 };
+/** The Bot an ask_bot call asked, and the conversation it opened there. */
+export type AskedBotDetail = {
+  kind: "asked_bot";
+  bot_id: number;
+  thread_id: number;
+};
 export type StepDetail =
+  | AskedBotDetail
   | DiffDetail
   | FileDetail
   | SkillDetail

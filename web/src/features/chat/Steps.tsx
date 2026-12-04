@@ -1,10 +1,11 @@
-import { Globe, Puzzle, Wrench } from "lucide-react";
+import { Globe, MessagesSquare, Puzzle, Wrench } from "lucide-react";
 import { useState } from "react";
 import type { Key } from "../../i18n";
 import { t, useT } from "../../i18n";
 import { openBrowserLive } from "../../lib/browserLiveStore";
 import type { StepLine } from "../../lib/chatTypes";
 import { StatusPill } from "../../ui/StatusPill";
+import { BotLink } from "./BotLink";
 import { SkillSaveStep } from "./SkillSaveStep";
 import { StepResult } from "./StepResult";
 import { argLine, resultTip, stateLabel, stateStatus } from "./steps";
@@ -28,7 +29,9 @@ export function Steps({
     <ul className="steps" aria-label={t("chat.steps.label")}>
       {steps.map((s) => (
         <li key={s.id} className="step" data-state={s.state}>
-          {s.detail?.kind === "skill" ? (
+          {s.detail?.kind === "asked_bot" ? (
+            <AskLine step={s} />
+          ) : s.detail?.kind === "skill" ? (
             <SkillLine step={s} />
           ) : s.detail?.kind === "skill_save" ? (
             <SkillSaveStep
@@ -81,5 +84,23 @@ function SkillLine({ step }: { step: StepLine }) {
       <Puzzle size={13} />
       <b>{t("skills.used", { name: d.skill })}</b>
     </a>
+  );
+}
+
+/** An ask_bot call: 「問了 @乙」; the tag opens the conversation that Bot answered in (FR-ask-3). */
+function AskLine({ step }: { step: StepLine }) {
+  const d = step.detail;
+  if (d?.kind !== "asked_bot") return null;
+  const args = (step.args ?? {}) as { bot?: string; question?: string };
+  return (
+    <div className="step-line step-ask">
+      <MessagesSquare size={13} aria-hidden="true" />
+      <StatusPill status={stateStatus(step.state)}>
+        {stateLabel(step.state)}
+      </StatusPill>
+      <b>{t("chat.steps.asked")}</b>
+      <BotLink id={d.bot_id} name={args.bot ?? ""} thread={d.thread_id} />
+      <span className="step-args">{args.question ?? ""}</span>
+    </div>
   );
 }

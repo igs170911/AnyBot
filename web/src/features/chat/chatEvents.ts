@@ -1,5 +1,5 @@
 import type { ServerEvent } from "../../lib/api";
-import type { MarginNote } from "../../lib/chatTypes";
+import type { AskedBy, MarginNote } from "../../lib/chatTypes";
 import { type ChatState, dropPending } from "./chatModel";
 import { applyLoopEvent } from "./loopState";
 import { reactTo } from "./reactions";
@@ -42,6 +42,7 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
             text: str(b.text),
             attachments: filesOf(b),
             memory: [],
+            asked_by: (b.asked_by as AskedBy | undefined) ?? null,
           },
         ],
       };

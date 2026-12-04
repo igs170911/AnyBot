@@ -59,6 +59,7 @@ export const gateZh = {
     attachment: "附件",
     secret: "秘密",
     tool: "工具",
+    bot: "找 Bot 幫忙",
   },
   action: {
     any: "全部",
@@ -78,6 +79,7 @@ export const gateZh = {
     call: "呼叫",
     list: "列出",
     fill: "填入",
+    ask: "找",
   },
   result: { block: "擋", ask: "問", allow: "允許" },
   machine: { all: "全部機器", host: "主機" },
@@ -91,6 +93,7 @@ export const gateZh = {
     readonly: "只看不改",
     public_web: "公開網頁",
     harmless: "無害的內建工具",
+    bots: "找別的 Bot 幫忙",
   },
   rules: {
     title: "權限規則",
@@ -130,6 +133,7 @@ export const gateZh = {
     targetMcp: "伺服器名稱/工具名稱，例如 github/*",
     targetAttachment: "檔名樣式，例如 *.pem",
     targetTool: "工具名稱",
+    targetBot: "Bot 的名字，或 *",
   },
   mode: {
     ask_all: "全部問我",

@@ -8,9 +8,16 @@ use super::matcher::{Base, Outcome};
 impl PermissionGate {
     /// Whether the rules let `call` run at once (neither asked nor blocked).
     pub(super) async fn allows_at_once(&self, call: &anybot_tools::GateCall) -> bool {
-        let Ok(s) = self.setup(call.bot_id).await else {
-            return false;
-        };
+        self.dry_outcome(call).await == Some(Outcome::Allow)
+    }
+
+    /// Whether the rules block `call` outright (a Bot that asks is not blocked).
+    pub(super) async fn blocks_outright(&self, call: &anybot_tools::GateCall) -> bool {
+        self.dry_outcome(call).await == Some(Outcome::Block)
+    }
+
+    async fn dry_outcome(&self, call: &anybot_tools::GateCall) -> Option<Outcome> {
+        let s = self.setup(call.bot_id).await.ok()?;
         let (home, work) = (self.inner.home.as_path(), s.work.as_path());
         let own = self.inner.own.as_path();
         let c = Call {
@@ -26,7 +33,7 @@ impl PermissionGate {
             &Base { home, work },
         );
         self.ask_if_unsandboxed(&mut j, &call.tool);
-        j.outcome == Outcome::Allow
+        Some(j.outcome)
     }
 }
 

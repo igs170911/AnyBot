@@ -9,6 +9,8 @@ use super::{EventDef, Field, f, null, opt};
 const ATTACHMENTS: super::Ty = Ts(
     "{ id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[]",
 );
+const ASKED_BY: super::Ty =
+    Ts("{ bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] }");
 const MODEL_REF: super::Ty = Ts("{ provider_id: number; model: string; label: string }");
 
 const fn ev(kind: &'static str, doc: &'static str, fields: &'static [Field]) -> EventDef {
@@ -29,6 +31,7 @@ const CHAT: [EventDef; 6] = [
             opt("attachments", ATTACHMENTS),
             opt("from_queue", Int),
             opt("interjected", Bool),
+            opt("asked_by", ASKED_BY),
         ],
     ),
     ev(
@@ -173,8 +176,8 @@ const TOOL: [EventDef; 7] = [
     ev("tool.started", "a tool starts running", &[f("id", Str)]),
     ev(
         "tool.progress",
-        "output so far of a running command",
-        &[f("id", Str), f("text", Str)],
+        "output so far of a running command, or what the step shows while it runs",
+        &[f("id", Str), f("text", Str), opt("detail", Any)],
     ),
     EventDef {
         kind: "tool.finished",

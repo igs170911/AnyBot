@@ -366,6 +366,10 @@ impl Gate for PermissionGate {
         Box::pin(self.allows_at_once(call))
     }
 
+    fn would_block<'a>(&'a self, call: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(self.blocks_outright(call))
+    }
+
     fn hides(&self, bot_id: i64, tool: &str) -> bool {
         self.is_hidden(bot_id, tool)
     }
@@ -381,6 +385,9 @@ impl Gate for PermissionGate {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod bot_rules_tests;
 
 #[cfg(test)]
 mod no_sandbox_tests;

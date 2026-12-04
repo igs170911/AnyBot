@@ -11,6 +11,7 @@
 //! | a tool whose `category()` is `browser` | browser / `args.action` (default `open`) | `args.url` and `args.text` |
 //! | a tool whose `category()` is `screen` | screen / `args.action` (default `operate`) | `args.app` |
 //! | `vault_list` | secret / list | `args.kind`, or `*` |
+//! | `ask_bot` | bot / ask | `args.bot` (the Bot's name) |
 //! | a tool named `mcp__<server>__<tool>` | mcp / call | `<server>/<tool>` |
 //! | anything else | tool / run | the tool's name |
 //!
@@ -26,7 +27,7 @@ use super::shell::{Segment, parse, program};
 /// What a call is going to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Action {
-    /// `file`, `command`, `browser`, `screen`, `mcp`, `attachment`, `secret` or `tool`.
+    /// `file`, `command`, `browser`, `screen`, `mcp`, `attachment`, `secret`, `bot` or `tool`.
     pub category: &'static str,
     /// An action of the category.
     pub action: &'static str,
@@ -169,6 +170,7 @@ pub fn scope_of(tool: &str) -> (&'static str, &'static str) {
         "shell" => ("command", "run"),
         n if n.starts_with("mcp__") => ("mcp", "call"),
         "vault_list" => ("secret", "list"),
+        "ask_bot" => ("bot", "ask"),
         _ => ("tool", "run"),
     }
 }
@@ -208,6 +210,10 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
         ("vault_list", _) => {
             let kind = arg(args, "kind").unwrap_or("*").to_owned();
             out.actions.push(Action::new("secret", "list", kind));
+        }
+        ("ask_bot", _) => {
+            let name = arg(args, "bot").unwrap_or("*").to_owned();
+            out.actions.push(Action::new("bot", "ask", name));
         }
         (name, _) if name.starts_with("mcp__") => {
             let rest = name.trim_start_matches("mcp__");

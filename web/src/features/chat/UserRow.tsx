@@ -1,8 +1,10 @@
 import { RefreshCw } from "lucide-react";
 import { t, useT } from "../../i18n";
 import type { AttachmentInfo, MemoryUse } from "../../lib/api";
+import type { AskedBy } from "../../lib/chatTypes";
 import { Linkify } from "../../ui/markdown/Linkify";
 import { RowButton } from "../../ui/RowButton";
+import { BotLink } from "./BotLink";
 import { MemoryUsed } from "./MemoryUsed";
 import { Files, Row } from "./MessageParts";
 import {
@@ -18,6 +20,8 @@ export function UserRow(props: {
   text: string;
   files?: AttachmentInfo[];
   memory?: MemoryUse[];
+  /** The Bot that put this question here (ask_bot): 「@甲 問你：」 comes first. */
+  askedBy?: AskedBy | null;
   seq: number;
   ops?: MessageOps;
   noReply: boolean;
@@ -36,6 +40,16 @@ export function UserRow(props: {
     <>
       <Row className="msg-row user" seq={seq} items={items} menuFirst>
         <div className="bubble">
+          {props.askedBy ? (
+            <p className="asked-by">
+              <BotLink
+                id={props.askedBy.bot_id}
+                name={props.askedBy.name}
+                thread={props.askedBy.thread_id}
+              />{" "}
+              {t("chat.steps.askedYou")}
+            </p>
+          ) : null}
           {text ? (
             <BubbleText text={text} render={(t) => <Linkify text={t} />} />
           ) : null}

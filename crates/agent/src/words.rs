@@ -166,6 +166,49 @@ pub fn interrupted_note(jobs: &[(u64, String)]) -> String {
     t
 }
 
+pub const ASK_BOT_DESC: &str = "請另一個 Bot 幫忙：把一個問題交給它，它在自己的新對話裡用它自己的模型、技能和記憶做完，你等它做完，拿到它最後的回答再接著做。\
+只在別的 Bot 比你更適合做這件事時才用。它看不到你和使用者的對話，問題要寫完整。";
+/// Section of the prompt: the Bots that can be asked, `lines` one per Bot.
+pub fn bots_section(lines: &str) -> String {
+    if lines.trim().is_empty() {
+        return String::new();
+    }
+    format!("【可以找的 Bot】需要別的 Bot 幫忙時，呼叫 ask_bot（bot 填名字）：\n{lines}")
+}
+pub const ASK_BOT_NAME: &str = "要找的 Bot 的名字";
+pub const ASK_BOT_QUESTION: &str = "要它做的事或問題，連它需要的背景一起寫";
+pub const ASK_BOT_NEEDS: &str = "ask_bot 需要 bot（名字）和 question（要它做的事）";
+pub fn ask_no_such_bot(name: &str, names: &[String]) -> String {
+    if names.is_empty() {
+        return format!("沒有叫「{name}」的 Bot，現在也沒有別的 Bot 可以找。");
+    }
+    format!("沒有叫「{name}」的 Bot。可以找的有：{}", names.join("、"))
+}
+pub const ASK_SELF: &str = "不能找自己幫忙。";
+pub fn ask_in_chain(name: &str) -> String {
+    format!(
+        "「{name}」已經在這串委託裡了（不能繞回去找它）。請自己做，或把做不到的原因回報給找你的人。"
+    )
+}
+pub fn ask_too_deep(max: usize) -> String {
+    format!("這串委託已經 {max} 層了，不能再往下找別的 Bot。請自己做完，或把做不到的原因回報。")
+}
+pub fn ask_stopped(name: &str) -> String {
+    format!("「{name}」被停止了，沒有回答。")
+}
+pub fn ask_failed(name: &str, why: &str) -> String {
+    format!("「{name}」沒能回答：{why}")
+}
+pub fn ask_no_text(name: &str) -> String {
+    format!("「{name}」做完了，但沒有寫回答的文字。")
+}
+/// The first message of the Bot that was asked, as its model reads it.
+pub fn asked_by(name: &str, text: &str) -> String {
+    format!(
+        "{name} 問你：{text}\n（這是另一個 Bot 交給你的事，不是使用者直接問的；你最後的回答會交回給 {name}。）"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

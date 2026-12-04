@@ -64,6 +64,7 @@ export const gateEn: Shape<typeof gateZh> = {
     attachment: "Attachment",
     secret: "Secrets",
     tool: "Tool",
+    bot: "Ask a Bot for help",
   },
   action: {
     any: "all",
@@ -83,6 +84,7 @@ export const gateEn: Shape<typeof gateZh> = {
     call: "call",
     list: "list",
     fill: "fill in",
+    ask: "ask",
   },
   result: { block: "Block", ask: "Ask", allow: "Allow" },
   machine: { all: "All machines", host: "Host" },
@@ -96,6 +98,7 @@ export const gateEn: Shape<typeof gateZh> = {
     readonly: "Look only, change nothing",
     public_web: "Public web pages",
     harmless: "Harmless built-in tools",
+    bots: "Asking other Bots for help",
   },
   rules: {
     title: "Permission rules",
@@ -138,6 +141,7 @@ export const gateEn: Shape<typeof gateZh> = {
     targetMcp: "server/tool, e.g. github/*",
     targetAttachment: "A file name pattern, e.g. *.pem",
     targetTool: "A tool name",
+    targetBot: "A Bot name, or *",
   },
   mode: {
     ask_all: "Ask about everything",

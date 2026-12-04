@@ -85,6 +85,7 @@ export function Messages(props: {
                 text={i.text}
                 files={i.attachments}
                 memory={i.memory}
+                askedBy={i.asked_by}
                 seq={i.seq}
                 ops={ops}
                 noReply={at === last && !!ops?.idle && pending.length === 0}

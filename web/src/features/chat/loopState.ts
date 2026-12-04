@@ -140,7 +140,11 @@ export function applyLoopEvent(
         ...next,
         items: mapBot(state.items, ev.turn_id, (i) => ({
           ...i,
-          steps: mapStep(i.steps, id, (s) => ({ ...s, live: str(b.text) })),
+          steps: mapStep(i.steps, id, (s) => ({
+            ...s,
+            live: str(b.text) || s.live,
+            detail: (b.detail as StepDetail | undefined) ?? s.detail,
+          })),
         })),
       };
     case "tool.finished":

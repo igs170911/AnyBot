@@ -140,7 +140,13 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
         }),
         "tool.progress" => {
             if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
-                s.live = Some(text(&b, "text"));
+                if !text(&b, "text").is_empty() {
+                    s.live = Some(text(&b, "text"));
+                }
+                // a tool that shows something while it runs (the Bot it asked)
+                if let Some(d) = b.get("detail") {
+                    s.detail = Some(d.clone());
+                }
             }
         }
         "tool.started" => {

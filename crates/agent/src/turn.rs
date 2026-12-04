@@ -144,6 +144,8 @@ struct Turn<'a> {
     skills: String,
     /// The notes that are always in the prompt, read when the turn started so the prompt stays the same all turn (NFR-mem-7).
     memory: String,
+    /// The Bots this one may ask for help, listed in the prompt; empty when it cannot ask.
+    bots: String,
     set: LoopSettings,
     /// The tools offered to the model.
     tools: Vec<Arc<dyn Tool>>,

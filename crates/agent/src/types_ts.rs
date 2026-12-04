@@ -4,7 +4,7 @@
 use ts_rs::TS;
 
 use crate::projection::{
-    Card, Item, LoopView, QueuedItem, ResumeTool, Status, StepItem, TurnError,
+    AskedBy, Card, Item, LoopView, QueuedItem, ResumeTool, Status, StepItem, TurnError,
 };
 use crate::{ForkInfo, MessagesPage};
 
@@ -23,6 +23,7 @@ pub fn api_ts() -> String {
         StepItem::decl(),
         Card::decl(),
         LoopView::decl(),
+        AskedBy::decl(),
         Item::decl(),
         QueuedItem::decl(),
         ForkInfo::decl(),

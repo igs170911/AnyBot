@@ -39,11 +39,15 @@ pub(crate) async fn run(
     let set = LoopSettings::load(db, agent.tuning(), who).await;
     let models = candidates(agent, db.get_bot_models(who).await?);
     // A group member answers with words only; its tools come later.
-    let tools = if voice.is_some() {
-        Vec::new()
-    } else {
-        agent.toolbox().offered(db, who).await
-    };
+    let mut tools = Vec::new();
+    let mut bots = String::new();
+    if voice.is_none() {
+        tools = agent.toolbox().offered(db, who).await;
+        if let Some(ask) = agent.ask_bot_offer(who).await? {
+            tools.push(ask);
+            bots = agent.askable_list(who).await?;
+        }
+    }
     let mut turn = Turn {
         agent,
         thread,
@@ -68,6 +72,7 @@ pub(crate) async fn run(
         base,
         skills,
         memory,
+        bots,
         tracker: Tracker::new(set.stuck_count),
         allowed: set.max_steps,
         set,

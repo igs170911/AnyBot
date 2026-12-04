@@ -26,6 +26,7 @@ const HINT: Record<string, Key> = {
   attachment: "gate.rules.targetAttachment",
   secret: "gate.rules.targetSecret",
   tool: "gate.rules.targetTool",
+  bot: "gate.rules.targetBot",
 };
 
 function start(rule: GateRule | null): RuleDraft {

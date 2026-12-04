@@ -30,6 +30,9 @@ pub(crate) struct Active {
     /// Whether the turn has begun running tools: 「立刻插話」 is then read at
     /// the next step instead of stopping the turn.
     pub(crate) in_loop: std::sync::atomic::AtomicBool,
+    /// Turns `true` when the runner is over (a Bot that waits for this
+    /// thread's answer, `ask_bot`, reads it).
+    pub(crate) ended: watch::Sender<bool>,
 }
 
 /// The user's answer to a card: the step limit, being stuck, or the Bot's question.
@@ -189,6 +192,7 @@ impl Agent {
             regen: Mutex::new(regen),
             decision: Mutex::new(None),
             in_loop: std::sync::atomic::AtomicBool::new(false),
+            ended: watch::channel(false).0,
         });
         lock(&self.inner.active).insert(thread_id, a.clone());
         a
@@ -196,6 +200,7 @@ impl Agent {
 
     /// Forget the runner, unless the thread already has a newer one.
     pub(crate) fn deactivate(&self, thread_id: i64, a: &Arc<Active>) {
+        a.ended.send_replace(true);
         let removed = {
             let mut map = lock(&self.inner.active);
             let mine = map.get(&thread_id).is_some_and(|cur| Arc::ptr_eq(cur, a));

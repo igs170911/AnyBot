@@ -10,19 +10,23 @@ import "./mention.css";
 /** 「@名字」 as a coloured tag; pressing it opens that Bot's chat. A deleted Bot is grey and does nothing. */
 export function Mention({
   bot,
+  thread,
   children,
 }: {
   bot: MentionBot;
+  /** Open this conversation of the Bot instead of its latest one. */
+  thread?: number;
   children: ReactNode;
 }) {
   if (bot.gone) return <span className="mention gone">{children}</span>;
+  const href = `#/chat/${bot.id}${thread ? `/${thread}` : ""}`;
   return (
     <a
       className="mention"
-      href={`#/chat/${bot.id}`}
+      href={href}
       onClick={(e) => {
         e.preventDefault();
-        go(`#/chat/${bot.id}`);
+        go(href);
       }}
     >
       {children}

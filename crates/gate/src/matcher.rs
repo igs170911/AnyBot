@@ -126,7 +126,7 @@ fn target_matches(r: &GateRule, a: &Action, base: &Base<'_>) -> bool {
         }
         "command" => command_matches(&r.target, &a.words),
         "browser" => browser_matches(&r.target, a),
-        "screen" => name_match(&r.target.to_lowercase(), &a.target.to_lowercase()),
+        "screen" | "bot" => name_match(&r.target.to_lowercase(), &a.target.to_lowercase()),
         _ => glob_match(&r.target, &a.target),
     }
 }

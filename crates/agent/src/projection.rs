@@ -42,6 +42,34 @@ pub struct TurnError {
     pub message: String,
 }
 
+/// The Bot that put a question into a conversation (`ask_bot`, FR-ask-3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(rename = "AskedBy")]
+pub struct AskedBy {
+    /// The Bot that asked.
+    pub bot_id: i64,
+    /// Its name when it asked.
+    pub name: String,
+    /// The conversation it asked from.
+    pub thread_id: i64,
+    /// Its turn that made the call.
+    pub turn_id: i64,
+}
+
+fn asked_by_of(b: &Value) -> Option<AskedBy> {
+    let a = b.get("asked_by")?;
+    Some(AskedBy {
+        bot_id: a.get("bot_id")?.as_i64()?,
+        name: a
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
+        thread_id: a.get("thread_id")?.as_i64()?,
+        turn_id: a.get("turn_id")?.as_i64()?,
+    })
+}
+
 /// One entry of the conversation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -64,6 +92,9 @@ pub enum Item {
         /// The memory found for it, best first, each with why (FR-mem-29); empty when none.
         #[ts(type = "MemoryUse[]")]
         memory: Vec<Value>,
+        /// The Bot that asked this one (`ask_bot`): the message is its question.
+        #[ts(optional = nullable)]
+        asked_by: Option<AskedBy>,
     },
     /// A reply of the Bot.
     Bot {
@@ -218,6 +249,7 @@ pub fn project(events: &[Event]) -> Vec<Item> {
                 client_id: e.data.client_id.clone(),
                 attachments: attachments_of(&body(e)),
                 memory: Vec::new(),
+                asked_by: asked_by_of(&body(e)),
             });
             continue;
         }
