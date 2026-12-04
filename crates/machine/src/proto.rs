@@ -57,12 +57,18 @@ pub enum Msg {
         turn_id: i64,
         step: u32,
         call_id: String,
-        /// A secret to type once (FR-sec-18); never kept after the call.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        fill: Option<Value>,
     },
     /// Host to hand: stop the call.
     Cancel { id: String },
+    /// Hand to host: a question about call `id` that only the host can answer (see [`crate::ask`]).
+    Ask {
+        id: String,
+        req: u64,
+        what: String,
+        body: Value,
+    },
+    /// Host to hand: the answer to the question `req`.
+    Answer { req: u64, body: Value },
     /// Hand to host: the output so far of a running command.
     Progress { id: String, text: String },
     /// Hand to host: a call ended; its text follows in `chunks` pieces.
@@ -138,7 +144,6 @@ mod tests {
             turn_id: 4,
             step: 5,
             call_id: "c".into(),
-            fill: None,
         };
         assert_eq!(Msg::parse(&m.to_text()), Some(m));
         assert_eq!(Msg::parse("not json"), None);

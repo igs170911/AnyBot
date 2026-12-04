@@ -9,6 +9,7 @@ use anybot_tools::{Permit, Tool, ToolContext, ToolOutput};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
+use crate::Asker;
 use crate::pin::pinned;
 use crate::{Caps, JoinError, Link, Msg, Saved, SessionCheck, Timing, next_msg, open, split};
 
@@ -29,6 +30,7 @@ pub struct Hand {
     db: Db,
     tools: HashMap<String, Arc<dyn Tool>>,
     check: SessionCheck,
+    asker: Asker,
     timing: Timing,
     dir: std::path::PathBuf,
 }
@@ -51,12 +53,13 @@ enum Over {
 
 impl Hand {
     /// A hand with the key it paired for. `tools` must be built with `check`
-    /// as their permit check, so nothing runs without the host's permit.
+    /// as their permit check, so nothing runs without the host's permit, and
+    /// the tools that ask the host (`asker`) must be the ones of this hand.
     pub fn new(
         (saved, key, caps): (Saved, String, Caps),
         (db, dir): (Db, std::path::PathBuf),
         tools: Vec<Arc<dyn Tool>>,
-        check: SessionCheck,
+        (check, asker): (SessionCheck, Asker),
         timing: Timing,
     ) -> Self {
         let tools = tools
@@ -70,6 +73,7 @@ impl Hand {
             db,
             tools,
             check,
+            asker,
             timing,
             dir,
         }
@@ -138,6 +142,7 @@ impl Hand {
             _ => return Over::Dropped,
         }
         let over = self.serve(link, stop).await;
+        self.asker.end();
         self.check.end();
         over
     }
@@ -145,6 +150,7 @@ impl Hand {
     /// Answer the host until the line drops.
     async fn serve(&self, mut link: Link, stop: &mut watch::Receiver<bool>) -> Over {
         let (out_tx, mut out_rx) = mpsc::channel::<Msg>(256);
+        self.asker.begin(out_tx.clone());
         let mut running: JoinSet<()> = JoinSet::new();
         let mut cancels: HashMap<String, watch::Sender<bool>> = HashMap::new();
         let mut tick = tokio::time::interval(self.timing.beat);
@@ -165,11 +171,13 @@ impl Hand {
                                 permit: Permit::signed(permit),
                             };
                             let tool = self.tools.get(&name).cloned();
-                            running.spawn(run_call(Call { id, name, tool, args }, ctx, out_tx.clone()));
+                            self.asker.track(&ctx.call_id, &id);
+                            running.spawn(run_call(Call { id, name, tool, args }, ctx, (out_tx.clone(), self.asker.clone())));
                         }
                         Some(Msg::Cancel { id }) => {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
                         }
+                        Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
                         Some(Msg::Removed) => return Over::Fatal(JoinError::Removed),
                         _ => {}
                     }
@@ -207,8 +215,8 @@ struct Call {
 }
 
 /// Run one call and send what came of it, in pieces when it is long; a file that `send_file` stored here goes along first.
-async fn run_call(call: Call, ctx: ToolContext, out: mpsc::Sender<Msg>) {
-    let db = ctx.db.clone();
+async fn run_call(call: Call, ctx: ToolContext, (out, asker): (mpsc::Sender<Msg>, Asker)) {
+    let (db, call_id) = (ctx.db.clone(), ctx.call_id.clone());
     let Call {
         id,
         name,
@@ -227,6 +235,7 @@ async fn run_call(call: Call, ctx: ToolContext, out: mpsc::Sender<Msg>) {
     {
         output = ToolOutput::error(crate::words::file_not_sent());
     }
+    asker.untrack(&call_id);
     let pieces = split(&output.text);
     for (seq, text) in pieces.iter().enumerate() {
         let seq = u32::try_from(seq).unwrap_or(u32::MAX);

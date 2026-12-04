@@ -21,6 +21,29 @@ pub fn lost(name: &str) -> String {
     format!("{name} 在執行途中斷線了，不知道這個動作有沒有做完")
 }
 
+/// The line to the host is down, so a question to it cannot be asked.
+pub fn host_gone() -> &'static str {
+    "和主機的連線斷了，沒辦法問主機"
+}
+
+/// The check that reads words before they are sent runs on the host only.
+pub const CHECK_ON_HOST: &str = "檢查要送出的字只能在主機上做，這台機器的瀏覽器先不送出";
+
+/// A hand asked something it may not ask.
+pub fn not_askable() -> &'static str {
+    "這個問題不能由手腳來問"
+}
+
+/// A secret was asked for without the gate's yes.
+pub fn not_approved() -> &'static str {
+    "權限閘還沒同意填這筆秘密"
+}
+
+/// A question the host does not know.
+pub fn no_such_question() -> &'static str {
+    "主機不認得這種問題"
+}
+
 /// The host refused to send a call that carries no valid permit.
 pub fn refused(why: &str) -> String {
     format!("沒有送到機器：許可憑證不對（{why}）")

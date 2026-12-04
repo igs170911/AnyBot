@@ -6,8 +6,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anybot_files::Files;
-use anybot_machine::{Caps, Ended, Hand, Saved, SessionCheck, Timing, pair};
+use anybot_machine::{
+    Asker, Caps, Ended, Hand, HandPostCheck, RemoteFills, RemoteGate, Saved, SessionCheck, Timing,
+    pair,
+};
 use anybot_store::{Db, Vault};
+use anybot_tools::{PermitCheck, Tool};
 use tokio::sync::watch;
 
 use crate::tls::hostname;
@@ -38,6 +42,21 @@ fn has_screen() -> bool {
             })
         })
     })
+}
+
+/// The browser of a hand: its gate and its secrets are the host's, so every
+/// page it opens and every password it types was approved there (FR-mach-23,
+/// FR-sec-18); the check that reads words before they are sent cannot run here.
+fn browser_tools(db: &Db, asker: &Asker, check: &Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>> {
+    let browser =
+        anybot_browser::Browser::new(db.clone(), Arc::new(RemoteGate::new(asker.clone())))
+            .with_fills(Arc::new(RemoteFills::new(asker.clone())))
+            .with_post_check(Arc::new(HandPostCheck));
+    browser
+        .tools(check)
+        .into_iter()
+        .filter(|t| t.name() == "browser")
+        .collect()
 }
 
 /// Pair with the host at `host` using `code` (when given), then stay connected
@@ -78,11 +97,20 @@ pub async fn join(
         Ok(me) if !cfg!(test) => files.with_watchdog(me),
         _ => files,
     };
+    let asker = Asker::default();
+    let mut tools = files.tools();
+    if caps.browser {
+        tools.extend(browser_tools(
+            &db,
+            &asker,
+            &(Arc::new(check.clone()) as Arc<dyn PermitCheck>),
+        ));
+    }
     let hand = Hand::new(
         (saved, key, caps),
         (db, dir.to_path_buf()),
-        files.tools(),
-        check,
+        tools,
+        (check, asker),
         Timing::default(),
     );
     let (stop_tx, stop_rx) = watch::channel(false);

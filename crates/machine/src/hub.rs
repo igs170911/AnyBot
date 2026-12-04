@@ -1,5 +1,6 @@
 //! The host's side: who is connected, the pairing and the handshake, the heartbeat.
 
+mod asked;
 mod call;
 
 use std::collections::HashMap;
@@ -7,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use anybot_store::{Db, PairError, hash_text};
-use anybot_tools::PermitCheck;
+use anybot_tools::{Fills, Gate, NoFills, NoGate, PermitCheck};
 use rand_core::{OsRng, RngCore};
 use tokio::sync::{Notify, broadcast, mpsc};
 
@@ -86,6 +87,10 @@ pub(crate) struct Inner {
     pub db: Db,
     pub check: Arc<dyn PermitCheck>,
     pub timing: Timing,
+    /// Judges what a hand asks about (FR-mach-23).
+    pub gate: Mutex<Arc<dyn Gate>>,
+    /// Where the secrets a hand fills come from (FR-sec-18).
+    pub fills: Mutex<Arc<dyn Fills>>,
     pub live: Mutex<HashMap<i64, Arc<Live>>>,
     pub changes: broadcast::Sender<i64>,
 }
@@ -110,10 +115,26 @@ impl Hub {
                 db,
                 check,
                 timing,
+                gate: Mutex::new(Arc::new(NoGate)),
+                fills: Mutex::new(Arc::new(NoFills)),
                 live: Mutex::default(),
                 changes: broadcast::channel(64).0,
             }),
         }
+    }
+
+    /// Let hands ask `gate` about the steps of their tools (a page to open, a secret to fill).
+    #[must_use]
+    pub fn with_gate(self, gate: Arc<dyn Gate>) -> Self {
+        *lock(&self.inner.gate) = gate;
+        self
+    }
+
+    /// Let hands ask for the secrets `fills` holds.
+    #[must_use]
+    pub fn with_fills(self, fills: Arc<dyn Fills>) -> Self {
+        *lock(&self.inner.fills) = fills;
+        self
     }
 
     /// The machine ids that go online or offline, as they happen.

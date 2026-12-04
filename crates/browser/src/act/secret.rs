@@ -1,7 +1,7 @@
 //! `type` with a saved secret: the fixed code finds the field and types the
 //! value; the model never sees it (FR-sec-13 to FR-sec-17).
 
-use anybot_store::{Kind, Use};
+use anybot_store::Kind;
 use anybot_tools::ToolContext;
 use serde_json::{Value, json};
 
@@ -71,15 +71,14 @@ pub async fn fill(
     args: &Value,
     ctx: &ToolContext,
 ) -> Result<String> {
-    let vault = browser
-        .vault()
+    let fills = browser
+        .fills()
         .ok_or_else(|| Error::Other(words::NO_VAULT.to_owned()))?;
-    let db = browser.db();
     let id = i64::try_from(int(args, "secret").unwrap_or(0)).unwrap_or(0);
-    let info = vault
-        .secret_info(db, id)
+    let info = fills
+        .info(ctx, id)
         .await
-        .map_err(|e| Error::Store(e.to_string()))?
+        .map_err(Error::Store)?
         .ok_or_else(|| Error::Other(words::no_such_secret(id)))?;
     let kind = Kind::parse(&info.kind)
         .filter(|k| k.is_structured())
@@ -97,11 +96,7 @@ pub async fn fill(
     if kind == Kind::Card && !card_ok(&url) {
         return Err(Error::Other(words::FILL_CARD_HTTPS.to_owned()));
     }
-    let listed = info.meta["sites"].as_array().is_some_and(|a| {
-        a.iter()
-            .filter_map(Value::as_str)
-            .any(|s| site_matches(s, &host))
-    });
+    let listed = info.sites.iter().any(|s| site_matches(s, &host));
     page.ask_fill(id, kind.as_str(), listed, &url)
         .await
         .map_err(|why| Error::Other(words::fill_refused(&why)))?;
@@ -113,17 +108,10 @@ pub async fn fill(
         return Err(Error::Other(words::not_editable(&target.label)));
     }
     let purpose = format!("browser fill {field} at {host}");
-    let using = Use {
-        bot_id: ctx.bot_id,
-        purpose: &purpose,
-        approved_by: "gate",
-    };
-    let fill = vault
-        .reveal_fields_for_bot(db, id, using)
+    let value = fills
+        .reveal(ctx, id, field, &purpose)
         .await
-        .map_err(|e| Error::Store(e.to_string()))?;
-    let value = fill
-        .value(field)
+        .map_err(Error::Store)?
         .ok_or_else(|| Error::Other(words::FILL_NO_VALUE.to_owned()))?;
     let before = Snapshot::of(page).await;
     page.script(FILL, &json!({ "id": target.id, "clear": true }))

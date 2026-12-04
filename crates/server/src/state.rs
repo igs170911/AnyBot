@@ -140,7 +140,9 @@ impl AppState {
         let available = engine.available() || cfg!(test);
         let gate = PermissionGate::new(db.clone(), home).with_sandbox_support(available);
         let browser = Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
-        let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default());
+        let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default())
+            .with_gate(Arc::new(gate.clone()))
+            .with_fills(Arc::new(anybot_tools::VaultFills(vault.clone())));
         let (agent, files, curation) =
             make_agent(&db, &vault, backoff, &acp, &gate, &engine, (&browser, &hub));
         Self {

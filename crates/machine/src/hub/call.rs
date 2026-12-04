@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tokio::io::AsyncWriteExt;
 use tokio::sync::mpsc;
 
-use super::{Hub, Live, lock, now_ms};
+use super::{Hub, Live, asked, lock, now_ms};
 use crate::{Msg, sign, words};
 
 /// How long a hand gets to answer a call that was cancelled.
@@ -68,6 +68,7 @@ impl Hub {
         if let Err(why) = self.inner.check.verify(tool, &args, &ctx) {
             return ToolOutput::error(words::refused(&why));
         }
+        let args_asked = args.clone();
         let args = on_hand(&args);
         let call = format!("{}-{}", ctx.call_id, CALLS.fetch_add(1, Ordering::Relaxed));
         let permit = sign(&live.key, ctx.bot_id, &ctx.call_id, tool, &args, now_ms());
@@ -82,13 +83,13 @@ impl Hub {
             turn_id: ctx.turn_id,
             step: ctx.step,
             call_id: ctx.call_id.clone(),
-            fill: None,
         };
         if live.out.send(msg).await.is_err() {
             live.calls.close(&call);
             return ToolOutput::error(words::lost(&live.name));
         }
-        let got = self.gather(&live, &call, &mut rx, &mut ctx).await;
+        let rule = asked::Rule::of(tool, &args_asked);
+        let got = self.gather(&live, &call, &mut rx, (&mut ctx, rule)).await;
         live.calls.close(&call);
         match got.file {
             Some(tmp) => bring_in(&ctx, id, got.out, tmp).await,
@@ -102,8 +103,9 @@ impl Hub {
         live: &Live,
         call: &str,
         rx: &mut mpsc::UnboundedReceiver<Msg>,
-        ctx: &mut ToolContext,
+        (ctx, rule): (&mut ToolContext, Arc<asked::Rule>),
     ) -> Gathered {
+        let mut asks: tokio::task::JoinSet<()> = tokio::task::JoinSet::new();
         let mut pieces: Vec<String> = Vec::new();
         let mut file: Option<PathBuf> = None;
         let mut cancelled = false;
@@ -126,6 +128,16 @@ impl Hub {
             match next {
                 Some(Msg::Progress { text, .. }) => ctx.progress(&text).await,
                 Some(Msg::Chunk { text, .. }) => pieces.push(text),
+                Some(Msg::Ask {
+                    req, what, body, ..
+                }) => {
+                    let (hub, out) = (self.clone(), live.out.clone());
+                    let (machine, c, rule) = (live.id, ctx.clone(), rule.clone());
+                    asks.spawn(async move {
+                        let body = hub.answer(machine, &c, &rule, &what, body).await;
+                        let _ = out.send(Msg::Answer { req, body }).await;
+                    });
+                }
                 Some(Msg::Blob { data, seq, .. }) => {
                     if let Err(why) = put_down(ctx, call, &mut file, &data, seq).await {
                         break ToolOutput::error(why);

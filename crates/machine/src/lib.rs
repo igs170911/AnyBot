@@ -6,6 +6,7 @@
 //!   is the hand's side of pairing, and the hand trusts only the authority it
 //!   met then ([`pin`]).
 
+mod ask;
 mod calls;
 mod caps;
 mod error;
@@ -22,6 +23,7 @@ mod token;
 mod use_machine;
 mod words;
 
+pub use ask::{Asker, HandPostCheck, RemoteFills, RemoteGate};
 pub use caps::{Caps, PROTOCOL, compatible};
 pub use error::{DEFAULT_PORT, JoinError, split_addr};
 pub use hand::{Ended, Hand};

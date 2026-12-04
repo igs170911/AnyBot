@@ -21,7 +21,8 @@ fn call_of(msg: &Msg) -> Option<&str> {
         | Msg::Done { id, .. }
         | Msg::Chunk { id, .. }
         | Msg::Blob { id, .. }
-        | Msg::Stream { id, .. } => Some(id),
+        | Msg::Stream { id, .. }
+        | Msg::Ask { id, .. } => Some(id),
         _ => None,
     }
 }
