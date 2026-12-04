@@ -257,6 +257,17 @@ async fn ended_text_names_the_sandbox_only_for_a_permission_denial() {
 }
 
 #[tokio::test]
+async fn an_apple_event_refused_by_macos_says_which_switch_to_turn_on() {
+    let r = rig("shell-ended-automation").await;
+    let ctx = r.ctx();
+    let said = "execution error: Not authorized to send Apple events to Notes. (-1743)";
+    let text = ended_text(&r.files, &ctx, &r.work, 1, said).await;
+    assert!(text.ends_with(words::AUTOMATION_DENIED), "{text}");
+    let other = ended_text(&r.files, &ctx, &r.work, 1, "no such file").await;
+    assert!(!other.contains("Automation"), "{other}");
+}
+
+#[tokio::test]
 async fn a_terminal_command_that_ends_at_once_returns_its_screen() {
     let r = rig("shell-pty-end").await;
     let o = sh(

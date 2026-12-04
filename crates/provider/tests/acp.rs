@@ -80,7 +80,13 @@ fn field(text: &str, key: &str) -> String {
 }
 
 fn alive(pid: &str) -> bool {
-    Path::new(&format!("/proc/{pid}")).exists()
+    std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", pid])
+        .output()
+        .is_ok_and(|o| {
+            let state = String::from_utf8_lossy(&o.stdout);
+            !state.trim().is_empty() && !state.trim().starts_with('Z')
+        })
 }
 
 async fn until(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
@@ -415,8 +421,7 @@ const KEYS: [&str; 7] = [
 /// with the key variables set; the plain run only starts that copy.
 #[tokio::test]
 async fn key_variables_are_not_passed_to_the_agent() {
-    let environ = std::fs::read("/proc/self/environ").unwrap_or_default();
-    if environ.windows(18).any(|w| w == b"ANTHROPIC_API_KEY=") {
+    if std::env::vars_os().any(|(k, _)| k == "ANTHROPIC_API_KEY") {
         let pool = AcpPool::default();
         let a = client("env", "echo", &pool);
         let text = text_of(&collect(a.chat(&ask(None, user("hi")))).await);

@@ -21,6 +21,8 @@ pub struct Native {
     pub(crate) input: Option<Arc<dyn Input>>,
     pub(crate) screen: Mutex<(i32, i32)>,
     scratch: PathBuf,
+    /// Whether to ask the driver which system permissions the app has (macOS).
+    permissions: bool,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -144,7 +146,27 @@ impl Native {
             input,
             screen: Mutex::new((0, 0)),
             scratch,
+            permissions: false,
         }
+    }
+
+    /// Say the screen is not ready while the system permissions of the app are not given (macOS:
+    /// Accessibility and Screen Recording, which only the user can switch on).
+    #[must_use]
+    pub fn checking_permissions(mut self, on: bool) -> Self {
+        self.permissions = on;
+        self
+    }
+
+    /// The permissions the driver says are missing, as a reason; `None` when all are given or
+    /// the driver cannot say.
+    async fn missing_permissions(&self) -> Option<NotReady> {
+        let out = self
+            .cua
+            .call("check_permissions", json!({"prompt": false}))
+            .await
+            .ok()?;
+        not_given(&out.data)
     }
 
     async fn windows(&self) -> Result<Value> {
@@ -248,9 +270,27 @@ impl Native {
     }
 }
 
+/// `mac_permission` with what is missing, from the answer of `check_permissions`.
+fn not_given(data: &Value) -> Option<NotReady> {
+    let missing: Vec<&str> = [
+        ("accessibility", "accessibility"),
+        ("screen_recording", "screen_recording"),
+    ]
+    .into_iter()
+    .filter(|(key, _)| data.get(key) == Some(&Value::Bool(false)))
+    .map(|(_, name)| name)
+    .collect();
+    (!missing.is_empty()).then(|| NotReady::with("mac_permission", json!({"missing": missing})))
+}
+
 impl Backend for Native {
     fn status(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
+            if self.permissions
+                && let Some(missing) = self.missing_permissions().await
+            {
+                return Status::NotReady(missing);
+            }
             match self.cua.call("list_windows", json!({})).await {
                 Ok(_) => Status::Ready,
                 Err(Error::NotReady(n)) => Status::NotReady(n),

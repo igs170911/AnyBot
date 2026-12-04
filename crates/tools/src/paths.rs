@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(p("/x//y/"), "/x/y");
         assert_eq!(p("~"), "/h/u");
         assert_eq!(p("  ~/.ssh "), "/h/u/.ssh");
-        assert_eq!(p("/../../etc/passwd"), "/etc/passwd");
+        assert_eq!(p("/../../usr/lib/passwd"), "/usr/lib/passwd");
     }
 
     // FR-gate-10, FR-files-20

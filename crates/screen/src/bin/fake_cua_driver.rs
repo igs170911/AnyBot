@@ -25,6 +25,14 @@ fn reply(tool: &str, args: &Value) -> Value {
             json!({"content": [{"type": "text", "text": "ok"}],
                 "structuredContent": {"screen_width": 1280, "screen_height": 800}})
         }
+        "check_permissions" => {
+            // a file next to the program says what the user has not switched on yet
+            let given = std::env::current_exe()
+                .map(|p| p.with_file_name("permissions-missing"))
+                .is_ok_and(|f| !f.exists());
+            json!({"content": [{"type": "text", "text": "permissions"}],
+                "structuredContent": {"accessibility": true, "screen_recording": given}})
+        }
         "type_text" if args.get("text").and_then(Value::as_str) == Some("refuse") => {
             json!({"content": [{"type": "text", "text": "no"}],
                 "structuredContent": {"effect": "refused"}})

@@ -22,6 +22,8 @@ export const machines = {
     download_failed: "底層下載失敗（{why}）",
     bad_checksum: "底層下載回來，檢查碼對不上，沒有使用",
     permission: "要在系統設定打開 {which}",
+    mac_permission:
+      "到系統設定 → 隱私權與安全性，打開 AnyBot Hand 的輔助使用和螢幕錄製（清單裡沒有的話，按 + 加入手腳資料夾裡的 AnyBot Hand.app）",
     input_unsupported: "這個桌面（{desktop}）的滑鼠鍵盤控制還不支援",
     driver_failed: "底層沒有回應（{why}）",
     user_active: "你正在動滑鼠，Bot 先暫停",

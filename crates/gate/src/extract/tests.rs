@@ -80,11 +80,11 @@ fn removing_and_redirecting_are_delete_and_write() {
     let e = extract(
         "shell",
         None,
-        &json!({"command": "rm -fr /tmp/x > out.log"}),
+        &json!({"command": "rm -fr /usr/share/x > out.log"}),
         &at(),
     );
     let got = kinds(&e);
-    assert!(got.contains(&("file", "delete", "/tmp/x", false)));
+    assert!(got.contains(&("file", "delete", "/usr/share/x", false)));
     assert!(got.contains(&("file", "write", "/h/u/AnyBot/B/out.log", false)));
 }
 

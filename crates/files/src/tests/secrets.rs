@@ -163,7 +163,7 @@ async fn a_secret_is_never_in_the_command_line_ps_shows() {
     let r = rig("secret-argv").await;
     add(&r, vec![r.bot]).await;
     // the shell writes its own command line (what `ps` shows) and the value it got
-    let cmd = "tr '\\0' ' ' < /proc/$$/cmdline > argv.txt; printf %s {{secret:github}} > a.txt; \
+    let cmd = "ps -o args= -p $$ > argv.txt; printf %s {{secret:github}} > a.txt; \
                printf %s '{{secret:github}}' > b.txt; printf %s \"x{{secret:github}}\" > c.txt";
     let o = r.call("shell", json!({ "command": cmd })).await;
     assert!(!o.is_error, "{}", o.text);

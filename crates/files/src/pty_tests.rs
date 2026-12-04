@@ -12,7 +12,7 @@ fn start(argv: &[&str], strip: &[&str], env: &[(&str, &str)]) -> Result<Started,
         .iter()
         .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
         .collect();
-    spawn(&argv, Path::new("/tmp"), &strip, &env)
+    spawn(&argv, Path::new("/usr"), &strip, &env)
 }
 
 fn sh(script: &str) -> Started {
@@ -64,7 +64,7 @@ async fn a_program_that_is_not_there_is_an_error() {
 async fn the_command_runs_in_its_work_folder_with_a_terminal_type() {
     let mut s = sh("pwd; echo $TERM");
     ends(&mut s).await;
-    assert_eq!(s.pty.screen_text(), "/tmp\nxterm-256color");
+    assert_eq!(s.pty.screen_text(), "/usr\nxterm-256color");
 }
 
 // FR-files-5

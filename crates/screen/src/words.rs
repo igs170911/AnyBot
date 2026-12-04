@@ -51,6 +51,7 @@ pub fn not_ready(n: &NotReady) -> String {
         "download_failed" => format!("螢幕操作的底層下載失敗：{}", text("why")),
         "bad_checksum" => "螢幕操作的底層下載回來，但檢查碼對不上，沒有使用".to_owned(),
         "permission" => format!("需要在系統設定打開：{}", text("which")),
+        "mac_permission" => "要請使用者到「系統設定 → 隱私權與安全性」，打開 AnyBot Hand 的輔助使用和螢幕錄製（清單裡沒有的話按 + 加入手腳資料夾裡的 AnyBot Hand.app）".to_owned(),
         "not_checked" => "還沒檢查過，按「重試」會準備好底層並檢查".to_owned(),
         "input_unsupported" => format!("這個桌面（{}）的滑鼠鍵盤控制還不支援", text("desktop")),
         "driver_failed" => format!("螢幕操作的底層沒有回應：{}", text("why")),
@@ -212,6 +213,9 @@ mod tests {
     fn every_reason_the_screen_is_not_ready_has_a_sentence_with_its_details() {
         let say = |code: &str, params: Value| not_ready(&NotReady::with(code, params));
         assert!(say("download_failed", json!({"why": "連不上"})).contains("連不上"));
+        assert!(
+            say("mac_permission", json!({"missing": ["screen_recording"]})).contains("AnyBot Hand")
+        );
         assert!(say("permission", json!({"which": "輔助使用"})).contains("輔助使用"));
         for code in [
             "no_driver",

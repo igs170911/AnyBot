@@ -24,7 +24,7 @@ pub trait Sandbox: Send + Sync {
         argv
     }
 
-    /// The rule to blame when a command printed "Permission denied" and this
+    /// The rule to blame when a command printed "Permission denied" (macOS: "Operation not permitted") and this
     /// sandbox is active; `None` when there is no sandbox.
     fn blame(&self, _call: &SandboxCall<'_>) -> Option<String> {
         None

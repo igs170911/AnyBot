@@ -17,6 +17,20 @@ use crate::backend::{Error, Result};
 /// How long one call may take before the driver counts as stuck.
 const CALL_TIMEOUT: Duration = Duration::from_secs(40);
 
+/// The identity of the hand's app on a Mac (`hand_service/app.rs` in the server makes it).
+const HOST_BUNDLE_ID: &str = "com.anybot.hand";
+
+/// The driver's arguments for a conversation. On a Mac it is told to run on its own and to
+/// count the permissions as `AnyBot Hand.app`'s: without `--direct` it looks for the resident
+/// program of its own app, which AnyBot does not install.
+fn serve_args(mac: bool) -> Vec<&'static str> {
+    let mut args = vec!["mcp"];
+    if mac {
+        args.extend(["--direct", "--embedded", "--host-bundle-id", HOST_BUNDLE_ID]);
+    }
+    args
+}
+
 /// What a tool call gave back.
 #[derive(Debug, Clone, Default)]
 pub struct Out {
@@ -67,7 +81,7 @@ impl Cua {
             .status()
             .await;
         let mut child = Command::new(&self.exe)
-            .arg("mcp")
+            .args(serve_args(cfg!(target_os = "macos")))
             // native Wayland windows are listed only with this; the driver's own flag, not ours
             .env("CUA_DRIVER_RS_ENABLE_WAYLAND", "1")
             .env("CUA_DRIVER_NO_MODIFY_PATH", "1")
@@ -168,4 +182,24 @@ async fn write_line(stdin: &mut ChildStdin, v: &Value) -> Result<()> {
     s.push('\n');
     stdin.write_all(s.as_bytes()).await.map_err(failed)?;
     stdin.flush().await.map_err(failed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn on_a_mac_the_driver_runs_on_its_own_as_the_hand_app_and_elsewhere_it_is_plain() {
+        assert_eq!(serve_args(false), ["mcp"]);
+        assert_eq!(
+            serve_args(true),
+            [
+                "mcp",
+                "--direct",
+                "--embedded",
+                "--host-bundle-id",
+                "com.anybot.hand"
+            ]
+        );
+    }
 }

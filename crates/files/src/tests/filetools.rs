@@ -284,10 +284,10 @@ async fn paths_are_made_real() {
     );
     let p = resolve_path(&r.db, r.bot, "link/file.txt").await.unwrap();
     assert_eq!(p, r.work.join("real/file.txt"));
-    let p = resolve_path(&r.db, r.bot, "/tmp/../etc/hosts")
+    let p = resolve_path(&r.db, r.bot, "/usr/share/../lib/hosts")
         .await
         .unwrap();
-    assert_eq!(p, std::path::PathBuf::from("/etc/hosts"));
+    assert_eq!(p, std::path::PathBuf::from("/usr/lib/hosts"));
 }
 
 // FR-files-1

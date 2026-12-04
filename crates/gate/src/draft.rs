@@ -109,10 +109,14 @@ mod tests {
 
     #[test]
     fn other_drafts_are_exact() {
-        let d = from("edit_file", Some("files"), &json!({"path": "/etc/x.conf"}));
+        let d = from(
+            "edit_file",
+            Some("files"),
+            &json!({"path": "/usr/etc/x.conf"}),
+        );
         assert_eq!(
             (d[0].category, d[0].action, d[0].target.as_str()),
-            ("file", "write", "/etc/x.conf")
+            ("file", "write", "/usr/etc/x.conf")
         );
         let d = from(
             "see",
@@ -126,8 +130,12 @@ mod tests {
 
     #[test]
     fn repeats_and_maybe_files_are_left_out() {
-        let d = from("shell", None, &json!({"command": "ls /tmp && ls /tmp"}));
+        let d = from(
+            "shell",
+            None,
+            &json!({"command": "ls /usr/share && ls /usr/share"}),
+        );
         let targets: Vec<&str> = d.iter().map(|d| d.target.as_str()).collect();
-        assert_eq!(targets, ["ls /tmp", "/tmp"]);
+        assert_eq!(targets, ["ls /usr/share", "/usr/share"]);
     }
 }

@@ -126,7 +126,12 @@ mod tests {
     async fn a_program_that_exits_at_once_is_a_launch_error() {
         let dir =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/browser-tests/launch-exit");
-        let e = launch(Path::new("/bin/true"), &dir).await.unwrap_err();
+        let truth = ["/usr/bin/true", "/bin/true"]
+            .into_iter()
+            .map(Path::new)
+            .find(|p| p.is_file())
+            .unwrap();
+        let e = launch(truth, &dir).await.unwrap_err();
         assert!(e.to_string().contains("exited"), "{e}");
     }
 }

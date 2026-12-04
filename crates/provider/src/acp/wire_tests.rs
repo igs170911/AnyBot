@@ -5,6 +5,17 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+/// Whether a process is still there (a zombie waiting for its parent is gone).
+fn alive(pid: u32) -> bool {
+    std::process::Command::new("ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .is_ok_and(|o| {
+            let state = String::from_utf8_lossy(&o.stdout);
+            !state.trim().is_empty() && !state.trim().starts_with('Z')
+        })
+}
+
 use super::{Incoming, Peer, RpcError, STDERR_KEEP, SpawnError, keep_tail, parse};
 
 fn dir(name: &str) -> PathBuf {
@@ -266,15 +277,7 @@ async fn killing_ends_the_program_and_what_it_started() {
     p.kill().await;
     assert!(!p.alive());
     for _ in 0..200 {
-        let stat = std::fs::read_to_string(format!("/proc/{child}/stat")).unwrap_or_default();
-        if stat.is_empty()
-            || stat
-                .rsplit(')')
-                .next()
-                .unwrap_or("")
-                .trim_start()
-                .starts_with('Z')
-        {
+        if !alive(child) {
             return;
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
@@ -301,15 +304,7 @@ async fn dropping_a_running_peer_ends_its_program() {
         .unwrap();
     drop(p);
     for _ in 0..200 {
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-        if stat.is_empty()
-            || stat
-                .rsplit(')')
-                .next()
-                .unwrap_or("")
-                .trim_start()
-                .starts_with('Z')
-        {
+        if !alive(pid) {
             return;
         }
         tokio::time::sleep(Duration::from_millis(25)).await;

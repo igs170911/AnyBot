@@ -41,9 +41,17 @@ async fn a_sweep_finds_only_the_hosts_with_the_port_open_and_sorts_them() {
         .map(|s| s.parse().unwrap())
         .to_vec();
     let found = sweep(targets, port).await;
+    // Linux answers on all of 127.0.0.0/8; macOS only on 127.0.0.1 unless aliases are added
+    let want: &[&str] = if cfg!(target_os = "macos") {
+        &["127.0.0.1"]
+    } else {
+        &["127.0.0.1", "127.0.0.2", "127.0.0.3"]
+    };
     assert_eq!(
         found,
-        ["127.0.0.1", "127.0.0.2", "127.0.0.3"].map(|s| s.parse::<Ipv4Addr>().unwrap())
+        want.iter()
+            .map(|s| s.parse::<Ipv4Addr>().unwrap())
+            .collect::<Vec<_>>()
     );
 }
 

@@ -34,7 +34,7 @@ impl Engine {
         if Path::new("/usr/bin/sandbox-exec").exists() {
             return Self::SandboxExec;
         }
-        let _ = launcher;
+        drop(launcher);
         Self::None
     }
 

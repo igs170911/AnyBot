@@ -82,6 +82,11 @@ mod real {
         )
     }
 
+    /// The refusal as the system words it: Landlock gives EACCES, sandbox-exec EPERM.
+    fn refused(text: &str) -> bool {
+        text.contains("Permission denied") || text.contains("Operation not permitted")
+    }
+
     // FR-gate-18, FR-files-6, FR-gate-17
     #[test]
     fn a_denied_secret_cannot_be_read_but_the_rest_can() {
@@ -96,14 +101,10 @@ mod real {
         };
         let denied = run(&j, &work, &format!("cat {}/.ssh/id_rsa", h.display()));
         assert!(!denied.status.success());
-        assert!(
-            out(&denied).contains("Permission denied"),
-            "{}",
-            out(&denied)
-        );
+        assert!(refused(&out(&denied)), "{}", out(&denied));
         assert!(!out(&denied).contains("SECRET"));
         let state = run(&j, &work, &format!("cat {}/data/state.json", h.display()));
-        assert!(out(&state).contains("Permission denied"));
+        assert!(refused(&out(&state)));
         let ok = run(
             &j,
             &work,
@@ -120,7 +121,7 @@ mod real {
             &work,
             &format!("ln -s {0}/.ssh l && cat l/id_rsa", h.display()),
         );
-        assert!(out(&link).contains("Permission denied"), "{}", out(&link));
+        assert!(refused(&out(&link)), "{}", out(&link));
     }
 
     #[test]
@@ -137,7 +138,7 @@ mod real {
             &format!("echo x > {}/data/state.json", h.display()),
         );
         assert!(!w.status.success());
-        assert!(out(&w).contains("Permission denied"), "{}", out(&w));
+        assert!(refused(&out(&w)), "{}", out(&w));
         let rm = run(&j, &work, &format!("rm {}/data/state.json", h.display()));
         assert!(!rm.status.success());
         let r = run(&j, &work, &format!("cat {}/data/state.json", h.display()));
@@ -150,6 +151,21 @@ mod real {
         assert!(ok.status.success());
     }
 
+    // AppleScript runs in the sandbox (Apple events are not closed by the profile). Only a
+    // script that touches no app: one that controls an app may raise the macOS Automation dialog.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn osascript_runs_inside_the_sandbox() {
+        let h = home("osascript");
+        let work = h.join("work");
+        let Some(j) = jail(vec![format!("{}/.ssh/**", h.display())], vec![], &h) else {
+            return;
+        };
+        let o = run(&j, &work, "osascript -e 'return 1 + 1'");
+        assert!(o.status.success(), "{}", out(&o));
+        assert_eq!(out(&o).trim(), "2");
+    }
+
     #[test]
     fn a_name_pattern_closes_matching_files_in_the_work_folder() {
         let h = home("name");
@@ -158,7 +174,7 @@ mod real {
             return;
         };
         let env = run(&j, &work, "cat .env");
-        assert!(out(&env).contains("Permission denied"), "{}", out(&env));
+        assert!(refused(&out(&env)), "{}", out(&env));
         assert!(!out(&env).contains("ENV"));
         let ok = run(&j, &work, "cat a.txt");
         assert_eq!(out(&ok), "AAA");
