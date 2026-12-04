@@ -10,6 +10,8 @@
 #[cfg(test)]
 mod fixed_tests;
 #[cfg(test)]
+mod mention_tests;
+#[cfg(test)]
 mod tests;
 
 use std::sync::Arc;
@@ -145,6 +147,38 @@ impl Agent {
             .unwrap_or_default();
         chain.push(bot_id);
         Ok(chain)
+    }
+
+    /// The arguments of the `ask_bot` calls the thread's last message stands
+    /// for: one per other Bot it `@`-names, with the message as the question.
+    /// Nothing if the message was itself a Bot's question.
+    pub(crate) async fn mention_asks(&self, thread_id: i64, who: i64) -> Result<Vec<Value>> {
+        let history = self.db().thread_history(thread_id).await?;
+        let Some(body) = history
+            .iter()
+            .rev()
+            .find(|e| e.data.kind == "chat.user")
+            .and_then(|e| serde_json::from_str::<Value>(&e.data.body).ok())
+        else {
+            return Ok(Vec::new());
+        };
+        let text = body["text"].as_str().unwrap_or_default().trim().to_owned();
+        if text.is_empty() || !body["asked_by"].is_null() {
+            return Ok(Vec::new());
+        }
+        let names: Vec<(i64, String)> = self
+            .db()
+            .list_bots(false)
+            .await?
+            .into_iter()
+            .filter(|b| b.kind == "bot" && b.id != who)
+            .map(|b| (b.id, b.name))
+            .collect();
+        Ok(crate::group::mentions(&text, &names)
+            .into_iter()
+            .filter_map(|id| names.iter().find(|(i, _)| *i == id))
+            .map(|(_, name)| json!({ "bot": name, "question": text }))
+            .collect())
     }
 
     async fn ask_bot(&self, args: &Value, ctx: &ToolContext) -> Result<ToolOutput> {

@@ -343,7 +343,7 @@ fn a_result_says_why_there_is_no_answer() {
 }
 
 /// A gate that lets everything through except asking the Bot called 丙.
-struct NotBing(std::sync::Arc<dyn anybot_tools::Gate>);
+pub(super) struct NotBing(pub(super) std::sync::Arc<dyn anybot_tools::Gate>);
 
 impl anybot_tools::Gate for NotBing {
     fn check<'a>(
