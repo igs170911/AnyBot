@@ -155,10 +155,12 @@ impl Hand {
         let (out_tx, mut out_rx) = mpsc::channel::<Msg>(256);
         self.asker.begin(out_tx.clone());
         let mut running: JoinSet<()> = JoinSet::new();
+        let from = self.db.tail_seq().await.unwrap_or(0);
         running.spawn(crate::progress::forward(
             self.db.clone(),
             self.asker.clone(),
             out_tx.clone(),
+            from,
         ));
         let mut cancels: HashMap<String, watch::Sender<bool>> = HashMap::new();
         let mut tick = tokio::time::interval(self.timing.beat);
@@ -296,6 +298,8 @@ async fn run_call(call: Call, ctx: ToolContext, (out, asker): (mpsc::Sender<Msg>
     {
         output = ToolOutput::error(crate::words::file_not_sent());
     }
+    // the last lines of output go before the end of the call
+    crate::progress::flush(&db, &asker).await;
     asker.untrack(&call_id);
     let pieces = split(&output.text);
     for (seq, text) in pieces.iter().enumerate() {

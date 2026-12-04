@@ -12,35 +12,47 @@ use crate::proto::PROGRESS;
 use crate::{Asker, Msg};
 
 /// Send every `tool.progress` of a running call to the host until the session ends.
-pub(crate) async fn forward(db: Db, asker: Asker, out: mpsc::Sender<Msg>) {
+/// Events up to `from` are older than the session and are left alone.
+pub(crate) async fn forward(db: Db, asker: Asker, out: mpsc::Sender<Msg>, from: u64) {
     let mut seen = db.subscribe();
+    let mut last = from;
+    asker.mark_forwarded(last);
     loop {
-        let seq = match seen.recv().await {
-            Ok(seq) => seq,
-            Err(broadcast::error::RecvError::Lagged(_)) => continue,
-            Err(broadcast::error::RecvError::Closed) => return,
-        };
-        let Ok(events) = db.read_since(seq.saturating_sub(1), 1).await else {
-            continue;
-        };
-        for e in events.iter().filter(|e| e.data.kind == "tool.progress") {
-            let Ok(body) = serde_json::from_str::<Value>(&e.data.body) else {
-                continue;
+        while let Ok(events) = db.read_since(last, 200).await {
+            let Some(newest) = events.last().map(|e| e.seq) else {
+                break;
             };
-            let call = body["id"].as_str().unwrap_or_default();
-            let Some(id) = asker.wire_id(call) else {
-                continue;
-            };
-            let msg = Msg::Stream {
-                id,
-                kind: PROGRESS.to_owned(),
-                data: body["text"].as_str().unwrap_or_default().to_owned(),
-            };
-            if out.send(msg).await.is_err() {
-                return;
+            for e in events.iter().filter(|e| e.data.kind == "tool.progress") {
+                let Ok(body) = serde_json::from_str::<Value>(&e.data.body) else {
+                    continue;
+                };
+                let call = body["id"].as_str().unwrap_or_default();
+                let Some(id) = asker.wire_id(call) else {
+                    continue;
+                };
+                let msg = Msg::Stream {
+                    id,
+                    kind: PROGRESS.to_owned(),
+                    data: body["text"].as_str().unwrap_or_default().to_owned(),
+                };
+                if out.send(msg).await.is_err() {
+                    return;
+                }
             }
+            last = newest;
+            asker.mark_forwarded(last);
+        }
+        // a lag only means several events came at once: they are read from the log above
+        if let Err(broadcast::error::RecvError::Closed) = seen.recv().await {
+            return;
         }
     }
+}
+
+/// Wait until everything the tools wrote to the log so far has been sent, so a call's last line is never behind its `Done`.
+pub(crate) async fn flush(db: &Db, asker: &Asker) {
+    let tail = db.tail_seq().await.unwrap_or(0);
+    asker.wait_forwarded(tail).await;
 }
 
 #[cfg(test)]
@@ -56,8 +68,8 @@ mod tests {
         let (tx, mut rx) = mpsc::channel(8);
         asker.begin(tx.clone());
         asker.track("c1", "c1-9");
-        tokio::spawn(forward(s.db.clone(), asker, tx));
-        tokio::task::yield_now().await;
+        let from = s.db.tail_seq().await.unwrap_or(0);
+        tokio::spawn(forward(s.db.clone(), asker, tx, from));
         let (ctx, _stop) = s.ctx("c1");
         ctx.progress("line 1").await;
         let got = tokio::time::timeout(std::time::Duration::from_secs(5), rx.recv()).await;

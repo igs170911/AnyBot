@@ -34,8 +34,6 @@ fn probe(rules: Arc<HandRules>, seen: Arc<Mutex<Vec<String>>>) -> Arc<dyn Tool> 
         let work: BoxFuture<'static, ToolOutput> = Box::pin(async move {
             ctx.progress("first line").await;
             ctx.progress("first line\nsecond line").await;
-            // a command that is still running: the lines travel while it does
-            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
             let closed = rules.closed(ctx.bot_id);
             seen.lock()
                 .map(|mut s| s.push(json!(closed.deny_read).to_string()))

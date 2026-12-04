@@ -33,7 +33,6 @@ fn call_of(call_id: &str) -> &str {
     call_id.split('~').next().unwrap_or(call_id)
 }
 
-#[derive(Default)]
 struct Shared {
     /// To the host, while a session is up.
     out: std::sync::Mutex<Option<mpsc::Sender<Msg>>>,
@@ -42,6 +41,20 @@ struct Shared {
     /// The id of each running call on the wire, by the id its tools know it by.
     calls: std::sync::Mutex<HashMap<String, String>>,
     next: AtomicU64,
+    /// The newest event of the log that has been looked at for progress lines.
+    forwarded: tokio::sync::watch::Sender<u64>,
+}
+
+impl Default for Shared {
+    fn default() -> Self {
+        Self {
+            out: std::sync::Mutex::default(),
+            open: std::sync::Mutex::default(),
+            calls: std::sync::Mutex::default(),
+            next: AtomicU64::new(0),
+            forwarded: tokio::sync::watch::channel(0).0,
+        }
+    }
 }
 
 /// What the tools of a hand use to ask the host. Cheap to clone.
@@ -82,6 +95,21 @@ impl Asker {
     /// The id on the wire of the running call that its tools know as `call_id`.
     pub(crate) fn wire_id(&self, call_id: &str) -> Option<String> {
         lock(&self.inner.calls).get(call_id).cloned()
+    }
+
+    /// The progress forwarder has dealt with every event up to `seq`.
+    pub(crate) fn mark_forwarded(&self, seq: u64) {
+        self.inner.forwarded.send_replace(seq);
+    }
+
+    /// Wait (a little) until the progress forwarder has dealt with event `seq`.
+    pub(crate) async fn wait_forwarded(&self, seq: u64) {
+        let mut seen = self.inner.forwarded.subscribe();
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            seen.wait_for(|done| *done >= seq),
+        )
+        .await;
     }
 
     /// The host answered `req`.
