@@ -45,6 +45,9 @@ mod record;
 mod record_tests;
 #[cfg(test)]
 mod refusal_tests;
+mod reply;
+#[cfg(test)]
+mod reply_tests;
 #[cfg(test)]
 mod secret_tests;
 mod start;
@@ -175,6 +178,8 @@ struct Turn<'a> {
     strip: bool,
     /// Words for the model that go after the next tool results.
     hints: Vec<String>,
+    /// The rules that run on the answer before it is sent.
+    replies: reply::Replies,
     /// The last call stopped at the output limit, and how many times the
     /// answer was continued after that (#292).
     cut: (bool, u32),

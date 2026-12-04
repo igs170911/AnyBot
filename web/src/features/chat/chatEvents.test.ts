@@ -30,6 +30,22 @@ const ev = (
 });
 
 describe("chat state", () => {
+  // FR-rule-6
+  it("an_answer_the_rules_changed_keeps_what_the_model_said", () => {
+    let s = applyEvent(emptyChat, ev("turn.started", { model: "m" }, 1));
+    s = applyEvent(s, ev("text.delta", { text: "這是軟體" }, 1));
+    s = applyEvent(
+      s,
+      ev(
+        "text.done",
+        { text: "這是軟體", interrupted: false, original: "这是软件" },
+        1,
+      ),
+    );
+    const item = s.items.find((i) => i.kind === "bot");
+    expect(item?.kind === "bot" && item.original).toBe("这是软件");
+  });
+
   it("pending_message_confirmed_by_event", () => {
     let s = addPending(emptyChat, {
       clientId: "c1",

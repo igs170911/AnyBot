@@ -138,7 +138,13 @@ pub const CURATE_SYSTEM: &str = "你負責整理一個 Bot 的長期記憶。下
 {\"op\":\"update\",\"chunk\":段落編號,\"text\":\"改寫後的整段內容\"}\n\
 {\"op\":\"stale\",\"chunk\":段落編號}\n\
 已經記過的不要重複記；內容有變就用 update，不再成立就用 stale。內容用繁體中文，要連到別的筆記就寫 [[標題]]。\n\
-密碼、金鑰這類秘密的值一律不記。";
+密碼、金鑰這類秘密的值一律不記。\n\
+這幾種東西各有各的去處，不要寫進記憶：\n\
+· 事實（電話、偏好、決定）才記進記憶。\n\
+· 「一定要／一定不」（一律繁體、不用 emoji、回答要附出處）而且寫得出條件的：不要記，改回\n\
+{\"op\":\"rule\",\"when\":\"simplified|emoji|contains|pattern|length|no_source|model\",\"value\":\"積木的值\",\"do\":\"fix|retry|ask|flag\",\"replace\":\"fix 換成什麼（可省略）\",\"why\":\"一句話：他說了什麼\",\"example\":\"那則錯的回答原文\",\"explicit\":他是不是明講「以後一律／不要再」}\n\
+一次性的要求不算；同一個根因用同樣的 when、value、do 寫。\n\
+· 做事的手法（怎麼做某件事的步驟）和動作的安全（能不能刪、寄、付款）：都不要記，也不用處理。";
 
 pub fn curate_input(conversation: &str, related: &str) -> String {
     let near = if related.is_empty() {

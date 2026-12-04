@@ -38,6 +38,8 @@ pub enum Op {
         /// The chunk.
         chunk: i64,
     },
+    /// Something the person wants always or never: a candidate rule, not a note (09-2 FR-rule-16).
+    Rule(super::rule::RuleOp),
 }
 
 /// One change that was made, as the margin note tells it.
@@ -94,6 +96,7 @@ pub fn parse(answer: &str) -> Vec<Op> {
             "stale" => Some(Op::Stale {
                 chunk: v.get("chunk")?.as_i64()?,
             }),
+            "rule" => super::rule::RuleOp::parse(v).map(Op::Rule),
             _ => None,
         })
         .take(MAX_OPS)
@@ -125,7 +128,11 @@ impl Curation {
         });
         let mut done = Vec::new();
         for op in ops {
-            if let Some(item) = self.one(bot, from, op).await {
+            let made = match op {
+                Op::Rule(r) => self.rule(bot, r).await,
+                _ => self.one(bot, from, op).await,
+            };
+            if let Some(item) = made {
                 done.push(item);
             }
         }
@@ -137,13 +144,14 @@ impl Curation {
         let text = match op {
             Op::Add { title, content, .. } => format!("{title}\n{content}"),
             Op::Update { text, .. } => text.clone(),
-            Op::Stale { .. } => String::new(),
+            Op::Stale { .. } | Op::Rule(_) => String::new(),
         };
         // a secret is never written (FR-mem-25, NFR-mem-10)
         if self.inner.mem.has_secret(db, &text).await {
             return None;
         }
         match op {
+            Op::Rule(_) => None,
             Op::Add {
                 title,
                 content,

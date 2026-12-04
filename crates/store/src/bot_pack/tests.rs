@@ -50,6 +50,7 @@ async fn sample(db: &Db) -> i64 {
             result: "block".into(),
             note: "mine".into(),
             enabled: false,
+            hook: Default::default(),
         },
     )
     .await

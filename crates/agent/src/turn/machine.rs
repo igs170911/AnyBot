@@ -92,6 +92,7 @@ impl Turn<'_> {
         }
         self.step += 1;
         self.step_text.clear();
+        self.replies.begin_step();
         self.step_calls.clear();
         self.step_think = Default::default();
         self.output_started = false;
@@ -144,6 +145,10 @@ impl Turn<'_> {
     /// answer was cut at the output limit (it goes on, a few times at most)
     /// or the user sent a message meanwhile (it is answered in this turn).
     async fn answered(&mut self) -> Result<Phase> {
+        // the rules look at the answer: it may be sent back or asked about first
+        if let Some(next) = self.check_reply().await? {
+            return Ok(next);
+        }
         if self.cut.0 && self.cut.1 < MAX_CONTINUE {
             self.cut.1 += 1;
             self.record_step().await?;

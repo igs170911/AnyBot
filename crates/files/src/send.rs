@@ -114,6 +114,8 @@ async fn send(files: &Files, args: &Value, ctx: &ToolContext) -> Result<ToolOutp
     } else if meta.len() > max {
         return Err(too_big(meta.len(), max));
     } else {
+        // a document the Bot wrote goes out as the rules made it (FR-rule-13)
+        super::document::fix_file(ctx, &work, &path).await;
         (path.clone(), file_name(""), false)
     };
     let new = NewFile {

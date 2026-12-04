@@ -112,6 +112,9 @@ pub enum Item {
         status: Status,
         /// Whether the text was cut short.
         interrupted: bool,
+        /// What the model said, when the rules changed it (09-2, FR-rule-6).
+        #[ts(optional = nullable)]
+        original: Option<String>,
         /// Service used last.
         #[ts(optional = nullable)]
         provider_id: Option<i64>,

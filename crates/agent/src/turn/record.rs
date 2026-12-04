@@ -74,14 +74,16 @@ impl Turn<'_> {
         Ok(true)
     }
 
-    pub(super) async fn finish(&self, reason: &str, m: &BotModel) -> Result<()> {
+    pub(super) async fn finish(&mut self, reason: &str, m: &BotModel) -> Result<()> {
+        self.settle().await?;
         let stopped = reason == "stopped";
         if !stopped || !self.text.is_empty() {
-            let body = json!({
+            let mut body = json!({
                 "text": self.text,
                 "final": self.step_text,
                 "interrupted": stopped,
             });
+            self.keep_original(&mut body);
             self.emit("text.done", body).await?;
         }
         let body = json!({
@@ -96,9 +98,12 @@ impl Turn<'_> {
         Ok(())
     }
 
-    pub(super) async fn finish_failed(&self, error_kind: &str, message: &str) -> Result<()> {
+    pub(super) async fn finish_failed(&mut self, error_kind: &str, message: &str) -> Result<()> {
+        self.settle().await?;
         if !self.text.is_empty() {
-            let body = json!({ "text": self.text, "final": self.step_text, "interrupted": true });
+            let mut body =
+                json!({ "text": self.text, "final": self.step_text, "interrupted": true });
+            self.keep_original(&mut body);
             self.emit("text.done", body).await?;
         }
         let body = json!({
@@ -116,6 +121,7 @@ impl Turn<'_> {
     /// Write what the model said in a step that asked for tools, and add it
     /// to the conversation the next step sends.
     pub(super) async fn record_step(&mut self) -> Result<()> {
+        self.release_reply().await?;
         let model = self.model().map(|m| m.model.clone()).unwrap_or_default();
         let calls: Vec<_> = self
             .step_calls

@@ -17,10 +17,12 @@ mod matcher;
 mod narrow;
 mod path;
 mod permit;
+mod propose;
 mod protect;
 mod sandbox;
 mod shell;
 mod try_it;
+mod words;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -38,6 +40,7 @@ pub use extract::{Where, attachment};
 pub use judge::{Call, Judgement, Why, judge_call, judge_read};
 pub use matcher::{Base, Outcome, judge};
 pub use permit::{Claims, PERMIT_TTL_MS, Permit, PermitError, Permits};
+pub use propose::ProposeRule;
 pub use sandbox::sandbox_rules;
 pub use try_it::TryInput;
 

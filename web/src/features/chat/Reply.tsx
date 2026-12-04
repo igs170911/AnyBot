@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
 import { codedText } from "../../lib/codedText";
+import { Disclosure } from "../../ui/Disclosure";
 import { Markdown } from "../../ui/markdown/Markdown";
 import { RowButton } from "../../ui/RowButton";
 import { stepsSummary } from "./activity";
@@ -11,6 +12,7 @@ import { ResumeCard, TurnCard } from "./LoopCards";
 import { Speaker } from "./MessageParts";
 import type { MessageOps } from "./messageOps";
 import { ReactionPills } from "./Reactions";
+import { RuleProposeStep } from "./RuleProposeStep";
 import { Steps } from "./Steps";
 import { VersionSwitch } from "./VersionSwitch";
 
@@ -78,7 +80,21 @@ export function Reply(props: {
           <Markdown text={shown.text} streaming={shown.status === "running"} />
         </div>
       ) : null}
+      {shown.original ? (
+        <Disclosure title={t("chat.msg.original")}>
+          <p className="reply-original">{shown.original}</p>
+        </Disclosure>
+      ) : null}
       <FileCards steps={shown.steps} />
+      {shown.steps?.map((s) =>
+        s.detail?.kind === "rule_propose" ? (
+          <RuleProposeStep
+            key={s.id}
+            ruleId={s.detail.rule_id}
+            why={s.detail.why}
+          />
+        ) : null,
+      )}
       {ops && card ? (
         <TurnCard
           card={card}
