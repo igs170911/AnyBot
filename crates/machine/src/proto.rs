@@ -12,6 +12,9 @@ pub const PROGRESS: &str = "progress";
 pub const LIVE_STREAM: &str = "live";
 /// The `kind` of those frames; `data` is the JSON text the web page gets as a `frame` event.
 pub const LIVE_SCREEN: &str = "screen";
+/// The `kind` of the frames of a tab being watched (`id` is [`LIVE_STREAM`], a colon and the conversation);
+/// `data` is the JSON text of one event of the tab, `{"event": "state" | "frame", "body": …}`.
+pub const LIVE_BROWSER: &str = "browser";
 
 /// A result longer than this many characters is sent in pieces.
 pub const CHUNK_CHARS: usize = 200_000;
@@ -77,10 +80,20 @@ pub enum Msg {
     /// Hand to host: what the hand can do now, after a [`Msg::Recheck`].
     Rechecked { id: String, caps: Caps },
     /// Host to hand: start (`on`) or stop sending the picture of the screen as [`Msg::Stream`] frames
-    /// (`id` [`LIVE_STREAM`], `kind` [`LIVE_SCREEN`]). Every `on` sends a picture again at once.
-    Watch { on: bool },
-    /// Host to hand: the person's click, wheel turn or key on the screen, as the web page sent it.
-    Input { input: Value },
+    /// (`id` [`LIVE_STREAM`], `kind` [`LIVE_SCREEN`]); with a `thread`, of that conversation's tab
+    /// instead (`kind` [`LIVE_BROWSER`]). Every `on` sends a picture again at once.
+    Watch {
+        on: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        thread: Option<i64>,
+    },
+    /// Host to hand: the person's click, wheel turn or key on the screen (or, with a `thread`, on that
+    /// conversation's tab), as the web page sent it.
+    Input {
+        input: Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        thread: Option<i64>,
+    },
     /// Host to hand: stop the call.
     Cancel { id: String },
     /// Hand to host: a question about call `id` that only the host can answer (the `ask` module).
@@ -178,9 +191,22 @@ mod tests {
     #[test]
     fn watching_and_input_messages_round_trip() {
         for m in [
-            Msg::Watch { on: true },
+            Msg::Watch {
+                on: true,
+                thread: None,
+            },
+            Msg::Watch {
+                on: false,
+                thread: Some(7),
+            },
             Msg::Input {
                 input: json!({"type": "click", "x": 1, "y": 2, "w": 3, "h": 4}),
+                thread: Some(7),
+            },
+            Msg::Stream {
+                id: format!("{LIVE_STREAM}:7"),
+                kind: LIVE_BROWSER.into(),
+                data: "{}".into(),
             },
             Msg::Stream {
                 id: LIVE_STREAM.into(),

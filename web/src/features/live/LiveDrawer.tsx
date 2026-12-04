@@ -1,70 +1,75 @@
-import { useEffect, useState } from "react";
+import { MonitorPlay } from "lucide-react";
+import { useEffect } from "react";
 import { useT } from "../../i18n";
-import { browserLiveApi } from "../../lib/browserLive";
-import {
-  chooseLive,
-  closeLive,
-  type LiveKind,
-  useLive,
-} from "../../lib/liveStore";
-import { machinesApi, type ThreadMachines } from "../../lib/machinesApi";
+import { onServerEvent } from "../../lib/eventStream";
+import { chooseLive, closeLive, followBot, useLive } from "../../lib/liveStore";
+import type { LiveKind, ThreadLive } from "../../lib/threadLive";
+import { useThreadLive } from "../../lib/useThreadLive";
+import { Drawer } from "../../ui/Drawer";
+import { EmptyState } from "../../ui/EmptyState";
 import { Segmented } from "../../ui/Segmented";
 import { BrowserPane } from "./BrowserPane";
 import { ScreenPane } from "./ScreenPane";
 import "./live.css";
 
+/** The picture to show: the one the person picked if the conversation has it, else the one the Bot used last. */
+function shown(live: ThreadLive, pick: LiveKind | null): LiveKind | null {
+  if (pick && live[pick]) return pick;
+  return live.current === "none" ? null : live.current;
+}
+
 function Panel({ threadId }: { threadId: number }) {
   const t = useT();
-  const live = useLive();
-  const [machines, setMachines] = useState<ThreadMachines | null>(null);
-  const [browser, setBrowser] = useState<boolean | null>(null);
-  useEffect(() => {
-    machinesApi
-      .ofThread(threadId)
-      .then(setMachines)
-      .catch(() => undefined);
-    browserLiveApi
-      .status(threadId)
-      .then((s) => setBrowser(s.live))
-      .catch(() => setBrowser(false));
-    // another conversation (a new Panel) starts with the drawer shut
-    return closeLive;
-  }, [threadId]);
-  const id = live.machine ?? machines?.current ?? null;
-  const machine = machines?.machines.find((m) => m.id === id);
-  const hasScreen = machine?.caps?.screen === true;
-  // the one shown last, unless only the other one is there
-  let kind: LiveKind = live.kind;
-  if (kind === "screen" && !hasScreen && browser) kind = "browser";
-  if (kind === "browser" && browser === false && hasScreen) kind = "screen";
+  const { pick } = useLive();
+  const live = useThreadLive(threadId, null);
+  const kind = live ? shown(live, pick) : null;
+  // the person's pick holds for this turn only
+  useEffect(
+    () =>
+      onServerEvent((e) => {
+        if (e.kind === "turn.ended" && e.thread_id === threadId) followBot();
+      }),
+    [threadId],
+  );
+  // both are there: the title bar lets the person look at either; "taking over" works the same on both
   const switcher =
-    hasScreen && browser ? (
+    live?.browser && live.screen ? (
       <Segmented<LiveKind>
         label={t("threads.live.segLabel")}
-        value={kind}
+        value={kind ?? "browser"}
         options={[
-          { value: "screen", label: t("threads.live.segScreen") },
           { value: "browser", label: t("threads.live.segBrowser") },
+          { value: "screen", label: t("threads.live.segScreen") },
         ]}
         onChange={chooseLive}
       />
-    ) : null;
-  if (kind === "screen" && id !== null)
+    ) : undefined;
+  if (kind === "screen" && live?.screen)
     return (
       <ScreenPane
-        machine={id}
-        name={machine?.alias || machine?.name || ""}
+        machine={live.screen.machine.id}
+        name={live.screen.machine.name}
         switcher={switcher}
       />
     );
-  return <BrowserPane threadId={threadId} switcher={switcher} />;
+  if (kind === "browser")
+    return <BrowserPane threadId={threadId} switcher={switcher} />;
+  return (
+    <Drawer title={t("threads.live.panel")} size="wide" onClose={closeLive}>
+      <EmptyState
+        icon={MonitorPlay}
+        text={t(live ? "threads.live.none" : "threads.live.waiting")}
+      />
+    </Drawer>
+  );
 }
 
 /**
- * The drawer at the right of the chat: the live picture of the Bot's browser tab, or of the screen of
- * the machine the conversation works on (FR-br-13, FR-scr-14). Nothing is opened until it is shown.
+ * The drawer at the right of the chat: the Bot's picture of this conversation, its browser tab or the
+ * screen of a machine (it follows the tool the Bot used last, unless the person picked one) (FR-br-13, FR-scr-14).
+ * Nothing is opened until it is shown.
  */
 export function LiveDrawer({ threadId }: { threadId: number }) {
-  const live = useLive();
-  return live.open ? <Panel key={threadId} threadId={threadId} /> : null;
+  const { open } = useLive();
+  return open ? <Panel key={threadId} threadId={threadId} /> : null;
 }

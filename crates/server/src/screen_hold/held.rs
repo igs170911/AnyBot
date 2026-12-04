@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use anybot_browser::Browser;
 use anybot_store::HOST_ID;
 use anybot_tools::{BoxFuture, Machines, Note, Tool, ToolContext, ToolOutput};
 use serde_json::Value;
@@ -54,18 +55,21 @@ impl Tool for HeldComputer {
     }
 }
 
-/// The hands (`M` is the hub; tests put another [`Machines`] there), with the computer tool of a hand behind the hold the host keeps for its screen.
+/// The hands (`M` is the hub; tests put another [`Machines`] there), with the computer tool of a hand behind the hold the host keeps for its screen,
+/// and the browser tool of a hand waiting while the person drives the tab (the host keeps that, too).
 pub(crate) struct HeldMachines<M> {
     inner: M,
     hold: ScreenHold,
+    browser: Browser,
 }
 
 impl<M> HeldMachines<M> {
-    /// `inner` (the hub) behind `hold`.
-    pub(crate) fn new(inner: M, hold: &ScreenHold) -> Self {
+    /// `inner` (the hub) behind `hold` and the person's hands on the tab of `browser`.
+    pub(crate) fn new(inner: M, hold: &ScreenHold, browser: &Browser) -> Self {
         Self {
             inner,
             hold: hold.clone(),
+            browser: browser.clone(),
         }
     }
 }
@@ -83,6 +87,9 @@ impl<M: Machines> Machines for HeldMachines<M> {
         ctx: ToolContext,
     ) -> BoxFuture<'a, ToolOutput> {
         Box::pin(async move {
+            if tool == "browser" {
+                self.browser.wait_released(&ctx).await;
+            }
             if tool == "computer" {
                 match self.hold.pass(machine, &args, &ctx).await {
                     Pass::Go => {}

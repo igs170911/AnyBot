@@ -22,7 +22,3 @@
   padding: 0;
   cursor: pointer;
 }
-
-.ui-drawer .seg {
-  margin-bottom: var(--s3);
-}

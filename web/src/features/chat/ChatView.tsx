@@ -12,19 +12,20 @@ import { itemFor, lastUserText, moodOf, nowAnswering } from "./chatState";
 import { EmptyState } from "./EmptyState";
 import { MachineBar } from "./MachineBar";
 import { Messages } from "./Messages";
-import { ScreenButtons } from "./ScreenButtons";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
 import { waitingCard } from "./steps";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useErrorEnv } from "./useErrorEnv";
+import { useLiveLine } from "./useLiveLine";
 import { useMembers } from "./useMembers";
 import { useMood } from "./useMood";
 import { useProviderNames } from "./useProviderNames";
-import { useScreenLine } from "./useScreenLine";
 import "./chat.css";
 import "./messages.css";
+import { useMachines } from "../../lib/useMachines";
+import { Button } from "../../ui/Button";
 import { RowButton } from "../../ui/RowButton";
 
 /** How close to the bottom counts as "following" the newest text. */
@@ -180,7 +181,9 @@ export function ChatView({
     threadId: chat.threadId,
   };
   const step = runningStep(state.items);
-  const screenLine = useScreenLine(chat.threadId, step);
+  // the machine names the status line writes (activityText)
+  useMachines();
+  const liveLine = useLiveLine(chat.threadId, step);
   const summaries = state.items.filter((i) => i.kind === "summary").length;
 
   return (
@@ -266,11 +269,11 @@ export function ChatView({
               state={mood === "idle" ? undefined : mood}
             />
             <StatusText
-              mood={screenLine.driving ? "screen" : mood}
-              onOpen={screenLine.open}
+              mood={liveLine.driving ? "screen" : mood}
+              onOpen={liveLine.open}
               override={
-                screenLine.driving
-                  ? screenLine.text
+                liveLine.driving
+                  ? liveLine.text
                   : speaker
                     ? `${t("chat.status.answering", { name: speaker.name })}${
                         answering?.nth != null && answering.total != null
@@ -289,7 +292,11 @@ export function ChatView({
                           : undefined
               }
             />
-            <ScreenButtons line={screenLine} />
+            {liveLine.giveBack ? (
+              <Button size="sm" variant="primary" onClick={liveLine.giveBack}>
+                {t("threads.live.giveBack")}
+              </Button>
+            ) : null}
           </div>
           {state.queued ? (
             <p className="sub waiting-note">{t("chat.status.waitTurn")}</p>

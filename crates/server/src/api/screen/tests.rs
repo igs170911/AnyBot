@@ -47,9 +47,9 @@ async fn taking_and_giving_back_the_screen_is_remembered_and_written_as_events()
     let kinds: Vec<&str> = events
         .iter()
         .map(|e| e.data.kind.as_str())
-        .filter(|k| k.starts_with("screen."))
+        .filter(|k| k.starts_with("live."))
         .collect();
-    assert_eq!(kinds, ["screen.taken", "screen.given_back"]);
+    assert_eq!(kinds, ["live.taken", "live.given_back"]);
 }
 
 #[tokio::test]
@@ -124,23 +124,4 @@ async fn the_input_is_written_as_a_record_without_the_text_typed() {
         .collect();
     assert_eq!(inputs.len(), 1);
     assert!(inputs[0].contains("text") && !inputs[0].contains("hunter2"));
-}
-
-// FR-scr-16
-#[tokio::test]
-async fn a_conversation_that_has_the_screen_is_told_which_one() {
-    let (mut c, state, _fake) = login_with_screen("screen_of_thread").await;
-    let r = c.get("/api/threads/7/screen").await;
-    assert_eq!(r.json["machine"], Value::Null);
-    assert_eq!(state.screen_hold().claim(1, 3, 7), Ok(()));
-    let r = c.get("/api/threads/7/screen").await;
-    assert_eq!(r.json["machine"]["id"], 1);
-    assert_eq!(r.json["taken"], false);
-    // another conversation has none
-    assert_eq!(
-        c.get("/api/threads/8/screen").await.json["machine"],
-        Value::Null
-    );
-    state.screen_hold().set_taken(1, true);
-    assert_eq!(c.get("/api/threads/7/screen").await.json["taken"], true);
 }

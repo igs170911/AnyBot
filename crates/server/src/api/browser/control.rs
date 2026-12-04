@@ -1,25 +1,21 @@
 //! `/api/threads/{id}/browser`: whether the Bot's tab is live and whether the person drives it, and the
 //! person's mouse and keyboard going to it (FR-br-14).
 
+use anybot_store::HOST_ID;
 use axum::extract::{Path, State};
-use axum::routing::{get, post, put};
+use axum::routing::{post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::live::browser_machine;
 use crate::error::ApiError;
 use crate::state::AppState;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route("/threads/{id}/browser", get(status))
         .route("/threads/{id}/browser/taken", put(take))
         .route("/threads/{id}/browser/input", post(input))
-}
-
-async fn status(State(state): State<AppState>, Path(thread): Path<i64>) -> Json<Value> {
-    let live = state.browser().live_page(thread).await.is_some();
-    Json(json!({ "live": live, "taken": state.browser().is_taken(thread) }))
 }
 
 #[derive(Deserialize)]
@@ -33,10 +29,14 @@ async fn take(
     Path(thread): Path<i64>,
     Json(body): Json<Taken>,
 ) -> Result<Json<Value>, ApiError> {
-    if body.taken && state.browser().live_page(thread).await.is_none() {
+    if body.taken && browser_machine(&state, thread).await.is_none() {
         return Err(ApiError::missing("browser_not_open"));
     }
+    let was = state.browser().is_taken(thread);
     state.browser().set_taken(thread, body.taken);
+    if was != body.taken {
+        crate::api::live::taken(&state, body.taken, thread, "browser", HOST_ID).await?;
+    }
     Ok(Json(json!({ "taken": body.taken })))
 }
 
@@ -48,11 +48,20 @@ async fn input(
     if !state.browser().is_taken(thread) {
         return Err(ApiError::clash("browser_not_taken"));
     }
-    let Some(page) = state.browser().live_page(thread).await else {
-        return Err(ApiError::missing("browser_not_open"));
-    };
-    anybot_browser::send_input(&page, &body)
-        .await
-        .map_err(|_| ApiError::bad("browser_input"))?;
+    match browser_machine(&state, thread).await {
+        Some(hand) if hand != HOST_ID => state
+            .hub()
+            .live_input(hand, Some(thread), body)
+            .await
+            .map_err(|_| ApiError::clash("browser_not_open"))?,
+        Some(_) => {
+            let page = state.browser().live_page(thread).await;
+            let page = page.ok_or_else(|| ApiError::missing("browser_not_open"))?;
+            anybot_browser::send_input(&page, &body)
+                .await
+                .map_err(|_| ApiError::bad("browser_input"))?;
+        }
+        None => return Err(ApiError::missing("browser_not_open")),
+    }
     Ok(Json(json!({ "ok": true })))
 }

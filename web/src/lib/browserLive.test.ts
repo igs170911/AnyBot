@@ -43,15 +43,10 @@ describe("watchBrowser", () => {
 });
 
 describe("browserLiveApi", () => {
-  it("reads_the_status_takes_over_and_sends_input", async () => {
+  it("takes_over_and_sends_input", async () => {
     const api = fakeApi({
-      "GET /threads/:id/browser": { live: true, taken: false },
       "PUT /threads/:id/browser/taken": { taken: true },
       "POST /threads/:id/browser/input": { ok: true },
-    });
-    expect(await browserLiveApi.status(4)).toEqual({
-      live: true,
-      taken: false,
     });
     await browserLiveApi.take(4, true);
     await browserLiveApi.send(4, { type: "key", key: "a" });

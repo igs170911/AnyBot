@@ -1,3 +1,7 @@
+:root {
+  --side-wide: min(60vw, 1100px);
+}
+
 .ui-drawer {
   position: fixed;
   inset: 0 0 0 auto;
@@ -9,6 +13,22 @@
   background: var(--card);
   border-left: 1px solid var(--line);
   border-radius: var(--r3) 0 0 var(--r3);
+}
+
+.ui-drawer[data-size="wide"] {
+  width: var(--side-wide);
+}
+
+.ui-drawer[data-full] {
+  width: 100%;
+  border-radius: 0;
+  border-left: 0;
+}
+
+.ui-drawer-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
 }
 
 .ui-drawer-head,
@@ -29,8 +49,31 @@
 }
 
 .ui-drawer-head b {
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--fs-section);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-drawer-tools {
+  flex-shrink: 0;
+}
+
+/* a wide drawer sits beside the page, not over it: the page makes room (the phone has it full width) */
+@media (min-width: 721px) {
+  html[data-side-wide] .main {
+    margin-right: var(--side-wide);
+  }
+}
+
+@media (max-width: 720px) {
+  .ui-drawer[data-size="wide"] {
+    width: 100%;
+    border-radius: 0;
+    border-left: 0;
+  }
 }
 
 .ui-drawer-body {

@@ -68,7 +68,13 @@ const atScreen = () =>
 
 const Probe = () => <i data-testid="live">{JSON.stringify(useLive())}</i>;
 
-function setup() {
+/** What the server says: the Bot has one picture, on the host. */
+const liveOf = (kind: "screen" | "browser", taken: boolean) => ({
+  current: kind,
+  [kind]: { machine: { id: 1, name: "studio", is_host: true }, taken },
+});
+
+function setup(kind: "screen" | "browser" = "screen") {
   const api = fakeApi({
     "GET /threads/:id/messages": atScreen(),
     "POST /threads/:id/viewed": { ok: true },
@@ -92,8 +98,9 @@ function setup() {
     },
     "GET /machines": { machines: [HOST], host_version: "1" },
     "GET /threads/:id/machine": { current: 1, machines: [HOST] },
-    "GET /threads/:id/screen": { machine: null },
+    "GET /threads/:id/live": liveOf(kind, false),
     "PUT /machines/:id/screen/taken": { taken: true },
+    "PUT /threads/:id/browser/taken": { taken: false },
   });
   render(
     <>
@@ -104,35 +111,28 @@ function setup() {
   return api;
 }
 
-describe("the status line at a screen", () => {
-  // FR-scr-14, FR-scr-15
-  it("offers_take_over_while_the_bot_works_and_its_text_opens_the_drawer", async () => {
-    const api = setup();
-    const text = await screen.findByText(
-      t("chat.activity.screen", { machine: "studio" }),
-    );
-    fireEvent.click(text);
-    expect(screen.getByTestId("live").textContent).toContain('"kind":"screen"');
-    closeLive();
-    fireEvent.click(
-      await screen.findByRole("button", { name: t("threads.live.takeOver") }),
-    );
-    await waitFor(() =>
-      expect(api.called("PUT /machines/:id/screen/taken")[0]?.body).toEqual({
-        taken: true,
-      }),
-    );
+describe("the status line at the Bot's picture", () => {
+  // FR-scr-14
+  it("its_text_opens_the_drawer_and_there_is_no_take_over_button_in_the_line", async () => {
+    setup();
+    const words = t("chat.activity.screen", { machine: "studio" });
+    await screen.findByText(words);
+    // the line is clickable once the server has said the Bot has a picture
+    await waitFor(() => {
+      fireEvent.click(screen.getByText(words));
+      expect(screen.getByTestId("live").textContent).toContain('"open":true');
+    });
+    expect(
+      screen.queryByRole("button", { name: t("threads.live.takeOver") }),
+    ).toBeNull();
   });
 
   // FR-scr-15
-  it("says_the_person_drives_and_offers_to_give_the_screen_back", async () => {
+  it("says_the_person_drives_a_screen_and_offers_to_give_it_back", async () => {
     const api = setup();
-    await screen.findByRole("button", { name: t("threads.live.takeOver") });
-    api.on("GET /threads/:id/screen", {
-      machine: { id: 1, name: "studio", is_host: true },
-      taken: true,
-    });
-    act(() => push("screen.taken", { machine: 1 }));
+    await screen.findByText(t("chat.activity.screen", { machine: "studio" }));
+    api.on("GET /threads/:id/live", liveOf("screen", true));
+    act(() => push("live.taken", { thread: 1, kind: "screen", machine: 1 }));
     await screen.findByText(t("chat.status.driving", { machine: "studio" }));
     api.on("PUT /machines/:id/screen/taken", { taken: false });
     fireEvent.click(
@@ -140,6 +140,23 @@ describe("the status line at a screen", () => {
     );
     await waitFor(() =>
       expect(api.called("PUT /machines/:id/screen/taken").at(-1)?.body).toEqual(
+        { taken: false },
+      ),
+    );
+  });
+
+  // FR-br-14
+  it("says_the_same_when_the_person_drives_the_browser", async () => {
+    const api = setup("browser");
+    await screen.findByText(t("chat.activity.screen", { machine: "studio" }));
+    api.on("GET /threads/:id/live", liveOf("browser", true));
+    act(() => push("live.taken", { thread: 1, kind: "browser", machine: 1 }));
+    await screen.findByText(t("chat.status.drivingBrowser"));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("threads.live.giveBack") }),
+    );
+    await waitFor(() =>
+      expect(api.called("PUT /threads/:id/browser/taken").at(-1)?.body).toEqual(
         { taken: false },
       ),
     );

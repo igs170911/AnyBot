@@ -145,6 +145,10 @@ export const ui = {
     manual: "手動輸入…",
     foot: "沒有想要的？到「管理 › 模型」加服務",
   },
+  drawer: {
+    bigger: "放大",
+    smaller: "縮小",
+  },
   design: {
     r1: "10 按鈕、輸入",
     r2: "14 卡片",
@@ -158,6 +162,7 @@ export const ui = {
     secondary: "次要",
     text: "文字",
     openDrawer: "打開抽屜",
+    openWide: "打開寬抽屜",
     drawerTitle: "抽屜標題",
     delete: "刪除",
     small: "小的",

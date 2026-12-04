@@ -46,16 +46,46 @@ fn has_display_in(x11: &Path, run_user: &Path) -> bool {
 /// The browser of a hand: its gate and its secrets are the host's, so every
 /// page it opens and every password it types was approved there (FR-mach-23,
 /// FR-sec-18); the check that reads words before they are sent is the host's too.
-fn browser_tools(db: &Db, asker: &Asker, check: &Arc<dyn PermitCheck>) -> Vec<Arc<dyn Tool>> {
+fn browser_tools(
+    db: &Db,
+    asker: &Asker,
+    check: &Arc<dyn PermitCheck>,
+) -> (anybot_browser::Browser, Vec<Arc<dyn Tool>>) {
     let browser =
         anybot_browser::Browser::new(db.clone(), Arc::new(RemoteGate::new(asker.clone())))
             .with_fills(Arc::new(RemoteFills::new(asker.clone())))
             .with_post_check(Arc::new(RemotePostCheck::new(asker.clone())));
-    browser
+    let tools = browser
         .tools(check)
         .into_iter()
         .filter(|t| t.name() == "browser")
-        .collect()
+        .collect();
+    (browser, tools)
+}
+
+/// The tools a hand runs for the host, and its browser when it has one (for the live view of its tabs).
+fn hand_tools(
+    files: &Files,
+    db: &Db,
+    asker: &Asker,
+    (check, screen): (&SessionCheck, &Arc<dyn anybot_screen::Backend>),
+    has_browser: bool,
+) -> (Vec<Arc<dyn Tool>>, Option<anybot_browser::Browser>) {
+    let permit: Arc<dyn PermitCheck> = Arc::new(check.clone());
+    let mut tools = files.tools();
+    let mut tabs = None;
+    if has_browser {
+        let (browser, more) = browser_tools(db, asker, &permit);
+        tools.extend(more);
+        tabs = Some(browser);
+    }
+    // the screen tool of this computer asks the host's gate for each action (program, window, button)
+    let screen_tool = anybot_screen::Screen::new(
+        screen.clone(),
+        Arc::new(anybot_machine::RemoteGate::new(asker.clone())),
+    );
+    tools.extend(screen_tool.tools(&permit));
+    (tools, tabs)
 }
 
 /// On Linux, write the systemd user unit; what to tell the user about switching it on (FR-mach-23).
@@ -124,21 +154,7 @@ pub async fn join(
         _ => files,
     };
     let asker = Asker::default();
-    let mut tools = files.tools();
-    if caps.browser {
-        tools.extend(browser_tools(
-            &db,
-            &asker,
-            &(Arc::new(check.clone()) as Arc<dyn PermitCheck>),
-        ));
-    }
-    // the screen tool of this computer asks the host's gate for each action (program, window, button)
-    let permit: Arc<dyn PermitCheck> = Arc::new(check.clone());
-    let screen_tool = anybot_screen::Screen::new(
-        screen.clone(),
-        Arc::new(anybot_machine::RemoteGate::new(asker.clone())),
-    );
-    tools.extend(screen_tool.tools(&permit));
+    let (tools, tabs) = hand_tools(&files, &db, &asker, (&check, &screen), caps.browser);
     let engine_ready = caps.sandbox;
     let hand = Hand::new(
         (saved, key, caps),
@@ -152,6 +168,10 @@ pub async fn join(
         engine_ready,
         screen,
     }));
+    let hand = match tabs {
+        Some(browser) => hand.with_live_browser(Arc::new(crate::hand_tab::HandTabs(browser))),
+        None => hand,
+    };
     let (stop_tx, stop_rx) = watch::channel(false);
     tokio::spawn(async move {
         stop.await;

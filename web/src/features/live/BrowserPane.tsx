@@ -19,7 +19,7 @@ export function BrowserPane({
   switcher,
 }: {
   threadId: number;
-  switcher: ReactNode;
+  switcher?: ReactNode;
 }) {
   const t = useT();
   const [state, setState] = useState<LiveState>({ live: false });
@@ -39,6 +39,8 @@ export function BrowserPane({
   return (
     <Drawer
       title={t("threads.live.title")}
+      size="wide"
+      tools={switcher}
       onClose={closeLive}
       foot={
         state.live ? (
@@ -49,7 +51,6 @@ export function BrowserPane({
         ) : undefined
       }
     >
-      {switcher}
       {state.live ? (
         <>
           <p className="live-where" title={state.url}>

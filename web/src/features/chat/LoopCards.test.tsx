@@ -1,14 +1,16 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { closeLive, useLive } from "../../lib/liveStore";
 import { TurnCard } from "./LoopCards";
-
-const status = vi.fn();
-vi.mock("../../lib/browserLive", () => ({
-  browserLiveApi: { status: (...a: unknown[]) => status(...(a as [])) },
-}));
 
 afterEach(cleanup);
 
@@ -64,38 +66,6 @@ describe("the question card", () => {
     expect(onDecide).toHaveBeenCalledWith({ decision: "answer", text: send });
   });
 
-  // FR-br-15
-  it("offers_the_live_view_only_while_the_bot_has_a_page_open", async () => {
-    status.mockResolvedValueOnce({ live: true, taken: false });
-    const { unmount } = render(
-      <TurnCard
-        card={ask([])}
-        turnId={1}
-        threadId={5}
-        botName="小幫手"
-        onDecide={vi.fn()}
-      />,
-    );
-    expect(
-      await screen.findByRole("button", { name: t("threads.live.open") }),
-    ).toBeTruthy();
-    unmount();
-    status.mockResolvedValueOnce({ live: false, taken: false });
-    render(
-      <TurnCard
-        card={ask([])}
-        turnId={1}
-        threadId={5}
-        botName="小幫手"
-        onDecide={vi.fn()}
-      />,
-    );
-    await Promise.resolve();
-    expect(
-      screen.queryByRole("button", { name: t("threads.live.open") }),
-    ).toBeNull();
-  });
-
   it("takes an answer in the user's own words, not an empty one", () => {
     const onDecide = vi.fn();
     render(
@@ -138,33 +108,60 @@ describe("the question card", () => {
   });
 });
 
-describe("the question card and a screen", () => {
-  // FR-scr-16
-  it("offers_the_live_view_of_the_screen_the_conversation_holds", async () => {
-    status.mockResolvedValue({ live: false, taken: false });
+describe("the question card and the Bot's picture", () => {
+  const card = (thread: number) => (
+    <>
+      <TurnCard
+        card={ask([])}
+        turnId={1}
+        threadId={thread}
+        botName="小幫手"
+        onDecide={vi.fn()}
+      />
+      <Probe />
+    </>
+  );
+
+  // FR-br-15, FR-scr-16
+  it("opens_the_drawer_once_when_the_bot_has_a_picture_and_the_button_opens_it_again", async () => {
     const api = fakeApi({
-      "GET /threads/:id/screen": {
-        machine: { id: 2, name: "nas", is_host: false },
-        taken: false,
+      "GET /threads/:id/live": {
+        current: "browser",
+        browser: {
+          machine: { id: 1, name: "studio", is_host: true },
+          taken: false,
+        },
+        screen: null,
       },
     });
-    render(
-      <>
-        <TurnCard
-          card={ask([])}
-          turnId={1}
-          threadId={5}
-          botName="小幫手"
-          onDecide={vi.fn()}
-        />
-        <Probe />
-      </>,
+    const { rerender } = render(card(5));
+    const open = await screen.findByRole("button", {
+      name: t("threads.live.open"),
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("live").textContent).toContain('"open":true'),
     );
-    fireEvent.click(
-      await screen.findByRole("button", { name: t("threads.live.open") }),
-    );
-    expect(api.called("GET /threads/:id/screen")).toHaveLength(1);
-    expect(screen.getByTestId("live").textContent).toContain('"machine":2');
+    // the person closes it: it does not come back by itself
+    act(() => closeLive());
+    rerender(card(5));
+    expect(api.called("GET /threads/:id/live")).toHaveLength(1);
+    expect(screen.getByTestId("live").textContent).toContain('"open":false');
+    fireEvent.click(open);
+    expect(screen.getByTestId("live").textContent).toContain('"open":true');
     closeLive();
+  });
+
+  it("neither_opens_nor_offers_anything_when_the_bot_has_no_picture", async () => {
+    const api = fakeApi({
+      "GET /threads/:id/live": { current: "none", browser: null, screen: null },
+    });
+    render(card(5));
+    await waitFor(() =>
+      expect(api.called("GET /threads/:id/live")).toHaveLength(1),
+    );
+    expect(
+      screen.queryByRole("button", { name: t("threads.live.open") }),
+    ).toBeNull();
+    expect(screen.getByTestId("live").textContent).toContain('"open":false');
   });
 });

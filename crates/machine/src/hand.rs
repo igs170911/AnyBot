@@ -7,6 +7,7 @@ use std::time::Instant;
 use anybot_core::SandboxRules;
 use anybot_store::Db;
 use anybot_tools::{BoxFuture, Permit, Tool, ToolContext, ToolOutput};
+use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinSet;
 
@@ -37,6 +38,7 @@ pub struct Hand {
     caps: std::sync::Mutex<Caps>,
     rechecker: Option<Arc<dyn Rechecker>>,
     live: Option<Arc<dyn crate::LiveScreen>>,
+    live_tab: Option<Arc<dyn crate::LiveBrowser>>,
     db: Db,
     tools: HashMap<String, Arc<dyn Tool>>,
     check: SessionCheck,
@@ -83,6 +85,7 @@ impl Hand {
             caps: std::sync::Mutex::new(caps),
             rechecker: None,
             live: None,
+            live_tab: None,
             db,
             tools,
             check,
@@ -175,6 +178,13 @@ impl Hand {
         self
     }
 
+    /// Let the host watch the tabs of this hand's browser and give them the person's input.
+    #[must_use]
+    pub fn with_live_browser(mut self, live: Arc<dyn crate::LiveBrowser>) -> Self {
+        self.live_tab = Some(live);
+        self
+    }
+
     fn caps(&self) -> Caps {
         self.caps
             .lock()
@@ -195,13 +205,30 @@ impl Hand {
         let _ = out.send(Msg::Rechecked { id, caps }).await;
     }
 
+    /// What the person did in a live view: on the screen, or in the tab of `thread`.
+    fn person_input(&self, input: Value, thread: Option<i64>, running: &mut JoinSet<()>) {
+        match (thread, self.live.clone(), self.live_tab.clone()) {
+            (None, Some(live), _) => {
+                running.spawn(async move {
+                    let _ = live.input(input).await;
+                });
+            }
+            (Some(t), _, Some(tab)) => {
+                running.spawn(async move {
+                    let _ = tab.input(t, input).await;
+                });
+            }
+            _ => {}
+        }
+    }
+
     /// Answer the host until the line drops.
     async fn serve(&self, mut link: Link, stop: &mut watch::Receiver<bool>) -> Over {
         let (out_tx, mut out_rx) = mpsc::channel::<Msg>(256);
         self.asker.begin(out_tx.clone());
         let mut running: JoinSet<()> = JoinSet::new();
-        // the picture of the screen, while the host says someone watches
-        let mut watching: JoinSet<()> = JoinSet::new();
+        // the pictures of the screen and the tabs, while the host says someone watches
+        let mut watching = crate::live::Watching::default();
         let from = self.db.tail_seq().await.unwrap_or(0);
         running.spawn(crate::progress::forward(
             self.db.clone(),
@@ -225,19 +252,10 @@ impl Hand {
                         Some(Msg::Cancel { id }) => {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
                         }
-                        Some(Msg::Watch { on }) => {
-                            watching.abort_all();
-                            if let (true, Some(live)) = (on, &self.live) {
-                                watching.spawn(crate::live::stream(live.clone(), out_tx.clone()));
-                            }
+                        Some(Msg::Watch { on, thread }) => {
+                            watching.set((on, thread), (&self.live, &self.live_tab), &out_tx);
                         }
-                        Some(Msg::Input { input }) => {
-                            if let Some(live) = self.live.clone() {
-                                running.spawn(async move {
-                                    let _ = live.input(input).await;
-                                });
-                            }
-                        }
+                        Some(Msg::Input { input, thread }) => self.person_input(input, thread, &mut running),
                         Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
                         Some(Msg::Removed) => return Over::Fatal(JoinError::Removed),
                         _ => {}

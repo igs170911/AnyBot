@@ -25,7 +25,7 @@ const LABEL = {
 export function StatusText(props: {
   mood: FaceMood;
   override?: string;
-  /** Makes the text a button (the screen the Bot works at opens in the drawer). */
+  /** Makes the text a button (the Bot's picture opens in the drawer). */
   onOpen?: () => void;
 }) {
   useT();

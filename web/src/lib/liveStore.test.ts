@@ -3,30 +3,26 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   chooseLive,
   closeLive,
-  openBrowserLive,
+  followBot,
   openLive,
-  openScreenLive,
   useLive,
 } from "./liveStore";
 
 afterEach(() => act(() => closeLive()));
 
 describe("liveStore", () => {
-  it("opens_on_a_screen_or_the_browser_and_remembers_the_last_one", () => {
+  it("opens_following_the_bot_keeps_a_pick_for_the_turn_and_forgets_on_close", () => {
     const { result } = renderHook(() => useLive());
-    expect(result.current.open).toBe(false);
-    act(() => openScreenLive(3));
-    expect(result.current).toEqual({ open: true, kind: "screen", machine: 3 });
-    act(() => closeLive());
-    expect(result.current.open).toBe(false);
-    // the ⋯ menu opens on what was shown last
+    expect(result.current).toEqual({ open: false, pick: null });
     act(() => openLive());
-    expect(result.current).toEqual({ open: true, kind: "screen", machine: 3 });
+    expect(result.current).toEqual({ open: true, pick: null });
     act(() => chooseLive("browser"));
+    expect(result.current.pick).toBe("browser");
+    // the turn ended: the drawer follows the Bot again
+    act(() => followBot());
+    expect(result.current).toEqual({ open: true, pick: null });
+    act(() => chooseLive("screen"));
     act(() => closeLive());
-    act(() => openLive());
-    expect(result.current.kind).toBe("browser");
-    act(() => openBrowserLive());
-    expect(result.current.kind).toBe("browser");
+    expect(result.current).toEqual({ open: false, pick: null });
   });
 });

@@ -36,7 +36,7 @@ export function DesignParts() {
   const [open, setOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [card, setCard] = useState(false);
-  const [drawer, setDrawer] = useState(false);
+  const [drawer, setDrawer] = useState<"normal" | "wide" | null>(null);
   const [pick, setPick] = useState("a");
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState("all");
@@ -190,8 +190,11 @@ export function DesignParts() {
         <Button onClick={() => setCard(true)}>
           {t("ui.design.skillCard")}
         </Button>
-        <Button onClick={() => setDrawer(true)}>
+        <Button onClick={() => setDrawer("normal")}>
           {t("ui.design.openDrawer")}
+        </Button>
+        <Button onClick={() => setDrawer("wide")}>
+          {t("ui.design.openWide")}
         </Button>
       </div>
       {card ? (
@@ -217,7 +220,8 @@ export function DesignParts() {
       {drawer ? (
         <Drawer
           title={t("ui.design.drawerTitle")}
-          onClose={() => setDrawer(false)}
+          size={drawer === "wide" ? "wide" : undefined}
+          onClose={() => setDrawer(null)}
         >
           <p className="sub">{t("ui.design.dialogBody")}</p>
         </Drawer>

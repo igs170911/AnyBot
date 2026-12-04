@@ -28,13 +28,8 @@ export type LiveInput =
   | { type: "key"; key: string }
   | { type: "text"; text: string };
 
-/** `/api/threads/{id}/browser`: take the tab over, hand it back, send the person's input. */
+/** `/api/threads/{id}/browser/…`: take the tab over, hand it back, send the person's input. */
 export const browserLiveApi = {
-  status: (thread: number) =>
-    request<{ live: boolean; taken: boolean }>(
-      "GET",
-      `/threads/${thread}/browser`,
-    ),
   take: (thread: number, taken: boolean) =>
     request<{ taken: boolean }>("PUT", `/threads/${thread}/browser/taken`, {
       taken,

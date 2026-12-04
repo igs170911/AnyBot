@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
-import { openLive } from "../../lib/liveStore";
 import { go } from "../../lib/router";
 import { openThreadFiles } from "../../lib/threadFilesStore";
 import { ThreadPop } from "./ThreadItem";
@@ -77,7 +76,6 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
           actions={actions}
           edit={actions.rename}
           files={openThreadFiles}
-          browser={openLive}
           close={() => setOpen(false)}
         />
       ) : null}

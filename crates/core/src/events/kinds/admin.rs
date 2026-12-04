@@ -189,14 +189,14 @@ pub(super) const ADMIN: [EventDef; 37] = [
         &[f("id", Int)],
     ),
     ev(
-        "screen.taken",
-        "the person took the screen of a machine into their own hands: the Bots wait",
-        &[f("machine", Int)],
+        "live.taken",
+        "the person took the Bot's browser tab or a machine's screen into their own hands: the Bot waits",
+        &[f("thread", Int), f("kind", Str), f("machine", Int)],
     ),
     ev(
-        "screen.given_back",
-        "the person gave the screen of a machine back to the Bots",
-        &[f("machine", Int)],
+        "live.given_back",
+        "the person gave the Bot's browser tab or a machine's screen back to the Bot",
+        &[f("thread", Int), f("kind", Str), f("machine", Int)],
     ),
     ev(
         "screen.input",

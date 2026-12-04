@@ -23,7 +23,7 @@ export function ScreenPane({
   machine: number;
   /** The machine's name until the stream says it. */
   name: string;
-  switcher: ReactNode;
+  switcher?: ReactNode;
 }) {
   const t = useT();
   const [state, setState] = useState<ScreenState | null>(null);
@@ -72,6 +72,8 @@ export function ScreenPane({
   return (
     <Drawer
       title={t("threads.live.screenTitle", { machine: shown })}
+      size="wide"
+      tools={switcher}
       onClose={closeLive}
       foot={
         usable ? (
@@ -82,7 +84,6 @@ export function ScreenPane({
         ) : undefined
       }
     >
-      {switcher}
       {body}
     </Drawer>
   );

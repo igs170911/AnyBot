@@ -4,6 +4,7 @@ mod asks;
 mod calls;
 mod files;
 mod live;
+mod live_tab;
 mod pairing;
 mod recheck;
 mod screen;

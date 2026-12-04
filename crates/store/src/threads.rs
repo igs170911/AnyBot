@@ -1,5 +1,6 @@
 //! Threads (one conversation of a Bot) and reading their events back.
 
+mod calls;
 mod drafts;
 mod list;
 mod manage;
@@ -7,6 +8,7 @@ mod search;
 #[cfg(test)]
 mod tests;
 
+pub use calls::LastCall;
 pub use list::{BotActivity, ThreadRow};
 pub use search::{SearchHit, TitleHit};
 

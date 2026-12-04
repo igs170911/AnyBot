@@ -1,16 +1,15 @@
 import { useSyncExternalStore } from "react";
+import type { LiveKind } from "./threadLive";
 
-/** What the drawer on the right of the chat shows: the Bot's browser tab, or the screen of a machine. */
-export type LiveKind = "browser" | "screen";
-export type LiveWhere = {
-  open: boolean;
-  /** The one shown last: the drawer opens on it again. */
-  kind: LiveKind;
-  /** The machine of the screen shown last; `null` means the machine this conversation works on. */
-  machine: number | null;
-};
+/**
+ * Whether the drawer at the right of the chat is open, and which picture the person picked in the
+ * title bar. With none picked, the drawer follows the Bot: it shows the picture of the tool the Bot
+ * used last (`/live`), and moves along when the Bot uses the other one. A pick holds until the turn ends.
+ */
+export type LiveWhere = { open: boolean; pick: LiveKind | null };
 
-let state: LiveWhere = { open: false, kind: "browser", machine: null };
+const SHUT: LiveWhere = { open: false, pick: null };
+let state = SHUT;
 const listeners = new Set<() => void>();
 
 function set(next: LiveWhere) {
@@ -18,18 +17,16 @@ function set(next: LiveWhere) {
   for (const l of listeners) l();
 }
 
-/** The Bot's browser, from a browser step or a question about a page. */
-export const openBrowserLive = () =>
-  set({ open: true, kind: "browser", machine: state.machine });
-/** The screen of machine `machine`, from the status line, a step or a question. */
-export const openScreenLive = (machine: number) =>
-  set({ open: true, kind: "screen", machine });
-/** Open on whatever was shown last (the chat header's ⋯ menu). */
-export const openLive = () => set({ ...state, open: true });
-/** Switch between the screen and the browser inside the open drawer. */
-export const chooseLive = (kind: LiveKind) => set({ ...state, kind });
+/** Open the drawer; it follows the Bot. */
+export const openLive = () => set({ open: true, pick: null });
+/** The person picked a picture in the title bar. */
+export const chooseLive = (kind: LiveKind) => set({ open: true, pick: kind });
+/** The turn ended: the drawer follows the Bot again. */
+export const followBot = () => {
+  if (state.pick) set({ ...state, pick: null });
+};
 export const closeLive = () => {
-  if (state.open) set({ ...state, open: false });
+  if (state.open) set(SHUT);
 };
 
 export function useLive(): LiveWhere {

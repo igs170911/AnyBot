@@ -10,6 +10,7 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod live;
 mod machines;
 mod memory;
 mod providers;
@@ -45,6 +46,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(gate::routes())
         .merge(groups::routes())
         .merge(history::routes())
+        .merge(live::routes())
         .merge(machines::routes())
         .merge(screen::routes())
         .merge(memory::routes())

@@ -158,12 +158,37 @@ impl Machines for Shared {
     }
 }
 
+fn browser_of(w: &World) -> anybot_browser::Browser {
+    anybot_browser::Browser::new(w.mine.db.clone(), Arc::new(AllowAll))
+}
+
+// FR-br-14
+#[tokio::test]
+async fn the_browser_of_a_hand_waits_while_the_person_drives_its_tab() {
+    let w = world("hold-hand-tab", ScreenHold::default()).await;
+    let hands = Arc::new(Hands::default());
+    let browser = browser_of(&w);
+    let held = Arc::new(HeldMachines::new(Shared(hands.clone()), &w.hold, &browser));
+    browser.set_taken(w.mine.thread, true);
+    let (ctx, _stop) = w.mine.ctx("b1");
+    let waiting = {
+        let held = held.clone();
+        tokio::spawn(async move { held.run(2, "browser", json!({}), ctx).await.is_error })
+    };
+    let_it_wait().await;
+    assert!(!waiting.is_finished());
+    assert_eq!(hands.0.lock().map(|h| h.len()).unwrap_or(9), 0);
+    browser.set_taken(w.mine.thread, false);
+    assert_eq!(waiting.await.ok(), Some(false));
+    assert_eq!(hands.0.lock().map(|h| h.len()).unwrap_or(0), 1);
+}
+
 // FR-thr-4, FR-scr-13
 #[tokio::test]
 async fn two_threads_take_turns_on_a_hand_screen() {
     let w = world("hold-hand", ScreenHold::default()).await;
     let hands = Arc::new(Hands::default());
-    let held = HeldMachines::new(Shared(hands.clone()), &w.hold);
+    let held = HeldMachines::new(Shared(hands.clone()), &w.hold, &browser_of(&w));
     let run = |who: &Setup, machine: i64, tool: &'static str, args: Value| {
         let (ctx, stop) = who.ctx("h1");
         let held = &held;

@@ -1,4 +1,6 @@
 import { writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
@@ -71,16 +73,19 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
     await page.getByLabel("訊息").fill("操作一下螢幕");
     await page.getByLabel("訊息").press("Enter");
 
-    // the Bot has the screen and asks: the card offers the live view
+    // the Bot has the screen and asks: the drawer opens by itself, once
     const card = page.getByRole("region", { name: "螢幕手 問你" });
     await expect(card).toBeVisible({ timeout: 60_000 });
-    await shot(page, "screen-live-card");
-    await card.getByRole("button", { name: "打開即時畫面" }).click();
     const drawer = page.locator(".ui-drawer");
     await expect(drawer).toContainText("的螢幕");
     const img = drawer.getByAltText(/的螢幕現在的畫面/);
     await expect(img).toBeVisible();
     await shot(page, "screen-live-drawer");
+    await drawer.getByRole("button", { name: "關閉" }).click();
+    await expect(drawer).toHaveCount(0);
+    await shot(page, "screen-live-card");
+    await card.getByRole("button", { name: "打開即時畫面" }).click();
+    await expect(drawer).toBeVisible();
 
     // take over: the status line says the Bot is paused, the picture takes clicks
     await drawer.getByRole("button", { name: "我來操作" }).click();
@@ -101,6 +106,7 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
       .not.toBe(before);
 
     // the Bot goes on while the person drives: its click waits and is not sent
+    // (the drawer sits beside the chat: the card can be clicked with it open)
     await card.getByRole("button", { name: "我完成了" }).click();
     await page.waitForTimeout(1500);
     expect(svc.seen.length).toBe(4);
@@ -122,5 +128,106 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
     await ctx.close();
     await svc.stop();
     await server.stop();
+  }
+});
+
+// FR-scr-16, FR-br-13, FR-br-14: the Bot used the screen, then a page, then asks: the drawer opens on the
+// page; the title bar switches to the screen; taking over says the same thing on either
+test("a_question_after_a_page_opens_the_page_and_the_title_bar_switches_to_the_screen", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const dir = freshDir("e2e-live-both");
+  writeFileSync(`${dir}/fake-screen`, "");
+  const server = await startServer(dir);
+  const web = createServer((_q, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.end("<!doctype html><title>小店</title><h1>小店</h1>");
+  });
+  await new Promise<void>((r) => web.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${(web.address() as AddressInfo).port}/`;
+  const svc = await loopService((s): Move => {
+    switch (s.results) {
+      case 0:
+        return {
+          call: [
+            { name: "computer", args: { action: "click", name: "Open files" } },
+          ],
+        };
+      case 1:
+        return { call: [{ name: "browser", args: { action: "open", url } }] };
+      case 2:
+        return {
+          call: [
+            {
+              name: "ask_user",
+              args: { question: "請看一下網頁", choices: ["好了"] },
+            },
+          ],
+        };
+      default:
+        return { say: "好。" };
+    }
+  });
+  const ctx = await browser.newContext({
+    baseURL: server.url,
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    await login(ctx);
+    const bot = await loopBot(ctx, "兩種畫面", svc, {
+      "bot.tools.screen": true,
+      "bot.tools.browser": true,
+      "bot.permission_mode": "allow_all",
+    });
+    const page = await ctx.newPage();
+    await page.goto(`/#/chat/${bot}`);
+    await page.getByLabel("訊息").fill("看螢幕再開網頁");
+    await page.getByLabel("訊息").press("Enter");
+    const card = page.getByRole("region", { name: "兩種畫面 問你" });
+    await expect(card).toBeVisible({ timeout: 90_000 });
+    // it opens on the page the question is about, wide
+    const drawer = page.locator(".ui-drawer");
+    await expect(drawer).toContainText("Bot 的瀏覽器");
+    await expect(drawer.getByRole("img", { name: /瀏覽器/ })).toBeVisible({
+      timeout: 20_000,
+    });
+    const wide = await drawer.boundingBox();
+    expect(wide?.width ?? 0).toBeGreaterThan(700);
+    await shot(page, "live-both-browser");
+    // the question card is beside the drawer, not under it: it can be clicked
+    const choice = card.getByRole("button", { name: "好了" });
+    const at = await choice.boundingBox();
+    expect(
+      (at?.x ?? 0) + (at?.width ?? 0),
+      "card left of drawer",
+    ).toBeLessThanOrEqual(wide?.x ?? 0);
+    // the title bar switches to the screen; taking over works the same
+    await drawer.getByRole("radio", { name: "螢幕" }).click();
+    await expect(drawer.getByAltText(/的螢幕現在的畫面/)).toBeVisible();
+    await shot(page, "live-both-screen");
+    await drawer.getByRole("button", { name: "我來操作" }).click();
+    await expect(page.locator(".mood")).toContainText("Bot 已暫停");
+    await drawer.getByRole("button", { name: "放大" }).click();
+    await shot(page, "live-both-full");
+    await drawer.getByRole("button", { name: "縮小" }).click();
+    await drawer.getByRole("radio", { name: "瀏覽器" }).click();
+    // the screen is the one taken: give it back there (the wide drawer covers the status line)
+    await drawer.getByRole("radio", { name: "螢幕" }).click();
+    await drawer.getByRole("button", { name: "交還給 Bot" }).click();
+    await expect(page.locator(".mood")).not.toContainText("Bot 已暫停");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(300);
+    await shot(page, "live-both-390");
+    const phone = await drawer.boundingBox();
+    expect(phone?.width ?? 0, "full width on a phone").toBeGreaterThanOrEqual(
+      389,
+    );
+  } finally {
+    await ctx.close();
+    await svc.stop();
+    await server.stop();
+    web.closeAllConnections();
+    web.close();
   }
 });
