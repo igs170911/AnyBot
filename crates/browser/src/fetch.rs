@@ -2,9 +2,10 @@
 //! (FR-br-23). Every redirect is checked again, local and internal addresses
 //! are never read, and the size, time and number of redirects are limited.
 
+use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anybot_tools::{BoxFuture, Gate, GateCall, Tool, ToolContext, ToolOutput, Verdict};
@@ -12,7 +13,11 @@ use serde_json::{Value, json};
 
 use crate::guard::hard_block;
 use crate::html::{self, Fetched};
+use crate::pool::Browser;
+use crate::ua;
 use crate::words;
+
+mod browser;
 
 /// Most redirects followed.
 const MAX_REDIRECTS: usize = 10;
@@ -22,6 +27,27 @@ const MAX_TIME: Duration = Duration::from_secs(20);
 const MAX_BYTES: usize = 3 * 1024 * 1024;
 /// Most characters handed to the model.
 const MAX_CHARS: usize = 20_000;
+
+/// A page with fewer characters than this may be one that fills itself in with scripts.
+const THIN_CHARS: usize = 200;
+/// What a browser asks for first.
+const ACCEPT: &str = "text/html,application/xhtml+xml,application/xml;q=0.9,text/plain;q=0.8,application/json;q=0.7,*/*;q=0.5";
+
+/// A page that could not be read, and whether a real browser may do better.
+struct Miss {
+    why: String,
+    /// The site refused or throttled a program (403, 429, 503).
+    browser_may_help: bool,
+}
+
+impl From<String> for Miss {
+    fn from(why: String) -> Self {
+        Self {
+            why,
+            browser_may_help: false,
+        }
+    }
+}
 
 /// Whether `ip` is this machine or an internal network.
 pub fn internal_ip(ip: IpAddr) -> bool {
@@ -54,6 +80,9 @@ pub struct WebFetch {
     gate: Arc<dyn Gate>,
     allow_local: bool,
     asked: AtomicU32,
+    browser: Option<Browser>,
+    /// Each Bot's own cookies.
+    jars: Mutex<HashMap<i64, Arc<reqwest::cookie::Jar>>>,
 }
 
 impl WebFetch {
@@ -63,7 +92,23 @@ impl WebFetch {
             gate,
             allow_local: false,
             asked: AtomicU32::new(0),
+            browser: None,
+            jars: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Read pages that refuse a program, or fill themselves in with scripts, in this browser.
+    #[must_use]
+    pub fn with_browser(mut self, browser: Browser) -> Self {
+        self.browser = Some(browser);
+        self
+    }
+
+    fn jar(&self, bot_id: i64) -> Arc<reqwest::cookie::Jar> {
+        let Ok(mut all) = self.jars.lock() else {
+            return Arc::default();
+        };
+        all.entry(bot_id).or_default().clone()
     }
 
     /// Tests read from a server on this machine.
@@ -113,8 +158,9 @@ impl WebFetch {
     }
 
     /// Follow the address (and its redirects) and read the page.
-    async fn get(&self, start: &str, ctx: &ToolContext) -> Result<Fetched, String> {
+    async fn get(&self, start: &str, ctx: &ToolContext) -> Result<Fetched, Miss> {
         let mut url = url::Url::parse(start).map_err(|_| words::BAD_URL.to_owned())?;
+        let jar = self.jar(ctx.bot_id);
         for hop in 0..=MAX_REDIRECTS {
             let addrs = self.check(&url).await.map_err(|why| {
                 if hop == 0 {
@@ -127,15 +173,15 @@ impl WebFetch {
             // connect to the very address that was checked
             let client = reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
+                .user_agent(ua::chrome(ua::FETCH_CHROME))
+                .cookie_provider(jar.clone())
                 .resolve_to_addrs(&host, &addrs)
                 .build()
                 .map_err(|e| words::fetch_failed(&e.to_string()))?;
             let mut resp = client
                 .get(url.clone())
-                .header(
-                    "Accept",
-                    "text/html,text/plain,application/json;q=0.9,*/*;q=0.5",
-                )
+                .header("Accept", ACCEPT)
+                .header("Accept-Language", ua::ACCEPT_LANGUAGE)
                 .send()
                 .await
                 .map_err(|e| words::fetch_failed(&e.to_string()))?;
@@ -155,7 +201,11 @@ impl WebFetch {
                 continue;
             }
             if !resp.status().is_success() {
-                return Err(words::fetch_status(resp.status().as_u16()));
+                let code = resp.status().as_u16();
+                return Err(Miss {
+                    why: words::fetch_status(code),
+                    browser_may_help: matches!(code, 403 | 429 | 503),
+                });
             }
             let kind = resp
                 .headers()
@@ -164,7 +214,7 @@ impl WebFetch {
                 .unwrap_or("text/html")
                 .to_owned();
             if !html::is_text(&kind) {
-                return Err(words::FETCH_NOT_TEXT.to_owned());
+                return Err(words::FETCH_NOT_TEXT.to_owned().into());
             }
             let mut body = Vec::new();
             let mut cut = false;
@@ -185,7 +235,34 @@ impl WebFetch {
             page.too_big = cut;
             return Ok(page);
         }
-        Err(words::FETCH_TOO_MANY_REDIRECTS.to_owned())
+        Err(words::FETCH_TOO_MANY_REDIRECTS.to_owned().into())
+    }
+
+    /// The page, read plainly; or in the browser when the site refuses a
+    /// program or the page is empty until its scripts run.
+    async fn read_page(&self, url: &str, ctx: &ToolContext) -> Result<(Fetched, bool), String> {
+        let plain = match tokio::time::timeout(MAX_TIME, self.get(url, ctx)).await {
+            Err(_) => return Err(words::FETCH_TOO_SLOW.to_owned()),
+            Ok(Err(miss)) if !miss.browser_may_help => return Err(miss.why),
+            Ok(r) => r,
+        };
+        let thin = match &plain {
+            Ok(p) => p.html && p.text.chars().count() < THIN_CHARS,
+            Err(_) => true,
+        };
+        if thin && self.browser.is_some() {
+            match self.in_browser(url, ctx).await {
+                Ok(page)
+                    if plain
+                        .as_ref()
+                        .map_or(true, |p| page.text.len() > p.text.len()) =>
+                {
+                    return Ok((page, true));
+                }
+                _ => {}
+            }
+        }
+        plain.map(|p| (p, false)).map_err(|m| m.why)
     }
 
     async fn run_fetch(&self, args: &Value, ctx: &ToolContext) -> ToolOutput {
@@ -193,10 +270,9 @@ impl WebFetch {
         let Some(url) = crate::act::normalize(raw) else {
             return ToolOutput::error(words::BAD_URL);
         };
-        match tokio::time::timeout(MAX_TIME, self.get(&url, ctx)).await {
-            Err(_) => ToolOutput::error(words::FETCH_TOO_SLOW),
-            Ok(Err(why)) => ToolOutput::error(why),
-            Ok(Ok(page)) => {
+        match self.read_page(&url, ctx).await {
+            Err(why) => ToolOutput::error(why),
+            Ok((page, in_browser)) => {
                 let mut text: String = page.text.chars().take(MAX_CHARS).collect();
                 if page.text.chars().count() > MAX_CHARS {
                     text.push_str(words::TEXT_CUT);
@@ -205,8 +281,13 @@ impl WebFetch {
                     text.push('\n');
                     text.push_str(words::FETCH_BIG);
                 }
+                let via = if in_browser {
+                    format!("\n{}", words::FETCH_VIA_BROWSER)
+                } else {
+                    String::new()
+                };
                 ToolOutput::ok(format!(
-                    "{}\n\n{text}",
+                    "{}{via}\n\n{text}",
                     words::page_head(&page.url, &page.title)
                 ))
             }
@@ -236,5 +317,7 @@ impl Tool for WebFetch {
     }
 }
 
+#[cfg(test)]
+mod browser_tests;
 #[cfg(test)]
 mod tests;

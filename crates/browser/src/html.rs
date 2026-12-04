@@ -11,6 +11,8 @@ pub struct Fetched {
     pub text: String,
     /// Whether the body was longer than what was read.
     pub too_big: bool,
+    /// Whether it was an HTML page (one that may fill itself in with scripts).
+    pub html: bool,
 }
 
 /// Whether a `Content-Type` is text we can read.
@@ -208,6 +210,7 @@ pub fn read(body: &[u8], content_type: &str) -> Fetched {
         title,
         text,
         too_big: false,
+        html: is_html,
     }
 }
 

@@ -222,7 +222,7 @@ pub fn eval_result(v: &str) -> String {
     format!("結果：{v}")
 }
 
-pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不開瀏覽器，不能登入、不能點）。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
+pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
 pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
 pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
 pub const FETCH_TOO_MANY_REDIRECTS: &str = "轉址超過 10 次，停下來了";
@@ -395,3 +395,5 @@ pub fn search_result(query: &str, source: &str, hits: &[crate::search::Hit]) -> 
     }
     out
 }
+
+pub const FETCH_VIA_BROWSER: &str = "（直接讀被擋或是空的，這是用 Bot 的瀏覽器讀到的）";

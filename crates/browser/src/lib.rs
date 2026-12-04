@@ -22,6 +22,7 @@ mod search;
 mod send;
 mod shot;
 mod tool;
+mod ua;
 mod words;
 
 pub use cdp::{Cdp, Event};
