@@ -142,9 +142,10 @@ mod real {
         let d = dir("join-unreachable");
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("master.key"), "ab".repeat(32)).unwrap();
-        let port = free_port().to_string();
+        // port 1 never has a listener; a borrowed free port could be taken by
+        // the other test's host (same code) and this test would then pair
         let out = Command::new(ANYBOT)
-            .args(["join", &format!("127.0.0.1:{port}"), "123456", "--data"])
+            .args(["join", "127.0.0.1:1", "123456", "--data"])
             .arg(&d)
             .output()
             .unwrap();
