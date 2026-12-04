@@ -42,7 +42,9 @@ pub(crate) async fn run(
     let tools = if voice.is_some() {
         Vec::new()
     } else {
-        agent.toolbox().offered(db, who).await
+        let mut tools = agent.toolbox().offered(db, who).await;
+        tools.extend(agent.ask_bot_offer(who).await?);
+        tools
     };
     let mut turn = Turn {
         agent,

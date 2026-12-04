@@ -5,6 +5,7 @@ mod agent;
 mod ask;
 mod control;
 mod cooldown;
+mod delegate;
 mod error;
 mod gateway;
 mod group;
@@ -34,7 +35,8 @@ pub use gateway::Gateway;
 pub use interject::{SendMode, SendOutcome};
 pub use manage::{ForkInfo, ThreadSummary};
 pub use projection::{
-    Card, Item, LoopView, QueuedItem, ResumeTool, Status, StepItem, TurnError, project, queue_of,
+    AskedBy, Card, Item, LoopView, QueuedItem, ResumeTool, Status, StepItem, TurnError, project,
+    queue_of,
 };
 pub use prompt::build_messages;
 pub use slots::ThreadState;

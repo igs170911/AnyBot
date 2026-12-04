@@ -132,6 +132,24 @@ card?: LoopCard | null,
  */
 resume: Array<ResumeTool>, };
 
+export type AskedBy = { 
+/**
+ * The Bot that asked.
+ */
+bot_id: number, 
+/**
+ * Its name when it asked.
+ */
+name: string, 
+/**
+ * The conversation it asked from.
+ */
+thread_id: number, 
+/**
+ * Its turn that made the call.
+ */
+turn_id: number, };
+
 export type ChatItem = { "kind": "user", 
 /**
  * Seq of the event.
@@ -156,7 +174,11 @@ attachments: AttachmentInfo[],
 /**
  * The memory found for it, best first, each with why (FR-mem-29); empty when none.
  */
-memory: MemoryUse[], } | { "kind": "bot", 
+memory: MemoryUse[], 
+/**
+ * The Bot that asked this one (`ask_bot`): the message is its question.
+ */
+asked_by?: AskedBy | null, } | { "kind": "bot", 
 /**
  * Turn number within the thread.
  */

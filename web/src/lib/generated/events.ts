@@ -1,7 +1,7 @@
 // Generated from crates/core/src/events/kinds.rs by `make gen-types`. Do not edit.
 
 /** `chat.user` (v1): a message of the person; starts a task */
-export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null };
+export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null; asked_by?: { bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] } | null };
 /** `chat.notice` (v1): a line of the chat itself */
 export type ChatNoticeBody = { text: string };
 /** `chat.reaction` (v1): an emoji put on or taken off an answer */
@@ -34,8 +34,8 @@ export type ModelSwitchedBody = { from: { provider_id: number; model: string; la
 export type ToolCallBody = { id: string; name: string; args: unknown; kind?: string | null };
 /** `tool.started` (v1): a tool starts running */
 export type ToolStartedBody = { id: string };
-/** `tool.progress` (v1): output so far of a running command */
-export type ToolProgressBody = { id: string; text: string };
+/** `tool.progress` (v1): output so far of a running command, or what the step shows while it runs */
+export type ToolProgressBody = { id: string; text: string; detail?: unknown | null };
 /** `tool.finished` (v1): a tool's result, as the model got it */
 export type ToolFinishedBody = { id: string; name: string; outcome: "done" | "failed" | "denied" | "stopped"; text: string; duration_ms: number; detail?: unknown | null; cancelled?: boolean | null };
 /** `job.started` (v1): a command went on in the background */

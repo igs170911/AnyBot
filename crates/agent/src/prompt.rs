@@ -99,6 +99,11 @@ fn user_parts(e: &Event, files: &Files, skills: Option<&str>) -> Vec<Part> {
         Some(true) => crate::words::interjected(&t),
         _ => t,
     };
+    // the question another Bot put to this one (`ask_bot`)
+    let wrap = |t: String| match body["asked_by"]["name"].as_str() {
+        Some(name) => crate::words::asked_by(name, &t),
+        None => wrap(t),
+    };
     let mut parts: Vec<Part> = text_of(e)
         .map(|t| slash_skill(&t, skills).unwrap_or(t))
         .map(wrap)
