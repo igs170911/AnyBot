@@ -14,6 +14,8 @@ mod instance;
 mod live;
 #[path = "web/pool.rs"]
 mod pool;
+#[path = "web/popup.rs"]
+mod popup;
 #[path = "web/post.rs"]
 mod post;
 #[path = "web/search.rs"]

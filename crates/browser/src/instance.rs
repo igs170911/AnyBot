@@ -40,6 +40,19 @@ impl Instance {
     pub async fn start(exe: &Path, user_data_dir: &Path) -> Result<Self> {
         let launched = launch(exe, user_data_dir).await?;
         let cdp = Cdp::connect(&launched.ws_url).await?;
+        // every new page (the ones made here and popups) is held at its start until its guard is in place
+        let auto = json!({
+            "autoAttach": true, "waitForDebuggerOnStart": true, "flatten": true,
+            "filter": [{ "type": "page" }, { "exclude": true }],
+        });
+        cdp.call("Target.setAutoAttach", auto, None).await?;
+        // so a closed page is told too
+        cdp.call(
+            "Target.setDiscoverTargets",
+            json!({ "discover": true }),
+            None,
+        )
+        .await?;
         Ok(Self {
             cdp,
             child: launched.child,
@@ -61,22 +74,37 @@ impl Instance {
         !self.cdp.is_closed() && matches!(self.child.try_wait(), Ok(None))
     }
 
-    /// Open a blank tab and attach to it.
+    /// Open a blank tab; the browser attaches to it (held at its start) and says which session.
     pub async fn open_tab(&self) -> Result<Tab> {
+        let mut events = self.cdp.subscribe();
         let made = self
             .cdp
             .call("Target.createTarget", json!({ "url": "about:blank" }), None)
             .await?;
         let target_id = text(&made, "targetId")?.to_owned();
-        let attached = self
-            .cdp
-            .call(
-                "Target.attachToTarget",
-                json!({ "targetId": target_id, "flatten": true }),
-                None,
-            )
-            .await?;
-        let session = text(&attached, "sessionId")?.to_owned();
+        let wait = async {
+            while let Ok(ev) = events.recv().await {
+                if ev.method == "Target.attachedToTarget"
+                    && ev
+                        .params
+                        .pointer("/targetInfo/targetId")
+                        .and_then(Value::as_str)
+                        == Some(&target_id)
+                {
+                    return ev
+                        .params
+                        .get("sessionId")
+                        .and_then(Value::as_str)
+                        .map(str::to_owned);
+                }
+            }
+            None
+        };
+        let session = tokio::time::timeout(Duration::from_secs(10), wait)
+            .await
+            .ok()
+            .flatten()
+            .ok_or_else(|| Error::Cdp("the new tab was not attached".into()))?;
         Ok(Tab { target_id, session })
     }
 
