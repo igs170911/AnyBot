@@ -137,7 +137,7 @@ flowchart TD
 
 ## 即時畫面和取得控制權（#127）
 
-- 鎖在主機：`server/src/screen_hold.rs` 每台機器記一份「哪個 Bot、哪段對話」（只在記憶體，120 秒或一輪結束放掉，`Curators` 把 turn_ended 同時通知記憶和鎖）；本機的 `computer` 工具包 `HeldComputer`，手腳的由包住 Hub 的 `HeldMachines` 擋（`screenshot`、`zoom` 不擋）。使用者按「我來操作」（`PUT /api/machines/{id}/screen/taken`）後 Bot 的動作等，交還後那一步不做、請 Bot 先截圖。
+- 鎖在主機：`server/src/screen_hold.rs` 每台機器記一份「哪個 Bot、哪段對話」（只在記憶體，120 秒或一輪結束放掉，`Curators` 把 turn_ended 同時通知記憶和鎖）；本機的 `computer` 工具包 `HeldComputer`，手腳的由包住 Hub 的 `HeldMachines` 擋（`screenshot`、`zoom` 不擋）。使用者按「我來操作」（`PUT /api/machines/{id}/screen/taken`；瀏覽器是 `PUT /api/threads/{id}/browser/taken`，兩邊都寫 `live.taken`／`live.given_back` 事件，`GET /api/threads/{id}/live` 說這段對話的「Bot 的畫面」是瀏覽器還是哪台機器的螢幕）後 Bot 的動作等，交還後那一步不做、請 Bot 先截圖。
 - 看：`GET /api/machines/{id}/screen/live`（SSE，`state`、`frame`）；本機每 300 毫秒看一次、畫面沒變不送、連線斷了就不抓；手腳由主機送 `Watch{on}`，手腳用 `Stream{id:"live",kind:"screen"}` 回畫面（`machine/src/live.rs`、`hub/watch.rs`，PROTOCOL 2）。
 - 操作：`POST /api/machines/{id}/screen/input`，只有 taken 時收；本機直接給 `Backend::act`，手腳用 `Input` 訊息；不過權限閘，記一筆 `screen.input` 事件（不記打的字）。
 - 假螢幕：cargo 功能 `fake-screen`（app、server），資料夾裡有 `fake-screen` 檔才啟用，e2e 和 `make run-fake-screen` 用，正式建置沒有。

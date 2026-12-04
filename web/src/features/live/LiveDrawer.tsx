@@ -1,70 +1,34 @@
-import { useEffect, useState } from "react";
+import { MonitorPlay } from "lucide-react";
 import { useT } from "../../i18n";
-import { browserLiveApi } from "../../lib/browserLive";
-import {
-  chooseLive,
-  closeLive,
-  type LiveKind,
-  useLive,
-} from "../../lib/liveStore";
-import { machinesApi, type ThreadMachines } from "../../lib/machinesApi";
-import { Segmented } from "../../ui/Segmented";
+import { closeLive, useLive } from "../../lib/liveStore";
+import { useThreadLive } from "../../lib/useThreadLive";
+import { Drawer } from "../../ui/Drawer";
+import { EmptyState } from "../../ui/EmptyState";
 import { BrowserPane } from "./BrowserPane";
 import { ScreenPane } from "./ScreenPane";
 import "./live.css";
 
 function Panel({ threadId }: { threadId: number }) {
   const t = useT();
-  const live = useLive();
-  const [machines, setMachines] = useState<ThreadMachines | null>(null);
-  const [browser, setBrowser] = useState<boolean | null>(null);
-  useEffect(() => {
-    machinesApi
-      .ofThread(threadId)
-      .then(setMachines)
-      .catch(() => undefined);
-    browserLiveApi
-      .status(threadId)
-      .then((s) => setBrowser(s.live))
-      .catch(() => setBrowser(false));
-    // another conversation (a new Panel) starts with the drawer shut
-    return closeLive;
-  }, [threadId]);
-  const id = live.machine ?? machines?.current ?? null;
-  const machine = machines?.machines.find((m) => m.id === id);
-  const hasScreen = machine?.caps?.screen === true;
-  // the one shown last, unless only the other one is there
-  let kind: LiveKind = live.kind;
-  if (kind === "screen" && !hasScreen && browser) kind = "browser";
-  if (kind === "browser" && browser === false && hasScreen) kind = "screen";
-  const switcher =
-    hasScreen && browser ? (
-      <Segmented<LiveKind>
-        label={t("threads.live.segLabel")}
-        value={kind}
-        options={[
-          { value: "screen", label: t("threads.live.segScreen") },
-          { value: "browser", label: t("threads.live.segBrowser") },
-        ]}
-        onChange={chooseLive}
+  const live = useThreadLive(threadId, null);
+  if (live?.kind === "screen" && live.machine)
+    return <ScreenPane machine={live.machine.id} name={live.machine.name} />;
+  if (live?.kind === "browser") return <BrowserPane threadId={threadId} />;
+  return (
+    <Drawer title={t("threads.live.panel")} onClose={closeLive}>
+      <EmptyState
+        icon={MonitorPlay}
+        text={t(live ? "threads.live.none" : "threads.live.waiting")}
       />
-    ) : null;
-  if (kind === "screen" && id !== null)
-    return (
-      <ScreenPane
-        machine={id}
-        name={machine?.alias || machine?.name || ""}
-        switcher={switcher}
-      />
-    );
-  return <BrowserPane threadId={threadId} switcher={switcher} />;
+    </Drawer>
+  );
 }
 
 /**
- * The drawer at the right of the chat: the live picture of the Bot's browser tab, or of the screen of
- * the machine the conversation works on (FR-br-13, FR-scr-14). Nothing is opened until it is shown.
+ * The drawer at the right of the chat: the Bot's picture of this conversation, its browser tab or the
+ * screen of a machine, whichever it used last (FR-br-13, FR-scr-14). Nothing is opened until it is shown.
  */
 export function LiveDrawer({ threadId }: { threadId: number }) {
-  const live = useLive();
-  return live.open ? <Panel key={threadId} threadId={threadId} /> : null;
+  const open = useLive();
+  return open ? <Panel key={threadId} threadId={threadId} /> : null;
 }

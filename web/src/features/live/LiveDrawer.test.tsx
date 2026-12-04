@@ -10,14 +10,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { LiveFrame, LiveState } from "../../lib/browserLive";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import {
-  closeLive,
-  openBrowserLive,
-  openLive,
-  openScreenLive,
-} from "../../lib/liveStore";
-import type { Machine } from "../../lib/machinesApi";
+import { closeLive, openLive } from "../../lib/liveStore";
 import type { ScreenFrame, ScreenState } from "../../lib/screenLive";
+import type { ThreadLive } from "../../lib/threadLive";
 
 let handlers: { state: (s: LiveState) => void; frame: (f: LiveFrame) => void };
 const stop = vi.fn();
@@ -27,13 +22,11 @@ const watch = vi.fn((_thread: number, h: typeof handlers) => {
 });
 const take = vi.fn(() => Promise.resolve({ taken: true }));
 const send = vi.fn(() => Promise.resolve({ ok: true }));
-const status = vi.fn(() => Promise.resolve({ live: false, taken: false }));
 vi.mock("../../lib/browserLive", () => ({
   watchBrowser: (thread: number, h: typeof handlers) => watch(thread, h),
   browserLiveApi: {
     take: (...a: unknown[]) => take(...(a as [])),
     send: (...a: unknown[]) => send(...(a as [])),
-    status: () => status(),
   },
 }));
 
@@ -58,29 +51,24 @@ vi.mock("../../lib/screenLive", () => ({
 
 import { LiveDrawer } from "./LiveDrawer";
 
-const HOST: Machine = {
-  id: 1,
-  ref: "host",
-  name: "studio",
-  alias: "",
-  is_host: true,
-  online: true,
-  caps: {
-    os: "linux",
-    arch: "x86_64",
-    screen: true,
-    browser: true,
-    sandbox: true,
-    version: "1",
-    protocol: 2,
-  },
-  version: "",
-  needs_update: false,
-  last_seen_ms: null,
-  fingerprint: "",
+const HOST = { id: 1, name: "studio", is_host: true };
+/** The server says what the Bot's picture of thread 5 is. */
+const bots = (kind: ThreadLive["kind"]) =>
+  fakeApi({
+    "GET /threads/:id/live": {
+      kind,
+      machine: kind === "none" ? null : HOST,
+      taken: false,
+    },
+  });
+const opened = async (kind: ThreadLive["kind"]) => {
+  bots(kind);
+  render(<LiveDrawer threadId={5} />);
+  act(() => openLive());
+  await waitFor(() =>
+    expect(kind === "screen" ? watchScreen : watch).toHaveBeenCalled(),
+  );
 };
-const machines = (list: Machine[]) =>
-  fakeApi({ "GET /threads/:id/machine": { current: 1, machines: list } });
 
 afterEach(() => {
   cleanup();
@@ -90,25 +78,37 @@ afterEach(() => {
   }
   takeScreen.mockClear();
   sendScreen.mockClear();
-  status.mockClear();
   vi.unstubAllGlobals();
 });
 
 describe("LiveDrawer", () => {
   // NFR-br-2
-  it("opens_no_stream_until_it_is_opened_and_closes_it_with_the_drawer", () => {
+  it("opens_no_stream_until_it_is_opened_and_closes_it_with_the_drawer", async () => {
+    bots("browser");
     render(<LiveDrawer threadId={5} />);
     expect(watch).not.toHaveBeenCalled();
-    act(() => openBrowserLive());
-    expect(watch).toHaveBeenCalledWith(5, expect.anything());
+    act(() => openLive());
+    await waitFor(() =>
+      expect(watch).toHaveBeenCalledWith(5, expect.anything()),
+    );
     act(() => closeLive());
     expect(stop).toHaveBeenCalled();
   });
 
   // FR-br-13
-  it("says_the_bot_has_no_page_then_shows_its_title_and_the_picture", () => {
+  it("says_the_bot_has_nothing_to_show_when_it_has_no_picture", async () => {
+    bots("none");
     render(<LiveDrawer threadId={5} />);
-    act(() => openBrowserLive());
+    act(() => openLive());
+    expect(await screen.findByText(t("threads.live.none"))).toBeTruthy();
+    expect(watch).not.toHaveBeenCalled();
+    expect(watchScreen).not.toHaveBeenCalled();
+  });
+
+  // FR-br-13
+  it("shows_the_pages_title_and_the_picture", async () => {
+    await opened("browser");
+    act(() => handlers.state({ live: false }));
     expect(screen.getByText(t("threads.live.none"))).toBeTruthy();
     act(() =>
       handlers.state({ live: true, url: "http://a.test/", title: "店" }),
@@ -123,9 +123,8 @@ describe("LiveDrawer", () => {
   });
 
   // FR-br-14
-  it("takes_over_and_gives_back_and_sends_the_persons_clicks_and_keys", () => {
-    render(<LiveDrawer threadId={5} />);
-    act(() => openBrowserLive());
+  it("takes_over_and_gives_back_and_sends_the_persons_clicks_and_keys", async () => {
+    await opened("browser");
     act(() =>
       handlers.state({ live: true, url: "http://a.test/", title: "店" }),
     );
@@ -156,9 +155,7 @@ describe("LiveDrawer", () => {
 describe("LiveDrawer on a screen", () => {
   // FR-scr-14
   it("is_titled_with_the_machine_and_shows_its_picture", async () => {
-    machines([HOST]);
-    render(<LiveDrawer threadId={5} />);
-    act(() => openScreenLive(1));
+    await opened("screen");
     expect(watchScreen).toHaveBeenCalledWith(1, expect.anything());
     act(() =>
       seen.state({ id: 1, machine: "studio", screen: true, ready: true }),
@@ -186,10 +183,8 @@ describe("LiveDrawer on a screen", () => {
   });
 
   // FR-scr-15
-  it("takes_over_sends_clicks_in_the_pictures_pixels_and_gives_back", () => {
-    machines([HOST]);
-    render(<LiveDrawer threadId={5} />);
-    act(() => openScreenLive(1));
+  it("takes_over_sends_clicks_in_the_pictures_pixels_and_gives_back", async () => {
+    await opened("screen");
     act(() =>
       seen.state({ id: 1, machine: "studio", screen: true, ready: true }),
     );
@@ -237,10 +232,8 @@ describe("LiveDrawer on a screen", () => {
   });
 
   // FR-scr-14, FR-scr-24
-  it("says_when_the_machine_has_no_screen_or_its_screen_tool_is_not_ready", () => {
-    machines([HOST]);
-    render(<LiveDrawer threadId={5} />);
-    act(() => openScreenLive(1));
+  it("says_when_the_machine_has_no_screen_or_its_screen_tool_is_not_ready", async () => {
+    await opened("screen");
     act(() => seen.state({ id: 1, machine: "studio", screen: false }));
     expect(screen.getByText(t("threads.live.screenNone"))).toBeTruthy();
     expect(
@@ -257,36 +250,5 @@ describe("LiveDrawer on a screen", () => {
       }),
     );
     expect(screen.getByText(/輔助使用/)).toBeTruthy();
-  });
-
-  // FR-scr-14
-  it("offers_the_choice_between_screen_and_browser_only_when_both_are_there", async () => {
-    machines([HOST]);
-    status.mockResolvedValue({ live: true, taken: false });
-    render(<LiveDrawer threadId={5} />);
-    act(() => openScreenLive(1));
-    const choice = await screen.findByRole("radio", {
-      name: t("threads.live.segBrowser"),
-    });
-    expect(watchScreen).toHaveBeenCalled();
-    fireEvent.click(choice);
-    await waitFor(() =>
-      expect(watch).toHaveBeenCalledWith(5, expect.anything()),
-    );
-    // the drawer opens on the one shown last
-    act(() => closeLive());
-    act(() => openLive());
-    expect(watch).toHaveBeenCalledTimes(2);
-    status.mockResolvedValue({ live: false, taken: false });
-  });
-
-  it("shows_no_choice_when_the_conversation_has_a_screen_but_no_page", async () => {
-    machines([HOST]);
-    render(<LiveDrawer threadId={5} />);
-    act(() => openScreenLive(1));
-    await waitFor(() => expect(status).toHaveBeenCalled());
-    expect(
-      screen.queryByRole("radio", { name: t("threads.live.segBrowser") }),
-    ).toBeNull();
   });
 });

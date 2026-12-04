@@ -157,7 +157,7 @@ test("clicking a button called 付款 asks first", async ({ page, context }) => 
 });
 
 // FR-br-13, NFR-br-2
-test("the drawer 「Bot 的瀏覽器」 shows the tab's picture and stops with it", async ({
+test("the drawer opened from the status line shows the tab's picture and stops with it", async ({
   page,
   context,
 }) => {
@@ -191,9 +191,8 @@ test("the drawer 「Bot 的瀏覽器」 shows the tab's picture and stops with i
     await page.waitForTimeout(1000);
   }
   await page.screenshot({ path: `${SCREENS}/browser-drawer-closed-1440.png` });
-  await page.getByRole("button", { name: "對話選項" }).click();
-  await page.screenshot({ path: `${SCREENS}/browser-menu-1440.png` });
-  await page.getByRole("menuitem", { name: "Bot 的瀏覽器" }).click();
+  // the status line above the input is the way in once the Bot has a picture
+  await page.locator(".mood-open").click();
   const drawer = page.locator(".ui-drawer");
   await expect(drawer).toContainText("Bot 的瀏覽器");
   await expect(

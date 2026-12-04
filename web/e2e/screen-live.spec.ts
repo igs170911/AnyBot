@@ -71,16 +71,19 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
     await page.getByLabel("訊息").fill("操作一下螢幕");
     await page.getByLabel("訊息").press("Enter");
 
-    // the Bot has the screen and asks: the card offers the live view
+    // the Bot has the screen and asks: the drawer opens by itself, once
     const card = page.getByRole("region", { name: "螢幕手 問你" });
     await expect(card).toBeVisible({ timeout: 60_000 });
-    await shot(page, "screen-live-card");
-    await card.getByRole("button", { name: "打開即時畫面" }).click();
     const drawer = page.locator(".ui-drawer");
     await expect(drawer).toContainText("的螢幕");
     const img = drawer.getByAltText(/的螢幕現在的畫面/);
     await expect(img).toBeVisible();
     await shot(page, "screen-live-drawer");
+    await drawer.getByRole("button", { name: "關閉" }).click();
+    await expect(drawer).toHaveCount(0);
+    await shot(page, "screen-live-card");
+    await card.getByRole("button", { name: "打開即時畫面" }).click();
+    await expect(drawer).toBeVisible();
 
     // take over: the status line says the Bot is paused, the picture takes clicks
     await drawer.getByRole("button", { name: "我來操作" }).click();

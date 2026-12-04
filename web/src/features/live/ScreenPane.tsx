@@ -18,12 +18,10 @@ import { Takeover } from "./Takeover";
 export function ScreenPane({
   machine,
   name,
-  switcher,
 }: {
   machine: number;
   /** The machine's name until the stream says it. */
   name: string;
-  switcher: ReactNode;
 }) {
   const t = useT();
   const [state, setState] = useState<ScreenState | null>(null);
@@ -82,7 +80,6 @@ export function ScreenPane({
         ) : undefined
       }
     >
-      {switcher}
       {body}
     </Drawer>
   );

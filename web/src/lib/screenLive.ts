@@ -58,12 +58,6 @@ export type ScreenInput =
   | { type: "key"; key: string }
   | { type: "text"; text: string };
 
-/** The machine whose screen a conversation has now, and whether the person drives it. */
-export type ThreadScreen = {
-  machine: { id: number; name: string; is_host: boolean } | null;
-  taken?: boolean;
-};
-
 /** `/api/machines/{id}/screen/…`: take the screen, hand it back, send the person's input. */
 export const screenLiveApi = {
   take: (machine: number, taken: boolean) =>
@@ -76,6 +70,4 @@ export const screenLiveApi = {
       `/machines/${machine}/screen/input`,
       input,
     ),
-  ofThread: (thread: number) =>
-    request<ThreadScreen>("GET", `/threads/${thread}/screen`),
 };

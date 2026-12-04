@@ -327,6 +327,16 @@ impl Browser {
             .map(|e| e.page.clone())
     }
 
+    /// When the tab the Bot used last in `thread_id` was used.
+    pub(crate) async fn used_of_thread(&self, thread_id: i64) -> Option<Instant> {
+        let all = self.inner.running.lock().await;
+        all.values()
+            .flat_map(|r| r.tabs.iter())
+            .filter(|e| e.owner.thread_id == thread_id)
+            .max_by_key(|e| (e.owner.turn_id, e.last_used))
+            .map(|e| e.last_used)
+    }
+
     /// Add `by` to the number of watchers of a tab; returns the new number.
     pub(crate) fn count_viewer(&self, target: &str, by: isize) -> usize {
         let Ok(mut v) = self.inner.viewers.lock() else {

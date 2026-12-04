@@ -44,7 +44,6 @@ describe("the screen live view", () => {
     const api = fakeApi({
       "PUT /machines/:id/screen/taken": { taken: true },
       "POST /machines/:id/screen/input": { ok: true },
-      "GET /threads/:id/screen": { machine: null },
     });
     await screenLiveApi.take(2, true);
     expect(api.called("PUT /machines/:id/screen/taken")[0]?.body).toEqual({
@@ -54,6 +53,5 @@ describe("the screen live view", () => {
     expect(api.called("POST /machines/:id/screen/input")[0]?.path).toBe(
       "/machines/2/screen/input",
     );
-    expect(await screenLiveApi.ofThread(9)).toEqual({ machine: null });
   });
 });

@@ -128,10 +128,10 @@ export type DeviceRevokedBody = { device_id: string; by: string };
 export type AuthPasswordResetBody = { devices_logged_out: number; where: string };
 /** `machine.changed` (v1): a machine paired, went online or offline, was renamed or removed (id 0: a new one) */
 export type MachineChangedBody = { id: number };
-/** `screen.taken` (v1): the person took the screen of a machine into their own hands: the Bots wait */
-export type ScreenTakenBody = { machine: number };
-/** `screen.given_back` (v1): the person gave the screen of a machine back to the Bots */
-export type ScreenGivenBackBody = { machine: number };
+/** `live.taken` (v1): the person took the Bot's browser tab or a machine's screen into their own hands: the Bot waits */
+export type LiveTakenBody = { thread: number; kind: string; machine: number };
+/** `live.given_back` (v1): the person gave the Bot's browser tab or a machine's screen back to the Bot */
+export type LiveGivenBackBody = { thread: number; kind: string; machine: number };
 /** `screen.input` (v1): the person clicked, scrolled or typed on the screen of a machine (kept as a record: this is not judged by the gate) */
 export type ScreenInputBody = { machine: number; input: string };
 /** `memory.changed` (v1): a memory note was written, deleted or brought back */
@@ -209,8 +209,8 @@ export type EventBodies = {
   "device.revoked": DeviceRevokedBody;
   "auth.password_reset": AuthPasswordResetBody;
   "machine.changed": MachineChangedBody;
-  "screen.taken": ScreenTakenBody;
-  "screen.given_back": ScreenGivenBackBody;
+  "live.taken": LiveTakenBody;
+  "live.given_back": LiveGivenBackBody;
   "screen.input": ScreenInputBody;
   "memory.changed": MemoryChangedBody;
   "memory.carried": MemoryCarriedBody;
@@ -286,8 +286,8 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "device.revoked": 1,
   "auth.password_reset": 1,
   "machine.changed": 1,
-  "screen.taken": 1,
-  "screen.given_back": 1,
+  "live.taken": 1,
+  "live.given_back": 1,
   "screen.input": 1,
   "memory.changed": 1,
   "memory.carried": 1,

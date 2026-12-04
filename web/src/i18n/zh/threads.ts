@@ -54,7 +54,6 @@ export const threads = {
     restore: "還原",
     options: "對話選項",
     files: "這段對話的檔案",
-    browser: "Bot 的瀏覽器",
   },
   menu: {
     chat: "對話",
@@ -69,10 +68,11 @@ export const threads = {
   },
   deleteBtn: "刪除",
   live: {
+    panel: "Bot 的畫面",
     title: "Bot 的瀏覽器",
     alt: "Bot 瀏覽器現在的畫面",
     waiting: "等第一張畫面",
-    none: "Bot 現在沒有開網頁",
+    none: "Bot 現在沒有畫面可看",
     takeOver: "我來操作",
     giveBack: "交還給 Bot",
     driving: "你在操作",
@@ -82,8 +82,5 @@ export const threads = {
     screenAlt: "{machine} 的螢幕現在的畫面",
     screenNone: "這台機器沒有螢幕",
     screenDrive: "點這裡操作 {machine} 的螢幕",
-    segLabel: "要看哪一個",
-    segScreen: "螢幕",
-    segBrowser: "瀏覽器",
   },
 };

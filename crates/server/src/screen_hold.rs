@@ -110,13 +110,13 @@ impl ScreenHold {
             .map(|h| (h.bot, h.thread))
     }
 
-    /// The machine whose screen this conversation has now.
-    pub(crate) fn held_by(&self, thread: i64) -> Option<i64> {
+    /// The machine this conversation holds and when it last acted on it.
+    pub(crate) fn held_since(&self, thread: i64) -> Option<(i64, Instant)> {
         let holds = self.holds();
         holds
             .iter()
             .find(|(_, h)| h.thread == thread && h.at.elapsed() < self.lease)
-            .map(|(m, _)| *m)
+            .map(|(m, h)| (*m, h.at))
     }
 
     /// The conversation's turn ended: every screen it held is free.

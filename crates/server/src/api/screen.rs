@@ -3,9 +3,9 @@
 
 mod live;
 
-use anybot_store::{HOST_ID, Machine};
+use anybot_store::Machine;
 use axum::extract::{Path, State};
-use axum::routing::{get, post, put};
+use axum::routing::{post, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -17,7 +17,6 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/machines/{id}/screen/taken", put(take))
         .route("/machines/{id}/screen/input", post(input))
-        .route("/threads/{id}/screen", get(of_thread))
         .merge(live::routes())
 }
 
@@ -45,13 +44,8 @@ async fn take(
     let was = state.screen_hold().is_taken(id);
     state.screen_hold().set_taken(id, body.taken);
     if was != body.taken {
-        let kind = if body.taken {
-            "screen.taken"
-        } else {
-            "screen.given_back"
-        };
-        let e = anybot_store::NewEvent::new(kind, "user", json!({ "machine": id }).to_string());
-        state.db().append(e).await?;
+        let thread = state.screen_hold().holder(id).map_or(0, |(_, t)| t);
+        crate::api::live::taken(&state, body.taken, thread, "screen", id).await?;
     }
     Ok(Json(json!({ "taken": body.taken })))
 }
@@ -92,21 +86,6 @@ async fn input(
     let e = anybot_store::NewEvent::new("screen.input", "user", note.to_string());
     state.db().append(e).await?;
     Ok(Json(json!({ "ok": true })))
-}
-
-/// The machine whose screen this conversation has now, for 「打開即時畫面」 on a question card.
-async fn of_thread(
-    State(state): State<AppState>,
-    Path(thread): Path<i64>,
-) -> Result<Json<Value>, ApiError> {
-    let Some(id) = state.screen_hold().held_by(thread) else {
-        return Ok(Json(json!({ "machine": Value::Null })));
-    };
-    let m = machine(&state, id).await?;
-    Ok(Json(json!({
-        "machine": { "id": m.id, "name": m.name, "is_host": m.id == HOST_ID },
-        "taken": state.screen_hold().is_taken(id),
-    })))
 }
 
 #[cfg(test)]

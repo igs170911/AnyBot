@@ -74,8 +74,8 @@ async fn the_live_view_needs_login() {
 #[tokio::test]
 async fn taking_over_needs_an_open_tab_and_input_needs_taking_over() {
     let mut c = login("browser_take").await;
-    let off = c.get("/api/threads/1/browser").await;
-    assert_eq!(off.json, json!({"live": false, "taken": false}));
+    let off = c.get("/api/threads/1/live").await;
+    assert_eq!(off.json["kind"], "none");
     let none = c
         .send(
             Method::PUT,

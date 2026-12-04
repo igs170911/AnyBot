@@ -50,7 +50,6 @@ export const threads: Messages["threads"] = {
   item: {
     rename: "Rename",
     files: "Files in this chat",
-    browser: "The Bot's browser",
     archive: "Archive",
     busyTitle: "This chat is in progress, so it can't be archived",
     busyHint: "A chat in progress can't be archived",
@@ -71,10 +70,11 @@ export const threads: Messages["threads"] = {
   },
   deleteBtn: "Delete",
   live: {
+    panel: "The Bot's view",
     title: "The Bot's browser",
     alt: "What the Bot's browser shows now",
     waiting: "Waiting for the first picture",
-    none: "The Bot has no page open",
+    none: "The Bot has nothing to show right now",
     takeOver: "Take over",
     giveBack: "Give back to the Bot",
     driving: "You are driving",
@@ -84,8 +84,5 @@ export const threads: Messages["threads"] = {
     screenAlt: "What the screen of {machine} shows now",
     screenNone: "This machine has no screen",
     screenDrive: "Click here to drive the screen of {machine}",
-    segLabel: "Which one to show",
-    segScreen: "Screen",
-    segBrowser: "Browser",
   },
 };

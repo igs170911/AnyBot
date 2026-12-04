@@ -1,21 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { onServerEvent } from "./eventStream";
-import { screenLiveApi, type ThreadScreen } from "./screenLive";
+import { type ThreadLive, threadLiveApi } from "./threadLive";
 
 /**
- * The machine whose screen this conversation has now and whether the person drives it. Asked again
- * when `key` changes (a new step) and whenever someone takes or gives back a screen.
+ * The Bot's picture in this conversation and whether the person drives it. Asked again when `key`
+ * changes (a new step) and whenever someone takes or gives back a picture.
  */
-export function useThreadScreen(
+export function useThreadLive(
   threadId: number | null,
   key: string | null,
-): ThreadScreen | null {
-  const [info, setInfo] = useState<ThreadScreen | null>(null);
+): ThreadLive | null {
+  const [info, setInfo] = useState<ThreadLive | null>(null);
   const load = useCallback(
     (_asked: string | null) => {
       if (threadId === null) return Promise.resolve();
-      return screenLiveApi
-        .ofThread(threadId)
+      return threadLiveApi
+        .get(threadId)
         .then(setInfo)
         .catch(() => undefined);
     },
@@ -27,7 +27,7 @@ export function useThreadScreen(
   useEffect(
     () =>
       onServerEvent((e) => {
-        if (e.kind === "screen.taken" || e.kind === "screen.given_back")
+        if (e.kind === "live.taken" || e.kind === "live.given_back")
           void load(null);
       }),
     [load],

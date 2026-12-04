@@ -5,16 +5,11 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
 import { setMentionBots } from "../../lib/mentions";
 import { Steps } from "./Steps";
-
-const opened = vi.fn();
-vi.mock("../../lib/liveStore", () => ({
-  openBrowserLive: () => opened(),
-}));
 
 afterEach(cleanup);
 
@@ -65,24 +60,14 @@ describe("Steps", () => {
     expect(screen.getByText("shell")).toBeTruthy();
   });
 
-  // FR-br-13
-  it("a_running_browser_step_offers_the_live_view", () => {
+  // the Bot's picture opens from the status line and the drawer, not from a step
+  it("a_running_browser_step_has_no_live_view_button_of_its_own", () => {
     render(
       <Steps
         steps={[
           line({ name: "browser", args: { action: "open" }, state: "running" }),
         ]}
       />,
-    );
-    fireEvent.click(
-      screen.getByRole("button", { name: t("threads.live.open") }),
-    );
-    expect(opened).toHaveBeenCalled();
-  });
-
-  it("a_finished_browser_step_does_not", () => {
-    render(
-      <Steps steps={[line({ name: "browser", args: { action: "open" } })]} />,
     );
     expect(
       screen.queryByRole("button", { name: t("threads.live.open") }),

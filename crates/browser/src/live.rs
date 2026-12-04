@@ -140,6 +140,11 @@ impl Browser {
         self.page_of_thread(thread_id).await
     }
 
+    /// When the Bot last used its tab in `thread_id`; `None` when it has none.
+    pub async fn live_used(&self, thread_id: i64) -> Option<std::time::Instant> {
+        self.used_of_thread(thread_id).await
+    }
+
     /// Start (or join) the screencast of `page`.
     pub async fn watch(&self, page: &Page) -> Result<Screencast> {
         let first = self.count_viewer(&page.tab.target_id, 1) == 1;

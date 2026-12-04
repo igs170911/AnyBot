@@ -7,12 +7,11 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../i18n";
-import { browserLiveApi } from "../../lib/browserLive";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
-import { openBrowserLive, openScreenLive } from "../../lib/liveStore";
+import { openLive } from "../../lib/liveStore";
 import type { Decision } from "../../lib/loopApi";
-import { screenLiveApi } from "../../lib/screenLive";
+import { threadLiveApi } from "../../lib/threadLive";
 import { Button } from "../../ui/Button";
 import { ChoiceList } from "../../ui/ChoiceList";
 import { ApprovalCard } from "./ApprovalCard";
@@ -150,19 +149,17 @@ export function AskCard(props: {
   useT();
   const { card, onDecide, threadId } = props;
   const [text, setText] = useState("");
-  // a question asked while the Bot has a page open, or the screen of a machine, may be about it (a login): offer the live view
-  const [live, setLive] = useState<(() => void) | null>(null);
+  // a question asked while the Bot has a picture (a page or a screen) may be about it (a login): the
+  // drawer opens once, with this card; the button opens it again after the person closed it
+  const [hasLive, setHasLive] = useState(false);
   useEffect(() => {
     if (!threadId) return;
-    browserLiveApi
-      .status(threadId)
-      .then((s) => s.live && setLive(() => openBrowserLive))
-      .catch(() => undefined);
-    screenLiveApi
-      .ofThread(threadId)
+    threadLiveApi
+      .get(threadId)
       .then((s) => {
-        const id = s.machine?.id;
-        if (id !== undefined) setLive(() => () => openScreenLive(id));
+        if (s.kind === "none") return;
+        setHasLive(true);
+        openLive();
       })
       .catch(() => undefined);
   }, [threadId]);
@@ -181,9 +178,9 @@ export function AskCard(props: {
             onPick={(i) => answer(card.choices[i] ?? "")}
           />
         ) : null}
-        {live ? (
+        {hasLive ? (
           <div className="ask-live">
-            <Button size="sm" onClick={live}>
+            <Button size="sm" onClick={openLive}>
               <MonitorPlay size={16} aria-hidden="true" />
               {t("threads.live.open")}
             </Button>
