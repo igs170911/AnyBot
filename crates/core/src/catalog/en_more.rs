@@ -158,6 +158,15 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "That profile was not found",
     ),
     ("err.browser_not_open", "The Bot has no page open"),
+    ("err.screen_not_taken", "Take over first"),
+    (
+        "err.screen_input",
+        "That input could not be sent to the screen",
+    ),
+    (
+        "err.screen_none",
+        "This machine cannot operate its screen right now",
+    ),
     ("err.browser_not_taken", "Take over first"),
     ("err.browser_input", "That input could not be sent"),
     ("err.service_gone", "This service no longer exists"),

@@ -36,6 +36,7 @@ pub struct Hand {
     key: String,
     caps: std::sync::Mutex<Caps>,
     rechecker: Option<Arc<dyn Rechecker>>,
+    live: Option<Arc<dyn crate::LiveScreen>>,
     db: Db,
     tools: HashMap<String, Arc<dyn Tool>>,
     check: SessionCheck,
@@ -81,6 +82,7 @@ impl Hand {
             key,
             caps: std::sync::Mutex::new(caps),
             rechecker: None,
+            live: None,
             db,
             tools,
             check,
@@ -166,6 +168,13 @@ impl Hand {
         self
     }
 
+    /// Let the host watch this hand's screen and give it the person's input.
+    #[must_use]
+    pub fn with_live(mut self, live: Arc<dyn crate::LiveScreen>) -> Self {
+        self.live = Some(live);
+        self
+    }
+
     fn caps(&self) -> Caps {
         self.caps
             .lock()
@@ -191,6 +200,8 @@ impl Hand {
         let (out_tx, mut out_rx) = mpsc::channel::<Msg>(256);
         self.asker.begin(out_tx.clone());
         let mut running: JoinSet<()> = JoinSet::new();
+        // the picture of the screen, while the host says someone watches
+        let mut watching: JoinSet<()> = JoinSet::new();
         let from = self.db.tail_seq().await.unwrap_or(0);
         running.spawn(crate::progress::forward(
             self.db.clone(),
@@ -213,6 +224,19 @@ impl Hand {
                         Some(Msg::Recheck { id }) => self.rechecked(id, out_tx.clone()).await,
                         Some(Msg::Cancel { id }) => {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
+                        }
+                        Some(Msg::Watch { on }) => {
+                            watching.abort_all();
+                            if let (true, Some(live)) = (on, &self.live) {
+                                watching.spawn(crate::live::stream(live.clone(), out_tx.clone()));
+                            }
+                        }
+                        Some(Msg::Input { input }) => {
+                            if let Some(live) = self.live.clone() {
+                                running.spawn(async move {
+                                    let _ = live.input(input).await;
+                                });
+                            }
                         }
                         Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
                         Some(Msg::Removed) => return Over::Fatal(JoinError::Removed),

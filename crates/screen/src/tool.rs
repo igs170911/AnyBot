@@ -74,6 +74,7 @@ const NOTES: &[Note] = &[
     Note::plain(words::NOTE_KEYS),
     Note::plain(words::NOTE_BATCH),
     Note::plain(words::NOTE_ZOOM),
+    Note::plain(words::NOTE_HANDOFF),
 ];
 
 /// Only look: the picture and the numbered elements.
@@ -143,7 +144,6 @@ async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOut
         "zoom" => zoom(s, ctx, args).await,
         "batch" => batch::run(s, ctx, args).await,
         _ => {
-            s.claim(ctx).await?;
             let what = step(s, ctx, action, args).await?;
             let remind = matches!(action, "click" | "scroll" | "drag");
             after(s, ctx, what, remind).await

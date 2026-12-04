@@ -8,12 +8,12 @@ import {
 } from "react";
 import { AuthScreen } from "./features/auth/AuthScreen";
 import { BotDrawer, BotDrawerButton } from "./features/botdrawer/BotDrawer";
-import { LiveDrawer } from "./features/browserlive/LiveDrawer";
 import { ChatTitle } from "./features/chat/ChatTitle";
 import { ChatView } from "./features/chat/ChatView";
 import { CONTEXT_SLOT } from "./features/chat/ContextChip";
 import { makeChatKey } from "./features/chat/chatKey";
 import { ThreadFilesDrawer } from "./features/files/ThreadFilesDrawer";
+import { LiveDrawer } from "./features/live/LiveDrawer";
 import { FaceDialog } from "./features/manage/bots/FaceDialog";
 import { Palette } from "./features/palette/Palette";
 import { OfflineScreen } from "./features/pwa/OfflineScreen";

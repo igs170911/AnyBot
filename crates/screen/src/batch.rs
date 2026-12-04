@@ -58,7 +58,6 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
     if let Some(why) = steps.iter().find_map(banned) {
         return Err(why.to_owned());
     }
-    s.claim(ctx).await?;
     let start = s.front().await?;
     let mut lines = Vec::new();
     let mut last: Option<Seen> = None;

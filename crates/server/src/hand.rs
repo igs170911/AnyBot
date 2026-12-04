@@ -147,6 +147,7 @@ pub async fn join(
         (check, asker, rules),
         Timing::default(),
     )
+    .with_live(Arc::new(crate::screen_here::HandScreen(screen.clone())))
     .with_rechecker(Arc::new(crate::screen_here::HandRecheck {
         engine_ready,
         screen,

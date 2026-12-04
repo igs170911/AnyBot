@@ -1,21 +1,12 @@
 import { t } from "../../../i18n";
 import type { Machine } from "../../../lib/machinesApi";
+import { screenWhy } from "../../../lib/screenWhy";
 import type { Status } from "../../../ui/StatusPill";
 import { ago } from "../security/secrets";
 
 /** The title of a row: the name, and the alias in brackets when it has one. */
 export function titleOf(m: Machine): string {
   return m.alias ? `${m.name} (${m.alias})` : m.name;
-}
-
-/** Why the screen tool is not ready, in words (FR-scr-24). */
-export function screenWhy(
-  code: string,
-  params?: Record<string, unknown> | null,
-) {
-  const key = `machines.screenWhy.${code}` as Parameters<typeof t>[0];
-  const text = t(key, (params ?? {}) as Record<string, string>);
-  return text === key ? code : text;
 }
 
 function screenFact(c: NonNullable<Machine["caps"]>): string {

@@ -17,6 +17,11 @@ path = "src/main.rs"
 name = "gen-types"
 path = "src/bin/gen_types.rs"
 
+[features]
+# a data folder with a file named `fake-screen` gets a fake screen as its computer: for the end-to-end tests
+# and for trying the screen live view by hand. Never in a release build (`make release` does not turn it on).
+fake-screen = ["anybot-server/fake-screen"]
+
 [dependencies]
 anybot-core = { path = "../core" }
 anybot-store = { path = "../store" }

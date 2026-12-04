@@ -14,6 +14,7 @@ pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（每個動作�
 pub const NOTE_KEYS: &str =
     "key 和沒有指定欄位的 type 只會送到截圖時最前面的程式；中途換了程式就不送。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟可以用 batch 一次做完，每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
+pub const NOTE_HANDOFF: &str = "登入、輸入驗證碼、付款確認這類要本人做的事：用 ask_user 請使用者接手（選項「我完成了」「跳過」），他會在即時畫面自己操作；回來之後先 screenshot 再繼續。使用者正在操作螢幕時，你的動作會等，不會送出。";
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
@@ -138,7 +139,17 @@ pub fn bad_steps(n: usize) -> String {
 }
 
 pub fn in_use(bot: &str) -> String {
-    format!("螢幕由 {bot} 使用中，等它做完（兩分鐘沒有動作就會放開）")
+    format!("螢幕由 {bot} 使用中，等它做完（它這一輪結束、或兩分鐘沒有動作就會放開）")
+}
+
+/// The person drove the screen while the Bot's step waited: the step was not done.
+pub fn given_back() -> String {
+    "使用者剛剛自己操作過螢幕，畫面已經和你上次看到的不一樣，所以你這一步沒有做。先 screenshot 看現在的畫面，再決定接下來怎麼做。".to_owned()
+}
+
+/// The user pressed stop while the screen was in the person's hands.
+pub fn stopped() -> String {
+    "已停止：使用者正在操作螢幕。".to_owned()
 }
 
 pub fn clicked(what: &str, right: bool, double: bool) -> String {
@@ -186,6 +197,13 @@ pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    // FR-scr-16
+    #[test]
+    fn the_notes_teach_the_bot_to_ask_the_person_to_take_over_with_a_question_card() {
+        assert!(NOTE_HANDOFF.contains("ask_user") && NOTE_HANDOFF.contains("我完成了"));
+        assert!(given_back().contains("screenshot"));
+    }
 
     #[test]
     fn every_reason_the_screen_is_not_ready_has_a_sentence_with_its_details() {
