@@ -38,37 +38,61 @@ async fn pause(ms: u64) {
     tokio::time::sleep(Duration::from_millis(ms)).await;
 }
 
-/// Open the browser, go to a page by its address, click, type Chinese, scroll, select by dragging, close.
-pub async fn browser(e: &mut Eval) {
+pub fn page_url(e: &Eval, name: &str) -> String {
+    format!("file://{}", e.dir.join(name).display())
+}
+
+pub fn write_pages(e: &Eval) {
     let _ = std::fs::write(e.dir.join("home.html"), HOME);
     let _ = std::fs::write(e.dir.join("two.html"), TWO);
-    let home = e.dir.join("home.html");
-    let url = format!("file://{}", home.display());
-    let cases = [(
-        "chromium",
-        json!({"action":"open_app","app":"chromium","file":url}),
-    )];
-    for (label, args) in cases {
-        e.step(&format!("open browser ({label})"), args, any).await;
-    }
+}
+
+/// What the clipboard holds now (read with `wl-paste`, only to check the result).
+pub fn clipboard() -> String {
+    std::process::Command::new("wl-paste")
+        .arg("--no-newline")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default()
+}
+
+/// Open the browser on a page, follow a link, go to an address by typing it, fill a field, scroll, select by dragging and copy.
+pub async fn browse_and_copy(e: &mut Eval) {
+    write_pages(e);
+    let url = page_url(e, "home.html");
+    let args = json!({"action":"open_app","app":"chromium","file":url});
+    e.step("open browser on a page", args, any).await;
     pause(2500).await;
-    let shot = e
-        .step(
-            "look at the page",
-            json!({"action":"screenshot"}),
-            title_has("Home Page"),
-        )
-        .await;
+    e.step(
+        "look at the page",
+        json!({"action":"screenshot"}),
+        title_has("Home Page"),
+    )
+    .await;
     typing(e).await;
-    // click the link by its number
-    let link = id_of(&shot.text, "Go to page two");
-    let args = match link {
-        Some(id) => json!({"action":"click","id":id}),
-        None => json!({"action":"click","name":"Go to page two"}),
-    };
+    follow_link(e, &url).await;
+    fill_field(e).await;
+    scroll_page(e).await;
+    drag_select(e).await;
+    // a call that names the machine (the host) goes through the same tool the same way
+    let named = json!({"action":"screenshot","machine":"host"});
+    e.step("look with machine=host", named, any).await;
+}
+
+pub async fn close_tab(e: &mut Eval) {
+    e.step("close the tab", json!({"action":"key","key":"ctrl+w"}), any)
+        .await;
+    pause(500).await;
+}
+
+async fn follow_link(e: &mut Eval, url: &str) {
+    let link = id_of(&e.last, "Go to page two");
+    let args = link.map_or(
+        json!({"action":"click","name":"Go to page two"}),
+        |id| json!({"action":"click","id":id}),
+    );
     e.step("click the link by number", args, title_has("Page Two"))
         .await;
-    // the address bar: ctrl+l, the address, enter
     e.step(
         "focus the address bar",
         json!({"action":"key","key":"ctrl+l"}),
@@ -84,36 +108,35 @@ pub async fn browser(e: &mut Eval) {
     )
     .await;
     pause(800).await;
-    let shot = e
-        .step("look again", json!({"action":"screenshot"}), any)
+}
+
+async fn fill_field(e: &mut Eval) {
+    e.step("look again", json!({"action":"screenshot"}), any)
         .await;
-    let field = id_of(&shot.text, "Type here");
-    let args = match field {
-        Some(id) => json!({"action":"type","id":id,"text":"你好 AnyBot 123"}),
-        None => json!({"action":"type","name":"Type here","text":"你好 AnyBot 123"}),
-    };
+    let args = id_of(&e.last, "Type here").map_or(
+        json!({"action":"type","name":"Type here","text":"你好 AnyBot 123"}),
+        |id| json!({"action":"type","id":id,"text":"你好 AnyBot 123"}),
+    );
     e.step(
         "type Chinese into the field",
         args,
         title_has("typed:你好 AnyBot 123"),
     )
     .await;
+}
+
+async fn scroll_page(e: &mut Eval) {
+    let down = json!({"action":"scroll","direction":"down","amount":10});
+    e.step("scroll down", down, any).await;
+    pause(600).await;
     e.step(
-        "scroll down",
-        json!({"action":"scroll","direction":"down","amount":10}),
+        "look: the page scrolled",
+        json!({"action":"screenshot"}),
         title_has("scrolled:"),
     )
     .await;
-    e.step(
-        "scroll up",
-        json!({"action":"scroll","direction":"up","amount":20}),
-        any,
-    )
-    .await;
-    drag_select(e).await;
-    e.step("close the tab", json!({"action":"key","key":"ctrl+w"}), any)
-        .await;
-    pause(500).await;
+    let up = json!({"action":"scroll","direction":"up","amount":20});
+    e.step("scroll up", up, any).await;
 }
 
 /// Select a sentence of the page by dragging over it (the sentence's place is read from the elements, else a guess).
@@ -125,7 +148,7 @@ async fn drag_select(e: &mut Eval) {
         .text
         .lines()
         .find(|l| l.contains("The quick brown fox"));
-    let (x, y) = line
+    let (_, y) = line
         .and_then(|l| {
             l.rsplit_once('(')
                 .map(|(_, c)| c.trim_end_matches(')').to_owned())
@@ -136,46 +159,16 @@ async fn drag_select(e: &mut Eval) {
         })
         .and_then(|(a, b)| a.zip(b))
         .unwrap_or((300, 250));
-    let args = json!({"action":"drag","x":x - 150,"y":y,"to_x":x + 150,"to_y":y});
+    let args = json!({"action":"drag","x":17,"y":y,"to_x":400,"to_y":y});
     e.step("drag across the sentence", args, title_has("sel:"))
         .await;
-}
-
-/// Open a document in Writer, type, save, read the file back, close.
-pub async fn writer(e: &mut Eval) {
-    let file = e.dir.join("hello.fodt");
-    let body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" office:version=\"1.3\" office:mimetype=\"application/vnd.oasis.opendocument.text\"><office:body><office:text><text:p>start</text:p></office:text></office:body></office:document>";
-    let _ = std::fs::write(&file, body);
-    let args = json!({"action":"open_app","app":"soffice","file":file.display().to_string()});
-    e.step("open Writer with a file", args, any).await;
-    pause(4000).await;
-    e.step("look at Writer", json!({"action":"screenshot"}), any)
+    e.step("copy", json!({"action":"key","key":"ctrl+c"}), any)
         .await;
-    e.step(
-        "move to the end of the text",
-        json!({"action":"key","key":"ctrl+End"}),
-        any,
-    )
-    .await;
-    let text = "AnyBot 評測 123 ok";
-    e.step("type text", json!({"action":"type","text":text}), any)
-        .await;
-    e.step("save", json!({"action":"key","key":"ctrl+s"}), any)
-        .await;
-    pause(1500).await;
-    e.step("look after saving", json!({"action":"screenshot"}), any)
-        .await;
-    let saved = std::fs::read_to_string(&file).unwrap_or_default();
-    let ok = saved.contains(text);
-    eprintln!("file holds the text: {ok}");
-    e.step("close Writer", json!({"action":"key","key":"ctrl+q"}), any)
-        .await;
-    pause(1000).await;
-    let last = e.rows.last().map_or(0, |r| r.n);
-    if let Some(r) = e.rows.iter_mut().find(|r| r.n == last) {
-        r.note = format!("file holds the typed text: {ok}");
-        r.ok = r.ok && ok;
-    }
+    pause(300).await;
+    let held = clipboard();
+    let ok = held.trim().len() > 20
+        && "The quick brown fox jumps over the lazy dog".contains(held.trim());
+    e.mark_last(ok, &format!("clipboard: {held}"));
 }
 
 /// Long text, as a person would type it: the field must end up with every character (the page copies it into the title).
@@ -229,6 +222,42 @@ pub async fn sweep(e: &mut Eval) {
         e.dir.join("sweep.txt"),
         format!("missing: {missing}\ngot: {got}\n"),
     );
+    e.step("close the tab", json!({"action":"key","key":"ctrl+w"}), any)
+        .await;
+}
+
+/// Only the wheel: with no target, over the page's own element, and with a point.
+pub async fn wheel(e: &mut Eval) {
+    let _ = std::fs::write(e.dir.join("home.html"), HOME);
+    let url = format!("file://{}", e.dir.join("home.html").display());
+    e.step(
+        "open browser",
+        json!({"action":"open_app","app":"chromium","file":url}),
+        any,
+    )
+    .await;
+    pause(2500).await;
+    e.step("look", json!({"action":"screenshot"}), any).await;
+    e.step(
+        "scroll with no target",
+        json!({"action":"scroll","direction":"down","amount":10}),
+        any,
+    )
+    .await;
+    pause(800).await;
+    e.step(
+        "look after no-target scroll",
+        json!({"action":"screenshot"}),
+        title_has("scrolled:"),
+    )
+    .await;
+    e.step(
+        "scroll back up",
+        json!({"action":"scroll","direction":"up","amount":30}),
+        any,
+    )
+    .await;
+    pause(800).await;
     e.step("close the tab", json!({"action":"key","key":"ctrl+w"}), any)
         .await;
 }

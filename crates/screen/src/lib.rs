@@ -37,7 +37,7 @@ mod xkb;
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 pub use batch::switches_programs;
 pub use cua::{Cua, Out};
-pub use desktop::{native_here, opener};
+pub use desktop::{native_here, native_with, opener};
 pub use frame::Frame;
 pub use input::{Button, Input};
 pub use live::{LIVE_EDGE, Picture, input_act, picture, picture_unless};

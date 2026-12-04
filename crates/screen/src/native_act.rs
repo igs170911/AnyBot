@@ -112,7 +112,13 @@ impl Native {
             Some(f) => json!({"name": name, "additional_arguments": [f]}),
             None => json!({"name": name}),
         };
-        self.cua.call("launch_app", args).await.map(|_| ())
+        match self.cua.call("launch_app", args).await {
+            Ok(_) => Ok(()),
+            // a slow program (LibreOffice's first start) is handed off but its window is not there within the driver's
+            // own 8 seconds: it did start, and the tool waits for the window itself (#514)
+            Err(Error::Failed(why)) if why.contains("could not be confirmed") => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     async fn call_act(&self, tool: &str, args: Value) -> Result<()> {

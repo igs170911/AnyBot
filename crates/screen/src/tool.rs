@@ -67,6 +67,10 @@ pub fn schema() -> Value {
         "steps".to_owned(),
         json!({ "type": "array", "items": step, "description": "batch: 2 to 16 steps, each like a call of its own (no open_app, no switching programs)" }),
     );
+    props.insert(
+        "machine".to_owned(),
+        json!({ "type": "string", "description": "the machine whose screen to use: its name or alias, or host for the one AnyBot runs on (default: where this conversation works now)" }),
+    );
     json!({ "type": "object", "properties": Value::Object(props), "required": ["action"] })
 }
 

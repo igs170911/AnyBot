@@ -14,8 +14,8 @@ use crate::words;
 
 /// Longest scroll in one action (FR-scr, wiki 84: 1 to 20 notches).
 const MAX_SCROLL: i64 = 20;
-/// How long `open_app` waits for the program to come to the front.
-const OPEN_WAIT: std::time::Duration = std::time::Duration::from_millis(2500);
+/// How long `open_app` waits for the program's window (a cold LibreOffice takes ten seconds and more).
+const OPEN_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
 pub(crate) fn int(args: &Value, key: &str) -> Option<i64> {
     args.get(key).and_then(Value::as_i64)
@@ -219,16 +219,37 @@ async fn key(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Stri
     Ok(words::done(&words::pressed(&combo, &front.program)))
 }
 
+/// Where to turn the wheel when nothing is named: the middle of the window in front (its biggest element, when that
+/// takes up a good part of the screen), else the middle of the screen. The middle of the screen can be the border
+/// between two windows, and the wheel then goes to the wrong one (#514).
+fn scroll_spot(seen: &Seen) -> (i32, i32) {
+    let f = &seen.shot.frame;
+    let (sw, sh) = (
+        i32::try_from(f.w).unwrap_or(i32::MAX),
+        i32::try_from(f.h).unwrap_or(i32::MAX),
+    );
+    // only the part of an element that is on the screen counts: a page's long section reaches far below it
+    let visible = |r: crate::backend::Rect| {
+        let (x0, y0) = (r.x.max(0), r.y.max(0));
+        let (x1, y1) = ((r.x + r.w).min(sw), (r.y + r.h).min(sh));
+        (x1 > x0 && y1 > y0).then_some((x0, y0, x1 - x0, y1 - y0))
+    };
+    let big = seen
+        .view
+        .0
+        .iter()
+        .filter_map(|e| visible(e.el.rect))
+        .max_by_key(|(_, _, w, h)| i64::from(*w) * i64::from(*h))
+        .filter(|(_, _, w, h)| i64::from(*w) * i64::from(*h) * 10 >= i64::from(sw) * i64::from(sh));
+    big.map_or((sw / 2, sh / 2), |(x, y, w, h)| (x + w / 2, y + h / 2))
+}
+
 async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
     let seen = s.look(ctx).await?;
     let hit = if has_target(args) {
         pick(&seen, args, "")?
     } else {
-        let f = &seen.shot.frame;
-        let at = (
-            i32::try_from(f.w / 2).unwrap_or(0),
-            i32::try_from(f.h / 2).unwrap_or(0),
-        );
+        let at = scroll_spot(&seen);
         Hit {
             el: seen.view.at(at.0, at.1).cloned(),
             at,
@@ -285,6 +306,7 @@ async fn open_app(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String,
         text: String::new(),
     };
     s.ask(ctx, "operate", &f).await?;
+    let before = s.front().await.ok();
     send(
         s,
         Act::OpenApp {
@@ -296,7 +318,11 @@ async fn open_app(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String,
     let end = std::time::Instant::now() + OPEN_WAIT;
     loop {
         let front = s.front().await?;
-        if front.program.to_lowercase().contains(&name.to_lowercase()) {
+        // the program is in front by the name it was asked for, or something new came to the front (a program's own
+        // name often is not what it asked for: `soffice` shows up as `libreoffice-startcenter`)
+        if front.program.to_lowercase().contains(&name.to_lowercase())
+            || before.as_ref().is_some_and(|b| *b != front)
+        {
             return Ok(words::done(&words::opened(&name)));
         }
         if std::time::Instant::now() >= end {

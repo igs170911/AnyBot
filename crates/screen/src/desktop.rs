@@ -69,7 +69,13 @@ fn platform_input() -> Result<Found, NotReady> {
 
 /// The backend of this computer on the driver at a path (the same one `opener` opens; the evaluation of #514 keeps it as a `Native` to ask what was used).
 pub fn native_here(exe: PathBuf) -> Result<Native, NotReady> {
-    let (input, env) = platform_input()?;
+    native_with(exe, Vec::new())
+}
+
+/// The same, with more variables for the programs the driver starts (the evaluation gives them a settings folder of their own).
+pub fn native_with(exe: PathBuf, more: Vec<(String, String)>) -> Result<Native, NotReady> {
+    let (input, mut env) = platform_input()?;
+    env.extend(more);
     let scratch = exe
         .parent()
         .map_or_else(|| PathBuf::from("shots"), |p| p.join("shots"));

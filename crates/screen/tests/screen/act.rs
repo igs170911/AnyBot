@@ -235,3 +235,36 @@ async fn open_app_gives_a_web_address_to_the_program_as_it_is_and_reads_a_file_a
         matches!(w.fake.acts().last(), Some(Act::OpenApp { file: Some(f), .. }) if f == "/srv/notes/a.html")
     );
 }
+
+#[tokio::test]
+async fn a_scroll_that_names_nothing_turns_the_wheel_in_the_window_in_front_not_the_screen_middle()
+{
+    let scene = r#"{"width": 1280, "height": 720, "start": "web", "screens": {
+        "web": {"program": "chromium", "title": "Page", "elements": [
+            {"key": "frame", "role": "frame", "name": "Page", "rect": [800, 0, 480, 720]},
+            {"key": "link", "role": "link", "name": "x", "rect": [820, 20, 50, 20]}]}}}"#;
+    let fake = anybot_screen::test_support::FakeScreen::new(scene);
+    let screen = anybot_screen::Screen::new(
+        std::sync::Arc::new(fake.clone()),
+        std::sync::Arc::new(anybot_tools::test_support::AllowAll),
+    )
+    .with_settle(std::time::Duration::ZERO);
+    let check: std::sync::Arc<dyn anybot_tools::PermitCheck> =
+        std::sync::Arc::new(anybot_tools::test_support::AcceptAll);
+    let tool = screen.tools(&check).remove(0);
+    let s = anybot_tools::test_support::setup("screen-scroll-spot", 0).await;
+    let (ctx, _stop) = s.ctx("c1");
+    let out = tool.run(json!({"action": "scroll"}), ctx).await;
+    assert!(!out.is_error, "{}", out.text);
+    assert!(
+        matches!(
+            fake.acts().as_slice(),
+            [Act::Scroll {
+                at: (1040, 360),
+                ..
+            }]
+        ),
+        "{:?}",
+        fake.acts()
+    );
+}
