@@ -8,6 +8,7 @@ use anybot_agent::Agent;
 use anybot_browser::Browser;
 use anybot_files::Files;
 use anybot_gate::PermissionGate;
+use anybot_machine::{Hub, Timing};
 use anybot_memory::Memory;
 use anybot_memory::curate::Curation;
 use anybot_provider::{AcpPool, Backoff};
@@ -115,6 +116,7 @@ pub struct AppState {
     pusher: Pusher,
     logs: Logs,
     skill_remote: anybot_skills::Remote,
+    hub: Hub,
 }
 
 impl AppState {
@@ -135,6 +137,7 @@ impl AppState {
         let browser = Browser::new(db.clone(), Arc::new(gate.clone())).with_vault(vault.clone());
         let (agent, files, curation) =
             make_agent(&db, &vault, backoff, &acp, &gate, &engine, &browser);
+        let hub = Hub::new(db.clone(), gate.permit_check(), Timing::default());
         Self {
             agent,
             files,
@@ -155,6 +158,7 @@ impl AppState {
             pusher: Pusher::default(),
             logs,
             skill_remote: anybot_skills::Remote::default(),
+            hub,
         }
     }
 
@@ -199,6 +203,11 @@ impl AppState {
     pub(crate) fn with_tls_names(mut self, names: Vec<String>) -> Self {
         self.tls = Tls::with_names(names);
         self
+    }
+
+    /// The hands that are connected.
+    pub(crate) fn hub(&self) -> &Hub {
+        &self.hub
     }
 
     /// The log files.

@@ -76,9 +76,9 @@ async fn a_tls_hello_while_https_is_off_is_dropped_and_the_next_visitor_still_ge
     let mut tls_hello = TcpStream::connect(addr).await.unwrap();
     tls_hello.write_all(&[0x16, 3, 1, 0, 0]).await.unwrap();
     let mut rest = Vec::new();
-    // the server closes it: no certificate to answer with
-    let n = tls_hello.read_to_end(&mut rest).await.unwrap_or(0);
-    assert_eq!(n, 0);
+    // the server closes it: no certificate to answer with (at most a TLS alert, record type 0x15)
+    let _ = tls_hello.read_to_end(&mut rest).await;
+    assert!(rest.is_empty() || rest[0] == 0x15, "{rest:?}");
     let mut plain = TcpStream::connect(addr).await.unwrap();
     plain.write_all(b"x").await.unwrap();
     let (_, peer) = mux.accept().await;

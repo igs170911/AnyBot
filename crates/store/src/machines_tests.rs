@@ -57,7 +57,7 @@ async fn a_pair_code_is_used_once_runs_out_and_is_burnt_by_guesses() {
     );
 }
 
-// FR-mach-5, FR-mach-9, FR-mach-11
+// FR-mach-5, FR-mach-9
 #[tokio::test]
 async fn a_hand_is_kept_by_key_hash_and_removed_for_good() {
     let db = Db::open(&temp_dir("machines-hand")).unwrap();

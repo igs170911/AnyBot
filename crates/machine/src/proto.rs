@@ -1,0 +1,159 @@
+//! The messages between the host and a hand: one JSON object per WebSocket text frame.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::Caps;
+
+/// A result longer than this many characters is sent in pieces.
+pub const CHUNK_CHARS: usize = 200_000;
+/// A file goes over in pieces of this many bytes (before base64).
+pub const BLOB_BYTES: usize = 192 * 1024;
+
+/// Every message either side sends; the `t` field says which.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum Msg {
+    /// Hand to host: first message of a new machine, with the code from the host's page.
+    Pair {
+        code: String,
+        name: String,
+        caps: Caps,
+    },
+    /// Hand to host: first message of a machine that paired before.
+    Hello { key: String, caps: Caps },
+    /// Host to hand: the code was good; keep the key and the root certificate.
+    Paired {
+        machine_id: i64,
+        key: String,
+        root_pem: String,
+        host_name: String,
+    },
+    /// Host to hand: the code was not taken (`closed` or `wrong`).
+    PairFailed { reason: String },
+    /// Host to hand: connected; permits of this session are signed with `session_key`.
+    Ready {
+        machine_id: i64,
+        name: String,
+        session_key: String,
+    },
+    /// Host to hand: not let in (`unknown_key` or `update`).
+    Rejected {
+        reason: String,
+        host_version: String,
+    },
+    /// Host to hand: this machine was removed; forget the key.
+    Removed,
+    /// Both ways, every 10 seconds.
+    Beat,
+    /// Host to hand: run a tool; `permit` is what the gate allowed, signed for this session.
+    Call {
+        id: String,
+        tool: String,
+        args: Value,
+        permit: String,
+        bot_id: i64,
+        thread_id: i64,
+        turn_id: i64,
+        step: u32,
+        call_id: String,
+        /// A secret to type once (FR-sec-18); never kept after the call.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fill: Option<Value>,
+    },
+    /// Host to hand: stop the call.
+    Cancel { id: String },
+    /// Hand to host: the output so far of a running command.
+    Progress { id: String, text: String },
+    /// Hand to host: a call ended; its text follows in `chunks` pieces.
+    Done {
+        id: String,
+        is_error: bool,
+        detail: Option<Value>,
+        chunks: u32,
+    },
+    /// Hand to host: one piece of a result text.
+    Chunk { id: String, seq: u32, text: String },
+    /// Hand to host: one piece of a file (`send_file`), base64.
+    Blob {
+        id: String,
+        seq: u32,
+        data: String,
+        last: bool,
+    },
+    /// Hand to host: a live stream (the headless browser's picture, the screen), for later.
+    Stream {
+        id: String,
+        kind: String,
+        data: String,
+    },
+}
+
+impl Msg {
+    /// The frame text.
+    pub fn to_text(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+
+    /// Read a frame; `None` for what is not a message.
+    pub fn parse(text: &str) -> Option<Self> {
+        serde_json::from_str(text).ok()
+    }
+}
+
+/// `text` in pieces of at most [`CHUNK_CHARS`] characters, none when it is empty.
+pub fn split(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut piece = String::new();
+    let mut n = 0;
+    for ch in text.chars() {
+        piece.push(ch);
+        n += 1;
+        if n == CHUNK_CHARS {
+            out.push(std::mem::take(&mut piece));
+            n = 0;
+        }
+    }
+    if !piece.is_empty() {
+        out.push(piece);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_message_round_trips_and_garbage_is_not_one() {
+        let m = Msg::Call {
+            id: "1".into(),
+            tool: "shell".into(),
+            args: json!({"command": "true"}),
+            permit: "p".into(),
+            bot_id: 2,
+            thread_id: 3,
+            turn_id: 4,
+            step: 5,
+            call_id: "c".into(),
+            fill: None,
+        };
+        assert_eq!(Msg::parse(&m.to_text()), Some(m));
+        assert_eq!(Msg::parse("not json"), None);
+        assert_eq!(Msg::parse("{\"t\":\"nope\"}"), None);
+        assert_eq!(Msg::parse(&Msg::Beat.to_text()), Some(Msg::Beat));
+    }
+
+    // big results go in pieces
+    #[test]
+    fn a_long_text_is_split_and_joins_back() {
+        let text: String = "字".repeat(CHUNK_CHARS * 2 + 5);
+        let parts = split(&text);
+        assert_eq!(parts.len(), 3);
+        assert!(parts.iter().all(|p| p.chars().count() <= CHUNK_CHARS));
+        assert_eq!(parts.concat(), text);
+        assert!(split("").is_empty());
+    }
+}
