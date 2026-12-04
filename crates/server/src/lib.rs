@@ -16,6 +16,7 @@ mod screen_hold;
 mod state;
 mod static_files;
 mod tls;
+mod video;
 
 #[cfg(test)]
 mod test_push;

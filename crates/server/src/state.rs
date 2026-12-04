@@ -128,6 +128,7 @@ pub struct AppState {
     browser: Browser,
     screen: Screen,
     hold: ScreenHold,
+    video: crate::video::Video,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
@@ -172,6 +173,7 @@ impl AppState {
             Arc::new(gate.clone()),
         );
         let hold = ScreenHold::default();
+        let video = crate::video::Video::new(&data_dir);
         let (agent, files, curation) = make_agent(
             &db,
             &vault,
@@ -190,6 +192,7 @@ impl AppState {
             browser,
             screen,
             hold,
+            video,
             acp,
             db,
             vault,
@@ -338,6 +341,11 @@ impl AppState {
     }
 
     /// Who has the screen of each machine, and which ones the person drives.
+    /// The live video of the screens being watched.
+    pub(crate) fn video(&self) -> &crate::video::Video {
+        &self.video
+    }
+
     pub(crate) fn screen_hold(&self) -> &ScreenHold {
         &self.hold
     }

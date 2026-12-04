@@ -13,6 +13,7 @@ use crate::backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, 
 use crate::cua::Cua;
 use crate::frame::Frame;
 use crate::input::Input;
+use crate::shoot::Shoot;
 
 /// What sees and drives this computer's screen.
 pub struct Native {
@@ -21,6 +22,8 @@ pub struct Native {
     pub(crate) input: Option<Arc<dyn Input>>,
     pub(crate) screen: Mutex<(i32, i32)>,
     scratch: PathBuf,
+    /// A quick way to look at the whole screen (for the live view); without it the driver's screenshot is used.
+    shooter: Option<Arc<dyn Shoot>>,
     /// Whether to ask the driver which system permissions the app has (macOS).
     permissions: bool,
 }
@@ -146,8 +149,38 @@ impl Native {
             input,
             screen: Mutex::new((0, 0)),
             scratch,
+            shooter: None,
             permissions: false,
         }
+    }
+
+    /// Look at the screen for the live view with `shooter` instead of the driver's screenshot, which takes much longer.
+    #[must_use]
+    pub fn with_shooter(mut self, shooter: Option<Arc<dyn Shoot>>) -> Self {
+        self.shooter = shooter;
+        self
+    }
+
+    /// The screen for the live view: the quick look when there is one, in the size the driver reports the screen in
+    /// (a scaled desktop copies more pixels than it has points), else the driver's screenshot.
+    async fn live_frame(&self) -> Result<Frame> {
+        let known = *lock(&self.screen);
+        let Some(shooter) = self.shooter.clone().filter(|_| known.0 > 0 && known.1 > 0) else {
+            return self.desktop().await;
+        };
+        let shot = tokio::task::spawn_blocking(move || shooter.shoot()).await;
+        let Ok(Ok(frame)) = shot else {
+            return self.desktop().await;
+        };
+        let (w, h) = (
+            u32::try_from(known.0).unwrap_or(1),
+            u32::try_from(known.1).unwrap_or(1),
+        );
+        Ok(if (frame.w, frame.h) == (w, h) {
+            frame
+        } else {
+            frame.resized(w, h)
+        })
     }
 
     /// Say the screen is not ready while the system permissions of the app are not given (macOS:
@@ -318,7 +351,7 @@ impl Backend for Native {
     }
 
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {
-        Box::pin(self.desktop())
+        Box::pin(self.live_frame())
     }
 
     fn recheck(&self) -> BoxFuture<'_, Status> {

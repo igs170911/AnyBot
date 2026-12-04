@@ -13,6 +13,8 @@ mod frame;
 mod input;
 pub mod keys;
 mod live;
+#[cfg(target_os = "macos")]
+mod mac_shot;
 mod native;
 mod native_act;
 mod prepared;
@@ -20,12 +22,15 @@ mod provision;
 mod redact;
 mod report;
 mod screen;
+mod shoot;
 mod table;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 mod tool;
 #[cfg(target_os = "linux")]
 mod wlr;
+#[cfg(target_os = "linux")]
+mod wlr_shot;
 mod words;
 #[cfg(target_os = "linux")]
 mod x11;
@@ -38,11 +43,12 @@ pub use cua::{Cua, Out};
 pub use desktop::opener;
 pub use frame::Frame;
 pub use input::{Button, Input};
-pub use live::{LIVE_EDGE, Picture, input_act, picture, picture_unless};
+pub use live::input_act;
 pub use native::Native;
 pub use prepared::{Opener, Prepared};
 pub use provision::{Entry, Manifest, Pack, Provision, pinned};
 pub use screen::Screen;
+pub use shoot::{Shoot, rgba_of};
 pub use table::MAX_ELEMENTS;
 pub use tool::{ACTIONS, schema};
 pub use words::{given_back, in_use, stopped};

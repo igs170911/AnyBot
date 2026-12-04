@@ -27,7 +27,7 @@ async fn next(ws: &mut Socket) -> Message {
 
 // FR-scr-14, FR-scr-15
 #[tokio::test]
-async fn the_state_and_a_jpeg_come_down_and_input_goes_up_only_once_the_screen_is_taken() {
+async fn the_state_comes_down_and_input_goes_up_only_once_the_screen_is_taken() {
     let db = temp_db("live_socket");
     let fake = FakeScreen::demo();
     let state =
@@ -58,12 +58,6 @@ async fn the_state_and_a_jpeg_come_down_and_input_goes_up_only_once_the_screen_i
         (seen["screen"].as_bool(), seen["ready"].as_bool()),
         (Some(true), Some(true))
     );
-    let Message::Binary(pic) = next(&mut ws).await else {
-        panic!("then the picture");
-    };
-    // w, h, sw, sh, then a JPEG
-    assert_eq!(&pic[..8], &[5, 0, 2, 208, 5, 0, 2, 208]);
-    assert_eq!(&pic[8..10], &[0xff, 0xd8]);
     // input before taking the screen does nothing
     let at =
         json!({"x": 80, "y": 220, "w": 1280, "h": 720, "button": "left", "count": 1, "mods": []});
@@ -86,7 +80,7 @@ async fn the_state_and_a_jpeg_come_down_and_input_goes_up_only_once_the_screen_i
     assert!(put.status.is_success());
     ws.send(send("down")).await.unwrap();
     ws.send(send("up")).await.unwrap();
-    // the screen answers by changing, and the next picture comes at once
+    // the person's hand reaches the screen
     let mut changed = false;
     for _ in 0..100 {
         if fake.acts().len() == 2 {
@@ -103,13 +97,8 @@ async fn the_state_and_a_jpeg_come_down_and_input_goes_up_only_once_the_screen_i
             Act::Press { down: false, .. }
         ]
     ));
-    let mut got_picture = false;
-    for _ in 0..10 {
-        if matches!(next(&mut ws).await, Message::Binary(_)) {
-            got_picture = true;
-            break;
-        }
-    }
-    assert!(got_picture, "the clicked screen is sent");
+    // no picture on this socket: the video is WebRTC (`stream`)
+    let more = tokio::time::timeout(Duration::from_millis(400), ws.next()).await;
+    assert!(!matches!(more, Ok(Some(Ok(Message::Binary(_))))));
     ws.close(None).await.unwrap();
 }

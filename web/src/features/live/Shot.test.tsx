@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveInput } from "../../lib/liveInput";
 import { Shot } from "./Shot";
 
-const frame = { url: "blob:p", w: 800, h: 600, sw: 1600, sh: 1200 };
+const size = { w: 800, h: 600 };
 let sent: LiveInput[] = [];
 const take = vi.fn(() => Promise.resolve());
 
@@ -34,13 +34,14 @@ afterEach(() => {
 const shown = (taken = true) => {
   render(
     <Shot
-      frame={frame}
+      size={size}
       taken={taken}
-      alt="pic"
       driveLabel="drive"
       take={take}
       send={(i) => sent.push(i)}
-    />,
+    >
+      <img className="live-shot" alt="pic" src="blob:p" />
+    </Shot>,
   );
   return {
     surface: screen.getByRole("button", { name: "drive" }),

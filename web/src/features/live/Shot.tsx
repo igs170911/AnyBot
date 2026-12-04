@@ -1,6 +1,5 @@
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { keyInput, type LiveInput, modsOf } from "../../lib/liveInput";
-import type { LiveFrame } from "../../lib/liveSocket";
 import { Button } from "../../ui/Button";
 import { TextArea } from "../../ui/TextArea";
 import { reasonOf, toast } from "../../ui/toastStore";
@@ -13,22 +12,23 @@ const MOVE_EVERY_MS = 30;
  * shows, and the first of it takes the picture over (the Bot waits); a pointer only passing over is not that.
  */
 export function Shot({
-  frame,
+  size,
+  children,
   taken,
-  alt,
   driveLabel,
   take,
   send,
 }: {
-  frame: LiveFrame;
+  /** The size of the picture in `children` (a press is told in it). */
+  size: { w: number; h: number };
+  /** The picture: an `<img>` or a `<video>` with the class `live-shot`. */
+  children: ReactNode;
   taken: boolean;
-  alt: string;
   driveLabel: string;
   /** Take the picture over (the Bot pauses). */
   take: () => Promise<unknown>;
   send: (input: LiveInput) => void;
 }) {
-  const img = useRef<HTMLImageElement>(null);
   const surface = useRef<HTMLButtonElement>(null);
   const keys = useRef<HTMLTextAreaElement>(null);
   const last = useRef({ at: 0, held: 0 });
@@ -53,13 +53,16 @@ export function Shot({
   };
   /** Where in the picture a mouse event happened (it is shown scaled). */
   const at = (e: { clientX: number; clientY: number }) => {
-    const r = img.current?.getBoundingClientRect();
-    const size = { w: frame.w, h: frame.h };
-    if (!r || r.width === 0) return { x: 0, y: 0, ...size };
+    const r = surface.current
+      ?.querySelector(".live-shot")
+      ?.getBoundingClientRect();
+    const { w, h } = size;
+    if (!r || r.width === 0) return { x: 0, y: 0, w, h };
     return {
-      x: ((e.clientX - r.left) * frame.w) / r.width,
-      y: ((e.clientY - r.top) * frame.h) / r.height,
-      ...size,
+      x: ((e.clientX - r.left) * w) / r.width,
+      y: ((e.clientY - r.top) * h) / r.height,
+      w,
+      h,
     };
   };
   const move = (e: MouseEvent | React.MouseEvent) => {
@@ -110,17 +113,6 @@ export function Shot({
     if (keys.current) keys.current.value = "";
     if (text) go({ type: "text", text });
   };
-  const picture = (
-    <img
-      ref={img}
-      className="live-shot"
-      alt={alt}
-      src={frame.url}
-      width={frame.w || undefined}
-      height={frame.h || undefined}
-      draggable={false}
-    />
-  );
   return (
     <div className="live-drive-box">
       <Button
@@ -134,7 +126,7 @@ export function Shot({
         }}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {picture}
+        {children}
       </Button>
       <TextArea
         ref={keys}

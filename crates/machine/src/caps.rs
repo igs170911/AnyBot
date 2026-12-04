@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// The version of the wire protocol; a hand and a host that differ do not talk (FR-mach-10).
-pub const PROTOCOL: u32 = 3;
+pub const PROTOCOL: u32 = 4;
 
 /// Whether the screen tool can be used on a machine, and why not (FR-scr-24).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

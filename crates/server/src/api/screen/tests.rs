@@ -166,3 +166,44 @@ async fn the_input_is_written_as_a_record_without_the_text_typed() {
     assert_eq!(inputs.len(), 1);
     assert!(inputs[0].contains("text") && !inputs[0].contains("hunter2"));
 }
+
+/// What Chromium offers for a receive-only video, with a made-up certificate fingerprint.
+const OFFER: &str = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\n\
+m=video 9 UDP/TLS/RTP/SAVPF 102\r\nc=IN IP4 0.0.0.0\r\na=rtcp:9 IN IP4 0.0.0.0\r\n\
+a=ice-ufrag:abcd\r\na=ice-pwd:abcdefghijklmnopqrstuvwx\r\n\
+a=fingerprint:sha-256 00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF\r\n\
+a=setup:actpass\r\na=mid:0\r\na=recvonly\r\na=rtcp-mux\r\na=rtpmap:102 H264/90000\r\n\
+a=rtcp-fb:102 nack\r\na=rtcp-fb:102 nack pli\r\n\
+a=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f\r\n";
+
+// FR-scr-14
+#[tokio::test]
+async fn an_offer_for_the_hosts_screen_is_answered_and_a_bad_one_or_a_broken_screen_is_refused() {
+    let db = temp_db("screen_stream_offer");
+    let fake = FakeScreen::demo();
+    let state =
+        AppState::new(db.clone(), vault_of(&db)).with_screen_backend(Arc::new(fake.clone()));
+    let mut c = Client::with_state(db, state.clone());
+    let r = c
+        .post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let path = "/api/machines/1/screen/stream";
+    let r = c.post(path, json!({"sdp": OFFER})).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    let answer = r.json["sdp"].as_str().unwrap_or_default();
+    assert!(
+        answer.contains("H264") && answer.contains("a=candidate"),
+        "{answer}"
+    );
+    assert_eq!(state.video().streams.viewers(1), 1);
+    let r = c.post(path, json!({"sdp": "nonsense"})).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(r.json["code"], "screen_stream");
+    fake.set_status(anybot_screen::Status::NotReady(
+        anybot_screen::NotReady::new("permission"),
+    ));
+    let r = c.post(path, json!({"sdp": OFFER})).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.json["code"], "screen_none");
+}

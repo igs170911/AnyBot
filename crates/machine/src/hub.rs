@@ -382,6 +382,7 @@ impl Hub {
                         None => {}
                     }
                 }
+                Some(video) = link.media_rx.recv() => watch::deliver_media(live, video),
                 _ = tick.tick() => {
                     if !link.send(&Msg::Beat).await { return; }
                 }

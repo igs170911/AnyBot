@@ -7,14 +7,16 @@ use std::time::Duration;
 
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
-    AtomEnum, ConnectionExt as _, GetKeyboardMappingReply, Keycode, Window,
+    AtomEnum, ConnectionExt as _, GetKeyboardMappingReply, ImageFormat, Keycode, Window,
 };
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
 
 use crate::backend::{App, Error, Result};
+use crate::frame::Frame;
 use crate::input::{Button, Input};
 use crate::keys::{ALT, CTRL, SHIFT, SUPER, keysym_of_char};
+use crate::shoot::{Shoot, rgba_of};
 
 const KEY_PRESS: u8 = 2;
 const KEY_RELEASE: u8 = 3;
@@ -27,6 +29,8 @@ const STEP: Duration = Duration::from_millis(8);
 pub struct X11 {
     conn: RustConnection,
     root: Window,
+    /// The size of the root window, in pixels.
+    size: (u16, u16),
     lock: Mutex<()>,
 }
 
@@ -37,11 +41,16 @@ fn failed(why: impl std::fmt::Display) -> Error {
 /// Connect to the X11 desktop of this session when it has XTest.
 pub fn probe() -> Option<X11> {
     let (conn, num) = RustConnection::connect(None).ok()?;
-    let root = conn.setup().roots.get(num)?.root;
+    let screen = conn.setup().roots.get(num)?;
+    let (root, size) = (
+        screen.root,
+        (screen.width_in_pixels, screen.height_in_pixels),
+    );
     conn.xtest_get_version(2, 2).ok()?.reply().ok()?;
     Some(X11 {
         conn,
         root,
+        size,
         lock: Mutex::new(()),
     })
 }
@@ -188,6 +197,31 @@ impl X11 {
 
 fn guard(m: &Mutex<()>) -> std::sync::MutexGuard<'_, ()> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Shoot for X11 {
+    fn name(&self) -> &'static str {
+        "x11-getimage"
+    }
+
+    fn shoot(&self) -> Result<Frame> {
+        let (w, h) = self.size;
+        let image = self
+            .conn
+            .get_image(ImageFormat::Z_PIXMAP, self.root, 0, 0, w, h, !0)
+            .map_err(failed)?
+            .reply()
+            .map_err(failed)?;
+        // a 24-bit screen is sent as four bytes a pixel, blue first
+        let stride = usize::from(w) * 4;
+        let rgba = rgba_of(&image.data, (usize::from(w), usize::from(h)), stride, true)
+            .ok_or_else(|| failed("a short picture"))?;
+        Ok(Frame {
+            w: u32::from(w),
+            h: u32::from(h),
+            rgba,
+        })
+    }
 }
 
 impl Input for X11 {

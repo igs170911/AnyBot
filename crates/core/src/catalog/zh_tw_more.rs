@@ -96,6 +96,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.screen_not_taken", "還沒按「我來操作」"),
     ("err.screen_input", "這個操作送不到螢幕"),
     ("err.screen_none", "這台機器現在沒辦法操作螢幕"),
+    ("err.screen_stream", "即時畫面開不起來：{why}"),
     ("err.browser_not_taken", "還沒按「我來操作」"),
     ("err.browser_input", "這個操作送不過去"),
     ("err.service_gone", "這個服務已經不存在"),

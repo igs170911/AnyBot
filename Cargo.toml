@@ -52,6 +52,10 @@ debug = false
 opt-level = 3
 
 # the live view of a screen decodes, shrinks and encodes a desktop picture three times a second (#127)
+# the live video shrinks and converts a desktop picture thirty times a second (#518)
+[profile.dev.package.anybot-stream]
+opt-level = 3
+
 [profile.dev.package.png]
 opt-level = 3
 
@@ -68,9 +72,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.simd-adler32]
-opt-level = 3
-
-[profile.dev.package.jpeg-encoder]
 opt-level = 3
 
 [profile.dev.package.anybot-screen]

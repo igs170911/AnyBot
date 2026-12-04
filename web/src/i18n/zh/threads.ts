@@ -93,6 +93,7 @@ export const threads = {
     screenTitle: "{machine} 的螢幕",
     screenAlt: "{machine} 的螢幕現在的畫面",
     screenNone: "這台機器沒有螢幕",
+    streamFail: "即時畫面開不起來：{why}",
     screenDrive: "點這裡操作 {machine} 的螢幕",
   },
 };

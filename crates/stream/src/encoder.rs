@@ -1,0 +1,121 @@
+//! The H.264 encoder: Cisco's OpenH264 loaded from the pinned file, behind a trait so the rest runs
+//! (and is tested) without it.
+
+use std::path::Path;
+
+use openh264::OpenH264API;
+use openh264::encoder::{
+    BitRate, Encoder as Cisco, EncoderConfig, FrameRate, RateControlMode, UsageType,
+};
+use openh264::formats::YUVSource;
+
+use crate::Error;
+use crate::yuv::I420;
+
+impl YUVSource for I420 {
+    fn dimensions(&self) -> (usize, usize) {
+        (self.w, self.h)
+    }
+    fn strides(&self) -> (usize, usize, usize) {
+        (self.w, self.w / 2, self.w / 2)
+    }
+    fn y(&self) -> &[u8] {
+        &self.y
+    }
+    fn u(&self) -> &[u8] {
+        &self.u
+    }
+    fn v(&self) -> &[u8] {
+        &self.v
+    }
+}
+
+/// Turns pictures into H.264 access units (Annex B, each with its start codes).
+pub trait Encoder: Send {
+    /// The access unit of `pic`; an IDR (a picture a viewer can start from) when `key`.
+    /// Empty when the encoder skipped the picture.
+    fn encode(&mut self, pic: &I420, key: bool) -> Result<Vec<u8>, Error>;
+}
+
+/// Makes an encoder for pictures of a size.
+pub trait Make: Send + Sync {
+    fn make(&self, w: usize, h: usize) -> Result<Box<dyn Encoder>, Error>;
+}
+
+/// The bit rate the screen is encoded at, and the frame rate it is meant for.
+const KBPS: u32 = 4000;
+const FPS: f32 = 30.0;
+
+/// Cisco's encoder.
+pub struct H264(Cisco);
+
+impl H264 {
+    /// Load the library at `lib` (it must be Cisco's build: the crate compares it with Cisco's checksums).
+    pub fn open(lib: &Path) -> Result<Self, Error> {
+        let api =
+            OpenH264API::from_blob_path(lib).map_err(|e| Error::NotReady { why: e.to_string() })?;
+        let cfg = EncoderConfig::new()
+            .usage_type(UsageType::ScreenContentRealTime)
+            .rate_control_mode(RateControlMode::Bitrate)
+            .bitrate(BitRate::from_bps(KBPS * 1000))
+            .max_frame_rate(FrameRate::from_hz(FPS))
+            .skip_frames(false);
+        Cisco::with_api_config(api, cfg)
+            .map(Self)
+            .map_err(|e| Error::Encode(e.to_string()))
+    }
+}
+
+impl Encoder for H264 {
+    fn encode(&mut self, pic: &I420, key: bool) -> Result<Vec<u8>, Error> {
+        if key {
+            self.0.force_intra_frame();
+        }
+        self.0
+            .encode(pic)
+            .map(|bits| bits.to_vec())
+            .map_err(|e| Error::Encode(e.to_string()))
+    }
+}
+
+/// Makes Cisco encoders from one loaded library file.
+pub struct CiscoMaker {
+    lib: std::path::PathBuf,
+}
+
+impl CiscoMaker {
+    pub fn new(lib: std::path::PathBuf) -> Self {
+        Self { lib }
+    }
+}
+
+impl Make for CiscoMaker {
+    fn make(&self, _w: usize, _h: usize) -> Result<Box<dyn Encoder>, Error> {
+        H264::open(&self.lib).map(|e| Box::new(e) as Box<dyn Encoder>)
+    }
+}
+
+/// An encoder that needs nothing downloaded: every picture is the same small recorded IDR, so a page
+/// has something to play (for the tests; the picture does not show the screen).
+#[cfg(any(test, feature = "test-support"))]
+pub struct Fixed;
+
+#[cfg(any(test, feature = "test-support"))]
+impl Fixed {
+    /// One recorded access unit: SPS, PPS and an IDR slice of a 320×180 picture.
+    pub const AU: &'static [u8] = include_bytes!("fixed.h264");
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl Encoder for Fixed {
+    fn encode(&mut self, _pic: &I420, _key: bool) -> Result<Vec<u8>, Error> {
+        Ok(Self::AU.to_vec())
+    }
+}
+
+#[cfg(any(test, feature = "test-support"))]
+impl Make for Fixed {
+    fn make(&self, _w: usize, _h: usize) -> Result<Box<dyn Encoder>, Error> {
+        Ok(Box::new(Self))
+    }
+}

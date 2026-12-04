@@ -14,6 +14,8 @@ export type ScreenState = {
   params?: Record<string, unknown> | null;
   /** The Bot (and conversation) that has the screen now. */
   holder?: { bot: number; thread: number; name: string } | null;
+  /** Why the hand cannot send the video of its screen (it says so itself). */
+  stream_error?: string | null;
   /** The person is driving it. */
   taken?: boolean;
 };

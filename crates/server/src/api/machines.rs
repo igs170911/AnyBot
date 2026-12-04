@@ -65,6 +65,8 @@ async fn ws(
 fn pump(mut socket: WebSocket) -> Link {
     let (in_tx, rx) = mpsc::channel::<String>(256);
     let (tx, mut out_rx) = mpsc::channel::<String>(256);
+    let (media_in, media_rx) = mpsc::channel::<Vec<u8>>(8);
+    let (media_tx, mut media_out) = mpsc::channel::<Vec<u8>>(8);
     tokio::spawn(async move {
         loop {
             tokio::select! {
@@ -74,9 +76,19 @@ fn pump(mut socket: WebSocket) -> Link {
                             break;
                         }
                     }
+                    Some(Ok(Message::Binary(b))) => {
+                        if media_in.send(b.to_vec()).await.is_err() {
+                            break;
+                        }
+                    }
                     Some(Ok(Message::Close(_)) | Err(_)) | None => break,
                     Some(Ok(_)) => {}
                 },
+                Some(video) = media_out.recv() => {
+                    if socket.send(Message::Binary(video.into())).await.is_err() {
+                        break;
+                    }
+                }
                 out = out_rx.recv() => match out {
                     Some(text) => {
                         if socket.send(Message::Text(text.into())).await.is_err() {
@@ -91,7 +103,12 @@ fn pump(mut socket: WebSocket) -> Link {
             }
         }
     });
-    Link { rx, tx }
+    Link {
+        rx,
+        tx,
+        media_rx,
+        media_tx,
+    }
 }
 
 /// The address a hand should dial: the one this page was opened with, or a LAN address when it was `localhost`.

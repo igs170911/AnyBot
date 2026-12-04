@@ -206,18 +206,11 @@ impl Hand {
     }
 
     /// What the person did in a live view: on the screen, or in the tab of `thread`.
-    fn person_input(
-        &self,
-        input: Value,
-        thread: Option<i64>,
-        (running, poke): (&mut JoinSet<()>, Arc<tokio::sync::Notify>),
-    ) {
+    fn person_input(&self, input: Value, thread: Option<i64>, running: &mut JoinSet<()>) {
         match (thread, self.live.clone(), self.live_tab.clone()) {
             (None, Some(live), _) => {
                 running.spawn(async move {
                     let _ = live.input(input).await;
-                    // the screen is looked at at once, the person is waiting for it to answer
-                    poke.notify_one();
                 });
             }
             (Some(t), _, Some(tab)) => {
@@ -236,6 +229,7 @@ impl Hand {
         let mut running: JoinSet<()> = JoinSet::new();
         // the pictures of the screen and the tabs, while the host says someone watches
         let mut watching = crate::live::Watching::default();
+        let media = link.media_tx.clone();
         let from = self.db.tail_seq().await.unwrap_or(0);
         running.spawn(crate::progress::forward(
             self.db.clone(),
@@ -260,9 +254,10 @@ impl Hand {
                             if let Some(c) = cancels.get(&id) { let _ = c.send(true); }
                         }
                         Some(Msg::Watch { on, thread }) => {
-                            watching.set((on, thread), (&self.live, &self.live_tab), &out_tx);
+                            let sinks = crate::live::Sinks { out: &out_tx, media: &media };
+                            watching.set((on, thread), (&self.live, &self.live_tab), &sinks);
                         }
-                        Some(Msg::Input { input, thread }) => self.person_input(input, thread, (&mut running, watching.poke())),
+                        Some(Msg::Input { input, thread }) => self.person_input(input, thread, &mut running),
                         Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
                         Some(Msg::Removed) => return Over::Fatal(JoinError::Removed),
                         _ => {}

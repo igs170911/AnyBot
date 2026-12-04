@@ -8,13 +8,48 @@ use crate::Caps;
 /// The `kind` of a [`Msg::Stream`] that carries the output so far of a command.
 pub const PROGRESS: &str = "progress";
 
-/// The `id` of the [`Msg::Stream`] frames of a screen being watched.
+/// The `id` of the [`Msg::Stream`] frames of a tab being watched (followed by a colon and the conversation).
 pub const LIVE_STREAM: &str = "live";
-/// The `kind` of those frames; `data` is the JSON text the web page gets as a `frame` event.
-pub const LIVE_SCREEN: &str = "screen";
+/// The first byte of a binary frame that carries one H.264 access unit of the screen's video.
+pub const VIDEO: u8 = 1;
 /// The `kind` of the frames of a tab being watched (`id` is [`LIVE_STREAM`], a colon and the conversation);
 /// `data` is the JSON text of one event of the tab, `{"event": "state" | "frame", "body": …}`.
 pub const LIVE_BROWSER: &str = "browser";
+
+/// The first byte of a binary frame that says why the hand cannot send its screen's video (the rest is the reason as text).
+pub const VIDEO_ERROR: u8 = 2;
+
+/// A binary frame telling the host why the video cannot be sent.
+pub fn video_error_frame(why: &str) -> Vec<u8> {
+    let mut out = vec![VIDEO_ERROR];
+    out.extend_from_slice(why.as_bytes());
+    out
+}
+
+/// The reason in a [`video_error_frame`]; `None` for any other frame.
+pub fn parse_video_error(frame: &[u8]) -> Option<String> {
+    match frame {
+        [VIDEO_ERROR, why @ ..] => Some(String::from_utf8_lossy(why).into_owned()),
+        _ => None,
+    }
+}
+
+/// A binary video frame: [`VIDEO`], whether it is a key picture, then the access unit (Annex B).
+pub fn video_frame(key: bool, unit: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(unit.len() + 2);
+    out.push(VIDEO);
+    out.push(u8::from(key));
+    out.extend_from_slice(unit);
+    out
+}
+
+/// What a binary frame carries: whether it is a key picture and the access unit; `None` for anything else.
+pub fn parse_video(frame: &[u8]) -> Option<(bool, &[u8])> {
+    match frame {
+        [VIDEO, key, unit @ ..] if !unit.is_empty() => Some((*key == 1, unit)),
+        _ => None,
+    }
+}
 
 /// A result longer than this many characters is sent in pieces.
 pub const CHUNK_CHARS: usize = 200_000;
@@ -79,9 +114,9 @@ pub enum Msg {
     Recheck { id: String },
     /// Hand to host: what the hand can do now, after a [`Msg::Recheck`].
     Rechecked { id: String, caps: Caps },
-    /// Host to hand: start (`on`) or stop sending the picture of the screen as [`Msg::Stream`] frames
-    /// (`id` [`LIVE_STREAM`], `kind` [`LIVE_SCREEN`]); with a `thread`, of that conversation's tab
-    /// instead (`kind` [`LIVE_BROWSER`]). Every `on` sends a picture again at once.
+    /// Host to hand: start (`on`) or stop sending the video of the screen as binary frames
+    /// (see [`video_frame`]); with a `thread`, the picture of that conversation's tab as [`Msg::Stream`]
+    /// frames instead (`kind` [`LIVE_BROWSER`]). Every `on` starts again from a key picture.
     Watch {
         on: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -189,6 +224,27 @@ mod tests {
     }
 
     #[test]
+    fn a_video_error_frame_carries_the_reason_and_is_not_a_video_frame() {
+        let f = video_error_frame("no encoder");
+        assert_eq!(parse_video_error(&f).as_deref(), Some("no encoder"));
+        assert_eq!(parse_video(&f), None);
+        assert_eq!(parse_video_error(&video_frame(true, &[1])), None);
+    }
+
+    #[test]
+    fn a_video_frame_carries_its_key_flag_and_the_unit() {
+        let f = video_frame(true, &[0, 0, 0, 1, 0x65]);
+        assert_eq!(parse_video(&f), Some((true, &[0, 0, 0, 1, 0x65][..])));
+        assert_eq!(
+            parse_video(&video_frame(false, &[9])),
+            Some((false, &[9][..]))
+        );
+        assert_eq!(parse_video(&[VIDEO, 1]), None);
+        assert_eq!(parse_video(&[7, 1, 2]), None);
+        assert_eq!(parse_video(&[]), None);
+    }
+
+    #[test]
     fn watching_and_input_messages_round_trip() {
         for m in [
             Msg::Watch {
@@ -210,7 +266,7 @@ mod tests {
             },
             Msg::Stream {
                 id: LIVE_STREAM.into(),
-                kind: LIVE_SCREEN.into(),
+                kind: PROGRESS.into(),
                 data: "{}".into(),
             },
         ] {
