@@ -1,0 +1,235 @@
+//! The edges of the driver connection, the quick picture and the driver's own input (cua.rs, native.rs, native_act.rs).
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use anybot_screen::{Act, App, Backend, Button, Cua, Error, Frame, Input, Native, Result, Shoot};
+
+fn dir(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/screen-tests")
+        .join(format!("more-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    assert!(std::fs::create_dir_all(&d).is_ok());
+    d
+}
+
+fn driver(d: &Path) -> PathBuf {
+    let exe = d.join("cua-driver");
+    assert!(std::fs::hard_link(env!("CARGO_BIN_EXE_fake_cua_driver"), &exe).is_ok());
+    exe
+}
+
+fn log(d: &Path) -> String {
+    std::fs::read_to_string(d.join("cua-driver.log")).unwrap_or_default()
+}
+
+#[tokio::test]
+async fn the_connection_survives_noise_and_comes_back_after_the_driver_dies() {
+    let d = dir("cua");
+    let cua = Cua::new(driver(&d)).with_env(vec![("A".into(), "b".into())]);
+    assert!(cua.exe().ends_with("cua-driver"));
+    assert!(cua.call("junk", serde_json::json!({})).await.is_ok());
+    let e = cua.call("rpcerr", serde_json::json!({})).await;
+    assert!(matches!(e, Err(Error::Failed(w)) if w.contains("boom")));
+    let e = cua.call("die", serde_json::json!({})).await;
+    assert!(matches!(e, Err(Error::Failed(w)) if w.contains("ended")));
+    // the next call opens the driver again
+    assert!(
+        cua.call("list_windows", serde_json::json!({}))
+            .await
+            .is_ok()
+    );
+    let calls = cua.take_calls();
+    assert_eq!(calls.len(), 4);
+    assert!(cua.take_calls().is_empty());
+    cua.close().await;
+    assert!(
+        cua.call("list_windows", serde_json::json!({}))
+            .await
+            .is_ok()
+    );
+}
+
+struct Quick(Mutex<Vec<Result<Frame>>>);
+
+impl Shoot for Quick {
+    fn name(&self) -> &'static str {
+        "quick"
+    }
+    fn shoot(&self) -> Result<Frame> {
+        let mut v = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if v.is_empty() {
+            return Err(Error::Failed("gone".into()));
+        }
+        v.remove(0)
+    }
+}
+
+#[tokio::test]
+async fn the_quick_picture_is_used_once_the_screen_size_is_known_and_the_driver_covers_for_it() {
+    let d = dir("quick");
+    let quick = Arc::new(Quick(Mutex::new(vec![
+        Ok(Frame::new(1280, 800, [1, 2, 3, 255])),
+        Ok(Frame::new(640, 400, [9, 9, 9, 255])),
+        Err(Error::Failed("no".into())),
+    ])));
+    let n = Native::new(Cua::new(driver(&d)), None, d.join("shots")).with_shooter(Some(quick));
+    // the size is not known yet: the driver's own screenshot
+    let first = n.live().await.ok();
+    assert_eq!(first.map(|f| (f.w, f.h)), Some((1280, 800)));
+    assert!(log(&d).contains("get_desktop_state"));
+    let same = n.live().await.ok();
+    assert_eq!(same.map(|f| f.rgba[0]), Some(1));
+    let scaled = n.live().await.ok();
+    assert_eq!(scaled.map(|f| (f.w, f.h, f.rgba[0])), Some((1280, 800, 9)));
+    // the quick one failed: the driver's screenshot instead
+    let back = n.live().await.ok();
+    assert_eq!(back.map(|f| f.w), Some(1280));
+    assert!(n.take_pressed().is_empty());
+}
+
+#[tokio::test]
+async fn on_a_mac_the_driver_presses_everything_in_the_screens_pixels() {
+    let d = dir("driver");
+    let n = Native::new(Cua::new(driver(&d)), None, d.join("shots"));
+    let click = Act::Click {
+        at: (5, 6),
+        element: None,
+        right: true,
+        double: true,
+        mods: vec!["cmd".into()],
+    };
+    let acts = [
+        click,
+        Act::Type {
+            text: "hi".into(),
+            into: None,
+        },
+        Act::Key {
+            combo: "cmd+shift+s".into(),
+        },
+        Act::Scroll {
+            at: (1, 2),
+            lines: 99,
+        },
+        Act::Drag {
+            from: (1, 2),
+            to: (3, 4),
+        },
+        Act::Move { at: (1, 1) },
+        Act::Press {
+            at: (1, 1),
+            right: false,
+            down: true,
+            mods: vec![],
+        },
+        Act::Press {
+            at: (2, 2),
+            right: true,
+            down: false,
+            mods: vec![],
+        },
+        Act::OpenApp {
+            name: "calc".into(),
+            file: Some("/x/y.ods".into()),
+        },
+        // a slow program is handed off; the driver could not confirm its window in time
+        Act::OpenApp {
+            name: "slow".into(),
+            file: None,
+        },
+    ];
+    for a in acts {
+        assert!(n.act(a).await.is_ok());
+    }
+    let said = log(&d);
+    for want in [
+        "click",
+        "\"button\":\"right\"",
+        "\"count\":2",
+        "press_key",
+        "\"modifiers\":[\"cmd\",\"shift\"]",
+        "\"direction\":\"down\",\"scope\":\"desktop\"",
+        "\"amount\":50",
+        "drag",
+        "launch_app",
+        "/x/y.ods",
+    ] {
+        assert!(said.contains(want), "{want} in {said}");
+    }
+    let bad = n
+        .act(Act::OpenApp {
+            name: "bad".into(),
+            file: None,
+        })
+        .await;
+    assert!(matches!(bad, Err(Error::Failed(_))));
+    let typed = n
+        .act(Act::Type {
+            text: "refuse".into(),
+            into: Some(anybot_screen::Element::default()),
+        })
+        .await;
+    assert!(matches!(typed, Err(Error::Failed(w)) if w.contains("refused")));
+}
+
+#[derive(Default)]
+struct Pointer {
+    at: Mutex<Option<(i32, i32)>>,
+}
+
+impl Input for Pointer {
+    fn name(&self) -> &'static str {
+        "pointer"
+    }
+    fn set_screen(&self, _: i32, _: i32) {}
+    fn click(&self, _: (i32, i32), _: Button, _: u8, _: u32) -> Result<()> {
+        Ok(())
+    }
+    fn type_text(&self, _: &str) -> Result<()> {
+        Ok(())
+    }
+    fn key(&self, _: u32, _: u32) -> Result<()> {
+        Ok(())
+    }
+    fn scroll(&self, _: (i32, i32), _: i32) -> Result<()> {
+        Ok(())
+    }
+    fn pointer(&self, _: (i32, i32), _: Option<(Button, bool)>, _: u32) -> Result<()> {
+        Ok(())
+    }
+    fn drag(&self, _: (i32, i32), _: (i32, i32)) -> Result<()> {
+        Ok(())
+    }
+    fn cursor(&self) -> Option<(i32, i32)> {
+        *self.at.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    fn front(&self) -> Option<App> {
+        None
+    }
+}
+
+#[tokio::test]
+async fn the_pointer_is_checked_against_where_our_own_input_left_it() {
+    let d = dir("left");
+    let pointer = Arc::new(Pointer::default());
+    let n = Native::new(Cua::new(driver(&d)), Some(pointer.clone()), d.join("shots"));
+    let press = |at| Act::Press {
+        at,
+        right: false,
+        down: false,
+        mods: vec![],
+    };
+    // nothing known about the pointer: nobody is seen moving it
+    assert!(n.act(press((10, 10))).await.is_ok());
+    // it is where it was left (to within a pixel or two): go on
+    *pointer.at.lock().unwrap_or_else(PoisonError::into_inner) = Some((11, 10));
+    assert!(n.act(press((20, 20))).await.is_ok());
+    // it is somewhere else: someone moved it
+    *pointer.at.lock().unwrap_or_else(PoisonError::into_inner) = Some((300, 10));
+    let e = n.act(press((30, 30))).await;
+    assert!(matches!(e, Err(Error::NotReady(w)) if w.code == "user_active"));
+    let times = n.take_pressed();
+    assert_eq!(times.len(), 2);
+}

@@ -324,3 +324,41 @@ async fn a_packed_driver_is_unpacked_once_with_the_files_beside_it() {
     assert_eq!(ok(p.ensure().await), exe);
     assert_eq!(w.hits.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn a_prepared_screen_hands_every_call_to_the_backend_once_it_is_ready() {
+    use anybot_screen::Act;
+    let w = web().await;
+    let d = dir("pass");
+    let fake = FakeScreen::demo();
+    let b = Prepared::new(
+        prov(&d, None, manifest(&w.url, "1")),
+        Some(opener(fake.clone())),
+        true,
+    );
+    // nothing is downloaded just to find out
+    assert!(matches!(b.peek().await, Status::NotReady(n) if n.code == "not_checked"));
+    assert_eq!(w.hits.load(Ordering::SeqCst), 0);
+    let key = || Act::Key {
+        combo: "a".to_owned(),
+    };
+    assert!(b.act(key()).await.is_ok());
+    assert!(b.act_by_person(key()).await.is_ok());
+    assert!(b.live().await.is_ok());
+    assert_eq!(b.peek().await, Status::Ready);
+    assert_eq!(fake.acts().len(), 2);
+    let headless = Prepared::new(
+        prov(&d, None, manifest(&w.url, "1")),
+        Some(opener(FakeScreen::demo())),
+        false,
+    );
+    assert!(matches!(headless.peek().await, Status::NotReady(n) if n.code == "no_desktop"));
+    w.status.store(500, Ordering::SeqCst);
+    let broken = Prepared::new(
+        prov(&dir("pass2"), None, manifest(&w.url, "2")),
+        Some(opener(FakeScreen::demo())),
+        true,
+    );
+    assert!(broken.act(key()).await.is_err());
+    assert!(matches!(broken.peek().await, Status::NotReady(n) if n.code == "download_failed"));
+}

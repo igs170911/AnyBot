@@ -432,4 +432,34 @@ mod tests {
         assert_eq!((gray.w, gray.h), (1, 1));
         assert!(decode_png(b"not a png").is_err());
     }
+
+    #[test]
+    fn an_indexed_picture_is_refused() {
+        let mut out = Vec::new();
+        let mut enc = png::Encoder::new(&mut out, 1, 1);
+        enc.set_color(png::ColorType::Indexed);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.set_palette(vec![1, 2, 3]);
+        let mut w = enc.write_header().expect("header");
+        w.write_image_data(&[0]).expect("data");
+        w.finish().expect("finish");
+        assert!(decode_png(&out).is_err());
+    }
+
+    #[test]
+    fn only_enabled_elements_on_the_screen_with_a_frame_are_listed_and_a_description_names_one() {
+        let state = json!({"elements": [
+            {"role": "push_button", "description": "Save", "frame": {"x": 1, "y": 2, "w": 3, "h": 4}},
+            {"role": "x", "label": "no frame"},
+            {"role": "x", "label": "off", "frame": {"x": 5000, "y": 0, "w": 3, "h": 4}},
+            {"role": "x", "label": "disabled", "enabled": false, "frame": {"x": 1, "y": 2, "w": 3, "h": 4}},
+        ]});
+        let list = elements_of(&state, "app", (100, 100));
+        assert_eq!(list.len(), 1);
+        assert_eq!(
+            (list[0].name.as_str(), list[0].role.as_str()),
+            ("Save", "push button")
+        );
+        assert!(elements_of(&json!({}), "app", (1, 1)).is_empty());
+    }
 }

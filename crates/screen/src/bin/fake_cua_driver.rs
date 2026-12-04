@@ -33,6 +33,13 @@ fn reply(tool: &str, args: &Value) -> Value {
             json!({"content": [{"type": "text", "text": "permissions"}],
                 "structuredContent": {"accessibility": true, "screen_recording": given}})
         }
+        "launch_app" if args.get("name").and_then(Value::as_str) == Some("slow") => {
+            json!({"content": [{"type": "text", "text": "window could not be confirmed in time"}],
+                "isError": true})
+        }
+        "launch_app" if args.get("name").and_then(Value::as_str) == Some("bad") => {
+            json!({"content": [{"type": "text", "text": "no such program"}], "isError": true})
+        }
         "type_text" if args.get("text").and_then(Value::as_str) == Some("refuse") => {
             json!({"content": [{"type": "text", "text": "no"}],
                 "structuredContent": {"effect": "refused"}})
@@ -70,6 +77,20 @@ fn main() {
                     .open(log)
             {
                 let _ = writeln!(f, "{tool} {args}");
+            }
+            match tool {
+                // a driver that dies in the middle of a call, one that says a protocol error, one that talks to itself
+                "die" => std::process::exit(0),
+                "rpcerr" => {
+                    let e = json!({"jsonrpc": "2.0", "id": id, "error": {"message": "boom"}});
+                    let _ = writeln!(out, "{e}");
+                    let _ = out.flush();
+                    continue;
+                }
+                "junk" => {
+                    let _ = writeln!(out, "not json at all");
+                }
+                _ => {}
             }
             reply(tool, &args)
         } else {
