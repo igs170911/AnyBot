@@ -7,8 +7,14 @@
 mod act;
 mod backend;
 mod batch;
+mod cua;
+mod desktop;
 mod frame;
+mod input;
+pub mod keys;
 mod live;
+mod native;
+mod native_act;
 mod prepared;
 mod provision;
 mod redact;
@@ -18,14 +24,21 @@ mod table;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 mod tool;
+mod wlr;
 mod words;
+mod x11;
+mod xkb;
 
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 pub use batch::switches_programs;
+pub use cua::{Cua, Out};
+pub use desktop::opener;
 pub use frame::Frame;
+pub use input::{Button, Input};
 pub use live::{LIVE_EDGE, Picture, input_act, picture};
+pub use native::Native;
 pub use prepared::{Opener, Prepared};
-pub use provision::{Entry, Manifest, Provision, pinned};
+pub use provision::{Entry, Manifest, Pack, Provision, pinned};
 pub use screen::Screen;
 pub use table::MAX_ELEMENTS;
 pub use tool::{ACTIONS, schema};

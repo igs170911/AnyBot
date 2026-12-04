@@ -1,0 +1,34 @@
+//! What puts the pointer and keys on a desktop when the driver cannot (Linux:
+//! cua-driver sees, but its own input is refused without a compositor plugin).
+
+use crate::backend::{App, Result};
+
+/// A mouse button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    Left,
+    Right,
+}
+
+/// One way of driving a desktop: the Wayland virtual devices or XTest.
+/// Everything is in the screen's own pixels and blocks until sent.
+pub trait Input: Send + Sync {
+    /// Which way this is (`wlr`, `x11`), for the status and the logs.
+    fn name(&self) -> &'static str;
+    /// The screen's size, so absolute positions can be sent (told before the first action).
+    fn set_screen(&self, w: i32, h: i32);
+    /// Press `button` `count` times at a point, holding the modifier keys.
+    fn click(&self, at: (i32, i32), button: Button, count: u8, mods: u32) -> Result<()>;
+    /// Type text.
+    fn type_text(&self, text: &str) -> Result<()>;
+    /// Press one key with modifiers held.
+    fn key(&self, mods: u32, keysym: u32) -> Result<()>;
+    /// Turn the wheel at a point; negative lines is up.
+    fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()>;
+    /// Press at `from`, move to `to`, let go.
+    fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()>;
+    /// Where the pointer is now, when this desktop can tell (to see the user moving it).
+    fn cursor(&self) -> Option<(i32, i32)>;
+    /// The program in front, when this desktop can tell.
+    fn front(&self) -> Option<App>;
+}

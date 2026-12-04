@@ -1,0 +1,326 @@
+//! The screen of a computer over a driver (a fake `cua-driver mcp`) and our own input (a fake one).
+//! native.rs, native_act.rs and cua.rs are tested here.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use anybot_screen::{
+    Act, App, Backend, Button, Cua, Element, Error, Input, Native, Rect, Result, Status,
+};
+
+fn dir(name: &str) -> PathBuf {
+    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/screen-tests")
+        .join(format!("native-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    assert!(std::fs::create_dir_all(&d).is_ok());
+    d
+}
+
+/// A link to the fake driver in its own folder, so its log is this test's alone.
+fn driver(d: &Path) -> PathBuf {
+    let exe = d.join("cua-driver");
+    assert!(std::fs::hard_link(env!("CARGO_BIN_EXE_fake_cua_driver"), &exe).is_ok());
+    exe
+}
+
+fn log(d: &Path) -> String {
+    std::fs::read_to_string(d.join("cua-driver.log")).unwrap_or_default()
+}
+
+#[derive(Default)]
+struct FakeInput {
+    calls: Mutex<Vec<String>>,
+    cursor: Mutex<Vec<(i32, i32)>>,
+    front: Option<App>,
+}
+
+impl FakeInput {
+    fn note(&self, s: String) -> Result<()> {
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(s);
+        Ok(())
+    }
+    fn calls(&self) -> Vec<String> {
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl Input for FakeInput {
+    fn name(&self) -> &'static str {
+        "fake"
+    }
+    fn set_screen(&self, w: i32, h: i32) {
+        let _ = self.note(format!("screen {w}x{h}"));
+    }
+    fn click(&self, at: (i32, i32), b: Button, count: u8, mods: u32) -> Result<()> {
+        self.note(format!("click {at:?} {b:?} x{count} mods={mods}"))
+    }
+    fn type_text(&self, text: &str) -> Result<()> {
+        self.note(format!("type {text}"))
+    }
+    fn key(&self, mods: u32, keysym: u32) -> Result<()> {
+        self.note(format!("key {mods} {keysym:#x}"))
+    }
+    fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
+        self.note(format!("scroll {at:?} {lines}"))
+    }
+    fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
+        self.note(format!("drag {from:?} {to:?}"))
+    }
+    fn cursor(&self) -> Option<(i32, i32)> {
+        let mut c = self.cursor.lock().unwrap_or_else(PoisonError::into_inner);
+        match c.len() {
+            0 => None,
+            1 => c.first().copied(),
+            _ => Some(c.remove(0)),
+        }
+    }
+    fn front(&self) -> Option<App> {
+        self.front.clone()
+    }
+}
+
+fn writer() -> App {
+    App {
+        program: "libreoffice-writer".into(),
+        title: "Untitled 1 — LibreOffice Writer".into(),
+    }
+}
+
+fn native(d: &Path, input: Option<Arc<FakeInput>>) -> Native {
+    let input = input.map(|i| i as Arc<dyn Input>);
+    Native::new(Cua::new(driver(d)), input, d.join("shots"))
+}
+
+fn field() -> Element {
+    Element {
+        rect: Rect {
+            x: 100,
+            y: 200,
+            w: 40,
+            h: 20,
+        },
+        ..Element::default()
+    }
+}
+
+// FR-scr-5
+#[tokio::test]
+async fn a_shot_is_the_desktop_picture_with_the_elements_of_the_window_in_front() {
+    let d = dir("shot");
+    let input = Arc::new(FakeInput {
+        front: Some(writer()),
+        ..FakeInput::default()
+    });
+    let n = native(&d, Some(input.clone()));
+    let shot = n.shot().await.ok();
+    let shot = shot.unwrap_or_else(|| unreachable!("shot"));
+    assert_eq!((shot.frame.w, shot.frame.h), (1280, 800));
+    assert_eq!(shot.front.program, "libreoffice-writer");
+    let names: Vec<&str> = shot.elements.iter().map(|e| e.name.as_str()).collect();
+    assert!(
+        names.contains(&"File") && names.contains(&"Edit"),
+        "{names:?}"
+    );
+    let file = shot.elements.iter().find(|e| e.name == "File");
+    assert_eq!(
+        file.map(|e| e.rect),
+        Some(Rect {
+            x: 12,
+            y: 34,
+            w: 36,
+            h: 24
+        })
+    );
+    assert_eq!(file.map(|e| e.role.as_str()), Some("menu"));
+    let keys: std::collections::HashSet<_> = shot.elements.iter().map(|e| &e.key).collect();
+    assert_eq!(keys.len(), shot.elements.len());
+    assert!(input.calls().contains(&"screen 1280x800".to_owned()));
+    // the scratch screenshot is not left behind
+    assert!(!d.join("shots/desktop.png").exists());
+}
+
+#[tokio::test]
+async fn without_a_way_to_say_which_window_is_in_front_the_drivers_list_is_asked() {
+    let d = dir("front");
+    let app = native(&d, None).front().await.ok();
+    assert_eq!(
+        app.map(|a| a.program),
+        Some("libreoffice-writer".to_owned())
+    );
+}
+
+#[tokio::test]
+async fn a_working_driver_is_ready_and_a_missing_one_is_a_reason() {
+    let d = dir("status");
+    assert_eq!(native(&d, None).status().await, Status::Ready);
+    let dead = Native::new(Cua::new(d.join("missing")), None, d.join("shots"));
+    let s = dead.status().await;
+    assert!(matches!(s, Status::NotReady(n) if n.code == "driver_failed"));
+}
+
+// FR-scr-18
+#[tokio::test]
+async fn our_own_input_does_the_clicks_typing_and_keys() {
+    let d = dir("own");
+    let input = Arc::new(FakeInput::default());
+    let n = native(&d, Some(input.clone()));
+    let click = Act::Click {
+        at: (5, 6),
+        element: None,
+        right: true,
+        double: false,
+        mods: vec!["ctrl".into()],
+    };
+    assert!(n.act(click).await.is_ok());
+    let typed = Act::Type {
+        text: "hi".into(),
+        into: Some(field()),
+    };
+    assert!(n.act(typed).await.is_ok());
+    assert!(
+        n.act(Act::Key {
+            combo: "ctrl+s".into()
+        })
+        .await
+        .is_ok()
+    );
+    assert!(
+        n.act(Act::Scroll {
+            at: (1, 2),
+            lines: -3
+        })
+        .await
+        .is_ok()
+    );
+    assert!(
+        n.act(Act::Drag {
+            from: (1, 2),
+            to: (3, 4)
+        })
+        .await
+        .is_ok()
+    );
+    assert_eq!(
+        input.calls(),
+        [
+            "click (5, 6) Right x1 mods=4",
+            "click (120, 210) Left x1 mods=0",
+            "type hi",
+            "key 4 0x73",
+            "scroll (1, 2) -3",
+            "drag (1, 2) (3, 4)",
+        ]
+    );
+    let bad = n
+        .act(Act::Key {
+            combo: "ctrl+nokey".into(),
+        })
+        .await;
+    assert!(matches!(bad, Err(Error::Failed(_))));
+    // nothing of this went to the driver: it only looks
+    assert!(!log(&d).contains("click"));
+}
+
+// FR-scr-17
+#[tokio::test]
+async fn the_bot_waits_while_the_user_moves_the_mouse() {
+    let d = dir("user");
+    let input = Arc::new(FakeInput::default());
+    let n = native(&d, Some(input.clone()));
+    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) = vec![(10, 10), (80, 40)];
+    let r = n.act(Act::Key { combo: "a".into() }).await;
+    assert!(matches!(r, Err(Error::NotReady(n)) if n.code == "user_active"));
+    assert!(input.calls().is_empty());
+    // a pointer that stays where it is (wherever that is) does not stop anything
+    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) = vec![(300, 300)];
+    assert!(n.act(Act::Key { combo: "a".into() }).await.is_ok());
+    assert_eq!(input.calls().len(), 1);
+}
+
+#[tokio::test]
+async fn where_the_driver_presses_things_the_actions_go_to_it_in_screen_pixels() {
+    let d = dir("driver");
+    let n = native(&d, None);
+    let click = Act::Click {
+        at: (7, 8),
+        element: None,
+        right: false,
+        double: true,
+        mods: vec![],
+    };
+    assert!(n.act(click).await.is_ok());
+    assert!(
+        n.act(Act::Key {
+            combo: "ctrl+shift+Tab".into()
+        })
+        .await
+        .is_ok()
+    );
+    assert!(
+        n.act(Act::Scroll {
+            at: (1, 2),
+            lines: 4
+        })
+        .await
+        .is_ok()
+    );
+    assert!(
+        n.act(Act::OpenApp {
+            name: "calculator".into()
+        })
+        .await
+        .is_ok()
+    );
+    let l = log(&d);
+    assert!(
+        l.contains(r#""scope":"desktop""#) && l.contains(r#""count":2"#),
+        "{l}"
+    );
+    assert!(
+        l.contains(r#""modifiers":["ctrl","shift"]"#) && l.contains(r#""key":"Tab""#),
+        "{l}"
+    );
+    assert!(
+        l.contains(r#""direction":"down""#) && l.contains(r#""amount":4"#),
+        "{l}"
+    );
+    assert!(l.contains(r#"launch_app {"name":"calculator"}"#), "{l}");
+    // a refusal says so, by either of the ways the driver says it
+    let typed = Act::Type {
+        text: "refuse".into(),
+        into: None,
+    };
+    assert!(matches!(n.act(typed).await, Err(Error::Failed(_))));
+    let boom = n
+        .act(Act::Key {
+            combo: "Boom".into(),
+        })
+        .await;
+    assert!(matches!(boom, Err(Error::Failed(w)) if w.contains("Background delivery")));
+}
+
+#[tokio::test]
+async fn a_driver_can_be_checked_again_and_still_looks() {
+    let d = dir("restart");
+    let n = native(&d, None);
+    assert_eq!(n.status().await, Status::Ready);
+    assert_eq!(n.recheck().await, Status::Ready);
+    assert!(n.shot().await.is_ok());
+}
+
+// FR-scr-14
+#[tokio::test]
+async fn the_live_picture_is_only_the_desktop_without_reading_elements() {
+    let d = dir("live");
+    let n = native(&d, None);
+    let f = n.live().await.ok();
+    assert_eq!(f.map(|f| (f.w, f.h)), Some((1280, 800)));
+    assert!(!log(&d).contains("get_window_state"));
+}

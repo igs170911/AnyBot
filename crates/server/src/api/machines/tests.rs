@@ -297,7 +297,7 @@ async fn the_host_says_how_its_screen_tool_stands_and_retry_tries_again() {
         .await;
     assert_eq!(r.status, StatusCode::OK);
     let state = &r.json["caps"]["screen_state"];
-    // this build pins no driver yet, so the honest answer is that there is none
+    // the tests pin no driver (nothing is downloaded), so the honest answer is that there is none
     assert!(state["ready"].is_null() || state["ready"] == false);
     assert_eq!(
         state["code"].as_str(),

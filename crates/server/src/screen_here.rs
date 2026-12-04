@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anybot_machine::{Caps, LiveScreen, Rechecker, ScreenState};
-use anybot_screen::{Backend, NotReady, Prepared, Provision, Status, pinned};
+use anybot_screen::{Backend, NotReady, Prepared, Provision, Status};
 use anybot_tools::BoxFuture;
 use base64::Engine;
 use serde_json::{Value, json};
@@ -27,9 +27,20 @@ pub(crate) fn backend_in(data_dir: &Path) -> Arc<dyn Backend> {
     let shipped = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|p| p.join("tools")));
-    let provision = Provision::new(data_dir.join("tools"), shipped, pinned());
-    // no adapter to a driver exists yet (#65 decides which driver): the state says so
-    Arc::new(Prepared::new(provision, None, has_screen()))
+    // the tests of this crate never download a driver: they pin none
+    #[cfg(test)]
+    let manifest = anybot_screen::Manifest {
+        version: "none".to_owned(),
+        entries: Vec::new(),
+    };
+    #[cfg(not(test))]
+    let manifest = anybot_screen::pinned();
+    let provision = Provision::new(data_dir.join("tools"), shipped, manifest);
+    Arc::new(Prepared::new(
+        provision,
+        Some(anybot_screen::opener()),
+        has_screen(),
+    ))
 }
 
 fn state_of(status: Status) -> ScreenState {

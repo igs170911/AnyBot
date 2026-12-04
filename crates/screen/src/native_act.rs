@@ -1,0 +1,159 @@
+//! What the screen does on a computer: the pointer and keys, by our own input
+//! where the driver cannot, or by the driver itself.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+use crate::backend::{Act, Error, NotReady, Result};
+use crate::input::{Button, Input};
+use crate::keys::{mods_of, parse_combo};
+use crate::native::Native;
+
+/// How far the pointer may be from where it was a moment ago before it counts as someone moving it.
+const MOVED: i32 = 2;
+/// The pause between the two looks at the pointer.
+const LOOK_AGAIN: Duration = Duration::from_millis(120);
+
+fn far(a: (i32, i32), b: (i32, i32)) -> bool {
+    (a.0 - b.0).abs() > MOVED || (a.1 - b.1).abs() > MOVED
+}
+
+async fn on_input<T: Send + 'static>(
+    input: &Arc<dyn Input>,
+    f: impl FnOnce(&dyn Input) -> Result<T> + Send + 'static,
+) -> Result<T> {
+    let input = input.clone();
+    tokio::task::spawn_blocking(move || f(input.as_ref()))
+        .await
+        .map_err(|e| Error::Failed(e.to_string()))?
+}
+
+impl Native {
+    /// FR-scr-17: someone else is moving the mouse, so the Bot waits. Only where the desktop
+    /// can say where the pointer is (Hyprland, X11); elsewhere nothing is seen and it goes on.
+    async fn user_is_moving(&self) -> bool {
+        let Some(input) = self.input.clone() else {
+            return false;
+        };
+        let i = input.clone();
+        let Ok(Some(first)) = tokio::task::spawn_blocking(move || i.cursor()).await else {
+            return false;
+        };
+        tokio::time::sleep(LOOK_AGAIN).await;
+        let Ok(Some(second)) = tokio::task::spawn_blocking(move || input.cursor()).await else {
+            return false;
+        };
+        far(first, second)
+    }
+
+    pub(crate) async fn do_act(&self, act: Act) -> Result<()> {
+        if self.user_is_moving().await {
+            return Err(Error::NotReady(NotReady::new("user_active")));
+        }
+        match self.input.clone() {
+            Some(input) => self.act_own(&input, act).await,
+            None => self.act_driver(act).await,
+        }
+    }
+
+    async fn act_own(&self, input: &Arc<dyn Input>, act: Act) -> Result<()> {
+        match act {
+            Act::Click {
+                at,
+                right,
+                double,
+                mods,
+                ..
+            } => {
+                let button = if right { Button::Right } else { Button::Left };
+                let count = if double { 2 } else { 1 };
+                let held = mods_of(&mods);
+                on_input(input, move |i| i.click(at, button, count, held)).await
+            }
+            Act::Type { text, into } => {
+                if let Some(el) = into {
+                    let at = el.rect.center();
+                    on_input(input, move |i| i.click(at, Button::Left, 1, 0)).await?;
+                    tokio::time::sleep(Duration::from_millis(120)).await;
+                }
+                on_input(input, move |i| i.type_text(&text)).await
+            }
+            Act::Key { combo } => {
+                let c = parse_combo(&combo)
+                    .ok_or_else(|| Error::Failed(format!("unknown key: {combo}")))?;
+                on_input(input, move |i| i.key(c.mods, c.keysym)).await
+            }
+            Act::Scroll { at, lines } => on_input(input, move |i| i.scroll(at, lines)).await,
+            Act::Drag { from, to } => on_input(input, move |i| i.drag(from, to)).await,
+            Act::OpenApp { name } => self.open_app(&name).await,
+        }
+    }
+
+    async fn open_app(&self, name: &str) -> Result<()> {
+        self.cua
+            .call("launch_app", json!({"name": name}))
+            .await
+            .map(|_| ())
+    }
+
+    async fn call_act(&self, tool: &str, args: Value) -> Result<()> {
+        let out = self.cua.call(tool, args).await?;
+        // the driver answers a refused action with a normal result that says so
+        if out.data.get("effect").and_then(Value::as_str) == Some("refused") {
+            return Err(Error::Failed(format!("the driver refused {tool}")));
+        }
+        Ok(())
+    }
+
+    /// Mac and Windows: the driver does it all, in the screen's pixels.
+    async fn act_driver(&self, act: Act) -> Result<()> {
+        match act {
+            Act::Click {
+                at,
+                right,
+                double,
+                mods,
+                ..
+            } => {
+                let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
+                    "button": if right { "right" } else { "left" },
+                    "count": if double { 2 } else { 1 }, "modifier": mods});
+                self.call_act("click", args).await
+            }
+            Act::Type { text, into } => {
+                let (x, y) = into.map_or((None, None), |e| {
+                    let c = e.rect.center();
+                    (Some(c.0), Some(c.1))
+                });
+                let mut args = json!({"scope": "desktop", "text": text});
+                if let (Some(x), Some(y)) = (x, y) {
+                    args["x"] = json!(x);
+                    args["y"] = json!(y);
+                }
+                self.call_act("type_text", args).await
+            }
+            Act::Key { combo } => {
+                let parts: Vec<&str> = combo.split('+').map(str::trim).collect();
+                let Some((key, mods)) = parts.split_last() else {
+                    return Err(Error::Failed(format!("unknown key: {combo}")));
+                };
+                let args = json!({"scope": "desktop", "key": key, "modifiers": mods});
+                self.call_act("press_key", args).await
+            }
+            Act::Scroll { at, lines } => {
+                let args = json!({"scope": "desktop", "x": at.0, "y": at.1,
+                    "direction": if lines < 0 { "up" } else { "down" },
+                    "amount": lines.unsigned_abs().clamp(1, 50)});
+                self.call_act("scroll", args).await
+            }
+            Act::Drag { from, to } => {
+                let args = json!({"scope": "desktop", "from_x": from.0, "from_y": from.1,
+                    "to_x": to.0, "to_y": to.1});
+                self.call_act("drag", args).await
+            }
+            Act::OpenApp { name } => self.open_app(&name).await,
+        }
+    }
+}

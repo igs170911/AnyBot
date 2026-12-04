@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use anybot_screen::test_support::FakeScreen;
 use anybot_screen::{
-    Backend, Entry, Manifest, NotReady, Opener, Prepared, Provision, Status, pinned,
+    Backend, Entry, Manifest, NotReady, Opener, Pack, Prepared, Provision, Status, pinned,
 };
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -85,6 +85,8 @@ fn manifest(url: &str, version: &str) -> Manifest {
             os: "linux".into(),
             arch: "x86_64".into(),
             file: "driver".into(),
+            pack: Pack::Plain,
+            exe: "driver".into(),
             url: url.into(),
             sha256: sha(FILE),
         }],
@@ -180,7 +182,7 @@ async fn a_platform_without_a_driver_and_a_failed_download_each_say_why() {
     let other = Provision::new(d.join("tools"), None, manifest(&w.url, "1")).on("plan9", "mips");
     assert_eq!(code(&other).await, "no_driver");
     assert_eq!(
-        code(&Provision::new(d.join("tools"), None, pinned())).await,
+        code(&Provision::new(d.join("tools"), None, pinned()).on("plan9", "mips")).await,
         "no_driver"
     );
     w.status.store(404, Ordering::SeqCst);
@@ -271,4 +273,54 @@ async fn the_tool_works_the_same_over_any_backend() {
         "{}",
         out.text
     );
+}
+
+/// A `.tar.gz` holding `cua-driver` and a file beside it, built by hand.
+fn tar_gz() -> Vec<u8> {
+    let mut b = tar::Builder::new(flate2::write::GzEncoder::new(
+        Vec::new(),
+        flate2::Compression::fast(),
+    ));
+    for (name, body) in [
+        ("cua-driver", &b"driver"[..]),
+        ("lib/side.txt", &b"side"[..]),
+    ] {
+        let mut h = tar::Header::new_gnu();
+        h.set_size(body.len() as u64);
+        h.set_mode(0o755);
+        h.set_cksum();
+        ok(b.append_data(&mut h, name, body));
+    }
+    ok(ok(b.into_inner()).finish())
+}
+
+// FR-scr-21
+#[tokio::test]
+async fn a_packed_driver_is_unpacked_once_with_the_files_beside_it() {
+    let w = web().await;
+    let pack = tar_gz();
+    *w.body.lock().unwrap_or_else(PoisonError::into_inner) = pack.clone();
+    let d = dir("packed");
+    let m = Manifest {
+        version: "9".into(),
+        entries: vec![Entry {
+            os: "linux".into(),
+            arch: "x86_64".into(),
+            file: "drv.tar.gz".into(),
+            pack: Pack::TarGz,
+            exe: "cua-driver".into(),
+            url: w.url.clone(),
+            sha256: sha(&pack),
+        }],
+    };
+    let p = prov(&d, None, m);
+    let exe = ok(p.ensure().await);
+    assert!(exe.ends_with("cua-driver"));
+    assert_eq!(ok(std::fs::read(&exe)), b"driver");
+    assert_eq!(
+        ok(std::fs::read(exe.with_file_name("lib").join("side.txt"))),
+        b"side"
+    );
+    assert_eq!(ok(p.ensure().await), exe);
+    assert_eq!(w.hits.load(Ordering::SeqCst), 1);
 }

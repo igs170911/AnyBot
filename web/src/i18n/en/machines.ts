@@ -25,6 +25,10 @@ export const machines: Messages["machines"] = {
     bad_checksum:
       "the driver came down with the wrong checksum and was not used",
     permission: "turn on {which} in the system settings",
+    input_unsupported:
+      "mouse and keyboard control is not supported on this desktop ({desktop}) yet",
+    driver_failed: "the driver did not answer ({why})",
+    user_active: "you are moving the mouse, so the Bot paused",
     no_background: "this machine cannot work in the background",
     not_checked: "not checked yet; Retry gets the driver ready and checks",
   },

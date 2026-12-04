@@ -1,0 +1,66 @@
+{
+ "content": [
+  {
+   "type": "text",
+   "text": "Found 3 windows"
+  }
+ ],
+ "structuredContent": {
+  "windows": [
+   {
+    "app_name": "com.microsoft.VSCode",
+    "bounds": {
+     "height": 754,
+     "width": 1256,
+     "x": 12,
+     "y": 34
+    },
+    "height": 754,
+    "is_on_screen": false,
+    "pid": 2661645,
+    "title": "Welcome - AnyBot2 - Visual Studio Code",
+    "width": 1256,
+    "window_id": 107907975858464,
+    "x": 12,
+    "y": 34,
+    "z_index": null
+   },
+   {
+    "app_name": "code",
+    "bounds": {
+     "height": 192,
+     "width": 533,
+     "x": 374,
+     "y": 315
+    },
+    "height": 192,
+    "is_on_screen": true,
+    "pid": 2661645,
+    "title": "Visual Studio Code",
+    "width": 533,
+    "window_id": 107907976138976,
+    "x": 374,
+    "y": 315,
+    "z_index": null
+   },
+   {
+    "app_name": "libreoffice-writer",
+    "bounds": {
+     "height": 754,
+     "width": 1256,
+     "x": 12,
+     "y": 34
+    },
+    "height": 754,
+    "is_on_screen": true,
+    "pid": 4079677,
+    "title": "Untitled 1 \u2014 LibreOffice Writer",
+    "width": 1256,
+    "window_id": 107907950088672,
+    "x": 12,
+    "y": 34,
+    "z_index": null
+   }
+  ]
+ }
+}
