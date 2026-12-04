@@ -17,7 +17,8 @@ data=$root/target/e2e-data
 log=$root/target/e2e-server.log
 
 (cd web && ../scripts/web-deps.sh && npm run build) || exit 1
-cargo build -p anybot-app || exit 1
+# the fake screen is only here: a data folder that has a `fake-screen` file gets it (screen-live.spec.ts); a release build has no such code
+cargo build -p anybot-app --features fake-screen || exit 1
 cargo build -p anybot-provider --bin fake_acp_agent || exit 1
 
 rm -rf "$data" "$root/target/screens"

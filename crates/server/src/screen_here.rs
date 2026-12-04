@@ -13,8 +13,17 @@ use serde_json::{Value, json};
 
 use crate::hand::{caps_here, has_screen};
 
+/// The file that turns the fake screen on in a data folder (only in a build with the `fake-screen` feature).
+#[cfg(feature = "fake-screen")]
+const FAKE_MARK: &str = "fake-screen";
+
 /// The backend of this computer: the driver that ships next to the program, or the one downloaded into `<data folder>/tools`.
 pub(crate) fn backend_in(data_dir: &Path) -> Arc<dyn Backend> {
+    // a build for the end-to-end tests gives a folder that has this file a fake screen
+    #[cfg(feature = "fake-screen")]
+    if data_dir.join(FAKE_MARK).is_file() {
+        return Arc::new(anybot_screen::test_support::FakeScreen::demo());
+    }
     let shipped = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|p| p.join("tools")));
@@ -40,15 +49,18 @@ fn state_of(status: Status) -> ScreenState {
 
 /// What this computer can do, with what is known about the screen tool without trying to get it ready.
 pub(crate) async fn caps_now(engine_ready: bool, screen: &dyn Backend) -> Caps {
-    let caps = caps_here(engine_ready);
-    let state = caps.screen.then_some(screen.peek().await).map(state_of);
-    caps.with_screen_state(state)
+    with_state(caps_here(engine_ready), screen.peek().await)
 }
 
 /// Try to get the screen tool ready, then say what this computer can do.
 pub(crate) async fn caps_after_retry(engine_ready: bool, screen: &dyn Backend) -> Caps {
-    let caps = caps_here(engine_ready);
-    let state = caps.screen.then_some(screen.recheck().await).map(state_of);
+    with_state(caps_here(engine_ready), screen.recheck().await)
+}
+
+/// `caps` with the state of the screen tool; a screen tool that is ready means there is a screen to use.
+fn with_state(mut caps: Caps, status: Status) -> Caps {
+    caps.screen = caps.screen || status == Status::Ready;
+    let state = caps.screen.then_some(status).map(state_of);
     caps.with_screen_state(state)
 }
 
@@ -117,8 +129,28 @@ mod tests {
             assert_eq!(c.screen_state, None);
         }
         fake.set_status(Status::Ready);
+        // a screen tool that works is a screen, whatever the desktop sockets say
         let c = caps_after_retry(true, &fake).await;
-        assert_eq!(c.screen_state.is_some(), c.screen);
-        assert!(c.screen_state.is_none_or(|s| s.ready));
+        assert!(c.screen);
+        assert!(c.screen_state.is_some_and(|s| s.ready));
+    }
+}
+
+#[cfg(all(test, feature = "fake-screen"))]
+mod fake_tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_with_the_mark_gets_the_fake_screen_and_one_without_does_not() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/fake-mark");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let status = |d: &Path| rt.block_on(backend_in(d).peek());
+        assert_ne!(status(&dir), Status::Ready);
+        std::fs::write(dir.join(FAKE_MARK), "").unwrap();
+        assert_eq!(status(&dir), Status::Ready);
     }
 }
