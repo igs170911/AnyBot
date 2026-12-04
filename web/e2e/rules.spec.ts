@@ -1,5 +1,8 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { loopBot, loopService, type Move } from "./loopHelpers";
 
 /** Rules about text (09-2, M4): the answer is kept in Traditional Chinese, and the rules page. */
 
@@ -122,7 +125,7 @@ test("the rules page filters by moment, shows candidates, hits and versions, and
   await expect(list.getByText("含「foo」")).toHaveCount(0);
   // try a text
   await page.getByLabel("貼一段文字，看規則會怎麼處理").fill("这是软件");
-  await page.getByRole("button", { name: "試試看" }).last().click();
+  await page.getByRole("button", { name: "試跑" }).click();
   await expect(page.locator(".gate-try-text")).toHaveText("這是軟體");
   await page.setViewportSize({ width: 390, height: 844 });
   await list.scrollIntoViewIfNeeded();
@@ -131,4 +134,82 @@ test("the rules page filters by moment, shows candidates, hits and versions, and
   await page.setViewportSize({ width: 1440, height: 900 });
   await list.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${SCREENS}/rules-page-dark.png` });
+});
+
+// FR-rule-8, FR-rule-9
+test("a Bot proposes a rule: the card asks, yes makes it active", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const svc = await loopService((s): Move => {
+    if (s.results === 0)
+      return {
+        call: [
+          {
+            name: "propose_rule",
+            args: {
+              when: "emoji",
+              value: "*",
+              do: "fix",
+              why: "你說過不要 emoji",
+              example: "好的 😀",
+            },
+          },
+        ],
+        say: "我提議一條規則。",
+      };
+    return { say: "提議好了。" };
+  });
+  await login(context);
+  const bot = await loopBot(context, "提議甲", svc);
+  await page.goto(`/#/chat/${bot}`);
+  await say(page, "以後別用 emoji");
+  const card = page.getByRole("region", { name: /提議規則/ });
+  await expect(card).toContainText("有 emoji");
+  await expect(card).toContainText("你說過不要 emoji");
+  await expect(card).toContainText("好的 😀");
+  await page.screenshot({ path: `${SCREENS}/rules-propose-1440.png` });
+  await card.getByRole("button", { name: "好" }).click();
+  await expect(card).toContainText("已加入規則");
+  const rules = (await (
+    await context.request.get(`/api/gate/rules?bot=${bot}`)
+  ).json()) as { rules: { action: string; status: string }[] };
+  expect(rules.rules.find((r) => r.action === "emoji")?.status).toBe("active");
+  await page.screenshot({ path: `${SCREENS}/rules-propose-accepted-1440.png` });
+});
+
+// FR-rule-18
+test("an answer after a change nobody checked is marked", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const dir = path.resolve(import.meta.dirname, "../../target/e2e-work-rules");
+  mkdirSync(dir, { recursive: true });
+  const svc = await loopService((s): Move => {
+    if (s.results === 0)
+      return {
+        call: [
+          {
+            name: "edit_file",
+            args: { path: "a.txt", old_text: "", new_text: "hello\n" },
+          },
+        ],
+      };
+    return { say: "改好了。" };
+  });
+  await login(context);
+  const bot = await loopBot(context, "驗證甲", svc, {
+    "bot.tools.files": true,
+    "bot.work_dir": dir,
+    "bot.permission_mode": "allow_all",
+  });
+  await page.goto(`/#/chat/${bot}`);
+  await say(page, "寫個檔");
+  await expect(page.locator(".reply .text").last()).toContainText("改好了");
+  await expect(page.locator(".reply .note").last()).toContainText(
+    "這一輪沒有驗證",
+  );
+  await page.screenshot({ path: `${SCREENS}/rules-unverified-1440.png` });
 });

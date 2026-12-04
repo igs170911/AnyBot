@@ -5,7 +5,6 @@ import { t, useT } from "../../i18n";
 import { openBrowserLive } from "../../lib/browserLiveStore";
 import type { StepLine } from "../../lib/chatTypes";
 import { StatusPill } from "../../ui/StatusPill";
-import { RuleProposeStep } from "./RuleProposeStep";
 import { SkillSaveStep } from "./SkillSaveStep";
 import { StepResult } from "./StepResult";
 import { argLine, resultTip, stateLabel, stateStatus } from "./steps";
@@ -36,8 +35,6 @@ export function Steps({
               pendingId={s.detail.pending_id}
               name={s.detail.skill}
             />
-          ) : s.detail?.kind === "rule_propose" ? (
-            <RuleProposeStep ruleId={s.detail.rule_id} why={s.detail.why} />
           ) : (
             <RowButton
               className="step-line"
