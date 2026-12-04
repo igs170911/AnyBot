@@ -157,6 +157,10 @@ pub trait Backend: Send + Sync {
     /// Do one thing.
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
     /// What is known without trying anything (nothing is downloaded to find out), for the page that lists machines.
+    /// The picture for the live view (FR-scr-14): only the pixels, without reading the elements.
+    fn live(&self) -> BoxFuture<'_, Result<Frame>> {
+        Box::pin(async move { self.shot().await.map(|s| s.frame) })
+    }
     fn peek(&self) -> BoxFuture<'_, Status> {
         self.status()
     }

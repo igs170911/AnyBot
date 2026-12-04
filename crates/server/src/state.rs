@@ -218,6 +218,23 @@ impl AppState {
         self
     }
 
+    /// Use another screen backend on this computer (tests use the fake screen).
+    #[cfg(any(test, feature = "fake-screen"))]
+    #[must_use]
+    pub fn with_screen_backend(mut self, backend: Arc<dyn anybot_screen::Backend>) -> Self {
+        self.screen = Screen::new(backend, Arc::new(self.gate.clone()));
+        (self.agent, self.files, self.curation) = make_agent(
+            &self.db,
+            &self.vault,
+            self.backoff,
+            &self.acp,
+            &self.gate,
+            &self.engine,
+            (&self.browser, &self.hub, &self.screen, &self.hold),
+        );
+        self
+    }
+
     /// Scan other ports or only this machine for Ollama (tests never scan a network).
     #[must_use]
     pub fn with_scan(mut self, scan: ScanConfig) -> Self {

@@ -132,6 +132,8 @@ export type MachineChangedBody = { id: number };
 export type ScreenTakenBody = { machine: number };
 /** `screen.given_back` (v1): the person gave the screen of a machine back to the Bots */
 export type ScreenGivenBackBody = { machine: number };
+/** `screen.input` (v1): the person clicked, scrolled or typed on the screen of a machine (kept as a record: this is not judged by the gate) */
+export type ScreenInputBody = { machine: number; input: string };
 /** `memory.changed` (v1): a memory note was written, deleted or brought back */
 export type MemoryChangedBody = { note_id: number };
 /** `memory.carried` (v1): the memory found for a user message when it was sent (kept as it was) */
@@ -209,6 +211,7 @@ export type EventBodies = {
   "machine.changed": MachineChangedBody;
   "screen.taken": ScreenTakenBody;
   "screen.given_back": ScreenGivenBackBody;
+  "screen.input": ScreenInputBody;
   "memory.changed": MemoryChangedBody;
   "memory.carried": MemoryCarriedBody;
   "memory.noted": MemoryNotedBody;
@@ -285,6 +288,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "machine.changed": 1,
   "screen.taken": 1,
   "screen.given_back": 1,
+  "screen.input": 1,
   "memory.changed": 1,
   "memory.carried": 1,
   "memory.noted": 1,

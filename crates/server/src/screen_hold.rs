@@ -82,7 +82,7 @@ impl ScreenHold {
     }
 
     /// Take the screen of `machine` for `thread`; `Err` is the Bot that has it.
-    fn claim(&self, machine: i64, bot: i64, thread: i64) -> Result<(), i64> {
+    pub(crate) fn claim(&self, machine: i64, bot: i64, thread: i64) -> Result<(), i64> {
         let mut holds = self.holds();
         let busy = holds
             .get(&machine)
@@ -99,6 +99,24 @@ impl ScreenHold {
             );
         }
         busy.map_or(Ok(()), Err)
+    }
+
+    /// Who has the screen of `machine` now: the Bot and the conversation.
+    pub(crate) fn holder(&self, machine: i64) -> Option<(i64, i64)> {
+        let holds = self.holds();
+        holds
+            .get(&machine)
+            .filter(|h| h.at.elapsed() < self.lease)
+            .map(|h| (h.bot, h.thread))
+    }
+
+    /// The machine whose screen this conversation has now.
+    pub(crate) fn held_by(&self, thread: i64) -> Option<i64> {
+        let holds = self.holds();
+        holds
+            .iter()
+            .find(|(_, h)| h.thread == thread && h.at.elapsed() < self.lease)
+            .map(|(m, _)| *m)
     }
 
     /// The conversation's turn ended: every screen it held is free.
