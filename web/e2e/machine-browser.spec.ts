@@ -207,9 +207,15 @@ test("the_page_the_bot_opened_on_a_hand_is_shown_and_the_person_can_drive_it", a
     await page.goto(`/#/chat/${bot}`);
     await page.getByLabel("訊息").fill("在手腳上開網頁");
     await page.getByLabel("訊息").press("Enter");
-    // the status line is the way in once the Bot has a picture
-    await expect(page.locator(".mood-open")).toBeVisible({ timeout: 90_000 });
-    await page.locator(".mood-open").click();
+    // the way in is the conversation's ⋯ menu
+    await expect(page.locator(".mood")).toContainText(/.+/, {
+      timeout: 90_000,
+    });
+    await page
+      .locator(".top")
+      .getByRole("button", { name: "對話選項" })
+      .click();
+    await page.getByRole("menuitem", { name: "Bot 的畫面" }).click();
     const drawer = page.locator(".ui-drawer");
     const shot = drawer.getByRole("img", { name: /瀏覽器現在的畫面/ });
     await expect(shot).toBeVisible({ timeout: 30_000 });

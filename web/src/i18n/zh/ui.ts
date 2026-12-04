@@ -219,6 +219,8 @@ export const ui = {
     areaLabel: "多行字",
     optionA: "選項一",
     optionB: "選項二",
+    optionD: "選項四（不能選）",
+    optionDNote: "說明為什麼不能選",
     optionC: "選項三",
     rowMenu: "更多",
     rowEdit: "修改",

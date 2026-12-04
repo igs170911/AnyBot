@@ -45,6 +45,12 @@ export function DesignParts() {
     { value: "a", label: t("ui.design.optionA") },
     { value: "b", label: t("ui.design.optionB") },
     { value: "c", label: t("ui.design.optionC") },
+    {
+      value: "d",
+      label: t("ui.design.optionD"),
+      disabled: true,
+      note: t("ui.design.optionDNote"),
+    },
   ];
   return (
     <section className="ds-card ds-wide">

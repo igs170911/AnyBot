@@ -6,7 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { LiveFrame, LiveState } from "../../lib/browserLive";
 import { fakeApi } from "../../lib/fakeApi.testutil";
@@ -66,14 +66,43 @@ import { LiveDrawer } from "./LiveDrawer";
 const HOST = { id: 1, name: "studio", is_host: true };
 /** The server says what the Bot's pictures of thread 5 are. */
 const view = { machine: HOST, taken: false };
-const bots = (current: ThreadLive["current"], both = false) =>
-  fakeApi({
+/** The list the server gives: the browser and the host's screen, each looked at or greyed. */
+const sourcesOf = (browser: boolean, screen = true): ThreadLive["sources"] => [
+  browser
+    ? { id: "browser", kind: "browser", ok: true }
+    : { id: "browser", kind: "browser", ok: false, reason: "no_browser" },
+  screen
+    ? { id: "screen:1", kind: "screen", machine: HOST, ok: true }
+    : {
+        id: "screen:1",
+        kind: "screen",
+        machine: HOST,
+        ok: false,
+        reason: "no_screen",
+      },
+];
+const bots = (current: ThreadLive["current"], both = false) => {
+  const browser = current === "browser" || both;
+  const scr = current === "screen" || both;
+  return fakeApi({
     "GET /threads/:id/live": {
       current,
-      browser: current === "browser" || both ? view : null,
-      screen: current === "screen" || both ? view : null,
+      browser: browser ? view : null,
+      screen: scr ? view : null,
+      sources:
+        current === "none" ? sourcesOf(false, false) : sourcesOf(browser, true),
     },
   });
+};
+/** Open the list in the title bar and pick the line with these words. */
+const pickSource = async (name: string) => {
+  fireEvent.click(
+    await screen.findByRole("button", { name: t("threads.live.segLabel") }),
+  );
+  fireEvent.click(
+    await screen.findByRole("option", { name: new RegExp(name) }),
+  );
+};
 const opened = async (kind: "browser" | "screen") => {
   bots(kind);
   render(<LiveDrawer threadId={5} />);
@@ -82,6 +111,17 @@ const opened = async (kind: "browser" | "screen") => {
     expect(kind === "screen" ? watchScreen : watch).toHaveBeenCalled(),
   );
 };
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
+});
 
 afterEach(() => {
   cleanup();
@@ -108,12 +148,47 @@ describe("LiveDrawer", () => {
     expect(stop).toHaveBeenCalled();
   });
 
-  // FR-br-13
-  it("says_the_bot_has_nothing_to_show_when_it_has_no_picture", async () => {
-    bots("none");
+  // FR-br-13, FR-scr-24
+  it("lists_every_source_with_its_reason_when_none_can_be_looked_at_and_retries_the_screen", async () => {
+    const api = fakeApi({
+      "GET /threads/:id/live": {
+        current: "none",
+        browser: null,
+        screen: null,
+        sources: [
+          { id: "browser", kind: "browser", ok: false, reason: "no_browser" },
+          {
+            id: "screen:1",
+            kind: "screen",
+            machine: HOST,
+            ok: false,
+            reason: "permission",
+            params: { which: "輔助使用" },
+          },
+        ],
+      },
+      "POST /machines/:id/screen/retry": {},
+    });
     render(<LiveDrawer threadId={5} />);
     act(() => openLive());
-    expect(await screen.findByText(t("threads.live.none"))).toBeTruthy();
+    expect(
+      await screen.findByText(t("threads.live.why.no_browser")),
+    ).toBeTruthy();
+    expect(screen.getByText(/輔助使用/)).toBeTruthy();
+    // the button says what to pick, not just an arrow
+    expect(
+      screen.getByRole("button", { name: t("threads.live.segLabel") })
+        .textContent,
+    ).toContain(t("threads.live.pickOne"));
+    // only the screen can be tried again
+    const retry = screen.getAllByRole("button", {
+      name: t("threads.live.retry"),
+    });
+    expect(retry.length).toBe(1);
+    fireEvent.click(retry[0]);
+    await waitFor(() =>
+      expect(api.called("POST /machines/:id/screen/retry").length).toBe(1),
+    );
     expect(watch).not.toHaveBeenCalled();
     expect(watchScreen).not.toHaveBeenCalled();
   });
@@ -174,8 +249,9 @@ describe("LiveDrawer on a screen", () => {
       seen.state({ id: 1, machine: "studio", screen: true, ready: true }),
     );
     expect(
-      screen.getByText(t("threads.live.screenTitle", { machine: "studio" })),
-    ).toBeTruthy();
+      screen.getAllByText(t("threads.live.screenTitle", { machine: "studio" }))
+        .length,
+    ).toBeGreaterThan(0);
     expect(screen.getByText(t("threads.live.waiting"))).toBeTruthy();
     act(() =>
       seen.frame({
@@ -274,9 +350,7 @@ describe("LiveDrawer with both", () => {
     act(() => openLive());
     await waitFor(() => expect(watchScreen).toHaveBeenCalled());
     expect(watch).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("radio", { name: t("threads.live.segBrowser") }),
-    );
+    await pickSource(t("threads.live.title"));
     await waitFor(() =>
       expect(watch).toHaveBeenCalledWith(5, expect.anything()),
     );
@@ -294,15 +368,14 @@ describe("LiveDrawer with both", () => {
         current,
         browser: view,
         screen: view,
+        sources: sourcesOf(true),
       });
     // the Bot calls the computer tool: the drawer moves to the screen
     live("screen");
     act(() => push("tool.call", { id: "c", name: "computer", args: {} }));
     await waitFor(() => expect(watchScreen).toHaveBeenCalled());
     // the person picks the browser: it stays there when the Bot uses the screen again
-    fireEvent.click(
-      screen.getByRole("radio", { name: t("threads.live.segBrowser") }),
-    );
+    await pickSource(t("threads.live.title"));
     await waitFor(() => expect(watch).toHaveBeenCalledTimes(2));
     act(() => push("tool.call", { id: "d", name: "computer", args: {} }));
     await new Promise((r) => setTimeout(r, 100));
@@ -312,11 +385,63 @@ describe("LiveDrawer with both", () => {
     await waitFor(() => expect(watchScreen).toHaveBeenCalledTimes(2));
   });
 
-  it("has_no_switch_with_one_picture", async () => {
-    await opened("screen");
-    expect(
-      screen.queryByRole("radio", { name: t("threads.live.segBrowser") }),
-    ).toBeNull();
+  // the list shows every picture; the ones that cannot be looked at are greyed with the reason
+  it("lists_every_source_and_greys_the_ones_that_cannot_be_looked_at_with_the_reason", async () => {
+    fakeApi({
+      "GET /threads/:id/live": {
+        current: "screen",
+        browser: null,
+        screen: view,
+        sources: [
+          { id: "browser", kind: "browser", ok: false, reason: "no_browser" },
+          { id: "screen:1", kind: "screen", machine: HOST, ok: true },
+          {
+            id: "screen:2",
+            kind: "screen",
+            machine: { id: 2, name: "nas", is_host: false },
+            ok: false,
+            reason: "no_screen",
+          },
+          {
+            id: "screen:3",
+            kind: "screen",
+            machine: { id: 3, name: "mini", is_host: false },
+            ok: false,
+            reason: "offline",
+          },
+          {
+            id: "screen:4",
+            kind: "screen",
+            machine: { id: 4, name: "mac", is_host: false },
+            ok: false,
+            reason: "permission",
+            params: { which: "輔助使用" },
+          },
+        ],
+      },
+    });
+    render(<LiveDrawer threadId={5} />);
+    act(() => openLive());
+    await waitFor(() => expect(watchScreen).toHaveBeenCalled());
+    fireEvent.click(
+      screen.getByRole("button", { name: t("threads.live.segLabel") }),
+    );
+    const items = screen.getAllByRole("option") as HTMLButtonElement[];
+    expect(items.length).toBe(5);
+    expect(items.map((i) => i.disabled)).toEqual([
+      true,
+      false,
+      true,
+      true,
+      true,
+    ]);
+    expect(screen.getByText(t("threads.live.why.no_browser"))).toBeTruthy();
+    expect(screen.getByText(t("threads.live.why.no_screen"))).toBeTruthy();
+    expect(screen.getByText(t("threads.live.why.offline"))).toBeTruthy();
+    expect(screen.getByText(/輔助使用/)).toBeTruthy();
+    // a greyed one cannot be picked
+    fireEvent.click(items[2]);
+    expect(watchScreen).toHaveBeenCalledTimes(1);
   });
 
   // the drawer is wide and can cover the chat

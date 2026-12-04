@@ -72,6 +72,7 @@ const Probe = () => <i data-testid="live">{JSON.stringify(useLive())}</i>;
 const liveOf = (kind: "screen" | "browser", taken: boolean) => ({
   current: kind,
   [kind]: { machine: { id: 1, name: "studio", is_host: true }, taken },
+  sources: [],
 });
 
 function setup(kind: "screen" | "browser" = "screen") {
@@ -113,14 +114,12 @@ function setup(kind: "screen" | "browser" = "screen") {
 
 describe("the status line at the Bot's picture", () => {
   // FR-scr-14
-  it("a_visible_button_opens_the_drawer_and_there_is_no_take_over_button_in_the_line", async () => {
+  it("has_no_open_button_in_the_line_and_no_take_over_button", async () => {
     setup();
     await screen.findByText(t("chat.activity.screen", { machine: "studio" }));
-    // the button shows once the server has said the Bot has a picture
-    fireEvent.click(
-      await screen.findByRole("button", { name: t("threads.live.open") }),
-    );
-    expect(screen.getByTestId("live").textContent).toContain('"open":true');
+    expect(
+      screen.queryByRole("button", { name: t("threads.live.open") }),
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: t("threads.live.takeOver") }),
     ).toBeNull();

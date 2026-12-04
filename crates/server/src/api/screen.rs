@@ -1,7 +1,7 @@
 //! `/api/machines/{id}/screen/…`: the person's hands on the screen of a machine (FR-scr-15):
 //! 「我來操作」 pauses the Bots, 「交還給 Bot」 lets them go on; the live picture is in `live`.
 
-mod live;
+pub(crate) mod live;
 
 use anybot_store::Machine;
 use axum::extract::{Path, State};

@@ -87,6 +87,29 @@
 
 .ui-select-list {
   min-width: 160px;
+  max-width: 320px;
+}
+
+.ui-select-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+
+.ui-select-list .ui-menu-item:disabled {
+  opacity: 1;
+}
+
+.ui-select-list .ui-menu-item:disabled .ui-menu-label {
+  opacity: 0.45;
+}
+
+.ui-select-note {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  white-space: normal;
 }
 
 .ui-select-list .ui-menu-item.active {

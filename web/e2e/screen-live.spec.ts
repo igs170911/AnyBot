@@ -84,7 +84,7 @@ test("the_person_opens_the_screen_takes_over_clicks_and_gives_it_back", async ({
     await drawer.getByRole("button", { name: "關閉" }).click();
     await expect(drawer).toHaveCount(0);
     await shot(page, "screen-live-card");
-    await card.getByRole("button", { name: "打開即時畫面" }).click();
+    await card.getByRole("button", { name: "Bot 的畫面" }).click();
     await expect(drawer).toBeVisible();
 
     // take over: the status line says the Bot is paused, the picture takes clicks
@@ -203,7 +203,11 @@ test("a_question_after_a_page_opens_the_page_and_the_title_bar_switches_to_the_s
       "card left of drawer",
     ).toBeLessThanOrEqual(wide?.x ?? 0);
     // the title bar switches to the screen; taking over works the same
-    await drawer.getByRole("radio", { name: "螢幕" }).click();
+    const pick = async (name: RegExp) => {
+      await drawer.getByRole("button", { name: "要看哪一個" }).click();
+      await page.getByRole("option", { name }).click();
+    };
+    await pick(/的螢幕/);
     await expect(drawer.getByAltText(/的螢幕現在的畫面/)).toBeVisible();
     await shot(page, "live-both-screen");
     await drawer.getByRole("button", { name: "我來操作" }).click();
@@ -211,9 +215,9 @@ test("a_question_after_a_page_opens_the_page_and_the_title_bar_switches_to_the_s
     await drawer.getByRole("button", { name: "放大" }).click();
     await shot(page, "live-both-full");
     await drawer.getByRole("button", { name: "縮小" }).click();
-    await drawer.getByRole("radio", { name: "瀏覽器" }).click();
+    await pick(/Bot 的瀏覽器/);
     // the screen is the one taken: give it back there (the wide drawer covers the status line)
-    await drawer.getByRole("radio", { name: "螢幕" }).click();
+    await pick(/的螢幕/);
     await drawer.getByRole("button", { name: "交還給 Bot" }).click();
     await expect(page.locator(".mood")).not.toContainText("Bot 已暫停");
     await page.setViewportSize({ width: 390, height: 844 });

@@ -130,10 +130,13 @@ async fn live(
         })),
         None => None,
     };
+    let used = seen.screen.map(|(m, _)| m);
+    let sources = sources::sources(&state, thread, seen.browser.is_some(), used).await?;
     Ok(Json(
-        json!({ "current": current, "browser": browser, "screen": screen }),
+        json!({ "current": current, "browser": browser, "screen": screen, "sources": sources }),
     ))
 }
 
+mod sources;
 #[cfg(test)]
 mod tests;
