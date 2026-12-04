@@ -4,7 +4,13 @@ import { MENU } from "./Menu";
 import { usePlacement } from "./usePlacement";
 import "./form.css";
 
-export type SelectOption<T extends string> = { value: T; label: string };
+export type SelectOption<T extends string> = {
+  value: T;
+  label: string;
+  /** Listed but not pickable; `note` says why. */
+  disabled?: boolean;
+  note?: string;
+};
 
 /**
  * Pick one from a list (never a native `<select>`). The list is placed by
@@ -54,7 +60,7 @@ export function Select<T extends string>({
     btn.current?.focus();
   };
   const choose = (o: SelectOption<T> | undefined) => {
-    if (!o) return;
+    if (!o || o.disabled) return;
     onChange(o.value);
     close();
   };
@@ -113,11 +119,17 @@ export function Select<T extends string>({
               type="button"
               role="option"
               aria-selected={o.value === value}
+              disabled={o.disabled}
               className={`ui-menu-item${i === active ? " active" : ""}`}
               onMouseEnter={() => setActive(i)}
               onClick={() => choose(o)}
             >
-              <span className="ui-menu-label">{o.label}</span>
+              <span className="ui-select-text">
+                <span className="ui-menu-label">{o.label}</span>
+                {o.note ? (
+                  <small className="ui-select-note">{o.note}</small>
+                ) : null}
+              </span>
               {o.value === value ? (
                 <Check size={16} aria-hidden="true" />
               ) : null}

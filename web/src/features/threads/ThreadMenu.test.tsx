@@ -9,6 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { closeLive, useLive } from "../../lib/liveStore";
 import {
   closeThreadFiles,
   useThreadFilesOpen,
@@ -45,7 +46,24 @@ const opts = () =>
 const item = (k: Parameters<typeof t>[0]) =>
   fireEvent.click(screen.getByRole("menuitem", { name: t(k) }));
 
+const Probe = () => <i data-testid="live">{JSON.stringify(useLive())}</i>;
+
 describe("ThreadMenu", () => {
+  // FR-scr-14
+  it("has_the_bots_picture_in_the_menu_and_it_opens_the_drawer", async () => {
+    fakeApi({ "GET /threads/:id": thread(5, 1, { title: "T" }) });
+    render(
+      <>
+        <ThreadMenu threadId={5} />
+        <Probe />
+      </>,
+    );
+    fireEvent.click(await opts());
+    item("threads.live.open");
+    expect(screen.getByTestId("live").textContent).toContain('"open":true');
+    closeLive();
+  });
+
   it("renders nothing until the thread is loaded", () => {
     fakeApi({});
     const { container } = render(<ThreadMenu threadId={5} />);

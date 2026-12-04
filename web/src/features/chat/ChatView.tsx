@@ -1,4 +1,3 @@
-import { MonitorPlay } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
@@ -292,12 +291,6 @@ export function ChatView({
                           : undefined
               }
             />
-            {liveLine.open ? (
-              <Button size="sm" className="mood-open" onClick={liveLine.open}>
-                <MonitorPlay size={16} aria-hidden="true" />
-                {t("threads.live.open")}
-              </Button>
-            ) : null}
             {liveLine.giveBack ? (
               <Button size="sm" variant="primary" onClick={liveLine.giveBack}>
                 {t("threads.live.giveBack")}

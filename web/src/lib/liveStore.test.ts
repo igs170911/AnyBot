@@ -21,7 +21,7 @@ describe("liveStore", () => {
     // the turn ended: the drawer follows the Bot again
     act(() => followBot());
     expect(result.current).toEqual({ open: true, pick: null });
-    act(() => chooseLive("screen"));
+    act(() => chooseLive("screen:1"));
     act(() => closeLive());
     expect(result.current).toEqual({ open: false, pick: null });
   });

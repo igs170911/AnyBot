@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { t } from "../../i18n";
 import { browserLiveApi } from "../../lib/browserLive";
 import type { StepLine } from "../../lib/chatTypes";
-import { openLive } from "../../lib/liveStore";
 import { screenLiveApi } from "../../lib/screenLive";
 import type { LiveKind } from "../../lib/threadLive";
 import { useThreadLive } from "../../lib/useThreadLive";
@@ -13,8 +12,6 @@ export type LiveLine = {
   driving: boolean;
   /** The line when the person drives; otherwise nothing is overridden. */
   text?: string;
-  /** Open the drawer (a click on the status text); only when the conversation has a picture. */
-  open?: () => void;
   /** 「交還給 Bot」. */
   giveBack?: () => void;
 };
@@ -32,7 +29,7 @@ export function useLiveLine(
     const order: LiveKind[] =
       live.current === "screen" ? ["screen", "browser"] : ["browser", "screen"];
     const drives = order.find((k) => live[k]?.taken);
-    if (!drives) return { driving: false, open: () => openLive() };
+    if (!drives) return { driving: false };
     const view = live[drives];
     const machine = view?.machine;
     const giveBack =
@@ -43,6 +40,6 @@ export function useLiveLine(
       drives === "screen"
         ? t("chat.status.driving", { machine: machine?.name ?? "" })
         : t("chat.status.drivingBrowser");
-    return { driving: true, text, open: () => openLive(), giveBack };
+    return { driving: true, text, giveBack };
   }, [live, threadId]);
 }
