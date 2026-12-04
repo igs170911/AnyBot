@@ -63,7 +63,7 @@ impl Turn<'_> {
         // every result passes the secret filter here, whatever tool made it (FR-sec-11)
         let db = self.agent.db();
         let (text, detail) = self.agent.toolbox().redact(db, text, detail).await;
-        let text = clip(&text);
+        let text = clip(&self.read_result_rules(text).await?);
         let mut body = json!({
             "id": call.id,
             "name": call.name,

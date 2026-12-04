@@ -34,3 +34,18 @@ pub const SOURCE: &[&str] = &[
 pub fn rewrite(rule: &str) -> String {
     format!("【規則】你剛才的回答違反了這條規則：{rule}。請照規則重寫整個回答，不要提到這件事。")
 }
+
+/// The system text and the user text of the question that asks the model whether a rule applies
+/// to an answer (the last resort block, FR-rule-3).
+pub fn model_question(criterion: &str, answer: &str) -> (String, String) {
+    (
+        "你是檢查員。只回答 YES 或 NO，不要多說。".to_owned(),
+        format!("條件：{criterion}\n\n回答：\n{answer}\n\n這個回答符合條件嗎？"),
+    )
+}
+
+/// Whether the model's answer to [`model_question`] says yes.
+pub fn model_says_yes(answer: &str) -> bool {
+    let a = answer.trim().to_lowercase();
+    a.starts_with("yes") || a.starts_with('是') || a.starts_with("符合")
+}

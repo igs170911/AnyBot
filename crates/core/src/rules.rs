@@ -8,7 +8,7 @@ mod words;
 
 pub use cond::{CONDITIONS, FIXABLE, wants_simplified};
 pub use stream::Stream;
-pub use words::rewrite as rewrite_hint;
+pub use words::{model_question, model_says_yes, rewrite as rewrite_hint};
 
 /// The moments a rule can run at: the user's message arrives, the Bot is about to act (the
 /// permission gate), a tool finished, the answer is about to be sent.
@@ -17,6 +17,9 @@ pub const PHASES: &[&str] = &["message", "before", "after", "reply"];
 /// What a rule does with a text it finds something in: fix it, send the answer back to be
 /// written again, ask the user, or only mark it.
 pub const HOWS: &[&str] = &["fix", "retry", "ask", "flag"];
+
+/// How many times the model is asked about the rules of one turn (FR-rule-3).
+pub const MAX_MODEL_ASKS: u32 = 3;
 
 /// How many times an answer is sent back to be written again (FR-rule-4).
 pub const MAX_RETRIES: u32 = 2;
@@ -97,6 +100,9 @@ pub fn check_text_rule(
     if matches!(phase, "message" | "after") && matches!(how, "retry" | "ask") {
         return Err("bad_how");
     }
+    if cond == "model" && phase != "reply" {
+        return Err("bad_phase");
+    }
     if param.trim().is_empty() || param.len() > 500 || replace.len() > 500 {
         return Err("bad_target");
     }
@@ -145,7 +151,7 @@ pub fn apply(rules: &[TextRule], phase: &str, text: &str, ctx: &Ctx<'_>) -> Appl
             Err(e) => out.errors.push((r.id, e.to_owned())),
         }
     }
-    for r in mine.iter().filter(|r| r.how != "fix") {
+    for r in mine.iter().filter(|r| r.how != "fix" && r.cond != "model") {
         match cond::matches(r, &out.text, ctx) {
             Ok(true) => {
                 out.hits.push(Hit {
@@ -169,6 +175,10 @@ pub fn apply(rules: &[TextRule], phase: &str, text: &str, ctx: &Ctx<'_>) -> Appl
 /// Whether a rule does its job on a text the user wants it to catch (FR-rule-9): a fix changes it,
 /// the others find something in it.
 pub fn passes_case(rule: &TextRule, case: &str, ctx: &Ctx<'_>) -> bool {
+    if rule.cond == "model" {
+        // only the model can say; it is not asked when a rule is saved
+        return true;
+    }
     if rule.how == "fix" {
         cond::fix(rule, case, ctx).is_ok_and(|t| t != case)
     } else {

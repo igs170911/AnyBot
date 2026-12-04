@@ -118,6 +118,7 @@ impl Turn<'_> {
     /// Write what the model said in a step that asked for tools, and add it
     /// to the conversation the next step sends.
     pub(super) async fn record_step(&mut self) -> Result<()> {
+        self.release_reply().await?;
         let model = self.model().map(|m| m.model.clone()).unwrap_or_default();
         let calls: Vec<_> = self
             .step_calls

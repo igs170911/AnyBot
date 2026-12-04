@@ -22,6 +22,7 @@ impl Turn<'_> {
         self.messages = self.build_from(&history, &files);
         crate::prompt::add_viewed_note(&mut self.messages, &history);
         self.prompt_dirty = true;
+        self.read_message_rules().await?;
         Ok(())
     }
 

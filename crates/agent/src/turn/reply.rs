@@ -1,9 +1,17 @@
 //! The rules that run when the answer is about to be sent (09-2, FR-rule-2): they are read when
-//! the turn starts, and what they change is what is shown and kept.
+//! the turn starts, and what they change is what is shown and kept. A rule that can send the
+//! answer back or ask the user holds the answer until it has been checked.
 
-use anybot_core::{Ctx, TextRule, apply};
+mod check;
+#[cfg(test)]
+mod check_tests;
+mod phases;
+#[cfg(test)]
+mod phases_tests;
+
+use anybot_core::{Applied, Ctx, TextRule, apply, coded};
 use anybot_store::{Db, engine_rule};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::Turn;
 use crate::error::Result;
@@ -11,14 +19,28 @@ use crate::error::Result;
 /// The rules about text in force for the Bot answering, and the user's message they read.
 #[derive(Debug, Default)]
 pub(super) struct Replies {
-    rules: Vec<TextRule>,
-    user: String,
+    pub(super) rules: Vec<TextRule>,
+    pub(super) user: String,
+    /// The answer is held until it is checked (a rule may send it back or ask).
+    pub(super) hold: bool,
+    /// What the model said, before the rules: the text of every step kept so far.
+    pub(super) raw: String,
+    /// Words of the step that wait for the check.
+    pub(super) held: String,
+    /// Where the current step's words began in `raw`.
+    pub(super) mark: usize,
+    /// How many times the answer was sent back.
+    pub(super) retries: u32,
+    /// How many times the model was asked about a rule.
+    pub(super) asked: u32,
+    /// The user's message was already read by the rules of that moment.
+    pub(super) message_done: bool,
 }
 
 impl Replies {
     /// The rules of `bot`, and the latest message of the user in `thread`.
     pub(super) async fn load(db: &Db, bot: i64, thread: i64) -> Result<Self> {
-        let rules = db
+        let rules: Vec<TextRule> = db
             .gate_text_rules(bot)
             .await?
             .iter()
@@ -30,34 +52,96 @@ impl Replies {
             .iter()
             .rev()
             .find(|e| e.data.kind == "chat.user")
-            .and_then(|e| serde_json::from_str::<serde_json::Value>(&e.data.body).ok())
+            .and_then(|e| serde_json::from_str::<Value>(&e.data.body).ok())
             .and_then(|b| b.get("text").and_then(|t| t.as_str().map(str::to_owned)))
             .unwrap_or_default();
-        Ok(Self { rules, user })
+        let hold = rules
+            .iter()
+            .any(|r| r.phase == "reply" && (r.how == "retry" || r.how == "ask"));
+        Ok(Self {
+            rules,
+            user,
+            hold,
+            ..Self::default()
+        })
     }
 
-    fn ctx(&self) -> Ctx<'_> {
+    pub(super) fn ctx(&self) -> Ctx<'_> {
         Ctx {
             user: &self.user,
             unverified: false,
         }
     }
+
+    /// `text` as the rules of `phase` make it.
+    pub(super) fn run(&self, phase: &str, text: &str) -> Applied {
+        apply(&self.rules, phase, text, &self.ctx())
+    }
+
+    /// A step begins: its words are the ones a retry throws away.
+    pub(super) fn begin_step(&mut self) {
+        self.mark = self.raw.len();
+    }
+}
+
+/// How a rule is named to the user: its own note, or what it is made of; the built-in ones have
+/// words of their own in the web.
+pub(super) fn label(r: &TextRule) -> String {
+    match r.note.strip_prefix('@') {
+        Some(code) => coded(&format!("rule_note_{code}"), &[]),
+        None if !r.note.trim().is_empty() => r.note.clone(),
+        None => format!("{}: {}", r.cond, r.param),
+    }
+}
+
+/// How a rule is named to the model.
+pub(super) fn label_for_model(r: &TextRule) -> String {
+    if r.note.trim().is_empty() || r.note.starts_with('@') {
+        format!("{} {}", r.cond, r.param)
+    } else {
+        r.note.clone()
+    }
 }
 
 impl Turn<'_> {
-    /// Run the reply rules over the whole answer: what they change is the text that is kept, and
-    /// each rule that matched is counted and written into the activity log (FR-rule-14).
-    pub(super) async fn settle(&mut self) -> Result<()> {
-        if self.replies.rules.is_empty() || self.text.is_empty() {
+    /// The words of the answer the user sees: the rules' fixes, shown at once or, when the answer
+    /// is held, after it was checked.
+    pub(super) async fn show(&mut self, raw: &str) -> Result<()> {
+        self.replies.raw.push_str(raw);
+        if self.replies.hold {
+            self.replies.held.push_str(raw);
             return Ok(());
         }
-        let got = apply(
-            &self.replies.rules,
-            "reply",
-            &self.text,
-            &self.replies.ctx(),
-        );
-        for h in &got.hits {
+        self.emit_text(raw).await
+    }
+
+    async fn emit_text(&mut self, raw: &str) -> Result<()> {
+        let shown = self.replies.run("reply", raw).text;
+        self.emit("text.delta", json!({ "text": shown })).await?;
+        self.text.push_str(&shown);
+        Ok(())
+    }
+
+    /// Show what was held: the step is not going to be thrown away.
+    pub(super) async fn release_reply(&mut self) -> Result<()> {
+        let held = std::mem::take(&mut self.replies.held);
+        if held.is_empty() {
+            return Ok(());
+        }
+        self.emit_text(&held).await
+    }
+
+    /// Run the reply rules over the whole answer: what they change is the text that is kept,
+    /// each rule that matched is counted and written into the activity log (FR-rule-14), and a
+    /// rule that failed is named (FR-rule-7).
+    pub(super) async fn settle(&mut self) -> Result<()> {
+        self.release_reply().await?;
+        if self.replies.rules.is_empty() || self.replies.raw.is_empty() {
+            return Ok(());
+        }
+        let got = self.replies.run("reply", &self.replies.raw.clone());
+        let fixes: Vec<_> = got.hits.iter().filter(|h| h.how == "fix").collect();
+        for h in &fixes {
             let mut body = json!({ "rule": h.rule, "phase": "reply", "how": h.how });
             if let Some((from, to)) = &h.change {
                 body["from"] = json!(from);
@@ -65,9 +149,38 @@ impl Turn<'_> {
             }
             self.emit("rule.hit", body).await?;
         }
-        let ids: Vec<i64> = got.hits.iter().map(|h| h.rule).collect();
+        let ids: Vec<i64> = fixes.iter().map(|h| h.rule).collect();
         self.agent.db().gate_note_hits(ids).await?;
+        // the rules that send back, ask or mark reported their failures when they looked
+        let only_fixes = Applied {
+            errors: got
+                .errors
+                .iter()
+                .filter(|(id, _)| {
+                    self.replies
+                        .rules
+                        .iter()
+                        .any(|r| r.id == *id && r.how == "fix")
+                })
+                .cloned()
+                .collect(),
+            ..Applied::default()
+        };
+        self.rule_errors(&only_fixes, "reply").await?;
         self.text = got.text;
+        Ok(())
+    }
+
+    /// Write down the rules that failed; the text stays as it was for them (FR-rule-7).
+    pub(super) async fn rule_errors(&self, got: &Applied, phase: &str) -> Result<()> {
+        for (rule, why) in &got.errors {
+            let body = json!({ "rule": rule, "phase": phase, "how": "error", "error": why });
+            self.emit("rule.hit", body).await?;
+            if let Some(r) = self.replies.rules.iter().find(|r| r.id == *rule) {
+                let note = coded("rule_error", &[("rule", &label(r))]);
+                self.emit("turn.note", json!({ "text": note })).await?;
+            }
+        }
         Ok(())
     }
 }
@@ -76,10 +189,23 @@ impl Turn<'_> {
 mod tests {
     use super::*;
 
+    fn rule(note: &str) -> TextRule {
+        TextRule {
+            id: 1,
+            phase: "reply".into(),
+            cond: "emoji".into(),
+            param: "*".into(),
+            how: "flag".into(),
+            replace: String::new(),
+            note: note.into(),
+        }
+    }
+
     #[test]
-    fn nothing_is_read_before_rules_are_loaded() {
-        let r = Replies::default();
-        assert!(r.rules.is_empty());
-        assert_eq!(r.ctx().user, "");
+    fn a_rule_is_named_by_its_note_or_by_what_it_is_made_of() {
+        assert_eq!(label(&rule("no emoji")), "no emoji");
+        assert_eq!(label(&rule("")), "emoji: *");
+        assert!(label(&rule("@traditional")).contains("rule_note_traditional"));
+        assert_eq!(label_for_model(&rule("@traditional")), "emoji *");
     }
 }

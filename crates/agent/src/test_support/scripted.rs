@@ -150,6 +150,13 @@ pub fn is_summary(r: &Request) -> bool {
     first.starts_with("【摘要】")
 }
 
+/// The question a rule asks the model about an answer (a check, answered by the test's rule).
+pub fn is_check(r: &Request) -> bool {
+    r.messages
+        .first()
+        .is_some_and(|m| m.text_joined().contains("YES"))
+}
+
 /// A title, a summary request or the stuck analysis, not a step of the loop.
 pub fn is_aside(r: &Request) -> bool {
     if r.max_tokens.is_some() {
@@ -195,7 +202,7 @@ impl Gateway for Scripted {
     ) -> Pin<Box<dyn Future<Output = Result<mpsc::Receiver<Event>, ProviderError>> + Send + '_>>
     {
         self.seen.lock().unwrap().push(req.clone());
-        let title = req.max_tokens.is_some() && !is_summary(&req);
+        let title = req.max_tokens.is_some() && !is_summary(&req) && !is_check(&req);
         let reply = if title {
             Reply::text("標題")
         } else {

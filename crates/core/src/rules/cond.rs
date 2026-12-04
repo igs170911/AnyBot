@@ -17,6 +17,7 @@ pub const CONDITIONS: &[&str] = &[
     "length",
     "no_source",
     "unverified",
+    "model",
 ];
 
 /// Blocks that can also fix what they found.
@@ -107,6 +108,8 @@ pub fn matches(rule: &TextRule, text: &str, ctx: &Ctx<'_>) -> Result<bool, &'sta
             text.chars().count() > min && !has_source(text)
         }
         "unverified" => ctx.unverified,
+        // asked of the Bot's model by the turn, not decided here
+        "model" => false,
         _ => return Err("bad_action"),
     })
 }
