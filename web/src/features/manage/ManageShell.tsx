@@ -9,9 +9,8 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { type Key, useT } from "../../i18n";
-import { EmptyState } from "../../ui/EmptyState";
-import { Page } from "../../ui/Page";
 import { BotsPage } from "./bots/BotsPage";
+import { MachinesPage } from "./machines/MachinesPage";
 import { ModelsPage } from "./models/ModelsPage";
 import { SecurityPage } from "./security/SecurityPage";
 import { SkillsRoute } from "./skills/SkillsRoute";
@@ -67,9 +66,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
         ) : current?.id === "skills" ? (
           <SkillsRoute sub={sub} />
         ) : (
-          <Page title={current ? t(current.label) : undefined}>
-            <EmptyState icon={current?.Icon ?? Bot} text={t("manage.empty")} />
-          </Page>
+          <MachinesPage />
         )}
       </main>
     </div>

@@ -1,0 +1,28 @@
+/* Layout of 管理 › 機器 only; looks come from ui/. */
+.machine-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.machine-command {
+  display: block;
+  padding: var(--s2) var(--s3);
+  background: var(--raise);
+  border-radius: var(--r1);
+  font-family: var(--mono);
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.machine-add-row {
+  display: flex;
+  gap: var(--s2);
+}
+
+.machine-add-hint {
+  margin: 0;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
