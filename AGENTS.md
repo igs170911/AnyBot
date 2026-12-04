@@ -56,7 +56,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 
-`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：動到的 crate 和依賴它們的 crate 才跑 fmt、clippy、cargo test；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，vitest 用 `related`，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**全部跑**（`make check-full`），不會默默跳過。
+`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：動到的 crate 和依賴它們的 crate 才跑 fmt、clippy、cargo test；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，vitest 用 `related`，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**全部跑**（例外：檢查自己讀的資料檔 `scripts/fr-scope.json`、`test-allow.json`、`deps-allowed.json`、`coverage-floor.json`、`web/scripts/ui-allow.json` 只跑讀它們的那道檢查，那幾道本來就整個跑）（`make check-full`），不會默默跳過。
 
 | 關卡 | 規則 | 設定在哪 |
 |---|---|---|

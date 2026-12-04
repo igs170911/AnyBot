@@ -19,6 +19,12 @@ const GLOBAL =
   /^(Cargo\.(toml|lock)|rust-toolchain(\.toml)?|rustfmt\.toml|clippy\.toml|Makefile|\.githooks\/|scripts\/|web\/(package(-lock)?\.json|tsconfig[^/]*\.json|biome\.json|vite\.config\.ts|vitest\.config\.ts|playwright\.config\.ts|scripts\/)|crates\/[^/]+\/Cargo\.toml)/;
 /** Files that need no check at all. */
 const DOCS = /^(docs\/|[^/]+\.md$|\.gitignore$|\.github\/)/;
+/**
+ * Data the checks read, not code: their own checks always run in full anyway
+ * (check-fr in make check, check-tests, check-deps, check-ui), so a change here
+ * needs no Rust or web test run (使用者 12-04：改什麼就測哪部分).
+ */
+const DATA = /^(scripts\/(fr-scope|test-allow|deps-allowed|coverage-floor)\.json|web\/scripts\/ui-allow\.json)$/;
 
 export function changedFiles(mode, base = "main") {
   const files = new Set();
@@ -78,7 +84,7 @@ function specsFor(files, all) {
       continue;
     }
     if (!/^(web\/(src|sw|public)|crates)\//.test(f)) {
-      if (f.startsWith("web/") && !DOCS.test(f)) return grabAll();
+      if (f.startsWith("web/") && !DOCS.test(f) && !DATA.test(f)) return grabAll();
       continue;
     }
     const hits = prefixes.filter(([k]) => f.startsWith(k));
@@ -93,14 +99,14 @@ function specsFor(files, all) {
 
 export function analyse(files, ws) {
   const r = { all: false, reason: "", rust: false, crates: [], web: false, webFiles: [], specs: [], specsAll: false };
-  const global = files.find((f) => GLOBAL.test(f));
+  const global = files.find((f) => GLOBAL.test(f) && !DATA.test(f));
   if (global) {
     r.all = true;
     r.reason = `${global} changed`;
   }
   const direct = new Set();
   for (const f of files) {
-    if (DOCS.test(f)) continue;
+    if (DOCS.test(f) || DATA.test(f)) continue;
     const m = f.match(/^(crates\/[^/]+)\//);
     if (m) {
       const name = ws.dirs.get(m[1]);
