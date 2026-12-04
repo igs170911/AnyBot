@@ -427,12 +427,17 @@
     "FR-scr-18",
     "FR-scr-19",
     "FR-scr-20",
+    "FR-scr-21",
+    "FR-scr-22",
+    "FR-scr-23",
+    "FR-scr-24",
     "NFR-scr-1",
     "NFR-scr-2",
     "NFR-scr-3",
     "NFR-scr-4",
     "NFR-scr-5",
     "NFR-scr-6",
+    "NFR-scr-7",
     "FR-sec-1",
     "FR-sec-2",
     "FR-sec-3",
@@ -779,6 +784,11 @@
     "NFR-scr-3": "M4 #127 做中",
     "NFR-scr-4": "M4 #126 做中",
     "NFR-scr-5": "M4 #126 做中",
-    "NFR-scr-6": "M4 #126 做中"
+    "NFR-scr-6": "M4 #126 做中",
+    "FR-scr-21": "M4 #126 做中（安裝和底層）",
+    "FR-scr-22": "M4 #126 做中（安裝和底層）",
+    "FR-scr-23": "M4 #126 做中（安裝和底層）",
+    "FR-scr-24": "M4 #126 做中（安裝和底層）",
+    "NFR-scr-7": "M4 #126 做中（安裝和底層）"
   }
 }
