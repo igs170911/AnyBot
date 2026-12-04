@@ -228,6 +228,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.browser.max_tabs.help",
         "Bot 一輪裡同時開著的分頁上限；多的會關掉最久沒用的那個。",
     ),
+    ("settings.screen.mask_sensitive.label", "遮住卡號和驗證碼"),
+    (
+        "settings.screen.mask_sensitive.help",
+        "Bot 看螢幕時，截圖和元件清單裡的卡號、驗證碼先塗黑，再交給模型。",
+    ),
     ("settings.browser.close_when_done.label", "做完就關瀏覽器"),
     (
         "settings.browser.close_when_done.help",

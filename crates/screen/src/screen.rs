@@ -7,11 +7,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use anybot_store::ViewCtx;
 use anybot_tools::{Gate, GateCall, ToolContext, Verdict};
 use serde_json::json;
 
 use crate::backend::{App, Backend, Error, Shot, Status};
 use crate::frame::fit;
+use crate::redact;
 use crate::table::{Delta, Table, View};
 use crate::words;
 
@@ -111,8 +113,22 @@ impl Screen {
         self.backend.front().await.map_err(|e| said(&e))
     }
 
+    async fn masking(ctx: &ToolContext) -> bool {
+        let at = ViewCtx {
+            bot: None,
+            device: None,
+        };
+        match ctx.db.get_setting("screen.mask_sensitive", at).await {
+            Ok((v, _)) => v.as_bool().unwrap_or(true),
+            Err(_) => true,
+        }
+    }
+
     /// The covered, numbered look at a picture taken a moment ago.
-    pub(crate) fn see(&self, ctx: &ToolContext, shot: Shot) -> Seen {
+    pub(crate) async fn see(&self, ctx: &ToolContext, mut shot: Shot) -> Seen {
+        if Self::masking(ctx).await {
+            redact::mask(&mut shot);
+        }
         let (_, _, scale) = fit(shot.frame.w, shot.frame.h);
         let mut tables = lock(&self.shared.tables);
         let table = tables.entry(ctx.bot_id).or_default();
@@ -128,7 +144,7 @@ impl Screen {
     /// Look now.
     pub(crate) async fn look(&self, ctx: &ToolContext) -> Result<Seen, String> {
         let shot = self.shot().await?;
-        Ok(self.see(ctx, shot))
+        Ok(self.see(ctx, shot).await)
     }
 
     /// The picture once it has stopped changing, for at most a second (FR-scr-5).

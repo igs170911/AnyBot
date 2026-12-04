@@ -5,6 +5,10 @@ use serde_json::Value;
 
 use crate::backend::NotReady;
 
+/// Words that say a number next to them is a one-time code (traditional and simplified).
+pub const OTP_ZH: &str = "驗證碼";
+pub const OTP_CN: &str = "验证码";
+
 pub const DESC: &str = "看一台機器的螢幕、用滑鼠和鍵盤操作桌面程式。這是最後的辦法：能用指令、網頁（browser）或程式自己的介面做的事，不要用它，因為它最慢也最容易點錯。";
 pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（每個動作做完也會附新的截圖）；點和打字優先用編號（id）或元件上的字（name），最後才用座標（x、y，用截圖上的像素）。";
 pub const NOTE_KEYS: &str =

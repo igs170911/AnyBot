@@ -8,6 +8,7 @@ mod act;
 mod backend;
 mod batch;
 mod frame;
+mod redact;
 mod report;
 mod screen;
 mod table;

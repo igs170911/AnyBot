@@ -131,7 +131,7 @@ async fn after(
     what: String,
     remind: bool,
 ) -> Result<ToolOutput, String> {
-    let seen = s.see(ctx, s.settled().await?);
+    let seen = s.see(ctx, s.settled().await?).await;
     Ok(report(ctx, &seen, &[what], remind).await)
 }
 

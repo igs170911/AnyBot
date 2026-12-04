@@ -74,7 +74,7 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
                 break;
             }
         }
-        let seen = s.see(ctx, s.settled().await?);
+        let seen = s.see(ctx, s.settled().await?).await;
         let now = seen.shot.front.program.clone();
         let want = text(one, "expect")
             .filter(|w| !shows(&seen, w))

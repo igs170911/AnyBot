@@ -343,6 +343,14 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "The most tabs a Bot keeps open in one run; the one unused longest is closed first.",
     ),
     (
+        "settings.screen.mask_sensitive.label",
+        "Cover card numbers and codes",
+    ),
+    (
+        "settings.screen.mask_sensitive.help",
+        "When a Bot looks at the screen, card numbers and one-time codes are blacked out of the picture and the element list before the model gets them.",
+    ),
+    (
         "settings.browser.close_when_done.label",
         "Close the browser when done",
     ),
