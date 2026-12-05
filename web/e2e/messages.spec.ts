@@ -4,6 +4,9 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, type Page, test } from "@playwright/test";
 import { fakeService, login, makeBot, SCREENS, startServer } from "./helpers";
 
+// real husky answers (reasoning first) can take longer than the 30 s default under suite load
+test.describe.configure({ timeout: 120_000 });
+
 async function openChat(page: Page, name: string) {
   await page.goto("/#/");
   const rail = page.getByRole("navigation", { name: "側邊欄" });

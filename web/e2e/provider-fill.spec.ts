@@ -3,6 +3,9 @@ import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import { login, makeBot, realConfig, SCREENS } from "./helpers";
 
+// real husky answers (reasoning first) can take longer than the 30 s default under suite load
+test.describe.configure({ timeout: 120_000 });
+
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 
 /** An address nothing listens on, so a test of it fails. */
@@ -29,7 +32,7 @@ test("rail_face_follows_the_bots_state", async ({ page, context }) => {
     await rail(page).getByRole("link", { name: "臉甲" }).click();
     const face = rail(page).locator('a[aria-label="臉甲"] svg');
     await expect(face).not.toHaveAttribute("data-state", /./);
-    await say(page, "請用繁體中文寫一篇至少八百字的文章，介紹台北的歷史。");
+    await say(page, "請用繁體中文寫一篇至少兩千字的文章，介紹台北的歷史。");
     await expect(face).toHaveAttribute("data-state", /think|type/);
     await page.screenshot({ path: `${SCREENS}/rail-face-answering.png` });
     await expect(face).toHaveAttribute("data-state", "done", {

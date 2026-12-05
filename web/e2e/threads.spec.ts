@@ -8,6 +8,9 @@ import {
   switcher,
 } from "./helpers";
 
+// real husky answers (reasoning first) can take longer than the 30 s default under suite load
+test.describe.configure({ timeout: 120_000 });
+
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 const rows = (page: Page) => switcher(page).locator(".thread-row");
 const answered = async (page: Page) => {

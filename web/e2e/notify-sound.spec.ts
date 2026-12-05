@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { login, makeBot, SCREENS } from "./helpers";
 
+// real husky answers (reasoning first) can take longer than the 30 s default under suite load
+test.describe.configure({ timeout: 120_000 });
+
 /** The chime: a finished reply sounds in front and in a background tab; 試聽 plays it; the switch mutes it. */
 
 /** The page's audio is replaced by one that counts notes (a chime is two). */
