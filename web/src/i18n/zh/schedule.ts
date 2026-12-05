@@ -102,6 +102,6 @@ export const schedule = {
   phone: {
     dayHead: "{m} 月 {d} 日（{w}）",
     todayHead: "今天・{m} 月 {d} 日（{w}）",
-    more: "再往後 7 天",
   },
+  loadFailed: "日程讀不到",
 };

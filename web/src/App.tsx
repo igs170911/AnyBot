@@ -49,6 +49,9 @@ const FilesPage = later(() =>
 const ManageShell = later(() =>
   import("./features/manage/ManageShell").then((m) => m.ManageShell),
 );
+const SchedulePage = later(() =>
+  import("./features/schedule/SchedulePage").then((m) => m.SchedulePage),
+);
 const MemoryRoute = later(() =>
   import("./features/memory/MemoryRoute").then((m) => m.MemoryRoute),
 );
@@ -189,6 +192,7 @@ function AppBody() {
           if (view === "usage") return <TasksPage bots={bots} tab="usage" />;
           if (view === "memory") return <MemoryRoute />;
           if (view === "outputs") return <FilesPage bots={bots} />;
+          if (view === "schedule") return <SchedulePage bots={bots} />;
           return null;
         }}
         manage={(item, sub) => <ManageShell item={item} sub={sub} />}

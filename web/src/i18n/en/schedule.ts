@@ -112,6 +112,6 @@ export const schedule: Messages["schedule"] = {
   phone: {
     dayHead: "{w}, {m}/{d}",
     todayHead: "Today, {w} {m}/{d}",
-    more: "7 more days",
   },
+  loadFailed: "Couldn't load the schedule",
 };
