@@ -24,9 +24,6 @@ use crate::graph::Graph;
 
 /// The job table's kind for a scheduled workflow.
 pub const KIND: &str = "flow";
-/// How late a time may be and still run as itself; later ones count as
-/// missed (AnyBot was off, or the computer slept).
-pub const LATE: i64 = 60_000;
 /// Longest the timer sleeps with nothing due.
 const IDLE: i64 = 3_600_000;
 
@@ -76,7 +73,7 @@ impl Timer {
             let Ok(g) = serde_json::from_str::<Graph>(&f.graph) else {
                 continue;
             };
-            let Some((rule, _)) = g.schedule() else {
+            let Some(rule) = g.schedule() else {
                 continue;
             };
             kept.push(f.id);
@@ -116,7 +113,7 @@ impl Timer {
         let now = self.clock.now_ms();
         let next = g
             .schedule()
-            .and_then(|(r, _)| r.next(self.clock.zone(), job.anchor_ms, now));
+            .and_then(|r| r.next(self.clock.zone(), job.anchor_ms, now));
         self.db()
             .resume_job(KIND, flow, next, schedule_event(flow, false, ""))
             .await?;

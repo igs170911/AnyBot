@@ -74,12 +74,7 @@ export function ScheduleForm({
         ) : null}
       </FieldRow>
       <FieldRow label={t("schedule.form.when")} stacked>
-        <RuleEditor
-          value={f}
-          set={set}
-          missed={f.missed}
-          setMissed={(missed) => set({ missed })}
-        />
+        <RuleEditor value={f} set={set} />
       </FieldRow>
       <FieldRow label={t("schedule.form.what")} stacked>
         <TextArea

@@ -29,9 +29,6 @@ export type Rule = {
   month?: number;
 };
 
-/** What happens to times missed while AnyBot was off (FR-sch-8). */
-export type MissedChoice = "once" | "skip";
-
 /** One scheduled workflow and the times it comes round in the stretch asked for. */
 export type Schedule = {
   id: number;
@@ -40,7 +37,6 @@ export type Schedule = {
   bot: number | null;
   task: string;
   rule: Rule;
-  missed: MissedChoice;
   next_ms: number | null;
   paused: boolean;
   /** Why it was paused (`@i18n:` text), empty when the person paused it. */
@@ -51,7 +47,7 @@ export type Schedule = {
   planned_more: number;
 };
 
-/** A run on the calendar; `by` is schedule, catchup, manual, bot:<id>… */
+/** A run on the calendar; `by` is schedule, manual, bot:<id>… */
 export type CalendarRun = {
   id: number;
   flow_id: number;
@@ -70,7 +66,6 @@ export type Calendar = {
   now_ms: number;
   schedules: Schedule[];
   runs: CalendarRun[];
-  missed: { flow_id: number; times: number[] }[];
 };
 
 export type ScheduleState = {

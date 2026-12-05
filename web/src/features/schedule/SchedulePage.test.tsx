@@ -46,7 +46,6 @@ function calendar(url: URL): Calendar {
         thread_id: 30,
       },
     ],
-    missed: [],
   };
 }
 

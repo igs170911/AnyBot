@@ -1,17 +1,15 @@
 import type { Graph } from "../../lib/api/flows";
-import type { MissedChoice } from "../../lib/api/schedule";
 import { newRuleForm, type RuleForm, ruleOf } from "../../lib/scheduleRule";
 
 /** What the 「＋ 排程」 form holds: who, when, what (wiki 17 FR-sch-18). */
 export type Form = RuleForm & {
   bot: string;
   task: string;
-  missed: MissedChoice;
 };
 
 /** A new form: weekly on today's weekday at 09:00 (the drawing in wiki 19). */
 export function newForm(now: number, bot = "", task = ""): Form {
-  return { ...newRuleForm(now), bot, task, missed: "once" };
+  return { ...newRuleForm(now), bot, task };
 }
 
 /** A schedule's name: the first line of what it does, at most 20 characters. */
@@ -31,7 +29,6 @@ export function graphOf(f: Form): Graph {
         type: "trigger",
         on: "schedule",
         rule: ruleOf(f),
-        missed: f.missed,
       },
       {
         id: 2,

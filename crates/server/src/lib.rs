@@ -91,7 +91,7 @@ pub async fn serve(
     if let Err(e) = state.flows().boot().await {
         eprintln!("starting the workflows failed: {e}");
     }
-    // scheduled workflows run when their time comes; missed ones are noted (FR-sch-4, 8)
+    // scheduled workflows run when their time comes, once however late (FR-sch-4, 8)
     api::schedule_timer(&state).spawn();
     tokio::spawn(machine_events(state.clone()));
     tokio::spawn(daily_tls_upkeep(state.clone()));

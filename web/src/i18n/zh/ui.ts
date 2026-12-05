@@ -158,7 +158,6 @@ export const ui = {
     interrupted: "中斷",
     planned: "還沒到",
     paused: "已暫停",
-    missed: "錯過",
   },
   design: {
     calendar: "日曆",

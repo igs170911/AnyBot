@@ -12,7 +12,6 @@ export function sched(over: Partial<Schedule> = {}): Schedule {
     bot: 2,
     task: "news",
     rule: { freq: "days", time: "07:30" },
-    missed: "once",
     next_ms: NOW + 21 * H,
     paused: false,
     paused_why: "",

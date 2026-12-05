@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::error::Invalid;
-use crate::schedule::{Missed, Rule};
+use crate::schedule::Rule;
 
 /// A card's number (unique among the cards and notes of one workflow).
 pub type NodeId = u64;
@@ -88,9 +88,6 @@ pub enum Kind {
         /// When, for a scheduled one (FR-sch-2).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rule: Option<Rule>,
-        /// What happens to times missed while AnyBot was off (FR-sch-8).
-        #[serde(default)]
-        missed: Missed,
     },
     /// Words handed on to the next step.
     Prompt {
@@ -248,7 +245,6 @@ impl Graph {
                 kind: Kind::Trigger {
                     on: On::Manual,
                     rule: None,
-                    missed: Missed::Once,
                 },
             }],
             ..Self::default()
@@ -268,13 +264,12 @@ impl Graph {
     }
 
     /// The time rule, when the trigger is a scheduled one.
-    pub fn schedule(&self) -> Option<(&Rule, Missed)> {
+    pub fn schedule(&self) -> Option<&Rule> {
         match self.trigger().map(|n| &n.kind) {
             Some(Kind::Trigger {
                 on: On::Schedule,
                 rule: Some(r),
-                missed,
-            }) => Some((r, *missed)),
+            }) => Some(r),
             _ => None,
         }
     }

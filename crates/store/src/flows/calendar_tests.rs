@@ -1,4 +1,4 @@
-//! Tests of what the calendar reads: runs and missed times in a stretch.
+//! Tests of what the calendar reads: the runs in a stretch.
 
 use serde_json::{Value, json};
 
@@ -46,35 +46,6 @@ async fn runs_of_a_stretch_come_with_their_first_conversation() {
     assert!(!got[0].unverified);
     assert!(db.calendar_runs(&[7], 0, 1).await.unwrap().is_empty());
     assert!(db.calendar_runs(&[], 0, i64::MAX).await.unwrap().is_empty());
-}
-
-// FR-sch-8, FR-sch-14
-#[tokio::test]
-async fn missed_times_inside_the_stretch_only() {
-    let db = Db::open(&temp_dir("flow-calendar-missed")).unwrap();
-    ev(
-        &db,
-        "flow.missed",
-        json!({ "flow_id": 7, "times": [100, 200, 300], "count": 3 }),
-    )
-    .await;
-    ev(
-        &db,
-        "flow.missed",
-        json!({ "flow_id": 9, "times": [150], "count": 1 }),
-    )
-    .await;
-    let got = db.calendar_missed(&[7], 150, 250).await.unwrap();
-    assert_eq!(got.len(), 1);
-    assert_eq!(got[0].times, vec![200]);
-    let got = db.calendar_missed(&[7], 0, 250).await.unwrap();
-    assert_eq!(got[0].times, vec![100, 200]);
-    assert!(
-        db.calendar_missed(&[7], i64::MAX - 1, i64::MAX)
-            .await
-            .unwrap()
-            .is_empty()
-    );
 }
 
 // FR-sch-16

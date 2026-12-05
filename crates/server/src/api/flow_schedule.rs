@@ -41,13 +41,10 @@ pub(crate) async fn schedule_view(state: &AppState, id: i64) -> Result<Value, Ap
 /// A time rule that would never come round is refused (FR-sch-3) — only
 /// when it is new, so a once schedule that already ran can still be renamed.
 pub(crate) fn never(new: &Graph, old: Option<&Graph>) -> Result<(), ApiError> {
-    let Some((rule, _)) = new.schedule() else {
+    let Some(rule) = new.schedule() else {
         return Ok(());
     };
-    if old
-        .and_then(Graph::schedule)
-        .is_some_and(|(r, _)| r == rule)
-    {
+    if old.and_then(Graph::schedule).is_some_and(|r| r == rule) {
         return Ok(());
     }
     if rule.never(Zone::Here, SystemClock.now_ms()) {

@@ -1,7 +1,7 @@
 import { runCases } from "./cases.testutil";
 import { scheduleApi } from "./schedule";
 
-const cal = { now_ms: 1, schedules: [], runs: [], missed: [] };
+const cal = { now_ms: 1, schedules: [], runs: [] };
 const st = { next_ms: 5, paused: true, paused_why: "", last_ms: null };
 
 runCases("schedule_requests", [

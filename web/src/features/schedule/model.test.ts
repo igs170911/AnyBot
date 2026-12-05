@@ -30,8 +30,8 @@ describe("dates", () => {
 });
 
 describe("entries", () => {
-  // FR-sch-14, FR-sch-8, FR-sch-12, FR-sch-17
-  it("turn runs, missed times and times to come into calendar entries", () => {
+  // FR-sch-14, FR-sch-12, FR-sch-17
+  it("turn runs and times to come into calendar entries", () => {
     const cal: Calendar = {
       now_ms: NOW,
       schedules: [
@@ -53,7 +53,7 @@ describe("entries", () => {
         {
           id: 10,
           flow_id: 1,
-          by: "catchup",
+          by: "schedule",
           state: "failed",
           why: null,
           unchanged: false,
@@ -74,21 +74,19 @@ describe("entries", () => {
           thread_id: 6,
         },
       ],
-      missed: [{ flow_id: 1, times: [NOW - 5 * H] }],
     };
     const got = entries(cal, t);
     expect(got.map((e) => e.kind)).toEqual([
-      "missed",
       "done",
       "failed",
       "running",
       "paused",
       "planned",
     ]);
-    expect(got[1].tags).toEqual(["手動", "沒有變化"]);
-    // FR-sch-16
-    expect(got[2].tags).toEqual(["補跑", "沒驗證"]);
-    expect(got[4].name).toBe("週報");
+    expect(got[0].tags).toEqual(["手動", "沒有變化"]);
+    // FR-sch-16; a scheduled run has no tag of its own, however late it ran (FR-sch-8)
+    expect(got[1].tags).toEqual(["沒驗證"]);
+    expect(got[3].name).toBe("週報");
     expect(got[0].bot).toBe(2);
   });
 });
@@ -117,10 +115,7 @@ describe("upcoming", () => {
       sched({ id: 20, next_ms: NOW + 2 * H, paused: true }),
       sched({ id: 21, next_ms: NOW + 15 * 24 * H }),
     ];
-    const got = upcoming(
-      { now_ms: NOW, schedules: list, runs: [], missed: [] },
-      NOW,
-    );
+    const got = upcoming({ now_ms: NOW, schedules: list, runs: [] }, NOW);
     expect(got.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 

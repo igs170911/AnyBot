@@ -154,8 +154,8 @@ fn trigger(
 /// The picture keeps the rules, and a new time rule comes round (FR-sch-3).
 fn checked(g: &Graph, old: Option<&Graph>) -> Result<String, String> {
     g.check().map_err(|e| w::broken(&e.to_string()))?;
-    if let Some((r, _)) = g.schedule()
-        && old.and_then(Graph::schedule).is_none_or(|(o, _)| o != r)
+    if let Some(r) = g.schedule()
+        && old.and_then(Graph::schedule).is_none_or(|o| o != r)
         && r.never(Zone::Here, SystemClock.now_ms())
     {
         return Err(w::NEVER.to_owned());

@@ -122,8 +122,14 @@ test("search_jumps_to_message", async ({ page, context }) => {
     const all = page
       .getByRole("list", { name: "搜尋結果" })
       .getByRole("button");
-    // the model's own answer may repeat the word: pick my message's hit
-    const hit = all.filter({ hasText: "今天的天氣真好" }).first();
+    // the model's own answer may repeat the word, and the thread's title
+    // (shown on every hit of the thread, and as a title hit) may hold my
+    // words too: pick the hit whose snippet is my message
+    const hit = all
+      .filter({
+        has: page.locator(".hit-text", { hasText: "今天的天氣真好" }),
+      })
+      .first();
     await expect(hit).toBeVisible();
     await expect(hit).toContainText("今天的天氣真好");
     await page.setViewportSize({ width: 1440, height: 900 });

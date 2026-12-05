@@ -220,18 +220,18 @@ fn wrong_rules_are_refused_with_the_reason() {
     assert_eq!(next(&y, 0, 0), None);
 }
 
-// FR-sch-8: the times between two moments, kept and counted
+// FR-sch-14: the times between two moments (the calendar's times to come), kept and counted
 #[test]
 fn times_between_are_kept_up_to_a_number_and_all_counted() {
     let mut m = rule(Freq::Minutes);
     m.every = 5;
     let made = ts(2026, 11, 3, 8, 0);
-    let Times { kept, count, last } =
+    let Times { kept, count } =
         m.times(Zone::Fixed(8 * 3600), made, made, made + 3 * 86_400_000, 10);
     assert_eq!(count, 3 * 24 * 12);
     assert_eq!(kept.len(), 10);
     assert_eq!(kept[0], made + 300_000);
-    assert_eq!(last, Some(made + 3 * 86_400_000));
+    assert_eq!(kept[9], made + 10 * 300_000);
 }
 
 #[test]
@@ -243,6 +243,4 @@ fn rules_read_and_write_as_json() {
     let back = serde_json::to_value(&r).unwrap();
     assert_eq!(back["freq"], "weeks");
     assert!(back.get("date").is_none());
-    let m: Missed = serde_json::from_str(r#""skip""#).unwrap();
-    assert_eq!(m, Missed::Skip);
 }

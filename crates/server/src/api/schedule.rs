@@ -1,5 +1,5 @@
-//! The calendar of scheduled workflows (wiki 17 FR-sch-13 to 18): what ran,
-//! what was missed and what comes next in a stretch of days, and when a
+//! The calendar of scheduled workflows (wiki 17 FR-sch-13 to 18): what ran
+//! and what comes next in a stretch of days, and when a
 //! rule being typed into the form would run next.
 
 #[cfg(test)]
@@ -51,7 +51,6 @@ fn first_bot(g: &Graph) -> (Option<i64>, String) {
 /// One scheduled workflow and the times it comes round in the stretch.
 fn item(f: &Flow, g: &Graph, rule: &Rule, job: Option<&Job>, span: &Span, now: i64) -> Value {
     let (bot, task) = first_bot(g);
-    let missed = g.schedule().map(|(_, m)| m);
     let anchor = job.map_or(now, |j| j.anchor_ms);
     let next = job.map_or_else(|| rule.next(Zone::Here, anchor, now), |j| j.next_ms);
     let start = span.from.max(now);
@@ -61,7 +60,7 @@ fn item(f: &Flow, g: &Graph, rule: &Rule, job: Option<&Job>, span: &Span, now: i
         anybot_flows::Times::default()
     };
     json!({ "id": f.id, "name": f.name, "bot": bot, "task": task, "rule": rule,
-            "missed": missed, "next_ms": next,
+            "next_ms": next,
             "paused": job.is_some_and(|j| j.paused_ms.is_some()),
             "paused_why": job.map(|j| j.paused_why.clone()).unwrap_or_default(),
             "last_ms": job.and_then(|j| j.last_ms),
@@ -90,7 +89,7 @@ async fn calendar(
         let Ok(g) = serde_json::from_str::<Graph>(&f.graph) else {
             continue;
         };
-        let Some((rule, _)) = g.schedule() else {
+        let Some(rule) = g.schedule() else {
             continue;
         };
         let job = jobs.iter().find(|j| j.ref_id == f.id);
@@ -98,14 +97,9 @@ async fn calendar(
         ids.push(f.id);
     }
     let runs = state.db().calendar_runs(&ids, span.from, span.to).await?;
-    let missed = state.db().calendar_missed(&ids, span.from, span.to).await?;
-    let missed: Vec<Value> = missed
-        .iter()
-        .map(|m| json!({ "flow_id": m.flow_id, "times": m.times }))
-        .collect();
     let runs: Vec<Value> = runs.iter().map(run_view).collect();
     Ok(Json(
-        json!({ "now_ms": now, "schedules": items, "runs": runs, "missed": missed }),
+        json!({ "now_ms": now, "schedules": items, "runs": runs }),
     ))
 }
 

@@ -1,5 +1,5 @@
 import { request } from "../request";
-import type { MissedChoice, Rule, ScheduleState } from "./schedule";
+import type { Rule, ScheduleState } from "./schedule";
 
 /** A card's number; cards and notes share the numbers of one workflow. */
 export type NodeId = number;
@@ -15,7 +15,6 @@ export type NodeKind =
       on?: "manual" | "schedule" | "webhook";
       /** When, for a scheduled one (wiki 17 FR-sch-2). */
       rule?: Rule;
-      missed?: MissedChoice;
     }
   | { type: "prompt"; text: string }
   | { type: "material"; files: string[] }

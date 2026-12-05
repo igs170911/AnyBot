@@ -13,7 +13,7 @@ mod runs_tests;
 #[cfg(test)]
 mod tests;
 
-pub use calendar::{CalendarRun, MissedTimes};
+pub use calendar::CalendarRun;
 pub use runs::{FlowRun, FlowStep};
 pub(crate) use runs::{apply, rebuild};
 

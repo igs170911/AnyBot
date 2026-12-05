@@ -5,7 +5,7 @@ import { addDays } from "./dates";
 
 type T = (key: Key, params?: Record<string, string | number>) => string;
 
-/** One entry of the calendar: a run, a missed time, or a time to come. */
+/** One entry of the calendar: a run or a time to come. */
 export type Entry = {
   key: string;
   at: number;
@@ -32,11 +32,10 @@ function runKind(r: CalendarRun): EventKind {
   }
 }
 
-/** The small words of a run: 手動, 補跑, Bot 叫的, 沒有變化, 沒驗證 (FR-sch-8, 12, 16, 17). */
+/** The small words of a run: 手動, Bot 叫的, 沒有變化, 沒驗證 (FR-sch-12, 16, 17). */
 function runTags(r: CalendarRun, t: T): string[] {
   const tags: string[] = [];
   if (r.by === "manual") tags.push(t("schedule.tag.manual"));
-  else if (r.by === "catchup") tags.push(t("schedule.tag.catchup"));
   else if (r.by.startsWith("bot:")) tags.push(t("schedule.tag.bot"));
   if (r.unchanged) tags.push(t("schedule.tag.unchanged"));
   if (r.unverified) tags.push(t("schedule.tag.unverified"));
@@ -65,15 +64,6 @@ export function entries(cal: Calendar, t: T): Entry[] {
       tags: runTags(r, t),
       run: r,
     });
-  for (const m of cal.missed)
-    for (const at of m.times)
-      out.push({
-        key: `m${m.flow_id}-${at}`,
-        at,
-        ...base(m.flow_id),
-        kind: "missed",
-        tags: [],
-      });
   for (const s of cal.schedules)
     for (const at of s.planned)
       out.push({

@@ -35,8 +35,6 @@ pub enum By {
     Bot(i64),
     /// Its schedule came round.
     Schedule,
-    /// Once after starting up, for times missed while AnyBot was off (FR-sch-8).
-    Catchup,
     /// Its webhook was called.
     Webhook,
 }
@@ -47,14 +45,13 @@ impl By {
             Self::Manual => "manual".into(),
             Self::Bot(id) => format!("bot:{id}"),
             Self::Schedule => "schedule".into(),
-            Self::Catchup => "catchup".into(),
             Self::Webhook => "webhook".into(),
         }
     }
 
     /// Whether it waits in line when a run is going (FR-wf-15).
     fn waits(self) -> bool {
-        matches!(self, Self::Schedule | Self::Catchup | Self::Webhook)
+        matches!(self, Self::Schedule | Self::Webhook)
     }
 }
 
@@ -112,6 +109,13 @@ impl Flows {
             .live
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether run `run`'s driver has not finished yet, the bookkeeping after
+    /// it ended included (tests wait on this instead of guessing).
+    #[cfg(test)]
+    pub(crate) fn driving(&self, run: i64) -> bool {
+        self.live().contains_key(&run)
     }
 
     async fn runs_of(&self, flow: i64) -> Result<Vec<FlowRun>, Error> {
@@ -188,10 +192,11 @@ impl Flows {
         tokio::spawn(drive::drive(self.clone(), run, live));
     }
 
-    /// A run's driver ended: start the next one in line of its workflow.
+    /// A run's driver ended: count it for its schedule, then start the next
+    /// one in line of its workflow.
     async fn ended(&self, run: i64, flow: i64) {
-        self.live().remove(&run);
         crate::timer::run_ended(self, run).await;
+        self.live().remove(&run);
         let _g = self.inner.gate.lock().await;
         let Ok(runs) = self.runs_of(flow).await else {
             return;

@@ -1,5 +1,5 @@
 import { useT } from "../i18n";
-import { DAYS, type MissedChoice } from "../lib/api/schedule";
+import { DAYS } from "../lib/api/schedule";
 import {
   type Adv,
   type Basic,
@@ -14,28 +14,23 @@ import { TextField } from "./TextField";
 import "./ruleEditor.css";
 
 /**
- * 「什麼時候」 of a schedule (wiki 17 FR-sch-2, 8): 一次／每天／每週／每月 with
- * the date, weekdays or day and the time; the other frequencies and what to do
- * with missed times under 「進階」. The 「＋ 排程」 form and the canvas's 定時
+ * 「什麼時候」 of a schedule (wiki 17 FR-sch-2): 一次／每天／每週／每月 with
+ * the date, weekdays or day and the time; the other frequencies under 「進階」. The 「＋ 排程」 form and the canvas's 定時
  * trigger both edit a rule with this.
  */
 export function RuleEditor({
   value,
   set,
-  missed,
-  setMissed,
 }: {
   value: RuleForm;
   set: (p: Partial<RuleForm>) => void;
-  missed: MissedChoice;
-  setMissed: (m: MissedChoice) => void;
 }) {
   const t = useT();
   return (
     <div className="rule-when">
       <When f={value} set={set} />
       <Disclosure title={t("schedule.form.advanced")}>
-        <Advanced f={value} set={set} missed={missed} setMissed={setMissed} />
+        <Advanced f={value} set={set} />
       </Disclosure>
     </div>
   );
@@ -146,13 +141,9 @@ function Num({
 function Advanced({
   f,
   set,
-  missed,
-  setMissed,
 }: {
   f: RuleForm;
   set: (p: Partial<RuleForm>) => void;
-  missed: MissedChoice;
-  setMissed: (m: MissedChoice) => void;
 }) {
   const t = useT();
   const advs: Adv[] = [
@@ -176,15 +167,6 @@ function Advanced({
         onChange={(adv) =>
           set({ adv, every: adv === "minutes" ? 30 : f.every })
         }
-      />
-      <Segmented<MissedChoice>
-        label={t("schedule.form.missed")}
-        value={missed}
-        onChange={setMissed}
-        options={[
-          { value: "once", label: t("schedule.form.missedOnce") },
-          { value: "skip", label: t("schedule.form.missedSkip") },
-        ]}
       />
     </div>
   );

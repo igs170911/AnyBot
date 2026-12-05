@@ -99,17 +99,6 @@ pub struct Rule {
     pub month: Option<u32>,
 }
 
-/// What happens to times missed while AnyBot was off (FR-sch-8).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Missed {
-    /// Run once after starting up (the default).
-    #[default]
-    Once,
-    /// Skip them.
-    Skip,
-}
-
 /// The times a rule came round between two moments.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Times {
@@ -117,8 +106,6 @@ pub struct Times {
     pub kept: Vec<i64>,
     /// How many there were.
     pub count: usize,
-    /// The last one.
-    pub last: Option<i64>,
 }
 
 /// The time zone clock times are read in.
@@ -256,7 +243,7 @@ impl Rule {
     }
 
     /// The times after `from` up to and including `to`: the first `keep` of
-    /// them, how many there were, and the last one.
+    /// them and how many there were.
     pub fn times(&self, zone: Zone, anchor: i64, from: i64, to: i64, keep: usize) -> Times {
         let (mut out, mut count, mut at) = (Vec::new(), 0, from);
         while let Some(t) = self.next(zone, anchor, at) {
@@ -269,10 +256,6 @@ impl Rule {
             count += 1;
             at = t;
         }
-        Times {
-            kept: out,
-            count,
-            last: (count > 0).then_some(at),
-        }
+        Times { kept: out, count }
     }
 }

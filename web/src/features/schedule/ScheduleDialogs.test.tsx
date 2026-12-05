@@ -103,7 +103,6 @@ describe("ScheduleForm", () => {
       now_ms: NOW,
       schedules: [],
       runs: [],
-      missed: [],
     }));
     api.on("POST /schedule/next", () => ({ next_ms: NOW + 3_600_000 }));
     setScheduleDraft({ bot: 3, task: "整理客訴" });

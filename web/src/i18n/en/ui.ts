@@ -162,7 +162,6 @@ export const ui: Messages["ui"] = {
     interrupted: "Interrupted",
     planned: "Coming",
     paused: "Paused",
-    missed: "Missed",
   },
   design: {
     calendar: "Calendar",

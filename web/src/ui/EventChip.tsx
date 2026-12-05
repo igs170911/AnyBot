@@ -13,8 +13,8 @@ import "./eventChip.css";
 
 /**
  * What one entry of a calendar is: ran (done, failed, stopped, running,
- * queued, interrupted), still to come (planned), to come but paused, or a
- * time that was missed (wiki 17 FR-sch-14).
+ * queued, interrupted), still to come (planned), or to come but paused
+ * (wiki 17 FR-sch-14).
  */
 export type EventKind =
   | "done"
@@ -24,8 +24,7 @@ export type EventKind =
   | "queued"
   | "interrupted"
   | "planned"
-  | "paused"
-  | "missed";
+  | "paused";
 
 const ICONS: Partial<Record<EventKind, LucideIcon>> = {
   done: Check,
@@ -48,8 +47,7 @@ const RAN = new Set<EventKind>([
 /**
  * One calendar entry: the Bot's avatar, the time, a mark for how it went and
  * the name below (`line` puts the name beside the time, for a month cell).
- * Solid when it ran, dashed when still to come, grey when paused, faint red
- * when missed; `tags` are small words such as 「手動」.
+ * Solid when it ran, dashed when still to come, grey when paused; `tags` are small words such as 「手動」.
  */
 export function EventChip({
   kind,

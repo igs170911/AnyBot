@@ -25,7 +25,6 @@ const timed: FlowNode = {
   type: "trigger",
   on: "schedule",
   rule: { freq: "days", time: "08:30" },
-  missed: "once",
 };
 const g: Graph = {
   nodes: [{ id: 1, x: 0, y: 0, type: "trigger", on: "manual" }],
@@ -40,7 +39,7 @@ describe("the 定時 trigger on the canvas", () => {
     expect(TRIGGERS).toEqual(["manual", "schedule", "webhook"]);
     expect(paletteName({ kind: "trigger", on: "schedule" })).toBe("定時");
     const on = setTrigger(g, 1, "schedule").nodes[0];
-    expect(on).toMatchObject({ on: "schedule", missed: "once" });
+    expect(on).toMatchObject({ on: "schedule" });
     expect(on.type === "trigger" && on.rule?.freq).toBe("weeks");
     const kept = setTrigger({ ...g, nodes: [timed] }, 1, "schedule").nodes[0];
     expect(kept).toBe(timed);

@@ -124,7 +124,7 @@ async fn failed(state: &AppState, run: i64) -> Option<Notice> {
 /// A scheduled run is done: the answer's first line, opening its conversation.
 async fn answered(state: &AppState, run: i64) -> Option<Notice> {
     let (r, g) = run_and_graph(state, run).await?;
-    if !matches!(r.by.as_str(), "schedule" | "catchup") {
+    if r.by != "schedule" {
         return None;
     }
     let mut steps = state.db().flow_steps(run).await.ok()?;

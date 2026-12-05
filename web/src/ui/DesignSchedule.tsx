@@ -13,7 +13,6 @@ const KINDS: EventKind[] = [
   "running",
   "planned",
   "paused",
-  "missed",
 ];
 
 /** The `#/design` samples of the calendar: an entry in each state, the day picker. */
@@ -48,12 +47,7 @@ export function DesignSchedule() {
           />
         </span>
       </div>
-      <RuleEditor
-        value={rule}
-        set={(p) => setRule((r) => ({ ...r, ...p }))}
-        missed="once"
-        setMissed={() => {}}
-      />
+      <RuleEditor value={rule} set={(p) => setRule((r) => ({ ...r, ...p }))} />
       <h2>{t("ui.design.days")}</h2>
       <DayToggles
         label={t("ui.design.days")}
