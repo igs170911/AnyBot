@@ -9,7 +9,9 @@ use anybot_tools::test_support::{AcceptAll, AllowAll, Setup, setup};
 use anybot_tools::{PermitCheck, Tool, ToolOutput};
 use serde_json::Value;
 
-pub use crate::desk::{front_pid, hyprctl, id_of, in_the_way, stamp, title_of, window_pids};
+pub use crate::desk::{
+    front_pid, hyprctl, id_of, in_the_way, stamp, started_here, title_of, window_pids,
+};
 
 pub struct Row {
     pub n: usize,
@@ -28,6 +30,8 @@ pub struct Row {
 pub struct Eval {
     pub name: String,
     tool: Arc<dyn Tool>,
+    /// `hand_over_computer`, for a step given to the person (#562).
+    hand: Arc<dyn Tool>,
     setup: Setup,
     pub native: Arc<Native>,
     pub dir: PathBuf,
@@ -39,10 +43,16 @@ pub struct Eval {
 }
 
 impl Drop for Eval {
-    /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number.
+    /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number:
+    /// only the processes this evaluation started, never a window that only appeared meanwhile.
     fn drop(&mut self) {
+        let config = root().join("config");
         let mine = |before: &std::collections::HashSet<i64>| -> Vec<i64> {
-            window_pids().difference(before).copied().collect()
+            window_pids()
+                .difference(before)
+                .copied()
+                .filter(|pid| started_here(*pid, &config))
+                .collect()
         };
         for pid in mine(&self.before) {
             let _ = std::process::Command::new("kill")
@@ -163,10 +173,14 @@ impl Eval {
         let screen = Screen::new(backend, Arc::new(AllowAll));
         let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
         let tool = screen.tools(&check).remove(0);
+        let hand = screen
+            .hand_over_tools(anybot_tools::Questions::default(), &check)
+            .remove(0);
         eprintln!("presser: {}; report in {}", native.presser(), dir.display());
         Self {
             name: name.to_owned(),
             tool,
+            hand,
             setup: setup("computer-eval", 0).await,
             native,
             dir,
@@ -215,7 +229,13 @@ impl Eval {
         self.native.driver().take_calls();
         self.native.take_pressed();
         let t = Instant::now();
-        let mut out = self.tool.run(args.clone(), ctx).await;
+        // a step with `"hand_over": true` is a call of `hand_over_computer`
+        let tool = if args["hand_over"] == true {
+            self.hand.clone()
+        } else {
+            self.tool.clone()
+        };
+        let mut out = tool.run(args.clone(), ctx).await;
         let mut retried = false;
         // the tool does not press into another program than the one it last saw (FR-scr-6) and says to look first; a window
         // that was still closing makes it so, and a person looks and goes on
@@ -445,6 +465,14 @@ impl Eval {
             self.rows.len()
         ));
         let _ = std::fs::write(self.dir.join("report.md"), md);
+        let at = self
+            .dir
+            .file_name()
+            .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+        crate::scoreboard::record(
+            &root(),
+            &crate::scoreboard::of_rows(&self.name, &at, &self.rows),
+        );
         // a step that failed fails the evaluation (#533): "test result: ok" must mean it all worked
         let failed: Vec<String> = self
             .rows

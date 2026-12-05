@@ -13,11 +13,7 @@ mod cli {
     const ANYBOT: &str = env!("CARGO_BIN_EXE_anybot");
 
     fn dir(name: &str) -> PathBuf {
-        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/app-tests")
-            .join(format!("{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        d
+        anybot_store::scratch::path("app-tests", name)
     }
 
     /// A data folder with a password and two logged-in devices.

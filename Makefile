@@ -34,6 +34,7 @@ check: check-full
 check-all: check
 	./scripts/e2e.sh
 	@$(MAKE) --no-print-directory coverage
+	@./scripts/clean-scratch.sh
 
 # Line coverage per crate and web, each >= 85% and >= scripts/coverage-floor.json.
 coverage:

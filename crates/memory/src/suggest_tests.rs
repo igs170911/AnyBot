@@ -1,16 +1,11 @@
 //! Tests of the tidying suggestions: alike notes, idle notes, pinned cost, merging.
 
-use std::path::Path;
-
 use anybot_store::{Db, MemFilter};
 
 use super::*;
 
 fn db(name: &str) -> Db {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/memory-tests")
-        .join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = anybot_store::scratch::path("memory-tests", name);
     Db::open(&dir).unwrap()
 }
 

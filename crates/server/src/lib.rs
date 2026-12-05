@@ -90,6 +90,7 @@ pub async fn serve(
     tokio::spawn(logs::trace_turns(state.clone()));
     tokio::spawn(hourly_file_cleanup(state.clone()));
     tokio::spawn(nightly_journal(state.clone()));
+    tokio::spawn(resume_cut_off_work(state.clone()));
     axum::serve(
         listener,
         router(state)
@@ -101,6 +102,20 @@ pub async fn serve(
         notify.begin_shutdown();
     })
     .await
+}
+
+/// The work a restart cut off goes on by itself (#561), a moment after start so the hands can come back first.
+async fn resume_cut_off_work(state: AppState) {
+    tokio::select! {
+        () = tokio::time::sleep(std::time::Duration::from_secs(3)) => {}
+        () = state.shutting_down() => return,
+    }
+    let since = anybot_machine::now_ms() - anybot_agent::RESUME_WITHIN_MS;
+    match state.agent().resume_interrupted(since).await {
+        Ok(went) if !went.is_empty() => eprintln!("went on with cut-off work in threads {went:?}"),
+        Ok(_) => {}
+        Err(e) => eprintln!("going on with cut-off work failed: {e}"),
+    }
 }
 
 /// Tell the handlers who is connected and whether the connection is plain http.

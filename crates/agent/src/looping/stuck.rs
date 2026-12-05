@@ -14,6 +14,18 @@ pub(crate) struct Tracker {
     errors: Vec<String>,
     /// The model was already told about the repeats going on now.
     nudged: bool,
+    /// The model was already told to change its way for the repeats going on now (#564).
+    changed: bool,
+}
+
+/// What being stuck calls for (#564, after the old AnyBot): the Bot changes its way first, and
+/// only when that does not help either is the person asked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stuck {
+    /// Tell the model to try another way; the loop goes on.
+    Change(&'static str),
+    /// It changed nothing: the stuck card.
+    Ask(&'static str),
 }
 
 fn first_line(s: &str) -> String {
@@ -51,7 +63,32 @@ impl Tracker {
             calls: Vec::new(),
             errors: Vec::new(),
             nudged: false,
+            changed: false,
         }
+    }
+
+    /// How many times in a row the newest calls were this very call (0 when the newest is another).
+    pub(crate) fn repeats(&self, name: &str, args: &str) -> usize {
+        let key = format!("{name}\u{0}{}", canonical(args));
+        match self.calls.last() {
+            Some((last, _)) if *last == key => run(&self.calls),
+            _ => 0,
+        }
+    }
+
+    /// Whether this call has been made so often in a row that it is not made again: the model must change its way.
+    pub(crate) fn refuses(&self, name: &str, args: &str) -> bool {
+        self.repeats(name, args) >= self.n
+    }
+
+    /// What being stuck calls for now, if it is stuck: a change of way the first time, the person after that.
+    pub(crate) fn verdict(&mut self) -> Option<Stuck> {
+        let why = self.stuck()?;
+        if self.changed {
+            return Some(Stuck::Ask(why));
+        }
+        self.changed = true;
+        Some(Stuck::Change(why))
     }
 
     /// One call and what came of it: `error` is the failure text, if it
@@ -72,6 +109,7 @@ impl Tracker {
         }
         if run(&self.calls) < 2 && run(&self.errors) < 2 {
             self.nudged = false;
+            self.changed = false;
         }
     }
 
@@ -112,6 +150,7 @@ impl Tracker {
         self.calls.clear();
         self.errors.clear();
         self.nudged = false;
+        self.changed = false;
     }
 }
 
@@ -200,7 +239,7 @@ pub(crate) fn hint_for(method: Option<(usize, &str)>, teach: Option<&str>) -> St
 
 #[cfg(test)]
 mod tests {
-    use super::Tracker;
+    use super::{Stuck, Tracker};
 
     // FR-loop-9
     #[test]
@@ -242,5 +281,32 @@ mod tests {
         t.record("d", "{}", None, false);
         t.record("d", "{}", None, false);
         assert_eq!(t.nudge(), Some(crate::words::NUDGE_SAME_CALL));
+    }
+
+    // FR-loop-9
+    #[test]
+    fn stuck_means_change_the_way_first_and_the_person_only_after_that() {
+        let mut t = Tracker::new(3);
+        for _ in 0..3 {
+            t.record("computer", r#"{"action":"click","id":4}"#, None, false);
+        }
+        assert!(t.refuses("computer", r#"{"id":4,"action":"click"}"#));
+        assert!(!t.refuses("computer", r#"{"action":"click","id":5}"#));
+        assert_eq!(t.verdict(), Some(Stuck::Change("stuck_same_call")));
+        // the same again (refused, so an error now): the person is asked
+        t.record(
+            "computer",
+            r#"{"action":"click","id":4}"#,
+            Some("refused"),
+            false,
+        );
+        assert_eq!(t.verdict(), Some(Stuck::Ask("stuck_same_call")));
+        // another way breaks the run: the next time it is a change of way again
+        t.record("computer", r#"{"action":"key","key":"Tab"}"#, None, false);
+        assert_eq!(t.verdict(), None);
+        for _ in 0..3 {
+            t.record("shell", "{}", None, false);
+        }
+        assert_eq!(t.verdict(), Some(Stuck::Change("stuck_same_call")));
     }
 }

@@ -1,17 +1,12 @@
 //! Tests of the search: Simplified finds Traditional, two-character words, links, weights, the threshold.
 
-use std::path::Path;
-
 use anybot_store::Db;
 
 use super::*;
 use crate::notes::{NoteWrite, save};
 
 fn db(name: &str) -> Db {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/memory-tests")
-        .join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = anybot_store::scratch::path("memory-tests", name);
     Db::open(&dir).unwrap()
 }
 

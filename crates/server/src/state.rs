@@ -80,6 +80,8 @@ fn make_agent(
                 .into_iter()
                 .map(|t| HeldComputer::wrap(t, hold)),
         )
+        // a step only the person can do, with the card closing by itself when it is done (#562)
+        .with_tools(screen.hand_over_tools(questions.clone(), &gate.permit_check()))
         .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold, browser)))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
@@ -97,6 +99,8 @@ fn make_agent(
     browser.set_post_check(post_check.clone());
     hub.set_post_check(post_check);
     browser.set_questions(questions);
+    // a finished job is looked back at and offered as a skill, with the same model (M4-29)
+    let learner = anybot_skills::Learner::new(db.clone(), ask.clone());
     let curation = Curation::new(db.clone(), memory, ask);
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)
         .with_prompt_context(Arc::new(anybot_memory::context::MemoryContext::new(
@@ -107,6 +111,7 @@ fn make_agent(
         .with_curator(Arc::new(anybot_tools::Curators::new(vec![
             Arc::new(curation.clone()),
             Arc::new(hold.clone()),
+            Arc::new(learner),
         ])));
     (agent, files, curation)
 }

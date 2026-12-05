@@ -101,8 +101,7 @@ mod tests {
 
     #[test]
     fn the_app_holds_the_plist_and_a_copy_of_the_program() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/app");
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = anybot_store::scratch::path("server-tests", "app");
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("anybot-src");
         std::fs::write(&exe, "program").unwrap();

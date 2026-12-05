@@ -38,7 +38,7 @@ fn banned(step: &Value) -> Option<&'static str> {
 }
 
 /// Whether `want` is on the screen: in the text or value of an element, or the window title.
-fn shows(seen: &Seen, want: &str) -> bool {
+pub(crate) fn shows(seen: &Seen, want: &str) -> bool {
     let want = want.to_lowercase();
     seen.shot.front.title.to_lowercase().contains(&want)
         || seen.view.0.iter().any(|e| {
@@ -59,22 +59,31 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         return Err(why.to_owned());
     }
     let start = s.front().await?;
+    let mut before = s.glance().await.ok();
     let mut lines = Vec::new();
     let mut last: Option<Seen> = None;
     let mut stopped = false;
     for (i, one) in steps.iter().enumerate() {
         let n = i + 1;
         let action = text(one, "action").unwrap_or_default();
-        match step(s, ctx, action, one).await {
-            Ok(what) => lines.push(words::step_ok(n, &what)),
+        let what = match step(s, ctx, action, one).await {
+            Ok(what) => what,
             Err(why) => {
                 lines.push(words::step_failed(n, &why));
                 stopped = true;
                 break;
             }
-        }
+        };
         tokio::time::sleep(s.typing_wait(one)).await;
         let seen = s.see(ctx, s.settled().await?).await;
+        // each step is told the way a single action is (#538); the program in front is told once, by the picture
+        let told = crate::Outcome {
+            what,
+            moved: before.as_ref().map(|b| !b.nearly(&seen.shot.frame)),
+            ..crate::Outcome::default()
+        };
+        lines.push(words::step_ok(n, &told.text()));
+        before = Some(seen.shot.frame.clone());
         let now = seen.shot.front.program.clone();
         let want = text(one, "expect")
             .filter(|w| !shows(&seen, w))

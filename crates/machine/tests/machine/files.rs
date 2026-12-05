@@ -19,6 +19,7 @@ async fn with_files(name: &str) -> (Connected, std::path::PathBuf) {
     })
     .await;
     let work = std::path::PathBuf::from(format!("{}-work", c._hand.dir.display()));
+    anybot_store::scratch::track(&work);
     ok(std::fs::create_dir_all(&work), "work folder");
     let work = ok(work.canonicalize(), "work path");
     let shown = work.to_string_lossy().into_owned();

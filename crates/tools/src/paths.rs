@@ -115,10 +115,7 @@ mod tests {
     use super::*;
 
     fn dir(name: &str) -> PathBuf {
-        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/tools-tests")
-            .join(format!("{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = anybot_store::scratch::path("tools-tests", name);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::canonicalize(d).unwrap()
     }

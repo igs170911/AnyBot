@@ -74,11 +74,7 @@ pub async fn second_ctx(setup: &Setup) -> ToolContext {
 
 /// A fresh folder for a browser profile under `target/`.
 pub fn temp_profile(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/browser-tests")
-        .join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
-    d
+    anybot_store::scratch::path("browser-tests", name)
 }
 
 /// The fixture pages served over HTTP on a free local port.

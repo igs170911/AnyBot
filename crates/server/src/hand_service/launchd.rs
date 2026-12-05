@@ -78,8 +78,7 @@ mod tests {
 
     #[test]
     fn writing_the_agent_stays_in_the_data_folder_and_names_the_two_commands() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/agent");
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = anybot_store::scratch::path("server-tests", "agent");
         std::fs::create_dir_all(&dir).unwrap();
         let said = write_agent(&dir, &dir.join(app::APP)).unwrap();
         assert!(dir.join("com.anybot.hand.plist").is_file());

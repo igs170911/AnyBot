@@ -29,7 +29,7 @@ mod test_support;
 
 pub use agent::{Agent, Decision, MessagesPage};
 pub use ask::GatewayAsk;
-pub use control::ContextInfo;
+pub use control::{ContextInfo, RESUME_WITHIN_MS};
 pub use error::{Error, Result};
 pub use gateway::Gateway;
 pub use interject::{SendMode, SendOutcome};

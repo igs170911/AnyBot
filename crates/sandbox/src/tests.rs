@@ -13,10 +13,7 @@ use anybot_tools::{Closed, Hide, Sandbox, SandboxCall};
 
 /// A fresh tree under `target/` (never the real home folder).
 fn tree(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/sandbox-tests")
-        .join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = anybot_store::scratch::path("sandbox-tests", name);
     for sub in [
         "home/.ssh",
         "home/.config/gh",

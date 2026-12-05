@@ -11,6 +11,9 @@ use crate::test_support::lp::{L, lp};
 use crate::test_support::scripted::{Probe, Reply, all_text, is_aside, is_summary, results_in};
 use anybot_tools::ToolOutput;
 
+/// The small window of these tests (the system prompt alone is a good part of it).
+const WINDOW: u64 = 4300;
+
 const MARK: &str = "較早的對話已整理成摘要";
 
 fn has_summary(r: &Request) -> bool {
@@ -23,7 +26,7 @@ fn big(chars: usize) -> std::sync::Arc<Probe> {
 
 fn small_window(l: &L) {
     l.tune(|t| {
-        t.window = 4000;
+        t.window = WINDOW;
         t.keep = 2;
     });
 }
@@ -131,7 +134,7 @@ async fn at_the_hard_limit_the_loop_waits_for_the_summary() {
     // never a request that is over 85% of the window while the summary was not in
     for r in &steps[..first_with] {
         let tokens = crate::looping::Estimator::raw(&r.messages, &r.tools);
-        assert!(tokens * 100 / 4000 < 100, "{tokens}");
+        assert!(tokens * 100 / WINDOW < 100, "{tokens}");
     }
     assert_eq!(l.ended().await["reason"], "done");
 }
@@ -274,6 +277,6 @@ async fn a_tool_result_that_overfills_is_put_away_before_sending() {
     assert_eq!(l.ended().await["reason"], "done");
     let second = &l.gw.steps()[1];
     let tokens = crate::looping::Estimator::raw(&second.messages, &second.tools);
-    assert!(tokens * 100 / 4000 < 85, "{tokens}");
+    assert!(tokens * 100 / WINDOW < 85, "{tokens}");
     assert!(all_text(second, Role::User).contains("read_result"));
 }

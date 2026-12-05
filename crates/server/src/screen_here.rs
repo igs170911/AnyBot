@@ -151,8 +151,7 @@ mod fake_tests {
 
     #[test]
     fn a_folder_with_the_mark_gets_the_fake_screen_and_one_without_does_not() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/fake-mark");
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = anybot_store::scratch::path("server-tests", "fake-mark");
         std::fs::create_dir_all(&dir).unwrap();
         let rt = tokio::runtime::Builder::new_current_thread()
             .build()

@@ -7,6 +7,10 @@ license.workspace = true
 [lints]
 workspace = true
 
+[features]
+# scratch folders for the tests of this crate and the crates built on it; never in a build of the program
+test-support = []
+
 [dependencies]
 aes-gcm = "0.10.3"
 keyring = { version = "3.6.3", default-features = false, features = ["sync-secret-service", "crypto-rust"] }

@@ -9,10 +9,7 @@ use anybot_screen::{
 };
 
 fn dir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/screen-tests")
-        .join(format!("native-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = anybot_store::scratch::path("screen-tests", &format!("native-{name}"));
     assert!(std::fs::create_dir_all(&d).is_ok());
     d
 }

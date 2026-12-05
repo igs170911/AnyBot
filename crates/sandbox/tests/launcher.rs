@@ -4,16 +4,13 @@
 
 #[cfg(test)]
 mod launcher {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::process::{Command, Output};
 
     const LAUNCHER: &str = env!("CARGO_BIN_EXE_anybot_sandbox_launch");
 
     fn dir(name: &str) -> PathBuf {
-        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/sandbox-tests")
-            .join(format!("launcher-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = anybot_store::scratch::path("sandbox-tests", &format!("launcher-{name}"));
         std::fs::create_dir_all(d.join("work")).unwrap();
         std::fs::canonicalize(d).unwrap()
     }

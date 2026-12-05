@@ -1,7 +1,6 @@
 //! Helpers shared by the tests of this crate: a temp database and a fake browser.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use anybot_store::{Db, FileSource, Vault};
 use std::net::SocketAddr;
@@ -17,15 +16,9 @@ use tower::ServiceExt;
 use crate::auth::session::COOKIE;
 use crate::{AppState, router};
 
-static COUNTER: AtomicU32 = AtomicU32::new(0);
-
 /// A fresh database in its own directory under `target/`.
 pub fn temp_db(name: &str) -> Db {
-    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/server-tests")
-        .join(format!("{name}-{}-{n}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = anybot_store::scratch::path("server-tests", name);
     Db::open(&dir).unwrap()
 }
 

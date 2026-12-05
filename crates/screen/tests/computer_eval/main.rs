@@ -9,6 +9,8 @@
 //! `cargo test -p anybot-screen --test computer_eval -- --ignored --nocapture`
 //!
 //! The driver comes from `target/computer-eval/data/tools` (copied from another data folder's `tools`, or downloaded).
+//! Every run also adds a line to `target/computer-eval/scoreboard.jsonl` and writes `scoreboard.md` again, to compare runs (M4-29).
+//!
 //! It opens a page of its own in Chromium and a document of its own in LibreOffice Writer, and closes them again.
 
 mod browser;
@@ -16,6 +18,8 @@ mod desk;
 mod files;
 mod harness;
 mod office;
+mod scoreboard;
+mod shop;
 mod signup;
 
 #[tokio::test]
@@ -92,5 +96,13 @@ async fn a_file_is_opened_through_the_dialog_and_the_save_question_is_answered()
 async fn a_sign_up_form_is_filled_in_one_batch_and_the_code_is_handed_over() {
     let mut eval = harness::Eval::start("signup").await;
     signup::sign_up(&mut eval).await;
+    eval.finish();
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
+async fn the_persons_own_browser_is_used_signed_in_and_the_payment_is_handed_over() {
+    let mut eval = harness::Eval::start("shop").await;
+    shop::buy_signed_in(&mut eval).await;
     eval.finish();
 }

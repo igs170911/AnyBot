@@ -103,7 +103,8 @@ impl Turn<'_> {
         if matches!(hosted, Hosted::Over) {
             return Ok(hosted);
         }
-        let Some(why) = self.tracker.stuck() else {
+        // an external agent is told nothing in between: its repeated call is refused, then the card (#564)
+        let Some(crate::looping::Stuck::Ask(why)) = self.tracker.verdict() else {
             return Ok(Hosted::Go);
         };
         Ok(match self.stuck(why).await? {

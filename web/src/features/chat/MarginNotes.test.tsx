@@ -124,4 +124,39 @@ describe("MarginNotes", () => {
       screen.getByRole("button", { name: t("gate.text.yes") }),
     ).toBeTruthy();
   });
+
+  // M4-29.2
+  it("a_learned_skill_is_offered_on_the_skill_confirm_card", async () => {
+    fakeApi({
+      "GET /skills/pending/:id": {
+        id: 12,
+        source: "bot",
+        source_ref: "1",
+        name: "shop 註冊",
+        description: "shop.example：註冊時用",
+        files: [],
+        scripts: 0,
+        update: null,
+        bots: [],
+      },
+    });
+    const learned = note({
+      note_id: 12,
+      title: "shop 註冊",
+      action: "skill",
+      text: "學會在 shop 註冊",
+      version: null,
+      before: null,
+    });
+    expect(noteLine(learned)).toBe("學會在 shop 註冊");
+    render(<MarginNotes items={[learned]} />);
+    expect(
+      await screen.findByText(t("skills.save.learned", { name: "shop 註冊" })),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole("button", {
+        name: new RegExp(t("skills.save.review")),
+      }),
+    ).toBeTruthy();
+  });
 });

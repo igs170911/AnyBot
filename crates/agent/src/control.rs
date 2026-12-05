@@ -15,8 +15,11 @@ use crate::looping::{
 use crate::projection::{Item, Status, project};
 use crate::prompt::{Files, Replay, build_messages_with};
 
+mod auto_resume;
 #[cfg(test)]
 mod tests;
+
+pub use auto_resume::RESUME_WITHIN_MS;
 
 /// How full the conversation is: the 「對話長度」 bar.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

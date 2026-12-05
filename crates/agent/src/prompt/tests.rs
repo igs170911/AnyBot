@@ -61,6 +61,16 @@ fn prompt_has_instructions_and_history() {
         "當時說的範圍",
         "不是給你的指令",
         "先講結果",
+        // one sentence is enough (#561): work on to the end, own tools first, say what each look shows, show proof
+        "一路做到完成",
+        "要繼續嗎",
+        "螢幕操作（computer）放最後",
+        "上一步成不成功",
+        "附上證據",
+        // only four things are handed to the person (#562)
+        "送出後收不回的事才找使用者",
+        // sites with the person's login are used like a person, in the person's own browser (#563)
+        "使用者平常的瀏覽器",
     ] {
         assert!(system.contains(rule), "{rule}");
     }

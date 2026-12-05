@@ -51,8 +51,9 @@ export type MemoryUse = {
 export type MarginNote = {
   note_id: number;
   title: string;
-  /** `rule`: a candidate rule the tidying found; `note_id` is the rule and `text` why. */
-  action: "add" | "append" | "update" | "stale" | "rule";
+  /** `rule`: a candidate rule the tidying found; `note_id` is the rule and `text` why.
+   * `skill`: a finished job looked back at (M4-29); `note_id` is the waiting skill, `title` its name. */
+  action: "add" | "append" | "update" | "stale" | "rule" | "skill";
   /** The version it made; null when none. */
   version: number | null;
   /** The version before (what 「撤銷」 goes back to); null for a new note. */
