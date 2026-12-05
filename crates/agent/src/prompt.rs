@@ -12,6 +12,7 @@ mod tests;
 mod viewed;
 
 pub(crate) use attach::{Files, rejects_images, without_images};
+pub(crate) use shots::{is_from_tool, needs_reading};
 pub(crate) use steps::Replay;
 pub(crate) use steps::collapse_before as collapsed_before;
 pub(crate) use viewed::add_viewed_note;

@@ -12,7 +12,7 @@ use serde_json::json;
 use super::host::Hosted;
 use super::{Call, Turn, model_ref, ms, switch_reason, thinking_of};
 use crate::error::Result;
-use crate::prompt::{rejects_images, without_images};
+use crate::prompt::rejects_images;
 
 /// Most events taken from the stream in one go before writing.
 const BATCH: usize = 64;
@@ -119,10 +119,18 @@ impl Turn<'_> {
 
     /// Call one model. A model that refuses pictures is asked again without
     /// them, and remembered: later calls to it leave pictures out at once.
+    /// What the pictures show is told by another model of the Bot that can see (#586).
     async fn attempt(&mut self, m: &BotModel) -> Result<Ended> {
         let db = self.agent.db();
         let known = db.is_no_vision(m.provider_id, &m.model).await?;
-        let ended = self.attempt_once(m, known || self.strip).await?;
+        let first = if self.strip {
+            crate::prompt::without_images(&self.messages)
+        } else if known {
+            self.seeing_messages(m).await?.messages
+        } else {
+            self.messages.clone()
+        };
+        let ended = self.attempt_once(m, first).await?;
         let Ended::Failed(e) = &ended else {
             return Ok(ended);
         };
@@ -131,19 +139,20 @@ impl Turn<'_> {
             return Ok(ended);
         }
         db.mark_no_vision(m.provider_id, &m.model).await?;
-        let note = anybot_core::coded("note_no_vision", &[]);
-        self.emit("turn.note", json!({ "text": note })).await?;
+        let seeing = self.seeing_messages(m).await?;
+        if seeing.wanted && !seeing.got {
+            let note = anybot_core::coded("note_no_vision_add", &[]);
+            self.emit("turn.note", json!({ "text": note })).await?;
+        } else if !seeing.wanted {
+            let note = anybot_core::coded("note_no_vision", &[]);
+            self.emit("turn.note", json!({ "text": note })).await?;
+        }
         self.usage = Usage::default();
-        self.attempt_once(m, true).await
+        self.attempt_once(m, seeing.messages).await
     }
 
-    /// One call to the model, with or without the pictures.
-    async fn attempt_once(&mut self, m: &BotModel, strip: bool) -> Result<Ended> {
-        let messages = if strip {
-            without_images(&self.messages)
-        } else {
-            self.messages.clone()
-        };
+    /// One call to the model with these messages.
+    async fn attempt_once(&mut self, m: &BotModel, messages: Vec<Message>) -> Result<Ended> {
         let (link, mut host_rx) = HostLink::new();
         let req = Request {
             model: m.model.clone(),

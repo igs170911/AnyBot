@@ -269,6 +269,8 @@ export const err = {
   reason_unreachable: "連不上服務",
   reason_temporary: "服務暫時沒空",
   note_no_vision: "這個模型看不到圖，已改成不附圖再問一次",
+  note_no_vision_add:
+    "這個模型看不到圖，已改成不附圖再問一次。可以在備用模型加一個看得到圖的，它會幫忙描述",
   note_summary_failed: "整理摘要沒成功，稍後再試",
   note_too_long_images: "對話太長，先拿掉圖片再問一次",
   note_too_long_collapse: "對話太長，先收起舊的工具結果再問一次",

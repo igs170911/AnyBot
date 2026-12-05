@@ -21,6 +21,40 @@ pub(crate) fn is_from_tool(name: &str) -> bool {
     name.starts_with(PREFIX)
 }
 
+/// Ends the name of a tool picture that the words with it do not cover (few or no elements, or a zoom): a model that
+/// cannot see is given a description of it by one that can (#586). Every other tool picture is left out.
+const READ: &str = "#read";
+
+/// Whether a tool picture (by its name) is one a description should stand in for.
+pub(crate) fn needs_reading(name: &str) -> bool {
+    name.ends_with(READ)
+}
+
+/// Fewest numbered elements a result must list for its words to stand in for the picture.
+const ENOUGH_ELEMENTS: usize = 3;
+
+/// How many lines of `text` begin with an element number like `[12]`.
+fn numbered_lines(text: &str) -> usize {
+    text.lines()
+        .filter(|l| {
+            l.trim_start().strip_prefix('[').is_some_and(|r| {
+                r.split(']')
+                    .next()
+                    .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+                    && r.contains(']')
+            })
+        })
+        .count()
+}
+
+/// Whether the words of a result (`text`) say too little of its picture: a zoom, or a list with few elements.
+pub(crate) fn words_fall_short(text: &str, detail: &Value) -> bool {
+    let zoom = detail["file"]["name"]
+        .as_str()
+        .is_some_and(|n| n.contains("-zoom."));
+    zoom || numbered_lines(text) < ENOUGH_ELEMENTS
+}
+
 /// The line that stands in for a picture that is no longer given.
 pub(crate) const DROPPED: &str = "[這一步的截圖已省略：只留最新的幾張]";
 
@@ -82,19 +116,20 @@ pub(crate) async fn load(db: &Db, events: &[Event], files: &mut Files) -> Result
 
 /// The picture part for the `detail` of the result at `seq`: the picture when its bytes are in
 /// `files`, a line saying it was left out when not, nothing when the result has no picture.
-pub(crate) fn part_for(seq: u64, detail: &Value, files: &Files) -> Option<Part> {
+pub(crate) fn part_for(seq: u64, detail: &Value, text: &str, files: &Files) -> Option<Part> {
     let id = picture_id(detail)?;
     let mime = detail["file"]["mime"].as_str().unwrap_or("image/png");
     Some(match files.get(&key(seq)) {
-        Some(bytes) => picture(id, mime, bytes.clone()),
+        Some(bytes) => picture(id, mime, bytes.clone(), words_fall_short(text, detail)),
         None => Part::Text(DROPPED.to_owned()),
     })
 }
 
 /// A picture part from a tool.
-pub(crate) fn picture(id: &str, mime: &str, data: Vec<u8>) -> Part {
+pub(crate) fn picture(id: &str, mime: &str, data: Vec<u8>, read: bool) -> Part {
+    let tail = if read { READ } else { "" };
     Part::Image {
-        name: format!("{PREFIX}{id}"),
+        name: format!("{PREFIX}{id}{tail}"),
         mime: mime.to_owned(),
         data,
     }
@@ -162,10 +197,24 @@ mod tests {
         let mut files = Files::new();
         files.insert(key(7), vec![1, 2]);
         assert!(
-            matches!(part_for(7, &shot("a"), &files), Some(Part::Image { ref data, .. }) if data == &[1, 2])
+            matches!(part_for(7, &shot("a"), "", &files), Some(Part::Image { ref data, .. }) if data == &[1, 2])
         );
-        assert!(matches!(part_for(6, &shot("a"), &files), Some(Part::Text(ref t)) if t == DROPPED));
-        assert!(part_for(7, &json!({"raw": 1}), &files).is_none());
+        assert!(
+            matches!(part_for(6, &shot("a"), "", &files), Some(Part::Text(ref t)) if t == DROPPED)
+        );
+        assert!(part_for(7, &json!({"raw": 1}), "", &files).is_none());
+    }
+
+    #[test]
+    fn a_zoom_or_a_thin_list_falls_short_and_a_full_list_does_not() {
+        let full = "[1] button\n[2] field\n[3] link";
+        assert!(!words_fall_short(full, &shot("a")));
+        assert!(words_fall_short("[1] button\nsome words", &shot("a")));
+        assert!(words_fall_short("", &shot("a")));
+        let zoom = json!({"kind": "file", "file": {"id": "z", "mime": "image/png", "name": "screen-c1-zoom.jpg"}});
+        assert!(words_fall_short(full, &zoom));
+        assert!(needs_reading(&format!("shot:a{READ}")));
+        assert!(!needs_reading("shot:a"));
     }
 
     // FR-scr-1
@@ -179,7 +228,7 @@ mod tests {
         let mut messages: Vec<Message> = (0..5)
             .map(|i| Message {
                 role: Role::User,
-                content: vec![picture(&i.to_string(), "image/png", vec![0])],
+                content: vec![picture(&i.to_string(), "image/png", vec![0], false)],
             })
             .collect();
         messages[0].content.push(person);

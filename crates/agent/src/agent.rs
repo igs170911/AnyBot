@@ -72,6 +72,8 @@ pub(crate) struct Inner {
     pub(crate) context: Arc<dyn anybot_tools::PromptContext>,
     /// The memory's background tidying of conversations.
     pub(crate) curator: Arc<dyn anybot_tools::Curator>,
+    /// What a model that sees said of a picture, by conversation and the picture's hash: described once (#586).
+    pub(crate) described: Mutex<HashMap<(i64, u64), String>>,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
@@ -131,6 +133,7 @@ impl Agent {
                 watching: std::sync::atomic::AtomicBool::new(false),
                 context: Arc::new(anybot_tools::NoContext),
                 curator: Arc::new(anybot_tools::NoCurator),
+                described: Mutex::new(HashMap::new()),
             }),
         }
     }
