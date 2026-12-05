@@ -753,7 +753,6 @@
     "NFR-prov-7": "6 家 CLI 都沒有錄好的 ACP 往返和重播測試；要在裝了 CLI 的機器跑 acp-real-check.py --record",
     "NFR-sec-2": "主鑰匙和遮蔽用的明文一直在記憶體、沒有 zeroize；建議規格加例外（複查清單）",
     "FR-set-3": "管理頁不是照設定清單畫（botSettings.ts 手寫範圍）；等 wiki 103 砍設定後再做",
-    "FR-set-28": "診斷只有下載紀錄檔，沒有版本、資料庫檢查、重啟；wiki 103 建議砍診斷卡，等使用者決定",
     "NFR-set-2": "靠 clippy 的 disallowed-methods（禁讀環境變數），沒有測試可證明",
     "NFR-sys-23": "靠 Makefile／clippy 關卡；check-fast 2 分鐘沒量",
     "NFR-sys-24": "就是 scripts/check-fr.mjs 本身（make check）",

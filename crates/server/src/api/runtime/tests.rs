@@ -48,3 +48,12 @@ async fn restart_asks_the_run_to_start_again_and_is_logged() {
     let r = stranger.post("/api/system/restart", json!({})).await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
 }
+
+// FR-set-28
+#[tokio::test]
+async fn the_database_check_says_it_is_sound() {
+    let (mut c, _state) = signed_in("runtime-db-check").await;
+    let r = c.post("/api/system/db-check", json!({})).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.json, json!({"ok": true, "problems": []}));
+}

@@ -48,6 +48,9 @@ export const systemApi = {
   runtime: () => request<Runtime>("GET", "/system/runtime"),
   /** The server stops and starts itself again (same folder, settings read anew). */
   restart: () => request<{ ok: boolean }>("POST", "/system/restart"),
+  /** SQLite's own check; `problems` is empty when the database is sound. */
+  dbCheck: () =>
+    request<{ ok: boolean; problems: string[] }>("POST", "/system/db-check"),
   storage: () => request<Storage>("GET", "/system/storage"),
   /** Which first-run step is next; `null` when set up. Needs no login. */
   setupStep: () =>

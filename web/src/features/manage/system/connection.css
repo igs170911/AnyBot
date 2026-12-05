@@ -1,5 +1,5 @@
-/* 「連線」: a control with its 「重新啟動後生效」 line under it */
-.conn-port {
+/* a control with one line of result or note under it (連線, 診斷) */
+.sys-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;

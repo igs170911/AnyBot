@@ -74,7 +74,7 @@ export function ConnectionCard() {
       {wanted && (
         <>
           <FieldRow label={t("system.conn.port")}>
-            <div className="conn-port">
+            <div className="sys-stack">
               <TextField
                 type="number"
                 inputMode="numeric"
@@ -89,7 +89,7 @@ export function ConnectionCard() {
             </div>
           </FieldRow>
           <FieldRow label={t("system.conn.bind")}>
-            <div className="conn-port">
+            <div className="sys-stack">
               <Segmented
                 label={t("system.conn.bind")}
                 value={wanted.bind}

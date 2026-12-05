@@ -1,5 +1,6 @@
-//! `/api/system/runtime` and `/api/system/restart`: this run of AnyBot and
-//! starting it again (FR-set-18, 28).
+//! `/api/system/runtime`, `/api/system/restart` and `/api/system/db-check`:
+//! this run of AnyBot, starting it again, and the database checking itself
+//! (FR-set-18, 28).
 
 #[cfg(test)]
 mod tests;
@@ -17,6 +18,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/system/runtime", get(runtime))
         .route("/system/restart", post(restart))
+        .route("/system/db-check", post(db_check))
 }
 
 /// The version, how long it has run, and where it really listens (`null`
@@ -38,4 +40,12 @@ async fn restart(State(state): State<AppState>) -> Result<Json<Value>, ApiError>
     log(&state, "system.restart", json!({})).await?;
     state.run().request_restart();
     Ok(Json(json!({ "ok": true })))
+}
+
+/// SQLite's integrity check: `problems` is empty when the database is sound.
+async fn db_check(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let problems = state.db().integrity_check().await?;
+    Ok(Json(
+        json!({ "ok": problems.is_empty(), "problems": problems }),
+    ))
 }

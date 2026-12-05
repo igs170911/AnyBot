@@ -293,6 +293,13 @@ runCases("bots_settings_providers_system_requests", [
     body: { password: "pw" },
   },
   { name: "logout", call: () => api.logout(), route: "POST /auth/logout" },
+  { name: "runtime", call: () => api.runtime(), route: "GET /system/runtime" },
+  { name: "restart", call: () => api.restart(), route: "POST /system/restart" },
+  {
+    name: "dbCheck",
+    call: () => api.dbCheck(),
+    route: "POST /system/db-check",
+  },
   {
     name: "changePassword",
     call: () => api.changePassword("old-pass", "new-pass"),
