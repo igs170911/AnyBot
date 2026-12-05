@@ -24,8 +24,15 @@ const CHANGES = new Set([
   "thread.forked",
 ]);
 
-/** A Bot's threads (or its archived ones), paged, refreshed as events arrive. */
-export function useThreads(botId: number | undefined, archived: boolean) {
+/**
+ * A Bot's threads (or its archived ones), paged, refreshed as events arrive.
+ * `scheduled` keeps the threads of scheduled workflows apart (wiki 17 FR-sch-5).
+ */
+export function useThreads(
+  botId: number | undefined,
+  archived: boolean,
+  scheduled?: boolean,
+) {
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -40,6 +47,7 @@ export function useThreads(botId: number | undefined, archived: boolean) {
         archived,
         null,
         Math.max(PAGE, count.current),
+        scheduled,
       );
       count.current = r.threads.length;
       setThreads(r.threads);
@@ -48,7 +56,7 @@ export function useThreads(botId: number | undefined, archived: boolean) {
     } catch (e) {
       setError(e instanceof Error ? e.message : t("threads.loadFailed"));
     }
-  }, [botId, archived]);
+  }, [botId, archived, scheduled]);
 
   useEffect(() => {
     count.current = 0;
@@ -74,7 +82,7 @@ export function useThreads(botId: number | undefined, archived: boolean) {
     if (botId === undefined || next === null || loading.current) return;
     loading.current = true;
     try {
-      const r = await api.threads(botId, archived, next, PAGE);
+      const r = await api.threads(botId, archived, next, PAGE, scheduled);
       setThreads((old) => {
         const have = new Set(old.map((t) => t.id));
         return [...old, ...r.threads.filter((t) => !have.has(t.id))];
@@ -86,7 +94,7 @@ export function useThreads(botId: number | undefined, archived: boolean) {
     } finally {
       loading.current = false;
     }
-  }, [botId, archived, next]);
+  }, [botId, archived, scheduled, next]);
 
   return { threads, hasMore: next !== null, more, refresh, error };
 }

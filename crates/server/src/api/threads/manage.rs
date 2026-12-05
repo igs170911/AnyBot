@@ -46,6 +46,9 @@ async fn live_bot(state: &AppState, bot_id: i64) -> Result<(), ApiError> {
 struct ListQuery {
     #[serde(default)]
     archived: bool,
+    /// Only the threads of scheduled workflows (true), none of them (false),
+    /// or both (absent) — wiki 17 FR-sch-5.
+    scheduled: Option<bool>,
     before: Option<String>,
     limit: Option<u32>,
 }
@@ -70,7 +73,7 @@ async fn list(
     let limit = q.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let rows = state
         .agent()
-        .list_threads(bot_id, q.archived, before, limit, &device.id)
+        .list_threads_in(bot_id, q.archived, q.scheduled, before, limit, &device.id)
         .await
         .map_err(map)?;
     let next = rows

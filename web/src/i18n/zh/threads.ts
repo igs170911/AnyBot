@@ -31,6 +31,8 @@ export const threads = {
     noArchived: "沒有封存的對話",
     back: "返回對話",
     new: "新對話",
+    scheduled: "排程的對話",
+    scheduledCount: "排程的對話（{count}）",
     archivedCount: "已封存（{count}）",
   },
   delete: {

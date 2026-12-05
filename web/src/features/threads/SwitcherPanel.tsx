@@ -1,4 +1,10 @@
-import { Archive, ArrowLeft, Plus, Settings } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  CalendarClock,
+  Plus,
+  Settings,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
@@ -32,15 +38,19 @@ export function SwitcherPanel({
   close: () => void;
 }) {
   const t = useT();
-  const [archived, setArchived] = useState(false);
-  const live = useThreads(bot.id, false);
+  // 已封存 or 排程的對話 instead of the Bot's other threads
+  const [aside, setAside] = useState<"archived" | "scheduled" | null>(null);
+  const archived = aside === "archived";
+  const live = useThreads(bot.id, false, false);
   const gone = useThreads(bot.id, true);
-  const view = archived ? gone : live;
+  const timed = useThreads(bot.id, false, true);
+  const view =
+    aside === "archived" ? gone : aside === "scheduled" ? timed : live;
   const [q, setQ] = useState("");
   const [active, setActive] = useState(-1);
   const list = useRef<HTMLUListElement>(null);
   const acts = useThreadActions(bot.id, current, async () => {
-    await Promise.all([live.refresh(), gone.refresh()]);
+    await Promise.all([live.refresh(), gone.refresh(), timed.refresh()]);
   });
   const needle = q.trim().toLowerCase();
   const shown = useMemo(
@@ -77,6 +87,11 @@ export function SwitcherPanel({
     e.preventDefault();
   };
   const count = `${gone.threads.length}${gone.hasMore ? "+" : ""}`;
+  const timedCount = `${timed.threads.length}${timed.hasMore ? "+" : ""}`;
+  const show = (a: typeof aside) => {
+    setAside(a);
+    setActive(-1);
+  };
   return (
     <div className="ts-panel">
       <SearchField
@@ -96,7 +111,11 @@ export function SwitcherPanel({
       <section
         className="threads"
         aria-label={
-          archived ? t("threads.panel.archived") : t("threads.panel.chats")
+          archived
+            ? t("threads.panel.archived")
+            : aside === "scheduled"
+              ? t("threads.panel.scheduled")
+              : t("threads.panel.chats")
         }
       >
         <ul
@@ -132,14 +151,8 @@ export function SwitcherPanel({
         <p className="error ts-error">{acts.problem || view.error}</p>
       ) : null}
       <div className="ts-sep" />
-      {archived ? (
-        <RowButton
-          className="ts-item"
-          onClick={() => {
-            setArchived(false);
-            setActive(-1);
-          }}
-        >
+      {aside !== null ? (
+        <RowButton className="ts-item" onClick={() => show(null)}>
           <ArrowLeft size={16} />
           {t("threads.panel.back")}
         </RowButton>
@@ -150,13 +163,13 @@ export function SwitcherPanel({
             {t("threads.panel.new")}
             <kbd>{NEW_HINT}</kbd>
           </RowButton>
-          <RowButton
-            className="ts-item"
-            onClick={() => {
-              setArchived(true);
-              setActive(-1);
-            }}
-          >
+          {timed.threads.length > 0 ? (
+            <RowButton className="ts-item" onClick={() => show("scheduled")}>
+              <CalendarClock size={16} />
+              {t("threads.panel.scheduledCount", { count: timedCount })}
+            </RowButton>
+          ) : null}
+          <RowButton className="ts-item" onClick={() => show("archived")}>
             <Archive size={16} />
             {t("threads.panel.archivedCount", { count })}
           </RowButton>

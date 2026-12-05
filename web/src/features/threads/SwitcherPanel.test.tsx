@@ -183,3 +183,38 @@ describe("SwitcherPanel", () => {
     ).toBe(true);
   });
 });
+
+describe("SwitcherPanel and scheduled conversations", () => {
+  // FR-sch-5
+  it("keeps a schedule's conversations apart, one row away", async () => {
+    const api = fakeApi({
+      "GET /bots/:id/threads": (_b: unknown, _p: unknown, url: URL) => {
+        const p = url.searchParams;
+        const timed = [thread(20, 1, { title: "〔排程〕晨報 12/15" })];
+        const rest = [thread(10, 1, { title: "Plan" })];
+        if (p.get("archived") === "true")
+          return { threads: [], next_before: null };
+        return {
+          threads: p.get("scheduled") === "true" ? timed : rest,
+          next_before: null,
+        };
+      },
+    });
+    render(<SwitcherPanel bot={B} close={() => {}} />);
+    expect(await screen.findByText("Plan")).toBeTruthy();
+    expect(screen.queryByText("〔排程〕晨報 12/15")).toBeNull();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /排程的對話（1）/ }),
+    );
+    expect(await screen.findByText("〔排程〕晨報 12/15")).toBeTruthy();
+    expect(screen.queryByText("Plan")).toBeNull();
+    const urls = api
+      .called("GET /bots/:id/threads")
+      .map((c) => c.url.searchParams.get("scheduled"));
+    expect(urls).toContain("false");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("threads.panel.back") }),
+    );
+    expect(await screen.findByText("Plan")).toBeTruthy();
+  });
+});

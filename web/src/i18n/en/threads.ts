@@ -33,6 +33,8 @@ export const threads: Messages["threads"] = {
     noArchived: "No archived chats",
     back: "Back to chats",
     new: "New chat",
+    scheduled: "Scheduled",
+    scheduledCount: "Scheduled ({count})",
     archivedCount: "Archived ({count})",
   },
   delete: {

@@ -143,3 +143,34 @@ async fn a_month_of_a_hundred_schedules_reads_quickly() {
     assert_eq!(r.json["schedules"].as_array().unwrap().len(), 100);
     assert!(took <= 300, "a month of 100 schedules took {took} ms");
 }
+
+// FR-sch-5
+#[tokio::test]
+async fn threads_of_a_schedule_are_kept_apart_from_the_others() {
+    let (mut c, state) = with_state("schedule_threads").await;
+    let b = bot(&mut c, "研究助理").await;
+    let id = flow(&mut c, scheduled(b, "查競品價格")).await;
+    super::super::schedule_timer(&state).sync().await.unwrap();
+    c.post(&format!("/api/flows/{id}/run"), json!({})).await;
+    settled(&mut c, id, 30).await;
+    c.post(&format!("/api/bots/{b}/threads"), json!({})).await;
+    let list = |q: &str| format!("/api/bots/{b}/threads?{q}");
+    let only = c.get(&list("scheduled=true")).await.json;
+    assert_eq!(only["threads"].as_array().unwrap().len(), 1, "{only}");
+    let title = only["threads"][0]["title"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(title.contains("晨報"), "{title}");
+    let rest = c.get(&list("scheduled=false")).await.json;
+    assert!(
+        rest["threads"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t["title"] != title),
+        "{rest}"
+    );
+    let all = c.get(&list("")).await.json;
+    assert!(all["threads"].as_array().unwrap().len() >= 2, "{all}");
+}
