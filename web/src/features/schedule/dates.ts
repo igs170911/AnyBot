@@ -1,11 +1,4 @@
-import { DAYS, type Day } from "../../lib/api/schedule";
-
-/** Local midnight of the day `ms` falls on. */
-export function dayStart(ms: number): number {
-  const d = new Date(ms);
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
+import { dayStart } from "../../lib/scheduleRule";
 
 /** `n` calendar days after `ms` (summer time kept right). */
 export function addDays(ms: number, n: number): number {
@@ -18,11 +11,6 @@ export function addDays(ms: number, n: number): number {
 export function weekStart(ms: number): number {
   const d = new Date(dayStart(ms));
   return addDays(d.getTime(), -((d.getDay() + 6) % 7));
-}
-
-/** The weekday of `ms`. */
-export function dayOf(ms: number): Day {
-  return DAYS[(new Date(ms).getDay() + 6) % 7];
 }
 
 export type View = "day" | "week" | "month";
@@ -46,16 +34,4 @@ export function step(view: View, at: number, dir: -1 | 1): number {
   return d.getTime();
 }
 
-export const pad = (n: number) => String(n).padStart(2, "0");
-
-/** `HH:MM` of `ms`. */
-export function clock(ms: number): string {
-  const d = new Date(ms);
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** `YYYY-MM-DD` of `ms`. */
-export function isoDay(ms: number): string {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+export { clock, dayOf, dayStart, isoDay, pad } from "../../lib/scheduleRule";

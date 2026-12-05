@@ -1,12 +1,7 @@
 import type { Key } from "../../i18n";
-import type {
-  Calendar,
-  CalendarRun,
-  Rule,
-  Schedule,
-} from "../../lib/api/schedule";
+import type { Calendar, CalendarRun, Schedule } from "../../lib/api/schedule";
 import type { EventKind } from "../../ui/EventChip";
-import { addDays, clock, dayOf, dayStart } from "./dates";
+import { addDays } from "./dates";
 
 type T = (key: Key, params?: Record<string, string | number>) => string;
 
@@ -124,58 +119,4 @@ export function upcoming(cal: Calendar, now: number): Schedule[] {
     )
     .sort((a, b) => (a.next_ms ?? 0) - (b.next_ms ?? 0))
     .slice(0, 6);
-}
-
-/** 「今天 13:00」「明天 07:30」「週四 09:00」「12/30 09:00」. */
-export function whenText(at: number, now: number, t: T): string {
-  const time = clock(at);
-  const days = Math.round((dayStart(at) - dayStart(now)) / 86_400_000);
-  if (days === 0) return t("schedule.when.today", { time });
-  if (days === 1) return t("schedule.when.tomorrow", { time });
-  if (days > 1 && days < 7)
-    return t("schedule.when.week", { w: t(`schedule.wd.${dayOf(at)}`), time });
-  const d = new Date(at);
-  return t("schedule.when.date", { m: d.getMonth() + 1, d: d.getDate(), time });
-}
-
-const WORKDAYS = "mo,tu,we,th,fr";
-
-/** How a rule repeats, in words: 「每天」「每週一、四」「每月 31 號」… */
-export function repeatText(r: Rule, t: T): string {
-  const n = r.every ?? 1;
-  const wd = (d: string) => t(`schedule.wd.${d}` as Key);
-  switch (r.freq) {
-    case "once": {
-      const [, m, d] = (r.date ?? "").split("-").map(Number);
-      return t("schedule.repeat.once", { m, d });
-    }
-    case "minutes":
-      return t("schedule.repeat.minutes", { n });
-    case "hours":
-      return n === 1
-        ? t("schedule.repeat.hour")
-        : t("schedule.repeat.hours", { n });
-    case "days":
-      return n === 1
-        ? t("schedule.repeat.day")
-        : t("schedule.repeat.days", { n });
-    case "weeks": {
-      const days = r.days ?? [];
-      if (n === 1 && days.join(",") === WORKDAYS)
-        return t("schedule.repeat.workdays");
-      const list = days.map(wd).join(t("schedule.repeat.join"));
-      return n === 1
-        ? t("schedule.repeat.week", { days: list })
-        : t("schedule.repeat.weeks", { n, days: list });
-    }
-    case "months":
-      if (n !== 1) return t("schedule.repeat.months", { n });
-      if (r.nth)
-        return r.nth.week < 0
-          ? t("schedule.repeat.monthLast", { w: wd(r.nth.day) })
-          : t("schedule.repeat.monthNth", { k: r.nth.week, w: wd(r.nth.day) });
-      return t("schedule.repeat.monthDay", { day: r.day ?? 1 });
-    case "years":
-      return t("schedule.repeat.year", { m: r.month ?? 1, d: r.day ?? 1 });
-  }
 }

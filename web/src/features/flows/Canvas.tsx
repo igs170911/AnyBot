@@ -3,12 +3,18 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Bot, type Provider } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
-import type { CardType, Graph, NodeId } from "../../lib/api/flows";
+import type { Graph, NodeId } from "../../lib/api/flows";
 import { Board, type NoteState, type Tool } from "./Board";
 import { CARD_H, CARD_W, graphBounds } from "./geometry";
-import { addCard, patchNote, removeEdge, removeIds } from "./graphEdit";
+import {
+  addCard,
+  patchNote,
+  removeEdge,
+  removeIds,
+  setTrigger,
+} from "./graphEdit";
 import { Minimap } from "./Minimap";
-import { NodePalette } from "./NodePalette";
+import { NodePalette, type PaletteKind } from "./NodePalette";
 import { HALF_CARD, type Selection } from "./pointer";
 import { SearchBar } from "./SearchBar";
 import { Side } from "./Side";
@@ -124,10 +130,12 @@ export function Canvas({
       : null;
 
   // FR-wf-3: behind the selected card with a line, or in the middle of the screen
-  const add = (kind: CardType) => {
-    if (kind === "trigger") {
+  const add = (kind: PaletteKind) => {
+    if (kind === "trigger" || kind === "schedule") {
       const tr = graph.nodes.find((n) => n.type === "trigger");
-      if (tr) setSel({ kind: "card", id: tr.id });
+      if (!tr) return;
+      edit(setTrigger(graph, tr.id, kind === "schedule"));
+      setSel({ kind: "card", id: tr.id });
       return;
     }
     const mid = {
