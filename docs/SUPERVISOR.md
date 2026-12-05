@@ -63,8 +63,8 @@
 
 ## 五、要先問使用者才能做的
 
-- 跑真的第三方 CLI（試做票 #64：使用者自己跑 `! ~/Documents/AnyBot2/target/spike-acp/run.sh`）。
-- 用真的雲端金鑰、真的系統 keyring。
+- 測試用的 husky、真的 claude／codex／gemini、真桌面、真 Chromium 已經同意（12-05，#585，規則在 AGENTS.md 第 8 條），不用再問。
+- husky 以外的雲端金鑰、真的系統 keyring。
 - 任何會動到 Docker 裡在跑的服務、或 Leantime 以外的外部服務的事。
 - 權限系統擋下來的動作：不要繞過去，停下來跟使用者說明。
 
