@@ -337,3 +337,118 @@
   display: flex;
   flex-direction: column;
 }
+
+/* 「＋ 新增節點」: four groups of kinds, searchable */
+.fl-palette {
+  width: 400px;
+  max-height: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  z-index: 20;
+}
+
+.fl-palette-group h3 {
+  margin-bottom: var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  font-weight: 400;
+}
+
+.fl-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s1);
+}
+
+.fl-palette-item {
+  justify-content: flex-start;
+}
+
+/* the selected card's settings: a panel at the right of the board */
+.fl-side {
+  position: absolute;
+  top: 64px;
+  right: var(--s3);
+  bottom: 80px;
+  z-index: 2;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fl-side-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.fl-side-head h2 {
+  flex: 1;
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+
+.fl-side-body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+}
+
+.fl-side-body > .btn {
+  align-self: flex-start;
+}
+
+.fl-tried p {
+  white-space: pre-wrap;
+}
+
+.fl-tried a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.fl-files {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--s1);
+}
+
+.fl-files li,
+.fl-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.fl-file-pick {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: var(--s2);
+}
+
+.fl-file-row {
+  padding: var(--s1);
+  border-radius: var(--r1);
+}
+
+.fl-file-row span {
+  flex: 1;
+}
+
+.fl-file-row[aria-pressed="true"] {
+  background: var(--raise);
+  font-weight: 600;
+}

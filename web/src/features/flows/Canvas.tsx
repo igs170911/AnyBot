@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Bot } from "../../lib/api";
+import { api, type Bot, type Provider } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
-import type { Graph, NodeId } from "../../lib/api/flows";
+import type { CardType, Graph, NodeId } from "../../lib/api/flows";
 import { Board, type Tool } from "./Board";
 import { graphBounds } from "./geometry";
-import { removeEdge, removeIds } from "./graphEdit";
+import {
+  addCard,
+  duplicate,
+  patchCard,
+  removeEdge,
+  removeIds,
+} from "./graphEdit";
+import { Inspector } from "./Inspector";
 import { Minimap } from "./Minimap";
+import { NodePalette } from "./NodePalette";
 import type { Selection } from "./pointer";
+import { HALF_CARD } from "./pointer";
 import { Toolbar } from "./Toolbar";
 import { centerOn, fitView, type View, zoomAt } from "./view";
 import { ZoomBar } from "./ZoomBar";
@@ -45,6 +54,13 @@ export function Canvas({
   const [sel, setSel] = useState<Selection>(null);
   const [tool, setTool] = useState<Tool>("select");
   const [fitted, setFitted] = useState<number | null>(null);
+  const [providers, setProviders] = useState<Provider[]>([]);
+  useEffect(() => {
+    api
+      .providers()
+      .then((ps) => setProviders(ps.filter((p) => p.mode === "api")))
+      .catch(() => {});
+  }, []);
 
   const fitAll = useCallback(
     () => setView(fitView(graphBounds(graph), size)),
@@ -74,6 +90,33 @@ export function Canvas({
   }, [graph, sel, edit]);
 
   const center = { x: size.w / 2, y: size.h / 2 };
+  const selNode =
+    sel?.kind === "card"
+      ? (graph.nodes.find((n) => n.id === sel.id) ?? null)
+      : null;
+
+  // FR-wf-3: behind the selected card with a line, or in the middle of the screen
+  const add = (kind: CardType) => {
+    if (kind === "trigger") {
+      const tr = graph.nodes.find((n) => n.type === "trigger");
+      if (tr) setSel({ kind: "card", id: tr.id });
+      return;
+    }
+    const mid = {
+      x: (center.x - view.x) / view.z - HALF_CARD.x,
+      y: (center.y - view.y) / view.z - HALF_CARD.y,
+    };
+    const firstBot = bots.find((b) => b.kind === "bot")?.id ?? 0;
+    const p = providers[0];
+    const d = {
+      bot: firstBot,
+      model: p ? { provider_id: p.id, model: p.models[0] ?? "" } : null,
+    };
+    const r = addCard(graph, kind, d, selNode, mid);
+    edit(r.graph);
+    setTool("select");
+    setSel({ kind: "card", id: r.id });
+  };
   return (
     <div className="fl-stage">
       <Board
@@ -101,7 +144,30 @@ export function Canvas({
           goTo={(p) => setView((v) => centerOn(v, p, size))}
         />
       </div>
-      <Toolbar tool={tool} pick={setTool} />
+      <Toolbar tool={tool} pick={setTool}>
+        <span className="fl-sep" />
+        <NodePalette add={add} />
+      </Toolbar>
+      {selNode ? (
+        <Inspector
+          flowId={flowId}
+          node={selNode}
+          bots={bots}
+          providers={providers}
+          patch={(p) => edit(patchCard(graph, selNode.id, p))}
+          duplicate={() => {
+            const r = duplicate(graph, selNode.id);
+            if (!r) return;
+            edit(r.graph);
+            setSel({ kind: "card", id: r.id });
+          }}
+          remove={() => {
+            setSel(null);
+            edit(removeIds(graph, [selNode.id]));
+          }}
+          close={() => setSel(null)}
+        />
+      ) : null}
     </div>
   );
 }
