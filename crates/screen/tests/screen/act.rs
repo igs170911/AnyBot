@@ -268,3 +268,25 @@ async fn a_scroll_that_names_nothing_turns_the_wheel_in_the_window_in_front_not_
         fake.acts()
     );
 }
+
+// FR-scr-12
+#[tokio::test]
+async fn a_name_a_program_fills_in_after_its_picture_is_drawn_is_found_by_reading_again() {
+    let w = open_world("screen-late-name").await;
+    w.shot().await;
+    // the elements change and not one pixel does: the kept look does not have the name, a new reading does
+    w.fake.rename("b2", "Late arrival");
+    let out = w
+        .call(json!({"action": "click", "name": "Late arrival"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    let clicked = w
+        .fake
+        .acts()
+        .into_iter()
+        .any(|a| matches!(a, Act::Click { element: Some(e), .. } if e.key == "b2"));
+    assert!(clicked);
+    // a name that is nowhere is still refused after the second reading
+    let out = w.call(json!({"action": "click", "name": "Nowhere"})).await;
+    assert!(out.is_error);
+}

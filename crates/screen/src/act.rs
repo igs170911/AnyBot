@@ -95,6 +95,32 @@ pub(crate) fn pick(seen: &Seen, args: &Value, prefix: &str) -> Result<Hit, Strin
     }
 }
 
+/// A look and where the arguments point in it. What is not found in a look kept from before is looked for once more in
+/// a new reading of the elements (#538), so a kept look never makes a number or a name fail that is on the screen now.
+async fn aim(
+    s: &Screen,
+    ctx: &ToolContext,
+    args: &Value,
+    two: bool,
+) -> Result<(Seen, Hit, Option<Hit>), String> {
+    let both = |seen: &Seen| -> Result<(Hit, Option<Hit>), String> {
+        let hit = pick(seen, args, "")?;
+        let to = if two {
+            Some(pick(seen, args, "to_")?)
+        } else {
+            None
+        };
+        Ok((hit, to))
+    };
+    let seen = s.look(ctx).await?;
+    if let Ok((hit, to)) = both(&seen) {
+        return Ok((seen, hit, to));
+    }
+    let seen = s.look_again(ctx).await?;
+    let (hit, to) = both(&seen)?;
+    Ok((seen, hit, to))
+}
+
 fn has_target(args: &Value) -> bool {
     ["id", "name", "x"].iter().any(|k| args.get(*k).is_some())
 }
@@ -143,8 +169,7 @@ async fn send(s: &Screen, act: Act) -> Result<(), String> {
 }
 
 async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
-    let seen = s.look(ctx).await?;
-    let hit = pick(&seen, args, "")?;
+    let (seen, hit, _) = aim(s, ctx, args, false).await?;
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
     let mods = args
         .get("mods")
@@ -178,8 +203,7 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
 async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
     let typed = text(args, "text").ok_or(words::NEED_TEXT)?.to_owned();
     if has_target(args) {
-        let seen = s.look(ctx).await?;
-        let hit = pick(&seen, args, "")?;
+        let (seen, hit, _) = aim(s, ctx, args, false).await?;
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
         let what = hit.describe();
         send(
@@ -245,15 +269,14 @@ fn scroll_spot(seen: &Seen) -> (i32, i32) {
 }
 
 async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
-    let seen = s.look(ctx).await?;
-    let hit = if has_target(args) {
-        pick(&seen, args, "")?
+    let (seen, hit) = if has_target(args) {
+        let (seen, hit, _) = aim(s, ctx, args, false).await?;
+        (seen, hit)
     } else {
+        let seen = s.look(ctx).await?;
         let at = scroll_spot(&seen);
-        Hit {
-            el: seen.view.at(at.0, at.1).cloned(),
-            at,
-        }
+        let el = seen.view.at(at.0, at.1).cloned();
+        (seen, Hit { el, at })
     };
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
     let amount = int(args, "amount").unwrap_or(3).clamp(1, MAX_SCROLL);
@@ -264,8 +287,8 @@ async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, S
 }
 
 async fn drag(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
-    let seen = s.look(ctx).await?;
-    let (from, to) = (pick(&seen, args, "")?, pick(&seen, args, "to_")?);
+    let (seen, from, to) = aim(s, ctx, args, true).await?;
+    let to = to.ok_or(words::NEED_TARGET)?;
     s.ask(ctx, "operate", &facts(&seen, &from)).await?;
     let what = words::dragged(&from.describe(), &to.describe());
     send(
