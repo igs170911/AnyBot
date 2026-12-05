@@ -58,6 +58,24 @@ test("expand_flows_desktop", async ({ page, context }) => {
     .first()
     .isVisible();
   await page.getByRole("button", { name: "關閉設定" }).click();
+  // the 定時 trigger's 「什麼時候」, with its 進階 picker open
+  await add.click();
+  await page
+    .getByRole("dialog", { name: "新增節點" })
+    .getByRole("button", { name: "定時" })
+    .click();
+  const side = page.getByRole("complementary", { name: "卡片設定" });
+  await side.getByRole("button", { name: "進階" }).click();
+  const adv = side.getByRole("button", { name: "其他頻率", exact: true });
+  await adv.click();
+  await expand(
+    page,
+    "desktop-flow-timed-advanced",
+    page.getByRole("listbox"),
+    adv,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "關閉設定" }).click();
   await page.getByRole("button", { name: "執行紀錄" }).click();
   await drawerShot(page, "desktop-flow-runs");
   await page.keyboard.press("Escape");

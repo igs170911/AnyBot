@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { type Flow, flowsApi } from "../../lib/api/flows";
 import { go, replace } from "../../lib/router";
+import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { ListRow } from "../../ui/ListRow";
@@ -29,7 +30,7 @@ export const flowHref = (id?: number) =>
 function PhoneFlows({ flows }: { flows: Flow[] }) {
   const t = useT();
   return (
-    <Page title={t("flows.title")}>
+    <Page title={t("schedule.title")} tabs={<AutomationTabs value="flows" />}>
       <p className="sub">{t("flows.phoneNote")}</p>
       {flows.length === 0 ? (
         <EmptyState icon={Workflow} text={t("flows.empty")} />
@@ -118,6 +119,7 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
         <div className="fl-top">
           {menu}
           <span className="fl-top-fill" />
+          <AutomationTabs value="flows" />
           {doc.flow ? (
             <FlowActions
               going={running.view.going}

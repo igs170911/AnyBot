@@ -2,12 +2,12 @@ import { CalendarClock } from "lucide-react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import type { Schedule } from "../../lib/api/schedule";
+import { repeatText, whenText } from "../../lib/scheduleRule";
 import { EmptyState } from "../../ui/EmptyState";
 import { ListRow } from "../../ui/ListRow";
 import { RowButton } from "../../ui/RowButton";
 import { Section } from "../../ui/Section";
 import { Avatar } from "./Avatar";
-import { repeatText, whenText } from "./model";
 
 /** 即將執行: each schedule's next time, within 14 days, at most six (FR-sch-16). */
 export function Upcoming({

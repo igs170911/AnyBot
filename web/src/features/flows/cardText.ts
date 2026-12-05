@@ -1,5 +1,6 @@
 import {
   Bot as BotIcon,
+  CalendarClock,
   CirclePlay,
   Hand,
   type LucideIcon,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import { t } from "../../i18n";
 import type { CardType, FlowNode } from "../../lib/api/flows";
+import { repeatText } from "../../lib/scheduleRule";
 
 export const KIND_ICON: Record<CardType, LucideIcon> = {
   trigger: CirclePlay,
@@ -22,6 +24,18 @@ export const KIND_ICON: Record<CardType, LucideIcon> = {
   approve: Hand,
   output: Send,
 };
+
+/** A card's icon: a timed trigger shows a calendar clock. */
+export function iconOf(n: FlowNode): LucideIcon {
+  return n.type === "trigger" && n.on === "schedule"
+    ? CalendarClock
+    : KIND_ICON[n.type];
+}
+
+/** The rule of a timed trigger, or null. */
+export function ruleOfNode(n: FlowNode) {
+  return n.type === "trigger" && n.on === "schedule" && n.rule ? n.rule : null;
+}
 
 /** What the board knows of the Bots: their names (and faces, for the card). */
 export type BotName = { id: number; name: string };
@@ -72,8 +86,13 @@ function output(
 /** The two lines a card shows: its title and one line under it. */
 export function cardText(n: FlowNode, bots: BotName[]): CardText {
   switch (n.type) {
-    case "trigger":
-      return { title: t("flows.manual"), sub: t("flows.manualSub") };
+    case "trigger": {
+      const r = ruleOfNode(n);
+      if (!r) return { title: t("flows.manual"), sub: t("flows.manualSub") };
+      const time = r.freq === "minutes" ? "" : ` ${r.time ?? ""}`;
+      // the next time is the card's to ask for (FlowCard)
+      return { title: `${repeatText(r, t)}${time}`, sub: "" };
+    }
     case "prompt":
       return words(n.text);
     case "material":

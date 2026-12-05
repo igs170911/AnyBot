@@ -1,102 +1,17 @@
 import type { Graph } from "../../lib/api/flows";
-import type { Day, MissedChoice, Rule } from "../../lib/api/schedule";
-import { dayOf, isoDay } from "./dates";
+import type { MissedChoice } from "../../lib/api/schedule";
+import { newRuleForm, type RuleForm, ruleOf } from "../../lib/scheduleRule";
 
-export type Basic = "once" | "days" | "weeks" | "months";
-export type Adv =
-  | "none"
-  | "minutes"
-  | "hours"
-  | "days"
-  | "workdays"
-  | "weeks"
-  | "years";
-
-/** What the 「＋ 排程」 form holds. */
-export type Form = {
+/** What the 「＋ 排程」 form holds: who, when, what (wiki 17 FR-sch-18). */
+export type Form = RuleForm & {
   bot: string;
-  basic: Basic;
-  /** A frequency from 「進階」; wins over `basic` when set. */
-  adv: Adv;
-  every: number;
-  time: string;
-  date: string;
-  days: Day[];
-  monthDay: number;
-  month: number;
   task: string;
   missed: MissedChoice;
 };
 
-const WORKDAYS: Day[] = ["mo", "tu", "we", "th", "fr"];
-
 /** A new form: weekly on today's weekday at 09:00 (the drawing in wiki 19). */
 export function newForm(now: number, bot = "", task = ""): Form {
-  const d = new Date(now);
-  return {
-    bot,
-    basic: "weeks",
-    adv: "none",
-    every: 1,
-    time: "09:00",
-    date: isoDay(now),
-    days: [dayOf(now)],
-    monthDay: d.getDate(),
-    month: d.getMonth() + 1,
-    task,
-    missed: "once",
-  };
-}
-
-/** Which inputs the form shows for what is picked. */
-export function fieldsOf(f: Form): {
-  date: boolean;
-  days: boolean;
-  monthDay: boolean;
-  month: boolean;
-  every: boolean;
-  time: boolean;
-} {
-  const k = f.adv === "none" ? f.basic : f.adv;
-  return {
-    date: k === "once",
-    days: k === "weeks",
-    monthDay: k === "months" || k === "years",
-    month: k === "years",
-    every: f.adv !== "none" && f.adv !== "workdays" && f.adv !== "years",
-    time: k !== "minutes",
-  };
-}
-
-/** The time rule the form stands for (wiki 17 FR-sch-2). */
-export function ruleOf(f: Form): Rule {
-  const time = f.time;
-  switch (f.adv) {
-    case "minutes":
-      return { freq: "minutes", every: f.every };
-    case "hours":
-      return { freq: "hours", every: f.every, time };
-    case "days":
-      return { freq: "days", every: f.every, time };
-    case "workdays":
-      return { freq: "weeks", days: WORKDAYS, time };
-    case "weeks":
-      return { freq: "weeks", every: f.every, days: f.days, time };
-    case "years":
-      return { freq: "years", month: f.month, day: f.monthDay, time };
-    case "none":
-      break;
-  }
-  switch (f.basic) {
-    case "once":
-      return { freq: "once", date: f.date, time };
-    case "days":
-      return { freq: "days", time };
-    case "weeks":
-      return { freq: "weeks", days: f.days, time };
-    case "months":
-      return { freq: "months", day: f.monthDay, time };
-  }
+  return { ...newRuleForm(now), bot, task, missed: "once" };
 }
 
 /** A schedule's name: the first line of what it does, at most 20 characters. */

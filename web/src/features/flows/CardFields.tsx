@@ -8,6 +8,7 @@ import { TextArea } from "../../ui/TextArea";
 import { Toggle } from "../../ui/Toggle";
 import { MaterialField } from "./MaterialField";
 import { ModelField } from "./ModelField";
+import { TimedFields } from "./TimedFields";
 
 type Patch = (p: Partial<NodeKind>) => void;
 
@@ -80,7 +81,15 @@ export function CardFields({
   const f = (k: string) => t(`flows.field.${k}` as never);
   switch (node.type) {
     case "trigger":
-      return <p className="sub">{t("flows.manualSub")}</p>;
+      return node.on === "schedule" && node.rule ? (
+        <TimedFields
+          rule={node.rule}
+          missed={node.missed ?? "once"}
+          patch={patch}
+        />
+      ) : (
+        <p className="sub">{t("flows.manualSub")}</p>
+      );
     case "prompt":
       return (
         <Words
