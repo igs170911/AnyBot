@@ -44,6 +44,9 @@ fn invalid(i: &Invalid) -> ApiError {
         Invalid::SameNumber(id) | Invalid::NoSuchCard(id) => {
             ApiError::bad(i.code()).with(&[("id", &id.to_string())])
         }
+        Invalid::RuleTooOften(n) | Invalid::RuleEvery(n) => {
+            ApiError::bad(i.code()).with(&[("n", &n.to_string())])
+        }
         _ => ApiError::bad(i.code()),
     }
 }

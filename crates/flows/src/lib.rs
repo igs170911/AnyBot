@@ -6,6 +6,7 @@ mod engine;
 mod error;
 mod graph;
 mod hands;
+mod schedule;
 #[cfg(test)]
 mod test_support;
 mod words;
@@ -14,4 +15,5 @@ pub use engine::{By, Flows, QUEUE_MAX};
 pub use error::{Error, Invalid};
 pub use graph::{Edge, Graph, Judge, Kind, Node, NodeId, Note, NoteKind, On, Port};
 pub use hands::{Answer, BotAsk, BoxFuture, Fail, Hands, OutputAsk};
+pub use schedule::{Day, Freq, MIN_MINUTES, Missed, Nth, Rule, Zone};
 pub use words::HANDED_ON;

@@ -367,6 +367,30 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "Cannot connect: it would close a circle",
     ),
     ("err.flow_port_not_check", "Only a condition has yes and no"),
+    ("err.flow_rule_missing", "A scheduled trigger needs a time"),
+    (
+        "err.flow_rule_time",
+        "Write the time as HH:MM, for example 09:00",
+    ),
+    (
+        "err.flow_rule_date",
+        "Write the date as YYYY-MM-DD, for example 2026-12-18",
+    ),
+    ("err.flow_rule_no_days", "Pick at least one day of the week"),
+    (
+        "err.flow_rule_day",
+        "Pick a day from 1 to 31, or a weekday of the month",
+    ),
+    ("err.flow_rule_no_such_date", "That day does not exist"),
+    (
+        "err.flow_rule_too_often",
+        "Every N minutes must be at least {n} minutes",
+    ),
+    ("err.flow_rule_every", "The interval must be 1 to {n}"),
+    (
+        "err.flow_rule_never",
+        "That time has passed; it would never run",
+    ),
     ("err.flow_check_no", "The condition does not hold: {why}"),
     ("err.flow_check_unclear", "Neither yes nor no: {words}"),
     ("err.flow_output_no_owner", "Choose a Bot to keep the file"),

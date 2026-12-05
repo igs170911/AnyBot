@@ -72,7 +72,11 @@ fn there_is_one_trigger_and_it_cannot_be_removed() {
         id: 9,
         x: 0.0,
         y: 0.0,
-        kind: Kind::Trigger { on: On::Manual },
+        kind: Kind::Trigger {
+            on: On::Manual,
+            rule: None,
+            missed: Missed::Once,
+        },
     });
     assert_eq!(g.check(), Err(Invalid::TwoTriggers));
     g.nodes.retain(|n| !matches!(n.kind, Kind::Trigger { .. }));
@@ -111,4 +115,34 @@ fn the_picture_reads_back_from_json() {
     let text = serde_json::to_string(&g).unwrap();
     assert!(text.contains(r#""type":"bot""#), "{text}");
     assert_eq!(serde_json::from_str::<Graph>(&text).unwrap(), g);
+}
+
+// FR-sch-1: a schedule is a workflow whose trigger has a time rule
+#[test]
+fn a_scheduled_trigger_needs_a_right_rule() {
+    let mut g = Graph::new();
+    g.nodes.push(bot(2, 1));
+    g.connect(1, 2, None).unwrap();
+    assert!(g.check().is_ok());
+    assert!(g.schedule().is_none());
+    let json = r#"{"type":"trigger","on":"schedule","rule":{"freq":"days","time":"07:30"},"missed":"skip"}"#;
+    g.nodes[0].kind = serde_json::from_str(json).unwrap();
+    assert!(g.check().is_ok());
+    let (rule, missed) = g.schedule().unwrap();
+    assert_eq!((rule.time.as_str(), missed), ("07:30", Missed::Skip));
+    g.nodes[0].kind = serde_json::from_str(r#"{"type":"trigger","on":"schedule"}"#).unwrap();
+    assert_eq!(g.check(), Err(Invalid::RuleMissing));
+    let bad = r#"{"type":"trigger","on":"schedule","rule":{"freq":"weeks","time":"09:00"}}"#;
+    g.nodes[0].kind = serde_json::from_str(bad).unwrap();
+    assert_eq!(g.check(), Err(Invalid::RuleNoDays));
+    // an old manual trigger still reads, with missed runs caught up by default
+    let old: Kind = serde_json::from_str(r#"{"type":"trigger","on":"manual"}"#).unwrap();
+    assert!(matches!(
+        old,
+        Kind::Trigger {
+            on: On::Manual,
+            rule: None,
+            missed: Missed::Once
+        }
+    ));
 }
