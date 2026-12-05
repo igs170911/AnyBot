@@ -32,7 +32,7 @@ async fn set_cmd(c: &crate::test_support::Client, value: &str) {
         .unwrap();
 }
 
-// FR-out-6
+// FR-out-6, FR-set-35
 #[tokio::test]
 async fn without_libreoffice_a_deck_is_listed_slide_by_slide() {
     let mut c = login("office-off").await;
