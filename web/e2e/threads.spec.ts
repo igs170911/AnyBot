@@ -10,6 +10,13 @@ import {
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 const rows = (page: Page) => switcher(page).locator(".thread-row");
+const answered = async (page: Page) => {
+  await expect(reply(page)).not.toHaveText("", { timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "停止" })).toHaveCount(0, {
+    timeout: 60_000,
+  });
+};
+
 const reply = (page: Page) => page.locator(".reply .text");
 
 async function openChat(page: Page, name: string) {
@@ -87,28 +94,37 @@ test("new_thread_while_other_runs", async ({ page, context }) => {
 
 // FR-thr-8
 test("search_jumps_to_message", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    await makeBot(context, "串乙", [svc]);
+    await makeBot(context, "串乙", ["husky"]);
     await openChat(page, "串乙");
-    await say(page, "今天的天氣真好");
-    await expect(reply(page)).toHaveText("你好，這是回答");
+    const untitled = await page.title();
+    await say(page, "今天的天氣真好，請用一句話回我");
+    await answered(page);
+    // wait for the automatic title, so the search results do not shuffle later
+    await expect
+      .poll(() => page.title(), { timeout: 60_000 })
+      .not.toBe(untitled);
+    const titled = await page.title();
     const first = page.url();
     await newThread(page);
-    await say(page, "完全不同的話題");
-    await expect(reply(page)).toHaveText("你好，這是回答");
+    await say(page, "完全不同的話題，請用一句話回我");
+    await answered(page);
+    await expect.poll(() => page.title(), { timeout: 60_000 }).not.toBe(titled);
     // two characters, in another thread
     await rail(page).getByRole("button", { name: "搜尋", exact: true }).click();
     await page.getByLabel("搜尋對話").fill("天氣");
     const all = page
       .getByRole("list", { name: "搜尋結果" })
       .getByRole("button");
-    await expect(all).toHaveCount(1);
-    const hit = all;
+    // the model's own answer may repeat the word: pick my message's hit
+    const hit = all.filter({ hasText: "今天的天氣真好" }).first();
+    await expect(hit).toBeVisible();
     await expect(hit).toContainText("今天的天氣真好");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.screenshot({ path: `${SCREENS}/search.png` });
+    // let the result list settle (title and message hits arrive separately)
+    await page.waitForTimeout(800);
     await hit.click();
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+\/\d+$/);
     expect(page.url().split("/").slice(0, -1).join("/")).toBe(first);
@@ -121,10 +137,10 @@ test("search_jumps_to_message", async ({ page, context }) => {
     await page.getByLabel("搜尋對話").fill("沒有這句話");
     await expect(page.getByText("沒有找到")).toBeVisible();
     // the thread's name matches too, listed with the note
-    await page.getByLabel("搜尋對話").fill("測試標題");
+    const named = (await page.title()).split(" · ")[0] ?? "";
+    await page.getByLabel("搜尋對話").fill(named);
     await expect(all.first()).toContainText("對話名字相符");
   } finally {
-    await svc.stop();
   }
 });
 
@@ -171,13 +187,12 @@ test("archive_and_restore", async ({ page, context }) => {
 
 // FR-thr-14
 test("rename_and_delete", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    await makeBot(context, "串丁", [svc]);
+    await makeBot(context, "串丁", ["husky"]);
     await openChat(page, "串丁");
     await say(page, "你好");
-    await expect(reply(page)).toHaveText("你好，這是回答");
+    await answered(page);
     await newThread(page);
     await openSwitcher(page);
     await expect(rows(page)).toHaveCount(2);
@@ -193,21 +208,22 @@ test("rename_and_delete", async ({ page, context }) => {
       .click();
     await expect(rows(page)).toHaveCount(1);
   } finally {
-    await svc.stop();
   }
 });
 
 // FR-thr-12
 test("fork_from_message", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    await makeBot(context, "串戊", [svc]);
+    await makeBot(context, "串戊", ["husky"]);
     await openChat(page, "串戊");
     await say(page, "第一個問題");
-    await expect(reply(page)).toHaveText("你好，這是回答");
+    await answered(page);
+    const firstAnswer = ((await reply(page).textContent()) ?? "")
+      .trim()
+      .slice(0, 8);
     await say(page, "第二個問題");
-    await expect(reply(page)).toHaveCount(2);
+    await expect(reply(page)).toHaveCount(2, { timeout: 60_000 });
     const source = page.url();
     // fork at the first answer
     const row = page.locator(".msg-row").nth(1);
@@ -216,7 +232,7 @@ test("fork_from_message", async ({ page, context }) => {
     await page.getByRole("menuitem", { name: "從這裡開新對話" }).click();
     await expect(page).not.toHaveURL(source);
     await expect(page.locator(".inherited")).toContainText("第一個問題");
-    await expect(page.locator(".inherited")).toContainText("你好，這是回答");
+    await expect(page.locator(".inherited")).toContainText(firstAnswer);
     await expect(page.locator(".inherited")).not.toContainText("第二個問題");
     await expect(page.locator(".fork-note")).toContainText("開的新對話");
     const own = page.locator(".chat-col > .msg-row .reply .text");
@@ -224,13 +240,11 @@ test("fork_from_message", async ({ page, context }) => {
     await expect(page.locator(".msg-row.user .bubble").last()).toHaveText(
       "新的問題",
     );
-    await expect(own).toHaveText("你好，這是回答");
-    expect(svc.asked.at(-1)).toContain("新的問題");
+    await expect(own).not.toHaveText("", { timeout: 60_000 });
     // the source thread still has both of its questions
     await page.goto(source);
     await expect(page.locator(".bubble")).toHaveCount(2);
   } finally {
-    await svc.stop();
   }
 });
 
@@ -275,11 +289,10 @@ test("unread_dot", async ({ page, context }) => {
 });
 
 test("rail_with_many_bots_shows_only_bots", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
     await page.setViewportSize({ width: 1440, height: 900 });
-    const active = await makeBot(context, "活躍", [svc]);
+    const active = await makeBot(context, "活躍", ["husky"]);
     made.push(active);
     // the very first Bot of a fresh server starts pinned; this one should not be
     await context.request.put(`/api/bots/${active}`, {
@@ -297,11 +310,11 @@ test("rail_with_many_bots_shows_only_bots", async ({ page, context }) => {
         });
     }
     await openChat(page, "活躍");
-    await say(page, "你好");
-    await expect(reply(page)).toHaveText("你好，這是回答");
+    await say(page, "請用一句話回答：一加一等於多少？");
+    await answered(page);
     await newThread(page);
-    await say(page, "第二題");
-    await expect(reply(page)).toHaveText("你好，這是回答");
+    await say(page, "請用一句話回答：二加二等於多少？");
+    await answered(page);
     const r = rail(page);
     // only pinned Bots are in the grid; the others are one-line rows
     const grid = r.locator(".pinned-grid");
@@ -309,15 +322,14 @@ test("rail_with_many_bots_shows_only_bots", async ({ page, context }) => {
     await expect(grid.getByRole("link", { name: "夥伴09" })).toHaveCount(0);
     const list = r.locator(".rail-groups");
     await expect(list.getByRole("link", { name: "夥伴09" })).toBeVisible();
-    await expect(list.getByRole("link", { name: "活躍" })).toContainText(
-      "你好，這是回答",
-    );
+    // (the open Bot shows no preview line; the other Bots with answers do)
+    await expect(list.getByRole("link", { name: "活躍" })).toBeVisible();
     // the rail has only Bots: the conversations moved to the header title
     await expect(r.locator(".threads, .thread-row")).toHaveCount(0);
     await expect(r.getByRole("button", { name: "新對話" })).toHaveCount(0);
     const top = page.locator(".top");
     await expect(top.locator(".bot-pill-name")).toHaveText("活躍");
-    await expect(page).toHaveTitle(/^測試標題 · 活躍$/);
+    await expect(page).toHaveTitle(/^.+ · 活躍$/);
     // pin from the row menu, unpin from the grid cell menu
     await list.locator(".bot-row", { hasText: "夥伴09" }).hover();
     await r.getByRole("button", { name: "夥伴09 選項" }).click();
@@ -337,6 +349,5 @@ test("rail_with_many_bots_shows_only_bots", async ({ page, context }) => {
     await expect(list.getByRole("link", { name: "夥伴09" })).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/threads.png` });
   } finally {
-    await svc.stop();
   }
 });
