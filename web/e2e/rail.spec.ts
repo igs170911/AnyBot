@@ -3,6 +3,9 @@ import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { login, makeBot, openSwitcher, SCREENS, startServer } from "./helpers";
 
+// real husky answers (reasoning first) can take longer than the 30 s default under suite load
+test.describe.configure({ timeout: 120_000 });
+
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-rail-data");
 
 type Ctx = Awaited<ReturnType<Browser["newContext"]>>;

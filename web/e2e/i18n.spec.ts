@@ -4,6 +4,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 
+// real husky answers (reasoning first) can take longer than the 30 s default under suite load
+test.describe.configure({ timeout: 120_000 });
+
 async function chooseLanguage(page: Page, name: string) {
   await page.goto("/#/manage/system");
   await page
@@ -67,8 +70,10 @@ async function wordsIn(page: Page, selector: string): Promise<string> {
   return page.locator(selector).evaluate((live) => {
     // the sidebar lists every Bot of the shared test server, named in Chinese
     const root = live.cloneNode(true) as HTMLElement;
-    // (and the Bot checkboxes of the secret dialog, named by the user)
-    for (const own of root.querySelectorAll("nav, .secret-bots .ui-field-row"))
+    // (and the Bot checkboxes of the secret dialog and the secret rows left by other specs, named by the user)
+    for (const own of root.querySelectorAll(
+      "nav, .secret-bots .ui-field-row, .secret-list",
+    ))
       own.remove();
     return [
       root.textContent ?? "",
