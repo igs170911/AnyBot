@@ -5,9 +5,11 @@
 mod drive;
 mod plan;
 mod record;
+#[cfg(test)]
+mod resume_tests;
 mod step;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
