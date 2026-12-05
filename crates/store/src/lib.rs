@@ -53,7 +53,7 @@ pub use files::{
     FileFilter, FileRow, FileUsage, KINDS as FILE_KINDS, NewFile, TEMP_KEEP,
     detect as detect_file_kind,
 };
-pub use flows::{Flow, FlowRun, FlowStep, FlowVersion, VERSIONS_KEPT};
+pub use flows::{CalendarRun, Flow, FlowRun, FlowStep, FlowVersion, MissedTimes, VERSIONS_KEPT};
 pub use gate::{GateRule, Hook, NewGateRule, Proposed, TEMPLATE as GATE_TEMPLATE, engine_rule};
 pub use groups::Group;
 pub use history::{Change, change_json};

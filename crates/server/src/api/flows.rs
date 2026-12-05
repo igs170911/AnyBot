@@ -42,7 +42,7 @@ pub(crate) fn flow_error(e: FlowError) -> ApiError {
     }
 }
 
-fn invalid(i: &Invalid) -> ApiError {
+pub(crate) fn invalid(i: &Invalid) -> ApiError {
     match i {
         Invalid::SameNumber(id) | Invalid::NoSuchCard(id) => {
             ApiError::bad(i.code()).with(&[("id", &id.to_string())])

@@ -69,11 +69,11 @@ pub struct FlowStep {
     pub ended_ms: Option<i64>,
 }
 
-const RUN_COLUMNS: &str = "id, flow_id, version_id, by_who, input, state, why, created_ms, started_ms, ended_ms, unchanged";
+pub(super) const RUN_COLUMNS: &str = "id, flow_id, version_id, by_who, input, state, why, created_ms, started_ms, ended_ms, unchanged";
 const STEP_COLUMNS: &str =
     "run_id, node, state, output, files, thread_id, port, why, started_ms, ended_ms";
 
-fn run_of(r: &Row<'_>) -> rusqlite::Result<FlowRun> {
+pub(super) fn run_of(r: &Row<'_>) -> rusqlite::Result<FlowRun> {
     Ok(FlowRun {
         id: r.get(0)?,
         flow_id: r.get(1)?,

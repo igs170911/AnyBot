@@ -325,6 +325,7 @@ export const err = {
   flow_bot_no_answer: "Bot 這一步沒有回答",
   flow_bot_failed: "Bot 這一步失敗：{why}",
   flow_model_failed: "模型沒有回答：{why}",
+  schedule_bad_span: "日曆一次最多看 62 天",
   flow_bad_name: "名稱要 1～60 字、一行",
   flow_bad_reason: "留版的原因不對",
 };

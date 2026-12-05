@@ -236,6 +236,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0061_jobs",
         sql: include_str!("../../migrations/0061_jobs.sql"),
     },
+    Migration {
+        name: "0062_flow_missed_index",
+        sql: include_str!("../../migrations/0062_flow_missed_index.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

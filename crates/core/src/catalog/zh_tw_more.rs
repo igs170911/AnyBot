@@ -207,6 +207,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "只有 Bot 做事、直接問模型、條件可以試跑",
     ),
     ("err.flow_try_failed", "試跑失敗：{why}"),
+    ("err.schedule_bad_span", "日曆一次最多看 62 天"),
     ("err.flow_bad_graph", "工作流的內容讀不懂"),
     ("err.flow_no_trigger", "工作流要有一個觸發"),
     ("err.flow_two_triggers", "一個工作流只能有一個觸發"),
