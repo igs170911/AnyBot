@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useT } from "../i18n";
+import { AutomationTabs } from "./AutomationTabs";
 import { DayToggles } from "./DayToggles";
 import { EventChip, type EventKind } from "./EventChip";
 
@@ -21,6 +22,7 @@ export function DesignSchedule() {
   return (
     <section className="ds-card">
       <h2>{t("ui.design.calendar")}</h2>
+      <AutomationTabs value="schedule" />
       <div className="ds-row">
         {KINDS.map((k) => (
           <span key={k} style={{ width: 120 }}>
