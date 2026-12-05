@@ -91,4 +91,48 @@ impl Browser {
         }
         let _ = tokio::fs::remove_dir_all(self.profile_dir(id)).await;
     }
+
+    /// Forget the profiles of every Bot not in `alive` (on a hand, when the host says which Bots
+    /// there are): the ones only such a Bot used go, folders and logins and all.
+    pub async fn keep_bots(&self, alive: &[i64]) {
+        let Ok(bots) = self.inner.db.browser_profile_bots().await else {
+            return;
+        };
+        for bot in bots.into_iter().filter(|b| !alive.contains(b)) {
+            for id in self
+                .inner
+                .db
+                .delete_own_browser_profiles(bot)
+                .await
+                .unwrap_or_default()
+            {
+                self.remove_profile(id).await;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use anybot_tools::test_support::{AllowAll, setup};
+
+    use super::Browser;
+
+    // #550: a hand told which Bots there are deletes every other Bot's profiles, folders included
+    #[tokio::test]
+    async fn the_profiles_of_bots_that_are_gone_are_deleted_with_their_folders() {
+        let s = setup("keep-bots", 0).await;
+        let b = Browser::new(s.db.clone(), Arc::new(AllowAll));
+        let kept = s.db.default_browser_profile(1, "A").await.unwrap();
+        let gone = s.db.default_browser_profile(9, "Gone").await.unwrap();
+        for id in [kept.id, gone.id] {
+            std::fs::create_dir_all(b.profile_dir(id).join("Default")).unwrap();
+        }
+        b.keep_bots(&[1]).await;
+        assert!(b.profile_dir(kept.id).is_dir());
+        assert!(!b.profile_dir(gone.id).exists());
+        assert_eq!(s.db.browser_profile_bots().await.unwrap(), vec![1]);
+    }
 }
