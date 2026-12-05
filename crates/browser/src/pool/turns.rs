@@ -50,7 +50,6 @@ impl Browser {
     pub async fn end_turn(&self, owner: Owner) {
         // the turn is over: whatever the person was driving goes back
         self.set_taken(owner.thread_id, false);
-        self.forget_person_tabs(owner);
         let ctx = ViewCtx {
             bot: None,
             device: None,
@@ -120,7 +119,7 @@ mod tests {
 
     use super::Browser;
 
-    // #550: a hand told which Bots there are deletes every other Bot's profiles, folders included
+    // #554: a hand told which Bots there are deletes every other Bot's profiles, folders included
     #[tokio::test]
     async fn the_profiles_of_bots_that_are_gone_are_deleted_with_their_folders() {
         let s = setup("keep-bots", 0).await;

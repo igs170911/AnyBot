@@ -1,4 +1,4 @@
-//! Telling the hands which Bots there are (#532, #550): a hand deletes the browser profiles of every
+//! Telling the hands which Bots there are (#532, #554): a hand deletes the browser profiles of every
 //! other Bot, logins and all. It is told when a Bot is deleted and each time it connects, so a hand
 //! that was offline then forgets the deleted Bot's profiles when it is back, with nothing to remember.
 

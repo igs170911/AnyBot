@@ -18,7 +18,6 @@ use crate::instance::Instance;
 use crate::launch::Display;
 use crate::page::Page;
 
-mod person;
 mod popups;
 mod toolbar;
 mod turns;
@@ -74,7 +73,6 @@ pub(crate) struct Inner {
     taken: crate::input::Taken,
     display: StdMutex<Option<Display>>,
     refused: StdMutex<HashMap<i64, String>>,
-    person: person::Windows,
 }
 
 /// The browsers of this program. Cheap to clone.
@@ -122,7 +120,6 @@ impl Browser {
                 taken: crate::input::Taken::default(),
                 display: StdMutex::new(None),
                 refused: StdMutex::new(HashMap::new()),
-                person: person::Windows::default(),
             }),
         }
     }
@@ -307,28 +304,10 @@ impl Browser {
             .ok_or_else(|| Error::NotAssigned(want.to_owned()))
     }
 
-    pub(crate) fn profile_dir(&self, id: i64) -> PathBuf {
+    fn profile_dir(&self, id: i64) -> PathBuf {
         anybot_tools::paths::data_dir(&self.inner.db)
             .join("browser/profiles")
             .join(id.to_string())
-    }
-
-    /// Start the browser of profile `id`, with its watchdog and its popups watched.
-    async fn start(&self, id: i64) -> Result<Running> {
-        let exe = self.executable().ok_or(Error::NoBrowser)?;
-        let inst = Instance::start(&exe, &self.profile_dir(id)).await?;
-        if let Ok(mut d) = self.inner.display.lock() {
-            *d = Some(inst.display());
-        }
-        let watchdog = self.inner.watchdog.lock().ok().and_then(|w| w.clone());
-        if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
-            anybot_tools::watchdog::start(&program, pgid);
-        }
-        self.watch_popups(id, inst.cdp().clone(), inst.pgid());
-        Ok(Running {
-            inst,
-            tabs: Vec::new(),
-        })
     }
 
     /// Open a new tab for `ctx`'s turn in `profile`, starting the browser if
@@ -336,8 +315,6 @@ impl Browser {
     /// the turn would go over the limit (FR-br-3).
     pub async fn new_page(&self, ctx: &ToolContext, profile: &BrowserProfile) -> Result<Page> {
         self.watch_turns();
-        // the person may have this profile open in their own window (#550): the step waits for it
-        self.wait_person_window(profile.id, ctx).await;
         let max =
             usize::try_from(self.int_setting("browser.max_tabs", 6).await.max(1)).unwrap_or(6);
         let owner = Owner::of(ctx);
@@ -346,7 +323,20 @@ impl Browser {
             all.remove(&profile.id);
         }
         if let Slot::Vacant(slot) = all.entry(profile.id) {
-            slot.insert(self.start(profile.id).await?);
+            let exe = self.executable().ok_or(Error::NoBrowser)?;
+            let inst = Instance::start(&exe, &self.profile_dir(profile.id)).await?;
+            if let Ok(mut d) = self.inner.display.lock() {
+                *d = Some(inst.display());
+            }
+            let watchdog = self.inner.watchdog.lock().ok().and_then(|w| w.clone());
+            if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
+                anybot_tools::watchdog::start(&program, pgid);
+            }
+            self.watch_popups(profile.id, inst.cdp().clone(), inst.pgid());
+            slot.insert(Running {
+                inst,
+                tabs: Vec::new(),
+            });
         }
         let Some(run) = all.get_mut(&profile.id) else {
             return Err(Error::Closed);

@@ -106,6 +106,7 @@ async fn a_deleted_bots_own_profiles_go_and_shared_ones_stay() {
     assert_eq!(
         db.delete_own_browser_profiles(1).await.unwrap(),
         Vec::<i64>::new()
-    ); // #550: on a hand, the Bots that have a profile are listed to keep only the host's
+    );
+    // #554: on a hand, the Bots that have a profile are listed to keep only the host's
     assert_eq!(db.browser_profile_bots().await.unwrap(), vec![2]);
 }

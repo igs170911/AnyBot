@@ -113,22 +113,4 @@ describe("BrowserToolbar", () => {
       id: "t2",
     });
   });
-
-  // #550: 「在我的電腦上開這頁，我自己登入」 is the last line of the menu, where it can be done
-  it("offers_to_open_the_page_in_the_persons_own_window_last_in_the_menu", () => {
-    const own = vi.fn();
-    render(<BrowserToolbar state={state} drive={vi.fn()} ownWindow={own} />);
-    const tabs = t("threads.live.bar.tabs", { n: 2 });
-    fireEvent.click(screen.getByRole("button", { name: tabs }));
-    const items = screen.getAllByRole("menuitem");
-    expect(items.at(-1)?.textContent).toContain(t("threads.live.ownWindow"));
-    fireEvent.click(items.at(-1) as HTMLElement);
-    expect(own).toHaveBeenCalledTimes(1);
-    cleanup();
-    bar();
-    fireEvent.click(screen.getByRole("button", { name: tabs }));
-    expect(
-      screen.queryByRole("menuitem", { name: t("threads.live.ownWindow") }),
-    ).toBeNull();
-  });
 });

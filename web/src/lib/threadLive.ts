@@ -7,10 +7,6 @@ export type LiveKind = "browser" | "screen";
 export type LiveView = {
   machine: { id: number; name: string; is_host: boolean };
   taken: boolean;
-  /** The browser only: the person can open its page in their own window on this computer (#550). */
-  desktop?: boolean;
-  /** The browser only: its page is open in the person's own window now. */
-  own_window?: boolean;
 };
 
 /** One picture the conversation could show: its browser, or the screen of a machine; `reason` is why it cannot be looked at. */

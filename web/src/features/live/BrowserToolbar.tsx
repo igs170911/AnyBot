@@ -1,11 +1,4 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  Layers,
-  LogIn,
-  RotateCw,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Layers, RotateCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { LiveState, LiveTab } from "../../lib/browserLive";
@@ -14,7 +7,7 @@ import type { LiveInput } from "../../lib/liveInput";
 import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
-import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
+import { MENU, MenuItem } from "../../ui/Menu";
 import { TextField } from "../../ui/TextField";
 import { usePlacement } from "../../ui/usePlacement";
 
@@ -24,13 +17,11 @@ function TabList({
   drive,
   anchor,
   close,
-  ownWindow,
 }: {
   tabs: LiveTab[];
   drive: (input: LiveInput) => void;
   anchor: React.RefObject<HTMLElement | null>;
   close: () => void;
-  ownWindow?: () => void;
 }) {
   const t = useT();
   const pop = usePlacement<HTMLDivElement>(true, anchor, { align: "end" });
@@ -73,19 +64,6 @@ function TabList({
           />
         </div>
       ))}
-      {ownWindow ? (
-        <>
-          <MenuSep />
-          <MenuItem
-            icon={LogIn}
-            label={t("threads.live.ownWindow")}
-            onSelect={() => {
-              ownWindow();
-              close();
-            }}
-          />
-        </>
-      ) : null}
     </div>
   );
 }
@@ -98,12 +76,9 @@ function TabList({
 export function BrowserToolbar({
   state,
   drive,
-  ownWindow,
 }: {
   state: LiveState;
   drive: (input: LiveInput) => void;
-  /** 「在我的電腦上開這頁，我自己登入」 (#550), last in the menu, where it can be done. */
-  ownWindow?: () => void;
 }) {
   const t = useT();
   const [typing, setTyping] = useState<string | null>(null);
@@ -164,7 +139,6 @@ export function BrowserToolbar({
             drive={drive}
             anchor={anchor}
             close={() => setOpen(false)}
-            ownWindow={ownWindow}
           />
         ) : null}
       </div>

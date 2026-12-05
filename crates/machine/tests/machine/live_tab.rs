@@ -75,7 +75,7 @@ async fn kept(tabs: &Tabs, n: usize) -> Vec<Vec<i64>> {
         .clone()
 }
 
-// #550: a hand is told which Bots there are when it connects and when one is deleted, and keeps only their profiles
+// #554: a hand is told which Bots there are when it connects and when one is deleted, and keeps only their profiles
 #[tokio::test]
 async fn the_hand_is_told_which_bots_there_are_at_every_connection_and_deletion() {
     let tabs = Arc::new(Tabs::default());
