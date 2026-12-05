@@ -4,3 +4,4 @@ dist/
 .DS_Store
 *.log
 scripts/__pycache__/
+desktop/gen/

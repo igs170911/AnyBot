@@ -2,7 +2,7 @@
 // web/src/i18n/ (and, for the server's own messages, its translation table).
 // Any line that still carries Chinese fails the check, in:
 //   web/src/**/*.ts(x)   outside i18n/ and tests, comments ignored
-//   crates/*/src/**/*.rs Chinese inside string literals, before an inline
+//   crates/*/src/**/*.rs and desktop/src/**/*.rs: Chinese inside string literals, before an inline
 //                        #[cfg(test)] mod, comments ignored, test files skipped
 // Prompts and tool words sent to the model (MODEL) and the server's own
 // translation tables (CATALOG) are the other places Chinese may live.
@@ -39,7 +39,7 @@ const MODEL = [
   "crates/provider/src/bin/fake_acp_agent.rs",
 ];
 // The server's own translation tables are the place for Chinese, like web/src/i18n/.
-const CATALOG = ["crates/core/src/catalog/"];
+const CATALOG = ["crates/core/src/catalog/", "desktop/src/catalog/"];
 
 function* walk(dir, ext) {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -79,8 +79,12 @@ for (const f of walk(path.join(root, "web/src"), /\.tsx?$/)) {
   const n = webCount(readFileSync(f, "utf8"));
   if (n) found[r] = n;
 }
-for (const c of readdirSync(path.join(root, "crates"))) {
-  const src = path.join(root, "crates", c, "src");
+// every crate's src, and the desktop shell's (its own workspace, M6-6)
+const rustSrcs = [
+  ...readdirSync(path.join(root, "crates")).map((c) => path.join(root, "crates", c, "src")),
+  path.join(root, "desktop", "src"),
+];
+for (const src of rustSrcs) {
   try {
     readdirSync(src);
   } catch {

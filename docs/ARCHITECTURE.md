@@ -65,6 +65,7 @@ flowchart TD
 | `server` | HTTP：JSON API（一個資源一個檔，路由集中在 `api.rs`）、SSE、登入、HTTPS、內嵌網頁（文字資產由 `web/scripts/compress.mjs` 預先壓成 br／gz、不留原檔，`static_files.rs` 依 Accept-Encoding 送）；把以上模組接起來 | `crates/server/src/api.rs`、`state.rs` |
 | `app` | 執行檔：只負責參數、開資料夾、起伺服器 | `crates/app/src/main.rs` |
 | `web/` | 網頁：`lib/`（api、事件串流）、`ui/`（共用元件）、`features/<功能>/` | `web/src/lib/api.ts`、`eventStream.ts` |
+| `desktop/` | 桌面殼（M6-6，Tauri 2）：**自己一個 cargo workspace，不依賴 `crates/`**，主 workspace 也不依賴它。一個原生視窗打開主機網站；殼自己只有 `anybot://localhost/` 一頁（`setup.rs`，Rust 直接排版、沒有 JS）：第一次輸入主機位址 → `probe.rs` 試連（手動跟著 http→https 轉址，問 `/api/auth/state`）→ 是 AnyBot 才記在設定資料夾的 `host.json`；之後每次開先試連記住的主機。字在 `catalog/` | `desktop/src/app.rs`、`setup.rs` |
 
 **網頁的型別從 Rust 產生**（不手寫第二份）：`make gen-types`（`crates/app/src/bin/gen_types.rs`）寫出 `web/src/lib/generated/events.ts`（每種事件的 body，從 `core` 的事件登記表）和 `api.ts`（聊天 API：`MessagesPage`、`ChatItem`…，從 `agent` 的 struct 用 `ts-rs` derive）；`web/src/lib/chatTypes.ts` 從這裡轉出。改了事件格式或這些 struct 沒重產，`crates/app/tests/generated_types.rs` 會失敗。伺服器用 `json!` 組的回應（Bot、Provider、設定…）還是手寫在 `web/src/lib/api/`。
 

@@ -1,0 +1,121 @@
+//! The shell's one page (served on `anybot://localhost/`): ask for the host, try it, remember it.
+
+use std::path::Path;
+
+use tauri::Url;
+
+use crate::catalog::{Lang, fill, text};
+use crate::host;
+use crate::probe::{Probe, probe};
+
+const CSS: &str = include_str!("setup.css");
+
+/// What the shell's page answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Reply {
+    /// Show this page.
+    Page(String),
+    /// The host is ready: open it.
+    Go(Url),
+}
+
+/// Escape text for HTML.
+pub fn esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// A whole page in `lang` around `body`.
+pub fn frame(lang: Lang, body: &str) -> String {
+    format!(
+        "<!doctype html><html lang=\"{}\"><head><meta charset=\"utf-8\">\
+         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+         <title>AnyBot</title><style>{CSS}</style></head><body><main>{body}</main></body></html>",
+        lang.html()
+    )
+}
+
+/// The form: the address box (filled with `value`) and, under it, `message` if any.
+pub fn ask(lang: Lang, value: &str, message: Option<&str>) -> String {
+    let note = message.map_or_else(String::new, |m| {
+        format!("<p class=\"error\" role=\"alert\">{}</p>", esc(m))
+    });
+    frame(
+        lang,
+        &format!(
+            "<h1>{title}</h1><p>{lead}</p>\
+             <form action=\"connect\" method=\"get\">\
+             <label>{label}<input name=\"address\" value=\"{value}\" placeholder=\"{ph}\" \
+             autofocus required autocapitalize=\"off\" spellcheck=\"false\"></label>{note}\
+             <button type=\"submit\">{go}</button></form>",
+            title = esc(text(lang, "setup.title")),
+            lead = esc(text(lang, "setup.lead")),
+            label = esc(text(lang, "setup.address")),
+            value = esc(value),
+            ph = esc(text(lang, "setup.placeholder")),
+            go = esc(text(lang, "setup.connect")),
+        ),
+    )
+}
+
+/// The `address` field of a form submission (`a=b&address=…`).
+pub fn field(query: &str, name: &str) -> Option<String> {
+    let url = Url::parse(&format!("anybot://localhost/?{query}")).ok()?;
+    url.query_pairs()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.into_owned())
+}
+
+/// The form was sent: try the address; remember it in `dir` when it is an AnyBot.
+pub fn connect(lang: Lang, dir: &Path, query: &str) -> Reply {
+    let typed = field(query, "address").unwrap_or_default();
+    if typed.trim().is_empty() {
+        return Reply::Page(ask(lang, "", Some(text(lang, "setup.empty"))));
+    }
+    let Some(url) = host::normalize(&typed) else {
+        let why = fill(lang, "setup.bad", &[("address", typed.trim())]);
+        return Reply::Page(ask(lang, &typed, Some(&why)));
+    };
+    answer(lang, dir, &typed, &url, probe(&url))
+}
+
+/// The shell starts: open the remembered host if it still answers, else ask.
+pub fn start(lang: Lang, dir: &Path) -> Reply {
+    match host::load(dir) {
+        Some(url) => answer(lang, dir, url.as_str(), &url, probe(&url)),
+        None => Reply::Page(ask(lang, "", None)),
+    }
+}
+
+/// What to show for what `probe` found at `url` (typed as `typed`).
+pub fn answer(lang: Lang, dir: &Path, typed: &str, url: &Url, found: Probe) -> Reply {
+    let shown = url.as_str().trim_end_matches('/');
+    let why = match found {
+        Probe::Ready(at) => {
+            return match host::save(dir, &at) {
+                Ok(()) => Reply::Go(at),
+                Err(e) => Reply::Page(ask(lang, typed, Some(&e.to_string()))),
+            };
+        }
+        Probe::NotAnybot => fill(lang, "setup.not_anybot", &[("address", shown)]),
+        Probe::Unreachable | Probe::Untrusted(_) => {
+            fill(lang, "setup.unreachable", &[("address", shown)])
+        }
+    };
+    Reply::Page(ask(lang, typed, Some(&why)))
+}
+
+/// A page that sends the window on to `url`.
+pub fn go(url: &Url) -> String {
+    let to = esc(url.as_str());
+    format!(
+        "<!doctype html><html><head><meta charset=\"utf-8\">\
+         <meta http-equiv=\"refresh\" content=\"0;url={to}\"></head><body></body></html>"
+    )
+}
+
+#[cfg(test)]
+#[path = "setup_tests.rs"]
+mod tests;
