@@ -57,12 +57,21 @@ impl HandOver {
         let Some(want) = want.filter(|_| here) else {
             return std::future::pending().await;
         };
+        // a model often writes a few ways it could look ("註冊完成或成功訊息"): any one of them is enough
+        let ways: Vec<String> = std::iter::once(want.clone())
+            .chain(
+                want.split(words::DONE_WHEN_OR)
+                    .map(str::trim)
+                    .filter(|w| !w.is_empty())
+                    .map(str::to_owned),
+            )
+            .collect();
         loop {
             tokio::time::sleep(WATCH_EVERY).await;
             if let Ok(shot) = self.screen.shot().await
-                && shows(&shot, &want)
+                && let Some(seen) = ways.iter().find(|w| shows(&shot, w))
             {
-                return want;
+                return seen.clone();
             }
         }
     }

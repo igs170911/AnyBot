@@ -262,6 +262,8 @@ pub const HAND_INSTRUCTION: &str = "要使用者做什麼，一句話（例如�
 pub const HAND_DONE_WHEN: &str =
     "做完之後畫面上會出現的字（例如「註冊完成」「訂單已成立」、或下一頁的標題）；看到就自動接著做";
 pub const HAND_DONE: &str = "我完成了";
+/// What separates the ways a `done_when` says the screen could look ("A或B", "A、B", "A/B").
+pub const DONE_WHEN_OR: &[char] = &['或', '、', '，', ',', '/', '／'];
 pub const HAND_SKIP: &str = "跳過";
 pub const HAND_SKIPPED: &str =
     "使用者選擇跳過這一步。不要再要求同一件事；照現在的狀況繼續，或說明做不到的部分。";

@@ -42,7 +42,7 @@ async fn the_card_closes_by_itself_when_the_screen_shows_the_step_is_done() {
     let run = handing(
         &w,
         &q,
-        json!({"instruction": "請輸入驗證碼", "done_when": "report.txt"}),
+        json!({"instruction": "請輸入驗證碼", "done_when": "註冊完成或report.txt"}),
     );
     card_shown(&w).await;
     let card = w.setup.bodies("loop.paused").await.remove(0);
