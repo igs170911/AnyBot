@@ -1,6 +1,7 @@
 //! A rule found in a conversation becomes a candidate, never a note (FR-rule-15 to 17).
 
 use super::{Rig, rig};
+use crate::words;
 
 const RULE: &str = r#"[{"op":"rule","when":"emoji","value":"*","do":"fix","why":"他不要 emoji","example":"好的 😀","explicit":false}]"#;
 
@@ -98,4 +99,13 @@ async fn a_rule_turned_down_is_not_asked_again_but_counted() {
         (1, 2),
         "the sighting still counts"
     );
+}
+
+// M4-29.3, FR-rule-15: each kind of thing has one home; how a job is done goes to the skills
+#[test]
+fn the_tidying_sends_ways_of_doing_to_the_skills_and_always_or_never_to_the_rules() {
+    let p = words::CURATE_SYSTEM;
+    assert!(p.contains(r#"{"op":"rule""#));
+    assert!(p.contains("存成技能") && p.contains("使用者糾正的步驟"));
+    assert!(p.contains("權限閘"));
 }
