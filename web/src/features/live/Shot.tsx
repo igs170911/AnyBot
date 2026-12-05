@@ -1,5 +1,10 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import { keyInput, type LiveInput, modsOf } from "../../lib/liveInput";
+import {
+  keyInput,
+  type LiveInput,
+  modsOf,
+  wheelPixels,
+} from "../../lib/liveInput";
 import { Button } from "../../ui/Button";
 import { TextArea } from "../../ui/TextArea";
 import { useDrive } from "./useDrive";
@@ -59,16 +64,35 @@ export function Shot({
     last.current.at = now;
     go({ type: "move", buttons: last.current.held, ...at(e) });
   };
-  // the wheel is the picture's, not the drawer's: a listener that may stop the page from scrolling
+  // the wheel is the picture's, not the drawer's: a listener that may stop the page from scrolling. A touchpad
+  // tells it many times a frame: it is added up and told once a frame, so the page never runs behind the hand
   useEffect(() => {
     const el = surface.current;
     if (!taken || !el) return;
+    let turn: Extract<LiveInput, { type: "wheel" }> | null = null;
+    let frame = 0;
+    const flush = () => {
+      frame = 0;
+      if (turn) go(turn);
+      turn = null;
+    };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      go({ type: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY });
+      const { dx, dy } = wheelPixels(e, size.h);
+      turn = {
+        type: "wheel",
+        ...at(e),
+        dx: (turn?.dx ?? 0) + dx,
+        dy: (turn?.dy ?? 0) + dy,
+      };
+      if (!frame) frame = requestAnimationFrame(flush);
     };
     el.addEventListener("wheel", wheel, { passive: false });
-    return () => el.removeEventListener("wheel", wheel);
+    return () => {
+      el.removeEventListener("wheel", wheel);
+      if (frame) cancelAnimationFrame(frame);
+      flush();
+    };
   });
   const press = (e: React.MouseEvent) => {
     if (e.button > 2 || e.button === 1) return;

@@ -62,7 +62,7 @@ describe("Shot", () => {
     expect(take).toHaveBeenCalledTimes(1);
     expect(sent).toEqual([]);
     await vi.waitFor(() => expect(sent).toHaveLength(2));
-    expect(sent.map((s) => (s as { key: string }).key)).toEqual(["a", "b"]);
+    expect(sent.map((s) => (s as { text: string }).text)).toEqual(["a", "b"]);
   });
 
   // FR-scr-15
@@ -137,8 +137,8 @@ describe("Shot", () => {
     expect(sent[0]).toMatchObject({ type: "move", buttons: 0 });
   });
 
-  // FR-scr-15
-  it("tells_the_wheel_and_keeps_the_page_from_scrolling", () => {
+  // FR-scr-15, FR-br-14
+  it("tells_the_wheel_once_a_frame_added_up_and_keeps_the_page_from_scrolling", () => {
     const { surface } = shown();
     const notStopped = fireEvent.wheel(surface as HTMLElement, {
       clientX: 110,
@@ -147,15 +147,18 @@ describe("Shot", () => {
       deltaY: 120,
     });
     expect(notStopped).toBe(false);
-    expect(sent[0]).toEqual({
-      type: "wheel",
-      x: 200,
-      y: 200,
-      w: 800,
-      h: 600,
-      dx: 0,
-      dy: 120,
+    // a mouse that counts in lines
+    fireEvent.wheel(surface as HTMLElement, {
+      clientX: 110,
+      clientY: 120,
+      deltaY: 3,
+      deltaMode: 1,
     });
+    expect(sent).toEqual([]);
+    vi.advanceTimersByTime(50);
+    expect(sent).toEqual([
+      { type: "wheel", x: 200, y: 200, w: 800, h: 600, dx: 0, dy: 240 },
+    ]);
   });
 
   // FR-scr-15
@@ -168,7 +171,7 @@ describe("Shot", () => {
     press({ key: "Tab", ctrlKey: true, shiftKey: true });
     press({ key: "ArrowLeft", metaKey: true });
     expect(sent).toEqual([
-      { type: "key", key: "a", mods: [] },
+      { type: "text", text: "a" },
       { type: "key", key: "c", mods: ["ctrl"] },
       { type: "key", key: "Tab", mods: ["ctrl", "shift"] },
       { type: "key", key: "ArrowLeft", mods: ["meta"] },
