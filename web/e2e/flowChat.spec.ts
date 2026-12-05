@@ -190,7 +190,7 @@ test("while a workflow runs, a click on the working Bot card shows its conversat
         y: 0,
         type: "bot",
         bot,
-        task: "Write a story of about 400 words about a lighthouse keeper.",
+        task: "Write a story of about 1500 words about a lighthouse keeper.",
         files: false,
       },
       {
@@ -219,7 +219,7 @@ test("while a workflow runs, a click on the working Bot card shows its conversat
     await expect(first.locator("[data-step]")).toContainText("進行中", {
       timeout: 60_000,
     });
-    await page.screenshot({ path: `${shots}/running-1440.png` });
+    // click at once: husky is fast, and a screenshot first can let the step finish under suite load
     await first.locator(".fl-card-title").click();
     await expect(page).toHaveURL(
       new RegExp(`#/automation/${id}/chat/${bot}/\\d+`),
