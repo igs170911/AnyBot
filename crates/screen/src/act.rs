@@ -189,6 +189,12 @@ async fn ask_front(s: &Screen, ctx: &ToolContext, front: &App) -> Result<(), Str
 }
 
 async fn send(s: &Screen, act: Act) -> Result<(), String> {
+    // a browser showing AnyBot's own page: its buttons answer the Bot's own questions (#538)
+    if !matches!(act, Act::OpenApp { .. })
+        && s.front().await.is_ok_and(|f| crate::own::anybot_page(&f))
+    {
+        return Err(words::OWN_WINDOW.to_owned());
+    }
     s.backend.act(act).await.map_err(|e| said(&e))
 }
 

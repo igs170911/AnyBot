@@ -66,7 +66,20 @@ impl Native {
         far(first, second)
     }
 
+    /// Whether the window in front is AnyBot's own or of what runs it (a ctrl+c there stops AnyBot), where the desktop
+    /// can say whose window it is.
+    async fn own_in_front(&self) -> bool {
+        let Some(input) = self.input.clone() else {
+            return false;
+        };
+        let pid = tokio::task::spawn_blocking(move || input.front_pid()).await;
+        pid.ok().flatten().is_some_and(|p| self.own.contains(&p))
+    }
+
     pub(crate) async fn do_act(&self, act: Act) -> Result<()> {
+        if !matches!(act, Act::OpenApp { .. }) && self.own_in_front().await {
+            return Err(Error::NotReady(NotReady::new("own_window")));
+        }
         let started = std::time::Instant::now();
         let moving = self.user_is_moving().await;
         let guard = started.elapsed();

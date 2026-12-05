@@ -448,18 +448,19 @@ impl Input for Wlr {
         s.flush()
     }
 
+    fn front_pid(&self) -> Option<u32> {
+        if self.no_hyprctl.load(Ordering::Relaxed) {
+            return None;
+        }
+        let v = crate::locate::hyprctl_json(&self.env, "activewindow")?;
+        u32::try_from(v.get("pid")?.as_i64()?).ok()
+    }
+
     fn cursor(&self) -> Option<(i32, i32)> {
         if self.no_hyprctl.load(Ordering::Relaxed) {
             return None;
         }
-        let out = std::process::Command::new("hyprctl")
-            .args(["-j", "cursorpos"])
-            .envs(self.env.iter().map(|(k, v)| (k, v)))
-            .output()
-            .ok()
-            .filter(|o| o.status.success());
-        let pos = out.and_then(|o| {
-            let v: serde_json::Value = serde_json::from_slice(&o.stdout).ok()?;
+        let pos = crate::locate::hyprctl_json(&self.env, "cursorpos").and_then(|v| {
             Some((
                 i32::try_from(v.get("x")?.as_i64()?).ok()?,
                 i32::try_from(v.get("y")?.as_i64()?).ok()?,

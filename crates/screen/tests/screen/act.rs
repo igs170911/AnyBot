@@ -349,3 +349,22 @@ async fn text_that_did_not_get_into_its_field_is_told_by_the_next_look_as_a_fail
     // told once
     assert!(!w.shot().await.is_error);
 }
+
+// FR-scr-10
+#[tokio::test]
+async fn anybots_own_page_in_a_browser_is_not_clicked_or_typed_into() {
+    let w = open_world("screen-own-page").await;
+    w.fake.show("anybot");
+    let look = w.shot().await;
+    let save = num(&look.text, "Save");
+    let click = w.call(json!({"action": "click", "id": save})).await;
+    let keys = w.call(json!({"action": "key", "key": "Return"})).await;
+    for out in [click, keys] {
+        assert!(
+            out.is_error && out.text.contains("AnyBot 自己的視窗"),
+            "{}",
+            out.text
+        );
+    }
+    assert!(w.fake.acts().is_empty());
+}

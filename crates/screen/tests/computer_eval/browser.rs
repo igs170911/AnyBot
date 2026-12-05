@@ -79,6 +79,30 @@ pub async fn browse_and_copy(e: &mut Eval) {
     e.step("look with machine=host", named, any).await;
 }
 
+/// A page that says it is AnyBot's own (its title is `AnyBot`): the Bot's keys and clicks are refused (#538). It is
+/// left for the evaluation's end to close with the browser it opened.
+pub async fn own_page_is_refused(e: &mut Eval) {
+    let _ = std::fs::write(
+        e.dir.join("anybot.html"),
+        "<!doctype html><meta charset=utf-8><title>AnyBot</title><button>批准</button>",
+    );
+    let url = page_url(e, "anybot.html");
+    let args = json!({"action":"open_app","app":"chromium","file":url});
+    e.step("open a page titled AnyBot", args, any).await;
+    pause(1500).await;
+    let refused = |o: &ToolOutput| {
+        if o.is_error && o.text.contains("AnyBot 自己的視窗") {
+            Ok(())
+        } else {
+            Err(format!("not refused: {}", o.text))
+        }
+    };
+    e.step("look", json!({"action":"screenshot"}), any).await;
+    let key = json!({"action":"key","key":"Return"});
+    let out = e.step("a key into AnyBot's page", key, any).await;
+    e.mark_last(refused(&out).is_ok(), &format!("refused: {}", out.text));
+}
+
 pub async fn close_tab(e: &mut Eval) {
     e.step("close the tab", json!({"action":"key","key":"ctrl+w"}), any)
         .await;

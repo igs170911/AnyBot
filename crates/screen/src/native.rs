@@ -36,6 +36,8 @@ pub struct Native {
     pub(crate) pressed: Mutex<Vec<(u64, u64)>>,
     /// Where our own input last left the pointer: if it is somewhere else now, someone moved it (FR-scr-17).
     pub(crate) left_at: Mutex<Option<(i32, i32)>>,
+    /// This program and what runs it (its terminal, tmux…): their windows are never pressed into.
+    pub(crate) own: Vec<u32>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -163,6 +165,7 @@ impl Native {
             permissions: false,
             pressed: Mutex::new(Vec::new()),
             left_at: Mutex::new(None),
+            own: crate::own::ours(),
         }
     }
 

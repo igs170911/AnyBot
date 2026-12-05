@@ -34,4 +34,8 @@ pub trait Input: Send + Sync {
     fn cursor(&self) -> Option<(i32, i32)>;
     /// The program in front, when this desktop can tell.
     fn front(&self) -> Option<App>;
+    /// The process of the window in front, when this desktop can tell.
+    fn front_pid(&self) -> Option<u32> {
+        None
+    }
 }

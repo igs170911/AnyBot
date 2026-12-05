@@ -19,6 +19,7 @@ pub const NOTE_OPEN: &str = "要開程式（瀏覽器、LibreOffice…）、或�
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
+pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點擊和按鍵都不會送出）；要操作的程式請先切到前面（open_app）。";
 pub const SCREEN_MOVED: &str = "畫面變了；要看新的畫面和編號就 screenshot。";
 pub const SAME_SCREEN: &str = "畫面跟上一步一樣，這個動作可能沒有作用。";
 pub const ELEMENTS_HEAD: &str = "可以操作的元件（用編號指定）：";
@@ -46,6 +47,9 @@ pub fn not_ready(n: &NotReady) -> String {
             .unwrap_or("")
             .to_owned()
     };
+    if n.code == "own_window" {
+        return OWN_WINDOW.to_owned();
+    }
     let why = match n.code.as_str() {
         "no_driver" => "這個版本還沒有可用的螢幕操作底層".to_owned(),
         "no_adapter" => "螢幕操作的底層已經準備好，但這個版本還沒有接上它".to_owned(),
