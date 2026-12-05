@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../../i18n";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import { resetToasts } from "../../../ui/toastStore";
-import { ConnectionCard } from "./ConnectionCard";
+import { ConnectionRows } from "./ConnectionRows";
 
 afterEach(() => {
   cleanup();
@@ -39,7 +39,7 @@ function routes(extra: Record<string, unknown> = {}) {
 }
 
 function open() {
-  render(<ConnectionCard />);
+  render(<ConnectionRows />);
   fireEvent.click(
     screen.getByRole("button", { name: t("system.conn.change") }),
   );
@@ -53,7 +53,7 @@ function open() {
   return dialog;
 }
 
-describe("ConnectionCard password", () => {
+describe("ConnectionRows password", () => {
   // FR-set-17
   it("changing_the_password_sends_old_and_new_and_closes", async () => {
     const api = fakeApi(
@@ -87,11 +87,11 @@ describe("ConnectionCard password", () => {
   });
 });
 
-describe("ConnectionCard port and address", () => {
+describe("ConnectionRows port and address", () => {
   // FR-set-18
   it("a_new_port_is_saved_and_waits_for_a_restart", async () => {
     const api = fakeApi(routes());
-    render(<ConnectionCard />);
+    render(<ConnectionRows />);
     const field = await screen.findByLabelText(t("system.conn.port"));
     fireEvent.change(field, { target: { value: "7710" } });
     fireEvent.blur(field);
@@ -120,7 +120,7 @@ describe("ConnectionCard port and address", () => {
           }),
       }),
     );
-    render(<ConnectionCard />);
+    render(<ConnectionRows />);
     const field = await screen.findByLabelText(t("system.conn.port"));
     fireEvent.change(field, { target: { value: "80" } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -134,7 +134,7 @@ describe("ConnectionCard port and address", () => {
   // FR-set-18
   it("only_this_computer_saves_the_local_address", async () => {
     const api = fakeApi(routes());
-    render(<ConnectionCard />);
+    render(<ConnectionRows />);
     fireEvent.click(await screen.findByLabelText(t("system.conn.local")));
     await waitFor(() =>
       expect(api.called("PUT /settings/:key")[0]).toMatchObject({

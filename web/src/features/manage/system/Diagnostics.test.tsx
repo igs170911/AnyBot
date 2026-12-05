@@ -13,6 +13,11 @@ import { uptimeText } from "./uptime";
 
 afterEach(cleanup);
 
+function show() {
+  render(<Diagnostics />);
+  fireEvent.click(screen.getByRole("button", { name: t("system.diag.title") }));
+}
+
 function routes(problems: string[]) {
   return {
     "GET /system/runtime": {
@@ -29,7 +34,7 @@ describe("Diagnostics", () => {
   // FR-set-28
   it("shows_the_version_and_how_long_it_has_run", async () => {
     fakeApi(routes([]));
-    render(<Diagnostics />);
+    show();
     expect(await screen.findByText("0.1.0")).toBeTruthy();
     expect(screen.getByText(uptimeText(3700))).toBeTruthy();
   });
@@ -37,7 +42,7 @@ describe("Diagnostics", () => {
   // FR-set-28
   it("the_database_check_says_sound_or_lists_the_problems", async () => {
     const api = fakeApi(routes([]));
-    render(<Diagnostics />);
+    show();
     fireEvent.click(
       screen.getByRole("button", { name: t("system.diag.check") }),
     );
@@ -47,7 +52,7 @@ describe("Diagnostics", () => {
     expect(api.called("POST /system/db-check")).toHaveLength(1);
     cleanup();
     fakeApi(routes(["row 3 missing from index x"]));
-    render(<Diagnostics />);
+    show();
     fireEvent.click(
       screen.getByRole("button", { name: t("system.diag.check") }),
     );

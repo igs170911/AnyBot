@@ -60,7 +60,7 @@ async function pastSetup(context: BrowserContext, withBot: boolean) {
 
 export async function openDiagnostics(page: Page) {
   await page.goto("/#/manage/system");
-  await page.getByText("連線、診斷", { exact: true }).click();
+  await page.getByText("診斷", { exact: true }).click();
 }
 
 export type TestServer = { url: string; stop: () => Promise<void> };

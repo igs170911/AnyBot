@@ -1,7 +1,6 @@
 import type { Messages } from "../zh-TW";
 
 export const system: Messages["system"] = {
-  more: "Connection, diagnostics",
   restart: {
     label: "Restart",
     busy: "Restarting…",
@@ -16,7 +15,6 @@ export const system: Messages["system"] = {
     local: "This computer only",
     later: "Takes effect after a restart",
     laterPort: "Now on {now}; {next} after a restart",
-    title: "Connection",
     password: "Password",
     change: "Change",
     changeTitle: "Change the password",

@@ -1,5 +1,4 @@
 export const system = {
-  more: "連線、診斷",
   restart: {
     label: "重新啟動",
     busy: "重新啟動中…",
@@ -14,7 +13,6 @@ export const system = {
     local: "只給本機",
     later: "重新啟動後生效",
     laterPort: "現在用 {now}，重新啟動後改用 {next}",
-    title: "連線",
     password: "密碼",
     change: "改密碼",
     changeTitle: "改密碼",

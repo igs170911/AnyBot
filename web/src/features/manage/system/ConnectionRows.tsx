@@ -4,7 +4,6 @@ import { ApiError, api } from "../../../lib/api";
 import { useSettingSync } from "../../../lib/settingSync";
 import { Button } from "../../../ui/Button";
 import { FieldRow } from "../../../ui/FieldRow";
-import { Section } from "../../../ui/Section";
 import { Segmented } from "../../../ui/Segmented";
 import { TextField } from "../../../ui/TextField";
 import { toast } from "../../../ui/toastStore";
@@ -15,8 +14,11 @@ type Bind = "0.0.0.0" | "127.0.0.1";
 type Wanted = { port: number; bind: Bind };
 type Running = { port: number | null; bind: string | null };
 
-/** 「連線」: the port and address AnyBot listens on, and the password (FR-set-17, 18). */
-export function ConnectionCard() {
+/**
+ * The rows of the 「連線」 card under https: the port and address AnyBot
+ * listens on, and the password (FR-set-17, 18).
+ */
+export function ConnectionRows() {
   const t = useT();
   const [wanted, setWanted] = useState<Wanted | null>(null);
   const [running, setRunning] = useState<Running>({ port: null, bind: null });
@@ -70,7 +72,7 @@ export function ConnectionCard() {
       ? t("system.conn.later")
       : "";
   return (
-    <Section title={t("system.conn.title")}>
+    <>
       {wanted && (
         <>
           <FieldRow label={t("system.conn.port")}>
@@ -112,6 +114,6 @@ export function ConnectionCard() {
         </Button>
       </FieldRow>
       {changing && <PasswordDialog onClose={() => setChanging(false)} />}
-    </Section>
+    </>
   );
 }

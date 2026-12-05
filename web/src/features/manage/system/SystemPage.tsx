@@ -2,9 +2,8 @@ import { Fragment, useState } from "react";
 import { useT } from "../../../i18n";
 import { api } from "../../../lib/api";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
-import { Disclosure } from "../../../ui/Disclosure";
 import { Page } from "../../../ui/Page";
-import { ConnectionCard } from "./ConnectionCard";
+import { ConnectionRows } from "./ConnectionRows";
 import { Diagnostics } from "./Diagnostics";
 import { FilesCard } from "./FilesCard";
 import { HttpsCard } from "./HttpsCard";
@@ -22,15 +21,14 @@ export function SystemPage() {
       <Fragment key={rev}>
         <ThemeCard />
         <LanguageCard />
-        <HttpsCard />
+        <HttpsCard>
+          <ConnectionRows />
+        </HttpsCard>
         <SandboxCard />
         <StorageCard />
         <FilesCard />
       </Fragment>
-      <Disclosure title={t("system.more")}>
-        <ConnectionCard />
-        <Diagnostics />
-      </Disclosure>
+      <Diagnostics />
       <ChangeHistory
         load={api.systemHistory}
         reverted={() => setRev((n) => n + 1)}
