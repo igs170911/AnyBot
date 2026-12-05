@@ -284,12 +284,11 @@ impl Page {
         // together: the guard goes first and the release last, and the browser takes them in order.
         let guard_on = json!({ "patterns": [{ "urlPattern": "*", "requestStage": "Request" }] });
         let view = json!({ "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": false });
-        let (fetch, enable, network, size, _, run) = tokio::join!(
+        let (fetch, enable, network, size, run) = tokio::join!(
             page.cmd("Fetch.enable", guard_on),
             page.cmd("Page.enable", json!({})),
             page.cmd("Network.enable", json!({})),
             page.cmd("Emulation.setDeviceMetricsOverride", view),
-            crate::identity::apply(&page),
             page.cmd("Runtime.runIfWaitingForDebugger", json!({})),
         );
         for done in [fetch, enable, network, size, run] {
@@ -309,10 +308,6 @@ impl Page {
         if opener.state.person_is_driving() {
             self.state.touched_by_person();
         }
-    }
-
-    pub(crate) fn cdp(&self) -> &Cdp {
-        &self.cdp
     }
 
     /// Run `body` (the statements of a function that takes `opts` and uses the
