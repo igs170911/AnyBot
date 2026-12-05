@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 
@@ -249,33 +250,77 @@ export async function fakeService(
 
 export type Fake = Awaited<ReturnType<typeof fakeService>>;
 
-/** A Bot whose main model (and fallbacks) live on the given fake services. */
+/** The real test model (husky, an OpenAI-compatible vLLM). Fails loudly when its files are missing. */
+export function realConfig(which: "husky" | "xai") {
+  const dir = path.join(os.homedir(), ".config/anybot-dev");
+  const read = (f: string) => {
+    try {
+      return readFileSync(path.join(dir, f), "utf8").trim();
+    } catch {
+      throw new Error(
+        `the real model (${which}) is required for this e2e: ${dir}/${f} is missing`,
+      );
+    }
+  };
+  return { url: read(`${which}.url`), key: read(`${which}.key`) };
+}
+
+/** Where a Bot's model lives: a fake service, or the real husky. */
+export type Backend = Fake | "husky" | "grok";
+
+/**
+ * A Bot whose main model (and fallbacks) live on the given services; `"husky"`
+ * is the real model (model name `husky`), anything else a fake service.
+ */
 export async function makeBot(
   context: BrowserContext,
   name: string,
-  svcs: Fake[],
+  svcs: Backend[],
   model = "m",
 ) {
   const ids: number[] = [];
   for (const [i, s] of svcs.entries()) {
+    const h =
+      s === "husky"
+        ? realConfig("husky")
+        : s === "grok"
+          ? realConfig("xai")
+          : undefined;
     const r = await context.request.post("/api/providers", {
-      data: { name: `${name}服務${i}`, protocol: "openai", base_url: s.url },
+      data: {
+        name: `${name}服務${i}`,
+        protocol: "openai",
+        base_url: h ? h.url : (s as Fake).url,
+        ...(h ? { key: h.key } : {}),
+      },
     });
     ids.push(((await r.json()) as { id: number }).id);
   }
   const b = await context.request.post("/api/bots", { data: { name } });
   const bot = (await b.json()) as { id: number };
-  const ref = (provider_id: number) => ({
+  const ref = (provider_id: number, i: number) => ({
     provider_id,
-    model,
+    model:
+      svcs[i] === "husky"
+        ? "husky"
+        : svcs[i] === "grok"
+          ? "grok-4.20-0309-non-reasoning"
+          : model,
     thinking: "auto",
   });
   const m = await context.request.put(`/api/bots/${bot.id}/models`, {
-    data: { main: ref(ids[0] ?? 0), fallbacks: ids.slice(1).map(ref) },
+    data: {
+      main: ref(ids[0] ?? 0, 0),
+      fallbacks: ids.slice(1).map((id, i) => ref(id, i + 1)),
+    },
   });
   expect(m.ok()).toBeTruthy();
   return bot.id;
 }
+
+/** A Bot on the real husky model. Returns the Bot id. */
+export const realBot = (context: BrowserContext, name: string) =>
+  makeBot(context, name, ["husky"]);
 
 /** The conversation switcher the chat header's title opens (popover, or sheet on a phone). */
 export const switcher = (page: Page) =>
@@ -298,3 +343,7 @@ export async function pick(
   await scope.getByRole("button", { name: label, exact: true }).click();
   await scope.getByRole("option", { name: option, exact: true }).click();
 }
+
+/** A Bot on Grok (xAI), the real model that sees pictures. Keep its calls few. */
+export const grokBot = (context: BrowserContext, name: string) =>
+  makeBot(context, name, ["grok"]);

@@ -1,12 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { login, makeBot, SCREENS } from "./helpers";
 
 test("palette_jump_to_bot_thread_and_settings", async ({ page, context }) => {
-  const svc = await fakeService({ say: "好的" });
   try {
     await login(context);
-    const kf = await makeBot(context, "客服小幫手甲", [svc]);
-    const other = await makeBot(context, "撰稿員乙", [svc]);
+    const kf = await makeBot(context, "客服小幫手甲", ["husky"]);
+    const other = await makeBot(context, "撰稿員乙", ["husky"]);
     const t = await context.request.post(`/api/bots/${other}/threads`, {
       data: {},
     });
@@ -66,7 +65,6 @@ test("palette_jump_to_bot_thread_and_settings", async ({ page, context }) => {
     await page.keyboard.press("Escape");
     await expect(pal).toHaveCount(0);
   } finally {
-    await svc.stop();
   }
 });
 

@@ -46,7 +46,13 @@ impl Db {
                 Ok(BotActivity {
                     bot_id: r.get(0)?,
                     at_ms: r.get(1)?,
-                    line: text.lines().next().unwrap_or_default().trim().to_owned(),
+                    // the first line with words: a reply may start with blank lines
+                    line: text
+                        .lines()
+                        .map(str::trim)
+                        .find(|l| !l.is_empty())
+                        .unwrap_or_default()
+                        .to_owned(),
                 })
             })?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

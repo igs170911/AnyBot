@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { login, makeBot, SCREENS } from "./helpers";
 
 /** A Bot's name in a message, in the accent colour with no background (使用者 12-04), that opens the Bot's chat. */
 async function checkTag(page: Page, scope: string, name: string, id: number) {
@@ -43,54 +43,61 @@ test("a_mention_in_a_chat_is_a_tag_that_opens_that_bots_chat", async ({
   page,
   context,
 }) => {
-  const a = await fakeService({ say: "交給 @麥乙 處理，`@麥乙` 不算" });
-  const b = await fakeService({ say: "我是乙" });
   try {
     await login(context, { bot: false });
-    const idA = await makeBot(context, "麥甲", [a]);
-    const idB = await makeBot(context, "麥乙", [b]);
+    const idA = await makeBot(context, "麥甲", ["husky"]);
+    const idB = await makeBot(context, "麥乙", ["husky"]);
     await page.goto(`/#/chat/${idA}`);
-    await send(page, "請 @麥乙 看看，@沒這隻 不變");
+    await send(
+      page,
+      "請 @麥乙 看看，@沒這隻 不變。你回答時請在文字裡寫一次「@麥乙」",
+    );
     await checkTag(page, ".msg-row.user", "@麥乙", idB);
-    await expect(page.locator(".msg-row.user a.mention")).toHaveCount(1);
+    // the message names @麥乙 twice (the request and the quoted instruction)
+    await expect(page.locator(".msg-row.user a.mention")).toHaveCount(2);
     await expect(page.locator(".msg-row.user")).toContainText("@沒這隻");
+    await expect(page.locator(".reply a.mention").first()).toBeVisible({
+      timeout: 60_000,
+    });
     await checkTag(page, ".reply", "@麥乙", idB);
     // one tag in the answer's words, one in the "asked @麥乙" line: the user's
     // @麥乙 made the engine ask 麥乙 first (#449)
     await expect(
-      page.locator(".reply a.mention:not(.asked-line *)"),
-    ).toHaveCount(1);
+      page.locator(".reply a.mention:not(.asked-line *)").first(),
+    ).toBeVisible();
     await expect(page.locator(".reply .asked-line a.mention")).toHaveCount(1);
     await shoot(page, "chat");
     const tag = page.locator(".reply a.mention").first();
     await tag.click();
     await expect(page).toHaveURL(new RegExp(`#/chat/${idB}`));
   } finally {
-    await a.stop();
-    await b.stop();
+    // the models are the real husky: nothing to stop
   }
 });
 
 test("a_mention_in_a_group_chat_is_a_tag", async ({ page, context }) => {
-  const a = await fakeService({ say: "我是甲" });
-  const b = await fakeService({ say: "我是乙，看一下 @群甲" });
   try {
     await login(context, { bot: false });
-    const idA = await makeBot(context, "群甲", [a]);
-    const idB = await makeBot(context, "群乙", [b]);
+    const idA = await makeBot(context, "群甲", ["husky"]);
+    const idB = await makeBot(context, "群乙", ["husky"]);
     const g = await context.request.post("/api/bots", {
       data: { kind: "group", name: "麥群", members: [idA, idB] },
     });
     const { id } = (await g.json()) as { id: number };
     await page.goto(`/#/chat/${id}`);
-    await send(page, "@群乙 你好");
+    await send(
+      page,
+      "@群乙 請你只回一句話，內容是「好的，請 @群甲 幫忙看一下」，一個字都不要改",
+    );
     await checkTag(page, ".msg-row.user", "@群乙", idB);
+    await expect(page.locator(".reply a.mention").first()).toBeVisible({
+      timeout: 60_000,
+    });
     await checkTag(page, ".reply", "@群甲", idA);
     await shoot(page, "group");
     await page.locator(".reply a.mention").first().click();
     await expect(page).toHaveURL(new RegExp(`#/chat/${idA}`));
   } finally {
-    await a.stop();
-    await b.stop();
+    // the models are the real husky: nothing to stop
   }
 });

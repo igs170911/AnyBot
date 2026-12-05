@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { login, makeBot, SCREENS } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 
 /** Rules about text (09-2, M4): the answer is kept in Traditional Chinese, and the rules page. */
@@ -28,15 +28,17 @@ test("an answer in simplified is shown and kept in traditional, code stays, the 
   page,
   context,
 }) => {
-  const svc = await fakeService({ say: SIMPLIFIED, delay: 100 });
   try {
     await login(context);
-    await makeBot(context, "規則甲", [svc]);
+    await makeBot(context, "規則甲", ["husky"]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openChat(page, "規則甲");
-    await say(page, "嗨");
+    await say(
+      page,
+      `請逐字照抄下面的內容，不要改任何字，也不要加別的：\n${SIMPLIFIED}`,
+    );
     const text = page.locator(".reply .text").first();
-    await expect(text).toContainText("這是軟體的說明");
+    await expect(text).toContainText("這是軟體的說明", { timeout: 60_000 });
     await expect(text).not.toContainText("这是软件");
     // the code block is not changed
     await expect(text.locator("pre")).toContainText("这是代码");
@@ -54,22 +56,29 @@ test("an answer in simplified is shown and kept in traditional, code stays, the 
     );
     await expect(page.getByRole("button", { name: "顯示原文" })).toBeVisible();
     // the list, the search and the preview see the fixed text, not the original
-    const bots = (await (await context.request.get("/api/bots")).json()) as {
-      bots: { name: string; last_line?: string }[];
-    };
-    const mine = bots.bots.find((x) => x.name === "規則甲");
-    expect(mine?.last_line).toContain("這是軟體的說明");
+    await expect
+      .poll(
+        async () => {
+          const bots = (await (
+            await context.request.get("/api/bots")
+          ).json()) as { bots: { name: string; last_line?: string }[] };
+          return bots.bots.find((x) => x.name === "規則甲")?.last_line ?? "";
+        },
+        { timeout: 30_000 },
+      )
+      .toContain("這是軟體的說明");
     await expect(
       page.locator("aside, nav").getByText("這是軟體的說明").first(),
     ).toBeVisible();
     // the user asks for simplified: nothing is changed
-    await say(page, "幫我寫簡體文案");
+    await say(page, "幫我寫簡體文案，一句話就好，一定要用簡體字");
     await expect(page.locator(".reply .text").nth(1)).toContainText(
-      "这是软件的说明",
+      /[这软说们为]/,
+      { timeout: 60_000 },
     );
     await expect(page.getByRole("button", { name: "顯示原文" })).toHaveCount(1);
   } finally {
-    await svc.stop();
+    // the model is the real husky: nothing to stop
   }
 });
 

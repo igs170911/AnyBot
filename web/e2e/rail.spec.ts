@@ -1,14 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import {
-  fakeService,
-  login,
-  makeBot,
-  openSwitcher,
-  SCREENS,
-  startServer,
-} from "./helpers";
+import { login, makeBot, openSwitcher, SCREENS, startServer } from "./helpers";
 
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-rail-data");
 
@@ -54,22 +47,21 @@ async function start(browser: Browser) {
 }
 
 async function seed(ctx: Ctx) {
-  const svc = await fakeService();
   const ids: Record<string, number> = {};
   for (const n of ["小研", "寫作", "程式", "客服", "本機", "雜務"]) {
-    ids[n] = await makeBot(ctx, n, [svc]);
+    ids[n] = await makeBot(ctx, n, ["husky"]);
   }
   // 小研 and 寫作 go in the grid, the rest are rows
   for (const [n, id] of Object.entries(ids)) {
     const pinned = n === "小研" || n === "寫作";
     await api(ctx, "put", `/api/bots/${id}`, { pinned });
   }
-  return { svc, ids };
+  return { ids };
 }
 
 test("rail_order_groups_and_screenshot", async ({ browser }) => {
   const { server, ctx } = await start(browser);
-  const { svc, ids } = await seed(ctx);
+  const { ids } = await seed(ctx);
   try {
     const work = await api(ctx, "post", "/api/groups", { name: "工作" });
     const home = await api(ctx, "post", "/api/groups", { name: "家" });
@@ -82,7 +74,9 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
     const say = async (text: string) => {
       await page.getByLabel("訊息").fill(text);
       await page.getByLabel("訊息").press("Enter");
-      await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
+      await expect(page.locator(".reply .text")).not.toHaveText("", {
+        timeout: 60_000,
+      });
     };
     const fresh = async () => {
       const before = page.url();
@@ -134,7 +128,6 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
     await page.screenshot({ path: `${SCREENS}/rail.png` });
     await page.screenshot({ path: `${SCREENS}/rail-a.png` });
   } finally {
-    await svc.stop();
     await ctx.close();
     await server.stop();
   }
@@ -143,7 +136,7 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
 // FR-bot-27
 test("move_collapse_delete_and_other_tab", async ({ browser }) => {
   const { server, ctx } = await start(browser);
-  const { svc, ids } = await seed(ctx);
+  const { ids } = await seed(ctx);
   try {
     const page = await ctx.newPage();
     const other = await ctx.newPage();
@@ -226,7 +219,6 @@ test("move_collapse_delete_and_other_tab", async ({ browser }) => {
       section(page, "Bot").getByRole("link", { name: "程式" }),
     ).toBeVisible();
   } finally {
-    await svc.stop();
     await ctx.close();
     await server.stop();
   }

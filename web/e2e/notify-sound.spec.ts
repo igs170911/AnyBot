@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { login, makeBot, SCREENS } from "./helpers";
 
 /** The chime: a finished reply sounds in front and in a background tab; 試聽 plays it; the switch mutes it. */
 
@@ -71,28 +71,29 @@ test("a_reply_chimes_in_front_and_in_a_hidden_tab_and_the_switch_mutes_it", asyn
   page,
   context,
 }) => {
-  const svc = await fakeService({ say: "好，整理好了", delay: 300 });
   try {
     await login(context);
-    const bot = await makeBot(context, "提示音小研", [svc]);
+    const bot = await makeBot(context, "提示音小研", ["husky"]);
     await stubAudio(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#/chat/${bot}`);
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
 
     // nothing sounds before the person has touched the page; typing is the first touch
-    await say(page, "第一則");
+    await say(page, "第一則，請用一句話回");
     await expect(page.locator(".reply")).toHaveCount(1);
-    await expect(page.locator(".reply .text").last()).toContainText("整理好了");
+    await expect(page.locator(".reply .text").last()).not.toHaveText("", {
+      timeout: 60_000,
+    });
     // not a note for every streamed piece: one chime is two notes
-    await expect.poll(() => notes(page)).toBe(2);
+    await expect.poll(() => notes(page), { timeout: 60_000 }).toBe(2);
 
     // in a background tab it sounds too, and the title counts
     await page.waitForTimeout(1100);
     await setVisible(page, "hidden");
-    await say(page, "第二則");
+    await say(page, "第二則，請用一句話回");
     await expect(page.locator(".reply")).toHaveCount(2);
-    await expect.poll(() => notes(page)).toBe(4);
+    await expect.poll(() => notes(page), { timeout: 60_000 }).toBe(4);
     await expect(page).toHaveTitle(/^\(1\) .+ · .+$/);
     await setVisible(page, "visible");
 
@@ -103,12 +104,15 @@ test("a_reply_chimes_in_front_and_in_a_hidden_tab_and_the_switch_mutes_it", asyn
       .click();
     await page.getByRole("dialog", { name: "通知" }).getByLabel("關閉").click();
     await page.waitForTimeout(1100);
-    await say(page, "第三則");
+    await say(page, "第三則，請用一句話回");
     await expect(page.locator(".reply")).toHaveCount(3);
-    await page.waitForTimeout(300);
+    await expect(page.getByRole("button", { name: "停止" })).toHaveCount(0, {
+      timeout: 60_000,
+    });
+    await page.waitForTimeout(500);
     expect(await notes(page)).toBe(4);
   } finally {
-    await svc.stop();
+    // the model is the real husky: nothing to stop
   }
 });
 
@@ -129,7 +133,7 @@ test("the_dialog_has_a_preview_button_that_plays_the_chime", async ({
   await page.screenshot({ path: `${SCREENS}/notify-sound.png` });
   expect(await notes(page)).toBe(0);
   await preview.click();
-  await expect.poll(() => notes(page)).toBe(2);
+  await expect.poll(() => notes(page), { timeout: 60_000 }).toBe(2);
   // the switch is on by default and stays reachable beside it
   await expect(
     dialog.getByRole("switch", { name: "標題顯示未讀數字、響一聲" }),

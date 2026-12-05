@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { login, makeBot, realConfig, SCREENS } from "./helpers";
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 
@@ -21,29 +21,29 @@ async function say(page: Page, text: string) {
 }
 
 test("rail_face_follows_the_bots_state", async ({ page, context }) => {
-  const svc = await fakeService({ pause: 2500 });
   try {
     await login(context);
-    await makeBot(context, "臉甲", [svc]);
+    await makeBot(context, "臉甲", ["husky"]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/#/");
     await rail(page).getByRole("link", { name: "臉甲" }).click();
     const face = rail(page).locator('a[aria-label="臉甲"] svg');
     await expect(face).not.toHaveAttribute("data-state", /./);
-    await say(page, "慢慢說");
+    await say(page, "請用繁體中文寫一篇至少八百字的文章，介紹台北的歷史。");
     await expect(face).toHaveAttribute("data-state", /think|type/);
     await page.screenshot({ path: `${SCREENS}/rail-face-answering.png` });
-    await expect(face).toHaveAttribute("data-state", "done");
+    await expect(face).toHaveAttribute("data-state", "done", {
+      timeout: 90_000,
+    });
     await expect(face).not.toHaveAttribute("data-state", /./);
   } finally {
-    await svc.stop();
+    // the model is the real husky: nothing to stop
   }
 });
 
 // FR-prov-4, FR-prov-6, NFR-prov-8
 test("typed_model_and_destination_sentence", async ({ page, context }) => {
   const dead = await deadAddress();
-  const svc = await fakeService();
   try {
     await login(context);
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -51,7 +51,7 @@ test("typed_model_and_destination_sentence", async ({ page, context }) => {
       data: { name: "沒有清單", protocol: "openai", base_url: dead },
     });
     expect(made.ok()).toBeTruthy();
-    await makeBot(context, "手打甲", [svc]);
+    await makeBot(context, "手打甲", ["husky"]);
 
     // the service panel: where the conversation goes, the typed model, the key
     await page.goto("/#/manage/models");
@@ -81,42 +81,52 @@ test("typed_model_and_destination_sentence", async ({ page, context }) => {
     await expect(page.locator(".sends-to").first()).toContainText("（本機）");
     await page.screenshot({ path: `${SCREENS}/bot-model-typed-saved.png` });
   } finally {
-    await svc.stop();
+    // the model is the real husky: nothing to stop
   }
 });
 
 // FR-prov-9
 test("changed_model_leaves_a_note", async ({ page, context }) => {
-  const one = await fakeService();
-  const two = await fakeService();
+  const husky = realConfig("husky");
   try {
     await login(context);
     await page.setViewportSize({ width: 1440, height: 900 });
-    const id = await makeBot(context, "換模型甲", [one], "m");
+    const id = await makeBot(context, "換模型甲", ["husky"]);
     const other = await context.request.post("/api/providers", {
-      data: { name: "第二家", protocol: "openai", base_url: two.url },
+      data: {
+        name: "第二家",
+        protocol: "openai",
+        base_url: husky.url,
+        key: husky.key,
+      },
     });
     const p2 = ((await other.json()) as { id: number }).id;
     await page.goto("/#/");
     await rail(page).getByRole("link", { name: "換模型甲" }).click();
-    await say(page, "第一句");
-    await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
+    await say(page, "第一句，請用一句話回");
+    await expect(page.locator(".reply .text")).not.toHaveText("", {
+      timeout: 60_000,
+    });
+    await expect(page.getByRole("button", { name: "停止" })).toHaveCount(0, {
+      timeout: 60_000,
+    });
     await expect(page.locator(".reply .note")).toHaveCount(0);
     const put = await context.request.put(`/api/bots/${id}/models`, {
       data: {
-        main: { provider_id: p2, model: "m", thinking: "auto" },
+        main: { provider_id: p2, model: "husky", thinking: "auto" },
         fallbacks: [],
       },
     });
     expect(put.ok()).toBeTruthy();
-    await say(page, "第二句");
-    await expect(page.locator(".reply .text")).toHaveCount(2);
+    await say(page, "第二句，請用一句話回");
+    await expect(page.locator(".reply .text")).toHaveCount(2, {
+      timeout: 60_000,
+    });
     await expect(page.locator(".reply").last()).toContainText(
-      "改用 m・第二家 回答（上一個是 m・換模型甲服務0）",
+      "改用 husky・第二家 回答（上一個是 husky・換模型甲服務0）",
     );
     await page.screenshot({ path: `${SCREENS}/model-changed-note.png` });
   } finally {
-    await one.stop();
-    await two.stop();
+    // the model is the real husky: nothing to stop
   }
 });

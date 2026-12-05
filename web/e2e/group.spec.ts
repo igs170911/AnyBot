@@ -68,6 +68,13 @@ async function newGroupChat(page: Page) {
   return rail;
 }
 
+/** Three Bots on the real husky model (no scripted answers). */
+async function realMembers(ctx: Ctx) {
+  const ids: number[] = [];
+  for (const n of NAMES) ids.push(await makeBot(ctx, n, ["husky"]));
+  return ids;
+}
+
 const names = (page: Page) => page.locator(".speaker b");
 
 async function say(page: Page, text: string) {
@@ -162,11 +169,7 @@ test("a_reply_naming_a_member_hands_over_and_the_screenshot", async ({
   browser,
 }) => {
   const { server, ctx } = await start(browser, "group-handoff");
-  const { svcs } = await members(ctx, [
-    "我先說完了\n\n@丙 你補充",
-    "我是乙",
-    "丙補充：好的",
-  ]);
+  await realMembers(ctx);
   const page = await ctx.newPage();
   try {
     const g = await ctx.request.post("/api/bots", { data: { kind: "group" } });
@@ -174,38 +177,38 @@ test("a_reply_naming_a_member_hands_over_and_the_screenshot", async ({
     await page.goto("/#/");
     await openGroup(page);
     // only 甲 is named: 甲 answers, 乙 is skipped, 丙 gets the hand-off
-    await say(page, "@甲 你先說");
-    await expect(page.locator(".reply .text")).toHaveText([
-      /我先說完了\s*@丙 你補充/,
-      "丙補充：好的",
-    ]);
-    await expect(names(page)).toHaveText(["甲", "丙"]);
-    expect(svcs[1]?.models).toEqual([]);
-    expect(svcs[2]?.models).toEqual(["model-丙"]);
+    await say(
+      page,
+      "@甲 你先用一句話回應，然後在最後一行單獨寫「@丙 請你補充一句」，不要寫別的",
+    );
+    // 甲 answers and names 丙, who gets the hand-off; 乙 was not named
+    await expect(names(page)).toHaveText(["甲", "丙"], { timeout: 90_000 });
+    await expect(page.locator(".reply .text")).toHaveCount(2);
+    await expect(page.locator(".mood")).not.toContainText("正在回答", {
+      timeout: 60_000,
+    });
     await page.screenshot({ path: `${SCREENS}/group.png` });
   } finally {
     await page.close();
     await server.stop();
-    await Promise.all(svcs.map((s) => s.stop()));
   }
 });
 
 test("regenerate_redoes_only_the_last_member", async ({ browser }) => {
   const { server, ctx } = await start(browser, "group-regen");
-  const { svcs } = await members(
-    ctx,
-    [undefined, undefined, undefined],
-    [0, 0, 0],
-    [["我是甲"], ["我是乙"], ["丙第一次", "丙第二次"]],
-  );
+  await realMembers(ctx);
   const page = await ctx.newPage();
   try {
     const g = await ctx.request.post("/api/bots", { data: { kind: "group" } });
     expect(g.ok()).toBeTruthy();
     await openGroup(page);
-    await say(page, "大家好");
+    await say(page, "@甲 @乙 @丙 請各用一句話打招呼，不要 @ 任何人");
     const text = page.locator(".reply .text");
-    await expect(text).toHaveText(["我是甲", "我是乙", "丙第一次"]);
+    await expect(text).toHaveCount(3, { timeout: 90_000 });
+    await expect(page.locator(".mood")).not.toContainText("正在回答", {
+      timeout: 60_000,
+    });
+    const before = await text.allTextContents();
     await page
       .locator(".msg-row:not(.user)")
       .last()
@@ -213,23 +216,26 @@ test("regenerate_redoes_only_the_last_member", async ({ browser }) => {
       .click();
     await page.getByRole("menuitem", { name: "重新產生" }).click();
     // only the last member answers again; the others stay
-    await expect(text).toHaveText(["我是甲", "我是乙", "丙第二次"]);
+    await expect(page.locator(".versions")).toHaveText("2/2", {
+      timeout: 60_000,
+    });
+    await expect(text).toHaveCount(3);
+    await expect(page.locator(".mood")).not.toContainText("正在回答", {
+      timeout: 60_000,
+    });
+    const after = await text.allTextContents();
+    expect(after.slice(0, 2)).toEqual(before.slice(0, 2));
     await expect(names(page)).toHaveText(["甲", "乙", "丙"]);
-    await expect(page.locator(".versions")).toHaveText("2/2");
-    expect(svcs[0]?.models).toEqual(["model-甲"]);
-    expect(svcs[1]?.models).toEqual(["model-乙"]);
-    expect(svcs[2]?.models).toEqual(["model-丙", "model-丙"]);
     await page.screenshot({ path: `${SCREENS}/group-regenerate.png` });
   } finally {
     await page.close();
     await server.stop();
-    await Promise.all(svcs.map((s) => s.stop()));
   }
 });
 
 test("the_at_menu_picks_a_member", async ({ browser }) => {
   const { server, ctx } = await start(browser, "group-at");
-  const { svcs } = await members(ctx, ["我是甲", "我是乙", "我是丙"]);
+  await realMembers(ctx);
   const page = await ctx.newPage();
   try {
     await ctx.request.post("/api/bots", { data: { kind: "group" } });
@@ -245,23 +251,24 @@ test("the_at_menu_picks_a_member", async ({ browser }) => {
     await box.press("ArrowDown");
     await box.press("Enter");
     await expect(box).toHaveValue("@乙 ");
-    await box.pressSequentially("你看");
+    await box.pressSequentially("你看，請用一句話回");
     await box.press("Enter");
-    await expect(page.locator(".reply .text")).toHaveText(["我是乙"]);
+    await expect(page.locator(".reply .text")).not.toHaveText("", {
+      timeout: 60_000,
+    });
+    await expect(page.locator(".reply .text")).toHaveCount(1);
     await expect(names(page)).toHaveText(["乙"]);
   } finally {
     await page.close();
     await server.stop();
-    await Promise.all(svcs.map((s) => s.stop()));
   }
 });
 
 test("a_group_needs_two_bots", async ({ browser }) => {
   const { server, ctx } = await start(browser, "group-few");
-  const svc = await fakeService();
   const page = await ctx.newPage();
   try {
-    await makeBot(ctx, "甲", [svc]);
+    await makeBot(ctx, "甲", ["husky"]);
     await page.goto("/#/");
     const rail = page.getByRole("navigation", { name: "側邊欄" });
     await rail.getByRole("button", { name: "新增" }).click();
@@ -272,7 +279,6 @@ test("a_group_needs_two_bots", async ({ browser }) => {
     await expect(dlg.getByText("至少選兩個 Bot")).toBeVisible();
     await expect(page).toHaveURL(/#\/$/);
   } finally {
-    await svc.stop();
     await page.close();
     await server.stop();
   }

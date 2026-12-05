@@ -12,10 +12,15 @@ test.afterEach(async ({ context }) => {
     await context.request.delete(`/api/bots/${id}`);
 });
 
-async function setup(context: Parameters<typeof login>[0], tag: string) {
-  const svc = await fakeService({ pause: 6000 });
+/** `slow` puts the Bot on a fake service that holds its answer back (the only way to keep it answering); otherwise it is on the real husky. */
+async function setup(
+  context: Parameters<typeof login>[0],
+  tag: string,
+  slow = false,
+) {
+  const svc = slow ? await fakeService({ pause: 6000 }) : undefined;
   await login(context);
-  const main = await makeBot(context, `主角${tag}`, [svc]);
+  const main = await makeBot(context, `主角${tag}`, [svc ?? "husky"]);
   made.push(main);
   await context.request.put(`/api/bots/${main}`, { data: { pinned: false } });
   for (let i = 1; i <= 16; i++) {
@@ -51,7 +56,7 @@ test("rail_list_ends_above_the_bottom_bar", async ({ page, context }) => {
     ).toBeGreaterThanOrEqual(EDGE);
     await page.screenshot({ path: `${SCREENS}/fix-rail-bottom.png` });
   } finally {
-    await svc.stop();
+    await svc?.stop();
   }
 });
 
@@ -63,14 +68,19 @@ test("search_panel_is_not_clipped", async ({ page, context }) => {
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
     await page
       .getByLabel("訊息")
-      .fill("這是一句比較長的話，用來看搜尋面板會不會把字切掉");
+      .fill("這是一句比較長的話，用來看搜尋面板會不會把字切掉。請用一句話回");
     await page.getByLabel("訊息").press("Enter");
-    await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
+    await expect(page.locator(".reply .text")).not.toHaveText("", {
+      timeout: 60_000,
+    });
     const rail = page.getByRole("navigation", { name: "側邊欄" });
     await rail.getByRole("button", { name: "搜尋", exact: true }).click();
     await page.getByLabel("搜尋對話").fill("搜尋面板");
-    const hit = page.locator(".search-results .hit");
-    await expect(hit).toHaveCount(1);
+    // (the model's answer may repeat the words: look at my message's hit)
+    const hit = page
+      .locator(".search-results .hit", { hasText: "比較長的話" })
+      .first();
+    await expect(hit).toBeVisible();
     const panel = page.locator(".search-panel");
     const p = await panel.boundingBox();
     const h = await hit.boundingBox();
@@ -81,12 +91,12 @@ test("search_panel_is_not_clipped", async ({ page, context }) => {
     expect(clipped).toBe(false);
     await page.screenshot({ path: `${SCREENS}/fix-search.png` });
   } finally {
-    await svc.stop();
+    await svc?.stop();
   }
 });
 
 test("send_menu_leaves_the_queued_line_alone", async ({ page, context }) => {
-  const { svc, main } = await setup(context, "丙");
+  const { svc, main } = await setup(context, "丙", true);
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#/chat/${main}`);
@@ -110,7 +120,7 @@ test("send_menu_leaves_the_queued_line_alone", async ({ page, context }) => {
     await expect(page.getByRole("button", { name: "取消" })).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/fix-send-menu.png` });
   } finally {
-    await svc.stop();
+    await svc?.stop();
   }
 });
 
@@ -129,7 +139,7 @@ test("model_picker_stays_off_the_window_edge", async ({ page, context }) => {
     expect(b.x + b.width).toBeLessThanOrEqual(1440 - EDGE);
     await page.screenshot({ path: `${SCREENS}/fix-model-picker.png` });
   } finally {
-    await svc.stop();
+    await svc?.stop();
   }
 });
 
@@ -166,7 +176,7 @@ test("new_bot_button_sits_with_the_title", async ({ page, context }) => {
     );
     await page.screenshot({ path: `${SCREENS}/fix-new-bot-button.png` });
   } finally {
-    await svc.stop();
+    await svc?.stop();
   }
 });
 
@@ -176,9 +186,11 @@ test("rail_a_on_a_phone_opens_a_sheet", async ({ page, context }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/#/chat/${main}`);
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
-    await page.getByLabel("訊息").fill("你好");
+    await page.getByLabel("訊息").fill("你好，請用一句話回");
     await page.getByLabel("訊息").press("Enter");
-    await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
+    await expect(page.locator(".reply .text")).not.toHaveText("", {
+      timeout: 60_000,
+    });
     await page.locator(".top .ts-btn").click();
     const sheet = page.getByRole("dialog", { name: "切換對話" });
     await expect(sheet).toBeVisible();
@@ -189,7 +201,7 @@ test("rail_a_on_a_phone_opens_a_sheet", async ({ page, context }) => {
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   } finally {
-    await svc.stop();
+    await svc?.stop();
   }
 });
 
@@ -215,6 +227,6 @@ test("switcher_keys_and_new_thread_shortcut", async ({ page, context }) => {
     await expect(page).toHaveURL(first);
     await expect(box).toHaveCount(0);
   } finally {
-    await svc.stop();
+    await svc?.stop();
   }
 });

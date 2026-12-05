@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fakeService, login, SCREENS } from "./helpers";
+import { login, SCREENS } from "./helpers";
 
 /** 管理 › 安全 › 秘密: add, edit, delete; the value never comes back; the recovery key. */
 
@@ -64,7 +64,6 @@ test("secret_add_edit_delete_and_value_never_returned", async ({
 
 test("secrets_list_screenshots", async ({ page, context }) => {
   await login(context);
-  const svc = await fakeService();
   try {
     for (const [name, env] of [
       ["github", "GITHUB_TOKEN"],
@@ -102,7 +101,6 @@ test("secrets_list_screenshots", async ({ page, context }) => {
       0,
     );
   } finally {
-    await svc.stop();
     const list = (await (await context.request.get("/api/secrets")).json()) as {
       secrets: { id: number; used_by: string[] }[];
     };

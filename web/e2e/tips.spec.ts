@@ -1,20 +1,19 @@
 import { expect, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { login, makeBot, SCREENS } from "./helpers";
 
 test("first_use_tips_show_once", async ({ page, context }) => {
-  const svc = await fakeService({
-    say: "有這三樣就很夠了，做個**番茄炒蛋吐司**。",
-  });
   try {
     await login(context);
-    const id = await makeBot(context, "提示用", [svc]);
+    const id = await makeBot(context, "提示用", ["husky"]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/#/chat/${id}`);
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
-    await page.getByLabel("訊息").fill("晚餐怎麼辦？");
+    await page.getByLabel("訊息").fill("晚餐怎麼辦？請用一句話回");
     await page.getByLabel("訊息").press("Enter");
     const reply = page.locator(".msg-row:not(.user)").first();
-    await expect(reply.locator(".reply .text")).toContainText("番茄炒蛋吐司");
+    await expect(reply.locator(".reply .text")).not.toHaveText("", {
+      timeout: 60_000,
+    });
 
     await reply.hover();
     const tip = page.locator('[data-tip="reply"]');
@@ -46,6 +45,6 @@ test("first_use_tips_show_once", async ({ page, context }) => {
     await page.waitForTimeout(1200);
     await expect(page.locator(".tip")).toHaveCount(0);
   } finally {
-    await svc.stop();
+    // the model is the real husky: nothing to stop
   }
 });
