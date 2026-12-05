@@ -22,6 +22,7 @@ export const schedule = {
     manual: "手動",
     catchup: "補跑",
     unchanged: "沒有變化",
+    unverified: "沒驗證",
     bot: "Bot 叫的",
   },
   when: {
