@@ -14,8 +14,8 @@ pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（每個動作�
 pub const NOTE_KEYS: &str =
     "key 和沒有指定欄位的 type 只會送到截圖時最前面的程式；中途換了程式就不送。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟可以用 batch 一次做完，每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
-pub const NOTE_HANDOFF: &str = "登入、輸入驗證碼、付款確認這類要本人做的事：用 ask_user 請使用者接手（選項「我完成了」「跳過」），他會在即時畫面自己操作；回來之後先 screenshot 再繼續。使用者正在操作螢幕時，你的動作會等，不會送出。";
-pub const NOTE_OPEN: &str = "要開程式（瀏覽器、LibreOffice…）、或用程式打開檔案或網頁給使用者看：一律用 open_app，app 寫程式名（例如 chromium），要開檔案就加 file（檔案路徑，要有讀取權限），要開網頁就把網址（https://…）放在 file；不要用 shell 開有視窗的程式，會被沙盒擋掉。要用別台機器的螢幕就加 machine。";
+pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。其他事情自己決定，不要問。不要替他打密碼。";
+pub const NOTE_OPEN: &str = "要開程式（瀏覽器、LibreOffice…）、或用程式打開檔案或網頁給使用者看：一律用 open_app，app 寫程式名（例如 chromium），要開檔案就加 file（檔案路徑，要有讀取權限），要開網頁就把網址（https://…）放在 file；不要用 shell 開有視窗的程式，會被沙盒擋掉。要用別台機器的螢幕就加 machine。要用使用者的登入上網站（註冊、下單、發文、填表）：open_app 打開使用者平常的瀏覽器（例如 chromium、google-chrome），不要加任何參數，在裡面像人一樣操作。";
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
@@ -201,6 +201,23 @@ pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
     format!("放大了截圖上 ({x}, {y}) 起 {w}×{h} 的一塊，{times} 倍")
 }
 
+/// `hand_over_computer` (#562): the tool, its arguments and what it says when the person is done.
+pub const HAND_DESC: &str = "請使用者在螢幕上親手做一步：只用在登入（帳號密碼）、驗證碼（含拼圖、簡訊或 email 驗證）、確認付款、送出後收不回的事。先把畫面帶到那一步（打開那一頁、點到要輸入的地方），再呼叫。使用者會在聊天看到一張卡和即時畫面；做完時你會自動收到新的畫面，不用他按按鈕，然後接著做。其他事情自己決定，不要找使用者。";
+pub const HAND_INSTRUCTION: &str = "要使用者做什麼，一句話（例如：請在右邊的視窗輸入簡訊驗證碼）";
+pub const HAND_DONE_WHEN: &str =
+    "做完之後畫面上會出現的字（例如「註冊完成」「訂單已成立」、或下一頁的標題）；看到就自動接著做";
+pub const HAND_DONE: &str = "我完成了";
+pub const HAND_SKIP: &str = "跳過";
+pub const HAND_SKIPPED: &str =
+    "使用者選擇跳過這一步。不要再要求同一件事；照現在的狀況繼續，或說明做不到的部分。";
+pub fn hand_seen(want: &str) -> String {
+    format!("畫面上出現了「{want}」：使用者做完了。下面是現在的畫面，先確認再接著做。")
+}
+pub const HAND_PRESSED: &str = "使用者按了「我完成了」。下面是現在的畫面，先確認再接著做。";
+pub fn hand_said(text: &str) -> String {
+    format!("使用者沒有按按鈕，而是說：「{text}」。照他說的做；下面是現在的畫面。")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,7 +226,7 @@ mod tests {
     // FR-scr-16
     #[test]
     fn the_notes_teach_the_bot_to_ask_the_person_to_take_over_with_a_question_card() {
-        assert!(NOTE_HANDOFF.contains("ask_user") && NOTE_HANDOFF.contains("我完成了"));
+        assert!(NOTE_HANDOFF.contains("hand_over_computer") && NOTE_HANDOFF.contains("done_when"));
         assert!(given_back().contains("screenshot"));
     }
 

@@ -67,6 +67,7 @@ async fn three_identical_calls_show_the_stuck_card_and_a_method_goes_on() {
     let l = lp("pause-stuck", vec![probe.clone()], None, circling).await;
     l.say("c1", "做").await;
     l.wait("loop.paused", 1).await;
+    // three ran, then 「換方法」, the fourth same call was refused, then the card (#564)
     assert_eq!(probe.count(), 3, "stuck after three identical calls");
     let Some(Card::Stuck {
         reason,
@@ -95,7 +96,10 @@ async fn three_identical_calls_show_the_stuck_card_and_a_method_goes_on() {
     assert_eq!(hint[0]["text"], crate::words::NUDGE_SAME_CALL);
     let third = &l.gw.steps()[2];
     assert!(all_text(third, Role::User).contains("原地打轉"));
-    assert_eq!(hint[1]["text"], "用方法 B：問使用者");
+    assert_eq!(hint[1]["text"], crate::words::STUCK_CHANGE);
+    let refused = l.bodies("tool.finished").await;
+    assert_eq!(refused[3]["text"], crate::words::REPEAT_REFUSED);
+    assert_eq!(hint[2]["text"], "用方法 B：問使用者");
 }
 
 // FR-loop-9
@@ -112,7 +116,8 @@ async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     let l = lp("pause-error", vec![bad.clone()], None, rule).await;
     l.say("c1", "做").await;
     l.wait("loop.paused", 1).await;
-    assert_eq!(bad.count(), 3);
+    // three errors: 「換方法」 first; the fourth error too: the card (#564)
+    assert_eq!(bad.count(), 4);
     let Some(Card::Stuck { reason, .. }) = card_of(&l).await else {
         panic!("no stuck card");
     };
@@ -126,7 +131,8 @@ async fn the_same_error_three_times_is_stuck_even_with_other_arguments() {
     l.wait("turn.ended", 1).await;
     let hint = l.bodies("loop.hint").await;
     assert_eq!(hint[0]["text"], crate::words::NUDGE_SAME_ERROR);
-    assert!(hint[1]["text"].as_str().unwrap().contains("去 ~/文件 找"));
+    assert_eq!(hint[1]["text"], crate::words::STUCK_CHANGE);
+    assert!(hint[2]["text"].as_str().unwrap().contains("去 ~/文件 找"));
 }
 
 #[tokio::test]

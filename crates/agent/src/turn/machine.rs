@@ -188,7 +188,17 @@ impl Turn<'_> {
         }
         results.extend(std::mem::take(&mut self.hints).into_iter().map(Part::Text));
         // going round in circles: a reminder first, the stuck card after (#292)
-        let stuck = self.tracker.stuck();
+        // stuck: change the way first, ask the person only when that does not help (#564)
+        let stuck = match self.tracker.verdict() {
+            Some(crate::looping::Stuck::Change(_)) => {
+                let said = crate::words::STUCK_CHANGE;
+                self.emit("loop.hint", json!({ "text": said })).await?;
+                results.push(Part::Text(said.to_owned()));
+                None
+            }
+            Some(crate::looping::Stuck::Ask(why)) => Some(why),
+            None => None,
+        };
         if let Some(said) = self.tracker.nudge() {
             self.emit("loop.hint", json!({ "text": said })).await?;
             results.push(Part::Text(said.to_owned()));

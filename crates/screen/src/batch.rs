@@ -38,7 +38,7 @@ fn banned(step: &Value) -> Option<&'static str> {
 }
 
 /// Whether `want` is on the screen: in the text or value of an element, or the window title.
-fn shows(seen: &Seen, want: &str) -> bool {
+pub(crate) fn shows(seen: &Seen, want: &str) -> bool {
     let want = want.to_lowercase();
     seen.shot.front.title.to_lowercase().contains(&want)
         || seen.view.0.iter().any(|e| {

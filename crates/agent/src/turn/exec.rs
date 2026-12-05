@@ -127,6 +127,11 @@ impl Turn<'_> {
             let text = crate::words::BAD_JSON;
             return over(self.finished(call, "failed", text, began).await?);
         }
+        // the same call made again and again is not made once more: the model must change its way (#564)
+        if self.tracker.refuses(&call.name, &call.args_json) {
+            let text = crate::words::REPEAT_REFUSED;
+            return over(self.finished(call, "failed", text, began).await?);
+        }
         let ask = GateCall {
             bot_id: self.who,
             thread_id: self.thread.id,
