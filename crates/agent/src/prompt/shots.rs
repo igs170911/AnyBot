@@ -16,6 +16,11 @@ pub(crate) const KEEP: usize = 3;
 /// The name of a picture part that came from a tool (so only those are ever dropped).
 const PREFIX: &str = "shot:";
 
+/// Whether a picture part (by its name) is one a tool took.
+pub(crate) fn is_from_tool(name: &str) -> bool {
+    name.starts_with(PREFIX)
+}
+
 /// The line that stands in for a picture that is no longer given.
 pub(crate) const DROPPED: &str = "[這一步的截圖已省略：只留最新的幾張]";
 
