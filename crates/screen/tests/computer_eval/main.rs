@@ -204,7 +204,7 @@ async fn shop_by(brain: model::Brain) {
 macro_rules! by_brain {
     ($name:ident, $run:ident, $brain:ident) => {
         #[tokio::test]
-        #[ignore = "real model and real desktop; check-all runs it under scripts/real-desktop.sh"]
+        #[ignore = "real model and real desktop; check-all runs husky, scripts/paid-tests.sh runs grok"]
         async fn $name() {
             $run($brain).await;
         }
@@ -213,8 +213,8 @@ macro_rules! by_brain {
 by_brain!(real_desktop_signup_by_husky, signup_by, HUSKY);
 by_brain!(real_desktop_shop_by_husky, shop_by, HUSKY);
 by_brain!(
-    real_desktop_signup_by_grok_with_screenshots,
+    paid_desktop_signup_by_grok_with_screenshots,
     signup_by,
     GROK
 );
-by_brain!(real_desktop_shop_by_grok_with_screenshots, shop_by, GROK);
+by_brain!(paid_desktop_shop_by_grok_with_screenshots, shop_by, GROK);

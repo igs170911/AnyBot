@@ -175,7 +175,7 @@ fn grok() -> OpenAi {
 
 #[tokio::test]
 #[ignore = "real xAI Grok (costs a little); run by make check-all"]
-async fn real_xai_chat_and_tool_call() {
+async fn paid_xai_chat_and_tool_call() {
     let c = grok();
     let mut req = Request::ask(Xai::MODEL, "What is the weather in Taipei? Use the tool.");
     req.tools = vec![weather()];

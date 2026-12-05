@@ -1,7 +1,7 @@
 //! The real external agents (Claude Code, Codex, Gemini CLI), installed on this machine and signed in by the person:
 //! one short answer and one command that has to be allowed, each with the cheapest model the agent offers (#585).
 //! They use the person's own subscription (two short turns per agent), so they are `#[ignore]`d; `make check-all` runs
-//! them with `--include-ignored` (filter `real_acp_`). A program that is not signed in fails with what to run; nobody
+//! them with `--include-ignored` (filter `paid_acp_`). A program that is not signed in fails with what to run; nobody
 //! is signed in for the person. The fake agent's tests keep the cases a real one cannot produce (errors, odd output).
 
 use std::path::{Path, PathBuf};
@@ -158,36 +158,36 @@ async fn runs_a_command(r: &Real) {
 
 #[tokio::test]
 #[ignore = "uses the person's Claude Code subscription; check-all runs it"]
-async fn real_acp_claude_answers_one_word() {
+async fn paid_acp_claude_answers_one_word() {
     says_ok(&CLAUDE).await;
 }
 
 #[tokio::test]
 #[ignore = "uses the person's Claude Code subscription; check-all runs it"]
-async fn real_acp_claude_command_is_put_to_the_loop() {
+async fn paid_acp_claude_command_is_put_to_the_loop() {
     runs_a_command(&CLAUDE).await;
 }
 
 #[tokio::test]
 #[ignore = "uses the person's Codex subscription; check-all runs it"]
-async fn real_acp_codex_answers_one_word() {
+async fn paid_acp_codex_answers_one_word() {
     says_ok(&CODEX).await;
 }
 
 #[tokio::test]
 #[ignore = "uses the person's Codex subscription; check-all runs it"]
-async fn real_acp_codex_command_is_put_to_the_loop() {
+async fn paid_acp_codex_command_is_put_to_the_loop() {
     runs_a_command(&CODEX).await;
 }
 
 #[tokio::test]
 #[ignore = "uses the person's Gemini subscription; check-all runs it"]
-async fn real_acp_gemini_answers_one_word() {
+async fn paid_acp_gemini_answers_one_word() {
     says_ok(&GEMINI).await;
 }
 
 #[tokio::test]
 #[ignore = "uses the person's Gemini subscription; check-all runs it"]
-async fn real_acp_gemini_command_is_put_to_the_loop() {
+async fn paid_acp_gemini_command_is_put_to_the_loop() {
     runs_a_command(&GEMINI).await;
 }

@@ -96,7 +96,7 @@ async function pastePicture(page: Page) {
   }, PNG);
 }
 
-test("paste_image_attaches", async ({ page, context }) => {
+test("paste_image_attaches @paid", async ({ page, context }) => {
   try {
     await login(context);
     await grokBot(context, "貼甲");

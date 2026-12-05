@@ -7,6 +7,8 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   timeout: 30_000,
+  // tests that cost money (Grok) are tagged @paid and run only by scripts/paid-tests.sh
+  grepInvert: process.env.E2E_PAID ? undefined : /@paid/,
   // other builds on the same machine can slow a page load past the default 5 s
   expect: { timeout: 10_000 },
   // the second reporter fails the run when a spec leaves shared state changed
