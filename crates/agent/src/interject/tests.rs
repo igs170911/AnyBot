@@ -298,3 +298,41 @@ async fn stop_returns_queued_text() {
     let again = s.agent.stop_and_return(s.thread).await.unwrap();
     assert_eq!(again, (false, vec![]));
 }
+
+// FR-wf-22: the open canvas goes along with a message, a queued one too
+#[tokio::test]
+async fn the_open_canvas_goes_along_even_when_queued() {
+    let s = setup("queue-canvas", 1).await;
+    s.fake.script(
+        1,
+        vec![
+            Step::Text("一"),
+            Step::Wait(Duration::from_millis(300)),
+            Step::Done,
+        ],
+    );
+    let canvas = serde_json::json!({ "id": 3, "name": "晨報" });
+    let beside = |id: &str, text: &str| {
+        s.agent.send_beside(
+            s.thread,
+            id.into(),
+            text.into(),
+            SendMode::Queue,
+            Vec::new(),
+            Some(canvas.clone()),
+        )
+    };
+    beside("a", "第一句").await.unwrap();
+    wait_for(&s.db, s.thread, "turn.started", 1).await;
+    assert!(beside("b", "第二句").await.unwrap().queued);
+    wait_for(&s.db, s.thread, "turn.ended", 2).await;
+    let users =
+        s.db.thread_events_of_kind(s.thread, "chat.user", 0, u64::MAX)
+            .await
+            .unwrap();
+    assert_eq!(users.len(), 2);
+    for u in users {
+        let b: serde_json::Value = serde_json::from_str(&u.data.body).unwrap();
+        assert_eq!(b["canvas"], canvas);
+    }
+}

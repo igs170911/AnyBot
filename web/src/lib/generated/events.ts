@@ -1,13 +1,13 @@
 // Generated from crates/core/src/events/kinds.rs by `make gen-types`. Do not edit.
 
 /** `chat.user` (v1): a message of the person; starts a task */
-export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null; asked_by?: { bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] } | null };
+export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null; asked_by?: { bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] } | null; canvas?: { id: number; name: string } | null };
 /** `chat.notice` (v1): a line of the chat itself */
 export type ChatNoticeBody = { text: string };
 /** `chat.reaction` (v1): an emoji put on or taken off an answer */
 export type ChatReactionBody = { target_seq: number; emoji: string; on: boolean };
 /** `interject.queued` (v1): a message waiting for the running turn */
-export type InterjectQueuedBody = { text: string; now: boolean; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null };
+export type InterjectQueuedBody = { text: string; now: boolean; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; canvas?: { id: number; name: string } | null };
 /** `interject.cancelled` (v1): a waiting message was taken back */
 export type InterjectCancelledBody = { queue_seq: number; returned?: boolean | null };
 /** `interject.promoted` (v1): a waiting message goes in now */
@@ -143,7 +143,7 @@ export type MemoryNotedBody = { items: { note_id: number; title: string; action:
 /** `test` (v1): a test event from the diagnostics page */
 export type TestBody = { text: string };
 /** `flow.changed` (v1): a workflow was made, saved, restored to a version or deleted */
-export type FlowChangedBody = { flow_id: number; name?: string | null; deleted?: boolean | null; restored?: number | null };
+export type FlowChangedBody = { flow_id: number; name?: string | null; deleted?: boolean | null; restored?: number | null; touched?: number[] | null };
 /** `flow.run` (v1): a run of a workflow changed state; the first one of a run (no run_id) starts it, and its seq is the run's id */
 export type FlowRunBody = { run_id?: number | null; flow_id: number; state: "queued" | "running" | "waiting" | "done" | "failed" | "stopped" | "interrupted" | "refused"; by?: string | null; version_id?: number | null; input?: string | null; why?: string | null; unchanged?: boolean | null };
 /** `flow.missed` (v1): a scheduled workflow did not run at these times because AnyBot was off (the first 1000, and how many) */

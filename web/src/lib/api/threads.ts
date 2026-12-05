@@ -40,11 +40,15 @@ export const threadsApi = {
     text: string,
     mode: "queue" | "now",
     attachments: string[] = [],
+    /** The workflow open on the canvas beside the chat (FR-wf-22). */
+    canvas: number | null = null,
   ) =>
     request<{ seq: number; queued: boolean; duplicate: boolean }>(
       "POST",
       `/threads/${threadId}/messages`,
-      { client_id: clientId, text, mode, attachments },
+      canvas === null
+        ? { client_id: clientId, text, mode, attachments }
+        : { client_id: clientId, text, mode, attachments, canvas },
     ),
   /** Keep a file on the server; it is sent with the next message by its id. */
   uploadAttachment: async (

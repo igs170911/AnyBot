@@ -135,6 +135,11 @@ pub fn slash_instruction(name: &str, args: &str) -> String {
     )
 }
 
+/// A message typed beside an open workflow canvas, as the model reads it (FR-wf-22).
+pub fn beside_canvas(id: i64, name: &str, text: &str) -> String {
+    format!("（使用者旁邊開著工作流 #{id}「{name}」的畫布；說「這個」「畫布上」就是指它）\n{text}")
+}
+
 /// A message the user sent while the Bot was working, as the model reads it.
 pub fn interjected(text: &str) -> String {
     format!(

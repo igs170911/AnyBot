@@ -65,6 +65,21 @@ impl Agent {
         mode: SendMode,
         files: Vec<Value>,
     ) -> Result<SendOutcome> {
+        self.send_beside(thread_id, client_id, text, mode, files, None)
+            .await
+    }
+
+    /// [`Agent::send_with`] typed beside an open workflow canvas (FR-wf-22):
+    /// `canvas` (`{id, name}`) goes along, and the model reads which one it is.
+    pub async fn send_beside(
+        &self,
+        thread_id: i64,
+        client_id: String,
+        text: String,
+        mode: SendMode,
+        files: Vec<Value>,
+        canvas: Option<Value>,
+    ) -> Result<SendOutcome> {
         let thread = self.thread(thread_id).await?;
         // any message, an interjection too, lifts this thread's refusals (FR-gate-16)
         self.toolbox().gate().user_spoke(thread_id);
@@ -74,6 +89,9 @@ impl Agent {
             let mut body = json!({ "text": text, "now": mode == SendMode::Now });
             if !files.is_empty() {
                 body["attachments"] = json!(files);
+            }
+            if let Some(c) = &canvas {
+                body["canvas"] = c.clone();
             }
             let mut e = thread_event(&thread, "interject.queued", &body);
             e.client_id = Some(client_id);
@@ -95,6 +113,9 @@ impl Agent {
         let mut body = json!({ "text": text });
         if !files.is_empty() {
             body["attachments"] = json!(files);
+        }
+        if let Some(c) = canvas {
+            body["canvas"] = c;
         }
         let mut e = thread_event(&thread, "chat.user", &body);
         e.client_id = Some(client_id);
@@ -192,6 +213,9 @@ impl Agent {
             let mut body = json!({ "text": q.text, "from_queue": q.seq });
             if !q.attachments.is_empty() {
                 body["attachments"] = json!(q.attachments);
+            }
+            if let Some(c) = &q.canvas {
+                body["canvas"] = c.clone();
             }
             let user = thread_event(thread, "chat.user", &body);
             self.db().append(user).await?;

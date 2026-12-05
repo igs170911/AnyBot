@@ -11,6 +11,7 @@ const ATTACHMENTS: super::Ty = Ts(
 );
 const ASKED_BY: super::Ty =
     Ts("{ bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] }");
+const CANVAS: super::Ty = Ts("{ id: number; name: string }");
 const MODEL_REF: super::Ty = Ts("{ provider_id: number; model: string; label: string }");
 
 const fn ev(kind: &'static str, doc: &'static str, fields: &'static [Field]) -> EventDef {
@@ -32,6 +33,7 @@ const CHAT: [EventDef; 6] = [
             opt("from_queue", Int),
             opt("interjected", Bool),
             opt("asked_by", ASKED_BY),
+            opt("canvas", CANVAS),
         ],
     ),
     ev(
@@ -51,6 +53,7 @@ const CHAT: [EventDef; 6] = [
             f("text", Str),
             f("now", Bool),
             opt("attachments", ATTACHMENTS),
+            opt("canvas", CANVAS),
         ],
     ),
     ev(

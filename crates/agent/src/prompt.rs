@@ -106,6 +106,14 @@ fn user_parts(e: &Event, files: &Files, skills: Option<&str>) -> Vec<Part> {
         Some(name) => crate::words::asked_by(name, &t),
         None => wrap(t),
     };
+    // typed beside an open workflow canvas: 「這個」 is that one (FR-wf-22)
+    let wrap = |t: String| match (
+        body["canvas"]["id"].as_i64(),
+        body["canvas"]["name"].as_str(),
+    ) {
+        (Some(id), Some(name)) => crate::words::beside_canvas(id, name, &t),
+        _ => wrap(t),
+    };
     let mut parts: Vec<Part> = text_of(e)
         .map(|t| slash_skill(&t, skills).unwrap_or(t))
         .map(wrap)

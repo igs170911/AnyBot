@@ -135,6 +135,9 @@ struct SendBody {
     /// Ids of files stored with `POST /attachments`.
     #[serde(default)]
     attachments: Vec<String>,
+    /// The workflow open on the canvas beside the chat (FR-wf-22).
+    #[serde(default)]
+    canvas: Option<i64>,
 }
 
 #[derive(Deserialize, Default, Clone, Copy)]
@@ -183,9 +186,18 @@ async fn send(
         Mode::Queue => SendMode::Queue,
         Mode::Now => SendMode::Now,
     };
+    // the model reads which workflow 「這個」 is; one that is gone is left out
+    let canvas = match body.canvas {
+        Some(f) => state
+            .db()
+            .get_flow(f)
+            .await?
+            .map(|f| json!({ "id": f.id, "name": f.name })),
+        None => None,
+    };
     let out = state
         .agent()
-        .send_with(id, body.client_id, body.text, mode, files)
+        .send_beside(id, body.client_id, body.text, mode, files, canvas)
         .await
         .map_err(map)?;
     Ok(Json(outcome_view(out)))
