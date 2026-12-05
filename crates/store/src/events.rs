@@ -123,6 +123,7 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
     let seq = u64::try_from(tx.last_insert_rowid()).unwrap_or(0);
     index_text(tx, seq, e)?;
     crate::tasks::apply(tx, seq, now, e)?;
+    crate::flows::apply(tx, seq, now, e)?;
     Ok((seq, true))
 }
 

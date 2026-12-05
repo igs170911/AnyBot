@@ -142,6 +142,12 @@ export type MemoryCarriedBody = { seq: number; text: string; items: { note_id: n
 export type MemoryNotedBody = { items: { note_id: number; title: string; action: "add" | "append" | "update" | "stale" | "rule" | "skill"; version: number | null; before: number | null; text: string }[] };
 /** `test` (v1): a test event from the diagnostics page */
 export type TestBody = { text: string };
+/** `flow.changed` (v1): a workflow was made, saved, restored to a version or deleted */
+export type FlowChangedBody = { flow_id: number; name?: string | null; deleted?: boolean | null; restored?: number | null };
+/** `flow.run` (v1): a run of a workflow changed state; the first one of a run (no run_id) starts it, and its seq is the run's id */
+export type FlowRunBody = { run_id?: number | null; flow_id: number; state: "queued" | "running" | "waiting" | "done" | "failed" | "stopped" | "interrupted" | "refused"; by?: string | null; version_id?: number | null; input?: string | null; why?: string | null };
+/** `flow.step` (v1): a card of a workflow run changed state */
+export type FlowStepBody = { run_id: number; node: number; state: "running" | "waiting" | "done" | "failed" | "skipped" | "stopped" | "interrupted"; output?: string | null; files?: string[] | null; thread_id?: number | null; port?: string | null; why?: string | null };
 
 /** The body of each kind of event. */
 export type EventBodies = {
@@ -216,6 +222,9 @@ export type EventBodies = {
   "memory.carried": MemoryCarriedBody;
   "memory.noted": MemoryNotedBody;
   "test": TestBody;
+  "flow.changed": FlowChangedBody;
+  "flow.run": FlowRunBody;
+  "flow.step": FlowStepBody;
 };
 
 export type EventKind = keyof EventBodies;
@@ -293,4 +302,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "memory.carried": 1,
   "memory.noted": 1,
   "test": 1,
+  "flow.changed": 1,
+  "flow.run": 1,
+  "flow.step": 1,
 };

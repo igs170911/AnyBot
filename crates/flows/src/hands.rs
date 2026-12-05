@@ -1,0 +1,80 @@
+//! What the engine needs from the rest of AnyBot: a Bot's turn in a new
+//! conversation, a model's answer, and putting a result somewhere. The
+//! server implements it with the agent (an ordinary turn; no second loop).
+
+use std::future::Future;
+use std::pin::Pin;
+
+/// A boxed future, so the trait stays object safe.
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// Why a card failed: `@i18n:` text or the words of whoever failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fail(pub String);
+
+/// A Bot is asked to do a card's task (FR-wf-5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BotAsk {
+    /// The Bot.
+    pub bot: i64,
+    /// The workflow's name, for the conversation's title.
+    pub flow: String,
+    /// The card's step number, for the conversation's title.
+    pub step: usize,
+    /// The message.
+    pub text: String,
+    /// Ids of files that go along as attachments.
+    pub files: Vec<String>,
+    /// The same key twice sends one message (a repeated start).
+    pub key: String,
+}
+
+/// How a Bot's turn ended.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Answer {
+    /// Its last answer.
+    pub text: String,
+    /// Ids of the files it sent in that turn.
+    pub files: Vec<String>,
+}
+
+/// Where an output card puts the result (FR-wf-9).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OutputAsk {
+    /// The workflow's name.
+    pub flow: String,
+    /// Into this Bot's chat.
+    pub bot: Option<i64>,
+    /// Tell the person.
+    pub notify: bool,
+    /// Keep it as a file of this Bot.
+    pub save_as: Option<i64>,
+    /// The words (the card's text with 「{結果}」 filled in).
+    pub text: String,
+    /// The whole result.
+    pub result: String,
+    /// Files handed on.
+    pub files: Vec<String>,
+}
+
+/// The engine's way to reach Bots and models.
+pub trait Hands: Send + Sync {
+    /// Open a new conversation of the Bot, send the message, and return the
+    /// conversation's id without waiting for the answer.
+    fn start_bot(&self, ask: BotAsk) -> BoxFuture<'_, Result<i64, Fail>>;
+    /// Wait until the conversation's turn is over — going on with one a
+    /// restart cut off — and give its answer.
+    fn bot_answer(&self, thread_id: i64) -> BoxFuture<'_, Result<Answer, Fail>>;
+    /// Stop the conversation's turn.
+    fn stop_bot(&self, thread_id: i64);
+    /// One question to a model: no Bot, no tools (FR-wf-6).
+    fn ask_model(
+        &self,
+        provider_id: i64,
+        model: String,
+        system: String,
+        prompt: String,
+    ) -> BoxFuture<'_, Result<String, Fail>>;
+    /// Put a result where an output card says.
+    fn output(&self, out: OutputAsk) -> BoxFuture<'_, Result<(), Fail>>;
+}

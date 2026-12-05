@@ -268,6 +268,7 @@ pub(crate) fn rebuild(conn: &mut Connection) -> Result<()> {
             apply(&tx, ev.seq, ev.at_ms, &ev.data)?;
         }
     }
+    crate::flows::rebuild(&tx)?;
     tx.commit()?;
     Ok(())
 }

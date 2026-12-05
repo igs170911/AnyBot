@@ -203,6 +203,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-flows"
+version = "0.1.0"
+dependencies = [
+ "anybot-store",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
 name = "anybot-gate"
 version = "0.1.0"
 dependencies = [
@@ -314,6 +325,7 @@ dependencies = [
  "anybot-browser",
  "anybot-core",
  "anybot-files",
+ "anybot-flows",
  "anybot-gate",
  "anybot-machine",
  "anybot-memory",

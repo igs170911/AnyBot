@@ -1,0 +1,120 @@
+//! Tests of the engine's hands on the real agent and store.
+
+use anybot_flows::{BotAsk, Hands, OutputAsk};
+use anybot_store::{FileFilter, NewBot};
+
+use crate::AppState;
+use crate::test_support::{temp_db, vault_of};
+
+fn state(name: &str) -> AppState {
+    let db = temp_db(name);
+    AppState::new(db.clone(), vault_of(&db))
+}
+
+fn hands(s: &AppState) -> super::AgentHands {
+    let gateway = std::sync::Arc::new(crate::gateway::SavedServices::new(
+        s.db().clone(),
+        s.vault().clone(),
+        anybot_provider::Backoff::default(),
+        anybot_provider::AcpPool::default(),
+    ));
+    super::AgentHands {
+        db: s.db().clone(),
+        agent: s.agent().clone(),
+        ask: std::sync::Arc::new(anybot_agent::GatewayAsk::new(s.db().clone(), gateway)),
+    }
+}
+
+async fn new_bot(s: &AppState, name: &str) -> i64 {
+    let b = NewBot {
+        name: name.into(),
+        description: String::new(),
+        instructions: String::new(),
+        face: anybot_core::face_from_name(name),
+        pinned: false,
+        sort: None,
+        group_id: None,
+    };
+    s.db().create_bot(b).await.unwrap().id
+}
+
+fn out(bot: Option<i64>, save_as: Option<i64>) -> OutputAsk {
+    OutputAsk {
+        flow: "晨報".into(),
+        bot,
+        notify: false,
+        save_as,
+        text: "好了".into(),
+        result: "三則新聞".into(),
+        files: Vec::new(),
+    }
+}
+
+// FR-wf-9
+#[tokio::test]
+async fn an_output_goes_into_the_bots_chat_and_onto_the_files_page() {
+    let s = state("flow_hands_output");
+    let b = new_bot(&s, "小幫手").await;
+    let h = hands(&s);
+    h.output(out(Some(b), Some(b))).await.unwrap();
+    let thread = s.db().thread_for_bot(b).await.unwrap().unwrap();
+    let said = s.db().thread_history(thread.id).await.unwrap();
+    assert!(
+        said.iter()
+            .any(|e| e.data.kind == "chat.notice" && e.data.body.contains("三則新聞"))
+    );
+    let files = s
+        .db()
+        .list_files(
+            FileFilter {
+                bot_id: Some(b),
+                ..FileFilter::default()
+            },
+            10,
+        )
+        .await
+        .unwrap();
+    assert_eq!(files[0].name, "晨報.md");
+    let bytes = tokio::fs::read(s.db().file_path(&files[0])).await.unwrap();
+    assert_eq!(bytes, "三則新聞".as_bytes());
+}
+
+// FR-wf-5
+#[tokio::test]
+async fn a_bot_that_is_gone_fails_the_card_and_files_go_along_as_attachments() {
+    let s = state("flow_hands_bot");
+    let h = hands(&s);
+    let ask = |bot, files: Vec<String>| BotAsk {
+        bot,
+        flow: "晨報".into(),
+        step: 2,
+        text: "整理".into(),
+        files,
+        key: format!("k-{bot}"),
+    };
+    let gone = h.start_bot(ask(99, vec![])).await.unwrap_err();
+    assert!(gone.0.contains("flow_bot_gone"));
+    let b = new_bot(&s, "寫作夥伴").await;
+    h.output(out(None, Some(b))).await.unwrap();
+    let file = s.db().list_files(FileFilter::default(), 1).await.unwrap()[0]
+        .id
+        .clone();
+    let thread = h.start_bot(ask(b, vec![file])).await.unwrap();
+    let t = s.db().get_thread(thread).await.unwrap().unwrap();
+    assert_eq!(t.title_custom.as_deref(), Some("〔工作流〕晨報 第 2 步"));
+    let first = s
+        .db()
+        .thread_history(thread)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.data.kind == "chat.user")
+        .unwrap();
+    assert!(
+        first.data.body.contains("晨報.md") && first.data.body.contains("整理"),
+        "{}",
+        first.data.body
+    );
+    let end = h.bot_answer(thread).await.unwrap_err();
+    assert!(end.0.contains("flow_bot_failed"), "no model: {}", end.0);
+}

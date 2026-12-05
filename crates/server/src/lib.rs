@@ -3,6 +3,7 @@
 mod api;
 mod auth;
 mod error;
+mod flow_hands;
 mod gateway;
 mod hand;
 mod hand_service;
@@ -83,6 +84,10 @@ pub async fn serve(
     // the host is a machine too, named after this computer (FR-mach-3)
     if let Err(e) = state.db().ensure_host_name(tls::hostname()).await {
         eprintln!("naming the host machine failed: {e}");
+    }
+    // runs a stop cut off are marked interrupted; the next in line starts (FR-wf-17)
+    if let Err(e) = state.flows().boot().await {
+        eprintln!("starting the workflows failed: {e}");
     }
     tokio::spawn(machine_events(state.clone()));
     tokio::spawn(daily_tls_upkeep(state.clone()));
