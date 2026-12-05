@@ -168,7 +168,7 @@ fn a_picture_a_tool_took_is_left_out_without_a_line() {
                 content: "畫面".into(),
                 is_error: false,
             },
-            super::super::shots::picture("p1", "image/jpeg", vec![1]),
+            super::super::shots::picture("p1", "image/jpeg", vec![1], false),
         ],
     };
     let out = without_images(&[shot]);

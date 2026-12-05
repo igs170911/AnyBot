@@ -16,6 +16,11 @@ mod context_tests;
 mod crash_tests;
 #[cfg(test)]
 mod cut_tests;
+mod describe;
+#[cfg(test)]
+mod describe_real_tests;
+#[cfg(test)]
+mod describe_tests;
 mod exec;
 #[cfg(test)]
 mod exec_tests;

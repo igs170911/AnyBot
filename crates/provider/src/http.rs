@@ -55,20 +55,19 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
         coded.unwrap_or_else(|| ErrorKind::from_status(status)),
         status,
     );
-    if let Some(said) = e["message"]
-        .as_str()
-        .map(str::trim)
-        .filter(|m| !m.is_empty())
-    {
+    // OpenAI puts {"error":{"message":…}}; xAI puts {"code":…,"error":"…"} with the words as the string itself
+    let message = e["message"].as_str().or_else(|| e.as_str());
+    if let Some(said) = message.map(str::trim).filter(|m| !m.is_empty()) {
         let said: String = said.chars().take(300).collect();
         err.message =
             anybot_core::coded("provider_said", &[("what", &err.message), ("said", &said)]);
     }
     let names_reasoning = matches!(status, 400 | 422)
         && (e["param"].as_str() == Some("reasoning_effort")
-            || e["message"]
-                .as_str()
-                .is_some_and(|m| m.contains("reasoning_effort")));
+            || message.is_some_and(|m| {
+                let m = m.to_ascii_lowercase();
+                m.contains("reasoning_effort") || m.contains("reasoningeffort")
+            }));
     Failure {
         err,
         retry_after,

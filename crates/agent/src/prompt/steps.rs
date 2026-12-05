@@ -217,6 +217,8 @@ impl Calls {
         let id = text(&b, "id");
         self.open.retain(|o| *o != id);
         let mut content = text(&b, "text");
+        // judged on the whole result, before it is collapsed
+        let shown = content.clone();
         if e.seq < collapse && content.chars().count() > COLLAPSE_OVER {
             content = collapsed_note(e.seq);
         }
@@ -229,7 +231,7 @@ impl Calls {
         // a picture the tool took goes with it (the newest few; older ones are a line) (#555)
         parts.extend(
             b.get("detail")
-                .and_then(|d| super::shots::part_for(e.seq, d, files)),
+                .and_then(|d| super::shots::part_for(e.seq, d, &shown, files)),
         );
         super::push_parts(out, Role::User, parts);
     }

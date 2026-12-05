@@ -29,7 +29,7 @@ export type StepPromptBody = { step: number; model: string | null; provider_id: 
 /** `step.model` (v1): what the model answered in a step */
 export type StepModelBody = { step: number; text: string; calls: { id: string; name: string; args: unknown }[]; thinking?: { text: string; signature: string; model: string } | null };
 /** `model.call` (v1): one call to a model: tokens, time, error */
-export type ModelCallBody = { provider_id: number; model: string; input: number; output: number; cache_read: number; cache_write: number; duration_ms: number; error_kind: string | null; error_message: string | null; est_input?: number | null };
+export type ModelCallBody = { provider_id: number; model: string; input: number; output: number; cache_read: number; cache_write: number; duration_ms: number; error_kind: string | null; error_message: string | null; est_input?: number | null; purpose?: string | null };
 /** `model.switched` (v1): the turn went on with a fallback model */
 export type ModelSwitchedBody = { from: { provider_id: number; model: string; label: string }; to: { provider_id: number; model: string; label: string }; reason: string };
 /** `tool.call` (v1): the model asked for a tool */

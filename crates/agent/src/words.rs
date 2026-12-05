@@ -235,6 +235,30 @@ pub fn no_machine(text: &str, names: &[String]) -> String {
     format!("沒有叫「{text}」的機器；有：{}", names.join("、"))
 }
 
+/// What a model that sees is asked about a picture for one that cannot (#586).
+pub fn describe_ask(task: &str) -> String {
+    format!(
+        "另一個看不到圖的模型正在做下面這件事，請替它看這張圖，用幾句話（不超過 150 字）說出和這件事有關的內容：\
+         畫面上有什麼、文字寫什麼、要找的東西在哪、狀態如何。只描述看到的，不要替它決定下一步。\n\n{task}"
+    )
+}
+pub fn describe_task(request: &str, last_call: &str) -> String {
+    let mut out = String::new();
+    if !request.is_empty() {
+        out.push_str(&format!("使用者最新的要求：{request}\n"));
+    }
+    if !last_call.is_empty() {
+        out.push_str(&format!("它剛做的最後一個工具呼叫：{last_call}\n"));
+    }
+    out
+}
+/// What stands in for a picture in the messages of the model that cannot see.
+pub fn described(name: &str, text: &str) -> String {
+    format!("[圖片「{name}」，這個模型看不到圖，由另一個模型看過後描述如下：\n{text}]")
+}
+/// Starts the line that gives the date at the head of a conversation.
+pub const ENV_LINE: &str = "【環境】";
+
 #[cfg(test)]
 mod tests {
     use super::*;

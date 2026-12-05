@@ -74,9 +74,14 @@ impl Turn<'_> {
             "duration_ms": ms(began),
         });
         let picture = match detail.as_ref().and_then(crate::prompt::shots::picture_id) {
-            Some(id) => crate::prompt::shots::read(db, id)
-                .await?
-                .map(|(bytes, mime)| crate::prompt::shots::picture(id, &mime, bytes)),
+            Some(id) => {
+                let short = detail
+                    .as_ref()
+                    .is_some_and(|d| crate::prompt::shots::words_fall_short(&text, d));
+                crate::prompt::shots::read(db, id)
+                    .await?
+                    .map(|(bytes, mime)| crate::prompt::shots::picture(id, &mime, bytes, short))
+            }
             None => None,
         };
         if let Some(d) = detail {

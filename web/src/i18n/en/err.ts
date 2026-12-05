@@ -298,6 +298,8 @@ export const err: Messages["err"] = {
   reason_temporary: "service busy",
   note_no_vision:
     "This model cannot see pictures, so it was asked again without them",
+  note_no_vision_add:
+    "This model cannot see pictures, so it was asked again without them. Add a fallback model that can see pictures and it will describe them",
   note_summary_failed: "Summarizing did not work; it will be tried again later",
   note_too_long_images:
     "The conversation is too long; asking again without the pictures",
