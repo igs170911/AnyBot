@@ -251,7 +251,7 @@ export async function fakeService(
 export type Fake = Awaited<ReturnType<typeof fakeService>>;
 
 /** The real test model (husky, an OpenAI-compatible vLLM). Fails loudly when its files are missing. */
-function realConfig(which: "husky" | "xai") {
+export function realConfig(which: "husky" | "xai") {
   const dir = path.join(os.homedir(), ".config/anybot-dev");
   const read = (f: string) => {
     try {

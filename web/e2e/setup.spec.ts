@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { type Browser, expect, test } from "@playwright/test";
-import { fakeService, PASSWORD, SCREENS, startServer } from "./helpers";
+import { PASSWORD, realConfig, SCREENS, startServer } from "./helpers";
 
 /** A server on an empty data folder, the way a first run looks. */
 async function fresh(browser: Browser, name: string) {
@@ -19,7 +19,7 @@ async function fresh(browser: Browser, name: string) {
 
 // FR-set-29
 test("three_steps_then_chat", async ({ browser }) => {
-  const svc = await fakeService();
+  const husky = realConfig("husky");
   const { server, ctx } = await fresh(browser, "setup");
   try {
     const page = await ctx.newPage();
@@ -39,11 +39,11 @@ test("three_steps_then_chat", async ({ browser }) => {
     await page.screenshot({ path: `${SCREENS}/setup-2.png` });
 
     await page.getByRole("button", { name: /雲端 API/ }).click();
-    await page.getByLabel("金鑰").fill("sk-fake");
-    await page.getByLabel("網址").fill(svc.url);
+    await page.getByLabel("金鑰").fill(husky.key);
+    await page.getByLabel("網址").fill(husky.url);
     await expect(page.getByRole("button", { name: "下一步" })).toBeDisabled();
     await page.getByRole("button", { name: "測試連線" }).click();
-    await expect(page.getByText("連上了，找到 1 個模型")).toBeVisible();
+    await expect(page.getByText(/連上了，找到 \d+ 個模型/)).toBeVisible();
     await page.getByRole("button", { name: "下一步" }).click();
 
     await expect(
@@ -57,8 +57,9 @@ test("three_steps_then_chat", async ({ browser }) => {
     const box = page.getByLabel("訊息");
     await box.fill("嗨");
     await box.press("Enter");
-    await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
-    expect(svc.models).toEqual(["m"]);
+    await expect(page.locator(".reply .text")).not.toHaveText("", {
+      timeout: 60_000,
+    });
 
     // a folder that is in use never shows the steps again
     await page.reload();
@@ -69,7 +70,6 @@ test("three_steps_then_chat", async ({ browser }) => {
   } finally {
     await ctx.close();
     await server.stop();
-    await svc.stop();
   }
 });
 
@@ -77,7 +77,7 @@ test("three_steps_then_chat", async ({ browser }) => {
 test("step_three_survives_reload_and_back_keeps_service", async ({
   browser,
 }) => {
-  const svc = await fakeService();
+  const husky = realConfig("husky");
   const { server, ctx } = await fresh(browser, "setup-back");
   try {
     const setup = await ctx.request.post("/api/auth/setup", {
@@ -85,7 +85,12 @@ test("step_three_survives_reload_and_back_keeps_service", async ({
     });
     expect(setup.ok()).toBeTruthy();
     const made = await ctx.request.post("/api/providers", {
-      data: { name: "甲", protocol: "openai", base_url: svc.url },
+      data: {
+        name: "甲",
+        protocol: "openai",
+        base_url: husky.url,
+        key: husky.key,
+      },
     });
     expect(made.ok()).toBeTruthy();
     const page = await ctx.newPage();
@@ -108,6 +113,5 @@ test("step_three_survives_reload_and_back_keeps_service", async ({
   } finally {
     await ctx.close();
     await server.stop();
-    await svc.stop();
   }
 });

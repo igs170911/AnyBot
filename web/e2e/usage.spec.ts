@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS, startServer } from "./helpers";
+import { login, makeBot, SCREENS, startServer } from "./helpers";
 
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-usage-data");
 
@@ -18,7 +18,6 @@ test("usage_section_shows_allowance_and_this_week", async ({ browser }) => {
   mkdirSync(DIR, { recursive: true });
   writeFileSync(`${DIR}/master.key`, "ab".repeat(32), { mode: 0o600 });
   const server = await startServer(DIR);
-  const fake = await fakeService();
   const context = await browser.newContext({
     baseURL: server.url,
     viewport: { width: 1440, height: 900 },
@@ -26,10 +25,9 @@ test("usage_section_shows_allowance_and_this_week", async ({ browser }) => {
   try {
     await login(context);
     await agent(context);
-    await api(context, fake);
+    await api(context);
   } finally {
     await context.close();
-    await fake.stop();
     await server.stop();
   }
 });
@@ -119,11 +117,8 @@ async function agent(context: BrowserContext) {
   await shot(page, "usage-agent");
 }
 
-async function api(
-  context: BrowserContext,
-  fake: Awaited<ReturnType<typeof fakeService>>,
-) {
-  await makeBot(context, "用量乙", [fake]);
+async function api(context: BrowserContext) {
+  await makeBot(context, "用量乙", ["husky"]);
   await say(context, "用量乙");
   // the call is logged just after the reply ends
   await expect
@@ -148,7 +143,7 @@ async function api(
   await expect(panel).toContainText("這家沒有提供剩餘額度");
   await expect(panel.getByRole("button", { name: "重新整理" })).toHaveCount(0);
   await expect(panel.locator("tbody tr")).toHaveCount(1);
-  await expect(panel.locator("tbody tr")).toContainText("m");
+  await expect(panel.locator("tbody tr")).toContainText("husky");
   await shot(page, "usage-api");
 }
 

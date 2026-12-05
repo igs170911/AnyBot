@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS, startServer } from "./helpers";
+import { login, makeBot, SCREENS, startServer } from "./helpers";
 
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-paging-data");
 
@@ -18,12 +18,11 @@ test("history_loads_50_messages_and_more_when_scrolled_to_the_top", async ({
   rmSync(DIR, { recursive: true, force: true });
   mkdirSync(DIR, { recursive: true });
   writeFileSync(`${DIR}/master.key`, "ab".repeat(32), { mode: 0o600 });
-  const svc = await fakeService();
   let server = await startServer(DIR);
   try {
     let ctx = await browser.newContext({ baseURL: server.url });
     await login(ctx);
-    const bot = await makeBot(ctx, "長史乙", [svc]);
+    const bot = await makeBot(ctx, "長史乙", ["husky"]);
     const t = (await (
       await ctx.request.get(`/api/bots/${bot}/thread`)
     ).json()) as {
@@ -79,17 +78,15 @@ test("history_loads_50_messages_and_more_when_scrolled_to_the_top", async ({
     await ctx.close();
   } finally {
     await server.stop();
-    await svc.stop();
   }
 });
 
 // FR-thr-8
 test("search_names_and_scope", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    const a = await makeBot(context, "搜尋甲", [svc]);
-    const b = await makeBot(context, "搜尋乙", [svc]);
+    const a = await makeBot(context, "搜尋甲", ["husky"]);
+    const b = await makeBot(context, "搜尋乙", ["husky"]);
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const [bot, title] of [
       [a, "報價討論"],
@@ -125,7 +122,6 @@ test("search_names_and_scope", async ({ page, context }) => {
     await hits.filter({ hasText: "報價流程" }).click();
     await expect(page).toHaveURL(new RegExp(`#/chat/${b}/\\d+$`));
   } finally {
-    await svc.stop();
   }
 });
 
@@ -134,21 +130,21 @@ test("title_is_made_by_the_bot_model_without_a_summary_model", async ({
   page,
   context,
 }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    const bot = await makeBot(context, "取名甲", [svc]);
+    const bot = await makeBot(context, "取名甲", ["husky"]);
     await page.goto(`/#/chat/${bot}`);
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
+    const before = await page.title();
     const box = page.getByLabel("訊息");
-    const first = "請幫我把這份很長很長的季度報告整理成三個重點並且附上數字";
+    const first = "請用兩句話介紹台北一〇一大樓，不要問我問題";
     await box.fill(first);
     await box.press("Enter");
-    await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
+    await expect(page.locator(".reply .text")).not.toHaveText("", {
+      timeout: 60_000,
+    });
     // no summary model: the Bot's own model names the thread
-    await expect(page).toHaveTitle(/^測試標題 · /);
-    expect(svc.asked.length).toBe(1);
+    await expect.poll(() => page.title(), { timeout: 60_000 }).not.toBe(before);
   } finally {
-    await svc.stop();
   }
 });
