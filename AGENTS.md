@@ -49,7 +49,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 6. 不准在程式碼裡關掉檢查（`#[allow`、`#[expect`、`biome-ignore`、`@ts-ignore`、`@ts-expect-error`）：改程式讓它過。
 7. 規格沒寫、舊版也看不出來的行為，不要猜：票設 1，寫進「卡住」。
 8. **測試以真的為主（使用者 12-05：「全部測試都用真的，用模擬的總有點差」，#585）**：
-   - **模型**：打 husky（`http://100.64.0.5:8880/v1`，OpenAI 相容，模型 `husky`／`kleekai`／`malamute`，都不收圖片）。網址和金鑰只從 `~/.config/anybot-dev/husky.url`、`husky.key` 讀（測試和 e2e 用；**不准**寫進 repo、日誌、截圖、測試輸出）。其他雲端 API 和真金鑰仍要先問使用者。
+   - **模型**：打 husky（`http://100.64.0.5:8880/v1`，OpenAI 相容，模型 `husky`／`kleekai`／`malamute`，都不收圖片）。網址和金鑰只從 `~/.config/anybot-dev/husky.url`、`husky.key` 讀（測試和 e2e 用；**不准**寫進 repo、日誌、截圖、測試輸出）。**要看圖片的**（截圖、圖片附件）打 Grok：`grok-4.20-0309-non-reasoning`，網址和金鑰在 `~/.config/anybot-dev/xai.url`、`xai.key`（要錢：只在需要圖片時用、步數設上限）。其他雲端 API 和真金鑰仍要先問使用者。
    - **外接 Agent**：真的 `claude`、`codex`、`gemini`（用使用者的帳號額度：選最便宜的模型、每家只跑少量短的一輪）。
    - **螢幕**：ai 這台（就是開發這台）的真桌面、Mac 手腳 100.64.0.2；螢幕相關的票要通過「真桌面情境評測」（`target/computer-eval/` 的報告，每個情境都要真的做成）才算完成。真桌面同一時間只一個（`flock target/real-desktop.lock`）；用之前先 `notify-send`，跑完關掉自己開的視窗，不碰使用者原本開著的視窗和帳號。
    - **瀏覽器**：真的 Chromium、公開網站；不登入使用者的帳號、不解驗證碼、不偽裝。
