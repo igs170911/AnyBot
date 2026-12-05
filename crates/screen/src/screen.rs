@@ -39,15 +39,10 @@ struct Shared {
     looked: Mutex<Option<Looked>>,
     /// The latest quick picture, whoever took it: what the screen looked like just before an action.
     seen_last: Mutex<Option<Frame>>,
-    /// Held while the elements are read behind an action's back (#538); a look waits for it.
-    reading: Arc<tokio::sync::Mutex<()>>,
     /// The last look was given again without reading: the next one on the same picture reads.
     kept_twice: std::sync::atomic::AtomicBool,
-    /// A reading behind an action's back is waiting to start.
-    queued: std::sync::atomic::AtomicBool,
-    /// Text typed into a field, to be found in it by the look read next; and a text found missing, to be told.
+    /// Text typed into a field, to be found in it by the look after the action (#564).
     typed: Mutex<Option<crate::typed::Typed>>,
-    missed: Mutex<Option<String>>,
 }
 
 /// The screen tool's state; cheap to clone.
@@ -66,6 +61,8 @@ pub(crate) struct Seen {
     pub view: View,
     /// Screen pixels to one pixel of the picture the model gets.
     pub scale: f64,
+    /// A code only a person may read is on the screen (its picture covered): the number of its field, if any (#585).
+    pub captcha: Option<Option<u32>>,
 }
 
 /// What the gate is told about an action on the screen (FR-scr-10).
@@ -137,10 +134,7 @@ impl Screen {
 
     /// `Ok` when the backend works, else the reason as the model reads it.
     pub(crate) async fn ready(&self) -> Result<(), String> {
-        // while the elements are read the driver is busy and surely works: it is not asked again meanwhile
-        if lock(&self.shared.ready_until).is_some_and(|t| t > Instant::now())
-            || self.shared.reading.try_lock().is_err()
-        {
+        if lock(&self.shared.ready_until).is_some_and(|t| t > Instant::now()) {
             return Ok(());
         }
         match self.backend.status().await {
@@ -162,49 +156,14 @@ impl Screen {
         Ok(f)
     }
 
-    /// Wait until the elements read behind an action's back are read.
-    async fn wait_reading(&self) {
-        drop(self.shared.reading.lock().await);
-    }
-
-    /// Read the elements behind the action's back, once the screen settles, so the next look has them (#538).
-    fn read_behind(&self) {
-        // one reading waits at most: actions quicker than a reading do not pile readings up for the next look to wait for
-        if self.shared.queued.swap(true, Ordering::AcqRel) {
-            return;
-        }
-        let s = self.clone();
-        let reading = self.shared.reading.clone();
-        let held = reading.clone().try_lock_owned();
-        tokio::spawn(async move {
-            let _held = match held {
-                Ok(h) => h,
-                Err(_) => reading.lock_owned().await,
-            };
-            // what is done from now on is seen by a reading after this one
-            s.shared.queued.store(false, Ordering::Release);
-            if let Ok(shot) = s.settled().await
-                && let Some(t) = lock(&s.shared.typed).take()
-            {
-                *lock(&s.shared.missed) = crate::typed::missing(&t, &shot);
-            }
-        });
-    }
-
-    /// Text was typed into the field `field`: the look read next checks that it is there (#564).
+    /// Text was typed into the field `field`: the look after the action checks that it is there (#564).
     pub(crate) fn expect_typed(&self, field: String, text: String) {
         *lock(&self.shared.typed) = Some(crate::typed::Typed { field, text });
-    }
-
-    /// The text a look found missing from the field it was typed into, once.
-    pub(crate) fn take_missed(&self) -> Option<String> {
-        lock(&self.shared.missed).take()
     }
 
     /// The last full look while it may still be used for what an action points at: not old, with elements, and with
     /// the same program and window in front as now.
     pub(crate) async fn kept(&self) -> Option<Shot> {
-        self.wait_reading().await;
         let shot = {
             let looked = lock(&self.shared.looked);
             let l = looked.as_ref()?;
@@ -214,29 +173,25 @@ impl Screen {
         (front == shot.front).then_some(shot)
     }
 
-    /// What an action did, told without a picture (#538): a quick look a moment later says whether the screen and the
-    /// program in front changed; the elements are read behind its back for the next look.
-    pub(crate) async fn outcome(&self, ctx: &ToolContext, what: String) -> crate::Outcome {
+    /// What an action did (OLD AnyBot's step result, #585): once the screen settles its elements are read, so the model
+    /// is told in the same call what came, went and changed, with their numbers, and the whole list when the window or
+    /// the page changed; no picture (#538: a picture only with `screenshot`). `args` are the action's, for how long typed
+    /// text is given to catch up.
+    pub(crate) async fn after(
+        &self,
+        ctx: &ToolContext,
+        what: String,
+        args: &serde_json::Value,
+    ) -> Result<(crate::Outcome, Seen), String> {
         let before = lock(&self.shared.seen_last).clone();
         let front_before = self.last_front(ctx.bot_id);
-        tokio::time::sleep(self.settle).await;
-        let now = self.glance().await.ok();
-        let front = self.backend.front().await.ok();
-        if let Some(f) = &front {
-            // the Bot is told what is in front now: keys go to it without another look (FR-scr-6)
-            if let Some(t) = lock(&self.shared.tables).get_mut(&ctx.bot_id) {
-                t.saw_front(f);
-            }
-        }
-        let missed = self.take_missed();
-        self.read_behind();
-        crate::Outcome {
-            missed,
-            what,
-            before: front_before,
-            now: front,
-            moved: before.zip(now).map(|(b, n)| !b.nearly(&n)),
-        }
+        tokio::time::sleep(self.typing_wait(args)).await;
+        let shot = self.settled().await?;
+        let typed = lock(&self.shared.typed).take();
+        let missed = typed.and_then(|t| crate::typed::missing(&t, &shot));
+        let seen = self.see(ctx, shot).await;
+        let o = crate::outcome::of(what, front_before, before.as_ref(), missed, &seen);
+        Ok((o, seen))
     }
 
     /// Read the screen with its elements (with `frame`, a quick picture just taken, as its picture when the backend can),
@@ -259,7 +214,6 @@ impl Screen {
     /// full look, that look is still true and is not made again (#533); when they are not, the elements are read again,
     /// so a number from an old look never points at what is there now (#538).
     pub(crate) async fn shot(&self) -> Result<Shot, String> {
-        self.wait_reading().await;
         let glance = self.glance().await.ok();
         let same = glance.as_ref().and_then(|g| {
             let looked = lock(&self.shared.looked);
@@ -337,15 +291,23 @@ impl Screen {
         if Self::masking(ctx).await {
             redact::mask(&mut shot);
         }
+        // a code only a person may read is covered whatever the setting: the model never solves it (#585)
+        let code = crate::captcha::cover(&mut shot);
         let (_, _, scale) = fit(shot.frame.w, shot.frame.h);
         let mut tables = lock(&self.shared.tables);
         let table = tables.entry(ctx.bot_id).or_default();
         let delta = table.update(&shot);
+        let view = table.view().clone();
+        let captcha = code.map(|c| {
+            c.field
+                .and_then(|k| view.0.iter().find(|e| e.el.key == k).map(|e| e.n))
+        });
         Seen {
             shot,
             delta,
-            view: table.view().clone(),
+            view,
             scale,
+            captcha,
         }
     }
 
@@ -358,7 +320,6 @@ impl Screen {
     /// Look now and read the elements again even when the picture is the one of the last look: a program can fill in its
     /// elements after its picture is drawn (#538: a page that just opened).
     pub(crate) async fn look_again(&self, ctx: &ToolContext) -> Result<Seen, String> {
-        self.wait_reading().await;
         let shot = self.read(None).await?;
         Ok(self.see(ctx, shot).await)
     }

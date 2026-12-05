@@ -64,14 +64,16 @@ async fn a_number_stays_while_the_element_is_there_and_what_changed_is_told() {
         "{}",
         out.text
     );
-    // the action answers in words; what came and went is told by the next look (#538)
-    let look = w.shot().await;
+    // the action answers in words, with what came and went and their numbers, and the new window's list (#585)
     assert!(
-        look.text.contains("多了：") && look.text.contains("不見了："),
+        out.text.contains("多了：")
+            && out.text.contains("不見了：")
+            && out.text.contains("] report.txt"),
         "{}",
-        look.text
+        out.text
     );
-    assert!(num(&look.text, "report.txt") > open, "{}", look.text);
+    assert!(num(&out.text, "report.txt") > open, "{}", out.text);
+    assert!(out.detail.is_none());
     w.call(json!({"action": "click", "name": "Calculator"}))
         .await;
     let back = w.shot().await;
@@ -158,7 +160,7 @@ async fn a_click_that_changes_nothing_is_told_so() {
 
 // FR-scr-8, FR-scr-9
 #[test]
-fn the_tool_has_nine_actions_and_none_of_the_removed_ones() {
+fn the_tool_has_ten_actions_and_none_of_the_removed_ones() {
     assert_eq!(
         ACTIONS,
         [
@@ -170,6 +172,7 @@ fn the_tool_has_nine_actions_and_none_of_the_removed_ones() {
             "scroll",
             "drag",
             "open_app",
+            "wait",
             "batch"
         ]
     );

@@ -100,6 +100,7 @@ async fn hand_code_over(e: &mut Eval, code: &str) {
             .act_by_person(Act::Type {
                 text: typed,
                 into: None,
+                replace: false,
             })
             .await;
         let b = native

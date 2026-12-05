@@ -8,26 +8,56 @@ use crate::backend::NotReady;
 /// Words that say a number next to them is a one-time code (traditional and simplified).
 pub const OTP_ZH: &str = "驗證碼";
 pub const OTP_CN: &str = "验证码";
+pub const AUTH_CODE_ZH: &str = "認證碼";
+pub const AUTH_CODE_CN: &str = "认证码";
 
 pub const DESC: &str = "看一台機器的螢幕、用滑鼠和鍵盤操作桌面程式。這是最後的辦法：能用指令、網頁（browser）或程式自己的介面做的事，不要用它，因為它最慢也最容易點錯。";
-pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號；點、打字、按鍵、捲動做完只回文字（做了什麼、最前面的程式和視窗換了沒、畫面有沒有變），要看新的畫面和編號就再 screenshot（動作後已經在背景讀好，很快）；點和打字優先用編號（id）或元件上的字（name），最後才用座標（x、y，用截圖上的像素）。";
+pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（打開程式或網頁後，回來的結果已經附上編號清單，可以直接用）。點、打字、按鍵、捲動做完會回：做了什麼、最前面的程式和視窗換了沒、畫面上多了／不見了／變了哪些元件（附編號，欄位附內容），視窗或網頁換了就附整份編號清單；不附圖片。所以照這些文字就能接著做，不用每一步都 screenshot；要看圖（版面、顏色、圖片上的東西）才 screenshot。點和打字優先用編號（id）或元件上的字（name），最後才用座標（x、y，用截圖上的像素）。在輸入欄 type 會先清掉欄位裡原本的字再打（要接在後面打就加 append: true）。要等東西出現或消失（載入、轉圈）用 wait（text 或 gone，timeout 秒數），不要一直 screenshot。";
 pub const NOTE_KEYS: &str =
     "key 和沒有指定欄位的 type 只會送到截圖時最前面的程式；中途換了程式就不送。";
-pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟可以用 batch 一次做完，每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
-pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。其他事情自己決定，不要問。不要替他打密碼。";
+pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完，最快：填表單時把每一格的 type、勾選放進同一個 batch（不要一格一個呼叫），看回來的「變了」確認每一格的內容都對，再送出（送出也可以放在同一個 batch 的最後一步）。不要重新整理（reload）填到一半的表單，會全部清掉；哪一格錯了就只重打那一格。每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
+pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、不要說出或重複圖上的字、不要猜、不要自己打、不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。不要替他打密碼。";
 pub const NOTE_OPEN: &str = "要開程式（瀏覽器、LibreOffice…）、或用程式打開檔案或網頁給使用者看：一律用 open_app，app 寫程式名（例如 chromium），要開檔案就加 file（檔案路徑，要有讀取權限），要開網頁就把網址（https://…）放在 file；不要用 shell 開有視窗的程式，會被沙盒擋掉。要用別台機器的螢幕就加 machine。要用使用者的登入上網站（註冊、下單、發文、填表）：open_app 打開使用者平常的瀏覽器（例如 chromium、google-chrome），不要加任何參數，在裡面像人一樣操作。";
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
 pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點擊和按鍵都不會送出）；要操作的程式請先切到前面（open_app）。";
-pub const SCREEN_MOVED: &str = "畫面變了；要看新的畫面和編號就 screenshot。";
+pub const ONLY_PIXELS: &str =
+    "畫面變了，但可以操作的元件和它們的字都沒變（可能只是勾選、顏色或圖片）；要確認就 screenshot。";
 pub const SAME_SCREEN: &str = "畫面跟上一步一樣，這個動作可能沒有作用。";
 pub const ELEMENTS_HEAD: &str = "可以操作的元件（用編號指定）：";
 pub const NO_ELEMENTS: &str = "畫面上沒有讀到可以操作的元件，只能看圖用座標。";
 pub const FIELD_VALUE: &str = " 內容：";
 pub const NO_LOOK_YET: &str = "還沒有截過圖。先用 screenshot 看一下畫面。";
+/// A number given before any look: nothing was done, and the look is given at once (#585).
+pub const NO_LOOK_SHOWN: &str = "還沒看過畫面，編號是猜的，所以這一步什麼都沒有做（沒有點、沒有打字）。下面是現在的畫面和編號，照它再做一次。";
+/// The name a covered code picture is listed by.
+pub const COVERED_CODE: &str = "驗證碼圖片（已遮住，只有使用者能看）";
+/// Typing into the field of a code only a person may read.
+pub const CAPTCHA_NO_TYPE: &str = "沒有打字：這是驗證碼，只能由使用者自己看圖輸入。現在用 hand_over_computer 請他輸入並送出（done_when 寫送出後會出現的字）。";
+
+/// A look shows a code only a person may read (#585).
+pub fn captcha_seen(field: Option<u32>) -> String {
+    let at = field.map_or(String::new(), |n| format!("（輸入欄 [{n}]）"));
+    format!(
+        "畫面上有驗證碼{at}，圖已經遮住：驗證碼只能由使用者自己看圖輸入，你不要猜、不要打字、不要按送出。現在就呼叫 hand_over_computer（instruction：請在畫面上輸入驗證碼並送出；done_when：送出後會出現的字），他做完你會收到新畫面再接著做。"
+    )
+}
 pub const NO_ACTION: &str =
-    "action 要寫 screenshot、zoom、click、type、key、scroll、drag、open_app 或 batch";
+    "action 要寫 screenshot、zoom、click、type、key、scroll、drag、open_app、wait 或 batch";
+pub const NEED_WAIT: &str = "wait 要給 text（等它出現）或 gone（等它消失）";
+
+/// `wait` saw what it waited for, after `ms`.
+pub fn waited(want: &str, gone: bool, ms: u128) -> String {
+    let how = if gone { "消失" } else { "出現" };
+    format!("等到「{want}」{how}了（{:.1} 秒）", ms as f64 / 1000.0)
+}
+
+/// `wait` gave up after `secs`.
+pub fn wait_timeout(want: &str, gone: bool, secs: u64) -> String {
+    let how = if gone { "還在" } else { "還沒出現" };
+    format!("等了 {secs} 秒，「{want}」{how}")
+}
 pub const NEED_TARGET: &str = "要給 id、name 或 x 和 y 其中一種";
 pub const NEED_TEXT: &str = "type 要給 text";
 pub const NEED_KEY: &str = "key 要給按鍵，例如 ctrl+s";
@@ -37,7 +67,7 @@ pub const REGION_EMPTY: &str = "這一塊不在畫面上";
 pub const NEED_STEPS: &str = "batch 要給 2 到 16 個步驟 steps";
 pub const BATCH_NO_APP: &str =
     "batch 裡不能切換程式（open_app、alt+tab、super 這類鍵）；先用 open_app 切過去再 screenshot";
-pub const BATCH_NESTED: &str = "batch 裡不能再放 batch，也不能放 screenshot";
+pub const BATCH_NESTED: &str = "batch 裡不能再放 batch，也不能放 screenshot、zoom 或 wait";
 
 pub fn not_ready(n: &NotReady) -> String {
     let text = |k: &str| {
@@ -227,11 +257,13 @@ pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
 }
 
 /// `hand_over_computer` (#562): the tool, its arguments and what it says when the person is done.
-pub const HAND_DESC: &str = "請使用者在螢幕上親手做一步：只用在登入（帳號密碼）、驗證碼（含拼圖、簡訊或 email 驗證）、確認付款、送出後收不回的事。先把畫面帶到那一步（打開那一頁、點到要輸入的地方），再呼叫。使用者會在聊天看到一張卡和即時畫面；做完時你會自動收到新的畫面，不用他按按鈕，然後接著做。其他事情自己決定，不要找使用者。";
+pub const HAND_DESC: &str = "請使用者在螢幕上親手做一步：只用在登入（帳號密碼）、驗證碼（含拼圖、簡訊或 email 驗證；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、送出後收不回的事。先把畫面帶到那一步（打開那一頁、點到要輸入的地方），再呼叫。使用者會在聊天看到一張卡和即時畫面；做完時你會自動收到新的畫面，不用他按按鈕，然後接著做。其他事情自己決定，不要找使用者。";
 pub const HAND_INSTRUCTION: &str = "要使用者做什麼，一句話（例如：請在右邊的視窗輸入簡訊驗證碼）";
 pub const HAND_DONE_WHEN: &str =
     "做完之後畫面上會出現的字（例如「註冊完成」「訂單已成立」、或下一頁的標題）；看到就自動接著做";
 pub const HAND_DONE: &str = "我完成了";
+/// What separates the ways a `done_when` says the screen could look ("A或B", "A、B", "A/B").
+pub const DONE_WHEN_OR: &[char] = &['或', '、', '，', ',', '/', '／'];
 pub const HAND_SKIP: &str = "跳過";
 pub const HAND_SKIPPED: &str =
     "使用者選擇跳過這一步。不要再要求同一件事；照現在的狀況繼續，或說明做不到的部分。";

@@ -128,7 +128,8 @@ async fn input_needs_taken_and_lands_in_screen_pixels() {
             },
             Act::Type {
                 text: "你好".into(),
-                into: None
+                into: None,
+                replace: false,
             },
         ]
     );

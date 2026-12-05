@@ -85,7 +85,31 @@ type Log = Arc<Mutex<Vec<Call>>>;
 #[derive(Clone)]
 pub struct Person {
     pub delay: Duration,
+    /// The field the person clicks into and empties first (select all), as a person does, by the text on it.
+    pub field: Option<&'static str>,
     pub acts: Vec<Act>,
+}
+
+/// Click into the field named `name` and select what is in it, so what the person types replaces it.
+async fn into_field(native: &Native, name: &str) {
+    let Ok(shot) = native.shot().await else {
+        return;
+    };
+    let Some(e) = shot.elements.iter().find(|e| e.name == name) else {
+        return;
+    };
+    let click = Act::Click {
+        at: e.rect.center(),
+        element: None,
+        right: false,
+        double: false,
+        mods: Vec::new(),
+    };
+    let _ = native.act_by_person(click).await;
+    let all = Act::Key {
+        combo: "ctrl+a".to_owned(),
+    };
+    let _ = native.act_by_person(all).await;
 }
 
 /// A tool with its calls written down; the person's windows are never pressed into (as in the scripted runs), and a
@@ -139,6 +163,9 @@ impl Tool for Watched {
                     let (questions, thread) = (self.questions.clone(), ctx.thread_id);
                     tokio::spawn(async move {
                         tokio::time::sleep(p.delay).await;
+                        if let Some(name) = p.field {
+                            into_field(&native, name).await;
+                        }
                         for act in p.acts {
                             let _ = native.act_by_person(act).await;
                         }

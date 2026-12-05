@@ -7,6 +7,7 @@
 mod act;
 mod backend;
 mod batch;
+mod captcha;
 mod cua;
 mod desktop;
 mod frame;
@@ -34,6 +35,7 @@ mod table;
 pub mod test_support;
 mod tool;
 mod typed;
+mod wait;
 #[cfg(target_os = "linux")]
 mod wlr;
 #[cfg(target_os = "linux")]

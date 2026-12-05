@@ -2,6 +2,7 @@
 
 mod act;
 mod batch;
+mod captcha;
 mod cua_used;
 mod handover;
 mod more;
@@ -10,3 +11,4 @@ mod provision;
 mod secure;
 mod see;
 mod support;
+mod wait;

@@ -150,6 +150,22 @@ async fn aim(
     Ok((seen, hit, to))
 }
 
+/// Whether `e` is a field of one line (an entry, a password, a search box), whose text a person replaces by selecting
+/// it all first; not a document or a cell of text, where select-all takes the whole thing.
+fn one_line(e: &crate::backend::Element) -> bool {
+    let role = e.role.to_lowercase();
+    [
+        "entry",
+        "text field",
+        "password",
+        "search",
+        "combo box",
+        "spin button",
+    ]
+    .iter()
+    .any(|r| role.contains(r))
+}
+
 fn has_target(args: &Value) -> bool {
     ["id", "name", "x"].iter().any(|k| args.get(*k).is_some())
 }
@@ -239,14 +255,27 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
     let typed = text(args, "text").ok_or(words::NEED_TEXT)?.to_owned();
     if has_target(args) {
         let (seen, hit, _) = aim(s, ctx, args, false).await?;
+        // a code only a person may read is never typed by the Bot (#585)
+        if seen.captcha.is_some()
+            && hit
+                .el
+                .as_ref()
+                .is_some_and(|e| crate::captcha::is_code_field(&e.el))
+        {
+            return Err(words::CAPTCHA_NO_TYPE.to_owned());
+        }
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
         let what = hit.describe();
         let field = hit.el.as_ref().map(|e| e.el.key.clone());
+        // a one-line field's old text is replaced, as a person selects it first; `append` keeps it (OLD AnyBot)
+        let replace = hit.el.as_ref().is_some_and(|e| one_line(&e.el))
+            && args.get("append").and_then(Value::as_bool) != Some(true);
         send(
             s,
             Act::Type {
                 text: typed.clone(),
                 into: hit.el.map(|e| e.el),
+                replace,
             },
         )
         .await?;
@@ -256,12 +285,17 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         return Ok(words::done(&words::typed_into(&what)));
     }
     let front = in_front(s, ctx).await?;
+    // typed into whatever has the focus: with a code only a person may read on the screen, that may be its field
+    if s.kept().await.is_some_and(|k| crate::captcha::shown(&k)) {
+        return Err(words::CAPTCHA_NO_TYPE.to_owned());
+    }
     ask_front(s, ctx, &front).await?;
     send(
         s,
         Act::Type {
             text: typed,
             into: None,
+            replace: false,
         },
     )
     .await?;

@@ -10,6 +10,7 @@ use crate::batch;
 use crate::frame::smaller;
 use crate::report::{elements_in, report, save_png};
 use crate::screen::{Facts, Screen};
+use crate::wait;
 use crate::words;
 
 /// The names of the actions, in the order the model reads them.
@@ -22,6 +23,7 @@ pub const ACTIONS: &[&str] = &[
     "scroll",
     "drag",
     "open_app",
+    "wait",
     "batch",
 ];
 
@@ -37,7 +39,7 @@ fn properties() -> Map<String, Value> {
         "button": { "type": "string", "enum": ["left", "right"], "description": "click" },
         "double": { "type": "boolean", "description": "click: twice" },
         "mods": { "type": "array", "items": { "type": "string" }, "description": "click: keys held down (ctrl, shift, alt)" },
-        "text": { "type": "string", "description": "type: what to type; with id or name the field is clicked first" },
+        "text": { "type": "string", "description": "type: what to type; with id or name the field is clicked first and what it held is replaced; wait: text to wait for" },
         "key": { "type": "string", "description": "key: a combination such as ctrl+s or Enter" },
         "direction": { "type": "string", "enum": ["down", "up"], "description": "scroll" },
         "amount": { "type": "integer", "description": "scroll: notches, 1 to 20 (default 3)" },
@@ -50,7 +52,10 @@ fn properties() -> Map<String, Value> {
         "w": { "type": "integer", "description": "zoom: width of the region" },
         "h": { "type": "integer", "description": "zoom: height of the region" },
         "scale": { "type": "number", "description": "zoom: how many times larger (at most 4, default 2)" },
-        "expect": { "type": "string", "description": "batch step: text that should be on the screen after it" }
+        "expect": { "type": "string", "description": "batch step: text that should be on the screen after it" },
+        "append": { "type": "boolean", "description": "type: add to what the field holds instead of replacing it" },
+        "gone": { "type": "string", "description": "wait: text to wait to disappear" },
+        "timeout": { "type": "integer", "description": "wait: seconds, 1 to 60 (default 10)" }
     });
     let mut map = fields.as_object().cloned().unwrap_or_default();
     map.insert(
@@ -94,14 +99,7 @@ async fn screenshot(s: &Screen, ctx: &ToolContext) -> Result<ToolOutput, String>
     };
     s.ask(ctx, "look", &f).await?;
     let seen = s.look(ctx).await?;
-    let missed: Vec<String> = s
-        .take_missed()
-        .iter()
-        .map(|m| words::typed_missing(m))
-        .collect();
-    let mut out = report(ctx, &seen, &missed, false).await;
-    out.is_error |= !missed.is_empty();
-    Ok(out)
+    Ok(report(ctx, &seen, &[], false).await)
 }
 
 /// A region of the screen, enlarged to read small text.
@@ -146,17 +144,38 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
     Ok(ToolOutput::ok(said).with_detail(detail))
 }
 
+/// Whether the arguments (or a batch's steps) name an element by a number.
+fn names_a_number(args: &Value) -> bool {
+    let own = ["id", "to_id"].iter().any(|k| args.get(*k).is_some());
+    let steps = args
+        .get("steps")
+        .and_then(Value::as_array)
+        .is_some_and(|l| l.iter().any(names_a_number));
+    own || steps
+}
+
 async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
     s.ready().await?;
     let action = text(args, "action").ok_or(words::NO_ACTION)?;
+    // a number before any look is a guess: nothing is done, and the look the Bot needs comes back at once (#585)
+    if !matches!(action, "screenshot" | "zoom")
+        && names_a_number(args)
+        && s.last_front(ctx.bot_id).is_none()
+    {
+        let mut out = screenshot(s, ctx).await?;
+        out.text = format!("{}\n{}", words::NO_LOOK_SHOWN, out.text);
+        out.is_error = true;
+        return Ok(out);
+    }
     match action {
         "screenshot" => screenshot(s, ctx).await,
         "zoom" => zoom(s, ctx, args).await,
         "batch" => batch::run(s, ctx, args).await,
-        // an action answers in words at once; the picture and the numbers are read behind its back for the next look (#538)
+        "wait" => wait::run(s, ctx, args).await,
+        // an action answers in words, with what changed and its numbers; a picture only with `screenshot` (#538, #585)
         _ => {
             let what = step(s, ctx, action, args).await?;
-            let o = s.outcome(ctx, what).await;
+            let (o, _) = s.after(ctx, what, args).await?;
             let mut out = ToolOutput::ok(o.text());
             out.is_error = o.failed();
             Ok(out)

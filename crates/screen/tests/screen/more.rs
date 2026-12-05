@@ -122,9 +122,11 @@ async fn on_a_mac_the_driver_presses_everything_in_the_screens_pixels() {
     };
     let acts = [
         click,
+        // a one-line field: clicked, its text selected, then typed over
         Act::Type {
             text: "hi".into(),
-            into: None,
+            into: Some(anybot_screen::Element::default()),
+            replace: true,
         },
         Act::Key {
             combo: "cmd+shift+s".into(),
@@ -175,9 +177,17 @@ async fn on_a_mac_the_driver_presses_everything_in_the_screens_pixels() {
         "drag",
         "launch_app",
         "/x/y.ods",
+        "\"key\":\"a\"",
+        "type_text",
     ] {
         assert!(said.contains(want), "{want} in {said}");
     }
+}
+
+#[tokio::test]
+async fn on_a_mac_what_the_driver_refused_or_could_not_do_is_a_failure() {
+    let d = dir("driver-refuses");
+    let n = Native::new(Cua::new(driver(&d)), None, d.join("shots"));
     let bad = n
         .act(Act::OpenApp {
             name: "bad".into(),
@@ -189,6 +199,7 @@ async fn on_a_mac_the_driver_presses_everything_in_the_screens_pixels() {
         .act(Act::Type {
             text: "refuse".into(),
             into: Some(anybot_screen::Element::default()),
+            replace: false,
         })
         .await;
     assert!(matches!(typed, Err(Error::Failed(w)) if w.contains("refused")));

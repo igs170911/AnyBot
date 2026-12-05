@@ -208,6 +208,7 @@ async fn our_own_input_does_the_clicks_typing_and_keys() {
     let typed = Act::Type {
         text: "hi".into(),
         into: Some(field()),
+        replace: true,
     };
     assert!(n.act(typed).await.is_ok());
     assert!(
@@ -238,6 +239,7 @@ async fn our_own_input_does_the_clicks_typing_and_keys() {
         [
             "click (5, 6) Right x1 mods=4",
             "click (120, 210) Left x1 mods=0",
+            "key 4 0x61",
             "type hi",
             "key 4 0x73",
             "scroll (1, 2) -3",
@@ -379,6 +381,7 @@ async fn where_the_driver_presses_things_the_actions_go_to_it_in_screen_pixels()
     let typed = Act::Type {
         text: "refuse".into(),
         into: None,
+        replace: false,
     };
     assert!(matches!(n.act(typed).await, Err(Error::Failed(_))));
     let boom = n

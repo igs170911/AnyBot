@@ -84,6 +84,8 @@ pub enum Act {
         text: String,
         /// The field to click first.
         into: Option<Element>,
+        /// Select what the field holds first, so the text replaces it (OLD AnyBot's one-line fields, #585).
+        replace: bool,
     },
     Key {
         combo: String,

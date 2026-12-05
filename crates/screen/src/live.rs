@@ -44,6 +44,7 @@ fn key_act(input: &Value) -> Option<Act> {
         return Some(Act::Type {
             text: key.to_owned(),
             into: None,
+            replace: false,
         });
     }
     let key = if key == " " { "space" } else { key };
@@ -86,6 +87,7 @@ pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
         "text" => Some(Act::Type {
             text: input.get("text")?.as_str()?.to_owned(),
             into: None,
+            replace: false,
         }),
         _ => None,
     }
@@ -161,6 +163,7 @@ mod tests {
             Some(Act::Type {
                 text: s.to_owned(),
                 into: None,
+                replace: false,
             })
         };
         let combo = |s: &str| {
