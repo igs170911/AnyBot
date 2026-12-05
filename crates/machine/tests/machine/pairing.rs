@@ -191,8 +191,12 @@ async fn a_paired_hand_connects_beats_and_is_cut_off_when_removed() {
     assert_eq!(rig.hub.caps_of(saved.machine_id), Some(caps()));
     let stored = rig.db.get_machine(saved.machine_id).await.unwrap().unwrap();
     assert_eq!(Caps::from_json(&stored.caps_json), Some(caps()));
-    // the host beats, the hand's beats keep it online past `dead`
-    assert_eq!(next_msg(&mut link).await.unwrap(), Msg::Beat);
+    // the host says which bots there are (#554), then beats; the hand's beats keep it online past `dead`
+    let mut first = next_msg(&mut link).await.unwrap();
+    if matches!(first, Msg::Bots { .. }) {
+        first = next_msg(&mut link).await.unwrap();
+    }
+    assert_eq!(first, Msg::Beat);
     for _ in 0..8 {
         tokio::time::sleep(Duration::from_millis(100)).await;
         link.send(&Msg::Beat).await;
