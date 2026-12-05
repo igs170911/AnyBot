@@ -8,6 +8,7 @@ mod probe;
 mod setup;
 #[cfg(test)]
 mod test_support;
+mod trust;
 
 fn main() {
     if let Err(e) = app::run() {

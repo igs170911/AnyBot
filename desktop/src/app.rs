@@ -26,6 +26,16 @@ fn local<R: Runtime>(app: &AppHandle<R>, lang: Lang, uri: &http::Uri) -> http::R
     let reply = match uri.path() {
         "/connect" => setup::connect(lang, &dir, uri.query().unwrap_or_default()),
         "/start" => setup::start(lang, &dir),
+        "/open-root" => {
+            // the page stays as it is: the system opens the certificate beside it
+            if let Err(e) = setup::open_root(&dir) {
+                eprintln!("anybot-desktop: cannot open the root certificate: {e}");
+            }
+            return http::Response::builder()
+                .status(http::StatusCode::NO_CONTENT)
+                .body(Vec::new())
+                .unwrap_or_default();
+        }
         _ => Reply::Page(setup::ask(lang, "", None)),
     };
     let html = match reply {

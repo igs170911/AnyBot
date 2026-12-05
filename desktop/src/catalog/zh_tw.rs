@@ -13,4 +13,30 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "連不上 {address}：主機有開嗎？位址和連接埠對嗎？",
     ),
     ("setup.not_anybot", "{address} 不是 AnyBot"),
+    ("trust.title", "這台還沒信任 AnyBot 根憑證"),
+    (
+        "trust.lead",
+        "{address} 用 AnyBot 自己發的憑證連線。每台電腦信任一次就好，之後到期、換 IP 都自動處理。",
+    ),
+    ("trust.fingerprint", "根憑證指紋："),
+    (
+        "trust.compare",
+        "跟主機「管理 › 系統 › 連線」上的根憑證指紋一樣，才確定沒連錯台。",
+    ),
+    ("trust.open", "打開根憑證"),
+    ("trust.mac1", "打開後加入「鑰匙圈存取」的「系統」"),
+    (
+        "trust.mac2",
+        "在鑰匙圈雙擊「AnyBot 根憑證」› 信任 › 選「永遠信任」，再按下面的「重試」",
+    ),
+    (
+        "trust.linux",
+        "在終端機執行這一行（要輸入密碼），再重開 AnyBot：",
+    ),
+    (
+        "trust.no_root",
+        "抓不到主機的根憑證：主機的 https 是不是用自己上傳的憑證？",
+    ),
+    ("trust.retry", "重試"),
+    ("trust.other", "換一個位址"),
 ];

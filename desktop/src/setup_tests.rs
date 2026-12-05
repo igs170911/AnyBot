@@ -71,3 +71,32 @@ fn the_go_page_refreshes_to_the_host() {
     let url = Url::parse("http://h:7700/").unwrap();
     assert!(go(&url).contains("content=\"0;url=http://h:7700/\""));
 }
+
+#[test]
+fn an_untrusted_https_host_shows_how_to_trust_its_root_and_is_not_remembered() {
+    let dir = scratch("setup-untrusted");
+    let fake = Fake::start(|p| {
+        if p == "/anybot-root.cer" {
+            (200, "0\n123".to_owned())
+        } else {
+            (404, String::new())
+        }
+    });
+    let mut at = fake.url();
+    at.set_scheme("https").unwrap();
+    let p = page(answer(
+        Lang::En,
+        &dir,
+        "x",
+        &at,
+        Probe::Untrusted(at.clone()),
+    ));
+    assert!(p.contains(text(Lang::En, "trust.title")), "{p}");
+    assert!(p.contains(&crate::trust::fingerprint(b"0\n123")));
+    assert!(crate::trust::saved_root(&dir).is_some());
+    assert!(host::load(&dir).is_none());
+    assert_eq!(
+        open_root(&scratch("setup-none")).unwrap_err().kind(),
+        std::io::ErrorKind::NotFound
+    );
+}

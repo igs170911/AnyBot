@@ -7,6 +7,7 @@ use tauri::Url;
 use crate::catalog::{Lang, fill, text};
 use crate::host;
 use crate::probe::{Probe, probe};
+use crate::trust;
 
 const CSS: &str = include_str!("setup.css");
 
@@ -100,11 +101,30 @@ pub fn answer(lang: Lang, dir: &Path, typed: &str, url: &Url, found: Probe) -> R
             };
         }
         Probe::NotAnybot => fill(lang, "setup.not_anybot", &[("address", shown)]),
-        Probe::Unreachable | Probe::Untrusted(_) => {
-            fill(lang, "setup.unreachable", &[("address", shown)])
-        }
+        Probe::Untrusted(at) => return Reply::Page(untrusted(lang, dir, &at)),
+        Probe::Unreachable => fill(lang, "setup.unreachable", &[("address", shown)]),
     };
     Reply::Page(ask(lang, typed, Some(&why)))
+}
+
+/// The https at `at` is not trusted here: fetch its root, keep it, say how to trust it.
+fn untrusted(lang: Lang, dir: &Path, at: &Url) -> String {
+    let kept = trust::fetch_root(at).and_then(|der| {
+        let path = trust::save_root(dir, &der).ok()?;
+        Some((trust::fingerprint(&der), path))
+    });
+    let root = kept
+        .as_ref()
+        .map(|(fp, path)| (fp.as_str(), path.as_path()));
+    trust::page(lang, trust::Os::this(), at, root)
+}
+
+/// 「打開根憑證」: hand the kept root to the system (the page stays as it is).
+pub fn open_root(dir: &Path) -> std::io::Result<()> {
+    match trust::saved_root(dir) {
+        Some(path) => trust::open_root(&path),
+        None => Err(std::io::ErrorKind::NotFound.into()),
+    }
 }
 
 /// A page that sends the window on to `url`.
