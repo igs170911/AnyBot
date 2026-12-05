@@ -160,6 +160,8 @@ export const ui = {
     paused: "已暫停",
   },
   design: {
+    pickList: "選一列再確定",
+    noteText: "會回到昨天 04:00 的狀態，之後的變更會不見。",
     calendar: "日曆",
     eventSample: "晨報",
     eventManual: "手動",

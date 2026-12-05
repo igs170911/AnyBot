@@ -1,0 +1,110 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { t } from "../../../i18n";
+import { fakeApi } from "../../../lib/fakeApi.testutil";
+import { BackupCard } from "./BackupCard";
+
+afterEach(cleanup);
+
+const today = new Date();
+today.setHours(4, 0, 0, 0);
+
+function settings(): Record<string, unknown> {
+  return {
+    "GET /settings/:key": (_b: unknown, p: Record<string, string>) => ({
+      value: { "backup.auto": true, "backup.time": "04:00", "backup.dir": "" }[
+        p.key
+      ],
+      source: "default",
+    }),
+    "PUT /settings/:key": (b: unknown) => b,
+  };
+}
+
+const list = (last: unknown) => ({
+  items: [
+    { name: "anybot-a.db", at_ms: today.getTime(), bytes: 2048, weekly: false },
+  ],
+  last,
+  dir: "/data/backups",
+  default_dir: "/data/backups",
+});
+
+describe("BackupCard", () => {
+  // FR-set-22, FR-set-23
+  it("shows_the_last_backup_with_a_download_and_backs_up_now", async () => {
+    const api = fakeApi({
+      ...settings(),
+      "GET /backups": list({
+        ok: true,
+        at_ms: today.getTime(),
+        detail: { name: "anybot-a.db", auto: true },
+      }),
+      "POST /backups": {
+        name: "anybot-b.db",
+        at_ms: 1,
+        bytes: 1,
+        weekly: false,
+      },
+    });
+    render(<BackupCard />);
+    const last = await screen.findByTestId("backup-last");
+    expect(last.textContent).toContain("上次 今天 04:00");
+    const link = screen.getByRole("link", { name: t("backup.download") });
+    expect(link.getAttribute("href")).toBe("/api/backups/file/anybot-a.db");
+    expect(
+      screen.getByRole("switch", { name: t("backup.auto") }),
+    ).toHaveProperty("ariaChecked", "true");
+    fireEvent.click(screen.getByRole("button", { name: t("backup.now") }));
+    await waitFor(() => expect(api.called("POST /backups")).toHaveLength(1));
+    fireEvent.click(screen.getByRole("switch", { name: t("backup.auto") }));
+    await waitFor(() =>
+      expect(api.called("PUT /settings/:key")[0]?.body).toEqual({
+        value: false,
+      }),
+    );
+  });
+
+  // FR-set-22: a folder that could not be written is said in yellow
+  it("says_when_the_chosen_folder_failed", async () => {
+    fakeApi({
+      ...settings(),
+      "GET /backups": list({
+        ok: true,
+        at_ms: today.getTime(),
+        detail: { name: "anybot-a.db", failed_dir: "/mnt/nas", why: "x" },
+      }),
+    });
+    render(<BackupCard />);
+    expect(
+      await screen.findByText(t("backup.failedDir", { dir: "/mnt/nas" })),
+    ).toBeTruthy();
+  });
+
+  it("saves_the_time_and_folder_and_opens_restore", async () => {
+    const api = fakeApi({ ...settings(), "GET /backups": list(null) });
+    render(<BackupCard />);
+    expect(await screen.findByText(t("backup.never"))).toBeTruthy();
+    fireEvent.click(screen.getByText(t("backup.more")));
+    const time = screen.getByLabelText(t("backup.time"));
+    fireEvent.change(time, { target: { value: "23:30" } });
+    fireEvent.blur(time);
+    const dir = screen.getByLabelText(t("backup.dir"));
+    fireEvent.change(dir, { target: { value: " /mnt/nas " } });
+    fireEvent.blur(dir);
+    await waitFor(() => {
+      const sent = api.called("PUT /settings/:key").map((c) => c.body);
+      expect(sent).toEqual([{ value: "23:30" }, { value: "/mnt/nas" }]);
+    });
+    fireEvent.click(screen.getByRole("button", { name: t("backup.restore") }));
+    expect(
+      screen.getByRole("dialog", { name: t("backup.dialog") }),
+    ).toBeTruthy();
+  });
+});

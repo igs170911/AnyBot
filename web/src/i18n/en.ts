@@ -1,5 +1,6 @@
 import { auth } from "./en/auth";
 import { avatar } from "./en/avatar";
+import { backup } from "./en/backup";
 import { bots } from "./en/bots";
 import { chat } from "./en/chat";
 import { err } from "./en/err";
@@ -49,6 +50,7 @@ export const en: Messages = {
   skills,
   models,
   system,
+  backup,
   tasks,
   ui,
   lib,
