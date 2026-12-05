@@ -94,7 +94,7 @@ export function NotifyDialog({
         <div className="nf-row">
           <div>
             <strong>{t("notify.push")}</strong>
-            <small>{t("notify.pushHint")}</small>
+            {fixed ? null : <small>{t("notify.pushHint")}</small>}
           </div>
           <Toggle
             label={t("notify.push")}
@@ -161,7 +161,8 @@ export function NotifyDialog({
             {notify.message}
           </p>
         ) : null}
-        <p className="nf-foot">{t("notify.foot")}</p>
+        {/* the push services are not involved in the desktop app */}
+        {fixed ? null : <p className="nf-foot">{t("notify.foot")}</p>}
       </div>
     </div>
   );

@@ -94,6 +94,8 @@ describe("NotifyDialog", () => {
     const test = screen.getByRole("button", { name: /送一則測試通知/ });
     fireEvent.click(test);
     expect(n.sendTest).toHaveBeenCalled();
+    expect(screen.queryByText(/Apple／Google/)).toBeNull();
+    expect(screen.queryByText("AnyBot 關掉也收得到")).toBeNull();
   });
 
   it("iOS not installed: says to add to the home screen first", () => {
