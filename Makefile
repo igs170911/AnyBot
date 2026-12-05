@@ -32,7 +32,7 @@ check: check-full
 
 # Everything: full check, every e2e spec, coverage.
 check-all: check
-	cargo test --workspace -- --ignored '::real_' --skip real_desktop_
+	cargo test --workspace -- --ignored '::real_' real_husky_ --skip real_desktop_
 	./scripts/e2e.sh
 	@$(MAKE) --no-print-directory real-desktop
 	@$(MAKE) --no-print-directory coverage
