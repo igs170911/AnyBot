@@ -4,6 +4,7 @@ mod calls;
 mod drafts;
 mod list;
 mod manage;
+mod open;
 mod search;
 #[cfg(test)]
 mod tests;
