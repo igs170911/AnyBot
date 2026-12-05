@@ -36,6 +36,9 @@ pub enum Error {
     /// A navigation was refused by the guard; the reasons are on the page.
     #[error("navigation blocked")]
     Blocked,
+    /// The address the person typed was not opened; the reason as a code for the page (`@i18n:…`).
+    #[error("{0}")]
+    Refused(String),
     /// The database failed.
     #[error("database: {0}")]
     Store(String),

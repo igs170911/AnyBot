@@ -72,6 +72,7 @@ pub(crate) struct Inner {
     viewers: StdMutex<HashMap<String, usize>>,
     taken: crate::input::Taken,
     display: StdMutex<Option<Display>>,
+    refused: StdMutex<HashMap<i64, String>>,
 }
 
 /// The browsers of this program. Cheap to clone.
@@ -118,6 +119,7 @@ impl Browser {
                 viewers: StdMutex::new(HashMap::new()),
                 taken: crate::input::Taken::default(),
                 display: StdMutex::new(None),
+                refused: StdMutex::new(HashMap::new()),
             }),
         }
     }
