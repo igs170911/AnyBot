@@ -17,7 +17,7 @@ pub const MAX_TEXT_CHARS: usize = 20_000;
 pub(crate) type Files = HashMap<String, Vec<u8>>;
 
 impl Agent {
-    /// Read the files named by the `chat.user` events of `events`.
+    /// Read the files named by the `chat.user` events of `events`, and the newest pictures tools took.
     pub(crate) async fn load_files(&self, events: &[Event]) -> Result<Files> {
         let mut files = Files::new();
         for e in events.iter().filter(|e| e.data.kind == "chat.user") {
@@ -34,6 +34,7 @@ impl Agent {
                 }
             }
         }
+        super::shots::load(self.db(), events, &mut files).await?;
         Ok(files)
     }
 }

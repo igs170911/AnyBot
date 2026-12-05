@@ -47,7 +47,7 @@ impl Turn<'_> {
                     args_json: args.to_string(),
                 };
                 let (hosted, answer) = match self.run_one(&call).await? {
-                    Ran::Result(text, is_error) => {
+                    Ran::Result(text, is_error, _) => {
                         let error = is_error.then_some(text.as_str());
                         self.tracker
                             .record(&call.name, &call.args_json, error, false);
