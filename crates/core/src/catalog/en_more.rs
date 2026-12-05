@@ -400,6 +400,12 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.flow_failed_twice",
         "{name} failed {n} times in a row and is paused. Last time: {why}",
     ),
+    ("err.push_flow_waiting", "Waiting for you: {prompt}"),
+    ("err.push_flow_failed", "Failed at step {k}: {why}"),
+    (
+        "err.push_flow_refused",
+        "Too many runs waiting; this one did not run",
+    ),
     ("err.flow_check_no", "The condition does not hold: {why}"),
     ("err.flow_check_unclear", "Neither yes nor no: {words}"),
     ("err.flow_output_no_owner", "Choose a Bot to keep the file"),

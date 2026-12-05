@@ -62,6 +62,8 @@ async fn a_run_and_its_cards_are_read_from_the_events() {
         Some(41),
         "the conversation stays after the card is done"
     );
+    assert!(db.thread_in_flow(41).await.unwrap());
+    assert!(!db.thread_in_flow(42).await.unwrap());
     assert_eq!(
         (steps[0].output.as_str(), steps[0].files.clone()),
         ("news", vec!["f1".to_owned()])

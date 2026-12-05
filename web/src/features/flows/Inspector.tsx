@@ -9,6 +9,7 @@ import { IconButton } from "../../ui/IconButton";
 import { reasonOf, toast } from "../../ui/toastStore";
 import { CardFields } from "./CardFields";
 import { iconOf } from "./cardText";
+import { HookField } from "./HookField";
 
 /** Only these can be tried alone (FR-wf-10). */
 export const TRIABLE = new Set(["bot", "model", "check"]);
@@ -92,6 +93,9 @@ export function Inspector({
           providers={providers}
           patch={patch}
         />
+        {node.type === "trigger" && node.on === "webhook" ? (
+          <HookField flowId={flowId} />
+        ) : null}
         {TRIABLE.has(node.type) ? (
           <Button onClick={tryIt} disabled={trying} aria-busy={trying}>
             <FlaskConical size={16} aria-hidden="true" />

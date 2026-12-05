@@ -1,7 +1,6 @@
 //! What the engine needs from AnyBot (a Bot's turn, a model's answer, an output); the server implements it with the agent.
 
 use std::{future::Future, pin::Pin};
-
 /// A boxed future (the trait stays object safe).
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -42,6 +41,8 @@ pub struct Answer {
 pub struct OutputAsk {
     /// The workflow's name.
     pub flow: String,
+    /// The workflow's number (where a notification opens).
+    pub flow_id: i64,
     /// Into this Bot's chat.
     pub bot: Option<i64>,
     /// Tell the person.

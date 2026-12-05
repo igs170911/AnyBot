@@ -14,6 +14,7 @@ import { FlowCard } from "./FlowCard";
 import { setTrigger } from "./graphEdit";
 import { Inspector } from "./Inspector";
 import { GROUPS, paletteName } from "./NodePalette";
+import { TRIGGERS } from "./triggers";
 
 afterEach(cleanup);
 
@@ -35,14 +36,15 @@ const g: Graph = {
 describe("the 定時 trigger on the canvas", () => {
   // FR-sch-1
   it("is a line of the trigger group and turns the one trigger timed or back", () => {
-    expect(GROUPS[0].kinds).toEqual(["trigger", "schedule"]);
-    expect(paletteName("schedule")).toBe("定時");
-    const on = setTrigger(g, 1, true).nodes[0];
+    expect(GROUPS[0].kinds).toEqual(["trigger"]);
+    expect(TRIGGERS).toEqual(["manual", "schedule", "webhook"]);
+    expect(paletteName({ kind: "trigger", on: "schedule" })).toBe("定時");
+    const on = setTrigger(g, 1, "schedule").nodes[0];
     expect(on).toMatchObject({ on: "schedule", missed: "once" });
     expect(on.type === "trigger" && on.rule?.freq).toBe("weeks");
-    const kept = setTrigger({ ...g, nodes: [timed] }, 1, true).nodes[0];
+    const kept = setTrigger({ ...g, nodes: [timed] }, 1, "schedule").nodes[0];
     expect(kept).toBe(timed);
-    expect(setTrigger({ ...g, nodes: [timed] }, 1, false).nodes[0]).toEqual({
+    expect(setTrigger({ ...g, nodes: [timed] }, 1, "manual").nodes[0]).toEqual({
       id: 1,
       x: 0,
       y: 0,

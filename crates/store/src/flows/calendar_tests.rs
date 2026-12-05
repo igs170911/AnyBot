@@ -43,6 +43,7 @@ async fn runs_of_a_stretch_come_with_their_first_conversation() {
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].run.by, "schedule");
     assert_eq!(got[0].thread_id, Some(41));
+    assert!(!got[0].unverified);
     assert!(db.calendar_runs(&[7], 0, 1).await.unwrap().is_empty());
     assert!(db.calendar_runs(&[], 0, i64::MAX).await.unwrap().is_empty());
 }
@@ -74,4 +75,31 @@ async fn missed_times_inside_the_stretch_only() {
             .unwrap()
             .is_empty()
     );
+}
+
+// FR-sch-16
+#[tokio::test]
+async fn a_run_whose_bot_changed_something_unchecked_is_marked() {
+    let db = Db::open(&temp_dir("flow-calendar-unverified")).unwrap();
+    let run = ev(
+        &db,
+        "flow.run",
+        json!({ "flow_id": 7, "state": "running", "by": "schedule" }),
+    )
+    .await;
+    ev(
+        &db,
+        "flow.step",
+        json!({ "run_id": run, "node": 2, "state": "running", "thread_id": 41 }),
+    )
+    .await;
+    let mut other = NewEvent::new("turn.note", "bot", json!({ "text": "別的" }).to_string());
+    other.thread_id = Some(41);
+    db.append(other).await.unwrap();
+    assert!(!db.calendar_runs(&[7], 0, i64::MAX).await.unwrap()[0].unverified);
+    let text = r#"@i18n:{"code":"rule_unverified","params":{}}"#;
+    let mut note = NewEvent::new("turn.note", "bot", json!({ "text": text }).to_string());
+    note.thread_id = Some(41);
+    db.append(note).await.unwrap();
+    assert!(db.calendar_runs(&[7], 0, i64::MAX).await.unwrap()[0].unverified);
 }

@@ -4,7 +4,7 @@ use anybot_machine::{Identity, Link};
 use anybot_store::{Machine, machine_ref};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, header};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
@@ -113,28 +113,7 @@ fn pump(mut socket: WebSocket) -> Link {
 
 /// The address a hand should dial: the one this page was opened with, or a LAN address when it was `localhost`.
 fn dial_address(state: &AppState, headers: &HeaderMap) -> String {
-    let host = headers
-        .get(header::HOST)
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or_default();
-    let (name, port) = anybot_machine::split_addr(host);
-    let loopback = name == "localhost"
-        || name
-            .parse::<std::net::IpAddr>()
-            .is_ok_and(|ip| ip.is_loopback());
-    let name = if loopback || name.is_empty() {
-        state
-            .tls()
-            .names()
-            .into_iter()
-            .find(|n| {
-                n.parse::<std::net::Ipv4Addr>()
-                    .is_ok_and(|ip| !ip.is_loopback())
-            })
-            .unwrap_or(name)
-    } else {
-        name
-    };
+    let (name, port) = crate::reach::reach(state, headers);
     if port == anybot_machine::DEFAULT_PORT {
         name
     } else {

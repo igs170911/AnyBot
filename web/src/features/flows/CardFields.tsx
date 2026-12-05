@@ -9,6 +9,7 @@ import { Toggle } from "../../ui/Toggle";
 import { MaterialField } from "./MaterialField";
 import { ModelField } from "./ModelField";
 import { TimedFields } from "./TimedFields";
+import { triggerSub } from "./triggers";
 
 type Patch = (p: Partial<NodeKind>) => void;
 
@@ -88,7 +89,7 @@ export function CardFields({
           patch={patch}
         />
       ) : (
-        <p className="sub">{t("flows.manualSub")}</p>
+        <p className="sub">{triggerSub(node.on)}</p>
       );
     case "prompt":
       return (

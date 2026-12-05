@@ -32,6 +32,7 @@ export const schedule: Messages["schedule"] = {
     manual: "By hand",
     catchup: "Catch-up",
     unchanged: "No change",
+    unverified: "Not checked",
     bot: "By a Bot",
   },
   when: {

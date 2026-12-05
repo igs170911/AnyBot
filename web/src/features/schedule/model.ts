@@ -32,13 +32,14 @@ function runKind(r: CalendarRun): EventKind {
   }
 }
 
-/** The small words of a run: 手動, 補跑, Bot 叫的, 沒有變化 (FR-sch-8, 12, 17). */
+/** The small words of a run: 手動, 補跑, Bot 叫的, 沒有變化, 沒驗證 (FR-sch-8, 12, 16, 17). */
 function runTags(r: CalendarRun, t: T): string[] {
   const tags: string[] = [];
   if (r.by === "manual") tags.push(t("schedule.tag.manual"));
   else if (r.by === "catchup") tags.push(t("schedule.tag.catchup"));
   else if (r.by.startsWith("bot:")) tags.push(t("schedule.tag.bot"));
   if (r.unchanged) tags.push(t("schedule.tag.unchanged"));
+  if (r.unverified) tags.push(t("schedule.tag.unverified"));
   return tags;
 }
 

@@ -130,6 +130,8 @@ pub struct AppState {
     pub(crate) db: Db,
     vault: Vault,
     lockout: Arc<Mutex<Lockouts>>,
+    /// Wrong webhook passwords, apart from the logins (FR-wf-4).
+    hook_lockout: Arc<Mutex<Lockouts>>,
     shutdown: watch::Sender<bool>,
     revoked: broadcast::Sender<String>,
     backoff: Backoff,
@@ -212,6 +214,7 @@ impl AppState {
             db,
             vault,
             lockout: Arc::new(Mutex::new(Lockouts::default())),
+            hook_lockout: Arc::new(Mutex::new(Lockouts::default())),
             shutdown: watch::channel(false).0,
             revoked: broadcast::channel(64).0,
             backoff,
@@ -387,6 +390,13 @@ impl AppState {
     /// The login lockout counter.
     pub(crate) fn lockout(&self) -> std::sync::MutexGuard<'_, Lockouts> {
         self.lockout
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The webhook lockout counter (a wrong webhook password never locks a login).
+    pub(crate) fn hook_lockout(&self) -> std::sync::MutexGuard<'_, Lockouts> {
+        self.hook_lockout
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }

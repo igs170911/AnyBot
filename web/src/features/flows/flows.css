@@ -667,3 +667,46 @@
   display: flex;
   flex-direction: column;
 }
+
+/* a webhook's address or password with its copy button (FR-wf-4) */
+.fl-hook-line {
+  display: flex;
+  gap: var(--s1);
+  align-items: center;
+}
+.fl-hook-line .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+/* a workflow's card on a phone: its steps and what can be done (FR-wf-20) */
+.fl-phone-list {
+  gap: var(--s3);
+}
+.fl-phone-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fl-phone-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1) 0;
+  border-top: 1px solid var(--line);
+}
+.fl-phone-step-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fl-phone-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}

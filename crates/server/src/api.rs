@@ -6,6 +6,7 @@ mod browser;
 mod events;
 mod face_presets;
 mod files;
+pub(crate) mod flow_hooks;
 mod flow_runs;
 mod flow_schedule;
 mod flows;
