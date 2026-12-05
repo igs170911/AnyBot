@@ -10,7 +10,8 @@ cd "$(dirname "$0")/.."
 eval "$(node scripts/changed.mjs "$@" --env)"
 
 # the desktop shell (desktop/, its own cargo workspace) only when it changed
-desktop() { if [ "$DESKTOP" = 1 ]; then make --no-print-directory desktop-check; fi; }
+root="$PWD"
+desktop() { if [ "$DESKTOP" = 1 ]; then make --no-print-directory -C "$root" desktop-check; fi; }
 
 if [ "$ALL" = 1 ]; then
   echo "check-fast: static gates on the whole repo ($REASON)"

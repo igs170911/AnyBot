@@ -364,4 +364,7 @@ export const err: Messages["err"] = {
   schedule_bad_span: "The calendar shows at most 62 days at a time",
   flow_bad_name: "The name must be 1 to 60 characters on one line",
   flow_bad_reason: "That is not a reason to keep a version",
+  push_flow_waiting: "Waiting for you: {prompt}",
+  push_flow_failed: "Failed at step {k}: {why}",
+  push_flow_refused: "Too many runs waiting; this one did not run",
 };

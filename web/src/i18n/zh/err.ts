@@ -328,4 +328,7 @@ export const err = {
   schedule_bad_span: "日曆一次最多看 62 天",
   flow_bad_name: "名稱要 1～60 字、一行",
   flow_bad_reason: "留版的原因不對",
+  push_flow_waiting: "等你確認：{prompt}",
+  push_flow_failed: "失敗了，停在第 {k} 步：{why}",
+  push_flow_refused: "排隊滿了，這次沒跑",
 };

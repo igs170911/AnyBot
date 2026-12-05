@@ -8,6 +8,7 @@ use tauri::{
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::catalog::Lang;
+use crate::notify;
 use crate::setup::{self, Reply};
 use crate::tray;
 
@@ -44,7 +45,10 @@ fn local<R: Runtime>(app: &AppHandle<R>, lang: Lang, uri: &http::Uri) -> http::R
     };
     let html = match reply {
         Reply::Page(p) => p,
-        Reply::Go(url) => setup::go(&url),
+        Reply::Go(url) => {
+            notify::allow_host(app, &url);
+            setup::go(&url)
+        }
     };
     http::Response::builder()
         .header(http::header::CONTENT_TYPE, "text/html; charset=utf-8")
@@ -59,6 +63,7 @@ fn open_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error:
         WebviewUrl::CustomProtocol(local_url("start").ok_or("no start page")?),
     )
     .title("AnyBot")
+    .initialization_script(notify::BRIDGE)
     .inner_size(1280.0, 840.0)
     .min_inner_size(420.0, 560.0)
     .build()?;
@@ -97,6 +102,7 @@ pub fn run() -> tauri::Result<()> {
             // trying a host waits on the network: never on the window's thread
             std::thread::spawn(move || responder.respond(local(&app, lang, &uri)));
         })
+        .invoke_handler(tauri::generate_handler![notify::notify])
         .on_window_event(|w, e| {
             // closing only hides: the shell keeps running for notifications
             if let WindowEvent::CloseRequested { api, .. } = e {
@@ -105,6 +111,9 @@ pub fn run() -> tauri::Result<()> {
             }
         })
         .setup(move |app| {
+            // a Mac shows notifications under the app's own name and icon
+            #[cfg(target_os = "macos")]
+            let _ = notify_rust::set_application("com.anybot.desktop");
             open_window(app.handle())?;
             tray::install(app.handle(), lang)?;
             shortcut(app.handle());

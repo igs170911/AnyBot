@@ -4,6 +4,7 @@
 mod app;
 mod catalog;
 mod host;
+mod notify;
 mod probe;
 mod setup;
 #[cfg(test)]

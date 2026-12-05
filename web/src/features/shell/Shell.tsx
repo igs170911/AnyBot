@@ -5,6 +5,7 @@ import { startEvents, stopEvents } from "../../lib/eventStream";
 import { usePresence } from "../../lib/presence";
 import { go, useRoute } from "../../lib/router";
 import { useSettingSync } from "../../lib/settingSync";
+import { startShellNotices } from "../../lib/shell";
 import { startTabAlert } from "../../lib/tabAlert";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
 import { UpdateBanner } from "../pwa/UpdateBanner";
@@ -23,7 +24,9 @@ export function Shell(props: {
   useEffect(() => {
     startEvents();
     const stopAlert = startTabAlert();
+    const stopNotices = startShellNotices();
     return () => {
+      stopNotices();
       stopAlert();
       stopEvents();
     };
