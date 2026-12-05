@@ -101,7 +101,7 @@ pub fn shell_block() -> String {
     for n in NEEDS {
         s.push_str(&have_line(n));
     }
-    s.push_str("  esac\n  return 1\n}\n# need_packages <id> <manager>: its packages (a|b: the first the manager knows; cask:x a Homebrew cask)\nneed_packages() {\n  case \"$1:$2\" in\n");
+    s.push_str("    *) return 1 ;;\n  esac\n}\n# need_packages <id> <manager>: its packages (a|b: the first the manager knows; cask:x a Homebrew cask)\nneed_packages() {\n  case \"$1:$2\" in\n");
     for n in NEEDS {
         for (m, p) in n.packages {
             let _ = writeln!(s, "    {}:{m}) echo '{p}' ;;", n.id);
@@ -111,6 +111,14 @@ pub fn shell_block() -> String {
     s.push_str(SHELL_END);
     s.push('\n');
     s
+}
+
+/// `script` with its generated part (between [`SHELL_BEGIN`] and [`SHELL_END`]) made anew; `None` when it has none.
+pub fn with_shell_block(script: &str) -> Option<String> {
+    let start = script.find(SHELL_BEGIN)?;
+    let end = start + script[start..].find(SHELL_END)? + SHELL_END.len();
+    let rest = script[end..].strip_prefix('\n').unwrap_or(&script[end..]);
+    Some(format!("{}{}{rest}", &script[..start], shell_block()))
 }
 
 #[cfg(test)]
@@ -131,6 +139,15 @@ mod tests {
         assert!(b.contains("atspi) case $2 in linux) [ \"$3\" = 1 ] && return 0"));
         assert!(b.contains("PIP_PACKAGES='pypdf pdfplumber openpyxl python-docx python-pptx'"));
         assert!(b.contains("PY_MIN_MAJOR=3\nPY_MIN_MINOR=9"));
+    }
+
+    #[test]
+    fn the_block_is_put_between_its_lines_once() {
+        let script = format!("a\n{SHELL_BEGIN}\nold\n{SHELL_END}\nb\n");
+        let new = with_shell_block(&script).unwrap();
+        assert_eq!(new, format!("a\n{}b\n", shell_block()));
+        assert_eq!(with_shell_block(&new), Some(new.clone()));
+        assert_eq!(with_shell_block("no block"), None);
     }
 
     #[test]

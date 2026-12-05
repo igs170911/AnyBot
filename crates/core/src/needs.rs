@@ -3,7 +3,7 @@
 
 mod shell;
 
-pub use shell::{SHELL_BEGIN, SHELL_END, shell_block};
+pub use shell::{SHELL_BEGIN, SHELL_END, shell_block, with_shell_block};
 
 /// How a need is told to be there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

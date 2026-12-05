@@ -1,5 +1,6 @@
 //! `make gen-types`: write the web's generated TypeScript (event bodies and
-//! chat API types) from the Rust definitions. `crates/app/tests/generated_types.rs`
+//! chat API types) from the Rust definitions, and the list of what AnyBot needs
+//! into `install.sh`. `crates/app/tests/generated_types.rs`
 //! fails when the files are out of date.
 
 use std::path::Path;
@@ -20,6 +21,18 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
         println!("wrote {}", path.display());
+    }
+    // the list of what AnyBot needs, as install.sh reads it (FR-set-32)
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../install.sh");
+    let new = std::fs::read_to_string(&script)
+        .ok()
+        .and_then(|s| anybot_core::needs::with_shell_block(&s));
+    match new.map(|text| std::fs::write(&script, text)) {
+        Some(Ok(())) => println!("wrote {}", script.display()),
+        _ => {
+            eprintln!("cannot write the needs into {}", script.display());
+            return ExitCode::FAILURE;
+        }
     }
     ExitCode::SUCCESS
 }

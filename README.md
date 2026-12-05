@@ -16,6 +16,8 @@ Bot 可以呼叫不同的模型服務、讀寫檔案、跑指令，每一步都�
 | `make e2e` | 端對端（Playwright，自己起暫時的伺服器）；截圖在 `target/screens/` |
 | `make stop` | 停掉這個 repo 的 `target/` 底下跑起來的程式 |
 
+裝到一台電腦：`sh install.sh`（`app` 自己用、`hands <主機> <配對碼>` 當手腳、`needs` 只補需要的東西、`--print` 看這台的 JSON、`--dry-run` 只看不做）；需要的東西清單在 `crates/core/src/needs.rs`，改了跑 `make gen-types` 更新 `install.sh` 裡那一段。
+
 平行開發用 `scripts/worktree.sh <名稱>` 開一個獨立的工作樹（見 `docs/SUPERVISOR.md`）。
 
 ## 資料夾地圖
