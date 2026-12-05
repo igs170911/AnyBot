@@ -21,6 +21,8 @@ export const flows = {
   canvas: "畫布",
   runs: "執行紀錄",
   run: "執行",
+  stepK: "第 {k} 步",
+  next: "下次：{when}",
   stop: "停止",
   zoomIn: "放大",
   zoomOut: "縮小",

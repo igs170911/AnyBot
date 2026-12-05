@@ -1,5 +1,5 @@
 import { request } from "../request";
-import type { MissedChoice, Rule } from "./schedule";
+import type { MissedChoice, Rule, ScheduleState } from "./schedule";
 
 /** A card's number; cards and notes share the numbers of one workflow. */
 export type NodeId = number;
@@ -70,6 +70,8 @@ export type Flow = {
   graph: Graph;
   created_ms: number;
   updated_ms: number;
+  /** A scheduled one's timer; only one workflow read by itself has it. */
+  schedule?: ScheduleState | null;
 };
 
 export type FlowVersion = {

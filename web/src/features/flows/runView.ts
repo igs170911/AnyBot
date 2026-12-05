@@ -1,7 +1,19 @@
 import { t } from "../../i18n";
 import type { FlowRun, StepState } from "../../lib/api/flowRuns";
 import type { Graph, NodeId } from "../../lib/api/flows";
+import type { Status } from "../../ui/StatusPill";
 import { type BotName, cardText } from "./cardText";
+
+/** The pill a card's state shows (FR-wf-16). */
+export const STEP_PILL: Record<StepState, Status> = {
+  done: "ok",
+  running: "running",
+  waiting: "wait",
+  failed: "error",
+  skipped: "untested",
+  stopped: "untested",
+  interrupted: "error",
+};
 
 /** The run the canvas shows: the latest one. */
 export type RunView = {

@@ -22,6 +22,8 @@ export const flows = {
   canvas: "Canvas",
   runs: "Run log",
   run: "Run",
+  stepK: "Step {k}",
+  next: "Next: {when}",
   stop: "Stop",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
