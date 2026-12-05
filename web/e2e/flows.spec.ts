@@ -234,10 +234,19 @@ test("200 cards and 100 sticky notes pan, zoom and drag at 50 frames a second or
   await page.goto(`/#/automation/${id}`);
   await expect(page.locator("[data-card]")).toHaveCount(200);
   const board = await center(page.locator(".fl-board"));
-  await page.mouse.move(board.x, board.y);
+  // the pointer goes straight to the browser: Playwright's own mouse records the page before and after
+  // every step for its trace, which on 300 changed elements costs more than the canvas itself
+  const cdp = await context.newCDPSession(page);
+  const mouse = (p: Record<string, unknown>) =>
+    cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      ...board,
+      ...p,
+    } as Parameters<typeof cdp.send<"Input.dispatchMouseEvent">>[1]);
+  await mouse({});
   // NFR-wf-1: count the frames the page paints while the pointer keeps working
   type Rec = { __f: number[]; __run: boolean };
-  const fps = async (act: (i: number) => Promise<void>) => {
+  const fps = async (act: (i: number) => Promise<unknown>) => {
     await page.evaluate(() => {
       const w = window as unknown as Rec;
       w.__f = [];
@@ -256,15 +265,24 @@ test("200 cards and 100 sticky notes pan, zoom and drag at 50 frames a second or
       return ((f.length - 1) * 1000) / ((f.at(-1) ?? 0) - (f[0] ?? 0));
     });
   };
-  const pan = await fps(() => page.mouse.wheel(12, 8));
-  await page.keyboard.down("Control");
-  const zoom = await fps((i) => page.mouse.wheel(0, i % 2 ? 20 : -20));
-  await page.keyboard.up("Control");
+  const wheel = (deltaX: number, deltaY: number, modifiers = 0) =>
+    mouse({ type: "mouseWheel", deltaX, deltaY, modifiers });
+  const pan = await fps(() => wheel(12, 8));
+  // 2: Control held, which zooms
+  const zoom = await fps((i) => wheel(0, i % 2 ? 20 : -20, 2));
   const card = await center(page.locator('[data-card="2"] .fl-card-head'));
-  await page.mouse.move(card.x, card.y);
-  await page.mouse.down();
-  const drag = await fps((i) => page.mouse.move(card.x + i * 3, card.y + i));
-  await page.mouse.up();
+  const press = { ...card, button: "left", clickCount: 1 };
+  await mouse(card);
+  await mouse({ ...press, type: "mousePressed", buttons: 1 });
+  const drag = await fps((i) =>
+    mouse({ x: card.x + i * 3, y: card.y + i, button: "left", buttons: 1 }),
+  );
+  await mouse({
+    ...press,
+    x: card.x + 177,
+    y: card.y + 59,
+    type: "mouseReleased",
+  });
 
   console.log(
     `NFR-wf-1 fps: pan ${pan.toFixed(0)}, zoom ${zoom.toFixed(0)}, drag ${drag.toFixed(0)}`,

@@ -4,11 +4,23 @@ import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
 import type { FlowNode } from "../../lib/api/flows";
+import type { Rule } from "../../lib/api/schedule";
 import { whenText } from "../../lib/scheduleRule";
 import { useNextTime } from "../../lib/useNextTime";
 import { StatusPill } from "../../ui/StatusPill";
 import { type CardText, iconOf, ruleOfNode } from "./cardText";
 import { STEP_PILL as PILL } from "./runView";
+
+/** The second line of a timed trigger: when it runs next (wiki 19 ui-v9-auto-flow); only such a card asks. */
+function NextLine({ rule, sub }: { rule: Rule; sub: string }) {
+  const t = useT();
+  const { next } = useNextTime(rule);
+  const line =
+    next !== null
+      ? t("flows.nextAt", { when: whenText(next, Date.now(), t) })
+      : sub;
+  return line ? <div className="fl-card-sub">{line}</div> : null;
+}
 
 /**
  * One card on the canvas: its kind, two lines, the state it has in the run
@@ -38,12 +50,7 @@ export const FlowCard = memo(function FlowCard({
 }) {
   const t = useT();
   const Icon = iconOf(node);
-  // a timed trigger shows when it runs next (wiki 19 ui-v9-auto-flow)
-  const { next } = useNextTime(ruleOfNode(node));
-  const sub =
-    next !== null && ruleOfNode(node)
-      ? t("flows.nextAt", { when: whenText(next, Date.now(), t) })
-      : text.sub;
+  const rule = ruleOfNode(node);
   const face =
     text.bot === undefined ? undefined : bots.find((b) => b.id === text.bot);
   const cls = [
@@ -62,7 +69,7 @@ export const FlowCard = memo(function FlowCard({
     <article
       className={cls}
       data-card={node.id}
-      style={{ transform: `translate(${node.x}px, ${node.y}px)` }}
+      style={{ left: node.x, top: node.y }}
       title={faded ? t("flows.notReached") : undefined}
       aria-label={t("flows.card", { kind, title: text.title })}
     >
@@ -85,8 +92,10 @@ export const FlowCard = memo(function FlowCard({
           <div className="fl-card-title">{text.title}</div>
           {text.error ? (
             <div className="fl-card-error">{text.error}</div>
-          ) : sub ? (
-            <div className="fl-card-sub">{sub}</div>
+          ) : rule ? (
+            <NextLine rule={rule} sub={text.sub} />
+          ) : text.sub ? (
+            <div className="fl-card-sub">{text.sub}</div>
           ) : null}
         </div>
       </div>

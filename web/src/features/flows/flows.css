@@ -309,6 +309,9 @@
 
 .fl-map-note {
   fill: var(--note-yellow);
+  stroke: var(--note-yellow);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
 }
 
 .fl-map-view {

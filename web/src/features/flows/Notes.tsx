@@ -26,7 +26,8 @@ const Note = memo(function Note({
   const color = noteColor(note);
   const cls = `fl-note ${note.kind}${selected ? " sel" : ""}${hit ? " hit" : ""}${lit ? " lit" : ""}`;
   const pos = {
-    transform: `translate(${note.x}px, ${note.y}px)`,
+    left: note.x,
+    top: note.y,
     width: note.w,
     height: note.h,
   };
