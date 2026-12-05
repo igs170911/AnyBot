@@ -28,7 +28,7 @@ fn refusal(code: &str, url: &str, why: Option<&str>) -> String {
 impl Page {
     /// A URL the person typed in the address bar: the same question as the Bot's own `open`, asked
     /// even while the person drives (only a link they click is theirs without asking). `Err` is
-    /// why it is not opened, as [`refusal`] words it.
+    /// why it is not opened, as `refusal` words it.
     pub async fn check_typed(&self, url: &str) -> std::result::Result<(), String> {
         if let Some(hard) = guard::hard_kind(url) {
             let code = match hard {

@@ -107,7 +107,7 @@ impl Frame {
         h
     }
 
-    /// Whether `other` is this picture, but for at most a blinking text cursor ([`CARET_THIN`], [`CARET_LONG`]).
+    /// Whether `other` is this picture, but for at most a blinking text cursor (`CARET_THIN`, `CARET_LONG`).
     pub fn nearly(&self, other: &Self) -> bool {
         self.nearly_in(other, None)
     }
