@@ -1,6 +1,7 @@
 //! Tests of the model-service API and the try-it stream.
 
 mod agent;
+mod husky;
 mod keys;
 mod usage;
 

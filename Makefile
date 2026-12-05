@@ -32,6 +32,7 @@ check: check-full
 
 # Everything: full check, every e2e spec, coverage.
 check-all: check
+	cargo test --workspace -- --ignored '::real_'
 	./scripts/e2e.sh
 	@$(MAKE) --no-print-directory coverage
 	@./scripts/clean-scratch.sh

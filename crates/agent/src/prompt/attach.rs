@@ -124,12 +124,30 @@ pub(crate) fn without_images(messages: &[Message]) -> Vec<Message> {
         .collect()
 }
 
-/// Whether a failed call looks like the model refusing the pictures in it:
-/// "not supported", or a plain 400.
+/// Words in a service's own 400 message that say the model takes no pictures.
+const NO_PICTURE_WORDS: [&str; 7] = [
+    "multimodal",
+    "multi-modal",
+    "vision",
+    "image(s)",
+    "image input",
+    "support image",
+    "images are not supported",
+];
+
+/// Whether a failed call is the model refusing the pictures in it: the
+/// service says "not supported", or answers 400 with a message that says
+/// the model takes no images. Any other 400 (a picture that is too small,
+/// a bad request) is an ordinary error and must not mark the model blind.
 pub(crate) fn rejects_images(e: &ProviderError) -> bool {
+    if e.kind == ErrorKind::Unsupported {
+        return true;
+    }
     // the message is a coded string; `flat` shows its status as `status=400`
-    e.kind == ErrorKind::Unsupported
-        || (e.kind == ErrorKind::Other && anybot_core::flat(&e.message).contains("status=400"))
+    let said = anybot_core::flat(&e.message).to_lowercase();
+    e.kind == ErrorKind::Other
+        && said.contains("status=400")
+        && NO_PICTURE_WORDS.iter().any(|w| said.contains(w))
 }
 
 #[cfg(test)]
