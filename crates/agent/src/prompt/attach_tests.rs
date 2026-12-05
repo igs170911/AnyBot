@@ -163,7 +163,26 @@ fn only_unsupported_or_a_plain_400_looks_like_a_refusal_of_pictures() {
     let coded = |status: &str| anybot_core::coded("http_status", &[("status", status)]);
     let e = |kind, message: String| ProviderError { kind, message };
     assert!(rejects_images(&ProviderError::new(ErrorKind::Unsupported)));
-    assert!(rejects_images(&e(ErrorKind::Other, coded("400"))));
+    // a bare 400 says nothing about pictures
+    assert!(!rejects_images(&e(ErrorKind::Other, coded("400"))));
+    let said = |what: &str| {
+        let http = ProviderError::http(ErrorKind::Other, 400).message;
+        anybot_core::coded("provider_said", &[("what", &http), ("said", what)])
+    };
+    // husky, malamute: the model takes no images
+    assert!(rejects_images(&e(
+        ErrorKind::Other,
+        said("At most 0 image(s) may be provided in one prompt")
+    )));
+    assert!(rejects_images(&e(
+        ErrorKind::Other,
+        said("'malamute' is not a multimodal model")
+    )));
+    // xAI: a picture that is too small is a plain error, the model sees fine
+    assert!(!rejects_images(&e(
+        ErrorKind::Other,
+        said("Image has 256 total pixels (16x16), which is below the minimum of 512 pixels.")
+    )));
     assert!(!rejects_images(&e(ErrorKind::Other, coded("500"))));
     assert!(!rejects_images(&ProviderError::new(ErrorKind::Temporary)));
     assert!(!rejects_images(&ProviderError::new(ErrorKind::AuthInvalid)));
