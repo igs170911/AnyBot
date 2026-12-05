@@ -1,4 +1,11 @@
-import { HardDrive, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
+import {
+  Download,
+  HardDrive,
+  Monitor,
+  Pencil,
+  RotateCw,
+  Trash2,
+} from "lucide-react";
 import { t, useT } from "../../../i18n";
 import type { Machine } from "../../../lib/machinesApi";
 import { ListRow } from "../../../ui/ListRow";
@@ -20,12 +27,14 @@ export function MachineRow({
   onEdit,
   onRemove,
   onRetryScreen,
+  onUpdate,
 }: {
   machine: Machine;
   hostVersion: string;
   onEdit: () => void;
   onRemove: () => void;
   onRetryScreen: () => void;
+  onUpdate: () => void;
 }) {
   useT();
   const s = state(machine, hostVersion);
@@ -51,6 +60,15 @@ export function MachineRow({
                       icon: RotateCw,
                       label: t("machines.screenRetry"),
                       onSelect: onRetryScreen,
+                    },
+                  ]
+                : []),
+              ...(machine.can_update && !machine.updating
+                ? [
+                    {
+                      icon: Download,
+                      label: t("machines.update"),
+                      onSelect: onUpdate,
                     },
                   ]
                 : []),

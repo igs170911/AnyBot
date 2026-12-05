@@ -51,6 +51,9 @@ const HOST: Machine = {
   caps: { ...caps, screen: true },
   version: "0.1.0",
   needs_update: false,
+  older: false,
+  can_update: false,
+  updating: false,
   last_seen_ms: Date.now(),
   fingerprint: "",
 };
@@ -337,6 +340,33 @@ describe("登入過的裝置", () => {
       expect(api.called("PUT /settings/:key")[0].body).toEqual({
         value: false,
       }),
+    );
+  });
+
+  // FR-set-27
+  it("older_hands_are_named_and_update_with_one_press", async () => {
+    const old = { ...NAS, older: true, can_update: true };
+    const pi = { ...NAS, id: 3, ref: "3", name: "pi", alias: "", older: true };
+    const api = setup([HOST, old, pi], {
+      "POST /machines/update": { ids: [2] },
+    });
+    expect(
+      await screen.findByText(new RegExp(t("machines.olderLine", { n: 2 }))),
+    ).toBeTruthy();
+    expect(screen.getByText(/pi 要到那台重跑安裝/)).toBeTruthy();
+    expect(screen.getAllByText("可以更新到 0.2.0").length).toBe(2);
+    fireEvent.click(
+      screen.getByRole("button", { name: t("machines.updateAll") }),
+    );
+    await waitFor(() =>
+      expect(api.called("POST /machines/update")[0]?.body).toEqual({
+        ids: [2],
+      }),
+    );
+    // one hand from its own menu
+    await viaMenu("nas (家裡那台)", t("machines.update"));
+    await waitFor(() =>
+      expect(api.called("POST /machines/update")).toHaveLength(2),
     );
   });
 });

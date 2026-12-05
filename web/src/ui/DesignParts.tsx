@@ -5,6 +5,7 @@ import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { DiffLines } from "./DiffLines";
 import { Disclosure } from "./Disclosure";
+import { Dot } from "./Dot";
 import { Drawer } from "./Drawer";
 import { EmptyState } from "./EmptyState";
 import { ErrorNote } from "./ErrorNote";
@@ -191,6 +192,10 @@ export function DesignParts() {
       <FileText read={() => Promise.resolve({ text: "print(1)" })} />
       <ErrorNote text={t("ui.design.errorText")} retry={() => undefined} />
       <Note>{t("ui.design.noteText")}</Note>
+      <div className="ds-row">
+        <Dot label={t("update.dot")} />
+        {t("update.dot")}
+      </div>
       <div className="ds-row">
         <Button onClick={() => setOpen(true)}>
           {t("ui.design.openDialog")}
