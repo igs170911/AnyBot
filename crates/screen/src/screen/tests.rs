@@ -23,6 +23,23 @@ struct Script {
     reads: Mutex<Vec<Frame>>,
     glances: Mutex<Vec<Frame>>,
     read: AtomicU64,
+    /// Whether a full look finds the window's one element (else none at all), and the program in front.
+    found: Mutex<Vec<bool>>,
+    front: Mutex<App>,
+}
+
+/// The one element: a window over the left 150 pixels.
+fn window() -> crate::backend::Element {
+    crate::backend::Element {
+        key: "w".into(),
+        rect: Rect {
+            x: 0,
+            y: 0,
+            w: 150,
+            h: 100,
+        },
+        ..crate::backend::Element::default()
+    }
 }
 
 fn next(list: &Mutex<Vec<Frame>>) -> Frame {
@@ -40,6 +57,8 @@ impl Script {
             reads: Mutex::new(reads),
             glances: Mutex::new(glances),
             read: AtomicU64::new(0),
+            found: Mutex::new(vec![true]),
+            front: Mutex::new(App::default()),
         })
     }
     fn reads(&self) -> u64 {
@@ -54,15 +73,19 @@ impl Backend for Script {
     fn shot(&self) -> BoxFuture<'_, crate::backend::Result<Shot>> {
         Box::pin(async move {
             self.read.fetch_add(1, Ordering::Relaxed);
+            let found = {
+                let mut f = lock(&self.found);
+                if f.len() > 1 { f.remove(0) } else { f[0] }
+            };
             Ok(Shot {
                 frame: next(&self.reads),
-                elements: Vec::new(),
-                front: App::default(),
+                elements: if found { vec![window()] } else { Vec::new() },
+                front: lock(&self.front).clone(),
             })
         })
     }
     fn front(&self) -> BoxFuture<'_, crate::backend::Result<App>> {
-        Box::pin(async { Ok(App::default()) })
+        Box::pin(async move { Ok(lock(&self.front).clone()) })
     }
     fn act(&self, _: crate::backend::Act) -> BoxFuture<'_, crate::backend::Result<()>> {
         Box::pin(async { Ok(()) })
@@ -143,4 +166,53 @@ async fn the_last_look_is_kept_only_while_the_screen_is_the_one_it_was_made_of()
     let now = s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
     assert_eq!(b.reads(), 2);
     assert_eq!(now.frame, dialog());
+}
+
+// FR-scr-5
+#[tokio::test]
+async fn what_goes_on_outside_the_window_looked_at_does_not_read_it_again() {
+    // a terminal printing beside the window, at the right
+    let beside = with(Rect {
+        x: 160,
+        y: 0,
+        w: 40,
+        h: 100,
+    });
+    let b = Script::new(vec![plain()], vec![beside]);
+    screen_of(&b)
+        .settled()
+        .await
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(b.reads(), 1);
+}
+
+// FR-scr-5
+#[tokio::test]
+async fn a_look_that_found_no_elements_yet_is_made_once_more_and_then_believed() {
+    let b = Script::new(vec![plain()], vec![plain()]);
+    *lock(&b.found) = vec![false, true];
+    let shot = screen_of(&b)
+        .settled()
+        .await
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!((b.reads(), shot.elements.len()), (2, 1));
+    // a window that has none (a terminal) is not read again and again
+    let b = Script::new(vec![plain()], vec![plain()]);
+    *lock(&b.found) = vec![false];
+    let shot = screen_of(&b)
+        .settled()
+        .await
+        .unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!((b.reads(), shot.elements.len()), (2, 0));
+}
+
+// FR-scr-6
+#[tokio::test]
+async fn another_window_in_front_reads_the_elements_again_though_no_pixel_changed() {
+    let b = Script::new(vec![plain()], vec![plain()]);
+    let s = screen_of(&b);
+    s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
+    lock(&b.front).title = "Save As".into();
+    let now = s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!((b.reads(), now.front.title.as_str()), (2, "Save As"));
 }

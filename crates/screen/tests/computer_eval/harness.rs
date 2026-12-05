@@ -99,6 +99,11 @@ pub fn stamp() -> String {
     out.unwrap_or_else(|_| "now".to_owned())
 }
 
+/// Whether a look shows a LibreOffice window that comes up by itself over a document (the tip of the day, the welcome).
+pub fn in_the_way(text: &str) -> bool {
+    text.contains("Show tips on startup") || text.contains("Welcome to LibreOffice")
+}
+
 /// The number `[n]` of the first listed element whose line has `needle`.
 pub fn id_of(text: &str, needle: &str) -> Option<i64> {
     text.lines()
@@ -111,7 +116,7 @@ pub fn id_of(text: &str, needle: &str) -> Option<i64> {
 /// The window title in the header line of a report.
 pub fn title_of(text: &str) -> String {
     text.lines()
-        .find(|l| l.contains(" 截圖 "))
+        .find(|l| l.starts_with("最前面的程式："))
         .and_then(|l| l.split_once('（'))
         .and_then(|(_, rest)| rest.rsplit_once('）'))
         .map(|(t, _)| t.to_owned())
@@ -187,9 +192,20 @@ impl Eval {
         // that was still closing makes it so, and a person looks and goes on
         if out.is_error && out.text.contains("先 screenshot") {
             let (look_ctx, _stop2) = self.setup.ctx(&format!("s{n}-look"));
-            self.tool
+            let look = self
+                .tool
                 .run(serde_json::json!({"action":"screenshot"}), look_ctx)
                 .await;
+            // a window that came up late over the one the Bot worked in: a person closes it first
+            if in_the_way(&look.text) {
+                let (esc_ctx, _stop4) = self.setup.ctx(&format!("s{n}-esc"));
+                let esc = serde_json::json!({"action":"key","key":"Escape"});
+                self.tool.run(esc, esc_ctx).await;
+                tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+                let (look_ctx, _stop5) = self.setup.ctx(&format!("s{n}-look2"));
+                let again = serde_json::json!({"action":"screenshot"});
+                self.tool.run(again, look_ctx).await;
+            }
             let (again_ctx, _stop3) = self.setup.ctx(&format!("s{n}-again"));
             out = self.tool.run(args, again_ctx).await;
             retried = true;
@@ -206,6 +222,8 @@ impl Eval {
         } else {
             check(&out)
         };
+        // an action answers in words (#538): what it was for is seen in the look a person takes next
+        let look_next = verdict.is_err() && !out.is_error && action != "screenshot";
         let _ = std::fs::write(self.dir.join(format!("{n:02}.txt")), &out.text);
         let shot = self.keep_picture(n, label, before);
         eprintln!("{n:02} {label}: {} ({ms} ms)", verdict.is_ok());
@@ -228,6 +246,18 @@ impl Eval {
             }),
             shot,
         });
+        if look_next {
+            let look = serde_json::json!({"action":"screenshot"});
+            let after = Box::pin(self.step(&format!("look after {label}"), look, &check)).await;
+            let seen = self.rows.last().is_some_and(|r| r.ok);
+            if let Some(r) = self.rows.get_mut(n - 1) {
+                r.ok = seen;
+                if seen {
+                    r.note = "seen in the next look".to_owned();
+                }
+            }
+            return after;
+        }
         out
     }
 
@@ -270,8 +300,9 @@ impl Eval {
             if Instant::now() >= end {
                 return out;
             }
-            // LibreOffice's "tip of the day" comes up over a document on a fresh profile; a person closes it and goes on
-            if out.text.contains("Show tips on startup") {
+            // LibreOffice's "tip of the day" (or, on a fresh profile, its welcome window) comes up over a document a
+            // moment late; a person closes it and goes on
+            if in_the_way(&out.text) {
                 let key = serde_json::json!({"action":"key","key":"Escape"});
                 self.step("close the tip of the day", key, |_| Ok(())).await;
             }

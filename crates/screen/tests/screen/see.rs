@@ -64,15 +64,17 @@ async fn a_number_stays_while_the_element_is_there_and_what_changed_is_told() {
         "{}",
         out.text
     );
+    // the action answers in words; what came and went is told by the next look (#538)
+    let look = w.shot().await;
     assert!(
-        out.text.contains("多了：") && out.text.contains("不見了："),
+        look.text.contains("多了：") && look.text.contains("不見了："),
         "{}",
-        out.text
+        look.text
     );
-    assert!(num(&out.text, "report.txt") > open, "{}", out.text);
-    let back = w
-        .call(json!({"action": "click", "name": "Calculator"}))
+    assert!(num(&look.text, "report.txt") > open, "{}", look.text);
+    w.call(json!({"action": "click", "name": "Calculator"}))
         .await;
+    let back = w.shot().await;
     // the calculator is back, and its elements are new numbers: the old ones are never reused
     assert!(num(&back.text, "=") > eq, "{}", back.text);
     assert!(num(&back.text, "Open files") > open, "{}", back.text);

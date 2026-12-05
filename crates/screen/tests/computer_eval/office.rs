@@ -213,8 +213,9 @@ async fn save_as_docx(e: &mut Eval) {
     e.step("look at the question", json!({"action":"screenshot"}), any)
         .await;
     e.step(
-        "click Use Word format",
-        json!({"action":"click","x":645,"y":393}),
+        // its default button keeps the chosen format; the dialog lists no elements and sits wherever the window is
+        "keep the Word format",
+        json!({"action":"key","key":"Return"}),
         any,
     )
     .await;

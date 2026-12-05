@@ -95,8 +95,25 @@ pub(crate) fn pick(seen: &Seen, args: &Value, prefix: &str) -> Result<Hit, Strin
     }
 }
 
-/// A look and where the arguments point in it. What is not found in a look kept from before is looked for once more in
-/// a new reading of the elements (#538), so a kept look never makes a number or a name fail that is on the screen now.
+/// Where an action points is still what the kept look saw there when the pixels of that place are (nearly) the same now:
+/// the element's own box, or a small square around a bare point (#538: one element is checked, not the whole window).
+fn unchanged(kept: &crate::backend::Shot, now: &crate::frame::Frame, hit: &Hit) -> bool {
+    const AROUND: i32 = 24;
+    let place = hit.el.as_ref().map_or(
+        crate::backend::Rect {
+            x: hit.at.0 - AROUND,
+            y: hit.at.1 - AROUND,
+            w: AROUND * 2,
+            h: AROUND * 2,
+        },
+        |e| e.el.rect,
+    );
+    kept.frame.nearly_in(now, Some(place))
+}
+
+/// A look and where the arguments point in it. The last look is used while the place pointed at looks the same now;
+/// else, or when the number or name is not in it, the elements are read again (#538), so an old number never lands on
+/// what is there now and a kept look never makes something fail that is on the screen.
 async fn aim(
     s: &Screen,
     ctx: &ToolContext,
@@ -112,9 +129,16 @@ async fn aim(
         };
         Ok((hit, to))
     };
-    let seen = s.look(ctx).await?;
-    if let Ok((hit, to)) = both(&seen) {
-        return Ok((seen, hit, to));
+    if let Some(kept) = s.kept().await
+        && let Ok(now) = s.glance().await
+    {
+        let seen = s.see(ctx, kept.clone()).await;
+        if let Ok((hit, to)) = both(&seen)
+            && unchanged(&kept, &now, &hit)
+            && to.as_ref().is_none_or(|t| unchanged(&kept, &now, t))
+        {
+            return Ok((seen, hit, to));
+        }
     }
     let seen = s.look_again(ctx).await?;
     let (hit, to) = both(&seen)?;
@@ -372,3 +396,6 @@ pub(crate) async fn step(
         _ => Err(words::NO_ACTION.to_owned()),
     }
 }
+
+#[cfg(test)]
+mod tests;

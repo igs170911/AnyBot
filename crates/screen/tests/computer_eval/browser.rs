@@ -189,6 +189,18 @@ async fn typing(e: &mut Eval) {
         })
         .await;
     let _ = out;
+    // the yardstick of #538: a 40 character web address typed on (into the field still in focus)
+    let forty = "https://example.com/docs/page-one?id=123";
+    let shown = move |o: &ToolOutput| {
+        let t = title_of(&o.text);
+        if t.contains(forty) {
+            Ok(())
+        } else {
+            Err(format!("title is \"{t}\""))
+        }
+    };
+    let args = json!({"action":"type","text":forty});
+    e.step("type a 40 character address", args, shown).await;
 }
 
 /// Every printable ASCII character typed into the field: the ones missing from the title sit on keys the program ignores.

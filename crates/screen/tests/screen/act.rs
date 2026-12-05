@@ -80,11 +80,10 @@ async fn typing_goes_into_the_named_field_or_to_the_front_program() {
         .await;
     assert!(!out.is_error, "{}", out.text);
     assert_eq!(w.fake.typed("disp"), "12");
-    assert!(
-        out.text.contains("Display") && out.text.contains("12"),
-        "{}",
-        out.text
-    );
+    // the action answers in words; the next look shows what was typed (#538)
+    assert!(out.text.contains("Display"), "{}", out.text);
+    let after = w.shot().await;
+    assert!(after.text.contains("12"), "{}", after.text);
     w.call(json!({"action": "type", "text": "+3"})).await;
     assert_eq!(w.fake.typed("disp"), "12+3");
     let none = w.call(json!({"action": "type"})).await;
@@ -289,4 +288,29 @@ async fn a_name_a_program_fills_in_after_its_picture_is_drawn_is_found_by_readin
     // a name that is nowhere is still refused after the second reading
     let out = w.call(json!({"action": "click", "name": "Nowhere"})).await;
     assert!(out.is_error);
+}
+
+// FR-scr-12
+#[tokio::test]
+async fn a_number_from_a_look_before_the_screen_changed_does_not_click_what_is_there_now() {
+    let w = open_world("screen-stale-number").await;
+    let first = w.shot().await;
+    let one = num(&first.text, "1");
+    // someone else brings the files window up: where "1" was, something else is now
+    w.fake.show("files");
+    let out = w.call(json!({"action": "click", "id": one})).await;
+    assert!(out.is_error, "{}", out.text);
+    assert!(w.fake.acts().is_empty());
+    // back on the calculator, a fresh look's number lands on the button
+    w.fake.show("calc");
+    let look = w.shot().await;
+    let one = num(&look.text, "1");
+    let out = w.call(json!({"action": "click", "id": one})).await;
+    assert!(!out.is_error, "{}", out.text);
+    let hit = w
+        .fake
+        .acts()
+        .into_iter()
+        .any(|a| matches!(a, Act::Click { element: Some(e), .. } if e.key == "b1"));
+    assert!(hit);
 }

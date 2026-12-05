@@ -109,19 +109,32 @@ impl Frame {
 
     /// Whether `other` is this picture, but for at most a blinking text cursor ([`CARET_THIN`], [`CARET_LONG`]).
     pub fn nearly(&self, other: &Self) -> bool {
+        self.nearly_in(other, None)
+    }
+
+    /// The same, looking only inside `within` (a window: what goes on in other windows, a terminal printing or a clock,
+    /// says nothing about it, #538); the whole picture when `None`.
+    pub fn nearly_in(&self, other: &Self, within: Option<Rect>) -> bool {
         if (self.w, self.h) != (other.w, other.h) || self.rgba.len() != other.rgba.len() {
             return false;
         }
+        let whole = (0, 0, self.w as usize, self.h as usize);
+        let Some((left, top, right, bottom)) = within.map_or(Some(whole), |r| self.clamp(r)) else {
+            return true;
+        };
         let row = self.w as usize * 4;
         let (mut x0, mut x1, mut y0) = (usize::MAX, 0, usize::MAX);
-        let rows = self.rgba.chunks_exact(row.max(1));
-        for (y, (a, b)) in rows.zip(other.rgba.chunks_exact(row.max(1))).enumerate() {
+        for y in top..bottom {
+            let (a, b) = (
+                &self.rgba[y * row + left * 4..y * row + right * 4],
+                &other.rgba[y * row + left * 4..y * row + right * 4],
+            );
             if a == b {
                 continue;
             }
             let differs = |i: &usize| a[i * 4..i * 4 + 4] != b[i * 4..i * 4 + 4];
-            let first = (0..row / 4).find(differs).unwrap_or(0);
-            let last = (0..row / 4).rev().find(differs).unwrap_or(first);
+            let first = (0..right - left).find(differs).unwrap_or(0);
+            let last = (0..right - left).rev().find(differs).unwrap_or(first);
             (x0, x1, y0) = (x0.min(first), x1.max(last), y0.min(y));
             let (w, h) = (x1 - x0 + 1, y - y0 + 1);
             if w.min(h) > CARET_THIN || w.max(h) > CARET_LONG {
@@ -328,6 +341,11 @@ mod tests {
         two.fill(r(150, 20, 2, 30), [0, 0, 0, 255]);
         assert!(!f.nearly(&two));
         assert!(!f.nearly(&Frame::new(100, 100, [255; 4])));
+        // only the window looked at counts
+        let window = r(100, 0, 100, 100);
+        assert!(f.nearly_in(&wide, Some(window)));
+        assert!(!wide.nearly_in(&f, Some(r(40, 0, 60, 100))));
+        assert!(f.nearly_in(&wide, Some(r(500, 500, 10, 10))));
     }
 
     // FR-scr-1

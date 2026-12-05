@@ -320,9 +320,16 @@ impl Native {
             Some(f) => f,
             None => self.live_frame().await?,
         };
-        let front = self.front_app().await?;
+        let mut front = self.front_app().await?;
         let screen = (frame.w as i32, frame.h as i32);
         let elements = self.elements(&front, screen).await;
+        // a window's title follows a moment after what changed it (a page copying a field into its title): the one
+        // after the elements were read is the one they go with (#538)
+        if let Ok(after) = self.front_app().await
+            && after.program == front.program
+        {
+            front = after;
+        }
         Ok(Shot {
             frame,
             elements,
