@@ -111,6 +111,13 @@ impl Flows {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Whether run `run`'s driver has not finished yet, the bookkeeping after
+    /// it ended included (tests wait on this instead of guessing).
+    #[cfg(test)]
+    pub(crate) fn driving(&self, run: i64) -> bool {
+        self.live().contains_key(&run)
+    }
+
     async fn runs_of(&self, flow: i64) -> Result<Vec<FlowRun>, Error> {
         let all = self.db().unfinished_flow_runs().await?;
         Ok(all.into_iter().filter(|r| r.flow_id == flow).collect())
@@ -185,10 +192,11 @@ impl Flows {
         tokio::spawn(drive::drive(self.clone(), run, live));
     }
 
-    /// A run's driver ended: start the next one in line of its workflow.
+    /// A run's driver ended: count it for its schedule, then start the next
+    /// one in line of its workflow.
     async fn ended(&self, run: i64, flow: i64) {
-        self.live().remove(&run);
         crate::timer::run_ended(self, run).await;
+        self.live().remove(&run);
         let _g = self.inner.gate.lock().await;
         let Ok(runs) = self.runs_of(flow).await else {
             return;

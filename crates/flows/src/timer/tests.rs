@@ -80,14 +80,27 @@ impl Rig {
         r
     }
 
-    /// Move the clock, tick, and wait for the runs that started to settle.
+    /// Move the clock, tick, and wait for the runs that started to settle
+    /// and their drivers to finish (failures in a row and pausing are
+    /// counted after a run's state is written, so its state alone is not enough).
     async fn at(&self, ms: i64) -> Vec<FlowRun> {
         self.clock.set(ms);
         self.timer.tick().await.unwrap();
         for r in self.runs().await {
             settled(&self.db, r.id).await;
+            self.ended(r.id).await;
         }
         self.runs().await
+    }
+
+    async fn ended(&self, run: i64) {
+        for _ in 0..500 {
+            if !self.flows.driving(run) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        unreachable!("run {run}'s driver did not finish");
     }
 
     async fn events(&self, kind: &str) -> Vec<Value> {
@@ -200,6 +213,7 @@ async fn two_failures_in_a_row_pause_it_and_the_reason_goes_along() {
     // the person's own run does not count
     let manual = r.flows.run(r.flow, By::Manual, "").await.unwrap();
     assert_eq!(settled(&r.db, manual).await.state, "failed");
+    r.ended(manual).await;
     let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
     assert_eq!(
         (job.fails, job.next_ms),
