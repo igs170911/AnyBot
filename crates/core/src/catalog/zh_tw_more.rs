@@ -259,4 +259,5 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.flow_bad_name", "名稱要 1～60 字、一行"),
     ("err.flow_bad_reason", "留版的原因不對"),
+    ("err.needs_busy", "正在安裝，等這次裝完再按"),
 ];

@@ -328,4 +328,5 @@ export const err = {
   schedule_bad_span: "日曆一次最多看 62 天",
   flow_bad_name: "名稱要 1～60 字、一行",
   flow_bad_reason: "留版的原因不對",
+  needs_busy: "正在安裝，等這次裝完再按",
 };

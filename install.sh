@@ -13,6 +13,7 @@
 #   --dry-run         only show what would be done
 #   --sudo sudo|pkexec|none   how to get the rights for system packages (none: print the command)
 #   --skip-packages   leave system packages alone
+#   --desktop yes|no  whether this computer has a desktop (found by itself otherwise)
 #
 # What is installed: missing system packages with this computer's package manager (apt-get, dnf,
 # pacman, zypper, apk, brew), listed first, one password; Python packages for skills in
@@ -29,11 +30,12 @@ YES=0
 DRY=0
 SUDO_MODE=auto
 LOG=
+DESKTOP_SET=
 SKIP=0
 R=
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
 
-usage() { sed -n '2,20p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,21p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
 die() { printf 'anybot install: %s\n' "$1" >&2; log "failed: $1"; exit 1; }
 
 while [ $# -gt 0 ]; do
@@ -46,6 +48,7 @@ while [ $# -gt 0 ]; do
     --dry-run) DRY=1 ;;
     --sudo) SUDO_MODE=${2:?--sudo needs sudo, pkexec or none}; shift ;;
     --skip-packages) SKIP=1 ;;
+    --desktop) DESKTOP_SET=${2:?--desktop needs yes or no}; shift ;;
     # for the tests: system paths are looked for under this folder
     --root) R=${2:?--root needs a folder}; shift ;;
     -h|--help|help) usage; exit 0 ;;
@@ -72,6 +75,7 @@ DESKTOP=0
 # a desktop running, as AnyBot itself tells it: an X socket or a Wayland one
 [ -n "$(ls "$R/tmp/.X11-unix" 2>/dev/null)" ] && DESKTOP=1
 for w in "$R"/run/user/*/wayland-*; do [ -e "$w" ] && DESKTOP=1; done
+case $DESKTOP_SET in yes) DESKTOP=1 ;; no) DESKTOP=0 ;; esac
 if [ -z "$DATA" ]; then
   if [ "$OS" = macos ]; then DATA="$HOME/Library/Application Support/anybot"
   else DATA="${XDG_DATA_HOME:-$HOME/.local/share}/anybot"; fi

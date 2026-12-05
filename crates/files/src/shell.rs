@@ -73,7 +73,7 @@ async fn prepare(
                 .collect()
         })
         .unwrap_or_default();
-    let (run, env) = match &files.vault {
+    let (run, mut env) = match &files.vault {
         Some(v) => {
             let using = Use {
                 bot_id: ctx.bot_id,
@@ -88,6 +88,8 @@ async fn prepare(
         }
         None => (command.to_owned(), Vec::new()),
     };
+    // the skills' Python packages, when installed (FR-set-33)
+    env.extend(std::env::home_dir().and_then(|h| env::python_path(&h)));
     let call = SandboxCall {
         bot_id: ctx.bot_id,
         work_dir: work,

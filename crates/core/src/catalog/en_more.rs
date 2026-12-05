@@ -435,4 +435,8 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.flow_bad_reason",
         "That is not a reason to keep a version",
     ),
+    (
+        "err.needs_busy",
+        "Already installing; wait for it to finish",
+    ),
 ];
