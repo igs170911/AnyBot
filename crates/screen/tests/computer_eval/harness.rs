@@ -9,6 +9,8 @@ use anybot_tools::test_support::{AcceptAll, AllowAll, Setup, setup};
 use anybot_tools::{PermitCheck, Tool, ToolOutput};
 use serde_json::Value;
 
+pub use crate::desk::{front_pid, hyprctl, id_of, in_the_way, stamp, title_of, window_pids};
+
 pub struct Row {
     pub n: usize,
     pub label: String,
@@ -36,36 +38,6 @@ pub struct Eval {
     before: std::collections::HashSet<i64>,
 }
 
-/// `hyprctl` for the running Hyprland, even from a shell that does not say which one it is.
-pub fn hyprctl() -> std::process::Command {
-    let mut c = std::process::Command::new("hyprctl");
-    let uid =
-        std::fs::metadata("/proc/self").map_or(0, |m| std::os::unix::fs::MetadataExt::uid(&m));
-    let runtime = format!("/run/user/{uid}");
-    let names: Vec<String> = std::fs::read_dir(format!("{runtime}/hypr"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
-    if let [one] = names.as_slice() {
-        c.env("XDG_RUNTIME_DIR", &runtime)
-            .env("HYPRLAND_INSTANCE_SIGNATURE", one);
-    }
-    c
-}
-
-/// The processes that own a window on the desktop now (Hyprland).
-fn window_pids() -> std::collections::HashSet<i64> {
-    let out = hyprctl()
-        .args(["-j", "clients"])
-        .output()
-        .map(|o| o.stdout)
-        .unwrap_or_default();
-    let list: Vec<Value> = serde_json::from_slice(&out).unwrap_or_default();
-    list.iter().filter_map(|c| c["pid"].as_i64()).collect()
-}
-
 impl Drop for Eval {
     /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number.
     fn drop(&mut self) {
@@ -91,39 +63,60 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/computer-eval")
 }
 
-pub fn stamp() -> String {
-    let out = std::process::Command::new("date")
-        .arg("+%m%d-%H%M%S")
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
-    out.unwrap_or_else(|_| "now".to_owned())
-}
-
-/// Whether a look shows a LibreOffice window that comes up by itself over a document (the tip of the day, the welcome).
-pub fn in_the_way(text: &str) -> bool {
-    text.contains("Show tips on startup") || text.contains("Welcome to LibreOffice")
-}
-
-/// The number `[n]` of the first listed element whose line has `needle`.
-pub fn id_of(text: &str, needle: &str) -> Option<i64> {
-    text.lines()
-        .filter(|l| l.starts_with('['))
-        .find(|l| l.contains(needle))
-        .and_then(|l| l.trim_start_matches('[').split(']').next())
-        .and_then(|n| n.parse().ok())
-}
-
-/// The window title in the header line of a report.
-pub fn title_of(text: &str) -> String {
-    text.lines()
-        .find(|l| l.starts_with("最前面的程式："))
-        .and_then(|l| l.split_once('（'))
-        .and_then(|(_, rest)| rest.rsplit_once('）'))
-        .map(|(t, _)| t.to_owned())
-        .unwrap_or_default()
-}
-
 impl Eval {
+    /// Look as a person does before pressing again; a LibreOffice window that came up late over the one the Bot worked
+    /// in is closed first.
+    async fn look_and_clear(&mut self, n: usize) {
+        let (look_ctx, _stop2) = self.setup.ctx(&format!("s{n}-look"));
+        let look = self
+            .tool
+            .run(serde_json::json!({"action":"screenshot"}), look_ctx)
+            .await;
+        // a window that came up late over the one the Bot worked in: a person closes it first
+        if in_the_way(&look.text) {
+            let (esc_ctx, _stop4) = self.setup.ctx(&format!("s{n}-esc"));
+            let esc = serde_json::json!({"action":"key","key":"Escape"});
+            self.tool.run(esc, esc_ctx).await;
+            tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+            let (look_ctx, _stop5) = self.setup.ctx(&format!("s{n}-look2"));
+            let again = serde_json::json!({"action":"screenshot"});
+            self.tool.run(again, look_ctx).await;
+        }
+    }
+
+    /// The person's own windows (open before the evaluation began) never get the evaluation's keys or clicks: a ctrl+c
+    /// into their terminal stops what runs there. `Some` (a failed row) when one is in front.
+    fn not_into_the_persons_window(
+        &mut self,
+        n: usize,
+        label: &str,
+        args: &Value,
+    ) -> Option<ToolOutput> {
+        let presses = !matches!(
+            args["action"].as_str(),
+            Some("screenshot" | "zoom" | "open_app")
+        );
+        if !presses || !front_pid().is_some_and(|p| self.before.contains(&p)) {
+            return None;
+        }
+        eprintln!("{n:02} {label}: skipped, a window of the person is in front");
+        self.rows.push(Row {
+            n,
+            label: label.to_owned(),
+            action: args["action"].as_str().unwrap_or("").to_owned(),
+            ok: false,
+            ms: 0,
+            cua: Vec::new(),
+            guard_ms: 0,
+            press_ms: 0,
+            note: "not pressed: a window of the person was in front".to_owned(),
+            shot: String::new(),
+        });
+        Some(ToolOutput::error(
+            "a window of the person is in front".to_owned(),
+        ))
+    }
+
     pub async fn start(name: &str) -> Self {
         let dir = root().join(format!("{}-{name}", stamp()));
         let _ = std::fs::create_dir_all(&dir);
@@ -141,6 +134,18 @@ impl Eval {
         let _ = std::fs::write(
             config.join("chromium-flags.conf"),
             "--ozone-platform=wayland\n--ozone-platform-hint=wayland\n--password-store=basic\n",
+        );
+        // LibreOffice does not ask whether to keep a non-ODF format (see office.rs)
+        let lo = config.join("libreoffice/4/user");
+        let _ = std::fs::create_dir_all(&lo);
+        let _ = std::fs::write(
+            lo.join("registrymodifications.xcu"),
+            concat!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+                "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n",
+                "<item oor:path=\"/org.openoffice.Office.Common/Save/Document\"><prop oor:name=\"WarnAlienFormat\" oor:op=\"fuse\"><value>false</value></prop></item>\n",
+                "</oor:items>\n"
+            ),
         );
         let version = std::process::Command::new(&exe)
             .arg("--version")
@@ -201,6 +206,9 @@ impl Eval {
         follow: bool,
     ) -> ToolOutput {
         let n = self.rows.len() + 1;
+        if let Some(refused) = self.not_into_the_persons_window(n, label, &args) {
+            return refused;
+        }
         let (ctx, _stop) = self.setup.ctx(&format!("s{n}"));
         let before = SystemTime::now();
         let action = args["action"].as_str().unwrap_or("").to_owned();
@@ -212,21 +220,7 @@ impl Eval {
         // the tool does not press into another program than the one it last saw (FR-scr-6) and says to look first; a window
         // that was still closing makes it so, and a person looks and goes on
         if out.is_error && out.text.contains("先 screenshot") {
-            let (look_ctx, _stop2) = self.setup.ctx(&format!("s{n}-look"));
-            let look = self
-                .tool
-                .run(serde_json::json!({"action":"screenshot"}), look_ctx)
-                .await;
-            // a window that came up late over the one the Bot worked in: a person closes it first
-            if in_the_way(&look.text) {
-                let (esc_ctx, _stop4) = self.setup.ctx(&format!("s{n}-esc"));
-                let esc = serde_json::json!({"action":"key","key":"Escape"});
-                self.tool.run(esc, esc_ctx).await;
-                tokio::time::sleep(std::time::Duration::from_millis(800)).await;
-                let (look_ctx, _stop5) = self.setup.ctx(&format!("s{n}-look2"));
-                let again = serde_json::json!({"action":"screenshot"});
-                self.tool.run(again, look_ctx).await;
-            }
+            self.look_and_clear(n).await;
             let (again_ctx, _stop3) = self.setup.ctx(&format!("s{n}-again"));
             out = self.tool.run(args, again_ctx).await;
             retried = true;

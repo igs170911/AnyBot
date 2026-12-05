@@ -12,6 +12,7 @@
 //! It opens a page of its own in Chromium and a document of its own in LibreOffice Writer, and closes them again.
 
 mod browser;
+mod desk;
 mod files;
 mod harness;
 mod office;

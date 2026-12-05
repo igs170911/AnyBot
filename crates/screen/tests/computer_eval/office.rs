@@ -208,17 +208,10 @@ async fn save_as_docx(e: &mut Eval) {
     e.step("Save", json!({"action":"key","key":"Return"}), any)
         .await;
     pause(1500).await;
-    // "Non-standard file format": cua-driver lists nothing of this dialog, so it is read from the picture and answered
-    // and its button is clicked by its place on the picture (the Enter key would tick the box beside it)
-    e.step("look at the question", json!({"action":"screenshot"}), any)
+    // LibreOffice's "Non-standard file format" question is switched off in the evaluation's own profile (the harness):
+    // cua-driver lists nothing of that dialog, it sits wherever the window is, and its buttons have no key of their own
+    e.step("look after Save", json!({"action":"screenshot"}), any)
         .await;
-    e.step(
-        // its "_Use Word … Format!" button by its mnemonic: the dialog lists no elements and sits wherever the window is
-        "keep the Word format",
-        json!({"action":"key","key":"alt+u"}),
-        any,
-    )
-    .await;
 }
 
 /// The text inside a docx (a zip with `word/document.xml`).

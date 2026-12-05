@@ -1,0 +1,71 @@
+//! The desktop around the evaluation: Hyprland's windows, and reading the tool's words.
+
+use serde_json::Value;
+
+/// `hyprctl` for the running Hyprland, even from a shell that does not say which one it is.
+pub fn hyprctl() -> std::process::Command {
+    let mut c = std::process::Command::new("hyprctl");
+    let uid =
+        std::fs::metadata("/proc/self").map_or(0, |m| std::os::unix::fs::MetadataExt::uid(&m));
+    let runtime = format!("/run/user/{uid}");
+    let names: Vec<String> = std::fs::read_dir(format!("{runtime}/hypr"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    if let [one] = names.as_slice() {
+        c.env("XDG_RUNTIME_DIR", &runtime)
+            .env("HYPRLAND_INSTANCE_SIGNATURE", one);
+    }
+    c
+}
+
+/// The process of the window in front now (Hyprland).
+pub fn front_pid() -> Option<i64> {
+    let out = hyprctl().args(["-j", "activewindow"]).output().ok()?;
+    serde_json::from_slice::<Value>(&out.stdout).ok()?["pid"].as_i64()
+}
+
+/// The processes that own a window on the desktop now (Hyprland).
+pub fn window_pids() -> std::collections::HashSet<i64> {
+    let out = hyprctl()
+        .args(["-j", "clients"])
+        .output()
+        .map(|o| o.stdout)
+        .unwrap_or_default();
+    let list: Vec<Value> = serde_json::from_slice(&out).unwrap_or_default();
+    list.iter().filter_map(|c| c["pid"].as_i64()).collect()
+}
+
+pub fn stamp() -> String {
+    let out = std::process::Command::new("date")
+        .arg("+%m%d-%H%M%S")
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
+    out.unwrap_or_else(|_| "now".to_owned())
+}
+
+/// Whether a look shows a LibreOffice window that comes up by itself over a document (the tip of the day, the welcome).
+pub fn in_the_way(text: &str) -> bool {
+    text.contains("Show tips on startup") || text.contains("Welcome to LibreOffice")
+}
+
+/// The number `[n]` of the first listed element whose line has `needle`.
+pub fn id_of(text: &str, needle: &str) -> Option<i64> {
+    text.lines()
+        .filter(|l| l.starts_with('['))
+        .find(|l| l.contains(needle))
+        .and_then(|l| l.trim_start_matches('[').split(']').next())
+        .and_then(|n| n.parse().ok())
+}
+
+/// The window title in the header line of a report.
+pub fn title_of(text: &str) -> String {
+    text.lines()
+        .find(|l| l.starts_with("最前面的程式："))
+        .and_then(|l| l.split_once('（'))
+        .and_then(|(_, rest)| rest.rsplit_once('）'))
+        .map(|(t, _)| t.to_owned())
+        .unwrap_or_default()
+}
