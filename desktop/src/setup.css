@@ -1,0 +1,76 @@
+/* The shell's one page: the same tokens and values as web/src/theme/theme.css. */
+:root {
+  --paper: #faf9f6;
+  --ink: #25221f;
+  --sub: #8a847c;
+  --line: #e9e5de;
+  --acc: #c06244;
+  --bad: #b42a2a;
+  --card: #ffffff;
+  --s1: 8px;
+  --s2: 12px;
+  --s3: 16px;
+  --s4: 24px;
+  --r1: 10px;
+  --r2: 14px;
+  --fs-page: 22px;
+  --fs-body: 14px;
+  --fs-caption: 12px;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1e1d1b;
+    --ink: #f2f0eb;
+    --sub: #9a958d;
+    --line: #33312d;
+    --acc: #d88366;
+    --bad: #e26e6e;
+    --card: #262522;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--fs-body) / 1.6 system-ui, sans-serif;
+}
+main {
+  width: min(420px, calc(100vw - 2 * var(--s3)));
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  padding: var(--s4);
+  display: grid;
+  gap: var(--s3);
+}
+h1 { margin: 0; font-size: var(--fs-page); font-weight: 600; }
+p { margin: 0; color: var(--sub); }
+label { display: grid; gap: var(--s1); font-weight: 600; }
+input {
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  padding: var(--s1) var(--s2);
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--card);
+  background: var(--acc);
+  border: 0;
+  border-radius: var(--r1);
+  padding: var(--s1) var(--s3);
+  cursor: pointer;
+  justify-self: start;
+}
+.error { color: var(--bad); }
+.small { font-size: var(--fs-caption); }
+code { font-size: var(--fs-caption); word-break: break-all; }

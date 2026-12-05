@@ -14,6 +14,7 @@ import { Toggle } from "../../ui/Toggle";
 /** Why the switch cannot be flipped, when it cannot. */
 function Notice({ state, close }: { state: NotifyState; close: () => void }) {
   const t = useT();
+  if (state === "app") return <p className="nf-note">{t("notify.app")}</p>;
   if (state === "http")
     return (
       <p className="nf-note">
@@ -68,7 +69,9 @@ export function NotifyDialog({
   const t = useT();
   const tab = useTabAlert();
   const { state } = notify;
-  const usable = state === "on";
+  const usable = state === "on" || state === "app";
+  // in the desktop shell there is nothing to switch: it shows every kind
+  const fixed = state === "app";
   const canSwitch = state === "on" || state === "off" || state === "blocked";
   return (
     <div className="overlay">
@@ -91,11 +94,12 @@ export function NotifyDialog({
         <div className="nf-row">
           <div>
             <strong>{t("notify.push")}</strong>
-            <small>{t("notify.pushHint")}</small>
+            {fixed ? null : <small>{t("notify.pushHint")}</small>}
           </div>
           <Toggle
             label={t("notify.push")}
             on={usable}
+            disabled={fixed}
             onChange={(v) => {
               if (canSwitch && !notify.busy) void notify.toggle(v);
             }}
@@ -115,8 +119,8 @@ export function NotifyDialog({
               </span>
               <Toggle
                 label={t(k.label)}
-                on={notify.kinds[k.key]}
-                disabled={!usable || k.later || notify.busy}
+                on={fixed || notify.kinds[k.key]}
+                disabled={fixed || !usable || k.later || notify.busy}
                 onChange={(on) => void notify.setKind(k.key, on)}
               />
             </div>
@@ -157,7 +161,8 @@ export function NotifyDialog({
             {notify.message}
           </p>
         ) : null}
-        <p className="nf-foot">{t("notify.foot")}</p>
+        {/* the push services are not involved in the desktop app */}
+        {fixed ? null : <p className="nf-foot">{t("notify.foot")}</p>}
       </div>
     </div>
   );

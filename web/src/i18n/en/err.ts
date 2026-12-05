@@ -375,4 +375,7 @@ export const err: Messages["err"] = {
   backup_dir_bad: "Write the whole path of the folder (starting with /)",
   backup_time_bad: "Write the time like 04:00 (24-hour clock)",
   backup_failed: "The backup was not made; the reason is under the last backup",
+  push_flow_waiting: "Waiting for you: {prompt}",
+  push_flow_failed: "Failed at step {k}: {why}",
+  push_flow_refused: "Too many runs waiting; this one did not run",
 };

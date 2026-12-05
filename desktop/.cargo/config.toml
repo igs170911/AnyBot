@@ -1,0 +1,3 @@
+# Build output goes under the repo's target/ like everything else (AGENTS.md 第四節).
+[build]
+target-dir = "../target/desktop"

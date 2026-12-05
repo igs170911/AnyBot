@@ -158,6 +158,8 @@ export type FlowChangedBody = { flow_id: number; name?: string | null; deleted?:
 export type FlowRunBody = { run_id?: number | null; flow_id: number; state: "queued" | "running" | "waiting" | "done" | "failed" | "stopped" | "interrupted" | "refused"; by?: string | null; version_id?: number | null; input?: string | null; why?: string | null; unchanged?: boolean | null };
 /** `flow.notice` (v1): an output card told the person (a push notification with its words) */
 export type FlowNoticeBody = { flow_id: number; text: string };
+/** `push.notice` (v1): a system notification went out (push devices and the desktop shell show it; #250) */
+export type PushNoticeBody = { kind: "done" | "ask" | "approve"; title: string; body: string; tag: string; url: string; thread_id?: number | null };
 /** `flow.schedule` (v1): a scheduled workflow was paused (by the person, after failing twice in a row, or because its Bot is gone) or went on */
 export type FlowScheduleBody = { flow_id: number; paused: boolean; why?: string | null };
 /** `flow.step` (v1): a card of a workflow run changed state */
@@ -244,6 +246,7 @@ export type EventBodies = {
   "flow.changed": FlowChangedBody;
   "flow.run": FlowRunBody;
   "flow.notice": FlowNoticeBody;
+  "push.notice": PushNoticeBody;
   "flow.schedule": FlowScheduleBody;
   "flow.step": FlowStepBody;
 };
@@ -331,6 +334,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "flow.changed": 1,
   "flow.run": 1,
   "flow.notice": 1,
+  "push.notice": 1,
   "flow.schedule": 1,
   "flow.step": 1,
 };

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use anybot_store::{Event, PushKind};
+use anybot_store::{Event, NewEvent, PushKind};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::RecvError;
 
@@ -43,6 +43,30 @@ impl Notice {
         }
     }
 
+    fn kind_name(&self) -> &'static str {
+        match self.kind {
+            PushKind::Done => "done",
+            PushKind::Ask => "ask",
+            PushKind::Approve => "approve",
+        }
+    }
+
+    /// The `push.notice` event: the desktop shell's page turns it into a system notification.
+    /// `body` stays as written (empty = the standard "done" line, or coded text): each page translates it.
+    pub(crate) fn event(&self) -> NewEvent {
+        let mut body = json!({
+            "kind": self.kind_name(),
+            "title": self.title,
+            "body": self.body,
+            "tag": self.tag,
+            "url": self.url,
+        });
+        if let Some(t) = self.thread_id {
+            body["thread_id"] = json!(t);
+        }
+        NewEvent::new("push.notice", "system", body.to_string())
+    }
+
     pub(super) fn payload(&self, lang: anybot_core::Lang) -> Vec<u8> {
         let body = if self.body.is_empty() {
             anybot_core::text(lang, "push.done_body").to_owned()
@@ -53,11 +77,7 @@ impl Notice {
         json!({
             "title": self.title,
             "body": body,
-            "kind": match self.kind {
-                PushKind::Done => "done",
-                PushKind::Ask => "ask",
-                PushKind::Approve => "approve",
-            },
+            "kind": self.kind_name(),
             "tag": self.tag,
             "url": self.url,
         })
@@ -69,6 +89,8 @@ impl Notice {
 /// Send `notice` to every device that wants its kind, except those looking at the thread.
 /// Returns how many the push services took.
 pub(crate) async fn notify(state: &AppState, notice: &Notice) -> usize {
+    // the desktop shell has no push subscription: it hears about the notice on the event stream
+    let _ = state.db().append(notice.event()).await;
     let Ok(targets) = state.db().push_targets(notice.kind).await else {
         return 0;
     };

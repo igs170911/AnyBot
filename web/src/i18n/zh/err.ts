@@ -338,4 +338,7 @@ export const err = {
   backup_dir_bad: "資料夾要寫完整路徑（從 / 開始）",
   backup_time_bad: "時間要寫成 04:00 這樣（24 小時制）",
   backup_failed: "備份沒做成，原因寫在「上次備份」",
+  push_flow_waiting: "等你確認：{prompt}",
+  push_flow_failed: "失敗了，停在第 {k} 步：{why}",
+  push_flow_refused: "排隊滿了，這次沒跑",
 };

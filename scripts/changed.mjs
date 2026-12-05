@@ -4,7 +4,7 @@
 //   node scripts/changed.mjs [--staged | --base <ref>] [--env | --json]
 // --staged  files in the index (the pre-commit hook uses this)
 // --base    default: working tree + untracked vs `git merge-base HEAD main`
-// Output (--env, for `eval`): ALL REASON RUST CRATES("-p a -p b") WEB WEBFILES SPECS
+// Output (--env, for `eval`): ALL REASON RUST CRATES("-p a -p b") WEB WEBFILES SPECS DESKTOP
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -98,7 +98,7 @@ function specsFor(files, all) {
 }
 
 export function analyse(files, ws) {
-  const r = { all: false, reason: "", rust: false, crates: [], web: false, webFiles: [], specs: [], specsAll: false };
+  const r = { all: false, reason: "", rust: false, crates: [], web: false, webFiles: [], specs: [], specsAll: false, desktop: false };
   const global = files.find((f) => GLOBAL.test(f) && !DATA.test(f));
   if (global) {
     r.all = true;
@@ -121,6 +121,9 @@ export function analyse(files, ws) {
     } else if (f.startsWith("web/e2e/")) {
       r.web = true;
       if (/\.tsx?$/.test(f) && existsSync(path.join(root, f))) r.webFiles.push(f.slice(4));
+    } else if (f.startsWith("desktop/")) {
+      // the desktop shell is its own cargo workspace: its own fmt and clippy (make desktop-check)
+      r.desktop = true;
     } else if (!global && !/^(Cargo|\.|[^/]+$)/.test(f)) {
       // some other top-level folder we know nothing about
       r.all = true;
@@ -153,7 +156,7 @@ function main() {
     files = changedFiles(mode, base);
     r = analyse(files, workspace());
   } catch (e) {
-    r = { all: true, reason: `cannot tell what changed (${String(e.message).split("\n")[0]})`, rust: true, crates: [], web: true, webFiles: [], specs: [], specsAll: true };
+    r = { all: true, reason: `cannot tell what changed (${String(e.message).split("\n")[0]})`, rust: true, crates: [], web: true, webFiles: [], specs: [], specsAll: true, desktop: true };
   }
   r.files = files;
   if (a.includes("--json")) return console.log(JSON.stringify(r, null, 2));
@@ -166,6 +169,7 @@ function main() {
   console.log(`WEBFILES=${q(r.webFiles.join(" "))}`);
   console.log(`SPECS=${q(r.specs.map((s) => `e2e/${s}`).join(" "))}`);
   console.log(`SPECSALL=${r.specsAll ? 1 : 0}`);
+  console.log(`DESKTOP=${r.desktop ? 1 : 0}`);
   console.log(`NFILES=${files.length}`);
 }
 
