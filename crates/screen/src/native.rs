@@ -314,9 +314,12 @@ impl Native {
         )
     }
 
-    async fn look(&self) -> Result<Shot> {
+    async fn look(&self, frame: Option<Frame>) -> Result<Shot> {
         // the picture is the quick one when there is one: the driver's screenshot is a file written and read back
-        let frame = self.live_frame().await?;
+        let frame = match frame {
+            Some(f) => f,
+            None => self.live_frame().await?,
+        };
         let front = self.front_app().await?;
         let screen = (frame.w as i32, frame.h as i32);
         let elements = self.elements(&front, screen).await;
@@ -360,7 +363,16 @@ impl Backend for Native {
     }
 
     fn shot(&self) -> BoxFuture<'_, Result<Shot>> {
-        Box::pin(self.look())
+        Box::pin(self.look(None))
+    }
+
+    fn shot_of(&self, frame: Frame) -> BoxFuture<'_, Result<Shot>> {
+        // only a quick picture in the size the elements are reported in will do
+        let known = *lock(&self.screen);
+        let fits = self.shooter.is_some()
+            && i64::from(frame.w) == i64::from(known.0)
+            && i64::from(frame.h) == i64::from(known.1);
+        Box::pin(self.look(fits.then_some(frame)))
     }
 
     fn front(&self) -> BoxFuture<'_, Result<App>> {

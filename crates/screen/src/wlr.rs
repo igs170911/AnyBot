@@ -40,7 +40,7 @@ const TAB: u32 = 0xff09;
 const KEY_GAP: Duration = Duration::from_millis(25);
 /// How long a typed character's key is held, and the pause after it: typing is a stream of keys the compositor queues in
 /// order, so it needs no more than a moment between two (#533: 25 and 25 made 20 characters a second).
-const TYPE_GAP: Duration = Duration::from_millis(8);
+const TYPE_GAP: Duration = Duration::from_millis(5);
 /// After this many typed characters the connection is flushed, so the queue never gets long.
 const TYPE_BATCH: usize = 24;
 

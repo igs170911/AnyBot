@@ -12,7 +12,7 @@ use anybot_tools::{Gate, GateCall, ToolContext, Verdict};
 use serde_json::json;
 
 use crate::backend::{App, Backend, Error, Shot, Status};
-use crate::frame::fit;
+use crate::frame::{Frame, fit};
 use crate::redact;
 use crate::table::{Delta, Table, View};
 use crate::words;
@@ -25,10 +25,8 @@ const READY_FOR: Duration = Duration::from_secs(5);
 /// How long the screen may look the same before its numbered elements are read again.
 const SEEN_FOR: Duration = Duration::from_secs(30);
 
-/// The last full look and the quick picture taken just before it: when the quick picture is the same again, so is
-/// everything the full look found (#533).
+/// The last full look: while the quick picture is still (nearly) the one it was made of, so is everything it found (#533).
 struct Looked {
-    glance: u64,
     shot: Shot,
     at: Instant,
 }
@@ -87,11 +85,11 @@ impl Screen {
             backend,
             gate,
             shared: Arc::default(),
-            settle: Duration::from_millis(100),
+            settle: Duration::from_millis(30),
         }
     }
 
-    /// Wait this long between two looks while the picture settles (tests use none).
+    /// Wait this long after an action before the first look (tests use none).
     #[must_use]
     pub fn with_settle(mut self, settle: Duration) -> Self {
         self.settle = settle;
@@ -122,19 +120,34 @@ impl Screen {
     }
 
     /// The quick picture: only the pixels, as cheap as the backend can give them.
-    async fn glance(&self) -> Result<u64, String> {
-        let frame = self.backend.live().await.map_err(|e| said(&e))?;
-        Ok(frame.fingerprint())
+    async fn glance(&self) -> Result<Frame, String> {
+        self.backend.live().await.map_err(|e| said(&e))
     }
 
-    /// The screen as it is now, with its elements. When the pixels are the same as at the last full look, that look is
-    /// still true and is not made again (#533: one look per action, not three).
+    /// Read the screen with its elements (with `frame`, a quick picture just taken, as its picture when the backend can),
+    /// and keep the look for the next time.
+    async fn read(&self, frame: Option<Frame>) -> Result<Shot, String> {
+        let shot = match frame {
+            Some(f) => self.backend.shot_of(f).await,
+            None => self.backend.shot().await,
+        };
+        let shot = shot.map_err(|e| said(&e))?;
+        *lock(&self.shared.looked) = Some(Looked {
+            shot: shot.clone(),
+            at: Instant::now(),
+        });
+        Ok(shot)
+    }
+
+    /// The screen as it is now, with its elements. When the pixels are (but for a blinking cursor) the ones of the last
+    /// full look, that look is still true and is not made again (#533); when they are not, the elements are read again,
+    /// so a number from an old look never points at what is there now (#538).
     pub(crate) async fn shot(&self) -> Result<Shot, String> {
         let glance = self.glance().await.ok();
-        let same = glance.and_then(|g| {
+        let same = glance.as_ref().and_then(|g| {
             let looked = lock(&self.shared.looked);
             let l = looked.as_ref()?;
-            (l.glance == g && l.at.elapsed() < SEEN_FOR).then(|| l.shot.clone())
+            (l.shot.frame.nearly(g) && l.at.elapsed() < SEEN_FOR).then(|| l.shot.clone())
         });
         if let Some(mut shot) = same {
             // the program in front can change without a pixel changing
@@ -143,35 +156,31 @@ impl Screen {
             }
             return Ok(shot);
         }
-        let shot = self.backend.shot().await.map_err(|e| said(&e))?;
-        *lock(&self.shared.looked) = Some(Looked {
-            glance: shot.frame.fingerprint(),
-            shot: shot.clone(),
-            at: Instant::now(),
-        });
-        Ok(shot)
+        self.read(glance).await
     }
 
-    /// The look once the picture has stopped changing, for at most a second (FR-scr-5). The quick pictures are compared
-    /// first, because they cost almost nothing; the elements are read once after that, which takes longer than a
-    /// pause, and a quick picture afterwards that is the one the look was made of says nothing moved meanwhile (#533).
+    /// The look after an action, once the picture has stopped changing, for at most a second (FR-scr-5). The quick
+    /// pictures, which cost almost nothing, are compared until two in a row are (nearly) the same; then the elements are
+    /// read once, and a quick picture afterwards that is (nearly) the one the read began with says nothing moved meanwhile
+    /// and they are true; else they are read again (#538: no long pause first, and nothing a read missed is believed).
     pub(crate) async fn settled(&self) -> Result<Shot, String> {
         let end = Instant::now() + SETTLE_MAX;
         // what an action does shows a moment later: the first picture is not taken at once
         tokio::time::sleep(self.settle).await;
+        let mut prev = self.glance().await.ok();
         loop {
-            let mut prev = self.glance().await?;
             while Instant::now() < end {
                 tokio::time::sleep(self.settle).await;
-                let cur = self.glance().await?;
-                let same = cur == prev;
+                let cur = self.glance().await.ok();
+                let still = matches!((&prev, &cur), (Some(a), Some(b)) if a.nearly(b));
                 prev = cur;
-                if same {
+                if still || prev.is_none() {
                     break;
                 }
             }
-            let shot = self.shot().await?;
-            if prev == shot.frame.fingerprint() || Instant::now() >= end {
+            let shot = self.read(prev.take()).await?;
+            prev = self.glance().await.ok();
+            if prev.as_ref().is_none_or(|f| shot.frame.nearly(f)) || Instant::now() >= end {
                 return Ok(shot);
             }
         }
@@ -212,6 +221,13 @@ impl Screen {
     /// Look now.
     pub(crate) async fn look(&self, ctx: &ToolContext) -> Result<Seen, String> {
         let shot = self.shot().await?;
+        Ok(self.see(ctx, shot).await)
+    }
+
+    /// Look now and read the elements again even when the picture is the one of the last look: a program can fill in its
+    /// elements after its picture is drawn (#538: a page that just opened).
+    pub(crate) async fn look_again(&self, ctx: &ToolContext) -> Result<Seen, String> {
+        let shot = self.read(None).await?;
         Ok(self.see(ctx, shot).await)
     }
 
@@ -284,19 +300,4 @@ impl std::fmt::Debug for Screen {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_support::FakeScreen;
-    use anybot_tools::test_support::AllowAll;
-
-    #[test]
-    fn typed_text_is_given_time_to_catch_up_in_proportion_and_other_actions_none() {
-        let s = Screen::new(Arc::new(FakeScreen::demo()), Arc::new(AllowAll))
-            .with_settle(Duration::from_millis(100));
-        let wait = |text: &str| s.typing_wait(&json!({"action": "type", "text": text}));
-        assert_eq!(wait(""), Duration::ZERO);
-        assert_eq!(wait(&"x".repeat(20)), Duration::from_millis(100));
-        assert_eq!(wait(&"x".repeat(1000)), Duration::from_millis(600));
-        assert_eq!(s.typing_wait(&json!({"action": "key"})), Duration::ZERO);
-    }
-}
+mod tests;

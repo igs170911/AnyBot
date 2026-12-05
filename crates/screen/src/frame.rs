@@ -14,6 +14,11 @@ pub const LONG_EDGE: u32 = 1024;
 pub const MAX_BYTES: usize = 1024 * 1024;
 /// Quality of the JPEG copy of a screenshot (1 to 100).
 pub const JPEG_QUALITY: u8 = 85;
+/// A blinking text cursor: pixels that changed only inside a box this thin and no longer than [`CARET_LONG`] are not a
+/// change of the screen (#538: a caret blinks twice a second, and the elements read meanwhile are still true).
+pub const CARET_THIN: usize = 6;
+/// The longest a blinking text cursor is, in pixels of the quick picture.
+pub const CARET_LONG: usize = 64;
 
 /// Pixels, four bytes each (red, green, blue, alpha), row by row.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,6 +107,30 @@ impl Frame {
         h
     }
 
+    /// Whether `other` is this picture, but for at most a blinking text cursor ([`CARET_THIN`], [`CARET_LONG`]).
+    pub fn nearly(&self, other: &Self) -> bool {
+        if (self.w, self.h) != (other.w, other.h) || self.rgba.len() != other.rgba.len() {
+            return false;
+        }
+        let row = self.w as usize * 4;
+        let (mut x0, mut x1, mut y0) = (usize::MAX, 0, usize::MAX);
+        let rows = self.rgba.chunks_exact(row.max(1));
+        for (y, (a, b)) in rows.zip(other.rgba.chunks_exact(row.max(1))).enumerate() {
+            if a == b {
+                continue;
+            }
+            let differs = |i: &usize| a[i * 4..i * 4 + 4] != b[i * 4..i * 4 + 4];
+            let first = (0..row / 4).find(differs).unwrap_or(0);
+            let last = (0..row / 4).rev().find(differs).unwrap_or(first);
+            (x0, x1, y0) = (x0.min(first), x1.max(last), y0.min(y));
+            let (w, h) = (x1 - x0 + 1, y - y0 + 1);
+            if w.min(h) > CARET_THIN || w.max(h) > CARET_LONG {
+                return false;
+            }
+        }
+        true
+    }
+
     /// This picture as a JPEG (no colour subsampling); `None` if a side is over 65535.
     pub fn to_jpeg(&self) -> Option<Vec<u8>> {
         let (w, h) = (u16::try_from(self.w).ok()?, u16::try_from(self.h).ok()?);
@@ -161,8 +190,28 @@ pub fn fit(w: u32, h: u32) -> (u32, u32, f64) {
 /// `frame` at the size the model gets (shrunk until the file is small enough), written as whichever of PNG and JPEG is smaller; the second
 /// value is the file extension. Keeps the chat's copy of a screenshot small.
 pub fn shown_small(frame: &Frame) -> (Vec<u8>, &'static str, u32, u32) {
-    let (shot, png) = shrunk(frame);
-    let (bytes, ext) = smaller(&shot, png);
+    // the JPEG of the first size is made beside the PNGs: each takes tens of milliseconds, and a picture that has to
+    // shrink for the PNG is rare (#538)
+    let (w, h, _) = fit(frame.w, frame.h);
+    let first = if (w, h) == (frame.w, frame.h) {
+        frame.clone()
+    } else {
+        frame.resized(w, h)
+    };
+    let (shot, png, jpeg) = std::thread::scope(|scope| {
+        let jpeg = scope.spawn(|| first.to_jpeg());
+        let (shot, png) = shrunk(&first);
+        (shot, png, jpeg.join().ok().flatten())
+    });
+    let jpeg = if (shot.w, shot.h) == (w, h) {
+        jpeg
+    } else {
+        shot.to_jpeg()
+    };
+    let (bytes, ext) = match jpeg {
+        Some(j) if j.len() < png.len() => (j, "jpg"),
+        _ => (png, "png"),
+    };
     (bytes, ext, shot.w, shot.h)
 }
 
@@ -175,8 +224,9 @@ pub fn smaller(shot: &Frame, png: Vec<u8>) -> (Vec<u8>, &'static str) {
     }
 }
 
+/// `frame` (already at most [`LONG_EDGE`]) and its PNG, made smaller until the PNG is under [`MAX_BYTES`].
 fn shrunk(frame: &Frame) -> (Frame, Vec<u8>) {
-    let (mut w, mut h, _) = fit(frame.w, frame.h);
+    let (mut w, mut h) = (frame.w, frame.h);
     loop {
         let shot = if (w, h) == (frame.w, frame.h) {
             frame.clone()
@@ -196,7 +246,11 @@ mod tests {
     use super::*;
 
     fn shown(frame: &Frame) -> (Vec<u8>, u32, u32) {
-        let (shot, png) = shrunk(frame);
+        let (w, h, _) = fit(frame.w, frame.h);
+        let (shot, png) = shrunk(&frame.resized(w, h));
+        let (small, _, sw, sh) = shown_small(frame);
+        assert_eq!((sw, sh), (shot.w, shot.h));
+        assert!(small.len() <= png.len());
         (png, shot.w, shot.h)
     }
 
@@ -254,6 +308,26 @@ mod tests {
         assert_eq!(f.fingerprint(), g.fingerprint());
         g.fill(r(0, 0, 1, 1), [0; 4]);
         assert_ne!(f.fingerprint(), g.fingerprint());
+    }
+
+    #[test]
+    fn a_blinking_cursor_is_nearly_the_same_picture_and_anything_bigger_is_not() {
+        let f = Frame::new(200, 100, [255; 4]);
+        assert!(f.nearly(&f.clone()));
+        let mut caret = f.clone();
+        caret.fill(r(50, 20, 2, 30), [0, 0, 0, 255]);
+        assert!(f.nearly(&caret) && caret.nearly(&f));
+        let mut wide = f.clone();
+        wide.fill(r(50, 20, 10, 10), [0, 0, 0, 255]);
+        assert!(!f.nearly(&wide));
+        let mut long = f.clone();
+        long.fill(r(50, 0, 2, 90), [0, 0, 0, 255]);
+        assert!(!f.nearly(&long));
+        // two carets far apart are a change of more than a caret
+        let mut two = caret.clone();
+        two.fill(r(150, 20, 2, 30), [0, 0, 0, 255]);
+        assert!(!f.nearly(&two));
+        assert!(!f.nearly(&Frame::new(100, 100, [255; 4])));
     }
 
     // FR-scr-1

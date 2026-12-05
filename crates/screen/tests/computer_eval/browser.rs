@@ -148,7 +148,7 @@ async fn drag_select(e: &mut Eval) {
         .text
         .lines()
         .find(|l| l.contains("The quick brown fox"));
-    let (_, y) = line
+    let (x, y) = line
         .and_then(|l| {
             l.rsplit_once('(')
                 .map(|(_, c)| c.trim_end_matches(')').to_owned())
@@ -159,7 +159,8 @@ async fn drag_select(e: &mut Eval) {
         })
         .and_then(|(a, b)| a.zip(b))
         .unwrap_or((300, 250));
-    let args = json!({"action":"drag","x":17,"y":y,"to_x":400,"to_y":y});
+    // the middle of the sentence: the browser need not fill the screen (a window beside it takes the left half)
+    let args = json!({"action":"drag","x":(x - 150).max(0),"y":y,"to_x":x + 150,"to_y":y});
     e.step("drag across the sentence", args, title_has("sel:"))
         .await;
     e.step("copy", json!({"action":"key","key":"ctrl+c"}), any)

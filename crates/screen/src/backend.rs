@@ -165,6 +165,12 @@ pub trait Backend: Send + Sync {
     fn status(&self) -> BoxFuture<'_, Status>;
     /// The picture and the elements, as they are now.
     fn shot(&self) -> BoxFuture<'_, Result<Shot>>;
+    /// The same, with `frame` (a quick picture of [`Backend::live`] taken a moment ago) as the picture when the backend
+    /// reads its elements apart from its pixels, so the screen is not copied twice in a row (#538).
+    fn shot_of(&self, frame: Frame) -> BoxFuture<'_, Result<Shot>> {
+        let _ = frame;
+        self.shot()
+    }
     /// The program in front now, without a picture.
     fn front(&self) -> BoxFuture<'_, Result<App>>;
     /// Do one thing.

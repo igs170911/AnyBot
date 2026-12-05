@@ -89,6 +89,29 @@ async fn the_quick_picture_is_used_once_the_screen_size_is_known_and_the_driver_
     assert!(n.take_pressed().is_empty());
 }
 
+// FR-scr-5
+#[tokio::test]
+async fn a_quick_picture_just_taken_is_the_picture_of_a_full_look_when_it_has_the_screens_size() {
+    let d = dir("shot-of");
+    let quick = Arc::new(Quick(Mutex::new(vec![Ok(Frame::new(
+        1280,
+        800,
+        [1, 2, 3, 255],
+    ))])));
+    let n = Native::new(Cua::new(driver(&d)), None, d.join("shots")).with_shooter(Some(quick));
+    // before the size is known, or in another size, the backend takes its own picture
+    let own = n.shot_of(Frame::new(1280, 800, [7, 7, 7, 255])).await.ok();
+    assert_eq!(
+        own.map(|s| (s.frame.w, s.frame.rgba[0] == 7)),
+        Some((1280, false))
+    );
+    let other = n.shot_of(Frame::new(10, 10, [7, 7, 7, 255])).await.ok();
+    assert_eq!(other.map(|s| (s.frame.w, s.frame.rgba[0])), Some((1280, 1)));
+    let given = n.shot_of(Frame::new(1280, 800, [7, 7, 7, 255])).await.ok();
+    assert_eq!(given.as_ref().map(|s| s.frame.rgba[0]), Some(7));
+    assert!(given.is_some_and(|s| !s.elements.is_empty()));
+}
+
 #[tokio::test]
 async fn on_a_mac_the_driver_presses_everything_in_the_screens_pixels() {
     let d = dir("driver");
