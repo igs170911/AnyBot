@@ -109,6 +109,11 @@ export function SkillList() {
     () => (list ?? []).filter((s) => matches(s, q, source)),
     [list, q, source],
   );
+  // the search narrows the recently deleted ones too
+  const goneShown = useMemo(
+    () => gone.filter((s) => matches(s, q, source)),
+    [gone, q, source],
+  );
   const options = [
     { value: "all", label: tr("skills.list.allSources") },
     ...SOURCES.filter((s) => (list ?? []).some((x) => x.source === s)).map(
@@ -223,9 +228,9 @@ export function SkillList() {
           ))}
         </Section>
       ) : null}
-      {gone.length > 0 ? (
+      {goneShown.length > 0 ? (
         <Section title={tr("skills.list.deleted")}>
-          {gone.map((s) => (
+          {goneShown.map((s) => (
             <ListRow
               key={s.id}
               icon={Puzzle}
