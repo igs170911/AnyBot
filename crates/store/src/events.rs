@@ -213,4 +213,20 @@ impl Db {
         })
         .await
     }
+
+    /// The newest event of one of `kinds` (how the last backup or update went).
+    pub async fn last_event_of(&self, kinds: &[&str]) -> Result<Option<Event>> {
+        let kinds: Vec<String> = kinds.iter().map(|k| (*k).to_owned()).collect();
+        self.read(move |conn| {
+            let marks = vec!["?"; kinds.len()].join(", ");
+            let sql = format!(
+                "SELECT seq, at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v, client_id
+                 FROM events WHERE kind IN ({marks}) ORDER BY seq DESC LIMIT 1"
+            );
+            Ok(conn
+                .query_row(&sql, rusqlite::params_from_iter(kinds.iter()), from_row)
+                .optional()?)
+        })
+        .await
+    }
 }

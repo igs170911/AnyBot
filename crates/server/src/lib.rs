@@ -20,6 +20,7 @@ mod screen_hold;
 mod state;
 mod static_files;
 mod tls;
+mod update;
 mod video;
 
 #[cfg(test)]
@@ -33,6 +34,7 @@ use axum::Router;
 
 pub use anybot_files::{WATCH_ARG, end_leftovers as end_leftover_commands, watch as command_watch};
 pub use anybot_sandbox::{LAUNCH_ARG as SANDBOX_ARG, launch as sandbox_launch};
+pub use anybot_update::VERSION_ARG as UPDATE_VERSION_ARG;
 pub use api::ScanConfig;
 pub use auth::{ResetError, reset_password};
 pub use hand::join;
@@ -40,6 +42,7 @@ pub use listen::{FALLBACK_PORTS, bind};
 pub use logs::Logs;
 pub use runtime::Run;
 pub use state::AppState;
+pub use update::back_out as back_out_update;
 
 /// Folder of the generated TypeScript, from the repository root.
 pub const GENERATED_TS_DIR: &str = "web/src/lib/generated";
@@ -99,9 +102,16 @@ pub async fn serve(
     let daily = std::sync::Arc::new(backup::Daily {
         db: state.db().clone(),
     });
+    // and the daily update check (FR-set-26)
+    let check = std::sync::Arc::new(update::DailyCheck {
+        db: state.db().clone(),
+    });
     api::schedule_timer(&state)
         .with_job(backup::JOB_KIND, daily)
+        .with_job(update::JOB_KIND, check)
         .spawn();
+    // how the last update went, now that this program is up (FR-set-26)
+    update::after_start(state.db()).await;
     tokio::spawn(machine_events(state.clone()));
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));

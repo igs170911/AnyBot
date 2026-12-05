@@ -5,8 +5,10 @@
 
 mod en;
 mod en_more;
+mod en_system;
 mod zh_tw;
 mod zh_tw_more;
+mod zh_tw_system;
 
 /// A language the server can write in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -31,11 +33,11 @@ fn find(table: &'static [(&'static str, &'static str)], key: &str) -> Option<&'s
 
 /// The text in `lang`'s tables (both parts), if the key is there.
 fn find_in(lang: Lang, key: &str) -> Option<&'static str> {
-    let (main, more) = match lang {
-        Lang::ZhTw => (zh_tw::TABLE, zh_tw_more::TABLE),
-        Lang::En => (en::TABLE, en_more::TABLE),
+    let tables = match lang {
+        Lang::ZhTw => [zh_tw::TABLE, zh_tw_more::TABLE, zh_tw_system::TABLE],
+        Lang::En => [en::TABLE, en_more::TABLE, en_system::TABLE],
     };
-    find(main, key).or_else(|| find(more, key))
+    tables.iter().find_map(|t| find(t, key))
 }
 
 /// The text for `key`; falls back to Chinese, then to the key itself.
@@ -84,6 +86,9 @@ mod tests {
         assert_eq!(zh, en);
         let zh: Vec<_> = zh_tw_more::TABLE.iter().map(|(k, _)| *k).collect();
         let en: Vec<_> = en_more::TABLE.iter().map(|(k, _)| *k).collect();
+        assert_eq!(zh, en);
+        let zh: Vec<_> = zh_tw_system::TABLE.iter().map(|(k, _)| *k).collect();
+        let en: Vec<_> = en_system::TABLE.iter().map(|(k, _)| *k).collect();
         assert_eq!(zh, en);
     }
 

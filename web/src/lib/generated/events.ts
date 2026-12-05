@@ -138,6 +138,14 @@ export type BackupDoneBody = { name: string; bytes: number; files: number; ms: n
 export type BackupFailedBody = { dir: string; why: string; auto: boolean };
 /** `backup.restore` (v1): a backup is ready to go back in; AnyBot restarts to swap it in (FR-set-24) */
 export type BackupRestoreBody = { at_ms: number; with_key: boolean };
+/** `update.checked` (v1): the update source was asked for the latest release (FR-set-26): its version, date and what changed, or why it could not be asked */
+export type UpdateCheckedBody = { latest?: string | null; date?: string | null; notes?: Record<string, string> | null; error?: string | null; detail?: string | null; auto: boolean };
+/** `update.done` (v1): AnyBot started as the new version after an update (FR-set-26) */
+export type UpdateDoneBody = { from: string; to: string };
+/** `update.failed` (v1): the new version could not start, so the version before came back with the backup made before the update */
+export type UpdateFailedBody = { from: string; to: string; why: string };
+/** `update.hands` (v1): the person asked hands to update themselves to the host's version (FR-set-27) */
+export type UpdateHandsBody = { ids: number[] };
 /** `live.taken` (v1): the person took the Bot's browser tab or a machine's screen into their own hands: the Bot waits */
 export type LiveTakenBody = { thread: number; kind: string; machine: number };
 /** `live.given_back` (v1): the person gave the Bot's browser tab or a machine's screen back to the Bot */
@@ -236,6 +244,10 @@ export type EventBodies = {
   "backup.done": BackupDoneBody;
   "backup.failed": BackupFailedBody;
   "backup.restore": BackupRestoreBody;
+  "update.checked": UpdateCheckedBody;
+  "update.done": UpdateDoneBody;
+  "update.failed": UpdateFailedBody;
+  "update.hands": UpdateHandsBody;
   "live.taken": LiveTakenBody;
   "live.given_back": LiveGivenBackBody;
   "screen.input": ScreenInputBody;
@@ -324,6 +336,10 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "backup.done": 1,
   "backup.failed": 1,
   "backup.restore": 1,
+  "update.checked": 1,
+  "update.done": 1,
+  "update.failed": 1,
+  "update.hands": 1,
   "live.taken": 1,
   "live.given_back": 1,
   "screen.input": 1,

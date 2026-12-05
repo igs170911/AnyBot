@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 48] = [
+pub(super) const ADMIN: [EventDef; 52] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -217,6 +217,33 @@ pub(super) const ADMIN: [EventDef; 48] = [
         "backup.restore",
         "a backup is ready to go back in; AnyBot restarts to swap it in (FR-set-24)",
         &[f("at_ms", Int), f("with_key", Bool)],
+    ),
+    ev(
+        "update.checked",
+        "the update source was asked for the latest release (FR-set-26): its version, date and what changed, or why it could not be asked",
+        &[
+            opt("latest", Str),
+            opt("date", Str),
+            opt("notes", Ts("Record<string, string>")),
+            opt("error", Str),
+            opt("detail", Str),
+            f("auto", Bool),
+        ],
+    ),
+    ev(
+        "update.done",
+        "AnyBot started as the new version after an update (FR-set-26)",
+        &[f("from", Str), f("to", Str)],
+    ),
+    ev(
+        "update.failed",
+        "the new version could not start, so the version before came back with the backup made before the update",
+        &[f("from", Str), f("to", Str), f("why", Str)],
+    ),
+    ev(
+        "update.hands",
+        "the person asked hands to update themselves to the host's version (FR-set-27)",
+        &[f("ids", Ts("number[]"))],
     ),
     ev(
         "live.taken",

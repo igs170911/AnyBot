@@ -23,8 +23,16 @@ fn main() -> ExitCode {
         anybot_server::sandbox_launch(&rest);
     }
     // `anybot __anybot_watch <pgid> <pid>`: ends a command's group when AnyBot dies (NFR-files-5)
-    if first.is_some_and(|a| a == anybot_server::WATCH_ARG) {
+    if first
+        .as_ref()
+        .is_some_and(|a| a == anybot_server::WATCH_ARG)
+    {
         anybot_server::command_watch(&rest);
+    }
+    // `anybot __anybot_version`: how a downloaded update is tried before it takes over (FR-set-26)
+    if first.is_some_and(|a| a == anybot_server::UPDATE_VERSION_ARG) {
+        println!("{}", env!("CARGO_PKG_VERSION"));
+        return ExitCode::SUCCESS;
     }
     match run(std::env::args_os().skip(1)) {
         Ok(()) => ExitCode::SUCCESS,
@@ -56,19 +64,30 @@ where
             };
             let dir =
                 std::path::absolute(&dir).map_err(|e| format!("cannot use the folder: {e}"))?;
-            let opened = data_dir::open(&dir)?;
-            let db = anybot_store::Db::open(opened.path())
-                .map_err(|e| format!("cannot open the database: {e}"))?;
-            let again = serve_forever(&db, opened.path())?;
-            if again {
-                // let go of the database and the folder's lock before the new run takes them
-                drop(db);
-                drop(opened);
-                return restart::start_again();
+            // taken now: once an update replaces the file, the system names the deleted one
+            let me =
+                std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
+            match serve_dir(&dir, &me) {
+                Ok(true) => restart::start_again(&me),
+                Ok(false) => Ok(()),
+                // a new version that cannot start puts the one before back and starts it
+                Err(msg) if anybot_server::back_out_update(&dir, &me, &msg) => {
+                    eprintln!("{msg}\nthe update did not start; going back to the version before");
+                    restart::start_again(&me)
+                }
+                Err(msg) => Err(msg),
             }
-            Ok(())
         }
     }
+}
+
+/// Open the folder and serve it; true when a restart was asked for (the
+/// database and the folder's lock are let go of before the caller starts again).
+fn serve_dir(dir: &std::path::Path, me: &std::path::Path) -> Result<bool, String> {
+    let opened = data_dir::open(dir)?;
+    let db = anybot_store::Db::open(opened.path())
+        .map_err(|e| format!("cannot open the database: {e}"))?;
+    serve_forever(&db, opened.path(), me)
 }
 
 /// `anybot join`: pair (when given a host and a code) and work for that host until stopped.
@@ -101,7 +120,11 @@ fn setting(
 
 /// Start the HTTP server and block until a stop signal arrives or a restart is
 /// asked for; true for a restart.
-fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<bool, String> {
+fn serve_forever(
+    db: &anybot_store::Db,
+    dir: &std::path::Path,
+    me: &std::path::Path,
+) -> Result<bool, String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -135,6 +158,7 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<bool, S
         let state =
             anybot_server::AppState::new(db.clone(), anybot_store::Vault::for_data_dir(dir));
         state.run().set_listening(&bind, got);
+        state.run().set_exe(me.to_path_buf());
         anybot_server::serve(listener, state.clone(), stop)
             .await
             .map_err(|e| format!("server stopped: {e}"))?;
