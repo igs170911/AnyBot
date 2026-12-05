@@ -9,12 +9,15 @@
 //! `cargo test -p anybot-screen --test computer_eval -- --ignored --nocapture`
 //!
 //! The driver comes from `target/computer-eval/data/tools` (copied from another data folder's `tools`, or downloaded).
+//! Every run also adds a line to `target/computer-eval/scoreboard.jsonl` and writes `scoreboard.md` again, to compare runs (M4-29).
+//!
 //! It opens a page of its own in Chromium and a document of its own in LibreOffice Writer, and closes them again.
 
 mod browser;
 mod files;
 mod harness;
 mod office;
+mod scoreboard;
 mod signup;
 
 #[tokio::test]

@@ -398,6 +398,14 @@ impl Eval {
             self.rows.len()
         ));
         let _ = std::fs::write(self.dir.join("report.md"), md);
+        let at = self
+            .dir
+            .file_name()
+            .map_or(String::new(), |n| n.to_string_lossy().into_owned());
+        crate::scoreboard::record(
+            &root(),
+            &crate::scoreboard::of_rows(&self.name, &at, &self.rows),
+        );
         // a step that failed fails the evaluation (#533): "test result: ok" must mean it all worked
         let failed: Vec<String> = self
             .rows
