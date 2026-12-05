@@ -303,7 +303,7 @@ impl Graph {
     }
 
     /// Whether `from` leads to `to` along the lines.
-    fn reaches(&self, from: NodeId, to: NodeId) -> bool {
+    pub(crate) fn reaches(&self, from: NodeId, to: NodeId) -> bool {
         let mut seen = vec![from];
         let mut i = 0;
         while let Some(&at) = seen.get(i) {

@@ -245,6 +245,7 @@ pub(super) const ADMIN: [EventDef; 42] = [
             opt("name", Str),
             opt("deleted", Bool),
             opt("restored", Int),
+            opt("touched", Ts("number[]")),
         ],
     ),
     ev(

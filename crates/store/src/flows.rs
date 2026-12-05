@@ -58,6 +58,19 @@ pub struct FlowVersion {
     pub reason: String,
 }
 
+/// A Bot changing a workflow with the workflow tool (FR-wf-22): the
+/// `flow.changed` it writes names the Bot, its conversation and the cards and
+/// notes it touched, so the canvas beside that chat jumps there and lights them.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct FlowBy {
+    /// The Bot.
+    pub bot_id: i64,
+    /// The conversation it works in.
+    pub thread_id: i64,
+    /// The cards and notes it added or changed.
+    pub touched: Vec<u64>,
+}
+
 const FLOW_COLUMNS: &str = "id, name, graph, created_ms, updated_ms";
 
 fn flow_of(r: &Row<'_>) -> rusqlite::Result<Flow> {
@@ -92,7 +105,19 @@ fn load(c: &Connection, id: i64) -> Result<Option<Flow>> {
 
 /// Log `flow.changed` in the transaction; the seq to announce.
 fn changed(tx: &Transaction<'_>, body: &Value) -> Result<u64> {
-    Ok(insert_in(tx, &NewEvent::new("flow.changed", "user", body.to_string()))?.0)
+    changed_by(tx, body.clone(), None)
+}
+
+/// [`changed`] by the person, or by a Bot with what it touched.
+fn changed_by(tx: &Transaction<'_>, mut body: Value, by: Option<&FlowBy>) -> Result<u64> {
+    let Some(by) = by else {
+        return Ok(insert_in(tx, &NewEvent::new("flow.changed", "user", body.to_string()))?.0);
+    };
+    body["touched"] = json!(by.touched);
+    let mut e = NewEvent::new("flow.changed", "bot", body.to_string());
+    e.bot_id = Some(by.bot_id);
+    e.thread_id = Some(by.thread_id);
+    Ok(insert_in(tx, &e)?.0)
 }
 
 /// Keep what `flow` holds now as a version unless the last one is the same;
@@ -129,6 +154,16 @@ fn keep(tx: &Transaction<'_>, flow: &Flow, reason: &str) -> Result<i64> {
 impl Db {
     /// A new workflow holding `graph`.
     pub async fn create_flow(&self, name: &str, graph: &str) -> Result<Flow> {
+        self.create_flow_by(name, graph, None).await
+    }
+
+    /// [`Db::create_flow`], by a Bot when `by` is given.
+    pub async fn create_flow_by(
+        &self,
+        name: &str,
+        graph: &str,
+        by: Option<FlowBy>,
+    ) -> Result<Flow> {
         let (name, graph) = (name.trim().to_owned(), graph.to_owned());
         let notify = self.inner.notify.clone();
         self.write(move |c| {
@@ -139,7 +174,7 @@ impl Db {
                 params![name, graph, now],
             )?;
             let id = tx.last_insert_rowid();
-            let seq = changed(&tx, &json!({ "flow_id": id, "name": name }))?;
+            let seq = changed_by(&tx, json!({ "flow_id": id, "name": name }), by.as_ref())?;
             tx.commit()?;
             let flow = Flow {
                 id,
@@ -173,6 +208,17 @@ impl Db {
 
     /// Save a new name and picture. `None` if there is no such workflow.
     pub async fn save_flow(&self, id: i64, name: &str, graph: &str) -> Result<Option<Flow>> {
+        self.save_flow_by(id, name, graph, None).await
+    }
+
+    /// [`Db::save_flow`], by a Bot when `by` is given.
+    pub async fn save_flow_by(
+        &self,
+        id: i64,
+        name: &str,
+        graph: &str,
+        by: Option<FlowBy>,
+    ) -> Result<Option<Flow>> {
         let (name, graph) = (name.trim().to_owned(), graph.to_owned());
         let notify = self.inner.notify.clone();
         self.write(move |c| {
@@ -185,7 +231,7 @@ impl Db {
             if n == 0 {
                 return Ok(None);
             }
-            let seq = changed(&tx, &json!({ "flow_id": id, "name": name }))?;
+            let seq = changed_by(&tx, json!({ "flow_id": id, "name": name }), by.as_ref())?;
             let flow = load(&tx, id)?;
             tx.commit()?;
             let _ = notify.send(seq);

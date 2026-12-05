@@ -9,7 +9,7 @@ use super::tests::{bot, flow, settled};
 use crate::test_support::Client;
 
 /// The husky service, and a Bot named `name` on it.
-async fn husky_bot(c: &mut Client, provider: Option<i64>, name: &str) -> (i64, i64) {
+pub(crate) async fn husky_bot(c: &mut Client, provider: Option<i64>, name: &str) -> (i64, i64) {
     let provider = match provider {
         Some(p) => p,
         None => {

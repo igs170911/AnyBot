@@ -227,6 +227,11 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
             let name = arg(args, "bot").unwrap_or("*").to_owned();
             out.actions.push(Action::new("bot", "ask", name));
         }
+        // only deleting a workflow is asked about: the rest is seen on the canvas (FR-wf-21)
+        ("workflow", _) if arg(args, "action") == Some("delete") => {
+            let a = Action::new("tool", "run", "workflow:delete".to_owned());
+            out.actions.push(a);
+        }
         (name, _) if name.starts_with("mcp__") => {
             let rest = name.trim_start_matches("mcp__");
             let target = rest.replacen("__", "/", 1);

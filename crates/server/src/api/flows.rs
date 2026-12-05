@@ -3,6 +3,8 @@
 
 #[cfg(test)]
 pub(crate) mod tests;
+#[cfg(test)]
+mod tool_tests;
 
 use anybot_flows::{Error as FlowError, Graph, Invalid};
 use anybot_store::{Flow, FlowVersion};
