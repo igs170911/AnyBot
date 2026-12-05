@@ -132,9 +132,28 @@ impl AgentHands {
     async fn put(&self, out: OutputAsk) -> Result<(), Fail> {
         let fail = |e: anybot_store::Error| Fail(e.to_string());
         if let Some(bot) = out.bot {
-            // into the conversation that opens when the Bot is clicked (#128 卡住 1, provisional)
-            let thread = self.db.thread_for_bot(bot).await.map_err(fail)?;
-            let thread = thread.ok_or_else(|| coded("flow_bot_gone", &json!({})))?;
+            // a conversation of its own each time, titled after the workflow (#128, user 12-05)
+            let alive = self.db.get_bot(bot).await.map_err(fail)?;
+            if !alive.is_some_and(|b| b.kind == "bot" && b.deleted_ms.is_none()) {
+                return Err(coded("flow_bot_gone", &json!({})));
+            }
+            let thread = self
+                .agent
+                .create_thread(bot)
+                .await
+                .map_err(|e| Fail(e.to_string()))?;
+            let title: String = render(
+                self.lang().await,
+                "flow.output_title",
+                &[("name", &out.flow)],
+            )
+            .chars()
+            .take(TITLE_CHARS)
+            .collect();
+            self.agent
+                .rename_thread(thread.id, &title)
+                .await
+                .map_err(|e| Fail(e.to_string()))?;
             let mut e = NewEvent::new(
                 "chat.notice",
                 "flow",

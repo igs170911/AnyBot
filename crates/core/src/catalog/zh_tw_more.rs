@@ -230,6 +230,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.flow_bot_failed", "Bot 這一步失敗：{why}"),
     ("err.flow_model_failed", "模型沒有回答：{why}"),
     ("flow.thread_title", "〔工作流〕{name} 第 {k} 步"),
+    ("flow.output_title", "〔工作流〕{name}"),
     ("err.flow_bad_name", "名稱要 1～60 字、一行"),
     ("err.flow_bad_reason", "留版的原因不對"),
 ];
