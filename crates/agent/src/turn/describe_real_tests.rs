@@ -83,7 +83,7 @@ async fn paid_xai_describes_the_picture_for_a_husky_main() {
     });
     db.set_bot_models(bot, rows.collect()).await.unwrap();
     let a = Attachment {
-        id: "pd01".into(),
+        id: "fd01".into(),
         name: "red.png".into(),
         bytes: RED.len() as u64,
         mime: "image/png".into(),

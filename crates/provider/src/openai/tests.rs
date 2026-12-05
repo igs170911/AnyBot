@@ -253,6 +253,26 @@ async fn a_model_that_refuses_the_thinking_level_is_asked_again_without_it() {
     assert!(fake.requests.lock().unwrap()[3].contains("reasoning_effort"));
 }
 
+// xAI words it differently and puts the words straight in "error" (12-05: Grok non-reasoning + a thinking level failed)
+#[tokio::test]
+async fn xai_refusing_reasoning_effort_is_asked_again_without_it() {
+    let refusal = r#"{"code":"invalid-argument","error":"Model grok-x does not support parameter reasoningEffort."}"#;
+    let fake = Fake::start(vec![
+        Reply::status(400, refusal),
+        Reply::sse_in_pieces(STREAM.as_bytes(), 64),
+    ])
+    .await;
+    let c = client(&fake.base, fast());
+    let mut req = Request::ask("grok-x", "嗨");
+    req.thinking = Thinking::Fast;
+    let events = collect(c.chat(&req)).await;
+    assert!(
+        matches!(events.last(), Some(Event::Done { .. })),
+        "{events:?}"
+    );
+    assert!(!fake.requests.lock().unwrap()[1].contains("reasoning_effort"));
+}
+
 fn tool_history() -> Request {
     let mut r = Request::ask("m", "現在幾點");
     r.tools = vec![Tool {
