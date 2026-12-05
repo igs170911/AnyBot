@@ -108,10 +108,12 @@ export function ScheduleForm({
         ) : null}
       </FieldRow>
       <FieldRow label={t("schedule.form.when")} stacked>
-        <When f={f} set={set} />
-        <Disclosure title={t("schedule.form.advanced")}>
-          <Advanced f={f} set={set} />
-        </Disclosure>
+        <div className="sch-when">
+          <When f={f} set={set} />
+          <Disclosure title={t("schedule.form.advanced")}>
+            <Advanced f={f} set={set} />
+          </Disclosure>
+        </div>
       </FieldRow>
       <FieldRow label={t("schedule.form.what")} stacked>
         <TextArea

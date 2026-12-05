@@ -45,7 +45,6 @@ export function ScheduleCard({
   const runNow = async () => {
     try {
       await flowRunsApi.runFlow(s.id);
-      toast.saved(t("schedule.card.started"));
       onClose();
     } catch (e) {
       toast.failed(reasonOf(e));

@@ -60,7 +60,6 @@ export const schedule = {
     pause: "暫停",
     resume: "繼續",
     openCanvas: "打開畫布",
-    started: "開始跑了",
     paused: "已暫停",
   },
   form: {

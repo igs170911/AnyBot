@@ -70,7 +70,6 @@ export const schedule: Messages["schedule"] = {
     pause: "Pause",
     resume: "Resume",
     openCanvas: "Open canvas",
-    started: "Started",
     paused: "Paused",
   },
   form: {

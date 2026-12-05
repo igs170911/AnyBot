@@ -71,7 +71,7 @@
 
 .sch-cell.sch-today,
 .sch-mcell.sch-today {
-  background: var(--acc-soft);
+  background: color-mix(in srgb, var(--acc-soft) 35%, transparent);
 }
 
 .sch-mcell {

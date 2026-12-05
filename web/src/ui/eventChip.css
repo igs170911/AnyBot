@@ -28,7 +28,8 @@
   max-width: 100%;
 }
 
-.ev-avatar {
+.ev-avatar,
+.ev-top svg {
   display: inline-flex;
   flex: none;
 }

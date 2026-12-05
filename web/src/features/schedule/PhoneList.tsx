@@ -116,7 +116,7 @@ function Days({
             time={clock(e.at)}
             title={e.name}
             tags={e.tags}
-            avatar={<Avatar bots={bots} bot={e.bot} />}
+            avatar={<Avatar bots={bots} bot={e.bot} scale={1.5} />}
             onClick={() => pick(e)}
           />
         ))}
