@@ -31,6 +31,13 @@ fn allow(category: &str, action: &str, target: String, note: String) -> NewGateR
     }
 }
 
+/// Take back what trusting a skill allowed, everywhere (the template and every Bot): a deleted skill leaves no
+/// allow rule behind; brought back from the recently deleted, it has to be trusted again (user 12-05).
+pub async fn forget(db: &Db, name: &str) -> Result<usize> {
+    let notes = vec![format!("skill-trust:{name}"), format!("skill-tools:{name}")];
+    Ok(db.gate_delete_noted(notes).await?)
+}
+
 /// The program that runs a script, by its extension.
 fn interpreter(path: &str) -> Option<&'static str> {
     match path.rsplit('.').next()? {
