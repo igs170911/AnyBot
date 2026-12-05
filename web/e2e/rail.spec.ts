@@ -87,9 +87,9 @@ test("rail_order_groups_and_screenshot", async ({ browser }) => {
       await box.getByRole("button", { name: "新對話" }).click();
       await expect(page).not.toHaveURL(before);
     };
-    await say("你好");
+    await say("你好，請用一句話回");
     await fresh();
-    await say("第二題");
+    await say("第二題：請用一句話介紹你自己");
     await fresh();
     const box = await openSwitcher(page);
     await expect(box.locator(".thread-row")).toHaveCount(3);
