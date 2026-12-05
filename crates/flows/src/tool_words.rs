@@ -270,6 +270,9 @@ pub fn card(k: &Kind, bot: &dyn Fn(i64) -> String) -> String {
             rule: Some(r),
             ..
         } => format!("觸發：定時 {}", rule(r)),
+        Kind::Trigger {
+            on: On::Webhook, ..
+        } => "觸發：Webhook（區網的服務打網址來觸發）".into(),
         Kind::Trigger { .. } => "觸發：手動".into(),
         Kind::Prompt { text } => format!("提示詞：{}", one_line(text)),
         Kind::Material { files } => format!("素材：{} 個檔案", files.len()),
@@ -382,6 +385,9 @@ pub fn list_line(id: i64, name: &str, steps: usize, when: &str, last: &str) -> S
 
 /// A workflow that only runs by hand.
 pub const MANUAL: &str = "手動";
+
+/// A workflow its webhook starts.
+pub const WEBHOOK: &str = "Webhook";
 
 /// A Bot that is gone.
 pub const GONE_BOT: &str = "已刪除的 Bot";

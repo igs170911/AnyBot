@@ -168,7 +168,8 @@ export function ChatShell(props: {
         })}
       />
       <main className="main">
-        <header className="top">
+        {/* a page has its own header: on a computer this row would only be an empty band */}
+        <header className={bot || !page ? "top" : "top page-top"}>
           <RowButton
             className="menu-btn"
             aria-label={t("shell.backToBots")}

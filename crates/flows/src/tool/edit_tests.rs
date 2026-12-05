@@ -232,3 +232,13 @@ fn described_with_numbers_ways_and_notes() {
     assert!(text.contains("便利貼：#5「問一下」（研究助理）"), "{text}");
     assert!(text.ends_with("最近一次執行：完成"), "{text}");
 }
+
+#[test]
+fn a_webhook_trigger_is_named_in_show_and_list() {
+    let mut g = made(&json!({ "steps": [{ "task": "a" }] }));
+    if let Kind::Trigger { on, .. } = &mut g.nodes[0].kind {
+        *on = crate::graph::On::Webhook;
+    }
+    assert!(describe(1, "審稿", &g, &who(), None).contains("#1 觸發：Webhook"));
+    assert!(super::describe::list_line(1, "審稿", &g, None).ends_with("· Webhook"));
+}

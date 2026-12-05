@@ -57,9 +57,18 @@ pub fn describe(id: i64, name: &str, g: &Graph, who: &Who, last: Option<&str>) -
 
 /// One line of `list`: number, name, steps, when it runs, the last run.
 pub fn list_line(id: i64, name: &str, g: &Graph, last: Option<&str>) -> String {
-    let when = g
-        .schedule()
-        .map_or_else(|| w::MANUAL.to_owned(), |(r, _)| w::rule(r));
+    let webhook = matches!(
+        g.trigger().map(|t| &t.kind),
+        Some(crate::graph::Kind::Trigger {
+            on: crate::graph::On::Webhook,
+            ..
+        })
+    );
+    let when = match g.schedule() {
+        Some((r, _)) => w::rule(r),
+        None if webhook => w::WEBHOOK.to_owned(),
+        None => w::MANUAL.to_owned(),
+    };
     let steps = g.nodes.len().saturating_sub(1);
     let last = last.map(w::last_run).unwrap_or_default();
     w::list_line(id, name, steps, &when, &last)

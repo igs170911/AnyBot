@@ -133,6 +133,13 @@ button {
   color: var(--ink);
 }
 
+/* a page (自動化, 任務, 檔案…) brings its own header; the empty row goes away on a computer */
+@media (min-width: 721px) {
+  .top.page-top {
+    display: none;
+  }
+}
+
 .empty {
   flex: 1;
   display: flex;
