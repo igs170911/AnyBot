@@ -49,7 +49,7 @@ pub fn write_pages(e: &Eval) {
 
 /// What the clipboard holds now (read with `wl-paste`, only to check the result).
 pub fn clipboard() -> String {
-    std::process::Command::new("wl-paste")
+    crate::harness::on_desktop("wl-paste")
         .arg("--no-newline")
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())

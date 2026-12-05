@@ -6,19 +6,36 @@ use serde_json::Value;
 
 /// `hyprctl` for the running Hyprland, even from a shell that does not say which one it is.
 pub fn hyprctl() -> std::process::Command {
-    let mut c = std::process::Command::new("hyprctl");
+    on_desktop("hyprctl")
+}
+
+/// A desktop program (`hyprctl`, `wl-paste`…) pointed at the running Hyprland and its Wayland socket, even from a
+/// shell started outside the desktop (an agent's shell has no WAYLAND_DISPLAY, and `wl-paste` then reads nothing).
+pub fn on_desktop(program: &str) -> std::process::Command {
+    let mut c = std::process::Command::new(program);
     let uid =
         std::fs::metadata("/proc/self").map_or(0, |m| std::os::unix::fs::MetadataExt::uid(&m));
     let runtime = format!("/run/user/{uid}");
-    let names: Vec<String> = std::fs::read_dir(format!("{runtime}/hypr"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect();
-    if let [one] = names.as_slice() {
+    let names = |dir: &str| -> Vec<String> {
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect()
+    };
+    if let [one] = names(&format!("{runtime}/hypr")).as_slice() {
         c.env("XDG_RUNTIME_DIR", &runtime)
             .env("HYPRLAND_INSTANCE_SIGNATURE", one);
+    }
+    let mut sockets: Vec<String> = names(&runtime)
+        .into_iter()
+        .filter(|n| n.starts_with("wayland-") && !n.ends_with(".lock"))
+        .collect();
+    sockets.sort();
+    if let Some(first) = sockets.first() {
+        c.env("XDG_RUNTIME_DIR", &runtime)
+            .env("WAYLAND_DISPLAY", first);
     }
     c
 }
