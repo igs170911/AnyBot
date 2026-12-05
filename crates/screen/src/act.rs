@@ -302,15 +302,32 @@ fn scroll_spot(seen: &Seen) -> (i32, i32) {
     big.map_or((sw / 2, sh / 2), |(x, y, w, h)| (x + w / 2, y + h / 2))
 }
 
+/// Where the wheel turns when nothing is named, from the kept look while that place looks the same (#538: a scroll
+/// does not wait for the elements to be read again), else from a new look.
+async fn wheel_spot(s: &Screen, ctx: &ToolContext) -> Result<(Seen, Hit), String> {
+    if let Some(kept) = s.kept().await
+        && let Ok(now) = s.glance().await
+    {
+        let seen = s.see(ctx, kept.clone()).await;
+        let at = scroll_spot(&seen);
+        let hit = Hit { el: None, at };
+        if unchanged(&kept, &now, &hit) {
+            let el = seen.view.at(at.0, at.1).cloned();
+            return Ok((seen, Hit { el, at }));
+        }
+    }
+    let seen = s.look(ctx).await?;
+    let at = scroll_spot(&seen);
+    let el = seen.view.at(at.0, at.1).cloned();
+    Ok((seen, Hit { el, at }))
+}
+
 async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
     let (seen, hit) = if has_target(args) {
         let (seen, hit, _) = aim(s, ctx, args, false).await?;
         (seen, hit)
     } else {
-        let seen = s.look(ctx).await?;
-        let at = scroll_spot(&seen);
-        let el = seen.view.at(at.0, at.1).cloned();
-        (seen, Hit { el, at })
+        wheel_spot(s, ctx).await?
     };
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
     let amount = int(args, "amount").unwrap_or(3).clamp(1, MAX_SCROLL);
