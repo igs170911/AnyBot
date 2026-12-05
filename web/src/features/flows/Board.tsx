@@ -24,6 +24,7 @@ import {
   type Selection,
   targetOf,
 } from "./pointer";
+import type { StepChat } from "./runView";
 import { clampZoom, toWorld, type View, zoomAt } from "./view";
 
 export type Tool = "select" | "hand" | "pen" | "sticky" | "shape" | "text";
@@ -83,6 +84,8 @@ export function Board({
   hits,
   lit,
   notes,
+  chats,
+  openChat,
 }: {
   graph: Graph;
   edit: (g: Graph, opts?: { save?: boolean }) => void;
@@ -98,6 +101,10 @@ export function Board({
   /** What a Bot just changed (FR-wf-22). */
   lit?: Set<NodeId>;
   notes: NoteState;
+  /** Each card's conversation in the run on screen. */
+  chats?: Map<NodeId, StepChat>;
+  /** Open a card's conversation beside the canvas: from its pill, or a click on a working card. */
+  openChat?: (c: StepChat, card: NodeId) => void;
 }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
@@ -138,7 +145,17 @@ export function Board({
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.button !== 1) return;
     const screen = local(e);
-    const p = pressOn(targetOf(e.target as Element), {
+    const tg = targetOf(e.target as Element);
+    if (tg.kind === "step" && e.button === 0) {
+      const talk = chats?.get(tg.card);
+      if (talk && openChat) openChat(talk, tg.card);
+    }
+    // a working card is watched, not edited: no settings panel over it
+    const watch =
+      tg.kind === "card" &&
+      states.get(tg.id) === "running" &&
+      chats?.has(tg.id);
+    const p = pressOn(tg, {
       graph,
       tool,
       view,
@@ -147,7 +164,7 @@ export function Board({
       middle: e.button === 1,
       author: notes.author,
     });
-    if (p.select !== undefined) select(p.select);
+    if (p.select !== undefined && !watch) select(p.select);
     if (p.placed) {
       edit(p.placed.graph);
       notes.setEditing(p.placed.id);
@@ -175,6 +192,12 @@ export function Board({
     setGest(null);
     const g = live.current;
     if ((gest.kind === "card" || gest.kind === "note") && gest.moved) edit(g);
+    // a click (no drag) on a card whose Bot is working shows that conversation too
+    const working =
+      gest.kind === "card" && !gest.moved && states.get(gest.id) === "running"
+        ? chats?.get(gest.id)
+        : undefined;
+    if (working && openChat && gest.kind === "card") openChat(working, gest.id);
     if (gest.kind === "link") {
       const next = dropLink(
         gest,
@@ -278,6 +301,7 @@ export function Board({
             state={states.get(n.id)}
             hit={hits?.has(n.id)}
             lit={lit?.has(n.id)}
+            talk={chats?.has(n.id)}
           />
         ))}
       </div>

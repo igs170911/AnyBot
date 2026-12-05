@@ -16,6 +16,7 @@ import {
 import { Minimap } from "./Minimap";
 import { NodePalette } from "./NodePalette";
 import { HALF_CARD, type Selection } from "./pointer";
+import type { StepChat } from "./runView";
 import { SearchBar } from "./SearchBar";
 import { Side } from "./Side";
 import type { Match } from "./search";
@@ -42,13 +43,14 @@ export function removeSelected(g: Graph, sel: Selection): Graph | null {
 /** The room left of the settings panel, where a new card must be seen. */
 const PANEL = 360;
 
-/** The view moved so card `n` sits in the free part of the screen, if it is not there yet. */
+/** The view moved so card `n` sits in the free part of the screen (left of `panel`), if it is not there yet. */
 export function inSight(
   v: View,
   n: { x: number; y: number },
   size: { w: number; h: number },
+  panel = PANEL,
 ): View {
-  const free = { w: Math.max(size.w - PANEL, 200), h: size.h };
+  const free = { w: Math.max(size.w - panel, 200), h: size.h };
   const sx = n.x * v.z + v.x;
   const sy = n.y * v.z + v.y;
   const seen =
@@ -81,6 +83,8 @@ export function Canvas({
   bots,
   states,
   lit,
+  chats,
+  openChat,
 }: {
   flowId: number;
   graph: Graph;
@@ -89,6 +93,9 @@ export function Canvas({
   states: Map<NodeId, StepState>;
   /** What a Bot just changed: lit, and brought into view (FR-wf-22). */
   lit?: Set<NodeId>;
+  /** Each card's conversation in the run on screen, and opening one beside the canvas. */
+  chats?: Map<NodeId, StepChat>;
+  openChat?: (c: StepChat) => void;
 }) {
   const t = useT();
   const [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
@@ -126,6 +133,25 @@ export function Canvas({
     done.current = lit;
     if (here.some((n) => inSight(v, n, sz) !== v)) refit();
   }, [lit, graph]);
+
+  // the card whose conversation just opened beside the canvas stays in sight once the canvas narrows
+  const [watched, setWatched] = useState<NodeId | null>(null);
+  const nodes = useRef(graph.nodes);
+  nodes.current = graph.nodes;
+  useEffect(() => {
+    const n = nodes.current.find((x) => x.id === watched);
+    if (!n || size.w === 0) return;
+    // no settings panel opens for a watched card
+    setView((v) => inSight(v, n, size, 0));
+  }, [watched, size]);
+  const watch = useCallback(
+    (c: StepChat, card: NodeId) => {
+      setSel(null);
+      setWatched(card);
+      openChat?.(c);
+    },
+    [openChat],
+  );
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -207,6 +233,8 @@ export function Canvas({
         hits={hits}
         lit={lit}
         notes={notes}
+        chats={chats}
+        openChat={openChat ? watch : undefined}
       />
       <div className="fl-corner">
         <ZoomBar

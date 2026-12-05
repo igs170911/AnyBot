@@ -1,5 +1,5 @@
 import { t } from "../../i18n";
-import type { FlowRun, StepState } from "../../lib/api/flowRuns";
+import type { FlowRun, FlowStep, StepState } from "../../lib/api/flowRuns";
 import type { Graph, NodeId } from "../../lib/api/flows";
 import type { Status } from "../../ui/StatusPill";
 import { type BotName, cardText } from "./cardText";
@@ -15,11 +15,29 @@ export const STEP_PILL: Record<StepState, Status> = {
   interrupted: "error",
 };
 
+/** A card's conversation in a run: the Bot that talked and the thread. */
+export type StepChat = { bot: number; thread: number };
+
+/** Where a card's conversation is, once its Bot has started one (a running step has it too). */
+export function stepChat(s: FlowStep, g: Graph): StepChat | null {
+  const n = g.nodes.find((x) => x.id === s.node);
+  if (!s.thread_id || !n) return null;
+  const bot =
+    n.type === "bot"
+      ? n.bot
+      : n.type === "check" && n.judge.by === "bot"
+        ? n.judge.bot
+        : null;
+  return bot ? { bot, thread: s.thread_id } : null;
+}
+
 /** The run the canvas shows: the latest one. */
 export type RunView = {
   run: FlowRun | null;
   /** Each card's state in that run (FR-wf-16). */
   states: Map<NodeId, StepState>;
+  /** Each card's conversation in that run, watched live while it runs. */
+  chats: Map<NodeId, StepChat>;
   /** Whether 執行 is 停止 now. */
   going: boolean;
   /** 「等你確認：…」 (FR-wf-8). */
@@ -34,7 +52,12 @@ export function runView(
   bots: BotName[],
 ): RunView {
   const states = new Map<NodeId, StepState>();
-  for (const s of run?.steps ?? []) states.set(s.node, s.state);
+  const chats = new Map<NodeId, StepChat>();
+  for (const s of run?.steps ?? []) {
+    states.set(s.node, s.state);
+    const c = stepChat(s, g);
+    if (c) chats.set(s.node, c);
+  }
   const node = (id: NodeId | undefined) => g.nodes.find((n) => n.id === id);
   let waiting: string | null = null;
   if (run?.state === "waiting") {
@@ -53,7 +76,7 @@ export function runView(
     run?.state === "running" ||
     run?.state === "queued" ||
     run?.state === "waiting";
-  return { run, states, going, waiting, stoppedAt };
+  return { run, states, chats, going, waiting, stoppedAt };
 }
 
 /** Who started a run: 你按的, a Bot's name, 定時, Webhook. */

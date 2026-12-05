@@ -11,12 +11,13 @@ import {
 import type { Graph } from "../../lib/api/flows";
 import { codedText } from "../../lib/codedText";
 import { onServerEvent } from "../../lib/eventStream";
+import { flowChatHref } from "../../lib/flowBeside";
 import { Button } from "../../ui/Button";
 import { Drawer } from "../../ui/Drawer";
 import { EmptyState } from "../../ui/EmptyState";
 import { type Status, StatusPill } from "../../ui/StatusPill";
 import { cardText, KIND_ICON } from "./cardText";
-import { byText, tookText } from "./runView";
+import { byText, stepChat, tookText } from "./runView";
 
 const PAGE = 20;
 
@@ -31,24 +32,30 @@ const RUN_PILL: Record<string, Status> = {
   refused: "error",
 };
 
-/** Where a card's conversation is, when it had one. */
-export function stepHref(s: FlowStep, g: Graph): string | null {
-  const n = g.nodes.find((x) => x.id === s.node);
-  if (!s.thread_id || !n) return null;
-  const bot =
-    n.type === "bot"
-      ? n.bot
-      : n.type === "check" && n.judge.by === "bot"
-        ? n.judge.bot
-        : null;
-  return bot ? `#/chat/${bot}/${s.thread_id}` : null;
+/** Where a card's conversation is, beside the canvas, once it has one. */
+export function stepHref(s: FlowStep, g: Graph, flow: number): string | null {
+  const c = stepChat(s, g);
+  return c ? flowChatHref(flow, c.bot, c.thread) : null;
 }
 
-function Step({ s, graph, bots }: { s: FlowStep; graph: Graph; bots: Bot[] }) {
+function Step({
+  s,
+  graph,
+  bots,
+  flow,
+  opened,
+}: {
+  s: FlowStep;
+  graph: Graph;
+  bots: Bot[];
+  flow: number;
+  /** The conversation opens beside the canvas: the log makes room. */
+  opened: () => void;
+}) {
   const t = useT();
   const n = graph.nodes.find((x) => x.id === s.node);
   const Icon = n ? KIND_ICON[n.type] : KIND_ICON.prompt;
-  const href = stepHref(s, graph);
+  const href = stepHref(s, graph, flow);
   const line =
     codedText(s.why) || s.output.split("\n").find((l) => l.trim()) || "";
   return (
@@ -67,6 +74,7 @@ function Step({ s, graph, bots }: { s: FlowStep; graph: Graph; bots: Bot[] }) {
       {href ? (
         <a
           href={href}
+          onClick={opened}
           aria-label={t("flows.openThread")}
           title={t("flows.openThread")}
         >
@@ -134,7 +142,14 @@ export function RunLog({
             {r.why ? <p className="sub">{codedText(r.why)}</p> : null}
             <ol className="fl-steps">
               {r.steps.map((s) => (
-                <Step key={s.node} s={s} graph={graph} bots={bots} />
+                <Step
+                  key={s.node}
+                  s={s}
+                  graph={graph}
+                  bots={bots}
+                  flow={flowId}
+                  opened={close}
+                />
               ))}
             </ol>
           </li>

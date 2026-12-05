@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { clearFlows } from "./flowsHelpers";
+import { clearFlows, makeFlow } from "./flowsHelpers";
 import { login, realBot, SCREENS } from "./helpers";
 
 /** The workflow tool in a chat, the canvas beside it (wiki 18 FR-wf-21 to 23, 17 FR-sch-19; #132). */
@@ -167,6 +167,129 @@ test("a real Bot makes a workflow in the chat: the canvas opens beside it, its c
     await page.goto(`/#/chat/${bot}/${thread}`);
     await expect(page.locator(".sched-card").last()).toBeVisible();
     await page.screenshot({ path: `${DIR}/schedule-card-390.png` });
+  } finally {
+    await context.request.delete(`/api/bots/${bot}`);
+  }
+});
+
+test("while a workflow runs, a click on the working Bot card shows its conversation beside the canvas, live", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(300_000);
+  const shots = path.join(SCREENS, "..", "flowlive-shots");
+  mkdirSync(shots, { recursive: true });
+  await login(context);
+  const bot = await realBot(context, "工作流直播");
+  const id = await makeFlow(context, "看它做事", {
+    nodes: [
+      { id: 1, x: 0, y: 0, type: "trigger" },
+      {
+        id: 2,
+        x: 330,
+        y: 0,
+        type: "bot",
+        bot,
+        task: "Write a story of about 400 words about a lighthouse keeper.",
+        files: false,
+      },
+      {
+        id: 3,
+        x: 660,
+        y: 0,
+        type: "bot",
+        bot,
+        task: "Summarize the story in one sentence.",
+        files: false,
+      },
+      { id: 4, x: 990, y: 0, type: "approve", prompt: "要寄出嗎？" },
+    ],
+    edges: [
+      { from: 1, to: 2 },
+      { from: 2, to: 3 },
+      { from: 3, to: 4 },
+    ],
+  });
+  try {
+    await page.setViewportSize(DESK);
+    await page.goto(`/#/automation/${id}`);
+    await page.getByRole("button", { name: "執行", exact: true }).click();
+    const first = page.locator('[data-card="2"]');
+    // the step's conversation is known as soon as the Bot starts, not only when it is done
+    await expect(first.locator("[data-step]")).toContainText("進行中", {
+      timeout: 60_000,
+    });
+    await page.screenshot({ path: `${shots}/running-1440.png` });
+    await first.locator(".fl-card-title").click();
+    await expect(page).toHaveURL(
+      new RegExp(`#/automation/${id}/chat/${bot}/\\d+`),
+    );
+    const side = page.locator(".fl-chat");
+    await expect(side).toContainText("工作流直播");
+    await expect(side).toContainText("lighthouse keeper");
+    // watched, not edited: no settings panel, and the card stays in sight left of the chat
+    await expect(page.getByRole("button", { name: "試跑這一步" })).toHaveCount(
+      0,
+    );
+    const chatLeft = (await side.boundingBox())?.x ?? 0;
+    await expect
+      .poll(async () => {
+        const b = await first.boundingBox();
+        return b ? b.x + b.width <= chatLeft : false;
+      })
+      .toBeTruthy();
+    // the answer grows while the card still says 進行中
+    const grown = async () => ((await side.textContent()) ?? "").length;
+    const before = await grown();
+    await expect
+      .poll(grown, { timeout: 120_000 })
+      .toBeGreaterThan(before + 200);
+    await page.screenshot({ path: `${shots}/watching-1440.png` });
+    const firstThread = /chat\/\d+\/(\d+)/.exec(page.url())?.[1];
+
+    // the next Bot's pill opens its own conversation
+    const second = page.locator('[data-card="3"] [data-step]');
+    await expect(second).toBeVisible({ timeout: 180_000 });
+    await second.click();
+    await expect
+      .poll(() => /chat\/\d+\/(\d+)/.exec(page.url())?.[1])
+      .not.toBe(firstThread);
+    await expect(side).toContainText("Summarize the story");
+    await expect(page.getByText("等你確認：要寄出嗎？")).toBeVisible({
+      timeout: 180_000,
+    });
+    await page.screenshot({ path: `${shots}/second-done-1440.png` });
+
+    // a finished card opens from its pill, and the log opens a step beside the canvas too
+    await page.getByRole("button", { name: "符合畫面" }).click();
+    await first.locator("[data-step]").click();
+    await expect(page).toHaveURL(new RegExp(`/chat/${bot}/${firstThread}$`));
+    await page.getByRole("button", { name: "執行紀錄" }).click();
+    const links = page
+      .locator(".ui-drawer")
+      .getByRole("link", { name: "打開對話" });
+    await expect(links.first()).toHaveAttribute(
+      "href",
+      new RegExp(`#/automation/${id}/chat/${bot}/\\d+`),
+    );
+    await page.screenshot({ path: `${shots}/log-1440.png` });
+    await links.last().click();
+    await expect(page.locator(".ui-drawer")).toHaveCount(0);
+    await expect(side).toBeVisible();
+
+    // a phone links the steps to the normal chat
+    await page.setViewportSize(PHONE);
+    await page.goto("/#/automation");
+    await page.reload();
+    const step = page.getByRole("link", { name: /lighthouse/ });
+    await expect(step).toHaveAttribute(
+      "href",
+      new RegExp(`#/chat/${bot}/${firstThread}$`),
+    );
+    await page.screenshot({ path: `${shots}/phone-390.png` });
+    await page.goto(`/#/automation/${id}`);
+    await page.setViewportSize(DESK);
+    await page.getByRole("button", { name: "停止" }).first().click();
   } finally {
     await context.request.delete(`/api/bots/${bot}`);
   }

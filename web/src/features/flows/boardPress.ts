@@ -43,6 +43,8 @@ export function pressOn(
     const placed = placeNote(graph, tool, world, o.author);
     return { placed, select: { kind: "note", id: placed.id } };
   }
+  // the board opens the conversation; the selection stays
+  if (tg.kind === "step") return {};
   if (tg.kind === "port")
     return { gesture: startLink(graph, tg.card, tg.port, world) ?? undefined };
   if (tg.kind === "card" || tg.kind === "note") {

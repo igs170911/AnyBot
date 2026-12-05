@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { type Flow, flowsApi } from "../../lib/api/flows";
+import { flowChatHref } from "../../lib/flowBeside";
 import { go, replace } from "../../lib/router";
 import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
@@ -161,6 +162,8 @@ export function FlowsPage({
               bots={bots}
               states={running.view.states}
               lit={lit}
+              chats={running.view.chats}
+              openChat={(c) => go(flowChatHref(flowId, c.bot, c.thread))}
             />
           ) : null}
         </div>
