@@ -593,16 +593,17 @@
   gap: var(--s1);
 }
 
-/* 等你確認 / 中斷了: a strip at the top middle of the canvas */
+/* 等你確認 / 中斷了: a strip in the canvas column under the top bar; the
+   board (and the card settings panel on it) starts below it, never under it */
 .fl-runbar-slot {
-  position: absolute;
-  top: 64px;
-  left: 0;
-  right: 0;
-  z-index: 3;
+  flex: none;
   display: flex;
   justify-content: center;
-  pointer-events: none;
+  padding: calc(var(--s4) * 2 + var(--s3)) var(--s3) var(--s1);
+}
+
+.fl-runbar-slot:empty {
+  display: none;
 }
 
 .fl-runbar {

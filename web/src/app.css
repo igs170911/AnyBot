@@ -167,6 +167,10 @@ button {
     transform: none;
   }
 
+  .rail.snap {
+    transition: none;
+  }
+
   .scrim {
     display: block;
     position: fixed;

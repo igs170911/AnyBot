@@ -38,6 +38,22 @@ export function ChatShell(props: {
   const t = useT();
   const [open, setOpen] = useState(false);
   const phone = useMedia(PHONE);
+  // The breakpoint changed (a window resized across it): a closed drawer on a
+  // phone, the normal rail on a computer, and no slide in between.
+  const [snapped, setSnapped] = useState(phone);
+  const [snap, setSnap] = useState(false);
+  if (snapped !== phone) {
+    setSnapped(phone);
+    setOpen(false);
+    setSnap(true);
+  }
+  useEffect(() => {
+    if (!snap) return;
+    const id = requestAnimationFrame(() =>
+      requestAnimationFrame(() => setSnap(false)),
+    );
+    return () => cancelAnimationFrame(id);
+  }, [snap]);
   const answering = useAnswering();
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -160,6 +176,7 @@ export function ChatShell(props: {
         current={props.botId}
         changed={reload}
         open={open}
+        snap={snap}
         close={() => setOpen(false)}
         onLoggedOut={props.onLoggedOut}
         search={props.rail.search({

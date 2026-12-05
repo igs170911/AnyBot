@@ -148,6 +148,8 @@ export function Rail(props: {
   current?: number;
   changed: () => void;
   open: boolean;
+  /** The window just crossed the phone breakpoint: no slide animation. */
+  snap?: boolean;
   close: () => void;
   onLoggedOut: () => void;
 }) {
@@ -170,7 +172,7 @@ export function Rail(props: {
         />
       )}
       <nav
-        className={`rail${open ? " open" : ""}`}
+        className={`rail${open ? " open" : ""}${props.snap ? " snap" : ""}`}
         aria-label={t("shell.sidebar")}
       >
         <div className="rail-scroll">
