@@ -147,7 +147,7 @@ async fn drag_select(e: &mut Eval) {
     let line = shot
         .text
         .lines()
-        .find(|l| l.contains("The quick brown fox"));
+        .find(|l| l.starts_with('[') && l.contains("The quick brown fox"));
     let (x, y) = line
         .and_then(|l| {
             l.rsplit_once('(')

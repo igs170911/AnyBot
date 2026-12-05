@@ -41,6 +41,8 @@ struct Shared {
     seen_last: Mutex<Option<Frame>>,
     /// Held while the elements are read behind an action's back (#538); a look waits for it.
     reading: Arc<tokio::sync::Mutex<()>>,
+    /// A reading behind an action's back is waiting to start.
+    queued: std::sync::atomic::AtomicBool,
     /// Text typed into a field, to be found in it by the look read next; and a text found missing, to be told.
     typed: Mutex<Option<crate::typed::Typed>>,
     missed: Mutex<Option<String>>,
@@ -165,6 +167,10 @@ impl Screen {
 
     /// Read the elements behind the action's back, once the screen settles, so the next look has them (#538).
     fn read_behind(&self) {
+        // one reading waits at most: actions quicker than a reading do not pile readings up for the next look to wait for
+        if self.shared.queued.swap(true, Ordering::AcqRel) {
+            return;
+        }
         let s = self.clone();
         let reading = self.shared.reading.clone();
         let held = reading.clone().try_lock_owned();
@@ -173,6 +179,8 @@ impl Screen {
                 Ok(h) => h,
                 Err(_) => reading.lock_owned().await,
             };
+            // what is done from now on is seen by a reading after this one
+            s.shared.queued.store(false, Ordering::Release);
             if let Ok(shot) = s.settled().await
                 && let Some(t) = lock(&s.shared.typed).take()
             {

@@ -216,3 +216,17 @@ async fn another_window_in_front_reads_the_elements_again_though_no_pixel_change
     let now = s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
     assert_eq!((b.reads(), now.front.title.as_str()), (2, "Save As"));
 }
+
+// FR-scr-5
+#[tokio::test]
+async fn actions_quicker_than_a_reading_do_not_pile_readings_up() {
+    let b = Script::new(vec![plain()], vec![plain()]);
+    let s = screen_of(&b);
+    for _ in 0..5 {
+        s.read_behind();
+    }
+    // let the one reading start, then wait for it as a look does
+    tokio::task::yield_now().await;
+    s.wait_reading().await;
+    assert_eq!(b.reads(), 1);
+}
