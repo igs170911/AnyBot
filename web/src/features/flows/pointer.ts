@@ -1,6 +1,7 @@
 import type { FlowEdge, Graph, NodeId, Port } from "../../lib/api/flows";
 import { CARD_W, outPoint, type Pt } from "./geometry";
 import { connect, moveCard } from "./graphEdit";
+import { moveNote } from "./noteDraw";
 import type { View } from "./view";
 
 /** What the canvas has selected. */
@@ -14,7 +15,10 @@ export type Selection =
 export type Gesture =
   | { kind: "pan"; from: Pt; view: View }
   | { kind: "card"; id: NodeId; from: Pt; start: Pt; moved: boolean }
-  | { kind: "link"; from: NodeId; port?: Port; a: Pt; b: Pt };
+  | { kind: "link"; from: NodeId; port?: Port; a: Pt; b: Pt }
+  | { kind: "note"; id: NodeId; from: Pt; start: Pt; moved: boolean }
+  | { kind: "pen"; points: Pt[] }
+  | { kind: "shape"; a: Pt; b: Pt };
 
 /** Where a press landed, read from the data attributes under the pointer. */
 export type Target =
@@ -72,17 +76,20 @@ export function dragTo(
         y: gest.view.y + screen.y - gest.from.y,
       },
     };
-  if (gest.kind === "link") return { gesture: { ...gest, b: world } };
+  if (gest.kind === "link" || gest.kind === "shape")
+    return { gesture: { ...gest, b: world } };
+  if (gest.kind === "pen")
+    return { gesture: { ...gest, points: [...gest.points, world] } };
   const dx = (screen.x - gest.from.x) / v.z;
   const dy = (screen.y - gest.from.y) / v.z;
   const moved =
     gest.moved ||
     Math.hypot(screen.x - gest.from.x, screen.y - gest.from.y) > 3;
   if (!moved) return { gesture: gest };
-  return {
-    gesture: { ...gest, moved },
-    graph: moveCard(g, gest.id, { x: gest.start.x + dx, y: gest.start.y + dy }),
-  };
+  const to = { x: gest.start.x + dx, y: gest.start.y + dy };
+  const graph =
+    gest.kind === "card" ? moveCard(g, gest.id, to) : moveNote(g, gest.id, to);
+  return { gesture: { ...gest, moved }, graph };
 }
 
 /** Letting go of a line over card `to`: the picture with the line, or null for none. */

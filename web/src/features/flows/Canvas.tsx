@@ -1,22 +1,19 @@
+import { Pencil, Square, StickyNote, Type } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useT } from "../../i18n";
 import { api, type Bot, type Provider } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
 import type { CardType, Graph, NodeId } from "../../lib/api/flows";
-import { Board, type Tool } from "./Board";
+import { Board, type NoteState, type Tool } from "./Board";
 import { graphBounds } from "./geometry";
-import {
-  addCard,
-  duplicate,
-  patchCard,
-  removeEdge,
-  removeIds,
-} from "./graphEdit";
-import { Inspector } from "./Inspector";
+import { addCard, patchNote, removeEdge, removeIds } from "./graphEdit";
 import { Minimap } from "./Minimap";
 import { NodePalette } from "./NodePalette";
-import type { Selection } from "./pointer";
-import { HALF_CARD } from "./pointer";
-import { Toolbar } from "./Toolbar";
+import { HALF_CARD, type Selection } from "./pointer";
+import { SearchBar } from "./SearchBar";
+import { Side } from "./Side";
+import type { Match } from "./search";
+import { ToolButton, Toolbar } from "./Toolbar";
 import { centerOn, fitView, type View, zoomAt } from "./view";
 import { ZoomBar } from "./ZoomBar";
 
@@ -35,6 +32,18 @@ export function removeSelected(g: Graph, sel: Selection): Graph | null {
     : next;
 }
 
+/** The services a model card can ask directly (no external agents). */
+function useApiProviders(): Provider[] {
+  const [providers, setProviders] = useState<Provider[]>([]);
+  useEffect(() => {
+    api
+      .providers()
+      .then((ps) => setProviders(ps.filter((p) => p.mode === "api")))
+      .catch(() => {});
+  }, []);
+  return providers;
+}
+
 /** The canvas of one workflow: the board and what floats on it. */
 export function Canvas({
   flowId,
@@ -49,18 +58,15 @@ export function Canvas({
   bots: Bot[];
   states: Map<NodeId, StepState>;
 }) {
+  const t = useT();
   const [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [sel, setSel] = useState<Selection>(null);
   const [tool, setTool] = useState<Tool>("select");
   const [fitted, setFitted] = useState<number | null>(null);
-  const [providers, setProviders] = useState<Provider[]>([]);
-  useEffect(() => {
-    api
-      .providers()
-      .then((ps) => setProviders(ps.filter((p) => p.mode === "api")))
-      .catch(() => {});
-  }, []);
+  const [editing, setEditing] = useState<NodeId | null>(null);
+  const [hits, setHits] = useState<Set<NodeId>>(new Set());
+  const providers = useApiProviders();
 
   const fitAll = useCallback(
     () => setView(fitView(graphBounds(graph), size)),
@@ -106,10 +112,9 @@ export function Canvas({
       x: (center.x - view.x) / view.z - HALF_CARD.x,
       y: (center.y - view.y) / view.z - HALF_CARD.y,
     };
-    const firstBot = bots.find((b) => b.kind === "bot")?.id ?? 0;
     const p = providers[0];
     const d = {
-      bot: firstBot,
+      bot: bots.find((b) => b.kind === "bot")?.id ?? 0,
       model: p ? { provider_id: p.id, model: p.models[0] ?? "" } : null,
     };
     const r = addCard(graph, kind, d, selNode, mid);
@@ -117,6 +122,23 @@ export function Canvas({
     setTool("select");
     setSel({ kind: "card", id: r.id });
   };
+
+  const notes: NoteState = {
+    author: t("flows.note.you"),
+    editing,
+    setEditing,
+    setText: (id, text) => edit(patchNote(graph, id, { text })),
+    drawn: () => setTool("select"),
+  };
+
+  // FR-wf-1: the match in the middle of the screen, selected
+  const showMatch = (m: Match | null, all: Match[]) => {
+    setHits(new Set(all.map((x) => x.id)));
+    if (!m) return;
+    setView((v) => centerOn(v, m.center, size));
+    setSel({ kind: m.kind, id: m.id });
+  };
+
   return (
     <div className="fl-stage">
       <Board
@@ -130,6 +152,8 @@ export function Canvas({
         select={setSel}
         tool={tool}
         states={states}
+        hits={hits}
+        notes={notes}
       />
       <div className="fl-corner">
         <ZoomBar
@@ -146,28 +170,29 @@ export function Canvas({
       </div>
       <Toolbar tool={tool} pick={setTool}>
         <span className="fl-sep" />
+        <ToolButton tool="pen" icon={Pencil} current={tool} pick={setTool} />
+        <ToolButton
+          tool="sticky"
+          icon={StickyNote}
+          current={tool}
+          pick={setTool}
+        />
+        <ToolButton tool="shape" icon={Square} current={tool} pick={setTool} />
+        <ToolButton tool="text" icon={Type} current={tool} pick={setTool} />
+        <span className="fl-sep" />
+        <SearchBar graph={graph} bots={bots} show={showMatch} />
+        <span className="fl-sep" />
         <NodePalette add={add} />
       </Toolbar>
-      {selNode ? (
-        <Inspector
-          flowId={flowId}
-          node={selNode}
-          bots={bots}
-          providers={providers}
-          patch={(p) => edit(patchCard(graph, selNode.id, p))}
-          duplicate={() => {
-            const r = duplicate(graph, selNode.id);
-            if (!r) return;
-            edit(r.graph);
-            setSel({ kind: "card", id: r.id });
-          }}
-          remove={() => {
-            setSel(null);
-            edit(removeIds(graph, [selNode.id]));
-          }}
-          close={() => setSel(null)}
-        />
-      ) : null}
+      <Side
+        flowId={flowId}
+        graph={graph}
+        edit={edit}
+        sel={sel}
+        select={setSel}
+        bots={bots}
+        providers={providers}
+      />
     </div>
   );
 }

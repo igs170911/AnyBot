@@ -452,3 +452,115 @@
   background: var(--raise);
   font-weight: 600;
 }
+
+/* notes: only for people, never run (FR-wf-14) */
+.fl-note {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+.fl-note.sticky {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s2);
+  border-radius: var(--r1);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+  cursor: grab;
+}
+
+.fl-note.text {
+  padding: 2px;
+  font-size: var(--fs-section);
+  cursor: grab;
+}
+
+.fl-note.shape {
+  border: 2px solid var(--ink);
+  border-radius: var(--r2);
+  cursor: grab;
+}
+
+.fl-note.pen {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.fl-note.pen polyline {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: stroke;
+  cursor: grab;
+}
+
+.fl-note.sel {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.fl-note.pen.sel polyline {
+  stroke-width: 4;
+}
+
+.fl-note.hit {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.fl-note-text {
+  flex: 1;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+
+.fl-note-by {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.fl-note .ui-field {
+  flex: 1;
+}
+
+.fl-note-edit {
+  height: 100%;
+}
+
+.fl-swatches {
+  display: flex;
+  gap: var(--s1);
+}
+
+.fl-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--rpill);
+  border: 1px solid var(--line);
+}
+
+.fl-swatch[aria-checked="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* 搜尋 above the toolbar */
+.fl-search-pop {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  width: 360px;
+  padding: var(--s1);
+  z-index: 20;
+}
+
+.fl-search-pop .ui-search {
+  flex: 1;
+}
+
+.fl-search-count {
+  min-width: 48px;
+  text-align: right;
+  font-size: var(--fs-caption);
+}
