@@ -58,6 +58,12 @@ async fn an_output_goes_into_the_bots_chat_and_onto_the_files_page() {
     let h = hands(&s);
     h.output(out(Some(b), Some(b))).await.unwrap();
     let thread = s.db().thread_for_bot(b).await.unwrap().unwrap();
+    assert_eq!(thread.title(), "〔工作流〕晨報");
+    // each run's output gets a conversation of its own (user 12-05)
+    let first = thread.id;
+    h.output(out(Some(b), None)).await.unwrap();
+    let second = s.db().thread_for_bot(b).await.unwrap().unwrap();
+    assert_ne!(second.id, first);
     let said = s.db().thread_history(thread.id).await.unwrap();
     assert!(
         said.iter()
