@@ -185,9 +185,12 @@ describe("FlowsPage", () => {
     expect(container.querySelector(".fl-board")).toBeNull();
   });
 
-  it("with no workflow yet, offers to make one", async () => {
+  it("with no workflow yet, offers to make one under the page's own header", async () => {
     routes({ "GET /flows": { flows: [] } });
-    render(<FlowsPage bots={[]} />);
+    const { container } = render(<FlowsPage bots={[]} />);
     await waitFor(() => expect(screen.getByText("還沒有工作流")).toBeTruthy());
+    expect(container.querySelector(".pg-head h1")?.textContent).toBe("工作流");
+    expect(container.querySelector(".fl-empty .ui-empty button")).toBeTruthy();
+    expect(container.querySelector(".fl-top")).toBeNull();
   });
 });

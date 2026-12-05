@@ -18,10 +18,6 @@
   min-height: 0;
 }
 
-.fl-canvas > .empty-state {
-  margin: auto;
-}
-
 .fl-top {
   position: absolute;
   inset: 0 0 auto 0;
@@ -666,4 +662,16 @@
 .fl-versions {
   display: flex;
   flex-direction: column;
+}
+
+/* no workflow yet: the empty state in the middle of what is left under the header */
+.pg-col:has(> .fl-empty) {
+  min-height: 100%;
+}
+
+.fl-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }

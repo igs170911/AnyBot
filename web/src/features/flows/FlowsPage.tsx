@@ -105,6 +105,27 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
 
   if (flows === null) return <Page kind="full">{null}</Page>;
   if (phone) return <PhoneFlows flows={flows} />;
+  // no workflow yet: the page reads like 日程, the empty state in the middle (docs/UI.md 七)
+  if (flows.length === 0)
+    return (
+      <Page
+        kind="full"
+        title={t("flows.title")}
+        tabs={<AutomationTabs value="flows" />}
+      >
+        <div className="fl-empty">
+          <EmptyState
+            icon={Workflow}
+            text={t("flows.empty")}
+            action={
+              <Button onClick={() => void make(t("flows.untitled"))}>
+                {t("flows.new")}
+              </Button>
+            }
+          />
+        </div>
+      </Page>
+    );
   const menu = (
     <FlowMenu
       flow={doc.flow}
@@ -139,17 +160,7 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
             />
           </div>
         ) : null}
-        {flows.length === 0 ? (
-          <EmptyState
-            icon={Workflow}
-            text={t("flows.empty")}
-            action={
-              <Button onClick={() => void make(t("flows.untitled"))}>
-                {t("flows.new")}
-              </Button>
-            }
-          />
-        ) : doc.flow && doc.graph && flowId !== undefined ? (
+        {doc.flow && doc.graph && flowId !== undefined ? (
           <Canvas
             flowId={flowId}
             graph={doc.graph}
