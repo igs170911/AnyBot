@@ -27,6 +27,15 @@ const RED: &[u8] = &[
     0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
 ];
 
+/// A 16x16 red PNG: below xAI's 512-pixel minimum.
+const TINY: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0xd, 0xa, 0x1a, 0xa, 0, 0, 0, 0xd, 0x49, 0x48, 0x44, 0x52, 0, 0, 0,
+    0x10, 0, 0, 0, 0x10, 8, 2, 0, 0, 0, 0x90, 0x91, 0x68, 0x36, 0, 0, 0, 0x16, 0x49, 0x44, 0x41,
+    0x54, 0x78, 0xda, 0x63, 0xf8, 0xcf, 0xc0, 0x40, 0x12, 0x62, 0x18, 0xd5, 0x30, 0xaa, 0x61, 0xf8,
+    0x6a, 0, 0, 0x90, 0xf9, 0xff, 1, 0xf2, 0xee, 0xe8, 0x57, 0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44,
+    0xae, 0x42, 0x60, 0x82,
+];
+
 const PNG: &[u8] = &[
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52, 0, 0, 0,
     1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89, 0, 0, 0, 0x0d, 0x49, 0x44, 0x41, 0x54,
@@ -245,4 +254,37 @@ async fn real_xai_turn_sees_the_picture() {
             .contains("red"),
         "{done}"
     );
+}
+
+// FR-prov-13
+#[tokio::test]
+#[ignore = "real xAI Grok (costs a little); run by make check-all"]
+async fn real_xai_picture_too_small_is_an_error_not_blindness() {
+    let gw = Real::grok();
+    let (db, agent, _bot, thread) =
+        setup("real-grok-small", Xai::MODEL, gw.clone(), Toolbox::empty()).await;
+    let a = Attachment {
+        id: "ff03".into(),
+        name: "tiny.png".into(),
+        bytes: TINY.len() as u64,
+        mime: "image/png".into(),
+        image: true,
+    };
+    db.add_attachment(a.clone(), TINY.to_vec()).await.unwrap();
+    let file =
+        json!({ "id": a.id, "name": a.name, "bytes": a.bytes, "image": true, "mime": a.mime });
+    let sent = agent.send_with(
+        thread,
+        "c1".into(),
+        "colour?".into(),
+        SendMode::Queue,
+        vec![file],
+    );
+    sent.await.unwrap();
+    wait_for(&db, thread, "turn.ended", 1).await;
+    // one call, no retry without the picture, the model is not marked blind
+    assert_eq!(*gw.pictures.lock().unwrap(), vec![true]);
+    assert!(!db.is_no_vision(1, Xai::MODEL).await.unwrap());
+    let ended = bodies(&db, thread, "turn.ended").await.pop().unwrap();
+    assert_eq!(ended["reason"], "failed", "{ended}");
 }
