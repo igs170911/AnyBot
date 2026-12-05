@@ -230,6 +230,11 @@ export const err: Messages["err"] = {
   screen_stream: "The live picture could not start: {why}",
   browser_not_taken: "Take over first",
   browser_input: "That input could not be sent",
+  browser_own_window_open:
+    "Close your own browser window first; closing it gives the browser back to the Bot",
+  browser_no_desktop:
+    "The Bot's browser is not on a computer with a desktop here, so it cannot open on yours",
+  browser_own_window: "Your browser window did not open: {why}",
   browser_url_bad:
     'Not opened: "{url}" is not a full address (it needs http:// or https://)',
   browser_url_metadata:

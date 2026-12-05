@@ -30,6 +30,10 @@ async fn take(
     if body.taken && browser_machine(&state, thread).await.is_none() {
         return Err(ApiError::missing("browser_not_open"));
     }
+    // the person's own window (#550) is given back by closing it, not from here
+    if !body.taken && state.browser().person_window(thread) {
+        return Err(ApiError::clash("browser_own_window_open"));
+    }
     let was = state.browser().is_taken(thread);
     state.browser().set_taken(thread, body.taken);
     if was != body.taken {

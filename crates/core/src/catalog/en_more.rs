@@ -173,6 +173,18 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.browser_not_taken", "Take over first"),
     ("err.browser_input", "That input could not be sent"),
+    (
+        "err.browser_own_window_open",
+        "Close your own browser window first; closing it gives the browser back to the Bot",
+    ),
+    (
+        "err.browser_no_desktop",
+        "The Bot's browser is not on a computer with a desktop here, so it cannot open on yours",
+    ),
+    (
+        "err.browser_own_window",
+        "Your browser window did not open: {why}",
+    ),
     ("err.service_gone", "This service no longer exists"),
     (
         "err.kind_temporary",

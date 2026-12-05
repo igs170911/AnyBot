@@ -185,3 +185,28 @@ async fn deleting_a_bot_deletes_its_own_browser_profile_and_folder() {
     assert_eq!(left[0]["id"], shared.id);
     assert_eq!(left[0]["bots"], json!([bob]));
 }
+
+// #550: 「在我的電腦上開這頁」 needs the Bot's browser on this computer; closing the window gives it back
+#[tokio::test]
+async fn the_own_window_needs_the_bots_browser_here_and_closing_it_gives_back() {
+    let mut c = login("browser_own_window").await;
+    let r = c
+        .post(
+            "/api/threads/1/browser/own-window",
+            json!({"answer": "done"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(r.json["code"], "browser_no_desktop");
+    let live = c.get("/api/threads/1/live").await;
+    assert_eq!(live.json["browser"], json!(null));
+    let state = crate::state::AppState::new(c.db.clone(), crate::test_support::vault_of(&c.db));
+    // no card waits: nothing is answered, and the hand-back is told
+    assert!(!super::own_window::given_back(&state, 1, Some("done".into())).await);
+    let tail = c.db.tail_seq().await.unwrap_or(0);
+    let last = c.db.read_since(tail - 1, 5).await.unwrap_or_default();
+    assert_eq!(
+        last.last().map(|e| e.data.kind.as_str()),
+        Some("live.given_back")
+    );
+}

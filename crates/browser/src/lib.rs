@@ -4,6 +4,7 @@
 
 mod act;
 mod cdp;
+mod desktop;
 mod error;
 mod fetch;
 mod find;

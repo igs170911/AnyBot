@@ -2,9 +2,12 @@
 
 mod control;
 mod live;
+mod own_window;
 mod posts;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use own_window::can_open;
 
 use anybot_browser::Display;
 use anybot_store::NewEvent;
@@ -21,6 +24,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .merge(live::routes())
         .merge(control::routes())
+        .merge(own_window::routes())
         .merge(posts::routes())
         .route("/browser", get(overview))
         .route("/browser/profiles", axum::routing::post(create))

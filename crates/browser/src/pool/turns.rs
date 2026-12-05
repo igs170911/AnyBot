@@ -50,6 +50,7 @@ impl Browser {
     pub async fn end_turn(&self, owner: Owner) {
         // the turn is over: whatever the person was driving goes back
         self.set_taken(owner.thread_id, false);
+        self.forget_person_tabs(owner);
         let ctx = ViewCtx {
             bot: None,
             device: None,

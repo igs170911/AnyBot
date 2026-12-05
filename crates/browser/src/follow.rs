@@ -100,7 +100,9 @@ impl Browser {
         let mut last = Value::Null;
         loop {
             let Some(page) = self.live_page(thread).await else {
-                if !tell(&tx, &mut last, json!({ "live": false })).await {
+                // the profile may be open in the person's own window (#550): the page says so
+                let none = json!({ "live": false, "own_window": self.person_window(thread) });
+                if !tell(&tx, &mut last, none).await {
                     return;
                 }
                 tokio::select! {

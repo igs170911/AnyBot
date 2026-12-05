@@ -14,6 +14,8 @@ mod instance;
 mod live;
 #[path = "web/perf.rs"]
 mod perf;
+#[path = "web/person.rs"]
+mod person;
 #[path = "web/pool.rs"]
 mod pool;
 #[path = "web/popup.rs"]

@@ -99,6 +99,15 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.screen_stream", "即時畫面開不起來：{why}"),
     ("err.browser_not_taken", "還沒按「我來操作」"),
     ("err.browser_input", "這個操作送不過去"),
+    (
+        "err.browser_own_window_open",
+        "先關掉你自己的瀏覽器視窗，關掉就會交還給 Bot",
+    ),
+    (
+        "err.browser_no_desktop",
+        "Bot 的瀏覽器不在有桌面的這台電腦上，沒辦法在你的電腦開",
+    ),
+    ("err.browser_own_window", "你的瀏覽器視窗開不起來：{why}"),
     ("err.service_gone", "這個服務已經不存在"),
     ("err.kind_temporary", "服務暫時沒空，請稍後再試"),
     ("err.kind_quota_exceeded", "額度用完了"),

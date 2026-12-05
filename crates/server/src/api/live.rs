@@ -120,6 +120,9 @@ async fn live(
         Some((m, _)) => Some(json!({
             "machine": machine_json(&state, m).await?,
             "taken": state.browser().is_taken(thread),
+            // 「在我的電腦上開這頁，我自己登入」 (#550): offered, and open now
+            "desktop": crate::api::browser::can_open(&state, thread).await,
+            "own_window": state.browser().person_window(thread),
         })),
         None => None,
     };
