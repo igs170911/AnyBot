@@ -6,10 +6,10 @@ import { api } from "../../lib/api";
 import { stateLabel } from "../../lib/notifyCore";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
+import { usePopover } from "../../ui/usePopover";
 import { NotifyDialog } from "../notify/NotifyDialog";
 import { useNotify } from "../notify/useNotify";
 import type { Install } from "../pwa/InstallCard";
-import { usePopover } from "./usePopover";
 
 /** The "你" menu at the bottom of the rail: 「通知」, 「安裝成 App」, log out. */
 export function YouMenu({

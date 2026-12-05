@@ -15,7 +15,7 @@ import { Button } from "../../ui/Button";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
-import { usePopover } from "./usePopover";
+import { usePopover } from "../../ui/usePopover";
 
 /** The small title of a section: click folds it; the "..." menu manages it. */
 export function GroupHead({

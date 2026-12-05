@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { Align, Side } from "../../ui/usePlacement";
-import { usePlacement } from "../../ui/usePlacement";
+import type { Align, Side } from "./usePlacement";
+import { usePlacement } from "./usePlacement";
 
 /** How long after opening a scroll is taken as the one that was already going. */
 export const SETTLE_MS = 150;

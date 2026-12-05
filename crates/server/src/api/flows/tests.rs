@@ -80,6 +80,15 @@ async fn a_workflow_is_made_with_its_trigger_and_a_bad_picture_is_refused() {
         StatusCode::NO_CONTENT
     );
     assert_eq!(c.get(&url).await.json["code"], "flow_not_found");
+    // 「已刪除　復原」 brings it back
+    let back = c.post(&format!("{url}/restore"), json!({})).await;
+    assert_eq!(
+        (back.status, back.json["name"].as_str()),
+        (StatusCode::OK, Some("早報"))
+    );
+    assert_eq!(c.get(&url).await.status, StatusCode::OK);
+    let again = c.post(&format!("{url}/restore"), json!({})).await;
+    assert_eq!(again.status, StatusCode::NOT_FOUND);
 }
 
 // FR-wf-24

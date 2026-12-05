@@ -211,6 +211,27 @@ impl Db {
         .await
     }
 
+    /// Bring a deleted workflow back (「復原」 after 「已刪除」). `false` if
+    /// there was no deleted workflow with that id.
+    pub async fn undelete_flow(&self, id: i64) -> Result<bool> {
+        let notify = self.inner.notify.clone();
+        self.write(move |c| {
+            let tx = c.transaction()?;
+            let n = tx.execute(
+                "UPDATE flows SET deleted_ms = NULL WHERE id = ?1 AND deleted_ms IS NOT NULL",
+                [id],
+            )?;
+            if n == 0 {
+                return Ok(false);
+            }
+            let seq = changed(&tx, &json!({ "flow_id": id }))?;
+            tx.commit()?;
+            let _ = notify.send(seq);
+            Ok(true)
+        })
+        .await
+    }
+
     /// Keep the workflow as it is now as a version (the same as the last one
     /// is not kept twice); the version's id, `None` if there is no workflow.
     pub async fn keep_flow_version(&self, id: i64, reason: &str) -> Result<Option<i64>> {
