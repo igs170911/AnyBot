@@ -14,6 +14,7 @@ import { SearchBar } from "./SearchBar";
 import { Side } from "./Side";
 import type { Match } from "./search";
 import { ToolButton, Toolbar } from "./Toolbar";
+import type { TriggerOn } from "./triggers";
 import { centerOn, fitView, type View, zoomAt } from "./view";
 import { ZoomBar } from "./ZoomBar";
 
@@ -124,10 +125,19 @@ export function Canvas({
       : null;
 
   // FR-wf-3: behind the selected card with a line, or in the middle of the screen
-  const add = (kind: CardType) => {
+  const add = (kind: CardType, on?: TriggerOn) => {
     if (kind === "trigger") {
       const tr = graph.nodes.find((n) => n.type === "trigger");
-      if (tr) setSel({ kind: "card", id: tr.id });
+      if (!tr) return;
+      // the one trigger changes its kind of start (FR-wf-4)
+      if (on && tr.type === "trigger" && (tr.on ?? "manual") !== on)
+        edit({
+          ...graph,
+          nodes: graph.nodes.map((n) =>
+            n.type === "trigger" ? { ...n, on } : n,
+          ),
+        });
+      setSel({ kind: "card", id: tr.id });
       return;
     }
     const mid = {

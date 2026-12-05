@@ -6,6 +6,7 @@ import type { StepState } from "../../lib/api/flowRuns";
 import type { FlowNode } from "../../lib/api/flows";
 import { type Status, StatusPill } from "../../ui/StatusPill";
 import { type CardText, KIND_ICON } from "./cardText";
+import { TRIGGER_ICON } from "./triggers";
 
 const PILL: Record<StepState, Status> = {
   done: "ok",
@@ -41,7 +42,10 @@ export const FlowCard = memo(function FlowCard({
   hit?: boolean;
 }) {
   const t = useT();
-  const Icon = KIND_ICON[node.type];
+  const Icon =
+    node.type === "trigger"
+      ? TRIGGER_ICON[node.on ?? "manual"]
+      : KIND_ICON[node.type];
   const face =
     text.bot === undefined ? undefined : bots.find((b) => b.id === text.bot);
   const cls = [

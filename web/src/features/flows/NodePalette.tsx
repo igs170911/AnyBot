@@ -6,11 +6,20 @@ import { Button } from "../../ui/Button";
 import { SearchField } from "../../ui/SearchField";
 import { usePopover } from "../../ui/usePopover";
 import { KIND_ICON } from "./cardText";
+import {
+  TRIGGER_ICON,
+  TRIGGERS,
+  type TriggerOn,
+  triggerName,
+} from "./triggers";
+
+/** One line of the panel: a kind of card, or (in the trigger group) a kind of start. */
+export type PaletteItem = { kind: CardType; on?: TriggerOn };
 
 /**
  * The four groups of 「＋ 新增節點」 (FR-wf-3). The trigger group holds the
- * kinds of start a workflow can have; picking one changes the one trigger
- * (定時 and Webhook join it with #130 and #133).
+ * kinds of start a workflow can have (`TRIGGERS`); picking one changes the
+ * one trigger.
  */
 export const GROUPS: {
   id: "trigger" | "input" | "step" | "flow";
@@ -22,31 +31,42 @@ export const GROUPS: {
   { id: "flow", kinds: ["check", "approve", "output"] },
 ];
 
-/** The name a palette line shows: the trigger line is the kind of start. */
-export function paletteName(kind: CardType): string {
-  return kind === "trigger" ? tr("flows.manual") : tr(`flows.kind.${kind}`);
+/** The name a palette line shows: a trigger line is its kind of start. */
+export function paletteName(item: PaletteItem): string {
+  return item.kind === "trigger"
+    ? triggerName(item.on)
+    : tr(`flows.kind.${item.kind}`);
 }
 
-/** The groups and kinds a search leaves (by name or group name). */
+const itemsOf = (kinds: CardType[]): PaletteItem[] =>
+  kinds.flatMap((kind): PaletteItem[] =>
+    kind === "trigger" ? TRIGGERS.map((on) => ({ kind, on })) : [{ kind }],
+  );
+
+/** The groups and lines a search leaves (by name or group name). */
 export function paletteMatch(
   q: string,
-  name: (k: CardType) => string,
+  name: (i: PaletteItem) => string,
   group: (g: string) => string,
 ) {
   const needle = q.trim().toLowerCase();
   return GROUPS.map((g) => ({
-    ...g,
-    kinds: g.kinds.filter(
-      (k) =>
+    id: g.id,
+    items: itemsOf(g.kinds).filter(
+      (i) =>
         !needle ||
-        name(k).toLowerCase().includes(needle) ||
+        name(i).toLowerCase().includes(needle) ||
         group(g.id).toLowerCase().includes(needle),
     ),
-  })).filter((g) => g.kinds.length > 0);
+  })).filter((g) => g.items.length > 0);
 }
 
 /** 「＋ 新增節點」 and its searchable panel. */
-export function NodePalette({ add }: { add: (kind: CardType) => void }) {
+export function NodePalette({
+  add,
+}: {
+  add: (kind: CardType, on?: TriggerOn) => void;
+}) {
   const t = useT();
   const pop = usePopover<HTMLDivElement>({ side: "above", align: "end" });
   const [q, setQ] = useState("");
@@ -54,10 +74,10 @@ export function NodePalette({ add }: { add: (kind: CardType) => void }) {
   const groups = paletteMatch(q, name, (g) =>
     t(`flows.group.${g}` as "flows.group.flow"),
   );
-  const pick = (k: CardType) => {
+  const pick = (i: PaletteItem) => {
     pop.setOpen(false);
     setQ("");
-    add(k);
+    add(i.kind, i.on);
   };
   return (
     <div ref={pop.ref} className="fl-add">
@@ -82,7 +102,7 @@ export function NodePalette({ add }: { add: (kind: CardType) => void }) {
             onChange={setQ}
             autoFocus
             onKeyDown={(e) => {
-              const first = groups[0]?.kinds[0];
+              const first = groups[0]?.items[0];
               if (e.key === "Enter" && first) pick(first);
             }}
           />
@@ -90,16 +110,16 @@ export function NodePalette({ add }: { add: (kind: CardType) => void }) {
             <section key={g.id} className="fl-palette-group">
               <h3>{t(`flows.group.${g.id}`)}</h3>
               <div className="fl-palette-grid">
-                {g.kinds.map((k) => {
-                  const Icon = KIND_ICON[k];
+                {g.items.map((i) => {
+                  const Icon = i.on ? TRIGGER_ICON[i.on] : KIND_ICON[i.kind];
                   return (
                     <Button
-                      key={k}
+                      key={`${i.kind}-${i.on ?? ""}`}
                       className="fl-palette-item"
-                      onClick={() => pick(k)}
+                      onClick={() => pick(i)}
                     >
                       <Icon size={16} aria-hidden="true" />
-                      {name(k)}
+                      {name(i)}
                     </Button>
                   );
                 })}

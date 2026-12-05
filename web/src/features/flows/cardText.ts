@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { t } from "../../i18n";
 import type { CardType, FlowNode } from "../../lib/api/flows";
+import { triggerName, triggerSub } from "./triggers";
 
 export const KIND_ICON: Record<CardType, LucideIcon> = {
   trigger: CirclePlay,
@@ -73,7 +74,7 @@ function output(
 export function cardText(n: FlowNode, bots: BotName[]): CardText {
   switch (n.type) {
     case "trigger":
-      return { title: t("flows.manual"), sub: t("flows.manualSub") };
+      return { title: triggerName(n.on), sub: triggerSub(n.on) };
     case "prompt":
       return words(n.text);
     case "material":

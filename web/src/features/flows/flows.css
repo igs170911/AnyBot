@@ -667,3 +667,14 @@
   display: flex;
   flex-direction: column;
 }
+
+/* a webhook's address or password with its copy button (FR-wf-4) */
+.fl-hook-line {
+  display: flex;
+  gap: var(--s1);
+  align-items: center;
+}
+.fl-hook-line .ui-field {
+  flex: 1;
+  min-width: 0;
+}

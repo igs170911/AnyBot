@@ -8,6 +8,7 @@ import { TextArea } from "../../ui/TextArea";
 import { Toggle } from "../../ui/Toggle";
 import { MaterialField } from "./MaterialField";
 import { ModelField } from "./ModelField";
+import { triggerSub } from "./triggers";
 
 type Patch = (p: Partial<NodeKind>) => void;
 
@@ -80,7 +81,7 @@ export function CardFields({
   const f = (k: string) => t(`flows.field.${k}` as never);
   switch (node.type) {
     case "trigger":
-      return <p className="sub">{t("flows.manualSub")}</p>;
+      return <p className="sub">{triggerSub(node.on)}</p>;
     case "prompt":
       return (
         <Words

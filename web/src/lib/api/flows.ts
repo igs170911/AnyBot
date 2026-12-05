@@ -12,7 +12,7 @@ export type Judge =
 export type NodeKind =
   | {
       type: "trigger";
-      on?: "manual" | "schedule";
+      on?: "manual" | "schedule" | "webhook";
       /** When, for a scheduled one (wiki 17 FR-sch-2). */
       rule?: Rule;
       missed?: MissedChoice;
