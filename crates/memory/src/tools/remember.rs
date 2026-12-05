@@ -17,10 +17,10 @@ const MAX_CHARS: usize = 8000;
 pub(super) fn schema() -> Value {
     object(
         &json!({
-            "title": { "type": "string", "description": "title of the note (a person, a project, a topic)" },
+            "title": { "type": "string", "description": "a person, project or topic" },
             "content": { "type": "string", "description": "what to remember, Markdown; [[Title]] links to another note" },
-            "kind": { "type": "string", "enum": KINDS, "description": "kind of a new note (default topic)" },
-            "mode": { "type": "string", "enum": ["replace", "add"], "description": "when the content is much like a section already there: replace it, or add it besides" },
+            "kind": { "type": "string", "enum": KINDS, "description": "of a new note (default topic)" },
+            "mode": { "type": "string", "enum": ["replace", "add"], "description": "when much like an existing section: replace it or add beside" },
         }),
         &["title", "content"],
     )

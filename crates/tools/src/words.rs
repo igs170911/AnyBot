@@ -61,17 +61,13 @@ pub const WANT_LIST: &str = "清單";
 
 pub const NOTES_DESC: &str = "記下這段對話的計畫和進度（工作筆記）；每次寫完整的一份，取代上一份。";
 pub const NOTES_NOTES: &[crate::Note] = &[
-    crate::Note::plain("要做好幾步的事，先寫下計畫；做完一步就更新，打勾或刪掉做完的。"),
+    crate::Note::plain("好幾步的事先寫計畫，做完一步就更新。"),
     crate::Note::plain(
-        "對話太長被整理成摘要時，筆記會原文附回去，不會被摘掉；摘要容易漏的細節（決定、檔名、還沒做完的）記在這裡。",
+        "對話被整理成摘要時筆記原文保留：目標、決定、檔名、還沒做完的記在這裡；不要貼大段檔案內容。",
     ),
-    crate::Note::plain(
-        "只記這段對話要用的：目標、待辦、做過的決定、卡住的地方；不要貼大段檔案內容。",
-    ),
-    crate::Note::plain("使用者在步驟裡看得到筆記；不要寫密碼和金鑰。"),
-    crate::Note::plain("給空字串會清掉筆記。"),
+    crate::Note::plain("使用者看得到筆記，不要寫密碼和金鑰；空字串會清掉。"),
 ];
-pub const NOTES_ARG: &str = "完整的筆記（Markdown，例如「- [ ] 待辦」「- [x] 做完的」）";
+pub const NOTES_ARG: &str = "the whole notes, Markdown (- [ ] to do, - [x] done)";
 pub const NOTES_KEPT: &str = "筆記記下了。";
 pub const NOTES_CLEARED: &str = "筆記清掉了。";
 
@@ -84,16 +80,15 @@ pub fn notes_not_saved(why: &str) -> String {
 }
 
 pub const ASK_DESC: &str =
-    "問使用者一個問題，等他回答再繼續：聊天裡會出現一張問題卡，可以附幾個選項讓他點。";
+    "問使用者一個問題（聊天裡出現問題卡，可以附選項讓他點），等他回答再繼續。";
 pub const ASK_NOTES: &[crate::Note] = &[
-    crate::Note::plain("只在需要使用者做決定、或缺少只有他知道的資料時才問；自己查得到的先查。"),
-    crate::Note::plain("一次問一題，寫清楚要他決定什麼；選項 2 到 6 個，每個一句話就看得懂。"),
-    crate::Note::plain("使用者也可以不選、自己打字回答；結果是他的原話，照他說的做。"),
-    crate::Note::plain("要單獨呼叫，不要跟其他工具放在同一步。"),
-    crate::Note::plain("沒人回答會逾時；這時選最穩當、收得回來的做法繼續，或停下來說明在等什麼。"),
+    crate::Note::plain("只在要他做決定、或缺只有他知道的資料時問；查得到的先查。"),
+    crate::Note::plain("一次一題；選項 2 到 6 個，各一句話。他也可能自己打字，照他說的做。"),
+    crate::Note::plain("單獨呼叫，不跟其他工具同一步。"),
+    crate::Note::plain("逾時沒人回：選最穩當、收得回來的做法繼續，或停下來說在等什麼。"),
 ];
 pub const ASK_QUESTION: &str = "要問的問題";
-pub const ASK_CHOICES: &str = "讓使用者點的選項（可以不給；最多 6 個）";
+pub const ASK_CHOICES: &str = "options to click (optional, at most 6)";
 pub const ASK_EMPTY: &str = "question 不能是空的：寫下要問使用者的問題。";
 pub const ASK_BUSY: &str = "已經有一個問題在等使用者回答；等它有結果再問下一題。";
 pub const ASK_STOPPED: &str = "使用者按了停止，問題沒有回答。";

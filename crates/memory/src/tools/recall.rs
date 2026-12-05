@@ -16,7 +16,7 @@ pub(super) fn schema() -> Value {
     object(
         &json!({
             "query": { "type": "string", "description": "what to look for" },
-            "scope": { "type": "string", "enum": ["bot", "all"], "description": "only notes of this Bot, or only the ones shared by all Bots" },
+            "scope": { "type": "string", "enum": ["bot", "all"], "description": "bot: this Bot's notes only; all: the shared ones only" },
             "conversation": { "type": "boolean", "description": "also look in the raw conversations" },
         }),
         &["query"],

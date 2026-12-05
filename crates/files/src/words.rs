@@ -276,7 +276,6 @@ pub fn machine_offline(machine: &str) -> String {
 }
 pub const ACTIVITY_SEARCH: &str = "查你自己做過的事和任務（查不到別的 Bot 的）。";
 pub const ACTIVITY_SEARCH_NOTES: &[Note] = &[
-    Note::plain("query 是任務裡的字，days 是往回查幾天（預設 7），limit 是最多幾件（預設 10）。"),
     Note::plain("使用者問「你剛才做了什麼」「上次那件事」時用它。"),
     Note::plain("只看得到每件任務的摘要和計數，看不到檔案現在的內容。"),
 ];
@@ -297,19 +296,17 @@ pub fn task_counts(
     )
 }
 
-pub const VAULT_LIST: &str = "列出使用者存好的登入帳號、卡片、聯絡資訊和指令密鑰（編號、種類、名稱、網站、帳號、卡別、末四碼、有效期限、提示）。";
+pub const VAULT_LIST: &str =
+    "列出使用者存好的登入帳號、卡片、聯絡資訊和指令密鑰（編號、名稱、網站、帳號、末四碼…）。";
 pub const VAULT_LIST_NOTES: &[Note] = &[
     Note::plain("看不到密碼、完整卡號、安全碼、兩步驟驗證金鑰和密鑰的值。"),
-    Note::plain(
-        "kind 只看某一種（login、card、contact、command_key），query 找名稱、網站、帳號或提示裡有這些字的。",
-    ),
     Note::with(
         &["shell"],
         "指令密鑰在 shell 的指令裡寫 {{secret:名稱}}，或放進 env。",
     ),
 ];
-pub const VAULT_KIND: &str = "只看這一種：login、card、contact 或 command_key";
-pub const VAULT_QUERY: &str = "名稱、網站、帳號或提示裡要有的字";
+pub const VAULT_KIND: &str = "only this kind: login, card, contact or command_key";
+pub const VAULT_QUERY: &str = "words in the name, site, account or hint";
 pub const VAULT_NONE: &str = "（沒有符合的秘密）";
 pub const VAULT_BAD_KIND: &str = "kind 只能是 login、card、contact 或 command_key";
 pub const VAULT_FAILED: &str = "讀不到秘密";
@@ -323,8 +320,7 @@ pub const VAULT_VARIABLE: &str = "環境變數";
 
 pub const READ_RESULT_DESC: &str = "重新讀取一個被截斷或收起的工具結果。";
 pub const READ_RESULT_NOTES: &[Note] = &[
-    Note::plain("id 是結果上寫的「編號 #數字」。"),
-    Note::plain("一次給 20000 字；沒讀完時結尾會寫「用 offset: N 繼續讀」，照著再叫一次。"),
+    Note::plain("id 是結果上的「編號 #數字」；一次 20000 字，沒讀完照結尾的 offset 再叫一次。"),
     Note::with(
         &["shell"],
         "shell 輸出中間省略的部分用它讀，offset 照截斷訊息寫的。",

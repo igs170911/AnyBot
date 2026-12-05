@@ -64,8 +64,9 @@ async fn the_length_bar_reports_percent_and_limits() {
     let r = c.get(&format!("/api/threads/{t}/context")).await;
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.json["window"], 128_000);
-    // an empty conversation: only the system prompt and the tool list (the
-    // screen tool is offered to every Bot since 12-04, about 1% more)
+    // an empty conversation: only the system prompt and the tool list, which
+    // every Bot reads every turn (about 6,400 tokens after the M5-5 trim; do
+    // not raise this, make the words shorter)
     assert!(r.json["percent"].as_u64().unwrap() <= 5, "{}", r.json);
     assert_eq!(r.json["start_pct"], 50);
     assert_eq!(r.json["summarized"], false);
