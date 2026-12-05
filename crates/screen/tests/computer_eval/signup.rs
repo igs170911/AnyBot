@@ -12,6 +12,8 @@ use serde_json::json;
 use crate::browser::page_url;
 use crate::harness::{Eval, Row, id_of, title_of};
 
+/// (The name field is `fullname`: an element with the id `name` is hidden behind `window.name`, so `name.value` was
+/// never the field's and the form always said the name was missing, #538.)
 /// The page: a form, then a code drawn on a canvas (a picture only a person reads, like a real
 /// one), then "done". The title says where it is.
 fn page(code: &str) -> String {

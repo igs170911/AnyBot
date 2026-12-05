@@ -81,6 +81,8 @@ struct State {
     /// Every look fails with this (the screen went away).
     broken: Option<String>,
     looks: u32,
+    /// Typed text never reaches a field (a field the keys do not get into).
+    deaf: bool,
 }
 
 /// The fake screen. Cloning shares the same screen.
@@ -108,6 +110,7 @@ impl FakeScreen {
                 status: Status::Ready,
                 broken: None,
                 looks: 0,
+                deaf: false,
             })),
         }
     }
@@ -144,6 +147,11 @@ impl FakeScreen {
     /// Change what `status` answers.
     pub fn set_status(&self, status: Status) {
         self.with(|s| s.status = status);
+    }
+
+    /// Let typed text reach its field, or not.
+    pub fn set_deaf(&self, deaf: bool) {
+        self.with(|s| s.deaf = deaf);
     }
 
     /// Make every look fail with `why`; `None` mends it.
@@ -256,6 +264,7 @@ impl State {
             | Act::Press {
                 at, down: false, ..
             } => self.click(*at),
+            Act::Type { .. } if self.deaf => Ok(()),
             Act::Type { text, into } => {
                 if let Some(e) = into {
                     self.focus = Some(e.key.clone());

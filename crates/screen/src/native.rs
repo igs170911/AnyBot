@@ -36,6 +36,8 @@ pub struct Native {
     pub(crate) pressed: Mutex<Vec<(u64, u64)>>,
     /// Where our own input last left the pointer: if it is somewhere else now, someone moved it (FR-scr-17).
     pub(crate) left_at: Mutex<Option<(i32, i32)>>,
+    /// This program and what runs it (its terminal, tmux…): their windows are never pressed into.
+    pub(crate) own: Vec<u32>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -163,6 +165,7 @@ impl Native {
             permissions: false,
             pressed: Mutex::new(Vec::new()),
             left_at: Mutex::new(None),
+            own: crate::own::ours(),
         }
     }
 
@@ -314,12 +317,22 @@ impl Native {
         )
     }
 
-    async fn look(&self) -> Result<Shot> {
+    async fn look(&self, frame: Option<Frame>) -> Result<Shot> {
         // the picture is the quick one when there is one: the driver's screenshot is a file written and read back
-        let frame = self.live_frame().await?;
-        let front = self.front_app().await?;
+        let frame = match frame {
+            Some(f) => f,
+            None => self.live_frame().await?,
+        };
+        let mut front = self.front_app().await?;
         let screen = (frame.w as i32, frame.h as i32);
         let elements = self.elements(&front, screen).await;
+        // a window's title follows a moment after what changed it (a page copying a field into its title): the one
+        // after the elements were read is the one they go with (#538)
+        if let Ok(after) = self.front_app().await
+            && after.program == front.program
+        {
+            front = after;
+        }
         Ok(Shot {
             frame,
             elements,
@@ -360,7 +373,16 @@ impl Backend for Native {
     }
 
     fn shot(&self) -> BoxFuture<'_, Result<Shot>> {
-        Box::pin(self.look())
+        Box::pin(self.look(None))
+    }
+
+    fn shot_of(&self, frame: Frame) -> BoxFuture<'_, Result<Shot>> {
+        // only a quick picture in the size the elements are reported in will do
+        let known = *lock(&self.screen);
+        let fits = self.shooter.is_some()
+            && i64::from(frame.w) == i64::from(known.0)
+            && i64::from(frame.h) == i64::from(known.1);
+        Box::pin(self.look(fits.then_some(frame)))
     }
 
     fn front(&self) -> BoxFuture<'_, Result<App>> {

@@ -14,6 +14,7 @@
 //! It opens a page of its own in Chromium and a document of its own in LibreOffice Writer, and closes them again.
 
 mod browser;
+mod desk;
 mod files;
 mod harness;
 mod office;
@@ -27,6 +28,7 @@ async fn everyday_jobs_on_the_real_desktop() {
     let mut eval = harness::Eval::start("x").await;
     browser::browse_and_copy(&mut eval).await;
     browser::close_tab(&mut eval).await;
+    browser::own_page_is_refused(&mut eval).await;
     eval.finish();
 }
 

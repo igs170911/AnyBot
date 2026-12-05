@@ -40,7 +40,7 @@ const TAB: u32 = 0xff09;
 const KEY_GAP: Duration = Duration::from_millis(25);
 /// How long a typed character's key is held, and the pause after it: typing is a stream of keys the compositor queues in
 /// order, so it needs no more than a moment between two (#533: 25 and 25 made 20 characters a second).
-const TYPE_GAP: Duration = Duration::from_millis(8);
+const TYPE_GAP: Duration = Duration::from_millis(5);
 /// After this many typed characters the connection is flushed, so the queue never gets long.
 const TYPE_BATCH: usize = 24;
 
@@ -448,18 +448,19 @@ impl Input for Wlr {
         s.flush()
     }
 
+    fn front_pid(&self) -> Option<u32> {
+        if self.no_hyprctl.load(Ordering::Relaxed) {
+            return None;
+        }
+        let v = crate::locate::hyprctl_json(&self.env, "activewindow")?;
+        u32::try_from(v.get("pid")?.as_i64()?).ok()
+    }
+
     fn cursor(&self) -> Option<(i32, i32)> {
         if self.no_hyprctl.load(Ordering::Relaxed) {
             return None;
         }
-        let out = std::process::Command::new("hyprctl")
-            .args(["-j", "cursorpos"])
-            .envs(self.env.iter().map(|(k, v)| (k, v)))
-            .output()
-            .ok()
-            .filter(|o| o.status.success());
-        let pos = out.and_then(|o| {
-            let v: serde_json::Value = serde_json::from_slice(&o.stdout).ok()?;
+        let pos = crate::locate::hyprctl_json(&self.env, "cursorpos").and_then(|v| {
             Some((
                 i32::try_from(v.get("x")?.as_i64()?).ok()?,
                 i32::try_from(v.get("y")?.as_i64()?).ok()?,

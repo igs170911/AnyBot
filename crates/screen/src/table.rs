@@ -154,6 +154,13 @@ impl Table {
         d
     }
 
+    /// The program in front, as an action's result told it, without a new look.
+    pub fn saw_front(&mut self, front: &App) {
+        if self.seen {
+            self.front = front.clone();
+        }
+    }
+
     /// The numbered elements of the last look.
     pub fn view(&self) -> &View {
         &self.last

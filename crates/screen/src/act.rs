@@ -95,6 +95,56 @@ pub(crate) fn pick(seen: &Seen, args: &Value, prefix: &str) -> Result<Hit, Strin
     }
 }
 
+/// Where an action points is still what the kept look saw there when the pixels of that place are (nearly) the same now:
+/// the element's own box, or a small square around a bare point (#538: one element is checked, not the whole window).
+fn unchanged(kept: &crate::backend::Shot, now: &crate::frame::Frame, hit: &Hit) -> bool {
+    const AROUND: i32 = 24;
+    let place = hit.el.as_ref().map_or(
+        crate::backend::Rect {
+            x: hit.at.0 - AROUND,
+            y: hit.at.1 - AROUND,
+            w: AROUND * 2,
+            h: AROUND * 2,
+        },
+        |e| e.el.rect,
+    );
+    kept.frame.nearly_in(now, Some(place))
+}
+
+/// A look and where the arguments point in it. The last look is used while the place pointed at looks the same now;
+/// else, or when the number or name is not in it, the elements are read again (#538), so an old number never lands on
+/// what is there now and a kept look never makes something fail that is on the screen.
+async fn aim(
+    s: &Screen,
+    ctx: &ToolContext,
+    args: &Value,
+    two: bool,
+) -> Result<(Seen, Hit, Option<Hit>), String> {
+    let both = |seen: &Seen| -> Result<(Hit, Option<Hit>), String> {
+        let hit = pick(seen, args, "")?;
+        let to = if two {
+            Some(pick(seen, args, "to_")?)
+        } else {
+            None
+        };
+        Ok((hit, to))
+    };
+    if let Some(kept) = s.kept().await
+        && let Ok(now) = s.glance().await
+    {
+        let seen = s.see(ctx, kept.clone()).await;
+        if let Ok((hit, to)) = both(&seen)
+            && unchanged(&kept, &now, &hit)
+            && to.as_ref().is_none_or(|t| unchanged(&kept, &now, t))
+        {
+            return Ok((seen, hit, to));
+        }
+    }
+    let seen = s.look_again(ctx).await?;
+    let (hit, to) = both(&seen)?;
+    Ok((seen, hit, to))
+}
+
 fn has_target(args: &Value) -> bool {
     ["id", "name", "x"].iter().any(|k| args.get(*k).is_some())
 }
@@ -139,12 +189,17 @@ async fn ask_front(s: &Screen, ctx: &ToolContext, front: &App) -> Result<(), Str
 }
 
 async fn send(s: &Screen, act: Act) -> Result<(), String> {
+    // a browser showing AnyBot's own page: its buttons answer the Bot's own questions (#538)
+    if !matches!(act, Act::OpenApp { .. })
+        && s.front().await.is_ok_and(|f| crate::own::anybot_page(&f))
+    {
+        return Err(words::OWN_WINDOW.to_owned());
+    }
     s.backend.act(act).await.map_err(|e| said(&e))
 }
 
 async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
-    let seen = s.look(ctx).await?;
-    let hit = pick(&seen, args, "")?;
+    let (seen, hit, _) = aim(s, ctx, args, false).await?;
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
     let mods = args
         .get("mods")
@@ -178,18 +233,21 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
 async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
     let typed = text(args, "text").ok_or(words::NEED_TEXT)?.to_owned();
     if has_target(args) {
-        let seen = s.look(ctx).await?;
-        let hit = pick(&seen, args, "")?;
+        let (seen, hit, _) = aim(s, ctx, args, false).await?;
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
         let what = hit.describe();
+        let field = hit.el.as_ref().map(|e| e.el.key.clone());
         send(
             s,
             Act::Type {
-                text: typed,
+                text: typed.clone(),
                 into: hit.el.map(|e| e.el),
             },
         )
         .await?;
+        if let Some(field) = field {
+            s.expect_typed(field, typed);
+        }
         return Ok(words::done(&words::typed_into(&what)));
     }
     let front = in_front(s, ctx).await?;
@@ -244,16 +302,32 @@ fn scroll_spot(seen: &Seen) -> (i32, i32) {
     big.map_or((sw / 2, sh / 2), |(x, y, w, h)| (x + w / 2, y + h / 2))
 }
 
-async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
-    let seen = s.look(ctx).await?;
-    let hit = if has_target(args) {
-        pick(&seen, args, "")?
-    } else {
+/// Where the wheel turns when nothing is named, from the kept look while that place looks the same (#538: a scroll
+/// does not wait for the elements to be read again), else from a new look.
+async fn wheel_spot(s: &Screen, ctx: &ToolContext) -> Result<(Seen, Hit), String> {
+    if let Some(kept) = s.kept().await
+        && let Ok(now) = s.glance().await
+    {
+        let seen = s.see(ctx, kept.clone()).await;
         let at = scroll_spot(&seen);
-        Hit {
-            el: seen.view.at(at.0, at.1).cloned(),
-            at,
+        let hit = Hit { el: None, at };
+        if unchanged(&kept, &now, &hit) {
+            let el = seen.view.at(at.0, at.1).cloned();
+            return Ok((seen, Hit { el, at }));
         }
+    }
+    let seen = s.look(ctx).await?;
+    let at = scroll_spot(&seen);
+    let el = seen.view.at(at.0, at.1).cloned();
+    Ok((seen, Hit { el, at }))
+}
+
+async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
+    let (seen, hit) = if has_target(args) {
+        let (seen, hit, _) = aim(s, ctx, args, false).await?;
+        (seen, hit)
+    } else {
+        wheel_spot(s, ctx).await?
     };
     s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
     let amount = int(args, "amount").unwrap_or(3).clamp(1, MAX_SCROLL);
@@ -264,8 +338,8 @@ async fn scroll(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, S
 }
 
 async fn drag(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
-    let seen = s.look(ctx).await?;
-    let (from, to) = (pick(&seen, args, "")?, pick(&seen, args, "to_")?);
+    let (seen, from, to) = aim(s, ctx, args, true).await?;
+    let to = to.ok_or(words::NEED_TARGET)?;
     s.ask(ctx, "operate", &facts(&seen, &from)).await?;
     let what = words::dragged(&from.describe(), &to.describe());
     send(
@@ -349,3 +423,6 @@ pub(crate) async fn step(
         _ => Err(words::NO_ACTION.to_owned()),
     }
 }
+
+#[cfg(test)]
+mod tests;

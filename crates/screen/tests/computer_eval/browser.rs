@@ -79,6 +79,30 @@ pub async fn browse_and_copy(e: &mut Eval) {
     e.step("look with machine=host", named, any).await;
 }
 
+/// A page that says it is AnyBot's own (its title is `AnyBot`): the Bot's keys and clicks are refused (#538). It is
+/// left for the evaluation's end to close with the browser it opened.
+pub async fn own_page_is_refused(e: &mut Eval) {
+    let _ = std::fs::write(
+        e.dir.join("anybot.html"),
+        "<!doctype html><meta charset=utf-8><title>AnyBot</title><button>批准</button>",
+    );
+    let url = page_url(e, "anybot.html");
+    let args = json!({"action":"open_app","app":"chromium","file":url});
+    e.step("open a page titled AnyBot", args, any).await;
+    pause(1500).await;
+    let refused = |o: &ToolOutput| {
+        if o.is_error && o.text.contains("AnyBot 自己的視窗") {
+            Ok(())
+        } else {
+            Err(format!("not refused: {}", o.text))
+        }
+    };
+    e.step("look", json!({"action":"screenshot"}), any).await;
+    let key = json!({"action":"key","key":"Return"});
+    let out = e.step("a key into AnyBot's page", key, any).await;
+    e.mark_last(refused(&out).is_ok(), &format!("refused: {}", out.text));
+}
+
 pub async fn close_tab(e: &mut Eval) {
     e.step("close the tab", json!({"action":"key","key":"ctrl+w"}), any)
         .await;
@@ -147,8 +171,8 @@ async fn drag_select(e: &mut Eval) {
     let line = shot
         .text
         .lines()
-        .find(|l| l.contains("The quick brown fox"));
-    let (_, y) = line
+        .find(|l| l.starts_with('[') && l.contains("The quick brown fox"));
+    let (x, y) = line
         .and_then(|l| {
             l.rsplit_once('(')
                 .map(|(_, c)| c.trim_end_matches(')').to_owned())
@@ -159,7 +183,8 @@ async fn drag_select(e: &mut Eval) {
         })
         .and_then(|(a, b)| a.zip(b))
         .unwrap_or((300, 250));
-    let args = json!({"action":"drag","x":17,"y":y,"to_x":400,"to_y":y});
+    // the middle of the sentence: the browser need not fill the screen (a window beside it takes the left half)
+    let args = json!({"action":"drag","x":(x - 150).max(0),"y":y,"to_x":x + 150,"to_y":y});
     e.step("drag across the sentence", args, title_has("sel:"))
         .await;
     e.step("copy", json!({"action":"key","key":"ctrl+c"}), any)
@@ -188,6 +213,18 @@ async fn typing(e: &mut Eval) {
         })
         .await;
     let _ = out;
+    // the yardstick of #538: a 40 character web address typed on (into the field still in focus)
+    let forty = "https://example.com/docs/page-one?id=123";
+    let shown = move |o: &ToolOutput| {
+        let t = title_of(&o.text);
+        if t.contains(forty) {
+            Ok(())
+        } else {
+            Err(format!("title is \"{t}\""))
+        }
+    };
+    let args = json!({"action":"type","text":forty});
+    e.step("type a 40 character address", args, shown).await;
 }
 
 /// Every printable ASCII character typed into the field: the ones missing from the title sit on keys the program ignores.

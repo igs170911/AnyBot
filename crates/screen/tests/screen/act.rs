@@ -80,11 +80,10 @@ async fn typing_goes_into_the_named_field_or_to_the_front_program() {
         .await;
     assert!(!out.is_error, "{}", out.text);
     assert_eq!(w.fake.typed("disp"), "12");
-    assert!(
-        out.text.contains("Display") && out.text.contains("12"),
-        "{}",
-        out.text
-    );
+    // the action answers in words; the next look shows what was typed (#538)
+    assert!(out.text.contains("Display"), "{}", out.text);
+    let after = w.shot().await;
+    assert!(after.text.contains("12"), "{}", after.text);
     w.call(json!({"action": "type", "text": "+3"})).await;
     assert_eq!(w.fake.typed("disp"), "12+3");
     let none = w.call(json!({"action": "type"})).await;
@@ -267,4 +266,105 @@ async fn a_scroll_that_names_nothing_turns_the_wheel_in_the_window_in_front_not_
         "{:?}",
         fake.acts()
     );
+}
+
+// FR-scr-12
+#[tokio::test]
+async fn a_name_a_program_fills_in_after_its_picture_is_drawn_is_found_by_reading_again() {
+    let w = open_world("screen-late-name").await;
+    w.shot().await;
+    // the elements change and not one pixel does: the kept look does not have the name, a new reading does
+    w.fake.rename("b2", "Late arrival");
+    let out = w
+        .call(json!({"action": "click", "name": "Late arrival"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    let clicked = w
+        .fake
+        .acts()
+        .into_iter()
+        .any(|a| matches!(a, Act::Click { element: Some(e), .. } if e.key == "b2"));
+    assert!(clicked);
+    // a name that is nowhere is still refused after the second reading
+    let out = w.call(json!({"action": "click", "name": "Nowhere"})).await;
+    assert!(out.is_error);
+}
+
+// FR-scr-12
+#[tokio::test]
+async fn a_number_from_a_look_before_the_screen_changed_does_not_click_what_is_there_now() {
+    let w = open_world("screen-stale-number").await;
+    let first = w.shot().await;
+    let one = num(&first.text, "1");
+    // someone else brings the files window up: where "1" was, something else is now
+    w.fake.show("files");
+    let out = w.call(json!({"action": "click", "id": one})).await;
+    assert!(out.is_error, "{}", out.text);
+    assert!(w.fake.acts().is_empty());
+    // back on the calculator, a fresh look's number lands on the button
+    w.fake.show("calc");
+    let look = w.shot().await;
+    let one = num(&look.text, "1");
+    let out = w.call(json!({"action": "click", "id": one})).await;
+    assert!(!out.is_error, "{}", out.text);
+    let hit = w
+        .fake
+        .acts()
+        .into_iter()
+        .any(|a| matches!(a, Act::Click { element: Some(e), .. } if e.key == "b1"));
+    assert!(hit);
+}
+
+// FR-scr-5
+#[tokio::test]
+async fn text_that_did_not_get_into_its_field_is_told_by_the_next_look_as_a_failure() {
+    let w = open_world("screen-typed-check").await;
+    let first = w.shot().await;
+    let disp = num(&first.text, "Display");
+    // English and Chinese that get in: nothing is said
+    for text in ["ming@example.test", "王小明"] {
+        let out = w
+            .call(json!({"action": "type", "id": disp, "text": text}))
+            .await;
+        assert!(!out.is_error, "{}", out.text);
+        let look = w.shot().await;
+        assert!(
+            !look.is_error && !look.text.contains("沒有進到欄位"),
+            "{}",
+            look.text
+        );
+    }
+    // keys that do not get in: the next look says so, and counts as failed
+    w.fake.set_deaf(true);
+    let out = w
+        .call(json!({"action": "type", "id": disp, "text": "陳大文"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    let look = w.shot().await;
+    assert!(
+        look.is_error && look.text.contains("陳大文") && look.text.contains("沒有進到欄位"),
+        "{}",
+        look.text
+    );
+    // told once
+    assert!(!w.shot().await.is_error);
+}
+
+// FR-scr-10
+#[tokio::test]
+async fn anybots_own_page_in_a_browser_is_not_clicked_or_typed_into() {
+    let w = open_world("screen-own-page").await;
+    w.fake.show("anybot");
+    let look = w.shot().await;
+    let save = num(&look.text, "Save");
+    let click = w.call(json!({"action": "click", "id": save})).await;
+    let keys = w.call(json!({"action": "key", "key": "Return"})).await;
+    for out in [click, keys] {
+        assert!(
+            out.is_error && out.text.contains("AnyBot 自己的視窗"),
+            "{}",
+            out.text
+        );
+    }
+    assert!(w.fake.acts().is_empty());
 }

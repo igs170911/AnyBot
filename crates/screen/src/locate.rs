@@ -49,6 +49,17 @@ pub fn hyprland_signature(runtime: &Path) -> Option<String> {
     (found.len() == 1).then(|| found.remove(0))
 }
 
+/// What `hyprctl -j <what>` answers, with `env` saying which desktop; `None` without a Hyprland that answers.
+pub fn hyprctl_json(env: &[(String, String)], what: &str) -> Option<serde_json::Value> {
+    let out = std::process::Command::new("hyprctl")
+        .args(["-j", what])
+        .envs(env.iter().map(|(k, v)| (k, v)))
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    serde_json::from_slice(&out.stdout).ok()
+}
+
 /// Where X sockets are.
 pub const X11_DIR: &str = "/tmp/.X11-unix";
 
@@ -93,6 +104,18 @@ mod tests {
     fn x_displays_are_the_numbered_sockets() {
         let d = folder("locate-x", &["X0", "X11", "Xauth", "X"]);
         assert_eq!(x_displays(&d), [":0", ":11"]);
+    }
+
+    #[test]
+    fn hyprctl_without_a_hyprland_to_ask_answers_nothing() {
+        let nowhere = vec![
+            (
+                "HYPRLAND_INSTANCE_SIGNATURE".to_owned(),
+                "none-such".to_owned(),
+            ),
+            ("XDG_RUNTIME_DIR".to_owned(), "/nonexistent".to_owned()),
+        ];
+        assert_eq!(hyprctl_json(&nowhere, "activewindow"), None);
     }
 
     #[test]

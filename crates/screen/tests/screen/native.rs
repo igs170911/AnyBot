@@ -30,6 +30,7 @@ struct FakeInput {
     calls: Mutex<Vec<String>>,
     cursor: Mutex<Vec<(i32, i32)>>,
     front: Option<App>,
+    front_pid: Option<u32>,
 }
 
 impl FakeInput {
@@ -80,6 +81,9 @@ impl Input for FakeInput {
             1 => c.first().copied(),
             _ => Some(c.remove(0)),
         }
+    }
+    fn front_pid(&self) -> Option<u32> {
+        self.front_pid
     }
     fn front(&self) -> Option<App> {
         self.front.clone()
@@ -402,4 +406,32 @@ async fn the_live_picture_is_only_the_desktop_without_reading_elements() {
     let f = n.live().await.ok();
     assert_eq!(f.map(|f| (f.w, f.h)), Some((1280, 800)));
     assert!(!log(&d).contains("get_window_state"));
+}
+
+// FR-scr-10
+#[tokio::test]
+async fn the_window_of_anybot_or_of_what_runs_it_is_never_pressed_into() {
+    let d = dir("own");
+    // the window in front is this very program (as AnyBot's own terminal would be one of its parents)
+    let input = Arc::new(FakeInput {
+        front_pid: Some(std::process::id()),
+        ..FakeInput::default()
+    });
+    let n = native(&d, Some(input.clone()));
+    let key = Act::Key {
+        combo: "ctrl+c".into(),
+    };
+    assert_eq!(
+        n.act(key.clone()).await,
+        Err(Error::NotReady(anybot_screen::NotReady::new("own_window")))
+    );
+    assert!(input.calls().is_empty());
+    // another program's window gets it
+    let other = Arc::new(FakeInput {
+        front_pid: Some(u32::MAX),
+        ..FakeInput::default()
+    });
+    let n = native(&dir("own-other"), Some(other.clone()));
+    assert!(n.act(key).await.is_ok());
+    assert!(!other.calls().is_empty());
 }

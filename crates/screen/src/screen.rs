@@ -12,7 +12,7 @@ use anybot_tools::{Gate, GateCall, ToolContext, Verdict};
 use serde_json::json;
 
 use crate::backend::{App, Backend, Error, Shot, Status};
-use crate::frame::fit;
+use crate::frame::{Frame, fit};
 use crate::redact;
 use crate::table::{Delta, Table, View};
 use crate::words;
@@ -25,10 +25,8 @@ const READY_FOR: Duration = Duration::from_secs(5);
 /// How long the screen may look the same before its numbered elements are read again.
 const SEEN_FOR: Duration = Duration::from_secs(30);
 
-/// The last full look and the quick picture taken just before it: when the quick picture is the same again, so is
-/// everything the full look found (#533).
+/// The last full look: while the quick picture is still (nearly) the one it was made of, so is everything it found (#533).
 struct Looked {
-    glance: u64,
     shot: Shot,
     at: Instant,
 }
@@ -39,6 +37,17 @@ struct Shared {
     asks: AtomicU64,
     ready_until: Mutex<Option<Instant>>,
     looked: Mutex<Option<Looked>>,
+    /// The latest quick picture, whoever took it: what the screen looked like just before an action.
+    seen_last: Mutex<Option<Frame>>,
+    /// Held while the elements are read behind an action's back (#538); a look waits for it.
+    reading: Arc<tokio::sync::Mutex<()>>,
+    /// The last look was given again without reading: the next one on the same picture reads.
+    kept_twice: std::sync::atomic::AtomicBool,
+    /// A reading behind an action's back is waiting to start.
+    queued: std::sync::atomic::AtomicBool,
+    /// Text typed into a field, to be found in it by the look read next; and a text found missing, to be told.
+    typed: Mutex<Option<crate::typed::Typed>>,
+    missed: Mutex<Option<String>>,
 }
 
 /// The screen tool's state; cheap to clone.
@@ -68,6 +77,28 @@ pub(crate) struct Facts {
     pub text: String,
 }
 
+/// Where the elements of a look are (the window they belong to): only a change there makes them untrue; `None` when the
+/// look has none, and the whole picture counts.
+fn region(shot: &Shot) -> Option<crate::backend::Rect> {
+    let mut it = shot.elements.iter().map(|e| e.rect);
+    let first = it.next()?;
+    let (x0, y0, x1, y1) = it.fold(
+        (first.x, first.y, first.x + first.w, first.y + first.h),
+        |(a, b, c, d), r| (a.min(r.x), b.min(r.y), c.max(r.x + r.w), d.max(r.y + r.h)),
+    );
+    Some(crate::backend::Rect {
+        x: x0,
+        y: y0,
+        w: x1 - x0,
+        h: y1 - y0,
+    })
+}
+
+/// Whether the picture `now` still shows what `shot` read: (nearly) the same inside the window of its elements.
+fn still(shot: &Shot, now: &Frame) -> bool {
+    shot.frame.nearly_in(now, region(shot))
+}
+
 /// A backend failure as the sentence the model reads.
 pub(crate) fn said(e: &Error) -> String {
     match e {
@@ -87,11 +118,11 @@ impl Screen {
             backend,
             gate,
             shared: Arc::default(),
-            settle: Duration::from_millis(100),
+            settle: Duration::from_millis(20),
         }
     }
 
-    /// Wait this long between two looks while the picture settles (tests use none).
+    /// Wait this long after an action before the first look (tests use none).
     #[must_use]
     pub fn with_settle(mut self, settle: Duration) -> Self {
         self.settle = settle;
@@ -106,7 +137,10 @@ impl Screen {
 
     /// `Ok` when the backend works, else the reason as the model reads it.
     pub(crate) async fn ready(&self) -> Result<(), String> {
-        if lock(&self.shared.ready_until).is_some_and(|t| t > Instant::now()) {
+        // while the elements are read the driver is busy and surely works: it is not asked again meanwhile
+        if lock(&self.shared.ready_until).is_some_and(|t| t > Instant::now())
+            || self.shared.reading.try_lock().is_err()
+        {
             return Ok(());
         }
         match self.backend.status().await {
@@ -122,58 +156,164 @@ impl Screen {
     }
 
     /// The quick picture: only the pixels, as cheap as the backend can give them.
-    async fn glance(&self) -> Result<u64, String> {
-        let frame = self.backend.live().await.map_err(|e| said(&e))?;
-        Ok(frame.fingerprint())
+    pub(crate) async fn glance(&self) -> Result<Frame, String> {
+        let f = self.backend.live().await.map_err(|e| said(&e))?;
+        *lock(&self.shared.seen_last) = Some(f.clone());
+        Ok(f)
     }
 
-    /// The screen as it is now, with its elements. When the pixels are the same as at the last full look, that look is
-    /// still true and is not made again (#533: one look per action, not three).
-    pub(crate) async fn shot(&self) -> Result<Shot, String> {
-        let glance = self.glance().await.ok();
-        let same = glance.and_then(|g| {
+    /// Wait until the elements read behind an action's back are read.
+    async fn wait_reading(&self) {
+        drop(self.shared.reading.lock().await);
+    }
+
+    /// Read the elements behind the action's back, once the screen settles, so the next look has them (#538).
+    fn read_behind(&self) {
+        // one reading waits at most: actions quicker than a reading do not pile readings up for the next look to wait for
+        if self.shared.queued.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let s = self.clone();
+        let reading = self.shared.reading.clone();
+        let held = reading.clone().try_lock_owned();
+        tokio::spawn(async move {
+            let _held = match held {
+                Ok(h) => h,
+                Err(_) => reading.lock_owned().await,
+            };
+            // what is done from now on is seen by a reading after this one
+            s.shared.queued.store(false, Ordering::Release);
+            if let Ok(shot) = s.settled().await
+                && let Some(t) = lock(&s.shared.typed).take()
+            {
+                *lock(&s.shared.missed) = crate::typed::missing(&t, &shot);
+            }
+        });
+    }
+
+    /// Text was typed into the field `field`: the look read next checks that it is there (#564).
+    pub(crate) fn expect_typed(&self, field: String, text: String) {
+        *lock(&self.shared.typed) = Some(crate::typed::Typed { field, text });
+    }
+
+    /// The text a look found missing from the field it was typed into, once.
+    pub(crate) fn take_missed(&self) -> Option<String> {
+        lock(&self.shared.missed).take()
+    }
+
+    /// The last full look while it may still be used for what an action points at: not old, with elements, and with
+    /// the same program and window in front as now.
+    pub(crate) async fn kept(&self) -> Option<Shot> {
+        self.wait_reading().await;
+        let shot = {
             let looked = lock(&self.shared.looked);
             let l = looked.as_ref()?;
-            (l.glance == g && l.at.elapsed() < SEEN_FOR).then(|| l.shot.clone())
-        });
-        if let Some(mut shot) = same {
-            // the program in front can change without a pixel changing
-            if let Ok(front) = self.backend.front().await {
-                shot.front = front;
+            (!l.shot.elements.is_empty() && l.at.elapsed() < SEEN_FOR).then(|| l.shot.clone())?
+        };
+        let front = self.backend.front().await.ok()?;
+        (front == shot.front).then_some(shot)
+    }
+
+    /// What an action did, told without a picture (#538): a quick look a moment later says whether the screen and the
+    /// program in front changed; the elements are read behind its back for the next look.
+    pub(crate) async fn outcome(&self, ctx: &ToolContext, what: String) -> crate::Outcome {
+        let before = lock(&self.shared.seen_last).clone();
+        let front_before = self.last_front(ctx.bot_id);
+        tokio::time::sleep(self.settle).await;
+        let now = self.glance().await.ok();
+        let front = self.backend.front().await.ok();
+        if let Some(f) = &front {
+            // the Bot is told what is in front now: keys go to it without another look (FR-scr-6)
+            if let Some(t) = lock(&self.shared.tables).get_mut(&ctx.bot_id) {
+                t.saw_front(f);
             }
-            return Ok(shot);
         }
-        let shot = self.backend.shot().await.map_err(|e| said(&e))?;
+        let missed = self.take_missed();
+        self.read_behind();
+        crate::Outcome {
+            missed,
+            what,
+            before: front_before,
+            now: front,
+            moved: before.zip(now).map(|(b, n)| !b.nearly(&n)),
+        }
+    }
+
+    /// Read the screen with its elements (with `frame`, a quick picture just taken, as its picture when the backend can),
+    /// and keep the look for the next time.
+    async fn read(&self, frame: Option<Frame>) -> Result<Shot, String> {
+        let shot = match frame {
+            Some(f) => self.backend.shot_of(f).await,
+            None => self.backend.shot().await,
+        };
+        let shot = shot.map_err(|e| said(&e))?;
+        self.shared.kept_twice.store(false, Ordering::Release);
         *lock(&self.shared.looked) = Some(Looked {
-            glance: shot.frame.fingerprint(),
             shot: shot.clone(),
             at: Instant::now(),
         });
         Ok(shot)
     }
 
-    /// The look once the picture has stopped changing, for at most a second (FR-scr-5). The quick pictures are compared
-    /// first, because they cost almost nothing; the elements are read once after that, which takes longer than a
-    /// pause, and a quick picture afterwards that is the one the look was made of says nothing moved meanwhile (#533).
+    /// The screen as it is now, with its elements. When the pixels are (but for a blinking cursor) the ones of the last
+    /// full look, that look is still true and is not made again (#533); when they are not, the elements are read again,
+    /// so a number from an old look never points at what is there now (#538).
+    pub(crate) async fn shot(&self) -> Result<Shot, String> {
+        self.wait_reading().await;
+        let glance = self.glance().await.ok();
+        let same = glance.as_ref().and_then(|g| {
+            let looked = lock(&self.shared.looked);
+            let l = looked.as_ref()?;
+            let kept = !l.shot.elements.is_empty() && still(&l.shot, g);
+            (kept && l.at.elapsed() < SEEN_FOR).then(|| l.shot.clone())
+        });
+        if let Some(shot) = same {
+            // the program in front can change without a pixel of its window changing: then the look is made again
+            // a look asked again on the same picture is read again: the Bot did not find what it looks for, and a program
+            // can fill in its elements after its picture is drawn (#538: a page that just opened)
+            if self.backend.front().await.is_ok_and(|f| f == shot.front)
+                && !self.shared.kept_twice.swap(true, Ordering::AcqRel)
+            {
+                return Ok(shot);
+            }
+        }
+        self.read(glance).await
+    }
+
+    /// The look after an action, once the picture has stopped changing, for at most a second (FR-scr-5). The quick
+    /// pictures, which cost almost nothing, are compared until two in a row are (nearly) the same in the window looked at
+    /// last; then the elements are read once, and a quick picture afterwards that is (nearly) the one the read began with
+    /// in the window of the elements says nothing moved meanwhile and they are true; else, or when the read found no
+    /// elements yet (a dialog comes up before it can be read), they are read again (#538: no long pause first, and
+    /// nothing a read missed is believed).
     pub(crate) async fn settled(&self) -> Result<Shot, String> {
         let end = Instant::now() + SETTLE_MAX;
+        let mut within = lock(&self.shared.looked)
+            .as_ref()
+            .and_then(|l| region(&l.shot));
         // what an action does shows a moment later: the first picture is not taken at once
         tokio::time::sleep(self.settle).await;
+        let mut prev = self.glance().await.ok();
+        // a window with no elements at all (a terminal) stays so: only one more reading is given to it
+        let mut empty_again = true;
         loop {
-            let mut prev = self.glance().await?;
             while Instant::now() < end {
                 tokio::time::sleep(self.settle).await;
-                let cur = self.glance().await?;
-                let same = cur == prev;
+                let cur = self.glance().await.ok();
+                let same = matches!((&prev, &cur), (Some(a), Some(b)) if a.nearly_in(b, within));
                 prev = cur;
-                if same {
+                if same || prev.is_none() {
                     break;
                 }
             }
-            let shot = self.shot().await?;
-            if prev == shot.frame.fingerprint() || Instant::now() >= end {
+            let shot = self.read(prev.take()).await?;
+            prev = self.glance().await.ok();
+            let waits = shot.elements.is_empty() && std::mem::take(&mut empty_again);
+            let done = !waits && prev.as_ref().is_none_or(|f| still(&shot, f));
+            if done || Instant::now() >= end {
                 return Ok(shot);
             }
+            within = region(&shot);
         }
     }
 
@@ -212,6 +352,14 @@ impl Screen {
     /// Look now.
     pub(crate) async fn look(&self, ctx: &ToolContext) -> Result<Seen, String> {
         let shot = self.shot().await?;
+        Ok(self.see(ctx, shot).await)
+    }
+
+    /// Look now and read the elements again even when the picture is the one of the last look: a program can fill in its
+    /// elements after its picture is drawn (#538: a page that just opened).
+    pub(crate) async fn look_again(&self, ctx: &ToolContext) -> Result<Seen, String> {
+        self.wait_reading().await;
+        let shot = self.read(None).await?;
         Ok(self.see(ctx, shot).await)
     }
 
@@ -284,19 +432,4 @@ impl std::fmt::Debug for Screen {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::test_support::FakeScreen;
-    use anybot_tools::test_support::AllowAll;
-
-    #[test]
-    fn typed_text_is_given_time_to_catch_up_in_proportion_and_other_actions_none() {
-        let s = Screen::new(Arc::new(FakeScreen::demo()), Arc::new(AllowAll))
-            .with_settle(Duration::from_millis(100));
-        let wait = |text: &str| s.typing_wait(&json!({"action": "type", "text": text}));
-        assert_eq!(wait(""), Duration::ZERO);
-        assert_eq!(wait(&"x".repeat(20)), Duration::from_millis(100));
-        assert_eq!(wait(&"x".repeat(1000)), Duration::from_millis(600));
-        assert_eq!(s.typing_wait(&json!({"action": "key"})), Duration::ZERO);
-    }
-}
+mod tests;

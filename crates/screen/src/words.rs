@@ -10,7 +10,7 @@ pub const OTP_ZH: &str = "驗證碼";
 pub const OTP_CN: &str = "验证码";
 
 pub const DESC: &str = "看一台機器的螢幕、用滑鼠和鍵盤操作桌面程式。這是最後的辦法：能用指令、網頁（browser）或程式自己的介面做的事，不要用它，因為它最慢也最容易點錯。";
-pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（每個動作做完也會附新的截圖）；點和打字優先用編號（id）或元件上的字（name），最後才用座標（x、y，用截圖上的像素）。";
+pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號；點、打字、按鍵、捲動做完只回文字（做了什麼、最前面的程式和視窗換了沒、畫面有沒有變），要看新的畫面和編號就再 screenshot（動作後已經在背景讀好，很快）；點和打字優先用編號（id）或元件上的字（name），最後才用座標（x、y，用截圖上的像素）。";
 pub const NOTE_KEYS: &str =
     "key 和沒有指定欄位的 type 只會送到截圖時最前面的程式；中途換了程式就不送。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟可以用 batch 一次做完，每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
@@ -19,6 +19,8 @@ pub const NOTE_OPEN: &str = "要開程式（瀏覽器、LibreOffice…）、或�
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
+pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點擊和按鍵都不會送出）；要操作的程式請先切到前面（open_app）。";
+pub const SCREEN_MOVED: &str = "畫面變了；要看新的畫面和編號就 screenshot。";
 pub const SAME_SCREEN: &str = "畫面跟上一步一樣，這個動作可能沒有作用。";
 pub const ELEMENTS_HEAD: &str = "可以操作的元件（用編號指定）：";
 pub const NO_ELEMENTS: &str = "畫面上沒有讀到可以操作的元件，只能看圖用座標。";
@@ -45,6 +47,9 @@ pub fn not_ready(n: &NotReady) -> String {
             .unwrap_or("")
             .to_owned()
     };
+    if n.code == "own_window" {
+        return OWN_WINDOW.to_owned();
+    }
     let why = match n.code.as_str() {
         "no_driver" => "這個版本還沒有可用的螢幕操作底層".to_owned(),
         "no_adapter" => "螢幕操作的底層已經準備好，但這個版本還沒有接上它".to_owned(),
@@ -72,6 +77,24 @@ pub fn failed(why: &str) -> String {
 
 pub fn app_is(name: &str) -> String {
     format!("最前面的程式：{name}")
+}
+
+pub fn typed_missing(text: &str) -> String {
+    format!(
+        "上一次打的字「{text}」沒有進到欄位裡（欄位裡沒有剛打的字）；看一下畫面（screenshot）再點欄位重打。"
+    )
+}
+
+pub fn title_changed(title: &str) -> String {
+    format!("視窗標題換成「{title}」。")
+}
+
+pub fn front_now(app: &str, title: &str) -> String {
+    if title.is_empty() {
+        app_is(app)
+    } else {
+        format!("{}（{title}）", app_is(app))
+    }
 }
 
 pub fn front_changed(from: &str, to: &str) -> String {

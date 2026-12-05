@@ -21,6 +21,8 @@ mod mac_shot;
 mod marks;
 mod native;
 mod native_act;
+mod outcome;
+mod own;
 mod prepared;
 mod provision;
 mod redact;
@@ -31,6 +33,7 @@ mod table;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 mod tool;
+mod typed;
 #[cfg(target_os = "linux")]
 mod wlr;
 #[cfg(target_os = "linux")]
@@ -49,6 +52,7 @@ pub use frame::Frame;
 pub use input::{Button, Input};
 pub use live::input_act;
 pub use native::Native;
+pub use outcome::Outcome;
 pub use prepared::{Opener, Prepared};
 pub use provision::{Entry, Manifest, Pack, Provision, pinned};
 pub use screen::Screen;

@@ -94,7 +94,14 @@ async fn screenshot(s: &Screen, ctx: &ToolContext) -> Result<ToolOutput, String>
     };
     s.ask(ctx, "look", &f).await?;
     let seen = s.look(ctx).await?;
-    Ok(report(ctx, &seen, &[], false).await)
+    let missed: Vec<String> = s
+        .take_missed()
+        .iter()
+        .map(|m| words::typed_missing(m))
+        .collect();
+    let mut out = report(ctx, &seen, &missed, false).await;
+    out.is_error |= !missed.is_empty();
+    Ok(out)
 }
 
 /// A region of the screen, enlarged to read small text.
@@ -133,17 +140,6 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
     Ok(ToolOutput::ok(words::zoomed(x, y, w, h, times)).with_detail(detail))
 }
 
-/// What an action leaves: wait for the picture to settle, look, and report.
-async fn after(
-    s: &Screen,
-    ctx: &ToolContext,
-    what: String,
-    remind: bool,
-) -> Result<ToolOutput, String> {
-    let seen = s.see(ctx, s.settled().await?).await;
-    Ok(report(ctx, &seen, &[what], remind).await)
-}
-
 async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
     s.ready().await?;
     let action = text(args, "action").ok_or(words::NO_ACTION)?;
@@ -151,11 +147,13 @@ async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOut
         "screenshot" => screenshot(s, ctx).await,
         "zoom" => zoom(s, ctx, args).await,
         "batch" => batch::run(s, ctx, args).await,
+        // an action answers in words at once; the picture and the numbers are read behind its back for the next look (#538)
         _ => {
             let what = step(s, ctx, action, args).await?;
-            tokio::time::sleep(s.typing_wait(args)).await;
-            let remind = matches!(action, "click" | "scroll" | "drag");
-            after(s, ctx, what, remind).await
+            let o = s.outcome(ctx, what).await;
+            let mut out = ToolOutput::ok(o.text());
+            out.is_error = o.failed();
+            Ok(out)
         }
     }
 }
