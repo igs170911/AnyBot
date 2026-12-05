@@ -194,7 +194,19 @@ function AppBody() {
           if (view === "activity") return <TasksPage bots={bots} tab="tasks" />;
           if (view === "usage") return <TasksPage bots={bots} tab="usage" />;
           if (view === "memory") return <MemoryRoute />;
-          if (view === "automation") return <FlowsRoute bots={bots} />;
+          if (view === "automation")
+            return (
+              <FlowsRoute
+                bots={bots}
+                chat={(bot, thread) => (
+                  <ChatView
+                    key={chatKey(bot.id, thread)}
+                    bot={bot}
+                    threadId={thread}
+                  />
+                )}
+              />
+            );
           if (view === "outputs") return <FilesPage bots={bots} />;
           if (view === "schedule") return <SchedulePage bots={bots} />;
           return null;

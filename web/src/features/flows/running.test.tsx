@@ -82,15 +82,22 @@ describe("running a workflow", () => {
   });
 
   it("執行 becomes 停止 while a run is going", () => {
-    const fns = { log: vi.fn(), run: vi.fn(), stop: vi.fn() };
-    const { rerender } = render(<FlowActions going={false} {...fns} />);
+    const fns = { log: vi.fn(), run: vi.fn(), stop: vi.fn(), chat: vi.fn() };
+    const { rerender } = render(
+      <FlowActions going={false} chatting={false} {...fns} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "執行" }));
     expect(fns.run).toHaveBeenCalled();
-    rerender(<FlowActions going {...fns} />);
+    rerender(<FlowActions going chatting {...fns} />);
     fireEvent.click(screen.getByRole("button", { name: "停止" }));
     fireEvent.click(screen.getByRole("button", { name: "執行紀錄" }));
     expect(fns.stop).toHaveBeenCalled();
     expect(fns.log).toHaveBeenCalled();
+    // FR-wf-1: 聊天 shows whether the chat is beside the canvas
+    const chat = screen.getByRole("button", { name: "聊天" });
+    expect(chat.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chat);
+    expect(fns.chat).toHaveBeenCalled();
   });
 
   // FR-wf-19

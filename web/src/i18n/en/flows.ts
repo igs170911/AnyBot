@@ -23,6 +23,8 @@ export const flows = {
   runs: "Run log",
   run: "Run",
   stop: "Stop",
+  chat: "Chat",
+  chatBeside: "Conversation with {name}",
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   fit: "Fit to screen",

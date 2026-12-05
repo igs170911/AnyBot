@@ -11,6 +11,18 @@ describe("router", () => {
       view: "automation",
       flow: 4,
     });
+    // FR-wf-22: the canvas with a conversation beside it
+    expect(parseRoute("#/automation/4/chat/2/9")).toEqual({
+      page: "chat",
+      view: "automation",
+      flow: 4,
+      beside: { bot: 2, thread: 9 },
+    });
+    expect(parseRoute("#/automation/4/chat/2")).toEqual({
+      page: "chat",
+      view: "automation",
+      flow: 4,
+    });
     expect(parseRoute("#/automation")).toEqual({
       page: "chat",
       view: "automation",

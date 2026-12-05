@@ -1,6 +1,11 @@
+import { useEffect } from "react";
+import { onServerEvent } from "./eventStream";
+import { go } from "./router";
+
 /**
  * The canvas and a Bot's chat side by side (wiki 18 FR-wf-22): the address,
- * and the workflow open beside the chat (a message sent there carries it).
+ * the workflow open beside the chat (a message sent there carries it), and
+ * jumping there when the Bot of this conversation changes a workflow.
  */
 
 /** `#/automation/<flow>/chat/<bot>/<thread>`: the canvas with that conversation beside it. */
@@ -16,3 +21,26 @@ export function setCanvasBeside(flow: number | null) {
 
 /** The workflow open beside the chat, for the message being sent. */
 export const canvasBeside = (): number | null => beside;
+
+type Changed = { flow_id?: number; deleted?: boolean; touched?: number[] };
+
+/**
+ * While this conversation is shown, a workflow its Bot changes opens with the
+ * conversation beside it (`on` false on a phone, which has no canvas, FR-wf-2).
+ */
+export function useFollowFlows(
+  bot: number,
+  thread: number | null,
+  on: boolean,
+) {
+  useEffect(() => {
+    if (!on || thread === null) return;
+    return onServerEvent((ev) => {
+      if (ev.kind !== "flow.changed" || ev.thread_id !== thread) return;
+      const b = ev.body as Changed;
+      if (!b.flow_id || b.deleted || !b.touched) return;
+      const to = flowChatHref(b.flow_id, bot, thread);
+      if (window.location.hash !== to) go(to);
+    });
+  }, [bot, thread, on]);
+}

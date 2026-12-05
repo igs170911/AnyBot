@@ -1,5 +1,5 @@
 import { Pencil, Square, StickyNote, Type } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Bot, type Provider } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
@@ -79,12 +79,15 @@ export function Canvas({
   edit,
   bots,
   states,
+  lit,
 }: {
   flowId: number;
   graph: Graph;
   edit: (g: Graph, opts?: { save?: boolean }) => void;
   bots: Bot[];
   states: Map<NodeId, StepState>;
+  /** What a Bot just changed: lit, and brought into view (FR-wf-22). */
+  lit?: Set<NodeId>;
 }) {
   const t = useT();
   const [view, setView] = useState<View>({ x: 0, y: 0, z: 1 });
@@ -107,6 +110,15 @@ export function Canvas({
     setSel(null);
     fitAll();
   }, [flowId, size, fitted, fitAll]);
+
+  // what a Bot changed off the screen: everything comes into view (only when something new is lit)
+  const now = useRef({ view, size, graph, fitAll });
+  now.current = { view, size, graph, fitAll };
+  useEffect(() => {
+    const { view: v, size: sz, graph: g, fitAll: refit } = now.current;
+    if (!lit?.size || sz.w === 0) return;
+    if (g.nodes.some((n) => lit.has(n.id) && inSight(v, n, sz) !== v)) refit();
+  }, [lit]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -185,6 +197,7 @@ export function Canvas({
         tool={tool}
         states={states}
         hits={hits}
+        lit={lit}
         notes={notes}
       />
       <div className="fl-corner">

@@ -32,6 +32,7 @@ export const FlowCard = memo(function FlowCard({
   faded,
   state,
   hit,
+  lit,
 }: {
   node: FlowNode;
   text: CardText;
@@ -41,6 +42,8 @@ export const FlowCard = memo(function FlowCard({
   state?: StepState;
   /** A search match. */
   hit?: boolean;
+  /** A Bot just changed it (FR-wf-22). */
+  lit?: boolean;
 }) {
   const t = useT();
   const Icon = iconOf(node);
@@ -59,6 +62,7 @@ export const FlowCard = memo(function FlowCard({
     state === "waiting" ? "waiting" : "",
     text.error ? "broken" : "",
     hit ? "hit" : "",
+    lit ? "lit" : "",
   ]
     .filter(Boolean)
     .join(" ");

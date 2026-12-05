@@ -12,6 +12,7 @@ import { Page } from "../../ui/Page";
 import { reasonOf, toast } from "../../ui/toastStore";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { Canvas } from "./Canvas";
+import { ChatBeside, type ChatSlot, openChatBeside } from "./ChatBeside";
 import { FlowActions } from "./FlowActions";
 import { DeleteDialog, RenameDialog } from "./FlowDialogs";
 import { FlowMenu, type MenuAction } from "./FlowMenu";
@@ -19,6 +20,7 @@ import { RunBar } from "./RunBar";
 import { RunLog } from "./RunLog";
 import { useFlowDoc } from "./useFlowDoc";
 import { useFlowList } from "./useFlowList";
+import { useLit } from "./useLit";
 import { useRunning } from "./useRunning";
 import { Versions } from "./Versions";
 import "./flows.css";
@@ -55,13 +57,26 @@ function PhoneFlows({ flows }: { flows: Flow[] }) {
 type Asking = "rename" | "delete" | "versions" | "runs" | null;
 
 /** 自動化 › 工作流: the canvas of one workflow, the name menu over it (wiki 18). */
-export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
+export function FlowsPage({
+  bots,
+  flowId,
+  beside,
+  chat,
+}: {
+  bots: Bot[];
+  flowId?: number;
+  /** The conversation open at the right of the canvas (FR-wf-22). */
+  beside?: { bot: number; thread: number };
+  chat?: ChatSlot;
+}) {
   const t = useT();
   const phone = useMedia(PHONE);
   const { flows } = useFlowList();
   const doc = useFlowDoc(flowId ?? null);
   const [asking, setAsking] = useState<Asking>(null);
   const running = useRunning(flowId ?? null, doc.graph, bots, doc.flush);
+  const lit = useLit(flowId ?? null);
+  const sideBot = bots.find((b) => b.id === beside?.bot);
 
   // no workflow in the address: open the latest one
   useEffect(() => {
@@ -136,37 +151,55 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
   );
   return (
     <Page kind="full">
-      <div className="fl-canvas">
-        <div className="fl-top">
-          {menu}
-          <span className="fl-top-fill" />
-          <AutomationTabs value="flows" />
+      <div className="fl-split">
+        <div className="fl-canvas">
+          <div className="fl-top">
+            {menu}
+            <span className="fl-top-fill" />
+            <AutomationTabs value="flows" />
+            {doc.flow ? (
+              <FlowActions
+                going={running.view.going}
+                log={() => setAsking("runs")}
+                chatting={beside !== undefined}
+                chat={() =>
+                  beside
+                    ? go(flowHref(flowId))
+                    : flowId && void openChatBeside(flowId, bots)
+                }
+                run={running.run}
+                stop={running.stop}
+              />
+            ) : null}
+          </div>
           {doc.flow ? (
-            <FlowActions
-              going={running.view.going}
-              log={() => setAsking("runs")}
-              run={running.run}
-              stop={running.stop}
+            <div className="fl-runbar-slot">
+              <RunBar
+                view={running.view}
+                goOn={running.goOn}
+                resume={running.resume}
+                stop={running.stop}
+              />
+            </div>
+          ) : null}
+          {doc.flow && doc.graph && flowId !== undefined ? (
+            <Canvas
+              flowId={flowId}
+              graph={doc.graph}
+              edit={doc.edit}
+              bots={bots}
+              states={running.view.states}
+              lit={lit}
             />
           ) : null}
         </div>
-        {doc.flow ? (
-          <div className="fl-runbar-slot">
-            <RunBar
-              view={running.view}
-              goOn={running.goOn}
-              resume={running.resume}
-              stop={running.stop}
-            />
-          </div>
-        ) : null}
-        {doc.flow && doc.graph && flowId !== undefined ? (
-          <Canvas
-            flowId={flowId}
-            graph={doc.graph}
-            edit={doc.edit}
-            bots={bots}
-            states={running.view.states}
+        {sideBot && beside && chat && flowId !== undefined ? (
+          <ChatBeside
+            flow={flowId}
+            bot={sideBot}
+            thread={beside.thread}
+            chat={chat}
+            close={() => go(flowHref(flowId))}
           />
         ) : null}
       </div>

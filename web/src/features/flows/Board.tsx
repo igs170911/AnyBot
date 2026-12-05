@@ -74,6 +74,7 @@ export function Board({
   tool,
   states,
   hits,
+  lit,
   notes,
 }: {
   graph: Graph;
@@ -87,6 +88,8 @@ export function Board({
   tool: Tool;
   states: Map<NodeId, StepState>;
   hits?: Set<NodeId>;
+  /** What a Bot just changed (FR-wf-22). */
+  lit?: Set<NodeId>;
   notes: NoteState;
 }) {
   const t = useT();
@@ -239,6 +242,7 @@ export function Board({
           selected={sel?.kind === "note" ? sel.id : null}
           editing={notes.editing}
           hits={hits}
+          lit={lit}
           setText={notes.setText}
           done={() => notes.setEditing(null)}
         />
@@ -258,6 +262,7 @@ export function Board({
             faded={!reach.has(n.id)}
             state={states.get(n.id)}
             hit={hits?.has(n.id)}
+            lit={lit?.has(n.id)}
           />
         ))}
       </div>

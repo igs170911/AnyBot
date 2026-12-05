@@ -10,6 +10,7 @@ const Note = memo(function Note({
   selected,
   editing,
   hit,
+  lit,
   setText,
   done,
 }: {
@@ -17,12 +18,13 @@ const Note = memo(function Note({
   selected: boolean;
   editing: boolean;
   hit: boolean;
+  lit: boolean;
   setText: (id: NodeId, text: string) => void;
   done: () => void;
 }) {
   const t = useT();
   const color = noteColor(note);
-  const cls = `fl-note ${note.kind}${selected ? " sel" : ""}${hit ? " hit" : ""}`;
+  const cls = `fl-note ${note.kind}${selected ? " sel" : ""}${hit ? " hit" : ""}${lit ? " lit" : ""}`;
   const pos = {
     transform: `translate(${note.x}px, ${note.y}px)`,
     width: note.w,
@@ -89,6 +91,7 @@ export function Notes({
   selected,
   editing,
   hits,
+  lit,
   setText,
   done,
 }: {
@@ -96,6 +99,7 @@ export function Notes({
   selected: NodeId | null;
   editing: NodeId | null;
   hits?: Set<NodeId>;
+  lit?: Set<NodeId>;
   setText: (id: NodeId, text: string) => void;
   done: () => void;
 }) {
@@ -108,6 +112,7 @@ export function Notes({
           selected={selected === n.id}
           editing={editing === n.id}
           hit={hits?.has(n.id) ?? false}
+          lit={lit?.has(n.id) ?? false}
           setText={setText}
           done={done}
         />

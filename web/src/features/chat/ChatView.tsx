@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
 import { api, type Bot } from "../../lib/api";
+import { useFollowFlows } from "../../lib/flowBeside";
 import type { Decision } from "../../lib/loopApi";
 import { useMentionBots } from "../../lib/mentions";
 import { go } from "../../lib/router";
@@ -28,6 +29,7 @@ import { setScheduleDraft } from "../../lib/scheduleDraft";
 import { useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
 import { RowButton } from "../../ui/RowButton";
+import { PHONE, useMedia } from "../../ui/useMedia";
 
 /** How close to the bottom counts as "following" the newest text. */
 const FOLLOW_PX = 160;
@@ -46,6 +48,8 @@ export function ChatView({
 }) {
   useT();
   const chat = useChat(bot.id, threadId);
+  // the Bot changes a workflow: the canvas opens with this chat beside it (FR-wf-22)
+  useFollowFlows(bot.id, chat.threadId, !useMedia(PHONE));
   const draft = useDraft(chat.threadId);
   const { members } = useMembers(bot);
   const isGroup = bot.kind === "group";
