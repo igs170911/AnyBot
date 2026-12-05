@@ -237,6 +237,7 @@ export const err: Messages["err"] = {
   browser_url_port: "Not opened: {url} uses a Docker port, never reached",
   browser_url_denied:
     "Not opened {url}: the permission settings refused it ({why})",
+  input_timeout: "The page did not answer in time; that input was not sent",
   service_gone: "This service no longer exists",
   kind_temporary: "The service is busy, please try again shortly",
   kind_quota_exceeded: "The quota is used up",

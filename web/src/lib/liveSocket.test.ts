@@ -77,6 +77,20 @@ describe("the live socket", () => {
     expect(ws.closed).toBe(true);
   });
 
+  // FR-br-14
+  it("tells_an_input_that_did_not_go_through_apart_from_the_state", () => {
+    stub();
+    const state = vi.fn();
+    const failed = vi.fn();
+    openLiveSocket("/x", { state, frame: vi.fn(), failed });
+    const ws = FakeSocket.all[0] as FakeSocket;
+    ws.onmessage?.({
+      data: '{"notice":"input_failed","code":"input_timeout"}',
+    });
+    expect(failed).toHaveBeenCalledWith("input_timeout");
+    expect(state).not.toHaveBeenCalled();
+  });
+
   it("opens_again_when_the_line_drops_but_not_after_it_was_closed", () => {
     stub();
     vi.useFakeTimers();

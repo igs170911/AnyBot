@@ -173,6 +173,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.browser_not_taken", "Take over first"),
     ("err.browser_input", "That input could not be sent"),
+    (
+        "err.input_timeout",
+        "The page did not answer in time; that input was not sent",
+    ),
     ("err.service_gone", "This service no longer exists"),
     (
         "err.kind_temporary",

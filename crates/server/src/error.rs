@@ -69,6 +69,11 @@ impl ApiError {
         self
     }
 
+    /// The stable code of the error (`internal` when it has none), for a page that translates it.
+    pub fn code(&self) -> &str {
+        self.code.as_deref().unwrap_or("internal")
+    }
+
     pub fn bad_request(message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, message)
     }

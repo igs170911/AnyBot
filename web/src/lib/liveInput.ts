@@ -61,7 +61,8 @@ const QUIET = new Set([
 
 /**
  * What a key press is for the server, or `null` when it is not one: a modifier by itself, a key an input
- * method is handling, or the paste shortcut (the paste event brings the text).
+ * method is handling, or the paste shortcut (the paste event brings the text). A character typed with no
+ * shortcut key held is text (the server joins text typed quickly into one), any other key is a key.
  */
 export function keyInput(e: {
   key: string;
@@ -73,5 +74,19 @@ export function keyInput(e: {
 }): LiveInput | null {
   if (e.isComposing || QUIET.has(e.key)) return null;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return null;
+  if ([...e.key].length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey)
+    return { type: "text", text: e.key };
   return { type: "key", key: e.key, mods: modsOf(e) };
+}
+
+/** How many pixels a wheel line is, as Chromium scrolls one. */
+const LINE_PX = 40;
+
+/** A wheel turn in pixels: some mice and browsers tell it in lines (`deltaMode` 1) or pages (2). */
+export function wheelPixels(
+  e: { deltaX: number; deltaY: number; deltaMode: number },
+  pageHeight: number,
+): { dx: number; dy: number } {
+  const unit = e.deltaMode === 1 ? LINE_PX : e.deltaMode === 2 ? pageHeight : 1;
+  return { dx: e.deltaX * unit, dy: e.deltaY * unit };
 }

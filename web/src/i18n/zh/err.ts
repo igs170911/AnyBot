@@ -210,6 +210,7 @@ export const err = {
   browser_url_metadata: "沒開：{url} 是雲端中繼資料位址，一律不連",
   browser_url_port: "沒開：{url} 用的是 Docker 的埠，一律不連",
   browser_url_denied: "沒開 {url}：權限設定擋下（{why}）",
+  input_timeout: "畫面太久沒回應，這個操作沒送到",
   service_gone: "這個服務已經不存在",
   kind_temporary: "服務暫時沒空，請稍後再試",
   kind_quota_exceeded: "額度用完了",
