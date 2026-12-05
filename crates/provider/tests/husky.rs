@@ -1,6 +1,6 @@
 //! The OpenAI adapter against the real model husky (run by `make check-all`).
 
-use anybot_provider::husky::Husky;
+use anybot_provider::husky::{Husky, Xai};
 use anybot_provider::{
     Backoff, DoneReason, Event, Message, OpenAi, Part, Request, Role, Service, Thinking, Timeouts,
     Tool,
@@ -51,7 +51,7 @@ fn weather() -> Tool {
 // FR-prov-1
 #[tokio::test]
 #[ignore = "real husky; run by make check-all"]
-async fn husky_real_streams_text_usage_and_reasoning() {
+async fn real_husky_streams_text_usage_and_reasoning() {
     let mut req = Request::ask(Husky::MODEL, "Reply with exactly one word: pong");
     req.max_tokens = Some(2000);
     let events = run(&client(), &req).await;
@@ -88,7 +88,7 @@ async fn husky_real_streams_text_usage_and_reasoning() {
 
 #[tokio::test]
 #[ignore = "real husky; run by make check-all"]
-async fn husky_real_thinking_levels_are_accepted() {
+async fn real_husky_thinking_levels_are_accepted() {
     let c = client();
     for level in [Thinking::Fast, Thinking::Balanced, Thinking::Deep] {
         let mut req = Request::ask(Husky::MODEL, "Say hi");
@@ -104,7 +104,7 @@ async fn husky_real_thinking_levels_are_accepted() {
 
 #[tokio::test]
 #[ignore = "real husky; run by make check-all"]
-async fn husky_real_tool_call_round_trip() {
+async fn real_husky_tool_call_round_trip() {
     let c = client();
     let mut req = Request::ask(Husky::MODEL, "What is the weather in Taipei? Use the tool.");
     req.tools = vec![weather()];
@@ -153,7 +153,7 @@ async fn husky_real_tool_call_round_trip() {
 
 #[tokio::test]
 #[ignore = "real husky; run by make check-all"]
-async fn husky_real_lists_models_through_the_service() {
+async fn real_husky_lists_models_through_the_service() {
     let ids = Service::OpenAi(client())
         .list_models()
         .await
@@ -161,4 +161,37 @@ async fn husky_real_lists_models_through_the_service() {
     for m in ["husky", "kleekai", "malamute"] {
         assert!(ids.iter().any(|i| i == m), "{m} missing from {ids:?}");
     }
+}
+
+fn grok() -> OpenAi {
+    match Xai::load()
+        .map(|x| OpenAi::new(&x.url, Some(x.key), Timeouts::default(), Backoff::default()))
+    {
+        Ok(Ok(c)) => c,
+        Ok(Err(e)) => unreachable!("client: {e:?}"),
+        Err(e) => unreachable!("{e}"),
+    }
+}
+
+#[tokio::test]
+#[ignore = "real xAI Grok (costs a little); run by make check-all"]
+async fn real_xai_chat_and_tool_call() {
+    let c = grok();
+    let mut req = Request::ask(Xai::MODEL, "What is the weather in Taipei? Use the tool.");
+    req.tools = vec![weather()];
+    req.max_tokens = Some(300);
+    let events = run(&c, &req).await;
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::ToolCall { name, .. } if name == "get_weather")),
+        "{events:?}"
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::Usage { input, .. } if *input > 0))
+    );
+    let ids = Service::OpenAi(grok()).list_models().await.expect("models");
+    assert!(ids.iter().any(|i| i == Xai::MODEL), "{ids:?}");
 }

@@ -55,6 +55,7 @@ calamine = "=0.38.0"
 zip = { version = "=9.3.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+anybot-provider = { path = "../provider", features = ["test-support"] }
 anybot-store = { path = "../store", features = ["test-support"] }
 anybot-skills = { version = "0.1.0", path = "../skills", features = ["test-support"] }
 anybot-screen = { version = "0.1.0", path = "../screen", features = ["test-support"] }
