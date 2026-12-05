@@ -68,6 +68,7 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
       "選取文字",
       "引用回覆",
       "複製成純文字",
+      "排程這則",
       "重新產生",
       "從這裡開新對話",
     ]);
@@ -92,6 +93,7 @@ test("message_menu_copy_quote_and_hover_actions", async ({ page, context }) => {
       "複製",
       "選取文字",
       "引用回覆",
+      "排程這則",
       "從這裡開新對話",
     ]);
     await page.screenshot({ path: `${SCREENS}/msg-menu-user.png` });
@@ -236,6 +238,7 @@ test("long_press_opens_the_menu_on_a_phone", async ({ page, context }) => {
       "選取文字",
       "引用回覆",
       "複製成純文字",
+      "排程這則",
       "重新產生",
       "從這裡開新對話",
     ]);

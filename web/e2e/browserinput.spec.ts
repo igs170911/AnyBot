@@ -14,12 +14,14 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>長頁</title>
 <textarea id="box" style="position:fixed;left:20px;top:20px;width:400px;height:100px"></textarea>
 <div style="height:20000px"></div>
 <script>
-const tell = () => navigator.sendBeacon("/report", JSON.stringify({ y: scrollY, text: box.value }));
+let n = 0;
+const tell = () => navigator.sendBeacon("/report", JSON.stringify({ n: ++n, y: scrollY, text: box.value }));
 addEventListener("scroll", tell);
 box.addEventListener("input", tell);
 </script>`;
 
-type Report = { at: number; y: number; text: string };
+/** `n` counts the reports in the page: beacons are separate requests and may arrive out of order. */
+type Report = { at: number; n: number; y: number; text: string };
 
 async function site() {
   const reports: Report[] = [];
@@ -31,6 +33,8 @@ async function site() {
       });
       req.on("end", () => {
         reports.push({ at: Date.now(), ...JSON.parse(body) });
+        // kept in the page's order, so the last one is what the page says now
+        reports.sort((a, b) => a.n - b.n);
         res.end();
       });
       return;
