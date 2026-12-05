@@ -14,6 +14,7 @@
   "anybot-skills": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-flows": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-agent": ["anybot-core", "anybot-store", "anybot-tools", "anybot-provider"],
+  "anybot-update": [],
   "anybot-server": [
     "anybot-core",
     "anybot-store",
@@ -29,7 +30,8 @@
     "anybot-screen",
     "anybot-stream",
     "anybot-skills",
-    "anybot-flows"
+    "anybot-flows",
+    "anybot-update"
   ],
   "anybot-app": ["anybot-core", "anybot-store", "anybot-server"]
 }
