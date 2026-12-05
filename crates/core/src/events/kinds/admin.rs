@@ -1,7 +1,7 @@
 //! Event kinds outside a turn: settings, Bots, groups, services, threads,
 //! files, secrets, sign-in.
 
-use super::super::Ty::{Any, Int, Obj, Str, Strs, Ts};
+use super::super::Ty::{Any, Bool, Int, Obj, Str, Strs, Ts};
 use super::super::{EventDef, f, null, opt};
 use super::ev;
 
@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 37] = [
+pub(super) const ADMIN: [EventDef; 40] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -236,5 +236,52 @@ pub(super) const ADMIN: [EventDef; 37] = [
         "test",
         "a test event from the diagnostics page",
         &[f("text", Str)],
+    ),
+    ev(
+        "flow.changed",
+        "a workflow was made, saved, restored to a version or deleted",
+        &[
+            f("flow_id", Int),
+            opt("name", Str),
+            opt("deleted", Bool),
+            opt("restored", Int),
+        ],
+    ),
+    ev(
+        "flow.run",
+        "a run of a workflow changed state; the first one of a run (no run_id) starts it, and its seq is the run's id",
+        &[
+            opt("run_id", Int),
+            f("flow_id", Int),
+            f(
+                "state",
+                Ts(
+                    "\"queued\" | \"running\" | \"waiting\" | \"done\" | \"failed\" | \"stopped\" | \"interrupted\" | \"refused\"",
+                ),
+            ),
+            opt("by", Str),
+            opt("version_id", Int),
+            opt("input", Str),
+            opt("why", Str),
+        ],
+    ),
+    ev(
+        "flow.step",
+        "a card of a workflow run changed state",
+        &[
+            f("run_id", Int),
+            f("node", Int),
+            f(
+                "state",
+                Ts(
+                    "\"running\" | \"waiting\" | \"done\" | \"failed\" | \"skipped\" | \"stopped\" | \"interrupted\"",
+                ),
+            ),
+            opt("output", Str),
+            opt("files", Strs),
+            opt("thread_id", Int),
+            opt("port", Str),
+            opt("why", Str),
+        ],
     ),
 ];
