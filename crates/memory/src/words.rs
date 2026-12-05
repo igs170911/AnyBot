@@ -144,7 +144,8 @@ pub const CURATE_SYSTEM: &str = "你負責整理一個 Bot 的長期記憶。下
 · 「一定要／一定不」（一律繁體、不用 emoji、回答要附出處）而且寫得出條件的：不要記，改回\n\
 {\"op\":\"rule\",\"when\":\"simplified|emoji|contains|pattern|length|no_source|model\",\"value\":\"積木的值\",\"do\":\"fix|retry|ask|flag\",\"replace\":\"fix 換成什麼（可省略）\",\"why\":\"一句話：他說了什麼\",\"example\":\"那則錯的回答原文\",\"explicit\":他是不是明講「以後一律／不要再」}\n\
 一次性的要求不算；同一個根因用同樣的 when、value、do 寫。\n\
-· 做事的手法（怎麼做某件事的步驟）和動作的安全（能不能刪、寄、付款）：都不要記，也不用處理。";
+· 做事的手法（怎麼在某個網站或程式上做某件事、踩過的坑、使用者糾正的步驟）：不要記，做完的事會另外回頭看、存成技能。\n\
+· 動作的安全（能不能刪、寄、付款）：不要記，也不用處理，那是權限閘的事。";
 
 pub fn curate_input(conversation: &str, related: &str) -> String {
     let near = if related.is_empty() {

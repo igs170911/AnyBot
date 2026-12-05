@@ -146,6 +146,8 @@ export const skills = {
   },
   save: {
     line: 'Wants to save "{name}" as a skill',
+    learned:
+      'Learned how to do "{name}"; save it as a skill to follow next time',
     review: "Review",
     gone: "Handled",
   },

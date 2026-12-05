@@ -145,6 +145,7 @@ export const skills = {
   },
   save: {
     line: "想把「{name}」存成技能",
+    learned: "學會了「{name}」的做法，存成技能下次照做",
     review: "確認",
     gone: "已處理",
   },
