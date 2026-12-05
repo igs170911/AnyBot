@@ -30,6 +30,7 @@ pub async fn rig_with(name: &str, sandbox: Option<Arc<dyn Sandbox>>) -> Rig {
     let s = setup(&format!("files-{name}"), 0).await;
     let data = s.db.path().parent().unwrap().to_path_buf();
     let work = PathBuf::from(format!("{}-work", data.display()));
+    anybot_store::scratch::track(&work);
     std::fs::create_dir_all(&work).unwrap();
     let work = work.canonicalize().unwrap();
     let target = anybot_store::Target::Bot(s.bot);

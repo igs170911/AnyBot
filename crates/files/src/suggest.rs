@@ -128,10 +128,7 @@ mod tests {
 
     #[test]
     fn a_missing_file_offers_its_neighbours_and_the_work_folder() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/agent-tests")
-            .join(format!("suggest-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+        let root = anybot_store::scratch::path("agent-tests", "suggest");
         std::fs::create_dir_all(root.join("docs")).unwrap();
         std::fs::write(root.join("docs/notes.txt"), "").unwrap();
         let text = not_found(&root, &root.join("docs/note.txt"), "docs/note.txt", |_| {

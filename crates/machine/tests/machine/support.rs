@@ -1,6 +1,6 @@
 //! A host that listens on a real local port with TLS and WebSocket, serving connections with a [`Hub`].
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use anybot_machine::{Hub, Identity, Timing, link_of};
@@ -24,10 +24,7 @@ pub fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
 }
 
 pub fn dir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/machine-tests")
-        .join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = anybot_store::scratch::path("machine-tests", name);
     ok(std::fs::create_dir_all(&d), "make the folder");
     d
 }

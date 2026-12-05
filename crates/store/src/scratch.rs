@@ -30,8 +30,10 @@ impl Drop for Made {
         for d in &dirs {
             if self.failed.get() {
                 keep(d);
-            } else {
+            } else if d.is_dir() {
                 let _ = std::fs::remove_dir_all(d);
+            } else {
+                let _ = std::fs::remove_file(d);
             }
         }
     }
@@ -66,7 +68,7 @@ pub fn dir(group: &str, name: &str) -> PathBuf {
     p
 }
 
-/// Remove `path` when this thread ends (or keep it if the thread panicked).
+/// Remove `path` (a folder or a file) when this thread ends, or keep it if the thread panicked.
 pub fn track(path: &Path) {
     HOOK.call_once(|| {
         let before = std::panic::take_hook();
@@ -122,6 +124,15 @@ mod tests {
         .join()
         .unwrap();
         assert!(!made.exists());
+        let file = std::thread::spawn(|| {
+            let f = path("store-tests", "scratch-file");
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(&f, "x").unwrap();
+            f
+        })
+        .join()
+        .unwrap();
+        assert!(!file.exists());
     }
 
     #[test]

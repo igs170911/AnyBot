@@ -236,8 +236,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_program_that_exits_at_once_is_a_launch_error() {
-        let dir =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/browser-tests/launch-exit");
+        let dir = anybot_store::scratch::path("browser-tests", "launch-exit");
         let truth = ["/usr/bin/true", "/bin/true"]
             .into_iter()
             .map(Path::new)
@@ -250,8 +249,7 @@ mod tests {
     #[tokio::test]
     async fn a_browser_that_cannot_open_its_own_screen_starts_headless_and_says_why() {
         use std::os::unix::fs::PermissionsExt;
-        let dir =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/browser-tests/no-screen");
+        let dir = anybot_store::scratch::path("browser-tests", "no-screen");
         std::fs::create_dir_all(&dir).unwrap();
         // a stand-in browser: no screen of its own, but headless it says where it listens
         let fake = dir.join("fake-browser");

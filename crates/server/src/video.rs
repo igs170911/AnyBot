@@ -290,7 +290,7 @@ mod tests {
     // FR-scr-14
     #[tokio::test]
     async fn the_hands_encoder_sends_binary_frames_that_start_with_a_key_picture() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/video");
+        let dir = anybot_store::scratch::path("server-tests", "video");
         let video = HandVideo::new(Arc::new(FakeScreen::demo()), Arc::new(Encoders::new(&dir)));
         let (tx, mut rx) = mpsc::channel(8);
         let task = tokio::spawn(async move { video.send(tx).await });
@@ -305,7 +305,7 @@ mod tests {
     // FR-scr-24
     #[tokio::test]
     async fn a_hand_that_cannot_look_at_its_screen_tells_the_host_why() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/video");
+        let dir = anybot_store::scratch::path("server-tests", "video");
         let fake = FakeScreen::demo();
         fake.set_status(Status::NotReady(anybot_screen::NotReady::new("permission")));
         let mut video = HandVideo::new(Arc::new(fake), Arc::new(Encoders::new(&dir)));
@@ -321,7 +321,7 @@ mod tests {
     // FR-scr-24
     #[tokio::test]
     async fn a_hand_with_no_encoder_says_so_and_the_reason_is_kept_until_a_picture_comes() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/video");
+        let dir = anybot_store::scratch::path("server-tests", "video");
         let video = HandVideo::new(
             Arc::new(FakeScreen::demo()),
             Arc::new(Encoders::broken("offline")),

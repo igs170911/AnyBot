@@ -12,6 +12,7 @@ async fn rig(name: &str) -> (Client, i64, std::path::PathBuf) {
     // next to the data folder, not inside it: AnyBot's own data is never shown
     let data = c.db.path().parent().unwrap().to_path_buf();
     let work = std::path::PathBuf::from(format!("{}-work", data.display()));
+    anybot_store::scratch::track(&work);
     std::fs::create_dir_all(work.join("sub")).unwrap();
     std::fs::write(work.join("note.txt"), "made by the bot").unwrap();
     std::fs::write(work.join("sub/deep.md"), "# deep").unwrap();

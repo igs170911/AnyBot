@@ -5,10 +5,7 @@ use std::path::{Path, PathBuf};
 use super::{Grant, plan, real};
 
 fn tree(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/sandbox-tests")
-        .join(format!("plan-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = anybot_store::scratch::path("sandbox-tests", &format!("plan-{name}"));
     for sub in ["home/work/src", "home/.ssh", "home/docs"] {
         std::fs::create_dir_all(d.join(sub)).unwrap();
     }

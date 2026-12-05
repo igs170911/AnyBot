@@ -200,8 +200,7 @@ mod tests {
     // FR-mach-23
     #[test]
     fn a_computer_with_no_display_socket_reports_no_screen() {
-        let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/server-tests/display");
-        let _ = std::fs::remove_dir_all(&base);
+        let base = anybot_store::scratch::path("server-tests", "display");
         let (x11, run) = (base.join("x11"), base.join("run"));
         std::fs::create_dir_all(run.join("1000")).unwrap();
         std::fs::create_dir_all(&x11).unwrap();
@@ -224,9 +223,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_folder_that_never_paired_cannot_just_run() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/server-tests/hand-unpaired");
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = anybot_store::scratch::path("server-tests", "hand-unpaired");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("master.key"), "ab".repeat(32)).unwrap();
         let err = join(&dir, None, std::future::ready(())).await.unwrap_err();

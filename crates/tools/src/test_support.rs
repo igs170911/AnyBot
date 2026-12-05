@@ -3,9 +3,6 @@
 //! permit check that takes any permit (enable the `test-support` feature).
 //! Never in a build of the program.
 
-use std::path::Path;
-use std::sync::atomic::{AtomicU32, Ordering};
-
 use anybot_store::{BotModel, Db, NewBot, NewProvider};
 use serde_json::Value;
 
@@ -39,15 +36,9 @@ fn ok<T, E: std::fmt::Debug>(r: Result<T, E>, what: &str) -> T {
     }
 }
 
-static COUNTER: AtomicU32 = AtomicU32::new(0);
-
 /// A fresh database under the workspace's `target/`.
 pub fn temp_db(name: &str) -> Db {
-    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/agent-tests")
-        .join(format!("{name}-{}-{n}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = anybot_store::scratch::path("agent-tests", name);
     ok(Db::open(&dir), "open the test database")
 }
 
