@@ -230,14 +230,18 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         let (seen, hit, _) = aim(s, ctx, args, false).await?;
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
         let what = hit.describe();
+        let field = hit.el.as_ref().map(|e| e.el.key.clone());
         send(
             s,
             Act::Type {
-                text: typed,
+                text: typed.clone(),
                 into: hit.el.map(|e| e.el),
             },
         )
         .await?;
+        if let Some(field) = field {
+            s.expect_typed(field, typed);
+        }
         return Ok(words::done(&words::typed_into(&what)));
     }
     let front = in_front(s, ctx).await?;

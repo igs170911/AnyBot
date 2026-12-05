@@ -75,6 +75,12 @@ pub fn app_is(name: &str) -> String {
     format!("最前面的程式：{name}")
 }
 
+pub fn typed_missing(text: &str) -> String {
+    format!(
+        "上一次打的字「{text}」沒有進到欄位裡（欄位裡沒有剛打的字）；先 screenshot 看一下，再點欄位重打。"
+    )
+}
+
 pub fn title_changed(title: &str) -> String {
     format!("視窗標題換成「{title}」。")
 }

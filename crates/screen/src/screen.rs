@@ -41,6 +41,9 @@ struct Shared {
     seen_last: Mutex<Option<Frame>>,
     /// Held while the elements are read behind an action's back (#538); a look waits for it.
     reading: Arc<tokio::sync::Mutex<()>>,
+    /// Text typed into a field, to be found in it by the look read next; and a text found missing, to be told.
+    typed: Mutex<Option<crate::typed::Typed>>,
+    missed: Mutex<Option<String>>,
 }
 
 /// The screen tool's state; cheap to clone.
@@ -170,8 +173,22 @@ impl Screen {
                 Ok(h) => h,
                 Err(_) => reading.lock_owned().await,
             };
-            let _ = s.settled().await;
+            if let Ok(shot) = s.settled().await
+                && let Some(t) = lock(&s.shared.typed).take()
+            {
+                *lock(&s.shared.missed) = crate::typed::missing(&t, &shot);
+            }
         });
+    }
+
+    /// Text was typed into the field `field`: the look read next checks that it is there (#564).
+    pub(crate) fn expect_typed(&self, field: String, text: String) {
+        *lock(&self.shared.typed) = Some(crate::typed::Typed { field, text });
+    }
+
+    /// The text a look found missing from the field it was typed into, once.
+    pub(crate) fn take_missed(&self) -> Option<String> {
+        lock(&self.shared.missed).take()
     }
 
     /// The last full look while it may still be used for what an action points at: not old, with elements, and with
@@ -201,8 +218,10 @@ impl Screen {
                 t.saw_front(f);
             }
         }
+        let missed = self.take_missed();
         self.read_behind();
         crate::Outcome {
+            missed,
             what,
             before: front_before,
             now: front,

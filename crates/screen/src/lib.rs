@@ -31,6 +31,7 @@ mod table;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 mod tool;
+mod typed;
 #[cfg(target_os = "linux")]
 mod wlr;
 #[cfg(target_os = "linux")]

@@ -94,7 +94,14 @@ async fn screenshot(s: &Screen, ctx: &ToolContext) -> Result<ToolOutput, String>
     };
     s.ask(ctx, "look", &f).await?;
     let seen = s.look(ctx).await?;
-    Ok(report(ctx, &seen, &[], false).await)
+    let missed: Vec<String> = s
+        .take_missed()
+        .iter()
+        .map(|m| words::typed_missing(m))
+        .collect();
+    let mut out = report(ctx, &seen, &missed, false).await;
+    out.is_error |= !missed.is_empty();
+    Ok(out)
 }
 
 /// A region of the screen, enlarged to read small text.
@@ -143,7 +150,10 @@ async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOut
         // an action answers in words at once; the picture and the numbers are read behind its back for the next look (#538)
         _ => {
             let what = step(s, ctx, action, args).await?;
-            Ok(ToolOutput::ok(s.outcome(ctx, what).await.text()))
+            let o = s.outcome(ctx, what).await;
+            let mut out = ToolOutput::ok(o.text());
+            out.is_error = o.failed();
+            Ok(out)
         }
     }
 }

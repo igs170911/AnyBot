@@ -15,12 +15,18 @@ pub struct Outcome {
     pub now: Option<App>,
     /// Whether the screen looks different than just before the action; `None` when that cannot be told.
     pub moved: Option<bool>,
+    /// Text an earlier `type` put in a field that the look after it did not find there (#564): the action counts as failed.
+    pub missed: Option<String>,
 }
 
 impl Outcome {
     /// The lines the model reads.
     pub fn text(&self) -> String {
-        let mut out = vec![self.what.clone()];
+        let mut out = Vec::new();
+        if let Some(m) = &self.missed {
+            out.push(words::typed_missing(m));
+        }
+        out.push(self.what.clone());
         if let (Some(b), Some(n)) = (&self.before, &self.now) {
             if b.program != n.program {
                 out.push(words::front_changed(&b.program, &n.program));
@@ -37,6 +43,11 @@ impl Outcome {
             out.push(words::front_now(&n.program, &n.title));
         }
         out.join("\n")
+    }
+
+    /// Whether the model is told this as a failure.
+    pub fn failed(&self) -> bool {
+        self.missed.is_some()
     }
 }
 
@@ -59,6 +70,7 @@ mod tests {
             before: Some(app("writer", "a.odt")),
             now: Some(app("soffice", "Save")),
             moved: Some(true),
+            missed: None,
         };
         let t = o.text();
         assert!(t.starts_with("已經按了 ctrl+s。"));
@@ -74,5 +86,12 @@ mod tests {
         let t = same.text();
         assert!(t.contains(&words::title_changed("b.odt")) && t.contains(words::SAME_SCREEN));
         assert_eq!(Outcome::default().text(), "");
+        let missed = Outcome {
+            what: "已經按了 Tab。".into(),
+            missed: Some("王小明".into()),
+            ..Outcome::default()
+        };
+        assert!(missed.failed() && missed.text().starts_with(&words::typed_missing("王小明")));
+        assert!(!same.failed());
     }
 }

@@ -314,3 +314,38 @@ async fn a_number_from_a_look_before_the_screen_changed_does_not_click_what_is_t
         .any(|a| matches!(a, Act::Click { element: Some(e), .. } if e.key == "b1"));
     assert!(hit);
 }
+
+// FR-scr-5
+#[tokio::test]
+async fn text_that_did_not_get_into_its_field_is_told_by_the_next_look_as_a_failure() {
+    let w = open_world("screen-typed-check").await;
+    let first = w.shot().await;
+    let disp = num(&first.text, "Display");
+    // English and Chinese that get in: nothing is said
+    for text in ["ming@example.test", "王小明"] {
+        let out = w
+            .call(json!({"action": "type", "id": disp, "text": text}))
+            .await;
+        assert!(!out.is_error, "{}", out.text);
+        let look = w.shot().await;
+        assert!(
+            !look.is_error && !look.text.contains("沒有進到欄位"),
+            "{}",
+            look.text
+        );
+    }
+    // keys that do not get in: the next look says so, and counts as failed
+    w.fake.set_deaf(true);
+    let out = w
+        .call(json!({"action": "type", "id": disp, "text": "陳大文"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    let look = w.shot().await;
+    assert!(
+        look.is_error && look.text.contains("陳大文") && look.text.contains("沒有進到欄位"),
+        "{}",
+        look.text
+    );
+    // told once
+    assert!(!w.shot().await.is_error);
+}
