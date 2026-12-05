@@ -17,6 +17,7 @@ import { useInstall } from "../../lib/install";
 import { go } from "../../lib/router";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { botPack } from "../../ui/useBotPack";
+import { usePopover } from "../../ui/usePopover";
 import { InstallCard } from "../pwa/InstallCard";
 import { InstallDialog } from "../pwa/InstallDialog";
 import { BotFilter } from "./BotFilter";
@@ -27,7 +28,6 @@ import { GroupNameDialog } from "./GroupNameDialog";
 import { NewDialog, type NewKind } from "./NewDialog";
 import { byActivity, FILTER_FROM, matchBots } from "./railState";
 import type { Answering } from "./useAnswering";
-import { usePopover } from "./usePopover";
 import { YouMenu } from "./YouMenu";
 import "./shell.css";
 import { IconButton } from "../../ui/IconButton";
@@ -51,7 +51,7 @@ export const VIEWS: {
     id: "automation",
     label: "shell.views.automation",
     Icon: Workflow,
-    ready: false,
+    ready: true,
   },
   // no rail entry for now (user, 12-04): it comes back as the calendar in M5;
   // the page and its route stay so old links still open it

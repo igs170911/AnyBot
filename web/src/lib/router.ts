@@ -12,6 +12,8 @@ export type Route =
       note?: number;
       /** The Bot of `#/memory/bot/<id>`. */
       memoryBot?: number;
+      /** The workflow of `#/automation/<id>`. */
+      flow?: number;
       /** `#/live/<thread>/<source>`: one picture of a conversation in a window of its own. */
       live?: { thread: number; source: string };
     }
@@ -49,6 +51,11 @@ export function parseRoute(hash: string): Route {
     return ofBot
       ? { page: "chat", view: "memory", memoryBot: id }
       : { page: "chat", view: "memory", note: id };
+  }
+  if (parts[0] === "automation") {
+    const n = Number(parts[1]);
+    const flow = Number.isInteger(n) && n > 0 ? n : undefined;
+    return { page: "chat", view: "automation", flow };
   }
   return { page: "chat", view: parts[0] ?? "" };
 }

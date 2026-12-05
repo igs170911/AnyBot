@@ -49,6 +49,9 @@ const FilesPage = later(() =>
 const ManageShell = later(() =>
   import("./features/manage/ManageShell").then((m) => m.ManageShell),
 );
+const FlowsRoute = later(() =>
+  import("./features/flows/FlowsRoute").then((m) => m.FlowsRoute),
+);
 const MemoryRoute = later(() =>
   import("./features/memory/MemoryRoute").then((m) => m.MemoryRoute),
 );
@@ -188,6 +191,7 @@ function AppBody() {
           if (view === "activity") return <TasksPage bots={bots} tab="tasks" />;
           if (view === "usage") return <TasksPage bots={bots} tab="usage" />;
           if (view === "memory") return <MemoryRoute />;
+          if (view === "automation") return <FlowsRoute bots={bots} />;
           if (view === "outputs") return <FilesPage bots={bots} />;
           return null;
         }}

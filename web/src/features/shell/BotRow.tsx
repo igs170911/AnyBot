@@ -6,9 +6,9 @@ import { plainText } from "../../lib/plainText";
 import { go } from "../../lib/router";
 import { useBotDelete } from "../../ui/BotDelete";
 import { RowButton } from "../../ui/RowButton";
+import { usePopover } from "../../ui/usePopover";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import type { Answering } from "./useAnswering";
-import { usePopover } from "./usePopover";
 
 /** The yellow dot (waiting for you) or the blue one (unread) at the right of a Bot. */
 function BotDot({ bot, current }: { bot: Bot; current?: number }) {

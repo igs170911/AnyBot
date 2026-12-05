@@ -1,0 +1,669 @@
+/* The workflow canvas (wiki 18, ui-v9-auto-flow.png): a full-window tool. */
+
+.pg-full:has(> .pg-col > .fl-canvas) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.pg-full:has(> .pg-col > .fl-canvas) > .pg-col {
+  height: 100%;
+  gap: 0;
+}
+
+.fl-canvas {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.fl-canvas > .empty-state {
+  margin: auto;
+}
+
+.fl-top {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  pointer-events: none;
+}
+
+.fl-top > * {
+  pointer-events: auto;
+}
+
+.fl-top-fill {
+  flex: 1;
+  pointer-events: none;
+}
+
+.fl-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1);
+  border-radius: var(--r1);
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+
+.fl-name-btn:hover {
+  background: var(--raise);
+}
+
+.fl-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* the board: dots that move and scale with the view (set inline) */
+.fl-board {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--line) 1.4px, transparent 1.5px);
+  touch-action: none;
+  user-select: none;
+  cursor: default;
+}
+
+.fl-board.tool-hand,
+.fl-board.panning {
+  cursor: grab;
+}
+
+.fl-board.tool-pen,
+.fl-board.tool-sticky,
+.fl-board.tool-shape,
+.fl-board.tool-text {
+  cursor: crosshair;
+}
+
+.fl-world {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.fl-edges {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.fl-edge-line {
+  fill: none;
+  stroke: var(--sub);
+  stroke-width: 1.5;
+}
+
+.fl-edge-line.drag {
+  stroke: var(--acc);
+  stroke-dasharray: 4 4;
+}
+
+.fl-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  cursor: pointer;
+}
+
+.fl-edge.sel .fl-edge-line {
+  stroke: var(--acc);
+  stroke-width: 2.5;
+}
+
+/* a card: the same size as CARD_W × CARD_H in geometry.ts */
+.fl-card {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 240px;
+  height: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  cursor: grab;
+}
+
+.fl-card.sel {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--acc-soft);
+}
+
+.fl-card.hit {
+  box-shadow: 0 0 0 2px var(--amber);
+}
+
+.fl-card.waiting {
+  border: 2px solid var(--st-wait);
+}
+
+.fl-card.broken {
+  border-color: var(--st-error);
+}
+
+.fl-card.faded {
+  opacity: 0.45;
+}
+
+.fl-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.fl-card-kind {
+  flex: 1;
+}
+
+.fl-card-body {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.fl-card-face {
+  flex: none;
+  display: inline-flex;
+}
+
+.fl-card-lines {
+  min-width: 0;
+}
+
+.fl-card-title,
+.fl-card-sub,
+.fl-card-error {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fl-card-title {
+  font-weight: 600;
+}
+
+.fl-card-sub {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.fl-card-error {
+  color: var(--st-error);
+  font-size: var(--fs-caption);
+}
+
+/* the dots: a line goes in on the left and out of the right */
+.fl-in,
+.fl-port {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--rpill);
+  background: var(--card);
+  border: 2px solid var(--sub);
+  transform: translate(-50%, -50%);
+}
+
+.fl-in {
+  left: 0;
+  top: 50%;
+  border-color: var(--line);
+}
+
+.fl-port {
+  left: 100%;
+  top: 50%;
+  cursor: crosshair;
+}
+
+.fl-port.yes {
+  top: 40%;
+  border-color: var(--st-ok);
+}
+
+.fl-port.no {
+  top: 72%;
+  border-color: var(--st-error);
+}
+
+.fl-port:hover {
+  background: var(--acc);
+  border-color: var(--acc);
+}
+
+.fl-port-label {
+  position: absolute;
+  right: 14px;
+  top: -6px;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  pointer-events: none;
+}
+
+/* what floats on the board */
+.fl-float {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  box-shadow: var(--pop-shadow);
+}
+
+.fl-corner {
+  position: absolute;
+  left: var(--s3);
+  bottom: var(--s3);
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+}
+
+.fl-zoom {
+  display: flex;
+  align-items: center;
+  padding: 2px;
+}
+
+.fl-zoom-pct {
+  min-width: 48px;
+  text-align: center;
+  font-size: var(--fs-caption);
+}
+
+.fl-map {
+  display: block;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r1);
+  cursor: pointer;
+}
+
+.fl-map-card {
+  fill: var(--sub);
+  opacity: 0.5;
+}
+
+.fl-map-note {
+  fill: var(--note-yellow);
+}
+
+.fl-map-view {
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 1.5;
+}
+
+/* centred without a transform: a transform would trap the fixed popovers inside it */
+.fl-tools {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--s3);
+  z-index: 2;
+  width: fit-content;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+}
+
+.fl-tools .fl-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 var(--s1);
+  background: var(--line);
+}
+
+.fl-phone-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 「＋ 新增節點」: four groups of kinds, searchable */
+.fl-palette {
+  width: 460px;
+  max-height: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  z-index: 20;
+}
+
+.fl-palette-group h3 {
+  margin-bottom: var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  font-weight: 400;
+}
+
+.fl-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s1);
+}
+
+.fl-palette-item {
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+
+/* the selected card's settings: a panel at the right of the board */
+.fl-side {
+  position: absolute;
+  top: 64px;
+  right: var(--s3);
+  bottom: 80px;
+  z-index: 2;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fl-side-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.fl-side-head h2 {
+  flex: 1;
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+
+.fl-side-body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+}
+
+.fl-side-body > .btn {
+  align-self: flex-start;
+}
+
+.fl-tried p {
+  white-space: pre-wrap;
+}
+
+.fl-tried a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.fl-files {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: var(--s1);
+}
+
+.fl-files li,
+.fl-file-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.fl-file-pick {
+  display: flex;
+  flex-direction: column;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: var(--s2);
+}
+
+.fl-file-row {
+  padding: var(--s1);
+  border-radius: var(--r1);
+}
+
+.fl-file-row span {
+  flex: 1;
+}
+
+.fl-file-row[aria-pressed="true"] {
+  background: var(--raise);
+  font-weight: 600;
+}
+
+/* notes: only for people, never run (FR-wf-14) */
+.fl-note {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+
+.fl-note.sticky {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s2);
+  border-radius: var(--r1);
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+  cursor: grab;
+}
+
+.fl-note.text {
+  padding: 2px;
+  font-size: var(--fs-section);
+  cursor: grab;
+}
+
+.fl-note.shape {
+  border: 2px solid var(--ink);
+  border-radius: var(--r2);
+  cursor: grab;
+}
+
+.fl-note.pen {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.fl-note.pen polyline {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: stroke;
+  cursor: grab;
+}
+
+.fl-note.sel {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+.fl-note.pen.sel polyline {
+  stroke-width: 4;
+}
+
+.fl-note.hit {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.fl-note-text {
+  flex: 1;
+  overflow: hidden;
+  white-space: pre-wrap;
+}
+
+.fl-note-by {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.fl-note .ui-field {
+  flex: 1;
+}
+
+.fl-note-edit {
+  height: 100%;
+}
+
+.fl-swatches {
+  display: flex;
+  gap: var(--s1);
+}
+
+.fl-swatch {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--rpill);
+  border: 1px solid var(--line);
+}
+
+.fl-swatch[aria-checked="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* 搜尋 above the toolbar */
+.fl-search-pop {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  width: 360px;
+  padding: var(--s1);
+  z-index: 20;
+}
+
+.fl-search-pop .ui-search {
+  flex: 1;
+}
+
+.fl-search-count {
+  min-width: 48px;
+  text-align: right;
+  font-size: var(--fs-caption);
+}
+
+.fl-actions {
+  display: flex;
+  gap: var(--s1);
+}
+
+/* 等你確認 / 中斷了: a strip at the top middle of the canvas */
+.fl-runbar-slot {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.fl-runbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  background: var(--card);
+  border: 2px solid var(--st-wait);
+  border-radius: var(--r2);
+  box-shadow: var(--pop-shadow);
+  pointer-events: auto;
+}
+
+.fl-runbar.waiting svg {
+  color: var(--st-wait);
+}
+
+.fl-runbar.stopped {
+  border-color: var(--st-error);
+}
+
+.fl-runbar.stopped svg {
+  color: var(--st-error);
+}
+
+/* 執行紀錄 */
+.fl-runs,
+.fl-steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.fl-runs {
+  gap: var(--s3);
+}
+
+.fl-run {
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.fl-run-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-bottom: var(--s1);
+}
+
+.fl-run-head .sub {
+  flex: 1;
+}
+
+.fl-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding: var(--s1) 0;
+}
+
+.fl-step-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fl-step-title {
+  display: flex;
+  gap: var(--s1);
+}
+
+.fl-step-out {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fl-versions {
+  display: flex;
+  flex-direction: column;
+}
