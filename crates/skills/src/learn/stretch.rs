@@ -14,8 +14,7 @@ pub const ACTING: &[&str] = &[
     "shell",
     "terminal",
     "use_machine",
-    "web_fetch",
-    "edit",
+    "edit_file",
 ];
 
 /// How many acting steps that worked make a job worth looking back at.

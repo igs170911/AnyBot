@@ -224,11 +224,11 @@ pub(super) const ADMIN: [EventDef; 37] = [
     ),
     ev(
         "memory.noted",
-        "the background tidying wrote notes after a conversation (shown in the chat as a margin note)",
+        "the background tidying wrote notes, found a candidate rule or offered a learned skill after a conversation (shown in the chat as a margin note)",
         &[f(
             "items",
             Ts(
-                "{ note_id: number; title: string; action: \"add\" | \"append\" | \"update\" | \"stale\"; version: number | null; before: number | null; text: string }[]",
+                "{ note_id: number; title: string; action: \"add\" | \"append\" | \"update\" | \"stale\" | \"rule\" | \"skill\"; version: number | null; before: number | null; text: string }[]",
             ),
         )],
     ),
