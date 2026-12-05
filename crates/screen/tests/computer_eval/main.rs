@@ -15,6 +15,7 @@ mod browser;
 mod files;
 mod harness;
 mod office;
+mod shop;
 mod signup;
 
 #[tokio::test]
@@ -90,5 +91,13 @@ async fn a_file_is_opened_through_the_dialog_and_the_save_question_is_answered()
 async fn a_sign_up_form_is_filled_in_one_batch_and_the_code_is_handed_over() {
     let mut eval = harness::Eval::start("signup").await;
     signup::sign_up(&mut eval).await;
+    eval.finish();
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
+async fn the_persons_own_browser_is_used_signed_in_and_the_payment_is_handed_over() {
+    let mut eval = harness::Eval::start("shop").await;
+    shop::buy_signed_in(&mut eval).await;
     eval.finish();
 }

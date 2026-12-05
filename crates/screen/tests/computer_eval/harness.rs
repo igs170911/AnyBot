@@ -69,11 +69,17 @@ fn window_pids() -> std::collections::HashSet<i64> {
 }
 
 /// Whether the process `pid` was started by this evaluation: every program it opens gets the evaluation's own
-/// settings folder in `XDG_CONFIG_HOME`, so a window someone else opened meanwhile is never taken for one of ours.
+/// settings folder in `XDG_CONFIG_HOME` and starts in this crate's folder (Chromium writes over its environment, so
+/// the folder is what is left of it), so a window someone else opened meanwhile is never taken for one of ours.
 fn started_here(pid: i64, config: &Path) -> bool {
     let want = format!("XDG_CONFIG_HOME={}", config.display());
-    std::fs::read(format!("/proc/{pid}/environ"))
-        .is_ok_and(|env| env.split(|b| *b == 0).any(|v| v == want.as_bytes()))
+    let env = std::fs::read(format!("/proc/{pid}/environ"))
+        .is_ok_and(|env| env.split(|b| *b == 0).any(|v| v == want.as_bytes()));
+    let here = std::fs::read_link(format!("/proc/{pid}/cwd"))
+        .ok()
+        .zip(Path::new(env!("CARGO_MANIFEST_DIR")).canonicalize().ok())
+        .is_some_and(|(cwd, crate_dir)| cwd == crate_dir);
+    env || here
 }
 
 impl Drop for Eval {
