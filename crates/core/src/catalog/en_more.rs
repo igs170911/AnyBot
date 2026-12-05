@@ -461,4 +461,27 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.backup_dir_bad",
         "Write the whole path of the folder (starting with /)",
     ),
+    ("settings.backup.auto.label", "Back up every day"),
+    (
+        "settings.backup.auto.help",
+        "Back everything up at the time below",
+    ),
+    ("settings.backup.time.label", "Time"),
+    (
+        "settings.backup.time.help",
+        "When to back up each day, 24-hour clock",
+    ),
+    ("settings.backup.dir.label", "Folder"),
+    (
+        "settings.backup.dir.help",
+        "Empty keeps them in backups/ of the data folder; an external disk or NAS works too",
+    ),
+    (
+        "err.backup_time_bad",
+        "Write the time like 04:00 (24-hour clock)",
+    ),
+    (
+        "err.backup_failed",
+        "The backup was not made; the reason is under the last backup",
+    ),
 ];

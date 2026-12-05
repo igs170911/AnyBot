@@ -2,6 +2,7 @@
 
 mod api;
 mod auth;
+mod backup;
 mod error;
 mod flow_hands;
 mod gateway;
@@ -13,6 +14,7 @@ mod listen;
 mod logs;
 mod push;
 mod reach;
+mod restart;
 mod screen_here;
 mod screen_hold;
 mod state;
@@ -36,6 +38,7 @@ pub use auth::{ResetError, reset_password};
 pub use hand::join;
 pub use listen::{FALLBACK_PORTS, bind};
 pub use logs::Logs;
+pub use restart::Restart;
 pub use state::AppState;
 
 /// Folder of the generated TypeScript, from the repository root.
@@ -92,7 +95,13 @@ pub async fn serve(
         eprintln!("starting the workflows failed: {e}");
     }
     // scheduled workflows run when their time comes, once however late (FR-sch-4, 8)
-    api::schedule_timer(&state).spawn();
+    // and the daily backup on the same timer and job table (FR-set-22)
+    let daily = std::sync::Arc::new(backup::Daily {
+        db: state.db().clone(),
+    });
+    api::schedule_timer(&state)
+        .with_job(backup::JOB_KIND, daily)
+        .spawn();
     tokio::spawn(machine_events(state.clone()));
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));

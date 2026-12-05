@@ -373,4 +373,6 @@ export const err: Messages["err"] = {
     "This backup is from another computer; enter its recovery key",
   backup_not_found: "That backup is not there",
   backup_dir_bad: "Write the whole path of the folder (starting with /)",
+  backup_time_bad: "Write the time like 04:00 (24-hour clock)",
+  backup_failed: "The backup was not made; the reason is under the last backup",
 };

@@ -273,4 +273,18 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.backup_not_found", "找不到這份備份"),
     ("err.backup_dir_bad", "資料夾要寫完整路徑（從 / 開始）"),
+    ("settings.backup.auto.label", "每天自動備份"),
+    (
+        "settings.backup.auto.help",
+        "在下面的時間把所有東西備份一份",
+    ),
+    ("settings.backup.time.label", "時間"),
+    ("settings.backup.time.help", "每天幾點備份，24 小時制"),
+    ("settings.backup.dir.label", "資料夾"),
+    (
+        "settings.backup.dir.help",
+        "空著就存在資料夾的 backups/；可以填外接硬碟或 NAS",
+    ),
+    ("err.backup_time_bad", "時間要寫成 04:00 這樣（24 小時制）"),
+    ("err.backup_failed", "備份沒做成，原因寫在「上次備份」"),
 ];

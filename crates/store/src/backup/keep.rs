@@ -1,5 +1,7 @@
 //! Which backups are kept: the newest of each of the last 7 days that have
-//! one, then the newest of each of the 4 weeks before them (FR-set-22).
+//! one (every one of the newest day, so a backup made by hand is not lost to
+//! the next one that day), then the newest of each of the 4 weeks before
+//! them (FR-set-22).
 
 use super::BackupInfo;
 
@@ -24,6 +26,8 @@ pub fn kept(all: &[BackupInfo], day_of: &dyn Fn(i64) -> i64) -> Vec<(BackupInfo,
         if days.len() < DAYS_KEPT {
             if !days.contains(&day) {
                 days.push(day);
+                out.push((b.clone(), false));
+            } else if days.len() == 1 {
                 out.push((b.clone(), false));
             }
             continue;
@@ -70,7 +74,9 @@ mod tests {
             .collect();
         assert_eq!(
             days,
-            ["100-9", "99-4", "98-4", "97-4", "96-4", "95-4", "94-4"]
+            [
+                "100-9", "100-4", "99-4", "98-4", "97-4", "96-4", "95-4", "94-4"
+            ]
         );
         let weeks: Vec<_> = keep
             .iter()
@@ -79,7 +85,7 @@ mod tests {
             .collect();
         // the Sundays of the four weeks before the week of day 94
         assert_eq!(weeks, [87, 80, 73, 66]);
-        assert_eq!(keep.len(), DAYS_KEPT + WEEKS_KEPT);
+        assert_eq!(keep.len(), DAYS_KEPT + 1 + WEEKS_KEPT);
     }
 
     #[test]

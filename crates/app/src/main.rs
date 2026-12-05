@@ -58,7 +58,11 @@ where
             let opened = data_dir::open(&dir)?;
             let db = anybot_store::Db::open(opened.path())
                 .map_err(|e| format!("cannot open the database: {e}"))?;
-            serve_forever(&db, opened.path())
+            if serve_forever(&db, opened.path())? {
+                drop(opened);
+                return restart_self();
+            }
+            Ok(())
         }
     }
 }
@@ -91,8 +95,22 @@ fn setting(
         .map_err(|e| format!("cannot read setting {key}: {e}"))
 }
 
-/// Start the HTTP server and block until a stop signal arrives.
-fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), String> {
+/// Start this program again in the same process, with the same arguments
+/// (after a restore, FR-set-24): same process id, so whatever started it
+/// still sees it running; every file and socket is closed on the way.
+fn restart_self() -> Result<(), String> {
+    use std::os::unix::process::CommandExt;
+    let me = std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
+    println!("restarting");
+    let e = std::process::Command::new(me)
+        .args(std::env::args_os().skip(1))
+        .exec();
+    Err(format!("cannot restart: {e}"))
+}
+
+/// Start the HTTP server and block until a stop signal arrives or a restart
+/// is asked for; whether it was a restart.
+fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<bool, String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -123,13 +141,23 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
             anybot_core::PRODUCT_NAME,
             dir.display()
         );
-        anybot_server::serve(
-            listener,
-            anybot_server::AppState::new(db.clone(), anybot_store::Vault::for_data_dir(dir)),
-            stop,
-        )
-        .await
-        .map_err(|e| format!("server stopped: {e}"))
+        let state =
+            anybot_server::AppState::new(db.clone(), anybot_store::Vault::for_data_dir(dir));
+        let restart = state.restart().clone();
+        let asked = restart.requested();
+        let end = async move {
+            tokio::select! {
+                () = stop => {}
+                () = asked => println!("restart asked for, shutting down"),
+            }
+        };
+        anybot_server::serve(listener, state.clone(), end)
+            .await
+            .map_err(|e| format!("server stopped: {e}"))?;
+        if restart.wanted() {
+            state.close_all().await;
+        }
+        Ok(restart.wanted())
     })
 }
 

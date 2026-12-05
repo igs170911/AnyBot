@@ -336,4 +336,6 @@ export const err = {
   restore_need_key: "這是別台電腦的備份，要輸入它的還原金鑰",
   backup_not_found: "找不到這份備份",
   backup_dir_bad: "資料夾要寫完整路徑（從 / 開始）",
+  backup_time_bad: "時間要寫成 04:00 這樣（24 小時制）",
+  backup_failed: "備份沒做成，原因寫在「上次備份」",
 };
