@@ -6,6 +6,7 @@ mod posts;
 #[cfg(test)]
 mod tests;
 
+use anybot_browser::Display;
 use anybot_store::NewEvent;
 use axum::extract::{Path, State};
 use axum::routing::{get, put};
@@ -40,8 +41,14 @@ async fn overview(State(state): State<AppState>) -> Result<Json<Value>, ApiError
             })
         })
         .collect();
+    // where the Bot's browser shows its windows: on a screen of its own, or headless and why (#532)
+    let headless = match state.browser().display() {
+        Display::Own => Value::Null,
+        Display::Headless(why) => json!(why.code()),
+    };
     Ok(Json(json!({
         "available": state.browser().executable().is_some(),
+        "headless": headless,
         "profiles": profiles,
     })))
 }

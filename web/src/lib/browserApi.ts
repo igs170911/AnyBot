@@ -12,6 +12,8 @@ export type BrowserProfile = {
 export type BrowserOverview = {
   /** Whether a Chromium-family browser is installed on this machine. */
   available: boolean;
+  /** Why the Bot's browser runs headless instead of on a screen of its own (`null`: it does not). */
+  headless?: "mac" | "no_screen" | null;
   profiles: BrowserProfile[];
 };
 

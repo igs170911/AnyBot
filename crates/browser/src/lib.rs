@@ -34,6 +34,7 @@ pub use follow::LiveEvent;
 pub use guard::hard_block;
 pub use input::send_input;
 pub use instance::{Instance, Tab};
+pub use launch::{Display, HeadlessWhy};
 pub use live::{Frame, Screencast};
 pub use page::{Caller, DialogInfo, Page, PageState};
 pub use pool::{Browser, Owner, TabView};

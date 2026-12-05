@@ -1,4 +1,5 @@
-//! What a tab says about itself: no "HeadlessChrome" in the user agent or the client hints.
+//! What a tab says about itself (#532): an ordinary windowed Chromium on its own screen, with
+//! nothing disguised: no "HeadlessChrome", the browser's own brands, `navigator.webdriver` as it is.
 
 use serde_json::json;
 
@@ -31,9 +32,20 @@ async fn a_tab_does_not_say_headless() {
         .ok()
         .and_then(|v| v.as_str().map(str::to_owned))
         .unwrap_or_default();
+    // the windowed browser is not dressed up as Google Chrome: it says what it is
     assert!(
-        hints.contains("Google Chrome") && !hints.contains("Headless"),
+        hints.contains("Chromium") && !hints.contains("Headless"),
         "{hints}"
     );
+    // a window on a screen of its own, the same size as an ordinary desktop
+    let screen = page.evaluate("screen.width + 'x' + screen.height").await;
+    assert_eq!(
+        screen
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .as_deref(),
+        Some("1920x1080")
+    );
+    assert_eq!(c.browser().display(), anybot_browser::Display::Own);
     c.end().await;
 }

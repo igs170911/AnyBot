@@ -29,9 +29,9 @@ const BOTS = {
 };
 const profile = { id: 1, name: "Work", created_ms: 0, bots: [7] };
 
-function routes(available: boolean) {
+function routes(available: boolean, headless: string | null = null) {
   return {
-    "GET /browser": { available, profiles: [profile] },
+    "GET /browser": { available, headless, profiles: [profile] },
     "GET /bots": BOTS,
     "GET /settings/:key": { value: 12, source: "default" },
   };
@@ -45,6 +45,29 @@ describe("BrowserCard", () => {
     expect(
       await screen.findByText(t("security.browser.noBrowser")),
     ).toBeTruthy();
+  });
+
+  // #532: headless is the fallback, and it says why
+  it("says_why_the_browser_runs_headless_and_nothing_when_it_has_its_own_screen", async () => {
+    fakeApi(routes(true, "no_screen"));
+    render(<BrowserCard />);
+    expect(
+      await screen.findByText(t("security.browser.headlessNoScreen")),
+    ).toBeTruthy();
+    cleanup();
+    fakeApi(routes(true, "mac"));
+    render(<BrowserCard />);
+    expect(
+      await screen.findByText(t("security.browser.headlessMac")),
+    ).toBeTruthy();
+    cleanup();
+    fakeApi(routes(true));
+    render(<BrowserCard />);
+    await screen.findByText("Work");
+    expect(screen.queryByText(t("security.browser.headlessMac"))).toBeNull();
+    expect(
+      screen.queryByText(t("security.browser.headlessNoScreen")),
+    ).toBeNull();
   });
 
   // FR-br-2
