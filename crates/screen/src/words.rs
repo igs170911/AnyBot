@@ -15,7 +15,7 @@ pub const NOTE_KEYS: &str =
     "key 和沒有指定欄位的 type 只會送到截圖時最前面的程式；中途換了程式就不送。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟可以用 batch 一次做完，每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
 pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。其他事情自己決定，不要問。不要替他打密碼。";
-pub const NOTE_OPEN: &str = "要開程式（瀏覽器、LibreOffice…）、或用程式打開檔案或網頁給使用者看：一律用 open_app，app 寫程式名（例如 chromium），要開檔案就加 file（檔案路徑，要有讀取權限），要開網頁就把網址（https://…）放在 file；不要用 shell 開有視窗的程式，會被沙盒擋掉。要用別台機器的螢幕就加 machine。";
+pub const NOTE_OPEN: &str = "要開程式（瀏覽器、LibreOffice…）、或用程式打開檔案或網頁給使用者看：一律用 open_app，app 寫程式名（例如 chromium），要開檔案就加 file（檔案路徑，要有讀取權限），要開網頁就把網址（https://…）放在 file；不要用 shell 開有視窗的程式，會被沙盒擋掉。要用別台機器的螢幕就加 machine。要用使用者的登入上網站（註冊、下單、發文、填表）：open_app 打開使用者平常的瀏覽器（例如 chromium、google-chrome），不要加任何參數，在裡面像人一樣操作。";
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";

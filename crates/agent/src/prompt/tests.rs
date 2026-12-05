@@ -69,6 +69,8 @@ fn prompt_has_instructions_and_history() {
         "附上證據",
         // only four things are handed to the person (#562)
         "送出後收不回的事才找使用者",
+        // sites with the person's login are used like a person, in the person's own browser (#563)
+        "使用者平常的瀏覽器",
     ] {
         assert!(system.contains(rule), "{rule}");
     }

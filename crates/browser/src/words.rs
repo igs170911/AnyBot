@@ -131,7 +131,7 @@ pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
     format!("已截圖 {name}（{w}×{h}{b}）")
 }
 
-pub const BROWSER_DESC: &str = "用真的瀏覽器上網：開網頁、讀內容、點、打字、上傳、下載。用 action 選動作：open、read、screenshot、tabs、back、click、hover、type、press、select、scroll、upload、download、dialog、wait、eval、sent。";
+pub const BROWSER_DESC: &str = "Bot 自己的瀏覽器（沒有使用者的登入）：查資料、讀網頁、下載公開的東西時用。要用使用者的登入、或在網站上註冊、下單、發文、填表、付款，不要用這個：用 computer 在桌面打開使用者平常的瀏覽器（open_app），像人一樣用滑鼠鍵盤操作。開網頁、讀內容、點、打字、上傳、下載都可以。用 action 選動作：open、read、screenshot、tabs、back、click、hover、type、press、select、scroll、upload、download、dialog、wait、eval、sent。";
 
 pub fn no_element(what: &str, by_id: bool) -> String {
     if by_id {
@@ -222,7 +222,7 @@ pub fn eval_result(v: &str) -> String {
     format!("結果：{v}")
 }
 
-pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。需要操作網頁時改用 browser。";
+pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。要登入或在網站上操作時，用 computer 在桌面打開使用者平常的瀏覽器做。";
 pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
 pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
 pub const FETCH_TOO_MANY_REDIRECTS: &str = "轉址超過 10 次，停下來了";
