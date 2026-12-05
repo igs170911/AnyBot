@@ -2,10 +2,14 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Manager, Runtime, Url, WebviewUrl, WebviewWindowBuilder, http};
+use tauri::{
+    AppHandle, Manager, RunEvent, Runtime, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, http,
+};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::catalog::Lang;
 use crate::setup::{self, Reply};
+use crate::tray;
 
 /// The label of the one window.
 pub const MAIN: &str = "main";
@@ -61,18 +65,62 @@ fn open_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error:
     Ok(())
 }
 
+/// The shortcut brings the window up; where the system does not allow it
+/// (Wayland), starting `anybot-desktop` again from a key binding does the same.
+fn shortcut<R: Runtime>(app: &AppHandle<R>) {
+    if let Err(e) = app.global_shortcut().register(tray::SHORTCUT) {
+        eprintln!(
+            "anybot-desktop: shortcut {} not available: {e}",
+            tray::SHORTCUT
+        );
+    }
+}
+
 /// Build and run the shell until it is quit.
 pub fn run() -> tauri::Result<()> {
     let lang = Lang::of_system();
     let app = tauri::Builder::default()
+        // a second start only brings the running one up (first, before any other plugin)
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, e| {
+                    if e.state == ShortcutState::Pressed {
+                        tray::show(app);
+                    }
+                })
+                .build(),
+        )
         .register_asynchronous_uri_scheme_protocol("anybot", move |ctx, req, responder| {
             let app = ctx.app_handle().clone();
             let uri = req.uri().clone();
             // trying a host waits on the network: never on the window's thread
             std::thread::spawn(move || responder.respond(local(&app, lang, &uri)));
         })
-        .setup(|app| open_window(app.handle()))
+        .on_window_event(|w, e| {
+            // closing only hides: the shell keeps running for notifications
+            if let WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = w.hide();
+            }
+        })
+        .setup(move |app| {
+            open_window(app.handle())?;
+            tray::install(app.handle(), lang)?;
+            shortcut(app.handle());
+            Ok(())
+        })
         .build(tauri::generate_context!())?;
-    app.run(|_, _| {});
+    app.run(|app, e| on_run(app, &e));
     Ok(())
+}
+
+fn on_run<R: Runtime>(app: &AppHandle<R>, e: &RunEvent) {
+    // the Dock icon was clicked while the window was hidden
+    #[cfg(target_os = "macos")]
+    if let RunEvent::Reopen { .. } = e {
+        tray::show(app);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, e);
 }

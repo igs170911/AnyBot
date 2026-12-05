@@ -8,6 +8,7 @@ mod probe;
 mod setup;
 #[cfg(test)]
 mod test_support;
+mod tray;
 mod trust;
 
 fn main() {

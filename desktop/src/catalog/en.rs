@@ -48,4 +48,7 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ),
     ("trust.retry", "Try again"),
     ("trust.other", "Use another address"),
+    ("tray.open", "Open AnyBot"),
+    ("tray.host", "Change host…"),
+    ("tray.quit", "Quit AnyBot"),
 ];
