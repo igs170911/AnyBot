@@ -1,0 +1,129 @@
+//! The calendar of scheduled workflows (wiki 17 FR-sch-13 to 18): what ran,
+//! what was missed and what comes next in a stretch of days, and when a
+//! rule being typed into the form would run next.
+
+#[cfg(test)]
+#[path = "schedule_tests.rs"]
+mod tests;
+
+use anybot_flows::{Clock, Graph, JOB_KIND, Kind, Rule, SystemClock, Zone};
+use anybot_store::{CalendarRun, Flow, Job};
+use axum::extract::{Query, State};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use super::flows::invalid;
+use crate::error::ApiError;
+use crate::state::AppState;
+
+/// Longest stretch one request covers (a month view shows six weeks).
+const MAX_SPAN_MS: i64 = 62 * 24 * 3_600_000;
+/// Most upcoming times listed per schedule in one stretch.
+const PLANNED_KEPT: usize = 400;
+
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/schedule", get(calendar))
+        .route("/schedule/next", post(next))
+}
+
+#[derive(Deserialize)]
+struct Span {
+    from: i64,
+    to: i64,
+}
+
+/// The first Bot card in the order a run takes: whose avatar the calendar
+/// shows and what it is asked to do.
+fn first_bot(g: &Graph) -> (Option<i64>, String) {
+    g.order()
+        .into_iter()
+        .filter_map(|id| g.node(id))
+        .find_map(|n| match &n.kind {
+            Kind::Bot { bot, task, .. } => Some((Some(*bot), task.clone())),
+            _ => None,
+        })
+        .unwrap_or((None, String::new()))
+}
+
+/// One scheduled workflow and the times it comes round in the stretch.
+fn item(f: &Flow, g: &Graph, rule: &Rule, job: Option<&Job>, span: &Span, now: i64) -> Value {
+    let (bot, task) = first_bot(g);
+    let missed = g.schedule().map(|(_, m)| m);
+    let anchor = job.map_or(now, |j| j.anchor_ms);
+    let next = job.map_or_else(|| rule.next(Zone::Here, anchor, now), |j| j.next_ms);
+    let start = span.from.max(now);
+    let times = if start < span.to {
+        rule.times(Zone::Here, anchor, start - 1, span.to, PLANNED_KEPT)
+    } else {
+        anybot_flows::Times::default()
+    };
+    json!({ "id": f.id, "name": f.name, "bot": bot, "task": task, "rule": rule,
+            "missed": missed, "next_ms": next,
+            "paused": job.is_some_and(|j| j.paused_ms.is_some()),
+            "paused_why": job.map(|j| j.paused_why.clone()).unwrap_or_default(),
+            "last_ms": job.and_then(|j| j.last_ms),
+            "planned": times.kept, "planned_more": times.count - times.kept.len() })
+}
+
+fn run_view(c: &CalendarRun) -> Value {
+    let r = &c.run;
+    json!({ "id": r.id, "flow_id": r.flow_id, "by": r.by, "state": r.state, "why": r.why,
+            "unchanged": r.unchanged, "at_ms": r.started_ms.unwrap_or(r.created_ms),
+            "ended_ms": r.ended_ms, "thread_id": c.thread_id })
+}
+
+async fn calendar(
+    State(state): State<AppState>,
+    Query(span): Query<Span>,
+) -> Result<Json<Value>, ApiError> {
+    if span.to < span.from || span.to - span.from > MAX_SPAN_MS {
+        return Err(ApiError::bad("schedule_bad_span"));
+    }
+    let now = SystemClock.now_ms();
+    let jobs = state.db().jobs(JOB_KIND).await?;
+    let mut items = Vec::new();
+    let mut ids = Vec::new();
+    for f in state.db().list_flows().await? {
+        let Ok(g) = serde_json::from_str::<Graph>(&f.graph) else {
+            continue;
+        };
+        let Some((rule, _)) = g.schedule() else {
+            continue;
+        };
+        let job = jobs.iter().find(|j| j.ref_id == f.id);
+        items.push(item(&f, &g, rule, job, &span, now));
+        ids.push(f.id);
+    }
+    let runs = state.db().calendar_runs(&ids, span.from, span.to).await?;
+    let missed = state.db().calendar_missed(&ids, span.from, span.to).await?;
+    let missed: Vec<Value> = missed
+        .iter()
+        .map(|m| json!({ "flow_id": m.flow_id, "times": m.times }))
+        .collect();
+    let runs: Vec<Value> = runs.iter().map(run_view).collect();
+    Ok(Json(
+        json!({ "now_ms": now, "schedules": items, "runs": runs, "missed": missed }),
+    ))
+}
+
+#[derive(Deserialize)]
+struct NextBody {
+    rule: Value,
+}
+
+/// When a rule would run next, for the form's 「下次：…」 (FR-sch-18); a
+/// wrong rule answers with the same code saving it would.
+async fn next(Json(b): Json<NextBody>) -> Result<Json<Value>, ApiError> {
+    let rule: Rule = serde_json::from_value(b.rule).map_err(|_| ApiError::bad("flow_bad_graph"))?;
+    if let Some(p) = rule.problem() {
+        return Err(invalid(&p));
+    }
+    let now = SystemClock.now_ms();
+    match rule.next(Zone::Here, now, now) {
+        Some(t) => Ok(Json(json!({ "next_ms": t }))),
+        None => Err(ApiError::bad(anybot_flows::Invalid::RuleNever.code())),
+    }
+}

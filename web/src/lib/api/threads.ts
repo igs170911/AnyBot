@@ -76,10 +76,12 @@ export const threadsApi = {
     archived: boolean,
     before: string | null,
     limit: number,
+    /** Only a scheduled workflow's threads (true), none of them (false), or both (wiki 17 FR-sch-5). */
+    scheduled?: boolean,
   ) =>
     request<ThreadPage>(
       "GET",
-      `/bots/${botId}/threads?archived=${archived}&limit=${limit}${before ? `&before=${before}` : ""}`,
+      `/bots/${botId}/threads?archived=${archived}&limit=${limit}${before ? `&before=${before}` : ""}${scheduled === undefined ? "" : `&scheduled=${scheduled}`}`,
     ),
   createThread: (botId: number) =>
     request<ChatThread>("POST", `/bots/${botId}/threads`, {}),

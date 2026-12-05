@@ -26,6 +26,13 @@ pub struct BotActivity {
     pub line: String,
 }
 
+/// The threads a scheduled workflow's runs worked in: a workflow with a
+/// row in the background job table is a scheduled one.
+const SCHEDULED_THREADS: &str = "SELECT s.thread_id FROM flow_steps s
+     JOIN flow_runs r ON r.id = s.run_id
+     JOIN jobs j ON j.kind = 'flow' AND j.ref_id = r.flow_id
+     WHERE s.thread_id IS NOT NULL";
+
 impl Db {
     /// The latest message (yours or the reply) of every Bot that has one.
     pub async fn bot_activity(&self) -> Result<Vec<BotActivity>> {
@@ -90,6 +97,22 @@ impl Db {
         limit: u32,
         device: &str,
     ) -> Result<Vec<ThreadRow>> {
+        self.list_threads_in(bot_id, archived, None, before, limit, device)
+            .await
+    }
+
+    /// [`Db::list_threads`], also picking by `scheduled`: only the threads a
+    /// scheduled workflow started (`Some(true)`), none of them
+    /// (`Some(false)`), or both (`None`) — wiki 17 FR-sch-5.
+    pub async fn list_threads_in(
+        &self,
+        bot_id: i64,
+        archived: bool,
+        scheduled: Option<bool>,
+        before: Option<(i64, i64)>,
+        limit: u32,
+        device: &str,
+    ) -> Result<Vec<ThreadRow>> {
         let device = device.to_owned();
         self.read(move |conn| {
             let cols = THREAD_COLUMNS
@@ -108,15 +131,19 @@ impl Db {
                  WHERE t.bot_id = ?2 AND t.deleted_ms IS NULL
                    AND (t.archived_ms IS NOT NULL) = ?3
                    AND (?4 IS NULL OR t.updated_ms < ?4 OR (t.updated_ms = ?4 AND t.id < ?5))
+                   AND (?7 IS NULL OR (t.id IN ({SCHEDULED_THREADS})) = ?7)
                  ORDER BY t.updated_ms DESC, t.id DESC LIMIT ?6"
             ))?;
             let (ms, id) = before.unzip();
-            let rows = stmt.query_map(params![device, bot_id, archived, ms, id, limit], |r| {
-                Ok(ThreadRow {
-                    thread: thread_row(r)?,
-                    unread: r.get(10)?,
-                })
-            })?;
+            let rows = stmt.query_map(
+                params![device, bot_id, archived, ms, id, limit, scheduled],
+                |r| {
+                    Ok(ThreadRow {
+                        thread: thread_row(r)?,
+                        unread: r.get(10)?,
+                    })
+                },
+            )?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
         })
         .await

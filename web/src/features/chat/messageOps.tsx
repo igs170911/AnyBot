@@ -1,4 +1,5 @@
 import {
+  CalendarPlus,
   ClipboardType,
   Copy,
   GitBranch,
@@ -37,6 +38,8 @@ export type MessageOps = {
   onResume: () => void;
   /** The thread being shown, to read a step's prompt from. */
   threadId: number | null;
+  /** 「排程這則」: open the 「＋ 排程」 form with these words (wiki 17 FR-sch-19). */
+  onSchedule?: (text: string) => void;
 };
 
 export function copyItem(text: string): MenuItem {
@@ -87,4 +90,18 @@ export function forkItem(ops: MessageOps, seq: number): MenuItem {
     group: "turn",
     run: () => ops.onFork(seq),
   };
+}
+
+/** 「⋯ › 排程這則」, when the chat offers it. */
+export function scheduleItems(ops: MessageOps, text: string): MenuItem[] {
+  const go = ops.onSchedule;
+  if (!go || !text.trim()) return [];
+  return [
+    {
+      key: "schedule",
+      label: t("chat.menu.schedule"),
+      icon: CalendarPlus,
+      run: () => go(plainLines(text)),
+    },
+  ];
 }

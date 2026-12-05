@@ -1,4 +1,5 @@
 import { request } from "../request";
+import type { MissedChoice, Rule } from "./schedule";
 
 /** A card's number; cards and notes share the numbers of one workflow. */
 export type NodeId = number;
@@ -9,7 +10,13 @@ export type Judge =
 
 /** What a card does (wiki 18 FR-wf-3); the same shape as `anybot_flows::Kind`. */
 export type NodeKind =
-  | { type: "trigger"; on?: "manual" }
+  | {
+      type: "trigger";
+      on?: "manual" | "schedule";
+      /** When, for a scheduled one (wiki 17 FR-sch-2). */
+      rule?: Rule;
+      missed?: MissedChoice;
+    }
   | { type: "prompt"; text: string }
   | { type: "material"; files: string[] }
   | { type: "bot"; bot: number; task: string; files: boolean }

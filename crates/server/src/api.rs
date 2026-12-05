@@ -19,6 +19,7 @@ mod machines;
 mod memory;
 mod providers;
 mod push;
+mod schedule;
 mod screen;
 mod search;
 mod secrets;
@@ -59,6 +60,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(files::routes())
         .merge(flows::routes())
         .merge(flow_runs::routes())
+        .merge(schedule::routes())
         .merge(flow_schedule::routes())
         .merge(tasks::routes())
         .merge(workdir::routes())

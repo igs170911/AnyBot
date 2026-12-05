@@ -14,6 +14,7 @@ import { notify } from "./en/notify";
 import { outputs } from "./en/outputs";
 import { palette } from "./en/palette";
 import { pwa } from "./en/pwa";
+import { schedule } from "./en/schedule";
 import { security } from "./en/security";
 import { setup } from "./en/setup";
 import { shell } from "./en/shell";
@@ -43,6 +44,7 @@ export const en: Messages = {
   bots,
   avatar,
   face,
+  schedule,
   security,
   skills,
   models,

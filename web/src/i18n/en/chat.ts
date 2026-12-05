@@ -7,6 +7,7 @@ export const chat: Messages["chat"] = {
     quote: "Quote reply",
     plain: "Copy as plain text",
     select: "Select text",
+    schedule: "Schedule this",
     fork: "Start a new chat from here",
   },
   files: {

@@ -24,6 +24,7 @@ import { useMood } from "./useMood";
 import { useProviderNames } from "./useProviderNames";
 import "./chat.css";
 import "./messages.css";
+import { setScheduleDraft } from "../../lib/scheduleDraft";
 import { useMachines } from "../../lib/useMachines";
 import { Button } from "../../ui/Button";
 import { RowButton } from "../../ui/RowButton";
@@ -179,6 +180,10 @@ export function ChatView({
     onDecide: (d: Decision) => void chat.decide(d),
     onResume: () => void chat.resume(),
     threadId: chat.threadId,
+    onSchedule: (task: string) => {
+      setScheduleDraft({ bot: bot.id, task });
+      go("#/schedule");
+    },
   };
   const step = runningStep(state.items);
   // the machine names the status line writes (activityText)

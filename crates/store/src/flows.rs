@@ -3,12 +3,16 @@
 //!
 //! The picture is JSON text here; `anybot-flows` reads and checks it.
 
+mod calendar;
+#[cfg(test)]
+mod calendar_tests;
 mod runs;
 #[cfg(test)]
 mod runs_tests;
 #[cfg(test)]
 mod tests;
 
+pub use calendar::{CalendarRun, MissedTimes};
 pub use runs::{FlowRun, FlowStep};
 pub(crate) use runs::{apply, rebuild};
 

@@ -52,6 +52,9 @@ const ManageShell = later(() =>
 const FlowsRoute = later(() =>
   import("./features/flows/FlowsRoute").then((m) => m.FlowsRoute),
 );
+const SchedulePage = later(() =>
+  import("./features/schedule/SchedulePage").then((m) => m.SchedulePage),
+);
 const MemoryRoute = later(() =>
   import("./features/memory/MemoryRoute").then((m) => m.MemoryRoute),
 );
@@ -193,6 +196,7 @@ function AppBody() {
           if (view === "memory") return <MemoryRoute />;
           if (view === "automation") return <FlowsRoute bots={bots} />;
           if (view === "outputs") return <FilesPage bots={bots} />;
+          if (view === "schedule") return <SchedulePage bots={bots} />;
           return null;
         }}
         manage={(item, sub) => <ManageShell item={item} sub={sub} />}

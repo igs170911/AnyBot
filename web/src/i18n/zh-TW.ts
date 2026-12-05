@@ -15,6 +15,7 @@ import { notify } from "./zh/notify";
 import { outputs } from "./zh/outputs";
 import { palette } from "./zh/palette";
 import { pwa } from "./zh/pwa";
+import { schedule } from "./zh/schedule";
 import { security } from "./zh/security";
 import { setup } from "./zh/setup";
 import { shell } from "./zh/shell";
@@ -45,6 +46,7 @@ export const zhTW = {
   bots,
   avatar,
   face,
+  schedule,
   security,
   skills,
   models,

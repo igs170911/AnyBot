@@ -344,6 +344,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "Only Bot, model and condition cards can be tried",
     ),
     ("err.flow_try_failed", "The try failed: {why}"),
+    (
+        "err.schedule_bad_span",
+        "The calendar shows at most 62 days at a time",
+    ),
     ("err.flow_bad_graph", "The workflow could not be read"),
     ("err.flow_no_trigger", "A workflow needs a trigger"),
     ("err.flow_two_triggers", "A workflow has only one trigger"),

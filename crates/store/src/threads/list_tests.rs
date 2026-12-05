@@ -258,3 +258,42 @@ async fn bot_thread_ids_include_archived_but_not_deleted_threads() {
     assert_eq!(db.bot_thread_ids(a).await.unwrap(), [t1, t2]);
     assert!(db.bot_thread_ids(999).await.unwrap().is_empty());
 }
+
+// FR-sch-5
+#[tokio::test]
+async fn threads_of_scheduled_workflows_can_be_kept_apart() {
+    let db = Db::open(&temp_dir("threads-scheduled")).unwrap();
+    let b = bot(&db, "研究助理").await;
+    let plain = db.create_thread(b).await.unwrap().unwrap().id;
+    let timed = db.create_thread(b).await.unwrap().unwrap().id;
+    let run = db
+        .append(NewEvent::new(
+            "flow.run",
+            "flow",
+            serde_json::json!({ "flow_id": 9, "state": "running", "by": "schedule" }).to_string(),
+        ))
+        .await
+        .unwrap();
+    db.append(NewEvent::new(
+        "flow.step",
+        "flow",
+        serde_json::json!({ "run_id": run, "node": 2, "state": "running", "thread_id": timed })
+            .to_string(),
+    ))
+    .await
+    .unwrap();
+    db.set_job("flow", 9, "{}", 0, Some(1)).await.unwrap();
+    let ids = |rows: Vec<crate::ThreadRow>| rows.iter().map(|r| r.thread.id).collect::<Vec<_>>();
+    let only = db
+        .list_threads_in(b, false, Some(true), None, 50, "d")
+        .await
+        .unwrap();
+    assert_eq!(ids(only), vec![timed]);
+    let rest = db
+        .list_threads_in(b, false, Some(false), None, 50, "d")
+        .await
+        .unwrap();
+    assert_eq!(ids(rest), vec![plain]);
+    let all = db.list_threads(b, false, None, 50, "d").await.unwrap();
+    assert_eq!(all.len(), 2);
+}

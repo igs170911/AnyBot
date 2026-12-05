@@ -53,9 +53,24 @@ impl Agent {
         limit: u32,
         device: &str,
     ) -> Result<Vec<ThreadSummary>> {
+        self.list_threads_in(bot_id, archived, None, before, limit, device)
+            .await
+    }
+
+    /// [`Agent::list_threads`], also keeping apart the threads a scheduled
+    /// workflow started (`scheduled`: only them, none of them, or both).
+    pub async fn list_threads_in(
+        &self,
+        bot_id: i64,
+        archived: bool,
+        scheduled: Option<bool>,
+        before: Option<(i64, i64)>,
+        limit: u32,
+        device: &str,
+    ) -> Result<Vec<ThreadSummary>> {
         let rows = self
             .db()
-            .list_threads(bot_id, archived, before, limit, device)
+            .list_threads_in(bot_id, archived, scheduled, before, limit, device)
             .await?;
         let waiting = self.db().threads_waiting(bot_id).await?;
         Ok(rows

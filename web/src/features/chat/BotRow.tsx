@@ -10,6 +10,7 @@ import {
   type MessageOps,
   plainItem,
   quoteItem,
+  scheduleItems,
   selectItem,
 } from "./messageOps";
 import { Reply } from "./Reply";
@@ -44,6 +45,7 @@ export function BotRow(props: {
         selectItem(ops, shown.text),
         quoteItem(ops, shown.text, props.who?.name),
         plainItem(shown.text),
+        ...scheduleItems(ops, shown.text),
       );
     if (can)
       menuItems.push({
