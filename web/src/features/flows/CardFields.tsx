@@ -226,7 +226,9 @@ export function CardFields({
             onChange={(save) => patch({ save })}
           />
           <Words
-            label={f("outText")}
+            label={t("flows.field.outText", {
+              mark: `{${t("flows.field.resultWord")}}`,
+            })}
             value={node.text}
             set={(text) => patch({ text })}
           />
