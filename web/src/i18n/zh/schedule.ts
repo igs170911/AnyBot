@@ -95,6 +95,7 @@ export const schedule = {
     nextDate: "{m}/{d}（{w}）{time}",
     create: "建立",
     canvas: "要多幾步？存好後「打開畫布」",
+    pickBot: "選一個 Bot",
     needBot: "先選一個 Bot",
     needTask: "要寫做什麼",
     noBots: "還沒有 Bot",

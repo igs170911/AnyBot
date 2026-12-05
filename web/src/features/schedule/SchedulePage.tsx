@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import type { Schedule } from "../../lib/api/schedule";
 import { go } from "../../lib/router";
+import { takeScheduleDraft } from "../../lib/scheduleDraft";
 import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
@@ -12,17 +13,20 @@ import { Segmented } from "../../ui/Segmented";
 import { Skeleton } from "../../ui/Skeleton";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { addDays, span, step, type View } from "./dates";
+import { type Form, newForm } from "./formRule";
 import { Grid } from "./Grid";
 import { MonthGrid } from "./MonthGrid";
 import { type Entry, entries, upcoming } from "./model";
 import { PhoneList } from "./PhoneList";
 import { rangeText } from "./rangeText";
+import { ScheduleCard } from "./ScheduleCard";
+import { ScheduleForm } from "./ScheduleForm";
 import { Upcoming } from "./Upcoming";
 import { useCalendar } from "./useCalendar";
 import "./schedule.css";
 
-/** What the page has open over the calendar. */
-export type Open = { card: Entry | Schedule } | { form: true } | null;
+/** What the page has open over the calendar: a card, or the form. */
+type Open = { schedule: Schedule; entry?: Entry } | { form: Form } | null;
 
 /**
  * 自動化 › 日程 (wiki 17): the week (default), day or month calendar of every
@@ -33,12 +37,15 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
   const phone = useMedia(PHONE);
   const [view, setView] = useState<View>("week");
   const [at, setAt] = useState(() => Date.now());
-  const [, setOpen] = useState<Open>(null);
   const now = Date.now();
+  const [open, setOpen] = useState<Open>(() => {
+    const d = takeScheduleDraft();
+    return d ? { form: newForm(now, String(d.bot), d.task) } : null;
+  });
   const pick = (e: Entry) => {
     if (e.run?.thread_id && e.bot !== null)
       go(`#/chat/${e.bot}/${e.run.thread_id}`);
-    else setOpen({ card: e });
+    else if (e.schedule) setOpen({ schedule: e.schedule, entry: e });
   };
   const openDay = (d: number) => {
     setView("day");
@@ -60,7 +67,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
         />
       }
       actions={
-        <Button onClick={() => setOpen({ form: true })}>
+        <Button onClick={() => setOpen({ form: newForm(Date.now()) })}>
           <Plus size={16} />
           {t("schedule.add")}
         </Button>
@@ -71,7 +78,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           now={now}
           bots={bots}
           pick={pick}
-          open={(s) => setOpen({ card: s })}
+          open={(s) => setOpen({ schedule: s })}
         />
       ) : (
         <Desk
@@ -83,9 +90,25 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
           setAt={setAt}
           pick={pick}
           openDay={openDay}
-          openSchedule={(s) => setOpen({ card: s })}
+          openSchedule={(s) => setOpen({ schedule: s })}
         />
       )}
+      {open && "form" in open ? (
+        <ScheduleForm
+          bots={bots.filter((b) => b.kind === "bot")}
+          start={open.form}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {open && "schedule" in open ? (
+        <ScheduleCard
+          schedule={open.schedule}
+          entry={open.entry}
+          bots={bots}
+          now={now}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
     </Page>
   );
 }

@@ -1,0 +1,198 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { setScheduleDraft } from "../../lib/scheduleDraft";
+import { pickOption, stubBrowser } from "../../ui/browser.testutil";
+import { bot } from "../shell/fixtures.testutil";
+
+vi.mock(
+  "../../lib/eventStream",
+  async () => (await import("../shell/events.testutil")).eventStreamMock,
+);
+
+import { NOW, sched } from "./fixtures.testutil";
+import { newForm } from "./formRule";
+import { ScheduleCard } from "./ScheduleCard";
+import { ScheduleForm } from "./ScheduleForm";
+import { SchedulePage } from "./SchedulePage";
+
+const BOTS = [bot(2, { name: "研究助理" }), bot(3, { name: "寫作夥伴" })];
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
+  stubBrowser();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("ScheduleForm", () => {
+  // FR-sch-18, FR-sch-1
+  it("shows the next time live and creates the two-card workflow", async () => {
+    const api = fakeApi();
+    api.on("POST /schedule/next", () => ({
+      next_ms: new Date(2026, 11, 17, 9).getTime(),
+    }));
+    api.on("POST /flows", (b: unknown) => ({
+      id: 7,
+      ...(b as object),
+      created_ms: 1,
+      updated_ms: 1,
+    }));
+    const close = vi.fn();
+    render(<ScheduleForm bots={BOTS} start={newForm(NOW)} onClose={close} />);
+    expect(await screen.findByText("下次：12/17（四）09:00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "建立" }));
+    expect(await screen.findByText("先選一個 Bot")).toBeTruthy();
+    expect(api.called("POST /flows")).toHaveLength(0);
+    pickOption("誰", "研究助理");
+    fireEvent.change(screen.getByRole("textbox", { name: "做什麼" }), {
+      target: { value: "查競品價格" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "四" }));
+    await waitFor(() => {
+      const last = api.called("POST /schedule/next").at(-1);
+      expect(last?.body).toEqual({
+        rule: { freq: "weeks", days: ["tu", "th"], time: "09:00" },
+      });
+    });
+    fireEvent.click(screen.getByRole("button", { name: "建立" }));
+    await waitFor(() => expect(close).toHaveBeenCalled());
+    const body = api.called("POST /flows")[0].body as {
+      name: string;
+      graph: { nodes: unknown[] };
+    };
+    expect(body.name).toBe("查競品價格");
+    expect(body.graph.nodes).toHaveLength(2);
+  });
+
+  // FR-sch-3
+  it("says what is wrong with the rule in red", async () => {
+    const api = fakeApi();
+    api.on("POST /schedule/next", () =>
+      reply(400, {
+        error: "每週要選至少一天",
+        code: "flow_rule_no_days",
+        params: {},
+      }),
+    );
+    render(
+      <ScheduleForm
+        bots={BOTS}
+        start={{ ...newForm(NOW), days: [] }}
+        onClose={() => {}}
+      />,
+    );
+    expect(await screen.findByText("每週要選至少一天")).toBeTruthy();
+  });
+
+  // FR-sch-19
+  it("「排程這則」 opens the form with the Bot and the words", async () => {
+    const api = fakeApi();
+    api.on("GET /schedule", () => ({
+      now_ms: NOW,
+      schedules: [],
+      runs: [],
+      missed: [],
+    }));
+    api.on("POST /schedule/next", () => ({ next_ms: NOW + 3_600_000 }));
+    setScheduleDraft({ bot: 3, task: "整理客訴" });
+    render(<SchedulePage bots={BOTS} />);
+    expect(await screen.findByRole("dialog", { name: "新排程" })).toBeTruthy();
+    expect(
+      (screen.getByRole("textbox", { name: "做什麼" }) as HTMLTextAreaElement)
+        .value,
+    ).toBe("整理客訴");
+    expect(screen.getByRole("button", { name: "誰" }).textContent).toContain(
+      "寫作夥伴",
+    );
+  });
+});
+
+describe("ScheduleCard", () => {
+  // FR-sch-17, FR-sch-12, FR-sch-9
+  it("shows the schedule and runs it now, pauses it, opens the chat and canvas", async () => {
+    const api = fakeApi();
+    api.on("GET /flows/:id/runs", () => ({
+      runs: [
+        {
+          id: 5,
+          flow_id: 1,
+          by: "schedule",
+          state: "done",
+          why: null,
+          input: "",
+          created_ms: NOW - 3_600_000,
+          started_ms: NOW - 3_600_000,
+          ended_ms: NOW,
+          steps: [
+            {
+              node: 2,
+              state: "done",
+              output: "",
+              files: [],
+              thread_id: 44,
+              port: null,
+              why: null,
+              started_ms: null,
+              ended_ms: null,
+              ms: null,
+            },
+          ],
+        },
+      ],
+    }));
+    api.on("POST /flows/:id/run", () => ({ run_id: 6 }));
+    api.on("POST /flows/:id/pause", () => ({
+      schedule: { next_ms: null, paused: true, paused_why: "", last_ms: null },
+    }));
+    const close = vi.fn();
+    render(
+      <ScheduleCard schedule={sched()} bots={BOTS} now={NOW} onClose={close} />,
+    );
+    expect(screen.getByText("研究助理")).toBeTruthy();
+    expect(screen.getByText("每天")).toBeTruthy();
+    expect(screen.getByText("news")).toBeTruthy();
+    expect(await screen.findByText("完成 · 今天 09:00")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "打開對話" }));
+    expect(window.location.hash).toBe("#/chat/2/44");
+    fireEvent.click(screen.getByRole("button", { name: "打開畫布" }));
+    expect(window.location.hash).toBe("#/automation/1");
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "現在跑一次" })),
+    );
+    expect(api.called("POST /flows/:id/run")).toHaveLength(1);
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "暫停" })),
+    );
+    expect(api.called("POST /flows/:id/pause")).toHaveLength(1);
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+
+  it("a paused schedule offers 繼續 and says why", () => {
+    fakeApi().on("GET /flows/:id/runs", () => ({ runs: [] }));
+    render(
+      <ScheduleCard
+        schedule={sched({
+          paused: true,
+          paused_why: '@i18n:{"code":"flow_bot_gone","params":{}}',
+        })}
+        bots={BOTS}
+        now={NOW}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "繼續" })).toBeTruthy();
+    expect(screen.getByText(/已暫停/)).toBeTruthy();
+  });
+});

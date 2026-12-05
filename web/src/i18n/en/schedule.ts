@@ -105,6 +105,7 @@ export const schedule: Messages["schedule"] = {
     nextDate: "{m}/{d} ({w}) {time}",
     create: "Create",
     canvas: "More steps? Save, then “Open canvas”",
+    pickBot: "Pick a Bot",
     needBot: "Pick a Bot first",
     needTask: "Say what to do",
     noBots: "No Bots yet",

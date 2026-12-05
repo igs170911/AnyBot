@@ -139,3 +139,46 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.sch-when,
+.sch-adv {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+}
+
+.sch-when-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.sch-num {
+  width: 88px;
+}
+
+.sch-next {
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.sch-canvas-hint {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.sch-card-bot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.sch-task {
+  white-space: pre-wrap;
+}

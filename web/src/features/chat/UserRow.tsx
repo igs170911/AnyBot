@@ -12,6 +12,7 @@ import {
   forkItem,
   type MessageOps,
   quoteItem,
+  scheduleItems,
   selectItem,
 } from "./messageOps";
 import { BubbleText } from "./ReplyQuote";
@@ -33,6 +34,7 @@ export function UserRow(props: {
         copyItem(text),
         selectItem(ops, text),
         quoteItem(ops, text, t("chat.msg.you")),
+        ...scheduleItems(ops, text),
         forkItem(ops, seq),
       ]
     : null;
