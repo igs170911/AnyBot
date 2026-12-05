@@ -11,14 +11,14 @@ pub const OTP_CN: &str = "验证码";
 pub const AUTH_CODE_ZH: &str = "認證碼";
 pub const AUTH_CODE_CN: &str = "认证码";
 
-pub const DESC: &str = "看一台機器的螢幕、用滑鼠和鍵盤操作桌面程式。這是最後的辦法：能用指令、網頁（browser）或程式自己的介面做的事，不要用它，因為它最慢也最容易點錯。";
-pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（打開程式或網頁後，回來的結果已經附上編號清單，可以直接用）。點、打字、按鍵、捲動做完會回：做了什麼、最前面的程式和視窗換了沒、畫面上多了／不見了／變了哪些元件（附編號，欄位附內容），視窗或網頁換了就附整份編號清單；不附圖片。所以照這些文字就能接著做，不用每一步都 screenshot；要看圖（版面、顏色、圖片上的東西）才 screenshot。點和打字優先用編號（id）或元件上的字（name），最後才用座標（x、y，用截圖上的像素）。在輸入欄 type 會先清掉欄位裡原本的字再打（要接在後面打就加 append: true）。要等東西出現或消失（載入、轉圈）用 wait（text 或 gone，timeout 秒數），不要一直 screenshot。";
+pub const DESC: &str = "看一台機器的螢幕、用滑鼠鍵盤操作桌面程式。它最慢也最容易點錯：能用指令、網頁（browser）或程式自己的介面做的事就不要用它。";
+pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（打開程式或網頁後回來的結果已附編號清單，可直接用）。點、打字、按鍵、捲動做完會回文字：做了什麼、最前面的程式和視窗換了沒、多了／不見了／變了哪些元件（附編號和欄位內容），換視窗或換頁附整份清單；照這些文字接著做，要看版面、顏色、圖片才 screenshot。優先用 id 或 name，最後才用座標。type 會先清掉欄位原本的字。等東西出現或消失（載入、轉圈）用 wait，不要一直 screenshot。";
 pub const NOTE_KEYS: &str =
-    "key 和沒有指定欄位的 type 只會送到截圖時最前面的程式；中途換了程式就不送。";
+    "key 和沒指定欄位的 type 只送到截圖時最前面的程式；中途換了程式就不送。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完，最快：填表單時把每一格的 type、勾選放進同一個 batch（不要一格一個呼叫），看回來的「變了」確認每一格的內容都對，再送出（送出也可以放在同一個 batch 的最後一步）。不要重新整理（reload）填到一半的表單，會全部清掉；哪一格錯了就只重打那一格。每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
 pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、不要說出或重複圖上的字、不要猜、不要自己打、不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。不要替他打密碼。";
-pub const NOTE_OPEN: &str = "要開程式（瀏覽器、LibreOffice…）、或用程式打開檔案或網頁給使用者看：一律用 open_app，app 寫程式名（例如 chromium），要開檔案就加 file（檔案路徑，要有讀取權限），要開網頁就把網址（https://…）放在 file；不要用 shell 開有視窗的程式，會被沙盒擋掉。要用別台機器的螢幕就加 machine。要用使用者的登入上網站（註冊、下單、發文、填表）：open_app 打開使用者平常的瀏覽器（例如 chromium、google-chrome），不要加任何參數，在裡面像人一樣操作。";
-pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域（最多 4 倍）。";
+pub const NOTE_OPEN: &str = "開程式（瀏覽器、LibreOffice…）、或用程式打開檔案或網頁給使用者看：一律用 open_app，不要用 shell 開有視窗的程式，會被沙盒擋掉。要用使用者的登入上網站（註冊、下單、發文、填表）：open_app 打開使用者平常的瀏覽器（例如 chromium、google-chrome），不要加任何參數，在裡面像人一樣操作。";
+pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
 pub const OWN_WINDOW: &str = "這是 AnyBot 自己的視窗，不能操作（點擊和按鍵都不會送出）；要操作的程式請先切到前面（open_app）。";
@@ -257,7 +257,7 @@ pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
 }
 
 /// `hand_over_computer` (#562): the tool, its arguments and what it says when the person is done.
-pub const HAND_DESC: &str = "請使用者在螢幕上親手做一步：只用在登入（帳號密碼）、驗證碼（含拼圖、簡訊或 email 驗證；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、送出後收不回的事。先把畫面帶到那一步（打開那一頁、點到要輸入的地方），再呼叫。使用者會在聊天看到一張卡和即時畫面；做完時你會自動收到新的畫面，不用他按按鈕，然後接著做。其他事情自己決定，不要找使用者。";
+pub const HAND_DESC: &str = "請使用者在螢幕上親手做一步：只用在登入、驗證碼（含拼圖、簡訊、email；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、送出後收不回的事。先把畫面帶到那一步（打開那一頁、點到要輸入的地方）再呼叫；他做完你會自動收到新畫面，接著做。其他事情自己決定，不要找使用者。";
 pub const HAND_INSTRUCTION: &str = "要使用者做什麼，一句話（例如：請在右邊的視窗輸入簡訊驗證碼）";
 pub const HAND_DONE_WHEN: &str =
     "做完之後畫面上會出現的字（例如「註冊完成」「訂單已成立」、或下一頁的標題）；看到就自動接著做";

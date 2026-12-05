@@ -7,37 +7,20 @@ pub const STALE_MARK: &str = "（以前）";
 
 pub const RECALL: &str = "在記憶裡找：筆記和每日日誌，最多回 12 段。";
 pub const RECALL_NOTES: &[Note] = &[
-    Note::plain("每段附筆記標題、筆記編號和段落編號、日期和出處；標「（以前）」的是已經過時的。"),
-    Note::plain("標著多久以前的段落，用之前先確認現在還對不對。"),
+    Note::plain("標「（以前）」的已經過時；標著多久以前的，用之前先確認還對不對。"),
     Note::with(
         &["activity_search"],
         "要找原話或做過的事，設 conversation: true 一起查原始對話，或直接用 activity_search。",
     ),
 ];
 pub const REMEMBER: &str = "記一件事：寫進一篇筆記（標題相同就加在那一篇後面，沒有就新建）。";
-pub const REMEMBER_NOTES: &[Note] = &[
-    Note::plain(
-        "一個人、一個專案、一個主題一篇筆記；內文用 Markdown，要連到別的筆記就寫 [[標題]]。",
-    ),
-    Note::plain("kind 是 person（人）、project（專案）、topic（主題）或 journal（日誌）。"),
-    Note::plain(
-        "要記的跟現有內容很像時不會直接存，會回報很像的段落：要改寫它用 mode: \"replace\"，另外存用 mode: \"add\"。",
-    ),
-    Note::plain("密碼、金鑰這類秘密的值不會被記下，請存到秘密裡。"),
-];
+pub const REMEMBER_NOTES: &[Note] = &[Note::plain("一個人、一個專案、一個主題一篇筆記。")];
 pub const UPDATE_NOTE: &str = "改寫一段記憶，或把它標成過時（用段落編號）。";
-pub const UPDATE_NOTE_NOTES: &[Note] = &[
-    Note::plain(
-        "只給 text：換成新內容，舊的進版本歷史；只給 stale: true：這一段標成「（以前）」，搜尋分數會降低。",
-    ),
-    Note::plain(
-        "同時給 text 和 stale: true：舊的那段留著並標成「（以前）」，新內容接在後面（例如電話換了）。",
-    ),
-];
-pub const FORGET: &str = "忘掉一篇筆記或一段記憶（只能用編號）。";
-pub const FORGET_NOTES: &[Note] = &[Note::plain(
-    "整篇筆記放進「最近刪除」，30 天內可以在記憶頁還原；只忘一段時，舊內容留在版本歷史。",
+pub const UPDATE_NOTE_NOTES: &[Note] = &[Note::plain(
+    "只給 text：換新內容（舊的進版本歷史）；只給 stale: true：標成「（以前）」；兩個都給：舊的留著標「（以前）」，新內容接在後面（例如電話換了）。",
 )];
+pub const FORGET: &str = "忘掉一篇筆記或一段記憶（只能用編號）。";
+pub const FORGET_NOTES: &[Note] = &[];
 
 pub const NOTHING_FOUND: &str = "記憶裡沒有找到相關的內容。";
 

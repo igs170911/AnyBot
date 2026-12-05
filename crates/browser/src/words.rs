@@ -131,7 +131,7 @@ pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
     format!("已截圖 {name}（{w}×{h}{b}）")
 }
 
-pub const BROWSER_DESC: &str = "Bot 自己的瀏覽器（沒有使用者的登入）：查資料、讀網頁、下載公開的東西時用。要用使用者的登入、或在網站上註冊、下單、發文、填表、付款，不要用這個：用 computer 在桌面打開使用者平常的瀏覽器（open_app），像人一樣用滑鼠鍵盤操作。開網頁、讀內容、點、打字、上傳、下載都可以。用 action 選動作：open、read、screenshot、tabs、back、click、hover、type、press、select、scroll、upload、download、dialog、wait、eval、sent。";
+pub const BROWSER_DESC: &str = "Bot 自己的瀏覽器（沒有使用者的登入）：查資料、讀網頁、下載公開的東西時用。要用使用者的登入、或在網站上註冊、下單、發文、填表、付款，不要用這個：用 computer 在桌面打開使用者平常的瀏覽器（open_app），像人一樣操作。";
 
 pub fn no_element(what: &str, by_id: bool) -> String {
     if by_id {
@@ -142,13 +142,13 @@ pub fn no_element(what: &str, by_id: bool) -> String {
 }
 
 pub const NOTE_READ: &str =
-    "先 open 網址，再 read 看頁面；read 會給每個可操作的元素一個編號 [n]，之後用 id 指定它。";
+    "先 open 網址，再 read 看頁面：每個可操作的元素有編號 [n]，之後用 id 指定。";
 
-pub const NOTE_REREAD: &str = "頁面變了就重新 read；編號找不到時工具會告訴你，不要猜編號。";
+pub const NOTE_REREAD: &str = "頁面變了就重新 read；不要猜編號。";
 
 pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
 
-pub const NOTE_LOGIN: &str = "需要登入時，先用 vault_list 看有沒有存過；有的話用 type 帶 secret 和 field 填（不要自己問密碼、也看不到值）。沒存過、碰到圖形驗證碼或兩步驟驗證時，不要硬試：用 ask_user 請使用者接手（問題卡上有「打開即時畫面」，使用者會自己登入再交還給你），他說好了再往下做。";
+pub const NOTE_LOGIN: &str = "需要登入時先用 vault_list 看有沒有存過；有就用 type 帶 secret 和 field 填（你看不到值，不要自己問密碼）。沒存過、碰到圖形驗證碼或兩步驟驗證時不要硬試：用 ask_user 請使用者接手（問題卡上有「打開即時畫面」，他會自己登入再交還給你），他說好了再往下做。";
 
 #[cfg(test)]
 mod tests;
@@ -222,7 +222,7 @@ pub fn eval_result(v: &str) -> String {
     format!("結果：{v}")
 }
 
-pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。要登入或在網站上操作時，用 computer 在桌面打開使用者平常的瀏覽器做。";
+pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。";
 pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
 pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
 pub const FETCH_TOO_MANY_REDIRECTS: &str = "轉址超過 10 次，停下來了";
@@ -363,10 +363,9 @@ pub fn post_line(when: &str, post: &str, sent: &str) -> String {
     }
 }
 
-pub const NOTE_SEARCH: &str = "要查資料先用 web_search 找，再用 web_fetch 讀結果裡的網址；不要憑印象猜網址。讀不到就換另一個搜尋結果或 web.archive.org 的存檔，不要一直重試同一個。";
-pub const SEARCH_DESC: &str = "在網路上搜尋，回傳每筆結果的標題、網址、日期和摘要。要找資料、不知道網址時先用這個，再用 web_fetch 讀你挑的網址。";
-pub const SEARCH_ARG_QUERY: &str = "要搜尋的字詞，像在搜尋引擎打的那樣";
-pub const SEARCH_ARG_COUNT: &str = "最多幾筆結果（預設 8，最多 10）";
+pub const SEARCH_DESC: &str = "在網路上搜尋，回傳每筆結果的標題、網址、日期和摘要。要找資料、不知道網址時先用這個，再用 web_fetch 讀你挑的網址，不要憑印象猜網址；讀不到就換另一個結果或 web.archive.org 的存檔，不要一直重試同一個。";
+pub const SEARCH_ARG_QUERY: &str = "as typed into a search engine";
+pub const SEARCH_ARG_COUNT: &str = "at most (default 8, max 10)";
 pub const SEARCH_BROWSER: &str = "瀏覽器搜尋頁";
 pub const SEARCH_NONE: &str = "沒有找到結果。換個關鍵字再試；如果一直沒有，可能是搜尋頁要驗證：請使用者設定 Exa 金鑰（秘密頁加一把叫 EXA_API_KEY 的指令金鑰，並勾選這個 Bot）。";
 

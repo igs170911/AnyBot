@@ -32,30 +32,30 @@ pub const MAX_ZOOM: f64 = 4.0;
 
 fn properties() -> Map<String, Value> {
     let fields = json!({
-        "id": { "type": "integer", "description": "the number [n] of the element from the last screenshot" },
-        "name": { "type": "string", "description": "the text on the element, when there is no id" },
-        "x": { "type": "integer", "description": "a point on the screenshot (the last resort); zoom: the left edge of the region" },
-        "y": { "type": "integer", "description": "a point on the screenshot (the last resort); zoom: the top edge of the region" },
-        "button": { "type": "string", "enum": ["left", "right"], "description": "click" },
-        "double": { "type": "boolean", "description": "click: twice" },
-        "mods": { "type": "array", "items": { "type": "string" }, "description": "click: keys held down (ctrl, shift, alt)" },
-        "text": { "type": "string", "description": "type: what to type; with id or name the field is clicked first and what it held is replaced; wait: text to wait for" },
-        "key": { "type": "string", "description": "key: a combination such as ctrl+s or Enter" },
-        "direction": { "type": "string", "enum": ["down", "up"], "description": "scroll" },
-        "amount": { "type": "integer", "description": "scroll: notches, 1 to 20 (default 3)" },
-        "to_id": { "type": "integer", "description": "drag: the element to drop on" },
-        "to_name": { "type": "string", "description": "drag: the text of the element to drop on" },
-        "to_x": { "type": "integer", "description": "drag: the point to drop on" },
-        "to_y": { "type": "integer", "description": "drag: the point to drop on" },
-        "app": { "type": "string", "description": "open_app: the name of the program" },
-        "file": { "type": "string", "description": "open_app: a file for the program to open (a path; ~ and relative paths work)" },
-        "w": { "type": "integer", "description": "zoom: width of the region" },
-        "h": { "type": "integer", "description": "zoom: height of the region" },
-        "scale": { "type": "number", "description": "zoom: how many times larger (at most 4, default 2)" },
-        "expect": { "type": "string", "description": "batch step: text that should be on the screen after it" },
-        "append": { "type": "boolean", "description": "type: add to what the field holds instead of replacing it" },
+        "id": { "type": "integer", "description": "element number [n] from the last look" },
+        "name": { "type": "string", "description": "the element's text, when there is no id" },
+        "x": { "type": "integer", "description": "screenshot pixels, the last resort; zoom: the region's left" },
+        "y": { "type": "integer", "description": "as x; zoom: the region's top" },
+        "button": { "type": "string", "enum": ["left", "right"] },
+        "double": { "type": "boolean" },
+        "mods": { "type": "array", "items": { "type": "string" }, "description": "click: keys held (ctrl, shift, alt)" },
+        "text": { "type": "string", "description": "type: what to type (with id or name the field is clicked and replaced); wait: text to wait for" },
+        "key": { "type": "string", "description": "e.g. ctrl+s, Enter" },
+        "direction": { "type": "string", "enum": ["down", "up"] },
+        "amount": { "type": "integer", "description": "scroll notches 1-20 (default 3)" },
+        "to_id": { "type": "integer", "description": "drag: drop on this element (or to_name, to_x/to_y)" },
+        "to_name": { "type": "string" },
+        "to_x": { "type": "integer" },
+        "to_y": { "type": "integer" },
+        "app": { "type": "string", "description": "open_app: the program" },
+        "file": { "type": "string", "description": "open_app: a path or https:// address to open" },
+        "w": { "type": "integer" },
+        "h": { "type": "integer" },
+        "scale": { "type": "number", "description": "zoom: times larger, at most 4 (default 2)" },
+        "expect": { "type": "string", "description": "batch step: text on the screen after it" },
+        "append": { "type": "boolean", "description": "type: add instead of replacing" },
         "gone": { "type": "string", "description": "wait: text to wait to disappear" },
-        "timeout": { "type": "integer", "description": "wait: seconds, 1 to 60 (default 10)" }
+        "timeout": { "type": "integer", "description": "wait: seconds 1-60 (default 10)" }
     });
     let mut map = fields.as_object().cloned().unwrap_or_default();
     map.insert(
@@ -65,17 +65,48 @@ fn properties() -> Map<String, Value> {
     map
 }
 
+/// What a `batch` step may do: the actions and fields of a call of its own,
+/// less those a batch refuses, with no help (it is said once, above them).
+fn batch_step(props: &Map<String, Value>) -> Value {
+    const NOT_IN_BATCH: &[&str] = &["screenshot", "zoom", "open_app", "wait", "batch"];
+    const FIELDS_NOT: &[&str] = &[
+        "app", "file", "w", "h", "scale", "gone", "timeout", "mods", "button", "double", "to_name",
+        "to_x", "to_y",
+    ];
+    let mut step: Map<String, Value> = props
+        .iter()
+        .filter(|(k, _)| !FIELDS_NOT.contains(&k.as_str()))
+        .map(|(k, v)| {
+            let mut v = v.clone();
+            if let Some(o) = v.as_object_mut() {
+                o.remove("description");
+            }
+            (k.clone(), v)
+        })
+        .collect();
+    let actions: Vec<&str> = ACTIONS
+        .iter()
+        .copied()
+        .filter(|a| !NOT_IN_BATCH.contains(a))
+        .collect();
+    step.insert(
+        "action".to_owned(),
+        json!({ "type": "string", "enum": actions }),
+    );
+    json!({ "type": "object", "properties": Value::Object(step), "required": ["action"] })
+}
+
 /// The model's schema of the arguments.
 pub fn schema() -> Value {
     let mut props = properties();
-    let step = json!({ "type": "object", "properties": Value::Object(props.clone()), "required": ["action"] });
+    let step = batch_step(&props);
     props.insert(
         "steps".to_owned(),
-        json!({ "type": "array", "items": step, "description": "batch: 2 to 16 steps, each like a call of its own (no open_app, no switching programs)" }),
+        json!({ "type": "array", "items": step, "description": "batch: 2 to 16 steps, each like a call of its own" }),
     );
     props.insert(
         "machine".to_owned(),
-        json!({ "type": "string", "description": "the machine whose screen to use: its name or alias, or host for the one AnyBot runs on (default: where this conversation works now)" }),
+        json!({ "type": "string", "description": "whose screen: name, alias or host (default: where this conversation works)" }),
     );
     json!({ "type": "object", "properties": Value::Object(props), "required": ["action"] })
 }

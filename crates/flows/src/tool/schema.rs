@@ -6,48 +6,20 @@ use serde_json::{Value, json};
 use crate::tool_words as w;
 
 fn step() -> Value {
+    let s = json!({ "type": "string" });
+    let b = json!({ "type": "boolean" });
     json!({
         "type": "object",
         "properties": {
             "kind": { "type": "string", "enum": ["prompt", "material", "bot", "model", "check", "approve", "output"], "description": w::ARG_KIND },
-            "bot": { "type": "string" },
-            "task": { "type": "string" },
-            "prompt": { "type": "string" },
-            "condition": { "type": "string" },
-            "text": { "type": "string" },
-            "files": { "type": "array", "items": { "type": "string" } },
-            "hand_files": { "type": "boolean" },
-            "model": { "type": "string" },
-            "provider": { "type": "string" },
-            "system": { "type": "string" },
-            "notify": { "type": "boolean" },
-            "save": { "type": "boolean" },
+            "bot": s, "task": s, "prompt": s, "condition": s, "text": s,
+            "files": { "type": "array", "items": s },
+            "hand_files": b, "model": s, "provider": s, "system": s, "notify": b, "save": b,
             "after": { "type": "integer", "description": w::ARG_AFTER },
             "port": { "type": "string", "enum": ["yes", "no"], "description": w::ARG_PORT },
             "branch": { "type": "boolean", "description": w::ARG_BRANCH },
         },
         "required": ["kind"],
-    })
-}
-
-fn change() -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "step": { "type": "integer" },
-            "bot": { "type": "string" },
-            "task": { "type": "string" },
-            "prompt": { "type": "string" },
-            "condition": { "type": "string" },
-            "text": { "type": "string" },
-            "files": { "type": "array", "items": { "type": "string" } },
-            "hand_files": { "type": "boolean" },
-            "model": { "type": "string" },
-            "system": { "type": "string" },
-            "notify": { "type": "boolean" },
-            "save": { "type": "boolean" },
-        },
-        "required": ["step"],
     })
 }
 
@@ -57,31 +29,25 @@ fn schedule() -> Value {
         "description": w::ARG_SCHEDULE,
         "properties": {
             "freq": { "type": "string", "enum": ["once", "minutes", "hours", "days", "weeks", "months", "years"] },
-            "every": { "type": "integer" },
-            "time": { "type": "string" },
-            "date": { "type": "string" },
-            "days": { "type": "array", "items": { "type": "string", "enum": ["mo", "tu", "we", "th", "fr", "sa", "su"] } },
-            "day": { "type": "integer" },
-            "nth": { "type": "object", "properties": { "week": { "type": "integer" }, "day": { "type": "string" } } },
-            "month": { "type": "integer" },
         },
         "required": ["freq"],
     })
 }
 
-/// The JSON schema of the tool's arguments.
+/// The JSON schema of the tool's arguments. Only what the names and the
+/// help do not already say is spelled out: every Bot reads it every turn.
 pub fn schema() -> Value {
-    let pair = json!({ "type": "array", "items": { "type": "array" } });
+    let pair = json!({ "type": "array" });
     json!({
         "type": "object",
         "properties": {
             "action": { "type": "string", "enum": ["list", "show", "create", "edit", "run", "stop", "delete"], "description": w::ARG_ACTION },
             "id": { "type": "integer", "description": w::ARG_ID },
-            "name": { "type": "string", "description": w::ARG_NAME },
+            "name": { "type": "string" },
             "schedule": schedule(),
             "manual_only": { "type": "boolean", "description": w::ARG_MANUAL },
             "steps": { "type": "array", "items": step(), "description": w::ARG_STEPS },
-            "change": { "type": "array", "items": change(), "description": w::ARG_CHANGE },
+            "change": { "type": "array", "items": { "type": "object" }, "description": w::ARG_CHANGE },
             "remove": { "type": "array", "items": { "type": "integer" }, "description": w::ARG_REMOVE },
             "connect": { "type": "array", "items": pair, "description": w::ARG_CONNECT },
             "disconnect": { "type": "array", "items": pair, "description": w::ARG_DISCONNECT },
@@ -90,7 +56,6 @@ pub fn schema() -> Value {
                 "properties": {
                     "text": { "type": "string" },
                     "near": { "type": "integer" },
-                    "color": { "type": "string", "enum": ["orange", "yellow", "green", "blue", "pink", "grey"] },
                 },
                 "required": ["text"],
             } },
