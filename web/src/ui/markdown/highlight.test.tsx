@@ -42,4 +42,36 @@ describe("highlight", () => {
     expect(highlight("x", "klingon")).toBe("x");
     expect(highlight("x", undefined)).toBe("x");
   });
+
+  it("loads_every_supported_grammar", async () => {
+    const langs = [
+      "bash",
+      "c",
+      "cpp",
+      "csharp",
+      "css",
+      "diff",
+      "go",
+      "java",
+      "javascript",
+      "json",
+      "kotlin",
+      "markdown",
+      "python",
+      "ruby",
+      "rust",
+      "sql",
+      "swift",
+      "typescript",
+      "xml",
+      "yaml",
+    ];
+    for (const l of langs) {
+      expect(knownLanguage(l)).toBe(true);
+      await loadLanguage(l);
+      expect(languageReady(l)).toBe(true);
+    }
+    await loadLanguage("klingon");
+    expect(languageReady("klingon")).toBe(false);
+  });
 });
