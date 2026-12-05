@@ -1,0 +1,41 @@
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.swatches label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--rpill);
+  background: var(--sw);
+  color: var(--card);
+  cursor: pointer;
+}
+
+.swatches label.on {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--sw);
+}
+
+.swatches input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.swatches label:has(input:focus-visible) {
+  outline: var(--focus);
+  outline-offset: 4px;
+}

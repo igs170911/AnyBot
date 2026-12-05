@@ -14,6 +14,38 @@ pub(super) static DEFS: &[SettingDef] = &[
         internal: false,
     },
     SettingDef {
+        key: "appearance.accent",
+        group: Group::Appearance,
+        scope: Scope::Device,
+        kind: SettingKind::Choice {
+            options: &[
+                "clay", "indigo", "moss", "teal", "rose", "amber", "slate", "ink",
+            ],
+            default: "clay",
+        },
+        internal: false,
+    },
+    SettingDef {
+        key: "appearance.density",
+        group: Group::Appearance,
+        scope: Scope::Device,
+        kind: SettingKind::Choice {
+            options: &["loose", "compact"],
+            default: "loose",
+        },
+        internal: false,
+    },
+    SettingDef {
+        key: "appearance.chat",
+        group: Group::Appearance,
+        scope: Scope::Device,
+        kind: SettingKind::Choice {
+            options: &["quiet", "bot"],
+            default: "quiet",
+        },
+        internal: false,
+    },
+    SettingDef {
         key: "appearance.language",
         group: Group::Appearance,
         scope: Scope::Device,

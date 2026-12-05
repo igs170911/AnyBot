@@ -14,7 +14,7 @@ mod listen;
 mod logs;
 mod push;
 mod reach;
-mod restart;
+mod runtime;
 mod screen_here;
 mod screen_hold;
 mod state;
@@ -38,7 +38,7 @@ pub use auth::{ResetError, reset_password};
 pub use hand::join;
 pub use listen::{FALLBACK_PORTS, bind};
 pub use logs::Logs;
-pub use restart::Restart;
+pub use runtime::Run;
 pub use state::AppState;
 
 /// Folder of the generated TypeScript, from the repository root.
@@ -116,7 +116,12 @@ pub async fn serve(
             .into_make_service_with_connect_info::<tls::Peer>(),
     )
     .with_graceful_shutdown(async move {
-        shutdown.await;
+        // a stop signal, or 「重新啟動」 (the program then starts itself again)
+        let restart = notify.run().restart_requested();
+        tokio::select! {
+            () = shutdown => {}
+            () = restart => {}
+        }
         notify.begin_shutdown();
     })
     .await

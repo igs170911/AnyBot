@@ -1,0 +1,69 @@
+/* The per-device looks (FR-set-10, theme/looks.ts): accent colours from the old
+   src/theme.rs ACCENTS, light then dark; compact density steps the larger
+   spacings down one; loaded after theme.css so it wins over the theme blocks. */
+:root {
+  --accent-clay: #c06244;
+  --accent-indigo: #5e6ad2;
+  --accent-moss: #4a7c59;
+  --accent-teal: #2e7d77;
+  --accent-rose: #b0446e;
+  --accent-amber: #b07f2e;
+  --accent-slate: #64748b;
+  --accent-ink: #22201e;
+}
+
+:root[data-theme="dark"] {
+  --accent-clay: #d88366;
+  --accent-indigo: #7c87e0;
+  --accent-moss: #7faa8a;
+  --accent-teal: #5fa8a0;
+  --accent-rose: #d67ea0;
+  --accent-amber: #d9a441;
+  --accent-slate: #94a3b8;
+  --accent-ink: #e8e6e1;
+}
+
+:root[data-accent="indigo"],
+:root[data-theme][data-accent="indigo"] {
+  --acc: var(--accent-indigo);
+}
+
+:root[data-accent="moss"],
+:root[data-theme][data-accent="moss"] {
+  --acc: var(--accent-moss);
+}
+
+:root[data-accent="teal"],
+:root[data-theme][data-accent="teal"] {
+  --acc: var(--accent-teal);
+}
+
+:root[data-accent="rose"],
+:root[data-theme][data-accent="rose"] {
+  --acc: var(--accent-rose);
+}
+
+:root[data-accent="amber"],
+:root[data-theme][data-accent="amber"] {
+  --acc: var(--accent-amber);
+}
+
+:root[data-accent="slate"],
+:root[data-theme][data-accent="slate"] {
+  --acc: var(--accent-slate);
+}
+
+:root[data-accent="ink"],
+:root[data-theme][data-accent="ink"] {
+  --acc: var(--accent-ink);
+}
+
+/* clay keeps the hand-set soft tint of theme.css; the others mix one */
+:root[data-theme]:not([data-accent="clay"])[data-accent] {
+  --acc-soft: color-mix(in srgb, var(--acc) 16%, var(--card));
+}
+
+:root[data-density="compact"] {
+  --s3: 12px;
+  --s4: 16px;
+}

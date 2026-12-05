@@ -3,6 +3,7 @@ import { useT } from "../../../i18n";
 import { api } from "../../../lib/api";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
 import { Page } from "../../../ui/Page";
+import { ConnectionRows } from "./ConnectionRows";
 import { Diagnostics } from "./Diagnostics";
 import { FilesCard } from "./FilesCard";
 import { HttpsCard } from "./HttpsCard";
@@ -20,7 +21,9 @@ export function SystemPage() {
       <Fragment key={rev}>
         <ThemeCard />
         <LanguageCard />
-        <HttpsCard />
+        <HttpsCard>
+          <ConnectionRows />
+        </HttpsCard>
         <SandboxCard />
         <StorageCard />
         <FilesCard />

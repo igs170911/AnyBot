@@ -126,7 +126,7 @@ async fn restoring_here_backs_up_first_and_restarts() {
     assert_eq!(names.len(), 2, "{names:?}");
     tokio::time::timeout(
         std::time::Duration::from_secs(5),
-        state.restart().requested(),
+        state.run().restart_requested(),
     )
     .await
     .unwrap();
@@ -168,7 +168,7 @@ async fn another_computers_backup_needs_its_recovery_key() {
     assert!(!r.text.contains(&wrong));
     let data = c.db.data_dir();
     assert!(!data.join("restore").exists());
-    assert!(!state.restart().wanted());
+    assert!(!state.run().restart_wanted());
     let r = c
         .post(
             "/api/backups/restore",

@@ -19,6 +19,7 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod integrity;
 mod jobs;
 mod machines;
 mod memory;

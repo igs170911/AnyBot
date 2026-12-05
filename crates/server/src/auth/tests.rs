@@ -1,5 +1,6 @@
 //! Tests of setup, login, lockout and sessions.
 
+mod change;
 mod devices;
 mod guard;
 

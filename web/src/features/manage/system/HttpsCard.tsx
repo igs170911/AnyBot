@@ -1,5 +1,5 @@
 import { Copy, ExternalLink, TriangleAlert, Upload } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { type Key, useT } from "../../../i18n";
 import { api, type HttpsStatus } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
@@ -30,7 +30,7 @@ const BLOCKED: Key[] = [
 ];
 
 /** 「連線」: http or https (the `server.https` setting, through /api/https), and how a device learns to trust AnyBot. */
-export function HttpsCard() {
+export function HttpsCard({ children }: { children?: ReactNode }) {
   const t = useT();
   const [status, setStatus] = useState<HttpsStatus | null>(null);
   const [error, setError] = useState("");
@@ -69,6 +69,7 @@ export function HttpsCard() {
             {error}
           </p>
         )}
+        {children}
       </Section>
     );
   }
@@ -123,6 +124,7 @@ export function HttpsCard() {
           {error}
         </p>
       )}
+      {children}
     </Section>
   );
 }

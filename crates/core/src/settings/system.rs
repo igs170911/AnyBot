@@ -12,7 +12,7 @@ pub(super) static DEFS: &[SettingDef] = &[
             max: 65535,
             default: 7700,
         },
-        internal: true,
+        internal: false,
     },
     SettingDef {
         key: "server.bind",
@@ -22,7 +22,7 @@ pub(super) static DEFS: &[SettingDef] = &[
             options: &["0.0.0.0", "127.0.0.1"],
             default: "0.0.0.0",
         },
-        internal: true,
+        internal: false,
     },
     SettingDef {
         key: "server.https",

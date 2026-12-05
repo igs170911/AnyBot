@@ -217,11 +217,7 @@ async fn restore(
             ev.to_string(),
         ))
         .await?;
-    let restart = state.restart().clone();
-    tokio::spawn(async move {
-        // let the answer reach the page first
-        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-        restart.request();
-    });
+    // the same restart as 「重新啟動」: this answer still goes out first
+    state.run().request_restart();
     Ok((StatusCode::ACCEPTED, Json(json!({ "restarting": true }))))
 }

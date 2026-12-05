@@ -126,6 +126,10 @@ export type AuthLogoutBody = { device_id: string };
 export type DeviceRevokedBody = { device_id: string; by: string };
 /** `auth.password_reset` (v1): the password was reset on the host */
 export type AuthPasswordResetBody = { devices_logged_out: number; where: string };
+/** `auth.password_changed` (v1): the password was changed from a device; the other devices were signed out */
+export type AuthPasswordChangedBody = { device_id: string; devices_logged_out: number };
+/** `system.restart` (v1): someone asked AnyBot to start again */
+export type SystemRestartBody = Record<string, never>;
 /** `machine.changed` (v1): a machine paired, went online or offline, was renamed or removed (id 0: a new one) */
 export type MachineChangedBody = { id: number };
 /** `backup.done` (v1): a backup was made (FR-set-22, 23); `failed_dir` when the chosen folder could not be written and the data folder's backups/ was used instead */
@@ -224,6 +228,8 @@ export type EventBodies = {
   "auth.logout": AuthLogoutBody;
   "device.revoked": DeviceRevokedBody;
   "auth.password_reset": AuthPasswordResetBody;
+  "auth.password_changed": AuthPasswordChangedBody;
+  "system.restart": SystemRestartBody;
   "machine.changed": MachineChangedBody;
   "backup.done": BackupDoneBody;
   "backup.failed": BackupFailedBody;
@@ -309,6 +315,8 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.logout": 1,
   "device.revoked": 1,
   "auth.password_reset": 1,
+  "auth.password_changed": 1,
+  "system.restart": 1,
   "machine.changed": 1,
   "backup.done": 1,
   "backup.failed": 1,
