@@ -1,17 +1,12 @@
 //! Tests of what memory puts in the prompt: the always-there notes and the chunks found for a message.
 
-use std::path::Path;
-
 use anybot_tools::NoContext;
 
 use super::*;
 use crate::notes::{self, NoteWrite};
 
 fn db(name: &str) -> Db {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/memory-tests")
-        .join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = anybot_store::scratch::path("memory-tests", name);
     Db::open(&dir).unwrap()
 }
 

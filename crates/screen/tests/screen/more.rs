@@ -6,10 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use anybot_screen::{Act, App, Backend, Button, Cua, Error, Frame, Input, Native, Result, Shoot};
 
 fn dir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/screen-tests")
-        .join(format!("more-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&d);
+    let d = anybot_store::scratch::path("screen-tests", &format!("more-{name}"));
     assert!(std::fs::create_dir_all(&d).is_ok());
     d
 }

@@ -56,10 +56,7 @@ impl Input for Presser {
 }
 
 fn folder(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/screen-tests/cua-used")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&d);
+    let d = anybot_store::scratch::path("screen-tests", &format!("cua-used-{name}"));
     assert!(std::fs::create_dir_all(&d).is_ok());
     d
 }

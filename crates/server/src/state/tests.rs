@@ -22,6 +22,7 @@ async fn wired(name: &str) -> Wired {
     let s = anybot_tools::test_support::setup(name, 0).await;
     let data = s.db.path().parent().unwrap().to_path_buf();
     let work = std::path::PathBuf::from(format!("{}-work", data.display()));
+    anybot_store::scratch::track(&work);
     std::fs::create_dir_all(&work).unwrap();
     let work = work.canonicalize().unwrap();
     for (k, v) in [

@@ -72,10 +72,7 @@ mod tests {
     use super::*;
 
     fn folder(name: &str, files: &[&str]) -> PathBuf {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/screen-tests")
-            .join(name);
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = anybot_store::scratch::path("screen-tests", name);
         let _ = std::fs::create_dir_all(&dir);
         for f in files {
             let _ = std::fs::create_dir_all(dir.join(f));

@@ -18,5 +18,6 @@ chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
 tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
+anybot-store = { path = "../store", features = ["test-support"] }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }

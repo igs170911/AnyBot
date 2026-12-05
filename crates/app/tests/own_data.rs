@@ -26,6 +26,7 @@ mod real {
         let s = setup("own-data", 0).await;
         let data = anybot_tools::paths::data_dir(&s.db);
         let work = PathBuf::from(format!("{}-work", data.display()));
+        anybot_store::scratch::track(&work);
         std::fs::create_dir_all(&work).unwrap();
         for (k, v) in [
             ("bot.work_dir", Value::from(work.to_str().unwrap())),

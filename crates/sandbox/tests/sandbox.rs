@@ -28,10 +28,7 @@ mod real {
 
     /// A fake home with a work folder, secrets and data.
     fn home(name: &str) -> PathBuf {
-        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/sandbox-tests")
-            .join(format!("it-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = anybot_store::scratch::path("sandbox-tests", &format!("it-{name}"));
         for sub in ["home/.ssh", "home/Documents", "home/data", "home/work"] {
             std::fs::create_dir_all(d.join(sub)).unwrap();
         }

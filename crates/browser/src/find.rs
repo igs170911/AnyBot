@@ -67,10 +67,7 @@ mod tests {
     }
 
     fn temp(name: &str) -> PathBuf {
-        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/browser-tests")
-            .join(format!("find-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
+        let d = anybot_store::scratch::path("browser-tests", &format!("find-{name}"));
         std::fs::create_dir_all(&d).unwrap();
         d
     }

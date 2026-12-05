@@ -3,11 +3,7 @@
 use super::*;
 
 fn dir(name: &str) -> PathBuf {
-    let d = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/server-tests")
-        .join(format!("logs-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&d);
-    d
+    anybot_store::scratch::path("server-tests", &format!("logs-{name}"))
 }
 
 #[test]

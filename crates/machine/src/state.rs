@@ -53,8 +53,7 @@ mod tests {
 
     #[test]
     fn saved_state_is_kept_and_forgotten() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/machine-tests/state");
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = anybot_store::scratch::path("machine-tests", "state");
         std::fs::create_dir_all(&dir).unwrap();
         assert_eq!(Saved::load(&dir), None);
         let s = Saved {

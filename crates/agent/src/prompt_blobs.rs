@@ -49,10 +49,7 @@ mod tests {
     use super::*;
 
     fn temp_db(name: &str) -> Db {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/agent-tests")
-            .join(format!("{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = anybot_store::scratch::path("agent-tests", name);
         std::fs::create_dir_all(&dir).unwrap();
         Db::open(&dir).unwrap()
     }

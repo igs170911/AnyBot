@@ -28,7 +28,8 @@ mkdir -p "$data" "$root/target/screens"
 (umask 077; od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$data/master.key")
 "$root/target/debug/anybot" --data "$data" >"$log" 2>&1 &
 pid=$!
-trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null' EXIT
+# on exit: stop the server, then sweep test leftovers older than a day
+trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; "$root/scripts/clean-scratch.sh"' EXIT
 
 url=
 for _ in $(seq 1 100); do

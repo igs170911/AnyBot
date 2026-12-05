@@ -49,10 +49,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_kept_pair_is_remembered_in_either_order_and_does_not_look_like_a_cursor() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../target/memory-tests")
-            .join(format!("pairs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        let dir = crate::scratch::path("memory-tests", "pairs");
         let db = Db::open(&dir).unwrap();
         db.memory_keep_pair(9, 4).await.unwrap();
         db.memory_keep_pair(4, 9).await.unwrap();
