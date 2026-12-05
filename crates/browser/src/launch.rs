@@ -4,7 +4,8 @@
 //! (#532): Chromium's built-in virtual screen (`--ozone-platform=headless`, without `--headless`),
 //! so it never shows on the person's desktop, never takes the focus and needs no desktop at all.
 //! Where that cannot start (or on a Mac, which has no such screen) it falls back to headless mode
-//! and says why. Nothing about the browser is disguised.
+//! and says why, as what it is: a headless tab says "HeadlessChrome" (#532: nothing about the browser
+//! is disguised, its `User-Agent` included).
 
 use std::path::Path;
 use std::time::Duration;

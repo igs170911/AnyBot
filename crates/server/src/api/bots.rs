@@ -219,6 +219,8 @@ async fn remove(
         state.browser().remove_profile(profile).await;
         super::browser::log(&state, "delete", profile, "").await;
     }
+    // and its profiles on the hands: the connected ones now, the others when they connect
+    state.hub().send_bots().await;
     Ok(Json(json!({ "ok": true })))
 }
 

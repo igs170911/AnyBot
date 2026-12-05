@@ -200,6 +200,21 @@ impl Db {
     }
 }
 
+impl Db {
+    /// The Bots that have a browser profile (on a hand, the host's Bots that used its browser).
+    pub async fn browser_profile_bots(&self) -> Result<Vec<i64>> {
+        self.read(|c| {
+            let mut st =
+                c.prepare("SELECT DISTINCT bot_id FROM bot_browser_profiles ORDER BY bot_id")?;
+            let ids = st
+                .query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            Ok(ids)
+        })
+        .await
+    }
+}
+
 fn bot_profiles(c: &Connection, bot_id: i64) -> Result<Vec<BrowserProfile>> {
     let mut st = c.prepare(
         "SELECT p.id, p.name, p.created_ms FROM browser_profiles p
