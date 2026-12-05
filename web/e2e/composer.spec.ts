@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, openSwitcher, SCREENS } from "./helpers";
+import { login, makeBot, openSwitcher, SCREENS } from "./helpers";
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 const box = (page: Page) => page.getByLabel("訊息");
@@ -12,10 +12,9 @@ async function openChat(page: Page, name: string) {
 
 // FR-chat-2
 test("composer_height_is_40_percent", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    await makeBot(context, "高甲", [svc]);
+    await makeBot(context, "高甲", ["husky"]);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openChat(page, "高甲");
     await box(page).fill(
@@ -33,39 +32,41 @@ test("composer_height_is_40_percent", async ({ page, context }) => {
     expect(scrolls).toBe(true);
     await page.screenshot({ path: `${SCREENS}/composer-tall.png` });
   } finally {
-    await svc.stop();
+    // the model is the real one: nothing to stop
   }
 });
 
 // FR-chat-3
 test("arrow_up_recalls_last_message", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    await makeBot(context, "上甲", [svc]);
+    await makeBot(context, "上甲", ["husky"]);
     await openChat(page, "上甲");
     await box(page).fill("第一句");
     await box(page).press("Enter");
-    await expect(page.locator(".reply .text")).toHaveCount(1);
+    await expect(page.locator(".reply .text")).toHaveCount(1, {
+      timeout: 60_000,
+    });
     await box(page).fill("第二句");
     await box(page).press("Enter");
-    await expect(page.locator(".reply .text")).toHaveCount(2);
+    await expect(page.locator(".reply .text")).toHaveCount(2, {
+      timeout: 60_000,
+    });
     await box(page).press("ArrowUp");
     await expect(box(page)).toHaveValue("第二句");
     // with text in the box the arrow only moves the caret
     await box(page).press("ArrowUp");
     await expect(box(page)).toHaveValue("第二句");
   } finally {
-    await svc.stop();
+    // the model is the real one: nothing to stop
   }
 });
 
 // FR-chat-4, FR-thr-1
 test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    await makeBot(context, "稿甲", [svc]);
+    await makeBot(context, "稿甲", ["husky"]);
     await openChat(page, "稿甲");
     const url = page.url();
     const id = url.split("/").pop();
@@ -86,7 +87,9 @@ test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
     await other.close();
     // sending clears it
     await box(page).press("Enter");
-    await expect(page.locator(".reply .text")).toHaveCount(1);
+    await expect(page.locator(".reply .text")).toHaveCount(1, {
+      timeout: 60_000,
+    });
     await expect
       .poll(async () => {
         const r = await context.request.get(`/api/threads/${id}/draft`);
@@ -96,17 +99,16 @@ test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
     await page.reload();
     await expect(box(page)).toHaveValue("");
   } finally {
-    await svc.stop();
+    // the model is the real one: nothing to stop
   }
 });
 
 // FR-chat-5
 test("ctrl_digit_switches_bot", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    await makeBot(context, "鍵甲", [svc]);
-    await makeBot(context, "鍵乙", [svc]);
+    await makeBot(context, "鍵甲", ["husky"]);
+    await makeBot(context, "鍵乙", ["husky"]);
     await page.goto("/#/");
     await expect(rail(page).getByRole("link", { name: "鍵乙" })).toBeVisible();
     // the Bots in the order the rail lists them (other specs add some too)
@@ -127,16 +129,15 @@ test("ctrl_digit_switches_bot", async ({ page, context }) => {
     await page.keyboard.press("Control+9");
     if (hrefs.length < 9) await expect(page).toHaveURL(before);
   } finally {
-    await svc.stop();
+    // the model is the real one: nothing to stop
   }
 });
 
 // FR-thr-2
 test("last_viewed_thread_restored", async ({ page, context }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    await makeBot(context, "記甲", [svc]);
+    await makeBot(context, "記甲", ["husky"]);
     await openChat(page, "記甲");
     const first = page.url();
     await openSwitcher(page).then((box) =>
@@ -162,6 +163,6 @@ test("last_viewed_thread_restored", async ({ page, context }) => {
     await rail(page).getByRole("link", { name: "記甲" }).click();
     await expect(page).toHaveURL(second);
   } finally {
-    await svc.stop();
+    // the model is the real one: nothing to stop
   }
 });

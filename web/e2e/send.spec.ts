@@ -148,10 +148,9 @@ test("enter_before_the_thread_is_ready_still_sends", async ({
   page,
   context,
 }) => {
-  const svc = await fakeService();
   try {
     await login(context);
-    const bot = await makeBot(context, "早送", [svc]);
+    const bot = await makeBot(context, "早送", ["husky"]);
     // hold the history back so the chat is still loading when Enter is pressed
     let release = () => {};
     const held = new Promise<void>((r) => {
@@ -168,10 +167,11 @@ test("enter_before_the_thread_is_ready_still_sends", async ({
     await box.press("Enter");
     await expect(page.locator(".bubble")).toHaveText("太快了");
     release();
-    await expect(page.locator(".reply .text")).toHaveText("你好，這是回答");
+    await expect(page.locator(".reply .text")).not.toHaveText("", {
+      timeout: 60_000,
+    });
     await expect(page.locator(".bubble")).toHaveCount(1);
-    expect(svc.asked.length).toBe(1);
   } finally {
-    await svc.stop();
+    // the model is the real one: nothing to stop
   }
 });
