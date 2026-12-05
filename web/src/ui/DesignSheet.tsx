@@ -4,6 +4,7 @@ import { DesignExtra } from "./DesignExtra";
 import { DesignMore } from "./DesignMore";
 import { DesignParts } from "./DesignParts";
 import { DesignRich } from "./DesignRich";
+import { DesignSchedule } from "./DesignSchedule";
 import { SkillsLine } from "./SkillsLine";
 import { StatusPill } from "./StatusPill";
 import { ToastView } from "./Toast";
@@ -102,6 +103,7 @@ export function DesignSheet() {
         <DesignExtra />
         <DesignMore />
         <DesignRich />
+        <DesignSchedule />
         <section className="ds-card">
           <h2>{t("ui.design.botParts")}</h2>
           <SkillsLine botId={0} settings={{}} set={() => {}} />
