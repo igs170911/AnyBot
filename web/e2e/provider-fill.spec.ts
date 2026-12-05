@@ -110,7 +110,9 @@ test("changed_model_leaves_a_note", async ({ page, context }) => {
     await expect(page.locator(".reply .text")).not.toHaveText("", {
       timeout: 60_000,
     });
-    await expect(page.getByRole("button", { name: "停止" })).toHaveCount(0, {
+    await expect(
+      page.getByRole("button", { name: "停止", exact: true }),
+    ).toHaveCount(0, {
       timeout: 60_000,
     });
     await expect(page.locator(".reply .note")).toHaveCount(0);

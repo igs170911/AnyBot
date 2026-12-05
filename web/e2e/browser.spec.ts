@@ -236,7 +236,7 @@ test("the drawer opened from the status line shows the tab's picture and stops w
   await drawer.getByRole("button", { name: "關閉" }).click();
   await expect(drawer).toHaveCount(0);
   await page
-    .getByRole("button", { name: "停止" })
+    .getByRole("button", { name: "停止", exact: true })
     .click()
     .catch(() => {});
   await site.stop();

@@ -235,7 +235,7 @@ test("the_page_the_bot_opened_on_a_hand_is_shown_and_the_person_can_drive_it", a
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SCREENS}/live-hand-browser-390.png` });
     await page
-      .getByRole("button", { name: "停止" })
+      .getByRole("button", { name: "停止", exact: true })
       .click({ timeout: 5000 })
       .catch(() => {});
     await svc.stop();

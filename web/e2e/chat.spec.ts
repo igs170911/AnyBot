@@ -1,5 +1,12 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, realBot, SCREENS } from "./helpers";
+import {
+  fakeService,
+  login,
+  makeBot,
+  realBot,
+  SCREENS,
+  stopButton as stop,
+} from "./helpers";
 
 // real husky answers (reasoning first) can take longer than the 30 s default under suite load
 test.describe.configure({ timeout: 120_000 });
@@ -18,8 +25,6 @@ async function say(page: Page, text: string) {
 }
 
 const reply = (page: Page) => page.locator(".reply .text");
-
-const LONG = "請用繁體中文寫一篇至少兩千字的文章，介紹台北的歷史。";
 
 // FR-chat-12
 test("send_and_stream", async ({ page, context }) => {
@@ -58,49 +63,69 @@ test("send_and_stream", async ({ page, context }) => {
   await page.screenshot({ path: `${SCREENS}/chat-mobile.png` });
 });
 
+// The next three are about timing (stop or interject while an answer is still
+// coming): a real model can finish before the click lands, so they use the fake
+// service, whose "慢" answer writes 「第一段」 and holds until `release()` (rule 8).
 test("stop_midway", async ({ page, context }) => {
-  await login(context);
-  await realBot(context, "聊天乙");
-  await openChat(page, "聊天乙");
-  await say(page, LONG);
-  await expect(reply(page)).not.toHaveText("", { timeout: 60_000 });
-  // act on the first visible token: the answer is long, so it is still streaming
-  await page.getByRole("button", { name: "停止" }).click();
-  await expect(page.locator(".reply .meta")).toContainText("已停止");
-  await expect(reply(page)).not.toHaveText("");
-  await expect(page.getByRole("button", { name: "停止" })).toHaveCount(0);
+  const svc = await fakeService({ hold: true });
+  try {
+    await login(context);
+    await makeBot(context, "聊天乙", [svc]);
+    await openChat(page, "聊天乙");
+    await say(page, "慢慢說");
+    await expect(reply(page)).toHaveText("第一段");
+    await stop(page).click();
+    await expect(page.locator(".reply .meta")).toContainText("已停止");
+    await expect(reply(page)).toHaveText("第一段");
+    await expect(stop(page)).toHaveCount(0);
+  } finally {
+    await svc.stop();
+  }
 });
 
 test("queued_interject_runs_next", async ({ page, context }) => {
-  await login(context);
-  await realBot(context, "聊天丙");
-  await openChat(page, "聊天丙");
-  await say(page, LONG);
-  await expect(reply(page)).not.toHaveText("", { timeout: 60_000 });
-  await say(page, "第二句");
-  await expect(page.locator(".queued")).toContainText("已排入「第二句」");
-  // the queued message becomes a bubble and gets its own answer
-  await expect(page.locator(".queued")).toHaveCount(0, { timeout: 120_000 });
-  await expect(page.locator(".bubble")).toHaveCount(2);
-  await expect(reply(page)).toHaveCount(2, { timeout: 120_000 });
-  await expect(reply(page).nth(1)).not.toHaveText("", { timeout: 60_000 });
-  // the first answer ran to its end: it is not marked as stopped
-  await expect(page.locator(".reply .meta")).toHaveCount(0);
+  const svc = await fakeService({ hold: true });
+  try {
+    await login(context);
+    await makeBot(context, "聊天丙", [svc]);
+    await openChat(page, "聊天丙");
+    await say(page, "慢慢說");
+    await expect(reply(page)).toHaveText("第一段");
+    await say(page, "第二句");
+    await expect(page.locator(".queued")).toContainText("已排入「第二句」");
+    // the first answer finishes; the queued message becomes a bubble with its own answer
+    svc.release();
+    await expect(page.locator(".bubble")).toHaveCount(2);
+    await expect(page.locator(".queued")).toHaveCount(0);
+    await expect(reply(page).first()).toHaveText("第一段收尾");
+    await expect(reply(page).nth(1)).toHaveText("你好，這是回答");
+    expect(svc.asked.at(-1)).toContain("第二句");
+    // the first answer ran to its end: it is not marked as stopped
+    await expect(page.locator(".reply .meta")).toHaveCount(0);
+  } finally {
+    await svc.stop();
+  }
 });
 
 test("immediate_interject_restarts", async ({ page, context }) => {
-  await login(context);
-  await realBot(context, "聊天丁");
-  await openChat(page, "聊天丁");
-  await say(page, LONG);
-  await expect(reply(page)).not.toHaveText("", { timeout: 60_000 });
-  const box = page.getByLabel("訊息");
-  await box.fill("改問這個，請用一句話回");
-  await box.press("Control+Enter");
-  await expect(page.locator(".bubble")).toHaveCount(2);
-  await expect(reply(page).nth(1)).not.toHaveText("", { timeout: 60_000 });
-  await expect(page.locator(".reply .meta").first()).toContainText("已停止");
-  await expect(page.locator(".queued")).toHaveCount(0);
+  const svc = await fakeService({ hold: true });
+  try {
+    await login(context);
+    await makeBot(context, "聊天丁", [svc]);
+    await openChat(page, "聊天丁");
+    await say(page, "慢慢說");
+    await expect(reply(page)).toHaveText("第一段");
+    const box = page.getByLabel("訊息");
+    await box.fill("改問這個");
+    await box.press("Control+Enter");
+    await expect(page.locator(".bubble")).toHaveCount(2);
+    await expect(reply(page).nth(1)).toHaveText("你好，這是回答");
+    await expect(reply(page).first()).toHaveText("第一段");
+    await expect(page.locator(".reply .meta").first()).toContainText("已停止");
+    await expect(page.locator(".queued")).toHaveCount(0);
+  } finally {
+    await svc.stop();
+  }
 });
 
 test("fallback_to_second_service", async ({ page, context }) => {

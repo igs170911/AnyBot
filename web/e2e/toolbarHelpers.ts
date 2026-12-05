@@ -82,7 +82,7 @@ export async function openShopDrawer(
     stop: async () => {
       await context.request.delete(`/api/bots/${bot}`);
       await page
-        .getByRole("button", { name: "停止" })
+        .getByRole("button", { name: "停止", exact: true })
         .click({ timeout: 2000 })
         .catch(() => {});
       await site.stop();

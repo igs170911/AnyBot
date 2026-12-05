@@ -15,7 +15,9 @@ const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" })
 const rows = (page: Page) => switcher(page).locator(".thread-row");
 const answered = async (page: Page) => {
   await expect(reply(page)).not.toHaveText("", { timeout: 60_000 });
-  await expect(page.getByRole("button", { name: "停止" })).toHaveCount(0, {
+  await expect(
+    page.getByRole("button", { name: "停止", exact: true }),
+  ).toHaveCount(0, {
     timeout: 60_000,
   });
 };

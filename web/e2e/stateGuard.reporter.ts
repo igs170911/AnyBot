@@ -9,8 +9,8 @@ import { PASSWORD } from "./helpers";
 
 /**
  * Every spec shares one server and one data folder, so a spec that changes a
- * shared thing (the defaults every Bot inherits, system settings, secrets,
- * skills) and does not put it back breaks whichever
+ * shared thing (the defaults every Bot inherits, the rule template new Bots
+ * copy, system settings, secrets, skills) and does not put it back breaks whichever
  * spec runs later. After the last test of each spec file this reporter reads
  * that shared state and compares it with the state after the previous file;
  * a difference is printed with the file that caused it and fails the run.
@@ -97,6 +97,26 @@ async function snapshot(api: Client): Promise<Snapshot | null> {
   } | null;
   out.skills = (skills?.skills ?? [])
     .map((s) => `${s.id}:${s.enabled ?? ""}`)
+    .join(",");
+  // the rule template (bot 0) every new Bot copies; hit counts are not state
+  const rules = (await api.get("/api/gate/rules?bot=0")) as {
+    rules?: Record<string, unknown>[];
+  } | null;
+  out["template rules"] = (rules?.rules ?? [])
+    .map((r) =>
+      [
+        r.id,
+        r.category,
+        r.action,
+        r.target,
+        r.result,
+        r.phase,
+        r.how,
+        r.enabled,
+        r.status,
+        r.version,
+      ].join(":"),
+    )
     .join(",");
   return out;
 }

@@ -109,7 +109,9 @@ test("a_reply_chimes_in_front_and_in_a_hidden_tab_and_the_switch_mutes_it", asyn
     await page.waitForTimeout(1100);
     await say(page, "第三則，請用一句話回");
     await expect(page.locator(".reply")).toHaveCount(3);
-    await expect(page.getByRole("button", { name: "停止" })).toHaveCount(0, {
+    await expect(
+      page.getByRole("button", { name: "停止", exact: true }),
+    ).toHaveCount(0, {
       timeout: 60_000,
     });
     await page.waitForTimeout(500);
