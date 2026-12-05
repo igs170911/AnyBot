@@ -1,11 +1,11 @@
 /* The workflow canvas (wiki 18, ui-v9-auto-flow.png): a full-window tool. */
 
-.pg-full:has(> .pg-col > .fl-canvas) {
+.pg-full:has(> .pg-col > .fl-split) {
   padding: 0;
   overflow: hidden;
 }
 
-.pg-full:has(> .pg-col > .fl-canvas) > .pg-col {
+.pg-full:has(> .pg-col > .fl-split) > .pg-col {
   height: 100%;
   gap: 0;
 }
@@ -16,10 +16,6 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-}
-
-.fl-canvas > .empty-state {
-  margin: auto;
 }
 
 .fl-top {
@@ -149,6 +145,13 @@
 
 .fl-card.hit {
   box-shadow: 0 0 0 2px var(--amber);
+}
+
+/* a Bot just changed it (FR-wf-22): a soft amber ring for 2 s */
+.fl-card.lit {
+  box-shadow:
+    0 0 0 2px var(--amber),
+    0 0 0 8px var(--st-wait-bg);
 }
 
 .fl-card.waiting {
@@ -513,6 +516,11 @@
   outline-offset: 2px;
 }
 
+.fl-note.lit {
+  outline: 2px solid var(--amber);
+  outline-offset: 4px;
+}
+
 .fl-note-text {
   flex: 1;
   overflow: hidden;
@@ -668,6 +676,30 @@
   flex-direction: column;
 }
 
+/* no workflow yet: the empty state in the middle of what is left under the header */
+.pg-col:has(> .fl-empty) {
+  min-height: 100%;
+}
+
+.fl-empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* the canvas, and a Bot's chat at its right (FR-wf-22, ui-v9-auto-flow) */
+.fl-split {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.fl-split > .fl-canvas {
+  flex: 1;
+  min-width: 0;
+}
+
 /* a webhook's address or password with its copy button (FR-wf-4) */
 .fl-hook-line {
   display: flex;
@@ -677,6 +709,36 @@
 .fl-hook-line .ui-field {
   flex: 1;
   min-width: 0;
+}
+
+.fl-chat {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 34vw);
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.fl-chat-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.fl-chat-head b {
+  flex: 1;
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+
+.fl-chat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* a workflow's card on a phone: its steps and what can be done (FR-wf-20) */

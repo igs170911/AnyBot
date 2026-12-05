@@ -30,6 +30,7 @@ fn rules() -> Vec<GateRule> {
         rule(3, "allow", "command", "run", "cat"),
         rule(4, "ask", "command", "run", "make"),
         rule(5, "allow", "tool", "run", "now"),
+        rule(6, "allow", "tool", "run", "workflow"),
     ]
 }
 
@@ -123,4 +124,22 @@ fn a_command_that_cannot_be_followed_asks_even_when_a_rule_allows_it() {
 fn rules_that_matched_are_listed_for_counting() {
     let j = sh(Mode::Rules, "ls && cat notes");
     assert!(j.rule_ids().contains(&2) && j.rule_ids().contains(&3));
+}
+
+// FR-wf-21: the workflow tool's own allow rule does not cover deleting one, which asks
+#[test]
+fn deleting_a_workflow_asks_even_with_the_tool_allowed() {
+    let j = run(
+        Mode::Rules,
+        "workflow",
+        &json!({ "action": "edit", "id": 2 }),
+    );
+    assert_eq!(j.outcome, Outcome::Allow);
+    let j = run(
+        Mode::Rules,
+        "workflow",
+        &json!({ "action": "delete", "id": 2 }),
+    );
+    assert_eq!((j.outcome, j.why), (Outcome::Ask, Why::NoRule));
+    assert_eq!(j.results[0].0.target, "workflow:delete");
 }

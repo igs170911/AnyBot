@@ -4,13 +4,12 @@ import type { Bot } from "../../lib/api";
 import type { Flow, Graph } from "../../lib/api/flows";
 import { whenText } from "../../lib/scheduleRule";
 import { useNextTime } from "../../lib/useNextTime";
-import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
-import { Page } from "../../ui/Page";
 import { Section } from "../../ui/Section";
 import { StatusPill } from "../../ui/StatusPill";
 import { cardText, ruleOfNode } from "./cardText";
+import { FlowsFrame } from "./FlowsFrame";
 import { STEP_PILL } from "./runView";
 import { triggerName } from "./triggers";
 import { useRunning } from "./useRunning";
@@ -108,7 +107,7 @@ function PhoneFlowCard({ flow, bots }: { flow: Flow; bots: Bot[] }) {
 export function PhoneFlows({ flows, bots }: { flows: Flow[]; bots: Bot[] }) {
   const t = useT();
   return (
-    <Page title={t("schedule.title")} tabs={<AutomationTabs value="flows" />}>
+    <FlowsFrame>
       <p className="sub">{t("flows.phoneNote")}</p>
       {flows.length === 0 ? (
         <EmptyState icon={Workflow} text={t("flows.empty")} />
@@ -119,6 +118,6 @@ export function PhoneFlows({ flows, bots }: { flows: Flow[]; bots: Bot[] }) {
           ))}
         </div>
       )}
-    </Page>
+    </FlowsFrame>
   );
 }

@@ -113,8 +113,11 @@ export type RuleProposeDetail = {
   rule_id: number;
   why: string;
 };
+/** The workflow a workflow call made or changed, and whether it runs on a schedule (FR-sch-19). */
+export type FlowDetail = { kind: "flow"; flow_id: number; scheduled: boolean };
 export type StepDetail =
   | AskedBotDetail
+  | FlowDetail
   | DiffDetail
   | FileDetail
   | SkillDetail

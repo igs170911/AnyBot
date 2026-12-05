@@ -238,3 +238,32 @@ async fn stop_answers_with_returned_list() {
     assert_eq!(r.json["stopped"], false);
     assert_eq!(r.json["returned"], json!([]));
 }
+
+// FR-wf-22: a message typed beside the canvas carries which workflow is open
+#[tokio::test]
+async fn a_message_beside_the_canvas_carries_the_workflow() {
+    let mut c = login("chat_canvas").await;
+    let b = bot(&mut c).await;
+    let t = c.get(&format!("/api/bots/{b}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let f = c.post("/api/flows", json!({"name": "晨報"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let url = format!("/api/threads/{t}/messages");
+    for (id, canvas) in [("a", f), ("b", 999)] {
+        let body = json!({"client_id": id, "text": "這個", "canvas": canvas});
+        assert_eq!(c.post(&url, body).await.status, StatusCode::OK);
+    }
+    let users =
+        c.db.thread_events_of_kind(t, "chat.user", 0, u64::MAX)
+            .await
+            .unwrap();
+    let canvas: Vec<Value> = users
+        .iter()
+        .map(|u| serde_json::from_str::<Value>(&u.data.body).unwrap()["canvas"].clone())
+        .collect();
+    assert_eq!(canvas[0], json!({"id": f, "name": "晨報"}));
+    // a workflow that is gone is left out
+    assert!(canvas.iter().skip(1).all(Value::is_null), "{canvas:?}");
+}

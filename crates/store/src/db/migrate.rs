@@ -244,6 +244,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0063_flow_hooks",
         sql: include_str!("../../migrations/0063_flow_hooks.sql"),
     },
+    Migration {
+        name: "0064_workflow_harmless",
+        sql: include_str!("../../migrations/0064_workflow_harmless.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

@@ -141,3 +141,15 @@ fn every_prompt_asks_for_traditional_chinese_and_no_emoji() {
     assert!(system.contains("不用簡體字"), "{system}");
     assert!(system.contains("不用 emoji"), "{system}");
 }
+
+// FR-wf-22: a message typed beside the canvas says which workflow 「這個」 is
+#[test]
+fn a_message_beside_the_canvas_names_the_workflow() {
+    let body = json!({ "text": "這個再加一步", "canvas": { "id": 3, "name": "晨報" } });
+    let m = build_messages("", &[stored(1, "chat.user", &body)]);
+    let said = texts(&m[1]).join("");
+    assert!(said.contains("工作流 #3「晨報」"), "{said}");
+    assert!(said.ends_with("這個再加一步"), "{said}");
+    let plain = build_messages("", &[stored(1, "chat.user", &json!({ "text": "嗨" }))]);
+    assert!(!texts(&plain[1]).join("").contains("工作流"));
+}

@@ -3,7 +3,7 @@
 
 #[cfg(test)]
 #[path = "flows/real_tests.rs"]
-mod real_tests;
+pub(crate) mod real_tests;
 #[cfg(test)]
 #[path = "flows/run_tests.rs"]
 pub(crate) mod tests;

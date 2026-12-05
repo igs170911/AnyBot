@@ -68,6 +68,8 @@ fn make_agent(
     };
     let memory = Memory::new(vault.clone()).with_permit_check(gate.permit_check());
     let questions = anybot_tools::Questions::default();
+    // the engine is made after the agent (its cards are the agent's turns): handed over below
+    let workflow = anybot_flows::WorkflowTool::default();
     let tools = Toolbox::default()
         .with_questions(questions.clone())
         .with_gate(Arc::new(gate.clone()))
@@ -92,6 +94,7 @@ fn make_agent(
                 hub.clone(),
             )),
             Arc::new(anybot_gate::ProposeRule) as Arc<dyn anybot_tools::Tool>,
+            Arc::new(workflow.clone()) as Arc<dyn anybot_tools::Tool>,
         ]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));
@@ -121,6 +124,7 @@ fn make_agent(
         ask,
     };
     let flows = Flows::new(db.clone(), Arc::new(hands));
+    workflow.bind(flows.clone());
     (agent, files, curation, flows)
 }
 

@@ -209,6 +209,10 @@ pub struct QueuedItem {
     /// Files sent with it.
     #[ts(type = "AttachmentInfo[]")]
     pub attachments: Vec<Value>,
+    /// The workflow open beside the chat when it was sent (FR-wf-22).
+    #[serde(skip)]
+    #[ts(skip)]
+    pub canvas: Option<Value>,
 }
 
 pub(crate) fn body(e: &Event) -> Value {
@@ -352,6 +356,7 @@ pub fn queue_of(events: &[Event]) -> Vec<QueuedItem> {
                 text: text_of(&body(e)),
                 now: body(e).get("now").and_then(Value::as_bool) == Some(true),
                 attachments: attachments_of(&body(e)),
+                canvas: body(e).get("canvas").filter(|c| c.is_object()).cloned(),
             }),
             "interject.cancelled" | "interject.promoted" => {
                 let gone = body(e).get("queue_seq").and_then(Value::as_u64);

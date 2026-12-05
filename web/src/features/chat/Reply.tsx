@@ -14,6 +14,7 @@ import { Speaker } from "./MessageParts";
 import type { MessageOps } from "./messageOps";
 import { ReactionPills } from "./Reactions";
 import { RuleProposeStep } from "./RuleProposeStep";
+import { ScheduleSteps } from "./ScheduleStep";
 import { Steps } from "./Steps";
 import { VersionSwitch } from "./VersionSwitch";
 
@@ -96,6 +97,7 @@ export function Reply(props: {
           />
         ) : null,
       )}
+      <ScheduleSteps steps={shown.steps} threadId={props.threadId} />
       <AskedLine steps={shown.steps} />
       {ops && card ? (
         <TurnCard

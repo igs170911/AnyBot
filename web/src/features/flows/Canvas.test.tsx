@@ -61,4 +61,43 @@ describe("Canvas", () => {
       screen.getByRole("button", { name: "拖曳" }).getAttribute("aria-pressed"),
     ).toBe("true");
   });
+
+  // FR-wf-22: what a Bot just changed is lit
+  it("lights the cards and notes a Bot just changed", () => {
+    const withNote: Graph = {
+      ...g,
+      notes: [
+        {
+          id: 4,
+          kind: "sticky",
+          x: 0,
+          y: 200,
+          w: 200,
+          h: 110,
+          text: "嗨",
+          color: "yellow",
+          author: "寫作夥伴",
+          points: [],
+        },
+      ],
+    };
+    const { container } = render(
+      <Canvas
+        flowId={1}
+        graph={withNote}
+        edit={vi.fn()}
+        bots={[]}
+        states={new Map()}
+        lit={new Set([2, 4])}
+      />,
+    );
+    expect(container.querySelector('[data-card="2"]')?.className).toContain(
+      "lit",
+    );
+    expect(container.querySelector('[data-card="3"]')?.className).not.toContain(
+      "lit",
+    );
+    expect(container.querySelector(".fl-note.lit")).toBeTruthy();
+    expect(screen.getByText("— 寫作夥伴")).toBeTruthy();
+  });
 });

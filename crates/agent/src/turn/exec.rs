@@ -255,6 +255,9 @@ impl Turn<'_> {
             if !q.attachments.is_empty() {
                 body["attachments"] = json!(q.attachments);
             }
+            if let Some(c) = &q.canvas {
+                body["canvas"] = c.clone();
+            }
             let e: NewEvent = thread_event(self.thread, "chat.user", &body);
             let seq = db.append(e).await?;
             said.push(crate::words::interjected(&q.text));

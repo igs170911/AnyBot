@@ -157,7 +157,7 @@ crates/
   stream/    螢幕即時畫面：縮圖轉 I420、Cisco openh264 編碼（執行時下載、釘 sha256）、一個畫面一個編碼器大家共用、str0m WebRTC 傳給瀏覽器；只依賴 tools，畫面和 socket 由 server／手腳交給它
   screen/    螢幕操作：computer 工具（截圖、元件編號每個 Bot 一份、點擊打字按鍵）、遮蔽卡號驗證碼、底層介面 Backend 和假螢幕；只依賴 tools／store，底層由 server／手腳交給它
   machine/   多機：機器（主機和手腳）、配對、TLS 指紋、心跳、連線協定、遠端執行器（`anybot join` 的手腳那一端）、use_machine；只依賴 tools／store／core，手腳用的工具由 server 交給它
-  flows/     工作流：圖（卡片、連線、註解）和規則、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、中斷後接著跑）、定時（時間規則、背景工作表 jobs、錯過、暫停、連續失敗自動暫停）；Bot 和模型由 server 透過 `Hands` 交給它；只依賴 tools／store／core
+  flows/     工作流：圖（卡片、連線、註解）和規則、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、中斷後接著跑）、定時（時間規則、背景工作表 jobs、錯過、暫停、連續失敗自動暫停）；workflow 工具（Bot 做、看、改、跑、刪工作流，改到的卡片寫進 flow.changed）；Bot 和模型由 server 透過 `Hands` 交給它；只依賴 tools／store／core
   memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget、背景整理（curate）和每日日誌
   agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組）
   provider/  模型服務

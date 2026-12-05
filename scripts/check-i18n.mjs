@@ -33,6 +33,8 @@ const MODEL = [
   "crates/screen/src/words.rs",
   // what a workflow card asks a Bot or a model, and the 「{結果}」 mark
   "crates/flows/src/words.rs",
+  // what the workflow tool tells the model
+  "crates/flows/src/tool_words.rs",
   // the scripted test agent speaks Chinese so the tests can check what reaches the chat
   "crates/provider/src/bin/fake_acp_agent.rs",
 ];

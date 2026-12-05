@@ -121,6 +121,14 @@ export const chat = {
     copy: "複製所選",
     done: "完成",
   },
+  sched: {
+    label: "排程：{name}",
+    next: "下次 {when}",
+    paused: "已暫停",
+    edit: "改",
+    remove: "刪除",
+    gone: "這個排程已經刪掉了",
+  },
   steps: {
     label: "步驟",
     waiting: "等你允許",

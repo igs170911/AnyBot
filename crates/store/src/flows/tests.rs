@@ -113,3 +113,42 @@ async fn a_version_an_unfinished_run_uses_is_not_dropped() {
         VERSIONS_KEPT + 1
     );
 }
+
+// FR-wf-22: a Bot's change names the Bot, its conversation and what it touched
+#[tokio::test]
+async fn a_bots_change_says_who_and_what_it_touched() {
+    let db = Db::open(&temp_dir("flows-by")).unwrap();
+    let by = crate::FlowBy {
+        bot_id: 3,
+        thread_id: 9,
+        touched: vec![2, 5],
+    };
+    let f = db
+        .create_flow_by("晨報", &graph(0), Some(by.clone()))
+        .await
+        .unwrap();
+    db.save_flow_by(f.id, "晨報", &graph(1), Some(by))
+        .await
+        .unwrap()
+        .unwrap();
+    db.save_flow(f.id, "晨報", &graph(2))
+        .await
+        .unwrap()
+        .unwrap();
+    let evs: Vec<_> = db
+        .read_since(0, 50)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.data.kind == "flow.changed")
+        .collect();
+    assert_eq!(evs.len(), 3);
+    for e in &evs[..2] {
+        assert_eq!((e.data.bot_id, e.data.thread_id), (Some(3), Some(9)));
+        assert_eq!(e.data.actor, "bot");
+        let b: serde_json::Value = serde_json::from_str(&e.data.body).unwrap();
+        assert_eq!(b["touched"], json!([2, 5]));
+    }
+    assert_eq!(evs[2].data.actor, "user");
+    assert_eq!(evs[2].data.bot_id, None);
+}

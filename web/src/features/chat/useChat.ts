@@ -7,6 +7,7 @@ import {
   type ServerEvent,
 } from "../../lib/api";
 import { eventsStarted, freshId, onServerEvent } from "../../lib/eventStream";
+import { canvasBeside } from "../../lib/flowBeside";
 import { gateError } from "../../lib/gateText";
 import { type Decision, loopApi } from "../../lib/loopApi";
 import { replace } from "../../lib/router";
@@ -111,6 +112,7 @@ export function useChat(botId: number, threadId?: number) {
         m.text,
         m.mode,
         (m.files ?? []).map((f) => f.id),
+        canvasBeside(),
       );
       setState((s) => markSent(s, m.clientId));
     } catch {

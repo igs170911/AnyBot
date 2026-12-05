@@ -23,6 +23,8 @@ export const flows = {
   run: "執行",
   stepK: "第 {k} 步",
   stop: "停止",
+  chat: "聊天",
+  chatBeside: "和 {name} 的對話",
   zoomIn: "放大",
   zoomOut: "縮小",
   fit: "符合畫面",

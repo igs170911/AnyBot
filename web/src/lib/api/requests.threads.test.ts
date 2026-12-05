@@ -38,6 +38,19 @@ runCases("thread_requests", [
     body: { client_id: "c", text: "yo", mode: "queue", attachments: [] },
   },
   {
+    // FR-wf-22
+    name: "sendMessage_beside_the_canvas",
+    call: () => api.sendMessage(8, "c", "這個", "queue", [], 3),
+    route: "POST /threads/:id/messages",
+    body: {
+      client_id: "c",
+      text: "這個",
+      mode: "queue",
+      attachments: [],
+      canvas: 3,
+    },
+  },
+  {
     name: "threads",
     call: () => api.threads(1, false, null, 20),
     route: "GET /bots/:id/threads",
