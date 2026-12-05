@@ -230,3 +230,15 @@ async fn actions_quicker_than_a_reading_do_not_pile_readings_up() {
     s.wait_reading().await;
     assert_eq!(b.reads(), 1);
 }
+
+// FR-scr-12
+#[tokio::test]
+async fn a_look_asked_again_on_the_same_picture_reads_the_elements_again() {
+    let b = Script::new(vec![plain()], vec![plain()]);
+    let s = screen_of(&b);
+    s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
+    s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(b.reads(), 1);
+    s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(b.reads(), 2);
+}

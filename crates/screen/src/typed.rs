@@ -22,11 +22,14 @@ fn holds_text(e: &Element) -> bool {
 }
 
 /// The text that did not get into its field, when the look shows that field and it lacks it; `None` when it is there or
-/// the look cannot tell (the field is gone, or is not one whose value is told).
+/// the look cannot tell (the field is gone, is not one whose value is told, or tells no value).
 pub(crate) fn missing(t: &Typed, shot: &Shot) -> Option<String> {
     let field = shot.elements.iter().find(|e| e.key == t.field)?;
     let want = t.text.trim();
-    (holds_text(field) && !want.is_empty() && !field.value.contains(want)).then(|| t.text.clone())
+    // an empty value says nothing: cua-driver does not tell the text of a browser's or GTK's field at all (#538, measured)
+    let told = !field.value.is_empty();
+    (told && holds_text(field) && !want.is_empty() && !field.value.contains(want))
+        .then(|| t.text.clone())
 }
 
 #[cfg(test)]
@@ -59,9 +62,10 @@ mod tests {
     #[test]
     fn a_field_without_what_was_typed_is_told_and_one_with_it_or_that_cannot_tell_is_not() {
         assert_eq!(
-            missing(&typed("王小明"), &shot("entry", "")).as_deref(),
+            missing(&typed("王小明"), &shot("entry", "abc")).as_deref(),
             Some("王小明")
         );
+        assert_eq!(missing(&typed("王小明"), &shot("entry", "")), None);
         assert_eq!(missing(&typed("王小明"), &shot("entry", "王小明")), None);
         assert_eq!(
             missing(&typed("ming@x.test"), &shot("text field", "a ming@x.test")),

@@ -41,6 +41,8 @@ struct Shared {
     seen_last: Mutex<Option<Frame>>,
     /// Held while the elements are read behind an action's back (#538); a look waits for it.
     reading: Arc<tokio::sync::Mutex<()>>,
+    /// The last look was given again without reading: the next one on the same picture reads.
+    kept_twice: std::sync::atomic::AtomicBool,
     /// A reading behind an action's back is waiting to start.
     queued: std::sync::atomic::AtomicBool,
     /// Text typed into a field, to be found in it by the look read next; and a text found missing, to be told.
@@ -245,6 +247,7 @@ impl Screen {
             None => self.backend.shot().await,
         };
         let shot = shot.map_err(|e| said(&e))?;
+        self.shared.kept_twice.store(false, Ordering::Release);
         *lock(&self.shared.looked) = Some(Looked {
             shot: shot.clone(),
             at: Instant::now(),
@@ -266,7 +269,11 @@ impl Screen {
         });
         if let Some(shot) = same {
             // the program in front can change without a pixel of its window changing: then the look is made again
-            if self.backend.front().await.is_ok_and(|f| f == shot.front) {
+            // a look asked again on the same picture is read again: the Bot did not find what it looks for, and a program
+            // can fill in its elements after its picture is drawn (#538: a page that just opened)
+            if self.backend.front().await.is_ok_and(|f| f == shot.front)
+                && !self.shared.kept_twice.swap(true, Ordering::AcqRel)
+            {
                 return Ok(shot);
             }
         }

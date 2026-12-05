@@ -77,7 +77,7 @@ pub fn app_is(name: &str) -> String {
 
 pub fn typed_missing(text: &str) -> String {
     format!(
-        "上一次打的字「{text}」沒有進到欄位裡（欄位裡沒有剛打的字）；先 screenshot 看一下，再點欄位重打。"
+        "上一次打的字「{text}」沒有進到欄位裡（欄位裡沒有剛打的字）；看一下畫面（screenshot）再點欄位重打。"
     )
 }
 
