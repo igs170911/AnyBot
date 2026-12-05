@@ -3,6 +3,7 @@
 mod attach;
 #[cfg(test)]
 mod cache_tests;
+pub(crate) mod shots;
 mod steps;
 #[cfg(test)]
 mod steps_tests;
@@ -208,7 +209,7 @@ fn build(
             match kind {
                 "step.model" => calls.step(e, replay.model, &mut out),
                 "tool.started" => calls.began(e),
-                "tool.finished" => calls.finished(e, collapse, &mut out),
+                "tool.finished" => calls.finished(e, collapse, files, &mut out),
                 "loop.hint" => {
                     calls.flush(&mut out);
                     if let Some(t) = text_of(e) {

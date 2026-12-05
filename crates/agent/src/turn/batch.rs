@@ -133,10 +133,12 @@ impl Turn<'_> {
     /// The results in the order asked for; the turn ends if the user stopped it.
     fn collect(&mut self, calls: Vec<Call>, ran: Vec<Option<Ran>>) -> Result<Phase> {
         let mut results = Vec::new();
+        let mut pictures = Vec::new();
         let mut stopped = false;
         for (call, ran) in calls.into_iter().zip(ran) {
             match ran {
-                Some(Ran::Result(content, is_error)) => {
+                Some(Ran::Result(content, is_error, picture)) => {
+                    pictures.extend(picture);
                     let error = is_error.then_some(content.as_str());
                     let read = self
                         .tools
@@ -158,6 +160,8 @@ impl Turn<'_> {
             self.step_text.clear();
             return Ok(Phase::End(End::Stopped));
         }
+        // the pictures come after every result: the results of one step stay together
+        results.extend(pictures);
         Ok(Phase::Review(results))
     }
 }

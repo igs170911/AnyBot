@@ -34,8 +34,8 @@ pub(super) struct Ready {
 
 /// How one call came to an end.
 pub(super) enum Ran {
-    /// A result for the model: its text and whether it is an error.
-    Result(String, bool),
+    /// A result for the model: its text, whether it is an error, and the picture it took (#555).
+    Result(String, bool, Option<anybot_provider::Part>),
     /// The user pressed stop.
     Stopped,
 }
@@ -73,13 +73,19 @@ impl Turn<'_> {
             "text": text,
             "duration_ms": ms(began),
         });
+        let picture = match detail.as_ref().and_then(crate::prompt::shots::picture_id) {
+            Some(id) => crate::prompt::shots::read(db, id)
+                .await?
+                .map(|(bytes, mime)| crate::prompt::shots::picture(id, &mime, bytes)),
+            None => None,
+        };
         if let Some(d) = detail {
             body["detail"] = d;
         }
         self.emit_step("tool.finished", body).await?;
         Ok(match outcome {
             "stopped" => Ran::Stopped,
-            other => Ran::Result(text, other != "done"),
+            other => Ran::Result(text, other != "done", picture),
         })
     }
 
@@ -221,7 +227,7 @@ impl Turn<'_> {
             "duration_ms": 0,
         });
         self.emit_step("tool.finished", body).await?;
-        Ok(Ran::Result(text.to_owned(), true))
+        Ok(Ran::Result(text.to_owned(), true, None))
     }
 
     /// Read the 「立刻插話」 messages that arrived during the step (FR-loop-6):
