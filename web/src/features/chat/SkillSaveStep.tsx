@@ -8,17 +8,14 @@ import { SkillConfirm } from "../../ui/SkillConfirm";
 /**
  * A save_skill call: the Bot's draft waits on the same card as any other skill
  * (FR-skill-6), here with SKILL.md open to change (FR-skill-18). Once it is
- * saved or turned down the line only says it was handled. `learned`: the draft
- * came from looking back at a finished job (M4-29), not from the Bot's own call.
+ * saved or turned down the line only says it was handled.
  */
 export function SkillSaveStep({
   pendingId,
   name,
-  learned = false,
 }: {
   pendingId: number;
   name: string;
-  learned?: boolean;
 }) {
   useT();
   const [card, setCard] = useState<InstallCard | null | undefined>(undefined);
@@ -32,7 +29,7 @@ export function SkillSaveStep({
   const line = (
     <>
       <Puzzle size={13} />
-      <b>{t(learned ? "skills.save.learned" : "skills.save.line", { name })}</b>
+      <b>{t("skills.save.line", { name })}</b>
     </>
   );
   return (

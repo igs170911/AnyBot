@@ -52,7 +52,7 @@ export type MarginNote = {
   note_id: number;
   title: string;
   /** `rule`: a candidate rule the tidying found; `note_id` is the rule and `text` why.
-   * `skill`: a finished job looked back at (M4-29); `note_id` is the waiting skill, `title` its name. */
+   * `skill`: a skill learned from a finished job (M4-29), already in the library; `note_id` is the skill, `title` its name, `before` the version 「not this」 goes back to. */
   action: "add" | "append" | "update" | "stale" | "rule" | "skill";
   /** The version it made; null when none. */
   version: number | null;

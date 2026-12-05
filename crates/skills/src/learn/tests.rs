@@ -95,15 +95,18 @@ const DRAFT: &str = r###"好的：{"name":"shop 註冊","description":"shop.exam
 
 // M4-29.1, FR-rule-15
 #[tokio::test]
-async fn a_finished_job_of_five_steps_is_offered_as_a_skill_with_a_card() {
+async fn a_finished_job_of_five_steps_is_learned_into_the_library() {
     let r = rig("offer", Some(DRAFT)).await;
     r.turn("幫我在 shop 註冊", &five("done"), "done").await;
     let id = r.learn.look_back(r.s.thread).await.unwrap().unwrap();
-    // nothing is in the library until the person presses the card (NFR-skill-5)
-    assert!(r.s.db.skills_list(false).await.unwrap().is_empty());
-    let card = pending::card(&r.s.db, id).await.unwrap().unwrap();
-    assert_eq!(card.pending.name, "shop 註冊");
-    assert_eq!(card.pending.source, "bot");
+    // M4-29.5: no card, it is in the library at once, as the Bot's, and the Bot knows it
+    let row = r.s.db.skill_get(id).await.unwrap().unwrap();
+    assert_eq!(
+        (row.name.as_str(), row.source.as_str()),
+        ("shop 註冊", "bot")
+    );
+    let knows = index::offered(&r.s.db, r.s.bot).await;
+    assert!(knows.iter().any(|s| s.id == id));
     let noted = r.noted().await;
     let item = &noted[0]["items"][0];
     assert_eq!(
@@ -196,8 +199,40 @@ async fn the_skill_of_the_same_site_is_shown_and_the_same_name_updates_it() {
     let new = r.learn.look_back(r.s.thread).await.unwrap().unwrap();
     let asked = r.model.asked.lock().unwrap()[0].clone();
     assert!(asked.contains("舊的做法"), "{asked}");
-    let card = pending::card(&r.s.db, new).await.unwrap().unwrap();
-    assert!(card.update.is_some());
+    assert_eq!(new, id_of(&r, "shop 註冊").await);
+    let row = r.s.db.skill_get(new).await.unwrap().unwrap();
+    assert_eq!(row.version, 2);
+    let item = r.noted().await[0]["items"][0].clone();
+    assert_eq!(
+        (item["version"].as_i64(), item["before"].as_i64()),
+        (Some(2), Some(1))
+    );
+}
+
+async fn id_of(r: &Rig, name: &str) -> i64 {
+    r.s.db.skill_by_name(name).await.unwrap().unwrap().id
+}
+
+// M4-29.5
+#[tokio::test]
+async fn a_skill_the_person_brought_is_never_written_over() {
+    let r = rig("theirs", Some(DRAFT)).await;
+    let old = save::skill_md("shop 註冊", "shop.example：我自己的", "## 步驟\n我的做法");
+    let id = pending::stage(
+        &r.s.db,
+        "upload",
+        "x.zip",
+        None,
+        vec![Incoming::new("SKILL.md", old)],
+    )
+    .await
+    .unwrap();
+    pending::install(&r.s.db, id).await.unwrap();
+    r.turn("再註冊一個", &five("done"), "done").await;
+    assert_eq!(r.learn.look_back(r.s.thread).await.unwrap(), None);
+    let row = r.s.db.skill_by_name("shop 註冊").await.unwrap().unwrap();
+    assert_eq!((row.version, row.source.as_str()), (1, "upload"));
+    assert!(r.noted().await.is_empty());
 }
 
 // M4-29.1

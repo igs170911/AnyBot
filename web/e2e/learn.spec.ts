@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { login, SCREENS } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 
-/** A job of five steps that finished is looked back at and offered as a skill on the confirm card (M4-29). */
+/** A job of five steps that finished is looked back at and learned as a skill, which the margin note can take back (M4-29). */
 
 const WORK = path.resolve(import.meta.dirname, "../../target/e2e-work");
 const NAME = "e2e-learn 報表";
@@ -26,8 +26,8 @@ const job = (s: { results: number }): Move =>
       }
     : { say: "五個步驟都做完了。" };
 
-// M4-29.2, FR-rule-15
-test("a finished job of five steps is offered as a skill and saved from the card", async ({
+// M4-29.2, M4-29.5, FR-rule-15
+test("a finished job of five steps is learned as a skill at once and can be taken back", async ({
   page,
   context,
 }) => {
@@ -50,24 +50,28 @@ test("a finished job of five steps is offered as a skill and saved from the card
     await expect(page.locator(".reply .text").last()).toContainText("做完了", {
       timeout: 30_000,
     });
-    // after the quiet time the job is looked back at, and the offer is in the margin
+    // after the quiet time the job is looked back at; the skill is in the library at once (M4-29.5)
     const margin = page.locator("[data-margin-note]");
     await expect(margin).toContainText(`學會了「${NAME}」`, {
       timeout: 60_000,
     });
     await page.screenshot({ path: `${SCREENS}/learn-offer-1440.png` });
-    await margin.getByRole("button", { name: /確認/ }).click();
-    const card = page.getByRole("dialog", { name: NAME });
-    await expect(card).toBeVisible();
-    await page.screenshot({ path: `${SCREENS}/learn-card-1440.png` });
-    await card.getByRole("button", { name: "安裝" }).click();
-    await expect(margin).toContainText("已處理");
-    const list = (await (await context.request.get("/api/skills")).json()) as {
-      skills: { id: number; name: string; source: string }[];
-    };
-    const saved = list.skills.find((s) => s.name === NAME);
+    const mine = async () =>
+      (
+        (await (await context.request.get("/api/skills")).json()) as {
+          skills: { id: number; name: string; source: string }[];
+        }
+      ).skills.find((s) => s.name === NAME);
+    const saved = await mine();
     skill = saved?.id;
     expect(saved?.source).toBe("bot");
+    // 「不要這個」 takes it back
+    await margin.getByRole("button", { name: "更多" }).click();
+    await page.screenshot({ path: `${SCREENS}/learn-menu-1440.png` });
+    await page.getByRole("menuitem", { name: "不要這個" }).click();
+    await expect(margin).toContainText("已拿掉");
+    expect(await mine()).toBeUndefined();
+    skill = undefined;
   } finally {
     if (skill !== undefined)
       await context.request.delete(`/api/skills/${skill}`);
