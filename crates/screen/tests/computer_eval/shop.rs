@@ -127,6 +127,7 @@ pub async fn person_signs_in(e: &mut Eval, url: &str) {
     ] {
         ok &= e.native.act_by_person(act).await.is_ok();
     }
+    ok &= enter_or_click(e).await;
     person_row(e, "(the person) signs in", t.elapsed().as_millis(), ok);
     e.wait_for("(the person) signed in", "歡迎 daniel", 10)
         .await;
@@ -136,6 +137,40 @@ pub async fn person_signs_in(e: &mut Eval, url: &str) {
         |_| Ok(()),
     )
     .await;
+}
+
+/// Whether the screen shows `text` now (a quiet look: no row in the report).
+async fn shows(e: &Eval, text: &str) -> bool {
+    e.native
+        .shot()
+        .await
+        .is_ok_and(|s| s.elements.iter().any(|el| el.name.contains(text)))
+}
+
+/// The person's Enter is sometimes lost on the way to the page: on a busy machine the desktop's input method (fcitx5
+/// holds the keyboard here) let every letter through and dropped the Return (1205-21 runs: the page saw
+/// `… p@pw w@pw` and no Enter). A person who sees nothing happen clicks 登入, so this one does too.
+async fn enter_or_click(e: &Eval) -> bool {
+    for _ in 0..10 {
+        if shows(e, "歡迎 daniel").await {
+            return true;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    }
+    let Ok(shot) = e.native.shot().await else {
+        return false;
+    };
+    let Some(button) = shot.elements.iter().find(|el| el.name == "登入") else {
+        return false;
+    };
+    let click = Act::Click {
+        at: button.rect.center(),
+        element: None,
+        right: false,
+        double: false,
+        mods: Vec::new(),
+    };
+    e.native.act_by_person(click).await.is_ok()
 }
 
 /// The Bot's job: from "buy it" to paid, with the person only for the payment.
