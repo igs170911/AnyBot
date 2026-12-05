@@ -28,6 +28,8 @@ mod skills;
 mod tasks;
 mod threads;
 
+#[cfg(any(test, feature = "test-support"))]
+pub mod scratch;
 #[cfg(test)]
 mod test_support;
 

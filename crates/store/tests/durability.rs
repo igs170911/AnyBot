@@ -36,4 +36,7 @@ async fn acked_event_survives_kill() {
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].seq, seq);
     assert_eq!(got[0].data.body, "{\"text\":\"hello\"}");
+    drop(db);
+    // passed: leave nothing behind (a failed run keeps the folder for debugging)
+    let _ = std::fs::remove_dir_all(&dir);
 }

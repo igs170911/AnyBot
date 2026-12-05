@@ -1,12 +1,8 @@
 //! Helpers shared by the tests of this crate.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+/// A fresh folder under `target/store-tests`, removed when the test is over (kept if it failed).
 pub fn temp_dir(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/store-tests")
-        .join(format!("{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    crate::scratch::dir("store-tests", name)
 }
