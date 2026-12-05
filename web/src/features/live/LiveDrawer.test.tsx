@@ -203,6 +203,17 @@ describe("LiveDrawer", () => {
     fireEvent.mouseUp(window);
     expect(take).toHaveBeenLastCalledWith(5, true);
   });
+
+  // #550: the page is open in the person's own window: it says so, and closing that window gives back
+  it("says_the_person_logs_in_in_their_own_window_with_no_give_back_button", async () => {
+    await opened("browser");
+    act(() => tell({ live: false, own_window: true }));
+    expect(screen.getByText(t("threads.live.ownWindowOpen"))).toBeTruthy();
+    expect(screen.getByText(t("threads.live.driving"))).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("threads.live.giveBack") }),
+    ).toBeNull();
+  });
 });
 
 describe("LiveDrawer on a screen", () => {

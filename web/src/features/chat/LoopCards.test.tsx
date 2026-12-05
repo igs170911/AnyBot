@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
@@ -163,5 +164,69 @@ describe("the question card and the Bot's picture", () => {
       screen.queryByRole("button", { name: t("threads.live.open") }),
     ).toBeNull();
     expect(screen.getByTestId("live").textContent).toContain('"open":false');
+  });
+});
+
+// #550: 「在我的電腦上開這頁，我自己登入」 is one more choice on the card, only where it can be done
+describe("logging in in the person's own window", () => {
+  const live = (desktop: boolean) => ({
+    current: "browser",
+    browser: {
+      machine: { id: 1, name: "studio", is_host: true },
+      taken: false,
+      desktop,
+    },
+    screen: null,
+  });
+  const show = (onDecide = vi.fn()) =>
+    render(
+      <TurnCard
+        card={ask(["我完成了", "跳過"])}
+        turnId={1}
+        threadId={5}
+        botName="小幫手"
+        onDecide={onDecide}
+      />,
+    );
+
+  it("is_offered_after_the_bots_choices_and_opens_the_window_without_answering_yet", async () => {
+    const api = fakeApi({
+      "GET /threads/:id/live": live(true),
+      "POST /threads/:id/browser/own-window": { ok: true },
+    });
+    const onDecide = vi.fn();
+    show(onDecide);
+    const own = await screen.findByRole("button", {
+      name: new RegExp(t("threads.live.ownWindow")),
+    });
+    const rows = within(
+      screen.getByRole("group", { name: "小幫手 問你" }),
+    ).getAllByRole("button");
+    expect(rows).toHaveLength(3);
+    expect(rows.at(-1)).toBe(own);
+    fireEvent.click(own);
+    await waitFor(() =>
+      expect(
+        api.called("POST /threads/:id/browser/own-window").at(-1)?.body,
+      ).toEqual({ answer: t("threads.live.ownWindowDone") }),
+    );
+    // closing the window answers the card on the server: nothing is answered here
+    expect(onDecide).not.toHaveBeenCalled();
+    closeLive();
+  });
+
+  it("is_not_offered_when_the_browser_is_not_on_a_computer_with_a_desktop", async () => {
+    const api = fakeApi({ "GET /threads/:id/live": live(false) });
+    show();
+    await waitFor(() =>
+      expect(api.called("GET /threads/:id/live")).toHaveLength(1),
+    );
+    await screen.findByRole("button", { name: t("threads.live.open") });
+    expect(
+      screen.queryByRole("button", {
+        name: new RegExp(t("threads.live.ownWindow")),
+      }),
+    ).toBeNull();
+    closeLive();
   });
 });

@@ -1,10 +1,11 @@
-import { Globe } from "lucide-react";
+import { Globe, LogIn } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
 import {
   browserLiveApi,
   browserLivePath,
   type LiveState,
+  openOwnWindow,
 } from "../../lib/browserLive";
 import { useLiveView } from "../../lib/useLiveView";
 import { EmptyState } from "../../ui/EmptyState";
@@ -20,8 +21,11 @@ export function BrowserPane({
   switcher,
   title,
   standalone,
+  desktop,
 }: {
   threadId: number;
+  /** The Bot's browser is on this computer and it has a desktop: 「在我的電腦上開這頁」 is offered (#550). */
+  desktop?: boolean;
   switcher?: ReactNode;
   /** Instead of 「Bot 的瀏覽器」. */
   title?: string;
@@ -32,6 +36,8 @@ export function BrowserPane({
   const state: LiveState = view.state ?? { live: false };
   const frame = state.live ? view.frame : null;
   const taken = state.taken === true;
+  // the page is open in the person's own window: closing that window is the hand-back
+  const own = !state.live && state.own_window === true;
   const drive = useDrive(
     taken,
     () => browserLiveApi.take(threadId, true),
@@ -43,14 +49,22 @@ export function BrowserPane({
       tools={switcher}
       standalone={standalone}
       foot={
-        state.live && taken ? (
+        own ? (
+          <Takeover own />
+        ) : state.live && taken ? (
           <Takeover take={(on) => browserLiveApi.take(threadId, on)} />
         ) : undefined
       }
     >
       {state.live ? (
         <>
-          <BrowserToolbar state={state} drive={drive} />
+          <BrowserToolbar
+            state={state}
+            drive={drive}
+            ownWindow={
+              desktop ? () => void openOwnWindow(threadId, false) : undefined
+            }
+          />
           {frame ? (
             <Shot
               size={frame}
@@ -73,7 +87,10 @@ export function BrowserPane({
           )}
         </>
       ) : (
-        <EmptyState icon={Globe} text={t("threads.live.none")} />
+        <EmptyState
+          icon={own ? LogIn : Globe}
+          text={t(own ? "threads.live.ownWindowOpen" : "threads.live.none")}
+        />
       )}
     </Frame>
   );

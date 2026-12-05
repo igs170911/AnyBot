@@ -76,6 +76,10 @@ export const threads: Messages["threads"] = {
     waiting: "Waiting for the first picture",
     none: "The Bot has nothing to show right now",
     giveBack: "Give back to the Bot",
+    ownWindow: "Open this page on my computer, I'll log in myself",
+    ownWindowOpen:
+      "You are logging in in your own window; closing it gives the browser back to the Bot",
+    ownWindowDone: "I logged in in my own window",
     why: {
       offline: "The machine is offline",
       no_screen: "This machine has no screen",

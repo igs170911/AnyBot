@@ -74,6 +74,9 @@ export const threads = {
     waiting: "等第一張畫面",
     none: "Bot 現在沒有畫面可看",
     giveBack: "交還給 Bot",
+    ownWindow: "在我的電腦上開這頁，我自己登入",
+    ownWindowOpen: "你在自己的視窗登入中，關掉那個視窗就交還給 Bot",
+    ownWindowDone: "我在自己的視窗登入好了",
     why: {
       offline: "機器離線中",
       no_screen: "這台機器沒有螢幕",

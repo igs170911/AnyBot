@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../i18n";
+import { openOwnWindow } from "../../lib/browserLive";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import { openLive } from "../../lib/liveStore";
@@ -152,6 +153,8 @@ export function AskCard(props: {
   // a question asked while the Bot has a picture (a page or a screen) may be about it (a login): the
   // drawer opens once, with this card; the button opens it again after the person closed it
   const [hasLive, setHasLive] = useState(false);
+  // the Bot's browser is on this computer and it has a desktop: the person may log in in their own window (#550)
+  const [desktop, setDesktop] = useState(false);
   useEffect(() => {
     if (!threadId) return;
     threadLiveApi
@@ -159,24 +162,29 @@ export function AskCard(props: {
       .then((s) => {
         if (s.current === "none") return;
         setHasLive(true);
+        setDesktop(s.browser?.desktop === true);
         openLive();
       })
       .catch(() => undefined);
   }, [threadId]);
   const title = t("chat.loop.askTitle", { name: props.botName });
   const answer = (a: string) => onDecide({ decision: "answer", text: a });
+  // one more choice after the Bot's own: closing that window answers this card by itself
+  const choices = card.choices.map((c) => ({ key: c, text: codedText(c) }));
+  if (desktop && threadId)
+    choices.push({ key: "own-window", text: t("threads.live.ownWindow") });
+  const pick = (i: number) => {
+    if (i < card.choices.length) answer(card.choices[i] ?? "");
+    else if (threadId) void openOwnWindow(threadId, true);
+  };
   return (
     <section className="loop-card ask-card" aria-label={title}>
       <MessageCircleQuestionMark size={18} />
       <div className="loop-body">
         <p>{title}</p>
         <b className="ask-question">{codedText(card.question)}</b>
-        {card.choices.length > 0 ? (
-          <ChoiceList
-            label={title}
-            items={card.choices.map((c) => ({ key: c, text: codedText(c) }))}
-            onPick={(i) => answer(card.choices[i] ?? "")}
-          />
+        {choices.length > 0 ? (
+          <ChoiceList label={title} items={choices} onPick={pick} />
         ) : null}
         {hasLive ? (
           <div className="ask-live">

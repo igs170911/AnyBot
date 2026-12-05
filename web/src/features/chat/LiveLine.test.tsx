@@ -156,4 +156,24 @@ describe("the status line at the Bot's picture", () => {
       ),
     );
   });
+
+  // #550: the person logs in in their own window: closing it gives back, so no button
+  it("says_the_person_logs_in_in_their_own_window_without_a_give_back_button", async () => {
+    const api = setup("browser");
+    await screen.findByText(t("chat.activity.screen", { machine: "studio" }));
+    api.on("GET /threads/:id/live", {
+      current: "browser",
+      browser: {
+        machine: { id: 1, name: "studio", is_host: true },
+        taken: true,
+        own_window: true,
+      },
+      sources: [],
+    });
+    act(() => push("live.taken", { thread: 1, kind: "browser", machine: 1 }));
+    await screen.findByText(t("threads.live.ownWindowOpen"));
+    expect(
+      screen.queryByRole("button", { name: t("threads.live.giveBack") }),
+    ).toBeNull();
+  });
 });

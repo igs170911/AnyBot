@@ -31,6 +31,9 @@ export function useLiveLine(
     const drives = order.find((k) => live[k]?.taken);
     if (!drives) return { driving: false };
     const view = live[drives];
+    // the person logs in in their own window (#550): closing it is the hand-back, so no button
+    if (drives === "browser" && view?.own_window)
+      return { driving: true, text: t("threads.live.ownWindowOpen") };
     const machine = view?.machine;
     const giveBack =
       drives === "screen" && machine

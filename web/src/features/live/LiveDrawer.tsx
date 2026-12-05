@@ -170,7 +170,12 @@ function Panel({ threadId, pin }: { threadId: number; pin: LivePin | null }) {
     );
   if (now?.kind === "browser")
     return (
-      <BrowserPane threadId={threadId} switcher={switcher} title={heading} />
+      <BrowserPane
+        threadId={threadId}
+        switcher={switcher}
+        title={heading}
+        desktop={live?.browser?.desktop === true}
+      />
     );
   return (
     <Drawer
