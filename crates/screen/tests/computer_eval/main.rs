@@ -15,6 +15,7 @@ mod browser;
 mod files;
 mod harness;
 mod office;
+mod signup;
 
 #[tokio::test]
 #[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
@@ -81,5 +82,13 @@ async fn files_are_made_renamed_and_dragged_in_the_file_manager() {
 async fn a_file_is_opened_through_the_dialog_and_the_save_question_is_answered() {
     let mut eval = harness::Eval::start("open-dialog").await;
     files::open_dialog_and_save_prompt(&mut eval).await;
+    eval.finish();
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
+async fn a_sign_up_form_is_filled_in_one_batch_and_the_code_is_handed_over() {
+    let mut eval = harness::Eval::start("signup").await;
+    signup::sign_up(&mut eval).await;
     eval.finish();
 }
