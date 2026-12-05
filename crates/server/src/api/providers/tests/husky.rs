@@ -83,8 +83,8 @@ async fn real_husky_try_streams_an_answer_and_logs_the_call() {
 // FR-prov-4
 #[tokio::test]
 #[ignore = "real xAI (models list only, free); run by make check-all"]
-async fn real_xai_test_button_lists_grok() {
-    let mut c = Client::fresh("real_xai_test");
+async fn paid_xai_test_button_lists_grok() {
+    let mut c = Client::fresh("paid_xai_test");
     let r = c
         .post("/api/auth/setup", json!({"password": "longenough"}))
         .await;

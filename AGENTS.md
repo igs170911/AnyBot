@@ -49,13 +49,13 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 6. 不准在程式碼裡關掉檢查（`#[allow`、`#[expect`、`biome-ignore`、`@ts-ignore`、`@ts-expect-error`）：改程式讓它過。
 7. 規格沒寫、舊版也看不出來的行為，不要猜：票設 1，寫進「卡住」。
 8. **測試以真的為主（使用者 12-05：「全部測試都用真的，用模擬的總有點差」，#585）**：
-   - **模型**：打 husky（`http://100.64.0.5:8880/v1`，OpenAI 相容，模型 `husky`／`kleekai`／`malamute`，都不收圖片）。網址和金鑰只從 `~/.config/anybot-dev/husky.url`、`husky.key` 讀（測試和 e2e 用；**不准**寫進 repo、日誌、截圖、測試輸出）。**要看圖片的**（截圖、圖片附件）打 Grok：`grok-4.20-0309-non-reasoning`，網址和金鑰在 `~/.config/anybot-dev/xai.url`、`xai.key`（要錢：只在需要圖片時用、步數設上限）。其他雲端 API 和真金鑰仍要先問使用者。
+   - **模型**：打 husky（`http://100.64.0.5:8880/v1`，OpenAI 相容，模型 `husky`／`kleekai`／`malamute`，都不收圖片）。網址和金鑰只從 `~/.config/anybot-dev/husky.url`、`husky.key` 讀（測試和 e2e 用；**不准**寫進 repo、日誌、截圖、測試輸出）。**要看圖片的**（截圖、圖片附件）打 Grok：`grok-4.20-0309-non-reasoning`，網址和金鑰在 `~/.config/anybot-dev/xai.url`、`xai.key`（要錢：只在需要圖片時用、步數設上限，不進 check-all，見下面「要花錢的」）。其他雲端 API 和真金鑰仍要先問使用者。
    - **外接 Agent**：真的 `claude`、`codex`、`gemini`（用使用者的帳號額度：選最便宜的模型、每家只跑少量短的一輪）。
    - **螢幕**：ai 這台（就是開發這台）的真桌面、Mac 手腳 100.64.0.2；螢幕相關的票要通過「真桌面情境評測」（`target/computer-eval/` 的報告，每個情境都要真的做成）才算完成。真桌面同一時間只一個（`flock target/real-desktop.lock`）；用之前先 `notify-send`，跑完關掉自己開的視窗，不碰使用者原本開著的視窗和帳號。
    - **瀏覽器**：真的 Chromium、公開網站；不登入使用者的帳號、不解驗證碼、不偽裝。
    - **還用假的只有**：真的做不出來的情況（服務 500、逾時、額度用完、斷線、怪格式），和 commit 前的靜態檢查。不碰系統 keyring，在資料夾放 `master.key`。
-   - **命名和入口**：真桌面＋真模型的測試叫 `real_desktop_*`（`crates/screen/tests/computer_eval`，husky 看文字、Grok `grok-4.20-0309-non-reasoning` 看截圖，金鑰在 `~/.config/anybot-dev/xai.key`／`xai.url`），真外接 Agent 的叫 `real_acp_*`（`crates/provider/tests/real_acp.rs`）；check-all 用 `make real-desktop`（`scripts/real-desktop.sh`：notify-send ＋ `flock target/real-desktop.lock`）和 `make real-acp` 跑。
-   - **命名約定**：要在 `make check-all` 跑的真實測試，函式名以 `real_` 開頭（如 `real_husky_…`、`real_xai_…`）並標 `#[ignore = "…"]`；check-all 跑 `cargo test --workspace -- --ignored '::real_'`（`real_desktop_*`、`real_acp_*` 用 `--skip` 跳過，另走 `make real-desktop`／`make real-acp`）。xAI Grok（唯一看得到圖的真模型）：`~/.config/anybot-dev/xai.url`、`xai.key`，模型 `grok-4.20-0309-non-reasoning`，只用在要驗圖的少數測試；圖要至少 512 像素。
+   - **命名和入口**：免費的真測試（husky、真桌面、真瀏覽器）函式名以 `real_` 開頭並標 `#[ignore]`，`make check-all` 會跑：`cargo test --workspace -- --ignored '::real_' --skip real_desktop_`，真桌面的 `real_desktop_*`（`crates/screen/tests/computer_eval`）走 `make real-desktop`（`scripts/real-desktop.sh`：notify-send ＋ `flock target/real-desktop.lock`）。
+   - **要花錢的不進平常的檢查**（使用者 12-05：「打錢的模型一般不納入常規測試，我說要的時候再跑腳本」）：Grok（`paid_xai_*`、`paid_desktop_*_by_grok_*`、e2e 標題帶 `@paid`）和用使用者帳號額度的外接 Agent（`paid_acp_*`，`crates/provider/tests/real_acp.rs`）只在使用者說要時跑 `make paid`（`scripts/paid-tests.sh [rust|acp|desktop|e2e]`）。Grok 的圖要至少 512 像素。
    - 碰真東西的測試在 `make check-all` 一律跑（壞了就是壞了，不跳過）；平常 `cargo test` 不需要它們時標 `#[ignore]` 並由 check-all 用 `--include-ignored` 跑。拿不到 husky 或真桌面時要明確失敗、說原因，不准默默改用假的。
 9. 不准自己加新的關卡，也不准自己開新的頂層資料夾；覺得需要就交回監督者。
 10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 用 `scripts/worktree.sh` 開（會連好或裝好 `web/node_modules`），之後用 `npm run …` 或 `npm exec --no -- <工具>`。

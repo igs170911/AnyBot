@@ -221,7 +221,7 @@ async fn real_husky_picture_to_a_model_without_eyes_retries_without_it() {
 // FR-chat-8
 #[tokio::test]
 #[ignore = "real xAI Grok (costs a little); run by make check-all"]
-async fn real_xai_turn_sees_the_picture() {
+async fn paid_xai_turn_sees_the_picture() {
     let gw = Real::grok();
     let (db, agent, _bot, thread) =
         setup("real-grok-vision", Xai::MODEL, gw.clone(), Toolbox::empty()).await;
@@ -259,7 +259,7 @@ async fn real_xai_turn_sees_the_picture() {
 // FR-prov-13
 #[tokio::test]
 #[ignore = "real xAI Grok (costs a little); run by make check-all"]
-async fn real_xai_picture_too_small_is_an_error_not_blindness() {
+async fn paid_xai_picture_too_small_is_an_error_not_blindness() {
     let gw = Real::grok();
     let (db, agent, _bot, thread) =
         setup("real-grok-small", Xai::MODEL, gw.clone(), Toolbox::empty()).await;
