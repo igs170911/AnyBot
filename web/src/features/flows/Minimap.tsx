@@ -1,0 +1,103 @@
+import type { PointerEvent } from "react";
+import { useT } from "../../i18n";
+import type { Graph } from "../../lib/api/flows";
+import { type Box, CARD_H, CARD_W, graphBounds, type Pt } from "./geometry";
+import { toWorld, type View } from "./view";
+
+export const MAP_W = 160;
+export const MAP_H = 100;
+
+/** The box the minimap shows: everything, and the part on screen. */
+export function mapBox(g: Graph, v: View, size: { w: number; h: number }): Box {
+  const tl = toWorld(v, { x: 0, y: 0 });
+  const br = toWorld(v, { x: size.w, y: size.h });
+  const b = graphBounds(g) ?? { x: tl.x, y: tl.y, w: 0, h: 0 };
+  const x = Math.min(b.x, tl.x);
+  const y = Math.min(b.y, tl.y);
+  const w = Math.max(b.x + b.w, br.x) - x;
+  const h = Math.max(b.y + b.h, br.y) - y;
+  return { x, y, w: Math.max(w, 1), h: Math.max(h, 1) };
+}
+
+/** The canvas point a click on the minimap at (`mx`, `my`) means. */
+export function mapToWorld(box: Box, mx: number, my: number): Pt {
+  const s = Math.min(MAP_W / box.w, MAP_H / box.h);
+  return { x: box.x + mx / s, y: box.y + my / s };
+}
+
+/** Bottom left: the whole canvas small, the screen as a frame; click or drag to go there. */
+export function Minimap({
+  graph,
+  view,
+  size,
+  goTo,
+}: {
+  graph: Graph;
+  view: View;
+  size: { w: number; h: number };
+  goTo: (p: Pt) => void;
+}) {
+  const t = useT();
+  const box = mapBox(graph, view, size);
+  const s = Math.min(MAP_W / box.w, MAP_H / box.h);
+  const at = (x: number, y: number) => ({
+    x: (x - box.x) * s,
+    y: (y - box.y) * s,
+  });
+  const tl = at(...xy(toWorld(view, { x: 0, y: 0 })));
+  const move = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.buttons !== 1 && e.type !== "pointerdown") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    goTo(mapToWorld(box, e.clientX - r.left, e.clientY - r.top));
+  };
+  return (
+    <svg
+      className="fl-map"
+      width={MAP_W}
+      height={MAP_H}
+      role="img"
+      aria-label={t("flows.minimap")}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        move(e);
+      }}
+      onPointerMove={move}
+    >
+      {graph.notes.map((n) => {
+        const p = at(n.x, n.y);
+        return (
+          <rect
+            key={n.id}
+            className="fl-map-note"
+            x={p.x}
+            y={p.y}
+            width={Math.max(n.w * s, 2)}
+            height={Math.max(n.h * s, 2)}
+          />
+        );
+      })}
+      {graph.nodes.map((n) => {
+        const p = at(n.x, n.y);
+        return (
+          <rect
+            key={n.id}
+            className="fl-map-card"
+            x={p.x}
+            y={p.y}
+            width={CARD_W * s}
+            height={CARD_H * s}
+          />
+        );
+      })}
+      <rect
+        className="fl-map-view"
+        x={tl.x}
+        y={tl.y}
+        width={(size.w / view.z) * s}
+        height={(size.h / view.z) * s}
+      />
+    </svg>
+  );
+}
+
+const xy = (p: Pt): [number, number] => [p.x, p.y];

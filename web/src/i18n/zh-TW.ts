@@ -5,6 +5,7 @@ import { bots } from "./zh/bots";
 import { chat } from "./zh/chat";
 import { err } from "./zh/err";
 import { face } from "./zh/face";
+import { flows } from "./zh/flows";
 import { lib } from "./zh/lib";
 import { machines } from "./zh/machines";
 import { manage } from "./zh/manage";
@@ -34,6 +35,7 @@ export const zhTW = {
   palette,
   notify,
   outputs,
+  flows,
   pwa,
   setup,
   auth,

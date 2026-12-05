@@ -48,6 +48,12 @@
   color: var(--ink);
 }
 
+/* a tool that is on (the canvas toolbar) */
+.icon-btn[aria-pressed="true"] {
+  background: var(--raise);
+  color: var(--ink);
+}
+
 .icon-btn:disabled {
   opacity: 0.45;
   cursor: default;

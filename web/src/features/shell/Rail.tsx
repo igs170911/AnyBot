@@ -51,7 +51,7 @@ export const VIEWS: {
     id: "automation",
     label: "shell.views.automation",
     Icon: Workflow,
-    ready: false,
+    ready: true,
   },
   // no rail entry for now (user, 12-04): it comes back as the calendar in M5;
   // the page and its route stay so old links still open it

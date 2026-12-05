@@ -4,6 +4,7 @@ import { bots } from "./en/bots";
 import { chat } from "./en/chat";
 import { err } from "./en/err";
 import { face } from "./en/face";
+import { flows } from "./en/flows";
 import { lib } from "./en/lib";
 import { machines } from "./en/machines";
 import { manage } from "./en/manage";
@@ -32,6 +33,7 @@ export const en: Messages = {
   palette,
   notify,
   outputs,
+  flows,
   pwa,
   setup,
   auth,
