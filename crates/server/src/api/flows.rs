@@ -22,6 +22,7 @@ pub fn routes() -> Router<AppState> {
         .route("/flows/{id}", get(one).put(save).delete(remove))
         .route("/flows/{id}/versions", get(versions).post(keep))
         .route("/flows/{id}/versions/{v}/restore", post(restore))
+        .route("/flows/{id}/restore", post(undelete))
 }
 
 /// The answer for an engine refusal.
@@ -124,6 +125,18 @@ async fn remove(
         return Err(missing());
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// 「復原」 right after a delete, the same as a Bot's.
+async fn undelete(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, ApiError> {
+    if !state.db().undelete_flow(id).await? {
+        return Err(missing());
+    }
+    let f = state.db().get_flow(id).await?.ok_or_else(missing)?;
+    Ok(Json(view(&f)))
 }
 
 async fn versions(

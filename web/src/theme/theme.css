@@ -69,6 +69,14 @@
   --syn-number: #a8741a;
   --syn-title: #2f6fdb;
   --syn-type: #7a4fa8;
+  /* workflow sticky notes (old STICKY_NAMES) and the pen's one extra colour */
+  --note-orange: #fbdcc4;
+  --note-yellow: #fbe7a1;
+  --note-green: #c4e7cc;
+  --note-blue: #cfe0f8;
+  --note-pink: #f6d3df;
+  --note-grey: #e6e2db;
+  --purple: #7a4fa8;
   color-scheme: light;
 }
 
@@ -109,6 +117,13 @@
   --syn-number: #e0b25a;
   --syn-title: #7eaaf2;
   --syn-type: #b99be0;
+  --note-orange: #4a3324;
+  --note-yellow: #4a4020;
+  --note-green: #24402c;
+  --note-blue: #233650;
+  --note-pink: #4a2633;
+  --note-grey: #3a3833;
+  --purple: #b99be0;
   color-scheme: dark;
 }
 

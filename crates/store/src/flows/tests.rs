@@ -27,6 +27,10 @@ async fn a_workflow_is_made_saved_listed_and_deleted() {
     assert_eq!(db.list_flows().await.unwrap().len(), 1);
     assert!(db.delete_flow(f.id).await.unwrap());
     assert!(!db.delete_flow(f.id).await.unwrap());
+    assert!(db.undelete_flow(f.id).await.unwrap());
+    assert!(db.get_flow(f.id).await.unwrap().is_some());
+    assert!(!db.undelete_flow(f.id).await.unwrap());
+    assert!(db.delete_flow(f.id).await.unwrap());
     assert!(db.get_flow(f.id).await.unwrap().is_none());
     assert!(db.save_flow(f.id, "x", "{}").await.unwrap().is_none());
     let kinds: Vec<String> = db
@@ -39,8 +43,8 @@ async fn a_workflow_is_made_saved_listed_and_deleted() {
         .collect();
     assert_eq!(
         kinds.len(),
-        3,
-        "made, saved, deleted are told to other tabs"
+        5,
+        "made, saved, deleted, brought back, deleted again are told to other tabs"
     );
 }
 
