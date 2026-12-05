@@ -49,13 +49,15 @@ pub(crate) fn local_day(ms: i64) -> i64 {
         })
 }
 
-/// A backup's file name: when it was made, on this computer's clock.
+/// A backup's file name: when it was made, on this computer's clock, to the
+/// millisecond (a backup made just before a restore never takes the name of
+/// the one being restored).
 pub(crate) fn file_name(ms: i64) -> String {
     let t = Local
         .timestamp_millis_opt(ms)
         .single()
         .unwrap_or_else(Local::now);
-    format!("anybot-{}.db", t.format("%Y-%m-%d-%H%M%S"))
+    format!("anybot-{}.db", t.format("%Y-%m-%d-%H%M%S%3f"))
 }
 
 fn now_ms() -> i64 {

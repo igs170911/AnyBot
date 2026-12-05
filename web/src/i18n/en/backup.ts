@@ -7,7 +7,6 @@ export const backup = {
   failedDir: "Last backup failed: cannot write to {dir}",
   failed: "Last backup failed: {why}",
   now: "Back up now",
-  done: "Backed up",
   restore: "Restore…",
   more: "Time and folder",
   time: "Time",

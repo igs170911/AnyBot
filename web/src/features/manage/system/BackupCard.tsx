@@ -10,35 +10,39 @@ import { Note } from "../../../ui/Note";
 import { Section } from "../../../ui/Section";
 import { TextField } from "../../../ui/TextField";
 import { Toggle } from "../../../ui/Toggle";
-import { saving } from "../../../ui/toastStore";
+import { reasonOf, saving, toast } from "../../../ui/toastStore";
 import { whenText } from "./backupTime";
 import { RestoreDialog } from "./RestoreDialog";
 import "./backup.css";
 
 const KEYS = ["backup.auto", "backup.time", "backup.dir"];
 
-/** How the last backup went: yellow when it failed or went to the default folder. */
+/**
+ * The newest backup (with its download), and in yellow when the last run
+ * failed or went to the default folder. The newest file counts, not the last
+ * event: a restored database does not know the backups made after it.
+ */
 function LastRun({ data }: { data: Backups }) {
   const t = useT();
-  const last = data.last;
-  if (!last) return <span className="sub">{t("backup.never")}</span>;
-  const d = last.detail;
-  const when = whenText(last.at_ms, false);
+  const newest = data.items[0];
+  const d = data.last?.detail ?? {};
   return (
     <div className="sys-stack">
-      {last.ok && d.name ? (
+      {newest ? (
         <span className="sub" data-testid="backup-last">
-          {t("backup.last", { when })}
+          {t("backup.last", { when: whenText(newest.at_ms, false) })}
           {" · "}
-          <a href={backupUrl(d.name)} download={d.name}>
+          <a href={backupUrl(newest.name)} download={newest.name}>
             {t("backup.download")}
           </a>
         </span>
-      ) : null}
+      ) : (
+        <span className="sub">{t("backup.never")}</span>
+      )}
       {d.failed_dir ? (
         <Note>{t("backup.failedDir", { dir: d.failed_dir })}</Note>
       ) : null}
-      {!last.ok ? (
+      {data.last && !data.last.ok ? (
         <Note>{t("backup.failed", { why: d.why ?? "" })}</Note>
       ) : null}
     </div>
@@ -77,9 +81,14 @@ export function BackupCard() {
     [load],
   );
 
+  // the 「上次」 line is the answer; only a failure gets a toast
   async function now() {
     setBusy(true);
-    await saving(() => api.backUpNow(), t("backup.done"));
+    try {
+      await api.backUpNow();
+    } catch (e) {
+      toast.failed(reasonOf(e), () => void now());
+    }
     setBusy(false);
     load();
   }

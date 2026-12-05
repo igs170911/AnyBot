@@ -50,7 +50,7 @@ async fn a_backup_that_cannot_be_made_anywhere_is_logged() {
 #[test]
 fn names_sort_by_time_and_days_follow_the_calendar() {
     let a = file_name(1_796_601_600_000);
-    let b = file_name(1_796_601_600_000 + 61_000);
+    let b = file_name(1_796_601_600_000 + 1);
     assert!(a < b, "{a} {b}");
     assert!(
         a.starts_with("anybot-2026-12-") && a.ends_with(".db"),

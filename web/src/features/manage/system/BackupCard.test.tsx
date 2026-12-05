@@ -71,6 +71,15 @@ describe("BackupCard", () => {
     );
   });
 
+  // FR-set-24: a restored database does not know the later backups: the newest file counts
+  it("shows_the_newest_file_when_no_run_is_known", async () => {
+    fakeApi({ ...settings(), "GET /backups": list(null) });
+    render(<BackupCard />);
+    expect((await screen.findByTestId("backup-last")).textContent).toContain(
+      "上次 今天 04:00",
+    );
+  });
+
   // FR-set-22: a folder that could not be written is said in yellow
   it("says_when_the_chosen_folder_failed", async () => {
     fakeApi({
@@ -88,7 +97,10 @@ describe("BackupCard", () => {
   });
 
   it("saves_the_time_and_folder_and_opens_restore", async () => {
-    const api = fakeApi({ ...settings(), "GET /backups": list(null) });
+    const api = fakeApi({
+      ...settings(),
+      "GET /backups": { ...list(null), items: [] },
+    });
     render(<BackupCard />);
     expect(await screen.findByText(t("backup.never"))).toBeTruthy();
     fireEvent.click(screen.getByText(t("backup.more")));

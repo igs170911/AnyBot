@@ -4,7 +4,6 @@ import { useT } from "../../../i18n";
 import { humanBytes } from "../../../lib/activityState";
 import { ApiError, api, type Backup, UPLOADED } from "../../../lib/api";
 import { Dialog } from "../../../ui/Dialog";
-import { FieldRow } from "../../../ui/FieldRow";
 import { Note } from "../../../ui/Note";
 import { PickList } from "../../../ui/PickList";
 import { RowButton } from "../../../ui/RowButton";
@@ -121,8 +120,9 @@ export function RestoreDialog({
           <Note>{t("backup.warn", { when: label(chosen) })}</Note>
         ) : null}
         {needKey ? (
-          <FieldRow label={t("backup.words")} stacked>
-            <p className="sub">{t("backup.needKey")}</p>
+          <div className="restore-key">
+            <span>{t("backup.words")}</span>
+            <span className="sub">{t("backup.needKey")}</span>
             <TextArea
               aria-label={t("backup.words")}
               rows={3}
@@ -130,7 +130,7 @@ export function RestoreDialog({
               value={words}
               onChange={(e) => setWords(e.target.value)}
             />
-          </FieldRow>
+          </div>
         ) : null}
         {error ? (
           <p className="error" role="alert">

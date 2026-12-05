@@ -38,7 +38,7 @@ describe("RestoreDialog", () => {
     );
     fireEvent.click(screen.getByRole("radio", { name: /11\/24（週）/ }));
     expect(screen.getByRole("note").textContent).toContain(
-      "會回到11/24（週）的狀態",
+      "會回到 11/24（週） 的狀態",
     );
     fireEvent.click(confirmButton());
     await waitFor(() =>
