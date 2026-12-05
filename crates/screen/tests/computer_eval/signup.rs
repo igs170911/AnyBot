@@ -12,6 +12,8 @@ use serde_json::json;
 use crate::browser::page_url;
 use crate::harness::{Eval, Row, id_of, title_of};
 
+/// (The name field is `who`: an element with the id `name` is hidden behind `window.name`, so `name.value` was never
+/// the field's and the form always said the name was missing, #538.)
 /// The page: a form, then a code drawn on a canvas (a picture only a person reads, like a real
 /// one), then "done". The title says where it is.
 fn page(code: &str) -> String {
@@ -19,7 +21,7 @@ fn page(code: &str) -> String {
         r#"<!doctype html><meta charset=utf-8><title>Sign up</title>
 <style>body{{font:18px sans-serif;margin:40px}} label{{display:block;margin:12px 0}} input{{font-size:18px}}</style>
 <div id=form><h1>建立帳號</h1>
-<label>姓名 <input id=name aria-label="姓名"></label>
+<label>姓名 <input id=who aria-label="姓名"></label>
 <label>電子郵件 <input id=mail aria-label="電子郵件"></label>
 <label>密碼 <input id=pass type=password aria-label="密碼"></label>
 <label><input id=ok type=checkbox aria-label="我同意服務條款"> 我同意服務條款</label>
@@ -28,12 +30,12 @@ fn page(code: &str) -> String {
 <p><input id=answer aria-label="驗證碼"> <button id=send>送出</button></p></div>
 <script>
 go.onclick=()=>{{
-  if(!name.value||!mail.value.includes('@')||pass.value.length<8||!ok.checked){{why.textContent='還有欄位沒填好 '+[name.value?'':'name',mail.value.includes('@')?'':'mail',pass.value.length<8?'pass'+pass.value.length:'',ok.checked?'':'ok'].join(' ');return}}
-  form.hidden=true;code.hidden=false;document.title='code:'+name.value;
+  if(!who.value||!mail.value.includes('@')||pass.value.length<8||!ok.checked){{why.textContent='還有欄位沒填好 '+[who.value?'':'name',mail.value.includes('@')?'':'mail',pass.value.length<8?'pass'+pass.value.length:'',ok.checked?'':'ok'].join(' ');return}}
+  form.hidden=true;code.hidden=false;document.title='code:'+who.value;
   const g=c.getContext('2d');g.fillStyle='#eee';g.fillRect(0,0,220,70);g.font='bold 44px monospace';g.fillStyle='#333';
   g.fillText('{code}',20,52);answer.focus();
 }};
-const done=()=>{{if(answer.value.trim()==='{code}'){{code.hidden=true;document.title='done:'+name.value;document.body.insertAdjacentHTML('beforeend','<h1>註冊完成</h1>')}}}};
+const done=()=>{{if(answer.value.trim()==='{code}'){{code.hidden=true;document.title='done:'+who.value;document.body.insertAdjacentHTML('beforeend','<h1>註冊完成</h1>')}}}};
 send.onclick=done;answer.onkeydown=e=>{{if(e.key==='Enter')done()}};
 </script>"#
     )
