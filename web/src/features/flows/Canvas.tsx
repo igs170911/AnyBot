@@ -111,14 +111,20 @@ export function Canvas({
     fitAll();
   }, [flowId, size, fitted, fitAll]);
 
-  // what a Bot changed off the screen: everything comes into view (only when something new is lit)
-  const now = useRef({ view, size, graph, fitAll });
-  now.current = { view, size, graph, fitAll };
+  // what a Bot changed off the screen: everything comes into view, once per change, as soon as
+  // the new picture holding it has arrived (the lit event comes before the reloaded picture)
+  const now = useRef({ view, size, fitAll });
+  now.current = { view, size, fitAll };
+  const done = useRef<Set<NodeId> | null>(null);
   useEffect(() => {
-    const { view: v, size: sz, graph: g, fitAll: refit } = now.current;
-    if (!lit?.size || sz.w === 0) return;
-    if (g.nodes.some((n) => lit.has(n.id) && inSight(v, n, sz) !== v)) refit();
-  }, [lit]);
+    const { view: v, size: sz, fitAll: refit } = now.current;
+    if (!lit?.size || sz.w === 0 || done.current === lit) return;
+    const here = graph.nodes.filter((n) => lit.has(n.id));
+    const notes = graph.notes.filter((n) => lit.has(n.id)).length;
+    if (here.length + notes < lit.size) return;
+    done.current = lit;
+    if (here.some((n) => inSight(v, n, sz) !== v)) refit();
+  }, [lit, graph]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

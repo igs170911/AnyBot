@@ -24,6 +24,17 @@ export const canvasBeside = (): number | null => beside;
 
 type Changed = { flow_id?: number; deleted?: boolean; touched?: number[] };
 
+let jumped: { flow: number; ids: number[]; at: number } | null = null;
+
+/**
+ * What the change that made the chat jump touched, if it came within `ms`:
+ * the canvas opens after that change arrived and still lights it.
+ */
+export function jumpedFor(flow: number, ms: number): number[] {
+  const j = jumped;
+  return j && j.flow === flow && Date.now() - j.at < ms ? j.ids : [];
+}
+
 /**
  * While this conversation is shown, a workflow its Bot changes opens with the
  * conversation beside it (`on` false on a phone, which has no canvas, FR-wf-2).
@@ -40,6 +51,7 @@ export function useFollowFlows(
       const b = ev.body as Changed;
       if (!b.flow_id || b.deleted || !b.touched) return;
       const to = flowChatHref(b.flow_id, bot, thread);
+      jumped = { flow: b.flow_id, ids: b.touched, at: Date.now() };
       if (window.location.hash !== to) go(to);
     });
   }, [bot, thread, on]);

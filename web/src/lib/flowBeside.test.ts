@@ -4,6 +4,7 @@ import { emit } from "../features/shell/events.testutil";
 import {
   canvasBeside,
   flowChatHref,
+  jumpedFor,
   setCanvasBeside,
   useFollowFlows,
 } from "./flowBeside";
@@ -40,6 +41,9 @@ describe("flowBeside", () => {
     expect(window.location.hash).toBe("");
     emit("flow.changed", { thread_id: 9, body: { flow_id: 3, touched: [2] } });
     expect(window.location.hash).toBe("#/automation/3/chat/2/9");
+    // the canvas that opens next still lights what that change touched
+    expect(jumpedFor(3, 2000)).toEqual([2]);
+    expect(jumpedFor(4, 2000)).toEqual([]);
     unmount();
   });
 
