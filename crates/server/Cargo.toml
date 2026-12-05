@@ -18,6 +18,7 @@ anybot-tools = { version = "0.1.0", path = "../tools" }
 anybot-agent = { version = "0.1.0", path = "../agent" }
 anybot-browser = { version = "0.1.0", path = "../browser" }
 anybot-files = { version = "0.1.0", path = "../files" }
+anybot-flows = { version = "0.1.0", path = "../flows" }
 anybot-machine = { version = "0.1.0", path = "../machine" }
 anybot-memory = { version = "0.1.0", path = "../memory" }
 anybot-gate = { version = "0.1.0", path = "../gate" }

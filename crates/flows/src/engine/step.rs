@@ -52,6 +52,20 @@ impl Card {
         }
     }
 
+    /// The message's id: one per card of a run; a card tried on its own is
+    /// new every time.
+    fn key(&self) -> String {
+        match &self.log {
+            Some((_, run)) => format!("flow-{run}-{}", self.node.id),
+            None => {
+                let nanos = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |d| d.as_nanos());
+                format!("flow-try-{}-{nanos}", self.node.id)
+            }
+        }
+    }
+
     /// A Bot's turn in its own conversation; its answer.
     async fn bot_turn(&self, bot: i64, text: String) -> Result<(String, Vec<String>, i64), Fail> {
         let thread = match self.thread {
@@ -63,11 +77,7 @@ impl Card {
                     step: self.step,
                     text,
                     files: self.files.clone(),
-                    key: format!(
-                        "flow-{}-{}",
-                        self.log.as_ref().map_or(0, |l| l.1),
-                        self.node.id
-                    ),
+                    key: self.key(),
                 };
                 let t = self.hands.start_bot(ask).await?;
                 if let Some((db, run)) = &self.log {

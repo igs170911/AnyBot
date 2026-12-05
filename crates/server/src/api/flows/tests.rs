@@ -1,0 +1,122 @@
+//! Tests of the workflow API: pictures, rules, versions.
+
+use axum::http::{Method, StatusCode};
+use serde_json::{Value, json};
+
+use crate::test_support::Client;
+
+pub(crate) async fn login(name: &str) -> Client {
+    let mut c = Client::fresh(name);
+    let r = c
+        .post("/api/auth/setup", json!({"password": "longenough"}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    c
+}
+
+pub(crate) async fn put(c: &mut Client, path: &str, body: Value) -> crate::test_support::Reply {
+    c.send(Method::PUT, path, Some(body), &[]).await
+}
+
+fn trigger() -> Value {
+    json!({ "id": 1, "type": "trigger" })
+}
+
+// FR-wf-4, FR-wf-11
+#[tokio::test]
+async fn a_workflow_is_made_with_its_trigger_and_a_bad_picture_is_refused() {
+    let mut c = login("flows_api_rules").await;
+    let r = c.post("/api/flows", json!({ "name": "晨報" })).await;
+    assert_eq!(r.status, StatusCode::CREATED);
+    let id = r.json["id"].as_i64().unwrap();
+    assert_eq!(r.json["graph"]["nodes"][0]["type"], "trigger");
+    let url = format!("/api/flows/{id}");
+    let circle = json!({ "nodes": [trigger(), { "id": 2, "type": "prompt" }, { "id": 3, "type": "prompt" }],
+                         "edges": [{ "from": 1, "to": 2 }, { "from": 2, "to": 3 }, { "from": 3, "to": 2 }] });
+    let r = put(&mut c, &url, json!({ "name": "晨報", "graph": circle })).await;
+    assert_eq!(
+        (r.status, r.json["code"].as_str()),
+        (StatusCode::BAD_REQUEST, Some("flow_line_circle"))
+    );
+    let two = json!({ "nodes": [trigger(), { "id": 2, "type": "trigger" }] });
+    let r = put(&mut c, &url, json!({ "name": "晨報", "graph": two })).await;
+    assert_eq!(r.json["code"], "flow_two_triggers");
+    let lost = json!({ "nodes": [trigger()], "edges": [{ "from": 1, "to": 9 }] });
+    let r = put(&mut c, &url, json!({ "name": "晨報", "graph": lost })).await;
+    assert_eq!(
+        (r.json["code"].as_str(), r.json["params"]["id"].as_str()),
+        (Some("flow_no_such_card"), Some("9"))
+    );
+    let r = put(
+        &mut c,
+        &url,
+        json!({ "name": "晨報", "graph": { "nodes": "x" } }),
+    )
+    .await;
+    assert_eq!(r.json["code"], "flow_bad_graph");
+    let r = put(&mut c, &url, json!({ "name": " ", "graph": null })).await;
+    assert_eq!(r.json["code"], "flow_bad_name");
+    let good = json!({ "nodes": [trigger(), { "id": 2, "type": "prompt", "text": "hi", "x": 5, "y": 9 }],
+                       "edges": [{ "from": 1, "to": 2 }], "notes": [{ "id": 3, "kind": "sticky", "text": "週末改十點" }] });
+    let r = put(&mut c, &url, json!({ "name": "早報", "graph": good })).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    let back = c.get(&url).await.json;
+    assert_eq!(
+        (
+            back["name"].as_str(),
+            back["graph"]["notes"][0]["text"].as_str()
+        ),
+        (Some("早報"), Some("週末改十點"))
+    );
+    assert_eq!(
+        c.get("/api/flows").await.json["flows"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        c.send(Method::DELETE, &url, None, &[]).await.status,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(c.get(&url).await.json["code"], "flow_not_found");
+}
+
+// FR-wf-24
+#[tokio::test]
+async fn versions_are_kept_listed_and_restored() {
+    let mut c = login("flows_api_versions").await;
+    let id = c.post("/api/flows", json!({ "name": "w" })).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let vurl = format!("/api/flows/{id}/versions");
+    let v1 = c.post(&vurl, json!({ "reason": "idle" })).await.json["id"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(
+        c.post(&vurl, json!({ "reason": "nope" })).await.json["code"],
+        "flow_bad_reason"
+    );
+    put(
+        &mut c,
+        &format!("/api/flows/{id}"),
+        json!({ "name": "w2", "graph": null }),
+    )
+    .await;
+    c.post(&vurl, json!({ "reason": "closed" })).await;
+    let list = c.get(&vurl).await.json;
+    assert_eq!(list["versions"].as_array().unwrap().len(), 2);
+    put(
+        &mut c,
+        &format!("/api/flows/{id}"),
+        json!({ "name": "w3", "graph": null }),
+    )
+    .await;
+    let r = c.post(&format!("{vurl}/{v1}/restore"), json!({})).await;
+    assert_eq!(r.json["name"], "w");
+    assert_eq!(c.get(&vurl).await.json["versions"][0]["reason"], "restore");
+    assert_eq!(
+        c.get("/api/flows/99/versions").await.status,
+        StatusCode::NOT_FOUND
+    );
+}

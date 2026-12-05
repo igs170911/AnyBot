@@ -325,6 +325,7 @@ dependencies = [
  "anybot-browser",
  "anybot-core",
  "anybot-files",
+ "anybot-flows",
  "anybot-gate",
  "anybot-machine",
  "anybot-memory",

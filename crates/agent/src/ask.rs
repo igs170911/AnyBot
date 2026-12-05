@@ -35,6 +35,39 @@ impl GatewayAsk {
     }
 }
 
+impl GatewayAsk {
+    /// One question to one model of one service, no tools (a workflow's
+    /// model card, FR-wf-6).
+    pub async fn ask_model(
+        &self,
+        provider_id: i64,
+        model: &str,
+        system: &str,
+        user: &str,
+    ) -> Result<String, String> {
+        let mut messages = Vec::new();
+        if !system.trim().is_empty() {
+            messages.push(Message::text(Role::System, system.to_owned()));
+        }
+        messages.push(Message::text(Role::User, user.to_owned()));
+        let req = Request {
+            model: model.to_owned(),
+            messages,
+            tools: Vec::new(),
+            thinking: Thinking::Fast,
+            max_tokens: Some(MAX_TOKENS),
+            session: None,
+            host: None,
+        };
+        match tokio::time::timeout(WAIT, ask_text(&self.gateway, provider_id, req)).await {
+            Ok(Ok(t)) if !t.trim().is_empty() => Ok(t),
+            Ok(Ok(_)) => Err("empty answer".to_owned()),
+            Ok(Err(e)) => Err(e.message),
+            Err(_) => Err("timed out".to_owned()),
+        }
+    }
+}
+
 impl ModelAsk for GatewayAsk {
     fn ask(&self, bot: i64, system: &str, user: &str) -> BoxFuture<'_, Result<String, String>> {
         let (system, user) = (system.to_owned(), user.to_owned());
@@ -46,24 +79,12 @@ impl ModelAsk for GatewayAsk {
                 .map_err(|e| e.to_string())?;
             let mut last = "no model".to_owned();
             for m in models {
-                let req = Request {
-                    model: m.model,
-                    messages: vec![
-                        Message::text(Role::System, system.clone()),
-                        Message::text(Role::User, user.clone()),
-                    ],
-                    tools: Vec::new(),
-                    thinking: Thinking::Fast,
-                    max_tokens: Some(MAX_TOKENS),
-                    session: None,
-                    host: None,
-                };
-                match tokio::time::timeout(WAIT, ask_text(&self.gateway, m.provider_id, req)).await
+                match self
+                    .ask_model(m.provider_id, &m.model, &system, &user)
+                    .await
                 {
-                    Ok(Ok(t)) if !t.trim().is_empty() => return Ok(t),
-                    Ok(Ok(_)) => last = "empty answer".to_owned(),
-                    Ok(Err(e)) => last = e.message,
-                    Err(_) => last = "timed out".to_owned(),
+                    Ok(t) => return Ok(t),
+                    Err(e) => last = e,
                 }
             }
             Err(last)

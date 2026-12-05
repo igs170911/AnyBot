@@ -6,6 +6,8 @@ mod browser;
 mod events;
 mod face_presets;
 mod files;
+mod flow_runs;
+mod flows;
 mod gate;
 mod groups;
 mod history;
@@ -53,6 +55,8 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(memory::routes())
         .merge(face_presets::routes())
         .merge(files::routes())
+        .merge(flows::routes())
+        .merge(flow_runs::routes())
         .merge(tasks::routes())
         .merge(workdir::routes())
         .merge(https::routes())

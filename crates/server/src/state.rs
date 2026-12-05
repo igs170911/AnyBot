@@ -7,6 +7,7 @@ use std::future::Future;
 use anybot_agent::Agent;
 use anybot_browser::Browser;
 use anybot_files::Files;
+use anybot_flows::Flows;
 use anybot_gate::PermissionGate;
 use anybot_machine::{Hub, Timing};
 use anybot_memory::Memory;
@@ -44,7 +45,7 @@ fn make_agent(
     gate: &PermissionGate,
     engine: &Engine,
     (browser, hub, screen, hold): (&Browser, &Hub, &Screen, &ScreenHold),
-) -> (Agent, Files, Curation) {
+) -> (Agent, Files, Curation, Flows) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
         vault.clone(),
@@ -101,7 +102,7 @@ fn make_agent(
     browser.set_questions(questions);
     // a finished job is looked back at and offered as a skill, with the same model (M4-29)
     let learner = anybot_skills::Learner::new(db.clone(), ask.clone());
-    let curation = Curation::new(db.clone(), memory, ask);
+    let curation = Curation::new(db.clone(), memory, ask.clone());
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)
         .with_prompt_context(Arc::new(anybot_memory::context::MemoryContext::new(
             db.clone(),
@@ -113,7 +114,14 @@ fn make_agent(
             Arc::new(hold.clone()),
             Arc::new(learner),
         ])));
-    (agent, files, curation)
+    // a workflow's cards are turns of this same agent (FR-wf-5)
+    let hands = crate::flow_hands::AgentHands {
+        db: db.clone(),
+        agent: agent.clone(),
+        ask,
+    };
+    let flows = Flows::new(db.clone(), Arc::new(hands));
+    (agent, files, curation, flows)
 }
 
 /// Cheap to clone; every handler gets one.
@@ -128,6 +136,7 @@ pub struct AppState {
     agent: Agent,
     files: Files,
     curation: Curation,
+    flows: Flows,
     gate: PermissionGate,
     engine: Engine,
     browser: Browser,
@@ -179,7 +188,7 @@ impl AppState {
         );
         let hold = ScreenHold::default();
         let video = crate::video::Video::new(&data_dir);
-        let (agent, files, curation) = make_agent(
+        let (agent, files, curation, flows) = make_agent(
             &db,
             &vault,
             backoff,
@@ -192,6 +201,7 @@ impl AppState {
             agent,
             files,
             curation,
+            flows,
             engine,
             gate,
             browser,
@@ -219,7 +229,7 @@ impl AppState {
     #[must_use]
     pub fn with_backoff(mut self, backoff: Backoff) -> Self {
         self.backoff = backoff;
-        (self.agent, self.files, self.curation) = make_agent(
+        (self.agent, self.files, self.curation, self.flows) = make_agent(
             &self.db,
             &self.vault,
             backoff,
@@ -236,7 +246,7 @@ impl AppState {
     #[must_use]
     pub fn with_screen_backend(mut self, backend: Arc<dyn anybot_screen::Backend>) -> Self {
         self.screen = Screen::new(backend, Arc::new(self.gate.clone()));
-        (self.agent, self.files, self.curation) = make_agent(
+        (self.agent, self.files, self.curation, self.flows) = make_agent(
             &self.db,
             &self.vault,
             self.backoff,
@@ -331,6 +341,10 @@ impl AppState {
     }
 
     /// The memory's background tidying and daily journal.
+    pub(crate) fn flows(&self) -> &Flows {
+        &self.flows
+    }
+
     pub(crate) fn curation(&self) -> &Curation {
         &self.curation
     }
