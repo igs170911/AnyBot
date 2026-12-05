@@ -7,6 +7,7 @@ mod events;
 mod face_presets;
 mod files;
 mod flow_runs;
+mod flow_schedule;
 mod flows;
 mod gate;
 mod groups;
@@ -32,6 +33,7 @@ mod workdir;
 
 use axum::Router;
 
+pub(crate) use flow_schedule::timer as schedule_timer;
 pub use providers::saved_client_of;
 pub use setup::ScanConfig;
 
@@ -57,6 +59,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(files::routes())
         .merge(flows::routes())
         .merge(flow_runs::routes())
+        .merge(flow_schedule::routes())
         .merge(tasks::routes())
         .merge(workdir::routes())
         .merge(https::routes())

@@ -412,6 +412,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.flow_model_failed", "The model gave no answer: {why}"),
     ("flow.thread_title", "[Workflow] {name} step {k}"),
     ("flow.output_title", "[Workflow] {name}"),
+    ("flow.schedule_title", "[Schedule] {name} {date}"),
+    (
+        "flow.schedule_step_title",
+        "[Schedule] {name} {date} step {k}",
+    ),
     (
         "err.flow_bad_name",
         "The name must be 1 to 60 characters on one line",

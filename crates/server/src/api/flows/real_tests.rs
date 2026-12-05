@@ -108,3 +108,30 @@ async fn real_flow_model_card_and_a_condition_judged_by_a_model() {
     );
     assert_eq!(r["steps"][2]["port"], "yes", "{r}");
 }
+
+// FR-sch-4, FR-sch-5: a schedule's time comes and a real model answers in
+// its own 〔排程〕 conversation
+#[tokio::test]
+#[ignore = "real husky; run by make check-all"]
+async fn real_schedule_time_comes_and_a_bot_answers() {
+    use super::super::flow_schedule::tests::{scheduled, time_comes, with_state};
+    let (mut c, state) = with_state("real_flow_schedule").await;
+    let (_, b) = husky_bot(&mut c, None, "研究助理").await;
+    let id = flow(&mut c, scheduled(b, "Reply with exactly one word: PONG")).await;
+    time_comes(&state, id).await;
+    let r = settled(&mut c, id, 240).await;
+    assert_eq!(
+        (r["by"].as_str(), r["state"].as_str()),
+        (Some("schedule"), Some("done")),
+        "{r}"
+    );
+    let out = r["steps"][1]["output"].as_str().unwrap_or_default();
+    assert!(out.to_uppercase().contains("PONG"), "{r}");
+    let job = state
+        .db()
+        .job(anybot_flows::JOB_KIND, id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(job.fails, 0);
+}

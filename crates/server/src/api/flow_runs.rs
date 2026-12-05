@@ -6,7 +6,7 @@
 mod real_tests;
 #[cfg(test)]
 #[path = "flows/run_tests.rs"]
-mod tests;
+pub(crate) mod tests;
 
 use anybot_flows::By;
 use anybot_store::{FlowRun, FlowStep};
@@ -41,7 +41,7 @@ fn run_view(r: &FlowRun, steps: &[FlowStep]) -> Value {
     let steps: Vec<Value> = steps.iter().map(step_view).collect();
     json!({ "id": r.id, "flow_id": r.flow_id, "by": r.by, "state": r.state, "why": r.why,
             "input": r.input, "created_ms": r.created_ms, "started_ms": r.started_ms,
-            "ended_ms": r.ended_ms, "steps": steps })
+            "ended_ms": r.ended_ms, "unchanged": r.unchanged, "steps": steps })
 }
 
 #[derive(Deserialize, Default)]
