@@ -111,6 +111,12 @@
   font-size: var(--fs-caption);
 }
 
+/* 「聊天的顏色」 quiet (FR-set-10): your bubbles leave the Bot's colour out */
+:root[data-chat="quiet"] .bubble {
+  --bot: initial;
+  background: var(--raise);
+}
+
 .bubble a {
   color: inherit;
   text-decoration: underline;

@@ -157,6 +157,7 @@ pub struct AppState {
     logs: Logs,
     skill_remote: anybot_skills::Remote,
     hub: Hub,
+    run: crate::runtime::Run,
 }
 
 impl AppState {
@@ -229,6 +230,7 @@ impl AppState {
             logs,
             skill_remote: anybot_skills::Remote::default(),
             hub,
+            run: crate::runtime::Run::default(),
         }
     }
 
@@ -426,6 +428,19 @@ impl AppState {
         let browser = self.browser.clone();
         tokio::spawn(async move { pool.close_all().await });
         tokio::spawn(async move { browser.shutdown_all().await });
+    }
+
+    /// Before the program starts itself again: the browsers and external agents
+    /// of this run are really gone (a stop leaves that to their watchdogs, which
+    /// a restart in place would not wake).
+    pub async fn wind_down(&self) {
+        self.acp.close_all().await;
+        self.browser.shutdown_all().await;
+    }
+
+    /// This run: uptime, where it listens, restart (FR-set-18, 28).
+    pub fn run(&self) -> &crate::runtime::Run {
+        &self.run
     }
 
     /// Resolves when shutdown begins.

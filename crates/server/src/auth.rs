@@ -1,5 +1,6 @@
 //! `/api/auth/*`: set the password, log in, log out.
 
+mod change;
 mod devices;
 mod guard;
 mod lockout;
@@ -35,6 +36,7 @@ pub fn routes() -> Router<AppState> {
         .route("/auth/state", get(auth_state))
         .route("/auth/setup", post(setup))
         .route("/auth/login", post(login))
+        .route("/auth/password", post(change::change_password))
         .merge(devices::routes())
 }
 

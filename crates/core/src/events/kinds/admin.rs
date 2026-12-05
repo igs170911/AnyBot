@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 42] = [
+pub(super) const ADMIN: [EventDef; 44] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -183,6 +183,12 @@ pub(super) const ADMIN: [EventDef; 42] = [
         "the password was reset on the host",
         &[f("devices_logged_out", Int), f("where", Str)],
     ),
+    ev(
+        "auth.password_changed",
+        "the password was changed from a device; the other devices were signed out",
+        &[f("device_id", Str), f("devices_logged_out", Int)],
+    ),
+    ev("system.restart", "someone asked AnyBot to start again", &[]),
     ev(
         "machine.changed",
         "a machine paired, went online or offline, was renamed or removed (id 0: a new one)",

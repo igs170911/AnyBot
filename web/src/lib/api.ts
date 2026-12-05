@@ -48,6 +48,7 @@ export type {
 export type {
   AuthState,
   HttpsStatus,
+  Runtime,
   SandboxStatus,
   ServerEvent,
   Storage,

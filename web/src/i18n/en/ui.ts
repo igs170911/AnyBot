@@ -214,6 +214,7 @@ export const ui: Messages["ui"] = {
     rowButton: "Whole row clickable",
     smallControls: "Small controls",
     toggleLabel: "Switch",
+    swatches: "Colour",
     sliderLabel: "Slider",
     segLabel: "Segmented options in a narrow column",
     segAll: "Everything",

@@ -3,6 +3,7 @@
 mod cli;
 mod data_dir;
 mod reset;
+mod restart;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -58,7 +59,14 @@ where
             let opened = data_dir::open(&dir)?;
             let db = anybot_store::Db::open(opened.path())
                 .map_err(|e| format!("cannot open the database: {e}"))?;
-            serve_forever(&db, opened.path())
+            let again = serve_forever(&db, opened.path())?;
+            if again {
+                // let go of the database and the folder's lock before the new run takes them
+                drop(db);
+                drop(opened);
+                return restart::start_again();
+            }
+            Ok(())
         }
     }
 }
@@ -91,8 +99,9 @@ fn setting(
         .map_err(|e| format!("cannot read setting {key}: {e}"))
 }
 
-/// Start the HTTP server and block until a stop signal arrives.
-fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), String> {
+/// Start the HTTP server and block until a stop signal arrives or a restart is
+/// asked for; true for a restart.
+fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<bool, String> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -123,13 +132,17 @@ fn serve_forever(db: &anybot_store::Db, dir: &std::path::Path) -> Result<(), Str
             anybot_core::PRODUCT_NAME,
             dir.display()
         );
-        anybot_server::serve(
-            listener,
-            anybot_server::AppState::new(db.clone(), anybot_store::Vault::for_data_dir(dir)),
-            stop,
-        )
-        .await
-        .map_err(|e| format!("server stopped: {e}"))
+        let state =
+            anybot_server::AppState::new(db.clone(), anybot_store::Vault::for_data_dir(dir));
+        state.run().set_listening(&bind, got);
+        anybot_server::serve(listener, state.clone(), stop)
+            .await
+            .map_err(|e| format!("server stopped: {e}"))?;
+        let again = state.run().restart_wanted();
+        if again {
+            state.wind_down().await;
+        }
+        Ok(again)
     })
 }
 

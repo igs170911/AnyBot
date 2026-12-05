@@ -210,6 +210,7 @@ export const ui = {
     rowButton: "整列可按",
     smallControls: "小控制項",
     toggleLabel: "開關",
+    swatches: "顏色",
     sliderLabel: "滑桿",
     segLabel: "窄欄的分段選項",
     segAll: "全部",
