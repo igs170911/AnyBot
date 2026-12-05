@@ -1,4 +1,15 @@
 export const system = {
+  more: "連線、診斷",
+  conn: {
+    title: "連線",
+    password: "密碼",
+    change: "改密碼",
+    changeTitle: "改密碼",
+    old: "舊密碼",
+    new: "新密碼（至少 8 個字）",
+    changed: "已改密碼，其他 {n} 台裝置要重新登入",
+    failed: "沒改成",
+  },
   storage: {
     title: "資料放在哪",
     path: "資料夾",

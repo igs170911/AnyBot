@@ -294,6 +294,12 @@ runCases("bots_settings_providers_system_requests", [
   },
   { name: "logout", call: () => api.logout(), route: "POST /auth/logout" },
   {
+    name: "changePassword",
+    call: () => api.changePassword("old-pass", "new-pass"),
+    route: "POST /auth/password",
+    body: { old: "old-pass", new: "new-pass" },
+  },
+  {
     name: "eventsTail",
     call: () => api.eventsTail(),
     route: "GET /events/tail",

@@ -187,9 +187,7 @@ describe("SystemPage cards", () => {
       "POST /test-event": () => reply(400, { error: "nope" }),
     });
     render(<SystemPage />);
-    fireEvent.click(
-      screen.getByRole("button", { name: t("system.diag.title") }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: t("system.more") }));
     fireEvent.click(
       screen.getByRole("button", { name: t("system.diag.send") }),
     );

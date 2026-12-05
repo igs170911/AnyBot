@@ -52,6 +52,12 @@ export const systemApi = {
   login: (password: string) =>
     request<{ device_id: string }>("POST", "/auth/login", { password }),
   logout: () => request<{ ok: boolean }>("POST", "/auth/logout"),
+  /** Needs the old password; the other devices are signed out. */
+  changePassword: (old: string, next: string) =>
+    request<{ devices_logged_out: number }>("POST", "/auth/password", {
+      old,
+      new: next,
+    }),
   eventsTail: () => request<{ seq: number }>("GET", "/events/tail"),
   sandboxStatus: () => request<SandboxStatus>("GET", "/gate/sandbox/status"),
   httpsStatus: () => request<HttpsStatus>("GET", "/system/https"),

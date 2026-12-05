@@ -1,6 +1,17 @@
 import type { Messages } from "../zh-TW";
 
 export const system: Messages["system"] = {
+  more: "Connection, diagnostics",
+  conn: {
+    title: "Connection",
+    password: "Password",
+    change: "Change",
+    changeTitle: "Change the password",
+    old: "Old password",
+    new: "New password (8 characters or more)",
+    changed: "Password changed; {n} other devices sign in again",
+    failed: "Could not change it",
+  },
   storage: {
     title: "Where your data lives",
     path: "Folder",

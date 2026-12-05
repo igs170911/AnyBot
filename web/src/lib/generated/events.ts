@@ -126,6 +126,8 @@ export type AuthLogoutBody = { device_id: string };
 export type DeviceRevokedBody = { device_id: string; by: string };
 /** `auth.password_reset` (v1): the password was reset on the host */
 export type AuthPasswordResetBody = { devices_logged_out: number; where: string };
+/** `auth.password_changed` (v1): the password was changed from a device; the other devices were signed out */
+export type AuthPasswordChangedBody = { device_id: string; devices_logged_out: number };
 /** `machine.changed` (v1): a machine paired, went online or offline, was renamed or removed (id 0: a new one) */
 export type MachineChangedBody = { id: number };
 /** `live.taken` (v1): the person took the Bot's browser tab or a machine's screen into their own hands: the Bot waits */
@@ -218,6 +220,7 @@ export type EventBodies = {
   "auth.logout": AuthLogoutBody;
   "device.revoked": DeviceRevokedBody;
   "auth.password_reset": AuthPasswordResetBody;
+  "auth.password_changed": AuthPasswordChangedBody;
   "machine.changed": MachineChangedBody;
   "live.taken": LiveTakenBody;
   "live.given_back": LiveGivenBackBody;
@@ -300,6 +303,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.logout": 1,
   "device.revoked": 1,
   "auth.password_reset": 1,
+  "auth.password_changed": 1,
   "machine.changed": 1,
   "live.taken": 1,
   "live.given_back": 1,
