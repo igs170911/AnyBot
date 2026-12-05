@@ -124,8 +124,18 @@ fn mouse(kind: &str, v: &Value) -> Value {
     })
 }
 
+/// The longest one input of the person may take; a page that does not answer by then is not waited for,
+/// so the next input goes on (#545).
+const PERSON_INPUT_MAX: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// Forward one input of the person to `page`: `move`, `down`, `up`, `wheel`, `key` or `text`.
 pub async fn send_input(page: &Page, v: &Value) -> Result<()> {
+    tokio::time::timeout(PERSON_INPUT_MAX, forward(page, v))
+        .await
+        .map_err(|_| Error::Timeout("input".to_owned()))?
+}
+
+async fn forward(page: &Page, v: &Value) -> Result<()> {
     let kind = v.get("type").and_then(Value::as_str).unwrap_or_default();
     if matches!(kind, "down" | "key" | "text") {
         page.state().touched_by_person();

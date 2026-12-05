@@ -206,6 +206,7 @@ export const err = {
   screen_stream: "即時畫面開不起來：{why}",
   browser_not_taken: "還沒按「我來操作」",
   browser_input: "這個操作送不過去",
+  input_timeout: "畫面太久沒回應，這個操作沒送到",
   service_gone: "這個服務已經不存在",
   kind_temporary: "服務暫時沒空，請稍後再試",
   kind_quota_exceeded: "額度用完了",

@@ -5,7 +5,8 @@
 //! viewer leaves, the screencast stops. The tab is on the host, or on a hand (its frames come over the
 //! hand's line, FR-mach-8).
 
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use anybot_machine::LiveWatch;
 use anybot_store::HOST_ID;
@@ -15,7 +16,7 @@ use axum::extract::{Path, State};
 use axum::response::Response;
 use axum::routing::get;
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc};
 
 use crate::api::live::pictures;
 use crate::api::live_ws::{Down, down_of, serve};
@@ -34,18 +35,55 @@ async fn live(
     upgrade: WebSocketUpgrade,
 ) -> Response {
     upgrade.on_upgrade(move |socket| {
-        let input = state.clone();
+        let place = Place::new(state.clone(), thread);
         serve(
             socket,
             move |tx, _poke| pump(state, thread, tx),
             move |body| {
-                let state = input.clone();
+                let place = place.clone();
                 async move {
-                    let _ = super::control::apply_input(&state, thread, body).await;
+                    let machine = place.machine().await;
+                    super::control::apply_on(&place.state, thread, machine, body)
+                        .await
+                        .map_err(|e| e.code().to_owned())
                 }
             },
         )
     })
+}
+
+/// Where the tab of one live view is, looked up at most every `EVERY`: the person's inputs come many a
+/// second, and finding the machine reads the whole conversation's calls (#545).
+/// When the machine was last looked up, and what it was.
+type Seen = Option<(Instant, Option<i64>)>;
+
+#[derive(Clone)]
+struct Place {
+    state: AppState,
+    thread: i64,
+    seen: Arc<Mutex<Seen>>,
+}
+
+impl Place {
+    fn new(state: AppState, thread: i64) -> Self {
+        Self {
+            state,
+            thread,
+            seen: Arc::new(Mutex::new(None)),
+        }
+    }
+
+    async fn machine(&self) -> Option<i64> {
+        let mut seen = self.seen.lock().await;
+        if let Some((at, m)) = *seen
+            && at.elapsed() < EVERY
+        {
+            return m;
+        }
+        let m = browser_machine(&self.state, self.thread).await;
+        *seen = Some((Instant::now(), m));
+        m
+    }
 }
 
 /// The tab is on the host: its events until the tab moves to a hand; `false` when the viewer is gone.

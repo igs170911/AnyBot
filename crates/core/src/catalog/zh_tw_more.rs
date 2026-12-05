@@ -99,6 +99,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.screen_stream", "即時畫面開不起來：{why}"),
     ("err.browser_not_taken", "還沒按「我來操作」"),
     ("err.browser_input", "這個操作送不過去"),
+    ("err.input_timeout", "畫面太久沒回應，這個操作沒送到"),
     ("err.service_gone", "這個服務已經不存在"),
     ("err.kind_temporary", "服務暫時沒空，請稍後再試"),
     ("err.kind_quota_exceeded", "額度用完了"),
