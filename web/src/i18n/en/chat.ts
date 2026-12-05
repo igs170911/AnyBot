@@ -99,6 +99,14 @@ export const chat: Messages["chat"] = {
     copy: "Copy selection",
     done: "Done",
   },
+  sched: {
+    label: "Schedule: {name}",
+    next: "Next {when}",
+    paused: "Paused",
+    edit: "Edit",
+    remove: "Delete",
+    gone: "This schedule was deleted",
+  },
   steps: {
     label: "Steps",
     waiting: "Waiting for approval",

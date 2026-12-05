@@ -70,6 +70,8 @@ export type Flow = {
   graph: Graph;
   created_ms: number;
   updated_ms: number;
+  /** One workflow (`GET /flows/:id`): its timer, null when it is not scheduled. */
+  schedule?: { next_ms: number | null; paused: boolean } | null;
 };
 
 export type FlowVersion = {
