@@ -296,4 +296,17 @@ impl Db {
         })
         .await
     }
+
+    /// Whether conversation `thread_id` is a card's of a workflow run (a Bot
+    /// doing a step or judging a condition).
+    pub async fn thread_in_flow(&self, thread_id: i64) -> Result<bool> {
+        self.read(move |c| {
+            Ok(c.query_row(
+                "SELECT EXISTS (SELECT 1 FROM flow_steps WHERE thread_id = ?1)",
+                [thread_id],
+                |r| r.get(0),
+            )?)
+        })
+        .await
+    }
 }

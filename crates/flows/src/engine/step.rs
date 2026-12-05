@@ -34,6 +34,8 @@ pub(crate) struct Card {
     pub graph: Arc<Graph>,
     pub node: Node,
     pub flow: String,
+    /// The workflow's number.
+    pub flow_id: i64,
     pub step: usize,
     pub input: String,
     pub files: Vec<String>,
@@ -146,6 +148,7 @@ impl Card {
         };
         let out = OutputAsk {
             flow: self.flow.clone(),
+            flow_id: self.flow_id,
             bot,
             notify,
             save_as,
