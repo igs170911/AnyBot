@@ -54,6 +54,10 @@ async fn a_bots_activity_is_its_latest_message_first_line() {
     text(&db, ta, "chat.user", "old question").await;
     text(&db, ta, "text.done", "  first line\nsecond line").await;
     text(&db, ta, "text.delta", "ignored partial").await;
+    // blank lines before the words do not make the preview empty
+    text(&db, ta, "text.done", "\n\n  after blanks\nmore").await;
+    assert_eq!(db.bot_activity().await.unwrap()[0].line, "after blanks");
+    text(&db, ta, "text.done", "  first line\nsecond line").await;
     text(&db, tb, "chat.user", "hello").await;
     let mut got = db.bot_activity().await.unwrap();
     got.sort_by_key(|g| g.bot_id);
