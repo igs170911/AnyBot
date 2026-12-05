@@ -17,6 +17,9 @@ mod words;
 #[cfg(test)]
 mod test_support;
 
+#[cfg(feature = "test-support")]
+pub mod husky;
+
 pub use acp::{
     Acp, AcpPool, Acting, AgentSpec, DEFAULT_MODEL, Failure, HostCall, HostLink, Level,
     PermissionAsk, Plan, PlanRow, Probe, ToolReply,
