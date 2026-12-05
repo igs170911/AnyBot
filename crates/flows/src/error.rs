@@ -35,6 +35,33 @@ pub enum Invalid {
     /// A 是／否 way out of a card that is not a condition.
     #[error("only a condition has yes and no")]
     PortNotCheck,
+    /// A scheduled trigger without a time rule.
+    #[error("a scheduled trigger needs a time rule")]
+    RuleMissing,
+    /// The clock time is not HH:MM.
+    #[error("the time must be HH:MM")]
+    RuleTime,
+    /// A once rule's day is not YYYY-MM-DD.
+    #[error("the date must be YYYY-MM-DD")]
+    RuleDate,
+    /// A weekly rule without a weekday.
+    #[error("a weekly rule needs at least one day")]
+    RuleNoDays,
+    /// A monthly rule's day is not 1 to 31 or a weekday of the month.
+    #[error("the day of the month is not right")]
+    RuleDay,
+    /// A yearly rule on a day no year has.
+    #[error("that day does not exist")]
+    RuleNoSuchDate,
+    /// Every N minutes below the least.
+    #[error("every N minutes must be at least {0}")]
+    RuleTooOften(u32),
+    /// N is 0 or more than the most.
+    #[error("N must be 1 to {0}")]
+    RuleEvery(u32),
+    /// The rule never comes round again.
+    #[error("the rule never comes round")]
+    RuleNever,
 }
 
 impl Invalid {
@@ -51,6 +78,15 @@ impl Invalid {
             Self::IntoTrigger => "flow_line_into_trigger",
             Self::Circle => "flow_line_circle",
             Self::PortNotCheck => "flow_port_not_check",
+            Self::RuleMissing => "flow_rule_missing",
+            Self::RuleTime => "flow_rule_time",
+            Self::RuleDate => "flow_rule_date",
+            Self::RuleNoDays => "flow_rule_no_days",
+            Self::RuleDay => "flow_rule_day",
+            Self::RuleNoSuchDate => "flow_rule_no_such_date",
+            Self::RuleTooOften(_) => "flow_rule_too_often",
+            Self::RuleEvery(_) => "flow_rule_every",
+            Self::RuleNever => "flow_rule_never",
         }
     }
 }
@@ -70,6 +106,9 @@ pub enum Error {
     /// No such workflow.
     #[error("there is no such workflow")]
     NoFlow,
+    /// The workflow is not a schedule.
+    #[error("the workflow is not a schedule")]
+    NotScheduled,
     /// No such run.
     #[error("there is no such run")]
     NoRun,
@@ -100,6 +139,7 @@ impl Error {
             Self::Store(_) | Self::Unreadable(_) => "internal",
             Self::Invalid(i) => i.code(),
             Self::NoFlow => "flow_not_found",
+            Self::NotScheduled => "flow_not_scheduled",
             Self::NoRun => "flow_run_not_found",
             Self::NoSteps => "flow_no_steps",
             Self::AlreadyRunning => "flow_already_running",
@@ -120,6 +160,7 @@ mod tests {
         assert_eq!(Error::from(Invalid::Circle).code(), "flow_line_circle");
         for (e, code) in [
             (Error::NoFlow, "flow_not_found"),
+            (Error::NotScheduled, "flow_not_scheduled"),
             (Error::NoRun, "flow_run_not_found"),
             (Error::NoSteps, "flow_no_steps"),
             (Error::AlreadyRunning, "flow_already_running"),
@@ -141,6 +182,15 @@ mod tests {
             Invalid::IntoTrigger,
             Invalid::Circle,
             Invalid::PortNotCheck,
+            Invalid::RuleMissing,
+            Invalid::RuleTime,
+            Invalid::RuleDate,
+            Invalid::RuleNoDays,
+            Invalid::RuleDay,
+            Invalid::RuleNoSuchDate,
+            Invalid::RuleTooOften(5),
+            Invalid::RuleEvery(1),
+            Invalid::RuleNever,
         ];
         let codes: std::collections::BTreeSet<&str> = all.iter().map(Invalid::code).collect();
         assert_eq!(codes.len(), all.len());

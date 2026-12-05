@@ -35,7 +35,9 @@ pub(crate) fn flow_error(e: FlowError) -> ApiError {
             ApiError::clash(e.code())
         }
         FlowError::Failed(ref why) => ApiError::bad(e.code()).with(&[("why", why)]),
-        FlowError::NoSteps | FlowError::CannotTry => ApiError::bad(e.code()),
+        FlowError::NoSteps | FlowError::CannotTry | FlowError::NotScheduled => {
+            ApiError::bad(e.code())
+        }
     }
 }
 
@@ -43,6 +45,9 @@ fn invalid(i: &Invalid) -> ApiError {
     match i {
         Invalid::SameNumber(id) | Invalid::NoSuchCard(id) => {
             ApiError::bad(i.code()).with(&[("id", &id.to_string())])
+        }
+        Invalid::RuleTooOften(n) | Invalid::RuleEvery(n) => {
+            ApiError::bad(i.code()).with(&[("n", &n.to_string())])
         }
         _ => ApiError::bad(i.code()),
     }
@@ -63,12 +68,14 @@ fn version_view(v: &FlowVersion) -> Value {
 }
 
 /// A picture sent by the web, checked against the rules (FR-wf-4, 11).
-fn checked(graph: Option<Value>) -> Result<String, ApiError> {
+fn checked(graph: Option<Value>, old: Option<&Flow>) -> Result<String, ApiError> {
     let g: Graph = match graph {
         Some(v) => serde_json::from_value(v).map_err(|_| ApiError::bad("flow_bad_graph"))?,
         None => Graph::new(),
     };
     g.check().map_err(|e| invalid(&e))?;
+    let old: Option<Graph> = old.and_then(|f| serde_json::from_str(&f.graph).ok());
+    super::flow_schedule::never(&g, old.as_ref())?;
     serde_json::to_string(&g).map_err(|_| ApiError::internal())
 }
 
@@ -96,14 +103,16 @@ async fn create(
     State(state): State<AppState>,
     Json(b): Json<Body>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let graph = checked(b.graph)?;
+    let graph = checked(b.graph, None)?;
     let f = state.db().create_flow(&name_of(&b.name)?, &graph).await?;
     Ok((StatusCode::CREATED, Json(view(&f))))
 }
 
 async fn one(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<Value>, ApiError> {
     let f = state.db().get_flow(id).await?.ok_or_else(missing)?;
-    Ok(Json(view(&f)))
+    let mut v = view(&f);
+    v["schedule"] = super::flow_schedule::schedule_view(&state, id).await?;
+    Ok(Json(v))
 }
 
 async fn save(
@@ -111,7 +120,8 @@ async fn save(
     Path(id): Path<i64>,
     Json(b): Json<Body>,
 ) -> Result<Json<Value>, ApiError> {
-    let graph = checked(b.graph)?;
+    let old = state.db().get_flow(id).await?;
+    let graph = checked(b.graph, old.as_ref())?;
     let f = state.db().save_flow(id, &name_of(&b.name)?, &graph).await?;
     Ok(Json(view(&f.ok_or_else(missing)?)))
 }

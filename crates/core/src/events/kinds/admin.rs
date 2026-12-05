@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 40] = [
+pub(super) const ADMIN: [EventDef; 42] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -263,7 +263,22 @@ pub(super) const ADMIN: [EventDef; 40] = [
             opt("version_id", Int),
             opt("input", Str),
             opt("why", Str),
+            opt("unchanged", Bool),
         ],
+    ),
+    ev(
+        "flow.missed",
+        "a scheduled workflow did not run at these times because AnyBot was off (the first 1000, and how many)",
+        &[
+            f("flow_id", Int),
+            f("times", Ts("number[]")),
+            f("count", Int),
+        ],
+    ),
+    ev(
+        "flow.schedule",
+        "a scheduled workflow was paused (by the person, after failing twice in a row, or because its Bot is gone) or went on",
+        &[f("flow_id", Int), f("paused", Bool), opt("why", Str)],
     ),
     ev(
         "flow.step",

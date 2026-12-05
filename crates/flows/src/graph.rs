@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::error::Invalid;
+use crate::schedule::{Missed, Rule};
 
 /// A card's number (unique among the cards and notes of one workflow).
 pub type NodeId = u64;
@@ -51,6 +52,8 @@ pub enum On {
     /// Only the run button (or a Bot asked to run it).
     #[default]
     Manual,
+    /// Its time rule comes round (FR-sch-1); the run button works too.
+    Schedule,
 }
 
 /// Who judges a condition.
@@ -80,6 +83,12 @@ pub enum Kind {
         /// What starts it.
         #[serde(default)]
         on: On,
+        /// When, for a scheduled one (FR-sch-2).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rule: Option<Rule>,
+        /// What happens to times missed while AnyBot was off (FR-sch-8).
+        #[serde(default)]
+        missed: Missed,
     },
     /// Words handed on to the next step.
     Prompt {
@@ -234,7 +243,11 @@ impl Graph {
                 id: 1,
                 x: 0.0,
                 y: 0.0,
-                kind: Kind::Trigger { on: On::Manual },
+                kind: Kind::Trigger {
+                    on: On::Manual,
+                    rule: None,
+                    missed: Missed::Once,
+                },
             }],
             ..Self::default()
         }
@@ -250,6 +263,33 @@ impl Graph {
         self.nodes
             .iter()
             .find(|n| matches!(n.kind, Kind::Trigger { .. }))
+    }
+
+    /// The time rule, when the trigger is a scheduled one.
+    pub fn schedule(&self) -> Option<(&Rule, Missed)> {
+        match self.trigger().map(|n| &n.kind) {
+            Some(Kind::Trigger {
+                on: On::Schedule,
+                rule: Some(r),
+                missed,
+            }) => Some((r, *missed)),
+            _ => None,
+        }
+    }
+
+    /// What is wrong with a scheduled trigger's rule (FR-sch-3).
+    fn schedule_problem(&self) -> Option<Invalid> {
+        match self.trigger().map(|n| &n.kind) {
+            Some(Kind::Trigger {
+                on: On::Schedule,
+                rule,
+                ..
+            }) => match rule {
+                Some(r) => r.problem(),
+                None => Some(Invalid::RuleMissing),
+            },
+            _ => None,
+        }
     }
 
     /// A number no card or note has.
@@ -342,6 +382,9 @@ impl Graph {
             0 => return Err(Invalid::NoTrigger),
             1 => {}
             _ => return Err(Invalid::TwoTriggers),
+        }
+        if let Some(why) = self.schedule_problem() {
+            return Err(why);
         }
         let mut ids = BTreeSet::new();
         for id in self

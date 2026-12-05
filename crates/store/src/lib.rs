@@ -18,6 +18,7 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod jobs;
 mod machines;
 mod memory;
 mod plan_usage;
@@ -57,6 +58,7 @@ pub use gate::{GateRule, Hook, NewGateRule, Proposed, TEMPLATE as GATE_TEMPLATE,
 pub use groups::Group;
 pub use history::{Change, change_json};
 pub use https::{CertRole, CertRow};
+pub use jobs::Job;
 pub use machines::{
     HOST_ID, Machine, PAIR_MAX_FAILS, PAIR_TTL_MS, PairError, hash_text, machine_ref,
     parse_machine_ref,

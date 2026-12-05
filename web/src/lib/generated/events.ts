@@ -145,7 +145,11 @@ export type TestBody = { text: string };
 /** `flow.changed` (v1): a workflow was made, saved, restored to a version or deleted */
 export type FlowChangedBody = { flow_id: number; name?: string | null; deleted?: boolean | null; restored?: number | null };
 /** `flow.run` (v1): a run of a workflow changed state; the first one of a run (no run_id) starts it, and its seq is the run's id */
-export type FlowRunBody = { run_id?: number | null; flow_id: number; state: "queued" | "running" | "waiting" | "done" | "failed" | "stopped" | "interrupted" | "refused"; by?: string | null; version_id?: number | null; input?: string | null; why?: string | null };
+export type FlowRunBody = { run_id?: number | null; flow_id: number; state: "queued" | "running" | "waiting" | "done" | "failed" | "stopped" | "interrupted" | "refused"; by?: string | null; version_id?: number | null; input?: string | null; why?: string | null; unchanged?: boolean | null };
+/** `flow.missed` (v1): a scheduled workflow did not run at these times because AnyBot was off (the first 1000, and how many) */
+export type FlowMissedBody = { flow_id: number; times: number[]; count: number };
+/** `flow.schedule` (v1): a scheduled workflow was paused (by the person, after failing twice in a row, or because its Bot is gone) or went on */
+export type FlowScheduleBody = { flow_id: number; paused: boolean; why?: string | null };
 /** `flow.step` (v1): a card of a workflow run changed state */
 export type FlowStepBody = { run_id: number; node: number; state: "running" | "waiting" | "done" | "failed" | "skipped" | "stopped" | "interrupted"; output?: string | null; files?: string[] | null; thread_id?: number | null; port?: string | null; why?: string | null };
 
@@ -224,6 +228,8 @@ export type EventBodies = {
   "test": TestBody;
   "flow.changed": FlowChangedBody;
   "flow.run": FlowRunBody;
+  "flow.missed": FlowMissedBody;
+  "flow.schedule": FlowScheduleBody;
   "flow.step": FlowStepBody;
 };
 
@@ -304,5 +310,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "test": 1,
   "flow.changed": 1,
   "flow.run": 1,
+  "flow.missed": 1,
+  "flow.schedule": 1,
   "flow.step": 1,
 };

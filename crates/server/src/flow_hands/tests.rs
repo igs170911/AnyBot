@@ -97,6 +97,7 @@ async fn a_bot_that_is_gone_fails_the_card_and_files_go_along_as_attachments() {
         text: "整理".into(),
         files,
         key: format!("k-{bot}"),
+        scheduled: false,
     };
     let gone = h.start_bot(ask(99, vec![])).await.unwrap_err();
     assert!(gone.0.contains("flow_bot_gone"));
@@ -123,4 +124,29 @@ async fn a_bot_that_is_gone_fails_the_card_and_files_go_along_as_attachments() {
     );
     let end = h.bot_answer(thread).await.unwrap_err();
     assert!(end.0.contains("flow_bot_failed"), "no model: {}", end.0);
+}
+
+// FR-sch-5
+#[tokio::test]
+async fn a_schedule_conversation_is_titled_with_the_date() {
+    let s = state("flow_hands_schedule");
+    let h = hands(&s);
+    let b = new_bot(&s, "研究助理").await;
+    let ask = BotAsk {
+        bot: b,
+        flow: "晨報".into(),
+        step: 2,
+        text: "整理".into(),
+        files: vec![],
+        key: "k-s".into(),
+        scheduled: true,
+    };
+    let thread = h.start_bot(ask).await.unwrap();
+    let t = s.db().get_thread(thread).await.unwrap().unwrap();
+    let title = t.title_custom.unwrap_or_default();
+    assert!(
+        title.starts_with("〔排程〕晨報 ") && title.ends_with("第 2 步"),
+        "{title}"
+    );
+    assert!(title.contains(&super::today()));
 }

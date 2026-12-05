@@ -78,6 +78,7 @@ impl Card {
                     text,
                     files: self.files.clone(),
                     key: self.key(),
+                    scheduled: self.graph.schedule().is_some(),
                 };
                 let t = self.hands.start_bot(ask).await?;
                 if let Some((db, run)) = &self.log {

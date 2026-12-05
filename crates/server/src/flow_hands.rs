@@ -25,6 +25,13 @@ fn coded(code: &str, params: &Value) -> Fail {
     ))
 }
 
+/// Today on this computer's calendar, as `M/D` (FR-sch-5).
+fn today() -> String {
+    use chrono::Datelike;
+    let d = chrono::Local::now();
+    format!("{}/{}", d.month(), d.day())
+}
+
 /// The engine's way to Bots and models, on top of the agent.
 pub(crate) struct AgentHands {
     pub db: Db,
@@ -82,10 +89,16 @@ impl AgentHands {
         let fail = |e: anybot_agent::Error| Fail(e.to_string());
         let thread = self.agent.create_thread(ask.bot).await.map_err(fail)?;
         let k = ask.step.to_string();
+        let date = today();
+        let key = match (ask.scheduled, ask.step) {
+            (false, _) => "flow.thread_title",
+            (true, 0 | 1) => "flow.schedule_title",
+            (true, _) => "flow.schedule_step_title",
+        };
         let title: String = render(
             self.lang().await,
-            "flow.thread_title",
-            &[("name", &ask.flow), ("k", &k)],
+            key,
+            &[("name", &ask.flow), ("k", &k), ("date", &date)],
         )
         .chars()
         .take(TITLE_CHARS)

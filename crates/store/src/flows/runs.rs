@@ -40,6 +40,8 @@ pub struct FlowRun {
     pub started_ms: Option<i64>,
     /// When it ended for good (ms).
     pub ended_ms: Option<i64>,
+    /// A scheduled run whose answer was the same as the last one (FR-sch-17).
+    pub unchanged: bool,
 }
 
 /// One card of a run.
@@ -67,8 +69,7 @@ pub struct FlowStep {
     pub ended_ms: Option<i64>,
 }
 
-const RUN_COLUMNS: &str =
-    "id, flow_id, version_id, by_who, input, state, why, created_ms, started_ms, ended_ms";
+const RUN_COLUMNS: &str = "id, flow_id, version_id, by_who, input, state, why, created_ms, started_ms, ended_ms, unchanged";
 const STEP_COLUMNS: &str =
     "run_id, node, state, output, files, thread_id, port, why, started_ms, ended_ms";
 
@@ -84,6 +85,7 @@ fn run_of(r: &Row<'_>) -> rusqlite::Result<FlowRun> {
         created_ms: r.get(7)?,
         started_ms: r.get(8)?,
         ended_ms: r.get(9)?,
+        unchanged: r.get(10)?,
     })
 }
 
@@ -140,7 +142,8 @@ fn run_event(tx: &Transaction<'_>, seq: u64, at_ms: i64, b: &Value) -> Result<()
              why = COALESCE(?3, why),
              version_id = COALESCE(?4, version_id),
              started_ms = COALESCE(started_ms, ?5),
-             ended_ms = ?6
+             ended_ms = ?6,
+             unchanged = COALESCE(?7, unchanged)
          WHERE id = ?1",
         params![
             run,
@@ -148,7 +151,8 @@ fn run_event(tx: &Transaction<'_>, seq: u64, at_ms: i64, b: &Value) -> Result<()
             text(b, "why"),
             b.get("version_id").and_then(Value::as_i64),
             started,
-            ended
+            ended,
+            b.get("unchanged").and_then(Value::as_bool)
         ],
     )?;
     Ok(())

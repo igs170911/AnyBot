@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tokio::task::JoinSet;
 
 use super::plan::{Seen, input, plan};
-use super::record::{coded, run_state, seen, step as step_event};
+use super::record::{coded, run_event, run_state, seen, step as step_event};
 use super::step::{Card, Done};
 use super::{Flows, Live};
 use crate::error::Error;
@@ -138,8 +138,15 @@ impl Run {
                 .unwrap_or_default();
             return Ok(run_state(db, self.id, self.flow, "failed", Some(&why)).await?);
         }
-        let state = if waiting { "waiting" } else { "done" };
-        Ok(run_state(db, self.id, self.flow, state, None).await?)
+        if waiting {
+            return Ok(run_state(db, self.id, self.flow, "waiting", None).await?);
+        }
+        let mut b = json!({ "run_id": self.id, "flow_id": self.flow, "state": "done" });
+        if crate::timer::unchanged(db, self.id, &self.graph).await {
+            b["unchanged"] = json!(true);
+        }
+        run_event(db, b).await?;
+        Ok(())
     }
 
     async fn go(&mut self, live: &Live) -> Result<(), Error> {
