@@ -157,6 +157,7 @@ crates/
   stream/    螢幕即時畫面：縮圖轉 I420、Cisco openh264 編碼（執行時下載、釘 sha256）、一個畫面一個編碼器大家共用、str0m WebRTC 傳給瀏覽器；只依賴 tools，畫面和 socket 由 server／手腳交給它
   screen/    螢幕操作：computer 工具（截圖、元件編號每個 Bot 一份、點擊打字按鍵）、遮蔽卡號驗證碼、底層介面 Backend 和假螢幕；只依賴 tools／store，底層由 server／手腳交給它
   machine/   多機：機器（主機和手腳）、配對、TLS 指紋、心跳、連線協定、遠端執行器（`anybot join` 的手腳那一端）、use_machine；只依賴 tools／store／core，手腳用的工具由 server 交給它
+  flows/     工作流：圖（卡片、連線、註解）和規則、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、中斷後接著跑）；Bot 和模型由 server 透過 `Hands` 交給它；只依賴 tools／store／core
   memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget、背景整理（curate）和每日日誌
   agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組）
   provider/  模型服務
@@ -177,7 +178,7 @@ scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wik
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。

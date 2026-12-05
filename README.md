@@ -32,6 +32,7 @@ crates/
   stream/    螢幕即時畫面：H.264 編碼（Cisco openh264）和 WebRTC
   screen/    螢幕操作：computer 工具、元件編號、遮蔽卡號、底層介面和假螢幕
   machine/   多機：主機和手腳、配對、心跳、遠端執行器、use_machine
+  flows/     工作流：卡片和連線、執行引擎（分支同時跑、匯合、中斷後接著跑）
   memory/    記憶：筆記、全文搜尋、recall／remember／update_note／forget
   skills/    技能庫、內建技能、use_skill、提示詞裡的技能清單
   provider/  模型服務（OpenAI、Anthropic、外接 Agent）
