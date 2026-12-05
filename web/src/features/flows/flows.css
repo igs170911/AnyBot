@@ -254,7 +254,7 @@
 
 .fl-port-label {
   position: absolute;
-  left: 12px;
+  right: 14px;
   top: -6px;
   color: var(--sub);
   font-size: var(--fs-caption);
@@ -314,16 +314,19 @@
   stroke-width: 1.5;
 }
 
+/* centred without a transform: a transform would trap the fixed popovers inside it */
 .fl-tools {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   bottom: var(--s3);
   z-index: 2;
+  width: fit-content;
+  margin: 0 auto;
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 2px;
-  transform: translateX(-50%);
 }
 
 .fl-tools .fl-sep {
@@ -340,7 +343,7 @@
 
 /* 「＋ 新增節點」: four groups of kinds, searchable */
 .fl-palette {
-  width: 400px;
+  width: 460px;
   max-height: 520px;
   display: flex;
   flex-direction: column;
@@ -364,6 +367,7 @@
 
 .fl-palette-item {
   justify-content: flex-start;
+  white-space: nowrap;
 }
 
 /* the selected card's settings: a panel at the right of the board */

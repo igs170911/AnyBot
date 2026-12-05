@@ -124,3 +124,49 @@ export async function clearFlows(context: BrowserContext) {
   for (const f of all.flows ?? [])
     await context.request.delete(`/api/flows/${f.id}`);
 }
+
+/** 200 cards in a chain and 100 sticky notes, for the speed check (NFR-wf-1). */
+export function bigGraph() {
+  const nodes: unknown[] = [{ id: 1, x: 0, y: 0, type: "trigger" }];
+  const edges: unknown[] = [];
+  for (let i = 2; i <= 200; i++) {
+    nodes.push({
+      id: i,
+      x: ((i - 1) % 20) * 300,
+      y: Math.floor((i - 1) / 20) * 160,
+      type: "prompt",
+      text: `第 ${i} 張`,
+    });
+    edges.push({ from: i - 1, to: i });
+  }
+  const notes = Array.from({ length: 100 }, (_, k) => ({
+    id: 201 + k,
+    kind: "sticky",
+    x: (k % 10) * 600,
+    y: 1700 + Math.floor(k / 10) * 160,
+    w: 200,
+    h: 110,
+    text: `便利貼 ${k}`,
+    color: "yellow",
+    author: "你",
+  }));
+  return { nodes, edges, notes };
+}
+
+type Saved = {
+  graph: {
+    nodes: { id: number; x: number }[];
+    edges: unknown[];
+    notes: { text: string }[];
+  };
+};
+
+/** The workflow as the server has it now. */
+export async function savedFlow(
+  context: BrowserContext,
+  id: number,
+): Promise<Saved> {
+  return (await (
+    await context.request.get(`/api/flows/${id}`)
+  ).json()) as Saved;
+}

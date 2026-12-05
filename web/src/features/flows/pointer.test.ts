@@ -141,3 +141,33 @@ describe("canvas pointer", () => {
     expect(p.x).toBeCloseTo(520);
   });
 });
+
+describe("minimap frame", () => {
+  it("keeps all four sides of the screen frame inside the map", async () => {
+    const { frame } = await import("./Minimap");
+    expect(frame(-10, -10, 500, 500)).toEqual({
+      x: 1,
+      y: 1,
+      width: 158,
+      height: 98,
+    });
+    expect(frame(10, 20, 30, 40)).toEqual({
+      x: 10,
+      y: 20,
+      width: 30,
+      height: 40,
+    });
+  });
+});
+
+describe("a new card is seen", () => {
+  // FR-wf-3
+  it("moves the view only when the new card is off the free part of the screen", async () => {
+    const { inSight } = await import("./Canvas");
+    const v = { x: 0, y: 0, z: 1 };
+    const size = { w: 1200, h: 800 };
+    expect(inSight(v, { x: 100, y: 100 }, size)).toBe(v);
+    const moved = inSight(v, { x: 1000, y: 100 }, size);
+    expect(moved.x).toBeLessThan(0);
+  });
+});

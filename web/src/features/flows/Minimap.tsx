@@ -91,13 +91,24 @@ export function Minimap({
       })}
       <rect
         className="fl-map-view"
-        x={tl.x}
-        y={tl.y}
-        width={(size.w / view.z) * s}
-        height={(size.h / view.z) * s}
+        {...frame(tl.x, tl.y, (size.w / view.z) * s, (size.h / view.z) * s)}
       />
     </svg>
   );
 }
 
 const xy = (p: Pt): [number, number] => [p.x, p.y];
+
+/** The screen's frame, kept inside the minimap so all four sides show. */
+export function frame(x: number, y: number, w: number, h: number) {
+  const x0 = Math.max(1, x);
+  const y0 = Math.max(1, y);
+  const x1 = Math.min(MAP_W - 1, x + w);
+  const y1 = Math.min(MAP_H - 1, y + h);
+  return {
+    x: x0,
+    y: y0,
+    width: Math.max(0, x1 - x0),
+    height: Math.max(0, y1 - y0),
+  };
+}

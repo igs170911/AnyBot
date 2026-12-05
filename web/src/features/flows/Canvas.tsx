@@ -5,7 +5,7 @@ import { api, type Bot, type Provider } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
 import type { CardType, Graph, NodeId } from "../../lib/api/flows";
 import { Board, type NoteState, type Tool } from "./Board";
-import { graphBounds } from "./geometry";
+import { CARD_H, CARD_W, graphBounds } from "./geometry";
 import { addCard, patchNote, removeEdge, removeIds } from "./graphEdit";
 import { Minimap } from "./Minimap";
 import { NodePalette } from "./NodePalette";
@@ -30,6 +30,28 @@ export function removeSelected(g: Graph, sel: Selection): Graph | null {
     next.notes.length === g.notes.length
     ? null
     : next;
+}
+
+/** The room left of the settings panel, where a new card must be seen. */
+const PANEL = 360;
+
+/** The view moved so card `n` sits in the free part of the screen, if it is not there yet. */
+export function inSight(
+  v: View,
+  n: { x: number; y: number },
+  size: { w: number; h: number },
+): View {
+  const free = { w: Math.max(size.w - PANEL, 200), h: size.h };
+  const sx = n.x * v.z + v.x;
+  const sy = n.y * v.z + v.y;
+  const seen =
+    sx >= 0 &&
+    sy >= 64 &&
+    sx + CARD_W * v.z <= free.w &&
+    sy + CARD_H * v.z <= size.h - 80;
+  return seen
+    ? v
+    : centerOn(v, { x: n.x + CARD_W / 2, y: n.y + CARD_H / 2 }, free);
 }
 
 /** The services a model card can ask directly (no external agents). */
@@ -119,6 +141,8 @@ export function Canvas({
     };
     const r = addCard(graph, kind, d, selNode, mid);
     edit(r.graph);
+    const n = r.graph.nodes.find((x) => x.id === r.id);
+    if (n) setView((v) => inSight(v, n, size));
     setTool("select");
     setSel({ kind: "card", id: r.id });
   };

@@ -145,6 +145,8 @@ export function Board({
       e.preventDefault();
     }
     if (!p.gesture) return;
+    // no text gets selected while dragging
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     setGest(p.gesture);
   };
