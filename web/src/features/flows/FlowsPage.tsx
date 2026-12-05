@@ -11,16 +11,19 @@ import { Page } from "../../ui/Page";
 import { reasonOf, toast } from "../../ui/toastStore";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { Canvas } from "./Canvas";
+import { FlowActions } from "./FlowActions";
 import { DeleteDialog, RenameDialog } from "./FlowDialogs";
 import { FlowMenu, type MenuAction } from "./FlowMenu";
+import { RunBar } from "./RunBar";
+import { RunLog } from "./RunLog";
 import { useFlowDoc } from "./useFlowDoc";
 import { useFlowList } from "./useFlowList";
+import { useRunning } from "./useRunning";
+import { Versions } from "./Versions";
 import "./flows.css";
 
 export const flowHref = (id?: number) =>
   id ? `#/automation/${id}` : "#/automation";
-
-const NO_STATES = new Map();
 
 /** Phones get no canvas (FR-wf-2): the workflows, and where to edit them. */
 function PhoneFlows({ flows }: { flows: Flow[] }) {
@@ -48,7 +51,7 @@ function PhoneFlows({ flows }: { flows: Flow[] }) {
   );
 }
 
-type Asking = "rename" | "delete" | null;
+type Asking = "rename" | "delete" | "versions" | "runs" | null;
 
 /** 自動化 › 工作流: the canvas of one workflow, the name menu over it (wiki 18). */
 export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
@@ -57,6 +60,7 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
   const { flows } = useFlowList();
   const doc = useFlowDoc(flowId ?? null);
   const [asking, setAsking] = useState<Asking>(null);
+  const running = useRunning(flowId ?? null, doc.graph, bots, doc.flush);
 
   // no workflow in the address: open the latest one
   useEffect(() => {
@@ -95,7 +99,7 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
         t("flows.copyName", { name: f.name }).slice(0, 60),
         doc.graph ?? f.graph,
       );
-    if (a === "rename" || a === "delete") setAsking(a);
+    setAsking(a);
   };
 
   if (flows === null) return <Page kind="full">{null}</Page>;
@@ -111,7 +115,28 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
   return (
     <Page kind="full">
       <div className="fl-canvas">
-        <div className="fl-top">{menu}</div>
+        <div className="fl-top">
+          {menu}
+          <span className="fl-top-fill" />
+          {doc.flow ? (
+            <FlowActions
+              going={running.view.going}
+              log={() => setAsking("runs")}
+              run={running.run}
+              stop={running.stop}
+            />
+          ) : null}
+        </div>
+        {doc.flow ? (
+          <div className="fl-runbar-slot">
+            <RunBar
+              view={running.view}
+              goOn={running.goOn}
+              resume={running.resume}
+              stop={running.stop}
+            />
+          </div>
+        ) : null}
         {flows.length === 0 ? (
           <EmptyState
             icon={Workflow}
@@ -128,7 +153,7 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
             graph={doc.graph}
             edit={doc.edit}
             bots={bots}
-            states={NO_STATES}
+            states={running.view.states}
           />
         ) : null}
       </div>
@@ -140,6 +165,21 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
             setAsking(null);
             doc.rename(name);
           }}
+        />
+      ) : null}
+      {asking === "versions" && flowId !== undefined ? (
+        <Versions
+          flowId={flowId}
+          close={() => setAsking(null)}
+          restored={doc.show}
+        />
+      ) : null}
+      {asking === "runs" && flowId !== undefined && doc.graph ? (
+        <RunLog
+          flowId={flowId}
+          graph={doc.graph}
+          bots={bots}
+          close={() => setAsking(null)}
         />
       ) : null}
       {asking === "delete" && doc.flow ? (

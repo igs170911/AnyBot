@@ -19,6 +19,8 @@ export type FlowDoc = {
   rename: (name: string) => void;
   /** Show the workflow as the server just sent it (after a restore). */
   show: (f: Flow) => void;
+  /** Save what is waiting now (before a run, which uses the saved picture). */
+  flush: () => Promise<void>;
 };
 
 /**
@@ -142,5 +144,5 @@ export function useFlowDoc(id: number | null): FlowDoc {
     };
   }, [id, load]);
 
-  return { flow, graph, edit, rename, show };
+  return { flow, graph, edit, rename, show, flush };
 }

@@ -564,3 +564,102 @@
   text-align: right;
   font-size: var(--fs-caption);
 }
+
+.fl-actions {
+  display: flex;
+  gap: var(--s1);
+}
+
+/* 等你確認 / 中斷了: a strip at the top middle of the canvas */
+.fl-runbar-slot {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.fl-runbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s1) var(--s1) var(--s3);
+  background: var(--card);
+  border: 2px solid var(--st-wait);
+  border-radius: var(--r2);
+  box-shadow: var(--pop-shadow);
+  pointer-events: auto;
+}
+
+.fl-runbar.waiting svg {
+  color: var(--st-wait);
+}
+
+.fl-runbar.stopped {
+  border-color: var(--st-error);
+}
+
+.fl-runbar.stopped svg {
+  color: var(--st-error);
+}
+
+/* 執行紀錄 */
+.fl-runs,
+.fl-steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.fl-runs {
+  gap: var(--s3);
+}
+
+.fl-run {
+  padding-bottom: var(--s3);
+  border-bottom: 1px solid var(--line);
+}
+
+.fl-run-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  margin-bottom: var(--s1);
+}
+
+.fl-run-head .sub {
+  flex: 1;
+}
+
+.fl-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding: var(--s1) 0;
+}
+
+.fl-step-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fl-step-title {
+  display: flex;
+  gap: var(--s1);
+}
+
+.fl-step-out {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fl-versions {
+  display: flex;
+  flex-direction: column;
+}
