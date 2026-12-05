@@ -391,6 +391,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.flow_rule_never",
         "That time has passed; it would never run",
     ),
+    ("err.flow_not_scheduled", "This workflow is not a schedule"),
+    (
+        "err.flow_failed_twice",
+        "{name} failed {n} times in a row and is paused. Last time: {why}",
+    ),
     ("err.flow_check_no", "The condition does not hold: {why}"),
     ("err.flow_check_unclear", "Neither yes nor no: {words}"),
     ("err.flow_output_no_owner", "Choose a Bot to keep the file"),

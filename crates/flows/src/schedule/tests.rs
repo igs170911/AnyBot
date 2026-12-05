@@ -226,10 +226,12 @@ fn times_between_are_kept_up_to_a_number_and_all_counted() {
     let mut m = rule(Freq::Minutes);
     m.every = 5;
     let made = ts(2026, 11, 3, 8, 0);
-    let (kept, count) = m.times(Zone::Fixed(8 * 3600), made, made, made + 3 * 86_400_000, 10);
+    let Times { kept, count, last } =
+        m.times(Zone::Fixed(8 * 3600), made, made, made + 3 * 86_400_000, 10);
     assert_eq!(count, 3 * 24 * 12);
     assert_eq!(kept.len(), 10);
     assert_eq!(kept[0], made + 300_000);
+    assert_eq!(last, Some(made + 3 * 86_400_000));
 }
 
 #[test]

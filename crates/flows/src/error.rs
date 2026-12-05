@@ -106,6 +106,9 @@ pub enum Error {
     /// No such workflow.
     #[error("there is no such workflow")]
     NoFlow,
+    /// The workflow is not a schedule.
+    #[error("the workflow is not a schedule")]
+    NotScheduled,
     /// No such run.
     #[error("there is no such run")]
     NoRun,
@@ -136,6 +139,7 @@ impl Error {
             Self::Store(_) | Self::Unreadable(_) => "internal",
             Self::Invalid(i) => i.code(),
             Self::NoFlow => "flow_not_found",
+            Self::NotScheduled => "flow_not_scheduled",
             Self::NoRun => "flow_run_not_found",
             Self::NoSteps => "flow_no_steps",
             Self::AlreadyRunning => "flow_already_running",
@@ -156,6 +160,7 @@ mod tests {
         assert_eq!(Error::from(Invalid::Circle).code(), "flow_line_circle");
         for (e, code) in [
             (Error::NoFlow, "flow_not_found"),
+            (Error::NotScheduled, "flow_not_scheduled"),
             (Error::NoRun, "flow_run_not_found"),
             (Error::NoSteps, "flow_no_steps"),
             (Error::AlreadyRunning, "flow_already_running"),

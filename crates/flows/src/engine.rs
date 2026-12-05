@@ -35,6 +35,8 @@ pub enum By {
     Bot(i64),
     /// Its schedule came round.
     Schedule,
+    /// Once after starting up, for times missed while AnyBot was off (FR-sch-8).
+    Catchup,
     /// Its webhook was called.
     Webhook,
 }
@@ -45,13 +47,14 @@ impl By {
             Self::Manual => "manual".into(),
             Self::Bot(id) => format!("bot:{id}"),
             Self::Schedule => "schedule".into(),
+            Self::Catchup => "catchup".into(),
             Self::Webhook => "webhook".into(),
         }
     }
 
     /// Whether it waits in line when a run is going (FR-wf-15).
     fn waits(self) -> bool {
-        matches!(self, Self::Schedule | Self::Webhook)
+        matches!(self, Self::Schedule | Self::Catchup | Self::Webhook)
     }
 }
 
@@ -100,7 +103,7 @@ impl Flows {
         }
     }
 
-    fn db(&self) -> &Db {
+    pub(crate) fn db(&self) -> &Db {
         &self.inner.db
     }
 
@@ -188,6 +191,7 @@ impl Flows {
     /// A run's driver ended: start the next one in line of its workflow.
     async fn ended(&self, run: i64, flow: i64) {
         self.live().remove(&run);
+        crate::timer::run_ended(self, run).await;
         let _g = self.inner.gate.lock().await;
         let Ok(runs) = self.runs_of(flow).await else {
             return;

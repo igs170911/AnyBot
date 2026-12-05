@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+anybot-core = { version = "0.1.0", path = "../core" }
 chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
 anybot-store = { version = "0.1.0", path = "../store" }
 serde = { version = "1", features = ["derive"] }

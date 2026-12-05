@@ -347,6 +347,9 @@ export const err: Messages["err"] = {
   flow_rule_too_often: "Every N minutes must be at least {n} minutes",
   flow_rule_every: "The interval must be 1 to {n}",
   flow_rule_never: "That time has passed; it would never run",
+  flow_not_scheduled: "This workflow is not a schedule",
+  flow_failed_twice:
+    "{name} failed {n} times in a row and is paused. Last time: {why}",
   flow_check_no: "The condition does not hold: {why}",
   flow_check_unclear: "Neither yes nor no: {words}",
   flow_output_no_owner: "Choose a Bot to keep the file",

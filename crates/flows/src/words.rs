@@ -117,6 +117,40 @@ pub fn after_check(last: &str, why: &str) -> String {
     format!("{}\n\n判斷的理由：{}", last.trim_end(), why.trim())
 }
 
+/// What a scheduled run's message carries when the last one failed (FR-sch-5).
+pub fn last_failed(why: &str) -> String {
+    format!("（上一次照排程執行沒有成功：{}。這次請留意。）", why.trim())
+}
+
+/// Characters that join the digits of a date or a clock time.
+const DATE_JOINS: &[char] = &[
+    '-', '/', ':', '年', '月', '日', '號', '时', '時', '點', '分', '秒',
+];
+
+/// The text with its dates and clock times taken out, so two answers that
+/// differ only in those compare the same (FR-sch-17). A plain number stays.
+pub fn without_dates(s: &str) -> String {
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if !chars[i].is_ascii_digit() {
+            out.push(chars[i]);
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len() && (chars[i].is_ascii_digit() || DATE_JOINS.contains(&chars[i])) {
+            i += 1;
+        }
+        let token = &chars[start..i];
+        if !token.iter().any(|c| DATE_JOINS.contains(c)) {
+            out.extend(token);
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,5 +201,18 @@ mod tests {
         assert_eq!(after_check("結果", "都有"), "結果\n\n判斷的理由：都有");
         assert_eq!(after_check("結果", ""), "結果");
         assert_eq!(clip("abcdef", 3), "abc…");
+    }
+
+    // FR-sch-17
+    #[test]
+    fn dates_and_times_are_taken_out_but_numbers_stay() {
+        assert_eq!(
+            without_dates("12/05 09:30 特斯拉 3 則新聞，2026-12-05 更新"),
+            without_dates("12/06 10:00 特斯拉 3 則新聞，2026-12-06 更新")
+        );
+        assert_eq!(without_dates("今天 12月5日 沒有新消息"), "今天 沒有新消息");
+        assert_ne!(without_dates("3 則"), without_dates("4 則"));
+        assert_ne!(without_dates("價格 3.5"), without_dates("價格 3.7"));
+        assert!(last_failed("模型逾時").contains("模型逾時"));
     }
 }

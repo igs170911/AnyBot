@@ -97,6 +97,7 @@ async fn a_bot_that_is_gone_fails_the_card_and_files_go_along_as_attachments() {
         text: "整理".into(),
         files,
         key: format!("k-{bot}"),
+        scheduled: false,
     };
     let gone = h.start_bot(ask(99, vec![])).await.unwrap_err();
     assert!(gone.0.contains("flow_bot_gone"));

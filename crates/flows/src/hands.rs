@@ -1,11 +1,8 @@
-//! What the engine needs from the rest of AnyBot: a Bot's turn in a new
-//! conversation, a model's answer, and putting a result somewhere. The
-//! server implements it with the agent (an ordinary turn; no second loop).
+//! What the engine needs from AnyBot (a Bot's turn, a model's answer, an output); the server implements it with the agent.
 
-use std::future::Future;
-use std::pin::Pin;
+use std::{future::Future, pin::Pin};
 
-/// A boxed future, so the trait stays object safe.
+/// A boxed future (the trait stays object safe).
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Why a card failed: `@i18n:` text or the words of whoever failed.
@@ -27,6 +24,8 @@ pub struct BotAsk {
     pub files: Vec<String>,
     /// The same key twice sends one message (a repeated start).
     pub key: String,
+    /// A schedule's: titled 「〔排程〕名稱 日期」 (FR-sch-5).
+    pub scheduled: bool,
 }
 
 /// How a Bot's turn ended.

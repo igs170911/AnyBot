@@ -110,6 +110,17 @@ pub enum Missed {
     Skip,
 }
 
+/// The times a rule came round between two moments.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Times {
+    /// The first few of them.
+    pub kept: Vec<i64>,
+    /// How many there were.
+    pub count: usize,
+    /// The last one.
+    pub last: Option<i64>,
+}
+
 /// The time zone clock times are read in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Zone {
@@ -245,15 +256,8 @@ impl Rule {
     }
 
     /// The times after `from` up to and including `to`: the first `keep` of
-    /// them, and how many there were.
-    pub fn times(
-        &self,
-        zone: Zone,
-        anchor: i64,
-        from: i64,
-        to: i64,
-        keep: usize,
-    ) -> (Vec<i64>, usize) {
+    /// them, how many there were, and the last one.
+    pub fn times(&self, zone: Zone, anchor: i64, from: i64, to: i64, keep: usize) -> Times {
         let (mut out, mut count, mut at) = (Vec::new(), 0, from);
         while let Some(t) = self.next(zone, anchor, at) {
             if t > to {
@@ -265,6 +269,10 @@ impl Rule {
             count += 1;
             at = t;
         }
-        (out, count)
+        Times {
+            kept: out,
+            count,
+            last: (count > 0).then_some(at),
+        }
     }
 }

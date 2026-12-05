@@ -35,7 +35,9 @@ pub(crate) fn flow_error(e: FlowError) -> ApiError {
             ApiError::clash(e.code())
         }
         FlowError::Failed(ref why) => ApiError::bad(e.code()).with(&[("why", why)]),
-        FlowError::NoSteps | FlowError::CannotTry => ApiError::bad(e.code()),
+        FlowError::NoSteps | FlowError::CannotTry | FlowError::NotScheduled => {
+            ApiError::bad(e.code())
+        }
     }
 }
 

@@ -312,6 +312,8 @@ export const err = {
   flow_rule_too_often: "每 N 分鐘最少 {n} 分鐘",
   flow_rule_every: "間隔要在 1 到 {n} 之間",
   flow_rule_never: "這個時間已經過了，永遠不會跑",
+  flow_not_scheduled: "這個工作流不是排程",
+  flow_failed_twice: "「{name}」連續失敗 {n} 次，先暫停了。最近一次：{why}",
   flow_check_no: "條件不成立：{why}",
   flow_check_unclear: "看不出是或否：{words}",
   flow_output_no_owner: "存成產出檔案要選一個 Bot",
