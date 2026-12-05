@@ -102,8 +102,18 @@ fn join(host: Option<&(String, String)>, data: Option<PathBuf>) -> Result<(), St
         .enable_all()
         .build()
         .map_err(|e| format!("cannot start the runtime: {e}"))?;
+    let me = std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
     let host = host.map(|(h, c)| (h.as_str(), c.as_str()));
-    runtime.block_on(async { anybot_server::join(opened.path(), host, stop_signal()).await })
+    let again = runtime
+        .block_on(async { anybot_server::join(opened.path(), host, stop_signal()).await })?;
+    if again {
+        // updated to the host's version (FR-set-27): the new program goes on as the hand of this folder
+        drop(runtime);
+        drop(opened);
+        let args = ["join".into(), "--data".into(), dir.into_os_string()];
+        return restart::start_with(&me, &args);
+    }
+    Ok(())
 }
 
 /// Read a setting, turning errors into a message.

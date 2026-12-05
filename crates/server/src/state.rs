@@ -185,6 +185,7 @@ impl AppState {
             .with_gate(Arc::new(gate.clone()))
             .with_closed(Arc::new(gate.clone()))
             .with_fills(Arc::new(anybot_tools::VaultFills(vault.clone())));
+        hub.set_update_source(Arc::new(crate::update::HandSource { db: db.clone() }));
         let data_dir = db
             .path()
             .parent()

@@ -85,6 +85,8 @@ pub(crate) struct Live {
     pub caps: Caps,
     /// Pulled to end the session (the machine was removed).
     pub kick: Notify,
+    /// Pulled to drop the connection so the hand says hello again (to update, FR-set-27).
+    pub again: Notify,
     pub calls: crate::calls::Pending,
     /// What pages watch of the hand: its screen (`None`) and the tab of a conversation (`Some`).
     pub feeds: Mutex<HashMap<Option<i64>, watch::Feed>>,
@@ -104,6 +106,10 @@ pub(crate) struct Inner {
     pub closed: Mutex<Option<Arc<dyn Closed>>>,
     pub live: Mutex<HashMap<i64, Arc<Live>>>,
     pub changes: broadcast::Sender<i64>,
+    /// Where the programs of an update come from (FR-set-27).
+    pub update_source: Mutex<Option<Arc<dyn crate::UpdateSource>>>,
+    /// The machines that update at their next hello.
+    pub wanted: Mutex<std::collections::HashSet<i64>>,
 }
 
 /// The connected hands. Cheap to clone.
@@ -132,6 +138,8 @@ impl Hub {
                 post_check: Mutex::new(None),
                 live: Mutex::default(),
                 changes: broadcast::channel(64).0,
+                update_source: Mutex::new(None),
+                wanted: Mutex::default(),
             }),
         }
     }
@@ -315,6 +323,10 @@ impl Hub {
         let _ = db
             .set_machine_caps(machine.id, caps.to_json(), caps.version.clone(), !ok)
             .await;
+        // asked to update: before the versions are compared, so an old hand updates too (FR-set-27)
+        if self.offer_update(&mut link, machine.id, &caps).await {
+            return;
+        }
         if !ok {
             link.send(&Msg::Rejected {
                 reason: "update".into(),
@@ -333,6 +345,7 @@ impl Hub {
             beat: Mutex::new(Instant::now()),
             caps,
             kick: Notify::new(),
+            again: Notify::new(),
             calls: crate::calls::Pending::default(),
             feeds: Mutex::default(),
         });
@@ -397,6 +410,7 @@ impl Hub {
                     link.send(&Msg::Removed).await;
                     return;
                 }
+                () = live.again.notified() => return,
             }
         }
     }

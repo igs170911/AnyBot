@@ -63,4 +63,9 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.update_replace", "換不掉程式檔：{detail}"),
     ("err.update_busy", "正在更新"),
     ("err.update_none", "已是最新版本"),
+    (
+        "err.update_hand_cannot",
+        "這台手腳不能自己更新，請到那台重跑安裝",
+    ),
+    ("err.update_hand_none", "沒有要更新的手腳"),
 ];

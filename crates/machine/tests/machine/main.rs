@@ -10,4 +10,5 @@ mod recheck;
 mod screen;
 mod shut;
 mod support;
+mod update;
 mod use_machine;

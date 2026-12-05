@@ -353,4 +353,6 @@ export const err = {
   update_busy: "正在更新",
   update_none: "已是最新版本",
   update_source_bad: "更新來源要是 http:// 或 https:// 開頭的網址",
+  update_hand_cannot: "這台手腳不能自己更新，請到那台重跑安裝",
+  update_hand_none: "沒有要更新的手腳",
 };

@@ -393,4 +393,7 @@ export const err: Messages["err"] = {
   update_busy: "An update is in progress",
   update_none: "Already the latest version",
   update_source_bad: "The update source must start with http:// or https://",
+  update_hand_cannot:
+    "This hand cannot update itself; run the installer on it again",
+  update_hand_none: "No hand needs an update",
 };

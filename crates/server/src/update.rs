@@ -4,8 +4,13 @@
 //! program has started again. A start that fails goes back to the program
 //! before ([`back_out`], called by the app).
 
+mod hands;
+#[cfg(test)]
+mod hands_tests;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use hands::{HandSource, HandUpdate};
 
 use std::path::{Path, PathBuf};
 
@@ -106,6 +111,17 @@ fn keep_list(dir: &Path, signed: &Signed) -> Result<(), Error> {
     };
     write("latest.json", &signed.text)?;
     write("latest.json.sig", &signed.sig)
+}
+
+/// The release list kept for `version` (see [`keep_list`]), checked again.
+pub(crate) fn kept_list(db: &Db, version: &str) -> Option<(Signed, Release)> {
+    let dir = updates_dir(db).join(version);
+    let signed = Signed {
+        text: std::fs::read_to_string(dir.join("latest.json")).ok()?,
+        sig: std::fs::read_to_string(dir.join("latest.json.sig")).ok()?,
+    };
+    let release = signed.open(&anybot_update::trusted()).ok()?;
+    Some((signed, release))
 }
 
 /// Get the program of `release` for `os`/`arch` into `updates/<version>/`, checked.
