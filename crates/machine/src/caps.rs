@@ -35,6 +35,9 @@ pub struct Caps {
     pub sandbox: bool,
     /// The AnyBot version it runs.
     pub version: String,
+    /// What it has of the list of what AnyBot needs (FR-set-34); `None` from a hand of an older version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<anybot_tools::needs::Report>,
     /// The wire protocol it speaks.
     pub protocol: u32,
 }
@@ -50,8 +53,16 @@ impl Caps {
             browser,
             sandbox,
             version: env!("CARGO_PKG_VERSION").to_owned(),
+            needs: None,
             protocol: PROTOCOL,
         }
+    }
+
+    /// The same, with what was found of the list of what AnyBot needs.
+    #[must_use]
+    pub fn with_needs(mut self, needs: anybot_tools::needs::Report) -> Self {
+        self.needs = Some(needs);
+        self
     }
 
     /// The same, with what is known about the screen tool.
@@ -89,6 +100,27 @@ mod tests {
         assert_eq!(c.protocol, PROTOCOL);
         assert!(!c.os.is_empty() && !c.version.is_empty());
         assert_eq!(Caps::from_json("{}"), None);
+    }
+
+    // FR-set-34
+    #[test]
+    fn a_hand_reports_what_it_lacks_and_an_old_one_reports_nothing() {
+        let c = Caps::here(false, true, true);
+        assert!(!c.to_json().contains("needs"));
+        let report = anybot_tools::needs::Report {
+            items: vec![anybot_tools::needs::Found {
+                id: "libreoffice".into(),
+                state: anybot_tools::needs::State::Missing,
+                version: String::new(),
+                at: String::new(),
+            }],
+            manager: "apt-get".into(),
+        };
+        let c = c.with_needs(report.clone());
+        assert_eq!(
+            Caps::from_json(&c.to_json()).and_then(|c| c.needs),
+            Some(report)
+        );
     }
 
     // FR-scr-24

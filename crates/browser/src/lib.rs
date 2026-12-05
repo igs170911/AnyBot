@@ -28,7 +28,7 @@ mod words;
 pub use cdp::{Cdp, Event};
 pub use error::{Error, Result};
 pub use fetch::{WebFetch, internal_ip};
-pub use find::{find_browser, find_in};
+pub use find::find_browser;
 pub use follow::LiveEvent;
 pub use guard::hard_block;
 pub use input::send_input;

@@ -1,0 +1,126 @@
+use super::*;
+use std::os::unix::fs::PermissionsExt;
+
+fn root(name: &str) -> PathBuf {
+    let d = anybot_store::scratch::path("tools-tests", &format!("needs-{name}"));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn program(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn probe(r: &Path, os: &str, desktop: bool) -> Probe {
+    Probe {
+        root: r.join("root"),
+        home: r.join("home"),
+        os: os.into(),
+        desktop,
+    }
+}
+
+fn state(rep: &Report, id: &str) -> Option<State> {
+    rep.items.iter().find(|f| f.id == id).map(|f| f.state)
+}
+
+// FR-set-34
+#[test]
+fn an_empty_computer_lacks_everything_on_its_list() {
+    let r = root("empty");
+    let rep = check(&probe(&r, "linux", true));
+    assert_eq!(rep.manager, "");
+    for id in [
+        "browser",
+        "libreoffice",
+        "cjk_font",
+        "atspi",
+        "python",
+        "python_libs",
+    ] {
+        assert_eq!(state(&rep, id), Some(State::Missing), "{id}");
+    }
+    assert!(rep.lacking().contains(&"browser"));
+    // a server without a desktop is not asked for the desktop's things
+    let rep = check(&probe(&r, "linux", false));
+    assert_eq!(state(&rep, "atspi"), None);
+    assert_eq!(state(&rep, "screen_driver"), None);
+}
+
+// FR-set-32
+#[test]
+fn programs_fonts_and_libraries_are_found_where_the_list_says() {
+    let r = root("found");
+    let p = probe(&r, "linux", true);
+    program(&p.root.join("usr/bin/google-chrome"), "");
+    program(&p.root.join("usr/lib/libreoffice/program/soffice"), "");
+    program(&p.root.join("usr/libexec/at-spi-bus-launcher"), "");
+    program(&p.root.join("usr/bin/apt-get"), "");
+    let fonts = p.root.join("usr/share/fonts/opentype/noto");
+    std::fs::create_dir_all(&fonts).unwrap();
+    std::fs::write(fonts.join("NotoSansCJK-Regular.ttc"), "").unwrap();
+    for m in ["pypdf", "pdfplumber", "openpyxl", "docx", "pptx"] {
+        std::fs::create_dir_all(python_lib_dir(&p.home).join(m)).unwrap();
+    }
+    let rep = check(&p);
+    assert_eq!(rep.manager, "apt-get");
+    for id in ["browser", "libreoffice", "cjk_font", "atspi", "python_libs"] {
+        assert_eq!(state(&rep, id), Some(State::Ok), "{id}");
+    }
+    assert!(rep.items[0].at.ends_with("usr/bin/google-chrome"));
+    // Chromium comes before Chrome
+    program(&p.home.join(".local/bin/chromium"), "");
+    assert_eq!(
+        find_program("browser", &p),
+        Some(p.home.join(".local/bin/chromium"))
+    );
+    assert_eq!(find_program("cjk_font", &p), None);
+    // soffice before libreoffice, then in the order of the folders
+    program(&p.root.join("usr/bin/libreoffice"), "");
+    assert_eq!(
+        find_program("libreoffice", &p),
+        Some(p.root.join("usr/lib/libreoffice/program/soffice"))
+    );
+    program(&p.root.join("usr/bin/soffice"), "");
+    assert_eq!(
+        find_program("libreoffice", &p),
+        Some(p.root.join("usr/bin/soffice"))
+    );
+}
+
+// FR-set-34
+#[test]
+fn python_is_old_or_missing_by_what_it_answers() {
+    let r = root("python");
+    let p = probe(&r, "macos", false);
+    let py = p.root.join("usr/bin/python3");
+    program(&py, "#!/bin/sh\necho 3.12.4\n");
+    let rep = check(&p);
+    let f = rep.items.iter().find(|f| f.id == "python").unwrap();
+    assert_eq!((f.state, f.version.as_str()), (State::Ok, "3.12.4"));
+    program(&py, "#!/bin/sh\necho 3.8.10\n");
+    assert_eq!(state(&check(&p), "python"), Some(State::Old));
+    // no ensurepip: the script fails
+    program(&py, "#!/bin/sh\nexit 1\n");
+    assert_eq!(state(&check(&p), "python"), Some(State::Missing));
+}
+
+#[test]
+fn brew_is_a_mac_manager_and_a_state_can_be_put_in() {
+    let r = root("brew");
+    let mut p = probe(&r, "linux", true);
+    program(&p.root.join("opt/homebrew/bin/brew"), "");
+    assert_eq!(manager(&p), None);
+    p.os = "macos".into();
+    assert_eq!(manager(&p), Some("brew"));
+    let mut rep = check(&p);
+    assert_eq!(state(&rep, "screen_driver"), Some(State::Ok));
+    rep.set("screen_driver", State::Missing);
+    assert_eq!(state(&rep, "screen_driver"), Some(State::Missing));
+    let back: Report = serde_json::from_str(&serde_json::to_string(&rep).unwrap()).unwrap();
+    assert_eq!(back, rep);
+    assert!(at_least("3.10.1", (3, 9)) && !at_least("2.7", (3, 9)));
+}

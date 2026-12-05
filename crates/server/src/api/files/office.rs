@@ -5,6 +5,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use anybot_store::{Db, FileRow, ViewCtx};
+use anybot_tools::needs::{Probe, find_program};
 use axum::Json;
 use axum::response::{IntoResponse, Response};
 use serde_json::json;
@@ -15,20 +16,6 @@ use crate::error::ApiError;
 
 /// Longest a conversion may take.
 const CONVERT_TIMEOUT: Duration = Duration::from_secs(90);
-/// Programs looked for, best first.
-const NAMES: &[&str] = &["soffice", "libreoffice"];
-/// Where they usually are; no environment variable is read.
-const DIRS: &[&str] = &[
-    "/usr/bin",
-    "/usr/local/bin",
-    "/bin",
-    "/snap/bin",
-    "/opt/homebrew/bin",
-    "/usr/lib/libreoffice/program",
-    "/opt/libreoffice/program",
-    "/Applications/LibreOffice.app/Contents/MacOS",
-];
-
 /// One conversion at a time: LibreOffice is heavy and the cache must not be written twice.
 static BUSY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
@@ -46,19 +33,6 @@ fn ext(name: &str) -> String {
         .unwrap_or_default()
 }
 
-fn is_program(p: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-}
-
-/// The first LibreOffice in `dirs`.
-pub fn find_in(dirs: &[PathBuf]) -> Option<PathBuf> {
-    NAMES
-        .iter()
-        .flat_map(|n| dirs.iter().map(move |d| d.join(n)))
-        .find(|p| is_program(p))
-}
-
 /// The converter to run: the one named in the setting, `off` for none, else LibreOffice if found.
 pub async fn converter(db: &Db) -> Option<PathBuf> {
     let (v, _) = db
@@ -68,13 +42,11 @@ pub async fn converter(db: &Db) -> Option<PathBuf> {
     let set = v.as_str().unwrap_or("").trim().to_owned();
     match set.as_str() {
         "off" => None,
-        "" => {
-            let dirs: Vec<PathBuf> = DIRS.iter().map(PathBuf::from).collect();
-            tokio::task::spawn_blocking(move || find_in(&dirs))
-                .await
-                .ok()
-                .flatten()
-        }
+        // found by the one list of what AnyBot needs (FR-set-32)
+        "" => tokio::task::spawn_blocking(|| find_program("libreoffice", &Probe::here(false)))
+            .await
+            .ok()
+            .flatten(),
         path => Some(PathBuf::from(path)),
     }
 }
