@@ -82,11 +82,6 @@
   opacity: 0.6;
 }
 
-.ev-missed {
-  background: var(--st-error-bg);
-  color: var(--st-error);
-}
-
 .ev-line {
   padding: 2px var(--s1);
 }

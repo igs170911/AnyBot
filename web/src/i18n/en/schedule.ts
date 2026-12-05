@@ -30,7 +30,6 @@ export const schedule: Messages["schedule"] = {
   more: "{n} more",
   tag: {
     manual: "By hand",
-    catchup: "Catch-up",
     unchanged: "No change",
     unverified: "Not checked",
     bot: "By a Bot",
@@ -98,9 +97,6 @@ export const schedule: Messages["schedule"] = {
     monthDay: "Day of month",
     month: "Month",
     days: "Days",
-    missed: "Missed times",
-    missedOnce: "Run once after starting",
-    missedSkip: "Skip",
     next: "Next: {when}",
     nextDate: "{m}/{d} ({w}) {time}",
     create: "Create",

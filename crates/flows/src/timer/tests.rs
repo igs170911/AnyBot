@@ -28,10 +28,10 @@ struct Rig {
     bot: i64,
 }
 
-fn graph(bot: i64, rule: &Value, missed: &str) -> Graph {
+fn graph(bot: i64, rule: &Value) -> Graph {
     serde_json::from_value(json!({
         "nodes": [
-            { "id": 1, "type": "trigger", "on": "schedule", "rule": rule, "missed": missed },
+            { "id": 1, "type": "trigger", "on": "schedule", "rule": rule },
             { "id": 2, "type": "bot", "bot": bot, "task": "查競品價格" }
         ],
         "edges": [{ "from": 1, "to": 2 }]
@@ -39,7 +39,7 @@ fn graph(bot: i64, rule: &Value, missed: &str) -> Graph {
     .unwrap()
 }
 
-async fn rig(name: &str, missed: &str) -> Rig {
+async fn rig(name: &str) -> Rig {
     let db = Db::open(&anybot_store::scratch::dir("timer-tests", name)).unwrap();
     let bot = db
         .create_bot(NewBot {
@@ -55,7 +55,7 @@ async fn rig(name: &str, missed: &str) -> Rig {
         .unwrap()
         .id;
     let rule = json!({ "freq": "days", "time": "09:00" });
-    let g = serde_json::to_string(&graph(bot, &rule, missed)).unwrap();
+    let g = serde_json::to_string(&graph(bot, &rule)).unwrap();
     let flow = db.create_flow("競品週報", &g).await.unwrap().id;
     let fake = Fake::default();
     let flows = Flows::new(db.clone(), Arc::new(fake.clone()));
@@ -102,7 +102,7 @@ impl Rig {
 // FR-sch-4, NFR-sch-1, FR-sch-5
 #[tokio::test]
 async fn a_time_that_comes_starts_a_run_within_five_seconds() {
-    let r = rig("on-time", "once").await;
+    let r = rig("on-time").await;
     let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
     assert_eq!(job.next_ms, Some(MON_8 + HOUR));
     assert!(r.at(MON_8 + HOUR - 1000).await.is_empty());
@@ -130,35 +130,41 @@ async fn a_time_that_comes_starts_a_run_within_five_seconds() {
     unreachable!("the timer did not wake");
 }
 
-// FR-sch-8, NFR-sch-3: off for three days, every missed time noted, one catch-up
+// FR-sch-8, NFR-sch-3: off (or asleep) for three days, the times that went by
+// make one ordinary scheduled run, nothing noted as missed; an old graph that
+// still says "missed": "skip" loads and runs the same
 #[tokio::test]
-async fn times_missed_while_off_are_all_noted_and_run_once() {
-    let r = rig("missed", "once").await;
+async fn times_that_went_by_while_off_make_one_ordinary_run() {
+    let r = rig("late").await;
+    let old = json!({
+        "nodes": [
+            { "id": 1, "type": "trigger", "on": "schedule",
+              "rule": { "freq": "days", "time": "09:00" }, "missed": "skip" },
+            { "id": 2, "type": "bot", "bot": r.bot, "task": "查競品價格" }
+        ],
+        "edges": [{ "from": 1, "to": 2 }]
+    });
+    r.db.save_flow(r.flow, "競品週報", &old.to_string())
+        .await
+        .unwrap();
     let thu_10 = MON_8 + 3 * DAY + 2 * HOUR;
     let runs = r.at(thu_10).await;
-    assert_eq!(runs.len(), 1, "made up once");
-    assert_eq!(runs[0].by, "catchup");
-    let missed = r.events("flow.missed").await;
-    assert_eq!(missed.len(), 1);
-    assert_eq!(missed[0]["count"], 4);
-    assert_eq!(missed[0]["times"][0], MON_8 + HOUR);
-    assert_eq!(missed[0]["times"][3], MON_8 + HOUR + 3 * DAY);
+    assert_eq!(runs.len(), 1, "run once, not once per time");
+    assert_eq!(
+        (runs[0].by.as_str(), runs[0].state.as_str()),
+        ("schedule", "done")
+    );
     assert_eq!(r.at(thu_10 + MIN).await.len(), 1, "nothing more");
     let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
     assert_eq!(job.next_ms, Some(MON_8 + HOUR + 4 * DAY));
-
-    let s = rig("missed-skip", "skip").await;
-    assert!(s.at(thu_10).await.is_empty(), "skipped");
-    assert_eq!(s.events("flow.missed").await[0]["count"], 4);
 }
 
 // FR-sch-9
 #[tokio::test]
-async fn a_paused_schedule_neither_runs_nor_misses_and_goes_on_from_now() {
-    let r = rig("pause", "once").await;
+async fn a_paused_schedule_does_not_run_and_goes_on_from_now() {
+    let r = rig("pause").await;
     r.timer.pause(r.flow).await.unwrap();
     assert!(r.at(MON_8 + 2 * DAY + 2 * HOUR).await.is_empty());
-    assert!(r.events("flow.missed").await.is_empty());
     r.timer.resume(r.flow).await.unwrap();
     let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
     assert_eq!(
@@ -187,7 +193,7 @@ async fn a_paused_schedule_neither_runs_nor_misses_and_goes_on_from_now() {
 // FR-sch-10, FR-sch-12, FR-sch-5
 #[tokio::test]
 async fn two_failures_in_a_row_pause_it_and_the_reason_goes_along() {
-    let r = rig("fails", "once").await;
+    let r = rig("fails").await;
     r.fake.with(|s| s.fails.insert(r.bot, "模型逾時".into()));
     let runs = r.at(MON_8 + HOUR).await;
     assert_eq!(runs[0].state, "failed");
@@ -221,7 +227,7 @@ async fn two_failures_in_a_row_pause_it_and_the_reason_goes_along() {
 // FR-sch-17
 #[tokio::test]
 async fn the_same_answer_but_for_the_date_is_marked_unchanged() {
-    let r = rig("unchanged", "once").await;
+    let r = rig("unchanged").await;
     let answer = |t: &str| r.fake.with(|s| s.answers.insert(r.bot, t.into()));
     answer("12/07 特斯拉新聞 3 則");
     r.at(MON_8 + HOUR).await;
@@ -236,7 +242,7 @@ async fn the_same_answer_but_for_the_date_is_marked_unchanged() {
 // FR-sch-18: the run a restart cut off goes on at the next time
 #[tokio::test]
 async fn a_cut_off_run_goes_on_at_the_next_time_instead_of_a_new_one() {
-    let r = rig("cut-off", "once").await;
+    let r = rig("cut-off").await;
     let v =
         r.db.keep_flow_version(r.flow, "run")
             .await
@@ -263,7 +269,7 @@ async fn a_cut_off_run_goes_on_at_the_next_time_instead_of_a_new_one() {
 // exceptions: the Bot is gone
 #[tokio::test]
 async fn a_schedule_whose_bot_is_gone_pauses_instead_of_running() {
-    let r = rig("bot-gone", "once").await;
+    let r = rig("bot-gone").await;
     r.db.delete_bot(r.bot).await.unwrap();
     assert!(r.at(MON_8 + HOUR).await.is_empty());
     let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
@@ -273,10 +279,10 @@ async fn a_schedule_whose_bot_is_gone_pauses_instead_of_running() {
 // FR-sch-1: the job table follows the workflows
 #[tokio::test]
 async fn a_changed_rule_counts_from_now_and_a_manual_trigger_drops_the_job() {
-    let r = rig("sync", "once").await;
+    let r = rig("sync").await;
     r.clock.set(MON_8 + 30 * MIN);
     let rule = json!({ "freq": "minutes", "every": 5 });
-    let g = serde_json::to_string(&graph(r.bot, &rule, "once")).unwrap();
+    let g = serde_json::to_string(&graph(r.bot, &rule)).unwrap();
     r.db.save_flow(r.flow, "競品週報", &g).await.unwrap();
     r.timer.sync().await.unwrap();
     let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();

@@ -1,20 +1,17 @@
-//! What happens when a scheduled time comes: missed times are noted, one run
-//! starts (or the cut-off one goes on), and how runs end feeds the failures
-//! in a row and 「沒有變化」 (FR-sch-5, 8, 10, 17, 18).
+//! What happens when a scheduled time comes: one run starts (or the cut-off
+//! one goes on), however late and however many times went by, and how runs
+//! end feeds the failures in a row and 「沒有變化」 (FR-sch-5, 8, 10, 17, 18).
 
 use anybot_core::{Lang, render_coded};
-use anybot_store::{Db, FlowRun, Job, NewEvent};
+use anybot_store::{Db, FlowRun, Job};
 use serde_json::json;
 
-use super::{KIND, LATE, Timer, schedule_event};
+use super::{KIND, Timer, schedule_event};
 use crate::engine::{By, Flows};
 use crate::error::Error;
 use crate::graph::{Graph, Judge, Kind, NodeId};
-use crate::schedule::Missed;
 use crate::words;
 
-/// Most missed times listed in one `flow.missed` event (all are counted).
-const KEEP_MISSED: usize = 1000;
 /// How far back the last scheduled run is looked for.
 const LOOK_BACK: u32 = 50;
 
@@ -23,7 +20,7 @@ fn coded(code: &str, params: &serde_json::Value) -> String {
 }
 
 fn scheduled(r: &FlowRun) -> bool {
-    matches!(r.by.as_str(), "schedule" | "catchup")
+    r.by == "schedule"
 }
 
 /// The Bots a workflow's cards use.
@@ -68,41 +65,22 @@ impl Timer {
         Ok(earliest)
     }
 
-    /// Job `job`'s time came; its next time.
+    /// Job `job`'s time came — just now, or long ago while the computer
+    /// slept or AnyBot was off: one ordinary scheduled run, however many
+    /// times went by (FR-sch-8); its next time.
     async fn came(&self, job: &Job, now: i64) -> Result<Option<i64>, Error> {
         let flow = job.ref_id;
         let Ok((_, g)) = self.flows.graph(flow).await else {
             self.db().drop_job(KIND, flow).await?;
             return Ok(None);
         };
-        let Some((rule, missed)) = g.schedule() else {
+        let Some(rule) = g.schedule() else {
             self.db().drop_job(KIND, flow).await?;
             return Ok(None);
         };
-        let zone = self.clock.zone();
-        let from = job.next_ms.unwrap_or(now) - 1;
-        let mut times = rule.times(zone, job.anchor_ms, from, now, KEEP_MISSED + 1);
-        let on_time = times.last.is_some_and(|t| now - t <= LATE);
-        if on_time {
-            times.count -= 1;
-            if times.kept.len() > times.count {
-                times.kept.pop();
-            }
-        }
-        times.kept.truncate(KEEP_MISSED);
-        if times.count > 0 {
-            let body = json!({ "flow_id": flow, "times": times.kept, "count": times.count });
-            self.db()
-                .append(NewEvent::new("flow.missed", "flow", body.to_string()))
-                .await?;
-        }
-        let next = rule.next(zone, job.anchor_ms, now);
+        let next = rule.next(self.clock.zone(), job.anchor_ms, now);
         self.db().job_came(KIND, flow, now, next).await?;
-        if on_time {
-            self.fire(flow, &g, By::Schedule).await?;
-        } else if missed == Missed::Once && times.count > 0 {
-            self.fire(flow, &g, By::Catchup).await?;
-        }
+        self.fire(flow, &g, By::Schedule).await?;
         Ok(next)
     }
 

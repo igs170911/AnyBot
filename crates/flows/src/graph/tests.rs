@@ -75,7 +75,6 @@ fn there_is_one_trigger_and_it_cannot_be_removed() {
         kind: Kind::Trigger {
             on: On::Manual,
             rule: None,
-            missed: Missed::Once,
         },
     });
     assert_eq!(g.check(), Err(Invalid::TwoTriggers));
@@ -128,21 +127,20 @@ fn a_scheduled_trigger_needs_a_right_rule() {
     let json = r#"{"type":"trigger","on":"schedule","rule":{"freq":"days","time":"07:30"},"missed":"skip"}"#;
     g.nodes[0].kind = serde_json::from_str(json).unwrap();
     assert!(g.check().is_ok());
-    let (rule, missed) = g.schedule().unwrap();
-    assert_eq!((rule.time.as_str(), missed), ("07:30", Missed::Skip));
+    // an old graph's "missed" choice is no longer read (FR-sch-8)
+    assert_eq!(g.schedule().unwrap().time, "07:30");
     g.nodes[0].kind = serde_json::from_str(r#"{"type":"trigger","on":"schedule"}"#).unwrap();
     assert_eq!(g.check(), Err(Invalid::RuleMissing));
     let bad = r#"{"type":"trigger","on":"schedule","rule":{"freq":"weeks","time":"09:00"}}"#;
     g.nodes[0].kind = serde_json::from_str(bad).unwrap();
     assert_eq!(g.check(), Err(Invalid::RuleNoDays));
-    // an old manual trigger still reads, with missed runs caught up by default
+    // an old manual trigger still reads
     let old: Kind = serde_json::from_str(r#"{"type":"trigger","on":"manual"}"#).unwrap();
     assert!(matches!(
         old,
         Kind::Trigger {
             on: On::Manual,
             rule: None,
-            missed: Missed::Once
         }
     ));
 }

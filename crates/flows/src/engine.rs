@@ -35,8 +35,6 @@ pub enum By {
     Bot(i64),
     /// Its schedule came round.
     Schedule,
-    /// Once after starting up, for times missed while AnyBot was off (FR-sch-8).
-    Catchup,
     /// Its webhook was called.
     Webhook,
 }
@@ -47,14 +45,13 @@ impl By {
             Self::Manual => "manual".into(),
             Self::Bot(id) => format!("bot:{id}"),
             Self::Schedule => "schedule".into(),
-            Self::Catchup => "catchup".into(),
             Self::Webhook => "webhook".into(),
         }
     }
 
     /// Whether it waits in line when a run is going (FR-wf-15).
     fn waits(self) -> bool {
-        matches!(self, Self::Schedule | Self::Catchup | Self::Webhook)
+        matches!(self, Self::Schedule | Self::Webhook)
     }
 }
 

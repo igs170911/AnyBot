@@ -1,6 +1,6 @@
 import { useT } from "../../i18n";
 import type { NodeKind } from "../../lib/api/flows";
-import type { MissedChoice, Rule } from "../../lib/api/schedule";
+import type { Rule } from "../../lib/api/schedule";
 import {
   formOf,
   nextText,
@@ -17,11 +17,9 @@ import { RuleEditor } from "../../ui/RuleEditor";
  */
 export function TimedFields({
   rule,
-  missed,
   patch,
 }: {
   rule: Rule;
-  missed: MissedChoice;
   patch: (p: Partial<NodeKind>) => void;
 }) {
   const t = useT();
@@ -32,12 +30,7 @@ export function TimedFields({
   return (
     <>
       <FieldRow label={t("flows.scheduleWhen")} stacked>
-        <RuleEditor
-          value={form}
-          set={set}
-          missed={missed}
-          setMissed={(m) => patch({ missed: m })}
-        />
+        <RuleEditor value={form} set={set} />
       </FieldRow>
       <p className={wrong ? "ui-field-error" : "sub"} aria-live="polite">
         {wrong ||

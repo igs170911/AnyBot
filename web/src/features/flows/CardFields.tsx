@@ -83,11 +83,7 @@ export function CardFields({
   switch (node.type) {
     case "trigger":
       return node.on === "schedule" && node.rule ? (
-        <TimedFields
-          rule={node.rule}
-          missed={node.missed ?? "once"}
-          patch={patch}
-        />
+        <TimedFields rule={node.rule} patch={patch} />
       ) : (
         <p className="sub">{triggerSub(node.on)}</p>
       );

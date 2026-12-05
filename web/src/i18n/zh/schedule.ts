@@ -20,7 +20,6 @@ export const schedule = {
   more: "還有 {n} 個",
   tag: {
     manual: "手動",
-    catchup: "補跑",
     unchanged: "沒有變化",
     unverified: "沒驗證",
     bot: "Bot 叫的",
@@ -88,9 +87,6 @@ export const schedule = {
     monthDay: "幾號",
     month: "幾月",
     days: "星期幾",
-    missed: "錯過的",
-    missedOnce: "開機後補跑一次",
-    missedSkip: "跳過",
     next: "下次：{when}",
     nextDate: "{m}/{d}（{w}）{time}",
     create: "建立",

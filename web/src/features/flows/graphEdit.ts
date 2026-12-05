@@ -179,7 +179,6 @@ export function setTrigger(g: Graph, id: NodeId, on: TriggerOn): Graph {
         ...n,
         on: "schedule",
         rule: ruleOf(newRuleForm(Date.now())),
-        missed: "once",
       };
     }),
   };

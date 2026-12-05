@@ -22,7 +22,7 @@ describe("EventChip", () => {
     expect(container.querySelector(".ev-ran")).not.toBeNull();
   });
 
-  it("is dashed to come, grey paused, red missed, one line in a month", () => {
+  it("is dashed to come, grey paused, one line in a month", () => {
     const { container, rerender } = render(
       <EventChip kind="planned" time="09:00" title="週報" />,
     );
@@ -31,8 +31,8 @@ describe("EventChip", () => {
     expect(
       container.querySelector("button")?.getAttribute("aria-label"),
     ).toContain("已暫停");
-    rerender(<EventChip kind="missed" time="09:00" title="週報" line />);
-    expect(container.querySelector(".ev-missed.ev-line")).not.toBeNull();
+    rerender(<EventChip kind="planned" time="09:00" title="週報" line />);
+    expect(container.querySelector(".ev-planned.ev-line")).not.toBeNull();
     rerender(<EventChip kind="running" time="09:00" title="週報" />);
     expect(container.querySelector(".ev-dot")).not.toBeNull();
   });

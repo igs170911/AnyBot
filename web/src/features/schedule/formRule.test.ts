@@ -78,7 +78,7 @@ describe("the 「＋ 排程」 form", () => {
     expect(nameOf(f.task)).toBe("查這週競品的價格變化，寫成一頁並附上來源");
     const g = graphOf(f);
     expect(g.nodes.map((n) => n.type)).toEqual(["trigger", "bot"]);
-    expect(g.nodes[0]).toMatchObject({ on: "schedule", missed: "once" });
+    expect(g.nodes[0]).toMatchObject({ on: "schedule" });
     expect(g.nodes[1]).toMatchObject({ bot: 2, files: false });
     expect(g.edges).toEqual([{ from: 1, to: 2 }]);
   });

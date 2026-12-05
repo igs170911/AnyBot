@@ -65,7 +65,7 @@ pub fn list_line(id: i64, name: &str, g: &Graph, last: Option<&str>) -> String {
         })
     );
     let when = match g.schedule() {
-        Some((r, _)) => w::rule(r),
+        Some(r) => w::rule(r),
         None if webhook => w::WEBHOOK.to_owned(),
         None => w::MANUAL.to_owned(),
     };

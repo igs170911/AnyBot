@@ -1,9 +1,8 @@
-//! Tests of the calendar API: what ran, what was missed, what comes next,
+//! Tests of the calendar API: what ran, what comes next,
 //! and the form's 「下次：…」.
 
 use std::time::Instant;
 
-use anybot_store::NewEvent;
 use axum::http::StatusCode;
 use serde_json::json;
 
@@ -30,8 +29,8 @@ async fn week(c: &mut Client, from: i64) -> serde_json::Value {
 
 // FR-sch-15, FR-sch-14, FR-sch-12
 #[tokio::test]
-async fn the_calendar_lists_what_ran_what_was_missed_and_what_comes() {
-    let (mut c, state) = with_state("schedule_calendar").await;
+async fn the_calendar_lists_what_ran_and_what_comes() {
+    let (mut c, _) = with_state("schedule_calendar").await;
     let b = bot(&mut c, "研究助理").await;
     let id = flow(&mut c, scheduled(b, "查競品價格")).await;
     let manual = flow(&mut c, json!({ "nodes": [{ "id": 1, "type": "trigger" }] })).await;
@@ -54,20 +53,11 @@ async fn the_calendar_lists_what_ran_what_was_missed_and_what_comes() {
 
     c.post(&format!("/api/flows/{id}/run"), json!({})).await;
     settled(&mut c, id, 30).await;
-    state
-        .db()
-        .append(NewEvent::new(
-            "flow.missed",
-            "flow",
-            json!({ "flow_id": id, "times": [start + 3_600_000], "count": 1 }).to_string(),
-        ))
-        .await
-        .unwrap();
     let w = week(&mut c, start).await;
     assert_eq!(w["runs"][0]["by"], "manual", "{w}");
     assert_eq!(w["runs"][0]["flow_id"], id);
     assert!(w["runs"][0]["thread_id"].as_i64().is_some(), "{w}");
-    assert_eq!(w["missed"][0]["times"][0], start + 3_600_000);
+    assert!(w.get("missed").is_none(), "no missed times any more: {w}");
     assert_ne!(w["runs"][0]["flow_id"], manual);
 
     c.post(&format!("/api/flows/{id}/pause"), json!({})).await;
