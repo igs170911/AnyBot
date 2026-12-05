@@ -9,6 +9,8 @@ export const setup = {
   step2Sub: "Bot 要靠它思考",
   step3Title: "選一個範本",
   step3Sub: "之後隨時可以改",
+  step4Title: "抄下還原金鑰",
+  step4Sub: "換電腦或還原別台的備份時，要用它打開秘密",
   back: "上一步",
   next: "下一步",
   templatesFailed: "讀不到範本",

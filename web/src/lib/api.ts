@@ -1,3 +1,4 @@
+import { backupsApi } from "./api/backups";
 import { botsApi } from "./api/bots";
 import { historyApi } from "./api/history";
 import { providersApi } from "./api/providers";
@@ -8,6 +9,8 @@ import { systemApi } from "./api/system";
 import { threadsApi } from "./api/threads";
 import { ApiError } from "./request";
 
+export type { Backup, BackupRun, Backups } from "./api/backups";
+export { backupUrl, UPLOADED } from "./api/backups";
 export type {
   Bot,
   BotDetail,
@@ -70,6 +73,7 @@ export { ApiError };
 
 export const api = {
   ...systemApi,
+  ...backupsApi,
   ...settingsApi,
   ...botsApi,
   ...historyApi,

@@ -132,6 +132,12 @@ export type AuthPasswordChangedBody = { device_id: string; devices_logged_out: n
 export type SystemRestartBody = Record<string, never>;
 /** `machine.changed` (v1): a machine paired, went online or offline, was renamed or removed (id 0: a new one) */
 export type MachineChangedBody = { id: number };
+/** `backup.done` (v1): a backup was made (FR-set-22, 23); `failed_dir` when the chosen folder could not be written and the data folder's backups/ was used instead */
+export type BackupDoneBody = { name: string; bytes: number; files: number; ms: number; auto: boolean; dir: string; failed_dir?: string | null; why?: string | null };
+/** `backup.failed` (v1): a backup could not be made anywhere */
+export type BackupFailedBody = { dir: string; why: string; auto: boolean };
+/** `backup.restore` (v1): a backup is ready to go back in; AnyBot restarts to swap it in (FR-set-24) */
+export type BackupRestoreBody = { at_ms: number; with_key: boolean };
 /** `live.taken` (v1): the person took the Bot's browser tab or a machine's screen into their own hands: the Bot waits */
 export type LiveTakenBody = { thread: number; kind: string; machine: number };
 /** `live.given_back` (v1): the person gave the Bot's browser tab or a machine's screen back to the Bot */
@@ -227,6 +233,9 @@ export type EventBodies = {
   "auth.password_changed": AuthPasswordChangedBody;
   "system.restart": SystemRestartBody;
   "machine.changed": MachineChangedBody;
+  "backup.done": BackupDoneBody;
+  "backup.failed": BackupFailedBody;
+  "backup.restore": BackupRestoreBody;
   "live.taken": LiveTakenBody;
   "live.given_back": LiveGivenBackBody;
   "screen.input": ScreenInputBody;
@@ -312,6 +321,9 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.password_changed": 1,
   "system.restart": 1,
   "machine.changed": 1,
+  "backup.done": 1,
+  "backup.failed": 1,
+  "backup.restore": 1,
   "live.taken": 1,
   "live.given_back": 1,
   "screen.input": 1,

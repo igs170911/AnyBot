@@ -31,6 +31,8 @@ anybot-skills = { version = "0.1.0", path = "../skills" }
 argon2 = { version = "0.5.3", features = ["std", "rand"] }
 rand_core = { version = "0.6.4", features = ["getrandom"] }
 axum = { version = "0.8.9", features = ["ws"] }
+# streaming a backup file down and an uploaded one to the disk (already in the build through axum)
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink"] }
 rust-embed = { version = "8.14.0", features = ["debug-embed", "mime-guess"] }
 # already in the build through calamine → zip; unpacks the embedded gzip copy for clients without gzip
 flate2 = "1.1.10"
@@ -66,5 +68,4 @@ anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support
 http-body-util = "0.1.5"
 # a real WebSocket client for the live view's socket (already in the build through the browser and machine crates)
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["connect", "handshake"] }
-futures-util = { version = "=0.3.34", default-features = false, features = ["sink"] }
 tower = { version = "0.5.3", features = ["util"] }

@@ -1,0 +1,36 @@
+/* 備份 card and 還原 dialog: layout only */
+.backup-auto {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.backup-actions {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.backup-dir {
+  width: 100%;
+}
+
+.restore-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.restore-upload {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+}
+
+.restore-key {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}

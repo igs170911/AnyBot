@@ -299,3 +299,11 @@ button.ui-list-text {
 .ui-field-row.stacked .ui-field-control > .ui-field {
   flex: 1;
 }
+
+.ui-note {
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--st-wait);
+  border-radius: var(--r1);
+  background: var(--st-wait-bg);
+  color: var(--ink);
+}
