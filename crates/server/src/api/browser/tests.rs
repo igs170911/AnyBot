@@ -150,3 +150,38 @@ async fn the_post_log_can_be_searched_by_bot_site_and_date() {
     let sent = &all["posts"][0]["sent_url"];
     assert!(sent.as_str().is_some_and(|s| s.ends_with("#c1")));
 }
+
+// #532: deleting a Bot deletes its own browser profile (the row and the folder with its logins); a shared one stays
+#[tokio::test]
+async fn deleting_a_bot_deletes_its_own_browser_profile_and_folder() {
+    let mut c = login("browser_bot_delete").await;
+    let ann = c.post("/api/bots", json!({"name": "Ann"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let bob = c.post("/api/bots", json!({"name": "Bob"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let own = c.db.default_browser_profile(ann, "Ann").await.unwrap();
+    let shared = c.db.create_browser_profile("Shop").await.unwrap();
+    let path = format!("/api/browser/profiles/{}/bots", shared.id);
+    let r = c
+        .send(Method::PUT, &path, Some(json!({"bots": [ann, bob]})), &[])
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let root = anybot_tools::paths::data_dir(&c.db).join("browser/profiles");
+    for id in [own.id, shared.id] {
+        let dir = root.join(id.to_string());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Cookies"), "x").unwrap();
+    }
+    let r = c
+        .send(Method::DELETE, &format!("/api/bots/{ann}"), None, &[])
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert!(!root.join(own.id.to_string()).exists());
+    assert!(root.join(shared.id.to_string()).join("Cookies").exists());
+    let left = c.get("/api/browser").await.json["profiles"].clone();
+    assert_eq!(left.as_array().map(Vec::len), Some(1));
+    assert_eq!(left[0]["id"], shared.id);
+    assert_eq!(left[0]["bots"], json!([bob]));
+}

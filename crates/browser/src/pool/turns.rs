@@ -1,4 +1,4 @@
-//! Closing tabs and browsers when a turn ends (FR-br-4).
+//! Closing tabs and browsers when a turn ends (FR-br-4), and a deleted Bot's profile (#532).
 
 use std::sync::atomic::Ordering;
 
@@ -79,5 +79,15 @@ impl Browser {
                 run.inst.shutdown().await;
             }
         }
+    }
+
+    /// Forget profile `id` (its Bot was deleted, #532): quit its browser and delete its folder,
+    /// logins and all.
+    pub async fn remove_profile(&self, id: i64) {
+        let run = self.inner.running.lock().await.remove(&id);
+        if let Some(run) = run {
+            run.inst.shutdown().await;
+        }
+        let _ = tokio::fs::remove_dir_all(self.profile_dir(id)).await;
     }
 }

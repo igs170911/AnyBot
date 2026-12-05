@@ -53,7 +53,7 @@ async fn overview(State(state): State<AppState>) -> Result<Json<Value>, ApiError
     })))
 }
 
-async fn log(state: &AppState, action: &str, id: i64, name: &str) {
+pub(super) async fn log(state: &AppState, action: &str, id: i64, name: &str) {
     let body = json!({ "action": action, "id": id, "name": name });
     // the event only tells other tabs to look again; the change is already made
     let _ = state
