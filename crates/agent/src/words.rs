@@ -81,6 +81,9 @@ pub fn hint_teach(text: &str) -> String {
 pub const NUDGE_SAME_CALL: &str = "【提醒】你好像在原地打轉：同樣的呼叫、同樣的參數連續做了好幾次。先想想為什麼沒有進展，換個做法。";
 pub const NUDGE_SAME_ERROR: &str =
     "【提醒】同一種錯誤連續出現好幾次。先想想原因，換個做法，不要用同樣的方式重試。";
+pub const STUCK_CHANGE: &str = "【換方法】同一件事已經連續做了好幾次，結果都一樣。現在一定要換一個方法（換編號或改用名字、換按鍵、換工具、換一條路線，或先看清楚畫面再做）；同樣的呼叫不會再執行。換了還是不行才請使用者幫忙。";
+pub const REPEAT_REFUSED: &str =
+    "這一步沒有執行：同樣的呼叫已經連續做了好幾次，結果都一樣。換一個方法。";
 pub const HINT_CONTINUE: &str = "請繼續，這次換一個做法。";
 
 /// How the Bot reports its work and treats permissions and quoted text;

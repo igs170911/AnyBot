@@ -13,4 +13,4 @@ pub(crate) use context::{
     summarize,
 };
 pub(crate) use settings::{LoopSettings, Tuning};
-pub(crate) use stuck::{Analysis, Tracker, analysis_request, hint_for, parse_analysis};
+pub(crate) use stuck::{Analysis, Stuck, Tracker, analysis_request, hint_for, parse_analysis};
