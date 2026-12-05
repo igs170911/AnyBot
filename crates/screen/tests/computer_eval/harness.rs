@@ -26,6 +26,8 @@ pub struct Row {
 pub struct Eval {
     pub name: String,
     tool: Arc<dyn Tool>,
+    /// `hand_over_computer`, for a step given to the person (#562).
+    hand: Arc<dyn Tool>,
     setup: Setup,
     pub native: Arc<Native>,
     pub dir: PathBuf,
@@ -66,11 +68,25 @@ fn window_pids() -> std::collections::HashSet<i64> {
     list.iter().filter_map(|c| c["pid"].as_i64()).collect()
 }
 
+/// Whether the process `pid` was started by this evaluation: every program it opens gets the evaluation's own
+/// settings folder in `XDG_CONFIG_HOME`, so a window someone else opened meanwhile is never taken for one of ours.
+fn started_here(pid: i64, config: &Path) -> bool {
+    let want = format!("XDG_CONFIG_HOME={}", config.display());
+    std::fs::read(format!("/proc/{pid}/environ"))
+        .is_ok_and(|env| env.split(|b| *b == 0).any(|v| v == want.as_bytes()))
+}
+
 impl Drop for Eval {
-    /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number.
+    /// Whatever the run opened and left open (a failed step leaves a dialog) is ended, by its process number:
+    /// only the processes this evaluation started, never a window that only appeared meanwhile.
     fn drop(&mut self) {
+        let config = root().join("config");
         let mine = |before: &std::collections::HashSet<i64>| -> Vec<i64> {
-            window_pids().difference(before).copied().collect()
+            window_pids()
+                .difference(before)
+                .copied()
+                .filter(|pid| started_here(*pid, &config))
+                .collect()
         };
         for pid in mine(&self.before) {
             let _ = std::process::Command::new("kill")
@@ -153,10 +169,14 @@ impl Eval {
         let screen = Screen::new(backend, Arc::new(AllowAll));
         let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
         let tool = screen.tools(&check).remove(0);
+        let hand = screen
+            .hand_over_tools(anybot_tools::Questions::default(), &check)
+            .remove(0);
         eprintln!("presser: {}; report in {}", native.presser(), dir.display());
         Self {
             name: name.to_owned(),
             tool,
+            hand,
             setup: setup("computer-eval", 0).await,
             native,
             dir,
@@ -181,7 +201,13 @@ impl Eval {
         self.native.driver().take_calls();
         self.native.take_pressed();
         let t = Instant::now();
-        let mut out = self.tool.run(args.clone(), ctx).await;
+        // a step with `"hand_over": true` is a call of `hand_over_computer`
+        let tool = if args["hand_over"] == true {
+            self.hand.clone()
+        } else {
+            self.tool.clone()
+        };
+        let mut out = tool.run(args.clone(), ctx).await;
         let mut retried = false;
         // the tool does not press into another program than the one it last saw (FR-scr-6) and says to look first; a window
         // that was still closing makes it so, and a person looks and goes on
