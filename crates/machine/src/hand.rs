@@ -259,6 +259,11 @@ impl Hand {
                         }
                         Some(Msg::Input { input, thread }) => self.person_input(input, thread, &mut running),
                         Some(Msg::Answer { req, body }) => self.asker.answered(req, body),
+                        Some(Msg::Bots { alive }) => {
+                            if let Some(tab) = self.live_tab.clone() {
+                                running.spawn(async move { tab.keep_bots(alive).await });
+                            }
+                        }
                         Some(Msg::Removed) => return Over::Fatal(JoinError::Removed),
                         _ => {}
                     }

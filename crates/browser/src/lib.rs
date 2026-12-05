@@ -10,7 +10,6 @@ mod find;
 mod follow;
 mod guard;
 mod html;
-mod identity;
 mod input;
 mod instance;
 mod launch;

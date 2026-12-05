@@ -22,6 +22,10 @@ impl LiveBrowser for HandTabs {
                 .map_err(|e| e.to_string())
         })
     }
+
+    fn keep_bots(&self, alive: Vec<i64>) -> BoxFuture<'_, ()> {
+        Box::pin(async move { self.0.keep_bots(&alive).await })
+    }
 }
 
 #[cfg(test)]
