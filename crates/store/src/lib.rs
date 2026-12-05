@@ -2,6 +2,7 @@
 
 mod attachments;
 mod auth;
+mod backup;
 mod blobs;
 mod bot_pack;
 mod bots;
@@ -37,6 +38,10 @@ mod test_support;
 
 pub use attachments::{Attachment, image_mime};
 pub use auth::Device;
+pub use backup::{
+    BackupInfo, Candidate, DAYS_KEPT, Made, RESTORE_DIR, WEEKS_KEPT, finish_restore, inspect, kept,
+    list_backups, prune_backups, stage_restore,
+};
 pub use blobs::{
     BLOB_DIR, BLOB_KEEP, BLOB_MIN, find_blob_in, get_blob_in, is_blob_hash, put_blob_in,
     sweep_blobs_in,
@@ -72,7 +77,7 @@ pub use providers::{NewProvider, Provider};
 pub use push::{PushKind, PushSub};
 pub use secrets::{
     CommandKeyHint, FileSource, Fill, KeySource, KeyState, Kind, LastUse, MAX_SITES, NewSecret,
-    Redactor, Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, check_fields,
+    Redactor, Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, backup_key, check_fields,
 };
 pub use settings::{Source, Target, ViewCtx};
 pub use skills::{

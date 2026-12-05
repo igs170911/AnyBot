@@ -1,0 +1,133 @@
+//! Tests of making, listing and pruning backups.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use super::*;
+use crate::test_support::temp_dir;
+use crate::{Db, FileSource, NewEvent, Vault};
+
+const CANARY: &str = "sk-canary-backup-0123456789";
+
+fn note(text: &str) -> NewEvent {
+    NewEvent::new(
+        "chat.notice",
+        "system",
+        serde_json::json!({ "text": text }).to_string(),
+    )
+}
+
+async fn notices(db: &Db) -> Vec<String> {
+    db.read_since(0, 10_000)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.data.kind == "chat.notice")
+        .map(|e| e.data.body)
+        .collect()
+}
+
+fn vault(dir: &Path) -> Vault {
+    Vault::new(Arc::new(FileSource::new(dir)))
+}
+
+fn put_file(dir: &Path, name: &str, body: &[u8]) {
+    std::fs::create_dir_all(dir.join("files")).unwrap();
+    std::fs::write(dir.join("files").join(name), body).unwrap();
+}
+
+// FR-set-23, NFR-set-4: a backup while writes go on; the writes are not held up
+#[tokio::test(flavor = "multi_thread")]
+async fn a_backup_is_made_while_writing_goes_on() {
+    let dir = temp_dir("backup-live");
+    let db = Db::open(&dir).unwrap();
+    for i in 0..200 {
+        db.append(note(&format!("before {i}"))).await.unwrap();
+    }
+    put_file(&dir, "abc123", b"a produced file");
+    let writer = {
+        let db = db.clone();
+        tokio::spawn(async move {
+            for i in 0..200 {
+                db.append(note(&format!("during {i}"))).await.unwrap();
+            }
+        })
+    };
+    let made = db
+        .backup_into(&dir.join("backups"), "anybot-a.db")
+        .await
+        .unwrap();
+    writer.await.unwrap();
+    assert_eq!(notices(&db).await.len(), 400);
+    assert_eq!(made.files, 1);
+    assert!(made.info.bytes > 0);
+    let list = list_backups(&dir.join("backups"));
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].name, "anybot-a.db");
+    let c = inspect(&made.info.path).unwrap();
+    assert_eq!(c.version, db.schema_version());
+    // nothing half-written is left behind
+    let names: Vec<String> = std::fs::read_dir(dir.join("backups"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, ["anybot-a.db"]);
+}
+
+// NFR-sys-14: the secret's value is not in the backup, only its sealed form
+#[tokio::test]
+async fn secrets_stay_sealed_in_a_backup() {
+    let dir = temp_dir("backup-sealed");
+    let db = Db::open(&dir).unwrap();
+    vault(&dir).put(&db, "k", CANARY).await.unwrap();
+    let made = db.backup_into(&dir.join("backups"), "b.db").await.unwrap();
+    let bytes = std::fs::read(&made.info.path).unwrap();
+    let needle = CANARY.as_bytes();
+    assert!(!bytes.windows(needle.len()).any(|w| w == needle));
+    assert!(inspect(&made.info.path).unwrap().has_secrets());
+    let key = std::fs::read(dir.join("master.key")).unwrap();
+    assert!(!bytes.windows(key.len()).any(|w| w == key.as_slice()));
+}
+
+// FR-set-22: pruning keeps one a day; other files in the folder are left alone
+#[tokio::test]
+async fn pruning_keeps_the_newest_of_a_day() {
+    let dir = temp_dir("backup-prune");
+    let db = Db::open(&dir).unwrap();
+    let to = dir.join("backups");
+    for n in ["1.db", "2.db", "3.db"] {
+        db.backup_into(&to, n).await.unwrap();
+    }
+    std::fs::write(to.join("anybot-v3-1.db"), b"not ours").unwrap();
+    assert_eq!(list_backups(&to).len(), 3);
+    assert_eq!(prune_backups(&to, &|_| 1), 2);
+    let left = list_backups(&to);
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].name, "3.db");
+    assert!(to.join("anybot-v3-1.db").exists());
+}
+
+// NFR-set-4: 1 GB in at most 60 seconds
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "perf: run with `make perf`"]
+async fn a_gigabyte_is_backed_up_within_a_minute() {
+    let dir = temp_dir("backup-perf");
+    let db = Db::open(&dir).unwrap();
+    let chunk = "x".repeat(1_000_000);
+    for _ in 0..10 {
+        let mut batch = Vec::new();
+        for _ in 0..100 {
+            batch.push(note(&chunk));
+        }
+        for e in batch {
+            db.append(e).await.unwrap();
+        }
+    }
+    let made = db
+        .backup_into(&dir.join("backups"), "big.db")
+        .await
+        .unwrap();
+    println!("{} bytes in {:?}", made.info.bytes, made.took);
+    assert!(made.info.bytes > 900_000_000);
+    assert!(made.took.as_secs() <= 60, "{:?}", made.took);
+}

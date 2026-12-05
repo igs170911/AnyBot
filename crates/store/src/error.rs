@@ -91,6 +91,9 @@ pub enum Error {
     /// A `.anybot` file is of another version or is broken; a code the web translates.
     #[error("{}", msg(.0, &[]))]
     BadPack(&'static str),
+    /// A file given to restore from is not a backup this version can use; a code the web translates.
+    #[error("{}", msg(.0, &[]))]
+    BadBackup(&'static str),
     /// No such Bot.
     #[error("{}", msg("not_found_bot", &[]))]
     NoSuchBot(i64),

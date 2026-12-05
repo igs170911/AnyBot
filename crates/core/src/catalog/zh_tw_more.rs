@@ -259,4 +259,18 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.flow_bad_name", "名稱要 1～60 字、一行"),
     ("err.flow_bad_reason", "留版的原因不對"),
+    ("err.backup_not_db", "這不是備份檔（不是 SQLite 資料庫）"),
+    ("err.backup_broken", "備份檔壞掉了，打不開"),
+    ("err.backup_not_anybot", "這不是 AnyBot 的備份"),
+    (
+        "err.backup_too_new",
+        "這份備份是比較新的 AnyBot 做的，請先更新",
+    ),
+    ("err.restore_wrong_key", "還原金鑰不對，秘密解不開"),
+    (
+        "err.restore_need_key",
+        "這是別台電腦的備份，要輸入它的還原金鑰",
+    ),
+    ("err.backup_not_found", "找不到這份備份"),
+    ("err.backup_dir_bad", "資料夾要寫完整路徑（從 / 開始）"),
 ];

@@ -435,4 +435,30 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.flow_bad_reason",
         "That is not a reason to keep a version",
     ),
+    (
+        "err.backup_not_db",
+        "This is not a backup file (not an SQLite database)",
+    ),
+    (
+        "err.backup_broken",
+        "The backup file is damaged and cannot be read",
+    ),
+    ("err.backup_not_anybot", "This is not an AnyBot backup"),
+    (
+        "err.backup_too_new",
+        "This backup was made by a newer AnyBot; update first",
+    ),
+    (
+        "err.restore_wrong_key",
+        "Wrong recovery key: the secrets do not open",
+    ),
+    (
+        "err.restore_need_key",
+        "This backup is from another computer; enter its recovery key",
+    ),
+    ("err.backup_not_found", "That backup is not there"),
+    (
+        "err.backup_dir_bad",
+        "Write the whole path of the folder (starting with /)",
+    ),
 ];

@@ -364,4 +364,13 @@ export const err: Messages["err"] = {
   schedule_bad_span: "The calendar shows at most 62 days at a time",
   flow_bad_name: "The name must be 1 to 60 characters on one line",
   flow_bad_reason: "That is not a reason to keep a version",
+  backup_not_db: "This is not a backup file (not an SQLite database)",
+  backup_broken: "The backup file is damaged and cannot be read",
+  backup_not_anybot: "This is not an AnyBot backup",
+  backup_too_new: "This backup was made by a newer AnyBot; update first",
+  restore_wrong_key: "Wrong recovery key: the secrets do not open",
+  restore_need_key:
+    "This backup is from another computer; enter its recovery key",
+  backup_not_found: "That backup is not there",
+  backup_dir_bad: "Write the whole path of the folder (starting with /)",
 };
