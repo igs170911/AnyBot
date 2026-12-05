@@ -1,15 +1,16 @@
 import { Play, Square, Workflow } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
-import { whenText } from "../../lib/activityState";
 import type { Bot } from "../../lib/api";
-import { type Flow, flowsApi, type Graph } from "../../lib/api/flows";
+import type { Flow, Graph } from "../../lib/api/flows";
+import { whenText } from "../../lib/scheduleRule";
+import { useNextTime } from "../../lib/useNextTime";
+import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { Page } from "../../ui/Page";
 import { Section } from "../../ui/Section";
 import { StatusPill } from "../../ui/StatusPill";
-import { cardText } from "./cardText";
+import { cardText, ruleOfNode } from "./cardText";
 import { STEP_PILL } from "./runView";
 import { triggerName } from "./triggers";
 import { useRunning } from "./useRunning";
@@ -32,22 +33,6 @@ export function stepsInOrder(g: Graph) {
   return order.flatMap((id) => g.nodes.filter((n) => n.id === id));
 }
 
-/** When a scheduled workflow runs next (from its timer). */
-function useNext(flow: Flow): number | null {
-  const scheduled = flow.graph.nodes.some(
-    (n) => n.type === "trigger" && n.on === "schedule",
-  );
-  const [next, setNext] = useState<number | null>(null);
-  useEffect(() => {
-    if (!scheduled) return;
-    flowsApi
-      .flow(flow.id)
-      .then((f) => setNext(f.schedule?.next_ms ?? null))
-      .catch(() => setNext(null));
-  }, [flow.id, scheduled]);
-  return scheduled ? next : null;
-}
-
 /**
  * One workflow on a phone (FR-wf-20): its trigger, when it runs next, each
  * card's state in the latest run, and 執行／停止／繼續／接著跑. Editing is on
@@ -56,12 +41,15 @@ function useNext(flow: Flow): number | null {
 function PhoneFlowCard({ flow, bots }: { flow: Flow; bots: Bot[] }) {
   const t = useT();
   const r = useRunning(flow.id, flow.graph, bots, async () => {});
-  const next = useNext(flow);
   const trigger = flow.graph.nodes.find((n) => n.type === "trigger");
   const on = trigger?.type === "trigger" ? trigger.on : undefined;
+  const rule = trigger ? ruleOfNode(trigger) : null;
+  const { next } = useNextTime(rule);
   const hint = [
     triggerName(on),
-    next ? t("flows.next", { when: whenText(next, Date.now()) }) : null,
+    next !== null && rule
+      ? t("flows.nextAt", { when: whenText(next, Date.now(), t) })
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -120,7 +108,7 @@ function PhoneFlowCard({ flow, bots }: { flow: Flow; bots: Bot[] }) {
 export function PhoneFlows({ flows, bots }: { flows: Flow[]; bots: Bot[] }) {
   const t = useT();
   return (
-    <Page title={t("flows.title")}>
+    <Page title={t("schedule.title")} tabs={<AutomationTabs value="flows" />}>
       <p className="sub">{t("flows.phoneNote")}</p>
       {flows.length === 0 ? (
         <EmptyState icon={Workflow} text={t("flows.empty")} />

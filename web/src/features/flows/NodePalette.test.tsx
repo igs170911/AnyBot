@@ -32,7 +32,7 @@ describe("新增節點", () => {
     expect(kinds("步驟")).toEqual(["bot", "model"]);
     // FR-wf-4: the trigger group lists the kinds of start
     expect(paletteMatch("觸發", name, group)[0].items.map((i) => i.on)).toEqual(
-      ["manual", "webhook"],
+      ["manual", "schedule", "webhook"],
     );
     expect(paletteMatch("xyz", name, group)).toEqual([]);
     const add = vi.fn();

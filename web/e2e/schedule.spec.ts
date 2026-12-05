@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { dismiss, expand, menu } from "./expandHelpers";
+import { dismiss } from "./expandHelpers";
 import { login, pick, realBot, SCREENS } from "./helpers";
 
 /** 自動化 › 日程 (wiki 17): 「＋ 排程」, the week, the card, 現在跑一次 on the real model, pause, month, day, phone. */
@@ -51,7 +51,14 @@ test("a schedule is made with the form, shown on the calendar, run now and pause
   let flow = 0;
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/#/schedule");
+    // the rail's 自動化 opens 日程; 「日程｜工作流」 goes between the two
+    await page.goto("/#/memory");
+    await page.getByRole("link", { name: "自動化" }).click();
+    await expect(page).toHaveURL(/#\/schedule$/);
+    await page.getByText("工作流", { exact: true }).first().click();
+    await expect(page).toHaveURL(/#\/automation/);
+    await page.getByText("日程", { exact: true }).first().click();
+    await expect(page).toHaveURL(/#\/schedule$/);
     await expect(page.getByRole("heading", { name: "自動化" })).toBeVisible();
     await page.screenshot({ path: `${DIR}/empty-1440.png` });
 
@@ -68,17 +75,7 @@ test("a schedule is made with the form, shown on the calendar, run now and pause
       form.getByText(`下次：${nextOf(["一", "四", ...today()])}`),
     ).toBeVisible();
     await page.screenshot({ path: `${DIR}/form-1440.png` });
-    // its pickers stay in the window and off their openers
-    const who = form.getByRole("button", { name: "誰", exact: true });
-    await who.click();
-    await expand(page, "schedule-who-1440", menu(page), who);
-    await page.keyboard.press("Escape");
-    await form.getByRole("button", { name: "進階" }).click();
-    const adv = form.getByRole("button", { name: "其他頻率", exact: true });
-    await adv.click();
-    await expand(page, "schedule-advanced-1440", menu(page), adv);
-    await page.keyboard.press("Escape");
-
+    // its pickers are measured in expandSchedule.spec.ts
     // a wrong rule is said in red and not saved
     for (const d of ["一", "二", "三", "四", "五", "六", "日"]) {
       const b = form.getByRole("button", { name: d, exact: true });
@@ -158,11 +155,8 @@ test("a schedule is made with the form, shown on the calendar, run now and pause
     await expect(page.getByText(/^今天・/)).toBeVisible();
     await page.screenshot({ path: `${DIR}/phone-390.png` });
     await page.getByRole("button", { name: "排程", exact: true }).click();
-    const phoneForm = page.getByRole("dialog", { name: "新排程" });
+    await expect(page.getByRole("dialog", { name: "新排程" })).toBeVisible();
     await page.screenshot({ path: `${DIR}/form-390.png` });
-    const pwho = phoneForm.getByRole("button", { name: "誰", exact: true });
-    await pwho.click();
-    await expand(page, "schedule-who-390", menu(page), pwho);
     const scroll = await page.evaluate(
       () => document.documentElement.scrollWidth,
     );

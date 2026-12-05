@@ -7,6 +7,8 @@ use crate::graph::Port;
 pub const HANDED_ON: usize = 6000;
 /// The mark in an output card's words that becomes the result's first line (FR-wf-9).
 pub const RESULT_MARK: &str = "{結果}";
+/// The same mark as an English page shows it.
+pub const RESULT_MARK_EN: &str = "{result}";
 
 /// `s` cut to `max` characters, with `…` when cut.
 pub fn clip(s: &str, max: usize) -> String {
@@ -106,7 +108,9 @@ pub fn output_text(text: &str, result: &str) -> String {
     } else {
         text.trim()
     };
-    t.replace(RESULT_MARK, &clip(first, 120))
+    let first = clip(first, 120);
+    t.replace(RESULT_MARK, &first)
+        .replace(RESULT_MARK_EN, &first)
 }
 
 /// What goes on after a condition: the result, then the judge's reason.
@@ -215,6 +219,7 @@ mod tests {
             "好了：# 三則新聞"
         );
         assert_eq!(output_text("", "一行"), "一行");
+        assert_eq!(output_text("Done: {result}", "news"), "Done: news");
         assert_eq!(after_check("結果", "都有"), "結果\n\n判斷的理由：都有");
         assert_eq!(after_check("結果", ""), "結果");
         assert_eq!(clip("abcdef", 3), "abc…");

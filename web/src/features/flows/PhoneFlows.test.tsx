@@ -23,7 +23,16 @@ const flow = (id: number, name: string, on: string): Flow =>
     updated_ms: 0,
     graph: {
       nodes: [
-        { id: 1, x: 0, y: 0, type: "trigger", on },
+        {
+          id: 1,
+          x: 0,
+          y: 0,
+          type: "trigger",
+          on,
+          ...(on === "schedule"
+            ? { rule: { freq: "days", every: 1, time: "09:00" } }
+            : {}),
+        },
         { id: 3, x: 0, y: 0, type: "approve", prompt: "要寄出嗎？" },
         {
           id: 2,
@@ -89,15 +98,7 @@ describe("workflows on a phone", () => {
               { node: 3, state: "waiting" },
             ])
           : { runs: [] },
-      "GET /flows/:id": {
-        ...flow(1, "晨報", "schedule"),
-        schedule: {
-          next_ms: new Date(2030, 0, 2, 9, 0).getTime(),
-          paused: false,
-          paused_why: "",
-          last_ms: null,
-        },
-      },
+      "POST /schedule/next": { next_ms: Date.now() + 3_600_000 },
       "POST /flow-runs/:run/continue": { ok: true },
       "POST /flows/:id/run": { run_id: 51 },
     });
@@ -107,7 +108,7 @@ describe("workflows on a phone", () => {
         bots={bots}
       />,
     );
-    await screen.findByText("定時 · 下次：1/2 09:00");
+    await screen.findByText(/^定時 · 下次 /);
     expect(screen.getByText("Webhook")).toBeTruthy();
     await screen.findByText("等你確認：要寄出嗎？");
     expect(screen.getAllByText("第 1 步")).toHaveLength(2);

@@ -6,7 +6,13 @@ import type { StepState } from "../../lib/api/flowRuns";
 import type { CardType, Graph, NodeId } from "../../lib/api/flows";
 import { Board, type NoteState, type Tool } from "./Board";
 import { CARD_H, CARD_W, graphBounds } from "./geometry";
-import { addCard, patchNote, removeEdge, removeIds } from "./graphEdit";
+import {
+  addCard,
+  patchNote,
+  removeEdge,
+  removeIds,
+  setTrigger,
+} from "./graphEdit";
 import { Minimap } from "./Minimap";
 import { NodePalette } from "./NodePalette";
 import { HALF_CARD, type Selection } from "./pointer";
@@ -130,13 +136,7 @@ export function Canvas({
       const tr = graph.nodes.find((n) => n.type === "trigger");
       if (!tr) return;
       // the one trigger changes its kind of start (FR-wf-4)
-      if (on && tr.type === "trigger" && (tr.on ?? "manual") !== on)
-        edit({
-          ...graph,
-          nodes: graph.nodes.map((n) =>
-            n.type === "trigger" ? { ...n, on } : n,
-          ),
-        });
+      edit(setTrigger(graph, tr.id, on ?? "manual"));
       setSel({ kind: "card", id: tr.id });
       return;
     }

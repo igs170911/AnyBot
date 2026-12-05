@@ -5,6 +5,7 @@ import type { Bot } from "../../lib/api";
 import type { Schedule } from "../../lib/api/schedule";
 import { go } from "../../lib/router";
 import { takeScheduleDraft } from "../../lib/scheduleDraft";
+import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
@@ -55,17 +56,7 @@ export function SchedulePage({ bots }: { bots: Bot[] }) {
     <Page
       kind="full"
       title={t("schedule.title")}
-      tabs={
-        <Segmented<"schedule" | "flows">
-          label={t("schedule.tabsLabel")}
-          value="schedule"
-          onChange={(v) => v === "flows" && go("#/automation")}
-          options={[
-            { value: "schedule", label: t("schedule.tabs.schedule") },
-            { value: "flows", label: t("schedule.tabs.flows") },
-          ]}
-        />
-      }
+      tabs={<AutomationTabs value="schedule" />}
       actions={
         <Button onClick={() => setOpen({ form: newForm(Date.now()) })}>
           <Plus size={16} />

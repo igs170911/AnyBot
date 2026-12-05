@@ -165,8 +165,14 @@ pub(super) async fn delete(
     State(state): State<AppState>,
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, ApiError> {
+    let name = state.db().skill_get(id).await?.map(|s| s.name);
     if !state.db().skill_delete(id).await? {
         return Err(missing());
+    }
+    if let Some(name) = name {
+        anybot_skills::trust::forget(state.db(), &name)
+            .await
+            .map_err(super::install::api)?;
     }
     Ok(Json(json!({ "id": id })))
 }

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { useT } from "../i18n";
+import { newRuleForm, type RuleForm } from "../lib/scheduleRule";
+import { AutomationTabs } from "./AutomationTabs";
 import { DayToggles } from "./DayToggles";
 import { EventChip, type EventKind } from "./EventChip";
+import { RuleEditor } from "./RuleEditor";
 
 const KINDS: EventKind[] = [
   "done",
@@ -17,10 +20,12 @@ const KINDS: EventKind[] = [
 export function DesignSchedule() {
   const t = useT();
   const [days, setDays] = useState(["mo", "th"]);
+  const [rule, setRule] = useState<RuleForm>(() => newRuleForm(Date.now()));
   const wd = ["mo", "tu", "we", "th", "fr", "sa", "su"] as const;
   return (
     <section className="ds-card">
       <h2>{t("ui.design.calendar")}</h2>
+      <AutomationTabs value="schedule" />
       <div className="ds-row">
         {KINDS.map((k) => (
           <span key={k} style={{ width: 120 }}>
@@ -43,6 +48,12 @@ export function DesignSchedule() {
           />
         </span>
       </div>
+      <RuleEditor
+        value={rule}
+        set={(p) => setRule((r) => ({ ...r, ...p }))}
+        missed="once"
+        setMissed={() => {}}
+      />
       <h2>{t("ui.design.days")}</h2>
       <DayToggles
         label={t("ui.design.days")}

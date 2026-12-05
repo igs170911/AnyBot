@@ -146,4 +146,18 @@ async fn trust_without_a_bot_is_for_everyone_and_shows_in_the_page() {
             .iter()
             .any(|r| r.note == "skill-trust:tool" && r.target.ends_with("scripts/run.py"))
     );
+    // deleting the skill takes its allow rules back everywhere; brought back, it must be trusted again (user 12-05)
+    let r = c
+        .send(Method::DELETE, &format!("/api/skills/{id}"), None, &[])
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    let noted = |rules: Vec<anybot_store::GateRule>| {
+        rules.iter().any(|r| r.note.starts_with("skill-trust:tool"))
+    };
+    assert!(!noted(c.db.gate_rules(b).await.unwrap()));
+    assert!(!noted(c.db.gate_rules(0).await.unwrap()));
+    c.post(&format!("/api/skills/{id}/undelete"), json!({}))
+        .await;
+    let back = c.get(&format!("/api/skills/{id}")).await;
+    assert_eq!(back.json["trust"]["trusted"], 0);
 }

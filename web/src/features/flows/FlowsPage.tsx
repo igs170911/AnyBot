@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { type Flow, flowsApi } from "../../lib/api/flows";
 import { go, replace } from "../../lib/router";
+import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { Page } from "../../ui/Page";
@@ -92,6 +93,7 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
         <div className="fl-top">
           {menu}
           <span className="fl-top-fill" />
+          <AutomationTabs value="flows" />
           {doc.flow ? (
             <FlowActions
               going={running.view.going}

@@ -39,6 +39,9 @@ export const VIEWS: {
   Icon: ComponentType<{ size?: number }>;
   /** Shown in the rail only once the feature exists; the routes stay. */
   ready: boolean;
+  /** Where the entry opens, when not `#/<id>`; and the other views it covers. */
+  href?: string;
+  also?: string[];
 }[] = [
   { id: "memory", label: "shell.views.memory", Icon: Brain, ready: true },
   {
@@ -52,6 +55,9 @@ export const VIEWS: {
     label: "shell.views.automation",
     Icon: Workflow,
     ready: true,
+    // 日程 is the area's first tab (wiki 19 ui-v9-auto-cal)
+    href: "#/schedule",
+    also: ["schedule"],
   },
   // no rail entry for now (user, 12-04): it comes back as the calendar in M5;
   // the page and its route stay so old links still open it
@@ -225,18 +231,24 @@ export function Rail(props: {
             </>
           )}
           <ul className="entries">
-            {VIEWS.filter((v) => v.ready).map(({ id, label, Icon }) => (
-              <li key={id}>
-                <a
-                  href={`#/${id}`}
-                  className={props.view === id ? "on" : ""}
-                  onClick={close}
-                >
-                  <Icon size={18} />
-                  {t(label)}
-                </a>
-              </li>
-            ))}
+            {VIEWS.filter((v) => v.ready).map(
+              ({ id, label, Icon, href, also }) => (
+                <li key={id}>
+                  <a
+                    href={href ?? `#/${id}`}
+                    className={
+                      props.view === id || also?.includes(props.view)
+                        ? "on"
+                        : ""
+                    }
+                    onClick={close}
+                  >
+                    <Icon size={18} />
+                    {t(label)}
+                  </a>
+                </li>
+              ),
+            )}
           </ul>
         </div>
         <div className="rail-fade" aria-hidden="true" />

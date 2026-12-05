@@ -8,9 +8,8 @@ import { Button } from "../../ui/Button";
 import { IconButton } from "../../ui/IconButton";
 import { reasonOf, toast } from "../../ui/toastStore";
 import { CardFields } from "./CardFields";
-import { KIND_ICON } from "./cardText";
+import { iconOf } from "./cardText";
 import { HookField } from "./HookField";
-import { TRIGGER_ICON } from "./triggers";
 
 /** Only these can be tried alone (FR-wf-10). */
 export const TRIABLE = new Set(["bot", "model", "check"]);
@@ -56,10 +55,7 @@ export function Inspector({
     setTriedOf(node.id);
     setTried(null);
   }
-  const Icon =
-    node.type === "trigger"
-      ? TRIGGER_ICON[node.on ?? "manual"]
-      : KIND_ICON[node.type];
+  const Icon = iconOf(node);
   const tryIt = () => {
     setTrying(true);
     flowRunsApi

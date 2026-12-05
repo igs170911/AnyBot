@@ -1,4 +1,9 @@
-import { CirclePlay, Clock, type LucideIcon, Webhook } from "lucide-react";
+import {
+  CalendarClock,
+  CirclePlay,
+  type LucideIcon,
+  Webhook,
+} from "lucide-react";
 import { t } from "../../i18n";
 import type { NodeKind } from "../../lib/api/flows";
 
@@ -8,11 +13,11 @@ export type TriggerOn = NonNullable<
 >;
 
 /** The kinds of start the trigger group of 「＋ 新增節點」 lists. */
-export const TRIGGERS: TriggerOn[] = ["manual", "webhook"];
+export const TRIGGERS: TriggerOn[] = ["manual", "schedule", "webhook"];
 
 export const TRIGGER_ICON: Record<TriggerOn, LucideIcon> = {
   manual: CirclePlay,
-  schedule: Clock,
+  schedule: CalendarClock,
   webhook: Webhook,
 };
 

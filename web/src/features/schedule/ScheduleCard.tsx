@@ -5,12 +5,13 @@ import { type FlowRun, flowRunsApi } from "../../lib/api/flowRuns";
 import { type Schedule, scheduleApi } from "../../lib/api/schedule";
 import { codedText } from "../../lib/codedText";
 import { go } from "../../lib/router";
+import { repeatText, whenText } from "../../lib/scheduleRule";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
 import { FieldRow } from "../../ui/FieldRow";
 import { reasonOf, saving, toast } from "../../ui/toastStore";
 import { Avatar } from "./Avatar";
-import { type Entry, repeatText, whenText } from "./model";
+import type { Entry } from "./model";
 
 /**
  * A schedule's card (wiki 17 FR-sch-17): its Bot, this time and how it went,

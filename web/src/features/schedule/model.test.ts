@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
 import type { Calendar } from "../../lib/api/schedule";
+import { repeatText, whenText } from "../../lib/scheduleRule";
 import { addDays, dayStart, span, step, weekStart } from "./dates";
 import { NOW, sched } from "./fixtures.testutil";
-import {
-  bandOf,
-  bands,
-  entries,
-  repeatText,
-  upcoming,
-  whenText,
-} from "./model";
+import { bandOf, bands, entries, upcoming } from "./model";
 import { rangeText } from "./rangeText";
 
 const H = 3_600_000;
