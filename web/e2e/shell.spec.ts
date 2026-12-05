@@ -67,3 +67,26 @@ test("save_screenshots", async ({ browser, context }) => {
     await ctx.close();
   }
 });
+
+test("resizing from desktop to phone width closes the sidebar drawer", async ({
+  page,
+  context,
+}) => {
+  await login(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const bots = (await (await context.request.get("/api/bots")).json()).bots;
+  await page.goto(`/#/chat/${bots[0].id}`);
+  await expect(page.locator("nav.rail")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(400);
+  await expect(page.locator("nav.rail.open")).toHaveCount(0);
+  const box = await page.locator("nav.rail").boundingBox();
+  expect(box === null || box.x + box.width <= 1).toBe(true);
+  await page.screenshot({
+    path: "../target/uifix-shots/shell-resized-390.png",
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("nav.rail")).toBeVisible();
+  const back = await page.locator("nav.rail").boundingBox();
+  expect(back && back.x >= 0).toBe(true);
+});

@@ -21,6 +21,7 @@ vi.mock(
 );
 
 let phone = false;
+const listeners = new Set<() => void>();
 const BOTS = [
   bot(1, { name: "Alpha", last_active_ms: 5 }),
   bot(2, { name: "Beta", last_active_ms: 9 }),
@@ -28,11 +29,12 @@ const BOTS = [
 
 beforeEach(() => {
   phone = false;
+  listeners.clear();
   window.location.hash = "#/";
   vi.stubGlobal("matchMedia", () => ({
     matches: phone,
-    addEventListener() {},
-    removeEventListener() {},
+    addEventListener: (_: string, f: () => void) => listeners.add(f),
+    removeEventListener: (_: string, f: () => void) => listeners.delete(f),
   }));
   vi.stubGlobal(
     "ResizeObserver",
@@ -215,5 +217,29 @@ describe("ChatShell", () => {
     shell({ view: "" });
     expect(await screen.findByLabelText(t("shell.phone.search"))).toBeTruthy();
     expect(screen.getByText("Alpha")).toBeTruthy();
+  });
+
+  it("follows the breakpoint when the window is resized: a drawer left open is closed, with no slide", async () => {
+    routes();
+    window.location.hash = "#/chat/1";
+    shell({ botId: 1, view: "chat" });
+    await screen.findByTestId("chat");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("shell.backToBots") }),
+    );
+    expect(document.querySelector("nav.rail.open")).not.toBeNull();
+    phone = true;
+    act(() => {
+      for (const f of listeners) f();
+    });
+    const rail = document.querySelector("nav.rail");
+    expect(rail?.classList.contains("open")).toBe(false);
+    expect(rail?.classList.contains("snap")).toBe(true);
+    await waitFor(() => expect(rail?.classList.contains("snap")).toBe(false));
+    phone = false;
+    act(() => {
+      for (const f of listeners) f();
+    });
+    expect(document.querySelector("nav.rail.open")).toBeNull();
   });
 });

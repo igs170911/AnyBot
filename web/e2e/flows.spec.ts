@@ -185,6 +185,17 @@ test("running with a real model: the Bot card works, 等你確認 waits, 繼續 
     await expect(page.locator('[data-card="2"]')).toContainText("完成");
     await expect(page.locator('[data-card="3"]')).toHaveClass(/waiting/);
     await page.screenshot({ path: `${DIR}/run-waiting-1440.png` });
+    // a selected card's settings panel and the waiting strip never cover each other
+    await page.locator('[data-card="3"]').click();
+    const side = page.locator(".fl-side");
+    await expect(side).toBeVisible();
+    const strip = await page.locator(".fl-runbar").boundingBox();
+    const panel = await side.boundingBox();
+    expect(strip && panel && strip.y + strip.height <= panel.y).toBe(true);
+    mkdirSync("../target/uifix-shots", { recursive: true });
+    await page.screenshot({
+      path: "../target/uifix-shots/flow-waiting-selected-1440.png",
+    });
     await page.getByRole("button", { name: "繼續" }).click();
     await expect(page.getByText("等你確認：要寄出嗎？")).toHaveCount(0);
     await expect(page.locator('[data-card="3"]')).toContainText("完成");
