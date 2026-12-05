@@ -23,6 +23,8 @@ mod host;
 #[cfg(test)]
 mod host_tests;
 #[cfg(test)]
+mod husky_tests;
+#[cfg(test)]
 mod interject_tests;
 #[cfg(test)]
 mod loop_tests;
