@@ -328,10 +328,14 @@ async fn stop_ends_the_running_tool_and_the_turn() {
     l.wait("turn.ended", 1).await;
     assert_eq!(l.ended().await["reason"], "stopped");
     assert_eq!(l.bodies("tool.finished").await[0]["outcome"], "stopped");
-    assert!(
-        slow.dropped.load(std::sync::atomic::Ordering::SeqCst),
-        "the tool's work was cancelled"
-    );
+    // the tool's future is dropped as the turn winds down, which can land just after turn.ended under load
+    let dropped = tokio::time::timeout(Duration::from_secs(5), async {
+        while !slow.dropped.load(std::sync::atomic::Ordering::SeqCst) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(dropped.is_ok(), "the tool's work was cancelled");
     let page = l.agent.messages(l.thread, None, 50).await.unwrap();
     assert!(
         matches!(&page.items[1], Item::Bot { status: Status::Stopped, looped, .. } if looped.steps[0].state == "stopped")
