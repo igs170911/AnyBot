@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { lacking, lacksNote, needName, needWhy } from "./needs";
+
+describe("needs", () => {
+  // FR-set-34
+  it("a_machine_names_what_it_lacks_and_where_to_install_it", () => {
+    const report = {
+      items: [
+        { id: "browser", state: "ok" as const },
+        { id: "libreoffice", state: "missing" as const },
+        { id: "cjk_font", state: "old" as const },
+        { id: "screen_driver", state: "missing" as const },
+      ],
+    };
+    expect(lacking(report).map((i) => i.id)).toEqual([
+      "libreoffice",
+      "cjk_font",
+      "screen_driver",
+    ]);
+    expect(lacksNote(report, true)).toBe(
+      "缺：LibreOffice、中文字型（到 系統 › 這台電腦 安裝）",
+    );
+    expect(lacksNote(report, false)).toContain("在那台重跑一鍵安裝");
+    expect(lacksNote({ items: [report.items[3]] }, false)).toBeNull();
+    expect(lacksNote(undefined, true)).toBeNull();
+    expect(needName("python_libs")).toBe("技能的 Python 套件");
+    expect(needWhy("browser")).toBe("沒有的話 Bot 不能用瀏覽器");
+  });
+});

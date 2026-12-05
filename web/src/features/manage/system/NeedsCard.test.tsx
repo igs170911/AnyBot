@@ -1,0 +1,121 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, api, type NeedsReport } from "../../../lib/api";
+import * as clipboard from "../../../lib/clipboard";
+import { NeedsCard } from "./NeedsCard";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const lacking: NeedsReport = {
+  manager: "apt-get",
+  items: [
+    { id: "browser", state: "ok", at: "/usr/bin/chromium" },
+    { id: "libreoffice", state: "missing" },
+    { id: "python", state: "old", version: "3.8.10" },
+  ],
+};
+const allHere: NeedsReport = {
+  manager: "apt-get",
+  items: lacking.items.map((i) => ({ ...i, state: "ok" })),
+};
+
+describe("NeedsCard", () => {
+  // FR-set-34
+  it("lists_every_need_with_its_state_and_why_it_matters", async () => {
+    vi.spyOn(api, "needs").mockResolvedValue({
+      needs: lacking,
+      ask_password: true,
+    });
+    render(<NeedsCard />);
+    expect(await screen.findByText("LibreOffice")).toBeTruthy();
+    expect(screen.getByText("有")).toBeTruthy();
+    expect(screen.getByText("沒有")).toBeTruthy();
+    expect(screen.getByText("太舊（3.8.10）")).toBeTruthy();
+    expect(
+      screen.getByText("沒有的話 PowerPoint 和舊 Office 只列出每頁的字"),
+    ).toBeTruthy();
+    expect(screen.queryByText("沒有的話 Bot 不能用瀏覽器")).toBeNull();
+    expect(screen.getByRole("button", { name: "安裝" })).toBeTruthy();
+  });
+
+  // FR-set-33
+  it("installing_shows_what_is_left_and_the_command_to_copy", async () => {
+    vi.spyOn(api, "needs").mockResolvedValue({
+      needs: lacking,
+      ask_password: false,
+    });
+    const install = vi.spyOn(api, "installNeeds").mockResolvedValue({
+      ok: false,
+      command: "sudo sh -c 'apt-get install -y libreoffice-impress'",
+      failed: null,
+      needs: lacking,
+    });
+    const copy = vi.spyOn(clipboard, "copyText").mockResolvedValue(true);
+    render(<NeedsCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "安裝" }));
+    expect(install).toHaveBeenCalled();
+    const box = await screen.findByTestId("needs-command");
+    expect(box.textContent).toContain("apt-get install -y libreoffice-impress");
+    fireEvent.click(screen.getByRole("button", { name: "複製" }));
+    await screen.findByText("已複製");
+    expect(copy).toHaveBeenCalledWith(
+      "sudo sh -c 'apt-get install -y libreoffice-impress'",
+    );
+  });
+
+  // FR-set-34
+  it("when_all_is_here_there_is_no_install_and_a_failure_can_be_retried", async () => {
+    vi.spyOn(api, "needs").mockResolvedValue({
+      needs: lacking,
+      ask_password: true,
+    });
+    const install = vi
+      .spyOn(api, "installNeeds")
+      .mockResolvedValueOnce({
+        ok: false,
+        command: null,
+        failed: "installing system packages failed",
+        needs: lacking,
+      })
+      .mockRejectedValueOnce(new ApiError(409, "正在安裝，等這次裝完再按"))
+      .mockResolvedValueOnce({
+        ok: true,
+        command: null,
+        failed: null,
+        needs: allHere,
+      });
+    render(<NeedsCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "安裝" }));
+    expect(
+      await screen.findByText("沒裝成：installing system packages failed"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "重試" }));
+    expect(
+      await screen.findByText("沒裝成：正在安裝，等這次裝完再按"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "重試" }));
+    expect(await screen.findByText("需要的東西都有了")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "安裝" })).toBeNull();
+    expect(install).toHaveBeenCalledTimes(3);
+  });
+
+  it("a_failed_load_offers_to_retry", async () => {
+    const needs = vi
+      .spyOn(api, "needs")
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce({ needs: allHere, ask_password: false });
+    render(<NeedsCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "重試" }));
+    await waitFor(() => expect(needs).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("需要的東西都有了")).toBeTruthy();
+  });
+});

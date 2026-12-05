@@ -1,0 +1,132 @@
+import { Copy, Download } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useT } from "../../../i18n";
+import {
+  ApiError,
+  api,
+  type NeedState,
+  type NeedsReport,
+} from "../../../lib/api";
+import { copyText } from "../../../lib/clipboard";
+import { lacking, needName, needWhy } from "../../../lib/needs";
+import { Button } from "../../../ui/Button";
+import { ErrorNote } from "../../../ui/ErrorNote";
+import { FieldRow } from "../../../ui/FieldRow";
+import { IconButton } from "../../../ui/IconButton";
+import { Section } from "../../../ui/Section";
+import { Skeleton } from "../../../ui/Skeleton";
+import { StatusPill } from "../../../ui/StatusPill";
+import "./needs.css";
+
+function NeedRow({ need }: { need: NeedState }) {
+  const t = useT();
+  const pill =
+    need.state === "ok" ? (
+      <StatusPill status="ok">{t("system.needs.have")}</StatusPill>
+    ) : need.state === "old" ? (
+      <StatusPill status="wait">
+        {t("system.needs.old", { version: need.version ?? "" })}
+      </StatusPill>
+    ) : (
+      <StatusPill status="error">{t("system.needs.missing")}</StatusPill>
+    );
+  return (
+    <div data-need={need.id} data-state={need.state}>
+      <FieldRow label={needName(need.id)}>
+        <div className="needs-state">
+          {pill}
+          {need.state === "ok" ? null : (
+            <span className="sub">{needWhy(need.id)}</span>
+          )}
+        </div>
+      </FieldRow>
+    </div>
+  );
+}
+
+/** 「這台電腦」: what AnyBot needs here, what is missing and why, and 「安裝」 (FR-set-34). */
+export function NeedsCard() {
+  const t = useT();
+  const [report, setReport] = useState<NeedsReport | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [command, setCommand] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const load = useCallback(() => {
+    setFailed(false);
+    api
+      .needs()
+      .then((r) => setReport(r.needs))
+      .catch(() => setFailed(true));
+  }, []);
+  useEffect(load, [load]);
+
+  async function install() {
+    setBusy(true);
+    setError(null);
+    setCommand(null);
+    setCopied(false);
+    try {
+      const r = await api.installNeeds();
+      setReport(r.needs);
+      setCommand(r.command);
+      if (r.failed) setError(r.failed);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    }
+    setBusy(false);
+  }
+
+  const missing = lacking(report ?? undefined);
+  const action =
+    missing.length > 0 ? (
+      <Button size="sm" disabled={busy} onClick={() => void install()}>
+        <Download size={16} />
+        {busy ? t("system.needs.installing") : t("system.needs.install")}
+      </Button>
+    ) : undefined;
+  return (
+    <div data-testid="needs-card">
+      <Section
+        title={t("system.needs.title")}
+        hint={
+          report && missing.length === 0 ? t("system.needs.allHere") : undefined
+        }
+        action={action}
+      >
+        {failed ? (
+          <ErrorNote text={t("system.needs.loadFailed")} retry={load} />
+        ) : null}
+        {!report && !failed ? <Skeleton /> : null}
+        {report?.items.map((n) => (
+          <NeedRow key={n.id} need={n} />
+        ))}
+        {error ? (
+          <ErrorNote
+            text={t("system.needs.failed", { why: error })}
+            retry={() => void install()}
+          />
+        ) : null}
+        {command ? (
+          <div className="needs-command" data-testid="needs-command">
+            <p className="sub">{t("system.needs.needRoot")}</p>
+            <div className="needs-command-row">
+              <code>{command}</code>
+              <IconButton
+                icon={Copy}
+                label={t("system.needs.copy")}
+                onClick={() => void copyText(command).then(setCopied)}
+              />
+            </div>
+            {copied ? (
+              <p className="sub" role="status">
+                {t("system.needs.copied")}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </Section>
+    </div>
+  );
+}

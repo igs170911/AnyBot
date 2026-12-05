@@ -39,6 +39,10 @@ function base() {
       biggest: [{ name: "big.png", bytes: 1500 }],
     },
     "GET /history/system": { changes: [] },
+    "GET /system/needs": {
+      needs: { items: [{ id: "browser", state: "ok" }], manager: "pacman" },
+      ask_password: false,
+    },
   };
 }
 

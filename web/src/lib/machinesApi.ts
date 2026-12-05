@@ -1,3 +1,4 @@
+import type { NeedsReport } from "./api/system";
 import { request } from "./request";
 
 /** What a machine reported it can do (FR-mach-6). */
@@ -15,6 +16,8 @@ export type MachineCaps = {
   sandbox: boolean;
   version: string;
   protocol: number;
+  /** What it has of the list of what AnyBot needs; missing from an older hand. */
+  needs?: NeedsReport;
 };
 
 /** The host or a hand, as the pages show it. */

@@ -1,6 +1,7 @@
 import { HardDrive, Monitor, Pencil, RotateCw, Trash2 } from "lucide-react";
 import { t, useT } from "../../../i18n";
 import type { Machine } from "../../../lib/machinesApi";
+import { lacksNote } from "../../../lib/needs";
 import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { StatusPill } from "../../../ui/StatusPill";
@@ -30,6 +31,7 @@ export function MachineRow({
   useT();
   const s = state(machine, hostVersion);
   const note = screenNote(machine);
+  const lacks = lacksNote(machine.caps?.needs, machine.is_host);
   return (
     <>
       <ListRow
@@ -70,6 +72,11 @@ export function MachineRow({
       />
       {note ? (
         <p className="machine-add-hint machine-screen-note">{note}</p>
+      ) : null}
+      {lacks ? (
+        <p className="machine-add-hint machine-screen-note" data-testid="lacks">
+          {lacks}
+        </p>
       ) : null}
     </>
   );

@@ -294,6 +294,12 @@ runCases("bots_settings_providers_system_requests", [
   },
   { name: "logout", call: () => api.logout(), route: "POST /auth/logout" },
   { name: "runtime", call: () => api.runtime(), route: "GET /system/runtime" },
+  { name: "needs", call: () => api.needs(), route: "GET /system/needs" },
+  {
+    name: "installNeeds",
+    call: () => api.installNeeds(),
+    route: "POST /system/needs/install",
+  },
   { name: "restart", call: () => api.restart(), route: "POST /system/restart" },
   {
     name: "dbCheck",
