@@ -1,7 +1,9 @@
 //! Looking back after a job (M4-29, the 「做法→技能提議」 of FR-rule-15): when a turn finished a job
 //! of five or more acting steps, the Bot's own model writes down the shortest way that worked as a
-//! skill draft. It goes through the same waiting skills and confirm card as `save_skill`
-//! (FR-skill-18, NFR-skill-5); the same name makes a new version of the skill it already has.
+//! skill, and it goes into the library at once (the person wants to step in as little as possible;
+//! the confirm card of NFR-skill-5 is for skills from outside). The same name makes a new version
+//! of a skill the Bot learned before; a skill the person brought is never written over. The margin
+//! note says 「learned」 and can take it back (delete it, or go back to the version before).
 
 mod stretch;
 #[cfg(test)]
@@ -109,7 +111,7 @@ impl Learner {
         }
     }
 
-    /// Look back at `thread` now. Returns the waiting skill it offered, if any.
+    /// Look back at `thread` now. Returns the skill it learned, if any.
     pub async fn look_back(&self, thread: i64) -> Result<Option<i64>> {
         let db = &self.inner.db;
         let Some(th) = db.get_thread(thread).await? else {
@@ -144,11 +146,20 @@ impl Learner {
         let Some(draft) = parse(&answer) else {
             return Ok(None);
         };
+        let before = db.skill_by_name(&draft.name).await?;
+        if before.as_ref().is_some_and(|s| s.source != "bot") {
+            return Ok(None);
+        }
         let md = save::skill_md(&draft.name, &draft.description, &draft.instructions);
         let files = vec![Incoming::new("SKILL.md", md)];
+        // checked like any other skill, then put in the library without a card
         let id = pending::stage(db, "bot", &bot.to_string(), None, files).await?;
-        self.announce(bot, thread, id, &draft).await?;
-        Ok(Some(id))
+        let Some(done) = pending::install(db, id).await? else {
+            return Ok(None);
+        };
+        let was = before.map(|s| s.version);
+        self.announce(bot, thread, &done, was, &draft).await?;
+        Ok(Some(done.skill_id))
     }
 
     /// What the model is shown: the stretch, the skills the Bot knows, and the full text of the
@@ -179,11 +190,19 @@ impl Learner {
         )
     }
 
-    /// Show the offer in the chat, as a margin note with the skill's confirm card.
-    async fn announce(&self, bot: i64, thread: i64, id: i64, d: &Draft) -> Result<()> {
+    /// Say in the chat what was learned, as a margin note: the skill, its new version and the
+    /// one before (what 「not this」 goes back to; none for a new skill).
+    async fn announce(
+        &self,
+        bot: i64,
+        thread: i64,
+        done: &pending::Installed,
+        before: Option<i64>,
+        d: &Draft,
+    ) -> Result<()> {
         let item = json!({
-            "note_id": id, "title": d.name, "action": "skill",
-            "version": null, "before": null, "text": d.why,
+            "note_id": done.skill_id, "title": d.name, "action": "skill",
+            "version": done.version, "before": before, "text": d.why,
         });
         let mut e = NewEvent::new(
             "memory.noted",

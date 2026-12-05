@@ -8,8 +8,8 @@ import { ListRow } from "../../ui/ListRow";
 import { NoteEditDialog } from "../../ui/NoteEditDialog";
 import { RowActions } from "../../ui/RowActions";
 import { reasonOf, toast } from "../../ui/toastStore";
+import { LearnedSkill } from "./LearnedSkill";
 import { RuleProposeStep } from "./RuleProposeStep";
-import { SkillSaveStep } from "./SkillSaveStep";
 
 /** The line for one note the tidying wrote. */
 export function noteLine(n: MarginNote): string {
@@ -49,7 +49,7 @@ function Line({
     return <RuleProposeStep ruleId={note.note_id} why={note.text} />;
   }
   if (note.action === "skill") {
-    return <SkillSaveStep pendingId={note.note_id} name={note.title} learned />;
+    return <LearnedSkill note={note} />;
   }
   const undo = () =>
     undoNote(note).then(
