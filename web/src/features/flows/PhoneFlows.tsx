@@ -34,7 +34,8 @@ export function stepsInOrder(g: Graph) {
 
 /**
  * One workflow on a phone (FR-wf-20): its trigger, when it runs next, each
- * card's state in the latest run, and 執行／停止／繼續／接著跑. Editing is on
+ * card's state in the latest run (a step with a conversation links to it),
+ * and 執行／停止／繼續／接著跑. Editing is on
  * a computer or by asking a Bot.
  */
 function PhoneFlowCard({ flow, bots }: { flow: Flow; bots: Bot[] }) {
@@ -58,12 +59,22 @@ function PhoneFlowCard({ flow, bots }: { flow: Flow; bots: Bot[] }) {
       <ol className="fl-phone-steps">
         {stepsInOrder(flow.graph).map((n, i) => {
           const state = v.states.get(n.id);
+          const talk = v.chats.get(n.id);
+          const title = cardText(n, bots).title;
           return (
             <li key={n.id}>
               <span className="sub">{t("flows.stepK", { k: i + 1 })}</span>
-              <span className="fl-phone-step-title">
-                {cardText(n, bots).title}
-              </span>
+              {/* its conversation in the run, watched live while the Bot works */}
+              {talk ? (
+                <a
+                  className="fl-phone-step-title"
+                  href={`#/chat/${talk.bot}/${talk.thread}`}
+                >
+                  {title}
+                </a>
+              ) : (
+                <span className="fl-phone-step-title">{title}</span>
+              )}
               {state ? (
                 <StatusPill status={STEP_PILL[state]}>
                   {t(`flows.state.${state}`)}

@@ -118,8 +118,10 @@ describe("running a workflow", () => {
     expect(screen.getAllByText(/1.5 秒/)).toHaveLength(2);
     expect(
       screen.getByRole("link", { name: "打開對話" }).getAttribute("href"),
-    ).toBe("#/chat/4/12");
-    expect(stepHref(step(3, "done", { thread_id: 5 }) as never, g)).toBeNull();
+    ).toBe("#/automation/1/chat/4/12");
+    expect(
+      stepHref(step(3, "done", { thread_id: 5 }) as never, g, 1),
+    ).toBeNull();
   });
 
   // FR-wf-24

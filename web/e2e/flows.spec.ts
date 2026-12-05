@@ -194,7 +194,7 @@ test("running with a real model: the Bot card works, 等你確認 waits, 繼續 
     await expect(log).toContainText("你按的");
     await expect(log.getByRole("link", { name: "打開對話" })).toHaveAttribute(
       "href",
-      new RegExp(`#/chat/${bot}/\\d+`),
+      new RegExp(`#/automation/${id}/chat/${bot}/\\d+`),
     );
     await page.screenshot({ path: `${DIR}/run-log-1440.png` });
   } finally {

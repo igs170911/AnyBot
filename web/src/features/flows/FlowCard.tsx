@@ -36,6 +36,7 @@ export const FlowCard = memo(function FlowCard({
   state,
   hit,
   lit,
+  talk,
 }: {
   node: FlowNode;
   text: CardText;
@@ -47,6 +48,8 @@ export const FlowCard = memo(function FlowCard({
   hit?: boolean;
   /** A Bot just changed it (FR-wf-22). */
   lit?: boolean;
+  /** Its conversation in the run can be opened beside the canvas (from the pill). */
+  talk?: boolean;
 }) {
   const t = useT();
   const Icon = iconOf(node);
@@ -77,9 +80,15 @@ export const FlowCard = memo(function FlowCard({
         <Icon size={14} aria-hidden="true" />
         <span className="fl-card-kind">{kind}</span>
         {state ? (
-          <StatusPill status={PILL[state]}>
-            {t(`flows.state.${state}`)}
-          </StatusPill>
+          <span
+            className={talk ? "fl-card-state talk" : "fl-card-state"}
+            data-step={talk ? node.id : undefined}
+            title={talk ? t("flows.openThread") : undefined}
+          >
+            <StatusPill status={PILL[state]}>
+              {t(`flows.state.${state}`)}
+            </StatusPill>
+          </span>
         ) : null}
       </div>
       <div className="fl-card-body">

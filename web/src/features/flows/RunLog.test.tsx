@@ -68,12 +68,16 @@ const run = (id: number, over: Partial<FlowRun> = {}): FlowRun => ({
 });
 
 describe("stepHref", () => {
-  it("links a conversation of a Bot card or a Bot-judged check, and nothing else", () => {
-    expect(stepHref(step(2, { thread_id: 8 }), graph)).toBe("#/chat/4/8");
-    expect(stepHref(step(3, { thread_id: 8 }), graph)).toBe("#/chat/5/8");
-    expect(stepHref(step(4, { thread_id: 8 }), graph)).toBeNull();
-    expect(stepHref(step(2), graph)).toBeNull();
-    expect(stepHref(step(99, { thread_id: 8 }), graph)).toBeNull();
+  it("links, beside the canvas, a conversation of a Bot card or a Bot-judged check, and nothing else", () => {
+    expect(stepHref(step(2, { thread_id: 8 }), graph, 7)).toBe(
+      "#/automation/7/chat/4/8",
+    );
+    expect(stepHref(step(3, { thread_id: 8 }), graph, 7)).toBe(
+      "#/automation/7/chat/5/8",
+    );
+    expect(stepHref(step(4, { thread_id: 8 }), graph, 7)).toBeNull();
+    expect(stepHref(step(2), graph, 7)).toBeNull();
+    expect(stepHref(step(99, { thread_id: 8 }), graph, 7)).toBeNull();
   });
 });
 
@@ -117,7 +121,7 @@ describe("RunLog", () => {
     expect(screen.getByText("#77")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "打開對話" }).getAttribute("href"),
-    ).toBe("#/chat/4/8");
+    ).toBe("#/automation/1/chat/4/8");
     fireEvent.click(screen.getByRole("button", { name: "更多" }));
     await vi.waitFor(() =>
       expect(api.called("GET /flows/:id/runs")).toHaveLength(2),

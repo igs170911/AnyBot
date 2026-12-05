@@ -178,6 +178,14 @@
   flex: 1;
 }
 
+.fl-card-state {
+  display: inline-flex;
+}
+
+.fl-card-state.talk {
+  cursor: pointer;
+}
+
 .fl-card-body {
   display: flex;
   align-items: center;
@@ -768,6 +776,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+a.fl-phone-step-title {
+  color: var(--acc);
+  text-decoration: none;
 }
 .fl-phone-actions {
   display: flex;

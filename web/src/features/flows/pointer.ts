@@ -24,6 +24,8 @@ export type Gesture =
 export type Target =
   | { kind: "port"; card: NodeId; port: string }
   | { kind: "card"; id: NodeId }
+  /** A card's state pill, which opens its conversation in the run. */
+  | { kind: "step"; card: NodeId }
   | { kind: "note"; id: NodeId }
   | { kind: "edge"; key: string }
   | { kind: "empty" };
@@ -37,6 +39,8 @@ export function targetOf(el: Element | null): Target {
       card: Number(card.getAttribute("data-card")),
       port: port.getAttribute("data-port") ?? "out",
     };
+  if (card && el?.closest("[data-step]"))
+    return { kind: "step", card: Number(card.getAttribute("data-card")) };
   if (card) return { kind: "card", id: Number(card.getAttribute("data-card")) };
   const note = el?.closest("[data-note]");
   if (note) return { kind: "note", id: Number(note.getAttribute("data-note")) };
