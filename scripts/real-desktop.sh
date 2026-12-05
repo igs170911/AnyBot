@@ -7,4 +7,7 @@ cd "$(dirname "$0")/.."
 mkdir -p target
 notify-send "AnyBot real desktop test" "Starting: it will move the mouse and type for a few minutes. Please do not touch the mouse." || true
 if [ "$#" -eq 0 ]; then set -- --include-ignored --skip paid_ --test-threads=1; fi
-exec flock target/real-desktop.lock cargo test -p anybot-screen --test computer_eval -- "$@" --nocapture
+# one lock for the whole machine: the main checkout's target/, even when run from a worktree (target/wt/<name>)
+main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+mkdir -p "$main/target"
+exec flock "$main/target/real-desktop.lock" cargo test -p anybot-screen --test computer_eval -- "$@" --nocapture
