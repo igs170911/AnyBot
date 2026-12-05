@@ -321,6 +321,14 @@ pub(super) async fn request_ok(
     call(peer, method, params, wait).await.is_ok()
 }
 
+/// The most `authenticate` is waited for: a login that is already done answers at once, one that needs the person
+/// (a browser page to approve) cannot be finished by AnyBot, so the person is told to sign in instead of waiting minutes.
+const AUTH_WAIT: Duration = Duration::from_secs(8);
+
+fn auth_wait(wait: Duration) -> Duration {
+    wait.min(AUTH_WAIT)
+}
+
 /// `session/new`; when the agent wants a login first, `authenticate` is
 /// called once with a method that needs no one at the keyboard, then it is
 /// tried again.
@@ -334,7 +342,7 @@ async fn new_session(
         Err(CallError::Rpc(e)) if needs_login(&e) => {
             let method = super::auth::pick(info).ok_or(Failure::Login)?;
             let by = json!({ "methodId": method });
-            call(peer, "authenticate", by, wait)
+            call(peer, "authenticate", by, auth_wait(wait))
                 .await
                 .map_err(|_| Failure::Login)?;
             call(peer, "session/new", new, wait).await.map_err(failure)

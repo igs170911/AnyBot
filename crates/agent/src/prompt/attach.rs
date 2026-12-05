@@ -103,8 +103,10 @@ pub(crate) fn parts_for(att: &Value, files: &Files) -> Vec<Part> {
     }
 }
 
-/// The messages with every picture replaced by a line saying the model
-/// cannot see it (for a model that refused pictures).
+/// The messages with every picture the person sent replaced by a line saying the model cannot see it (for a model
+/// that refused pictures). The pictures a tool took are left out without a word: the tool's own text already says what
+/// is on the screen, and a line about a picture sitting between two tool results was read by husky as an instruction
+/// to "follow" (it answered "Understood" and stopped working).
 pub(crate) fn without_images(messages: &[Message]) -> Vec<Message> {
     messages
         .iter()
@@ -113,11 +115,12 @@ pub(crate) fn without_images(messages: &[Message]) -> Vec<Message> {
             content: m
                 .content
                 .iter()
-                .map(|p| match p {
-                    Part::Image { name, .. } => {
-                        Part::Text(format!("[附件圖片「{name}」，這個模型看不到圖]"))
-                    }
-                    other => other.clone(),
+                .filter_map(|p| match p {
+                    Part::Image { name, .. } if super::shots::is_from_tool(name) => None,
+                    Part::Image { name, .. } => Some(Part::Text(format!(
+                        "[附件圖片「{name}」，這個模型看不到圖]"
+                    ))),
+                    other => Some(other.clone()),
                 })
                 .collect(),
         })

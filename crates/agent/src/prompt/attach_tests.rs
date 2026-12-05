@@ -159,6 +159,24 @@ fn pictures_are_replaced_by_a_line_that_says_the_model_cannot_see_them() {
 }
 
 #[test]
+fn a_picture_a_tool_took_is_left_out_without_a_line() {
+    let shot = Message {
+        role: Role::User,
+        content: vec![
+            Part::ToolResult {
+                id: "c".into(),
+                content: "畫面".into(),
+                is_error: false,
+            },
+            super::super::shots::picture("p1", "image/jpeg", vec![1]),
+        ],
+    };
+    let out = without_images(&[shot]);
+    assert_eq!(out[0].content.len(), 1);
+    assert!(matches!(out[0].content[0], Part::ToolResult { .. }));
+}
+
+#[test]
 fn only_unsupported_or_a_plain_400_looks_like_a_refusal_of_pictures() {
     let coded = |status: &str| anybot_core::coded("http_status", &[("status", status)]);
     let e = |kind, message: String| ProviderError { kind, message };

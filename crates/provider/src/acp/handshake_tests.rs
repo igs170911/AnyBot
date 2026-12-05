@@ -7,7 +7,9 @@ use std::time::Duration;
 use anybot_core::flat;
 use serde_json::{Value, json};
 
-use super::{Caps, Probe, agent_label, gone_text, needs_login, read_models, start, start_with};
+use super::{
+    Caps, Probe, agent_label, auth_wait, gone_text, needs_login, read_models, start, start_with,
+};
 use crate::acp::level::Level;
 use crate::acp::wire::RpcError;
 use crate::acp::{AgentSpec, Failure};
@@ -394,3 +396,29 @@ async fn meta_and_the_mcp_server_travel_with_session_new() {
 
 #[path = "handshake_resume_tests.rs"]
 mod resume;
+
+#[test]
+fn authenticate_is_not_waited_for_as_long_as_the_rest() {
+    assert_eq!(auth_wait(Duration::from_secs(120)), Duration::from_secs(8));
+    assert_eq!(auth_wait(Duration::from_secs(5)), Duration::from_secs(5));
+}
+
+#[tokio::test]
+async fn an_authenticate_that_never_answers_asks_the_user_to_log_in() {
+    let d = dir("authhang");
+    let spec = agent(
+        &d,
+        "fake",
+        &[
+            (
+                "initialize",
+                init(&json!({"authMethods": [{"id": "oauth-personal"}]})),
+            ),
+            ("session/new", error(-32000, "login")),
+        ],
+    );
+    assert_eq!(
+        start(&spec, &d, Duration::from_millis(400)).await.err(),
+        Some(Failure::Login)
+    );
+}

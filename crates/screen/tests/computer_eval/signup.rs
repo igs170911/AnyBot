@@ -16,7 +16,7 @@ use crate::harness::{Eval, Row, id_of, title_of};
 /// never the field's and the form always said the name was missing, #538.)
 /// The page: a form, then a code drawn on a canvas (a picture only a person reads, like a real
 /// one), then "done". The title says where it is.
-fn page(code: &str) -> String {
+pub fn page(code: &str) -> String {
     format!(
         r#"<!doctype html><meta charset=utf-8><title>Sign up</title>
 <style>body{{font:18px sans-serif;margin:40px}} label{{display:block;margin:12px 0}} input{{font-size:18px}}</style>

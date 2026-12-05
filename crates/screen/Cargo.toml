@@ -44,6 +44,9 @@ scap = "0.0.8"
 [dev-dependencies]
 anybot-store = { path = "../store", features = ["test-support"] }
 anybot-core = { version = "0.1.0", path = "../core" }
+# the model-driven desktop evaluation runs a real turn of the agent with the real model
+anybot-agent = { version = "0.1.0", path = "../agent" }
+anybot-provider = { version = "0.1.0", path = "../provider" }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 anybot-screen = { version = "0.1.0", path = ".", features = ["test-support"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }

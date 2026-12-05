@@ -120,6 +120,11 @@ async fn aim(
     args: &Value,
     two: bool,
 ) -> Result<(Seen, Hit, Option<Hit>), String> {
+    // a number is only the one of a list this Bot was given: with no look yet it is a guess, not an element
+    if ["id", "to_id"].iter().any(|k| args.get(*k).is_some()) && s.last_front(ctx.bot_id).is_none()
+    {
+        return Err(words::NO_LOOK_YET.to_owned());
+    }
     let both = |seen: &Seen| -> Result<(Hit, Option<Hit>), String> {
         let hit = pick(seen, args, "")?;
         let to = if two {

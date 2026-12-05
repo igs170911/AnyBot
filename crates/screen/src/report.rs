@@ -79,10 +79,36 @@ fn element_lines(seen: &Seen) -> String {
     if seen.view.0.is_empty() {
         return words::NO_ELEMENTS.to_owned();
     }
+    lines_of(seen, |_| true)
+}
+
+/// The elements whose middle is inside the region `(x, y, w, h)` of the picture (what a zoom shows), as words for a
+/// model that cannot see the enlarged picture.
+pub(crate) fn elements_in(seen: &Seen, (x, y, w, h): (i64, i64, i64, i64)) -> String {
+    let inside = |c: (i32, i32)| {
+        let (cx, cy) = (i64::from(c.0), i64::from(c.1));
+        cx >= x && cx < x + w && cy >= y && cy < y + h
+    };
+    if !seen
+        .view
+        .0
+        .iter()
+        .take(MAX_ELEMENTS)
+        .any(|e| inside(shown_rect(e.el.rect, seen.scale).center()))
+    {
+        return words::NO_ELEMENTS_HERE.to_owned();
+    }
+    lines_of(seen, inside)
+}
+
+fn lines_of(seen: &Seen, keep: impl Fn((i32, i32)) -> bool) -> String {
     let mut out = String::from(words::ELEMENTS_HEAD);
     for e in seen.view.0.iter().take(MAX_ELEMENTS) {
         let r = shown_rect(e.el.rect, seen.scale);
         let (cx, cy) = r.center();
+        if !keep((cx, cy)) {
+            continue;
+        }
         let name = if e.el.name.is_empty() {
             String::new()
         } else {

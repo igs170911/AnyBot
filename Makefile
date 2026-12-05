@@ -1,4 +1,4 @@
-.PHONY: release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
+.PHONY: real-desktop real-acp release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -32,10 +32,19 @@ check: check-full
 
 # Everything: full check, every e2e spec, coverage.
 check-all: check
-	cargo test --workspace -- --ignored '::real_'
+	cargo test --workspace -- --ignored '::real_' --skip real_desktop_ --skip real_acp_
 	./scripts/e2e.sh
+	@$(MAKE) --no-print-directory real-desktop real-acp
 	@$(MAKE) --no-print-directory coverage
 	@./scripts/clean-scratch.sh
+
+# The real desktop, with a real model (husky, Grok) and the scripted jobs (#585): notify-send, then the desktop lock.
+real-desktop:
+	./scripts/real-desktop.sh
+
+# The real external agents (claude, codex, gemini) on the person's own subscription: one short turn or two each.
+real-acp:
+	cargo test -p anybot-provider --test real_acp -- --include-ignored --test-threads=1
 
 # Line coverage per crate and web, each >= 85% and >= scripts/coverage-floor.json.
 coverage:

@@ -368,3 +368,49 @@ async fn anybots_own_page_in_a_browser_is_not_clicked_or_typed_into() {
     }
     assert!(w.fake.acts().is_empty());
 }
+
+#[tokio::test]
+async fn a_number_before_any_look_is_not_acted_on() {
+    let w = open_world("screen-no-look-id").await;
+    for args in [
+        json!({"action": "click", "id": 3}),
+        json!({"action": "type", "id": 2, "text": "x"}),
+        json!({"action": "drag", "name": "1", "to_id": 4}),
+    ] {
+        let out = w.call(args).await;
+        assert!(
+            out.is_error && out.text.contains("先用 screenshot"),
+            "{}",
+            out.text
+        );
+    }
+    assert!(w.fake.acts().is_empty());
+    // after a look the same number is the list's
+    let first = w.shot().await;
+    let one = num(&first.text, "1");
+    let ok = w.call(json!({"action": "click", "id": one})).await;
+    assert!(!ok.is_error, "{}", ok.text);
+}
+
+#[tokio::test]
+async fn a_zoom_also_tells_a_model_without_eyes_what_is_in_the_region() {
+    let w = open_world("screen-zoom-words").await;
+    // b1 is shown 60x40 at (40,80) in the middle
+    let here = w
+        .call(json!({"action": "zoom", "x": 0, "y": 50, "w": 100, "h": 60}))
+        .await;
+    assert!(!here.is_error, "{}", here.text);
+    assert!(
+        here.text.contains("可以操作的元件") && here.text.contains("「1」"),
+        "{}",
+        here.text
+    );
+    let empty = w
+        .call(json!({"action": "zoom", "x": 0, "y": 0, "w": 100, "h": 30}))
+        .await;
+    assert!(
+        empty.text.contains("這一塊裡沒有可以操作的元件"),
+        "{}",
+        empty.text
+    );
+}
