@@ -122,11 +122,20 @@ impl Native {
                 let held = mods_of(&mods);
                 on_input(input, move |i| i.click(at, button, count, held)).await
             }
-            Act::Type { text, into } => {
+            Act::Type {
+                text,
+                into,
+                replace,
+            } => {
                 if let Some(el) = into {
                     let at = el.rect.center();
                     on_input(input, move |i| i.click(at, Button::Left, 1, 0)).await?;
                     tokio::time::sleep(Duration::from_millis(120)).await;
+                }
+                if replace {
+                    let all = parse_combo("ctrl+a")
+                        .ok_or_else(|| Error::Failed("unknown key: ctrl+a".to_owned()))?;
+                    on_input(input, move |i| i.key(all.mods, all.keysym)).await?;
                 }
                 on_input(input, move |i| i.type_text(&text)).await
             }
@@ -190,7 +199,26 @@ impl Native {
                     "count": if double { 2 } else { 1 }, "modifier": mods});
                 self.call_act("click", args).await
             }
-            Act::Type { text, into } => {
+            Act::Type {
+                text,
+                into,
+                replace,
+            } => {
+                if replace {
+                    // the field is clicked by the typing below; its text is selected first so the typing replaces it
+                    if let Some(e) = &into {
+                        let (x, y) = e.rect.center();
+                        let click = json!({"scope": "desktop", "x": x, "y": y, "button": "left", "count": 1});
+                        self.call_act("click", click).await?;
+                    }
+                    let held = if cfg!(target_os = "macos") {
+                        "cmd"
+                    } else {
+                        "ctrl"
+                    };
+                    let all = json!({"scope": "desktop", "key": "a", "modifiers": [held]});
+                    self.call_act("press_key", all).await?;
+                }
                 let (x, y) = into.map_or((None, None), |e| {
                     let c = e.rect.center();
                     (Some(c.0), Some(c.1))

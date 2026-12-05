@@ -154,6 +154,7 @@ async fn writer_is_opened_typed_into_saved_and_read_back() {
         Act::Type {
             text: text.into(),
             into: None,
+            replace: false,
         },
         "type",
     )
@@ -177,6 +178,7 @@ async fn writer_is_opened_typed_into_saved_and_read_back() {
         Act::Type {
             text: file.display().to_string(),
             into: None,
+            replace: false,
         },
         "file name",
     )

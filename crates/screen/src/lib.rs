@@ -35,6 +35,7 @@ mod table;
 pub mod test_support;
 mod tool;
 mod typed;
+mod wait;
 #[cfg(target_os = "linux")]
 mod wlr;
 #[cfg(target_os = "linux")]

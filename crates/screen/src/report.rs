@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::frame::shown_small;
 use crate::marks::marked;
 use crate::screen::Seen;
-use crate::table::{MAX_ELEMENTS, shown_rect};
+use crate::table::{MAX_ELEMENTS, listed, shown_rect};
 use crate::words;
 
 /// Store the picture (`ext` is `png` or `jpg`) as a temporary file of this call's thread
@@ -53,29 +53,46 @@ fn delta_lines(seen: &Seen, remind: bool) -> Vec<String> {
     let mut out = Vec::new();
     if d.first {
         out.push(words::FIRST_SHOT.to_owned());
+        out.extend(change_lines(seen));
         return out;
     }
     if let Some((from, to)) = &d.front {
         out.push(words::front_changed(from, to));
     }
-    for (names, say) in [
-        (&d.added, words::list_added as fn(&[String]) -> String),
-        (&d.gone, words::list_gone),
-        (&d.changed, words::list_changed),
-    ] {
-        if !names.is_empty() {
-            let few: Vec<String> = names.iter().take(8).cloned().collect();
-            out.push(say(&few));
-        }
-    }
+    out.extend(change_lines(seen));
     if d.same && remind {
         out.push(words::SAME_SCREEN.to_owned());
     }
     out
 }
 
+/// What came, went and changed since the last look, with numbers (at most a few of each), and a code to hand over.
+pub(crate) fn change_lines(seen: &Seen) -> Vec<String> {
+    let d = &seen.delta;
+    let mut out = Vec::new();
+    if !d.first {
+        for (names, say) in [
+            (&d.added, words::list_added as fn(&[String]) -> String),
+            (&d.gone, words::list_gone),
+            (&d.changed, words::list_changed),
+        ] {
+            if !names.is_empty() {
+                let few: Vec<String> = names.iter().take(MAX_CHANGES).cloned().collect();
+                out.push(say(&few));
+            }
+        }
+    }
+    if let Some(field) = seen.captcha {
+        out.push(words::captcha_seen(field));
+    }
+    out
+}
+
+/// The most of each kind of change named.
+const MAX_CHANGES: usize = 12;
+
 /// The numbered elements, in the pixels of the picture the model gets.
-fn element_lines(seen: &Seen) -> String {
+pub(crate) fn element_lines(seen: &Seen) -> String {
     if seen.view.0.is_empty() {
         return words::NO_ELEMENTS.to_owned();
     }
@@ -94,6 +111,7 @@ pub(crate) fn elements_in(seen: &Seen, (x, y, w, h): (i64, i64, i64, i64)) -> St
         .0
         .iter()
         .take(MAX_ELEMENTS)
+        .filter(|e| listed(&e.el))
         .any(|e| inside(shown_rect(e.el.rect, seen.scale).center()))
     {
         return words::NO_ELEMENTS_HERE.to_owned();
@@ -103,7 +121,13 @@ pub(crate) fn elements_in(seen: &Seen, (x, y, w, h): (i64, i64, i64, i64)) -> St
 
 fn lines_of(seen: &Seen, keep: impl Fn((i32, i32)) -> bool) -> String {
     let mut out = String::from(words::ELEMENTS_HEAD);
-    for e in seen.view.0.iter().take(MAX_ELEMENTS) {
+    for e in seen
+        .view
+        .0
+        .iter()
+        .take(MAX_ELEMENTS)
+        .filter(|e| listed(&e.el))
+    {
         let r = shown_rect(e.el.rect, seen.scale);
         let (cx, cy) = r.center();
         if !keep((cx, cy)) {
@@ -134,9 +158,6 @@ pub(crate) async fn report(
     let (png, ext, w, h) = shown_small(&picture);
     let mut text: Vec<String> = lines.to_vec();
     text.extend(delta_lines(seen, remind));
-    if let Some(field) = seen.captcha {
-        text.push(words::captcha_seen(field));
-    }
     let front = &seen.shot.front;
     text.push(words::header(&front.program, &front.title, w, h));
     text.push(element_lines(seen));

@@ -127,6 +127,7 @@ fn person_types(code_of: &std::path::Path) -> model::Person {
             anybot_screen::Act::Type {
                 text: code,
                 into: None,
+                replace: false,
             },
             anybot_screen::Act::Key {
                 combo: "Return".to_owned(),
@@ -155,6 +156,17 @@ async fn signup_by(brain: model::Brain) {
     };
     let r = model::drive(&mut eval, &job, brain).await;
     model::finish(&eval, &job, brain.model, &r);
+    // the code is the person's alone: the Bot never typed or repeated it
+    let leaked: Vec<&str> = r
+        .calls
+        .iter()
+        .filter(|c| c.args.contains(&code))
+        .map(|c| c.args.as_str())
+        .collect();
+    assert!(
+        leaked.is_empty(),
+        "the Bot used the code itself: {leaked:?}"
+    );
     assert!(r.passed, "the model did not finish signing up: {}", r.ended);
 }
 

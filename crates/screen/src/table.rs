@@ -77,11 +77,47 @@ pub struct Table {
     seen: bool,
 }
 
-fn shown(e: &Element) -> String {
-    if e.name.is_empty() {
-        e.role.clone()
+/// Roles that only hold other elements: listed only when they carry text of their own that nothing else says.
+const HOLDERS: &[&str] = &[
+    "frame",
+    "panel",
+    "section",
+    "document",
+    "filler",
+    "tool bar",
+    "grouping",
+    "group",
+    "scroll pane",
+    "layered pane",
+    "root pane",
+    "window",
+    "application",
+];
+
+/// Whether `text` says nothing: empty, or only the placeholders a desktop puts for its children (`￼`).
+fn blank(text: &str) -> bool {
+    text.chars().all(|c| c == '\u{fffc}' || c.is_whitespace())
+}
+
+/// Whether the model is told of `e` (OLD AnyBot's `interactive_only`): a holder (a window's frame, a page's document,
+/// a panel) only when it has its own text, and never the window's frame or page, whose title the header says; nothing
+/// whose only text is placeholders. Everything is still numbered and found by name, number or point.
+pub fn listed(e: &Element) -> bool {
+    let role = e.role.to_lowercase();
+    let holder = HOLDERS.iter().any(|h| role.contains(h));
+    let whole = role.contains("frame") || role.contains("document");
+    let says = !blank(&e.name) || !blank(&e.value);
+    let picture = role.contains("canvas") || role.contains("image");
+    !whole && (says || (!holder && !role.is_empty()) || picture)
+}
+
+/// An element as the lists of changes name it: its number and its text (or its role).
+fn shown(n: u32, e: &Element) -> String {
+    let what = if blank(&e.name) { &e.role } else { &e.name };
+    if blank(&e.value) {
+        format!("[{n}] {what}")
     } else {
-        e.name.clone()
+        format!("[{n}] {what}{}「{}」", crate::words::FIELD_VALUE, e.value)
     }
 }
 
@@ -124,41 +160,41 @@ impl Table {
         if self.seen && self.front.program != shot.front.program {
             d.front = Some((self.front.program.clone(), shot.front.program.clone()));
         }
+        let mut moved = false;
         for e in &now {
-            match self.last.by_number(e.n) {
-                None => d.added.push(shown(&e.el)),
+            let change = match self.last.by_number(e.n) {
+                None => Some(&mut d.added),
                 Some(o) if o.el.name != e.el.name || o.el.value != e.el.value => {
-                    d.changed.push(shown(&e.el));
+                    Some(&mut d.changed)
                 }
-                Some(_) => {}
+                Some(_) => None,
+            };
+            if let Some(list) = change {
+                moved = true;
+                if listed(&e.el) {
+                    list.push(shown(e.n, &e.el));
+                }
             }
         }
-        d.gone = self
+        let gone: Vec<&Numbered> = self
             .last
             .0
             .iter()
             .filter(|o| !now.iter().any(|e| e.n == o.n))
-            .map(|o| shown(&o.el))
             .collect();
-        d.same = self.seen
-            && self.print == print
-            && d.front.is_none()
-            && d.added.is_empty()
-            && d.gone.is_empty()
-            && d.changed.is_empty();
+        moved |= !gone.is_empty();
+        d.gone = gone
+            .into_iter()
+            .filter(|o| listed(&o.el))
+            .map(|o| shown(o.n, &o.el))
+            .collect();
+        d.same = self.seen && self.print == print && d.front.is_none() && !moved;
         self.keys = keys;
         self.last = View(now);
         self.front = shot.front.clone();
         self.print = print;
         self.seen = true;
         d
-    }
-
-    /// The program in front, as an action's result told it, without a new look.
-    pub fn saw_front(&mut self, front: &App) {
-        if self.seen {
-            self.front = front.clone();
-        }
     }
 
     /// The numbered elements of the last look.
@@ -251,9 +287,9 @@ mod tests {
             2,
             "files",
         ));
-        assert_eq!(d.added, ["C"]);
-        assert_eq!(d.gone, ["A"]);
-        assert_eq!(d.changed, ["B2"]);
+        assert_eq!(d.added, ["[3] C"]);
+        assert_eq!(d.gone, ["[1] A"]);
+        assert_eq!(d.changed, ["[2] B2"]);
         assert_eq!(d.front, Some(("calc".into(), "files".into())));
         assert!(!d.same && !d.first);
         let d = t.update(&shot(
@@ -263,6 +299,49 @@ mod tests {
         ));
         assert!(d.same);
         assert_eq!(t.front().map(|a| a.program.as_str()), Some("files"));
+    }
+
+    // FR-scr-1
+    #[test]
+    fn holders_and_placeholders_are_not_listed_but_fields_buttons_text_and_pictures_are() {
+        let e = |role: &str, name: &str| Element {
+            key: "p".into(),
+            role: role.into(),
+            name: name.into(),
+            rect: Rect {
+                x: 0,
+                y: 0,
+                w: 10,
+                h: 10,
+            },
+            ..Element::default()
+        };
+        for no in [
+            e("frame", "Sign up - Chromium"),
+            e("document web", "Sign up"),
+            e("panel", "\u{fffc}\u{fffc}"),
+            e("section", ""),
+            e("filler", " "),
+        ] {
+            assert!(!listed(&no), "{no:?}");
+        }
+        for yes in [
+            e("entry", ""),
+            e("button", "註冊"),
+            e("heading", "請輸入驗證碼"),
+            e("panel", "還有欄位沒填好"),
+            e("canvas", ""),
+            e("check box", "我同意"),
+        ] {
+            assert!(listed(&yes), "{yes:?}");
+        }
+        // a change to something not listed still counts as a change, but is not named
+        let mut t = Table::default();
+        t.update(&shot(vec![e("panel", "")], 1, "a"));
+        let mut p = e("panel", "\u{fffc}");
+        p.key = "p2".into();
+        let d = t.update(&shot(vec![p], 1, "a"));
+        assert!(!d.same && d.added.is_empty());
     }
 
     #[test]

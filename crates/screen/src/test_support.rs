@@ -272,12 +272,20 @@ impl State {
                 at, down: false, ..
             } => self.click(*at),
             Act::Type { .. } if self.deaf => Ok(()),
-            Act::Type { text, into } => {
+            Act::Type {
+                text,
+                into,
+                replace,
+            } => {
                 if let Some(e) = into {
                     self.focus = Some(e.key.clone());
                 }
                 let key = self.focus.clone().unwrap_or_else(|| "_".to_owned());
-                self.typed.entry(key).or_default().push_str(text);
+                let field = self.typed.entry(key).or_default();
+                if *replace {
+                    field.clear();
+                }
+                field.push_str(text);
                 Ok(())
             }
             Act::Scroll { lines, .. } => {

@@ -111,6 +111,7 @@ pub async fn person_signs_in(e: &mut Eval, url: &str) {
         Act::Type {
             text: "daniel".to_owned(),
             into: None,
+            replace: false,
         },
         Act::Key {
             combo: "Tab".to_owned(),
@@ -118,6 +119,7 @@ pub async fn person_signs_in(e: &mut Eval, url: &str) {
         Act::Type {
             text: "secret-pw".to_owned(),
             into: None,
+            replace: false,
         },
         Act::Key {
             combo: "Return".to_owned(),

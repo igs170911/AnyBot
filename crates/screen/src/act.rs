@@ -150,6 +150,22 @@ async fn aim(
     Ok((seen, hit, to))
 }
 
+/// Whether `e` is a field of one line (an entry, a password, a search box), whose text a person replaces by selecting
+/// it all first; not a document or a cell of text, where select-all takes the whole thing.
+fn one_line(e: &crate::backend::Element) -> bool {
+    let role = e.role.to_lowercase();
+    [
+        "entry",
+        "text field",
+        "password",
+        "search",
+        "combo box",
+        "spin button",
+    ]
+    .iter()
+    .any(|r| role.contains(r))
+}
+
 fn has_target(args: &Value) -> bool {
     ["id", "name", "x"].iter().any(|k| args.get(*k).is_some())
 }
@@ -251,11 +267,15 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
         let what = hit.describe();
         let field = hit.el.as_ref().map(|e| e.el.key.clone());
+        // a one-line field's old text is replaced, as a person selects it first; `append` keeps it (OLD AnyBot)
+        let replace = hit.el.as_ref().is_some_and(|e| one_line(&e.el))
+            && args.get("append").and_then(Value::as_bool) != Some(true);
         send(
             s,
             Act::Type {
                 text: typed.clone(),
                 into: hit.el.map(|e| e.el),
+                replace,
             },
         )
         .await?;
@@ -275,6 +295,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         Act::Type {
             text: typed,
             into: None,
+            replace: false,
         },
     )
     .await?;

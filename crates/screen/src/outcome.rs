@@ -1,9 +1,15 @@
-//! What an action tells the model (#538): no picture, only what was done, whether the program in front or its window
-//! changed, and whether the screen changed. The picture and the numbered elements come with the next `screenshot`, read
-//! meanwhile. Every action, alone or a step of a batch, says it in this one way.
+//! What an action tells the model (#538, #585): what was done, whether the program in front or its window changed, and
+//! what came, went and changed on the screen, with the numbers to use next; the whole list when the window or the page
+//! changed. No picture: that comes with `screenshot`. Every action, alone or a step of a batch, says it in this one way.
 
 use crate::backend::App;
+use crate::frame::Frame;
+use crate::report::{change_lines, element_lines};
+use crate::screen::Seen;
 use crate::words;
+
+/// More elements than this coming and going at once is a new page: the whole list is given.
+const NEW_PAGE: usize = 10;
 
 /// The result of one action.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -15,8 +21,38 @@ pub struct Outcome {
     pub now: Option<App>,
     /// Whether the screen looks different than just before the action; `None` when that cannot be told.
     pub moved: Option<bool>,
-    /// Text an earlier `type` put in a field that the look after it did not find there (#564): the action counts as failed.
+    /// Text the action typed into a field that the look after it did not find there (#564): the action counts as failed.
     pub missed: Option<String>,
+    /// What came, went and changed, with numbers, and what else the look found to say (a code to hand over).
+    pub changes: Vec<String>,
+    /// The whole numbered list, when the window or the page changed.
+    pub list: Option<String>,
+}
+
+/// The outcome of an action from the look after it: `before` is the screen just before it.
+pub(crate) fn of(
+    what: String,
+    front_before: Option<App>,
+    before: Option<&Frame>,
+    missed: Option<String>,
+    seen: &Seen,
+) -> Outcome {
+    let now = seen.shot.front.clone();
+    let d = &seen.delta;
+    let new_window = d.first
+        || front_before
+            .as_ref()
+            .is_some_and(|b| b.program != now.program || b.title != now.title);
+    let new_page = d.added.len() + d.gone.len() > NEW_PAGE;
+    Outcome {
+        what,
+        before: front_before,
+        moved: before.map(|b| !b.nearly(&seen.shot.frame) || !d.same),
+        now: Some(now),
+        missed,
+        changes: change_lines(seen),
+        list: (new_window || new_page).then(|| element_lines(seen)),
+    }
 }
 
 impl Outcome {
@@ -35,13 +71,17 @@ impl Outcome {
             }
         }
         match self.moved {
-            Some(true) => out.push(words::SCREEN_MOVED.to_owned()),
             Some(false) => out.push(words::SAME_SCREEN.to_owned()),
-            None => {}
+            Some(true) if self.changes.is_empty() && self.list.is_none() => {
+                out.push(words::ONLY_PIXELS.to_owned());
+            }
+            _ => {}
         }
+        out.extend(self.changes.iter().cloned());
         if let Some(n) = &self.now {
             out.push(words::front_now(&n.program, &n.title));
         }
+        out.extend(self.list.iter().cloned());
         out.join("\n")
     }
 
@@ -64,18 +104,20 @@ mod tests {
 
     // FR-scr-5
     #[test]
-    fn an_action_says_what_was_done_what_came_to_the_front_and_whether_the_screen_changed() {
+    fn an_action_says_what_was_done_what_came_to_the_front_and_what_changed_with_numbers() {
         let o = Outcome {
             what: "已經按了 ctrl+s。".into(),
             before: Some(app("writer", "a.odt")),
             now: Some(app("soffice", "Save")),
             moved: Some(true),
+            changes: vec![words::list_added(&["[7] 檔名".to_owned()])],
+            list: Some("LIST".into()),
             missed: None,
         };
         let t = o.text();
         assert!(t.starts_with("已經按了 ctrl+s。"));
         assert!(t.contains("writer") && t.contains("soffice"));
-        assert!(t.contains(words::SCREEN_MOVED));
+        assert!(t.contains("[7] 檔名") && t.ends_with("LIST"));
         assert!(t.contains(&words::front_now("soffice", "Save")));
         let same = Outcome {
             now: Some(app("writer", "b.odt")),
@@ -85,7 +127,11 @@ mod tests {
         };
         let t = same.text();
         assert!(t.contains(&words::title_changed("b.odt")) && t.contains(words::SAME_SCREEN));
-        assert_eq!(Outcome::default().text(), "");
+        let pixels = Outcome {
+            moved: Some(true),
+            ..Outcome::default()
+        };
+        assert_eq!(pixels.text(), format!("\n{}", words::ONLY_PIXELS));
         let missed = Outcome {
             what: "已經按了 Tab。".into(),
             missed: Some("王小明".into()),

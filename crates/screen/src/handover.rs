@@ -59,8 +59,8 @@ impl HandOver {
         };
         loop {
             tokio::time::sleep(WATCH_EVERY).await;
-            if let Ok(seen) = self.screen.look(&ctx).await
-                && shows(&seen, &want)
+            if let Ok(shot) = self.screen.shot().await
+                && shows(&shot, &want)
             {
                 return want;
             }

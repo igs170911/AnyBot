@@ -11,3 +11,4 @@ mod provision;
 mod secure;
 mod see;
 mod support;
+mod wait;

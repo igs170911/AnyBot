@@ -27,7 +27,12 @@ async fn a_batch_does_its_steps_in_order_and_reports_each() {
         out.text
     );
     assert_eq!(w.fake.typed("disp"), "1+2");
-    assert!(out.detail.is_some());
+    // the steps and the list in words, no picture (#585)
+    assert!(
+        out.text.contains("可以操作的元件") && out.detail.is_none(),
+        "{}",
+        out.text
+    );
 }
 
 // FR-scr-7

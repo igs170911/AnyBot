@@ -317,34 +317,40 @@ async fn a_number_from_a_look_before_the_screen_changed_does_not_click_what_is_t
 
 // FR-scr-5
 #[tokio::test]
-async fn text_that_did_not_get_into_its_field_is_told_by_the_next_look_as_a_failure() {
+async fn text_that_did_not_get_into_its_field_is_told_by_the_action_as_a_failure() {
     let w = open_world("screen-typed-check").await;
     let first = w.shot().await;
     let disp = num(&first.text, "Display");
-    // English and Chinese that get in: nothing is said
+    // English and Chinese that get in: nothing is said, and the field's new content is told with its number
     for text in ["ming@example.test", "王小明"] {
         let out = w
             .call(json!({"action": "type", "id": disp, "text": text}))
             .await;
-        assert!(!out.is_error, "{}", out.text);
-        let look = w.shot().await;
         assert!(
-            !look.is_error && !look.text.contains("沒有進到欄位"),
+            !out.is_error
+                && out
+                    .text
+                    .contains(&format!("[{disp}] Display 內容：「{text}」")),
             "{}",
-            look.text
+            out.text
         );
     }
-    // keys that do not get in: the next look says so, and counts as failed
+    // a field's old text is replaced; append keeps it
+    assert_eq!(w.fake.typed("disp"), "王小明");
+    let out = w
+        .call(json!({"action": "type", "id": disp, "text": "!", "append": true}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    assert_eq!(w.fake.typed("disp"), "王小明!");
+    // keys that do not get in: the action itself says so, and counts as failed
     w.fake.set_deaf(true);
     let out = w
         .call(json!({"action": "type", "id": disp, "text": "陳大文"}))
         .await;
-    assert!(!out.is_error, "{}", out.text);
-    let look = w.shot().await;
     assert!(
-        look.is_error && look.text.contains("陳大文") && look.text.contains("沒有進到欄位"),
+        out.is_error && out.text.contains("陳大文") && out.text.contains("沒有進到欄位"),
         "{}",
-        look.text
+        out.text
     );
     // told once
     assert!(!w.shot().await.is_error);

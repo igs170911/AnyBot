@@ -7,7 +7,8 @@ use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::Value;
 
 use crate::act::{step, text};
-use crate::report::report;
+use crate::backend::Shot;
+use crate::report::element_lines;
 use crate::screen::{Screen, Seen};
 use crate::words;
 
@@ -29,7 +30,7 @@ pub fn switches_programs(combo: &str) -> bool {
 fn banned(step: &Value) -> Option<&'static str> {
     match text(step, "action") {
         Some("open_app") => Some(words::BATCH_NO_APP),
-        Some("batch" | "screenshot" | "zoom") => Some(words::BATCH_NESTED),
+        Some("batch" | "screenshot" | "zoom" | "wait") => Some(words::BATCH_NESTED),
         Some("key") if text(step, "key").is_some_and(switches_programs) => {
             Some(words::BATCH_NO_APP)
         }
@@ -38,15 +39,16 @@ fn banned(step: &Value) -> Option<&'static str> {
 }
 
 /// Whether `want` is on the screen: in the text or value of an element, or the window title.
-pub(crate) fn shows(seen: &Seen, want: &str) -> bool {
+pub(crate) fn shows(shot: &Shot, want: &str) -> bool {
     let want = want.to_lowercase();
-    seen.shot.front.title.to_lowercase().contains(&want)
-        || seen.view.0.iter().any(|e| {
-            e.el.name.to_lowercase().contains(&want) || e.el.value.to_lowercase().contains(&want)
+    shot.front.title.to_lowercase().contains(&want)
+        || shot.elements.iter().any(|e| {
+            e.name.to_lowercase().contains(&want) || e.value.to_lowercase().contains(&want)
         })
 }
 
-/// Do the steps of `args.steps`.
+/// Do the steps of `args.steps`. Each step is told the way a single action is, with what changed and its numbers; at
+/// the end the program in front and the whole list of numbers (no picture: `screenshot` gives it, #585).
 pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput, String> {
     let steps = args
         .get("steps")
@@ -59,7 +61,6 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         return Err(why.to_owned());
     }
     let start = s.front().await?;
-    let mut before = s.glance().await.ok();
     let mut lines = Vec::new();
     let mut last: Option<Seen> = None;
     let mut stopped = false;
@@ -74,19 +75,16 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
                 break;
             }
         };
-        tokio::time::sleep(s.typing_wait(one)).await;
-        let seen = s.see(ctx, s.settled().await?).await;
-        // each step is told the way a single action is (#538); the program in front is told once, by the picture
-        let told = crate::Outcome {
-            what,
-            moved: before.as_ref().map(|b| !b.nearly(&seen.shot.frame)),
-            ..crate::Outcome::default()
-        };
+        let (mut told, seen) = s.after(ctx, what, one).await?;
+        // the program in front and the list are told once, at the end
+        told.before = None;
+        told.now = None;
+        told.list = None;
         lines.push(words::step_ok(n, &told.text()));
-        before = Some(seen.shot.frame.clone());
+        stopped = told.failed();
         let now = seen.shot.front.program.clone();
         let want = text(one, "expect")
-            .filter(|w| !shows(&seen, w))
+            .filter(|w| !shows(&seen.shot, w))
             .map(str::to_owned);
         last = Some(seen);
         if now != start.program {
@@ -104,8 +102,11 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         Some(seen) => seen,
         None => s.look(ctx).await?,
     };
-    let mut out = report(ctx, &seen, &lines, false).await;
-    out.is_error |= stopped;
+    let front = &seen.shot.front;
+    lines.push(words::front_now(&front.program, &front.title));
+    lines.push(element_lines(&seen));
+    let mut out = ToolOutput::ok(lines.join("\n"));
+    out.is_error = stopped;
     Ok(out)
 }
 
