@@ -80,6 +80,8 @@ fn make_agent(
                 .into_iter()
                 .map(|t| HeldComputer::wrap(t, hold)),
         )
+        // a step only the person can do, with the card closing by itself when it is done (#562)
+        .with_tools(screen.hand_over_tools(questions.clone(), &gate.permit_check()))
         .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold, browser)))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,

@@ -150,3 +150,26 @@ fn one_purpose_line_and_three_to_six_notes() {
     assert!((3..=6).contains(&t.notes().len()));
     assert_eq!(t.category(), None, "every Bot may ask");
 }
+
+// FR-scr-13
+#[tokio::test]
+async fn a_card_closes_by_itself_when_what_it_waits_for_is_seen() {
+    let s = setup("ask-seen", 1).await;
+    let q = Questions::default();
+    let (ctx, _stop) = s.ctx("h1");
+    let seen = async {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        "註冊完成".to_owned()
+    };
+    let got = q
+        .ask_card_until("請輸入驗證碼".into(), vec!["我完成了".into()], ctx, seen)
+        .await;
+    assert_eq!(got, Ok(("註冊完成".to_owned(), true)));
+    let done = until(&s, "loop.resolved", 1).await.remove(0);
+    assert_eq!(
+        done,
+        json!({ "kind": "ask", "id": "h1", "decision": "seen" })
+    );
+    // nothing waits any more: an answer now goes nowhere
+    assert!(!q.answer(s.thread, "我完成了".into()));
+}

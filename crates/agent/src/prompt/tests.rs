@@ -67,6 +67,8 @@ fn prompt_has_instructions_and_history() {
         "螢幕操作（computer）放最後",
         "上一步成不成功",
         "附上證據",
+        // only four things are handed to the person (#562)
+        "送出後收不回的事才找使用者",
     ] {
         assert!(system.contains(rule), "{rule}");
     }

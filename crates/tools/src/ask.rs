@@ -136,8 +136,22 @@ impl Questions {
         &self,
         question: String,
         choices: Vec<String>,
-        mut ctx: ToolContext,
+        ctx: ToolContext,
     ) -> Result<String, String> {
+        self.ask_card_until(question, choices, ctx, std::future::pending())
+            .await
+            .map(|(text, _)| text)
+    }
+
+    /// [`Questions::ask_card`] that also ends when `seen` does (the screen shows the person has
+    /// done it, #562): the card is closed then, and the second value is `true`.
+    pub async fn ask_card_until(
+        &self,
+        question: String,
+        choices: Vec<String>,
+        mut ctx: ToolContext,
+        seen: impl std::future::Future<Output = String>,
+    ) -> Result<(String, bool), String> {
         let wait = *lock(&self.wait);
         let Some((rx, _taken)) = self.open(ctx.thread_id, &ctx.call_id) else {
             return Err(crate::words::ASK_BUSY.to_owned());
@@ -155,9 +169,10 @@ impl Questions {
         }
         let (decision, out) = tokio::select! {
             got = rx => match got {
-                Ok(text) => ("answer", Ok(text)),
+                Ok(text) => ("answer", Ok((text, false))),
                 Err(_) => ("stop", Err(crate::words::ASK_STOPPED.to_owned())),
             },
+            text = seen => ("seen", Ok((text, true))),
             () = tokio::time::sleep(wait) => {
                 let minutes = wait.as_secs().div_ceil(60);
                 ("timeout", Err(crate::words::no_answer(minutes)))
