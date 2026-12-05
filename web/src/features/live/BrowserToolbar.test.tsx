@@ -33,6 +33,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BrowserToolbar", () => {
+  // #532: a typed address that was not opened says why, in the person's language
+  it("says_why_a_typed_address_was_not_opened", () => {
+    const refused = `@i18n:${JSON.stringify({
+      code: "browser_url_denied",
+      params: { url: "https://nope.example/", why: "x" },
+    })}`;
+    render(<BrowserToolbar state={{ ...state, refused }} drive={vi.fn()} />);
+    expect(
+      screen.getByRole("alert").textContent?.includes(
+        t("err.browser_url_denied", {
+          url: "https://nope.example/",
+          why: "x",
+        }),
+      ),
+    ).toBe(true);
+    cleanup();
+    bar();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   // FR-br-14
   it("back_forward_and_reload_are_inputs", () => {
     const drive = bar();

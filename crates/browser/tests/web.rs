@@ -20,6 +20,8 @@ mod pool;
 mod popup;
 #[path = "web/post.rs"]
 mod post;
+#[path = "web/real_sites.rs"]
+mod real_sites;
 #[path = "web/search.rs"]
 mod search;
 #[path = "web/secrets.rs"]

@@ -83,10 +83,48 @@ async fn a_typed_address_the_gate_refuses_is_not_opened() {
         .run(json!({"action": "open", "url": site.url("index.html")}))
         .await;
     assert!(!out.is_error, "{}", out.text);
+    let (b, thread) = (c.browser(), c.setup.thread);
     let typed = json!({"type": "nav", "op": "go", "url": "https://nope.example/"});
-    assert!(c.browser().input(c.setup.thread, &typed).await.is_err());
+    assert!(b.input(thread, &typed).await.is_err());
     assert!(c.page().await.url_title().await.0.ends_with("/index.html"));
+    // #532: the live view says why, as a code the page translates, with the gate's own reason
+    let why = refused_now(&c).await;
+    assert!(why.starts_with("@i18n:"), "{why}");
+    assert!(
+        why.contains("browser_url_denied") && why.contains("refused for the test"),
+        "{why}"
+    );
+    let meta = json!({"type": "nav", "op": "go", "url": "http://169.254.169.254/"});
+    assert!(b.input(thread, &meta).await.is_err());
+    assert!(refused_now(&c).await.contains("browser_url_metadata"));
+    let bad = json!({"type": "nav", "op": "go", "url": "not a url"});
+    assert!(b.input(thread, &bad).await.is_err());
+    assert!(refused_now(&c).await.contains("browser_url_bad"));
+    // steering again takes the reason away
+    ok(
+        b.input(thread, &json!({"type": "nav", "op": "reload"}))
+            .await,
+        "reload",
+    );
+    assert_eq!(refused_now(&c).await, "");
     c.end().await;
+}
+
+/// The reason the live view shows now for the last typed address, `""` for none.
+async fn refused_now(c: &Call) -> String {
+    let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+    let b = c.browser().clone();
+    let thread = c.setup.thread;
+    let follow = tokio::spawn(async move { b.follow(thread, tx).await });
+    let mut why = String::new();
+    while let Some((name, body)) = rx.recv().await {
+        if name == "state" {
+            why = body["refused"].as_str().unwrap_or_default().to_owned();
+            break;
+        }
+    }
+    follow.abort();
+    why
 }
 
 fn ids(tabs: &Value) -> Vec<String> {

@@ -71,3 +71,40 @@ async fn a_profile_needs_a_name_of_reasonable_length() {
     assert!(db.create_browser_profile("   ").await.is_err());
     assert!(db.create_browser_profile(&"x".repeat(61)).await.is_err());
 }
+
+// #532: deleting a Bot deletes the profiles only it uses, and keeps the shared ones
+#[tokio::test]
+async fn a_deleted_bots_own_profiles_go_and_shared_ones_stay() {
+    let db = db("br-delete");
+    let own = db.default_browser_profile(1, "Ann").await.unwrap();
+    let shared = db.create_browser_profile("Shop").await.unwrap();
+    assert!(
+        db.set_browser_profile_bots(shared.id, vec![1, 2])
+            .await
+            .unwrap()
+    );
+    let bob = db.default_browser_profile(2, "Bob").await.unwrap();
+    assert_eq!(
+        db.delete_own_browser_profiles(1).await.unwrap(),
+        vec![own.id]
+    );
+    let left: Vec<i64> = db
+        .browser_profile_uses()
+        .await
+        .unwrap()
+        .iter()
+        .map(|u| u.profile.id)
+        .collect();
+    assert_eq!(left, vec![shared.id]);
+    let uses = db.browser_profile_uses().await.unwrap();
+    assert_eq!(uses[0].bots, vec![2]);
+    // Bob kept the shared profile as its default, not a new one
+    assert_eq!(
+        db.default_browser_profile(2, "Bob").await.unwrap().id,
+        bob.id
+    );
+    assert_eq!(
+        db.delete_own_browser_profiles(1).await.unwrap(),
+        Vec::<i64>::new()
+    );
+}

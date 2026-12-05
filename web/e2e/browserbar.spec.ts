@@ -53,8 +53,18 @@ test("a sign-in popup shows in the picture, the tab list closes it, and the addr
     await page.screenshot({
       path: `${SCREENS}/browser-toolbar-typed-1440.png`,
     });
+    // #532: an address that is never opened says why, under the bar
+    await address.fill("http://169.254.169.254/");
+    await address.press("Enter");
+    const why = drawer.getByRole("alert");
+    await expect(why).toContainText("雲端中繼資料位址", { timeout: 15_000 });
+    await expect(address).toHaveValue(`${shop.site.url}second`);
+    await page.screenshot({
+      path: `${SCREENS}/browser-toolbar-refused-1440.png`,
+    });
     await drawer.getByRole("button", { name: "上一頁" }).click();
     await expect(address).toHaveValue(shop.site.url, { timeout: 15_000 });
+    await expect(why).toHaveCount(0);
     await drawer.getByRole("button", { name: "重新整理" }).click();
     await expect(drawer.getByText("你在操作")).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });

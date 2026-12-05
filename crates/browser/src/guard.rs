@@ -44,22 +44,29 @@ fn metadata_ip(ip: IpAddr) -> bool {
     }
 }
 
-/// Why `url` must never be opened, whatever the rules say; `None` if the rules may decide.
-pub fn hard_block(url: &str) -> Option<String> {
+/// Why an address is never opened, whatever the rules say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Hard {
+    /// Not a web address.
+    Scheme,
+    /// A cloud metadata service.
+    Metadata,
+    /// The Docker daemon's port.
+    Port,
+}
+
+/// Which hard block `url` meets; `None` if the rules may decide.
+pub(crate) fn hard_kind(url: &str) -> Option<Hard> {
     let lower = url.trim().to_lowercase();
     if lower == "about:blank" {
         return None;
     }
     let Ok(parsed) = url::Url::parse(url.trim()) else {
-        return Some(words::blocked_scheme(url));
+        return Some(Hard::Scheme);
     };
     if !matches!(parsed.scheme(), "http" | "https") {
         // inline pages and downloads the page makes itself carry no address to reach
-        return if matches!(parsed.scheme(), "data" | "blob") {
-            None
-        } else {
-            Some(words::blocked_scheme(url))
-        };
+        return (!matches!(parsed.scheme(), "data" | "blob")).then_some(Hard::Scheme);
     }
     let host = parsed
         .host_str()
@@ -71,12 +78,21 @@ pub fn hard_block(url: &str) -> Option<String> {
         // 0xA9FEA9FE and the like: the URL parser turns these into dotted form already
         || host.ends_with(".metadata.google.internal");
     if is_meta {
-        return Some(words::blocked_metadata(url));
+        return Some(Hard::Metadata);
     }
-    if parsed.port().is_some_and(|p| DOCKER_PORTS.contains(&p)) {
-        return Some(words::blocked_port(url));
-    }
-    None
+    parsed
+        .port()
+        .is_some_and(|p| DOCKER_PORTS.contains(&p))
+        .then_some(Hard::Port)
+}
+
+/// Why `url` must never be opened, whatever the rules say; `None` if the rules may decide.
+pub fn hard_block(url: &str) -> Option<String> {
+    Some(match hard_kind(url)? {
+        Hard::Scheme => words::blocked_scheme(url),
+        Hard::Metadata => words::blocked_metadata(url),
+        Hard::Port => words::blocked_port(url),
+    })
 }
 
 /// A navigation of the page itself: ask the gate as `browser open <domain>`.
@@ -145,6 +161,17 @@ pub(crate) async fn judge(
 
 /// Ask the gate about opening `url` in the page itself, the way the Bot's own `open` is asked.
 pub(crate) async fn ask_open(page: &Page, gate: &Arc<dyn Gate>, url: &str) -> Result<(), String> {
+    ask_open_why(page, gate, url)
+        .await
+        .map_err(|why| words::blocked_by_gate(url, &why))
+}
+
+/// Like [`ask_open`], with the gate's own reason when it says no.
+pub(crate) async fn ask_open_why(
+    page: &Page,
+    gate: &Arc<dyn Gate>,
+    url: &str,
+) -> Result<(), String> {
     page.state().pending().fetch_add(1, Ordering::Relaxed);
     let verdict = ask_gate(
         page,
@@ -152,8 +179,7 @@ pub(crate) async fn ask_open(page: &Page, gate: &Arc<dyn Gate>, url: &str) -> Re
         "browser",
         json!({ "action": "open", "url": url }),
     )
-    .await
-    .map_err(|why| words::blocked_by_gate(url, &why));
+    .await;
     page.state().pending().fetch_sub(1, Ordering::Relaxed);
     verdict
 }

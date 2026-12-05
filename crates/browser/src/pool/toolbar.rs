@@ -9,21 +9,38 @@ use crate::act::normalize;
 use crate::error::{Error, Result};
 use crate::guard;
 use crate::page::Page;
-use crate::words;
 
 use super::{Browser, Entry};
 
 /// How long a typed address is waited for: the live view shows the rest as it loads.
 const LOAD_WAIT: Duration = Duration::from_millis(300);
 
+/// Why the address the person typed was not opened, for the live view to tell them (#532): a code and
+/// its parameters (`@i18n:{"code":…,"params":…}`), which the page puts in their language.
+fn refusal(code: &str, url: &str, why: Option<&str>) -> String {
+    let mut params = json!({ "url": url });
+    if let Some(why) = why {
+        params["why"] = json!(why);
+    }
+    format!("@i18n:{}", json!({ "code": code, "params": params }))
+}
+
 impl Page {
     /// A URL the person typed in the address bar: the same question as the Bot's own `open`, asked
-    /// even while the person drives (only a link they click is theirs without asking).
+    /// even while the person drives (only a link they click is theirs without asking). `Err` is
+    /// why it is not opened, as [`refusal`] words it.
     pub async fn check_typed(&self, url: &str) -> std::result::Result<(), String> {
-        if let Some(why) = guard::hard_block(url) {
-            return Err(why);
+        if let Some(hard) = guard::hard_kind(url) {
+            let code = match hard {
+                guard::Hard::Scheme => "browser_url_bad",
+                guard::Hard::Metadata => "browser_url_metadata",
+                guard::Hard::Port => "browser_url_port",
+            };
+            return Err(refusal(code, url, None));
         }
-        guard::ask_open(self, &self.gate, url).await?;
+        guard::ask_open_why(self, &self.gate, url)
+            .await
+            .map_err(|why| refusal("browser_url_denied", url, Some(&why)))?;
         self.state.allow_once(url);
         Ok(())
     }
@@ -47,15 +64,27 @@ impl Page {
             .map(|_| ())
     }
 
+    /// The address the person typed: opened, or `Ok(Err(why))` when it is refused.
+    async fn go_typed(&self, raw: &str) -> Result<std::result::Result<(), String>> {
+        let Some(url) = normalize(raw) else {
+            return Ok(Err(refusal("browser_url_bad", raw.trim(), None)));
+        };
+        if let Err(why) = self.check_typed(&url).await {
+            return Ok(Err(why));
+        }
+        self.state().touched_by_person();
+        self.navigate(&url, LOAD_WAIT).await.map(|_| Ok(()))
+    }
+
     /// The `nav` input: `op` is `back`, `forward`, `reload` or `go` (with `url`).
     pub(crate) async fn navigate_by_person(&self, v: &Value) -> Result<()> {
         let op = v.get("op").and_then(Value::as_str).unwrap_or_default();
         if op == "go" {
             let raw = v.get("url").and_then(Value::as_str).unwrap_or_default();
-            let url = normalize(raw).ok_or_else(|| Error::Other(words::BAD_URL.to_owned()))?;
-            self.check_typed(&url).await.map_err(Error::Other)?;
-            self.state().touched_by_person();
-            return self.navigate(&url, LOAD_WAIT).await.map(|_| ());
+            return match self.go_typed(raw).await? {
+                Ok(()) => Ok(()),
+                Err(why) => Err(Error::Refused(why)),
+            };
         }
         // the page the person goes back to was theirs to see; the hard blocks still apply to it
         self.state().touched_by_person();
@@ -78,10 +107,33 @@ impl Browser {
             return self.person_tab(thread, id, close).await;
         }
         let page = self.live_page(thread).await.ok_or(Error::NoTab)?;
-        match kind {
-            "nav" => page.navigate_by_person(v).await,
-            _ => crate::input::send_input(&page, v).await,
+        if kind != "nav" {
+            return crate::input::send_input(&page, v).await;
         }
+        let done = page.navigate_by_person(v).await;
+        // the live view says why a typed address was not opened, until the person steers again
+        self.set_refused(
+            thread,
+            match &done {
+                Err(Error::Refused(why)) => Some(why.clone()),
+                _ => None,
+            },
+        );
+        done
+    }
+
+    fn set_refused(&self, thread: i64, why: Option<String>) {
+        if let Ok(mut r) = self.inner.refused.lock() {
+            match why {
+                Some(w) => r.insert(thread, w),
+                None => r.remove(&thread),
+            };
+        }
+    }
+
+    /// Why the address the person typed last in `thread`'s live view was not opened, if it was not.
+    pub(crate) fn refused(&self, thread: i64) -> Option<String> {
+        self.inner.refused.lock().ok()?.get(&thread).cloned()
     }
 
     /// The tabs of the conversation as the toolbar lists them: `id`, `title`, `url`, and which one is shown.

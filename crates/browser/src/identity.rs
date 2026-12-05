@@ -1,6 +1,6 @@
-//! What a tab says about itself: an ordinary Chrome, not "HeadlessChrome",
-//! in the `User-Agent` header and in the Client Hints (`sec-ch-ua`). Nothing
-//! else about the browser is disguised.
+//! What a tab of the headless fallback says about itself: an ordinary Chrome, not "HeadlessChrome",
+//! in the `User-Agent` header and in the Client Hints (`sec-ch-ua`). The windowed browser on its
+//! own screen (#532) is left exactly as it is; nothing else about the browser is disguised.
 
 use serde_json::{Value, json};
 
@@ -44,13 +44,14 @@ pub fn override_params(user_agent: &str, product: &str) -> Value {
     })
 }
 
-/// Make `page` say it is an ordinary Chrome. A browser that does not tell its version is left as it is.
+/// Make `page` of a headless browser say it is an ordinary Chrome. A windowed browser, and one that
+/// does not tell its version, are left as they are.
 pub async fn apply(page: &Page) {
     let Ok(v) = page.cdp().call("Browser.getVersion", json!({}), None).await else {
         return;
     };
     let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("");
-    if text("userAgent").is_empty() || text("product").is_empty() {
+    if text("userAgent").is_empty() || !text("product").contains("Headless") {
         return;
     }
     let _ = page

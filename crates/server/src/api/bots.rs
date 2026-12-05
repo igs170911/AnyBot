@@ -214,6 +214,11 @@ async fn remove(
     if !state.db().delete_bot(id).await.map_err(map_error)? {
         return Err(not_found());
     }
+    // its own browser profiles go with it, logins and all (#532)
+    for profile in state.db().delete_own_browser_profiles(id).await? {
+        state.browser().remove_profile(profile).await;
+        super::browser::log(&state, "delete", profile, "").await;
+    }
     Ok(Json(json!({ "ok": true })))
 }
 

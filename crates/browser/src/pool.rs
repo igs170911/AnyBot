@@ -15,6 +15,7 @@ use tokio::sync::Mutex;
 use crate::error::{Error, Result};
 use crate::find::find_browser;
 use crate::instance::Instance;
+use crate::launch::Display;
 use crate::page::Page;
 
 mod popups;
@@ -70,6 +71,8 @@ pub(crate) struct Inner {
     watching: AtomicBool,
     viewers: StdMutex<HashMap<String, usize>>,
     taken: crate::input::Taken,
+    display: StdMutex<Option<Display>>,
+    refused: StdMutex<HashMap<i64, String>>,
 }
 
 /// The browsers of this program. Cheap to clone.
@@ -115,6 +118,8 @@ impl Browser {
                 watching: AtomicBool::new(false),
                 viewers: StdMutex::new(HashMap::new()),
                 taken: crate::input::Taken::default(),
+                display: StdMutex::new(None),
+                refused: StdMutex::new(HashMap::new()),
             }),
         }
     }
@@ -240,6 +245,16 @@ impl Browser {
         }
     }
 
+    /// Where the browser's windows are: as the last one started, else as the next one will be.
+    pub fn display(&self) -> Display {
+        self.inner
+            .display
+            .lock()
+            .ok()
+            .and_then(|d| *d)
+            .unwrap_or_else(Display::planned)
+    }
+
     /// The browser that would be started, if there is one.
     pub fn executable(&self) -> Option<PathBuf> {
         let set = self.inner.exe.lock().ok().and_then(|e| e.clone());
@@ -310,6 +325,9 @@ impl Browser {
         if let Slot::Vacant(slot) = all.entry(profile.id) {
             let exe = self.executable().ok_or(Error::NoBrowser)?;
             let inst = Instance::start(&exe, &self.profile_dir(profile.id)).await?;
+            if let Ok(mut d) = self.inner.display.lock() {
+                *d = Some(inst.display());
+            }
             let watchdog = self.inner.watchdog.lock().ok().and_then(|w| w.clone());
             if let (Some(program), Some(pgid)) = (watchdog, inst.pgid()) {
                 anybot_tools::watchdog::start(&program, pgid);
