@@ -185,6 +185,21 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("settings.appearance.theme.label", "外觀"),
     ("settings.appearance.theme.help", "淺色、深色，或跟著裝置。"),
+    ("settings.appearance.accent.label", "強調色"),
+    (
+        "settings.appearance.accent.help",
+        "按鈕、選到的東西和連結用的顏色。",
+    ),
+    ("settings.appearance.density.label", "密度"),
+    (
+        "settings.appearance.density.help",
+        "寬鬆或緊湊：緊湊時間距小一點。",
+    ),
+    ("settings.appearance.chat.label", "聊天的顏色"),
+    (
+        "settings.appearance.chat.help",
+        "你的訊息泡泡：安靜是淡灰，或跟著 Bot 的顏色。",
+    ),
     ("settings.device.last_bot.label", "上次打開的 Bot"),
     (
         "settings.device.last_bot.help",

@@ -6,6 +6,7 @@ import { usePresence } from "../../lib/presence";
 import { go, useRoute } from "../../lib/router";
 import { useSettingSync } from "../../lib/settingSync";
 import { startTabAlert } from "../../lib/tabAlert";
+import { applyLook, LOOKS, type LookName } from "../../theme/looks";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
 import { UpdateBanner } from "../pwa/UpdateBanner";
 import { ChatShell, type RailSlots } from "./ChatShell";
@@ -52,13 +53,19 @@ export function Shell(props: {
       .getSetting("appearance.theme")
       .then((r) => applyTheme(isThemeChoice(r.value) ? r.value : "system"))
       .catch(() => {});
+    for (const name of Object.keys(LOOKS) as LookName[]) {
+      api
+        .getSetting(LOOKS[name].key)
+        .then((r) => applyLook(name, r.value))
+        .catch(() => {});
+    }
     api
       .getSetting("appearance.language")
       .then((r) => setLang(String(r.value)))
       .catch(() => {});
   }, []);
   useEffect(looks, [looks]);
-  // another tab changed the theme or language
+  // another tab changed the theme, a look or the language
   useSettingSync((c) => c.key.startsWith("appearance."), looks);
   return (
     <>

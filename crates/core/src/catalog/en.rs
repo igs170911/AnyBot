@@ -293,6 +293,21 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.appearance.theme.help",
         "Light, dark, or follow the device.",
     ),
+    ("settings.appearance.accent.label", "Accent"),
+    (
+        "settings.appearance.accent.help",
+        "The colour of buttons, selected things and links.",
+    ),
+    ("settings.appearance.density.label", "Density"),
+    (
+        "settings.appearance.density.help",
+        "Roomy or compact: compact has less space between things.",
+    ),
+    ("settings.appearance.chat.label", "Chat colour"),
+    (
+        "settings.appearance.chat.help",
+        "Your message bubbles: quiet grey, or the Bot's colour.",
+    ),
     ("settings.device.last_bot.label", "Last opened Bot"),
     (
         "settings.device.last_bot.help",
