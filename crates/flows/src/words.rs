@@ -1,0 +1,171 @@
+//! What the engine says to a Bot or a model, and how it reads a condition's
+//! answer. (Listed as model text in `scripts/check-i18n.mjs`.)
+
+use crate::graph::Port;
+
+/// Most characters of the last result handed to a step (FR-wf-5).
+pub const HANDED_ON: usize = 6000;
+/// The mark in an output card's words that becomes the result's first line (FR-wf-9).
+pub const RESULT_MARK: &str = "{結果}";
+
+/// `s` cut to `max` characters, with `…` when cut.
+pub fn clip(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_owned();
+    }
+    let mut out: String = s.chars().take(max).collect();
+    out.push('…');
+    out
+}
+
+fn with_last(head: &str, last: &str) -> String {
+    let last = last.trim();
+    if last.is_empty() {
+        return head.trim().to_owned();
+    }
+    format!(
+        "{}\n\n前一步的結果：\n{}",
+        head.trim(),
+        clip(last, HANDED_ON)
+    )
+}
+
+/// The message of a Bot card: the task, then the last result.
+pub fn bot_message(task: &str, last: &str, files: bool) -> String {
+    let mut head = task.trim().to_owned();
+    if files {
+        head.push_str("\n\n做好的檔案用 send_file 交出來。");
+    }
+    with_last(&head, last)
+}
+
+/// What a model card asks.
+pub fn model_message(prompt: &str, last: &str) -> String {
+    with_last(prompt, last)
+}
+
+/// What a condition's judge is asked.
+pub fn check_message(condition: &str, last: &str) -> String {
+    let last = last.trim();
+    let shown = if last.is_empty() {
+        "（前一步沒有結果）".to_owned()
+    } else {
+        clip(last, HANDED_ON)
+    };
+    format!(
+        "看下面這個結果有沒有做到：{}\n第一行只寫「是」，或「否：」加上理由。\n\n結果：\n{shown}",
+        condition.trim()
+    )
+}
+
+/// A condition's answer: the way it takes and the reason, or `None` when it
+/// says neither yes nor no (FR-wf-7).
+pub fn read_check(answer: &str) -> Option<(Port, String)> {
+    let line = answer
+        .lines()
+        .map(|l| l.trim().trim_start_matches(['「', '"', '*', '#', ' ']))
+        .find(|l| !l.is_empty())?;
+    let lower = line.to_lowercase();
+    let (port, rest) = if let Some(r) = line.strip_prefix('是') {
+        (Port::Yes, r)
+    } else if let Some(r) = line.strip_prefix('否') {
+        (Port::No, r)
+    } else if lower.starts_with("yes") {
+        (Port::Yes, line.get(3..).unwrap_or(""))
+    } else if lower.starts_with("no") {
+        (Port::No, line.get(2..).unwrap_or(""))
+    } else {
+        return None;
+    };
+    let rest = rest.trim_start_matches(['：', ':', '，', ',', '。', '」', '"', '*', ' ']);
+    let more: Vec<&str> = answer
+        .lines()
+        .skip_while(|l| !l.contains(line))
+        .skip(1)
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let why = [rest.trim()]
+        .into_iter()
+        .chain(more)
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some((port, why))
+}
+
+/// An output card's words: the mark becomes the result's first line.
+pub fn output_text(text: &str, result: &str) -> String {
+    let first = result
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("");
+    let t = if text.trim().is_empty() {
+        RESULT_MARK
+    } else {
+        text.trim()
+    };
+    t.replace(RESULT_MARK, &clip(first, 120))
+}
+
+/// What goes on after a condition: the result, then the judge's reason.
+pub fn after_check(last: &str, why: &str) -> String {
+    if why.trim().is_empty() {
+        return last.to_owned();
+    }
+    format!("{}\n\n判斷的理由：{}", last.trim_end(), why.trim())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // FR-wf-7
+    #[test]
+    fn a_condition_answer_reads_yes_no_and_the_reason() {
+        assert_eq!(read_check("是"), Some((Port::Yes, String::new())));
+        assert_eq!(
+            read_check("**否：** 少一則連結"),
+            Some((Port::No, "少一則連結".into()))
+        );
+        assert_eq!(
+            read_check("\n否\n第三則沒有連結"),
+            Some((Port::No, "第三則沒有連結".into()))
+        );
+        assert_eq!(
+            read_check("Yes, all good"),
+            Some((Port::Yes, "all good".into()))
+        );
+        assert_eq!(
+            read_check("No: missing"),
+            Some((Port::No, "missing".into()))
+        );
+        assert_eq!(read_check("我覺得還可以"), None);
+        assert_eq!(read_check(""), None);
+    }
+
+    // FR-wf-5
+    #[test]
+    fn a_step_gets_the_task_and_at_most_6000_characters_of_the_last_result() {
+        let m = bot_message("整理", &"字".repeat(7000), true);
+        assert!(m.starts_with("整理\n\n做好的檔案用 send_file"));
+        assert_eq!(m.chars().filter(|c| *c == '字').count(), HANDED_ON);
+        assert_eq!(bot_message("整理", "  ", false), "整理");
+        assert!(check_message("有連結", "").contains("沒有結果"));
+        assert!(model_message("翻譯", "hi").ends_with("hi"));
+    }
+
+    // FR-wf-9
+    #[test]
+    fn the_result_mark_becomes_the_first_line() {
+        assert_eq!(
+            output_text("好了：{結果}", "\n# 三則新聞\n細節"),
+            "好了：# 三則新聞"
+        );
+        assert_eq!(output_text("", "一行"), "一行");
+        assert_eq!(after_check("結果", "都有"), "結果\n\n判斷的理由：都有");
+        assert_eq!(after_check("結果", ""), "結果");
+        assert_eq!(clip("abcdef", 3), "abc…");
+    }
+}
