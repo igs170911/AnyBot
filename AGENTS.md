@@ -54,6 +54,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
    - **螢幕**：ai 這台（就是開發這台）的真桌面、Mac 手腳 100.64.0.2；螢幕相關的票要通過「真桌面情境評測」（`target/computer-eval/` 的報告，每個情境都要真的做成）才算完成。真桌面同一時間只一個（`flock target/real-desktop.lock`）；用之前先 `notify-send`，跑完關掉自己開的視窗，不碰使用者原本開著的視窗和帳號。
    - **瀏覽器**：真的 Chromium、公開網站；不登入使用者的帳號、不解驗證碼、不偽裝。
    - **還用假的只有**：真的做不出來的情況（服務 500、逾時、額度用完、斷線、怪格式），和 commit 前的靜態檢查。不碰系統 keyring，在資料夾放 `master.key`。
+   - **命名和入口**：真桌面＋真模型的測試叫 `real_desktop_*`（`crates/screen/tests/computer_eval`，husky 看文字、Grok `grok-4.20-0309-non-reasoning` 看截圖，金鑰在 `~/.config/anybot-dev/xai.key`／`xai.url`），真外接 Agent 的叫 `real_acp_*`（`crates/provider/tests/real_acp.rs`）；check-all 用 `make real-desktop`（`scripts/real-desktop.sh`：notify-send ＋ `flock target/real-desktop.lock`）和 `make real-acp` 跑。
    - 碰真東西的測試在 `make check-all` 一律跑（壞了就是壞了，不跳過）；平常 `cargo test` 不需要它們時標 `#[ignore]` 並由 check-all 用 `--include-ignored` 跑。拿不到 husky 或真桌面時要明確失敗、說原因，不准默默改用假的。
 9. 不准自己加新的關卡，也不准自己開新的頂層資料夾；覺得需要就交回監督者。
 10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 用 `scripts/worktree.sh` 開（會連好或裝好 `web/node_modules`），之後用 `npm run …` 或 `npm exec --no -- <工具>`。

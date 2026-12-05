@@ -29,17 +29,19 @@ pub struct Row {
 
 pub struct Eval {
     pub name: String,
-    tool: Arc<dyn Tool>,
+    pub(crate) tool: Arc<dyn Tool>,
     /// `hand_over_computer`, for a step given to the person (#562).
-    hand: Arc<dyn Tool>,
-    setup: Setup,
+    pub(crate) hand: Arc<dyn Tool>,
+    /// The cards the Bot's questions (and hand-overs) go through.
+    pub questions: anybot_tools::Questions,
+    pub(crate) setup: Setup,
     pub native: Arc<Native>,
     pub dir: PathBuf,
     pub rows: Vec<Row>,
     pub last: String,
     version: String,
     /// The processes that had windows when the evaluation began: anything else it opened is closed at the end.
-    before: std::collections::HashSet<i64>,
+    pub(crate) before: std::collections::HashSet<i64>,
 }
 
 impl Drop for Eval {
@@ -69,7 +71,7 @@ impl Drop for Eval {
     }
 }
 
-fn root() -> PathBuf {
+pub fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/computer-eval")
 }
 
@@ -173,14 +175,14 @@ impl Eval {
         let screen = Screen::new(backend, Arc::new(AllowAll));
         let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
         let tool = screen.tools(&check).remove(0);
-        let hand = screen
-            .hand_over_tools(anybot_tools::Questions::default(), &check)
-            .remove(0);
+        let questions = anybot_tools::Questions::default();
+        let hand = screen.hand_over_tools(questions.clone(), &check).remove(0);
         eprintln!("presser: {}; report in {}", native.presser(), dir.display());
         Self {
             name: name.to_owned(),
             tool,
             hand,
+            questions,
             setup: setup("computer-eval", 0).await,
             native,
             dir,

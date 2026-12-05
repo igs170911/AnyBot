@@ -278,7 +278,9 @@ dependencies = [
 name = "anybot-screen"
 version = "0.1.0"
 dependencies = [
+ "anybot-agent",
  "anybot-core",
+ "anybot-provider",
  "anybot-screen",
  "anybot-store",
  "anybot-tools",

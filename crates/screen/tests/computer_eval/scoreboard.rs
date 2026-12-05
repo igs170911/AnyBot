@@ -2,7 +2,8 @@
 //! `target/computer-eval/scoreboard.jsonl` (when, which, how many steps and how many worked, whether it
 //! passed, how many times a person stepped in, the time, how many tool calls), and `scoreboard.md` is
 //! written again from all of them: per scenario how often it passed, the last run and the one before,
-//! and what changed. The runs are scripted (no model), so the tool calls are the `computer` calls made.
+//! and what changed. A run is either scripted (no model: the tool calls are the `computer` calls made) or driven by a
+//! real model through a real agent turn (#585, `brain` is the model's name); each brain has its own row.
 
 use std::io::Write;
 use std::path::Path;
@@ -16,6 +17,9 @@ use crate::harness::Row;
 pub struct Run {
     pub at: String,
     pub scenario: String,
+    /// What decided the steps: `scripted`, or the name of the model.
+    #[serde(default = "scripted")]
+    pub brain: String,
     /// Steps the Bot did (a person's are not counted).
     pub steps: usize,
     pub ok_steps: usize,
@@ -25,6 +29,10 @@ pub struct Run {
     pub total_ms: u128,
     pub tool_calls: usize,
     pub median_ms: u128,
+}
+
+fn scripted() -> String {
+    "scripted".to_owned()
 }
 
 /// The run that these rows make.
@@ -40,6 +48,7 @@ pub fn of_rows(scenario: &str, at: &str, rows: &[Row]) -> Run {
     Run {
         at: at.to_owned(),
         scenario: scenario.to_owned(),
+        brain: scripted(),
         steps: bot.len(),
         ok_steps: bot.iter().filter(|r| r.ok).count(),
         passed: rows.iter().all(|r| r.ok),
@@ -75,13 +84,19 @@ fn line(r: &Run) -> String {
 /// The Markdown page of all runs, oldest first.
 pub fn table(runs: &[Run]) -> String {
     let mut md = String::from(
-        "# Computer evaluation scoreboard\n\nOne row per scenario: how many runs passed, the last run, the one before, and the change (time in ms, tool calls, person stepping in; negative is better).\n\n| scenario | runs | passed | rate | last | before | change |\n|---|---|---|---|---|---|---|\n",
+        "# Computer evaluation scoreboard\n\nOne row per scenario: how many runs passed, the last run, the one before, and the change (time in ms, tool calls, person stepping in; negative is better).\n\n| scenario | brain | runs | passed | rate | last | before | change |\n|---|---|---|---|---|---|---|---|\n",
     );
-    let mut names: Vec<&str> = runs.iter().map(|r| r.scenario.as_str()).collect();
+    let mut names: Vec<(&str, &str)> = runs
+        .iter()
+        .map(|r| (r.scenario.as_str(), r.brain.as_str()))
+        .collect();
     names.sort_unstable();
     names.dedup();
-    for name in names {
-        let of: Vec<&Run> = runs.iter().filter(|r| r.scenario == name).collect();
+    for (name, brain) in names {
+        let of: Vec<&Run> = runs
+            .iter()
+            .filter(|r| r.scenario == name && r.brain == brain)
+            .collect();
         let passed = of.iter().filter(|r| r.passed).count();
         let last = of[of.len() - 1];
         let before = of.len().checked_sub(2).map(|i| of[i]);
@@ -94,7 +109,7 @@ pub fn table(runs: &[Run]) -> String {
             )
         });
         md.push_str(&format!(
-            "| {name} | {} | {passed} | {}% | {} ({}) | {} | {change} |\n",
+            "| {name} | {brain} | {} | {passed} | {}% | {} ({}) | {} | {change} |\n",
             of.len(),
             passed * 100 / of.len(),
             line(last),
@@ -165,7 +180,10 @@ mod tests {
         assert!(first.passed);
         let second = of_rows("signup", "1205-1100", &[row("click", false, 200, "no")]);
         let md = table(&[first, second]);
-        assert!(md.contains("| signup | 2 | 1 | 50% | FAIL 0/1"), "{md}");
+        assert!(
+            md.contains("| signup | scripted | 2 | 1 | 50% | FAIL 0/1"),
+            "{md}"
+        );
         assert!(md.contains("-3000 ms, -3 calls, -1 person"), "{md}");
     }
 
@@ -182,7 +200,7 @@ mod tests {
         let lines = std::fs::read_to_string(dir.join("scoreboard.jsonl")).unwrap();
         assert_eq!(lines.lines().count(), 2);
         let md = std::fs::read_to_string(dir.join("scoreboard.md")).unwrap();
-        assert!(md.contains("| a | 2 | 2 | 100% |"), "{md}");
+        assert!(md.contains("| a | scripted | 2 | 2 | 100% |"), "{md}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

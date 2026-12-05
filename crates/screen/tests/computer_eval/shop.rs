@@ -15,7 +15,7 @@ use crate::harness::{Eval, Row, id_of, title_of};
 
 /// The shop: a sign-in form until someone signed in (kept by the browser), then a product, the cart, and a payment
 /// only a person confirms. The title says where it is.
-const SHOP: &str = r#"<!doctype html><meta charset=utf-8><title>Shop</title>
+pub const SHOP: &str = r#"<!doctype html><meta charset=utf-8><title>Shop</title>
 <style>body{font:18px sans-serif;margin:40px} label{display:block;margin:12px 0} input,button{font-size:18px}</style>
 <div id=login hidden><h1>登入商店</h1>
 <label>帳號 <input id=user aria-label="帳號" autofocus></label>
@@ -96,7 +96,7 @@ fn browser_switches() -> Vec<String> {
 }
 
 /// Before the Bot: the person signs in to the shop in their own browser, once, the way they always would.
-async fn person_signs_in(e: &mut Eval, url: &str) {
+pub async fn person_signs_in(e: &mut Eval, url: &str) {
     e.step(
         "(the person) open the shop in their browser",
         json!({"action":"open_app","app":"chromium","file":url}),

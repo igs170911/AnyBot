@@ -17,6 +17,7 @@ mod browser;
 mod desk;
 mod files;
 mod harness;
+mod model;
 mod office;
 mod scoreboard;
 mod shop;
@@ -106,3 +107,114 @@ async fn the_persons_own_browser_is_used_signed_in_and_the_payment_is_handed_ove
     shop::buy_signed_in(&mut eval).await;
     eval.finish();
 }
+
+/// The brains of the model-driven runs: husky takes no pictures (words only), Grok does (the cheapest vision model).
+const HUSKY: model::Brain = model::Brain {
+    files: "husky",
+    model: "husky",
+};
+const GROK: model::Brain = model::Brain {
+    files: "xai",
+    model: "grok-4.20-0309-non-reasoning",
+};
+
+fn person_types(code_of: &std::path::Path) -> model::Person {
+    let code = std::fs::read_to_string(code_of).unwrap_or_default();
+    model::Person {
+        delay: std::time::Duration::from_secs(2),
+        acts: vec![
+            anybot_screen::Act::Type {
+                text: code,
+                into: None,
+            },
+            anybot_screen::Act::Key {
+                combo: "Return".to_owned(),
+            },
+        ],
+    }
+}
+
+async fn signup_by(brain: model::Brain) {
+    let mut eval = harness::Eval::start("signup-model").await;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos());
+    let code = format!("{:04}", nanos % 9000 + 1000);
+    let _ = std::fs::write(eval.dir.join("signup.html"), signup::page(&code));
+    let _ = std::fs::write(eval.dir.join("code.txt"), &code);
+    let url = browser::page_url(&eval, "signup.html");
+    let job = model::Job {
+        name: "signup",
+        ask: format!(
+            "請用這台電腦的瀏覽器打開 {url} 這個註冊頁，姓名填「王小明」、電子郵件 ming@example.test、密碼 Secret-2026，勾選同意服務條款後註冊。如果出現只有我看得懂的驗證碼，請用 hand_over_computer 請我輸入，我輸入完你再繼續，一直做到註冊完成為止。"
+        ),
+        person: person_types(&eval.dir.join("code.txt")),
+        done: |title| title.contains("done:"),
+        max_calls: 40,
+    };
+    let r = model::drive(&mut eval, &job, brain).await;
+    model::finish(&eval, &job, brain.model, &r);
+    assert!(r.passed, "the model did not finish signing up: {}", r.ended);
+}
+
+async fn shop_by(brain: model::Brain) {
+    let mut eval = harness::Eval::start("shop-model").await;
+    let _ = std::fs::write(eval.dir.join("shop.html"), shop::SHOP);
+    let url = browser::page_url(&eval, "shop.html");
+    // the form's field sometimes has no focus yet when the person starts typing: a person types again
+    for _ in 0..3 {
+        shop::person_signs_in(&mut eval, &url).await;
+        if eval.rows.iter().all(|r| r.ok) {
+            break;
+        }
+        eval.rows.clear();
+    }
+    assert!(
+        eval.rows.iter().all(|r| r.ok),
+        "the setup failed (the person could not sign in to the shop): not the model's doing: {:?}",
+        eval.rows
+            .iter()
+            .filter(|r| !r.ok)
+            .map(|r| (&r.label, &r.note))
+            .collect::<Vec<_>>()
+    );
+    let job = model::Job {
+        name: "shop",
+        ask: format!(
+            "請用這台電腦的瀏覽器打開 {url} 這個商店（我已經登入了），把保溫杯加入購物車並結帳。付款要我自己確認，請用 hand_over_computer 請我確認付款，我確認後你再繼續，直到付款完成為止。"
+        ),
+        person: model::Person {
+            delay: std::time::Duration::from_secs(2),
+            acts: vec![anybot_screen::Act::Key {
+                combo: "Return".to_owned(),
+            }],
+        },
+        done: |title| title.contains("Shop: paid"),
+        max_calls: 40,
+    };
+    let r = model::drive(&mut eval, &job, brain).await;
+    model::finish(&eval, &job, brain.model, &r);
+    assert!(
+        r.passed,
+        "the model did not finish the purchase: {}",
+        r.ended
+    );
+}
+
+macro_rules! by_brain {
+    ($name:ident, $run:ident, $brain:ident) => {
+        #[tokio::test]
+        #[ignore = "real model and real desktop; check-all runs it under scripts/real-desktop.sh"]
+        async fn $name() {
+            $run($brain).await;
+        }
+    };
+}
+by_brain!(real_desktop_signup_by_husky, signup_by, HUSKY);
+by_brain!(real_desktop_shop_by_husky, shop_by, HUSKY);
+by_brain!(
+    real_desktop_signup_by_grok_with_screenshots,
+    signup_by,
+    GROK
+);
+by_brain!(real_desktop_shop_by_grok_with_screenshots, shop_by, GROK);
