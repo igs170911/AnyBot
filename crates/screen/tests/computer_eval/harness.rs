@@ -179,6 +179,27 @@ impl Eval {
         args: Value,
         check: impl Fn(&ToolOutput) -> Result<(), String>,
     ) -> ToolOutput {
+        self.run_step(label, args, &check, true).await
+    }
+
+    /// [`Eval::step`]; with `follow`, a check an action's words cannot show is made on the look that comes next.
+    fn run_step<'a>(
+        &'a mut self,
+        label: &'a str,
+        args: Value,
+        check: &'a dyn Fn(&ToolOutput) -> Result<(), String>,
+        follow: bool,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ToolOutput> + 'a>> {
+        Box::pin(self.run_step_inner(label, args, check, follow))
+    }
+
+    async fn run_step_inner(
+        &mut self,
+        label: &str,
+        args: Value,
+        check: &dyn Fn(&ToolOutput) -> Result<(), String>,
+        follow: bool,
+    ) -> ToolOutput {
         let n = self.rows.len() + 1;
         let (ctx, _stop) = self.setup.ctx(&format!("s{n}"));
         let before = SystemTime::now();
@@ -223,7 +244,7 @@ impl Eval {
             check(&out)
         };
         // an action answers in words (#538): what it was for is seen in the look a person takes next
-        let look_next = verdict.is_err() && !out.is_error && action != "screenshot";
+        let look_next = follow && verdict.is_err() && !out.is_error && action != "screenshot";
         let _ = std::fs::write(self.dir.join(format!("{n:02}.txt")), &out.text);
         let shot = self.keep_picture(n, label, before);
         eprintln!("{n:02} {label}: {} ({ms} ms)", verdict.is_ok());
@@ -248,7 +269,8 @@ impl Eval {
         });
         if look_next {
             let look = serde_json::json!({"action":"screenshot"});
-            let after = Box::pin(self.step(&format!("look after {label}"), look, &check)).await;
+            let label = format!("look after {label}");
+            let after = self.run_step(&label, look, check, false).await;
             let seen = self.rows.last().is_some_and(|r| r.ok);
             if let Some(r) = self.rows.get_mut(n - 1) {
                 r.ok = seen;
