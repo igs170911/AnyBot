@@ -13,6 +13,42 @@ const PHONE = { width: 390, height: 844 };
 // leave no workflow behind for the specs after this one
 test.afterEach(async ({ context }) => clearFlows(context));
 
+type Lit = { __lit?: number; __litId?: string };
+
+/**
+ * Count, in the page, every time a lit card shows (FR-wf-22): the glow lasts 2 s from the change, and a
+ * check after the chat beside has loaded can come after it is gone on a busy computer.
+ */
+async function countLit(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Lit;
+    w.__lit = 0;
+    let on = false;
+    new MutationObserver(() => {
+      const lit = document.querySelectorAll<HTMLElement>(".fl-card.lit");
+      const now = lit.length > 0;
+      if (now && !on) w.__lit = (w.__lit ?? 0) + 1;
+      const last = lit[lit.length - 1];
+      if (last) w.__litId = last.dataset.card;
+      on = now;
+    }).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+  });
+}
+
+const litSoFar = (page: Page) =>
+  page.evaluate(() => (window as unknown as Lit).__lit ?? 0);
+
+/** The card that was lit last. */
+const lastLit = async (page: Page) =>
+  page.locator(
+    `[data-card="${await page.evaluate(() => (window as unknown as Lit).__litId)}"]`,
+  );
+
 async function say(page: Page, text: string) {
   const box = page.getByLabel("訊息").last();
   await box.fill(text);
@@ -48,6 +84,7 @@ test("a real Bot makes a workflow in the chat: the canvas opens beside it, its c
   const bot = await realBot(context, "畫布小幫手");
   try {
     await page.setViewportSize(DESK);
+    await countLit(page);
     await page.goto(`/#/chat/${bot}`);
     await expect(page).toHaveURL(new RegExp(`#/chat/${bot}/\\d+`));
     // FR-wf-21, FR-wf-22: the canvas opens with this conversation beside it
@@ -65,7 +102,7 @@ test("a real Bot makes a workflow in the chat: the canvas opens beside it, its c
     const cards = page.locator("[data-card]");
     await expect.poll(() => cards.count()).toBeGreaterThanOrEqual(3);
     const made = await cards.count();
-    await expect(page.locator(".fl-card.lit").first()).toBeVisible();
+    await expect.poll(() => litSoFar(page)).toBeGreaterThanOrEqual(1);
     // FR-wf-14: the Bot's sticky note is signed with its name
     await expect(page.locator(".fl-note.sticky")).toContainText("畫布小幫手");
     await page.screenshot({ path: `${DIR}/beside-lit-1440.png` });
@@ -74,6 +111,7 @@ test("a real Bot makes a workflow in the chat: the canvas opens beside it, its c
     });
 
     // typed beside the canvas: 「這個」 is the open one (FR-wf-22), the new card lights
+    const before = await litSoFar(page);
     await say(
       page,
       "Use the workflow tool: add one output step at the end of this workflow that notifies me. Do not ask me anything.",
@@ -81,12 +119,12 @@ test("a real Bot makes a workflow in the chat: the canvas opens beside it, its c
     await expect
       .poll(() => cards.count(), { timeout: 180_000 })
       .toBeGreaterThan(made);
-    await expect(page.locator(".fl-card.lit").first()).toBeVisible();
+    await expect.poll(() => litSoFar(page)).toBeGreaterThan(before);
     // the new card is brought into view, left of the chat
     const chatLeft = (await side.boundingBox())?.x ?? 0;
     await expect
       .poll(async () => {
-        const b = await page.locator(".fl-card.lit").last().boundingBox();
+        const b = await (await lastLit(page)).boundingBox();
         return b ? b.x + b.width <= chatLeft : false;
       })
       .toBeTruthy();

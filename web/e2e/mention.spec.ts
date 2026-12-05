@@ -5,14 +5,15 @@ import { login, makeBot, SCREENS } from "./helpers";
 async function checkTag(page: Page, scope: string, name: string, id: number) {
   const tag = page.locator(`${scope} a.mention`, { hasText: name }).first();
   await expect(tag).toBeVisible();
-  const look = await tag.evaluate((el) => {
-    const s = getComputedStyle(el);
-    return { bg: s.backgroundColor, color: s.color };
-  });
-  expect(look.bg).toBe("rgba(0, 0, 0, 0)");
-  expect(look.color).not.toBe(
-    await page.evaluate(() => getComputedStyle(document.body).color),
-  );
+  // asked again until it holds: the message may draw again (and the old tag leave the page, with no style) in between
+  const look = () =>
+    tag.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { bg: s.backgroundColor, color: s.color };
+    });
+  await expect.poll(async () => (await look()).bg).toBe("rgba(0, 0, 0, 0)");
+  const body = await page.evaluate(() => getComputedStyle(document.body).color);
+  await expect.poll(async () => (await look()).color).not.toBe(body);
   await expect(tag).toHaveAttribute("href", `#/chat/${id}`);
   return tag;
 }

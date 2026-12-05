@@ -147,13 +147,17 @@ test("model_without_vision_asked_again_without_picture", async ({
   page,
   context,
 }) => {
+  test.setTimeout(150_000);
   try {
     await login(context);
     await makeBot(context, "盲甲", ["husky"]);
     await openChat(page, "盲甲");
     await pastePicture(page);
     await expect(page.locator(".chips .file-thumb")).toBeVisible();
-    await box(page).fill("看圖");
+    // a plain answer is asked for: a real model given 「看圖」 alone may ask back what to look at
+    await box(page).fill(
+      "說一句話描述這張圖；看不到圖就只回「看不到圖」。不要問我問題，也不要用任何工具。",
+    );
     await box(page).press("Enter");
     await expect(page.locator(".reply .text")).not.toHaveText("", {
       timeout: 60_000,
@@ -164,7 +168,9 @@ test("model_without_vision_asked_again_without_picture", async ({
     });
     // remembered: the next picture is not even tried
     await pastePicture(page);
-    await box(page).fill("再一張");
+    await box(page).fill(
+      "再一張：一樣只回一句話，看不到就只回「看不到圖」。不要問我問題，也不要用任何工具。",
+    );
     await box(page).press("Enter");
     await expect(page.locator(".reply .text")).toHaveCount(2, {
       timeout: 60_000,

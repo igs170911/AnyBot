@@ -1,4 +1,4 @@
-import type { PointerEvent } from "react";
+import { memo, type PointerEvent } from "react";
 import { useT } from "../../i18n";
 import type { Graph } from "../../lib/api/flows";
 import { type Box, CARD_H, CARD_W, graphBounds, type Pt } from "./geometry";
@@ -24,6 +24,38 @@ export function mapToWorld(box: Box, mx: number, my: number): Pt {
   const s = Math.min(MAP_W / box.w, MAP_H / box.h);
   return { x: box.x + mx / s, y: box.y + my / s };
 }
+
+/**
+ * The notes and cards at their places on the canvas: the minimap scales and moves them as one, so a pan
+ * or a zoom changes one attribute, not one per card (NFR-wf-1). A note is never thinner than 2 px (its
+ * outline does not scale).
+ */
+const Shapes = memo(function Shapes({ graph }: { graph: Graph }) {
+  return (
+    <>
+      {graph.notes.map((n) => (
+        <rect
+          key={n.id}
+          className="fl-map-note"
+          x={n.x}
+          y={n.y}
+          width={n.w}
+          height={n.h}
+        />
+      ))}
+      {graph.nodes.map((n) => (
+        <rect
+          key={n.id}
+          className="fl-map-card"
+          x={n.x}
+          y={n.y}
+          width={CARD_W}
+          height={CARD_H}
+        />
+      ))}
+    </>
+  );
+});
 
 /** Bottom left: the whole canvas small, the screen as a frame; click or drag to go there. */
 export function Minimap({
@@ -63,32 +95,9 @@ export function Minimap({
       }}
       onPointerMove={move}
     >
-      {graph.notes.map((n) => {
-        const p = at(n.x, n.y);
-        return (
-          <rect
-            key={n.id}
-            className="fl-map-note"
-            x={p.x}
-            y={p.y}
-            width={Math.max(n.w * s, 2)}
-            height={Math.max(n.h * s, 2)}
-          />
-        );
-      })}
-      {graph.nodes.map((n) => {
-        const p = at(n.x, n.y);
-        return (
-          <rect
-            key={n.id}
-            className="fl-map-card"
-            x={p.x}
-            y={p.y}
-            width={CARD_W * s}
-            height={CARD_H * s}
-          />
-        );
-      })}
+      <g transform={`scale(${s}) translate(${-box.x} ${-box.y})`}>
+        <Shapes graph={graph} />
+      </g>
       <rect
         className="fl-map-view"
         {...frame(tl.x, tl.y, (size.w / view.z) * s, (size.h / view.z) * s)}

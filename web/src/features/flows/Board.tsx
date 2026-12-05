@@ -1,4 +1,11 @@
-import { type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
@@ -197,6 +204,14 @@ export function Board({
   };
 
   const reach = useMemo(() => reachable(graph), [graph]);
+  // the same functions on every draw, so a pan or a zoom redraws no note (NFR-wf-1)
+  const noteNow = useRef(notes);
+  noteNow.current = notes;
+  const setNoteText = useCallback(
+    (id: NodeId, text: string) => noteNow.current.setText(id, text),
+    [],
+  );
+  const doneNote = useCallback(() => noteNow.current.setEditing(null), []);
   // the same text object for an unchanged card, so a drag redraws one card
   const cache = useRef<{ bots: Bot[]; texts: WeakMap<FlowNode, CardText> }>({
     bots,
@@ -243,8 +258,8 @@ export function Board({
           editing={notes.editing}
           hits={hits}
           lit={lit}
-          setText={notes.setText}
-          done={() => notes.setEditing(null)}
+          setText={setNoteText}
+          done={doneNote}
         />
         <Preview gest={gest} />
         <Edges
