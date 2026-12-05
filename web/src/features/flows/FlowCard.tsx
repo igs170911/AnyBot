@@ -4,8 +4,10 @@ import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
 import type { FlowNode } from "../../lib/api/flows";
+import { whenText } from "../../lib/scheduleRule";
+import { useNextTime } from "../../lib/useNextTime";
 import { type Status, StatusPill } from "../../ui/StatusPill";
-import { type CardText, KIND_ICON } from "./cardText";
+import { type CardText, iconOf, ruleOfNode } from "./cardText";
 
 const PILL: Record<StepState, Status> = {
   done: "ok",
@@ -41,7 +43,13 @@ export const FlowCard = memo(function FlowCard({
   hit?: boolean;
 }) {
   const t = useT();
-  const Icon = KIND_ICON[node.type];
+  const Icon = iconOf(node);
+  // a timed trigger shows when it runs next (wiki 19 ui-v9-auto-flow)
+  const { next } = useNextTime(ruleOfNode(node));
+  const sub =
+    next !== null && ruleOfNode(node)
+      ? t("flows.nextAt", { when: whenText(next, Date.now(), t) })
+      : text.sub;
   const face =
     text.bot === undefined ? undefined : bots.find((b) => b.id === text.bot);
   const cls = [
@@ -82,8 +90,8 @@ export const FlowCard = memo(function FlowCard({
           <div className="fl-card-title">{text.title}</div>
           {text.error ? (
             <div className="fl-card-error">{text.error}</div>
-          ) : text.sub ? (
-            <div className="fl-card-sub">{text.sub}</div>
+          ) : sub ? (
+            <div className="fl-card-sub">{sub}</div>
           ) : null}
         </div>
       </div>

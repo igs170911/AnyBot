@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { CalendarClock, Plus } from "lucide-react";
 import { useState } from "react";
 import { t as tr, useT } from "../../i18n";
 import type { CardType } from "../../lib/api/flows";
@@ -10,27 +10,34 @@ import { KIND_ICON } from "./cardText";
 /**
  * The four groups of 「＋ 新增節點」 (FR-wf-3). The trigger group holds the
  * kinds of start a workflow can have; picking one changes the one trigger
- * (定時 and Webhook join it with #130 and #133).
+ * (手動 or 定時; Webhook joins it with #133).
  */
+export type PaletteKind = CardType | "schedule";
+
 export const GROUPS: {
   id: "trigger" | "input" | "step" | "flow";
-  kinds: CardType[];
+  kinds: PaletteKind[];
 }[] = [
-  { id: "trigger", kinds: ["trigger"] },
+  { id: "trigger", kinds: ["trigger", "schedule"] },
   { id: "input", kinds: ["prompt", "material"] },
   { id: "step", kinds: ["bot", "model"] },
   { id: "flow", kinds: ["check", "approve", "output"] },
 ];
 
 /** The name a palette line shows: the trigger line is the kind of start. */
-export function paletteName(kind: CardType): string {
-  return kind === "trigger" ? tr("flows.manual") : tr(`flows.kind.${kind}`);
+export function paletteName(kind: PaletteKind): string {
+  if (kind === "trigger") return tr("flows.manual");
+  if (kind === "schedule") return tr("flows.scheduled");
+  return tr(`flows.kind.${kind}`);
 }
+
+const paletteIcon = (k: PaletteKind) =>
+  k === "schedule" ? CalendarClock : KIND_ICON[k];
 
 /** The groups and kinds a search leaves (by name or group name). */
 export function paletteMatch(
   q: string,
-  name: (k: CardType) => string,
+  name: (k: PaletteKind) => string,
   group: (g: string) => string,
 ) {
   const needle = q.trim().toLowerCase();
@@ -46,7 +53,7 @@ export function paletteMatch(
 }
 
 /** 「＋ 新增節點」 and its searchable panel. */
-export function NodePalette({ add }: { add: (kind: CardType) => void }) {
+export function NodePalette({ add }: { add: (kind: PaletteKind) => void }) {
   const t = useT();
   const pop = usePopover<HTMLDivElement>({ side: "above", align: "end" });
   const [q, setQ] = useState("");
@@ -54,7 +61,7 @@ export function NodePalette({ add }: { add: (kind: CardType) => void }) {
   const groups = paletteMatch(q, name, (g) =>
     t(`flows.group.${g}` as "flows.group.flow"),
   );
-  const pick = (k: CardType) => {
+  const pick = (k: PaletteKind) => {
     pop.setOpen(false);
     setQ("");
     add(k);
@@ -91,7 +98,7 @@ export function NodePalette({ add }: { add: (kind: CardType) => void }) {
               <h3>{t(`flows.group.${g.id}`)}</h3>
               <div className="fl-palette-grid">
                 {g.kinds.map((k) => {
-                  const Icon = KIND_ICON[k];
+                  const Icon = paletteIcon(k);
                   return (
                     <Button
                       key={k}

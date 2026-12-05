@@ -385,6 +385,32 @@ impl Db {
         .await
     }
 
+    /// Delete every rule (the template's and each Bot's) whose note is one of `notes`; how many went.
+    pub async fn gate_delete_noted(&self, notes: Vec<String>) -> Result<usize> {
+        self.write(move |conn| {
+            let tx = conn.transaction()?;
+            let mut owners: Vec<i64> = Vec::new();
+            let mut gone = 0;
+            for note in &notes {
+                let mut q = tx.prepare("SELECT DISTINCT bot_id FROM gate_rules WHERE note = ?1")?;
+                let found: Vec<i64> = q
+                    .query_map([note], |r| r.get(0))?
+                    .collect::<rusqlite::Result<_>>()?;
+                drop(q);
+                owners.extend(found);
+                gone += tx.execute("DELETE FROM gate_rules WHERE note = ?1", [note])?;
+            }
+            owners.sort_unstable();
+            owners.dedup();
+            for owner in owners {
+                changed(&tx, owner)?;
+            }
+            tx.commit()?;
+            Ok(gone)
+        })
+        .await
+    }
+
     /// The Bot a rule belongs to.
     pub async fn gate_rule_owner(&self, id: i64) -> Result<Option<i64>> {
         self.read(move |conn| {

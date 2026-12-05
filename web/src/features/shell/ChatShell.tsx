@@ -120,7 +120,9 @@ export function ChatShell(props: {
       (props.view === "" || props.view === "chat"),
   });
   const viewLabel = VIEWS.find(
-    (v) => v.id === (props.view === "usage" ? "activity" : props.view),
+    (v) =>
+      v.id === (props.view === "usage" ? "activity" : props.view) ||
+      v.also?.includes(props.view),
   )?.label;
   const page = bot ? null : props.page(props.view, bots ?? []);
   const title = viewLabel ? t(viewLabel) : "";

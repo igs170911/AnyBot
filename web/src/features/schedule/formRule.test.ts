@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { fieldsOf, ruleOf } from "../../lib/scheduleRule";
 import { NOW } from "./fixtures.testutil";
-import { fieldsOf, graphOf, nameOf, newForm, ruleOf } from "./formRule";
+import { graphOf, nameOf, newForm } from "./formRule";
 
 describe("the 「＋ 排程」 form", () => {
   // FR-sch-18, FR-sch-2
