@@ -41,7 +41,9 @@ async fn live(
             move |body| {
                 let state = input.clone();
                 async move {
-                    let _ = super::apply_input(&state, id, body).await;
+                    super::apply_input(&state, id, body)
+                        .await
+                        .map_err(|e| e.code().to_owned())
                 }
             },
         )

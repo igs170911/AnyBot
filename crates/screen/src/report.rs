@@ -8,6 +8,7 @@ use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
 use crate::frame::shown_small;
+use crate::marks::marked;
 use crate::screen::Seen;
 use crate::table::{MAX_ELEMENTS, shown_rect};
 use crate::words;
@@ -102,7 +103,9 @@ pub(crate) async fn report(
     lines: &[String],
     remind: bool,
 ) -> ToolOutput {
-    let (png, ext, w, h) = shown_small(&seen.shot.frame);
+    // the model's picture has the numbers of the list drawn on it (#555)
+    let picture = marked(&seen.shot.frame, &seen.view.0, seen.scale);
+    let (png, ext, w, h) = shown_small(&picture);
     let mut text: Vec<String> = lines.to_vec();
     text.extend(delta_lines(seen, remind));
     let front = &seen.shot.front;

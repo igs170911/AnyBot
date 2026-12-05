@@ -37,7 +37,8 @@ impl Browser {
     async fn tab_state(&self, thread: i64, page: &Page) -> Value {
         let (url, title) = page.url_title().await;
         let tabs = self.thread_tabs(thread).await;
-        json!({ "live": true, "url": url, "title": title, "taken": self.is_taken(thread), "tabs": tabs })
+        let refused = self.refused(thread);
+        json!({ "live": true, "url": url, "title": title, "taken": self.is_taken(thread), "tabs": tabs, "refused": refused })
     }
 
     /// Keep the viewer told what the tab shows, and end when the thread's tab is another one (`true`) or

@@ -27,6 +27,11 @@ pub trait LiveBrowser: Send + Sync {
     fn follow(&self, thread: i64, out: mpsc::Sender<(&'static str, Value)>) -> BoxFuture<'_, ()>;
     /// What the person clicked, turned or typed in the live view of that tab.
     fn input(&self, thread: i64, input: Value) -> BoxFuture<'_, Result<(), String>>;
+    /// Delete the browser profiles of every Bot not in `alive` (the host deleted it).
+    fn keep_bots(&self, alive: Vec<i64>) -> BoxFuture<'_, ()> {
+        let _ = alive;
+        Box::pin(async {})
+    }
 }
 
 /// Send the events of the tab of `thread` to the host as stream frames until the task is dropped.

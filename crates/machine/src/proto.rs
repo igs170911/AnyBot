@@ -131,6 +131,9 @@ pub enum Msg {
     },
     /// Host to hand: stop the call.
     Cancel { id: String },
+    /// Host to hand: the Bots that exist; the browser profiles of any other Bot are deleted (a deleted
+    /// Bot takes its logins on the hands with it). Sent when a Bot is deleted and at every connection.
+    Bots { alive: Vec<i64> },
     /// Hand to host: a question about call `id` that only the host can answer (the `ask` module).
     Ask {
         id: String,

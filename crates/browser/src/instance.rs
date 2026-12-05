@@ -8,7 +8,7 @@ use tokio::process::Child;
 
 use crate::cdp::Cdp;
 use crate::error::{Error, Result};
-use crate::launch::launch;
+use crate::launch::{Display, launch};
 
 /// How long the browser gets to quit before it is killed.
 const QUIT_WAIT: Duration = Duration::from_secs(3);
@@ -27,6 +27,7 @@ pub struct Tab {
 pub struct Instance {
     cdp: Cdp,
     child: Child,
+    display: Display,
 }
 
 fn text<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
@@ -56,7 +57,13 @@ impl Instance {
         Ok(Self {
             cdp,
             child: launched.child,
+            display: launched.display,
         })
+    }
+
+    /// Where its windows are: on its own screen, or none (headless, and why).
+    pub fn display(&self) -> Display {
+        self.display
     }
 
     /// The process group the browser and its helper processes run in.
@@ -79,7 +86,12 @@ impl Instance {
         let mut events = self.cdp.subscribe();
         let made = self
             .cdp
-            .call("Target.createTarget", json!({ "url": "about:blank" }), None)
+            // a window of its own: a tab behind another one is hidden, and its pictures stop
+            .call(
+                "Target.createTarget",
+                json!({ "url": "about:blank", "newWindow": true }),
+                None,
+            )
             .await?;
         let target_id = text(&made, "targetId")?.to_owned();
         let wait = async {

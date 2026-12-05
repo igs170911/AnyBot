@@ -188,9 +188,8 @@ describe("LiveDrawer", () => {
       { key: "a" },
     );
     expect(lastSock().send).toHaveBeenLastCalledWith({
-      type: "key",
-      key: "a",
-      mods: [],
+      type: "text",
+      text: "a",
     });
     expect(take).toHaveBeenCalledTimes(1);
     fireEvent.click(

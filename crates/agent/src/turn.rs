@@ -51,6 +51,8 @@ mod reply;
 mod reply_tests;
 #[cfg(test)]
 mod secret_tests;
+#[cfg(test)]
+mod shots_tests;
 mod start;
 #[cfg(test)]
 mod tests;

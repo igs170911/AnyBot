@@ -2,8 +2,10 @@ import { ArrowLeft, ArrowRight, Layers, RotateCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { LiveState, LiveTab } from "../../lib/browserLive";
+import { codedText } from "../../lib/codedText";
 import type { LiveInput } from "../../lib/liveInput";
 import { Button } from "../../ui/Button";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { IconButton } from "../../ui/IconButton";
 import { MENU, MenuItem } from "../../ui/Menu";
 import { TextField } from "../../ui/TextField";
@@ -68,7 +70,8 @@ function TabList({
 
 /**
  * Above the picture of the Bot's browser: back, forward, reload, the address (Enter goes there, after the
- * same permission question the Bot's own open has) and the tabs of the conversation. Any of it takes the tab over.
+ * same permission question the Bot's own open has; when it is not opened, the reason shows under the bar) and the
+ * tabs of the conversation. Any of it takes the tab over.
  */
 export function BrowserToolbar({
   state,
@@ -85,58 +88,61 @@ export function BrowserToolbar({
   const nav = (op: "back" | "forward" | "reload") => () =>
     drive({ type: "nav", op });
   return (
-    <div className="live-bar">
-      <IconButton
-        icon={ArrowLeft}
-        label={t("threads.live.bar.back")}
-        onClick={nav("back")}
-      />
-      <IconButton
-        icon={ArrowRight}
-        label={t("threads.live.bar.forward")}
-        onClick={nav("forward")}
-      />
-      <IconButton
-        icon={RotateCw}
-        label={t("threads.live.bar.reload")}
-        onClick={nav("reload")}
-      />
-      <form
-        className="live-address"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (typing?.trim()) drive({ type: "nav", op: "go", url: typing });
-          setTyping(null);
-        }}
-      >
-        <TextField
-          aria-label={t("threads.live.bar.address")}
-          value={typing ?? state.url ?? ""}
-          title={state.title}
-          onChange={(e) => setTyping(e.target.value)}
-          onFocus={(e) => e.target.select()}
-          onBlur={() => setTyping(null)}
+    <>
+      <div className="live-bar">
+        <IconButton
+          icon={ArrowLeft}
+          label={t("threads.live.bar.back")}
+          onClick={nav("back")}
         />
-      </form>
-      <Button
-        ref={anchor}
-        variant="ghost"
-        size="sm"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Layers size={16} aria-hidden="true" />
-        {t("threads.live.bar.tabs", { n: tabs.length })}
-      </Button>
-      {open ? (
-        <TabList
-          tabs={tabs}
-          drive={drive}
-          anchor={anchor}
-          close={() => setOpen(false)}
+        <IconButton
+          icon={ArrowRight}
+          label={t("threads.live.bar.forward")}
+          onClick={nav("forward")}
         />
-      ) : null}
-    </div>
+        <IconButton
+          icon={RotateCw}
+          label={t("threads.live.bar.reload")}
+          onClick={nav("reload")}
+        />
+        <form
+          className="live-address"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (typing?.trim()) drive({ type: "nav", op: "go", url: typing });
+            setTyping(null);
+          }}
+        >
+          <TextField
+            aria-label={t("threads.live.bar.address")}
+            value={typing ?? state.url ?? ""}
+            title={state.title}
+            onChange={(e) => setTyping(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            onBlur={() => setTyping(null)}
+          />
+        </form>
+        <Button
+          ref={anchor}
+          variant="ghost"
+          size="sm"
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <Layers size={16} aria-hidden="true" />
+          {t("threads.live.bar.tabs", { n: tabs.length })}
+        </Button>
+        {open ? (
+          <TabList
+            tabs={tabs}
+            drive={drive}
+            anchor={anchor}
+            close={() => setOpen(false)}
+          />
+        ) : null}
+      </div>
+      {state.refused ? <ErrorNote text={codedText(state.refused)} /> : null}
+    </>
   );
 }

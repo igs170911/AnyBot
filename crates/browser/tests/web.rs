@@ -14,12 +14,16 @@ mod instance;
 mod live;
 #[path = "web/perf.rs"]
 mod perf;
+#[path = "web/perf_input.rs"]
+mod perf_input;
 #[path = "web/pool.rs"]
 mod pool;
 #[path = "web/popup.rs"]
 mod popup;
 #[path = "web/post.rs"]
 mod post;
+#[path = "web/real_sites.rs"]
+mod real_sites;
 #[path = "web/search.rs"]
 mod search;
 #[path = "web/secrets.rs"]

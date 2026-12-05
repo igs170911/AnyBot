@@ -204,6 +204,8 @@ impl Turn<'_> {
                 role: Role::User,
                 content: results,
             });
+            // only the newest pictures stay in what the model reads (#555)
+            crate::prompt::shots::prune(&mut self.messages);
         }
         if let Some(why) = stuck {
             return Ok(Phase::Paused(Pause::Stuck(why)));

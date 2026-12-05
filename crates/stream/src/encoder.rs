@@ -59,7 +59,11 @@ impl H264 {
             .rate_control_mode(RateControlMode::Bitrate)
             .bitrate(BitRate::from_bps(KBPS * 1000))
             .max_frame_rate(FrameRate::from_hz(FPS))
-            .skip_frames(false);
+            // screen content does not support these two (Cisco turns them off and says so on every start)
+            .adaptive_quantization(false)
+            .background_detection(false)
+            // the bit rate only holds when the encoder may drop a picture; a dropped one comes back empty
+            .skip_frames(true);
         Cisco::with_api_config(api, cfg)
             .map(Self)
             .map_err(|e| Error::Encode(e.to_string()))

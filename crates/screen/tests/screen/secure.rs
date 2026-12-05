@@ -19,10 +19,15 @@ async fn a_card_number_and_a_code_are_covered_in_the_text_and_in_the_picture() {
     assert!(out.text.contains("驗證碼"), "{}", out.text);
     // the number's box (20,20,400,30) and the code's (130,80,100,30), shown at 1024 of 1280
     let (pw, _, px) = decode(&file_of(&w, &out).await);
-    let at = |x: usize, y: usize| px[(y * pw + x) * 4..(y * pw + x) * 4 + 3].to_vec();
-    assert_eq!(at(100, 20), [0, 0, 0]);
-    assert_eq!(at(150, 70), [0, 0, 0]);
-    assert_ne!(at(500, 300), [0, 0, 0]);
+    // (the picture with its numbers drawn may be a JPEG: black is "nearly black")
+    let dark = |x: usize, y: usize| {
+        px[(y * pw + x) * 4..(y * pw + x) * 4 + 3]
+            .iter()
+            .all(|c| *c < 16)
+    };
+    assert!(dark(100, 20));
+    assert!(dark(150, 70));
+    assert!(!dark(500, 300));
 }
 
 // FR-scr-4

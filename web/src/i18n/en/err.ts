@@ -230,6 +230,14 @@ export const err: Messages["err"] = {
   screen_stream: "The live picture could not start: {why}",
   browser_not_taken: "Take over first",
   browser_input: "That input could not be sent",
+  browser_url_bad:
+    'Not opened: "{url}" is not a full address (it needs http:// or https://)',
+  browser_url_metadata:
+    "Not opened: {url} is a cloud metadata address, never reached",
+  browser_url_port: "Not opened: {url} uses a Docker port, never reached",
+  browser_url_denied:
+    "Not opened {url}: the permission settings refused it ({why})",
+  input_timeout: "The page did not answer in time; that input was not sent",
   service_gone: "This service no longer exists",
   kind_temporary: "The service is busy, please try again shortly",
   kind_quota_exceeded: "The quota is used up",

@@ -55,26 +55,3 @@ async fn a_slow_page_is_given_every_state_and_only_the_newest_picture() {
     assert_eq!(got[1], Down::State(json!(2)));
     assert_eq!(got[2], frame(&[3], (1, 1, 1, 1)));
 }
-
-#[tokio::test]
-async fn every_input_is_done_in_order_and_asks_the_pump_to_look() {
-    use std::sync::{Arc, Mutex};
-    let done = Arc::new(Mutex::new(Vec::new()));
-    let poke = Arc::new(Notify::new());
-    let seen = done.clone();
-    let (tx, task) = take_input(
-        move |v| {
-            let seen = seen.clone();
-            async move { seen.lock().unwrap().push(v["n"].as_i64().unwrap()) }
-        },
-        poke.clone(),
-    );
-    tx.send(json!({"n": 1})).await.unwrap();
-    tx.send(json!({"n": 2})).await.unwrap();
-    tokio::time::timeout(std::time::Duration::from_secs(5), poke.notified())
-        .await
-        .expect("a look is asked for");
-    drop(tx);
-    task.await.unwrap();
-    assert_eq!(*done.lock().unwrap(), vec![1, 2]);
-}

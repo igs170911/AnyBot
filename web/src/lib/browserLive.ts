@@ -6,6 +6,8 @@ export type LiveState = {
   title?: string;
   /** The person is driving the tab. */
   taken?: boolean;
+  /** Why the address the person typed last was not opened (`@i18n:…`), until they steer again. */
+  refused?: string | null;
   /** Every tab of the conversation, the one shown marked. */
   tabs?: LiveTab[];
 };

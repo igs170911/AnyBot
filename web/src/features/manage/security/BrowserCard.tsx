@@ -48,6 +48,13 @@ export function BrowserCard() {
   return (
     <Section
       title={t("security.browser.title")}
+      hint={
+        data?.headless === "mac"
+          ? t("security.browser.headlessMac")
+          : data?.headless === "no_screen"
+            ? t("security.browser.headlessNoScreen")
+            : undefined
+      }
       action={
         <Button size="sm" onClick={() => setAdding(true)}>
           <Plus size={16} aria-hidden="true" />

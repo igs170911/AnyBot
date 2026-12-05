@@ -166,6 +166,55 @@ impl Db {
     }
 }
 
+impl Db {
+    /// Delete the profiles only `bot_id` uses (a Bot that is deleted takes its logins with it,
+    /// #532); the ones other Bots use too stay. The ids of the deleted ones, for their folders.
+    pub async fn delete_own_browser_profiles(&self, bot_id: i64) -> Result<Vec<i64>> {
+        self.write(move |c| {
+            let tx = c.unchecked_transaction()?;
+            let ids: Vec<i64> = {
+                let mut st = tx.prepare(
+                    "SELECT profile_id FROM bot_browser_profiles WHERE bot_id = ?1
+                     AND profile_id NOT IN
+                       (SELECT profile_id FROM bot_browser_profiles WHERE bot_id <> ?1)
+                     ORDER BY profile_id",
+                )?;
+                st.query_map([bot_id], |r| r.get(0))?
+                    .collect::<rusqlite::Result<_>>()?
+            };
+            for id in &ids {
+                tx.execute(
+                    "DELETE FROM bot_browser_profiles WHERE profile_id = ?1",
+                    [id],
+                )?;
+                tx.execute("DELETE FROM browser_profiles WHERE id = ?1", [id])?;
+            }
+            tx.execute(
+                "DELETE FROM bot_browser_profiles WHERE bot_id = ?1",
+                [bot_id],
+            )?;
+            tx.commit()?;
+            Ok(ids)
+        })
+        .await
+    }
+}
+
+impl Db {
+    /// The Bots that have a browser profile (on a hand, the host's Bots that used its browser).
+    pub async fn browser_profile_bots(&self) -> Result<Vec<i64>> {
+        self.read(|c| {
+            let mut st =
+                c.prepare("SELECT DISTINCT bot_id FROM bot_browser_profiles ORDER BY bot_id")?;
+            let ids = st
+                .query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            Ok(ids)
+        })
+        .await
+    }
+}
+
 fn bot_profiles(c: &Connection, bot_id: i64) -> Result<Vec<BrowserProfile>> {
     let mut st = c.prepare(
         "SELECT p.id, p.name, p.created_ms FROM browser_profiles p

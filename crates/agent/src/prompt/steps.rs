@@ -206,7 +206,13 @@ impl Calls {
 
     /// A tool finished; its result is old enough to be collapsed if its seq
     /// is below `collapse`.
-    pub fn finished(&mut self, e: &Event, collapse: u64, out: &mut Vec<Message>) {
+    pub fn finished(
+        &mut self,
+        e: &Event,
+        collapse: u64,
+        files: &super::Files,
+        out: &mut Vec<Message>,
+    ) {
         let b = body(e);
         let id = text(&b, "id");
         self.open.retain(|o| *o != id);
@@ -215,11 +221,16 @@ impl Calls {
             content = collapsed_note(e.seq);
         }
         let ok = matches!(b.get("outcome").and_then(Value::as_str), Some("done"));
-        let part = Part::ToolResult {
+        let mut parts = vec![Part::ToolResult {
             id,
             content,
             is_error: !ok,
-        };
-        super::push_parts(out, Role::User, vec![part]);
+        }];
+        // a picture the tool took goes with it (the newest few; older ones are a line) (#555)
+        parts.extend(
+            b.get("detail")
+                .and_then(|d| super::shots::part_for(e.seq, d, files)),
+        );
+        super::push_parts(out, Role::User, parts);
     }
 }

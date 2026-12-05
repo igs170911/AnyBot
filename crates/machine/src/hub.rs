@@ -1,6 +1,7 @@
 //! The host's side: who is connected, the pairing and the handshake, the heartbeat.
 
 mod asked;
+mod bots;
 mod call;
 mod recheck;
 mod watch;
@@ -350,6 +351,7 @@ impl Hub {
         }
         let _ = db.touch_machine(machine.id, now_ms()).await;
         let _ = self.inner.changes.send(machine.id);
+        self.send_bots_to(&live.out).await;
         self.run(&live, &mut link, out_rx).await;
         {
             let mut map = lock(&self.inner.live);

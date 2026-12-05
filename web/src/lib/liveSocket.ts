@@ -34,6 +34,17 @@ export function readFrame(data: ArrayBuffer): LiveFrame | null {
   };
 }
 
+/** What the server tells besides the state: an input that did not go through. */
+type Notice = { notice: "input_failed"; code: string };
+
+function isNotice(v: unknown): v is Notice {
+  return (
+    typeof v === "object" &&
+    v !== null &&
+    (v as { notice?: unknown }).notice === "input_failed"
+  );
+}
+
 function parseState<S>(text: string): S | null {
   try {
     return JSON.parse(text) as S;
@@ -48,7 +59,12 @@ function parseState<S>(text: string): S | null {
  */
 export function openLiveSocket<S>(
   path: string,
-  on: { state: (s: S) => void; frame: (f: LiveFrame) => void },
+  on: {
+    state: (s: S) => void;
+    frame: (f: LiveFrame) => void;
+    /** An input of the person did not go through: `code` is the server's error code. */
+    failed?: (code: string) => void;
+  },
 ): LiveSocket {
   let ws: WebSocket | null = null;
   let closed = false;
@@ -59,8 +75,9 @@ export function openLiveSocket<S>(
     socket.binaryType = "arraybuffer";
     socket.onmessage = (e: MessageEvent<string | ArrayBuffer>) => {
       if (typeof e.data === "string") {
-        const s = parseState<S>(e.data);
-        if (s) on.state(s);
+        const s = parseState<S | Notice>(e.data);
+        if (isNotice(s)) on.failed?.(s.code);
+        else if (s) on.state(s);
         return;
       }
       const f = readFrame(e.data);
