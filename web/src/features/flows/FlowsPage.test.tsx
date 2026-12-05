@@ -189,7 +189,7 @@ describe("FlowsPage", () => {
     routes({ "GET /flows": { flows: [] } });
     const { container } = render(<FlowsPage bots={[]} />);
     await waitFor(() => expect(screen.getByText("還沒有工作流")).toBeTruthy());
-    expect(container.querySelector(".pg-head h1")?.textContent).toBe("工作流");
+    expect(container.querySelector(".pg-head h1")?.textContent).toBe("自動化");
     expect(container.querySelector(".fl-empty .ui-empty button")).toBeTruthy();
     expect(container.querySelector(".fl-top")).toBeNull();
   });

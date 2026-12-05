@@ -195,7 +195,12 @@ impl AgentHands {
             };
             self.db.import_file(src, f, true).await.map_err(fail)?;
         }
-        // telling the person (out.notify) is the push work of #133
+        if out.notify {
+            // the push watcher tells the devices (FR-wf-9, #133)
+            let body = json!({ "flow_id": out.flow_id, "text": out.text });
+            let e = NewEvent::new("flow.notice", "flow", body.to_string());
+            self.db.append(e).await.map_err(fail)?;
+        }
         Ok(())
     }
 }

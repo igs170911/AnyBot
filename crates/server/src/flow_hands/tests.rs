@@ -41,6 +41,7 @@ async fn new_bot(s: &AppState, name: &str) -> i64 {
 fn out(bot: Option<i64>, save_as: Option<i64>) -> OutputAsk {
     OutputAsk {
         flow: "晨報".into(),
+        flow_id: 5,
         bot,
         notify: false,
         save_as,
@@ -83,6 +84,23 @@ async fn an_output_goes_into_the_bots_chat_and_onto_the_files_page() {
     assert_eq!(files[0].name, "晨報.md");
     let bytes = tokio::fs::read(s.db().file_path(&files[0])).await.unwrap();
     assert_eq!(bytes, "三則新聞".as_bytes());
+}
+
+// FR-wf-9
+#[tokio::test]
+async fn telling_the_person_writes_a_notice_for_the_push_watcher() {
+    let s = state("flow_hands_notice");
+    let h = hands(&s);
+    let mut o = out(None, None);
+    o.notify = true;
+    h.output(o).await.unwrap();
+    let all = s.db().read_since(0, 1000).await.unwrap();
+    let n = all.iter().find(|e| e.data.kind == "flow.notice").unwrap();
+    let b: serde_json::Value = serde_json::from_str(&n.data.body).unwrap();
+    assert_eq!(
+        (b["flow_id"].as_i64(), b["text"].as_str()),
+        (Some(5), Some("好了"))
+    );
 }
 
 // FR-wf-5

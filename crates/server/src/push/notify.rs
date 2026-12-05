@@ -13,19 +13,42 @@ use crate::state::AppState;
 #[derive(Debug, Clone)]
 pub(crate) struct Notice {
     pub kind: PushKind,
-    pub bot_id: i64,
-    pub thread_id: i64,
+    /// The conversation it is about: devices looking at it are not told.
+    pub thread_id: Option<i64>,
+    /// A later notice with the same tag replaces this one on the device.
+    pub tag: String,
+    /// The page a tap opens.
+    pub url: String,
     pub title: String,
     /// Empty means the standard "done" line, written in each device's language.
     pub body: String,
 }
 
 impl Notice {
-    fn payload(&self, lang: anybot_core::Lang) -> Vec<u8> {
+    /// About a Bot's conversation: tagged by the Bot, opening the conversation.
+    pub(crate) fn chat(
+        kind: PushKind,
+        bot_id: i64,
+        thread_id: i64,
+        title: String,
+        body: String,
+    ) -> Self {
+        Self {
+            kind,
+            thread_id: Some(thread_id),
+            tag: format!("bot-{bot_id}"),
+            url: format!("#/chat/{bot_id}/{thread_id}"),
+            title,
+            body,
+        }
+    }
+
+    pub(super) fn payload(&self, lang: anybot_core::Lang) -> Vec<u8> {
         let body = if self.body.is_empty() {
-            anybot_core::text(lang, "push.done_body")
+            anybot_core::text(lang, "push.done_body").to_owned()
         } else {
-            &self.body
+            // a workflow's notice is coded text, written in the device's language
+            anybot_core::render_coded(lang, &self.body)
         };
         json!({
             "title": self.title,
@@ -35,8 +58,8 @@ impl Notice {
                 PushKind::Ask => "ask",
                 PushKind::Approve => "approve",
             },
-            "tag": format!("bot-{}", self.bot_id),
-            "url": format!("#/chat/{}/{}", self.bot_id, self.thread_id),
+            "tag": self.tag,
+            "url": self.url,
         })
         .to_string()
         .into_bytes()
@@ -52,10 +75,12 @@ pub(crate) async fn notify(state: &AppState, notice: &Notice) -> usize {
     let Ok(keys) = vapid(state.db(), state.vault()).await else {
         return 0;
     };
-    let topic = format!("bot-{}", notice.bot_id);
+    let topic = notice.tag.clone();
     let mut sent = 0;
     for sub in targets {
-        if state.presence().watching(&sub.device_id, notice.thread_id) {
+        if let Some(t) = notice.thread_id
+            && state.presence().watching(&sub.device_id, t)
+        {
             continue;
         }
         let lang = crate::lang::of_device(state, &sub.device_id).await;
@@ -117,6 +142,9 @@ pub(crate) async fn run(state: AppState) {
 }
 
 async fn handle(state: &AppState, e: &Event, texts: &mut HashMap<(i64, i64), String>) {
+    if e.data.kind.starts_with("flow.") {
+        return super::flow::handle(state, e).await;
+    }
     let (Some(bot_id), Some(thread_id), Some(turn)) =
         (e.data.bot_id, e.data.thread_id, e.data.turn_id)
     else {
@@ -131,22 +159,17 @@ async fn handle(state: &AppState, e: &Event, texts: &mut HashMap<(i64, i64), Str
         }
         "turn.ended" => {
             let text = texts.remove(&(thread_id, turn)).unwrap_or_default();
-            if body["reason"] != "done" {
+            // a workflow's card says so once for the whole run (#133, FR-sch-17)
+            if body["reason"] != "done"
+                || state.db().thread_in_flow(thread_id).await.unwrap_or(false)
+            {
                 return;
             }
             let name = match state.db().get_bot(bot_id).await {
                 Ok(Some(b)) => b.name,
                 _ => "AnyBot".to_owned(),
             };
-            let line = first_line(&text);
-            let body = line;
-            let notice = Notice {
-                kind: PushKind::Done,
-                bot_id,
-                thread_id,
-                title: name,
-                body,
-            };
+            let notice = Notice::chat(PushKind::Done, bot_id, thread_id, name, first_line(&text));
             notify(state, &notice).await;
         }
         // an approval card appeared: the user is needed (#248, FR-gate-12)
@@ -170,14 +193,8 @@ async fn waiting(state: &AppState, kind: PushKind, bot_id: i64, thread_id: i64, 
         Ok(Some(b)) => b.name,
         _ => "AnyBot".to_owned(),
     };
-    let notice = Notice {
-        kind,
-        bot_id,
-        thread_id,
-        title: name,
-        body: text.chars().take(100).collect(),
-    };
-    notify(state, &notice).await;
+    let body = text.chars().take(100).collect();
+    notify(state, &Notice::chat(kind, bot_id, thread_id, name, body)).await;
 }
 
 #[cfg(test)]

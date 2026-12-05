@@ -26,13 +26,14 @@ describe("新增節點", () => {
       "step",
       "flow",
     ]);
-    expect(paletteMatch("條件", name, group).flatMap((g) => g.kinds)).toEqual([
-      "check",
-    ]);
-    expect(paletteMatch("步驟", name, group).flatMap((g) => g.kinds)).toEqual([
-      "bot",
-      "model",
-    ]);
+    const kinds = (q: string) =>
+      paletteMatch(q, name, group).flatMap((g) => g.items.map((i) => i.kind));
+    expect(kinds("條件")).toEqual(["check"]);
+    expect(kinds("步驟")).toEqual(["bot", "model"]);
+    // FR-wf-4: the trigger group lists the kinds of start
+    expect(paletteMatch("觸發", name, group)[0].items.map((i) => i.on)).toEqual(
+      ["manual", "schedule", "webhook"],
+    );
     expect(paletteMatch("xyz", name, group)).toEqual([]);
     const add = vi.fn();
     render(<NodePalette add={add} />);
@@ -45,10 +46,13 @@ describe("新增節點", () => {
     fireEvent.keyDown(screen.getByRole("searchbox", { name: "找節點" }), {
       key: "Enter",
     });
-    expect(add).toHaveBeenCalledWith("bot");
+    expect(add).toHaveBeenCalledWith("bot", undefined);
     expect(screen.queryByRole("dialog", { name: "新增節點" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "新增節點" }));
     fireEvent.click(screen.getByRole("button", { name: "等你確認" }));
-    expect(add).toHaveBeenLastCalledWith("approve");
+    expect(add).toHaveBeenLastCalledWith("approve", undefined);
+    fireEvent.click(screen.getByRole("button", { name: "新增節點" }));
+    fireEvent.click(screen.getByRole("button", { name: "Webhook" }));
+    expect(add).toHaveBeenLastCalledWith("trigger", "webhook");
   });
 });

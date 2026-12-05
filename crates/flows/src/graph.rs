@@ -54,6 +54,8 @@ pub enum On {
     Manual,
     /// Its time rule comes round (FR-sch-1); the run button works too.
     Schedule,
+    /// Its webhook is called (FR-wf-4); the run button works too.
+    Webhook,
 }
 
 /// Who judges a condition.

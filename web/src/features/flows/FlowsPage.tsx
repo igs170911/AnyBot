@@ -7,7 +7,6 @@ import { go, replace } from "../../lib/router";
 import { AutomationTabs } from "../../ui/AutomationTabs";
 import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
-import { ListRow } from "../../ui/ListRow";
 import { Page } from "../../ui/Page";
 import { reasonOf, toast } from "../../ui/toastStore";
 import { PHONE, useMedia } from "../../ui/useMedia";
@@ -16,6 +15,8 @@ import { ChatBeside, type ChatSlot, openChatBeside } from "./ChatBeside";
 import { FlowActions } from "./FlowActions";
 import { DeleteDialog, RenameDialog } from "./FlowDialogs";
 import { FlowMenu, type MenuAction } from "./FlowMenu";
+import { FlowsFrame } from "./FlowsFrame";
+import { PhoneFlows } from "./PhoneFlows";
 import { RunBar } from "./RunBar";
 import { RunLog } from "./RunLog";
 import { useFlowDoc } from "./useFlowDoc";
@@ -27,32 +28,6 @@ import "./flows.css";
 
 export const flowHref = (id?: number) =>
   id ? `#/automation/${id}` : "#/automation";
-
-/** Phones get no canvas (FR-wf-2): the workflows, and where to edit them. */
-function PhoneFlows({ flows }: { flows: Flow[] }) {
-  const t = useT();
-  return (
-    <Page title={t("schedule.title")} tabs={<AutomationTabs value="flows" />}>
-      <p className="sub">{t("flows.phoneNote")}</p>
-      {flows.length === 0 ? (
-        <EmptyState icon={Workflow} text={t("flows.empty")} />
-      ) : (
-        <div className="fl-phone-list">
-          {flows.map((f) => (
-            <ListRow
-              key={f.id}
-              icon={Workflow}
-              title={f.name}
-              meta={[
-                t("flows.steps", { n: Math.max(0, f.graph.nodes.length - 1) }),
-              ]}
-            />
-          ))}
-        </div>
-      )}
-    </Page>
-  );
-}
 
 type Asking = "rename" | "delete" | "versions" | "runs" | null;
 
@@ -119,15 +94,11 @@ export function FlowsPage({
   };
 
   if (flows === null) return <Page kind="full">{null}</Page>;
-  if (phone) return <PhoneFlows flows={flows} />;
+  if (phone) return <PhoneFlows flows={flows} bots={bots} />;
   // no workflow yet: the page reads like 日程, the empty state in the middle (docs/UI.md 七)
   if (flows.length === 0)
     return (
-      <Page
-        kind="full"
-        title={t("flows.title")}
-        tabs={<AutomationTabs value="flows" />}
-      >
+      <FlowsFrame full>
         <div className="fl-empty">
           <EmptyState
             icon={Workflow}
@@ -139,7 +110,7 @@ export function FlowsPage({
             }
           />
         </div>
-      </Page>
+      </FlowsFrame>
     );
   const menu = (
     <FlowMenu

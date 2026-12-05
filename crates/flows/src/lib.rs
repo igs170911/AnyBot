@@ -21,4 +21,4 @@ pub use hands::{Answer, BotAsk, BoxFuture, Fail, Hands, OutputAsk};
 pub use schedule::{Day, Freq, MIN_MINUTES, Missed, Nth, Rule, Times, Zone};
 pub use timer::{Clock, KIND as JOB_KIND, LATE, SystemClock, Timer};
 pub use tool::WorkflowTool;
-pub use words::HANDED_ON;
+pub use words::{HANDED_ON, hook_input};

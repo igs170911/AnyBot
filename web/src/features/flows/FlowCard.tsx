@@ -6,18 +6,9 @@ import type { StepState } from "../../lib/api/flowRuns";
 import type { FlowNode } from "../../lib/api/flows";
 import { whenText } from "../../lib/scheduleRule";
 import { useNextTime } from "../../lib/useNextTime";
-import { type Status, StatusPill } from "../../ui/StatusPill";
+import { StatusPill } from "../../ui/StatusPill";
 import { type CardText, iconOf, ruleOfNode } from "./cardText";
-
-const PILL: Record<StepState, Status> = {
-  done: "ok",
-  running: "running",
-  waiting: "wait",
-  failed: "error",
-  skipped: "untested",
-  stopped: "untested",
-  interrupted: "error",
-};
+import { STEP_PILL as PILL } from "./runView";
 
 /**
  * One card on the canvas: its kind, two lines, the state it has in the run

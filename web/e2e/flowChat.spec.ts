@@ -28,7 +28,7 @@ test("with no workflow the page reads like 日程: title, tabs, the empty state 
   await clearFlows(context);
   await page.setViewportSize(DESK);
   await page.goto("/#/automation");
-  await expect(page.locator(".pg-head h1")).toHaveText("工作流");
+  await expect(page.locator(".pg-head h1")).toHaveText("自動化");
   await expect(page.getByRole("radio", { name: "工作流" })).toBeChecked();
   const empty = page.locator(".fl-empty .ui-empty");
   await expect(empty).toContainText("還沒有工作流");

@@ -57,6 +57,7 @@ describe("entries", () => {
           state: "failed",
           why: null,
           unchanged: false,
+          unverified: true,
           at_ms: NOW - H,
           ended_ms: NOW,
           thread_id: null,
@@ -85,7 +86,8 @@ describe("entries", () => {
       "planned",
     ]);
     expect(got[1].tags).toEqual(["手動", "沒有變化"]);
-    expect(got[2].tags).toEqual(["補跑"]);
+    // FR-sch-16
+    expect(got[2].tags).toEqual(["補跑", "沒驗證"]);
     expect(got[4].name).toBe("週報");
     expect(got[0].bot).toBe(2);
   });

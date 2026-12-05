@@ -59,6 +59,8 @@ export type CalendarRun = {
   state: RunState;
   why: string | null;
   unchanged: boolean;
+  /** A Bot changed something and never checked it (FR-sch-16). */
+  unverified?: boolean;
   at_ms: number;
   ended_ms: number | null;
   thread_id: number | null;

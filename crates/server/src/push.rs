@@ -1,6 +1,7 @@
 //! Web Push: encrypted messages to a device's browser even when AnyBot is closed.
 
 mod crypto;
+mod flow;
 mod notify;
 mod presence;
 mod send;

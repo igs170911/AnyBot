@@ -241,6 +241,10 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0062_flow_missed_index.sql"),
     },
     Migration {
+        name: "0063_flow_hooks",
+        sql: include_str!("../../migrations/0063_flow_hooks.sql"),
+    },
+    Migration {
         name: "0064_workflow_harmless",
         sql: include_str!("../../migrations/0064_workflow_harmless.sql"),
     },

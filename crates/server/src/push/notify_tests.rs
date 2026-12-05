@@ -12,13 +12,7 @@ use crate::test_push::{FakePush, sub_for};
 use crate::test_support::{temp_db, vault_of};
 
 fn notice(kind: PushKind, body: &str) -> Notice {
-    Notice {
-        kind,
-        bot_id: 3,
-        thread_id: 8,
-        title: "小研".into(),
-        body: body.into(),
-    }
+    Notice::chat(kind, 3, 8, "小研".into(), body.into())
 }
 
 async fn state_with_device(name: &str, endpoint: &str) -> AppState {

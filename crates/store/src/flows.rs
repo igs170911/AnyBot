@@ -6,6 +6,7 @@
 mod calendar;
 #[cfg(test)]
 mod calendar_tests;
+mod hooks;
 mod runs;
 #[cfg(test)]
 mod runs_tests;

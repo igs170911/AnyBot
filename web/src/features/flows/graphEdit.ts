@@ -9,6 +9,7 @@ import type {
 } from "../../lib/api/flows";
 import { newRuleForm, ruleOf } from "../../lib/scheduleRule";
 import { CARD_H, CARD_W, type Pt } from "./geometry";
+import type { TriggerOn } from "./triggers";
 
 /** What a new card starts with: the first Bot and the first model, if any. */
 export type Defaults = {
@@ -162,16 +163,17 @@ export function addNote(
 }
 
 /**
- * Make the one trigger 手動 or 定時 (FR-wf-4, wiki 17 FR-sch-1); a timed one
- * keeps its rule, a new one starts weekly on today at 09:00 like 「＋ 排程」.
+ * Make the one trigger 手動, 定時 or Webhook (FR-wf-4, wiki 17 FR-sch-1); a
+ * timed one keeps its rule, a new one starts weekly on today at 09:00 like
+ * 「＋ 排程」.
  */
-export function setTrigger(g: Graph, id: NodeId, timed: boolean): Graph {
+export function setTrigger(g: Graph, id: NodeId, on: TriggerOn): Graph {
   return {
     ...g,
     nodes: g.nodes.map((n) => {
       if (n.id !== id || n.type !== "trigger") return n;
-      if (!timed)
-        return { id: n.id, x: n.x, y: n.y, type: "trigger", on: "manual" };
+      if (on !== "schedule")
+        return { id: n.id, x: n.x, y: n.y, type: "trigger", on };
       if (n.on === "schedule" && n.rule) return n;
       return {
         ...n,

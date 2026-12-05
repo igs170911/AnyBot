@@ -26,13 +26,7 @@ async fn put(c: &mut Client, path: &str, body: serde_json::Value) -> crate::test
 }
 
 fn notice(kind: PushKind, thread_id: i64) -> Notice {
-    Notice {
-        kind,
-        bot_id: 3,
-        thread_id,
-        title: "小研".into(),
-        body: "做好了".into(),
-    }
+    Notice::chat(kind, 3, thread_id, "小研".into(), "做好了".into())
 }
 
 #[tokio::test]

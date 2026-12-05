@@ -15,6 +15,9 @@ pub struct CalendarRun {
     pub run: FlowRun,
     /// The conversation of its first Bot card, if one started.
     pub thread_id: Option<i64>,
+    /// A Bot's turn in it changed something and never checked it (wiki 17
+    /// FR-sch-16: the `turn.note` of 09-2 FR-rule-18).
+    pub unverified: bool,
 }
 
 /// Times a scheduled workflow missed (from a `flow.missed` event).
@@ -40,7 +43,10 @@ fn runs_in(c: &Connection, flows: &[i64], from: i64, to: i64) -> Result<Vec<Cale
         "SELECT {cols},
                 (SELECT s.thread_id FROM flow_steps s
                   WHERE s.run_id = r.id AND s.thread_id IS NOT NULL
-                  ORDER BY s.node LIMIT 1)
+                  ORDER BY s.node LIMIT 1),
+                EXISTS (SELECT 1 FROM flow_steps s JOIN events e ON e.thread_id = s.thread_id
+                  WHERE s.run_id = r.id AND e.kind = 'turn.note'
+                    AND e.body LIKE '%rule_unverified%')
            FROM flow_runs r
           WHERE COALESCE(r.started_ms, r.created_ms) BETWEEN ?1 AND ?2
             AND r.flow_id IN ({})
@@ -54,6 +60,7 @@ fn runs_in(c: &Connection, flows: &[i64], from: i64, to: i64) -> Result<Vec<Cale
         Ok(CalendarRun {
             run: run_of(r)?,
             thread_id: r.get(11)?,
+            unverified: r.get(12)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

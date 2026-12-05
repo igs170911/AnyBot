@@ -1,6 +1,5 @@
 import {
   Bot as BotIcon,
-  CalendarClock,
   CirclePlay,
   Hand,
   type LucideIcon,
@@ -13,6 +12,7 @@ import {
 import { t } from "../../i18n";
 import type { CardType, FlowNode } from "../../lib/api/flows";
 import { repeatText } from "../../lib/scheduleRule";
+import { TRIGGER_ICON, triggerName, triggerSub } from "./triggers";
 
 export const KIND_ICON: Record<CardType, LucideIcon> = {
   trigger: CirclePlay,
@@ -27,8 +27,8 @@ export const KIND_ICON: Record<CardType, LucideIcon> = {
 
 /** A card's icon: a timed trigger shows a calendar clock. */
 export function iconOf(n: FlowNode): LucideIcon {
-  return n.type === "trigger" && n.on === "schedule"
-    ? CalendarClock
+  return n.type === "trigger"
+    ? TRIGGER_ICON[n.on ?? "manual"]
     : KIND_ICON[n.type];
 }
 
@@ -88,7 +88,7 @@ export function cardText(n: FlowNode, bots: BotName[]): CardText {
   switch (n.type) {
     case "trigger": {
       const r = ruleOfNode(n);
-      if (!r) return { title: t("flows.manual"), sub: t("flows.manualSub") };
+      if (!r) return { title: triggerName(n.on), sub: triggerSub(n.on) };
       const time = r.freq === "minutes" ? "" : ` ${r.time ?? ""}`;
       // the next time is the card's to ask for (FlowCard)
       return { title: `${repeatText(r, t)}${time}`, sub: "" };

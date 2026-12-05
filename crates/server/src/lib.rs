@@ -12,6 +12,7 @@ mod lang;
 mod listen;
 mod logs;
 mod push;
+mod reach;
 mod screen_here;
 mod screen_hold;
 mod state;
@@ -54,6 +55,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .nest("/api", api::router(state.clone()))
         .merge(tls::download_routes())
+        .merge(api::flow_hooks::public_routes())
         .fallback(static_files::static_file)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

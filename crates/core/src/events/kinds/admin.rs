@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 42] = [
+pub(super) const ADMIN: [EventDef; 43] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -275,6 +275,11 @@ pub(super) const ADMIN: [EventDef; 42] = [
             f("times", Ts("number[]")),
             f("count", Int),
         ],
+    ),
+    ev(
+        "flow.notice",
+        "an output card told the person (a push notification with its words)",
+        &[f("flow_id", Int), f("text", Str)],
     ),
     ev(
         "flow.schedule",

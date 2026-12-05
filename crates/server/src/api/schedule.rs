@@ -72,7 +72,7 @@ fn run_view(c: &CalendarRun) -> Value {
     let r = &c.run;
     json!({ "id": r.id, "flow_id": r.flow_id, "by": r.by, "state": r.state, "why": r.why,
             "unchanged": r.unchanged, "at_ms": r.started_ms.unwrap_or(r.created_ms),
-            "ended_ms": r.ended_ms, "thread_id": c.thread_id })
+            "ended_ms": r.ended_ms, "thread_id": c.thread_id, "unverified": c.unverified })
 }
 
 async fn calendar(

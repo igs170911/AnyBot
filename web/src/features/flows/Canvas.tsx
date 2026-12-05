@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Bot, type Provider } from "../../lib/api";
 import type { StepState } from "../../lib/api/flowRuns";
-import type { Graph, NodeId } from "../../lib/api/flows";
+import type { CardType, Graph, NodeId } from "../../lib/api/flows";
 import { Board, type NoteState, type Tool } from "./Board";
 import { CARD_H, CARD_W, graphBounds } from "./geometry";
 import {
@@ -14,12 +14,13 @@ import {
   setTrigger,
 } from "./graphEdit";
 import { Minimap } from "./Minimap";
-import { NodePalette, type PaletteKind } from "./NodePalette";
+import { NodePalette } from "./NodePalette";
 import { HALF_CARD, type Selection } from "./pointer";
 import { SearchBar } from "./SearchBar";
 import { Side } from "./Side";
 import type { Match } from "./search";
 import { ToolButton, Toolbar } from "./Toolbar";
+import type { TriggerOn } from "./triggers";
 import { centerOn, fitView, type View, zoomAt } from "./view";
 import { ZoomBar } from "./ZoomBar";
 
@@ -148,11 +149,12 @@ export function Canvas({
       : null;
 
   // FR-wf-3: behind the selected card with a line, or in the middle of the screen
-  const add = (kind: PaletteKind) => {
-    if (kind === "trigger" || kind === "schedule") {
+  const add = (kind: CardType, on?: TriggerOn) => {
+    if (kind === "trigger") {
       const tr = graph.nodes.find((n) => n.type === "trigger");
       if (!tr) return;
-      edit(setTrigger(graph, tr.id, kind === "schedule"));
+      // the one trigger changes its kind of start (FR-wf-4)
+      edit(setTrigger(graph, tr.id, on ?? "manual"));
       setSel({ kind: "card", id: tr.id });
       return;
     }
