@@ -202,6 +202,7 @@ test("output shows while the command runs, and stop ends its processes", async (
     .toBe(false);
   expect(svc.seen).toHaveLength(1);
   await svc.stop();
+  await context.request.delete(`/api/bots/${bot}`);
 });
 
 test("a command's output on a phone", async ({ page, context }) => {

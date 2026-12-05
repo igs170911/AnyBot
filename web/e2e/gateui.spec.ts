@@ -137,6 +137,8 @@ test("stop this Bot ends its running turn; delete says how many conversations", 
     await expect(gone).toBeVisible();
     await gone.getByRole("button", { name: "復原" }).click();
     await expect(page.getByRole("link", { name: "停止甲" })).toBeVisible();
+    // the shared server keeps going: do not leave this Bot in every later rail
+    await context.request.delete(`/api/bots/${bot}`);
   } finally {
     await svc.stop();
   }

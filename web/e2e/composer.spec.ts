@@ -4,6 +4,9 @@ import { login, makeBot, openSwitcher, SCREENS } from "./helpers";
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 const box = (page: Page) => page.getByLabel("訊息");
 
+// real husky answers can take longer than the 30 s default under suite load
+test.describe.configure({ timeout: 120_000 });
+
 async function openChat(page: Page, name: string) {
   await page.goto("/#/");
   await rail(page).getByRole("link", { name }).click();
@@ -42,25 +45,27 @@ test("arrow_up_recalls_last_message", async ({ page, context }) => {
     await login(context);
     await makeBot(context, "上甲", ["husky"]);
     await openChat(page, "上甲");
-    await box(page).fill("第一句");
+    await box(page).fill("第一句，請用一句話回");
     await box(page).press("Enter");
     await expect(page.locator(".reply .text")).toHaveCount(1, {
       timeout: 60_000,
     });
-    await box(page).fill("第二句");
+    await box(page).fill("第二句，請用一句話回");
     await box(page).press("Enter");
     await expect(page.locator(".reply .text")).toHaveCount(2, {
       timeout: 60_000,
     });
     await box(page).press("ArrowUp");
-    await expect(box(page)).toHaveValue("第二句");
+    await expect(box(page)).toHaveValue("第二句，請用一句話回");
     // with text in the box the arrow only moves the caret
     await box(page).press("ArrowUp");
-    await expect(box(page)).toHaveValue("第二句");
+    await expect(box(page)).toHaveValue("第二句，請用一句話回");
   } finally {
     // the model is the real one: nothing to stop
   }
 });
+
+const DRAFT = "請用一句話跟我打招呼";
 
 // FR-chat-4, FR-thr-1
 test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
@@ -70,7 +75,9 @@ test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
     await openChat(page, "稿甲");
     const url = page.url();
     const id = url.split("/").pop();
-    await box(page).fill("寫到一半");
+    // the draft is a clear request: a bare 「寫到一半」 made husky ask back
+    // (a question card instead of an answer)
+    await box(page).fill(DRAFT);
     // not saved before the 1.5 second pause
     const early = await context.request.get(`/api/threads/${id}/draft`);
     expect(((await early.json()) as { text: string }).text).toBe("");
@@ -79,11 +86,11 @@ test("draft_saved_after_pause_and_restored", async ({ page, context }) => {
         const r = await context.request.get(`/api/threads/${id}/draft`);
         return ((await r.json()) as { text: string }).text;
       })
-      .toBe("寫到一半");
+      .toBe(DRAFT);
     // another device (a new page, nothing in local storage) sees it
     const other = await context.newPage();
     await other.goto(url);
-    await expect(box(other)).toHaveValue("寫到一半");
+    await expect(box(other)).toHaveValue(DRAFT);
     await other.close();
     // sending clears it
     await box(page).press("Enter");

@@ -163,7 +163,7 @@ test("a fast run of the wheel stops with the hand, and fast typing arrives whole
   } finally {
     await context.request.delete(`/api/bots/${bot}`);
     await page
-      .getByRole("button", { name: "停止" })
+      .getByRole("button", { name: "停止", exact: true })
       .click({ timeout: 2000 })
       .catch(() => {});
     await s.stop();

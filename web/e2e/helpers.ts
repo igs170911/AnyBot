@@ -322,6 +322,14 @@ export async function makeBot(
 export const realBot = (context: BrowserContext, name: string) =>
   makeBot(context, name, ["husky"]);
 
+/**
+ * The chat's 停止 button. The name is matched exactly: a plain name match is a
+ * substring match, and Bots other specs left behind (「停止甲」) have
+ * 「停止甲 選項」 buttons in the rail.
+ */
+export const stopButton = (page: Page) =>
+  page.getByRole("button", { name: "停止", exact: true });
+
 /** The conversation switcher the chat header's title opens (popover, or sheet on a phone). */
 export const switcher = (page: Page) =>
   page.getByRole("dialog", { name: "切換對話" });

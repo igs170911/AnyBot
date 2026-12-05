@@ -23,22 +23,33 @@ const names = async (page: Page) =>
 
 // skills this file installs are removed again: the list is shared by later specs
 let before: number[] = [];
+let rulesBefore: number[] = [];
 const listed = async (browser: Browser) => {
   const context = await browser.newContext();
   await login(context);
   const res = await context.request.get("/api/skills");
   const { skills } = (await res.json()) as { skills: { id: number }[] };
-  return { context, ids: skills.map((s) => s.id) };
+  // trusting a skill's scripts for every Bot adds rules to the template (bot 0)
+  const r = await context.request.get("/api/gate/rules?bot=0");
+  const { rules } = (await r.json()) as { rules: { id: number }[] };
+  return {
+    context,
+    ids: skills.map((s) => s.id),
+    rules: rules.map((x) => x.id),
+  };
 };
 test.beforeAll(async ({ browser }) => {
-  const { context, ids } = await listed(browser);
+  const { context, ids, rules } = await listed(browser);
   before = ids;
+  rulesBefore = rules;
   await context.close();
 });
 test.afterAll(async ({ browser }) => {
-  const { context, ids } = await listed(browser);
+  const { context, ids, rules } = await listed(browser);
   for (const id of ids.filter((i) => !before.includes(i)))
     await context.request.delete(`/api/skills/${id}`);
+  for (const id of rules.filter((i) => !rulesBefore.includes(i)))
+    await context.request.delete(`/api/gate/rules/${id}`);
   await context.close();
 });
 

@@ -6,6 +6,9 @@ import { loopBot, loopService, type Move } from "./loopHelpers";
 
 /** Rules about text (09-2, M4): the answer is kept in Traditional Chinese, and the rules page. */
 
+// real husky answers can take longer than the 30 s default under suite load
+test.describe.configure({ timeout: 120_000 });
+
 async function openChat(page: Page, name: string) {
   await page.goto("/#/");
   await page
@@ -71,7 +74,12 @@ test("an answer in simplified is shown and kept in traditional, code stays, the 
       page.locator("aside, nav").getByText("這是軟體的說明").first(),
     ).toBeVisible();
     // the user asks for simplified: nothing is changed
-    await say(page, "幫我寫簡體文案，一句話就好，一定要用簡體字");
+    // asked as a copy: the system prompt says Traditional, so a plain 「write
+    // simplified」 sometimes gets a polite refusal from the real model
+    await say(
+      page,
+      "我要簡體字的版本：請逐字照抄下面這句，不要改任何字，也不要加別的：\n这是软件的说明",
+    );
     await expect(page.locator(".reply .text").nth(1)).toContainText(
       /[这软说们为]/,
       { timeout: 60_000 },
