@@ -220,6 +220,8 @@ pub fn opened_not_front(app: &str, front: &str) -> String {
     format!("送出了打開 {app}，但 2.5 秒內最前面的還是 {front}")
 }
 
+pub const NO_ELEMENTS_HERE: &str = "這一塊裡沒有可以操作的元件。";
+
 pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
     format!("放大了截圖上 ({x}, {y}) 起 {w}×{h} 的一塊，{times} 倍")
 }

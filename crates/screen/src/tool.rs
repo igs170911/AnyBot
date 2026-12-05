@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use crate::act::{step, text};
 use crate::batch;
 use crate::frame::smaller;
-use crate::report::{report, save_png};
+use crate::report::{elements_in, report, save_png};
 use crate::screen::{Facts, Screen};
 use crate::words;
 
@@ -137,7 +137,13 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
     );
     let (bytes, ext) = smaller(&big, big.to_png());
     let detail = save_png(ctx, &bytes, ext, "zoom").await?;
-    Ok(ToolOutput::ok(words::zoomed(x, y, w, h, times)).with_detail(detail))
+    // a model that cannot see the enlarged picture still gets what is in that region, as words
+    let said = format!(
+        "{}\n{}",
+        words::zoomed(x, y, w, h, times),
+        elements_in(&seen, (x, y, w, h))
+    );
+    Ok(ToolOutput::ok(said).with_detail(detail))
 }
 
 async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
