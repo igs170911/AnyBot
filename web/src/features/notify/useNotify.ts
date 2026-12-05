@@ -8,6 +8,7 @@ import {
 } from "../../lib/notifyCore";
 import { disablePush, enablePush, pushSupported } from "../../lib/push";
 import { type PushKinds, pushApi } from "../../lib/pushApi";
+import { inShell, shellBridge } from "../../lib/shell";
 
 const ALL: PushKinds = { done: true, ask: true, approve: true };
 
@@ -23,6 +24,7 @@ function envOf(subscribed: boolean): NotifyEnv {
     supported: pushSupported(),
     permission: permissionNow(),
     subscribed,
+    shell: inShell(),
   };
 }
 
@@ -87,7 +89,11 @@ export function useNotify() {
     });
   const sendTest = () =>
     run(async () => {
-      await pushApi.test();
+      const bridge = shellBridge();
+      if (bridge) {
+        const body = t("notify.testBody");
+        await bridge.notify({ title: "AnyBot", body, url: "", tag: "test" });
+      } else await pushApi.test();
       setMessage(t("notify.sent"));
     });
   return { state, kinds, busy, message, toggle, setKind, sendTest, env };

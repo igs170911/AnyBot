@@ -19,6 +19,10 @@ const base: NotifyEnv = {
 };
 
 describe("notifyState", () => {
+  it("inside the desktop shell it is the app's, even on plain http (#250)", () => {
+    expect(notifyState({ ...base, secure: false, shell: true })).toBe("app");
+    expect(stateLabel("app")).toBe(stateLabel("on"));
+  });
   it("asks for https on plain http", () => {
     expect(notifyState({ ...base, secure: false })).toBe("http");
   });

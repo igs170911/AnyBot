@@ -29,4 +29,7 @@ export const notify: Messages["notify"] = {
   previewAria: "Preview the sound",
   test: "Send a test notification",
   foot: "When closed, notifications go through Apple/Google push services. The content is encrypted, so they can't read it.",
+  doneBody: "Done",
+  app: "The desktop app shows system notifications itself, no https needed: when a Bot finishes, asks you, or waits for your approval.",
+  testBody: "This is a test notification; seeing it means notifications work",
 };

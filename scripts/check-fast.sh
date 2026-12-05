@@ -9,9 +9,15 @@ set -eu
 cd "$(dirname "$0")/.."
 eval "$(node scripts/changed.mjs "$@" --env)"
 
+# the desktop shell (desktop/, its own cargo workspace) only when it changed
+root="$PWD"
+desktop() { if [ "$DESKTOP" = 1 ]; then make --no-print-directory -C "$root" desktop-check; fi; }
+
 if [ "$ALL" = 1 ]; then
   echo "check-fast: static gates on the whole repo ($REASON)"
-  exec make --no-print-directory check-static
+  make --no-print-directory check-static
+  desktop
+  exit 0
 fi
 echo "check-fast: $NFILES changed file(s); rust crates: ${CRATES:-none}; web files: ${WEBFILES:-none}"
 
@@ -35,4 +41,5 @@ if [ "$WEB" = 1 ]; then
   [ -z "$WEBFILES" ] || npm exec --no -- biome check --error-on-warnings --no-errors-on-unmatched $WEBFILES
   npm run --silent check-ui
 fi
+desktop
 echo "check-fast: ok"

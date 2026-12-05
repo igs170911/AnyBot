@@ -26,4 +26,7 @@ export const notify = {
   previewAria: "試聽提示音",
   test: "送一則測試通知",
   foot: "關掉時的通知經 Apple／Google 的推播服務送出，內容加密，它們看不到。",
+  doneBody: "做好了",
+  app: "桌面 App 直接跳系統通知，不用 https；Bot 做完、問你、等你核准都會跳。",
+  testBody: "這是一則測試通知，看到它就表示通知正常",
 };
