@@ -8,6 +8,7 @@
 //! * [`UseSkill`] is the tool.
 //! * [`pending`] holds every skill that came in until the user confirms the card;
 //!   [`upload`], [`github`] and [`market`] are the ways in.
+//! * [`Learner`] looks back at a finished job and offers what worked as a skill.
 
 #[cfg(test)]
 mod anthropic_tests;
@@ -21,6 +22,7 @@ pub mod fake;
 pub mod format;
 pub mod github;
 mod index;
+pub mod learn;
 pub mod library;
 pub mod market;
 pub mod pack;
@@ -38,6 +40,7 @@ pub use error::{Error, Result};
 pub use index::{
     MAX_INDEX_TOKENS, SkillsContext, SlashEntry, index_of, offered, slash_entries, tokens_of,
 };
+pub use learn::Learner;
 pub use remote::Remote;
 pub use save::{SaveSkill, skill_md};
 pub use tool::{MAX_FILE_BYTES, UseSkill};

@@ -97,6 +97,8 @@ fn make_agent(
     browser.set_post_check(post_check.clone());
     hub.set_post_check(post_check);
     browser.set_questions(questions);
+    // a finished job is looked back at and offered as a skill, with the same model (M4-29)
+    let learner = anybot_skills::Learner::new(db.clone(), ask.clone());
     let curation = Curation::new(db.clone(), memory, ask);
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)
         .with_prompt_context(Arc::new(anybot_memory::context::MemoryContext::new(
@@ -107,6 +109,7 @@ fn make_agent(
         .with_curator(Arc::new(anybot_tools::Curators::new(vec![
             Arc::new(curation.clone()),
             Arc::new(hold.clone()),
+            Arc::new(learner),
         ])));
     (agent, files, curation)
 }
