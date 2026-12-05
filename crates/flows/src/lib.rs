@@ -18,4 +18,4 @@ pub use graph::{Edge, Graph, Judge, Kind, Node, NodeId, Note, NoteKind, On, Port
 pub use hands::{Answer, BotAsk, BoxFuture, Fail, Hands, OutputAsk};
 pub use schedule::{Day, Freq, MIN_MINUTES, Missed, Nth, Rule, Times, Zone};
 pub use timer::{Clock, KIND as JOB_KIND, LATE, SystemClock, Timer};
-pub use words::HANDED_ON;
+pub use words::{HANDED_ON, hook_input};
