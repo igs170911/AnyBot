@@ -1,0 +1,193 @@
+//! The real external agents (Claude Code, Codex, Gemini CLI), installed on this machine and signed in by the person:
+//! one short answer and one command that has to be allowed, each with the cheapest model the agent offers (#585).
+//! They use the person's own subscription (two short turns per agent), so they are `#[ignore]`d; `make check-all` runs
+//! them with `--include-ignored` (filter `real_acp_`). A program that is not signed in fails with what to run; nobody
+//! is signed in for the person. The fake agent's tests keep the cases a real one cannot produce (errors, odd output).
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use anybot_provider::{
+    Acp, AcpPool, AgentSpec, ErrorKind, Event, HostCall, HostLink, Request, Timeouts, Tool,
+    ToolReply,
+};
+
+/// One agent: how AnyBot starts it, how it is signed in, and its cheapest model.
+struct Real {
+    id: &'static str,
+    command: &'static str,
+    login: &'static str,
+    model: &'static str,
+}
+
+const CLAUDE: Real = Real {
+    id: "claude",
+    command: "npx -y @agentclientprotocol/claude-agent-acp@0.113.0",
+    login: "claude auth login",
+    model: "haiku",
+};
+const CODEX: Real = Real {
+    id: "codex",
+    command: "npx -y @agentclientprotocol/codex-acp@2.12.1",
+    login: "codex login",
+    model: "gpt-6-luna",
+};
+const GEMINI: Real = Real {
+    id: "gemini",
+    command: "gemini --acp",
+    login: "gemini",
+    model: "gemini-2.5-flash-lite",
+};
+
+fn client(r: &Real, name: &str) -> Acp {
+    let dir: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("real-acp")
+        .join(format!("{}-{name}", r.id));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::create_dir_all(&dir);
+    let spec = AgentSpec {
+        key: format!("real-{}-{name}", r.id),
+        name: r.id.to_owned(),
+        command: r.command.to_owned(),
+        login: r.login.to_owned(),
+        kind: r.id.to_owned(),
+    };
+    // the first start may download the adapter
+    let t = Timeouts {
+        connect: Duration::from_secs(120),
+        first_token: Duration::from_secs(180),
+        idle: Duration::from_secs(120),
+    };
+    Acp::new(spec, dir, AcpPool::default(), t)
+}
+
+/// What a turn came to: the words, the questions asked of the loop (all allowed), the notes, and a failure if any.
+struct Turn {
+    said: String,
+    asked: Vec<String>,
+    notes: Vec<String>,
+    failed: Option<(ErrorKind, String)>,
+}
+
+async fn turn(acp: &Acp, r: &Real, text: &str) -> Turn {
+    let (link, mut calls) = HostLink::new();
+    let mut req = Request::ask(r.model, text);
+    req.tools = Vec::<Tool>::new();
+    req.host = Some(link);
+    let mut rx = acp.chat(&req);
+    let mut t = Turn {
+        said: String::new(),
+        asked: Vec::new(),
+        notes: Vec::new(),
+        failed: None,
+    };
+    loop {
+        tokio::select! {
+            Some(call) = calls.recv() => match call {
+                HostCall::Permission { ask, reply } => {
+                    t.asked.push(format!("permission:{}", ask.tool));
+                    let _ = reply.send(true);
+                }
+                HostCall::Acted { ask, reply } => {
+                    t.asked.push(format!("acted:{}", ask.tool));
+                    let _ = reply.send(anybot_provider::Acting::Go);
+                }
+                HostCall::Tool { name, reply, .. } => {
+                    let _ = reply.send(ToolReply { text: format!("no {name}"), is_error: true });
+                }
+            },
+            e = rx.recv() => match e {
+                Some(Event::TextDelta { text }) => t.said.push_str(&text),
+                Some(Event::Note { text } | Event::Notice { text }) => t.notes.push(text),
+                Some(Event::Error { kind, message }) => t.failed = Some((kind, message)),
+                Some(_) => {}
+                None => return t,
+            },
+        }
+    }
+}
+
+fn ok(r: &Real, t: &Turn) {
+    if let Some((kind, message)) = &t.failed {
+        let hint = if *kind == ErrorKind::AuthInvalid {
+            format!(" (not signed in: run `{}` yourself)", r.login)
+        } else {
+            String::new()
+        };
+        unreachable!("{} failed with {kind:?}: {message}{hint}", r.id);
+    }
+    // a model the agent does not offer is quietly replaced by its own default: that is not "the cheapest model"
+    assert!(
+        !t.notes.iter().any(|n| n.contains("agent_model_unchanged")),
+        "{}: the model {} was not taken: {:?}",
+        r.id,
+        r.model,
+        t.notes
+    );
+    eprintln!(
+        "{}: said {:?}, asked {:?}, notes {:?}",
+        r.id, t.said, t.asked, t.notes
+    );
+}
+
+async fn says_ok(r: &Real) {
+    let acp = client(r, "ok");
+    let t = turn(&acp, r, "Reply with the single word ok and nothing else.").await;
+    ok(r, &t);
+    assert!(
+        t.said.to_lowercase().contains("ok"),
+        "{}: {:?}",
+        r.id,
+        t.said
+    );
+}
+
+async fn runs_a_command(r: &Real) {
+    let acp = client(r, "cmd");
+    let text =
+        "Use your shell tool to run `echo real-acp-marker` once, then tell me what it printed.";
+    let t = turn(&acp, r, text).await;
+    ok(r, &t);
+    assert!(t.said.contains("real-acp-marker"), "{}: {:?}", r.id, t.said);
+    assert!(
+        !t.asked.is_empty(),
+        "{}: the command reached the loop neither as a question nor as a step",
+        r.id
+    );
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Claude Code subscription; check-all runs it"]
+async fn real_acp_claude_answers_one_word() {
+    says_ok(&CLAUDE).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Claude Code subscription; check-all runs it"]
+async fn real_acp_claude_command_is_put_to_the_loop() {
+    runs_a_command(&CLAUDE).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Codex subscription; check-all runs it"]
+async fn real_acp_codex_answers_one_word() {
+    says_ok(&CODEX).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Codex subscription; check-all runs it"]
+async fn real_acp_codex_command_is_put_to_the_loop() {
+    runs_a_command(&CODEX).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Gemini subscription; check-all runs it"]
+async fn real_acp_gemini_answers_one_word() {
+    says_ok(&GEMINI).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Gemini subscription; check-all runs it"]
+async fn real_acp_gemini_command_is_put_to_the_loop() {
+    runs_a_command(&GEMINI).await;
+}
