@@ -246,12 +246,10 @@ async fn paid_xai_turn_sees_the_picture() {
     assert_eq!(*gw.pictures.lock().unwrap(), vec![true], "{notes:?}");
     assert!(!db.is_no_vision(1, Xai::MODEL).await.unwrap());
     let done = bodies(&db, thread, "text.done").await.pop().unwrap();
+    // the answer may come in the language of the Bot's prompt (Grok said "紅")
+    let said = done["text"].as_str().unwrap().to_lowercase();
     assert!(
-        done["text"]
-            .as_str()
-            .unwrap()
-            .to_lowercase()
-            .contains("red"),
+        said.contains("red") || said.contains('紅') || said.contains('红'),
         "{done}"
     );
 }

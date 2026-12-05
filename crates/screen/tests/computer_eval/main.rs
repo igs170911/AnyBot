@@ -122,6 +122,7 @@ fn person_types(code_of: &std::path::Path) -> model::Person {
     let code = std::fs::read_to_string(code_of).unwrap_or_default();
     model::Person {
         delay: std::time::Duration::from_secs(2),
+        field: Some("驗證碼"),
         acts: vec![
             anybot_screen::Act::Type {
                 text: code,
@@ -185,6 +186,7 @@ async fn shop_by(brain: model::Brain) {
         ),
         person: model::Person {
             delay: std::time::Duration::from_secs(2),
+            field: None,
             acts: vec![anybot_screen::Act::Key {
                 combo: "Return".to_owned(),
             }],

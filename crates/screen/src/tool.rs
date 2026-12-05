@@ -146,9 +146,29 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
     Ok(ToolOutput::ok(said).with_detail(detail))
 }
 
+/// Whether the arguments (or a batch's steps) name an element by a number.
+fn names_a_number(args: &Value) -> bool {
+    let own = ["id", "to_id"].iter().any(|k| args.get(*k).is_some());
+    let steps = args
+        .get("steps")
+        .and_then(Value::as_array)
+        .is_some_and(|l| l.iter().any(names_a_number));
+    own || steps
+}
+
 async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOutput, String> {
     s.ready().await?;
     let action = text(args, "action").ok_or(words::NO_ACTION)?;
+    // a number before any look is a guess: nothing is done, and the look the Bot needs comes back at once (#585)
+    if !matches!(action, "screenshot" | "zoom")
+        && names_a_number(args)
+        && s.last_front(ctx.bot_id).is_none()
+    {
+        let mut out = screenshot(s, ctx).await?;
+        out.text = format!("{}\n{}", words::NO_LOOK_SHOWN, out.text);
+        out.is_error = true;
+        return Ok(out);
+    }
     match action {
         "screenshot" => screenshot(s, ctx).await,
         "zoom" => zoom(s, ctx, args).await,

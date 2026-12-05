@@ -134,6 +134,9 @@ pub(crate) async fn report(
     let (png, ext, w, h) = shown_small(&picture);
     let mut text: Vec<String> = lines.to_vec();
     text.extend(delta_lines(seen, remind));
+    if let Some(field) = seen.captcha {
+        text.push(words::captcha_seen(field));
+    }
     let front = &seen.shot.front;
     text.push(words::header(&front.program, &front.title, w, h));
     text.push(element_lines(seen));

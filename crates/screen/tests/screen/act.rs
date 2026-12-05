@@ -371,25 +371,26 @@ async fn anybots_own_page_in_a_browser_is_not_clicked_or_typed_into() {
 
 #[tokio::test]
 async fn a_number_before_any_look_is_not_acted_on() {
-    let w = open_world("screen-no-look-id").await;
     for args in [
         json!({"action": "click", "id": 3}),
         json!({"action": "type", "id": 2, "text": "x"}),
         json!({"action": "drag", "name": "1", "to_id": 4}),
+        json!({"action": "batch", "steps": [{"action": "click", "id": 3}, {"action": "key", "key": "Enter"}]}),
     ] {
+        let w = open_world("screen-no-look-id").await;
+        // nothing is done, and the look the Bot needs comes back with it at once (#585)
         let out = w.call(args).await;
         assert!(
-            out.is_error && out.text.contains("先用 screenshot"),
+            out.is_error && out.text.contains("編號是猜的") && out.text.contains("「1」"),
             "{}",
             out.text
         );
+        assert!(w.fake.acts().is_empty());
+        // after that look the number is the list's
+        let one = num(&out.text, "1");
+        let ok = w.call(json!({"action": "click", "id": one})).await;
+        assert!(!ok.is_error, "{}", ok.text);
     }
-    assert!(w.fake.acts().is_empty());
-    // after a look the same number is the list's
-    let first = w.shot().await;
-    let one = num(&first.text, "1");
-    let ok = w.call(json!({"action": "click", "id": one})).await;
-    assert!(!ok.is_error, "{}", ok.text);
 }
 
 #[tokio::test]

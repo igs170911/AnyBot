@@ -11,7 +11,8 @@ use serde::Deserialize;
 use crate::backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 use crate::frame::Frame;
 
-/// A scene with a calculator, a files window, a shop, a card page and a window of AnyBot itself.
+/// A scene with a calculator, a files window, a shop, a card page, a page asking for a picture code and a window of
+/// AnyBot itself.
 pub const DEMO: &str = r#"{
   "width": 1280, "height": 720, "start": "calc",
   "screens": {
@@ -38,6 +39,12 @@ pub const DEMO: &str = r#"{
       {"key":"num","role":"label","name":"Card 4111 1111 1111 1111","rect":[20,20,400,30]},
       {"key":"otpw","role":"label","name":"驗證碼","rect":[20,80,100,30]},
       {"key":"otp","role":"label","name":"482913","rect":[130,80,100,30]}
+    ]},
+    "code": { "program": "signup", "title": "Sign up", "elements": [
+      {"key":"head","role":"heading","name":"請輸入驗證碼","rect":[20,20,300,40]},
+      {"key":"pic","role":"canvas","name":"","rect":[20,80,220,70]},
+      {"key":"answer","role":"text field","name":"驗證碼","rect":[20,170,200,40]},
+      {"key":"send","role":"button","name":"送出","rect":[240,170,100,40]}
     ]},
     "anybot": { "program": "browser", "title": "AnyBot - 設定", "elements": [
       {"key":"save","role":"button","name":"Save","rect":[20,20,100,40]}

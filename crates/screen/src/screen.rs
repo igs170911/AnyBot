@@ -66,6 +66,8 @@ pub(crate) struct Seen {
     pub view: View,
     /// Screen pixels to one pixel of the picture the model gets.
     pub scale: f64,
+    /// A code only a person may read is on the screen (its picture covered): the number of its field, if any (#585).
+    pub captcha: Option<Option<u32>>,
 }
 
 /// What the gate is told about an action on the screen (FR-scr-10).
@@ -337,15 +339,23 @@ impl Screen {
         if Self::masking(ctx).await {
             redact::mask(&mut shot);
         }
+        // a code only a person may read is covered whatever the setting: the model never solves it (#585)
+        let code = crate::captcha::cover(&mut shot);
         let (_, _, scale) = fit(shot.frame.w, shot.frame.h);
         let mut tables = lock(&self.shared.tables);
         let table = tables.entry(ctx.bot_id).or_default();
         let delta = table.update(&shot);
+        let view = table.view().clone();
+        let captcha = code.map(|c| {
+            c.field
+                .and_then(|k| view.0.iter().find(|e| e.el.key == k).map(|e| e.n))
+        });
         Seen {
             shot,
             delta,
-            view: table.view().clone(),
+            view,
             scale,
+            captcha,
         }
     }
 

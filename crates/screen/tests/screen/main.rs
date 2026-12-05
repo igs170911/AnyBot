@@ -2,6 +2,7 @@
 
 mod act;
 mod batch;
+mod captcha;
 mod cua_used;
 mod handover;
 mod more;

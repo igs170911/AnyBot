@@ -7,6 +7,7 @@
 mod act;
 mod backend;
 mod batch;
+mod captcha;
 mod cua;
 mod desktop;
 mod frame;

@@ -239,6 +239,15 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
     let typed = text(args, "text").ok_or(words::NEED_TEXT)?.to_owned();
     if has_target(args) {
         let (seen, hit, _) = aim(s, ctx, args, false).await?;
+        // a code only a person may read is never typed by the Bot (#585)
+        if seen.captcha.is_some()
+            && hit
+                .el
+                .as_ref()
+                .is_some_and(|e| crate::captcha::is_code_field(&e.el))
+        {
+            return Err(words::CAPTCHA_NO_TYPE.to_owned());
+        }
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
         let what = hit.describe();
         let field = hit.el.as_ref().map(|e| e.el.key.clone());
@@ -256,6 +265,10 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         return Ok(words::done(&words::typed_into(&what)));
     }
     let front = in_front(s, ctx).await?;
+    // typed into whatever has the focus: with a code only a person may read on the screen, that may be its field
+    if s.kept().await.is_some_and(|k| crate::captcha::shown(&k)) {
+        return Err(words::CAPTCHA_NO_TYPE.to_owned());
+    }
     ask_front(s, ctx, &front).await?;
     send(
         s,
