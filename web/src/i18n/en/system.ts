@@ -2,7 +2,20 @@ import type { Messages } from "../zh-TW";
 
 export const system: Messages["system"] = {
   more: "Connection, diagnostics",
+  restart: {
+    label: "Restart",
+    busy: "Restarting…",
+    title: "Restart AnyBot?",
+    body: "It takes a few seconds; work in progress goes on once it is back.",
+    failed: "Could not restart",
+  },
   conn: {
+    port: "Port",
+    bind: "Who can connect",
+    lan: "Local network",
+    local: "This computer only",
+    later: "Takes effect after a restart",
+    laterPort: "Now on {now}; {next} after a restart",
     title: "Connection",
     password: "Password",
     change: "Change",

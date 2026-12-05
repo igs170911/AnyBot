@@ -20,6 +20,7 @@ mod machines;
 mod memory;
 mod providers;
 mod push;
+mod runtime;
 mod schedule;
 mod screen;
 mod search;
@@ -71,10 +72,33 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(push::routes())
         .merge(setup::routes())
         .merge(storage::routes())
+        .merge(runtime::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
         .merge(search::routes())
         .merge(secrets::routes())
         .merge(skills::routes())
         .layer(axum::middleware::from_fn_with_state(state, auth::guard))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::StatusCode;
+    use serde_json::json;
+
+    use crate::test_support::Client;
+
+    #[tokio::test]
+    async fn every_resource_is_joined_under_api() {
+        let mut c = Client::fresh("api-joined");
+        c.post("/api/auth/setup", json!({"password": "longenough"}))
+            .await;
+        for path in ["/api/system/runtime", "/api/system/storage", "/api/devices"] {
+            assert_eq!(c.get(path).await.status, StatusCode::OK, "{path}");
+        }
+        assert_eq!(
+            c.get("/api/no-such-thing").await.status,
+            StatusCode::NOT_FOUND
+        );
+    }
 }

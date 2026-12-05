@@ -1,0 +1,7 @@
+/* 「連線」: a control with its 「重新啟動後生效」 line under it */
+.conn-port {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+}

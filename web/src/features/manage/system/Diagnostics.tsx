@@ -4,6 +4,7 @@ import { ApiError, api } from "../../../lib/api";
 import { freshId, useEvents } from "../../../lib/eventStream";
 import { Button } from "../../../ui/Button";
 import { Section } from "../../../ui/Section";
+import { RestartRow } from "./RestartRow";
 
 function eventText(body: unknown): string {
   if (typeof body === "object" && body !== null && "text" in body) {
@@ -31,6 +32,7 @@ export function Diagnostics() {
 
   return (
     <Section title={t("system.diag.title")}>
+      <RestartRow />
       <div className="diag-body">
         <Button onClick={send}>{t("system.diag.send")}</Button>
         {error && (

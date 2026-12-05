@@ -63,7 +63,7 @@ flowchart TD
 | `provider` | 模型服務：OpenAI、Anthropic、外接 Agent（ACP）；一種請求、一串事件；`bin/fake_acp_agent.rs` 是測試用的假 Agent | `crates/provider/src/lib.rs` |
 | `agent` | 對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組） | `crates/agent/src/agent.rs`、`turn.rs` |
 | `server` | HTTP：JSON API（一個資源一個檔，路由集中在 `api.rs`）、SSE、登入、HTTPS、內嵌網頁（文字資產由 `web/scripts/compress.mjs` 預先壓成 br／gz、不留原檔，`static_files.rs` 依 Accept-Encoding 送）；把以上模組接起來 | `crates/server/src/api.rs`、`state.rs` |
-| `app` | 執行檔：只負責參數、開資料夾、起伺服器 | `crates/app/src/main.rs` |
+| `app` | 執行檔：只負責參數、開資料夾、起伺服器；「重新啟動」（`POST /api/system/restart`→`server/src/runtime.rs` 的 `Run`）讓伺服器照常收尾，app 放掉資料夾鎖後用同樣的參數 exec 自己（`app/src/restart.rs`，同一個 PID） | `crates/app/src/main.rs` |
 | `web/` | 網頁：`lib/`（api、事件串流）、`ui/`（共用元件）、`features/<功能>/` | `web/src/lib/api.ts`、`eventStream.ts` |
 
 **網頁的型別從 Rust 產生**（不手寫第二份）：`make gen-types`（`crates/app/src/bin/gen_types.rs`）寫出 `web/src/lib/generated/events.ts`（每種事件的 body，從 `core` 的事件登記表）和 `api.ts`（聊天 API：`MessagesPage`、`ChatItem`…，從 `agent` 的 struct 用 `ts-rs` derive）；`web/src/lib/chatTypes.ts` 從這裡轉出。改了事件格式或這些 struct 沒重產，`crates/app/tests/generated_types.rs` 會失敗。伺服器用 `json!` 組的回應（Bot、Provider、設定…）還是手寫在 `web/src/lib/api/`。

@@ -36,7 +36,18 @@ export type SandboxStatus = {
   available: boolean;
 };
 
+/** This run of AnyBot, as `/api/system/runtime` reports it. */
+export type Runtime = {
+  version: string;
+  uptime_secs: number;
+  bind: string | null;
+  port: number | null;
+};
+
 export const systemApi = {
+  runtime: () => request<Runtime>("GET", "/system/runtime"),
+  /** The server stops and starts itself again (same folder, settings read anew). */
+  restart: () => request<{ ok: boolean }>("POST", "/system/restart"),
   storage: () => request<Storage>("GET", "/system/storage"),
   /** Which first-run step is next; `null` when set up. Needs no login. */
   setupStep: () =>
