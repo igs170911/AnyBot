@@ -117,9 +117,9 @@ export function FlowsPage({ bots, flowId }: { bots: Bot[]; flowId?: number }) {
     <Page kind="full">
       <div className="fl-canvas">
         <div className="fl-top">
-          <AutomationTabs value="flows" />
           {menu}
           <span className="fl-top-fill" />
+          <AutomationTabs value="flows" />
           {doc.flow ? (
             <FlowActions
               going={running.view.going}

@@ -30,19 +30,21 @@ export function TimedFields({
   const set = (p: Partial<RuleForm>) =>
     patch({ rule: ruleOf({ ...form, ...p }) });
   return (
-    <FieldRow label={t("flows.scheduleWhen")} stacked>
-      <RuleEditor
-        value={form}
-        set={set}
-        missed={missed}
-        setMissed={(m) => patch({ missed: m })}
-      />
+    <>
+      <FieldRow label={t("flows.scheduleWhen")} stacked>
+        <RuleEditor
+          value={form}
+          set={set}
+          missed={missed}
+          setMissed={(m) => patch({ missed: m })}
+        />
+      </FieldRow>
       <p className={wrong ? "ui-field-error" : "sub"} aria-live="polite">
         {wrong ||
           (next === null
             ? ""
             : t("schedule.form.next", { when: nextText(next, t) }))}
       </p>
-    </FieldRow>
+    </>
   );
 }
