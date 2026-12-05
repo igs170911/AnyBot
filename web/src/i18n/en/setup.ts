@@ -11,6 +11,9 @@ export const setup: Messages["setup"] = {
   step2Sub: "Your Bot needs one to think",
   step3Title: "Pick a template",
   step3Sub: "You can change it any time",
+  step4Title: "Write down the recovery key",
+  step4Sub:
+    "You need it to open the secrets on another computer or from its backup",
   back: "Back",
   next: "Next",
   templatesFailed: "Could not load templates",

@@ -7,11 +7,11 @@ import { codedText } from "../../../lib/codedText";
 import { secretsApi } from "../../../lib/secretsApi";
 import { Button } from "../../../ui/Button";
 import { Disclosure } from "../../../ui/Disclosure";
+import { RecoveryWords } from "../../../ui/RecoveryWords";
 import { Section } from "../../../ui/Section";
 import { TextArea } from "../../../ui/TextArea";
 import { TextField } from "../../../ui/TextField";
 import { saving } from "../../../ui/toastStore";
-import { Words } from "./Words";
 
 /** 還原金鑰: 24 words shown once at first setup, again after the password; and the way back in. */
 export function RecoveryCard({
@@ -117,7 +117,7 @@ export function RecoveryCard({
       )}
       {words && (
         <>
-          <Words words={words} />
+          <RecoveryWords words={words} />
           <div className="actions">
             <Button onClick={copy}>
               {copied ? <Check size={16} /> : <Copy size={16} />}

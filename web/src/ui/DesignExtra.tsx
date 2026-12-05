@@ -3,6 +3,7 @@ import { useT } from "../i18n";
 import { BrandLogo } from "./BrandLogo";
 import { CopyButton } from "./markdown/CopyButton";
 import { PickList } from "./PickList";
+import { RecoveryWords } from "./RecoveryWords";
 import { Swatches } from "./Swatches";
 import { Toggle } from "./Toggle";
 
@@ -43,6 +44,9 @@ export function DesignExtra() {
         picked={pick}
         onPick={setPick}
         extra={t("ui.design.optionC")}
+      />
+      <RecoveryWords
+        words={Array.from({ length: 24 }, (_, i) => `word${i + 1}`)}
       />
     </section>
   );
