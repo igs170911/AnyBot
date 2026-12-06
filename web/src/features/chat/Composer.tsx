@@ -3,7 +3,7 @@ import { t, useT } from "../../i18n";
 import type { AttachmentInfo, Bot, SlashSkill } from "../../lib/api";
 import { TextArea } from "../../ui/TextArea";
 import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
-import { pastedName, useAttachments } from "./attachments";
+import { pastedName, useAttachments } from "./attachmentState";
 import { GroupPlus, MentionList } from "./GroupExtras";
 import { isTouchDevice, keyAction } from "./keys";
 import {

@@ -15,7 +15,7 @@ import { MachineBar } from "./MachineBar";
 import { Messages } from "./Messages";
 import { SelectPanel } from "./SelectPanel";
 import { StatusText } from "./StatusText";
-import { waitingCard } from "./steps";
+import { waitingCard } from "./stepState";
 import { useChat } from "./useChat";
 import { useDraft } from "./useDraft";
 import { useErrorEnv } from "./useErrorEnv";

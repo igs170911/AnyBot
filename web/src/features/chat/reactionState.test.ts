@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BotItem, ChatItem } from "../../lib/api";
-import { firstUnread, reactTo } from "./reactions";
+import { firstUnread, reactTo } from "./reactionState";
 
 const bot = (seq: number, over: Partial<BotItem> = {}): BotItem => ({
   kind: "bot",

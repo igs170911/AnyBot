@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mindmapLabel, mindmapToOutline } from "./mindmap";
+import { mindmapLabel, mindmapToOutline } from "./mindmapOutline";
 
 describe("mindmapToOutline", () => {
   it("turns_indent_into_nested_items_under_a_root_heading", () => {

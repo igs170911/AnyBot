@@ -15,7 +15,7 @@ import {
 } from "./messageOps";
 import { Reply } from "./Reply";
 import { ReplyActions } from "./ReplyActions";
-import { stepsLabel } from "./steps";
+import { stepsLabel } from "./stepState";
 
 export function BotRow(props: {
   item: BotItem;

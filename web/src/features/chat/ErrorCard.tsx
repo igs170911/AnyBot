@@ -3,7 +3,7 @@ import { t, useT } from "../../i18n";
 import type { BotItem, Provider } from "../../lib/api";
 import { go } from "../../lib/router";
 import { Button } from "../../ui/Button";
-import { actionLabel, type CardAction, describeError } from "./errorCard";
+import { actionLabel, type CardAction, describeError } from "./errorPlan";
 import "./errorCard.css";
 
 /** What a failed answer's card needs from the chat. */

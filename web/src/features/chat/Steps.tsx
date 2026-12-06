@@ -7,7 +7,7 @@ import { StatusPill } from "../../ui/StatusPill";
 import { BotLink } from "./BotLink";
 import { SkillSaveStep } from "./SkillSaveStep";
 import { StepResult } from "./StepResult";
-import { argLine, resultTip, stateLabel, stateStatus } from "./steps";
+import { argLine, resultTip, stateLabel, stateStatus } from "./stepState";
 import "./loop.css";
 import { RowButton } from "../../ui/RowButton";
 

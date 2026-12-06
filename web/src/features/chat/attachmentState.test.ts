@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { humanSize, MAX_FILE_BYTES, pastedName, tooBig } from "./attachments";
+import {
+  humanSize,
+  MAX_FILE_BYTES,
+  pastedName,
+  tooBig,
+} from "./attachmentState";
 
 describe("attachments", () => {
   it("too_big_shows_red_text", () => {

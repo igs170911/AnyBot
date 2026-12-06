@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ServerEvent } from "../../lib/api";
 import type { BotItem } from "../../lib/chatTypes";
 import { applyEvent, emptyChat } from "./chatState";
-import { waitingForYou } from "./steps";
+import { waitingForYou } from "./stepState";
 
 let seq = 100;
 const ev = (kind: string, body: unknown, turn: number | null = 1) =>

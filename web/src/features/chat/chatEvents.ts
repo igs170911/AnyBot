@@ -2,7 +2,7 @@ import type { ServerEvent } from "../../lib/api";
 import type { AskedBy, MarginNote } from "../../lib/chatTypes";
 import { type ChatState, dropPending } from "./chatModel";
 import { applyLoopEvent } from "./loopState";
-import { reactTo } from "./reactions";
+import { reactTo } from "./reactionState";
 import {
   type Body,
   filesOf,

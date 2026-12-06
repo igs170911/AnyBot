@@ -5,7 +5,7 @@ import type {
   MessagesPage,
   QueuedMessage,
 } from "../../lib/api";
-import { firstUnread } from "./reactions";
+import { firstUnread } from "./reactionState";
 
 /** A message the user just sent that the server has not confirmed yet. */
 export type PendingMessage = {
