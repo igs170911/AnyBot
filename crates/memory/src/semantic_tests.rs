@@ -143,3 +143,50 @@ async fn a_model_ready_before_the_first_count_is_not_reported_as_ready() {
     sem.sync().await.unwrap();
     assert_eq!(sem.status(), Status::Ready { chunks: 1 });
 }
+
+/// Ready, then notes are written: not 「就緒」 (and the old counts are not trusted) until a sync has given them vectors, then found.
+// FR-mem-10
+#[tokio::test]
+async fn new_notes_after_ready_are_not_ready_until_embedded_then_found() {
+    let db = db("meaning-after-ready");
+    note(&db, "咖啡", "早上喝手沖，淺焙").await;
+    let sem = Semantic::new(db.clone(), fake("after"));
+    sem.sync().await.unwrap();
+    assert_eq!(sem.status(), Status::Ready { chunks: 1 });
+    note(&db, "王小明", "大學同學，手機 0912-345-678").await;
+    assert!(
+        matches!(sem.status(), Status::Indexing { .. }),
+        "a new note has no vector yet: {:?}",
+        sem.status()
+    );
+    sem.sync().await.unwrap();
+    assert_eq!(sem.status(), Status::Ready { chunks: 2 });
+    let found = search(&db, Some(&sem), "電話幾號", ask()).await.unwrap();
+    assert_eq!(found[0].hit.title, "王小明");
+}
+
+/// The background is woken by the write itself, well before its next look.
+// FR-mem-10
+#[tokio::test]
+async fn a_written_note_wakes_the_background_at_once() {
+    let db = db("meaning-wake");
+    note(&db, "咖啡", "早上喝手沖，淺焙").await;
+    let sem = Semantic::new(db.clone(), fake("wake"));
+    sem.start();
+    let ready = |want: i64| {
+        let sem = sem.clone();
+        async move {
+            while sem.status() != (Status::Ready { chunks: want }) {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(3), ready(1))
+        .await
+        .unwrap();
+    note(&db, "王小明", "大學同學，手機 0912-345-678").await;
+    tokio::time::timeout(LOOK_EVERY / 2, ready(2))
+        .await
+        .expect("embedded without waiting for the next look");
+    assert!(!sem.find("電話幾號", 5).await.is_empty());
+}

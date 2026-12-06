@@ -302,35 +302,41 @@ fn changed(tx: &Transaction<'_>, note_id: i64) -> Result<()> {
 impl Db {
     /// Write a note and everything made from it in one step; the note as it is now.
     pub async fn memory_save(&self, s: MemSave) -> Result<MemNote> {
-        self.write(move |conn| {
-            let tx = conn.transaction()?;
-            let id = save_in(&tx, &s)?;
-            tx.commit()?;
-            load_note(conn, id)?.ok_or(rusqlite::Error::QueryReturnedNoRows.into())
-        })
-        .await
+        let note = self
+            .write(move |conn| {
+                let tx = conn.transaction()?;
+                let id = save_in(&tx, &s)?;
+                tx.commit()?;
+                load_note(conn, id)?.ok_or(rusqlite::Error::QueryReturnedNoRows.into())
+            })
+            .await;
+        self.memory_bump();
+        note
     }
 
     /// Put a note in 「最近刪除」 (it is gone for good after 30 days).
     pub async fn memory_delete(&self, id: i64) -> Result<bool> {
-        self.write(move |c| {
-            let tx = c.transaction()?;
-            let n = tx.execute(
-                "UPDATE notes SET deleted_ms = ?2 WHERE id = ?1 AND deleted_ms IS NULL",
-                params![id, now_ms()],
-            )?;
-            if n > 0 {
-                changed(&tx, id)?;
-            }
-            tx.commit()?;
-            Ok(n > 0)
-        })
-        .await
+        let done = self
+            .write(move |c| {
+                let tx = c.transaction()?;
+                let n = tx.execute(
+                    "UPDATE notes SET deleted_ms = ?2 WHERE id = ?1 AND deleted_ms IS NULL",
+                    params![id, now_ms()],
+                )?;
+                if n > 0 {
+                    changed(&tx, id)?;
+                }
+                tx.commit()?;
+                Ok(n > 0)
+            })
+            .await;
+        self.memory_bump();
+        done
     }
 
     /// Bring a deleted note back; `false` when its title was taken meanwhile.
     pub async fn memory_restore(&self, id: i64) -> Result<bool> {
-        self.write(move |c| {
+        let done = self.write(move |c| {
             let tx = c.transaction()?;
             let n = tx
                 .execute(
@@ -344,20 +350,25 @@ impl Db {
             tx.commit()?;
             Ok(n > 0)
         })
-        .await
+        .await;
+        self.memory_bump();
+        done
     }
 
     /// Remove for good what was deleted before `before_ms`; how many notes.
     pub async fn memory_purge(&self, before_ms: i64) -> Result<usize> {
-        self.write(move |c| {
-            c.execute(
-                "DELETE FROM note_fts WHERE rowid IN (SELECT c.id FROM note_chunks c
+        let gone = self
+            .write(move |c| {
+                c.execute(
+                    "DELETE FROM note_fts WHERE rowid IN (SELECT c.id FROM note_chunks c
                  JOIN notes n ON n.id = c.note_id WHERE n.deleted_ms < ?1)",
-                [before_ms],
-            )?;
-            Ok(c.execute("DELETE FROM notes WHERE deleted_ms < ?1", [before_ms])?)
-        })
-        .await
+                    [before_ms],
+                )?;
+                Ok(c.execute("DELETE FROM notes WHERE deleted_ms < ?1", [before_ms])?)
+            })
+            .await;
+        self.memory_bump();
+        gone
     }
 
     /// Empty the full-text index (it is made again from the notes).
@@ -367,6 +378,22 @@ impl Db {
             Ok(())
         })
         .await
+    }
+
+    /// How many times the notes have changed since the program started; it goes up
+    /// after a save, delete, restore or purge is committed, so whatever was worked
+    /// out from the notes (the vectors) can tell it is behind.
+    pub fn memory_generation(&self) -> u64 {
+        *self.inner.memory_gen.borrow()
+    }
+
+    /// Be told whenever [`Db::memory_generation`] goes up.
+    pub fn memory_changes(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.inner.memory_gen.subscribe()
+    }
+
+    fn memory_bump(&self) {
+        self.inner.memory_gen.send_modify(|g| *g += 1);
     }
 
     /// Count that a search brought these notes up.

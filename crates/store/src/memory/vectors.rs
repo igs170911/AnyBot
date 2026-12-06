@@ -211,6 +211,24 @@ mod tests {
         assert_eq!(db.memory_vectors("m1").await.unwrap().len(), 1);
     }
 
+    // FR-mem-10
+    #[tokio::test]
+    async fn every_committed_change_to_the_notes_moves_the_generation_on() {
+        let dir = crate::scratch::path("memory-tests", "generation");
+        let db = Db::open(&dir).unwrap();
+        let mut changes = db.memory_changes();
+        assert_eq!(db.memory_generation(), 0);
+        let a = db.memory_save(save("A", &["one"], None)).await.unwrap();
+        assert_eq!(db.memory_generation(), 1);
+        assert!(changes.has_changed().unwrap());
+        changes.mark_unchanged();
+        db.memory_delete(a.id).await.unwrap();
+        db.memory_restore(a.id).await.unwrap();
+        db.memory_purge(0).await.unwrap();
+        assert_eq!(db.memory_generation(), 4);
+        assert!(changes.has_changed().unwrap());
+    }
+
     // FR-mem-14
     #[tokio::test]
     async fn hits_of_a_vector_search_keep_the_order_and_what_the_bot_sees() {
