@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 52] = [
+pub(super) const ADMIN: [EventDef; 54] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -217,6 +217,21 @@ pub(super) const ADMIN: [EventDef; 52] = [
         "backup.restore",
         "a backup is ready to go back in; AnyBot restarts to swap it in (FR-set-24)",
         &[f("at_ms", Int), f("with_key", Bool)],
+    ),
+    ev(
+        "import.done",
+        "old data was imported (wiki 22 FR-mig-5, 8): the batch, its state (`done`, or `failed` when it was taken back because something went wrong) and how many of each",
+        &[
+            f("batch", Int),
+            f("state", Str),
+            f("counts", Obj),
+            opt("why", Str),
+        ],
+    ),
+    ev(
+        "import.undone",
+        "an import was taken back (FR-mig-7)",
+        &[f("batch", Int), f("removed", Int)],
     ),
     ev(
         "update.checked",

@@ -41,7 +41,7 @@ impl Db {
                 "SELECT t.bot_id, e.at_ms, e.body FROM events e JOIN threads t ON t.id = e.thread_id
                  WHERE e.seq IN (
                      SELECT MAX(e2.seq) FROM events e2 JOIN threads t2 ON t2.id = e2.thread_id
-                     WHERE e2.kind IN ('chat.user', 'text.done') AND t2.deleted_ms IS NULL
+                     WHERE e2.kind IN ('chat.user', 'text.done', 'chat.imported') AND t2.deleted_ms IS NULL
                      GROUP BY t2.bot_id)",
             )?;
             let rows = stmt.query_map([], |r| {

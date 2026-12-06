@@ -110,4 +110,30 @@ describe("SetupFlow", () => {
       screen.getByRole("img", { name: t("setup.stepOf", { step: 1 }) }),
     ).toBeTruthy();
   });
+
+  // FR-mig-1: the model step offers the import from the old version
+  it("the_model_step_offers_the_import_from_the_old_version", async () => {
+    fakeApi({
+      "GET /providers": { providers: [] },
+      "GET /providers/templates": { templates: [], agents: [] },
+      "POST /setup/ollama-scan": { urls: [] },
+      "GET /import": {
+        found: null,
+        progress: {
+          batch: 1,
+          state: "done",
+          step: "files",
+          done: 1,
+          total: 1,
+          why: null,
+        },
+        batches: [],
+      },
+      "GET /bots": { bots: [{ id: 9, name: "Master" }] },
+      "GET /secrets/recovery": { words: "a b c", acknowledged: false },
+    });
+    render(<SetupFlow step={2} passwordStep={null} finished={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: t("oldImport.open") }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
 });

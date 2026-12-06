@@ -158,6 +158,7 @@ pub struct AppState {
     skill_remote: anybot_skills::Remote,
     hub: Hub,
     run: crate::runtime::Run,
+    imports: crate::import::Imports,
 }
 
 impl AppState {
@@ -232,6 +233,7 @@ impl AppState {
             skill_remote: anybot_skills::Remote::default(),
             hub,
             run: crate::runtime::Run::default(),
+            imports: crate::import::Imports::default(),
         }
     }
 
@@ -392,6 +394,11 @@ impl AppState {
     /// Sealed secrets (service keys).
     pub fn vault(&self) -> &Vault {
         &self.vault
+    }
+
+    /// The importer of old data (wiki 22).
+    pub(crate) fn imports(&self) -> &crate::import::Imports {
+        &self.imports
     }
 
     /// The login lockout counter.

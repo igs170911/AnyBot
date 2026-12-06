@@ -164,7 +164,7 @@ impl Db {
             let mut stmt = conn.prepare_cached(
                 "SELECT seq FROM events
                  WHERE thread_id = ?1 AND seq < ?2
-                   AND (kind = 'chat.user'
+                   AND (kind IN ('chat.user', 'chat.imported')
                         OR (kind = 'turn.started'
                             AND (NOT json_valid(body)
                                  OR json_extract(body, '$.regenerates') IS NULL)))

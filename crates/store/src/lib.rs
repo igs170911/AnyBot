@@ -19,8 +19,10 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod imports;
 mod integrity;
 mod jobs;
+mod legacy;
 mod machines;
 mod memory;
 mod plan_usage;
@@ -64,7 +66,11 @@ pub use gate::{GateRule, Hook, NewGateRule, Proposed, TEMPLATE as GATE_TEMPLATE,
 pub use groups::Group;
 pub use history::{Change, change_json};
 pub use https::{CertRole, CertRow};
+pub use imports::{ImportBatch, ImportItem};
 pub use jobs::Job;
+#[cfg(any(test, feature = "test-support"))]
+pub use legacy::write_old_memory_db;
+pub use legacy::{OldMemoryRow, read_old_memories};
 pub use machines::{
     HOST_ID, Machine, PAIR_MAX_FAILS, PAIR_TTL_MS, PairError, hash_text, machine_ref,
     parse_machine_ref,

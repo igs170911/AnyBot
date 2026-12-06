@@ -153,3 +153,28 @@ fn a_message_beside_the_canvas_names_the_workflow() {
     let plain = build_messages("", &[stored(1, "chat.user", &json!({ "text": "嗨" }))]);
     assert!(!texts(&plain[1]).join("").contains("工作流"));
 }
+
+// wiki 22: going on in an imported conversation, the model reads the old messages
+#[test]
+fn imported_messages_are_part_of_the_history() {
+    let events = vec![
+        stored(
+            1,
+            "chat.imported",
+            &json!({ "role": "user", "text": "old question", "at": 1 }),
+        ),
+        stored(
+            2,
+            "chat.imported",
+            &json!({ "role": "bot", "text": "old answer", "at": 2 }),
+        ),
+        stored(3, "chat.user", &json!({ "text": "new" })),
+    ];
+    let m = build_messages("x", &events);
+    let roles: Vec<Role> = m.iter().map(|x| x.role).collect();
+    assert_eq!(
+        roles,
+        [Role::System, Role::User, Role::Assistant, Role::User]
+    );
+    assert_eq!(texts(&m[2]), ["old answer"]);
+}
