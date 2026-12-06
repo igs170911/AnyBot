@@ -26,10 +26,14 @@ mkdir -p "$data" "$root/target/screens"
 # A master key file in the throwaway data dir, so the run never touches the
 # real OS keyring (the server uses master.key when it exists).
 (umask 077; od -An -N32 -tx1 /dev/urandom | tr -d ' \n' >"$data/master.key")
+# the memory embedding model (#137, ~95 MB) is kept between runs instead of downloading it every time;
+# (the server reuses a model file whose size matches the pinned one, and downloads it with a sha256 check otherwise)
+models=$root/target/e2e-models
+[ -d "$models" ] && cp -r "$models" "$data/models"
 "$root/target/debug/anybot" --data "$data" >"$log" 2>&1 &
 pid=$!
 # on exit: stop the server, then sweep test leftovers older than a day
-trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; "$root/scripts/clean-scratch.sh"' EXIT
+trap 'kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; [ -d "$data/models" ] && rm -rf "$models" && cp -r "$data/models" "$models"; "$root/scripts/clean-scratch.sh"' EXIT
 
 url=
 for _ in $(seq 1 100); do
