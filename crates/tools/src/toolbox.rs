@@ -145,7 +145,12 @@ impl Toolbox {
         // switching machines is pointless while the host is the only one
         let alone = db.list_machines().await.map_or(true, |m| m.len() < 2);
         for t in &self.tools {
-            if self.gate.hides(bot_id, t.name()) || (alone && t.name() == crate::USE_MACHINE) {
+            // a tool this computer cannot run (no browser installed) is not offered, unless a hand may have it (FR-set-35)
+            let unready = alone && !t.ready();
+            if self.gate.hides(bot_id, t.name())
+                || unready
+                || (alone && t.name() == crate::USE_MACHINE)
+            {
                 continue;
             }
             if let Some(cat) = t.category() {

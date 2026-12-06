@@ -52,6 +52,9 @@ export type {
 export type {
   AuthState,
   HttpsStatus,
+  NeedState,
+  NeedsInstall,
+  NeedsReport,
   Runtime,
   SandboxStatus,
   ServerEvent,

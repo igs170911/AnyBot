@@ -355,4 +355,5 @@ export const err = {
   push_flow_waiting: "等你確認：{prompt}",
   push_flow_failed: "失敗了，停在第 {k} 步：{why}",
   push_flow_refused: "排隊滿了，這次沒跑",
+  needs_busy: "正在安裝，等這次裝完再按",
 };

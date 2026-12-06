@@ -12,6 +12,7 @@ mod hand_tab;
 mod lang;
 mod listen;
 mod logs;
+mod needs_here;
 mod push;
 mod reach;
 mod runtime;
@@ -92,6 +93,10 @@ pub async fn serve(
     // the host is a machine too, named after this computer (FR-mach-3)
     if let Err(e) = state.db().ensure_host_name(tls::hostname()).await {
         eprintln!("naming the host machine failed: {e}");
+    }
+    // what this computer lacks of the list of what AnyBot needs, checked at every start (FR-set-34)
+    if let Some(line) = needs_here::startup_line(&needs_here::report().await) {
+        eprintln!("{line}");
     }
     // runs a stop cut off are marked interrupted; the next in line starts (FR-wf-17)
     if let Err(e) = state.flows().boot().await {

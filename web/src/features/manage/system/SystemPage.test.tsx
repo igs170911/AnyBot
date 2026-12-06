@@ -40,6 +40,10 @@ function base() {
     },
     "GET /history/system": { changes: [] },
     "GET /backups": { items: [], last: null, dir: "/d", default_dir: "/d" },
+    "GET /system/needs": {
+      needs: { items: [{ id: "browser", state: "ok" }], manager: "pacman" },
+      ask_password: false,
+    },
   };
 }
 

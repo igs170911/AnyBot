@@ -19,6 +19,7 @@ mod live_ws;
 mod machine_update;
 mod machines;
 mod memory;
+mod needs;
 mod providers;
 mod push;
 mod runtime;
@@ -77,6 +78,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(runtime::routes())
         .merge(update::routes())
         .merge(machine_update::routes())
+        .merge(needs::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
         .merge(search::routes())

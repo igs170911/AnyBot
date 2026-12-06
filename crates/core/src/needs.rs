@@ -1,0 +1,325 @@
+//! What AnyBot needs on a computer besides itself (FR-set-32): the one list the
+//! startup check, the 「這台電腦」 card and `install.sh` all read. No IO.
+
+mod shell;
+
+pub use shell::{SHELL_BEGIN, SHELL_END, shell_block, with_shell_block};
+
+/// How a need is told to be there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Find {
+    /// A program called one of `names` in one of `dirs` (`~/` is the home
+    /// folder), or one of the full paths in `mac` (Mac apps).
+    Program {
+        names: &'static [&'static str],
+        dirs: &'static [&'static str],
+        mac: &'static [&'static str],
+    },
+    /// A font file whose name holds one of `words`, anywhere under `dirs`.
+    Font {
+        words: &'static [&'static str],
+        dirs: &'static [&'static str],
+    },
+    /// A Python 3 of at least `min` that can make a virtual environment.
+    Python {
+        names: &'static [&'static str],
+        dirs: &'static [&'static str],
+        min: (u32, u32),
+    },
+    /// Python packages for skill scripts, in [`PYTHON_DIR`] under the home
+    /// folder: `modules` are the folders `pip` packages put there.
+    PythonLibs {
+        modules: &'static [&'static str],
+        pip: &'static [&'static str],
+    },
+    /// Brought by AnyBot itself and fetched when first used (FR-scr-21); its
+    /// state comes from the screen tool.
+    Bundled,
+}
+
+/// One thing AnyBot needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NeedDef {
+    /// Stable code; the web names it `needs.<id>`.
+    pub id: &'static str,
+    /// Systems it is needed on (`std::env::consts::OS` values).
+    pub on: &'static [&'static str],
+    /// Only needed where there is a desktop (the screen tool).
+    pub desktop_only: bool,
+    pub find: Find,
+    /// System packages by package manager; `a|b` takes the first one the
+    /// manager knows, `cask:` is a Homebrew cask. None: nothing to install with
+    /// a package manager.
+    pub packages: &'static [(&'static str, &'static str)],
+}
+
+/// Where the skills' Python packages go, under the home folder: in the folder
+/// AnyBot gives its Bots, which commands can read (AnyBot's data folder is
+/// closed to every command, NFR-bot-3).
+pub const PYTHON_DIR: &str = "AnyBot/.tools/python";
+
+/// The package managers known, in the order they are looked for.
+pub const MANAGERS: &[&str] = &["apt-get", "dnf", "yum", "pacman", "zypper", "apk", "brew"];
+
+/// Folders programs live in; no environment variable is read, so these are the usual places.
+const BIN: &[&str] = &[
+    "/usr/bin",
+    "/usr/local/bin",
+    "/bin",
+    "/snap/bin",
+    "/opt/homebrew/bin",
+    "~/.local/bin",
+];
+
+const LINUX: &[&str] = &["linux"];
+const BOTH: &[&str] = &["linux", "macos"];
+
+/// The list. Its order is the order shown.
+pub const NEEDS: &[NeedDef] = &[
+    NeedDef {
+        id: "browser",
+        on: BOTH,
+        desktop_only: false,
+        find: Find::Program {
+            // best first: Chromium, Chrome, Edge (FR-br-1)
+            names: &[
+                "chromium",
+                "chromium-browser",
+                "google-chrome",
+                "google-chrome-stable",
+                "chrome",
+                "microsoft-edge",
+                "microsoft-edge-stable",
+            ],
+            dirs: &[
+                "/usr/bin",
+                "/usr/local/bin",
+                "/bin",
+                "/snap/bin",
+                "/opt/homebrew/bin",
+                "/opt/google/chrome",
+                "/opt/microsoft/msedge",
+                "~/.local/bin",
+            ],
+            mac: &[
+                "/Applications/Chromium.app/Contents/MacOS/Chromium",
+                "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            ],
+        },
+        packages: &[
+            ("apt-get", "chromium|chromium-browser"),
+            ("dnf", "chromium"),
+            ("yum", "chromium"),
+            ("pacman", "chromium"),
+            ("zypper", "chromium"),
+            ("apk", "chromium"),
+            ("brew", "cask:google-chrome"),
+        ],
+    },
+    NeedDef {
+        id: "libreoffice",
+        on: BOTH,
+        desktop_only: false,
+        find: Find::Program {
+            names: &["soffice", "libreoffice"],
+            dirs: &[
+                "/usr/bin",
+                "/usr/local/bin",
+                "/bin",
+                "/snap/bin",
+                "/opt/homebrew/bin",
+                "/usr/lib/libreoffice/program",
+                "/opt/libreoffice/program",
+            ],
+            mac: &["/Applications/LibreOffice.app/Contents/MacOS/soffice"],
+        },
+        packages: &[
+            ("apt-get", "libreoffice-impress libreoffice-writer"),
+            ("dnf", "libreoffice-impress libreoffice-writer"),
+            ("yum", "libreoffice-impress libreoffice-writer"),
+            ("pacman", "libreoffice-fresh"),
+            ("zypper", "libreoffice-impress libreoffice-writer"),
+            ("apk", "libreoffice"),
+            ("brew", "cask:libreoffice"),
+        ],
+    },
+    NeedDef {
+        id: "cjk_font",
+        // a Mac has Chinese fonts of its own
+        on: LINUX,
+        desktop_only: false,
+        find: Find::Font {
+            words: &[
+                "NotoSansCJK",
+                "NotoSerifCJK",
+                "NotoSansTC",
+                "SourceHanSans",
+                "wqy-",
+                "DroidSansFallback",
+            ],
+            dirs: &[
+                "/usr/share/fonts",
+                "/usr/local/share/fonts",
+                "~/.local/share/fonts",
+                "~/.fonts",
+            ],
+        },
+        packages: &[
+            ("apt-get", "fonts-noto-cjk"),
+            (
+                "dnf",
+                "google-noto-sans-cjk-fonts|google-noto-sans-cjk-ttc-fonts",
+            ),
+            (
+                "yum",
+                "google-noto-sans-cjk-fonts|google-noto-sans-cjk-ttc-fonts",
+            ),
+            ("pacman", "noto-fonts-cjk"),
+            ("zypper", "noto-sans-cjk-fonts"),
+            ("apk", "font-noto-cjk"),
+        ],
+    },
+    NeedDef {
+        id: "atspi",
+        on: LINUX,
+        desktop_only: true,
+        find: Find::Program {
+            names: &["at-spi-bus-launcher"],
+            dirs: &[
+                "/usr/libexec",
+                "/usr/lib/at-spi2-core",
+                "/usr/libexec/at-spi2-core",
+                "/usr/lib",
+            ],
+            mac: &[],
+        },
+        packages: &[
+            ("apt-get", "at-spi2-core"),
+            ("dnf", "at-spi2-core"),
+            ("yum", "at-spi2-core"),
+            ("pacman", "at-spi2-core"),
+            ("zypper", "at-spi2-core"),
+            ("apk", "at-spi2-core"),
+        ],
+    },
+    NeedDef {
+        id: "python",
+        on: BOTH,
+        desktop_only: false,
+        find: Find::Python {
+            names: &["python3"],
+            dirs: BIN,
+            min: (3, 9),
+        },
+        packages: &[
+            ("apt-get", "python3 python3-venv"),
+            ("dnf", "python3"),
+            ("yum", "python3"),
+            ("pacman", "python"),
+            ("zypper", "python3"),
+            ("apk", "python3"),
+            ("brew", "python"),
+        ],
+    },
+    NeedDef {
+        id: "python_libs",
+        on: BOTH,
+        desktop_only: false,
+        find: Find::PythonLibs {
+            modules: &["pypdf", "pdfplumber", "openpyxl", "docx", "pptx"],
+            pip: &[
+                "pypdf",
+                "pdfplumber",
+                "openpyxl",
+                "python-docx",
+                "python-pptx",
+            ],
+        },
+        packages: &[],
+    },
+    NeedDef {
+        id: "screen_driver",
+        on: BOTH,
+        desktop_only: true,
+        find: Find::Bundled,
+        packages: &[],
+    },
+];
+
+impl NeedDef {
+    /// Whether this is needed on `os`, with or without a desktop.
+    pub fn applies(&self, os: &str, desktop: bool) -> bool {
+        self.on.contains(&os) && (desktop || !self.desktop_only)
+    }
+
+    /// The packages `manager` installs it with, if any.
+    pub fn packages_for(&self, manager: &str) -> Option<&'static str> {
+        self.packages
+            .iter()
+            .find(|(m, _)| *m == manager)
+            .map(|(_, p)| *p)
+    }
+}
+
+/// The needs of a computer: its system and whether it has a desktop.
+pub fn needs_for(os: &str, desktop: bool) -> impl Iterator<Item = &'static NeedDef> + use<'_> {
+    NEEDS.iter().filter(move |n| n.applies(os, desktop))
+}
+
+/// One by its code.
+pub fn need(id: &str) -> Option<&'static NeedDef> {
+    NEEDS.iter().find(|n| n.id == id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // FR-set-32
+    #[test]
+    fn the_list_has_what_the_spec_names_once_each() {
+        for id in [
+            "browser",
+            "libreoffice",
+            "cjk_font",
+            "atspi",
+            "python",
+            "python_libs",
+            "screen_driver",
+        ] {
+            assert_eq!(NEEDS.iter().filter(|n| n.id == id).count(), 1, "{id}");
+        }
+        // every package line names a known manager
+        for n in NEEDS {
+            for (m, p) in n.packages {
+                assert!(MANAGERS.contains(m), "{} {m}", n.id);
+                assert!(!p.trim().is_empty());
+            }
+        }
+    }
+
+    // FR-set-32
+    #[test]
+    fn what_is_needed_depends_on_the_system_and_the_desktop() {
+        let ids = |os, desk| needs_for(os, desk).map(|n| n.id).collect::<Vec<_>>();
+        let linux_server = ids("linux", false);
+        assert!(linux_server.contains(&"cjk_font"));
+        assert!(!linux_server.contains(&"atspi"));
+        assert!(!linux_server.contains(&"screen_driver"));
+        assert!(ids("linux", true).contains(&"atspi"));
+        let mac = ids("macos", true);
+        assert!(!mac.contains(&"cjk_font") && !mac.contains(&"atspi"));
+        assert!(mac.contains(&"screen_driver"));
+        assert!(ids("windows", true).is_empty());
+    }
+
+    #[test]
+    fn packages_are_looked_up_by_manager() {
+        let b = need("browser").unwrap();
+        assert_eq!(b.packages_for("pacman"), Some("chromium"));
+        assert_eq!(b.packages_for("brew"), Some("cask:google-chrome"));
+        assert_eq!(need("python_libs").unwrap().packages_for("apt-get"), None);
+        assert!(need("nope").is_none());
+    }
+}

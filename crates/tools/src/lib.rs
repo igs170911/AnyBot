@@ -24,6 +24,7 @@ mod describe;
 mod fills;
 mod gate;
 mod machines;
+pub mod needs;
 mod notes;
 pub mod paths;
 mod permit;

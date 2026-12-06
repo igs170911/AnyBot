@@ -96,6 +96,18 @@ impl Where<'_> {
         let fold = anybot_tools::paths::CASE_INSENSITIVE_FS;
         anybot_tools::paths::inside(Path::new(target), self.own, fold)
     }
+
+    /// Whether the real path `target` is in the skills' cache in AnyBot's own data folder.
+    pub fn is_skills_cache(&self, target: &str) -> bool {
+        let fold = anybot_tools::paths::CASE_INSENSITIVE_FS;
+        let cache = self.own.join(anybot_tools::paths::SKILLS_CACHE);
+        let path = Path::new(target);
+        // a `..` left in a path that is not there yet could climb out of it
+        let climbs = path
+            .components()
+            .any(|c| c == std::path::Component::ParentDir);
+        !climbs && anybot_tools::paths::inside(path, &cache, fold)
+    }
 }
 
 fn arg<'a>(args: &'a Value, key: &str) -> Option<&'a str> {

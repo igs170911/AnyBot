@@ -59,6 +59,11 @@ pub fn inside(path: &Path, dir: &Path, fold: bool) -> bool {
     low(path).starts_with(low(dir))
 }
 
+/// The folder in the data folder the skills' files are copied to (FR-skill-2):
+/// the one part of it a command may read, to run a trusted skill's scripts
+/// (FR-skill-16); nothing in it may be written.
+pub const SKILLS_CACHE: &str = "skills-cache";
+
 /// The folder AnyBot keeps its own data in: the database, `master.key`, the
 /// certificates. No Bot may read or change it, in any mode (NFR-bot-3).
 pub fn data_dir(db: &Db) -> PathBuf {

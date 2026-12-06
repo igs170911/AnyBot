@@ -430,6 +430,7 @@ version = "0.1.0"
 dependencies = [
  "anybot-core",
  "anybot-store",
+ "serde",
  "serde_json",
  "tokio",
 ]

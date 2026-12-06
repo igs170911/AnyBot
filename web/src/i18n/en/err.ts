@@ -396,4 +396,5 @@ export const err: Messages["err"] = {
   push_flow_waiting: "Waiting for you: {prompt}",
   push_flow_failed: "Failed at step {k}: {why}",
   push_flow_refused: "Too many runs waiting; this one did not run",
+  needs_busy: "Already installing; wait for it to finish",
 };

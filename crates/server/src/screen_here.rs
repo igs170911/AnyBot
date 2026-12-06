@@ -8,6 +8,7 @@ use std::sync::Arc;
 use anybot_machine::{Caps, LiveScreen, Rechecker, ScreenState};
 use anybot_screen::{Backend, NotReady, Prepared, Provision, Status};
 use anybot_tools::BoxFuture;
+use anybot_tools::needs::State;
 use serde_json::Value;
 
 use crate::hand::{caps_here, has_screen};
@@ -70,6 +71,14 @@ pub(crate) async fn caps_after_retry(engine_ready: bool, screen: &dyn Backend) -
 /// `caps` with the state of the screen tool; a screen tool that is ready means there is a screen to use.
 fn with_state(mut caps: Caps, status: Status) -> Caps {
     caps.screen = caps.screen || status == Status::Ready;
+    // the driver on the list of what AnyBot needs is as the screen tool finds it (FR-set-34)
+    if let Some(needs) = caps.needs.as_mut() {
+        let ready = status == Status::Ready;
+        needs.set(
+            "screen_driver",
+            if ready { State::Ok } else { State::Missing },
+        );
+    }
     let state = caps.screen.then_some(status).map(state_of);
     caps.with_screen_state(state)
 }

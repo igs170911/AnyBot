@@ -84,6 +84,9 @@ impl Tool for Guarded {
     fn kind(&self) -> Option<&'static str> {
         self.tool.kind()
     }
+    fn ready(&self) -> bool {
+        self.tool.ready()
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         if let Err(why) = self.check.verify(self.tool.name(), &args, &ctx) {
             let text = crate::words::refused_permit(&why);

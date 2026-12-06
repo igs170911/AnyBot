@@ -105,3 +105,40 @@ fn reading_them_is_left_to_the_rules() {
     assert_eq!(outcome("git status && git log"), Outcome::Allow);
     assert_eq!(outcome("echo x > notes.git"), Outcome::Allow);
 }
+
+// FR-skill-16, NFR-bot-3
+#[test]
+fn a_trusted_skills_script_in_the_cache_can_run_but_not_be_changed() {
+    let skill = "/h/u/.local/share/anybot/skills-cache/7";
+    let trusted = vec![
+        rule(60, "allow", "file", "read", &format!("{skill}/**")),
+        rule(
+            61,
+            "allow",
+            "command",
+            "run",
+            &format!("python3 {skill}/scripts/a.py"),
+        ),
+    ];
+    let line = format!("python3 {skill}/scripts/a.py");
+    let j = judged_with(
+        Mode::Rules,
+        trusted.clone(),
+        "shell",
+        &json!({ "command": line }),
+    );
+    assert_eq!(j.outcome, Outcome::Allow, "{:?}", j.why);
+    for line in [
+        format!("echo x > {skill}/scripts/a.py"),
+        format!("cat {skill}/../../anybot.db"),
+        "cat ~/.local/share/anybot/skills-cache-x/a".to_owned(),
+    ] {
+        let j = judged_with(
+            Mode::AllowAll,
+            trusted.clone(),
+            "shell",
+            &json!({ "command": line }),
+        );
+        assert_eq!((j.outcome, j.why), (Outcome::Block, Why::OwnData), "{line}");
+    }
+}

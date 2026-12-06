@@ -8,6 +8,7 @@ mod coded;
 mod events;
 mod face;
 mod gate;
+pub mod needs;
 mod rules;
 mod sandbox;
 mod settings;

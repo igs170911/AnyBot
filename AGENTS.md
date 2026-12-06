@@ -143,12 +143,12 @@ commit 訊息：一行繁體中文，`M<里程碑>-<切片>.<子任務>：做了
 
 ```
 crates/
-  core/      型別、設定清單、權限模式、沙盒規則和 glob。不做任何 IO，不依賴其他 crate
+  core/      型別、設定清單、需要的東西清單（needs）、權限模式、沙盒規則和 glob。不做任何 IO，不依賴其他 crate
   store/     唯一碰 SQL 的地方
     migrations/NNNN_名稱.sql   四位數編號，一版一檔，只往前；已經 commit 的不准改；`db/migrate.rs` 的清單照「合進 main 的先後」只往後加（不照編號插隊，資料庫版本是清單的第幾個）
     src/db/                    開檔、遷移、唯一寫入者
     src/<領域>.rs              一個領域一個檔：events、settings、auth、providers、groups…
-  tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、now／wait；test-support 功能開關給後面的 crate 的測試用
+  tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、needs（照 core 的清單檢查這台）、now／wait；test-support 功能開關給後面的 crate 的測試用
   sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
   skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 8 個、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集、做完一件事回頭看提議存成技能（learn）

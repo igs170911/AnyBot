@@ -1,0 +1,142 @@
+use super::*;
+use anybot_tools::needs::{Found, State};
+use std::os::unix::fs::PermissionsExt;
+
+fn found(id: &str, state: State) -> Found {
+    Found {
+        id: id.into(),
+        state,
+        version: String::new(),
+        at: String::new(),
+    }
+}
+
+fn program(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, format!("#!/bin/sh\n{text}\n")).unwrap();
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+/// A fake computer: a package manager, `pkexec` and Python that write down how they were called.
+fn fake(name: &str) -> (Probe, PathBuf, PathBuf) {
+    let dir = anybot_store::scratch::path("server-tests", &format!("needs-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    let calls = dir.join("calls.txt");
+    let log = calls.display();
+    let probe = Probe {
+        root: dir.join("root"),
+        home: dir.join("home"),
+        os: "linux".into(),
+        desktop: false,
+    };
+    std::fs::create_dir_all(&probe.home).unwrap();
+    let bin = probe.root.join("usr/bin");
+    program(&bin.join("pacman"), &format!("echo \"pacman $*\" >> {log}"));
+    program(
+        &bin.join("pkexec"),
+        &format!("echo \"pkexec $*\" >> {log}\nexec \"$@\""),
+    );
+    let pip = dir.join("fake-pip");
+    program(
+        &pip,
+        "for m in pypdf pdfplumber openpyxl docx pptx; do mkdir -p \"$5/$m\"; done",
+    );
+    program(
+        &bin.join("python3"),
+        &format!(
+            "[ \"$1\" = -c ] && exit 0\nmkdir -p \"$3/bin\"; cp {} \"$3/bin/pip\"",
+            pip.display()
+        ),
+    );
+    (probe, dir.join("data"), calls)
+}
+
+// FR-set-34
+#[test]
+fn the_start_names_what_is_missing_and_says_nothing_when_all_is_there() {
+    let mut r = Report {
+        items: vec![found("browser", State::Ok), found("python", State::Old)],
+        manager: String::new(),
+    };
+    let line = startup_line(&r).unwrap();
+    assert!(line.contains("python") && !line.contains("browser"));
+    r.items[1].state = State::Ok;
+    assert_eq!(startup_line(&r), None);
+}
+
+#[tokio::test]
+async fn this_computer_can_be_checked() {
+    let r = report().await;
+    assert!(r.items.iter().any(|f| f.id == "browser"));
+}
+
+// FR-set-33, FR-set-34
+#[tokio::test]
+async fn install_asks_for_the_password_once_on_a_desktop() {
+    let (mut probe, data, calls) = fake("pkexec");
+    probe.desktop = true;
+    assert!(can_ask_password(&probe));
+    let t = Target {
+        probe: &probe,
+        data: &data,
+        ask_password: true,
+    };
+    let o = install(&t).await;
+    assert_eq!(o, Outcome::default());
+    let c = std::fs::read_to_string(&calls).unwrap();
+    assert_eq!(c.matches("pkexec ").count(), 1, "{c}");
+    assert!(
+        c.contains(
+            "pacman -S --needed --noconfirm chromium libreoffice-fresh noto-fonts-cjk at-spi2-core"
+        ),
+        "{c}"
+    );
+    // the skills' packages are in, without a password, and everything is logged
+    assert_eq!(
+        check(&probe)
+            .items
+            .iter()
+            .find(|f| f.id == "python_libs")
+            .map(|f| f.state),
+        Some(State::Ok)
+    );
+    assert!(
+        std::fs::read_to_string(data.join("install.log"))
+            .unwrap()
+            .contains("run: ")
+    );
+}
+
+// FR-set-34
+#[tokio::test]
+async fn without_a_way_to_ask_the_command_to_copy_is_given() {
+    let (probe, data, calls) = fake("none");
+    assert!(!can_ask_password(&probe));
+    let t = Target {
+        probe: &probe,
+        data: &data,
+        ask_password: false,
+    };
+    let o = install(&t).await;
+    let cmd = o.command.unwrap();
+    assert!(
+        cmd.starts_with("sudo sh -c '") && cmd.contains("pacman -S --needed"),
+        "{cmd}"
+    );
+    assert_eq!(o.failed, None);
+    assert!(
+        !std::fs::read_to_string(&calls)
+            .unwrap_or_default()
+            .contains("pkexec")
+    );
+}
+
+#[test]
+fn a_failure_keeps_the_last_words() {
+    let o = outcome("missing: x\nanybot install: installing failed\n\n", false);
+    assert_eq!(
+        o.failed.as_deref(),
+        Some("anybot install: installing failed")
+    );
+    assert_eq!(o.command, None);
+}

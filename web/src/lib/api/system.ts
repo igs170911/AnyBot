@@ -44,7 +44,34 @@ export type Runtime = {
   port: number | null;
 };
 
+/** One thing AnyBot needs, as this computer has it (FR-set-34). */
+export type NeedState = {
+  id: string;
+  state: "ok" | "missing" | "old";
+  version?: string;
+  at?: string;
+};
+
+/** Everything on the list of what AnyBot needs, for one computer. */
+export type NeedsReport = { items: NeedState[]; manager?: string };
+
+/** What 「安裝」 did: the command to run by hand, or why it failed. */
+export type NeedsInstall = {
+  ok: boolean;
+  command: string | null;
+  failed: string | null;
+  needs: NeedsReport;
+};
+
 export const systemApi = {
+  /** This computer against the list of what AnyBot needs. */
+  needs: () =>
+    request<{ needs: NeedsReport; ask_password: boolean }>(
+      "GET",
+      "/system/needs",
+    ),
+  /** Install what is missing (one password window, or a command to copy). */
+  installNeeds: () => request<NeedsInstall>("POST", "/system/needs/install"),
   runtime: () => request<Runtime>("GET", "/system/runtime"),
   /** The server stops and starts itself again (same folder, settings read anew). */
   restart: () => request<{ ok: boolean }>("POST", "/system/restart"),

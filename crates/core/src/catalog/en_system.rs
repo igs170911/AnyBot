@@ -101,4 +101,8 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "This hand cannot update itself; run the installer on it again",
     ),
     ("err.update_hand_none", "No hand needs an update"),
+    (
+        "err.needs_busy",
+        "Already installing; wait for it to finish",
+    ),
 ];

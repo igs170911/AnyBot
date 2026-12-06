@@ -17,3 +17,15 @@ fn generated_typescript_is_up_to_date() {
         );
     }
 }
+
+// FR-set-32
+#[test]
+fn the_installers_list_is_the_programs_list() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../install.sh");
+    let script = std::fs::read_to_string(path).unwrap();
+    assert_eq!(
+        anybot_core::needs::with_shell_block(&script).as_deref(),
+        Some(script.as_str()),
+        "install.sh's needs are out of date: run `make gen-types`"
+    );
+}

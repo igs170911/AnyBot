@@ -134,4 +134,37 @@ mod real {
             .unwrap();
         assert!(ok.contains("fine"), "{ok}");
     }
+
+    // FR-skill-16, NFR-bot-3
+    #[tokio::test]
+    async fn a_skills_script_in_the_cache_runs_in_the_sandbox_and_the_rest_stays_closed() {
+        let engine = Engine::detect(env!("CARGO_BIN_EXE_anybot").into());
+        if !engine.available() {
+            eprintln!("SKIPPED: this kernel has no Landlock");
+            return;
+        }
+        let r = rig(engine).await;
+        let scripts = r.data.join("skills-cache/7/scripts");
+        std::fs::create_dir_all(&scripts).unwrap();
+        std::fs::write(scripts.join("a.sh"), "echo skill-ran\n").unwrap();
+        let run = format!("sh {}", scripts.join("a.sh").display());
+        let out = r.shell("s1", &run).await.expect("the gate lets it run");
+        assert!(out.contains("skill-ran"), "{out}");
+        // the database next to it stays unreadable, and the cache cannot be written
+        let (parent, name) = (r.data.parent().unwrap(), r.data.file_name().unwrap());
+        let hidden = format!(
+            "D={}; N={}; head -c 6 \"$D/$N/anybot.db\"; echo x >> \"$D/$N/skills-cache/7/scripts/a.sh\"",
+            parent.display(),
+            name.to_string_lossy()
+        );
+        let out = r
+            .shell("s2", &hidden)
+            .await
+            .expect("allow all lets it start");
+        assert!(!out.contains("SQLite"), "{out}");
+        assert_eq!(
+            std::fs::read_to_string(scripts.join("a.sh")).unwrap(),
+            "echo skill-ran\n"
+        );
+    }
 }

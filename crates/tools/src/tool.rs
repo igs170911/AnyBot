@@ -130,6 +130,12 @@ pub trait Tool: Send + Sync {
     fn kind(&self) -> Option<&'static str> {
         None
     }
+    /// Whether it can work on this computer (the browser tool needs a browser
+    /// installed); one that cannot is not offered while this computer is the
+    /// only machine (FR-set-35).
+    fn ready(&self) -> bool {
+        true
+    }
     /// Run it. Dropping the future cancels it.
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput>;
 }

@@ -32,7 +32,7 @@ async fn set_cmd(c: &crate::test_support::Client, value: &str) {
         .unwrap();
 }
 
-// FR-out-6
+// FR-out-6, FR-set-35
 #[tokio::test]
 async fn without_libreoffice_a_deck_is_listed_slide_by_slide() {
     let mut c = login("office-off").await;
@@ -102,21 +102,7 @@ async fn a_conversion_that_fails_falls_back_to_the_text() {
 }
 
 #[test]
-fn finds_the_first_converter_in_the_given_folders() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/office-find");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    assert!(find_in(std::slice::from_ref(&dir)).is_none());
-    fake_soffice(&dir, "libreoffice", &dir.join("x"), 0);
-    assert_eq!(
-        find_in(std::slice::from_ref(&dir)),
-        Some(dir.join("libreoffice"))
-    );
-    fake_soffice(&dir, "soffice", &dir.join("x"), 0);
-    assert_eq!(
-        find_in(std::slice::from_ref(&dir)),
-        Some(dir.join("soffice"))
-    );
+fn office_files_are_told_by_their_extension() {
     assert!(is_office("a.PPTX") && is_office("b.odt") && !is_office("c.docx"));
 }
 

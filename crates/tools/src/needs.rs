@@ -1,0 +1,224 @@
+//! Checks this computer against the list of what AnyBot needs (FR-set-32,
+//! FR-set-34): the one place that looks for the browser, LibreOffice, fonts and
+//! Python, for the startup check, the 「這台電腦」 card, a hand's report and the
+//! tools that start those programs.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anybot_core::needs::{Find, MANAGERS, NeedDef, PYTHON_DIR, need, needs_for};
+use serde::{Deserialize, Serialize};
+
+/// Where to look: the root the system paths are under (`/`, or a test's fake
+/// one), the home folder, the system and whether it has a desktop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Probe {
+    pub root: PathBuf,
+    pub home: PathBuf,
+    pub os: String,
+    pub desktop: bool,
+}
+
+impl Probe {
+    /// This computer.
+    pub fn here(desktop: bool) -> Self {
+        Self {
+            root: PathBuf::from("/"),
+            home: std::env::home_dir().unwrap_or_default(),
+            os: std::env::consts::OS.to_owned(),
+            desktop,
+        }
+    }
+
+    /// A path of the list: `~/` is the home folder, the rest is under the root.
+    fn at(&self, path: &str) -> PathBuf {
+        match path.strip_prefix("~/") {
+            Some(rest) => self.home.join(rest),
+            None => self.root.join(path.trim_start_matches('/')),
+        }
+    }
+}
+
+/// How one need stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Ok,
+    Missing,
+    /// There, but older than AnyBot can use.
+    Old,
+}
+
+/// One need on this computer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Found {
+    pub id: String,
+    pub state: State,
+    /// The version when it was read (Python).
+    #[serde(default)]
+    pub version: String,
+    /// Where it was found.
+    #[serde(default)]
+    pub at: String,
+}
+
+/// Everything on the list for this computer, and the package manager it has.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Report {
+    pub items: Vec<Found>,
+    /// `apt-get`, `brew`…; empty when none was found.
+    #[serde(default)]
+    pub manager: String,
+}
+
+impl Report {
+    /// The codes of what is missing or too old.
+    pub fn lacking(&self) -> Vec<&str> {
+        self.items
+            .iter()
+            .filter(|f| f.state != State::Ok)
+            .map(|f| f.id.as_str())
+            .collect()
+    }
+
+    /// Put in the state of a need someone else knows (the screen tool's driver).
+    pub fn set(&mut self, id: &str, state: State) {
+        if let Some(f) = self.items.iter_mut().find(|f| f.id == id) {
+            f.state = state;
+        }
+    }
+}
+
+fn is_program(p: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+
+/// The program of the need `id` (`browser`, `libreoffice`, `python`), best first, if this computer has one.
+pub fn find_program(id: &str, probe: &Probe) -> Option<PathBuf> {
+    let (names, dirs, mac): (&[&str], &[&str], &[&str]) = match need(id)?.find {
+        Find::Program { names, dirs, mac } => (names, dirs, mac),
+        Find::Python { names, dirs, .. } => (names, dirs, &[]),
+        _ => return None,
+    };
+    names
+        .iter()
+        .flat_map(|n| dirs.iter().map(move |d| probe.at(&format!("{d}/{n}"))))
+        .chain(mac.iter().map(|m| probe.at(m)))
+        .find(|p| is_program(p))
+}
+
+/// Whether a file whose name holds one of `words` is under `dir` (a few levels deep).
+fn font_in(dir: &Path, words: &[&str], depth: u32) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    entries.flatten().any(|e| {
+        let path = e.path();
+        if path.is_dir() {
+            depth > 0 && font_in(&path, words, depth - 1)
+        } else {
+            let name = e.file_name().to_string_lossy().into_owned();
+            words.iter().any(|w| name.contains(w))
+        }
+    })
+}
+
+/// The version of a Python that can make a virtual environment, as `3.12.1`.
+fn python_version(exe: &Path) -> Option<String> {
+    let out = Command::new(exe)
+        .args([
+            "-c",
+            "import ensurepip, sys; print('%d.%d.%d' % sys.version_info[:3])",
+        ])
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+        .filter(|v| !v.is_empty())
+}
+
+fn at_least(version: &str, (major, minor): (u32, u32)) -> bool {
+    let mut parts = version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+    let got = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+    got >= (major, minor)
+}
+
+/// The folder the skills' Python packages are in (FR-set-33).
+pub fn python_lib_dir(home: &Path) -> PathBuf {
+    home.join(PYTHON_DIR).join("lib")
+}
+
+fn found(id: &str, state: State, at: Option<&Path>) -> Found {
+    Found {
+        id: id.to_owned(),
+        state,
+        version: String::new(),
+        at: at.map(|p| p.display().to_string()).unwrap_or_default(),
+    }
+}
+
+fn check_one(n: &NeedDef, probe: &Probe) -> Found {
+    let ok = |b: bool| if b { State::Ok } else { State::Missing };
+    match n.find {
+        Find::Program { .. } => {
+            let p = find_program(n.id, probe);
+            found(n.id, ok(p.is_some()), p.as_deref())
+        }
+        Find::Font { words, dirs } => {
+            let here = dirs.iter().any(|d| font_in(&probe.at(d), words, 4));
+            found(n.id, ok(here), None)
+        }
+        Find::Python { min, .. } => {
+            let Some(exe) = find_program(n.id, probe) else {
+                return found(n.id, State::Missing, None);
+            };
+            match python_version(&exe) {
+                // a Python without `ensurepip` (Debian without python3-venv) cannot make the environment
+                None => found(n.id, State::Missing, Some(&exe)),
+                Some(v) => Found {
+                    state: if at_least(&v, min) {
+                        State::Ok
+                    } else {
+                        State::Old
+                    },
+                    version: v,
+                    ..found(n.id, State::Ok, Some(&exe))
+                },
+            }
+        }
+        Find::PythonLibs { modules, .. } => {
+            let dir = python_lib_dir(&probe.home);
+            let here = modules.iter().all(|m| dir.join(m).is_dir());
+            found(n.id, ok(here), Some(&dir))
+        }
+        // the server puts in what the screen tool says about its driver
+        Find::Bundled => found(n.id, State::Ok, None),
+    }
+}
+
+/// The package manager this computer has, the first of the list found.
+pub fn manager(probe: &Probe) -> Option<&'static str> {
+    let dirs = ["/usr/bin", "/usr/local/bin", "/bin", "/opt/homebrew/bin"];
+    MANAGERS.iter().copied().find(|m| {
+        (*m != "brew" || probe.os == "macos")
+            && dirs
+                .iter()
+                .any(|d| is_program(&probe.at(&format!("{d}/{m}"))))
+    })
+}
+
+/// Check everything on the list for this computer.
+pub fn check(probe: &Probe) -> Report {
+    Report {
+        items: needs_for(&probe.os, probe.desktop)
+            .map(|n| check_one(n, probe))
+            .collect(),
+        manager: manager(probe).unwrap_or_default().to_owned(),
+    }
+}
+
+#[cfg(test)]
+#[path = "needs_tests.rs"]
+mod tests;

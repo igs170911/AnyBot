@@ -27,11 +27,38 @@ pub fn own_pattern(own: &Path) -> String {
     format!("{}/**", own.to_string_lossy().trim_end_matches('/'))
 }
 
+/// What of the data folder `own` a command may not read: all of it but the
+/// skills' cache, whose scripts a trusted skill runs (FR-skill-16). Each other
+/// entry is named; what appears in the folder later is closed too, since the
+/// sandbox only opens what it was told about.
+pub fn own_unreadable(own: &Path) -> Vec<String> {
+    let base = own.to_string_lossy().trim_end_matches('/').to_owned();
+    let cache = anybot_tools::paths::SKILLS_CACHE;
+    let entries = match std::fs::read_dir(own) {
+        Ok(d) if own.join(cache).is_dir() => d,
+        _ => return vec![own_pattern(own)],
+    };
+    let mut out: Vec<String> = entries
+        .flatten()
+        .filter(|e| e.file_name() != cache)
+        .map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if e.path().is_dir() {
+                format!("{base}/{name}/**")
+            } else {
+                format!("{base}/{name}")
+            }
+        })
+        .collect();
+    out.sort();
+    out
+}
+
 /// What is closed on this machine whatever the rules and the mode say.
 pub fn always_closed(machine: &str, own: &Path) -> SandboxRules {
     let mut out = SandboxRules::default();
     if machine == "host" {
-        out.deny_read.push(own_pattern(own));
+        out.deny_read = own_unreadable(own);
         out.deny_write.push(own_pattern(own));
     }
     out
@@ -308,5 +335,24 @@ mod tests {
         assert!(!none.deny_read.is_empty() && !none.deny_write.is_empty());
         let names = rule_names(&rules, "host", true, at);
         assert_eq!(names, [("/h/own/".to_owned(), "/h/own/**".to_owned())]);
+    }
+
+    // FR-skill-16, NFR-bot-3
+    #[test]
+    fn of_the_data_folder_only_the_skills_cache_can_be_read() {
+        let own = anybot_store::scratch::path("gate-tests", "own-unreadable");
+        let _ = std::fs::remove_dir_all(&own);
+        std::fs::create_dir_all(own.join("backups")).unwrap();
+        std::fs::write(own.join("anybot.db"), "").unwrap();
+        // no cache yet: the whole folder
+        assert_eq!(own_unreadable(&own), [own_pattern(&own)]);
+        std::fs::create_dir_all(own.join("skills-cache/7")).unwrap();
+        let o = own.display();
+        assert_eq!(
+            own_unreadable(&own),
+            [format!("{o}/anybot.db"), format!("{o}/backups/**")]
+        );
+        let s = always_closed("host", &own);
+        assert_eq!(s.deny_write, [own_pattern(&own)]);
     }
 }

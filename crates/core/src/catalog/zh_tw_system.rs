@@ -68,4 +68,5 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "這台手腳不能自己更新，請到那台重跑安裝",
     ),
     ("err.update_hand_none", "沒有要更新的手腳"),
+    ("err.needs_busy", "正在安裝，等這次裝完再按"),
 ];

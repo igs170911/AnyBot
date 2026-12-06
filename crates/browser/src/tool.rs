@@ -105,6 +105,10 @@ impl Tool for BrowserTool {
     fn category(&self) -> Option<&str> {
         Some("browser")
     }
+    /// Without a browser installed the tool is not offered (FR-set-35).
+    fn ready(&self) -> bool {
+        self.browser.executable().is_some()
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             // the person may be driving this tab (FR-br-14): the step waits for the hand-back

@@ -18,8 +18,10 @@ use crate::tls::hostname;
 
 /// What this computer can do, as far as can be seen without asking the user.
 pub(crate) fn caps_here(engine_ready: bool) -> Caps {
-    let browser = anybot_browser::find_browser().is_some();
-    Caps::here(has_screen(), browser, engine_ready)
+    let screen = has_screen();
+    let needs = anybot_tools::needs::check(&anybot_tools::needs::Probe::here(screen));
+    let browser = needs.lacking().iter().all(|id| *id != "browser");
+    Caps::here(screen, browser, engine_ready).with_needs(needs)
 }
 
 /// Whether a desktop is running here: a display socket exists (Linux), always on a Mac. A server with no desktop has none, so it reports no screen (FR-mach-23).
