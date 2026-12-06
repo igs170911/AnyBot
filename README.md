@@ -37,6 +37,7 @@ crates/
   machine/   多機：主機和手腳、配對、心跳、遠端執行器、use_machine
   flows/     工作流：卡片和連線、執行引擎（分支同時跑、匯合、中斷後接著跑）
   update/    更新：簽過的發行清單、下載核對、換掉執行檔（主機和手腳）
+  embed/     記憶的內建嵌入模型：第一次用到時下載、本機跑（tract）
   memory/    記憶：筆記、全文搜尋、recall／remember／update_note／forget
   skills/    技能庫、內建技能、use_skill、提示詞裡的技能清單
   provider/  模型服務（OpenAI、Anthropic、外接 Agent）

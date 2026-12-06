@@ -152,17 +152,33 @@ pub(crate) async fn sha_of_file(path: &Path) -> Option<String> {
 /// matches, otherwise downloaded now and checked.
 pub async fn fetch_file(entry: &FileEntry, dir: &Path) -> Result<PathBuf> {
     let name = format!("anybot-{}-{}", entry.os, entry.arch);
-    let path = dir.join(&name);
+    fetch_to(entry, dir, &name, &|_| {}).await
+}
+
+/// The file of `entry` as `dir/name`: the one already there when its checksum
+/// matches, otherwise downloaded now and checked (a model, a library…: one way
+/// to fetch and check for everything AnyBot downloads). `seen` is told the
+/// bytes received so far.
+pub async fn fetch_to(
+    entry: &FileEntry,
+    dir: &Path,
+    name: &str,
+    seen: &(dyn Fn(u64) + Sync),
+) -> Result<PathBuf> {
+    let path = dir.join(name);
     if sha_of_file(&path)
         .await
         .is_some_and(|s| s.eq_ignore_ascii_case(&entry.sha256))
     {
         return Ok(path);
     }
-    let mut stage = Stage::new(dir, &name, entry).await?;
+    let mut stage = Stage::new(dir, name, entry).await?;
     let mut resp = get(&entry.url).await?;
+    let mut got = 0u64;
     while let Some(chunk) = resp.chunk().await.map_err(failed)? {
         stage.add(&chunk).await?;
+        got += chunk.len() as u64;
+        seen(got);
     }
     stage.finish().await
 }
@@ -237,5 +253,27 @@ mod tests {
         let mut huge = entry.clone();
         huge.size = FILE_MAX + 1;
         assert_eq!(Stage::new(&d, "x", &huge).await.err(), Some(Error::TooBig));
+    }
+
+    // FR-mem-10
+    #[tokio::test]
+    async fn any_file_is_fetched_under_its_name_and_counted() {
+        let srv = FakeServer::start().await.unwrap();
+        srv.put("/m/model.onnx", b"weights".to_vec());
+        let entry = FileEntry {
+            os: String::new(),
+            arch: String::new(),
+            url: format!("{}/m/model.onnx", srv.base),
+            sha256: crate::test_support::sha256_hex(b"weights"),
+            size: 7,
+        };
+        let d = dir("any");
+        let seen = std::sync::Mutex::new(0u64);
+        let path = fetch_to(&entry, &d, "model.onnx", &|n| *seen.lock().unwrap() = n)
+            .await
+            .unwrap();
+        assert_eq!(path, d.join("model.onnx"));
+        assert_eq!(std::fs::read(&path).unwrap(), b"weights");
+        assert_eq!(*seen.lock().unwrap(), 7);
     }
 }
