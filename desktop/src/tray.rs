@@ -57,8 +57,7 @@ fn run<R: Runtime>(app: &AppHandle<R>, act: Action) {
     }
 }
 
-/// Put the tray icon up with its menu in `lang`.
-pub fn install<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
+fn menu<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<Menu<R>> {
     let items = ENTRIES
         .iter()
         .map(|(id, key, _)| MenuItem::with_id(app, *id, text(lang, key), true, None::<&str>))
@@ -67,7 +66,19 @@ pub fn install<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> 
         .iter()
         .map(|i| i as &dyn tauri::menu::IsMenuItem<R>)
         .collect();
-    let menu = Menu::with_items(app, &refs)?;
+    Menu::with_items(app, &refs)
+}
+
+/// The host's language became known or changed: the menu is written again.
+pub fn relabel<R: Runtime>(app: &AppHandle<R>, lang: Lang) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id("main"), menu(app, lang)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+/// Put the tray icon up with its menu in `lang`.
+pub fn install<R: Runtime>(app: &AppHandle<R>, lang: Lang) -> tauri::Result<()> {
+    let menu = menu(app, lang)?;
     let mut tray = TrayIconBuilder::with_id("main")
         .menu(&menu)
         .show_menu_on_left_click(false)

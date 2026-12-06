@@ -42,7 +42,7 @@ test("appearance, password, port and restart on the system page", async ({
     // FR-set-10: accent, density and chat colour, kept for this device
     await page.getByRole("radio", { name: "靛藍" }).check();
     await page.getByRole("radio", { name: "緊湊" }).check();
-    await page.getByRole("radio", { name: "跟著 Bot" }).check();
+    await page.getByRole("radio", { name: "安靜" }).check();
     const html = page.locator("html");
     await expect(html).toHaveAttribute("data-accent", "indigo");
     await expect(html).toHaveAttribute("data-density", "compact");
@@ -50,7 +50,7 @@ test("appearance, password, port and restart on the system page", async ({
     await page.reload();
     await expect(page.getByRole("radio", { name: "靛藍" })).toBeChecked();
     await expect(html).toHaveAttribute("data-accent", "indigo");
-    await expect(html).toHaveAttribute("data-chat", "bot");
+    await expect(html).toHaveAttribute("data-chat", "quiet");
     await page.screenshot({ path: `${SCREENS}/admin-system-1440.png` });
     const other = await browser.newContext({ baseURL: server.url });
     await login(other);

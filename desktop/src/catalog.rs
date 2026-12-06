@@ -15,16 +15,24 @@ pub enum Lang {
 }
 
 impl Lang {
-    /// The system's language: English only when it asks for English, like the server's downloads.
-    pub fn of_system() -> Self {
-        Self::from_tag(sys_locale::get_locale().as_deref().unwrap_or_default())
+    /// The remembered host's language; Chinese until a host has told it (first run).
+    pub fn saved(dir: &std::path::Path) -> Self {
+        Self::from_tag(&crate::host::load_lang(dir).unwrap_or_default())
     }
 
-    /// `en`, `en-US`, `en_GB.UTF-8` are English; anything else is Chinese.
+    /// `en`, `en-US` are English; anything else is Chinese.
     pub fn from_tag(tag: &str) -> Self {
         match tag.get(..2) {
             Some(p) if p.eq_ignore_ascii_case("en") => Self::En,
             _ => Self::ZhTw,
+        }
+    }
+
+    /// The tag the host's `appearance.language` setting uses.
+    pub fn tag(self) -> &'static str {
+        match self {
+            Self::ZhTw => "zh-TW",
+            Self::En => "en",
         }
     }
 
