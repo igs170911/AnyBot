@@ -11,7 +11,7 @@ import {
   stepsLabel,
   waitingCard,
   waitingForYou,
-} from "./steps";
+} from "./stepState";
 
 const bot = (over: Partial<BotItem>): BotItem => ({
   kind: "bot",

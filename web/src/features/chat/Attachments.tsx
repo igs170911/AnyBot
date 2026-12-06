@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { AttachmentInfo } from "../../lib/api";
 import { RowButton } from "../../ui/RowButton";
-import { humanSize } from "./attachments";
+import { humanSize } from "./attachmentState";
 
 /** The paperclip: opens the system's file picker. */
 export function PaperclipButton({ onPick }: { onPick: (f: File[]) => void }) {

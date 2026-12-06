@@ -6,7 +6,7 @@ import { Markmap } from "markmap-view";
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { DiagramFailed } from "./Failed";
 import { DiagramFrame } from "./Frame";
-import { mindmapToOutline } from "./mindmap";
+import { mindmapToOutline } from "./mindmapOutline";
 import { canvasHeight } from "./size";
 import { palette, useThemeName } from "./tokens";
 

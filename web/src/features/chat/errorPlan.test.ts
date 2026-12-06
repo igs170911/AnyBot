@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Provider } from "../../lib/api";
-import { describeError, planRecovery } from "./errorCard";
+import { describeError, planRecovery } from "./errorPlan";
 
 const now = new Date(2026, 11, 2, 12, 0);
 const at = (h: number, m: number) => new Date(2026, 11, 2, h, m).getTime();

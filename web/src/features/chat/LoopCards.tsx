@@ -15,7 +15,7 @@ import { threadLiveApi } from "../../lib/threadLive";
 import { Button } from "../../ui/Button";
 import { ChoiceList } from "../../ui/ChoiceList";
 import { ApprovalCard } from "./ApprovalCard";
-import { limitTitle, methodLetter, resumeLine } from "./steps";
+import { limitTitle, methodLetter, resumeLine } from "./stepState";
 import "./loop.css";
 import { TextArea } from "../../ui/TextArea";
 
