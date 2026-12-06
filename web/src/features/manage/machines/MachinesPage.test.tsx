@@ -334,9 +334,11 @@ describe("登入過的裝置", () => {
       expect(api.called("POST /machines/:id/screen/retry")).toHaveLength(1),
     );
     await waitFor(() =>
-      expect(currentToasts().map((x) => x.text).join()).toContain(
-        t("machines.screenOpenedSettings"),
-      ),
+      expect(
+        currentToasts()
+          .map((x) => x.text)
+          .join(),
+      ).toContain(t("machines.screenOpenedSettings")),
     );
   });
 

@@ -127,7 +127,9 @@ pub fn app_name() -> Option<String> {
 #[cfg(target_os = "macos")]
 fn given(access: Access) -> bool {
     match access {
-        Access::Accessibility => macos_accessibility_client::accessibility::application_is_trusted(),
+        Access::Accessibility => {
+            macos_accessibility_client::accessibility::application_is_trusted()
+        }
         Access::ScreenRecording => scap::has_permission(),
     }
 }
@@ -230,12 +232,23 @@ mod tests {
 
     #[test]
     fn each_permission_opens_its_own_settings_page_and_the_first_missing_one_is_shown() {
-        assert!(Access::Accessibility.page().ends_with("?Privacy_Accessibility"));
-        assert!(Access::ScreenRecording.page().ends_with("?Privacy_ScreenCapture"));
+        assert!(
+            Access::Accessibility
+                .page()
+                .ends_with("?Privacy_Accessibility")
+        );
+        assert!(
+            Access::ScreenRecording
+                .page()
+                .ends_with("?Privacy_ScreenCapture")
+        );
         let both = json!({"missing": ["accessibility", "screen_recording"], "app": "AnyBot"});
         assert_eq!(to_show(&both), Some((BOTH.to_vec(), Access::Accessibility)));
         let one = json!({"missing": ["screen_recording"]});
-        assert_eq!(to_show(&one), Some((vec![Access::ScreenRecording], Access::ScreenRecording)));
+        assert_eq!(
+            to_show(&one),
+            Some((vec![Access::ScreenRecording], Access::ScreenRecording))
+        );
         assert_eq!(to_show(&json!({"missing": []})), None);
         assert_eq!(to_show(&Value::Null), None);
     }
@@ -257,10 +270,14 @@ mod tests {
         assert_eq!(app_of(host).as_deref(), Some("AnyBot"));
         let hand = "/Users/me/hand data/AnyBot Hand.app/Contents/MacOS/anybot";
         assert_eq!(app_of(hand).as_deref(), Some("AnyBot Hand"));
-        let helper = "/Applications/Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper";
+        let helper =
+            "/Applications/Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper";
         assert_eq!(app_of(helper).as_deref(), Some("Code"));
         // a tool kept inside an app is not that app's own program
-        assert_eq!(app_of("/Applications/Xcode.app/Contents/Developer/usr/bin/make"), None);
+        assert_eq!(
+            app_of("/Applications/Xcode.app/Contents/Developer/usr/bin/make"),
+            None
+        );
         assert_eq!(app_of("target/debug/anybot"), None);
     }
 

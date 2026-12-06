@@ -15,9 +15,9 @@ mod handover;
 mod input;
 pub mod keys;
 mod live;
-pub mod mac_access;
 #[cfg(target_os = "linux")]
 mod locate;
+pub mod mac_access;
 #[cfg(target_os = "macos")]
 mod mac_shot;
 mod marks;

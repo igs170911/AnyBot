@@ -57,7 +57,10 @@ fn ask_mac_switches() {
     if !missing.is_empty() {
         let names: Vec<&str> = missing.iter().map(|a| a.key()).collect();
         let app = anybot_screen::mac_access::app_name().unwrap_or_default();
-        eprintln!("asked macOS to show its request for {} (app: {app})", names.join(", "));
+        eprintln!(
+            "asked macOS to show its request for {} (app: {app})",
+            names.join(", ")
+        );
     }
 }
 

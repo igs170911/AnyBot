@@ -71,7 +71,11 @@ pub const BATCH_NESTED: &str = "batch 裡不能再放 batch，也不能放 scree
 
 /// What the user does on a Mac where `app` (empty: not known) may not use the screen yet.
 fn mac_permission(app: &str) -> String {
-    let app = if app.is_empty() { "啟動 AnyBot 的程式" } else { app };
+    let app = if app.is_empty() {
+        "啟動 AnyBot 的程式"
+    } else {
+        app
+    };
     format!(
         "這台 Mac 還沒允許「{app}」看和操作螢幕。macOS 會跳出詢問視窗，請使用者按「打開系統設定」，把「{app}」的開關打開；沒看到視窗的話，到「管理 → 機器」這台的選單按「打開權限設定」"
     )
@@ -299,8 +303,14 @@ mod tests {
     fn every_reason_the_screen_is_not_ready_has_a_sentence_with_its_details() {
         let say = |code: &str, params: Value| not_ready(&NotReady::with(code, params));
         assert!(say("download_failed", json!({"why": "連不上"})).contains("連不上"));
-        let mac = say("mac_permission", json!({"missing": ["screen_recording"], "app": "AnyBot"}));
-        assert!(mac.contains("「AnyBot」") && mac.contains("打開權限設定"), "{mac}");
+        let mac = say(
+            "mac_permission",
+            json!({"missing": ["screen_recording"], "app": "AnyBot"}),
+        );
+        assert!(
+            mac.contains("「AnyBot」") && mac.contains("打開權限設定"),
+            "{mac}"
+        );
         let unknown = say("mac_permission", json!({"missing": ["accessibility"]}));
         assert!(unknown.contains("啟動 AnyBot 的程式"), "{unknown}");
         assert!(say("permission", json!({"which": "輔助使用"})).contains("輔助使用"));
