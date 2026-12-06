@@ -19,6 +19,14 @@ use crate::shoot::Shoot;
 /// and a page's whole tree takes over a second (#533).
 const WALK_ELEMENTS: u32 = 120;
 const WALK_MS: u32 = 500;
+/// The budget of the one read again when the first ran out of time: a busy program (a page retitling itself after
+/// long typing) can take longer, and a cut tree would drop the elements it did not reach.
+const WALK_MS_SLOW: u32 = 3000;
+
+/// The driver stopped walking the tree because its time ran out: what it gave is only the first part of the window.
+pub(crate) fn cut_by_time(state: &Value) -> bool {
+    state.get("truncation_reason").and_then(Value::as_str) == Some("timeout")
+}
 
 /// What sees and drives this computer's screen.
 pub struct Native {
@@ -308,9 +316,17 @@ impl Native {
             return Vec::new();
         };
         // the tree only: the window's own screenshot is a second picture nobody uses (#533)
-        let args = json!({"pid": pid, "window_id": id, "tree_format": "elements",
-            "include_screenshot": false, "max_elements": WALK_ELEMENTS, "timeout_ms": WALK_MS});
-        let state = self.cua.call("get_window_state", args).await;
+        let read = |ms: u32| {
+            let args = json!({"pid": pid, "window_id": id, "tree_format": "elements",
+                "include_screenshot": false, "max_elements": WALK_ELEMENTS, "timeout_ms": ms});
+            self.cua.call("get_window_state", args)
+        };
+        let mut state = read(WALK_MS).await;
+        // a tree cut short by the time limit is not believed: what it did not reach would count as gone (and its
+        // numbers and names could not be used), so it is read once more with more time
+        if state.as_ref().is_ok_and(|s| cut_by_time(&s.data)) {
+            state = read(WALK_MS_SLOW).await;
+        }
         state.map_or_else(
             |_| Vec::new(),
             |s| elements_of(&s.data, &front.program, screen),
@@ -466,5 +482,16 @@ mod tests {
             ("Save", "push button")
         );
         assert!(elements_of(&json!({}), "app", (1, 1)).is_empty());
+    }
+
+    #[test]
+    fn only_a_walk_stopped_by_its_time_limit_is_read_again() {
+        assert!(cut_by_time(
+            &json!({"truncated": true, "truncation_reason": "timeout"})
+        ));
+        assert!(!cut_by_time(
+            &json!({"truncated": true, "truncation_reason": "max_elements"})
+        ));
+        assert!(!cut_by_time(&json!({"truncated": false})));
     }
 }
