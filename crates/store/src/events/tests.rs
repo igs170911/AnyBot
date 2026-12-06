@@ -124,16 +124,30 @@ fn the_version_comes_from_the_registry() {
 #[tokio::test]
 async fn the_newest_event_of_some_kinds() {
     let db = Db::open(&temp_dir("last-of")).unwrap();
-    assert!(db.last_event_of(&["a", "b"]).await.unwrap().is_none());
-    for kind in ["a", "test", "b", "test"] {
+    assert!(
+        db.last_event_of(&["backup.done", "backup.failed"])
+            .await
+            .unwrap()
+            .is_none()
+    );
+    for kind in ["backup.done", "test", "backup.failed", "test"] {
         db.append(crate::NewEvent::new(kind, "user", "{}".to_owned()))
             .await
             .unwrap();
     }
-    let got = db.last_event_of(&["a", "b"]).await.unwrap().unwrap();
-    assert_eq!(got.data.kind, "b");
+    let got = db
+        .last_event_of(&["backup.done", "backup.failed"])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(got.data.kind, "backup.failed");
     assert_eq!(
-        db.last_event_of(&["a"]).await.unwrap().unwrap().data.kind,
-        "a"
+        db.last_event_of(&["backup.done"])
+            .await
+            .unwrap()
+            .unwrap()
+            .data
+            .kind,
+        "backup.done"
     );
 }
