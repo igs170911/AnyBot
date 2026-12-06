@@ -9,6 +9,8 @@
 #
 # For programs, no questions: --yes. Other options:
 #   --bin <file>      the anybot program to install (otherwise built from this source folder)
+#   --from <address>  get the program from a release source: <address>/latest.json, the same
+#                     release list AnyBot updates itself from (#138); its SHA-256 is checked
 #   --data <dir>      AnyBot's data folder (the install log goes there)
 #   --dry-run         only show what would be done
 #   --sudo sudo|pkexec|none   how to get the rights for system packages (none: print the command)
@@ -25,6 +27,8 @@ MODE=
 HOST=
 CODE=
 BIN=
+FROM=
+tmp=
 DATA=
 YES=0
 DRY=0
@@ -35,7 +39,7 @@ SKIP=0
 R=
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
 
-usage() { sed -n '2,21p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,23p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; }
 die() { printf 'anybot install: %s\n' "$1" >&2; log "failed: $1"; exit 1; }
 
 while [ $# -gt 0 ]; do
@@ -43,6 +47,7 @@ while [ $# -gt 0 ]; do
     app|hands|needs) [ -z "$MODE" ] || die "one mode only"; MODE=$1 ;;
     --print|print) MODE=print ;;
     --bin) BIN=${2:?--bin needs a file}; shift ;;
+    --from) FROM=${2:?--from needs an address}; shift ;;
     --data) DATA=${2:?--data needs a folder}; shift ;;
     --yes|-y) YES=1 ;;
     --dry-run) DRY=1 ;;
@@ -309,22 +314,60 @@ install_needs() {
   if [ -n "$left" ]; then say "still missing: $left"; else say "everything AnyBot needs is here"; fi
 }
 
+# get <url> <file>: download (curl or wget; file:// works too)
+get() {
+  if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"
+  elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1"
+  else die "downloading needs curl or wget"; fi
+}
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+# field <name> <one file entry>: a string field of a release list entry
+field() { printf '%s\n' "$2" | sed -n "s/.*\"$1\" *: *\"\([^\"]*\)\".*/\1/p"; }
+
+# the program for this computer from the release list at $FROM (same format as crates/update: files[{os, arch, url, sha256, size}])
+from_release() {
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/anybot-install.XXXXXX") || die "cannot make a temporary folder"
+  get "${FROM%/}/latest.json" "$tmp/latest.json" || die "cannot get ${FROM%/}/latest.json"
+  rarch=$ARCH
+  case $ARCH in arm64) rarch=aarch64 ;; amd64) rarch=x86_64 ;; esac
+  # one entry per line: split the list at each object
+  entry=$(tr -d '\n' <"$tmp/latest.json" | tr '}' '\n' | grep "\"os\" *: *\"$OS\"" | grep "\"arch\" *: *\"$rarch\"" | head -n 1)
+  [ -n "$entry" ] || die "the release list has no program for $OS $rarch"
+  url=$(field url "$entry")
+  want=$(field sha256 "$entry")
+  [ -n "$url" ] && [ -n "$want" ] || die "the release list entry for $OS $rarch is incomplete"
+  say "downloading $url"
+  get "$url" "$tmp/anybot" || die "cannot download $url"
+  got=$(sha256_of "$tmp/anybot")
+  [ "$got" = "$want" ] || die "the download does not match the release list (sha256 $got, expected $want)"
+  log "sha256 ok: $got"
+  src="$tmp/anybot"
+}
+
 install_binary() {
   dest="$HOME/.local/bin/anybot"
   src=$BIN
+  if [ -z "$src" ] && [ -n "$FROM" ]; then
+    if [ "$DRY" = 1 ]; then printf 'would download the program for %s %s from %s/latest.json\n' "$OS" "$ARCH" "${FROM%/}"; return 0; fi
+    from_release
+  fi
   if [ -z "$src" ] && [ -n "$here" ] && [ -f "$here/crates/app/Cargo.toml" ]; then
     command -v cargo >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 \
-      || die "building from source needs cargo (https://rustup.rs) and npm; or pass --bin <file>"
+      || die "building from source needs cargo (https://rustup.rs) and npm; or pass --bin <file> or --from <release address>"
     run make -C "$here" release || die "building failed"
     src="$here/target/release/anybot"
   fi
   if [ -z "$src" ]; then
     [ -x "$dest" ] && { say "keeping $dest"; return 0; }
-    die "no AnyBot program: pass --bin <file>"
+    die "no AnyBot program: pass --bin <file> or --from <release address>"
   fi
   run mkdir -p "$HOME/.local/bin"
   run cp "$src" "$dest"
   run chmod 755 "$dest"
+  [ -n "${tmp:-}" ] && rm -rf "$tmp"
   say "installed $dest"
   case ":${PATH:-}:" in *":$HOME/.local/bin:"*) ;; *) say "add $HOME/.local/bin to PATH to type just: anybot" ;; esac
 }

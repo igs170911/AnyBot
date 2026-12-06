@@ -82,6 +82,8 @@ mod fake {
                 .env_clear()
                 .env("PATH", "/usr/bin:/bin")
                 .env("HOME", &self.home)
+                // temporary files stay in the test's folder
+                .env("TMPDIR", self.root.parent().unwrap())
                 .output()
                 .unwrap()
         }
@@ -236,5 +238,81 @@ mod fake {
         let o = f.run(&["app", "--yes", "--skip-packages"]);
         assert!(!o.status.success());
         assert!(text(&o).contains("--bin"), "{}", text(&o));
+    }
+
+    /// A release list in the format AnyBot updates itself from (#138), with
+    /// this computer's program at `file://` and a checksum `sha`.
+    fn release(f: &Fake, sha: Option<&str>) -> (PathBuf, PathBuf) {
+        let dir = f.root.parent().unwrap().join("release");
+        std::fs::create_dir_all(&dir).unwrap();
+        let program = dir.join("anybot-linux");
+        write_program(
+            &program,
+            &format!("echo \"anybot $*\" >> {}", f.calls.display()),
+        );
+        let real = Command::new("sha256sum").arg(&program).output().unwrap();
+        let real = String::from_utf8_lossy(&real.stdout)
+            .split(' ')
+            .next()
+            .unwrap()
+            .to_owned();
+        let entry = |os: &str, arch: &str, url: String| anybot_update::FileEntry {
+            os: os.into(),
+            arch: arch.into(),
+            url,
+            sha256: sha.unwrap_or(&real).to_owned(),
+            size: 1,
+        };
+        let r = anybot_update::Release {
+            version: "0.2.0".into(),
+            date: "2026-12-20".into(),
+            notes: [("en".to_owned(), "fixes {braces} and \"quotes\"".to_owned())].into(),
+            files: vec![
+                entry("macos", "aarch64", "file:///nowhere/mac".into()),
+                entry(
+                    "linux",
+                    std::env::consts::ARCH,
+                    format!("file://{}", program.display()),
+                ),
+            ],
+        };
+        std::fs::write(dir.join("latest.json"), anybot_update::release_text(&r)).unwrap();
+        (dir, program)
+    }
+
+    // FR-set-31
+    #[test]
+    fn the_program_comes_from_the_release_list_and_its_checksum_is_checked() {
+        let f = Fake::debian("from");
+        let (dir, _) = release(&f, None);
+        let from = format!("file://{}", dir.display());
+        let o = f.run(&[
+            "hands",
+            "10.0.0.5",
+            "482913",
+            "--yes",
+            "--skip-packages",
+            "--from",
+            &from,
+        ]);
+        assert!(o.status.success(), "{}", text(&o));
+        assert!(f.home.join(".local/bin/anybot").is_file());
+        assert!(
+            f.calls().contains("anybot join 10.0.0.5 482913"),
+            "{}",
+            f.calls()
+        );
+        // a program that does not match the list is not installed
+        let f = Fake::debian("from-bad");
+        let (dir, _) = release(&f, Some(&"0".repeat(64)));
+        let from = format!("file://{}", dir.display());
+        let o = f.run(&["app", "--yes", "--skip-packages", "--from", &from]);
+        assert!(!o.status.success());
+        assert!(
+            text(&o).contains("does not match the release list"),
+            "{}",
+            text(&o)
+        );
+        assert!(!f.home.join(".local/bin/anybot").exists());
     }
 }

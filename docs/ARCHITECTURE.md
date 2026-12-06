@@ -114,7 +114,7 @@ flowchart TD
 
 - **全部在資料庫，不讀環境變數、不讀設定檔**（clippy 擋 `std::env::var*`）。執行檔只收 `--data <資料夾>`。
 - 設定清單只有一份：`crates/core/src/settings.rs`（每個設定的 key、範圍、預設值、說明、所在分區）。
-- **需要的東西清單只有一份**（FR-set-32，#467）：`crates/core/src/needs.rs`（瀏覽器、LibreOffice、中文字型、AT-SPI、Python、技能的 Python 套件、螢幕底層；怎麼找、每個套件管理器的套件名）。`anybot_tools::needs` 照它檢查這台（瀏覽器工具、LibreOffice 預覽找程式也走這裡）；啟動時檢查一次寫日誌，手腳把結果放進能力回報；`install.sh` 裡的清單區塊由 `make gen-types` 從它產生，過期時 `crates/app/tests/generated_types.rs` 會失敗。
+- **需要的東西清單只有一份**（FR-set-32，#467）：`crates/core/src/needs.rs`（瀏覽器、LibreOffice、中文字型、AT-SPI、Python、技能的 Python 套件、螢幕底層；怎麼找、每個套件管理器的套件名）。`anybot_tools::needs` 照它檢查這台（瀏覽器工具、LibreOffice 預覽找程式也走這裡）；啟動時檢查一次寫日誌，手腳把結果放進能力回報；`install.sh` 裡的清單區塊由 `make gen-types` 從它產生，過期時 `crates/app/tests/generated_types.rs` 會失敗。`install.sh --from <網址>` 讀和更新（#138）同一份 `latest.json`，挑這台的檔案、用 `sha256sum` 核對再裝。
 - 值存在 `settings` 表（`crates/store/src/settings.rs`），分三層：系統、Bot（有「全部 Bot 的預設」）、裝置；讀的時候由近到遠找。每次改都寫一筆 `setting.changed` 事件。
 - 修改紀錄：`setting.changed`、`bot.changed`、`bot.models_changed` 事件都帶 `before`／`after`；`store/src/history.rs` 讀出來（Bot 和系統範圍）並能還原，網頁在 Bot 設定頁和管理›系統的「修改紀錄」（`/api/history`）。
 - Bot 複製、匯出、匯入（`.anybot` 檔）在 `store/src/bot_pack.rs`；所有寫入（API、還原、匯入）最後都經過 store 的檢查，`SettingDef::refused_values` 讓測試從設定清單自動產生。
