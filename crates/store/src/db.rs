@@ -29,6 +29,8 @@ pub(crate) struct Inner {
     writer: Writer,
     readers: Readers,
     pub(crate) notify: tokio::sync::broadcast::Sender<u64>,
+    /// Goes up by one after every committed change to the notes (see [`Db::memory_generation`]).
+    pub(crate) memory_gen: tokio::sync::watch::Sender<u64>,
 }
 
 impl Db {
@@ -51,6 +53,7 @@ impl Db {
                 writer: Writer::start(write_conn)?,
                 readers: Readers::new(path.clone()),
                 notify: tokio::sync::broadcast::channel(1024).0,
+                memory_gen: tokio::sync::watch::channel(0).0,
                 path,
                 version,
             }),

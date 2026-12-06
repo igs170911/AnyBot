@@ -4,7 +4,7 @@
 //! about 35 ms). Until the model is ready the memory searches by words only.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -61,8 +61,10 @@ pub struct Semantic {
     emb: Arc<dyn Embedder>,
     index: RwLock<Index>,
     counts: Mutex<(i64, i64)>,
-    /// The chunks have been counted at least once (before that `counts` is a guess, not "nothing to do").
-    counted: AtomicBool,
+    /// The notes' generation ([`Db::memory_generation`]) the last full sync started from;
+    /// `u64::MAX` before the first. Behind the database's means `counts` are old and
+    /// new chunks may have no vector yet, so the status is not 「就緒」.
+    synced: AtomicU64,
     wake: Notify,
     lists: RwLock<Lists>,
     /// The chunks each note had when its list was last worked out; `None` before the kept lists are read.
@@ -85,7 +87,7 @@ impl Semantic {
             emb,
             index: RwLock::new(Index::default()),
             counts: Mutex::new((0, 0)),
-            counted: AtomicBool::new(false),
+            synced: AtomicU64::new(u64::MAX),
             wake: Notify::new(),
             lists: RwLock::new(Lists::new()),
             sigs: Mutex::new(None),
@@ -95,6 +97,14 @@ impl Semantic {
 
     /// Keep the vectors up to date in the background, for as long as the program runs.
     pub fn start(self: &Arc<Self>) {
+        // every committed change to the notes wakes the loop at once (not after `LOOK_EVERY`)
+        let me = self.clone();
+        let mut changes = self.db.memory_changes();
+        tokio::spawn(async move {
+            while changes.changed().await.is_ok() {
+                me.wake.notify_one();
+            }
+        });
         let me = self.clone();
         tokio::spawn(async move {
             loop {
@@ -129,6 +139,8 @@ impl Semantic {
             }
         }
         self.emb.prepare().await?;
+        // taken before looking for chunks: a note written during this sync leaves it behind
+        let generation = self.db.memory_generation();
         let model = self.emb.model().to_owned();
         let stale = self.index.read().map_or(true, |i| i.model != model);
         if stale {
@@ -143,7 +155,7 @@ impl Semantic {
         if let Ok(mut c) = self.counts.lock() {
             *c = (have, total);
         }
-        self.counted.store(true, Ordering::Relaxed);
+        self.synced.store(generation, Ordering::Relaxed);
         let held = self.index.read().map_or(0, |i| i.ids.len());
         if usize::try_from(have).unwrap_or(0) < held {
             // chunks were changed or deleted: their rows are gone from the database
@@ -262,11 +274,16 @@ impl Semantic {
             EmbedState::Missing => Status::Waiting,
             EmbedState::Fetching { done, total } => Status::Fetching { done, total },
             EmbedState::Failed(_) => Status::Failed,
-            EmbedState::Ready if !self.counted.load(Ordering::Relaxed) || have < total => {
+            EmbedState::Ready if self.behind() || have < total => {
                 Status::Indexing { done: have, total }
             }
             EmbedState::Ready => Status::Ready { chunks: have },
         }
+    }
+
+    /// Notes changed since the last sync started: some chunks may have no vector yet.
+    fn behind(&self) -> bool {
+        self.synced.load(Ordering::Relaxed) != self.db.memory_generation()
     }
 
     /// The model is ready and some chunks have vectors.
