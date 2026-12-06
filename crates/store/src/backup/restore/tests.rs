@@ -176,3 +176,46 @@ async fn files_that_are_not_backups_are_refused() {
     assert!(stage_restore(&dir, &climbing, None).is_err());
     assert!(!dir.join(RESTORE_DIR).join("ready").exists());
 }
+
+// FR-set-24: the port, listen address and https setting of this computer
+// survive a restore of a backup that had other values
+#[tokio::test]
+async fn a_restore_keeps_this_computers_connection_settings() {
+    use crate::{Target, ViewCtx};
+    let (a, b) = (temp_dir("backup-keep-a"), temp_dir("backup-keep-b"));
+    let db_a = Db::open(&a).unwrap();
+    for (k, v) in [
+        ("server.port", serde_json::json!(8100)),
+        ("server.https", serde_json::json!(true)),
+        ("backup.time", serde_json::json!("01:00")),
+    ] {
+        db_a.set_setting(k, Target::System, v, "t").await.unwrap();
+    }
+    let made = db_a.backup_into(&a.join("backups"), "a.db").await.unwrap();
+
+    let db_b = Db::open(&b).unwrap();
+    db_b.set_setting("server.port", Target::System, serde_json::json!(7900), "t")
+        .await
+        .unwrap();
+    db_b.set_setting(
+        "server.bind",
+        Target::System,
+        serde_json::json!("127.0.0.1"),
+        "t",
+    )
+    .await
+    .unwrap();
+    stage_restore(&b, &made.info.path, None).unwrap();
+    drop(db_b);
+    let db_b = Db::open(&b).unwrap();
+    let get = |k: &'static str| {
+        let db = db_b.clone();
+        async move { db.get_setting(k, ViewCtx::default()).await.unwrap().0 }
+    };
+    assert_eq!(get("server.port").await, 7900);
+    assert_eq!(get("server.bind").await, "127.0.0.1");
+    // never set here: not taken from the backup either
+    assert_eq!(get("server.https").await, false);
+    // everything else is the backup's
+    assert_eq!(get("backup.time").await, "01:00");
+}

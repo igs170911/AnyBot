@@ -264,13 +264,16 @@ mod real {
             &json!({ "name": "upload", "words": words }),
         );
         assert_eq!(r.status, 202, "{}", String::from_utf8_lossy(&r.body));
-        // the restored settings are the first computer's: its port too
-        s.port = port_a;
+        // the restored settings are the first computer's, but this computer
+        // keeps its own port, so the address does not change
         s.comes_back();
+        assert_ne!(port_a, port_b);
         // the first computer's password and data now
         s.sign_in("/api/auth/login");
         let bots = s.get("/api/bots");
         assert!(String::from_utf8_lossy(&bots.body).contains("搬家助理"));
+        let r = s.get("/api/settings/backup.time");
+        assert_eq!(r.json()["value"], "04:00");
         s.stop();
         let db = Db::open(&b).unwrap();
         let got = vault(&b).reveal_for_request(&db, secret).await.unwrap();
