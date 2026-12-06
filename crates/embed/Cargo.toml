@@ -1,0 +1,26 @@
+[package]
+name = "anybot-embed"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anybot-tools = { version = "0.1.0", path = "../tools" }
+# the model comes in through the same fetch-and-check as the updates (one way to download, #66)
+anybot-update = { version = "0.1.0", path = "../update" }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt", "sync"] }
+# pure-Rust ONNX runtime (#66: stable, no native library to fetch; the model runs in fp32)
+tract-onnx = "=0.23.11"
+# Hugging Face tokenizers without the C regex library (onig)
+tokenizers = { version = "=0.23.2", default-features = false, features = ["fancy-regex"] }
+
+[dev-dependencies]
+anybot-store = { path = "../store", features = ["test-support"] }
+anybot-update = { path = "../update", features = ["test-support"] }
+# writes the tiny ONNX model of the tests (the version tract-onnx itself uses)
+prost = "0.14"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync"] }

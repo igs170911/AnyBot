@@ -120,6 +120,8 @@ pub async fn serve(
         .spawn();
     // how the last update went, now that this program is up (FR-set-26)
     update::after_start(state.db()).await;
+    // the memory's vectors are made in the background once there are notes (FR-mem-10)
+    state.meaning_arc().start();
     tokio::spawn(machine_events(state.clone()));
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));

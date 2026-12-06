@@ -19,6 +19,8 @@ const MODEL = [
   "crates/files/src/words.rs",
   "crates/browser/src/words.rs",
   "crates/memory/src/words.rs",
+  // the instruction the embedding model reads before a question (#66)
+  "crates/embed/src/spec.rs",
   "crates/sandbox/src/words.rs",
   "crates/agent/src/words.rs",
   "crates/tools/src/words.rs",

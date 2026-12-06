@@ -51,21 +51,21 @@ async fn simplified_finds_traditional_and_two_character_words_are_found() {
     let db = db("search-s2t");
     note(&db, "王小明", "負責合約，聯繫電話 0988-111-222", false).await;
     for q in ["联系电话", "聯繫電話", "合约", "合約", "0988"] {
-        let f = search(&db, q, ask(5)).await.unwrap();
+        let f = search(&db, None, q, ask(5)).await.unwrap();
         assert_eq!(f.len(), 1, "query {q}");
     }
     assert!(
-        search(&db, "天氣", ask(5)).await.unwrap().is_empty(),
+        search(&db, None, "天氣", ask(5)).await.unwrap().is_empty(),
         "nothing related"
     );
-    assert!(search(&db, "，。", ask(5)).await.unwrap().is_empty());
+    assert!(search(&db, None, "，。", ask(5)).await.unwrap().is_empty());
 }
 
 #[tokio::test]
 async fn a_chunk_that_shares_one_word_of_a_long_question_is_not_enough() {
     let db = db("search-gate");
     note(&db, "茶", "天氣很好，我喜歡喝烏龍茶", false).await;
-    let f = search(&db, "請問下週的天氣預報會不會下雨呢", ask(5))
+    let f = search(&db, None, "請問下週的天氣預報會不會下雨呢", ask(5))
         .await
         .unwrap();
     assert!(f.is_empty());
@@ -77,7 +77,7 @@ async fn links_bring_the_next_note_and_pins_rank_higher_and_stale_lower() {
     let db1 = db("search-links");
     note(&db1, "王小明", "負責合約 [[A 公司]]", false).await;
     note(&db1, "A 公司", "客戶，在台北，統編 12345678", false).await;
-    let f = search(&db1, "王小明 合約", ask(5)).await.unwrap();
+    let f = search(&db1, None, "王小明 合約", ask(5)).await.unwrap();
     assert_eq!(f[0].hit.title, "王小明");
     let linked = f
         .iter()
@@ -89,14 +89,14 @@ async fn links_bring_the_next_note_and_pins_rank_higher_and_stale_lower() {
     let db2 = db("search-weights");
     note(&db2, "甲", "咖啡 偏好", false).await;
     note(&db2, "乙", "咖啡 偏好", true).await;
-    let f = search(&db2, "咖啡偏好", ask(5)).await.unwrap();
+    let f = search(&db2, None, "咖啡偏好", ask(5)).await.unwrap();
     assert_eq!(f[0].hit.title, "乙");
     assert!(f[0].why.pinned);
     let c = db2.memory_chunks(f[1].hit.chunk.note_id).await.unwrap()[0].id;
     crate::notes::edit_chunk(&db2, c, crate::notes::Edit::Stale, "user", None)
         .await
         .unwrap();
-    let after = search(&db2, "咖啡偏好", ask(5)).await.unwrap();
+    let after = search(&db2, None, "咖啡偏好", ask(5)).await.unwrap();
     assert!(after.iter().find(|x| x.hit.title == "甲").unwrap().score < f[1].score);
 }
 

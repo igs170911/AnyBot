@@ -64,6 +64,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.secret_import_empty", "檔案裡沒有看得懂的資料"),
     ("err.secret_import_many", "一次最多匯入 2000 筆"),
     ("err.secret_value_empty", "值不能留空"),
+    ("err.probe_empty", "先打一句要找的話"),
     ("err.secret_name_taken", "已經有同名的指令密鑰"),
     ("err.used_by_service", "模型服務：{name}"),
     ("err.used_by_https", "https 憑證"),

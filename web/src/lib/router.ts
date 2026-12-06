@@ -12,6 +12,8 @@ export type Route =
       note?: number;
       /** The Bot of `#/memory/bot/<id>`. */
       memoryBot?: number;
+      /** `#/memory/map[/<id>,<id>…]`: the memory map, with these notes lit up (FR-mem-30). */
+      memoryMap?: number[];
       /** The workflow of `#/automation/<id>`. */
       flow?: number;
       /** The conversation beside the canvas: `#/automation/<id>/chat/<bot>/<thread>` (FR-wf-22). */
@@ -44,6 +46,13 @@ export function parseRoute(hash: string): Route {
       view: "live",
       live: ok ? { thread, source } : undefined,
     };
+  }
+  if (parts[0] === "memory" && parts[1] === "map") {
+    const lit = (parts[2] ?? "")
+      .split(",")
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0);
+    return { page: "chat", view: "memory", memoryMap: lit };
   }
   if (parts[0] === "memory") {
     // `#/memory/bot/<id>`: that Bot's own notes; `#/memory/<id>`: one note

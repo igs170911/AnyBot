@@ -1,8 +1,9 @@
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2, Waypoints } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../i18n";
 import type { MemoryUse } from "../../lib/api";
 import { memoryApi } from "../../lib/memoryApi";
+import { Button } from "../../ui/Button";
 import { Disclosure } from "../../ui/Disclosure";
 import { ListRow } from "../../ui/ListRow";
 import { NoteEditDialog } from "../../ui/NoteEditDialog";
@@ -15,6 +16,13 @@ export function whyText(m: MemoryUse): string[] {
   if (m.text_rank !== null) out.push(t("memory.why.text", { n: m.text_rank }));
   if (m.coverage > 0)
     out.push(t("memory.why.coverage", { n: Math.round(m.coverage * 100) }));
+  if (m.vec_rank)
+    out.push(
+      t("memory.why.meaning", {
+        n: m.vec_rank,
+        sim: (m.similarity ?? 0).toFixed(2),
+      }),
+    );
   if (m.via) out.push(t("memory.why.via", { title: m.via }));
   if (m.pinned) out.push(t("memory.why.pinned"));
   if (m.recent) out.push(t("memory.why.recent"));
@@ -83,6 +91,17 @@ export function MemoryUsed({ items }: { items: MemoryUse[] }) {
             />
           );
         })}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            const ids = [...new Set(items.map((m) => m.note_id))];
+            location.hash = `#/memory/map/${ids.join(",")}`;
+          }}
+        >
+          <Waypoints size={16} aria-hidden="true" />
+          {t("memory.map.onMap")}
+        </Button>
       </Disclosure>
       {del.dialog}
       {editing ? (

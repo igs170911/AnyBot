@@ -111,6 +111,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.secret_import_many", "At most 2000 lines in one import"),
     ("err.secret_value_empty", "The value cannot be empty"),
+    ("err.probe_empty", "Type a sentence to look for first"),
     (
         "err.secret_name_taken",
         "A command key with this name already exists",

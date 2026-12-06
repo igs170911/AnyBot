@@ -76,8 +76,8 @@ pub use machines::{
     parse_machine_ref,
 };
 pub use memory::{
-    ChunkHit, ChunkIn, MemChunk, MemFilter, MemNote, MemSave, MemSource, MemStats, MemVersion,
-    NoteLink, Origin, title_key,
+    ChunkHit, ChunkIn, ChunkVec, MemChunk, MemFilter, MemNote, MemSave, MemSource, MemStats,
+    MemVersion, NoteLink, Origin, ToEmbed, title_key,
 };
 pub use plan_usage::{ModelUse, PlanReading};
 pub use providers::{NewProvider, Provider};

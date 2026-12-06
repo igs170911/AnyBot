@@ -228,6 +228,18 @@ export function NotePage({ id }: { id: number }) {
           />
         ))}
       </Section>
+      {d.similar && d.similar.length > 0 ? (
+        <Section title={t("memory.note.similar")}>
+          {d.similar.map((n) => (
+            <ListRow
+              key={n.id}
+              title={n.title}
+              meta={[t(`memory.kind.${n.kind}`), n.score.toFixed(2)]}
+              href={`#/memory/${n.id}`}
+            />
+          ))}
+        </Section>
+      ) : null}
       <Versions versions={d.versions} now={now} />
       {del.dialog}
     </Page>

@@ -41,6 +41,7 @@ export const err = {
   not_found_note: "找不到這篇筆記",
   note_title: "標題要 1 到 80 個字，不能換行",
   note_taken: "已經有一篇叫這個名字的筆記",
+  probe_empty: "先打一句要找的話",
   note_scope: "沒有主人的筆記只能給全部的 Bot",
   table_unreadable: "讀不了這份試算表",
   archive_unreadable: "讀不了這個壓縮檔",

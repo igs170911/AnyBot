@@ -7,6 +7,8 @@ pub mod curate;
 pub mod diff;
 pub mod notes;
 pub mod search;
+pub mod semantic;
+pub mod similar;
 pub mod suggest;
 pub mod text;
 mod tools;

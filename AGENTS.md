@@ -160,6 +160,7 @@ crates/
   flows/     工作流：圖（卡片、連線、註解）和規則、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、中斷後接著跑）、定時（時間規則、背景工作表 jobs、錯過、暫停、連續失敗自動暫停）；workflow 工具（Bot 做、看、改、跑、刪工作流，改到的卡片寫進 flow.changed）；Bot 和模型由 server 透過 `Hands` 交給它；只依賴 tools／store／core
   legacy/    舊資料匯入（wiki 22）：只讀舊版資料夾（state.json、聊天三處、skills/、vault.bin、頁面、MCP），用舊金鑰解開 `enc:v1:`，產生純資料和預覽；舊的 memory.db 由 store 從複本讀；只依賴 store，套用在 server/src/import/
   update/    更新：發行清單（latest.json＋Ed25519 簽章，公鑰編進程式）、版本比較、從更新來源下載並核對 sha256、驗過才試跑、換掉執行檔、更新中／失敗的標記、sign-release 工具；不依賴其他 crate，server 用它（主機和手腳），screen、stream 用它的下載核對（`fetch_pinned`）
+  embed/     記憶的內建嵌入模型：Embedder 介面的本機實作（tract 跑 ONNX、tokenizers），模型第一次用到時用 update 的下載核對（`fetch_pinned`）抓（釘版本＋sha256）；只依賴 tools／update
   memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget、背景整理（curate）和每日日誌
   agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組）
   provider/  模型服務
@@ -182,7 +183,7 @@ scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wik
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）；`server` 另外用 `update`（不依賴任何 crate）和 `legacy`（→ `store`）；`screen`、`stream` 也用 `update` 的 `Stage`（釘好的螢幕底層和編碼器的下載核對，同一套）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）；`server` 另外用 `update`（不依賴任何 crate）、`legacy`（→ `store`）和 `embed`（→ `tools`、`update`）；`screen`、`stream` 也用 `update` 的 `Stage`（釘好的螢幕底層和編碼器的下載核對，同一套）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。

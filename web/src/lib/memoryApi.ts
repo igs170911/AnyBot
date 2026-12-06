@@ -29,6 +29,63 @@ export type MemoryStats = {
   deleted: number;
   pinned_tokens: number;
   pinned_budget: number;
+  /** How far search by meaning is (FR-mem-10). */
+  meaning?: MeaningState;
+};
+
+export type MeaningState = {
+  state: "waiting" | "fetching" | "indexing" | "ready" | "failed";
+  done?: number;
+  total?: number;
+};
+
+/** One chunk the test bench found, with the score of each step (FR-mem-33). */
+export type ProbeRow = {
+  note_id: number;
+  chunk_id: number;
+  title: string;
+  heading: string;
+  text: string;
+  text_rank: number | null;
+  coverage: number;
+  vec_rank: number | null;
+  similarity: number;
+  fused: number;
+  via: string | null;
+  pinned: boolean;
+  recent: boolean;
+  stale: boolean;
+  score: number;
+  place: number;
+  /** Among the chunks a message would bring. */
+  brought: boolean;
+};
+
+/** A point of the memory map (FR-mem-35). */
+export type MapNode = {
+  id: number;
+  title: string;
+  kind: NoteKind;
+  scope: NoteScope;
+  owner_bot: number | null;
+  chunks: number;
+  uses: number;
+  created_ms: number;
+  updated_ms: number;
+};
+
+/** The memory map: points, `[[links]]` and pairs alike in meaning `[a, b, score]` (FR-mem-36). */
+export type MapData = {
+  nodes: MapNode[];
+  links: [number, number][];
+  similar: [number, number, number][];
+  meaning: MeaningState;
+};
+
+export type ProbeResult = {
+  meaning: MeaningState;
+  min_score: number;
+  rows: ProbeRow[];
 };
 
 export type MemoryFilter = {
@@ -76,6 +133,8 @@ export type NoteDetail = {
   versions: NoteVersion[];
   links: { title: string; target: number | null }[];
   backlinks: { id: number; title: string }[];
+  /** The notes nearest in meaning (FR-mem-32). */
+  similar?: { id: number; title: string; kind: NoteKind; score: number }[];
 };
 
 export type Suggestions = {
@@ -136,6 +195,21 @@ export const memoryApi = {
   },
   keepBoth: (a: number, b: number) =>
     request<{ ok: boolean }>("POST", "/memory/keep", { a, b }),
+  /** Notes that match `q` (words and meaning), as `bot` sees them (every note without). */
+  search: (q: string, bot?: number) => {
+    const p = new URLSearchParams({ q, scope: "any" });
+    if (bot !== undefined) p.set("bot", String(bot));
+    return request<MemoryList>("GET", `/memory?${p}`);
+  },
+  /** The memory map, as `bot` sees it (every note without). */
+  map: (bot?: number) =>
+    request<MapData>(
+      "GET",
+      `/memory/map${bot === undefined ? "" : `?bot=${bot}`}`,
+    ),
+  /** The search test bench: what `q` finds, step by step. */
+  probe: (q: string, bot?: number) =>
+    request<ProbeResult>("POST", "/memory/probe", { q, bot }),
   merge: (keep: number, drop: number) =>
     request<NoteSummary>("POST", "/memory/merge", { keep, drop }),
 };

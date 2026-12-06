@@ -60,6 +60,22 @@ describe("MemoryUsed", () => {
     expect(why.some((w) => w.includes("（以前）"))).toBe(true);
   });
 
+  // FR-mem-30
+  it("opens_the_map_with_the_notes_lit_up", () => {
+    render(<MemoryUsed items={[use(), use({ chunk_id: 2 })]} />);
+    fireEvent.click(screen.getByText("用了 2 段記憶"));
+    fireEvent.click(screen.getByText("在地圖上看"));
+    expect(location.hash).toBe("#/memory/map/7");
+  });
+
+  // FR-mem-14, FR-mem-29
+  it("says_when_meaning_found_it", () => {
+    const why = whyText(
+      use({ text_rank: null, vec_rank: 2, similarity: 0.71 }),
+    );
+    expect(why).toContain("意思排第 2（0.71）");
+  });
+
   // FR-mem-29
   it("edits_a_note_in_place", async () => {
     vi.spyOn(memoryApi, "note").mockResolvedValue({

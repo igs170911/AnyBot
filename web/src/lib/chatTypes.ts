@@ -41,6 +41,10 @@ export type MemoryUse = {
   text_rank: number | null;
   /** Share of the message's words the chunk holds (0 to 1). */
   coverage: number;
+  /** Place in the list by meaning; null when not in it (or before #137). */
+  vec_rank?: number | null;
+  /** Cosine with the message (0 to 1). */
+  similarity?: number;
   /** Title of the note whose link led here. */
   via: string | null;
   pinned: boolean;
