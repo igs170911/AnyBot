@@ -24,8 +24,18 @@ UNIT=anybot2.service
 have() { command -v "$1" >/dev/null 2>&1; }
 sd() { have systemctl && systemctl --user "$@"; }
 
+if [ "$(uname)" = Darwin ]; then
+  # a Mac: make desktop builds the app and puts "AnyBot 2" in 應用程式 (/Applications)
+  if [ "${1:-}" = --uninstall ]; then
+    rm -rf "/Applications/AnyBot 2.app" "$HOME/Applications/AnyBot 2.app"
+    echo "AnyBot 2 removed. Your Bots and chats are still in ~/Library/Application Support/AnyBot2."
+    exit 0
+  fi
+  echo "== building (the first time takes a few minutes)"
+  exec make --no-print-directory desktop
+fi
 if [ "$(uname)" != Linux ]; then
-  echo "This installs on Linux. On a Mac: make desktop, then open target/desktop/release/bundle/macos/AnyBot.app"
+  echo "This installs on Linux and macOS."
   exit 1
 fi
 

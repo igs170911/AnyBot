@@ -97,6 +97,12 @@ ifeq ($(shell uname),Darwin)
 	# hash), so the switches the user turned on in System Settings still count after a rebuild
 	codesign --force -s - --identifier com.anybot.desktop.host -r='designated => identifier "com.anybot.desktop.host"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app/Contents/MacOS/anybot-host
 	codesign --force -s - --identifier com.anybot.desktop -r='designated => identifier "com.anybot.desktop"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app
+	# put it in 應用程式 as "AnyBot 2" (the old AnyBot.app, if there is one, is left alone); without
+	# the rights to /Applications, in the user's own ~/Applications
+	@apps=/Applications; [ -w "$$apps" ] || { apps="$$HOME/Applications"; mkdir -p "$$apps"; }; \
+	  rm -rf "$$apps/AnyBot 2.app.new" && ditto $(DESKTOP_OUT)/bundle/macos/AnyBot.app "$$apps/AnyBot 2.app.new" && \
+	  rm -rf "$$apps/AnyBot 2.app" && mv "$$apps/AnyBot 2.app.new" "$$apps/AnyBot 2.app" && \
+	  echo "== \"AnyBot 2\" is in $$apps: open it from Launchpad, Spotlight or Finder"
 endif
 
 # The repo's Rust gates on the shell (check-fast runs this when desktop/ changed).

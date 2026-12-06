@@ -17,11 +17,27 @@ impl DataDir {
     }
 }
 
-/// Default data directory (`~/.local/share/anybot`), resolved via `dirs`.
+/// Default data directory (`~/.local/share/anybot`; on a Mac `~/Library/Application
+/// Support/AnyBot2`), resolved via `dirs`.
 pub fn default_data_dir() -> Result<PathBuf, String> {
     dirs::data_local_dir()
-        .map(|d| d.join("anybot"))
+        .map(|d| in_base(&d, cfg!(target_os = "macos")))
         .ok_or_else(|| "cannot find the home folder, pass --data <dir>".to_string())
+}
+
+/// The data directory under `base`. A Mac's disk ignores case, so `anybot` there is the old
+/// AnyBot's own `AnyBot` folder (its lock, attachments, skills…): a Mac uses `AnyBot2`, except
+/// when this AnyBot already keeps its database in the shared folder and `AnyBot2` is not there.
+fn in_base(base: &Path, mac: bool) -> PathBuf {
+    let shared = base.join("anybot");
+    if !mac {
+        return shared;
+    }
+    let own = base.join("AnyBot2");
+    if !own.exists() && shared.join("anybot.db").is_file() {
+        return shared;
+    }
+    own
 }
 
 /// Create the directory if missing and take an exclusive lock on
@@ -66,6 +82,20 @@ mod tests {
         assert!(dir.is_dir());
         assert!(dir.join("anybot.lock").is_file());
         assert_eq!(opened.path(), dir);
+    }
+
+    #[test]
+    fn a_mac_keeps_apart_from_the_old_anybot_folder() {
+        let base = temp_dir("mac_base");
+        fs::create_dir_all(base.join("anybot")).unwrap();
+        assert_eq!(in_base(&base, false), base.join("anybot"));
+        // the old AnyBot's folder (no anybot.db): a new one beside it
+        assert_eq!(in_base(&base, true), base.join("AnyBot2"));
+        // this AnyBot already lives there: it stays
+        fs::write(base.join("anybot/anybot.db"), b"").unwrap();
+        assert_eq!(in_base(&base, true), base.join("anybot"));
+        fs::create_dir_all(base.join("AnyBot2")).unwrap();
+        assert_eq!(in_base(&base, true), base.join("AnyBot2"));
     }
 
     #[test]

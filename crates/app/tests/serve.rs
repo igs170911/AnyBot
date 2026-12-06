@@ -199,7 +199,7 @@ mod real {
         assert!(!o.status.success());
         let err = String::from_utf8_lossy(&o.stderr);
         let folder = if cfg!(target_os = "macos") {
-            home.join("Library/Application Support/anybot")
+            home.join("Library/Application Support/AnyBot2")
         } else {
             home.join("anybot")
         };

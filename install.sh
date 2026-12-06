@@ -82,7 +82,13 @@ DESKTOP=0
 for w in "$R"/run/user/*/wayland-*; do [ -e "$w" ] && DESKTOP=1; done
 case $DESKTOP_SET in yes) DESKTOP=1 ;; no) DESKTOP=0 ;; esac
 if [ -z "$DATA" ]; then
-  if [ "$OS" = macos ]; then DATA="$HOME/Library/Application Support/anybot"
+  # a Mac's disk ignores case: "anybot" is the old AnyBot's own folder, so AnyBot2 (unless this
+  # AnyBot already keeps its database there)
+  if [ "$OS" = macos ]; then
+    DATA="$HOME/Library/Application Support/AnyBot2"
+    if [ ! -e "$DATA" ] && [ -f "$HOME/Library/Application Support/anybot/anybot.db" ]; then
+      DATA="$HOME/Library/Application Support/anybot"
+    fi
   else DATA="${XDG_DATA_HOME:-$HOME/.local/share}/anybot"; fi
 fi
 LOG="$DATA/install.log"
