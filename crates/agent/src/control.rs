@@ -129,7 +129,12 @@ impl Agent {
         let body = json!({
             "text": text,
             "keep_from_seq": boundary,
-            "recent_user": recent_user(&events, boundary, crate::looping::RECENT_SAYINGS),
+            "recent_user": recent_user(
+                &events,
+                boundary,
+                crate::looping::RECENT_SAYINGS,
+                &anybot_tools::zone(self.db()).await,
+            ),
             "manual": true,
             "state": self.live_state(thread.id).await?,
         });

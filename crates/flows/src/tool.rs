@@ -21,7 +21,9 @@ use serde_json::{Value, json};
 use crate::engine::{By, Flows};
 use crate::error::Error;
 use crate::graph::{Graph, Kind, NodeId, On};
-use crate::schedule::{Rule, Zone};
+use anybot_core::Zone;
+
+use crate::schedule::Rule;
 use crate::timer::{Clock, SystemClock};
 use crate::tool_words as w;
 use edit::{Who, txt};
@@ -152,11 +154,11 @@ fn trigger(
 }
 
 /// The picture keeps the rules, and a new time rule comes round (FR-sch-3).
-fn checked(g: &Graph, old: Option<&Graph>) -> Result<String, String> {
+fn checked(g: &Graph, old: Option<&Graph>, zone: Zone) -> Result<String, String> {
     g.check().map_err(|e| w::broken(&e.to_string()))?;
     if let Some(r) = g.schedule()
         && old.and_then(Graph::schedule).is_none_or(|o| o != r)
-        && r.never(Zone::Here, SystemClock.now_ms())
+        && r.never(zone, SystemClock.now_ms())
     {
         return Err(w::NEVER.to_owned());
     }
@@ -204,7 +206,7 @@ async fn create(v: &Value, ctx: &ToolContext, who: &Who) -> Result<Done, String>
     edit::add_steps(&mut g, v, who, &mut touched)?;
     layout::tidy(&mut g);
     edit::add_notes(&mut g, v, who, &mut touched)?;
-    let text = checked(&g, None)?;
+    let text = checked(&g, None, anybot_tools::zone(&ctx.db).await)?;
     let f = ctx
         .db
         .create_flow_by(&name, &text, by(ctx, touched))
@@ -259,7 +261,7 @@ async fn change(v: &Value, ctx: &ToolContext, who: &Who) -> Result<Done, String>
     if said.is_empty() {
         return Err(w::NOTHING_TO_CHANGE.to_owned());
     }
-    let text = checked(&g, Some(&old))?;
+    let text = checked(&g, Some(&old), anybot_tools::zone(&ctx.db).await)?;
     // what it was just before the Bot changed it (FR-wf-24)
     ctx.db.keep_flow_version(f.id, "bot").await.map_err(err)?;
     let saved = ctx

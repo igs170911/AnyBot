@@ -136,6 +136,9 @@ export const ui = {
     addFallback: "加備援",
     fallbackHelp: "主要的不能用時，依序換下一個。",
   },
+  select: {
+    search: "打字篩選",
+  },
   picker: {
     unset: "未設定",
     search: "找模型或服務",
@@ -231,6 +234,7 @@ export const ui = {
     dialogBody: "刪了還能復原。",
     sampleForm: "元件：輸入",
     selectLabel: "挑一個",
+    selectSearchLabel: "挑一個（可以打字篩選）",
     searchLabel: "搜尋",
     textLabel: "一行字",
     areaLabel: "多行字",

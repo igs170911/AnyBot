@@ -10,6 +10,10 @@ fn ts(y: i32, m: u32, d: u32, h: u32, mi: u32) -> i64 {
         .timestamp_millis()
 }
 
+fn tp() -> Zone {
+    Zone::named("Asia/Taipei").unwrap()
+}
+
 fn rule(freq: Freq) -> Rule {
     Rule {
         freq,
@@ -90,8 +94,8 @@ fn days_weeks_workdays_and_once() {
     once.date = Some("2026-11-20".into());
     assert_eq!(next(&once, made, made), Some(ts(2026, 11, 20, 9, 0)));
     assert_eq!(next(&once, made, ts(2026, 11, 20, 9, 0)), None);
-    assert!(once.never(Zone::Fixed(8 * 3600), ts(2026, 11, 21, 0, 0)));
-    assert!(!once.never(Zone::Fixed(8 * 3600), made));
+    assert!(once.never(tp(), ts(2026, 11, 21, 0, 0)));
+    assert!(!once.never(tp(), made));
 }
 
 // FR-sch-3, NFR-sch-2
@@ -175,8 +179,8 @@ fn summer_time_skips_run_an_hour_later_and_doubles_run_once() {
     }
     // the same rule in two zones is eight hours apart
     let d = rule(Freq::Days);
-    let utc = d.next(Zone::Fixed(0), 0, 0).unwrap();
-    let taipei = d.next(Zone::Fixed(8 * 3600), 0, 0).unwrap();
+    let utc = d.next(Zone::UTC, 0, 0).unwrap();
+    let taipei = d.next(tp(), 0, 0).unwrap();
     assert_eq!(utc - taipei, 8 * 3_600_000);
 }
 
@@ -226,8 +230,7 @@ fn times_between_are_kept_up_to_a_number_and_all_counted() {
     let mut m = rule(Freq::Minutes);
     m.every = 5;
     let made = ts(2026, 11, 3, 8, 0);
-    let Times { kept, count } =
-        m.times(Zone::Fixed(8 * 3600), made, made, made + 3 * 86_400_000, 10);
+    let Times { kept, count } = m.times(tp(), made, made, made + 3 * 86_400_000, 10);
     assert_eq!(count, 3 * 24 * 12);
     assert_eq!(kept.len(), 10);
     assert_eq!(kept[0], made + 300_000);

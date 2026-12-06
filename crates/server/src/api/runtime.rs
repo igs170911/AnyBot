@@ -1,6 +1,6 @@
-//! `/api/system/runtime`, `/api/system/restart` and `/api/system/db-check`:
-//! this run of AnyBot, starting it again, and the database checking itself
-//! (FR-set-18, 28).
+//! `/api/system/runtime`, `/api/system/timezones`, `/api/system/restart` and
+//! `/api/system/db-check`: this run of AnyBot, the time zones to pick from,
+//! starting it again, and the database checking itself (FR-set-14, 18, 28).
 
 #[cfg(test)]
 mod tests;
@@ -17,6 +17,7 @@ use crate::state::AppState;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/system/runtime", get(runtime))
+        .route("/system/timezones", get(timezones))
         .route("/system/restart", post(restart))
         .route("/system/db-check", post(db_check))
 }
@@ -31,6 +32,14 @@ async fn runtime(State(state): State<AppState>) -> Json<Value> {
         "uptime_secs": run.uptime_secs(),
         "bind": bind,
         "port": port,
+    }))
+}
+
+/// This computer's own time zone and every one the setting takes (FR-set-14).
+async fn timezones() -> Json<Value> {
+    Json(json!({
+        "host": anybot_tools::host_zone().name(),
+        "names": anybot_core::Zone::names(),
     }))
 }
 

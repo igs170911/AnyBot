@@ -1,6 +1,15 @@
-//! English texts of backups and updates (FR-set-22～27).
+//! English texts of the time zone, backups and updates (FR-set-14, 22～27).
 
 pub(super) static TABLE: &[(&str, &str)] = &[
+    ("settings.system.timezone.label", "Time zone"),
+    (
+        "settings.system.timezone.help",
+        "The Bot's today, the journal, schedules and backups follow this time zone",
+    ),
+    (
+        "err.setting_bad_timezone",
+        "No such time zone; pick one from the list",
+    ),
     (
         "err.backup_not_db",
         "This is not a backup file (not an SQLite database)",

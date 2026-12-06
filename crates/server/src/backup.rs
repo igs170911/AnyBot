@@ -8,9 +8,9 @@ mod tests;
 
 use std::path::{Path, PathBuf};
 
+use anybot_core::Zone;
 use anybot_flows::{BoxFuture, OtherJob, Rule};
 use anybot_store::{BackupInfo, Db, Made, NewEvent, ViewCtx};
-use chrono::{Datelike, Local, TimeZone};
 use serde_json::{Value, json};
 
 /// The job table's kind of the daily backup.
@@ -39,29 +39,17 @@ pub(crate) async fn chosen_dir(db: &Db) -> PathBuf {
     }
 }
 
-/// The day of `ms` on this computer's calendar, counted from 1970-01-01.
-pub(crate) fn local_day(ms: i64) -> i64 {
-    Local
-        .timestamp_millis_opt(ms)
-        .single()
-        .map_or(ms.div_euclid(86_400_000), |t| {
-            i64::from(t.date_naive().num_days_from_ce()) - 719_163
-        })
-}
-
-/// A backup's file name: when it was made, on this computer's clock, to the
-/// millisecond (a backup made just before a restore never takes the name of
-/// the one being restored).
-pub(crate) fn file_name(ms: i64) -> String {
-    let t = Local
-        .timestamp_millis_opt(ms)
-        .single()
-        .unwrap_or_else(Local::now);
-    format!("anybot-{}.db", t.format("%Y-%m-%d-%H%M%S%3f"))
+/// A backup's file name: when it was made, on the clock of the time zone in
+/// use (FR-set-14), to the millisecond (a backup made just before a restore
+/// never takes the name of the one being restored).
+pub(crate) fn file_name(zone: &Zone, ms: i64) -> String {
+    format!("anybot-{}.db", zone.format(ms, "%Y-%m-%d-%H%M%S%3f"))
 }
 
 fn now_ms() -> i64 {
-    Local::now().timestamp_millis()
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0))
 }
 
 fn done_event(made: &Made, auto: bool, failed: Option<(&Path, &str)>) -> NewEvent {
@@ -83,8 +71,9 @@ fn done_event(made: &Made, auto: bool, failed: Option<(&Path, &str)>) -> NewEven
     NewEvent::new("backup.done", "system", body.to_string())
 }
 
-fn prune(dir: &Path) {
-    let removed = anybot_store::prune_backups(dir, &local_day);
+/// Keep 7 days and 4 weeks, the days of the time zone in use.
+fn prune(dir: &Path, zone: Zone) {
+    let removed = anybot_store::prune_backups(dir, &|ms| zone.day(ms));
     if removed > 0 {
         eprintln!("removed {removed} old backup(s) from {}", dir.display());
     }
@@ -94,7 +83,8 @@ fn prune(dir: &Path) {
 /// in the data folder's own instead (the card says so). The run is logged.
 pub(crate) async fn back_up(db: &Db, auto: bool) -> Result<Made, anybot_store::Error> {
     let wanted = chosen_dir(db).await;
-    let name = file_name(now_ms());
+    let zone = anybot_tools::zone(db).await;
+    let name = file_name(&zone, now_ms());
     let first = db.backup_into(&wanted, &name).await;
     let fallback = default_dir(db);
     let (made, failed) = match first {
@@ -110,7 +100,7 @@ pub(crate) async fn back_up(db: &Db, auto: bool) -> Result<Made, anybot_store::E
     };
     let dir = made.info.path.parent().map(Path::to_path_buf);
     if let Some(d) = dir {
-        let _ = tokio::task::spawn_blocking(move || prune(&d)).await;
+        let _ = tokio::task::spawn_blocking(move || prune(&d, zone)).await;
     }
     let ev = done_event(
         &made,
@@ -137,6 +127,7 @@ async fn failed(db: &Db, dir: &Path, e: &anybot_store::Error, auto: bool) -> any
 /// twice: the chosen folder's and the data folder's own.
 pub(crate) async fn all_backups(db: &Db) -> Vec<(BackupInfo, bool)> {
     let dirs = [chosen_dir(db).await, default_dir(db)];
+    let zone = anybot_tools::zone(db).await;
     tokio::task::spawn_blocking(move || {
         let mut all: Vec<BackupInfo> = Vec::new();
         for d in dirs.iter() {
@@ -147,7 +138,7 @@ pub(crate) async fn all_backups(db: &Db) -> Vec<(BackupInfo, bool)> {
             }
         }
         all.sort_by_key(|a| std::cmp::Reverse(a.at_ms));
-        let kept = anybot_store::kept(&all, &local_day);
+        let kept = anybot_store::kept(&all, &|ms| zone.day(ms));
         all.into_iter()
             .map(|b| {
                 let weekly = kept.iter().any(|(k, w)| *w && k.path == b.path);

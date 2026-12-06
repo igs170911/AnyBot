@@ -6,7 +6,7 @@ use std::time::Duration;
 use anybot_store::{Db, FlowRun, NewBot, NewEvent};
 use serde_json::{Value, json};
 
-use super::fake::{FakeClock, TAIPEI};
+use super::fake::FakeClock;
 use super::{KIND, Timer};
 use crate::engine::{By, Flows};
 use crate::graph::Graph;
@@ -39,6 +39,18 @@ fn graph(bot: i64, rule: &Value) -> Graph {
     .unwrap()
 }
 
+/// The clock times of the tests are Taipei's (FR-set-14).
+pub(crate) async fn taipei(db: &Db) {
+    db.set_setting(
+        anybot_tools::TIMEZONE,
+        anybot_store::Target::System,
+        json!("Asia/Taipei"),
+        "t",
+    )
+    .await
+    .unwrap();
+}
+
 async fn rig(name: &str) -> Rig {
     let db = Db::open(&anybot_store::scratch::dir("timer-tests", name)).unwrap();
     let bot = db
@@ -57,6 +69,7 @@ async fn rig(name: &str) -> Rig {
     let rule = json!({ "freq": "days", "time": "09:00" });
     let g = serde_json::to_string(&graph(bot, &rule)).unwrap();
     let flow = db.create_flow("競品週報", &g).await.unwrap().id;
+    taipei(&db).await;
     let fake = Fake::default();
     let flows = Flows::new(db.clone(), Arc::new(fake.clone()));
     let clock = Arc::new(FakeClock::at(MON_8));
@@ -313,5 +326,26 @@ async fn a_changed_rule_counts_from_now_and_a_manual_trigger_drops_the_job() {
     .unwrap();
     r.timer.sync().await.unwrap();
     assert!(r.db.job(KIND, r.flow).await.unwrap().is_none());
-    assert_eq!(TAIPEI, 8 * 3600);
+}
+
+// FR-set-14
+/// Another time zone picked: 09:00 is 09:00 there, worked out again at once.
+#[tokio::test]
+async fn a_new_time_zone_moves_the_next_time() {
+    let r = rig("rezone").await;
+    let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
+    assert_eq!(job.next_ms, Some(MON_8 + HOUR));
+    r.db.set_setting(
+        anybot_tools::TIMEZONE,
+        anybot_store::Target::System,
+        json!("Asia/Tokyo"),
+        "t",
+    )
+    .await
+    .unwrap();
+    r.timer.rezone().await.unwrap();
+    let job = r.db.job(KIND, r.flow).await.unwrap().unwrap();
+    // 09:00 in Tokyo is 08:00 in Taipei
+    assert_eq!(job.next_ms, Some(MON_8 + DAY));
+    assert_eq!(job.anchor_ms, MON_8);
 }

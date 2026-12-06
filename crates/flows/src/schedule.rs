@@ -6,6 +6,7 @@ mod days;
 #[cfg(test)]
 mod tests;
 
+use anybot_core::Zone;
 use chrono::{Duration, LocalResult, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike};
 use serde::{Deserialize, Serialize};
 
@@ -108,15 +109,6 @@ pub struct Times {
     pub count: usize,
 }
 
-/// The time zone clock times are read in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Zone {
-    /// This computer's own (summer time included).
-    Here,
-    /// A fixed number of seconds east of UTC (tests).
-    Fixed(i32),
-}
-
 fn parse_time(s: &str) -> Option<NaiveTime> {
     NaiveTime::parse_from_str(s.trim(), "%H:%M").ok()
 }
@@ -190,12 +182,10 @@ impl Rule {
     }
 
     /// The first time strictly after `after`; every N counts from `anchor`
-    /// (when the rule was set). `None` when there is none within five years.
+    /// (when the rule was set), clock times read in `zone` (FR-set-14).
+    /// `None` when there is none within five years.
     pub fn next(&self, zone: Zone, anchor: i64, after: i64) -> Option<i64> {
-        match zone {
-            Zone::Here => self.next_in(&chrono::Local, anchor, after),
-            Zone::Fixed(east) => self.next_in(&chrono::FixedOffset::east_opt(east)?, anchor, after),
-        }
+        self.next_in(&zone.tz(), anchor, after)
     }
 
     /// [`Rule::next`] in any time zone.

@@ -1,6 +1,5 @@
 //! The daily journal (FR-mem-8): one note per Bot per day, written from what was new that day.
 
-use anybot_tools::utc_text;
 use serde_json::Value;
 
 use super::{Curation, conversation};
@@ -10,7 +9,6 @@ use crate::words;
 
 /// Most events of one Bot read in one night.
 const NIGHTLY_EVENTS: u32 = 5000;
-const DAY_MS: i64 = 86_400_000;
 const KINDS: [&str; 3] = ["chat.user", "text.done", "memory.noted"];
 
 /// Titles of the notes a `memory.noted` event tells about.
@@ -64,11 +62,13 @@ impl Curation {
     ) -> crate::notes::Result<usize> {
         let db = &self.inner.db;
         let name = format!("journal:{bot}");
+        // the days are the days of the zone in use, as the Bot's "today" (FR-set-14)
+        let zone = anybot_tools::zone(db).await;
         let mut written = 0;
         let mut rest = events;
         while let Some(first) = rest.first() {
-            let day = self.local_ms(first.at_ms).div_euclid(DAY_MS);
-            let n = rest.partition_point(|e| self.local_ms(e.at_ms).div_euclid(DAY_MS) == day);
+            let day = zone.day(first.at_ms);
+            let n = rest.partition_point(|e| zone.day(e.at_ms) == day);
             let (today, later) = rest.split_at(n);
             rest = later;
             let touched: Vec<String> = today
@@ -82,8 +82,7 @@ impl Curation {
                 db.memory_set_cursor(&name, last).await?;
                 continue;
             }
-            let date = utc_text(day * 86_400);
-            let date = &date[..10];
+            let date = &zone.date(first.at_ms);
             let input = words::journal_input(date, &talk, &touched);
             // no model, or it failed: this day and the later ones wait for the next night
             let Some(text) = self

@@ -68,6 +68,7 @@ export type {
   SandboxStatus,
   ServerEvent,
   Storage,
+  TimeZones,
 } from "./api/system";
 export type { SearchHit, StepPrompt } from "./api/threads";
 export type {

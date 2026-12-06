@@ -166,5 +166,22 @@ async fn a_schedule_conversation_is_titled_with_the_date() {
         title.starts_with("〔排程〕晨報 ") && title.ends_with("第 2 步"),
         "{title}"
     );
-    assert!(title.contains(&super::today()));
+    // FR-set-14: today in the zone in use
+    assert!(title.contains(&super::today(s.db()).await));
+    s.db()
+        .set_setting(
+            anybot_tools::TIMEZONE,
+            anybot_store::Target::System,
+            serde_json::json!("Pacific/Kiritimati"),
+            "t",
+        )
+        .await
+        .unwrap();
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis();
+    let kiri = anybot_core::Zone::named("Pacific/Kiritimati").unwrap();
+    let want = kiri.format(i64::try_from(ms).unwrap(), "%-m/%-d");
+    assert_eq!(super::today(s.db()).await, want);
 }

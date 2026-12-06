@@ -132,6 +132,7 @@ export const err = {
   setting_wrong_bool: "型別不對：需要是或否",
   setting_range: "超出範圍：{min}～{max}",
   setting_option: "只能選：{options}",
+  setting_bad_timezone: "沒有這個時區，請從清單選",
   turn_not_interrupted: "這一輪不是被中斷的",
   nothing_to_summarize: "還沒有可以整理的對話",
   no_model: "這個 Bot 還沒有設定模型",

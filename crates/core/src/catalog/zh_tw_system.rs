@@ -1,6 +1,12 @@
-//! Chinese texts of backups and updates (FR-set-22～27).
+//! Chinese texts of the time zone, backups and updates (FR-set-14, 22～27).
 
 pub(super) static TABLE: &[(&str, &str)] = &[
+    ("settings.system.timezone.label", "時區"),
+    (
+        "settings.system.timezone.help",
+        "Bot 的「今天」、日誌、排程和備份都照這個時區",
+    ),
+    ("err.setting_bad_timezone", "沒有這個時區，請從清單選"),
     ("err.backup_not_db", "這不是備份檔（不是 SQLite 資料庫）"),
     ("err.backup_broken", "備份檔壞掉了，打不開"),
     ("err.backup_not_anybot", "這不是 AnyBot 的備份"),

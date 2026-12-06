@@ -37,12 +37,13 @@ mod tool;
 mod toolbox;
 pub mod watchdog;
 mod words;
+mod zone;
 
 #[cfg(test)]
 mod tests;
 
 pub use ask::{ASK_WAIT, Questions};
-pub use builtin::{builtin_tools, utc_text};
+pub use builtin::builtin_tools;
 pub use curate::{Curator, Curators, ModelAsk, NoCurator};
 pub use describe::{Note, render};
 pub use fills::{FillInfo, Fills, NoFills, VaultFills};
@@ -55,3 +56,4 @@ pub use prompt_context::{Carried, NoContext, PromptContext};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip};
 pub use toolbox::Toolbox;
+pub use zone::{TIMEZONE, host_zone, zone};

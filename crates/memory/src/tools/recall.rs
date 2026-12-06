@@ -1,7 +1,7 @@
 //! `recall`: look in memory, the same search that fills the prompt, up to 12 chunks (FR-mem-21).
 
 use anybot_store::TaskFilter;
-use anybot_tools::{BoxFuture, ToolContext, ToolOutput, utc_text};
+use anybot_tools::{BoxFuture, ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
 use super::{Memory, now_ms, object, text_arg};
@@ -52,16 +52,16 @@ async fn recall(args: &Value, ctx: &ToolContext) -> Result<String, String> {
         .memory_sources(ids)
         .await
         .map_err(|e| e.to_string())?;
+    let zone = anybot_tools::zone(&ctx.db).await;
     let mut out = Vec::new();
     for f in &found {
         let h = &f.hit;
-        let when = utc_text(h.updated_ms / 1000);
         let age = words::age((now - h.updated_ms) / DAY_MS);
         let mut line = words::chunk_line(
             h.chunk.note_id,
             &h.title,
             h.chunk.id,
-            &when[..10],
+            &zone.date(h.updated_ms),
             &age,
             h.chunk.stale,
             &h.chunk.body,
@@ -106,10 +106,11 @@ async fn conversation(query: &str, ctx: &ToolContext) -> Result<Vec<String>, Str
     if rows.is_empty() {
         return Ok(Vec::new());
     }
+    let zone = anybot_tools::zone(&ctx.db).await;
     let mut out = vec![words::conversation_header().to_owned()];
     out.extend(
         rows.iter()
-            .map(|r| words::task_line(r.id, &utc_text(r.started_ms / 1000), &r.text)),
+            .map(|r| words::task_line(r.id, &zone.minute(r.started_ms), &r.text)),
     );
     Ok(vec![out.join("\n")])
 }

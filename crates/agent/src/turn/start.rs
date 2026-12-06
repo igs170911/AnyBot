@@ -40,6 +40,7 @@ pub(crate) async fn run(
     let models = candidates(agent, db.get_bot_models(who).await?);
     let (tools, bots) = offered(agent, who, voice.is_some()).await?;
     let replies = super::reply::Replies::load(db, who, thread.id).await?;
+    let zone = anybot_tools::zone(db).await;
     let mut turn = Turn {
         agent,
         thread,
@@ -65,6 +66,7 @@ pub(crate) async fn run(
         skills,
         memory,
         bots,
+        zone,
         tracker: Tracker::new(set.stuck_count),
         allowed: set.max_steps,
         set,

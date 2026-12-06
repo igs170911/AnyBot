@@ -138,7 +138,12 @@ impl Turn<'_> {
             return Ok(());
         };
         let model = m.model;
-        let recent = recent_user(&events, boundary, crate::looping::RECENT_SAYINGS);
+        let recent = recent_user(
+            &events,
+            boundary,
+            crate::looping::RECENT_SAYINGS,
+            &self.zone,
+        );
         let gateway = self.agent.inner.gateway.clone();
         let curator = self.agent.inner.curator.clone();
         let thread = self.thread.id;

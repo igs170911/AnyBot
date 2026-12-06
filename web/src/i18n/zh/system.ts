@@ -63,6 +63,10 @@ export const system = {
     quiet: "安靜",
     bot: "跟著 Bot",
   },
+  timezone: {
+    label: "時區",
+    host: "跟主機（{zone}）",
+  },
   language: {
     label: "語言",
     zh: "繁體中文",

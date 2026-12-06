@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use anybot_store::{FileSource, NewEvent, Target, Vault};
 use anybot_tools::test_support::{AcceptAll, Setup, setup};
-use anybot_tools::{BoxFuture, Curator, ModelAsk, utc_text};
+use anybot_tools::{BoxFuture, Curator, ModelAsk};
 use serde_json::json;
 
 use super::*;
@@ -64,7 +64,16 @@ async fn rig(name: &str) -> Rig {
         .with_permit_check(Arc::new(AcceptAll));
     let model = Arc::new(FakeModel::default());
     // the tests do not depend on the time zone of the machine they run on
-    let cur = Curation::new(s.db.clone(), mem, model.clone()).with_zone(Arc::new(|_| 0));
+    // (days counted in UTC unless a test picks a zone)
+    s.db.set_setting(
+        anybot_tools::TIMEZONE,
+        anybot_store::Target::System,
+        serde_json::json!("UTC"),
+        "t",
+    )
+    .await
+    .unwrap();
+    let cur = Curation::new(s.db.clone(), mem, model.clone());
     Rig { s, model, cur }
 }
 
@@ -303,7 +312,7 @@ fn at(seq: u64, kind: &str, text: &str, day: i64) -> anybot_store::Event {
 }
 
 fn date(day: i64) -> String {
-    utc_text((DAY0 / DAY + day) * 86_400)[..10].to_owned()
+    anybot_core::Zone::UTC.date(DAY0 + day * DAY)
 }
 
 // FR-mem-8
@@ -365,12 +374,21 @@ async fn a_day_without_events_has_no_journal_and_no_model_means_it_waits() {
     assert_eq!(r.cur.journal(upto).await.unwrap(), 1);
 }
 
-// FR-mem-8
+// FR-mem-8, FR-set-14
 #[tokio::test]
-async fn days_are_counted_on_the_local_clock() {
+async fn days_are_counted_on_the_clock_of_the_zone_in_use() {
     let r = rig("journal-zone").await;
     // Taiwan: UTC+8
-    let cur = r.cur.clone().with_zone(Arc::new(|_| 8 * 3600));
+    r.s.db
+        .set_setting(
+            anybot_tools::TIMEZONE,
+            anybot_store::Target::System,
+            serde_json::json!("Asia/Taipei"),
+            "t",
+        )
+        .await
+        .unwrap();
+    let cur = r.cur.clone();
     let bot = r.s.bot;
     // 23:00 and 17:00 UTC of one UTC day are 07:00 and 01:00 the next day here: one local day
     // each side of 16:00 UTC, two days
@@ -391,6 +409,7 @@ async fn days_are_counted_on_the_local_clock() {
     assert!(r.note(&words::journal_title(&date(0))).await.is_some());
     assert!(r.note(&words::journal_title(&date(1))).await.is_some());
     // 15:00 UTC is 23:00 here
-    assert_eq!(cur.local_hour(DAY0 + 15 * 3_600_000), 23);
-    assert_eq!(cur.local_hour(DAY0 + 17 * 3_600_000), 1);
+    let zone = anybot_tools::zone(&r.s.db).await;
+    assert_eq!(zone.hour(DAY0 + 15 * 3_600_000), 23);
+    assert_eq!(zone.hour(DAY0 + 17 * 3_600_000), 1);
 }

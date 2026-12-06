@@ -194,7 +194,6 @@ pub static CUT_SETTINGS: &[&str] = &[
     "bot.summary_model",
     "bot.memory_curate",
     "bot.post_check",
-    "system.timezone",
     "provider.connect_timeout_s",
     "provider.first_token_timeout_s",
     "provider.idle_timeout_s",

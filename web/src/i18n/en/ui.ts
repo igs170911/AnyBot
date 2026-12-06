@@ -140,6 +140,9 @@ export const ui: Messages["ui"] = {
     fallbackHelp:
       "If the main one can't be used, the next one takes over in order.",
   },
+  select: {
+    search: "Type to filter",
+  },
   picker: {
     unset: "Not set",
     search: "Find a model or service",
@@ -235,6 +238,7 @@ export const ui: Messages["ui"] = {
     dialogBody: "You can undo it.",
     sampleForm: "Components: inputs",
     selectLabel: "Pick one",
+    selectSearchLabel: "Pick one (type to filter)",
     searchLabel: "Search",
     textLabel: "One line",
     areaLabel: "Several lines",

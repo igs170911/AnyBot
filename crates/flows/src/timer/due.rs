@@ -81,7 +81,7 @@ impl Timer {
             self.db().drop_job(KIND, flow).await?;
             return Ok(None);
         };
-        let next = rule.next(self.clock.zone(), job.anchor_ms, now);
+        let next = rule.next(self.zone().await, job.anchor_ms, now);
         self.db().job_came(KIND, flow, now, next).await?;
         self.fire(flow, &g, By::Schedule).await?;
         Ok(next)

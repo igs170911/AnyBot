@@ -7,7 +7,8 @@ pub(crate) mod tests;
 
 use std::sync::Arc;
 
-use anybot_flows::{Clock, Graph, Invalid, JOB_KIND, SystemClock, Timer, Zone};
+use anybot_core::Zone;
+use anybot_flows::{Clock, Graph, Invalid, JOB_KIND, SystemClock, Timer};
 use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
@@ -40,14 +41,14 @@ pub(crate) async fn schedule_view(state: &AppState, id: i64) -> Result<Value, Ap
 
 /// A time rule that would never come round is refused (FR-sch-3) — only
 /// when it is new, so a once schedule that already ran can still be renamed.
-pub(crate) fn never(new: &Graph, old: Option<&Graph>) -> Result<(), ApiError> {
+pub(crate) fn never(new: &Graph, old: Option<&Graph>, zone: Zone) -> Result<(), ApiError> {
     let Some(rule) = new.schedule() else {
         return Ok(());
     };
     if old.and_then(Graph::schedule).is_some_and(|r| r == rule) {
         return Ok(());
     }
-    if rule.never(Zone::Here, SystemClock.now_ms()) {
+    if rule.never(zone, SystemClock.now_ms()) {
         return Err(ApiError::bad(Invalid::RuleNever.code()));
     }
     Ok(())

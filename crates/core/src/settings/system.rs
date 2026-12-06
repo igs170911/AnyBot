@@ -1,6 +1,15 @@
 //! Settings of the server and the permission gate.
 
-use super::{Group, Scope, SettingDef, SettingKind};
+use super::{Group, Scope, SettingDef, SettingError, SettingKind};
+
+/// Empty (this computer's own zone), or an IANA name from the list (FR-set-14).
+fn time_zone(s: &str) -> Result<(), SettingError> {
+    if s.is_empty() || crate::Zone::named(s).is_some() {
+        Ok(())
+    } else {
+        Err(SettingError::BadText("setting_bad_timezone"))
+    }
+}
 
 pub(super) static DEFS: &[SettingDef] = &[
     SettingDef {
@@ -29,6 +38,16 @@ pub(super) static DEFS: &[SettingDef] = &[
         group: Group::System,
         scope: Scope::System,
         kind: SettingKind::Bool { default: false },
+        internal: false,
+    },
+    SettingDef {
+        key: "system.timezone",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Text {
+            default: "",
+            validate: time_zone,
+        },
         internal: false,
     },
     SettingDef {

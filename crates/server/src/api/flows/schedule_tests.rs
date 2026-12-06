@@ -4,7 +4,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
 
-use anybot_flows::{BoxFuture, Clock, Graph, JOB_KIND, Timer, Zone};
+use anybot_core::Zone;
+use anybot_flows::{BoxFuture, Clock, Graph, JOB_KIND, Timer};
 use axum::http::StatusCode;
 use serde_json::{Value, json};
 
@@ -22,9 +23,6 @@ impl Clock for SetClock {
     }
     fn sleep_until(&self, _ms: i64) -> BoxFuture<'_, ()> {
         Box::pin(tokio::time::sleep(std::time::Duration::from_millis(10)))
-    }
-    fn zone(&self) -> Zone {
-        Zone::Here
     }
 }
 
@@ -103,8 +101,8 @@ async fn pausing_going_on_and_a_rule_that_never_comes_round() {
     );
     // a once rule that already ran can still be saved unchanged (renamed)
     let g: Graph = serde_json::from_value(past).unwrap();
-    assert!(super::super::flow_schedule::never(&g, Some(&g)).is_ok());
-    assert!(super::super::flow_schedule::never(&g, None).is_err());
+    assert!(super::super::flow_schedule::never(&g, Some(&g), Zone::UTC).is_ok());
+    assert!(super::super::flow_schedule::never(&g, None, Zone::UTC).is_err());
 }
 
 // FR-sch-4, FR-sch-5: the timer starts a run on the real agent, in a

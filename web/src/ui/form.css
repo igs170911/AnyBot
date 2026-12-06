@@ -60,6 +60,11 @@
   background: none;
 }
 
+/* the box has its own clear button; the browser's would make two */
+.ui-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
 .ui-search-clear {
   display: inline-flex;
   color: var(--sub);
@@ -88,6 +93,17 @@
 .ui-select-list {
   min-width: 160px;
   max-width: 320px;
+}
+
+.ui-select-search {
+  position: sticky;
+  top: 0;
+  padding-bottom: var(--s1);
+  background: inherit;
+}
+
+.ui-select-search .ui-search {
+  width: 100%;
 }
 
 .ui-select-text {

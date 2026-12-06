@@ -177,6 +177,8 @@ dependencies = [
 name = "anybot-core"
 version = "0.1.0"
 dependencies = [
+ "chrono",
+ "chrono-tz",
  "ferrous-opencc",
  "regex",
  "serde_json",
@@ -273,7 +275,6 @@ dependencies = [
  "anybot-core",
  "anybot-store",
  "anybot-tools",
- "chrono",
  "serde_json",
  "similar",
  "thiserror 2.0.21",
@@ -360,7 +361,6 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "calamine",
- "chrono",
  "flate2",
  "futures-util",
  "gethostname",
@@ -443,6 +443,7 @@ version = "0.1.0"
 dependencies = [
  "anybot-core",
  "anybot-store",
+ "iana-time-zone",
  "serde",
  "serde_json",
  "tokio",

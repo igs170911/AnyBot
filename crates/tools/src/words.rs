@@ -1,7 +1,7 @@
 //! Text the built-in tools write for the model (not interface text, so it is
 //! not translated through the catalog; `scripts/check-i18n.mjs` skips it).
 
-pub const NOW_DESC: &str = "取得現在的日期和時間（UTC）。";
+pub const NOW_DESC: &str = "取得現在的日期和時間（照系統設定的時區）。";
 pub const WAIT_DESC: &str = "等待幾秒再繼續（最多 600 秒），例如等網頁或程式跑完。";
 pub const WAIT_NOTES: &[crate::Note] = &[crate::Note::with(
     &["terminal"],

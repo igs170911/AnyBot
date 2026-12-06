@@ -1,20 +1,16 @@
 //! What becomes a file in 產出檔案: pages as Markdown, the connectors waiting to be restored, the JSON exports and the report.
 
+use anybot_core::Zone;
 use anybot_core::render;
 use anybot_legacy::{Old, OldPage};
 use anybot_store::{Kind, NewFile, NewSecret};
-use chrono::{Local, TimeZone};
 use serde_json::{Value, json};
 
 use super::make::Job;
 
-/// A time as the person's clock shows it.
-fn when(ms: i64) -> String {
-    Local
-        .timestamp_millis_opt(ms)
-        .single()
-        .map(|t| t.format("%Y-%m-%d %H:%M").to_string())
-        .unwrap_or_default()
+/// A time on the clock of the time zone in use (FR-set-14).
+fn when(zone: &Zone, ms: i64) -> String {
+    zone.minute(ms)
 }
 
 /// A file name without path separators or control characters.
@@ -75,14 +71,14 @@ impl Job<'_> {
         Ok(row.id)
     }
 
-    fn page_md(&self, p: &OldPage, orphan: bool) -> String {
+    fn page_md(&self, p: &OldPage, orphan: bool, zone: &Zone) -> String {
         let t = |k: &str, a: &[(&str, &str)]| render(self.lang, &format!("import.{k}"), a);
         let mut md = format!("# {}\n\n", p.title);
         let line = t(
             "page_times",
             &[
-                ("created", &when(p.created_ms)),
-                ("updated", &when(p.updated_ms)),
+                ("created", &when(zone, p.created_ms)),
+                ("updated", &when(zone, p.updated_ms)),
             ],
         );
         md.push_str(&format!("_{line}_\n\n"));
@@ -95,7 +91,7 @@ impl Job<'_> {
             for (rev, at, body) in &p.history {
                 let head = t(
                     "page_version",
-                    &[("n", &rev.to_string()), ("when", &when(*at))],
+                    &[("n", &rev.to_string()), ("when", &when(zone, *at))],
                 );
                 md.push_str(&format!("\n### {head}\n\n{body}\n"));
             }
@@ -105,6 +101,7 @@ impl Job<'_> {
 
     pub(super) async fn outputs(&mut self, old: &Old) -> Result<(), String> {
         self.step("files");
+        let zone = anybot_tools::zone(self.db()).await;
         for p in &old.pages {
             self.tick();
             let key = p.id.to_string();
@@ -116,7 +113,7 @@ impl Job<'_> {
             let Some(bot) = self.owner(Some(p.bot)).await else {
                 continue;
             };
-            let md = self.page_md(p, author.is_none());
+            let md = self.page_md(p, author.is_none(), &zone);
             let id = self.put(bot, &file_name(&p.title, "md"), &md).await?;
             self.record("page", &key, id).await?;
             self.report.add("pages", 1);
@@ -217,6 +214,6 @@ mod tests {
 
     #[test]
     fn times_are_written_as_dates() {
-        assert_eq!(when(1_762_300_000_000).len(), 16);
+        assert_eq!(when(&Zone::UTC, 1_762_300_000_000).len(), 16);
     }
 }

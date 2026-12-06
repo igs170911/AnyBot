@@ -162,6 +162,8 @@ struct Turn<'a> {
     memory: String,
     /// The Bots this one may ask for help, listed in the prompt; empty when it cannot ask.
     bots: String,
+    /// The time zone of the Bot's "today", read when the turn started (FR-set-14).
+    zone: anybot_core::Zone,
     set: LoopSettings,
     /// The tools offered to the model.
     tools: Vec<Arc<dyn Tool>>,

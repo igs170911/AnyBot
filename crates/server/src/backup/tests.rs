@@ -49,14 +49,14 @@ async fn a_backup_that_cannot_be_made_anywhere_is_logged() {
 
 #[test]
 fn names_sort_by_time_and_days_follow_the_calendar() {
-    let a = file_name(1_796_601_600_000);
-    let b = file_name(1_796_601_600_000 + 1);
+    // FR-set-14: the name is the time in the zone in use
+    let tp = Zone::named("Asia/Taipei").unwrap();
+    let a = file_name(&tp, 1_796_601_600_000);
+    let b = file_name(&tp, 1_796_601_600_000 + 1);
     assert!(a < b, "{a} {b}");
-    assert!(
-        a.starts_with("anybot-2026-12-") && a.ends_with(".db"),
-        "{a}"
+    assert_eq!(a, "anybot-2026-12-07-080000000.db");
+    assert_eq!(
+        file_name(&Zone::UTC, 1_796_601_600_000),
+        "anybot-2026-12-07-000000000.db"
     );
-    let day = local_day(1_796_601_600_000);
-    assert_eq!(local_day(1_796_601_600_000 + 86_400_000), day + 1);
-    assert!((20_000..30_000).contains(&day));
 }

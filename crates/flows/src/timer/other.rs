@@ -33,6 +33,7 @@ impl Timer {
     /// a new or changed rule counts from now; one turned off loses its row.
     pub async fn sync_others(&self) -> Result<(), Error> {
         let now = self.clock.now_ms();
+        let zone = self.zone().await;
         for (kind, job) in self.others.iter() {
             let row = self.db().job(kind, 0).await?;
             let Some(rule) = job.rule().await else {
@@ -45,7 +46,7 @@ impl Timer {
             if row.is_some_and(|j| j.rule == text) {
                 continue;
             }
-            let next = rule.next(self.clock.zone(), now, now);
+            let next = rule.next(zone, now, now);
             self.db().set_job(kind, 0, &text, now, next).await?;
         }
         Ok(())
@@ -53,6 +54,7 @@ impl Timer {
 
     /// Start the other jobs that are due; the earliest next time among them.
     pub(super) async fn tick_others(&self, now: i64) -> Result<Option<i64>, Error> {
+        let zone = self.zone().await;
         let mut earliest: Option<i64> = None;
         for (kind, job) in self.others.iter() {
             let Some(row) = self.db().job(kind, 0).await? else {
@@ -64,7 +66,7 @@ impl Timer {
             let next = match row.next_ms {
                 Some(t) if t <= now => {
                     let rule: Rule = serde_json::from_str(&row.rule)?;
-                    let next = rule.next(self.clock.zone(), row.anchor_ms, now);
+                    let next = rule.next(zone, row.anchor_ms, now);
                     self.db().job_came(kind, 0, now, next).await?;
                     tokio::spawn(job.run());
                     next
@@ -128,6 +130,7 @@ mod tests {
     #[tokio::test]
     async fn another_kind_runs_on_the_same_table() {
         let db = Db::open(&anybot_store::scratch::dir("timer-tests", "other")).unwrap();
+        crate::timer::tests::taipei(&db).await;
         let flows = Flows::new(db.clone(), Arc::new(Fake::default()));
         let clock = Arc::new(FakeClock::at(MON_8));
         let job = Arc::new(Count::default());
