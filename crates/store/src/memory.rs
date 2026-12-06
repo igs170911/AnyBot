@@ -8,6 +8,7 @@
 mod cursor;
 mod pairs;
 mod query;
+mod similar;
 #[cfg(test)]
 mod tests;
 mod vectors;

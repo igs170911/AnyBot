@@ -106,10 +106,27 @@ async fn the_notes_most_alike_come_by_meaning() {
     assert!(sem.similar_notes(999, 5).is_empty());
 }
 
-#[test]
-fn vectors_go_to_bytes_and_back() {
-    let v = vec![0.5f32, -0.25, 1.0];
-    assert_eq!(decode(&encode(&v)), v);
-    let (q, s) = quantize(&[0.0, 0.0]);
-    assert_eq!((q, s), (vec![0, 0], 0.0));
+// FR-mem-36
+#[tokio::test]
+async fn the_lists_are_kept_and_the_map_gets_each_pair_once() {
+    let db = db("meaning-pairs");
+    let a = note(&db, "季度財報", "營收成長 12%").await;
+    let b = note(&db, "年度預算", "預算 120 萬").await;
+    note(&db, "麻糬", "貓的疫苗").await;
+    let sem = Semantic::new(db.clone(), fake("m"));
+    sem.sync().await.unwrap();
+    let pairs = sem.similar_pairs(0.9);
+    assert_eq!(pairs.len(), 1);
+    assert_eq!((pairs[0].0, pairs[0].1), (a.min(b), a.max(b)));
+    assert!(sem.similar_pairs(-1.0).len() >= 3);
+    assert_eq!(db.memory_similar_lists().await.unwrap().len(), 6);
+    // after a restart the kept lists are read back, not worked out again
+    let again = Semantic::new(db.clone(), fake("m"));
+    again.sync().await.unwrap();
+    assert_eq!(again.similar_notes(a, 1)[0].0, b);
+    // a deleted note leaves the lists
+    db.memory_delete(b).await.unwrap();
+    again.sync().await.unwrap();
+    assert!(again.similar_notes(b, 5).is_empty());
+    assert!(again.similar_notes(a, 5).iter().all(|(n, _)| *n != b));
 }

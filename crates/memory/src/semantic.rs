@@ -3,6 +3,7 @@
 //! copy in memory as int8 that a question is compared with (#66: 100k chunks in
 //! about 35 ms). Until the model is ready the memory searches by words only.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -11,6 +12,12 @@ use anybot_tools::{EmbedState, Embedder};
 use tokio::sync::Notify;
 
 use crate::notes::Result;
+use crate::similar::{self, Lists};
+
+mod index;
+
+use index::Index;
+pub use index::{decode, encode};
 
 /// Chunks embedded in one go (then the loop gives the thread back).
 const BATCH: usize = 16;
@@ -47,101 +54,6 @@ pub enum Status {
     Failed,
 }
 
-/// `v` as little-endian bytes, the way the database keeps it.
-pub fn encode(v: &[f32]) -> Vec<u8> {
-    v.iter().flat_map(|x| x.to_le_bytes()).collect()
-}
-
-/// Bytes from [`encode`] back to numbers.
-pub fn decode(b: &[u8]) -> Vec<f32> {
-    b.as_chunks::<4>()
-        .0
-        .iter()
-        .map(|c| f32::from_le_bytes(*c))
-        .collect()
-}
-
-fn quantize(v: &[f32]) -> (Vec<i8>, f32) {
-    let m = v.iter().fold(0f32, |a, x| a.max(x.abs()));
-    if m == 0.0 {
-        return (vec![0; v.len()], 0.0);
-    }
-    // the values are within ±127 after the division, so the cast keeps them
-    let q = v.iter().map(|x| (x / m * 127.0).round() as i8).collect();
-    (q, m / 127.0)
-}
-
-/// The vectors in memory: one row of `dim` int8 values per chunk.
-#[derive(Debug, Default)]
-struct Index {
-    model: String,
-    dim: usize,
-    ids: Vec<i64>,
-    notes: Vec<i64>,
-    data: Vec<i8>,
-    scale: Vec<f32>,
-}
-
-impl Index {
-    fn push(&mut self, id: i64, note: i64, v: &[f32]) {
-        if self.dim == 0 {
-            self.dim = v.len();
-        }
-        if v.len() != self.dim {
-            return;
-        }
-        let (q, s) = quantize(v);
-        self.ids.push(id);
-        self.notes.push(note);
-        self.data.extend(q);
-        self.scale.push(s);
-    }
-
-    /// The `k` rows most like `v`, most alike first, with the cosine.
-    fn nearest(&self, v: &[f32], k: usize, skip: &dyn Fn(i64) -> bool) -> Vec<(i64, f32)> {
-        if self.dim == 0 || v.len() != self.dim || k == 0 {
-            return Vec::new();
-        }
-        let (q, qs) = quantize(v);
-        let q: Vec<i32> = q.into_iter().map(i32::from).collect();
-        let mut best: Vec<(f32, i64)> = Vec::with_capacity(k + 1);
-        for (i, row) in self.data.chunks_exact(self.dim).enumerate() {
-            let dot: i32 = row.iter().zip(&q).map(|(a, b)| i32::from(*a) * b).sum();
-            let s = dot as f32 * self.scale[i] * qs;
-            if (best.len() == k && s <= best[k - 1].0) || skip(self.notes[i]) {
-                continue;
-            }
-            let at = best.partition_point(|b| b.0 >= s);
-            best.insert(at, (s, self.ids[i]));
-            best.truncate(k);
-        }
-        best.into_iter().map(|(s, id)| (id, s)).collect()
-    }
-
-    /// The average vector of a note's chunks (FR-mem-32, 36).
-    fn note_vector(&self, note: i64) -> Option<Vec<f32>> {
-        let mut sum = vec![0f32; self.dim];
-        let mut n = 0;
-        for (i, row) in self.data.chunks_exact(self.dim.max(1)).enumerate() {
-            if self.notes[i] == note {
-                n += 1;
-                for (s, x) in sum.iter_mut().zip(row) {
-                    *s += f32::from(*x) * self.scale[i];
-                }
-            }
-        }
-        (n > 0).then(|| crate::semantic::unit(sum))
-    }
-}
-
-fn unit(mut v: Vec<f32>) -> Vec<f32> {
-    let n = v.iter().map(|x| x * x).sum::<f32>().sqrt();
-    if n > 0.0 {
-        v.iter_mut().for_each(|x| *x /= n);
-    }
-    v
-}
-
 /// Search by meaning: the model, the vectors and the background that keeps them up to date.
 pub struct Semantic {
     db: Db,
@@ -149,6 +61,9 @@ pub struct Semantic {
     index: RwLock<Index>,
     counts: Mutex<(i64, i64)>,
     wake: Notify,
+    lists: RwLock<Lists>,
+    /// The chunks each note had when its list was last worked out; `None` before the kept lists are read.
+    sigs: Mutex<Option<HashMap<i64, Vec<i64>>>>,
 }
 
 impl std::fmt::Debug for Semantic {
@@ -166,6 +81,8 @@ impl Semantic {
             index: RwLock::new(Index::default()),
             counts: Mutex::new((0, 0)),
             wake: Notify::new(),
+            lists: RwLock::new(Lists::new()),
+            sigs: Mutex::new(None),
         })
     }
 
@@ -224,15 +141,74 @@ impl Semantic {
             // chunks were changed or deleted: their rows are gone from the database
             self.reload(&model).await.map_err(|e| e.to_string())?;
         }
+        self.refresh_similar().await.map_err(|e| e.to_string())
+    }
+
+    /// Work out again the most-alike lists of the notes whose chunks changed (FR-mem-36).
+    async fn refresh_similar(&self) -> Result<()> {
+        let (all, now) = self.index.read().map(|i| i.notes()).unwrap_or_default();
+        let seen = self.sigs.lock().ok().and_then(|g| g.clone());
+        let seen = match seen {
+            Some(s) => s,
+            None => {
+                // the lists kept from before count as worked out for the chunks there now
+                let mut lists = Lists::new();
+                for (a, b, score) in self.db.memory_similar_lists().await? {
+                    lists.entry(a).or_default().push((b, score as f32));
+                }
+                let s = now
+                    .iter()
+                    .filter(|(n, _)| lists.contains_key(n))
+                    .map(|(n, c)| (*n, c.clone()))
+                    .collect();
+                if let Ok(mut l) = self.lists.write() {
+                    *l = lists;
+                }
+                s
+            }
+        };
+        let mut changed: HashSet<i64> = now
+            .iter()
+            .filter(|(n, c)| seen.get(n) != Some(c))
+            .map(|(n, _)| *n)
+            .collect();
+        changed.extend(seen.keys().filter(|n| !now.contains_key(n)));
+        if !changed.is_empty() {
+            let mut lists = self.lists.read().map(|l| l.clone()).unwrap_or_default();
+            let gone: Vec<i64> = changed
+                .iter()
+                .filter(|n| !all.contains_key(n))
+                .copied()
+                .collect();
+            let (lists, redone) = tokio::task::spawn_blocking(move || {
+                let redone = similar::update(&mut lists, &changed, &all);
+                (lists, redone)
+            })
+            .await
+            .unwrap_or_default();
+            let mut rows: Vec<(i64, Vec<(i64, f64)>)> =
+                gone.into_iter().map(|n| (n, Vec::new())).collect();
+            for id in redone {
+                let list = lists.get(&id).cloned().unwrap_or_default();
+                rows.push((
+                    id,
+                    list.into_iter().map(|(o, s)| (o, f64::from(s))).collect(),
+                ));
+            }
+            self.db.memory_set_similar(rows).await?;
+            if let Ok(mut l) = self.lists.write() {
+                *l = lists;
+            }
+        }
+        if let Ok(mut g) = self.sigs.lock() {
+            *g = Some(now);
+        }
         Ok(())
     }
 
     async fn reload(&self, model: &str) -> Result<()> {
         let rows = self.db.memory_vectors(model).await?;
-        let mut index = Index {
-            model: model.to_owned(),
-            ..Index::default()
-        };
+        let mut index = Index::of(model);
         for r in rows {
             index.push(r.chunk_id, r.note_id, &decode(&r.vec));
         }
@@ -302,23 +278,33 @@ impl Semantic {
 
     /// The `k` notes most like note `id` (by the average of their chunks), with the cosine.
     pub fn similar_notes(&self, id: i64, k: usize) -> Vec<(i64, f32)> {
-        let Ok(index) = self.index.read() else {
+        self.lists
+            .read()
+            .ok()
+            .and_then(|l| l.get(&id).cloned())
+            .map(|mut l| {
+                l.truncate(k);
+                l
+            })
+            .unwrap_or_default()
+    }
+
+    /// Every pair of notes alike by at least `floor`, once per pair (smaller id first), for the map's dashed lines.
+    pub fn similar_pairs(&self, floor: f32) -> Vec<(i64, i64, f32)> {
+        let Ok(lists) = self.lists.read() else {
             return Vec::new();
         };
-        let Some(v) = index.note_vector(id) else {
-            return Vec::new();
-        };
-        let mut out: Vec<(i64, f32)> = Vec::new();
-        // each note once: ask for more chunks than notes, keep the best chunk of each
-        for (chunk, s) in index.nearest(&v, k * 8 + 8, &|n| n == id) {
-            if let Some(at) = index.ids.iter().position(|c| *c == chunk) {
-                let note = index.notes[at];
-                if !out.iter().any(|(n, _)| *n == note) {
-                    out.push((note, s));
+        let mut seen: HashSet<(i64, i64)> = HashSet::new();
+        let mut out: Vec<(i64, i64, f32)> = Vec::new();
+        for (a, list) in lists.iter() {
+            for (b, s) in list {
+                let (x, y) = ((*a).min(*b), (*a).max(*b));
+                if *s >= floor && seen.insert((x, y)) {
+                    out.push((x, y, *s));
                 }
             }
         }
-        out.truncate(k);
+        out.sort_by(|p, q| p.0.cmp(&q.0).then(p.1.cmp(&q.1)));
         out
     }
 }
