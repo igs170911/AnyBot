@@ -389,6 +389,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.browser.post_keep_days.help",
         "A profile answers the same article only once within this many days.",
     ),
+    ("settings.browser.source.label", "When there is no browser"),
+    (
+        "settings.browser.source.help",
+        "When this computer has no Chrome-style browser: ask asks once, download fetches Chromium.",
+    ),
     (
         "err.bad_browser_profile",
         "A profile name must be 1 to 60 characters",

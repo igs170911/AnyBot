@@ -183,7 +183,7 @@ scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wik
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）；`server` 另外用 `update`（不依賴任何 crate）、`legacy`（→ `store`）和 `embed`（→ `tools`、`update`）；`screen`、`stream` 也用 `update` 的 `Stage`（釘好的螢幕底層和編碼器的下載核對，同一套）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）；`server` 另外用 `update`（不依賴任何 crate）、`legacy`（→ `store`）和 `embed`（→ `tools`、`update`）；`screen`、`stream`、`browser` 也用 `update` 的 `Stage`／`fetch_pinned`（釘好的螢幕底層、編碼器和 Chromium 的下載核對，同一套）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。
@@ -198,7 +198,7 @@ docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）
 - 每個檔案第一行寫 `//!`，用一句話說這個檔案負責什麼。
 - 單元測試：短的放在同一個檔案的 `#[cfg(test)] mod tests`；長的放 `名稱/tests.rs`。跨模組或要起程序的測試放 `crates/<c>/tests/`。
 - 測試用的假伺服器和共用輔助函式放 `src/test_support.rs`（加 `#[cfg(test)]`）；錄好的資料放 `tests/fixtures/`。
-- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）、`screen`（第一次要用時下載螢幕操作的底層，經 `update` 的 `Stage`）、`stream`（下載 Cisco 的編碼器一次，經 `update` 的 `Stage`；WebRTC 的 UDP）和 `update`（只連使用者設定的更新來源）；桌面殼 `desktop/` 只連使用者輸入的主機（試連、抓根憑證）。
+- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch、下載釘好的 Chromium，經 `update` 的 `fetch_pinned`）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）、`screen`（第一次要用時下載螢幕操作的底層，經 `update` 的 `Stage`）、`stream`（下載 Cisco 的編碼器一次，經 `update` 的 `Stage`；WebRTC 的 UDP）和 `update`（只連使用者設定的更新來源）；桌面殼 `desktop/` 只連使用者輸入的主機（試連、抓根憑證）。
 - `desktop/` 守同樣的 Rust 規則（`Cargo.toml` 的 `[lints]` 照抄 `[workspace.lints]`，`clippy.toml`、`rustfmt.toml` 用根目錄的）：改到它時 check-fast 跑 `make desktop-check`（fmt、clippy），`make check` 另跑 `make desktop-test`；它不依賴 `crates/` 的任何 crate，介面一律是主機網頁，殼只有「輸入主機位址／改用這台電腦」一頁。
 - 錯誤用每個 crate 自己的 `Error` 列舉（thiserror）；給人看的訊息用中文，寫在最靠近使用者的那一層。
 - 檔案快到 500 行、函式快到 80 行：照職責拆成子模組，不要硬擠。

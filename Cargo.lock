@@ -175,16 +175,19 @@ dependencies = [
  "anybot-core",
  "anybot-store",
  "anybot-tools",
+ "anybot-update",
  "base64 0.22.1",
  "encoding_rs",
  "futures-util",
  "reqwest",
  "rusqlite",
  "serde_json",
+ "sha2 0.10.9",
  "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite 0.30.0",
  "url",
+ "zip",
 ]
 
 [[package]]

@@ -4,6 +4,7 @@
 
 mod act;
 mod cdp;
+mod chrome;
 mod error;
 mod fetch;
 mod find;
@@ -16,6 +17,7 @@ mod launch;
 mod live;
 mod page;
 mod pool;
+mod provide;
 mod read;
 mod review;
 mod search;
@@ -26,6 +28,7 @@ mod ua;
 mod words;
 
 pub use cdp::{Cdp, Event};
+pub use chrome::{Pin, pin_for};
 pub use error::{Error, Result};
 pub use fetch::{WebFetch, internal_ip};
 pub use find::find_browser;

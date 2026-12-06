@@ -107,7 +107,7 @@ impl Tool for BrowserTool {
     }
     /// Without a browser installed the tool is not offered (FR-set-35).
     fn ready(&self) -> bool {
-        self.browser.executable().is_some()
+        self.browser.could_get()
     }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {

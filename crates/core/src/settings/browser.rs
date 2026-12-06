@@ -55,4 +55,15 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
         internal: false,
     },
+    // How a Bot gets a browser when the machine has none: `ask` asks on a question card, `download` takes the pinned Chromium.
+    SettingDef {
+        key: "browser.source",
+        group: Group::System,
+        scope: Scope::System,
+        kind: SettingKind::Choice {
+            options: &["ask", "download"],
+            default: "ask",
+        },
+        internal: true,
+    },
 ];

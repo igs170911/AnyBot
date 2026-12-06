@@ -122,6 +122,12 @@ export const err: Messages["err"] = {
     "The check before posting could not run ({why}). Send it anyway?",
   post_check_send: "Send it",
   post_check_stop: "Do not send",
+  browser_get_ask:
+    "This computer has no Chrome-style browser. How should pages be opened?",
+  browser_get_download: "Download Chromium (about {mb} MB, only once)",
+  browser_get_skip: "Not now",
+  browser_downloading:
+    "No browser on this computer, downloading Chromium {version} (about {mb} MB), please wait",
   bad_title: "A title can be at most 40 characters on one line",
   bad_group_name: "A section name must be 1 to 20 characters",
   group_name_taken: "A section with this name already exists",

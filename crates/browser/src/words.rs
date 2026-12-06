@@ -112,6 +112,13 @@ pub fn no_such_profile(name: &str) -> String {
 pub const NO_BROWSER: &str =
     "主機上找不到 Chrome 或 Chromium，沒辦法開瀏覽器；只是讀公開網頁的話，改用 web_fetch。";
 
+pub const NO_BROWSER_SKIPPED: &str =
+    "使用者選了先不下載瀏覽器，這次沒辦法開；只是讀公開網頁的話，改用 web_fetch。";
+
+pub fn browser_download_failed(why: &dyn std::fmt::Display) -> String {
+    format!("下載瀏覽器失敗：{why}；只是讀公開網頁的話，改用 web_fetch。")
+}
+
 pub fn launch_failed(why: &str) -> String {
     format!("瀏覽器開不起來：{why}")
 }
