@@ -80,6 +80,27 @@ fn with_nothing_remembered_the_anybot_on_this_computer_opens_without_asking() {
 }
 
 #[test]
+fn a_remembered_host_of_this_computer_that_is_not_running_is_started_before_asking() {
+    let dir = scratch("setup-here-again");
+    let gone = Fake::closed_port();
+    host::save(&dir, &gone).unwrap();
+    // its program is not there: nothing could be started, so the form says so
+    assert!(page(start_with(Lang::En, &dir, Some(&gone), None)).contains("<form"));
+    let missing = Path::new("/nonexistent/anybot-host");
+    assert!(page(start_with(Lang::En, &dir, Some(&gone), Some(missing))).contains("<form"));
+    // another computer that is gone is never started here
+    let other = Url::parse("http://10.255.255.1:1/").unwrap();
+    assert!(!local::is_here(&other, &gone));
+    // the one that answers opens as before
+    let here = Fake::start(|_| (200, STATE.to_owned()));
+    host::save(&dir, &here.url()).unwrap();
+    assert_eq!(
+        start_with(Lang::En, &dir, Some(&here.url()), Some(missing)),
+        Reply::Go(here.url())
+    );
+}
+
+#[test]
 fn the_go_page_refreshes_to_the_host() {
     let url = Url::parse("http://h:7700/").unwrap();
     assert!(go(&url).contains("content=\"0;url=http://h:7700/\""));

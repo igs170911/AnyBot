@@ -96,7 +96,8 @@ pub fn connect(lang: Lang, dir: &Path, query: &str) -> Reply {
     answer(lang, dir, &typed, &url, probe(&url))
 }
 
-/// The shell starts: open the remembered host if it still answers; with none
+/// The shell starts: open the remembered host if it still answers (when it is
+/// this computer's own, started first if it is not running); with none
 /// remembered, the AnyBot on this computer (started from the program beside
 /// the shell when it is not running yet); else ask.
 pub fn start(lang: Lang, dir: &Path) -> Reply {
@@ -115,7 +116,16 @@ fn beside() -> Option<std::path::PathBuf> {
 /// [`start`], with this computer's AnyBot at `here` and its program `exe`.
 pub fn start_with(lang: Lang, dir: &Path, here: Option<&Url>, exe: Option<&Path>) -> Reply {
     if let Some(url) = host::load(dir) {
-        return answer(lang, dir, url.as_str(), &url, probe(&url));
+        let mut found = probe(&url);
+        // the remembered host is this computer's own AnyBot: start it when it is not running
+        if found == Probe::Unreachable
+            && let Some(at) = here
+                .filter(|h| local::is_here(&url, h))
+                .and_then(|h| local::ensure(h, exe))
+        {
+            found = Probe::Ready(at);
+        }
+        return answer(lang, dir, url.as_str(), &url, found);
     }
     match here.and_then(|u| local::ensure(u, exe)) {
         Some(at) => answer(lang, dir, at.as_str(), &at, Probe::Ready(at.clone())),

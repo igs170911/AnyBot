@@ -21,6 +21,15 @@ pub fn here() -> Option<Url> {
     Url::parse(&format!("http://127.0.0.1:{DEFAULT_PORT}/")).ok()
 }
 
+/// Whether `url` is this computer's AnyBot at `here`: an address of this computer on the same port.
+pub fn is_here(url: &Url, here: &Url) -> bool {
+    let this = matches!(
+        url.host_str(),
+        Some("127.0.0.1" | "localhost" | "[::1]" | "::1")
+    );
+    this && url.port_or_known_default() == here.port_or_known_default()
+}
+
 /// The host program beside `shell_exe`, if it is there.
 pub fn host_beside(shell_exe: &Path) -> Option<PathBuf> {
     let exe = shell_exe.parent()?.join(HOST_EXE);
@@ -66,6 +75,26 @@ mod tests {
     use crate::test_support::{Fake, scratch};
 
     const STATE: &str = r#"{"password_set":false,"logged_in":false}"#;
+
+    #[test]
+    fn this_computer_is_a_loopback_address_on_the_same_port() {
+        let here = Url::parse("http://127.0.0.1:7700/").unwrap();
+        for at in [
+            "http://127.0.0.1:7700/",
+            "https://127.0.0.1:7700/",
+            "http://localhost:7700/",
+            "http://[::1]:7700/",
+        ] {
+            assert!(is_here(&Url::parse(at).unwrap(), &here), "{at}");
+        }
+        for at in [
+            "http://10.0.0.5:7700/",
+            "http://127.0.0.1:7701/",
+            "http://127.0.0.1/",
+        ] {
+            assert!(!is_here(&Url::parse(at).unwrap(), &here), "{at}");
+        }
+    }
 
     #[test]
     fn the_host_is_found_only_beside_the_shell() {
