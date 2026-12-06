@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use crate::error::ApiError;
 use crate::state::AppState;
+use anybot_core::Zone;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -72,14 +73,14 @@ fn version_view(v: &FlowVersion) -> Value {
 }
 
 /// A picture sent by the web, checked against the rules (FR-wf-4, 11).
-fn checked(graph: Option<Value>, old: Option<&Flow>) -> Result<String, ApiError> {
+fn checked(graph: Option<Value>, old: Option<&Flow>, zone: Zone) -> Result<String, ApiError> {
     let g: Graph = match graph {
         Some(v) => serde_json::from_value(v).map_err(|_| ApiError::bad("flow_bad_graph"))?,
         None => Graph::new(),
     };
     g.check().map_err(|e| invalid(&e))?;
     let old: Option<Graph> = old.and_then(|f| serde_json::from_str(&f.graph).ok());
-    super::flow_schedule::never(&g, old.as_ref())?;
+    super::flow_schedule::never(&g, old.as_ref(), zone)?;
     serde_json::to_string(&g).map_err(|_| ApiError::internal())
 }
 
@@ -107,7 +108,7 @@ async fn create(
     State(state): State<AppState>,
     Json(b): Json<Body>,
 ) -> Result<(StatusCode, Json<Value>), ApiError> {
-    let graph = checked(b.graph, None)?;
+    let graph = checked(b.graph, None, anybot_tools::zone(state.db()).await)?;
     let f = state.db().create_flow(&name_of(&b.name)?, &graph).await?;
     Ok((StatusCode::CREATED, Json(view(&f))))
 }
@@ -125,7 +126,7 @@ async fn save(
     Json(b): Json<Body>,
 ) -> Result<Json<Value>, ApiError> {
     let old = state.db().get_flow(id).await?;
-    let graph = checked(b.graph, old.as_ref())?;
+    let graph = checked(b.graph, old.as_ref(), anybot_tools::zone(state.db()).await)?;
     let f = state.db().save_flow(id, &name_of(&b.name)?, &graph).await?;
     Ok(Json(view(&f.ok_or_else(missing)?)))
 }

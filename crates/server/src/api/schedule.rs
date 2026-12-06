@@ -6,7 +6,8 @@
 #[path = "schedule_tests.rs"]
 mod tests;
 
-use anybot_flows::{Clock, Graph, JOB_KIND, Kind, Rule, SystemClock, Zone};
+use anybot_core::Zone;
+use anybot_flows::{Clock, Graph, JOB_KIND, Kind, Rule, SystemClock};
 use anybot_store::{CalendarRun, Flow, Job};
 use axum::extract::{Query, State};
 use axum::routing::{get, post};
@@ -48,14 +49,22 @@ fn first_bot(g: &Graph) -> (Option<i64>, String) {
         .unwrap_or((None, String::new()))
 }
 
+/// When a workflow is listed: the stretch, now, and the time zone in use (FR-set-14).
+struct Seen<'a> {
+    span: &'a Span,
+    now: i64,
+    zone: Zone,
+}
+
 /// One scheduled workflow and the times it comes round in the stretch.
-fn item(f: &Flow, g: &Graph, rule: &Rule, job: Option<&Job>, span: &Span, now: i64) -> Value {
+fn item(f: &Flow, g: &Graph, rule: &Rule, job: Option<&Job>, seen: &Seen) -> Value {
+    let Seen { span, now, zone } = *seen;
     let (bot, task) = first_bot(g);
     let anchor = job.map_or(now, |j| j.anchor_ms);
-    let next = job.map_or_else(|| rule.next(Zone::Here, anchor, now), |j| j.next_ms);
+    let next = job.map_or_else(|| rule.next(zone, anchor, now), |j| j.next_ms);
     let start = span.from.max(now);
     let times = if start < span.to {
-        rule.times(Zone::Here, anchor, start - 1, span.to, PLANNED_KEPT)
+        rule.times(zone, anchor, start - 1, span.to, PLANNED_KEPT)
     } else {
         anybot_flows::Times::default()
     };
@@ -82,6 +91,11 @@ async fn calendar(
         return Err(ApiError::bad("schedule_bad_span"));
     }
     let now = SystemClock.now_ms();
+    let seen = Seen {
+        span: &span,
+        now,
+        zone: anybot_tools::zone(state.db()).await,
+    };
     let jobs = state.db().jobs(JOB_KIND).await?;
     let mut items = Vec::new();
     let mut ids = Vec::new();
@@ -93,7 +107,7 @@ async fn calendar(
             continue;
         };
         let job = jobs.iter().find(|j| j.ref_id == f.id);
-        items.push(item(&f, &g, rule, job, &span, now));
+        items.push(item(&f, &g, rule, job, &seen));
         ids.push(f.id);
     }
     let runs = state.db().calendar_runs(&ids, span.from, span.to).await?;
@@ -110,13 +124,16 @@ struct NextBody {
 
 /// When a rule would run next, for the form's 「下次：…」 (FR-sch-18); a
 /// wrong rule answers with the same code saving it would.
-async fn next(Json(b): Json<NextBody>) -> Result<Json<Value>, ApiError> {
+async fn next(
+    State(state): State<AppState>,
+    Json(b): Json<NextBody>,
+) -> Result<Json<Value>, ApiError> {
     let rule: Rule = serde_json::from_value(b.rule).map_err(|_| ApiError::bad("flow_bad_graph"))?;
     if let Some(p) = rule.problem() {
         return Err(invalid(&p));
     }
     let now = SystemClock.now_ms();
-    match rule.next(Zone::Here, now, now) {
+    match rule.next(anybot_tools::zone(state.db()).await, now, now) {
         Some(t) => Ok(Json(json!({ "next_ms": t }))),
         None => Err(ApiError::bad(anybot_flows::Invalid::RuleNever.code())),
     }

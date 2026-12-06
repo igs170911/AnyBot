@@ -4,7 +4,6 @@
 use std::time::Duration;
 
 use crate::hands::BoxFuture;
-use crate::schedule::Zone;
 
 /// Longest single sleep of the real clock, so a computer waking from sleep
 /// (or a clock set by hand) is noticed soon.
@@ -16,11 +15,9 @@ pub trait Clock: Send + Sync {
     fn now_ms(&self) -> i64;
     /// Wake at `ms` or a little before (the timer looks again then).
     fn sleep_until(&self, ms: i64) -> BoxFuture<'_, ()>;
-    /// The time zone clock times are read in.
-    fn zone(&self) -> Zone;
 }
 
-/// The computer's own clock and time zone.
+/// The computer's own clock (the time zone is the setting's, FR-set-14).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemClock;
 
@@ -37,10 +34,6 @@ impl Clock for SystemClock {
             u64::try_from(wait).unwrap_or(0),
         )))
     }
-
-    fn zone(&self) -> Zone {
-        Zone::Here
-    }
 }
 
 #[cfg(test)]
@@ -49,10 +42,7 @@ pub(crate) mod fake {
 
     use tokio::sync::watch;
 
-    use super::{BoxFuture, Clock, Zone};
-
-    /// Taipei's offset: no summer time.
-    pub const TAIPEI: i32 = 8 * 3600;
+    use super::{BoxFuture, Clock};
 
     pub struct FakeClock {
         now: watch::Sender<i64>,
@@ -81,10 +71,6 @@ pub(crate) mod fake {
                 let _ = rx.wait_for(|t| *t >= ms).await;
             })
         }
-
-        fn zone(&self) -> Zone {
-            Zone::Fixed(TAIPEI)
-        }
     }
 }
 
@@ -96,7 +82,6 @@ mod tests {
     async fn the_real_clock_naps_at_most_half_a_minute() {
         let c = SystemClock;
         assert!(c.now_ms() > 1_700_000_000_000);
-        assert_eq!(c.zone(), Zone::Here);
         let t = std::time::Instant::now();
         c.sleep_until(c.now_ms() - 1000).await;
         assert!(t.elapsed() < Duration::from_millis(500));

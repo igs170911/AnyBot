@@ -25,11 +25,12 @@ fn coded(code: &str, params: &Value) -> Fail {
     ))
 }
 
-/// Today on this computer's calendar, as `M/D` (FR-sch-5).
-fn today() -> String {
-    use chrono::Datelike;
-    let d = chrono::Local::now();
-    format!("{}/{}", d.month(), d.day())
+/// Today in the time zone in use (FR-set-14), as `M/D` (FR-sch-5).
+async fn today(db: &Db) -> String {
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
+    anybot_tools::zone(db).await.format(ms, "%-m/%-d")
 }
 
 /// The engine's way to Bots and models, on top of the agent.
@@ -89,7 +90,7 @@ impl AgentHands {
         let fail = |e: anybot_agent::Error| Fail(e.to_string());
         let thread = self.agent.create_thread(ask.bot).await.map_err(fail)?;
         let k = ask.step.to_string();
-        let date = today();
+        let date = today(&self.db).await;
         let key = match (ask.scheduled, ask.step) {
             (false, _) => "flow.thread_title",
             (true, 0 | 1) => "flow.schedule_title",

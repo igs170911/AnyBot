@@ -10,6 +10,7 @@ mod tests;
 
 use std::sync::Arc;
 
+use anybot_core::Zone;
 use anybot_store::{Db, NewEvent};
 use serde_json::json;
 use tokio::sync::Notify;
@@ -23,6 +24,7 @@ pub use other::OtherJob;
 use crate::engine::Flows;
 use crate::error::Error;
 use crate::graph::Graph;
+use crate::schedule::Rule;
 
 /// The job table's kind for a scheduled workflow.
 pub const KIND: &str = "flow";
@@ -69,10 +71,39 @@ impl Timer {
         self.flows.db()
     }
 
+    /// The time zone clock times are read in: the setting's (FR-set-14).
+    async fn zone(&self) -> Zone {
+        anybot_tools::zone(self.db()).await
+    }
+
+    /// The time zone changed (FR-set-14): every job that is not paused gets
+    /// its next time worked out again, counted from where it was anchored.
+    async fn rezone(&self) -> Result<(), Error> {
+        let zone = self.zone().await;
+        let now = self.clock.now_ms();
+        let kinds = std::iter::once(KIND).chain(self.others.iter().map(|(k, _)| *k));
+        for kind in kinds {
+            for j in self.db().jobs(kind).await? {
+                let Ok(rule) = serde_json::from_str::<Rule>(&j.rule) else {
+                    continue;
+                };
+                if j.paused_ms.is_none() {
+                    let next = rule.next(zone, j.anchor_ms, now);
+                    self.db()
+                        .set_job(kind, j.ref_id, &j.rule, j.anchor_ms, next)
+                        .await?;
+                }
+            }
+        }
+        self.poke.notify_one();
+        Ok(())
+    }
+
     /// Bring the job table in line with the workflows: a new or changed rule
     /// counts from now; a workflow deleted or no longer scheduled loses its row.
     pub async fn sync(&self) -> Result<(), Error> {
         let now = self.clock.now_ms();
+        let zone = self.zone().await;
         let jobs = self.db().jobs(KIND).await?;
         let mut kept = Vec::new();
         for f in self.db().list_flows().await? {
@@ -87,7 +118,7 @@ impl Timer {
             if jobs.iter().any(|j| j.ref_id == f.id && j.rule == text) {
                 continue;
             }
-            let next = rule.next(self.clock.zone(), now, now);
+            let next = rule.next(zone, now, now);
             self.db().set_job(KIND, f.id, &text, now, next).await?;
         }
         for j in jobs.iter().filter(|j| !kept.contains(&j.ref_id)) {
@@ -117,9 +148,8 @@ impl Timer {
         };
         let (_, g) = self.flows.graph(flow).await?;
         let now = self.clock.now_ms();
-        let next = g
-            .schedule()
-            .and_then(|r| r.next(self.clock.zone(), job.anchor_ms, now));
+        let zone = self.zone().await;
+        let next = g.schedule().and_then(|r| r.next(zone, job.anchor_ms, now));
         self.db()
             .resume_job(KIND, flow, next, schedule_event(flow, false, ""))
             .await?;
@@ -147,6 +177,7 @@ impl Timer {
         tokio::spawn(async move {
             let mut events = self.db().subscribe();
             let mut seen = self.db().tail_seq().await.unwrap_or(0);
+            let mut zone = self.zone().await;
             if let Err(e) = self.sync().await {
                 eprintln!("timer sync failed: {e}");
             }
@@ -175,6 +206,13 @@ impl Timer {
                         }
                         if settings && let Err(e) = self.sync_others().await {
                             eprintln!("timer sync failed: {e}");
+                        }
+                        let now_in = if settings { self.zone().await } else { zone };
+                        if now_in != zone {
+                            zone = now_in;
+                            if let Err(e) = self.rezone().await {
+                                eprintln!("timer rezone failed: {e}");
+                            }
                         }
                     }
                 }
