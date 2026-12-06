@@ -100,6 +100,32 @@ mod real {
         }
     }
 
+    /// An idle hand stays small (NFR-mach-7). The spec's 30 MB is for the release build (measured
+    /// 12-06: about 23.5 MB); this is a debug build, whose resident pages are mostly the program
+    /// file itself: the dynamic loader reads its whole relocation table (12.5 MB) and writes the
+    /// pointer tables it fixes up (6.8 MB), so the total grows with every crate linked in (the
+    /// embedding model's tract added about 8 MB, none of it run by a hand). What the hand itself
+    /// allocates is checked apart, so a hand that starts loading something big still fails here.
+    fn idle_hand_is_small(pid: u32) {
+        let ps = Command::new("ps")
+            .args(["-o", "rss=", "-p", &pid.to_string()])
+            .output()
+            .unwrap();
+        let rss_kb: u64 = String::from_utf8_lossy(&ps.stdout).trim().parse().unwrap();
+        assert!(rss_kb < 64 * 1024, "{rss_kb} kB");
+        #[cfg(target_os = "linux")]
+        {
+            // the hand's own memory: heap, stacks and the fixed-up tables, not the program's pages
+            let status = std::fs::read_to_string(format!("/proc/{pid}/status")).unwrap();
+            let anon_kb: u64 = status
+                .lines()
+                .find_map(|l| l.strip_prefix("RssAnon:"))
+                .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+                .unwrap();
+            assert!(anon_kb < 16 * 1024, "{anon_kb} kB of its own");
+        }
+    }
+
     // FR-mach-4, FR-mach-5, FR-mach-6, FR-mach-7, NFR-mach-2, NFR-mach-7
     #[tokio::test]
     async fn the_same_binary_joins_a_host_and_shows_up_online() {
@@ -140,13 +166,7 @@ mod real {
             "{:?}",
             pasted.elapsed()
         );
-        // an idle hand stays small (a debug build here; the spec's 30 MB is for the release build)
-        let ps = Command::new("ps")
-            .args(["-o", "rss=", "-p", &hand.id().to_string()])
-            .output()
-            .unwrap();
-        let rss_kb: u64 = String::from_utf8_lossy(&ps.stdout).trim().parse().unwrap();
-        assert!(rss_kb < 48 * 1024, "{rss_kb} kB");
+        idle_hand_is_small(hand.id());
         assert!(!seen.caps_json.is_empty() && seen.caps_json != "{}");
         assert!(!seen.fingerprint.is_empty());
 
