@@ -18,15 +18,21 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/system/needs", get(list))
         .route("/system/needs/install", post(install))
+        .route("/system/needs/chromium", post(chromium))
 }
 
 /// This computer's report, with the screen tool's driver as the screen tool finds it.
 async fn report(state: &AppState) -> anybot_tools::needs::Report {
     let screen = state.screen().backend();
-    crate::screen_here::caps_now(state.engine().available(), screen.as_ref())
+    let mut report = crate::screen_here::caps_now(state.engine().available(), screen.as_ref())
         .await
         .needs
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // a Chromium AnyBot downloaded into its own folder counts as the browser (#665)
+    if state.browser().executable().is_some() {
+        report.set("browser", anybot_tools::needs::State::Ok);
+    }
+    report
 }
 
 /// 管理 › 系統 › 這台電腦: every need, and whether 「安裝」 can ask for the password here.
@@ -35,7 +41,24 @@ async fn list(State(state): State<AppState>) -> Json<Value> {
     Json(json!({
         "needs": report(&state).await,
         "ask_password": can_ask_password(&probe),
+        "chromium_mb": state.browser().chromium_mb(),
     }))
+}
+
+/// 「下載 Chromium」: the download the question card offers, started from here.
+async fn chromium(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+    let _one = BUSY.try_lock().map_err(|_| ApiError::clash("needs_busy"))?;
+    if state.browser().chromium_mb().is_none() {
+        return Err(ApiError::bad("chromium_unavailable"));
+    }
+    if let Err(e) = state.browser().install_chromium().await {
+        return Err(ApiError::coded(
+            axum::http::StatusCode::BAD_GATEWAY,
+            "chromium_download_failed",
+        )
+        .with(&[("why", &e.to_string())]));
+    }
+    Ok(Json(json!({ "needs": report(&state).await })))
 }
 
 /// Install what is missing: the screen tool's driver the way its retry does,
@@ -94,5 +117,10 @@ mod tests {
             "{ids:?}"
         );
         assert!(r.json["ask_password"].is_boolean());
+        // the size of the download is told only where there is one to download
+        assert_eq!(
+            r.json["chromium_mb"].is_number(),
+            anybot_browser::pin_for(std::env::consts::OS, std::env::consts::ARCH).is_some()
+        );
     }
 }

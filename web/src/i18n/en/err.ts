@@ -420,4 +420,6 @@ export const err: Messages["err"] = {
   push_flow_failed: "Failed at step {k}: {why}",
   push_flow_refused: "Too many runs waiting; this one did not run",
   needs_busy: "Already installing; wait for it to finish",
+  chromium_unavailable: "There is no Chromium to download for this platform",
+  chromium_download_failed: "Download failed: {why}",
 };

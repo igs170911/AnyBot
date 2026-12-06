@@ -92,3 +92,40 @@ test("the machines page says what each machine lacks", async ({
   );
   await page.screenshot({ path: `${SCREENS}/needs-machines-1440.png` });
 });
+
+// FR-br-1
+test("a missing browser offers the Chromium download, the same one the question card gives", async ({
+  page,
+  context,
+}) => {
+  await login(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // no Chromium is downloaded here (208 MB): the list and the download are answered by the test
+  let have = false;
+  await page.route("**/api/system/needs", async (route) => {
+    const r = await route.fetch();
+    const body = await r.json();
+    for (const i of body.needs.items) {
+      i.state = i.id === "browser" && !have ? "missing" : "ok";
+    }
+    body.chromium_mb = 209;
+    await route.fulfill({ response: r, json: body });
+  });
+  let downloads = 0;
+  await page.route("**/api/system/needs/chromium", async (route) => {
+    downloads += 1;
+    have = true;
+    await route.fulfill({
+      json: { needs: { items: [{ id: "browser", state: "ok" }] } },
+    });
+  });
+  await page.goto("/#/manage/system/machine");
+  const card = page.getByTestId("needs-card");
+  const get = card.getByRole("button", { name: "下載 Chromium（約 209 MB）" });
+  await expect(get).toBeVisible();
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SCREENS}/needs-chromium-1440.png` });
+  await get.click();
+  await expect(card.getByTestId("download-chromium")).toHaveCount(0);
+  expect(downloads).toBe(1);
+});

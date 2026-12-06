@@ -19,7 +19,17 @@ import { StatusPill } from "../../../ui/StatusPill";
 import "./needs.css";
 import { TimezoneRow } from "./TimezoneRow";
 
-function NeedRow({ need }: { need: NeedState }) {
+function NeedRow({
+  need,
+  chromiumMb,
+  fetching,
+  onFetch,
+}: {
+  need: NeedState;
+  chromiumMb: number | null;
+  fetching: boolean;
+  onFetch: () => void;
+}) {
   const t = useT();
   const pill =
     need.state === "ok" ? (
@@ -39,6 +49,21 @@ function NeedRow({ need }: { need: NeedState }) {
           {need.state === "ok" ? null : (
             <span className="sub">{needWhy(need.id)}</span>
           )}
+          {need.id === "browser" &&
+          need.state !== "ok" &&
+          chromiumMb !== null ? (
+            <Button
+              size="sm"
+              disabled={fetching}
+              onClick={onFetch}
+              data-testid="download-chromium"
+            >
+              <Download size={16} />
+              {fetching
+                ? t("system.needs.chromiumBusy")
+                : t("system.needs.chromium", { mb: chromiumMb })}
+            </Button>
+          ) : null}
         </div>
       </FieldRow>
     </div>
@@ -54,11 +79,16 @@ export function NeedsCard() {
   const [command, setCommand] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [chromiumMb, setChromiumMb] = useState<number | null>(null);
+  const [fetching, setFetching] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
     api
       .needs()
-      .then((r) => setReport(r.needs))
+      .then((r) => {
+        setReport(r.needs);
+        setChromiumMb(r.chromium_mb ?? null);
+      })
       .catch(() => setFailed(true));
   }, []);
   useEffect(load, [load]);
@@ -77,6 +107,18 @@ export function NeedsCard() {
       setError(e instanceof ApiError ? e.message : String(e));
     }
     setBusy(false);
+  }
+
+  async function fetchChromium() {
+    setFetching(true);
+    setError(null);
+    try {
+      const r = await api.installChromium();
+      setReport(r.needs);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e));
+    }
+    setFetching(false);
   }
 
   const missing = lacking(report ?? undefined);
@@ -102,7 +144,13 @@ export function NeedsCard() {
         ) : null}
         {!report && !failed ? <Skeleton /> : null}
         {report?.items.map((n) => (
-          <NeedRow key={n.id} need={n} />
+          <NeedRow
+            key={n.id}
+            need={n}
+            chromiumMb={chromiumMb}
+            fetching={fetching}
+            onFetch={() => void fetchChromium()}
+          />
         ))}
         {error ? (
           <ErrorNote

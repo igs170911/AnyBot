@@ -114,4 +114,9 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.needs_busy",
         "Already installing; wait for it to finish",
     ),
+    (
+        "err.chromium_unavailable",
+        "There is no Chromium to download for this platform",
+    ),
+    ("err.chromium_download_failed", "Download failed: {why}"),
 ];

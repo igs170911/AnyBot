@@ -87,6 +87,8 @@ export const system = {
     title: "這台電腦",
     install: "安裝",
     installing: "安裝中…",
+    chromium: "下載 Chromium（約 {mb} MB）",
+    chromiumBusy: "下載中…",
     have: "有",
     missing: "沒有",
     old: "太舊（{version}）",

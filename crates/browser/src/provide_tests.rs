@@ -270,3 +270,17 @@ async fn the_card_offers_the_system_browser_and_remembers_the_choice() {
         Err(Error::NoBrowser)
     ));
 }
+
+// FR-br-1
+#[tokio::test]
+async fn installing_from_the_system_card_downloads_the_same_zip_and_remembers_it() {
+    let zip = fake_zip();
+    let url = serve(zip.clone()).await;
+    let pin = pin_of(url, &zip);
+    let r = rig("install", false, Some(pin.clone())).await;
+    assert_eq!(r.browser.chromium_mb(), Some(pin.size.div_ceil(1_000_000)));
+    let exe = is_ok(r.browser.install_chromium().await);
+    assert!(exe.is_file(), "{exe:?}");
+    assert_eq!(r.browser.executable(), Some(exe));
+    assert_eq!(r.browser.remembered().await.as_deref(), Some("download"));
+}

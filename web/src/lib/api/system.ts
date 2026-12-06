@@ -69,12 +69,17 @@ export type NeedsInstall = {
 export const systemApi = {
   /** This computer against the list of what AnyBot needs. */
   needs: () =>
-    request<{ needs: NeedsReport; ask_password: boolean }>(
-      "GET",
-      "/system/needs",
-    ),
+    request<{
+      needs: NeedsReport;
+      ask_password: boolean;
+      /** Size of the Chromium AnyBot can download here; none when this platform has no download. */
+      chromium_mb?: number | null;
+    }>("GET", "/system/needs"),
   /** Install what is missing (one password window, or a command to copy). */
   installNeeds: () => request<NeedsInstall>("POST", "/system/needs/install"),
+  /** Download the pinned Chromium, the same download the question card offers. */
+  installChromium: () =>
+    request<{ needs: NeedsReport }>("POST", "/system/needs/chromium"),
   runtime: () => request<Runtime>("GET", "/system/runtime"),
   timezones: () => request<TimeZones>("GET", "/system/timezones"),
   /** The server stops and starts itself again (same folder, settings read anew). */

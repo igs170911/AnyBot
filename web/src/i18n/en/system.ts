@@ -92,6 +92,8 @@ export const system: Messages["system"] = {
     title: "This computer",
     install: "Install",
     installing: "Installing…",
+    chromium: "Download Chromium (about {mb} MB)",
+    chromiumBusy: "Downloading…",
     have: "Here",
     missing: "Missing",
     old: "Too old ({version})",
