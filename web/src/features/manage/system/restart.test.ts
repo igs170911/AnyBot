@@ -52,4 +52,26 @@ describe("restart", () => {
     expect(reload).toHaveBeenCalledTimes(1);
     expect(go).not.toHaveBeenCalled();
   });
+
+  // FR-set-26: installing an update restarts the same way
+  it("an_update_install_comes_back_the_same_way", async () => {
+    const api = fakeApi({
+      "GET /settings/:key": {
+        value: Number(window.location.port || 80),
+        source: "db",
+      },
+      "POST /system/update/install": { restarting: true, to: "0.2.0" },
+      "GET /auth/state": { password_set: true, logged_in: true },
+    });
+    const reload = vi.fn();
+    await restartAndReturn(
+      vi.fn(),
+      reload,
+      async () => {},
+      () => fetch("/api/system/update/install", { method: "POST" }),
+    );
+    expect(api.called("POST /system/update/install")).toHaveLength(1);
+    expect(api.called("POST /system/restart")).toHaveLength(0);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 });

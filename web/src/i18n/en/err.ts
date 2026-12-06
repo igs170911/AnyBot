@@ -375,6 +375,24 @@ export const err: Messages["err"] = {
   backup_dir_bad: "Write the whole path of the folder (starting with /)",
   backup_time_bad: "Write the time like 04:00 (24-hour clock)",
   backup_failed: "The backup was not made; the reason is under the last backup",
+  update_no_source: "No update source is set",
+  update_download: "Download failed: {detail}",
+  update_bad_signature:
+    "The release list is not signed by AnyBot; nothing was updated",
+  update_bad_list: "The release list cannot be read: {detail}",
+  update_no_file: "This release has no program for this computer ({detail})",
+  update_too_big: "The file is larger than the list says; nothing was updated",
+  update_bad_checksum:
+    "The downloaded file does not match the list; nothing was updated",
+  update_wont_run:
+    "The new version does not start here; nothing was updated ({detail})",
+  update_replace: "Cannot replace the program file: {detail}",
+  update_busy: "An update is in progress",
+  update_none: "Already the latest version",
+  update_source_bad: "The update source must start with http:// or https://",
+  update_hand_cannot:
+    "This hand cannot update itself; run the installer on it again",
+  update_hand_none: "No hand needs an update",
   push_flow_waiting: "Waiting for you: {prompt}",
   push_flow_failed: "Failed at step {k}: {why}",
   push_flow_refused: "Too many runs waiting; this one did not run",

@@ -37,3 +37,4 @@ anybot-files = { path = "../files" }
 anybot-gate = { path = "../gate" }
 anybot-sandbox = { path = "../sandbox" }
 anybot-tools = { path = "../tools", features = ["test-support"] }
+anybot-update = { path = "../update", features = ["test-support"] }

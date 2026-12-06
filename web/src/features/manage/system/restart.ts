@@ -12,16 +12,18 @@ export function addressAfter(
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Ask for a restart, then come back: on the same port the page reloads once
- * the server answers again; on a new port it goes to the new address.
+ * Ask for a restart (or what restarts it: `ask`, e.g. installing an update),
+ * then come back: on the same port the page reloads once the server answers
+ * again; on a new port it goes to the new address.
  */
 export async function restartAndReturn(
   go: (url: string) => void,
   reload: () => void,
   pause = wait,
+  ask: () => Promise<unknown> = api.restart,
 ) {
   const port = Number((await api.getSetting("server.port")).value);
-  await api.restart();
+  await ask();
   const next = addressAfter(window.location, port);
   if (next) {
     // the old server needs a moment to let go of the folder first

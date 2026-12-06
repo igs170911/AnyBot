@@ -120,3 +120,20 @@ fn the_version_comes_from_the_registry() {
     let e = crate::NewEvent::new("tool.call", "bot", "{}");
     assert_eq!(e.v, anybot_core::event_def("tool.call").unwrap().version);
 }
+
+#[tokio::test]
+async fn the_newest_event_of_some_kinds() {
+    let db = Db::open(&temp_dir("last-of")).unwrap();
+    assert!(db.last_event_of(&["a", "b"]).await.unwrap().is_none());
+    for kind in ["a", "test", "b", "test"] {
+        db.append(crate::NewEvent::new(kind, "user", "{}".to_owned()))
+            .await
+            .unwrap();
+    }
+    let got = db.last_event_of(&["a", "b"]).await.unwrap().unwrap();
+    assert_eq!(got.data.kind, "b");
+    assert_eq!(
+        db.last_event_of(&["a"]).await.unwrap().unwrap().data.kind,
+        "a"
+    );
+}

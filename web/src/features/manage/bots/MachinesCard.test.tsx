@@ -30,6 +30,9 @@ const base: Machine = {
   caps: null,
   version: "",
   needs_update: false,
+  older: false,
+  can_update: false,
+  updating: false,
   last_seen_ms: null,
   fingerprint: "",
 };

@@ -51,6 +51,25 @@ pub fn parse_video(frame: &[u8]) -> Option<(bool, &[u8])> {
     }
 }
 
+/// The first byte of a binary frame that carries one piece of the program of an update (FR-set-27).
+pub const UPDATE_BYTES: u8 = 3;
+
+/// A binary frame with one piece of an update's program.
+pub fn update_frame(piece: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(piece.len() + 1);
+    out.push(UPDATE_BYTES);
+    out.extend_from_slice(piece);
+    out
+}
+
+/// The piece of an update's program in a binary frame; `None` for any other frame.
+pub fn parse_update_piece(frame: &[u8]) -> Option<&[u8]> {
+    match frame {
+        [UPDATE_BYTES, piece @ ..] => Some(piece),
+        _ => None,
+    }
+}
+
 /// A result longer than this many characters is sent in pieces.
 pub const CHUNK_CHARS: usize = 200_000;
 /// A file goes over in pieces of this many bytes (before base64).
@@ -88,6 +107,18 @@ pub enum Msg {
         reason: String,
         host_version: String,
     },
+    /// Host to hand, instead of [`Msg::Ready`]: update yourself to the host's version (FR-set-27).
+    /// `list` and `sig` are the signed release list as published; the program
+    /// (`size` bytes) follows in binary frames (see [`update_frame`]).
+    Update {
+        list: String,
+        sig: String,
+        size: u64,
+    },
+    /// Hand to host: the update is in place; the hand starts again as `version`.
+    Updated { version: String },
+    /// Hand to host: the update was not taken, and why.
+    UpdateFailed { why: String },
     /// Host to hand: this machine was removed; forget the key.
     Removed,
     /// Both ways, every 10 seconds.

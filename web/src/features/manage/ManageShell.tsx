@@ -9,6 +9,8 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { type Key, useT } from "../../i18n";
+import { useUpdateAvailable } from "../../lib/updateDot";
+import { Dot } from "../../ui/Dot";
 import { BotsPage } from "./bots/BotsPage";
 import { MachinesPage } from "./machines/MachinesPage";
 import { ModelsPage } from "./models/ModelsPage";
@@ -32,6 +34,7 @@ export const ITEMS: {
 export function ManageShell({ item, sub }: { item: string; sub?: string }) {
   const t = useT();
   const current = ITEMS.find((i) => i.id === item) ?? ITEMS[0];
+  const update = useUpdateAvailable();
   return (
     <div className="app manage">
       <nav className="rail" aria-label={t("manage.nav")}>
@@ -49,6 +52,9 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
               >
                 <Icon size={18} />
                 {t(label)}
+                {id === "system" && update ? (
+                  <Dot label={t("update.dot")} />
+                ) : null}
               </a>
             </li>
           ))}

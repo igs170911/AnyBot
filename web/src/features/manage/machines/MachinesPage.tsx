@@ -10,6 +10,7 @@ import {
 import { Button } from "../../../ui/Button";
 import { EmptyState } from "../../../ui/EmptyState";
 import { ErrorNote } from "../../../ui/ErrorNote";
+import { Note } from "../../../ui/Note";
 import { Page } from "../../../ui/Page";
 import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
@@ -18,6 +19,7 @@ import { AddMachineDialog } from "./AddMachineDialog";
 import { DevicesCard } from "./DevicesCard";
 import { EditMachineDialog } from "./EditMachineDialog";
 import { MachineRow } from "./MachineRow";
+import { olderHands } from "./machines";
 import { RemoveMachineDialog } from "./RemoveMachineDialog";
 import { ScreenCard } from "./ScreenCard";
 
@@ -47,6 +49,11 @@ export function MachinesPage() {
   }, [load]);
 
   const hands = list?.machines.filter((m) => !m.is_host) ?? [];
+  const older = olderHands(hands);
+  const update = (ids: number[]) =>
+    void saving(() => machinesApi.update(ids), t("machines.updateAsked")).then(
+      () => load(),
+    );
   return (
     <Page kind="settings" title={t("manage.machines")}>
       <Section
@@ -65,6 +72,23 @@ export function MachinesPage() {
           />
         ) : null}
         {list === null && !failed ? <Skeleton /> : null}
+        {older.count > 0 ? (
+          <Note>
+            <div className="machine-older">
+              <span>
+                {t("machines.olderLine", { n: older.count })}
+                {older.cannot.length > 0
+                  ? ` · ${t("machines.reinstall", { names: older.cannot.join("、") })}`
+                  : ""}
+              </span>
+              {older.can.length > 0 ? (
+                <Button size="sm" onClick={() => update(older.can)}>
+                  {t("machines.updateAll")}
+                </Button>
+              ) : null}
+            </div>
+          </Note>
+        ) : null}
         {list?.machines.map((m) => (
           <MachineRow
             key={m.id}
@@ -72,6 +96,7 @@ export function MachinesPage() {
             hostVersion={list.host_version}
             onEdit={() => setEditing(m)}
             onRemove={() => setRemoving(m)}
+            onUpdate={() => update([m.id])}
             onRetryScreen={() =>
               void saving(
                 () => machinesApi.screenRetry(m.id),

@@ -40,6 +40,10 @@ pub struct Caps {
     pub needs: Option<anybot_tools::needs::Report>,
     /// The wire protocol it speaks.
     pub protocol: u32,
+    /// Whether it can update itself when the host sends [`crate::Msg::Update`]
+    /// (hands from before #138 cannot: they are updated by running the installer there).
+    #[serde(default)]
+    pub updates: bool,
 }
 
 impl Caps {
@@ -55,6 +59,7 @@ impl Caps {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             needs: None,
             protocol: PROTOCOL,
+            updates: false,
         }
     }
 

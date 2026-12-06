@@ -32,6 +32,12 @@ export type Machine = {
   caps: MachineCaps | null;
   version: string;
   needs_update: boolean;
+  /** Runs a version before the host's (FR-set-27). */
+  older: boolean;
+  /** Can update itself; hands from before #138 need the installer run there. */
+  can_update: boolean;
+  /** Asked to update and not back yet. */
+  updating: boolean;
   last_seen_ms: number | null;
   fingerprint: string;
 };
@@ -62,6 +68,9 @@ export const machinesApi = {
     request<Machine>("PATCH", `/machines/${id}`, patch),
   screenRetry: (id: number) =>
     request<Machine>("POST", `/machines/${id}/screen/retry`, {}),
+  /** The hands `ids` (none: every hand that can) update to the host's version. */
+  update: (ids?: number[]) =>
+    request<{ ids: number[] }>("POST", "/machines/update", ids ? { ids } : {}),
   remove: (id: number) => request<{ ok: boolean }>("DELETE", `/machines/${id}`),
   devices: () =>
     request<{ devices: DeviceRow[] }>("GET", "/devices").then((r) => r.devices),

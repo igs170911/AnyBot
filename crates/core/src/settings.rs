@@ -11,6 +11,7 @@ mod browser;
 mod files;
 mod screen;
 mod system;
+mod update;
 
 /// Who a setting value belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,6 +141,7 @@ fn any_text(_: &str) -> Result<(), SettingError> {
 const AREAS: &[&[SettingDef]] = &[
     system::DEFS,
     backup::DEFS,
+    update::DEFS,
     appearance::DEFS,
     bot::DEFS,
     files::DEFS,

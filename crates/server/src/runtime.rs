@@ -1,6 +1,7 @@
 //! This run of AnyBot: when it started, where it really listens, and whether
 //! it should start again once it has stopped (FR-set-18, 28).
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -11,6 +12,8 @@ struct Inner {
     started: Instant,
     listen: Mutex<Option<(String, u16)>>,
     restart: watch::Sender<bool>,
+    exe: Mutex<Option<PathBuf>>,
+    updating: tokio::sync::Mutex<()>,
 }
 
 /// Cheap to clone; one per process run.
@@ -23,6 +26,8 @@ impl Default for Run {
             started: Instant::now(),
             listen: Mutex::new(None),
             restart: watch::channel(false).0,
+            exe: Mutex::new(None),
+            updating: tokio::sync::Mutex::new(()),
         }))
     }
 }
@@ -44,6 +49,24 @@ impl Run {
     /// The address and port the server got, once known.
     pub fn listening(&self) -> Option<(String, u16)> {
         self.0.listen.lock().ok().and_then(|l| l.clone())
+    }
+
+    /// Remember the path of the running program, taken when it started (after
+    /// an update replaced the file, the system no longer gives the right one).
+    pub fn set_exe(&self, exe: PathBuf) {
+        if let Ok(mut e) = self.0.exe.lock() {
+            *e = Some(exe);
+        }
+    }
+
+    /// The path of the running program, once told.
+    pub fn exe(&self) -> Option<PathBuf> {
+        self.0.exe.lock().ok().and_then(|e| e.clone())
+    }
+
+    /// Held while an update is being put in place: one at a time.
+    pub fn try_updating(&self) -> Option<tokio::sync::MutexGuard<'_, ()>> {
+        self.0.updating.try_lock().ok()
     }
 
     /// Ask for a restart: the server stops as usual and the program starts again.

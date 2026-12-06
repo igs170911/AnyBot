@@ -1,25 +1,30 @@
 //! 「重新啟動」 (FR-set-18, 28): the program replaces itself with a fresh copy
 //! of itself, same arguments, same process id (so whatever watches the PID,
-//! e2e or a service manager, still sees AnyBot).
+//! e2e or a service manager, still sees AnyBot). The path is the one taken
+//! when the program started: after an update replaced the file, the system
+//! would name the old, deleted one.
 
-/// Run this program again in place of the current one. Returns only when that fails.
+/// Run the program at `me` (this one, or the update that replaced its file)
+/// in place of the current one. Returns only when that fails.
+pub fn start_again(me: &std::path::Path) -> Result<(), String> {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    start_with(me, &args)
+}
+
+/// Run the program at `me` with `args` in place of the current one.
 #[cfg(unix)]
-pub fn start_again() -> Result<(), String> {
+pub fn start_with(me: &std::path::Path, args: &[std::ffi::OsString]) -> Result<(), String> {
     use std::os::unix::process::CommandExt;
-    let me = std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
     println!("restarting");
-    let err = std::process::Command::new(me)
-        .args(std::env::args_os().skip(1))
-        .exec();
+    let err = std::process::Command::new(me).args(args).exec();
     Err(format!("cannot start again: {err}"))
 }
 
-/// Run this program again: elsewhere a new process takes over, then this one ends.
+/// Run the program at `me` with `args`: elsewhere a new process takes over, then this one ends.
 #[cfg(not(unix))]
-pub fn start_again() -> Result<(), String> {
-    let me = std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
+pub fn start_with(me: &std::path::Path, args: &[std::ffi::OsString]) -> Result<(), String> {
     std::process::Command::new(me)
-        .args(std::env::args_os().skip(1))
+        .args(args)
         .spawn()
         .map(|_| ())
         .map_err(|e| format!("cannot start again: {e}"))

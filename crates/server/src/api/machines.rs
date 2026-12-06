@@ -145,6 +145,7 @@ async fn shown(state: &AppState, m: &Machine) -> Value {
     } else {
         anybot_machine::Caps::from_json(&m.caps_json)
     };
+    let update = super::machine_update::update_state(state, m, caps.as_ref());
     json!({
         "id": m.id,
         "ref": machine_ref(m.id),
@@ -155,6 +156,9 @@ async fn shown(state: &AppState, m: &Machine) -> Value {
         "caps": caps,
         "version": m.version,
         "needs_update": m.needs_update,
+        "older": update["older"],
+        "can_update": update["can_update"],
+        "updating": update["updating"],
         "last_seen_ms": if m.is_host { Some(anybot_machine::now_ms()) } else { m.last_seen_ms },
         "fingerprint": m.fingerprint,
     })

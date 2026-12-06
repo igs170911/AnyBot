@@ -70,4 +70,22 @@ describe("ManageShell", () => {
     rerender(<ManageShell item="nonsense" />);
     expect(await screen.findByText(t("bots.defaultAll"))).toBeTruthy();
   });
+
+  // FR-set-26: a new version puts a yellow dot by 系統
+  it("a_new_version_puts_a_dot_by_the_system_entry", async () => {
+    fakeApi({
+      ...ROUTES,
+      "GET /system/update": {
+        current: "0.1.0",
+        source_set: true,
+        auto_check: true,
+        checked: { at_ms: 1, latest: "0.2.0", auto: true },
+        available: true,
+        last: null,
+      },
+    });
+    render(<ManageShell item="models" />);
+    const dot = await screen.findByRole("img", { name: t("update.dot") });
+    expect(dot.closest("a")?.getAttribute("href")).toBe("#/manage/system");
+  });
 });

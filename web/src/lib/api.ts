@@ -7,6 +7,7 @@ import { skillInstallApi } from "./api/skillInstall";
 import { skillLibraryApi, skillsApi } from "./api/skills";
 import { systemApi } from "./api/system";
 import { threadsApi } from "./api/threads";
+import { updateApi } from "./api/update";
 import { ApiError } from "./request";
 
 export type { Backup, BackupRun, Backups } from "./api/backups";
@@ -61,6 +62,11 @@ export type {
 } from "./api/system";
 export type { SearchHit, StepPrompt } from "./api/threads";
 export type {
+  UpdateCheck,
+  UpdateResult,
+  UpdateStatus,
+} from "./api/update";
+export type {
   AttachmentInfo,
   BotItem,
   ChatItem,
@@ -85,4 +91,5 @@ export const api = {
   ...skillsApi,
   ...skillLibraryApi,
   ...skillInstallApi,
+  ...updateApi,
 };
