@@ -37,6 +37,7 @@ mod tool;
 mod toolbox;
 pub mod watchdog;
 mod words;
+mod zone;
 
 #[cfg(test)]
 mod tests;
@@ -55,3 +56,4 @@ pub use prompt_context::{Carried, NoContext, PromptContext};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip};
 pub use toolbox::Toolbox;
+pub use zone::{TIMEZONE, host_zone, zone};

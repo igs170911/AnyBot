@@ -12,6 +12,7 @@ pub mod needs;
 mod rules;
 mod sandbox;
 mod settings;
+mod zone;
 
 pub use agents::{AGENTS, AgentKind, agent_kind};
 pub use bots::{
@@ -39,6 +40,7 @@ pub use sandbox::{SandboxRules, expand_pattern, glob_match, name_match};
 pub use settings::{
     CUT_SETTINGS, Group, SETTINGS, Scope, SettingDef, SettingError, SettingKind, find, validate,
 };
+pub use zone::Zone;
 
 /// Product name shown to users.
 pub const PRODUCT_NAME: &str = "AnyBot";

@@ -68,6 +68,18 @@ async fn setting_rejects_bad_value_and_key() {
     );
 }
 
+// FR-set-14
+/// A time zone only from the list: a misspelt one is refused with its code.
+#[tokio::test]
+async fn a_misspelt_time_zone_is_refused() {
+    let mut a = login("settings_tz").await;
+    let r = put(&mut a, "system.timezone", json!("Asia/Taipe")).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST);
+    assert_eq!(r.json["code"], "setting_bad_timezone");
+    let r = put(&mut a, "system.timezone", json!("Asia/Taipei")).await;
+    assert_eq!(r.json, json!({"value": "Asia/Taipei", "source": "system"}));
+}
+
 #[tokio::test]
 async fn system_setting_is_shared() {
     let mut a = login("settings_system").await;
