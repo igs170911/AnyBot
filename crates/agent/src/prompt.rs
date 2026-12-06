@@ -46,6 +46,24 @@ fn text_of(e: &Event) -> Option<String> {
     (!t.trim().is_empty()).then(|| t.to_owned())
 }
 
+/// AnyBot's own hint to the model, as a user message.
+fn hint(calls: &mut steps::Calls, out: &mut Vec<Message>, e: &Event) {
+    calls.flush(out);
+    if let Some(t) = text_of(e) {
+        push(out, Role::User, t);
+    }
+}
+
+/// A message brought from the old version: the person's words or the Bot's reply (wiki 22).
+fn push_imported(calls: &mut steps::Calls, out: &mut Vec<Message>, e: &Event) {
+    calls.flush(out);
+    let Some(t) = text_of(e) else { return };
+    let user = serde_json::from_str::<Value>(&e.data.body)
+        .ok()
+        .is_some_and(|v| v.get("role").and_then(Value::as_str) == Some("user"));
+    push(out, if user { Role::User } else { Role::Assistant }, t);
+}
+
 fn speaker_of(e: &Event) -> Option<i64> {
     serde_json::from_str::<Value>(&e.data.body)
         .ok()?
@@ -217,12 +235,7 @@ fn build(
                 "step.model" => calls.step(e, replay.model, &mut out),
                 "tool.started" => calls.began(e),
                 "tool.finished" => calls.finished(e, collapse, files, &mut out),
-                "loop.hint" => {
-                    calls.flush(&mut out);
-                    if let Some(t) = text_of(e) {
-                        push(&mut out, Role::User, t);
-                    }
-                }
+                "loop.hint" => hint(&mut calls, &mut out, e),
                 _ => {}
             }
         }
@@ -254,6 +267,7 @@ fn build(
                     push_parts(&mut out, Role::User, parts);
                 }
             }
+            "chat.imported" => push_imported(&mut calls, &mut out, e),
             "text.done" => {
                 calls.flush(&mut out);
                 if redone {

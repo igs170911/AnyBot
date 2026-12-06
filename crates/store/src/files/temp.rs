@@ -40,24 +40,51 @@ impl Db {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             drop(stmt);
             for (id, blob) in &rows {
-                conn.execute("DELETE FROM file_views WHERE file_id = ?1", [id])?;
-                conn.execute("DELETE FROM files WHERE id = ?1", [id])?;
-                let used: Option<i64> = conn
-                    .query_row(
-                        "SELECT 1 FROM attachments WHERE blob = ?1 OR id = ?1
-                         UNION SELECT 1 FROM files WHERE blob = ?1 LIMIT 1",
-                        params![blob],
-                        |r| r.get(0),
-                    )
-                    .optional()?;
-                if used.is_none() {
-                    let _ = std::fs::remove_file(dir.join(blob));
-                }
+                drop_file(conn, &dir, id, blob)?;
             }
             Ok(rows.len())
         })
         .await
     }
+
+    /// Remove one file: its row, views and bytes (bytes shared with another
+    /// file or an attachment stay). Taking an import back uses it. `false` if
+    /// there is no such file.
+    pub async fn delete_file(&self, id: &str) -> Result<bool> {
+        let dir = self.files_folder();
+        let id = id.to_owned();
+        self.write(move |conn| {
+            let blob: Option<String> = conn
+                .query_row("SELECT blob FROM files WHERE id = ?1", [&id], |r| r.get(0))
+                .optional()?;
+            let Some(blob) = blob else { return Ok(false) };
+            drop_file(conn, &dir, &id, &blob)?;
+            Ok(true)
+        })
+        .await
+    }
+}
+
+fn drop_file(
+    conn: &rusqlite::Connection,
+    dir: &std::path::Path,
+    id: &str,
+    blob: &str,
+) -> Result<()> {
+    conn.execute("DELETE FROM file_views WHERE file_id = ?1", [id])?;
+    conn.execute("DELETE FROM files WHERE id = ?1", [id])?;
+    let used: Option<i64> = conn
+        .query_row(
+            "SELECT 1 FROM attachments WHERE blob = ?1 OR id = ?1
+             UNION SELECT 1 FROM files WHERE blob = ?1 LIMIT 1",
+            params![blob],
+            |r| r.get(0),
+        )
+        .optional()?;
+    if used.is_none() {
+        let _ = std::fs::remove_file(dir.join(blob));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -131,5 +158,18 @@ mod tests {
         assert!(db.file_path(&fresh).exists());
         assert!(db.get_file(&made.id).await.unwrap().is_some());
         assert!(db.file_path(&made).exists());
+    }
+
+    #[tokio::test]
+    async fn delete_file_takes_the_row_and_unshared_bytes() {
+        let dir = temp_dir("files-delete");
+        let db = Db::open(&dir).unwrap();
+        let p = dir.join("x");
+        std::fs::write(&p, b"page").unwrap();
+        let f = db.import_file(p, new("page.md"), true).await.unwrap();
+        assert!(db.delete_file(&f.id).await.unwrap());
+        assert!(db.get_file(&f.id).await.unwrap().is_none());
+        assert!(!db.file_path(&f).exists());
+        assert!(!db.delete_file(&f.id).await.unwrap());
     }
 }

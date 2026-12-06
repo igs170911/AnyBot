@@ -19,6 +19,7 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod imports;
 mod integrity;
 mod jobs;
 mod legacy;
@@ -65,6 +66,7 @@ pub use gate::{GateRule, Hook, NewGateRule, Proposed, TEMPLATE as GATE_TEMPLATE,
 pub use groups::Group;
 pub use history::{Change, change_json};
 pub use https::{CertRole, CertRow};
+pub use imports::{ImportBatch, ImportItem};
 pub use jobs::Job;
 #[cfg(any(test, feature = "test-support"))]
 pub use legacy::write_old_memory_db;

@@ -9,7 +9,7 @@ pub use steps::{Card, LoopView, ResumeTool, StepItem};
 
 use std::collections::HashMap;
 
-use bot::{apply, bot_item, react, regenerate};
+use bot::{apply, bot_item, imported, react, regenerate};
 
 use anybot_store::Event;
 use serde::Serialize;
@@ -278,6 +278,10 @@ pub fn project(events: &[Event]) -> Vec<Item> {
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
             });
+            continue;
+        }
+        if e.data.kind == "chat.imported" {
+            items.push(imported(e));
             continue;
         }
         if e.data.kind == "chat.notice" {

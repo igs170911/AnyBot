@@ -23,7 +23,7 @@ const fn ev(kind: &'static str, doc: &'static str, fields: &'static [Field]) -> 
     }
 }
 
-const CHAT: [EventDef; 6] = [
+const CHAT: [EventDef; 7] = [
     ev(
         "chat.user",
         "a message of the person; starts a task",
@@ -34,6 +34,16 @@ const CHAT: [EventDef; 6] = [
             opt("interjected", Bool),
             opt("asked_by", ASKED_BY),
             opt("canvas", CANVAS),
+        ],
+    ),
+    ev(
+        "chat.imported",
+        "a message brought from the old version (wiki 22): who wrote it, its words, its own time and the tools a reply used, one line each",
+        &[
+            f("role", Ts("\"user\" | \"bot\"")),
+            f("text", Str),
+            f("at", Int),
+            opt("tools", Strs),
         ],
     ),
     ev(

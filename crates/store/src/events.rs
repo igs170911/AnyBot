@@ -130,7 +130,9 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
 /// Add the text of a chat message or a finished reply to the search index,
 /// in the transaction of the event itself.
 fn index_text(tx: &Transaction<'_>, seq: u64, e: &NewEvent) -> Result<()> {
-    let (Some(thread), "chat.user" | "text.done") = (e.thread_id, e.kind.as_str()) else {
+    let (Some(thread), "chat.user" | "text.done" | "chat.imported") =
+        (e.thread_id, e.kind.as_str())
+    else {
         return Ok(());
     };
     let text = serde_json::from_str::<serde_json::Value>(&e.body)
