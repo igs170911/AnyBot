@@ -57,8 +57,11 @@ fn dispatch(text: &str, pending: &Pending, events: &broadcast::Sender<Event>) {
         let tx = pending.lock().ok().and_then(|mut m| m.remove(&id));
         if let Some(tx) = tx {
             let reply = match v.get("error") {
+                // DevTools: {error: {message}}; WebDriver BiDi: {error: "code", message}
                 Some(e) => Err(Error::Cdp(
                     e.get("message")
+                        .or_else(|| v.get("message"))
+                        .or(Some(e))
                         .and_then(Value::as_str)
                         .unwrap_or("error")
                         .to_owned(),

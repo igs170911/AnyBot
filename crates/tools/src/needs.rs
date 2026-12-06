@@ -6,7 +6,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use anybot_core::needs::{Find, MANAGERS, NeedDef, PYTHON_DIR, need, needs_for};
+use anybot_core::needs::{
+    FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, need, needs_for,
+};
 use serde::{Deserialize, Serialize};
 
 /// Where to look: the root the system paths are under (`/`, or a test's fake
@@ -96,7 +98,22 @@ fn is_program(p: &Path) -> bool {
 
 /// The program of the need `id` (`browser`, `libreoffice`, `python`), best first, if this computer has one.
 pub fn find_program(id: &str, probe: &Probe) -> Option<PathBuf> {
-    let (names, dirs, mac): (&[&str], &[&str], &[&str]) = match need(id)?.find {
+    find_by(&need(id)?.find, probe)
+}
+
+/// Firefox, the system browser a Bot may use when there is no Chromium-family one.
+pub fn find_firefox(probe: &Probe) -> Option<PathBuf> {
+    find_by(&FIREFOX, probe)
+}
+
+/// Safari's WebDriver (a Mac has it built in).
+pub fn find_safaridriver(probe: &Probe) -> Option<PathBuf> {
+    find_by(&SAFARI_DRIVER, probe)
+}
+
+/// A program looked for by `find` (a need's, or one of the system browsers'), best first.
+pub fn find_by(find: &Find, probe: &Probe) -> Option<PathBuf> {
+    let (names, dirs, mac): (&[&str], &[&str], &[&str]) = match *find {
         Find::Program { names, dirs, mac } => (names, dirs, mac),
         Find::Python { names, dirs, .. } => (names, dirs, &[]),
         _ => return None,

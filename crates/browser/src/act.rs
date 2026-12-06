@@ -17,7 +17,7 @@ mod nav;
 mod secret;
 mod see;
 mod step;
-pub(crate) use nav::normalize;
+pub(crate) use nav::{normalize, open_wait};
 #[cfg(test)]
 mod tests;
 
@@ -53,12 +53,12 @@ pub struct Snapshot {
 impl Snapshot {
     /// Look at `page` now; a page that cannot be read gives an empty snapshot.
     pub async fn of(page: &Page) -> Self {
-        let v = page
-            .evaluate(
-                "[location.href, document.title, (document.body && document.body.innerText) || '']",
-            )
-            .await
-            .unwrap_or(Value::Null);
+        let v = page.evaluate(LOOK).await.unwrap_or(Value::Null);
+        Self::parse(&v)
+    }
+
+    /// The snapshot of what [`LOOK`] gave: address, title and text.
+    pub fn parse(v: &Value) -> Self {
         let s = |i: usize| v.get(i).and_then(Value::as_str).unwrap_or("").to_owned();
         Self {
             url: s(0),
@@ -66,35 +66,49 @@ impl Snapshot {
             lines: s(2).lines().map(|l| l.trim().to_owned()).collect(),
         }
     }
+
+    /// The address and the title.
+    pub fn address_title(&self) -> (String, String) {
+        (self.url.clone(), self.title.clone())
+    }
+
+    /// What changed from `before` to this one: the address, the title and the text that is new.
+    pub fn changes_since(&self, before: &Self) -> String {
+        let now = self;
+        let mut parts = Vec::new();
+        if now.url != before.url {
+            parts.push(words::now_at(&now.url));
+        }
+        if now.title != before.title {
+            parts.push(words::title_now(&now.title));
+        }
+        let mut fresh: Vec<&str> = now
+            .lines
+            .iter()
+            .filter(|l| !l.is_empty() && !before.lines.contains(*l))
+            .map(String::as_str)
+            .collect();
+        fresh.sort_unstable();
+        let joined = fresh.join("\n");
+        if !joined.is_empty() {
+            let cut: String = joined.chars().take(NEW_TEXT_MAX).collect();
+            parts.push(words::new_text(&cut));
+        }
+        if parts.is_empty() {
+            words::NO_CHANGE.to_owned()
+        } else {
+            parts.join("\n")
+        }
+    }
 }
+
+/// The script a snapshot is made of: address, title, text.
+pub const LOOK: &str =
+    "[location.href, document.title, (document.body && document.body.innerText) || '']";
 
 /// What changed on `page` since `before`: the address, the title and the text that is new.
 pub async fn changes(page: &Page, before: &Snapshot) -> String {
-    let now = Snapshot::of(page).await;
-    let mut parts = Vec::new();
-    if now.url != before.url {
-        parts.push(words::now_at(&now.url));
-    }
-    if now.title != before.title {
-        parts.push(words::title_now(&now.title));
-    }
-    let mut fresh: Vec<&str> = now
-        .lines
-        .iter()
-        .filter(|l| !l.is_empty() && !before.lines.contains(*l))
-        .map(String::as_str)
-        .collect();
-    fresh.sort_unstable();
-    let joined = fresh.join("\n");
-    if !joined.is_empty() {
-        let cut: String = joined.chars().take(NEW_TEXT_MAX).collect();
-        parts.push(words::new_text(&cut));
-    }
-    if parts.is_empty() {
-        words::NO_CHANGE.to_owned()
-    } else {
-        parts.join("\n")
-    }
+    Snapshot::of(page).await.changes_since(before)
 }
 
 /// Wait for the page to settle and say what changed; a dialog that opened is the thing to report.
@@ -111,9 +125,34 @@ pub async fn report(page: &Page, before: &Snapshot) -> String {
     out
 }
 
+/// The system browser (Safari, Firefox) this call goes to, when the machine has no Chromium-family
+/// one: an `open` finds out (asking the person once), and the calls after it follow that.
+async fn system_for(
+    browser: &Browser,
+    action: &str,
+    ctx: &ToolContext,
+) -> Result<Option<crate::sys::Kind>> {
+    if browser.executable().is_some() {
+        return Ok(None);
+    }
+    if action == "open" && !browser.system_open().await {
+        return match browser.pick(ctx).await? {
+            crate::provide::Got::System(kind) => Ok(Some(kind)),
+            crate::provide::Got::Exe(_) => Ok(None),
+        };
+    }
+    Ok(match browser.system_open().await {
+        true => browser.system_kind(),
+        false => None,
+    })
+}
+
 /// Run the action `args.action` names.
 pub async fn dispatch(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<ToolOutput> {
     let action = arg(args, "action").unwrap_or("open");
+    if let Some(kind) = system_for(browser, action, ctx).await? {
+        return crate::sys::run(browser, kind, action, args, ctx).await;
+    }
     match action {
         "open" | "back" | "tabs" | "wait" => nav::run(browser, action, args, ctx).await,
         "read" | "screenshot" => see::run(browser, action, args, ctx).await,

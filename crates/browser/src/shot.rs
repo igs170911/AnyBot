@@ -16,8 +16,8 @@ pub const MAX_WIDTH: f64 = 1280.0;
 /// Pages taller than this are cut (FR-br-8).
 pub const MAX_HEIGHT: f64 = 4000.0;
 
-const BOXES: &str = include_str!("js/shot.js");
-const MASK: &str = include_str!("js/mask.js");
+pub(crate) const BOXES: &str = include_str!("js/shot.js");
+pub(crate) const MASK: &str = include_str!("js/mask.js");
 
 /// Turn the black blocks over password and card fields on or off (FR-sec-12).
 async fn mask(page: &Page, on: bool) -> Result<Value> {
@@ -103,6 +103,16 @@ fn smaller(png: Vec<u8>, jpeg: Vec<u8>) -> (Vec<u8>, &'static str) {
 /// Take the shot and hand it to the chat as a file.
 pub async fn screenshot(page: &Page, ctx: &ToolContext, boxes: bool) -> Result<ToolOutput> {
     let (png, jpeg) = capture(page, boxes).await?;
+    deliver(ctx, png, jpeg, boxes).await
+}
+
+/// Hand a shot (a PNG, and a JPEG of it when there is one) to the chat as a file.
+pub(crate) async fn deliver(
+    ctx: &ToolContext,
+    png: Vec<u8>,
+    jpeg: Vec<u8>,
+    boxes: bool,
+) -> Result<ToolOutput> {
     let (w, h) = png_size(&png).ok_or_else(|| Error::Other(words::SHOT_NOTHING.to_owned()))?;
     let dir = ctx.db.files_folder();
     tokio::fs::create_dir_all(&dir)

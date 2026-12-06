@@ -403,3 +403,30 @@ pub fn search_result(query: &str, source: &str, hits: &[crate::search::Hit]) -> 
 }
 
 pub const FETCH_VIA_BROWSER: &str = "（直接讀被擋或是空的，這是用 Bot 的瀏覽器讀到的）";
+
+// The system browser (Safari, Firefox) as the fallback (#665).
+
+pub const SAFARI_OFF: &str = "Safari 還沒允許遠端自動化，沒辦法開；請使用者在 Safari 的「設定 › 進階」勾選顯示開發者功能，再到「開發」選單勾選「允許遠端自動化」，或先用 web_fetch 讀公開網頁。";
+
+pub const SAFARI_SKIPPED: &str =
+    "使用者先不開 Safari 的遠端自動化，這次沒辦法開；只是讀公開網頁的話，改用 web_fetch。";
+
+/// An action only a Chrome-family browser does; `offered` is whether the person was asked about downloading one.
+pub fn needs_chrome(action: &str, offered: bool) -> String {
+    let tail = if offered {
+        "已經問過使用者要不要下載 Chromium；沒有下載，這個動作這次做不到。"
+    } else {
+        "只是讀公開網頁的話，改用 web_fetch；要做這個動作，請使用者裝一個 Chrome 類瀏覽器。"
+    };
+    format!("這個動作（{action}）要 Chrome 類瀏覽器，系統的 Safari／Firefox 做不到。{tail}")
+}
+
+pub const CHROME_READY: &str =
+    "已下載 Chromium。請重新用 open 開網址再做這個動作（之前開的頁面沒有了）。";
+
+pub const SEND_NEEDS_CHROME: &str =
+    "發布前要檢查內容，這一步要 Chrome 類瀏覽器；系統的 Safari／Firefox 不送出。";
+
+pub fn sys_scrolled(y: i64, max: i64) -> String {
+    format!("已捲動，現在在 {y} 像素處（最多 {max}）")
+}

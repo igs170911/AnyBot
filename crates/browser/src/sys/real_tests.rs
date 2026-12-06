@@ -1,0 +1,53 @@
+//! The machine's own Firefox and Safari against a real public page (run by hand or by
+//! `make check-all`; a machine without that browser says so and skips).
+
+use std::sync::Arc;
+
+use anybot_store::Target;
+use anybot_tools::Questions;
+use anybot_tools::test_support::{AllowAll, setup};
+use serde_json::json;
+
+use super::Kind;
+use crate::act::dispatch;
+use crate::pool::Browser;
+
+fn nothing() -> Option<std::path::PathBuf> {
+    None
+}
+
+async fn reads_example(kind: Kind) {
+    if kind.program().is_none() {
+        eprintln!("skipping: no {} on this machine", kind.name());
+        return;
+    }
+    let s = setup(&format!("real-sys-{}", kind.name()), 0).await;
+    let browser = Browser::new(s.db.clone(), Arc::new(AllowAll))
+        .with_finder(nothing)
+        .with_questions(Questions::default())
+        .with_system_kind(kind == Kind::Safari);
+    s.db.set_setting("browser.source", Target::System, json!("system"), "browser")
+        .await
+        .unwrap();
+    let (ctx, _stop) = s.ctx("real-1");
+    let open = json!({ "action": "open", "url": "https://example.com/" });
+    let opened = dispatch(&browser, &open, &ctx).await;
+    let read = dispatch(&browser, &json!({ "action": "read" }), &ctx).await;
+    browser.shutdown_all().await;
+    let opened = opened.unwrap();
+    assert!(!opened.is_error, "{}", opened.text);
+    let read = read.unwrap();
+    assert!(read.text.contains("Example Domain"), "{}", read.text);
+}
+
+#[tokio::test]
+#[ignore = "starts the machine's own Firefox and opens a real page"]
+async fn real_firefox_reads_example_com() {
+    reads_example(Kind::Firefox).await;
+}
+
+#[tokio::test]
+#[ignore = "starts the machine's own Safari and opens a real page; needs Allow Remote Automation"]
+async fn real_safari_reads_example_com() {
+    reads_example(Kind::Safari).await;
+}

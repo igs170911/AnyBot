@@ -39,6 +39,9 @@ pub enum Error {
     /// The address the person typed was not opened; the reason as a code for the page (`@i18n:…`).
     #[error("{0}")]
     Refused(String),
+    /// Safari does not allow remote automation yet (the person turns it on once, in Safari).
+    #[error("Safari does not allow remote automation")]
+    SafariOff,
     /// The database failed.
     #[error("database: {0}")]
     Store(String),
