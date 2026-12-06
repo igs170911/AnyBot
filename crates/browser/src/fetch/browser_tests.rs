@@ -191,3 +191,25 @@ async fn when_the_browser_is_refused_too_the_first_reason_is_kept() {
     assert!(out.is_error && out.text.contains("403"), "{}", out.text);
     browser.shutdown_all().await;
 }
+
+// FR-set-35
+#[tokio::test]
+async fn the_browser_tool_is_ready_only_with_a_browser_installed() {
+    let s = setup("browser-ready", 0).await;
+    let gone = s.db.path().with_file_name("no-such-browser");
+    let browser = Browser::new(s.db.clone(), Arc::new(AllowAll)).with_executable(gone);
+    let check: Arc<dyn anybot_tools::PermitCheck> = Arc::new(anybot_tools::RefuseAll);
+    let tools = browser.tools(&check);
+    let tool = tools.iter().find(|t| t.name() == "browser").unwrap();
+    assert!(!tool.ready());
+    let here = s.db.path().to_path_buf();
+    let browser = Browser::new(s.db, Arc::new(AllowAll)).with_executable(here);
+    let tools = browser.tools(&check);
+    assert!(
+        tools
+            .iter()
+            .find(|t| t.name() == "browser")
+            .unwrap()
+            .ready()
+    );
+}

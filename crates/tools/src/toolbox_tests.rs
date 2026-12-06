@@ -180,3 +180,41 @@ async fn offered_tools_carry_the_notes_of_the_tools_that_are_also_offered() {
         "registration order is kept"
     );
 }
+
+struct Unready;
+
+impl Tool for Unready {
+    fn name(&self) -> &str {
+        "needs_a_program"
+    }
+    fn description(&self) -> &str {
+        "x"
+    }
+    fn schema(&self) -> Value {
+        json!({ "type": "object" })
+    }
+    fn ready(&self) -> bool {
+        false
+    }
+    fn run(&self, _args: Value, _ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
+        Box::pin(async { ToolOutput::ok("x") })
+    }
+}
+
+// FR-set-35
+#[tokio::test]
+async fn a_tool_this_computer_cannot_run_is_not_offered() {
+    let s = setup("toolbox-unready", 1).await;
+    let b = Toolbox::default().with_tools([
+        Arc::new(Unready) as Arc<dyn Tool>,
+        Arc::new(Named("n", "d")),
+    ]);
+    let names: Vec<String> = b
+        .offered(&s.db, s.bot)
+        .await
+        .iter()
+        .map(|t| t.name().to_owned())
+        .collect();
+    assert!(names.contains(&"n".to_owned()));
+    assert!(!names.contains(&"needs_a_program".to_owned()));
+}

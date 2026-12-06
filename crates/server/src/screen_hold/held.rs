@@ -44,6 +44,9 @@ impl Tool for HeldComputer {
     fn kind(&self) -> Option<&'static str> {
         self.inner.kind()
     }
+    fn ready(&self) -> bool {
+        self.inner.ready()
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             match self.hold.pass(HOST_ID, &args, &ctx).await {

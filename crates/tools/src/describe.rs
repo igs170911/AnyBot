@@ -66,6 +66,9 @@ impl Tool for Shown {
     fn kind(&self) -> Option<&'static str> {
         self.tool.kind()
     }
+    fn ready(&self) -> bool {
+        self.tool.ready()
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         self.tool.run(args, ctx)
     }
