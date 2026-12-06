@@ -61,6 +61,27 @@ export type ProbeRow = {
   brought: boolean;
 };
 
+/** A point of the memory map (FR-mem-35). */
+export type MapNode = {
+  id: number;
+  title: string;
+  kind: NoteKind;
+  scope: NoteScope;
+  owner_bot: number | null;
+  chunks: number;
+  uses: number;
+  created_ms: number;
+  updated_ms: number;
+};
+
+/** The memory map: points, `[[links]]` and pairs alike in meaning `[a, b, score]` (FR-mem-36). */
+export type MapData = {
+  nodes: MapNode[];
+  links: [number, number][];
+  similar: [number, number, number][];
+  meaning: MeaningState;
+};
+
 export type ProbeResult = {
   meaning: MeaningState;
   min_score: number;
@@ -174,6 +195,18 @@ export const memoryApi = {
   },
   keepBoth: (a: number, b: number) =>
     request<{ ok: boolean }>("POST", "/memory/keep", { a, b }),
+  /** Notes that match `q` (words and meaning), as `bot` sees them (every note without). */
+  search: (q: string, bot?: number) => {
+    const p = new URLSearchParams({ q, scope: "any" });
+    if (bot !== undefined) p.set("bot", String(bot));
+    return request<MemoryList>("GET", `/memory?${p}`);
+  },
+  /** The memory map, as `bot` sees it (every note without). */
+  map: (bot?: number) =>
+    request<MapData>(
+      "GET",
+      `/memory/map${bot === undefined ? "" : `?bot=${bot}`}`,
+    ),
   /** The search test bench: what `q` finds, step by step. */
   probe: (q: string, bot?: number) =>
     request<ProbeResult>("POST", "/memory/probe", { q, bot }),

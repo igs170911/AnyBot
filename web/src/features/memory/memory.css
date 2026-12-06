@@ -38,3 +38,24 @@
   gap: var(--s1);
   margin-top: var(--s2);
 }
+
+.mem-map-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.mem-map-tools .ui-slider {
+  flex: 1;
+  min-width: 120px;
+}
+
+.mem-map-canvas {
+  display: block;
+  width: 100%;
+  height: 64vh;
+  min-height: 320px;
+  touch-action: none;
+  cursor: grab;
+}

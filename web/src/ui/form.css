@@ -149,3 +149,8 @@
   accent-color: var(--acc);
   cursor: pointer;
 }
+
+/* the field has its own clear button: hide the browser's */
+.ui-search input::-webkit-search-cancel-button {
+  appearance: none;
+}

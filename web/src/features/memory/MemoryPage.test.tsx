@@ -211,3 +211,25 @@ describe("MemoryPage", () => {
     expect(await screen.findByText("還沒有記憶")).toBeTruthy();
   });
 });
+
+describe("MemoryPage search by meaning", () => {
+  // FR-mem-10: the state shows and is looked at again until it is ready
+  it("shows_the_state_and_looks_again_until_ready", async () => {
+    const listing = setup();
+    const at = (state: "indexing" | "ready") => ({
+      ...list([note()]),
+      stats: {
+        ...list([note()]).stats,
+        meaning: { state, done: state === "ready" ? 3 : 1, total: 3 },
+      },
+    });
+    listing
+      .mockResolvedValueOnce(at("indexing"))
+      .mockResolvedValue(at("ready"));
+    render(<MemoryPage />);
+    expect(await screen.findByText(/意思搜尋：建索引 1／3 段/)).toBeTruthy();
+    expect(
+      await screen.findByText(/意思搜尋：就緒/, {}, { timeout: 5000 }),
+    ).toBeTruthy();
+  });
+});

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Trash2,
   User,
+  Waypoints,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
@@ -27,6 +28,7 @@ import { Button } from "../../ui/Button";
 import { EmptyState } from "../../ui/EmptyState";
 import { ErrorNote } from "../../ui/ErrorNote";
 import { FilterBar } from "../../ui/FilterBar";
+import { IconButton } from "../../ui/IconButton";
 import { ListRow } from "../../ui/ListRow";
 import { NoteEditDialog } from "../../ui/NoteEditDialog";
 import { useNoteDelete } from "../../ui/noteDelete";
@@ -207,6 +209,17 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
       }),
     [],
   );
+  // search by meaning is getting ready in the background: look again until it is
+  const meaning = data?.stats.meaning?.state;
+  const coming =
+    meaning === "fetching" ||
+    meaning === "indexing" ||
+    (meaning === "waiting" && (data?.stats.chunks ?? 0) > 0);
+  useEffect(() => {
+    if (!coming) return;
+    const id = setInterval(() => again.current(), 3000);
+    return () => clearInterval(id);
+  }, [coming]);
   const add = async () => {
     const body = text.trim();
     if (!body) return;
@@ -304,6 +317,15 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
             label={t("memory.list.search")}
             value={filter.q}
             onChange={(q) => setFilter({ ...filter, q })}
+          />
+        }
+        tools={
+          <IconButton
+            icon={Waypoints}
+            label={t("memory.map.open")}
+            onClick={() => {
+              location.hash = "#/memory/map";
+            }}
           />
         }
       />

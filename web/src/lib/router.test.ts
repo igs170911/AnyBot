@@ -33,6 +33,16 @@ describe("router", () => {
       view: "memory",
       note: 7,
     });
+    expect(parseRoute("#/memory/map")).toEqual({
+      page: "chat",
+      view: "memory",
+      memoryMap: [],
+    });
+    expect(parseRoute("#/memory/map/3,x,9")).toEqual({
+      page: "chat",
+      view: "memory",
+      memoryMap: [3, 9],
+    });
     expect(parseRoute("#/memory/bot/3")).toEqual({
       page: "chat",
       view: "memory",

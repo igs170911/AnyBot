@@ -87,7 +87,7 @@ export function Probe({ bot }: { bot?: number }) {
                   ? `${r.title} › ${r.heading}`
                   : r.title
               }
-              meta={[r.text, ...stepText(r)]}
+              meta={stepText(r)}
               status={
                 r.brought ? (
                   <StatusPill status="ok">

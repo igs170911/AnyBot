@@ -104,6 +104,22 @@ export const memory: Messages["memory"] = {
     ready: "Search by meaning: ready",
     failed: "Search by meaning: the model did not install; words only for now",
   },
+  map: {
+    title: "Memory map",
+    open: "Memory map",
+    onMap: "See on the map",
+    label: "Memory map: each point is a note",
+    allBots: "All Bots",
+    dashed: "Dashed lines for alike",
+    threshold: "Alike from {n}",
+    timeline: "Timeline: up to {when}",
+    search: "Find on the map",
+    empty: "No notes yet",
+    legend:
+      "Orange = people · blue = projects · green = topics · grey = journal · solid = links, dashed = alike in meaning",
+    loadFailed: "Could not load the map",
+    lit: "{n} lit up",
+  },
   probe: {
     title: "Search test bench",
     label: "Type a sentence to see which chunks it finds",
