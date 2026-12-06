@@ -4,6 +4,7 @@
 //! about 35 ms). Until the model is ready the memory searches by words only.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
@@ -64,6 +65,8 @@ pub struct Semantic {
     lists: RwLock<Lists>,
     /// The chunks each note had when its list was last worked out; `None` before the kept lists are read.
     sigs: Mutex<Option<HashMap<i64, Vec<i64>>>>,
+    /// The vectors in memory changed since the lists were last looked at.
+    dirty: AtomicBool,
 }
 
 impl std::fmt::Debug for Semantic {
@@ -83,6 +86,7 @@ impl Semantic {
             wake: Notify::new(),
             lists: RwLock::new(Lists::new()),
             sigs: Mutex::new(None),
+            dirty: AtomicBool::new(true),
         })
     }
 
@@ -141,7 +145,10 @@ impl Semantic {
             // chunks were changed or deleted: their rows are gone from the database
             self.reload(&model).await.map_err(|e| e.to_string())?;
         }
-        self.refresh_similar().await.map_err(|e| e.to_string())
+        if self.dirty.swap(false, Ordering::Relaxed) {
+            self.refresh_similar().await.map_err(|e| e.to_string())?;
+        }
+        Ok(())
     }
 
     /// Work out again the most-alike lists of the notes whose chunks changed (FR-mem-36).
@@ -215,6 +222,7 @@ impl Semantic {
         if let Ok(mut i) = self.index.write() {
             *i = index;
         }
+        self.dirty.store(true, Ordering::Relaxed);
         Ok(())
     }
 
@@ -239,6 +247,7 @@ impl Semantic {
                 i.push(t.chunk_id, t.note_id, v);
             }
         }
+        self.dirty.store(true, Ordering::Relaxed);
         Ok(todo.len())
     }
 
