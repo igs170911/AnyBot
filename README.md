@@ -14,7 +14,8 @@ Bot 可以呼叫不同的模型服務、讀寫檔案、跑指令，每一步都�
 | `make check-fast` | commit 前的全部檢查（格式、clippy、測試、網頁型別和測試、依賴方向…），要在 2 分鐘內 |
 | `make check` | check-fast 再加文件連結、doctest、沒用到的依賴；交票前跑 |
 | `make e2e` | 端對端（Playwright，自己起暫時的伺服器）；截圖在 `target/screens/` |
-| `make desktop` | 建桌面殼（Mac 出 `AnyBot.app`，Linux 出 `anybot-desktop`），在 `target/desktop/release/` |
+| `make install`（`make uninstall` 移除） | Linux 一次裝好：App 選單出現「AnyBot 2」，主機在背景跑（登入就啟動），點圖示直接打開 |
+| `make desktop` | 建桌面版（Mac 出 `AnyBot.app`，Linux 出 `anybot-desktop`），主機程式 `anybot-host` 放在旁邊：這台沒有 AnyBot 在跑就自己啟動，不用連別台；在 `target/desktop/release/` |
 | `make stop` | 停掉這個 repo 的 `target/` 底下跑起來的程式 |
 
 裝到一台電腦：`sh install.sh`（`app` 自己用、`hands <主機> <配對碼>` 當手腳、`needs` 只補需要的東西、`--print` 看這台的 JSON、`--dry-run` 只看不做；`--bin 執行檔` 或 `--from 發行網址`（讀和自動更新同一份 `latest.json`，核對 SHA-256））；需要的東西清單在 `crates/core/src/needs.rs`，改了跑 `make gen-types` 更新 `install.sh` 裡那一段。
@@ -51,7 +52,7 @@ web/
   src/features/  一個功能一個資料夾
   src/theme/     設計變數；src/avatar/ 像素頭像；src/i18n/ 畫面文字
   e2e/           Playwright 規格
-desktop/         桌面殼（Tauri，自己的 cargo workspace）：原生視窗打開主機網站；`make desktop`
+desktop/         桌面殼（Tauri，自己的 cargo workspace）：原生視窗打開主機網站，這台沒有 AnyBot 在跑就啟動旁邊的 `anybot-host`；`make desktop`
 scripts/         檢查、e2e、停止、worktree、Leantime 的腳本
 docs/            給 agent 看的規範和架構說明
 ```

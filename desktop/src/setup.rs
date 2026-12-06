@@ -6,6 +6,7 @@ use tauri::Url;
 
 use crate::catalog::{Lang, fill, text};
 use crate::host;
+use crate::local;
 use crate::probe::{Probe, probe};
 use crate::trust;
 
@@ -40,6 +41,19 @@ pub fn frame(lang: Lang, body: &str) -> String {
 
 /// The form: the address box (filled with `value`) and, under it, `message` if any.
 pub fn ask(lang: Lang, value: &str, message: Option<&str>) -> String {
+    ask_with(lang, value, message, beside().is_some())
+}
+
+/// [`ask`], with a 「用這台電腦」 link when the host program is beside the shell.
+pub fn ask_with(lang: Lang, value: &str, message: Option<&str>, local: bool) -> String {
+    let here = if local {
+        format!(
+            "<p class=\"small\"><a href=\"local\">{}</a></p>",
+            esc(text(lang, "setup.local"))
+        )
+    } else {
+        String::new()
+    };
     let note = message.map_or_else(String::new, |m| {
         format!("<p class=\"error\" role=\"alert\">{}</p>", esc(m))
     });
@@ -50,7 +64,7 @@ pub fn ask(lang: Lang, value: &str, message: Option<&str>) -> String {
              <form action=\"connect\" method=\"get\">\
              <label>{label}<input name=\"address\" value=\"{value}\" placeholder=\"{ph}\" \
              autofocus required autocapitalize=\"off\" spellcheck=\"false\"></label>{note}\
-             <button type=\"submit\">{go}</button></form>",
+             <button type=\"submit\">{go}</button></form>{here}",
             title = esc(text(lang, "setup.title")),
             lead = esc(text(lang, "setup.lead")),
             label = esc(text(lang, "setup.address")),
@@ -82,11 +96,43 @@ pub fn connect(lang: Lang, dir: &Path, query: &str) -> Reply {
     answer(lang, dir, &typed, &url, probe(&url))
 }
 
-/// The shell starts: open the remembered host if it still answers, else ask.
+/// The shell starts: open the remembered host if it still answers; with none
+/// remembered, the AnyBot on this computer (started from the program beside
+/// the shell when it is not running yet); else ask.
 pub fn start(lang: Lang, dir: &Path) -> Reply {
-    match host::load(dir) {
-        Some(url) => answer(lang, dir, url.as_str(), &url, probe(&url)),
-        None => Reply::Page(ask(lang, "", None)),
+    start_with(lang, dir, local::here().as_ref(), beside().as_deref())
+}
+
+/// 「用這台電腦」: open (and start if needed) the AnyBot on this computer.
+pub fn use_local(lang: Lang, dir: &Path) -> Reply {
+    use_local_with(lang, dir, local::here().as_ref(), beside().as_deref())
+}
+
+fn beside() -> Option<std::path::PathBuf> {
+    local::host_beside(&std::env::current_exe().ok()?)
+}
+
+/// [`start`], with this computer's AnyBot at `here` and its program `exe`.
+pub fn start_with(lang: Lang, dir: &Path, here: Option<&Url>, exe: Option<&Path>) -> Reply {
+    if let Some(url) = host::load(dir) {
+        return answer(lang, dir, url.as_str(), &url, probe(&url));
+    }
+    match here.and_then(|u| local::ensure(u, exe)) {
+        Some(at) => answer(lang, dir, at.as_str(), &at, Probe::Ready(at.clone())),
+        None => Reply::Page(ask_with(lang, "", None, exe.is_some())),
+    }
+}
+
+/// [`use_local`], with this computer's AnyBot at `here` and its program `exe`.
+pub fn use_local_with(lang: Lang, dir: &Path, here: Option<&Url>, exe: Option<&Path>) -> Reply {
+    match here.and_then(|u| local::ensure(u, exe)) {
+        Some(at) => answer(lang, dir, at.as_str(), &at, Probe::Ready(at.clone())),
+        None => Reply::Page(ask_with(
+            lang,
+            "",
+            Some(text(lang, "setup.local_failed")),
+            exe.is_some(),
+        )),
     }
 }
 

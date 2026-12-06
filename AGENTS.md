@@ -177,7 +177,7 @@ web/src/
   theme/  avatar/
   features/<功能>/   一個功能一個資料夾，元件、css、測試放在一起
 web/e2e/<功能>.spec.ts   共用的登入等輔助在 helpers.ts
-desktop/     桌面殼（Tauri 2，M6-6）：自己一個 cargo workspace（不在 crates/*，主程式的建置、clippy、覆蓋率不拉進 Tauri），只打開主機網站；`make desktop` 建置
+desktop/     桌面殼（Tauri 2，M6-6）：自己一個 cargo workspace（不在 crates/*，主程式的建置、clippy、覆蓋率不拉進 Tauri），打開主機網站；`make desktop` 建置，主機程式 `anybot-host` 放在殼旁邊，這台沒有 AnyBot 在跑時殼自己啟動它（使用者 12-06：桌面版不用連別台也能用）
   src/catalog/               殼自己的字（設定小頁、系統匣），zh-TW／en
 scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wiki
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
@@ -199,7 +199,7 @@ docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）
 - 單元測試：短的放在同一個檔案的 `#[cfg(test)] mod tests`；長的放 `名稱/tests.rs`。跨模組或要起程序的測試放 `crates/<c>/tests/`。
 - 測試用的假伺服器和共用輔助函式放 `src/test_support.rs`（加 `#[cfg(test)]`）；錄好的資料放 `tests/fixtures/`。
 - SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）、`screen`（第一次要用時下載螢幕操作的底層，經 `update` 的 `Stage`）、`stream`（下載 Cisco 的編碼器一次，經 `update` 的 `Stage`；WebRTC 的 UDP）和 `update`（只連使用者設定的更新來源）；桌面殼 `desktop/` 只連使用者輸入的主機（試連、抓根憑證）。
-- `desktop/` 守同樣的 Rust 規則（`Cargo.toml` 的 `[lints]` 照抄 `[workspace.lints]`，`clippy.toml`、`rustfmt.toml` 用根目錄的）：改到它時 check-fast 跑 `make desktop-check`（fmt、clippy），`make check` 另跑 `make desktop-test`；它不依賴 `crates/` 的任何 crate，介面一律是主機網頁，殼只有「輸入主機位址」一頁。
+- `desktop/` 守同樣的 Rust 規則（`Cargo.toml` 的 `[lints]` 照抄 `[workspace.lints]`，`clippy.toml`、`rustfmt.toml` 用根目錄的）：改到它時 check-fast 跑 `make desktop-check`（fmt、clippy），`make check` 另跑 `make desktop-test`；它不依賴 `crates/` 的任何 crate，介面一律是主機網頁，殼只有「輸入主機位址／改用這台電腦」一頁。
 - 錯誤用每個 crate 自己的 `Error` 列舉（thiserror）；給人看的訊息用中文，寫在最靠近使用者的那一層。
 - 檔案快到 500 行、函式快到 80 行：照職責拆成子模組，不要硬擠。
 

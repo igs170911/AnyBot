@@ -6,6 +6,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("setup.address", "主機位址"),
     ("setup.placeholder", "例如 10.0.0.5:7700"),
     ("setup.connect", "連線"),
+    ("setup.local", "改用這台電腦"),
+    (
+        "setup.local_failed",
+        "這台電腦的 AnyBot 沒有啟動起來，請再試一次或輸入別台的位址",
+    ),
     ("setup.empty", "請輸入主機位址"),
     ("setup.bad", "看不懂這個位址：{address}"),
     (

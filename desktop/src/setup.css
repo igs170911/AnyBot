@@ -50,6 +50,7 @@ main {
 }
 h1 { margin: 0; font-size: var(--fs-page); font-weight: 600; }
 p { margin: 0; color: var(--sub); }
+form { display: grid; gap: var(--s3); }
 label { display: grid; gap: var(--s1); font-weight: 600; }
 input {
   font: inherit;

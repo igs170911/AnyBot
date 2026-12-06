@@ -9,6 +9,11 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("setup.address", "Host address"),
     ("setup.placeholder", "for example 10.0.0.5:7700"),
     ("setup.connect", "Connect"),
+    ("setup.local", "Use this computer"),
+    (
+        "setup.local_failed",
+        "The AnyBot on this computer did not start. Try again, or enter another host.",
+    ),
     ("setup.empty", "Enter the host's address"),
     ("setup.bad", "Not an address: {address}"),
     (

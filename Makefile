@@ -1,4 +1,4 @@
-.PHONY: desktop desktop-check desktop-test real-desktop paid release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
+.PHONY: install uninstall desktop desktop-check desktop-test real-desktop paid release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -66,7 +66,7 @@ release:
 	@echo "built: $(CURDIR)/target/release/anybot"
 
 # The desktop shell (desktop/, its own cargo workspace, M6-6): a native window on the host's website.
-# Mac: target/desktop/release/bundle/macos/AnyBot.app; Linux: target/desktop/release/anybot-desktop.
+# Mac: target/desktop/release/bundle/macos/AnyBot.app; Linux: target/desktop/release/anybot-desktop (+ anybot-host).
 TAURI_CLI_VERSION := 2.13.0
 TAURI ?= $(CURDIR)/target/tools/bin/cargo-tauri
 ifeq ($(shell uname),Darwin)
@@ -78,8 +78,23 @@ endif
 $(TAURI):
 	cargo install tauri-cli --version =$(TAURI_CLI_VERSION) --locked --root $(CURDIR)/target/tools
 
-desktop: $(TAURI)
+# Linux: build and install for this user; the app menu gets AnyBot, the host runs as a user service.
+install:
+	./scripts/install.sh
+
+uninstall:
+	./scripts/install.sh --uninstall
+
+# The host program goes beside the shell as anybot-host: with no AnyBot answering on this
+# computer, the shell starts it, so the app works on its own (no other machine needed).
+DESKTOP_OUT := $(CURDIR)/target/desktop/release
+desktop: $(TAURI) release
 	cd desktop && $(TAURI) build $(DESKTOP_BUNDLE)
+	install -m 755 target/release/anybot $(DESKTOP_OUT)/anybot-host
+ifeq ($(shell uname),Darwin)
+	install -m 755 target/release/anybot $(DESKTOP_OUT)/bundle/macos/AnyBot.app/Contents/MacOS/anybot-host
+	codesign --force --deep -s - $(DESKTOP_OUT)/bundle/macos/AnyBot.app
+endif
 
 # The repo's Rust gates on the shell (check-fast runs this when desktop/ changed).
 desktop-check:

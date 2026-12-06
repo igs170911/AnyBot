@@ -63,7 +63,20 @@ fn a_host_that_is_gone_or_not_anybot_says_so_and_keeps_what_was_typed() {
     let p = page(answer(Lang::En, &dir, "x", &gone, Probe::Unreachable));
     assert!(p.contains("Cannot reach"));
     assert!(host::load(&dir).is_none());
-    assert!(page(start(Lang::En, &dir)).contains("<form"));
+    assert!(page(start_with(Lang::En, &dir, Some(&gone), None)).contains("<form"));
+    assert!(page(start_with(Lang::En, &dir, Some(&other.url()), None)).contains("<form"));
+    assert!(page(start_with(Lang::En, &dir, None, None)).contains("<form"));
+}
+
+#[test]
+fn with_nothing_remembered_the_anybot_on_this_computer_opens_without_asking() {
+    let dir = scratch("setup-here");
+    let here = Fake::start(|_| (200, STATE.to_owned()));
+    assert_eq!(
+        start_with(Lang::En, &dir, Some(&here.url()), None),
+        Reply::Go(here.url())
+    );
+    assert_eq!(host::load(&dir), Some(here.url()));
 }
 
 #[test]
@@ -98,5 +111,24 @@ fn an_untrusted_https_host_shows_how_to_trust_its_root_and_is_not_remembered() {
     assert_eq!(
         open_root(&scratch("setup-none")).unwrap_err().kind(),
         std::io::ErrorKind::NotFound
+    );
+}
+
+#[test]
+fn the_form_offers_this_computer_only_when_its_program_is_there() {
+    assert!(ask_with(Lang::ZhTw, "", None, true).contains("href=\"local\""));
+    assert!(!ask_with(Lang::ZhTw, "", None, false).contains("href=\"local\""));
+}
+
+#[test]
+fn using_this_computer_opens_its_anybot_or_says_it_did_not_start() {
+    let dir = scratch("setup-local");
+    let gone = Fake::closed_port();
+    let p = page(use_local_with(Lang::En, &dir, Some(&gone), None));
+    assert!(p.contains("did not start"), "{p}");
+    let here = Fake::start(|_| (200, STATE.to_owned()));
+    assert_eq!(
+        use_local_with(Lang::En, &dir, Some(&here.url()), None),
+        Reply::Go(here.url())
     );
 }
