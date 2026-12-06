@@ -271,3 +271,39 @@ async fn a_failure_halfway_takes_everything_back() {
     assert!(state.db().list_bots(false).await.unwrap().is_empty());
     assert!(state.db().list_providers().await.unwrap().is_empty());
 }
+
+// FR-mig-3: a vault item comes in as a secret (the value not in the report), again skips it, undo removes it
+#[tokio::test]
+async fn a_vault_login_comes_in_once_and_goes_with_the_undo() {
+    let (mut c, state, old) = rig(
+        "import-vault",
+        &Shape {
+            vault: true,
+            ..Shape::default()
+        },
+    )
+    .await;
+    let r = c.post("/api/import/preview", path_of(&old)).await;
+    assert_eq!(r.json["vault"], 1, "{}", r.text);
+    c.post("/api/import", path_of(&old)).await;
+    let first = settle(&mut c).await;
+    assert_eq!(first["progress"]["state"], "done", "{first}");
+    assert_eq!(first["batches"][0]["report"]["counts"]["secrets"], 1);
+    assert!(!first.to_string().contains("pw-vault"));
+    let before = state.vault().list_secrets(state.db()).await.unwrap().len();
+    assert!(before >= 1);
+    c.post("/api/import", path_of(&old)).await;
+    let second = settle(&mut c).await;
+    assert_eq!(second["batches"][0]["report"]["already"]["secrets"], 1);
+    assert_eq!(
+        state.vault().list_secrets(state.db()).await.unwrap().len(),
+        before
+    );
+    let batch = first["batches"][0]["id"].as_i64().unwrap();
+    let r = c
+        .post(&format!("/api/import/{batch}/undo"), json!({}))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    let left = state.vault().list_secrets(state.db()).await.unwrap().len();
+    assert_eq!(left, 0, "the login and the keys it brought are gone");
+}

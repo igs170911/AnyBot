@@ -106,6 +106,30 @@ async fn taking_over_needs_an_open_tab_and_input_needs_taking_over() {
     assert!(typed.is_err());
 }
 
+// FR-br-14: once taken over, the person's input still needs a tab, on this computer or on a hand that is there
+#[tokio::test]
+async fn input_after_taking_over_still_needs_a_tab_to_put_it_in() {
+    let c = login("browser_take_input").await;
+    let state = crate::state::AppState::new(c.db.clone(), crate::test_support::vault_of(&c.db));
+    let input = || json!({"type": "text", "text": "x"});
+    let code = |r: Result<(), crate::error::ApiError>| r.unwrap_err().code().to_owned();
+    let off = super::control::apply_on(&state, 1, None, input()).await;
+    assert_eq!(code(off), "browser_not_taken");
+    state.browser().set_taken(1, true);
+    assert_eq!(
+        code(super::control::apply_on(&state, 1, None, input()).await),
+        "browser_not_open"
+    );
+    assert_eq!(
+        code(super::control::apply_on(&state, 1, Some(1), input()).await),
+        "browser_not_open"
+    );
+    assert_eq!(
+        code(super::control::apply_on(&state, 1, Some(77), input()).await),
+        "browser_not_open"
+    );
+}
+
 // FR-br-22
 #[tokio::test]
 async fn the_post_log_can_be_searched_by_bot_site_and_date() {

@@ -134,4 +134,34 @@ mod tests {
             "x ●●●（秘密：我的金鑰）"
         );
     }
+
+    #[tokio::test]
+    async fn a_service_that_is_gone_is_unreachable_with_a_code_the_page_can_translate() {
+        let db = temp_db("gateway-gone");
+        let vault = vault_of(&db);
+        let svc = SavedServices::new(db, vault, Backoff::default(), AcpPool::default());
+        let err = svc.chat(4242, Request::ask("m", "hi")).await.unwrap_err();
+        assert_eq!(err.kind, ErrorKind::Unreachable);
+        assert!(err.message.contains("service_gone"), "{}", err.message);
+    }
+
+    #[tokio::test]
+    async fn without_any_secret_the_events_pass_through_untouched() {
+        let db = temp_db("gateway-nosecret");
+        let vault = vault_of(&db);
+        let svc = SavedServices::new(db, vault, Backoff::default(), AcpPool::default());
+        let (tx, rx) = mpsc::channel(4);
+        let err = ProviderError {
+            kind: ErrorKind::Other,
+            message: "plain".into(),
+        };
+        tx.send(Event::error(err)).await.unwrap();
+        drop(tx);
+        let mut out = svc.filtered(rx).await;
+        let Some(Event::Error { message, .. }) = out.recv().await else {
+            panic!("no error event");
+        };
+        assert_eq!(message, "plain");
+        assert_eq!(svc.redact("plain").await, "plain");
+    }
 }

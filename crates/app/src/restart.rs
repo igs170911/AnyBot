@@ -29,3 +29,16 @@ pub fn start_with(me: &std::path::Path, args: &[std::ffi::OsString]) -> Result<(
         .map(|_| ())
         .map_err(|e| format!("cannot start again: {e}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // FR-set-18: a program that cannot start again says so and the caller goes on (it is not replaced)
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_program_is_an_error_not_a_crash() {
+        let err = start_with(std::path::Path::new("/nonexistent/anybot"), &[]).unwrap_err();
+        assert!(err.starts_with("cannot start again"), "{err}");
+    }
+}
