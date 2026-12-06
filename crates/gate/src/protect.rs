@@ -1,5 +1,6 @@
 //! Places no rule and no mode opens (#294, with #281): AnyBot's own data
-//! folder (its database, keys and the rules themselves) for anything, and,
+//! folder (its database, keys and the rules themselves) for anything but
+//! reading the skills' cache (to run a trusted skill's scripts), and,
 //! for writing, the shell's startup files, `~/.ssh`, and a repository's
 //! `.git/hooks` and `.git/config`, which would make code run later. Reading
 //! these is left to the rules. The gate blocks every path a call names; a
@@ -63,7 +64,8 @@ pub fn protected(a: &Action, at: &Where<'_>) -> bool {
         return false;
     }
     if at.is_own(&a.target) {
-        return true;
+        // the skills' scripts are read to be run (FR-skill-16); nothing else in it, and no writing
+        return !(a.action == "read" && at.is_skills_cache(&a.target));
     }
     matches!(a.action, "write" | "delete")
         && closed_for_writing(&a.target, at.home, CASE_INSENSITIVE_FS)

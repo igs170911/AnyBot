@@ -12,7 +12,8 @@ use crate::error::{Error, Result};
 
 /// The cache folder of skill `id` under the data folder.
 pub fn folder(data: &Path, id: i64) -> PathBuf {
-    data.join("skills-cache").join(id.to_string())
+    data.join(anybot_tools::paths::SKILLS_CACHE)
+        .join(id.to_string())
 }
 
 fn io(path: &Path, source: std::io::Error) -> Error {
