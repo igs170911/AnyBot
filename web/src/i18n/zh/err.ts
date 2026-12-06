@@ -328,9 +328,6 @@ export const err = {
   schedule_bad_span: "日曆一次最多看 62 天",
   flow_bad_name: "名稱要 1～60 字、一行",
   flow_bad_reason: "留版的原因不對",
-  push_flow_waiting: "等你確認：{prompt}",
-  push_flow_failed: "失敗了，停在第 {k} 步：{why}",
-  push_flow_refused: "排隊滿了，這次沒跑",
   backup_not_db: "這不是備份檔（不是 SQLite 資料庫）",
   backup_broken: "備份檔壞掉了，打不開",
   backup_not_anybot: "這不是 AnyBot 的備份",
@@ -355,4 +352,7 @@ export const err = {
   update_source_bad: "更新來源要是 http:// 或 https:// 開頭的網址",
   update_hand_cannot: "這台手腳不能自己更新，請到那台重跑安裝",
   update_hand_none: "沒有要更新的手腳",
+  push_flow_waiting: "等你確認：{prompt}",
+  push_flow_failed: "失敗了，停在第 {k} 步：{why}",
+  push_flow_refused: "排隊滿了，這次沒跑",
 };

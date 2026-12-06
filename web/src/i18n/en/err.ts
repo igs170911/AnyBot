@@ -364,9 +364,6 @@ export const err: Messages["err"] = {
   schedule_bad_span: "The calendar shows at most 62 days at a time",
   flow_bad_name: "The name must be 1 to 60 characters on one line",
   flow_bad_reason: "That is not a reason to keep a version",
-  push_flow_waiting: "Waiting for you: {prompt}",
-  push_flow_failed: "Failed at step {k}: {why}",
-  push_flow_refused: "Too many runs waiting; this one did not run",
   backup_not_db: "This is not a backup file (not an SQLite database)",
   backup_broken: "The backup file is damaged and cannot be read",
   backup_not_anybot: "This is not an AnyBot backup",
@@ -396,4 +393,7 @@ export const err: Messages["err"] = {
   update_hand_cannot:
     "This hand cannot update itself; run the installer on it again",
   update_hand_none: "No hand needs an update",
+  push_flow_waiting: "Waiting for you: {prompt}",
+  push_flow_failed: "Failed at step {k}: {why}",
+  push_flow_refused: "Too many runs waiting; this one did not run",
 };
