@@ -4,6 +4,7 @@ import {
   Monitor,
   Pencil,
   RotateCw,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { t, useT } from "../../../i18n";
@@ -14,6 +15,7 @@ import { RowActions } from "../../../ui/RowActions";
 import { StatusPill } from "../../../ui/StatusPill";
 import {
   facts,
+  needsMacSwitch,
   screenNote,
   screenNotReady,
   seen,
@@ -58,11 +60,17 @@ export function MachineRow({
             items={[
               ...(screenNotReady(machine) && machine.online
                 ? [
-                    {
-                      icon: RotateCw,
-                      label: t("machines.screenRetry"),
-                      onSelect: onRetryScreen,
-                    },
+                    needsMacSwitch(machine)
+                      ? {
+                          icon: ShieldCheck,
+                          label: t("machines.screenOpenSettings"),
+                          onSelect: onRetryScreen,
+                        }
+                      : {
+                          icon: RotateCw,
+                          label: t("machines.screenRetry"),
+                          onSelect: onRetryScreen,
+                        },
                   ]
                 : []),
               ...(machine.can_update && !machine.updating

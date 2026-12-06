@@ -22,6 +22,11 @@ export function screenNote(m: Machine): string | null {
   return t("machines.screenNot", { why: screenWhy(s.code, s.params) });
 }
 
+/** Whether the screen waits for the user to turn on a Mac's switches (the row then offers 「打開權限設定」). */
+export function needsMacSwitch(m: Machine): boolean {
+  return screenNotReady(m) && m.caps?.screen_state?.code === "mac_permission";
+}
+
 /** Whether the row offers 「重試螢幕操作」. */
 export function screenNotReady(m: Machine): boolean {
   return Boolean(

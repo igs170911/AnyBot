@@ -37,8 +37,10 @@ wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
 x11rb = { version = "0.14.0", features = ["xtest"] }
 
-# a Mac looks at its screen with ScreenCaptureKit for the live view (built only there)
+# a Mac looks at its screen with ScreenCaptureKit for the live view (built only there), and asks
+# macOS to show its own request for Accessibility (no unsafe here: the crate holds the one call)
 [target.'cfg(target_os = "macos")'.dependencies]
+macos-accessibility-client = "0.0.2"
 scap = "0.0.8"
 
 [dev-dependencies]
