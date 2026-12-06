@@ -11,7 +11,7 @@ const HOME: &str = r#"<!doctype html><meta charset=utf-8><title>Home Page</title
 <h1>AnyBot evaluation</h1>
 <p><a href="two.html">Go to page two</a></p>
 <form onsubmit="return false"><input id=q placeholder="Type here" oninput="document.title='typed:'+this.value"></form>
-<p style="font-size:30px">The quick brown fox jumps over the lazy dog</p>
+<p style="font-size:30px;width:fit-content">The quick brown fox jumps over the lazy dog</p>
 <div style="height:3000px">tall</div><p>Bottom marker</p>
 <script>
 onscroll=()=>{if(scrollY>0)document.title='scrolled:'+Math.round(scrollY)};
@@ -183,7 +183,8 @@ async fn drag_select(e: &mut Eval) {
         })
         .and_then(|(a, b)| a.zip(b))
         .unwrap_or((300, 250));
-    // the middle of the sentence: the browser need not fill the screen (a window beside it takes the left half)
+    // the middle of the sentence: the paragraph's box hugs its text (fit-content), so ±150 stays inside the words
+    // however wide the browser is (full screen, or the right half beside another window)
     let args = json!({"action":"drag","x":(x - 150).max(0),"y":y,"to_x":x + 150,"to_y":y});
     e.step("drag across the sentence", args, title_has("sel:"))
         .await;
