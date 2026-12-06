@@ -185,3 +185,49 @@ async fn a_schedule_conversation_is_titled_with_the_date() {
     let want = kiri.format(i64::try_from(ms).unwrap(), "%-m/%-d");
     assert_eq!(super::today(s.db()).await, want);
 }
+
+mod hand_screen {
+    use std::sync::Arc;
+
+    use anybot_machine::{LiveScreen, Rechecker};
+    use anybot_screen::Act;
+    use anybot_screen::test_support::FakeScreen;
+    use serde_json::json;
+
+    use crate::screen_here::{HandRecheck, HandScreen};
+    use crate::video::Encoders;
+
+    // What the person does in the host's live view is done on the hand's own screen
+    #[tokio::test]
+    async fn the_persons_input_is_done_on_the_screen_and_a_non_input_is_refused() {
+        let fake = Arc::new(FakeScreen::demo());
+        let screen = HandScreen(
+            fake.clone(),
+            Arc::new(Encoders::new(std::path::Path::new("."))),
+        );
+        screen
+            .input(json!({"type": "move", "x": 0.5, "y": 0.5, "w": 100, "h": 100}))
+            .await
+            .unwrap();
+        assert!(
+            fake.acts().iter().any(|a| matches!(a, Act::Move { .. })),
+            "{:?}",
+            fake.acts()
+        );
+        let err = screen.input(json!({"type": "dance"})).await.unwrap_err();
+        assert_eq!(err, "not an input");
+    }
+
+    // FR-scr-24: asking the hand to try again reports the state of its screen tool
+    #[tokio::test]
+    async fn a_retry_reports_the_state_of_the_screen_tool() {
+        let fake = Arc::new(FakeScreen::demo());
+        let caps = HandRecheck {
+            engine_ready: true,
+            screen: fake,
+        }
+        .recheck()
+        .await;
+        assert!(caps.screen);
+    }
+}

@@ -180,3 +180,20 @@ async fn custom_cert_takes_priority_and_bad_input_is_refused() {
     );
     assert!(config_from_pem(&wrong, &key).is_err());
 }
+
+// every kind of certificate failure reaches the API as a code the page translates, with its detail as a parameter
+#[test]
+fn certificate_errors_become_a_code_and_a_detail() {
+    use super::TlsError;
+    assert_eq!(TlsError::Missing.parts(), ("tls_missing", String::new()));
+    let pem = TlsError::Pem {
+        code: "tls_pem_bad",
+        detail: "no block".into(),
+    };
+    assert_eq!(pem.parts(), ("tls_pem_bad", "no block".to_owned()));
+    let store = TlsError::Store(anybot_store::Error::TooNew { found: 9, known: 1 });
+    assert_eq!(store.parts().0, "internal");
+    let config = TlsError::Config(rustls::Error::NoCertificatesPresented);
+    assert_eq!(config.parts().0, "tls_config");
+    assert!(!config.to_string().is_empty());
+}

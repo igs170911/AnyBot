@@ -62,3 +62,44 @@ pub fn reset_password(dir: &Path) -> Result<(), String> {
     println!("Password changed. {out} device(s) logged out; log in with the new password.");
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A reader that cannot read.
+    struct Broken;
+    impl std::io::Read for Broken {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("closed"))
+        }
+    }
+
+    #[test]
+    fn a_line_is_read_without_its_line_end() {
+        let mut input = std::io::Cursor::new(b"secret pw\r\nnext\n".to_vec());
+        assert_eq!(ask(&mut input, "").unwrap(), "secret pw");
+        assert_eq!(ask(&mut input, "").unwrap(), "next");
+    }
+
+    #[test]
+    fn no_input_or_a_broken_input_changes_nothing() {
+        let mut empty = std::io::Cursor::new(Vec::new());
+        assert!(ask(&mut empty, "").unwrap_err().contains("nothing changed"));
+        let mut broken = std::io::BufReader::new(Broken);
+        assert!(ask(&mut broken, "").unwrap_err().contains("cannot read"));
+    }
+
+    #[test]
+    fn echo_can_only_be_switched_on_a_terminal() {
+        // `stty echo` works exactly when stdin is a terminal; turning echo on is harmless
+        assert_eq!(echo(true), std::io::stdin().is_terminal());
+    }
+
+    #[test]
+    fn a_folder_without_data_is_refused() {
+        let dir = std::path::PathBuf::from("/nonexistent/anybot-data");
+        let err = reset_password(&dir).unwrap_err();
+        assert!(err.contains("no AnyBot data"), "{err}");
+    }
+}

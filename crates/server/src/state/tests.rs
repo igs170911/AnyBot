@@ -184,3 +184,19 @@ async fn the_browser_tool_of_the_program_has_the_vault() {
     assert!(out.is_error);
     assert!(!out.text.contains("秘密庫"), "{}", out.text);
 }
+
+// the retry waits can be replaced after the state is made (the tests use none); the state keeps its database
+#[tokio::test]
+async fn other_retry_waits_rebuild_the_agent_on_the_same_database() {
+    let db = crate::test_support::temp_db("state-backoff");
+    let vault = vault_of(&db);
+    let none = anybot_provider::Backoff {
+        base: std::time::Duration::ZERO,
+        retry_after_cap: std::time::Duration::ZERO,
+        jitter: false,
+    };
+    let state = crate::AppState::new(db.clone(), vault).with_backoff(none);
+    assert_eq!(state.db().path(), db.path());
+    // winding down with nothing running leaves nothing to wait for
+    state.wind_down().await;
+}

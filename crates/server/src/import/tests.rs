@@ -65,3 +65,35 @@ fn the_report_reads_in_both_languages() {
     let en = r.markdown(Lang::En, "/old");
     assert!(en.contains("Bots: 2"));
 }
+
+#[test]
+// FR-mig-8: what still needs the person (refused skills and secrets, rules, ChatGPT) and what was left behind is in the report
+fn the_report_lists_refusals_and_what_was_left() {
+    let mut r = super::Report::default();
+    r.skills_refused
+        .push(("bad-skill".into(), "skill_too_big".into()));
+    r.secrets_refused
+        .push(("my card".into(), "secret_bad".into()));
+    r.rules = 3;
+    r.chatgpt = true;
+    r.left.push(anybot_legacy::Skipped {
+        name: "cache.db".into(),
+        bytes: 9,
+        why: "cache".into(),
+    });
+    for lang in [Lang::ZhTw, Lang::En] {
+        let md = r.markdown(lang, "/old");
+        for word in [
+            "bad-skill",
+            "skill_too_big",
+            "my card",
+            "secret_bad",
+            "cache.db",
+            "ChatGPT",
+        ] {
+            assert!(md.contains(word), "{lang:?} lacks {word}: {md}");
+        }
+    }
+    let nothing = super::Report::default().markdown(Lang::En, "/old");
+    assert!(!nothing.contains("ChatGPT"));
+}

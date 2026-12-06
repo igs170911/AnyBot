@@ -178,4 +178,78 @@ describe("ImportDialog", () => {
     ).toBeTruthy();
     expect(api.called("POST /import/:id/undo")[0].path).toBe("/import/7/undo");
   });
+
+  it("opens_on_a_running_import_and_shows_a_failure_why", async () => {
+    let state = "running";
+    fakeApi({
+      "GET /import": () => ({
+        found: null,
+        progress: {
+          batch: 7,
+          state,
+          step: "bots",
+          done: 1,
+          total: 4,
+          why: "disk full",
+        },
+        batches: state === "running" ? [] : [batch("failed")],
+      }),
+    });
+    render(<ImportDialog onClose={() => {}} />);
+    const s = await screen.findByRole("status");
+    expect(s.textContent).toContain(t("oldImport.running"));
+    state = "failed";
+    const alert = await screen.findByRole("alert", {}, { timeout: 3000 });
+    expect(alert.textContent).toContain("disk full");
+    // a failed batch cannot be taken back
+    expect(
+      screen.queryByRole("button", { name: t("oldImport.undo") }),
+    ).toBeNull();
+  });
+
+  it("a_refused_start_shows_the_reason_and_stays_on_the_preview", async () => {
+    fakeApi({
+      "GET /import": { found: "/old", progress: null, batches: [] },
+      "POST /import/preview": preview,
+      "POST /import": reply(409, { error: "busy", code: "import_busy" }),
+    });
+    render(<ImportDialog onClose={() => {}} />);
+    await screen.findByLabelText(t("oldImport.folder"));
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText(t("oldImport.folder")) as HTMLInputElement)
+          .value,
+      ).toBe("/old"),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: t("oldImport.preview") }),
+    );
+    await screen.findByTestId("import-preview");
+    fireEvent.click(screen.getByRole("button", { name: t("oldImport.go") }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      t("err.import_busy"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: t("oldImport.back") }));
+    expect(screen.getByLabelText(t("oldImport.folder"))).toBeTruthy();
+  });
+
+  it("a_failed_undo_keeps_the_report_and_offers_a_retry", async () => {
+    fakeApi({
+      "GET /import": { found: null, progress: null, batches: [batch("done")] },
+      "POST /import/:id/undo": reply(500, { error: "boom" }),
+    });
+    render(<ImportDialog onClose={() => {}} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: t("oldImport.seeReport") }),
+    );
+    await screen.findByTestId("import-report");
+    fireEvent.click(screen.getByRole("button", { name: t("oldImport.undo") }));
+    fireEvent.click(
+      screen.getByRole("button", { name: t("oldImport.undoGo") }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(t("oldImport.undoBody"))).toBeNull(),
+    );
+    expect(screen.getByTestId("import-report")).toBeTruthy();
+  });
 });

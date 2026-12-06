@@ -25,7 +25,12 @@ pub fn routes() -> Router<AppState> {
 
 /// Where search by meaning is, as the memory page shows it.
 pub fn meaning_json(sem: &Semantic) -> Value {
-    match sem.status() {
+    status_json(&sem.status())
+}
+
+/// One [`Status`] as the memory page reads it.
+fn status_json(status: &Status) -> Value {
+    match *status {
         Status::Waiting => json!({"state": "waiting"}),
         Status::Fetching { done, total } => {
             json!({"state": "fetching", "done": done, "total": total})
@@ -93,6 +98,29 @@ async fn probe(
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
+
+    use super::*;
+
+    #[test]
+    fn every_status_has_a_state_the_page_can_show() {
+        assert_eq!(status_json(&Status::Waiting)["state"], "waiting");
+        let f = status_json(&Status::Fetching { done: 1, total: 4 });
+        assert_eq!(
+            (f["state"].as_str(), f["done"].as_u64()),
+            (Some("fetching"), Some(1))
+        );
+        let i = status_json(&Status::Indexing { done: 2, total: 9 });
+        assert_eq!(
+            (i["state"].as_str(), i["total"].as_u64()),
+            (Some("indexing"), Some(9))
+        );
+        let r = status_json(&Status::Ready { chunks: 7 });
+        assert_eq!(
+            (r["done"].as_u64(), r["total"].as_u64()),
+            (Some(7), Some(7))
+        );
+        assert_eq!(status_json(&Status::Failed)["state"], "failed");
+    }
 
     use anybot_tools::test_support::WordsEmbedder;
     use axum::http::StatusCode;

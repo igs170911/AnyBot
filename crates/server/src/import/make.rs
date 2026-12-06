@@ -334,6 +334,24 @@ mod tests {
             "http://h:1/v1"
         );
         assert_eq!(service_for(&p("claude-code", "")).unwrap().1, "acp");
+        for (key, name, base) in [
+            ("openai", "OpenAI", "https://api.openai.com/v1"),
+            (
+                "gemini",
+                "Gemini",
+                "https://generativelanguage.googleapis.com/v1beta/openai",
+            ),
+            ("openrouter", "OpenRouter", "https://openrouter.ai/api/v1"),
+            ("ollama", "Ollama", "http://localhost:11434/v1"),
+        ] {
+            let (n, proto, b) = service_for(&p(key, "  ")).unwrap();
+            assert_eq!((n, proto, b.as_str()), (name, "openai", base));
+        }
+        // an address that already ends in /v1 is not given a second one
+        assert_eq!(
+            service_for(&p("opencode-go", "http://h/v1")).unwrap().2,
+            "http://h/v1"
+        );
         assert!(service_for(&p("chatgpt", "")).is_none());
     }
 }
