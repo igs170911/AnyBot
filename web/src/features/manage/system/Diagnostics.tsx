@@ -49,7 +49,7 @@ function DbCheckRow() {
   );
 }
 
-/** 「診斷」: version, how long it has run, database check, restart (FR-set-28). */
+/** 「診斷」: how long it has run, database check, restart (FR-set-28); the version is in 「更新」 just above. */
 export function Diagnostics() {
   const t = useT();
   const { latest } = useEvents();
@@ -77,14 +77,9 @@ export function Diagnostics() {
   return (
     <Section title={t("system.diag.title")}>
       {run && (
-        <>
-          <FieldRow label={t("system.diag.version")}>
-            <span>{run.version}</span>
-          </FieldRow>
-          <FieldRow label={t("system.diag.uptime")}>
-            <span>{uptimeText(run.uptime_secs)}</span>
-          </FieldRow>
-        </>
+        <FieldRow label={t("system.diag.uptime")}>
+          <span>{uptimeText(run.uptime_secs)}</span>
+        </FieldRow>
       )}
       <DbCheckRow />
       <RestartRow />

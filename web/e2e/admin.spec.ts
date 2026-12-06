@@ -64,7 +64,7 @@ test("appearance, password, port and restart on the system page", async ({
     await page.getByRole("radio", { name: "寬鬆" }).check();
 
     await openMore(page);
-    await expect(page.getByText("0.1.0")).toBeVisible();
+    await expect(page.getByTestId("update-card")).toContainText("0.1.0");
     await page.getByRole("button", { name: "檢查" }).click();
     await expect(page.locator(".sys-stack [role=status]")).toHaveText("正常");
     await page

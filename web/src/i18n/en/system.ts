@@ -123,7 +123,6 @@ export const system: Messages["system"] = {
     },
   },
   diag: {
-    version: "Version",
     uptime: "Running for",
     justNow: "Under a minute",
     minutes: "{m} min",

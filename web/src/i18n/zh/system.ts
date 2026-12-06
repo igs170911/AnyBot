@@ -115,7 +115,6 @@ export const system = {
     },
   },
   diag: {
-    version: "版本",
     uptime: "開了多久",
     justNow: "不到 1 分鐘",
     minutes: "{m} 分鐘",

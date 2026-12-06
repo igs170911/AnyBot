@@ -59,7 +59,9 @@ async function pastSetup(context: BrowserContext, withBot: boolean) {
 }
 
 export async function openDiagnostics(page: Page) {
+  // 診斷 sits in the folded 「連線、更新、診斷」, which this address opens
   await page.goto("/#/manage/system/more");
+  await expect(page.getByRole("heading", { name: "診斷" })).toBeVisible();
 }
 
 export type TestServer = { url: string; stop: () => Promise<void> };

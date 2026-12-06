@@ -31,11 +31,10 @@ function routes(problems: string[]) {
 
 describe("Diagnostics", () => {
   // FR-set-28
-  it("shows_the_version_and_how_long_it_has_run", async () => {
+  it("shows_how_long_it_has_run", async () => {
     fakeApi(routes([]));
     show();
-    expect(await screen.findByText("0.1.0")).toBeTruthy();
-    expect(screen.getByText(uptimeText(3700))).toBeTruthy();
+    expect(await screen.findByText(uptimeText(3700))).toBeTruthy();
   });
 
   // FR-set-28
