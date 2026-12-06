@@ -69,7 +69,7 @@ describe("InstallDialog", () => {
     render(<InstallDialog install={i} />);
     fireEvent.click(screen.getByRole("button", { name: t("pwa.https.go") }));
     expect(i.closeDialog).toHaveBeenCalled();
-    expect(window.location.hash).toBe("#/manage/system");
+    expect(window.location.hash).toBe("#/manage/system/https");
   });
 
   it("renders nothing without a dialog", () => {
