@@ -74,6 +74,33 @@ const BIN: &[&str] = &[
 const LINUX: &[&str] = &["linux"];
 const BOTH: &[&str] = &["linux", "macos"];
 
+/// The system's own browsers a Bot may use when the machine has no Chromium family one (#665):
+/// not needs (nothing is missing without them), only looked for with the same rules.
+pub const FIREFOX: Find = Find::Program {
+    names: &["firefox", "firefox-esr"],
+    dirs: &[
+        "/usr/bin",
+        "/usr/local/bin",
+        "/usr/lib/firefox",
+        "/snap/bin",
+        "/opt/homebrew/bin",
+        "/var/lib/flatpak/exports/bin",
+        "~/.local/share/flatpak/exports/bin",
+        "~/.local/bin",
+    ],
+    mac: &[
+        "/Applications/Firefox.app/Contents/MacOS/firefox",
+        "~/Applications/Firefox.app/Contents/MacOS/firefox",
+    ],
+};
+
+/// Safari's own WebDriver, built into every Mac.
+pub const SAFARI_DRIVER: Find = Find::Program {
+    names: &["safaridriver"],
+    dirs: &["/usr/bin"],
+    mac: &[],
+};
+
 /// The list. Its order is the order shown.
 pub const NEEDS: &[NeedDef] = &[
     NeedDef {

@@ -125,7 +125,7 @@ impl Rig {
 }
 
 fn download_choice(pin: &Pin) -> String {
-    Way::Download.choice(pin)
+    Way::Download(pin.clone()).choice()
 }
 
 // FR-br-1
@@ -241,4 +241,32 @@ async fn a_download_with_the_wrong_checksum_is_refused_and_leaves_nothing() {
     assert_eq!(chrome::downloaded(&r.browser.browsers_dir()), None);
     let files = std::fs::read_dir(r.browser.browsers_dir()).map_or(0, |d| d.count());
     assert_eq!(files, 0);
+}
+
+// FR-br-1
+#[tokio::test]
+async fn the_card_offers_the_system_browser_and_remembers_the_choice() {
+    let r = rig("system", true, None).await;
+    let browser = r
+        .browser
+        .clone()
+        .with_system_endpoint(false, "ws://127.0.0.1:1/session");
+    assert!(browser.could_get());
+    let system = Way::System(Kind::Firefox).choice();
+    assert!(system.contains("browser_get_system") && system.contains("Firefox"));
+    let reply = r.answer(system);
+    let got = browser.pick(&r.ctx).await;
+    let _ = reply.await;
+    assert!(matches!(got, Ok(Got::System(Kind::Firefox))));
+    assert_eq!(r.browser.remembered().await.as_deref(), Some("system"));
+    // remembered: nobody is asked now
+    assert!(matches!(
+        browser.pick(&r.ctx).await,
+        Ok(Got::System(Kind::Firefox))
+    ));
+    // and it is not a program for the Chromium path
+    assert!(matches!(
+        browser.ensure_executable(&r.ctx).await,
+        Err(Error::NoBrowser)
+    ));
 }

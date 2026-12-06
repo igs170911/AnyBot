@@ -13,7 +13,7 @@ pub const MAX_TEXT: usize = 20_000;
 /// Most elements listed (FR-br-5).
 pub const MAX_ELEMENTS: usize = 250;
 
-const SCRIPT: &str = include_str!("js/read.js");
+pub(crate) const SCRIPT: &str = include_str!("js/read.js");
 
 /// What a read shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,8 +42,12 @@ impl Mode {
 
 /// Walk the page and return what the script found (and number its elements).
 pub async fn scan(page: &Page, query: Option<&str>) -> Result<Value> {
-    let opts = json!({ "maxText": MAX_TEXT, "maxEls": MAX_ELEMENTS, "query": query });
-    page.script(SCRIPT, &opts).await
+    page.script(SCRIPT, &scan_opts(query)).await
+}
+
+/// The options the scan script takes.
+pub(crate) fn scan_opts(query: Option<&str>) -> Value {
+    json!({ "maxText": MAX_TEXT, "maxEls": MAX_ELEMENTS, "query": query })
 }
 
 fn element_line(e: &Value) -> String {

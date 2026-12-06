@@ -78,6 +78,10 @@ pub(crate) struct Inner {
     taken: crate::input::Taken,
     display: StdMutex<Option<Display>>,
     refused: StdMutex<HashMap<i64, String>>,
+    /// The system browser (Firefox or Safari) when it is the one in use (#665).
+    pub(crate) sys: Mutex<Option<crate::sys::Driver>>,
+    /// A system browser to reach at an address instead of starting one (tests).
+    pub(crate) sys_test: StdMutex<Option<(crate::sys::Kind, String)>>,
 }
 
 /// The browsers of this program. Cheap to clone.
@@ -127,6 +131,8 @@ impl Browser {
                 taken: crate::input::Taken::default(),
                 display: StdMutex::new(None),
                 refused: StdMutex::new(HashMap::new()),
+                sys: Mutex::new(None),
+                sys_test: StdMutex::new(None),
             }),
         }
     }
@@ -250,6 +256,7 @@ impl Browser {
         for (_, run) in all {
             run.inst.shutdown().await;
         }
+        self.system_close().await;
     }
 
     /// Where the browser's windows are: as the last one started, else as the next one will be.

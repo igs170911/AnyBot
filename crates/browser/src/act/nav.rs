@@ -30,7 +30,7 @@ pub fn normalize(url: &str) -> Option<String> {
 }
 
 /// Seconds a navigation waits for a page to load (setting `browser.open_wait_s`).
-async fn open_wait(browser: &Browser) -> Duration {
+pub(crate) async fn open_wait(browser: &Browser) -> Duration {
     let ctx = anybot_store::ViewCtx {
         bot: None,
         device: None,
