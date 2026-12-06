@@ -13,13 +13,14 @@ test-support = []
 
 [dependencies]
 anybot-tools = { version = "0.1.0", path = "../tools" }
+# the one download-and-check (streaming sha256, largest size, nothing left half-written) for the pinned driver and encoder
+anybot-update = { version = "0.1.0", path = "../update" }
 # Cisco's own build of the H.264 encoder, loaded from a file at run time (the crate checks the file against Cisco's checksums)
 openh264 = { version = "0.9.10", default-features = false, features = ["libloading"] }
 # WebRTC without any I/O of its own; the RustCrypto backend, no C library
 str0m = { version = "0.26.0", default-features = false, features = ["rust-crypto"] }
 # Cisco serves the library as .bz2
 bzip2 = "0.6.1"
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 sha2 = "=0.10.9"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "fs", "net"] }

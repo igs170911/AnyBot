@@ -4,7 +4,7 @@ import { login, makeBot, SCREENS } from "./helpers";
 // real husky answers (reasoning first) can take longer than the 30 s default under suite load
 test.describe.configure({ timeout: 120_000 });
 
-/** The chime: a finished reply sounds in front and in a background tab; 試聽 plays it; the switch mutes it. */
+/** The chime: a finished reply sounds in front and in a background tab; 試聽 on 管理 › 系統 › 通知 plays it; its switch mutes it. */
 
 /** The page's audio is replaced by one that counts notes (a chime is two). */
 async function stubAudio(page: Page) {
@@ -58,10 +58,14 @@ const setVisible = (page: Page, v: "visible" | "hidden") =>
     document.dispatchEvent(new Event("visibilitychange"));
   }, v);
 
-async function openDialog(page: Page) {
-  await page.getByRole("button", { name: "你", exact: true }).first().click();
-  await page.getByRole("menuitem", { name: /通知/ }).click();
-  await expect(page.getByRole("dialog", { name: "通知" })).toBeVisible();
+/** The one sound switch, 管理 › 系統 › 通知 › 提示音, flipped without reloading, then back to the chat. */
+async function flipSound(page: Page) {
+  await page.evaluate(() => {
+    location.hash = "#/manage/system";
+  });
+  await page.getByRole("switch", { name: "提示音" }).click();
+  await page.evaluate(() => history.back());
+  await expect(page.getByLabel("訊息")).toBeVisible();
 }
 
 const say = async (page: Page, text: string) => {
@@ -100,12 +104,8 @@ test("a_reply_chimes_in_front_and_in_a_hidden_tab_and_the_switch_mutes_it", asyn
     await expect(page).toHaveTitle(/^\(1\) .+ · .+$/);
     await setVisible(page, "visible");
 
-    // the 「這個分頁」 switch mutes it
-    await openDialog(page);
-    await page
-      .getByRole("switch", { name: "標題顯示未讀數字、響一聲" })
-      .click();
-    await page.getByRole("dialog", { name: "通知" }).getByLabel("關閉").click();
+    // the 提示音 switch on 管理 › 系統 mutes it
+    await flipSound(page);
     await page.waitForTimeout(1100);
     await say(page, "第三則，請用一句話回");
     await expect(page.locator(".reply")).toHaveCount(3);
@@ -121,17 +121,15 @@ test("a_reply_chimes_in_front_and_in_a_hidden_tab_and_the_switch_mutes_it", asyn
   }
 });
 
-test("the_dialog_has_a_preview_button_that_plays_the_chime", async ({
+test("the_notify_card_has_a_preview_button_that_plays_the_chime", async ({
   page,
   context,
 }) => {
   await login(context);
   await stubAudio(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/#/");
-  await openDialog(page);
-  const dialog = page.getByRole("dialog", { name: "通知" });
-  const preview = dialog.getByRole("button", { name: "試聽提示音" });
+  await page.goto("/#/manage/system");
+  const preview = page.getByRole("button", { name: "試聽提示音" });
   await expect(preview).toBeVisible();
   await expect(preview).toContainText("試聽");
   await page.waitForTimeout(300);
@@ -139,15 +137,22 @@ test("the_dialog_has_a_preview_button_that_plays_the_chime", async ({
   expect(await notes(page)).toBe(0);
   await preview.click();
   await expect.poll(() => notes(page), { timeout: 60_000 }).toBe(2);
-  // the switch is on by default and stays reachable beside it
-  await expect(
-    dialog.getByRole("switch", { name: "標題顯示未讀數字、響一聲" }),
-  ).toHaveAttribute("aria-checked", "true");
-  // on a phone the button is still there and the dialog stays in the window
+  // the switch is on by default and sits beside it; the dialog has none of its own
+  await expect(page.getByRole("switch", { name: "提示音" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.getByRole("button", { name: "設定", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "通知" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "試聽提示音" })).toHaveCount(
+    0,
+  );
+  await dialog.getByLabel("關閉").click();
+  // on a phone the button is still there and in the window
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  await openDialog(page);
   await expect(preview).toBeVisible();
-  const box = await dialog.boundingBox();
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(382);
+  const box = await preview.boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
 });

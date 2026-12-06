@@ -298,3 +298,41 @@ fn what_the_tidying_wrote_is_a_margin_note_and_an_empty_one_is_not() {
     assert_eq!(items.len(), 2);
     assert!(matches!(&items[1], Item::Margin { items, .. } if items[0]["title"] == "王小明"));
 }
+
+// wiki 22: an imported message shows as an ordinary bubble at its own time
+#[test]
+fn imported_messages_are_bubbles_at_their_own_time() {
+    let events = vec![
+        stored(
+            1,
+            None,
+            "chat.imported",
+            &json!({ "role": "user", "text": "hi", "at": 77 }),
+        ),
+        stored(
+            2,
+            None,
+            "chat.imported",
+            &json!({ "role": "bot", "text": "hello", "at": 88, "tools": ["browser: open x"] }),
+        ),
+    ];
+    let items = project(&events);
+    assert!(matches!(&items[0], Item::User { at_ms: 77, text, .. } if text == "hi"));
+    let Item::Bot {
+        turn_id,
+        at_ms,
+        text,
+        status,
+        notes,
+        ..
+    } = &items[1]
+    else {
+        panic!("bot item")
+    };
+    assert_eq!(
+        (*turn_id, *at_ms, text.as_str(), *status),
+        (-2, 88, "hello", Status::Done)
+    );
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].contains("import_used") && notes[0].contains("browser: open x"));
+}

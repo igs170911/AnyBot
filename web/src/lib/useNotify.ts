@@ -1,14 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { t } from "../../i18n";
-import { isStandalone, sniff } from "../../lib/install";
-import {
-  type NotifyEnv,
-  type NotifyState,
-  notifyState,
-} from "../../lib/notifyCore";
-import { disablePush, enablePush, pushSupported } from "../../lib/push";
-import { type PushKinds, pushApi } from "../../lib/pushApi";
-import { inShell, shellBridge } from "../../lib/shell";
+import { t } from "../i18n";
+import { isStandalone, sniff } from "./install";
+import { type NotifyEnv, type NotifyState, notifyState } from "./notifyCore";
+import { disablePush, enablePush, pushSupported } from "./push";
+import { type PushKinds, pushApi } from "./pushApi";
+import { inShell, shellBridge } from "./shell";
 
 const ALL: PushKinds = { done: true, ask: true, approve: true };
 

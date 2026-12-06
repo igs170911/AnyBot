@@ -12,6 +12,7 @@ import { manage } from "./en/manage";
 import { memory } from "./en/memory";
 import { models } from "./en/models";
 import { notify } from "./en/notify";
+import { oldImport } from "./en/oldImport";
 import { outputs } from "./en/outputs";
 import { palette } from "./en/palette";
 import { pwa } from "./en/pwa";
@@ -52,6 +53,7 @@ export const en: Messages = {
   models,
   system,
   backup,
+  oldImport,
   update,
   tasks,
   ui,

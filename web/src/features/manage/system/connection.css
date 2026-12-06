@@ -5,3 +5,10 @@
   align-items: flex-start;
   gap: var(--s1);
 }
+
+/* a folded group of cards (連線、更新、診斷; 這台電腦和資料): the cards inside keep the page's gap */
+.sys-group .ui-disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}

@@ -9,8 +9,9 @@ test.describe.configure({ timeout: 120_000 });
 
 async function chooseLanguage(page: Page, name: string) {
   await page.goto("/#/manage/system");
+  // 「語言」 is the last row of the 外觀 card
   await page
-    .getByTestId("language-card")
+    .locator("fieldset", { hasText: "English" })
     .getByText(name, { exact: true })
     .click();
 }

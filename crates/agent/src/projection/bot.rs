@@ -32,6 +32,46 @@ pub(super) fn bot_item(seq: u64, at_ms: i64, turn_id: i64) -> Item {
     }
 }
 
+/// A message brought from the old version (wiki 22): the person's words or a
+/// finished reply at its own time, the tools it used as small notes above it.
+/// A reply's turn id is its negated seq, so it never meets a real turn.
+pub(super) fn imported(e: &Event) -> Item {
+    let b = body(e);
+    let at = b.get("at").and_then(Value::as_i64).unwrap_or(e.at_ms);
+    let words = text_of(&b);
+    if b.get("role").and_then(Value::as_str) == Some("user") {
+        return Item::User {
+            seq: e.seq,
+            at_ms: at,
+            text: words,
+            client_id: None,
+            attachments: Vec::new(),
+            memory: Vec::new(),
+            asked_by: None,
+        };
+    }
+    let mut item = bot_item(e.seq, at, -i64::try_from(e.seq).unwrap_or(0));
+    if let Item::Bot {
+        text,
+        status,
+        notes,
+        ..
+    } = &mut item
+    {
+        *text = words;
+        *status = Status::Done;
+        *notes = b
+            .get("tools")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(|line| anybot_core::coded("import_used", &[("what", line)]))
+            .collect();
+    }
+    item
+}
+
 /// Put the turn that regenerates `old` in the place of `old`, which (with its
 /// own earlier versions) becomes one of its versions. An answer that failed
 /// without any text is not worth keeping.

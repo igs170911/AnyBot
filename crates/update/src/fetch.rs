@@ -73,11 +73,29 @@ pub struct Stage {
     file: Option<tokio::fs::File>,
     hash: Sha256,
     size: u64,
+    /// Whether the size must be exactly `entry.size` (a pinned file only has a largest size).
+    exact: bool,
 }
 
 impl Stage {
     /// Start receiving `entry` into `dir/name`.
     pub async fn new(dir: &Path, name: &str, entry: &FileEntry) -> Result<Self> {
+        Self::open(dir, name, entry, true).await
+    }
+
+    /// Start receiving a file known only by its checksum and a largest size.
+    pub async fn pinned(dir: &Path, name: &str, sha256: &str, max: u64) -> Result<Self> {
+        let entry = FileEntry {
+            os: String::new(),
+            arch: String::new(),
+            url: String::new(),
+            sha256: sha256.to_owned(),
+            size: max,
+        };
+        Self::open(dir, name, &entry, false).await
+    }
+
+    async fn open(dir: &Path, name: &str, entry: &FileEntry, exact: bool) -> Result<Self> {
         if entry.size > FILE_MAX {
             return Err(Error::TooBig);
         }
@@ -91,6 +109,7 @@ impl Stage {
             file: Some(file),
             hash: Sha256::new(),
             size: 0,
+            exact,
         })
     }
 
@@ -116,7 +135,9 @@ impl Stage {
         file.sync_all().await.map_err(failed)?;
         drop(file);
         let sum = hex(&std::mem::take(&mut self.hash).finalize());
-        if self.size != self.entry.size || !sum.eq_ignore_ascii_case(&self.entry.sha256) {
+        if (self.exact && self.size != self.entry.size)
+            || !sum.eq_ignore_ascii_case(&self.entry.sha256)
+        {
             return Err(Error::BadChecksum);
         }
         crate::swap::make_runnable(&self.part).map_err(failed)?;
@@ -131,6 +152,23 @@ impl Drop for Stage {
     fn drop(&mut self) {
         let _ = std::fs::remove_file(&self.part);
     }
+}
+
+/// Download `url` into `dir/name`, checked against `sha256` and at most `max` bytes: the way
+/// a file pinned in the program (no size known) comes in. Nothing is left behind on failure.
+pub async fn fetch_pinned(
+    url: &str,
+    sha256: &str,
+    max: u64,
+    dir: &Path,
+    name: &str,
+) -> Result<PathBuf> {
+    let mut stage = Stage::pinned(dir, name, sha256, max).await?;
+    let mut resp = get(url).await?;
+    while let Some(chunk) = resp.chunk().await.map_err(failed)? {
+        stage.add(&chunk).await?;
+    }
+    stage.finish().await
 }
 
 /// Lower-case hex SHA-256 of the file at `path`, read piece by piece.
@@ -152,33 +190,17 @@ pub(crate) async fn sha_of_file(path: &Path) -> Option<String> {
 /// matches, otherwise downloaded now and checked.
 pub async fn fetch_file(entry: &FileEntry, dir: &Path) -> Result<PathBuf> {
     let name = format!("anybot-{}-{}", entry.os, entry.arch);
-    fetch_to(entry, dir, &name, &|_| {}).await
-}
-
-/// The file of `entry` as `dir/name`: the one already there when its checksum
-/// matches, otherwise downloaded now and checked (a model, a library…: one way
-/// to fetch and check for everything AnyBot downloads). `seen` is told the
-/// bytes received so far.
-pub async fn fetch_to(
-    entry: &FileEntry,
-    dir: &Path,
-    name: &str,
-    seen: &(dyn Fn(u64) + Sync),
-) -> Result<PathBuf> {
-    let path = dir.join(name);
+    let path = dir.join(&name);
     if sha_of_file(&path)
         .await
         .is_some_and(|s| s.eq_ignore_ascii_case(&entry.sha256))
     {
         return Ok(path);
     }
-    let mut stage = Stage::new(dir, name, entry).await?;
+    let mut stage = Stage::new(dir, &name, entry).await?;
     let mut resp = get(&entry.url).await?;
-    let mut got = 0u64;
     while let Some(chunk) = resp.chunk().await.map_err(failed)? {
         stage.add(&chunk).await?;
-        got += chunk.len() as u64;
-        seen(got);
     }
     stage.finish().await
 }
@@ -210,6 +232,29 @@ mod tests {
         let before = srv.hits().len();
         assert_eq!(fetch_file(entry, &d).await.unwrap(), path);
         assert_eq!(srv.hits().len(), before);
+    }
+
+    // FR-scr-21
+    #[tokio::test]
+    async fn a_pinned_file_is_checked_by_checksum_and_largest_size() {
+        use sha2::{Digest, Sha256};
+        let srv = FakeServer::start().await.unwrap();
+        srv.put("/f.bin", b"pinned bytes".to_vec());
+        let sum = hex(&Sha256::digest(b"pinned bytes"));
+        let d = dir("pinned");
+        let url = format!("{}/f.bin", srv.base);
+        let p = fetch_pinned(&url, &sum, 1024, &d, "f.bin").await.unwrap();
+        assert_eq!(std::fs::read(p).unwrap(), b"pinned bytes");
+        assert_eq!(
+            fetch_pinned(&url, &"0".repeat(64), 1024, &d, "g.bin").await,
+            Err(Error::BadChecksum)
+        );
+        assert_eq!(
+            fetch_pinned(&url, &sum, 4, &d, "h.bin").await,
+            Err(Error::TooBig)
+        );
+        assert!(!d.join("g.bin").exists() && !d.join(".g.bin.part").exists());
+        assert!(!d.join("h.bin").exists() && !d.join(".h.bin.part").exists());
     }
 
     // NFR-sys-17
@@ -253,27 +298,5 @@ mod tests {
         let mut huge = entry.clone();
         huge.size = FILE_MAX + 1;
         assert_eq!(Stage::new(&d, "x", &huge).await.err(), Some(Error::TooBig));
-    }
-
-    // FR-mem-10
-    #[tokio::test]
-    async fn any_file_is_fetched_under_its_name_and_counted() {
-        let srv = FakeServer::start().await.unwrap();
-        srv.put("/m/model.onnx", b"weights".to_vec());
-        let entry = FileEntry {
-            os: String::new(),
-            arch: String::new(),
-            url: format!("{}/m/model.onnx", srv.base),
-            sha256: crate::test_support::sha256_hex(b"weights"),
-            size: 7,
-        };
-        let d = dir("any");
-        let seen = std::sync::Mutex::new(0u64);
-        let path = fetch_to(&entry, &d, "model.onnx", &|n| *seen.lock().unwrap() = n)
-            .await
-            .unwrap();
-        assert_eq!(path, d.join("model.onnx"));
-        assert_eq!(std::fs::read(&path).unwrap(), b"weights");
-        assert_eq!(*seen.lock().unwrap(), 7);
     }
 }

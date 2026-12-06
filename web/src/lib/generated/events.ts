@@ -2,6 +2,8 @@
 
 /** `chat.user` (v1): a message of the person; starts a task */
 export type ChatUserBody = { text: string; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; from_queue?: number | null; interjected?: boolean | null; asked_by?: { bot_id: number; name: string; thread_id: number; turn_id: number; chain: number[] } | null; canvas?: { id: number; name: string } | null };
+/** `chat.imported` (v1): a message brought from the old version (wiki 22): who wrote it, its words, its own time and the tools a reply used, one line each */
+export type ChatImportedBody = { role: "user" | "bot"; text: string; at: number; tools?: string[] | null };
 /** `chat.notice` (v1): a line of the chat itself */
 export type ChatNoticeBody = { text: string };
 /** `chat.reaction` (v1): an emoji put on or taken off an answer */
@@ -138,6 +140,10 @@ export type BackupDoneBody = { name: string; bytes: number; files: number; ms: n
 export type BackupFailedBody = { dir: string; why: string; auto: boolean };
 /** `backup.restore` (v1): a backup is ready to go back in; AnyBot restarts to swap it in (FR-set-24) */
 export type BackupRestoreBody = { at_ms: number; with_key: boolean };
+/** `import.done` (v1): old data was imported (wiki 22 FR-mig-5, 8): the batch, its state (`done`, or `failed` when it was taken back because something went wrong) and how many of each */
+export type ImportDoneBody = { batch: number; state: string; counts: Record<string, unknown>; why?: string | null };
+/** `import.undone` (v1): an import was taken back (FR-mig-7) */
+export type ImportUndoneBody = { batch: number; removed: number };
 /** `update.checked` (v1): the update source was asked for the latest release (FR-set-26): its version, date and what changed, or why it could not be asked */
 export type UpdateCheckedBody = { latest?: string | null; date?: string | null; notes?: Record<string, string> | null; error?: string | null; detail?: string | null; auto: boolean };
 /** `update.done` (v1): AnyBot started as the new version after an update (FR-set-26) */
@@ -176,6 +182,7 @@ export type FlowStepBody = { run_id: number; node: number; state: "running" | "w
 /** The body of each kind of event. */
 export type EventBodies = {
   "chat.user": ChatUserBody;
+  "chat.imported": ChatImportedBody;
   "chat.notice": ChatNoticeBody;
   "chat.reaction": ChatReactionBody;
   "interject.queued": InterjectQueuedBody;
@@ -244,6 +251,8 @@ export type EventBodies = {
   "backup.done": BackupDoneBody;
   "backup.failed": BackupFailedBody;
   "backup.restore": BackupRestoreBody;
+  "import.done": ImportDoneBody;
+  "import.undone": ImportUndoneBody;
   "update.checked": UpdateCheckedBody;
   "update.done": UpdateDoneBody;
   "update.failed": UpdateFailedBody;
@@ -268,6 +277,7 @@ export type EventKind = keyof EventBodies;
 /** Format version of each kind (the `v` of its events). */
 export const EVENT_VERSIONS: Record<EventKind, number> = {
   "chat.user": 1,
+  "chat.imported": 1,
   "chat.notice": 1,
   "chat.reaction": 1,
   "interject.queued": 1,
@@ -336,6 +346,8 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "backup.done": 1,
   "backup.failed": 1,
   "backup.restore": 1,
+  "import.done": 1,
+  "import.undone": 1,
   "update.checked": 1,
   "update.done": 1,
   "update.failed": 1,

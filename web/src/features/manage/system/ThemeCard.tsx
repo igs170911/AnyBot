@@ -20,6 +20,7 @@ import { Section } from "../../../ui/Section";
 import { Segmented } from "../../../ui/Segmented";
 import { Swatches } from "../../../ui/Swatches";
 import { saving } from "../../../ui/toastStore";
+import { LanguageRow } from "./LanguageRow";
 
 const KEY = "appearance.theme";
 const OPTIONS: { value: ThemeChoice; label: Key }[] = [
@@ -43,7 +44,7 @@ async function save(
   if (saved === undefined) undo();
 }
 
-/** 「外觀」: theme, accent, density and chat colour of this device (FR-set-9, 10). */
+/** 「外觀」: theme, accent, density, chat colour and language of this device (FR-set-9, 10, 13). */
 export function ThemeCard() {
   const t = useT();
   const [value, setValue] = useState<ThemeChoice | null>(null);
@@ -150,6 +151,7 @@ export function ThemeCard() {
           </FieldRow>
         </>
       )}
+      <LanguageRow />
       {error && (
         <p className="error" role="alert">
           {error}

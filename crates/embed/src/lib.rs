@@ -1,6 +1,6 @@
 //! The built-in embedding model of the memory (FR-mem-10, #66): fetched the
 //! first time it is needed (pinned files, checked by SHA-256 through the
-//! update crate's download), then run on this computer with tract, a pure-Rust
+//! update crate's `fetch_pinned`), then run on this computer with tract, a pure-Rust
 //! ONNX runtime. Implements [`anybot_tools::Embedder`]; the server hands it to
 //! the memory.
 
@@ -11,7 +11,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anybot_tools::{BoxFuture, EmbedState, Embedder};
-use anybot_update::FileEntry;
 
 pub use run::{Loaded, unit};
 pub use spec::{ModelFile, ModelSpec, Pool, bge_small_zh};
@@ -73,27 +72,22 @@ impl LocalEmbedder {
         }
     }
 
+    /// Each file not there yet comes in through the one download-and-check of the
+    /// update crate; a file is only ever renamed into place once its checksum
+    /// matched, so one that is there with its size is the right one.
     async fn fetch(&self) -> Result<()> {
         let total: u64 = self.spec.files.iter().map(|f| f.size).sum();
         let mut before = 0u64;
         for f in &self.spec.files {
-            let entry = FileEntry {
-                os: String::new(),
-                arch: String::new(),
-                url: f.url.clone(),
-                sha256: f.sha256.clone(),
-                size: f.size,
-            };
-            let state = self.state.clone();
-            let seen = move |n: u64| {
-                if let Ok(mut g) = state.lock() {
-                    *g = EmbedState::Fetching {
-                        done: before + n,
-                        total,
-                    };
-                }
-            };
-            anybot_update::fetch_to(&entry, &self.dir, &f.name, &seen).await?;
+            let path = self.dir.join(&f.name);
+            let have = std::fs::metadata(&path).is_ok_and(|m| m.len() == f.size);
+            if !have {
+                self.set(EmbedState::Fetching {
+                    done: before,
+                    total,
+                });
+                anybot_update::fetch_pinned(&f.url, &f.sha256, f.size, &self.dir, &f.name).await?;
+            }
             before += f.size;
         }
         Ok(())

@@ -13,6 +13,7 @@ import { manage } from "./zh/manage";
 import { memory } from "./zh/memory";
 import { models } from "./zh/models";
 import { notify } from "./zh/notify";
+import { oldImport } from "./zh/oldImport";
 import { outputs } from "./zh/outputs";
 import { palette } from "./zh/palette";
 import { pwa } from "./zh/pwa";
@@ -54,6 +55,7 @@ export const zhTW = {
   models,
   system,
   backup,
+  oldImport,
   update,
   tasks,
   ui,

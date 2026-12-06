@@ -1,14 +1,14 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../i18n";
-import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { t } from "../i18n";
+import { fakeApi, reply } from "./fakeApi.testutil";
 
 const push = vi.hoisted(() => ({
   supported: vi.fn(() => true),
   enable: vi.fn(),
   disable: vi.fn(),
 }));
-vi.mock("../../lib/push", () => ({
+vi.mock("./push", () => ({
   pushSupported: push.supported,
   enablePush: push.enable,
   disablePush: push.disable,

@@ -26,16 +26,6 @@
   font-size: var(--fs-body);
 }
 
-.nf-row-end {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-}
-
-.nf-preview {
-  align-self: auto;
-}
-
 .nf-row small,
 .nf-kind small {
   display: block;

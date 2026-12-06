@@ -260,6 +260,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "anybot-legacy"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm 0.10.3",
+ "anybot-store",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "zeroize",
+]
+
+[[package]]
 name = "anybot-machine"
 version = "0.1.0"
 dependencies = [
@@ -330,10 +342,10 @@ dependencies = [
  "anybot-screen",
  "anybot-store",
  "anybot-tools",
+ "anybot-update",
  "flate2",
  "jpeg-encoder",
  "png",
- "reqwest",
  "rustix",
  "scap",
  "serde",
@@ -362,6 +374,7 @@ dependencies = [
  "anybot-files",
  "anybot-flows",
  "anybot-gate",
+ "anybot-legacy",
  "anybot-machine",
  "anybot-memory",
  "anybot-provider",
@@ -445,9 +458,9 @@ version = "0.1.0"
 dependencies = [
  "anybot-stream",
  "anybot-tools",
+ "anybot-update",
  "bzip2",
  "openh264",
- "reqwest",
  "sha2 0.10.9",
  "str0m",
  "thiserror 2.0.21",

@@ -8,13 +8,14 @@
   "anybot-files": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-browser": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-machine": ["anybot-core", "anybot-store", "anybot-tools"],
-  "anybot-screen": ["anybot-store", "anybot-tools"],
-  "anybot-stream": ["anybot-tools"],
+  "anybot-screen": ["anybot-store", "anybot-tools", "anybot-update"],
+  "anybot-stream": ["anybot-tools", "anybot-update"],
   "anybot-memory": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-skills": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-flows": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-agent": ["anybot-core", "anybot-store", "anybot-tools", "anybot-provider"],
   "anybot-update": [],
+  "anybot-legacy": ["anybot-store"],
   "anybot-embed": ["anybot-tools", "anybot-update"],
   "anybot-server": [
     "anybot-core",
@@ -33,6 +34,7 @@
     "anybot-skills",
     "anybot-flows",
     "anybot-update",
+    "anybot-legacy",
     "anybot-embed"
   ],
   "anybot-app": ["anybot-core", "anybot-store", "anybot-server"]

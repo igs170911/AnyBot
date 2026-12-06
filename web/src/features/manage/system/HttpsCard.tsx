@@ -1,10 +1,11 @@
-import { Copy, ExternalLink, TriangleAlert, Upload } from "lucide-react";
+import { Copy, ExternalLink, Upload } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { type Key, useT } from "../../../i18n";
 import { api, type HttpsStatus } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
 import { Disclosure } from "../../../ui/Disclosure";
 import { FieldRow } from "../../../ui/FieldRow";
+import { Note } from "../../../ui/Note";
 import { Section } from "../../../ui/Section";
 import { StatusPill } from "../../../ui/StatusPill";
 import { Tag } from "../../../ui/Tag";
@@ -147,14 +148,13 @@ function Off({
           code={`${location.protocol}//${location.host}`}
         />
       </p>
-      <div className="net-warn">
-        <TriangleAlert size={20} aria-hidden="true" />
-        <ul>
+      <Note>
+        <ul className="net-list">
           {BLOCKED.map((k) => (
             <li key={k}>{t(k)}</li>
           ))}
         </ul>
-      </div>
+      </Note>
       <FieldRow label="https">
         <span className="sub">{t("system.https.switchHelp")}</span>
         <Toggle label="https" on={false} onChange={() => !busy && onEnable()} />

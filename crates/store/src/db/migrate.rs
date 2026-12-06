@@ -253,8 +253,12 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("../../migrations/0065_drop_flow_missed_index.sql"),
     },
     Migration {
-        name: "0066_memory_vectors",
-        sql: include_str!("../../migrations/0066_memory_vectors.sql"),
+        name: "0066_imports",
+        sql: include_str!("../../migrations/0066_imports.sql"),
+    },
+    Migration {
+        name: "0067_memory_vectors",
+        sql: include_str!("../../migrations/0067_memory_vectors.sql"),
     },
 ];
 

@@ -23,7 +23,7 @@ mod swap;
 pub mod test_support;
 
 pub use error::{Error, Result};
-pub use fetch::{Stage, fetch_file, fetch_release, fetch_to};
+pub use fetch::{Stage, fetch_file, fetch_pinned, fetch_release};
 pub use keys::{PublicKey, trusted};
 pub use marks::{
     Failed, Pending, clear_pending, read_pending, take_failed, write_failed, write_pending,

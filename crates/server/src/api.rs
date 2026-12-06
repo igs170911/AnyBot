@@ -14,6 +14,7 @@ mod gate;
 mod groups;
 mod history;
 mod https;
+mod import;
 mod live;
 mod live_ws;
 mod machine_update;
@@ -75,6 +76,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(push::routes())
         .merge(setup::routes())
         .merge(storage::routes())
+        .merge(import::routes())
         .merge(runtime::routes())
         .merge(update::routes())
         .merge(machine_update::routes())

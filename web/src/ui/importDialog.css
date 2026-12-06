@@ -1,0 +1,34 @@
+/* 從舊版匯入: layout only; the look comes from the ui parts */
+.imp-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.imp-path {
+  width: 100%;
+}
+.imp-last {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.imp-h {
+  margin: 0;
+  font-size: var(--fs-section);
+  font-weight: 600;
+}
+.imp-todo,
+.imp-left {
+  margin: 0;
+  padding-left: var(--s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.imp-left li {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}

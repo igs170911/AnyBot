@@ -4,7 +4,7 @@
 //! is installed in the system.
 
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
@@ -14,7 +14,7 @@ use crate::Error;
 pub const VERSION: &str = "2.7.0";
 const BASE: &str = "http://ciscobinary.openh264.org/";
 /// The most the compressed file may be, in bytes.
-const MAX_BYTES: usize = 8 * 1024 * 1024;
+const MAX_BYTES: u64 = 8 * 1024 * 1024;
 
 /// The library for one platform.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,7 +77,7 @@ fn not_ready(why: impl std::fmt::Display) -> Error {
 fn unpack(packed: &[u8]) -> Result<Vec<u8>, Error> {
     let mut out = Vec::new();
     bzip2::read::BzDecoder::new(packed)
-        .take((MAX_BYTES * 4) as u64)
+        .take(MAX_BYTES * 4)
         .read_to_end(&mut out)
         .map_err(not_ready)?;
     Ok(out)
@@ -172,12 +172,11 @@ impl Provision {
         }
         let e = self.entry()?.clone();
         let url = format!("{}{}.bz2", self.base, e.file);
-        let packed = download(&url).await?;
+        let dir = path.parent().unwrap_or(&self.tools);
+        let packed = download(&url, e.packed_sha256, dir).await?;
         let lib = tokio::task::spawn_blocking(move || check_and_unpack(&e, &packed))
             .await
             .map_err(not_ready)??;
-        let dir = path.parent().unwrap_or(&self.tools);
-        tokio::fs::create_dir_all(dir).await.map_err(not_ready)?;
         let tmp = path.with_extension("part");
         tokio::fs::write(&tmp, lib).await.map_err(not_ready)?;
         tokio::fs::rename(&tmp, &path).await.map_err(not_ready)?;
@@ -185,19 +184,13 @@ impl Provision {
     }
 }
 
-async fn download(url: &str) -> Result<Vec<u8>, Error> {
-    let mut res = reqwest::get(url).await.map_err(not_ready)?;
-    if !res.status().is_success() {
-        return Err(not_ready(format!("{url}: {}", res.status())));
-    }
-    let mut out = Vec::new();
-    while let Some(chunk) = res.chunk().await.map_err(not_ready)? {
-        out.extend_from_slice(&chunk);
-        if out.len() > MAX_BYTES {
-            return Err(not_ready("the file is too big"));
-        }
-    }
-    Ok(out)
+async fn download(url: &str, sha256: &str, dir: &Path) -> Result<Vec<u8>, Error> {
+    let path = anybot_update::fetch_pinned(url, sha256, MAX_BYTES, dir, "packed.bz2")
+        .await
+        .map_err(not_ready)?;
+    let bytes = tokio::fs::read(&path).await.map_err(not_ready);
+    let _ = tokio::fs::remove_file(&path).await;
+    bytes
 }
 
 #[cfg(test)]

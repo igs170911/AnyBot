@@ -156,3 +156,10 @@
   justify-content: flex-end;
   gap: var(--s2);
 }
+
+/* 從舊版匯入 under the model step (FR-mig-1) */
+.setup-import {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--s3);
+}
