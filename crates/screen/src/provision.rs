@@ -7,7 +7,6 @@
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
-use tokio::io::AsyncWriteExt;
 
 use crate::backend::NotReady;
 
@@ -209,34 +208,15 @@ impl Provision {
     }
 
     async fn download(&self, e: &Entry, dir: &Path, path: &Path) -> Result<(), NotReady> {
-        tokio::fs::create_dir_all(dir).await.map_err(failed)?;
-        let mut resp = reqwest::get(&e.url).await.map_err(failed)?;
-        if !resp.status().is_success() {
-            return Err(failed(format!("HTTP {}", resp.status().as_u16())));
-        }
-        let part = path.with_extension("part");
-        let mut file = tokio::fs::File::create(&part).await.map_err(failed)?;
-        let mut hash = Sha256::new();
-        let mut size = 0u64;
-        while let Some(chunk) = resp.chunk().await.map_err(failed)? {
-            size += chunk.len() as u64;
-            if size > MAX_BYTES {
-                let _ = tokio::fs::remove_file(&part).await;
-                return Err(failed("too big"));
-            }
-            hash.update(&chunk);
-            file.write_all(&chunk).await.map_err(failed)?;
-        }
-        file.flush().await.map_err(failed)?;
-        drop(file);
-        if !format!("{:x}", hash.finalize()).eq_ignore_ascii_case(&e.sha256) {
-            let _ = tokio::fs::remove_file(&part).await;
-            return Err(NotReady::new("bad_checksum"));
-        }
-        if e.pack == Pack::Plain {
-            make_runnable(&part).await?;
-        }
-        tokio::fs::rename(&part, path).await.map_err(failed)
+        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or(&e.file);
+        anybot_update::fetch_pinned(&e.url, &e.sha256, MAX_BYTES, dir, name)
+            .await
+            .map(|_| ())
+            .map_err(|err| match err {
+                anybot_update::Error::BadChecksum => NotReady::new("bad_checksum"),
+                anybot_update::Error::Download(why) => failed(why),
+                other => failed(other),
+            })
     }
 }
 
@@ -252,19 +232,6 @@ fn unpack(archive: &Path, to: &Path, pack: Pack) -> std::io::Result<()> {
             .map_err(std::io::Error::other),
         Pack::Plain => Ok(()),
     }
-}
-
-#[cfg(unix)]
-async fn make_runnable(path: &Path) -> Result<(), NotReady> {
-    use std::os::unix::fs::PermissionsExt;
-    tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
-        .await
-        .map_err(failed)
-}
-
-#[cfg(not(unix))]
-async fn make_runnable(_path: &Path) -> Result<(), NotReady> {
-    Ok(())
 }
 
 #[cfg(test)]

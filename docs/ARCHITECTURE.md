@@ -5,7 +5,7 @@
 
 ## 一、crate 和依賴方向
 
-箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴；`update`（更新）不依賴任何 crate，只有 `server` 用它；`legacy`（舊資料匯入）只依賴 `store`，只有 `server` 用它。
+箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴；`update`（更新）不依賴任何 crate，`server` 用它，`screen`、`stream` 用它的 `Stage`／`fetch_pinned` 下載核對釘好的螢幕底層和 Cisco 編碼器（同一套，不各寫一份）；`legacy`（舊資料匯入）只依賴 `store`，只有 `server` 用它。
 這張圖由 `scripts/deps-allowed.json` 擋住（`make check-fast` 裡的 `scripts/check-deps.mjs`）。
 
 ```mermaid
@@ -23,6 +23,8 @@ flowchart TD
   server --> machine
   server --> flows
   server --> update
+  screen --> update
+  stream --> update
   server --> legacy
   legacy --> store
   server --> provider
