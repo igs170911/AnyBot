@@ -65,7 +65,8 @@ impl Job<'_> {
             let Some(&bot) = self.bots.get(&b.id) else {
                 continue;
             };
-            for t in &b.threads {
+            // the open conversation last, so it is the one the Bot opens on
+            for t in b.threads.iter().rev() {
                 self.thread(bot, t).await?;
                 self.tick();
             }

@@ -182,7 +182,9 @@ impl<'a> Job<'a> {
                 }
         }) {
             self.services.insert(p.key.clone(), same.id);
-            self.report.reused.push(same.name.clone());
+            if !self.report.reused.contains(&same.name) {
+                self.report.reused.push(same.name.clone());
+            }
             return Ok(());
         }
         let mut new = NewProvider::api(name, protocol, base);
