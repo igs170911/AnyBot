@@ -179,7 +179,7 @@ test("plain_http_points_at_https", async ({ page, context }) => {
   });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "前往系統設定" }).click();
-  await expect(page).toHaveURL(/#\/manage\/system$/);
+  await expect(page).toHaveURL(/#\/manage\/system\/https$/);
 });
 
 test.describe("iphone", () => {

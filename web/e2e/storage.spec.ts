@@ -29,7 +29,7 @@ for (const [name, width, height] of [
     try {
       await login(ctx);
       const page = await ctx.newPage();
-      await page.goto("/#/manage/system");
+      await page.goto("/#/manage/system/machine");
       const card = page.getByTestId("storage-card");
       await expect(card.getByTestId("storage-path")).toHaveText(DIR);
       await expect(card.locator('[data-part="files"]')).toContainText("3.0 MB");

@@ -1,15 +1,13 @@
-import { Bell, Send, Volume2, X } from "lucide-react";
-import { type Key, useT } from "../../i18n";
-import { playChime, primeChime } from "../../lib/chime";
-import { deviceLabel, type NotifyState } from "../../lib/notifyCore";
-import type { PushKinds } from "../../lib/pushApi";
-import { go } from "../../lib/router";
-import { setTabAlert, useTabAlert } from "../../lib/tabAlert";
-import type { Notify } from "./useNotify";
+import { Bell, Send, X } from "lucide-react";
+import { type Key, useT } from "../i18n";
+import { deviceLabel, type NotifyState } from "../lib/notifyCore";
+import type { PushKinds } from "../lib/pushApi";
+import { go } from "../lib/router";
+import type { Notify } from "../lib/useNotify";
 import "./notify.css";
-import { IconButton } from "../../ui/IconButton";
-import { RowButton } from "../../ui/RowButton";
-import { Toggle } from "../../ui/Toggle";
+import { IconButton } from "./IconButton";
+import { RowButton } from "./RowButton";
+import { Toggle } from "./Toggle";
 
 /** Why the switch cannot be flipped, when it cannot. */
 function Notice({ state, close }: { state: NotifyState; close: () => void }) {
@@ -23,7 +21,7 @@ function Notice({ state, close }: { state: NotifyState; close: () => void }) {
           className="nf-link"
           onClick={() => {
             close();
-            go("#/manage/system");
+            go("#/manage/system/https");
           }}
         >
           {t("notify.httpLink")}
@@ -59,6 +57,10 @@ const KINDS: {
   },
 ];
 
+/**
+ * 「通知」 for this device: system notifications (permission, https, which kinds,
+ * a test). The sound and title count of the tab are on 管理 › 系統 › 通知.
+ */
 export function NotifyDialog({
   notify,
   close,
@@ -67,7 +69,6 @@ export function NotifyDialog({
   close: () => void;
 }) {
   const t = useT();
-  const tab = useTabAlert();
   const { state } = notify;
   const usable = state === "on" || state === "app";
   // in the desktop shell there is nothing to switch: it shows every kind
@@ -125,28 +126,6 @@ export function NotifyDialog({
               />
             </div>
           ))}
-        </div>
-        <h3>{t("notify.tab")}</h3>
-        <div className="nf-row">
-          <strong>{t("notify.tabAlert")}</strong>
-          <div className="nf-row-end">
-            <RowButton
-              className="nf-test nf-preview"
-              aria-label={t("notify.previewAria")}
-              onClick={() => {
-                primeChime();
-                playChime();
-              }}
-            >
-              <Volume2 size={14} aria-hidden="true" />
-              {t("notify.preview")}
-            </RowButton>
-            <Toggle
-              label={t("notify.tabAlert")}
-              on={tab}
-              onChange={setTabAlert}
-            />
-          </div>
         </div>
         <RowButton
           className="nf-test"

@@ -44,7 +44,7 @@ test("this computer: every need, why one is missing, install gives the command t
       },
     });
   });
-  await page.goto("/#/manage/system");
+  await page.goto("/#/manage/system/machine");
   const card = page.getByTestId("needs-card");
   await expect(card.getByRole("heading", { name: "這台電腦" })).toBeVisible();
   await expect(card.locator('[data-need="browser"]')).toContainText("有");

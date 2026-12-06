@@ -1,15 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const chime = vi.hoisted(() => ({ prime: vi.fn(), play: vi.fn(() => true) }));
-vi.mock("../../lib/chime", () => ({
-  primeChime: chime.prime,
-  playChime: chime.play,
-}));
-
-import type { NotifyState } from "../../lib/notifyCore";
+import type { NotifyState } from "../lib/notifyCore";
+import type { Notify } from "../lib/useNotify";
 import { NotifyDialog } from "./NotifyDialog";
-import type { Notify } from "./useNotify";
 
 afterEach(cleanup);
 
@@ -118,11 +112,10 @@ describe("NotifyDialog", () => {
     expect(n.setKind).toHaveBeenCalledWith("ask", false);
   });
 
-  it("the 試聽 button readies and plays the sound, even when the device cannot get system notifications", () => {
-    open(fake("http"));
-    fireEvent.click(screen.getByRole("button", { name: "試聽提示音" }));
-    expect(chime.prime).toHaveBeenCalledTimes(1);
-    expect(chime.play).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("試聽")).toBeTruthy();
+  // one place per setting: the tab's sound is on 管理 › 系統 › 通知
+  it("has_no_sound_switch_or_preview_of_its_own", () => {
+    open(fake("on"));
+    expect(screen.queryByRole("button", { name: "試聽提示音" })).toBeNull();
+    expect(screen.getAllByRole("switch")).toHaveLength(4);
   });
 });

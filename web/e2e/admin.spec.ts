@@ -17,8 +17,9 @@ function freePort(): Promise<number> {
   });
 }
 
+/** 連線、密碼、診斷 are folded into 「連線、更新、診斷」 (FR-set-UX). */
 async function openMore(page: Page) {
-  await page.getByRole("button", { name: "診斷" }).click();
+  await page.getByRole("button", { name: "連線、更新、診斷" }).click();
 }
 
 test("appearance, password, port and restart on the system page", async ({
@@ -63,8 +64,8 @@ test("appearance, password, port and restart on the system page", async ({
     await page.getByRole("radio", { name: "寬鬆" }).check();
 
     await openMore(page);
-    await expect(page.getByText("0.1.0")).toBeVisible();
-    await page.getByRole("button", { name: "檢查" }).click();
+    await expect(page.getByTestId("update-card")).toContainText("0.1.0");
+    await page.getByRole("button", { name: "檢查", exact: true }).click();
     await expect(page.locator(".sys-stack [role=status]")).toHaveText("正常");
     await page
       .getByRole("button", { name: "送一個測試事件" })

@@ -5,10 +5,13 @@ import "./parts.css";
 /** Tucked-away advanced things: a grey title with 「›」 that turns to 「⌄」 when open. Not a `<details>`. */
 export function Disclosure({
   title,
+  mark,
   defaultOpen = false,
   children,
 }: {
   title: string;
+  /** Shown after the title even while closed, like the `Dot` of a new version inside. */
+  mark?: ReactNode;
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
@@ -26,6 +29,7 @@ export function Disclosure({
       >
         <Chevron size={16} aria-hidden="true" />
         {title}
+        {mark}
       </button>
       {open ? (
         <div id={id} className="ui-disclosure-body">

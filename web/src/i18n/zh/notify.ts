@@ -7,6 +7,7 @@ export const notify = {
   unsupported: "這個瀏覽器不支援系統通知。",
   blocked:
     "瀏覽器擋住了通知。點網址列左邊的圖示，找到「通知」改成「允許」，再回來打開。",
+  card: { sound: "提示音", push: "系統通知", open: "設定" },
   kind: {
     done: "Bot 做完一件事",
     doneHint: "你沒在看那段對話時才跳",
@@ -20,8 +21,6 @@ export const notify = {
   push: "在這台裝置跳系統通知",
   pushHint: "AnyBot 關掉也收得到",
   whatFor: "要通知我的事",
-  tab: "這個分頁",
-  tabAlert: "標題顯示未讀數字、響一聲",
   preview: "試聽",
   previewAria: "試聽提示音",
   test: "送一則測試通知",

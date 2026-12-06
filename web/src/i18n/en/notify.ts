@@ -10,6 +10,7 @@ export const notify: Messages["notify"] = {
   unsupported: "This browser doesn't support system notifications.",
   blocked:
     "The browser is blocking notifications. Click the icon at the left of the address bar, set “Notifications” to “Allow”, then come back and turn it on.",
+  card: { sound: "Sound", push: "System notifications", open: "Settings" },
   kind: {
     done: "A Bot finishes something",
     doneHint: "Only when you aren't looking at that chat",
@@ -23,8 +24,6 @@ export const notify: Messages["notify"] = {
   push: "Show system notifications on this device",
   pushHint: "Works even when AnyBot is closed",
   whatFor: "Notify me when",
-  tab: "This tab",
-  tabAlert: "Show unread count in the title and play a sound",
   preview: "Preview",
   previewAria: "Preview the sound",
   test: "Send a test notification",

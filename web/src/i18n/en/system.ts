@@ -1,6 +1,10 @@
 import type { Messages } from "../zh-TW";
 
 export const system: Messages["system"] = {
+  group: {
+    more: "Connection, updates, diagnostics",
+    machine: "This computer and data",
+  },
   restart: {
     label: "Restart",
     busy: "Restarting…",
@@ -65,7 +69,6 @@ export const system: Messages["system"] = {
     bot: "Bot's colour",
   },
   language: {
-    title: "Interface language",
     label: "Language",
     zh: "繁體中文",
     en: "English",
@@ -120,7 +123,6 @@ export const system: Messages["system"] = {
     },
   },
   diag: {
-    version: "Version",
     uptime: "Running for",
     justNow: "Under a minute",
     minutes: "{m} min",

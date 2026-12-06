@@ -28,7 +28,7 @@ test("https_card_off_on_and_trust_steps", async ({ browser }) => {
   });
   await login(ctx);
   const page = await ctx.newPage();
-  await page.goto("/#/manage/system");
+  await page.goto("/#/manage/system/more");
   await expect(page.getByText("http", { exact: true })).toBeVisible();
   await expect(page.getByText("安裝成 App")).toBeVisible();
   await page.screenshot({ path: `${SCREENS}/https-off.png` });
@@ -49,7 +49,7 @@ test("https_card_off_on_and_trust_steps", async ({ browser }) => {
   expect(cer.headers()["content-type"]).toBe("application/x-x509-ca-cert");
 
   // on https this device counts as trusted; the card matches the design
-  await page.goto(`${httpsBase}/#/manage/system`);
+  await page.goto(`${httpsBase}/#/manage/system/more`);
   await expect(page.getByText("這台已信任")).toBeVisible();
   await expect(page.getByText(/SHA-256 /)).toBeVisible();
   await expect(page.getByText(/快到期會自動重發/)).toBeVisible();

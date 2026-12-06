@@ -64,7 +64,7 @@ export function ManageShell({ item, sub }: { item: string; sub?: string }) {
         {current?.id === "bot" ? (
           <BotsPage sub={sub} />
         ) : current?.id === "system" ? (
-          <SystemPage />
+          <SystemPage sub={sub} />
         ) : current?.id === "security" ? (
           <SecurityPage />
         ) : current?.id === "models" ? (
