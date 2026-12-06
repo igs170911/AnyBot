@@ -88,6 +88,8 @@ uninstall:
 # The host program goes beside the shell as anybot-host: with no AnyBot answering on this
 # computer, the shell starts it, so the app works on its own (no other machine needed).
 DESKTOP_OUT := $(CURDIR)/target/desktop/release
+# where a Mac's build is put (make desktop MAC_APPS=<dir> to try it elsewhere)
+MAC_APPS ?= /Applications
 desktop: $(TAURI) release
 	cd desktop && $(TAURI) build $(DESKTOP_BUNDLE)
 	install -m 755 target/release/anybot $(DESKTOP_OUT)/anybot-host
@@ -99,7 +101,7 @@ ifeq ($(shell uname),Darwin)
 	codesign --force -s - --identifier com.anybot.desktop -r='designated => identifier "com.anybot.desktop"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app
 	# put it in 應用程式 as "AnyBot 2" (the old AnyBot.app, if there is one, is left alone); without
 	# the rights to /Applications, in the user's own ~/Applications
-	@apps=/Applications; [ -w "$$apps" ] || { apps="$$HOME/Applications"; mkdir -p "$$apps"; }; \
+	@apps="$(MAC_APPS)"; [ -w "$$apps" ] || { apps="$$HOME/Applications"; mkdir -p "$$apps"; }; \
 	  rm -rf "$$apps/AnyBot 2.app.new" && ditto $(DESKTOP_OUT)/bundle/macos/AnyBot.app "$$apps/AnyBot 2.app.new" && \
 	  rm -rf "$$apps/AnyBot 2.app" && mv "$$apps/AnyBot 2.app.new" "$$apps/AnyBot 2.app" && \
 	  echo "== \"AnyBot 2\" is in $$apps: open it from Launchpad, Spotlight or Finder"
