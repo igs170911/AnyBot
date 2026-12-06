@@ -8,7 +8,7 @@ use crate::error::Result;
 const MAX_LINES: usize = 10;
 
 impl Db {
-    /// The problems SQLite finds, at most [`MAX_LINES`]; empty when all is well.
+    /// The problems SQLite finds, at most `MAX_LINES` of them; empty when all is well.
     pub async fn integrity_check(&self) -> Result<Vec<String>> {
         self.read(move |conn| {
             let mut stmt = conn.prepare("PRAGMA integrity_check")?;

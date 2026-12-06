@@ -1,8 +1,10 @@
 //! `sign-release`: make the signed release list of a release, or a new release key.
 //!
-//!   sign-release --new-key <key file>        write a new key (PKCS#8), print its public half
-//!   sign-release --key <key file> --version 0.2.0 --base <url> --out <folder>
-//!                [--notes-zh <file.md>] [--notes-en <file.md>] <os>:<arch>:<program>…
+//! ```text
+//! sign-release --new-key <key file>        write a new key (PKCS#8), print its public half
+//! sign-release --key <key file> --version 0.2.0 --base <url> --out <folder>
+//!              [--notes-zh <file.md>] [--notes-en <file.md>] <os>:<arch>:<program>…
+//! ```
 //!
 //! The list goes to `<folder>/latest.json` and its signature to `latest.json.sig`;
 //! each program's URL is `<base>/<version>/anybot-<os>-<arch>` (copy them there).
