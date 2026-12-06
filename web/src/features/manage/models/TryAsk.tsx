@@ -7,6 +7,7 @@ import {
   type Provider,
   tryAsk,
 } from "../../../lib/api";
+import { isEnter } from "../../../lib/ime";
 import { BrandLogo } from "../../../ui/BrandLogo";
 import { Button } from "../../../ui/Button";
 import { Section } from "../../../ui/Section";
@@ -81,7 +82,7 @@ export function TryAsk({
             placeholder={t("models.try.ask")}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && can) void ask();
+              if (isEnter(e) && can) void ask();
             }}
           />
           <Button variant="primary" size="sm" disabled={!can} onClick={ask}>

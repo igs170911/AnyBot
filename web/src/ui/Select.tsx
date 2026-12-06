@@ -5,6 +5,7 @@ import { MENU } from "./Menu";
 import { SearchField } from "./SearchField";
 import { usePlacement } from "./usePlacement";
 import "./form.css";
+import { isEnter } from "../lib/ime";
 
 export type SelectOption<T extends string> = {
   value: T;
@@ -100,7 +101,7 @@ export function Select<T extends string>({
     } else if (e.key === "ArrowDown")
       setActive((a) => Math.min(a + 1, shown.length - 1));
     else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
-    else if (e.key === "Enter") choose(shown[active]);
+    else if (isEnter(e)) choose(shown[active]);
     else if (!search && e.key.length === 1 && !e.metaKey && !e.ctrlKey)
       jump(e.key);
     else return;

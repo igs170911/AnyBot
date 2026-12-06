@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { t as tr, useT } from "../../i18n";
 import type { CardType } from "../../lib/api/flows";
+import { isEnter } from "../../lib/ime";
 import { Button } from "../../ui/Button";
 import { SearchField } from "../../ui/SearchField";
 import { usePopover } from "../../ui/usePopover";
@@ -103,7 +104,7 @@ export function NodePalette({
             autoFocus
             onKeyDown={(e) => {
               const first = groups[0]?.items[0];
-              if (e.key === "Enter" && first) pick(first);
+              if (isEnter(e) && first) pick(first);
             }}
           />
           {groups.map((g) => (

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useT } from "../../../i18n";
 import type { Bot } from "../../../lib/api";
 import { type BrowserProfile, browserApi } from "../../../lib/browserApi";
+import { isEnter } from "../../../lib/ime";
 import { Dialog } from "../../../ui/Dialog";
 import { FieldRow } from "../../../ui/FieldRow";
 import { TextField } from "../../../ui/TextField";
@@ -39,7 +40,7 @@ export function NewProfileDialog({
         value={name}
         maxLength={60}
         onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && name.trim() && go()}
+        onKeyDown={(e) => isEnter(e) && name.trim() && go()}
       />
     </Dialog>
   );

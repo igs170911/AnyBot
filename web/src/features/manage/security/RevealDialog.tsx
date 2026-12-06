@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { type Key, t, useT } from "../../../i18n";
 import { ApiError } from "../../../lib/api";
 import { copyText } from "../../../lib/clipboard";
+import { isEnter } from "../../../lib/ime";
 import {
   type Revealed,
   type Secret,
@@ -74,7 +75,7 @@ export function RevealDialog({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && password && !busy) void show();
+              if (isEnter(e) && password && !busy) void show();
             }}
           />
           {error && (

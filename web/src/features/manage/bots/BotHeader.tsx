@@ -11,6 +11,7 @@ import { useState } from "react";
 import { BotFace } from "../../../avatar/BotFace";
 import { t, useT } from "../../../i18n";
 import type { BotDetail } from "../../../lib/api";
+import { isEnter } from "../../../lib/ime";
 import { Button } from "../../../ui/Button";
 import { type RowAction, RowActions } from "../../../ui/RowActions";
 import { TextField } from "../../../ui/TextField";
@@ -77,7 +78,7 @@ export function BotHeader({
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
           onBlur={commit}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          onKeyDown={(e) => isEnter(e) && e.currentTarget.blur()}
         />
         <Button variant="ghost" size="sm" onClick={editFace}>
           <Wand2 size={16} />

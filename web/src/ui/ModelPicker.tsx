@@ -6,6 +6,7 @@ import { localityLabel } from "../lib/destination";
 import { BrandLogo } from "./BrandLogo";
 import { usePlacement } from "./usePlacement";
 import "./picker.css";
+import { isEnter } from "../lib/ime";
 
 type Choice =
   | { kind: "model"; p: Provider; model: string }
@@ -80,7 +81,7 @@ export function ModelPicker({
     } else if (e.key === "ArrowDown")
       setActive((a) => Math.min(a + 1, list.length - 1));
     else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
-    else if (e.key === "Enter") choose(list[active]);
+    else if (isEnter(e)) choose(list[active]);
     else return;
     e.preventDefault();
   }

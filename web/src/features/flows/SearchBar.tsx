@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../i18n";
 import type { Graph } from "../../lib/api/flows";
+import { isEnter } from "../../lib/ime";
 import { IconButton } from "../../ui/IconButton";
 import { SearchField } from "../../ui/SearchField";
 import { usePopover } from "../../ui/usePopover";
@@ -56,7 +57,7 @@ export function SearchBar({
               show(found[0] ?? null, found);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && all.length) go((at + 1) % all.length);
+              if (isEnter(e) && all.length) go((at + 1) % all.length);
               if (e.key === "Escape") toggle();
             }}
           />

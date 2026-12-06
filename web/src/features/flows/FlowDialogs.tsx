@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useT } from "../../i18n";
+import { isEnter } from "../../lib/ime";
 import { Dialog } from "../../ui/Dialog";
 import { FieldRow } from "../../ui/FieldRow";
 import { TextField } from "../../ui/TextField";
@@ -35,7 +36,7 @@ export function RenameDialog({
           autoFocus
           onChange={(e) => setV(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && ok) save(v.trim());
+            if (isEnter(e) && ok) save(v.trim());
           }}
         />
       </FieldRow>

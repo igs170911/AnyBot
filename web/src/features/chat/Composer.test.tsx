@@ -81,6 +81,17 @@ describe("Composer keys", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
+  it("the_enter_that_confirms_a_chinese_word_does_not_send", () => {
+    const { onSend } = setup();
+    type("你好");
+    // Safari / the Mac app: the composition has ended, but the key still carries keyCode 229
+    fireEvent.keyDown(box(), { key: "Enter", keyCode: 229 });
+    fireEvent.keyDown(box(), { key: "Enter", isComposing: true });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(box(), { key: "Enter", keyCode: 13 });
+    expect(onSend).toHaveBeenCalledWith("你好", "queue", []);
+  });
+
   it("ctrl_enter_interjects", () => {
     const { onSend } = setup();
     type("now");

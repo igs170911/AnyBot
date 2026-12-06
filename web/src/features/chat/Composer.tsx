@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { AttachmentInfo, Bot, SlashSkill } from "../../lib/api";
+import { composing } from "../../lib/ime";
 import { TextArea } from "../../ui/TextArea";
 import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
 import { pastedName, useAttachments } from "./attachmentState";
@@ -189,7 +190,7 @@ export function Composer(props: {
           }}
           onClick={(e) => look(e.currentTarget)}
           onKeyDown={(e) => {
-            if (picking && !e.nativeEvent.isComposing) {
+            if (picking && !composing(e)) {
               const n = matches.length || slashMatches.length;
               const bot = matches[active];
               const skill = bot ? undefined : slashMatches[active];
@@ -220,7 +221,7 @@ export function Composer(props: {
               e.key === "ArrowUp" &&
               text === "" &&
               props.lastText !== "" &&
-              !e.nativeEvent.isComposing
+              !composing(e)
             ) {
               e.preventDefault();
               setText(props.lastText);
@@ -232,7 +233,7 @@ export function Composer(props: {
                 shiftKey: e.shiftKey,
                 metaKey: e.metaKey,
                 ctrlKey: e.ctrlKey,
-                isComposing: e.nativeEvent.isComposing,
+                isComposing: composing(e),
               },
               isTouchDevice(),
             );

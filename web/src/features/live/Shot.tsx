@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef } from "react";
+import { composing as imeKey } from "../../lib/ime";
 import {
   keyInput,
   type LiveInput,
@@ -152,7 +153,7 @@ export function Shot({
             altKey: e.altKey,
             shiftKey: e.shiftKey,
             metaKey: e.metaKey,
-            isComposing: composing.current || e.nativeEvent.isComposing,
+            isComposing: composing.current || imeKey(e),
           });
           if (!input) return;
           e.preventDefault();

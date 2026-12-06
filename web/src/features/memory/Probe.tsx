@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../i18n";
+import { isEnter } from "../../lib/ime";
 import {
   memoryApi,
   type ProbeResult,
@@ -64,7 +65,7 @@ export function Probe({ bot }: { bot?: number }) {
           placeholder={t("memory.probe.label")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && run()}
+          onKeyDown={(e) => isEnter(e) && run()}
         />
         <Button disabled={!q.trim() || busy} onClick={run}>
           {t("memory.probe.run")}

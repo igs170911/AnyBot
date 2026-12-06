@@ -29,6 +29,7 @@ import {
 import { step } from "./match";
 import { usePaletteData } from "./usePaletteData";
 import "./palette.css";
+import { composing, isEnter } from "../../lib/ime";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
 
@@ -111,14 +112,14 @@ export function Palette() {
 
   if (!open) return null;
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return;
+    if (composing(e)) return;
     if (e.key === "Escape") {
       e.preventDefault();
       close();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       setAt(step(active, e.key === "ArrowDown" ? 1 : -1, items.length));
-    } else if (e.key === "Enter") {
+    } else if (isEnter(e)) {
       e.preventDefault();
       run(items[active]);
     }

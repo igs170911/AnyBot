@@ -11,6 +11,7 @@ import {
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { ChatThread } from "../../lib/api";
+import { isEnter } from "../../lib/ime";
 import { MENU, MenuItem, MenuNote, MenuSep } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
@@ -168,7 +169,7 @@ export function ThreadItem(props: {
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
+            if (isEnter(e)) commit();
             if (e.key === "Escape") setEditing(false);
           }}
         />

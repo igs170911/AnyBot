@@ -9,6 +9,7 @@ import { TextField } from "../../../ui/TextField";
 import { toast } from "../../../ui/toastStore";
 import { PasswordDialog } from "./PasswordDialog";
 import "./connection.css";
+import { isEnter } from "../../../lib/ime";
 
 type Bind = "0.0.0.0" | "127.0.0.1";
 type Wanted = { port: number; bind: Bind };
@@ -85,7 +86,7 @@ export function ConnectionRows() {
                 error={error || undefined}
                 onChange={(e) => setPort(e.target.value)}
                 onBlur={savePort}
-                onKeyDown={(e) => e.key === "Enter" && savePort()}
+                onKeyDown={(e) => isEnter(e) && savePort()}
               />
               {laterPort && <span className="sub">{laterPort}</span>}
             </div>

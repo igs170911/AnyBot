@@ -14,6 +14,7 @@ import { titleOf } from "./threadState";
 import { startThread, useThreadActions } from "./useThreadActions";
 import { useThreads } from "./useThreads";
 import "./threads.css";
+import { composing, isEnter } from "../../lib/ime";
 import { Button } from "../../ui/Button";
 import { RowButton } from "../../ui/RowButton";
 import { SearchField } from "../../ui/SearchField";
@@ -74,11 +75,11 @@ export function SwitcherPanel({
       close();
     });
   const key = (e: React.KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return;
+    if (composing(e)) return;
     if (e.key === "ArrowDown")
       setActive((a) => Math.min(a + 1, shown.length - 1));
     else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
-    else if (e.key === "Enter" && !archived) {
+    else if (isEnter(e) && !archived) {
       const row = shown[Math.max(active, 0)];
       if (!row) return;
       close();

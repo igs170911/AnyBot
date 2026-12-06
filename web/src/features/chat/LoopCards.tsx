@@ -17,6 +17,7 @@ import { ChoiceList } from "../../ui/ChoiceList";
 import { ApprovalCard } from "./ApprovalCard";
 import { limitTitle, methodLetter, resumeLine } from "./stepState";
 import "./loop.css";
+import { isEnter } from "../../lib/ime";
 import { TextArea } from "../../ui/TextArea";
 
 type Card = Extract<LoopCard, { kind: "limit" }>;
@@ -198,11 +199,7 @@ export function AskCard(props: {
               setText(e.target.value);
             }}
             onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
+              if (isEnter(e) && !e.shiftKey) {
                 e.preventDefault();
                 if (text.trim() !== "") answer(text);
               }

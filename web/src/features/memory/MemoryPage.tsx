@@ -46,6 +46,7 @@ import { Probe } from "./Probe";
 import { Suggestions } from "./Suggestions";
 import { titleOf } from "./titleOf";
 import "./memory.css";
+import { isEnter } from "../../lib/ime";
 
 const NO_STATS = {
   notes: 0,
@@ -266,7 +267,7 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
           placeholder={t("memory.list.addPlaceholder")}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void add()}
+          onKeyDown={(e) => isEnter(e) && void add()}
         />
         <Button
           variant="primary"
