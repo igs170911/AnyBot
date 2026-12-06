@@ -22,18 +22,36 @@ async fn reads_example(kind: Kind) {
         return;
     }
     let s = setup(&format!("real-sys-{}", kind.name()), 0).await;
+    let questions = Questions::default();
     let browser = Browser::new(s.db.clone(), Arc::new(AllowAll))
         .with_finder(nothing)
-        .with_questions(Questions::default())
+        .with_questions(questions.clone())
         .with_system_kind(kind == Kind::Safari);
     s.db.set_setting("browser.source", Target::System, json!("system"), "browser")
         .await
         .unwrap();
     let (ctx, _stop) = s.ctx("real-1");
+    // a card (Safari asking to be allowed) is answered "not now", so the test ends instead of waiting
+    let thread = s.thread;
+    let asked = tokio::spawn(async move {
+        let skip = crate::provide::coded("browser_get_skip", &json!({}));
+        for _ in 0..2400 {
+            if questions.answer(thread, skip.clone()) {
+                return true;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        false
+    });
     let open = json!({ "action": "open", "url": "https://example.com/" });
     let opened = dispatch(&browser, &open, &ctx).await;
     let read = dispatch(&browser, &json!({ "action": "read" }), &ctx).await;
     browser.shutdown_all().await;
+    assert!(
+        !(asked.is_finished() && asked.await.unwrap_or(false)),
+        "{} asked the person for something first (Safari: turn on Develop > Allow Remote Automation)",
+        kind.name()
+    );
     let opened = opened.unwrap();
     assert!(!opened.is_error, "{}", opened.text);
     let read = read.unwrap();
