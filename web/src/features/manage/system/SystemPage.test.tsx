@@ -11,6 +11,13 @@ import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import { resetToasts } from "../../../ui/toastStore";
 import { SystemPage } from "./SystemPage";
 
+const chime = vi.hoisted(() => ({ prime: vi.fn(), play: vi.fn(() => true) }));
+vi.mock("../../../lib/chime", () => ({
+  primeChime: chime.prime,
+  playChime: chime.play,
+  primeOnFirstGesture: vi.fn(),
+}));
+
 const HTTPS_OFF = {
   enabled: false,
   custom: false,
@@ -138,9 +145,19 @@ describe("SystemPage layout", () => {
     fireEvent.click(sound);
     expect(sound.getAttribute("aria-checked")).not.toBe(before);
     fireEvent.click(sound);
+    // FR-set-16: 試聽 plays the chime even where system notifications cannot
+    fireEvent.click(
+      screen.getByRole("button", { name: t("notify.previewAria") }),
+    );
+    expect(chime.prime).toHaveBeenCalledTimes(1);
+    expect(chime.play).toHaveBeenCalledTimes(1);
     fireEvent.click(
       screen.getByRole("button", { name: t("notify.card.open") }),
     );
+    // the dialog has no sound switch of its own
+    expect(
+      screen.getAllByRole("switch", { name: t("notify.card.sound") }),
+    ).toHaveLength(1);
     expect(
       screen.getByRole("dialog", { name: t("notify.title") }),
     ).toBeTruthy();

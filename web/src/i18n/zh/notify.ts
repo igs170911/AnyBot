@@ -21,8 +21,6 @@ export const notify = {
   push: "在這台裝置跳系統通知",
   pushHint: "AnyBot 關掉也收得到",
   whatFor: "要通知我的事",
-  tab: "這個分頁",
-  tabAlert: "標題顯示未讀數字、響一聲",
   preview: "試聽",
   previewAria: "試聽提示音",
   test: "送一則測試通知",

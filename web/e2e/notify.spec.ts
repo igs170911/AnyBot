@@ -70,6 +70,16 @@ async function openDialog(page: Page) {
 const closeDialog = (page: Page) =>
   page.getByRole("dialog", { name: "通知" }).getByLabel("關閉").click();
 
+/** The one sound switch, 管理 › 系統 › 通知 › 提示音, flipped without reloading, then back to the chat. */
+async function flipSound(page: Page) {
+  await page.evaluate(() => {
+    location.hash = "#/manage/system";
+  });
+  await page.getByRole("switch", { name: "提示音" }).click();
+  await page.evaluate(() => history.back());
+  await expect(page.getByLabel("訊息")).toBeVisible();
+}
+
 async function setup(context: BrowserContext, page: Page) {
   const push = await fakePush();
   await login(context);
@@ -276,12 +286,8 @@ test("hidden_tab_counts_replies_in_the_title_and_the_server_pushes", async ({
     });
     await expect(page).toHaveTitle(/^[^(].* · 通知小研$/);
 
-    // the 「這個分頁」 switch turns the count off
-    await openDialog(page);
-    await page
-      .getByRole("switch", { name: "標題顯示未讀數字、響一聲" })
-      .click();
-    await closeDialog(page);
+    // the 提示音 switch on 管理 › 系統 turns the count off
+    await flipSound(page);
     await page.evaluate(() => {
       (window as unknown as { __vis: string }).__vis = "hidden";
       document.dispatchEvent(new Event("visibilitychange"));

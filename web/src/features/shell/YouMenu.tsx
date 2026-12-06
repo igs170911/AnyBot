@@ -4,11 +4,11 @@ import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
 import { api } from "../../lib/api";
 import { stateLabel } from "../../lib/notifyCore";
+import { useNotify } from "../../lib/useNotify";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
+import { NotifyDialog } from "../../ui/NotifyDialog";
 import { RowButton } from "../../ui/RowButton";
 import { usePopover } from "../../ui/usePopover";
-import { NotifyDialog } from "../notify/NotifyDialog";
-import { useNotify } from "../notify/useNotify";
 import type { Install } from "../pwa/InstallCard";
 
 /** The "你" menu at the bottom of the rail: 「通知」, 「安裝成 App」, log out. */
