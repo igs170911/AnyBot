@@ -1,6 +1,6 @@
 {
   "agent": 96,
-  "app": 88,
+  "app": 89,
   "core": 97,
   "files": 94,
   "gate": 96,
@@ -15,6 +15,9 @@
   "memory": 93,
   "skills": 96,
   "screen": 97,
-  "stream": 87,
-  "flows": 92
+  "stream": 89,
+  "flows": 92,
+  "embed": 94,
+  "legacy": 93,
+  "update": 94
 }
