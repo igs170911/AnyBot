@@ -39,6 +39,12 @@ test("three_steps_then_chat", async ({ browser }) => {
     await page.screenshot({ path: `${SCREENS}/setup-2.png` });
 
     await page.getByRole("button", { name: /雲端 API/ }).click();
+    // the key and address boxes fill the row (a label rule once squeezed them to 40px)
+    for (const label of ["金鑰", "網址"]) {
+      const box = await page.getByLabel(label).boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThan(300);
+    }
+    await page.screenshot({ path: `${SCREENS}/setup-2-cloud.png` });
     await page.getByLabel("金鑰").fill(husky.key);
     await page.getByLabel("網址").fill(husky.url);
     await expect(page.getByRole("button", { name: "下一步" })).toBeDisabled();

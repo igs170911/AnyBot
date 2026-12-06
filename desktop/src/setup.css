@@ -33,13 +33,15 @@
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  place-items: center;
+  /* centred, but a window shorter than the page scrolls instead of cutting the top off */
+  display: flex;
+  padding: var(--s3) 0;
   background: var(--paper);
   color: var(--ink);
   font: 400 var(--fs-body) / 1.6 system-ui, sans-serif;
 }
 main {
+  margin: auto;
   width: min(420px, calc(100vw - 2 * var(--s3)));
   background: var(--card);
   border: 1px solid var(--line);
