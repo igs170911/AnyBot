@@ -72,4 +72,21 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("tray.open", "Open AnyBot"),
     ("tray.host", "Change host…"),
     ("tray.quit", "Quit AnyBot"),
+    ("access.title", "Let AnyBot work this computer"),
+    (
+        "access.lead",
+        "To see the screen, click and type for you, a Bot needs two macOS switches. System Settings is already open at the page.",
+    ),
+    ("access.accessibility", "Accessibility (click and type)"),
+    ("access.screen", "Screen Recording (see the screen)"),
+    ("access.on", "On"),
+    ("access.open", "Open Settings"),
+    (
+        "access.how",
+        "Turn on the switch for “AnyBot” in the list; this page goes on by itself. If macOS asks to “Quit & Reopen”, press it: AnyBot comes back.",
+    ),
+    (
+        "access.skip",
+        "Skip for now (Bots cannot work the computer yet)",
+    ),
 ];

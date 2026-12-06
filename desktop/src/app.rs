@@ -7,6 +7,7 @@ use tauri::{
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+use crate::access::Switch;
 use crate::catalog::Lang;
 use crate::notify;
 use crate::setup::{self, Reply};
@@ -29,9 +30,29 @@ pub fn config_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
 fn local<R: Runtime>(app: &AppHandle<R>, uri: &http::Uri) -> http::Response<Vec<u8>> {
     let dir = config_dir(app);
     let lang = Lang::saved(&dir);
+    let query = uri.query().unwrap_or_default();
     let reply = match uri.path() {
+        "/access/open" => {
+            crate::access::open(setup::field(query, "which").and_then(|k| Switch::from_key(&k)));
+            return empty();
+        }
+        "/access/state" => {
+            return http::Response::builder()
+                .header(http::header::CONTENT_TYPE, "application/json")
+                .body(crate::access::fresh().json().into_bytes())
+                .unwrap_or_default();
+        }
+        "/start" | "/access" => {
+            if setup::field(query, "skip").is_some() {
+                crate::access::skip();
+            }
+            // a Mac with a switch off: the switches first, then this computer's AnyBot
+            match crate::access::needed() {
+                Some(given) => Reply::Page(crate::access::page(lang, given)),
+                None => setup::start(lang, &dir),
+            }
+        }
         "/connect" => setup::connect(lang, &dir, uri.query().unwrap_or_default()),
-        "/start" => setup::start(lang, &dir),
         "/local" => setup::use_local(lang, &dir),
         "/trust" => setup::trust_and_connect(lang, &dir, uri.query().unwrap_or_default()),
         "/open-root" => {
@@ -39,10 +60,7 @@ fn local<R: Runtime>(app: &AppHandle<R>, uri: &http::Uri) -> http::Response<Vec<
             if let Err(e) = setup::open_root(&dir) {
                 eprintln!("anybot-desktop: cannot open the root certificate: {e}");
             }
-            return http::Response::builder()
-                .status(http::StatusCode::NO_CONTENT)
-                .body(Vec::new())
-                .unwrap_or_default();
+            return empty();
         }
         _ => Reply::Page(setup::ask(lang, "", None)),
     };
@@ -57,6 +75,14 @@ fn local<R: Runtime>(app: &AppHandle<R>, uri: &http::Uri) -> http::Response<Vec<
         .header(http::header::CONTENT_TYPE, "text/html; charset=utf-8")
         .body(html.clone().into_bytes())
         .unwrap_or_else(|_| http::Response::new(html.into_bytes()))
+}
+
+/// Nothing to show: the page stays as it is.
+fn empty() -> http::Response<Vec<u8>> {
+    http::Response::builder()
+        .status(http::StatusCode::NO_CONTENT)
+        .body(Vec::new())
+        .unwrap_or_default()
 }
 
 fn open_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {

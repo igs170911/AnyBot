@@ -60,4 +60,18 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("tray.open", "打開 AnyBot"),
     ("tray.host", "換主機…"),
     ("tray.quit", "結束 AnyBot"),
+    ("access.title", "讓 AnyBot 能操作這台電腦"),
+    (
+        "access.lead",
+        "Bot 要看畫面、幫你點和打字，需要 macOS 的兩個開關。設定已經幫你打開到那一頁。",
+    ),
+    ("access.accessibility", "輔助使用（點和打字）"),
+    ("access.screen", "螢幕錄影（看畫面）"),
+    ("access.on", "已開啟"),
+    ("access.open", "打開設定"),
+    (
+        "access.how",
+        "在清單裡把「AnyBot」的開關打開就好，這頁會自己往下走。macOS 問要不要「結束並重新開啟」時按它，AnyBot 會自己回來。",
+    ),
+    ("access.skip", "先跳過（Bot 暫時不能操作電腦）"),
 ];

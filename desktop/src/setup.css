@@ -86,3 +86,5 @@ button.second {
 .error { color: var(--bad); }
 .small { font-size: var(--fs-caption); }
 code { font-size: var(--fs-caption); word-break: break-all; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.row .on { color: var(--sub); }

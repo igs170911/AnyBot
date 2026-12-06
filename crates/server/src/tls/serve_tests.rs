@@ -59,15 +59,24 @@ impl Running {
     }
 
     fn request(&self, path: &str) -> String {
-        format!(
-            "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
-            self.port
-        )
+        self.request_as(&format!("127.0.0.1:{}", self.port), path)
+    }
+
+    fn request_as(&self, host: &str, path: &str) -> String {
+        format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n")
     }
 
     async fn plain(&self, path: &str) -> Vec<u8> {
+        self.plain_as(&format!("127.0.0.1:{}", self.port), path)
+            .await
+    }
+
+    /// Plain http from this computer, as if it was opened at `host`.
+    async fn plain_as(&self, host: &str, path: &str) -> Vec<u8> {
         let mut s = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
-        s.write_all(self.request(path).as_bytes()).await.unwrap();
+        s.write_all(self.request_as(host, path).as_bytes())
+            .await
+            .unwrap();
         let mut out = Vec::new();
         let _ = s.read_to_end(&mut out).await;
         out
@@ -98,10 +107,19 @@ async fn one_port_serves_both_and_redirects_plain_http_when_on() {
     let off = head(&r.plain("/api/auth/state").await);
     assert!(off.starts_with("HTTP/1.1 200"), "{off}");
     r.set_https(true).await;
-    let on = head(&r.plain("/api/auth/state?x=1").await);
+    let lan = format!("10.0.0.25:{}", r.port);
+    let on = head(&r.plain_as(&lan, "/api/auth/state?x=1").await);
     assert!(on.starts_with("HTTP/1.1 308"), "{on}");
-    let want = format!("location: https://127.0.0.1:{}/api/auth/state?x=1", r.port);
+    let want = format!("location: https://{lan}/api/auth/state?x=1");
     assert!(on.to_lowercase().contains(&want), "{on}");
+    // this computer opening itself (the desktop app's own AnyBot) stays on http: no certificate
+    for here in [
+        format!("127.0.0.1:{}", r.port),
+        format!("localhost:{}", r.port),
+    ] {
+        let same = head(&r.plain_as(&here, "/api/auth/state").await);
+        assert!(same.starts_with("HTTP/1.1 200"), "{here}: {same}");
+    }
     // the root downloads stay on http
     let cer = r.plain("/anybot-root.cer").await;
     let text = head(&cer);

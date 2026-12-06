@@ -164,7 +164,7 @@ pub fn answer(lang: Lang, dir: &Path, typed: &str, url: &Url, found: Probe) -> R
             };
         }
         Probe::NotAnybot => fill(lang, "setup.not_anybot", &[("address", shown)]),
-        Probe::Untrusted(at) => return Reply::Page(untrusted(lang, dir, &at)),
+        Probe::Untrusted(at) => return untrusted_auto(lang, dir, &at, trust::Os::this()),
         Probe::Unreachable => fill(lang, "setup.unreachable", &[("address", shown)]),
     };
     Reply::Page(ask(lang, typed, Some(&why)))
@@ -180,6 +180,30 @@ fn untrusted(lang: Lang, dir: &Path, at: &Url) -> String {
         .as_ref()
         .map(|(fp, path)| (fp.as_str(), path.as_path()));
     trust::page(lang, trust::Os::this(), at, root, None)
+}
+
+/// The https at `at` is not trusted here. On a Mac nothing to look for: the root is fetched
+/// and trusted at once (macOS asks for the password or Touch ID itself), then the host opens;
+/// only when that does not work, the page with the button and the steps.
+fn untrusted_auto(lang: Lang, dir: &Path, at: &Url, os: trust::Os) -> Reply {
+    if os != trust::Os::Mac {
+        return Reply::Page(untrusted(lang, dir, at));
+    }
+    let Some(file) = trust::fetch_root(at).and_then(|der| trust::save_root(dir, &der).ok()) else {
+        return Reply::Page(untrusted(lang, dir, at));
+    };
+    match trust::install(os, &file) {
+        Ok(()) => match probe(at) {
+            Probe::Ready(u) => answer(lang, dir, u.as_str(), &u, Probe::Ready(u.clone())),
+            _ => Reply::Page(untrusted(lang, dir, at)),
+        },
+        Err(why) => {
+            let fp = std::fs::read(&file)
+                .map(|der| trust::fingerprint(&der))
+                .unwrap_or_default();
+            Reply::Page(trust::page(lang, os, at, Some((&fp, &file)), Some(&why)))
+        }
+    }
 }
 
 /// 「信任並連線」: trust the kept root (the system asks for the password), then connect.
