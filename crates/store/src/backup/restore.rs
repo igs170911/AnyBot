@@ -41,6 +41,12 @@ impl Candidate {
     }
 }
 
+/// The settings that stay as this computer has them when a backup goes back
+/// in, so the address people use does not change after the restart: port,
+/// listen address, https on or off. (The certificates are not settings: they
+/// are made again for this computer's names when https is on.)
+pub const KEEP_SETTINGS: &[&str] = &["server.port", "server.bind", "server.https"];
+
 fn not_db(_: rusqlite::Error) -> Error {
     Error::BadBackup("backup_not_db")
 }
@@ -127,6 +133,7 @@ pub fn stage_restore(data_dir: &Path, src: &Path, key: Option<&Key>) -> Result<(
     let part = dir.join(format!("{DB_NAME}.part"));
     std::fs::copy(src, &part).map_err(|e| Error::io(&part, e))?;
     unpack_files(&part, &data_dir.join(FILES_DIR))?;
+    keep_connection_settings(&data_dir.join(DB_NAME), &part)?;
     sync_file(&part)?;
     let db = dir.join(DB_NAME);
     std::fs::rename(&part, &db).map_err(|e| Error::io(&db, e))?;
@@ -137,6 +144,44 @@ pub fn stage_restore(data_dir: &Path, src: &Path, key: Option<&Key>) -> Result<(
     std::fs::write(&ready, b"1").map_err(|e| Error::io(&ready, e))?;
     sync_file(&ready)?;
     sync_dir(&dir)
+}
+
+/// Put this computer's values of [`KEEP_SETTINGS`] into the copy at `part`
+/// (a key this computer never set is removed from the copy, so the default
+/// shows, as it does here).
+fn keep_connection_settings(live: &Path, part: &Path) -> Result<()> {
+    let mut kept: Vec<(&str, Option<(String, i64)>)> = Vec::new();
+    if live.exists() {
+        let conn = Connection::open_with_flags(live, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        if has_table(&conn, "settings")? {
+            for key in KEEP_SETTINGS {
+                let row = conn
+                    .query_row(
+                        "SELECT value_json, updated_ms FROM settings
+                         WHERE scope = 'system' AND owner = '' AND key = ?1",
+                        [key],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                kept.push((key, row));
+            }
+        }
+    }
+    let conn = Connection::open(part)?;
+    for (key, row) in kept {
+        conn.execute(
+            "DELETE FROM settings WHERE scope = 'system' AND owner = '' AND key = ?1",
+            [key],
+        )?;
+        if let Some((value, at)) = row {
+            conn.execute(
+                "INSERT INTO settings (scope, owner, key, value_json, updated_ms)
+                 VALUES ('system', '', ?1, ?2, ?3)",
+                rusqlite::params![key, value, at],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// Write the files kept in the copy to `files_dir` (the same name is the
