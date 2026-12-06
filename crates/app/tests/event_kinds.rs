@@ -68,6 +68,9 @@ fn dotted_literals(src: &str) -> Vec<String> {
         .collect()
 }
 
+/// Endings that make a dotted literal a file name rather than an event kind.
+const FILE_EXTS: [&str; 8] = ["db", "onnx", "json", "md", "txt", "zip", "toml", "log"];
+
 /// Code that names an event kind: writing one, or matching on one.
 const WRITES: [&str; 7] = [
     "NewEvent::new(",
@@ -103,7 +106,11 @@ fn every_kind_in_the_code_is_registered() {
                 let setting =
                     SETTINGS.iter().any(|s| s.key == lit) || CUT_SETTINGS.contains(&lit.as_str());
                 let catalog = text(Lang::ZhTw, &lit) != lit;
-                let kindish = families.contains(family) || marked;
+                // a file name in a family's word ("memory.db", "model.onnx") is not a kind
+                let file_name = lit
+                    .rsplit_once('.')
+                    .is_some_and(|(_, ext)| FILE_EXTS.contains(&ext));
+                let kindish = (families.contains(family) || marked) && !file_name;
                 if kindish && !setting && !catalog && event_def(&lit).is_none() {
                     missing.insert(format!("{lit} ({})", file.display()));
                 }
