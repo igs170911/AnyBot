@@ -15,6 +15,7 @@ import { type Key, useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
 import { useInstall } from "../../lib/install";
 import { go } from "../../lib/router";
+import { useUpdateAvailable } from "../../lib/updateDot";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { botPack } from "../../ui/useBotPack";
 import { usePopover } from "../../ui/usePopover";
@@ -30,6 +31,7 @@ import { byActivity, FILTER_FROM, matchBots } from "./railState";
 import type { Answering } from "./useAnswering";
 import { YouMenu } from "./YouMenu";
 import "./shell.css";
+import { Dot } from "../../ui/Dot";
 import { IconButton } from "../../ui/IconButton";
 import { RowButton } from "../../ui/RowButton";
 
@@ -154,6 +156,7 @@ export function Rail(props: {
   onLoggedOut: () => void;
 }) {
   const t = useT();
+  const update = useUpdateAvailable();
   const install = useInstall();
   const { bots, answering, groups, current, changed, open, close } = props;
   const [naming, setNaming] = useState<((g: Group) => void) | null>(null);
@@ -266,6 +269,7 @@ export function Rail(props: {
           >
             <Settings size={18} />
             {t("shell.manage")}
+            {update ? <Dot label={t("update.dot")} /> : null}
           </RowButton>
         </div>
       </nav>

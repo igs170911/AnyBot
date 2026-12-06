@@ -31,3 +31,12 @@
 .machine-screen-note {
   padding: 0 0 var(--s2) calc(var(--s4) + var(--s2));
 }
+
+/* 「有 N 台手腳的版本比較舊」 and its one button */
+.machine-older {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}

@@ -12,6 +12,7 @@ import { LanguageCard } from "./LanguageCard";
 import { SandboxCard } from "./SandboxCard";
 import { StorageCard } from "./StorageCard";
 import { ThemeCard } from "./ThemeCard";
+import { UpdateCard } from "./UpdateCard";
 
 export function SystemPage() {
   // putting a change back makes the cards read their values again
@@ -23,6 +24,7 @@ export function SystemPage() {
         <ThemeCard />
         <LanguageCard />
         <BackupCard />
+        <UpdateCard />
         <HttpsCard>
           <ConnectionRows />
         </HttpsCard>

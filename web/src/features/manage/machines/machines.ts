@@ -49,10 +49,19 @@ export function state(
   m: Machine,
   hostVersion: string,
 ): { status: Status; label: string } {
+  if (m.updating) {
+    return { status: "running", label: t("machines.updating") };
+  }
   if (m.needs_update) {
     return {
       status: "error",
       label: t("machines.needsUpdate", { version: hostVersion }),
+    };
+  }
+  if (m.older) {
+    return {
+      status: "wait",
+      label: t("machines.older", { version: hostVersion }),
     };
   }
   return m.online
@@ -66,4 +75,18 @@ export function seen(m: Machine, now: number = Date.now()): string | undefined {
   return m.last_seen_ms === null
     ? t("machines.never")
     : t("machines.lastSeen", { time: ago(m.last_seen_ms, now) });
+}
+
+/** The hands older than the host: which update themselves, and the names of the ones that cannot (FR-set-27). */
+export function olderHands(machines: Machine[]): {
+  count: number;
+  can: number[];
+  cannot: string[];
+} {
+  const older = machines.filter((m) => m.older && !m.updating);
+  return {
+    count: older.length,
+    can: older.filter((m) => m.can_update).map((m) => m.id),
+    cannot: older.filter((m) => !m.can_update).map(titleOf),
+  };
 }

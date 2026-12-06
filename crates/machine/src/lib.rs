@@ -23,6 +23,7 @@ mod remote;
 mod rules;
 mod state;
 mod token;
+mod update;
 mod use_machine;
 mod words;
 
@@ -35,11 +36,13 @@ pub use join::{ANSWER_WAIT, next_msg, open, pair};
 pub use link::{Link, link_of};
 pub use live::{LiveBrowser, LiveScreen};
 pub use proto::{
-    BLOB_BYTES, CHUNK_CHARS, LIVE_BROWSER, LIVE_STREAM, Msg, PROGRESS, VIDEO, VIDEO_ERROR,
-    parse_video, parse_video_error, split, video_error_frame, video_frame,
+    BLOB_BYTES, CHUNK_CHARS, LIVE_BROWSER, LIVE_STREAM, Msg, PROGRESS, UPDATE_BYTES, VIDEO,
+    VIDEO_ERROR, parse_update_piece, parse_video, parse_video_error, split, update_frame,
+    video_error_frame, video_frame,
 };
 pub use remote::REMOTE_TOOLS;
 pub use rules::HandRules;
 pub use state::Saved;
 pub use token::{SessionCheck, TTL_MS, sign};
+pub use update::{SelfUpdate, UpdateFile, UpdateSource};
 pub use use_machine::UseMachine;

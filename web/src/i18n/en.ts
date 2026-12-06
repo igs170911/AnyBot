@@ -24,6 +24,7 @@ import { system } from "./en/system";
 import { tasks } from "./en/tasks";
 import { threads } from "./en/threads";
 import { ui } from "./en/ui";
+import { update } from "./en/update";
 import { gateEn } from "./gate-en";
 import type { Messages } from "./zh-TW";
 
@@ -51,6 +52,7 @@ export const en: Messages = {
   models,
   system,
   backup,
+  update,
   tasks,
   ui,
   lib,

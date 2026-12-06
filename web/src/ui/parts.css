@@ -307,3 +307,12 @@ button.ui-list-text {
   background: var(--st-wait-bg);
   color: var(--ink);
 }
+
+.ui-dot {
+  display: inline-block;
+  width: var(--s1);
+  height: var(--s1);
+  flex: none;
+  border-radius: var(--rpill);
+  background: var(--st-wait);
+}

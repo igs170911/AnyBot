@@ -1,0 +1,11 @@
+/* 更新 card: layout only */
+.update-version {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.update-notes {
+  width: 100%;
+}

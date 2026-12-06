@@ -25,6 +25,7 @@ import { system } from "./zh/system";
 import { tasks } from "./zh/tasks";
 import { threads } from "./zh/threads";
 import { ui } from "./zh/ui";
+import { update } from "./zh/update";
 
 /**
  * 繁體中文: the source of every string shown on screen. Keys are grouped by
@@ -53,6 +54,7 @@ export const zhTW = {
   models,
   system,
   backup,
+  update,
   tasks,
   ui,
   lib,

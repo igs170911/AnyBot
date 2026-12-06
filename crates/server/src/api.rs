@@ -16,6 +16,7 @@ mod history;
 mod https;
 mod live;
 mod live_ws;
+mod machine_update;
 mod machines;
 mod memory;
 mod providers;
@@ -32,6 +33,7 @@ mod storage;
 mod tasks;
 mod threads;
 mod try_it;
+mod update;
 mod workdir;
 
 use axum::Router;
@@ -73,6 +75,8 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(setup::routes())
         .merge(storage::routes())
         .merge(runtime::routes())
+        .merge(update::routes())
+        .merge(machine_update::routes())
         .merge(try_it::routes())
         .merge(threads::routes())
         .merge(search::routes())

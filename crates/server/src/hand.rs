@@ -112,35 +112,19 @@ pub async fn join(
     dir: &Path,
     host: Option<(&str, &str)>,
     stop: impl Future<Output = ()> + Send + 'static,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let db = Db::open(dir).map_err(|e| format!("cannot open the database: {e}"))?;
     let vault = Vault::for_data_dir(dir);
     let engine = anybot_sandbox::Engine::detect("/proc/self/exe".into());
     let screen = crate::screen_here::backend_in(dir);
     let caps = crate::screen_here::caps_now(engine.available(), screen.as_ref()).await;
-    let saved = match host {
-        Some((addr, code)) => {
-            let saved = pair(addr, code, &hostname(), caps.clone(), (&db, &vault, dir))
-                .await
-                .map_err(|e| e.to_string())?;
-            let how = keep_running(dir, &saved.host_name);
-            println!(
-                "paired with {} as machine {}; fingerprint {}",
-                saved.host_name, saved.machine_id, saved.fingerprint
-            );
-            if let Some(how) = how {
-                println!("{how}");
-            }
-            saved
-        }
-        None => Saved::load(dir)
-            .ok_or("this folder has not paired yet; run: anybot join <host> <code>")?,
-    };
+    let saved = paired_or_saved(dir, host, caps.clone(), (&db, &vault)).await?;
     let key = vault
         .reveal_for_request(&db, saved.key_secret_id)
         .await
         .map_err(|e| e.to_string())?
         .ok_or("the key of this machine is missing; pair again")?;
+    let saved_host = saved.host_name.clone();
     let check = SessionCheck::default();
     // commands here start in this computer's own sandbox, closed to what the host says (FR-files-6)
     let home = std::env::home_dir().unwrap_or_default();
@@ -173,6 +157,7 @@ pub async fn join(
         engine_ready,
         screen,
     }));
+    let hand = with_update(hand, dir, saved_host);
     let browser = tabs.clone();
     let hand = match tabs {
         Some(browser) => hand.with_live_browser(Arc::new(crate::hand_tab::HandTabs(browser))),
@@ -188,8 +173,52 @@ pub async fn join(
         browser.shutdown_all().await;
     }
     match ended {
-        Ended::Stopped => Ok(()),
+        Ended::Stopped => Ok(false),
         Ended::Fatal(e) => Err(e.to_string()),
+        Ended::Updated(v) => {
+            println!("updated to {v}; starting again");
+            Ok(true)
+        }
+    }
+}
+
+/// Pair with `host` when given (writing what keeps the hand running), or the pairing this folder kept.
+async fn paired_or_saved(
+    dir: &Path,
+    host: Option<(&str, &str)>,
+    caps: anybot_machine::Caps,
+    (db, vault): (&Db, &Vault),
+) -> Result<Saved, String> {
+    match host {
+        Some((addr, code)) => {
+            let saved = pair(addr, code, &hostname(), caps, (db, vault, dir))
+                .await
+                .map_err(|e| e.to_string())?;
+            let how = keep_running(dir, &saved.host_name);
+            println!(
+                "paired with {} as machine {}; fingerprint {}",
+                saved.host_name, saved.machine_id, saved.fingerprint
+            );
+            if let Some(how) = how {
+                println!("{how}");
+            }
+            Ok(saved)
+        }
+        None => Saved::load(dir).ok_or_else(|| {
+            "this folder has not paired yet; run: anybot join <host> <code>".to_owned()
+        }),
+    }
+}
+
+/// The host's version comes over the same connection and is checked here (FR-set-27).
+fn with_update(hand: Hand, dir: &Path, host_name: String) -> Hand {
+    match std::env::current_exe() {
+        Ok(exe) => hand.with_self_update(Arc::new(crate::update::HandUpdate {
+            dir: dir.to_path_buf(),
+            exe,
+            host_name,
+        })),
+        Err(_) => hand,
     }
 }
 

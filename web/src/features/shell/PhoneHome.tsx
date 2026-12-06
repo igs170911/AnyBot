@@ -11,6 +11,7 @@ import { useT } from "../../i18n";
 import { api, type Bot, type SearchHit } from "../../lib/api";
 import { useInstall } from "../../lib/install";
 import { plainText } from "../../lib/plainText";
+import { useUpdateAvailable } from "../../lib/updateDot";
 import { botPack } from "../../ui/useBotPack";
 import { InstallCard } from "../pwa/InstallCard";
 import { InstallDialog } from "../pwa/InstallDialog";
@@ -20,6 +21,7 @@ import { byActivity } from "./railState";
 import type { Answering } from "./useAnswering";
 import { YouMenu } from "./YouMenu";
 import "./phone.css";
+import { Dot } from "../../ui/Dot";
 import { IconButton } from "../../ui/IconButton";
 import { SearchField } from "../../ui/SearchField";
 
@@ -112,6 +114,7 @@ export function PhoneHome({
   onLoggedOut: () => void;
 }) {
   const t = useT();
+  const update = useUpdateAvailable();
   const install = useInstall();
   const [q, setQ] = useState("");
   const [making, setMaking] = useState(false);
@@ -179,6 +182,7 @@ export function PhoneHome({
         <a href="#/manage/bot">
           <Settings size={22} />
           {t("shell.manage")}
+          {update ? <Dot label={t("update.dot")} /> : null}
         </a>
       </nav>
       <InstallDialog install={install} />

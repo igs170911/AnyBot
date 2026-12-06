@@ -82,16 +82,7 @@ impl Db {
 
     /// The newest `backup.done` or `backup.failed` event: how the last backup went.
     pub async fn last_backup_event(&self) -> Result<Option<crate::Event>> {
-        self.read(|c| {
-            Ok(c.query_row(
-                "SELECT seq, at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v, client_id
-                 FROM events WHERE kind IN ('backup.done', 'backup.failed') ORDER BY seq DESC LIMIT 1",
-                [],
-                crate::events::from_row,
-            )
-            .optional()?)
-        })
-        .await
+        self.last_event_of(&["backup.done", "backup.failed"]).await
     }
 
     /// Make a backup named `name` in `dir` while everything goes on: the

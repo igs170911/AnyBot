@@ -22,6 +22,8 @@ pub enum Ended {
     Stopped,
     /// It cannot connect again without the user: the host removed it, changed identity or does not match versions.
     Fatal(JoinError),
+    /// It put the host's version in place (FR-set-27): start the program again.
+    Updated(String),
 }
 
 /// How a hand finds out again what it can do: the screen tool may get ready
@@ -37,6 +39,7 @@ pub struct Hand {
     key: String,
     caps: std::sync::Mutex<Caps>,
     rechecker: Option<Arc<dyn Rechecker>>,
+    pub(crate) self_update: Option<Arc<dyn crate::SelfUpdate>>,
     live: Option<Arc<dyn crate::LiveScreen>>,
     live_tab: Option<Arc<dyn crate::LiveBrowser>>,
     db: Db,
@@ -55,13 +58,15 @@ impl std::fmt::Debug for Hand {
 }
 
 /// How a session ended.
-enum Over {
+pub(crate) enum Over {
     /// The line dropped; connect again.
     Dropped,
     /// Stop asked.
     Stop,
     /// Do not connect again.
     Fatal(JoinError),
+    /// The update is in place.
+    Updated(String),
 }
 
 impl Hand {
@@ -84,6 +89,7 @@ impl Hand {
             key,
             caps: std::sync::Mutex::new(caps),
             rechecker: None,
+            self_update: None,
             live: None,
             live_tab: None,
             db,
@@ -109,6 +115,7 @@ impl Hand {
                     }
                     return Ended::Fatal(e);
                 }
+                Over::Updated(v) => return Ended::Updated(v),
                 Over::Dropped => {}
             }
             // a session that stayed up starts the waits over
@@ -156,6 +163,9 @@ impl Hand {
                 });
             }
             Ok(Msg::Rejected { .. } | Msg::Removed) => return Over::Fatal(JoinError::Removed),
+            Ok(Msg::Update { list, sig, size }) => {
+                return self.take_update(&mut link, list, sig, size).await;
+            }
             _ => return Over::Dropped,
         }
         let over = self.serve(link, stop).await;
@@ -168,6 +178,17 @@ impl Hand {
     #[must_use]
     pub fn with_rechecker(mut self, r: Arc<dyn Rechecker>) -> Self {
         self.rechecker = Some(r);
+        self
+    }
+
+    /// Let this hand update itself when the host says so (FR-set-27); it then reports that it can.
+    #[must_use]
+    pub fn with_self_update(mut self, u: Arc<dyn crate::SelfUpdate>) -> Self {
+        self.caps
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .updates = true;
+        self.self_update = Some(u);
         self
     }
 

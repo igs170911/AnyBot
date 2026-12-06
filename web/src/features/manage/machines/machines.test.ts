@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Machine } from "../../../lib/machinesApi";
-import { facts, seen, state, titleOf } from "./machines";
+import { facts, olderHands, seen, state, titleOf } from "./machines";
 
 const base: Machine = {
   id: 2,
@@ -20,6 +20,9 @@ const base: Machine = {
   },
   version: "0.1.0",
   needs_update: false,
+  older: false,
+  can_update: false,
+  updating: false,
   last_seen_ms: null,
   fingerprint: "",
 };
@@ -45,6 +48,24 @@ describe("machine rows", () => {
     expect(state({ ...base, online: false }, "0.2.0").status).toBe("untested");
     const old = state({ ...base, needs_update: true }, "0.2.0");
     expect(old).toEqual({ status: "error", label: "要更新到 0.2.0" });
+  });
+
+  // FR-set-27
+  it("is older than the host, or updating", () => {
+    expect(state({ ...base, older: true }, "0.2.0")).toEqual({
+      status: "wait",
+      label: "可以更新到 0.2.0",
+    });
+    expect(
+      state({ ...base, older: true, updating: true }, "0.2.0").status,
+    ).toBe("running");
+    const hands = [
+      { ...base, id: 1, older: true, can_update: true },
+      { ...base, id: 2, name: "pi", alias: "", older: true },
+      { ...base, id: 3, older: false },
+      { ...base, id: 4, older: true, can_update: true, updating: true },
+    ];
+    expect(olderHands(hands)).toEqual({ count: 2, can: [1], cannot: ["pi"] });
   });
 
   it("says when an offline machine was last heard of", () => {
