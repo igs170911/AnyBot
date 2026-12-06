@@ -54,6 +54,7 @@ async fn ten_thousand_messages_import_in_time() {
 }
 
 #[test]
+// FR-mig-8: the report (counts, skipped, to do) is written as a file in either language
 fn the_report_reads_in_both_languages() {
     let mut r = super::Report::default();
     r.add("bots", 2);

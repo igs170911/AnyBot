@@ -233,7 +233,7 @@ async fn again_skips_and_undo_takes_it_all_back() {
     );
 }
 
-// FR-mig-3: without the old key the services come without keys and the report says which to type again
+// FR-mig-3, FR-mig-8: without the old key the services come without keys and the report says which to type again
 #[tokio::test]
 async fn without_the_key_the_report_lists_keys_to_type_again() {
     let (mut c, state, old) = rig(
