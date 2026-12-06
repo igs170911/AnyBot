@@ -118,4 +118,51 @@ describe("NeedsCard", () => {
     await waitFor(() => expect(needs).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("需要的東西都有了")).toBeTruthy();
   });
+
+  // FR-br-1
+  it("a_missing_browser_offers_the_download_and_pressing_it_calls_the_api", async () => {
+    const noBrowser: NeedsReport = {
+      items: [{ id: "browser", state: "missing" }],
+    };
+    vi.spyOn(api, "needs").mockResolvedValue({
+      needs: noBrowser,
+      ask_password: false,
+      chromium_mb: 209,
+    });
+    const get = vi.spyOn(api, "installChromium").mockResolvedValue({
+      needs: { items: [{ id: "browser", state: "ok" }] },
+    });
+    render(<NeedsCard />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "下載 Chromium（約 209 MB）" }),
+    );
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.queryByTestId("download-chromium")).toBeNull(),
+    );
+  });
+
+  // FR-br-1
+  it("no_download_button_without_a_pinned_download_or_when_the_browser_is_here", async () => {
+    const noBrowser: NeedsReport = {
+      items: [{ id: "browser", state: "missing" }],
+    };
+    vi.spyOn(api, "needs").mockResolvedValue({
+      needs: noBrowser,
+      ask_password: false,
+      chromium_mb: null,
+    });
+    render(<NeedsCard />);
+    await screen.findByText("沒有");
+    expect(screen.queryByTestId("download-chromium")).toBeNull();
+    cleanup();
+    vi.spyOn(api, "needs").mockResolvedValue({
+      needs: allHere,
+      ask_password: false,
+      chromium_mb: 209,
+    });
+    render(<NeedsCard />);
+    await screen.findAllByText("有");
+    expect(screen.queryByTestId("download-chromium")).toBeNull();
+  });
 });

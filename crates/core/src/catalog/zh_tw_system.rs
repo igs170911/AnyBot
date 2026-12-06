@@ -75,4 +75,6 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     ("err.update_hand_none", "沒有要更新的手腳"),
     ("err.needs_busy", "正在安裝，等這次裝完再按"),
+    ("err.chromium_unavailable", "這個平台沒有可下載的 Chromium"),
+    ("err.chromium_download_failed", "沒下載成功：{why}"),
 ];

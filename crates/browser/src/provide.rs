@@ -237,6 +237,24 @@ impl Browser {
         );
         // the person sees why this step takes a while; failing to show it changes nothing
         let _ = ctx.emit("turn.note", &json!({ "text": note })).await;
+        self.fetch(pin).await
+    }
+
+    /// The size in MB of the Chromium this machine can download, when there is one.
+    pub fn chromium_mb(&self) -> Option<u64> {
+        self.pin().map(|p| mb(p.size))
+    }
+
+    /// Download the pinned Chromium now (管理 › 系統 › 這台電腦, the same download the question
+    /// card gives) and remember that choice; the program inside.
+    pub async fn install_chromium(&self) -> Result<PathBuf> {
+        let pin = self.pin().ok_or(Error::NoBrowser)?;
+        self.remember(&Way::Download(pin.clone())).await;
+        self.system_close().await;
+        self.fetch(&pin).await
+    }
+
+    async fn fetch(&self, pin: &Pin) -> Result<PathBuf> {
         let dir = self.browsers_dir();
         let fail = |why: &dyn std::fmt::Display| Error::Other(words::browser_download_failed(why));
         let name = format!("chrome-{}-{}.zip", pin.version, pin.plat);
