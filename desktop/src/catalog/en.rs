@@ -9,7 +9,14 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     ("setup.address", "Host address"),
     ("setup.placeholder", "for example 10.0.0.5:7700"),
     ("setup.connect", "Connect"),
-    ("setup.local", "Use this computer"),
+    ("setup.choose", "Where do you want to use AnyBot?"),
+    ("setup.local", "This computer"),
+    (
+        "setup.local_lead",
+        "AnyBot runs on this computer and keeps its data here; nothing else is needed.",
+    ),
+    ("setup.local_go", "Use this computer"),
+    ("setup.other", "Another computer"),
     (
         "setup.local_failed",
         "The AnyBot on this computer did not start. Try again, or enter another host.",
@@ -50,6 +57,15 @@ pub(super) const TABLE: &[(&str, &str)] = &[
     (
         "trust.no_root",
         "Cannot fetch the host's root certificate: does its https use your own certificate?",
+    ),
+    ("trust.install", "Trust and connect"),
+    (
+        "trust.password",
+        "The system asks for this computer's password once.",
+    ),
+    (
+        "trust.failed",
+        "Not trusted: {why}. You can also add it yourself:",
     ),
     ("trust.retry", "Try again"),
     ("trust.other", "Use another address"),

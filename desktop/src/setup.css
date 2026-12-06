@@ -49,6 +49,9 @@ main {
   gap: var(--s3);
 }
 h1 { margin: 0; font-size: var(--fs-page); font-weight: 600; }
+h2 { margin: 0; font-size: var(--fs-body); font-weight: 600; }
+section { display: grid; gap: var(--s2); }
+section + section { border-top: 1px solid var(--line); padding-top: var(--s3); }
 p { margin: 0; color: var(--sub); }
 form { display: grid; gap: var(--s3); }
 label { display: grid; gap: var(--s1); font-weight: 600; }
@@ -61,8 +64,9 @@ input {
   border-radius: var(--r1);
   padding: var(--s1) var(--s2);
 }
-button {
+button, a.button {
   font: inherit;
+  text-decoration: none;
   font-weight: 600;
   color: var(--card);
   background: var(--acc);
@@ -71,6 +75,11 @@ button {
   padding: var(--s1) var(--s3);
   cursor: pointer;
   justify-self: start;
+}
+button.second {
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
 }
 .error { color: var(--bad); }
 .small { font-size: var(--fs-caption); }

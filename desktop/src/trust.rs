@@ -1,5 +1,5 @@
 //! The host uses https with AnyBot's own root (#246) and this computer does not trust it yet:
-//! fetch the root over plain http (the host allows that), show its fingerprint and how to trust it.
+//! fetch the root over plain http (the host allows that), show its fingerprint, and trust it with one button.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -96,32 +96,103 @@ pub fn open_root(path: &Path) -> std::io::Result<()> {
         .map(drop)
 }
 
-/// The page that says this computer does not trust the host's https yet.
-pub fn page(lang: Lang, os: Os, at: &Url, root: Option<(&str, &Path)>) -> String {
+/// The system command that makes this computer trust the root at `file`; it
+/// asks for the computer's password itself (a system window, no terminal).
+pub fn install_command(os: Os, file: &Path) -> (&'static str, Vec<String>) {
+    let file = file.display().to_string();
+    match os {
+        // the login keychain, trusted as a root for this user
+        Os::Mac => (
+            "security",
+            vec![
+                "add-trusted-cert".into(),
+                "-r".into(),
+                "trustRoot".into(),
+                file,
+            ],
+        ),
+        Os::Linux => (
+            "pkexec",
+            vec!["trust".into(), "anchor".into(), "--store".into(), file],
+        ),
+    }
+}
+
+/// Run [`install_command`]; the error is what the system said.
+pub fn install(os: Os, file: &Path) -> Result<(), String> {
+    let (program, args) = install_command(os, file);
+    let out = std::process::Command::new(program)
+        .args(&args)
+        .output()
+        .map_err(|e| format!("{program}: {e}"))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&out.stderr).trim().to_owned();
+    Err(if said.is_empty() {
+        format!("{program}: {}", out.status)
+    } else {
+        said
+    })
+}
+
+/// The steps to trust the root by hand, shown when the button did not work.
+fn by_hand(lang: Lang, os: Os, file: &Path) -> String {
+    match os {
+        Os::Mac => format!(
+            "<form action=\"open-root\" method=\"get\"><button type=\"submit\" class=\"second\">{}</button></form>\
+             <p>{}</p><p>{}</p>",
+            esc(text(lang, "trust.open")),
+            esc(text(lang, "trust.mac1")),
+            esc(text(lang, "trust.mac2")),
+        ),
+        Os::Linux => format!(
+            "<p>{}</p><code>sudo trust anchor --store '{}'</code>",
+            esc(text(lang, "trust.linux")),
+            esc(&file.display().to_string()),
+        ),
+    }
+}
+
+/// The page that says this computer does not trust the host's https yet: one
+/// button trusts the root (the system asks for the password); `failed` is why
+/// the last try did not work, and then the steps by hand are shown too.
+pub fn page(
+    lang: Lang,
+    os: Os,
+    at: &Url,
+    root: Option<(&str, &Path)>,
+    failed: Option<&str>,
+) -> String {
     let address = at.as_str().trim_end_matches('/');
     let retry = format!("connect?address={}", esc(&encode(at.as_str())));
     let detail = root.map_or_else(
-        || format!("<p class=\"error\">{}</p>", esc(text(lang, "trust.no_root"))),
-        |(fp, file)| {
-            let steps = match os {
-                Os::Mac => format!(
-                    "<form action=\"open-root\" method=\"get\"><button type=\"submit\">{}</button></form>\
-                     <p>{}</p><p>{}</p>",
-                    esc(text(lang, "trust.open")),
-                    esc(text(lang, "trust.mac1")),
-                    esc(text(lang, "trust.mac2")),
-                ),
-                Os::Linux => format!(
-                    "<p>{}</p><code>sudo trust anchor --store '{}'</code>",
-                    esc(text(lang, "trust.linux")),
-                    esc(&file.display().to_string()),
-                ),
-            };
+        || {
             format!(
-                "<p>{}</p><code>{}</code><p class=\"small\">{}</p>{steps}",
+                "<p class=\"error\">{}</p>",
+                esc(text(lang, "trust.no_root"))
+            )
+        },
+        |(fp, file)| {
+            let manual = failed.map_or_else(String::new, |why| {
+                format!(
+                    "<p class=\"error\" role=\"alert\">{}</p>{}",
+                    esc(&fill(lang, "trust.failed", &[("why", why)])),
+                    by_hand(lang, os, file)
+                )
+            });
+            format!(
+                "<p>{}</p><code>{}</code><p class=\"small\">{}</p>\
+                 <form action=\"trust\" method=\"get\">\
+                 <input type=\"hidden\" name=\"address\" value=\"{}\">\
+                 <button type=\"submit\">{}</button></form>\
+                 <p class=\"small\">{}</p>{manual}",
                 esc(text(lang, "trust.fingerprint")),
                 esc(fp),
                 esc(text(lang, "trust.compare")),
+                esc(at.as_str()),
+                esc(text(lang, "trust.install")),
+                esc(text(lang, "trust.password")),
             )
         },
     );

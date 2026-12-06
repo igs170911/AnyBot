@@ -33,6 +33,7 @@ fn local<R: Runtime>(app: &AppHandle<R>, uri: &http::Uri) -> http::Response<Vec<
         "/connect" => setup::connect(lang, &dir, uri.query().unwrap_or_default()),
         "/start" => setup::start(lang, &dir),
         "/local" => setup::use_local(lang, &dir),
+        "/trust" => setup::trust_and_connect(lang, &dir, uri.query().unwrap_or_default()),
         "/open-root" => {
             // the page stays as it is: the system opens the certificate beside it
             if let Err(e) = setup::open_root(&dir) {

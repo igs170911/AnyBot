@@ -69,14 +69,33 @@ fn a_host_that_is_gone_or_not_anybot_says_so_and_keeps_what_was_typed() {
 }
 
 #[test]
-fn with_nothing_remembered_the_anybot_on_this_computer_opens_without_asking() {
+fn the_first_start_asks_this_computer_or_another_even_with_one_running_here() {
     let dir = scratch("setup-here");
     let here = Fake::start(|_| (200, STATE.to_owned()));
+    let exe = dir.join("anybot-host");
+    let p = page(start_with(Lang::ZhTw, &dir, Some(&here.url()), Some(&exe)));
+    assert!(p.contains("href=\"local\""), "{p}");
+    assert!(p.contains("action=\"connect\""));
+    assert!(p.contains(text(Lang::ZhTw, "setup.other")));
+    assert!(host::load(&dir).is_none());
+    // chosen once, this computer opens straight away from then on
     assert_eq!(
-        start_with(Lang::En, &dir, Some(&here.url()), None),
+        use_local_with(Lang::ZhTw, &dir, Some(&here.url()), None),
         Reply::Go(here.url())
     );
-    assert_eq!(host::load(&dir), Some(here.url()));
+    assert_eq!(
+        start_with(Lang::ZhTw, &dir, Some(&here.url()), None),
+        Reply::Go(here.url())
+    );
+}
+
+#[test]
+fn this_computer_chosen_before_but_not_running_says_it_did_not_start() {
+    let dir = scratch("setup-here-gone");
+    let gone = Fake::closed_port();
+    host::save(&dir, &gone).unwrap();
+    let p = page(start_with(Lang::En, &dir, Some(&gone), None));
+    assert!(p.contains("did not start"), "{p}");
 }
 
 #[test]

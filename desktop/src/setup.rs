@@ -44,35 +44,45 @@ pub fn ask(lang: Lang, value: &str, message: Option<&str>) -> String {
     ask_with(lang, value, message, beside().is_some())
 }
 
-/// [`ask`], with a 「用這台電腦」 link when the host program is beside the shell.
+/// [`ask`]; with the host program beside the shell (`local`), first the choice
+/// 「用這台電腦」, then 「連到別台」 with the address box.
 pub fn ask_with(lang: Lang, value: &str, message: Option<&str>, local: bool) -> String {
-    let here = if local {
-        format!(
-            "<p class=\"small\"><a href=\"local\">{}</a></p>",
-            esc(text(lang, "setup.local"))
-        )
-    } else {
-        String::new()
-    };
     let note = message.map_or_else(String::new, |m| {
         format!("<p class=\"error\" role=\"alert\">{}</p>", esc(m))
     });
-    frame(
-        lang,
-        &format!(
-            "<h1>{title}</h1><p>{lead}</p>\
-             <form action=\"connect\" method=\"get\">\
-             <label>{label}<input name=\"address\" value=\"{value}\" placeholder=\"{ph}\" \
-             autofocus required autocapitalize=\"off\" spellcheck=\"false\"></label>{note}\
-             <button type=\"submit\">{go}</button></form>{here}",
+    let form = format!(
+        "<form action=\"connect\" method=\"get\">\
+         <label>{label}<input name=\"address\" value=\"{value}\" placeholder=\"{ph}\" \
+         required autocapitalize=\"off\" spellcheck=\"false\"{focus}></label>\
+         <button type=\"submit\"{kind}>{go}</button></form>",
+        label = esc(text(lang, "setup.address")),
+        value = esc(value),
+        ph = esc(text(lang, "setup.placeholder")),
+        go = esc(text(lang, "setup.connect")),
+        focus = if local { "" } else { " autofocus" },
+        kind = if local { " class=\"second\"" } else { "" },
+    );
+    let body = if local {
+        format!(
+            "<h1>{title}</h1>{note}\
+             <section><h2>{here}</h2><p>{here_lead}</p>\
+             <a class=\"button\" href=\"local\">{here_go}</a></section>\
+             <section><h2>{other}</h2><p>{other_lead}</p>{form}</section>",
+            title = esc(text(lang, "setup.choose")),
+            here = esc(text(lang, "setup.local")),
+            here_lead = esc(text(lang, "setup.local_lead")),
+            here_go = esc(text(lang, "setup.local_go")),
+            other = esc(text(lang, "setup.other")),
+            other_lead = esc(text(lang, "setup.lead")),
+        )
+    } else {
+        format!(
+            "<h1>{title}</h1><p>{lead}</p>{form}{note}",
             title = esc(text(lang, "setup.title")),
             lead = esc(text(lang, "setup.lead")),
-            label = esc(text(lang, "setup.address")),
-            value = esc(value),
-            ph = esc(text(lang, "setup.placeholder")),
-            go = esc(text(lang, "setup.connect")),
-        ),
-    )
+        )
+    };
+    frame(lang, &body)
 }
 
 /// The `address` field of a form submission (`a=b&address=…`).
@@ -96,9 +106,9 @@ pub fn connect(lang: Lang, dir: &Path, query: &str) -> Reply {
     answer(lang, dir, &typed, &url, probe(&url))
 }
 
-/// The shell starts: open the remembered host if it still answers; with none
-/// remembered, the AnyBot on this computer (started from the program beside
-/// the shell when it is not running yet); else ask.
+/// The shell starts: open the remembered host (this computer's is started
+/// again from the program beside the shell when it is not running); with none
+/// remembered, ask: this computer or another one.
 pub fn start(lang: Lang, dir: &Path) -> Reply {
     start_with(lang, dir, local::here().as_ref(), beside().as_deref())
 }
@@ -114,13 +124,20 @@ fn beside() -> Option<std::path::PathBuf> {
 
 /// [`start`], with this computer's AnyBot at `here` and its program `exe`.
 pub fn start_with(lang: Lang, dir: &Path, here: Option<&Url>, exe: Option<&Path>) -> Reply {
-    if let Some(url) = host::load(dir) {
-        return answer(lang, dir, url.as_str(), &url, probe(&url));
-    }
-    match here.and_then(|u| local::ensure(u, exe)) {
-        Some(at) => answer(lang, dir, at.as_str(), &at, Probe::Ready(at.clone())),
+    match host::load(dir) {
+        // this computer's AnyBot, chosen before: started again if it is not running
+        Some(url) if here.is_some_and(|h| same_machine(h, &url)) => {
+            use_local_with(lang, dir, here, exe)
+        }
+        Some(url) => answer(lang, dir, url.as_str(), &url, probe(&url)),
+        // the first start: this computer or another one, the person chooses
         None => Reply::Page(ask_with(lang, "", None, exe.is_some())),
     }
+}
+
+/// Same host and port (http and https of this computer's AnyBot are one).
+fn same_machine(a: &Url, b: &Url) -> bool {
+    a.host_str() == b.host_str() && a.port_or_known_default() == b.port_or_known_default()
 }
 
 /// [`use_local`], with this computer's AnyBot at `here` and its program `exe`.
@@ -162,7 +179,32 @@ fn untrusted(lang: Lang, dir: &Path, at: &Url) -> String {
     let root = kept
         .as_ref()
         .map(|(fp, path)| (fp.as_str(), path.as_path()));
-    trust::page(lang, trust::Os::this(), at, root)
+    trust::page(lang, trust::Os::this(), at, root, None)
+}
+
+/// 「信任並連線」: trust the kept root (the system asks for the password), then connect.
+pub fn trust_and_connect(lang: Lang, dir: &Path, query: &str) -> Reply {
+    let Some(at) = field(query, "address").and_then(|a| host::normalize(&a)) else {
+        return Reply::Page(ask(lang, "", None));
+    };
+    let Some(file) = trust::saved_root(dir) else {
+        return Reply::Page(untrusted(lang, dir, &at));
+    };
+    match trust::install(trust::Os::this(), &file) {
+        Ok(()) => answer(lang, dir, at.as_str(), &at, probe(&at)),
+        Err(why) => {
+            let fp = std::fs::read(&file)
+                .map(|der| trust::fingerprint(&der))
+                .unwrap_or_default();
+            Reply::Page(trust::page(
+                lang,
+                trust::Os::this(),
+                &at,
+                Some((&fp, &file)),
+                Some(&why),
+            ))
+        }
+    }
 }
 
 /// 「打開根憑證」: hand the kept root to the system (the page stays as it is).

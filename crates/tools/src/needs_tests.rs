@@ -27,6 +27,25 @@ fn state(rep: &Report, id: &str) -> Option<State> {
     rep.items.iter().find(|f| f.id == id).map(|f| f.state)
 }
 
+// FR-br-1
+#[test]
+fn any_chromium_family_browser_is_used_when_there_is_no_chrome() {
+    let r = root("brave");
+    let p = probe(&r, "macos", true);
+    assert_eq!(find_program("browser", &p), None);
+    let brave = p
+        .root
+        .join("Applications/Brave Browser.app/Contents/MacOS/Brave Browser");
+    program(&brave, "");
+    assert_eq!(find_program("browser", &p), Some(brave));
+    let linux = probe(&root("vivaldi"), "linux", true);
+    program(&linux.root.join("usr/bin/vivaldi"), "");
+    assert_eq!(
+        find_program("browser", &linux),
+        Some(linux.root.join("usr/bin/vivaldi"))
+    );
+}
+
 // FR-set-34
 #[test]
 fn an_empty_computer_lacks_everything_on_its_list() {

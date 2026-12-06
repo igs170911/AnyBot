@@ -205,9 +205,13 @@
   gap: var(--s2);
 }
 
-.field span {
+.field > span:not(.ui-field) {
   width: 40px;
   flex: none;
+}
+
+.field > .ui-field {
+  flex: 1;
 }
 
 .field input {

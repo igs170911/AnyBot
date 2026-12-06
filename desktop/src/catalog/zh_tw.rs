@@ -2,11 +2,18 @@
 
 pub(super) const TABLE: &[(&str, &str)] = &[
     ("setup.title", "連到你的 AnyBot"),
-    ("setup.lead", "輸入主機的位址，之後打開就直接連上。"),
+    ("setup.lead", "輸入那台主機的位址，之後打開就直接連上。"),
     ("setup.address", "主機位址"),
     ("setup.placeholder", "例如 10.0.0.5:7700"),
     ("setup.connect", "連線"),
-    ("setup.local", "改用這台電腦"),
+    ("setup.choose", "要在哪裡用 AnyBot？"),
+    ("setup.local", "用這台電腦"),
+    (
+        "setup.local_lead",
+        "AnyBot 在這台電腦上跑，資料也存在這台，不用連到別的地方。",
+    ),
+    ("setup.local_go", "用這台電腦"),
+    ("setup.other", "連到別台"),
     (
         "setup.local_failed",
         "這台電腦的 AnyBot 沒有啟動起來，請再試一次或輸入別台的位址",
@@ -42,6 +49,12 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "trust.no_root",
         "抓不到主機的根憑證：主機的 https 是不是用自己上傳的憑證？",
     ),
+    ("trust.install", "信任並連線"),
+    (
+        "trust.password",
+        "按下去之後，系統會請你輸入一次這台電腦的密碼。",
+    ),
+    ("trust.failed", "沒有信任成功：{why}。也可以自己加："),
     ("trust.retry", "重試"),
     ("trust.other", "換一個位址"),
     ("tray.open", "打開 AnyBot"),

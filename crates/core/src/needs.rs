@@ -81,7 +81,7 @@ pub const NEEDS: &[NeedDef] = &[
         on: BOTH,
         desktop_only: false,
         find: Find::Program {
-            // best first: Chromium, Chrome, Edge (FR-br-1)
+            // best first: Chromium, Chrome, Edge (FR-br-1); then any other Chromium-family browser
             names: &[
                 "chromium",
                 "chromium-browser",
@@ -90,6 +90,16 @@ pub const NEEDS: &[NeedDef] = &[
                 "chrome",
                 "microsoft-edge",
                 "microsoft-edge-stable",
+                // the same engine under other names, so whatever is there is used
+                "google-chrome-beta",
+                "google-chrome-unstable",
+                "microsoft-edge-beta",
+                "microsoft-edge-dev",
+                "brave",
+                "brave-browser",
+                "vivaldi",
+                "vivaldi-stable",
+                "opera",
             ],
             dirs: &[
                 "/usr/bin",
@@ -99,12 +109,31 @@ pub const NEEDS: &[NeedDef] = &[
                 "/opt/homebrew/bin",
                 "/opt/google/chrome",
                 "/opt/microsoft/msedge",
+                "/opt/brave.com/brave",
+                "/opt/vivaldi",
+                "/var/lib/flatpak/exports/bin",
+                "~/.local/share/flatpak/exports/bin",
                 "~/.local/bin",
             ],
             mac: &[
                 "/Applications/Chromium.app/Contents/MacOS/Chromium",
                 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                 "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+                "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+                "/Applications/Opera.app/Contents/MacOS/Opera",
+                "/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta",
+                "/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary",
+                "/Applications/Microsoft Edge Beta.app/Contents/MacOS/Microsoft Edge Beta",
+                "~/Applications/Chromium.app/Contents/MacOS/Chromium",
+                "~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                "~/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                "~/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+                "~/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+                "~/Applications/Opera.app/Contents/MacOS/Opera",
+                "~/Applications/Google Chrome Beta.app/Contents/MacOS/Google Chrome Beta",
+                "~/Applications/Google Chrome Canary.app/Contents/MacOS/Google Chrome Canary",
+                "~/Applications/Microsoft Edge Beta.app/Contents/MacOS/Microsoft Edge Beta",
             ],
         },
         packages: &[

@@ -54,19 +54,49 @@ fn the_root_is_fetched_and_kept_and_an_error_page_is_not_a_root() {
 }
 
 #[test]
-fn the_page_shows_the_fingerprint_and_the_steps_for_this_system() {
+fn the_page_trusts_with_one_button_and_shows_the_steps_only_after_a_failure() {
     let at = url("https://10.0.0.5:7700/");
     let file = Path::new("/home/x/AnyBot-root.cer");
-    let mac = page(Lang::En, Os::Mac, &at, Some(("AB:CD", file)));
+    let mac = page(Lang::En, Os::Mac, &at, Some(("AB:CD", file)), None);
     assert!(mac.contains("AB:CD"));
-    assert!(mac.contains("action=\"open-root\""));
-    assert!(mac.contains("https://10.0.0.5:7700"));
+    assert!(mac.contains("action=\"trust\""));
+    assert!(mac.contains("name=\"address\" value=\"https://10.0.0.5:7700/\""));
     assert!(mac.contains("connect?address=https%3A%2F%2F10.0.0.5%3A7700%2F"));
-    let linux = page(Lang::ZhTw, Os::Linux, &at, Some(("AB:CD", file)));
+    assert!(!mac.contains("open-root"));
+    let failed = page(
+        Lang::En,
+        Os::Mac,
+        &at,
+        Some(("AB:CD", file)),
+        Some("cancelled"),
+    );
+    assert!(failed.contains("Not trusted: cancelled"));
+    assert!(failed.contains("action=\"open-root\""));
+    let linux = page(Lang::ZhTw, Os::Linux, &at, Some(("AB:CD", file)), Some("x"));
     assert!(linux.contains("sudo trust anchor --store '/home/x/AnyBot-root.cer'"));
-    assert!(!linux.contains("open-root"));
-    let none = page(Lang::En, Os::Linux, &at, None);
+    let none = page(Lang::En, Os::Linux, &at, None, None);
     assert!(none.contains(text(Lang::En, "trust.no_root")));
+    assert!(!none.contains("action=\"trust\""));
+}
+
+#[test]
+fn the_system_command_trusts_the_root_file_and_asks_for_the_password_itself() {
+    let file = Path::new("/c/AnyBot-root.cer");
+    assert_eq!(
+        install_command(Os::Mac, file),
+        (
+            "security",
+            vec![
+                "add-trusted-cert".to_owned(),
+                "-r".to_owned(),
+                "trustRoot".to_owned(),
+                "/c/AnyBot-root.cer".to_owned()
+            ]
+        )
+    );
+    let (p, args) = install_command(Os::Linux, file);
+    assert_eq!(p, "pkexec");
+    assert_eq!(args.join(" "), "trust anchor --store /c/AnyBot-root.cer");
 }
 
 #[test]
