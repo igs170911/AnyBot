@@ -83,3 +83,22 @@ async fn a_message_brings_at_most_five_chunks_with_their_age_and_not_the_pinned_
     assert!(ctx.memory_pinned(1).await.contains("釘著的合約"));
     assert!(ctx.skills_index(1).await.is_empty());
 }
+
+// FR-mem-18, FR-mem-29: each message also finds chunks by meaning, and says so
+#[tokio::test]
+async fn a_message_finds_a_note_by_meaning_and_the_record_says_why() {
+    let db = db("ctx-meaning");
+    notes::save(&db, write("王小明", "大學同學，手機 0912", 1, "bot", false))
+        .await
+        .unwrap();
+    let sem = crate::semantic::Semantic::new(
+        db.clone(),
+        std::sync::Arc::new(anybot_tools::test_support::WordsEmbedder::new("w")),
+    );
+    sem.sync().await.unwrap();
+    let ctx = MemoryContext::new(db.clone(), std::sync::Arc::new(NoContext)).with_meaning(sem);
+    let got = ctx.memory_for_message(1, "電話幾號").await;
+    assert!(got.text.contains("〔王小明"));
+    assert_eq!(got.items[0]["vec_rank"], 1);
+    assert!(got.items[0]["similarity"].as_f64().unwrap() > 0.9);
+}
