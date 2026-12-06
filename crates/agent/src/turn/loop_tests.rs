@@ -82,6 +82,39 @@ async fn the_prompt_has_instructions_then_conversation_with_the_date_then_tools(
     );
 }
 
+// FR-set-14
+/// The Bot's "today" is the date in the zone picked in the settings, and says which zone.
+#[tokio::test]
+async fn the_date_in_the_prompt_is_in_the_zone_picked() {
+    let l = lp("loop-zone", Vec::new(), None, |_| Reply::text("好")).await;
+    l.db.set_setting(
+        anybot_tools::TIMEZONE,
+        anybot_store::Target::System,
+        serde_json::json!("Pacific/Kiritimati"),
+        "t",
+    )
+    .await
+    .unwrap();
+    l.say("c1", "今天幾號").await;
+    l.wait("turn.ended", 1).await;
+    let user = all_text(&l.gw.steps()[0], Role::User);
+    let kiri = anybot_core::Zone::named("Pacific/Kiritimati").unwrap();
+    let today = kiri.date(now_ms());
+    assert!(
+        user.starts_with(&format!(
+            "【環境】今天的日期是 {today}（Pacific/Kiritimati）"
+        )),
+        "{user}"
+    );
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| i64::try_from(d.as_millis()).unwrap())
+        .unwrap()
+}
+
 // FR-loop-2
 #[tokio::test]
 async fn only_the_tools_the_bot_may_use_are_offered() {

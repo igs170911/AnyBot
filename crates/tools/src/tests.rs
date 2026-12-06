@@ -123,13 +123,6 @@ async fn wait_stops_when_the_user_stops() {
 }
 
 #[test]
-fn utc_text_is_a_calendar_time() {
-    assert_eq!(utc_text(0), "1970-01-01 00:00:00");
-    assert_eq!(utc_text(1_800_000_000), "2027-01-15 08:00:00");
-    assert_eq!(utc_text(951_782_400 + 86_399), "2000-02-29 23:59:59");
-}
-
-#[test]
 fn clip_marks_long_results() {
     let long = "字".repeat(MAX_RESULT_CHARS + 500);
     let c = clip(&long);

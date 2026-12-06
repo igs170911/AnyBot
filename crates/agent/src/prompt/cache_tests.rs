@@ -31,7 +31,7 @@ fn the_date_is_said_with_the_first_message_and_again_on_a_new_day() {
         user(3, t0 + DAY, "三"),
     ];
     let replay = Replay {
-        dated: true,
+        dated: Some(anybot_core::Zone::UTC),
         ..Replay::default()
     };
     let m = build_messages_with("", &events, &Files::new(), replay);

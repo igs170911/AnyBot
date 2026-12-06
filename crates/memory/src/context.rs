@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use anybot_store::Db;
-use anybot_tools::{BoxFuture, Carried, PromptContext, utc_text};
+use anybot_tools::{BoxFuture, Carried, PromptContext};
 use serde_json::json;
 
 use crate::search::{Ask, search};
@@ -62,16 +62,16 @@ pub async fn found_text(db: &Db, bot: i64, text: &str, now_ms: i64) -> Carried {
     };
     found.retain(|f| !always.contains(&f.hit.chunk.note_id));
     found.truncate(PER_MESSAGE);
+    let zone = anybot_tools::zone(db).await;
     let lines: Vec<String> = found
         .iter()
         .map(|f| {
             let h = &f.hit;
-            let when = utc_text(h.updated_ms / 1000);
             words::chunk_line(
                 h.chunk.note_id,
                 &h.title,
                 h.chunk.id,
-                &when[..10],
+                &zone.date(h.updated_ms),
                 &words::age((now_ms - h.updated_ms) / DAY_MS),
                 h.chunk.stale,
                 &h.chunk.body,

@@ -4,7 +4,7 @@ use anybot_store::TaskFilter;
 use serde_json::{Value, json};
 
 use super::{object, words};
-use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput, utc_text};
+use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 
 const DAY_MS: i64 = 86_400_000;
 const DEFAULT_DAYS: i64 = 7;
@@ -78,9 +78,10 @@ async fn search(args: &Value, ctx: &ToolContext) -> Result<String, String> {
     if rows.is_empty() {
         return Ok(words::NO_ACTIVITY.to_owned());
     }
+    let zone = anybot_tools::zone(&ctx.db).await;
     let mut out = String::new();
     for r in rows {
-        let when = utc_text(r.started_ms / 1000);
+        let when = zone.minute(r.started_ms);
         out.push_str(&words::task_line(r.id, &when, &r.status, &r.text));
         out.push('\n');
         out.push_str(&words::task_counts(

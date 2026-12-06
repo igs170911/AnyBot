@@ -34,8 +34,8 @@ pub fn group_note(group: &str, members: &str, me: &str) -> String {
 }
 pub const MEMBER_SEPARATOR: &str = "、";
 
-pub fn environment(date: &str) -> String {
-    format!("【環境】今天的日期是 {date}（UTC）。")
+pub fn environment(date: &str, zone: &str) -> String {
+    format!("【環境】今天的日期是 {date}（{zone}）。")
 }
 
 pub const SUMMARY_USER: &str = "使用者";

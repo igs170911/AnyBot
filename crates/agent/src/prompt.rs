@@ -258,8 +258,8 @@ fn build(
                 {
                     parts.push(Part::Text(crate::words::turn_tools(names)));
                 }
-                if replay.dated
-                    && let Some(note) = date_note(e, &mut date)
+                if let Some(zone) = replay.dated
+                    && let Some(note) = date_note(&zone, e, &mut date)
                 {
                     parts.insert(0, Part::Text(note));
                 }
@@ -313,13 +313,12 @@ fn final_text_of(e: &Event) -> Option<String> {
 }
 
 /// The date line for a user message: with the first one, and when the day
-/// (UTC) changed since the last one that had it.
-fn date_note(e: &Event, last: &mut String) -> Option<String> {
-    let text = anybot_tools::utc_text(e.at_ms.div_euclid(1000));
-    let day = text.get(..10).unwrap_or(&text).to_owned();
+/// (in `zone`) changed since the last one that had it.
+fn date_note(zone: &anybot_core::Zone, e: &Event, last: &mut String) -> Option<String> {
+    let day = zone.date(e.at_ms);
     if *last == day {
         return None;
     }
     *last = day;
-    Some(crate::words::environment(last))
+    Some(crate::words::environment(last, zone.name()))
 }

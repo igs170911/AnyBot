@@ -35,7 +35,7 @@ impl Turn<'_> {
         let model = self.model().map(|m| m.model.clone());
         let replay = Replay {
             model: model.as_deref(),
-            dated: true,
+            dated: Some(self.zone),
             search: self.tools.iter().any(|t| t.name() == "activity_search"),
             skills: Some(&self.skills),
             memory: Some(&self.memory),

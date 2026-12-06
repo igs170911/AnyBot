@@ -1,9 +1,9 @@
-//! Tests of the built-in tools: the calendar maths, `now` and `wait` with their refusals and stop.
+//! Tests of the built-in tools: `now` in the zone in use, and `wait` with their refusals and stop.
 
 use serde_json::{Value, json};
 use tokio::sync::watch;
 
-use super::{builtin_tools, civil, utc_text};
+use super::{builtin_tools, now_text};
 use crate::test_support::setup;
 use crate::{Permit, ToolContext, ToolOutput};
 
@@ -33,29 +33,15 @@ fn idle() -> watch::Receiver<bool> {
     rx
 }
 
+// FR-set-14
 #[test]
-fn the_calendar_handles_leap_days_and_dates_before_1970() {
-    assert_eq!(civil(0), (1970, 1, 1));
-    assert_eq!(civil(-1), (1969, 12, 31));
-    assert_eq!(civil(59), (1970, 3, 1));
-    assert_eq!(civil(11_016), (2000, 2, 29), "2000 was a leap year");
-    assert_eq!(civil(11_017), (2000, 3, 1));
+fn now_is_written_in_the_zone_with_its_name_and_offset() {
+    let tp = anybot_core::Zone::named("Asia/Taipei").unwrap();
+    // 2026-12-06 23:30:05 UTC
     assert_eq!(
-        civil(-719_468),
-        (0, 3, 1),
-        "the start of the algorithm's era"
+        now_text(&tp, 1_796_599_805_000),
+        "2026-12-07 07:30:05 Asia/Taipei (UTC+08:00)"
     );
-    // 2100 is not a leap year: Feb 28 is followed by Mar 1
-    assert_eq!(civil(47_540), (2100, 2, 28));
-    assert_eq!(civil(47_541), (2100, 3, 1));
-}
-
-#[test]
-fn utc_text_pads_fields_and_floors_negative_times() {
-    assert_eq!(utc_text(5), "1970-01-01 00:00:05");
-    assert_eq!(utc_text(3_661), "1970-01-01 01:01:01");
-    assert_eq!(utc_text(-1), "1969-12-31 23:59:59");
-    assert_eq!(utc_text(86_400), "1970-01-02 00:00:00");
 }
 
 // FR-thr-15
@@ -75,15 +61,14 @@ fn the_builtin_set_is_now_wait_and_work_notes_with_object_schemas() {
     assert!(tools[0].notes().is_empty());
 }
 
+// FR-set-14
 #[tokio::test]
-async fn now_reports_the_current_utc_time_in_a_fixed_shape() {
+async fn now_reports_the_time_in_the_zone_picked_in_the_settings() {
     let out = run("now", json!({}), idle()).await;
     assert!(!out.is_error);
-    let (stamp, zone) = out.text.rsplit_once(' ').unwrap();
-    assert_eq!(zone, "UTC");
-    assert_eq!(stamp.len(), "2000-01-01 00:00:00".len(), "{stamp}");
-    let year: i64 = stamp[..4].parse().unwrap();
-    assert!(year >= 2025, "{stamp}");
+    assert!(out.text.contains(crate::host_zone().name()), "{}", out.text);
+    let year: i64 = out.text[..4].parse().unwrap();
+    assert!(year >= 2025, "{}", out.text);
 }
 
 #[tokio::test]

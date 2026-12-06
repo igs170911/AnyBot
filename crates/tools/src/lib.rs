@@ -43,7 +43,7 @@ mod zone;
 mod tests;
 
 pub use ask::{ASK_WAIT, Questions};
-pub use builtin::{builtin_tools, utc_text};
+pub use builtin::builtin_tools;
 pub use curate::{Curator, Curators, ModelAsk, NoCurator};
 pub use describe::{Note, render};
 pub use fills::{FillInfo, Fills, NoFills, VaultFills};
