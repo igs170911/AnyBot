@@ -15,7 +15,7 @@ import { Select } from "../../ui/Select";
 import { TextField } from "../../ui/TextField";
 import { defaultModel, nameTaken, parseChoice } from "./newState";
 
-/** The Bot tab: a template, a name, a model; 「開始聊天」 makes the Bot and opens its chat. */
+/** The Bot tab: a template, a name (required), a model; 「開始聊天」 makes the Bot and opens its chat. */
 export function NewBotTab({
   bots,
   close,
@@ -29,7 +29,7 @@ export function NewBotTab({
   const [templates, setTemplates] = useState<BotTemplate[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [chosen, setChosen] = useState("blank");
-  const [typed, setTyped] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
   const [choice, setChoice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,8 +45,8 @@ export function NewBotTab({
       .catch(() => {});
   }, [t]);
 
-  const label = templates.find((x) => x.id === chosen)?.label ?? "";
-  const name = (typed ?? label).trim();
+  // the person names it: a template's name ("空白") is only the hint, never the Bot's name
+  const name = typed.trim();
   const taken = nameTaken(bots, name);
   const fallback = defaultModel(providers);
 
@@ -99,7 +99,8 @@ export function NewBotTab({
         <span>{t("shell.new.name")}</span>
         <TextField
           aria-label={t("shell.new.name")}
-          value={typed ?? label}
+          value={typed}
+          placeholder={t("shell.new.namePlaceholder")}
           maxLength={60}
           aria-invalid={taken}
           onChange={(e) => setTyped(e.target.value)}

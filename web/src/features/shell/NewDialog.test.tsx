@@ -56,18 +56,28 @@ function setup(start: NewKind, extra: Record<string, unknown> = {}) {
 const start = () =>
   screen.getByRole("button", { name: new RegExp(t("shell.new.start")) });
 
+const nameIt = () =>
+  fireEvent.change(screen.getByLabelText(t("shell.new.name")), {
+    target: { value: "Bob" },
+  });
+
 describe("NewDialog bot tab", () => {
   // FR-bot-5
   it("creates a Bot from the chosen template with the default model, then opens its chat", async () => {
     const { api, close, changed } = setup("bot");
     fireEvent.click(await screen.findByRole("button", { name: /Coder/ }));
+    // the template's name is only a hint: nothing is sent until the Bot has a name
     expect(
       (screen.getByLabelText(t("shell.new.name")) as HTMLInputElement).value,
-    ).toBe("Coder");
+    ).toBe("");
+    expect((start() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(t("shell.new.name")), {
+      target: { value: " 小程 " },
+    });
     fireEvent.click(start());
     await waitFor(() => expect(window.location.hash).toBe("#/chat/20"));
     expect(api.called("POST /bots")[0].body).toEqual({
-      name: "Coder",
+      name: "小程",
       template: "coder",
     });
     expect(api.called("PUT /bots/:id/models")[0].body).toEqual({
@@ -82,6 +92,7 @@ describe("NewDialog bot tab", () => {
     const { api } = setup("bot");
     await screen.findByRole("button", { name: /Coder/ });
     pickOption(t("shell.new.model"), "Cloud · c1");
+    nameIt();
     fireEvent.click(start());
     await waitFor(() =>
       expect(api.called("PUT /bots/:id/models")).toHaveLength(1),
@@ -108,6 +119,7 @@ describe("NewDialog bot tab", () => {
       "POST /bots": () => reply(500, { error: "disk full" }),
     });
     await screen.findByRole("button", { name: /Coder/ });
+    nameIt();
     fireEvent.click(start());
     await waitFor(() =>
       expect(document.querySelector(".new-error")).toBeTruthy(),

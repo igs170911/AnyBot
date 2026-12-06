@@ -71,6 +71,7 @@ export const shell: Messages["shell"] = {
   new: {
     loadFailed: "Couldn't load the templates",
     name: "Name",
+    namePlaceholder: "Give it a name",
     taken: "A Bot named {name} already exists",
     model: "Model",
     modelDefault: "Same as default ({model})",

@@ -69,6 +69,7 @@ export const shell = {
   new: {
     loadFailed: "讀不到範本",
     name: "名字",
+    namePlaceholder: "幫它取個名字",
     taken: "已經有叫 {name} 的 Bot",
     model: "模型",
     modelDefault: "跟預設一樣（{model}）",

@@ -137,7 +137,9 @@ test("new_dialog_makes_a_bot_and_opens_its_chat", async ({ page, context }) => {
     await expect(dlg).toBeVisible();
     await dlg.getByRole("button", { name: /研究助理/ }).click();
     const name = dlg.getByLabel("名字");
-    await expect(name).toHaveValue("研究助理");
+    // no name yet: the template's name is not used, start waits for one
+    await expect(name).toHaveValue("");
+    await expect(dlg.getByRole("button", { name: /開始聊天/ })).toBeDisabled();
     await expect(dlg.getByLabel("模型")).toContainText("跟預設一樣");
     await page.screenshot({ path: `${SCREENS}/new-bot.png` });
     // a name already taken is refused
