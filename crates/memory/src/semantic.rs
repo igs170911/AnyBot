@@ -61,6 +61,8 @@ pub struct Semantic {
     emb: Arc<dyn Embedder>,
     index: RwLock<Index>,
     counts: Mutex<(i64, i64)>,
+    /// The chunks have been counted at least once (before that `counts` is a guess, not "nothing to do").
+    counted: AtomicBool,
     wake: Notify,
     lists: RwLock<Lists>,
     /// The chunks each note had when its list was last worked out; `None` before the kept lists are read.
@@ -83,6 +85,7 @@ impl Semantic {
             emb,
             index: RwLock::new(Index::default()),
             counts: Mutex::new((0, 0)),
+            counted: AtomicBool::new(false),
             wake: Notify::new(),
             lists: RwLock::new(Lists::new()),
             sigs: Mutex::new(None),
@@ -140,6 +143,7 @@ impl Semantic {
         if let Ok(mut c) = self.counts.lock() {
             *c = (have, total);
         }
+        self.counted.store(true, Ordering::Relaxed);
         let held = self.index.read().map_or(0, |i| i.ids.len());
         if usize::try_from(have).unwrap_or(0) < held {
             // chunks were changed or deleted: their rows are gone from the database
@@ -258,7 +262,9 @@ impl Semantic {
             EmbedState::Missing => Status::Waiting,
             EmbedState::Fetching { done, total } => Status::Fetching { done, total },
             EmbedState::Failed(_) => Status::Failed,
-            EmbedState::Ready if have < total => Status::Indexing { done: have, total },
+            EmbedState::Ready if !self.counted.load(Ordering::Relaxed) || have < total => {
+                Status::Indexing { done: have, total }
+            }
             EmbedState::Ready => Status::Ready { chunks: have },
         }
     }
