@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 45] = [
+pub(super) const ADMIN: [EventDef; 48] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -193,6 +193,30 @@ pub(super) const ADMIN: [EventDef; 45] = [
         "machine.changed",
         "a machine paired, went online or offline, was renamed or removed (id 0: a new one)",
         &[f("id", Int)],
+    ),
+    ev(
+        "backup.done",
+        "a backup was made (FR-set-22, 23); `failed_dir` when the chosen folder could not be written and the data folder's backups/ was used instead",
+        &[
+            f("name", Str),
+            f("bytes", Int),
+            f("files", Int),
+            f("ms", Int),
+            f("auto", Bool),
+            f("dir", Str),
+            opt("failed_dir", Str),
+            opt("why", Str),
+        ],
+    ),
+    ev(
+        "backup.failed",
+        "a backup could not be made anywhere",
+        &[f("dir", Str), f("why", Str), f("auto", Bool)],
+    ),
+    ev(
+        "backup.restore",
+        "a backup is ready to go back in; AnyBot restarts to swap it in (FR-set-24)",
+        &[f("at_ms", Int), f("with_key", Bool)],
     ),
     ev(
         "live.taken",

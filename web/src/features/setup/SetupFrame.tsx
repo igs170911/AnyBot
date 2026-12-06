@@ -6,14 +6,22 @@ import { useT } from "../../i18n";
 import "./setup.css";
 import { Button } from "../../ui/Button";
 
-const MOOD: Record<1 | 2 | 3, State> = { 1: "idle", 2: "wait", 3: "done" };
+const MOOD: Record<Step, State> = {
+  1: "idle",
+  2: "wait",
+  3: "done",
+  4: "done",
+};
+
+/** The three steps, then the recovery key shown last (4). */
+export type Step = 1 | 2 | 3 | 4;
 
 /** The centred column all three steps sit in: Bot, bars, title, content. */
 export function SetupFrame({
   step,
   children,
 }: {
-  step: 1 | 2 | 3;
+  step: Step;
   children: ReactNode;
 }) {
   const t = useT();
@@ -29,7 +37,7 @@ export function SetupFrame({
         <div
           className="setup-bars"
           role="img"
-          aria-label={t("setup.stepOf", { step })}
+          aria-label={t("setup.stepOf", { step: Math.min(step, 3) })}
         >
           {[1, 2, 3].map((n) => (
             <i key={n} className={n <= step ? "on" : ""} />

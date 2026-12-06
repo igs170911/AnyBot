@@ -164,6 +164,8 @@ export const ui: Messages["ui"] = {
     paused: "Paused",
   },
   design: {
+    pickList: "Pick a row, then confirm",
+    noteText: "Goes back to yesterday 04:00; later changes are lost.",
     calendar: "Calendar",
     eventSample: "Morning brief",
     eventManual: "By hand",

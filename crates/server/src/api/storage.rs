@@ -1,5 +1,6 @@
 //! `GET /api/system/storage`: where the data lives and how much each part takes (FR-set-25).
 
+mod backups;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +20,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/system/storage", get(storage))
         .route("/system/logs", get(logs))
+        .merge(backups::routes())
 }
 
 /// The parts of the data folder, each with the files and folders that belong to it.

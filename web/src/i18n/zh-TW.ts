@@ -1,6 +1,7 @@
 import { gateZh } from "./gate-zh";
 import { auth } from "./zh/auth";
 import { avatar } from "./zh/avatar";
+import { backup } from "./zh/backup";
 import { bots } from "./zh/bots";
 import { chat } from "./zh/chat";
 import { err } from "./zh/err";
@@ -51,6 +52,7 @@ export const zhTW = {
   skills,
   models,
   system,
+  backup,
   tasks,
   ui,
   lib,

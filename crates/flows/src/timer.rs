@@ -4,6 +4,7 @@
 
 mod clock;
 mod due;
+mod other;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +18,7 @@ use tokio::sync::Notify;
 pub(crate) use clock::fake;
 pub use clock::{Clock, SystemClock};
 pub(crate) use due::{run_ended, unchanged};
+pub use other::OtherJob;
 
 use crate::engine::Flows;
 use crate::error::Error;
@@ -24,6 +26,8 @@ use crate::graph::Graph;
 
 /// The job table's kind for a scheduled workflow.
 pub const KIND: &str = "flow";
+/// The event a changed setting writes (the other jobs' rules may follow one).
+const SETTING_CHANGED: &str = "setting.changed";
 /// Longest the timer sleeps with nothing due.
 const IDLE: i64 = 3_600_000;
 
@@ -33,6 +37,7 @@ pub struct Timer {
     flows: Flows,
     clock: Arc<dyn Clock>,
     poke: Arc<Notify>,
+    others: other::Others,
 }
 
 impl std::fmt::Debug for Timer {
@@ -56,6 +61,7 @@ impl Timer {
             flows,
             clock,
             poke: Arc::new(Notify::new()),
+            others: Arc::default(),
         }
     }
 
@@ -121,17 +127,19 @@ impl Timer {
         Ok(())
     }
 
-    /// Whether a `flow.changed` came since `seen` (moved on to the newest).
-    async fn flows_changed(&self, seen: &mut u64) -> bool {
-        let mut changed = false;
+    /// Whether a `flow.changed`, and whether a `setting.changed`, came since
+    /// `seen` (moved on to the newest).
+    async fn changes(&self, seen: &mut u64) -> (bool, bool) {
+        let (mut changed, mut settings) = (false, false);
         while let Ok(events) = self.db().read_since(*seen, 500).await {
             let Some(last) = events.last() else {
                 break;
             };
             *seen = last.seq;
             changed |= events.iter().any(|e| e.data.kind == "flow.changed");
+            settings |= events.iter().any(|e| e.data.kind == SETTING_CHANGED);
         }
-        changed
+        (changed, settings)
     }
 
     /// Run the timer until AnyBot stops.
@@ -140,6 +148,9 @@ impl Timer {
             let mut events = self.db().subscribe();
             let mut seen = self.db().tail_seq().await.unwrap_or(0);
             if let Err(e) = self.sync().await {
+                eprintln!("timer sync failed: {e}");
+            }
+            if let Err(e) = self.sync_others().await {
                 eprintln!("timer sync failed: {e}");
             }
             loop {
@@ -158,9 +169,11 @@ impl Timer {
                         if matches!(got, Err(tokio::sync::broadcast::error::RecvError::Closed)) {
                             return;
                         }
-                        if self.flows_changed(&mut seen).await
-                            && let Err(e) = self.sync().await
-                        {
+                        let (flows, settings) = self.changes(&mut seen).await;
+                        if flows && let Err(e) = self.sync().await {
+                            eprintln!("timer sync failed: {e}");
+                        }
+                        if settings && let Err(e) = self.sync_others().await {
                             eprintln!("timer sync failed: {e}");
                         }
                     }

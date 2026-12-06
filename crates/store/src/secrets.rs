@@ -40,7 +40,7 @@ pub use key_source::{FileSource, Key, KeySource, Standard};
 pub use kinds::MAX_SITES;
 pub use placeholder::{CommandKeyHint, Resolved};
 pub use records::{Kind, LastUse, NewSecret, SecretInfo, SecretPatch, Use};
-pub use recovery::KeyState;
+pub use recovery::{KeyState, backup_key};
 pub use redact::Redactor;
 pub use structured::{Revealed, check_fields};
 

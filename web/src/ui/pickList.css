@@ -1,0 +1,59 @@
+/* PickList: one framed list, a dot per row (docs/UI.md 第三節) */
+.ui-pick {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.ui-pick-row,
+.ui-pick-extra {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s1) var(--s3);
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--fs-body);
+  text-align: left;
+}
+
+.ui-pick > :first-child {
+  border-top: 0;
+}
+
+.ui-pick-row:hover {
+  background: var(--pop-hover);
+}
+
+.ui-pick-dot {
+  flex: none;
+  width: var(--s1);
+  height: var(--s1);
+  border-radius: var(--rpill);
+  background: var(--line);
+}
+
+.ui-pick-row.on .ui-pick-dot {
+  background: var(--ink);
+}
+
+.ui-pick-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-pick-side {
+  flex: none;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
+.ui-pick-row.on .ui-pick-text {
+  font-weight: 600;
+}

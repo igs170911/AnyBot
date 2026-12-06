@@ -1,0 +1,224 @@
+//! Putting a backup back (FR-set-24): check it first, get it ready next to
+//! the database while AnyBot runs, and swap it in the next time the database
+//! is opened, before anything else reads it. Every step can be run again, so
+//! a power cut halfway leaves either the old data or the new, never a mix.
+
+#[cfg(test)]
+mod tests;
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
+
+use super::{FILES_DIR, FILES_TABLE, META_TABLE, file_name_ok, read_info, sync_dir, sync_file};
+use crate::MIGRATIONS;
+use crate::error::{Error, Result};
+use crate::secrets::{FileSource, Key, KeySource};
+use crate::settings::now_ms;
+
+/// The folder under the data folder where a restore waits for the restart.
+pub const RESTORE_DIR: &str = "restore";
+/// Written last: the restore is complete and can be swapped in.
+const READY: &str = "ready";
+const DB_NAME: &str = "anybot.db";
+const KEY_NAME: &str = "master.key";
+
+/// A backup file that passed the checks.
+#[derive(Debug, Clone)]
+pub struct Candidate {
+    /// When it was taken (ms): what it says, else when the file was written.
+    pub at_ms: i64,
+    /// Its schema version.
+    pub version: u32,
+    /// One sealed secret in it, to see which key opens them.
+    pub(crate) sample: Option<(i64, Vec<u8>, Vec<u8>)>,
+}
+
+impl Candidate {
+    /// Whether it holds any secret (then the right master key is needed).
+    pub fn has_secrets(&self) -> bool {
+        self.sample.is_some()
+    }
+}
+
+fn not_db(_: rusqlite::Error) -> Error {
+    Error::BadBackup("backup_not_db")
+}
+
+fn has_table(conn: &Connection, name: &str) -> Result<bool> {
+    let got: Option<String> = conn
+        .query_row(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            [name],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(not_db)?;
+    Ok(got.is_some())
+}
+
+/// Check that `path` is an AnyBot backup this version can use: an intact
+/// SQLite file, with the AnyBot tables, not from a newer version, and with
+/// stored files whose names cannot point anywhere else.
+pub fn inspect(path: &Path) -> Result<Candidate> {
+    let conn =
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(not_db)?;
+    let check: String = conn
+        .query_row("PRAGMA quick_check", [], |r| r.get(0))
+        .map_err(not_db)?;
+    if check != "ok" {
+        return Err(Error::BadBackup("backup_broken"));
+    }
+    let version: u32 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(not_db)?;
+    if version == 0 || !has_table(&conn, "events")? || !has_table(&conn, "secrets")? {
+        return Err(Error::BadBackup("backup_not_anybot"));
+    }
+    if usize::try_from(version).unwrap_or(usize::MAX) > MIGRATIONS.len() {
+        return Err(Error::BadBackup("backup_too_new"));
+    }
+    if has_table(&conn, FILES_TABLE)? {
+        let mut st = conn.prepare(&format!("SELECT name FROM {FILES_TABLE}"))?;
+        let names = st.query_map([], |r| r.get::<_, String>(0))?;
+        for n in names {
+            if !file_name_ok(&n?) {
+                return Err(Error::BadBackup("backup_broken"));
+            }
+        }
+    }
+    let sample = conn
+        .query_row(
+            "SELECT id, nonce, ciphertext FROM secrets ORDER BY id LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
+    let at_ms = match read_info(path)? {
+        Some(info) => info.at_ms,
+        None => modified_ms(path),
+    };
+    Ok(Candidate {
+        at_ms,
+        version,
+        sample,
+    })
+}
+
+fn modified_ms(path: &Path) -> i64 {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+/// Get the checked backup `src` ready to replace the database of
+/// `data_dir` at the next start: a copy beside it, the stored files put back
+/// under `files/`, and with `key` the master key that opens its secrets.
+/// The `ready` mark is written last, after everything is on the disk.
+pub fn stage_restore(data_dir: &Path, src: &Path, key: Option<&Key>) -> Result<()> {
+    inspect(src)?;
+    let dir = data_dir.join(RESTORE_DIR);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    let part = dir.join(format!("{DB_NAME}.part"));
+    std::fs::copy(src, &part).map_err(|e| Error::io(&part, e))?;
+    unpack_files(&part, &data_dir.join(FILES_DIR))?;
+    sync_file(&part)?;
+    let db = dir.join(DB_NAME);
+    std::fs::rename(&part, &db).map_err(|e| Error::io(&db, e))?;
+    if let Some(k) = key {
+        FileSource::new(&dir).create(k)?;
+    }
+    let ready = dir.join(READY);
+    std::fs::write(&ready, b"1").map_err(|e| Error::io(&ready, e))?;
+    sync_file(&ready)?;
+    sync_dir(&dir)
+}
+
+/// Write the files kept in the copy to `files_dir` (the same name is the
+/// same content, so one already there is left alone), then drop the tables
+/// that only belong to a backup.
+fn unpack_files(part: &Path, files_dir: &Path) -> Result<()> {
+    let conn = Connection::open(part)?;
+    conn.pragma_update(None, "journal_mode", "DELETE")?;
+    if has_table(&conn, FILES_TABLE)? {
+        std::fs::create_dir_all(files_dir).map_err(|e| Error::io(files_dir, e))?;
+        let mut st = conn.prepare(&format!("SELECT name, data FROM {FILES_TABLE}"))?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            let name: String = r.get(0)?;
+            if !file_name_ok(&name) {
+                return Err(Error::BadBackup("backup_broken"));
+            }
+            let path = files_dir.join(&name);
+            if path.exists() {
+                continue;
+            }
+            let data: Vec<u8> = r.get(1)?;
+            let tmp = files_dir.join(format!("{}{name}", crate::files::TEMP_PREFIX));
+            std::fs::write(&tmp, &data).map_err(|e| Error::io(&tmp, e))?;
+            std::fs::rename(&tmp, &path).map_err(|e| Error::io(&path, e))?;
+        }
+    }
+    conn.execute_batch(&format!(
+        "DROP TABLE IF EXISTS {FILES_TABLE}; DROP TABLE IF EXISTS {META_TABLE};"
+    ))?;
+    Ok(())
+}
+
+fn rename(from: &Path, to: &Path) -> Result<()> {
+    std::fs::rename(from, to).map_err(|e| Error::io(to, e))
+}
+
+fn side(db: &Path, suffix: &str) -> PathBuf {
+    let mut s = db.as_os_str().to_owned();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+/// Swap in a restore that is ready, before the database is opened; whether
+/// one was. A restore folder without its `ready` mark was cut off while it
+/// was being made and is thrown away.
+pub fn finish_restore(data_dir: &Path) -> Result<bool> {
+    let dir = data_dir.join(RESTORE_DIR);
+    if !dir.exists() {
+        return Ok(false);
+    }
+    if !dir.join(READY).exists() {
+        std::fs::remove_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+        return Ok(false);
+    }
+    let db = data_dir.join(DB_NAME);
+    let new_db = dir.join(DB_NAME);
+    if new_db.exists() {
+        // the old log must never be played onto the new file
+        for suffix in ["-wal", "-shm"] {
+            let p = side(&db, suffix);
+            if p.exists() {
+                std::fs::remove_file(&p).map_err(|e| Error::io(&p, e))?;
+            }
+        }
+    }
+    let new_key = dir.join(KEY_NAME);
+    if new_key.exists() {
+        let key = data_dir.join(KEY_NAME);
+        if key.exists() {
+            // kept, so the copy taken just before the restore still opens
+            rename(
+                &key,
+                &data_dir.join(format!("{KEY_NAME}.before-restore-{}", now_ms())),
+            )?;
+        }
+        rename(&new_key, &key)?;
+    }
+    if new_db.exists() {
+        rename(&new_db, &db)?;
+    }
+    sync_dir(data_dir)?;
+    std::fs::remove_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+    Ok(true)
+}

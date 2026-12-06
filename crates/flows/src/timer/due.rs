@@ -62,6 +62,9 @@ impl Timer {
                 earliest = Some(earliest.map_or(t, |e| e.min(t)));
             }
         }
+        if let Some(t) = self.tick_others(now).await? {
+            earliest = Some(earliest.map_or(t, |e| e.min(t)));
+        }
         Ok(earliest)
     }
 
