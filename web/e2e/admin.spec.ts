@@ -65,7 +65,7 @@ test("appearance, password, port and restart on the system page", async ({
 
     await openMore(page);
     await expect(page.getByTestId("update-card")).toContainText("0.1.0");
-    await page.getByRole("button", { name: "檢查" }).click();
+    await page.getByRole("button", { name: "檢查", exact: true }).click();
     await expect(page.locator(".sys-stack [role=status]")).toHaveText("正常");
     await page
       .getByRole("button", { name: "送一個測試事件" })
