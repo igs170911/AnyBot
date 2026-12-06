@@ -15,7 +15,7 @@ const STORED: Record<string, string> = {
   "appearance.theme": "light",
   "appearance.accent": "clay",
   "appearance.density": "loose",
-  "appearance.chat": "quiet",
+  "appearance.chat": "bot",
 };
 
 function base() {
@@ -76,9 +76,9 @@ describe("ThemeCard looks", () => {
     const api = fakeApi(base());
     render(<ThemeCard />);
     fireEvent.click(await screen.findByLabelText(t("system.theme.compact")));
-    fireEvent.click(screen.getByLabelText(t("system.theme.bot")));
+    fireEvent.click(screen.getByLabelText(t("system.theme.quiet")));
     const d = document.documentElement.dataset;
-    expect([d.density, d.chat]).toEqual(["compact", "bot"]);
+    expect([d.density, d.chat]).toEqual(["compact", "quiet"]);
     await waitFor(() =>
       expect(api.called("PUT /settings/:key").map((c) => c.path)).toEqual([
         "/settings/appearance.density",

@@ -306,7 +306,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("settings.appearance.chat.label", "Chat colour"),
     (
         "settings.appearance.chat.help",
-        "Your message bubbles: quiet grey, or the Bot's colour.",
+        "Your message bubbles: the Bot's colour, or quiet grey.",
     ),
     ("settings.device.last_bot.label", "Last opened Bot"),
     (

@@ -40,8 +40,8 @@ pub(super) static DEFS: &[SettingDef] = &[
         group: Group::Appearance,
         scope: Scope::Device,
         kind: SettingKind::Choice {
-            options: &["quiet", "bot"],
-            default: "quiet",
+            options: &["bot", "quiet"],
+            default: "bot",
         },
         internal: false,
     },

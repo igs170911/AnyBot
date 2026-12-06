@@ -198,7 +198,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("settings.appearance.chat.label", "聊天的顏色"),
     (
         "settings.appearance.chat.help",
-        "你的訊息泡泡：安靜是淡灰，或跟著 Bot 的顏色。",
+        "你的訊息泡泡：跟著 Bot 的顏色，或安靜的淡灰。",
     ),
     ("settings.device.last_bot.label", "上次打開的 Bot"),
     (

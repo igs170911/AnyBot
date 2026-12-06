@@ -17,7 +17,7 @@ export const ACCENTS = [
 export const LOOKS = {
   accent: { key: "appearance.accent", options: ACCENTS },
   density: { key: "appearance.density", options: ["loose", "compact"] },
-  chat: { key: "appearance.chat", options: ["quiet", "bot"] },
+  chat: { key: "appearance.chat", options: ["bot", "quiet"] },
 } as const;
 
 export type LookName = keyof typeof LOOKS;
