@@ -1,6 +1,7 @@
 import { type Key, useT } from "../i18n";
 import { Button } from "./Button";
 import { DesignExtra } from "./DesignExtra";
+import { DesignImport } from "./DesignImport";
 import { DesignMore } from "./DesignMore";
 import { DesignParts } from "./DesignParts";
 import { DesignRich } from "./DesignRich";
@@ -102,6 +103,7 @@ export function DesignSheet() {
         <DesignParts />
         <DesignExtra />
         <DesignMore />
+        <DesignImport />
         <DesignRich />
         <DesignSchedule />
         <section className="ds-card">

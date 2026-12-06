@@ -1,6 +1,7 @@
 import { backupsApi } from "./api/backups";
 import { botsApi } from "./api/bots";
 import { historyApi } from "./api/history";
+import { importsApi } from "./api/imports";
 import { providersApi } from "./api/providers";
 import { settingsApi } from "./api/settings";
 import { skillInstallApi } from "./api/skillInstall";
@@ -23,6 +24,14 @@ export type {
   Group,
 } from "./api/bots";
 export type { Change } from "./api/history";
+export type {
+  ImportBatch,
+  ImportLeft,
+  ImportOverview,
+  ImportPreview,
+  ImportProgress,
+  ImportReport,
+} from "./api/imports";
 export type {
   AgentInput,
   AgentLevel,
@@ -80,6 +89,7 @@ export { ApiError };
 export const api = {
   ...systemApi,
   ...backupsApi,
+  ...importsApi,
   ...settingsApi,
   ...botsApi,
   ...historyApi,
