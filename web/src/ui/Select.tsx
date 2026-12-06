@@ -1,6 +1,8 @@
 import { Check, ChevronsUpDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../i18n";
 import { MENU } from "./Menu";
+import { SearchField } from "./SearchField";
 import { usePlacement } from "./usePlacement";
 import "./form.css";
 
@@ -16,6 +18,8 @@ export type SelectOption<T extends string> = {
  * Pick one from a list (never a native `<select>`). The list is placed by
  * usePlacement and wears the menu look. Keys: Up/Down move, Enter picks, Esc
  * closes, typing jumps to the next option that starts with those letters.
+ * With `search` (a long list, e.g. time zones) a search box heads the list
+ * and typing narrows it to the options that contain the words.
  */
 export function Select<T extends string>({
   label,
@@ -23,6 +27,7 @@ export function Select<T extends string>({
   options,
   onChange,
   placeholder,
+  search = false,
 }: {
   label: string;
   value: T;
@@ -30,7 +35,11 @@ export function Select<T extends string>({
   onChange: (v: T) => void;
   /** The words on the button when no option is selected. */
   placeholder?: string;
+  /** A search box at the top of the list that narrows it. */
+  search?: boolean;
 }) {
+  const t = useT();
+  const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -38,6 +47,14 @@ export function Select<T extends string>({
   const typed = useRef({ text: "", at: 0 });
   const pop = usePlacement(open, box, { align: "start", scroll: true });
   const current = options.find((o) => o.value === value);
+  const words = q.trim().toLowerCase();
+  const shown = words
+    ? options.filter(
+        (o) =>
+          o.label.toLowerCase().includes(words) ||
+          o.value.toLowerCase().includes(words),
+      )
+    : options;
 
   useEffect(() => {
     if (!open) return;
@@ -50,6 +67,7 @@ export function Select<T extends string>({
   }, [open]);
 
   const openList = () => {
+    setQ("");
     setActive(
       Math.max(
         0,
@@ -72,9 +90,7 @@ export function Select<T extends string>({
     const text = (now - typed.current.at > 700 ? "" : typed.current.text) + ch;
     typed.current = { text, at: now };
     const lower = text.toLowerCase();
-    const at = options.findIndex((o) =>
-      o.label.toLowerCase().startsWith(lower),
-    );
+    const at = shown.findIndex((o) => o.label.toLowerCase().startsWith(lower));
     if (at >= 0) setActive(at);
   };
   const key = (e: React.KeyboardEvent) => {
@@ -82,10 +98,11 @@ export function Select<T extends string>({
       e.stopPropagation();
       close();
     } else if (e.key === "ArrowDown")
-      setActive((a) => Math.min(a + 1, options.length - 1));
+      setActive((a) => Math.min(a + 1, shown.length - 1));
     else if (e.key === "ArrowUp") setActive((a) => Math.max(a - 1, 0));
-    else if (e.key === "Enter") choose(options[active]);
-    else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) jump(e.key);
+    else if (e.key === "Enter") choose(shown[active]);
+    else if (!search && e.key.length === 1 && !e.metaKey && !e.ctrlKey)
+      jump(e.key);
     else return;
     e.preventDefault();
   };
@@ -112,11 +129,24 @@ export function Select<T extends string>({
           tabIndex={-1}
           ref={(el) => {
             pop.current = el;
-            el?.focus();
+            if (!search) el?.focus();
           }}
           onKeyDown={key}
         >
-          {options.map((o, i) => (
+          {search ? (
+            <div className="ui-select-search">
+              <SearchField
+                label={t("ui.select.search")}
+                value={q}
+                onChange={(v) => {
+                  setQ(v);
+                  setActive(0);
+                }}
+                ref={(el) => el?.focus()}
+              />
+            </div>
+          ) : null}
+          {shown.map((o, i) => (
             <button
               key={o.value}
               type="button"

@@ -44,6 +44,9 @@ export type Runtime = {
   port: number | null;
 };
 
+/** This computer's own time zone and every one the setting takes (FR-set-14). */
+export type TimeZones = { host: string; names: string[] };
+
 /** One thing AnyBot needs, as this computer has it (FR-set-34). */
 export type NeedState = {
   id: string;
@@ -73,6 +76,7 @@ export const systemApi = {
   /** Install what is missing (one password window, or a command to copy). */
   installNeeds: () => request<NeedsInstall>("POST", "/system/needs/install"),
   runtime: () => request<Runtime>("GET", "/system/runtime"),
+  timezones: () => request<TimeZones>("GET", "/system/timezones"),
   /** The server stops and starts itself again (same folder, settings read anew). */
   restart: () => request<{ ok: boolean }>("POST", "/system/restart"),
   /** SQLite's own check; `problems` is empty when the database is sound. */

@@ -32,6 +32,16 @@ import { TextArea } from "./TextArea";
 import { TextField } from "./TextField";
 import { TileCard } from "./TileCard";
 
+/** A long list for the sample of a Select with a search box. */
+const ZONES = [
+  "America/New_York",
+  "Asia/Taipei",
+  "Asia/Tokyo",
+  "Europe/London",
+  "Europe/Paris",
+  "UTC",
+];
+
 /** The `#/design` samples of the section, row and state components. */
 export function DesignParts() {
   const t = useT();
@@ -40,6 +50,7 @@ export function DesignParts() {
   const [card, setCard] = useState(false);
   const [drawer, setDrawer] = useState<"normal" | "wide" | null>(null);
   const [pick, setPick] = useState("a");
+  const [zone, setZone] = useState("Asia/Taipei");
   const [q, setQ] = useState("");
   const [seg, setSeg] = useState("all");
   const [level, setLevel] = useState(60);
@@ -126,6 +137,15 @@ export function DesignParts() {
           />
         }
       />
+      <div className="ds-narrow">
+        <Select
+          label={t("ui.design.selectSearchLabel")}
+          value={zone}
+          search
+          options={ZONES.map((z) => ({ value: z, label: z }))}
+          onChange={setZone}
+        />
+      </div>
       <div className="ds-narrow">
         <Segmented
           label={t("ui.design.segLabel")}

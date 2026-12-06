@@ -68,6 +68,10 @@ export const system: Messages["system"] = {
     quiet: "Quiet",
     bot: "Bot's colour",
   },
+  timezone: {
+    label: "Time zone",
+    host: "Same as host ({zone})",
+  },
   language: {
     label: "Language",
     zh: "繁體中文",

@@ -17,6 +17,7 @@ import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
 import { StatusPill } from "../../../ui/StatusPill";
 import "./needs.css";
+import { TimezoneRow } from "./TimezoneRow";
 
 function NeedRow({ need }: { need: NeedState }) {
   const t = useT();
@@ -44,7 +45,7 @@ function NeedRow({ need }: { need: NeedState }) {
   );
 }
 
-/** 「這台電腦」: what AnyBot needs here, what is missing and why, and 「安裝」 (FR-set-34). */
+/** 「這台電腦」: its time zone (FR-set-14), what AnyBot needs here, what is missing and why, and 「安裝」 (FR-set-34). */
 export function NeedsCard() {
   const t = useT();
   const [report, setReport] = useState<NeedsReport | null>(null);
@@ -95,6 +96,7 @@ export function NeedsCard() {
         }
         action={action}
       >
+        <TimezoneRow />
         {failed ? (
           <ErrorNote text={t("system.needs.loadFailed")} retry={load} />
         ) : null}
