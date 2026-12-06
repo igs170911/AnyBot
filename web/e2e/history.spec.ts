@@ -82,7 +82,7 @@ test("system_change_history_on_phone", async ({ browser }) => {
       data: { value: 99 },
     });
     const page = await ctx.newPage();
-    await page.goto("/#/manage/system");
+    await page.goto("/#/manage/system/more");
     const box = page.getByTestId("change-history");
     await box.getByRole("button", { name: /修改紀錄/ }).click();
     await expect(box.locator("li")).toHaveCount(1);

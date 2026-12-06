@@ -80,7 +80,7 @@ test("a check finds the new version: yellow dots, what changed, asked before upd
     });
     await login(ctx);
     const page = await ctx.newPage();
-    await page.goto("/#/manage/system");
+    await page.goto("/#/manage/system/more");
     const card = page.getByTestId("update-card");
     await card.scrollIntoViewIfNeeded();
     // no source yet: nothing is asked
@@ -116,7 +116,7 @@ test("a check finds the new version: yellow dots, what changed, asked before upd
 
     // a phone
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/#/manage/system");
+    await page.goto("/#/manage/system/more");
     await page.getByTestId("update-card").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${SCREENS}/update-card-390.png` });
     await ctx.close();

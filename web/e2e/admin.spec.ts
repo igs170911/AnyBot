@@ -17,8 +17,9 @@ function freePort(): Promise<number> {
   });
 }
 
+/** 連線、密碼、診斷 are folded into 「連線、更新、診斷」 (FR-set-UX). */
 async function openMore(page: Page) {
-  await page.getByRole("button", { name: "診斷" }).click();
+  await page.getByRole("button", { name: "連線、更新、診斷" }).click();
 }
 
 test("appearance, password, port and restart on the system page", async ({

@@ -80,7 +80,7 @@ test("管理 › 系統 says which sandbox this machine has", async ({
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(context);
-  await page.goto("/#/manage/system");
+  await page.goto("/#/manage/system/machine");
   const status = await context.request.get("/api/gate/sandbox/status");
   const real = (await status.json()) as { available: boolean };
   const card = page.getByTestId("sandbox-card");
@@ -101,7 +101,7 @@ test("a machine without a sandbox shows the warning", async ({
       json: { engine: "none", available: false },
     }),
   );
-  await page.goto("/#/manage/system");
+  await page.goto("/#/manage/system/machine");
   const warn = page.getByTestId("sandbox-missing");
   await expect(warn).toContainText("這台沒有沙盒");
   await expect(warn).toContainText("每個指令都會先問你");

@@ -57,11 +57,94 @@ beforeEach(() => {
     })),
   );
 });
+/** The page with both folded groups opened. */
+function show() {
+  const r = render(<SystemPage />);
+  for (const g of ["system.group.more", "system.group.machine"] as const)
+    fireEvent.click(screen.getByRole("button", { name: t(g) }));
+  return r;
+}
+
 afterEach(() => {
   cleanup();
   resetToasts();
   vi.unstubAllGlobals();
   setLang("zh-TW");
+});
+
+describe("SystemPage layout", () => {
+  // FR-set-UX
+  it("shows_only_appearance_notify_and_backup_until_a_group_is_opened", async () => {
+    fakeApi(base());
+    render(<SystemPage />);
+    await screen.findByLabelText(t("system.theme.dark"));
+    const titles = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    expect(titles).toEqual([
+      t("system.theme.appearance"),
+      t("notify.title"),
+      t("backup.title"),
+    ]);
+    expect(screen.queryByText(t("system.https.title"))).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("system.group.more") }),
+    );
+    expect(await screen.findByText(t("system.https.title"))).toBeTruthy();
+    expect(screen.getByText(t("system.diag.title"))).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("system.group.machine") }),
+    );
+    expect(await screen.findByText(t("system.needs.title"))).toBeTruthy();
+  });
+
+  it("a_link_to_https_opens_the_connection_group", async () => {
+    fakeApi(base());
+    render(<SystemPage sub="https" />);
+    expect(await screen.findByText(t("system.https.title"))).toBeTruthy();
+    expect(screen.queryByText(t("system.needs.title"))).toBeNull();
+  });
+
+  // FR-set-26: the dot stays in sight on the folded group
+  it("the_update_dot_shows_on_the_folded_group", async () => {
+    fakeApi({
+      ...base(),
+      "GET /system/update": {
+        current: "0.1.0",
+        source_set: true,
+        auto_check: true,
+        checked: null,
+        available: true,
+        last: null,
+      },
+    });
+    render(<SystemPage />);
+    const group = screen.getByRole("button", {
+      name: new RegExp(t("system.group.more")),
+    });
+    await waitFor(() =>
+      expect(group.querySelector(".ui-dot")?.getAttribute("aria-label")).toBe(
+        t("update.dot"),
+      ),
+    );
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("the_sound_switch_and_the_notify_dialog_live_in_the_notify_card", async () => {
+    fakeApi(base());
+    render(<SystemPage />);
+    const sound = screen.getByRole("switch", { name: t("notify.card.sound") });
+    const before = sound.getAttribute("aria-checked");
+    fireEvent.click(sound);
+    expect(sound.getAttribute("aria-checked")).not.toBe(before);
+    fireEvent.click(sound);
+    fireEvent.click(
+      screen.getByRole("button", { name: t("notify.card.open") }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: t("notify.title") }),
+    ).toBeTruthy();
+  });
 });
 
 describe("SystemPage cards", () => {
@@ -123,17 +206,17 @@ describe("SystemPage cards", () => {
 
   it("sandbox_card_names_the_engine_or_warns_when_missing", async () => {
     const api = fakeApi(base());
-    const { unmount } = render(<SystemPage />);
+    const { unmount } = show();
     expect(await screen.findByText(t("system.sandbox.landlock"))).toBeTruthy();
     unmount();
     api.on("GET /gate/sandbox/status", { engine: "none", available: false });
-    render(<SystemPage />);
+    show();
     expect(await screen.findByTestId("sandbox-missing")).toBeTruthy();
   });
 
   it("sandbox_card_reports_a_failed_load", async () => {
     fakeApi({ ...base(), "GET /gate/sandbox/status": () => reply(500) });
-    render(<SystemPage />);
+    show();
     expect(
       await screen.findByText(t("system.sandbox.loadFailed")),
     ).toBeTruthy();
@@ -142,7 +225,7 @@ describe("SystemPage cards", () => {
   // FR-out-14
   it("files_card_shows_usage_and_saves_a_valid_limit_on_blur", async () => {
     const api = fakeApi(base());
-    render(<SystemPage />);
+    show();
     expect(await screen.findByText("big.png")).toBeTruthy();
     expect(screen.getByTestId("files-used").textContent).toContain("2");
     const box = (await screen.findByLabelText(
@@ -169,7 +252,7 @@ describe("SystemPage cards", () => {
       "GET /files/usage": () => reply(500),
       "GET /system/storage": () => reply(500),
     });
-    render(<SystemPage />);
+    show();
     expect(await screen.findByText(t("system.files.loadFailed"))).toBeTruthy();
     expect(screen.getByText(t("system.storage.loadFailed"))).toBeTruthy();
   });
@@ -179,7 +262,7 @@ describe("SystemPage cards", () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     vi.stubGlobal("isSecureContext", true);
-    render(<SystemPage />);
+    show();
     fireEvent.click(
       await screen.findByRole("button", { name: t("system.storage.copy") }),
     );
@@ -191,10 +274,7 @@ describe("SystemPage cards", () => {
       ...base(),
       "POST /test-event": () => reply(400, { error: "nope" }),
     });
-    render(<SystemPage />);
-    fireEvent.click(
-      screen.getByRole("button", { name: t("system.diag.title") }),
-    );
+    show();
     fireEvent.click(
       screen.getByRole("button", { name: t("system.diag.send") }),
     );
@@ -226,7 +306,7 @@ describe("SystemPage cards", () => {
       },
       "POST /history/:seq/revert": { ok: true },
     });
-    render(<SystemPage />);
+    show();
     await screen.findByLabelText(t("system.theme.dark"));
     fireEvent.click(screen.getByText(t("ui.history.title")));
     const btn = await screen.findByRole("button", {
@@ -254,7 +334,7 @@ describe("HttpsCard custom certificate", () => {
         addresses: ["https://a:1"],
       }),
     });
-    render(<SystemPage />);
+    show();
     fireEvent.click(await screen.findByText(t("system.https.custom")));
     const submit = screen.getByRole("button", { name: t("system.cert.use") });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
@@ -280,7 +360,7 @@ describe("HttpsCard custom certificate", () => {
       ...base(),
       "POST /system/https/custom": () => reply(400, { error: "bad pem" }),
     });
-    render(<SystemPage />);
+    show();
     fireEvent.click(await screen.findByText(t("system.https.custom")));
     const [cert, key] = Array.from(
       document.querySelectorAll<HTMLInputElement>('input[type="file"]'),
@@ -305,7 +385,7 @@ describe("HttpsCard custom certificate", () => {
       },
       "DELETE /system/https/custom": HTTPS_OFF,
     });
-    render(<SystemPage />);
+    show();
     fireEvent.click(await screen.findByText(t("system.https.useOwn")));
     await waitFor(() =>
       expect(api.called("DELETE /system/https/custom")).toHaveLength(1),
@@ -325,7 +405,7 @@ describe("HttpsCard custom certificate", () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     vi.stubGlobal("isSecureContext", true);
-    render(<SystemPage />);
+    show();
     fireEvent.click(await screen.findByText(t("system.https.copy")));
     expect(await screen.findByText(t("system.https.copied"))).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith("AA:BB:CC");

@@ -86,7 +86,7 @@ export function InstallDialog({ install }: { install: Install }) {
         <Button
           onClick={() => {
             closeDialog();
-            go("#/manage/system");
+            go("#/manage/system/https");
           }}
           variant="primary"
         >

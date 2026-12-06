@@ -1,4 +1,5 @@
 export const system = {
+  group: { more: "連線、更新、診斷", machine: "這台電腦和資料" },
   restart: {
     label: "重新啟動",
     busy: "重新啟動中…",
@@ -63,7 +64,6 @@ export const system = {
     bot: "跟著 Bot",
   },
   language: {
-    title: "介面語言",
     label: "語言",
     zh: "繁體中文",
     en: "English",

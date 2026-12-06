@@ -174,7 +174,10 @@ export function DesignParts() {
           onClose={() => setNoteOpen(false)}
         />
       ) : null}
-      <Disclosure title={t("ui.design.disclosure")}>
+      <Disclosure
+        title={t("ui.design.disclosure")}
+        mark={<Dot label={t("update.dot")} />}
+      >
         {t("ui.design.disclosureBody")}
       </Disclosure>
       <EmptyState icon={Inbox} text={t("ui.design.emptyText")} />

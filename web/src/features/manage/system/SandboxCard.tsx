@@ -1,7 +1,8 @@
-import { ShieldCheck, TriangleAlert } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useT } from "../../../i18n";
 import { api, type SandboxStatus } from "../../../lib/api";
+import { Note } from "../../../ui/Note";
 import { Section } from "../../../ui/Section";
 import "./https.css";
 
@@ -33,12 +34,11 @@ export function SandboxCard() {
           </p>
         )}
         {status && !status.available && (
-          <div className="net-warn" role="alert" data-testid="sandbox-missing">
-            <TriangleAlert size={20} aria-hidden="true" />
-            <div>
+          <div role="alert" data-testid="sandbox-missing">
+            <Note>
               <b>{t("system.sandbox.missing")}</b>
               <p>{t("system.sandbox.missingHint")}</p>
-            </div>
+            </Note>
           </div>
         )}
       </Section>

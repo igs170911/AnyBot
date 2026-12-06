@@ -3,7 +3,6 @@ import { type Lang, setLang, useT } from "../../../i18n";
 import { api } from "../../../lib/api";
 import { useSettingSync } from "../../../lib/settingSync";
 import { FieldRow } from "../../../ui/FieldRow";
-import { Section } from "../../../ui/Section";
 import { Segmented } from "../../../ui/Segmented";
 import { saving } from "../../../ui/toastStore";
 
@@ -13,8 +12,8 @@ function isLang(v: unknown): v is Lang {
   return v === "zh-TW" || v === "en";
 }
 
-/** 「介面語言」: a device setting, applied the moment it is chosen. */
-export function LanguageCard() {
+/** 「語言」 in the 外觀 card: a device setting, applied the moment it is chosen. */
+export function LanguageRow() {
   const t = useT();
   const [value, setValue] = useState<Lang | null>(null);
 
@@ -39,22 +38,18 @@ export function LanguageCard() {
   }
 
   return (
-    <div data-testid="language-card">
-      <Section title={t("system.language.title")}>
-        <FieldRow label={t("system.language.label")}>
-          {value && (
-            <Segmented
-              label={t("system.language.label")}
-              value={value}
-              options={[
-                { value: "zh-TW", label: t("system.language.zh") },
-                { value: "en", label: t("system.language.en") },
-              ]}
-              onChange={choose}
-            />
-          )}
-        </FieldRow>
-      </Section>
-    </div>
+    <FieldRow label={t("system.language.label")}>
+      {value && (
+        <Segmented
+          label={t("system.language.label")}
+          value={value}
+          options={[
+            { value: "zh-TW", label: t("system.language.zh") },
+            { value: "en", label: t("system.language.en") },
+          ]}
+          onChange={choose}
+        />
+      )}
+    </FieldRow>
   );
 }

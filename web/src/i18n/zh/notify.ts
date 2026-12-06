@@ -7,6 +7,7 @@ export const notify = {
   unsupported: "這個瀏覽器不支援系統通知。",
   blocked:
     "瀏覽器擋住了通知。點網址列左邊的圖示，找到「通知」改成「允許」，再回來打開。",
+  card: { sound: "提示音", push: "系統通知", open: "設定" },
   kind: {
     done: "Bot 做完一件事",
     doneHint: "你沒在看那段對話時才跳",

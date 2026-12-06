@@ -189,7 +189,9 @@ test("plain_http_asks_for_https", async ({ page, context }) => {
   await expect(dialog).toContainText("要系統通知，請打開 https");
   await page.screenshot({ path: `${SCREENS}/notify-dialog-http.png` });
   await dialog.getByRole("button", { name: /管理 › 系統/ }).click();
-  await expect(page).toHaveURL(/#\/manage\/system$/);
+  // the folded 「連線、更新、診斷」 opens on the https card
+  await expect(page).toHaveURL(/#\/manage\/system\/https$/);
+  await expect(page.getByRole("switch", { name: "https" })).toBeVisible();
 });
 
 test("blocked_permission_shows_how_to_unblock", async ({ page, context }) => {

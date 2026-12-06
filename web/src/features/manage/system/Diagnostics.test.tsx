@@ -15,7 +15,6 @@ afterEach(cleanup);
 
 function show() {
   render(<Diagnostics />);
-  fireEvent.click(screen.getByRole("button", { name: t("system.diag.title") }));
 }
 
 function routes(problems: string[]) {

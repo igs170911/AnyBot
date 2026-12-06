@@ -23,7 +23,7 @@ function Notice({ state, close }: { state: NotifyState; close: () => void }) {
           className="nf-link"
           onClick={() => {
             close();
-            go("#/manage/system");
+            go("#/manage/system/https");
           }}
         >
           {t("notify.httpLink")}

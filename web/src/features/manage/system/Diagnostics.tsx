@@ -3,8 +3,8 @@ import { useT } from "../../../i18n";
 import { ApiError, api, type Runtime } from "../../../lib/api";
 import { freshId, useEvents } from "../../../lib/eventStream";
 import { Button } from "../../../ui/Button";
-import { Disclosure } from "../../../ui/Disclosure";
 import { FieldRow } from "../../../ui/FieldRow";
+import { Section } from "../../../ui/Section";
 import { RestartRow } from "./RestartRow";
 import "./connection.css";
 import { uptimeText } from "./uptime";
@@ -75,7 +75,7 @@ export function Diagnostics() {
   }
 
   return (
-    <Disclosure title={t("system.diag.title")}>
+    <Section title={t("system.diag.title")}>
       {run && (
         <>
           <FieldRow label={t("system.diag.version")}>
@@ -103,6 +103,6 @@ export function Diagnostics() {
           ))}
         </ol>
       </div>
-    </Disclosure>
+    </Section>
   );
 }
