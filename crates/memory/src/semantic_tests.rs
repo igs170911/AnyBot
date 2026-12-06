@@ -130,3 +130,16 @@ async fn the_lists_are_kept_and_the_map_gets_each_pair_once() {
     assert!(again.similar_notes(b, 5).is_empty());
     assert!(again.similar_notes(a, 5).iter().all(|(n, _)| *n != b));
 }
+
+/// With the model already on disk it is ready before the first sync: that is still "indexing", not "ready".
+#[tokio::test]
+async fn a_model_ready_before_the_first_count_is_not_reported_as_ready() {
+    let db = db("meaning-early");
+    note(&db, "A", "咖啡").await;
+    let fake = fake("early");
+    fake.prepare().await.unwrap();
+    let sem = Semantic::new(db.clone(), fake.clone());
+    assert!(matches!(sem.status(), Status::Indexing { .. }));
+    sem.sync().await.unwrap();
+    assert_eq!(sem.status(), Status::Ready { chunks: 1 });
+}
