@@ -14,7 +14,7 @@ use crate::pool::Browser;
 mod actions;
 mod bidi;
 mod classic;
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod real_tests;
 #[cfg(test)]
 mod tests;

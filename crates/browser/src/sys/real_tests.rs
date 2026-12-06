@@ -1,5 +1,6 @@
 //! The machine's own Firefox and Safari against a real public page (run by hand or by
-//! `make check-all`; a machine without that browser says so and skips).
+//! `make check-all`). Built on a Mac only, where both are (Firefox to be installed; Safari
+//! always): a machine without the browser fails and says so, it never passes by skipping.
 
 use std::sync::Arc;
 
@@ -17,10 +18,11 @@ fn nothing() -> Option<std::path::PathBuf> {
 }
 
 async fn reads_example(kind: Kind) {
-    if kind.program().is_none() {
-        eprintln!("skipping: no {} on this machine", kind.name());
-        return;
-    }
+    assert!(
+        kind.program().is_some(),
+        "no {} on this machine: install it to run this test",
+        kind.name()
+    );
     let s = setup(&format!("real-sys-{}", kind.name()), 0).await;
     let questions = Questions::default();
     let browser = Browser::new(s.db.clone(), Arc::new(AllowAll))
