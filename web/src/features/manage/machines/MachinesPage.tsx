@@ -19,7 +19,7 @@ import { AddMachineDialog } from "./AddMachineDialog";
 import { DevicesCard } from "./DevicesCard";
 import { EditMachineDialog } from "./EditMachineDialog";
 import { MachineRow } from "./MachineRow";
-import { olderHands } from "./machines";
+import { needsMacSwitch, olderHands } from "./machines";
 import { RemoveMachineDialog } from "./RemoveMachineDialog";
 import { ScreenCard } from "./ScreenCard";
 
@@ -100,7 +100,11 @@ export function MachinesPage() {
             onRetryScreen={() =>
               void saving(
                 () => machinesApi.screenRetry(m.id),
-                t("machines.screenRetried"),
+                t(
+                  needsMacSwitch(m)
+                    ? "machines.screenOpenedSettings"
+                    : "machines.screenRetried",
+                ),
               ).then(() => load())
             }
           />

@@ -24,6 +24,9 @@ export const machines: Messages["machines"] = {
   screenNot: "Screen control is not ready: {why}",
   screenRetry: "Retry screen control",
   screenRetried: "Checked screen control again",
+  screenOpenSettings: "Open permission settings",
+  screenOpenedSettings: "opened the permission settings on that Mac",
+  screenWhyApp: "the program that started AnyBot",
   screenWhy: {
     no_driver: "this version has no driver yet",
     no_picture: "the screen gave no picture",
@@ -34,7 +37,7 @@ export const machines: Messages["machines"] = {
       "the driver came down with the wrong checksum and was not used",
     permission: "turn on {which} in the system settings",
     mac_permission:
-      "in System Settings > Privacy & Security, turn on Accessibility and Screen Recording for AnyBot Hand (if it is not in the list, press + and add AnyBot Hand.app from the hand's folder)",
+      "this Mac has not let “{app}” see and use the screen yet: in the window that pops up, press “Open System Settings” and turn on the switch of “{app}”; no window? Press “Open permission settings” in this row's menu",
     input_unsupported:
       "mouse and keyboard control is not supported on this desktop ({desktop}) yet",
     driver_failed: "the driver did not answer ({why})",

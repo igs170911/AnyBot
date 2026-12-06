@@ -69,6 +69,18 @@ pub const BATCH_NO_APP: &str =
     "batch 裡不能切換程式（open_app、alt+tab、super 這類鍵）；先用 open_app 切過去再 screenshot";
 pub const BATCH_NESTED: &str = "batch 裡不能再放 batch，也不能放 screenshot、zoom 或 wait";
 
+/// What the user does on a Mac where `app` (empty: not known) may not use the screen yet.
+fn mac_permission(app: &str) -> String {
+    let app = if app.is_empty() {
+        "啟動 AnyBot 的程式"
+    } else {
+        app
+    };
+    format!(
+        "這台 Mac 還沒允許「{app}」看和操作螢幕。macOS 會跳出詢問視窗，請使用者按「打開系統設定」，把「{app}」的開關打開；沒看到視窗的話，到「管理 → 機器」這台的選單按「打開權限設定」"
+    )
+}
+
 pub fn not_ready(n: &NotReady) -> String {
     let text = |k: &str| {
         n.params
@@ -90,7 +102,7 @@ pub fn not_ready(n: &NotReady) -> String {
         "download_failed" => format!("螢幕操作的底層下載失敗：{}", text("why")),
         "bad_checksum" => "螢幕操作的底層下載回來，但檢查碼對不上，沒有使用".to_owned(),
         "permission" => format!("需要在系統設定打開：{}", text("which")),
-        "mac_permission" => "要請使用者到「系統設定 → 隱私權與安全性」，打開 AnyBot Hand 的輔助使用和螢幕錄製（清單裡沒有的話按 + 加入手腳資料夾裡的 AnyBot Hand.app）".to_owned(),
+        "mac_permission" => mac_permission(&text("app")),
         "not_checked" => "還沒檢查過，按「重試」會準備好底層並檢查".to_owned(),
         "input_unsupported" => format!("這個桌面（{}）的滑鼠鍵盤控制還不支援", text("desktop")),
         "driver_failed" => format!("螢幕操作的底層沒有回應：{}", text("why")),
@@ -291,9 +303,16 @@ mod tests {
     fn every_reason_the_screen_is_not_ready_has_a_sentence_with_its_details() {
         let say = |code: &str, params: Value| not_ready(&NotReady::with(code, params));
         assert!(say("download_failed", json!({"why": "連不上"})).contains("連不上"));
-        assert!(
-            say("mac_permission", json!({"missing": ["screen_recording"]})).contains("AnyBot Hand")
+        let mac = say(
+            "mac_permission",
+            json!({"missing": ["screen_recording"], "app": "AnyBot"}),
         );
+        assert!(
+            mac.contains("「AnyBot」") && mac.contains("打開權限設定"),
+            "{mac}"
+        );
+        let unknown = say("mac_permission", json!({"missing": ["accessibility"]}));
+        assert!(unknown.contains("啟動 AnyBot 的程式"), "{unknown}");
         assert!(say("permission", json!({"which": "輔助使用"})).contains("輔助使用"));
         for code in [
             "no_driver",

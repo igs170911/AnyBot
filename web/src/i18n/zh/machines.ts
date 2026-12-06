@@ -22,6 +22,9 @@ export const machines = {
   screenNot: "螢幕操作還沒準備好：{why}",
   screenRetry: "重試螢幕操作",
   screenRetried: "已重新檢查螢幕操作",
+  screenOpenSettings: "打開權限設定",
+  screenOpenedSettings: "打開那台 Mac 的權限設定",
+  screenWhyApp: "啟動 AnyBot 的程式",
   screenWhy: {
     no_driver: "這個版本還沒有可用的底層",
     no_picture: "螢幕一直沒有給出畫面",
@@ -31,7 +34,7 @@ export const machines = {
     bad_checksum: "底層下載回來，檢查碼對不上，沒有使用",
     permission: "要在系統設定打開 {which}",
     mac_permission:
-      "到系統設定 → 隱私權與安全性，打開 AnyBot Hand 的輔助使用和螢幕錄製（清單裡沒有的話，按 + 加入手腳資料夾裡的 AnyBot Hand.app）",
+      "這台 Mac 還沒允許「{app}」看和操作螢幕：在跳出的視窗按「打開系統設定」，把「{app}」的開關打開；沒看到視窗，就按這一列選單裡的「打開權限設定」",
     input_unsupported: "這個桌面（{desktop}）的滑鼠鍵盤控制還不支援",
     driver_failed: "底層沒有回應（{why}）",
     user_active: "你正在動滑鼠，Bot 先暫停",

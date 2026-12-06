@@ -93,7 +93,10 @@ desktop: $(TAURI) release
 	install -m 755 target/release/anybot $(DESKTOP_OUT)/anybot-host
 ifeq ($(shell uname),Darwin)
 	install -m 755 target/release/anybot $(DESKTOP_OUT)/bundle/macos/AnyBot.app/Contents/MacOS/anybot-host
-	codesign --force --deep -s - $(DESKTOP_OUT)/bundle/macos/AnyBot.app
+	# no developer certificate: signed ad hoc, the requirement set to the identifier (not the file's
+	# hash), so the switches the user turned on in System Settings still count after a rebuild
+	codesign --force -s - --identifier com.anybot.desktop.host -r='designated => identifier "com.anybot.desktop.host"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app/Contents/MacOS/anybot-host
+	codesign --force -s - --identifier com.anybot.desktop -r='designated => identifier "com.anybot.desktop"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app
 endif
 
 # The repo's Rust gates on the shell (check-fast runs this when desktop/ changed).

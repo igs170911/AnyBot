@@ -13,7 +13,7 @@ import type { ServerEvent } from "../../../lib/api";
 import { fakeApi, reply } from "../../../lib/fakeApi.testutil";
 import type { Machine } from "../../../lib/machinesApi";
 import "../../../ui/select.testutil";
-import { resetToasts } from "../../../ui/toastStore";
+import { currentToasts, resetToasts } from "../../../ui/toastStore";
 import { MachinesPage } from "./MachinesPage";
 
 let tap: ((e: ServerEvent) => void) | null = null;
@@ -307,6 +307,60 @@ describe("登入過的裝置", () => {
     await waitFor(() =>
       expect(api.called("POST /machines/:id/screen/retry")).toHaveLength(1),
     );
+  });
+
+  // FR-scr-24
+  it("a_mac_waiting_for_its_switches_names_the_app_and_the_menu_opens_the_settings", async () => {
+    const waiting = (app: string) => ({
+      ...HOST,
+      caps: {
+        ...caps,
+        screen: true,
+        screen_state: {
+          ready: false,
+          code: "mac_permission",
+          params: { missing: ["accessibility"], app },
+        },
+      },
+    });
+    const api = setup([waiting("AnyBot"), NAS], {
+      "POST /machines/:id/screen/retry": waiting("AnyBot"),
+    });
+    expect(
+      await screen.findByText(/還沒允許「AnyBot」看和操作螢幕/),
+    ).toBeTruthy();
+    await viaMenu("studio", t("machines.screenOpenSettings"));
+    await waitFor(() =>
+      expect(api.called("POST /machines/:id/screen/retry")).toHaveLength(1),
+    );
+    await waitFor(() =>
+      expect(
+        currentToasts()
+          .map((x) => x.text)
+          .join(),
+      ).toContain(t("machines.screenOpenedSettings")),
+    );
+  });
+
+  it("a_program_started_outside_an_app_is_named_as_such", async () => {
+    setup([
+      {
+        ...HOST,
+        caps: {
+          ...caps,
+          screen: true,
+          screen_state: {
+            ready: false,
+            code: "mac_permission",
+            params: { missing: ["screen_recording"], app: "" },
+          },
+        },
+      },
+      NAS,
+    ]);
+    expect(
+      await screen.findByText(/還沒允許「啟動 AnyBot 的程式」看和操作螢幕/),
+    ).toBeTruthy();
   });
 
   // FR-scr-24

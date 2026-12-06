@@ -237,7 +237,8 @@ impl Native {
             .call("check_permissions", json!({"prompt": false}))
             .await
             .ok()?;
-        not_given(&out.data)
+        let missing = crate::mac_access::missing_in(&out.data);
+        crate::mac_access::reason(&missing, crate::mac_access::app_name().as_deref())
     }
 
     async fn windows(&self) -> Result<Value> {
@@ -357,19 +358,6 @@ impl Native {
     }
 }
 
-/// `mac_permission` with what is missing, from the answer of `check_permissions`.
-fn not_given(data: &Value) -> Option<NotReady> {
-    let missing: Vec<&str> = [
-        ("accessibility", "accessibility"),
-        ("screen_recording", "screen_recording"),
-    ]
-    .into_iter()
-    .filter(|(key, _)| data.get(key) == Some(&Value::Bool(false)))
-    .map(|(_, name)| name)
-    .collect();
-    (!missing.is_empty()).then(|| NotReady::with("mac_permission", json!({"missing": missing})))
-}
-
 impl Backend for Native {
     fn status(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
@@ -420,7 +408,14 @@ impl Backend for Native {
     fn recheck(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
             self.cua.close().await;
-            self.status().await
+            let status = self.status().await;
+            // the user asked to fix it: macOS shows its request again and the page with the switch opens
+            if let Status::NotReady(why) = &status
+                && why.code == "mac_permission"
+            {
+                crate::mac_access::show(&why.params);
+            }
+            status
         })
     }
 }

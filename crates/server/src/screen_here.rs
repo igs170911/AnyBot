@@ -24,6 +24,9 @@ pub(crate) fn backend_in(data_dir: &Path) -> Arc<dyn Backend> {
     if data_dir.join(FAKE_MARK).is_file() {
         return Arc::new(anybot_screen::test_support::FakeScreen::demo());
     }
+    // a Mac asks for the screen's two switches as soon as AnyBot starts: macOS shows its own window
+    #[cfg(not(any(test, feature = "fake-screen")))]
+    ask_mac_switches();
     let shipped = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|p| p.join("tools")));
@@ -41,6 +44,24 @@ pub(crate) fn backend_in(data_dir: &Path) -> Arc<dyn Backend> {
         Some(anybot_screen::opener()),
         has_screen(),
     ))
+}
+
+/// Ask macOS to show its request for each switch the screen needs and this program lacks (only
+/// a Mac has any); the app named is the one whose switch the user turns on.
+#[cfg(not(any(test, feature = "fake-screen")))]
+fn ask_mac_switches() {
+    if !has_screen() {
+        return;
+    }
+    let missing = anybot_screen::mac_access::ask_at_start();
+    if !missing.is_empty() {
+        let names: Vec<&str> = missing.iter().map(|a| a.key()).collect();
+        let app = anybot_screen::mac_access::app_name().unwrap_or_default();
+        eprintln!(
+            "asked macOS to show its request for {} (app: {app})",
+            names.join(", ")
+        );
+    }
 }
 
 fn state_of(status: Status) -> ScreenState {
