@@ -50,6 +50,7 @@ export const err: Messages["err"] = {
   not_found_note: "Note not found",
   note_title: "A title is 1 to 80 characters on one line",
   note_taken: "A note with this title already exists",
+  probe_empty: "Type a sentence to look for first",
   note_scope: "A note with no owner can only be for all Bots",
   table_unreadable: "This spreadsheet could not be read",
   archive_unreadable: "This archive could not be read",

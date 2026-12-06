@@ -80,6 +80,20 @@ describe("NotePage", () => {
   });
 
   // FR-mem-32
+  it("lists_the_notes_nearest_in_meaning", async () => {
+    vi.spyOn(memoryApi, "note").mockResolvedValue({
+      ...detail,
+      similar: [{ id: 11, title: "阿傑", kind: "person", score: 0.83 }],
+    });
+    render(<NotePage id={7} />);
+    expect(await screen.findByText("意思相近")).toBeTruthy();
+    expect(screen.getByText("阿傑").closest("a")?.getAttribute("href")).toBe(
+      "#/memory/11",
+    );
+    expect(screen.getByText(/0\.83/)).toBeTruthy();
+  });
+
+  // FR-mem-32
   it("each_version_shows_what_it_changed", async () => {
     vi.spyOn(memoryApi, "note").mockResolvedValue(detail);
     const { container } = render(<NotePage id={7} />);

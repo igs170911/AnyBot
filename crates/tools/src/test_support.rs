@@ -3,8 +3,12 @@
 //! permit check that takes any permit (enable the `test-support` feature).
 //! Never in a build of the program.
 
+mod words_embedder;
+
 use anybot_store::{BotModel, Db, NewBot, NewProvider};
+
 use serde_json::Value;
+pub use words_embedder::{AXES, WordsEmbedder};
 
 use crate::{BoxFuture, Gate, GateCall, Permit, PermitCheck, ToolContext, Verdict};
 

@@ -40,6 +40,7 @@ import { Tag } from "../../ui/Tag";
 import { TextField } from "../../ui/TextField";
 import { saving } from "../../ui/toastStore";
 import { MemoryFilters } from "./MemoryFilters";
+import { Probe } from "./Probe";
 import { Suggestions } from "./Suggestions";
 import { titleOf } from "./titleOf";
 import "./memory.css";
@@ -273,6 +274,12 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
           {s.pinned_tokens > s.pinned_budget
             ? ` ${t("memory.list.overBudget", { budget: s.pinned_budget })}`
             : ""}
+          {s.meaning
+            ? `・${t(`memory.meaning.${s.meaning.state}`, {
+                done: s.meaning.done ?? 0,
+                total: s.meaning.total ?? 0,
+              })}`
+            : ""}
         </p>
       ) : null}
       <FilterBar
@@ -321,6 +328,7 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
           ))}
         </div>
       )}
+      <Probe bot={where?.side === "own" ? where.bot : undefined} />
     </Page>
   );
 }

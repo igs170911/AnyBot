@@ -15,6 +15,13 @@ export function whyText(m: MemoryUse): string[] {
   if (m.text_rank !== null) out.push(t("memory.why.text", { n: m.text_rank }));
   if (m.coverage > 0)
     out.push(t("memory.why.coverage", { n: Math.round(m.coverage * 100) }));
+  if (m.vec_rank)
+    out.push(
+      t("memory.why.meaning", {
+        n: m.vec_rank,
+        sim: (m.similarity ?? 0).toFixed(2),
+      }),
+    );
   if (m.via) out.push(t("memory.why.via", { title: m.via }));
   if (m.pinned) out.push(t("memory.why.pinned"));
   if (m.recent) out.push(t("memory.why.recent"));

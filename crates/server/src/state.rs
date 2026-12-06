@@ -172,6 +172,29 @@ impl AppState {
         self
     }
 
+    /// Search memory by meaning with `emb` (tests use a stand-in model).
+    #[cfg(test)]
+    #[must_use]
+    pub fn with_embedder(mut self, emb: Arc<dyn anybot_tools::Embedder>) -> Self {
+        self.meaning = Semantic::new(self.db.clone(), emb);
+        (self.agent, self.files, self.curation, self.flows) = make_agent(
+            &self.db,
+            &self.vault,
+            self.backoff,
+            &self.acp,
+            &self.gate,
+            &self.engine,
+            (
+                &self.browser,
+                &self.hub,
+                &self.screen,
+                &self.hold,
+                &self.meaning,
+            ),
+        );
+        self
+    }
+
     /// Use another screen backend on this computer (tests use the fake screen).
     #[cfg(any(test, feature = "fake-screen"))]
     #[must_use]

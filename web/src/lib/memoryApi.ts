@@ -29,6 +29,42 @@ export type MemoryStats = {
   deleted: number;
   pinned_tokens: number;
   pinned_budget: number;
+  /** How far search by meaning is (FR-mem-10). */
+  meaning?: MeaningState;
+};
+
+export type MeaningState = {
+  state: "waiting" | "fetching" | "indexing" | "ready" | "failed";
+  done?: number;
+  total?: number;
+};
+
+/** One chunk the test bench found, with the score of each step (FR-mem-33). */
+export type ProbeRow = {
+  note_id: number;
+  chunk_id: number;
+  title: string;
+  heading: string;
+  text: string;
+  text_rank: number | null;
+  coverage: number;
+  vec_rank: number | null;
+  similarity: number;
+  fused: number;
+  via: string | null;
+  pinned: boolean;
+  recent: boolean;
+  stale: boolean;
+  score: number;
+  place: number;
+  /** Among the chunks a message would bring. */
+  brought: boolean;
+};
+
+export type ProbeResult = {
+  meaning: MeaningState;
+  min_score: number;
+  rows: ProbeRow[];
 };
 
 export type MemoryFilter = {
@@ -76,6 +112,8 @@ export type NoteDetail = {
   versions: NoteVersion[];
   links: { title: string; target: number | null }[];
   backlinks: { id: number; title: string }[];
+  /** The notes nearest in meaning (FR-mem-32). */
+  similar?: { id: number; title: string; kind: NoteKind; score: number }[];
 };
 
 export type Suggestions = {
@@ -136,6 +174,9 @@ export const memoryApi = {
   },
   keepBoth: (a: number, b: number) =>
     request<{ ok: boolean }>("POST", "/memory/keep", { a, b }),
+  /** The search test bench: what `q` finds, step by step. */
+  probe: (q: string, bot?: number) =>
+    request<ProbeResult>("POST", "/memory/probe", { q, bot }),
   merge: (keep: number, drop: number) =>
     request<NoteSummary>("POST", "/memory/merge", { keep, drop }),
 };

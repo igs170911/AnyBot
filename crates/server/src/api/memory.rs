@@ -20,6 +20,8 @@ use crate::state::AppState;
 const LIST_MAX: usize = 500;
 /// Most chunks a search of the list looks at.
 const FOUND_MAX: usize = 60;
+/// Notes 「意思相近」 lists (FR-mem-32).
+const SIMILAR: usize = 5;
 /// Longest preview of a note, in characters.
 const PREVIEW: usize = 90;
 
@@ -123,6 +125,7 @@ async fn list(
             "notes": stats.notes, "chunks": stats.chunks, "pinned": stats.pinned,
             "deleted": stats.deleted, "pinned_tokens": pinned_tokens,
             "pinned_budget": 2000,
+            "meaning": crate::api::memory_probe::meaning_json(state.meaning()),
         },
         "notes": notes.iter().map(summary).collect::<Vec<_>>(),
     })))
@@ -178,11 +181,22 @@ async fn one(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json<
         .iter()
         .map(|(id, title)| json!({"id": id, "title": title}))
         .collect();
+    let mut similar = Vec::new();
+    for (other, score) in state.meaning().similar_notes(id, SIMILAR) {
+        if let Some(n) = db
+            .memory_note(other)
+            .await?
+            .filter(|n| n.deleted_ms.is_none())
+        {
+            similar.push(json!({"id": n.id, "title": n.title, "kind": n.kind,
+                "score": (f64::from(score) * 100.0).round() / 100.0}));
+        }
+    }
     let mut note_json = summary(&note);
     note_json["body"] = json!(note.body);
     Ok(Json(json!({
         "note": note_json, "chunks": chunks, "versions": shown,
-        "links": links, "backlinks": backlinks,
+        "links": links, "backlinks": backlinks, "similar": similar,
     })))
 }
 
