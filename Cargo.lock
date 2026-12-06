@@ -344,6 +344,7 @@ dependencies = [
  "anybot-files",
  "anybot-flows",
  "anybot-gate",
+ "anybot-legacy",
  "anybot-machine",
  "anybot-memory",
  "anybot-provider",

@@ -1,0 +1,68 @@
+//! The words of an old-data import the server writes itself (wiki 22): Bot instructions, note titles, page and report files.
+
+pub(super) static TABLE: &[(&str, &str)] = &[
+    ("import.numbered", "（{n}）"),
+    ("import.strengths", "擅長："),
+    ("import.not_for", "不找它做的事："),
+    ("import.memory_title", "從舊版匯入的記憶"),
+    ("import.about_you_title", "從舊版匯入：關於你"),
+    ("import.page_times", "建立 {created}，最後修改 {updated}"),
+    (
+        "import.page_unknown_bot",
+        "作者：未知的 Bot（舊版裡已經不在了）",
+    ),
+    ("import.page_history", "修改歷史"),
+    ("import.page_version", "第 {n} 版（{when}）"),
+    ("import.report_title", "舊版匯入報告"),
+    ("import.report_folder", "來源資料夾：{folder}"),
+    ("import.report_made", "匯入了"),
+    (
+        "import.report_already",
+        "另外有 {n} 筆之前已經匯過，這次略過。",
+    ),
+    ("import.report_todo", "要你處理的事"),
+    ("import.report_left", "沒有搬的東西"),
+    ("import.kind_providers", "模型服務"),
+    ("import.kind_keys", "金鑰"),
+    ("import.kind_bots", "Bot"),
+    ("import.kind_threads", "對話"),
+    ("import.kind_messages", "訊息"),
+    ("import.kind_memories", "記憶"),
+    ("import.kind_skills", "技能（等你確認）"),
+    ("import.kind_secrets", "秘密"),
+    ("import.kind_pages", "頁面（產出檔案）"),
+    ("import.kind_mcp", "MCP 連接器（待恢復）"),
+    ("import.kind_other", "例行任務等（匯出成 JSON）"),
+    (
+        "import.todo_key",
+        "重新輸入「{service}」的金鑰（舊金鑰解不開）",
+    ),
+    (
+        "import.todo_relogin",
+        "在新版的瀏覽器重新登入網站（舊的登入狀態搬不過來）",
+    ),
+    (
+        "import.todo_rules",
+        "檢查權限：Bot 都設成「照規則」，舊版的 {n} 條規則和放行開關沒有轉過來",
+    ),
+    ("import.todo_skill", "技能「{name}」等你確認安裝"),
+    ("import.todo_refused", "「{name}」沒有匯入：{code}"),
+    ("import.todo_none", "沒有"),
+    (
+        "import.left_browser_keys",
+        "瀏覽器的登入狀態用舊電腦的鑰匙圈加密，搬過來也解不開",
+    ),
+    ("import.left_cache", "快取，新版會自己重建"),
+    ("import.left_temporary", "暫存的東西"),
+    ("import.left_lan_cert", "區網憑證，新版有自己的"),
+    ("import.left_later", "Bot 的電腦延後做"),
+    ("import.left_account", "帳號登入，新版改用其他方式"),
+    (
+        "import.left_copy_of_brain",
+        "大腦的副本，不讀也不動，要不要刪由你決定",
+    ),
+    (
+        "import.left_chatgpt",
+        "ChatGPT 登入不搬，新版改用 Codex CLI",
+    ),
+];

@@ -9,6 +9,7 @@ mod gateway;
 mod hand;
 mod hand_service;
 mod hand_tab;
+mod import;
 mod lang;
 mod listen;
 mod logs;
@@ -97,6 +98,8 @@ pub async fn serve(
     if let Err(e) = state.flows().boot().await {
         eprintln!("starting the workflows failed: {e}");
     }
+    // an import cut off by a stop is taken back as a whole (wiki 22 FR-mig-5)
+    import::boot(&state).await;
     // scheduled workflows run when their time comes, once however late (FR-sch-4, 8)
     // and the daily backup on the same timer and job table (FR-set-22)
     let daily = std::sync::Arc::new(backup::Daily {
