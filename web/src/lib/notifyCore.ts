@@ -11,14 +11,17 @@ export type NotifyEnv = {
   permission: NotificationPermission;
   /** This device has a push subscription saved on the server. */
   subscribed: boolean;
+  /** Inside the desktop shell (#250): it shows system notifications itself. */
+  shell?: boolean;
 };
 
 /**
  * http: nothing works, ask for https. ios-install: iPhone only pushes from the home screen.
  * unsupported: this browser cannot. blocked: the person said no in the browser.
- * on / off: the switch.
+ * on / off: the switch. app: the desktop shell shows them, always on.
  */
 export type NotifyState =
+  | "app"
   | "http"
   | "ios-install"
   | "unsupported"
@@ -27,6 +30,7 @@ export type NotifyState =
   | "on";
 
 export function notifyState(env: NotifyEnv): NotifyState {
+  if (env.shell) return "app";
   if (!env.secure) return "http";
   if (env.ios && !env.standalone) return "ios-install";
   if (!env.supported) return "unsupported";
@@ -36,7 +40,9 @@ export function notifyState(env: NotifyEnv): NotifyState {
 
 /** The right-hand text of 「通知」 in the 「你」 menu. */
 export function stateLabel(state: NotifyState): string {
-  return state === "on" ? t("lib.notifyOn") : t("lib.notifyOff");
+  return state === "on" || state === "app"
+    ? t("lib.notifyOn")
+    : t("lib.notifyOff");
 }
 
 /** The page title with the unread count in front, like `(3) AnyBot`. */

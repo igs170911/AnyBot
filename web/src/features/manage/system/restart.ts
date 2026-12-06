@@ -29,6 +29,11 @@ export async function restartAndReturn(
     go(next);
     return;
   }
+  await waitForReturn(reload, pause);
+}
+
+/** Reload the page once the server answers again (a restart on the same port). */
+export async function waitForReturn(reload: () => void, pause = wait) {
   for (let i = 0; i < 60; i++) {
     await pause(500);
     try {

@@ -1,4 +1,4 @@
-.PHONY: real-desktop paid release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
+.PHONY: desktop desktop-check desktop-test real-desktop paid release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -24,7 +24,7 @@ check-full: file-size web-check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cargo test --workspace --quiet
 
-check: check-full
+check: check-full desktop-check desktop-test
 	RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --quiet --keep-going
 	cargo test --doc --workspace --quiet
 	node scripts/check-unused-deps.mjs
@@ -64,6 +64,29 @@ release:
 	cd web && ../scripts/web-deps.sh && npm run build
 	cargo build --release -p anybot-app
 	@echo "built: $(CURDIR)/target/release/anybot"
+
+# The desktop shell (desktop/, its own cargo workspace, M6-6): a native window on the host's website.
+# Mac: target/desktop/release/bundle/macos/AnyBot.app; Linux: target/desktop/release/anybot-desktop.
+TAURI_CLI_VERSION := 2.13.0
+TAURI ?= $(CURDIR)/target/tools/bin/cargo-tauri
+ifeq ($(shell uname),Darwin)
+DESKTOP_BUNDLE := --bundles app
+else
+DESKTOP_BUNDLE := --no-bundle
+endif
+
+$(TAURI):
+	cargo install tauri-cli --version =$(TAURI_CLI_VERSION) --locked --root $(CURDIR)/target/tools
+
+desktop: $(TAURI)
+	cd desktop && $(TAURI) build $(DESKTOP_BUNDLE)
+
+# The repo's Rust gates on the shell (check-fast runs this when desktop/ changed).
+desktop-check:
+	cd desktop && cargo fmt --check && cargo clippy --all-targets --quiet -- -D warnings
+
+desktop-test:
+	cd desktop && cargo test --quiet
 
 run:
 	cd web && ../scripts/web-deps.sh && npm run build

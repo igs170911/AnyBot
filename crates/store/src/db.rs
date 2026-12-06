@@ -40,6 +40,8 @@ impl Db {
     pub(crate) fn open_with(data_dir: &Path, migrations: &[Migration]) -> Result<Self> {
         std::fs::create_dir_all(data_dir).map_err(|e| Error::io(data_dir, e))?;
         let path = data_dir.join("anybot.db");
+        // a restore waiting for this start goes in before anything reads the file (FR-set-24)
+        crate::backup::finish_restore(data_dir)?;
         let version = migrate::migrate(data_dir, &path, migrations)?;
         let mut write_conn = Connection::open(&path)?;
         migrate::set_pragmas(&write_conn)?;

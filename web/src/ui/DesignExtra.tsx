@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useT } from "../i18n";
 import { BrandLogo } from "./BrandLogo";
 import { CopyButton } from "./markdown/CopyButton";
+import { PickList } from "./PickList";
+import { RecoveryWords } from "./RecoveryWords";
 import { Swatches } from "./Swatches";
 import { Toggle } from "./Toggle";
 
@@ -12,6 +14,7 @@ export function DesignExtra() {
   const t = useT();
   const [on, setOn] = useState(true);
   const [dot, setDot] = useState<(typeof DOTS)[number]>("clay");
+  const [pick, setPick] = useState<string | null>("b");
   return (
     <section className="ds-card">
       <h2>{t("ui.design.smallControls")}</h2>
@@ -31,6 +34,20 @@ export function DesignExtra() {
           onChange={setDot}
         />
       </div>
+      <h2>{t("ui.design.pickList")}</h2>
+      <PickList
+        label={t("ui.design.pickList")}
+        items={[
+          { key: "a", text: t("ui.design.optionA"), side: "82 MB" },
+          { key: "b", text: t("ui.design.optionB"), side: "81 MB" },
+        ]}
+        picked={pick}
+        onPick={setPick}
+        extra={t("ui.design.optionC")}
+      />
+      <RecoveryWords
+        words={Array.from({ length: 24 }, (_, i) => `word${i + 1}`)}
+      />
     </section>
   );
 }

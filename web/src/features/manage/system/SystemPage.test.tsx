@@ -39,6 +39,7 @@ function base() {
       biggest: [{ name: "big.png", bytes: 1500 }],
     },
     "GET /history/system": { changes: [] },
+    "GET /backups": { items: [], last: null, dir: "/d", default_dir: "/d" },
     "GET /system/needs": {
       needs: { items: [{ id: "browser", state: "ok" }], manager: "pacman" },
       ask_password: false,
@@ -228,7 +229,9 @@ describe("SystemPage cards", () => {
     render(<SystemPage />);
     await screen.findByLabelText(t("system.theme.dark"));
     fireEvent.click(screen.getByText(t("ui.history.title")));
-    const btn = await screen.findByRole("button", { name: /還原|Restore/i });
+    const btn = await screen.findByRole("button", {
+      name: /^(還原 |Restore )/i,
+    });
     const before = api.called("GET /system/https").length;
     fireEvent.click(btn);
     await waitFor(() =>

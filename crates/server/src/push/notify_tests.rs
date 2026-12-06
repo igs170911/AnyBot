@@ -178,3 +178,26 @@ async fn the_watcher_ends_when_the_server_shuts_down() {
     let ended = tokio::time::timeout(std::time::Duration::from_secs(10), run(state)).await;
     assert!(ended.is_ok());
 }
+
+/// The desktop shell has no push subscription: every notice is also an event on the stream (#250).
+#[tokio::test]
+async fn every_notice_is_also_a_push_notice_event_for_the_desktop_shell() {
+    let db = temp_db("notice-event");
+    let state = AppState::new(db.clone(), vault_of(&db));
+    let before = state.db().tail_seq().await.unwrap();
+    notify(&state, &notice(PushKind::Ask, "要繼續嗎？")).await;
+    let page = state.db().read_since(before, 10).await.unwrap();
+    let e = page.iter().find(|e| e.data.kind == "push.notice").unwrap();
+    let body: Value = serde_json::from_str(&e.data.body).unwrap();
+    assert_eq!(
+        body,
+        json!({"kind": "ask", "title": "小研", "body": "要繼續嗎？", "tag": "bot-3", "url": "#/chat/3/8", "thread_id": 8})
+    );
+    let flow = Notice {
+        thread_id: None,
+        ..notice(PushKind::Done, "")
+    };
+    let raw: Value = serde_json::from_str(&flow.event().body).unwrap();
+    assert_eq!(raw.get("thread_id"), None);
+    assert_eq!(raw["body"], "");
+}

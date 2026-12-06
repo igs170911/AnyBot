@@ -13,6 +13,7 @@ import { FilterBar } from "./FilterBar";
 import { IconButton } from "./IconButton";
 import { ListRow } from "./ListRow";
 import { MemoryLinkCard } from "./MemoryLinkCard";
+import { Note } from "./Note";
 import { NoteEditDialog } from "./NoteEditDialog";
 import { RowActions } from "./RowActions";
 import { RowButton } from "./RowButton";
@@ -189,6 +190,7 @@ export function DesignParts() {
       />
       <FileText read={() => Promise.resolve({ text: "print(1)" })} />
       <ErrorNote text={t("ui.design.errorText")} retry={() => undefined} />
+      <Note>{t("ui.design.noteText")}</Note>
       <div className="ds-row">
         <Button onClick={() => setOpen(true)}>
           {t("ui.design.openDialog")}

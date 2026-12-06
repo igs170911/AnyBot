@@ -5,6 +5,7 @@ use serde_json::Value;
 use crate::catalog::{Lang, render};
 
 mod appearance;
+mod backup;
 mod bot;
 mod browser;
 mod files;
@@ -102,6 +103,9 @@ pub enum SettingError {
     /// Not one of the allowed options.
     #[error("{}", self.message(Lang::ZhTw))]
     NotAnOption(String),
+    /// Text a setting's own check refused; the code says why.
+    #[error("{}", self.message(Lang::ZhTw))]
+    BadText(&'static str),
 }
 
 impl SettingError {
@@ -117,6 +121,7 @@ impl SettingError {
                 vec![("min", min.to_string()), ("max", max.to_string())],
             ),
             Self::NotAnOption(o) => ("setting_option", vec![("options", o.clone())]),
+            Self::BadText(code) => (code, vec![]),
         }
     }
 
@@ -134,6 +139,7 @@ fn any_text(_: &str) -> Result<(), SettingError> {
 
 const AREAS: &[&[SettingDef]] = &[
     system::DEFS,
+    backup::DEFS,
     appearance::DEFS,
     bot::DEFS,
     files::DEFS,

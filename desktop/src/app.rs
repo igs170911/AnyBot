@@ -1,0 +1,135 @@
+//! Puts the shell together: the window, its one local page, and the host it opens.
+
+use std::path::PathBuf;
+
+use tauri::{
+    AppHandle, Manager, RunEvent, Runtime, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, http,
+};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+use crate::catalog::Lang;
+use crate::notify;
+use crate::setup::{self, Reply};
+use crate::tray;
+
+/// The label of the one window.
+pub const MAIN: &str = "main";
+
+/// The shell's own page: `start` tries the remembered host, `/` asks for a new one.
+pub fn local_url(path: &str) -> Option<Url> {
+    Url::parse("anybot://localhost/").ok()?.join(path).ok()
+}
+
+/// Where the shell remembers its host.
+fn config_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    app.path().app_config_dir().unwrap_or_default()
+}
+
+/// Answer a request for the shell's own page.
+fn local<R: Runtime>(app: &AppHandle<R>, lang: Lang, uri: &http::Uri) -> http::Response<Vec<u8>> {
+    let dir = config_dir(app);
+    let reply = match uri.path() {
+        "/connect" => setup::connect(lang, &dir, uri.query().unwrap_or_default()),
+        "/start" => setup::start(lang, &dir),
+        "/open-root" => {
+            // the page stays as it is: the system opens the certificate beside it
+            if let Err(e) = setup::open_root(&dir) {
+                eprintln!("anybot-desktop: cannot open the root certificate: {e}");
+            }
+            return http::Response::builder()
+                .status(http::StatusCode::NO_CONTENT)
+                .body(Vec::new())
+                .unwrap_or_default();
+        }
+        _ => Reply::Page(setup::ask(lang, "", None)),
+    };
+    let html = match reply {
+        Reply::Page(p) => p,
+        Reply::Go(url) => {
+            notify::allow_host(app, &url);
+            setup::go(&url)
+        }
+    };
+    http::Response::builder()
+        .header(http::header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .body(html.clone().into_bytes())
+        .unwrap_or_else(|_| http::Response::new(html.into_bytes()))
+}
+
+fn open_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {
+    WebviewWindowBuilder::new(
+        app,
+        MAIN,
+        WebviewUrl::CustomProtocol(local_url("start").ok_or("no start page")?),
+    )
+    .title("AnyBot")
+    .initialization_script(notify::BRIDGE)
+    .inner_size(1280.0, 840.0)
+    .min_inner_size(420.0, 560.0)
+    .build()?;
+    Ok(())
+}
+
+/// The shortcut brings the window up; where the system does not allow it
+/// (Wayland), starting `anybot-desktop` again from a key binding does the same.
+fn shortcut<R: Runtime>(app: &AppHandle<R>) {
+    if let Err(e) = app.global_shortcut().register(tray::SHORTCUT) {
+        eprintln!(
+            "anybot-desktop: shortcut {} not available: {e}",
+            tray::SHORTCUT
+        );
+    }
+}
+
+/// Build and run the shell until it is quit.
+pub fn run() -> tauri::Result<()> {
+    let lang = Lang::of_system();
+    let app = tauri::Builder::default()
+        // a second start only brings the running one up (first, before any other plugin)
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, e| {
+                    if e.state == ShortcutState::Pressed {
+                        tray::show(app);
+                    }
+                })
+                .build(),
+        )
+        .register_asynchronous_uri_scheme_protocol("anybot", move |ctx, req, responder| {
+            let app = ctx.app_handle().clone();
+            let uri = req.uri().clone();
+            // trying a host waits on the network: never on the window's thread
+            std::thread::spawn(move || responder.respond(local(&app, lang, &uri)));
+        })
+        .invoke_handler(tauri::generate_handler![notify::notify])
+        .on_window_event(|w, e| {
+            // closing only hides: the shell keeps running for notifications
+            if let WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = w.hide();
+            }
+        })
+        .setup(move |app| {
+            // a Mac shows notifications under the app's own name and icon
+            #[cfg(target_os = "macos")]
+            let _ = notify_rust::set_application("com.anybot.desktop");
+            open_window(app.handle())?;
+            tray::install(app.handle(), lang)?;
+            shortcut(app.handle());
+            Ok(())
+        })
+        .build(tauri::generate_context!())?;
+    app.run(|app, e| on_run(app, &e));
+    Ok(())
+}
+
+fn on_run<R: Runtime>(app: &AppHandle<R>, e: &RunEvent) {
+    // the Dock icon was clicked while the window was hidden
+    #[cfg(target_os = "macos")]
+    if let RunEvent::Reopen { .. } = e {
+        tray::show(app);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, e);
+}

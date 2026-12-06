@@ -1,0 +1,31 @@
+/* RecoveryWords: the 24 words in a numbered grid */
+.recovery-words {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--s1);
+  margin: 0;
+  padding: var(--s2);
+  list-style: none;
+  border-radius: var(--r2);
+  background: var(--raise);
+}
+
+.recovery-words li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+
+.recovery-words i {
+  min-width: 20px;
+  color: var(--sub);
+  font-size: var(--fs-caption);
+  font-style: normal;
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .recovery-words {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

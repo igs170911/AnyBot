@@ -1,4 +1,5 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
+import { inShell } from "./shell";
 
 /** What the browser tells us about installing. */
 export type InstallEnv = {
@@ -82,6 +83,8 @@ if (typeof window !== "undefined") {
 export function isStandalone(): boolean {
   return (
     installed ||
+    // the desktop shell is already an app (#250)
+    inShell() ||
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true
   );

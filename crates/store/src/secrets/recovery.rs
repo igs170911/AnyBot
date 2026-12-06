@@ -3,8 +3,8 @@
 use bip39::{Language, Mnemonic};
 
 use super::{Key, Vault, key_source::KEY_LEN, open};
-use crate::Db;
 use crate::error::{Error, Result};
+use crate::{Candidate, Db};
 use rusqlite::OptionalExtension;
 
 const ACKED: &str = "recovery_acknowledged";
@@ -121,6 +121,40 @@ impl Vault {
         self.forget_redactor().await;
         Ok(())
     }
+}
+
+impl Vault {
+    /// Whether the master key here opens the secrets of the backup `c`
+    /// (always, when it has none). Never makes a key.
+    pub async fn opens_backup(&self, c: &Candidate) -> Result<bool> {
+        let Some((id, nonce, ct)) = &c.sample else {
+            return Ok(true);
+        };
+        let cached = *self.key.lock().await;
+        let key = match cached {
+            Some(k) => Some(k),
+            None => {
+                let source = self.source.clone();
+                tokio::task::spawn_blocking(move || source.read())
+                    .await
+                    .map_err(|_| Error::WriterGone)?
+                    .unwrap_or(None)
+            }
+        };
+        Ok(key.is_some_and(|k| open(&k, *id, nonce, ct).is_ok()))
+    }
+}
+
+/// The master key the 24 `words` stand for, if it opens the secrets of the
+/// backup `c`; otherwise `recovery_wrong_key` and nothing changes.
+pub fn backup_key(words: &str, c: &Candidate) -> Result<Key> {
+    let key = key_of(words)?;
+    if let Some((id, nonce, ct)) = &c.sample
+        && open(&key, *id, nonce, ct).is_err()
+    {
+        return Err(Error::bad_secret("restore_wrong_key", &[]));
+    }
+    Ok(key)
 }
 
 #[cfg(test)]

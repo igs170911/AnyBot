@@ -53,6 +53,16 @@ test("three_steps_then_chat", async ({ browser }) => {
     await page.getByLabel("名字").fill("第一個");
     await page.getByRole("button", { name: "開始聊天" }).click();
 
+    // last: the recovery key, once (FR-set-29)
+    await expect(
+      page.getByRole("heading", { name: "抄下還原金鑰" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("list", { name: "還原金鑰" }).locator("li"),
+    ).toHaveCount(24);
+    await page.screenshot({ path: `${SCREENS}/setup-4.png` });
+    await page.getByRole("button", { name: "我已經存好了" }).click();
+
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
     const box = page.getByLabel("訊息");
     await box.fill("嗨");

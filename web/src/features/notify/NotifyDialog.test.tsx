@@ -81,6 +81,23 @@ describe("NotifyDialog", () => {
     expect(n.toggle).not.toHaveBeenCalled();
   });
 
+  it("desktop app (#250): always on, nothing to switch, the test goes through the app", () => {
+    const n = fake("app", { kinds: { done: false, ask: true, approve: true } });
+    open(n);
+    expect(screen.getByText(/桌面 App 直接跳系統通知/)).toBeTruthy();
+    expect(sw().getAttribute("aria-checked")).toBe("true");
+    expect((sw() as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(sw());
+    expect(n.toggle).not.toHaveBeenCalled();
+    const done = screen.getByLabelText(/Bot 做完一件事/) as HTMLInputElement;
+    expect(done.disabled).toBe(true);
+    const test = screen.getByRole("button", { name: /送一則測試通知/ });
+    fireEvent.click(test);
+    expect(n.sendTest).toHaveBeenCalled();
+    expect(screen.queryByText(/Apple／Google/)).toBeNull();
+    expect(screen.queryByText("AnyBot 關掉也收得到")).toBeNull();
+  });
+
   it("iOS not installed: says to add to the home screen first", () => {
     open(fake("ios-install"));
     expect(
