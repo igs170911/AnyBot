@@ -13,6 +13,9 @@ const FILE: &str = "host.json";
 #[derive(Debug, Serialize, Deserialize)]
 struct Saved {
     address: String,
+    /// The host's interface language (`zh-TW` or `en`), told by its page once logged in.
+    #[serde(default)]
+    lang: Option<String>,
 }
 
 /// `10.0.0.5`, `10.0.0.5:7700`, `http://h:7700/x`, `https://anybot.example` as an
@@ -45,18 +48,45 @@ pub fn origin(url: &Url) -> Option<Url> {
 
 /// The remembered host, if one was saved in `dir` and still reads as an address.
 pub fn load(dir: &Path) -> Option<Url> {
-    let raw = std::fs::read_to_string(dir.join(FILE)).ok()?;
-    let saved: Saved = serde_json::from_str(&raw).ok()?;
-    normalize(&saved.address)
+    normalize(&read(dir)?.address)
 }
 
-/// Remember `url` in `dir` (made if missing).
-pub fn save(dir: &Path, url: &Url) -> std::io::Result<()> {
+fn read(dir: &Path) -> Option<Saved> {
+    let raw = std::fs::read_to_string(dir.join(FILE)).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+/// The remembered host's language tag, if its page has told it.
+pub fn load_lang(dir: &Path) -> Option<String> {
+    read(dir)?.lang
+}
+
+/// Remember the host's language (only when a host is remembered).
+pub fn save_lang(dir: &Path, tag: &str) -> std::io::Result<()> {
+    match read(dir) {
+        Some(saved) => write(
+            dir,
+            &Saved {
+                lang: Some(tag.to_owned()),
+                ..saved
+            },
+        ),
+        None => Ok(()),
+    }
+}
+
+fn write(dir: &Path, saved: &Saved) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
-    let body = serde_json::to_string(&Saved {
-        address: url.as_str().to_owned(),
-    })?;
-    std::fs::write(dir.join(FILE), body)
+    std::fs::write(dir.join(FILE), serde_json::to_string(saved)?)
+}
+
+/// Remember `url` in `dir` (made if missing). Its language is kept only for the same host.
+pub fn save(dir: &Path, url: &Url) -> std::io::Result<()> {
+    let address = url.as_str().to_owned();
+    let lang = read(dir)
+        .filter(|old| old.address == address)
+        .and_then(|old| old.lang);
+    write(dir, &Saved { address, lang })
 }
 
 #[cfg(test)]
@@ -104,6 +134,22 @@ mod tests {
         assert_eq!(load(&dir), Some(url));
         std::fs::write(dir.join(FILE), "not json").unwrap();
         assert!(load(&dir).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_hosts_language_is_kept_for_that_host_only() {
+        let dir = crate::test_support::scratch("host-lang");
+        let _ = std::fs::remove_dir_all(&dir);
+        save_lang(&dir, "en").unwrap();
+        assert_eq!(load_lang(&dir), None, "no host yet");
+        let a = normalize("http://a:7700").unwrap();
+        save(&dir, &a).unwrap();
+        save_lang(&dir, "en").unwrap();
+        save(&dir, &a).unwrap();
+        assert_eq!(load_lang(&dir).as_deref(), Some("en"));
+        save(&dir, &normalize("http://b:7700").unwrap()).unwrap();
+        assert_eq!(load_lang(&dir), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -5,7 +5,8 @@ use serde::Deserialize;
 use tauri::ipc::CapabilityBuilder;
 use tauri::{AppHandle, Manager, Runtime, Url};
 
-use crate::app::MAIN;
+use crate::app::{MAIN, config_dir};
+use crate::catalog::Lang;
 use crate::tray::show;
 
 /// What the page puts on `window`: `anybotShell.notify(note)` calls the `notify` command.
@@ -13,6 +14,21 @@ pub const BRIDGE: &str = r"
 window.anybotShell = Object.freeze({
   notify: (note) => window.__TAURI_INTERNALS__.invoke('notify', { note }),
 });
+// the page's interface language (<html lang>) is told to the shell: its own texts follow it
+if (location.protocol !== 'anybot:') {
+  let told = '';
+  const tell = () => {
+    const lang = document.documentElement.lang === 'en' ? 'en' : 'zh-TW';
+    if (lang === told) return;
+    told = lang;
+    window.__TAURI_INTERNALS__.invoke('set_lang', { lang }).catch(() => {});
+  };
+  new MutationObserver(tell).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['lang'],
+  });
+  document.addEventListener('DOMContentLoaded', tell);
+}
 ";
 
 /// A notification from the page (`web/src/lib/shell.ts`).
@@ -39,7 +55,8 @@ pub fn allow_host<R: Runtime>(app: &AppHandle<R>, origin: &Url) {
     let cap = CapabilityBuilder::new(format!("host-{}", origin.as_str()))
         .remote(format!("{}*", origin.as_str()))
         .window(MAIN)
-        .permission("allow-notify");
+        .permission("allow-notify")
+        .permission("allow-set-lang");
     if let Err(e) = app.add_capability(cap) {
         eprintln!("anybot-desktop: cannot let {origin} send notifications: {e}");
     }
@@ -63,6 +80,23 @@ pub fn notify<R: Runtime>(app: AppHandle<R>, note: Note) {
             }),
             Err(e) => eprintln!("anybot-desktop: notification failed: {e}"),
         }
+    });
+}
+
+/// The host's page tells its interface language: remembered, and the tray menu follows it.
+#[tauri::command]
+pub fn set_lang<R: Runtime>(app: AppHandle<R>, lang: &str) {
+    let lang = Lang::from_tag(lang);
+    // writing a file: never on the window's thread
+    std::thread::spawn(move || {
+        let dir = config_dir(&app);
+        if Lang::saved(&dir) == lang {
+            return;
+        }
+        if let Err(e) = crate::host::save_lang(&dir, lang.tag()) {
+            eprintln!("anybot-desktop: cannot remember the language: {e}");
+        }
+        crate::tray::relabel(&app, lang);
     });
 }
 
@@ -108,5 +142,6 @@ mod tests {
     fn the_bridge_calls_the_notify_command() {
         assert!(BRIDGE.contains("window.anybotShell"));
         assert!(BRIDGE.contains("invoke('notify', { note })"));
+        assert!(BRIDGE.contains("invoke('set_lang', { lang })"));
     }
 }

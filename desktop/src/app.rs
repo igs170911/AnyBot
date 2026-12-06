@@ -21,13 +21,14 @@ pub fn local_url(path: &str) -> Option<Url> {
 }
 
 /// Where the shell remembers its host.
-fn config_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+pub fn config_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
     app.path().app_config_dir().unwrap_or_default()
 }
 
 /// Answer a request for the shell's own page.
-fn local<R: Runtime>(app: &AppHandle<R>, lang: Lang, uri: &http::Uri) -> http::Response<Vec<u8>> {
+fn local<R: Runtime>(app: &AppHandle<R>, uri: &http::Uri) -> http::Response<Vec<u8>> {
     let dir = config_dir(app);
+    let lang = Lang::saved(&dir);
     let reply = match uri.path() {
         "/connect" => setup::connect(lang, &dir, uri.query().unwrap_or_default()),
         "/start" => setup::start(lang, &dir),
@@ -83,7 +84,6 @@ fn shortcut<R: Runtime>(app: &AppHandle<R>) {
 
 /// Build and run the shell until it is quit.
 pub fn run() -> tauri::Result<()> {
-    let lang = Lang::of_system();
     let app = tauri::Builder::default()
         // a second start only brings the running one up (first, before any other plugin)
         .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
@@ -96,13 +96,13 @@ pub fn run() -> tauri::Result<()> {
                 })
                 .build(),
         )
-        .register_asynchronous_uri_scheme_protocol("anybot", move |ctx, req, responder| {
+        .register_asynchronous_uri_scheme_protocol("anybot", |ctx, req, responder| {
             let app = ctx.app_handle().clone();
             let uri = req.uri().clone();
             // trying a host waits on the network: never on the window's thread
-            std::thread::spawn(move || responder.respond(local(&app, lang, &uri)));
+            std::thread::spawn(move || responder.respond(local(&app, &uri)));
         })
-        .invoke_handler(tauri::generate_handler![notify::notify])
+        .invoke_handler(tauri::generate_handler![notify::notify, notify::set_lang])
         .on_window_event(|w, e| {
             // closing only hides: the shell keeps running for notifications
             if let WindowEvent::CloseRequested { api, .. } = e {
@@ -110,12 +110,12 @@ pub fn run() -> tauri::Result<()> {
                 let _ = w.hide();
             }
         })
-        .setup(move |app| {
+        .setup(|app| {
             // a Mac shows notifications under the app's own name and icon
             #[cfg(target_os = "macos")]
             let _ = notify_rust::set_application("com.anybot.desktop");
             open_window(app.handle())?;
-            tray::install(app.handle(), lang)?;
+            tray::install(app.handle(), Lang::saved(&config_dir(app.handle())))?;
             shortcut(app.handle());
             Ok(())
         })
