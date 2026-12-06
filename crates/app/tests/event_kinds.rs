@@ -110,7 +110,9 @@ fn every_kind_in_the_code_is_registered() {
                 let file_name = lit
                     .rsplit_once('.')
                     .is_some_and(|(_, ext)| FILE_EXTS.contains(&ext));
-                let kindish = (families.contains(family) || marked) && !file_name;
+                // a browser protocol method ("browser.close" sent over CDP/BiDi) is not a kind
+                let protocol = line.contains(&format!("call(\"{lit}\""));
+                let kindish = (families.contains(family) || marked) && !file_name && !protocol;
                 if kindish && !setting && !catalog && event_def(&lit).is_none() {
                     missing.insert(format!("{lit} ({})", file.display()));
                 }
