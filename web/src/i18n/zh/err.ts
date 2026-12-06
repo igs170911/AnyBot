@@ -106,6 +106,11 @@ export const err = {
   post_check_failed: "發布前檢查沒辦法執行（{why}）。要直接送出嗎？",
   post_check_send: "直接送出",
   post_check_stop: "不要送出",
+  browser_get_ask: "這台沒有 Chrome 類的瀏覽器，要怎麼開網頁？",
+  browser_get_download: "下載 Chromium（約 {mb} MB，只要一次）",
+  browser_get_skip: "先不用",
+  browser_downloading:
+    "這台沒有瀏覽器，正在下載 Chromium {version}（約 {mb} MB），請稍等",
   bad_title: "標題最多 40 個字，不能換行",
   bad_group_name: "分區名稱要 1 到 20 個字",
   group_name_taken: "已經有叫這個名字的分區",

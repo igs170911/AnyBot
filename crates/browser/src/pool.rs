@@ -51,6 +51,9 @@ struct Entry {
     last_used: Instant,
 }
 
+/// Looks for the machine's own browser.
+pub type Finder = fn() -> Option<PathBuf>;
+
 /// One running browser and its tabs.
 struct Running {
     inst: Instance,
@@ -68,6 +71,8 @@ pub(crate) struct Inner {
     running: Mutex<HashMap<i64, Running>>,
     post_check: StdMutex<Option<Arc<dyn PostCheck>>>,
     questions: StdMutex<Option<Questions>>,
+    pub(crate) pin: StdMutex<Option<crate::chrome::Pin>>,
+    finder: StdMutex<Option<Finder>>,
     watching: AtomicBool,
     viewers: StdMutex<HashMap<String, usize>>,
     taken: crate::input::Taken,
@@ -115,6 +120,8 @@ impl Browser {
                 running: Mutex::new(HashMap::new()),
                 post_check: StdMutex::new(None),
                 questions: StdMutex::new(None),
+                pin: StdMutex::new(None),
+                finder: StdMutex::new(None),
                 watching: AtomicBool::new(false),
                 viewers: StdMutex::new(HashMap::new()),
                 taken: crate::input::Taken::default(),
@@ -260,8 +267,26 @@ impl Browser {
         let set = self.inner.exe.lock().ok().and_then(|e| e.clone());
         match set {
             Some(p) => p.is_file().then_some(p),
-            None => find_browser(),
+            None => {
+                let finder = self.inner.finder.lock().ok().and_then(|f| *f);
+                finder.unwrap_or(find_browser)()
+                    .or_else(|| crate::chrome::downloaded(&self.browsers_dir()))
+            }
         }
+    }
+
+    /// Whether a program was given with [`Browser::with_executable`].
+    pub(crate) fn explicit(&self) -> bool {
+        self.inner.exe.lock().is_ok_and(|e| e.is_some())
+    }
+
+    /// Look for the machine's own browser with `finder` (tests).
+    #[must_use]
+    pub fn with_finder(self, finder: Finder) -> Self {
+        if let Ok(mut f) = self.inner.finder.lock() {
+            *f = Some(finder);
+        }
+        self
     }
 
     pub(crate) async fn int_setting(&self, key: &str, fallback: i64) -> i64 {
@@ -323,7 +348,7 @@ impl Browser {
             all.remove(&profile.id);
         }
         if let Slot::Vacant(slot) = all.entry(profile.id) {
-            let exe = self.executable().ok_or(Error::NoBrowser)?;
+            let exe = self.ensure_executable(ctx).await?;
             let inst = Instance::start(&exe, &self.profile_dir(profile.id)).await?;
             if let Ok(mut d) = self.inner.display.lock() {
                 *d = Some(inst.display());

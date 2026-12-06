@@ -263,6 +263,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.browser.post_keep_days.help",
         "同一個設定檔對同一篇文章，這麼多天內只能回一次。",
     ),
+    ("settings.browser.source.label", "沒有瀏覽器時怎麼辦"),
+    (
+        "settings.browser.source.help",
+        "這台沒有 Chrome 類的瀏覽器時：ask 是問一次，download 是下載 Chromium。",
+    ),
     ("err.bad_browser_profile", "設定檔名稱要 1 到 60 個字"),
     (
         "settings.files.office_command.label",
