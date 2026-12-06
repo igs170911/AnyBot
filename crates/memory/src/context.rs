@@ -8,6 +8,7 @@ use anybot_tools::{BoxFuture, Carried, PromptContext, utc_text};
 use serde_json::json;
 
 use crate::search::{Ask, search};
+use crate::semantic::Semantic;
 use crate::words;
 
 /// Most chunks brought with one message.
@@ -19,12 +20,24 @@ const DAY_MS: i64 = 86_400_000;
 pub struct MemoryContext {
     db: Db,
     inner: Arc<dyn PromptContext>,
+    meaning: Option<Arc<Semantic>>,
 }
 
 impl MemoryContext {
     /// Memory in `db` next to what `inner` adds (the skills).
     pub fn new(db: Db, inner: Arc<dyn PromptContext>) -> Self {
-        Self { db, inner }
+        Self {
+            db,
+            inner,
+            meaning: None,
+        }
+    }
+
+    /// Find chunks by meaning too (FR-mem-14, 18).
+    #[must_use]
+    pub fn with_meaning(mut self, meaning: Arc<Semantic>) -> Self {
+        self.meaning = Some(meaning);
+        self
     }
 }
 
@@ -44,7 +57,13 @@ pub async fn pinned_text(db: &Db, bot: i64) -> String {
 const SHOWN: usize = 160;
 
 /// Up to [`PER_MESSAGE`] chunks found for `text`: the lines for the prompt (with how long ago each was written) and a record of each with why it was found; empty when nothing is near enough.
-pub async fn found_text(db: &Db, bot: i64, text: &str, now_ms: i64) -> Carried {
+pub async fn found_text(
+    db: &Db,
+    meaning: Option<&Semantic>,
+    bot: i64,
+    text: &str,
+    now_ms: i64,
+) -> Carried {
     let always: HashSet<i64> = db
         .memory_always(bot)
         .await
@@ -57,7 +76,7 @@ pub async fn found_text(db: &Db, bot: i64, text: &str, now_ms: i64) -> Carried {
         limit: PER_MESSAGE + always.len(),
         now_ms,
     };
-    let Ok(mut found) = search(db, text, ask).await else {
+    let Ok(mut found) = search(db, meaning, text, ask).await else {
         return Carried::default();
     };
     found.retain(|f| !always.contains(&f.hit.chunk.note_id));
@@ -88,6 +107,7 @@ pub async fn found_text(db: &Db, bot: i64, text: &str, now_ms: i64) -> Carried {
                 "heading": c.heading, "text": c.body.chars().take(SHOWN).collect::<String>(),
                 "place": i + 1, "score": (f.score * 100.0).round() / 100.0,
                 "text_rank": f.why.text_rank, "coverage": (f.why.coverage * 100.0).round() / 100.0,
+                "vec_rank": f.why.vec_rank, "similarity": (f.why.similarity * 100.0).round() / 100.0,
                 "via": f.why.via, "pinned": f.why.pinned, "recent": f.why.recent,
                 "stale": f.why.stale,
             })
@@ -112,7 +132,16 @@ impl PromptContext for MemoryContext {
 
     fn memory_for_message(&self, bot: i64, text: &str) -> BoxFuture<'_, Carried> {
         let text = text.to_owned();
-        Box::pin(async move { found_text(&self.db, bot, &text, crate::now_ms()).await })
+        Box::pin(async move {
+            found_text(
+                &self.db,
+                self.meaning.as_deref(),
+                bot,
+                &text,
+                crate::now_ms(),
+            )
+            .await
+        })
     }
 }
 

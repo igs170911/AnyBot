@@ -237,7 +237,7 @@ impl Curation {
             limit: RELATED,
             now_ms: now_ms(),
         };
-        let found = search(&self.inner.db, &query, ask)
+        let found = search(&self.inner.db, self.inner.mem.meaning(), &query, ask)
             .await
             .unwrap_or_default();
         let lines: Vec<String> = found

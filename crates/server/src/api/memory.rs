@@ -100,7 +100,9 @@ async fn list(
             limit: FOUND_MAX,
             now_ms: now_ms(),
         };
-        let found = search::search(db, word, ask).await.map_err(map_error)?;
+        let found = search::search(db, Some(state.meaning()), word, ask)
+            .await
+            .map_err(map_error)?;
         let order: Vec<i64> = found.iter().map(|f| f.hit.chunk.note_id).collect();
         let lower = word.to_lowercase();
         notes.retain(|n| order.contains(&n.id) || n.title.to_lowercase().contains(&lower));

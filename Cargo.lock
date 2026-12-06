@@ -287,6 +287,7 @@ name = "anybot-memory"
 version = "0.1.0"
 dependencies = [
  "anybot-core",
+ "anybot-embed",
  "anybot-store",
  "anybot-tools",
  "chrono",
@@ -357,6 +358,7 @@ dependencies = [
  "anybot-agent",
  "anybot-browser",
  "anybot-core",
+ "anybot-embed",
  "anybot-files",
  "anybot-flows",
  "anybot-gate",

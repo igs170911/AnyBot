@@ -8,7 +8,7 @@ use crate::error::Result;
 
 /// A note is seen by a Bot when it is for all Bots or the Bot's own;
 /// `?1 IS NULL` (the user) sees every note.
-const VISIBLE: &str = "(?1 IS NULL OR n.scope = 'all' OR n.owner_bot = ?1)";
+pub(super) const VISIBLE: &str = "(?1 IS NULL OR n.scope = 'all' OR n.owner_bot = ?1)";
 
 /// What the notes list is cut by (FR-mem-31).
 #[derive(Debug, Clone, Default)]
@@ -110,7 +110,7 @@ fn chunk_from_row(r: &Row<'_>) -> rusqlite::Result<MemChunk> {
 const CHUNK_COLS: &str = "c.id, c.note_id, c.idx, c.heading, c.body, c.stale";
 
 /// Chunk columns, then the note's title, kind, scope, pinned, updated, then the rank.
-fn hit_from_row(r: &Row<'_>) -> rusqlite::Result<ChunkHit> {
+pub(super) fn hit_from_row(r: &Row<'_>) -> rusqlite::Result<ChunkHit> {
     Ok(ChunkHit {
         chunk: chunk_from_row(r)?,
         title: r.get(6)?,
@@ -122,7 +122,7 @@ fn hit_from_row(r: &Row<'_>) -> rusqlite::Result<ChunkHit> {
     })
 }
 
-const HIT_COLS: &str = "c.id, c.note_id, c.idx, c.heading, c.body, c.stale, n.title, n.kind, n.scope, n.pinned, n.updated_ms";
+pub(super) const HIT_COLS: &str = "c.id, c.note_id, c.idx, c.heading, c.body, c.stale, n.title, n.kind, n.scope, n.pinned, n.updated_ms";
 
 impl Db {
     /// One note, deleted or not.

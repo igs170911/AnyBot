@@ -1,12 +1,13 @@
-//! Finding chunks (FR-mem-14, 15): full-text top 30, one more step along the links, weights, the best few above a score.
-//!
-//! The ranking is a fusion of ranked lists (`fuse`), so the vector path of M6 is one more list.
+//! Finding chunks (FR-mem-14, 15): full-text top 30 and, once the model is
+//! ready, the 30 nearest in meaning; fused by rank, one more step along the
+//! links, weights, the best few above a score.
 
 use std::collections::HashMap;
 
 use anybot_store::{ChunkHit, Db};
 
 use crate::notes::Result;
+use crate::semantic::Semantic;
 use crate::text;
 
 /// Chunks each path hands to the fusion.
@@ -29,6 +30,12 @@ pub const MIN_SCORE: f64 = 0.2;
 const MIN_COVERAGE: f64 = 0.2;
 const MIN_TERMS: usize = 2;
 const DAY_MS: i64 = 86_400_000;
+/// Chunks the meaning path looks at before keeping what the asker sees.
+const VEC_LOOK: usize = 120;
+/// Cosine at which a chunk found by meaning starts to count, and where it counts fully
+/// (#66, bge-small-zh: unrelated questions reach about 0.45, right answers 0.45–0.7).
+const VEC_FLOOR: f32 = 0.42;
+const VEC_FULL: f32 = 0.60;
 
 /// Why a chunk was found (FR-mem-29).
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +44,12 @@ pub struct Why {
     pub text_rank: Option<usize>,
     /// Share of the query's terms the chunk holds (0 to 1).
     pub coverage: f64,
+    /// Place in the list by meaning (1 is best); `None` when not in it.
+    pub vec_rank: Option<usize>,
+    /// Cosine with the question (0 when not found by meaning).
+    pub similarity: f64,
+    /// The score of the two lists fused, before links and weights.
+    pub fused: f64,
     /// Title of the note whose link led here.
     pub via: Option<String>,
     /// Pinned bonus applied.
@@ -76,10 +89,19 @@ pub fn fuse(lists: &[Vec<i64>]) -> HashMap<i64, f64> {
     let mut score: HashMap<i64, f64> = HashMap::new();
     for list in lists {
         for (i, id) in list.iter().enumerate() {
-            *score.entry(*id).or_default() += (RRF_K + 1.0) / (RRF_K + 1.0 + i as f64);
+            *score.entry(*id).or_default() += rrf(i);
         }
     }
     score
+}
+
+fn rrf(place: usize) -> f64 {
+    (RRF_K + 1.0) / (RRF_K + 1.0 + place as f64)
+}
+
+/// How much a chunk found by meaning counts, from its cosine (0 to 1).
+pub fn vec_weight(similarity: f32) -> f64 {
+    f64::from(((similarity - VEC_FLOOR) / (VEC_FULL - VEC_FLOOR)).clamp(0.0, 1.0))
 }
 
 fn coverage(query: &[String], hit: &ChunkHit) -> (usize, f64) {
@@ -109,47 +131,117 @@ fn weight(hit: &ChunkHit, base: f64, now_ms: i64) -> (f64, bool, bool) {
     (s, hit.pinned, recent)
 }
 
-/// Search the notes for `query`: the best chunks, best first, each above [`MIN_SCORE`].
-pub async fn search(db: &Db, query: &str, ask: Ask) -> Result<Vec<Found>> {
+/// The full-text list: hits holding enough of the query's terms, best first, with their coverage.
+async fn by_words(db: &Db, query: &str, bot: Option<i64>) -> Result<Vec<(ChunkHit, f64)>> {
     let terms = text::query_terms(query);
     let Some(expr) = text::match_expr(&terms) else {
         return Ok(Vec::new());
     };
     let need = MIN_TERMS.min(terms.len());
-    let mut hits: Vec<(ChunkHit, usize, f64)> = Vec::new();
-    for h in db.memory_search_text(expr, ask.bot, PER_PATH).await? {
+    let mut hits = Vec::new();
+    for h in db.memory_search_text(expr, bot, PER_PATH).await? {
         let (n, cov) = coverage(&terms, &h);
         if n >= need && cov >= MIN_COVERAGE.min(1.0) {
-            hits.push((h, n, cov));
+            hits.push((h, cov));
         }
     }
-    let text_list: Vec<i64> = hits.iter().map(|(h, ..)| h.chunk.id).collect();
-    let base = fuse(&[text_list]);
+    Ok(hits)
+}
+
+/// The meaning list: the nearest chunks the asker sees, best first, with their cosine.
+async fn by_meaning(
+    db: &Db,
+    meaning: Option<&Semantic>,
+    query: &str,
+    bot: Option<i64>,
+) -> Result<Vec<(ChunkHit, f32)>> {
+    let Some(sem) = meaning else {
+        return Ok(Vec::new());
+    };
+    let near = sem.find(query, VEC_LOOK).await;
+    if near.is_empty() {
+        return Ok(Vec::new());
+    }
+    let sims: HashMap<i64, f32> = near.iter().copied().collect();
+    let mut hits = db
+        .memory_chunk_hits(near.iter().map(|(id, _)| *id).collect(), bot)
+        .await?;
+    hits.truncate(PER_PATH);
+    Ok(hits
+        .into_iter()
+        .map(|h| {
+            let s = sims.get(&h.chunk.id).copied().unwrap_or(0.0);
+            (h, s)
+        })
+        .collect())
+}
+
+/// Both lists fused by rank (the meaning list counts by its cosine), each chunk once.
+fn fused(words: &[(ChunkHit, f64)], meaning: &[(ChunkHit, f32)], now_ms: i64) -> Vec<Found> {
     let mut found: Vec<Found> = Vec::new();
-    for (i, (h, _, cov)) in hits.iter().enumerate() {
-        let (score, pinned, recent) = weight(h, base[&h.chunk.id], ask.now_ms);
+    for (i, (h, cov)) in words.iter().enumerate() {
         found.push(Found {
-            score,
+            hit: h.clone(),
+            score: rrf(i),
             place: 0,
             why: Why {
                 text_rank: Some(i + 1),
                 coverage: *cov,
+                vec_rank: None,
+                similarity: 0.0,
+                fused: 0.0,
                 via: None,
-                pinned,
-                recent,
+                pinned: false,
+                recent: false,
                 stale: h.chunk.stale,
             },
-            hit: h.clone(),
         });
     }
-    // one more step along the links, from the best chunks
+    for (i, (h, sim)) in meaning.iter().enumerate() {
+        let add = rrf(i) * vec_weight(*sim);
+        if let Some(f) = found.iter_mut().find(|f| f.hit.chunk.id == h.chunk.id) {
+            f.score += add;
+            f.why.vec_rank = Some(i + 1);
+            f.why.similarity = f64::from(*sim);
+        } else if add > 0.0 {
+            found.push(Found {
+                hit: h.clone(),
+                score: add,
+                place: 0,
+                why: Why {
+                    text_rank: None,
+                    coverage: 0.0,
+                    vec_rank: Some(i + 1),
+                    similarity: f64::from(*sim),
+                    fused: 0.0,
+                    via: None,
+                    pinned: false,
+                    recent: false,
+                    stale: h.chunk.stale,
+                },
+            });
+        }
+    }
+    for f in &mut found {
+        f.why.fused = f.score;
+        let (score, pinned, recent) = weight(&f.hit, f.score, now_ms);
+        (f.score, f.why.pinned, f.why.recent) = (score, pinned, recent);
+    }
+    found.sort_by(|a, b| b.score.total_cmp(&a.score));
+    found
+}
+
+/// One more step along the links of the best chunks.
+async fn along_links(db: &Db, found: &[Found], ask: Ask) -> Result<Vec<Found>> {
     let leaders: Vec<&Found> = found.iter().take(LEADING).collect();
     let mut notes: Vec<i64> = leaders.iter().map(|f| f.hit.chunk.note_id).collect();
     notes.dedup();
-    let mut extra = Vec::new();
+    let mut extra: Vec<Found> = Vec::new();
     for (from, h) in db.memory_linked_chunks(notes, ask.bot, PER_LINKED).await? {
-        if found.iter().any(|f| f.hit.chunk.id == h.chunk.id)
-            || extra.iter().any(|f: &Found| f.hit.chunk.id == h.chunk.id)
+        if found
+            .iter()
+            .chain(&extra)
+            .any(|f| f.hit.chunk.id == h.chunk.id)
         {
             continue;
         }
@@ -163,6 +255,9 @@ pub async fn search(db: &Db, query: &str, ask: Ask) -> Result<Vec<Found>> {
             why: Why {
                 text_rank: None,
                 coverage: 0.0,
+                vec_rank: None,
+                similarity: 0.0,
+                fused: 0.0,
                 via: Some(lead.hit.title.clone()),
                 pinned,
                 recent,
@@ -171,13 +266,41 @@ pub async fn search(db: &Db, query: &str, ask: Ask) -> Result<Vec<Found>> {
             hit: h,
         });
     }
+    Ok(extra)
+}
+
+/// Everything a search finds for `query`, before the threshold and the limit (the test bench shows this, FR-mem-33).
+pub async fn search_all(
+    db: &Db,
+    meaning: Option<&Semantic>,
+    query: &str,
+    ask: Ask,
+) -> Result<Vec<Found>> {
+    let words = by_words(db, query, ask.bot).await?;
+    let near = by_meaning(db, meaning, query, ask.bot).await?;
+    let mut found = fused(&words, &near, ask.now_ms);
+    let extra = along_links(db, &found, ask).await?;
     found.extend(extra);
-    found.retain(|f| f.score >= MIN_SCORE);
     found.sort_by(|a, b| {
         b.score
             .total_cmp(&a.score)
             .then(a.hit.chunk.id.cmp(&b.hit.chunk.id))
     });
+    for (i, f) in found.iter_mut().enumerate() {
+        f.place = i + 1;
+    }
+    Ok(found)
+}
+
+/// Search the notes for `query` by words and, with `meaning`, by meaning: the best chunks, best first, each above [`MIN_SCORE`].
+pub async fn search(
+    db: &Db,
+    meaning: Option<&Semantic>,
+    query: &str,
+    ask: Ask,
+) -> Result<Vec<Found>> {
+    let mut found = search_all(db, meaning, query, ask).await?;
+    found.retain(|f| f.score >= MIN_SCORE);
     found.truncate(ask.limit);
     for (i, f) in found.iter_mut().enumerate() {
         f.place = i + 1;

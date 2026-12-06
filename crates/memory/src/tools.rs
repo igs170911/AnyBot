@@ -14,6 +14,7 @@ use anybot_store::{Db, MemNote, Origin, Vault};
 use anybot_tools::{BoxFuture, Note, PermitCheck, RefuseAll, Tool, ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
+use crate::semantic::Semantic;
 use crate::words;
 
 type Run = fn(Memory, Value, ToolContext) -> BoxFuture<'static, ToolOutput>;
@@ -23,6 +24,7 @@ type Run = fn(Memory, Value, ToolContext) -> BoxFuture<'static, ToolOutput>;
 pub struct Memory {
     vault: Option<Vault>,
     check: Arc<dyn PermitCheck>,
+    meaning: Option<Arc<Semantic>>,
 }
 
 impl std::fmt::Debug for Memory {
@@ -37,6 +39,7 @@ impl Memory {
         Self {
             vault: Some(vault),
             check: Arc::new(RefuseAll),
+            meaning: None,
         }
     }
 
@@ -45,6 +48,18 @@ impl Memory {
     pub fn with_permit_check(mut self, check: Arc<dyn PermitCheck>) -> Self {
         self.check = check;
         self
+    }
+
+    /// Search by meaning too, with `meaning` (FR-mem-14).
+    #[must_use]
+    pub fn with_meaning(mut self, meaning: Arc<Semantic>) -> Self {
+        self.meaning = Some(meaning);
+        self
+    }
+
+    /// The search by meaning, when there is one.
+    pub fn meaning(&self) -> Option<&Semantic> {
+        self.meaning.as_deref()
     }
 
     /// The four tools, each behind the permit check.

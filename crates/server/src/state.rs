@@ -12,6 +12,7 @@ use anybot_gate::PermissionGate;
 use anybot_machine::{Hub, Timing};
 use anybot_memory::Memory;
 use anybot_memory::curate::Curation;
+use anybot_memory::semantic::Semantic;
 use anybot_provider::{AcpPool, Backoff};
 use anybot_sandbox::{Engine, Jail};
 use anybot_screen::Screen;
@@ -37,6 +38,15 @@ fn detect_engine() -> Engine {
     Engine::detect("/proc/self/exe".into())
 }
 
+/// The model the memory searches by meaning with (FR-mem-10): the built-in
+/// one, fetched on first use. This crate's tests have none (no download).
+fn embedder(data_dir: &std::path::Path) -> Arc<dyn anybot_tools::Embedder> {
+    if cfg!(test) {
+        return Arc::new(anybot_tools::NoEmbedder);
+    }
+    Arc::new(anybot_embed::LocalEmbedder::new(data_dir))
+}
+
 fn make_agent(
     db: &Db,
     vault: &Vault,
@@ -44,7 +54,7 @@ fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-    (browser, hub, screen, hold): (&Browser, &Hub, &Screen, &ScreenHold),
+    (browser, hub, screen, hold, meaning): (&Browser, &Hub, &Screen, &ScreenHold, &Arc<Semantic>),
 ) -> (Agent, Files, Curation, Flows) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
@@ -66,7 +76,9 @@ fn make_agent(
         Ok(me) if !cfg!(test) => files.with_watchdog(me),
         _ => files,
     };
-    let memory = Memory::new(vault.clone()).with_permit_check(gate.permit_check());
+    let memory = Memory::new(vault.clone())
+        .with_permit_check(gate.permit_check())
+        .with_meaning(meaning.clone());
     let questions = anybot_tools::Questions::default();
     // the engine is made after the agent (its cards are the agent's turns): handed over below
     let workflow = anybot_flows::WorkflowTool::default();
@@ -107,10 +119,13 @@ fn make_agent(
     let learner = anybot_skills::Learner::new(db.clone(), ask.clone());
     let curation = Curation::new(db.clone(), memory, ask.clone());
     let agent = Agent::with_toolbox(db.clone(), gateway, tools)
-        .with_prompt_context(Arc::new(anybot_memory::context::MemoryContext::new(
-            db.clone(),
-            Arc::new(anybot_skills::SkillsContext::new(db.clone())),
-        )))
+        .with_prompt_context(Arc::new(
+            anybot_memory::context::MemoryContext::new(
+                db.clone(),
+                Arc::new(anybot_skills::SkillsContext::new(db.clone())),
+            )
+            .with_meaning(meaning.clone()),
+        ))
         // one turn ends for the memory and for the screen it held
         .with_curator(Arc::new(anybot_tools::Curators::new(vec![
             Arc::new(curation.clone()),
@@ -149,6 +164,7 @@ pub struct AppState {
     screen: Screen,
     hold: ScreenHold,
     video: crate::video::Video,
+    meaning: Arc<Semantic>,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
@@ -196,6 +212,7 @@ impl AppState {
         );
         let hold = ScreenHold::default();
         let video = crate::video::Video::new(&data_dir);
+        let meaning = Semantic::new(db.clone(), embedder(&data_dir));
         let (agent, files, curation, flows) = make_agent(
             &db,
             &vault,
@@ -203,7 +220,7 @@ impl AppState {
             &acp,
             &gate,
             &engine,
-            (&browser, &hub, &screen, &hold),
+            (&browser, &hub, &screen, &hold, &meaning),
         );
         Self {
             agent,
@@ -216,6 +233,7 @@ impl AppState {
             screen,
             hold,
             video,
+            meaning,
             acp,
             db,
             vault,
@@ -246,7 +264,13 @@ impl AppState {
             &self.acp,
             &self.gate,
             &self.engine,
-            (&self.browser, &self.hub, &self.screen, &self.hold),
+            (
+                &self.browser,
+                &self.hub,
+                &self.screen,
+                &self.hold,
+                &self.meaning,
+            ),
         );
         self
     }
@@ -263,7 +287,13 @@ impl AppState {
             &self.acp,
             &self.gate,
             &self.engine,
-            (&self.browser, &self.hub, &self.screen, &self.hold),
+            (
+                &self.browser,
+                &self.hub,
+                &self.screen,
+                &self.hold,
+                &self.meaning,
+            ),
         );
         self
     }
@@ -387,6 +417,16 @@ impl AppState {
     /// The database.
     pub fn db(&self) -> &Db {
         &self.db
+    }
+
+    /// The memory's search by meaning (FR-mem-10, 14).
+    pub fn meaning(&self) -> &Semantic {
+        &self.meaning
+    }
+
+    /// The same, to keep.
+    pub(crate) fn meaning_arc(&self) -> Arc<Semantic> {
+        self.meaning.clone()
     }
 
     /// Sealed secrets (service keys).

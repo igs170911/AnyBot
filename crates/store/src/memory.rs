@@ -10,6 +10,7 @@ mod pairs;
 mod query;
 #[cfg(test)]
 mod tests;
+mod vectors;
 
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
@@ -19,6 +20,7 @@ use crate::events::{NewEvent, insert_in};
 use crate::settings::now_ms;
 
 pub use query::{ChunkHit, MemFilter, MemSource, MemStats, MemVersion, NoteLink};
+pub use vectors::{ChunkVec, ToEmbed};
 
 /// One note.
 #[derive(Debug, Clone, PartialEq, Eq)]

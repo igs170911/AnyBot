@@ -23,16 +23,16 @@ pub(super) fn schema() -> Value {
     )
 }
 
-pub(super) fn run(_mem: Memory, args: Value, ctx: ToolContext) -> BoxFuture<'static, ToolOutput> {
+pub(super) fn run(mem: Memory, args: Value, ctx: ToolContext) -> BoxFuture<'static, ToolOutput> {
     Box::pin(async move {
-        match recall(&args, &ctx).await {
+        match recall(&mem, &args, &ctx).await {
             Ok(t) => ToolOutput::ok(t),
             Err(e) => ToolOutput::error(e),
         }
     })
 }
 
-async fn recall(args: &Value, ctx: &ToolContext) -> Result<String, String> {
+async fn recall(mem: &Memory, args: &Value, ctx: &ToolContext) -> Result<String, String> {
     let query = text_arg(args, "query").ok_or_else(|| words::need("query"))?;
     let now = now_ms();
     let ask = Ask {
@@ -40,7 +40,7 @@ async fn recall(args: &Value, ctx: &ToolContext) -> Result<String, String> {
         limit: LIMIT,
         now_ms: now,
     };
-    let mut found = search(&ctx.db, query, ask)
+    let mut found = search(&ctx.db, mem.meaning(), query, ask)
         .await
         .map_err(|e| e.to_string())?;
     if let Some(scope) = text_arg(args, "scope") {

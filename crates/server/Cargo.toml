@@ -22,6 +22,7 @@ anybot-update = { path = "../update" }
 anybot-flows = { version = "0.1.0", path = "../flows" }
 chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
 anybot-machine = { version = "0.1.0", path = "../machine" }
+anybot-embed = { version = "0.1.0", path = "../embed" }
 anybot-memory = { version = "0.1.0", path = "../memory" }
 anybot-gate = { version = "0.1.0", path = "../gate" }
 anybot-provider = { version = "0.1.0", path = "../provider" }
