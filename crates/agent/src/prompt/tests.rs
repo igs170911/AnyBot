@@ -69,6 +69,10 @@ fn prompt_has_instructions_and_history() {
         "附上證據",
         // only four things are handed to the person (#562)
         "送出後收不回的事才找使用者",
+        // the right picture opens for the person, the Bot never stops silently or talks in tool names (#670)
+        "打開那一頁或那個畫面",
+        "不要默默停下來",
+        "不提工具、函式、參數的名字",
         // sites with the person's login are used like a person, in the person's own browser (#563)
         "使用者平常的瀏覽器",
     ] {

@@ -6,6 +6,7 @@ import {
   followBot,
   openLive,
   pinLive,
+  showLive,
   unpinLive,
   useLive,
 } from "./liveStore";
@@ -52,6 +53,19 @@ describe("liveStore", () => {
     act(() => closeLive());
     expect(result.current.pin).toBeNull();
     expect(localStorage.getItem("anybot.live.pin")).toBeNull();
+  });
+
+  // #670
+  it("a_handed_over_step_opens_its_picture_but_leaves_a_pin_alone", () => {
+    const { result } = renderHook(() => useLive());
+    act(() => showLive("browser"));
+    expect(result.current).toEqual({ open: true, pick: "browser", pin: null });
+    act(() => closeLive());
+    act(() => pinLive({ thread: 7, source: "screen:1" }));
+    act(() => showLive("browser"));
+    expect(result.current.pin).toEqual({ thread: 7, source: "screen:1" });
+    expect(result.current.pick).toBeNull();
+    act(() => closeLive());
   });
 
   it("works_without_storage", () => {

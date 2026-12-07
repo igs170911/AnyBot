@@ -76,6 +76,13 @@ fn page_id(info: &Value) -> Option<&str> {
 
 #[cfg(target_os = "macos")]
 async fn aside(cdp: &Cdp, target: &str) {
+    move_window(cdp, target, false).await;
+}
+
+/// Move the window of page `target` into sight (`shown`), or off the left edge of the screen. Only a Mac's
+/// windows are moved: elsewhere they sit on the browser's own screen, which only the live view shows.
+#[cfg(target_os = "macos")]
+pub(crate) async fn move_window(cdp: &Cdp, target: &str, shown: bool) {
     let Ok(w) = cdp
         .call(
             "Browser.getWindowForTarget",
@@ -87,7 +94,8 @@ async fn aside(cdp: &Cdp, target: &str) {
         return;
     };
     if let Some(id) = w.get("windowId").and_then(Value::as_i64) {
-        let bounds = json!({ "windowId": id, "bounds": { "left": -10_000, "top": 30 } });
+        let (left, top) = if shown { (100, 60) } else { (-10_000, 30) };
+        let bounds = json!({ "windowId": id, "bounds": { "left": left, "top": top } });
         let _ = cdp.call("Browser.setWindowBounds", bounds, None).await;
     }
 }

@@ -155,7 +155,9 @@ pub const NOTE_REREAD: &str = "頁面變了就重新 read；不要猜編號。";
 
 pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 比較快，不必開瀏覽器。";
 
-pub const NOTE_LOGIN: &str = "需要登入時先用 vault_list 看有沒有存過；有就用 type 帶 secret 和 field 填（你看不到值，不要自己問密碼）。沒存過、碰到圖形驗證碼或兩步驟驗證時不要硬試：用 ask_user 請使用者接手（問題卡上有「打開即時畫面」，他會自己登入再交還給你），他說好了再往下做。";
+pub const NOTE_LOGIN: &str = "需要登入時先用 vault_list 看有沒有存過；有就用 type 帶 secret 和 field 填（你看不到值，不要自己問密碼）。";
+/// The browser's tab has no window of its own (headless on a Mac): only the card opens it for the person (#670).
+pub const NOTE_HANDOFF: &str = "沒存過、碰到驗證碼（圖片、拼圖、「確認你是真人」）或兩步驟驗證時不要硬試、也不要停下來不說話：用 hand_over_computer，where 寫 browser，instruction 用白話寫要他做什麼，done_when 寫做完後頁面上會出現的字。這個分頁使用者自己看不到，問題卡會在他眼前打開它；他做完你會自動收到新的頁面，接著做。";
 
 #[cfg(test)]
 mod tests;

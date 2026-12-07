@@ -56,6 +56,13 @@ export const chooseLive = (source: string) => {
   remember(pin);
   set({ ...state, pin });
 };
+/** The Bot hands the person a step on one picture (#670): the drawer opens on it; a pin is left as it is. */
+export const showLive = (source: string) =>
+  set(
+    state.pin
+      ? { ...state, open: true }
+      : { ...state, open: true, pick: source },
+  );
 /** The turn ended: the drawer follows the Bot again (not when a picture is pinned). */
 export const followBot = () => {
   if (state.pick) set({ ...state, pick: null });

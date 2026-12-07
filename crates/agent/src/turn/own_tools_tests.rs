@@ -110,6 +110,7 @@ async fn the_question_card_waits_and_the_answer_is_the_result() {
         question,
         choices,
         deadline_ms,
+        show,
     }) = card_of(&l).await
     else {
         panic!("no question card");
@@ -117,6 +118,7 @@ async fn the_question_card_waits_and_the_answer_is_the_result() {
     assert_eq!((id.as_str(), question.as_str()), ("q1", "部署到哪裡？"));
     assert_eq!(choices, ["正式機", "測試機"]);
     assert!(deadline_ms > 0);
+    assert_eq!(show, None, "a plain question opens no picture");
     assert_eq!(l.gw.steps().len(), 1, "the turn waits");
     let rows = l
         .agent

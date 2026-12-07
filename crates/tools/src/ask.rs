@@ -138,17 +138,19 @@ impl Questions {
         choices: Vec<String>,
         ctx: ToolContext,
     ) -> Result<String, String> {
-        self.ask_card_until(question, choices, ctx, std::future::pending())
+        self.ask_card_until(question, choices, None, ctx, std::future::pending())
             .await
             .map(|(text, _)| text)
     }
 
     /// [`Questions::ask_card`] that also ends when `seen` does (the screen shows the person has
-    /// done it, #562): the card is closed then, and the second value is `true`.
+    /// done it, #562): the card is closed then, and the second value is `true`. `show` is the
+    /// picture the card opens for the person (`browser`, or `screen:<machine id>`, #670).
     pub async fn ask_card_until(
         &self,
         question: String,
         choices: Vec<String>,
+        show: Option<String>,
         mut ctx: ToolContext,
         seen: impl std::future::Future<Output = String>,
     ) -> Result<(String, bool), String> {
@@ -157,13 +159,16 @@ impl Questions {
             return Err(crate::words::ASK_BUSY.to_owned());
         };
         let deadline = now_ms() + i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
-        let card = json!({
+        let mut card = json!({
             "kind": "ask",
             "id": ctx.call_id,
             "question": question,
             "choices": choices,
             "deadline_ms": deadline,
         });
+        if let Some(show) = show {
+            card["show"] = json!(show);
+        }
         if let Err(e) = ctx.emit("loop.paused", &card).await {
             return Err(crate::words::ask_not_shown(&e.to_string()));
         }

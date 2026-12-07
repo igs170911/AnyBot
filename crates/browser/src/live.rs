@@ -167,3 +167,30 @@ impl Browser {
         }
     }
 }
+
+/// A step handed to the person on the Bot's own page (#670) is watched through the page's text.
+impl anybot_tools::BrowserPage for Browser {
+    fn text(&self, thread_id: i64) -> anybot_tools::BoxFuture<'_, Option<String>> {
+        Box::pin(async move {
+            let page = self.live_page(thread_id).await?;
+            crate::read::read(&page, crate::read::Mode::Text, None)
+                .await
+                .ok()
+        })
+    }
+
+    /// On a Mac the tab's window is brought into sight while the person works on it, and put away after.
+    fn in_view(&self, thread_id: i64, shown: bool) -> anybot_tools::BoxFuture<'_, ()> {
+        Box::pin(async move {
+            let Some(page) = self.live_page(thread_id).await else {
+                return;
+            };
+            // elsewhere the windows sit on the browser's own screen, which only the live view shows
+            #[cfg(target_os = "macos")]
+            crate::instance::move_window(&page.cdp, &page.tab.target_id, shown).await;
+            if shown {
+                let _ = page.cmd("Page.bringToFront", json!({})).await;
+            }
+        })
+    }
+}
