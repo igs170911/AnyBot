@@ -234,12 +234,18 @@ async fn our_own_input_does_the_clicks_typing_and_keys() {
         .await
         .is_ok()
     );
+    // select all before replacing: cmd+a on a Mac, ctrl+a elsewhere
+    let all = if cfg!(target_os = "macos") {
+        "key 64 0x61"
+    } else {
+        "key 4 0x61"
+    };
     assert_eq!(
         input.calls(),
         [
             "click (5, 6) Right x1 mods=4",
             "click (120, 210) Left x1 mods=0",
-            "key 4 0x61",
+            all,
             "type hi",
             "key 4 0x73",
             "scroll (1, 2) -3",
