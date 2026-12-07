@@ -27,13 +27,8 @@ async fn a_profile_is_added_and_given_to_bots_and_the_list_says_so() {
     let first = c.get("/api/browser").await;
     assert_eq!(first.status, StatusCode::OK);
     assert!(first.json["available"].is_boolean());
-    // #532: on Linux the browser has a screen of its own; headless would come with its reason
-    let headless = if cfg!(target_os = "macos") {
-        json!("mac")
-    } else {
-        json!(null)
-    };
-    assert_eq!(first.json["headless"], headless);
+    // #532: the browser has windows of its own (a Mac too); headless would come with its reason
+    assert_eq!(first.json["headless"], json!(null));
     assert_eq!(first.json["profiles"], json!([]));
     let bad = c.post("/api/browser/profiles", json!({"name": "  "})).await;
     assert_eq!(bad.status, StatusCode::BAD_REQUEST);

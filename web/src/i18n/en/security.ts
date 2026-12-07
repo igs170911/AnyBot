@@ -179,8 +179,6 @@ export const security: Messages["security"] = {
     newTitle: "Add a profile",
     nameLabel: "Profile name",
     create: "Add",
-    headlessMac:
-      "The Bot's browser runs headless here: a Mac has no screen hidden from you to put its windows on",
     headlessNoScreen:
       "The Bot's browser runs headless here: its own virtual screen did not start",
     noBrowser:

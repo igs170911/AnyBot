@@ -36,6 +36,62 @@ fn text<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
         .ok_or_else(|| Error::Cdp(format!("no {key} in the answer")))
 }
 
+/// A Mac: each page's window goes off the left edge of the screen as soon as it opens (macOS keeps a strip of it
+/// in sight), so the Bot's browser does not cover the person's screen. Not minimized: a minimized page gets no
+/// animation frames, and pages that wait for one never go on.
+#[cfg(target_os = "macos")]
+fn keep_aside(cdp: Cdp) {
+    let mut events = cdp.subscribe();
+    tokio::spawn(async move {
+        // the window it started with
+        if let Ok(list) = cdp.call("Target.getTargets", json!({}), None).await {
+            let pages = list.get("targetInfos").and_then(Value::as_array);
+            for t in pages.into_iter().flatten() {
+                if let Some(id) = page_id(t) {
+                    aside(&cdp, id).await;
+                }
+            }
+        }
+        loop {
+            match events.recv().await {
+                Ok(ev) if ev.method == "Target.attachedToTarget" => {
+                    if let Some(id) = ev.params.get("targetInfo").and_then(page_id) {
+                        aside(&cdp, id).await;
+                    }
+                }
+                Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+            }
+        }
+    });
+}
+
+/// The id of a target that is a page.
+#[cfg(target_os = "macos")]
+fn page_id(info: &Value) -> Option<&str> {
+    (info.get("type").and_then(Value::as_str) == Some("page"))
+        .then(|| info.get("targetId").and_then(Value::as_str))
+        .flatten()
+}
+
+#[cfg(target_os = "macos")]
+async fn aside(cdp: &Cdp, target: &str) {
+    let Ok(w) = cdp
+        .call(
+            "Browser.getWindowForTarget",
+            json!({ "targetId": target }),
+            None,
+        )
+        .await
+    else {
+        return;
+    };
+    if let Some(id) = w.get("windowId").and_then(Value::as_i64) {
+        let bounds = json!({ "windowId": id, "bounds": { "left": -10_000, "top": 30 } });
+        let _ = cdp.call("Browser.setWindowBounds", bounds, None).await;
+    }
+}
+
 impl Instance {
     /// Start `exe` on `user_data_dir` and connect to it.
     pub async fn start(exe: &Path, user_data_dir: &Path) -> Result<Self> {
@@ -54,6 +110,10 @@ impl Instance {
             None,
         )
         .await?;
+        #[cfg(target_os = "macos")]
+        if launched.display == Display::Own {
+            keep_aside(cdp.clone());
+        }
         Ok(Self {
             cdp,
             child: launched.child,

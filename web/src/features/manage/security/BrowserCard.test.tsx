@@ -55,16 +55,9 @@ describe("BrowserCard", () => {
       await screen.findByText(t("security.browser.headlessNoScreen")),
     ).toBeTruthy();
     cleanup();
-    fakeApi(routes(true, "mac"));
-    render(<BrowserCard />);
-    expect(
-      await screen.findByText(t("security.browser.headlessMac")),
-    ).toBeTruthy();
-    cleanup();
     fakeApi(routes(true));
     render(<BrowserCard />);
     await screen.findByText("Work");
-    expect(screen.queryByText(t("security.browser.headlessMac"))).toBeNull();
     expect(
       screen.queryByText(t("security.browser.headlessNoScreen")),
     ).toBeNull();
