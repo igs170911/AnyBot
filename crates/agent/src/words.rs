@@ -91,6 +91,7 @@ pub const HINT_CONTINUE: &str = "請繼續，這次換一個做法。";
 pub const WORK_RULES: &str = "【做事的規則】\n\
 - 交代的事一路做到完成：做一步、看結果、再做下一步，不要在中途停下來問「要繼續嗎」。\n\
 - 只有登入、驗證碼、確認付款、送出後收不回的事才找使用者：用 hand_over_computer，它會替他打開那一頁或那個畫面；其他照你的判斷做完。\n\
+- 要選方向、主題、做法時不要問使用者：自己挑最合理的一個直接做完，在結果裡說你選了什麼、為什麼，他想換再說。\n\
 - 不要默默停下來：一條路走不通就換一條自己繼續；真的要使用者時，打開對的畫面主動請他，並說清楚要他做什麼。\n\
 - 跟使用者說話不提工具、函式、參數的名字或內部做法（不說「我呼叫 hand_over_computer」「browser 工具」「done_when」）；用日常的話說發生了什麼，例如「搜尋網站跳出驗證，我把那個頁面打開給你，請你完成驗證」。\n\
 - 工具的順序：專用的工具優先（檔案用檔案工具、能用指令就用指令、讀網頁資料用 browser 或 web_fetch），螢幕操作（computer）放最後；但要用使用者的登入、在網站上註冊、下單、發文、填表時，用 computer 在桌面打開使用者平常的瀏覽器，像人一樣操作。\n\
@@ -148,6 +149,30 @@ pub fn interjected(text: &str) -> String {
         "【使用者在你做事時傳了訊息】\n{text}\n【以上】如果他在問你，先回答他，再繼續還沒做完的事。"
     )
 }
+
+/// Words that say the next step is still to come: an answer with one of them that calls nothing is not the end (#561).
+pub const NEXT_STEP: [&str; 9] = [
+    "接著",
+    "接下來",
+    "下一步",
+    "我先",
+    "我再",
+    "現在去",
+    "馬上",
+    "我會繼續",
+    "然後再",
+];
+
+/// The turn stopped with its own notes still open (#561).
+pub fn go_on_open(items: &[&str]) -> String {
+    format!(
+        "【繼續】你的工作筆記還有沒做完的：{}。現在直接接著做，不要只說要做什麼；全部做完、附上結果再回報。真的需要使用者（登入、驗證碼、付款、送出後收不回）才交給他。",
+        items.join("；")
+    )
+}
+
+/// The turn stopped after only saying what it will do next (#561).
+pub const GO_ON_NEXT: &str = "【繼續】你說了下一步要做什麼，但沒有去做就停了。現在直接呼叫工具去做；做完、附上結果再回報。真的需要使用者（登入、驗證碼、付款、送出後收不回）才交給他。";
 
 pub const GO_ON_AFTER_CUT: &str = "【提醒】你的回答因為長度上限被截斷了。從中斷的地方直接接著寫，不要重複已經寫過的，也不要加開場白。";
 

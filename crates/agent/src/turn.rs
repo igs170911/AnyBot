@@ -24,6 +24,7 @@ mod describe_tests;
 mod exec;
 #[cfg(test)]
 mod exec_tests;
+mod go_on;
 mod host;
 #[cfg(test)]
 mod host_tests;
@@ -195,6 +196,8 @@ struct Turn<'a> {
     /// The last call stopped at the output limit, and how many times the
     /// answer was continued after that (#292).
     cut: (bool, u32),
+    /// How many times the model was told to go on after stopping with work left.
+    go_on: u32,
     /// Calls the first step makes instead of asking the model: the Bots the
     /// user @-named (#449 9.2).
     forced: Vec<Call>,

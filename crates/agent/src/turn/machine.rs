@@ -177,6 +177,23 @@ impl Turn<'_> {
             self.record_step().await?;
             return Ok(Phase::Review(Vec::new()));
         }
+        // work left by its own account: it goes on (#561)
+        if self.go_on < super::go_on::MAX_GO_ON
+            && self
+                .active
+                .in_loop
+                .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            let notes = self.agent.work_notes(self.thread.id).await?;
+            if let Some(said) = super::go_on::unfinished(notes.as_deref(), &self.step_text) {
+                self.go_on += 1;
+                self.cut.0 = false;
+                self.record_step().await?;
+                self.emit("loop.hint", json!({ "text": said })).await?;
+                self.messages.push(Message::text(Role::User, said));
+                return Ok(Phase::Prepare);
+            }
+        }
         Ok(Phase::End(End::Done))
     }
 
