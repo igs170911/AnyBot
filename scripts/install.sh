@@ -13,6 +13,9 @@
 # (anybot2*: the old AnyBot's own program, menu entry and icon, anybot*, are left alone.)
 # The host's data is ~/.local/share/anybot (the program's default). The shell, with no
 # host remembered, opens the AnyBot on this computer, starting it when it is not running.
+# Without the system's WebKit/GTK development files (the desktop shell needs them, they cannot be
+# built in) it installs no shell: the menu entry runs anybot-open instead, which starts the host
+# when nothing answers on 7700 and opens it in the default browser. No sudo either way.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -48,15 +51,46 @@ if [ "${1:-}" = --uninstall ]; then
   exit 0
 fi
 
-echo "== building (the first time takes a few minutes)"
-make --no-print-directory desktop
+# the desktop shell (Tauri) links the system's WebKit/GTK: build it only when their dev files are here
+shell=yes
+have pkg-config && pkg-config --exists webkit2gtk-4.1 javascriptcoregtk-4.1 libsoup-3.0 || shell=no
 
-echo "== installing"
+echo "== building (the first time takes a few minutes)"
 mkdir -p "$LIB" "$APPS" "$ICON" "$UNITS"
 # a running program keeps its file open: replace it by renaming, not by writing into it
-for f in anybot-desktop anybot-host; do
-  install -m 755 "target/desktop/release/$f" "$LIB/$f.new" && mv -f "$LIB/$f.new" "$LIB/$f"
-done
+put() { install -m 755 "$1" "$LIB/$2.new" && mv -f "$LIB/$2.new" "$LIB/$2"; }
+if [ "$shell" = yes ]; then
+  make --no-print-directory desktop
+  echo "== installing"
+  put target/desktop/release/anybot-desktop anybot-desktop
+  put target/desktop/release/anybot-host anybot-host
+  rm -f "$LIB/anybot-open"
+  exec_line="\"$LIB/anybot-desktop\""
+  wm_class=anybot-desktop
+else
+  echo "   (no WebKit/GTK development files here: installing without the desktop window,"
+  echo "    \"AnyBot 2\" opens in your browser. For the window: install webkit2gtk-4.1 and"
+  echo "    libsoup-3.0 development packages, then run make install again.)"
+  make --no-print-directory release
+  echo "== installing"
+  put target/release/anybot anybot-host
+  rm -f "$LIB/anybot-desktop"
+  cat >"$LIB/anybot-open.new" <<'EOF'
+#!/bin/sh
+# "AnyBot 2" without the desktop window: start the host if nothing answers, open it in the browser.
+url=http://127.0.0.1:7700/
+up() { (exec 3<>/dev/tcp/127.0.0.1/7700) 2>/dev/null || curl -s -o /dev/null "$url"; }
+if ! up; then
+  nohup "$(dirname "$0")/anybot-host" >/dev/null 2>&1 &
+  i=0
+  while [ $i -lt 50 ] && ! up; do sleep 0.2; i=$((i + 1)); done
+fi
+exec xdg-open "$url"
+EOF
+  chmod 755 "$LIB/anybot-open.new" && mv -f "$LIB/anybot-open.new" "$LIB/anybot-open"
+  exec_line="\"$LIB/anybot-open\""
+  wm_class=anybot2
+fi
 install -m 644 desktop/icons/icon.png "$ICON/anybot2.png"
 cat >"$APPS/anybot2.desktop" <<EOF
 [Desktop Entry]
@@ -64,11 +98,11 @@ Type=Application
 Name=AnyBot 2
 Comment=Your own AI bots
 Comment[zh_TW]=你的 AI Bot（新版）
-Exec="$LIB/anybot-desktop"
+Exec=$exec_line
 Icon=anybot2
 Terminal=false
 Categories=Utility;Office;
-StartupWMClass=anybot-desktop
+StartupWMClass=$wm_class
 EOF
 cat >"$UNITS/$UNIT" <<EOF
 [Unit]
