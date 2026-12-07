@@ -431,9 +431,13 @@ async fn open_app(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String,
     let end = std::time::Instant::now() + OPEN_WAIT;
     loop {
         let front = s.front().await?;
-        // the program is in front by the name it was asked for, or something new came to the front (a program's own
+        // the program is in front by the name it was asked for (or the browser standing in for it), or something new came to the front (a program's own
         // name often is not what it asked for: `soffice` shows up as `libreoffice-startcenter`)
+        // a browser asked for may come up as another one (the one installed here stands in for it)
+        let same_kind =
+            crate::native_act::is_browser(&name) && crate::native_act::is_browser(&front.program);
         if front.program.to_lowercase().contains(&name.to_lowercase())
+            || same_kind
             || before.as_ref().is_some_and(|b| *b != front)
         {
             return Ok(words::done(&words::opened(&name)));

@@ -111,6 +111,30 @@ impl X11 {
             .ok()
             .map(|r| r.ms_since_user_input)
     }
+
+    /// The accessibility bus this desktop's programs publish their elements on (the root window's `AT_SPI_BUS`):
+    /// the driver must read that one, not the bus of the session it was started from.
+    pub fn accessibility_bus(&self) -> Option<String> {
+        let atom = self
+            .conn
+            .intern_atom(true, b"AT_SPI_BUS")
+            .ok()?
+            .reply()
+            .ok()?
+            .atom;
+        if atom == 0 {
+            return None;
+        }
+        let reply = self
+            .conn
+            .get_property(false, self.root, atom, AtomEnum::STRING, 0, 1024)
+            .ok()?
+            .reply()
+            .ok()?;
+        String::from_utf8(reply.value)
+            .ok()
+            .filter(|s| !s.is_empty())
+    }
 }
 
 /// Where a keysym is on the keyboard: the key, and whether Shift is held.

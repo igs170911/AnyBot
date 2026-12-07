@@ -27,6 +27,7 @@ mod mac_shot;
 mod marks;
 mod native;
 mod native_act;
+mod native_paste;
 mod outcome;
 mod own;
 mod prepared;

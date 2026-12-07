@@ -97,8 +97,15 @@ fn platform_input(dir: &Path) -> Result<Found, NotReady> {
     if let Some(i) = locate::most_recently_used(&idle)
         && let Some((display, x, cookie)) = found.into_iter().nth(i)
     {
-        let x = Arc::new(x);
+        // the driver reads that desktop's elements on its accessibility bus, and what it starts joins its session
         let mut env: Vec<_> = cookie.into_iter().collect();
+        if let Some(bus) = x.accessibility_bus() {
+            env.push(("AT_SPI_BUS_ADDRESS".to_owned(), bus));
+        }
+        if let Some(bus) = locate::session_bus_of(&display) {
+            env.push(("DBUS_SESSION_BUS_ADDRESS".to_owned(), bus));
+        }
+        let x = Arc::new(x);
         env.push(("DISPLAY".to_owned(), display));
         // the seat's Wayland the service was started with is not this desktop: the driver must not look there
         env.push(("WAYLAND_DISPLAY".to_owned(), String::new()));
