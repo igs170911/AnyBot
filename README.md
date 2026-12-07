@@ -6,6 +6,7 @@ Bot 可以呼叫不同的模型服務、讀寫檔案、跑指令，每一步都�
 ## 怎麼跑
 
 需要 Rust（版本釘在 `rust-toolchain.toml`）和 Node.js／npm。
+Linux 另外要裝 D-Bus 的開發檔和 pkg-config（`store` 用 `keyring` 碰系統 keyring，會用到 `libdbus-sys`；沒裝的話建置會停在找不到 `dbus-1.pc`）：Ubuntu／Debian 是 `sudo apt install libdbus-1-dev pkg-config`，Fedora 是 `sudo dnf install dbus-devel pkgconf-pkg-config`。
 
 | 指令 | 做什麼 |
 |---|---|
