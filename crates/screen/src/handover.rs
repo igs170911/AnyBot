@@ -95,6 +95,11 @@ impl HandOver {
         let want = text(args, "done_when").map(str::to_owned);
         let choices = vec![words::HAND_DONE.to_owned(), words::HAND_SKIP.to_owned()];
         let watch = self.watch(ctx.clone(), at, want);
+        // on a Mac the tab's window is put in sight for as long as the person works on it
+        let tab = at == Place::Browser;
+        if tab {
+            self.page.in_view(ctx.thread_id, true).await;
+        }
         let got = self
             .questions
             .ask_card_until(
@@ -105,6 +110,9 @@ impl HandOver {
                 watch,
             )
             .await;
+        if tab {
+            self.page.in_view(ctx.thread_id, false).await;
+        }
         let line = match got {
             Err(why) => return ToolOutput::error(why),
             Ok((seen, true)) => words::hand_seen(&seen),
@@ -113,7 +121,7 @@ impl HandOver {
             Ok((t, false)) => words::hand_said(&t),
         };
         // the page or the screen as it is now goes with it, so the Bot goes on without another look
-        if at == Place::Browser {
+        if tab {
             return match self.page.text(ctx.thread_id).await {
                 Some(page) => ToolOutput::ok(format!("{line}\n\n{}", clip(&page))),
                 None => ToolOutput::ok(line),

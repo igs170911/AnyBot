@@ -20,9 +20,9 @@ async fn card_shown(w: &crate::support::World) {
     unreachable!("no card");
 }
 
-/// The Bot's own tab, as words the test changes.
+/// The Bot's own tab, as words the test changes, and whether its window is in sight.
 #[derive(Default)]
-struct Tab(Mutex<Option<String>>);
+struct Tab(Mutex<Option<String>>, Mutex<Vec<bool>>);
 
 impl Tab {
     fn show(&self, text: &str) {
@@ -41,6 +41,14 @@ impl BrowserPage for Tab {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
         Box::pin(async move { now })
+    }
+
+    fn in_view(&self, _thread_id: i64, shown: bool) -> BoxFuture<'_, ()> {
+        self.1
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(shown);
+        Box::pin(async {})
     }
 }
 
@@ -134,6 +142,8 @@ async fn a_step_in_the_bots_own_tab_opens_the_tab_and_is_watched_there() {
     card_shown(&w).await;
     let card = w.setup.bodies("loop.paused").await.remove(0);
     assert_eq!(card["show"], "browser");
+    // on a Mac its window comes into sight while the person works
+    assert_eq!(*tab.1.lock().unwrap(), [true]);
     // the person solves it: the page now shows the results
     tab.show("DuckDuckGo 搜尋結果\n第一筆");
     let out = run.await.unwrap();
