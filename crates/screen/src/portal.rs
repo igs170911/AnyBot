@@ -1,0 +1,253 @@
+//! Driving a GNOME or KDE Wayland desktop through the xdg-desktop-portal
+//! RemoteDesktop session: the desktop asks the user once ("Allow"), and the
+//! pointer and keys are then sent as the desktop's own remote control.
+
+mod session;
+#[cfg(test)]
+mod tests;
+
+use std::path::PathBuf;
+use std::sync::mpsc::RecvTimeoutError;
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use serde_json::json;
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+
+use crate::backend::{App, Error, NotReady, Result};
+use crate::input::{Button, Input};
+use crate::keys::{ALT, CTRL, SHIFT, SUPER, keysym_of_char};
+
+/// The file next to the driver that keeps the desktop's "remember this" token, so the user allows once.
+pub const TOKEN_FILE: &str = "portal-restore-token";
+/// How long the user has to answer the desktop's permission window.
+const ANSWER: Duration = Duration::from_secs(120);
+/// The Linux button codes the portal takes (`BTN_LEFT`, `BTN_RIGHT`).
+const BTN_LEFT: i32 = 0x110;
+const BTN_RIGHT: i32 = 0x111;
+/// Milliseconds between the steps of a click, a drag and between typed characters.
+const STEP: u64 = 8;
+const TYPE_GAP: u64 = 4;
+
+/// One thing sent to the portal, in order.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Op {
+    /// The pointer to a point of the stream.
+    Move(f64, f64),
+    /// A button down (`true`) or up.
+    Button(i32, bool),
+    /// The wheel, in notches; negative is up.
+    Scroll(i32),
+    /// A keysym down (`true`) or up.
+    Key(i32, bool),
+    /// A pause, in milliseconds.
+    Wait(u64),
+}
+
+/// One batch of steps and where to say how it went.
+type Job = (
+    Vec<Op>,
+    std::sync::mpsc::Sender<std::result::Result<(), String>>,
+);
+
+/// The stream the pointer is placed on, as the portal reported it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Started {
+    /// The size of the stream in the desktop's own coordinates, when said.
+    pub size: Option<(i32, i32)>,
+}
+
+/// A started RemoteDesktop session, spoken to on its own thread.
+pub struct Portal {
+    jobs: UnboundedSender<Job>,
+    stream: Option<(i32, i32)>,
+    screen: Mutex<(i32, i32)>,
+}
+
+fn failed(why: impl std::fmt::Display) -> Error {
+    Error::Failed(format!("portal: {why}"))
+}
+
+/// Start a session on the desktop's portal, asking the user the first time (the token in `token`, when
+/// given, lets a later start skip the question). Blocks until the user answers.
+pub fn probe(token: Option<PathBuf>) -> std::result::Result<Portal, NotReady> {
+    let (jobs, queue) = unbounded_channel();
+    let (ready, answer) = std::sync::mpsc::sync_channel(1);
+    std::thread::Builder::new()
+        .name("portal-input".to_owned())
+        .spawn(move || session::run(token, &ready, queue))
+        .map_err(|e| NotReady::with("portal_failed", json!({"why": e.to_string()})))?;
+    match answer.recv_timeout(ANSWER) {
+        Ok(Ok(started)) => Ok(Portal {
+            jobs,
+            stream: started.size,
+            screen: Mutex::new((0, 0)),
+        }),
+        Ok(Err(why)) => Err(why),
+        Err(RecvTimeoutError::Timeout) => Err(NotReady::new("portal_no_answer")),
+        Err(RecvTimeoutError::Disconnected) => Err(NotReady::with(
+            "portal_failed",
+            json!({"why": "the portal thread stopped"}),
+        )),
+    }
+}
+
+/// A point of the screen's pixels in the stream's coordinates (a scaled desktop has fewer of them).
+pub(crate) fn to_stream(
+    at: (i32, i32),
+    screen: (i32, i32),
+    stream: Option<(i32, i32)>,
+) -> (f64, f64) {
+    let (x, y) = (f64::from(at.0), f64::from(at.1));
+    match stream {
+        Some((sw, sh)) if screen.0 > 0 && screen.1 > 0 && sw > 0 && sh > 0 => (
+            x * f64::from(sw) / f64::from(screen.0),
+            y * f64::from(sh) / f64::from(screen.1),
+        ),
+        _ => (x, y),
+    }
+}
+
+/// The keysyms of the modifier keys in `mods`, in the order they go down.
+pub(crate) fn modifier_syms(mods: u32) -> Vec<i32> {
+    [
+        (SHIFT, 0xffe1),
+        (CTRL, 0xffe3),
+        (ALT, 0xffe9),
+        (SUPER, 0xffeb),
+    ]
+    .into_iter()
+    .filter(|(bit, _)| mods & bit != 0)
+    .map(|(_, sym)| sym)
+    .collect()
+}
+
+/// `inner` with the modifier keys held around it (let go in the other order).
+pub(crate) fn held(mods: u32, inner: Vec<Op>) -> Vec<Op> {
+    let syms = modifier_syms(mods);
+    let mut ops: Vec<Op> = syms.iter().map(|s| Op::Key(*s, true)).collect();
+    ops.extend(inner);
+    ops.extend(syms.iter().rev().map(|s| Op::Key(*s, false)));
+    ops
+}
+
+/// A keysym as the portal takes it (keysyms all fit; one that does not is sent as nothing).
+fn sym(keysym: u32) -> i32 {
+    i32::try_from(keysym).unwrap_or(0)
+}
+
+/// Text as one press of a keysym per character (`\n` is Return and `\t` is Tab).
+pub(crate) fn text_ops(text: &str) -> Vec<Op> {
+    text.chars()
+        .flat_map(|c| {
+            let s = sym(keysym_of_char(c));
+            [Op::Key(s, true), Op::Key(s, false), Op::Wait(TYPE_GAP)]
+        })
+        .collect()
+}
+
+fn button_code(button: Button) -> i32 {
+    match button {
+        Button::Left => BTN_LEFT,
+        Button::Right => BTN_RIGHT,
+    }
+}
+
+/// The steps of pressing from one point to another (the steps between are what a desktop sees as a drag).
+pub(crate) fn drag_ops(from: (f64, f64), to: (f64, f64)) -> Vec<Op> {
+    let mut ops = vec![
+        Op::Move(from.0, from.1),
+        Op::Wait(STEP),
+        Op::Button(BTN_LEFT, true),
+    ];
+    for i in 1..=8 {
+        let k = f64::from(i) / 8.0;
+        ops.push(Op::Wait(STEP));
+        ops.push(Op::Move(
+            from.0 + (to.0 - from.0) * k,
+            from.1 + (to.1 - from.1) * k,
+        ));
+    }
+    ops.extend([Op::Wait(STEP), Op::Button(BTN_LEFT, false)]);
+    ops
+}
+
+impl Portal {
+    fn point(&self, at: (i32, i32)) -> (f64, f64) {
+        let screen = *self.screen.lock().unwrap_or_else(PoisonError::into_inner);
+        to_stream(at, screen, self.stream)
+    }
+
+    fn move_to(&self, at: (i32, i32)) -> Op {
+        let (x, y) = self.point(at);
+        Op::Move(x, y)
+    }
+
+    /// Send the steps and wait until the portal has taken them all.
+    fn send(&self, ops: Vec<Op>) -> Result<()> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.jobs
+            .send((ops, tx))
+            .map_err(|_| failed("the session has ended"))?;
+        rx.recv()
+            .map_err(|_| failed("the session has ended"))?
+            .map_err(failed)
+    }
+}
+
+impl Input for Portal {
+    fn name(&self) -> &'static str {
+        "portal"
+    }
+
+    fn set_screen(&self, w: i32, h: i32) {
+        *self.screen.lock().unwrap_or_else(PoisonError::into_inner) = (w, h);
+    }
+
+    fn click(&self, at: (i32, i32), button: Button, count: u8, mods: u32) -> Result<()> {
+        let b = button_code(button);
+        let mut presses = Vec::new();
+        for _ in 0..count.max(1) {
+            presses.extend([Op::Button(b, true), Op::Button(b, false), Op::Wait(STEP)]);
+        }
+        let mut ops = vec![self.move_to(at), Op::Wait(STEP)];
+        ops.extend(held(mods, presses));
+        self.send(ops)
+    }
+
+    fn type_text(&self, text: &str) -> Result<()> {
+        self.send(text_ops(text))
+    }
+
+    fn key(&self, mods: u32, keysym: u32) -> Result<()> {
+        let s = sym(keysym);
+        self.send(held(mods, vec![Op::Key(s, true), Op::Key(s, false)]))
+    }
+
+    fn scroll(&self, at: (i32, i32), lines: i32) -> Result<()> {
+        self.send(vec![self.move_to(at), Op::Wait(STEP), Op::Scroll(lines)])
+    }
+
+    fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {
+        let mut ops = vec![self.move_to(at)];
+        if let Some((button, down)) = press {
+            ops.push(Op::Wait(STEP));
+            ops.extend(held(mods, vec![Op::Button(button_code(button), down)]));
+        }
+        self.send(ops)
+    }
+
+    fn drag(&self, from: (i32, i32), to: (i32, i32)) -> Result<()> {
+        self.send(drag_ops(self.point(from), self.point(to)))
+    }
+
+    /// The portal does not tell where the pointer is.
+    fn cursor(&self) -> Option<(i32, i32)> {
+        None
+    }
+
+    /// Nor which program is in front.
+    fn front(&self) -> Option<App> {
+        None
+    }
+}

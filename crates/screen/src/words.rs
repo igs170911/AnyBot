@@ -105,6 +105,16 @@ pub fn not_ready(n: &NotReady) -> String {
         "mac_permission" => mac_permission(&text("app")),
         "not_checked" => "還沒檢查過，按「重試」會準備好底層並檢查".to_owned(),
         "input_unsupported" => format!("這個桌面（{}）的滑鼠鍵盤控制還不支援", text("desktop")),
+        "portal_declined" => {
+            "桌面跳出的「允許遠端控制」視窗沒有按允許；按「重試」會再問一次".to_owned()
+        }
+        "portal_no_answer" => {
+            "桌面跳出的「允許遠端控制」視窗還沒有回答；按「重試」會再問一次".to_owned()
+        }
+        "portal_missing" => {
+            "這個桌面沒有遠端桌面的系統服務（xdg-desktop-portal），沒辦法控制滑鼠鍵盤".to_owned()
+        }
+        "portal_failed" => format!("桌面的遠端控制沒有開成：{}", text("why")),
         "driver_failed" => format!("螢幕操作的底層沒有回應：{}", text("why")),
         "user_active" => "你正在動滑鼠，先暫停；停下來再試".to_owned(),
         "no_background" => "這台不支援背景操作".to_owned(),
@@ -322,6 +332,9 @@ mod tests {
             "no_desktop",
             "bad_checksum",
             "no_background",
+            "portal_declined",
+            "portal_no_answer",
+            "portal_missing",
         ] {
             assert!(
                 say(code, Value::Null).starts_with("螢幕操作還沒準備好："),

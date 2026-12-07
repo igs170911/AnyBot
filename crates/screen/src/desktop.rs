@@ -2,9 +2,10 @@
 //! all on Windows; on a Mac it sees and Quartz events press (the real pointer and keys, so
 //! everything on the screen can be pressed); on Linux it only sees, and the desktop decides who
 //! presses: wlroots Wayland (Hyprland, Sway) gets its virtual devices, X11
-//! gets XTest, GNOME and KDE (portal) are reported as not supported yet.
+//! gets XTest, GNOME and KDE get the desktop's RemoteDesktop portal (the user
+//! allows it once in the desktop's own window).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::backend::{Backend, NotReady};
@@ -16,7 +17,7 @@ use crate::native::Native;
 use crate::prepared::Opener;
 use crate::shoot::Shoot;
 #[cfg(target_os = "linux")]
-use crate::{locate, wlr, wlr_shot, x11};
+use crate::{locate, portal, wlr, wlr_shot, x11};
 #[cfg(target_os = "linux")]
 use serde_json::json;
 
@@ -32,8 +33,7 @@ type Found = (
 /// did not start from the desktop (a service, ssh, an agent's shell) the sockets are looked for (#514).
 /// Wayland comes before X11: a Wayland desktop has an X server too, and XTest cannot press a Wayland window.
 #[cfg(target_os = "linux")]
-fn platform_input() -> Result<Found, NotReady> {
-    let unsupported = || NotReady::with("input_unsupported", json!({"desktop": "portal"}));
+fn platform_input(exe: &Path) -> Result<Found, NotReady> {
     let quick = |s: Option<wlr_shot::WlrShot>| s.map(|s| Arc::new(s) as Arc<dyn Shoot>);
     match wlr::probe() {
         wlr::Probe::Ready(w) => {
@@ -45,8 +45,8 @@ fn platform_input() -> Result<Found, NotReady> {
                 .unwrap_or_default();
             return Ok((Some(Arc::new(*w)), quick(wlr_shot::probe()), env));
         }
-        // GNOME and KDE: the RemoteDesktop portal is the way in, and it is not done yet
-        wlr::Probe::Unsupported => return Err(unsupported()),
+        // GNOME and KDE: the RemoteDesktop portal is the way in
+        wlr::Probe::Unsupported => return portal_input(exe, Vec::new()),
         wlr::Probe::NoWayland => {}
     }
     let runtime = locate::runtime_dir();
@@ -61,7 +61,7 @@ fn platform_input() -> Result<Found, NotReady> {
                         env,
                     ));
                 }
-                wlr::Probe::Unsupported => return Err(unsupported()),
+                wlr::Probe::Unsupported => return portal_input(exe, env),
                 wlr::Probe::NoWayland => {}
             }
         }
@@ -91,10 +91,19 @@ fn platform_input() -> Result<Found, NotReady> {
     Err(NotReady::with("no_desktop", json!({"tried": tried})))
 }
 
+/// The input of a GNOME or KDE desktop: a RemoteDesktop portal session; its "remember" token is kept next to
+/// the driver, so the user allows once (a new driver version asks once more). No quick look for the live view.
+#[cfg(target_os = "linux")]
+fn portal_input(exe: &Path, env: Vec<(String, String)>) -> Result<Found, NotReady> {
+    let token = exe.parent().map(|d| d.join(portal::TOKEN_FILE));
+    let input = portal::probe(token)?;
+    Ok((Some(Arc::new(input)), None, env))
+}
+
 /// A Mac presses with its own events (the driver's presses go to one app's window and miss the Dock, the menu
 /// bar, the desktop, a drag) and looks with ScreenCaptureKit; Windows: the driver does it all.
 #[cfg(not(target_os = "linux"))]
-fn platform_input() -> Result<Found, NotReady> {
+fn platform_input(_exe: &Path) -> Result<Found, NotReady> {
     #[cfg(target_os = "macos")]
     let found: Found = (
         Some(Arc::new(crate::mac_input::MacInput::new())),
@@ -113,7 +122,7 @@ pub fn native_here(exe: PathBuf) -> Result<Native, NotReady> {
 
 /// The same, with more variables for the programs the driver starts (the evaluation gives them a settings folder of their own).
 pub fn native_with(exe: PathBuf, more: Vec<(String, String)>) -> Result<Native, NotReady> {
-    let (input, shooter, mut env) = platform_input()?;
+    let (input, shooter, mut env) = platform_input(&exe)?;
     env.extend(more);
     let scratch = exe
         .parent()

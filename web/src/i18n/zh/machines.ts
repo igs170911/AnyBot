@@ -36,6 +36,13 @@ export const machines = {
     mac_permission:
       "這台 Mac 還沒允許「{app}」看和操作螢幕：在跳出的視窗按「打開系統設定」，把「{app}」的開關打開；沒看到視窗，就按這一列選單裡的「打開權限設定」",
     input_unsupported: "這個桌面（{desktop}）的滑鼠鍵盤控制還不支援",
+    portal_declined:
+      "桌面跳出的「允許遠端控制」視窗沒有按允許；按「重試」會再問一次",
+    portal_no_answer:
+      "桌面跳出的「允許遠端控制」視窗還沒有回答；按「重試」會再問一次",
+    portal_missing:
+      "這個桌面沒有遠端桌面的系統服務（xdg-desktop-portal），沒辦法控制滑鼠鍵盤",
+    portal_failed: "桌面的遠端控制沒有開成：{why}",
     driver_failed: "底層沒有回應（{why}）",
     user_active: "你正在動滑鼠，Bot 先暫停",
     no_background: "這台不支援背景操作",

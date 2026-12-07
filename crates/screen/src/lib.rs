@@ -29,6 +29,8 @@ mod native;
 mod native_act;
 mod outcome;
 mod own;
+#[cfg(target_os = "linux")]
+mod portal;
 mod prepared;
 mod provision;
 mod redact;
