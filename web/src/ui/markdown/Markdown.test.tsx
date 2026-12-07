@@ -79,6 +79,17 @@ describe("links", () => {
     );
   });
 
+  // #671: the Bot sends people to a settings page of this app
+  it("opens_an_app_page_in_place", () => {
+    const { container } = render(
+      <Markdown text="[管理 › 安全](#/manage/security)" />,
+    );
+    const a = container.querySelector("a");
+    expect(a?.getAttribute("href")).toBe("#/manage/security");
+    expect(a?.getAttribute("target")).toBeNull();
+    expect(container.querySelector(".md-host")).toBeNull();
+  });
+
   // FR-chat-29
   it("linkifies_plain_user_text", () => {
     const { container } = render(<Linkify text="看 https://a.example/x 吧" />);

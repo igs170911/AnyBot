@@ -18,7 +18,7 @@ export function hostOf(href: string): string | undefined {
   }
 }
 
-/** A link that opens in a new tab, with the domain after it in small type. */
+/** A link that opens in a new tab, with the domain after it in small type; a page of this app opens in place. */
 export function SafeLink(props: { href?: string; children?: ReactNode }) {
   const { href, children } = props;
   const safe = href && /^(https?:|mailto:|tel:|\/|#)/i.test(href);
@@ -28,6 +28,8 @@ export function SafeLink(props: { href?: string; children?: ReactNode }) {
     return <MemoryLinkCard id={noteId}>{children}</MemoryLinkCard>;
   const fileId = fileIdOf(href);
   if (fileId) return <FileLinkCard id={fileId}>{children}</FileLinkCard>;
+  // a page of this app (`#/manage/security`): open it here, not in a new tab
+  if (href.startsWith("#/")) return <a href={href}>{children}</a>;
   const host = hostOf(href);
   return (
     <>

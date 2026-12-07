@@ -6,10 +6,11 @@ import { RulesPanel } from "../gate/RulesPanel";
 import { BrowserCard } from "./BrowserCard";
 import { PostsCard } from "./PostsCard";
 import { RecoveryCard } from "./RecoveryCard";
+import { SearchKeyCard } from "./SearchKeyCard";
 import { SecretsCard } from "./SecretsCard";
 import "./security.css";
 
-/** 管理 › 安全: the secrets, the recovery key, the permission rules and the browser. */
+/** 管理 › 安全 (`#/manage/security`, where web search sends people for its key): web search, the secrets, the recovery key, the permission rules and the browser. */
 export function SecurityPage() {
   const [meta, setMeta] = useState<Pick<
     SecretList,
@@ -19,6 +20,7 @@ export function SecurityPage() {
   const t = useT();
   return (
     <Page kind="settings" title={t("manage.security")}>
+      <SearchKeyCard />
       <SecretsCard onList={onList} />
       {meta && (
         <RecoveryCard

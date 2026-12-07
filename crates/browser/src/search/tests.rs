@@ -42,3 +42,17 @@ fn results_are_listed_with_title_address_date_and_summary() {
     assert!(text.contains("one two"), "{text}");
     assert!(words::search_result("q", "Exa", &[]).contains("沒有找到結果"));
 }
+
+// #671: the model is told where the person sets the key, as a link the chat opens in place
+#[test]
+fn without_a_key_the_person_is_sent_to_the_web_search_settings() {
+    let ask = words::ask_for_key();
+    assert!(
+        ask.contains("[管理 › 安全 › 網路搜尋](#/manage/security)"),
+        "{ask}"
+    );
+    assert!(!ask.contains("EXA_API_KEY"), "{ask}");
+    assert!(!ask.contains("web_search"), "{ask}");
+    assert!(words::search_exa_failed("HTTP 401").contains("#/manage/security"));
+    assert!(!words::SEARCH_NONE.contains("EXA_API_KEY"));
+}
