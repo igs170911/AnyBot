@@ -47,6 +47,11 @@ pub fn probe() -> Option<X11> {
 /// The same for the display `name` (`:0`).
 pub fn probe_display(name: Option<&str>) -> Option<X11> {
     let (conn, num) = RustConnection::connect(name).ok()?;
+    from_connection(conn, num)
+}
+
+/// The same on a connection already made (to screen `num`).
+pub fn from_connection(conn: RustConnection, num: usize) -> Option<X11> {
     let screen = conn.setup().roots.get(num)?;
     let (root, size) = (
         screen.root,

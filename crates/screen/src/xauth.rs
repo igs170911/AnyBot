@@ -2,12 +2,16 @@
 //! (an xrdp session writes a hostname entry and a local one with different cookies), so the cookie our own
 //! connection uses is written once more as a wildcard entry in a file of ours, and the driver gets `XAUTHORITY`.
 //! Also the quick hello to a display before connecting for real: a socket nobody serves would wait forever.
+//! The cookie of a display is looked for in `XAUTHORITY` and then in `~/.Xauthority`: a service started by
+//! the seat's Wayland login points `XAUTHORITY` at that Xwayland's file, while a VNC desktop keeps its cookie
+//! in the home folder.
 
 use std::io::{Read as _, Write as _};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::Duration;
 
+use x11rb::rust_connection::{DefaultStream, RustConnection};
 use x11rb_protocol::connect::Connect;
 use x11rb_protocol::parse_display::parse_display;
 use x11rb_protocol::xauth::{Family, get_auth};
@@ -42,31 +46,122 @@ pub fn for_driver(display: Option<&str>, dir: &Path) -> Option<(String, String)>
     if !parsed.host.is_empty() {
         return None;
     }
-    let (name, data) = get_auth(Family::LOCAL, &hostname(), parsed.display).ok()??;
+    let cookie = get_auth(Family::LOCAL, &hostname(), parsed.display).ok()??;
+    write_for_driver(parsed.display, &cookie, dir)
+}
+
+/// Writes `cookie` of local display number `display` into `dir` as an entry for any address and gives the
+/// variable that points the driver at it.
+fn write_for_driver(display: u16, (name, data): &Cookie, dir: &Path) -> Option<(String, String)> {
+    if name.is_empty() {
+        return None;
+    }
     let path = dir.join(FILE);
     std::fs::create_dir_all(dir).ok()?;
-    write_private(
-        &path,
-        &wild_entry(&parsed.display.to_string(), &name, &data),
-    )?;
+    write_private(&path, &wild_entry(&display.to_string(), name, data))?;
     Some(("XAUTHORITY".to_owned(), path.to_string_lossy().into_owned()))
 }
+
+/// A cookie: the name of the scheme and its data (both empty: none).
+type Cookie = (Vec<u8>, Vec<u8>);
 
 /// How long a display may take to answer the hello.
 const HELLO: Duration = Duration::from_secs(2);
 
-/// Whether the X server of display `name` (`:3`) in the socket folder `dir` lets us in within [`HELLO`]: a
-/// socket left for a server that is not there (GNOME keeps one for an Xwayland it starts later) never answers,
-/// and the real connection has no time limit.
-pub fn answers(dir: &Path, name: &str) -> bool {
-    let Ok(parsed) = parse_display(Some(name)) else {
-        return false;
-    };
-    let auth = get_auth(Family::LOCAL, &hostname(), parsed.display)
-        .ok()
+/// The display number of `name` (`:3`) in the socket folder `dir` and the first cookie its server lets in
+/// within [`HELLO`] (a socket left for a server that is not there, as GNOME keeps one for an Xwayland it
+/// starts later, never answers, and the real connection has no time limit). Each cookie that may be its own is
+/// tried: a Wayland login's `XAUTHORITY` holds an entry for every display number that a VNC desktop refuses.
+fn working(dir: &Path, name: &str) -> Option<(u16, Cookie)> {
+    let parsed = parse_display(Some(name)).ok()?;
+    let socket = dir.join(format!("X{}", parsed.display));
+    for cookie in cookies(parsed.display) {
+        match hello(&socket, cookie.clone()) {
+            Hello::In => return Some((parsed.display, cookie)),
+            Hello::Refused => {}
+            // nobody answered: another cookie would wait as long again
+            Hello::Silent => return None,
+        }
+    }
+    None
+}
+
+/// The family of an entry for this computer's own displays (`FamilyLocal`).
+const LOCAL: u16 = 256;
+
+/// The cookies that may let us into local display `display`: `XAUTHORITY`'s (or `~/.Xauthority`'s when it is
+/// not set), `~/.Xauthority`'s, and none at all (a server that lets anyone in).
+fn cookies(display: u16) -> Vec<Cookie> {
+    let from_env = get_auth(Family::LOCAL, &hostname(), display).ok().flatten();
+    let from_home = std::env::home_dir()
+        .and_then(|h| std::fs::read(h.join(".Xauthority")).ok())
+        .and_then(|bytes| find(&bytes, &hostname(), display));
+    let mut out: Vec<Cookie> = Vec::new();
+    for c in [from_env, from_home, Some(Cookie::default())]
+        .into_iter()
         .flatten()
-        .unwrap_or_default();
-    hello(&dir.join(format!("X{}", parsed.display)), auth).is_some()
+    {
+        if !out.contains(&c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The entry of `.Xauthority` contents `bytes` for display `display` of this computer (`host`).
+fn find(bytes: &[u8], host: &[u8], display: u16) -> Option<Cookie> {
+    let number = display.to_string();
+    let mut rest = bytes;
+    while let Some(family) = take_u16(&mut rest) {
+        let address = take_field(&mut rest)?;
+        let num = take_field(&mut rest)?;
+        let name = take_field(&mut rest)?;
+        let data = take_field(&mut rest)?;
+        let here = family == WILD || (family == LOCAL && address == host);
+        if here && num == number.as_bytes() {
+            return Some((name.to_vec(), data.to_vec()));
+        }
+    }
+    None
+}
+
+fn take_u16(rest: &mut &[u8]) -> Option<u16> {
+    let (head, tail) = rest.split_first_chunk::<2>()?;
+    *rest = tail;
+    Some(u16::from_be_bytes(*head))
+}
+
+fn take_field<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
+    let len = usize::from(take_u16(rest)?);
+    let (field, tail) = rest.split_at_checked(len)?;
+    *rest = tail;
+    Some(field)
+}
+
+/// A display found by looking: the connection to it (with the cookie it took), the screen number to use, and
+/// the variable that gives the driver that cookie (written in `driver_dir`).
+pub struct Found {
+    pub conn: RustConnection,
+    pub screen: usize,
+    pub driver_env: Option<(String, String)>,
+}
+
+/// Connects to display `name` (`:3`) in the socket folder `dir` once it answered the hello.
+pub fn connect(dir: &Path, name: &str, driver_dir: &Path) -> Option<Found> {
+    let (display, cookie) = working(dir, name)?;
+    let screen = usize::from(parse_display(Some(name)).ok()?.screen);
+    let socket = UnixStream::connect(dir.join(format!("X{display}"))).ok()?;
+    let (stream, _) = DefaultStream::from_unix_stream(socket).ok()?;
+    let (auth_name, auth_data) = cookie.clone();
+    let conn =
+        RustConnection::connect_to_stream_with_auth_info(stream, screen, auth_name, auth_data)
+            .ok()?;
+    let driver_env = write_for_driver(display, &cookie, driver_dir);
+    Some(Found {
+        conn,
+        screen,
+        driver_env,
+    })
 }
 
 /// Connects without waiting: a server that never accepts fills its queue, and a blocking connect to a full
@@ -92,19 +187,35 @@ fn connect_now(socket: &Path) -> Option<UnixStream> {
     Some(stream)
 }
 
-fn hello(socket: &Path, (name, data): (Vec<u8>, Vec<u8>)) -> Option<()> {
-    let mut stream = connect_now(socket)?;
-    stream.set_read_timeout(Some(HELLO)).ok()?;
-    stream.set_write_timeout(Some(HELLO)).ok()?;
+/// How a server took our hello.
+enum Hello {
+    In,
+    Refused,
+    Silent,
+}
+
+fn hello(socket: &Path, (name, data): Cookie) -> Hello {
+    let Some(mut stream) = connect_now(socket) else {
+        return Hello::Silent;
+    };
+    let ready = stream.set_read_timeout(Some(HELLO)).is_ok()
+        && stream.set_write_timeout(Some(HELLO)).is_ok();
     let (mut connect, request) = Connect::with_authorization(name, data);
-    stream.write_all(&request).ok()?;
+    if !ready || stream.write_all(&request).is_err() {
+        return Hello::Silent;
+    }
     loop {
-        let n = stream.read(connect.buffer()).ok()?;
-        if n == 0 {
-            return None;
-        }
-        if connect.advance(n) {
-            return connect.into_setup().ok().map(|_| ());
+        match stream.read(connect.buffer()) {
+            Ok(0) => return Hello::Refused,
+            Ok(n) if connect.advance(n) => {
+                return if connect.into_setup().is_ok() {
+                    Hello::In
+                } else {
+                    Hello::Refused
+                };
+            }
+            Ok(_) => {}
+            Err(_) => return Hello::Silent,
         }
     }
 }
@@ -125,6 +236,10 @@ fn write_private(path: &Path, bytes: &[u8]) -> Option<()> {
 mod tests {
     use super::*;
 
+    fn answers(dir: &Path, name: &str) -> bool {
+        working(dir, name).is_some()
+    }
+
     #[test]
     fn the_entry_matches_any_address_of_the_display() {
         let e = wild_entry("3", b"MIT-MAGIC-COOKIE-1", &[1, 2, 3]);
@@ -132,6 +247,29 @@ mod tests {
         want.extend_from_slice(b"MIT-MAGIC-COOKIE-1");
         want.extend_from_slice(&[0, 3, 1, 2, 3]);
         assert_eq!(e, want);
+    }
+
+    #[test]
+    fn the_cookie_of_a_display_is_found_among_other_entries() {
+        let mut file = Vec::new();
+        // another computer's entry, then this computer's display 1, then a wildcard for display 3
+        for (family, address, number, data) in [
+            (LOCAL, &b"elsewhere"[..], "3", &[9u8][..]),
+            (LOCAL, b"here", "1", &[1]),
+            (WILD, b"", "3", &[3, 3]),
+        ] {
+            file.extend_from_slice(&family.to_be_bytes());
+            for field in [address, number.as_bytes(), b"MIT-MAGIC-COOKIE-1", data] {
+                file.extend_from_slice(&u16::try_from(field.len()).unwrap().to_be_bytes());
+                file.extend_from_slice(field);
+            }
+        }
+        let cookie = |d| find(&file, b"here", d).map(|(_, data)| data);
+        assert_eq!(cookie(1), Some(vec![1]));
+        assert_eq!(cookie(3), Some(vec![3, 3]));
+        assert_eq!(cookie(2), None);
+        // a cut-off file gives up instead of reading past its end
+        assert_eq!(find(&file[..file.len() - 1], b"here", 3), None);
     }
 
     #[test]

@@ -28,6 +28,10 @@ type Found = (
     Vec<(String, String)>,
 );
 
+/// An X display found by looking: its name, its connection, the variable that gives the driver its cookie.
+#[cfg(target_os = "linux")]
+type Display = (String, x11::X11, Option<(String, String)>);
+
 /// The input of this Linux desktop, or why there is none. The environment is tried first; when the program
 /// did not start from the desktop (a service, ssh, an agent's shell) the sockets are looked for (#514).
 /// Wayland comes before X11: a Wayland desktop has an X server too, and XTest cannot press a Wayland window.
@@ -36,6 +40,10 @@ type Found = (
 fn platform_input(dir: &Path) -> Result<Found, NotReady> {
     let unsupported = || NotReady::with("input_unsupported", json!({"desktop": "portal"}));
     let quick = |s: Option<wlr_shot::WlrShot>| s.map(|s| Arc::new(s) as Arc<dyn Shoot>);
+    // a GNOME/KDE desktop (in the environment or found by looking) may not be the one the person uses: a
+    // service started by the seat's Wayland login gets its variables while the person works in a VNC or
+    // xrdp X11 desktop; remember it and still try the X displays
+    let mut other_portal = false;
     match wlr::probe() {
         wlr::Probe::Ready(w) => {
             // the driver places a window's elements on the screen only when it can ask Hyprland where the window is, and
@@ -47,13 +55,10 @@ fn platform_input(dir: &Path) -> Result<Found, NotReady> {
             return Ok((Some(Arc::new(*w)), quick(wlr_shot::probe()), env));
         }
         // GNOME and KDE: the RemoteDesktop portal is the way in, and it is not done yet
-        wlr::Probe::Unsupported => return Err(unsupported()),
+        wlr::Probe::Unsupported => other_portal = true,
         wlr::Probe::NoWayland => {}
     }
     let runtime = locate::runtime_dir();
-    // a GNOME/KDE socket found by looking may belong to another session (the seat's Wayland login while
-    // this program runs in a remote X11 desktop): remember it and still try the X displays
-    let mut other_portal = false;
     if let Some(dir) = &runtime {
         for name in locate::wayland_sockets(dir) {
             let env = locate::wayland_env(dir, &name);
@@ -80,19 +85,23 @@ fn platform_input(dir: &Path) -> Result<Found, NotReady> {
     // xrdp desktop, a seat's X11 login), the one someone used last, so the desktop the Bot works on and the
     // app shows is the one the person is using; the Xwaylands of Wayland desktops are passed over
     let x_dir = Path::new(locate::X11_DIR);
-    let found: Vec<(String, x11::X11)> = locate::x_displays(x_dir)
+    let found: Vec<Display> = locate::x_displays(x_dir)
         .into_iter()
-        .filter(|d| xauth::answers(x_dir, d))
-        .filter_map(|d| x11::probe_display(Some(&d)).map(|x| (d, x)))
-        .filter(|(_, x)| !x.is_xwayland())
+        .filter_map(|d| {
+            let f = xauth::connect(x_dir, &d, dir)?;
+            x11::from_connection(f.conn, f.screen).map(|x| (d, x, f.driver_env))
+        })
+        .filter(|(_, x, _)| !x.is_xwayland())
         .collect();
-    let idle: Vec<Option<u32>> = found.iter().map(|(_, x)| x.idle_ms()).collect();
+    let idle: Vec<Option<u32>> = found.iter().map(|(_, x, _)| x.idle_ms()).collect();
     if let Some(i) = locate::most_recently_used(&idle)
-        && let Some((display, x)) = found.into_iter().nth(i)
+        && let Some((display, x, cookie)) = found.into_iter().nth(i)
     {
         let x = Arc::new(x);
-        let mut env: Vec<_> = xauth::for_driver(Some(&display), dir).into_iter().collect();
+        let mut env: Vec<_> = cookie.into_iter().collect();
         env.push(("DISPLAY".to_owned(), display));
+        // the seat's Wayland the service was started with is not this desktop: the driver must not look there
+        env.push(("WAYLAND_DISPLAY".to_owned(), String::new()));
         return Ok((Some(x.clone()), Some(x), env));
     }
     if other_portal {

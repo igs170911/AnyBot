@@ -72,7 +72,7 @@ impl Cua {
         }
     }
 
-    /// Start the driver with these variables as well (where the desktop is).
+    /// Start the driver with these variables as well (where the desktop is); an empty value removes one.
     #[must_use]
     pub fn with_env(mut self, env: Vec<(String, String)>) -> Self {
         self.env = env;
@@ -103,12 +103,21 @@ impl Cua {
             .stderr(Stdio::null())
             .status()
             .await;
-        let mut child = Command::new(&self.exe)
+        let mut command = Command::new(&self.exe);
+        command
             .args(serve_args(cfg!(target_os = "macos")))
             // native Wayland windows are listed only with this; the driver's own flag, not ours
             .env("CUA_DRIVER_RS_ENABLE_WAYLAND", "1")
-            .env("CUA_DRIVER_NO_MODIFY_PATH", "1")
-            .envs(self.env.iter().map(|(k, v)| (k, v)))
+            .env("CUA_DRIVER_NO_MODIFY_PATH", "1");
+        // an empty value takes the variable away (another session's Wayland the driver must not use)
+        for (k, v) in &self.env {
+            if v.is_empty() {
+                command.env_remove(k);
+            } else {
+                command.env(k, v);
+            }
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
