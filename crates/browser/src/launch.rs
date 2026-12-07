@@ -1,11 +1,12 @@
 //! Starts the browser with its own profile folder and finds out where it listens.
 //!
-//! The browser is an ordinary windowed Chromium on a screen of its own that only the Bot sees
-//! (#532): Chromium's built-in virtual screen (`--ozone-platform=headless`, without `--headless`),
-//! so it never shows on the person's desktop, never takes the focus and needs no desktop at all.
-//! Where that cannot start (or on a Mac, which has no such screen) it falls back to headless mode
-//! and says why, as what it is: a headless tab says "HeadlessChrome" (#532: nothing about the browser
-//! is disguised, its `User-Agent` included).
+//! The browser is an ordinary windowed Chromium whose windows the person does not see (#532): on Linux
+//! on Chromium's built-in virtual screen (`--ozone-platform=headless`, without `--headless`), so it
+//! never shows on the person's desktop and needs no desktop at all; on a Mac moved off the edge of the
+//! screen as soon as each window opens (`Instance`), still drawing (a Mac has no screen of its own to put
+//! it on, and a headless browser says "HeadlessChrome" and is turned away by many sites).
+//! Where that cannot start it falls back to headless mode and says why, as what it is (#532: nothing
+//! about the browser is disguised, its `User-Agent` included).
 
 use std::path::Path;
 use std::time::Duration;
@@ -20,9 +21,7 @@ const START_WAIT: Duration = Duration::from_secs(20);
 /// Why the browser runs headless instead of on its own screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeadlessWhy {
-    /// A Mac has no screen a window can be on without the person seeing it.
-    Mac,
-    /// The browser did not start on its own screen.
+    /// The browser did not start with windows.
     NoScreen,
 }
 
@@ -30,7 +29,6 @@ impl HeadlessWhy {
     /// The reason's code, for the manage page.
     pub fn code(self) -> &'static str {
         match self {
-            Self::Mac => "mac",
             Self::NoScreen => "no_screen",
         }
     }
@@ -39,37 +37,19 @@ impl HeadlessWhy {
 /// Where the browser's windows are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Display {
-    /// Ordinary windows on a screen of the browser's own, which only the Bot sees.
+    /// Ordinary windows the person does not see: on a screen of the browser's own (Linux), off the screen's edge (a Mac).
     Own,
     /// No windows at all.
     Headless(HeadlessWhy),
 }
 
-impl Display {
-    /// Where this machine's browser is started first.
-    pub fn planned() -> Self {
-        if cfg!(target_os = "macos") {
-            Self::Headless(HeadlessWhy::Mac)
-        } else {
-            Self::Own
-        }
-    }
-}
-
-/// The size of the browser's own screen, and of its window on it.
-const SCREEN: &str = "1920,1080";
+/// The size of the browser's windows.
 const WINDOW: &str = "1280,900";
 
 /// The command-line switches: private profile, no first-run noise, debugging port picked by the system.
 fn switches(user_data_dir: &Path, no_sandbox: bool, display: Display) -> Vec<String> {
     let mut v = match display {
-        // the windowed browser draws on a screen in memory, in software like headless mode does
-        Display::Own => vec![
-            "--ozone-platform=headless".to_owned(),
-            format!("--ozone-override-screen-size={SCREEN}"),
-            format!("--window-size={WINDOW}"),
-            "--use-angle=swiftshader".to_owned(),
-        ],
+        Display::Own => own_screen(),
         Display::Headless(_) => vec!["--headless=new".to_owned()],
     };
     v.extend([
@@ -88,6 +68,32 @@ fn switches(user_data_dir: &Path, no_sandbox: bool, display: Display) -> Vec<Str
     }
     v.push("about:blank".to_owned());
     v
+}
+
+/// Linux: the windowed browser draws on a screen in memory, in software like headless mode does.
+#[cfg(not(target_os = "macos"))]
+fn own_screen() -> Vec<String> {
+    /// The size of the browser's own screen.
+    const SCREEN: &str = "1920,1080";
+    vec![
+        "--ozone-platform=headless".to_owned(),
+        format!("--ozone-override-screen-size={SCREEN}"),
+        format!("--window-size={WINDOW}"),
+        "--use-angle=swiftshader".to_owned(),
+    ]
+}
+
+/// A Mac: windows as far off the screen as macOS lets them be, and pages that go on drawing and running while
+/// their window is out of sight.
+#[cfg(target_os = "macos")]
+fn own_screen() -> Vec<String> {
+    vec![
+        "--window-position=-10000,-10000".to_owned(),
+        format!("--window-size={WINDOW}"),
+        "--disable-backgrounding-occluded-windows".to_owned(),
+        "--disable-renderer-backgrounding".to_owned(),
+        "--disable-background-timer-throttling".to_owned(),
+    ]
 }
 
 /// Whether this process runs as root (the browser's own sandbox cannot start then).
@@ -123,12 +129,9 @@ fn parse_port_file(text: &str) -> Option<String> {
 /// Start `exe` on the profile folder `user_data_dir` (made if missing): on its own screen, or
 /// headless when that cannot start.
 pub async fn launch(exe: &Path, user_data_dir: &Path) -> Result<Launched> {
-    let planned = Display::planned();
-    match launch_on(exe, user_data_dir, planned).await {
+    match launch_on(exe, user_data_dir, Display::Own).await {
         // the reason is told on the manage page (`Display`)
-        Err(_) if planned == Display::Own => {
-            launch_on(exe, user_data_dir, Display::Headless(HeadlessWhy::NoScreen)).await
-        }
+        Err(_) => launch_on(exe, user_data_dir, Display::Headless(HeadlessWhy::NoScreen)).await,
         done => done,
     }
 }
@@ -200,7 +203,10 @@ mod tests {
     #[test]
     fn the_browser_has_windows_on_its_own_screen_and_headless_only_as_a_fallback() {
         let own = switches(Path::new("/p"), false, Display::Own);
-        assert!(own.contains(&"--ozone-platform=headless".to_owned()));
+        assert_eq!(
+            own.contains(&"--ozone-platform=headless".to_owned()),
+            !cfg!(target_os = "macos")
+        );
         assert!(!own.iter().any(|s| s.starts_with("--headless")), "{own:?}");
         let flat = switches(
             Path::new("/p"),
@@ -214,7 +220,7 @@ mod tests {
     // #532: nothing is disguised
     #[test]
     fn nothing_about_the_browser_is_disguised() {
-        for d in [Display::Own, Display::Headless(HeadlessWhy::Mac)] {
+        for d in [Display::Own, Display::Headless(HeadlessWhy::NoScreen)] {
             let v = switches(Path::new("/p"), false, d).join(" ");
             for hidden in ["user-agent", "AutomationControlled", "enable-automation"] {
                 assert!(!v.contains(hidden), "{v}");
@@ -223,14 +229,12 @@ mod tests {
     }
 
     #[test]
-    fn a_mac_runs_headless_and_says_so_and_linux_gets_its_own_screen() {
-        let want = if cfg!(target_os = "macos") {
-            Display::Headless(HeadlessWhy::Mac)
-        } else {
-            Display::Own
-        };
-        assert_eq!(Display::planned(), want);
-        assert_eq!(HeadlessWhy::Mac.code(), "mac");
+    fn a_mac_has_ordinary_windows_too_that_go_on_drawing_out_of_sight() {
+        let own = switches(Path::new("/p"), false, Display::Own);
+        assert!(!own.iter().any(|s| s.starts_with("--headless")), "{own:?}");
+        if cfg!(target_os = "macos") {
+            assert!(own.contains(&"--disable-backgrounding-occluded-windows".to_owned()));
+        }
         assert_eq!(HeadlessWhy::NoScreen.code(), "no_screen");
     }
 
@@ -255,7 +259,7 @@ mod tests {
         let fake = dir.join("fake-browser");
         std::fs::write(
             &fake,
-            "#!/bin/sh\nfor a; do case $a in --ozone*) exit 1;; --user-data-dir=*) d=${a#*=};; esac; done\n\
+            "#!/bin/sh\nfor a; do case $a in --window-size=*) exit 1;; --user-data-dir=*) d=${a#*=};; esac; done\n\
              printf '9\\n/devtools/browser/x\\n' > \"$d/DevToolsActivePort\"\nexec sleep 30\n",
         )
         .unwrap();

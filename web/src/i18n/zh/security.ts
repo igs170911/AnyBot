@@ -172,8 +172,6 @@ export const security = {
     newTitle: "新增設定檔",
     nameLabel: "設定檔名稱",
     create: "新增",
-    headlessMac:
-      "Bot 的瀏覽器在這台用無頭模式：Mac 沒有使用者看不見的螢幕可以放視窗",
     headlessNoScreen: "Bot 的瀏覽器在這台用無頭模式：它自己的虛擬螢幕開不起來",
     noBrowser: "這台沒有可用的瀏覽器（要裝 Chrome、Chromium 或 Edge）",
     loadFailed: "讀不到瀏覽器的設定",

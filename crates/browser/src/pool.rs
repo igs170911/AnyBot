@@ -259,14 +259,14 @@ impl Browser {
         self.system_close().await;
     }
 
-    /// Where the browser's windows are: as the last one started, else as the next one will be.
+    /// Where the browser's windows are: as the last one started, else as the next one will be (its own windows).
     pub fn display(&self) -> Display {
         self.inner
             .display
             .lock()
             .ok()
             .and_then(|d| *d)
-            .unwrap_or_else(Display::planned)
+            .unwrap_or(Display::Own)
     }
 
     /// The browser that would be started, if there is one.
