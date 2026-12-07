@@ -300,6 +300,11 @@ async fn the_persons_own_hand_is_not_waited_for_and_presses_and_moves_reach_the_
     // the Bot's own act still waits
     let r = n.act(Act::Move { at: (1, 2) }).await;
     assert!(matches!(r, Err(Error::NotReady(n)) if n.code == "user_active"));
+    // the person let go of the mouse somewhere else than the live view left it: still is still, the Bot goes on
+    // (it waited forever for the pointer to come back to where the live view left it)
+    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) = vec![(300, 300)];
+    assert!(n.act(Act::Move { at: (1, 2) }).await.is_ok());
+    assert!(n.act(Act::Move { at: (7, 8) }).await.is_ok());
 }
 
 #[tokio::test]

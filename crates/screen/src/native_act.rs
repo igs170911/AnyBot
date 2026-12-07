@@ -43,6 +43,20 @@ async fn on_input<T: Send + 'static>(
         .map_err(|e| Error::Failed(e.to_string()))?
 }
 
+/// The name of an app on a Mac for the Linux command name a Bot may use (`google-chrome` is "Google Chrome" there).
+fn mac_app_name(name: &str) -> &str {
+    match name.to_ascii_lowercase().as_str() {
+        "google-chrome" | "google-chrome-stable" | "chrome" => "Google Chrome",
+        "chromium" | "chromium-browser" => "Chromium",
+        "firefox" => "Firefox",
+        "microsoft-edge" | "msedge" | "edge" => "Microsoft Edge",
+        "brave" | "brave-browser" => "Brave Browser",
+        "libreoffice" | "soffice" => "LibreOffice",
+        "code" => "Visual Studio Code",
+        _ => name,
+    }
+}
+
 impl Native {
     /// FR-scr-17: someone else is moving the mouse, so the Bot waits. Only where the desktop
     /// can say where the pointer is (Hyprland, X11); elsewhere nothing is seen and it goes on.
@@ -54,16 +68,22 @@ impl Native {
         let Ok(Some(first)) = tokio::task::spawn_blocking(move || i.cursor()).await else {
             return false;
         };
-        // after our own input the pointer should be where it was left: one look says whether it was moved since
+        // the pointer still where our own input left it: nobody touched it, so no second look is needed
         let left = *crate::native::lock(&self.left_at);
-        if let Some(mine) = left {
-            return far(first, mine);
+        if left.is_some_and(|mine| !far(first, mine)) {
+            return false;
         }
+        // moved since (or nothing known): it is someone moving it only if it is moving now. A pointer that was moved
+        // and left alone is not waited for, or the Bot would wait forever for a place it will never come back to
         tokio::time::sleep(LOOK_AGAIN).await;
         let Ok(Some(second)) = tokio::task::spawn_blocking(move || input.cursor()).await else {
             return false;
         };
-        far(first, second)
+        let moving = far(first, second);
+        if !moving {
+            *crate::native::lock(&self.left_at) = Some(second);
+        }
+        moving
     }
 
     /// Whether the window in front is AnyBot's own or of what runs it (a ctrl+c there stops AnyBot), where the desktop
@@ -168,6 +188,11 @@ impl Native {
     }
 
     async fn open_app(&self, name: &str, file: Option<&str>) -> Result<()> {
+        let name = if cfg!(target_os = "macos") {
+            mac_app_name(name)
+        } else {
+            name
+        };
         let args = match file {
             Some(f) => json!({"name": name, "additional_arguments": [f]}),
             None => json!({"name": name}),
@@ -267,5 +292,15 @@ impl Native {
             }
             Act::OpenApp { name, file } => self.open_app(&name, file.as_deref()).await,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn linux_command_names_become_the_mac_apps() {
+        assert_eq!(super::mac_app_name("google-chrome"), "Google Chrome");
+        assert_eq!(super::mac_app_name("Firefox"), "Firefox");
+        assert_eq!(super::mac_app_name("Safari"), "Safari");
     }
 }

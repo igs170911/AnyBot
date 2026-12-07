@@ -257,10 +257,10 @@ async fn the_pointer_is_checked_against_where_our_own_input_left_it() {
     // it is where it was left (to within a pixel or two): go on
     *pointer.at.lock().unwrap_or_else(PoisonError::into_inner) = Some((11, 10));
     assert!(n.act(press((20, 20))).await.is_ok());
-    // it is somewhere else: someone moved it
+    // it is somewhere else but still: someone moved it and let go, so it is looked at again and the Bot goes on
+    // (waiting for it to come back where it was left never ended); someone moving it now is waited for (native.rs)
     *pointer.at.lock().unwrap_or_else(PoisonError::into_inner) = Some((300, 10));
-    let e = n.act(press((30, 30))).await;
-    assert!(matches!(e, Err(Error::NotReady(w)) if w.code == "user_active"));
+    assert!(n.act(press((30, 30))).await.is_ok());
     let times = n.take_pressed();
-    assert_eq!(times.len(), 2);
+    assert_eq!(times.len(), 3);
 }
