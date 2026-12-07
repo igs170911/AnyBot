@@ -52,7 +52,7 @@ pub fn probe(start: &Url) -> Probe {
         };
         let mut res = match agent.get(ask.as_str()).call() {
             Ok(res) => res,
-            Err(_) if at.scheme() == "https" && port_open(&at) => return Probe::Untrusted(at),
+            Err(e) if at.scheme() == "https" && port_open(&at) => return https_failed(&at, &e),
             Err(_) => return Probe::Unreachable,
         };
         if res.status().is_redirection() {
@@ -76,6 +76,38 @@ pub fn probe(start: &Url) -> Probe {
         };
     }
     Probe::NotAnybot
+}
+
+/// The https at `at` answered but the request failed. A certificate this computer does not trust is what
+/// trusting AnyBot's root fixes; anything else (the port speaks no TLS: the host's https is off) is not, and
+/// asking for the password again would only go round in circles: then the same port's http is tried.
+fn https_failed(at: &Url, e: &ureq::Error) -> Probe {
+    if untrusted_certificate(e) {
+        return Probe::Untrusted(at.clone());
+    }
+    let mut plain = at.clone();
+    let port = at.port_or_known_default();
+    if plain.set_scheme("http").is_err() || plain.set_port(port).is_err() {
+        return Probe::Untrusted(at.clone());
+    }
+    match probe(&plain) {
+        found @ (Probe::Ready(_) | Probe::NotAnybot) => found,
+        _ => Probe::Untrusted(at.clone()),
+    }
+}
+
+/// Whether `e` is a certificate this computer does not trust (as an error of its own, or inside the
+/// connection's io error, which is how a failed handshake usually comes back).
+fn untrusted_certificate(e: &ureq::Error) -> bool {
+    let is_cert = |r: &rustls::Error| matches!(r, rustls::Error::InvalidCertificate(_));
+    match e {
+        ureq::Error::Rustls(r) => is_cert(r),
+        ureq::Error::Io(io) => io
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<rustls::Error>())
+            .is_some_and(is_cert),
+        _ => false,
+    }
 }
 
 fn is_anybot(status: u16, body: &str) -> bool {
@@ -138,14 +170,32 @@ mod tests {
     }
 
     #[test]
-    fn an_https_port_that_fails_the_handshake_is_untrusted() {
-        // speaks plain http on the https URL: the TLS handshake fails but the port is open
+    fn an_https_address_of_a_host_without_https_opens_its_http() {
+        // the host's https is off: the port speaks plain http, so trusting a root would change nothing
+        // (it asked for the password over and over); the same port's http is the AnyBot
         let fake = Fake::start(|_| (200, STATE.to_owned()));
         let mut url = fake.url();
         url.set_scheme("https").unwrap();
-        assert_eq!(probe(&url), Probe::Untrusted(url.clone()));
+        assert_eq!(probe(&url), Probe::Ready(fake.url()));
+        let other = Fake::start(|_| (200, "<html>hello</html>".to_owned()));
+        let mut url = other.url();
+        url.set_scheme("https").unwrap();
+        assert_eq!(probe(&url), Probe::NotAnybot);
         let mut closed = Fake::closed_port();
         closed.set_scheme("https").unwrap();
         assert_eq!(probe(&closed), Probe::Unreachable);
+    }
+
+    #[test]
+    fn only_a_certificate_not_trusted_here_asks_to_trust_the_root() {
+        let cert = || rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer);
+        assert!(untrusted_certificate(&ureq::Error::Rustls(cert())));
+        let wrapped = std::io::Error::new(std::io::ErrorKind::InvalidData, cert());
+        assert!(untrusted_certificate(&ureq::Error::Io(wrapped)));
+        let eof = std::io::Error::new(std::io::ErrorKind::UnexpectedEof, "Peer disconnected");
+        assert!(!untrusted_certificate(&ureq::Error::Io(eof)));
+        assert!(!untrusted_certificate(&ureq::Error::Rustls(
+            rustls::Error::InvalidMessage(rustls::InvalidMessage::InvalidContentType)
+        )));
     }
 }

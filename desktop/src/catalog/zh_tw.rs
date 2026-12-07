@@ -55,6 +55,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "按下去之後，系統會請你輸入一次這台電腦的密碼。",
     ),
     ("trust.failed", "沒有信任成功：{why}。也可以自己加："),
+    (
+        "trust.still",
+        "根憑證已經信任了，但這台電腦還是不接受主機的 https 憑證（可以改用 http:// 開頭的位址連線）",
+    ),
     ("trust.retry", "重試"),
     ("trust.other", "換一個位址"),
     ("tray.open", "打開 AnyBot"),
