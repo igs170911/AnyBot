@@ -151,3 +151,14 @@ async fn when_exa_refuses_the_key_the_browser_is_tried_and_the_reason_is_told() 
     assert!(out.is_error, "no browser here, so it fails: {}", out.text);
     assert!(out.text.contains("Exa 搜尋失敗：HTTP 401"), "{}", out.text);
 }
+
+// #671: with no key and no working search page, the model is told where the person sets the key
+#[tokio::test]
+async fn without_a_key_a_failed_search_points_to_the_web_search_settings() {
+    let (s, b) = with_key("search-no-key", None).await;
+    let t = tool(&b.with_search_endpoints("http://127.0.0.1:1", "http://127.0.0.1:1"));
+    let out = search(&s, &t, "car seat").await;
+    assert!(out.is_error, "no browser here, so it fails: {}", out.text);
+    assert!(out.text.contains("(#/manage/security)"), "{}", out.text);
+    assert!(!out.text.contains("EXA_API_KEY"), "{}", out.text);
+}

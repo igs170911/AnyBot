@@ -376,10 +376,22 @@ pub const SEARCH_DESC: &str = "在網路上搜尋，回傳每筆結果的標題�
 pub const SEARCH_ARG_QUERY: &str = "as typed into a search engine";
 pub const SEARCH_ARG_COUNT: &str = "at most (default 8, max 10)";
 pub const SEARCH_BROWSER: &str = "瀏覽器搜尋頁";
-pub const SEARCH_NONE: &str = "沒有找到結果。換個關鍵字再試；如果一直沒有，可能是搜尋頁要驗證：請使用者設定 Exa 金鑰（秘密頁加一把叫 EXA_API_KEY 的指令金鑰，並勾選這個 Bot）。";
+pub const SEARCH_NONE: &str = "沒有找到結果。換個關鍵字再試。";
+
+/// Where the person sets the key: 管理 › 安全 › 網路搜尋 (the web page's `#/manage/security`).
+pub const KEY_PLACE: &str = "[管理 › 安全 › 網路搜尋](#/manage/security)";
+
+/// Said when a search ran without a key and came back empty or failed (#671).
+pub fn ask_for_key() -> String {
+    format!(
+        "\n（這次沒有 Exa 金鑰，是用瀏覽器開搜尋頁，常被驗證碼擋住。請用白話告訴使用者：到 {KEY_PLACE} 貼上 Exa 金鑰，搜尋會穩很多；照抄這個連結，不要提工具或變數的名稱。）"
+    )
+}
 
 pub fn search_exa_failed(why: &str) -> String {
-    format!("（Exa 搜尋失敗：{why}，改用瀏覽器搜尋頁）\n")
+    format!(
+        "（Exa 搜尋失敗：{why}，改用瀏覽器搜尋頁；一直失敗的話，請使用者到 {KEY_PLACE} 檢查或換一把金鑰）\n"
+    )
 }
 
 pub fn search_failed(why: &str) -> String {
