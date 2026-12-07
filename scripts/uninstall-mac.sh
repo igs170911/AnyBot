@@ -1,0 +1,47 @@
+#!/bin/sh
+# Remove AnyBot 2 from this Mac so it can be built and installed again from scratch:
+#   - stops AnyBot 2 (the app and the host it started), by process id
+#   - removes "AnyBot 2.app" from /Applications and ~/Applications
+#   - takes back its permissions (Accessibility, Screen Recording, …): macOS asks again on the next start
+#   - forgets the app's own settings (which host it opens, its language), so it asks again
+# Kept: the build output in target/ (the next `make desktop` is quick), and your Bots and chats in
+# ~/Library/Application Support/AnyBot2. The old AnyBot (AnyBot.app) is not touched.
+set -eu
+
+BUNDLE_ID=com.anybot.desktop
+
+# the processes of AnyBot 2: the installed app, or the app as built in target/, and what its host started from
+# its data folder (the Bot's browser, the screen driver); never the old AnyBot.app
+ours() {
+  ps -axo pid=,command= | awk '$2 != "awk" &&
+    (index($0, "/AnyBot 2.app/Contents/MacOS/") || index($0, "/bundle/macos/AnyBot.app/Contents/MacOS/") ||
+    index($0, "/Application Support/AnyBot2/")) { print $1 }'
+}
+
+pids=$(ours)
+if [ -n "$pids" ]; then
+  echo "== stopping AnyBot 2 (pids: $(echo $pids))"
+  # shellcheck disable=SC2086
+  kill $pids 2>/dev/null || true
+  n=0
+  while [ -n "$(ours)" ] && [ $n -lt 10 ]; do
+    sleep 0.5
+    n=$((n + 1))
+  done
+  left=$(ours)
+  # shellcheck disable=SC2086
+  [ -z "$left" ] || kill -9 $left 2>/dev/null || true
+fi
+
+echo "== removing the app"
+rm -rf "/Applications/AnyBot 2.app" "$HOME/Applications/AnyBot 2.app"
+
+echo "== taking back its permissions"
+tccutil reset All "$BUNDLE_ID" >/dev/null 2>&1 || echo "   (macOS kept some: remove AnyBot 2 by hand in System Settings > Privacy & Security)"
+
+echo "== forgetting the app's settings"
+rm -rf "$HOME/Library/Application Support/$BUNDLE_ID" "$HOME/Library/Caches/$BUNDLE_ID" \
+  "$HOME/Library/WebKit/$BUNDLE_ID" "$HOME/Library/Saved Application State/$BUNDLE_ID.savedState"
+
+echo "AnyBot 2 removed. Kept: target/ (build again with: make desktop) and your Bots and chats in"
+echo "~/Library/Application Support/AnyBot2."

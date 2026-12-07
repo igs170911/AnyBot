@@ -2,7 +2,8 @@
 # Install AnyBot on this Linux desktop for the current user (no root needed).
 #
 #   scripts/install.sh              build, install, start the host in the background
-#   scripts/install.sh --uninstall  stop it and remove what was installed (the data stays)
+#   scripts/install.sh --uninstall  stop it and remove what was installed (the data stays; on a Mac also its
+#                                   permissions and the app's settings: scripts/uninstall-mac.sh)
 #
 # Puts:
 #   ~/.local/lib/anybot2/anybot-desktop, anybot-host      the desktop shell and, beside it, the host
@@ -27,9 +28,7 @@ sd() { have systemctl && systemctl --user "$@"; }
 if [ "$(uname)" = Darwin ]; then
   # a Mac: make desktop builds the app and puts "AnyBot 2" in 應用程式 (/Applications)
   if [ "${1:-}" = --uninstall ]; then
-    rm -rf "/Applications/AnyBot 2.app" "$HOME/Applications/AnyBot 2.app"
-    echo "AnyBot 2 removed. Your Bots and chats are still in ~/Library/Application Support/AnyBot2."
-    exit 0
+    exec sh scripts/uninstall-mac.sh
   fi
   echo "== building (the first time takes a few minutes)"
   exec make --no-print-directory desktop
