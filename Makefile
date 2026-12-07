@@ -67,8 +67,8 @@ release:
 
 # The desktop shell (desktop/, its own cargo workspace, M6-6): a native window on the host's website.
 # Mac: target/desktop/release/bundle/macos/AnyBot.app; Linux: target/desktop/release/anybot-desktop (+ anybot-host).
-TAURI_CLI_VERSION := 2.13.0
-TAURI ?= $(CURDIR)/target/tools/bin/cargo-tauri
+# tauri-cli comes prebuilt from npm (web/package.json, pinned): no minutes of compiling it the first time
+TAURI ?= $(CURDIR)/web/node_modules/.bin/tauri
 ifeq ($(shell uname),Darwin)
 DESKTOP_BUNDLE := --bundles app
 else
@@ -85,22 +85,19 @@ ifneq ($(shell uname),Darwin)
 	  echo "(make install works without them: AnyBot 2 then opens in the browser)"; exit 1; }
 endif
 
-$(TAURI):
-	cargo install tauri-cli --version =$(TAURI_CLI_VERSION) --locked --root $(CURDIR)/target/tools
-
 # Linux: build and install for this user; the app menu gets AnyBot, the host runs as a user service.
 install:
-	./scripts/install.sh
+	sh ./install.sh app
 
 uninstall:
-	./scripts/install.sh --uninstall
+	sh ./install.sh --uninstall
 
 # The host program goes beside the shell as anybot-host: with no AnyBot answering on this
 # computer, the shell starts it, so the app works on its own (no other machine needed).
 DESKTOP_OUT := $(CURDIR)/target/desktop/release
 # where a Mac's build is put (make desktop MAC_APPS=<dir> to try it elsewhere)
 MAC_APPS ?= /Applications
-desktop: desktop-deps $(TAURI) release
+desktop: desktop-deps release
 	cd desktop && $(TAURI) build $(DESKTOP_BUNDLE)
 	install -m 755 target/release/anybot $(DESKTOP_OUT)/anybot-host
 ifeq ($(shell uname),Darwin)

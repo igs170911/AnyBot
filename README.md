@@ -14,7 +14,7 @@ Bot 可以呼叫不同的模型服務、讀寫檔案、跑指令，每一步都�
 | `make check-fast` | commit 前的全部檢查（格式、clippy、測試、網頁型別和測試、依賴方向…），要在 2 分鐘內 |
 | `make check` | check-fast 再加文件連結、doctest、沒用到的依賴；交票前跑 |
 | `make e2e` | 端對端（Playwright，自己起暫時的伺服器）；截圖在 `target/screens/` |
-| `make install`（`make uninstall` 移除） | Linux 一次裝好，不用 sudo：App 選單出現「AnyBot 2」，主機在背景跑（登入就啟動），點圖示直接打開；這台沒有 WebKit／GTK 開發檔時不裝桌面視窗，點圖示改用瀏覽器打開（主機沒在跑就先叫起來） |
+| `make install`（`make uninstall` 移除） | 一次裝好（就是 `sh install.sh app`）：缺什麼自己補（Rust 只裝給你、Node.js 和 Linux 的 WebKit/GTK 用套件管理員，只問一次密碼），建好主機和桌面視窗。Linux：App 選單出現「AnyBot 2」、主機在背景跑（登入就啟動）、`anybot` 指令；Mac：「AnyBot 2」放進應用程式。Windows 用 `install.ps1` |
 | `make desktop` | 建桌面版（Mac 出 `AnyBot.app`，Linux 出 `anybot-desktop`），主機程式 `anybot-host` 放在旁邊：這台沒有 AnyBot 在跑就自己啟動，不用連別台；在 `target/desktop/release/` |
 | `make stop` | 停掉這個 repo 的 `target/` 底下跑起來的程式 |
 

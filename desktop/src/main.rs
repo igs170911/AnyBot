@@ -20,7 +20,9 @@ fn main() {
         println!("{}", access::here().json());
         return;
     }
-    if let Err(e) = app::run() {
+    // started at login: only the tray and the host, the window comes up when asked for
+    let background = std::env::args().any(|a| a == app::BACKGROUND);
+    if let Err(e) = app::run(background) {
         eprintln!("anybot-desktop: {e}");
         std::process::exit(1);
     }

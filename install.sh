@@ -5,6 +5,7 @@
 #   sh install.sh app             this computer uses AnyBot itself
 #   sh install.sh hands <host> <code>   this computer works for another AnyBot (`anybot join`)
 #   sh install.sh needs           only what AnyBot needs (browser, LibreOffice, fonts, Python…)
+#   sh install.sh --uninstall     remove AnyBot 2 (your Bots and chats stay)
 #   sh install.sh --print         installs nothing: this computer as JSON (for programs)
 #
 # For programs, no questions: --yes. Other options:
@@ -16,6 +17,11 @@
 #   --sudo sudo|pkexec|none   how to get the rights for system packages (none: print the command)
 #   --skip-packages   leave system packages alone
 #   --desktop yes|no  whether this computer has a desktop (found by itself otherwise)
+#
+# From this source folder (make install) it builds AnyBot itself, and what building needs comes too:
+# Rust (rustup, for this user), Node.js and, for the desktop window on Linux, WebKit/GTK. On Linux
+# "AnyBot 2" goes in the app menu and the host runs in the background from login; on a Mac the app
+# goes in Applications. Windows: install.ps1.
 #
 # What is installed: missing system packages with this computer's package manager (apt-get, dnf,
 # pacman, zypper, apk, brew), listed first, one password; Python packages for skills in
@@ -46,6 +52,7 @@ while [ $# -gt 0 ]; do
   case $1 in
     app|hands|needs) [ -z "$MODE" ] || die "one mode only"; MODE=$1 ;;
     --print|print) MODE=print ;;
+    --uninstall|uninstall) MODE=uninstall ;;
     --bin) BIN=${2:?--bin needs a file}; shift ;;
     --from) FROM=${2:?--from needs an address}; shift ;;
     --data) DATA=${2:?--data needs a folder}; shift ;;
@@ -275,6 +282,7 @@ system_packages() {
     list=$(need_packages "$id" "$PM" || true)
     for p in $list; do pkgs="$pkgs $(pick "$p")"; done
   done
+  [ -n "${2:-}" ] && pkgs="$pkgs $2"
   pkgs=${pkgs# }
   [ -n "$pkgs" ] || return 0
   if [ "$SKIP" = 1 ]; then say "skipping system packages (--skip-packages): $pkgs"; return 0; fi
@@ -311,9 +319,11 @@ python_libs() {
 # install what is missing (FR-set-33)
 install_needs() {
   lack=$(missing)
-  if [ -z "$lack" ]; then say "everything AnyBot needs is here"; return 0; fi
-  say "missing: $lack"
-  system_packages "$lack"
+  extra=$(build_packages)
+  if [ -z "$lack$extra" ]; then say "everything AnyBot needs is here"; return 0; fi
+  [ -n "$lack" ] && say "missing: $lack"
+  [ -n "$extra" ] && say "to build AnyBot here: $extra"
+  system_packages "$lack" "$extra"
   case " $lack " in *" python_libs "*) python_libs ;; esac
   [ "$DRY" = 1 ] && return 0
   left=$(missing)
@@ -353,29 +363,234 @@ from_release() {
   src="$tmp/anybot"
 }
 
+# ---------- where AnyBot 2 goes ----------
+LIB="$HOME/.local/lib/anybot2"
+CMD="$HOME/.local/bin/anybot"
+APPS="$HOME/.local/share/applications"
+ICON="$HOME/.local/share/icons/hicolor/512x512/apps"
+UNITS="$HOME/.config/systemd/user"
+UNIT=anybot2.service
+SHELL_BIN=
+
+from_source() { [ -z "$BIN" ] && [ -z "$FROM" ] && [ -n "$here" ] && [ -f "$here/crates/app/Cargo.toml" ]; }
+# whether the desktop window can be built: a Mac needs nothing more, Linux the system's WebKit/GTK development files
+can_shell() {
+  { [ "$MODE" = app ] && [ "$DESKTOP" = 1 ] && from_source; } || return 1
+  [ "$OS" = macos ] && return 0
+  command -v pkg-config >/dev/null 2>&1 && pkg-config --exists webkit2gtk-4.1 javascriptcoregtk-4.1 libsoup-3.0
+}
+# what building from this source folder needs from the package manager and is not here (asked with the same one password)
+build_packages() {
+  from_source || return 0
+  out=
+  command -v npm >/dev/null 2>&1 || case $PM in
+    brew) out="$out node" ;;
+    apt-get|dnf|yum|pacman|zypper|apk) out="$out nodejs npm" ;;
+  esac
+  if [ "$OS" = linux ]; then
+    command -v cc >/dev/null 2>&1 || case $PM in
+      apt-get) out="$out build-essential" ;;
+      dnf|yum|zypper) out="$out gcc gcc-c++ make" ;;
+      pacman) out="$out base-devel" ;;
+      apk) out="$out build-base" ;;
+    esac
+    if [ "$MODE" = app ] && [ "$DESKTOP" = 1 ] && ! can_shell; then
+      case $PM in
+        apt-get) out="$out pkg-config libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev" ;;
+        dnf|yum) out="$out pkgconf-pkg-config webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel libxdo-devel" ;;
+        pacman) out="$out pkgconf webkit2gtk-4.1 libappindicator-gtk3 librsvg xdotool" ;;
+      esac
+    fi
+  fi
+  printf '%s\n' "${out# }"
+}
+# Rust for this user only (no password); the version pinned in rust-toolchain.toml comes with it
+ensure_rust() {
+  PATH="$HOME/.cargo/bin:${PATH:-/usr/bin:/bin}"; export PATH
+  command -v cargo >/dev/null 2>&1 && return 0
+  say "installing Rust for this user (rustup, no password)"
+  [ "$DRY" = 1 ] && return 0
+  mkdir -p "$DATA"
+  get https://sh.rustup.rs "$DATA/rustup-init.sh" || die "cannot download rustup from https://sh.rustup.rs"
+  run sh "$DATA/rustup-init.sh" -y --no-modify-path --profile minimal --default-toolchain none || die "installing Rust failed"
+  rm -f "$DATA/rustup-init.sh"
+  (cd "$here" && rustup toolchain install) || die "installing the Rust version in rust-toolchain.toml failed"
+}
+# a Mac builds with Apple's command line tools: macOS installs them from its own window
+ensure_xcode() {
+  [ "$OS" = macos ] || return 0
+  xcode-select -p >/dev/null 2>&1 && return 0
+  run xcode-select --install || true
+  die "macOS is installing its command line tools: finish that window, then run this again"
+}
+put() { run install -m 755 "$1" "$LIB/$2.new" && run mv -f "$LIB/$2.new" "$LIB/$2"; }
+# the `anybot` command (join, reset-password): a link to the host, never over another program
+link_command() {
+  if [ -e "$CMD" ] || [ -L "$CMD" ]; then
+    case "$(readlink "$CMD" 2>/dev/null)" in
+      "$LIB/"*) ;;
+      *) say "left alone: $CMD is another program; AnyBot 2's command is $LIB/anybot-host"; return 0 ;;
+    esac
+  fi
+  run mkdir -p "$HOME/.local/bin"
+  run ln -sfn "$LIB/anybot-host" "$CMD"
+  case ":${PATH:-}:" in *":$HOME/.local/bin:"*) ;; *) say "add $HOME/.local/bin to PATH to type just: anybot" ;; esac
+}
+
 install_binary() {
-  dest="$HOME/.local/bin/anybot"
   src=$BIN
   if [ -z "$src" ] && [ -n "$FROM" ]; then
     if [ "$DRY" = 1 ]; then printf 'would download the program for %s %s from %s/latest.json\n' "$OS" "$ARCH" "${FROM%/}"; return 0; fi
     from_release
   fi
-  if [ -z "$src" ] && [ -n "$here" ] && [ -f "$here/crates/app/Cargo.toml" ]; then
-    command -v cargo >/dev/null 2>&1 && command -v npm >/dev/null 2>&1 \
-      || die "building from source needs cargo (https://rustup.rs) and npm; or pass --bin <file> or --from <release address>"
-    run make -C "$here" release || die "building failed"
+  if [ -z "$src" ] && from_source; then
+    ensure_xcode
+    ensure_rust
+    command -v npm >/dev/null 2>&1 || [ "$DRY" = 1 ] || die "building needs npm (Node.js), which could not be installed; install it, then run this again"
+    if can_shell; then
+      say "building AnyBot and its desktop window (the first time takes a few minutes)"
+      run make -C "$here" desktop || die "building failed"
+      SHELL_BIN="$here/target/desktop/release/anybot-desktop"
+    else
+      say "building AnyBot (the first time takes a few minutes)"
+      run make -C "$here" release || die "building failed"
+    fi
     src="$here/target/release/anybot"
   fi
   if [ -z "$src" ]; then
-    [ -x "$dest" ] && { say "keeping $dest"; return 0; }
+    [ -x "$LIB/anybot-host" ] && { say "keeping $LIB/anybot-host"; link_command; return 0; }
     die "no AnyBot program: pass --bin <file> or --from <release address>"
   fi
-  run mkdir -p "$HOME/.local/bin"
-  run cp "$src" "$dest"
-  run chmod 755 "$dest"
+  run mkdir -p "$LIB"
+  put "$src" anybot-host
+  if [ "$OS" = linux ] && [ -n "$SHELL_BIN" ]; then put "$SHELL_BIN" anybot-desktop; fi
   [ -n "${tmp:-}" ] && rm -rf "$tmp"
-  say "installed $dest"
-  case ":${PATH:-}:" in *":$HOME/.local/bin:"*) ;; *) say "add $HOME/.local/bin to PATH to type just: anybot" ;; esac
+  say "installed $LIB/anybot-host"
+  link_command
+}
+
+# ---------- the app on Linux: app menu, background host, the new version taking over ----------
+sd() {
+  s=$(tool systemctl) || return 1
+  XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" "$s" --user "$@"
+}
+# hosts of this install started by hand (the app without systemd): an upgrade replaces them
+own_host() {
+  pg=$(tool pgrep) || return 0
+  for p in $("$pg" -u "$(id -u)" -x anybot-host 2>/dev/null); do
+    case "$(readlink "/proc/$p/exe" 2>/dev/null)" in "$LIB/anybot-host"*) echo "$p" ;; esac
+  done
+}
+stop_own_hosts() {
+  for p in $(own_host); do
+    say "stopping the running AnyBot 2 (pid $p) to start the new version"
+    kill "$p" 2>/dev/null || true
+    i=0
+    while [ $i -lt 50 ] && kill -0 "$p" 2>/dev/null; do sleep 0.2; i=$((i + 1)); done
+  done
+}
+finish_linux() {
+  if [ "$DRY" = 1 ]; then printf 'would add "AnyBot 2" to the app menu and run the host in the background\n'; return 0; fi
+  mkdir -p "$APPS" "$ICON" "$UNITS"
+  if [ -x "$LIB/anybot-desktop" ] && [ -n "$SHELL_BIN" ]; then
+    rm -f "$LIB/anybot-open"
+    exec_line="\"$LIB/anybot-desktop\""
+    wm_class=anybot-desktop
+  else
+    rm -f "$LIB/anybot-desktop"
+    cat >"$LIB/anybot-open.new" <<'EOF'
+#!/bin/sh
+# "AnyBot 2" without the desktop window: start the host if nothing answers, open it in the browser.
+url=http://127.0.0.1:7700/
+up() { (exec 3<>/dev/tcp/127.0.0.1/7700) 2>/dev/null || curl -s -o /dev/null "$url"; }
+if ! up; then
+  nohup "$(dirname "$0")/anybot-host" >/dev/null 2>&1 &
+  i=0
+  while [ $i -lt 50 ] && ! up; do sleep 0.2; i=$((i + 1)); done
+fi
+exec xdg-open "$url"
+EOF
+    chmod 755 "$LIB/anybot-open.new" && mv -f "$LIB/anybot-open.new" "$LIB/anybot-open"
+    exec_line="\"$LIB/anybot-open\""
+    wm_class=anybot2
+  fi
+  [ -n "$here" ] && [ -f "$here/desktop/icons/icon.png" ] && install -m 644 "$here/desktop/icons/icon.png" "$ICON/anybot2.png"
+  cat >"$APPS/anybot2.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=AnyBot 2
+Comment=Your own AI bots
+Comment[zh_TW]=你的 AI Bot（新版）
+Exec=$exec_line
+Icon=anybot2
+Terminal=false
+Categories=Utility;Office;
+StartupWMClass=$wm_class
+EOF
+  cat >"$UNITS/$UNIT" <<EOF
+[Unit]
+Description=AnyBot 2
+After=network-online.target
+[Service]
+ExecStart="$LIB/anybot-host"
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=default.target
+EOF
+  u=$(tool update-desktop-database) && "$u" "$APPS" 2>/dev/null
+  g=$(tool gtk-update-icon-cache) && "$g" -q "$HOME/.local/share/icons/hicolor" 2>/dev/null
+  # the old version keeps running until it is stopped
+  sd is-active --quiet "$UNIT" 2>/dev/null || stop_own_hosts
+  if sd daemon-reload 2>/dev/null && sd enable "$UNIT" 2>/dev/null && sd restart "$UNIT" 2>/dev/null; then
+    say "done: \"AnyBot 2\" is in your app menu, the host runs in the background (from login): http://localhost:7700"
+  else
+    [ -n "$(own_host)" ] || nohup "$LIB/anybot-host" >/dev/null 2>&1 &
+    say "done: \"AnyBot 2\" is in your app menu (no systemd here: the app starts the host): http://localhost:7700"
+  fi
+}
+
+# ---------- the app on a Mac: it starts at login, in the menu bar, and starts the host ----------
+AGENT="$HOME/Library/LaunchAgents/com.anybot.desktop.plist"
+finish_macos() {
+  app="/Applications/AnyBot 2.app"
+  [ -d "$app" ] || app="$HOME/Applications/AnyBot 2.app"
+  [ -d "$app" ] || { say "done. Start it with: anybot   then open http://localhost:7700"; return 0; }
+  if [ "$DRY" = 1 ]; then printf 'would start "%s" at login\n' "$app"; return 0; fi
+  mkdir -p "$(dirname "$AGENT")"
+  cat >"$AGENT" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.anybot.desktop</string>
+  <key>ProgramArguments</key>
+  <array><string>$app/Contents/MacOS/anybot-desktop</string><string>--background</string></array>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>
+EOF
+  launchctl bootout "gui/$(id -u)" "$AGENT" >/dev/null 2>&1 || true
+  launchctl bootstrap "gui/$(id -u)" "$AGENT" >/dev/null 2>&1 || true
+  say "done: \"AnyBot 2\" is in Applications and starts at login (menu bar): http://localhost:7700"
+}
+
+uninstall() {
+  if [ "$OS" = macos ]; then
+    if [ "$DRY" = 0 ] && [ -f "$AGENT" ]; then
+      launchctl bootout "gui/$(id -u)" "$AGENT" >/dev/null 2>&1 || true
+      rm -f "$AGENT"
+    fi
+    [ -n "$here" ] && [ -f "$here/scripts/uninstall-mac.sh" ] && run sh "$here/scripts/uninstall-mac.sh"
+  fi
+  if [ "$DRY" = 1 ]; then printf 'would remove %s and its app menu entry and service\n' "$LIB"; return 0; fi
+  sd disable --now "$UNIT" >/dev/null 2>&1 || true
+  for p in $(own_host); do kill "$p" 2>/dev/null || true; done
+  [ "$(readlink "$CMD" 2>/dev/null)" = "$LIB/anybot-host" ] && rm -f "$CMD"
+  rm -rf "$LIB"
+  rm -f "$UNITS/$UNIT" "$APPS/anybot2.desktop" "$ICON/anybot2.png"
+  sd daemon-reload >/dev/null 2>&1 || true
+  say "AnyBot 2 removed. Your Bots and chats are still in $DATA."
 }
 
 json_list() {
@@ -390,6 +605,11 @@ REC=hands
 if [ "$MODE" = print ]; then
   printf '{"os":"%s","arch":"%s","manager":"%s","desktop":%s,"recommended":"%s","missing":%s,"modes":["app","hands","needs"],"commands":{"app":"sh install.sh app --yes","hands":"sh install.sh hands <host> <code> --yes","needs":"sh install.sh needs --yes"}}\n' \
     "$OS" "$ARCH" "$PM" "$([ "$DESKTOP" = 1 ] && echo true || echo false)" "$REC" "$(json_list "$(missing)")"
+  exit 0
+fi
+
+if [ "$MODE" = uninstall ]; then
+  uninstall
   exit 0
 fi
 
@@ -408,9 +628,9 @@ install_needs
 install_binary
 
 if [ "$MODE" = app ]; then
-  # the desktop shell (#250) puts its own install next to this one
-  [ -n "$here" ] && [ -f "$here/desktop/install.sh" ] && run sh "$here/desktop/install.sh"
-  say "done. Start it with: anybot   then open http://localhost:7700"
+  if [ "$OS" = linux ]; then finish_linux
+  elif [ -n "$SHELL_BIN" ]; then finish_macos
+  else say "done. Start it with: anybot   then open http://localhost:7700"; fi
   exit 0
 fi
 
@@ -420,7 +640,7 @@ if [ -z "$HOST" ] && [ "$INTERACTIVE" = 1 ]; then
 fi
 if [ -n "$HOST" ] && [ -n "$CODE" ]; then
   log "join $HOST"
-  if [ "$DRY" = 1 ]; then printf 'would run: %s join %s %s\n' "$HOME/.local/bin/anybot" "$HOST" "$CODE"; exit 0; fi
-  exec "$HOME/.local/bin/anybot" join "$HOST" "$CODE"
+  if [ "$DRY" = 1 ]; then printf 'would run: %s join %s %s\n' "$LIB/anybot-host" "$HOST" "$CODE"; exit 0; fi
+  exec "$LIB/anybot-host" join "$HOST" "$CODE"
 fi
 say "done. On the host: Manage > Machines > Add, then here: anybot join <host> <code>"
