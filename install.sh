@@ -5,7 +5,7 @@
 #   sh install.sh app             this computer uses AnyBot itself
 #   sh install.sh hands <host> <code>   this computer works for another AnyBot (`anybot join`)
 #   sh install.sh needs           only what AnyBot needs (browser, LibreOffice, fonts, Python…)
-#   sh install.sh --uninstall     remove AnyBot 2 (your Bots and chats stay)
+#   sh install.sh --uninstall     remove AnyBot (your Bots and chats stay)
 #   sh install.sh --print         installs nothing: this computer as JSON (for programs)
 #
 # For programs, no questions: --yes. Other options:
@@ -20,7 +20,7 @@
 #
 # From this source folder (make install) it builds AnyBot itself, and what building needs comes too:
 # Rust (rustup, for this user), Node.js and, for the desktop window on Linux, WebKit/GTK. On Linux
-# "AnyBot 2" goes in the app menu and the host runs in the background from login; on a Mac the app
+# "AnyBot" goes in the app menu and the host runs in the background from login; on a Mac the app
 # goes in Applications. Windows: install.ps1.
 #
 # What is installed: missing system packages with this computer's package manager (apt-get, dnf,
@@ -363,7 +363,7 @@ from_release() {
   src="$tmp/anybot"
 }
 
-# ---------- where AnyBot 2 goes ----------
+# ---------- where AnyBot goes ----------
 LIB="$HOME/.local/lib/anybot2"
 CMD="$HOME/.local/bin/anybot"
 APPS="$HOME/.local/share/applications"
@@ -429,7 +429,7 @@ link_command() {
   if [ -e "$CMD" ] || [ -L "$CMD" ]; then
     case "$(readlink "$CMD" 2>/dev/null)" in
       "$LIB/"*) ;;
-      *) say "left alone: $CMD is another program; AnyBot 2's command is $LIB/anybot-host"; return 0 ;;
+      *) say "left alone: $CMD is another program; AnyBot's command is $LIB/anybot-host"; return 0 ;;
     esac
   fi
   run mkdir -p "$HOME/.local/bin"
@@ -483,14 +483,14 @@ own_host() {
 }
 stop_own_hosts() {
   for p in $(own_host); do
-    say "stopping the running AnyBot 2 (pid $p) to start the new version"
+    say "stopping the running AnyBot (pid $p) to start the new version"
     kill "$p" 2>/dev/null || true
     i=0
     while [ $i -lt 50 ] && kill -0 "$p" 2>/dev/null; do sleep 0.2; i=$((i + 1)); done
   done
 }
 finish_linux() {
-  if [ "$DRY" = 1 ]; then printf 'would add "AnyBot 2" to the app menu and run the host in the background\n'; return 0; fi
+  if [ "$DRY" = 1 ]; then printf 'would add "AnyBot" to the app menu and run the host in the background\n'; return 0; fi
   mkdir -p "$APPS" "$ICON" "$UNITS"
   if [ -x "$LIB/anybot-desktop" ] && [ -n "$SHELL_BIN" ]; then
     rm -f "$LIB/anybot-open"
@@ -500,7 +500,7 @@ finish_linux() {
     rm -f "$LIB/anybot-desktop"
     cat >"$LIB/anybot-open.new" <<'EOF'
 #!/bin/sh
-# "AnyBot 2" without the desktop window: start the host if nothing answers, open it in the browser.
+# "AnyBot" without the desktop window: start the host if nothing answers, open it in the browser.
 url=http://127.0.0.1:7700/
 up() { (exec 3<>/dev/tcp/127.0.0.1/7700) 2>/dev/null || curl -s -o /dev/null "$url"; }
 if ! up; then
@@ -518,7 +518,7 @@ EOF
   cat >"$APPS/anybot2.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=AnyBot 2
+Name=AnyBot
 Comment=Your own AI bots
 Comment[zh_TW]=你的 AI Bot（新版）
 Exec=$exec_line
@@ -529,7 +529,7 @@ StartupWMClass=$wm_class
 EOF
   cat >"$UNITS/$UNIT" <<EOF
 [Unit]
-Description=AnyBot 2
+Description=AnyBot
 After=network-online.target
 [Service]
 ExecStart="$LIB/anybot-host"
@@ -544,18 +544,18 @@ EOF
   # the old version keeps running until it is stopped
   sd is-active --quiet "$UNIT" 2>/dev/null || stop_own_hosts
   if sd daemon-reload 2>/dev/null && sd enable "$UNIT" 2>/dev/null && sd restart "$UNIT" 2>/dev/null; then
-    say "done: \"AnyBot 2\" is in your app menu, the host runs in the background (from login): http://localhost:7700"
+    say "done: \"AnyBot\" is in your app menu, the host runs in the background (from login): http://localhost:7700"
   else
     [ -n "$(own_host)" ] || nohup "$LIB/anybot-host" >/dev/null 2>&1 &
-    say "done: \"AnyBot 2\" is in your app menu (no systemd here: the app starts the host): http://localhost:7700"
+    say "done: \"AnyBot\" is in your app menu (no systemd here: the app starts the host): http://localhost:7700"
   fi
 }
 
 # ---------- the app on a Mac: it starts at login, in the menu bar, and starts the host ----------
 AGENT="$HOME/Library/LaunchAgents/com.anybot.desktop.plist"
 finish_macos() {
-  app="/Applications/AnyBot 2.app"
-  [ -d "$app" ] || app="$HOME/Applications/AnyBot 2.app"
+  app="/Applications/AnyBot.app"
+  [ -d "$app" ] || app="$HOME/Applications/AnyBot.app"
   [ -d "$app" ] || { say "done. Start it with: anybot   then open http://localhost:7700"; return 0; }
   if [ "$DRY" = 1 ]; then printf 'would start "%s" at login\n' "$app"; return 0; fi
   mkdir -p "$(dirname "$AGENT")"
@@ -573,7 +573,7 @@ finish_macos() {
 EOF
   launchctl bootout "gui/$(id -u)" "$AGENT" >/dev/null 2>&1 || true
   launchctl bootstrap "gui/$(id -u)" "$AGENT" >/dev/null 2>&1 || true
-  say "done: \"AnyBot 2\" is in Applications and starts at login (menu bar): http://localhost:7700"
+  say "done: \"AnyBot\" is in Applications and starts at login (menu bar): http://localhost:7700"
 }
 
 uninstall() {
@@ -591,7 +591,7 @@ uninstall() {
   rm -rf "$LIB"
   rm -f "$UNITS/$UNIT" "$APPS/anybot2.desktop" "$ICON/anybot2.png"
   sd daemon-reload >/dev/null 2>&1 || true
-  say "AnyBot 2 removed. Your Bots and chats are still in $DATA."
+  say "AnyBot removed. Your Bots and chats are still in $DATA."
 }
 
 json_list() {

@@ -88,7 +88,7 @@ ifneq ($(shell uname),Darwin)
 	  echo "make desktop needs the system's WebKit/GTK development files. Install them once:"; \
 	  echo "  Ubuntu/Debian: sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev"; \
 	  echo "  Fedora:        sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel libxdo-devel"; \
-	  echo "(make install works without them: AnyBot 2 then opens in the browser)"; exit 1; }
+	  echo "(make install works without them: AnyBot then opens in the browser)"; exit 1; }
 endif
 
 # Linux: build and install for this user; the app menu gets AnyBot, the host runs as a user service.
@@ -112,12 +112,12 @@ ifeq ($(shell uname),Darwin)
 	# hash), so the switches the user turned on in System Settings still count after a rebuild
 	codesign --force -s - --identifier com.anybot.desktop.host -r='designated => identifier "com.anybot.desktop.host"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app/Contents/MacOS/anybot-host
 	codesign --force -s - --identifier com.anybot.desktop -r='designated => identifier "com.anybot.desktop"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app
-	# put it in 應用程式 as "AnyBot 2" (the old AnyBot.app, if there is one, is left alone); without
+	# put it in 應用程式 as "AnyBot" (an older AnyBot.app there is replaced; a leftover "AnyBot 2.app" removed); without
 	# the rights to /Applications, in the user's own ~/Applications
 	@apps="$(MAC_APPS)"; [ -w "$$apps" ] || { apps="$$HOME/Applications"; mkdir -p "$$apps"; }; \
-	  rm -rf "$$apps/AnyBot 2.app.new" && ditto $(DESKTOP_OUT)/bundle/macos/AnyBot.app "$$apps/AnyBot 2.app.new" && \
-	  rm -rf "$$apps/AnyBot 2.app" && mv "$$apps/AnyBot 2.app.new" "$$apps/AnyBot 2.app" && \
-	  echo "== \"AnyBot 2\" is in $$apps: open it from Launchpad, Spotlight or Finder"
+	  rm -rf "$$apps/AnyBot.app.new" && ditto $(DESKTOP_OUT)/bundle/macos/AnyBot.app "$$apps/AnyBot.app.new" && \
+	  rm -rf "$$apps/AnyBot.app" "$$apps/AnyBot 2.app" && mv "$$apps/AnyBot.app.new" "$$apps/AnyBot.app" && \
+	  echo "== \"AnyBot\" is in $$apps: open it from Launchpad, Spotlight or Finder"
 endif
 
 # The repo's Rust gates on the shell (check-fast runs this when desktop/ changed).

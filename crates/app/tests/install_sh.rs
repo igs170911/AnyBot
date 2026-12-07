@@ -265,7 +265,7 @@ mod fake {
             std::fs::read_to_string(f.home.join(".local/share/applications/anybot2.desktop"))
                 .unwrap();
         assert!(
-            menu.contains("Name=AnyBot 2") && menu.contains("anybot-open"),
+            menu.contains("Name=AnyBot\n") && menu.contains("anybot-open"),
             "{menu}"
         );
         let unit =
@@ -288,7 +288,7 @@ mod fake {
         assert!(text(&o).contains("left alone"), "{}", text(&o));
         let old = std::fs::read_to_string(f.home.join(".local/bin/anybot")).unwrap();
         assert!(old.contains("echo old"));
-        // and uninstall takes AnyBot 2 away, the data stays
+        // and uninstall takes AnyBot away, the data stays
         let o = f.run(&["--uninstall"]);
         assert!(o.status.success(), "{}", text(&o));
         assert!(!f.home.join(".local/lib/anybot2").exists());

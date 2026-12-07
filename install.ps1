@@ -1,6 +1,6 @@
-# AnyBot 2 one-step install on Windows (the same as `sh install.sh app` on Linux and macOS): what building
+# AnyBot one-step install on Windows (the same as `sh install.sh app` on Linux and macOS): what building
 # needs comes by itself (winget: Rust, Node.js, Visual Studio's C++ tools), AnyBot and its desktop window are
-# built from this folder and put in %LOCALAPPDATA%\AnyBot2, "AnyBot 2" goes in the Start menu and starts at
+# built from this folder and put in %LOCALAPPDATA%\AnyBot2, "AnyBot" goes in the Start menu and starts at
 # login (in the tray, it starts the host). Run it again to update.
 #
 #   powershell -ExecutionPolicy Bypass -File install.ps1
@@ -14,7 +14,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $lib = Join-Path $env:LOCALAPPDATA 'AnyBot2'
-$startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'AnyBot 2.lnk'
+$programs = [Environment]::GetFolderPath('Programs')
+$startMenu = Join-Path $programs 'AnyBot.lnk'
+# what an install before the rename left: the shortcut and the login start were called "AnyBot 2"
+$oldStartMenu = Join-Path $programs 'AnyBot 2.lnk'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $host_exe = Join-Path $lib 'anybot-host.exe'
 $shell_exe = Join-Path $lib 'anybot-desktop.exe'
@@ -40,11 +43,11 @@ function User-Path-Without($dir) {
 
 if ($Uninstall) {
   Stop-Own
-  Remove-ItemProperty -Path $runKey -Name 'AnyBot 2' -ErrorAction SilentlyContinue
-  Remove-Item $startMenu -Force -ErrorAction SilentlyContinue
+  Remove-ItemProperty -Path $runKey -Name 'AnyBot', 'AnyBot 2' -ErrorAction SilentlyContinue
+  Remove-Item $startMenu, $oldStartMenu -Force -ErrorAction SilentlyContinue
   Remove-Item $lib -Recurse -Force -ErrorAction SilentlyContinue
   [Environment]::SetEnvironmentVariable('Path', (User-Path-Without $lib), 'User')
-  Say 'AnyBot 2 removed. Your Bots and chats stay.'
+  Say 'AnyBot removed. Your Bots and chats stay.'
   exit 0
 }
 
@@ -124,6 +127,8 @@ $link.TargetPath = $shell_exe
 $link.WorkingDirectory = $lib
 $link.Save()
 # at login: the tray and the host, in the person's own session (so the Bot works on the desktop they see)
-Set-ItemProperty -Path $runKey -Name 'AnyBot 2' -Value "`"$shell_exe`" --background"
+Remove-ItemProperty -Path $runKey -Name 'AnyBot 2' -ErrorAction SilentlyContinue
+Remove-Item $oldStartMenu -Force -ErrorAction SilentlyContinue
+Set-ItemProperty -Path $runKey -Name 'AnyBot' -Value "`"$shell_exe`" --background"
 Start-Process $shell_exe
-Say 'done: "AnyBot 2" is in the Start menu and starts at login: http://localhost:7700'
+Say 'done: "AnyBot" is in the Start menu and starts at login: http://localhost:7700'
