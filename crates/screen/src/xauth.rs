@@ -1,9 +1,14 @@
 //! The X11 cookie handed to the driver: the driver's own lookup can pick another entry of the same display
 //! (an xrdp session writes a hostname entry and a local one with different cookies), so the cookie our own
 //! connection uses is written once more as a wildcard entry in a file of ours, and the driver gets `XAUTHORITY`.
+//! Also the quick hello to a display before connecting for real: a socket nobody serves would wait forever.
 
+use std::io::{Read as _, Write as _};
+use std::os::unix::net::UnixStream;
 use std::path::Path;
+use std::time::Duration;
 
+use x11rb_protocol::connect::Connect;
 use x11rb_protocol::parse_display::parse_display;
 use x11rb_protocol::xauth::{Family, get_auth};
 
@@ -47,8 +52,41 @@ pub fn for_driver(display: Option<&str>, dir: &Path) -> Option<(String, String)>
     Some(("XAUTHORITY".to_owned(), path.to_string_lossy().into_owned()))
 }
 
+/// How long a display may take to answer the hello.
+const HELLO: Duration = Duration::from_secs(2);
+
+/// Whether the X server of display `name` (`:3`) in the socket folder `dir` lets us in within [`HELLO`]: a
+/// socket left for a server that is not there (GNOME keeps one for an Xwayland it starts later) never answers,
+/// and the real connection has no time limit.
+pub fn answers(dir: &Path, name: &str) -> bool {
+    let Ok(parsed) = parse_display(Some(name)) else {
+        return false;
+    };
+    let auth = get_auth(Family::LOCAL, &hostname(), parsed.display)
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    hello(&dir.join(format!("X{}", parsed.display)), auth).is_some()
+}
+
+fn hello(socket: &Path, (name, data): (Vec<u8>, Vec<u8>)) -> Option<()> {
+    let mut stream = UnixStream::connect(socket).ok()?;
+    stream.set_read_timeout(Some(HELLO)).ok()?;
+    stream.set_write_timeout(Some(HELLO)).ok()?;
+    let (mut connect, request) = Connect::with_authorization(name, data);
+    stream.write_all(&request).ok()?;
+    loop {
+        let n = stream.read(connect.buffer()).ok()?;
+        if n == 0 {
+            return None;
+        }
+        if connect.advance(n) {
+            return connect.into_setup().ok().map(|_| ());
+        }
+    }
+}
+
 fn write_private(path: &Path, bytes: &[u8]) -> Option<()> {
-    use std::io::Write as _;
     use std::os::unix::fs::OpenOptionsExt as _;
     let mut f = std::fs::OpenOptions::new()
         .write(true)
@@ -78,6 +116,39 @@ mod tests {
         let dir = anybot_store::scratch::dir("screen-tests", "xauth");
         assert_eq!(for_driver(Some("example.invalid:10"), &dir), None);
         assert!(!dir.join(FILE).exists());
+    }
+
+    #[test]
+    fn a_socket_nobody_serves_is_given_up_on() {
+        let dir = anybot_store::scratch::dir("screen-tests", "xauth-silent");
+        // listening but never accepting: what GNOME's spare X socket does
+        let _silent = std::os::unix::net::UnixListener::bind(dir.join("X7")).unwrap();
+        let start = std::time::Instant::now();
+        assert!(!answers(&dir, ":7"));
+        assert!(start.elapsed() < HELLO * 2);
+    }
+
+    #[test]
+    fn a_missing_socket_or_a_bad_name_does_not_answer() {
+        let dir = anybot_store::scratch::dir("screen-tests", "xauth-missing");
+        assert!(!answers(&dir, ":8"));
+        assert!(!answers(&dir, "not a display"));
+    }
+
+    #[test]
+    fn a_server_that_refuses_us_does_not_answer() {
+        let dir = anybot_store::scratch::dir("screen-tests", "xauth-server");
+        let listener = std::os::unix::net::UnixListener::bind(dir.join("X5")).unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let mut req = [0u8; 12];
+            s.read_exact(&mut req).unwrap();
+            // a refusal: status 0, reason length 2, protocol 11.0, 1 word of reason
+            s.write_all(&[0, 2, 11, 0, 0, 0, 1, 0, b'n', b'o', 0, 0])
+                .unwrap();
+        });
+        assert!(!answers(&dir, ":5"));
+        server.join().unwrap();
     }
 
     #[test]

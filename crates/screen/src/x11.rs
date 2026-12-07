@@ -60,6 +60,18 @@ pub fn probe_display(name: Option<&str>) -> Option<X11> {
     })
 }
 
+impl X11 {
+    /// Whether this X server is a Wayland desktop's Xwayland: XTest there presses only X windows, never the
+    /// Wayland ones, so it cannot drive that desktop.
+    pub fn is_xwayland(&self) -> bool {
+        self.conn
+            .query_extension(b"XWAYLAND")
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .is_some_and(|r| r.present)
+    }
+}
+
 /// Where a keysym is on the keyboard: the key, and whether Shift is held.
 fn find(map: &GetKeyboardMappingReply, first: Keycode, sym: u32) -> Option<(Keycode, bool)> {
     let per = usize::from(map.keysyms_per_keycode).max(1);

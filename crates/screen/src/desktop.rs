@@ -52,7 +52,7 @@ fn platform_input(dir: &Path) -> Result<Found, NotReady> {
     }
     let runtime = locate::runtime_dir();
     // a GNOME/KDE socket found by looking may belong to another session (the seat's Wayland login while
-    // this program runs in a remote X11 desktop): remember it and still try the X display of our own session
+    // this program runs in a remote X11 desktop): remember it and still try the X displays
     let mut other_portal = false;
     if let Some(dir) = &runtime {
         for name in locate::wayland_sockets(dir) {
@@ -70,22 +70,28 @@ fn platform_input(dir: &Path) -> Result<Found, NotReady> {
             }
         }
     }
-    if let Some(x) = x11::probe() {
+    // our own session's display; a portal desktop's Xwayland would press only X windows, not that desktop
+    if let Some(x) = x11::probe().filter(|x| !(other_portal && x.is_xwayland())) {
         let x = Arc::new(x);
         let env = xauth::for_driver(None, dir).into_iter().collect();
         return Ok((Some(x.clone()), Some(x), env));
     }
-    // without a display of our own, the X servers left are that portal desktop's Xwayland: XTest cannot press it
-    if other_portal {
-        return Err(unsupported());
-    }
-    for display in locate::x_displays(std::path::Path::new(locate::X11_DIR)) {
-        if let Some(x) = x11::probe_display(Some(&display)) {
+    // started without a display (a background service, ssh): the first real X server we may drive, such as a
+    // VNC or xrdp desktop; the Xwaylands of Wayland desktops are passed over
+    let x_dir = Path::new(locate::X11_DIR);
+    for display in locate::x_displays(x_dir) {
+        if !xauth::answers(x_dir, &display) {
+            continue;
+        }
+        if let Some(x) = x11::probe_display(Some(&display)).filter(|x| !x.is_xwayland()) {
             let x = Arc::new(x);
             let mut env: Vec<_> = xauth::for_driver(Some(&display), dir).into_iter().collect();
             env.push(("DISPLAY".to_owned(), display));
             return Ok((Some(x.clone()), Some(x), env));
         }
+    }
+    if other_portal {
+        return Err(unsupported());
     }
     let wayland = runtime.map_or_else(
         || "no runtime folder".to_owned(),
