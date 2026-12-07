@@ -514,7 +514,7 @@ EOF
     exec_line="\"$LIB/anybot-open\""
     wm_class=anybot2
   fi
-  [ -n "$here" ] && [ -f "$here/desktop/icons/icon.png" ] && install -m 644 "$here/desktop/icons/icon.png" "$ICON/anybot2.png"
+  if [ -n "$here" ] && [ -f "$here/desktop/icons/icon.png" ]; then install -m 644 "$here/desktop/icons/icon.png" "$ICON/anybot2.png"; fi
   cat >"$APPS/anybot2.desktop" <<EOF
 [Desktop Entry]
 Type=Application
@@ -538,8 +538,9 @@ RestartSec=5
 [Install]
 WantedBy=default.target
 EOF
-  u=$(tool update-desktop-database) && "$u" "$APPS" 2>/dev/null
-  g=$(tool gtk-update-icon-cache) && "$g" -q "$HOME/.local/share/icons/hicolor" 2>/dev/null
+  # best effort (gtk-update-icon-cache fails where the folder has no index.theme): never the end of the install
+  u=$(tool update-desktop-database) && { "$u" "$APPS" 2>/dev/null || true; }
+  g=$(tool gtk-update-icon-cache) && { "$g" -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true; }
   # the old version keeps running until it is stopped
   sd is-active --quiet "$UNIT" 2>/dev/null || stop_own_hosts
   if sd daemon-reload 2>/dev/null && sd enable "$UNIT" 2>/dev/null && sd restart "$UNIT" 2>/dev/null; then

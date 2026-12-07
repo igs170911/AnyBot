@@ -60,8 +60,14 @@ file-size:
 	@git ls-files -co --exclude-standard '*.rs' '*.ts' '*.tsx' | xargs -r wc -l | awk -v m=$(MAX_LINES) '$$2 != "total" && $$1 > m { print "over " m " lines: " $$2; bad = 1 } END { exit bad }'
 
 # One executable with the web page inside: the same file is the host and, on another computer, the hand (`anybot join`).
-release:
+# the web page is built again only when its sources changed: a new web/dist makes the biggest crate (server) compile again
+WEB_SOURCES := $(shell find web/src web/public web/sw -type f 2>/dev/null) web/index.html web/package.json web/package-lock.json web/vite.config.ts web/swPlugin.ts web/tsconfig.json web/scripts/compress.mjs
+WEB_BUILT := target/web.built
+$(WEB_BUILT): $(WEB_SOURCES)
 	cd web && ../scripts/web-deps.sh && npm run build
+	@mkdir -p target && touch $@
+
+release: $(WEB_BUILT)
 	cargo build --release -p anybot-app
 	@echo "built: $(CURDIR)/target/release/anybot"
 
