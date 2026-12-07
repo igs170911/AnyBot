@@ -40,6 +40,13 @@ export const machines: Messages["machines"] = {
       "this Mac has not let “{app}” see and use the screen yet: in the window that pops up, press “Open System Settings” and turn on the switch of “{app}”; no window? Press “Open permission settings” in this row's menu",
     input_unsupported:
       "mouse and keyboard control is not supported on this desktop ({desktop}) yet",
+    portal_declined:
+      "the desktop's “Allow remote control” window was not allowed; Retry asks again",
+    portal_no_answer:
+      "the desktop's “Allow remote control” window has not been answered; Retry asks again",
+    portal_missing:
+      "this desktop has no remote desktop service (xdg-desktop-portal), so the mouse and keyboard cannot be controlled",
+    portal_failed: "the desktop's remote control did not start ({why})",
     driver_failed: "the driver did not answer ({why})",
     user_active: "you are moving the mouse, so the Bot paused",
     no_background: "this machine cannot work in the background",

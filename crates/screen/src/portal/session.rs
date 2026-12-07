@@ -1,0 +1,225 @@
+//! The RemoteDesktop portal session on its own thread and runtime: started
+//! once (the desktop's permission window, or its remembered answer), then
+//! every batch of steps is sent in order until the `Portal` is dropped.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::SyncSender;
+use std::time::Duration;
+
+use ashpd::desktop::remote_desktop::{
+    Axis, DeviceType, KeyState, RemoteDesktop, SelectDevicesOptions, StartOptions,
+};
+use ashpd::desktop::screencast::{Screencast, SelectSourcesOptions, SourceType};
+use ashpd::desktop::{PersistMode, ResponseError, Session};
+use ashpd::zbus::{Connection, connection::Builder};
+use serde_json::json;
+use tokio::sync::mpsc::UnboundedReceiver;
+
+use super::{Job, Op, Started};
+use crate::backend::NotReady;
+use crate::locate;
+
+/// The session and the stream node the pointer is placed on.
+struct Open {
+    remote: RemoteDesktop,
+    session: Session<RemoteDesktop>,
+    node: u32,
+}
+
+/// Why the portal cannot be used, from one of its errors.
+fn reason(e: &ashpd::Error) -> NotReady {
+    match e {
+        ashpd::Error::Response(ResponseError::Cancelled) => NotReady::new("portal_declined"),
+        ashpd::Error::PortalNotFound(_) => NotReady::new("portal_missing"),
+        other => NotReady::with("portal_failed", json!({"why": other.to_string()})),
+    }
+}
+
+/// The user's session bus; a program not started from the desktop finds it in the runtime folder.
+async fn connect() -> Result<Connection, NotReady> {
+    if let Ok(c) = Connection::session().await {
+        return Ok(c);
+    }
+    let dir = locate::runtime_dir().ok_or_else(|| NotReady::new("portal_missing"))?;
+    let address = format!("unix:path={}", dir.join("bus").display());
+    let failed =
+        |e: ashpd::zbus::Error| NotReady::with("portal_failed", json!({"why": e.to_string()}));
+    Builder::address(address.as_str())
+        .map_err(failed)?
+        .build()
+        .await
+        .map_err(failed)
+}
+
+fn read_token(path: Option<&Path>) -> Option<String> {
+    let t = std::fs::read_to_string(path?).ok()?;
+    let t = t.trim();
+    (!t.is_empty()).then(|| t.to_owned())
+}
+
+/// Ask for the keyboard and the pointer on one monitor; the stream gives the pointer its coordinates.
+async fn open(token: Option<&Path>) -> Result<(Open, Started), NotReady> {
+    let conn = connect().await?;
+    let missing = |_: ashpd::Error| NotReady::new("portal_missing");
+    let remote = RemoteDesktop::with_connection(conn.clone())
+        .await
+        .map_err(missing)?;
+    let cast = Screencast::with_connection(conn).await.map_err(missing)?;
+    let wanted = DeviceType::Keyboard | DeviceType::Pointer;
+    let have = remote.available_device_types().await.map_err(missing)?;
+    if !have.contains(wanted) {
+        return Err(NotReady::new("portal_missing"));
+    }
+    let session = remote
+        .create_session(Default::default())
+        .await
+        .map_err(|e| reason(&e))?;
+    let saved = read_token(token);
+    let devices = SelectDevicesOptions::default()
+        .set_devices(wanted)
+        .set_persist_mode(PersistMode::ExplicitlyRevoked)
+        .set_restore_token(saved.as_deref());
+    let sources = SelectSourcesOptions::default()
+        .set_sources(ashpd::enumflags2::BitFlags::from(SourceType::Monitor))
+        .set_multiple(false);
+    let started = async {
+        remote.select_devices(&session, devices).await?.response()?;
+        cast.select_sources(&session, sources).await?.response()?;
+        remote
+            .start(&session, None, StartOptions::default())
+            .await?
+            .response()
+    }
+    .await
+    .map_err(|e| reason(&e))?;
+    if let (Some(path), Some(t)) = (token, started.restore_token()) {
+        // without it the user is asked again next time; nothing else depends on it
+        let _ = std::fs::write(path, t);
+    }
+    if !started.devices().contains(wanted) {
+        return Err(NotReady::new("portal_declined"));
+    }
+    let stream = started
+        .streams()
+        .first()
+        .ok_or_else(|| NotReady::with("portal_failed", json!({"why": "no screen was shared"})))?;
+    let ready = Started {
+        size: stream.size(),
+    };
+    let node = stream.pipe_wire_node_id();
+    Ok((
+        Open {
+            remote,
+            session,
+            node,
+        },
+        ready,
+    ))
+}
+
+fn state(down: bool) -> KeyState {
+    if down {
+        KeyState::Pressed
+    } else {
+        KeyState::Released
+    }
+}
+
+/// Send the steps of one batch in order, each answered before the next.
+async fn play(o: &Open, ops: &[Op]) -> Result<(), String> {
+    let (r, s) = (&o.remote, &o.session);
+    for op in ops {
+        let sent = match *op {
+            Op::Move(x, y) => {
+                r.notify_pointer_motion_absolute(s, o.node, x, y, Default::default())
+                    .await
+            }
+            Op::Button(b, down) => {
+                r.notify_pointer_button(s, b, state(down), Default::default())
+                    .await
+            }
+            Op::Scroll(n) => {
+                r.notify_pointer_axis_discrete(s, Axis::Vertical, n, Default::default())
+                    .await
+            }
+            Op::Key(k, down) => {
+                r.notify_keyboard_keysym(s, k, state(down), Default::default())
+                    .await
+            }
+            Op::Wait(ms) => {
+                tokio::time::sleep(Duration::from_millis(ms)).await;
+                Ok(())
+            }
+        };
+        sent.map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+async fn serve(
+    token: Option<PathBuf>,
+    ready: &SyncSender<Result<Started, NotReady>>,
+    mut jobs: UnboundedReceiver<Job>,
+) {
+    let (open, started) = match open(token.as_deref()).await {
+        Ok(o) => o,
+        Err(why) => {
+            let _ = ready.send(Err(why));
+            return;
+        }
+    };
+    // the caller gave up waiting for the answer: the session is closed again (the token is kept)
+    if ready.send(Ok(started)).is_ok() {
+        while let Some((ops, reply)) = jobs.recv().await {
+            let _ = reply.send(play(&open, &ops).await);
+        }
+    }
+    let _ = open.session.close().await;
+}
+
+/// The thread's body: its own runtime, the session, then the batches until the sender is dropped.
+pub(super) fn run(
+    token: Option<PathBuf>,
+    ready: &SyncSender<Result<Started, NotReady>>,
+    jobs: UnboundedReceiver<Job>,
+) {
+    match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt.block_on(serve(token, ready, jobs)),
+        Err(e) => {
+            let _ = ready.send(Err(NotReady::with(
+                "portal_failed",
+                json!({"why": e.to_string()}),
+            )));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saying_no_is_declined_and_other_errors_carry_their_reason() {
+        let no = reason(&ashpd::Error::Response(ResponseError::Cancelled));
+        assert_eq!(no.code, "portal_declined");
+        let other = reason(&ashpd::Error::Response(ResponseError::Other));
+        assert_eq!(other.code, "portal_failed");
+        assert!(other.params["why"].is_string());
+    }
+
+    #[test]
+    fn the_saved_token_is_read_trimmed_and_an_empty_one_is_none() {
+        let dir = anybot_store::scratch::path("screen-tests", "portal-token");
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("token");
+        std::fs::write(&file, "abc\n").unwrap();
+        assert_eq!(read_token(Some(&file)).as_deref(), Some("abc"));
+        std::fs::write(&file, " \n").unwrap();
+        assert_eq!(read_token(Some(&file)), None);
+        assert_eq!(read_token(None), None);
+        assert_eq!(read_token(Some(&dir.join("absent"))), None);
+    }
+}
