@@ -1,4 +1,4 @@
-.PHONY: install uninstall desktop desktop-check desktop-test real-desktop paid release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
+.PHONY: install uninstall desktop desktop-deps desktop-check desktop-test real-desktop paid release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -75,6 +75,16 @@ else
 DESKTOP_BUNDLE := --no-bundle
 endif
 
+# Linux: the shell links the system's WebKit/GTK (cannot be built in): say what to install before building
+desktop-deps:
+ifneq ($(shell uname),Darwin)
+	@pkg-config --exists webkit2gtk-4.1 javascriptcoregtk-4.1 libsoup-3.0 2>/dev/null || { \
+	  echo "make desktop needs the system's WebKit/GTK development files. Install them once:"; \
+	  echo "  Ubuntu/Debian: sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev"; \
+	  echo "  Fedora:        sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel libxdo-devel"; \
+	  echo "(make install works without them: AnyBot 2 then opens in the browser)"; exit 1; }
+endif
+
 $(TAURI):
 	cargo install tauri-cli --version =$(TAURI_CLI_VERSION) --locked --root $(CURDIR)/target/tools
 
@@ -90,7 +100,7 @@ uninstall:
 DESKTOP_OUT := $(CURDIR)/target/desktop/release
 # where a Mac's build is put (make desktop MAC_APPS=<dir> to try it elsewhere)
 MAC_APPS ?= /Applications
-desktop: $(TAURI) release
+desktop: desktop-deps $(TAURI) release
 	cd desktop && $(TAURI) build $(DESKTOP_BUNDLE)
 	install -m 755 target/release/anybot $(DESKTOP_OUT)/anybot-host
 ifeq ($(shell uname),Darwin)
