@@ -170,6 +170,25 @@ fn the_step_limit_pauses_with_a_limit_card_and_resolving_removes_it() {
     assert_eq!(v.card, None);
 }
 
+// #670: a step handed to the person says which picture to open
+#[test]
+fn a_handed_over_step_carries_the_picture_to_open() {
+    let v = view(vec![(
+        "loop.paused",
+        json!({"kind": "ask", "id": "h1", "question": "q", "choices": [], "deadline_ms": 9, "show": "browser"}),
+    )]);
+    assert_eq!(
+        v.card,
+        Some(Card::Ask {
+            id: "h1".into(),
+            question: "q".into(),
+            choices: vec![],
+            deadline_ms: 9,
+            show: Some("browser".into()),
+        })
+    );
+}
+
 #[test]
 fn a_stuck_pause_carries_what_the_bot_tried_and_needs() {
     let v = view(vec![(

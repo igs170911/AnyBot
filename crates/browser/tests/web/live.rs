@@ -22,6 +22,14 @@ async fn a_watcher_gets_frames_of_the_tab_and_none_after_it_leaves() {
     let browser = c.browser();
     assert!(browser.live_page(c.setup.thread).await.is_some());
     assert!(browser.live_page(c.setup.thread + 99).await.is_none());
+    // a step handed to the person on this page is watched through its words (#670)
+    let seen = anybot_tools::BrowserPage::text(browser, c.setup.thread).await;
+    assert!(seen.is_some_and(|t| t.contains("Welcome")));
+    assert!(
+        anybot_tools::BrowserPage::text(browser, c.setup.thread + 99)
+            .await
+            .is_none()
+    );
     let mut cast = browser.watch(&page).await.expect("start the screencast");
     let frame = cast.next(Duration::from_secs(2)).await;
     let frame = frame.expect("a frame arrives");

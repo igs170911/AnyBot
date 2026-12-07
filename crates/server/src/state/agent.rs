@@ -29,6 +29,26 @@ pub(super) fn embedder(data_dir: &std::path::Path) -> Arc<dyn anybot_tools::Embe
     Arc::new(anybot_embed::LocalEmbedder::new(data_dir))
 }
 
+/// The screen tools, each holding the screen while it works, and the step only the person can do: on
+/// the Bot's own tab or a screen, with the card opening that picture and closing by itself when it is
+/// done (#562, #670).
+fn screen_tools(
+    screen: &Screen,
+    browser: &Browser,
+    hold: &ScreenHold,
+    questions: &anybot_tools::Questions,
+    gate: &PermissionGate,
+) -> Vec<Arc<dyn anybot_tools::Tool>> {
+    let check = gate.permit_check();
+    let mut tools: Vec<_> = screen
+        .tools(&check)
+        .into_iter()
+        .map(|t| HeldComputer::wrap(t, hold))
+        .collect();
+    tools.extend(screen.hand_over_tools(questions.clone(), Arc::new(browser.clone()), &check));
+    tools
+}
+
 pub(super) fn make_agent(
     db: &Db,
     vault: &Vault,
@@ -71,14 +91,7 @@ pub(super) fn make_agent(
         .with_tools(files.tools())
         .with_tools(memory.tools())
         .with_tools(browser.tools(&gate.permit_check()))
-        .with_tools(
-            screen
-                .tools(&gate.permit_check())
-                .into_iter()
-                .map(|t| HeldComputer::wrap(t, hold)),
-        )
-        // a step only the person can do, with the card closing by itself when it is done (#562)
-        .with_tools(screen.hand_over_tools(questions.clone(), &gate.permit_check()))
+        .with_tools(screen_tools(screen, browser, hold, &questions, gate))
         .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold, browser)))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,

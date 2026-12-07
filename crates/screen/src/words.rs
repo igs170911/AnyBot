@@ -269,10 +269,12 @@ pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
 }
 
 /// `hand_over_computer` (#562): the tool, its arguments and what it says when the person is done.
-pub const HAND_DESC: &str = "請使用者在螢幕上親手做一步：只用在登入、驗證碼（含拼圖、簡訊、email；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、送出後收不回的事。先把畫面帶到那一步（打開那一頁、點到要輸入的地方）再呼叫；他做完你會自動收到新畫面，接著做。其他事情自己決定，不要找使用者。";
-pub const HAND_INSTRUCTION: &str = "要使用者做什麼，一句話（例如：請在右邊的視窗輸入簡訊驗證碼）";
-pub const HAND_DONE_WHEN: &str =
-    "做完之後畫面上會出現的字（例如「註冊完成」「訂單已成立」、或下一頁的標題）；看到就自動接著做";
+pub const HAND_DESC: &str = "請使用者親手做一步：只用在登入、驗證碼（含拼圖、簡訊、email；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、送出後收不回的事。先把那一頁帶到那一步再呼叫。問題卡會替他打開那個畫面：卡在你自己的瀏覽器（browser）裡的頁面，where 寫 browser；在桌面的程式或使用者自己的瀏覽器，where 寫 screen；不寫就用你最後操作的那一個。他做完你會自動收到新的頁面或畫面，接著做。其他事情自己決定，不要找使用者。";
+pub const HAND_INSTRUCTION: &str =
+    "要使用者做什麼，一句白話，不提工具名稱（例如：搜尋網站跳出驗證，請在右邊打開的頁面完成驗證）";
+pub const HAND_WHERE: &str =
+    "要他做的地方：browser＝你自己的瀏覽器裡的頁面，screen＝桌面；不寫就用你最後操作的那一個";
+pub const HAND_DONE_WHEN: &str = "做完之後頁面或畫面上會出現的字（例如「註冊完成」「訂單已成立」、或下一頁的標題）；看到就自動接著做";
 pub const HAND_DONE: &str = "我完成了";
 /// What separates the ways a `done_when` says the screen could look ("A或B", "A、B", "A/B").
 pub const DONE_WHEN_OR: &[char] = &['或', '、', '，', ',', '/', '／'];

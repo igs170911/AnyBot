@@ -176,7 +176,13 @@ impl Eval {
         let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
         let tool = screen.tools(&check).remove(0);
         let questions = anybot_tools::Questions::default();
-        let hand = screen.hand_over_tools(questions.clone(), &check).remove(0);
+        let hand = screen
+            .hand_over_tools(
+                questions.clone(),
+                Arc::new(anybot_tools::NoBrowserPage),
+                &check,
+            )
+            .remove(0);
         eprintln!("presser: {}; report in {}", native.presser(), dir.display());
         Self {
             name: name.to_owned(),

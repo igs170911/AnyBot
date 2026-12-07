@@ -261,6 +261,7 @@ const LOOP: [EventDef; 7] = [
             opt("question", Str),
             opt("choices", Strs),
             opt("deadline_ms", Int),
+            opt("show", Str),
         ],
     ),
     ev(

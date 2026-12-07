@@ -47,6 +47,10 @@ async fn the_card_shows_the_question_and_the_answer_comes_back_as_the_result() {
     assert_eq!(card["question"], "要部署到哪裡？");
     assert_eq!(card["choices"], json!(["正式機", "測試機"]));
     assert!(card["deadline_ms"].as_i64().unwrap() > 0);
+    assert!(
+        card.get("show").is_none(),
+        "a plain question opens no picture"
+    );
     assert!(q.answer(s.thread, "測試機，但先備份".into()));
     let out = run.await.unwrap();
     assert_eq!(
@@ -162,9 +166,18 @@ async fn a_card_closes_by_itself_when_what_it_waits_for_is_seen() {
         "註冊完成".to_owned()
     };
     let got = q
-        .ask_card_until("請輸入驗證碼".into(), vec!["我完成了".into()], ctx, seen)
+        .ask_card_until(
+            "請輸入驗證碼".into(),
+            vec!["我完成了".into()],
+            Some("browser".into()),
+            ctx,
+            seen,
+        )
         .await;
     assert_eq!(got, Ok(("註冊完成".to_owned(), true)));
+    // the card says which picture to open for the person (#670)
+    let card = until(&s, "loop.paused", 1).await.remove(0);
+    assert_eq!(card["show"], "browser");
     let done = until(&s, "loop.resolved", 1).await.remove(0);
     assert_eq!(
         done,

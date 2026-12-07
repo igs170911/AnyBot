@@ -66,6 +66,7 @@ export function cardOf(b: Body): LoopCard | null {
       question: str(b.question),
       choices: Array.isArray(b.choices) ? b.choices.map(str) : [],
       deadline_ms: num(b.deadline_ms),
+      show: typeof b.show === "string" ? b.show : null,
     };
   if (b.kind !== "stuck") return null;
   return {

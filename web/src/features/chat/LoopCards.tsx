@@ -5,11 +5,11 @@ import {
   MonitorPlay,
   RotateCcw,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { t, useT } from "../../i18n";
 import type { LoopCard, ResumeTool } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
-import { openLive } from "../../lib/liveStore";
+import { openLive, showLive } from "../../lib/liveStore";
 import type { Decision } from "../../lib/loopApi";
 import { threadLiveApi } from "../../lib/threadLive";
 import { Button } from "../../ui/Button";
@@ -153,8 +153,19 @@ export function AskCard(props: {
   // a question asked while the Bot has a picture (a page or a screen) may be about it (a login): the
   // drawer opens once, with this card; the button opens it again after the person closed it
   const [hasLive, setHasLive] = useState(false);
+  // a step handed to the person names its picture (the Bot's tab, or a screen): that one opens (#670)
+  const show = card.show ?? null;
+  const openIt = useCallback(
+    () => (show ? showLive(show) : openLive()),
+    [show],
+  );
   useEffect(() => {
     if (!threadId) return;
+    if (show) {
+      setHasLive(true);
+      openIt();
+      return;
+    }
     threadLiveApi
       .get(threadId)
       .then((s) => {
@@ -163,7 +174,7 @@ export function AskCard(props: {
         openLive();
       })
       .catch(() => undefined);
-  }, [threadId]);
+  }, [threadId, show, openIt]);
   const title = t("chat.loop.askTitle", { name: props.botName });
   const answer = (a: string) => onDecide({ decision: "answer", text: a });
   return (
@@ -181,7 +192,7 @@ export function AskCard(props: {
         ) : null}
         {hasLive ? (
           <div className="ask-live">
-            <Button size="sm" onClick={openLive}>
+            <Button size="sm" onClick={openIt}>
               <MonitorPlay size={16} aria-hidden="true" />
               {t("threads.live.open")}
             </Button>

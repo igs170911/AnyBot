@@ -116,7 +116,12 @@ choices: Array<string>,
 /**
  * When it stops waiting.
  */
-deadline_ms: number, };
+deadline_ms: number, 
+/**
+ * The picture the card opens for the person (`browser`, `screen:<machine id>`), when the
+ * Bot hands a step over on it (#670).
+ */
+show?: string | null, };
 
 export type LoopView = { 
 /**

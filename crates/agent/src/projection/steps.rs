@@ -93,6 +93,10 @@ pub enum Card {
         choices: Vec<String>,
         /// When it stops waiting.
         deadline_ms: i64,
+        /// The picture the card opens for the person (`browser`, `screen:<machine id>`), when the
+        /// Bot hands a step over on it (#670).
+        #[ts(optional = nullable)]
+        show: Option<String>,
     },
 }
 
@@ -219,6 +223,7 @@ fn card_of(b: &Value) -> Option<Card> {
             question: text(b, "question"),
             choices: list(b, "choices"),
             deadline_ms: b.get("deadline_ms").and_then(Value::as_i64).unwrap_or(0),
+            show: b.get("show").and_then(Value::as_str).map(str::to_owned),
         }),
         _ => None,
     }

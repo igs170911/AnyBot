@@ -74,6 +74,7 @@ describe("loop events", () => {
         question: "部署到哪裡？",
         choices: ["正式機", "測試機"],
         deadline_ms: 9,
+        show: "screen:1",
       }),
     ]);
     expect(bot(asked).card).toEqual({
@@ -82,6 +83,7 @@ describe("loop events", () => {
       question: "部署到哪裡？",
       choices: ["正式機", "測試機"],
       deadline_ms: 9,
+      show: "screen:1",
     });
     const done = run([
       start(),

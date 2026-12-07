@@ -47,7 +47,7 @@ export type JobStartedBody = { id: number; command: string };
 /** `job.ended` (v1): a background command ended */
 export type JobEndedBody = { id: number; command: string; exit: number; secs: number; by: string | null; started_seq: number | null };
 /** `loop.paused` (v1): the turn waits at a card: step limit, stuck, or a question to the person */
-export type LoopPausedBody = { kind: "limit" | "stuck" | "ask"; steps?: number | null; limit?: number | null; reason?: string | null; summary?: string | null; tried?: string | null; why?: string | null; methods?: string[] | null; need?: string | null; id?: string | null; question?: string | null; choices?: string[] | null; deadline_ms?: number | null };
+export type LoopPausedBody = { kind: "limit" | "stuck" | "ask"; steps?: number | null; limit?: number | null; reason?: string | null; summary?: string | null; tried?: string | null; why?: string | null; methods?: string[] | null; need?: string | null; id?: string | null; question?: string | null; choices?: string[] | null; deadline_ms?: number | null; show?: string | null };
 /** `loop.resolved` (v1): the card was answered */
 export type LoopResolvedBody = { kind: string; decision: string; id?: string | null };
 /** `loop.auto` (v1): the card was answered by itself */

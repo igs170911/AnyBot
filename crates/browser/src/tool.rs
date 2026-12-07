@@ -87,6 +87,7 @@ const NOTES: &[Note] = &[
     Note::plain(words::NOTE_REREAD),
     Note::with(&["web_fetch"], words::NOTE_FETCH),
     Note::plain(words::NOTE_LOGIN),
+    Note::with(&["hand_over_computer"], words::NOTE_HANDOFF),
 ];
 
 impl Tool for BrowserTool {
@@ -131,5 +132,22 @@ impl Browser {
             Arc::new(crate::fetch::WebFetch::new(self.gate()).with_browser(self.clone()));
         let search: Arc<dyn Tool> = Arc::new(crate::search::WebSearch::new(self.clone()));
         anybot_tools::guarded(vec![tool, fetch, search], check)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // #670: a captcha in the Bot's own tab is handed over with that tab, not left to a plain question
+    #[test]
+    fn a_login_or_captcha_in_the_tab_is_handed_over_with_the_tab_open() {
+        let hand = NOTES
+            .iter()
+            .find(|n| n.needs == ["hand_over_computer"])
+            .map(|n| n.text)
+            .unwrap_or_default();
+        assert!(hand.contains("where 寫 browser") && hand.contains("done_when"));
+        assert!(NOTES.iter().all(|n| !n.text.contains("ask_user")));
     }
 }

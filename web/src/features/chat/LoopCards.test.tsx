@@ -164,4 +164,41 @@ describe("the question card and the Bot's picture", () => {
     ).toBeNull();
     expect(screen.getByTestId("live").textContent).toContain('"open":false');
   });
+
+  // #670: a captcha in the Bot's own tab opens that tab, even when the Bot last looked at the screen
+  it("opens_the_picture_a_handed_over_step_names", async () => {
+    const api = fakeApi({
+      "GET /threads/:id/live": {
+        current: "screen",
+        browser: null,
+        screen: null,
+      },
+    });
+    render(
+      <>
+        <TurnCard
+          card={{ ...ask(["我完成了", "跳過"]), show: "browser" }}
+          turnId={1}
+          threadId={5}
+          botName="小幫手"
+          onDecide={vi.fn()}
+        />
+        <Probe />
+      </>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("live").textContent).toContain(
+        '"open":true,"pick":"browser"',
+      ),
+    );
+    expect(api.called("GET /threads/:id/live")).toHaveLength(0);
+    act(() => closeLive());
+    fireEvent.click(
+      screen.getByRole("button", { name: t("threads.live.open") }),
+    );
+    expect(screen.getByTestId("live").textContent).toContain(
+      '"pick":"browser"',
+    );
+    closeLive();
+  });
 });
