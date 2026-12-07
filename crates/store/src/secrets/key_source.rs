@@ -8,6 +8,9 @@ use zeroize::Zeroize;
 
 use crate::error::{Error, Result};
 
+/// How long the keyring may take to answer before it counts as not there.
+const KEYRING_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// Length of the master key in bytes.
 pub const KEY_LEN: usize = 32;
 
@@ -151,13 +154,34 @@ impl KeyringSource {
         }
     }
 
-    fn entry(&self) -> std::result::Result<keyring::Entry, keyring::Error> {
-        keyring::Entry::new("anybot", &self.account)
+    /// Runs `f` on the keyring entry, giving up after [`KEYRING_WAIT`]: a locked keyring asks for its
+    /// password on a screen nobody may be looking at (a background service on a computer that logs in
+    /// by itself), and would hold the host's start forever. The given-up call is left to end by itself.
+    fn with_entry<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(&keyring::Entry) -> std::result::Result<T, keyring::Error> + Send + 'static,
+    ) -> std::result::Result<T, keyring::Error> {
+        let account = self.account.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("anybot-keyring".into())
+            .spawn(move || {
+                let _ = tx.send(keyring::Entry::new("anybot", &account).and_then(|e| f(&e)));
+            })
+            .map_err(|e| keyring::Error::PlatformFailure(Box::new(e)))?;
+        rx.recv_timeout(KEYRING_WAIT).unwrap_or_else(|_| {
+            Err(keyring::Error::NoStorageAccess(Box::new(
+                std::io::Error::new(
+                    ErrorKind::TimedOut,
+                    "the keyring did not answer (locked, waiting for its password?)",
+                ),
+            )))
+        })
     }
 
     /// `Err` when there is no usable keyring; `Ok(None)` when it has no key.
     fn read_raw(&self) -> std::result::Result<Option<String>, keyring::Error> {
-        match self.entry()?.get_password() {
+        match self.with_entry(keyring::Entry::get_password) {
             Ok(p) => Ok(Some(p)),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(e),
@@ -180,8 +204,8 @@ impl KeySource for KeyringSource {
     fn create(&self, key: &Key) -> Result<()> {
         let fail =
             |e: keyring::Error| Error::master_key("keyring_unusable", &[("why", &e.to_string())]);
-        self.entry()
-            .and_then(|e| e.set_password(&to_hex(key)))
+        let hex = to_hex(key);
+        self.with_entry(move |e| e.set_password(&hex))
             .map_err(fail)?;
         // Prove it was really stored before anything gets encrypted with it.
         match self.read_raw().map_err(fail)? {
