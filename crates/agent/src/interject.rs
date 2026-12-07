@@ -6,7 +6,7 @@ mod tests;
 use anybot_store::{NewEvent, Thread};
 use serde_json::{Value, json};
 
-use crate::agent::Agent;
+use crate::agent::{Agent, Decision, lock};
 use crate::error::Result;
 use crate::projection::queue_of;
 
@@ -96,6 +96,18 @@ impl Agent {
             let mut e = thread_event(&thread, "interject.queued", &body);
             e.client_id = Some(client_id);
             let (seq, new) = self.db().append_if_new(e).await?;
+            // a turn waiting at a card reads nothing else: what the person writes is the answer to it
+            if new
+                && files.is_empty()
+                && canvas.is_none()
+                && self.answer_card(&thread, &active, seq, &text).await?
+            {
+                return Ok(SendOutcome {
+                    seq,
+                    queued: false,
+                    duplicate: false,
+                });
+            }
             // A turn that is running tools reads this at its next step; one
             // that is only writing is stopped and this runs next.
             if new && mode == SendMode::Now && !in_loop(&active) {
@@ -131,6 +143,37 @@ impl Agent {
             queued: false,
             duplicate: !new,
         })
+    }
+
+    /// The turn waits at a card (the Bot's question, the step limit, being stuck): the message `seq` the person just
+    /// wrote becomes the answer, shown as their message. Without this it waited in the queue for the end of a turn
+    /// that was itself waiting for them. `false` when no card waits.
+    async fn answer_card(
+        &self,
+        thread: &Thread,
+        active: &crate::agent::Active,
+        seq: u64,
+        text: &str,
+    ) -> Result<bool> {
+        let answered = self
+            .toolbox()
+            .questions()
+            .answer(thread.id, text.to_owned())
+            || lock(&active.decision)
+                .take()
+                .is_some_and(|tx| tx.send(Decision::Teach(text.to_owned())).is_ok());
+        if answered {
+            let db = self.db();
+            db.append(thread_event(
+                thread,
+                "interject.promoted",
+                &json!({ "queue_seq": seq }),
+            ))
+            .await?;
+            let body = json!({ "text": text, "from_queue": seq, "interjected": true });
+            db.append(thread_event(thread, "chat.user", &body)).await?;
+        }
+        Ok(answered)
     }
 
     /// Stop the running turn. The messages still waiting in the queue were

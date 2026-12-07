@@ -166,3 +166,45 @@ async fn stop_while_asking_ends_the_turn_and_closes_the_card() {
     assert_eq!(card_of(&l).await, None);
     assert!(!l.agent.decide(l.thread, Decision::Answer("晚了".into())));
 }
+
+// a message written while the Bot waits at its question is the answer (it waited in the queue for the end of a turn
+// that was waiting for the person: nothing went on)
+#[tokio::test]
+async fn a_message_written_while_the_bot_asks_answers_the_question() {
+    let l = with_questions("own-ask-typed", asking).await;
+    l.say("c1", "幫我部署").await;
+    l.wait("loop.paused", 1).await;
+    let out = l
+        .agent
+        .send(
+            l.thread,
+            "c2".into(),
+            "測試機".into(),
+            crate::SendMode::Queue,
+        )
+        .await
+        .unwrap();
+    assert!(!out.queued, "not left in the queue");
+    l.wait("turn.ended", 1).await;
+    assert_eq!(l.ended().await["reason"], "done");
+    let second = l.gw.steps().pop().unwrap();
+    assert!(
+        second.messages.iter().flat_map(|m| &m.content).any(
+            |p| matches!(p, Part::ToolResult { content, .. } if content == "使用者回答：測試機")
+        )
+    );
+    let said: Vec<String> = l
+        .bodies("chat.user")
+        .await
+        .iter()
+        .filter_map(|b| b["text"].as_str().map(str::to_owned))
+        .collect();
+    assert_eq!(
+        said,
+        ["幫我部署", "測試機"],
+        "shown as the person's message"
+    );
+    assert_eq!(card_of(&l).await, None);
+    let left = crate::queue_of(&l.db.thread_interjections(l.thread).await.unwrap());
+    assert!(left.is_empty(), "nothing waits to run again");
+}
