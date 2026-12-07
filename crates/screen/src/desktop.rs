@@ -4,7 +4,7 @@
 //! presses: wlroots Wayland (Hyprland, Sway) gets its virtual devices, X11
 //! gets XTest, GNOME and KDE (portal) are reported as not supported yet.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::backend::{Backend, NotReady};
@@ -16,7 +16,7 @@ use crate::native::Native;
 use crate::prepared::Opener;
 use crate::shoot::Shoot;
 #[cfg(target_os = "linux")]
-use crate::{locate, wlr, wlr_shot, x11};
+use crate::{locate, wlr, wlr_shot, x11, xauth};
 #[cfg(target_os = "linux")]
 use serde_json::json;
 
@@ -31,8 +31,9 @@ type Found = (
 /// The input of this Linux desktop, or why there is none. The environment is tried first; when the program
 /// did not start from the desktop (a service, ssh, an agent's shell) the sockets are looked for (#514).
 /// Wayland comes before X11: a Wayland desktop has an X server too, and XTest cannot press a Wayland window.
+/// An X11 desktop is also given our cookie for the driver, written in `dir`.
 #[cfg(target_os = "linux")]
-fn platform_input() -> Result<Found, NotReady> {
+fn platform_input(dir: &Path) -> Result<Found, NotReady> {
     let unsupported = || NotReady::with("input_unsupported", json!({"desktop": "portal"}));
     let quick = |s: Option<wlr_shot::WlrShot>| s.map(|s| Arc::new(s) as Arc<dyn Shoot>);
     match wlr::probe() {
@@ -50,6 +51,9 @@ fn platform_input() -> Result<Found, NotReady> {
         wlr::Probe::NoWayland => {}
     }
     let runtime = locate::runtime_dir();
+    // a GNOME/KDE socket found by looking may belong to another session (the seat's Wayland login while
+    // this program runs in a remote X11 desktop): remember it and still try the X display of our own session
+    let mut other_portal = false;
     if let Some(dir) = &runtime {
         for name in locate::wayland_sockets(dir) {
             let env = locate::wayland_env(dir, &name);
@@ -61,23 +65,26 @@ fn platform_input() -> Result<Found, NotReady> {
                         env,
                     ));
                 }
-                wlr::Probe::Unsupported => return Err(unsupported()),
+                wlr::Probe::Unsupported => other_portal = true,
                 wlr::Probe::NoWayland => {}
             }
         }
     }
     if let Some(x) = x11::probe() {
         let x = Arc::new(x);
-        return Ok((Some(x.clone()), Some(x), Vec::new()));
+        let env = xauth::for_driver(None, dir).into_iter().collect();
+        return Ok((Some(x.clone()), Some(x), env));
+    }
+    // without a display of our own, the X servers left are that portal desktop's Xwayland: XTest cannot press it
+    if other_portal {
+        return Err(unsupported());
     }
     for display in locate::x_displays(std::path::Path::new(locate::X11_DIR)) {
         if let Some(x) = x11::probe_display(Some(&display)) {
             let x = Arc::new(x);
-            return Ok((
-                Some(x.clone()),
-                Some(x),
-                vec![("DISPLAY".to_owned(), display)],
-            ));
+            let mut env: Vec<_> = xauth::for_driver(Some(&display), dir).into_iter().collect();
+            env.push(("DISPLAY".to_owned(), display));
+            return Ok((Some(x.clone()), Some(x), env));
         }
     }
     let wayland = runtime.map_or_else(
@@ -94,7 +101,7 @@ fn platform_input() -> Result<Found, NotReady> {
 /// A Mac presses with its own events (the driver's presses go to one app's window and miss the Dock, the menu
 /// bar, the desktop, a drag) and looks with ScreenCaptureKit; Windows: the driver does it all.
 #[cfg(not(target_os = "linux"))]
-fn platform_input() -> Result<Found, NotReady> {
+fn platform_input(_dir: &Path) -> Result<Found, NotReady> {
     #[cfg(target_os = "macos")]
     let found: Found = (
         Some(Arc::new(crate::mac_input::MacInput::new())),
@@ -113,11 +120,10 @@ pub fn native_here(exe: PathBuf) -> Result<Native, NotReady> {
 
 /// The same, with more variables for the programs the driver starts (the evaluation gives them a settings folder of their own).
 pub fn native_with(exe: PathBuf, more: Vec<(String, String)>) -> Result<Native, NotReady> {
-    let (input, shooter, mut env) = platform_input()?;
+    let home = exe.parent().map_or_else(PathBuf::new, Path::to_path_buf);
+    let (input, shooter, mut env) = platform_input(&home)?;
     env.extend(more);
-    let scratch = exe
-        .parent()
-        .map_or_else(|| PathBuf::from("shots"), |p| p.join("shots"));
+    let scratch = home.join("shots");
     Ok(Native::new(Cua::new(exe).with_env(env), input, scratch)
         .with_shooter(shooter)
         .checking_permissions(cfg!(target_os = "macos")))

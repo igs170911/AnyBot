@@ -49,6 +49,8 @@ mod words;
 #[cfg(target_os = "linux")]
 mod x11;
 #[cfg(target_os = "linux")]
+mod xauth;
+#[cfg(target_os = "linux")]
 mod xkb;
 
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
