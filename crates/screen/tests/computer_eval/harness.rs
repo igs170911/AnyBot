@@ -147,6 +147,11 @@ impl Eval {
             config.join("chromium-flags.conf"),
             "--ozone-platform=wayland\n--ozone-platform-hint=wayland\n--password-store=basic\n",
         );
+        // where Google Chrome stands in for Chromium (open_app falls back to the browser installed): its fresh profile
+        // skips the first-run pages (terms, welcome) that would cover the evaluation's page
+        let chrome = config.join("google-chrome");
+        let _ = std::fs::create_dir_all(&chrome);
+        let _ = std::fs::write(chrome.join("First Run"), "");
         // LibreOffice does not ask whether to keep a non-ODF format (see office.rs)
         let lo = config.join("libreoffice/4/user");
         let _ = std::fs::create_dir_all(&lo);

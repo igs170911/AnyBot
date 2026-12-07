@@ -57,6 +57,34 @@ fn mac_app_name(name: &str) -> &str {
     }
 }
 
+/// The browsers tried, in order, when the one asked for is not installed (the names launchers know them by).
+const BROWSERS: &[&str] = &[
+    "google-chrome",
+    "chromium",
+    "chromium-browser",
+    "microsoft-edge",
+    "brave-browser",
+    "firefox",
+];
+
+/// The driver's answer for a program this computer does not have.
+fn not_installed(why: &str) -> bool {
+    why.contains("not an executable") || why.contains("no installed") || why.contains("not found")
+}
+
+/// When `name` is a browser: the other browsers to try; otherwise none.
+fn other_browsers(name: &str) -> Vec<&'static str> {
+    let lower = name.to_ascii_lowercase();
+    let browser = BROWSERS.contains(&lower.as_str())
+        || ["chrome", "chromium", "browser", "edge", "brave", "firefox"]
+            .iter()
+            .any(|b| lower.contains(b));
+    if !browser {
+        return Vec::new();
+    }
+    BROWSERS.iter().copied().filter(|b| *b != lower).collect()
+}
+
 impl Native {
     /// FR-scr-17: someone else is moving the mouse, so the Bot waits. Only where the desktop
     /// can say where the pointer is (Hyprland, X11); elsewhere nothing is seen and it goes on.
@@ -193,14 +221,30 @@ impl Native {
         } else {
             name
         };
+        let first = self.launch(name, file).await;
+        // a browser asked for by a name this computer does not have ("chromium" where Chrome is installed): the
+        // browser that is there, rather than failing the whole job
+        let Err(Error::Failed(why)) = &first else {
+            return first;
+        };
+        if !not_installed(why) {
+            return first;
+        }
+        for other in other_browsers(name) {
+            if self.launch(other, file).await.is_ok() {
+                return Ok(());
+            }
+        }
+        first
+    }
+
+    async fn launch(&self, name: &str, file: Option<&str>) -> Result<()> {
         let args = match file {
             Some(f) => json!({"name": name, "additional_arguments": [f]}),
             None => json!({"name": name}),
         };
         match self.cua.call("launch_app", args).await {
             Ok(_) => Ok(()),
-            // a slow program (LibreOffice's first start) is handed off but its window is not there within the driver's
-            // own 8 seconds: it did start, and the tool waits for the window itself (#514)
             Err(Error::Failed(why)) if why.contains("could not be confirmed") => Ok(()),
             Err(e) => Err(e),
         }
@@ -297,6 +341,19 @@ impl Native {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_browser_that_is_not_here_is_replaced_by_the_others_and_nothing_else_is() {
+        let others = super::other_browsers("chromium");
+        assert_eq!(others.first(), Some(&"google-chrome"));
+        assert!(!others.contains(&"chromium"));
+        assert!(super::other_browsers("Google Chrome").contains(&"firefox"));
+        assert!(super::other_browsers("libreoffice").is_empty());
+        assert!(super::not_installed(
+            "cua-driver: Failed to launch: 'chromium' is not an executable on PATH and matches no installed .desktop application."
+        ));
+        assert!(!super::not_installed("cua-driver: timed out"));
+    }
+
     #[test]
     fn linux_command_names_become_the_mac_apps() {
         assert_eq!(super::mac_app_name("google-chrome"), "Google Chrome");

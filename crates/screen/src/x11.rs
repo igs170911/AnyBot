@@ -39,6 +39,30 @@ fn failed(why: impl std::fmt::Display) -> Error {
     Error::Failed(format!("x11: {why}"))
 }
 
+/// The keys of the modifiers in `mods` on the keyboard map `map` (its first key `first`).
+fn modifier_keys_in(
+    map: &GetKeyboardMappingReply,
+    first: Keycode,
+    mods: u32,
+) -> Result<Vec<Keycode>> {
+    let mut out = Vec::new();
+    for (bit, sym) in [
+        (SHIFT, 0xffe1),
+        (CTRL, 0xffe3),
+        (ALT, 0xffe9),
+        (SUPER, 0xffeb),
+    ] {
+        if mods & bit != 0 {
+            out.push(
+                find(map, first, sym)
+                    .ok_or_else(|| failed("no modifier key"))?
+                    .0,
+            );
+        }
+    }
+    Ok(out)
+}
+
 /// Connect to the X11 desktop of this session when it has XTest.
 pub fn probe() -> Option<X11> {
     probe_display(None)
@@ -142,28 +166,25 @@ impl X11 {
 
     fn modifier_keys(&self, mods: u32) -> Result<Vec<Keycode>> {
         let (map, first) = self.map()?;
-        let mut out = Vec::new();
-        for (bit, sym) in [
-            (SHIFT, 0xffe1),
-            (CTRL, 0xffe3),
-            (ALT, 0xffe9),
-            (SUPER, 0xffeb),
-        ] {
-            if mods & bit != 0 {
-                out.push(
-                    find(&map, first, sym)
-                        .ok_or_else(|| failed("no modifier key"))?
-                        .0,
-                );
-            }
-        }
-        Ok(out)
+        modifier_keys_in(&map, first, mods)
     }
 
     /// Press and release one keysym, binding a spare key to it when no key makes it.
     fn press_sym(&self, sym: u32, held: &[Keycode]) -> Result<()> {
-        let (map, first) = self.map()?;
-        let (code, shift, borrowed) = if let Some((c, s)) = find(&map, first, sym) {
+        let keyboard = self.map()?;
+        self.press_sym_on(&keyboard, sym, held)
+    }
+
+    /// The same with the keyboard's map already read (typing reads it once for all its characters: a key borrowed
+    /// for a character is given back before the next, so the map stays true).
+    fn press_sym_on(
+        &self,
+        (map, first): &(GetKeyboardMappingReply, Keycode),
+        sym: u32,
+        held: &[Keycode],
+    ) -> Result<()> {
+        let (map, first) = (map, *first);
+        let (code, shift, borrowed) = if let Some((c, s)) = find(map, first, sym) {
             (c, s, None)
         } else {
             let per = usize::from(map.keysyms_per_keycode).max(1);
@@ -182,7 +203,7 @@ impl X11 {
             (spare, false, Some((spare, per)))
         };
         let shift_key = if shift && held.is_empty() {
-            self.modifier_keys(SHIFT)?
+            modifier_keys_in(map, first, SHIFT)?
         } else {
             Vec::new()
         };
@@ -285,8 +306,9 @@ impl Input for X11 {
 
     fn type_text(&self, text: &str) -> Result<()> {
         let _g = guard(&self.lock);
+        let keyboard = self.map()?;
         for c in text.chars() {
-            self.press_sym(keysym_of_char(c), &[])?;
+            self.press_sym_on(&keyboard, keysym_of_char(c), &[])?;
         }
         Ok(())
     }

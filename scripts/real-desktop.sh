@@ -10,4 +10,5 @@ if [ "$#" -eq 0 ]; then set -- --include-ignored --skip paid_ --test-threads=1; 
 # one lock for the whole machine: the main checkout's target/, even when run from a worktree (target/wt/<name>)
 main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
 mkdir -p "$main/target"
-exec flock "$main/target/real-desktop.lock" cargo test -p anybot-screen --test computer_eval -- "$@" --nocapture
+# -o: the programs the tests open (a browser that outlives a failed run) do not inherit the lock and keep it held
+exec flock -o "$main/target/real-desktop.lock" cargo test -p anybot-screen --test computer_eval -- "$@" --nocapture
