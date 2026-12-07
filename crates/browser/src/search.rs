@@ -157,18 +157,28 @@ impl WebSearch {
             .clamp(1, MAX_COUNT);
         let ends = self.browser.search_endpoints();
         let mut note = String::new();
-        if let Some(key) = self.exa_key(ctx).await {
+        let key = self.exa_key(ctx).await;
+        // with no key, an empty or failed page search tells the person where to set one
+        let ask = if key.is_none() {
+            words::ask_for_key()
+        } else {
+            String::new()
+        };
+        if let Some(key) = key {
             match self.exa(&ends.exa, &key, query, n).await {
                 Ok(hits) => return ToolOutput::ok(words::search_result(query, "Exa", &hits)),
                 Err(why) => note = words::search_exa_failed(&why),
             }
         }
         match self.in_browser(&ends.page, query, n, ctx).await {
-            Ok(hits) => ToolOutput::ok(format!(
-                "{note}{}",
-                words::search_result(query, words::SEARCH_BROWSER, &hits)
-            )),
-            Err(why) => ToolOutput::error(format!("{note}{}", words::search_failed(&why))),
+            Ok(hits) => {
+                let tail = if hits.is_empty() { ask.as_str() } else { "" };
+                ToolOutput::ok(format!(
+                    "{note}{}{tail}",
+                    words::search_result(query, words::SEARCH_BROWSER, &hits)
+                ))
+            }
+            Err(why) => ToolOutput::error(format!("{note}{}{ask}", words::search_failed(&why))),
         }
     }
 }

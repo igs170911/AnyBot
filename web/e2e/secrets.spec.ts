@@ -139,3 +139,33 @@ test("recovery_key_first_time_then_password", async ({ page, context }) => {
   await card.getByRole("button", { name: "解鎖", exact: true }).click();
   await expect(page.getByText(/還原金鑰不對/)).toBeVisible();
 });
+
+// #671: 管理 › 安全 › 網路搜尋: the Exa key behind web search, set here for every Bot
+test("web_search_key_is_set_from_its_own_card", async ({ page, context }) => {
+  await login(context);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/manage/security");
+  const card = page.getByRole("region", { name: "網路搜尋" });
+  await expect(card).toBeVisible();
+  await expect(
+    card.getByRole("link", { name: "取得 Exa 金鑰" }),
+  ).toHaveAttribute("href", "https://dashboard.exa.ai/api-keys");
+  await page.screenshot({ path: `${SCREENS}/search-key-empty.png` });
+  try {
+    await card.getByLabel("Exa 金鑰").fill(`${VALUE}-exa`);
+    await card.getByRole("button", { name: "儲存" }).click();
+    await expect(card.getByText("已設定")).toBeVisible();
+    // the same command key shows in the secrets list
+    await expect(
+      page.locator(".secret-row", { hasText: "EXA_API_KEY" }),
+    ).toBeVisible();
+    await expect(page.locator("body")).not.toContainText(`${VALUE}-exa`);
+    await page.screenshot({ path: `${SCREENS}/search-key-set.png` });
+  } finally {
+    const list = (await (await context.request.get("/api/secrets")).json()) as {
+      secrets: { id: number; name: string }[];
+    };
+    for (const s of list.secrets.filter((s) => s.name === "EXA_API_KEY"))
+      await context.request.delete(`/api/secrets/${s.id}`);
+  }
+});

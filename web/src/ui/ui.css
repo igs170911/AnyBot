@@ -10,6 +10,11 @@
   font-size: var(--fs-body);
 }
 
+/* a link that leads somewhere else, drawn as a button (取得 Exa 金鑰) */
+a.btn {
+  text-decoration: none;
+}
+
 .btn.primary {
   width: auto;
   background: var(--ink);

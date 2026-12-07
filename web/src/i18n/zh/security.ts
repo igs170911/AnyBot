@@ -166,6 +166,18 @@ export const security = {
     loadFailed: "讀不到發文紀錄",
     noLink: "沒抓到網址",
   },
+  search: {
+    title: "網路搜尋",
+    hint: "Bot 查資料時用。設定 Exa 金鑰後搜尋比較穩，不太會被驗證碼擋住；沒設定時 Bot 用自己的瀏覽器開搜尋頁。",
+    getKey: "取得 Exa 金鑰",
+    label: "Exa 金鑰",
+    set: "已設定",
+    paste: "貼上 Exa 金鑰",
+    change: "換一把",
+    someBots: "{n} 個 Bot 還不能用",
+    allBots: "讓所有 Bot 都能用",
+    secretHint: "網路搜尋用（Exa）",
+  },
   browser: {
     title: "瀏覽器",
     add: "新增設定檔",

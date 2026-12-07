@@ -173,6 +173,18 @@ export const security: Messages["security"] = {
     loadFailed: "Could not read the post log",
     noLink: "No link found",
   },
+  search: {
+    title: "Web search",
+    hint: "Used when a Bot looks things up. With an Exa key search is steadier and rarely stopped by CAPTCHAs; without one the Bot opens a search page in its own browser.",
+    getKey: "Get an Exa key",
+    label: "Exa key",
+    set: "Set",
+    paste: "Paste the Exa key",
+    change: "Replace",
+    someBots: "{n} Bots cannot use it yet",
+    allBots: "Let every Bot use it",
+    secretHint: "For web search (Exa)",
+  },
   browser: {
     title: "Browser",
     add: "Add profile",
