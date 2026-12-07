@@ -26,7 +26,14 @@ UNITS="$HOME/.config/systemd/user"
 UNIT=anybot2.service
 
 have() { command -v "$1" >/dev/null 2>&1; }
-sd() { have systemctl && systemctl --user "$@"; }
+# a terminal of a remote desktop (VNC, xrdp) may lack XDG_RUNTIME_DIR, and systemctl --user then cannot find the user manager
+sd() { have systemctl && XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" systemctl --user "$@"; }
+# the pid of an installed host started by hand (the app menu without systemd), which an upgrade replaces
+own_host() {
+  for p in $(pgrep -u "$(id -u)" -x anybot-host 2>/dev/null); do
+    case "$(readlink "/proc/$p/exe" 2>/dev/null)" in "$LIB/anybot-host"*) echo "$p" ;; esac
+  done
+}
 
 if [ "$(uname)" = Darwin ]; then
   # a Mac: make desktop builds the app and puts "AnyBot 2" in 應用程式 (/Applications)
@@ -120,6 +127,15 @@ EOF
 have update-desktop-database && update-desktop-database "$APPS" 2>/dev/null || true
 have gtk-update-icon-cache && gtk-update-icon-cache -q "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 
+# the old version keeps running until it is stopped: stop our own hand-started host so the new one takes over
+if ! sd is-active --quiet "$UNIT"; then
+  for p in $(own_host); do
+    echo "== stopping the running AnyBot 2 (pid $p) to start the new version"
+    kill "$p" 2>/dev/null || true
+    i=0
+    while [ $i -lt 50 ] && kill -0 "$p" 2>/dev/null; do sleep 0.2; i=$((i + 1)); done
+  done
+fi
 if ! sd is-active --quiet "$UNIT" && have ss && ss -ltn | grep -q ':7700 '; then
   sd daemon-reload && sd enable "$UNIT" || true
   echo "== done: \"AnyBot 2\" is in your app menu. Something already listens on 7700 (an AnyBot you"
@@ -128,4 +144,5 @@ elif sd daemon-reload && sd enable "$UNIT" && sd restart "$UNIT"; then
   echo "== done: \"AnyBot 2\" is in your app menu. The host runs in the background (starts at login)."
 else
   echo "== done: \"AnyBot 2\" is in your app menu (no systemd here: the app starts the host itself)."
+  if [ -z "$(own_host)" ]; then nohup "$LIB/anybot-host" >/dev/null 2>&1 & fi
 fi
