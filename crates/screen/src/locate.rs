@@ -43,6 +43,12 @@ pub fn x_displays(x11: &Path) -> Vec<String> {
     .collect()
 }
 
+/// Of several desktops, the one someone used last: the smallest idle time; a desktop that cannot tell
+/// comes after every one that can, and among those the first is kept.
+pub fn most_recently_used(idle: &[Option<u32>]) -> Option<usize> {
+    (0..idle.len()).min_by_key(|&i| (idle[i].is_none(), idle[i].unwrap_or(u32::MAX)))
+}
+
 /// The one running Hyprland of a runtime folder (the name `hyprctl` needs to find it), when there is exactly one.
 pub fn hyprland_signature(runtime: &Path) -> Option<String> {
     let mut found = names_in(&runtime.join("hypr"), |n| !n.starts_with('.'));
@@ -81,6 +87,16 @@ pub fn wayland_env(runtime: &Path, socket: &str) -> Vec<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_desktop_used_last_is_picked() {
+        // the VNC desktop the person types in, beside an Xvfb nobody touches
+        assert_eq!(most_recently_used(&[Some(3_600_000), Some(1_200)]), Some(1));
+        assert_eq!(most_recently_used(&[None, Some(90_000)]), Some(1));
+        assert_eq!(most_recently_used(&[None, None]), Some(0));
+        assert_eq!(most_recently_used(&[Some(5), Some(5)]), Some(0));
+        assert_eq!(most_recently_used(&[]), None);
+    }
 
     fn folder(name: &str, files: &[&str]) -> PathBuf {
         let dir = anybot_store::scratch::path("screen-tests", name);

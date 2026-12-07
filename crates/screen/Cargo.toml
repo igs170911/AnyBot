@@ -31,11 +31,11 @@ zip = { version = "=9.3.0", default-features = false, features = ["deflate"] }
 
 # the Linux desktop's own pointer and keys (#478); Mac and Windows have the driver press things
 [target.'cfg(target_os = "linux")'.dependencies]
-rustix = { version = "1.1.6", features = ["fs"] }
+rustix = { version = "1.1.6", features = ["fs", "net"] }
 wayland-client = "0.31.15"
 wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
-x11rb = { version = "0.14.0", features = ["xtest"] }
+x11rb = { version = "0.14.0", features = ["screensaver", "xtest"] }
 # the cookie our own connection uses, written once more for the driver (xauth.rs)
 x11rb-protocol = "0.14.0"
 

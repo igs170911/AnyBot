@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use x11rb::connection::Connection;
+use x11rb::protocol::screensaver::ConnectionExt as _;
 use x11rb::protocol::xproto::{
     AtomEnum, ConnectionExt as _, GetKeyboardMappingReply, ImageFormat, Keycode, Window,
 };
@@ -69,6 +70,17 @@ impl X11 {
             .ok()
             .and_then(|c| c.reply().ok())
             .is_some_and(|r| r.present)
+    }
+
+    /// How long ago someone used this desktop's mouse or keyboard, in milliseconds; `None` when the server
+    /// cannot say (no MIT-SCREEN-SAVER extension).
+    pub fn idle_ms(&self) -> Option<u32> {
+        self.conn
+            .screensaver_query_info(self.root)
+            .ok()?
+            .reply()
+            .ok()
+            .map(|r| r.ms_since_user_input)
     }
 }
 

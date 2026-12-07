@@ -76,19 +76,24 @@ fn platform_input(dir: &Path) -> Result<Found, NotReady> {
         let env = xauth::for_driver(None, dir).into_iter().collect();
         return Ok((Some(x.clone()), Some(x), env));
     }
-    // started without a display (a background service, ssh): the first real X server we may drive, such as a
-    // VNC or xrdp desktop; the Xwaylands of Wayland desktops are passed over
+    // started without a display (a background service, ssh): of the real X servers we may drive (a VNC or
+    // xrdp desktop, a seat's X11 login), the one someone used last, so the desktop the Bot works on and the
+    // app shows is the one the person is using; the Xwaylands of Wayland desktops are passed over
     let x_dir = Path::new(locate::X11_DIR);
-    for display in locate::x_displays(x_dir) {
-        if !xauth::answers(x_dir, &display) {
-            continue;
-        }
-        if let Some(x) = x11::probe_display(Some(&display)).filter(|x| !x.is_xwayland()) {
-            let x = Arc::new(x);
-            let mut env: Vec<_> = xauth::for_driver(Some(&display), dir).into_iter().collect();
-            env.push(("DISPLAY".to_owned(), display));
-            return Ok((Some(x.clone()), Some(x), env));
-        }
+    let found: Vec<(String, x11::X11)> = locate::x_displays(x_dir)
+        .into_iter()
+        .filter(|d| xauth::answers(x_dir, d))
+        .filter_map(|d| x11::probe_display(Some(&d)).map(|x| (d, x)))
+        .filter(|(_, x)| !x.is_xwayland())
+        .collect();
+    let idle: Vec<Option<u32>> = found.iter().map(|(_, x)| x.idle_ms()).collect();
+    if let Some(i) = locate::most_recently_used(&idle)
+        && let Some((display, x)) = found.into_iter().nth(i)
+    {
+        let x = Arc::new(x);
+        let mut env: Vec<_> = xauth::for_driver(Some(&display), dir).into_iter().collect();
+        env.push(("DISPLAY".to_owned(), display));
+        return Ok((Some(x.clone()), Some(x), env));
     }
     if other_portal {
         return Err(unsupported());

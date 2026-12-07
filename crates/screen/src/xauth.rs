@@ -69,8 +69,31 @@ pub fn answers(dir: &Path, name: &str) -> bool {
     hello(&dir.join(format!("X{}", parsed.display)), auth).is_some()
 }
 
+/// Connects without waiting: a server that never accepts fills its queue, and a blocking connect to a full
+/// queue waits forever (the read and write time limits start only once connected).
+fn connect_now(socket: &Path) -> Option<UnixStream> {
+    use rustix::net::{
+        AddressFamily, SocketAddrUnix, SocketFlags, SocketType, connect, socket_with,
+    };
+    let fd = socket_with(
+        AddressFamily::UNIX,
+        SocketType::STREAM,
+        SocketFlags::NONBLOCK | SocketFlags::CLOEXEC,
+        None,
+    )
+    .ok()?;
+    match connect(&fd, &SocketAddrUnix::new(socket).ok()?) {
+        Ok(()) | Err(rustix::io::Errno::INPROGRESS) => {}
+        // EAGAIN: the queue is full, nobody is taking connections
+        Err(_) => return None,
+    }
+    let stream = UnixStream::from(fd);
+    stream.set_nonblocking(false).ok()?;
+    Some(stream)
+}
+
 fn hello(socket: &Path, (name, data): (Vec<u8>, Vec<u8>)) -> Option<()> {
-    let mut stream = UnixStream::connect(socket).ok()?;
+    let mut stream = connect_now(socket)?;
     stream.set_read_timeout(Some(HELLO)).ok()?;
     stream.set_write_timeout(Some(HELLO)).ok()?;
     let (mut connect, request) = Connect::with_authorization(name, data);
@@ -126,6 +149,23 @@ mod tests {
         let start = std::time::Instant::now();
         assert!(!answers(&dir, ":7"));
         assert!(start.elapsed() < HELLO * 2);
+    }
+
+    #[test]
+    fn a_full_queue_is_given_up_on_at_once() {
+        let dir = anybot_store::scratch::dir("screen-tests", "xauth-full");
+        let path = dir.join("X6");
+        let silent = std::os::unix::net::UnixListener::bind(&path).unwrap();
+        // fill the queue (its length depends on the system), as connections that were never accepted do
+        let mut held = Vec::new();
+        while let Some(s) = connect_now(&path) {
+            held.push(s);
+            assert!(held.len() < 10_000);
+        }
+        let start = std::time::Instant::now();
+        assert!(!answers(&dir, ":6"));
+        assert!(start.elapsed() < HELLO);
+        drop(silent);
     }
 
     #[test]
