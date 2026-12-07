@@ -19,6 +19,10 @@ mod live;
 mod locate;
 pub mod mac_access;
 #[cfg(target_os = "macos")]
+mod mac_input;
+#[cfg(any(target_os = "macos", test))]
+mod mac_keys;
+#[cfg(target_os = "macos")]
 mod mac_shot;
 mod marks;
 mod native;
@@ -53,7 +57,7 @@ pub use cua::{Cua, Out};
 pub use desktop::{native_here, native_with, opener};
 pub use frame::Frame;
 pub use input::{Button, Input};
-pub use live::input_act;
+pub use live::person_input;
 pub use native::Native;
 pub use outcome::Outcome;
 pub use prepared::{Opener, Prepared};

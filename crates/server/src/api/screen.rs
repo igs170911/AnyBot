@@ -60,15 +60,7 @@ async fn apply_input(state: &AppState, id: i64, body: Value) -> Result<(), ApiEr
         return Err(ApiError::clash("screen_not_taken"));
     }
     if m.is_host {
-        let backend = state.screen().backend();
-        let frame = backend
-            .live()
-            .await
-            .map_err(|_| ApiError::bad("screen_input"))?;
-        let act = anybot_screen::input_act(&body, (frame.w, frame.h))
-            .ok_or_else(|| ApiError::bad("screen_input"))?;
-        backend
-            .act_by_person(act)
+        anybot_screen::person_input(state.screen().backend().as_ref(), &body)
             .await
             .map_err(|_| ApiError::bad("screen_input"))?;
     } else {

@@ -129,6 +129,7 @@ pub async fn serve(
     tokio::spawn(hourly_file_cleanup(state.clone()));
     tokio::spawn(nightly_journal(state.clone()));
     tokio::spawn(resume_cut_off_work(state.clone()));
+    tokio::spawn(screen_here::restart_when_switched_on(state.clone()));
     axum::serve(
         listener,
         router(state)

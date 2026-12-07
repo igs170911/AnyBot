@@ -64,6 +64,52 @@ fn ask_mac_switches() {
     }
 }
 
+/// What watching the screen's switches does after one look.
+#[derive(Debug, PartialEq, Eq)]
+enum Watch {
+    /// Look again; whether a switch was seen off.
+    Again(bool),
+    /// The switches were off and are on now: start again.
+    Restart,
+    /// Nothing to watch.
+    Done,
+}
+
+fn watch_step(was_off: bool, status: &Status) -> Watch {
+    match status {
+        Status::Ready if was_off => Watch::Restart,
+        Status::Ready => Watch::Done,
+        Status::NotReady(n) if n.code == "mac_permission" => Watch::Again(true),
+        Status::NotReady(_) => Watch::Again(was_off),
+    }
+}
+
+/// A Mac keeps a running program's answer about Screen Recording until it starts again: when the screen's
+/// switches are turned on while AnyBot runs, it starts itself again, so the live view and the Bot's presses work
+/// without anyone quitting anything.
+pub(crate) async fn restart_when_switched_on(state: crate::AppState) {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let mut was_off = false;
+    loop {
+        let status = state.screen().backend().status().await;
+        match watch_step(was_off, &status) {
+            Watch::Again(off) => was_off = off,
+            Watch::Restart => {
+                eprintln!("the screen's switches were turned on: starting again to use them");
+                state.run().request_restart();
+                return;
+            }
+            Watch::Done => return,
+        }
+        tokio::select! {
+            () = tokio::time::sleep(std::time::Duration::from_secs(3)) => {}
+            () = state.shutting_down() => return,
+        }
+    }
+}
+
 fn state_of(status: Status) -> ScreenState {
     match status {
         Status::Ready => ScreenState {
@@ -115,10 +161,9 @@ impl LiveScreen for HandScreen {
 
     fn input(&self, input: Value) -> BoxFuture<'_, Result<(), String>> {
         Box::pin(async move {
-            let frame = self.0.live().await.map_err(|e| e.to_string())?;
-            let act = anybot_screen::input_act(&input, (frame.w, frame.h))
-                .ok_or_else(|| "not an input".to_owned())?;
-            self.0.act_by_person(act).await.map_err(|e| e.to_string())
+            anybot_screen::person_input(self.0.as_ref(), &input)
+                .await
+                .map_err(|e| e.to_string())
         })
     }
 }
@@ -138,6 +183,17 @@ impl Rechecker for HandRecheck {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn switches_turned_on_while_running_start_it_again_once() {
+        let off = Status::NotReady(NotReady::new("mac_permission"));
+        let other = Status::NotReady(NotReady::new("downloading"));
+        assert_eq!(watch_step(false, &Status::Ready), Watch::Done);
+        assert_eq!(watch_step(false, &off), Watch::Again(true));
+        assert_eq!(watch_step(true, &other), Watch::Again(true));
+        assert_eq!(watch_step(false, &other), Watch::Again(false));
+        assert_eq!(watch_step(true, &Status::Ready), Watch::Restart);
+    }
     use anybot_screen::test_support::FakeScreen;
     use serde_json::json;
 

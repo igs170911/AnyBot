@@ -1,5 +1,5 @@
-//! What puts the pointer and keys on a desktop when the driver cannot (Linux:
-//! cua-driver sees, but its own input is refused without a compositor plugin).
+//! What puts the pointer and keys on a desktop as the real mouse and keyboard would (Linux: cua-driver's own
+//! input is refused without a compositor plugin; a Mac: the driver's presses go into one app only).
 
 use crate::backend::{App, Result};
 
@@ -10,10 +10,10 @@ pub enum Button {
     Right,
 }
 
-/// One way of driving a desktop: the Wayland virtual devices or XTest.
+/// One way of driving a desktop: the Wayland virtual devices, XTest or Quartz events.
 /// Everything is in the screen's own pixels and blocks until sent.
 pub trait Input: Send + Sync {
-    /// Which way this is (`wlr`, `x11`), for the status and the logs.
+    /// Which way this is (`wlr`, `x11`, `quartz`), for the status and the logs.
     fn name(&self) -> &'static str;
     /// The screen's size, so absolute positions can be sent (told before the first action).
     fn set_screen(&self, w: i32, h: i32);

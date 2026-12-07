@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::backend::Act;
+use crate::backend::{Act, Backend, Error, Result};
 
 fn number(v: &Value, key: &str) -> Option<f64> {
     v.get(key).and_then(Value::as_f64)
@@ -93,6 +93,20 @@ pub fn input_act(input: &Value, native: (u32, u32)) -> Option<Act> {
     }
 }
 
+/// What the person did in the live view, done on `screen`: placed by the size of the picture the view shows (known
+/// without taking a picture where the backend can tell, so the click lands at once).
+pub async fn person_input(screen: &dyn Backend, input: &Value) -> Result<()> {
+    let size = match screen.live_size().await {
+        Some(size) => size,
+        None => {
+            let f = screen.live().await?;
+            (f.w, f.h)
+        }
+    };
+    let act = input_act(input, size).ok_or_else(|| Error::Failed("not an input".to_owned()))?;
+    screen.act_by_person(act).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,6 +141,24 @@ mod tests {
         };
         assert_eq!(at, (1279, 719));
         assert_eq!(input_act(&json!({"type": "down", "x": 1}), (10, 10)), None);
+    }
+
+    // FR-scr-15
+    #[tokio::test]
+    async fn the_persons_press_reaches_the_screen_and_a_non_input_does_not() {
+        let screen = crate::test_support::FakeScreen::demo();
+        let down = json!({"type": "down", "x": 1, "y": 1, "w": 2, "h": 2});
+        assert!(person_input(&screen, &down).await.is_ok());
+        assert!(matches!(
+            screen.acts().as_slice(),
+            [Act::Press { down: true, .. }]
+        ));
+        assert!(
+            person_input(&screen, &json!({"type": "dance"}))
+                .await
+                .is_err()
+        );
+        assert_eq!(screen.acts().len(), 1);
     }
 
     // FR-scr-15

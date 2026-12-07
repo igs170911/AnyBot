@@ -95,6 +95,10 @@ impl Backend for Prepared {
         Box::pin(async move { self.get().await.map_err(Error::NotReady)?.live().await })
     }
 
+    fn live_size(&self) -> BoxFuture<'_, Option<(u32, u32)>> {
+        Box::pin(async move { self.get().await.ok()?.live_size().await })
+    }
+
     fn peek(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move {
             let state = self.state.lock().await.clone();

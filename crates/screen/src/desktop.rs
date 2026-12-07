@@ -1,5 +1,6 @@
 //! Choosing how this computer's screen is driven (#478): cua-driver does it
-//! all on Mac and Windows; on Linux it only sees, and the desktop decides who
+//! all on Windows; on a Mac it sees and Quartz events press (the real pointer and keys, so
+//! everything on the screen can be pressed); on Linux it only sees, and the desktop decides who
 //! presses: wlroots Wayland (Hyprland, Sway) gets its virtual devices, X11
 //! gets XTest, GNOME and KDE (portal) are reported as not supported yet.
 
@@ -90,14 +91,19 @@ fn platform_input() -> Result<Found, NotReady> {
     Err(NotReady::with("no_desktop", json!({"tried": tried})))
 }
 
-/// Mac and Windows: the driver presses things itself; a Mac looks with ScreenCaptureKit.
+/// A Mac presses with its own events (the driver's presses go to one app's window and miss the Dock, the menu
+/// bar, the desktop, a drag) and looks with ScreenCaptureKit; Windows: the driver does it all.
 #[cfg(not(target_os = "linux"))]
 fn platform_input() -> Result<Found, NotReady> {
     #[cfg(target_os = "macos")]
-    let shot = mac_shot::probe().map(|s| Arc::new(s) as Arc<dyn Shoot>);
+    let found: Found = (
+        Some(Arc::new(crate::mac_input::MacInput::new())),
+        mac_shot::probe().map(|s| Arc::new(s) as Arc<dyn Shoot>),
+        Vec::new(),
+    );
     #[cfg(not(target_os = "macos"))]
-    let shot = None;
-    Ok((None, shot, Vec::new()))
+    let found: Found = (None, None, Vec::new());
+    Ok(found)
 }
 
 /// The backend of this computer on the driver at a path (the same one `opener` opens; the evaluation of #514 keeps it as a `Native` to ask what was used).

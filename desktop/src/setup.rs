@@ -135,6 +135,12 @@ pub fn start_with(lang: Lang, dir: &Path, here: Option<&Url>, exe: Option<&Path>
     }
 }
 
+/// This computer's AnyBot was chosen before (the app opens straight to it).
+pub fn chose_local(dir: &Path) -> bool {
+    let here = local::here();
+    host::load(dir).is_some_and(|url| here.as_ref().is_some_and(|h| same_machine(h, &url)))
+}
+
 /// Same host and port (http and https of this computer's AnyBot are one).
 fn same_machine(a: &Url, b: &Url) -> bool {
     a.host_str() == b.host_str() && a.port_or_known_default() == b.port_or_known_default()

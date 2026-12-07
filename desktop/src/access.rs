@@ -1,5 +1,5 @@
 //! macOS: the two switches AnyBot needs to work the screen (Accessibility, Screen Recording),
-//! asked for as the app opens, before the AnyBot on this computer starts: macOS's own request
+//! asked for when this computer's AnyBot is chosen (or was chosen before), before it starts: macOS's own request
 //! window, System Settings opened at the switch, and the page going on by itself once they are on.
 
 use std::process::Command;
@@ -214,7 +214,7 @@ pub fn page(lang: Lang, given: Given) -> String {
         .collect();
     let body = format!(
         "<h1>{title}</h1><p>{lead}</p><section>{rows}</section><p>{how}</p>\
-         <a class=\"button second\" href=\"start?skip=1\">{skip}</a>\
+         <a class=\"button second\" href=\"local?skip=1\">{skip}</a>\
          <script>{SCRIPT}const SHOWN={shown};</script>",
         title = esc(text(lang, "access.title")),
         lead = esc(text(lang, "access.lead")),
@@ -230,7 +230,7 @@ const SCRIPT: &str = "fetch('access/open').catch(()=>{});\
 document.addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.open;\
 if(k)fetch('access/open?which='+k).catch(()=>{});});\
 setInterval(async()=>{try{const g=await (await fetch('access/state')).json();\
-if(g.accessibility&&g.screen)location.replace('start');\
+if(g.accessibility&&g.screen)location.replace('local');\
 else if(JSON.stringify(g)!==JSON.stringify(SHOWN))location.replace('access');}catch(_){}},1000);";
 
 #[cfg(test)]
@@ -263,8 +263,8 @@ mod tests {
         assert!(html.contains(text(Lang::ZhTw, "access.on")));
         assert!(html.contains("data-open=\"screen\""));
         assert!(!html.contains("data-open=\"accessibility\""));
-        assert!(html.contains("href=\"start?skip=1\""));
-        assert!(html.contains("location.replace('start')"));
+        assert!(html.contains("href=\"local?skip=1\""));
+        assert!(html.contains("location.replace('local')"));
         assert!(html.contains(&g.json()));
     }
 

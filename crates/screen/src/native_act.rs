@@ -133,8 +133,14 @@ impl Native {
                     tokio::time::sleep(Duration::from_millis(120)).await;
                 }
                 if replace {
-                    let all = parse_combo("ctrl+a")
-                        .ok_or_else(|| Error::Failed("unknown key: ctrl+a".to_owned()))?;
+                    // select all: cmd on a Mac, ctrl elsewhere
+                    let all = if cfg!(target_os = "macos") {
+                        "cmd+a"
+                    } else {
+                        "ctrl+a"
+                    };
+                    let all = parse_combo(all)
+                        .ok_or_else(|| Error::Failed(format!("unknown key: {all}")))?;
                     on_input(input, move |i| i.key(all.mods, all.keysym)).await?;
                 }
                 on_input(input, move |i| i.type_text(&text)).await
@@ -184,7 +190,7 @@ impl Native {
         Ok(())
     }
 
-    /// Mac and Windows: the driver does it all, in the screen's pixels.
+    /// Windows: the driver does it all, in the screen's pixels.
     async fn act_driver(&self, act: Act) -> Result<()> {
         match act {
             Act::Click {
@@ -250,7 +256,7 @@ impl Native {
                 self.call_act("drag", args).await
             }
             // the driver has no pointer that stays: moving is nothing, and a press and release is one click
-            // (so the live view clicks but cannot drag on a Mac or Windows)
+            // (so the live view clicks but cannot drag on Windows)
             Act::Move { .. } | Act::Press { down: true, .. } => Ok(()),
             Act::Press {
                 at, right, mods, ..

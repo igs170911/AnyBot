@@ -42,18 +42,11 @@ fn local<R: Runtime>(app: &AppHandle<R>, uri: &http::Uri) -> http::Response<Vec<
                 .body(crate::access::fresh().json().into_bytes())
                 .unwrap_or_default();
         }
-        "/start" | "/access" => {
-            if setup::field(query, "skip").is_some() {
-                crate::access::skip();
-            }
-            // a Mac with a switch off: the switches first, then this computer's AnyBot
-            match crate::access::needed() {
-                Some(given) => Reply::Page(crate::access::page(lang, given)),
-                None => setup::start(lang, &dir),
-            }
-        }
+        // this computer's AnyBot works this computer's screen: on a Mac its switches come first
+        "/start" if setup::chose_local(&dir) => local_or_access(lang, &dir, query),
+        "/start" => setup::start(lang, &dir),
+        "/local" | "/access" => local_or_access(lang, &dir, query),
         "/connect" => setup::connect(lang, &dir, uri.query().unwrap_or_default()),
-        "/local" => setup::use_local(lang, &dir),
         "/trust" => setup::trust_and_connect(lang, &dir, uri.query().unwrap_or_default()),
         "/open-root" => {
             // the page stays as it is: the system opens the certificate beside it
@@ -75,6 +68,17 @@ fn local<R: Runtime>(app: &AppHandle<R>, uri: &http::Uri) -> http::Response<Vec<
         .header(http::header::CONTENT_TYPE, "text/html; charset=utf-8")
         .body(html.clone().into_bytes())
         .unwrap_or_else(|_| http::Response::new(html.into_bytes()))
+}
+
+/// 「用這台電腦」: a Mac with a screen switch off (not skipped) shows the switches first, then this computer's AnyBot.
+fn local_or_access(lang: Lang, dir: &std::path::Path, query: &str) -> Reply {
+    if setup::field(query, "skip").is_some() {
+        crate::access::skip();
+    }
+    match crate::access::needed() {
+        Some(given) => Reply::Page(crate::access::page(lang, given)),
+        None => setup::use_local(lang, dir),
+    }
 }
 
 /// Nothing to show: the page stays as it is.

@@ -182,11 +182,16 @@ pub trait Backend: Send + Sync {
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         self.act(act)
     }
-    /// What is known without trying anything (nothing is downloaded to find out), for the page that lists machines.
     /// The picture for the live view (FR-scr-14): only the pixels, without reading the elements.
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {
         Box::pin(async move { self.shot().await.map(|s| s.frame) })
     }
+    /// The size of [`Backend::live`]'s picture when it is known without taking one (the person's input is placed
+    /// by it, so a click does not wait for a picture).
+    fn live_size(&self) -> BoxFuture<'_, Option<(u32, u32)>> {
+        Box::pin(async { None })
+    }
+    /// What is known without trying anything (nothing is downloaded to find out), for the page that lists machines.
     fn peek(&self) -> BoxFuture<'_, Status> {
         self.status()
     }

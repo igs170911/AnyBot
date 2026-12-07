@@ -1,7 +1,7 @@
 //! The screen of this computer: cua-driver sees (screenshot, elements, windows)
-//! and, where it cannot press anything itself (Linux without a compositor
-//! plugin), our own [`Input`] does the pointer and keys. On Mac and Windows the
-//! driver does both.
+//! and our own [`Input`] does the pointer and keys (Linux: the driver cannot press
+//! without a compositor plugin; a Mac: the driver presses into one app, missing the
+//! Dock, the menu bar and drags). On Windows the driver does both.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -364,6 +364,8 @@ impl Backend for Native {
             if self.permissions
                 && let Some(missing) = self.missing_permissions().await
             {
+                // the driver keeps its answer until it starts again: the next look asks a new one
+                self.cua.close().await;
                 return Status::NotReady(missing);
             }
             match self.cua.call("list_windows", json!({})).await {
@@ -403,6 +405,12 @@ impl Backend for Native {
 
     fn live(&self) -> BoxFuture<'_, Result<Frame>> {
         Box::pin(self.live_frame())
+    }
+
+    fn live_size(&self) -> BoxFuture<'_, Option<(u32, u32)>> {
+        let (w, h) = *lock(&self.screen);
+        let size = u32::try_from(w).ok().zip(u32::try_from(h).ok());
+        Box::pin(async move { size.filter(|(w, h)| *w > 0 && *h > 0) })
     }
 
     fn recheck(&self) -> BoxFuture<'_, Status> {
