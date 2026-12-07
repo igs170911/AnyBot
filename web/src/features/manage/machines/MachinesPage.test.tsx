@@ -423,4 +423,51 @@ describe("登入過的裝置", () => {
       expect(api.called("POST /machines/update")).toHaveLength(2),
     );
   });
+
+  it("installs_what_this_computer_lacks_from_its_row", async () => {
+    const lacking = {
+      ...HOST,
+      caps: {
+        ...HOST.caps,
+        needs: {
+          items: [
+            { id: "python_libs", state: "missing" },
+            { id: "browser", state: "ok" },
+          ],
+        },
+      },
+    } as Machine;
+    const api = setup([lacking, NAS], {
+      "POST /system/needs/install": {
+        ok: false,
+        command: "sudo sh install.sh",
+        failed: null,
+        needs: { items: [] },
+      },
+    });
+    fireEvent.click(await screen.findByTestId("install-needs"));
+    await waitFor(() =>
+      expect(api.called("POST /system/needs/install")).toHaveLength(1),
+    );
+    // no password window here: the command to run by hand, and the list read again
+    expect((await screen.findByTestId("needs-command")).textContent).toContain(
+      "sudo sh install.sh",
+    );
+    await waitFor(() =>
+      expect(api.called("GET /machines").length).toBeGreaterThan(1),
+    );
+  });
+
+  it("a_hand_that_lacks_something_has_no_install_button_here", async () => {
+    const hand = {
+      ...NAS,
+      caps: {
+        ...caps,
+        needs: { items: [{ id: "python_libs", state: "missing" }] },
+      },
+    } as Machine;
+    setup([HOST, hand]);
+    expect(await screen.findByTestId("lacks")).toBeTruthy();
+    expect(screen.queryByTestId("install-needs")).toBeNull();
+  });
 });

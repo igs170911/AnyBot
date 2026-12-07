@@ -10,9 +10,13 @@ import {
 import { t, useT } from "../../../i18n";
 import type { Machine } from "../../../lib/machinesApi";
 import { lacksNote } from "../../../lib/needs";
+import { Button } from "../../../ui/Button";
+import { ErrorNote } from "../../../ui/ErrorNote";
 import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { StatusPill } from "../../../ui/StatusPill";
+import { NeedsCommand } from "../system/NeedsCommand";
+import { useInstallNeeds } from "../system/useInstallNeeds";
 import {
   facts,
   needsMacSwitch,
@@ -31,6 +35,7 @@ export function MachineRow({
   onRemove,
   onRetryScreen,
   onUpdate,
+  onInstalled,
 }: {
   machine: Machine;
   hostVersion: string;
@@ -38,11 +43,14 @@ export function MachineRow({
   onRemove: () => void;
   onRetryScreen: () => void;
   onUpdate: () => void;
+  /** What this computer lacks was installed (or tried): read the list again. */
+  onInstalled: () => void;
 }) {
   useT();
   const s = state(machine, hostVersion);
   const note = screenNote(machine);
   const lacks = lacksNote(machine.caps?.needs, machine.is_host);
+  const installer = useInstallNeeds(onInstalled);
   return (
     <>
       <ListRow
@@ -100,9 +108,37 @@ export function MachineRow({
         <p className="machine-add-hint machine-screen-note">{note}</p>
       ) : null}
       {lacks ? (
-        <p className="machine-add-hint machine-screen-note" data-testid="lacks">
-          {lacks}
-        </p>
+        <div className="machine-screen-note machine-lacks">
+          <p className="machine-add-hint" data-testid="lacks">
+            {lacks}
+          </p>
+          {machine.is_host ? (
+            <Button
+              size="sm"
+              disabled={installer.busy}
+              onClick={() => void installer.install()}
+              data-testid="install-needs"
+            >
+              <Download size={16} />
+              {installer.busy
+                ? t("system.needs.installing")
+                : t("system.needs.install")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {installer.error ? (
+        <div className="machine-screen-note">
+          <ErrorNote
+            text={t("system.needs.failed", { why: installer.error })}
+            retry={() => void installer.install()}
+          />
+        </div>
+      ) : null}
+      {installer.command ? (
+        <div className="machine-screen-note">
+          <NeedsCommand command={installer.command} />
+        </div>
       ) : null}
     </>
   );

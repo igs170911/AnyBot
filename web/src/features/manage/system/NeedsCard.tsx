@@ -1,4 +1,4 @@
-import { Copy, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../../i18n";
 import {
@@ -7,17 +7,17 @@ import {
   type NeedState,
   type NeedsReport,
 } from "../../../lib/api";
-import { copyText } from "../../../lib/clipboard";
 import { lacking, needName, needWhy } from "../../../lib/needs";
 import { Button } from "../../../ui/Button";
 import { ErrorNote } from "../../../ui/ErrorNote";
 import { FieldRow } from "../../../ui/FieldRow";
-import { IconButton } from "../../../ui/IconButton";
 import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
 import { StatusPill } from "../../../ui/StatusPill";
 import "./needs.css";
+import { NeedsCommand } from "./NeedsCommand";
 import { TimezoneRow } from "./TimezoneRow";
+import { useInstallNeeds } from "./useInstallNeeds";
 
 function NeedRow({
   need,
@@ -75,12 +75,12 @@ export function NeedsCard() {
   const t = useT();
   const [report, setReport] = useState<NeedsReport | null>(null);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [command, setCommand] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [chromiumMb, setChromiumMb] = useState<number | null>(null);
   const [fetching, setFetching] = useState(false);
+  const installer = useInstallNeeds(setReport);
+  const { busy, command, install } = installer;
+  const error = installer.error ?? fetchError;
   const load = useCallback(() => {
     setFailed(false);
     api
@@ -93,30 +93,14 @@ export function NeedsCard() {
   }, []);
   useEffect(load, [load]);
 
-  async function install() {
-    setBusy(true);
-    setError(null);
-    setCommand(null);
-    setCopied(false);
-    try {
-      const r = await api.installNeeds();
-      setReport(r.needs);
-      setCommand(r.command);
-      if (r.failed) setError(r.failed);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
-    }
-    setBusy(false);
-  }
-
   async function fetchChromium() {
     setFetching(true);
-    setError(null);
+    setFetchError(null);
     try {
       const r = await api.installChromium();
       setReport(r.needs);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      setFetchError(e instanceof ApiError ? e.message : String(e));
     }
     setFetching(false);
   }
@@ -158,24 +142,7 @@ export function NeedsCard() {
             retry={() => void install()}
           />
         ) : null}
-        {command ? (
-          <div className="needs-command" data-testid="needs-command">
-            <p className="sub">{t("system.needs.needRoot")}</p>
-            <div className="needs-command-row">
-              <code>{command}</code>
-              <IconButton
-                icon={Copy}
-                label={t("system.needs.copy")}
-                onClick={() => void copyText(command).then(setCopied)}
-              />
-            </div>
-            {copied ? (
-              <p className="sub" role="status">
-                {t("system.needs.copied")}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
+        {command ? <NeedsCommand command={command} /> : null}
       </Section>
     </div>
   );

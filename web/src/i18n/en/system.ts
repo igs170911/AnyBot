@@ -104,7 +104,7 @@ export const system: Messages["system"] = {
     failed: "Not installed: {why}",
     loadFailed: "Cannot read this computer's state",
     sep: ", ",
-    lacksHost: "Missing: {names} (install in System › This computer)",
+    lacksHost: "Missing: {names}",
     lacksHand: "Missing: {names} (run the one-step install there again)",
     name: {
       browser: "Browser (Chromium)",

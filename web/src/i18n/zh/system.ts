@@ -99,7 +99,7 @@ export const system = {
     failed: "沒裝成：{why}",
     loadFailed: "讀不到這台電腦的狀態",
     sep: "、",
-    lacksHost: "缺：{names}（到 系統 › 這台電腦 安裝）",
+    lacksHost: "缺：{names}",
     lacksHand: "缺：{names}（在那台重跑一鍵安裝）",
     name: {
       browser: "瀏覽器（Chromium）",

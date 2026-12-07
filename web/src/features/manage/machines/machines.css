@@ -32,6 +32,14 @@
   padding: 0 0 var(--s2) calc(var(--s4) + var(--s2));
 }
 
+/* 「缺：…」 and, on this computer's row, its 「安裝」 */
+.machine-lacks {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
 /* 「有 N 台手腳的版本比較舊」 and its one button */
 .machine-older {
   display: flex;

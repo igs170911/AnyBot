@@ -97,6 +97,7 @@ export function MachinesPage() {
             onEdit={() => setEditing(m)}
             onRemove={() => setRemoving(m)}
             onUpdate={() => update([m.id])}
+            onInstalled={() => void load()}
             onRetryScreen={() =>
               void saving(
                 () => machinesApi.screenRetry(m.id),
