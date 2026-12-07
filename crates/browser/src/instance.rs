@@ -100,6 +100,17 @@ pub(crate) async fn move_window(cdp: &Cdp, target: &str, shown: bool) {
     }
 }
 
+/// A blank page in a window of its own. A Mac's window is made off the screen's edge and behind (made on the
+/// screen and moved after, it showed for a moment on the person's screen each time a page was opened).
+fn new_window() -> Value {
+    if cfg!(target_os = "macos") {
+        json!({ "url": "about:blank", "newWindow": true, "background": true,
+            "left": -10_000, "top": 30, "width": 1280, "height": 900 })
+    } else {
+        json!({ "url": "about:blank", "newWindow": true })
+    }
+}
+
 impl Instance {
     /// Start `exe` on `user_data_dir` and connect to it.
     pub async fn start(exe: &Path, user_data_dir: &Path) -> Result<Self> {
@@ -155,11 +166,7 @@ impl Instance {
         let made = self
             .cdp
             // a window of its own: a tab behind another one is hidden, and its pictures stop
-            .call(
-                "Target.createTarget",
-                json!({ "url": "about:blank", "newWindow": true }),
-                None,
-            )
+            .call("Target.createTarget", new_window(), None)
             .await?;
         let target_id = text(&made, "targetId")?.to_owned();
         let wait = async {
