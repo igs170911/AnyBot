@@ -99,6 +99,10 @@ export const system: Messages["system"] = {
     old: "Too old ({version})",
     allHere: "Everything AnyBot needs is here",
     needRoot: "These need administrator rights; run this in a terminal:",
+    password: "This computer's login password",
+    passwordHint:
+      "System packages such as LibreOffice need administrator rights: type this computer's login password and press Install (the password is used once and never kept).",
+    orTerminal: "Or run this in a terminal on this computer:",
     copy: "Copy",
     copied: "Copied",
     failed: "Not installed: {why}",

@@ -94,6 +94,10 @@ export const system = {
     old: "太舊（{version}）",
     allHere: "需要的東西都有了",
     needRoot: "這些要管理員權限，請在終端機執行：",
+    password: "這台電腦的登入密碼",
+    passwordHint:
+      "LibreOffice 這類系統套件要管理員權限：輸入這台電腦的登入密碼，按「安裝」就幫你裝（密碼只用這一次，不會存下來）。",
+    orTerminal: "或自己在這台的終端機執行：",
     copy: "複製",
     copied: "已複製",
     failed: "沒裝成：{why}",

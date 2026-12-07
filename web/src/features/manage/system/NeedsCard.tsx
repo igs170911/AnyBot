@@ -16,6 +16,7 @@ import { IconButton } from "../../../ui/IconButton";
 import { Section } from "../../../ui/Section";
 import { Skeleton } from "../../../ui/Skeleton";
 import { StatusPill } from "../../../ui/StatusPill";
+import { TextField } from "../../../ui/TextField";
 import "./needs.css";
 import { TimezoneRow } from "./TimezoneRow";
 
@@ -79,6 +80,9 @@ export function NeedsCard() {
   const [command, setCommand] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [needsPassword, setNeedsPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [wrong, setWrong] = useState<string | null>(null);
   const [chromiumMb, setChromiumMb] = useState<number | null>(null);
   const [fetching, setFetching] = useState(false);
   const load = useCallback(() => {
@@ -93,19 +97,25 @@ export function NeedsCard() {
   }, []);
   useEffect(load, [load]);
 
-  async function install() {
+  async function install(withPassword?: string) {
     setBusy(true);
     setError(null);
-    setCommand(null);
+    setWrong(null);
     setCopied(false);
     try {
-      const r = await api.installNeeds();
+      const r = await api.installNeeds(withPassword);
       setReport(r.needs);
       setCommand(r.command);
+      setNeedsPassword(r.needs_password === true);
       if (r.failed) setError(r.failed);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : String(e));
+      if (e instanceof ApiError && e.status === 400) {
+        setWrong(e.message);
+      } else {
+        setError(e instanceof ApiError ? e.message : String(e));
+      }
     }
+    setPassword("");
     setBusy(false);
   }
 
@@ -158,9 +168,42 @@ export function NeedsCard() {
             retry={() => void install()}
           />
         ) : null}
+        {needsPassword ? (
+          <form
+            className="needs-command"
+            data-testid="needs-password"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (password) void install(password);
+            }}
+          >
+            <p className="sub">{t("system.needs.passwordHint")}</p>
+            <div className="needs-command-row">
+              <TextField
+                type="password"
+                autoComplete="off"
+                aria-label={t("system.needs.password")}
+                placeholder={t("system.needs.password")}
+                value={password}
+                error={wrong ?? undefined}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <Button size="sm" type="submit" disabled={busy || !password}>
+                <Download size={16} />
+                {busy
+                  ? t("system.needs.installing")
+                  : t("system.needs.install")}
+              </Button>
+            </div>
+          </form>
+        ) : null}
         {command ? (
           <div className="needs-command" data-testid="needs-command">
-            <p className="sub">{t("system.needs.needRoot")}</p>
+            <p className="sub">
+              {needsPassword
+                ? t("system.needs.orTerminal")
+                : t("system.needs.needRoot")}
+            </p>
             <div className="needs-command-row">
               <code>{command}</code>
               <IconButton

@@ -376,6 +376,7 @@ export const err = {
   push_flow_waiting: "等你確認：{prompt}",
   push_flow_failed: "失敗了，停在第 {k} 步：{why}",
   push_flow_refused: "排隊滿了，這次沒跑",
+  wrong_computer_password: "密碼不對，再輸入一次這台電腦的登入密碼",
   needs_busy: "正在安裝，等這次裝完再按",
   chromium_unavailable: "這個平台沒有可下載的 Chromium",
   chromium_download_failed: "沒下載成功：{why}",

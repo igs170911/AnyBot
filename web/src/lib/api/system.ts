@@ -61,6 +61,8 @@ export type NeedsReport = { items: NeedState[]; manager?: string };
 /** What 「安裝」 did: the command to run by hand, or why it failed. */
 export type NeedsInstall = {
   ok: boolean;
+  /** The system packages need this computer's password: send it with the next 「安裝」. */
+  needs_password?: boolean;
   command: string | null;
   failed: string | null;
   needs: NeedsReport;
@@ -75,8 +77,13 @@ export const systemApi = {
       /** Size of the Chromium AnyBot can download here; none when this platform has no download. */
       chromium_mb?: number | null;
     }>("GET", "/system/needs"),
-  /** Install what is missing (one password window, or a command to copy). */
-  installNeeds: () => request<NeedsInstall>("POST", "/system/needs/install"),
+  /** Install what is missing; the system packages with this computer's password when given (used once, never kept). */
+  installNeeds: (password?: string) =>
+    request<NeedsInstall>(
+      "POST",
+      "/system/needs/install",
+      password ? { password } : undefined,
+    ),
   /** Download the pinned Chromium, the same download the question card offers. */
   installChromium: () =>
     request<{ needs: NeedsReport }>("POST", "/system/needs/chromium"),
