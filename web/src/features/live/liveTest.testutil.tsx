@@ -29,7 +29,8 @@ export const socketMock = (orig: object) => ({
 });
 export const lastSock = () => socks[socks.length - 1] as (typeof socks)[number];
 export const BROWSER = "/api/threads/5/browser/live";
-export const SCREEN = "/api/machines/1/screen/live";
+/** The drawer of conversation 5 asks for the screen as that conversation sees it (its own desktop, when it has one). */
+export const SCREEN = "/api/machines/1/screen/live?thread=5";
 export const count = (path: string) =>
   socks.filter((s) => s.path === path).length;
 export const opens = (path: string) => count(path) > 0;

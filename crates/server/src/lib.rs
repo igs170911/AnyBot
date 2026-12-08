@@ -133,6 +133,7 @@ pub async fn serve(
     tokio::spawn(nightly_journal(state.clone()));
     tokio::spawn(resume_cut_off_work(state.clone()));
     tokio::spawn(screen_here::restart_when_switched_on(state.clone()));
+    tokio::spawn(close_desks_at_stop(state.clone()));
     axum::serve(
         listener,
         router(state)
@@ -149,6 +150,14 @@ pub async fn serve(
         notify.begin_shutdown();
     })
     .await
+}
+
+/// The Bots' desktops of their own end with AnyBot (a watchdog ends them too when it is killed).
+async fn close_desks_at_stop(state: AppState) {
+    state.shutting_down().await;
+    if let Some(desks) = state.screen().desks() {
+        desks.close_all().await;
+    }
 }
 
 /// The work a restart cut off goes on by itself (#561), a moment after start so the hands can come back first.

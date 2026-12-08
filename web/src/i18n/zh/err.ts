@@ -104,6 +104,7 @@ export const err = {
   provider_in_use: "這些 Bot 還在用這個服務：{bots}。先幫它們換模型",
   bad_browser_profile: "設定檔名稱要 1 到 60 個字",
   post_check_failed: "發布前檢查沒辦法執行（{why}）。要直接送出嗎？",
+  screen_queue: "排隊等螢幕：{bot} 正在用",
   post_check_send: "直接送出",
   post_check_stop: "不要送出",
   browser_get_ask: "這台沒有 Chrome 類的瀏覽器，要怎麼開網頁？",

@@ -73,7 +73,7 @@ async fn login_with_screen(name: &str) -> (Client, AppState, FakeScreen) {
 }
 
 async fn send(state: &AppState, body: Value) -> Result<(), StatusCode> {
-    super::apply_input(state, 1, body)
+    super::apply_input(state, 1, None, body)
         .await
         .map_err(|e| e.into_response().status())
 }

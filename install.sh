@@ -153,7 +153,7 @@ have_python_libs() {
 }
 
 # >>> needs: made by `make gen-types` from crates/core/src/needs.rs; do not edit
-NEEDS='browser libreoffice cjk_font atspi python python_libs screen_driver'
+NEEDS='browser libreoffice cjk_font atspi python python_libs own_desktop screen_driver'
 PY_DIR='AnyBot/.tools/python'
 PY_MODULES='pypdf pdfplumber openpyxl docx pptx'
 PIP_PACKAGES='pypdf pdfplumber openpyxl python-docx python-pptx'
@@ -168,6 +168,7 @@ need_applies() {
     atspi) case $2 in linux) [ "$3" = 1 ] && return 0 ;; esac ;;
     python) case $2 in linux|macos) return 0 ;; esac ;;
     python_libs) case $2 in linux|macos) return 0 ;; esac ;;
+    own_desktop) case $2 in linux) [ "$3" = 1 ] && return 0 ;; esac ;;
     screen_driver) case $2 in linux|macos) [ "$3" = 1 ] && return 0 ;; esac ;;
   esac
   return 1
@@ -181,6 +182,7 @@ need_have() {
     atspi) have_program "$R/usr/libexec/at-spi-bus-launcher" "$R/usr/lib/at-spi2-core/at-spi-bus-launcher" "$R/usr/libexec/at-spi2-core/at-spi-bus-launcher" "$R/usr/lib/at-spi-bus-launcher" ;;
     python) have_python "$R/usr/bin/python3" "$R/usr/local/bin/python3" "$R/bin/python3" "$R/snap/bin/python3" "$R/opt/homebrew/bin/python3" "$HOME/.local/bin/python3" ;;
     python_libs) have_python_libs ;;
+    own_desktop) have_program "$R/usr/bin/Xvfb" "$R/usr/local/bin/Xvfb" "$R/bin/Xvfb" "$R/snap/bin/Xvfb" "$R/opt/homebrew/bin/Xvfb" "$HOME/.local/bin/Xvfb" ;;
     screen_driver) return 0 ;;
     *) return 1 ;;
   esac
@@ -221,6 +223,12 @@ need_packages() {
     python:zypper) echo 'python3' ;;
     python:apk) echo 'python3' ;;
     python:brew) echo 'python' ;;
+    own_desktop:apt-get) echo 'xvfb openbox' ;;
+    own_desktop:dnf) echo 'xorg-x11-server-Xvfb openbox' ;;
+    own_desktop:yum) echo 'xorg-x11-server-Xvfb openbox' ;;
+    own_desktop:pacman) echo 'xorg-server-xvfb openbox' ;;
+    own_desktop:zypper) echo 'xorg-x11-server-Xvfb openbox' ;;
+    own_desktop:apk) echo 'xvfb openbox' ;;
   esac
 }
 # <<< needs

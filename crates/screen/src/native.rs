@@ -51,9 +51,10 @@ fn failed(why: impl std::fmt::Display) -> Error {
 
 /// A screenshot file of the driver as pixels.
 pub(crate) fn decode_png(bytes: &[u8]) -> Result<Frame> {
-    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
-        .read_info()
-        .map_err(failed)?;
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    // a picture with few colours (an empty virtual desktop) comes with a palette: its pixels are spelled out
+    decoder.set_transformations(png::Transformations::EXPAND);
+    let mut reader = decoder.read_info().map_err(failed)?;
     let mut buf = vec![
         0;
         reader
@@ -168,6 +169,16 @@ impl Native {
             left_at: Mutex::new(None),
             own: crate::own::ours(),
         }
+    }
+
+    /// The screen is known to be `w`×`h` (an own desktop's), so the quick look is used from the first one on.
+    #[must_use]
+    pub fn sized(self, w: i32, h: i32) -> Self {
+        *lock(&self.screen) = (w, h);
+        if let Some(i) = &self.input {
+            i.set_screen(w, h);
+        }
+        self
     }
 
     /// Look at the screen for the live view with `shooter` instead of the driver's screenshot, which takes much longer.
@@ -447,7 +458,7 @@ mod tests {
     }
 
     #[test]
-    fn an_indexed_picture_is_refused() {
+    fn an_indexed_picture_gets_its_colours_from_the_palette() {
         let mut out = Vec::new();
         let mut enc = png::Encoder::new(&mut out, 1, 1);
         enc.set_color(png::ColorType::Indexed);
@@ -456,7 +467,8 @@ mod tests {
         let mut w = enc.write_header().expect("header");
         w.write_image_data(&[0]).expect("data");
         w.finish().expect("finish");
-        assert!(decode_png(&out).is_err());
+        let f = decode_png(&out).expect("indexed");
+        assert_eq!(f.rgba, vec![1, 2, 3, 255]);
     }
 
     #[test]

@@ -20,9 +20,13 @@ export type ScreenState = {
   taken?: boolean;
 };
 
+/** For conversation `thread`: the server shows a Bot's own desktop when that is where it works. */
+export const screenViewer = (thread?: number) =>
+  thread ? `?thread=${thread}` : "";
+
 /** The live view's socket of a machine's screen (the server looks at the screen only while it is open). */
-export const screenLivePath = (machine: number) =>
-  `/api/machines/${machine}/screen/live`;
+export const screenLivePath = (machine: number, thread?: number) =>
+  `/api/machines/${machine}/screen/live${screenViewer(thread)}`;
 
 /** `/api/machines/{id}/screen/taken`: take the screen (Bots wait), or hand it back. */
 export const screenLiveApi = {

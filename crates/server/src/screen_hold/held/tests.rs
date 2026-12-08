@@ -14,20 +14,31 @@ use super::{HeldComputer, HeldMachines};
 use crate::screen_hold::ScreenHold;
 
 /// Two conversations (of two Bots) and a fake screen with the computer tool behind a hold.
-struct World {
-    fake: FakeScreen,
-    tool: Arc<dyn Tool>,
-    hold: ScreenHold,
-    mine: Setup,
-    other: Setup,
+pub(super) struct World {
+    pub(super) fake: FakeScreen,
+    pub(super) tool: Arc<dyn Tool>,
+    pub(super) hold: ScreenHold,
+    pub(super) mine: Setup,
+    pub(super) other: Setup,
 }
 
-async fn world(name: &str, hold: ScreenHold) -> World {
+pub(super) async fn world(name: &str, hold: ScreenHold) -> World {
     let fake = FakeScreen::demo();
+    world_on(name, hold, &fake, |s| s).await
+}
+
+/// The same, with `more` done to the screen first (desktops of their own).
+pub(super) async fn world_on(
+    name: &str,
+    hold: ScreenHold,
+    fake: &FakeScreen,
+    more: impl FnOnce(Screen) -> Screen,
+) -> World {
+    let fake = fake.clone();
     let screen =
-        Screen::new(Arc::new(fake.clone()), Arc::new(AllowAll)).with_settle(Duration::ZERO);
+        more(Screen::new(Arc::new(fake.clone()), Arc::new(AllowAll)).with_settle(Duration::ZERO));
     let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
-    let tool = HeldComputer::wrap(screen.tools(&check).remove(0), &hold);
+    let tool = HeldComputer::wrap(screen.tools(&check).remove(0), &hold, &screen, &check);
     let mine = setup(name, 0).await;
     let bot = mine
         .db
@@ -64,45 +75,54 @@ async fn world(name: &str, hold: ScreenHold) -> World {
 }
 
 impl World {
-    async fn call(&self, who: &Setup, args: Value) -> ToolOutput {
+    pub(super) async fn call(&self, who: &Setup, args: Value) -> ToolOutput {
         let (ctx, _stop) = who.ctx("c1");
         self.tool.run(args, ctx).await
     }
 }
 
-fn click() -> Value {
+pub(super) fn click() -> Value {
     json!({"action": "click", "name": "Ready"})
 }
 
 // FR-scr-13
 #[tokio::test]
-async fn a_second_thread_is_kept_off_but_may_look() {
-    let w = world("hold-second", ScreenHold::default()).await;
+async fn a_second_thread_waits_in_line_but_may_look() {
+    let w = Arc::new(world("hold-second", ScreenHold::default()).await);
     assert!(!w.call(&w.mine, click()).await.is_error);
     // the same conversation goes on
     assert!(!w.call(&w.mine, click()).await.is_error);
     let looked = w.call(&w.other, json!({"action": "screenshot"})).await;
     assert!(!looked.is_error, "{}", looked.text);
-    let blocked = w.call(&w.other, click()).await;
-    assert!(
-        blocked.is_error && blocked.text.contains("使用中"),
-        "{}",
-        blocked.text
-    );
+    let waiting = {
+        let w = w.clone();
+        tokio::spawn(async move { w.call(&w.other, click()).await })
+    };
+    let_it_wait().await;
+    assert!(!waiting.is_finished());
     assert_eq!(w.fake.acts().len(), 2);
+    // the first one's turn ends: the one in line goes at once
+    w.hold.turn_ended(w.mine.bot, w.mine.thread);
+    let went = waiting.await.unwrap_or_else(|_| ToolOutput::error("lost"));
+    assert!(!went.is_error, "{}", went.text);
+    assert_eq!(w.fake.acts().len(), 3);
 }
 
 // FR-scr-13, FR-thr-4
 #[tokio::test]
-async fn the_screen_is_free_when_the_turn_ends() {
-    let w = world("hold-turn", ScreenHold::default()).await;
+async fn two_bots_of_one_group_conversation_pass_the_screen_without_waiting() {
+    let w = world("hold-group", ScreenHold::default()).await;
+    // a meeting room is one conversation: the second Bot speaks in the first one's thread
+    let second = Setup {
+        db: w.mine.db.clone(),
+        bot: w.other.bot,
+        thread: w.mine.thread,
+    };
     assert!(!w.call(&w.mine, click()).await.is_error);
-    assert!(w.call(&w.other, click()).await.is_error);
-    w.hold.turn_ended(w.mine.bot, w.mine.thread);
-    let now = w.call(&w.other, click()).await;
-    assert!(!now.is_error, "{}", now.text);
-    // and the first one is the one kept off now
-    assert!(w.call(&w.mine, click()).await.is_error);
+    let next = tokio::time::timeout(Duration::from_secs(2), w.call(&second, click())).await;
+    assert!(next.is_ok_and(|o| !o.is_error));
+    assert!(!w.call(&w.mine, click()).await.is_error);
+    assert_eq!(w.fake.acts().len(), 3);
 }
 
 // FR-scr-13
@@ -119,7 +139,7 @@ async fn the_screen_is_free_when_the_other_conversation_has_been_quiet_long_enou
 
 /// The hands: records what reached a hand.
 #[derive(Default)]
-struct Hands(std::sync::Mutex<Vec<(i64, String)>>);
+pub(super) struct Hands(pub(super) std::sync::Mutex<Vec<(i64, String, Value)>>);
 
 impl Machines for Hands {
     fn remote(&self, _tool: &str) -> bool {
@@ -129,19 +149,19 @@ impl Machines for Hands {
         &'a self,
         machine: i64,
         tool: &'a str,
-        _args: Value,
+        args: Value,
         _ctx: ToolContext,
     ) -> BoxFuture<'a, ToolOutput> {
         self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .push((machine, tool.to_owned()));
+            .push((machine, tool.to_owned(), args));
         Box::pin(async { ToolOutput::ok("done on the hand") })
     }
 }
 
 /// The same hands, seen from the test and from the hold.
-struct Shared(Arc<Hands>);
+pub(super) struct Shared(pub(super) Arc<Hands>);
 
 impl Machines for Shared {
     fn remote(&self, tool: &str) -> bool {
@@ -158,7 +178,7 @@ impl Machines for Shared {
     }
 }
 
-fn browser_of(w: &World) -> anybot_browser::Browser {
+pub(super) fn browser_of(w: &World) -> anybot_browser::Browser {
     anybot_browser::Browser::new(w.mine.db.clone(), Arc::new(AllowAll))
 }
 
@@ -199,7 +219,13 @@ async fn two_threads_take_turns_on_a_hand_screen() {
         }
     };
     assert!(!run(&w.mine, 2, "computer", click()).await.is_error);
-    assert!(run(&w.other, 2, "computer", click()).await.is_error);
+    // the other conversation waits in line for that hand's screen
+    let early = tokio::time::timeout(
+        Duration::from_millis(100),
+        run(&w.other, 2, "computer", click()),
+    )
+    .await;
+    assert!(early.is_err());
     // looking, another tool and another hand are not kept off
     assert!(
         !run(&w.other, 2, "computer", json!({"action": "screenshot"}))
@@ -215,7 +241,7 @@ async fn two_threads_take_turns_on_a_hand_screen() {
 }
 
 /// Wait until the call has had time to reach its wait.
-async fn let_it_wait() {
+pub(super) async fn let_it_wait() {
     tokio::time::sleep(Duration::from_millis(100)).await;
 }
 

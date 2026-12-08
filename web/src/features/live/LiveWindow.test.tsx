@@ -42,7 +42,7 @@ describe("LiveWindow", () => {
   // FR-scr-14
   it("shows_the_screen_of_a_machine_the_same_way", () => {
     render(<LiveWindow thread={5} source="screen:3" />);
-    expect(socks[0]?.path).toBe("/api/machines/3/screen/live");
+    expect(socks[0]?.path).toBe("/api/machines/3/screen/live?thread=5");
     expect(document.querySelector(".pg-full")).not.toBeNull();
   });
 

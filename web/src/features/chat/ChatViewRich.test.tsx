@@ -150,6 +150,22 @@ describe("ChatView rich answers", () => {
     expect(document.querySelector("[data-live]")?.textContent).toBe("tick 1");
   });
 
+  it("a_step_waiting_in_line_for_the_screen_says_so_in_words", async () => {
+    const live = '@i18n:{"code":"screen_queue","params":{"bot":"小幫手"}}';
+    await open([
+      userItem(1, "q"),
+      botItem(2, "", {
+        status: "running",
+        steps: [step({ state: "running", result: null, live })],
+      }),
+    ]);
+    fireEvent.click(document.querySelector(".steps-line") as HTMLElement);
+    fireEvent.click(document.querySelector(".step-line") as HTMLElement);
+    expect(document.querySelector("[data-live]")?.textContent).toBe(
+      t("err.screen_queue", { bot: "小幫手" }),
+    );
+  });
+
   it("an_approval_card_sends_the_answer_for_its_turn", async () => {
     const api = await open(
       [

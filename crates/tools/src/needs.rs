@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anybot_core::needs::{
-    FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, need, needs_for,
+    DESK_WM, FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, need, needs_for,
 };
 use serde::{Deserialize, Serialize};
 
@@ -104,6 +104,11 @@ pub fn find_program(id: &str, probe: &Probe) -> Option<PathBuf> {
 /// Firefox, the system browser a Bot may use when there is no Chromium-family one.
 pub fn find_firefox(probe: &Probe) -> Option<PathBuf> {
     find_by(&FIREFOX, probe)
+}
+
+/// The window manager a Bot's own desktop runs, when this computer has one.
+pub fn find_desk_wm(probe: &Probe) -> Option<PathBuf> {
+    find_by(&DESK_WM, probe)
 }
 
 /// Safari's WebDriver (a Mac has it built in).

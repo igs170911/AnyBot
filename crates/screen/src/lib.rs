@@ -9,6 +9,7 @@ mod backend;
 mod batch;
 mod captcha;
 mod cua;
+mod desks;
 mod desktop;
 mod fill;
 mod frame;
@@ -55,10 +56,13 @@ mod x11;
 mod xauth;
 #[cfg(target_os = "linux")]
 mod xkb;
+#[cfg(target_os = "linux")]
+pub mod xvfb_desk;
 
 pub use backend::{Act, App, Backend, Element, Error, NotReady, Rect, Result, Shot, Status};
 pub use batch::switches_programs;
 pub use cua::{Cua, Out};
+pub use desks::{Desk, DeskOpener, Desks, IDLE as DESK_IDLE};
 pub use desktop::{native_here, native_with, opener};
 pub use frame::Frame;
 pub use input::{Button, Input};
@@ -71,4 +75,4 @@ pub use screen::Screen;
 pub use shoot::{Shoot, rgba_of};
 pub use table::MAX_ELEMENTS;
 pub use tool::{ACTIONS, schema};
-pub use words::{given_back, in_use, stopped};
+pub use words::{given_back, own_desk, queue_gave_up, queue_stopped, stopped};

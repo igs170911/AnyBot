@@ -101,6 +101,15 @@ pub const SAFARI_DRIVER: Find = Find::Program {
     mac: &[],
 };
 
+/// The small window manager a Bot's own desktop runs when this computer has it (#own-desk): it keeps the program
+/// opened last in front and says which one that is. Not a need of its own: it comes in the same package line as
+/// [`NEEDS`]' `own_desktop`, and a desktop without it still works, with its windows unmanaged.
+pub const DESK_WM: Find = Find::Program {
+    names: &["openbox"],
+    dirs: BIN,
+    mac: &[],
+};
+
 /// The list. Its order is the order shown.
 pub const NEEDS: &[NeedDef] = &[
     NeedDef {
@@ -295,6 +304,25 @@ pub const NEEDS: &[NeedDef] = &[
         packages: &[],
     },
     NeedDef {
+        // a desktop of its own for a Bot while another uses the person's (Linux only: a Mac has one pointer)
+        id: "own_desktop",
+        on: LINUX,
+        desktop_only: true,
+        find: Find::Program {
+            names: &["Xvfb"],
+            dirs: BIN,
+            mac: &[],
+        },
+        packages: &[
+            ("apt-get", "xvfb openbox"),
+            ("dnf", "xorg-x11-server-Xvfb openbox"),
+            ("yum", "xorg-x11-server-Xvfb openbox"),
+            ("pacman", "xorg-server-xvfb openbox"),
+            ("zypper", "xorg-x11-server-Xvfb openbox"),
+            ("apk", "xvfb openbox"),
+        ],
+    },
+    NeedDef {
         id: "screen_driver",
         on: BOTH,
         desktop_only: true,
@@ -342,6 +370,7 @@ mod tests {
             "atspi",
             "python",
             "python_libs",
+            "own_desktop",
             "screen_driver",
         ] {
             assert_eq!(NEEDS.iter().filter(|n| n.id == id).count(), 1, "{id}");
@@ -364,8 +393,12 @@ mod tests {
         assert!(!linux_server.contains(&"atspi"));
         assert!(!linux_server.contains(&"screen_driver"));
         assert!(ids("linux", true).contains(&"atspi"));
+        assert!(ids("linux", true).contains(&"own_desktop"));
+        assert!(!linux_server.contains(&"own_desktop"));
         let mac = ids("macos", true);
-        assert!(!mac.contains(&"cjk_font") && !mac.contains(&"atspi"));
+        assert!(
+            !mac.contains(&"cjk_font") && !mac.contains(&"atspi") && !mac.contains(&"own_desktop")
+        );
         assert!(mac.contains(&"screen_driver"));
         assert!(ids("windows", true).is_empty());
     }

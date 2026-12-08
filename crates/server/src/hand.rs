@@ -92,8 +92,17 @@ fn hand_tools(
         Arc::new(anybot_machine::RemoteGate::new(asker.clone())),
     )
     .with_fills(Arc::new(RemoteFills::new(asker.clone())));
-    tools.extend(screen_tool.tools(&permit));
+    // the host sends a call with `desk` when another conversation has this screen: it runs on the Bot's own desktop
+    let screen_tool = crate::screen_here::with_desks(screen_tool, &db_dir(db));
+    tools.extend(screen_tool.desk_tools(&permit));
     (tools, tabs)
+}
+
+/// The data folder of the database `db`.
+fn db_dir(db: &Db) -> std::path::PathBuf {
+    db.path()
+        .parent()
+        .map_or_else(|| ".".into(), Path::to_path_buf)
 }
 
 /// Write what keeps this hand running after a reboot (systemd on Linux, an app and a

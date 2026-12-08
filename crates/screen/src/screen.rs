@@ -53,6 +53,7 @@ pub struct Screen {
     shared: Arc<Shared>,
     settle: Duration,
     fills: Option<Arc<dyn Fills>>,
+    pub(crate) desks: Option<crate::desks::Desks>,
 }
 
 /// One look at the screen, after covering what must be covered and numbering it.
@@ -118,6 +119,19 @@ impl Screen {
             shared: Arc::default(),
             settle: Duration::from_millis(20),
             fills: None,
+            desks: None,
+        }
+    }
+
+    /// The same tool on a desktop of its own (`backend`): the same gate, fills and pace, a look and numbers of its own.
+    pub(crate) fn on_desk(&self, backend: Arc<dyn Backend>) -> Self {
+        Self {
+            backend,
+            gate: self.gate.clone(),
+            shared: Arc::default(),
+            settle: self.settle,
+            fills: self.fills.clone(),
+            desks: None,
         }
     }
 

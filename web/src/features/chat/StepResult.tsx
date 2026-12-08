@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import type { DiffDetail, StepLine } from "../../lib/chatTypes";
+import { codedText } from "../../lib/codedText";
 import { promptText } from "./stepPrompt";
 import "./stepResult.css";
 
@@ -80,7 +81,7 @@ function Outcome({ step }: { step: StepLine }) {
   if (step.state === "running") {
     return (
       <pre className="step-result" data-live>
-        {step.live || t("stepResult.waiting")}
+        {codedText(step.live) || t("stepResult.waiting")}
       </pre>
     );
   }
