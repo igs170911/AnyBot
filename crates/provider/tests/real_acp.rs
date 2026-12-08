@@ -51,10 +51,20 @@ const GEMINI: Real = Real {
     model: "gemini-2.5-flash-lite",
 };
 
-fn client(r: &Real, name: &str) -> Acp {
-    let dir: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR"))
+/// Where the client for `r` and `name` keeps its working folders.
+fn acp_dir(r: &Real, name: &str) -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("real-acp")
-        .join(format!("{}-{name}", r.id));
+        .join(format!("{}-{name}", r.id))
+}
+
+/// The working folder of a one-off turn (no conversation id).
+fn acp_folder(r: &Real, name: &str) -> PathBuf {
+    acp_dir(r, name).join("_once")
+}
+
+fn client(r: &Real, name: &str) -> Acp {
+    let dir = acp_dir(r, name);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(&dir);
     let spec = AgentSpec {
@@ -213,6 +223,14 @@ async fn writes_in_its_own_folder(r: &Real) {
     let text = "Create a file named note.txt in the current folder containing the word hello, then say done.";
     let t = turn(&acp, r, text).await;
     ok(r, &t);
+    let made = acp_folder(r, "own").join("note.txt");
+    assert!(
+        made.is_file(),
+        "{}: note.txt was not made: {:?} {:?}",
+        r.id,
+        t.asked,
+        t.said
+    );
     let unasked: Vec<&String> = t
         .asked
         .iter()
@@ -224,6 +242,12 @@ async fn writes_in_its_own_folder(r: &Real) {
         r.id,
         t.asked
     );
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Codex subscription; check-all runs it"]
+async fn paid_acp_codex_writes_in_its_own_folder() {
+    writes_in_its_own_folder(&CODEX).await;
 }
 
 #[tokio::test]

@@ -271,11 +271,11 @@ async fn the_level_follows_what_the_agent_advertises() {
 }
 
 #[tokio::test]
-async fn a_codex_like_agent_is_put_in_read_only_mode_and_its_own_command_is_counted() {
+async fn a_codex_like_agent_is_put_in_workspace_mode_and_its_own_command_is_counted() {
     let acp = client_of("codexlike", "codexlike", "codex");
     let (req, calls) = request("check the disk", Vec::new());
     let (said, seen, all) = run(&acp, req, calls, |_| true).await;
-    assert!(said.contains("mode=read-only;disk ok;"), "{said}");
+    assert!(said.contains("mode=workspace-write;disk ok;"), "{said}");
     assert_eq!(seen, vec![("acted:shell".to_owned(), "df -h".to_owned())]);
     assert!(matches!(all.last(), Some(Event::Done { .. })), "{all:?}");
 }
