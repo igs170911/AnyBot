@@ -107,11 +107,12 @@ test("send_menu_leaves_the_queued_line_alone", async ({ page, context }) => {
     };
     await say("慢慢說");
     await expect(page.locator(".reply .text")).toHaveText("第一段");
-    await say("排隊的話");
+    await page.getByLabel("訊息").fill("排隊的話");
+    await page.getByLabel("訊息").press("Control+Enter");
     await expect(page.locator("p.queued")).toBeVisible();
     await page.getByLabel("訊息").fill("馬上改");
     await page.getByRole("button", { name: "更多送法" }).click();
-    const pop = page.getByRole("menuitem", { name: "立刻插話" });
+    const pop = page.getByRole("menuitem", { name: "做完這輪再說" });
     await expect(pop).toBeVisible();
     const m = await page.locator(".send-pop").boundingBox();
     const q = await page.locator("p.queued").boundingBox();

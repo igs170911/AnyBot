@@ -47,6 +47,7 @@ export const chat = {
     send: "送出",
     moreWays: "更多送法",
     interject: "立刻插話",
+    afterTurn: "做完這輪再說",
     stop: "停止",
     more: "更多",
     members: "成員",

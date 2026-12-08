@@ -1,19 +1,20 @@
-import { ArrowUp, ChevronDown, Square, Zap } from "lucide-react";
+import { ArrowUp, ChevronDown, Clock, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { t, useT } from "../../i18n";
 import { MENU, MenuItem } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { usePlacement } from "../../ui/usePlacement";
 
-/** How long a finger must stay on the send button to interject (ms). */
+/** How long a finger must stay on the send button to wait for the turn instead (ms). */
 export const LONG_PRESS_MS = 500;
 
 type Mode = "queue" | "now";
 
 /**
  * The buttons at the right of the input. While the Bot works and there is
- * text, the send button has a small arrow beside it with "立刻插話" (a long
- * press on a touch screen does the same); the stop button is always there.
+ * text, the send button interjects at once and a small arrow beside it offers
+ * waiting for the turn to end instead (a long press on a touch screen does the
+ * same); the stop button is always there.
  */
 export function SendButtons(props: {
   running: boolean;
@@ -50,7 +51,7 @@ export function SendButtons(props: {
     if (!interjecting || e.pointerType === "mouse") return;
     timer.current = window.setTimeout(() => {
       long.current = true;
-      onSend("now");
+      onSend("queue");
     }, LONG_PRESS_MS);
   };
   const release = () => window.clearTimeout(timer.current);
@@ -61,12 +62,13 @@ export function SendButtons(props: {
         <span ref={box} className="send-split">
           <RowButton
             className="round"
-            aria-label={t("chat.composer.send")}
+            aria-label={t("chat.composer.interject")}
+            title={t("chat.composer.interject")}
             onPointerDown={press}
             onPointerUp={release}
             onPointerLeave={release}
             onClick={() => {
-              if (!long.current) onSend("queue");
+              if (!long.current) onSend("now");
             }}
           >
             <ArrowUp size={18} />
@@ -82,11 +84,11 @@ export function SendButtons(props: {
           {open ? (
             <span className={`send-pop ${MENU}`} role="menu" ref={pop}>
               <MenuItem
-                icon={Zap}
-                label={t("chat.composer.interject")}
+                icon={Clock}
+                label={t("chat.composer.afterTurn")}
                 onSelect={() => {
                   setOpen(false);
-                  onSend("now");
+                  onSend("queue");
                 }}
               />
             </span>

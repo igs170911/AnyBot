@@ -25,6 +25,7 @@ export const chat: Messages["chat"] = {
     send: "Send",
     moreWays: "More ways to send",
     interject: "Interject now",
+    afterTurn: "Send after this turn",
     stop: "Stop",
     more: "More",
     members: "Members",
