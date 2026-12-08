@@ -5,7 +5,8 @@
 //! * `mcp`: list the MCP tools, then call `NAME JSON` found after `call:` in
 //!   the prompt, `repeat:N` times (default 1); report what came back.
 //! * `mcpearly` (with `mcp`): list the tools once during `session/new`, as
-//!   real agents do, and report that list in every turn.
+//!   real agents do, and report that list in every turn. Every `mcp` turn
+//!   also says whether the prompt told it of AnyBot's tools, and its pid.
 //! * `permopts`: ask permission for `KIND|ARG` found after `perm:` in the
 //!   prompt (`execute|ls -la`, `read|/etc/hosts`), report the option picked.
 //! * `autotool`: run a tool by itself (a `tool_call_update` that is already
@@ -133,10 +134,19 @@ impl Agent {
             post(port, &token, &body).unwrap_or(Value::Null)
         };
         let names = self.early.clone().unwrap_or_else(|| self.mcp_list());
+        let told = if text.contains("[AnyBot") {
+            "yes"
+        } else {
+            "no"
+        };
         chunk(
             session,
             "agent_message_chunk",
-            &format!("mcp_list={};", names.join(",")),
+            &format!(
+                "mcp_list={};told={told};pid={};",
+                names.join(","),
+                std::process::id()
+            ),
         );
         let Some(call) = after(text, "call:") else {
             return;

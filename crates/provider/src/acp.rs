@@ -37,6 +37,16 @@ use wire::Peer;
 
 /// Whether a request offers AnyBot's tools, and whether the agent may be
 /// told that `fs` and `terminal` are done by AnyBot too.
+/// Sorted names of the tools `req` lends over MCP (none without a host).
+fn lent_names(req: &Request) -> Vec<String> {
+    if req.host.is_none() {
+        return Vec::new();
+    }
+    let mut names: Vec<String> = req.tools.iter().map(|t| t.name.clone()).collect();
+    names.sort();
+    names
+}
+
 fn tools_of(req: &Request) -> (bool, bool) {
     let names: Vec<String> = req.tools.iter().map(|t| t.name.clone()).collect();
     (
@@ -121,6 +131,11 @@ pub(crate) struct Live {
     /// Names of the tools the Bot may use this turn (what `fs/*` and
     /// `terminal/*` are done with).
     offered: Vec<String>,
+    /// Names (sorted) of AnyBot's tools listed over MCP when the session
+    /// started: agents read the list once, so a change needs a new session.
+    listed: Vec<String>,
+    /// Names (sorted) the agent was last told of in the prompt.
+    told: Vec<String>,
     /// Commands run for the agent's `terminal/*` requests.
     terminals: client::Terminals,
     /// The agent used `fs/*` or `terminal/*`: it takes what we offered.
@@ -195,6 +210,8 @@ impl Acp {
             calls: permission::Calls::new(),
             mcp: None,
             offered: Vec::new(),
+            listed: Vec::new(),
+            told: Vec::new(),
             terminals: client::Terminals::new(),
             client_used: false,
         };
@@ -293,9 +310,24 @@ impl Acp {
             // The program died between turns: start over in this slot.
             *live = self.start_live(&cwd, None, req).await?;
         }
+        let names = lent_names(req);
+        if live.mcp.is_some() && live.primed && names != live.listed {
+            // a tool was added or taken away: the agent only reads the list
+            // when a session starts, so start one, taking the talk back if it can
+            let parked = live.caps.any().then(|| live.parked());
+            live.peer.kill().await;
+            *live = self.start_live(&cwd, parked.as_ref(), req).await?;
+        }
         self.choose_model(&mut live, &req.model, tx).await;
-        let text =
+        let mut text =
             prompt::text(req, live.primed).ok_or_else(|| ProviderError::new(ErrorKind::Other))?;
+        if live.mcp.is_some() && !names.is_empty() && names != live.told {
+            text = format!(
+                "{}\n\n{text}",
+                crate::words::anybot_tools(&names.join(", "))
+            );
+            live.told.clone_from(&names);
+        }
         live.primed = true;
         live.offered = req.tools.iter().map(|t| t.name.clone()).collect();
         if let (Some(host), Some(mcp)) = (&req.host, &live.mcp) {
@@ -363,6 +395,8 @@ impl Acp {
             calls: permission::Calls::new(),
             mcp,
             offered: Vec::new(),
+            listed: lent_names(req),
+            told: Vec::new(),
             terminals: client::Terminals::new(),
             client_used: false,
         })

@@ -117,12 +117,52 @@ async fn an_agent_that_lists_tools_when_the_session_starts_still_gets_them() {
         vec![tool("read_file"), tool("browser")],
     );
     let (said, seen, _) = run(&acp, req, calls, |_| true).await;
-    assert!(said.contains("mcp_list=read_file,browser;"), "{said}");
+    assert!(
+        said.contains("mcp_list=read_file,browser;told=yes;"),
+        "{said}"
+    );
     assert!(
         said.contains("mcp_result=ran read_file;error=false"),
         "{said}"
     );
     assert_eq!(seen, vec![("tool".to_owned(), "read_file".to_owned())]);
+}
+
+/// The agent's pid as the fake one reports it.
+fn pid_of(said: &str) -> &str {
+    said.split("pid=")
+        .nth(1)
+        .and_then(|r| r.split(';').next())
+        .unwrap_or("")
+}
+
+#[tokio::test]
+async fn a_tool_added_between_turns_reaches_the_agent_and_it_is_told() {
+    let acp = client("mcp-grow", "mcp mcpearly");
+    let turn = |tools: Vec<Tool>| {
+        let (mut req, calls) = request("hi", tools);
+        req.session = Some("grow".into());
+        (req, calls)
+    };
+    let (req, calls) = turn(vec![tool("read_file")]);
+    let (first, _, _) = run(&acp, req, calls, |_| true).await;
+    assert!(first.contains("mcp_list=read_file;told=yes;"), "{first}");
+
+    let (req, calls) = turn(vec![tool("read_file"), tool("browser")]);
+    let (second, _, _) = run(&acp, req, calls, |_| true).await;
+    assert!(
+        second.contains("mcp_list=read_file,browser;told=yes;"),
+        "{second}"
+    );
+
+    let (req, calls) = turn(vec![tool("read_file"), tool("browser")]);
+    let (third, _, _) = run(&acp, req, calls, |_| true).await;
+    // nothing changed: the same program goes on and is not told again
+    assert!(
+        third.contains("mcp_list=read_file,browser;told=no;"),
+        "{third}"
+    );
+    assert_eq!(pid_of(&second), pid_of(&third));
 }
 
 #[tokio::test]
