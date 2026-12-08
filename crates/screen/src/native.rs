@@ -380,6 +380,10 @@ impl Backend for Native {
         Box::pin(self.front_app())
     }
 
+    fn cursor(&self) -> Option<(i32, i32)> {
+        self.input.as_ref().and_then(|i| i.cursor())
+    }
+
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         Box::pin(self.do_act(act))
     }

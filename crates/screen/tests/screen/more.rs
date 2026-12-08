@@ -21,6 +21,27 @@ fn log(d: &Path) -> String {
     std::fs::read_to_string(d.join("cua-driver.log")).unwrap_or_default()
 }
 
+/// The driver's own usage reports are turned off once, not on every re-open (#A).
+#[tokio::test]
+async fn telemetry_is_disabled_once_across_reopens() {
+    let d = dir("telemetry");
+    let cua = Cua::new(driver(&d));
+    assert!(
+        cua.call("list_windows", serde_json::json!({}))
+            .await
+            .is_ok()
+    );
+    cua.close().await;
+    assert!(
+        cua.call("list_windows", serde_json::json!({}))
+            .await
+            .is_ok()
+    );
+    let log = log(&d);
+    let n = log.lines().filter(|l| l.starts_with("telemetry ")).count();
+    assert_eq!(n, 1, "{log}");
+}
+
 #[tokio::test]
 async fn the_connection_survives_noise_and_comes_back_after_the_driver_dies() {
     let d = dir("cua");

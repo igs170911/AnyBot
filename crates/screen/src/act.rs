@@ -34,7 +34,7 @@ pub(crate) struct Hit {
 }
 
 impl Hit {
-    fn describe(&self) -> String {
+    pub(crate) fn describe(&self) -> String {
         match &self.el {
             Some(e) if !e.el.name.is_empty() => format!("「{}」[{}]", e.el.name, e.n),
             Some(e) => format!("[{}]", e.n),
@@ -114,7 +114,7 @@ fn unchanged(kept: &crate::backend::Shot, now: &crate::frame::Frame, hit: &Hit) 
 /// A look and where the arguments point in it. The last look is used while the place pointed at looks the same now;
 /// else, or when the number or name is not in it, the elements are read again (#538), so an old number never lands on
 /// what is there now and a kept look never makes something fail that is on the screen.
-async fn aim(
+pub(crate) async fn aim(
     s: &Screen,
     ctx: &ToolContext,
     args: &Value,
@@ -170,7 +170,7 @@ fn has_target(args: &Value) -> bool {
     ["id", "name", "x"].iter().any(|k| args.get(*k).is_some())
 }
 
-fn facts(seen: &Seen, hit: &Hit) -> Facts {
+pub(crate) fn facts(seen: &Seen, hit: &Hit) -> Facts {
     let front = &seen.shot.front;
     let from_element = hit
         .el
@@ -209,7 +209,7 @@ async fn ask_front(s: &Screen, ctx: &ToolContext, front: &App) -> Result<(), Str
     s.ask(ctx, "operate", &f).await
 }
 
-async fn send(s: &Screen, act: Act) -> Result<(), String> {
+pub(crate) async fn send(s: &Screen, act: Act) -> Result<(), String> {
     // a browser showing AnyBot's own page: its buttons answer the Bot's own questions (#538)
     if !matches!(act, Act::OpenApp { .. })
         && s.front().await.is_ok_and(|f| crate::own::anybot_page(&f))
@@ -462,6 +462,8 @@ pub(crate) async fn step(
         "key" => key(s, ctx, args).await,
         "scroll" => scroll(s, ctx, args).await,
         "drag" => drag(s, ctx, args).await,
+        "hover" => crate::hold::hover(s, ctx, args).await,
+        "long_press" => crate::hold::long_press(s, ctx, args).await,
         "open_app" => open_app(s, ctx, args).await,
         _ => Err(words::NO_ACTION.to_owned()),
     }

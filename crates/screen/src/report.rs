@@ -152,6 +152,7 @@ pub(crate) async fn report(
     seen: &Seen,
     lines: &[String],
     remind: bool,
+    cursor: Option<(i32, i32)>,
 ) -> ToolOutput {
     // the model's picture has the numbers of the list drawn on it (#555)
     let picture = marked(&seen.shot.frame, &seen.view.0, seen.scale);
@@ -160,6 +161,11 @@ pub(crate) async fn report(
     text.extend(delta_lines(seen, remind));
     let front = &seen.shot.front;
     text.push(words::header(&front.program, &front.title, w, h));
+    // where the pointer is, in the same pixels as the picture the model is shown
+    if let Some((x, y)) = cursor.filter(|_| seen.scale > 0.0) {
+        let shown = |v: i32| (f64::from(v) / seen.scale).round() as i64;
+        text.push(words::cursor_at(shown(x), shown(y)));
+    }
     text.push(element_lines(seen));
     match save_png(ctx, &png, ext, "shot").await {
         Ok(detail) => ToolOutput::ok(text.join("\n")).with_detail(detail),

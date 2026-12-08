@@ -66,6 +66,8 @@ fn driver_log(d: &Path) -> Vec<String> {
         .unwrap_or_default()
         .lines()
         .map(|l| l.split(' ').next().unwrap_or("").to_owned())
+        // the plain `telemetry disable` run is not an mcp call (#A)
+        .filter(|t| t != "telemetry")
         .collect()
 }
 
