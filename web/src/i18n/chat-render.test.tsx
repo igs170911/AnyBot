@@ -8,6 +8,7 @@ import { Messages } from "../features/chat/Messages";
 import { ReplyBar } from "../features/chat/ReplyQuote";
 import { SelectPanel } from "../features/chat/SelectPanel";
 import { Steps } from "../features/chat/Steps";
+import { stepsOnly } from "../features/chat/turnParts";
 import { FaceEditor } from "../features/manage/bots/face/FaceEditor";
 import { DeleteSecretDialog } from "../features/manage/security/DeleteSecretDialog";
 import { SecretDialog } from "../features/manage/security/SecretDialog";
@@ -115,15 +116,17 @@ describe("the chat in english", () => {
     ] as const;
     const { container } = render(
       <Steps
-        steps={states.map((s, i) => ({
-          id: String(i),
-          name: "shell",
-          args: { a: 1, b: 2 },
-          state: s,
-          result: null,
-          duration_ms: null,
-          seq: i,
-        }))}
+        parts={stepsOnly(
+          states.map((s, i) => ({
+            id: String(i),
+            name: "shell",
+            args: { a: 1, b: 2 },
+            state: s,
+            result: null,
+            duration_ms: null,
+            seq: i,
+          })),
+        )}
       />,
     );
     expect(container.textContent).toContain("Denied");

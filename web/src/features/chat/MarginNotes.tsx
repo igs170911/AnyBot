@@ -99,7 +99,14 @@ function Line({
  * What the background tidying wrote after a conversation, as one line in the
  * margin: 「記下了 N 件事」 that opens to each note, which can be undone or edited.
  */
-export function MarginNotes({ items }: { items: MarginNote[] }) {
+export function MarginNotes({
+  items,
+  bare,
+}: {
+  items: MarginNote[];
+  /** Only the notes: the answer they follow folds them under its own line. */
+  bare?: boolean;
+}) {
   useT();
   const [undone, setUndone] = useState<Set<number>>(new Set());
   const lines = items.map((n) => (
@@ -111,6 +118,12 @@ export function MarginNotes({ items }: { items: MarginNote[] }) {
     />
   ));
   if (items.length === 0) return null;
+  if (bare)
+    return (
+      <div className="mem-used" data-margin-note>
+        {lines}
+      </div>
+    );
   return (
     <div className="mem-used" data-margin-note>
       {items.length === 1 ? (

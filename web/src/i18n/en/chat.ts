@@ -233,6 +233,7 @@ export const chat: Messages["chat"] = {
   },
   stepsLine: {
     count: "{n} steps",
+    process: "How it got there ({n} steps)",
     running: "{n} running",
     hide: "Hide steps",
   },

@@ -171,7 +171,9 @@ test("leaving a chat writes a margin note that can be undone, and a later messag
         { timeout: 30_000 },
       )
       .toBeGreaterThan(0);
+    // the note folds next to the answer's steps: 「記下了 1 件事」 opens it
     const margin = page.locator("[data-margin-note]");
+    await page.getByText("記下了 1 件事").click({ timeout: 30_000 });
     await expect(margin).toContainText("座位偏好", { timeout: 30_000 });
     await page.screenshot({ path: `${DIR}/chat-margin-1440.png` });
     await margin.getByRole("button", { name: "更多" }).click();
@@ -197,6 +199,7 @@ test("leaving a chat writes a margin note that can be undone, and a later messag
 
     // undo the margin note in the first conversation
     await page.goto(`/#/chat/${bot}/${first}`);
+    await page.getByText("記下了 1 件事").click();
     await expect(margin).toContainText("座位偏好");
     await margin.getByRole("button", { name: "更多" }).click();
     await page.getByRole("menuitem", { name: "撤銷" }).click();

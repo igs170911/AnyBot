@@ -54,9 +54,11 @@ export function activityText(step: StepLine): string {
 }
 
 /** The one line that stands for the steps while they are folded away. */
-export function stepsSummary(steps: StepLine[]): string {
+export function stepsSummary(steps: StepLine[], said = 0): string {
   const n = steps.length;
   const run = steps.filter((s) => s.state === "running").length;
-  const count = t("chat.stepsLine.count", { n });
+  const count = said
+    ? t("chat.stepsLine.process", { n })
+    : t("chat.stepsLine.count", { n });
   return run ? `${count} · ${t("chat.stepsLine.running", { n: run })}` : count;
 }

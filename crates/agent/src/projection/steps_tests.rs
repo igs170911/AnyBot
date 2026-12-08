@@ -296,3 +296,15 @@ fn a_user_message_does_not_touch_the_loop_view() {
     let items = project(&all);
     assert!(matches!(&items[0], Item::User { .. }));
 }
+
+#[test]
+fn a_step_knows_how_much_text_was_said_before_it_in_page_units() {
+    let v = view(vec![
+        ("text.delta", json!({"text": "先看一下"})),
+        call("c1", "shell"),
+        ("text.delta", json!({"text": "😀好"})),
+        call("c2", "shell"),
+    ]);
+    assert_eq!(step(&v, "c1").at, Some(4));
+    assert_eq!(step(&v, "c2").at, Some(7));
+}

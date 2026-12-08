@@ -2,6 +2,7 @@ import { ListChecks, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
+import type { MarginNote } from "../../lib/chatTypes";
 import { metaLine } from "./chatState";
 import { type MenuItem, useLongPress } from "./MessageMenu";
 import {
@@ -16,6 +17,7 @@ import {
 import { Reply } from "./Reply";
 import { ReplyActions } from "./ReplyActions";
 import { stepsLabel } from "./stepState";
+import { turnParts } from "./turnParts";
 
 export function BotRow(props: {
   item: BotItem;
@@ -23,6 +25,8 @@ export function BotRow(props: {
   ops?: MessageOps;
   last: boolean;
   botName?: string;
+  /** What the background tidying wrote after this answer. */
+  margin?: MarginNote[];
 }) {
   useT();
   const { item, ops, last } = props;
@@ -35,17 +39,19 @@ export function BotRow(props: {
   const all = [...item.versions, item];
   const at = Math.min(picked ?? all.length - 1, all.length - 1);
   const shown = all[at] ?? item;
+  // copy, quote and the rest take the answer, not what was said on the way
+  const answer = turnParts(shown).answer;
   const can = !!ops && last && ops.idle && item.status !== "running";
   const settled = !!ops && item.status !== "running";
   const menuItems: MenuItem[] = [];
   if (ops && settled) {
-    if (shown.text)
+    if (answer)
       menuItems.push(
-        copyItem(shown.text),
-        selectItem(ops, shown.text),
-        quoteItem(ops, shown.text, props.who?.name),
-        plainItem(shown.text),
-        ...scheduleItems(ops, shown.text),
+        copyItem(answer),
+        selectItem(ops, answer),
+        quoteItem(ops, answer, props.who?.name),
+        plainItem(answer),
+        ...scheduleItems(ops, answer),
       );
     if (can)
       menuItems.push({
@@ -84,6 +90,7 @@ export function BotRow(props: {
         at={at}
         who={props.who}
         botName={props.botName}
+        margin={props.margin}
         again={can ? ops.onRegenerate : undefined}
         fallback={can ? ops.onFallback : undefined}
         errors={ops?.errors}
@@ -118,9 +125,7 @@ export function BotRow(props: {
           picker={picker === "hov"}
           setPicker={(o) => setPicker(o ? "hov" : null)}
           onQuote={
-            shown.text
-              ? () => ops.onQuote(shown.text, props.who?.name)
-              : undefined
+            answer ? () => ops.onQuote(answer, props.who?.name) : undefined
           }
           onReact={(e) => react(e, !shown.reactions.includes(e))}
         />

@@ -51,6 +51,11 @@ pub struct StepItem {
     pub duration_ms: Option<u64>,
     /// Seq of the event that named the call.
     pub seq: u64,
+    /// How much of the turn's text (UTF-16 units, as the page counts) was written when the call
+    /// was made: what comes before is what the Bot said on the way, what comes after the last
+    /// call is its answer.
+    #[ts(optional)]
+    pub at: Option<u64>,
 }
 
 /// A card the turn waits at.
@@ -119,7 +124,10 @@ fn text(v: &Value, key: &str) -> String {
 
 /// Apply a loop event to the turn's item. `false` if it is not one.
 pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
-    let Item::Bot { looped, .. } = item else {
+    let Item::Bot {
+        looped, text: said, ..
+    } = item
+    else {
         return false;
     };
     let LoopView {
@@ -141,6 +149,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
             detail: None,
             duration_ms: None,
             seq: e.seq,
+            at: Some(said.encode_utf16().count() as u64),
         }),
         "tool.progress" => {
             if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
