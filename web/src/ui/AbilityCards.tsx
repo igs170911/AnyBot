@@ -10,7 +10,6 @@ const TOOLS: {
   key: string;
   label: Key;
   Icon: ComponentType<{ size?: number }>;
-  hint?: Key;
 }[] = [
   { key: "bot.tools.files", label: "ui.ability.files", Icon: Terminal },
   { key: "bot.tools.browser", label: "ui.ability.browser", Icon: Globe },
@@ -18,7 +17,6 @@ const TOOLS: {
     key: "bot.tools.manage",
     label: "ui.ability.manage",
     Icon: SlidersHorizontal,
-    hint: "ui.ability.manageHint",
   },
 ];
 
@@ -40,17 +38,14 @@ export function ToolToggles({
   const t = useT();
   return (
     <>
-      {TOOLS.map(({ key, label: labelKey, Icon, hint }) => {
+      {TOOLS.map(({ key, label: labelKey, Icon }) => {
         const label = t(labelKey);
         return (
           <div key={key} className="line">
-            <div>
-              <span className="with-icon">
-                <Icon size={16} />
-                {label}
-              </span>
-              {hint ? <small className="hint">{t(hint)}</small> : null}
-            </div>
+            <span className="with-icon">
+              <Icon size={16} />
+              {label}
+            </span>
             <Toggle
               label={label}
               on={settings[key]?.value === true}

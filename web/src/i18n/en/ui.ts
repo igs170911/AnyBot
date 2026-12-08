@@ -87,8 +87,6 @@ export const ui: Messages["ui"] = {
     files: "Files and commands",
     browser: "Browser",
     manage: "Manage AnyBot",
-    manageHint:
-      "Lets this Bot change AnyBot's settings, Bots and rules. Changes that widen permissions still need your approval",
     askAll: "Ask for all",
     rules: "By rules",
     allowAll: "Allow all",
