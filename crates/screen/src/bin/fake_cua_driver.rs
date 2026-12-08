@@ -54,12 +54,26 @@ fn reply(tool: &str, args: &Value) -> Value {
 
 fn main() {
     let first = std::env::args().nth(1).unwrap_or_default();
-    if first != "mcp" {
-        return;
-    }
     let log = std::env::current_exe()
         .map(|p| p.with_extension("log"))
         .ok();
+    if first != "mcp" {
+        // `telemetry disable` is a plain run: note it so a test can count it (#A)
+        if first == "telemetry"
+            && let Some(log) = &log
+            && let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(log)
+        {
+            let _ = writeln!(
+                f,
+                "telemetry {}",
+                std::env::args().nth(2).unwrap_or_default()
+            );
+        }
+        return;
+    }
     let mut out = std::io::stdout();
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         let Ok(msg) = serde_json::from_str::<Value>(&line) else {

@@ -1,7 +1,8 @@
 //! One long `cua-driver mcp` conversation (stdio, JSON-RPC lines). The element
 //! tokens the driver hands out are only valid inside the one process that made
 //! them, so every call goes through this connection and it is opened again only
-//! when the process has died or stopped answering.
+//! when the process has died or stopped answering. The driver's own usage
+//! reports are turned off once when it is made, not on every re-open (#A).
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -53,6 +54,8 @@ pub struct Cua {
     /// Variables to start the driver with, for a program that was not started from the desktop (#514).
     env: Vec<(String, String)>,
     conn: Mutex<Option<Conn>>,
+    /// Whether the driver's own usage reports were turned off (once, #A).
+    telemetry: Mutex<bool>,
     /// The tools called since the log was last taken (#514: shows what the driver was used for).
     log: std::sync::Mutex<Vec<(String, u64)>>,
 }
@@ -68,8 +71,21 @@ impl Cua {
             exe,
             env: Vec::new(),
             conn: Mutex::new(None),
+            telemetry: Mutex::new(false),
             log: std::sync::Mutex::default(),
         }
+    }
+
+    /// Turn the driver's own usage reports off, best effort, before any
+    /// conversation starts (`open()` does not repeat it, #A).
+    async fn disable_telemetry(exe: &Path) {
+        let _ = Command::new(exe)
+            .args(["telemetry", "disable"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .await;
     }
 
     /// Start the driver with these variables as well (where the desktop is); an empty value removes one.
@@ -95,14 +111,11 @@ impl Cua {
     }
 
     async fn open(&self) -> Result<Conn> {
-        // the driver's own usage reports are off; best effort, and the same every time
-        let _ = Command::new(&self.exe)
-            .args(["telemetry", "disable"])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .await;
+        // the driver's own usage reports are off once; a re-open does not repeat it (#A)
+        if !*self.telemetry.lock().await {
+            Self::disable_telemetry(&self.exe).await;
+            *self.telemetry.lock().await = true;
+        }
         let mut command = Command::new(&self.exe);
         command
             .args(serve_args(cfg!(target_os = "macos")))
