@@ -154,8 +154,15 @@ fn connect(n: u16, cookie: &[u8], xvfb: &mut Child) -> Result<X11, String> {
 
 /// The address of a session bus started for display `env`, which runs until its group is ended.
 fn session_bus(env: &[(String, String)], group: i32, procs: &mut Procs) -> Result<String, String> {
+    let n = procs.display.trim_start_matches(':');
+    let conf = bus::prepare(
+        &procs.dir.join(format!("bus{n}")),
+        &format!("anybot-desk{n}-{}", std::process::id()),
+    )
+    .map_err(|e| format!("dbus-daemon config: {e}"))?;
     let mut bus = Command::new("dbus-daemon")
-        .args(["--session", "--nofork", "--print-address=1"])
+        .arg(format!("--config-file={}", conf.display()))
+        .args(["--nofork", "--print-address=1"])
         .envs(
             env.iter()
                 .filter(|(_, v)| !v.is_empty())
@@ -299,5 +306,6 @@ pub fn opener(provision: Provision, dir: PathBuf, watchdog: Option<PathBuf>) -> 
     Some(open)
 }
 
+mod bus;
 #[cfg(test)]
 mod tests;

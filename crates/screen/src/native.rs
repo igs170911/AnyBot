@@ -135,7 +135,16 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
             app: app.to_owned(),
         });
     }
-    out
+    if unplaced(&out) { Vec::new() } else { out }
+}
+
+/// Whether a program reports where its elements are: GTK 4 on X11 gives every element the right size but the
+/// same place (its window's corner), and a click by number would land there. Such a list is dropped, and the
+/// Bot clicks by the picture's coordinates instead.
+fn unplaced(list: &[Element]) -> bool {
+    let places: std::collections::HashSet<(i32, i32)> =
+        list.iter().map(|e| (e.rect.x, e.rect.y)).collect();
+    list.len() >= 5 && places.len() <= 2
 }
 
 /// Which window of the driver's list is the one in front.
@@ -429,62 +438,4 @@ impl Backend for Native {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn png_of(color: png::ColorType, data: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        let mut enc = png::Encoder::new(&mut out, 1, 1);
-        enc.set_color(color);
-        enc.set_depth(png::BitDepth::Eight);
-        let mut w = enc.write_header().expect("header");
-        w.write_image_data(data).expect("data");
-        w.finish().expect("finish");
-        out
-    }
-
-    #[test]
-    fn every_png_color_type_becomes_rgba_pixels() {
-        let rgb = decode_png(&png_of(png::ColorType::Rgb, &[1, 2, 3])).expect("rgb");
-        assert_eq!(rgb.rgba, vec![1, 2, 3, 255]);
-        let rgba = decode_png(&png_of(png::ColorType::Rgba, &[1, 2, 3, 4])).expect("rgba");
-        assert_eq!(rgba.rgba, vec![1, 2, 3, 4]);
-        let gray = decode_png(&png_of(png::ColorType::Grayscale, &[9])).expect("gray");
-        assert_eq!(gray.rgba, vec![9, 9, 9, 255]);
-        let ga = decode_png(&png_of(png::ColorType::GrayscaleAlpha, &[9, 7])).expect("ga");
-        assert_eq!(ga.rgba, vec![9, 9, 9, 7]);
-        assert_eq!((gray.w, gray.h), (1, 1));
-        assert!(decode_png(b"not a png").is_err());
-    }
-
-    #[test]
-    fn an_indexed_picture_gets_its_colours_from_the_palette() {
-        let mut out = Vec::new();
-        let mut enc = png::Encoder::new(&mut out, 1, 1);
-        enc.set_color(png::ColorType::Indexed);
-        enc.set_depth(png::BitDepth::Eight);
-        enc.set_palette(vec![1, 2, 3]);
-        let mut w = enc.write_header().expect("header");
-        w.write_image_data(&[0]).expect("data");
-        w.finish().expect("finish");
-        let f = decode_png(&out).expect("indexed");
-        assert_eq!(f.rgba, vec![1, 2, 3, 255]);
-    }
-
-    #[test]
-    fn only_enabled_elements_on_the_screen_with_a_frame_are_listed_and_a_description_names_one() {
-        let state = json!({"elements": [
-            {"role": "push_button", "description": "Save", "frame": {"x": 1, "y": 2, "w": 3, "h": 4}},
-            {"role": "x", "label": "no frame"},
-            {"role": "x", "label": "off", "frame": {"x": 5000, "y": 0, "w": 3, "h": 4}},
-            {"role": "x", "label": "disabled", "enabled": false, "frame": {"x": 1, "y": 2, "w": 3, "h": 4}},
-        ]});
-        let list = elements_of(&state, "app", (100, 100));
-        assert_eq!(list.len(), 1);
-        assert_eq!(
-            (list[0].name.as_str(), list[0].role.as_str()),
-            ("Save", "push button")
-        );
-        assert!(elements_of(&json!({}), "app", (1, 1)).is_empty());
-    }
-}
+mod tests;
