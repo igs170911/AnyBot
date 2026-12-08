@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useT } from "../../i18n";
 import { ApiError, api, type Group } from "../../lib/api";
 import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
 import { TextField } from "../../ui/TextField";
 
 /** Asks for a name and makes a new section with it. */
@@ -27,17 +28,28 @@ export function GroupNameDialog({
     }
   };
   return (
-    <div className="overlay">
+    <Dialog
+      title={t("shell.groupNew.label")}
+      onClose={close}
+      footer={
+        <>
+          <Button onClick={close}>{t("shell.group.cancel")}</Button>
+          <Button
+            variant="primary"
+            disabled={busy || name.trim() === ""}
+            onClick={() => void submit()}
+          >
+            {t("shell.groupNew.create")}
+          </Button>
+        </>
+      }
+    >
       <form
-        className="dialog"
-        role="dialog"
-        aria-label={t("shell.groupNew.label")}
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          if (!busy && name.trim() !== "") void submit();
         }}
       >
-        <h2>{t("shell.groupNew.label")}</h2>
         <TextField
           aria-label={t("shell.group.name")}
           placeholder={t("shell.groupNew.placeholder")}
@@ -46,18 +58,8 @@ export function GroupNameDialog({
           ref={(el) => el?.focus()}
           onChange={(e) => setName(e.target.value)}
         />
-        {error ? <p className="error">{error}</p> : null}
-        <div className="actions">
-          <Button onClick={close}>{t("shell.group.cancel")}</Button>
-          <Button
-            type="submit"
-            disabled={busy || name.trim() === ""}
-            variant="primary"
-          >
-            {t("shell.groupNew.create")}
-          </Button>
-        </div>
       </form>
-    </div>
+      {error ? <p className="error">{error}</p> : null}
+    </Dialog>
   );
 }

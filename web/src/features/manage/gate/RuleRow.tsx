@@ -16,7 +16,9 @@ import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { StatusPill } from "../../../ui/StatusPill";
 import { Toggle } from "../../../ui/Toggle";
-import { saving } from "../../../ui/toastStore";
+import { saving, toast } from "../../../ui/toastStore";
+
+import { draftOf } from "./RuleDialog";
 
 const PILL = { block: "error", ask: "wait", allow: "ok" } as const;
 
@@ -77,6 +79,18 @@ export function RuleRow(props: {
   const run = async (call: () => Promise<unknown>) => {
     if (await saving(call, t("gate.rules.title"))) changed();
   };
+  // The rule is gone for good, so undo adds it again (a new id, hits start over).
+  const removeRule = async () => {
+    if (!(await saving(() => gateApi.remove(rule.id), t("gate.rules.title"))))
+      return;
+    changed();
+    toast.undoable(t("gate.rules.removed", { name }), () => {
+      gateApi
+        .add(rule.bot_id, draftOf(rule))
+        .then(changed)
+        .catch(() => toast.failed(t("gate.rules.restoreFailed")));
+    });
+  };
   const candidate = rule.status === "candidate";
   const items = [
     ...(candidate
@@ -106,7 +120,7 @@ export function RuleRow(props: {
       icon: Trash2,
       label: `${t("gate.rules.remove")}${t("common.colon")}${name}`,
       danger: true,
-      onSelect: () => void run(() => gateApi.remove(rule.id)),
+      onSelect: () => void removeRule(),
     },
   ];
   return (

@@ -198,6 +198,8 @@ export const gateEn: Shape<typeof gateZh> = {
     add: "Add a rule",
     edit: "Edit",
     remove: "Delete",
+    removed: 'Deleted the rule "{name}"',
+    restoreFailed: "Could not undo",
     on: "On",
     off: "Off",
     hits: "Matched {n} times",

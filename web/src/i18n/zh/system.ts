@@ -75,10 +75,8 @@ export const system = {
   },
   sandbox: {
     title: "指令沙盒",
-    landlock:
-      "指令在 Linux 的 Landlock 沙盒裡執行，讀不到也改不了「擋」規則列的檔案。",
-    sandbox_exec:
-      "指令在 macOS 的 sandbox-exec 沙盒裡執行，讀不到也改不了「擋」規則列的檔案。",
+    landlock: "指令在沙盒裡執行，讀不到也改不了「擋」規則列的檔案。",
+    sandbox_exec: "指令在 Mac 的沙盒裡執行，讀不到也改不了「擋」規則列的檔案。",
     missing: "這台沒有沙盒",
     missingHint:
       "這台電腦沒辦法把指令關在沙盒裡（例如舊的 Linux 核心）。「照規則」的 Bot 每個指令都會先問你；「全部放行」不受影響。",

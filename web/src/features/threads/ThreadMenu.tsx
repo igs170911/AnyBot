@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api, type ChatThread } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
+import { isEnter } from "../../lib/ime";
 import { openLive } from "../../lib/liveStore";
 import { go } from "../../lib/router";
 import { openThreadFiles } from "../../lib/threadFilesStore";
 import { ThreadPop } from "./ThreadItem";
 import { titleOf } from "./threadState";
 import "./threads.css";
-import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
 import { IconButton } from "../../ui/IconButton";
 import { TextField } from "../../ui/TextField";
 
@@ -49,6 +50,15 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
       setProblem(e instanceof Error ? e.message : t("threads.failed"));
     }
   };
+  const submit = () =>
+    void attempt(async () => {
+      if (asking === "rename") {
+        await api.updateThread(th.id, { title: draft });
+      } else {
+        await api.deleteThread(th.id);
+        leave();
+      }
+    });
   const actions = {
     rename: () => {
       setDraft(th.title_custom ?? th.title);
@@ -82,54 +92,42 @@ export function ThreadMenu({ threadId }: { threadId: number }) {
         />
       ) : null}
       {asking ? (
-        <div className="overlay">
-          <div
-            className="dialog"
-            role="dialog"
-            aria-label={t("threads.menu.chat")}
-          >
-            {asking === "rename" ? (
-              <>
-                <h2>{t("threads.menu.rename")}</h2>
-                <TextField
-                  aria-label={t("threads.item.name")}
-                  value={draft}
-                  maxLength={40}
-                  ref={(el) => el?.focus()}
-                  onChange={(e) => setDraft(e.target.value)}
-                />
-              </>
-            ) : (
-              <>
-                <h2>{t("threads.delete.title", { title: titleOf(th) })}</h2>
-                <p className="sub">{t("threads.delete.body")}</p>
-              </>
-            )}
-            {problem ? <p className="error">{problem}</p> : null}
-            <div className="actions">
-              <Button onClick={() => setAsking(null)}>
-                {t("threads.cancel")}
-              </Button>
-              <Button
-                onClick={() =>
-                  void attempt(async () => {
-                    if (asking === "rename") {
-                      await api.updateThread(th.id, { title: draft });
-                    } else {
-                      await api.deleteThread(th.id);
-                      leave();
-                    }
-                  })
+        <Dialog
+          title={
+            asking === "rename"
+              ? t("threads.menu.rename")
+              : t("threads.delete.title", { title: titleOf(th) })
+          }
+          label={t("threads.menu.chat")}
+          onClose={() => setAsking(null)}
+          confirm={{
+            label:
+              asking === "rename"
+                ? t("threads.menu.ok")
+                : t("threads.deleteBtn"),
+            variant: asking === "rename" ? "primary" : "danger",
+            onClick: submit,
+          }}
+        >
+          {asking === "rename" ? (
+            <TextField
+              aria-label={t("threads.item.name")}
+              value={draft}
+              maxLength={40}
+              ref={(el) => el?.focus()}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (isEnter(e)) {
+                  e.preventDefault();
+                  submit();
                 }
-                variant="primary"
-              >
-                {asking === "rename"
-                  ? t("threads.menu.ok")
-                  : t("threads.deleteBtn")}
-              </Button>
-            </div>
-          </div>
-        </div>
+              }}
+            />
+          ) : (
+            <p className="sub">{t("threads.delete.body")}</p>
+          )}
+          {problem ? <p className="error">{problem}</p> : null}
+        </Dialog>
       ) : null}
     </div>
   );

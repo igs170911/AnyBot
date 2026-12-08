@@ -316,3 +316,19 @@ button.ui-list-text {
   border-radius: var(--rpill);
   background: var(--st-wait);
 }
+
+/* on a phone the text gets the whole line; the pill and buttons go below it */
+@media (max-width: 640px) {
+  .ui-list-row {
+    flex-wrap: wrap;
+  }
+
+  .ui-list-text {
+    /* leaves room for the 32px lead or icon in front of it */
+    flex: 1 1 calc(100% - 48px);
+  }
+
+  .ui-list-meta {
+    white-space: normal;
+  }
+}

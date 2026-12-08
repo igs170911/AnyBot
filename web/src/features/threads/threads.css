@@ -339,3 +339,12 @@
   font: inherit;
   font-size: var(--fs-caption);
 }
+
+@media (hover: none) {
+  .thread-more {
+    min-width: var(--field-h);
+    min-height: var(--field-h);
+    align-items: center;
+    justify-content: center;
+  }
+}

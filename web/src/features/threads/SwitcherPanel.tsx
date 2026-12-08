@@ -15,7 +15,7 @@ import { startThread, useThreadActions } from "./useThreadActions";
 import { useThreads } from "./useThreads";
 import "./threads.css";
 import { composing, isEnter } from "../../lib/ime";
-import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
 import { RowButton } from "../../ui/RowButton";
 import { SearchField } from "../../ui/SearchField";
 
@@ -188,26 +188,18 @@ export function SwitcherPanel({
         {t("threads.panel.botSettings")}
       </RowButton>
       {acts.confirm ? (
-        <div className="overlay">
-          <div
-            className="dialog"
-            role="dialog"
-            aria-label={t("threads.delete.label")}
-          >
-            <h2>
-              {t("threads.delete.title", { title: titleOf(acts.confirm) })}
-            </h2>
-            <p className="sub">{t("threads.delete.body")}</p>
-            <div className="actions">
-              <Button onClick={() => acts.setConfirm(null)}>
-                {t("threads.cancel")}
-              </Button>
-              <Button onClick={acts.removeConfirmed} variant="primary">
-                {t("threads.deleteBtn")}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <Dialog
+          title={t("threads.delete.title", { title: titleOf(acts.confirm) })}
+          label={t("threads.delete.label")}
+          onClose={() => acts.setConfirm(null)}
+          confirm={{
+            label: t("threads.deleteBtn"),
+            variant: "danger",
+            onClick: acts.removeConfirmed,
+          }}
+        >
+          <p className="sub">{t("threads.delete.body")}</p>
+        </Dialog>
       ) : null}
     </div>
   );
