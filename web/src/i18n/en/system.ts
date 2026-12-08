@@ -118,6 +118,7 @@ export const system: Messages["system"] = {
       python: "Python 3",
       python_libs: "Python packages for skills",
       own_desktop: "A desktop of the Bot's own (Xvfb)",
+      agent_sandbox: "Sandbox for external agents",
       screen_driver: "Screen driver",
     },
     why: {
@@ -131,6 +132,8 @@ export const system: Messages["system"] = {
         "Without them the PDF, Excel, Word and PowerPoint skill scripts cannot run",
       own_desktop:
         "Without it a Bot waits in line while another uses the screen",
+      agent_sandbox:
+        "Without it Codex and other external agents cannot run commands or write files; Install turns it on with this computer's password",
       screen_driver:
         "Without it the screen cannot be used; Install downloads it",
     },

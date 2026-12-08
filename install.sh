@@ -152,8 +152,23 @@ have_python_libs() {
   return 0
 }
 
+# the sandbox the external agents run their own commands in (Codex): bubblewrap that can really start one
+have_sandbox() {
+  b=$(tool bwrap || true)
+  [ -n "$b" ] && "$b" --unshare-net --ro-bind / / true >/dev/null 2>&1
+}
+
+# the administrator's part of agent_sandbox besides the package: Ubuntu 23.10+ lets no program make user
+# namespaces until an AppArmor rule allows it, so one rule for bwrap alone (empty when not needed)
+sandbox_root() {
+  case " $1 " in *" agent_sandbox "*) ;; *) return 0 ;; esac
+  [ "$(cat "$R/proc/sys/kernel/apparmor_restrict_unprivileged_userns" 2>/dev/null)" = 1 ] || return 0
+  [ -d "$R/etc/apparmor.d" ] || return 0
+  printf '%s' 'printf "abi <abi/4.0>,\ninclude <tunables/global>\nprofile anybot-bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n}\n" > /etc/apparmor.d/anybot-bwrap && apparmor_parser -r /etc/apparmor.d/anybot-bwrap'
+}
+
 # >>> needs: made by `make gen-types` from crates/core/src/needs.rs; do not edit
-NEEDS='browser libreoffice cjk_font atspi python python_libs own_desktop screen_driver'
+NEEDS='browser libreoffice cjk_font atspi python python_libs own_desktop agent_sandbox screen_driver'
 PY_DIR='AnyBot/.tools/python'
 PY_MODULES='pypdf pdfplumber openpyxl docx pptx'
 PIP_PACKAGES='pypdf pdfplumber openpyxl python-docx python-pptx'
@@ -169,6 +184,7 @@ need_applies() {
     python) case $2 in linux|macos) return 0 ;; esac ;;
     python_libs) case $2 in linux|macos) return 0 ;; esac ;;
     own_desktop) case $2 in linux) [ "$3" = 1 ] && return 0 ;; esac ;;
+    agent_sandbox) case $2 in linux) return 0 ;; esac ;;
     screen_driver) case $2 in linux|macos) [ "$3" = 1 ] && return 0 ;; esac ;;
   esac
   return 1
@@ -183,6 +199,7 @@ need_have() {
     python) have_python "$R/usr/bin/python3" "$R/usr/local/bin/python3" "$R/bin/python3" "$R/snap/bin/python3" "$R/opt/homebrew/bin/python3" "$HOME/.local/bin/python3" ;;
     python_libs) have_python_libs ;;
     own_desktop) have_program "$R/usr/bin/Xvfb" "$R/usr/local/bin/Xvfb" "$R/bin/Xvfb" "$R/snap/bin/Xvfb" "$R/opt/homebrew/bin/Xvfb" "$HOME/.local/bin/Xvfb" ;;
+    agent_sandbox) have_sandbox ;;
     screen_driver) return 0 ;;
     *) return 1 ;;
   esac
@@ -229,6 +246,12 @@ need_packages() {
     own_desktop:pacman) echo 'xorg-server-xvfb openbox' ;;
     own_desktop:zypper) echo 'xorg-x11-server-Xvfb openbox' ;;
     own_desktop:apk) echo 'xvfb openbox' ;;
+    agent_sandbox:apt-get) echo 'bubblewrap' ;;
+    agent_sandbox:dnf) echo 'bubblewrap' ;;
+    agent_sandbox:yum) echo 'bubblewrap' ;;
+    agent_sandbox:pacman) echo 'bubblewrap' ;;
+    agent_sandbox:zypper) echo 'bubblewrap' ;;
+    agent_sandbox:apk) echo 'bubblewrap' ;;
   esac
 }
 # <<< needs
@@ -292,16 +315,21 @@ system_packages() {
   done
   [ -n "${2:-}" ] && pkgs="$pkgs $2"
   pkgs=${pkgs# }
-  [ -n "$pkgs" ] || return 0
+  root=$(sandbox_root "$1")
+  [ -n "$pkgs$root" ] || return 0
   if [ "$SKIP" = 1 ]; then say "skipping system packages (--skip-packages): $pkgs"; return 0; fi
-  if [ -z "$PM" ]; then
+  if [ -n "$pkgs" ] && [ -z "$PM" ]; then
     if [ "$OS" = macos ]; then say "need: Homebrew (https://brew.sh) to install: $pkgs"
     else say "need: a package manager to install: $pkgs"; fi
     return 0
   fi
-  say "system packages to install ($PM): $pkgs"
-  # shellcheck disable=SC2086
-  line=$(install_line $pkgs)
+  line=
+  if [ -n "$pkgs" ]; then
+    say "system packages to install ($PM): $pkgs"
+    # shellcheck disable=SC2086
+    line=$(install_line $pkgs)
+  fi
+  [ -n "$root" ] && { say "allowing the external agents' sandbox (an AppArmor rule for bwrap)"; line="${line:+$line && }$root"; }
   if [ "$PM" = brew ] || [ "$(id -u)" = 0 ]; then run sh -c "$line" || die "installing system packages failed: $line"; return 0; fi
   how=$SUDO_MODE
   [ "$how" = auto ] && how=sudo

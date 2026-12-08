@@ -232,6 +232,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "{name} started acting without asking and was stopped",
     ),
     (
+        "err.agent_sandbox_blocked",
+        "{name} cannot run commands or write files on this computer yet: the system does not allow its sandbox. Go to Manage › System › This computer, press Install and type this computer's password",
+    ),
+    (
         "err.agent_login",
         "{name} is not signed in. Run {login} on this computer",
     ),
