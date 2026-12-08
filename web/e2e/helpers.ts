@@ -356,3 +356,12 @@ export async function pick(
 /** A Bot on Grok (xAI), the real model that sees pictures. Keep its calls few. */
 export const grokBot = (context: BrowserContext, name: string) =>
   makeBot(context, name, ["grok"]);
+
+/** Opens 「看過程」 of every answer: notes, steps and the original text are folded in there. */
+export async function seeHow(page: Page) {
+  const folds = page
+    .locator(".reply")
+    .getByRole("button", { name: "看過程", exact: true });
+  for (const b of await folds.all())
+    if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}

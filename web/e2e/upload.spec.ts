@@ -1,7 +1,7 @@
 import { rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { grokBot, login, makeBot, SCREENS } from "./helpers";
+import { grokBot, login, makeBot, SCREENS, seeHow } from "./helpers";
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 const box = (page: Page) => page.getByLabel("訊息");
@@ -162,10 +162,11 @@ test("model_without_vision_asked_again_without_picture", async ({
     await expect(page.locator(".reply .text")).not.toHaveText("", {
       timeout: 60_000,
     });
-    await expect(page.locator(".reply .note")).toContainText("不附圖再問一次");
     await expect(page.locator(".mood")).toContainText("完成", {
       timeout: 60_000,
     });
+    await seeHow(page);
+    await expect(page.locator(".reply .note")).toContainText("不附圖再問一次");
     // remembered: the next picture is not even tried
     await pastePicture(page);
     await box(page).fill(
@@ -176,6 +177,7 @@ test("model_without_vision_asked_again_without_picture", async ({
       timeout: 60_000,
     });
     // remembered: no second "asking again" note for the next picture
+    await seeHow(page);
     await expect(page.locator(".reply .note")).toHaveCount(1);
   } finally {
     // the model is the real one: nothing to stop

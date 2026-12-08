@@ -5,6 +5,7 @@ import {
   makeBot,
   realBot,
   SCREENS,
+  seeHow,
   stopButton as stop,
 } from "./helpers";
 
@@ -135,8 +136,10 @@ test("fallback_to_second_service", async ({ page, context }) => {
     await makeBot(context, "聊天戊", [bad, "husky"]);
     await openChat(page, "聊天戊");
     await say(page, "嗨");
-    await expect(page.locator(".reply .note")).toContainText("金鑰不能用");
     await expect(reply(page)).not.toHaveText("", { timeout: 60_000 });
+    await page.locator(".mood").getByText("完成").waitFor({ timeout: 60_000 });
+    await seeHow(page);
+    await expect(page.locator(".reply .note")).toContainText("金鑰不能用");
   } finally {
     await bad.stop();
   }

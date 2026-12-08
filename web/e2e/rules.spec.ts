@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { login, makeBot, SCREENS } from "./helpers";
+import { login, makeBot, SCREENS, seeHow } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 
 /** Rules about text (09-2, M4): the answer is kept in Traditional Chinese, and the rules page. */
@@ -46,7 +46,8 @@ test("an answer in simplified is shown and kept in traditional, code stays, the 
     // the code block is not changed
     await expect(text.locator("pre")).toContainText("这是代码");
     await page.locator(".mood").getByText("完成").waitFor();
-    // what the model said is one click away
+    // what the model said is two clicks away: 看過程, then 顯示原文
+    await seeHow(page);
     await page.getByRole("button", { name: "顯示原文" }).click();
     await expect(page.locator(".reply-original")).toContainText(
       "这是软件的说明",
@@ -57,6 +58,7 @@ test("an answer in simplified is shown and kept in traditional, code stays, the 
     await expect(page.locator(".reply .text").first()).toContainText(
       "這是軟體的說明",
     );
+    await seeHow(page);
     await expect(page.getByRole("button", { name: "顯示原文" })).toBeVisible();
     // the list, the search and the preview see the fixed text, not the original
     await expect
@@ -84,6 +86,7 @@ test("an answer in simplified is shown and kept in traditional, code stays, the 
       /[这软说们为]/,
       { timeout: 60_000 },
     );
+    await seeHow(page);
     await expect(page.getByRole("button", { name: "顯示原文" })).toHaveCount(1);
   } finally {
     // the model is the real husky: nothing to stop
@@ -234,6 +237,7 @@ test("an answer after a change nobody checked is marked", async ({
   await page.goto(`/#/chat/${bot}`);
   await say(page, "寫個檔");
   await expect(page.locator(".reply .text").last()).toContainText("改好了");
+  await seeHow(page);
   await expect(page.locator(".reply .note").last()).toContainText(
     "這一輪沒有驗證",
   );

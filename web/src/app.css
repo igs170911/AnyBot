@@ -303,6 +303,11 @@ button {
     gap: var(--s1);
   }
 
+  /* stacked under the sections, the page must shrink to what is left and scroll inside */
+  .manage .main {
+    min-height: 0;
+  }
+
   .manage .entries {
     display: flex;
     flex-wrap: wrap;
