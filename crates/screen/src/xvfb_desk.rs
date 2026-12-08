@@ -23,6 +23,8 @@ use crate::x11::{self, X11};
 
 /// The size of an own desktop: the live view's usual shape, small enough to read.
 pub const SIZE: &str = "1440x900x24";
+const WIDE: i32 = 1440;
+const HIGH: i32 = 900;
 /// The display numbers tried, above those people and remote desktops use.
 const FIRST: u16 = 90;
 const LAST: u16 = 189;
@@ -285,7 +287,8 @@ pub fn opener(provision: Provision, dir: PathBuf, watchdog: Option<PathBuf>) -> 
             let x = Arc::new(x);
             let scratch = procs.dir.join(format!("shots{name}"));
             let native = Native::new(Cua::new(exe).with_env(env), Some(x.clone()), scratch)
-                .with_shooter(Some(x as Arc<dyn Shoot>));
+                .with_shooter(Some(x as Arc<dyn Shoot>))
+                .sized(WIDE, HIGH);
             Ok(Desk {
                 backend: Arc::new(native) as Arc<dyn Backend>,
                 name,
