@@ -86,6 +86,7 @@ export const ui: Messages["ui"] = {
   ability: {
     files: "Files and commands",
     browser: "Browser",
+    manage: "Manage AnyBot",
     askAll: "Ask for all",
     rules: "By rules",
     allowAll: "Allow all",

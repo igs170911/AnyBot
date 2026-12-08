@@ -42,6 +42,8 @@ function whyText(card: ApprovalCardData): string {
       return t("gate.why.ask_all");
     case "no_sandbox":
       return t("gate.why.no_sandbox");
+    case "loosen":
+      return t("gate.why.loosen");
     case "error":
       return t("gate.why.error");
     default:

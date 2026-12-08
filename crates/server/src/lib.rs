@@ -13,6 +13,7 @@ mod import;
 mod lang;
 mod listen;
 mod logs;
+mod manage;
 mod needs_here;
 mod push;
 mod reach;
@@ -60,6 +61,8 @@ pub fn generated_ts() -> [(&'static str, String); 2] {
 
 /// Build the router (usable in-process, without a real port).
 pub fn router(state: AppState) -> Router {
+    // the `anybot` tool calls the API of this very state
+    state.manage().bind(state.clone());
     Router::new()
         .nest("/api", api::router(state.clone()))
         .merge(tls::download_routes())

@@ -89,6 +89,13 @@ impl Drop for Open {
 
 /// The command or path as the card shows it.
 fn shown(tool: &str, args: &Value) -> String {
+    if tool == "anybot" {
+        let text = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
+        let body = args
+            .get("body")
+            .map_or_else(String::new, |b| format!(" {b}"));
+        return format!("{} {}{body}", text("method").to_uppercase(), text("path"));
+    }
     for k in ["command", "path", "url", "app"] {
         if let Some(s) = args.get(k).and_then(Value::as_str) {
             return s.to_owned();

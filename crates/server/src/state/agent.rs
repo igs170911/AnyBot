@@ -18,6 +18,7 @@ use anybot_store::{Db, Vault};
 use anybot_tools::Toolbox;
 
 use crate::gateway::SavedServices;
+use crate::manage::ManageTool;
 use crate::screen_hold::{HeldComputer, HeldMachines, ScreenHold};
 
 /// The model the memory searches by meaning with (FR-mem-10): the built-in
@@ -56,7 +57,14 @@ pub(super) fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-    (browser, hub, screen, hold, meaning): (&Browser, &Hub, &Screen, &ScreenHold, &Arc<Semantic>),
+    (browser, hub, screen, hold, meaning, manage): (
+        &Browser,
+        &Hub,
+        &Screen,
+        &ScreenHold,
+        &Arc<Semantic>,
+        &ManageTool,
+    ),
 ) -> (Agent, Files, Curation, Flows) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
@@ -102,6 +110,7 @@ pub(super) fn make_agent(
             )),
             Arc::new(anybot_gate::ProposeRule) as Arc<dyn anybot_tools::Tool>,
             Arc::new(workflow.clone()) as Arc<dyn anybot_tools::Tool>,
+            Arc::new(manage.clone()) as Arc<dyn anybot_tools::Tool>,
         ]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));

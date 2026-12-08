@@ -53,6 +53,14 @@ pub(super) static DEFS: &[SettingDef] = &[
         },
         internal: false,
     },
+    // Changing AnyBot itself (the `anybot` tool); off until the user turns it on for a Bot.
+    SettingDef {
+        key: "bot.tools.manage",
+        group: Group::Bot,
+        scope: Scope::Bot,
+        kind: SettingKind::Bool { default: false },
+        internal: false,
+    },
     SettingDef {
         key: "bot.tools.browser",
         group: Group::Bot,

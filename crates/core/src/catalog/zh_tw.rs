@@ -307,6 +307,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.bot.tools.screen.help",
         "允許 Bot 看螢幕、操作滑鼠鍵盤。",
     ),
+    ("settings.bot.tools.manage.label", "管理 AnyBot"),
+    (
+        "settings.bot.tools.manage.help",
+        "讓這個 Bot 改 AnyBot 的設定、Bot、規則；放寬權限的改動仍要你按同意。",
+    ),
     ("settings.bot.permission_mode.label", "權限"),
     (
         "settings.bot.permission_mode.help",
