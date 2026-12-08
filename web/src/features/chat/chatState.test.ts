@@ -11,7 +11,7 @@ import {
   queuedStatus,
   setPendingFailed,
 } from "./chatState";
-import { keyAction } from "./keys";
+import { keyAction, sendMode } from "./keys";
 
 let n = 0;
 const ev = (
@@ -45,9 +45,14 @@ describe("keys", () => {
     expect(keyAction(k({ shiftKey: true }), false)).toBe("none");
     expect(keyAction(k({ isComposing: true }), false)).toBe("none");
     expect(keyAction(k({}), true)).toBe("none");
-    expect(keyAction(k({ ctrlKey: true }), false)).toBe("interject");
-    expect(keyAction(k({ metaKey: true }), true)).toBe("interject");
+    expect(keyAction(k({ ctrlKey: true }), false)).toBe("alt");
+    expect(keyAction(k({ metaKey: true }), true)).toBe("alt");
     expect(keyAction(k({ key: "a" }), false)).toBe("none");
+    // while the Bot works the plain way cuts in, the other way waits
+    expect(sendMode("send", true)).toBe("now");
+    expect(sendMode("alt", true)).toBe("queue");
+    expect(sendMode("send", false)).toBe("queue");
+    expect(sendMode("alt", false)).toBe("queue");
   });
 });
 
