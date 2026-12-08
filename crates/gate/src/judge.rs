@@ -30,6 +30,8 @@ pub enum Why {
     /// It touches a protected place: AnyBot's own data folder (NFR-bot-3), or
     /// writes a shell startup file, `~/.ssh` or `.git/hooks`; blocked in every mode.
     OwnData,
+    /// The `anybot` tool is about to widen what a Bot may do: asked in every mode.
+    Loosen,
 }
 
 impl Why {
@@ -45,6 +47,7 @@ impl Why {
             Self::Refused => "refused",
             Self::NoSandbox => "no_sandbox",
             Self::OwnData => "own_data",
+            Self::Loosen => "loosen",
         }
     }
 }
@@ -134,7 +137,11 @@ pub fn judge_call(
         (j.outcome, j.why, j.results) = (Outcome::Block, Why::OwnData, own);
         return j;
     }
-    if mode == Mode::AllowAll {
+    let loosens = ex
+        .actions
+        .iter()
+        .any(|a| a.category == "anybot" && a.action == "loosen");
+    if mode == Mode::AllowAll && !loosens {
         j.why = Why::AllowAll;
         return j;
     }
@@ -145,7 +152,11 @@ pub fn judge_call(
         .actions
         .into_iter()
         .map(|a| {
-            let v = judge(rules, &a, &ex.machine, base);
+            let mut v = judge(rules, &a, &ex.machine, base);
+            // reading and changing AnyBot is fine unless a rule says otherwise
+            if a.category == "anybot" && a.action != "loosen" && v.rule.is_none() {
+                v.outcome = Outcome::Allow;
+            }
             (a, v)
         })
         .collect();
@@ -159,6 +170,8 @@ pub fn judge_call(
         (j.outcome, j.rule) = (Outcome::Block, rule);
     } else if j.unreadable.is_some() {
         (j.outcome, j.why) = (Outcome::Ask, Why::Unreadable);
+    } else if loosens && first(Outcome::Ask).is_some() {
+        (j.outcome, j.why) = (Outcome::Ask, Why::Loosen);
     } else if mode == Mode::AskAll {
         (j.outcome, j.why) = (Outcome::Ask, Why::AskAll);
     } else if let Some(rule) = first(Outcome::Ask) {

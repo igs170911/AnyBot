@@ -6,6 +6,7 @@
 //! waits for the user at an approval card. A tool the rules block for good
 //! is hidden from the model (`hides`, FR-loop-2).
 
+mod anybot;
 mod ask;
 mod draft;
 mod dry;
@@ -391,6 +392,9 @@ impl Gate for PermissionGate {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod anybot_tests;
 
 #[cfg(test)]
 mod bot_rules_tests;

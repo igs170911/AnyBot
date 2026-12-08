@@ -30,6 +30,8 @@ export const gateEn: Shape<typeof gateZh> = {
     no_rule: "No rule matches",
     rule: "Matches the rule: {rule}",
     ask_all: "This Bot is set to “Ask me about everything”",
+    loosen:
+      "This widens what a Bot may do, so it is always asked, whatever the mode",
     no_sandbox: "This machine has no sandbox, so every command is asked",
     unreadable: "This command cannot be analysed: {reason}",
     error: "Something went wrong while judging, so it asks",

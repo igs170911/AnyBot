@@ -27,6 +27,7 @@ export const gateZh = {
     ask_all: "這個 Bot 設成「全部問我」",
     no_sandbox: "這台沒有沙盒，所以每個指令都問你",
     unreadable: "這個指令沒辦法分析：{reason}",
+    loosen: "這會放寬權限，不管什麼模式都要你同意",
     error: "判斷時出了問題，所以問你",
   },
   unreadable: {
