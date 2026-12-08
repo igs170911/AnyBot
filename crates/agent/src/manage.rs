@@ -202,6 +202,34 @@ impl Agent {
         Ok(parts.into_iter().flatten().collect())
     }
 
+    /// [`Agent::prompt_history`] without what the newest summary replaced: the builder
+    /// skips those events anyway, so a long thread is not read whole at every step.
+    pub(crate) async fn prompt_recent(&self, thread: &Thread) -> Result<Vec<Event>> {
+        let floor = self.db().prompt_floor(thread.id).await?;
+        if floor == 0 {
+            return self.prompt_history(thread).await;
+        }
+        let mut parts = vec![self.db().thread_range(thread.id, floor, u64::MAX).await?];
+        let mut link = thread.forked_from;
+        while let Some(l) = link {
+            if l.seq < floor {
+                break;
+            }
+            parts.push(
+                self.db()
+                    .thread_range(l.thread_id, floor, l.seq + 1)
+                    .await?,
+            );
+            link = self
+                .db()
+                .get_thread(l.thread_id)
+                .await?
+                .and_then(|t| t.forked_from);
+        }
+        parts.reverse();
+        Ok(parts.into_iter().flatten().collect())
+    }
+
     /// What a forked thread shows above its own messages: the history it
     /// copied (nothing in it is running) and where it came from.
     pub(crate) async fn inherited(&self, thread: &Thread) -> Result<(Vec<Item>, Option<ForkInfo>)> {
@@ -237,3 +265,7 @@ impl Agent {
 #[cfg(test)]
 #[path = "manage_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "manage_recent_tests.rs"]
+mod recent_tests;

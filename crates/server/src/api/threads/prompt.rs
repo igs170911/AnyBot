@@ -28,11 +28,15 @@ async fn prompt(
         return Err(not_found());
     };
     let step = u32::try_from(step).map_err(|_| not_found())?;
-    let messages = state
+    let mut messages = state
         .agent()
         .step_prompt(id, turn, step)
         .await
         .map_err(map)?;
+    // a prompt is kept a week: after that the page says it expired, like a blob that is gone
+    if messages.is_empty() {
+        messages.push(json!({ "role": "system", "parts": [{ "type": "expired" }] }));
+    }
     // Never send a prompt that could not be checked for secrets.
     let redactor = state.vault().redactor(state.db()).await?;
     let messages = redactor.redact_json(&Value::Array(messages));

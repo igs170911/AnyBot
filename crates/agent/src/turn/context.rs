@@ -73,7 +73,7 @@ impl Turn<'_> {
     /// Tool results older than the last messages become a one-line note
     /// (no model call). `false` if there was nothing to collapse.
     pub(super) async fn collapse_old(&mut self) -> Result<bool> {
-        let events = self.agent.prompt_history(self.thread).await?;
+        let events = self.agent.prompt_recent(self.thread).await?;
         let Some(boundary) = boundary_seq(&events, self.set.keep) else {
             return Ok(false);
         };
@@ -104,7 +104,7 @@ impl Turn<'_> {
     /// last way to fit before giving up (they stay readable with
     /// `read_result`). `false` if there was none.
     async fn collapse_all(&mut self) -> Result<bool> {
-        let events = self.agent.prompt_history(self.thread).await?;
+        let events = self.agent.prompt_recent(self.thread).await?;
         let Some(last) = events.last().map(|e| e.seq) else {
             return Ok(false);
         };
@@ -124,7 +124,7 @@ impl Turn<'_> {
     /// Begin writing a summary of everything before the last messages, in
     /// the background. The loop goes on meanwhile.
     pub(super) async fn start_summary(&mut self) -> Result<()> {
-        let events = self.agent.prompt_history(self.thread).await?;
+        let events = self.agent.prompt_recent(self.thread).await?;
         let Some(boundary) = boundary_seq(&events, self.set.keep) else {
             return Ok(());
         };

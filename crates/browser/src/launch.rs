@@ -47,6 +47,9 @@ pub enum Display {
 const WINDOW: &str = "1280,900";
 
 /// The command-line switches: private profile, no first-run noise, debugging port picked by the system.
+/// The most a profile's page cache may take on disk.
+const CACHE_BYTES: u64 = 64 * 1024 * 1024;
+
 fn switches(user_data_dir: &Path, no_sandbox: bool, display: Display) -> Vec<String> {
     let mut v = match display {
         Display::Own => own_screen(),
@@ -62,6 +65,8 @@ fn switches(user_data_dir: &Path, no_sandbox: bool, display: Display) -> Vec<Str
         "--password-store=basic".to_owned(),
         "--use-mock-keychain".to_owned(),
         "--disable-dev-shm-usage".to_owned(),
+        // the page cache of a Bot's browser grew to hundreds of MB; logins live elsewhere
+        format!("--disk-cache-size={CACHE_BYTES}"),
     ]);
     if no_sandbox {
         v.push("--no-sandbox".to_owned());

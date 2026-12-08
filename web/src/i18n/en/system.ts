@@ -34,7 +34,9 @@ export const system: Messages["system"] = {
     copied: "Path copied",
     total: "{size} in all",
     loadFailed: "Can't read the folder sizes",
-    database: "Database",
+    database:
+      "Database (chats are kept; prompts 7 days, long tool output shortened after 30)",
+    browser: "The Bots' browser (logins, page cache)",
     files: "Files",
     outputs: "Tool output and full prompts (kept 30 days)",
     backups: "Backups",

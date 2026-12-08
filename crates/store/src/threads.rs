@@ -285,6 +285,34 @@ impl Db {
         .await
     }
 
+    /// Where a thread's prompt starts: what its newest summary keeps, and the person's
+    /// last message when that is older. 0 when the thread was never summarized, so
+    /// reading for the prompt costs what the model can hold, not what was ever said.
+    pub async fn prompt_floor(&self, thread_id: i64) -> Result<u64> {
+        self.read(move |conn| {
+            let last = |kind: &str, what: &str| -> Result<Option<i64>> {
+                Ok(conn
+                    .query_row(
+                        &format!(
+                            "SELECT {what} FROM events WHERE thread_id = ?1 AND kind = ?2
+                             ORDER BY seq DESC LIMIT 1"
+                        ),
+                        params![thread_id, kind],
+                        |r| r.get::<_, Option<i64>>(0),
+                    )
+                    .optional()?
+                    .flatten())
+            };
+            let Some(keep) = last("context.summary", "json_extract(body, '$.keep_from_seq')")?
+            else {
+                return Ok(0);
+            };
+            let said = last("chat.user", "seq")?.unwrap_or(keep);
+            Ok(to_seq(keep.min(said).max(0)))
+        })
+        .await
+    }
+
     /// Seq of the newest event of a thread; 0 if it has none.
     pub async fn thread_last_seq(&self, thread_id: i64) -> Result<u64> {
         self.read(move |conn| {

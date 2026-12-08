@@ -191,7 +191,7 @@ async fn peer_info(
 /// Every hour: remove what was attached but never sent with a message
 /// and is more than a day old (FR-out-13), and large content (whole tool
 /// outputs and prompts) not used for 30 days (FR-act-6), and screenshots
-/// older than 7 days (M4-13).
+/// older than 7 days (M4-13), and the event table's upkeep.
 async fn hourly_file_cleanup(state: AppState) {
     const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
     loop {
@@ -199,6 +199,23 @@ async fn hourly_file_cleanup(state: AppState) {
             eprintln!("cleaning unused attachments failed: {e}");
         }
         state.db().sweep_blobs().await;
+        // what the event table only needed while it happened (pieces of streamed text, old
+        // prompts, long results a summary covers): the table must not grow without end
+        match state
+            .db()
+            .tidy_events(anybot_memory::now_ms(), anybot_store::DETAIL_CAP)
+            .await
+        {
+            Ok(t) if t != anybot_store::Tidied::default() => eprintln!(
+                "tidied the events: {} text pieces, {} prompts, {} results shortened{}",
+                t.chunks,
+                t.prompts,
+                t.results,
+                if t.packed { ", file packed" } else { "" }
+            ),
+            Ok(_) => {}
+            Err(e) => eprintln!("tidying the events failed: {e}"),
+        }
         if let Err(e) = state.db().sweep_temp_files(anybot_store::TEMP_KEEP).await {
             eprintln!("cleaning old screenshots failed: {e}");
         }

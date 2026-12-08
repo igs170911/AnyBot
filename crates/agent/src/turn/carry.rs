@@ -29,11 +29,17 @@ pub(super) async fn sections(
 /// before (a retry, a regenerated answer or a later turn reuses what was kept).
 pub(super) async fn carry(agent: &Agent, thread: &Thread, who: i64) -> Result<()> {
     let db = agent.db();
-    let history = db.thread_history(thread.id).await?;
-    let Some(last) = history.iter().rev().find(|e| e.data.kind == "chat.user") else {
+    // only the person's messages and what was carried after the last one: not the whole thread
+    let said = db
+        .thread_events_of_kind(thread.id, "chat.user", 0, u64::MAX)
+        .await?;
+    let Some(last) = said.last() else {
         return Ok(());
     };
-    let done = history.iter().any(|e| {
+    let carried = db
+        .thread_events_of_kind(thread.id, "memory.carried", last.seq, u64::MAX)
+        .await?;
+    let done = carried.iter().any(|e| {
         e.data.kind == "memory.carried"
             && serde_json::from_str::<Value>(&e.data.body)
                 .ok()

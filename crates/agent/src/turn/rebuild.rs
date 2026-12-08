@@ -11,7 +11,7 @@ impl Turn<'_> {
     /// this is how a summary, a collapse or another model takes effect.
     pub(super) async fn reload(&mut self) -> Result<()> {
         let agent = self.agent;
-        let mut history = agent.prompt_history(self.thread).await?;
+        let mut history = agent.prompt_recent(self.thread).await?;
         // The answer being replaced is not part of the conversation any more.
         let (old, thread_id) = (self.regenerates, self.thread.id);
         history.retain(|e| {

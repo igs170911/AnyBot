@@ -33,6 +33,7 @@ mod settings;
 mod skills;
 mod tasks;
 mod threads;
+mod tidy;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod scratch;
@@ -93,6 +94,7 @@ pub use skills::{
 };
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
 pub use threads::{BotActivity, ForkLink, LastCall, SearchHit, Thread, ThreadRow, TitleHit};
+pub use tidy::{DETAIL_CAP, Tidied};
 
 /// Name of the storage layer, used to prove the crate links.
 pub fn name() -> &'static str {
