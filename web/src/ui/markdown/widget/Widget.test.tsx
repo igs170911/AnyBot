@@ -54,6 +54,18 @@ describe("Widget", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("sends_at_most_one_message_in_a_short_while", () => {
+    const { win, send } = setup();
+    post(win, { type: "anybot-widget", kind: "send", text: "一" });
+    post(win, { type: "anybot-widget", kind: "send", text: "二" });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("the_bridge_sends_only_right_after_the_person_acted", () => {
+    const { frame } = setup();
+    expect(frame.getAttribute("srcdoc") ?? "").toContain("userActivation");
+  });
+
   it("ignores_messages_from_other_windows", () => {
     const { send } = setup();
     post(window, { type: "anybot-widget", kind: "send", text: "evil" });

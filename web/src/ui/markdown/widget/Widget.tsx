@@ -8,6 +8,8 @@ import "./widget.css";
 
 export const MAX_HEIGHT = 2000;
 export const MAX_TEXT = 2000;
+/** A widget sends at most one message in this many milliseconds (a loop cannot flood the chat). */
+export const SEND_GAP_MS = 1500;
 
 export function Widget({ code }: { code: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -19,6 +21,7 @@ export function Widget({ code }: { code: string }) {
   // Built once per source: a theme change is posted in, never a reload.
   const srcdoc = useMemo(() => buildSrcdoc(code, readVars()), [code]);
   useEffect(() => {
+    let last = Number.NEGATIVE_INFINITY;
     const onMessage = (e: MessageEvent) => {
       if (!frame.current || e.source !== frame.current.contentWindow) return;
       const d = e.data as { type?: unknown; kind?: unknown } | null;
@@ -31,7 +34,10 @@ export function Widget({ code }: { code: string }) {
         const text = (d as { text?: unknown }).text;
         if (typeof text !== "string") return;
         const s = text.trim();
-        if (s && s.length <= MAX_TEXT) send.current?.(s);
+        if (!s || s.length > MAX_TEXT) return;
+        if (e.timeStamp - last < SEND_GAP_MS) return;
+        last = e.timeStamp;
+        send.current?.(s);
       }
     };
     window.addEventListener("message", onMessage);

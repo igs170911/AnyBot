@@ -74,7 +74,8 @@ const BASE_CSS =
 
 const BRIDGE = `(function(){
 var T=${JSON.stringify(MESSAGE_TYPE)};
-window.anybot={send:function(text){parent.postMessage({type:T,kind:"send",text:String(text)},"*")}};
+// only right after the person clicked or typed in the widget: a widget cannot speak for them on its own
+window.anybot={send:function(text){var u=navigator.userActivation;if(u&&!u.isActive)return;parent.postMessage({type:T,kind:"send",text:String(text)},"*")}};
 function report(){parent.postMessage({type:T,kind:"height",h:Math.ceil(document.body.getBoundingClientRect().height)},"*")}
 document.addEventListener("DOMContentLoaded",function(){
 new ResizeObserver(report).observe(document.body);report();
