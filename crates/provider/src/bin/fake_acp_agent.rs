@@ -89,6 +89,8 @@ struct Agent {
     raw: bool,
     /// The MCP server `session/new` gave: port and bearer token.
     mcp: Option<(u16, String)>,
+    /// With `mcpearly`: the tools the MCP server listed during `session/new`.
+    early: Option<Vec<String>>,
     /// `authenticate` was called.
     authed: bool,
     /// The session mode, as `session/set_mode` left it.
@@ -136,6 +138,9 @@ impl Agent {
         }
         self.sessions += 1;
         self.mcp = b::mcp_server(params);
+        if self.has("mcpearly") {
+            self.early = Some(self.mcp_list());
+        }
         self.raw = params
             .pointer("/_meta/claudeCode/emitRawSDKMessages")
             .and_then(Value::as_bool)
@@ -444,6 +449,7 @@ fn main() {
         model: "m-a".into(),
         raw: false,
         mcp: None,
+        early: None,
         authed: false,
         mode: "agent".into(),
         client: a::ClientCaps::default(),

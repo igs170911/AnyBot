@@ -281,9 +281,7 @@ impl Acp {
             Some(slot) => slot,
             None => {
                 let parked = key.as_deref().and_then(|k| self.pool.take_parked(k));
-                let live = self
-                    .start_live(&cwd, parked.as_ref(), tools_of(req))
-                    .await?;
+                let live = self.start_live(&cwd, parked.as_ref(), req).await?;
                 match &key {
                     Some(k) => self.pool.put(k, live),
                     None => std::sync::Arc::new(tokio::sync::Mutex::new(live)),
@@ -293,7 +291,7 @@ impl Acp {
         let mut live = slot.lock().await;
         if !live.peer.alive() && live.primed {
             // The program died between turns: start over in this slot.
-            *live = self.start_live(&cwd, None, tools_of(req)).await?;
+            *live = self.start_live(&cwd, None, req).await?;
         }
         self.choose_model(&mut live, &req.model, tx).await;
         let text =
@@ -329,16 +327,17 @@ impl Acp {
     }
 
     /// Start a program with a session: the `parked` one taken back when the
-    /// agent allows, else a new one. With `tools`, AnyBot's tools are
+    /// agent allows, else a new one. When `req` lends a host, its tools are
     /// offered to the agent over MCP.
     async fn start_live(
         &self,
         cwd: &std::path::Path,
         parked: Option<&handshake::Parked>,
-        (tools, client): (bool, bool),
+        req: &Request,
     ) -> Result<Live, ProviderError> {
+        let (tools, client) = tools_of(req);
         let mcp = if tools {
-            mcp::McpServer::start().await.ok()
+            mcp::McpServer::start(req.tools.clone()).await.ok()
         } else {
             None
         };
