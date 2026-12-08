@@ -1,11 +1,14 @@
-import { Download } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../../i18n";
+import { copyText } from "../../../lib/clipboard";
+import { IconButton } from "../../../ui/IconButton";
 import { Segmented } from "../../../ui/Segmented";
 import { StatusPill } from "../../../ui/StatusPill";
 import {
   downloadFor,
   guessPlatform,
+  macCommand,
   type Platform,
   platforms,
   stepsAfterDownload,
@@ -16,9 +19,11 @@ import { MARK, WithCode } from "./WithCode";
 export function TrustPanel({
   address,
   trusted,
+  fingerprint,
 }: {
   address: string;
   trusted: boolean;
+  fingerprint: string | null;
 }) {
   const t = useT();
   const [platform, setPlatform] = useState<Platform>(() =>
@@ -26,6 +31,12 @@ export function TrustPanel({
   );
   const file = downloadFor(platform);
   const steps = stepsAfterDownload(platform);
+  // a Mac trusts the root with one Terminal line; the file is for the other devices
+  const command =
+    platform === "mac" && fingerprint
+      ? macCommand(location.origin, fingerprint)
+      : null;
+  const [copied, setCopied] = useState(false);
   return (
     <div className="net-trust">
       <div className="net-trust-head">
@@ -42,17 +53,35 @@ export function TrustPanel({
       />
       <div className="net-trust-body">
         <ol className="net-steps">
-          <li>
-            <span className="net-get">
-              <a className="btn" href={file.href} download>
-                <Download size={16} aria-hidden="true" />
-                {file.button}
-              </a>
-              <span className="sub">
-                {t("system.trust.fileNote", { file: file.file })}
+          {command ? (
+            <li>
+              {t("system.trust.macCommand")}
+              <span className="net-command">
+                <code>{command}</code>
+                <IconButton
+                  icon={Copy}
+                  label={
+                    copied
+                      ? t("system.trust.copiedCommand")
+                      : t("system.trust.copyCommand")
+                  }
+                  onClick={() => void copyText(command).then(setCopied)}
+                />
               </span>
-            </span>
-          </li>
+            </li>
+          ) : (
+            <li>
+              <span className="net-get">
+                <a className="btn" href={file.href} download>
+                  <Download size={16} aria-hidden="true" />
+                  {file.button}
+                </a>
+                <span className="sub">
+                  {t("system.trust.fileNote", { file: file.file })}
+                </span>
+              </span>
+            </li>
+          )}
           {steps.map((step) => (
             <li key={step}>{step}</li>
           ))}

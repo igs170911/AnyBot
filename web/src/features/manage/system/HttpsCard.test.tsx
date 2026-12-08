@@ -71,7 +71,15 @@ describe("HttpsCard", () => {
     const qr = async () =>
       (await screen.findByAltText("下載根憑證的 QR code")).getAttribute("src");
     expect(await qr()).toBe("/api/system/https/qr?kind=cer");
-    expect(screen.getByRole("link", { name: /下載根憑證/ })).toBeTruthy();
+    // a Mac gets one Terminal line, checked against the fingerprint, instead of the file
+    expect(screen.getByText(/打開「終端機」/)).toBeTruthy();
+    expect(screen.getByText(/add-trusted-cert/).textContent).toContain(PRINT);
+    expect(screen.getByRole("button", { name: "複製指令" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /下載根憑證/ })).toBeNull();
+    fireEvent.click(screen.getByLabelText("Android"));
+    expect(
+      await screen.findByRole("link", { name: /下載根憑證/ }),
+    ).toBeTruthy();
     fireEvent.click(screen.getByLabelText("iPhone／iPad"));
     await waitFor(async () =>
       expect(await qr()).toBe("/api/system/https/qr?kind=mobileconfig"),
@@ -104,10 +112,10 @@ describe("HttpsCard", () => {
 describe("TrustPanel", () => {
   it("says_this_device_is_trusted_only_when_told_so", () => {
     const { rerender } = render(
-      <TrustPanel address="https://a:1" trusted={false} />,
+      <TrustPanel address="https://a:1" trusted={false} fingerprint={null} />,
     );
     expect(screen.queryByText("這台已信任")).toBeNull();
-    rerender(<TrustPanel address="https://a:1" trusted />);
+    rerender(<TrustPanel address="https://a:1" trusted fingerprint={null} />);
     expect(screen.getByText("這台已信任")).toBeTruthy();
   });
 });

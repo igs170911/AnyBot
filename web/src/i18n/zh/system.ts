@@ -160,8 +160,10 @@ export const system = {
     rootFile: "AnyBot-根憑證.cer",
     fileNote: "（{file}）",
     ios: "iPhone／iPad",
-    mac1: "打開下載的檔案，加入「鑰匙圈存取」的「系統」",
-    mac2: "在鑰匙圈雙擊「AnyBot 根憑證」› 信任 › 選「永遠信任」",
+    macCommand:
+      "打開「終端機」，貼上這一行按 Enter，再輸入這台 Mac 的登入密碼（看到 AnyBot: OK 就好了）",
+    copyCommand: "複製指令",
+    copiedCommand: "已複製",
     ios1: "設定 › 已下載描述檔 › 安裝",
     ios2: "設定 › 一般 › 關於本機 › 憑證信任設定 › 打開 AnyBot 根憑證的完整信任",
     android1: "設定 › 安全性 › 安裝憑證 › CA 憑證，選剛下載的檔案",

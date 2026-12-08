@@ -5,6 +5,7 @@ import {
   guessPlatform,
   httpsAddress,
   httpsVersionOf,
+  macCommand,
   orderAddresses,
   shortFingerprint,
 } from "./https";
@@ -38,6 +39,17 @@ describe("https helpers", () => {
     for (const p of ["mac", "android", "windows"] as const) {
       expect(downloadFor(p).href).toBe("/anybot-root.cer");
     }
+  });
+
+  it("the_mac_line_checks_the_fingerprint_before_trusting", () => {
+    const line = macCommand("http://10.0.0.25:7700", "ab:cd");
+    expect(line).toContain("curl -fsSLk http://10.0.0.25:7700/anybot-root.pem");
+    expect(line).toContain('= "AB:CD" ]');
+    // the trust step comes only after the check
+    expect(line.indexOf('"AB:CD"')).toBeLessThan(
+      line.indexOf("add-trusted-cert"),
+    );
+    expect(line).toContain("login.keychain-db");
   });
 
   it("builds_the_https_version_of_this_page", () => {

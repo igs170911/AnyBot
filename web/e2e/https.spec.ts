@@ -40,10 +40,17 @@ test("https_card_off_on_and_trust_steps", async ({ browser }) => {
   ).toBeVisible();
 
   // plain http is now sent to https, except the root downloads
-  const moved = await ctx.request.get("/api/auth/state", { maxRedirects: 0 });
+  // (this computer opening itself on 127.0.0.1 stays on http: ask as another name)
+  const port = new URL(server.url).port;
+  const moved = await ctx.request.get("/api/auth/state", {
+    maxRedirects: 0,
+    headers: { host: `anybot.test:${port}` },
+  });
   expect(moved.status()).toBe(308);
   const httpsBase = server.url.replace("http://", "https://");
-  expect(moved.headers().location).toBe(`${httpsBase}/api/auth/state`);
+  expect(moved.headers().location).toBe(
+    `https://anybot.test:${port}/api/auth/state`,
+  );
   const cer = await ctx.request.get("/anybot-root.cer", { maxRedirects: 0 });
   expect(cer.status()).toBe(200);
   expect(cer.headers()["content-type"]).toBe("application/x-x509-ca-cert");
@@ -58,6 +65,13 @@ test("https_card_off_on_and_trust_steps", async ({ browser }) => {
   expect(
     await qr.evaluate((i: HTMLImageElement) => i.naturalWidth),
   ).toBeGreaterThan(0);
+  // a Mac trusts the root with one Terminal line, checked against the fingerprint
+  await page.getByLabel("Mac", { exact: true }).click();
+  await expect(page.getByText(/打開「終端機」/)).toBeVisible();
+  await expect(page.getByText(/add-trusted-cert/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "複製指令" })).toBeVisible();
+  const pem = await ctx.request.get("/anybot-root.pem", { maxRedirects: 0 });
+  expect(pem.status()).toBe(200);
   await page.screenshot({ path: `${SCREENS}/https-on.png` });
 
   await page.getByLabel("iPhone／iPad").click();
@@ -69,7 +83,10 @@ test("https_card_off_on_and_trust_steps", async ({ browser }) => {
   // switch off again: no restart, plain http works as before
   await page.getByRole("switch", { name: "https" }).click();
   await expect(page.getByText("http", { exact: true })).toBeVisible();
-  const back = await ctx.request.get("/api/auth/state", { maxRedirects: 0 });
+  const back = await ctx.request.get("/api/auth/state", {
+    maxRedirects: 0,
+    headers: { host: `anybot.test:${port}` },
+  });
   expect(back.status()).toBe(200);
   await ctx.close();
 });

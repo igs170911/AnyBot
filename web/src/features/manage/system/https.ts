@@ -62,11 +62,24 @@ export function downloadFor(platform: Platform) {
       };
 }
 
+/** One Terminal line that makes this Mac trust the root: it fetches the root from this
+ * same address (`-k`: the page may not be trusted yet), stops unless its SHA-256 is
+ * `fingerprint`, then trusts it for this user; macOS asks for the password itself. */
+export function macCommand(origin: string, fingerprint: string): string {
+  const want = fingerprint.toUpperCase();
+  return [
+    `f=$(mktemp) && curl -fsSLk ${origin}/anybot-root.pem -o "$f"`,
+    `[ "$(openssl x509 -in "$f" -noout -fingerprint -sha256 | cut -d= -f2 | tr a-f A-F)" = "${want}" ]`,
+    `security add-trusted-cert -r trustRoot -k ~/Library/Keychains/login.keychain-db "$f"`,
+    `echo "AnyBot: OK" || echo "AnyBot: failed"`,
+  ].join(" && ");
+}
+
 /** The steps after the download, one per line. */
 export function stepsAfterDownload(platform: Platform): string[] {
   switch (platform) {
     case "mac":
-      return [t("system.trust.mac1"), t("system.trust.mac2")];
+      return [];
     case "ios":
       return [t("system.trust.ios1"), t("system.trust.ios2")];
     case "android":

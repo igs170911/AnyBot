@@ -168,8 +168,10 @@ export const system: Messages["system"] = {
     rootFile: "AnyBot-root-certificate.cer",
     fileNote: "({file})",
     ios: "iPhone / iPad",
-    mac1: "Open the downloaded file and add it to “System” in Keychain Access",
-    mac2: "In Keychain Access, double-click “AnyBot Root Certificate” › Trust › choose “Always Trust”",
+    macCommand:
+      "Open Terminal, paste this line, press Enter, then type this Mac’s login password (done when it says AnyBot: OK)",
+    copyCommand: "Copy command",
+    copiedCommand: "Copied",
     ios1: "Settings › Profile Downloaded › Install",
     ios2: "Settings › General › About › Certificate Trust Settings › turn on full trust for the AnyBot root certificate",
     android1:
