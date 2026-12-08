@@ -10,7 +10,6 @@ export const outputs = {
   empty: "還沒有檔案",
   emptyFiltered: "沒有符合的檔案",
   fromYou: "你傳的",
-  fromBot: "Bot 交的",
   filter: {
     kind: "種類",
     allKinds: "所有種類",

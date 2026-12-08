@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import { bot } from "../shell/fixtures.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { inSight } from "./Canvas";
 import { FlowsPage } from "./FlowsPage";
 import { PhoneFlows } from "./PhoneFlows";

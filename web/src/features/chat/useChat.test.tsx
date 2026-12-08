@@ -1,11 +1,17 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  botItem,
+  mkPage,
+  push,
+  tapCount,
+  userItem,
+} from "../../lib/chatKit.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
-import { botItem, mkPage, push, tapCount, userItem } from "./chatKit.testutil";
 import { useChat } from "./useChat";
 
 vi.mock("../../lib/eventStream", async (orig) =>
-  (await import("./chatKit.testutil")).streamMock(await orig()),
+  (await import("../../lib/chatKit.testutil")).streamMock(await orig()),
 );
 
 beforeEach(() => {

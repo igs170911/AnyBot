@@ -1,3 +1,4 @@
+//! Unit tests for `chats`.
 use super::*;
 use crate::state::Bot;
 

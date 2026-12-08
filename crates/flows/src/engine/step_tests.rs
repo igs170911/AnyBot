@@ -1,3 +1,4 @@
+//! Unit tests for `step`.
 use crate::engine::By;
 use crate::engine::tests::{bot, card, graph};
 use crate::error::Error;

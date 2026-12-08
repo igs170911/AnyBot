@@ -1,3 +1,4 @@
+//! Unit tests for `args`.
 use serde_json::json;
 
 use super::coerce;

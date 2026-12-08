@@ -1,3 +1,4 @@
+//! Unit tests for `static_files`.
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::Write;

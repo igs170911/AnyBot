@@ -1,3 +1,4 @@
+//! Unit tests for `embed`.
 use std::sync::Arc;
 
 use anybot_update::test_support::{FakeServer, sha256_hex};

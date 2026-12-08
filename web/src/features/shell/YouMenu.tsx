@@ -9,7 +9,7 @@ import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { NotifyDialog } from "../../ui/NotifyDialog";
 import { RowButton } from "../../ui/RowButton";
 import { usePopover } from "../../ui/usePopover";
-import type { Install } from "../pwa/InstallCard";
+import type { Install } from "./InstallCard";
 
 /** The "你" menu at the bottom of the rail: 「通知」, 「安裝成 App」, log out. */
 export function YouMenu({

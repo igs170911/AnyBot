@@ -127,8 +127,6 @@ export const activityApi = {
       "GET",
       `/tasks${queryString({ ...q })}`,
     ),
-  taskCounts: () =>
-    request<{ waiting: number; running: number }>("GET", "/tasks/counts"),
   task: (id: number) =>
     request<{ task: Task; steps: TaskStep[]; truncated: boolean }>(
       "GET",

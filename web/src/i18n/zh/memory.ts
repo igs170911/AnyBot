@@ -1,12 +1,10 @@
 export const memory = {
   title: "記憶",
   used: "用了 {n} 段記憶",
-  usedBot: "用了 {n} 段記憶",
   edit: "編輯",
   delete: "刪除",
   save: "儲存",
   open: "打開記憶頁",
-  openNote: "打開這篇筆記",
   editTitle: "編輯「{title}」",
   deleteAsk: "刪除「{title}」？",
   deleteBody: "30 天內可以在「最近刪除」還原。",
@@ -56,7 +54,6 @@ export const memory = {
     pin: "釘選",
     unpin: "取消釘選",
     restore: "還原",
-    deletedAt: "刪除於 {when}",
     loadFailed: "記憶讀不到",
   },
   meaning: {
@@ -99,7 +96,6 @@ export const memory = {
     keepBoth: "兩條都留著",
     mergeHint: "留下較新的",
     idle: "半年沒帶過",
-    merged: "已合併「{title}」",
   },
   note: {
     back: "記憶",
@@ -130,7 +126,6 @@ export const memory = {
     undo: "撤銷",
     undone: "已撤銷",
     edit: "改",
-    editTitle: "改「{title}」",
     sum: "記下了 {n} 件事",
     open: "展開",
     close: "收起",

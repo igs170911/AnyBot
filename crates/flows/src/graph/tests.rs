@@ -1,3 +1,4 @@
+//! Unit tests for `graph`.
 use super::*;
 
 fn bot(id: NodeId, bot: i64) -> Node {

@@ -46,8 +46,6 @@ export const chat: Messages["chat"] = {
     forkedFrom: 'New chat started from "{title}"',
     newChat: "New chat",
     summary: "Earlier messages were summarized",
-    ctxLength: "Chat length",
-    summarizing: "Summarizing…",
     original: "Show the original",
     summarize: "Summarize chat",
   },

@@ -68,8 +68,6 @@ export const chat = {
     forkedFrom: "從「{title}」開的新對話",
     newChat: "新對話",
     summary: "較早的對話已整理成摘要",
-    ctxLength: "對話長度",
-    summarizing: "整理中…",
     original: "顯示原文",
     summarize: "整理對話",
   },

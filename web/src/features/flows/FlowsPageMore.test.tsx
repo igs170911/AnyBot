@@ -7,8 +7,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { currentToasts, resetToasts } from "../../ui/toastStore";
-import { bot } from "../shell/fixtures.testutil";
 import { FlowsPage } from "./FlowsPage";
 
 beforeEach(() => {

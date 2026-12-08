@@ -53,7 +53,6 @@ export const machines = {
   save: "儲存",
   name: "名稱",
   alias: "別名",
-  aliasHint: "在聊天裡說「用 {alias}」就能切過去，不分大小寫",
   remove: "移除",
   removeTitle: "移除 {name}？",
   removeBody:
@@ -71,7 +70,6 @@ export const machines = {
   empty: "還沒有其他機器",
   loadFailed: "讀不到機器列表",
   codeFailed: "產生不了配對碼",
-  hostHere: "這台",
   devices: {
     title: "登入過的裝置",
     current: "這台",
@@ -90,7 +88,6 @@ export const machines = {
     on: "在 {name} 上",
     pick: "換機器",
     offline: "{name}（離線）",
-    switchFailed: "切不過去",
   },
   bot: {
     title: "機器",

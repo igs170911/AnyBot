@@ -5,7 +5,6 @@ export const face: Messages["face"] = {
   close: "Close",
   undo: "Undo",
   reroll: "Randomize",
-  rerollTip: "Randomize (locked parts stay)",
   share: "Share and my styles",
   categories: "Categories",
   saveStyle: "Save as my style",
@@ -64,8 +63,6 @@ export const face: Messages["face"] = {
   lock: {
     unlock: "Unlock {title} (it changes on Randomize)",
     lock: "Lock {title} (it stays on Randomize)",
-    lockedTip: "Locked: Randomize keeps it",
-    unlockedTip: "Lock to keep it when randomizing",
   },
   sharing: {
     notCode: "That is not a face code",

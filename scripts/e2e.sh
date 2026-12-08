@@ -46,4 +46,4 @@ done
 url=${url/0.0.0.0/127.0.0.1}
 echo "server pid $pid at $url"
 
-cd web && E2E_URL=$url npx playwright test "$@"
+cd web && E2E_URL=$url npm exec --no -- playwright test "$@"

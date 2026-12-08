@@ -134,13 +134,6 @@ impl Provision {
         self
     }
 
-    /// Use another list (tests).
-    #[must_use]
-    pub fn with_entries(mut self, entries: Vec<Entry>) -> Self {
-        self.entries = entries;
-        self
-    }
-
     fn entry(&self) -> Result<&Entry, Error> {
         self.entries
             .iter()

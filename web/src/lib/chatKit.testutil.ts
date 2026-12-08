@@ -1,5 +1,5 @@
-import type { Bot, ChatItem, MessagesPage, ServerEvent } from "../../lib/api";
-import type { BotItem } from "../../lib/chatTypes";
+import type { Bot, ChatItem, MessagesPage, ServerEvent } from "./api";
+import type { BotItem } from "./chatTypes";
 
 /** Test kit: a pushable event stream (for vi.mock) and builders for chat data. */
 const taps = new Set<(e: ServerEvent) => void>();

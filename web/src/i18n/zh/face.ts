@@ -4,7 +4,6 @@ export const face = {
   close: "關閉",
   undo: "復原",
   reroll: "再捏一次",
-  rerollTip: "再捏一次（鎖住的部分不會換）",
   share: "分享與我的風格",
   categories: "分類",
   saveStyle: "存成我的風格",
@@ -63,8 +62,6 @@ export const face = {
   lock: {
     unlock: "解開{title}（再捏一次時會換）",
     lock: "鎖住{title}（再捏一次時不會換）",
-    lockedTip: "鎖住了：再捏一次不會換",
-    unlockedTip: "再捏一次時保持不變",
   },
   sharing: {
     notCode: "這不是臉代碼",

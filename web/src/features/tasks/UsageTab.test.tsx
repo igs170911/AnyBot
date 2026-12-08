@@ -8,13 +8,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
-import { emit } from "../shell/events.testutil";
-import { bot } from "../shell/fixtures.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("../shell/events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 import { UsageTab } from "./UsageTab";

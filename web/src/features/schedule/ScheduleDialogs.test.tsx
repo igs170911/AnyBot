@@ -8,13 +8,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { setScheduleDraft } from "../../lib/scheduleDraft";
 import { pickOption, stubBrowser } from "../../ui/browser.testutil";
-import { bot } from "../shell/fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("../shell/events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 import { NOW, sched } from "./fixtures.testutil";

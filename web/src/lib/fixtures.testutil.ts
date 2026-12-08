@@ -1,4 +1,4 @@
-import type { Bot, ChatThread } from "../../lib/api";
+import type { Bot, ChatThread } from "./api";
 
 /** A Bot as `/bots` lists it; override what a test cares about. */
 export function bot(id: number, over: Partial<Bot> = {}): Bot {

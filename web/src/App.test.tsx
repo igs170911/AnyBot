@@ -6,15 +6,14 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { bot, thread } from "./features/shell/fixtures.testutil";
 import { t } from "./i18n";
 import type { Bot } from "./lib/api";
 import { fakeApi, reply } from "./lib/fakeApi.testutil";
+import { bot, thread } from "./lib/fixtures.testutil";
 
 vi.mock(
   "./lib/eventStream",
-  async () =>
-    (await import("./features/shell/events.testutil")).eventStreamMock,
+  async () => (await import("./lib/events.testutil")).eventStreamMock,
 );
 vi.mock("./features/chat/ChatView", () => ({
   ChatView: (p: { bot: Bot; threadId?: number; seq?: number }) => (

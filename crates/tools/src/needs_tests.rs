@@ -1,3 +1,4 @@
+//! Unit tests for `needs`.
 use super::*;
 use std::os::unix::fs::PermissionsExt;
 
