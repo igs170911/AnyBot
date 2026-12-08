@@ -33,10 +33,12 @@ describe("https helpers", () => {
     expect(shortFingerprint(full)).toBe("SHA-256 00:01:02:…:1D:1E:1F");
   });
 
-  it("iphone_downloads_the_profile_others_the_certificate", () => {
-    expect(downloadFor("ios").href).toBe("/anybot-root.mobileconfig");
-    expect(downloadFor("ios").kind).toBe("mobileconfig");
-    for (const p of ["mac", "android", "windows"] as const) {
+  it("iphone_and_mac_download_the_profile_others_the_certificate", () => {
+    for (const p of ["ios", "mac"] as const) {
+      expect(downloadFor(p).href).toBe("/anybot-root.mobileconfig");
+      expect(downloadFor(p).kind).toBe("mobileconfig");
+    }
+    for (const p of ["android", "windows"] as const) {
       expect(downloadFor(p).href).toBe("/anybot-root.cer");
     }
   });

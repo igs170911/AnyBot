@@ -2,6 +2,7 @@ import { Copy, Download } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../../i18n";
 import { copyText } from "../../../lib/clipboard";
+import { Disclosure } from "../../../ui/Disclosure";
 import { IconButton } from "../../../ui/IconButton";
 import { Segmented } from "../../../ui/Segmented";
 import { StatusPill } from "../../../ui/StatusPill";
@@ -31,7 +32,7 @@ export function TrustPanel({
   );
   const file = downloadFor(platform);
   const steps = stepsAfterDownload(platform);
-  // a Mac trusts the root with one Terminal line; the file is for the other devices
+  // a Mac installs the profile by clicking; for people who use Terminal, one line does it too
   const command =
     platform === "mac" && fingerprint
       ? macCommand(location.origin, fingerprint)
@@ -53,35 +54,17 @@ export function TrustPanel({
       />
       <div className="net-trust-body">
         <ol className="net-steps">
-          {command ? (
-            <li>
-              {t("system.trust.macCommand")}
-              <span className="net-command">
-                <code>{command}</code>
-                <IconButton
-                  icon={Copy}
-                  label={
-                    copied
-                      ? t("system.trust.copiedCommand")
-                      : t("system.trust.copyCommand")
-                  }
-                  onClick={() => void copyText(command).then(setCopied)}
-                />
+          <li>
+            <span className="net-get">
+              <a className="btn" href={file.href} download>
+                <Download size={16} aria-hidden="true" />
+                {file.button}
+              </a>
+              <span className="sub">
+                {t("system.trust.fileNote", { file: file.file })}
               </span>
-            </li>
-          ) : (
-            <li>
-              <span className="net-get">
-                <a className="btn" href={file.href} download>
-                  <Download size={16} aria-hidden="true" />
-                  {file.button}
-                </a>
-                <span className="sub">
-                  {t("system.trust.fileNote", { file: file.file })}
-                </span>
-              </span>
-            </li>
-          )}
+            </span>
+          </li>
           {steps.map((step) => (
             <li key={step}>{step}</li>
           ))}
@@ -102,6 +85,23 @@ export function TrustPanel({
           <figcaption className="sub">{t("system.trust.scan")}</figcaption>
         </figure>
       </div>
+      {command && (
+        <Disclosure title={t("system.trust.terminal")}>
+          <p className="sub">{t("system.trust.macCommand")}</p>
+          <span className="net-command">
+            <code>{command}</code>
+            <IconButton
+              icon={Copy}
+              label={
+                copied
+                  ? t("system.trust.copiedCommand")
+                  : t("system.trust.copyCommand")
+              }
+              onClick={() => void copyText(command).then(setCopied)}
+            />
+          </span>
+        </Disclosure>
+      )}
       <p className="sub net-note">{t("system.trust.note")}</p>
     </div>
   );

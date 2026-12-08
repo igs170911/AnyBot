@@ -168,6 +168,9 @@ export const system: Messages["system"] = {
     rootFile: "AnyBot-root-certificate.cer",
     fileNote: "({file})",
     ios: "iPhone / iPad",
+    mac1: "Open the downloaded AnyBot.mobileconfig (it says “Profile downloaded”)",
+    mac2: "Open System Settings, search for “Profiles”, double-click AnyBot › Install, and type this Mac’s password",
+    terminal: "If you use Terminal, one line does it too",
     macCommand:
       "Open Terminal, paste this line, press Enter, then type this Mac’s login password (done when it says AnyBot: OK)",
     copyCommand: "Copy command",

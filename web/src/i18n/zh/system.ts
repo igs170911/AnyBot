@@ -160,6 +160,9 @@ export const system = {
     rootFile: "AnyBot-根憑證.cer",
     fileNote: "（{file}）",
     ios: "iPhone／iPad",
+    mac1: "打開下載的 AnyBot.mobileconfig（會說「已下載描述檔」）",
+    mac2: "打開「系統設定」，搜尋「描述檔」，按兩下 AnyBot › 安裝，輸入這台 Mac 的密碼",
+    terminal: "會用終端機的話，也可以貼一行指令",
     macCommand:
       "打開「終端機」，貼上這一行按 Enter，再輸入這台 Mac 的登入密碼（看到 AnyBot: OK 就好了）",
     copyCommand: "複製指令",

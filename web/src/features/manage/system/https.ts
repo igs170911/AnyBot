@@ -47,7 +47,7 @@ export function shortFingerprint(full: string): string {
 
 /** The root certificate file this platform downloads. */
 export function downloadFor(platform: Platform) {
-  return platform === "ios"
+  return platform === "ios" || platform === "mac"
     ? {
         href: "/anybot-root.mobileconfig",
         kind: "mobileconfig" as const,
@@ -79,7 +79,7 @@ export function macCommand(origin: string, fingerprint: string): string {
 export function stepsAfterDownload(platform: Platform): string[] {
   switch (platform) {
     case "mac":
-      return [];
+      return [t("system.trust.mac1"), t("system.trust.mac2")];
     case "ios":
       return [t("system.trust.ios1"), t("system.trust.ios2")];
     case "android":

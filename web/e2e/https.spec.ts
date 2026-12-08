@@ -65,14 +65,17 @@ test("https_card_off_on_and_trust_steps", async ({ browser }) => {
   expect(
     await qr.evaluate((i: HTMLImageElement) => i.naturalWidth),
   ).toBeGreaterThan(0);
-  // a Mac trusts the root with one Terminal line, checked against the fingerprint
+  // a Mac installs the profile by clicking; Terminal people get one line under a fold
   await page.getByLabel("Mac", { exact: true }).click();
-  await expect(page.getByText(/打開「終端機」/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /下載描述檔/ })).toBeVisible();
+  await expect(page.getByText(/搜尋「描述檔」/)).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/https-on.png` });
+  await page.getByRole("button", { name: /會用終端機/ }).click();
   await expect(page.getByText(/add-trusted-cert/)).toBeVisible();
   await expect(page.getByRole("button", { name: "複製指令" })).toBeVisible();
+  await page.screenshot({ path: `${SCREENS}/https-mac-terminal.png` });
   const pem = await ctx.request.get("/anybot-root.pem", { maxRedirects: 0 });
   expect(pem.status()).toBe(200);
-  await page.screenshot({ path: `${SCREENS}/https-on.png` });
 
   await page.getByLabel("iPhone／iPad").click();
   await expect(page.getByRole("link", { name: /下載描述檔/ })).toBeVisible();

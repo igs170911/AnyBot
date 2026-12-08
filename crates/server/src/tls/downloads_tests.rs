@@ -147,6 +147,11 @@ async fn the_mobileconfig_download_carries_the_root_for_ios() {
         "application/x-apple-aspen-config"
     );
     assert!(r.text.contains("<key>PayloadContent</key>"));
+    // a Mac installs it for the whole computer
+    assert!(
+        r.text
+            .contains("<key>PayloadScope</key>\n\t<string>System</string>")
+    );
     let again = c.get("/anybot-root.mobileconfig").await;
     assert_eq!(r.text, again.text, "the same root makes the same profile");
 }
