@@ -1,4 +1,4 @@
-//! The real external agents (Claude Code, Codex, Cursor, Gemini CLI), installed on this machine and signed in by the person:
+//! The real external agents (Claude Code, Codex, Cursor, OpenCode, Gemini CLI), installed on this machine and signed in by the person:
 //! one short answer and one command that has to be allowed, each with the cheapest model the agent offers (#585).
 //! They use the person's own subscription (two short turns per agent), so they are `#[ignore]`d; `make check-all` runs
 //! them with `--include-ignored` (filter `paid_acp_`). A program that is not signed in fails with what to run; nobody
@@ -36,6 +36,12 @@ const CURSOR: Real = Real {
     id: "cursor",
     command: "cursor-agent acp",
     login: "cursor-agent login",
+    model: "default",
+};
+const OPENCODE: Real = Real {
+    id: "opencode",
+    command: "opencode acp",
+    login: "opencode auth login",
     model: "default",
 };
 const GEMINI: Real = Real {
@@ -216,6 +222,12 @@ async fn paid_acp_codex_uses_an_anybot_tool() {
 #[ignore = "uses the person's Cursor subscription; check-all runs it"]
 async fn paid_acp_cursor_uses_an_anybot_tool() {
     uses_an_anybot_tool(&CURSOR).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's OpenCode provider; check-all runs it"]
+async fn paid_acp_opencode_uses_an_anybot_tool() {
+    uses_an_anybot_tool(&OPENCODE).await;
 }
 
 #[tokio::test]
