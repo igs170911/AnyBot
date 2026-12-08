@@ -17,8 +17,12 @@ import { Image, Lightbox } from "./markdown/Image";
 import { Linkify, SafeLink } from "./markdown/Linkify";
 import { Markdown } from "./markdown/Markdown";
 import { Table, Th } from "./markdown/Table";
+import { Widget } from "./markdown/widget/Widget";
+import { WidgetDrawing } from "./markdown/widget/WidgetDrawing";
 
 const PICTURE = "/icon-192.png";
+const WIDGET =
+  '<div style="padding:var(--s2)"><button id="b" style="padding:var(--s1) var(--s2);border:1px solid var(--line);border-radius:var(--r1);background:var(--card);color:var(--ink)" onclick="document.getElementById(\'o\').textContent=\'B\'">A / B</button> <b id="o" style="color:var(--acc)">A</b></div>';
 const MINDMAP = "# Sample\n## One\n## Two\n### Deeper";
 const SAMPLE_FILE = {
   name: "sample.md",
@@ -102,6 +106,9 @@ export function DesignRich() {
         <DiagramFrame kind="flow" code="a --> b" lang="mermaid">
           {() => <p>{t("ui.design.mdFrameBody")}</p>}
         </DiagramFrame>
+        <h2>{t("ui.design.mdWidget")}</h2>
+        <Widget code={WIDGET} />
+        <WidgetDrawing />
       </section>
       <section className="ds-card ds-wide">
         <h2>{t("ui.design.filesTitle")}</h2>
