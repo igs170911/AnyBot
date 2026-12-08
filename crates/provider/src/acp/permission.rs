@@ -92,7 +92,27 @@ fn ask_from(id: &str, known: &Known) -> PermissionAsk {
         title: known.title.clone(),
         tool,
         args,
+        own: false,
     }
+}
+
+/// Whether `ask` only reads or changes files inside `folder`: a file tool
+/// whose path, taken from `folder` when relative, stays inside it (no `..`).
+pub(super) fn inside(ask: &PermissionAsk, folder: &std::path::Path) -> bool {
+    if ask.tool != "read_file" && ask.tool != "edit_file" {
+        return false;
+    }
+    let Some(path) = ask.args.get("path").and_then(Value::as_str) else {
+        return false;
+    };
+    let path = std::path::Path::new(path);
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return false;
+    }
+    folder.join(path).starts_with(folder)
 }
 
 /// Read a `session/request_permission` (and remember its call).
@@ -155,7 +175,7 @@ pub(super) fn outcome(params: &Value, allow: bool) -> Value {
 mod tests {
     use serde_json::json;
 
-    use super::{Calls, acted, ask_of, outcome};
+    use super::{Calls, acted, ask_of, inside, outcome};
 
     fn options() -> serde_json::Value {
         json!([
@@ -208,5 +228,24 @@ mod tests {
         let again = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t9",
             "status": "in_progress" });
         assert!(acted(&again, &mut calls).is_none());
+    }
+
+    #[test]
+    fn only_file_steps_inside_the_own_folder_count_as_own() {
+        let folder = std::path::Path::new("/data/agents/3");
+        let ask = |tool: &str, path: &str| crate::acp::PermissionAsk {
+            id: "x".into(),
+            title: "t".into(),
+            tool: tool.into(),
+            args: json!({ "path": path }),
+            own: false,
+        };
+        assert!(inside(&ask("edit_file", "/data/agents/3/draft.md"), folder));
+        assert!(inside(&ask("edit_file", "notes/a.md"), folder));
+        assert!(inside(&ask("read_file", "/data/agents/3/a"), folder));
+        assert!(!inside(&ask("edit_file", "/home/me/a.md"), folder));
+        assert!(!inside(&ask("edit_file", "/data/agents/3/../4/a"), folder));
+        assert!(!inside(&ask("edit_file", "/data/agents/30/a"), folder));
+        assert!(!inside(&ask("shell", "/data/agents/3"), folder));
     }
 }

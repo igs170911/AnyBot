@@ -231,7 +231,8 @@ async fn step(
             let update = params.get("update").unwrap_or(&Value::Null);
             if let Some(host) = host {
                 // the loop sees what the agent does; nothing is cut off here
-                if let Some(ask) = permission::acted(update, &mut live.calls) {
+                if let Some(mut ask) = permission::acted(update, &mut live.calls) {
+                    ask.own = permission::inside(&ask, &live.cwd);
                     return serve::acted(live, spec, host, ask, id, tx).await;
                 }
                 if classify(update) == Update::Acted {

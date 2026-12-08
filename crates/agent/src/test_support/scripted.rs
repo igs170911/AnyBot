@@ -35,6 +35,8 @@ pub enum Ask {
     Permission(&'static str, Value),
     /// An action taken without asking.
     Acted(&'static str),
+    /// Like `Acted`, on a file in the agent's own working folder.
+    ActedOwn(&'static str),
 }
 
 impl Reply {
@@ -349,6 +351,7 @@ async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
         title: format!("title of {tool}"),
         tool: tool.into(),
         args,
+        own: false,
     };
     match ask {
         Ask::Tool(name, args) => match link.tool(name.into(), args).await {
@@ -359,5 +362,10 @@ async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
             format!("permission:{}", link.permission(question(tool, args)).await)
         }
         Ask::Acted(tool) => format!("acted:{:?}", link.acted(question(tool, json!({}))).await),
+        Ask::ActedOwn(tool) => {
+            let mut q = question(tool, json!({ "path": "draft.md" }));
+            q.own = true;
+            format!("acted:{:?}", link.acted(q).await)
+        }
     }
 }

@@ -16,14 +16,14 @@ use super::wire::Peer;
 /// | kind | mode | why |
 /// |---|---|---|
 /// | claude | `default` | Manual: asks before changing anything |
-/// | codex | `read-only` | asks before editing files or using the network |
+/// | codex | `workspace-write` | edits only its own working folder (AnyBot counts those as its own), asks before writing elsewhere or using the network; `read-only` would ask for every file in that folder too |
 /// | gemini | `default` | asks before edits and commands |
 /// | cursor | none | its `agent` mode asks through permission questions |
 /// | opencode, grok | none | they list no modes |
 pub(super) fn preferred(kind: &str) -> Option<&'static str> {
     match kind {
         "claude" | "gemini" => Some("default"),
-        "codex" => Some("read-only"),
+        "codex" => Some("workspace-write"),
         _ => None,
     }
 }
@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn each_kind_has_its_mode() {
-        assert_eq!(preferred("codex"), Some("read-only"));
+        assert_eq!(preferred("codex"), Some("workspace-write"));
         assert_eq!(preferred("claude"), Some("default"));
         assert_eq!(preferred("grok"), None);
     }
