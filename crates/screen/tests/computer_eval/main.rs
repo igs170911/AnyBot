@@ -17,6 +17,7 @@ mod browser;
 mod desk;
 mod files;
 mod harness;
+mod hold;
 mod model;
 mod office;
 mod scoreboard;
@@ -30,6 +31,14 @@ async fn everyday_jobs_on_the_real_desktop() {
     browser::browse_and_copy(&mut eval).await;
     browser::close_tab(&mut eval).await;
     browser::own_page_is_refused(&mut eval).await;
+    eval.finish();
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
+async fn a_button_is_hovered_and_held_down() {
+    let mut eval = harness::Eval::start("hover-hold").await;
+    hold::hover_and_hold(&mut eval).await;
     eval.finish();
 }
 
