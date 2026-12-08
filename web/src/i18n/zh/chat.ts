@@ -32,6 +32,7 @@ export const chat = {
     process: "過程（{n} 個步驟）",
     running: "{n} 個執行中",
     hide: "收起步驟",
+    view: "看過程",
   },
   files: {
     tooBig: "「{name}」超過 50 MB",

@@ -2,7 +2,7 @@ import { ListChecks, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
-import type { MarginNote } from "../../lib/chatTypes";
+import type { MarginNote, MemoryUse } from "../../lib/chatTypes";
 import { metaLine } from "./chatState";
 import { type MenuItem, useLongPress } from "./MessageMenu";
 import {
@@ -27,6 +27,10 @@ export function BotRow(props: {
   botName?: string;
   /** What the background tidying wrote after this answer. */
   margin?: MarginNote[];
+  /** Notices said during this answer (e.g. an agent was stopped). */
+  notices?: string[];
+  /** The memory the message before it used. */
+  memory?: MemoryUse[];
 }) {
   useT();
   const { item, ops, last } = props;
@@ -91,6 +95,8 @@ export function BotRow(props: {
         who={props.who}
         botName={props.botName}
         margin={props.margin}
+        notices={props.notices}
+        memory={props.memory}
         again={can ? ops.onRegenerate : undefined}
         fallback={can ? ops.onFallback : undefined}
         errors={ops?.errors}

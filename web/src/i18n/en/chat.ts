@@ -236,5 +236,6 @@ export const chat: Messages["chat"] = {
     process: "How it got there ({n} steps)",
     running: "{n} running",
     hide: "Hide steps",
+    view: "See how",
   },
 };

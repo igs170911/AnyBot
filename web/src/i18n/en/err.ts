@@ -277,6 +277,8 @@ export const err: Messages["err"] = {
   agent_exited: "The agent process ended suddenly",
   agent_exited_tail: "The agent process ended suddenly: {tail}",
   agent_acted_unasked: "{name} started acting without asking and was stopped",
+  agent_sandbox_blocked:
+    "{name} cannot run commands or write files on this computer yet: the system does not allow its sandbox. Go to Manage › System › This computer, press Install and type this computer's password",
   agent_login: "{name} is not signed in. Run {login} on this computer",
   agent_workdir: "Cannot create the working folder: {why}",
   agent_spawn: "Cannot start it: {why}",

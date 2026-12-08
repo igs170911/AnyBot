@@ -1,8 +1,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
 import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
-import type { MarginNote } from "../../lib/chatTypes";
+import type { MarginNote, MemoryUse } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import { Disclosure } from "../../ui/Disclosure";
 import { Markdown } from "../../ui/markdown/Markdown";
@@ -13,6 +12,7 @@ import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { FileCards } from "./FileCards";
 import { ResumeCard, TurnCard } from "./LoopCards";
 import { MarginNotes } from "./MarginNotes";
+import { MemoryUsed } from "./MemoryUsed";
 import { Speaker } from "./MessageParts";
 import type { MessageOps } from "./messageOps";
 import { ReactionPills } from "./Reactions";
@@ -51,6 +51,10 @@ export function Reply(props: {
   botName?: string;
   /** What the background tidying wrote after this answer: folded next to the steps. */
   margin?: MarginNote[];
+  /** Notices said during this answer: they sit in 「看過程」 too. */
+  notices?: string[];
+  /** The memory the message used: in 「看過程」. */
+  memory?: MemoryUse[];
 }) {
   useT();
   const { item, shown, again, ops } = props;
@@ -62,33 +66,47 @@ export function Reply(props: {
   // notes fold with the steps; a learned skill or a proposed rule waits for a yes, under the answer
   const margin = (props.margin ?? []).filter((n) => !asksYou(n));
   const asks = (props.margin ?? []).filter(asksYou);
-  const [notesOpen, setNotesOpen] = useState(false);
+  const notices = [...shown.notes, ...(props.notices ?? [])];
+  const memory = props.memory ?? [];
+  // everything about how the answer came about folds into one 「看過程」
+  const hasProcess =
+    parts.trail.length > 0 ||
+    margin.length > 0 ||
+    notices.length > 0 ||
+    memory.length > 0 ||
+    !!shown.original;
+  const open = !!props.steps;
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
-      {shown.notes.map((n) => (
-        <p key={n} className="note">
-          {codedText(n)}
-        </p>
-      ))}
-      {parts.trail.length || margin.length ? (
+      {hasProcess ? (
         <div className="turn-folds">
+          <Fold open={open} onClick={props.onSteps}>
+            {shown.status === "running" && parts.trail.length
+              ? stepsSummary(shown.steps ?? [], parts.said)
+              : t("chat.stepsLine.view")}
+          </Fold>
+        </div>
+      ) : null}
+      {open ? (
+        <div className="process">
+          {notices.map((n) => (
+            <p key={n} className="note">
+              {codedText(n)}
+            </p>
+          ))}
+          {memory.length ? <MemoryUsed items={memory} /> : null}
           {parts.trail.length ? (
-            <Fold open={!!props.steps} onClick={props.onSteps}>
-              {stepsSummary(shown.steps ?? [], parts.said)}
-            </Fold>
+            <Steps parts={parts.trail} threadId={props.threadId} />
           ) : null}
-          {margin.length ? (
-            <Fold open={notesOpen} onClick={() => setNotesOpen(!notesOpen)}>
-              {t("memory.margin.sum", { n: margin.length })}
-            </Fold>
+          {margin.length ? <MarginNotes items={margin} bare /> : null}
+          {shown.original ? (
+            <Disclosure title={t("chat.msg.original")}>
+              <p className="reply-original">{shown.original}</p>
+            </Disclosure>
           ) : null}
         </div>
       ) : null}
-      {props.steps && parts.trail.length ? (
-        <Steps parts={parts.trail} threadId={props.threadId} />
-      ) : null}
-      {notesOpen && margin.length ? <MarginNotes items={margin} bare /> : null}
       {parts.answer ? (
         <div className="text">
           <Markdown
@@ -96,11 +114,6 @@ export function Reply(props: {
             streaming={shown.status === "running"}
           />
         </div>
-      ) : null}
-      {shown.original ? (
-        <Disclosure title={t("chat.msg.original")}>
-          <p className="reply-original">{shown.original}</p>
-        </Disclosure>
       ) : null}
       <FileCards steps={shown.steps} />
       {asks.length ? <MarginNotes items={asks} bare /> : null}

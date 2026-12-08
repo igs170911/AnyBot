@@ -248,6 +248,8 @@ export const err = {
   agent_exited: "Agent 程序突然結束了",
   agent_exited_tail: "Agent 程序突然結束了：{tail}",
   agent_acted_unasked: "{name} 沒先問就動手，已經停下來",
+  agent_sandbox_blocked:
+    "{name} 在這台電腦還不能跑指令、也不能寫檔：系統還沒允許它的沙盒。到「管理 › 系統 › 這台電腦」按「安裝」，輸入這台電腦的密碼就好",
   agent_login: "{name} 還沒登入，請在主機上執行 {login}",
   agent_workdir: "建不起工作資料夾：{why}",
   agent_spawn: "啟動不了：{why}",

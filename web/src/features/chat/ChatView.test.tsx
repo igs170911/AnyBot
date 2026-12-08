@@ -190,6 +190,8 @@ describe("ChatView", () => {
     );
     act(() => push("turn.ended", { reason: "done" }, { turn_id: 9 }));
     act(() => push("chat.notice", { text: "limit reached" }));
+    // a notice after an answer waits in its 「看過程」
+    fireEvent.click(await screen.findByText(t("chat.stepsLine.view")));
     await screen.findByText("limit reached");
   });
 

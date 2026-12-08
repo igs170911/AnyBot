@@ -52,16 +52,16 @@ describe("an answer with steps", () => {
     render(<Shown />);
     expect(screen.getByText("寫好了。")).toBeTruthy();
     expect(screen.queryByText("我先讀人設。")).toBeNull();
-    fireEvent.click(screen.getByText(t("chat.stepsLine.process", { n: 1 })));
+    fireEvent.click(screen.getByText(t("chat.stepsLine.view")));
     expect(screen.getByText("我先讀人設。")).toBeTruthy();
   });
 
-  it("folds_what_was_noted_in_the_same_row_above_the_answer", () => {
+  it("folds_what_was_noted_into_the_one_see_how_line_above_the_answer", () => {
     const { container } = render(
       <Shown margin={[note, { ...note, note_id: 4 }]} />,
     );
     const row = container.querySelector(".turn-folds");
-    expect(row?.textContent).toContain(t("memory.margin.sum", { n: 2 }));
+    expect(row?.textContent).toBe(t("chat.stepsLine.view"));
     const text = container.querySelector(".text");
     expect(
       row &&
@@ -69,7 +69,7 @@ describe("an answer with steps", () => {
         row.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(screen.queryByText(note.text)).toBeNull();
-    fireEvent.click(screen.getByText(t("memory.margin.sum", { n: 2 })));
+    fireEvent.click(screen.getByText(t("chat.stepsLine.view")));
     expect(screen.getAllByText(note.text)).toHaveLength(2);
   });
 });

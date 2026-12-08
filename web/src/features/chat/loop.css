@@ -376,3 +376,10 @@
 .step-say .md > :is(p, ul, ol) {
   margin: 0;
 }
+
+/* 「看過程」 opened: what led to the answer, one under another */
+.process {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
