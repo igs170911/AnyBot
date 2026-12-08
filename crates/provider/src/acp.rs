@@ -15,6 +15,7 @@ mod plan;
 mod plan_parse;
 mod pool;
 mod prompt;
+mod sandbox;
 mod serve;
 mod turn;
 mod wire;
@@ -142,6 +143,8 @@ pub(crate) struct Live {
     terminals: client::Terminals,
     /// The agent used `fs/*` or `terminal/*`: it takes what we offered.
     client_used: bool,
+    /// The person was told this agent's sandbox does not start here.
+    sandbox_told: bool,
 }
 
 impl Live {
@@ -217,6 +220,7 @@ impl Acp {
             told: Vec::new(),
             terminals: client::Terminals::new(),
             client_used: false,
+            sandbox_told: false,
         };
         let (tx, mut rx) = mpsc::channel(32);
         let run = async {
@@ -324,6 +328,7 @@ impl Acp {
         self.choose_model(&mut live, &req.model, tx).await;
         let mut text =
             prompt::text(req, live.primed).ok_or_else(|| ProviderError::new(ErrorKind::Other))?;
+        self.tell_sandbox(&mut live, tx).await;
         if live.mcp.is_some() && !names.is_empty() && names != live.told {
             text = format!(
                 "{}\n\n{text}",
@@ -403,11 +408,24 @@ impl Acp {
             told: Vec::new(),
             terminals: client::Terminals::new(),
             client_used: false,
+            sandbox_told: false,
         })
     }
 
     /// Switch the session to `model` if it differs and the agent offers it;
     /// on failure keep the current one and say so.
+    /// Tells the person once per session that this agent's sandbox does not
+    /// start here, and where to allow it.
+    async fn tell_sandbox(&self, live: &mut Live, tx: &mpsc::Sender<Event>) {
+        if live.sandbox_told {
+            return;
+        }
+        live.sandbox_told = true;
+        if let Some(text) = sandbox::blocked_notice(&self.spec.kind, &self.spec.name) {
+            let _ = tx.send(Event::Notice { text }).await;
+        }
+    }
+
     async fn choose_model(&self, live: &mut Live, model: &str, tx: &mpsc::Sender<Event>) {
         if model == DEFAULT_MODEL || live.model.as_deref() == Some(model) || live.models.is_empty()
         {

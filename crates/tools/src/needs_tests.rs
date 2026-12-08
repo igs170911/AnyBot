@@ -144,3 +144,25 @@ fn brew_is_a_mac_manager_and_a_state_can_be_put_in() {
     assert_eq!(back, rep);
     assert!(at_least("3.10.1", (3, 9)) && !at_least("2.7", (3, 9)));
 }
+
+// the sandbox external agents run their commands in: it has to start, not only be there
+#[test]
+fn the_agent_sandbox_counts_only_when_bubblewrap_can_start_it() {
+    let r = root("sandbox");
+    let p = probe(&r, "linux", false);
+    assert_eq!(state(&check(&p), "agent_sandbox"), Some(State::Missing));
+    let bwrap = p.root.join("usr/bin/bwrap");
+    // there, but refused (what Ubuntu's AppArmor does)
+    program(
+        &bwrap,
+        "#!/bin/sh\necho 'bwrap: setting up uid map: Permission denied' >&2\nexit 1\n",
+    );
+    assert_eq!(state(&check(&p), "agent_sandbox"), Some(State::Missing));
+    assert!(!sandbox_works(&p));
+    program(&bwrap, "#!/bin/sh\nexit 0\n");
+    assert_eq!(state(&check(&p), "agent_sandbox"), Some(State::Ok));
+    assert_eq!(
+        state(&check(&probe(&r, "macos", false)), "agent_sandbox"),
+        None
+    );
+}

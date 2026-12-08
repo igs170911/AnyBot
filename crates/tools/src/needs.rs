@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anybot_core::needs::{
-    DESK_WM, FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, need, needs_for,
+    BWRAP, DESK_WM, FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, need, needs_for,
 };
 use serde::{Deserialize, Serialize};
 
@@ -161,6 +161,22 @@ fn python_version(exe: &Path) -> Option<String> {
         .filter(|v| !v.is_empty())
 }
 
+/// Whether bubblewrap is here and can make its sandbox as this person (a new
+/// network and user namespace), the way the external agents start their
+/// commands: Ubuntu's AppArmor refuses it until a rule allows `bwrap`.
+pub fn sandbox_works(probe: &Probe) -> bool {
+    let Some(bwrap) = find_by(&BWRAP, probe) else {
+        return false;
+    };
+    Command::new(bwrap)
+        .args(["--unshare-net", "--ro-bind", "/", "/", "true"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 fn at_least(version: &str, (major, minor): (u32, u32)) -> bool {
     let mut parts = version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
     let got = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
@@ -217,6 +233,10 @@ fn check_one(n: &NeedDef, probe: &Probe) -> Found {
         }
         // the server puts in what the screen tool says about its driver
         Find::Bundled => found(n.id, State::Ok, None),
+        Find::Sandbox => {
+            let at = find_by(&BWRAP, probe);
+            found(n.id, ok(sandbox_works(probe)), at.as_deref())
+        }
     }
 }
 

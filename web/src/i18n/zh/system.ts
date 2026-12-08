@@ -113,6 +113,7 @@ export const system = {
       python: "Python 3",
       python_libs: "技能的 Python 套件",
       own_desktop: "Bot 自己的桌面（Xvfb）",
+      agent_sandbox: "外接 Agent 的沙盒",
       screen_driver: "螢幕操作底層",
     },
     why: {
@@ -123,6 +124,8 @@ export const system = {
       python: "沒有的話技能的腳本不能跑",
       python_libs: "沒有的話 PDF、Excel、Word、PowerPoint 技能的腳本不能跑",
       own_desktop: "沒有的話別的 Bot 在用螢幕時只能排隊等",
+      agent_sandbox:
+        "沒有的話 Codex 等外接 Agent 不能跑指令、也不能寫檔；按「安裝」輸入這台電腦的密碼就會打開",
       screen_driver: "沒有的話不能操作螢幕；按「安裝」會下載",
     },
   },
