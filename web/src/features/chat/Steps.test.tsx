@@ -10,6 +10,7 @@ import { t } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
 import { setMentionBots } from "../../lib/mentions";
 import { Steps } from "./Steps";
+import { stepsOnly } from "./turnParts";
 
 afterEach(cleanup);
 
@@ -28,7 +29,7 @@ describe("Steps", () => {
   // FR-skill-13
   it("a_use_skill_step_reads_used_the_skill_and_links_to_its_page", () => {
     const detail = { kind: "skill" as const, skill_id: 7, skill: "xlsx" };
-    render(<Steps steps={[line({ detail })]} />);
+    render(<Steps parts={stepsOnly([line({ detail })])} />);
     const link = screen.getByRole("link", {
       name: t("skills.used", { name: "xlsx" }),
     });
@@ -42,7 +43,9 @@ describe("Steps", () => {
     const args = { bot: "乙", question: "一加一？" };
     render(
       <Steps
-        steps={[line({ name: "ask_bot", args, detail, state: "running" })]}
+        parts={stepsOnly([
+          line({ name: "ask_bot", args, detail, state: "running" }),
+        ])}
       />,
     );
     expect(screen.getByText(t("chat.steps.asked"))).toBeTruthy();
@@ -54,7 +57,9 @@ describe("Steps", () => {
 
   it("other_tools_keep_the_normal_line", () => {
     render(
-      <Steps steps={[line({ name: "shell", args: { command: "ls" } })]} />,
+      <Steps
+        parts={stepsOnly([line({ name: "shell", args: { command: "ls" } })])}
+      />,
     );
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("shell")).toBeTruthy();
@@ -64,9 +69,9 @@ describe("Steps", () => {
   it("a_running_browser_step_has_no_live_view_button_of_its_own", () => {
     render(
       <Steps
-        steps={[
+        parts={stepsOnly([
           line({ name: "browser", args: { action: "open" }, state: "running" }),
-        ]}
+        ])}
       />,
     );
     expect(

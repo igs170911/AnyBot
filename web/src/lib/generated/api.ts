@@ -66,7 +66,13 @@ duration_ms: number | null,
 /**
  * Seq of the event that named the call.
  */
-seq: number, };
+seq: number, 
+/**
+ * How much of the turn's text (UTF-16 units, as the page counts) was written when the call
+ * was made: what comes before is what the Bot said on the way, what comes after the last
+ * call is its answer.
+ */
+at?: number, };
 
 export type LoopCard = { "kind": "limit", 
 /**

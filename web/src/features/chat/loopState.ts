@@ -111,7 +111,8 @@ export function applyLoopEvent(
   const next = { ...state, lastSeq: ev.seq };
   switch (ev.kind) {
     case "tool.call": {
-      const step: StepLine = {
+      // `at`: how much of the text was written when the call was made (what the projection says)
+      const step = (at: number): StepLine => ({
         id,
         name: str(b.name),
         args: b.args ?? null,
@@ -119,12 +120,13 @@ export function applyLoopEvent(
         result: null,
         duration_ms: null,
         seq: ev.seq,
-      };
+        at,
+      });
       return {
         ...next,
         items: mapBot(state.items, ev.turn_id, (i) => ({
           ...i,
-          steps: [...(i.steps ?? []), step],
+          steps: [...(i.steps ?? []), step(i.text.length)],
         })),
       };
     }

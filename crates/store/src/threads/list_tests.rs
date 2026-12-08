@@ -297,3 +297,17 @@ async fn threads_of_scheduled_workflows_can_be_kept_apart() {
     let all = db.list_threads(b, false, None, 50, "d").await.unwrap();
     assert_eq!(all.len(), 2);
 }
+
+#[tokio::test]
+async fn a_replys_line_is_its_answer_not_what_it_said_on_the_way() {
+    let db = Db::open(&temp_dir("tlist-final")).unwrap();
+    let a = bot(&db, "甲").await;
+    let t = db.thread_for_bot(a).await.unwrap().unwrap().id;
+    let body = serde_json::json!({ "text": "我先看一下。\n寫好了。", "final": "寫好了。" });
+    say(&db, t, "text.done", &body.to_string()).await;
+    assert_eq!(db.bot_activity().await.unwrap()[0].line, "寫好了。");
+    // the rules changed the text: all of it is what it shows
+    let body = serde_json::json!({ "text": "改過的", "final": "原來的", "original": "原來" });
+    say(&db, t, "text.done", &body.to_string()).await;
+    assert_eq!(db.bot_activity().await.unwrap()[0].line, "改過的");
+}

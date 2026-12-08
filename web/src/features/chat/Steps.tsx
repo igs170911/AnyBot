@@ -3,64 +3,91 @@ import { useState } from "react";
 import type { Key } from "../../i18n";
 import { t, useT } from "../../i18n";
 import type { StepLine } from "../../lib/chatTypes";
+import { Markdown } from "../../ui/markdown/Markdown";
 import { StatusPill } from "../../ui/StatusPill";
 import { BotLink } from "./BotLink";
 import { SkillSaveStep } from "./SkillSaveStep";
 import { StepResult } from "./StepResult";
 import { argLine, resultTip, stateLabel, stateStatus } from "./stepState";
+import type { TrailPart } from "./turnParts";
 import "./loop.css";
 import { RowButton } from "../../ui/RowButton";
 
 /**
- * The steps of a turn, one line per tool: its state, name and arguments.
- * Hovering a line shows the result; a click opens it under the line.
+ * How a turn got to its answer, in order: what the Bot said on the way, and one line per tool
+ * (its state, name and arguments). Hovering a tool line shows the result; a click opens it.
  */
 export function Steps({
-  steps,
+  parts,
   threadId,
 }: {
-  steps: StepLine[];
+  parts: TrailPart[];
   threadId?: number | null;
 }) {
   useT();
   const [open, setOpen] = useState<string | null>(null);
   return (
     <ul className="steps" aria-label={t("chat.steps.label")}>
-      {steps.map((s) => (
-        <li key={s.id} className="step" data-state={s.state}>
-          {s.detail?.kind === "asked_bot" ? (
-            <AskLine step={s} />
-          ) : s.detail?.kind === "skill" ? (
-            <SkillLine step={s} />
-          ) : s.detail?.kind === "skill_save" ? (
-            <SkillSaveStep
-              pendingId={s.detail.pending_id}
-              name={s.detail.skill}
-            />
-          ) : (
-            <RowButton
-              className="step-line"
-              title={resultTip(s.result)}
-              aria-expanded={open === s.id}
-              onClick={() => setOpen(open === s.id ? null : s.id)}
-            >
-              <Wrench size={13} />
-              <StatusPill status={stateStatus(s.state)}>
-                {stateLabel(s.state)}
-              </StatusPill>
-              <b>{s.name}</b>
-              {s.decision ? (
-                <span className="step-decision">
-                  {t(`gate.decision.${s.decision}` as Key)}
-                </span>
-              ) : null}
-              <span className="step-args">{argLine(s.args)}</span>
-            </RowButton>
-          )}
-          {open === s.id ? <StepResult step={s} threadId={threadId} /> : null}
-        </li>
-      ))}
+      {parts.map((p) =>
+        p.kind === "say" ? (
+          <li key={p.key} className="step-say">
+            <Markdown text={p.text} />
+          </li>
+        ) : (
+          <StepRow
+            key={p.step.id}
+            s={p.step}
+            open={open}
+            setOpen={setOpen}
+            threadId={threadId}
+          />
+        ),
+      )}
     </ul>
+  );
+}
+
+function StepRow({
+  s,
+  open,
+  setOpen,
+  threadId,
+}: {
+  s: StepLine;
+  open: string | null;
+  setOpen: (id: string | null) => void;
+  threadId?: number | null;
+}) {
+  return (
+    <li className="step" data-state={s.state}>
+      {s.detail?.kind === "asked_bot" ? (
+        <AskLine step={s} />
+      ) : s.detail?.kind === "skill" ? (
+        <SkillLine step={s} />
+      ) : s.detail?.kind === "skill_save" ? (
+        <SkillSaveStep pendingId={s.detail.pending_id} name={s.detail.skill} />
+      ) : (
+        <RowButton
+          className="step-line"
+          title={resultTip(s.result)}
+          aria-expanded={open === s.id}
+          onClick={() => setOpen(open === s.id ? null : s.id)}
+        >
+          <Wrench size={13} />
+          <StatusPill status={stateStatus(s.state)}>
+            {stateLabel(s.state)}
+          </StatusPill>
+          <b>{s.name}</b>
+          {s.decision ? (
+            <span className="step-decision">
+              {t(`gate.decision.${s.decision}` as Key)}
+            </span>
+          ) : null}
+          <span className="step-args">{argLine(s.args)}</span>
+        </RowButton>
+      )}
+      {open === s.id ? <StepResult step={s} threadId={threadId} /> : null}
+    </li>
   );
 }
 

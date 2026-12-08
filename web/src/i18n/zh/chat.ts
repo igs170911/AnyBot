@@ -29,6 +29,7 @@ export const chat = {
   },
   stepsLine: {
     count: "{n} 個步驟",
+    process: "過程（{n} 個步驟）",
     running: "{n} 個執行中",
     hide: "收起步驟",
   },

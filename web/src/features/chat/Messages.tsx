@@ -37,6 +37,12 @@ function lastReal(items: ChatItem[]): number {
   return -1;
 }
 
+/** What the tidying wrote right after the answer at `at`, if it did. */
+function marginAfter(items: ChatItem[], at: number) {
+  const n = items[at + 1];
+  return n?.kind === "margin" ? n.items : undefined;
+}
+
 export function Messages(props: {
   items: ChatItem[];
   pending: PendingMessage[];
@@ -77,7 +83,10 @@ export function Messages(props: {
                 {codedText(i.text)}
               </p>
             ) : i.kind === "margin" ? (
-              <MarginNotes items={i.items} />
+              // right after an answer it folds next to that answer's steps
+              items[at - 1]?.kind === "bot" ? null : (
+                <MarginNotes items={i.items} />
+              )
             ) : i.kind === "summary" ? (
               <SummaryBox text={i.text} seq={i.seq} />
             ) : i.kind === "user" ? (
@@ -96,6 +105,7 @@ export function Messages(props: {
                 ops={ops}
                 last={at === last}
                 botName={props.botName}
+                margin={marginAfter(items, at)}
                 who={
                   tags[at] ? members.find((m) => m.id === i.speaker) : undefined
                 }
