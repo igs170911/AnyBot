@@ -17,7 +17,16 @@ describe("ToolToggles", () => {
       name: t("ui.ability.browser"),
     });
     expect(browser.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    // the switch for changing AnyBot itself is off until it is turned on
+    const manage = screen.getByRole("switch", { name: t("ui.ability.manage") });
+    expect(manage.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(manage);
+    expect(set).toHaveBeenLastCalledWith(
+      "bot.tools.manage",
+      true,
+      t("ui.ability.toggledOn", { label: t("ui.ability.manage") }),
+    );
+    expect(screen.getAllByRole("switch")).toHaveLength(3);
     fireEvent.click(files);
     expect(set).toHaveBeenLastCalledWith(
       "bot.tools.files",

@@ -1,4 +1,4 @@
-import { Globe, Terminal } from "lucide-react";
+import { Globe, SlidersHorizontal, Terminal } from "lucide-react";
 import type { ComponentType } from "react";
 import { type Key, t, useT } from "../i18n";
 import type { BotSettings } from "../lib/api";
@@ -10,9 +10,16 @@ const TOOLS: {
   key: string;
   label: Key;
   Icon: ComponentType<{ size?: number }>;
+  hint?: Key;
 }[] = [
   { key: "bot.tools.files", label: "ui.ability.files", Icon: Terminal },
   { key: "bot.tools.browser", label: "ui.ability.browser", Icon: Globe },
+  {
+    key: "bot.tools.manage",
+    label: "ui.ability.manage",
+    Icon: SlidersHorizontal,
+    hint: "ui.ability.manageHint",
+  },
 ];
 
 const MODES = (): { value: string; label: string }[] => [
@@ -33,14 +40,17 @@ export function ToolToggles({
   const t = useT();
   return (
     <>
-      {TOOLS.map(({ key, label: labelKey, Icon }) => {
+      {TOOLS.map(({ key, label: labelKey, Icon, hint }) => {
         const label = t(labelKey);
         return (
           <div key={key} className="line">
-            <span className="with-icon">
-              <Icon size={16} />
-              {label}
-            </span>
+            <div>
+              <span className="with-icon">
+                <Icon size={16} />
+                {label}
+              </span>
+              {hint ? <small className="hint">{t(hint)}</small> : null}
+            </div>
             <Toggle
               label={label}
               on={settings[key]?.value === true}

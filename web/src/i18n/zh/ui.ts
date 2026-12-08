@@ -83,6 +83,9 @@ export const ui = {
   ability: {
     files: "檔案與指令",
     browser: "瀏覽器",
+    manage: "管理 AnyBot",
+    manageHint:
+      "讓這個 Bot 改 AnyBot 的設定、Bot、規則…放寬權限的改動仍要你按同意",
     askAll: "全部問我",
     rules: "照規則",
     allowAll: "全部放行",
