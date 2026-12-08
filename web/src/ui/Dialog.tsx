@@ -18,6 +18,7 @@ export function Dialog({
   confirm,
   footer,
   wide,
+  className,
   children,
 }: {
   title: string;
@@ -32,6 +33,8 @@ export function Dialog({
   };
   footer?: ReactNode;
   wide?: boolean;
+  /** An extra class for the box, for a layout of its own. */
+  className?: string;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -46,7 +49,9 @@ export function Dialog({
   return (
     <div className="overlay">
       <div
-        className={wide ? "dialog wide" : "dialog"}
+        className={["dialog", wide && "wide", className]
+          .filter(Boolean)
+          .join(" ")}
         role="dialog"
         aria-modal="true"
         aria-label={label}

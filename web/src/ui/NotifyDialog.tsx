@@ -1,11 +1,12 @@
-import { Bell, Send, X } from "lucide-react";
+import { Send } from "lucide-react";
 import { type Key, useT } from "../i18n";
 import { deviceLabel, type NotifyState } from "../lib/notifyCore";
 import type { PushKinds } from "../lib/pushApi";
 import { go } from "../lib/router";
 import type { Notify } from "../lib/useNotify";
 import "./notify.css";
-import { IconButton } from "./IconButton";
+import { Button } from "./Button";
+import { Dialog } from "./Dialog";
 import { RowButton } from "./RowButton";
 import { Toggle } from "./Toggle";
 
@@ -75,74 +76,67 @@ export function NotifyDialog({
   const fixed = state === "app";
   const canSwitch = state === "on" || state === "off" || state === "blocked";
   return (
-    <div className="overlay">
-      <div className="dialog nf" role="dialog" aria-label={t("notify.title")}>
-        <h2>
-          <Bell size={16} aria-hidden="true" />
-          {t("notify.title")}
-          <IconButton
-            className="dialog-x"
-            onClick={close}
-            icon={X}
-            label={t("notify.close")}
-          />
-        </h2>
-        <p className="nf-sub">
-          {t("notify.device", {
-            device: deviceLabel(navigator.userAgent, notify.env.standalone),
-          })}
-        </p>
-        <div className="nf-row">
-          <div>
-            <strong>{t("notify.push")}</strong>
-            {fixed ? null : <small>{t("notify.pushHint")}</small>}
-          </div>
-          <Toggle
-            label={t("notify.push")}
-            on={usable}
-            disabled={fixed}
-            onChange={(v) => {
-              if (canSwitch && !notify.busy) void notify.toggle(v);
-            }}
-          />
+    <Dialog
+      title={t("notify.title")}
+      className="nf"
+      onClose={close}
+      footer={<Button onClick={close}>{t("notify.close")}</Button>}
+    >
+      <p className="nf-sub">
+        {t("notify.device", {
+          device: deviceLabel(navigator.userAgent, notify.env.standalone),
+        })}
+      </p>
+      <div className="nf-row">
+        <div>
+          <strong>{t("notify.push")}</strong>
+          {fixed ? null : <small>{t("notify.pushHint")}</small>}
         </div>
-        <Notice state={state} close={close} />
-        <h3>{t("notify.whatFor")}</h3>
-        <div className="nf-list">
-          {KINDS.map((k) => (
-            <div
-              key={k.key}
-              className={`nf-kind${usable && !k.later ? "" : " off"}`}
-            >
-              <span>
-                {t(k.label)}
-                {k.hint ? <small>{t(k.hint)}</small> : null}
-              </span>
-              <Toggle
-                label={t(k.label)}
-                on={fixed || notify.kinds[k.key]}
-                disabled={fixed || !usable || k.later || notify.busy}
-                onChange={(on) => void notify.setKind(k.key, on)}
-              />
-            </div>
-          ))}
-        </div>
-        <RowButton
-          className="nf-test"
-          disabled={!usable || notify.busy}
-          onClick={() => void notify.sendTest()}
-        >
-          <Send size={14} aria-hidden="true" />
-          {t("notify.test")}
-        </RowButton>
-        {notify.message ? (
-          <p className="nf-msg" role="status">
-            {notify.message}
-          </p>
-        ) : null}
-        {/* the push services are not involved in the desktop app */}
-        {fixed ? null : <p className="nf-foot">{t("notify.foot")}</p>}
+        <Toggle
+          label={t("notify.push")}
+          on={usable}
+          disabled={fixed}
+          onChange={(v) => {
+            if (canSwitch && !notify.busy) void notify.toggle(v);
+          }}
+        />
       </div>
-    </div>
+      <Notice state={state} close={close} />
+      <h3>{t("notify.whatFor")}</h3>
+      <div className="nf-list">
+        {KINDS.map((k) => (
+          <div
+            key={k.key}
+            className={`nf-kind${usable && !k.later ? "" : " off"}`}
+          >
+            <span>
+              {t(k.label)}
+              {k.hint ? <small>{t(k.hint)}</small> : null}
+            </span>
+            <Toggle
+              label={t(k.label)}
+              on={fixed || notify.kinds[k.key]}
+              disabled={fixed || !usable || k.later || notify.busy}
+              onChange={(on) => void notify.setKind(k.key, on)}
+            />
+          </div>
+        ))}
+      </div>
+      <RowButton
+        className="nf-test"
+        disabled={!usable || notify.busy}
+        onClick={() => void notify.sendTest()}
+      >
+        <Send size={14} aria-hidden="true" />
+        {t("notify.test")}
+      </RowButton>
+      {notify.message ? (
+        <p className="nf-msg" role="status">
+          {notify.message}
+        </p>
+      ) : null}
+      {/* the push services are not involved in the desktop app */}
+      {fixed ? null : <p className="nf-foot">{t("notify.foot")}</p>}
+    </Dialog>
   );
 }

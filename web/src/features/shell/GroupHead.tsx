@@ -12,7 +12,7 @@ import { useState } from "react";
 import { useT } from "../../i18n";
 import { api, type Group } from "../../lib/api";
 import { isEnter } from "../../lib/ime";
-import { Button } from "../../ui/Button";
+import { Dialog } from "../../ui/Dialog";
 import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
@@ -156,30 +156,21 @@ export function GroupHead({
       ) : null}
       {problem ? <p className="error">{problem}</p> : null}
       {confirm ? (
-        <div className="overlay">
-          <div
-            className="dialog"
-            role="dialog"
-            aria-label={t("shell.group.deleteLabel")}
-          >
-            <h2>{t("shell.group.deleteTitle", { name: group.name })}</h2>
-            <p className="sub">{t("shell.group.deleteBody")}</p>
-            <div className="actions">
-              <Button onClick={() => setConfirm(false)}>
-                {t("shell.group.cancel")}
-              </Button>
-              <Button
-                onClick={() => {
-                  setConfirm(false);
-                  void run(() => api.deleteGroup(group.id));
-                }}
-                variant="primary"
-              >
-                {t("shell.group.delete")}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <Dialog
+          title={t("shell.group.deleteTitle", { name: group.name })}
+          label={t("shell.group.deleteLabel")}
+          onClose={() => setConfirm(false)}
+          confirm={{
+            label: t("shell.group.delete"),
+            variant: "danger",
+            onClick: () => {
+              setConfirm(false);
+              void run(() => api.deleteGroup(group.id));
+            },
+          }}
+        >
+          <p className="sub">{t("shell.group.deleteBody")}</p>
+        </Dialog>
       ) : null}
     </div>
   );
