@@ -108,6 +108,24 @@ async fn mcp_lists_only_the_given_tools_and_calls_go_to_the_loop() {
 }
 
 #[tokio::test]
+async fn an_agent_that_lists_tools_when_the_session_starts_still_gets_them() {
+    // Cursor and Claude Code read the MCP tool list during `session/new`,
+    // before the first prompt; an empty list then would hide every tool.
+    let acp = client("mcp-early", "mcp mcpearly");
+    let (req, calls) = request(
+        "call:read_file {}",
+        vec![tool("read_file"), tool("browser")],
+    );
+    let (said, seen, _) = run(&acp, req, calls, |_| true).await;
+    assert!(said.contains("mcp_list=read_file,browser;"), "{said}");
+    assert!(
+        said.contains("mcp_result=ran read_file;error=false"),
+        "{said}"
+    );
+    assert_eq!(seen, vec![("tool".to_owned(), "read_file".to_owned())]);
+}
+
+#[tokio::test]
 async fn a_tool_the_bot_may_not_use_is_not_called() {
     let acp = client("mcp-hidden", "mcp");
     let (req, calls) = request("call:shell {}", vec![tool("read_file")]);

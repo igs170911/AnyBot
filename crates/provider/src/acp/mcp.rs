@@ -25,14 +25,16 @@ const VERSION: &str = "2025-03-26";
 /// Largest request body taken, in bytes.
 const MAX_BODY: usize = 4 * 1024 * 1024;
 
-/// What a turn lends to the server: the tools to list and where calls go.
-#[derive(Clone)]
+/// What the server offers: the tools to list, kept between turns because
+/// agents read the list once when the session starts (Cursor, Claude Code),
+/// and where calls go, only while a turn runs.
+#[derive(Clone, Default)]
 struct Turn {
     tools: Vec<Tool>,
-    host: HostLink,
+    host: Option<HostLink>,
 }
 
-type Shared = Arc<Mutex<Option<Turn>>>;
+type Shared = Arc<Mutex<Turn>>;
 
 /// A running server, ended when dropped.
 pub(super) struct McpServer {
@@ -55,12 +57,12 @@ fn token() -> String {
 }
 
 impl McpServer {
-    /// Listen on a random local port.
-    pub(super) async fn start() -> io::Result<Self> {
+    /// Listen on a random local port, listing `tools` from the start.
+    pub(super) async fn start(tools: Vec<Tool>) -> io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
         let port = listener.local_addr()?.port();
         let token = token();
-        let turn: Shared = Arc::new(Mutex::new(None));
+        let turn: Shared = Arc::new(Mutex::new(Turn { tools, host: None }));
         let (t, s) = (token.clone(), turn.clone());
         let task = tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
@@ -88,13 +90,17 @@ impl McpServer {
     /// Offer `tools` for the turn that is starting; calls go to `host`.
     pub(super) fn lend(&self, tools: Vec<Tool>, host: HostLink) {
         let mut slot = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
-        *slot = Some(Turn { tools, host });
+        *slot = Turn {
+            tools,
+            host: Some(host),
+        };
     }
 
-    /// The turn is over: nothing is offered until the next one.
+    /// The turn is over: the tools stay listed, but no call runs until the
+    /// next turn.
     pub(super) fn withdraw(&self) {
         let mut slot = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
-        *slot = None;
+        slot.host = None;
     }
 }
 
@@ -190,7 +196,7 @@ fn listed(tool: &Tool) -> Value {
 }
 
 /// Answer one JSON-RPC message; `None` for a notification.
-async fn handle(body: &[u8], turn: Option<Turn>) -> Option<Value> {
+async fn handle(body: &[u8], turn: Turn) -> Option<Value> {
     let Ok(msg) = serde_json::from_slice::<Value>(body) else {
         return Some(error(&Value::Null, -32700, "parse error"));
     };
@@ -210,8 +216,7 @@ async fn handle(body: &[u8], turn: Option<Turn>) -> Option<Value> {
         }
         Some("ping") => json!({}),
         Some("tools/list") => {
-            let tools = turn.map(|t| t.tools).unwrap_or_default();
-            json!({ "tools": tools.iter().map(listed).collect::<Vec<_>>() })
+            json!({ "tools": turn.tools.iter().map(listed).collect::<Vec<_>>() })
         }
         Some("tools/call") => call(params, turn).await,
         _ => return Some(error(&id, -32601, "method not found")),
@@ -223,7 +228,7 @@ fn tool_result(text: &str, is_error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
 
-async fn call(params: Value, turn: Option<Turn>) -> Value {
+async fn call(params: Value, turn: Turn) -> Value {
     let name = params
         .get("name")
         .and_then(Value::as_str)
@@ -233,13 +238,13 @@ async fn call(params: Value, turn: Option<Turn>) -> Value {
         .get("arguments")
         .cloned()
         .unwrap_or_else(|| json!({}));
-    let Some(turn) = turn else {
-        return tool_result("No turn is running, so no tool can be run now.", true);
-    };
     if !turn.tools.iter().any(|t| t.name == name) {
         return tool_result(&format!("No such tool: {name}"), true);
     }
-    match turn.host.tool(name, args).await {
+    let Some(host) = turn.host else {
+        return tool_result("No turn is running, so no tool can be run now.", true);
+    };
+    match host.tool(name, args).await {
         Some(r) => tool_result(&r.text, r.is_error),
         None => tool_result("The turn was stopped.", true),
     }
