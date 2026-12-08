@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use anybot_store::ViewCtx;
-use anybot_tools::{Gate, GateCall, ToolContext, Verdict};
+use anybot_tools::{Fills, Gate, GateCall, ToolContext, Verdict};
 use serde_json::json;
 
 use crate::backend::{App, Backend, Error, Shot, Status};
@@ -52,6 +52,7 @@ pub struct Screen {
     gate: Arc<dyn Gate>,
     shared: Arc<Shared>,
     settle: Duration,
+    fills: Option<Arc<dyn Fills>>,
 }
 
 /// One look at the screen, after covering what must be covered and numbering it.
@@ -116,7 +117,19 @@ impl Screen {
             gate,
             shared: Arc::default(),
             settle: Duration::from_millis(20),
+            fills: None,
         }
+    }
+
+    /// Let `type` fill a saved login, card or contact from `fills` (a hand asks the host, FR-sec-18).
+    #[must_use]
+    pub fn with_fills(mut self, fills: Arc<dyn Fills>) -> Self {
+        self.fills = Some(fills);
+        self
+    }
+
+    pub(crate) fn fills(&self) -> Option<Arc<dyn Fills>> {
+        self.fills.clone()
     }
 
     /// Wait this long after an action before the first look (tests use none).
@@ -382,6 +395,36 @@ impl Screen {
         match self.gate.check(&call).await {
             Verdict::Allow(_) => Ok(()),
             Verdict::Deny(why) => Err(words::blocked(&why)),
+        }
+    }
+}
+
+impl Screen {
+    /// Ask the gate whether secret `id` of `kind` may be typed where the screen shows `address` (empty when it
+    /// cannot be read); `listed` is whether a login lists that site (FR-sec-13 to FR-sec-15).
+    pub(crate) async fn ask_fill(
+        &self,
+        ctx: &ToolContext,
+        id: i64,
+        kind: &str,
+        listed: bool,
+        address: &str,
+    ) -> Result<(), String> {
+        let n = self.shared.asks.fetch_add(1, Ordering::Relaxed);
+        let call = GateCall {
+            bot_id: ctx.bot_id,
+            thread_id: ctx.thread_id,
+            turn_id: ctx.turn_id,
+            step: ctx.step,
+            call_id: format!("{}~scr{n}", ctx.call_id),
+            tool: "computer".to_owned(),
+            category: Some("secret".to_owned()),
+            args: json!({ "action": "fill", "url": address, "secret": id, "kind": kind, "listed": listed }),
+            stop: ctx.stop.clone(),
+        };
+        match self.gate.check(&call).await {
+            Verdict::Allow(_) => Ok(()),
+            Verdict::Deny(why) => Err(words::fill_refused(&why)),
         }
     }
 }

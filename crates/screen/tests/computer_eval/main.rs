@@ -16,6 +16,7 @@
 mod browser;
 mod desk;
 mod files;
+mod fill;
 mod harness;
 mod hold;
 mod model;
@@ -31,6 +32,14 @@ async fn everyday_jobs_on_the_real_desktop() {
     browser::browse_and_copy(&mut eval).await;
     browser::close_tab(&mut eval).await;
     browser::own_page_is_refused(&mut eval).await;
+    eval.finish();
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
+async fn a_saved_login_is_typed_into_a_real_browser() {
+    let mut eval = harness::Eval::start("fill-login").await;
+    fill::fill_login(&mut eval).await;
     eval.finish();
 }
 

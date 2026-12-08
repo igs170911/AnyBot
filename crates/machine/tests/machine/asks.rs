@@ -64,9 +64,9 @@ impl Fills for Safe {
     }
 }
 
-/// A tool that does what the browser does: ask the gate, then (when told) fill a secret twice.
-fn page_tool(gate: RemoteGate, fills: RemoteFills) -> Arc<dyn Tool> {
-    Fake::tool("browser", move |args: Value, ctx: ToolContext| {
+/// A tool that does what the browser (or the screen tool) does: ask the gate, then (when told) fill a secret twice.
+fn page_tool(name: &'static str, gate: RemoteGate, fills: RemoteFills) -> Arc<dyn Tool> {
+    Fake::tool(name, move |args: Value, ctx: ToolContext| {
         let (gate, fills) = (gate.clone(), fills.clone());
         Box::pin(async move {
             let stop = tokio::sync::watch::channel(false).1;
@@ -76,7 +76,7 @@ fn page_tool(gate: RemoteGate, fills: RemoteFills) -> Arc<dyn Tool> {
                 turn_id: 999,
                 step: 9,
                 call_id: format!("{}~nav1", ctx.call_id),
-                tool: "browser".into(),
+                tool: name.into(),
                 category: None,
                 args: json!({ "action": "open", "url": args["url"] }),
                 stop,
@@ -111,8 +111,12 @@ async fn rig(name: &str) -> (Connected, Arc<Judge>, Arc<Safe>) {
     });
     let (j, s) = (judge.clone(), safe.clone());
     let c = connected_asking(name, Timing::default(), Some((j, s)), |check, asker, _| {
-        let tool = page_tool(RemoteGate::new(asker.clone()), RemoteFills::new(asker));
-        anybot_tools::guarded(vec![tool], &check)
+        let (gate, fills) = (RemoteGate::new(asker.clone()), RemoteFills::new(asker));
+        let tools = vec![
+            page_tool("browser", gate.clone(), fills.clone()),
+            page_tool("computer", gate, fills),
+        ];
+        anybot_tools::guarded(tools, &check)
     })
     .await;
     (c, judge, safe)
@@ -137,6 +141,21 @@ async fn a_page_the_hand_wants_to_open_is_judged_by_the_hosts_gate_as_that_call(
     assert_eq!((seen[0].bot_id, seen[0].thread_id), (c.bot, c.thread));
     assert_eq!(seen[0].args["machine"], json!(format!("{}", c.machine)));
     assert_ne!(seen[0].call_id, seen[1].call_id);
+}
+
+// FR-sec-18: the screen tool of a hand types a saved password as the browser does
+#[tokio::test]
+async fn the_screen_tool_of_a_hand_gets_the_secret_it_names_once() {
+    let (c, _, safe) = rig("ask-secret-screen").await;
+    let (ctx, _stop) = c.ctx("c1");
+    let args = json!({ "url": "https://ok.test/", "secret": 7 });
+    let out = c.rig.hub.call(c.machine, "computer", args, ctx).await;
+    assert!(
+        out.text.contains("Some(\"value-of-password\")"),
+        "{}",
+        out.text
+    );
+    assert_eq!(safe.given.lock().map(|g| *g).unwrap_or(0), 1);
 }
 
 // FR-sec-18

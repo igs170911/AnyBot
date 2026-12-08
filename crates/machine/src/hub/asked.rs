@@ -23,7 +23,7 @@ const ASKABLE: &[&str] = &["browser", "read_file", "computer"];
 /// What one call lets its hand ask for.
 #[derive(Debug)]
 pub(super) struct Rule {
-    /// The secret the call names, if it is a `browser` call that fills one.
+    /// The secret the call names, if it is a `browser` or `computer` call that fills one.
     secret: Option<i64>,
     /// The call is a `browser` call: only it sends words.
     browser: bool,
@@ -33,7 +33,7 @@ pub(super) struct Rule {
 
 impl Rule {
     pub(super) fn of(tool: &str, args: &Value) -> Arc<Self> {
-        let secret = (tool == "browser")
+        let secret = matches!(tool, "browser" | "computer")
             .then(|| args["secret"].as_i64())
             .flatten();
         Arc::new(Self {

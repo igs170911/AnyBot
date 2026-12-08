@@ -152,7 +152,7 @@ pub(crate) async fn aim(
 
 /// Whether `e` is a field of one line (an entry, a password, a search box), whose text a person replaces by selecting
 /// it all first; not a document or a cell of text, where select-all takes the whole thing.
-fn one_line(e: &crate::backend::Element) -> bool {
+pub(crate) fn one_line(e: &crate::backend::Element) -> bool {
     let role = e.role.to_lowercase();
     [
         "entry",
@@ -166,7 +166,7 @@ fn one_line(e: &crate::backend::Element) -> bool {
     .any(|r| role.contains(r))
 }
 
-fn has_target(args: &Value) -> bool {
+pub(crate) fn has_target(args: &Value) -> bool {
     ["id", "name", "x"].iter().any(|k| args.get(*k).is_some())
 }
 
@@ -252,7 +252,14 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
 }
 
 async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
+    if args.get("secret").is_some() {
+        return crate::fill::fill(s, ctx, args).await;
+    }
     let typed = text(args, "text").ok_or(words::NEED_TEXT)?.to_owned();
+    // a placeholder is a shell's, not a field's: typed as it is, it is a wrong password
+    if typed.contains("{{secret:") {
+        return Err(words::NO_PLACEHOLDER.to_owned());
+    }
     if has_target(args) {
         let (seen, hit, _) = aim(s, ctx, args, false).await?;
         // a code only a person may read is never typed by the Bot (#585)

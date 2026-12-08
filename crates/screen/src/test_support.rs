@@ -75,6 +75,9 @@ struct ElementDef {
     rect: [i32; 4],
     #[serde(default)]
     goto: Option<String>,
+    /// What the field shows before anything is typed (an address bar).
+    #[serde(default)]
+    value: String,
 }
 
 struct State {
@@ -235,7 +238,11 @@ impl State {
                 key: e.key.clone(),
                 role: e.role.clone(),
                 name: e.name.clone(),
-                value: self.typed.get(&e.key).cloned().unwrap_or_default(),
+                value: self
+                    .typed
+                    .get(&e.key)
+                    .cloned()
+                    .unwrap_or_else(|| e.value.clone()),
                 rect: rect(e.rect),
                 app: screen.program.clone(),
             })

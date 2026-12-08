@@ -9,6 +9,8 @@ export const gateEn: Shape<typeof gateZh> = {
     aria: "Permission approval",
     phishing:
       "Possibly a fake site: this address is not in the sites saved with this login",
+    unknownSite:
+      "No address to check: AnyBot cannot tell which site is on the screen. Look for yourself before you allow it",
     title: "{bot} wants to do something and is waiting for you",
     doing: "What it wants to do",
     where: "On which machine",

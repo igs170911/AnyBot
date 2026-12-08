@@ -85,6 +85,9 @@ fn near(a: Rect, b: Rect) -> bool {
     (rows && dx <= NEAR) || (dy <= a.h.max(b.h) * 2 && dx <= NEAR / 2)
 }
 
+/// What a password field is said to hold: never its text, even when the screen reads it out.
+pub const PASSWORD_SHOWN: &str = "••••••••";
+
 fn texts(e: &Element) -> [&str; 2] {
     [&e.name, &e.value]
 }
@@ -102,6 +105,10 @@ pub fn mask(shot: &mut Shot) -> usize {
         frame, elements, ..
     } = shot;
     for e in elements.iter_mut() {
+        // a password typed from the vault is never read back to the model (FR-sec-13)
+        if e.role.to_lowercase().contains("password") && !e.value.is_empty() {
+            e.value = PASSWORD_SHOWN.to_owned();
+        }
         let own_word = texts(e).iter().any(|t| has_otp_word(t));
         let beside = words.iter().any(|w| near(*w, e.rect) && *w != e.rect);
         let hit = texts(e).iter().any(|t| {
@@ -126,6 +133,23 @@ mod tests {
     use super::*;
     use crate::backend::App;
     use crate::frame::Frame;
+
+    // FR-sec-13
+    #[test]
+    fn a_password_fields_text_is_never_read_out() {
+        let field = |role: &str, value: &str| Element {
+            role: role.into(),
+            value: value.into(),
+            ..el("p", "Password", 10, 10)
+        };
+        let mut s = shot(vec![
+            field("password text", "hunter2"),
+            field("entry", "hello"),
+        ]);
+        mask(&mut s);
+        assert_eq!(s.elements[0].value, PASSWORD_SHOWN);
+        assert_eq!(s.elements[1].value, "hello");
+    }
 
     fn el(key: &str, name: &str, x: i32, y: i32) -> Element {
         Element {

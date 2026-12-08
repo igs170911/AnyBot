@@ -10,6 +10,7 @@ mod batch;
 mod captcha;
 mod cua;
 mod desktop;
+mod fill;
 mod frame;
 mod handover;
 mod hold;

@@ -85,11 +85,13 @@ fn hand_tools(
         tools.extend(more);
         tabs = Some(browser);
     }
-    // the screen tool of this computer asks the host's gate for each action (program, window, button)
+    // the screen tool of this computer asks the host's gate for each action (program, window, button),
+    // and a password it types comes from the host, once per yes (FR-sec-18)
     let screen_tool = anybot_screen::Screen::new(
         screen.clone(),
         Arc::new(anybot_machine::RemoteGate::new(asker.clone())),
-    );
+    )
+    .with_fills(Arc::new(RemoteFills::new(asker.clone())));
     tools.extend(screen_tool.tools(&permit));
     (tools, tabs)
 }

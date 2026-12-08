@@ -106,7 +106,8 @@ impl AppState {
         let screen = Screen::new(
             crate::screen_here::backend_in(&data_dir),
             Arc::new(gate.clone()),
-        );
+        )
+        .with_fills(Arc::new(anybot_tools::VaultFills(vault.clone())));
         let hold = ScreenHold::default();
         let video = crate::video::Video::new(&data_dir);
         let meaning = Semantic::new(db.clone(), embedder(&data_dir));
@@ -204,7 +205,8 @@ impl AppState {
     #[cfg(any(test, feature = "fake-screen"))]
     #[must_use]
     pub fn with_screen_backend(mut self, backend: Arc<dyn anybot_screen::Backend>) -> Self {
-        self.screen = Screen::new(backend, Arc::new(self.gate.clone()));
+        self.screen = Screen::new(backend, Arc::new(self.gate.clone()))
+            .with_fills(Arc::new(anybot_tools::VaultFills(self.vault.clone())));
         (self.agent, self.files, self.curation, self.flows) = make_agent(
             &self.db,
             &self.vault,
