@@ -211,8 +211,23 @@ pub fn bad_steps(n: usize) -> String {
     format!("batch 要 2 到 16 個步驟，現在有 {n} 個")
 }
 
-pub fn in_use(bot: &str) -> String {
-    format!("螢幕由 {bot} 使用中，等它做完（它這一輪結束、或兩分鐘沒有動作就會放開）")
+/// The Bot waited its turn for the screen as long as it may and did not get it.
+pub fn queue_gave_up(bot: &str, minutes: u64) -> String {
+    format!(
+        "螢幕一直由 {bot} 使用中，排隊等了 {minutes} 分鐘還沒輪到，這一步沒有做。先做別的事（能用指令或 browser 做的就改用它們），晚點再試；或告訴使用者你在等螢幕。"
+    )
+}
+
+/// The user pressed stop while the Bot waited in line for the screen.
+pub fn queue_stopped() -> String {
+    "已停止：還在排隊等螢幕，這一步沒有做。".to_owned()
+}
+
+/// The Bot got a desktop of its own because another Bot was using the person's (Linux).
+pub fn own_desk(bot: &str, display: &str) -> String {
+    format!(
+        "（{bot} 正在用使用者的螢幕，所以你拿到一個自己的桌面 {display}：你在這裡開的程式和視窗只有你看得到，跟使用者的桌面分開；檔案是同一份，存檔、讀檔照常。之後你這個 Bot 的螢幕操作都在這個桌面，閒置十分鐘會自動關掉。只允許開一個的程式（例如使用者已經開著、同一個設定檔的瀏覽器）可能會開到使用者的桌面上；要上網用 browser 工具，它本來就每個對話各自分開。）"
+    )
 }
 
 /// The person drove the screen while the Bot's step waited: the step was not done.
@@ -377,7 +392,10 @@ mod tests {
         assert!(header("Writer", "doc", 10, 20).contains("（doc）"));
         assert!(front_changed("A", "B").contains('A') && front_changed("A", "B").contains('B'));
         assert!(bad_steps(40).contains("40"));
-        assert!(in_use("小幫手").contains("小幫手"));
+        assert!(
+            queue_gave_up("小幫手", 10).contains("小幫手") && queue_gave_up("a", 10).contains("10")
+        );
+        assert!(own_desk("小幫手", ":91").contains(":91") && queue_stopped().contains("排隊"));
         assert!(stopped().contains("停止"));
         assert!(opened("Writer").contains("Writer"));
         assert!(opened_not_front("Writer", "Term").contains("Term"));

@@ -71,4 +71,4 @@ pub use screen::Screen;
 pub use shoot::{Shoot, rgba_of};
 pub use table::MAX_ELEMENTS;
 pub use tool::{ACTIONS, schema};
-pub use words::{given_back, in_use, stopped};
+pub use words::{given_back, own_desk, queue_gave_up, queue_stopped, stopped};

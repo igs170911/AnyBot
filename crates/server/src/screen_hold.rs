@@ -1,6 +1,8 @@
 //! Who has the screen of a machine: one conversation at a time, until its turn ends or it
 //! has been quiet for two minutes (FR-scr-13, FR-thr-4). The host keeps this for its own screen
-//! and for the screens of the hands, so two conversations never act on the same screen.
+//! and for the screens of the hands, so two conversations never act on the same screen: another
+//! conversation's action waits in line until the screen is free (or, on Linux, gets a desktop of
+//! its own, see `held`).
 
 mod held;
 #[cfg(test)]
@@ -21,6 +23,9 @@ const LEASE: Duration = Duration::from_secs(120);
 
 /// The actions that only look: they neither take the screen nor wait for it.
 const LOOKS: &[&str] = &["screenshot", "zoom"];
+
+/// The longest an action waits in line for another conversation to free the screen.
+const WAIT_MAX: Duration = Duration::from_secs(600);
 
 struct Hold {
     bot: i64,
@@ -45,6 +50,7 @@ pub(crate) struct ScreenHold {
     taken: Arc<Mutex<HashSet<i64>>>,
     released: Arc<Notify>,
     lease: Duration,
+    wait_max: Duration,
 }
 
 impl Default for ScreenHold {
@@ -54,6 +60,7 @@ impl Default for ScreenHold {
             taken: Arc::default(),
             released: Arc::default(),
             lease: LEASE,
+            wait_max: WAIT_MAX,
         }
     }
 }
@@ -74,6 +81,13 @@ impl ScreenHold {
     #[cfg(test)]
     pub(crate) fn with_lease(mut self, lease: Duration) -> Self {
         self.lease = lease;
+        self
+    }
+
+    /// Wait in line at most this long, not ten minutes (tests).
+    #[cfg(test)]
+    pub(crate) fn with_wait_max(mut self, wait: Duration) -> Self {
+        self.wait_max = wait;
         self
     }
 
@@ -113,6 +127,15 @@ impl ScreenHold {
     /// The conversation's turn ended: every screen it held is free.
     pub(crate) fn release(&self, thread: i64) {
         self.holds().retain(|_, h| h.thread != thread);
+        // whoever waits in line looks again
+        self.released.notify_waiters();
+    }
+
+    /// How long until the lease of whoever holds `machine` runs out (nothing when nobody does).
+    fn lease_left(&self, machine: i64) -> Duration {
+        self.holds().get(&machine).map_or(Duration::ZERO, |h| {
+            self.lease.saturating_sub(h.at.elapsed())
+        })
     }
 
     /// The person takes the screen of `machine` into their hands (`true`) or hands it back (`false`).
@@ -150,7 +173,8 @@ impl ScreenHold {
         }
     }
 
-    /// May the call `args` of this conversation act on the screen of `machine`?
+    /// May the call `args` of this conversation act on the screen of `machine`? When another conversation has it,
+    /// the call waits in line (FR-scr-13).
     pub(crate) async fn pass(&self, machine: i64, args: &Value, ctx: &ToolContext) -> Pass {
         if only_looks(args) {
             return Pass::Go;
@@ -162,14 +186,59 @@ impl ScreenHold {
                 Pass::Refused(anybot_screen::stopped())
             };
         }
-        let Err(bot) = self.claim(machine, ctx.bot_id, ctx.thread_id) else {
-            return Pass::Go;
-        };
-        let name = match ctx.db.get_bot(bot).await {
-            Ok(Some(b)) => b.name,
-            _ => bot.to_string(),
-        };
-        Pass::Refused(anybot_screen::in_use(&name))
+        match self.claim(machine, ctx.bot_id, ctx.thread_id) {
+            Ok(()) => Pass::Go,
+            Err(_) => self.queue(machine, ctx).await,
+        }
+    }
+
+    /// Wait in line for the screen of `machine`: woken when a turn ends or the person hands a screen back, and when
+    /// the holder's lease runs out; the person sees who it waits for under the step. Gives up when the user stops
+    /// the turn, and after [`WAIT_MAX`].
+    async fn queue(&self, machine: i64, ctx: &ToolContext) -> Pass {
+        let mut stop = ctx.clone();
+        let deadline = Instant::now() + self.wait_max;
+        let mut told: Option<(i64, String)> = None;
+        loop {
+            let wake = self.released.notified();
+            tokio::pin!(wake);
+            // register before looking, so a release between the two is not missed
+            wake.as_mut().enable();
+            let bot = match self.claim(machine, ctx.bot_id, ctx.thread_id) {
+                Ok(()) => return Pass::Go,
+                Err(bot) => bot,
+            };
+            if told.as_ref().is_none_or(|(b, _)| *b != bot) {
+                let name = bot_name(ctx, bot).await;
+                let line = anybot_core::coded("screen_queue", &[("bot", &name)]);
+                ctx.progress(&line).await;
+                told = Some((bot, name));
+            }
+            let now = Instant::now();
+            if now >= deadline {
+                let name = told.map(|(_, n)| n).unwrap_or_default();
+                let minutes = self.wait_max.as_secs().div_ceil(60);
+                return Pass::Refused(anybot_screen::queue_gave_up(&name, minutes));
+            }
+            // a lease that ran out frees the screen without anyone saying so
+            let nap = self
+                .lease_left(machine)
+                .max(Duration::from_millis(10))
+                .min(deadline - now);
+            tokio::select! {
+                () = &mut wake => {}
+                () = tokio::time::sleep(nap) => {}
+                () = stop.cancelled() => return Pass::Refused(anybot_screen::queue_stopped()),
+            }
+        }
+    }
+}
+
+/// The name of Bot `bot`, or its number when it cannot be read.
+pub(crate) async fn bot_name(ctx: &ToolContext, bot: i64) -> String {
+    match ctx.db.get_bot(bot).await {
+        Ok(Some(b)) => b.name,
+        _ => bot.to_string(),
     }
 }
 

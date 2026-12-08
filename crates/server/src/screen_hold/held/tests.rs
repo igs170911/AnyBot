@@ -76,33 +76,42 @@ fn click() -> Value {
 
 // FR-scr-13
 #[tokio::test]
-async fn a_second_thread_is_kept_off_but_may_look() {
-    let w = world("hold-second", ScreenHold::default()).await;
+async fn a_second_thread_waits_in_line_but_may_look() {
+    let w = Arc::new(world("hold-second", ScreenHold::default()).await);
     assert!(!w.call(&w.mine, click()).await.is_error);
     // the same conversation goes on
     assert!(!w.call(&w.mine, click()).await.is_error);
     let looked = w.call(&w.other, json!({"action": "screenshot"})).await;
     assert!(!looked.is_error, "{}", looked.text);
-    let blocked = w.call(&w.other, click()).await;
-    assert!(
-        blocked.is_error && blocked.text.contains("使用中"),
-        "{}",
-        blocked.text
-    );
+    let waiting = {
+        let w = w.clone();
+        tokio::spawn(async move { w.call(&w.other, click()).await })
+    };
+    let_it_wait().await;
+    assert!(!waiting.is_finished());
     assert_eq!(w.fake.acts().len(), 2);
+    // the first one's turn ends: the one in line goes at once
+    w.hold.turn_ended(w.mine.bot, w.mine.thread);
+    let went = waiting.await.unwrap_or_else(|_| ToolOutput::error("lost"));
+    assert!(!went.is_error, "{}", went.text);
+    assert_eq!(w.fake.acts().len(), 3);
 }
 
 // FR-scr-13, FR-thr-4
 #[tokio::test]
-async fn the_screen_is_free_when_the_turn_ends() {
-    let w = world("hold-turn", ScreenHold::default()).await;
+async fn two_bots_of_one_group_conversation_pass_the_screen_without_waiting() {
+    let w = world("hold-group", ScreenHold::default()).await;
+    // a meeting room is one conversation: the second Bot speaks in the first one's thread
+    let second = Setup {
+        db: w.mine.db.clone(),
+        bot: w.other.bot,
+        thread: w.mine.thread,
+    };
     assert!(!w.call(&w.mine, click()).await.is_error);
-    assert!(w.call(&w.other, click()).await.is_error);
-    w.hold.turn_ended(w.mine.bot, w.mine.thread);
-    let now = w.call(&w.other, click()).await;
-    assert!(!now.is_error, "{}", now.text);
-    // and the first one is the one kept off now
-    assert!(w.call(&w.mine, click()).await.is_error);
+    let next = tokio::time::timeout(Duration::from_secs(2), w.call(&second, click())).await;
+    assert!(next.is_ok_and(|o| !o.is_error));
+    assert!(!w.call(&w.mine, click()).await.is_error);
+    assert_eq!(w.fake.acts().len(), 3);
 }
 
 // FR-scr-13
@@ -199,7 +208,13 @@ async fn two_threads_take_turns_on_a_hand_screen() {
         }
     };
     assert!(!run(&w.mine, 2, "computer", click()).await.is_error);
-    assert!(run(&w.other, 2, "computer", click()).await.is_error);
+    // the other conversation waits in line for that hand's screen
+    let early = tokio::time::timeout(
+        Duration::from_millis(100),
+        run(&w.other, 2, "computer", click()),
+    )
+    .await;
+    assert!(early.is_err());
     // looking, another tool and another hand are not kept off
     assert!(
         !run(&w.other, 2, "computer", json!({"action": "screenshot"}))

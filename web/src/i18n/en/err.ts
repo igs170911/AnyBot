@@ -120,6 +120,7 @@ export const err: Messages["err"] = {
   bad_browser_profile: "A profile name must be 1 to 60 characters",
   post_check_failed:
     "The check before posting could not run ({why}). Send it anyway?",
+  screen_queue: "Waiting in line for the screen: {bot} is using it",
   post_check_send: "Send it",
   post_check_stop: "Do not send",
   browser_get_ask:
