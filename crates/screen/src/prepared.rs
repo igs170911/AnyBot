@@ -81,6 +81,15 @@ impl Backend for Prepared {
         Box::pin(async move { self.get().await.map_err(Error::NotReady)?.act(act).await })
     }
 
+    fn cursor(&self) -> Option<(i32, i32)> {
+        // only a desktop that is ready, and only when nobody is getting it ready now
+        let state = self.state.try_lock().ok()?;
+        match state.as_ref() {
+            Some(Ok(b)) => b.cursor(),
+            _ => None,
+        }
+    }
+
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
             self.get()

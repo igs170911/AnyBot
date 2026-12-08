@@ -250,6 +250,18 @@ pub fn scrolled(up: bool, n: i64) -> String {
     format!("往{}捲了 {n} 格", if up { "上" } else { "下" })
 }
 
+pub fn cursor_at(x: i64, y: i64) -> String {
+    format!("游標在 ({x}, {y})")
+}
+
+pub fn hovered(what: &str) -> String {
+    format!("游標停在 {what} 上")
+}
+
+pub fn held(what: &str, ms: i64) -> String {
+    format!("按住 {what} {ms} 毫秒後放開")
+}
+
 pub fn dragged(from: &str, to: &str) -> String {
     format!("從 {from} 拖到 {to}")
 }

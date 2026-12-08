@@ -22,6 +22,8 @@ pub const ACTIONS: &[&str] = &[
     "key",
     "scroll",
     "drag",
+    "hover",
+    "long_press",
     "open_app",
     "wait",
     "batch",
@@ -41,6 +43,7 @@ fn properties() -> Map<String, Value> {
         "mods": { "type": "array", "items": { "type": "string" }, "description": "click: keys held (ctrl, shift, alt)" },
         "text": { "type": "string", "description": "type: what to type (with id or name the field is clicked and replaced); wait: text to wait for" },
         "key": { "type": "string", "description": "e.g. ctrl+s, Enter" },
+        "ms": { "type": "integer", "description": "long_press: how long the button is held, 200-5000 ms (default 600)" },
         "direction": { "type": "string", "enum": ["down", "up"] },
         "amount": { "type": "integer", "description": "scroll notches 1-20 (default 3)" },
         "to_id": { "type": "integer", "description": "drag: drop on this element (or to_name, to_x/to_y)" },
@@ -130,7 +133,7 @@ async fn screenshot(s: &Screen, ctx: &ToolContext) -> Result<ToolOutput, String>
     };
     s.ask(ctx, "look", &f).await?;
     let seen = s.look(ctx).await?;
-    Ok(report(ctx, &seen, &[], false).await)
+    Ok(report(ctx, &seen, &[], false, s.backend.cursor()).await)
 }
 
 /// A region of the screen, enlarged to read small text.

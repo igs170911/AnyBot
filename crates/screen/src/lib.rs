@@ -12,6 +12,7 @@ mod cua;
 mod desktop;
 mod frame;
 mod handover;
+mod hold;
 mod input;
 pub mod keys;
 mod live;

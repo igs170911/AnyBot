@@ -177,6 +177,11 @@ pub trait Backend: Send + Sync {
     fn front(&self) -> BoxFuture<'_, Result<App>>;
     /// Do one thing.
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
+    /// Where the pointer is now, in screen pixels, when this desktop can tell (the
+    /// report names it); `None` when it cannot.
+    fn cursor(&self) -> Option<(i32, i32)> {
+        None
+    }
     /// Do one thing the person did in the live view. The person's own hand is not "someone else moving the
     /// mouse", so a backend that waits for a moving pointer (FR-scr-17) does not wait for this.
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
