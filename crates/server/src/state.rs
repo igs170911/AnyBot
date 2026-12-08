@@ -70,6 +70,7 @@ pub struct AppState {
     hub: Hub,
     run: crate::runtime::Run,
     imports: crate::import::Imports,
+    manage: crate::manage::ManageTool,
 }
 
 impl AppState {
@@ -109,6 +110,7 @@ impl AppState {
         let hold = ScreenHold::default();
         let video = crate::video::Video::new(&data_dir);
         let meaning = Semantic::new(db.clone(), embedder(&data_dir));
+        let manage = crate::manage::ManageTool::default();
         let (agent, files, curation, flows) = make_agent(
             &db,
             &vault,
@@ -116,7 +118,7 @@ impl AppState {
             &acp,
             &gate,
             &engine,
-            (&browser, &hub, &screen, &hold, &meaning),
+            (&browser, &hub, &screen, &hold, &meaning, &manage),
         );
         Self {
             agent,
@@ -147,6 +149,7 @@ impl AppState {
             hub,
             run: crate::runtime::Run::default(),
             imports: crate::import::Imports::default(),
+            manage,
         }
     }
 
@@ -167,6 +170,7 @@ impl AppState {
                 &self.screen,
                 &self.hold,
                 &self.meaning,
+                &self.manage,
             ),
         );
         self
@@ -190,6 +194,7 @@ impl AppState {
                 &self.screen,
                 &self.hold,
                 &self.meaning,
+                &self.manage,
             ),
         );
         self
@@ -213,6 +218,7 @@ impl AppState {
                 &self.screen,
                 &self.hold,
                 &self.meaning,
+                &self.manage,
             ),
         );
         self
@@ -352,6 +358,11 @@ impl AppState {
     /// Sealed secrets (service keys).
     pub fn vault(&self) -> &Vault {
         &self.vault
+    }
+
+    /// The tool a Bot changes AnyBot with.
+    pub(crate) fn manage(&self) -> &crate::manage::ManageTool {
+        &self.manage
     }
 
     /// The importer of old data (wiki 22).

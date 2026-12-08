@@ -35,6 +35,7 @@ use anybot_store::{Db, GateRule, NewEvent, ViewCtx};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
+pub use anybot::clean_path;
 pub use anybot_core::SandboxRules;
 pub use ask::{Answer, Choice};
 pub use extract::{Where, attachment};
