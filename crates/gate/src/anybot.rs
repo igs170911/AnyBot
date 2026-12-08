@@ -43,13 +43,54 @@ fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-/// Whether `PUT`ing `body` to the settings key makes a Bot more free.
-fn loosens_setting(key: &str, body: &Value) -> bool {
+/// Settings of one Bot that decide where it may act, not how it behaves.
+const WIDE_KEYS: [&str; 4] = [
+    "bot.work_dir",
+    "bot.machines",
+    "bot.machine_default",
+    "bot.permission_mode",
+];
+
+/// Whether writing the settings key makes a Bot more free. Only a Bot's own
+/// behaviour settings are plain changes: a system setting can name a program
+/// to run, a folder to write to or a server to trust.
+fn loosens_setting(delete: bool, key: &str, body: &Value) -> bool {
     let key = key.to_lowercase();
     let value = body.get("value");
-    key.contains("sandbox")
-        || (key == "bot.permission_mode" && value.and_then(Value::as_str) == Some("allow_all"))
-        || (key.starts_with("bot.tools.") && truthy(value))
+    if !key.starts_with("bot.") || key.contains("sandbox") {
+        return true;
+    }
+    if key.starts_with("bot.tools.") {
+        // putting it back to the default may turn a tool on again
+        return delete || truthy(value);
+    }
+    if key == "bot.permission_mode" && !delete {
+        return value.and_then(Value::as_str) == Some("allow_all");
+    }
+    WIDE_KEYS.contains(&key.as_str())
+}
+
+/// The requests that change something without widening what any Bot may do.
+/// Whatever is not listed here is asked about: a new route is safe by default.
+fn harmless(delete: bool, parts: &[&str], body: &Value) -> bool {
+    match parts {
+        ["settings", key] => !loosens_setting(delete, key, body),
+        // a pack carries its own rules and tools, and a copy takes them along; a message
+        // in a thread is the user speaking: it would let this Bot steer one that may do more
+        ["bots", "import"]
+        | ["bots", _, "copy"]
+        | ["threads", _, "messages" | "regenerate" | "resend"] => false,
+        ["skills", _] => delete,
+        ["skills", _, "enabled" | "restore" | "undelete"]
+        | ["push", "presence" | "test"]
+        | ["gate", "try" | "try_text"]
+        | [
+            "bots" | "groups" | "memory" | "tasks" | "threads" | "face-presets" | "files"
+            | "schedule" | "search" | "usage",
+            ..,
+        ] => true,
+        _ => false,
+    }
 }
 
 /// Classify one request. `path` is as the model wrote it.
@@ -59,18 +100,12 @@ pub fn classify(method: &str, path: &str, body: &Value) -> Kind {
     }
     let p = clean_path(path).to_lowercase();
     let parts: Vec<&str> = p.trim_start_matches('/').split('/').collect();
-    let loosen = match parts.as_slice() {
-        ["settings", key] => loosens_setting(key, body),
-        ["secrets", ..]
-        | ["gate", "rules", ..]
-        | ["skills", _, "trust"]
-        | ["skills", _, "allowed-tools", "rules"]
-        | ["machines", "pair-code"]
-        // a message in a thread is the user speaking: it would let this Bot steer one that may do more
-        | ["threads", _, "messages" | "regenerate" | "resend"] => true,
-        _ => false,
-    };
-    if loosen { Kind::Loosen } else { Kind::Change }
+    let delete = method.eq_ignore_ascii_case("DELETE");
+    if harmless(delete, &parts, body) {
+        Kind::Change
+    } else {
+        Kind::Loosen
+    }
 }
 
 #[cfg(test)]
@@ -139,5 +174,59 @@ mod tests {
             assert_eq!(classify(m, p, &b), Kind::Loosen, "{m} {p}");
         }
         assert_eq!(k("GET", "/secrets", &json!({})), Kind::Read);
+    }
+
+    #[test]
+    fn what_could_run_a_program_take_a_key_or_undo_a_limit_is_asked_about() {
+        let loose = [
+            ("POST", "/providers", json!({"launch": "sh -c x"})),
+            ("PUT", "/providers/1", json!({"base_url": "https://x"})),
+            ("POST", "/providers/1/test", json!({})),
+            (
+                "PUT",
+                "/settings/files.office_command",
+                json!({"value": "/x"}),
+            ),
+            ("PUT", "/settings/bot.work_dir", json!({"value": "~"})),
+            ("PUT", "/settings/bot.machines", json!({"value": [1]})),
+            ("DELETE", "/settings/bot.tools.browser?bot=2", json!(null)),
+            ("DELETE", "/settings/bot.permission_mode?bot=2", json!(null)),
+            ("POST", "/history/9/revert", json!({})),
+            ("POST", "/bots/import", json!({})),
+            ("POST", "/bots/3/copy", json!({})),
+            ("PUT", "/push/subscription", json!({})),
+            ("POST", "/flows/2/run", json!({})),
+            ("POST", "/flow-runs/2/continue", json!({})),
+            ("POST", "/skills/pending/1/install", json!({})),
+            ("POST", "/backups/restore", json!({})),
+            ("POST", "/system/restart", json!({})),
+            ("POST", "/a-route-added-later", json!({})),
+        ];
+        for (m, p, b) in loose {
+            assert_eq!(classify(m, p, &b), Kind::Loosen, "{m} {p}");
+        }
+    }
+
+    #[test]
+    fn everyday_upkeep_is_not_asked_about() {
+        let plain = [
+            ("POST", "/bots", json!({})),
+            ("PUT", "/bots/3/models", json!({})),
+            ("DELETE", "/bots/3", json!(null)),
+            ("POST", "/groups", json!({})),
+            ("POST", "/memory", json!({})),
+            ("PUT", "/threads/3/draft", json!({})),
+            (
+                "PUT",
+                "/settings/bot.tools.manage?bot=3",
+                json!({"value": false}),
+            ),
+            ("PUT", "/settings/bot.max_steps?bot=3", json!({"value": 9})),
+            ("DELETE", "/skills/4", json!(null)),
+            ("PUT", "/skills/4/enabled", json!({})),
+        ];
+        for (m, p, b) in plain {
+            assert_eq!(classify(m, p, &b), Kind::Change, "{m} {p}");
+        }
     }
 }

@@ -46,7 +46,9 @@ pub async fn guard(
     next: Next,
 ) -> Result<Response, ApiError> {
     let safe = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-    if !safe && !same_origin(req.headers()) {
+    // a socket is opened with a GET, and the cookie goes along from any page on this host
+    let socket = req.headers().contains_key(header::UPGRADE);
+    if (!safe || socket) && !same_origin(req.headers()) {
         return Err(ApiError::coded(StatusCode::FORBIDDEN, "origin_forbidden"));
     }
     let path = req

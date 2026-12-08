@@ -23,6 +23,8 @@ pub(super) fn check(raw: &str) -> Option<String> {
                 | ["secrets", _, "reveal"]
                 | ["secrets", "recovery", ..]
                 | ["machine", "ws"]
+                // it takes this computer's password
+                | ["system", "needs", "install"]
         );
     blocked.then(|| format!("{path} is only for people: a Bot cannot use it"))
 }

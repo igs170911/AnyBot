@@ -45,7 +45,10 @@ describe("Widget", () => {
   });
 
   it("sends_the_text_a_widget_asks_for", () => {
-    const { win, send } = setup();
+    const { frame, win, send } = setup();
+    post(win, { type: "anybot-widget", kind: "send", text: "沒點就送" });
+    expect(send).not.toHaveBeenCalled();
+    frame.focus();
     post(win, { type: "anybot-widget", kind: "send", text: "  選 B " });
     expect(send).toHaveBeenCalledWith("選 B");
     post(win, { type: "anybot-widget", kind: "send", text: "   " });
@@ -55,7 +58,8 @@ describe("Widget", () => {
   });
 
   it("sends_at_most_one_message_in_a_short_while", () => {
-    const { win, send } = setup();
+    const { frame, win, send } = setup();
+    frame.focus();
     post(win, { type: "anybot-widget", kind: "send", text: "一" });
     post(win, { type: "anybot-widget", kind: "send", text: "二" });
     expect(send).toHaveBeenCalledTimes(1);

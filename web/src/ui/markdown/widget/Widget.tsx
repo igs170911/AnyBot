@@ -35,6 +35,8 @@ export function Widget({ code }: { code: string }) {
         if (typeof text !== "string") return;
         const s = text.trim();
         if (!s || s.length > MAX_TEXT) return;
+        // only after the person clicked into the widget: a widget cannot take the focus by itself
+        if (document.activeElement !== frame.current) return;
         if (e.timeStamp - last < SEND_GAP_MS) return;
         last = e.timeStamp;
         send.current?.(s);

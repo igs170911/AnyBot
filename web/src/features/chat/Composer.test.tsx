@@ -269,10 +269,16 @@ describe("Composer files", () => {
     });
     setup();
     const pic = file("image.png", "image/png");
-    fireEvent.paste(box(), { clipboardData: { files: [pic] } });
+    const clip = (files: File[], text = "") => ({
+      clipboardData: { files, getData: () => text },
+    });
+    // cells copied from a sheet carry text and a picture: the text is pasted, nothing uploads
+    fireEvent.paste(box(), clip([pic], "a\tb"));
+    expect(api.called("POST /attachments")).toHaveLength(0);
+    fireEvent.paste(box(), clip([pic]));
     await screen.findByAltText("pasted.png");
     expect(api.called("POST /attachments")[0].url.search).toContain("name=");
-    fireEvent.paste(box(), { clipboardData: { files: [file("a.txt")] } });
+    fireEvent.paste(box(), clip([file("a.txt")]));
     expect(api.called("POST /attachments")).toHaveLength(1);
   });
 

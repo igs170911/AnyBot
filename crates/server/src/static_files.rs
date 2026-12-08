@@ -39,6 +39,11 @@ fn respond(path: &str, found: Found) -> Response {
         found.data.into_owned(),
     )
         .into_response();
+    // only AnyBot itself may show its pages inside a frame
+    res.headers_mut().insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("frame-ancestors 'self'"),
+    );
     if found.varies {
         res.headers_mut()
             .insert(header::VARY, HeaderValue::from_static("accept-encoding"));

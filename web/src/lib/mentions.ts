@@ -13,12 +13,21 @@ const listeners = new Set<() => void>();
 /** The Bots the chat shell already loaded (and the deleted ones); no extra request per message. */
 export function setMentionBots(live: Named[], gone: Named[]) {
   const liveIds = new Set(live.map((b) => b.id));
-  current = [
+  const next = [
     ...live.map((b) => ({ id: b.id, name: b.name, gone: false })),
     ...gone
       .filter((b) => !liveIds.has(b.id))
       .map((b) => ({ id: b.id, name: b.name, gone: true })),
   ];
+  // the Bot list reloads often: the same names must not re-render every message
+  const same =
+    next.length === current.length &&
+    next.every((b, i) => {
+      const c = current[i];
+      return c?.id === b.id && c.name === b.name && c.gone === b.gone;
+    });
+  if (same) return;
+  current = next;
   for (const l of listeners) l();
 }
 

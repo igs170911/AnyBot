@@ -36,6 +36,8 @@ import { PHONE, useMedia } from "../../ui/useMedia";
 
 /** How close to the bottom counts as "following" the newest text. */
 const FOLLOW_PX = 160;
+/** After the person scrolled up: how close to the bottom takes following back. */
+const NEAR_PX = 8;
 /** Screens above the bottom before 「到最新」 shows up. */
 const FAR_SCREENS = 1;
 
@@ -75,6 +77,7 @@ export function ChatView({
     ) ??
     members[0];
   const following = useRef(true);
+  const lastTop = useRef(0);
   // scrolled a while up: a button takes the person back to the newest
   const [far, setFar] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -220,7 +223,12 @@ export function ChatView({
         onScroll={(e) => {
           const el = e.currentTarget;
           const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-          following.current = gap < FOLLOW_PX;
+          // scrolling up, however slowly, lets go of the newest text; only the bottom takes it back
+          const up = el.scrollTop < lastTop.current - 1;
+          lastTop.current = el.scrollTop;
+          if (up) following.current = false;
+          else if (gap < (following.current ? FOLLOW_PX : NEAR_PX))
+            following.current = true;
           setFar(gap > el.clientHeight * FAR_SCREENS);
         }}
       >

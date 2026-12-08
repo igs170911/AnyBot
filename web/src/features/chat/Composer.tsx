@@ -128,6 +128,8 @@ export function Composer(props: {
       f.type.startsWith("image/"),
     );
     if (pics.length === 0) return;
+    // cells copied from a sheet come as text and a picture of it: the text is what was meant
+    if (e.clipboardData.getData("text/plain") !== "") return;
     e.preventDefault();
     att.add(
       pics.map((f, i) => new File([f], pastedName(f, i), { type: f.type })),
@@ -244,7 +246,7 @@ export function Composer(props: {
         />
         <SendButtons
           running={props.running}
-          has={has}
+          has={has && !att.busy}
           onSend={submit}
           onStop={props.onStop}
         />

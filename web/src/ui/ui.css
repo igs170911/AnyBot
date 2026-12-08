@@ -63,7 +63,7 @@ a.btn {
 .icon-btn.float {
   border: 1px solid var(--line);
   border-radius: var(--rpill);
-  background: var(--bg);
+  background: var(--card);
   color: var(--ink);
   box-shadow: var(--shadow-pop);
 }
@@ -429,8 +429,10 @@ a.btn {
   gap: var(--s3);
 }
 
-.dialog.wide .agent-cards {
-  grid-template-columns: repeat(3, 1fr);
+@media (min-width: 721px) {
+  .dialog.wide .agent-cards {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 
 .dialog-x {

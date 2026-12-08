@@ -262,7 +262,8 @@ impl Db {
         self.read(move |conn| {
             let mut stmt = conn.prepare_cached(&format!(
                 "SELECT {COLUMNS} FROM events
-                 WHERE thread_id = ?1 AND kind LIKE 'interject.%' ORDER BY seq"
+                 WHERE thread_id = ?1 AND kind >= 'interject.' AND kind < 'interject/'
+                 ORDER BY seq"
             ))?;
             let rows = stmt.query_map([thread_id], from_row)?;
             Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)

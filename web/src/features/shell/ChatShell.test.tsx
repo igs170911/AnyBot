@@ -129,10 +129,14 @@ describe("ChatShell", () => {
     expect(document.querySelector("header .title")?.textContent).toBe("AnyBot");
   });
 
-  it("a failed bot list leaves an empty shell instead of loading forever", async () => {
+  it("a failed bot list says it could not be read and offers a retry, not 'no Bots'", async () => {
     routes(BOTS, { "GET /bots": () => reply(500, { error: "x" }) });
     shell({ view: "x" });
-    expect(await screen.findByText(t("shell.noBotsManage"))).toBeTruthy();
+    expect(await screen.findByText(t("bots.loadFailed"))).toBeTruthy();
+    expect(screen.queryByText(t("shell.noBotsManage"))).toBeNull();
+    expect(
+      screen.getByRole("button", { name: t("common.retry") }),
+    ).toBeTruthy();
   });
 
   it("Ctrl+digit jumps to that Bot in rail order; other combos do nothing", async () => {

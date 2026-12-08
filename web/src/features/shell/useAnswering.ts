@@ -35,7 +35,10 @@ export function useAnswering(): Answering {
       } else if (ev.kind === "text.delta") {
         setNow((old) => {
           const cur = old[chat];
-          return cur ? { ...old, [chat]: { ...cur, mood: "type" } } : old;
+          // every token lands here: change nothing once it is already typing
+          return cur && cur.mood !== "type"
+            ? { ...old, [chat]: { ...cur, mood: "type" } }
+            : old;
         });
       } else if (ev.kind === "turn.ended") {
         setNow((old) => {
