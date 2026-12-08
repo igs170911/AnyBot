@@ -39,7 +39,7 @@ const HINT: Record<string, Key> = {
   bot: "gate.rules.targetBot",
 };
 
-function start(rule: GateRule | null): RuleDraft {
+export function draftOf(rule: GateRule | null): RuleDraft {
   return {
     category: rule?.category ?? "file",
     action: rule?.action ?? "read",
@@ -65,7 +65,7 @@ export function RuleDialog(props: {
 }) {
   useT();
   const { rule, bot, onClose, onSaved } = props;
-  const [d, setD] = useState<RuleDraft>(() => start(rule));
+  const [d, setD] = useState<RuleDraft>(() => draftOf(rule));
   const [busy, setBusy] = useState(false);
   const machines = useMachines();
   const set = (p: Partial<RuleDraft>) => setD((x) => ({ ...x, ...p }));

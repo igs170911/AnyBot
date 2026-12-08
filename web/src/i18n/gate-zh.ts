@@ -192,6 +192,8 @@ export const gateZh = {
     add: "新增規則",
     edit: "修改",
     remove: "刪除",
+    removed: "已刪除規則「{name}」",
+    restoreFailed: "復原不了",
     on: "啟用",
     off: "停用",
     hits: "符合 {n} 次",
