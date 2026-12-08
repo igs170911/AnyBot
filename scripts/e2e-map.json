@@ -101,9 +101,6 @@
   "web/src/features/palette/": [
     "palette.spec.ts"
   ],
-  "web/src/features/pwa/": [
-    "pwa.spec.ts"
-  ],
   "web/src/features/setup/": [
     "setup.spec.ts"
   ],
@@ -118,7 +115,8 @@
     "expand.spec.ts",
     "gateui.spec.ts",
     "railmenu.spec.ts",
-    "pages.spec.ts"
+    "pages.spec.ts",
+    "pwa.spec.ts"
   ],
   "web/src/features/tasks/": [
     "outputs.spec.ts",

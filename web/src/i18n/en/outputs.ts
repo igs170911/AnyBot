@@ -12,7 +12,6 @@ export const outputs: Messages["outputs"] = {
   empty: "No files yet",
   emptyFiltered: "No files match",
   fromYou: "from you",
-  fromBot: "from a Bot",
   filter: {
     kind: "Kind",
     allKinds: "All kinds",

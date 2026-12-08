@@ -1,3 +1,4 @@
+//! Unit tests for `imports`.
 use serde_json::json;
 
 use crate::test_support::temp_dir;

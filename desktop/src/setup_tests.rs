@@ -1,3 +1,4 @@
+//! Unit tests for `setup`.
 use super::*;
 use crate::test_support::{Fake, scratch};
 

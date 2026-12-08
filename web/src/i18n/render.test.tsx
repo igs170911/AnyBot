@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { OfflineScreen } from "../features/pwa/OfflineScreen";
+import { OfflineScreen } from "../features/shell/OfflineScreen";
 import { setLang } from "./index";
 
 afterEach(() => {

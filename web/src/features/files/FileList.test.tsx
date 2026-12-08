@@ -9,14 +9,14 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { FileInfo } from "../../lib/activityApi";
+import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { pickOption, stubBrowser } from "../../ui/browser.testutil";
-import { emit } from "../shell/events.testutil";
-import { bot } from "../shell/fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("../shell/events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 vi.mock("../../ui/files/FilePreview", () => ({
   FilePreview: (p: {

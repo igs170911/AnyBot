@@ -1,3 +1,4 @@
+//! Unit tests for `events`.
 use std::collections::HashSet;
 
 use super::*;

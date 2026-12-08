@@ -8,8 +8,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import { fakeApi } from "../../lib/fakeApi.testutil";
-import { ChatView } from "./ChatView";
 import {
   botItem,
   mkBot,
@@ -17,10 +15,12 @@ import {
   push,
   stubBrowser,
   userItem,
-} from "./chatKit.testutil";
+} from "../../lib/chatKit.testutil";
+import { fakeApi } from "../../lib/fakeApi.testutil";
+import { ChatView } from "./ChatView";
 
 vi.mock("../../lib/eventStream", async (orig) =>
-  (await import("./chatKit.testutil")).streamMock(await orig()),
+  (await import("../../lib/chatKit.testutil")).streamMock(await orig()),
 );
 
 let restore = () => {};

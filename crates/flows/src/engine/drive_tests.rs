@@ -1,3 +1,4 @@
+//! Unit tests for `drive`.
 use crate::engine::tests::{bot, diamond, graph};
 use crate::engine::{By, QUEUE_MAX};
 use crate::error::Error;

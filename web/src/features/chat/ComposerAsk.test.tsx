@@ -8,11 +8,11 @@ import {
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { stubBrowser } from "../../lib/chatKit.testutil";
 import type { StepLine } from "../../lib/chatTypes";
 import { setMentionBots } from "../../lib/mentions";
 import { AskedLine } from "./AskedLine";
 import { Composer } from "./Composer";
-import { stubBrowser } from "./chatKit.testutil";
 
 let restore = () => {};
 beforeEach(() => {

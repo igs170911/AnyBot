@@ -1,3 +1,4 @@
+//! Unit tests for `schedule`.
 use chrono::{TimeZone, Timelike};
 use chrono_tz::{America::New_York, Asia::Taipei, Australia::Lord_Howe};
 

@@ -9,11 +9,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import { bot, thread } from "../shell/fixtures.testutil";
+import { bot, thread } from "../../lib/fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("../shell/events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 import { ThreadSwitcher } from "./ThreadSwitcher";

@@ -1,7 +1,7 @@
-import type { ServerEvent } from "../../lib/api";
+import type { ServerEvent } from "./api";
 
 /** Test stand-in for lib/eventStream: `emit` calls every subscriber. Use with
- * `vi.mock("../../lib/eventStream", async () => (await import("../shell/events.testutil")).eventStreamMock)`. */
+ * `vi.mock("./eventStream", async () => (await import("../lib/events.testutil")).eventStreamMock)`. */
 const taps = new Set<(e: ServerEvent) => void>();
 let seq = 0;
 

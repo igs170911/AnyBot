@@ -1,3 +1,4 @@
+//! Unit tests for `needs_here`.
 use super::*;
 use anybot_tools::needs::{Found, State};
 use std::os::unix::fs::PermissionsExt;

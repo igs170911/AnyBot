@@ -3,12 +3,10 @@ import type { Messages } from "../zh-TW";
 export const memory: Messages["memory"] = {
   title: "Memory",
   used: "Used {n} pieces of memory",
-  usedBot: "Used {n} pieces of memory",
   edit: "Edit",
   delete: "Delete",
   save: "Save",
   open: "Open memory",
-  openNote: "Open this note",
   editTitle: 'Edit "{title}"',
   deleteAsk: 'Delete "{title}"?',
   deleteBody: "You can bring it back from Recently deleted for 30 days.",
@@ -60,7 +58,6 @@ export const memory: Messages["memory"] = {
     pin: "Pin",
     unpin: "Unpin",
     restore: "Restore",
-    deletedAt: "Deleted {when}",
     loadFailed: "Could not read memory",
   },
   suggest: {
@@ -70,7 +67,6 @@ export const memory: Messages["memory"] = {
     keepBoth: "Keep both",
     mergeHint: "keep the newer",
     idle: "Not brought in for half a year",
-    merged: 'Merged "{title}"',
   },
   note: {
     back: "Memory",
@@ -139,7 +135,6 @@ export const memory: Messages["memory"] = {
     undo: "Undo",
     undone: "Undone",
     edit: "Edit",
-    editTitle: 'Edit "{title}"',
     sum: "Noted {n} things",
     open: "Show",
     close: "Hide",

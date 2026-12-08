@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import { bot, thread } from "../shell/fixtures.testutil";
+import { bot, thread } from "../../lib/fixtures.testutil";
 import { Palette } from "./Palette";
 
 const NOW = 1_700_000_100_000;

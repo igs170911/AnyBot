@@ -1,3 +1,4 @@
+//! Unit tests for `blobs`.
 use std::time::{Duration, SystemTime};
 
 use super::*;

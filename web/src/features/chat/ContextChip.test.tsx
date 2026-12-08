@@ -8,9 +8,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { stubBrowser } from "../../lib/chatKit.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { CONTEXT_SLOT, ContextChip, levelOf } from "./ContextChip";
-import { stubBrowser } from "./chatKit.testutil";
 import { LONG_PRESS_MS, SendButtons } from "./SendButtons";
 
 let restore = () => {};

@@ -11,7 +11,6 @@ export const PATTERNS = [
   "drip",
   "sticker",
 ] as const;
-export type PatternKind = (typeof PATTERNS)[number];
 
 export const EYES = [
   "dot",

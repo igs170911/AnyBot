@@ -9,9 +9,9 @@ import {
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { mkBot, stubBrowser } from "../../lib/chatKit.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { Composer } from "./Composer";
-import { mkBot, stubBrowser } from "./chatKit.testutil";
 
 let restore = () => {};
 beforeEach(() => {

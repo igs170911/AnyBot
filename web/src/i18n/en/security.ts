@@ -53,7 +53,6 @@ export const security: Messages["security"] = {
     editName: "Edit {name}",
     delete: "Delete",
     deleteName: "Delete {name}",
-    inUse: "In use; cannot delete",
   },
   dialog: {
     edit: "Edit secret",
@@ -171,7 +170,6 @@ export const security: Messages["security"] = {
     span: "Time",
     none: "Nothing posted yet",
     loadFailed: "Could not read the post log",
-    noLink: "No link found",
   },
   search: {
     title: "Web search",

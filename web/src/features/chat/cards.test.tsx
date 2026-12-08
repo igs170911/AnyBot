@@ -8,15 +8,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { push, stubBrowser } from "../../lib/chatKit.testutil";
 import type { StepLine } from "../../lib/chatTypes";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { ChatTitle } from "./ChatTitle";
-import { push, stubBrowser } from "./chatKit.testutil";
 import { FileCards, sentFiles } from "./FileCards";
 import { StuckCard } from "./LoopCards";
 
 vi.mock("../../lib/eventStream", async (orig) =>
-  (await import("./chatKit.testutil")).streamMock(await orig()),
+  (await import("../../lib/chatKit.testutil")).streamMock(await orig()),
 );
 
 let restore = () => {};

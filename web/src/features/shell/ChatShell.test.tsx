@@ -10,14 +10,14 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { Bot } from "../../lib/api";
+import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { ChatShell } from "./ChatShell";
-import { emit } from "./events.testutil";
-import { bot } from "./fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("./events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 let phone = false;

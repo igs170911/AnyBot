@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../i18n";
-import { botItem } from "./chatKit.testutil";
+import { botItem } from "../../lib/chatKit.testutil";
 import { Reply } from "./Reply";
 
 afterEach(cleanup);

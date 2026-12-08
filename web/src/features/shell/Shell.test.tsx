@@ -9,13 +9,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { emit, link, started } from "../../lib/events.testutil";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import { emit, link, started } from "./events.testutil";
-import { bot } from "./fixtures.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("./events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 import { ReconnectBar } from "./ReconnectBar";

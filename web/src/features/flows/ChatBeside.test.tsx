@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeApi } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { canvasBeside } from "../../lib/flowBeside";
-import { bot } from "../shell/fixtures.testutil";
 import { ChatBeside, openChatBeside } from "./ChatBeside";
 
 afterEach(() => {

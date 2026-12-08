@@ -8,8 +8,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { pickOption, stubBrowser } from "../../ui/browser.testutil";
-import { bot } from "./fixtures.testutil";
 import { NewDialog, type NewKind } from "./NewDialog";
 
 beforeEach(() => {

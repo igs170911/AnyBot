@@ -1,11 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emit } from "../shell/events.testutil";
+import { emit } from "../../lib/events.testutil";
 import { LIT_MS, useLit } from "./useLit";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("../shell/events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 afterEach(() => vi.useRealTimers());

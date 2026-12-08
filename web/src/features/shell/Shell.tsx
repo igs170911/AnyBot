@@ -9,9 +9,9 @@ import { startShellNotices } from "../../lib/shell";
 import { startTabAlert } from "../../lib/tabAlert";
 import { applyLook, LOOKS, type LookName } from "../../theme/looks";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
-import { UpdateBanner } from "../pwa/UpdateBanner";
 import { ChatShell, type RailSlots } from "./ChatShell";
 import { ReconnectBar } from "./ReconnectBar";
+import { UpdateBanner } from "./UpdateBanner";
 
 export function Shell(props: {
   onLoggedOut: () => void;

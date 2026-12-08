@@ -8,7 +8,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
-import { bot } from "../shell/fixtures.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { Search } from "./Search";
 
 const BOTS = [bot(1, { name: "Alpha" }), bot(2, { name: "Beta" })];

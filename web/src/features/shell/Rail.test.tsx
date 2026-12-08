@@ -9,12 +9,12 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import { fakeApi } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { currentToasts, resetToasts } from "../../ui/toastStore";
-import { bot } from "./fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("./events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 import { Rail } from "./Rail";

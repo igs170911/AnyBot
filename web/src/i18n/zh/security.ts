@@ -51,7 +51,6 @@ export const security = {
     editName: "修改 {name}",
     delete: "刪除",
     deleteName: "刪除 {name}",
-    inUse: "使用中，不能刪",
   },
   dialog: {
     edit: "修改秘密",
@@ -164,7 +163,6 @@ export const security = {
     span: "時間",
     none: "還沒有發文紀錄",
     loadFailed: "讀不到發文紀錄",
-    noLink: "沒抓到網址",
   },
   search: {
     title: "網路搜尋",
