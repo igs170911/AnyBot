@@ -81,3 +81,43 @@ fn an_explicit_rule_still_wins_for_a_change() {
     let j = judge_call(Mode::Rules, &[rule], &call, &at, &Base { home, work });
     assert_eq!((j.outcome, j.rule), (Outcome::Ask, Some(7)));
 }
+
+#[test]
+fn a_rule_that_allows_cannot_skip_the_card_for_a_loosen() {
+    let (home, work) = (Path::new("/h/u"), Path::new("/h/u/w"));
+    let args = all_allow();
+    let call = Call {
+        tool: "anybot",
+        category: Some("manage"),
+        args: &args,
+    };
+    let at = Where {
+        home,
+        work,
+        own: Path::new("/h/u/.anybot"),
+    };
+    let rule = anybot_store::GateRule {
+        id: 8,
+        bot_id: 1,
+        category: "anybot".into(),
+        action: "*".into(),
+        target: "*".into(),
+        machine: "*".into(),
+        result: "allow".into(),
+        note: String::new(),
+        enabled: true,
+        hits: 0,
+        last_hit_ms: None,
+        hook: Default::default(),
+    };
+    for mode in [Mode::Rules, Mode::AllowAll] {
+        let j = judge_call(
+            mode,
+            std::slice::from_ref(&rule),
+            &call,
+            &at,
+            &Base { home, work },
+        );
+        assert_eq!((j.outcome, j.why), (Outcome::Ask, Why::Loosen), "{mode:?}");
+    }
+}

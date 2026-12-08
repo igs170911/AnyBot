@@ -19,7 +19,7 @@ pub(super) const NOTES: &[Note] = &[
         "Anything that widens permissions (allow_all, turning a tool on, sandbox, secrets, permission rules, trusting a skill, pairing a machine) shows the user an approval card first; wait for the answer and do not retry if it is refused.",
     ),
     Note::plain(
-        "Logging in, devices, answering approval cards and revealing secrets are not available to you.",
+        "Logging in, devices, answering approval cards and revealing secrets are not available to you. To talk to another Bot use ask_bot, not a message through this tool.",
     ),
 ];
 

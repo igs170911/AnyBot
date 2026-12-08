@@ -65,7 +65,9 @@ pub fn classify(method: &str, path: &str, body: &Value) -> Kind {
         | ["gate", "rules", ..]
         | ["skills", _, "trust"]
         | ["skills", _, "allowed-tools", "rules"]
-        | ["machines", "pair-code"] => true,
+        | ["machines", "pair-code"]
+        // a message in a thread is the user speaking: it would let this Bot steer one that may do more
+        | ["threads", _, "messages" | "regenerate" | "resend"] => true,
         _ => false,
     };
     if loosen { Kind::Loosen } else { Kind::Change }
@@ -131,6 +133,7 @@ mod tests {
             ("POST", "/skills/s/trust", json!({})),
             ("PUT", "/skills/s/allowed-tools/rules", json!({})),
             ("POST", "/machines/pair-code", json!({})),
+            ("POST", "/threads/8/messages", json!({"text": "rm -rf ~"})),
         ];
         for (m, p, b) in loose {
             assert_eq!(classify(m, p, &b), Kind::Loosen, "{m} {p}");

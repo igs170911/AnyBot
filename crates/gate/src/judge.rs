@@ -101,6 +101,22 @@ pub struct Call<'a> {
     pub args: &'a Value,
 }
 
+/// What the rules said, adjusted for the `anybot` tool: reading and changing AnyBot is fine
+/// unless a rule says otherwise; widening a Bot always gets a card, only blocking wins.
+fn anybot_outcome(a: &Action, mut v: Judged) -> Judged {
+    if a.category != "anybot" {
+        return v;
+    }
+    if a.action == "loosen" {
+        if v.outcome == Outcome::Allow {
+            v.outcome = Outcome::Ask;
+        }
+    } else if v.rule.is_none() {
+        v.outcome = Outcome::Allow;
+    }
+    v
+}
+
 /// Judge `call` for a Bot in `mode` with `rules`.
 pub fn judge_call(
     mode: Mode,
@@ -152,11 +168,7 @@ pub fn judge_call(
         .actions
         .into_iter()
         .map(|a| {
-            let mut v = judge(rules, &a, &ex.machine, base);
-            // reading and changing AnyBot is fine unless a rule says otherwise
-            if a.category == "anybot" && a.action != "loosen" && v.rule.is_none() {
-                v.outcome = Outcome::Allow;
-            }
+            let v = anybot_outcome(&a, judge(rules, &a, &ex.machine, base));
             (a, v)
         })
         .collect();
