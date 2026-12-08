@@ -117,6 +117,7 @@ export const system: Messages["system"] = {
       atspi: "Accessibility service (AT-SPI)",
       python: "Python 3",
       python_libs: "Python packages for skills",
+      own_desktop: "A desktop of the Bot's own (Xvfb)",
       screen_driver: "Screen driver",
     },
     why: {
@@ -128,6 +129,8 @@ export const system: Messages["system"] = {
       python: "Without it skill scripts cannot run",
       python_libs:
         "Without them the PDF, Excel, Word and PowerPoint skill scripts cannot run",
+      own_desktop:
+        "Without it a Bot waits in line while another uses the screen",
       screen_driver:
         "Without it the screen cannot be used; Install downloads it",
     },

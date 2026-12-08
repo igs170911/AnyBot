@@ -1,0 +1,83 @@
+//! The pure parts of an own desktop, and (`real_`) one started on this computer's Xvfb.
+
+use super::*;
+
+fn folder(name: &str, files: &[&str]) -> PathBuf {
+    let dir = anybot_store::scratch::path("screen-tests", name);
+    let _ = std::fs::create_dir_all(&dir);
+    for f in files {
+        let _ = std::fs::write(dir.join(f), "");
+    }
+    dir
+}
+
+#[test]
+fn the_first_display_with_neither_a_socket_nor_a_lock_is_picked() {
+    let x = folder("desk-x", &["X90", "X91"]);
+    let tmp = folder("desk-tmp", &[".X92-lock"]);
+    assert_eq!(free_display(&x, &tmp, 0), Some(93));
+    // never below the numbers people and remote desktops use
+    assert_eq!(free_display(&x, &tmp, 3), Some(93));
+    assert_eq!(free_display(&x, &tmp, 120), Some(120));
+    assert_eq!(free_display(&x, &tmp, LAST + 1), None);
+}
+
+#[test]
+fn programs_opened_on_a_desk_go_to_its_display_and_never_to_the_persons_wayland() {
+    let env = desk_env(":93", Path::new("/d/xauthority-93"), "unix:path=/tmp/bus");
+    let get = |k: &str| env.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str());
+    assert_eq!(get("DISPLAY"), Some(":93"));
+    assert_eq!(get("XAUTHORITY"), Some("/d/xauthority-93"));
+    assert_eq!(get("DBUS_SESSION_BUS_ADDRESS"), Some("unix:path=/tmp/bus"));
+    // an empty value takes the variable away
+    assert_eq!(get("WAYLAND_DISPLAY"), Some(""));
+    assert_eq!(get("GDK_BACKEND"), Some("x11"));
+    assert_eq!(get("QT_QPA_PLATFORM"), Some("xcb"));
+}
+
+#[test]
+fn a_process_is_on_a_display_only_by_its_exact_variable() {
+    let env = b"HOME=/h\0DISPLAY=:93\0PATH=/bin\0".to_vec();
+    assert!(on_display(&env, ":93"));
+    assert!(!on_display(&env, ":9"));
+    assert!(!on_display(b"XDISPLAY=:93\0", ":93"));
+}
+
+/// Started on this computer's Xvfb (no real desktop is touched): the display answers XTest, a program opened with the
+/// desk's variables runs there, and closing the desk ends it.
+#[tokio::test]
+#[ignore = "starts Xvfb; check-all runs it"]
+async fn real_own_desk_starts_runs_a_program_there_and_ends_it() {
+    let probe = anybot_tools::needs::Probe::here(true);
+    let xvfb = anybot_tools::needs::find_program("own_desktop", &probe)
+        .unwrap_or_else(|| panic!("this computer has no Xvfb (the need own_desktop)"));
+    let wm = anybot_tools::needs::find_desk_wm(&probe);
+    let dir = anybot_store::scratch::path("screen-tests", "real-desk");
+    let (procs, name, x, env) = start(&xvfb, wm.as_deref(), &dir, None).unwrap();
+    assert!(name.starts_with(':'));
+    assert!(crate::shoot::Shoot::shoot(&x).is_ok_and(|f| (f.w, f.h) == (1440, 900)));
+    let mut sleeper = Command::new("sleep")
+        .arg("30")
+        .envs(
+            env.iter()
+                .filter(|(_, v)| !v.is_empty())
+                .map(|(k, v)| (k, v)),
+        )
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let pid = i32::try_from(sleeper.id()).unwrap();
+    assert!(pids_on(&name).contains(&pid));
+    drop(procs);
+    let ended = (0..40).any(|_| {
+        std::thread::sleep(Duration::from_millis(100));
+        matches!(sleeper.try_wait(), Ok(Some(_)))
+    });
+    assert!(ended, "the program on the desk was not ended");
+    std::thread::sleep(Duration::from_millis(1800));
+    assert!(
+        !Path::new(crate::locate::X11_DIR)
+            .join(format!("X{}", &name[1..]))
+            .exists()
+    );
+}

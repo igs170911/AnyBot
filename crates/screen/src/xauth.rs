@@ -22,7 +22,7 @@ const FILE: &str = "xauthority";
 const WILD: u16 = 0xffff;
 
 /// One `.Xauthority` entry that matches any address of display `number`.
-fn wild_entry(number: &str, name: &[u8], data: &[u8]) -> Vec<u8> {
+pub(crate) fn wild_entry(number: &str, name: &[u8], data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(&WILD.to_be_bytes());
     for field in [&[][..], number.as_bytes(), name, data] {
