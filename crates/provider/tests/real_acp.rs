@@ -109,7 +109,8 @@ async fn turn_with(acp: &Acp, r: &Real, text: &str, tools: Vec<Tool>) -> Turn {
                     let _ = reply.send(true);
                 }
                 HostCall::Acted { ask, reply } => {
-                    t.asked.push(format!("acted:{}", ask.tool));
+                    let own = if ask.own { ":own" } else { "" };
+                    t.asked.push(format!("acted:{}{own}", ask.tool));
                     let _ = reply.send(anybot_provider::Acting::Go);
                 }
                 HostCall::Tool { name, reply, .. } => {
@@ -204,6 +205,31 @@ async fn uses_an_anybot_tool(r: &Real) {
         t.said
     );
     assert!(t.said.contains(MARKER), "{}: {:?}", r.id, t.said);
+}
+
+/// A file the agent writes by itself in the folder AnyBot made for it counts as its own (not stopped).
+async fn writes_in_its_own_folder(r: &Real) {
+    let acp = client(r, "own");
+    let text = "Create a file named note.txt in the current folder containing the word hello, then say done.";
+    let t = turn(&acp, r, text).await;
+    ok(r, &t);
+    let unasked: Vec<&String> = t
+        .asked
+        .iter()
+        .filter(|a| a.starts_with("acted:edit_file"))
+        .collect();
+    assert!(
+        unasked.iter().all(|a| a.ends_with(":own")),
+        "{}: an edit in its own folder was not seen as its own: {:?}",
+        r.id,
+        t.asked
+    );
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Cursor subscription; check-all runs it"]
+async fn paid_acp_cursor_writes_in_its_own_folder() {
+    writes_in_its_own_folder(&CURSOR).await;
 }
 
 #[tokio::test]

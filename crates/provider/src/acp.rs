@@ -122,6 +122,8 @@ pub(crate) struct Live {
     primed: bool,
     /// Whether the agent can take this session back after a stop.
     caps: handshake::Caps,
+    /// The agent's working folder for this conversation (made empty for it).
+    cwd: PathBuf,
     /// When it last finished something; for the idle reaper.
     last: tokio::time::Instant,
     /// The agent's tool calls of this session (what the loop was told of).
@@ -205,6 +207,7 @@ impl Acp {
             model: started.probe.current_model.clone(),
             model_option: started.probe.model_option.clone(),
             primed: false,
+            cwd: cwd.clone(),
             caps: started.caps,
             last: tokio::time::Instant::now(),
             calls: permission::Calls::new(),
@@ -390,6 +393,7 @@ impl Acp {
             model: started.probe.current_model,
             model_option: started.probe.model_option,
             primed: started.resumed,
+            cwd: cwd.to_path_buf(),
             caps: started.caps,
             last: tokio::time::Instant::now(),
             calls: permission::Calls::new(),

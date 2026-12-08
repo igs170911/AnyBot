@@ -186,14 +186,15 @@ impl Turn<'_> {
     }
 
     /// The agent did something without asking. When the rules would have let
-    /// it run at once it is shown as a finished step (`true`); otherwise it
-    /// is shown as refused and the agent is stopped (`false`).
+    /// it run at once, or it only touched the agent's own working folder, it
+    /// is shown as a finished step (`true`); otherwise it is shown as refused
+    /// and the agent is stopped (`false`).
     async fn acted_allowed(&mut self, ask: &PermissionAsk) -> Result<bool> {
         let began = Instant::now();
         let call = self.host_call(ask);
         self.show_call(&call, ask).await?;
         let gate = self.agent.toolbox().gate().clone();
-        let allowed = gate.would_allow(&self.gate_call_of(&call, ask)).await;
+        let allowed = ask.own || gate.would_allow(&self.gate_call_of(&call, ask)).await;
         self.tracker
             .record(&call.name, &call.args_json, None, false);
         if allowed {
