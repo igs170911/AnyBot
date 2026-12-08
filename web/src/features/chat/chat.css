@@ -554,3 +554,14 @@
   pointer-events: auto;
   transform: translateY(-100%);
 }
+
+@media (hover: none) {
+  .versions button,
+  .file-x,
+  .send-more {
+    min-width: var(--field-h);
+    min-height: var(--field-h);
+    align-items: center;
+    justify-content: center;
+  }
+}

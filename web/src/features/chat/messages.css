@@ -416,3 +416,12 @@
   color: var(--sub);
   font-size: var(--fs-caption);
 }
+
+/* a finger needs a bigger target than the pointer does */
+@media (hover: none) {
+  .hov .ib,
+  .hov .msg-more {
+    min-width: var(--field-h);
+    min-height: var(--field-h);
+  }
+}
