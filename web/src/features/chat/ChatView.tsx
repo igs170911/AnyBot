@@ -1,3 +1,4 @@
+import { ArrowDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
@@ -6,6 +7,7 @@ import { useFollowFlows } from "../../lib/flowBeside";
 import type { Decision } from "../../lib/loopApi";
 import { useMentionBots } from "../../lib/mentions";
 import { go } from "../../lib/router";
+import { IconButton } from "../../ui/IconButton";
 import { WidgetActions } from "../../ui/markdown/widget/WidgetActions";
 import { activityText, runningStep } from "./activity";
 import { Composer } from "./Composer";
@@ -34,6 +36,8 @@ import { PHONE, useMedia } from "../../ui/useMedia";
 
 /** How close to the bottom counts as "following" the newest text. */
 const FOLLOW_PX = 160;
+/** Screens above the bottom before 「到最新」 shows up. */
+const FAR_SCREENS = 1;
 
 /** Seconds the jumped-to message stays marked. */
 const MARK_MS = 2500;
@@ -71,6 +75,8 @@ export function ChatView({
     ) ??
     members[0];
   const following = useRef(true);
+  // scrolled a while up: a button takes the person back to the newest
+  const [far, setFar] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);
   const marked = useRef(0);
@@ -213,8 +219,9 @@ export function ChatView({
         className="chat-scroll"
         onScroll={(e) => {
           const el = e.currentTarget;
-          following.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX;
+          const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+          following.current = gap < FOLLOW_PX;
+          setFar(gap > el.clientHeight * FAR_SCREENS);
         }}
       >
         <div className="chat-col">
@@ -269,6 +276,22 @@ export function ChatView({
             }}
           />
         </div>
+        {far ? (
+          <div className="to-bottom">
+            <IconButton
+              icon={ArrowDown}
+              className="float"
+              label={t("chat.msg.toBottom")}
+              onClick={() => {
+                const box = scroller.current;
+                if (box)
+                  box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+                following.current = true;
+                setFar(false);
+              }}
+            />
+          </div>
+        ) : null}
       </div>
       <div className="chat-foot">
         <div className="chat-col">

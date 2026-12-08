@@ -59,6 +59,15 @@ a.btn {
   color: var(--ink);
 }
 
+/* floating over content (「到最新」 in the chat): round, raised */
+.icon-btn.float {
+  border: 1px solid var(--line);
+  border-radius: var(--rpill);
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+}
+
 .icon-btn:disabled {
   opacity: 0.45;
   cursor: default;

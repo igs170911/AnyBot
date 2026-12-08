@@ -72,6 +72,7 @@ export const chat = {
     newChat: "新對話",
     summary: "較早的對話已整理成摘要",
     original: "顯示原文",
+    toBottom: "到最新",
     summarize: "整理對話",
   },
   status: {

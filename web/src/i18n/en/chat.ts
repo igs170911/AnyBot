@@ -48,6 +48,7 @@ export const chat: Messages["chat"] = {
     newChat: "New chat",
     summary: "Earlier messages were summarized",
     original: "Show the original",
+    toBottom: "Go to the newest",
     summarize: "Summarize chat",
   },
   status: {
