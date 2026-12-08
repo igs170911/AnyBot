@@ -52,6 +52,8 @@ export type Vars = Record<string, string>;
 export function readVars(root: HTMLElement = document.documentElement) {
   const style = getComputedStyle(root);
   const vars: Vars = {};
+  // an iframe whose colour scheme differs from the page paints an opaque white canvas
+  vars["color-scheme"] = style.colorScheme || "light";
   for (const name of THEME_VARS) {
     const v = style.getPropertyValue(name).trim();
     if (v) vars[name] = v;
