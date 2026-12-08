@@ -39,6 +39,8 @@ pub(crate) enum Pass {
     Go,
     /// Not now; this is what to tell the Bot.
     Refused(String),
+    /// Another conversation (of this Bot) has it, and the caller said it would rather go elsewhere than wait.
+    Busy(i64),
     /// The person drove the screen while the call waited: it is not done, the Bot must look again.
     GaveBack,
 }
@@ -174,8 +176,14 @@ impl ScreenHold {
     }
 
     /// May the call `args` of this conversation act on the screen of `machine`? When another conversation has it,
-    /// the call waits in line (FR-scr-13).
-    pub(crate) async fn pass(&self, machine: i64, args: &Value, ctx: &ToolContext) -> Pass {
+    /// the call waits in line (FR-scr-13) — unless `elsewhere`, when it is told who has it ([`Pass::Busy`]) to go elsewhere.
+    pub(crate) async fn pass(
+        &self,
+        machine: i64,
+        args: &Value,
+        ctx: &ToolContext,
+        elsewhere: bool,
+    ) -> Pass {
         if only_looks(args) {
             return Pass::Go;
         }
@@ -188,6 +196,7 @@ impl ScreenHold {
         }
         match self.claim(machine, ctx.bot_id, ctx.thread_id) {
             Ok(()) => Pass::Go,
+            Err(bot) if elsewhere => Pass::Busy(bot),
             Err(_) => self.queue(machine, ctx).await,
         }
     }

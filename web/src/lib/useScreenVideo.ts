@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { request } from "./request";
+import { screenViewer } from "./screenLive";
 
 /** How long a connection that dropped waits before it is made again. */
 const RETRY_MS = 1000;
@@ -10,9 +11,9 @@ export type VideoSize = { w: number; h: number };
 /**
  * The live video of a machine's screen (WebRTC, receive only): the browser offers, the server answers, and
  * the picture is played in the `<video>` `ref` is on. `on` is whether the screen can be shown at all; a
- * connection that drops is made again. `size` is the video's own size once it has a picture.
+ * connection that drops is made again. For conversation `thread` a Bot's own desktop is shown when it works on one. `size` is the video's own size once it has a picture.
  */
-export function useScreenVideo(machine: number, on: boolean) {
+export function useScreenVideo(machine: number, on: boolean, thread?: number) {
   const ref = useRef<HTMLVideoElement>(null);
   const [size, setSize] = useState<VideoSize | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export function useScreenVideo(machine: number, on: boolean) {
       await conn.setLocalDescription(offer);
       const got = await request<{ sdp: string }>(
         "POST",
-        `/machines/${machine}/screen/stream`,
+        `/machines/${machine}/screen/stream${screenViewer(thread)}`,
         { sdp: offer.sdp ?? "" },
       );
       if (!over) {
@@ -77,6 +78,6 @@ export function useScreenVideo(machine: number, on: boolean) {
       el.srcObject = null;
       pc?.close();
     };
-  }, [machine, on]);
+  }, [machine, on, thread]);
   return { ref, size, error };
 }

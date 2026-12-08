@@ -172,26 +172,27 @@ impl Screen {
 
     /// Run `args` on the Bot's own desktop: the one it has, or — when `holder` (the Bot using the person's screen)
     /// is given — a new one, with words that tell the Bot where it is. `None` when the call is not for a desktop
-    /// of its own (the caller runs it on the person's screen).
+    /// of its own (the caller runs it on the person's screen); `Err` when a new one could not be opened.
     pub async fn run_on_desk(
         &self,
         args: Value,
         ctx: ToolContext,
         check: &Arc<dyn PermitCheck>,
         holder: Option<&str>,
-    ) -> Option<ToolOutput> {
-        let desks = self.desks.as_ref()?;
-        if let Some((screen, _)) = desks.screen_of(ctx.bot_id, ctx.thread_id).await {
-            return Some(computer_of(&screen, check).run(args, ctx).await);
-        }
-        let holder = holder?;
-        let (screen, name) = match desks.open_for(self, ctx.bot_id, ctx.thread_id).await {
-            Ok(got) => got,
-            Err(why) => return Some(ToolOutput::error(words::not_ready(&why))),
+    ) -> Result<Option<ToolOutput>, NotReady> {
+        let Some(desks) = self.desks.as_ref() else {
+            return Ok(None);
         };
+        if let Some((screen, _)) = desks.screen_of(ctx.bot_id, ctx.thread_id).await {
+            return Ok(Some(computer_of(&screen, check).run(args, ctx).await));
+        }
+        let Some(holder) = holder else {
+            return Ok(None);
+        };
+        let (screen, name) = desks.open_for(self, ctx.bot_id, ctx.thread_id).await?;
         let mut out = computer_of(&screen, check).run(args, ctx).await;
         out.text = format!("{}\n{}", words::own_desk(holder, &name), out.text);
-        Some(out)
+        Ok(Some(out))
     }
 
     /// The `computer` tool of a hand: a call the host sends with `desk` (the name of the Bot using this computer's
@@ -245,8 +246,9 @@ impl Tool for DeskRouted {
                 .run_on_desk(args.clone(), ctx.clone(), &self.check, holder.as_deref())
                 .await;
             match routed {
-                Some(out) => out,
-                None => self.inner.run(args, ctx).await,
+                Ok(Some(out)) => out,
+                Ok(None) => self.inner.run(args, ctx).await,
+                Err(why) => ToolOutput::error(words::not_ready(&why)),
             }
         })
     }

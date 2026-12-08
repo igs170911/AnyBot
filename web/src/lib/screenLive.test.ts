@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { fakeApi } from "./fakeApi.testutil";
-import { screenLiveApi, screenLivePath } from "./screenLive";
+import { screenLiveApi, screenLivePath, screenViewer } from "./screenLive";
 
 describe("the screen live view", () => {
   // FR-scr-14
   it("has_one_socket_per_machine", () => {
     expect(screenLivePath(2)).toBe("/api/machines/2/screen/live");
+  });
+
+  it("asks_for_the_screen_as_a_conversation_sees_it", () => {
+    // a Bot working on a desktop of its own is shown there
+    expect(screenLivePath(2, 7)).toBe("/api/machines/2/screen/live?thread=7");
+    expect(screenViewer()).toBe("");
   });
 
   // FR-scr-15

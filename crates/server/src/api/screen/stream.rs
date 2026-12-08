@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use anybot_stream::Producer;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, header};
 use axum::routing::post;
 use axum::{Json, Router};
@@ -51,6 +51,7 @@ fn stream_error(why: &str) -> ApiError {
 async fn offer(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    Query(viewer): Query<super::Viewer>,
     headers: HeaderMap,
     Json(body): Json<Offer>,
 ) -> Result<Json<Value>, ApiError> {
@@ -61,7 +62,17 @@ async fn offer(
     }
     let ips = addresses(&headers).await;
     let video = state.video();
-    let producer: Arc<dyn Producer> = if m.is_host {
+    // a Bot on a desktop of its own is seen there, under a key of that desktop
+    let desk = super::desk_of(&state, &m, viewer.thread).await;
+    let key = desk.as_ref().map_or(id, |(k, _)| *k);
+    let producer: Arc<dyn Producer> = if let Some((_, backend)) = desk {
+        let make = video
+            .encoders
+            .get()
+            .await
+            .map_err(|e| stream_error(&e.to_string()))?;
+        Arc::new(LocalProducer { backend, make })
+    } else if m.is_host {
         let make = video
             .encoders
             .get()
@@ -78,7 +89,7 @@ async fn offer(
             video: video.clone(),
         })
     };
-    let viewer = video.streams.join(id, || producer);
+    let viewer = video.streams.join(key, || producer);
     let sdp = anybot_stream::answer(&body.sdp, viewer, &ips)
         .await
         .map_err(|e| stream_error(&e.to_string()))?;

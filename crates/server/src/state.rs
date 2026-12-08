@@ -108,6 +108,7 @@ impl AppState {
             Arc::new(gate.clone()),
         )
         .with_fills(Arc::new(anybot_tools::VaultFills(vault.clone())));
+        let screen = crate::screen_here::with_desks(screen, &data_dir);
         let hold = ScreenHold::default();
         let video = crate::video::Video::new(&data_dir);
         let meaning = Semantic::new(db.clone(), embedder(&data_dir));

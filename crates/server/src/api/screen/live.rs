@@ -10,7 +10,7 @@ use anybot_screen::Status;
 use anybot_store::Machine;
 use axum::Router;
 use axum::extract::ws::WebSocketUpgrade;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::response::Response;
 use axum::routing::get;
 use serde_json::{Value, json};
@@ -30,6 +30,7 @@ pub fn routes() -> Router<AppState> {
 async fn live(
     State(state): State<AppState>,
     Path(id): Path<i64>,
+    Query(viewer): Query<super::Viewer>,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
     let m = super::machine(&state, id).await?;
@@ -41,7 +42,7 @@ async fn live(
             move |body| {
                 let state = input.clone();
                 async move {
-                    super::apply_input(&state, id, body)
+                    super::apply_input(&state, id, viewer.thread, body)
                         .await
                         .map_err(|e| e.code().to_owned())
                 }

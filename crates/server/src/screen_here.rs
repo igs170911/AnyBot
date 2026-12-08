@@ -46,6 +46,26 @@ pub(crate) fn backend_in(data_dir: &Path) -> Arc<dyn Backend> {
     ))
 }
 
+/// `screen` with desktops of their own for the Bots (Linux with Xvfb, the need `own_desktop`): a Bot that finds
+/// another conversation on the screen works there instead of waiting. Their files are under `<data folder>/desks`;
+/// a watchdog ends them when AnyBot dies. Tests and the end-to-end build have none.
+pub(crate) fn with_desks(screen: anybot_screen::Screen, data_dir: &Path) -> anybot_screen::Screen {
+    #[cfg(all(target_os = "linux", not(any(test, feature = "fake-screen"))))]
+    if has_screen() {
+        let shipped = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(|p| p.join("tools")));
+        let provision = Provision::new(data_dir.join("tools"), shipped, anybot_screen::pinned());
+        let me = std::env::current_exe().ok();
+        if let Some(open) = anybot_screen::xvfb_desk::opener(provision, data_dir.join("desks"), me)
+        {
+            return screen.with_desks(anybot_screen::Desks::new(open));
+        }
+    }
+    let _ = data_dir;
+    screen
+}
+
 /// Ask macOS to show its request for each switch the screen needs and this program lacks (only
 /// a Mac has any); the app named is the one whose switch the user turns on.
 #[cfg(not(any(test, feature = "fake-screen")))]

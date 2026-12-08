@@ -46,7 +46,7 @@ async fn waiting_in_line_shows_whom_it_waits_for_and_goes_when_the_lease_runs_ou
     let before = me.db.tail_seq().await.unwrap_or(0);
     let (ctx, _stop) = me.ctx("q1");
     let act = click();
-    let pass = tokio::time::timeout(Duration::from_secs(5), hold.pass(1, &act, &ctx));
+    let pass = tokio::time::timeout(Duration::from_secs(5), hold.pass(1, &act, &ctx, false));
     assert!(matches!(pass.await, Ok(Pass::Go)));
     let events = me.db.read_since(before, 10).await.unwrap_or_default();
     let shown: Vec<&str> = events
@@ -68,7 +68,7 @@ async fn the_stop_button_ends_the_wait_in_line() {
     held_by_another(&hold, &me);
     let (ctx, stop) = me.ctx("q2");
     let act = click();
-    let waiting = hold.pass(1, &act, &ctx);
+    let waiting = hold.pass(1, &act, &ctx, false);
     let _ = stop.send(true);
     match tokio::time::timeout(Duration::from_secs(5), waiting).await {
         Ok(Pass::Refused(why)) => assert!(why.contains("排隊"), "{why}"),
@@ -83,7 +83,7 @@ async fn a_wait_in_line_that_is_too_long_gives_up_and_says_so() {
     let hold = ScreenHold::default().with_wait_max(Duration::from_millis(150));
     held_by_another(&hold, &me);
     let (ctx, _stop) = me.ctx("q3");
-    match tokio::time::timeout(Duration::from_secs(5), hold.pass(1, &click(), &ctx)).await {
+    match tokio::time::timeout(Duration::from_secs(5), hold.pass(1, &click(), &ctx, false)).await {
         Ok(Pass::Refused(why)) => assert!(why.contains("排隊等了"), "{why}"),
         _ => panic!("the wait did not give up"),
     }
@@ -91,11 +91,15 @@ async fn a_wait_in_line_that_is_too_long_gives_up_and_says_so() {
 
 // FR-scr-13
 #[tokio::test]
-async fn looking_never_waits() {
+async fn looking_never_waits_and_going_elsewhere_is_told_who_has_it() {
     let me = anybot_tools::test_support::setup("hold-queue-look", 0).await;
     let hold = ScreenHold::default();
     held_by_another(&hold, &me);
     let (ctx, _stop) = me.ctx("q4");
     let look = serde_json::json!({"action": "zoom"});
-    assert!(matches!(hold.pass(1, &look, &ctx).await, Pass::Go));
+    assert!(matches!(hold.pass(1, &look, &ctx, false).await, Pass::Go));
+    assert!(matches!(
+        hold.pass(1, &click(), &ctx, true).await,
+        Pass::Busy(b) if b == me.bot + 100
+    ));
 }

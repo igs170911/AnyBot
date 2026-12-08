@@ -44,7 +44,7 @@ fn screen_tools(
     let mut tools: Vec<_> = screen
         .tools(&check)
         .into_iter()
-        .map(|t| HeldComputer::wrap(t, hold))
+        .map(|t| HeldComputer::wrap(t, hold, screen, &check))
         .collect();
     tools.extend(screen.hand_over_tools(questions.clone(), Arc::new(browser.clone()), &check));
     tools

@@ -163,6 +163,7 @@ function Panel({ threadId, pin }: { threadId: number; pin: LivePin | null }) {
     return (
       <ScreenPane
         machine={now.machine.id}
+        thread={threadId}
         name={now.machine.name}
         switcher={switcher}
         title={heading}

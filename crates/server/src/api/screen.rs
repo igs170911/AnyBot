@@ -4,6 +4,9 @@
 pub(crate) mod live;
 mod stream;
 
+use std::sync::Arc;
+
+use anybot_screen::Backend;
 use anybot_store::Machine;
 use axum::extract::{Path, State};
 use axum::routing::put;
@@ -30,6 +33,24 @@ async fn machine(state: &AppState, id: i64) -> Result<Machine, ApiError> {
         .ok_or_else(|| ApiError::missing("not_found_machine"))
 }
 
+/// Which conversation's view of the screen: a Bot working on a desktop of its own is seen there.
+#[derive(Deserialize, Default)]
+pub(crate) struct Viewer {
+    pub thread: Option<i64>,
+}
+
+/// The desktop of its own the conversation `thread` used last on the host `m`: its video key and what to grab.
+pub(crate) async fn desk_of(
+    state: &AppState,
+    m: &Machine,
+    thread: Option<i64>,
+) -> Option<(i64, Arc<dyn Backend>)> {
+    if !m.is_host {
+        return None;
+    }
+    state.screen().desks()?.for_thread(thread?).await
+}
+
 #[derive(Deserialize)]
 struct Taken {
     taken: bool,
@@ -52,14 +73,23 @@ async fn take(
 }
 
 /// What the person did in the live view of a machine's screen (a move, a press, a click, a turn of the wheel,
-/// a key, text), in the picture they see. Only while they have the screen in their hands (FR-scr-15); this is
+/// a key, text), in the picture they see (on the Bot's own desktop when that is what the view shows). Only while they have the screen in their hands (FR-scr-15); this is
 /// the person, so the gate is not asked, and the record says what kind of input it was (never the text).
-async fn apply_input(state: &AppState, id: i64, body: Value) -> Result<(), ApiError> {
+async fn apply_input(
+    state: &AppState,
+    id: i64,
+    thread: Option<i64>,
+    body: Value,
+) -> Result<(), ApiError> {
     let m = machine(state, id).await?;
     if !state.screen_hold().is_taken(id) {
         return Err(ApiError::clash("screen_not_taken"));
     }
-    if m.is_host {
+    if let Some((_, desk)) = desk_of(state, &m, thread).await {
+        anybot_screen::person_input(desk.as_ref(), &body)
+            .await
+            .map_err(|_| ApiError::bad("screen_input"))?;
+    } else if m.is_host {
         anybot_screen::person_input(state.screen().backend().as_ref(), &body)
             .await
             .map_err(|_| ApiError::bad("screen_input"))?;
