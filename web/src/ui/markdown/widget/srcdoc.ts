@@ -1,0 +1,94 @@
+/** The page a widget runs in: its CSP, the app theme as CSS variables, and the bridge script. */
+
+/** Theme tokens a widget can use as `var(--name)`. */
+export const THEME_VARS = [
+  "--ink",
+  "--sub",
+  "--paper",
+  "--card",
+  "--raise",
+  "--line",
+  "--acc",
+  "--acc-soft",
+  "--blue",
+  "--ok",
+  "--bad",
+  "--amber",
+  "--amberbg",
+  "--purple",
+  "--st-ok",
+  "--st-ok-bg",
+  "--st-error",
+  "--st-error-bg",
+  "--st-running",
+  "--st-running-bg",
+  "--st-wait",
+  "--st-wait-bg",
+  "--r1",
+  "--r2",
+  "--r3",
+  "--s1",
+  "--s2",
+  "--s3",
+  "--s4",
+  "--fs-body",
+  "--fs-caption",
+  "--fs-section",
+  "--fs-answer",
+  "--font-ui",
+  "--font-answer",
+  "--mono",
+];
+
+export const CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:";
+
+export const MESSAGE_TYPE = "anybot-widget";
+export const THEME_TYPE = "anybot-theme";
+
+export type Vars = Record<string, string>;
+
+/** The current computed values of the theme tokens. */
+export function readVars(root: HTMLElement = document.documentElement) {
+  const style = getComputedStyle(root);
+  const vars: Vars = {};
+  for (const name of THEME_VARS) {
+    const v = style.getPropertyValue(name).trim();
+    if (v) vars[name] = v;
+  }
+  return vars;
+}
+
+function declarations(vars: Vars): string {
+  return Object.entries(vars)
+    .map(([k, v]) => `${k}:${v.replace(/[<>{};]/g, "")}`)
+    .join(";");
+}
+
+const BASE_CSS =
+  "html,body{margin:0;padding:0;background:transparent}" +
+  "body{display:flow-root;color:var(--ink);font-family:var(--font-ui,sans-serif);font-size:var(--fs-body,14px);line-height:1.6}" +
+  "*{box-sizing:border-box}button{font:inherit}";
+
+const BRIDGE = `(function(){
+var T=${JSON.stringify(MESSAGE_TYPE)};
+window.anybot={send:function(text){parent.postMessage({type:T,kind:"send",text:String(text)},"*")}};
+function report(){parent.postMessage({type:T,kind:"height",h:Math.ceil(document.body.getBoundingClientRect().height)},"*")}
+document.addEventListener("DOMContentLoaded",function(){
+new ResizeObserver(report).observe(document.body);report();
+});
+window.addEventListener("message",function(e){
+if(e.source!==parent||!e.data||e.data.type!==${JSON.stringify(THEME_TYPE)})return;
+var v=e.data.vars||{};for(var k in v)document.documentElement.style.setProperty(k,v[k]);
+});
+})();`;
+
+/** The whole document for the iframe's `srcdoc`. */
+export function buildSrcdoc(html: string, vars: Vars): string {
+  return (
+    `<!doctype html><html><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="${CSP}">` +
+    `<style>:root{${declarations(vars)}}${BASE_CSS}</style>` +
+    `<script>${BRIDGE}</script></head><body>${html}</body></html>`
+  );
+}

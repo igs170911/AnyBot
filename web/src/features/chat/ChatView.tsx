@@ -6,6 +6,7 @@ import { useFollowFlows } from "../../lib/flowBeside";
 import type { Decision } from "../../lib/loopApi";
 import { useMentionBots } from "../../lib/mentions";
 import { go } from "../../lib/router";
+import { WidgetActions } from "../../ui/markdown/widget/WidgetActions";
 import { activityText, runningStep } from "./activity";
 import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
@@ -248,16 +249,20 @@ export function ChatView({
           !state.forkedFrom ? (
             <EmptyState bot={bot} send={(text) => chat.send(text, "queue")} />
           ) : null}
-          <Messages
-            items={state.items}
-            members={members}
-            pending={state.pending}
-            queue={state.queue}
-            onRetry={(id) => chat.retry(id)}
-            ops={ops}
-            unreadSeq={state.unreadSeq}
-            botName={bot.name}
-          />
+          <WidgetActions.Provider
+            value={{ send: (text) => void chat.send(text, "queue") }}
+          >
+            <Messages
+              items={state.items}
+              members={members}
+              pending={state.pending}
+              queue={state.queue}
+              onRetry={(id) => chat.retry(id)}
+              ops={ops}
+              unreadSeq={state.unreadSeq}
+              botName={bot.name}
+            />
+          </WidgetActions.Provider>
           <div
             ref={(el) => {
               if (el && following.current) el.scrollIntoView({ block: "end" });

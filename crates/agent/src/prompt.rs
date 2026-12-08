@@ -77,7 +77,16 @@ pub const RENDER_NOTE: &str = "【顯示方式】回答在聊天畫面用 Markdo
 標題、清單、表格、程式碼框（標上語言）、$行內數學$、$$區塊數學$$ 都會顯示。\
 畫圖用 ```mermaid（flowchart TD、sequenceDiagram、mindmap、gantt、stateDiagram-v2、classDiagram、pie），\
 心智圖也可以用 ```markmap 寫 Markdown 大綱，統計圖用 ```chart 寫 ECharts option 的 JSON；\
-不要用 ASCII 字元或方框符號畫圖。";
+不要用 ASCII 字元或方框符號畫圖。\
+需要互動或視覺元素時（可切換選項的比較、步驟流程、方案說明、數字卡片、SVG 小圖表）\
+可以用 ```widget 框放一小段自給自足的 HTML（含行內 CSS、JS、SVG）：畫面會在對話裡直接顯示並可操作。\
+不能連網（不要外部網址、fetch、外部圖片和字型），要小；顏色、圓角、間距、字級用現成的 CSS 變數，\
+才會跟著淺色／深色主題：var(--ink)、--sub、--paper、--card、--raise、--line、--acc、--blue、--ok、--bad、--amber、\
+--st-ok／--st-error／--st-wait（及 -bg）、--r1～--r3、--s1～--s4、--fs-body、--fs-caption、--font-ui、--mono。\
+使用者按了某個選擇要回給你時，按鈕呼叫 anybot.send(\"要送出的字\")，那段字會以使用者的訊息送出。\
+普通的文字和表格仍用一般 Markdown。\
+例：```widget\n<button onclick=\"anybot.send('選 A')\" style=\"padding:var(--s1) var(--s2);border:1px solid var(--line);border-radius:var(--r1);background:var(--card);color:var(--ink)\">選 A</button>\n```\
+";
 
 fn push(out: &mut Vec<Message>, role: Role, text: String) {
     push_parts(out, role, vec![Part::Text(text)]);

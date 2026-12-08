@@ -22,6 +22,8 @@ import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
 import { MENTION_HREF, remarkMention } from "./remarkMention";
 import { Table, Th } from "./Table";
+import { Widget } from "./widget/Widget";
+import { WidgetDrawing } from "./widget/WidgetDrawing";
 import "./markdown.css";
 import "./rich.css";
 
@@ -119,6 +121,12 @@ function makeComponents(
         ?.slice(9);
       const text = textOf(code).replace(/\n$/, "");
       const end = node?.position?.end.offset ?? 0;
+      if (lang === "widget")
+        return live && end >= total ? (
+          <WidgetDrawing />
+        ) : (
+          <Widget code={text} />
+        );
       const kind = diagramKind(lang, text);
       if (kind && !(live && end >= total))
         return <Diagram kind={kind} code={text} lang={lang ?? ""} />;

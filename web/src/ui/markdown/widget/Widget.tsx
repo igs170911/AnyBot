@@ -1,0 +1,61 @@
+/** An interactive answer block: model-written HTML in a sandboxed, network-less iframe. */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DiagramFrame } from "../diagram/Frame";
+import { useThemeName } from "../diagram/tokens";
+import { buildSrcdoc, MESSAGE_TYPE, readVars, THEME_TYPE } from "./srcdoc";
+import { useWidgetActions } from "./WidgetActions";
+import "./widget.css";
+
+export const MAX_HEIGHT = 2000;
+export const MAX_TEXT = 2000;
+
+export function Widget({ code }: { code: string }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const actions = useWidgetActions();
+  const send = useRef(actions?.send);
+  send.current = actions?.send;
+  const [height, setHeight] = useState(0);
+  const theme = useThemeName();
+  // Built once per source: a theme change is posted in, never a reload.
+  const srcdoc = useMemo(() => buildSrcdoc(code, readVars()), [code]);
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (!frame.current || e.source !== frame.current.contentWindow) return;
+      const d = e.data as { type?: unknown; kind?: unknown } | null;
+      if (!d || d.type !== MESSAGE_TYPE) return;
+      if (d.kind === "height") {
+        const h = Number((d as { h?: unknown }).h);
+        if (Number.isFinite(h) && h >= 0)
+          setHeight(Math.min(Math.ceil(h), MAX_HEIGHT));
+      } else if (d.kind === "send") {
+        const text = (d as { text?: unknown }).text;
+        if (typeof text !== "string") return;
+        const s = text.trim();
+        if (s && s.length <= MAX_TEXT) send.current?.(s);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+  useEffect(() => {
+    if (theme === undefined) return;
+    frame.current?.contentWindow?.postMessage(
+      { type: THEME_TYPE, vars: readVars() },
+      "*",
+    );
+  }, [theme]);
+  return (
+    <DiagramFrame kind="widget" code={code} lang="html">
+      {() => (
+        <iframe
+          ref={frame}
+          className="md-widget-frame"
+          title="widget"
+          sandbox="allow-scripts"
+          srcDoc={srcdoc}
+          style={height > 0 ? { height } : undefined}
+        />
+      )}
+    </DiagramFrame>
+  );
+}

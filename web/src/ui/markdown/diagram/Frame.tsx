@@ -2,6 +2,7 @@ import {
   ChartColumn,
   Code,
   ImageDown,
+  LayoutDashboard,
   type LucideIcon,
   Maximize2,
   Minimize2,
@@ -27,11 +28,15 @@ export type FrameTools = {
   save?: () => void;
 };
 
-const LOOK: Record<DiagramKind, [LucideIcon, Key]> = {
+/** What a frame can hold: the drawn blocks and the interactive widget. */
+export type FrameKind = DiagramKind | "widget";
+
+const LOOK: Record<FrameKind, [LucideIcon, Key]> = {
   mindmap: [Network, "ui.md.mindmap"],
   flow: [Workflow, "ui.md.flowchart"],
   chart: [ChartColumn, "ui.md.chart"],
   mermaid: [Shapes, "ui.md.diagram"],
+  widget: [LayoutDashboard, "ui.md.widget"],
 };
 
 function ToolButton(props: {
@@ -58,7 +63,7 @@ function ToolButton(props: {
  * 原始碼 and copy, and a full-screen view (Esc leaves it).
  */
 export function DiagramFrame(props: {
-  kind: DiagramKind;
+  kind: FrameKind;
   code: string;
   lang: string;
   /** The canvas height when not full screen; the content's own when left out. */
