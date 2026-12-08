@@ -301,6 +301,34 @@ pub fn hand_said(text: &str) -> String {
     format!("使用者沒有按按鈕，而是說：「{text}」。照他說的做；下面是現在的畫面。")
 }
 
+/// Words in the name of a browser's address bar, in the languages its screen reader speaks.
+pub const ADDRESS_BAR: &[&str] = &["address", "location", "url", "網址"];
+pub const NO_VAULT: &str = "這裡沒有秘密庫，不能填秘密";
+pub const FILL_NEED_TARGET: &str =
+    "填秘密要指定欄位：先 screenshot，再用 id（或 name）指定要填的欄位";
+pub const FILL_NO_VALUE: &str = "這筆秘密沒有這一欄的值";
+pub const NO_PLACEHOLDER: &str = "沒有打字：{{secret:…}} 只有 shell 指令看得懂，打進欄位就是一串錯的字。要填密碼箱裡的登入、卡片或聯絡資訊，用 type 加 secret（vault_list 的編號）和 field，並用 id 指定欄位。";
+
+pub fn no_such_secret(id: i64) -> String {
+    format!("沒有編號 {id} 的秘密；用 vault_list 看有哪些")
+}
+
+pub fn not_fillable(name: &str) -> String {
+    format!("「{name}」不是登入資訊、卡片或聯絡資訊，不能填進欄位")
+}
+
+pub fn bad_fill_field(field: &str) -> String {
+    format!("這種秘密沒有「{field}」這一欄")
+}
+
+pub fn fill_refused(why: &str) -> String {
+    format!("沒有填入：{why}")
+}
+
+pub fn secret_filled(name: &str, field: &str, what: &str) -> String {
+    format!("把「{name}」的 {field} 填進 {what}（值不顯示）")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

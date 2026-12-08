@@ -4,6 +4,8 @@ export const gateZh = {
   card: {
     aria: "權限核准",
     phishing: "可能是仿冒網站：這個網址不在這筆登入資訊的網站清單裡",
+    unknownSite:
+      "看不到網址：AnyBot 沒辦法確認畫面上是哪個網站，請先自己看一眼是不是正確的網站再同意",
     title: "{bot} 想做一件事，等你決定",
     doing: "要做的事",
     where: "在哪台機器",

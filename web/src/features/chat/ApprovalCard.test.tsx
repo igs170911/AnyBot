@@ -81,6 +81,21 @@ describe("ApprovalCard", () => {
     expect(always()).toBeNull();
   });
 
+  // FR-sec-15: a login typed on the screen where no address can be read
+  it("an unknown site says so in red and offers no allow-always", () => {
+    render(
+      <ApprovalCard
+        card={card({ warning: "unknown_site" })}
+        turnId={1}
+        botName="Bot"
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe(
+      t("gate.card.unknownSite"),
+    );
+    expect(always()).toBeNull();
+  });
+
   it("hides allow-always when the gate says a rule could not help (#294)", () => {
     render(
       <ApprovalCard

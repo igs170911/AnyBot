@@ -57,6 +57,8 @@ fn properties() -> Map<String, Value> {
         "scale": { "type": "number", "description": "zoom: times larger, at most 4 (default 2)" },
         "expect": { "type": "string", "description": "batch step: text on the screen after it" },
         "append": { "type": "boolean", "description": "type: add instead of replacing" },
+        "secret": { "type": "integer", "description": "type: a saved login, card or contact number (vault_list) typed into the field id/name points at instead of text, unseen by you; never write {{secret:…}} in text" },
+        "field": { "type": "string", "description": "type with secret: username, password (default), otp; number, expiry, cvv, holder; name, phone, email, address" },
         "gone": { "type": "string", "description": "wait: text to wait to disappear" },
         "timeout": { "type": "integer", "description": "wait: seconds 1-60 (default 10)" }
     });
@@ -74,7 +76,7 @@ fn batch_step(props: &Map<String, Value>) -> Value {
     const NOT_IN_BATCH: &[&str] = &["screenshot", "zoom", "open_app", "wait", "batch"];
     const FIELDS_NOT: &[&str] = &[
         "app", "file", "w", "h", "scale", "gone", "timeout", "mods", "button", "double", "to_name",
-        "to_x", "to_y",
+        "to_x", "to_y", "secret", "field",
     ];
     let mut step: Map<String, Value> = props
         .iter()

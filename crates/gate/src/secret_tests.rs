@@ -150,6 +150,19 @@ async fn a_site_the_login_does_not_list_warns_and_no_rule_allows_it() {
     w.abort();
 }
 
+// FR-sec-15: the screen tool cannot always read an address; the card says so instead of naming a wrong one
+#[tokio::test]
+async fn a_login_with_no_address_to_check_warns_that_the_site_is_unknown() {
+    let (g, s) = setup_gate("secret-unknown").await;
+    let (c, _tx) = call(&s, "u1", "secret", fill("", "login", false));
+    let g2 = g.clone();
+    let w = tokio::spawn(async move { g2.check(&c).await });
+    let shown = card(&g, &s, "u1").await;
+    assert_eq!(shown["warning"], "unknown_site");
+    assert_eq!(shown["allow_always"], false);
+    w.abort();
+}
+
 // FR-sec-14
 #[tokio::test]
 async fn a_card_is_asked_every_time_without_always_allow() {
