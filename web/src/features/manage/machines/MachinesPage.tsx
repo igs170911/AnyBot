@@ -58,6 +58,7 @@ export function MachinesPage() {
     <Page kind="settings" title={t("manage.machines")}>
       <Section
         title={t("machines.title")}
+        hint={t("machines.handHint")}
         action={
           <Button size="sm" onClick={() => setAdding(true)}>
             <Plus size={16} />

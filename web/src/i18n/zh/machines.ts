@@ -3,6 +3,7 @@ export const machines = {
   add: "加一台",
   host: "主機",
   hand: "手腳",
+  handHint: "手腳＝連上來幫忙的其他電腦，Bot 可以請它們動手。",
   online: "在線",
   offline: "離線",
   lastSeen: "最後在線 {time}",

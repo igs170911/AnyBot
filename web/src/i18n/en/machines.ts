@@ -5,6 +5,8 @@ export const machines: Messages["machines"] = {
   add: "Add one",
   host: "Host",
   hand: "Hand",
+  handHint:
+    "A hand is another computer that joins to help; Bots can ask it to act.",
   online: "Online",
   offline: "Offline",
   lastSeen: "Last online {time}",
