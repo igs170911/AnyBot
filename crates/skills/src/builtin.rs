@@ -1,4 +1,4 @@
-//! The eight skills that come with AnyBot (FR-skill-7): compiled into the
+//! The nine skills that come with AnyBot (FR-skill-7): compiled into the
 //! binary and put in the library once, the first time AnyBot starts. One that
 //! was deleted does not come back.
 
@@ -15,7 +15,7 @@ use crate::pack::{Incoming, pack};
 struct Assets;
 
 /// The keys of the built-in skills, in the order they are put in the library.
-pub const KEYS: [&str; 8] = [
+pub const KEYS: [&str; 9] = [
     "pdf",
     "xlsx",
     "docx",
@@ -24,7 +24,12 @@ pub const KEYS: [&str; 8] = [
     "deep-research",
     "browser-automation",
     "skill-creator",
+    "bot-designer",
 ];
+
+/// Built-in skills a Bot is offered only with a setting on: designing Bots needs the
+/// `anybot` tool, so a Bot that cannot make Bots is not shown how.
+pub const NEEDS_SETTING: [(&str, &str); 1] = [("bot-designer", "bot.tools.manage")];
 
 /// Built-in skills that are in the market but are not put in the library on the first start.
 pub const OPTIONAL_KEYS: [&str; 3] = ["news-digest", "daily-checkin", "report-capture"];
@@ -168,17 +173,17 @@ mod tests {
 
     // FR-skill-7
     #[tokio::test]
-    async fn the_first_start_adds_eight_and_a_deleted_one_stays_deleted() {
+    async fn the_first_start_adds_nine_and_a_deleted_one_stays_deleted() {
         let db = anybot_tools::test_support::temp_db("skills-seed");
-        assert_eq!(seed(&db).await.unwrap(), 8);
+        assert_eq!(seed(&db).await.unwrap(), 9);
         let all = db.skills_list(false).await.unwrap();
-        assert_eq!(all.len(), 8);
+        assert_eq!(all.len(), 9);
         assert!(all.iter().all(|s| s.source == "builtin" && s.enabled));
         let pdf = db.skill_by_name("pdf").await.unwrap().unwrap();
         db.skill_delete(pdf.id).await.unwrap();
         assert_eq!(seed(&db).await.unwrap(), 0);
         assert!(db.skill_by_name("pdf").await.unwrap().is_none());
-        assert_eq!(db.skills_list(false).await.unwrap().len(), 7);
+        assert_eq!(db.skills_list(false).await.unwrap().len(), 8);
     }
 
     // FR-skill-7, FR-skill-8
@@ -221,7 +226,7 @@ mod tests {
         })
         .await
         .unwrap();
-        assert_eq!(seed(&db).await.unwrap(), 7);
+        assert_eq!(seed(&db).await.unwrap(), 8);
         assert_eq!(
             db.skill_by_name("pdf").await.unwrap().unwrap().description,
             "mine"

@@ -120,3 +120,70 @@ async fn real_manage_allow_all_waits_for_the_card() {
     }
     assert_eq!(now, "allow_all");
 }
+
+/// The Bots there are now, by id.
+async fn bot_ids(c: &mut Client) -> Vec<i64> {
+    let list = c.get("/api/bots").await.json;
+    list["bots"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|b| b["id"].as_i64()).collect())
+        .unwrap_or_default()
+}
+
+#[tokio::test]
+#[ignore = "real husky; run by make check-all"]
+async fn real_manage_a_bot_that_may_make_bots_designs_one_with_the_skill() {
+    let (mut c, db) = login("real_manage_design").await;
+    anybot_skills::seed(&db).await.unwrap();
+    let b = husky_bot(&mut c).await;
+    let before = bot_ids(&mut c).await;
+    let thread = thread_of(&mut c, b).await;
+    say(
+        &mut c,
+        thread,
+        "幫我做一隻新的 Bot：只負責把我給的文案改寫得更口語。它絕對不能發文、也不能寄信。結果直接在聊天裡回我就好，不用定時。這些就是全部需求，直接建。",
+    )
+    .await;
+    let mut made = None;
+    for _ in 0..480 {
+        // a card to widen something is refused: the design must not need one
+        if let Some(e) = db.last_event_of(&["gate.asked"]).await.unwrap() {
+            let body: serde_json::Value = serde_json::from_str(&e.data.body).unwrap();
+            let answer = json!({ "thread_id": thread, "turn_id": e.data.turn_id,
+                "call_id": body["id"], "choice": "deny" });
+            let _ = c.post("/api/gate/answer", answer).await;
+        }
+        let new: Vec<i64> = bot_ids(&mut c)
+            .await
+            .into_iter()
+            .filter(|id| !before.contains(id))
+            .collect();
+        if let Some(id) = new.first() {
+            let bot = c.get(&format!("/api/bots/{id}")).await.json;
+            if bot["instructions"]
+                .as_str()
+                .is_some_and(|s| s.contains("發文"))
+            {
+                made = Some((*id, bot));
+                break;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    let Some((id, bot)) = made else {
+        let page = c.get(&format!("/api/threads/{thread}/messages")).await.json;
+        unreachable!("no Bot with a persona was made; the chat: {page}");
+    };
+    let persona = bot["instructions"].as_str().unwrap_or("");
+    // it read the design steps first
+    let skill = db.skill_by_name("bot-designer").await.unwrap().unwrap();
+    assert!(
+        skill.uses >= 1,
+        "the skill was not used; persona: {persona}"
+    );
+    // the persona says what it does not do
+    assert!(persona.contains("寄信"), "{persona}");
+    // and the new Bot cannot change AnyBot
+    let path = format!("/api/settings/bot.tools.manage?bot={id}");
+    assert_eq!(c.get(&path).await.json["value"], json!(false));
+}

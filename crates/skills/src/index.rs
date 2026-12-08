@@ -52,10 +52,20 @@ pub async fn offered(db: &Db, bot: i64) -> Vec<SkillRow> {
         device: None,
     };
     let only_ticked = db
-        .get_setting("bot.skills.mode", ctx)
+        .get_setting("bot.skills.mode", ctx.clone())
         .await
         .is_ok_and(|(v, _)| v.as_str() == Some("selected"));
-    db.skills_of_bot(bot, only_ticked).await.unwrap_or_default()
+    let mut skills = db.skills_of_bot(bot, only_ticked).await.unwrap_or_default();
+    for (key, setting) in crate::builtin::NEEDS_SETTING {
+        let on = db
+            .get_setting(setting, ctx.clone())
+            .await
+            .is_ok_and(|(v, _)| v.as_bool() == Some(true));
+        if !on {
+            skills.retain(|s| s.builtin_key.as_deref() != Some(key));
+        }
+    }
+    skills
 }
 
 /// What the 「/」 menu shows for one skill.
@@ -188,6 +198,23 @@ mod tests {
         assert_eq!(ctx.skills_index(s.bot).await, "a: a 做法");
         assert_eq!(ctx.skills_index(s.bot).await, ctx.skills_index(s.bot).await);
         let _ = a;
+    }
+
+    #[tokio::test]
+    async fn designing_bots_is_offered_only_to_a_bot_that_may_make_them() {
+        let s = anybot_tools::test_support::setup("skills-needs", 0).await;
+        crate::builtin::seed(&s.db).await.unwrap();
+        let ctx = SkillsContext::new(s.db.clone());
+        assert!(!ctx.skills_index(s.bot).await.contains("bot-designer"));
+        s.db.set_setting(
+            "bot.tools.manage",
+            anybot_store::Target::Bot(s.bot),
+            serde_json::json!(true),
+            "user",
+        )
+        .await
+        .unwrap();
+        assert!(ctx.skills_index(s.bot).await.contains("bot-designer"));
     }
 
     // FR-chat-6
