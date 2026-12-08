@@ -149,3 +149,6 @@ impl Tool for ManageTool {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod real_tests;

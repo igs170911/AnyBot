@@ -104,3 +104,32 @@ fn the_switch_is_off_until_turned_on() {
         Some("manage")
     );
 }
+
+#[tokio::test]
+async fn the_tool_is_hidden_from_a_bot_until_its_switch_is_on() {
+    let (mut c, state) = with_state("manage_offered").await;
+    let b = c.post("/api/bots", json!({"name": "A"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let names = |state: &AppState| {
+        let (state, db) = (state.clone(), state.db().clone());
+        async move {
+            let tools = state.agent().toolbox().offered(&db, b).await;
+            tools
+                .iter()
+                .map(|t| t.name().to_owned())
+                .collect::<Vec<_>>()
+        }
+    };
+    assert!(!names(&state).await.contains(&"anybot".to_owned()));
+    let r = c
+        .send(
+            axum::http::Method::PUT,
+            &format!("/api/settings/bot.tools.manage?bot={b}"),
+            Some(json!({"value": true})),
+            &[],
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    assert!(names(&state).await.contains(&"anybot".to_owned()));
+}
