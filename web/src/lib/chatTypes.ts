@@ -83,9 +83,10 @@ export type DiffDetail = {
   diff: string;
   cut: boolean;
 };
-/** A file the Bot handed over with send_file. */
+/** A file the Bot handed over with send_file, or a screenshot it put in the chat (`shown`). */
 export type FileDetail = {
   kind: "file";
+  shown?: boolean;
   file: {
     id: string;
     name: string;

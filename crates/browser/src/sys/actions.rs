@@ -159,7 +159,8 @@ async fn screenshot(driver: &Driver, args: &Value, ctx: &ToolContext) -> Result<
             .eval(&format!("JSON.stringify(({})(false) || null)", shot::BOXES))
             .await;
     }
-    shot::deliver(ctx, png?, Vec::new(), boxes).await
+    let shown = args.get("show").and_then(Value::as_bool) == Some(true);
+    shot::deliver(ctx, png?, Vec::new(), boxes, shown).await
 }
 
 async fn back(driver: &Driver) -> Result<ToolOutput> {

@@ -125,6 +125,16 @@ describe("FileCards", () => {
     expect(sentFiles([sent()])).toHaveLength(1);
   });
 
+  it("a_screenshot_put_in_the_chat_counts_but_a_plain_one_does_not", () => {
+    const shot = (shown: boolean): StepLine => ({
+      ...sent(),
+      name: "computer",
+      detail: { kind: "file", file: file(), ...(shown ? { shown: true } : {}) },
+    });
+    expect(sentFiles([shot(true)])).toHaveLength(1);
+    expect(sentFiles([shot(false)])).toEqual([]);
+  });
+
   it("a_card_shows_name_size_and_a_download_link_and_follows_viewed_events", async () => {
     const api = fakeApi({
       "GET /files/:id": { file: { viewed: false }, views: [] },
