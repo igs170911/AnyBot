@@ -47,6 +47,11 @@ state: ToolState,
  */
 result: string | null, 
 /**
+ * Whether `result` is only its start: a page of the conversation sends the start of a long
+ * result, and opening the step reads the rest.
+ */
+cut?: boolean | null, 
+/**
  * How the approval card was answered (`allow_once`, `deny_always`,
  * `timeout`, …), if one was shown for this call.
  */

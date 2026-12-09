@@ -91,15 +91,19 @@ impl Agent {
             .into_iter()
             .filter(|e| e.seq <= upto)
             .collect();
-        let (inherited, forked_from) = if has_more {
+        let (mut inherited, forked_from) = if has_more {
             (Vec::new(), None)
         } else {
             self.inherited(&thread).await?
         };
+        // long tool results are read when a step is opened, not with every page
+        let mut items = project(&all);
+        items.iter_mut().for_each(Item::shorten_results);
+        inherited.iter_mut().for_each(Item::shorten_results);
         Ok(MessagesPage {
             inherited,
             forked_from,
-            items: project(&all),
+            items,
             queue: queue_of(&inter),
             running,
             queued,

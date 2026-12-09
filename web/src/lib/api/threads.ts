@@ -29,6 +29,11 @@ export const threadsApi = {
     request<ChatThread>("GET", `/bots/${botId}/thread`),
   stepPrompt: (threadId: number, seq: number) =>
     request<StepPrompt>("GET", `/threads/${threadId}/steps/${seq}/prompt`),
+  stepResult: (threadId: number, seq: number) =>
+    request<{ result: string }>(
+      "GET",
+      `/threads/${threadId}/steps/${seq}/result`,
+    ),
   messages: (threadId: number, before?: number) =>
     request<MessagesPage>(
       "GET",

@@ -37,6 +37,11 @@ pub struct StepItem {
     pub state: String,
     /// What it returned, once it has.
     pub result: Option<String>,
+    /// Whether `result` is only its start: a page of the conversation sends the start of a long
+    /// result, and opening the step reads the rest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
+    pub cut: Option<bool>,
     /// How the approval card was answered (`allow_once`, `deny_always`,
     /// `timeout`, …), if one was shown for this call.
     #[ts(optional = nullable)]
@@ -144,6 +149,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
             args: b.get("args").cloned().unwrap_or(Value::Null),
             state: "waiting".into(),
             result: None,
+            cut: None,
             decision: None,
             live: None,
             detail: None,
@@ -255,3 +261,25 @@ fn resume_of(b: &Value) -> Vec<ResumeTool> {
 #[cfg(test)]
 #[path = "steps_tests.rs"]
 mod tests;
+
+/// The longest result a page of the conversation sends whole, in bytes; a longer one is sent as
+/// its start, and opening the step reads it all.
+pub const RESULT_PREVIEW: usize = 600;
+
+impl LoopView {
+    /// Keep only the start of each long result.
+    pub fn shorten_results(&mut self) {
+        for s in &mut self.steps {
+            if let Some(r) = &mut s.result
+                && r.len() > RESULT_PREVIEW
+            {
+                let mut end = RESULT_PREVIEW;
+                while !r.is_char_boundary(end) {
+                    end -= 1;
+                }
+                r.truncate(end);
+                s.cut = Some(true);
+            }
+        }
+    }
+}

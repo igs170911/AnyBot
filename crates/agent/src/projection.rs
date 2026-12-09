@@ -192,6 +192,17 @@ impl Item {
             | Self::Summary { seq, .. } => *seq,
         }
     }
+
+    /// Keep only the start of each long tool result, here and in the answers it replaced.
+    pub fn shorten_results(&mut self) {
+        if let Self::Bot {
+            looped, versions, ..
+        } = self
+        {
+            looped.shorten_results();
+            versions.iter_mut().for_each(Self::shorten_results);
+        }
+    }
 }
 
 /// A message waiting for the running turn to end.
