@@ -26,6 +26,24 @@ fn find<'a>(offered: &'a [SkillRow], name: &str) -> Option<&'a SkillRow> {
     offered.iter().find(|s| s.name.to_lowercase() == want)
 }
 
+/// Whether the person's latest message in the thread starts with `/name`.
+async fn typed_by_person(ctx: &ToolContext, name: &str) -> bool {
+    let said = ctx
+        .db
+        .thread_events_of_kind(ctx.thread_id, "chat.user", 0, u64::MAX)
+        .await
+        .unwrap_or_default();
+    let Some(last) = said.last() else {
+        return false;
+    };
+    let body: Value = serde_json::from_str(&last.data.body).unwrap_or(Value::Null);
+    let text = body.get("text").and_then(Value::as_str).unwrap_or("");
+    text.trim_start()
+        .strip_prefix('/')
+        .and_then(|r| r.split_whitespace().next())
+        .is_some_and(|typed| typed.eq_ignore_ascii_case(name))
+}
+
 async fn read_file(skill: &SkillRow, file: &str, ctx: &ToolContext) -> ToolOutput {
     let Ok(files) = ctx.db.skill_files(skill.id, None).await else {
         return ToolOutput::error(words::NO_NAME);
@@ -110,6 +128,11 @@ impl Tool for UseSkill {
                 let known: Vec<String> = offered.iter().map(|s| s.name.clone()).collect();
                 return ToolOutput::error(words::not_found(name, &known));
             };
+            if index::is_manual(&ctx.db, skill.id).await
+                && !typed_by_person(&ctx, &skill.name).await
+            {
+                return ToolOutput::error(words::manual_only(&skill.name));
+            }
             let out = match arg(&args, "file") {
                 Some(file) => read_file(skill, file, &ctx).await,
                 None => read_skill(skill, arg(&args, "arguments").unwrap_or(""), &ctx).await,
@@ -223,6 +246,33 @@ mod tests {
         // reading an attachment is not a use of the skill
         call(&s, json!({ "name": "a", "file": "scripts/run.py" })).await;
         assert_eq!(s.db.skill_get(id).await.unwrap().unwrap().uses, 1);
+    }
+
+    async fn person_says(s: &Setup, text: &str) {
+        let mut e =
+            anybot_store::NewEvent::new("chat.user", "user", json!({ "text": text }).to_string());
+        e.bot_id = Some(s.bot);
+        e.thread_id = Some(s.thread);
+        e.turn_id = Some(1);
+        s.db.append(e).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_manual_skill_is_read_only_when_the_person_typed_its_name() {
+        let s = setup("use-skill-manual", 0).await;
+        let md = "---\nname: m\ndescription: d\ninvoke: manual\n---\nplan first";
+        s.db.skill_save(skill("m", md, vec![])).await.unwrap();
+        person_says(&s, "please plan this").await;
+        let refused = call(&s, json!({ "name": "m" })).await;
+        assert!(
+            refused.is_error && refused.text.contains("/m"),
+            "{}",
+            refused.text
+        );
+        person_says(&s, "/M the task").await;
+        let ok = call(&s, json!({ "name": "m", "arguments": "the task" })).await;
+        assert!(!ok.is_error, "{}", ok.text);
+        assert!(ok.text.starts_with("plan first"));
     }
 
     // FR-skill-15

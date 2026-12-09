@@ -56,7 +56,7 @@ async fn of_bot(
     let skills: Vec<Value> = list
         .iter()
         .map(
-            |s| json!({ "id": s.id, "name": s.name, "description": s.description, "hint": s.hint }),
+            |s| json!({ "id": s.id, "name": s.name, "description": s.description, "hint": s.hint, "manual": s.manual }),
         )
         .collect();
     Ok(Json(json!({ "skills": skills })))
@@ -100,17 +100,19 @@ async fn list(
     Query(q): Query<ListQuery>,
 ) -> Result<Json<Value>, ApiError> {
     let rows = state.db().skills_list(q.deleted).await?;
-    let skills: Vec<Value> = rows
-        .iter()
-        .map(|s| {
+    let mut skills: Vec<Value> = Vec::new();
+    for s in &rows {
+        let manual = anybot_skills::is_manual(state.db(), s.id).await;
+        skills.push({
             json!({
                 "id": s.id, "name": s.name, "description": s.description, "source": s.source,
                 "enabled": s.enabled, "version": s.version, "uses": s.uses,
                 "scripts": s.scripts, "last_used_ms": s.last_used_ms,
                 "last_thread_id": s.last_thread_id, "deleted_ms": s.deleted_ms,
+                "manual": manual,
             })
-        })
-        .collect();
+        });
+    }
     Ok(Json(json!({ "skills": skills })))
 }
 

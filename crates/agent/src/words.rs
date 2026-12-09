@@ -108,6 +108,7 @@ pub const WORK_RULES: &str = "【做事的規則】\n\
 
 /// Section ③ of the prompt: the skill list, `lines` one per skill; nothing when there are none.
 pub fn skills_section(lines: &str) -> String {
+    let lines = anybot_tools::split_manual(lines).0;
     if lines.trim().is_empty() {
         return String::new();
     }

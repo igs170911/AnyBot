@@ -16,6 +16,7 @@ export const info = (
   last_used_ms: null,
   last_thread_id: null,
   deleted_ms: null,
+  manual: false,
   ...over,
 });
 

@@ -31,6 +31,7 @@ export const skills = {
     version: "Version {n}",
     uses: "Used {n} times",
     unused: "Never used",
+    manual: "Only when you type /",
     scripts: "{n} scripts",
     restored: "Restored {name}",
   },
