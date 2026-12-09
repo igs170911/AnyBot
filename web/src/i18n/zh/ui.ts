@@ -64,6 +64,7 @@ export const ui = {
     mermaidFailed: "圖畫不出來",
     mermaidLoading: "畫圖中…",
     widget: "互動內容",
+    app: "MCP 畫面",
     widgetDrawing: "正在畫互動內容…",
     diagramFailedWhy: "圖畫不出來：{why}",
     mindmap: "心智圖",

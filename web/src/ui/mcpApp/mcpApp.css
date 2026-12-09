@@ -1,0 +1,12 @@
+/* the iframe of an MCP App's screen; the card around it is the diagram frame */
+.md .mcp-app-frame {
+  display: block;
+  width: 100%;
+  height: 160px;
+  border: 0;
+  background: transparent;
+}
+
+.md .md-diagram.full .mcp-app-frame {
+  height: 100%;
+}

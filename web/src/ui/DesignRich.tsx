@@ -20,6 +20,8 @@ import { Table, Th } from "./markdown/Table";
 import { kitSample } from "./markdown/widget/kit/sample";
 import { Widget } from "./markdown/widget/Widget";
 import { WidgetDrawing } from "./markdown/widget/WidgetDrawing";
+import { McpAppFrame } from "./mcpApp/McpAppFrame";
+import { SAMPLE_PAGE, sampleCall } from "./mcpApp/sample";
 
 const PICTURE = "/icon-192.png";
 const WIDGET =
@@ -110,6 +112,11 @@ export function DesignRich() {
         <h2>{t("ui.design.mdWidget")}</h2>
         <Widget code={WIDGET} />
         <WidgetDrawing />
+        <h2>{t("mcpApp.sample")}</h2>
+        <McpAppFrame
+          call={sampleCall(t("mcpApp.sample"))}
+          load={() => Promise.resolve(SAMPLE_PAGE)}
+        />
         <h2>{t("ui.design.mdKit")}</h2>
         <Widget
           code={kitSample({

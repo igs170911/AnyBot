@@ -67,6 +67,7 @@ export const ui: Messages["ui"] = {
     mermaidFailed: "The diagram could not be drawn",
     mermaidLoading: "Drawing…",
     widget: "Interactive",
+    app: "MCP screen",
     widgetDrawing: "Drawing an interactive block…",
     diagramFailedWhy: "The diagram could not be drawn: {why}",
     mindmap: "Mind map",
