@@ -6,6 +6,7 @@ mod backup;
 mod error;
 mod flow_hands;
 mod gateway;
+mod gzip;
 mod hand;
 mod hand_service;
 mod hand_tab;

@@ -93,6 +93,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(secrets::routes())
         .merge(skills::routes())
         .layer(axum::middleware::from_fn_with_state(state, auth::guard))
+        .layer(axum::middleware::from_fn(crate::gzip::json))
 }
 
 #[cfg(test)]
