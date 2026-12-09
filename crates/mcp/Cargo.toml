@@ -1,0 +1,33 @@
+[package]
+name = "anybot-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anybot-core = { path = "../core" }
+anybot-store = { path = "../store" }
+anybot-tools = { path = "../tools" }
+# the official Rust SDK of the Model Context Protocol: client side only, a child process over stdio or streamable HTTP
+rmcp = { version = "=3.12.1", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+# header names and values of an http server
+http = "1.5.0"
+# pictures come as base64
+base64 = "0.22.1"
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "process", "net", "io-util"] }
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+anybot-tools = { path = "../tools", features = ["test-support"] }
+anybot-store = { path = "../store", features = ["test-support"] }
+
+[[bin]]
+# the server the tests connect to: speaks MCP over stdio or streamable HTTP, never part of the product
+name = "fake_mcp_server"
+path = "src/bin/fake_mcp_server.rs"
+test = false

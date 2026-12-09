@@ -420,3 +420,6 @@ mod screen_tests;
 
 #[cfg(test)]
 mod secret_tests;
+
+#[cfg(test)]
+mod mcp_tests;

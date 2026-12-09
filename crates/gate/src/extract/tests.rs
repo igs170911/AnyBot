@@ -169,3 +169,13 @@ fn every_browser_action_counts_as_one_of_the_rule_actions() {
         assert_eq!(a(given), rule, "{given}");
     }
 }
+
+#[test]
+fn only_a_read_only_mcp_tool_is_quiet() {
+    let quiet = |category| {
+        let e = extract("mcp__gh__list", category, &json!({}), &at());
+        e.actions[0].quiet
+    };
+    assert!(quiet(Some(anybot_tools::MCP_READ_ONLY)));
+    assert!(!quiet(None));
+}

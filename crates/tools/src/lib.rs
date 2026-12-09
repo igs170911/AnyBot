@@ -34,6 +34,7 @@ mod picture;
 mod post_check;
 mod prompt_context;
 mod sandbox;
+mod source;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
 mod tool;
@@ -60,6 +61,7 @@ pub use picture::save_picture;
 pub use post_check::{NoPostCheck, PostCheck};
 pub use prompt_context::{Carried, MANUAL_MARK, NoContext, PromptContext, split_manual};
 pub use sandbox::{Closed, Hide, NoSandbox, Sandbox, SandboxCall};
+pub use source::{MCP_PREFIX, MCP_READ_ONLY, ToolSource, gate_category};
 pub use tool::{BoxFuture, MAX_RESULT_CHARS, Tool, ToolContext, ToolOutput, clip};
 pub use toolbox::Toolbox;
 pub use zone::{TIMEZONE, host_zone, zone};

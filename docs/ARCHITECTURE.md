@@ -5,7 +5,7 @@
 
 ## 一、crate 和依賴方向
 
-箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴；`update`（更新）不依賴任何 crate，`server` 用它，`screen`、`stream`、`browser` 用它的 `Stage`／`fetch_pinned` 下載核對釘好的螢幕底層、Cisco 編碼器和 Chromium（同一套，不各寫一份）；`legacy`（舊資料匯入）只依賴 `store`，只有 `server` 用它。`embed`（內建嵌入模型）用 `tools` 和 `update` 的 `fetch_pinned`，只有 `server` 用它。
+箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴；`update`（更新）不依賴任何 crate，`server` 用它，`screen`、`stream`、`browser` 用它的 `Stage`／`fetch_pinned` 下載核對釘好的螢幕底層、Cisco 編碼器和 Chromium（同一套，不各寫一份）；`legacy`（舊資料匯入）只依賴 `store`，只有 `server` 用它。`embed`（內建嵌入模型）用 `tools` 和 `update` 的 `fetch_pinned`，只有 `server` 用它。
 這張圖由 `scripts/deps-allowed.json` 擋住（`make check-fast` 裡的 `scripts/check-deps.mjs`）。
 
 ```mermaid
@@ -22,6 +22,7 @@ flowchart TD
   server --> stream
   server --> machine
   server --> flows
+  server --> mcp
   server --> update
   screen --> update
   stream --> update
@@ -44,13 +45,14 @@ flowchart TD
   stream --> tools
   machine --> tools
   flows --> tools
+  mcp --> tools
   tools --> store
   store --> core
   provider --> core
   tools --> core
 ```
 
-（`server`、`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 也直接用 `store` 和 `core`，圖裡省略。）
+（`server`、`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` 也直接用 `store` 和 `core`，圖裡省略。）
 
 ## 二、每個 crate 管什麼
 
@@ -66,6 +68,7 @@ flowchart TD
 | `stream` | 螢幕即時畫面（#518）：`yuv.rs`（RGBA 縮到 ≤1600 寬、轉 I420，用區塊平均不用最近點）、`encoder.rs`（Cisco openh264 用 `openh264` crate 的 libloading 載入，載入時 crate 會核對 Cisco 公佈的 sha256，我們自己沒有 unsafe；`Fixed` 是測試用的固定畫面）、`provision.rs`（釘 2.7.0，從 Cisco 的 `ciscobinary.openh264.org` 下載 `.bz2` 一次放 `<資料夾>/tools/openh264-2.7.0/`，壓縮檔和解開後各核對 sha256）、`feed.rs`（抓畫面→編碼→`Out`，沒變不送、每秒補一張、有人要 key 就重送）、`streams.rs`（一個畫面一個 `Producer`，最後一個觀看者走了就停）、`session.rs`（str0m：瀏覽器的 offer→answer，UDP 埠 7810～7899，一個觀看者一個，PLI 變成要 key 的旗標）。不知道螢幕、機器、HTTP：畫面和位址由 server／手腳交給它 | `crates/stream/src/lib.rs` |
 | `screen` | 螢幕操作（#126）：`computer` 工具（`tool.rs`、`act.rs`、`batch.rs`）、每個 Bot 一份的元件編號和「哪裡變了」（`table.rs`）、遮蔽卡號和驗證碼（`redact.rs`）、畫面像素和 PNG（`frame.rs`）；底層藏在 `Backend`（`backend.rs`）後面，`test_support.rs` 是 CI 用的假螢幕。每個動作先問權限閘（帶程式名稱、視窗標題、按鈕上的字）再送給底層；底層由 `provision.rs` 找（安裝檔旁的或下載到 `<資料夾>/tools/`，釘版本、核對 sha256，不用 sudo），`prepared.rs` 沒準備好就說原因。底層是 cua-driver 0.53.0（Linux／Mac 是 tar.gz、Windows 是 zip，解開放在 `tools/0.53.0/<檔名>.d/`，核對的是壓縮檔的 sha256）。**cua-driver 自己固定把設定和快取放在 `~/.cua-driver`（0.53.0 的環境變數改不掉）**：AnyBot 啟動它時先執行 `telemetry disable`；移除 AnyBot 時使用者可以刪掉那個資料夾，裡面沒有 AnyBot 的資料。對外連線只有下載底層一次。即時畫面用的 `live.rs`（把網頁的點擊和按鍵換成動作）和 `Backend::live()` 也在這裡；`live()` 在 Linux／Mac 用快速的看（`shoot.rs` 的 `Shoot`：wlroots 用 `wlr_shot.rs` 的 screencopy、X11 用 GetImage、Mac 用 `mac_shot.rs` 的 ScreenCaptureKit），沒有才退回 cua 的截圖。**按的人是我們自己**（`input.rs` 的 `Input`）：Linux 用 wlroots 虛擬裝置或 XTest，Mac 用 Quartz 事件（`mac_input.rs`、按鍵表 `mac_keys.rs`），等於真的滑鼠和鍵盤，Dock、選單列、桌面、拖曳都按得到；只有 Windows 由 cua 自己按。cua 在 Mac 和 Linux 只負責看（截圖、元件、視窗） | `crates/screen/src/lib.rs` |
 | `machine` | 多機（#124）：機器和能力（`caps.rs`）、手腳和主機之間的訊息（`proto.rs`）、配對與 TLS 指紋、心跳、重連、遠端執行器、`use_machine`；`anybot join` 用同一個執行檔當手腳。手腳上的工具可以問主機的權限閘（`Ask`／`Answer`，螢幕工具用它帶程式名稱和按鈕字），主機可以叫手腳重新檢查能力（`Recheck`，螢幕底層下載重試）。主機在手腳每次連上和刪 Bot 時告訴它現在有哪些 Bot（`Bots{alive}`），手腳刪掉其他 Bot 的瀏覽器設定檔（離線的手腳下次連上就刪，不用另外記）。對外連線只有手腳連主機（WebSocket over TLS，只認配對時記下的憑證）；SQL 在 `store/src/machines.rs` | `crates/machine/src/lib.rs` |
+| `mcp` | 外接 MCP 伺服器（MCP 用戶端，#pmcp）：用官方 SDK `rmcp` 3.12.1（只開 client、子行程 stdio、streamable HTTP；釘死版本是因為協定還在動，不自己寫是因為 SSE、重連、版本協商都已經有現成的）。`Mcp`（`manager.rs`）每個伺服器一個 `Slot`（`slot.rs`）：第一次有 Bot 要用才連、斷了或失敗後隔 2 秒起、每次加倍到 60 秒再試、`notifications/tools/list_changed` 之後下次用到重讀 `tools/list`；設定一變就換新的 Slot。stdio 伺服器用設定的指令、參數、環境變數直接啟動（不經 shell；環境變數在主機的之外再加設定的）。設定裡的值可以是 `{"secret": 編號}`，連線時才經 `Secrets`（server 用金鑰庫實作）打開。每個工具變成 `mcp__<伺服器>__<工具>`（`name.rs`：只留 `[a-zA-Z0-9_-]`、最長 64、改過名的加雜湊尾巴、伺服器那段不含連續兩個底線），`readOnlyHint` 為真的 `kind()` 是 `read`、其他是 `run`，包在權限閘的 `guarded` 後面；結果 `output.rs`：文字照留、第一張圖像截圖一樣存成對話的檔案、resource 變短文字、structuredContent 在沒有文字時變 JSON、isError 變錯誤。是 tools 的 `ToolSource`，`Toolbox::offered` 把有連到這隻 Bot 的、啟用中的伺服器的工具加進去（外接 Agent 的 AnyBot 橋本來就列 offered 的工具，自動拿得到）。權限閘：agent 對 `readOnlyHint` 的 MCP 工具把類別換成 `mcp_read`（`tools/source.rs` 的 `gate_category`），閘對沒有規則的這種呼叫放行（擋和問的規則仍然算）；其他 MCP 工具照一般「沒有規則就問」，核准卡的「一律允許」草擬 `mcp call <伺服器>/<工具>`。SQL 在 `store/src/mcp.rs`（遷移 0070）；HTTP 在 `server/src/api/mcp.rs`。`bin/fake_mcp_server.rs` 是測試用的假伺服器。對外連線：本機子行程、使用者填的網址 | `crates/mcp/src/lib.rs` |
 | `flows` | 工作流（wiki 18，#128）：圖的型別和規則（`graph.rs`：卡片、連線、註解；連線不連自己、不重複、不連回觸發、不繞圈；`graph/order.rs`：觸發到得了的卡、只看連線的拓撲順序＝第 k 步）、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、停止、中斷後接著跑）。Bot 做事和問模型透過 `Hands` 介面，由 server 用 `Agent` 實作（一般的 `send_with`＋等這一輪結束，沒有第二個迴圈）。執行只寫事件（`flow.run`／`flow.step`），`store/src/flows/runs.rs` 在寫入時算出 `flow_runs`／`flow_steps`。`server/src/flow_hands.rs` 是 `Hands` 的實作（Bot 卡＝那個 Bot 新開一段對話的一輪、等 `Agent::turn_end`；模型卡＝`GatewayAsk::ask_model`），HTTP 在 `server/src/api/flows.rs`（工作流、版本）和 `flow_runs.rs`（執行、執行紀錄、停止、繼續、接著跑、試跑）；伺服器啟動時 `Flows::boot` 把被中斷的執行標「中斷」。定時（wiki 17，#130）：`schedule.rs` 時間規則（純計算，照舊版 `routines.rs`），`timer.rs` 定時器（時鐘從外面給；背景工作表 `jobs` 記下一次、連續失敗、暫停；到點用同一個引擎 `Flows::run(By::Schedule)`；電腦睡著或 AnyBot 沒開而過了的時間，醒來只跑一次一般的排程，不分遲到或錯過；暫停寫 `flow.schedule`；不是工作流的背景工作用 `timer/other.rs` 的 `OtherJob` 掛在同一個定時器和 `jobs` 表，例如每天的備份），server 開機時在 `Flows::boot` 之後起定時器；`server/src/api/flow_schedule.rs` 是暫停／繼續和「下一次」（`GET /api/flows/{id}` 的 `schedule`），排程開的對話標題「〔排程〕名稱 日期」在 `flow_hands.rs`。Bot 用的 `workflow` 工具（#132）在 `tool.rs`（`tool/edit.rs` 加步驟、改、刪、連線、便利貼；`tool/layout.rs` Bot 的卡排成一列、手擺過的不重排；給模型的字在 `tool_words.rs`）：存檔走同一張 `flows` 表，改之前留一版（reason＝bot），寫的 `flow.changed` 帶 Bot、對話和改到的卡片（`touched`），畫布旁邊的聊天靠它跳過去、亮卡片；引擎在 Agent 之後才做好，server 用 `WorkflowTool::bind` 交給它。SQL 在 `store/src/flows.rs`、`store/src/jobs.rs` | `crates/flows/src/lib.rs` |
 | `update` | 更新（wiki 16 FR-set-26、27，#138）：發行清單 `latest.json`＋`latest.json.sig`（Ed25519，公鑰編進程式 `keys.rs`；debug 建置另外信任公開的測試金鑰）、版本比較、從「更新來源」下載並邊下載邊核對 sha256（`Stage`：手腳從主機收檔也用它）、驗過才跑一次 `anybot __anybot_version`、換掉執行檔（舊的留 `updates/before/`）、`updates/pending.json`／`failed.json` 標記；`sign-release` 做清單和金鑰。主機那一側在 `server/src/update.rs`（檢查、每天的 `OtherJob`、安裝：#135 的備份→換檔→#134 的重新啟動；新版起不來 app 呼叫 `back_out` 換回舊的）。手腳跟著更新（FR-set-27）：`POST /api/machines/update` → `Hub::want_update` 斷開那台 → 它重新打招呼時 hub 回 `Msg::Update`（清單＋簽章）並用二進位幀（`UPDATE_BYTES`）傳那台系統的程式（`server/src/update/hands.rs` 的 `HandSource` 從自己版本的清單取檔）→ 手腳的 `HandUpdate` 自己驗簽章、sha256、試跑再換（Mac 重放 `AnyBot Hand.app` 並簽名）→ `anybot join --data` 同一個 PID 重新執行。在版本比對之前做，所以協定不相容的手腳也更新得了。安裝器（#467）用同一份清單格式。只連使用者設定的更新來源 | `crates/update/src/lib.rs` |
 | `legacy` | 舊資料匯入（wiki 22，#136）：只讀舊版的資料夾、不寫任何東西（FR-mig-9）。`read()` 讀 `state.json`（`state.rs`，欄位全部可有可無）、用舊金鑰（`seal.rs`：資料夾的 `vault.key`，再來是系統鑰匙圈 `secret-tool`／`security`，照舊版）解開 `enc:v1:`（AES-256-GCM，AAD `anybot-state-v1`；`vault.bin` 是 `anybot-vault-v1`）、把聊天三處（`chats/bot-N.json`、`chats/threads/`、`chats/archive/`，`state.json` 內嵌的優先）合成一段段對話（`chats.rs`，工具呼叫只留一行）、Bot 和模型服務換成新版的說法（`convert.rs`）、技能／頁面／MCP／保險庫／只匯出的東西／不搬的東西（`extras.rs`）；舊的 `memory.db` 由 `store/src/legacy.rs` 複製到新版資料夾再讀。結果是純資料 `Old`（打開的金鑰包在 `Secret`，印不出來）和預覽 `Preview`（只有數量）；寫進新版在 `server/src/import/`：`POST /api/import`（`api/import.rs`）→ #135 的 `back_up` → 背景的 `make::Job`（模型服務＋金鑰用新主金鑰重新加密、Bot 走 `import_bot` 的 pack 路徑且一律「照規則」、對話用 `append_all` 一段一次寫進 `chat.imported` 事件、記憶用 memory 的 `notes::save`、技能用 skills 的 `pending::stage` 等確認卡、頁面／MCP／匯出／報告寫成產出檔）；每建一筆記進 `import_items`（`store/src/imports.rs`，遷移 0066），失敗或開機時發現沒做完的批次照對照表全部撤銷（`import/undo.rs`），同一個資料夾再匯一次照對照表略過。`test_support.rs` 照使用者實際用量做一個舊格式資料夾 | `crates/legacy/src/lib.rs` |

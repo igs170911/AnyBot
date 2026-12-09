@@ -49,6 +49,9 @@ pub struct Action {
     /// A login about to be filled in on a site that is not in its list
     /// (FR-sec-15): the card warns in red.
     pub phishing: bool,
+    /// With no rule about it the call runs without asking: an MCP tool that says it only reads.
+    /// A rule that blocks or asks still counts.
+    pub quiet: bool,
 }
 
 impl Action {
@@ -63,6 +66,7 @@ impl Action {
             block_only: false,
             each_time: false,
             phishing: false,
+            quiet: false,
         }
     }
 }
@@ -256,9 +260,11 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
             out.actions.push(a);
         }
         (name, _) if name.starts_with("mcp__") => {
-            let rest = name.trim_start_matches("mcp__");
+            let rest = name.strip_prefix("mcp__").unwrap_or(name);
             let target = rest.replacen("__", "/", 1);
-            out.actions.push(Action::new("mcp", "call", target));
+            let mut a = Action::new("mcp", "call", target);
+            a.quiet = category == Some(anybot_tools::MCP_READ_ONLY);
+            out.actions.push(a);
         }
         (name, _) => out
             .actions
