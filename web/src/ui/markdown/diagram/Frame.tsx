@@ -30,7 +30,7 @@ export type FrameTools = {
 };
 
 /** What a frame can hold: the drawn blocks, the interactive widget and the screen of an MCP App. */
-export type FrameKind = DiagramKind | "widget" | "app";
+export type FrameKind = DiagramKind | "widget" | "mcp-app";
 
 const LOOK: Record<FrameKind, [LucideIcon, Key]> = {
   mindmap: [Network, "ui.md.mindmap"],
@@ -38,7 +38,7 @@ const LOOK: Record<FrameKind, [LucideIcon, Key]> = {
   chart: [ChartColumn, "ui.md.chart"],
   mermaid: [Shapes, "ui.md.diagram"],
   widget: [LayoutDashboard, "ui.md.widget"],
-  app: [AppWindow, "ui.md.app"],
+  "mcp-app": [AppWindow, "ui.md.app"],
 };
 
 function ToolButton(props: {

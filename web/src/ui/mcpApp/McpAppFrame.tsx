@@ -213,7 +213,7 @@ export function McpAppFrame(props: {
   return (
     <div className="md mcp-app">
       <DiagramFrame
-        kind="app"
+        kind="mcp-app"
         code=""
         lang="html"
         label={label}
