@@ -279,7 +279,7 @@ export const err = {
   rule_send: "照樣送出",
   rule_rewrite: "請它重寫",
   rule_note_traditional: "回答一律轉成繁體",
-  rule_note_unverified: "沒驗證就標記",
+  rule_note_unverified: "改了沒確認就退回去確認",
   note_switch_continue: "改用 {to} 繼續（{from}：{reason}）",
   reason_auth_invalid: "金鑰不能用",
   reason_quota_exceeded: "額度用完了",

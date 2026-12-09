@@ -98,7 +98,7 @@ export const gateZh = {
     readonly: "只看不改",
     public_web: "公開網頁",
     traditional: "回答一律轉成繁體",
-    unverified: "改了東西沒驗證就標記",
+    unverified: "改了東西沒確認就退回去確認",
     harmless: "無害的內建工具",
     bots: "找別的 Bot 幫忙",
   },

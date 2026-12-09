@@ -2,7 +2,8 @@
 //! to be written again (twice at most), asks the user, or only marks it.
 
 use anybot_core::{
-    MAX_MODEL_ASKS, MAX_RETRIES, TextRule, coded, model_question, model_says_yes, rewrite_hint,
+    MAX_MODEL_ASKS, MAX_RETRIES, TextRule, VERIFY_HINT, coded, model_question, model_says_yes,
+    rewrite_hint,
 };
 use anybot_provider::{Message, Role};
 use anybot_tools::{ModelAsk, Permit, ToolContext};
@@ -118,7 +119,13 @@ impl Turn<'_> {
         self.replies.held.clear();
         self.replies.raw.truncate(self.replies.mark);
         self.record_step().await?;
-        let text = said.unwrap_or_else(|| rewrite_hint(&label_for_model(r)));
+        let text = said.unwrap_or_else(|| {
+            if r.note == "@unverified" {
+                VERIFY_HINT.to_owned()
+            } else {
+                rewrite_hint(&label_for_model(r))
+            }
+        });
         self.emit("loop.hint", json!({ "text": text })).await?;
         self.messages.push(Message::text(Role::User, text));
         self.prompt_dirty = true;

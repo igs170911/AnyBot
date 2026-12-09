@@ -35,6 +35,9 @@ pub fn rewrite(rule: &str) -> String {
     format!("【規則】你剛才的回答違反了這條規則：{rule}。請照規則重寫整個回答，不要提到這件事。")
 }
 
+/// What the model is told when the answer reports a change nobody looked at again.
+pub const VERIFY_HINT: &str = "【規則】你改了東西，但之後沒有回頭確認結果。現在用工具看一次（截圖、讀頁面、讀回檔案、跑一次指令），確認對了再回報，回報時附上你看到的證據；真的沒辦法確認，就在最後一行寫「沒驗證：…」。不要提到這條規則。";
+
 /// The system text and the user text of the question that asks the model whether a rule applies
 /// to an answer (the last resort block, FR-rule-3).
 pub fn model_question(criterion: &str, answer: &str) -> (String, String) {
