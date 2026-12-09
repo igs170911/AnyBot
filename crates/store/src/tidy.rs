@@ -195,7 +195,14 @@ impl Db {
         }
         out.squeezed = self.rounds(|c| crate::pack::pack_old(c, BATCH)).await?;
         if self.read(pack_due).await? {
-            self.write(|c| Ok(c.execute_batch("VACUUM")?)).await?;
+            // packing writes the whole file through the log: empty the log too, or it
+            // stays as big as the file it just made smaller
+            self.write(|c| {
+                c.execute_batch("VACUUM")?;
+                c.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+                Ok(())
+            })
+            .await?;
             out.packed = true;
         }
         Ok(out)
