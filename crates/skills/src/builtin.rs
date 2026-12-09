@@ -185,12 +185,27 @@ mod tests {
             assert!(p.meta.manual, "{name}");
             assert!(KEYS.contains(&name));
         }
-        let goal = std::fs::read_to_string(format!(
-            "{}/builtin/goal/SKILL.md",
-            env!("CARGO_MANIFEST_DIR")
-        ))
-        .unwrap();
-        assert!(goal.contains("目標：") && goal.contains("work_notes"));
+        let read = |name: &str| {
+            std::fs::read_to_string(format!(
+                "{}/builtin/{name}/SKILL.md",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap()
+        };
+        // the marks and messages the engine reads (crates/agent/src/goal_words.rs) are written as it reads them
+        let goal = read("goal");
+        assert!(
+            goal.contains("- [ ] 目標：")
+                && goal.contains("- [ ] 驗收：")
+                && goal.contains("不做：")
+        );
+        assert!(goal.contains("work_notes"));
+        let plan = read("plan");
+        assert!(plan.contains("- [ ] 計畫目標：") && plan.contains("- [ ] 驗收："));
+        assert!(plan.contains("send=\"照這個計畫做\"") && plan.contains("'計畫要改：'"));
+        assert!(read("check").contains("驗收"));
+        let designer = read("bot-designer");
+        assert!(designer.contains("- [ ] 目標：") && designer.contains("- [ ] 驗收："));
     }
 
     // FR-skill-7

@@ -8,6 +8,9 @@ use serde_json::Value;
 const MOST_CALLS: usize = 40;
 const ARGS_CHARS: usize = 160;
 const RESULT_CHARS: usize = 300;
+/// The newest results are kept longer: they are usually the proof (a trial answer, the page read back).
+const NEWEST_RESULTS: usize = 5;
+const NEWEST_CHARS: usize = 1500;
 /// Most characters of the answers before a /check.
 const BEFORE_CHARS: usize = 1500;
 /// Pictures given to the check, the newest first.
@@ -25,7 +28,7 @@ fn clip(s: &str, n: usize) -> String {
     out
 }
 
-fn line_of(e: &Event) -> Option<String> {
+fn line_of(e: &Event, long: bool) -> Option<String> {
     let b = body(e);
     let name = b["name"].as_str().unwrap_or_default();
     match e.data.kind.as_str() {
@@ -36,7 +39,8 @@ fn line_of(e: &Event) -> Option<String> {
         "tool.finished" => {
             let outcome = b["outcome"].as_str().unwrap_or_default();
             let text = b["text"].as_str().unwrap_or_default().replace('\n', " ");
-            Some(format!("← {name} {outcome}: {}", clip(&text, RESULT_CHARS)))
+            let n = if long { NEWEST_CHARS } else { RESULT_CHARS };
+            Some(format!("← {name} {outcome}: {}", clip(&text, n)))
         }
         _ => None,
     }
@@ -44,10 +48,21 @@ fn line_of(e: &Event) -> Option<String> {
 
 /// The tool calls and results of turn `turn`, one line each, the newest [`MOST_CALLS`] calls.
 pub(crate) fn record(events: &[Event], turn: i64) -> String {
-    let lines: Vec<String> = events
+    let mine: Vec<&Event> = events
         .iter()
         .filter(|e| e.data.turn_id == Some(turn))
-        .filter_map(line_of)
+        .collect();
+    let results = mine
+        .iter()
+        .filter(|e| e.data.kind == "tool.finished")
+        .count();
+    let mut seen = 0;
+    let lines: Vec<String> = mine
+        .into_iter()
+        .filter_map(|e| {
+            seen += usize::from(e.data.kind == "tool.finished");
+            line_of(e, seen + NEWEST_RESULTS > results)
+        })
         .collect();
     let skip = lines.len().saturating_sub(MOST_CALLS * 2);
     lines[skip..].join("\n")
@@ -142,6 +157,18 @@ mod tests {
             "→ browser {\"action\":\"screenshot\"}\n← browser done: 標題：Hi 第二行"
         );
         assert!(record(&log(), 1).is_empty());
+        // only the newest results are kept long
+        let long = "字".repeat(RESULT_CHARS + 10);
+        let mut many = Vec::new();
+        for i in 0..=NEWEST_RESULTS as u64 {
+            let b = json!({ "name": "read_file", "outcome": "done", "text": long });
+            many.push(ev(i, Some(3), "tool.finished", &b));
+        }
+        let lines: Vec<String> = record(&many, 3).lines().map(str::to_owned).collect();
+        assert!(
+            lines[0].ends_with('…') && !lines[1].ends_with('…'),
+            "{lines:?}"
+        );
         assert_eq!(pictures(&log(), 2), ["f1"]);
         assert!(pictures(&log(), 1).is_empty());
     }
