@@ -19,13 +19,17 @@ fn is_command(r: &Run) -> bool {
 }
 
 /// Calls that change something: writing a file, running a command, a click, typing or sending on
-/// a page.
+/// a page or on the screen.
 fn changes(r: &Run) -> bool {
     match r.name.as_str() {
         "edit_file" | "shell" | "terminal" => true,
         "browser" => matches!(
             r.action.as_deref(),
-            Some("click" | "type" | "submit" | "upload")
+            Some("click" | "type" | "press" | "submit" | "upload")
+        ),
+        "computer" => matches!(
+            r.action.as_deref(),
+            Some("click" | "type" | "key" | "drag" | "long_press" | "open_app" | "batch")
         ),
         _ => false,
     }
@@ -35,8 +39,9 @@ fn changes(r: &Run) -> bool {
 /// photographing a page again.
 fn looks(r: &Run) -> bool {
     match r.name.as_str() {
-        "read_file" | "list_dir" | "search" => true,
-        "browser" => matches!(r.action.as_deref(), Some("read" | "screenshot")),
+        "read_file" | "list_dir" | "search" | "web_fetch" => true,
+        "browser" => matches!(r.action.as_deref(), Some("read" | "screenshot" | "wait")),
+        "computer" => matches!(r.action.as_deref(), Some("screenshot" | "zoom" | "wait")),
         _ => false,
     }
 }
@@ -125,5 +130,30 @@ mod tests {
             !unverified(&[run("browser", Some("open"), true)], "ok"),
             "opening a page changes nothing"
         );
+    }
+
+    // FR-rule-18
+    #[test]
+    fn the_screen_is_checked_by_looking_at_it_again() {
+        for act in ["click", "type", "key", "drag", "batch", "open_app"] {
+            let c = run("computer", Some(act), true);
+            assert!(unverified(std::slice::from_ref(&c), "ok"), "{act}");
+            for look in ["screenshot", "zoom", "wait"] {
+                assert!(
+                    !unverified(&[c.clone(), run("computer", Some(look), true)], "ok"),
+                    "{act} then {look}"
+                );
+            }
+        }
+        assert!(!unverified(&[run("computer", Some("scroll"), true)], "ok"));
+        assert!(!unverified(&[run("computer", Some("hover"), true)], "ok"));
+        let press = run("browser", Some("press"), true);
+        assert!(unverified(std::slice::from_ref(&press), "ok"));
+        assert!(!unverified(
+            &[press, run("browser", Some("wait"), true)],
+            "ok"
+        ));
+        let shell = run("edit_file", None, true);
+        assert!(!unverified(&[shell, run("web_fetch", None, true)], "ok"));
     }
 }

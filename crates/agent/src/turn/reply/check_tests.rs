@@ -171,48 +171,61 @@ async fn the_model_is_asked_as_a_last_resort() {
 
 // FR-rule-18
 #[tokio::test]
-async fn an_answer_after_a_change_nobody_checked_is_marked_and_a_check_clears_it() {
+async fn an_answer_after_a_change_nobody_checked_is_sent_back_once_with_the_verify_hint() {
     use crate::test_support::scripted::Probe;
-    let edit = Probe::ok("edit_file");
-    let read = Probe::ok("read_file");
-    let tools: Vec<std::sync::Arc<dyn anybot_tools::Tool>> = vec![edit, read];
-    let l = lp("reply-unverified", tools, None, |r| match results_in(r) {
-        0 => Reply::calls(&[("c1", "edit_file", json!({}))]),
-        _ => Reply::text("做好了"),
+    let tools: Vec<std::sync::Arc<dyn anybot_tools::Tool>> = vec![Probe::ok("edit_file")];
+    let l = lp("reply-unverified", tools, None, |r| {
+        if all_text(r, Role::User).contains("回頭確認") {
+            return Reply::text("做好了\n沒驗證：沒讀回來");
+        }
+        match results_in(r) {
+            0 => Reply::calls(&[("c1", "edit_file", json!({}))]),
+            _ => Reply::text("做好了"),
+        }
     })
     .await;
     l.say("m1", "改一下").await;
     l.wait("turn.ended", 1).await;
-    assert!(has_note(&l, "rule_unverified").await);
+    let hints = l.bodies("loop.hint").await;
+    assert_eq!(hints.len(), 1);
+    assert!(hints[0]["text"].as_str().unwrap().contains("回頭確認"));
+    let done = l.bodies("text.done").await.pop().unwrap();
+    assert!(done["text"].as_str().unwrap().contains("沒驗證："));
     let rules = l.db.gate_text_rules(l.bot).await.unwrap();
     assert!(rules.iter().any(|r| r.note == "@unverified" && r.hits == 1));
-    // the same turn with the file read back is not marked
+}
+
+// FR-rule-18
+#[tokio::test]
+async fn a_click_with_no_look_is_sent_back_and_a_screenshot_after_it_is_not() {
+    use crate::test_support::scripted::Probe;
+    let l = lp(
+        "reply-click",
+        vec![Probe::ok("computer")],
+        None,
+        |r| match results_in(r) {
+            0 => Reply::calls(&[("c1", "computer", json!({"action": "click"}))]),
+            _ => Reply::text("好了"),
+        },
+    )
+    .await;
+    l.say("m1", "按一下").await;
+    l.wait("turn.ended", 1).await;
+    assert!(!l.bodies("loop.hint").await.is_empty());
+    // the same turn with a screenshot after the click goes out as it is
     let l2 = lp(
-        "reply-verified",
-        vec![Probe::ok("edit_file"), Probe::ok("read_file")],
+        "reply-click-looked",
+        vec![Probe::ok("computer")],
         None,
         |r| match results_in(r) {
-            0 => Reply::calls(&[("c1", "edit_file", json!({}))]),
-            1 => Reply::calls(&[("c2", "read_file", json!({}))]),
-            _ => Reply::text("做好了"),
+            0 => Reply::calls(&[("c1", "computer", json!({"action": "click"}))]),
+            1 => Reply::calls(&[("c2", "computer", json!({"action": "screenshot"}))]),
+            _ => Reply::text("好了"),
         },
     )
     .await;
-    l2.say("m1", "改一下").await;
+    l2.say("m1", "按一下").await;
     l2.wait("turn.ended", 1).await;
+    assert!(l2.bodies("loop.hint").await.is_empty());
     assert!(!has_note(&l2, "rule_unverified").await);
-    // and an answer that says it is not marked either
-    let l3 = lp(
-        "reply-said",
-        vec![Probe::ok("edit_file")],
-        None,
-        |r| match results_in(r) {
-            0 => Reply::calls(&[("c1", "edit_file", json!({}))]),
-            _ => Reply::text("做好了\n沒驗證：沒讀回來"),
-        },
-    )
-    .await;
-    l3.say("m1", "改一下").await;
-    l3.wait("turn.ended", 1).await;
-    assert!(!has_note(&l3, "rule_unverified").await);
 }
