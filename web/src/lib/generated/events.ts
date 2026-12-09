@@ -60,6 +60,8 @@ export type WorkNotesBody = { text: string };
 export type ContextCollapsedBody = { before_seq: number };
 /** `context.summary` (v1): everything before a point was summarised */
 export type ContextSummaryBody = { text: string; keep_from_seq: number; recent_user: string[]; state: string | null; manual?: boolean | null };
+/** `goal.verdict` (v1): the independent check of a goal or of /check: passed or not, and what is missing */
+export type GoalVerdictBody = { scope: "goal" | "check"; passed: boolean; gaps: string[]; round: number; needs_person?: boolean | null; unclear?: boolean | null };
 /** `gate.decided` (v1): the permission gate let a call run or blocked it */
 export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string };
 /** `gate.asked` (v1): the permission gate asks the person (approval card) */
@@ -213,6 +215,7 @@ export type EventBodies = {
   "work.notes": WorkNotesBody;
   "context.collapsed": ContextCollapsedBody;
   "context.summary": ContextSummaryBody;
+  "goal.verdict": GoalVerdictBody;
   "gate.decided": GateDecidedBody;
   "gate.asked": GateAskedBody;
   "gate.answered": GateAnsweredBody;
@@ -309,6 +312,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "work.notes": 1,
   "context.collapsed": 1,
   "context.summary": 1,
+  "goal.verdict": 1,
   "gate.decided": 1,
   "gate.asked": 1,
   "gate.answered": 1,

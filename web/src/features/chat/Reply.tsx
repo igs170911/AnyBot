@@ -10,6 +10,7 @@ import { AskedLine } from "./AskedLine";
 import { stepsSummary } from "./activity";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { FileCards } from "./FileCards";
+import { GoalVerdictLine } from "./GoalVerdictLine";
 import { ResumeCard, TurnCard } from "./LoopCards";
 import { MarginNotes } from "./MarginNotes";
 import { MemoryUsed } from "./MemoryUsed";
@@ -136,6 +137,7 @@ export function Reply(props: {
       )}
       <ScheduleSteps steps={shown.steps} threadId={props.threadId} />
       <AskedLine steps={shown.steps} />
+      <GoalVerdictLine verdict={shown.verdict} />
       {ops && card ? (
         <TurnCard
           card={card}

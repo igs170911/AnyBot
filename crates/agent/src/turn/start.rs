@@ -41,6 +41,7 @@ pub(crate) async fn run(
     let (tools, bots) = offered(agent, who, voice.is_some()).await?;
     let replies = super::reply::Replies::load(db, who, thread.id).await?;
     let zone = anybot_tools::zone(db).await;
+    let goal = super::goal_end::GoalRun::new(agent.work_notes(thread.id).await?);
     let mut turn = Turn {
         agent,
         thread,
@@ -83,11 +84,12 @@ pub(crate) async fn run(
         rescue: Rescue::default(),
         strip: false,
         hints: Vec::new(),
-        replies,
         cut: (false, 0),
         go_on: 0,
-        goal_idle: (0, 0),
+        goal,
         forced: Vec::new(),
+        mode: crate::goal::mode::mode_of(&replies.user, voice.is_some()),
+        replies,
     };
     turn.reload().await?;
     let result = turn.go().await;

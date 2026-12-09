@@ -298,6 +298,8 @@ export const err = {
   note_nobody_answered: "沒有人回應，這一輪先結束了",
   stuck_stopped: "卡住了（{why}），已停止",
   stuck_goal_idle: "目標還沒達成，但它連續幾次停下來都沒有動作",
+  stuck_goal_verify: "驗收連續幾次都沒過",
+  stuck_goal_person: "驗收說接下來要你來做（登入、驗證碼、付款或要你決定）",
   stuck_same_call: "連續呼叫同一個工具、參數也一樣",
   stuck_same_error: "連續得到同一種錯誤",
   stuck_no_analysis: "卡住了，但沒能請模型整理（{why}）",

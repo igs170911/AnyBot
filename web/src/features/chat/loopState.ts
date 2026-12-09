@@ -9,6 +9,7 @@ import type {
   StepLine,
   ToolState,
 } from "../../lib/chatTypes";
+import type { GoalVerdict } from "../../lib/generated/api";
 import type { ChatState } from "./chatState";
 
 type Body = Record<string, unknown>;
@@ -77,6 +78,18 @@ export function cardOf(b: Body): LoopCard | null {
     why: str(b.why),
     methods: Array.isArray(b.methods) ? b.methods.map(str) : [],
     need: str(b.need),
+  };
+}
+
+/** The check of the goal a `goal.verdict` event says. */
+export function verdictOf(b: Body): GoalVerdict {
+  return {
+    scope: b.scope === "check" ? "check" : "goal",
+    passed: b.passed === true,
+    gaps: Array.isArray(b.gaps) ? b.gaps.map(str) : [],
+    round: num(b.round) || 1,
+    needs_person: b.needs_person === true,
+    unclear: b.unclear === true,
   };
 }
 
@@ -163,6 +176,14 @@ export function applyLoopEvent(
             detail: (b.detail as StepDetail | undefined) ?? null,
             duration_ms: num(b.duration_ms),
           })),
+        })),
+      };
+    case "goal.verdict":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          verdict: verdictOf(b),
         })),
       };
     case "loop.paused":

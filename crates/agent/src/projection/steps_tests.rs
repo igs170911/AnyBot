@@ -308,3 +308,27 @@ fn a_step_knows_how_much_text_was_said_before_it_in_page_units() {
     assert_eq!(step(&v, "c1").at, Some(4));
     assert_eq!(step(&v, "c2").at, Some(7));
 }
+
+#[test]
+fn the_latest_check_of_the_goal_is_the_turns_verdict() {
+    let v = view(vec![
+        (
+            "goal.verdict",
+            json!({"scope": "goal", "passed": false, "gaps": ["沒有截圖"], "round": 1}),
+        ),
+        (
+            "goal.verdict",
+            json!({"scope": "goal", "passed": true, "gaps": [], "round": 2}),
+        ),
+    ]);
+    let got = v.verdict.unwrap();
+    assert!(got.passed && got.gaps.is_empty() && got.round == 2 && !got.unclear);
+    let v = view(vec![(
+        "goal.verdict",
+        json!({"scope": "check", "passed": false, "gaps": ["要登入"], "round": 1, "needs_person": true}),
+    )]);
+    let got = v.verdict.unwrap();
+    assert_eq!((got.scope.as_str(), got.needs_person), ("check", true));
+    assert_eq!(got.gaps, ["要登入"]);
+    assert!(view(Vec::new()).verdict.is_none());
+}

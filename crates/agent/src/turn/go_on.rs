@@ -24,12 +24,9 @@ pub(super) const GOAL_IDLE: u32 = 4;
 
 /// The goal set with /goal, while it is an open item of the notes (#goal: done to the end, it does not stop).
 pub(super) fn open_goal(notes: Option<&str>) -> Option<String> {
-    open_items(notes?, usize::MAX).into_iter().find_map(|l| {
-        crate::words::GOAL_PREFIX
-            .iter()
-            .find_map(|p| l.strip_prefix(p))
-            .map(|g| g.trim().to_owned())
-    })
+    crate::goal::notes::goal(notes?)
+        .filter(|g| !g.ticked)
+        .map(|g| g.text)
 }
 
 /// The hint that sends the model on, when its answer `said` is not the end of the work.

@@ -1,5 +1,5 @@
-//! The tool steps, the pause cards and the resume list of a turn, projected
-//! from its `tool.*`, `loop.*` and `turn.ended` events.
+//! The tool steps, the pause cards, the check of the goal and the resume list of a turn, projected
+//! from its `tool.*`, `loop.*`, `goal.verdict` and `turn.ended` events.
 
 use anybot_store::Event;
 use serde::Serialize;
@@ -18,6 +18,42 @@ pub struct LoopView {
     pub card: Option<Card>,
     /// The tools of an interrupted turn.
     pub resume: Vec<ResumeTool>,
+    /// The latest check of the goal or of /check this turn ran, if it ran one.
+    #[ts(optional = nullable)]
+    pub verdict: Option<GoalVerdict>,
+}
+
+/// What the independent check of a goal (or of /check) decided: one line under the answer.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
+pub struct GoalVerdict {
+    /// `goal` or `check`.
+    #[ts(type = "\"goal\" | \"check\"")]
+    pub scope: String,
+    pub passed: bool,
+    /// What is still missing, one line each.
+    pub gaps: Vec<String>,
+    /// Which check of the turn it was (from 1).
+    pub round: u32,
+    /// Only the person can get it past what blocks it.
+    pub needs_person: bool,
+    /// The check gave no verdict.
+    pub unclear: bool,
+}
+
+fn verdict_of(b: &Value) -> GoalVerdict {
+    let flag = |k: &str| b.get(k).and_then(Value::as_bool) == Some(true);
+    GoalVerdict {
+        scope: text(b, "scope"),
+        passed: flag("passed"),
+        gaps: list(b, "gaps"),
+        round: b
+            .get("round")
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .unwrap_or(1),
+        needs_person: flag("needs_person"),
+        unclear: flag("unclear"),
+    }
 }
 
 /// One tool the Bot called: a line under 「顯示步驟」.
@@ -139,6 +175,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
         steps,
         card,
         resume,
+        verdict,
     } = &mut **looped;
     let b = body(e);
     let id = text(&b, "id");
@@ -182,6 +219,7 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
                 s.duration_ms = b.get("duration_ms").and_then(Value::as_u64);
             }
         }
+        "goal.verdict" => *verdict = Some(verdict_of(&b)),
         "loop.paused" => *card = card_of(&b),
         "loop.resolved" => *card = None,
         "gate.asked" => *card = Some(Card::Approve(b)),

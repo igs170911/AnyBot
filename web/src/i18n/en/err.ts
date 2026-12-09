@@ -332,6 +332,9 @@ export const err: Messages["err"] = {
   stuck_stopped: "Stuck ({why}); stopped",
   stuck_goal_idle:
     "The goal is not reached, and it stopped several times in a row without doing anything",
+  stuck_goal_verify: "The check failed several times in a row",
+  stuck_goal_person:
+    "The check says you need to do the next step (sign in, a code, a payment, or a decision)",
   stuck_same_call:
     "the same tool was called again and again with the same arguments",
   stuck_same_error: "the same kind of error came back again and again",

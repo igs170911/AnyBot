@@ -142,10 +142,15 @@ impl Turn<'_> {
         let gate_call = self.gate_call_of(&call, ask);
         let gate = self.agent.toolbox().gate().clone();
         let mut stop = self.stop.clone();
-        let verdict = tokio::select! {
-            biased;
-            _ = stop.wait_for(|v| *v) => None,
-            v = gate.check(&gate_call) => Some(v),
+        // while a plan is written nothing that acts is allowed (/plan)
+        let refused = self.plan_refusal(&call.name, &ask.args);
+        let verdict = match refused {
+            Some(why) => Some(Verdict::Deny(why)),
+            None => tokio::select! {
+                biased;
+                _ = stop.wait_for(|v| *v) => None,
+                v = gate.check(&gate_call) => Some(v),
+            },
         };
         let (outcome, text, allowed) = match verdict {
             None => ("stopped", "stopped".to_owned(), false),

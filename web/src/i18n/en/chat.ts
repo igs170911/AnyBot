@@ -107,6 +107,14 @@ export const chat: Messages["chat"] = {
     remove: "Delete",
     gone: "This schedule was deleted",
   },
+  verdict: {
+    passed: "Check passed",
+    passedRound: "Check passed (round {n})",
+    failed: "Check not passed",
+    person: "Check: needs you",
+    unclear: "Check gave no result",
+    gaps: "What is missing",
+  },
   steps: {
     label: "Steps",
     waiting: "Waiting for approval",

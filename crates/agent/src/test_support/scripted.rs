@@ -159,9 +159,16 @@ pub fn is_check(r: &Request) -> bool {
         .is_some_and(|m| m.text_joined().contains("YES"))
 }
 
-/// A title, a summary request or the stuck analysis, not a step of the loop.
+/// The independent check of a goal or of /check (its system prompt starts with 【驗收】).
+pub fn is_verify(r: &Request) -> bool {
+    r.messages
+        .first()
+        .is_some_and(|m| m.role == Role::System && m.text_joined().starts_with("【驗收】"))
+}
+
+/// A title, a summary request, the stuck analysis or the check of a goal, not a step of the loop.
 pub fn is_aside(r: &Request) -> bool {
-    if r.max_tokens.is_some() {
+    if r.max_tokens.is_some() || is_verify(r) {
         return true;
     }
     let first = r
