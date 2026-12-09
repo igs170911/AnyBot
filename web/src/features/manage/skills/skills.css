@@ -32,3 +32,66 @@
     text-align: left;
   }
 }
+
+/* MCP connections: layout only */
+.mcp-pairs,
+.mcp-bots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mcp-pair {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.mcp-pair > .ui-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.mcp-pair-kept,
+.mcp-pair-secret {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.mcp-pair-kept {
+  flex: 1;
+}
+
+.mcp-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.mcp-tools li,
+.mcp-tool-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mcp-tool-name {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s1);
+}
+
+@media (max-width: 640px) {
+  .mcp-pair {
+    flex-wrap: wrap;
+  }
+}

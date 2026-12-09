@@ -2,6 +2,7 @@ import { backupsApi } from "./api/backups";
 import { botsApi } from "./api/bots";
 import { historyApi } from "./api/history";
 import { importsApi } from "./api/imports";
+import { mcpApi } from "./api/mcp";
 import { providersApi } from "./api/providers";
 import { settingsApi } from "./api/settings";
 import { skillInstallApi } from "./api/skillInstall";
@@ -32,6 +33,13 @@ export type {
   ImportProgress,
   ImportReport,
 } from "./api/imports";
+export type {
+  McpInput,
+  McpServer,
+  McpStatus,
+  McpTool,
+  McpValue,
+} from "./api/mcp";
 export type {
   AgentInput,
   AgentLevel,
@@ -102,5 +110,6 @@ export const api = {
   ...skillsApi,
   ...skillLibraryApi,
   ...skillInstallApi,
+  mcp: mcpApi,
   ...updateApi,
 };
