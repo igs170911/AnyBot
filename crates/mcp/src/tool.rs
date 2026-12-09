@@ -5,6 +5,7 @@ use std::sync::Arc;
 use anybot_tools::{BoxFuture, Tool, ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
+use crate::app::{self, Origin, UiMeta, ui_meta};
 use crate::output::to_output;
 use crate::slot::Slot;
 use crate::words;
@@ -18,6 +19,10 @@ pub(crate) struct Remote {
     pub input_schema: Value,
     /// `annotations.readOnlyHint`.
     pub read_only: bool,
+    /// Its screen and who may call it (`_meta.ui`).
+    pub ui: UiMeta,
+    /// The entry as the server sent it (a screen is told which tool it shows).
+    pub def: Value,
 }
 
 impl Remote {
@@ -44,6 +49,8 @@ impl Remote {
                 .to_owned(),
             input_schema: schema,
             read_only,
+            ui: ui_meta(v),
+            def: v.clone(),
         })
     }
 }
@@ -88,14 +95,35 @@ impl Tool for McpTool {
     fn run(&self, args: Value, mut ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             let db = ctx.db.clone();
-            let call = self.slot.call(&db, &self.remote.name, args);
+            let call = self.slot.call(&db, &self.remote.name, args.clone());
             let result = tokio::select! {
                 r = call => r,
                 () = ctx.cancelled() => return ToolOutput::error("stopped"),
             };
+            let Some(uri) = self.remote.ui.resource_uri.as_deref() else {
+                return match result {
+                    Ok(v) => to_output(&v, &ctx, true).await,
+                    Err(e) => ToolOutput::error(e.to_string()),
+                };
+            };
+            let origin = Origin {
+                server_id: self.slot.row.id,
+                server: &self.slot.row.name,
+                tool: &self.remote.name,
+                resource_uri: uri,
+            };
             match result {
-                Ok(v) => to_output(&v, &ctx).await,
-                Err(e) => ToolOutput::error(e.to_string()),
+                // a tool with a screen: `structuredContent` is for the screen, the model gets the content
+                Ok(v) => {
+                    let mut out = to_output(&v, &ctx, false).await;
+                    let picture = out.detail.take();
+                    let detail = app::detail(&origin, &args, Some(&v), picture);
+                    out.with_detail(detail)
+                }
+                Err(e) => {
+                    let detail = app::detail(&origin, &args, None, None);
+                    ToolOutput::error(e.to_string()).with_detail(detail)
+                }
             }
         })
     }

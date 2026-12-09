@@ -11,6 +11,7 @@ import { lib } from "./zh/lib";
 import { machines } from "./zh/machines";
 import { manage } from "./zh/manage";
 import { mcp } from "./zh/mcp";
+import { mcpApp } from "./zh/mcpApp";
 import { memory } from "./zh/memory";
 import { models } from "./zh/models";
 import { notify } from "./zh/notify";
@@ -47,6 +48,7 @@ export const zhTW = {
   manage,
   machines,
   mcp,
+  mcpApp,
   memory,
   bots,
   avatar,

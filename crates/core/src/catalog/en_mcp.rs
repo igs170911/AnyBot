@@ -23,4 +23,21 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.mcp_secret_unreadable",
         "Secret {id} in the MCP server setup is missing or cannot be opened",
     ),
+    (
+        "err.mcp_app_tool_refused",
+        "This screen may not call the tool {tool}",
+    ),
+    (
+        "err.mcp_app_confirm",
+        "This screen wants to run {tool}; it needs your yes first",
+    ),
+    (
+        "err.mcp_app_bad_uri",
+        "A screen's address must start with ui://: {uri}",
+    ),
+    (
+        "err.mcp_app_no_page",
+        "The MCP server gave no screen at {uri}",
+    ),
+    ("err.mcp_app_server_off", "This MCP server is switched off"),
 ];

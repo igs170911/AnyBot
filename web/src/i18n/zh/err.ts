@@ -396,5 +396,10 @@ export const err = {
   not_found_mcp: "沒有這個 MCP 伺服器",
   mcp_connect_failed: "連不上這個 MCP 伺服器：{why}",
   mcp_timeout: "MCP 伺服器太久沒回應",
+  mcp_app_tool_refused: "這個畫面不能叫工具 {tool}",
+  mcp_app_confirm: "這個畫面要執行 {tool}，要先經過你同意",
+  mcp_app_bad_uri: "畫面的網址要用 ui:// 開頭：{uri}",
+  mcp_app_no_page: "MCP 伺服器沒有給出畫面：{uri}",
+  mcp_app_server_off: "這個 MCP 伺服器已經關掉了",
   mcp_secret_unreadable: "MCP 伺服器設定裡的秘密 {id} 找不到或解不開",
 };

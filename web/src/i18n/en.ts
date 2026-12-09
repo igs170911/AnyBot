@@ -10,6 +10,7 @@ import { lib } from "./en/lib";
 import { machines } from "./en/machines";
 import { manage } from "./en/manage";
 import { mcp } from "./en/mcp";
+import { mcpApp } from "./en/mcpApp";
 import { memory } from "./en/memory";
 import { models } from "./en/models";
 import { notify } from "./en/notify";
@@ -45,6 +46,7 @@ export const en: Messages = {
   manage,
   machines,
   mcp,
+  mcpApp,
   memory,
   bots,
   avatar,

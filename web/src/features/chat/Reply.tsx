@@ -13,6 +13,7 @@ import { FileCards } from "./FileCards";
 import { GoalVerdictLine } from "./GoalVerdictLine";
 import { ResumeCard, TurnCard } from "./LoopCards";
 import { MarginNotes } from "./MarginNotes";
+import { McpAppCards } from "./McpAppCards";
 import { MemoryUsed } from "./MemoryUsed";
 import { Speaker } from "./MessageParts";
 import type { MessageOps } from "./messageOps";
@@ -124,6 +125,7 @@ export function Reply(props: {
           />
         </div>
       ) : null}
+      <McpAppCards steps={shown.steps} threadId={props.threadId} />
       <FileCards steps={shown.steps} />
       {asks.length ? <MarginNotes items={asks} bare /> : null}
       {shown.steps?.map((s) =>

@@ -60,6 +60,11 @@ pub(crate) const DROPPED: &str = "[這一步的截圖已省略：只留最新的
 
 /// The id of the picture file a tool result carries, if it carries one.
 pub(crate) fn picture_id(detail: &Value) -> Option<&str> {
+    // a tool with a screen (MCP Apps) keeps the picture of its result beside the screen's own detail
+    let detail = match detail.get("kind").and_then(Value::as_str) {
+        Some("mcp_app") => detail.get("picture")?,
+        _ => detail,
+    };
     let file = detail.get("file")?;
     let image = file
         .get("mime")
@@ -180,6 +185,10 @@ mod tests {
         let text = json!({"kind": "file", "file": {"id": "t", "mime": "text/plain"}});
         assert_eq!(picture_id(&text), None);
         assert_eq!(picture_id(&json!({"raw": 1})), None);
+        // the picture of a result shown on an MCP App's screen still reaches the model
+        let app = json!({"kind": "mcp_app", "picture": shot("p")});
+        assert_eq!(picture_id(&app), Some("p"));
+        assert_eq!(picture_id(&json!({"kind": "mcp_app"})), None);
         let events: Vec<Event> = ["a", "b", "c", "d"]
             .iter()
             .enumerate()

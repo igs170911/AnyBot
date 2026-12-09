@@ -3,6 +3,7 @@
 mod attach;
 #[cfg(test)]
 mod cache_tests;
+mod screens;
 pub(crate) mod shots;
 mod steps;
 #[cfg(test)]
@@ -229,6 +230,7 @@ fn build(
     }
     let mut calls = steps::Calls::default();
     let mut date = String::new();
+    let mut screens = screens::Screens::default();
     let this_turn = summary.is_some().then(|| steps::this_turn_tools(events));
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
@@ -249,6 +251,7 @@ fn build(
             }
         }
         match kind {
+            "mcp.app_context" => screens.note(e),
             "chat.user" => {
                 calls.flush(&mut out);
                 let mut parts = user_parts(e, files, replay.skills);
@@ -259,6 +262,7 @@ fn build(
                         _ => parts.insert(0, Part::Text("【使用者】".to_owned())),
                     }
                 }
+                parts.extend(screens.take());
                 if let Some(found) = carried.get(&e.seq).filter(|t| !t.trim().is_empty()) {
                     parts.push(Part::Text(crate::words::memory_found(found)));
                 }

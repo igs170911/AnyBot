@@ -15,6 +15,18 @@ pub enum Error {
     /// The server did not answer in time.
     #[error("timed out")]
     Timeout,
+    /// A screen asked for a tool that is not one of this server's tools a screen may call.
+    #[error("the tool {0} may not be called by a screen")]
+    NotForScreen(String),
+    /// A screen asked for a tool that changes things, and the person has not said yes yet.
+    #[error("the tool {0} needs the person's confirmation")]
+    Confirm(String),
+    /// The address of a screen's page is not a `ui://` one.
+    #[error("not a ui:// address: {0}")]
+    BadUri(String),
+    /// The server gave no HTML page for the address.
+    #[error("no page at {0}")]
+    NoPage(String),
 }
 
 impl Error {
@@ -25,6 +37,10 @@ impl Error {
             Self::Secret(id) => ("mcp_secret_unreadable", vec![("id", id.to_string())]),
             Self::Connect(why) => ("mcp_connect_failed", vec![("why", why.clone())]),
             Self::Timeout => ("mcp_timeout", Vec::new()),
+            Self::NotForScreen(tool) => ("mcp_app_tool_refused", vec![("tool", tool.clone())]),
+            Self::Confirm(tool) => ("mcp_app_confirm", vec![("tool", tool.clone())]),
+            Self::BadUri(uri) => ("mcp_app_bad_uri", vec![("uri", uri.clone())]),
+            Self::NoPage(uri) => ("mcp_app_no_page", vec![("uri", uri.clone())]),
         }
     }
 }
@@ -46,5 +62,9 @@ mod tests {
             ("mcp_connect_failed", "refused")
         );
         assert_eq!(Error::BadConfig("x".into()).code().0, "mcp_bad_config");
+        assert_eq!(Error::Confirm("bump".into()).code().0, "mcp_app_confirm");
+        assert_eq!(Error::NotForScreen("t".into()).code().1[0].1, "t");
+        assert_eq!(Error::BadUri("x".into()).code().0, "mcp_app_bad_uri");
+        assert_eq!(Error::NoPage("ui://a".into()).code().0, "mcp_app_no_page");
     }
 }
