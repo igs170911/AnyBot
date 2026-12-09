@@ -143,7 +143,10 @@ async fn test(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Json
     let tools = offered.map_err(|e| connect_error(&e))?;
     let tools: Vec<Value> = tools
         .iter()
-        .map(|t| json!({"name": t.name, "description": t.description, "read_only": t.read_only}))
+        .map(|t| {
+            let description = anybot_mcp::own_description(&t.description, &row.name);
+            json!({"name": t.name, "description": description, "read_only": t.read_only})
+        })
         .collect();
     Ok(Json(json!({ "ok": true, "tools": tools })))
 }

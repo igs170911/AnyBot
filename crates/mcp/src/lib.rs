@@ -22,3 +22,4 @@ pub use manager::{Mcp, Offered};
 pub use name::tool_name;
 pub use secrets::Secrets;
 pub use slot::Status;
+pub use words::own_description;
