@@ -134,6 +134,8 @@ export type AuthPasswordChangedBody = { device_id: string; devices_logged_out: n
 export type SystemRestartBody = Record<string, never>;
 /** `machine.changed` (v1): a machine paired, went online or offline, was renamed or removed (id 0: a new one) */
 export type MachineChangedBody = { id: number };
+/** `mcp.changed` (v1): an MCP server was added, changed, switched on or off, given to other Bots or removed */
+export type McpChangedBody = { id: number };
 /** `backup.done` (v1): a backup was made (FR-set-22, 23); `failed_dir` when the chosen folder could not be written and the data folder's backups/ was used instead */
 export type BackupDoneBody = { name: string; bytes: number; files: number; ms: number; auto: boolean; dir: string; failed_dir?: string | null; why?: string | null };
 /** `backup.failed` (v1): a backup could not be made anywhere */
@@ -248,6 +250,7 @@ export type EventBodies = {
   "auth.password_changed": AuthPasswordChangedBody;
   "system.restart": SystemRestartBody;
   "machine.changed": MachineChangedBody;
+  "mcp.changed": McpChangedBody;
   "backup.done": BackupDoneBody;
   "backup.failed": BackupFailedBody;
   "backup.restore": BackupRestoreBody;
@@ -343,6 +346,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.password_changed": 1,
   "system.restart": 1,
   "machine.changed": 1,
+  "mcp.changed": 1,
   "backup.done": 1,
   "backup.failed": 1,
   "backup.restore": 1,

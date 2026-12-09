@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 54] = [
+pub(super) const ADMIN: [EventDef; 55] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -192,6 +192,11 @@ pub(super) const ADMIN: [EventDef; 54] = [
     ev(
         "machine.changed",
         "a machine paired, went online or offline, was renamed or removed (id 0: a new one)",
+        &[f("id", Int)],
+    ),
+    ev(
+        "mcp.changed",
+        "an MCP server was added, changed, switched on or off, given to other Bots or removed",
         &[f("id", Int)],
     ),
     ev(

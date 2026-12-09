@@ -4,7 +4,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.mcp_name_taken", "已經有叫「{name}」的 MCP 伺服器"),
     (
         "err.mcp_bad_name",
-        "MCP 伺服器的名稱要 1 到 40 個字，只能用英文字母、數字、底線和連字號",
+        "MCP 伺服器的名稱要 1 到 40 個字，只能用英文字母、數字、底線（不能連續兩個）和連字號",
     ),
     (
         "err.mcp_bad_config",

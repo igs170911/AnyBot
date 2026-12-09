@@ -433,7 +433,7 @@ export const err: Messages["err"] = {
   chromium_download_failed: "Download failed: {why}",
   mcp_name_taken: "An MCP server named {name} already exists",
   mcp_bad_name:
-    "An MCP server name is 1 to 40 characters: letters, digits, underscore and hyphen",
+    "An MCP server name is 1 to 40 characters: letters, digits, underscore (not two in a row) and hyphen",
   mcp_bad_config:
     "The MCP server setup is incomplete: a local program needs a command, a remote one an http or https address",
   not_found_mcp: "No such MCP server",

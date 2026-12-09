@@ -7,7 +7,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ),
     (
         "err.mcp_bad_name",
-        "An MCP server name is 1 to 40 characters: letters, digits, underscore and hyphen",
+        "An MCP server name is 1 to 40 characters: letters, digits, underscore (not two in a row) and hyphen",
     ),
     (
         "err.mcp_bad_config",

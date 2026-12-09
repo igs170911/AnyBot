@@ -388,7 +388,7 @@ export const err = {
   chromium_download_failed: "沒下載成功：{why}",
   mcp_name_taken: "已經有叫「{name}」的 MCP 伺服器",
   mcp_bad_name:
-    "MCP 伺服器的名稱要 1 到 40 個字，只能用英文字母、數字、底線和連字號",
+    "MCP 伺服器的名稱要 1 到 40 個字，只能用英文字母、數字、底線（不能連續兩個）和連字號",
   mcp_bad_config:
     "MCP 伺服器的設定不完整：本機程式要填指令，遠端的要填 http 或 https 網址",
   not_found_mcp: "沒有這個 MCP 伺服器",

@@ -34,6 +34,13 @@ pub struct Mcp {
     pause: Duration,
 }
 
+impl std::fmt::Debug for Mcp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let n = self.slots().len();
+        f.debug_struct("Mcp").field("servers", &n).finish()
+    }
+}
+
 impl Mcp {
     /// No server is connected until a Bot needs it. `secrets` opens the secrets of a setup and `check` is the
     /// gate's permit check every tool runs behind.

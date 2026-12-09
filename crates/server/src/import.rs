@@ -2,6 +2,7 @@
 
 mod content;
 mod make;
+mod mcp_rows;
 mod outputs;
 mod report;
 #[cfg(test)]

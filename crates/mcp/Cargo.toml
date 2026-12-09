@@ -14,9 +14,9 @@ anybot-tools = { path = "../tools" }
 # the official Rust SDK of the Model Context Protocol: client side only, a child process over stdio or streamable HTTP
 rmcp = { version = "=3.12.1", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
 # header names and values of an http server
-http = "1.5.0"
+http = "=1.5.0"
 # pictures come as base64
-base64 = "0.22.1"
+base64 = "=0.22.1"
 serde_json = "1.0.154"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "process", "net", "io-util"] }

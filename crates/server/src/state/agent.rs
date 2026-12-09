@@ -30,6 +30,14 @@ pub(super) fn embedder(data_dir: &std::path::Path) -> Arc<dyn anybot_tools::Embe
     Arc::new(anybot_embed::LocalEmbedder::new(data_dir))
 }
 
+/// The MCP servers the person connected: their secrets come from the vault and every tool runs behind the gate's permit check.
+pub(super) fn mcp_of(vault: &Vault, gate: &PermissionGate) -> anybot_mcp::Mcp {
+    anybot_mcp::Mcp::new(
+        Arc::new(crate::mcp_vault::VaultSecrets::new(vault.clone())),
+        gate.permit_check(),
+    )
+}
+
 /// The screen tools, each holding the screen while it works, and the step only the person can do: on
 /// the Bot's own tab or a screen, with the card opening that picture and closing by itself when it is
 /// done (#562, #670).
@@ -57,13 +65,14 @@ pub(super) fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-    (browser, hub, screen, hold, meaning, manage): (
+    (browser, hub, screen, hold, meaning, manage, mcp): (
         &Browser,
         &Hub,
         &Screen,
         &ScreenHold,
         &Arc<Semantic>,
         &ManageTool,
+        &anybot_mcp::Mcp,
     ),
 ) -> (Agent, Files, Curation, Flows) {
     let gateway = Arc::new(SavedServices::new(
@@ -101,6 +110,7 @@ pub(super) fn make_agent(
         .with_tools(browser.tools(&gate.permit_check()))
         .with_tools(screen_tools(screen, browser, hold, &questions, gate))
         .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold, browser)))
+        .with_source(Arc::new(mcp.clone()))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
             Arc::new(anybot_skills::SaveSkill) as Arc<dyn anybot_tools::Tool>,
