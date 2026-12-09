@@ -18,6 +18,7 @@ import { Skeleton } from "../../../ui/Skeleton";
 import { Tag } from "../../../ui/Tag";
 import { Toggle } from "../../../ui/Toggle";
 import { reasonOf, toast } from "../../../ui/toastStore";
+import { McpSection } from "./McpSection";
 import { sourceLabel } from "./source";
 
 /** Leave the page with the zip of a skill (the server answers as a download). */
@@ -258,6 +259,7 @@ export function SkillList() {
           ))}
         </Section>
       ) : null}
+      <McpSection />
       {asking ? (
         <DeleteSkill
           skill={asking}

@@ -10,6 +10,7 @@ import { flows } from "./zh/flows";
 import { lib } from "./zh/lib";
 import { machines } from "./zh/machines";
 import { manage } from "./zh/manage";
+import { mcp } from "./zh/mcp";
 import { memory } from "./zh/memory";
 import { models } from "./zh/models";
 import { notify } from "./zh/notify";
@@ -45,6 +46,7 @@ export const zhTW = {
   auth,
   manage,
   machines,
+  mcp,
   memory,
   bots,
   avatar,

@@ -9,6 +9,7 @@ import { flows } from "./en/flows";
 import { lib } from "./en/lib";
 import { machines } from "./en/machines";
 import { manage } from "./en/manage";
+import { mcp } from "./en/mcp";
 import { memory } from "./en/memory";
 import { models } from "./en/models";
 import { notify } from "./en/notify";
@@ -43,6 +44,7 @@ export const en: Messages = {
   auth,
   manage,
   machines,
+  mcp,
   memory,
   bots,
   avatar,
