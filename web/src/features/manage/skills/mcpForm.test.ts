@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { shortName } from "./McpTools";
 import { server } from "./mcp.testutil";
 import {
   type Draft,
@@ -100,5 +101,10 @@ describe("mcpForm", () => {
     expect(text.length).toBeGreaterThan(0);
     expect(text).not.toContain("mcp_timeout");
     expect(failText({ state: "failed", tools: 0, error: "boom" })).toBe("boom");
+  });
+
+  it("drops_the_server_prefix_from_a_tool_name", () => {
+    expect(shortName("git", "mcp__git__echo")).toBe("echo");
+    expect(shortName("git", "echo")).toBe("echo");
   });
 });

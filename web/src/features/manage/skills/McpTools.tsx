@@ -5,6 +5,12 @@ import { Dialog } from "../../../ui/Dialog";
 import { ErrorNote } from "../../../ui/ErrorNote";
 import { Tag } from "../../../ui/Tag";
 
+/** The tool name without the `mcp__server__` the Bots see. */
+export function shortName(server: string, name: string): string {
+  const prefix = `mcp__${server}__`;
+  return name.startsWith(prefix) ? name.slice(prefix.length) : name;
+}
+
 /** What a test of a connection came to: the tools it offers, or why it failed. */
 export type McpResult = { tools: McpTool[] } | { error: string };
 
@@ -34,7 +40,7 @@ export function McpTools({
           {result.tools.map((tool) => (
             <li key={tool.name}>
               <span className="mcp-tool-name">
-                <b className="mono">{tool.name}</b>
+                <b className="mono">{shortName(name, tool.name)}</b>
                 {tool.read_only ? <Tag>{t("mcp.readOnly")}</Tag> : null}
               </span>
               {tool.description ? (
