@@ -1,4 +1,4 @@
-//! What becomes a file in 產出檔案: pages as Markdown, the connectors waiting to be restored, the JSON exports and the report.
+//! What becomes a file in 產出檔案: pages as Markdown, the connectors (also added to the MCP servers), the JSON exports and the report.
 
 use anybot_core::Zone;
 use anybot_core::render;
@@ -150,6 +150,7 @@ impl Job<'_> {
         let mut list: Vec<Value> = Vec::new();
         for m in &old.mcp {
             let mut config = m.config.clone();
+            let mut ids = std::collections::HashMap::new();
             for (path, value) in &m.secrets {
                 let name = format!("MCP {} {path}", m.name);
                 let new = NewSecret {
@@ -168,6 +169,7 @@ impl Job<'_> {
                     .map_err(|e| e.to_string())?;
                 self.record("secret", &format!("mcp:{}:{path}", m.name), id)
                     .await?;
+                ids.insert(path.clone(), id);
                 let slot = match path.split_once('.') {
                     Some((a, b)) => config.get_mut(a).and_then(|x| x.get_mut(b)),
                     None => config.get_mut(path.as_str()),
@@ -176,6 +178,7 @@ impl Job<'_> {
                     *v = json!({ "secret": name });
                 }
             }
+            self.mcp_row(m, &ids).await?;
             list.push(config);
         }
         let text =

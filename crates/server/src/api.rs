@@ -19,6 +19,7 @@ mod live;
 mod live_ws;
 mod machine_update;
 mod machines;
+mod mcp;
 mod memory;
 mod memory_map;
 mod memory_probe;
@@ -62,6 +63,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(history::routes())
         .merge(live::routes())
         .merge(machines::routes())
+        .merge(mcp::routes())
         .merge(screen::routes())
         .merge(memory::routes())
         .merge(memory_probe::routes())

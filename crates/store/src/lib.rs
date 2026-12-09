@@ -24,6 +24,7 @@ mod integrity;
 mod jobs;
 mod legacy;
 mod machines;
+mod mcp;
 mod memory;
 mod pack;
 mod plan_usage;
@@ -77,6 +78,7 @@ pub use machines::{
     HOST_ID, Machine, PAIR_MAX_FAILS, PAIR_TTL_MS, PairError, hash_text, machine_ref,
     parse_machine_ref,
 };
+pub use mcp::{McpPatch, McpRow, NewMcp};
 pub use memory::{
     ChunkHit, ChunkIn, ChunkVec, MemChunk, MemFilter, MemNote, MemSave, MemSource, MemStats,
     MemVersion, NoteLink, Origin, ToEmbed, title_key,

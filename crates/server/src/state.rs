@@ -71,6 +71,7 @@ pub struct AppState {
     run: crate::runtime::Run,
     imports: crate::import::Imports,
     manage: crate::manage::ManageTool,
+    mcp: anybot_mcp::Mcp,
 }
 
 impl AppState {
@@ -113,6 +114,7 @@ impl AppState {
         let video = crate::video::Video::new(&data_dir);
         let meaning = Semantic::new(db.clone(), embedder(&data_dir));
         let manage = crate::manage::ManageTool::default();
+        let mcp = agent::mcp_of(&vault, &gate);
         let (agent, files, curation, flows) = make_agent(
             &db,
             &vault,
@@ -120,7 +122,7 @@ impl AppState {
             &acp,
             &gate,
             &engine,
-            (&browser, &hub, &screen, &hold, &meaning, &manage),
+            (&browser, &hub, &screen, &hold, &meaning, &manage, &mcp),
         );
         Self {
             agent,
@@ -152,6 +154,7 @@ impl AppState {
             run: crate::runtime::Run::default(),
             imports: crate::import::Imports::default(),
             manage,
+            mcp,
         }
     }
 
@@ -173,6 +176,7 @@ impl AppState {
                 &self.hold,
                 &self.meaning,
                 &self.manage,
+                &self.mcp,
             ),
         );
         self
@@ -197,6 +201,7 @@ impl AppState {
                 &self.hold,
                 &self.meaning,
                 &self.manage,
+                &self.mcp,
             ),
         );
         self
@@ -222,6 +227,7 @@ impl AppState {
                 &self.hold,
                 &self.meaning,
                 &self.manage,
+                &self.mcp,
             ),
         );
         self
@@ -361,6 +367,11 @@ impl AppState {
     /// Sealed secrets (service keys).
     pub fn vault(&self) -> &Vault {
         &self.vault
+    }
+
+    /// The MCP servers the person connected.
+    pub(crate) fn mcp(&self) -> &anybot_mcp::Mcp {
+        &self.mcp
     }
 
     /// The tool a Bot changes AnyBot with.

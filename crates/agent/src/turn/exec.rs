@@ -144,7 +144,7 @@ impl Turn<'_> {
             step: self.step,
             call_id: call.id.clone(),
             tool: call.name.clone(),
-            category: tool.category().map(str::to_owned),
+            category: anybot_tools::gate_category(&*tool),
             args: args.clone(),
             stop: self.stop.clone(),
         };

@@ -32,6 +32,10 @@ async fn remove(state: &AppState, kind: &str, id: &str) -> Result<(), String> {
         "skill" => {
             db.pending_remove(n).await.map_err(err)?;
         }
+        "mcp" => {
+            db.delete_mcp_server(n).await.map_err(err)?;
+            state.mcp().forget(n).await;
+        }
         "page" | "file" => {
             db.delete_file(id).await.map_err(err)?;
         }

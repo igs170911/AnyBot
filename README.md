@@ -36,6 +36,7 @@ crates/
   stream/    螢幕即時畫面：H.264 編碼（Cisco openh264）和 WebRTC
   screen/    螢幕操作：computer 工具、元件編號、遮蔽卡號、底層介面和假螢幕
   machine/   多機：主機和手腳、配對、心跳、遠端執行器、use_machine
+  mcp/       外接 MCP 伺服器：Bot 用使用者接上的 MCP 工具（stdio 或 HTTP）
   flows/     工作流：卡片和連線、執行引擎（分支同時跑、匯合、中斷後接著跑）
   legacy/    舊資料匯入：只讀舊版資料夾，產生預覽
   update/    更新：簽過的發行清單、下載核對、換掉執行檔（主機和手腳）

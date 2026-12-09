@@ -31,6 +31,7 @@ fn action(category: &'static str, action: &'static str, target: String) -> Actio
         block_only: false,
         each_time: false,
         phishing: false,
+        quiet: false,
     }
 }
 

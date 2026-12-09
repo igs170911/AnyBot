@@ -93,8 +93,8 @@ pub fn judge(rules: &[GateRule], a: &Action, machine: &str, base: &Base<'_>) -> 
             outcome,
             rule: Some(id),
         },
-        // a word that may not be a file is no reason to ask
-        None if a.block_only => Judged {
+        // a word that may not be a file, or an MCP tool that only reads, is no reason to ask
+        None if a.block_only || a.quiet => Judged {
             outcome: Outcome::Allow,
             rule: None,
         },

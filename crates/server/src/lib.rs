@@ -14,6 +14,7 @@ mod lang;
 mod listen;
 mod logs;
 mod manage;
+mod mcp_vault;
 mod needs_here;
 mod push;
 mod reach;

@@ -386,4 +386,13 @@ export const err = {
   needs_busy: "正在安裝，等這次裝完再按",
   chromium_unavailable: "這個平台沒有可下載的 Chromium",
   chromium_download_failed: "沒下載成功：{why}",
+  mcp_name_taken: "已經有叫「{name}」的 MCP 伺服器",
+  mcp_bad_name:
+    "MCP 伺服器的名稱要 1 到 40 個字，只能用英文字母、數字、底線（不能連續兩個）和連字號",
+  mcp_bad_config:
+    "MCP 伺服器的設定不完整：本機程式要填指令，遠端的要填 http 或 https 網址",
+  not_found_mcp: "沒有這個 MCP 伺服器",
+  mcp_connect_failed: "連不上這個 MCP 伺服器：{why}",
+  mcp_timeout: "MCP 伺服器太久沒回應",
+  mcp_secret_unreadable: "MCP 伺服器設定裡的秘密 {id} 找不到或解不開",
 };
