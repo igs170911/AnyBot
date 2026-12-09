@@ -40,6 +40,8 @@ pub struct Tidied {
     pub prompts: usize,
     /// Long tool results cut down to their beginning.
     pub results: usize,
+    /// Prompts written before compression existed, now compressed.
+    pub squeezed: usize,
     /// Whether the file was packed.
     pub packed: bool,
 }
@@ -191,6 +193,7 @@ impl Db {
                 break;
             }
         }
+        out.squeezed = self.rounds(|c| crate::pack::pack_old(c, BATCH)).await?;
         if self.read(pack_due).await? {
             self.write(|c| Ok(c.execute_batch("VACUUM")?)).await?;
             out.packed = true;

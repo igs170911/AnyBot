@@ -214,3 +214,47 @@ async fn a_thousand_turns_leave_no_pieces_and_a_packed_file() {
     assert_eq!(count(&db, "text.done").await, 1000);
     assert!(packed);
 }
+
+#[tokio::test]
+async fn prompts_are_compressed_and_read_back_unchanged() {
+    use crate::NewEvent;
+    let db = db("squeeze");
+    let now = 100 * DAY_MS;
+    let long = json!({ "messages": [{ "role": "user", "text": "提示詞的內容。".repeat(600) }] })
+        .to_string();
+    // one written before compression existed, one written now
+    put(&db, now, 1, 1, "step.prompt", long.clone()).await;
+    let mut e = NewEvent::new("step.prompt", "bot", long.clone());
+    e.thread_id = Some(1);
+    db.append(e).await.unwrap();
+    let kinds = || async {
+        db.read(|c| {
+            let mut st = c.prepare("SELECT typeof(body), length(body) FROM events ORDER BY seq")?;
+            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+        .unwrap()
+    };
+    let before = kinds().await;
+    assert_eq!(
+        (before[0].0.as_str(), before[1].0.as_str()),
+        ("text", "blob")
+    );
+    let t = db.tidy_events(now, DETAIL_CAP).await.unwrap();
+    assert_eq!(t.squeezed, 1);
+    let after = kinds().await;
+    assert_eq!(after[0].0, "blob");
+    assert!(after[0].1 * 4 < i64::try_from(long.len()).unwrap());
+    let read = db
+        .thread_events_of_kind(1, "step.prompt", 0, u64::MAX)
+        .await
+        .unwrap();
+    assert_eq!(read.len(), 2);
+    assert!(read.iter().all(|e| e.data.body == long));
+    // nothing left to do the next hour
+    assert_eq!(
+        db.tidy_events(now, DETAIL_CAP).await.unwrap(),
+        Tidied::default()
+    );
+}

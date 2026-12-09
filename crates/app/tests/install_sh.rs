@@ -148,6 +148,7 @@ mod fake {
         let f = Fake::debian("again");
         f.plant("usr/bin/chromium");
         f.plant("usr/bin/soffice");
+        f.plant("usr/bin/bwrap");
         f.plant("usr/share/fonts/noto/NotoSansCJK-Regular.ttc");
         for m in ["pypdf", "pdfplumber", "openpyxl", "docx", "pptx"] {
             std::fs::create_dir_all(f.home.join("AnyBot/.tools/python/lib").join(m)).unwrap();
@@ -180,7 +181,13 @@ mod fake {
             .collect();
         assert_eq!(
             missing,
-            ["browser", "libreoffice", "cjk_font", "python_libs"]
+            [
+                "browser",
+                "libreoffice",
+                "cjk_font",
+                "python_libs",
+                "agent_sandbox"
+            ]
         );
         assert_eq!(f.calls(), "");
         assert!(!f.data.join("install.log").exists());

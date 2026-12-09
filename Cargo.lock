@@ -447,6 +447,7 @@ dependencies = [
  "anybot-core",
  "base64 0.22.1",
  "bip39",
+ "flate2",
  "hmac 0.12.1",
  "keyring",
  "rusqlite",

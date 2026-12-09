@@ -30,6 +30,8 @@ hmac = "=0.12.1"
 sha1 = "=0.10.7"
 # wipe secret values from memory once used (NFR-sec-2)
 zeroize = "=1.9.2"
+# stored prompts are kept compressed; already in the build through server and screen
+flate2 = "1.1.10"
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }

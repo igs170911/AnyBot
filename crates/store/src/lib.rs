@@ -25,6 +25,7 @@ mod jobs;
 mod legacy;
 mod machines;
 mod memory;
+mod pack;
 mod plan_usage;
 mod providers;
 mod push;

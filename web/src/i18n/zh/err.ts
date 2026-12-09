@@ -268,6 +268,7 @@ export const err = {
   plan_reset_at: "{clock} 重置",
   plan_reset_on: "{day} {clock} 重置",
   plan_month_day: "{month}月{day}日",
+  turn_broke: "AnyBot 自己出了問題，這次回覆中斷了",
   restart_interrupted: "伺服器重新啟動，這次回覆中斷了",
   note_model_switched: "改用 {to} 回答（上一個是 {from}）",
   rule_flag: "規則「{rule}」：這則回答要留意",

@@ -28,13 +28,18 @@ pub(crate) async fn run_thread(agent: Agent, thread: Thread, active: Arc<Active>
         active: active.clone(),
     };
     loop {
-        if let Err(e) = group::run(&agent, &thread, &active).await {
-            eprintln!("thread error: {e}");
-        }
+        let broke = group::run(&agent, &thread, &active).await.err();
         agent.start_title(&thread);
         agent.inner.curator.turn_ended(thread.bot_id, thread.id);
         let l = agent.lock_of(thread.id);
         let _g = l.lock().await;
+        if let Some(e) = broke {
+            eprintln!("thread error: {e}");
+            // a turn that broke before storing its end would show as working for ever
+            if let Err(e) = agent.close_open(&thread, "turn_broke").await {
+                eprintln!("thread error: could not close the turn: {e}");
+            }
+        }
         let first = Agent::take_first(&active);
         let next = match agent.drain_queue(&thread, &first).await {
             // a background command that ended meanwhile gets a turn too (#292)

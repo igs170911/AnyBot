@@ -92,7 +92,10 @@ test("queued_interject_runs_next", async ({ page, context }) => {
     await openChat(page, "聊天丙");
     await say(page, "慢慢說");
     await expect(reply(page)).toHaveText("第一段");
-    await say(page, "第二句");
+    // while the Bot works, Enter speaks at once: Ctrl+Enter waits for this turn to end
+    const box = page.getByLabel("訊息");
+    await box.fill("第二句");
+    await box.press("Control+Enter");
     await expect(page.locator(".queued")).toContainText("已排入「第二句」");
     // the first answer finishes; the queued message becomes a bubble with its own answer
     svc.release();
@@ -118,7 +121,7 @@ test("immediate_interject_restarts", async ({ page, context }) => {
     await expect(reply(page)).toHaveText("第一段");
     const box = page.getByLabel("訊息");
     await box.fill("改問這個");
-    await box.press("Control+Enter");
+    await box.press("Enter");
     await expect(page.locator(".bubble")).toHaveCount(2);
     await expect(reply(page).nth(1)).toHaveText("你好，這是回答");
     await expect(reply(page).first()).toHaveText("第一段");

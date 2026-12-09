@@ -297,6 +297,7 @@ export const err: Messages["err"] = {
   plan_reset_at: "Resets {clock}",
   plan_reset_on: "Resets {day} {clock}",
   plan_month_day: "{month}/{day}",
+  turn_broke: "Something went wrong inside AnyBot, so this reply was cut off",
   restart_interrupted: "The server restarted, so this reply was cut off",
   note_model_switched: "Answered with {to} (the previous one was {from})",
   rule_flag: 'Rule "{rule}": check this answer',
