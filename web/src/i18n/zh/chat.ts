@@ -131,6 +131,14 @@ export const chat = {
     remove: "刪除",
     gone: "這個排程已經刪掉了",
   },
+  verdict: {
+    passed: "驗收通過",
+    passedRound: "驗收通過（第 {n} 輪）",
+    failed: "驗收沒過",
+    person: "驗收：要你處理",
+    unclear: "驗收沒有結果",
+    gaps: "沒過的地方",
+  },
   steps: {
     label: "步驟",
     waiting: "等你允許",

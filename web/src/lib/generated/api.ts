@@ -129,6 +129,28 @@ deadline_ms: number,
  */
 show?: string | null, };
 
+export type GoalVerdict = { 
+/**
+ * `goal` or `check`.
+ */
+scope: "goal" | "check", passed: boolean, 
+/**
+ * What is still missing, one line each.
+ */
+gaps: Array<string>, 
+/**
+ * Which check of the turn it was (from 1).
+ */
+round: number, 
+/**
+ * Only the person can get it past what blocks it.
+ */
+needs_person: boolean, 
+/**
+ * The check gave no verdict.
+ */
+unclear: boolean, };
+
 export type LoopView = { 
 /**
  * The tools called, in order.
@@ -141,7 +163,11 @@ card?: LoopCard | null,
 /**
  * The tools of an interrupted turn.
  */
-resume: Array<ResumeTool>, };
+resume: Array<ResumeTool>, 
+/**
+ * The latest check of the goal or of /check this turn ran, if it ran one.
+ */
+verdict?: GoalVerdict | null, };
 
 export type AskedBy = { 
 /**
@@ -285,7 +311,11 @@ card?: LoopCard | null,
 /**
  * The tools of an interrupted turn.
  */
-resume: Array<ResumeTool>, } | { "kind": "summary", 
+resume: Array<ResumeTool>, 
+/**
+ * The latest check of the goal or of /check this turn ran, if it ran one.
+ */
+verdict?: GoalVerdict | null, } | { "kind": "summary", 
 /**
  * Seq of the event.
  */

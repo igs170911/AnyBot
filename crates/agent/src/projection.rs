@@ -5,7 +5,7 @@ mod steps;
 #[cfg(test)]
 mod tests;
 
-pub use steps::{Card, LoopView, ResumeTool, StepItem};
+pub use steps::{Card, GoalVerdict, LoopView, ResumeTool, StepItem};
 
 use std::collections::HashMap;
 

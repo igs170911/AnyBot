@@ -25,10 +25,13 @@ fn is_slash(text: &str, name: &str) -> bool {
     typed.eq_ignore_ascii_case(name)
 }
 
-/// The kind of turn the person's message `user` starts.
-pub(crate) fn mode_of(user: &str) -> Mode {
+/// The kind of turn the person's message `user` starts. A member of a group chat answers with words only, so
+/// its turns are plain.
+pub(crate) fn mode_of(user: &str, in_group: bool) -> Mode {
     let t = user.trim_start();
-    if is_slash(t, "plan") || t.starts_with(PLAN_CHANGE) {
+    if in_group {
+        Mode::Plain
+    } else if is_slash(t, "plan") || t.starts_with(PLAN_CHANGE) {
         Mode::Plan
     } else if t.starts_with(PLAN_APPROVE) {
         Mode::Approved
@@ -43,15 +46,24 @@ pub(crate) fn mode_of(user: &str) -> Mode {
 mod tests {
     use super::*;
 
+    fn mode_of_alone(user: &str) -> Mode {
+        mode_of(user, false)
+    }
+
     #[test]
     fn the_message_says_which_kind_of_turn_it_is() {
-        assert_eq!(mode_of("/plan 把官網改版"), Mode::Plan);
-        assert_eq!(mode_of("  /PLAN"), Mode::Plan);
-        assert_eq!(mode_of("計畫要改：第三步先備份"), Mode::Plan);
-        assert_eq!(mode_of("照這個計畫做"), Mode::Approved);
-        assert_eq!(mode_of("/check 首頁"), Mode::Check);
-        assert_eq!(mode_of("/planet 是什麼"), Mode::Plain);
-        assert_eq!(mode_of("幫我 /plan 一下"), Mode::Plain);
-        assert_eq!(mode_of(""), Mode::Plain);
+        assert_eq!(mode_of_alone("/plan 把官網改版"), Mode::Plan);
+        assert_eq!(mode_of_alone("  /PLAN"), Mode::Plan);
+        assert_eq!(mode_of_alone("計畫要改：第三步先備份"), Mode::Plan);
+        assert_eq!(mode_of_alone("照這個計畫做"), Mode::Approved);
+        assert_eq!(mode_of_alone("/check 首頁"), Mode::Check);
+        assert_eq!(mode_of_alone("/planet 是什麼"), Mode::Plain);
+        assert_eq!(mode_of_alone("幫我 /plan 一下"), Mode::Plain);
+        assert_eq!(mode_of_alone(""), Mode::Plain);
+        assert_eq!(
+            mode_of("/plan x", true),
+            Mode::Plain,
+            "a group member only talks"
+        );
     }
 }
