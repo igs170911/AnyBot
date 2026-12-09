@@ -16,6 +16,10 @@ use rmcp::transport::{StreamableHttpClientTransport, TokioChildProcess};
 use rmcp::{RoleClient, ServiceExt};
 use serde_json::{Value, json};
 
+mod screen;
+
+pub use screen::Page;
+
 use crate::error::{Error, Result};
 use crate::name::tool_name;
 use crate::secrets::{Secrets, resolve};
@@ -33,6 +37,17 @@ const MAX_PAUSE: Duration = Duration::from_secs(60);
 struct Watcher(Arc<AtomicBool>);
 
 impl ClientHandler for Watcher {
+    /// What this client says about itself in `initialize`: it can show the screens of MCP Apps.
+    fn get_info(&self) -> rmcp::model::ClientConfig {
+        let mut info = rmcp::model::ClientConfig::default();
+        let mut ui = serde_json::Map::new();
+        ui.insert("mimeTypes".into(), json!([crate::app::MIME]));
+        let mut extensions = rmcp::model::ExtensionCapabilities::new();
+        extensions.insert(crate::app::EXTENSION.to_owned(), ui);
+        info.capabilities.extensions = Some(extensions);
+        info
+    }
+
     async fn on_tool_list_changed(&self, _context: NotificationContext<RoleClient>) {
         self.0.store(true, Ordering::SeqCst);
     }
@@ -72,6 +87,10 @@ pub(crate) struct Slot {
     pause: Duration,
     state: tokio::sync::Mutex<State>,
     tools: Mutex<Vec<Arc<dyn Tool>>>,
+    /// Every tool the server listed, those only a screen may call too.
+    remotes: Mutex<Vec<Remote>>,
+    /// The screens read so far, by `ui://` address (a changed setup gets a new slot, so they go with it).
+    pages: Mutex<HashMap<String, Page>>,
 }
 
 fn connect_error(e: impl std::fmt::Display) -> Error {
@@ -92,6 +111,8 @@ impl Slot {
             pause,
             state: tokio::sync::Mutex::new(State::default()),
             tools: Mutex::new(Vec::new()),
+            remotes: Mutex::new(Vec::new()),
+            pages: Mutex::new(HashMap::new()),
         })
     }
 
@@ -132,6 +153,10 @@ impl Slot {
         let mut st = self.state.lock().await;
         st.conn = None;
         self.tools
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+        self.remotes
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
@@ -248,6 +273,7 @@ impl Slot {
             .map_err(|_| Error::Timeout)?
             .map_err(connect_error)?;
         let mut tools: Vec<Arc<dyn Tool>> = Vec::new();
+        let mut remotes = Vec::new();
         let mut seen = std::collections::HashSet::new();
         for item in listed {
             let value = serde_json::to_value(&item).map_err(connect_error)?;
@@ -255,12 +281,18 @@ impl Slot {
                 continue;
             };
             let name = tool_name(&self.row.name, &remote.name);
-            if seen.insert(name.clone()) {
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            remotes.push(remote.clone());
+            // a tool only a screen may call is never offered to a Bot (nor to an external agent through it)
+            if remote.ui.model {
                 tools.push(Arc::new(McpTool::new(name, remote, self.clone())));
             }
         }
         let tools = guarded(tools, &self.check);
         *self.tools.lock().unwrap_or_else(PoisonError::into_inner) = tools;
+        *self.remotes.lock().unwrap_or_else(PoisonError::into_inner) = remotes;
         Ok(())
     }
 

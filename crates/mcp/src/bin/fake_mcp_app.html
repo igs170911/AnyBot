@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Counter</title>
+<style>
+  html, body { margin: 0; background: transparent; }
+  body { font-family: var(--font-sans, sans-serif); color: var(--color-text-primary, #222);
+         font-size: var(--font-text-md-size, 14px); padding: 16px; }
+  .count { font-size: var(--font-heading-xl-size, 28px); font-weight: var(--font-weight-semibold, 600); }
+  .sub { color: var(--color-text-secondary, #666); font-size: var(--font-text-sm-size, 12px); }
+  .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button { font: inherit; padding: 6px 12px; border-radius: var(--border-radius-sm, 6px);
+           border: 1px solid var(--color-border-primary, #ccc);
+           background: var(--color-background-tertiary, #eee); color: inherit; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="sub" id="who">Counter</div>
+<div class="count" id="count">…</div>
+<div class="sub" id="state">waiting</div>
+<div class="row">
+  <button id="peek">peek</button>
+  <button id="bump">bump</button>
+  <button id="say">say it</button>
+</div>
+<script>
+(function () {
+  var next = 1, waiting = {}, count = null;
+  function send(method, params) {
+    var id = next++;
+    parent.postMessage({ jsonrpc: "2.0", id: id, method: method, params: params }, "*");
+    return new Promise(function (ok, fail) { waiting[id] = { ok: ok, fail: fail }; });
+  }
+  function notify(method, params) {
+    parent.postMessage({ jsonrpc: "2.0", method: method, params: params || {} }, "*");
+  }
+  function show(result) {
+    var s = result && result.structuredContent;
+    if (s && typeof s.count === "number") {
+      count = s.count;
+      document.getElementById("count").textContent = "count " + count;
+    }
+  }
+  function theme(ctx) {
+    var vars = ctx && ctx.styles && ctx.styles.variables;
+    for (var k in vars || {}) if (vars[k]) document.documentElement.style.setProperty(k, vars[k]);
+    if (ctx && ctx.theme) document.documentElement.style.colorScheme = ctx.theme;
+  }
+  function state(t) { document.getElementById("state").textContent = t; }
+  window.addEventListener("message", function (e) {
+    if (e.source !== parent) return;
+    var m = e.data || {};
+    if (m.id !== undefined && waiting[m.id] && !m.method) {
+      var w = waiting[m.id]; delete waiting[m.id];
+      if (m.error) w.fail(m.error); else w.ok(m.result);
+      return;
+    }
+    if (m.method === "ui/notifications/tool-input") state("input " + JSON.stringify(m.params.arguments));
+    if (m.method === "ui/notifications/tool-result") { show(m.params); state("result"); }
+    if (m.method === "ui/notifications/tool-cancelled") state("cancelled");
+    if (m.method === "ui/notifications/host-context-changed") theme(m.params);
+    if (m.method === "ui/resource-teardown") parent.postMessage({ jsonrpc: "2.0", id: m.id, result: {} }, "*");
+  });
+  function call(name) {
+    send("tools/call", { name: name, arguments: {} }).then(function (r) { show(r); state(name + " done"); },
+      function (err) { state(name + " refused: " + (err && err.message)); });
+  }
+  document.getElementById("peek").onclick = function () { call("peek"); };
+  document.getElementById("bump").onclick = function () { call("bump"); };
+  document.getElementById("say").onclick = function () {
+    send("ui/message", { role: "user", content: [{ type: "text", text: "計數是 " + count }] });
+  };
+  send("ui/initialize", {
+    appInfo: { name: "counter", version: "1.0.0" },
+    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+    protocolVersion: "2026-01-26"
+  }).then(function (r) {
+    theme(r.hostContext);
+    var tool = r.hostContext && r.hostContext.toolInfo && r.hostContext.toolInfo.tool;
+    document.getElementById("who").textContent = (r.hostInfo && r.hostInfo.name) + " · " + (tool ? tool.name : "?");
+    notify("ui/notifications/initialized");
+    function size() { notify("ui/notifications/size-changed", { height: Math.ceil(document.documentElement.getBoundingClientRect().height) }); }
+    new ResizeObserver(size).observe(document.body);
+    size();
+  });
+})();
+</script>
+</body>
+</html>

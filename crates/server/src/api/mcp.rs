@@ -26,9 +26,14 @@ pub fn routes() -> Router<AppState> {
 }
 
 /// The error for a failed connection, with its code and parameters for the web.
-fn connect_error(e: &anybot_mcp::Error) -> ApiError {
+pub(super) fn connect_error(e: &anybot_mcp::Error) -> ApiError {
     let status = match e {
-        anybot_mcp::Error::BadConfig(_) | anybot_mcp::Error::Secret(_) => StatusCode::BAD_REQUEST,
+        anybot_mcp::Error::BadConfig(_)
+        | anybot_mcp::Error::Secret(_)
+        | anybot_mcp::Error::BadUri(_) => StatusCode::BAD_REQUEST,
+        anybot_mcp::Error::NotForScreen(_) => StatusCode::FORBIDDEN,
+        anybot_mcp::Error::Confirm(_) => StatusCode::CONFLICT,
+        anybot_mcp::Error::NoPage(_) => StatusCode::NOT_FOUND,
         anybot_mcp::Error::Connect(_) | anybot_mcp::Error::Timeout => StatusCode::BAD_GATEWAY,
     };
     let (code, params) = e.code();

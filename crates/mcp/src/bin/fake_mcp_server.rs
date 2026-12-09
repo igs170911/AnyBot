@@ -2,9 +2,13 @@
 //! (prints `PORT=<n>` first). Tools: `echo` (read only), `add_note` (writes), `picture` (an image),
 //! `fail` (an error result), `getenv` (the value of an environment variable of this process), `quit`
 //! (ends the process) and `grow` (adds the tool `extra` and announces the change, stdio only).
+//! MCP Apps: `show_counter` has the screen `ui://counter/app.html` (`fake_mcp_app.html`), `bump` (changes the
+//! count) and `peek` (only reads) are for that screen only, `tally` is for the model only, and `client_caps` says what the client advertised
+//! in `initialize`.
 
 use std::io::{self, BufRead, Write};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -13,7 +17,34 @@ use tokio::net::{TcpListener, TcpStream};
 /// A 1x1 PNG.
 const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
+/// The screen of `show_counter`.
+const APP: &str = include_str!("fake_mcp_app.html");
+const APP_URI: &str = "ui://counter/app.html";
+
 static GROWN: AtomicBool = AtomicBool::new(false);
+static COUNT: AtomicI64 = AtomicI64::new(0);
+/// The capabilities the client sent in `initialize`.
+static CAPS: Mutex<Option<Value>> = Mutex::new(None);
+
+/// A tool with `_meta.ui`.
+fn app_tool(name: &str, about: &str, read_only: bool, visibility: &[&str]) -> Value {
+    let mut t = tool(name, about, read_only);
+    t["inputSchema"] = json!({"type": "object", "properties": {"start": {"type": "integer"}}});
+    t["_meta"] = json!({"ui": {"resourceUri": APP_URI, "visibility": visibility}});
+    t
+}
+
+fn counted(text: &str) -> Value {
+    let n = COUNT.load(Ordering::SeqCst);
+    json!({"content": [{"type": "text", "text": format!("{text} {n}")}], "structuredContent": {"count": n}})
+}
+
+fn read(params: &Value) -> Option<Value> {
+    (params["uri"] == APP_URI).then(|| {
+        json!({"contents": [{"uri": APP_URI, "mimeType": "text/html;profile=mcp-app", "text": APP,
+            "_meta": {"ui": {"prefersBorder": true}}}]})
+    })
+}
 
 fn tool(name: &str, about: &str, read_only: bool) -> Value {
     json!({
@@ -33,6 +64,11 @@ fn tools() -> Vec<Value> {
         tool("grow", "Adds another tool", false),
         tool("getenv", "Value of a variable of this process", true),
         tool("quit", "Ends this process", false),
+        tool("client_caps", "What the client advertised", true),
+        app_tool("show_counter", "Show a counter", true, &["model", "app"]),
+        app_tool("bump", "Add one to the counter", false, &["app"]),
+        app_tool("peek", "Read the counter", true, &["app"]),
+        app_tool("tally", "The counter, for the model only", true, &["model"]),
     ];
     if GROWN.load(Ordering::SeqCst) {
         all.push(tool("extra", "Added by grow", true));
@@ -63,6 +99,19 @@ fn call(params: &Value) -> Value {
         }
         "quit" => std::process::exit(0),
         "extra" => text("extra works", false),
+        "client_caps" => {
+            let caps = CAPS.lock().map(|c| c.clone()).unwrap_or_default();
+            text(&caps.unwrap_or_default().to_string(), false)
+        }
+        "show_counter" => {
+            COUNT.store(args["start"].as_i64().unwrap_or(1), Ordering::SeqCst);
+            counted("count is")
+        }
+        "bump" => {
+            COUNT.fetch_add(1, Ordering::SeqCst);
+            counted("bumped to")
+        }
+        "peek" | "tally" => counted("count is"),
         other => text(&format!("no such tool {other}"), true),
     }
 }
@@ -75,11 +124,23 @@ fn handle(msg: &Value) -> (Option<Value>, Vec<Value>) {
     let params = &msg["params"];
     let mut after = Vec::new();
     let result = match msg["method"].as_str().unwrap_or_default() {
-        "initialize" => json!({
+        "initialize" => {
+            if let Ok(mut c) = CAPS.lock() {
+                *c = Some(params["capabilities"].clone());
+            }
+            json!({
             "protocolVersion": params["protocolVersion"],
-            "capabilities": {"tools": {"listChanged": true}},
+            "capabilities": {"tools": {"listChanged": true}, "resources": {}},
             "serverInfo": {"name": "fake", "version": "0.1.0"},
-        }),
+            })
+        }
+        "resources/read" => match read(params) {
+            Some(r) => r,
+            None => {
+                let err = json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32002, "message": "resource not found"}});
+                return (Some(err), after);
+            }
+        },
         "tools/list" => json!({"tools": tools()}),
         "tools/call" => {
             if params["name"] == "grow" {

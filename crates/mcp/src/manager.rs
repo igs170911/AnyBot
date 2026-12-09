@@ -11,6 +11,8 @@ use crate::error::Result;
 use crate::secrets::Secrets;
 use crate::slot::{Slot, Status};
 
+pub use crate::slot::Page;
+
 /// The pause after a first failure before the next try; it doubles each time up to a minute.
 const FIRST_PAUSE: Duration = Duration::from_secs(2);
 
@@ -114,6 +116,45 @@ impl Mcp {
                 read_only: t.kind() == Some("read"),
             })
             .collect())
+    }
+}
+
+/// What a screen of an MCP App asks of its server.
+impl Mcp {
+    /// The page at `uri` (a `ui://` address) of this server, read once per setup.
+    pub async fn page(&self, db: &Db, row: &McpRow, uri: &str) -> Result<Page> {
+        if !uri.starts_with("ui://") {
+            return Err(crate::Error::BadUri(uri.to_owned()));
+        }
+        self.slot_for(row).page(db, uri).await
+    }
+
+    /// `resources/read` on this server for a screen (any address the server knows).
+    pub async fn read(&self, db: &Db, row: &McpRow, uri: &str) -> Result<serde_json::Value> {
+        self.slot_for(row).read(db, uri).await
+    }
+
+    /// The `tools/list` entry of the tool the server calls `tool`, as the server sent it.
+    pub async fn tool_entry(
+        &self,
+        db: &Db,
+        row: &McpRow,
+        tool: &str,
+    ) -> Result<Option<serde_json::Value>> {
+        Ok(self.slot_for(row).remote(db, tool).await?.map(|r| r.def))
+    }
+
+    /// A screen calls `tool` of this server with `args`; the answer is the `tools/call` result as JSON.
+    /// Refused for a tool a screen may not call, and for one that changes things until `confirmed`.
+    pub async fn app_call(
+        &self,
+        db: &Db,
+        row: &McpRow,
+        tool: &str,
+        args: serde_json::Value,
+        confirmed: bool,
+    ) -> Result<serde_json::Value> {
+        self.slot_for(row).app_call(db, tool, args, confirmed).await
     }
 }
 

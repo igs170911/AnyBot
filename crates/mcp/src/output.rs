@@ -36,8 +36,9 @@ fn resource(item: &Value) -> String {
     }
 }
 
-/// Sort the content of a `tools/call` result.
-pub(crate) fn parse(result: &Value) -> Parts {
+/// Sort the content of a `tools/call` result; `structured` lets `structuredContent` stand in for missing text
+/// (not for a tool with a screen, whose structured data is the screen's alone).
+pub(crate) fn parse(result: &Value, structured: bool) -> Parts {
     let mut parts = Parts {
         is_error: result.get("isError").and_then(Value::as_bool) == Some(true),
         ..Parts::default()
@@ -68,6 +69,7 @@ pub(crate) fn parse(result: &Value) -> Parts {
     // servers often send the same data twice; the structured copy only matters when there is no text
     if let Some(data) = result.get("structuredContent").filter(|d| !d.is_null())
         && !has_text
+        && structured
     {
         parts.text.push(data.to_string());
     }
@@ -86,8 +88,8 @@ fn extension(mime: &str) -> &'static str {
 
 /// The result of a call for the loop. The first picture is stored like a screenshot is (a file of the thread,
 /// shown in the steps list and given to a model that can see); the others are only counted.
-pub(crate) async fn to_output(result: &Value, ctx: &ToolContext) -> ToolOutput {
-    let mut parts = parse(result);
+pub(crate) async fn to_output(result: &Value, ctx: &ToolContext, structured: bool) -> ToolOutput {
+    let mut parts = parse(result, structured);
     let mut detail = None;
     let extra = parts.images.len().saturating_sub(1);
     if let Some((mime, data)) = parts.images.first() {
@@ -146,7 +148,7 @@ mod tests {
             {"type": "resource_link", "uri": "https://x/y", "name": "doc"},
             {"type": "audio", "data": "AA", "mimeType": "audio/wav"},
         ]});
-        let p = parse(&r);
+        let p = parse(&r, true);
         assert_eq!(p.text[0], "hello");
         assert_eq!(p.text[1], "[resource file:///a]\nbody");
         assert!(p.text[2].contains("binary data left out"));
@@ -159,9 +161,10 @@ mod tests {
     fn structured_content_is_text_only_when_there_is_none() {
         let both =
             json!({"content": [{"type": "text", "text": "x"}], "structuredContent": {"a": 1}});
-        assert_eq!(parse(&both).text, vec!["x"]);
+        assert_eq!(parse(&both, true).text, vec!["x"]);
         let only = json!({"content": [], "structuredContent": {"a": 1}});
-        assert_eq!(parse(&only).text, vec![r#"{"a":1}"#]);
+        assert_eq!(parse(&only, true).text, vec![r#"{"a":1}"#]);
+        assert!(parse(&only, false).text.is_empty());
     }
 
     #[tokio::test]
@@ -171,12 +174,13 @@ mod tests {
         let err = to_output(
             &json!({"isError": true, "content": [{"type": "text", "text": "boom"}]}),
             &ctx,
+            true,
         )
         .await;
         assert!(err.is_error && err.text == "boom");
-        let none = to_output(&json!({"isError": true}), &ctx).await;
+        let none = to_output(&json!({"isError": true}), &ctx, true).await;
         assert!(none.is_error && none.text == words::FAILED_NO_TEXT);
-        let empty = to_output(&json!({"content": []}), &ctx).await;
+        let empty = to_output(&json!({"content": []}), &ctx, true).await;
         assert!(!empty.is_error && empty.text == words::EMPTY);
     }
 
@@ -189,7 +193,7 @@ mod tests {
             {"type": "image", "data": png, "mimeType": "image/png"},
             {"type": "image", "data": png, "mimeType": "image/png"},
         ]});
-        let out = to_output(&r, &ctx).await;
+        let out = to_output(&r, &ctx, true).await;
         let detail = out.detail.unwrap_or_default();
         assert_eq!(detail["kind"], "file");
         assert!(
@@ -201,6 +205,7 @@ mod tests {
         let bad = to_output(
             &json!({"content": [{"type": "image", "data": "%%%", "mimeType": "image/png"}]}),
             &ctx,
+            true,
         )
         .await;
         assert!(bad.detail.is_none() && bad.text.contains("could not be used"));
