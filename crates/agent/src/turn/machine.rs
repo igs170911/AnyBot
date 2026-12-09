@@ -66,6 +66,7 @@ impl Turn<'_> {
             self.reload().await?;
         }
         self.forced = self.mentions().await?;
+        self.start_approved().await?;
         let mut phase = Phase::Prepare;
         loop {
             phase = match phase {
@@ -191,6 +192,10 @@ impl Turn<'_> {
     /// Work left by its own account goes on (#561), a few times at most; a goal set with /goal goes on until it
     /// is reached: only a model that keeps stopping without doing anything is taken to the person.
     async fn go_on_or_end(&mut self) -> Result<Phase> {
+        // a plan is the answer itself: it waits for the person, it does not go on
+        if self.mode == crate::goal::mode::Mode::Plan {
+            return Ok(Phase::End(End::Done));
+        }
         let notes = self.agent.work_notes(self.thread.id).await?;
         let goal = super::go_on::open_goal(notes.as_deref());
         let said = match &goal {

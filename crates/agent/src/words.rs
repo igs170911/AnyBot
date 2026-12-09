@@ -175,9 +175,6 @@ pub fn go_on_open(items: &[&str]) -> String {
     )
 }
 
-/// How the work notes mark the goal the person set with /goal: an open item that starts with it.
-pub const GOAL_PREFIX: [&str; 2] = ["目標：", "目標:"];
-
 /// The turn stopped while the goal of /goal is not reached yet.
 pub fn go_on_goal(goal: &str) -> String {
     format!(

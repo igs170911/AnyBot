@@ -8,6 +8,7 @@ mod coded;
 mod events;
 mod face;
 mod gate;
+mod looks;
 pub mod needs;
 mod rules;
 mod sandbox;
@@ -31,6 +32,7 @@ pub use face::{
 };
 
 pub use gate::{CATEGORIES, Mode, RESULTS, check_rule};
+pub use looks::{can_look, only_looks, plan_allows};
 pub use rules::{
     Applied, CONDITIONS, Ctx, FIXABLE, HOWS, Hit, MAX_MODEL_ASKS, MAX_RETRIES, PHASES, Run, Stream,
     TextRule, VERIFY_HINT, apply, check_text_rule, model_question, model_says_yes, passes_case,

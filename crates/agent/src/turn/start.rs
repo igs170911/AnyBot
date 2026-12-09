@@ -83,11 +83,12 @@ pub(crate) async fn run(
         rescue: Rescue::default(),
         strip: false,
         hints: Vec::new(),
-        replies,
         cut: (false, 0),
         go_on: 0,
         goal_idle: (0, 0),
         forced: Vec::new(),
+        mode: crate::goal::mode::mode_of(&replies.user),
+        replies,
     };
     turn.reload().await?;
     let result = turn.go().await;

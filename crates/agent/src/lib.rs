@@ -9,6 +9,8 @@ mod cooldown;
 mod delegate;
 mod error;
 mod gateway;
+mod goal;
+mod goal_words;
 mod group;
 mod interject;
 mod jobs;

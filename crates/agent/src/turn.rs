@@ -48,6 +48,9 @@ mod pause;
 #[cfg(test)]
 mod pause_tests;
 mod place;
+mod plan;
+#[cfg(test)]
+mod plan_tests;
 mod rebuild;
 mod record;
 #[cfg(test)]
@@ -204,6 +207,8 @@ struct Turn<'a> {
     /// Calls the first step makes instead of asking the model: the Bots the
     /// user @-named (#449 9.2).
     forced: Vec<Call>,
+    /// The kind of turn the person's message started (/plan, its approval, /check).
+    mode: crate::goal::mode::Mode,
 }
 
 fn thinking_of(s: &str) -> Thinking {
