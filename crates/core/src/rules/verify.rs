@@ -18,11 +18,12 @@ fn is_command(r: &Run) -> bool {
     matches!(r.name.as_str(), "shell" | "terminal")
 }
 
-/// Calls that change something: writing a file, running a command, a click, typing or sending on
-/// a page or on the screen.
+/// Calls that change something: writing a file, a click, typing or sending on a page or on the screen.
+/// A command is not one: most only look, and one that ends well is its own check (with the answer sent back
+/// to look again, counting every command made nearly every turn go round once more).
 fn changes(r: &Run) -> bool {
     match r.name.as_str() {
-        "edit_file" | "shell" | "terminal" => true,
+        "edit_file" => true,
         "browser" => matches!(
             r.action.as_deref(),
             Some("click" | "type" | "press" | "submit" | "upload")
@@ -104,8 +105,8 @@ mod tests {
             unverified(&[edit.clone(), run("shell", None, false)], "ok"),
             "a failed check checks nothing"
         );
-        // one command alone is a change; two are a change and its check
-        assert!(unverified(&[run("shell", None, true)], "ok"));
+        // a command alone is not a change: it ends well or it says why
+        assert!(!unverified(&[run("shell", None, true)], "ok"));
         assert!(!unverified(
             &[run("shell", None, true), run("shell", None, true)],
             "ok"

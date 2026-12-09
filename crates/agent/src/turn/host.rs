@@ -203,6 +203,7 @@ impl Turn<'_> {
             self.finished(&call, "done", "", began).await?;
         } else {
             let why = "the agent did this without asking, and the rules would not allow it unasked";
+            self.replies.guarded = true;
             self.finished(&call, "denied", why, began).await?;
         }
         Ok(allowed)

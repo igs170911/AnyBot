@@ -115,12 +115,15 @@ impl Turn<'_> {
             return Ok(None);
         }
         self.replies.retries += 1;
-        // the draft is thrown away: it is not shown and not kept
-        self.replies.held.clear();
-        self.replies.raw.truncate(self.replies.mark);
+        let goes_on = super::goes_on(r);
+        // the draft is thrown away: it is not shown and not kept (the check of a change goes on after it instead)
+        if !goes_on {
+            self.replies.held.clear();
+            self.replies.raw.truncate(self.replies.mark);
+        }
         self.record_step().await?;
         let text = said.unwrap_or_else(|| {
-            if r.note == "@unverified" {
+            if goes_on {
                 VERIFY_HINT.to_owned()
             } else {
                 rewrite_hint(&label_for_model(r))

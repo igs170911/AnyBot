@@ -41,6 +41,8 @@ pub(super) struct Replies {
     runs: std::sync::Mutex<Vec<Run>>,
     /// This turn changed something and never checked it; worked out when the answer is checked.
     pub(super) unverified: bool,
+    /// AnyBot stopped the external agent for something it did unasked: its last words say so, nothing to look at.
+    pub(super) guarded: bool,
 }
 
 impl Replies {
@@ -55,7 +57,7 @@ impl Replies {
         let user = db.last_user_text(thread).await?.unwrap_or_default();
         let hold = rules
             .iter()
-            .any(|r| r.phase == "reply" && (r.how == "retry" || r.how == "ask"));
+            .any(|r| r.phase == "reply" && (r.how == "retry" || r.how == "ask") && !goes_on(r));
         let stream = Some(Stream::new(&rules, &user));
         Ok(Self {
             rules,
@@ -100,7 +102,7 @@ impl Replies {
             .runs
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.unverified = anybot_core::unverified(&runs, answer);
+        self.unverified = !self.guarded && anybot_core::unverified(&runs, answer);
     }
 
     /// How many tool calls of this turn have ended.
@@ -115,6 +117,12 @@ impl Replies {
     pub(super) fn begin_step(&mut self) {
         self.mark = self.raw.len();
     }
+}
+
+/// The built-in check that a change was looked at again (FR-rule-18) sends the turn on to look, it does not throw
+/// the answer away: the words stream as they come and stay.
+pub(super) fn goes_on(r: &TextRule) -> bool {
+    r.note == "@unverified"
 }
 
 /// How a rule is named to the user: its own note, or what it is made of; the built-in ones have
