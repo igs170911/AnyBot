@@ -69,6 +69,37 @@ fn path_of(known: &Known) -> Option<String> {
         .or_else(|| (!known.path.is_empty()).then(|| known.path.clone()))
 }
 
+impl Known {
+    /// Whether this is the agent calling a tool of AnyBot's own MCP server
+    /// (named `anybot`): the real call is gated and recorded when it comes
+    /// through MCP, so the agent's report of it must not count again.
+    fn is_own_mcp(&self) -> bool {
+        let titled = ["mcp.anybot.", "mcp__anybot__"]
+            .iter()
+            .any(|p| self.title.starts_with(p));
+        let named = ["server", "serverName", "server_name"]
+            .iter()
+            .any(|k| text(&self.raw, k) == Some("anybot"));
+        titled || named
+    }
+}
+
+/// Whether a `session/request_permission` is for a call to AnyBot's own MCP
+/// server (and remember the call).
+pub(super) fn is_own_mcp(params: &Value, calls: &mut Calls) -> bool {
+    let fields = params.get("toolCall").cloned().unwrap_or(Value::Null);
+    let Some(id) = text(&fields, "toolCallId") else {
+        return false;
+    };
+    let known = calls.entry(id.to_owned()).or_default();
+    merge(known, &fields);
+    let own = known.is_own_mcp();
+    if own {
+        known.counted = true;
+    }
+    own
+}
+
 /// The AnyBot tool a tool call of the agent counts as, with its arguments.
 /// What the rules cannot read becomes `acp_<kind>`, which is asked about.
 fn ask_from(id: &str, known: &Known) -> PermissionAsk {
@@ -138,6 +169,10 @@ pub(super) fn acted(update: &Value, calls: &mut Calls) -> Option<PermissionAsk> 
     let known = calls.entry(id.clone()).or_default();
     merge(known, update);
     let running = matches!(text(update, "status"), Some("in_progress" | "completed"));
+    if known.is_own_mcp() {
+        known.counted = true;
+        return None;
+    }
     if known.counted || !running || known.kind == "think" {
         return None;
     }
@@ -175,7 +210,7 @@ pub(super) fn outcome(params: &Value, allow: bool) -> Value {
 mod tests {
     use serde_json::json;
 
-    use super::{Calls, acted, ask_of, inside, outcome};
+    use super::{Calls, acted, ask_of, inside, is_own_mcp, outcome};
 
     fn options() -> serde_json::Value {
         json!([
@@ -228,6 +263,41 @@ mod tests {
         let again = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "t9",
             "status": "in_progress" });
         assert!(acted(&again, &mut calls).is_none());
+    }
+
+    #[test]
+    fn calls_to_the_own_mcp_server_are_not_counted_or_asked() {
+        for title in ["mcp.anybot.computer", "mcp__anybot__use_skill"] {
+            let mut calls = Calls::new();
+            let update = json!({ "sessionUpdate": "tool_call", "toolCallId": "m1",
+                "status": "in_progress", "kind": "other", "title": title });
+            assert!(acted(&update, &mut calls).is_none(), "{title}");
+            let done = json!({ "sessionUpdate": "tool_call_update", "toolCallId": "m1",
+                "status": "completed" });
+            assert!(acted(&done, &mut calls).is_none());
+            let p = json!({ "toolCall": { "toolCallId": "m2", "title": title } });
+            assert!(is_own_mcp(&p, &mut calls), "{title}");
+        }
+        let mut calls = Calls::new();
+        let p = json!({ "toolCall": { "toolCallId": "m3", "rawInput": { "server": "anybot",
+            "tool": "computer" } } });
+        assert!(is_own_mcp(&p, &mut calls));
+    }
+
+    #[test]
+    fn calls_to_other_mcp_servers_are_still_asked() {
+        let mut calls = Calls::new();
+        for (i, title) in ["mcp.anybotx.run", "mcp.other.anybot.x", "mcp__github__x"]
+            .iter()
+            .enumerate()
+        {
+            let p = json!({ "toolCall": { "toolCallId": format!("o{i}"), "title": title,
+                "rawInput": { "server": "github" } } });
+            assert!(!is_own_mcp(&p, &mut calls), "{title}");
+            let update = json!({ "sessionUpdate": "tool_call", "toolCallId": format!("u{i}"),
+                "status": "in_progress", "title": title });
+            assert!(acted(&update, &mut calls).is_some(), "{title}");
+        }
     }
 
     #[test]

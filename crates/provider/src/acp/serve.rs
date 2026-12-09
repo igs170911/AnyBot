@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use super::host::{Acting, HostLink, PermissionAsk};
-use super::permission::{ask_of, outcome};
+use super::permission::{ask_of, is_own_mcp, outcome};
 use super::turn::{Step, stopped};
 use super::{AgentSpec, Live};
 use crate::types::Event;
@@ -32,6 +32,12 @@ pub(super) async fn permission(
     prompt_id: u64,
     tx: &mpsc::Sender<Event>,
 ) -> Step {
+    if is_own_mcp(&params, &mut live.calls) {
+        // the real call is gated when it arrives through MCP
+        let answer = json!({ "outcome": outcome(&params, true) });
+        let _ = live.peer.reply(rid, answer).await;
+        return Step::Go;
+    }
     let ask = ask_of(&params, &mut live.calls);
     let Some(allow) = wait(host.permission(ask), tx).await else {
         return Step::Over(stopped(live, prompt_id).await);
