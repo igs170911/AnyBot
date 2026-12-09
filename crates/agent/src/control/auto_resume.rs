@@ -31,8 +31,24 @@ fn cuts_in_a_row(ends: &[Event]) -> usize {
 }
 
 impl Agent {
+    /// Keep the turns a stop cut off open until [`Agent::resume_interrupted`] has run: the page that opens a
+    /// conversation at once after a restart must not close the turn the resume goes on with.
+    pub fn hold_cut_off_work(&self) {
+        self.inner
+            .holding
+            .store(true, std::sync::atomic::Ordering::Release);
+    }
+
     /// Go on with every turn that a stop cut off since `since_ms`; the conversations that went on.
     pub async fn resume_interrupted(&self, since_ms: i64) -> Result<Vec<i64>> {
+        let went = self.resume_each(since_ms).await;
+        self.inner
+            .holding
+            .store(false, std::sync::atomic::Ordering::Release);
+        went
+    }
+
+    async fn resume_each(&self, since_ms: i64) -> Result<Vec<i64>> {
         let mut went_on = Vec::new();
         for id in self.db().open_turn_threads(since_ms).await? {
             // the turn that was cut off is closed first; it counts as one more cut
@@ -143,5 +159,26 @@ mod tests {
         let ends = l.bodies("turn.ended").await;
         assert_eq!(ends.len(), 3);
         assert!(!l.agent.is_running(l.thread));
+    }
+
+    // FR-loop-17: the page reconnects right after a restart and opens the conversation before the resume runs
+    #[tokio::test]
+    async fn opening_the_conversation_before_the_resume_leaves_the_turn_for_it() {
+        let l = crate::test_support::lp::lp("auto-resume-open", vec![], None, plain).await;
+        cut_off(&l, &[]).await;
+        l.agent.hold_cut_off_work();
+        l.agent.open_thread(l.bot, None).await.unwrap();
+        assert!(l.bodies("turn.ended").await.is_empty());
+        let went = l.agent.resume_interrupted(0).await.unwrap();
+        assert_eq!(went, [l.thread]);
+        l.wait("turn.ended", 2).await;
+        assert_eq!(l.bodies("turn.ended").await[1]["reason"], "done");
+        // after the resume, opening closes a turn left open again (a crash) as before
+        assert!(
+            !l.agent
+                .inner
+                .holding
+                .load(std::sync::atomic::Ordering::Acquire)
+        );
     }
 }

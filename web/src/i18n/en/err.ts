@@ -314,6 +314,7 @@ export const err: Messages["err"] = {
   reason_quota_exceeded: "quota used up",
   reason_unreachable: "service unreachable",
   reason_temporary: "service busy",
+  reason_unsupported: "model not available",
   note_no_vision:
     "This model cannot see pictures, so it was asked again without them",
   note_no_vision_add:

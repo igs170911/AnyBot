@@ -285,6 +285,7 @@ export const err = {
   reason_quota_exceeded: "額度用完了",
   reason_unreachable: "連不上服務",
   reason_temporary: "服務暫時沒空",
+  reason_unsupported: "服務說沒有這個模型",
   note_no_vision: "這個模型看不到圖，已改成不附圖再問一次",
   note_no_vision_add:
     "這個模型看不到圖，已改成不附圖再問一次。可以在備用模型加一個看得到圖的，它會幫忙描述",

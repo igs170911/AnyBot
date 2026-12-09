@@ -131,6 +131,7 @@ pub async fn serve(
     tokio::spawn(logs::trace_turns(state.clone()));
     tokio::spawn(hourly_file_cleanup(state.clone()));
     tokio::spawn(nightly_journal(state.clone()));
+    state.agent().hold_cut_off_work();
     tokio::spawn(resume_cut_off_work(state.clone()));
     tokio::spawn(screen_here::restart_when_switched_on(state.clone()));
     tokio::spawn(close_desks_at_stop(state.clone()));

@@ -220,6 +220,8 @@ fn switch_reason(kind: ErrorKind) -> Option<String> {
         ErrorKind::QuotaExceeded => Some(coded("reason_quota_exceeded", &[])),
         ErrorKind::Unreachable => Some(coded("reason_unreachable", &[])),
         ErrorKind::Temporary => Some(coded("reason_temporary", &[])),
+        // the service has no such model (or refuses the request): another model of the Bot may do
+        ErrorKind::Unsupported => Some(coded("reason_unsupported", &[])),
         _ => None,
     }
 }
