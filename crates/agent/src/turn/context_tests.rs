@@ -12,7 +12,7 @@ use crate::test_support::scripted::{Probe, Reply, all_text, is_aside, is_summary
 use anybot_tools::ToolOutput;
 
 /// The small window of these tests (the system prompt alone is a good part of it).
-const WINDOW: u64 = 5600;
+const WINDOW: u64 = 5800;
 
 const MARK: &str = "較早的對話已整理成摘要";
 
