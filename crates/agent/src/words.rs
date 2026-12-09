@@ -175,19 +175,12 @@ pub fn go_on_open(items: &[&str]) -> String {
     )
 }
 
-/// The turn stopped while the goal of /goal is not reached yet.
-pub fn go_on_goal(goal: &str) -> String {
-    format!(
-        "【繼續】目標還沒達成：{goal}。使用者要你做到完成，不能停在這裡。現在直接用工具接著做；方法不行就換方法。條件真的達成時，用工具確認、附上證據，再把工作筆記裡「目標：」那條打勾。只有登入、驗證碼、付款、送出後收不回才交給使用者。"
-    )
-}
-
 /// The turn stopped after only saying what it will do next (#561).
 pub const GO_ON_NEXT: &str = "【繼續】你說了下一步要做什麼，但沒有去做就停了。現在直接呼叫工具去做；做完、附上結果再回報。真的需要使用者（登入、驗證碼、付款、送出後收不回）才交給他。";
 
 pub const GO_ON_AFTER_CUT: &str = "【提醒】你的回答因為長度上限被截斷了。從中斷的地方直接接著寫，不要重複已經寫過的，也不要加開場白。";
 
-fn took(secs: u64) -> String {
+pub(crate) fn took(secs: u64) -> String {
     if secs < 60 {
         format!("{secs} 秒")
     } else {

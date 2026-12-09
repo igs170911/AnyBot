@@ -24,3 +24,82 @@ pub fn plan_approved(notes: &str) -> String {
         "【計畫核准】使用者核准了計畫，規劃結束，現在開始動手。照工作筆記的步驟一步一步做，每做完一步就打勾；全部做完、每條驗收都有看得到的證據，再把「目標：」那條打勾並回報。\n工作筆記：\n{notes}"
     )
 }
+
+/// An item of the goal's notes that says what must be seen as proof.
+pub const CRITERION_PREFIX: [&str; 4] = ["驗收：", "驗收:", "驗收條件：", "驗收條件:"];
+/// A line of the goal's notes that says what is not part of the work.
+pub const SKIP_PREFIX: [&str; 2] = ["不做：", "不做:"];
+
+/// The turn stopped while the goal is not reached yet: the next step, what the check found missing, how long it has gone.
+pub fn go_on_goal(
+    goal: &str,
+    next: Option<&str>,
+    gaps: &[String],
+    took: &str,
+    round: u32,
+) -> String {
+    let mut t = format!("【繼續】目標還沒達成：{goal}。（已經做了 {took}，這是第 {round} 次提醒）");
+    if !gaps.is_empty() {
+        t.push_str(&format!("\n驗收還沒過的地方：{}", gaps.join("；")));
+    }
+    if let Some(n) = next {
+        t.push_str(&format!("\n下一步：{n}"));
+    }
+    t.push_str("\n使用者要你做到完成，不能停在這裡。現在直接用工具接著做，做完一步就在工作筆記打勾；方法不行就換方法。全部做完、每條驗收都有看得到的證據，再把「目標：」那條打勾。只有登入、驗證碼、付款、送出後收不回才交給使用者。");
+    t
+}
+
+/// The turn handed the work back to the person while the goal is open.
+pub fn go_on_bail(goal: &str) -> String {
+    format!(
+        "【不要交回去】目標還沒達成：{goal}。你剛剛把事情交回給使用者或說要先停，但這件事要你自己做完。除非是登入、驗證碼、付款、送出後收不回的事（那就用 hand_over_computer 請他做那一步），否則不要請使用者幫忙、不要說之後再做：現在直接用工具接著做。"
+    )
+}
+
+/// Said before the next nudge when the goal is not getting closer: think why, then change the method.
+pub const CHANGE_METHOD: &str = "【換方法】一直沒有接近目標。先用一兩句話寫出：為什麼卡住（同一個問題換了說法還在嗎？）、接下來要換成哪個完全不同的做法（換工具、換路線、先查清楚再做、把大問題拆小）。然後照新做法做，不要重複之前的做法。";
+
+/// Endings of an answer that hand the work back or put it off (looked for in its last paragraph).
+pub const BAIL_ZH: &[&str] = &[
+    "先到這裡",
+    "先停在這",
+    "先停下來",
+    "先暫停",
+    "請你幫我",
+    "請您幫我",
+    "麻煩你",
+    "麻煩您",
+    "之後再",
+    "晚點再",
+    "我沒辦法",
+    "我無法",
+    "我做不到",
+    "交給你",
+    "交給您",
+    "剩下的你",
+    "你可以自己",
+];
+/// 「等你…再…」: the answer waits for the person before going on.
+pub const BAIL_WAIT: [&str; 2] = ["等你", "等您"];
+/// The 「再」 of 「等你…再…」.
+pub const BAIL_THEN: char = '再';
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_goal_nudge_says_only_what_there_is() {
+        let t = go_on_goal("做完", Some("改 FB"), &["沒截圖".into()], "3 分鐘", 2);
+        assert!(t.contains("下一步：改 FB") && t.contains("驗收還沒過的地方：沒截圖"));
+        assert!(t.contains("3 分鐘") && t.contains("第 2 次"));
+        let bare = go_on_goal("做完", None, &[], "5 秒", 1);
+        assert!(!bare.contains("下一步") && !bare.contains("驗收還沒過"));
+    }
+
+    #[test]
+    fn a_refused_call_is_named() {
+        assert!(plan_refused("edit_file").contains("edit_file"));
+        assert!(plan_approved("- [ ] 目標：x").contains("- [ ] 目標：x"));
+    }
+}

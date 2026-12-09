@@ -189,44 +189,6 @@ impl Turn<'_> {
         Ok(Phase::End(End::Done))
     }
 
-    /// Work left by its own account goes on (#561), a few times at most; a goal set with /goal goes on until it
-    /// is reached: only a model that keeps stopping without doing anything is taken to the person.
-    async fn go_on_or_end(&mut self) -> Result<Phase> {
-        // a plan is the answer itself: it waits for the person, it does not go on
-        if self.mode == crate::goal::mode::Mode::Plan {
-            return Ok(Phase::End(End::Done));
-        }
-        let notes = self.agent.work_notes(self.thread.id).await?;
-        let goal = super::go_on::open_goal(notes.as_deref());
-        let said = match &goal {
-            Some(g) => {
-                let ran = self.replies.ran();
-                let (at, idle) = self.goal_idle;
-                let idle = if at == ran { idle + 1 } else { 1 };
-                self.goal_idle = (ran, idle);
-                if idle > super::go_on::GOAL_IDLE {
-                    self.goal_idle = (ran, 0);
-                    self.record_step().await?;
-                    return Ok(Phase::Paused(Pause::Stuck("stuck_goal_idle")));
-                }
-                crate::words::go_on_goal(g)
-            }
-            None if self.go_on < super::go_on::MAX_GO_ON => {
-                match super::go_on::unfinished(notes.as_deref(), &self.step_text) {
-                    Some(said) => said,
-                    None => return Ok(Phase::End(End::Done)),
-                }
-            }
-            None => return Ok(Phase::End(End::Done)),
-        };
-        self.go_on += 1;
-        self.cut.0 = false;
-        self.record_step().await?;
-        self.emit("loop.hint", json!({ "text": said })).await?;
-        self.messages.push(Message::text(Role::User, said));
-        Ok(Phase::Prepare)
-    }
-
     /// A step is over: its results, what the user interjected and any hints
     /// go to the model as one message; then a stuck check.
     async fn review(&mut self, mut results: Vec<Part>) -> Result<Phase> {

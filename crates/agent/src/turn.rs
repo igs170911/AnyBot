@@ -25,6 +25,7 @@ mod exec;
 #[cfg(test)]
 mod exec_tests;
 mod go_on;
+mod goal_end;
 mod host;
 #[cfg(test)]
 mod host_tests;

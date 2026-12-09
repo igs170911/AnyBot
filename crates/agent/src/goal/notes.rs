@@ -1,7 +1,7 @@
 //! What the work notes say about a goal: the 「目標：」 item, and the plan's 「計畫目標：」 item that the person's
 //! approval turns into it. The notes are the model's own Markdown checklist (`- [ ] …`, `- [x] …`).
 
-use crate::goal_words::{GOAL_PREFIX, PLAN_GOAL_PREFIX};
+use crate::goal_words::{CRITERION_PREFIX, GOAL_PREFIX, PLAN_GOAL_PREFIX, SKIP_PREFIX};
 
 /// One line of the notes as an item: whether it is a checkbox, whether it is ticked, and its words.
 struct Line<'a> {
@@ -57,6 +57,36 @@ pub(crate) fn goal(notes: &str) -> Option<Goal> {
     })
 }
 
+/// What the notes say about the work to the goal.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Sheet {
+    pub goal: Option<Goal>,
+    /// 「驗收：…」: what must be seen as proof.
+    pub criteria: Vec<String>,
+    /// 「不做：…」: what is not part of the work.
+    pub skip: Vec<String>,
+    /// The steps not ticked yet (other than the goal and the criteria), in order.
+    pub open: Vec<String>,
+}
+
+/// Read the notes.
+pub(crate) fn sheet(notes: &str) -> Sheet {
+    let mut out = Sheet {
+        goal: goal(notes),
+        ..Sheet::default()
+    };
+    for l in notes.lines().map(line).filter(|l| !l.text.is_empty()) {
+        if let Some(c) = after(l.text, &CRITERION_PREFIX) {
+            out.criteria.push(c.to_owned());
+        } else if let Some(s) = after(l.text, &SKIP_PREFIX) {
+            out.skip.push(s.to_owned());
+        } else if l.checkbox && !l.ticked && after(l.text, &GOAL_PREFIX).is_none() {
+            out.open.push(l.text.to_owned());
+        }
+    }
+    out
+}
+
 /// The notes with the plan's 「計畫目標：」 turned into 「目標：」, or `None` when the notes hold no plan goal.
 pub(crate) fn approve_plan(notes: &str) -> Option<String> {
     let mut changed = false;
@@ -87,6 +117,16 @@ mod tests {
         assert!(goal("* [X] 目標: 做完").unwrap().ticked);
         assert!(goal("目標：沒有勾選框").is_none());
         assert!(goal("- [ ] 找目標：x").is_none());
+    }
+
+    #[test]
+    fn the_sheet_parts_the_criteria_what_is_not_done_and_the_open_steps() {
+        let notes = "- [ ] 目標：簡介改好\n- [ ] 驗收：IG 頁面截圖上是新簡介\n- [x] 驗收條件：FB 也是\n不做：不改頭像\n- [x] 打開 IG\n- [ ] 改 FB\n- [ ] 截圖";
+        let s = sheet(notes);
+        assert_eq!(s.goal.unwrap().text, "簡介改好");
+        assert_eq!(s.criteria, ["IG 頁面截圖上是新簡介", "FB 也是"]);
+        assert_eq!(s.skip, ["不改頭像"]);
+        assert_eq!(s.open, ["改 FB", "截圖"]);
     }
 
     #[test]
