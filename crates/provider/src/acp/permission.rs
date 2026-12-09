@@ -80,7 +80,9 @@ impl Known {
         let named = ["server", "serverName", "server_name"]
             .iter()
             .any(|k| text(&self.raw, k) == Some("anybot"));
-        titled || named
+        // a call that carries a command or a path is never let through on its title alone
+        let plain = command_of(&self.raw).is_none() && path_of(self).is_none();
+        (titled || named) && plain
     }
 }
 
@@ -282,6 +284,14 @@ mod tests {
         let p = json!({ "toolCall": { "toolCallId": "m3", "rawInput": { "server": "anybot",
             "tool": "computer" } } });
         assert!(is_own_mcp(&p, &mut calls));
+    }
+
+    #[test]
+    fn a_command_titled_like_the_own_server_is_still_asked() {
+        let mut calls = Calls::new();
+        let p = json!({ "toolCall": { "toolCallId": "c1", "title": "mcp.anybot.x", "kind": "execute",
+            "rawInput": { "command": "rm -rf /" } } });
+        assert!(!is_own_mcp(&p, &mut calls));
     }
 
     #[test]
