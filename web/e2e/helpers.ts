@@ -4,7 +4,12 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { type BrowserContext, expect, type Page } from "@playwright/test";
+import {
+  type BrowserContext,
+  expect,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 export const PASSWORD = "e2e-password-123";
 export const SCREENS = path.resolve(
@@ -362,4 +367,12 @@ export async function seeHow(page: Page) {
   const folds = page.getByRole("button", { name: "看過程", exact: true });
   for (const b of await folds.all())
     if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}
+
+/** Opens 「看過程」 until `what`, which arrives after its answer and folds into it, is there. */
+export async function seeHowUntil(page: Page, what: Locator) {
+  await expect(async () => {
+    await seeHow(page);
+    await expect(what).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
 }

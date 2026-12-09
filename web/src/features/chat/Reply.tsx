@@ -19,6 +19,7 @@ import { ReactionPills } from "./Reactions";
 import { RuleProposeStep } from "./RuleProposeStep";
 import { ScheduleSteps } from "./ScheduleStep";
 import { Steps } from "./Steps";
+import { SummaryBox } from "./SummaryBox";
 import { turnParts } from "./turnParts";
 import { VersionSwitch } from "./VersionSwitch";
 
@@ -55,6 +56,8 @@ export function Reply(props: {
   notices?: string[];
   /** The memory the message used: in 「看過程」. */
   memory?: MemoryUse[];
+  /** Summaries of earlier talk made right after this answer: in 「看過程」 too. */
+  summaries?: { text: string; seq: number }[];
 }) {
   useT();
   const { item, shown, again, ops } = props;
@@ -63,17 +66,19 @@ export function Reply(props: {
     (shown.interrupted && shown.status !== "interrupted");
   const card = shown.card;
   const parts = turnParts(shown);
-  // notes fold with the steps; a learned skill or a proposed rule waits for a yes, under the answer
+  // notes fold with the steps; only a proposed rule waits for a yes, under the answer
   const margin = (props.margin ?? []).filter((n) => !asksYou(n));
   const asks = (props.margin ?? []).filter(asksYou);
   const notices = [...shown.notes, ...(props.notices ?? [])];
   const memory = props.memory ?? [];
+  const summaries = props.summaries ?? [];
   // everything about how the answer came about folds into one 「看過程」
   const hasProcess =
     parts.trail.length > 0 ||
     margin.length > 0 ||
     notices.length > 0 ||
     memory.length > 0 ||
+    summaries.length > 0 ||
     !!shown.original;
   const open = !!props.steps;
   return (
@@ -100,6 +105,9 @@ export function Reply(props: {
             <Steps parts={parts.trail} threadId={props.threadId} />
           ) : null}
           {margin.length ? <MarginNotes items={margin} bare /> : null}
+          {summaries.map((s) => (
+            <SummaryBox key={s.seq} text={s.text} seq={s.seq} />
+          ))}
           {shown.original ? (
             <Disclosure title={t("chat.msg.original")}>
               <p className="reply-original">{shown.original}</p>
@@ -172,7 +180,7 @@ export function Reply(props: {
   );
 }
 
-const asksYou = (n: MarginNote) => n.action === "rule" || n.action === "skill";
+const asksYou = (n: MarginNote) => n.action === "rule";
 
 /** One folded line above the answer (the steps, what was noted): all of them sit in one row. */
 function Fold(props: {

@@ -34,3 +34,18 @@ pub(super) fn schema() -> Value {
         "required": ["method", "path"]
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_tool_takes_a_method_and_a_path_and_maybe_a_body() {
+        let s = schema();
+        assert_eq!(s["required"], json!(["method", "path"]));
+        let methods = s["properties"]["method"]["enum"].as_array().unwrap();
+        assert!(methods.contains(&json!("DELETE")) && methods.len() == 5);
+        assert_eq!(s["properties"]["body"]["type"], "object");
+        assert!(NOTES.len() >= 5);
+    }
+}

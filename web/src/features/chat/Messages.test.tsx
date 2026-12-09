@@ -51,6 +51,42 @@ describe("how an answer came about", () => {
     ).toBeTruthy();
   });
 
+  it("folds_a_learned_skill_a_memory_note_and_a_summary_so_the_chat_stays_clean", () => {
+    const note = (action: string, title: string) => ({
+      action,
+      note_id: 7,
+      title,
+      text: "",
+      before: 1,
+      version: 2,
+    });
+    const margin = (seq: number, n: unknown): ChatItem =>
+      ({ kind: "margin", seq, at_ms: 0, items: [n] }) as unknown as ChatItem;
+    const summary = {
+      kind: "summary",
+      seq: 4,
+      at_ms: 0,
+      text: "earlier talk",
+    } as unknown as ChatItem;
+    const skill = t("skills.learned.updated", { name: "Bio", n: 2 });
+    const memory = t("memory.margin.appended", { title: "Me" });
+    show([
+      userItem(1, "q"),
+      botItem(2, "a"),
+      margin(3, note("skill", "Bio")),
+      summary,
+      // what comes after a summary still belongs to the same answer
+      margin(5, note("append", "Me")),
+    ]);
+    expect(screen.queryByText(skill)).toBeNull();
+    expect(screen.queryByText(memory)).toBeNull();
+    expect(screen.queryByText(t("chat.msg.summary"))).toBeNull();
+    fireEvent.click(screen.getByText(t("chat.stepsLine.view")));
+    expect(screen.getByText(skill)).toBeTruthy();
+    expect(screen.getByText(memory)).toBeTruthy();
+    expect(screen.getByText(t("chat.msg.summary"))).toBeTruthy();
+  });
+
   it("keeps_the_memory_under_a_message_nobody_answered_yet", () => {
     show([withMemory(1)]);
     expect(screen.getByText(t("memory.used", { n: 1 }))).toBeTruthy();

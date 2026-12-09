@@ -216,4 +216,31 @@ mod tests {
         let expected = PathBuf::from(format!("/run/user/{uid}"));
         assert_eq!(runtime_dir(), expected.is_dir().then_some(expected));
     }
+
+    #[test]
+    fn the_session_bus_is_read_from_the_programs_running_on_the_display() {
+        // a display number no desktop has, so only the program started here is on it
+        let display = format!(":{}", 40_000 + std::process::id() % 20_000);
+        assert_eq!(session_bus_of(&display), None);
+        let child = std::process::Command::new("sleep")
+            .arg("30")
+            .env("DISPLAY", &display)
+            .env(
+                "DBUS_SESSION_BUS_ADDRESS",
+                "unix:path=/nonexistent/locate-bus",
+            )
+            .spawn();
+        let mut child = child.unwrap();
+        let found = session_bus_of(&display);
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(found.as_deref(), Some("unix:path=/nonexistent/locate-bus"));
+    }
+
+    #[test]
+    fn the_driver_is_told_which_hyprland_runs_the_desktop() {
+        let d = folder("locate-env-hypr", &["hypr/sig_7"]);
+        let env = wayland_env(&d, "wayland-1");
+        assert!(env.contains(&("HYPRLAND_INSTANCE_SIGNATURE".to_owned(), "sig_7".to_owned())));
+    }
 }

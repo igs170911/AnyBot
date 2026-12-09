@@ -400,4 +400,36 @@ mod tests {
         assert!(opened("Writer").contains("Writer"));
         assert!(opened_not_front("Writer", "Term").contains("Term"));
     }
+
+    #[test]
+    fn a_screen_that_is_not_ready_says_which_way_it_is_not() {
+        let own = not_ready(&NotReady::new("own_window"));
+        assert_eq!(own, OWN_WINDOW);
+        let adapter = not_ready(&NotReady::new("no_adapter"));
+        let driver = not_ready(&NotReady::new("no_driver"));
+        assert!(!adapter.is_empty() && adapter != driver);
+        let bare = not_ready(&NotReady::new("no_desktop"));
+        let tried = not_ready(&NotReady::with(
+            "no_desktop",
+            serde_json::json!({"tried": "wayland-0, :0"}),
+        ));
+        assert!(tried.contains("wayland-0, :0") && !bare.contains("wayland-0"));
+        assert!(tried.len() > bare.len());
+    }
+
+    #[test]
+    fn what_was_done_names_how_and_to_what() {
+        assert!(front_now("gedit", "notes.txt").contains("notes.txt"));
+        assert_eq!(front_now("gedit", ""), app_is("gedit"));
+        let (plain, right, twice) = (
+            clicked("OK", false, false),
+            clicked("OK", true, true),
+            clicked("OK", false, true),
+        );
+        assert!(plain != right && plain != twice && right != twice);
+        assert!([&plain, &right, &twice].iter().all(|s| s.contains("OK")));
+        assert!(not_fillable("wifi").contains("wifi"));
+        assert!(bad_fill_field("cvv").contains("cvv"));
+        assert!(fill_refused("not this site").contains("not this site"));
+    }
 }

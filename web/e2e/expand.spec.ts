@@ -3,7 +3,7 @@ import { dismiss, expand, filesDrawerCases, menu } from "./expandHelpers";
 import { securityCases } from "./expandSecurity";
 import { skillsCases } from "./expandSkills";
 import { designPopoverCases, liveCases, wideDrawerCases } from "./expandUi";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { fakeService, login, makeBot, SCREENS, seeHowUntil } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
 
 /** 全部展開: every popover, menu, picker and dialog stays in the window and leaves its opener uncovered. */
@@ -372,12 +372,12 @@ for (const [tag, size] of [
         .locator(".ctx-pop")
         .getByRole("button", { name: "整理對話" })
         .click();
+      await page.keyboard.press("Escape");
       const box = page.locator(".sum-box");
+      // the summary folds into the answer before it: 「看過程」 shows it (and the steps)
+      await seeHowUntil(page, box);
       await box.getByRole("button").click();
       await expand(page, `${tag}-summary-box`, box);
-      await page.locator(".reply .text").first().hover();
-      await page.locator(".msg-row:not(.user) .msg-more").first().click();
-      await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
       await expand(page, `${tag}-steps-open`, page.locator(".steps").first());
     } finally {
       await svc.stop();

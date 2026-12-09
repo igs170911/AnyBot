@@ -29,6 +29,8 @@ export function BotRow(props: {
   margin?: MarginNote[];
   /** Notices said during this answer (e.g. an agent was stopped). */
   notices?: string[];
+  /** Summaries of earlier talk made right after this answer. */
+  summaries?: { text: string; seq: number }[];
   /** The memory the message before it used. */
   memory?: MemoryUse[];
 }) {
@@ -96,6 +98,7 @@ export function BotRow(props: {
         botName={props.botName}
         margin={props.margin}
         notices={props.notices}
+        summaries={props.summaries}
         memory={props.memory}
         again={can ? ops.onRegenerate : undefined}
         fallback={can ? ops.onFallback : undefined}

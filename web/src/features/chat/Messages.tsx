@@ -41,9 +41,10 @@ function lastReal(items: ChatItem[]): number {
 /** Notices the person has to act on: they stay in the chat, not in 「看過程」. */
 const ACT = new Set(["agent_sandbox_blocked"]);
 
-/** A notice or what the tidying wrote: it folds into the answer it follows. */
+/** A notice, what the tidying wrote or a summary of earlier talk: it folds into the answer it follows. */
 const foldable = (i: ChatItem | undefined) =>
   i?.kind === "margin" ||
+  i?.kind === "summary" ||
   (i?.kind === "notice" && !ACT.has(codeOf(i.text) ?? ""));
 
 /** Whether the line at `at` follows an answer and so sits in its 「看過程」. */
@@ -64,16 +65,18 @@ function answered(items: ChatItem[], at: number): boolean {
 function around(items: ChatItem[], at: number) {
   const notices: string[] = [];
   const margin: MarginNote[] = [];
+  const summaries: { text: string; seq: number }[] = [];
   for (let n = at + 1; foldable(items[n]); n++) {
     const i = items[n];
     if (i?.kind === "notice") notices.push(i.text);
     if (i?.kind === "margin") margin.push(...i.items);
+    if (i?.kind === "summary") summaries.push({ text: i.text, seq: i.seq });
   }
   let u = at - 1;
   while (u >= 0 && aside(items[u])) u--;
   const asked = items[u];
   const memory = asked?.kind === "user" ? asked.memory : undefined;
-  return { notices, margin, memory };
+  return { notices, margin, memory, summaries };
 }
 
 export function Messages(props: {

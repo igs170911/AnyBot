@@ -128,4 +128,59 @@ mod tests {
         assert_eq!(code_of(keysym_of_char('你')), None);
         assert_eq!(code_of(keysym_of_char('é')), None);
     }
+
+    #[test]
+    fn every_symbol_key_and_its_shifted_twin_share_a_key() {
+        let key = |c: char| code_of(keysym_of_char(c));
+        let pairs = [
+            ('-', '_', 0x1B),
+            ('=', '+', 0x18),
+            ('[', '{', 0x21),
+            (']', '}', 0x1E),
+            ('\\', '|', 0x2A),
+            (';', ':', 0x29),
+            ('\'', '"', 0x27),
+            (',', '<', 0x2B),
+            ('.', '>', 0x2F),
+            ('/', '?', 0x2C),
+            ('`', '~', 0x32),
+        ];
+        for (plain, shifted, code) in pairs {
+            assert_eq!(key(plain), Some((code, false)), "{plain}");
+            assert_eq!(key(shifted), Some((code, true)), "{shifted}");
+        }
+        // the digits' symbols
+        for (i, c) in ")!@#$%^&*(".chars().enumerate() {
+            assert_eq!(key(c), Some((DIGITS[i], true)), "{c}");
+        }
+    }
+
+    #[test]
+    fn the_keys_without_a_character_have_their_own_codes() {
+        let named = [
+            (0xff0d, RETURN),
+            (0xff09, TAB),
+            (0xff1b, 0x35),
+            (0xff08, 0x33),
+            (0xffff, 0x75),
+            (0xff63, 0x72),
+            (0xff50, 0x73),
+            (0xff57, 0x77),
+            (0xff55, 0x74),
+            (0xff56, 0x79),
+            (0xff51, 0x7B),
+            (0xff53, 0x7C),
+            (0xff52, 0x7E),
+            (0xff54, 0x7D),
+        ];
+        for (keysym, code) in named {
+            assert_eq!(code_of(keysym), Some((code, false)), "{keysym:#x}");
+        }
+        for (i, code) in F_KEYS.iter().enumerate() {
+            let keysym = 0xffbe + u32::try_from(i).unwrap();
+            assert_eq!(code_of(keysym), Some((*code, false)));
+        }
+        // a keysym that is neither a named key nor a character (F13)
+        assert_eq!(code_of(0xffca), None);
+    }
 }

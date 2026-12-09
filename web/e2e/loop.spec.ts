@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { login, SCREENS, seeHow } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 
 /** The agent loop in the chat: steps, the cards, the length bar. */
@@ -277,6 +277,11 @@ test("the length bar shows the percent and 整理對話 makes the summary box", 
   await page.screenshot({ path: `${SCREENS}/loop-context-bar.png` });
   await pop.getByRole("button", { name: "整理對話" }).click();
   const box = page.locator(".sum-box");
+  // the summary folds into the answer before it: 「看過程」 shows it
+  await expect(async () => {
+    await seeHow(page);
+    await expect(box).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(box).toContainText("較早的對話已整理成摘要");
   await box.getByRole("button").click();
   await expect(box).toContainText("測試摘要");

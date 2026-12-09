@@ -202,3 +202,44 @@ async fn a_hands_computer_tool_goes_to_the_own_desktop_when_the_host_says_so() {
     assert!(plain.desks().is_none());
     assert_eq!(plain.desk_tools(&check()).len(), 1);
 }
+
+#[tokio::test]
+async fn a_desktop_asked_for_twice_is_opened_once() {
+    let (f, open) = fakes(false);
+    let desks = Desks::new(open);
+    let s = parent(&FakeScreen::demo(), desks.clone());
+    let first = desks.open_for(&s, 7, 1).await.map(|(_, name)| name);
+    // two steps of the same Bot asking at once: the second finds the first one's desktop
+    let again = desks.open_for(&s, 7, 2).await.map(|(_, name)| name);
+    assert_eq!(first, Ok(":90".to_owned()));
+    assert_eq!(again, first);
+    assert_eq!(f.opened.load(Ordering::SeqCst), 1);
+    // and it counts as used by the conversation that asked last
+    assert!(desks.screen_of(7, 2).await.is_some());
+    assert!(desks.screen_of(8, 2).await.is_none());
+}
+
+#[tokio::test]
+async fn a_hands_tool_is_the_computer_tool_to_the_model_and_says_why_no_desktop_opened() {
+    let (_f, open) = fakes(true);
+    let real = FakeScreen::demo();
+    let s = parent(&real, Desks::new(open));
+    let routed = s.desk_tools(&check()).remove(0);
+    let plain = computer_of(&s, &check());
+    assert_eq!(routed.description(), plain.description());
+    assert_eq!(routed.schema(), plain.schema());
+    assert_eq!(routed.category(), Some("screen"));
+    assert_eq!(routed.notes().len(), plain.notes().len());
+    // the host asks for a desktop of its own and none can be opened: nothing is done on the person's screen
+    let a = setup("desks-hand-fail", 0).await;
+    let (ctx, _stop) = a.ctx("h1");
+    let mut args = click();
+    args["desk"] = json!("x");
+    let out = routed.run(args, ctx).await;
+    assert!(out.is_error);
+    assert_eq!(
+        out.text,
+        words::not_ready(&NotReady::new("own_desktop_failed"))
+    );
+    assert!(real.acts().is_empty());
+}

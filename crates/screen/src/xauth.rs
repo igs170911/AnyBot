@@ -338,4 +338,96 @@ mod tests {
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
     }
+
+    /// The answer of an X server that lets anyone in: one screen, nothing else.
+    fn welcome() -> Vec<u8> {
+        use x11rb_protocol::protocol::xproto::{Screen, Setup};
+        use x11rb_protocol::x11_utils::Serialize as _;
+        let mut setup = Setup {
+            status: 1,
+            protocol_major_version: 11,
+            resource_id_base: 0x0020_0000,
+            resource_id_mask: 0x001f_ffff,
+            maximum_request_length: u16::MAX,
+            roots: vec![Screen::default()],
+            ..Setup::default()
+        };
+        let words = (setup.serialize().len() - 8) / 4;
+        setup.length = u16::try_from(words).unwrap();
+        setup.serialize()
+    }
+
+    /// Serves `times` connections on `listener` as an X server that lets anyone in, and keeps them open.
+    fn serve(
+        listener: std::os::unix::net::UnixListener,
+        times: usize,
+    ) -> std::thread::JoinHandle<Vec<UnixStream>> {
+        std::thread::spawn(move || {
+            (0..times)
+                .map(|_| {
+                    let (mut s, _) = listener.accept().unwrap();
+                    let mut req = [0u8; 12];
+                    s.read_exact(&mut req).unwrap();
+                    s.write_all(&welcome()).unwrap();
+                    s
+                })
+                .collect()
+        })
+    }
+
+    #[test]
+    fn a_display_that_answers_is_connected_to_on_the_screen_named() {
+        let dir = anybot_store::scratch::dir("screen-tests", "xauth-connect");
+        // a number no real display has, so no cookie of the person's is found for it
+        let listener = std::os::unix::net::UnixListener::bind(dir.join("X4711")).unwrap();
+        // the hello, then the connection that is kept
+        let server = serve(listener, 2);
+        let found = connect(&dir, ":4711.0", &dir.join("driver"));
+        let held = server.join().unwrap();
+        let found = found.expect("connected");
+        assert_eq!(found.screen, 0);
+        assert_eq!(held.len(), 2);
+        // the cookie that got in is the one the driver is given; without one there is no file
+        let written = dir.join("driver").join(FILE).exists();
+        assert_eq!(found.driver_env.is_some(), written);
+        // a screen the display does not have is not connected to
+        let listener = std::os::unix::net::UnixListener::bind(dir.join("X4712")).unwrap();
+        let server = serve(listener, 2);
+        assert!(connect(&dir, ":4712.3", &dir.join("driver")).is_none());
+        assert_eq!(server.join().unwrap().len(), 2);
+        // and nothing is connected to where nobody listens
+        assert!(connect(&dir, ":4713", &dir.join("driver")).is_none());
+    }
+
+    #[test]
+    fn the_drivers_file_holds_the_cookie_for_any_address_of_the_display() {
+        let dir = anybot_store::scratch::dir("screen-tests", "xauth-driver");
+        let to = dir.join("deep").join("driver");
+        let cookie: Cookie = (b"MIT-MAGIC-COOKIE-1".to_vec(), vec![7, 8, 9]);
+        let env = write_for_driver(12, &cookie, &to);
+        let path = to.join(FILE);
+        assert_eq!(
+            env,
+            Some(("XAUTHORITY".to_owned(), path.to_string_lossy().into_owned()))
+        );
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(bytes, wild_entry("12", &cookie.0, &cookie.1));
+        // the driver reads it back as the cookie of display 12, whatever this computer is called
+        assert_eq!(find(&bytes, b"any-host", 12), Some(cookie));
+        // a display that needs no cookie gets no file
+        let none = dir.join("none");
+        assert_eq!(write_for_driver(12, &Cookie::default(), &none), None);
+        assert!(!none.exists());
+    }
+
+    #[test]
+    fn a_local_display_gets_a_file_only_when_it_has_a_cookie() {
+        let dir = anybot_store::scratch::dir("screen-tests", "xauth-local");
+        let env = for_driver(Some(":4714"), &dir);
+        assert_eq!(env.is_some(), dir.join(FILE).exists());
+        if let Some((name, path)) = env {
+            assert_eq!(name, "XAUTHORITY");
+            assert_eq!(Path::new(&path), dir.join(FILE));
+        }
+    }
 }
