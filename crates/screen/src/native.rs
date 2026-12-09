@@ -157,10 +157,17 @@ pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64)> {
             && w.get("is_on_screen").and_then(Value::as_bool) != Some(false)
             && (name == front.program || (!front.title.is_empty() && title.contains(&front.title)))
     };
-    let best = list
-        .iter()
-        .filter(named)
-        .max_by_key(|w| w.get("z_index").and_then(Value::as_i64).unwrap_or(-1))?;
+    // the window whose title the front app reports is the one in focus; z order only breaks a tie
+    let rank = |w: &&Value| {
+        let title = w.get("title").and_then(Value::as_str).unwrap_or("");
+        let wanted = !front.title.is_empty();
+        (
+            wanted && title == front.title,
+            wanted && title.contains(&front.title),
+            w.get("z_index").and_then(Value::as_i64).unwrap_or(-1),
+        )
+    };
+    let best = list.iter().filter(named).max_by_key(rank)?;
     Some((best.get("pid")?.as_i64()?, best.get("window_id")?.as_i64()?))
 }
 

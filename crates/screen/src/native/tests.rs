@@ -66,3 +66,37 @@ fn a_program_that_puts_every_element_in_one_place_lists_none() {
     let spread = json!({"elements": [at(0, 10), at(10, 20), at(30, 30), at(50, 40), at(70, 5)]});
     assert_eq!(elements_of(&spread, "gtk3", (100, 100)).len(), 5);
 }
+
+fn chromium_windows() -> Value {
+    json!({ "windows": [
+        { "app_name": "chromium", "title": "Instagram", "pid": 10, "window_id": 1, "is_on_screen": true },
+        { "app_name": "chromium", "title": "Threads - Chromium", "pid": 10, "window_id": 2, "is_on_screen": true },
+        { "app_name": "chromium", "title": "New Tab", "pid": 10, "window_id": 3, "is_on_screen": true },
+    ] })
+}
+
+fn front(title: &str) -> App {
+    App {
+        program: "chromium".to_owned(),
+        title: title.to_owned(),
+    }
+}
+
+#[test]
+fn the_window_whose_title_the_front_app_reports_wins_without_a_z_order() {
+    let w = chromium_windows();
+    assert_eq!(pick_window(&w, &front("Threads - Chromium")), Some((10, 2)));
+    assert_eq!(pick_window(&w, &front("Instagram")), Some((10, 1)));
+    // a title that only part of a window title matches still beats windows that do not contain it
+    assert_eq!(pick_window(&w, &front("Threads")), Some((10, 2)));
+}
+
+#[test]
+fn windows_with_the_same_title_keep_the_z_order() {
+    let w = json!({ "windows": [
+        { "app_name": "chromium", "title": "Same", "pid": 1, "window_id": 1, "z_index": 3 },
+        { "app_name": "chromium", "title": "Same", "pid": 1, "window_id": 2, "z_index": 9 },
+        { "app_name": "chromium", "title": "Other", "pid": 1, "window_id": 3, "z_index": 99 },
+    ] });
+    assert_eq!(pick_window(&w, &front("Same")), Some((1, 2)));
+}
