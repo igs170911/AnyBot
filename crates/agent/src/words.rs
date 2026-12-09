@@ -295,6 +295,12 @@ pub fn described(name: &str, text: &str) -> String {
 /// Starts the line that gives the date at the head of a conversation.
 pub const ENV_LINE: &str = "【環境】";
 
+/// What the screen of an MCP App in the chat last left for the model (`ui/update-model-context`), with the
+/// person's next message.
+pub fn app_context(server: &str, tool: &str, text: &str) -> String {
+    format!("【畫面】MCP 伺服器 {server} 的工具 {tool} 在對話裡的畫面現在是這樣：\n{text}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

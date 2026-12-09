@@ -1,5 +1,8 @@
 //! `/api/mcp`: the external MCP servers the person connected and which Bots may use them.
 
+mod app;
+#[cfg(test)]
+mod app_tests;
 mod check;
 #[cfg(test)]
 mod tests;
@@ -23,6 +26,7 @@ pub fn routes() -> Router<AppState> {
         .route("/mcp/{id}", axum::routing::patch(change).delete(remove))
         .route("/mcp/{id}/test", post(test))
         .route("/mcp/{id}/bots", put(set_bots))
+        .merge(app::routes())
 }
 
 /// The error for a failed connection, with its code and parameters for the web.

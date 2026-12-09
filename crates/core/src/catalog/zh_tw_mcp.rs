@@ -17,4 +17,12 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "err.mcp_secret_unreadable",
         "MCP 伺服器設定裡的秘密 {id} 找不到或解不開",
     ),
+    ("err.mcp_app_tool_refused", "這個畫面不能叫工具 {tool}"),
+    (
+        "err.mcp_app_confirm",
+        "這個畫面要執行 {tool}，要先經過你同意",
+    ),
+    ("err.mcp_app_bad_uri", "畫面的網址要用 ui:// 開頭：{uri}"),
+    ("err.mcp_app_no_page", "MCP 伺服器沒有給出畫面：{uri}"),
+    ("err.mcp_app_server_off", "這個 MCP 伺服器已經關掉了"),
 ];

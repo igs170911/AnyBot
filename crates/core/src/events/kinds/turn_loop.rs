@@ -1,10 +1,11 @@
-//! Event kinds of the loop of a turn: its cards, hints, work notes, summaries and the check of a goal.
+//! Event kinds of the loop of a turn: its cards, hints, work notes, summaries and the check of a goal, and what
+//! the screen of an MCP App in the chat did (its tool calls, the context it leaves for the next turn).
 
 use super::super::Ty::{Arr, Bool, Int, Str, Strs, Ts};
 use super::super::{EventDef, f, null, opt};
 use super::ev;
 
-pub(super) const LOOP: [EventDef; 8] = [
+pub(super) const LOOP: [EventDef; 10] = [
     ev(
         "loop.paused",
         "the turn waits at a card: step limit, stuck, or a question to the person",
@@ -71,6 +72,28 @@ pub(super) const LOOP: [EventDef; 8] = [
             f("round", Int),
             opt("needs_person", Bool),
             opt("unclear", Bool),
+        ],
+    ),
+    ev(
+        "mcp.app_call",
+        "the screen of an MCP App in the chat called a tool of its server (the person said yes when it changes things)",
+        &[
+            f("server_id", Int),
+            f("server", Str),
+            f("tool", Str),
+            f("ok", Bool),
+            f("confirmed", Bool),
+            opt("code", Str),
+        ],
+    ),
+    ev(
+        "mcp.app_context",
+        "the screen of an MCP App in the chat left context for the model; the newest per app goes with the next message",
+        &[
+            f("server_id", Int),
+            f("server", Str),
+            f("tool", Str),
+            f("text", Str),
         ],
     ),
 ];

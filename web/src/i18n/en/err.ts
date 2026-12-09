@@ -442,6 +442,11 @@ export const err: Messages["err"] = {
   not_found_mcp: "No such MCP server",
   mcp_connect_failed: "Could not connect to this MCP server: {why}",
   mcp_timeout: "The MCP server took too long to answer",
+  mcp_app_tool_refused: "This screen may not call the tool {tool}",
+  mcp_app_confirm: "This screen wants to run {tool}; it needs your yes first",
+  mcp_app_bad_uri: "A screen's address must start with ui://: {uri}",
+  mcp_app_no_page: "The MCP server gave no screen at {uri}",
+  mcp_app_server_off: "This MCP server is switched off",
   mcp_secret_unreadable:
     "Secret {id} in the MCP server setup is missing or cannot be opened",
 };
