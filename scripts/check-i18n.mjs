@@ -25,6 +25,7 @@ const MODEL = [
   "crates/agent/src/words.rs",
   // what the engine says about /plan, /goal and /check, and the check of a goal
   "crates/agent/src/goal_words.rs",
+  "crates/agent/src/verify_words.rs",
   "crates/tools/src/words.rs",
   "crates/provider/src/words.rs",
   // the words the rules look for in text and say to the model (09-2)

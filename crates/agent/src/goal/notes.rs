@@ -2,6 +2,7 @@
 //! approval turns into it. The notes are the model's own Markdown checklist (`- [ ] …`, `- [x] …`).
 
 use crate::goal_words::{CRITERION_PREFIX, GOAL_PREFIX, PLAN_GOAL_PREFIX, SKIP_PREFIX};
+use crate::verify_words::VERIFIED_MARK;
 
 /// One line of the notes as an item: whether it is a checkbox, whether it is ticked, and its words.
 struct Line<'a> {
@@ -44,15 +45,20 @@ fn after<'a>(text: &'a str, prefixes: &[&str]) -> Option<&'a str> {
 pub(crate) struct Goal {
     pub text: String,
     pub ticked: bool,
+    /// The check passed it (the engine marked it so).
+    pub verified: bool,
 }
 
 /// The first checkbox item that starts with 「目標：」.
 pub(crate) fn goal(notes: &str) -> Option<Goal> {
     notes.lines().map(line).find_map(|l| {
         let text = after(l.text, &GOAL_PREFIX).filter(|_| l.checkbox)?;
+        let verified = text.ends_with(VERIFIED_MARK);
+        let text = text.trim_end_matches(VERIFIED_MARK).trim_end();
         Some(Goal {
             text: text.to_owned(),
             ticked: l.ticked,
+            verified,
         })
     })
 }
@@ -85,6 +91,31 @@ pub(crate) fn sheet(notes: &str) -> Sheet {
         }
     }
     out
+}
+
+/// The notes with the goal item ticked or not, and marked as passed by the check or not; `None` when there is
+/// no goal item or it already is so.
+pub(crate) fn set_goal(notes: &str, ticked: bool, verified: bool) -> Option<String> {
+    let mut done = false;
+    let mut changed = false;
+    let out: Vec<String> = notes
+        .lines()
+        .map(|raw| {
+            let l = line(raw);
+            let Some(text) = after(l.text, &GOAL_PREFIX).filter(|_| l.checkbox && !done) else {
+                return raw.to_owned();
+            };
+            done = true;
+            let text = text.trim_end_matches(VERIFIED_MARK).trim_end();
+            let indent = &raw[..raw.len() - raw.trim_start().len()];
+            let mark = if ticked { "x" } else { " " };
+            let tail = if verified { VERIFIED_MARK } else { "" };
+            let new = format!("{indent}- [{mark}] {}{text}{tail}", GOAL_PREFIX[0]);
+            changed |= new != raw;
+            new
+        })
+        .collect();
+    changed.then(|| out.join("\n"))
 }
 
 /// The notes with the plan's 「計畫目標：」 turned into 「目標：」, or `None` when the notes hold no plan goal.
@@ -127,6 +158,21 @@ mod tests {
         assert_eq!(s.criteria, ["IG 頁面截圖上是新簡介", "FB 也是"]);
         assert_eq!(s.skip, ["不改頭像"]);
         assert_eq!(s.open, ["改 FB", "截圖"]);
+    }
+
+    #[test]
+    fn the_engine_ticks_unticks_and_marks_the_goal() {
+        let notes = "- [ ] 先看\n  - [x] 目標：簡介改好\n- [ ] 目標：第二個";
+        let open = set_goal(notes, false, false).unwrap();
+        assert_eq!(
+            open,
+            "- [ ] 先看\n  - [ ] 目標：簡介改好\n- [ ] 目標：第二個"
+        );
+        let passed = set_goal(&open, true, true).unwrap();
+        let g = goal(&passed).unwrap();
+        assert!(g.ticked && g.verified && g.text == "簡介改好", "{passed}");
+        assert!(set_goal(&passed, true, true).is_none(), "nothing to change");
+        assert!(set_goal("- [ ] 沒有目標", true, false).is_none());
     }
 
     #[test]

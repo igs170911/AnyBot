@@ -25,6 +25,7 @@ mod slots;
 mod title;
 mod turn;
 mod types_ts;
+mod verify_words;
 mod words;
 
 #[cfg(test)]

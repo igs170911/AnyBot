@@ -6,5 +6,7 @@
 //! plan's 「計畫目標：」 item becomes 「目標：」 and the turn works to it. `/check` runs the check at its end.
 
 pub(crate) mod bail;
+pub(crate) mod digest;
 pub(crate) mod mode;
 pub(crate) mod notes;
+pub(crate) mod verdict;

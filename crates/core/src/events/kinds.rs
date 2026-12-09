@@ -2,6 +2,7 @@
 //! first; raise `version` when old readers would read a body wrongly.
 
 mod admin;
+mod turn_loop;
 
 use super::Ty::{Any, Arr, Bool, Int, Obj, Str, Strs, Ts};
 use super::{EventDef, Field, f, null, opt};
@@ -243,65 +244,6 @@ const TOOL: [EventDef; 7] = [
     ),
 ];
 
-const LOOP: [EventDef; 7] = [
-    ev(
-        "loop.paused",
-        "the turn waits at a card: step limit, stuck, or a question to the person",
-        &[
-            f("kind", Ts("\"limit\" | \"stuck\" | \"ask\"")),
-            opt("steps", Int),
-            opt("limit", Int),
-            opt("reason", Str),
-            opt("summary", Str),
-            opt("tried", Str),
-            opt("why", Str),
-            opt("methods", Strs),
-            opt("need", Str),
-            opt("id", Str),
-            opt("question", Str),
-            opt("choices", Strs),
-            opt("deadline_ms", Int),
-            opt("show", Str),
-        ],
-    ),
-    ev(
-        "loop.resolved",
-        "the card was answered",
-        &[f("kind", Str), f("decision", Str), opt("id", Str)],
-    ),
-    ev(
-        "loop.auto",
-        "the card was answered by itself",
-        &[f("text", Str)],
-    ),
-    ev(
-        "loop.hint",
-        "a reminder only the model sees",
-        &[f("text", Str), opt("jobs", Arr)],
-    ),
-    ev(
-        "work.notes",
-        "the Bot's own work notes, kept through a summary",
-        &[f("text", Str)],
-    ),
-    ev(
-        "context.collapsed",
-        "long tool results before a point are folded",
-        &[f("before_seq", Int)],
-    ),
-    ev(
-        "context.summary",
-        "everything before a point was summarised",
-        &[
-            f("text", Str),
-            f("keep_from_seq", Int),
-            f("recent_user", Strs),
-            null("state", Str),
-            opt("manual", Bool),
-        ],
-    ),
-];
-
 const GATE: [EventDef; 5] = [
     ev(
         "gate.decided",
@@ -370,10 +312,10 @@ const GATE: [EventDef; 5] = [
 /// Every kind of event the system writes.
 pub static EVENTS: &[EventDef] = &LIST;
 
-const LIST: [EventDef; ALL] = concat(&CHAT, &TURN, &TOOL, &LOOP, &GATE, &admin::ADMIN);
+const LIST: [EventDef; ALL] = concat(&CHAT, &TURN, &TOOL, &turn_loop::LOOP, &GATE, &admin::ADMIN);
 
 const ALL: usize =
-    CHAT.len() + TURN.len() + TOOL.len() + LOOP.len() + GATE.len() + admin::ADMIN.len();
+    CHAT.len() + TURN.len() + TOOL.len() + turn_loop::LOOP.len() + GATE.len() + admin::ADMIN.len();
 
 const fn concat(
     a: &[EventDef],
@@ -405,7 +347,14 @@ mod tests {
     #[test]
     fn every_family_list_is_in_the_whole_list() {
         assert_eq!(EVENTS.len(), ALL);
-        for part in [&CHAT[..], &TURN, &TOOL, &LOOP, &GATE, &admin::ADMIN] {
+        for part in [
+            &CHAT[..],
+            &TURN,
+            &TOOL,
+            &turn_loop::LOOP,
+            &GATE,
+            &admin::ADMIN,
+        ] {
             for d in part {
                 assert!(EVENTS.contains(d), "{} is missing", d.kind);
             }
@@ -415,7 +364,7 @@ mod tests {
     #[test]
     fn the_whole_list_keeps_the_families_in_order() {
         // the same joining at run time: chat first, the admin kinds last
-        let joined = concat(&CHAT, &TURN, &TOOL, &LOOP, &GATE, &admin::ADMIN);
+        let joined = concat(&CHAT, &TURN, &TOOL, &turn_loop::LOOP, &GATE, &admin::ADMIN);
         assert_eq!(&joined[..], EVENTS);
         assert_eq!(joined[0].kind, "chat.user");
         assert_eq!(joined[ALL - 1], admin::ADMIN[admin::ADMIN.len() - 1]);

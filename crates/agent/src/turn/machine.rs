@@ -178,12 +178,12 @@ impl Turn<'_> {
             self.record_step().await?;
             return Ok(Phase::Review(Vec::new()));
         }
-        // work left by its own account: it goes on (#561)
-        if self
+        // work left by its own account: it goes on (#561); /check ends with its check even without tools
+        let in_loop = self
             .active
             .in_loop
-            .load(std::sync::atomic::Ordering::Relaxed)
-        {
+            .load(std::sync::atomic::Ordering::Relaxed);
+        if in_loop || self.mode == crate::goal::mode::Mode::Check {
             return self.go_on_or_end().await;
         }
         Ok(Phase::End(End::Done))

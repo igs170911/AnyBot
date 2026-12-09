@@ -73,17 +73,7 @@ impl Turn<'_> {
             "text": text,
             "duration_ms": ms(began),
         });
-        let picture = match detail.as_ref().and_then(crate::prompt::shots::picture_id) {
-            Some(id) => {
-                let short = detail
-                    .as_ref()
-                    .is_some_and(|d| crate::prompt::shots::words_fall_short(&text, d));
-                crate::prompt::shots::read(db, id)
-                    .await?
-                    .map(|(bytes, mime)| crate::prompt::shots::picture(id, &mime, bytes, short))
-            }
-            None => None,
-        };
+        let picture = self.picture_of(detail.as_ref(), &text).await?;
         if let Some(d) = detail {
             body["detail"] = d;
         }
@@ -185,29 +175,7 @@ impl Turn<'_> {
         let call = &r.call;
         self.emit_step("tool.started", json!({ "id": call.id }))
             .await?;
-        let ctx = ToolContext {
-            db: self.agent.db().clone(),
-            bot_id: self.who,
-            thread_id: self.thread.id,
-            turn_id: self.id,
-            step: self.step,
-            call_id: call.id.clone(),
-            stop: self.stop.clone(),
-            permit: r.permit,
-        };
-        let mut stop = self.stop.clone();
-        let machines = self.agent.toolbox().machines();
-        let hand = super::place::hand_of(&r.args).filter(|_| machines.remote(&call.name));
-        let out = tokio::select! {
-            biased;
-            _ = stop.wait_for(|v| *v) => None,
-            o = async {
-                match hand {
-                    Some(id) => machines.run(id, &call.name, r.args, ctx).await,
-                    None => r.tool.run(r.args, ctx).await,
-                }
-            } => Some(o),
-        };
+        let out = self.invoke(call, &r.tool, r.args, r.permit).await;
         match out {
             None => {
                 self.finished(call, "stopped", crate::words::STOPPED, r.began)
@@ -223,6 +191,57 @@ impl Turn<'_> {
                     .await
             }
         }
+    }
+
+    /// Run `tool` with `args`, on the machine the arguments name; `None` when the user stopped it.
+    pub(super) async fn invoke(
+        &self,
+        call: &Call,
+        tool: &Arc<dyn Tool>,
+        args: Value,
+        permit: Permit,
+    ) -> Option<anybot_tools::ToolOutput> {
+        let ctx = ToolContext {
+            db: self.agent.db().clone(),
+            bot_id: self.who,
+            thread_id: self.thread.id,
+            turn_id: self.id,
+            step: self.step,
+            call_id: call.id.clone(),
+            stop: self.stop.clone(),
+            permit,
+        };
+        let mut stop = self.stop.clone();
+        let machines = self.agent.toolbox().machines();
+        let hand = super::place::hand_of(&args).filter(|_| machines.remote(&call.name));
+        tokio::select! {
+            biased;
+            _ = stop.wait_for(|v| *v) => None,
+            o = async {
+                match hand {
+                    Some(id) => machines.run(id, &call.name, args, ctx).await,
+                    None => tool.run(args, ctx).await,
+                }
+            } => Some(o),
+        }
+    }
+
+    /// The picture a result carries (`detail`), as the model is given it (#555).
+    pub(super) async fn picture_of(
+        &self,
+        detail: Option<&Value>,
+        text: &str,
+    ) -> Result<Option<anybot_provider::Part>> {
+        let Some(d) = detail else {
+            return Ok(None);
+        };
+        let Some(id) = crate::prompt::shots::picture_id(d) else {
+            return Ok(None);
+        };
+        let short = crate::prompt::shots::words_fall_short(text, d);
+        Ok(crate::prompt::shots::read(self.agent.db(), id)
+            .await?
+            .map(|(bytes, mime)| crate::prompt::shots::picture(id, &mime, bytes, short)))
     }
 
     /// A call not run because the gate refused an earlier one of the step:
