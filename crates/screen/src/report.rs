@@ -3,9 +3,8 @@
 
 use std::fmt::Write;
 
-use anybot_store::NewFile;
-use anybot_tools::{ToolContext, ToolOutput};
-use serde_json::{Value, json};
+use anybot_tools::{ToolContext, ToolOutput, save_picture};
+use serde_json::Value;
 
 use crate::frame::shown_small;
 use crate::marks::marked;
@@ -13,38 +12,20 @@ use crate::screen::Seen;
 use crate::table::{MAX_ELEMENTS, listed, shown_rect};
 use crate::words;
 
-/// Store the picture (`ext` is `png` or `jpg`) as a temporary file of this call's thread
-/// (removed after a week) and say so in a detail the chat draws.
+/// Store the picture (`ext` is `png` or `jpg`) as a file of this call's thread and say so in a detail the chat
+/// draws. Temporary (removed after a week) unless `shown`: then it stays and the chat shows it in the answer.
 pub(crate) async fn save_png(
     ctx: &ToolContext,
     png: &[u8],
     ext: &str,
     tag: &str,
+    shown: bool,
 ) -> Result<Value, String> {
-    let dir = ctx.db.files_folder();
     let call = ctx.call_id.replace('/', "_");
-    tokio::fs::create_dir_all(&dir)
+    let name = format!("screen-{call}-{tag}.{ext}");
+    save_picture(ctx, png, name, shown)
         .await
-        .map_err(|e| words::failed(&e.to_string()))?;
-    let tmp = dir.join(format!("tmp-screen-{}-{call}-{tag}", ctx.thread_id));
-    tokio::fs::write(&tmp, png)
-        .await
-        .map_err(|e| words::failed(&e.to_string()))?;
-    let new = NewFile {
-        name: format!("screen-{call}-{tag}.{ext}"),
-        bot_id: ctx.bot_id,
-        thread_id: Some(ctx.thread_id),
-        machine: "host".to_owned(),
-    };
-    let row = ctx
-        .db
-        .import_temp_file(tmp, new, true)
-        .await
-        .map_err(|e| words::failed(&e.to_string()))?;
-    Ok(json!({ "kind": "file", "file": {
-        "id": row.id, "name": row.name, "bytes": row.bytes, "mime": row.mime,
-        "kind": row.kind, "sha256": row.sha256,
-    } }))
+        .map_err(|e| words::failed(&e))
 }
 
 /// How the screen is different from the last look, as lines for the model.
@@ -153,6 +134,7 @@ pub(crate) async fn report(
     lines: &[String],
     remind: bool,
     cursor: Option<(i32, i32)>,
+    shown: bool,
 ) -> ToolOutput {
     // the model's picture has the numbers of the list drawn on it (#555)
     let picture = marked(&seen.shot.frame, &seen.view.0, seen.scale);
@@ -167,7 +149,7 @@ pub(crate) async fn report(
         text.push(words::cursor_at(shown(x), shown(y)));
     }
     text.push(element_lines(seen));
-    match save_png(ctx, &png, ext, "shot").await {
+    match save_png(ctx, &png, ext, "shot", shown).await {
         Ok(detail) => ToolOutput::ok(text.join("\n")).with_detail(detail),
         Err(why) => ToolOutput::error(why),
     }

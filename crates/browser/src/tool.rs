@@ -44,6 +44,7 @@ pub fn schema() -> Value {
             "mode": { "type": "string", "enum": ["text", "elements", "table", "find"], "description": "read (default text)" },
             "query": { "type": "string", "description": "read find: the word" },
             "boxes": { "type": "boolean", "description": "screenshot: numbered boxes (default true)" },
+            "show": { "type": "boolean", "description": "screenshot: also put this picture into the chat for the user. Use it as proof when you report a page change done, or when the user asks to see the page" },
             "id": { "type": "integer", "description": "element number [n] from read" },
             "text": { "type": "string", "description": "the element's text, when there is no id" },
             "value": { "type": "string", "description": "type: the text; select: the option" },

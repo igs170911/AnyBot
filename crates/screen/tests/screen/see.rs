@@ -227,3 +227,31 @@ async fn a_screen_that_fails_to_look_says_so() {
         out.text
     );
 }
+
+// a screenshot with show=true is put into the chat like a sent file: kept, and marked for the chat to draw
+#[tokio::test]
+async fn a_screenshot_with_show_stays_in_the_chat_and_one_without_does_not() {
+    let w = open_world("screen-show").await;
+    let plain = w.call(json!({"action": "screenshot"})).await;
+    assert!(
+        plain
+            .detail
+            .as_ref()
+            .is_some_and(|d| d.get("shown").is_none())
+    );
+    let shown = w.call(json!({"action": "screenshot", "show": true})).await;
+    assert!(!shown.is_error, "{}", shown.text);
+    let d = shown.detail.clone().unwrap_or_default();
+    assert_eq!(
+        (d["kind"].clone(), d["shown"].clone()),
+        (json!("file"), json!(true))
+    );
+    let id = d["file"]["id"].as_str().unwrap_or_default().to_owned();
+    let row = w.setup.db.get_file(&id).await.ok().flatten();
+    assert!(row.is_some_and(|r| r.thread_id == Some(w.setup.thread)));
+    // the same bytes were already stored as a temporary file: showing makes them stay
+    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    let swept = w.setup.db.sweep_temp_files(std::time::Duration::ZERO).await;
+    assert_eq!(swept.unwrap_or(9), 0);
+    assert!(w.setup.db.get_file(&id).await.ok().flatten().is_some());
+}
