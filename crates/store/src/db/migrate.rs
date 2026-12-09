@@ -268,6 +268,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0069_unverified_retry",
         sql: include_str!("../../migrations/0069_unverified_retry.sql"),
     },
+    Migration {
+        name: "0070_mcp",
+        sql: include_str!("../../migrations/0070_mcp.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

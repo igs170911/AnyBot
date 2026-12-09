@@ -106,6 +106,9 @@ pub enum Error {
     /// Bots still use this service, so it cannot be deleted.
     #[error("{}", msg("provider_in_use", &[("bots", &.0.join("、"))]))]
     ProviderInUse(Vec<String>),
+    /// Another MCP server already has this name.
+    #[error("{}", msg("mcp_name_taken", &[("name", .0)]))]
+    McpNameTaken(String),
     /// A custom thread title is too long or has several lines.
     #[error("{}", msg("bad_title", &[]))]
     BadTitle,

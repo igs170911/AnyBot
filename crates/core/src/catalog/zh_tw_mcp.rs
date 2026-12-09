@@ -1,0 +1,20 @@
+//! Chinese texts of the errors of MCP servers.
+
+pub(super) static TABLE: &[(&str, &str)] = &[
+    ("err.mcp_name_taken", "已經有叫「{name}」的 MCP 伺服器"),
+    (
+        "err.mcp_bad_name",
+        "MCP 伺服器的名稱要 1 到 40 個字，只能用英文字母、數字、底線和連字號",
+    ),
+    (
+        "err.mcp_bad_config",
+        "MCP 伺服器的設定不完整：本機程式要填指令，遠端的要填 http 或 https 網址",
+    ),
+    ("err.not_found_mcp", "沒有這個 MCP 伺服器"),
+    ("err.mcp_connect_failed", "連不上這個 MCP 伺服器：{why}"),
+    ("err.mcp_timeout", "MCP 伺服器太久沒回應"),
+    (
+        "err.mcp_secret_unreadable",
+        "MCP 伺服器設定裡的秘密 {id} 找不到或解不開",
+    ),
+];
