@@ -359,9 +359,7 @@ export const grokBot = (context: BrowserContext, name: string) =>
 
 /** Opens 「看過程」 of every answer: notes, steps and the original text are folded in there. */
 export async function seeHow(page: Page) {
-  const folds = page
-    .locator(".reply")
-    .getByRole("button", { name: "看過程", exact: true });
+  const folds = page.getByRole("button", { name: "看過程", exact: true });
   for (const b of await folds.all())
     if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
 }

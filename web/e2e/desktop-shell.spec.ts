@@ -64,7 +64,7 @@ test("in_the_desktop_shell_a_finished_reply_becomes_a_system_notification_unless
   await expect
     .poll(async () => (await notes(page)).length, { timeout: 5_000 })
     .toBe(1);
-  await dialog.getByLabel("關閉").click();
+  await dialog.getByRole("button", { name: "關閉" }).click();
 
   // looking at the conversation: the reply needs no notification
   await say(page, "第一則，請用一句話回");

@@ -148,7 +148,7 @@ test("the_notify_card_has_a_preview_button_that_plays_the_chime", async ({
   await expect(dialog.getByRole("button", { name: "試聽提示音" })).toHaveCount(
     0,
   );
-  await dialog.getByLabel("關閉").click();
+  await dialog.getByRole("button", { name: "關閉" }).click();
   // on a phone the button is still there and in the window
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { fakeService, login, makeBot, SCREENS, seeHow } from "./helpers";
 
 /** The memory page, a note with its versions, 「用了 N 段記憶」 in the chat and the margin notes. */
 
@@ -173,7 +173,11 @@ test("leaving a chat writes a margin note that can be undone, and a later messag
       .toBeGreaterThan(0);
     // the note folds next to the answer's steps: 「記下了 1 件事」 opens it
     const margin = page.locator("[data-margin-note]");
-    await page.getByText("記下了 1 件事").click({ timeout: 30_000 });
+    // the note arrives after the answer, folded under 「看過程」
+    await expect(async () => {
+      await seeHow(page);
+      await expect(margin).toContainText("座位偏好", { timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(margin).toContainText("座位偏好", { timeout: 30_000 });
     await page.screenshot({ path: `${DIR}/chat-margin-1440.png` });
     await margin.getByRole("button", { name: "更多" }).click();
@@ -187,6 +191,7 @@ test("leaving a chat writes a margin note that can be undone, and a later messag
     await page.getByLabel("訊息").press("Enter");
     await expect(page.locator(".reply .text").last()).toContainText("好的");
     const used = page.locator("[data-memory-used]");
+    await seeHow(page);
     await expect(used).toContainText("用了 1 段記憶");
     await used.getByText("用了 1 段記憶").click();
     await expect(used).toContainText("座位偏好");
@@ -199,7 +204,10 @@ test("leaving a chat writes a margin note that can be undone, and a later messag
 
     // undo the margin note in the first conversation
     await page.goto(`/#/chat/${bot}/${first}`);
-    await page.getByText("記下了 1 件事").click();
+    await expect(async () => {
+      await seeHow(page);
+      await expect(margin).toContainText("座位偏好", { timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
     await expect(margin).toContainText("座位偏好");
     await margin.getByRole("button", { name: "更多" }).click();
     await page.getByRole("menuitem", { name: "撤銷" }).click();

@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { login, SCREENS, startServer } from "./helpers";
+import { login, SCREENS, seeHow, startServer } from "./helpers";
 import { writeOldFolder } from "./oldFolder";
 
 // Its own server and data (it adds Bots, services and files), and an
@@ -77,7 +77,13 @@ test("import the old folder: preview, import, report, again, take back", async (
     await page.keyboard.press("Escape");
     await page.goto(`/#/chat/${master?.id}`);
     await expect(page.getByText("第 6 個網站的價格是")).toBeVisible();
-    await expect(page.getByText(/用了 browser: open/).first()).toBeVisible();
+    // the old tool lines are folded under 「看過程」; the list settles on the unread mark first
+    await expect(async () => {
+      await seeHow(page);
+      await expect(page.getByText(/用了 browser: open/).first()).toBeVisible({
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 15_000 });
     await page.screenshot({ path: `${SCREENS}/import-chat-1440.png` });
 
     // the same folder again: nothing new

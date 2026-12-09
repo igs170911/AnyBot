@@ -42,7 +42,7 @@ for (const [name, width, height] of [
       await expect(card.locator('[data-part="outputs"]')).toContainText(
         "2.0 MB",
       );
-      await expect(card.locator("[data-part]")).toHaveCount(7);
+      await expect(card.locator("[data-part]")).toHaveCount(8);
       // the log files download from their own row, with request ids and no secrets
       const [dl] = await Promise.all([
         page.waitForEvent("download"),

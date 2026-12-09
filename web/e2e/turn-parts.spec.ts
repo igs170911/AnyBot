@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { login, SCREENS, seeHow } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
 
 /** An answer with steps: what the Bot said on the way folds with the steps, the answer stands alone. */
@@ -36,7 +36,7 @@ test("what_was_said_on_the_way_folds_with_the_steps_and_the_answer_stands_alone"
   await expect(answer).toContainText("下午");
   await expect(answer).not.toContainText("我先看一下");
   await page.screenshot({ path: `${SCREENS}/turn-parts-folded.png` });
-  await page.getByRole("button", { name: /過程（2 個步驟）/ }).click();
+  await seeHow(page);
   const trail = page.locator(".steps");
   await expect(trail.locator(".step-say")).toHaveCount(2);
   await expect(trail).toContainText("我先看一下現在幾點。");
