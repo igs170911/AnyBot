@@ -71,3 +71,67 @@ test("widget_block_is_interactive_and_can_send_a_choice", async ({
     await svc.stop();
   }
 });
+
+const KIT = `<ab-grid cols="3">
+<ab-stat label="粉絲" value="1,204" delta="+12%"></ab-stat>
+<ab-stat label="貼文" value="18" delta="-2"></ab-stat>
+<ab-card title="百日計畫"><ab-progress value="18" max="100"></ab-progress><ab-badge tone="ok">進行中</ab-badge></ab-card>
+</ab-grid>
+<ab-chart type="bar" title="每日觸及">{"labels":["一","二","三","四","五"],"series":[{"name":"觸及","values":[120,340,260,510,430]}]}</ab-chart>
+<ab-steps><li done>寫草稿</li><li now>截圖確認</li><li>發文</li></ab-steps>
+<ab-grid cols="2">
+<ab-choice id="v1" title="第一版" send="用第一版">軟體寫了十年，派 AI 小弟去上班。</ab-choice>
+<ab-choice id="v2" title="第二版" send="用第二版">看 AI 在各行各業能做到哪裡。</ab-choice>
+</ab-grid>`;
+
+// FR-chat-23: the kit's parts draw in the theme and a choice card answers for the person
+test("widget_kit_parts_draw_and_a_choice_card_sends_its_words", async ({
+  page,
+  context,
+}) => {
+  const reply = `兩版簡介和目前的數字：\n\n\`\`\`widget\n${KIT}\n\`\`\``;
+  const svc = await fakeService({
+    sequence: [reply, "好，用第二版。", "好，用第二版。"],
+  });
+  try {
+    await login(context);
+    await makeBot(context, "元件甲", [svc]);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/#/");
+    await page
+      .getByRole("navigation", { name: "側邊欄" })
+      .getByRole("link", { name: "元件甲" })
+      .click();
+    const box = page.getByLabel("訊息");
+    await box.fill("給我看");
+    await box.press("Enter");
+
+    const frame = page.frameLocator("iframe.md-widget-frame");
+    await expect(frame.locator(".ab-stat-value").first()).toHaveText("1,204", {
+      timeout: 15_000,
+    });
+    await expect(frame.locator("ab-chart rect")).toHaveCount(5);
+    await expect(frame.locator(".ab-progress-fill")).toHaveAttribute(
+      "style",
+      /width: 18%/,
+    );
+    const iframe = page.locator("iframe.md-widget-frame");
+    await expect
+      .poll(async () => (await iframe.boundingBox())?.height ?? 0)
+      .toBeGreaterThan(300);
+    await iframe.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SCREENS}/widget-kit-light.png` });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.screenshot({ path: `${SCREENS}/widget-kit-dark.png` });
+
+    await frame.locator("#v2").click();
+    await expect(frame.locator("#v2")).toHaveAttribute("data-picked", "");
+    await expect(
+      page.locator(".chat-col").getByText("用第二版", { exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await svc.stop();
+  }
+});

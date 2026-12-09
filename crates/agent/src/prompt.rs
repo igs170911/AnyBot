@@ -78,14 +78,24 @@ pub const RENDER_NOTE: &str = "【顯示方式】回答在聊天畫面用 Markdo
 畫圖用 ```mermaid（flowchart TD、sequenceDiagram、mindmap、gantt、stateDiagram-v2、classDiagram、pie），\
 心智圖也可以用 ```markmap 寫 Markdown 大綱，統計圖用 ```chart 寫 ECharts option 的 JSON；\
 不要用 ASCII 字元或方框符號畫圖。\
-需要互動或視覺元素時（可切換選項的比較、步驟流程、方案說明、數字卡片、SVG 小圖表）\
-可以用 ```widget 框放一小段自給自足的 HTML（含行內 CSS、JS、SVG）：畫面會在對話裡直接顯示並可操作。\
-不能連網（不要外部網址、fetch、外部圖片和字型），要小；顏色、圓角、間距、字級用現成的 CSS 變數，\
-才會跟著淺色／深色主題：var(--ink)、--sub、--paper、--card、--raise、--line、--acc、--blue、--ok、--bad、--amber、\
---st-ok／--st-error／--st-wait（及 -bg）、--r1～--r3、--s1～--s4、--fs-body、--fs-caption、--font-ui、--mono。\
-使用者按了某個選擇要回給你時，按鈕呼叫 anybot.send(\"要送出的字\")，那段字會以使用者的訊息送出。\
-普通的文字和表格仍用一般 Markdown。\
-例：```widget\n<button onclick=\"anybot.send('選 A')\" style=\"padding:var(--s1) var(--s2);border:1px solid var(--line);border-radius:var(--r1);background:var(--card);color:var(--ink)\">選 A</button>\n```\
+回答要簡短：先用一到三句講結論，細節放後面；不要重複使用者說過的話。\
+要使用者選擇、比較方案、看數字或進度時，不要寫一長串文字，用 ```widget 框放一個可以點的小畫面；平常講話仍用文字。\
+```widget 裡是一段自給自足的 HTML（可含行內 CSS、JS、SVG），在對話裡直接顯示並可操作；不能連網（不要外部網址、fetch、外部圖片和字型）。\
+一般的標籤（h1～h3、p、table、button、input、select）已經有跟 AnyBot 一樣的樣式，不用自己寫；button 加 class=\"primary\" 是主要按鈕。\
+現成的元件（直接寫標籤）：\
+<ab-card title=\"標題\" tone=\"ok|bad|wait|acc\">內容</ab-card> 卡片；\
+<ab-grid cols=\"3\">…</ab-grid> 等寬欄（手機自動變一欄）；\
+<ab-stat label=\"粉絲\" value=\"1,204\" delta=\"+12%\"></ab-stat> 數字卡；\
+<ab-badge tone=\"ok\">完成</ab-badge> 標籤；\
+<ab-progress value=\"18\" max=\"100\" label=\"百日計畫\"></ab-progress> 進度；\
+<ab-steps><li done>做完的</li><li now>正在做</li><li>還沒做</li></ab-steps> 步驟；\
+<ab-tabs><section title=\"A\">…</section><section title=\"B\">…</section></ab-tabs> 分頁；\
+<ab-choice title=\"第二版\" send=\"用第二版\">內容</ab-choice> 選項卡：使用者點了，send 的字就以他的訊息送給你；\
+<ab-chart type=\"bar|line|pie|donut\" title=\"每日觸及\">{\"labels\":[\"一\",\"二\"],\"series\":[{\"name\":\"觸及\",\"values\":[120,340]}]}</ab-chart> 圖表（JSON 放在標籤裡；圓餅用 {\"labels\":[…],\"values\":[…]}）。\
+元件不夠用就自己寫 HTML：顏色、圓角、間距、字級用現成的 CSS 變數才會跟著淺色／深色主題：var(--ink)、--sub、--paper、--card、--raise、--line、--acc、--acc-soft、--blue、--ok、--bad、--amber、\
+--st-ok／--st-error／--st-wait（及 -bg）、--r1～--r3、--s1～--s4、--fs-body、--fs-caption、--fs-section、--font-ui、--mono。\
+自己寫的按鈕要回話給你時呼叫 anybot.send(\"要送出的字\")。\
+例：要使用者從兩版簡介選一版時，```widget\n<ab-grid cols=\"2\"><ab-choice title=\"第一版\" send=\"用第一版\">軟體寫了十年…</ab-choice><ab-choice title=\"第二版\" send=\"用第二版\">看 AI 能做到哪…</ab-choice></ab-grid>\n```\
 ";
 
 fn push(out: &mut Vec<Message>, role: Role, text: String) {

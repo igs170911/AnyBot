@@ -1,4 +1,5 @@
-/** The page a widget runs in: its CSP, the app theme as CSS variables, and the bridge script. */
+/** The page a widget runs in: its CSP, the app theme as CSS variables, the bridge script and the kit. */
+import { KIT_CSS, KIT_SCRIPT } from "./kit/kit";
 
 /** Theme tokens a widget can use as `var(--name)`. */
 export const THEME_VARS = [
@@ -91,7 +92,7 @@ export function buildSrcdoc(html: string, vars: Vars): string {
   return (
     `<!doctype html><html><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${CSP}">` +
-    `<style>:root{${declarations(vars)}}${BASE_CSS}</style>` +
-    `<script>${BRIDGE}</script></head><body>${html}</body></html>`
+    `<style>:root{${declarations(vars)}}${BASE_CSS}${KIT_CSS}</style>` +
+    `<script>${BRIDGE}\n${KIT_SCRIPT}</script></head><body>${html}</body></html>`
   );
 }
