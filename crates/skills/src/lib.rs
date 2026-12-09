@@ -38,7 +38,8 @@ pub use args::{substitute, words_of};
 pub use builtin::{KEYS as BUILTIN_KEYS, seed};
 pub use error::{Error, Result};
 pub use index::{
-    MAX_INDEX_TOKENS, SkillsContext, SlashEntry, index_of, offered, slash_entries, tokens_of,
+    MAX_INDEX_TOKENS, SkillsContext, SlashEntry, index_of, is_manual, offered, slash_entries,
+    tokens_of,
 };
 pub use learn::Learner;
 pub use remote::Remote;

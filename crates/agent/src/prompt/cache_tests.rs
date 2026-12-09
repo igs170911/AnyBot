@@ -113,3 +113,20 @@ fn a_slash_and_a_skill_name_becomes_the_instruction_to_read_that_skill() {
     let none = build_messages_with("", &events, &Files::new(), Replay::default());
     assert!(none[1].text_joined().contains("/XLSX 把這份轉成表格"));
 }
+
+// a manual skill is not in the list the model reads, but /name still works
+#[test]
+fn a_manual_skill_is_not_shown_in_the_prompt_but_a_slash_reaches_it() {
+    let index = format!("pdf: 處理 PDF\n{}\nplan: 先規劃", anybot_tools::MANUAL_MARK);
+    let replay = Replay {
+        skills: Some(&index),
+        ..Replay::default()
+    };
+    let m = build_messages_with("", &[user(1, 1_000, "/plan 搬家")], &Files::new(), replay);
+    let system = m[0].text_joined();
+    assert!(
+        system.contains("pdf: 處理 PDF") && !system.contains("plan"),
+        "{system}"
+    );
+    assert!(m[1].text_joined().contains("「plan」"));
+}

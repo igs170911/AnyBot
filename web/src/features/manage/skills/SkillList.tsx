@@ -189,7 +189,12 @@ export function SkillList() {
                   : tr("skills.list.unused"),
                 s.scripts > 0 && tr("skills.list.scripts", { n: s.scripts }),
               ]}
-              status={<Tag>{sourceLabel(s.source)}</Tag>}
+              status={
+                <>
+                  {s.manual && <Tag>{tr("skills.list.manual")}</Tag>}
+                  <Tag>{sourceLabel(s.source)}</Tag>
+                </>
+              }
               actions={
                 <RowActions
                   toggle={

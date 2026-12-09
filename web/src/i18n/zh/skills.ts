@@ -31,6 +31,7 @@ export const skills = {
     version: "第 {n} 版",
     uses: "用過 {n} 次",
     unused: "還沒用過",
+    manual: "只有你叫才用",
     scripts: "{n} 個腳本",
     restored: "已復原 {name}",
   },

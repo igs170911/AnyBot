@@ -41,6 +41,7 @@ const library = (_b: unknown, _p: unknown, url: URL) => ({
 const skills = [
   info(1, "pdf"),
   info(2, "xlsx", { source: "github", enabled: false }),
+  info(3, "plan", { manual: true }),
 ];
 
 describe("SkillList", () => {
@@ -59,6 +60,13 @@ describe("SkillList", () => {
       target: { value: "nothing" },
     });
     expect(screen.getByText(t("skills.list.noMatch"))).toBeTruthy();
+  });
+
+  it("a_manual_skill_wears_a_label_and_the_others_do_not", async () => {
+    fakeApi({ "GET /skills": library });
+    render(<SkillList />);
+    await screen.findByText("plan");
+    expect(screen.getAllByText(t("skills.list.manual"))).toHaveLength(1);
   });
 
   // FR-skill-10

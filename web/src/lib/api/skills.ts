@@ -30,6 +30,8 @@ export type SkillInfo = {
   last_used_ms: number | null;
   last_thread_id: number | null;
   deleted_ms: number | null;
+  /** `invoke: manual`: the Bot uses it only when you type `/name`. */
+  manual: boolean;
 };
 
 /** One file of a skill: its size, and whether it is a script. */
