@@ -103,6 +103,14 @@ impl Replies {
         self.unverified = anybot_core::unverified(&runs, answer);
     }
 
+    /// How many tool calls of this turn have ended.
+    pub(super) fn ran(&self) -> usize {
+        self.runs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
+    }
+
     /// A step begins: its words are the ones a retry throws away.
     pub(super) fn begin_step(&mut self) {
         self.mark = self.raw.len();

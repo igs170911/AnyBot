@@ -297,6 +297,7 @@ export const err = {
     "對話太長，這個模型讀不完。換一個可讀長度更大的模型，或開新對話。",
   note_nobody_answered: "沒有人回應，這一輪先結束了",
   stuck_stopped: "卡住了（{why}），已停止",
+  stuck_goal_idle: "目標還沒達成，但它連續幾次停下來都沒有動作",
   stuck_same_call: "連續呼叫同一個工具、參數也一樣",
   stuck_same_error: "連續得到同一種錯誤",
   stuck_no_analysis: "卡住了，但沒能請模型整理（{why}）",

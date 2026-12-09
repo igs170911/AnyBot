@@ -86,6 +86,7 @@ pub(crate) async fn run(
         replies,
         cut: (false, 0),
         go_on: 0,
+        goal_idle: (0, 0),
         forced: Vec::new(),
     };
     turn.reload().await?;

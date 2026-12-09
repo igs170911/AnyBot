@@ -70,6 +70,12 @@ impl Turn<'_> {
 
     /// 「已經做了 N 步，要繼續嗎？」
     pub(super) async fn step_limit(&mut self) -> Result<Phase> {
+        // a goal set with /goal is done to the end: the limit grows by itself while it is open
+        let notes = self.agent.work_notes(self.thread.id).await?;
+        if super::go_on::open_goal(notes.as_deref()).is_some() {
+            self.allowed = self.allowed.saturating_add(self.set.max_steps.max(1));
+            return Ok(Phase::Prepare);
+        }
         let body = json!({ "kind": "limit", "steps": self.step, "limit": self.allowed });
         let rx = self.arm();
         self.emit("loop.paused", body).await?;

@@ -198,6 +198,9 @@ struct Turn<'a> {
     cut: (bool, u32),
     /// How many times the model was told to go on after stopping with work left.
     go_on: u32,
+    /// While a goal is open: the step count at the last time it was told to go on, and how many times in a row
+    /// it stopped again without doing anything in between.
+    goal_idle: (usize, u32),
     /// Calls the first step makes instead of asking the model: the Bots the
     /// user @-named (#449 9.2).
     forced: Vec<Call>,

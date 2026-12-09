@@ -330,6 +330,8 @@ export const err: Messages["err"] = {
     "The conversation is too long for this model. Switch to a model that reads more, or start a new conversation.",
   note_nobody_answered: "Nobody answered, so this turn was ended",
   stuck_stopped: "Stuck ({why}); stopped",
+  stuck_goal_idle:
+    "The goal is not reached, and it stopped several times in a row without doing anything",
   stuck_same_call:
     "the same tool was called again and again with the same arguments",
   stuck_same_error: "the same kind of error came back again and again",
