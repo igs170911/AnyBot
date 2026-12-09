@@ -8,7 +8,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-anybot-core = { path = "../core" }
 anybot-store = { path = "../store" }
 anybot-tools = { path = "../tools" }
 # the official Rust SDK of the Model Context Protocol: client side only, a child process over stdio or streamable HTTP

@@ -303,7 +303,6 @@ dependencies = [
 name = "anybot-mcp"
 version = "0.1.0"
 dependencies = [
- "anybot-core",
  "anybot-store",
  "anybot-tools",
  "base64 0.22.1",
@@ -398,6 +397,7 @@ dependencies = [
  "anybot-gate",
  "anybot-legacy",
  "anybot-machine",
+ "anybot-mcp",
  "anybot-memory",
  "anybot-provider",
  "anybot-sandbox",
