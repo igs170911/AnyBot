@@ -29,7 +29,7 @@ fn changes(r: &Run) -> bool {
         ),
         "computer" => matches!(
             r.action.as_deref(),
-            Some("click" | "type" | "key" | "drag" | "long_press" | "open_app" | "batch")
+            Some("click" | "type" | "key" | "drag" | "long_press" | "batch")
         ),
         _ => false,
     }
@@ -135,7 +135,7 @@ mod tests {
     // FR-rule-18
     #[test]
     fn the_screen_is_checked_by_looking_at_it_again() {
-        for act in ["click", "type", "key", "drag", "batch", "open_app"] {
+        for act in ["click", "type", "key", "drag", "batch"] {
             let c = run("computer", Some(act), true);
             assert!(unverified(std::slice::from_ref(&c), "ok"), "{act}");
             for look in ["screenshot", "zoom", "wait"] {
@@ -147,6 +147,11 @@ mod tests {
         }
         assert!(!unverified(&[run("computer", Some("scroll"), true)], "ok"));
         assert!(!unverified(&[run("computer", Some("hover"), true)], "ok"));
+        // opening an app changes nothing of the person's
+        assert!(!unverified(
+            &[run("computer", Some("open_app"), true)],
+            "ok"
+        ));
         let press = run("browser", Some("press"), true);
         assert!(unverified(std::slice::from_ref(&press), "ok"));
         assert!(!unverified(

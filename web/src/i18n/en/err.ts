@@ -308,7 +308,7 @@ export const err: Messages["err"] = {
   rule_send: "Send it anyway",
   rule_rewrite: "Rewrite it",
   rule_note_traditional: "Answers are always turned into Traditional Chinese",
-  rule_note_unverified: "Mark what was not verified",
+  rule_note_unverified: "Send back changes that were not checked",
   note_switch_continue: "Continuing with {to} ({from}: {reason})",
   reason_auth_invalid: "key not usable",
   reason_quota_exceeded: "quota used up",

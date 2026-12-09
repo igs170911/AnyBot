@@ -104,7 +104,7 @@ export const gateEn: Shape<typeof gateZh> = {
     readonly: "Look only, change nothing",
     public_web: "Public web pages",
     traditional: "Answers are always turned into Traditional Chinese",
-    unverified: "Mark what was changed but never checked",
+    unverified: "Send back changes that were never checked",
     harmless: "Harmless built-in tools",
     bots: "Asking other Bots for help",
   },
