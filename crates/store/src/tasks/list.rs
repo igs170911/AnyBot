@@ -71,15 +71,57 @@ pub struct TaskRow {
 }
 
 /// The text is in the task's message, or in any event between it and the next
-/// task of the thread (the text deltas and the bulky prompts are left out).
-const MATCH_ANY: &str = "(t.text LIKE ? ESCAPE '\\' OR EXISTS (
+/// task of the thread (the text deltas and the bulky prompts are left out; results kept
+/// compressed are searched through `unpack_body`).
+pub(crate) const MATCH_ANY: &str = "(t.text LIKE ? ESCAPE '\\' OR EXISTS (
     SELECT 1 FROM events e
     WHERE e.thread_id = t.thread_id AND e.seq >= t.id
       AND e.seq < COALESCE((SELECT MIN(n.id) FROM tasks n
                             WHERE n.thread_id = t.thread_id AND n.id > t.id),
                            9223372036854775807)
       AND e.kind NOT IN ('text.delta', 'step.prompt')
-      AND e.body LIKE ? ESCAPE '\\'))";
+      AND CASE WHEN typeof(e.body) = 'blob' THEN unpack_body(e.body) ELSE e.body END
+          LIKE ? ESCAPE '\\'))";
+
+/// [`MATCH_ANY`] with the events found through `event_search` (`?L` the pattern, `?M` the
+/// pieces it must hold): only the events that hold every piece are read, and each is the event of
+/// the task with the newest start at or before it in its thread, which is what [`MATCH_ANY`] asks.
+const MATCH_FOUND: &str = "(t.text LIKE ?L ESCAPE '\\' OR t.id IN (
+    SELECT (SELECT MAX(n.id) FROM tasks n WHERE n.thread_id = e.thread_id AND n.id <= e.seq)
+    FROM event_search f JOIN events e ON e.seq = f.rowid
+    WHERE event_search MATCH ?M
+      AND e.kind NOT IN ('text.delta', 'step.prompt')
+      AND CASE WHEN typeof(e.body) = 'blob' THEN unpack_body(e.body) ELSE e.body END
+          LIKE ?L ESCAPE '\\'))";
+
+/// Most pieces asked of the index: a few already leave few events to read.
+const MOST_PIECES: usize = 16;
+
+/// The index query for a `LIKE` pattern (escape `\`): every three characters in a row that any
+/// text it matches must hold (the parts between its wildcards), each quoted. `None` when there
+/// are none, or the pattern is one the index cannot answer: then every body is read.
+pub(crate) fn pieces(pattern: &str) -> Option<String> {
+    let (mut parts, mut cur) = (Vec::new(), Vec::new());
+    let mut chars = pattern.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => cur.push(chars.next()?),
+            '%' | '_' => parts.push(std::mem::take(&mut cur)),
+            c => cur.push(c),
+        }
+    }
+    parts.push(cur);
+    let mut out: Vec<String> = Vec::new();
+    for w in parts.iter().flat_map(|p| p.windows(3)) {
+        let piece: String = w.iter().collect();
+        let quoted = format!("\"{}\"", piece.replace('"', "\"\""));
+        if !out.contains(&quoted) {
+            out.push(quoted);
+        }
+    }
+    out.truncate(MOST_PIECES);
+    (!out.is_empty()).then(|| out.join(" AND "))
+}
 
 pub(super) const SELECT: &str =
     "SELECT t.id, t.bot_id, t.thread_id, t.text, t.started_ms, t.last_ms, t.ended_ms,
@@ -143,7 +185,18 @@ impl Db {
             }
             if let Some(q) = f.query.filter(|q| !q.is_empty()) {
                 let like = format!("%{}%", q.replace('%', "\\%").replace('_', "\\_"));
-                and(MATCH_ANY, like.into());
+                match pieces(&like) {
+                    Some(m) => {
+                        args.push(like.into());
+                        args.push(m.into());
+                        let (l, m) = (args.len() - 1, args.len());
+                        let clause = MATCH_FOUND
+                            .replace("?L", &format!("?{l}"))
+                            .replace("?M", &format!("?{m}"));
+                        sql.push_str(&format!(" AND {clause}"));
+                    }
+                    None => and(MATCH_ANY, like.into()),
+                }
             }
             if let Some((rank, id)) = f.after {
                 args.push(rank.into());

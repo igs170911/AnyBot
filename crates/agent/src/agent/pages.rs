@@ -65,26 +65,18 @@ impl Agent {
             _ => (0, false),
         };
         let next_before = has_more.then_some(floor);
-        let mut all = db.thread_range(thread_id, floor, before).await?;
-        // Reactions made after the page's end still belong to its answers.
-        all.extend(
-            db.thread_events_of_kind(thread_id, "chat.reaction", before, upto)
-                .await?,
-        );
-        let running_turns: Vec<i64> = project(&all)
-            .iter()
-            .filter_map(|i| match i {
-                Item::Bot {
-                    turn_id,
-                    status: Status::Running,
-                    ..
-                } => Some(*turn_id),
-                _ => None,
-            })
-            .collect();
-        for turn in running_turns {
-            all.extend(db.turn_deltas(thread_id, turn, upto).await?);
-        }
+        // the newest page: the kept view of it, unless a turn runs (its pieces of text are not
+        // in the view)
+        let kept = if before == upto + 1 {
+            Some(self.short_view(thread_id, floor, Some(upto)).await?)
+                .filter(|items| !items.iter().any(turn_runs))
+        } else {
+            None
+        };
+        let items = match kept {
+            Some(items) => items,
+            None => self.page_items(thread_id, floor, before, upto).await?,
+        };
         let inter: Vec<Event> = db
             .thread_interjections(thread_id)
             .await?
@@ -96,9 +88,6 @@ impl Agent {
         } else {
             self.inherited(&thread).await?
         };
-        // long tool results are read when a step is opened, not with every page
-        let mut items = project(&all);
-        items.iter_mut().for_each(Item::shorten_results);
         inherited.iter_mut().for_each(Item::shorten_results);
         Ok(MessagesPage {
             inherited,
@@ -113,4 +102,46 @@ impl Agent {
             read_seq: 0,
         })
     }
+
+    /// The items of the page `floor <= seq < before` read from the file and projected.
+    async fn page_items(
+        &self,
+        thread_id: i64,
+        floor: u64,
+        before: u64,
+        upto: u64,
+    ) -> Result<Vec<Item>> {
+        let db = self.db();
+        let mut all = db.thread_range(thread_id, floor, before).await?;
+        // Reactions made after the page's end still belong to its answers.
+        all.extend(
+            db.thread_events_of_kind(thread_id, "chat.reaction", before, upto)
+                .await?,
+        );
+        let running_turns: Vec<i64> = project(&all)
+            .iter()
+            .filter(|i| turn_runs(i))
+            .filter_map(|i| match i {
+                Item::Bot { turn_id, .. } => Some(*turn_id),
+                _ => None,
+            })
+            .collect();
+        for turn in running_turns {
+            all.extend(db.turn_deltas(thread_id, turn, upto).await?);
+        }
+        // long tool results are read when a step is opened, not with every page
+        let mut items = project(&all);
+        items.iter_mut().for_each(Item::shorten_results);
+        Ok(items)
+    }
+}
+
+fn turn_runs(i: &Item) -> bool {
+    matches!(
+        i,
+        Item::Bot {
+            status: Status::Running,
+            ..
+        }
+    )
 }

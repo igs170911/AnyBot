@@ -77,6 +77,8 @@ pub(crate) struct Inner {
     pub(crate) curator: Arc<dyn anybot_tools::Curator>,
     /// What a model that sees said of a picture, by conversation and the picture's hash: described once (#586).
     pub(crate) described: Mutex<HashMap<(i64, u64), String>>,
+    /// The chat view of the threads opened lately, brought up to date with only the new events.
+    pub(crate) views: crate::projection::Views,
 }
 
 /// Cheap to clone; shared by the HTTP handlers and the runner tasks.
@@ -138,6 +140,7 @@ impl Agent {
                 context: Arc::new(anybot_tools::NoContext),
                 curator: Arc::new(anybot_tools::NoCurator),
                 described: Mutex::new(HashMap::new()),
+                views: crate::projection::Views::default(),
             }),
         }
     }

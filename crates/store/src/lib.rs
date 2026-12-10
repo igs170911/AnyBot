@@ -38,6 +38,7 @@ mod providers;
 mod push;
 #[cfg(test)]
 mod read_perf_tests;
+mod search_index;
 mod secrets;
 mod send_words;
 mod settings;
@@ -107,7 +108,9 @@ pub use skills::{
     SkillUse, SkillVersion, hash_of,
 };
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
-pub use threads::{BotActivity, ForkLink, LastCall, SearchHit, Thread, ThreadRow, TitleHit};
+pub use threads::{
+    BotActivity, ForkLink, LastCall, SearchHit, Thread, ThreadLog, ThreadRow, TitleHit,
+};
 pub use tidy::{DETAIL_CAP, Tidied};
 
 /// Name of the storage layer, used to prove the crate links.

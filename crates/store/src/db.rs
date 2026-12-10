@@ -34,6 +34,8 @@ pub(crate) struct Inner {
     pub(crate) notify: tokio::sync::broadcast::Sender<u64>,
     /// Goes up by one after every committed change to the notes (see [`Db::memory_generation`]).
     pub(crate) memory_gen: tokio::sync::watch::Sender<u64>,
+    /// The events of the threads read lately, kept decoded (see [`Db::thread_log`]).
+    pub(crate) logs: crate::threads::Logs,
 }
 
 impl Db {
@@ -54,6 +56,8 @@ impl Db {
         }
         let mut write_conn = Connection::open(&path)?;
         migrate::set_pragmas(&write_conn)?;
+        crate::pack::register(&write_conn)?;
+        crate::search_index::rebuild_if_missing(&mut write_conn, version)?;
         crate::tasks::backfill(&mut write_conn)?;
         Ok(Self {
             inner: Arc::new(Inner {
@@ -62,6 +66,7 @@ impl Db {
                 readers: Readers::new(path.clone()),
                 notify: tokio::sync::broadcast::channel(1024).0,
                 memory_gen: tokio::sync::watch::channel(0).0,
+                logs: crate::threads::Logs::default(),
                 path,
                 version,
             }),

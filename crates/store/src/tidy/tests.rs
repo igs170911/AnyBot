@@ -37,7 +37,7 @@ async fn count(db: &Db, kind: &'static str) -> i64 {
 async fn bodies(db: &Db, kind: &'static str) -> Vec<String> {
     db.read(move |c| {
         let mut st = c.prepare("SELECT body FROM events WHERE kind = ?1 ORDER BY seq")?;
-        let rows = st.query_map([kind], |r| r.get(0))?;
+        let rows = st.query_map([kind], |r| crate::pack::column(r, 0))?;
         Ok(rows.collect::<rusqlite::Result<Vec<String>>>()?)
     })
     .await
@@ -308,4 +308,96 @@ async fn the_file_shrinks_in_small_steps_while_other_writes_go_on() {
     assert_eq!(count(&db, "step.prompt").await, 0);
     assert_eq!(count(&db, "memory.changed").await, 20);
     assert!(size(&db) < full / 4, "{} of {full}", size(&db));
+}
+
+// #687: a long result is kept compressed, every reader gets the text back, a search
+// for words inside it finds the task, and the upkeep shortens it like a plain one
+#[tokio::test]
+async fn compressed_results_read_search_and_shorten_like_plain_ones() {
+    use crate::{NewEvent, TaskFilter};
+    let db = db("packed-results");
+    let at = |kind: &str, body: Value| {
+        let mut e = NewEvent::new(kind, "bot", body.to_string());
+        e.bot_id = Some(1);
+        e.thread_id = Some(1);
+        e.turn_id = Some(1);
+        e
+    };
+    db.append(at("chat.user", json!({"text": "look it up"})))
+        .await
+        .unwrap();
+    db.append(at("turn.started", json!({}))).await.unwrap();
+    let text = format!(
+        "{} NEEDLE-in-the-result {}",
+        "字句，".repeat(3000),
+        "end ".repeat(500)
+    );
+    let body =
+        json!({"id": "c1", "name": "read_file", "outcome": "done", "text": text, "duration_ms": 5});
+    db.append(at("tool.finished", body.clone())).await.unwrap();
+    let stored: String = db
+        .read(|c| {
+            Ok(c.query_row(
+                "SELECT typeof(body) FROM events WHERE kind = 'tool.finished'",
+                [],
+                |r| r.get(0),
+            )?)
+        })
+        .await
+        .unwrap();
+    assert_eq!(stored, "blob");
+    // readers see the text as it was written
+    let got = db.thread_history(1).await.unwrap();
+    let seen = got.iter().find(|e| e.data.kind == "tool.finished").unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&seen.data.body).unwrap(),
+        body
+    );
+    let found = |q: &str| {
+        let f = TaskFilter {
+            query: Some(q.to_owned()),
+            ..TaskFilter::default()
+        };
+        let db = db.clone();
+        async move { db.list_tasks(f, 10).await.unwrap().len() }
+    };
+    assert_eq!(found("NEEDLE-in-the").await, 1);
+    assert_eq!(found("no such words").await, 0);
+    // over the cap (counted in the bytes it takes in the file) it is shortened, from the compressed form
+    let got = db.tidy_events(NOW, 100).await.unwrap();
+    assert_eq!(got.results, 1);
+    let all = bodies(&db, "tool.finished").await;
+    let cut: Value = serde_json::from_str(&all[0]).unwrap();
+    assert_eq!(cut["trimmed"], true);
+    assert_eq!(cut["text"].as_str().unwrap().chars().count(), 2000);
+    // and what is left of it is not found again every hour
+    assert_eq!(db.tidy_events(NOW, 100).await.unwrap().results, 0);
+}
+
+// #687: results written before they were compressed are compressed by the upkeep, once
+#[tokio::test]
+async fn old_plain_results_are_compressed_by_the_upkeep() {
+    let db = db("squeeze-results");
+    let long = json!({"id": "a", "text": "word ".repeat(3000)}).to_string();
+    put(&db, NOW, 1, 1, "tool.finished", long.clone()).await;
+    put(
+        &db,
+        NOW,
+        1,
+        1,
+        "tool.finished",
+        json!({"text": "short"}).to_string(),
+    )
+    .await;
+    let got = db.tidy_events(NOW, DETAIL_CAP).await.unwrap();
+    assert_eq!(got.squeezed, 1);
+    assert_eq!(db.tidy_events(NOW, DETAIL_CAP).await.unwrap().squeezed, 0);
+    let bodies = db
+        .read_since(0, 10)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|e| e.data.body)
+        .collect::<Vec<_>>();
+    assert_eq!(bodies[0], long);
 }

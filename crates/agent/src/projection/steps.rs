@@ -214,6 +214,8 @@ pub(super) fn apply(item: &mut Item, e: &Event) -> bool {
             if let Some(s) = steps.iter_mut().find(|s| s.id == id) {
                 s.state = text(&b, "outcome");
                 s.result = Some(text(&b, "text"));
+                // a result given again (a step id used twice) is whole until shortened again
+                s.cut = None;
                 s.live = None;
                 s.detail = b.get("detail").cloned();
                 s.duration_ms = b.get("duration_ms").and_then(Value::as_u64);

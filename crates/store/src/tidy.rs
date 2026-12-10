@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod perf_tests;
 #[cfg(test)]
+mod size_tests;
+#[cfg(test)]
 mod tests;
 
 use rusqlite::{Connection, params};
@@ -27,6 +29,11 @@ const SHORT: usize = 2000;
 pub const DETAIL_CAP: i64 = 200 * 1024 * 1024;
 /// Rows per write: the writer is shared with every conversation, so each write stays short.
 const BATCH: i64 = 500;
+/// Bodies compressed per write (of each kind), and writes per run.
+const SQUEEZE_BATCH: i64 = 100;
+const SQUEEZE_ROUNDS: usize = 200;
+/// Blob files compressed per run: the rest waits for the next hour.
+const BLOB_BATCH: usize = 5000;
 /// Writes per run of each kind: the rest waits for the next hour.
 const ROUNDS: usize = 40;
 /// The file is packed again when at least this much of it is empty…
@@ -47,8 +54,10 @@ pub struct Tidied {
     pub prompts: usize,
     /// Long tool results cut down to their beginning.
     pub results: usize,
-    /// Prompts written before compression existed, now compressed.
+    /// Prompts and results written before compression existed, now compressed.
     pub squeezed: usize,
+    /// Blob files written before compression existed, now compressed.
+    pub blobs: usize,
     /// Bots deleted more than 30 days ago, removed for good.
     pub bots: usize,
     /// Whether empty pages of the file were given back.
@@ -101,17 +110,20 @@ fn shorten_results(c: &mut Connection, before_ms: i64, summarized: bool) -> Resu
     } else {
         ""
     };
+    // the kind and length terms as written in the index of the long results (migration 0077), so
+    // only those are looked through; the body is read, and unpacked, last
     let sql = format!(
-        "SELECT e.seq, e.body FROM events e
-         WHERE e.kind = 'tool.finished' AND e.at_ms < ?1 AND length(e.body) > ?2
-           AND json_extract(e.body, '$.trimmed') IS NULL {covered}
-         ORDER BY e.seq LIMIT ?3"
+        "SELECT e.seq, e.body FROM events e INDEXED BY events_long_results
+         WHERE e.kind = 'tool.finished' AND (typeof(e.body) = 'blob' OR length(e.body) > {LONG})
+           AND e.at_ms < ?1 {covered}
+           AND length(unpack_body(e.body)) > {LONG}
+           AND json_extract(unpack_body(e.body), '$.trimmed') IS NULL
+         ORDER BY e.seq LIMIT ?2"
     );
-    let long = i64::try_from(LONG).unwrap_or(i64::MAX);
     let rows: Vec<(i64, String)> = {
         let mut st = c.prepare_cached(&sql)?;
-        let found = st.query_map(params![before_ms, long, BATCH], |r| {
-            Ok((r.get(0)?, r.get(1)?))
+        let found = st.query_map(params![before_ms, BATCH], |r| {
+            Ok((r.get(0)?, crate::pack::column(r, 1)?))
         })?;
         found.collect::<rusqlite::Result<_>>()?
     };
@@ -129,13 +141,13 @@ fn shorten_results(c: &mut Connection, before_ms: i64, summarized: bool) -> Resu
     Ok(n)
 }
 
+/// Size of the prompts and results together, kept up to date by triggers (migration 0076).
 fn detail_bytes(c: &Connection) -> Result<i64> {
-    Ok(c.query_row(
-        "SELECT COALESCE(SUM(length(body)), 0) FROM events
-         WHERE kind IN ('step.prompt', 'tool.finished')",
-        [],
-        |r| r.get(0),
-    )?)
+    Ok(
+        c.query_row("SELECT bytes FROM detail_size WHERE id = 1", [], |r| {
+            r.get(0)
+        })?,
+    )
 }
 
 fn pack_due(c: &Connection) -> Result<bool> {
@@ -194,6 +206,44 @@ impl Db {
         Ok(total)
     }
 
+    /// Compress the bodies written before compression existed, a few at a time: packing is
+    /// work for the writer, so each write is short. How many were packed.
+    async fn squeeze(&self) -> Result<usize> {
+        let mut total = 0;
+        for _ in 0..SQUEEZE_ROUNDS {
+            let n = self
+                .write(|c| crate::pack::pack_old(c, SQUEEZE_BATCH))
+                .await?;
+            total += n;
+            if n == 0 {
+                break;
+            }
+        }
+        Ok(total)
+    }
+
+    /// Over the cap whatever the age: the oldest prompts go first, then the oldest results.
+    /// How many of each went.
+    async fn enforce_cap(&self, cap: i64) -> Result<(usize, usize)> {
+        let (mut prompts, mut results) = (0, 0);
+        for _ in 0..ROUNDS {
+            if self.read(detail_bytes).await? <= cap {
+                break;
+            }
+            let p = self.write(|c| drop_prompts(c, i64::MAX)).await?;
+            prompts += p;
+            if p > 0 {
+                continue;
+            }
+            let r = self.write(|c| shorten_results(c, i64::MAX, false)).await?;
+            results += r;
+            if r == 0 {
+                break;
+            }
+        }
+        Ok((prompts, results))
+    }
+
     /// One run of the upkeep, as of `now_ms`, with at most `cap` bytes of prompts and results.
     pub async fn tidy_events(&self, now_ms: i64, cap: i64) -> Result<Tidied> {
         let mut out = Tidied {
@@ -218,24 +268,12 @@ impl Db {
                 break;
             }
         }
-        // over the cap whatever the age: the oldest prompts go first, then the oldest results
-        for _ in 0..ROUNDS {
-            if self.read(detail_bytes).await? <= cap {
-                break;
-            }
-            let p = self.write(|c| drop_prompts(c, i64::MAX)).await?;
-            out.prompts += p;
-            if p > 0 {
-                continue;
-            }
-            let r = self.write(|c| shorten_results(c, i64::MAX, false)).await?;
-            out.results += r;
-            if r == 0 {
-                break;
-            }
-        }
+        let (prompts, results) = self.enforce_cap(cap).await?;
+        out.prompts += prompts;
+        out.results += results;
         out.bots = self.purge_deleted_bots(now_ms).await?;
-        out.squeezed = self.rounds(|c| crate::pack::pack_old(c, BATCH)).await?;
+        out.squeezed = self.squeeze().await?;
+        out.blobs = self.pack_blobs(BLOB_BATCH).await;
         if self.read(pack_due).await? {
             out.packed = self.reclaim().await? > 0;
         }

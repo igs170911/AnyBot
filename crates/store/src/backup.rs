@@ -149,7 +149,8 @@ fn snapshot(src: &Path, part: &Path) -> Result<()> {
     )?;
     conn.busy_timeout(Duration::from_secs(30))?;
     conn.execute("VACUUM INTO ?1", [part.to_string_lossy()])?;
-    Ok(())
+    // the activity search's index is built again on restore, not carried in every backup
+    crate::search_index::drop_from(&Connection::open(part)?)
 }
 
 /// Put the stored files `names` of `pool` and the time into the plain copy `part`, the way

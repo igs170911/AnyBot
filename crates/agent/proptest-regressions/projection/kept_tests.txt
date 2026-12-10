@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a5db95bfdb076ca17a7ab9a47802d4fcfb546e886f1dcbc0da1d25b0d6a5e5b5 # shrinks to raw = [(0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (201, 56, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (191, 52, 1, 900), (3, 0, 1, 10), (0, 0, 1, 10), (14, 0, 1, 10), (3, 0, 1, 10), (3, 0, 1, 10), (25, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (3, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (0, 0, 1, 10), (169, 0, 1, 10)], cuts = [21], start = 0

@@ -3,10 +3,14 @@
 mod bot;
 #[cfg(test)]
 mod invariants_tests;
+mod kept;
+#[cfg(test)]
+mod kept_tests;
 mod steps;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use kept::Views;
 pub use steps::{Card, GoalVerdict, LoopView, ResumeTool, StepItem};
 
 use std::collections::HashMap;
@@ -254,23 +258,35 @@ fn text_of(v: &Value) -> String {
 /// Project events (oldest first) into conversation items. Text deltas are
 /// added up until the turn's `text.done` replaces them.
 pub fn project(events: &[Event]) -> Vec<Item> {
-    let mut items: Vec<Item> = Vec::new();
-    let mut by_turn: HashMap<i64, usize> = HashMap::new();
-    let mut reacted: Vec<(u64, String, bool)> = Vec::new();
-    let mut carried: Vec<(u64, Vec<Value>)> = Vec::new();
-    for e in events {
-        if e.data.kind == "chat.reaction" {
-            let b = body(e);
-            let target = b.get("target_seq").and_then(Value::as_u64);
-            let emoji = b.get("emoji").and_then(Value::as_str);
-            let on = b.get("on").and_then(Value::as_bool).unwrap_or(true);
-            if let (Some(t), Some(m)) = (target, emoji) {
-                reacted.push((t, m.to_owned(), on));
+    let mut p = Projector::default();
+    events.iter().for_each(|e| p.push(e));
+    p.finish()
+}
+
+/// [`project`] one event at a time: what has been pushed so far, kept to go on with later.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Projector {
+    items: Vec<Item>,
+    by_turn: HashMap<i64, usize>,
+    reacted: Vec<(u64, String, bool)>,
+    carried: Vec<(u64, Vec<Value>)>,
+}
+
+impl Projector {
+    /// Add the next event (newer than all pushed before).
+    pub(crate) fn push(&mut self, e: &Event) {
+        let items = &mut self.items;
+        match e.data.kind.as_str() {
+            "chat.reaction" => {
+                let b = body(e);
+                let target = b.get("target_seq").and_then(Value::as_u64);
+                let emoji = b.get("emoji").and_then(Value::as_str);
+                let on = b.get("on").and_then(Value::as_bool).unwrap_or(true);
+                if let (Some(t), Some(m)) = (target, emoji) {
+                    self.reacted.push((t, m.to_owned(), on));
+                }
             }
-            continue;
-        }
-        if e.data.kind == "chat.user" {
-            items.push(Item::User {
+            "chat.user" => items.push(Item::User {
                 seq: e.seq,
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
@@ -279,43 +295,33 @@ pub fn project(events: &[Event]) -> Vec<Item> {
                 memory: Vec::new(),
                 asked_by: asked_by_of(&body(e)),
                 bot_reactions: Vec::new(),
-            });
-            continue;
-        }
-        if e.data.kind == "memory.carried" {
-            carried.extend(carried_of(e));
-            continue;
-        }
-        if e.data.kind == "memory.noted" {
-            items.extend(margin_of(e));
-            continue;
-        }
-        if e.data.kind == "context.summary" {
-            items.push(Item::Summary {
+            }),
+            "memory.carried" => self.carried.extend(carried_of(e)),
+            "memory.noted" => items.extend(margin_of(e)),
+            "context.summary" => items.push(Item::Summary {
                 seq: e.seq,
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
-            });
-            continue;
-        }
-        if e.data.kind == "chat.imported" {
-            items.push(imported(e));
-            continue;
-        }
-        if e.data.kind == "chat.notice" {
-            items.push(Item::Notice {
+            }),
+            "chat.imported" => items.push(imported(e)),
+            "chat.notice" => items.push(Item::Notice {
                 seq: e.seq,
                 at_ms: e.at_ms,
                 text: text_of(&body(e)),
-            });
-            continue;
+            }),
+            _ => self.push_turn(e),
         }
-        let Some(turn) = e.data.turn_id else { continue };
+    }
+
+    /// An event of a turn: onto the Bot item of its turn.
+    fn push_turn(&mut self, e: &Event) {
+        let Some(turn) = e.data.turn_id else { return };
+        let (items, by_turn) = (&mut self.items, &mut self.by_turn);
         let old = Some(&e.data.kind)
             .filter(|k| *k == "turn.started")
             .and_then(|_| body(e).get("regenerates").and_then(Value::as_i64));
         if let Some(at) = old.and_then(|o| by_turn.remove(&o)) {
-            regenerate(&mut items, at, e.seq, e.at_ms, turn);
+            regenerate(items, at, e.seq, e.at_ms, turn);
             by_turn.insert(turn, at);
         }
         let at = *by_turn.entry(turn).or_insert_with(|| {
@@ -329,11 +335,25 @@ pub fn project(events: &[Event]) -> Vec<Item> {
             apply(item, e);
         }
     }
-    for (target, emoji, on) in &reacted {
-        react(&mut items, *target, emoji, *on);
+
+    /// The items so far, without the reactions and the memory found (put on by [`Self::finish`]).
+    pub(crate) fn items(&self) -> &[Item] {
+        &self.items
     }
-    show_memory(&mut items, carried);
-    items
+
+    /// Keep only the start of every long tool result (what a page of the chat shows).
+    pub(crate) fn shorten_results(&mut self) {
+        self.items.iter_mut().for_each(Item::shorten_results);
+    }
+
+    /// The items: what was pushed, with the reactions and the memory found put on them.
+    pub(crate) fn finish(mut self) -> Vec<Item> {
+        for (target, emoji, on) in &self.reacted {
+            react(&mut self.items, *target, emoji, *on);
+        }
+        show_memory(&mut self.items, self.carried);
+        self.items
+    }
 }
 
 /// The margin note a `memory.noted` event makes, when it wrote something.

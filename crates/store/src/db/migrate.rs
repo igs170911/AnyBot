@@ -280,6 +280,26 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0073_react_harmless",
         sql: include_str!("../../migrations/0073_react_harmless.sql"),
     },
+    Migration {
+        name: "0074_thread_rewrites",
+        sql: include_str!("../../migrations/0074_thread_rewrites.sql"),
+    },
+    Migration {
+        name: "0075_event_search",
+        sql: include_str!("../../migrations/0075_event_search.sql"),
+    },
+    Migration {
+        name: "0076_detail_size",
+        sql: include_str!("../../migrations/0076_detail_size.sql"),
+    },
+    Migration {
+        name: "0077_search_packed",
+        sql: include_str!("../../migrations/0077_search_packed.sql"),
+    },
+    Migration {
+        name: "0078_unpacked_index",
+        sql: include_str!("../../migrations/0078_unpacked_index.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

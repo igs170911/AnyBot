@@ -104,6 +104,8 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
         }
     }
     let now = now_ms();
+    let body = crate::pack::stored(&e.kind, &e.body);
+    let packed = matches!(body, crate::pack::Stored::Packed(_));
     tx.execute(
         "INSERT INTO events (at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v, client_id)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -115,12 +117,15 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
             e.step,
             e.kind,
             e.actor,
-            crate::pack::stored(&e.kind, &e.body),
+            body,
             e.v,
             e.client_id
         ],
     )?;
     let seq = u64::try_from(tx.last_insert_rowid()).unwrap_or(0);
+    if packed {
+        crate::pack::index_packed(tx, tx.last_insert_rowid(), &e.body)?;
+    }
     index_text(tx, seq, e)?;
     crate::tasks::apply(tx, seq, now, e)?;
     crate::flows::apply(tx, seq, now, e)?;

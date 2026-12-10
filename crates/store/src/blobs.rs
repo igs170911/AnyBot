@@ -46,7 +46,10 @@ pub fn put_blob_in(dir: &Path, data: &[u8]) -> Result<String> {
     let sub = file.parent().unwrap_or(dir);
     std::fs::create_dir_all(sub).map_err(|e| Error::io(sub, e))?;
     let tmp = sub.join(format!("{TEMP_PREFIX}{hash}-{}", std::process::id()));
-    let put = std::fs::write(&tmp, data).and_then(|()| std::fs::rename(&tmp, &file));
+    // kept compressed when that is smaller: what a blob holds is mostly text
+    let packed = crate::pack::pack_file(data);
+    let put = std::fs::write(&tmp, packed.as_deref().unwrap_or(data))
+        .and_then(|()| std::fs::rename(&tmp, &file));
     if let Err(e) = put {
         let _ = std::fs::remove_file(&tmp);
         return Err(Error::io(&file, e));
@@ -60,7 +63,57 @@ pub fn get_blob_in(dir: &Path, hash: &str) -> Option<Vec<u8>> {
     if !is_blob_hash(hash) {
         return None;
     }
-    std::fs::read(path_in(dir, hash)).ok()
+    std::fs::read(path_in(dir, hash))
+        .ok()
+        .map(crate::pack::unpack_file)
+}
+
+/// Compress the blobs written before they were kept compressed: at most `limit` of them in this
+/// run; how many were. A blob keeps the time it was last written (that is when it expires).
+pub fn pack_blobs_in(dir: &Path, limit: usize) -> usize {
+    let Ok(subs) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut n = 0;
+    for sub in subs.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+        for e in std::fs::read_dir(&sub).into_iter().flatten().flatten() {
+            if n >= limit {
+                return n;
+            }
+            let name = e.file_name().to_string_lossy().into_owned();
+            if is_blob_hash(&name) && pack_one(&e.path()) {
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
+/// Rewrite one blob file compressed; whether it was (not if it is already, or would not get smaller).
+fn pack_one(path: &Path) -> bool {
+    let mut head = [0u8; 4];
+    let plain = std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && !crate::pack::is_packed_file(&head);
+    let Some(bytes) = plain.then(|| std::fs::read(path).ok()).flatten() else {
+        return false;
+    };
+    let Some(z) = crate::pack::pack_file(&bytes) else {
+        return false;
+    };
+    let when = std::fs::metadata(path).and_then(|m| m.modified());
+    let tmp = path.with_file_name(format!("{TEMP_PREFIX}pack-{}", std::process::id()));
+    let done = std::fs::write(&tmp, &z)
+        .and_then(|()| {
+            let f = std::fs::File::options().append(true).open(&tmp)?;
+            when.map_or(Ok(()), |t| f.set_modified(t))
+        })
+        .and_then(|()| std::fs::rename(&tmp, path));
+    if done.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    done.is_ok()
 }
 
 /// The hash of the blob whose name starts with `prefix` (hex), if exactly
@@ -130,6 +183,14 @@ impl Db {
             .await
             .ok()
             .flatten()
+    }
+
+    /// Compress the blobs that were written plain (see [`pack_blobs_in`]); how many.
+    pub async fn pack_blobs(&self, limit: usize) -> usize {
+        let dir = self.blobs_folder();
+        tokio::task::spawn_blocking(move || pack_blobs_in(&dir, limit))
+            .await
+            .unwrap_or(0)
     }
 
     /// Remove the blobs older than [`BLOB_KEEP`] (FR-act-6). Returns how many.
