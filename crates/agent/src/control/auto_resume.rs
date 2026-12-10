@@ -181,4 +181,35 @@ mod tests {
                 .load(std::sync::atomic::Ordering::Acquire)
         );
     }
+
+    // bug: b1a5c589
+    #[test]
+    fn however_often_the_page_opens_the_conversation_before_the_resume_the_turn_is_left_for_it() {
+        use proptest::prelude::*;
+        let n = std::sync::atomic::AtomicU32::new(0);
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .unwrap();
+        proptest!(ProptestConfig::with_cases(8), |(opens in 1usize..4, prior in 0usize..2)| {
+            let k = n.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            rt.block_on(async {
+                let l = crate::test_support::lp::lp(&format!("auto-resume-prop{k}"), vec![], None, plain).await;
+                let before: Vec<&str> = vec!["interrupted"; prior];
+                cut_off(&l, &before).await;
+                l.agent.hold_cut_off_work();
+                for _ in 0..opens {
+                    l.agent.open_thread(l.bot, None).await.unwrap();
+                }
+                prop_assert_eq!(l.bodies("turn.ended").await.len(), prior, "opening closed the cut-off turn");
+                let went = l.agent.resume_interrupted(0).await.unwrap();
+                prop_assert_eq!(went, vec![l.thread]);
+                l.wait("turn.ended", prior + 2).await;
+                let last = l.bodies("turn.ended").await.pop().unwrap();
+                prop_assert_eq!(last["reason"].as_str(), Some("done"));
+                Ok(())
+            })?;
+        });
+    }
 }

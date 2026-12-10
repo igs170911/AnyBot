@@ -3,6 +3,8 @@
 
 mod args;
 mod batch;
+#[cfg(test)]
+mod bug_flows_tests;
 mod call;
 #[cfg(test)]
 mod call_tests;
