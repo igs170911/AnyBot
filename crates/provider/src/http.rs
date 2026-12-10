@@ -1,12 +1,18 @@
 //! What the HTTP adapters share: a failed attempt, transport errors, error bodies.
 
+use std::future::Future;
 use std::time::Duration;
 
-use reqwest::Response;
+use reqwest::{RequestBuilder, Response};
 use serde_json::Value;
+use tokio::sync::mpsc;
+use tokio::time::timeout;
 
 use crate::error::{ErrorKind, ProviderError};
 use crate::openai::cap::names_cap;
+use crate::retry::{Backoff, MAX_RETRIES};
+use crate::timeouts::Timeouts;
+use crate::types::Event;
 
 /// A failed attempt, with the server's wish for when to come back.
 pub(crate) struct Failure {
@@ -82,6 +88,80 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
         names_reasoning,
         names_cap,
         said: message.unwrap_or_default().to_owned(),
+    }
+}
+
+/// A client that gives up connecting after `timeouts.connect`.
+pub(crate) fn client(timeouts: &Timeouts) -> Result<reqwest::Client, ProviderError> {
+    reqwest::Client::builder()
+        .connect_timeout(timeouts.connect)
+        .build()
+        .map_err(|_| ProviderError::new(ErrorKind::Other))
+}
+
+/// Send `rb` and wait `wait` for the answer's head; a status that is not a success is a failure.
+pub(crate) async fn send_ok(rb: RequestBuilder, wait: Duration) -> Result<Response, Failure> {
+    let resp = match timeout(wait, rb.send()).await {
+        Err(_) => return Err(ProviderError::new(ErrorKind::Temporary).into()),
+        Ok(Err(e)) => return Err(transport(&e).into()),
+        Ok(Ok(r)) => r,
+    };
+    if !resp.status().is_success() {
+        return Err(http_failure(resp).await);
+    }
+    Ok(resp)
+}
+
+/// The next piece of the body within `wait`; `None` when the body has ended.
+pub(crate) async fn next_chunk(
+    resp: &mut Response,
+    wait: Duration,
+) -> Result<Option<impl AsRef<[u8]>>, Failure> {
+    match timeout(wait, resp.chunk()).await {
+        Err(_) => Err(ProviderError::new(ErrorKind::Temporary).into()),
+        Ok(Err(e)) => Err(transport(&e).into()),
+        Ok(Ok(c)) => Ok(c),
+    }
+}
+
+/// `GET` the JSON body of `rb`, waiting `wait` for the head.
+pub(crate) async fn get_json(rb: RequestBuilder, wait: Duration) -> Result<Value, Failure> {
+    send_ok(rb, wait)
+        .await?
+        .json()
+        .await
+        .map_err(|_| ProviderError::new(ErrorKind::Other).into())
+}
+
+/// Send every event to the listener; stops quietly when it went away.
+pub(crate) async fn send_all(events: Vec<Event>, tx: &mpsc::Sender<Event>) -> Result<(), Failure> {
+    for e in events {
+        if tx.send(e).await.is_err() {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// The model list from `fetch`, trying again after a temporary failure.
+pub(crate) async fn list_with_retries<F, Fut>(
+    backoff: Backoff,
+    mut fetch: F,
+) -> Result<Vec<String>, ProviderError>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<Vec<String>, Failure>>,
+{
+    let mut retry = 0;
+    loop {
+        match fetch().await {
+            Ok(v) => return Ok(v),
+            Err(f) if f.err.kind == ErrorKind::Temporary && retry < MAX_RETRIES => {
+                tokio::time::sleep(backoff.delay(retry, f.retry_after)).await;
+                retry += 1;
+            }
+            Err(f) => return Err(f.err),
+        }
     }
 }
 
