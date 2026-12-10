@@ -68,6 +68,19 @@ async fn the_length_bar_reports_percent_and_limits() {
     // every Bot reads every turn (about 6,400 tokens after the M5-5 trim; do
     // not raise this, make the words shorter)
     assert!(r.json["percent"].as_u64().unwrap() <= 5, "{}", r.json);
+    // the same, as one measured number that may only go down
+    let budget: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../../scripts/prompt-budget.json")).unwrap();
+    let (tokens, limit) = (
+        r.json["tokens"].as_u64().unwrap(),
+        budget["server_fixed_tokens"].as_u64().unwrap(),
+    );
+    println!("fixed prompt of a new Bot with every tool: {tokens} tokens (budget {limit})");
+    assert!(
+        tokens <= limit,
+        "the fixed prompt is {tokens} tokens, over the budget of {limit} in scripts/prompt-budget.json: \
+         shorten the prompt text instead; the budget only goes down"
+    );
     assert_eq!(r.json["start_pct"], 50);
     assert_eq!(r.json["summarized"], false);
 }
