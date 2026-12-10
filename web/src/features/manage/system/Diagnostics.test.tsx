@@ -25,6 +25,30 @@ function routes(problems: string[]) {
       bind: "0.0.0.0",
       port: 7700,
     },
+    "GET /system/jobs": {
+      jobs: [
+        {
+          kind: "flow",
+          ref_id: 3,
+          name: "晨報",
+          next_ms: 4_000_000_000_000,
+          last_ms: 1_000_000_000_000,
+          fails: 0,
+          paused: false,
+          paused_why: "",
+        },
+        {
+          kind: "backup",
+          ref_id: 0,
+          name: "",
+          next_ms: null,
+          last_ms: null,
+          fails: 0,
+          paused: true,
+          paused_why: "",
+        },
+      ],
+    },
     "POST /system/db-check": { ok: problems.length === 0, problems },
   };
 }
@@ -35,6 +59,20 @@ describe("Diagnostics", () => {
     fakeApi(routes([]));
     show();
     expect(await screen.findByText(uptimeText(3700))).toBeTruthy();
+  });
+
+  // ARCH-8
+  it("lists_the_background_jobs_with_next_run_and_last_result", async () => {
+    fakeApi(routes([]));
+    show();
+    const list = await screen.findByRole("list", {
+      name: t("system.diag.jobs"),
+    });
+    expect(list.textContent).toContain(t("system.diag.kind.flow"));
+    expect(list.textContent).toContain("晨報");
+    expect(list.textContent).toContain(t("system.diag.jobPaused"));
+    expect(list.textContent).toContain(t("system.diag.jobNever"));
+    expect(list.querySelectorAll("li")).toHaveLength(2);
   });
 
   // FR-set-28

@@ -69,6 +69,7 @@ export type {
 export type {
   AuthState,
   HttpsStatus,
+  JobRow,
   NeedState,
   NeedsInstall,
   NeedsReport,

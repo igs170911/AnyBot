@@ -64,6 +64,16 @@ impl Db {
         .await
     }
 
+    /// Every job of every kind, by kind and then what it is about.
+    pub async fn all_jobs(&self) -> Result<Vec<Job>> {
+        self.read(move |c| {
+            let mut st = c.prepare(&format!("SELECT {COLUMNS} FROM jobs ORDER BY kind, ref_id"))?;
+            let rows = st.query_map([], job_of)?;
+            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+        })
+        .await
+    }
+
     /// One job.
     pub async fn job(&self, kind: &str, ref_id: i64) -> Result<Option<Job>> {
         let kind = kind.to_owned();

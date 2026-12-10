@@ -294,6 +294,7 @@ runCases("bots_settings_providers_system_requests", [
   },
   { name: "logout", call: () => api.logout(), route: "POST /auth/logout" },
   { name: "runtime", call: () => api.runtime(), route: "GET /system/runtime" },
+  { name: "jobs", call: () => api.jobs(), route: "GET /system/jobs" },
   {
     name: "timezones",
     call: () => api.timezones(),
