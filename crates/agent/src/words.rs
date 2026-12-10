@@ -116,17 +116,22 @@ pub fn skills_section(lines: &str) -> String {
     format!("【你會的技能】要用哪個，先呼叫 use_skill 讀全文再做：\n{lines}")
 }
 
+/// What a memory section says about the 〔title〕 each piece starts with: whose it is.
+/// One Bot often speaks for several people or accounts, and a fact found by meaning
+/// can belong to another one (old AnyBot wrote one account's persona for another).
+const SCOPE: &str = "每段開頭〔〕是它屬於哪篇筆記（哪個人、帳號、專案）：只用跟這次的對象相符的，別人的身分、經歷、寫法、產品不要套到這次的對象上；記新的事也記在它自己那篇：";
+
 /// Section ④ of the prompt: the notes that are always there; nothing when there are none.
 pub fn memory_section(text: &str) -> String {
     if text.trim().is_empty() {
         return String::new();
     }
-    format!("【你記得的事】釘選的和關於使用者的筆記。用之前先確認還對不對：\n{text}")
+    format!("【你記得的事】釘選的和關於使用者的筆記。用之前先確認還對不對；{SCOPE}\n{text}")
 }
 
 /// The memory found for one message, put after it; the age says how old each is.
 pub fn memory_found(text: &str) -> String {
-    format!("〔和這則訊息有關的記憶〕標著多久以前的，用之前先確認還對不對：\n{text}")
+    format!("〔和這則訊息有關的記憶〕標著多久以前的，用之前先確認還對不對；{SCOPE}\n{text}")
 }
 
 /// What a message that starts with `/name` becomes for the model when `name`

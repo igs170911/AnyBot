@@ -383,6 +383,8 @@ export const err: Messages["err"] = {
   flow_engine_error: "The run went wrong: {why}",
   flow_bot_gone: "This Bot is gone",
   flow_bot_no_answer: "The Bot gave no answer",
+  flow_bot_stopped:
+    "The Bot stopped in this step: someone stopped it, or it waited too long for an answer (an approval, whether to go on)",
   flow_bot_failed: "The Bot failed this step: {why}",
   flow_model_failed: "The model gave no answer: {why}",
   schedule_bad_span: "The calendar shows at most 62 days at a time",

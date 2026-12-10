@@ -111,6 +111,29 @@ async fn pruning_keeps_the_newest_of_a_day() {
     assert!(to.join("anybot-v3-1.db").exists());
 }
 
+// a backup cut off half way leaves a .part; an old one goes when backups are
+// pruned, one that may still be written stays
+#[tokio::test]
+async fn pruning_removes_parts_left_by_a_cut_off_backup() {
+    let dir = temp_dir("backup-parts");
+    let to = dir.join("backups");
+    std::fs::create_dir_all(&to).unwrap();
+    let old = to.join(".anybot-1.db.part");
+    let fresh = to.join(".anybot-2.db.part");
+    std::fs::write(&old, b"half").unwrap();
+    std::fs::write(&fresh, b"half").unwrap();
+    let day_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+    std::fs::File::options()
+        .write(true)
+        .open(&old)
+        .unwrap()
+        .set_modified(day_ago)
+        .unwrap();
+    assert_eq!(prune_backups(&to, &|_| 0), 0);
+    assert!(!old.exists());
+    assert!(fresh.exists());
+}
+
 // NFR-set-4: 1 GB in at most 60 seconds
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "perf: run with `make perf`"]

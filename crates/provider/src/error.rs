@@ -59,6 +59,13 @@ impl ErrorKind {
         anybot_core::coded(&format!("kind_{}", self.name()), &[])
     }
 
+    /// Whether a chat call that failed this way, before any output, is tried
+    /// again: a server hiccup, or a connection that did not open (a network
+    /// blip ended whole turns of old AnyBot with "Network is unreachable").
+    pub fn retried_in_chat(self) -> bool {
+        matches!(self, Self::Temporary | Self::Unreachable)
+    }
+
     /// Name used in logs, e.g. `quota_exceeded`.
     pub fn name(self) -> &'static str {
         match self {
@@ -125,6 +132,21 @@ pub fn scrub(message: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_chat_is_tried_again_after_a_hiccup_or_no_connection_only() {
+        assert!(ErrorKind::Temporary.retried_in_chat());
+        assert!(ErrorKind::Unreachable.retried_in_chat());
+        for k in [
+            ErrorKind::QuotaExceeded,
+            ErrorKind::AuthInvalid,
+            ErrorKind::ContextTooLong,
+            ErrorKind::Unsupported,
+            ErrorKind::Other,
+        ] {
+            assert!(!k.retried_in_chat(), "{}", k.name());
+        }
+    }
 
     #[test]
     fn scrub_hides_key_like_words() {
