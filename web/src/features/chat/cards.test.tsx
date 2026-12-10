@@ -162,8 +162,13 @@ describe("FileCards", () => {
     );
     expect(container.querySelector("img.fc-thumb")).not.toBeNull();
     fireEvent.click(screen.getByLabelText("p.png"));
-    await waitFor(() =>
-      expect(document.querySelector(".overlay, [role=dialog]")).not.toBeNull(),
+    // the preview is loaded when first opened (its own chunk): give it longer than the default 1 s
+    await waitFor(
+      () =>
+        expect(
+          document.querySelector(".overlay, [role=dialog]"),
+        ).not.toBeNull(),
+      { timeout: 5000 },
     );
   });
 });
