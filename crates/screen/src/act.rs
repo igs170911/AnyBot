@@ -14,8 +14,6 @@ use crate::words;
 
 /// Longest scroll in one action (FR-scr, wiki 84: 1 to 20 notches).
 const MAX_SCROLL: i64 = 20;
-/// How long `open_app` waits for the program's window (a cold LibreOffice takes ten seconds and more).
-const OPEN_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
 pub(crate) fn int(args: &Value, key: &str) -> Option<i64> {
     args.get(key).and_then(Value::as_i64)
@@ -145,7 +143,9 @@ pub(crate) async fn aim(
             return Ok((seen, hit, to));
         }
     }
+    let before = s.numbers(ctx.bot_id);
     let seen = s.look_again(ctx).await?;
+    crate::stale::check(&before, &seen, args)?;
     let (hit, to) = both(&seen)?;
     Ok((seen, hit, to))
 }
@@ -236,6 +236,7 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
         text(args, "button") == Some("right"),
         args.get("double").and_then(Value::as_bool) == Some(true),
     );
+    crate::posting::before(s, ctx, &seen, crate::posting::clicks_send(&hit)).await?;
     let what = hit.describe();
     send(
         s,
@@ -273,6 +274,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         }
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
         let what = hit.describe();
+        s.posting().draft(ctx.bot_id, &typed);
         let field = hit.el.as_ref().map(|e| e.el.key.clone());
         // a one-line field's old text is replaced, as a person selects it first; `append` keeps it (OLD AnyBot)
         let replace = hit.el.as_ref().is_some_and(|e| one_line(&e.el))
@@ -297,6 +299,7 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
         return Err(words::CAPTCHA_NO_TYPE.to_owned());
     }
     ask_front(s, ctx, &front).await?;
+    s.posting().draft(ctx.bot_id, &typed);
     send(
         s,
         Act::Type {
@@ -313,6 +316,10 @@ async fn key(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Stri
     let combo = text(args, "key").ok_or(words::NEED_KEY)?.to_owned();
     let front = in_front(s, ctx).await?;
     ask_front(s, ctx, &front).await?;
+    if crate::posting::send_key(&combo) {
+        let seen = s.look(ctx).await?;
+        crate::posting::before(s, ctx, &seen, true).await?;
+    }
     send(
         s,
         Act::Key {
@@ -399,63 +406,6 @@ async fn drag(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, Str
     Ok(words::done(&what))
 }
 
-/// The absolute path of a file to open, after the permission gate allowed reading it
-/// (the same rules as the read tool). A web address (`https://…`) goes to the program as it is, so
-/// "open the browser on this page" is one `open_app`; a `file://` address is the path it names (#514).
-async fn readable_file(s: &Screen, ctx: &ToolContext, raw: &str) -> Result<String, String> {
-    if raw.starts_with("http://") || raw.starts_with("https://") {
-        return Ok(raw.to_owned());
-    }
-    let raw = raw.strip_prefix("file://").unwrap_or(raw);
-    s.ask_read(ctx, raw).await?;
-    let home = std::env::home_dir().unwrap_or_default();
-    let work = anybot_tools::paths::work_dir(&ctx.db, ctx.bot_id, &home).await;
-    let path = anybot_tools::paths::real_path(raw, &home, &work);
-    Ok(path.to_string_lossy().into_owned())
-}
-
-async fn open_app(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
-    let name = text(args, "app").ok_or(words::NEED_APP)?.to_owned();
-    let file = match text(args, "file") {
-        Some(raw) => Some(readable_file(s, ctx, raw).await?),
-        None => None,
-    };
-    let f = Facts {
-        app: name.to_lowercase(),
-        title: String::new(),
-        text: String::new(),
-    };
-    s.ask(ctx, "operate", &f).await?;
-    let before = s.front().await.ok();
-    send(
-        s,
-        Act::OpenApp {
-            name: name.clone(),
-            file,
-        },
-    )
-    .await?;
-    let end = std::time::Instant::now() + OPEN_WAIT;
-    loop {
-        let front = s.front().await?;
-        // the program is in front by the name it was asked for (or the browser standing in for it), or something new came to the front (a program's own
-        // name often is not what it asked for: `soffice` shows up as `libreoffice-startcenter`)
-        // a browser asked for may come up as another one (the one installed here stands in for it)
-        let same_kind =
-            crate::native_act::is_browser(&name) && crate::native_act::is_browser(&front.program);
-        if front.program.to_lowercase().contains(&name.to_lowercase())
-            || same_kind
-            || before.as_ref().is_some_and(|b| *b != front)
-        {
-            return Ok(words::done(&words::opened(&name)));
-        }
-        if std::time::Instant::now() >= end {
-            return Ok(words::opened_not_front(&name, &front.program));
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-    }
-}
-
 /// Do one action named by `action` with `args`, and say what was done.
 pub(crate) async fn step(
     s: &Screen,
@@ -471,10 +421,11 @@ pub(crate) async fn step(
         "drag" => drag(s, ctx, args).await,
         "hover" => crate::hold::hover(s, ctx, args).await,
         "long_press" => crate::hold::long_press(s, ctx, args).await,
-        "open_app" => open_app(s, ctx, args).await,
+        "open_app" => open::open_app(s, ctx, args).await,
         _ => Err(words::NO_ACTION.to_owned()),
     }
 }
 
+mod open;
 #[cfg(test)]
 mod tests;

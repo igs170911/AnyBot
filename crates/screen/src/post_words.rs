@@ -1,0 +1,55 @@
+//! What the screen tool tells the model about sending words with the user's own login, and about numbers that no
+//! longer point at what they did (#685). Text for the model, not interface text.
+
+/// A send was found but the address of the page cannot be read: nothing was checked against earlier posts.
+pub const NO_ADDRESS: &str = "這次送出沒有查「是不是已經回過」：讀不到瀏覽器的網址，也沒有視窗標題可以認這一頁（或不是瀏覽器），所以也不會記下來。要自己確認這一篇沒回過再送。";
+
+/// Not sent: the words are still in the box.
+pub const NOT_SENT: &str = "沒有送出：輸入框裡還有你的字。先看一下畫面哪裡擋住了，不要連按。";
+
+/// A send was found in a browser whose address cannot be read: the page is told by its window title, and only the
+/// same words at the same title count as a repeat.
+pub const TITLE_ONLY: &str = "（讀不到網址，改用視窗標題加你送的字防重複）";
+
+/// Sent, but nothing on the screen shows it yet.
+pub const UNCONFIRMED: &str = "還沒確認送出：畫面上看不到這段字出現，也看不出輸入框清空。先 screenshot 或用 wait 等這段字出現，確認真的沒發出去才可以再送，不要直接重送。";
+
+/// Refuse a second reply at the same address.
+pub fn already_replied(days: i64, url: &str) -> String {
+    let when = if days <= 0 {
+        "今天".to_owned()
+    } else {
+        format!("{days} 天前")
+    };
+    format!(
+        "沒有送出：這個帳號{when}已經在這個頁面回過了（{url}）。不要再送，換下一篇；真的要再回，請使用者自己手動發。"
+    )
+}
+
+/// What a page is called when only its window title is known.
+pub fn by_title(title: &str) -> String {
+    format!("視窗標題「{title}」")
+}
+
+/// The post log could not be read: a send is not let through blind.
+pub fn log_unreadable(why: &str) -> String {
+    format!("沒有送出：讀不到發文紀錄（{why}），不能確認這一篇有沒有回過。")
+}
+
+/// A confirmed send was written down; `note` says how the page was told.
+pub fn sent_ok(url: &str, note: &str) -> String {
+    format!("已確認送出，並記下{note}：這個帳號在 {url} 回過了，同一篇不要再回。")
+}
+
+/// A confirmed send could not be written down.
+pub fn log_failed(why: &str) -> String {
+    format!("已確認送出，但發文紀錄寫不進去（{why}）：同一篇不要再回，並告訴使用者。")
+}
+
+/// An element number whose element is gone or is now another one: nothing is clicked.
+pub fn stale_number(n: u32, was: &str, now: Option<&str>) -> String {
+    let now = now.map_or_else(|| "已經不見了".to_owned(), |w| format!("現在是「{w}」"));
+    format!(
+        "畫面變了，[{n}]（原本是「{was}」）{now}，所以什麼都沒有做（沒有點、沒有打字）。下面是現在的畫面和編號，照它再做一次。"
+    )
+}

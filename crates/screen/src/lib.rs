@@ -35,12 +35,15 @@ mod outcome;
 mod own;
 #[cfg(target_os = "linux")]
 mod portal;
+mod post_words;
+mod posting;
 mod prepared;
 mod provision;
 mod redact;
 mod report;
 mod screen;
 mod shoot;
+mod stale;
 mod table;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
