@@ -204,4 +204,48 @@ mod tests {
         let _ = r.redact(&text);
         assert!(start.elapsed().as_millis() < 500);
     }
+
+    use proptest::prelude::*;
+
+    fn value() -> impl Strategy<Value = String> {
+        prop_oneof![
+            "[ -~]{4,24}",
+            "[a-zA-Z0-9+/=_-]{4,24}",
+            "[\u{4e00}-\u{4e50}a-z]{4,12}"
+        ]
+    }
+
+    proptest! {
+        // INV-secret-1: whatever text is put around them, no secret value and none of its
+        // encodings (base64, percent, JSON) is left in the output of `redact`, and nothing is
+        // left in the JSON form of `redact_json` either.
+        #[test]
+        fn no_secret_survives_the_filter(
+            values in prop::collection::vec(value(), 1..4),
+            noise in prop::collection::vec("[ -~]{0,10}", 0..6),
+            picks in prop::collection::vec((0usize..4, 0usize..7), 1..6),
+        ) {
+            let named: Vec<(String, String)> = values.iter().enumerate().map(|(i, v)| (format!("k{i}"), v.clone())).collect();
+            let r = Redactor::new(named.iter().map(|(n, v)| (n.as_str(), v.as_str())));
+            let forms: Vec<Vec<String>> = values.iter().map(|v| variants(v)).collect();
+            let mut text = String::new();
+            for (n, (who, form)) in picks.iter().enumerate() {
+                text.push_str(noise.get(n).map_or("", String::as_str));
+                let list = &forms[who % forms.len()];
+                if let Some(f) = list.get(form % list.len().max(1)) {
+                    text.push_str(f);
+                }
+            }
+            let out = r.redact(&text);
+            for list in &forms {
+                for f in list {
+                    prop_assert!(!out.contains(f.as_str()), "{f:?} left in {out:?}");
+                }
+            }
+            let js = r.redact_json(&serde_json::json!({ "a": [text.clone()], text: 1 })).to_string();
+            for v in &values {
+                prop_assert!(!js.contains(v.as_str()) || v.contains(['"', '\\']), "{v:?} left in {js:?}");
+            }
+        }
+    }
 }

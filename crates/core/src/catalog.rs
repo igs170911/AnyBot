@@ -141,7 +141,7 @@ mod tests {
         assert_eq!(Lang::parse("x"), Lang::ZhTw);
     }
 
-    // INV-i18n-2
+    // INV-lang-2
     #[test]
     fn no_key_is_written_twice_in_a_language_and_both_languages_fill_the_same_blanks() {
         let pairs = [

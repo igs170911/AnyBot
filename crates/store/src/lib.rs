@@ -21,6 +21,10 @@ mod history;
 mod https;
 mod imports;
 mod integrity;
+#[cfg(test)]
+mod invariants_notes_tests;
+#[cfg(test)]
+mod invariants_tests;
 mod jobs;
 mod legacy;
 mod machines;

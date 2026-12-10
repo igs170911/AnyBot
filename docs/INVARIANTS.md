@@ -18,5 +18,27 @@
 - **INV-gate-3**：不是這個閘簽的字串（被改過一個字、別的閘簽的、亂寫的）一律當偽造，不通過。在哪裡成立：`crates/gate/src/permit.rs` 的 `Permits::verify`。
 - **INV-glob-1**：`資料夾/**` 這種規則涵蓋那個資料夾和底下任何深度的路徑，不會誤中名字只是開頭一樣的旁邊資料夾（`.ssh` 對 `.sshx`）。在哪裡成立：`crates/core/src/sandbox.rs` 的 `glob_match`。
 - **INV-glob-2**：沒有萬用字元的規則只比對到跟自己一模一樣的路徑。在哪裡成立：`crates/core/src/sandbox.rs` 的 `glob_match`。
-- **INV-i18n-1**：網頁的繁中和英文字典 key 一樣、`{名}` 空格一樣。在哪裡成立：`web/src/i18n/coverage.test.ts`。
-- **INV-i18n-2**：伺服器的字典同一個語言裡 key 不重複（不會被先找到的蓋掉），繁中和英文的 key、`{名}` 空格一樣。在哪裡成立：`crates/core/src/catalog.rs`。
+- **INV-lang-1**：網頁的繁中和英文字典 key 一樣、`{名}` 空格一樣。在哪裡成立：`web/src/i18n/coverage.test.ts`。
+- **INV-lang-2**：伺服器的字典同一個語言裡 key 不重複（不會被先找到的蓋掉），繁中和英文的 key、`{名}` 空格一樣。在哪裡成立：`crates/core/src/catalog.rs`。
+- **INV-event-1**：事件的 seq 一個一個往上加，刪掉的 seq 也不會再用。在哪裡成立：`crates/store/src/events.rs` 的 `insert_in`（`AUTOINCREMENT`）。
+- **INV-event-2**：同一個 `client_id` 再寫一次不會多一筆，回的是第一次的 seq。在哪裡成立：`crates/store/src/events.rs` 的 `insert_in`。
+- **INV-event-3**：`read_since(seq, 上限)` 剛好是 seq 之後的事件，由舊到新，最多上限筆。在哪裡成立：`crates/store/src/events.rs` 的 `Db::read_since`。
+- **INV-event-4**：事件寫了就不改不刪，只有一種例外：整段答案存好後，它的串流片段（`text.delta`）會被整理掉；其他種類的事件整理後完全一樣。在哪裡成立：`crates/store/src/tidy.rs` 的 `drop_chunks`。
+- **INV-event-5**：很多工作同時寫事件，每筆拿到自己的 seq（只有一條寫入的執行緒），讀回來由小到大、一筆不少。在哪裡成立：`crates/store/src/db/writer.rs`。
+- **INV-mem-1**：筆記每次改的內容都留著成一個版本（跟上一版一樣就不重複記），最新版就是現在的內容。在哪裡成立：`crates/store/src/memory.rs` 的 `save_in`。
+- **INV-mem-2**：刪掉的筆記只出現在「最近刪除」，還原後整個回到原來的樣子（內容和全部版本）。在哪裡成立：`crates/store/src/memory.rs` 的 `memory_delete`、`memory_restore`。
+- **INV-mem-3**：Bot 只看得到自己的筆記和「給所有 Bot」的筆記，看不到別的 Bot 的（列表和每輪固定放進提示詞的都是）。在哪裡成立：`crates/store/src/memory/query.rs` 的 `VISIBLE`。
+- **INV-mem-4**：清除（purge）只拿掉已經刪除的筆記，活的筆記和它們的版本不動。在哪裡成立：`crates/store/src/memory.rs` 的 `memory_purge`。
+- **INV-purge-4**：刪掉的 Bot 在 30 天內都能還原，過了清掉之後就還原不了。在哪裡成立：`crates/store/src/bots/purge.rs`、`crates/store/src/bots.rs` 的 `restore_bot`。
+- **INV-purge-5**：清除只拿掉刪除超過 30 天的 Bot；沒刪的和 30 天內的 Bot 清單不變。在哪裡成立：`crates/store/src/bots/purge.rs` 的 `purge`。
+- **INV-migr-1**：資料庫版本 N 就是清單前 N 步跑過；從任何一版接著升級，結果的資料表結構跟全新的一模一樣。在哪裡成立：`crates/store/src/db/migrate.rs` 的 `migrate`。
+- **INV-migr-2**：遷移清單只往後加，已經出貨的步驟順序不變（版本號就是清單的第幾個）。在哪裡成立：`crates/store/src/db/migrate.rs` 的 `MIGRATIONS`。
+- **INV-migr-3**：`migrations/` 資料夾的每個檔案都在清單裡剛好一次，沒有檔案被漏掉。在哪裡成立：`crates/store/src/db/migrate.rs` 的 `MIGRATIONS`。
+- **INV-purge-1**：備份清理一定留著最新的一份，留下的是原本的一部分（順序不變），最近 7 天每天最新的一份都在。在哪裡成立：`crates/store/src/backup/keep.rs` 的 `kept`。
+- **INV-purge-2**：備份清理後，比最新那天舊的每天最多一份、每週最多一份、最多 4 週，總數有上限。在哪裡成立：`crates/store/src/backup/keep.rs` 的 `kept`。
+- **INV-purge-3**：已經清理過的備份再清理一次不會再少。在哪裡成立：`crates/store/src/backup/keep.rs` 的 `kept`。
+- **INV-event-6**：事件內容存進檔案（純文字或壓縮）再讀回來，跟寫進去的一字不差。在哪裡成立：`crates/store/src/pack.rs` 的 `stored`、`text`。
+- **INV-secret-1**：不管周圍是什麼字，秘密的值和它的 base64／網址編碼／JSON 跳脫寫法，過了過濾器都不會留下（文字和 JSON 都一樣）。在哪裡成立：`crates/store/src/secrets/redact.rs` 的 `Redactor`。
+- **INV-path-1**：Bot 的工作資料夾名字不管用什麼字，都只是 `AnyBot` 底下一層普通資料夾，不會空、不會以點開頭、不會往上爬。在哪裡成立：`crates/tools/src/paths.rs` 的 `folder_name`。
+- **INV-path-2**：模型寫的任何路徑，解出來的真實路徑一定是絕對路徑，沒有 `.` 或 `..`（閘和工具看到的是同一條）。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`。
+- **INV-path-3**：不往上爬（沒有 `..`）的相對路徑，解出來一定還在工作資料夾裡面。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`、`inside`。
