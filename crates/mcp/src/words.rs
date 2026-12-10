@@ -39,7 +39,7 @@ pub(crate) fn resource_blob(uri: &str, mime: &str) -> String {
     format!("[resource {uri} ({mime}), binary data left out]")
 }
 
-/// A tool's own description, without what [`via`] added for the model (for the person's screen).
+/// A tool's own description, without what `via` added for the model (for the person's screen).
 pub fn own_description(description: &str, server: &str) -> String {
     if description == format!("A tool of the MCP server {server}.") {
         return String::new();
