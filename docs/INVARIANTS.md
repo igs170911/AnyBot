@@ -8,3 +8,8 @@
 - 找到反例：一條一個 commit 修掉，反例留在測試裡（proptest 的存成 `proptest-regressions/` 一起 commit）。
 
 ## 清單
+- **INV-sched-1**：規則算出的「下一次」一定在問的那一刻之後，已經觸發過的時間不會再給一次。在哪裡成立：`crates/flows/src/schedule.rs` 的 `Rule::next_in`。
+- **INV-sched-2**：從兩次觸發之間的任何一刻問，答案都是後面那一次，不會跳過、也不會倒退（重啟或晚醒都一樣）。在哪裡成立：`crates/flows/src/schedule.rs` 的 `Rule::next_in`。
+- **INV-sched-3**：一段時間的觸發次數等於把它切成兩段的次數相加，每個時間只出現一次。在哪裡成立：`crates/flows/src/schedule.rs` 的 `Rule::times`。
+- **INV-sched-4**：每 N 分鐘、每 N 小時的兩次觸發剛好差 N 分鐘、N 小時，從設定那一刻算起。在哪裡成立：`crates/flows/src/schedule.rs` 的 `Rule::next_in`。
+- **INV-sched-5**：每 N 天、每 N 週、每 N 個月（幾號超過月底就是月底；第幾個或最後一個星期幾）、每 N 年，只在規則寫的那幾天觸發。在哪裡成立：`crates/flows/src/schedule/days.rs` 的 `day_matches`。
