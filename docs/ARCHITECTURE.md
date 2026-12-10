@@ -160,7 +160,7 @@ flowchart TD
 | `turn/context.rs` | 249 | 210 | 太長時的摘要、收合 |
 | `turn/host.rs` | 208 | 175 | 外接 Agent 的一輪 |
 
-（machine、turn、call、model_use、exec 和目標的幾列 2026-12-09 量，其他 2026-12-03；`wc -l` 和 `grep -vcE '^\s*(//|$)'`。改了迴圈就重量一次，核心超過 500 行就照職責拆。）
+（machine、turn、call、model_use、exec 和目標的幾列 2026-12-09 量，其他 2026-12-03；`wc -l` 和 `grep -vcE '^\s*(//|$)'`。改了迴圈就重量一次。核心的上限由 `scripts/check-loop-core.mjs` 擋（檔案清單和上限只寫在那裡，`make check-fast` 每次跑），超過就照職責拆成 `turn/<零件>.rs`，不准改算法。）
 
 ## /plan、/goal、/check（引擎做到的，不只是提示詞）
 

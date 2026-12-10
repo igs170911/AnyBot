@@ -21,10 +21,10 @@ const GLOBAL =
 const DOCS = /^(docs\/|[^/]+\.md$|\.gitignore$|\.github\/)/;
 /**
  * Data the checks read, not code: their own checks always run in full anyway
- * (check-fr in make check, check-tests, check-deps, check-ui), so a change here
+ * (check-fr in make check, check-tests, check-deps, check-ui, check-prompt-budget), so a change here
  * needs no Rust or web test run (使用者 12-04：改什麼就測哪部分).
  */
-const DATA = /^(scripts\/(fr-scope|test-allow|deps-allowed|coverage-floor)\.json|web\/scripts\/ui-allow\.json)$/;
+const DATA = /^(scripts\/(fr-scope|test-allow|deps-allowed|coverage-floor|prompt-budget)\.json|web\/scripts\/ui-allow\.json)$/;
 
 export function changedFiles(mode, base = "main") {
   const files = new Set();

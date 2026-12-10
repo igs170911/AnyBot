@@ -2,6 +2,8 @@
 
 mod attach;
 #[cfg(test)]
+mod budget_tests;
+#[cfg(test)]
 mod cache_tests;
 mod screens;
 pub(crate) mod shots;

@@ -37,7 +37,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 |---|---|
 | Rust | 版本釘在 `rust-toolchain.toml`（1.98.1），edition 2024；tokio、axum；JSON API 加 SSE |
 | 資料 | SQLite（rusqlite，編進執行檔），WAL；只有一條寫入的執行緒；所有事情都寫進一張事件表 |
-| 網頁 | `web/`：TypeScript（strict）、React、Vite、Biome、Vitest、Playwright（用系統的 `/usr/bin/chromium`，不下載瀏覽器）；建置後包進執行檔 |
+| 網頁 | `web/`：TypeScript（strict）、React、Vite、Biome、Vitest、Playwright（用系統的 Chromium／Chrome，`web/playwright.config.ts` 依序找 `/usr/bin/chromium`、`chromium-browser`、`google-chrome`、`google-chrome-stable` 和 Mac 的 App，找不到就報錯列出找過哪裡；不下載瀏覽器）；建置後包進執行檔 |
 | 套件 | npm，`package.json` 寫**確定版本**（不要 `^`、`~`）；裝新套件要在紀錄的「決定」寫為什麼 |
 | 執行檔 | 一個 `anybot`，只收 `--data`；子指令只有 `join`、`reset-password` |
 | 設定 | **不准讀環境變數**（clippy 會擋 `std::env::var*`）；所有設定都在資料庫，從 `core` 的設定清單讀 |
@@ -67,7 +67,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 
-`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：**只有靜態檢查，不跑任何測試**（2026-12-04 使用者：開發要快，測試集中到最後一次）：動到的 crate 和依賴它們的 crate 跑 fmt、clippy；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**整個專案跑靜態檢查**（例外：檢查自己讀的資料檔 `scripts/fr-scope.json`、`test-allow.json`、`deps-allowed.json`、`coverage-floor.json`、`web/scripts/ui-allow.json` 只跑讀它們的那道檢查，那幾道本來就整個跑）（`make check-static`），不會默默跳過。
+`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：**只有靜態檢查，不跑任何測試**（2026-12-04 使用者：開發要快，測試集中到最後一次）：動到的 crate 和依賴它們的 crate 跑 fmt、clippy；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**整個專案跑靜態檢查**（例外：檢查自己讀的資料檔 `scripts/fr-scope.json`、`test-allow.json`、`deps-allowed.json`、`coverage-floor.json`、`prompt-budget.json`、`web/scripts/ui-allow.json` 只跑讀它們的那道檢查，那幾道本來就整個跑）（`make check-static`），不會默默跳過。
 
 | 關卡 | 規則 | 設定在哪 |
 |---|---|---|
@@ -82,6 +82,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 禁止 | `std::env::var`、`var_os`、`vars` | `clippy.toml` `disallowed-methods` |
 | Rust 測試 | `cargo test --workspace` 全過 | `Makefile` |
 | 依賴方向 | crate 之間只能照第九節「依賴方向」依賴（只看一般依賴，不看 dev-dependencies）；多一條邊就擋。改依賴方向要同一次改 `scripts/deps-allowed.json` 和第九節那行字 | `scripts/check-deps.mjs`、`scripts/deps-allowed.json` |
+| 迴圈核心大小 | `turn/machine.rs`＋`turn.rs` 合計最多 **500 行**（`wc -l`，含註解；NFR-loop-7）；超過就照職責拆成 `turn/<零件>.rs`，不准改算法。檔案清單和上限只寫在腳本裡 | `scripts/check-loop-core.mjs` |
+| 固定提示詞預算 | 每個 Bot 每輪都讀的固定字（系統提示詞＋工具清單，用專案自己的 token 估算）不超過預算檔的數字；預算只能降，比 main 高就擋：要把提示詞寫短，不准調高 | `scripts/prompt-budget.json`（測試 `the_fixed_prompt_of_a_new_bot_stays_under_its_budget`、`the_length_bar_reports_percent_and_limits` 量）、`scripts/check-prompt-budget.mjs` |
 | 模組要有測試 | `crates/*/src` 裡超過 80 行、有函式的檔案，要有自己的 `#[cfg(test)]`、`名稱/tests.rs`／`名稱_tests.rs`，或 `crates/<c>/tests/` 裡有檔案提到它；舊的例外逐檔列在允許清單，只能減少（有了測試就要從清單刪掉） | `scripts/check-tests.mjs`、`scripts/test-allow.json` |
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check --error-on-warnings .`：Biome 建議規則全開、2 格空白縮排，警告也當錯誤 | `web/biome.json` |
@@ -125,6 +127,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | `scripts/worktree.sh <名稱>`／`--remove <名稱>` | 開／收平行開發用的 worktree（`target/wt/<名稱>`，共用 `web/node_modules`，不共用 Rust `target/`） |
 | `scripts/build-jobs.sh --json` | 依這台電腦的 nproc／cgroup CPU quota／RAM 算 cargo 最快 jobs（`min(..., 32)`，`--eval` 給 `export CARGO_BUILD_JOBS`） |
 | `scripts/clean-scratch.sh` | 清掉 `target/` 裡超過一天的測試殘留（`*-tests/*`、`tmp/*`、`test-tmp`、`e2e-*/`），`target/debug/incremental` 超過 20GB 時提示；`make check-all` 和 `e2e.sh` 結束時自動跑。測試自己的暫存資料夾用 `anybot_store::scratch`（store 的 test-support 功能）：測試結束就刪，失敗的保留最新 5 個 |
+| `scripts/try-real.sh start [--port 7790] [--bin <anybot>]`／`status`／`stop` | 在真資料的複本上試：把正式主機的資料夾（`~/.local/share/anybot`，只讀）複製到 `target/try-real/data`，關掉定時、接著跑的對話、webhook、推播、指令金鑰和網站登入、外接 MCP、自動備份，只聽 127.0.0.1，密碼在 `target/try-real/password`；用 `target/release/anybot`（沒有就 `make release`）。登入：`node scripts/try-real-login.mjs`（Playwright 用它匯出的 `tryRealLogin(context)`） |
 | `make stop`（`-n` 只列出不停） | 停掉這個 repo 的 `target/` 底下跑起來的所有程式 |
 | `make perf` | store 的效能測試（release，`--ignored`） |
 
