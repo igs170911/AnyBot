@@ -13,6 +13,7 @@ check-static: file-size
 	node scripts/check-deps.mjs
 	node scripts/check-loop-core.mjs
 	node scripts/check-prompt-budget.mjs
+	node scripts/check-invariants.mjs
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cd web && ../scripts/web-deps.sh && npm run --silent typecheck && npm run --silent lint && npm run --silent check-ui
@@ -24,6 +25,7 @@ check-full: file-size web-check
 	node scripts/check-deps.mjs
 	node scripts/check-loop-core.mjs
 	node scripts/check-prompt-budget.mjs
+	node scripts/check-invariants.mjs
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cargo test --workspace --quiet
@@ -35,6 +37,8 @@ check: check-full desktop-check desktop-test
 	node scripts/check-fr.mjs
 
 # Everything: full check, every e2e spec, coverage.
+# property tests run many more cases here than in a plain cargo test (#689)
+check-all: export PROPTEST_CASES = 1024
 check-all: check
 	cargo test --workspace -- --ignored '::real_' real_husky_ --skip real_desktop_
 	./scripts/e2e.sh
@@ -152,6 +156,7 @@ perf:
 
 hooks:
 	ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
+	ln -sf ../../scripts/commit-msg .git/hooks/commit-msg
 
 stop:
 	./scripts/stop.sh

@@ -1,0 +1,20 @@
+#!/bin/sh
+# A bug fix comes with a test (#689, AGENTS.md 第四節 13): a commit whose message
+# starts with 「修正」 or has 「修正：」 must stage at least one test file.
+# Merges are not checked (the branch commits were). Install with `make hooks`.
+msg=$(head -n 1 "$1")
+[ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ] && exit 0
+case "$msg" in
+  修正*|*修正：*) ;;
+  *) exit 0 ;;
+esac
+if git diff --cached --name-only | grep -Eq '(_tests\.rs|/tests\.rs|^crates/[^/]+/tests/|\.test\.tsx?|^web/e2e/.*\.spec\.ts|proptest-regressions/)'; then
+  exit 0
+fi
+cat >&2 <<'MSG'
+commit-msg: a 「修正」 commit must add or change a test (AGENTS.md 第四節 13).
+  Write the test that fails on the code before the fix and passes after it
+  (a property test when the bug is about a class of inputs), stage it, commit again.
+  A fix that only touches docs or settings: start the message with 「文件：」 or 「設定：」.
+MSG
+exit 1

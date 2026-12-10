@@ -28,6 +28,7 @@ node scripts/check-tests.mjs
 node scripts/check-deps.mjs
 node scripts/check-loop-core.mjs
 node scripts/check-prompt-budget.mjs
+node scripts/check-invariants.mjs
 
 if [ "$RUST" = 1 ]; then
   cargo fmt --all --check

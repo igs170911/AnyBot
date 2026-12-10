@@ -64,6 +64,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 10. 不准用裸的 `npx <工具>` 叫專案的工具（biome、vitest、tsc、playwright）：沒裝 `web/node_modules` 時，npx 會從網路下載同名的無關套件來執行。新的 worktree 用 `scripts/worktree.sh` 開（會連好或裝好 `web/node_modules`），之後用 `npm run …` 或 `npm exec --no -- <工具>`。
 11. 複製到剪貼簿一律用 `web/src/lib/clipboard.ts` 的 `copyText()`：使用者用 `http://區網IP:7700` 打開，瀏覽器在非 https 不給 `navigator.clipboard`。同樣的限制也擋 service worker、安裝成 App、系統通知：這些功能都要在 http 時顯示「請打開 https」，不能假設一定是 https（#246～#248）。
 12. **程式裡不放顯示用的中文（i18n，#256）**：畫面上的字一律寫在 `web/src/i18n/zh-TW.ts`（英文在 `en.ts`，兩份 key 一樣，型別會檢查），程式裡用 `t("區.名")`／`useT()`。伺服器給畫面的訊息改成「代碼＋參數」由網頁翻（錯誤是 `{error, code, params}`、存進資料庫或串流的訊息是 `@i18n:{"code":…,"params":…}`，網頁用 `lib/codedText.ts` 翻）；伺服器自己排版的字（推播、設定標籤、Bot 範本）寫在 `crates/core/src/catalog/`。`node scripts/check-i18n.mjs`（在 `make check-fast` 裡）會擋：`web/src` 和 `crates/*/src` 裡除了 `web/src/i18n/`、伺服器目錄、送給模型的提示詞檔（`scripts/check-i18n.mjs` 的 `MODEL`，新增要在那裡登記）以外，任何一行有中文都不過，沒有允許清單。日誌和命令列訊息寫英文。註解、測試不算。
+13. **修 bug 一定附測試，能寫成屬性的寫成屬性測試**（使用者 12-10：「防護網要加入規則，以後開發也要依照這些規則繼續開發」，#689）：這個測試要**先在修之前的程式上失敗、修之後通過**，紀錄的「驗證」寫兩次的結果。錯的是「某一類輸入」（字串、數字範圍、順序、時間、編碼…）就用屬性測試（Rust 用 `proptest`、網頁用 `fast-check`，只加在用到的 crate／`web` 的 devDependencies），不要只寫剛好那一個例子。proptest 找到的反例存在 `proptest-regressions/`，**一起 commit**（之後每次都會重跑）；平常 `cargo test` 跑預設次數，`make check-all` 設 `PROPTEST_CASES=1024` 跑多次。commit 訊息開頭是「修正」或帶「修正：」時，`scripts/commit-msg`（`make hooks` 裝）要求暫存的檔案裡有測試檔，沒有就擋；只改文件、設定的修正用「文件：」「設定：」開頭。
+14. **系統的不變量寫在 `docs/INVARIANTS.md`**（#690）：每條 `INV-<區>-<n>` 一句白話＋在哪裡成立，至少一個屬性或狀態機測試用註解 `// INV-<區>-<n>` 點名它（`scripts/check-invariants.mjs` 擋）。新功能或改動帶出新的「一定成立」的規則，同一個 commit 加一條並附測試；改到既有的不變量，要先改文件說為什麼，不准只改程式讓測試過。找到反例：一條一個 commit 修掉，反例留在測試裡。
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 
@@ -93,6 +95,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
 | 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
 | 每條 FR 對到測試 | 規格頁 01～05、09～12、15、16、20、21 上排在 M0～M2.5 的每條 FR／NFR，至少一個測試用註解點名它（例如 `// FR-gate-16`，標在真的證明它的測試旁邊）；還沒有測試的逐條寫原因放 `untested`，只能減少；排到後面里程碑的放 `later`。規格頁的編號用 `python3 -I scripts/fr-scope.py` 更新（只在 `make check`） | `scripts/check-fr.mjs`、`scripts/fr-scope.json` |
+| 修 bug 附測試 | commit 訊息開頭「修正」或帶「修正：」，暫存的檔案裡要有測試檔（`*_tests.rs`、`tests.rs`、`crates/*/tests/`、`*.test.ts(x)`、`web/e2e/*.spec.ts`、`proptest-regressions/`）；合併不查（第四節 13） | `scripts/commit-msg`（`make hooks` 裝） |
+| 不變量有測試 | `docs/INVARIANTS.md` 的每條 `INV-<區>-<n>` 至少一個測試用註解點名；測試點名了文件沒有的編號也擋（第四節 14） | `scripts/check-invariants.mjs` |
 | 覆蓋率 | 每個 crate 的 `src`（不算 `bin/fake_*`、開發工具 `bin/gen_types.rs`、`test_support`、`tests.rs`／`*_tests.rs`，以及只能連真桌面的 `screen/src/wlr.rs`（含 `wlr/`）、`portal.rs`（含 `portal/`）、`wlr_shot.rs`、`mac_shot.rs`、`x11.rs`、`desktop.rs`、`xvfb_desk.rs`（起真的 Xvfb；它的設定檔邏輯在 `xvfb_desk/bus.rs` 照算）：靠 `real_screen.rs`、`real_look.rs`、`computer_eval` 手動跑，使用者 12-04；和只能載 Cisco 現成程式的 `stream/src/encoder.rs`：靠 `real_encoder` 手動跑）和 `web/src`（不算 `i18n/`、`main.tsx`）**各自**行覆蓋率 ≥ 85%，而且不低於棘輪檔的值；棘輪只能升（跑一次自動升到量到的值少 1 點，比 main 低就擋）（只在 `make check-all`） | `scripts/coverage.sh`、`scripts/check-coverage.mjs`、`scripts/coverage-floor.json` |
 
 **全部頁面截圖**（`web/e2e/pages.spec.ts`，使用者 12-03 授權新增）：每個路由在 1440×900 和 390×844 各拍一張到 `target/screens/pages/`（外加 `overview.png` 總覽），並檢查沒有橫向捲動；改了頁面骨架、`ui/`、管理／檔案／任務就會跑它；審核時拿來並排比欄寬、頁首、卡片。
@@ -126,7 +130,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | `make run` | 建網頁 + 用 `target/dev-data` 起伺服器 |
 | `scripts/worktree.sh <名稱>`／`--remove <名稱>` | 開／收平行開發用的 worktree（`target/wt/<名稱>`，共用 `web/node_modules`，不共用 Rust `target/`） |
 | `scripts/build-jobs.sh --json` | 依這台電腦的 nproc／cgroup CPU quota／RAM 算 cargo 最快 jobs（`min(..., 32)`，`--eval` 給 `export CARGO_BUILD_JOBS`） |
-| `scripts/clean-scratch.sh` | 清掉 `target/` 裡超過一天的測試殘留（`*-tests/*`、`tmp/*`、`test-tmp`、`e2e-*/`），`target/debug/incremental` 超過 20GB 時提示；`make check-all` 和 `e2e.sh` 結束時自動跑。測試自己的暫存資料夾用 `anybot_store::scratch`（store 的 test-support 功能）：測試結束就刪，失敗的保留最新 5 個 |
+| `scripts/clean-scratch.sh` | 清掉 `target/` 裡超過一天的測試殘留（`*-tests/*`、`tmp/*`、`test-tmp`、`e2e-*/`），`target/debug/incremental` 超過 40GB 時直接刪（使用者 12-11：「硬碟沒空間就砍」；20GB 起提示）；`make check-all` 和 `e2e.sh` 結束時自動跑。測試自己的暫存資料夾用 `anybot_store::scratch`（store 的 test-support 功能）：測試結束就刪，失敗的保留最新 5 個 |
 | `scripts/try-real.sh start [--port 7790] [--bin <anybot>]`／`status`／`stop` | 在真資料的複本上試：把正式主機的資料夾（`~/.local/share/anybot`，只讀）複製到 `target/try-real/data`，關掉定時、接著跑的對話、webhook、推播、指令金鑰和網站登入、外接 MCP、自動備份，只聽 127.0.0.1，密碼在 `target/try-real/password`；用 `target/release/anybot`（沒有就 `make release`）。登入：`node scripts/try-real-login.mjs`（Playwright 用它匯出的 `tryRealLogin(context)`） |
 | `make stop`（`-n` 只列出不停） | 停掉這個 repo 的 `target/` 底下跑起來的所有程式 |
 | `make perf` | store 的效能測試（release，`--ignored`） |
