@@ -11,6 +11,10 @@ use tokio::sync::watch;
 use crate::hands::{Answer, BotAsk, BoxFuture, Fail, Hands, OutputAsk};
 use crate::{Flows, Graph};
 
+/// Polls of 10 ms a test waits for something before it gives up: a minute, so a loaded machine
+/// (a whole workspace of tests on two cores) is never mistaken for a hang. A pass never waits this long.
+pub const WAIT_STEPS: usize = 6000;
+
 /// What the fake saw and how it answers.
 #[derive(Default)]
 pub struct Script {
@@ -57,9 +61,9 @@ impl Fake {
         self.release.send_replace(true);
     }
 
-    /// Wait (at most 5 s) until `n` Bots have started and not answered.
+    /// Wait (at most 60 s) until `n` Bots have started and not answered.
     pub async fn open(&self, n: usize) {
-        for _ in 0..500 {
+        for _ in 0..WAIT_STEPS {
             if self.with(|s| s.open) >= n {
                 return;
             }
@@ -153,9 +157,9 @@ pub async fn setup(name: &str, g: &Graph) -> (Db, Flows, Fake, i64) {
     (db, flows, fake, flow.id)
 }
 
-/// Wait (at most 5 s) until the run has ended for good or waits.
+/// Wait (at most 60 s) until the run has ended for good or waits.
 pub async fn settled(db: &Db, run: i64) -> anybot_store::FlowRun {
-    for _ in 0..500 {
+    for _ in 0..WAIT_STEPS {
         let r = db.flow_run(run).await.unwrap().unwrap();
         if matches!(r.state.as_str(), "done" | "failed" | "stopped" | "waiting") {
             return r;

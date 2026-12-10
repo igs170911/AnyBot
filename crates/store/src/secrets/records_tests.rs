@@ -336,3 +336,37 @@ async fn placeholders_resolve_only_for_allowed_bots_and_never_leak() {
         ("甲", "gh pr list")
     );
 }
+
+proptest::proptest! {
+    // INV-secret-2: whatever the value of a secret is, it is nowhere in the database files nor
+    // in any event written when it was added or changed (the files hold it only sealed), and
+    // the filter masks it.
+    #[test]
+    fn a_secret_value_never_reaches_the_files_or_the_events(
+        first in "zq-[a-zA-Z0-9]{10,20}", second in "yw-[a-zA-Z0-9]{10,20}",
+    ) {
+        let result = crate::invariants_tests::run(async {
+            let dir = temp_dir("secret-prop");
+            let db = Db::open(&dir).map_err(crate::invariants_tests::failed)?;
+            let (vault, _) = memory_vault();
+            let id = vault.add_secret(&db, command_key("k", "K", &first, vec![])).await
+                .map_err(crate::invariants_tests::failed)?;
+            let patch = super::SecretPatch { value: Some(second.clone()), ..Default::default() };
+            vault.update_secret(&db, id, patch).await.map_err(crate::invariants_tests::failed)?;
+            let events = db.read_since(0, 10_000).await.map_err(crate::invariants_tests::failed)?;
+            let _ = db.read(|c| Ok(c.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")?)).await;
+            let mut hay = events.iter().map(|e| e.data.body.clone()).collect::<Vec<_>>().join("\n");
+            for entry in std::fs::read_dir(&dir).map_err(crate::invariants_tests::failed)?.flatten() {
+                if entry.path().is_file() {
+                    hay.push_str(&String::from_utf8_lossy(&std::fs::read(entry.path()).unwrap_or_default()));
+                }
+            }
+            proptest::prop_assert!(!hay.contains(&first) && !hay.contains(&second));
+            let r = vault.redactor(&db).await.map_err(crate::invariants_tests::failed)?;
+            let masked = r.redact(&format!("a {second} b"));
+            proptest::prop_assert!(!masked.contains(&second));
+            Ok(())
+        });
+        result?;
+    }
+}

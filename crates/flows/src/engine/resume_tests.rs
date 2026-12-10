@@ -11,7 +11,7 @@ use crate::engine::tests::{card, diamond, graph};
 use crate::engine::{By, Flows};
 use crate::error::Error;
 use crate::graph::{Graph, Kind};
-use crate::test_support::{Fake, settled};
+use crate::test_support::{Fake, WAIT_STEPS, settled};
 
 /// Start a run in a runtime of its own, wait until `ready` holds, then kill
 /// that runtime as a crash would. Returns the run's id.
@@ -35,7 +35,7 @@ fn crash_during(
             if queue {
                 flows.run(flow.id, By::Schedule, "next").await.unwrap();
             }
-            for _ in 0..500 {
+            for _ in 0..WAIT_STEPS {
                 if ready(&db, run) {
                     return (flow.id, run);
                 }
