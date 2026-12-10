@@ -12,7 +12,7 @@
 
 ## 數字（233 個修正 commit）
 
-- logic 82（寫了屬性 22，修前確實失敗 22）、ui 31、env/flaky 114、doc 6。
+- logic 82（寫了屬性 23，修前確實失敗 23）、ui 31、env/flaky 114、doc 6。
 - 屬性測試意外找到的新 bug：1 個。`376c4a2f`：`#/live/…` 帶壞掉的 `%` 跳脫時 `parseRoute` 丟 `URIError`（整頁會壞），已修，測試是 `web/src/lib/router.bug.test.ts`。
 - 屬性在修前也會過的（只當防護）：`a822d492` 的「允許規則不能跳過核准卡」那一條。
 
@@ -41,6 +41,7 @@
 | `5dab13ed` | 文章網址去掉追蹤參數 | logic | crates/browser/src/bug_props_tests.rs | 是：reverse-apply: 2 fail |
 | `7c7f30b2` | Bot 名稱上限改回 60 字，測試改用 NAME_MAX | logic | crates/core/src/bots/bug_props_tests.rs | 是：reverse-apply |
 | `80667cf6` | 群組聊天標出【使用者】、提示詞說清楚要回答使用者，只有最後一行用 @名字 開頭才算交棒 | logic | crates/agent/src/group/bug_props_tests.rs | 是：handoff_line=text: 2 fail |
+| `a564a8dc` | 外接 Agent 的模型清單也從 configOptions 讀，換模型改用 session/set… | logic | crates/provider/src/acp/offer/bug_props_tests.rs | 是：throwaway: configOptions ignored = old reader |
 | `d7f1597c` | 新的 Claude 模型改用 adaptive thinking 加 effort，錯誤訊息帶上服務… | logic | crates/provider/src/anthropic/bug_props_tests.rs | 是：throwaway: legacy path always |
 | `415da6b1` | 自己的桌面評測不再拿使用者前面的視窗擋打字 | logic | （未寫屬性） | 無：真桌面評測工具 |
 | `04460096` | 刪掉超過 30 天的技能真的會被清掉：store 原本有清理的程式，但每小時的整理沒叫它 | logic | （未寫屬性） | 無：server 每小時整理有沒有叫到清理（接線），不是輸入類別；已有整合測試 |
@@ -99,7 +100,6 @@
 | `561ed20b` | 沒設摘要模型時用 Bot 的模型取名 | logic | （未寫屬性） | 無：沒設摘要模型時用 Bot 的模型取名：要整個 agent；已有例子測試 |
 | `ece8a7ed` | 載入中打的字跟著這段對話、Ctrl+數字的 e2e 不依賴其他規格的 Bot | logic | （未寫屬性） | 無：React hook 草稿跟對話；已有 e2e |
 | `68aae19d` | 複製在 http 區網網址也能用、提示詞告訴模型畫圖一律用 mermaid，e2e 加心智圖 | logic | （未寫屬性） | 無：複製要瀏覽器 API（clipboard），非純函式；rule 11 另守 |
-| `a564a8dc` | 外接 Agent 的模型清單也從 configOptions 讀，換模型改用 session/set… | logic | （未寫屬性） | 無：ACP 握手流程（fake agent 子行程）；已有整合測試 |
 | `a585f6df` | 外接 Agent 的工作資料夾一律用絕對路徑 | logic | （未寫屬性） | 無：Acp::new 絕對路徑，已有 tests/acp.rs 例子；屬性對「任何相對路徑」要建 Acp＋池，成本高於價值 |
 | `c5925672` | M1-4.7：修正「正在跑」和事件不一致的競爭 | logic | （未寫屬性） | 無：競爭條件，要真的並行；已有例子測試 |
 | `a2c0f546` | 打開 App 不算改了東西 | ui | — | — |
