@@ -102,7 +102,11 @@ async fn import_brings_everything_and_leaves_the_old_folder_alone() {
     assert_eq!(done["progress"]["state"], "done", "{done}");
     assert_eq!(snapshot(&old), before);
     let db = state.db();
-    assert_eq!(db.data_dir().join("backups").read_dir().unwrap().count(), 1);
+    // one backup before the import; the folder also holds the shared file pool (#687.1)
+    assert_eq!(
+        anybot_store::list_backups(&db.data_dir().join("backups")).len(),
+        1
+    );
     let report = &done["batches"][0]["report"];
     assert_eq!(report["counts"]["bots"], 3);
     assert_eq!(report["counts"]["keys"], 3);
