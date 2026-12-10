@@ -4,6 +4,8 @@ mod request;
 mod sse;
 
 #[cfg(test)]
+mod bug_props_tests;
+#[cfg(test)]
 mod tests;
 
 use std::time::Instant;

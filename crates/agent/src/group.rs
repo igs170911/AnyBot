@@ -1,6 +1,8 @@
 //! A round of a group chat: members answer one after another, by @name or in order.
 
 #[cfg(test)]
+mod bug_props_tests;
+#[cfg(test)]
 mod tests;
 
 use std::collections::VecDeque;

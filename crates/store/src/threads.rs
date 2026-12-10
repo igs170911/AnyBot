@@ -1,5 +1,7 @@
 //! Threads (one conversation of a Bot) and reading their events back.
 
+#[cfg(test)]
+mod bug_props_tests;
 mod calls;
 mod drafts;
 mod list;

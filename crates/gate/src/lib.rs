@@ -392,6 +392,9 @@ impl Gate for PermissionGate {
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+
+#[cfg(test)]
 mod tests;
 
 #[cfg(test)]

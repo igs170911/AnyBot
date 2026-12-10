@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c0ad22e9a08d5b62de5709ec3516eecf59b6d2f912f054f7a887f5ae74558ff3 # shrinks to said = ""
+cc 63dab9f2c561a8a8d14eb6bf8f3d4eedc37c7d132db92a8650a15e62f93e5aae # shrinks to msgs = [[Image { name: "shot:a", mime: "image/png", data: [1, 2, 3] }]]

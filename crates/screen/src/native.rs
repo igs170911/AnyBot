@@ -445,4 +445,6 @@ impl Backend for Native {
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+#[cfg(test)]
 mod tests;

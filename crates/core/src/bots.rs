@@ -120,6 +120,9 @@ pub fn template(id: &str) -> Option<&'static BotTemplate> {
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
