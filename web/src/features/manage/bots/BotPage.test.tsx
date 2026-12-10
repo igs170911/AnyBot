@@ -367,3 +367,22 @@ describe("Group chat page", () => {
     );
   });
 });
+
+describe("BotPage description", () => {
+  // FR-bot-14
+  it("the_description_saves_on_blur_and_stops_at_200_characters", async () => {
+    const api = setup();
+    render(<BotsPage sub="1" />);
+    const box = (await screen.findByLabelText(
+      t("bots.description"),
+    )) as HTMLInputElement;
+    expect(box.maxLength).toBe(200);
+    fireEvent.change(box, { target: { value: " Reads invoices " } });
+    fireEvent.blur(box);
+    await waitFor(() =>
+      expect(api.called("PUT /bots/:id")[0]?.body).toEqual({
+        description: "Reads invoices",
+      }),
+    );
+  });
+});

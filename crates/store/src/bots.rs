@@ -1,6 +1,7 @@
 //! Bots: name, instructions, face, and the models each one uses.
 
 mod members;
+pub mod purge;
 #[cfg(test)]
 mod tests;
 

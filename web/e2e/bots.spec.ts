@@ -24,6 +24,13 @@ test("create_bot_from_template", async ({ page, context }) => {
   await expect(
     page.getByRole("switch", { name: "瀏覽器", exact: true }),
   ).toBeChecked();
+  // FR-bot-14: the description is edited next to the name and survives a reload
+  await page.getByLabel("描述", { exact: true }).fill("幫我讀發票");
+  await page.getByLabel("描述", { exact: true }).blur();
+  await page.reload();
+  await expect(page.getByLabel("描述", { exact: true })).toHaveValue(
+    "幫我讀發票",
+  );
   await page.screenshot({ path: `${SCREENS}/bot-page.png`, fullPage: true });
 
   // a second Bot with the same name (any case) is refused

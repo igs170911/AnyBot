@@ -16,6 +16,9 @@ import { Button } from "../../../ui/Button";
 import { type RowAction, RowActions } from "../../../ui/RowActions";
 import { TextField } from "../../../ui/TextField";
 
+/** Same limit the server enforces (`DESCRIPTION_MAX`). */
+export const DESCRIPTION_MAX = 200;
+
 export function DefaultHeader() {
   useT();
   return (
@@ -33,6 +36,7 @@ export function DefaultHeader() {
 export function BotHeader({
   bot,
   rename,
+  setDescription,
   editFace,
   togglePin,
   copy,
@@ -41,6 +45,7 @@ export function BotHeader({
 }: {
   bot: BotDetail;
   rename: (name: string) => void;
+  setDescription: (description: string) => void;
   editFace: () => void;
   togglePin: () => void;
   copy: () => void;
@@ -53,6 +58,10 @@ export function BotHeader({
     const next = name.trim();
     if (next === "" || next === bot.name) setName(bot.name);
     else rename(next);
+  };
+  const [desc, setDesc] = useState(bot.description);
+  const commitDesc = () => {
+    if (desc !== bot.description) setDescription(desc.trim());
   };
   const items: RowAction[] = [
     {
@@ -78,6 +87,15 @@ export function BotHeader({
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
           onBlur={commit}
+          onKeyDown={(e) => isEnter(e) && e.currentTarget.blur()}
+        />
+        <TextField
+          aria-label={t("bots.description")}
+          placeholder={t("bots.descriptionHint")}
+          value={desc}
+          maxLength={DESCRIPTION_MAX}
+          onChange={(e) => setDesc(e.target.value)}
+          onBlur={commitDesc}
           onKeyDown={(e) => isEnter(e) && e.currentTarget.blur()}
         />
         <Button variant="ghost" size="sm" onClick={editFace}>

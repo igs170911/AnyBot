@@ -211,6 +211,7 @@ pub async fn file(db: &Db, id: i64, path: &str) -> Result<Option<SkillFile>> {
 /// The user pressed 「install」: put the waiting skill in the library. A skill
 /// with the same name gets a new version; its switch and its Bots stay.
 pub async fn install(db: &Db, id: i64) -> Result<Option<Installed>> {
+    let import_bots = db.pending_bots(id).await?;
     let Some((p, files)) = db.pending_take(id).await? else {
         return Ok(None);
     };
@@ -240,6 +241,7 @@ pub async fn install(db: &Db, id: i64) -> Result<Option<Installed>> {
             db.skill_set_ticks(bot, ticked).await?;
         }
     }
+    db.skill_tick_for_bots(&import_bots, skill_id).await?; // ticked in the old version (wiki 22)
     Ok(Some(Installed {
         skill_id,
         name: p.name,

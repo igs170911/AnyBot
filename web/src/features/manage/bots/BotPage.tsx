@@ -121,9 +121,10 @@ export function BotPage({ who }: { who: string }) {
         {isDefault && <DefaultHeader />}
         {bot && (
           <BotHeader
-            key={bot.name}
+            key={`${bot.name}\n${bot.description}`}
             bot={bot}
             rename={(name) => void save({ name })}
+            setDescription={(description) => void save({ description })}
             editFace={() => setFace(true)}
             togglePin={() => void save({ pinned: !bot.pinned })}
             copy={() => void pack.copy(bot)}

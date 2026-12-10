@@ -53,6 +53,7 @@ pub use blobs::{
     sweep_blobs_in,
 };
 pub use bot_pack::PackUse;
+pub use bots::purge::KEEP_DELETED_DAYS as BOT_KEEP_DELETED_DAYS;
 pub use bots::{Bot, BotModel, NewBot};
 pub use browser::{BrowserProfile, ProfileUse};
 pub use browser_posts::{BrowserPost, NewBrowserPost, PostFilter};

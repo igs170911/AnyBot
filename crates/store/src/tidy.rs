@@ -42,6 +42,8 @@ pub struct Tidied {
     pub results: usize,
     /// Prompts written before compression existed, now compressed.
     pub squeezed: usize,
+    /// Bots deleted more than 30 days ago, removed for good.
+    pub bots: usize,
     /// Whether the file was packed.
     pub packed: bool,
 }
@@ -193,6 +195,7 @@ impl Db {
                 break;
             }
         }
+        out.bots = self.purge_deleted_bots(now_ms).await?;
         out.squeezed = self.rounds(|c| crate::pack::pack_old(c, BATCH)).await?;
         if self.read(pack_due).await? {
             // packing writes the whole file through the log: empty the log too, or it

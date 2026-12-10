@@ -239,6 +239,14 @@ impl<'a> Job<'a> {
                 Some(json!({ "rank": rank, "model": model, "thinking": thinking, "provider_id": id }))
             })
             .collect();
+        let mut settings = json!({
+            "bot.tools.files": b.tools_files,
+            "bot.tools.browser": b.tools_browser,
+        });
+        if b.skills.is_some() {
+            // ticked ones only; the ticks themselves are made once the skills exist
+            settings["bot.skills.mode"] = json!("selected");
+        }
         json!({
             "anybot": 1,
             "bot": {
@@ -247,10 +255,7 @@ impl<'a> Job<'a> {
                 "instructions": instructions,
                 "face": face.to_json(),
             },
-            "settings": {
-                "bot.tools.files": b.tools_files,
-                "bot.tools.browser": b.tools_browser,
-            },
+            "settings": settings,
             "models": models,
         })
     }

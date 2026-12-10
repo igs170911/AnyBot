@@ -2,6 +2,8 @@
 export const bots = {
   defaultAll: "所有 Bot 的預設",
   name: "名字",
+  description: "描述",
+  descriptionHint: "一句話說這個 Bot 做什麼（最多 200 字）",
   face: "捏臉",
   more: "更多",
   unpin: "取消釘選",
@@ -18,6 +20,7 @@ export const bots = {
   restoreFailed: "復原不了",
   newBot: "新 Bot",
   deleted: "已刪除 {name}",
+  daysLeft: "還剩 {n} 天會永久刪除",
   restore: "復原",
   templatesFailed: "讀不到範本",
   createFailed: "建不起來",

@@ -1,6 +1,7 @@
 import type { Accessory } from "./accessories";
 import { drawMouth, drawStyledEyes } from "./expressions";
 import { type FaceData, wornOf } from "./face";
+import { frameOf } from "./frames";
 import { type Grid, key, put, range, rect } from "./grid";
 import { SLOTS } from "./items";
 import { DK, light, PK, shade, WH } from "./palette";
@@ -33,6 +34,8 @@ export type SpriteOptions = {
   blush?: boolean;
   /** A layered face; when given it replaces shape, colour, accessory and blush. */
   face?: FaceData;
+  /** Which frame of the state's animation (0 is the still picture). */
+  frame?: number;
 };
 
 /** Where the eyes sit on the canvas (cells of the idle eye). */
@@ -142,21 +145,32 @@ function stamp(out: Out, g: Grid, a = 1) {
 }
 
 /** Eyes, mouth and blush for a state, over the body. */
-function drawExpression(g: Grid, face: FaceData, state: State, shape: Shape) {
+function drawExpression(
+  g: Grid,
+  face: FaceData,
+  state: State,
+  shape: Shape,
+  blink: boolean,
+) {
   const ey = (EYE_Y[shape] ?? 7) + OY;
   const over = face.expr?.[state];
   const style = over?.eyes ?? (state === "idle" ? face.eyes : undefined);
   const modern = face.eyes !== undefined || over !== undefined;
   const legacyInk = shape === "mushroom" ? DK : WH;
   const ink = modern ? (luma(face.color) < 0.4 ? WH : DK) : legacyInk;
-  if (style) drawStyledEyes(g, style, OX, ey, ink);
-  else drawEyes(g, state, EYE_X, OX, ey, ink);
+  if (style) drawStyledEyes(g, blink ? "sleepy" : style, OX, ey, ink);
+  else drawEyes(g, blink ? "sleep" : state, EYE_X, OX, ey, ink);
   const mouth = over?.mouth ?? face.mouth;
   if (mouth) drawMouth(g, mouth, OX, ey, shape === "onigiri" ? WH : ink);
 }
 
-/** All coloured cells of a face in a state, clipped to the canvas, in paint order. */
-export function spriteOf(face: FaceData, state: State = "idle"): Cell[] {
+/** All coloured cells of a face in a state (and animation frame), clipped to the canvas, in paint order. */
+export function spriteOf(
+  face: FaceData,
+  state: State = "idle",
+  step = 0,
+): Cell[] {
+  const f = frameOf(state, step);
   const shape = face.shape as Shape;
   const m = bodyMask(shape);
   const ey = EYE_Y[shape] ?? 7;
@@ -176,7 +190,7 @@ export function spriteOf(face: FaceData, state: State = "idle"): Cell[] {
   }
   stamp(out, body, (face.alpha ?? 100) / 100);
   const g: Grid = new Map();
-  drawExpression(g, face, state, shape);
+  drawExpression(g, face, state, shape, f.blink === true);
   const blush = face.blush ?? (state === "done" ? PK : null);
   if (blush) {
     put(
@@ -185,21 +199,22 @@ export function spriteOf(face: FaceData, state: State = "idle"): Cell[] {
       blush,
     );
   }
-  drawState(g, state, OX, OY, OX + 16);
+  drawState(g, state, OX, OY + (f.prop ?? 0), OX + 16);
   stamp(out, g);
   for (const slot of SLOTS) {
     const w = worn[slot];
     if (slot === "back" || !w || w.hide) continue;
     stamp(out, drawItem(w.item, w.c1, w.c2, frame), (w.a ?? 100) / 100);
   }
-  return [...out.values()].filter(
-    (c) => c.x >= 0 && c.x < W && c.y >= 0 && c.y < H,
-  );
+  const dy = f.bob ?? 0;
+  return [...out.values()]
+    .map((c) => (dy === 0 ? c : { ...c, y: c.y + dy }))
+    .filter((c) => c.x >= 0 && c.x < W && c.y >= 0 && c.y < H);
 }
 
 /** A face made of the first version's options. */
 export function sprite(o: SpriteOptions): Cell[] {
-  if (o.face) return spriteOf(o.face, o.state);
+  if (o.face) return spriteOf(o.face, o.state, o.frame);
   return spriteOf(
     {
       shape: o.shape,
@@ -208,5 +223,6 @@ export function sprite(o: SpriteOptions): Cell[] {
       blush: o.blush ? PK : null,
     },
     o.state,
+    o.frame,
   );
 }

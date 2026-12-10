@@ -1,3 +1,4 @@
+import { useFrame } from "./clock";
 import {
   type Cell,
   H,
@@ -40,8 +41,12 @@ export function PixelBot({
   cells: given,
   ...opts
 }: PixelBotProps) {
+  const frame = useFrame(given ? undefined : opts.state);
   const cells =
-    given ?? (opts.face ? spriteOf(opts.face, opts.state) : sprite(opts));
+    given ??
+    (opts.face
+      ? spriteOf(opts.face, opts.state, frame)
+      : sprite({ ...opts, frame }));
   const v = view ?? box(crop, full);
   return (
     <svg
