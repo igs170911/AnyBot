@@ -17,6 +17,8 @@ mod jobs;
 mod looping;
 mod manage;
 mod pause;
+#[cfg(test)]
+mod perf_tests;
 mod projection;
 mod prompt;
 mod prompt_blobs;

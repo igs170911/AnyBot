@@ -66,3 +66,27 @@ async fn perf_tidy_write_stall() {
         std::fs::metadata(dir.join("anybot.db-wal")).map_or(0, |m| m.len()) >> 20
     );
 }
+
+/// The hourly run as it usually is: nothing new to remove since the last one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "measurement on a real fixture; run by hand"]
+async fn perf_tidy_hourly() {
+    let dir = crate::test_support::temp_dir("perf-tidy-hourly");
+    copy_tree(&grown(), &dir);
+    let db = Db::open(&dir).unwrap();
+    let now = 1_700_000_000_000 + 50_000_000;
+    let first = Instant::now();
+    let out = db.tidy_events(now, DETAIL_CAP).await.unwrap();
+    let first = first.elapsed();
+    let mut all = Vec::new();
+    for _ in 0..5 {
+        let t = Instant::now();
+        db.tidy_events(now, DETAIL_CAP).await.unwrap();
+        all.push(t.elapsed());
+    }
+    all.sort();
+    println!(
+        "PERF tidy hourly: first run {first:?} ({out:?}); then, nothing to do, median {:?}",
+        all[2]
+    );
+}

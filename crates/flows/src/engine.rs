@@ -3,6 +3,8 @@
 //! (FR-wf-8, 10, 15 to 18).
 
 mod drive;
+#[cfg(test)]
+mod perf_tests;
 mod plan;
 mod record;
 #[cfg(test)]
