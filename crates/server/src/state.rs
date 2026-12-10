@@ -60,6 +60,8 @@ pub struct AppState {
     hold: ScreenHold,
     video: crate::video::Video,
     meaning: Arc<Semantic>,
+    /// The built-in embedding model, kept so a switch back to it need not load it again.
+    builtin_embed: Arc<dyn anybot_tools::Embedder>,
     acp: AcpPool,
     scan: ScanConfig,
     tls: Tls,
@@ -112,7 +114,8 @@ impl AppState {
         let screen = crate::screen_here::with_desks(screen, &data_dir);
         let hold = ScreenHold::default();
         let video = crate::video::Video::new(&data_dir);
-        let meaning = Semantic::new(db.clone(), embedder(&data_dir));
+        let builtin_embed = embedder(&data_dir);
+        let meaning = Semantic::new(db.clone(), builtin_embed.clone());
         let manage = crate::manage::ManageTool::default();
         let mcp = agent::mcp_of(&vault, &gate);
         let (agent, files, curation, flows) = make_agent(
@@ -136,6 +139,7 @@ impl AppState {
             hold,
             video,
             meaning,
+            builtin_embed,
             acp,
             db,
             vault,
@@ -186,6 +190,7 @@ impl AppState {
     #[cfg(test)]
     #[must_use]
     pub fn with_embedder(mut self, emb: Arc<dyn anybot_tools::Embedder>) -> Self {
+        self.builtin_embed = emb.clone();
         self.meaning = Semantic::new(self.db.clone(), emb);
         (self.agent, self.files, self.curation, self.flows) = make_agent(
             &self.db,
@@ -357,6 +362,11 @@ impl AppState {
     /// The memory's search by meaning (FR-mem-10, 14).
     pub fn meaning(&self) -> &Semantic {
         &self.meaning
+    }
+
+    /// The built-in embedding model.
+    pub(crate) fn builtin_embedder(&self) -> Arc<dyn anybot_tools::Embedder> {
+        self.builtin_embed.clone()
     }
 
     /// The same, to keep.

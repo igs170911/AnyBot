@@ -58,7 +58,7 @@ pub enum Status {
 /// Search by meaning: the model, the vectors and the background that keeps them up to date.
 pub struct Semantic {
     db: Db,
-    emb: Arc<dyn Embedder>,
+    emb: RwLock<Arc<dyn Embedder>>,
     index: RwLock<Index>,
     counts: Mutex<(i64, i64)>,
     /// The notes' generation ([`Db::memory_generation`]) the last full sync started from;
@@ -84,7 +84,7 @@ impl Semantic {
     pub fn new(db: Db, emb: Arc<dyn Embedder>) -> Arc<Self> {
         Arc::new(Self {
             db,
-            emb,
+            emb: RwLock::new(emb),
             index: RwLock::new(Index::default()),
             counts: Mutex::new((0, 0)),
             synced: AtomicU64::new(u64::MAX),
@@ -120,6 +120,43 @@ impl Semantic {
         });
     }
 
+    /// The model in use now.
+    pub fn embedder(&self) -> Arc<dyn Embedder> {
+        match self.emb.read() {
+            Ok(e) => e.clone(),
+            Err(p) => p.into_inner().clone(),
+        }
+    }
+
+    fn set_counts(&self, have: i64, total: i64) {
+        if let Ok(mut c) = self.counts.lock() {
+            *c = (have, total);
+        }
+    }
+
+    /// Use another model from now on (FR-mem-10). Vectors of one model are never compared with
+    /// another's: what is in memory is dropped (so a search is words only until the new model has
+    /// made some), the rows of the old model stay until the background has made them again, chunk
+    /// by chunk, and the lists of alike notes are worked out again from the new vectors.
+    pub fn set_embedder(&self, emb: Arc<dyn Embedder>) {
+        if let Ok(mut e) = self.emb.write() {
+            *e = emb;
+        }
+        if let Ok(mut i) = self.index.write() {
+            *i = Index::default();
+        }
+        self.set_counts(0, 0);
+        self.synced.store(u64::MAX, Ordering::Relaxed);
+        if let Ok(mut l) = self.lists.write() {
+            l.clear();
+        }
+        if let Ok(mut g) = self.sigs.lock() {
+            *g = Some(HashMap::new());
+        }
+        self.dirty.store(true, Ordering::Relaxed);
+        self.wake.notify_one();
+    }
+
     /// Notes changed: look for chunks without a vector now.
     pub fn changed(&self) {
         self.wake.notify_one();
@@ -127,26 +164,41 @@ impl Semantic {
 
     /// Make the model ready, then give every chunk a vector (in batches).
     pub async fn sync(&self) -> std::result::Result<(), String> {
-        if self.emb.state() != EmbedState::Ready {
+        let emb = self.embedder();
+        if emb.state() != EmbedState::Ready {
             // fetched on first use: not before there is a note to search
             let (_, total) = self
                 .db
-                .memory_vector_count(self.emb.model())
+                .memory_vector_count(emb.model())
                 .await
                 .map_err(|e| e.to_string())?;
             if total == 0 {
                 return Ok(());
             }
         }
-        self.emb.prepare().await?;
+        emb.prepare().await?;
         // taken before looking for chunks: a note written during this sync leaves it behind
         let generation = self.db.memory_generation();
-        let model = self.emb.model().to_owned();
+        let model = emb.model().to_owned();
         let stale = self.index.read().map_or(true, |i| i.model != model);
         if stale {
             self.reload(&model).await.map_err(|e| e.to_string())?;
         }
-        while self.step(&model).await.map_err(|e| e.to_string())? > 0 {}
+        // rows of another model count as not made yet: the page shows the rebuild as it goes
+        let (have, total) = self
+            .db
+            .memory_vector_count(&model)
+            .await
+            .map_err(|e| e.to_string())?;
+        self.set_counts(have, total);
+        loop {
+            let n = self.step(&emb, &model).await.map_err(|e| e.to_string())?;
+            if n == 0 {
+                break;
+            }
+            let (have, total) = self.counts.lock().map_or((0, 0), |c| *c);
+            self.set_counts(have + i64::try_from(n).unwrap_or(0), total);
+        }
         let (have, total) = self
             .db
             .memory_vector_count(&model)
@@ -243,13 +295,13 @@ impl Semantic {
     }
 
     /// Embed one batch of chunks that have no vector; how many there were.
-    async fn step(&self, model: &str) -> Result<usize> {
+    async fn step(&self, emb: &Arc<dyn Embedder>, model: &str) -> Result<usize> {
         let todo = self.db.memory_to_embed(model, BATCH).await?;
         if todo.is_empty() {
             return Ok(0);
         }
         let texts: Vec<String> = todo.iter().map(|t| t.text.clone()).collect();
-        let Ok(vecs) = self.emb.embed(texts, false).await else {
+        let Ok(vecs) = emb.embed(texts, false).await else {
             return Ok(0);
         };
         let rows: Vec<(i64, Vec<u8>)> = todo
@@ -259,8 +311,11 @@ impl Semantic {
             .collect();
         self.db.memory_put_vectors(model, rows).await?;
         if let Ok(mut i) = self.index.write() {
-            for (t, v) in todo.iter().zip(&vecs) {
-                i.push(t.chunk_id, t.note_id, v);
+            // a switch to another model during this batch leaves these vectors in the database only
+            if i.model == model {
+                for (t, v) in todo.iter().zip(&vecs) {
+                    i.push(t.chunk_id, t.note_id, v);
+                }
             }
         }
         self.dirty.store(true, Ordering::Relaxed);
@@ -270,7 +325,7 @@ impl Semantic {
     /// Where search by meaning is.
     pub fn status(&self) -> Status {
         let (have, total) = self.counts.lock().map_or((0, 0), |c| *c);
-        match self.emb.state() {
+        match self.embedder().state() {
             EmbedState::Missing => Status::Waiting,
             EmbedState::Fetching { done, total } => Status::Fetching { done, total },
             EmbedState::Failed(_) => Status::Failed,
@@ -288,7 +343,13 @@ impl Semantic {
 
     /// The model is ready and some chunks have vectors.
     pub fn ready(&self) -> bool {
-        self.emb.state() == EmbedState::Ready && self.index.read().is_ok_and(|i| !i.ids.is_empty())
+        let emb = self.embedder();
+        // never a question of one model against the vectors of another
+        emb.state() == EmbedState::Ready
+            && self
+                .index
+                .read()
+                .is_ok_and(|i| !i.ids.is_empty() && i.model == emb.model())
     }
 
     /// The `k` chunks whose meaning is nearest to `query`, with the cosine; empty when not ready.
@@ -296,7 +357,7 @@ impl Semantic {
         if !self.ready() {
             return Vec::new();
         }
-        let Ok(mut v) = self.emb.embed(vec![query.to_owned()], true).await else {
+        let Ok(mut v) = self.embedder().embed(vec![query.to_owned()], true).await else {
             return Vec::new();
         };
         let Some(q) = v.pop() else {

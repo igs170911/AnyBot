@@ -22,7 +22,7 @@ pub enum EmbedState {
 
 /// A model that turns texts into unit-length vectors. Vectors of two models are
 /// never compared: [`Embedder::model`] names the one they came from.
-pub trait Embedder: Send + Sync {
+pub trait Embedder: Send + Sync + std::fmt::Debug {
     /// The model's name; stored next to every vector it made.
     fn model(&self) -> &str;
 

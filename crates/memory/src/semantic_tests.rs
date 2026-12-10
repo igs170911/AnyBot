@@ -190,3 +190,98 @@ async fn a_written_note_wakes_the_background_at_once() {
         .expect("embedded without waiting for the next look");
     assert!(!sem.find("電話幾號", 5).await.is_empty());
 }
+
+// FR-mem-10: switching the model never mixes vectors of two models in one search
+#[tokio::test]
+async fn switching_the_model_drops_the_old_vectors_from_search_and_makes_them_again() {
+    let db = db("meaning-switch");
+    note(&db, "王小明", "大學同學，手機 0912-345-678").await;
+    note(&db, "咖啡", "早上喝手沖，淺焙").await;
+    let sem = Semantic::new(db.clone(), fake("old"));
+    sem.sync().await.unwrap();
+    assert_eq!(sem.status(), Status::Ready { chunks: 2 });
+    assert!(!sem.find("電話幾號", 5).await.is_empty());
+    assert_eq!(
+        db.memory_vector_models().await.unwrap(),
+        vec![("old".to_owned(), 2)]
+    );
+
+    let next = fake("new");
+    sem.set_embedder(next.clone());
+    // until the new model has made vectors: words only, never the old model's vectors
+    assert!(!sem.ready());
+    assert!(sem.find("電話幾號", 5).await.is_empty());
+    let found = search(&db, Some(&sem), "電話幾號", ask()).await.unwrap();
+    assert!(found.is_empty(), "no shared words, and no vectors to use");
+    assert_eq!(next.calls(), 0);
+
+    sem.sync().await.unwrap();
+    assert_eq!(next.calls(), 2, "every chunk again");
+    assert_eq!(sem.status(), Status::Ready { chunks: 2 });
+    assert_eq!(
+        db.memory_vector_models().await.unwrap(),
+        vec![("new".to_owned(), 2)]
+    );
+    let found = search(&db, Some(&sem), "電話幾號", ask()).await.unwrap();
+    assert_eq!(found[0].hit.title, "王小明");
+}
+
+/// A model that notes how far the memory says the vectors are each time it is asked for some.
+#[derive(Debug)]
+struct Spy {
+    inner: Arc<WordsEmbedder>,
+    sem: std::sync::OnceLock<Arc<Semantic>>,
+    seen: Mutex<Vec<Status>>,
+}
+
+impl Embedder for Spy {
+    fn model(&self) -> &str {
+        self.inner.model()
+    }
+    fn state(&self) -> EmbedState {
+        self.inner.state()
+    }
+    fn prepare(&self) -> anybot_tools::BoxFuture<'_, std::result::Result<(), String>> {
+        self.inner.prepare()
+    }
+    fn embed(
+        &self,
+        texts: Vec<String>,
+        query: bool,
+    ) -> anybot_tools::BoxFuture<'_, std::result::Result<Vec<Vec<f32>>, String>> {
+        if let (Some(sem), Ok(mut seen)) = (self.sem.get(), self.seen.lock()) {
+            seen.push(sem.status());
+        }
+        self.inner.embed(texts, query)
+    }
+}
+
+#[tokio::test]
+async fn the_rebuild_shows_its_progress_batch_by_batch() {
+    let db = db("meaning-progress");
+    let all = BATCH + 3;
+    for i in 0..all {
+        note(&db, &format!("n{i}"), "咖啡").await;
+    }
+    let sem = Semantic::new(db.clone(), fake("a"));
+    sem.sync().await.unwrap();
+    let spy = Arc::new(Spy {
+        inner: fake("b"),
+        sem: std::sync::OnceLock::new(),
+        seen: Mutex::new(Vec::new()),
+    });
+    assert!(spy.sem.set(sem.clone()).is_ok());
+    sem.set_embedder(spy.clone());
+    sem.sync().await.unwrap();
+    let total = all as i64;
+    let seen = spy.seen.lock().unwrap().clone();
+    assert_eq!(seen[0], Status::Indexing { done: 0, total });
+    assert_eq!(
+        seen[1],
+        Status::Indexing {
+            done: BATCH as i64,
+            total
+        }
+    );
+    assert_eq!(sem.status(), Status::Ready { chunks: total });
+}
