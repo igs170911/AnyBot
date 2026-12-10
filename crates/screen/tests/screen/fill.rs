@@ -162,3 +162,72 @@ async fn without_a_vault_or_a_field_nothing_is_typed() {
     );
     assert_eq!(r.fake.typed("pass"), "");
 }
+
+mod bug_props {
+    use super::*;
+    use proptest::prelude::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static N: AtomicU32 = AtomicU32::new(0);
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(10))]
+
+        // bug: 871d3a21
+        #[test]
+        fn a_secret_placeholder_anywhere_in_typed_text_is_refused_and_other_text_is_typed_as_it_is(
+            before in "[a-z ]{0,6}", name in "[a-z0-9]{0,6}", after in "[a-z ]{0,6}", placeholder in any::<bool>(),
+        ) {
+            let text = if placeholder { format!("{before}{{{{secret:{name}}}}}{after}") } else { format!("{before}{name}{after}") };
+            prop_assume!(!text.trim().is_empty());
+            let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+            let k = N.fetch_add(1, Ordering::Relaxed);
+            rt.block_on(async {
+                let r = rig(&format!("screen-fill-prop{k}"), "instagram.com", true).await;
+                (r.run)(json!({"action": "screenshot"})).await;
+                let out = (r.run)(json!({"action": "type", "name": "Password", "text": text})).await;
+                if placeholder {
+                    prop_assert!(out.is_error, "{}", out.text);
+                    prop_assert_eq!(r.fake.typed("pass"), "");
+                } else {
+                    prop_assert!(!out.is_error, "{}", out.text);
+                    prop_assert_eq!(r.fake.typed("pass"), text);
+                }
+                Ok(())
+            })?;
+        }
+    }
+}
+
+mod bug_props_look {
+    use super::*;
+    use proptest::prelude::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static N: AtomicU32 = AtomicU32::new(0);
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(10))]
+
+        // bug: 8583c144
+        #[test]
+        fn an_element_number_without_a_look_first_does_nothing_and_after_one_it_acts(
+            action in prop_oneof![Just("click"), Just("hover"), Just("long_press")],
+            id in 1i64..4,
+        ) {
+            let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
+            let k = N.fetch_add(1, Ordering::Relaxed);
+            rt.block_on(async {
+                let r = rig(&format!("screen-nolook-prop{k}"), "instagram.com", false).await;
+                let out = (r.run)(json!({"action": action, "id": id})).await;
+                prop_assert!(out.is_error && out.text.contains("編號是猜的"), "{}", out.text);
+                prop_assert!(r.fake.acts().is_empty(), "acted on a guessed number");
+                (r.run)(json!({"action": "screenshot"})).await;
+                let out = (r.run)(json!({"action": action, "id": id})).await;
+                prop_assert!(!out.is_error, "{}", out.text);
+                prop_assert!(!r.fake.acts().is_empty());
+                Ok(())
+            })?;
+        }
+    }
+}

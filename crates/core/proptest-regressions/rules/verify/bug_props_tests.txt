@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc a496775aab3a4a40970752a881ddbf63cd106adbced737e6336b7399dcfc5e74 # shrinks to n = 1, terminal = false, ok = true
+cc bba5b99991152100f886e966b1a5895ff17d01423d1fad217b597af309a4262d # shrinks to runs = [Run { name: "computer", action: Some("type"), ok: true }, Run { name: "shell", action: None, ok: true }, Run { name: "shell", action: None, ok: true }]

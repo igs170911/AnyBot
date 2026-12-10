@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useT } from "../i18n";
+import { getLang, useT } from "../i18n";
 import {
   ApiError,
   api,
@@ -208,7 +208,7 @@ export function ImportDialog({
                 <div className="imp-last">
                   <span className="sub">
                     {t("oldImport.lastWhen", {
-                      when: new Date(last.started_ms).toLocaleString(),
+                      when: new Date(last.started_ms).toLocaleString(getLang()),
                       state: t(`oldImport.state_${last.state}`),
                     })}
                   </span>

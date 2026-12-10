@@ -1,6 +1,6 @@
 import { Waypoints } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useT } from "../../../i18n";
+import { getLang, useT } from "../../../i18n";
 import { api, type Bot } from "../../../lib/api";
 import { type MapData, memoryApi } from "../../../lib/memoryApi";
 import { EmptyState } from "../../../ui/EmptyState";
@@ -85,7 +85,7 @@ export function MapPage({ lit }: { lit: number[] }) {
         : [],
     [dashed, graph, floor],
   );
-  const when = new Date(cutoff || Date.now()).toLocaleDateString();
+  const when = new Date(cutoff || Date.now()).toLocaleDateString(getLang());
   return (
     <Page
       kind="full"

@@ -62,6 +62,9 @@ pub fn unverified(runs: &[Run], answer: &str) -> bool {
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
