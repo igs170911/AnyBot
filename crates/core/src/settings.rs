@@ -9,6 +9,7 @@ mod backup;
 mod bot;
 mod browser;
 mod files;
+mod memory;
 mod screen;
 mod system;
 mod update;
@@ -147,6 +148,7 @@ const AREAS: &[&[SettingDef]] = &[
     files::DEFS,
     browser::DEFS,
     screen::DEFS,
+    memory::DEFS,
 ];
 
 const COUNT: usize = {

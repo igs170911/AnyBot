@@ -119,4 +119,49 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "There is no Chromium to download for this platform",
     ),
     ("err.chromium_download_failed", "Download failed: {why}"),
+    (
+        "settings.memory.embed.source.label",
+        "Memory embedding source",
+    ),
+    (
+        "settings.memory.embed.source.help",
+        "Built-in, Ollama on your network, or OpenAI-compatible embeddings; changed on the memory page",
+    ),
+    (
+        "settings.memory.embed.provider.label",
+        "Service of the embedding model",
+    ),
+    (
+        "settings.memory.embed.provider.help",
+        "Uses a service already set up on the Models page (address and key are kept there)",
+    ),
+    ("settings.memory.embed.model.label", "Embedding model name"),
+    (
+        "settings.memory.embed.model.help",
+        "For example bge-m3, nomic-embed-text",
+    ),
+    (
+        "err.embed_model_bad",
+        "The model name must be short and have no control characters",
+    ),
+    (
+        "err.embed_need_provider",
+        "Pick a model service and type a model name",
+    ),
+    (
+        "err.embed_provider_gone",
+        "The chosen model service no longer exists",
+    ),
+    (
+        "err.embed_provider_kind",
+        "This service is not an API service; it cannot make embeddings",
+    ),
+    (
+        "err.embed_builtin_no_test",
+        "The built-in model needs no test",
+    ),
+    (
+        "err.embed_bad_answer",
+        "The service sent embeddings that do not fit ({what})",
+    ),
 ];

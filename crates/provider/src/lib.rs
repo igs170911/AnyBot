@@ -3,6 +3,7 @@
 mod acp;
 mod anthropic;
 mod base64;
+mod embed;
 mod error;
 mod http;
 mod lines;
@@ -25,6 +26,7 @@ pub use acp::{
     PermissionAsk, Plan, PlanRow, Probe, ToolReply,
 };
 pub use anthropic::Anthropic;
+pub use embed::{EmbedApi, RemoteEmbed};
 pub use error::{ErrorKind, ProviderError, scrub};
 pub use locality::{Locality, locality, normalize_base_url};
 pub use openai::{Credit, OpenAi};

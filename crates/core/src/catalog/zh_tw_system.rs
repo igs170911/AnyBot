@@ -77,4 +77,28 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.needs_busy", "正在安裝，等這次裝完再按"),
     ("err.chromium_unavailable", "這個平台沒有可下載的 Chromium"),
     ("err.chromium_download_failed", "沒下載成功：{why}"),
+    ("settings.memory.embed.source.label", "記憶的嵌入模型來源"),
+    (
+        "settings.memory.embed.source.help",
+        "內建、區網的 Ollama，或 OpenAI 相容的 embeddings；在記憶頁換",
+    ),
+    ("settings.memory.embed.provider.label", "嵌入模型的服務"),
+    (
+        "settings.memory.embed.provider.help",
+        "借用「模型」頁已設好的服務（位址和金鑰都在那裡）",
+    ),
+    ("settings.memory.embed.model.label", "嵌入模型名稱"),
+    (
+        "settings.memory.embed.model.help",
+        "例如 bge-m3、nomic-embed-text",
+    ),
+    ("err.embed_model_bad", "模型名稱不能太長，也不能有控制字元"),
+    ("err.embed_need_provider", "請選一個模型服務和填模型名稱"),
+    ("err.embed_provider_gone", "選的模型服務已經不在了"),
+    (
+        "err.embed_provider_kind",
+        "這個服務不是 API 服務，不能做嵌入",
+    ),
+    ("err.embed_builtin_no_test", "內建模型不用測試"),
+    ("err.embed_bad_answer", "服務回的嵌入資料不對（{what}）"),
 ];
