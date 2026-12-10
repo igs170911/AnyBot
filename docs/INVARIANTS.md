@@ -42,3 +42,12 @@
 - **INV-path-1**：Bot 的工作資料夾名字不管用什麼字，都只是 `AnyBot` 底下一層普通資料夾，不會空、不會以點開頭、不會往上爬。在哪裡成立：`crates/tools/src/paths.rs` 的 `folder_name`。
 - **INV-path-2**：模型寫的任何路徑，解出來的真實路徑一定是絕對路徑，沒有 `.` 或 `..`（閘和工具看到的是同一條）。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`。
 - **INV-path-3**：不往上爬（沒有 `..`）的相對路徑，解出來一定還在工作資料夾裡面。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`、`inside`。
+- **INV-proj-1**：人送出的每一則訊息，在聊天畫面裡剛好出現一次、順序不變，整個畫面照 seq 排。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
+- **INV-proj-2**：後來才到的事件不會改寫已經定下來的部分：切點之前的訊息是之後那份的開頭，已結束的那一輪文字不變（逐步投影＝一次投影）。在哪裡成立：`crates/agent/src/projection.rs` 的 `project`。
+- **INV-turn-1**：排隊等這一輪結束的訊息，只有被取消或送出才會離開佇列，不會默默不見；佇列由舊到新。在哪裡成立：`crates/agent/src/projection.rs` 的 `queue_of`、`crates/agent/src/interject.rs` 的 `drain_queue`。
+- **INV-turn-2**：同一個討論串同一時間最多一輪在跑，每一輪開始了就會結束。在哪裡成立：`crates/agent/src/runner.rs` 的 `run_thread`、`crates/agent/src/interject.rs` 的 `send_beside`。
+- **INV-turn-3**：不管是排隊還是立刻插話，送出的每一則訊息最後都被某一輪讀到（出現在對話裡剛好一次），沒有訊息默默丟掉。在哪裡成立：`crates/agent/src/interject.rs` 的 `send_beside`、`drain_queue`。
+- **INV-sched-6**：規則存成文字再讀回來是同一條規則，算出的下一次也一樣（背景工作表裡的那份跟工作流裡的意思相同）。在哪裡成立：`crates/flows/src/schedule.rs` 的 `Rule`（serde）。
+- **INV-code-1**：「代碼＋參數」字串解開來一定是做成它的代碼和參數，不管內容有什麼字（引號、大括號、`@i18n:` 本身）；一般文字不會被當成代碼字串。在哪裡成立：`crates/core/src/coded.rs` 的 `coded`、`decode`。
+- **INV-tok-1**：記憶的字數估算（token）空字串是 0、加字只會變多、兩段合起來不會比分開算更貴。在哪裡成立：`crates/memory/src/suggest.rs` 的 `tokens`。
+- **INV-tok-2**：技能清單的字數估算同樣：空字串是 0、加字只會變多、合起來不比分開算貴。在哪裡成立：`crates/skills/src/index.rs` 的 `tokens_of`。

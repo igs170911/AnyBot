@@ -273,3 +273,16 @@ proptest! {
         prop_assert_eq!(r.next_in(&Tz::UTC, anchor, after), model_next(&r, anchor, after));
     }
 }
+
+proptest! {
+    // INV-sched-6: a rule saved as text and read back is the same rule (so the job table's
+    // copy of a rule always means what the workflow's does), and a rule the checks
+    // accepted is still accepted after the round trip.
+    #[test]
+    fn a_rule_survives_being_saved_as_text(r in rule(), (anchor, after) in instants()) {
+        let text = serde_json::to_string(&r).map_err(|e| TestCaseError::fail(e.to_string()))?;
+        let back: Rule = serde_json::from_str(&text).map_err(|e| TestCaseError::fail(e.to_string()))?;
+        prop_assert!(back == r);
+        prop_assert_eq!(back.next_in(&Tz::UTC, anchor, after), r.next_in(&Tz::UTC, anchor, after));
+    }
+}

@@ -138,3 +138,19 @@ async fn suggestions_and_pinned_cost_follow_the_scope() {
     );
     assert!(pinned_tokens(&db, Some("all".into()), None).await.unwrap() >= 12);
 }
+
+use proptest::prelude::*;
+
+proptest! {
+    // INV-tok-1: the token guess of a text is 0 for nothing, never goes down when text is
+    // added, and joining two texts never costs more than the two apart (so a long prompt is
+    // never guessed smaller than a part of it, and cutting it up never hides a cost).
+    #[test]
+    fn the_token_guess_only_grows_with_the_text(a in ".{0,60}", b in ".{0,60}") {
+        let joined = format!("{a}{b}");
+        let f = crate::suggest::tokens;
+        prop_assert_eq!(f(""), 0);
+        prop_assert!(f(&joined) >= f(&a).max(f(&b)));
+        prop_assert!(f(&joined) <= f(&a) + f(&b));
+    }
+}

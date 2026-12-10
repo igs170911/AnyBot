@@ -17,6 +17,8 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
+# property tests of the invariants (docs/INVARIANTS.md)
+proptest = { version = "=1.11.0", default-features = false, features = ["std"] }
 # the exam with the real built-in model (NFR-mem-2)
 anybot-embed = { path = "../embed" }
 anybot-store = { path = "../store", features = ["test-support"] }
