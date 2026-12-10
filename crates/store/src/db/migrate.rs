@@ -284,6 +284,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0074_thread_rewrites",
         sql: include_str!("../../migrations/0074_thread_rewrites.sql"),
     },
+    Migration {
+        name: "0075_event_search",
+        sql: include_str!("../../migrations/0075_event_search.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

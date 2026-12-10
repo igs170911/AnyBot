@@ -11,6 +11,8 @@ mod list;
 #[cfg(test)]
 mod perf_tests;
 #[cfg(test)]
+mod search_tests;
+#[cfg(test)]
 mod tests;
 mod usage;
 

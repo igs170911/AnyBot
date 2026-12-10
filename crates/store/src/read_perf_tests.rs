@@ -25,7 +25,9 @@ async fn median<T, F: Future<Output = T>>(runs: usize, mut f: impl FnMut() -> F)
 async fn perf_reads_and_backup() {
     let dir = crate::test_support::temp_dir("perf-reads");
     copy_tree(&grown(), &dir);
+    let opened = Instant::now();
     let db = Db::open(&dir).unwrap();
+    let open = opened.elapsed();
     let (thread, rows): (i64, i64) = db
         .read(|c| {
             Ok(c.query_row(
@@ -37,7 +39,7 @@ async fn perf_reads_and_backup() {
         })
         .await
         .unwrap();
-    let size = tree_bytes(&dir);
+    let size = crate::perf_fixture_tests::db_bytes(&dir);
     let page = median(5, || db.thread_page(thread, u64::MAX, 100)).await;
     let history = median(5, || db.thread_history(thread)).await;
     let log = median(5, || db.thread_log(thread)).await;
@@ -57,7 +59,7 @@ async fn perf_reads_and_backup() {
     })
     .await;
     println!(
-        "PERF reads: data folder {} MB (biggest thread {rows} rows); thread_page {page:?}; \
+        "PERF reads: open with migrations {open:?}; database file {} MB (biggest thread {rows} rows); thread_page {page:?}; \
          thread_history {history:?}; thread_log {log:?}; activity search {activity:?}; message search {chat:?}; \
          note search {notes:?}; one backup {backup:?}; set of 7 backups {} MB",
         size >> 20,
