@@ -56,6 +56,9 @@ pub(crate) async fn flush(db: &Db, asker: &Asker) {
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+
+#[cfg(test)]
 mod tests {
     use anybot_tools::test_support::setup;
 
