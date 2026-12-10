@@ -33,5 +33,7 @@ pub use openai::{Credit, OpenAi};
 pub use retry::{Backoff, MAX_RETRIES};
 pub use service::Service;
 pub use timeouts::Timeouts;
-pub use types::{DoneReason, Event, Message, Part, Request, Role, Thinking, Tool, Usage};
+pub use types::{
+    DoneReason, Event, Message, OUTPUT_CAP, Part, Request, Role, Thinking, Tool, Usage, output_cap,
+};
 pub use words::CHECK_PROMPT;

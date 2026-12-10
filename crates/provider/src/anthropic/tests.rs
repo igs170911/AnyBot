@@ -96,6 +96,25 @@ async fn anthropic_usage_is_reported() {
     );
 }
 
+// #686: no caller limit means the shared cap, above every thinking budget
+#[tokio::test]
+async fn anthropic_without_a_limit_gets_the_output_cap_above_the_thinking_budget() {
+    let body = sent(&Request::ask("claude-sonnet-4-5", "x")).await;
+    assert_eq!(body["max_tokens"], OUTPUT_CAP);
+    let body = sent(&Request::ask("claude-3-haiku-20240307", "x")).await;
+    assert_eq!(body["max_tokens"], 4096);
+    for model in ["claude-haiku-4-5-20251001", "claude-opus-4-7"] {
+        let mut req = Request::ask(model, "x");
+        req.thinking = Thinking::Deep;
+        let body = sent(&req).await;
+        let max = body["max_tokens"].as_u64().unwrap();
+        assert_eq!(max, u64::from(OUTPUT_CAP));
+        if let Some(b) = body["thinking"]["budget_tokens"].as_u64() {
+            assert!(max > b);
+        }
+    }
+}
+
 // FR-prov-8
 #[tokio::test]
 async fn anthropic_old_models_get_a_thinking_budget() {
