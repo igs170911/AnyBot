@@ -98,7 +98,6 @@ export const flows = {
   port: "從這裡拉線",
   portYes: "從「是」拉線",
   portNo: "從「否」拉線",
-  line: "連線",
   duplicate: "複製",
   remove: "刪除",
   settings: "卡片設定",
@@ -165,7 +164,6 @@ export const flows = {
   go: "繼續",
   stoppedAt: "中斷了：停在「{card}」",
   resume: "接著跑",
-  started: "開始執行",
   noRuns: "還沒有執行過",
   by: {
     manual: "你按的",

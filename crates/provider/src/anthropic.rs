@@ -13,10 +13,9 @@ use std::time::Instant;
 use reqwest::RequestBuilder;
 use serde_json::Value;
 use tokio::sync::mpsc;
-use tokio::time::timeout;
 
 use crate::error::{ErrorKind, ProviderError};
-use crate::http::{Failure, http_failure, transport};
+use crate::http::{Failure, client, get_json, list_with_retries, next_chunk, send_all, send_ok};
 use crate::lines::Lines;
 use crate::retry::{Backoff, MAX_RETRIES};
 use crate::timeouts::Timeouts;
@@ -54,10 +53,7 @@ impl Anthropic {
         timeouts: Timeouts,
         backoff: Backoff,
     ) -> Result<Self, ProviderError> {
-        let http = reqwest::Client::builder()
-            .connect_timeout(timeouts.connect)
-            .build()
-            .map_err(|_| ProviderError::new(ErrorKind::Other))?;
+        let http = client(&timeouts)?;
         Ok(Self {
             base: base_url
                 .trim_end_matches('/')
@@ -116,14 +112,7 @@ impl Anthropic {
         let rb = self
             .with_headers(self.http.post(format!("{}/v1/messages", self.base)))
             .json(body);
-        let mut resp = match timeout(self.timeouts.first_token, rb.send()).await {
-            Err(_) => return Err(ProviderError::new(ErrorKind::Temporary).into()),
-            Ok(Err(e)) => return Err(transport(&e).into()),
-            Ok(Ok(r)) => r,
-        };
-        if !resp.status().is_success() {
-            return Err(http_failure(resp).await);
-        }
+        let mut resp = send_ok(rb, self.timeouts.first_token).await?;
         let (mut lines, mut parser) = (Lines::default(), Parser::default());
         loop {
             let wait = if *sent {
@@ -131,19 +120,14 @@ impl Anthropic {
             } else {
                 self.timeouts.first_token.saturating_sub(start.elapsed())
             };
-            let chunk = match timeout(wait, resp.chunk()).await {
-                Err(_) => return Err(ProviderError::new(ErrorKind::Temporary).into()),
-                Ok(Err(e)) => return Err(transport(&e).into()),
-                Ok(Ok(c)) => c,
-            };
-            let Some(chunk) = chunk else {
+            let Some(chunk) = next_chunk(&mut resp, wait).await? else {
                 // Closed without `message_stop`: fine only if a stop reason came.
                 if !parser.has_stop() {
                     return Err(ProviderError::new(ErrorKind::Temporary).into());
                 }
-                return Self::send_all(parser.finish(), tx).await;
+                return send_all(parser.finish(), tx).await;
             };
-            for data in lines.push(&chunk) {
+            for data in lines.push(chunk.as_ref()) {
                 let (events, ended) = parser.feed(&data)?;
                 for e in events {
                     *sent |= e.is_output();
@@ -152,50 +136,20 @@ impl Anthropic {
                     }
                 }
                 if ended {
-                    return Self::send_all(parser.finish(), tx).await;
+                    return send_all(parser.finish(), tx).await;
                 }
             }
         }
-    }
-
-    async fn send_all(events: Vec<Event>, tx: &mpsc::Sender<Event>) -> Result<(), Failure> {
-        for e in events {
-            if tx.send(e).await.is_err() {
-                break;
-            }
-        }
-        Ok(())
     }
 
     /// The model ids the service offers (`GET {base}/v1/models`).
     pub async fn list_models(&self) -> Result<Vec<String>, ProviderError> {
-        let mut retry = 0;
-        loop {
-            match self.fetch_models().await {
-                Ok(v) => return Ok(v),
-                Err(f) if f.err.kind == ErrorKind::Temporary && retry < MAX_RETRIES => {
-                    tokio::time::sleep(self.backoff.delay(retry, f.retry_after)).await;
-                    retry += 1;
-                }
-                Err(f) => return Err(f.err),
-            }
-        }
+        list_with_retries(self.backoff, || self.fetch_models()).await
     }
 
     async fn fetch_models(&self) -> Result<Vec<String>, Failure> {
         let rb = self.with_headers(self.http.get(format!("{}/v1/models?limit=1000", self.base)));
-        let resp = match timeout(self.timeouts.first_token, rb.send()).await {
-            Err(_) => return Err(ProviderError::new(ErrorKind::Temporary).into()),
-            Ok(Err(e)) => return Err(transport(&e).into()),
-            Ok(Ok(r)) => r,
-        };
-        if !resp.status().is_success() {
-            return Err(http_failure(resp).await);
-        }
-        let body: Value = resp
-            .json()
-            .await
-            .map_err(|_| ProviderError::new(ErrorKind::Other))?;
+        let body = get_json(rb, self.timeouts.first_token).await?;
         let mut ids: Vec<String> = body["data"]
             .as_array()
             .into_iter()

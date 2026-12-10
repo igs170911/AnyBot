@@ -67,7 +67,6 @@ export const oldImport = {
   step_secrets: "Secrets",
   step_files: "Files",
   progress: "{step} ({done}/{total})",
-  done: "Import finished",
   failed: "The import failed and was taken back: {why}",
   state_done: "done",
   state_failed: "failed",

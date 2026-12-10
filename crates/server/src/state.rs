@@ -162,14 +162,12 @@ impl AppState {
         }
     }
 
-    /// Use other waits between retries of model calls (tests use none).
-    #[must_use]
-    pub fn with_backoff(mut self, backoff: Backoff) -> Self {
-        self.backoff = backoff;
+    /// Build the agent, files, curation and flows again from the current parts.
+    fn rebuild_agent(&mut self) {
         (self.agent, self.files, self.curation, self.flows) = make_agent(
             &self.db,
             &self.vault,
-            backoff,
+            self.backoff,
             &self.acp,
             &self.gate,
             &self.engine,
@@ -183,6 +181,13 @@ impl AppState {
                 &self.mcp,
             ),
         );
+    }
+
+    /// Use other waits between retries of model calls (tests use none).
+    #[must_use]
+    pub fn with_backoff(mut self, backoff: Backoff) -> Self {
+        self.backoff = backoff;
+        self.rebuild_agent();
         self
     }
 
@@ -192,23 +197,7 @@ impl AppState {
     pub fn with_embedder(mut self, emb: Arc<dyn anybot_tools::Embedder>) -> Self {
         self.builtin_embed = emb.clone();
         self.meaning = Semantic::new(self.db.clone(), emb);
-        (self.agent, self.files, self.curation, self.flows) = make_agent(
-            &self.db,
-            &self.vault,
-            self.backoff,
-            &self.acp,
-            &self.gate,
-            &self.engine,
-            (
-                &self.browser,
-                &self.hub,
-                &self.screen,
-                &self.hold,
-                &self.meaning,
-                &self.manage,
-                &self.mcp,
-            ),
-        );
+        self.rebuild_agent();
         self
     }
 
@@ -218,23 +207,7 @@ impl AppState {
     pub fn with_screen_backend(mut self, backend: Arc<dyn anybot_screen::Backend>) -> Self {
         self.screen = Screen::new(backend, Arc::new(self.gate.clone()))
             .with_fills(Arc::new(anybot_tools::VaultFills(self.vault.clone())));
-        (self.agent, self.files, self.curation, self.flows) = make_agent(
-            &self.db,
-            &self.vault,
-            self.backoff,
-            &self.acp,
-            &self.gate,
-            &self.engine,
-            (
-                &self.browser,
-                &self.hub,
-                &self.screen,
-                &self.hold,
-                &self.meaning,
-                &self.manage,
-                &self.mcp,
-            ),
-        );
+        self.rebuild_agent();
         self
     }
 
