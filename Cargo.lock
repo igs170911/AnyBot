@@ -453,6 +453,7 @@ dependencies = [
  "anybot-core",
  "anybot-store",
  "anybot-tools",
+ "proptest",
  "reqwest",
  "rust-embed",
  "serde_json",

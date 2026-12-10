@@ -43,5 +43,8 @@ pub(super) fn unfinished(notes: Option<&str>, said: &str) -> Option<String> {
 }
 
 #[cfg(test)]
+#[path = "go_on_bug_props_tests.rs"]
+mod bug_props_tests;
+#[cfg(test)]
 #[path = "go_on_tests.rs"]
 mod tests;

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d18d308fa34e7b88cdeb437d515c8f4d50af99f21ef7e9b7fb4326b394ba390d # shrinks to rules = [(0, "skill-trust:a")]
