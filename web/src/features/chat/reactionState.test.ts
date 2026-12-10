@@ -57,3 +57,26 @@ describe("firstUnread", () => {
     expect(firstUnread([bot(2, { status: "running" })], 0)).toBeNull();
   });
 });
+
+// FR-chat-18
+describe("reactTo on a message of the person", () => {
+  const user = (seq: number): ChatItem => ({
+    kind: "user",
+    seq,
+    at_ms: 0,
+    text: "嗨",
+    attachments: [],
+    memory: [],
+  });
+  it("keeps the Bot's emoji apart, once each, and takes it off again", () => {
+    const on = reactTo([user(1), bot(2)], 1, "👍", true);
+    const again = reactTo(on, 1, "👍", true);
+    expect(again).toEqual(on);
+    expect((on[0] as { bot_reactions?: string[] }).bot_reactions).toEqual([
+      "👍",
+    ]);
+    expect((on[1] as BotItem).reactions).toEqual([]);
+    const off = reactTo(on, 1, "👍", false);
+    expect((off[0] as { bot_reactions?: string[] }).bot_reactions).toEqual([]);
+  });
+});

@@ -33,6 +33,7 @@ mod permit;
 mod picture;
 mod post_check;
 mod prompt_context;
+mod react;
 mod sandbox;
 mod source;
 #[cfg(any(test, feature = "test-support"))]

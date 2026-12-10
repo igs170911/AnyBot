@@ -46,10 +46,10 @@ fn now_is_written_in_the_zone_with_its_name_and_offset() {
 
 // FR-thr-15
 #[test]
-fn the_builtin_set_is_now_wait_and_work_notes_with_object_schemas() {
+fn the_builtin_set_is_now_wait_work_notes_and_react_with_object_schemas() {
     let tools = builtin_tools();
     let names: Vec<&str> = tools.iter().map(|t| t.name()).collect();
-    assert_eq!(names, ["now", "wait", "work_notes"]);
+    assert_eq!(names, ["now", "wait", "work_notes", "react"]);
     for t in &tools {
         assert!(!t.description().is_empty());
         assert_eq!(t.schema()["type"], "object");

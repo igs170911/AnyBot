@@ -257,6 +257,22 @@ impl Db {
         .await
     }
 
+    /// The seq of the last message the user wrote in a thread.
+    pub async fn last_user_seq(&self, thread_id: i64) -> Result<Option<u64>> {
+        self.read(move |conn| {
+            let seq: Option<i64> = conn
+                .query_row(
+                    "SELECT seq FROM events WHERE thread_id = ?1 AND kind = 'chat.user'
+                     ORDER BY seq DESC LIMIT 1",
+                    params![thread_id],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(seq.and_then(|s| u64::try_from(s).ok()))
+        })
+        .await
+    }
+
     /// The interjection events of a thread, oldest first.
     pub async fn thread_interjections(&self, thread_id: i64) -> Result<Vec<Event>> {
         self.read(move |conn| {

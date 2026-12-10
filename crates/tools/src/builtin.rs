@@ -1,4 +1,4 @@
-//! Harmless built-in tools: the time, a pause and the work notes.
+//! Harmless built-in tools: the time, a pause, the work notes and a reaction.
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -20,6 +20,7 @@ pub fn builtin_tools() -> Vec<Arc<dyn Tool>> {
         Arc::new(Now),
         Arc::new(Wait),
         Arc::new(crate::notes::WorkNotes),
+        Arc::new(crate::react::React),
     ]
 }
 

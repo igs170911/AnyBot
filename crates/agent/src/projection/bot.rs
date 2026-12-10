@@ -48,6 +48,7 @@ pub(super) fn imported(e: &Event) -> Item {
             attachments: Vec::new(),
             memory: Vec::new(),
             asked_by: None,
+            bot_reactions: Vec::new(),
         };
     }
     let mut item = bot_item(e.seq, at, -i64::try_from(e.seq).unwrap_or(0));
@@ -96,10 +97,31 @@ pub(super) fn regenerate(items: &mut [Item], at: usize, seq: u64, at_ms: i64, tu
     }
 }
 
-/// Put an emoji on (or take it off) the answer that starts at `target`,
+fn toggle(list: &mut Vec<String>, emoji: &str, on: bool) {
+    let at = list.iter().position(|r| r == emoji);
+    match (on, at) {
+        (true, None) => list.push(emoji.to_owned()),
+        (false, Some(n)) => {
+            list.remove(n);
+        }
+        _ => {}
+    }
+}
+
+/// Put an emoji on (or take it off) the answer that starts at `target` (or the
+/// message of the person, for the Bot's),
 /// looking in regenerated versions too.
 pub(super) fn react(items: &mut [Item], target: u64, emoji: &str, on: bool) {
     for item in items {
+        if let Item::User {
+            seq, bot_reactions, ..
+        } = item
+        {
+            if *seq == target {
+                toggle(bot_reactions, emoji, on);
+            }
+            continue;
+        }
         let Item::Bot {
             seq,
             reactions,
@@ -110,14 +132,7 @@ pub(super) fn react(items: &mut [Item], target: u64, emoji: &str, on: bool) {
             continue;
         };
         if *seq == target {
-            let at = reactions.iter().position(|r| r == emoji);
-            match (on, at) {
-                (true, None) => reactions.push(emoji.to_owned()),
-                (false, Some(n)) => {
-                    reactions.remove(n);
-                }
-                _ => {}
-            }
+            toggle(reactions, emoji, on);
         }
         react(versions, target, emoji, on);
     }
@@ -238,6 +253,28 @@ mod tests {
         });
         let note = switch_note(&b);
         assert!(note.contains("B・svc") && note.contains("\"from\":\"a\""));
+    }
+
+    // FR-chat-18
+    #[test]
+    fn the_bot_reacts_on_the_message_of_the_person() {
+        let mut items = vec![Item::User {
+            seq: 3,
+            at_ms: 0,
+            text: "嗨".into(),
+            client_id: None,
+            attachments: Vec::new(),
+            memory: Vec::new(),
+            asked_by: None,
+            bot_reactions: Vec::new(),
+        }];
+        react(&mut items, 3, "👍", true);
+        react(&mut items, 3, "👍", true);
+        react(&mut items, 4, "🎉", true);
+        let Item::User { bot_reactions, .. } = &items[0] else {
+            unreachable!()
+        };
+        assert_eq!(bot_reactions, &vec!["👍".to_owned()]);
     }
 
     #[test]

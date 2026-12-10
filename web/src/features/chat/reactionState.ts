@@ -1,6 +1,9 @@
 import type { ChatItem } from "../../lib/api";
 
-/** Put an emoji on (or take it off) the answer that starts at `target`, versions included. */
+/**
+ * Put an emoji on (or take it off) the answer that starts at `target`, versions
+ * included. On a message of the person it is the Bot's reaction (FR-chat-18).
+ */
 export function reactTo(
   items: ChatItem[],
   target: number | null,
@@ -9,6 +12,16 @@ export function reactTo(
 ): ChatItem[] {
   if (target === null || emoji === "") return items;
   return items.map((i) => {
+    if (i.kind === "user") {
+      if (i.seq !== target) return i;
+      const had = (i.bot_reactions ?? []).includes(emoji);
+      if (on === had) return i;
+      const list = i.bot_reactions ?? [];
+      return {
+        ...i,
+        bot_reactions: on ? [...list, emoji] : list.filter((r) => r !== emoji),
+      };
+    }
     if (i.kind !== "bot") return i;
     const versions = reactTo(
       i.versions,

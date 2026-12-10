@@ -15,6 +15,7 @@ import {
   scheduleItems,
   selectItem,
 } from "./messageOps";
+import { BotReactions } from "./Reactions";
 import { BubbleText } from "./ReplyQuote";
 
 export function UserRow(props: {
@@ -23,6 +24,8 @@ export function UserRow(props: {
   memory?: MemoryUse[];
   /** The Bot that put this question here (ask_bot): 「@甲 問你：」 comes first. */
   askedBy?: AskedBy | null;
+  /** Emoji the Bot put on it. */
+  botReactions?: string[];
   seq: number;
   ops?: MessageOps;
   noReply: boolean;
@@ -59,6 +62,7 @@ export function UserRow(props: {
           <Files files={props.files} />
         </div>
       </Row>
+      <BotReactions emojis={props.botReactions ?? []} />
       {props.memory && props.memory.length > 0 ? (
         <MemoryUsed items={props.memory} />
       ) : null}

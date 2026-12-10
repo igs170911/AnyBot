@@ -136,3 +136,25 @@ export function ReactionPills(props: {
     </div>
   );
 }
+
+/** What the Bot put on a message of the person: pills like theirs, but not the accent color and not pressable. */
+export function BotReactions(props: { emojis: string[] }) {
+  useT();
+  if (props.emojis.length === 0) return null;
+  return (
+    <div className="reacts bot">
+      {props.emojis.map((e) => (
+        <span
+          className="react"
+          key={e}
+          title={t("chat.react.bot")}
+          role="img"
+          aria-label={t("chat.react.botReacted", { e })}
+        >
+          <span className="react-e">{e}</span>
+          <span className="react-n">1</span>
+        </span>
+      ))}
+    </div>
+  );
+}

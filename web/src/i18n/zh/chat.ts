@@ -117,6 +117,8 @@ export const chat = {
     more: "更多表情符號",
     mine: "你的回應，按一下移除",
     remove: "移除回應 {e}",
+    bot: "Bot 的回應",
+    botReacted: "Bot 回應了 {e}",
   },
   select: {
     label: "選取文字",

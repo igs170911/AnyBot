@@ -224,7 +224,11 @@ memory: MemoryUse[],
 /**
  * The Bot that asked this one (`ask_bot`): the message is its question.
  */
-asked_by?: AskedBy | null, } | { "kind": "bot", 
+asked_by?: AskedBy | null, 
+/**
+ * Emoji the Bot put on this message (FR-chat-18), in the order it added them.
+ */
+bot_reactions?: Array<string>, } | { "kind": "bot", 
 /**
  * Turn number within the thread.
  */
