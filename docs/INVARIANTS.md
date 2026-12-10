@@ -16,3 +16,7 @@
 - **INV-gate-1**：閘簽的憑證，拿來跑它簽的那一個呼叫（Bot、呼叫編號、工具、參數）一定通過，不管名稱和參數長什麼樣子。在哪裡成立：`crates/gate/src/permit.rs` 的 `Permits::issue`／`verify`。
 - **INV-gate-2**：憑證不能拿去跑別的工具、同工具換參數，過期也不能用。在哪裡成立：`crates/gate/src/permit.rs` 的 `Permits::verify`。
 - **INV-gate-3**：不是這個閘簽的字串（被改過一個字、別的閘簽的、亂寫的）一律當偽造，不通過。在哪裡成立：`crates/gate/src/permit.rs` 的 `Permits::verify`。
+- **INV-glob-1**：`資料夾/**` 這種規則涵蓋那個資料夾和底下任何深度的路徑，不會誤中名字只是開頭一樣的旁邊資料夾（`.ssh` 對 `.sshx`）。在哪裡成立：`crates/core/src/sandbox.rs` 的 `glob_match`。
+- **INV-glob-2**：沒有萬用字元的規則只比對到跟自己一模一樣的路徑。在哪裡成立：`crates/core/src/sandbox.rs` 的 `glob_match`。
+- **INV-i18n-1**：網頁的繁中和英文字典 key 一樣、`{名}` 空格一樣。在哪裡成立：`web/src/i18n/coverage.test.ts`。
+- **INV-i18n-2**：伺服器的字典同一個語言裡 key 不重複（不會被先找到的蓋掉），繁中和英文的 key、`{名}` 空格一樣。在哪裡成立：`crates/core/src/catalog.rs`。

@@ -14,3 +14,7 @@ ferrous-opencc = "=0.4.0"
 regex = "1.13.1"
 serde_json = "1.0.145"
 thiserror = "2.0.21"
+
+[dev-dependencies]
+# property tests of the invariants (docs/INVARIANTS.md)
+proptest = { version = "=1.11.0", default-features = false, features = ["std"] }

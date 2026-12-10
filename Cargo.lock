@@ -197,6 +197,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "ferrous-opencc",
+ "proptest",
  "regex",
  "serde_json",
  "thiserror 2.0.21",
