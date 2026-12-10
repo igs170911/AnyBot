@@ -35,6 +35,8 @@ mod outcome;
 mod own;
 #[cfg(target_os = "linux")]
 mod portal;
+mod post_words;
+mod posting;
 mod prepared;
 mod provision;
 mod redact;

@@ -43,6 +43,8 @@ struct Shared {
     kept_twice: std::sync::atomic::AtomicBool,
     /// Text typed into a field, to be found in it by the look after the action (#564).
     typed: Mutex<Option<crate::typed::Typed>>,
+    /// Sends in flight and the words typed for them, per Bot (#685).
+    posting: crate::posting::Posting,
 }
 
 /// The screen tool's state; cheap to clone.
@@ -142,6 +144,15 @@ impl Screen {
         self
     }
 
+    pub(crate) fn posting(&self) -> &crate::posting::Posting {
+        &self.shared.posting
+    }
+
+    /// How long a send is given to show on the screen: with the pace of the screen, at most 8 seconds (tests use none).
+    pub(crate) fn confirm_wait(&self) -> Duration {
+        (self.settle * 400).min(Duration::from_secs(8))
+    }
+
     pub(crate) fn fills(&self) -> Option<Arc<dyn Fills>> {
         self.fills.clone()
     }
@@ -217,6 +228,9 @@ impl Screen {
         let typed = lock(&self.shared.typed).take();
         let missed = typed.and_then(|t| crate::typed::missing(&t, &shot));
         let seen = self.see(ctx, shot).await;
+        // a send is read back and told in the same result (#685)
+        let (seen, sent) = crate::posting::after(self, ctx, seen).await;
+        let what = sent.map_or(what.clone(), |line| format!("{what}\n{line}"));
         let o = crate::outcome::of(what, front_before, before.as_ref(), missed, &seen);
         Ok((o, seen))
     }

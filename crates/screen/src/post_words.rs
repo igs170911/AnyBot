@@ -1,0 +1,38 @@
+//! What the screen tool tells the model about sending words with the user's own login, and about numbers that no
+//! longer point at what they did (#685). Text for the model, not interface text.
+
+/// A send was found but the address of the page cannot be read: nothing was checked against earlier posts.
+pub const NO_ADDRESS: &str = "這次送出沒有查「是不是已經回過」：讀不到瀏覽器的網址（不是瀏覽器，或網址列讀不到），所以也不會記下來。要自己確認這一篇沒回過再送。";
+
+/// Not sent: the words are still in the box.
+pub const NOT_SENT: &str = "沒有送出：輸入框裡還有你的字。先看一下畫面哪裡擋住了，不要連按。";
+
+/// Sent, but nothing on the screen shows it yet.
+pub const UNCONFIRMED: &str = "還沒確認送出：畫面上看不到這段字出現，也看不出輸入框清空。先 screenshot 或用 wait 等這段字出現，確認真的沒發出去才可以再送，不要直接重送。";
+
+/// Refuse a second reply at the same address.
+pub fn already_replied(days: i64, url: &str) -> String {
+    let when = if days <= 0 {
+        "今天".to_owned()
+    } else {
+        format!("{days} 天前")
+    };
+    format!(
+        "沒有送出：這個帳號{when}已經在這個網址回過了（{url}）。不要再送，換下一篇；真的要再回，請使用者自己手動發。"
+    )
+}
+
+/// The post log could not be read: a send is not let through blind.
+pub fn log_unreadable(why: &str) -> String {
+    format!("沒有送出：讀不到發文紀錄（{why}），不能確認這一篇有沒有回過。")
+}
+
+/// A confirmed send was written down.
+pub fn sent_ok(url: &str) -> String {
+    format!("已確認送出，並記下：這個帳號在 {url} 回過了，同一篇不要再回。")
+}
+
+/// A confirmed send could not be written down.
+pub fn log_failed(why: &str) -> String {
+    format!("已確認送出，但發文紀錄寫不進去（{why}）：同一篇不要再回，並告訴使用者。")
+}

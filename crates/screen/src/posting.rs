@@ -1,0 +1,341 @@
+//! Posting with the user's own login on the desktop (#685): the same protection the browser tool has (FR-br-16 to
+//! FR-br-21). A click on a send word, or ctrl/cmd+Enter, while some field holds words (or the Bot just typed some) is
+//! a send. Before it, the post log is asked whether this Bot (one Bot per account) already replied at this address;
+//! after it, the screen is read again, and only a send the screen shows is written down. An address that cannot be
+//! read means no check (a non-browser app is never blocked), and the result says so.
+
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use anybot_store::{DESKTOP_PROFILE, NewBrowserPost, SEND_WORDS, ViewCtx};
+use anybot_tools::ToolContext;
+
+use crate::act::Hit;
+use crate::backend::Element;
+use crate::fill::{address, host_of};
+use crate::post_words as pw;
+use crate::screen::{Screen, Seen};
+use crate::words;
+
+/// How long a confirmed post is remembered when the setting is not there (days).
+const KEEP_DAYS: i64 = 60;
+const DAY_MS: i64 = 24 * 3600 * 1000;
+/// How often the screen is read again while confirming.
+const POLL: Duration = Duration::from_millis(300);
+/// Characters of the words looked for on the screen after a send, and kept in the log.
+const EXCERPT_CHARS: usize = 20;
+const KEPT_CHARS: usize = 200;
+
+/// A send waiting for the screen after it. An empty `key` means the address could not be read: nothing is checked.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Pending {
+    key: String,
+    site: String,
+    text: String,
+    field: Option<String>,
+}
+
+/// Per Bot: the send in flight, and the last text typed (some browsers do not tell a field's text).
+#[derive(Default)]
+pub(crate) struct Posting {
+    sending: Mutex<HashMap<i64, Pending>>,
+    drafts: Mutex<HashMap<i64, String>>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Posting {
+    /// Remember the words `bot` typed, for a send that follows.
+    pub(crate) fn draft(&self, bot: i64, text: &str) {
+        if !text.trim().is_empty() {
+            lock(&self.drafts).insert(bot, text.to_owned());
+        }
+    }
+}
+
+/// Whether `e` is a box a person types words into (not a password, a search box or the browser's address bar).
+fn editable(e: &Element) -> bool {
+    let role = e.role.to_lowercase();
+    let name = e.name.to_lowercase();
+    let field = role == "text"
+        || [
+            "entry",
+            "text field",
+            "textfield",
+            "text area",
+            "textarea",
+            "text box",
+            "textbox",
+            "edit",
+        ]
+        .iter()
+        .any(|r| role.contains(r));
+    field
+        && !role.contains("password")
+        && !role.contains("search")
+        && !words::ADDRESS_BAR.iter().any(|w| name.contains(w))
+}
+
+/// Whether the text of a clicked element is exactly one of the send words.
+fn send_word(name: &str) -> bool {
+    SEND_WORDS.contains(&name.trim().to_lowercase().as_str())
+}
+
+/// Whether a click on `hit` is on a send word.
+pub(crate) fn clicks_send(hit: &Hit) -> bool {
+    hit.el.as_ref().is_some_and(|e| send_word(&e.el.name))
+}
+
+/// Whether `combo` is Enter with ctrl or cmd (the send key of most comment boxes).
+pub(crate) fn send_key(combo: &str) -> bool {
+    let low = combo.to_lowercase();
+    let parts: Vec<&str> = low.split('+').map(str::trim).collect();
+    parts.iter().any(|p| matches!(*p, "enter" | "return"))
+        && parts.iter().any(|p| {
+            matches!(
+                *p,
+                "ctrl" | "control" | "cmd" | "command" | "meta" | "super"
+            )
+        })
+}
+
+/// The words waiting to be sent, and the field that holds them: the longest value of a box in front, else what the
+/// Bot typed last.
+fn words_in(seen: &Seen, typed: Option<String>) -> Option<(String, Option<String>)> {
+    let front = &seen.shot.front.program;
+    seen.shot
+        .elements
+        .iter()
+        .filter(|e| editable(e) && !e.value.trim().is_empty() && e.app == *front)
+        .max_by_key(|e| e.value.chars().count())
+        .map(|e| (e.value.clone(), Some(e.key.clone())))
+        .or_else(|| typed.map(|t| (t, None)))
+}
+
+fn tracking(name: &str) -> bool {
+    let n = name.to_lowercase();
+    n.starts_with("utm_")
+        || matches!(
+            n.as_str(),
+            "fbclid" | "gclid" | "mc_cid" | "mc_eid" | "ref" | "ref_src"
+        )
+}
+
+/// The article an address bar shows, in the shape the browser tool's log uses (`host/path?query`): no scheme,
+/// `#fragment`, `www.`, trailing `/` or tracking parameters. Empty when it is not an address.
+pub(crate) fn post_key(shown: &str) -> String {
+    if host_of(shown).is_empty() {
+        return String::new();
+    }
+    let rest = shown.trim();
+    let rest = rest.split_once("://").map_or(rest, |(_, r)| r);
+    let rest = rest.split('#').next().unwrap_or("");
+    let (head, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let (auth, path) = head.find('/').map_or((head, ""), |i| head.split_at(i));
+    let auth = auth.rsplit('@').next().unwrap_or(auth).to_lowercase();
+    let auth = auth.strip_prefix("www.").unwrap_or(&auth);
+    let mut kept: Vec<&str> = query
+        .split('&')
+        .filter(|p| !p.is_empty() && !tracking(p.split('=').next().unwrap_or("")))
+        .collect();
+    kept.sort_unstable();
+    let path = path.trim_end_matches('/');
+    if kept.is_empty() {
+        format!("{auth}{path}")
+    } else {
+        format!("{auth}{path}?{}", kept.join("&"))
+    }
+}
+
+async fn keep_days(ctx: &ToolContext) -> i64 {
+    let at = ViewCtx {
+        bot: None,
+        device: None,
+    };
+    match ctx.db.get_setting("browser.post_keep_days", at).await {
+        Ok((v, _)) => v.as_i64().unwrap_or(KEEP_DAYS),
+        Err(_) => KEEP_DAYS,
+    }
+}
+
+fn now_ms() -> i64 {
+    let d = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    i64::try_from(d.as_millis()).unwrap_or(0)
+}
+
+/// Before a click or key that may send: if it is a send, refuse a repeat at the same address, else remember it for
+/// [`after`]. Anything that is not a send passes untouched.
+pub(crate) async fn before(
+    s: &Screen,
+    ctx: &ToolContext,
+    seen: &Seen,
+    sends: bool,
+) -> Result<(), String> {
+    let typed = lock(&s.posting().drafts).get(&ctx.bot_id).cloned();
+    let Some((text, field)) = sends.then(|| words_in(seen, typed)).flatten() else {
+        return Ok(());
+    };
+    let shown = address(&seen.shot);
+    let key = post_key(&shown);
+    let site = host_of(&shown);
+    if !key.is_empty() {
+        let days = keep_days(ctx).await;
+        match ctx.db.recent_desktop_post(ctx.bot_id, &key, days).await {
+            Err(e) => return Err(pw::log_unreadable(&e.to_string())),
+            Ok(Some(old)) => {
+                return Err(pw::already_replied(
+                    (now_ms() - old.created_ms) / DAY_MS,
+                    &shown,
+                ));
+            }
+            Ok(None) => {}
+        }
+    }
+    let p = Pending {
+        key,
+        site,
+        text,
+        field,
+    };
+    lock(&s.posting().sending).insert(ctx.bot_id, p);
+    Ok(())
+}
+
+/// What the screen shows of the words after the send.
+#[derive(Debug, PartialEq, Eq)]
+enum Verdict {
+    /// The words are still in a box.
+    Left,
+    /// Shown as something posted, or the box they were in is empty.
+    Sent,
+    /// Nothing seen.
+    Nothing,
+}
+
+fn excerpt(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("")
+        .chars()
+        .take(EXCERPT_CHARS)
+        .collect()
+}
+
+fn judge(seen: &Seen, p: &Pending) -> Verdict {
+    let want = excerpt(&p.text);
+    if want.is_empty() {
+        return Verdict::Nothing;
+    }
+    let els = &seen.shot.elements;
+    let has = |e: &Element| e.name.contains(&want) || e.value.contains(&want);
+    if els.iter().any(|e| editable(e) && e.value.contains(&want)) {
+        return Verdict::Left;
+    }
+    let shown = els.iter().any(|e| !editable(e) && has(e));
+    let cleared = p
+        .field
+        .as_ref()
+        .is_some_and(|k| els.iter().any(|e| e.key == *k && e.value.trim().is_empty()));
+    if shown || cleared {
+        Verdict::Sent
+    } else {
+        Verdict::Nothing
+    }
+}
+
+async fn record(ctx: &ToolContext, p: &Pending) -> Result<(), String> {
+    let row = NewBrowserPost {
+        profile_id: DESKTOP_PROFILE,
+        bot_id: ctx.bot_id,
+        thread_id: ctx.thread_id,
+        site: p.site.clone(),
+        post_url: p.key.clone(),
+        sent_url: String::new(),
+        text: p.text.chars().take(KEPT_CHARS).collect(),
+    };
+    let days = keep_days(ctx).await;
+    ctx.db
+        .record_browser_post(row, days)
+        .await
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// After the action: when it was a send, read the screen again (for the time the screen's pace allows), write a
+/// confirmed send in the log, and say what happened. Returns the newest look and the line to add to the result.
+pub(crate) async fn after(s: &Screen, ctx: &ToolContext, mut seen: Seen) -> (Seen, Option<String>) {
+    let Some(p) = lock(&s.posting().sending).remove(&ctx.bot_id) else {
+        return (seen, None);
+    };
+    if p.key.is_empty() {
+        return (seen, Some(pw::NO_ADDRESS.to_owned()));
+    }
+    let end = Instant::now() + s.confirm_wait();
+    let verdict = loop {
+        let v = judge(&seen, &p);
+        if v == Verdict::Sent || Instant::now() >= end {
+            break v;
+        }
+        tokio::time::sleep(POLL).await;
+        match s.settled().await {
+            Ok(shot) => seen = s.see(ctx, shot).await,
+            Err(_) => break v,
+        }
+    };
+    let line = match verdict {
+        Verdict::Left => pw::NOT_SENT.to_owned(),
+        Verdict::Nothing => pw::UNCONFIRMED.to_owned(),
+        Verdict::Sent => {
+            lock(&s.posting().drafts).remove(&ctx.bot_id);
+            match record(ctx, &p).await {
+                Ok(()) => pw::sent_ok(&p.key),
+                Err(e) => pw::log_failed(&e),
+            }
+        }
+    };
+    (seen, Some(line))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // FR-br-16
+    #[test]
+    fn a_send_is_a_send_word_or_ctrl_enter() {
+        for w in ["送出", " Reply ", "POST", "發布", "張貼"] {
+            assert!(send_word(w), "{w}");
+        }
+        for w in ["Reply all", "取消", "", "Cancel"] {
+            assert!(!send_word(w), "{w}");
+        }
+        for k in ["ctrl+Enter", "Ctrl+Return", "cmd+enter", "ctrl+shift+Enter"] {
+            assert!(send_key(k), "{k}");
+        }
+        for k in ["Enter", "ctrl+s", "shift+Enter", "ctrl+a"] {
+            assert!(!send_key(k), "{k}");
+        }
+    }
+
+    // FR-br-17
+    #[test]
+    fn the_address_bar_becomes_the_key_the_browser_log_uses() {
+        assert_eq!(
+            post_key("https://www.Threads.net/@a/post/X1/?utm_source=q#c"),
+            "threads.net/@a/post/X1"
+        );
+        assert_eq!(post_key("threads.net/@a/post/X1"), "threads.net/@a/post/X1");
+        assert_eq!(
+            post_key("localhost:8080/p?b=2&a=1&fbclid=z"),
+            "localhost:8080/p?a=1&b=2"
+        );
+        assert_eq!(post_key("search words"), "");
+        assert_eq!(post_key(""), "");
+    }
+}
