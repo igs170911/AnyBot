@@ -38,6 +38,7 @@ mod providers;
 mod push;
 #[cfg(test)]
 mod read_perf_tests;
+mod search_index;
 mod secrets;
 mod send_words;
 mod settings;

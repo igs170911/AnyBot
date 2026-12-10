@@ -57,6 +57,7 @@ impl Db {
         let mut write_conn = Connection::open(&path)?;
         migrate::set_pragmas(&write_conn)?;
         crate::pack::register(&write_conn)?;
+        crate::search_index::rebuild_if_missing(&mut write_conn, version)?;
         crate::tasks::backfill(&mut write_conn)?;
         Ok(Self {
             inner: Arc::new(Inner {
