@@ -33,6 +33,29 @@ export type MemoryStats = {
   meaning?: MeaningState;
 };
 
+/** Which model makes the vectors of search by meaning (FR-mem-10). */
+export type EmbedSource = "builtin" | "ollama" | "openai";
+
+export type EmbedChoice = {
+  source: EmbedSource;
+  /** The saved model service of a remote source; 0 for none. */
+  provider: number;
+  model: string;
+};
+
+export type EmbedState = EmbedChoice & {
+  meaning: MeaningState;
+  /** The name of the model in use. */
+  using: string;
+  /** Which model made the stored vectors, and how many. */
+  vectors: { model: string; count: number }[];
+};
+
+/** What the test of a model found: its vector size and one call's time, or why not. */
+export type EmbedTest =
+  | { ok: true; dim: number; ms: number }
+  | { ok: false; kind: string; error: string };
+
 export type MeaningState = {
   state: "waiting" | "fetching" | "indexing" | "ready" | "failed";
   done?: number;
@@ -210,6 +233,11 @@ export const memoryApi = {
   /** The search test bench: what `q` finds, step by step. */
   probe: (q: string, bot?: number) =>
     request<ProbeResult>("POST", "/memory/probe", { q, bot }),
+  embedder: () => request<EmbedState>("GET", "/memory/embedder"),
+  setEmbedder: (c: EmbedChoice) =>
+    request<EmbedState>("PUT", "/memory/embedder", c),
+  testEmbedder: (c: EmbedChoice) =>
+    request<EmbedTest>("POST", "/memory/embedder/test", c),
   merge: (keep: number, drop: number) =>
     request<NoteSummary>("POST", "/memory/merge", { keep, drop }),
 };

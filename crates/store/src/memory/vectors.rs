@@ -102,6 +102,18 @@ impl Db {
         .await
     }
 
+    /// The models that have vectors, with how many each.
+    pub async fn memory_vector_models(&self) -> Result<Vec<(String, i64)>> {
+        self.read(|c| {
+            let mut st = c.prepare(
+                "SELECT model, COUNT(*) FROM chunk_vectors GROUP BY model ORDER BY model",
+            )?;
+            let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+        .await
+    }
+
     /// How many chunks of live notes have a vector of `model`, and how many there are.
     pub async fn memory_vector_count(&self, model: &str) -> Result<(i64, i64)> {
         let model = model.to_owned();

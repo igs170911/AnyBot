@@ -41,6 +41,7 @@ import { Skeleton } from "../../ui/Skeleton";
 import { Tag } from "../../ui/Tag";
 import { TextField } from "../../ui/TextField";
 import { saving } from "../../ui/toastStore";
+import { EmbedSection } from "./EmbedSection";
 import { MemoryFilters } from "./MemoryFilters";
 import { Probe } from "./Probe";
 import { Suggestions } from "./Suggestions";
@@ -352,6 +353,7 @@ export function MemoryPage({ bot: wanted }: { bot?: number }) {
         </div>
       )}
       <Probe bot={where?.side === "own" ? where.bot : undefined} />
+      <EmbedSection />
     </Page>
   );
 }

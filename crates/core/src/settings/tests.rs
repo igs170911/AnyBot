@@ -130,5 +130,24 @@ fn the_cut_settings_are_not_in_the_list() {
     for key in CUT_SETTINGS {
         assert!(find(key).is_none(), "{key}");
     }
-    assert_eq!(SETTINGS.len(), 39);
+    assert_eq!(SETTINGS.len(), 42);
+}
+
+// FR-mem-10
+#[test]
+fn the_embedding_source_is_one_of_three_and_the_model_name_is_plain() {
+    for ok in ["builtin", "ollama", "openai"] {
+        assert_eq!(validate("memory.embed.source", &json!(ok)), Ok(()));
+    }
+    assert!(validate("memory.embed.source", &json!("cloud")).is_err());
+    assert_eq!(validate("memory.embed.model", &json!("bge-m3")), Ok(()));
+    assert!(validate("memory.embed.model", &json!("a\nb")).is_err());
+    assert!(validate("memory.embed.model", &json!("x".repeat(201))).is_err());
+    assert!(validate("memory.embed.provider", &json!(-1)).is_err());
+    // the key is never a setting: only the provider's id is
+    assert!(
+        SETTINGS
+            .iter()
+            .all(|d| !d.key.starts_with("memory.embed.") || !d.key.contains("key"))
+    );
 }

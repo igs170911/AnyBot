@@ -176,7 +176,7 @@ crates/
   embed/     記憶的內建嵌入模型：Embedder 介面的本機實作（tract 跑 ONNX、tokenizers），模型第一次用到時用 update 的下載核對（`fetch_pinned`）抓（釘版本＋sha256）；只依賴 tools／update
   memory/    記憶：筆記切段、全文搜尋（OpenCC＋兩字一組）、recall/remember/update_note/forget、背景整理（curate）和每日日誌
   agent/     對話引擎：討論串投影、組 prompt、跑一輪（串流、停止、後備模型、插話、群組）
-  provider/  模型服務
+  provider/  模型服務（含記憶換用遠端嵌入模型的 `RemoteEmbed`：Ollama `/api/embed`、OpenAI 相容 `/embeddings`；`Embedder` 介面由 server 的 `memory_embed.rs` 實作，借用已存的服務，金鑰不另存）
     src/<協定>/                openai/、anthropic/、acp/，各自一個資料夾
     src/bin/fake_acp_agent.rs  測試用的假外接 Agent
     tests/fixtures/            錄好的回應

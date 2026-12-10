@@ -22,6 +22,7 @@ mod machine_update;
 mod machines;
 mod mcp;
 mod memory;
+mod memory_embed;
 mod memory_map;
 mod memory_probe;
 mod needs;
@@ -68,6 +69,7 @@ pub fn router(state: AppState) -> Router<AppState> {
         .merge(screen::routes())
         .merge(memory::routes())
         .merge(memory_probe::routes())
+        .merge(memory_embed::routes())
         .merge(memory_map::routes())
         .merge(face_presets::routes())
         .merge(files::routes())
