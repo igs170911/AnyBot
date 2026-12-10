@@ -93,6 +93,8 @@ export const chat: Messages["chat"] = {
     more: "More emoji",
     mine: "Your reaction; click to remove",
     remove: "Remove reaction {e}",
+    bot: "The Bot's reaction",
+    botReacted: "The Bot reacted {e}",
   },
   select: {
     label: "Select text",

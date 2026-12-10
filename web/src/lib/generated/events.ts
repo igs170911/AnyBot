@@ -6,7 +6,7 @@ export type ChatUserBody = { text: string; attachments?: { id: string; name: str
 export type ChatImportedBody = { role: "user" | "bot"; text: string; at: number; tools?: string[] | null };
 /** `chat.notice` (v1): a line of the chat itself */
 export type ChatNoticeBody = { text: string };
-/** `chat.reaction` (v1): an emoji put on or taken off an answer */
+/** `chat.reaction` (v1): an emoji put on or taken off an answer (the person's) or a message of the person (the Bot's, actor bot) */
 export type ChatReactionBody = { target_seq: number; emoji: string; on: boolean };
 /** `interject.queued` (v1): a message waiting for the running turn */
 export type InterjectQueuedBody = { text: string; now: boolean; attachments?: { id: string; name: string; bytes: number; image: boolean; mime: string; inbox?: string }[] | null; canvas?: { id: number; name: string } | null };
@@ -138,6 +138,8 @@ export type AuthPasswordResetBody = { devices_logged_out: number; where: string 
 export type AuthPasswordChangedBody = { device_id: string; devices_logged_out: number };
 /** `system.restart` (v1): someone asked AnyBot to start again */
 export type SystemRestartBody = Record<string, never>;
+/** `system.disk_full` (v1): the disk was full and the Bots were paused; written when writes worked again (since_ms: when it began) */
+export type SystemDiskFullBody = { since_ms: number };
 /** `machine.changed` (v1): a machine paired, went online or offline, was renamed or removed (id 0: a new one) */
 export type MachineChangedBody = { id: number };
 /** `mcp.changed` (v1): an MCP server was added, changed, switched on or off, given to other Bots or removed */
@@ -258,6 +260,7 @@ export type EventBodies = {
   "auth.password_reset": AuthPasswordResetBody;
   "auth.password_changed": AuthPasswordChangedBody;
   "system.restart": SystemRestartBody;
+  "system.disk_full": SystemDiskFullBody;
   "machine.changed": MachineChangedBody;
   "mcp.changed": McpChangedBody;
   "backup.done": BackupDoneBody;
@@ -357,6 +360,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.password_reset": 1,
   "auth.password_changed": 1,
   "system.restart": 1,
+  "system.disk_full": 1,
   "machine.changed": 1,
   "mcp.changed": 1,
   "backup.done": 1,

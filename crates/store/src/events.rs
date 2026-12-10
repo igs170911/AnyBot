@@ -68,7 +68,7 @@ pub struct Event {
     pub data: NewEvent,
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
@@ -79,7 +79,7 @@ pub(crate) const COLUMNS: &str =
     "seq, at_ms, bot_id, thread_id, turn_id, step, kind, actor, body, v, client_id";
 
 /// Returns the seq and whether a new row was written.
-fn insert(conn: &mut Connection, e: &NewEvent) -> Result<(u64, bool)> {
+pub(crate) fn insert(conn: &mut Connection, e: &NewEvent) -> Result<(u64, bool)> {
     let tx = conn.transaction()?;
     let out = insert_in(&tx, e)?;
     tx.commit()?;

@@ -44,6 +44,10 @@ impl Agent {
     /// Like [`Agent::start`]; the first turn replaces the answer of turn `regen`.
     pub(crate) fn start_with(&self, thread: &Thread, regen: Option<i64>) {
         self.watch_jobs();
+        // nothing starts that cannot be recorded (the caller's own write came first)
+        if self.ensure_writable().is_err() {
+            return;
+        }
         let limit = self.tuning().max_threads;
         let active = self.activate(thread.id, regen);
         let go = {

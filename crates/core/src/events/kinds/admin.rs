@@ -10,7 +10,7 @@ const BOT_FIELDS: super::super::Ty = Ts(
 );
 const MODELS: super::super::Ty = Ts("{ provider_id: number; model: string; thinking: string }[]");
 
-pub(super) const ADMIN: [EventDef; 55] = [
+pub(super) const ADMIN: [EventDef; 56] = [
     ev(
         "setting.changed",
         "a setting changed",
@@ -189,6 +189,11 @@ pub(super) const ADMIN: [EventDef; 55] = [
         &[f("device_id", Str), f("devices_logged_out", Int)],
     ),
     ev("system.restart", "someone asked AnyBot to start again", &[]),
+    ev(
+        "system.disk_full",
+        "the disk was full and the Bots were paused; written when writes worked again (since_ms: when it began)",
+        &[f("since_ms", Int)],
+    ),
     ev(
         "machine.changed",
         "a machine paired, went online or offline, was renamed or removed (id 0: a new one)",

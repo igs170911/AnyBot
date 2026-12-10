@@ -111,6 +111,18 @@ pub fn ask_not_shown(why: &str) -> String {
     format!("問題卡沒顯示出來（{why}），再叫一次。")
 }
 
+pub const REACT_DESC: &str = "用表情符號回應使用者最新一則訊息（如 👍 ❤️ 🎉 🙏 👀）。";
+pub const REACT_DONE: &str = "已回應。";
+pub const REACT_NO_MESSAGE: &str = "這段對話還沒有使用者的訊息。";
+
+pub fn react_bad_emoji(all: &str) -> String {
+    format!("只能用這些表情：{all}")
+}
+
+pub fn react_failed(why: &str) -> String {
+    format!("沒回應成功（{why}）。")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

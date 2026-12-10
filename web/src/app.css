@@ -346,6 +346,21 @@ button {
   border-bottom: 1px solid var(--amber);
 }
 
+.disk-full {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
+  background: var(--st-error);
+  color: var(--paper);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
 .diag summary {
   cursor: pointer;
   color: var(--sub);

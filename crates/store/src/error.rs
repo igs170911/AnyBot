@@ -133,6 +133,9 @@ pub enum Error {
     /// A skill was refused; a coded string (`anybot_core::coded`) that says why.
     #[error("{}", anybot_core::flat(.0))]
     Skill(String),
+    /// A write was refused for lack of disk space (wiki 11); nothing is written until it works again.
+    #[error("{}", msg("disk_full", &[]))]
+    DiskFull,
     /// The writer thread is gone.
     #[error("writer thread is not running")]
     WriterGone,

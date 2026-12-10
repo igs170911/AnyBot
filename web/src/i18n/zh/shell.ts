@@ -19,6 +19,7 @@ export const shell = {
     unread: "有新回覆",
   },
   reconnecting: "重新連線中…",
+  diskFull: "磁碟空間不足，Bot 已暫停",
   you: {
     name: "你",
     notify: "通知",

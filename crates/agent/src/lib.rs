@@ -16,6 +16,7 @@ mod interject;
 mod jobs;
 mod looping;
 mod manage;
+mod pause;
 mod projection;
 mod prompt;
 mod prompt_blobs;

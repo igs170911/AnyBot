@@ -1,5 +1,6 @@
 //! The database handle: open, migrate, and run work on the writer or readers.
 
+mod disk;
 mod migrate;
 mod writer;
 
@@ -27,6 +28,7 @@ pub(crate) struct Inner {
     path: PathBuf,
     version: u32,
     writer: Writer,
+    disk: disk::Disk,
     readers: Readers,
     pub(crate) notify: tokio::sync::broadcast::Sender<u64>,
     /// Goes up by one after every committed change to the notes (see [`Db::memory_generation`]).
@@ -51,6 +53,7 @@ impl Db {
         Ok(Self {
             inner: Arc::new(Inner {
                 writer: Writer::start(write_conn)?,
+                disk: disk::Disk::new(),
                 readers: Readers::new(path.clone()),
                 notify: tokio::sync::broadcast::channel(1024).0,
                 memory_gen: tokio::sync::watch::channel(0).0,
@@ -71,12 +74,16 @@ impl Db {
     }
 
     /// Run `f` on the single write connection, in order with all other writes.
+    /// While the disk is full nothing is written: the answer is [`Error::DiskFull`].
     pub(crate) async fn write<T, F>(&self, f: F) -> Result<T>
     where
         T: Send + 'static,
         F: FnOnce(&mut Connection) -> Result<T> + Send + 'static,
     {
-        self.inner.writer.run(f).await
+        if self.disk_full() {
+            return Err(Error::DiskFull);
+        }
+        self.write_checked(f).await
     }
 
     /// Run `f` on a read-only connection.

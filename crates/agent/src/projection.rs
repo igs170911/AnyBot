@@ -99,6 +99,10 @@ pub enum Item {
         /// The Bot that asked this one (`ask_bot`): the message is its question.
         #[ts(optional = nullable)]
         asked_by: Option<AskedBy>,
+        /// Emoji the Bot put on this message (FR-chat-18), in the order it added them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        bot_reactions: Vec<String>,
     },
     /// A reply of the Bot.
     Bot {
@@ -272,6 +276,7 @@ pub fn project(events: &[Event]) -> Vec<Item> {
                 attachments: attachments_of(&body(e)),
                 memory: Vec::new(),
                 asked_by: asked_by_of(&body(e)),
+                bot_reactions: Vec::new(),
             });
             continue;
         }

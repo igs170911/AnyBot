@@ -129,6 +129,7 @@ export function Messages(props: {
                 // the answer shows it in its 「看過程」; a message nobody answered keeps it
                 memory={answered(items, at) ? undefined : i.memory}
                 askedBy={i.asked_by}
+                botReactions={i.bot_reactions}
                 seq={i.seq}
                 ops={ops}
                 noReply={at === last && !!ops?.idle && pending.length === 0}

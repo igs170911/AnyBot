@@ -58,7 +58,7 @@ fn a_new_toolbox_is_empty_and_the_default_one_has_the_builtins() {
     assert!(names(&Toolbox::empty()).is_empty());
     assert_eq!(
         names(&Toolbox::default()),
-        ["ask_user", "now", "wait", "work_notes"]
+        ["ask_user", "now", "react", "wait", "work_notes"]
     );
 }
 
@@ -78,7 +78,7 @@ fn with_tools_adds_a_whole_set_and_find_misses_unknown_names() {
     let b = Toolbox::default().with_tools(set);
     assert_eq!(
         names(&b),
-        ["a", "ask_user", "b", "now", "wait", "work_notes"]
+        ["a", "ask_user", "b", "now", "react", "wait", "work_notes"]
     );
     assert!(b.find("nope").is_none());
     assert_eq!(b.find("wait").unwrap().name(), "wait");
@@ -176,7 +176,7 @@ async fn offered_tools_carry_the_notes_of_the_tools_that_are_also_offered() {
     let names: Vec<&str> = offered.iter().map(|t| t.name()).collect();
     assert_eq!(
         names,
-        ["now", "wait", "work_notes", "ask_user"],
+        ["now", "wait", "work_notes", "react", "ask_user"],
         "registration order is kept"
     );
 }

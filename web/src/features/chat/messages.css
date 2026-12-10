@@ -425,3 +425,8 @@
     min-height: var(--field-h);
   }
 }
+
+/* the Bot's pills sit under the person's message, on its side, and are not the person's accent */
+.reacts.bot {
+  justify-content: flex-end;
+}

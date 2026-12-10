@@ -113,6 +113,7 @@ export const err: Messages["err"] = {
   card_answered: "This card no longer needs an answer",
   file_too_big: "“{name}” is over 50 MB",
   bot_name_taken: "A Bot called {name} already exists",
+  disk_full: "Disk space is low. The Bots are paused.",
   too_many_models: "At most one main model and three fallbacks",
   no_such_provider: "Service {id} not found",
   provider_in_use:
