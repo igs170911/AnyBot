@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { type Key, useT } from "../../../i18n";
+import { getLang, type Key, useT } from "../../../i18n";
 import { api, type JobRow } from "../../../lib/api";
 import { FieldRow } from "../../../ui/FieldRow";
 
 const KINDS = ["flow", "backup", "update_check"];
 
 function when(ms: number): string {
-  return new Date(ms).toLocaleString();
+  return new Date(ms).toLocaleString(getLang());
 }
 
 /** 「背景工作」: the job table, each job's next run and last result (ARCH-8), read only. */

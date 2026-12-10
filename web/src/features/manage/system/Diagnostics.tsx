@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useT } from "../../../i18n";
+import { getLang, useT } from "../../../i18n";
 import { ApiError, api, type Runtime } from "../../../lib/api";
 import { freshId, useEvents } from "../../../lib/eventStream";
 import { Button } from "../../../ui/Button";
@@ -68,7 +68,9 @@ export function Diagnostics() {
     try {
       await api.testEvent(
         freshId(),
-        t("system.diag.test", { time: new Date().toLocaleTimeString() }),
+        t("system.diag.test", {
+          time: new Date().toLocaleTimeString(getLang()),
+        }),
       );
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t("system.diag.sendFailed"));
