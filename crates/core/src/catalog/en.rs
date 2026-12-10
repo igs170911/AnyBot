@@ -149,6 +149,7 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.card_answered", "This card no longer needs an answer"),
     ("err.file_too_big", "“{name}” is over 50 MB"),
     ("err.bot_name_taken", "A Bot called {name} already exists"),
+    ("err.disk_full", "Disk space is low. The Bots are paused."),
     (
         "err.too_many_models",
         "At most one main model and three fallbacks",

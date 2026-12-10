@@ -99,6 +99,7 @@ export const err = {
   card_answered: "這張卡已經不用回答了",
   file_too_big: "「{name}」超過 50 MB",
   bot_name_taken: "已經有叫 {name} 的 Bot",
+  disk_full: "磁碟空間不足，Bot 已暫停",
   too_many_models: "最多一個主要模型加三個備援",
   no_such_provider: "找不到服務 {id}",
   provider_in_use: "這些 Bot 還在用這個服務：{bots}。先幫它們換模型",

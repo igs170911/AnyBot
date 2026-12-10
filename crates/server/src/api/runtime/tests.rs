@@ -69,3 +69,40 @@ async fn the_database_check_says_it_is_sound() {
     assert_eq!(r.status, StatusCode::OK);
     assert_eq!(r.json, json!({"ok": true, "problems": []}));
 }
+
+// wiki 11 「磁碟滿了」
+#[tokio::test]
+async fn a_full_disk_is_reported_and_new_messages_are_refused_with_a_code() {
+    let (mut c, state) = signed_in("runtime-disk").await;
+    let r = c.get("/api/system/disk").await;
+    assert_eq!(r.json["full"], false);
+    let b = c.post("/api/bots", json!({"name": "小聊"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let t = c.get(&format!("/api/bots/{b}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    state.db().simulate_disk_full(true);
+    let _ = state
+        .db()
+        .append(anybot_store::NewEvent::new(
+            "chat.notice",
+            "bot",
+            "{\"text\":\"x\"}",
+        ))
+        .await;
+    let r = c.get("/api/system/disk").await;
+    assert_eq!(r.json["full"], true);
+    let r = c
+        .post(
+            &format!("/api/threads/{t}/messages"),
+            json!({"text": "嗨", "client_id": "a"}),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::SERVICE_UNAVAILABLE, "{:?}", r.json);
+    assert_eq!(r.json["code"], "disk_full");
+    state.db().simulate_disk_full(false);
+    assert!(state.db().probe_disk().await);
+    let r = c.get("/api/system/disk").await;
+    assert_eq!(r.json["full"], false);
+}

@@ -189,6 +189,7 @@ impl ApiError {
                 "mcp_name_taken",
                 vec![("name", n.clone())],
             ),
+            E::DiskFull => (StatusCode::SERVICE_UNAVAILABLE, "disk_full", vec![]),
             E::BadAttachment => (StatusCode::BAD_REQUEST, "attachment_id_bad", vec![]),
             E::BadTarget(d) => (
                 StatusCode::BAD_REQUEST,

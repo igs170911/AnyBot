@@ -95,6 +95,8 @@ export const systemApi = {
   dbCheck: () =>
     request<{ ok: boolean; problems: string[] }>("POST", "/system/db-check"),
   storage: () => request<Storage>("GET", "/system/storage"),
+  /** Whether writes hit a full disk, so the Bots are paused (they start again by themselves). */
+  disk: () => request<{ full: boolean }>("GET", "/system/disk"),
   /** Which first-run step is next; `null` when set up. Needs no login. */
   setupStep: () =>
     request<{ step: 1 | 2 | 3 | null }>("GET", "/setup").then((r) => r.step),

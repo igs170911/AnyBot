@@ -10,6 +10,7 @@ import { startTabAlert } from "../../lib/tabAlert";
 import { applyLook, LOOKS, type LookName } from "../../theme/looks";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
 import { ChatShell, type RailSlots } from "./ChatShell";
+import { DiskBanner } from "./DiskBanner";
 import { ReconnectBar } from "./ReconnectBar";
 import { UpdateBanner } from "./UpdateBanner";
 
@@ -72,6 +73,7 @@ export function Shell(props: {
   useSettingSync((c) => c.key.startsWith("appearance."), looks);
   return (
     <>
+      <DiskBanner />
       <ReconnectBar />
       <UpdateBanner />
       {route.page === "manage" ? (

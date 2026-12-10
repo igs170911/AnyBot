@@ -54,7 +54,7 @@ const CHAT: [EventDef; 7] = [
     ),
     ev(
         "chat.reaction",
-        "an emoji put on or taken off an answer",
+        "an emoji put on or taken off an answer (the person's) or a message of the person (the Bot's, actor bot)",
         &[f("target_seq", Int), f("emoji", Str), f("on", Bool)],
     ),
     ev(

@@ -1,6 +1,7 @@
-//! `/api/system/runtime`, `/api/system/timezones`, `/api/system/restart` and
-//! `/api/system/db-check`: this run of AnyBot, the time zones to pick from,
-//! starting it again, and the database checking itself (FR-set-14, 18, 28).
+//! `/api/system/runtime`, `/api/system/timezones`, `/api/system/restart`,
+//! `/api/system/db-check` and `/api/system/disk`: this run of AnyBot, the time
+//! zones to pick from, starting it again, the database checking itself and
+//! whether the disk is full (FR-set-14, 18, 28).
 
 #[cfg(test)]
 mod tests;
@@ -20,6 +21,7 @@ pub fn routes() -> Router<AppState> {
         .route("/system/timezones", get(timezones))
         .route("/system/restart", post(restart))
         .route("/system/db-check", post(db_check))
+        .route("/system/disk", get(disk))
 }
 
 /// The version, how long it has run, and where it really listens (`null`
@@ -49,6 +51,12 @@ async fn restart(State(state): State<AppState>) -> Result<Json<Value>, ApiError>
     log(&state, "system.restart", json!({})).await?;
     state.run().request_restart();
     Ok(Json(json!({ "ok": true })))
+}
+
+/// Whether writes hit a full disk, so the Bots are paused (wiki 11); the page
+/// shows a red bar until this turns `false` by itself.
+async fn disk(State(state): State<AppState>) -> Json<Value> {
+    Json(json!({ "full": state.db().disk_full() }))
 }
 
 /// SQLite's integrity check: `problems` is empty when the database is sound.

@@ -21,6 +21,7 @@ export const shell: Messages["shell"] = {
     unread: "New reply",
   },
   reconnecting: "Reconnecting…",
+  diskFull: "Disk space is low. The Bots are paused.",
   you: {
     name: "You",
     notify: "Notifications",

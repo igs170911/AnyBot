@@ -3,6 +3,7 @@
 mod api;
 mod auth;
 mod backup;
+mod disk;
 mod error;
 mod flow_hands;
 mod gateway;
@@ -128,6 +129,9 @@ pub async fn serve(
     // the memory's vectors are made in the background once there are notes (FR-mem-10)
     state.meaning_arc().start();
     tokio::spawn(machine_events(state.clone()));
+    // a full disk stops the Bots, and writes are tried again until one works
+    tokio::spawn(state.agent().clone().pause_while_disk_full());
+    tokio::spawn(disk::retry_while_full(state.clone()));
     tokio::spawn(daily_tls_upkeep(state.clone()));
     tokio::spawn(push::run(state.clone()));
     tokio::spawn(logs::trace_turns(state.clone()));

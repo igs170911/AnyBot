@@ -13,6 +13,7 @@ impl Agent {
     /// failed) answer. In a group chat that is the last member's answer of
     /// the last round: only that member answers again.
     pub async fn regenerate(&self, thread_id: i64) -> Result<()> {
+        self.ensure_writable()?;
         let thread = self.thread(thread_id).await?;
         self.settle(thread_id).await;
         let l = self.lock_of(thread_id);

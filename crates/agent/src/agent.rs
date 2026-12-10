@@ -187,6 +187,11 @@ impl Agent {
             .clone()
     }
 
+    /// The threads that run or wait for a turn.
+    pub(crate) fn active_ids(&self) -> Vec<i64> {
+        lock(&self.inner.active).keys().copied().collect()
+    }
+
     pub(crate) fn active(&self, thread_id: i64) -> Option<Arc<Active>> {
         lock(&self.inner.active).get(&thread_id).cloned()
     }

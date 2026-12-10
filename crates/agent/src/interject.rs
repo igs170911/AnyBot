@@ -80,6 +80,7 @@ impl Agent {
         files: Vec<Value>,
         canvas: Option<Value>,
     ) -> Result<SendOutcome> {
+        self.ensure_writable()?;
         let thread = self.thread(thread_id).await?;
         // any message, an interjection too, lifts this thread's refusals (FR-gate-16)
         self.toolbox().gate().user_spoke(thread_id);
