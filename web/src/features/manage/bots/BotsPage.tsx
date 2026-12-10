@@ -4,6 +4,8 @@ import { ChatFace } from "../../../avatar/ChatFace";
 import { t, useT } from "../../../i18n";
 import { ApiError, api, type Bot } from "../../../lib/api";
 import { go } from "../../../lib/router";
+import { BotFilter } from "../../shell/BotFilter";
+import { FILTER_FROM, matchBots } from "../../shell/railState";
 import { BotPage } from "./BotPage";
 import { NewBotDialog } from "./NewBotDialog";
 import "./bots.css";
@@ -19,6 +21,7 @@ function Grid({ openNew }: { openNew: boolean }) {
   const [gone, setGone] = useState<Bot[]>([]);
   const [adding, setAdding] = useState(openNew);
   const [error, setError] = useState("");
+  const [q, setQ] = useState("");
 
   const reload = useCallback(async () => {
     try {
@@ -52,9 +55,12 @@ function Grid({ openNew }: { openNew: boolean }) {
       }
     >
       {error && <p className="msg bad">{error}</p>}
+      {bots && bots.length > FILTER_FROM && (
+        <BotFilter value={q} onChange={setQ} />
+      )}
       {bots && (
         <ul className="bot-grid">
-          {bots.map((b) => (
+          {matchBots(bots, q).map((b) => (
             <li key={b.id}>
               <TileCard name={b.name} href={`#/manage/bot/${b.id}`}>
                 <ChatFace bot={b} bots={bots} scale={5} />

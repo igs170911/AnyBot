@@ -159,3 +159,25 @@ describe("NewBotDialog", () => {
     expect(window.location.hash).not.toContain("bot/");
   });
 });
+
+describe("BotsPage search", () => {
+  // FR-bot-2
+  it("more_than_eight_bots_show_a_box_that_matches_name_or_description", async () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({
+      ...ANN,
+      id: 100 + i,
+      name: `Bot${i}`,
+      description: i === 4 ? "reads invoices" : "",
+    }));
+    fakeApi({
+      "GET /bots": (_b: unknown, _p: unknown, url: URL) => ({
+        bots: url.searchParams.get("deleted") ? [] : many,
+      }),
+    });
+    render(<BotsPage />);
+    const box = await screen.findByLabelText(t("shell.filter"));
+    fireEvent.change(box, { target: { value: "INVOICE" } });
+    expect(screen.getByText("Bot4")).toBeTruthy();
+    expect(screen.queryByText("Bot3")).toBeNull();
+  });
+});

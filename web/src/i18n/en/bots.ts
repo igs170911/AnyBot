@@ -3,6 +3,8 @@ import type { Messages } from "../zh-TW";
 export const bots: Messages["bots"] = {
   defaultAll: "Defaults for all Bots",
   name: "Name",
+  description: "Description",
+  descriptionHint: "One line on what this Bot does (200 characters max)",
   face: "Edit face",
   more: "More",
   unpin: "Unpin",

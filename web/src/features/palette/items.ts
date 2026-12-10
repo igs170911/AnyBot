@@ -24,7 +24,17 @@ export const GROUP_LABEL: Record<Item["group"], Key> = {
 
 const RECENT_BOTS = 5;
 
-/** Bots by name; with no query the most recently active few. */
+/** Name matches first, then description-only matches. */
+function byNameThenDescription(query: string, bots: Bot[]): Bot[] {
+  const named = rank(query, bots, (b) => b.name);
+  const seen = new Set(named);
+  const described = rank(query, bots, (b) => b.description).filter(
+    (b) => !seen.has(b),
+  );
+  return [...named, ...described];
+}
+
+/** Bots by name or description; with no query the most recently active few. */
 export function botItems(
   bots: Bot[],
   query: string,
@@ -36,7 +46,7 @@ export function botItems(
       ? [...live]
           .sort((a, b) => (b.last_active_ms ?? 0) - (a.last_active_ms ?? 0))
           .slice(0, RECENT_BOTS)
-      : rank(query, live, (b) => b.name);
+      : byNameThenDescription(query, live);
   return shown.map((b) => ({
     key: `bot${b.id}`,
     group: "bot",

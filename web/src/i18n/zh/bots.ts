@@ -2,6 +2,8 @@
 export const bots = {
   defaultAll: "所有 Bot 的預設",
   name: "名字",
+  description: "描述",
+  descriptionHint: "一句話說這個 Bot 做什麼（最多 200 字）",
   face: "捏臉",
   more: "更多",
   unpin: "取消釘選",
