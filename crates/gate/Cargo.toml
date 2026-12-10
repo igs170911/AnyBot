@@ -17,5 +17,7 @@ sha2 = "=0.10.9"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros"] }
 
 [dev-dependencies]
+# property tests of the invariants (docs/INVARIANTS.md)
+proptest = { version = "=1.11.0", default-features = false, features = ["std"] }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }

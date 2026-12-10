@@ -85,6 +85,12 @@ fn mac(key: &[u8], data: &[u8]) -> Vec<u8> {
     outer.finalize().to_vec()
 }
 
+/// A field written in hex, as text.
+fn text_of(hexed: &str) -> Result<String, PermitError> {
+    let bytes = unhex(hexed).ok_or(PermitError::Forged)?;
+    String::from_utf8(bytes).map_err(|_| PermitError::Forged)
+}
+
 fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
 }
@@ -104,9 +110,11 @@ impl Permits {
         now_ms: i64,
     ) -> Permit {
         let claims = format!(
-            "{bot_id}|{call_id}|{tool}|{}|{}",
+            "{bot_id}|{}|{}|{}|{}",
+            hex(call_id.as_bytes()),
+            hex(tool.as_bytes()),
             args_hash(args),
-            now_ms + PERMIT_TTL_MS
+            now_ms.saturating_add(PERMIT_TTL_MS)
         );
         let sig = mac(&self.key, claims.as_bytes());
         Permit::signed(format!("{}.{}", hex(claims.as_bytes()), hex(&sig)))
@@ -137,6 +145,8 @@ impl Permits {
             bot.parse().map_err(|_| PermitError::Forged)?,
             exp.parse().map_err(|_| PermitError::Forged)?,
         );
+        // call id and tool name are written in hex: they may hold any character, `|` too
+        let (call, name) = (text_of(call)?, text_of(name)?);
         if name != tool || hash != args_hash(args) {
             return Err(PermitError::WrongCall);
         }
@@ -145,8 +155,8 @@ impl Permits {
         }
         Ok(Claims {
             bot_id,
-            call_id: call.to_owned(),
-            tool: name.to_owned(),
+            call_id: call,
+            tool: name,
             expires_ms,
         })
     }
@@ -187,6 +197,9 @@ impl PermitCheck for Permits {
             .map_err(|e| e.reason().to_owned())
     }
 }
+
+#[cfg(test)]
+mod invariants_tests;
 
 #[cfg(test)]
 mod tests {
