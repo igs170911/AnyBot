@@ -97,3 +97,45 @@ fn the_report_lists_refusals_and_what_was_left() {
     let nothing = super::Report::default().markdown(Lang::En, "/old");
     assert!(!nothing.contains("ChatGPT"));
 }
+
+// wiki 22: a Bot that had skills ticked gets them ticked again once they are installed
+#[tokio::test]
+async fn an_old_bots_skill_selection_is_carried_over_by_name() {
+    let (state, old) = rig("import-skill-ticks", &Shape::default());
+    let data = state.imports().read(state.db(), &old).await.unwrap();
+    let batch = state.db().import_start(&source_of(&old)).await.unwrap();
+    let mut job = Job::new(&state, batch, &source_of(&old), Lang::ZhTw);
+    job.all(&data).await.unwrap();
+    let db = state.db();
+    let bots = db.list_bots(false).await.unwrap();
+    let master = bots.iter().find(|b| b.name == "Master").unwrap().id;
+    let other = bots.iter().find(|b| b.name != "Master").unwrap().id;
+    let ctx = |bot| anybot_store::ViewCtx {
+        bot: Some(bot),
+        device: None,
+    };
+    let (mode, _) = db
+        .get_setting("bot.skills.mode", ctx(master))
+        .await
+        .unwrap();
+    assert_eq!(mode, "selected");
+    let (mode, _) = db.get_setting("bot.skills.mode", ctx(other)).await.unwrap();
+    assert_eq!(mode, "all");
+
+    let (id, _) = job
+        .report
+        .skills_pending
+        .iter()
+        .find(|(_, n)| n == "notes-helper")
+        .unwrap();
+    assert!(db.skill_ticks_of_bot(master).await.unwrap().is_empty());
+    let installed = anybot_skills::pending::install(db, *id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        db.skill_ticks_of_bot(master).await.unwrap(),
+        [installed.skill_id]
+    );
+    assert!(db.skill_ticks_of_bot(other).await.unwrap().is_empty());
+}

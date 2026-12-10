@@ -174,6 +174,7 @@ impl Job<'_> {
     /// Each skill of the person's waits for a yes on its card (wiki 14).
     pub(super) async fn skills(&mut self, old: &Old) -> Result<(), String> {
         self.step("skills");
+        let mut staged: Vec<(String, i64)> = Vec::new();
         for s in &old.skills {
             self.tick();
             if self.found("skill", &s.name).await?.is_some() {
@@ -194,6 +195,7 @@ impl Job<'_> {
             {
                 Ok(id) => {
                     self.record("skill", &s.name, id).await?;
+                    staged.push((s.name.to_lowercase(), id));
                     self.report.skills_pending.push((id, s.name.clone()));
                     self.report.add("skills", 1);
                 }
@@ -201,6 +203,29 @@ impl Job<'_> {
                     self.report.skills_refused.push((s.name.clone(), why));
                 }
                 Err(e) => return Err(e.to_string()),
+            }
+        }
+        self.tick_skills(old, &staged).await
+    }
+
+    /// Give each imported Bot the skills it had ticked (matched by name): the ones already in
+    /// the library now, the waiting ones when the person installs them (wiki 22).
+    async fn tick_skills(&self, old: &Old, staged: &[(String, i64)]) -> Result<(), String> {
+        let db = self.db();
+        let err = |e: anybot_store::Error| e.to_string();
+        for b in &old.bots {
+            let (Some(&bot), Some(names)) = (self.bots.get(&b.id), b.skills.as_ref()) else {
+                continue;
+            };
+            for name in names {
+                if let Some(skill) = db.skill_by_name(name).await.map_err(err)? {
+                    db.skill_tick_for_bots(&[bot], skill.id)
+                        .await
+                        .map_err(err)?;
+                } else if let Some((_, id)) = staged.iter().find(|(n, _)| *n == name.to_lowercase())
+                {
+                    db.pending_add_bots(*id, vec![bot]).await.map_err(err)?;
+                }
             }
         }
         Ok(())
