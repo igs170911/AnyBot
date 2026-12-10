@@ -5,6 +5,9 @@ mod bug_props_tests;
 mod calls;
 mod drafts;
 mod list;
+mod log;
+#[cfg(test)]
+mod log_tests;
 mod manage;
 mod open;
 mod search;
@@ -13,6 +16,8 @@ mod tests;
 
 pub use calls::LastCall;
 pub use list::{BotActivity, ThreadRow};
+pub(crate) use log::Logs;
+pub use log::ThreadLog;
 pub use search::{SearchHit, TitleHit};
 
 use rusqlite::{OptionalExtension, Row, params};
@@ -184,19 +189,8 @@ impl Db {
     /// Events of a thread without the text deltas, `from <= seq < before`,
     /// oldest first.
     pub async fn thread_range(&self, thread_id: i64, from: u64, before: u64) -> Result<Vec<Event>> {
-        self.read(move |conn| {
-            let mut stmt = conn.prepare_cached(&format!(
-                "SELECT {COLUMNS} FROM events
-                 WHERE thread_id = ?1 AND seq >= ?2 AND seq < ?3 AND kind NOT IN ('text.delta', 'step.prompt')
-                 ORDER BY seq"
-            ))?;
-            let rows = stmt.query_map(
-                params![thread_id, from_seq(from), from_seq(before)],
-                from_row,
-            )?;
-            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-        })
-        .await
+        let log = self.thread_log(thread_id).await?;
+        Ok(log::range(&log.events, from, before).to_vec())
     }
 
     /// Events of one `kind` of a thread, `from <= seq <= upto`, oldest first.
@@ -225,20 +219,13 @@ impl Db {
 
     /// All events of a thread without the text deltas, oldest first.
     pub async fn thread_history(&self, thread_id: i64) -> Result<Vec<Event>> {
-        self.thread_history_upto(thread_id, u64::MAX).await
+        Ok(self.thread_log(thread_id).await?.events.to_vec())
     }
 
     /// Like [`Db::thread_history`], only events with `seq <= upto`.
     pub async fn thread_history_upto(&self, thread_id: i64, upto: u64) -> Result<Vec<Event>> {
-        self.read(move |conn| {
-            let mut stmt = conn.prepare_cached(&format!(
-                "SELECT {COLUMNS} FROM events
-                 WHERE thread_id = ?1 AND seq <= ?2 AND kind NOT IN ('text.delta', 'step.prompt') ORDER BY seq"
-            ))?;
-            let rows = stmt.query_map(params![thread_id, from_seq(upto)], from_row)?;
-            Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-        })
-        .await
+        let log = self.thread_log(thread_id).await?;
+        Ok(log::range(&log.events, 0, upto.saturating_add(1)).to_vec())
     }
 
     /// What the user said last in a thread (a message of theirs, an interjection too).

@@ -38,6 +38,7 @@
 - **INV-purge-2**：備份清理後，比最新那天舊的每天最多一份、每週最多一份、最多 4 週，總數有上限。在哪裡成立：`crates/store/src/backup/keep.rs` 的 `kept`。
 - **INV-purge-3**：已經清理過的備份再清理一次不會再少。在哪裡成立：`crates/store/src/backup/keep.rs` 的 `kept`。
 - **INV-event-6**：事件內容存進檔案（純文字或壓縮）再讀回來，跟寫進去的一字不差。在哪裡成立：`crates/store/src/pack.rs` 的 `stored`、`text`。
+- **INV-event-7**：讀一個討論串的事件（`thread_history`、`thread_range`…）時，記在記憶體裡的那份跟直接從檔案讀的一字不差：中間不管加了、改了、刪了、搬了哪些事件都一樣。在哪裡成立：`crates/store/src/threads/log.rs` 的 `Logs::read`（`thread_rewrites` 的觸發器記下改過幾次）。
 - **INV-secret-1**：不管周圍是什麼字，秘密的值和它的 base64／網址編碼／JSON 跳脫寫法，過了過濾器都不會留下（文字和 JSON 都一樣）。在哪裡成立：`crates/store/src/secrets/redact.rs` 的 `Redactor`。
 - **INV-path-1**：Bot 的工作資料夾名字不管用什麼字，都只是 `AnyBot` 底下一層普通資料夾，不會空、不會以點開頭、不會往上爬。在哪裡成立：`crates/tools/src/paths.rs` 的 `folder_name`。
 - **INV-path-2**：模型寫的任何路徑，解出來的真實路徑一定是絕對路徑，沒有 `.` 或 `..`（閘和工具看到的是同一條）。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`。

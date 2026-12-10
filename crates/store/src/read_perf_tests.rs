@@ -40,6 +40,7 @@ async fn perf_reads_and_backup() {
     let size = tree_bytes(&dir);
     let page = median(5, || db.thread_page(thread, u64::MAX, 100)).await;
     let history = median(5, || db.thread_history(thread)).await;
+    let log = median(5, || db.thread_log(thread)).await;
     let filter = || TaskFilter {
         query: Some("qqzzx".to_owned()),
         ..TaskFilter::default()
@@ -57,7 +58,7 @@ async fn perf_reads_and_backup() {
     .await;
     println!(
         "PERF reads: data folder {} MB (biggest thread {rows} rows); thread_page {page:?}; \
-         thread_history {history:?}; activity search {activity:?}; message search {chat:?}; \
+         thread_history {history:?}; thread_log {log:?}; activity search {activity:?}; message search {chat:?}; \
          note search {notes:?}; one backup {backup:?}; set of 7 backups {} MB",
         size >> 20,
         tree_bytes(&out) >> 20,
