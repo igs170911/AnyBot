@@ -5,6 +5,8 @@
 //! grams) and handed in; this file only stores it. Reads and searches are in
 //! `memory/query.rs`.
 
+#[cfg(test)]
+mod bug_props_tests;
 mod cursor;
 mod pairs;
 mod query;

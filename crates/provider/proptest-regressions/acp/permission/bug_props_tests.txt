@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 59b97bbf7be5dee34d1081376a463065a9800a1223ef117a4c02837052f98bf6 # shrinks to prefix = "mcp.anybot.", tool = "a", key = "command", value = "-", by_server = false

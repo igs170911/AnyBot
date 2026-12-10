@@ -23,6 +23,15 @@ export type Route =
     }
   | { page: "manage"; item: string; sub?: string };
 
+/** The text of a `%`-escaped part; a malformed escape (`%` alone) reads as nothing instead of throwing. */
+function unescaped(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return "";
+  }
+}
+
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (parts[0] === "manage")
@@ -39,7 +48,7 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === "live") {
     const thread = Number(parts[1]);
-    const source = decodeURIComponent(parts[2] ?? "");
+    const source = unescaped(parts[2] ?? "");
     const ok = Number.isInteger(thread) && thread > 0 && source !== "";
     return {
       page: "chat",

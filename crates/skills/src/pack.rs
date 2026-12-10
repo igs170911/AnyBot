@@ -120,6 +120,9 @@ pub fn pack(files: Vec<Incoming>) -> Result<Packed> {
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

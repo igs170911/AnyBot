@@ -4,6 +4,8 @@
 //! a power cut halfway leaves either the old data or the new, never a mix.
 
 #[cfg(test)]
+mod bug_props_tests;
+#[cfg(test)]
 mod tests;
 
 use std::path::{Path, PathBuf};

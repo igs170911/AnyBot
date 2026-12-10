@@ -5,6 +5,8 @@ mod text;
 
 pub use text::{Proposed, engine_rule};
 #[cfg(test)]
+mod bug_props_tests;
+#[cfg(test)]
 mod tests;
 
 use rusqlite::{Connection, OptionalExtension, Row, params};

@@ -209,6 +209,9 @@ pub(super) fn outcome(params: &Value, allow: bool) -> Value {
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+
+#[cfg(test)]
 mod tests {
     use serde_json::json;
 

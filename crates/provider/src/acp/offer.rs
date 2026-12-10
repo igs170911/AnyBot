@@ -61,6 +61,9 @@ pub(super) fn read_models(new: &Value) -> (Vec<String>, Option<String>, Option<S
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+
+#[cfg(test)]
 mod tests {
     use serde_json::json;
 

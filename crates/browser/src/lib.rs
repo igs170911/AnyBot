@@ -3,6 +3,8 @@
 //! here (DevTools on this machine, public web pages); nothing here listens.
 
 mod act;
+#[cfg(test)]
+mod bug_props_tests;
 mod cdp;
 mod chrome;
 mod error;

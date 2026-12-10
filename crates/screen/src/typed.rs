@@ -33,6 +33,9 @@ pub(crate) fn missing(t: &Typed, shot: &Shot) -> Option<String> {
 }
 
 #[cfg(test)]
+mod bug_props_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::backend::App;
