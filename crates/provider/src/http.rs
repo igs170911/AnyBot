@@ -6,6 +6,7 @@ use reqwest::Response;
 use serde_json::Value;
 
 use crate::error::{ErrorKind, ProviderError};
+use crate::openai::cap::names_cap;
 
 /// A failed attempt, with the server's wish for when to come back.
 pub(crate) struct Failure {
@@ -14,6 +15,10 @@ pub(crate) struct Failure {
     /// The service refused the request and named `reasoning_effort` as the
     /// problem (in `error.param` or its message).
     pub(crate) names_reasoning: bool,
+    /// The same for the output cap (`max_tokens`, `max_completion_tokens`).
+    pub(crate) names_cap: bool,
+    /// What the service said, for reading numbers out of a limit error.
+    pub(crate) said: String,
 }
 
 impl From<ProviderError> for Failure {
@@ -22,6 +27,8 @@ impl From<ProviderError> for Failure {
             err,
             retry_after: None,
             names_reasoning: false,
+            names_cap: false,
+            said: String::new(),
         }
     }
 }
@@ -68,9 +75,30 @@ pub(crate) async fn http_failure(resp: Response) -> Failure {
                 let m = m.to_ascii_lowercase();
                 m.contains("reasoning_effort") || m.contains("reasoningeffort")
             }));
+    let names_cap = matches!(status, 400 | 422) && names_cap(e["param"].as_str(), message);
     Failure {
         err,
         retry_after,
         names_reasoning,
+        names_cap,
+        said: message.unwrap_or_default().to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_failure_from_an_error_names_nothing() {
+        let f = Failure::from(ProviderError::new(ErrorKind::Temporary));
+        assert!(!f.names_reasoning && !f.names_cap && f.said.is_empty());
+    }
+
+    #[test]
+    fn the_cap_is_named_by_param_or_by_words() {
+        assert!(names_cap(Some("max_tokens"), None));
+        assert!(names_cap(None, Some("Use 'max_completion_tokens' instead")));
+        assert!(!names_cap(Some("reasoning_effort"), Some("nope")));
     }
 }

@@ -273,6 +273,114 @@ async fn xai_refusing_reasoning_effort_is_asked_again_without_it() {
     assert!(!fake.requests.lock().unwrap()[1].contains("reasoning_effort"));
 }
 
+fn refuses(param: &str) -> String {
+    format!(
+        r#"{{"error":{{"message":"Unsupported parameter: '{param}' is not supported with this model.","type":"invalid_request_error","param":"{param}","code":"unsupported_parameter"}}}}"#
+    )
+}
+
+fn sent_body(fake: &Fake, i: usize) -> Value {
+    let raw = fake.requests.lock().unwrap()[i].clone();
+    serde_json::from_str(raw.split("\r\n\r\n").nth(1).unwrap_or("{}")).unwrap_or(Value::Null)
+}
+
+// #686
+#[tokio::test]
+async fn every_call_is_capped_with_max_tokens() {
+    let fake = Fake::start(vec![Reply::sse_in_pieces(STREAM.as_bytes(), 64)]).await;
+    let events = collect(client(&fake.base, fast()).chat(&Request::ask("m", "嗨"))).await;
+    assert!(matches!(events.last(), Some(Event::Done { .. })));
+    let body = sent_body(&fake, 0);
+    assert_eq!(body["max_tokens"], OUTPUT_CAP);
+    assert!(body.get("max_completion_tokens").is_none());
+    // a caller's own limit wins
+    let mut req = Request::ask("m", "嗨");
+    req.max_tokens = Some(50);
+    collect(client(&fake.base, fast()).chat(&req)).await;
+    assert_eq!(sent_body(&fake, 1)["max_tokens"], 50);
+}
+
+#[tokio::test]
+async fn a_service_wanting_max_completion_tokens_is_asked_again_with_it() {
+    let fake = Fake::start(vec![
+        Reply::status(400, &refuses("max_tokens")),
+        Reply::sse_in_pieces(STREAM.as_bytes(), 64),
+    ])
+    .await;
+    let c = client(&fake.base, fast());
+    let req = Request::ask("o-model", "嗨");
+    let events = collect(c.chat(&req)).await;
+    assert!(
+        matches!(events.last(), Some(Event::Done { .. })),
+        "{events:?}"
+    );
+    assert_eq!(fake.hits(), 2, "the refusal is not a retry");
+    assert!(sent_body(&fake, 0).get("max_tokens").is_some());
+    let second = sent_body(&fake, 1);
+    assert_eq!(second["max_completion_tokens"], OUTPUT_CAP);
+    assert!(second.get("max_tokens").is_none());
+    // remembered: the next call goes straight to what works
+    collect(c.chat(&req)).await;
+    let third = sent_body(&fake, 2);
+    assert_eq!(third["max_completion_tokens"], OUTPUT_CAP);
+    assert!(third.get("max_tokens").is_none());
+}
+
+#[tokio::test]
+async fn a_service_refusing_both_gets_no_cap_and_is_remembered() {
+    let fake = Fake::start(vec![
+        Reply::status(400, &refuses("max_tokens")),
+        Reply::status(400, &refuses("max_completion_tokens")),
+        Reply::sse_in_pieces(STREAM.as_bytes(), 64),
+    ])
+    .await;
+    let c = client(&fake.base, fast());
+    let req = Request::ask("bare-model", "嗨");
+    let events = collect(c.chat(&req)).await;
+    assert!(
+        matches!(events.last(), Some(Event::Done { .. })),
+        "{events:?}"
+    );
+    assert_eq!(fake.hits(), 3);
+    let last = sent_body(&fake, 2);
+    assert!(last.get("max_tokens").is_none() && last.get("max_completion_tokens").is_none());
+    collect(c.chat(&req)).await;
+    let next = sent_body(&fake, 3);
+    assert!(next.get("max_tokens").is_none() && next.get("max_completion_tokens").is_none());
+    // another model of the same service is still tried with the cap
+    collect(c.chat(&Request::ask("other", "嗨"))).await;
+    assert!(sent_body(&fake, 4).get("max_tokens").is_some());
+}
+
+#[tokio::test]
+async fn a_service_with_a_lower_limit_is_asked_again_with_its_number() {
+    let said = r#"{"error":{"message":"max_tokens is too large: 32000. This model supports at most 16384 completion tokens.","param":"max_tokens"}}"#;
+    let fake = Fake::start(vec![
+        Reply::status(400, said),
+        Reply::sse_in_pieces(STREAM.as_bytes(), 64),
+    ])
+    .await;
+    let events = collect(client(&fake.base, fast()).chat(&Request::ask("small", "嗨"))).await;
+    assert!(
+        matches!(events.last(), Some(Event::Done { .. })),
+        "{events:?}"
+    );
+    assert_eq!(sent_body(&fake, 1)["max_tokens"], 16384);
+}
+
+#[tokio::test]
+async fn an_answer_cut_by_the_cap_ends_as_length() {
+    let cut = "data: {\"choices\":[{\"delta\":{\"content\":\"前半\"},\"finish_reason\":null}]}\n\ndata: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n";
+    let fake = Fake::start(vec![Reply::sse_in_pieces(cut.as_bytes(), 64)]).await;
+    let events = collect(client(&fake.base, fast()).chat(&Request::ask("m", "寫"))).await;
+    assert_eq!(
+        events.last(),
+        Some(&Event::Done {
+            reason: DoneReason::Length
+        })
+    );
+}
+
 fn tool_history() -> Request {
     let mut r = Request::ask("m", "現在幾點");
     r.tools = vec![Tool {
