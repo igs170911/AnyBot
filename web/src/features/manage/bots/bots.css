@@ -129,17 +129,6 @@
   gap: var(--s1);
 }
 
-.swatch {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-}
-
-.swatch.on {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
 .hex {
   width: 92px;
   padding: 2px var(--s1);

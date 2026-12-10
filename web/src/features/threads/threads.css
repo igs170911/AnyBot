@@ -4,36 +4,7 @@
   position: static;
 }
 
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  padding: var(--s1) var(--s1);
-  border-radius: var(--r1);
-  background: var(--paper);
-  color: var(--sub);
-}
-
-.search-box input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--ink);
-  font-size: var(--fs-body);
-}
-
 /* our own clear button replaces the browser's */
-.search-box input::-webkit-search-cancel-button {
-  appearance: none;
-}
-
-.search-clear {
-  display: inline-flex;
-  color: var(--sub);
-}
-
 /* placed by usePlacement; the results scroll inside, the box stays put */
 .search-panel {
   z-index: 30;
@@ -217,13 +188,6 @@
   position: relative;
 }
 
-.dialog-input {
-  border: 1px solid var(--line);
-  background: var(--paper);
-  border-radius: var(--r1);
-  padding: var(--s1) var(--s2);
-}
-
 /* ---- the title switcher: 「Bot ／ 對話 ▾」 and what it opens ---- */
 
 /* the popover is placed by usePlacement; on a phone the sheet takes its place */
@@ -263,27 +227,6 @@
   flex-direction: column;
   gap: var(--s1);
   min-height: 0;
-}
-
-.ts-search {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  padding: var(--s1) var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
-  background: var(--paper);
-  color: var(--sub);
-}
-
-.ts-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--ink);
-  font-size: var(--fs-body);
 }
 
 .ts-panel .threads {

@@ -335,37 +335,6 @@ button.me:hover {
   width: 212px;
 }
 
-.bot-filter {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  padding: var(--s1) var(--s2);
-  border: 1px solid var(--line);
-  border-radius: var(--r1);
-  background: var(--paper);
-  color: var(--sub);
-}
-
-.bot-filter:focus-within {
-  outline: 2px solid var(--acc);
-}
-
-.bot-filter input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--fs-body);
-}
-
-.bot-filter .icon-btn {
-  width: 24px;
-  height: 24px;
-}
-
 .bot-filter-list {
   list-style: none;
 }

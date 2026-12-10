@@ -40,25 +40,6 @@
   overflow-wrap: anywhere;
 }
 
-.reply .reply-actions {
-  display: inline-flex;
-  gap: calc(var(--s1) / 2);
-  margin-left: var(--s1);
-  vertical-align: middle;
-  opacity: 0;
-}
-
-.msg-row:hover .reply-actions,
-.reply .reply-actions:focus-within {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .reply .reply-actions {
-    opacity: 1;
-  }
-}
-
 .versions {
   display: inline-flex;
   align-items: center;
@@ -85,7 +66,6 @@
   cursor: default;
 }
 
-.retry-reply,
 .noreply button {
   display: inline-flex;
   align-items: center;
@@ -99,7 +79,6 @@
   background: var(--card);
 }
 
-.retry-reply:hover,
 .noreply button:hover {
   background: var(--raise);
 }
