@@ -81,7 +81,11 @@ impl Db {
             let mut at: HashMap<String, usize> = HashMap::new();
             let mut truncated = false;
             while let Some(r) = rows.next()? {
-                let (seq, kind, body): (i64, String, String) = (r.get(0)?, r.get(1)?, r.get(2)?);
+                let (seq, kind, body) = (
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    crate::pack::column(r, 2)?,
+                );
                 let b: Value = serde_json::from_str(&body).unwrap_or(Value::Null);
                 let call = b.get("id").and_then(Value::as_str).unwrap_or_default();
                 if kind == "tool.call" {

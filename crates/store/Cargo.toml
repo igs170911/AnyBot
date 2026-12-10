@@ -16,7 +16,7 @@ aes-gcm = "0.10.3"
 keyring = { version = "3.6.3", default-features = false, features = ["sync-secret-service", "crypto-rust", "vendored"] }
 anybot-core = { path = "../core" }
 serde_json = "1.0.145"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.37", features = ["bundled", "functions"] }
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["sync", "rt"] }
 # 24-word recovery key (BIP-39): the standard word list and checksum, so the words can be typed back in safely

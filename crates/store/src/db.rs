@@ -56,6 +56,7 @@ impl Db {
         }
         let mut write_conn = Connection::open(&path)?;
         migrate::set_pragmas(&write_conn)?;
+        crate::pack::register(&write_conn)?;
         crate::tasks::backfill(&mut write_conn)?;
         Ok(Self {
             inner: Arc::new(Inner {

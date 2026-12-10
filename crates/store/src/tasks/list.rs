@@ -71,7 +71,8 @@ pub struct TaskRow {
 }
 
 /// The text is in the task's message, or in any event between it and the next
-/// task of the thread (the text deltas and the bulky prompts are left out).
+/// task of the thread (the text deltas and the bulky prompts are left out; results kept
+/// compressed are searched through `unpack_body`).
 pub(crate) const MATCH_ANY: &str = "(t.text LIKE ? ESCAPE '\\' OR EXISTS (
     SELECT 1 FROM events e
     WHERE e.thread_id = t.thread_id AND e.seq >= t.id
@@ -79,7 +80,8 @@ pub(crate) const MATCH_ANY: &str = "(t.text LIKE ? ESCAPE '\\' OR EXISTS (
                             WHERE n.thread_id = t.thread_id AND n.id > t.id),
                            9223372036854775807)
       AND e.kind NOT IN ('text.delta', 'step.prompt')
-      AND e.body LIKE ? ESCAPE '\\'))";
+      AND CASE WHEN typeof(e.body) = 'blob' THEN unpack_body(e.body) ELSE e.body END
+          LIKE ? ESCAPE '\\'))";
 
 /// [`MATCH_ANY`] with the events found through `event_search` (`?L` the pattern, `?M` the
 /// pieces it must hold): only the events that hold every piece are read, and each is the event of
@@ -89,7 +91,8 @@ const MATCH_FOUND: &str = "(t.text LIKE ?L ESCAPE '\\' OR t.id IN (
     FROM event_search f JOIN events e ON e.seq = f.rowid
     WHERE event_search MATCH ?M
       AND e.kind NOT IN ('text.delta', 'step.prompt')
-      AND e.body LIKE ?L ESCAPE '\\'))";
+      AND CASE WHEN typeof(e.body) = 'blob' THEN unpack_body(e.body) ELSE e.body END
+          LIKE ?L ESCAPE '\\'))";
 
 /// Most pieces asked of the index: a few already leave few events to read.
 const MOST_PIECES: usize = 16;

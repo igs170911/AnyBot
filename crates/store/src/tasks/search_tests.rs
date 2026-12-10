@@ -20,6 +20,18 @@ enum Op {
     Change(usize, String),
     /// The n-th event removed.
     Remove(usize),
+    /// A long result of the running task, kept compressed.
+    Result(i64, String),
+    /// A long result written as text, as before compression existed.
+    OldResult(i64, String),
+    /// The upkeep compressing what was written as text.
+    Squeeze,
+}
+
+/// A result long enough to be kept compressed, with `w` in the middle of it.
+fn long(w: &str) -> serde_json::Value {
+    let pad = "y".repeat(2100);
+    json!({ "id": "a", "name": "shell", "outcome": "done", "text": format!("{pad}{w}{pad}") })
 }
 
 fn words() -> impl Strategy<Value = String> {
@@ -33,6 +45,9 @@ fn op() -> impl Strategy<Value = Op> {
         1 => (10i64..12, words()).prop_map(|(t, w)| Op::Piece(t, w)),
         1 => (0usize..30, words()).prop_map(|(n, w)| Op::Change(n, w)),
         1 => (0usize..30).prop_map(Op::Remove),
+        2 => (10i64..12, words()).prop_map(|(t, w)| Op::Result(t, w)),
+        1 => (10i64..12, words()).prop_map(|(t, w)| Op::OldResult(t, w)),
+        1 => Just(Op::Squeeze),
     ]
 }
 
@@ -79,6 +94,22 @@ async fn apply(db: &Db, op: Op) {
             let q = "DELETE FROM events WHERE seq = ?1 AND ?2 = ?2";
             raw(db, q, n, String::new()).await;
         }
+        Op::Result(t, w) => ev(db, t, "tool.finished", long(&w)).await,
+        Op::OldResult(t, w) => {
+            let body = long(&w).to_string();
+            db.write(move |c| {
+                Ok(c.execute(
+                    "INSERT INTO events (at_ms, bot_id, thread_id, turn_id, kind, actor, body, v)
+                     VALUES (1, 1, ?1, 1, 'tool.finished', 'bot', ?2, 1)",
+                    params![t, body],
+                )?)
+            })
+            .await
+            .unwrap();
+        }
+        Op::Squeeze => {
+            db.write(|c| crate::pack::pack_old(c, 100)).await.unwrap();
+        }
     }
 }
 
@@ -99,7 +130,8 @@ async fn scanned(db: &Db, q: &str) -> Vec<i64> {
 }
 
 // INV-event-8: the tasks the index finds are the tasks reading every body finds, whatever was
-// appended, changed or removed, for any text (wildcards, escapes, case, letters beyond ASCII).
+// appended, changed, removed or compressed, for any text (wildcards, escapes, case, letters
+// beyond ASCII).
 #[test]
 fn the_index_finds_the_same_tasks_as_reading_every_body() {
     let rt = tokio::runtime::Builder::new_current_thread()
