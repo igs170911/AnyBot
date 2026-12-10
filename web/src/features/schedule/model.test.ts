@@ -30,6 +30,26 @@ describe("dates", () => {
 });
 
 describe("entries", () => {
+  // FR-sch-13, FR-sch-20
+  it("lists a schedule that comes round too often as one entry a day with a count", () => {
+    const cal: Calendar = {
+      now_ms: NOW,
+      schedules: [
+        sched({
+          rule: { freq: "minutes", every: 5 },
+          planned_days: [
+            { at_ms: NOW + H, count: 100 },
+            { at_ms: NOW + 25 * H, count: 288 },
+          ],
+        }),
+      ],
+      runs: [],
+    };
+    const list = entries(cal, t);
+    expect(list.map((e) => e.tags)).toEqual([["共 100 次"], ["共 288 次"]]);
+    expect(list.every((e) => e.kind === "planned")).toBe(true);
+  });
+
   // FR-sch-14, FR-sch-12, FR-sch-17
   it("turn runs and times to come into calendar entries", () => {
     const cal: Calendar = {

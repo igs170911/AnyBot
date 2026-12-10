@@ -28,6 +28,15 @@ async fn a_job_keeps_its_next_time_and_rule_across_a_restart() {
         (1_000, Some(9_000), Some(5_000))
     );
     assert_eq!(db.jobs("flow").await.unwrap().len(), 1);
+    db.set_job("backup", 0, "{}", 1, None).await.unwrap();
+    let kinds: Vec<String> = db
+        .all_jobs()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|j| j.kind)
+        .collect();
+    assert_eq!(kinds, ["backup", "flow"], "every kind, by kind");
     db.drop_job("flow", 7).await.unwrap();
     assert!(db.job("flow", 7).await.unwrap().is_none());
 }

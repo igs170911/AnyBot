@@ -166,7 +166,7 @@ async fn a_condition_takes_one_way_with_its_reason_and_the_other_is_not_waited_f
 
 // FR-wf-7
 #[tokio::test]
-async fn no_without_a_line_or_an_unclear_answer_fails_with_the_reason() {
+async fn no_without_a_line_stops_the_run_and_an_unclear_answer_fails() {
     let check = card(
         2,
         Kind::Check {
@@ -182,11 +182,20 @@ async fn no_without_a_line_or_an_unclear_answer_fails_with_the_reason() {
     fake.with(|s| s.answers.insert(11, "否：第三則沒有連結".into()));
     let run = flows.run(flow, By::Manual, "").await.unwrap();
     let r = settled(&db, run).await;
-    assert_eq!(r.state, "failed");
+    assert_eq!(r.state, "stopped", "not a failure: {}", r.why);
     assert!(
         r.why.contains("flow_check_no") && r.why.contains("第三則沒有連結"),
         "{}",
         r.why
+    );
+    let steps = db.flow_steps(run).await.unwrap();
+    assert_eq!(
+        steps.iter().find(|s| s.node == 2).map(|s| s.state.as_str()),
+        Some("stopped")
+    );
+    assert_eq!(
+        steps.iter().find(|s| s.node == 3).map(|s| s.state.as_str()),
+        Some("skipped")
     );
     fake.with(|s| s.answers.insert(11, "大概可以吧".into()));
     let run = flows.run(flow, By::Manual, "").await.unwrap();

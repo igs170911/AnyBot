@@ -164,3 +164,31 @@ async fn threads_of_a_schedule_are_kept_apart_from_the_others() {
     let all = c.get(&list("")).await.json;
     assert!(all["threads"].as_array().unwrap().len() >= 2, "{all}");
 }
+
+// FR-sch-13, FR-sch-20
+#[tokio::test]
+async fn a_schedule_every_five_minutes_is_listed_once_a_day_with_a_count() {
+    let (mut c, _) = with_state("schedule_often").await;
+    let b = bot(&mut c, "研究助理").await;
+    let mut g = scheduled(b, "巡檢");
+    g["nodes"][0]["rule"] = json!({ "freq": "minutes", "every": 5 });
+    flow(&mut c, g).await;
+    let from = now();
+    let r = c
+        .get(&format!("/api/schedule?from={from}&to={}", from + 10 * DAY))
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.json);
+    let s = &r.json["schedules"][0];
+    assert!(s["planned"].as_array().unwrap().is_empty(), "{s}");
+    let days = s["planned_days"].as_array().unwrap();
+    assert!(
+        (10..=11).contains(&days.len()),
+        "ten days covered: {}",
+        days.len()
+    );
+    let total: i64 = days.iter().map(|d| d["count"].as_i64().unwrap()).sum();
+    assert!(
+        (2879..=2881).contains(&total),
+        "none of the times are lost: {total}"
+    );
+}

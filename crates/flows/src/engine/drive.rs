@@ -53,6 +53,9 @@ fn ended_fields(done: &Done) -> Value {
     if let Some(t) = done.thread {
         b["thread_id"] = json!(t);
     }
+    if let Some(why) = &done.stop {
+        b["why"] = json!(why);
+    }
     b
 }
 
@@ -104,7 +107,14 @@ impl Run {
         self.busy.remove(&node);
         let db = self.flows.db();
         match res {
-            Ok(done) => step_event(db, self.id, node, "done", ended_fields(&done)).await?,
+            Ok(done) => {
+                let state = if done.stop.is_some() {
+                    "stopped"
+                } else {
+                    "done"
+                };
+                step_event(db, self.id, node, state, ended_fields(&done)).await?;
+            }
             Err(Fail(why)) => {
                 step_event(db, self.id, node, "failed", json!({ "why": why })).await?;
             }
@@ -141,6 +151,12 @@ impl Run {
         }
         if waiting {
             return Ok(run_state(db, self.id, self.flow, "waiting", None).await?);
+        }
+        // A condition said no with nothing on its 「否」: the run stops there
+        // with the reason, which is not a failure (FR-wf-7).
+        let steps = db.flow_steps(self.id).await?;
+        if let Some(s) = steps.iter().find(|s| s.state == "stopped") {
+            return Ok(run_state(db, self.id, self.flow, "stopped", Some(&s.why)).await?);
         }
         let mut b = json!({ "run_id": self.id, "flow_id": self.flow, "state": "done" });
         if crate::timer::unchanged(db, self.id, &self.graph).await {

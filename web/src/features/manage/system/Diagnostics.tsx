@@ -5,6 +5,7 @@ import { freshId, useEvents } from "../../../lib/eventStream";
 import { Button } from "../../../ui/Button";
 import { FieldRow } from "../../../ui/FieldRow";
 import { Section } from "../../../ui/Section";
+import { JobsTable } from "./JobsTable";
 import { RestartRow } from "./RestartRow";
 import "./connection.css";
 import { uptimeText } from "./uptime";
@@ -82,6 +83,7 @@ export function Diagnostics() {
         </FieldRow>
       )}
       <DbCheckRow />
+      <JobsTable />
       <RestartRow />
       <div className="diag-body">
         <Button onClick={send}>{t("system.diag.send")}</Button>

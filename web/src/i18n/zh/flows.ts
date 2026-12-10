@@ -118,7 +118,8 @@ export const flows = {
     outBotNone: "不放進聊天",
     notify: "通知你",
     save: "存成產出檔案",
-    outText: "內容（「{mark}」換成前一步結果的第一行）",
+    outText:
+      "內容（「{mark}」：通知換成前一步結果的第一行，聊天和檔案換成整個結果）",
     resultWord: "結果",
     files: "檔案",
     addFiles: "選檔案",

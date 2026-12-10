@@ -44,6 +44,21 @@ export type Runtime = {
   port: number | null;
 };
 
+/** One background job, as `/api/system/jobs` lists it (ARCH-8). */
+export type JobRow = {
+  /** `flow` (a scheduled workflow), `backup`, `update_check`. */
+  kind: string;
+  ref_id: number;
+  /** The workflow's name; empty for the other kinds. */
+  name: string;
+  next_ms: number | null;
+  last_ms: number | null;
+  /** Runs in a row that failed. */
+  fails: number;
+  paused: boolean;
+  paused_why: string;
+};
+
 /** This computer's own time zone and every one the setting takes (FR-set-14). */
 export type TimeZones = { host: string; names: string[] };
 
@@ -88,6 +103,7 @@ export const systemApi = {
   installChromium: () =>
     request<{ needs: NeedsReport }>("POST", "/system/needs/chromium"),
   runtime: () => request<Runtime>("GET", "/system/runtime"),
+  jobs: () => request<{ jobs: JobRow[] }>("GET", "/system/jobs"),
   timezones: () => request<TimeZones>("GET", "/system/timezones"),
   /** The server stops and starts itself again (same folder, settings read anew). */
   restart: () => request<{ ok: boolean }>("POST", "/system/restart"),

@@ -24,6 +24,10 @@ pub(crate) struct Done {
     pub files: Vec<String>,
     pub port: Option<Port>,
     pub thread: Option<i64>,
+    /// The reason the run stops here: a condition said no and nothing hangs
+    /// on its 「否」, so the branch ends and the run is stopped, not failed
+    /// (FR-wf-7).
+    pub stop: Option<String>,
 }
 
 /// Everything one card needs to run.
@@ -119,14 +123,14 @@ impl Card {
             .lines_out(self.node.id)
             .iter()
             .any(|e| e.way() == Port::No);
-        if port == Port::No && !no_way {
-            return Err(Fail(coded("flow_check_no", &json!({ "why": why }))));
-        }
+        let stop =
+            (port == Port::No && !no_way).then(|| coded("flow_check_no", &json!({ "why": why })));
         Ok(Done {
             output: words::after_check(&self.input, &why),
             files: self.files.clone(),
             port: Some(port),
             thread,
+            stop,
         })
     }
 
@@ -153,7 +157,7 @@ impl Card {
             notify,
             save_as,
             text: words::output_text(text, &self.input),
-            result: self.input.clone(),
+            result: words::output_body(text, &self.input),
             files: self.files.clone(),
         };
         self.hands.output(out).await?;
@@ -182,6 +186,7 @@ impl Card {
                     files,
                     port: None,
                     thread: Some(thread),
+                    stop: None,
                 })
             }
             Kind::Model {

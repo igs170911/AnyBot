@@ -21,7 +21,8 @@ use crate::state::AppState;
 
 /// Longest stretch one request covers (a month view shows six weeks).
 const MAX_SPAN_MS: i64 = 62 * 24 * 3_600_000;
-/// Most upcoming times listed per schedule in one stretch.
+/// Most upcoming times listed one by one per schedule in one stretch; a
+/// schedule that comes round more often is listed as one line per day.
 const PLANNED_KEPT: usize = 400;
 
 pub fn routes() -> Router<AppState> {
@@ -63,17 +64,41 @@ fn item(f: &Flow, g: &Graph, rule: &Rule, job: Option<&Job>, seen: &Seen) -> Val
     let anchor = job.map_or(now, |j| j.anchor_ms);
     let next = job.map_or_else(|| rule.next(zone, anchor, now), |j| j.next_ms);
     let start = span.from.max(now);
-    let times = if start < span.to {
-        rule.times(zone, anchor, start - 1, span.to, PLANNED_KEPT)
-    } else {
-        anybot_flows::Times::default()
-    };
+    let (planned, days) = planned(rule, zone, anchor, (start, span.to));
     json!({ "id": f.id, "name": f.name, "bot": bot, "task": task, "rule": rule,
             "next_ms": next,
             "paused": job.is_some_and(|j| j.paused_ms.is_some()),
             "paused_why": job.map(|j| j.paused_why.clone()).unwrap_or_default(),
             "last_ms": job.and_then(|j| j.last_ms),
-            "planned": times.kept, "planned_more": times.count - times.kept.len() })
+            "planned": planned, "planned_days": days })
+}
+
+/// The times a rule comes round in `(from, to)`: listed one by one, or, when
+/// there are too many (every 5 minutes), one `{at_ms, count}` per day (the
+/// first time of the day and how many) so the whole stretch is covered
+/// (FR-sch-13, 20).
+fn planned(rule: &Rule, zone: Zone, anchor: i64, (from, to): (i64, i64)) -> (Vec<i64>, Vec<Value>) {
+    if from >= to {
+        return (Vec::new(), Vec::new());
+    }
+    let few = rule.times(zone, anchor, from - 1, to, PLANNED_KEPT);
+    if few.count <= few.kept.len() {
+        return (few.kept, Vec::new());
+    }
+    let all = rule.times(zone, anchor, from - 1, to, few.count).kept;
+    let mut days: Vec<(i64, i64, usize)> = Vec::new();
+    for t in all {
+        let d = zone.day(t);
+        match days.last_mut() {
+            Some(last) if last.0 == d => last.2 += 1,
+            _ => days.push((d, t, 1)),
+        }
+    }
+    let days = days
+        .into_iter()
+        .map(|(_, at, count)| json!({ "at_ms": at, "count": count }))
+        .collect();
+    (Vec::new(), days)
 }
 
 fn run_view(c: &CalendarRun) -> Value {

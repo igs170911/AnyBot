@@ -53,6 +53,10 @@ async fn words_and_files_go_on_and_an_output_fills_in_the_result() {
         (out.text.as_str(), out.bot, out.save_as, out.notify),
         ("好了：整理好了", Some(20), Some(20), true)
     );
+    assert_eq!(
+        out.result, "好了：整理好了\n第二行",
+        "chat and file: whole result"
+    );
     assert_eq!(out.files, ["file-10"]);
 }
 
