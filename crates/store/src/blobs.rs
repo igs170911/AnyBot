@@ -185,7 +185,7 @@ impl Db {
             .flatten()
     }
 
-    /// Compress the blobs that were written plain (see [`pack_blobs_in`]); how many.
+    /// Compress the blobs that were written plain (see `pack_blobs_in`); how many.
     pub async fn pack_blobs(&self, limit: usize) -> usize {
         let dir = self.blobs_folder();
         tokio::task::spawn_blocking(move || pack_blobs_in(&dir, limit))
