@@ -10,6 +10,8 @@ import { flows } from "./zh/flows";
 import { lib } from "./zh/lib";
 import { machines } from "./zh/machines";
 import { manage } from "./zh/manage";
+import { mcp } from "./zh/mcp";
+import { mcpApp } from "./zh/mcpApp";
 import { memory } from "./zh/memory";
 import { models } from "./zh/models";
 import { notify } from "./zh/notify";
@@ -45,6 +47,8 @@ export const zhTW = {
   auth,
   manage,
   machines,
+  mcp,
+  mcpApp,
   memory,
   bots,
   avatar,
@@ -82,7 +86,7 @@ export const zhTW = {
     replyBody: "按表情、回覆、更多（複製、重新產生…）。手機上長按。",
     interjectTitle: "Bot 回答時也能插話",
     interjectBody:
-      "Bot 正在回答、你又打了字，送出鍵旁會多一個小箭頭，按它選「立刻插話」。手機上長按送出鍵。",
+      "Bot 正在做事時直接按送出（或 Enter）就是立刻插話，它下一步就會看到。想等它做完這輪再說，按送出鍵旁的小箭頭選「做完這輪再說」，手機上長按送出鍵。",
     step: "{n}／{total}",
   },
   facePresets: {

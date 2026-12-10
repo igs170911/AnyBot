@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FlowRun, FlowStep } from "../../lib/api/flowRuns";
 import type { Graph } from "../../lib/api/flows";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import { bot } from "../shell/fixtures.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { RunLog, stepHref } from "./RunLog";
 
 beforeEach(() => {

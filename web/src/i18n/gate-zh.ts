@@ -4,6 +4,8 @@ export const gateZh = {
   card: {
     aria: "權限核准",
     phishing: "可能是仿冒網站：這個網址不在這筆登入資訊的網站清單裡",
+    unknownSite:
+      "看不到網址：AnyBot 沒辦法確認畫面上是哪個網站，請先自己看一眼是不是正確的網站再同意",
     title: "{bot} 想做一件事，等你決定",
     doing: "要做的事",
     where: "在哪台機器",
@@ -27,6 +29,7 @@ export const gateZh = {
     ask_all: "這個 Bot 設成「全部問我」",
     no_sandbox: "這台沒有沙盒，所以每個指令都問你",
     unreadable: "這個指令沒辦法分析：{reason}",
+    loosen: "這會放寬權限，不管什麼模式都要你同意",
     error: "判斷時出了問題，所以問你",
   },
   unreadable: {
@@ -95,7 +98,7 @@ export const gateZh = {
     readonly: "只看不改",
     public_web: "公開網頁",
     traditional: "回答一律轉成繁體",
-    unverified: "改了東西沒驗證就標記",
+    unverified: "改了東西沒確認就退回去確認",
     harmless: "無害的內建工具",
     bots: "找別的 Bot 幫忙",
   },
@@ -189,6 +192,8 @@ export const gateZh = {
     add: "新增規則",
     edit: "修改",
     remove: "刪除",
+    removed: "已刪除規則「{name}」",
+    restoreFailed: "復原不了",
     on: "啟用",
     off: "停用",
     hits: "符合 {n} 次",

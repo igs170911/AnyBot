@@ -34,7 +34,7 @@ pub(crate) struct Hit {
 }
 
 impl Hit {
-    fn describe(&self) -> String {
+    pub(crate) fn describe(&self) -> String {
         match &self.el {
             Some(e) if !e.el.name.is_empty() => format!("「{}」[{}]", e.el.name, e.n),
             Some(e) => format!("[{}]", e.n),
@@ -114,7 +114,7 @@ fn unchanged(kept: &crate::backend::Shot, now: &crate::frame::Frame, hit: &Hit) 
 /// A look and where the arguments point in it. The last look is used while the place pointed at looks the same now;
 /// else, or when the number or name is not in it, the elements are read again (#538), so an old number never lands on
 /// what is there now and a kept look never makes something fail that is on the screen.
-async fn aim(
+pub(crate) async fn aim(
     s: &Screen,
     ctx: &ToolContext,
     args: &Value,
@@ -152,7 +152,7 @@ async fn aim(
 
 /// Whether `e` is a field of one line (an entry, a password, a search box), whose text a person replaces by selecting
 /// it all first; not a document or a cell of text, where select-all takes the whole thing.
-fn one_line(e: &crate::backend::Element) -> bool {
+pub(crate) fn one_line(e: &crate::backend::Element) -> bool {
     let role = e.role.to_lowercase();
     [
         "entry",
@@ -166,11 +166,11 @@ fn one_line(e: &crate::backend::Element) -> bool {
     .any(|r| role.contains(r))
 }
 
-fn has_target(args: &Value) -> bool {
+pub(crate) fn has_target(args: &Value) -> bool {
     ["id", "name", "x"].iter().any(|k| args.get(*k).is_some())
 }
 
-fn facts(seen: &Seen, hit: &Hit) -> Facts {
+pub(crate) fn facts(seen: &Seen, hit: &Hit) -> Facts {
     let front = &seen.shot.front;
     let from_element = hit
         .el
@@ -209,7 +209,7 @@ async fn ask_front(s: &Screen, ctx: &ToolContext, front: &App) -> Result<(), Str
     s.ask(ctx, "operate", &f).await
 }
 
-async fn send(s: &Screen, act: Act) -> Result<(), String> {
+pub(crate) async fn send(s: &Screen, act: Act) -> Result<(), String> {
     // a browser showing AnyBot's own page: its buttons answer the Bot's own questions (#538)
     if !matches!(act, Act::OpenApp { .. })
         && s.front().await.is_ok_and(|f| crate::own::anybot_page(&f))
@@ -252,7 +252,14 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
 }
 
 async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
+    if args.get("secret").is_some() {
+        return crate::fill::fill(s, ctx, args).await;
+    }
     let typed = text(args, "text").ok_or(words::NEED_TEXT)?.to_owned();
+    // a placeholder is a shell's, not a field's: typed as it is, it is a wrong password
+    if typed.contains("{{secret:") {
+        return Err(words::NO_PLACEHOLDER.to_owned());
+    }
     if has_target(args) {
         let (seen, hit, _) = aim(s, ctx, args, false).await?;
         // a code only a person may read is never typed by the Bot (#585)
@@ -431,9 +438,13 @@ async fn open_app(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String,
     let end = std::time::Instant::now() + OPEN_WAIT;
     loop {
         let front = s.front().await?;
-        // the program is in front by the name it was asked for, or something new came to the front (a program's own
+        // the program is in front by the name it was asked for (or the browser standing in for it), or something new came to the front (a program's own
         // name often is not what it asked for: `soffice` shows up as `libreoffice-startcenter`)
+        // a browser asked for may come up as another one (the one installed here stands in for it)
+        let same_kind =
+            crate::native_act::is_browser(&name) && crate::native_act::is_browser(&front.program);
         if front.program.to_lowercase().contains(&name.to_lowercase())
+            || same_kind
             || before.as_ref().is_some_and(|b| *b != front)
         {
             return Ok(words::done(&words::opened(&name)));
@@ -458,6 +469,8 @@ pub(crate) async fn step(
         "key" => key(s, ctx, args).await,
         "scroll" => scroll(s, ctx, args).await,
         "drag" => drag(s, ctx, args).await,
+        "hover" => crate::hold::hover(s, ctx, args).await,
+        "long_press" => crate::hold::long_press(s, ctx, args).await,
         "open_app" => open_app(s, ctx, args).await,
         _ => Err(words::NO_ACTION.to_owned()),
     }

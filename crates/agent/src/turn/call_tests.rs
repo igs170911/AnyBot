@@ -291,6 +291,14 @@ async fn a_service_that_cannot_be_started_fails_over_with_its_reason() {
     assert_eq!(db.get_bot_models(bot).await.unwrap().len(), 2);
 }
 
+// A model the service does not have (404 "does not exist") goes on with the next one
+#[test]
+fn a_model_the_service_does_not_have_switches_to_the_next() {
+    let r = crate::turn::switch_reason(ErrorKind::Unsupported).unwrap();
+    assert!(anybot_core::flat(&r).starts_with("reason_unsupported"));
+    assert!(crate::turn::switch_reason(ErrorKind::Other).is_none());
+}
+
 // NFR-act-6
 #[tokio::test]
 async fn a_message_with_a_key_in_it_is_scrubbed_in_the_call_log() {

@@ -148,6 +148,7 @@ mod fake {
         let f = Fake::debian("again");
         f.plant("usr/bin/chromium");
         f.plant("usr/bin/soffice");
+        f.plant("usr/bin/bwrap");
         f.plant("usr/share/fonts/noto/NotoSansCJK-Regular.ttc");
         for m in ["pypdf", "pdfplumber", "openpyxl", "docx", "pptx"] {
             std::fs::create_dir_all(f.home.join("AnyBot/.tools/python/lib").join(m)).unwrap();
@@ -180,7 +181,13 @@ mod fake {
             .collect();
         assert_eq!(
             missing,
-            ["browser", "libreoffice", "cjk_font", "python_libs"]
+            [
+                "browser",
+                "libreoffice",
+                "cjk_font",
+                "python_libs",
+                "agent_sandbox"
+            ]
         );
         assert_eq!(f.calls(), "");
         assert!(!f.data.join("install.log").exists());
@@ -238,6 +245,61 @@ mod fake {
         let o = f.run(&["app", "--yes", "--skip-packages"]);
         assert!(!o.status.success());
         assert!(text(&o).contains("--bin"), "{}", text(&o));
+    }
+
+    // FR-set-31: one install, the same on every run: app menu, background host, the `anybot` command
+    #[test]
+    fn app_puts_in_the_menu_a_background_host_and_the_command() {
+        let f = Fake::debian("app");
+        f.plant("usr/bin/chromium");
+        let bin = f.root.join("anybot");
+        write_program(&bin, "exit 0");
+        let o = f.run(&[
+            "app",
+            "--yes",
+            "--skip-packages",
+            "--desktop",
+            "yes",
+            "--bin",
+            &bin.display().to_string(),
+        ]);
+        assert!(o.status.success(), "{}", text(&o));
+        let lib = f.home.join(".local/lib/anybot2");
+        assert!(lib.join("anybot-host").is_file());
+        // no desktop window built from a given program: the menu opens the browser
+        assert!(lib.join("anybot-open").is_file());
+        let menu =
+            std::fs::read_to_string(f.home.join(".local/share/applications/anybot2.desktop"))
+                .unwrap();
+        assert!(
+            menu.contains("Name=AnyBot\n") && menu.contains("anybot-open"),
+            "{menu}"
+        );
+        let unit =
+            std::fs::read_to_string(f.home.join(".config/systemd/user/anybot2.service")).unwrap();
+        assert!(unit.contains("anybot2/anybot-host"), "{unit}");
+        let link = std::fs::read_link(f.home.join(".local/bin/anybot")).unwrap();
+        assert_eq!(link, lib.join("anybot-host"));
+        // another program at ~/.local/bin/anybot (the old AnyBot) is never replaced
+        let f = Fake::debian("app-old");
+        std::fs::create_dir_all(f.home.join(".local/bin")).unwrap();
+        write_program(&f.home.join(".local/bin/anybot"), "echo old");
+        let o = f.run(&[
+            "app",
+            "--yes",
+            "--skip-packages",
+            "--bin",
+            &bin.display().to_string(),
+        ]);
+        assert!(o.status.success(), "{}", text(&o));
+        assert!(text(&o).contains("left alone"), "{}", text(&o));
+        let old = std::fs::read_to_string(f.home.join(".local/bin/anybot")).unwrap();
+        assert!(old.contains("echo old"));
+        // and uninstall takes AnyBot away, the data stays
+        let o = f.run(&["--uninstall"]);
+        assert!(o.status.success(), "{}", text(&o));
+        assert!(!f.home.join(".local/lib/anybot2").exists());
+        assert!(f.home.join(".local/bin/anybot").exists());
     }
 
     /// A release list in the format AnyBot updates itself from (#138), with

@@ -21,8 +21,11 @@ export function ScreenPane({
   switcher,
   title,
   standalone,
+  thread,
 }: {
   machine: number;
+  /** The conversation it is seen for: a Bot working on a desktop of its own is shown there. */
+  thread?: number;
   /** The machine's name until the stream says it. */
   name: string;
   switcher?: ReactNode;
@@ -32,11 +35,13 @@ export function ScreenPane({
 }) {
   const t = useT();
   // the socket carries the state and the person's input; the picture is the video
-  const { state, send } = useLiveView<ScreenState>(screenLivePath(machine));
+  const { state, send } = useLiveView<ScreenState>(
+    screenLivePath(machine, thread),
+  );
   const taken = state?.taken === true;
   const shown = state?.machine || name;
   const usable = state?.screen === true && state.ready === true;
-  const video = useScreenVideo(machine, usable);
+  const video = useScreenVideo(machine, usable, thread);
   let body: ReactNode;
   if (!state) {
     body = <EmptyState icon={Monitor} text={t("threads.live.waiting")} />;

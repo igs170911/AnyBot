@@ -1,3 +1,4 @@
+//! Unit tests for `needs_here`.
 use super::*;
 use anybot_tools::needs::{Found, State};
 use std::os::unix::fs::PermissionsExt;
@@ -139,4 +140,27 @@ fn a_failure_keeps_the_last_words() {
         Some("anybot install: installing failed")
     );
     assert_eq!(o.command, None);
+}
+
+#[test]
+fn the_command_to_run_as_administrator_is_read_from_the_installers_words() {
+    let line = "DEBIAN_FRONTEND=noninteractive /usr/bin/apt-get install -y libreoffice-writer";
+    assert_eq!(root_line(&format!("sudo sh -c '{line}'")), Some(line));
+    assert_eq!(root_line("Homebrew (https://brew.sh) to install: x"), None);
+}
+
+#[test]
+fn a_wrong_password_is_told_apart_from_a_failed_install() {
+    assert_eq!(root_outcome(true, ""), Root::Done);
+    assert_eq!(
+        root_outcome(
+            false,
+            "Sorry, try again.\nsudo: 1 incorrect password attempt\n"
+        ),
+        Root::WrongPassword
+    );
+    assert_eq!(
+        root_outcome(false, "E: Unable to locate package x\n"),
+        Root::Failed("E: Unable to locate package x".to_owned())
+    );
 }

@@ -8,6 +8,8 @@
 //! Where that cannot start it falls back to headless mode and says why, as what it is (#532: nothing
 //! about the browser is disguised, its `User-Agent` included).
 
+mod caches;
+
 use std::path::Path;
 use std::time::Duration;
 
@@ -62,6 +64,8 @@ fn switches(user_data_dir: &Path, no_sandbox: bool, display: Display) -> Vec<Str
         "--password-store=basic".to_owned(),
         "--use-mock-keychain".to_owned(),
         "--disable-dev-shm-usage".to_owned(),
+        // the page cache of a Bot's browser grew to hundreds of MB; logins live elsewhere
+        format!("--disk-cache-size={}", caches::CACHE_BYTES),
     ]);
     if no_sandbox {
         v.push("--no-sandbox".to_owned());
@@ -143,6 +147,8 @@ async fn launch_on(exe: &Path, user_data_dir: &Path, display: Display) -> Result
         .map_err(|e| Error::Launch(e.to_string()))?;
     let port_file = user_data_dir.join("DevToolsActivePort");
     let _ = tokio::fs::remove_file(&port_file).await;
+    let profile = user_data_dir.to_path_buf();
+    let _ = tokio::task::spawn_blocking(move || caches::trim(&profile)).await;
     let mut cmd = Command::new(exe);
     cmd.args(switches(user_data_dir, is_root(), display))
         // the person's desktop is not the browser's: it never opens a window there

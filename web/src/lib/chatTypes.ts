@@ -83,9 +83,10 @@ export type DiffDetail = {
   diff: string;
   cut: boolean;
 };
-/** A file the Bot handed over with send_file. */
+/** A file the Bot handed over with send_file, or a screenshot it put in the chat (`shown`). */
 export type FileDetail = {
   kind: "file";
+  shown?: boolean;
   file: {
     id: string;
     name: string;
@@ -119,7 +120,22 @@ export type RuleProposeDetail = {
 };
 /** The workflow a workflow call made or changed, and whether it runs on a schedule (FR-sch-19). */
 export type FlowDetail = { kind: "flow"; flow_id: number; scheduled: boolean };
+/** A call of a tool with a screen (MCP Apps): the chat draws the screen under the answer from this. */
+export type McpAppDetail = {
+  kind: "mcp_app";
+  server_id: number;
+  server: string;
+  /** The server's own name of the tool. */
+  tool: string;
+  resource_uri: string;
+  args: Record<string, unknown>;
+  /** The `tools/call` result for the screen; null when the call never got one. */
+  result: Record<string, unknown> | null;
+  /** A picture of the result, kept as a file. */
+  picture?: FileDetail;
+};
 export type StepDetail =
+  | McpAppDetail
   | AskedBotDetail
   | FlowDetail
   | DiffDetail

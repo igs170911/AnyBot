@@ -1,11 +1,15 @@
-import { Download } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 import { useState } from "react";
 import { useT } from "../../../i18n";
+import { copyText } from "../../../lib/clipboard";
+import { Disclosure } from "../../../ui/Disclosure";
+import { IconButton } from "../../../ui/IconButton";
 import { Segmented } from "../../../ui/Segmented";
 import { StatusPill } from "../../../ui/StatusPill";
 import {
   downloadFor,
   guessPlatform,
+  macCommand,
   type Platform,
   platforms,
   stepsAfterDownload,
@@ -16,9 +20,11 @@ import { MARK, WithCode } from "./WithCode";
 export function TrustPanel({
   address,
   trusted,
+  fingerprint,
 }: {
   address: string;
   trusted: boolean;
+  fingerprint: string | null;
 }) {
   const t = useT();
   const [platform, setPlatform] = useState<Platform>(() =>
@@ -26,6 +32,12 @@ export function TrustPanel({
   );
   const file = downloadFor(platform);
   const steps = stepsAfterDownload(platform);
+  // a Mac installs the profile by clicking; for people who use Terminal, one line does it too
+  const command =
+    platform === "mac" && fingerprint
+      ? macCommand(location.origin, fingerprint)
+      : null;
+  const [copied, setCopied] = useState(false);
   return (
     <div className="net-trust">
       <div className="net-trust-head">
@@ -73,6 +85,23 @@ export function TrustPanel({
           <figcaption className="sub">{t("system.trust.scan")}</figcaption>
         </figure>
       </div>
+      {command && (
+        <Disclosure title={t("system.trust.terminal")}>
+          <p className="sub">{t("system.trust.macCommand")}</p>
+          <span className="net-command">
+            <code>{command}</code>
+            <IconButton
+              icon={Copy}
+              label={
+                copied
+                  ? t("system.trust.copiedCommand")
+                  : t("system.trust.copyCommand")
+              }
+              onClick={() => void copyText(command).then(setCopied)}
+            />
+          </span>
+        </Disclosure>
+      )}
       <p className="sub net-note">{t("system.trust.note")}</p>
     </div>
   );

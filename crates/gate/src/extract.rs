@@ -13,6 +13,7 @@
 //! | `vault_list` | secret / list | `args.kind`, or `*` |
 //! | `ask_bot` | bot / ask | `args.bot` (the Bot's name) |
 //! | a tool named `mcp__<server>__<tool>` | mcp / call | `<server>/<tool>` |
+//! | `anybot` | anybot / `read`, `change` or `loosen` | `args.path`, without `/api` and the query |
 //! | anything else | tool / run | the tool's name |
 //!
 //! Every action also carries the machine: `args.machine`, default `host`.
@@ -27,7 +28,7 @@ use super::shell::{Segment, parse, program};
 /// What a call is going to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Action {
-    /// `file`, `command`, `browser`, `screen`, `mcp`, `attachment`, `secret`, `bot` or `tool`.
+    /// `file`, `command`, `browser`, `screen`, `mcp`, `attachment`, `secret`, `bot`, `anybot` or `tool`.
     pub category: &'static str,
     /// An action of the category.
     pub action: &'static str,
@@ -48,6 +49,9 @@ pub struct Action {
     /// A login about to be filled in on a site that is not in its list
     /// (FR-sec-15): the card warns in red.
     pub phishing: bool,
+    /// With no rule about it the call runs without asking: an MCP tool that says it only reads.
+    /// A rule that blocks or asks still counts.
+    pub quiet: bool,
 }
 
 impl Action {
@@ -62,6 +66,7 @@ impl Action {
             block_only: false,
             each_time: false,
             phishing: false,
+            quiet: false,
         }
     }
 }
@@ -244,10 +249,22 @@ pub fn extract(tool: &str, category: Option<&str>, args: &Value, at: &Where<'_>)
             let a = Action::new("tool", "run", "workflow:delete".to_owned());
             out.actions.push(a);
         }
+        // changing AnyBot itself: the kind of change is worked out from the request
+        ("anybot", _) => {
+            let body = args.get("body").cloned().unwrap_or(Value::Null);
+            let method = arg(args, "method").unwrap_or("GET");
+            let raw = arg(args, "path").unwrap_or("/");
+            let kind = super::anybot::classify(method, raw, &body);
+            let mut a = Action::new("anybot", kind.action(), super::anybot::clean_path(raw));
+            a.each_time = kind == super::anybot::Kind::Loosen;
+            out.actions.push(a);
+        }
         (name, _) if name.starts_with("mcp__") => {
-            let rest = name.trim_start_matches("mcp__");
+            let rest = name.strip_prefix("mcp__").unwrap_or(name);
             let target = rest.replacen("__", "/", 1);
-            out.actions.push(Action::new("mcp", "call", target));
+            let mut a = Action::new("mcp", "call", target);
+            a.quiet = category == Some(anybot_tools::MCP_READ_ONLY);
+            out.actions.push(a);
         }
         (name, _) => out
             .actions

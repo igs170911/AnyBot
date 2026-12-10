@@ -6,6 +6,13 @@ pub const ASSISTANT: &str = "助手";
 pub const USER: &str = "使用者";
 pub const INSTRUCTIONS_HEAD: &str = "[指示]";
 pub const HISTORY_HEAD: &str = "[先前的對話]";
+/// Told to the agent whenever AnyBot's tools it can use change (and in the
+/// first turn): they are on the MCP server named `anybot`.
+pub fn anybot_tools(names: &str) -> String {
+    format!(
+        "[AnyBot 的工具] 這些是 AnyBot 交給你用的工具，在 MCP 伺服器「anybot」上（名字可能帶 anybot 前綴），需要時直接呼叫，不要說沒有；如果你的工具清單裡真的看不到它們，就跟使用者說是你這邊的設定（例如團隊政策）擋掉了名為 anybot 的 MCP 伺服器，請管理員或使用者允許它：{names}"
+    )
+}
 /// What the connection test asks the agent to say.
 pub const CHECK_PROMPT: &str = "請只回 ok";
 /// Said back to an agent that asks for a file or terminal.

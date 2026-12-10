@@ -89,6 +89,13 @@ impl Drop for Open {
 
 /// The command or path as the card shows it.
 fn shown(tool: &str, args: &Value) -> String {
+    if tool == "anybot" {
+        let text = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or("");
+        let body = args
+            .get("body")
+            .map_or_else(String::new, |b| format!(" {b}"));
+        return format!("{} {}{body}", text("method").to_uppercase(), text("path"));
+    }
     for k in ["command", "path", "url", "app"] {
         if let Some(s) = args.get(k).and_then(Value::as_str) {
             return s.to_owned();
@@ -151,9 +158,15 @@ impl PermissionGate {
             "allow_always": !drafts.is_empty() && super::narrow::always_allow_helps(j),
             "deadline_ms": deadline,
         });
-        // a login on a site it does not list: the card warns in red (FR-sec-15)
-        if j.results.iter().any(|(a, _)| a.phishing) {
-            card["warning"] = json!("phishing");
+        // a login on a site it does not list: the card warns in red (FR-sec-15); on the screen the address may not be
+        // readable at all, and the card says that instead
+        if let Some((a, _)) = j.results.iter().find(|(a, _)| a.phishing) {
+            let warning = if a.target.is_empty() {
+                "unknown_site"
+            } else {
+                "phishing"
+            };
+            card["warning"] = json!(warning);
         }
         card
     }

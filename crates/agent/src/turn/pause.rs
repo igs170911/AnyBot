@@ -70,6 +70,13 @@ impl Turn<'_> {
 
     /// 「已經做了 N 步，要繼續嗎？」
     pub(super) async fn step_limit(&mut self) -> Result<Phase> {
+        // a goal set with /goal is done to the end: the limit grows by itself while it is open
+        let notes = self.agent.work_notes(self.thread.id).await?;
+        let planning = self.mode == crate::goal::mode::Mode::Plan;
+        if !planning && super::go_on::open_goal(notes.as_deref()).is_some() {
+            self.allowed = self.allowed.saturating_add(self.set.max_steps.max(1));
+            return Ok(Phase::Prepare);
+        }
         let body = json!({ "kind": "limit", "steps": self.step, "limit": self.allowed });
         let rx = self.arm();
         self.emit("loop.paused", body).await?;
@@ -127,7 +134,7 @@ impl Turn<'_> {
 
     /// Tell the model something as if it came after the last results, and
     /// start counting repeats again.
-    async fn add_hint(&mut self, text: String) -> Result<()> {
+    pub(super) async fn add_hint(&mut self, text: String) -> Result<()> {
         self.emit("loop.hint", json!({ "text": text })).await?;
         match self.messages.last_mut() {
             Some(m) if m.role == Role::User => m.content.push(Part::Text(text)),

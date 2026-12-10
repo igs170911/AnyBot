@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
-import { thread } from "../shell/fixtures.testutil";
+import { thread } from "../../lib/fixtures.testutil";
 import { startThread, useThreadActions } from "./useThreadActions";
 
 beforeEach(() => {

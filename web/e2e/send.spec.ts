@@ -45,8 +45,15 @@ test("bubble_shows_sending_then_queued_then_interjected", async ({
     release();
     await expect(page.locator(".reply .text")).toHaveText("第一段");
 
-    // a second message while the Bot works is queued: faint bubble and a row above the input
-    await say(page, "排隊的話");
+    // a message sent the "after this turn" way while the Bot works is queued:
+    // faint bubble and a row above the input
+    await box(page).fill("排隊的話");
+    await page.getByRole("button", { name: "更多送法" }).click();
+    await expect(
+      page.getByRole("menuitem", { name: "做完這輪再說" }),
+    ).toBeVisible();
+    await page.screenshot({ path: `${SCREENS}/send-arrow-menu.png` });
+    await page.getByRole("menuitem", { name: "做完這輪再說" }).click();
     const queued = page.locator("[data-queued]");
     await expect(queued.first()).toBeVisible();
     await expect(page.locator(".bubble-state")).toHaveText(
@@ -59,15 +66,12 @@ test("bubble_shows_sending_then_queued_then_interjected", async ({
     );
     await page.screenshot({ path: `${SCREENS}/queued-above-input.png` });
 
-    // interject from the arrow menu: the text is not queued first
-    await box(page).fill("馬上改");
-    await page.getByRole("button", { name: "更多送法" }).click();
-    await expect(
-      page.getByRole("menuitem", { name: "立刻插話" }),
-    ).toBeVisible();
-    await page.screenshot({ path: `${SCREENS}/send-arrow-menu.png` });
-    await page.getByRole("menuitem", { name: "立刻插話" }).click();
+    // plain Enter while the Bot works cuts in at once: the text is not queued
+    await say(page, "馬上改");
     await expect(box(page)).toHaveValue("");
+    await expect(page.locator("p.queued", { hasText: "馬上改" })).toHaveCount(
+      0,
+    );
     await expect(
       page.locator(".bubble.pending, .bubble", { hasText: "馬上改" }),
     ).toBeVisible();
@@ -86,8 +90,10 @@ test("stop_puts_queued_text_back", async ({ page, context }) => {
     await openChat(page, "停甲");
     await say(page, "慢慢說");
     await expect(page.locator(".reply .text")).toHaveText("第一段");
-    await say(page, "排隊甲");
-    await say(page, "排隊乙");
+    for (const t of ["排隊甲", "排隊乙"]) {
+      await box(page).fill(t);
+      await box(page).press("Control+Enter");
+    }
     await expect(page.locator("p.queued")).toHaveCount(2);
     await box(page).fill("正在打");
     await page.getByRole("button", { name: "停止", exact: true }).click();
@@ -103,7 +109,9 @@ test("stop_puts_queued_text_back", async ({ page, context }) => {
 });
 
 // FR-chat-14
-test("long_press_send_interjects", async ({ browser }) => {
+test("tap_interjects_and_long_press_waits_for_the_turn", async ({
+  browser,
+}) => {
   const svc = await fakeService({ hold: true });
   const context = await browser.newContext({
     hasTouch: true,
@@ -120,8 +128,18 @@ test("long_press_send_interjects", async ({ browser }) => {
     await box(page).fill("慢慢說");
     await page.getByRole("button", { name: "送出" }).tap();
     await expect(page.locator(".reply .text")).toHaveText("第一段");
+    // a tap while the Bot works cuts in
+    await box(page).fill("慢一點");
+    await page.getByRole("button", { name: "立刻插話" }).tap();
+    await expect(box(page)).toHaveValue("");
+    await expect(
+      page.locator(".msg-row.user .bubble", { hasText: "慢一點" }),
+    ).toBeVisible();
+    await expect(page.locator(".reply .text").last()).toHaveText("第一段");
     await box(page).fill("長按送出");
-    const b = await page.getByRole("button", { name: "送出" }).boundingBox();
+    const b = await page
+      .getByRole("button", { name: "立刻插話" })
+      .boundingBox();
     const x = (b?.x ?? 0) + (b?.width ?? 0) / 2;
     const y = (b?.y ?? 0) + (b?.height ?? 0) / 2;
     const cdp = await context.newCDPSession(page);
@@ -132,10 +150,10 @@ test("long_press_send_interjects", async ({ browser }) => {
     await touch("touchStart", [{ x, y }]);
     await page.waitForTimeout(700);
     await touch("touchEnd", []);
-    // an interject (not a plain queue): the queue never shows it for long
+    // a long press waits for the turn: it sits in the queue
     await expect(box(page)).toHaveValue("");
     await expect(
-      page.locator(".msg-row.user .bubble", { hasText: "長按送出" }),
+      page.locator("p.queued", { hasText: "長按送出" }),
     ).toBeVisible();
     await page.screenshot({ path: `${SCREENS}/long-press-send.png` });
   } finally {

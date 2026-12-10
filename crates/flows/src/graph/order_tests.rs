@@ -1,3 +1,4 @@
+//! Unit tests for `order`.
 use std::collections::BTreeSet;
 
 use crate::graph::{Graph, Kind, Node, NodeId};

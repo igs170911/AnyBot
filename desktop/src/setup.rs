@@ -199,16 +199,33 @@ fn untrusted_auto(lang: Lang, dir: &Path, at: &Url, os: trust::Os) -> Reply {
         return Reply::Page(untrusted(lang, dir, at));
     };
     match trust::install(os, &file) {
-        Ok(()) => match probe(at) {
-            Probe::Ready(u) => answer(lang, dir, u.as_str(), &u, Probe::Ready(u.clone())),
-            _ => Reply::Page(untrusted(lang, dir, at)),
-        },
+        Ok(()) => after_trust(lang, dir, at, &file),
         Err(why) => {
             let fp = std::fs::read(&file)
                 .map(|der| trust::fingerprint(&der))
                 .unwrap_or_default();
             Reply::Page(trust::page(lang, os, at, Some((&fp, &file)), Some(&why)))
         }
+    }
+}
+
+/// The root was just trusted: the host opens; when its https is still not accepted the page says so,
+/// instead of trusting (and asking for the password) again and again.
+fn after_trust(lang: Lang, dir: &Path, at: &Url, file: &Path) -> Reply {
+    match probe(at) {
+        Probe::Untrusted(_) => {
+            let fp = std::fs::read(file)
+                .map(|der| trust::fingerprint(&der))
+                .unwrap_or_default();
+            Reply::Page(trust::page(
+                lang,
+                trust::Os::this(),
+                at,
+                Some((&fp, file)),
+                Some(text(lang, "trust.still")),
+            ))
+        }
+        found => answer(lang, dir, at.as_str(), at, found),
     }
 }
 
@@ -221,7 +238,7 @@ pub fn trust_and_connect(lang: Lang, dir: &Path, query: &str) -> Reply {
         return Reply::Page(untrusted(lang, dir, &at));
     };
     match trust::install(trust::Os::this(), &file) {
-        Ok(()) => answer(lang, dir, at.as_str(), &at, probe(&at)),
+        Ok(()) => after_trust(lang, dir, &at, &file),
         Err(why) => {
             let fp = std::fs::read(&file)
                 .map(|der| trust::fingerprint(&der))

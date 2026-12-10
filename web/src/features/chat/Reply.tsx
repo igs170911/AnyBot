@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
+import type { MarginNote, MemoryUse } from "../../lib/chatTypes";
 import { codedText } from "../../lib/codedText";
 import { Disclosure } from "../../ui/Disclosure";
 import { Markdown } from "../../ui/markdown/Markdown";
@@ -9,13 +10,19 @@ import { AskedLine } from "./AskedLine";
 import { stepsSummary } from "./activity";
 import { ErrorCard, type ErrorEnv } from "./ErrorCard";
 import { FileCards } from "./FileCards";
+import { GoalVerdictLine } from "./GoalVerdictLine";
 import { ResumeCard, TurnCard } from "./LoopCards";
+import { MarginNotes } from "./MarginNotes";
+import { McpAppCards } from "./McpAppCards";
+import { MemoryUsed } from "./MemoryUsed";
 import { Speaker } from "./MessageParts";
 import type { MessageOps } from "./messageOps";
 import { ReactionPills } from "./Reactions";
 import { RuleProposeStep } from "./RuleProposeStep";
 import { ScheduleSteps } from "./ScheduleStep";
 import { Steps } from "./Steps";
+import { SummaryBox } from "./SummaryBox";
+import { turnParts } from "./turnParts";
 import { VersionSwitch } from "./VersionSwitch";
 
 /** A reply: the version being looked at, and what can be done under it. */
@@ -45,6 +52,14 @@ export function Reply(props: {
   threadId?: number | null;
   /** The chat's Bot, named on its approval card. */
   botName?: string;
+  /** What the background tidying wrote after this answer: folded next to the steps. */
+  margin?: MarginNote[];
+  /** Notices said during this answer: they sit in 「看過程」 too. */
+  notices?: string[];
+  /** The memory the message used: in 「看過程」. */
+  memory?: MemoryUse[];
+  /** Summaries of earlier talk made right after this answer: in 「看過程」 too. */
+  summaries?: { text: string; seq: number }[];
 }) {
   useT();
   const { item, shown, again, ops } = props;
@@ -52,42 +67,67 @@ export function Reply(props: {
     shown.status === "stopped" ||
     (shown.interrupted && shown.status !== "interrupted");
   const card = shown.card;
+  const parts = turnParts(shown);
+  // notes fold with the steps; only a proposed rule waits for a yes, under the answer
+  const margin = (props.margin ?? []).filter((n) => !asksYou(n));
+  const asks = (props.margin ?? []).filter(asksYou);
+  const notices = [...shown.notes, ...(props.notices ?? [])];
+  const memory = props.memory ?? [];
+  const summaries = props.summaries ?? [];
+  // everything about how the answer came about folds into one 「看過程」
+  const hasProcess =
+    parts.trail.length > 0 ||
+    margin.length > 0 ||
+    notices.length > 0 ||
+    memory.length > 0 ||
+    summaries.length > 0 ||
+    !!shown.original;
+  const open = !!props.steps;
   return (
     <div className="reply">
       {props.who ? <Speaker who={props.who} /> : null}
-      {shown.notes.map((n) => (
-        <p key={n} className="note">
-          {codedText(n)}
-        </p>
-      ))}
-      {shown.steps?.length ? (
-        <RowButton
-          className="steps-line"
-          aria-expanded={!!props.steps}
-          onClick={props.onSteps}
-        >
-          {props.steps ? (
-            <ChevronDown size={14} aria-hidden="true" />
-          ) : (
-            <ChevronRight size={14} aria-hidden="true" />
-          )}
-          {stepsSummary(shown.steps)}
-        </RowButton>
-      ) : null}
-      {props.steps && shown.steps?.length ? (
-        <Steps steps={shown.steps} threadId={props.threadId} />
-      ) : null}
-      {shown.text ? (
-        <div className="text">
-          <Markdown text={shown.text} streaming={shown.status === "running"} />
+      {hasProcess ? (
+        <div className="turn-folds">
+          <Fold open={open} onClick={props.onSteps}>
+            {shown.status === "running" && parts.trail.length
+              ? stepsSummary(shown.steps ?? [], parts.said)
+              : t("chat.stepsLine.view")}
+          </Fold>
         </div>
       ) : null}
-      {shown.original ? (
-        <Disclosure title={t("chat.msg.original")}>
-          <p className="reply-original">{shown.original}</p>
-        </Disclosure>
+      {open ? (
+        <div className="process">
+          {notices.map((n) => (
+            <p key={n} className="note">
+              {codedText(n)}
+            </p>
+          ))}
+          {memory.length ? <MemoryUsed items={memory} /> : null}
+          {parts.trail.length ? (
+            <Steps parts={parts.trail} threadId={props.threadId} />
+          ) : null}
+          {margin.length ? <MarginNotes items={margin} bare /> : null}
+          {summaries.map((s) => (
+            <SummaryBox key={s.seq} text={s.text} seq={s.seq} />
+          ))}
+          {shown.original ? (
+            <Disclosure title={t("chat.msg.original")}>
+              <p className="reply-original">{shown.original}</p>
+            </Disclosure>
+          ) : null}
+        </div>
       ) : null}
+      {parts.answer ? (
+        <div className="text">
+          <Markdown
+            text={parts.answer}
+            streaming={shown.status === "running"}
+          />
+        </div>
+      ) : null}
+      <McpAppCards steps={shown.steps} threadId={props.threadId} />
       <FileCards steps={shown.steps} />
+      {asks.length ? <MarginNotes items={asks} bare /> : null}
       {shown.steps?.map((s) =>
         s.detail?.kind === "rule_propose" ? (
           <RuleProposeStep
@@ -99,6 +139,7 @@ export function Reply(props: {
       )}
       <ScheduleSteps steps={shown.steps} threadId={props.threadId} />
       <AskedLine steps={shown.steps} />
+      <GoalVerdictLine verdict={shown.verdict} />
       {ops && card ? (
         <TurnCard
           card={card}
@@ -140,5 +181,29 @@ export function Reply(props: {
         </p>
       ) : null}
     </div>
+  );
+}
+
+const asksYou = (n: MarginNote) => n.action === "rule";
+
+/** One folded line above the answer (the steps, what was noted): all of them sit in one row. */
+function Fold(props: {
+  open: boolean;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <RowButton
+      className="steps-line"
+      aria-expanded={props.open}
+      onClick={props.onClick}
+    >
+      {props.open ? (
+        <ChevronDown size={14} aria-hidden="true" />
+      ) : (
+        <ChevronRight size={14} aria-hidden="true" />
+      )}
+      {props.children}
+    </RowButton>
   );
 }

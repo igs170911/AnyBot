@@ -1,8 +1,7 @@
 //! `screenshot`: the page as a PNG or JPEG (the smaller) with a numbered box on every element
 //! (FR-br-8), saved as a temporary file the chat shows (removed after a week).
 
-use anybot_store::NewFile;
-use anybot_tools::{ToolContext, ToolOutput};
+use anybot_tools::{ToolContext, ToolOutput, save_picture};
 use base64::Engine;
 use serde_json::{Value, json};
 
@@ -100,10 +99,15 @@ fn smaller(png: Vec<u8>, jpeg: Vec<u8>) -> (Vec<u8>, &'static str) {
     }
 }
 
-/// Take the shot and hand it to the chat as a file.
-pub async fn screenshot(page: &Page, ctx: &ToolContext, boxes: bool) -> Result<ToolOutput> {
+/// Take the shot and hand it to the chat as a file (kept and shown in the answer when `shown`).
+pub async fn screenshot(
+    page: &Page,
+    ctx: &ToolContext,
+    boxes: bool,
+    shown: bool,
+) -> Result<ToolOutput> {
     let (png, jpeg) = capture(page, boxes).await?;
-    deliver(ctx, png, jpeg, boxes).await
+    deliver(ctx, png, jpeg, boxes, shown).await
 }
 
 /// Hand a shot (a PNG, and a JPEG of it when there is one) to the chat as a file.
@@ -112,37 +116,15 @@ pub(crate) async fn deliver(
     png: Vec<u8>,
     jpeg: Vec<u8>,
     boxes: bool,
+    shown: bool,
 ) -> Result<ToolOutput> {
     let (w, h) = png_size(&png).ok_or_else(|| Error::Other(words::SHOT_NOTHING.to_owned()))?;
-    let dir = ctx.db.files_folder();
-    tokio::fs::create_dir_all(&dir)
-        .await
-        .map_err(|e| Error::Other(e.to_string()))?;
     let (bytes, ext) = smaller(png, jpeg);
-    let tmp = dir.join(format!(
-        "tmp-shot-{}-{}",
-        ctx.thread_id,
-        ctx.call_id.replace('/', "_")
-    ));
-    tokio::fs::write(&tmp, &bytes)
+    let name = format!("screenshot-{}.{ext}", ctx.call_id.replace('/', "_"));
+    let detail = save_picture(ctx, &bytes, name.clone(), shown)
         .await
-        .map_err(|e| Error::Other(e.to_string()))?;
-    let new = NewFile {
-        name: format!("screenshot-{}.{ext}", ctx.call_id.replace('/', "_")),
-        bot_id: ctx.bot_id,
-        thread_id: Some(ctx.thread_id),
-        machine: "host".to_owned(),
-    };
-    let row = ctx
-        .db
-        .import_temp_file(tmp, new, true)
-        .await
-        .map_err(|e| Error::Other(e.to_string()))?;
-    let detail = json!({ "kind": "file", "file": {
-        "id": row.id, "name": row.name, "bytes": row.bytes, "mime": row.mime,
-        "kind": row.kind, "sha256": row.sha256,
-    } });
-    let text = words::shot_done(&row.name, u64::from(w), u64::from(h), boxes);
+        .map_err(Error::Other)?;
+    let text = words::shot_done(&name, u64::from(w), u64::from(h), boxes);
     Ok(ToolOutput::ok(text).with_detail(detail))
 }
 

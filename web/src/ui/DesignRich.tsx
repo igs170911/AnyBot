@@ -17,8 +17,15 @@ import { Image, Lightbox } from "./markdown/Image";
 import { Linkify, SafeLink } from "./markdown/Linkify";
 import { Markdown } from "./markdown/Markdown";
 import { Table, Th } from "./markdown/Table";
+import { kitSample } from "./markdown/widget/kit/sample";
+import { Widget } from "./markdown/widget/Widget";
+import { WidgetDrawing } from "./markdown/widget/WidgetDrawing";
+import { McpAppFrame } from "./mcpApp/McpAppFrame";
+import { SAMPLE_PAGE, sampleCall } from "./mcpApp/sample";
 
 const PICTURE = "/icon-192.png";
+const WIDGET =
+  '<div style="padding:var(--s2)"><button id="b" style="padding:var(--s1) var(--s2);border:1px solid var(--line);border-radius:var(--r1);background:var(--card);color:var(--ink)" onclick="document.getElementById(\'o\').textContent=\'B\'">A / B</button> <b id="o" style="color:var(--acc)">A</b></div>';
 const MINDMAP = "# Sample\n## One\n## Two\n### Deeper";
 const SAMPLE_FILE = {
   name: "sample.md",
@@ -102,6 +109,36 @@ export function DesignRich() {
         <DiagramFrame kind="flow" code="a --> b" lang="mermaid">
           {() => <p>{t("ui.design.mdFrameBody")}</p>}
         </DiagramFrame>
+        <h2>{t("ui.design.mdWidget")}</h2>
+        <Widget code={WIDGET} />
+        <WidgetDrawing />
+        <h2>{t("mcpApp.sample")}</h2>
+        <McpAppFrame
+          call={sampleCall(t("mcpApp.sample"))}
+          load={() => Promise.resolve(SAMPLE_PAGE)}
+        />
+        <h2>{t("ui.design.mdKit")}</h2>
+        <Widget
+          code={kitSample({
+            fans: t("ui.design.kitFans"),
+            posts: t("ui.design.kitPosts"),
+            reach: t("ui.design.kitReach"),
+            days: t("ui.design.kitDays"),
+            goal: t("ui.design.kitGoal"),
+            steps: [
+              t("ui.design.kitStep1"),
+              t("ui.design.kitStep2"),
+              t("ui.design.kitStep3"),
+            ],
+            pick: t("ui.design.kitPick"),
+            v1: t("ui.design.kitV1"),
+            v2: t("ui.design.kitV2"),
+            v1Body: t("ui.design.kitV1Body"),
+            v2Body: t("ui.design.kitV2Body"),
+            use: t("ui.design.kitUse"),
+            done: t("ui.design.kitDone"),
+          })}
+        />
       </section>
       <section className="ds-card ds-wide">
         <h2>{t("ui.design.filesTitle")}</h2>

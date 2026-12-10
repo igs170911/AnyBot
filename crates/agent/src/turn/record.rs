@@ -46,11 +46,12 @@ impl Turn<'_> {
         if self.speaker.is_some() {
             return Ok(false);
         }
-        let history = self.agent.db().thread_history(self.thread.id).await?;
-        let last = history.iter().rev().find_map(|e| {
-            if e.data.kind != "turn.ended" {
-                return None;
-            }
+        let ends = self
+            .agent
+            .db()
+            .thread_events_of_kind(self.thread.id, "turn.ended", 0, u64::MAX)
+            .await?;
+        let last = ends.iter().rev().find_map(|e| {
             let b: Value = serde_json::from_str(&e.data.body).ok()?;
             Some((
                 b.get("provider_id")?.as_i64()?,

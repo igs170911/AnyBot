@@ -1,5 +1,5 @@
 //! The SKILL.md front matter (FR-skill-1): `name`, `description`,
-//! `argument-hint`, `allowed-tools`, `arguments`. Anything else, `steps` too,
+//! `argument-hint`, `allowed-tools`, `arguments`, `invoke`. Anything else, `steps` too,
 //! is ignored (FR-skill-23).
 
 use crate::error::{Error, Result};
@@ -21,6 +21,8 @@ pub struct Meta {
     pub allowed_tools: Vec<String>,
     /// Names of the arguments in order, for `$name`.
     pub arguments: Vec<String>,
+    /// `invoke: manual`: only used when the person types `/name`; the Bot never picks it by itself.
+    pub manual: bool,
 }
 
 /// The front matter and the text after it. Text without front matter has an
@@ -130,6 +132,7 @@ fn parse_head(head: &str) -> Meta {
             "argument-hint" => meta.argument_hint = value,
             "allowed-tools" => meta.allowed_tools = list_of(&value),
             "arguments" => meta.arguments = list_of(&value),
+            "invoke" => meta.manual = value.eq_ignore_ascii_case("manual"),
             _ => {}
         }
     }
@@ -184,6 +187,15 @@ allowed-tools:\n  - read_file\n  - shell\nsteps:\n  - a: b\n---\n# Body\n";
         let m = parse(md).unwrap();
         assert_eq!(m.allowed_tools, ["Read", "Bash"]);
         assert_eq!(m.arguments, ["x", "y"]);
+    }
+
+    #[test]
+    fn invoke_manual_is_read_and_anything_else_is_auto() {
+        let md = |v: &str| format!("---\nname: a\ndescription: d\n{v}---\n");
+        assert!(parse(&md("invoke: manual\n")).unwrap().manual);
+        assert!(parse(&md("invoke: \"Manual\"\n")).unwrap().manual);
+        assert!(!parse(&md("invoke: auto\n")).unwrap().manual);
+        assert!(!parse(&md("")).unwrap().manual);
     }
 
     // FR-skill-1

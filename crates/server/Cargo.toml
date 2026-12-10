@@ -20,6 +20,7 @@ anybot-browser = { version = "0.1.0", path = "../browser" }
 anybot-files = { version = "0.1.0", path = "../files" }
 anybot-legacy = { path = "../legacy" }
 anybot-update = { path = "../update" }
+anybot-mcp = { path = "../mcp" }
 anybot-flows = { version = "0.1.0", path = "../flows" }
 anybot-machine = { version = "0.1.0", path = "../machine" }
 anybot-embed = { version = "0.1.0", path = "../embed" }
@@ -60,6 +61,10 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"]
 calamine = "=0.38.0"
 zip = { version = "=9.3.0", default-features = false, features = ["deflate"] }
 
+# the `anybot` tool sends its requests to the API in this process
+http-body-util = "0.1.5"
+tower = { version = "0.5.3", features = ["util"] }
+
 [dev-dependencies]
 anybot-provider = { path = "../provider", features = ["test-support"] }
 anybot-store = { path = "../store", features = ["test-support"] }
@@ -69,7 +74,5 @@ anybot-stream = { version = "0.1.0", path = "../stream", features = ["test-suppo
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 anybot-update = { path = "../update", features = ["test-support"] }
 anybot-legacy = { path = "../legacy", features = ["test-support"] }
-http-body-util = "0.1.5"
 # a real WebSocket client for the live view's socket (already in the build through the browser and machine crates)
 tokio-tungstenite = { version = "=0.30.0", default-features = false, features = ["connect", "handshake"] }
-tower = { version = "0.5.3", features = ["util"] }

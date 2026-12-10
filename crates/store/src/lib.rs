@@ -24,7 +24,9 @@ mod integrity;
 mod jobs;
 mod legacy;
 mod machines;
+mod mcp;
 mod memory;
+mod pack;
 mod plan_usage;
 mod providers;
 mod push;
@@ -33,6 +35,7 @@ mod settings;
 mod skills;
 mod tasks;
 mod threads;
+mod tidy;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod scratch;
@@ -75,6 +78,7 @@ pub use machines::{
     HOST_ID, Machine, PAIR_MAX_FAILS, PAIR_TTL_MS, PairError, hash_text, machine_ref,
     parse_machine_ref,
 };
+pub use mcp::{McpPatch, McpRow, NewMcp};
 pub use memory::{
     ChunkHit, ChunkIn, ChunkVec, MemChunk, MemFilter, MemNote, MemSave, MemSource, MemStats,
     MemVersion, NoteLink, Origin, ToEmbed, title_key,
@@ -93,6 +97,7 @@ pub use skills::{
 };
 pub use tasks::{DayUse, STUCK_MS, Step, TaskDetail, TaskFilter, TaskRow, ToolUse, UsageReport};
 pub use threads::{BotActivity, ForkLink, LastCall, SearchHit, Thread, ThreadRow, TitleHit};
+pub use tidy::{DETAIL_CAP, Tidied};
 
 /// Name of the storage layer, used to prove the crate links.
 pub fn name() -> &'static str {

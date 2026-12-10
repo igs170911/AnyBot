@@ -5,13 +5,22 @@ import { copyText } from "../../../lib/clipboard";
 import { IconButton } from "../../../ui/IconButton";
 import "./needs.css";
 
-/** The install command to run in a terminal, with copy: when no password window could be shown here. */
-export function NeedsCommand({ command }: { command: string }) {
+/** The install command to run in a terminal, with copy: when no password window could be shown here (`orTerminal`:
+ * beside the password field, as the other way). */
+export function NeedsCommand({
+  command,
+  orTerminal = false,
+}: {
+  command: string;
+  orTerminal?: boolean;
+}) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="needs-command" data-testid="needs-command">
-      <p className="sub">{t("system.needs.needRoot")}</p>
+      <p className="sub">
+        {orTerminal ? t("system.needs.orTerminal") : t("system.needs.needRoot")}
+      </p>
       <div className="needs-command-row">
         <code>{command}</code>
         <IconButton

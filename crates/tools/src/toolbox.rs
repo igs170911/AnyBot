@@ -6,7 +6,7 @@ use anybot_store::{Db, Vault, ViewCtx};
 use serde_json::Value;
 
 use crate::builtin::builtin_tools;
-use crate::{Gate, Machines, NoGate, NoMachines, Questions, Tool};
+use crate::{Gate, Machines, NoGate, NoMachines, Questions, Tool, ToolSource};
 
 #[derive(Clone)]
 pub struct Toolbox {
@@ -15,6 +15,7 @@ pub struct Toolbox {
     vault: Option<Vault>,
     questions: Questions,
     machines: Arc<dyn Machines>,
+    source: Option<Arc<dyn ToolSource>>,
 }
 
 impl std::fmt::Debug for Toolbox {
@@ -48,6 +49,7 @@ impl Toolbox {
             vault: None,
             questions: Questions::default(),
             machines: Arc::new(NoMachines),
+            source: None,
         }
     }
 
@@ -95,6 +97,13 @@ impl Toolbox {
         self
     }
 
+    /// Offer the tools of `source` too (the MCP servers a person connected).
+    #[must_use]
+    pub fn with_source(mut self, source: Arc<dyn ToolSource>) -> Self {
+        self.source = Some(source);
+        self
+    }
+
     /// The machines other than the host.
     pub fn machines(&self) -> &Arc<dyn Machines> {
         &self.machines
@@ -133,7 +142,8 @@ impl Toolbox {
 
     /// The tool called `name`, if registered.
     pub fn find(&self, name: &str) -> Option<Arc<dyn Tool>> {
-        self.tools.iter().find(|t| t.name() == name).cloned()
+        let own = self.tools.iter().find(|t| t.name() == name).cloned();
+        own.or_else(|| self.source.as_ref().and_then(|s| s.find(name)))
     }
 
     /// The tools this Bot may be shown: its switches allow them and the gate
@@ -164,6 +174,13 @@ impl Toolbox {
                 }
             }
             out.push(t.clone());
+        }
+        if let Some(source) = &self.source {
+            let more = source.tools_for(db, bot_id).await;
+            out.extend(
+                more.into_iter()
+                    .filter(|t| !self.gate.hides(bot_id, t.name())),
+            );
         }
         crate::describe::for_offered(out)
     }

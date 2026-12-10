@@ -184,7 +184,7 @@ test("a Codex-like agent that runs a command by itself is not cut off: the comma
   await say(page, "幫我看一下硬碟空間");
   await expect(page.locator(".reply .text").last()).toContainText("disk ok");
   await expect(page.locator(".reply .text").last()).toContainText(
-    "mode=read-only",
+    "mode=workspace-write",
   );
   await openSteps(page);
   await expect(page.locator(".step-line").first()).toContainText("shell");

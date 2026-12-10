@@ -45,6 +45,7 @@ fn have_line(n: &NeedDef) -> String {
         Find::PythonLibs { .. } => "have_python_libs".to_owned(),
         // AnyBot fetches it itself the first time the screen tool is used (FR-scr-21)
         Find::Bundled => "return 0".to_owned(),
+        Find::Sandbox => "have_sandbox".to_owned(),
     };
     format!("    {}) {body} ;;\n", n.id)
 }
@@ -161,7 +162,7 @@ mod tests {
                 Find::Font { words: w, dirs } => words.extend(w.iter().chain(dirs)),
                 Find::Python { names, dirs, .. } => words.extend(names.iter().chain(dirs)),
                 Find::PythonLibs { modules, pip } => words.extend(modules.iter().chain(pip)),
-                Find::Bundled => {}
+                Find::Bundled | Find::Sandbox => {}
             }
             for w in words {
                 assert!(!w.contains(['\'', '"', '$', '`', '\\']), "{w}");

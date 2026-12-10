@@ -161,6 +161,35 @@ async fn an_action_the_rules_would_not_allow_unasked_stops_the_agent() {
     );
 }
 
+struct Never;
+
+impl Gate for Never {
+    fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
+        Box::pin(async { Verdict::Allow(Permit::unchecked()) })
+    }
+    fn would_allow<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(async { false })
+    }
+}
+
+#[tokio::test]
+async fn a_file_the_agent_wrote_in_its_own_folder_does_not_stop_it() {
+    // Cursor applies its edits by itself; in the empty folder AnyBot made for
+    // it they touch none of the person's files, so it goes on
+    let asks = vec![Ask::ActedOwn("edit_file"), Ask::Acted("edit_file")];
+    let l = lp("host-own", vec![], Some(Arc::new(Never)), agent_does(asks)).await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(log(&l), ["acted:Go", "acted:Guard"]);
+    assert_eq!(
+        steps(&l).await,
+        [
+            ("edit_file".into(), "done".into()),
+            ("edit_file".into(), "denied".into())
+        ]
+    );
+}
+
 struct Wait(tokio::sync::Notify);
 
 impl Gate for Wait {

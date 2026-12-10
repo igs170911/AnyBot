@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, type NeedsReport } from "../../../lib/api";
@@ -106,6 +107,49 @@ describe("NeedsCard", () => {
     expect(await screen.findByText("需要的東西都有了")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "安裝" })).toBeNull();
     expect(install).toHaveBeenCalledTimes(3);
+  });
+
+  // FR-set-33
+  it("system_packages_are_installed_with_this_computers_password_typed_on_the_page", async () => {
+    vi.spyOn(api, "needs").mockResolvedValue({
+      needs: lacking,
+      ask_password: false,
+    });
+    const command = "sudo sh -c 'apt-get install -y libreoffice-impress'";
+    const install = vi
+      .spyOn(api, "installNeeds")
+      .mockResolvedValueOnce({
+        ok: false,
+        needs_password: true,
+        command,
+        failed: null,
+        needs: lacking,
+      })
+      .mockRejectedValueOnce(new ApiError(400, "密碼不對"))
+      .mockResolvedValueOnce({
+        ok: true,
+        needs_password: false,
+        command: null,
+        failed: null,
+        needs: allHere,
+      });
+    render(<NeedsCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "安裝" }));
+    const form = await screen.findByTestId("needs-password");
+    // the command to copy stays there for whoever would rather use a terminal
+    expect(screen.getByTestId("needs-command").textContent).toContain(command);
+    const box = within(form).getByLabelText("這台電腦的登入密碼");
+    fireEvent.change(box, { target: { value: "nope" } });
+    fireEvent.click(within(form).getByRole("button", { name: "安裝" }));
+    expect(await screen.findByText("密碼不對")).toBeTruthy();
+    expect(install).toHaveBeenLastCalledWith("nope");
+    // the password is not kept in the box after a try
+    expect((box as HTMLInputElement).value).toBe("");
+    fireEvent.change(box, { target: { value: "right" } });
+    fireEvent.click(within(form).getByRole("button", { name: "安裝" }));
+    expect(await screen.findByText("需要的東西都有了")).toBeTruthy();
+    expect(install).toHaveBeenLastCalledWith("right");
+    expect(screen.queryByTestId("needs-password")).toBeNull();
   });
 
   it("a_failed_load_offers_to_retry", async () => {

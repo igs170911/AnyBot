@@ -221,8 +221,23 @@ pub fn bad_steps(n: usize) -> String {
     format!("batch 要 2 到 16 個步驟，現在有 {n} 個")
 }
 
-pub fn in_use(bot: &str) -> String {
-    format!("螢幕由 {bot} 使用中，等它做完（它這一輪結束、或兩分鐘沒有動作就會放開）")
+/// The Bot waited its turn for the screen as long as it may and did not get it.
+pub fn queue_gave_up(bot: &str, minutes: u64) -> String {
+    format!(
+        "螢幕一直由 {bot} 使用中，排隊等了 {minutes} 分鐘還沒輪到，這一步沒有做。先做別的事（能用指令或 browser 做的就改用它們），晚點再試；或告訴使用者你在等螢幕。"
+    )
+}
+
+/// The user pressed stop while the Bot waited in line for the screen.
+pub fn queue_stopped() -> String {
+    "已停止：還在排隊等螢幕，這一步沒有做。".to_owned()
+}
+
+/// The Bot got a desktop of its own because another Bot was using the person's (Linux).
+pub fn own_desk(bot: &str, display: &str) -> String {
+    format!(
+        "（{bot} 正在用使用者的螢幕，所以你拿到一個自己的桌面 {display}：你在這裡開的程式和視窗只有你看得到，跟使用者的桌面分開；檔案是同一份，存檔、讀檔照常。之後你這個 Bot 的螢幕操作都在這個桌面，閒置十分鐘會自動關掉。只允許開一個的程式（例如使用者已經開著、同一個設定檔的瀏覽器）可能會開到使用者的桌面上；要上網用 browser 工具，它本來就每個對話各自分開。）"
+    )
 }
 
 /// The person drove the screen while the Bot's step waited: the step was not done.
@@ -258,6 +273,18 @@ pub fn pressed(combo: &str, app: &str) -> String {
 
 pub fn scrolled(up: bool, n: i64) -> String {
     format!("往{}捲了 {n} 格", if up { "上" } else { "下" })
+}
+
+pub fn cursor_at(x: i64, y: i64) -> String {
+    format!("游標在 ({x}, {y})")
+}
+
+pub fn hovered(what: &str) -> String {
+    format!("游標停在 {what} 上")
+}
+
+pub fn held(what: &str, ms: i64) -> String {
+    format!("按住 {what} {ms} 毫秒後放開")
 }
 
 pub fn dragged(from: &str, to: &str) -> String {
@@ -297,6 +324,34 @@ pub fn hand_seen(want: &str) -> String {
 pub const HAND_PRESSED: &str = "使用者按了「我完成了」。下面是現在的畫面，先確認再接著做。";
 pub fn hand_said(text: &str) -> String {
     format!("使用者沒有按按鈕，而是說：「{text}」。照他說的做；下面是現在的畫面。")
+}
+
+/// Words in the name of a browser's address bar, in the languages its screen reader speaks.
+pub const ADDRESS_BAR: &[&str] = &["address", "location", "url", "網址"];
+pub const NO_VAULT: &str = "這裡沒有秘密庫，不能填秘密";
+pub const FILL_NEED_TARGET: &str =
+    "填秘密要指定欄位：先 screenshot，再用 id（或 name）指定要填的欄位";
+pub const FILL_NO_VALUE: &str = "這筆秘密沒有這一欄的值";
+pub const NO_PLACEHOLDER: &str = "沒有打字：{{secret:…}} 只有 shell 指令看得懂，打進欄位就是一串錯的字。要填密碼箱裡的登入、卡片或聯絡資訊，用 type 加 secret（vault_list 的編號）和 field，並用 id 指定欄位。";
+
+pub fn no_such_secret(id: i64) -> String {
+    format!("沒有編號 {id} 的秘密；用 vault_list 看有哪些")
+}
+
+pub fn not_fillable(name: &str) -> String {
+    format!("「{name}」不是登入資訊、卡片或聯絡資訊，不能填進欄位")
+}
+
+pub fn bad_fill_field(field: &str) -> String {
+    format!("這種秘密沒有「{field}」這一欄")
+}
+
+pub fn fill_refused(why: &str) -> String {
+    format!("沒有填入：{why}")
+}
+
+pub fn secret_filled(name: &str, field: &str, what: &str) -> String {
+    format!("把「{name}」的 {field} 填進 {what}（值不顯示）")
 }
 
 #[cfg(test)]
@@ -350,9 +405,44 @@ mod tests {
         assert!(header("Writer", "doc", 10, 20).contains("（doc）"));
         assert!(front_changed("A", "B").contains('A') && front_changed("A", "B").contains('B'));
         assert!(bad_steps(40).contains("40"));
-        assert!(in_use("小幫手").contains("小幫手"));
+        assert!(
+            queue_gave_up("小幫手", 10).contains("小幫手") && queue_gave_up("a", 10).contains("10")
+        );
+        assert!(own_desk("小幫手", ":91").contains(":91") && queue_stopped().contains("排隊"));
         assert!(stopped().contains("停止"));
         assert!(opened("Writer").contains("Writer"));
         assert!(opened_not_front("Writer", "Term").contains("Term"));
+    }
+
+    #[test]
+    fn a_screen_that_is_not_ready_says_which_way_it_is_not() {
+        let own = not_ready(&NotReady::new("own_window"));
+        assert_eq!(own, OWN_WINDOW);
+        let adapter = not_ready(&NotReady::new("no_adapter"));
+        let driver = not_ready(&NotReady::new("no_driver"));
+        assert!(!adapter.is_empty() && adapter != driver);
+        let bare = not_ready(&NotReady::new("no_desktop"));
+        let tried = not_ready(&NotReady::with(
+            "no_desktop",
+            serde_json::json!({"tried": "wayland-0, :0"}),
+        ));
+        assert!(tried.contains("wayland-0, :0") && !bare.contains("wayland-0"));
+        assert!(tried.len() > bare.len());
+    }
+
+    #[test]
+    fn what_was_done_names_how_and_to_what() {
+        assert!(front_now("gedit", "notes.txt").contains("notes.txt"));
+        assert_eq!(front_now("gedit", ""), app_is("gedit"));
+        let (plain, right, twice) = (
+            clicked("OK", false, false),
+            clicked("OK", true, true),
+            clicked("OK", false, true),
+        );
+        assert!(plain != right && plain != twice && right != twice);
+        assert!([&plain, &right, &twice].iter().all(|s| s.contains("OK")));
+        assert!(not_fillable("wifi").contains("wifi"));
+        assert!(bad_fill_field("cvv").contains("cvv"));
+        assert!(fill_refused("not this site").contains("not this site"));
     }
 }

@@ -157,7 +157,9 @@ def check(name, cmd, mode, recording=False):
     info = init.get("result", {})
     port = srv.server_address[1]
     servers = [{"type": "http", "name": "anybot", "url": f"http://127.0.0.1:{port}/mcp", "headers": []}]
-    params = {"cwd": "/tmp", "mcpServers": servers}
+    work = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "target", "acp-real-check")
+    os.makedirs(work, exist_ok=True)
+    params = {"cwd": os.path.abspath(work), "mcpServers": servers}
     new = peer.call("session/new", params, on_msg)
     if "error" in new and info.get("authMethods"):
         ids = [a["id"] for a in info["authMethods"]]

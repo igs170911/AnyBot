@@ -35,6 +35,11 @@ impl ApiError {
         e
     }
 
+    /// The text of the error, as it is written for the user.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
     /// 400 with a code.
     pub fn bad(code: &str) -> Self {
         Self::coded(StatusCode::BAD_REQUEST, code)
@@ -179,6 +184,11 @@ impl ApiError {
             E::GroupNameTaken => (StatusCode::CONFLICT, "group_name_taken", vec![]),
             E::GroupTooSmall => (StatusCode::BAD_REQUEST, "group_too_small", vec![]),
             E::BadMembers => (StatusCode::BAD_REQUEST, "bad_members", vec![]),
+            E::McpNameTaken(n) => (
+                StatusCode::CONFLICT,
+                "mcp_name_taken",
+                vec![("name", n.clone())],
+            ),
             E::BadAttachment => (StatusCode::BAD_REQUEST, "attachment_id_bad", vec![]),
             E::BadTarget(d) => (
                 StatusCode::BAD_REQUEST,

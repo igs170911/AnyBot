@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
-import { login, makeBot, realConfig, SCREENS } from "./helpers";
+import { login, makeBot, realConfig, SCREENS, seeHow } from "./helpers";
 
 // real husky answers (reasoning first) can take longer than the 30 s default under suite load
 test.describe.configure({ timeout: 200_000 });
@@ -128,6 +128,7 @@ test("changed_model_leaves_a_note", async ({ page, context }) => {
     await expect(page.locator(".reply .text")).toHaveCount(2, {
       timeout: 60_000,
     });
+    await seeHow(page);
     await expect(page.locator(".reply").last()).toContainText(
       "改用 husky・第二家 回答（上一個是 husky・換模型甲服務0）",
     );

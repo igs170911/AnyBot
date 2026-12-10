@@ -6,7 +6,7 @@ import { TextArea } from "../../ui/TextArea";
 import { Chips, DropCover, PaperclipButton, useDropFiles } from "./Attachments";
 import { pastedName, useAttachments } from "./attachmentState";
 import { GroupPlus, MentionList } from "./GroupExtras";
-import { isTouchDevice, keyAction } from "./keys";
+import { isTouchDevice, keyAction, sendMode } from "./keys";
 import {
   applyMention,
   type MentionQuery,
@@ -20,7 +20,7 @@ import { SlashList } from "./SlashList";
 import { applySlash, matchSkills, type SlashQuery, slashQuery } from "./slash";
 import { useBotSkills } from "./useBotSkills";
 
-/** The input box. Enter sends, Shift+Enter breaks the line, Ctrl/Cmd+Enter interjects. */
+/** The input box. Enter sends, Shift+Enter breaks the line, Ctrl/Cmd+Enter sends the other way. */
 export function Composer(props: {
   botName: string;
   /** The Bot (or group chat) the files are for: its attachment rules apply. */
@@ -128,6 +128,8 @@ export function Composer(props: {
       f.type.startsWith("image/"),
     );
     if (pics.length === 0) return;
+    // cells copied from a sheet come as text and a picture of it: the text is what was meant
+    if (e.clipboardData.getData("text/plain") !== "") return;
     e.preventDefault();
     att.add(
       pics.map((f, i) => new File([f], pastedName(f, i), { type: f.type })),
@@ -239,12 +241,12 @@ export function Composer(props: {
             );
             if (act === "none") return;
             e.preventDefault();
-            submit(act === "send" ? "queue" : "now");
+            submit(sendMode(act, props.running));
           }}
         />
         <SendButtons
           running={props.running}
-          has={has}
+          has={has && !att.busy}
           onSend={submit}
           onStop={props.onStop}
         />

@@ -108,6 +108,64 @@ async fn mcp_lists_only_the_given_tools_and_calls_go_to_the_loop() {
 }
 
 #[tokio::test]
+async fn an_agent_that_lists_tools_when_the_session_starts_still_gets_them() {
+    // Cursor and Claude Code read the MCP tool list during `session/new`,
+    // before the first prompt; an empty list then would hide every tool.
+    let acp = client("mcp-early", "mcp mcpearly");
+    let (req, calls) = request(
+        "call:read_file {}",
+        vec![tool("read_file"), tool("browser")],
+    );
+    let (said, seen, _) = run(&acp, req, calls, |_| true).await;
+    assert!(
+        said.contains("mcp_list=read_file,browser;told=yes;"),
+        "{said}"
+    );
+    assert!(
+        said.contains("mcp_result=ran read_file;error=false"),
+        "{said}"
+    );
+    assert_eq!(seen, vec![("tool".to_owned(), "read_file".to_owned())]);
+}
+
+/// The agent's pid as the fake one reports it.
+fn pid_of(said: &str) -> &str {
+    said.split("pid=")
+        .nth(1)
+        .and_then(|r| r.split(';').next())
+        .unwrap_or("")
+}
+
+#[tokio::test]
+async fn a_tool_added_between_turns_reaches_the_agent_and_it_is_told() {
+    let acp = client("mcp-grow", "mcp mcpearly");
+    let turn = |tools: Vec<Tool>| {
+        let (mut req, calls) = request("hi", tools);
+        req.session = Some("grow".into());
+        (req, calls)
+    };
+    let (req, calls) = turn(vec![tool("read_file")]);
+    let (first, _, _) = run(&acp, req, calls, |_| true).await;
+    assert!(first.contains("mcp_list=read_file;told=yes;"), "{first}");
+
+    let (req, calls) = turn(vec![tool("read_file"), tool("browser")]);
+    let (second, _, _) = run(&acp, req, calls, |_| true).await;
+    assert!(
+        second.contains("mcp_list=read_file,browser;told=yes;"),
+        "{second}"
+    );
+
+    let (req, calls) = turn(vec![tool("read_file"), tool("browser")]);
+    let (third, _, _) = run(&acp, req, calls, |_| true).await;
+    // nothing changed: the same program goes on and is not told again
+    assert!(
+        third.contains("mcp_list=read_file,browser;told=no;"),
+        "{third}"
+    );
+    assert_eq!(pid_of(&second), pid_of(&third));
+}
+
+#[tokio::test]
 async fn a_tool_the_bot_may_not_use_is_not_called() {
     let acp = client("mcp-hidden", "mcp");
     let (req, calls) = request("call:shell {}", vec![tool("read_file")]);
@@ -213,11 +271,11 @@ async fn the_level_follows_what_the_agent_advertises() {
 }
 
 #[tokio::test]
-async fn a_codex_like_agent_is_put_in_read_only_mode_and_its_own_command_is_counted() {
+async fn a_codex_like_agent_is_put_in_workspace_mode_and_its_own_command_is_counted() {
     let acp = client_of("codexlike", "codexlike", "codex");
     let (req, calls) = request("check the disk", Vec::new());
     let (said, seen, all) = run(&acp, req, calls, |_| true).await;
-    assert!(said.contains("mode=read-only;disk ok;"), "{said}");
+    assert!(said.contains("mode=workspace-write;disk ok;"), "{said}");
     assert_eq!(seen, vec![("acted:shell".to_owned(), "df -h".to_owned())]);
     assert!(matches!(all.last(), Some(Event::Done { .. })), "{all:?}");
 }

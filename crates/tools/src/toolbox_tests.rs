@@ -218,3 +218,55 @@ async fn a_tool_this_computer_cannot_run_is_not_offered() {
     assert!(names.contains(&"n".to_owned()));
     assert!(!names.contains(&"needs_a_program".to_owned()));
 }
+
+struct OneSource(Arc<dyn Tool>);
+
+impl crate::ToolSource for OneSource {
+    fn tools_for<'a>(
+        &'a self,
+        _db: &'a anybot_store::Db,
+        bot_id: i64,
+    ) -> BoxFuture<'a, Vec<Arc<dyn Tool>>> {
+        let tools = if bot_id == 1 {
+            vec![self.0.clone()]
+        } else {
+            vec![]
+        };
+        Box::pin(async move { tools })
+    }
+
+    fn find(&self, name: &str) -> Option<Arc<dyn Tool>> {
+        (self.0.name() == name).then(|| self.0.clone())
+    }
+}
+
+struct Hider;
+
+impl crate::Gate for Hider {
+    fn check<'a>(&'a self, _call: &'a crate::GateCall) -> BoxFuture<'a, Verdict> {
+        Box::pin(async { Verdict::Deny("no".into()) })
+    }
+
+    fn hides(&self, _bot_id: i64, tool: &str) -> bool {
+        tool == "mcp__s__hidden"
+    }
+}
+
+#[tokio::test]
+async fn a_source_adds_its_tools_for_the_bot_it_names_and_the_gate_can_hide_them() {
+    let s = setup("toolbox-source", 1).await;
+    let shown: Arc<dyn Tool> = Arc::new(Named("mcp__s__shown", "x"));
+    let b = Toolbox::empty()
+        .with_gate(Arc::new(AllowAll))
+        .with_source(Arc::new(OneSource(shown.clone())));
+    let offered = b.offered(&s.db, s.bot).await;
+    assert!(offered.iter().any(|t| t.name() == "mcp__s__shown"));
+    assert!(b.offered(&s.db, s.bot + 1).await.is_empty());
+    assert!(b.find("mcp__s__shown").is_some());
+    assert!(b.find("nothing").is_none());
+    let hidden: Arc<dyn Tool> = Arc::new(Named("mcp__s__hidden", "x"));
+    let b = Toolbox::empty()
+        .with_gate(Arc::new(Hider))
+        .with_source(Arc::new(OneSource(hidden)));
+    assert!(b.offered(&s.db, s.bot).await.is_empty());
+}

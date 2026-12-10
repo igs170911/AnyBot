@@ -47,6 +47,11 @@ state: ToolState,
  */
 result: string | null, 
 /**
+ * Whether `result` is only its start: a page of the conversation sends the start of a long
+ * result, and opening the step reads the rest.
+ */
+cut?: boolean | null, 
+/**
  * How the approval card was answered (`allow_once`, `deny_always`,
  * `timeout`, …), if one was shown for this call.
  */
@@ -66,7 +71,13 @@ duration_ms: number | null,
 /**
  * Seq of the event that named the call.
  */
-seq: number, };
+seq: number, 
+/**
+ * How much of the turn's text (UTF-16 units, as the page counts) was written when the call
+ * was made: what comes before is what the Bot said on the way, what comes after the last
+ * call is its answer.
+ */
+at?: number, };
 
 export type LoopCard = { "kind": "limit", 
 /**
@@ -123,6 +134,28 @@ deadline_ms: number,
  */
 show?: string | null, };
 
+export type GoalVerdict = { 
+/**
+ * `goal` or `check`.
+ */
+scope: "goal" | "check", passed: boolean, 
+/**
+ * What is still missing, one line each.
+ */
+gaps: Array<string>, 
+/**
+ * Which check of the turn it was (from 1).
+ */
+round: number, 
+/**
+ * Only the person can get it past what blocks it.
+ */
+needs_person: boolean, 
+/**
+ * The check gave no verdict.
+ */
+unclear: boolean, };
+
 export type LoopView = { 
 /**
  * The tools called, in order.
@@ -135,7 +168,11 @@ card?: LoopCard | null,
 /**
  * The tools of an interrupted turn.
  */
-resume: Array<ResumeTool>, };
+resume: Array<ResumeTool>, 
+/**
+ * The latest check of the goal or of /check this turn ran, if it ran one.
+ */
+verdict?: GoalVerdict | null, };
 
 export type AskedBy = { 
 /**
@@ -279,7 +316,11 @@ card?: LoopCard | null,
 /**
  * The tools of an interrupted turn.
  */
-resume: Array<ResumeTool>, } | { "kind": "summary", 
+resume: Array<ResumeTool>, 
+/**
+ * The latest check of the goal or of /check this turn ran, if it ran one.
+ */
+verdict?: GoalVerdict | null, } | { "kind": "summary", 
 /**
  * Seq of the event.
  */

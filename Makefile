@@ -1,4 +1,4 @@
-.PHONY: install uninstall desktop desktop-check desktop-test real-desktop paid release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
+.PHONY: install uninstall desktop desktop-deps desktop-check desktop-test real-desktop paid release run-fake-screen gen-types hooks stop e2e e2e-changed perf check-fast check-static check-full check check-all coverage test file-size web-check run
 
 MAX_LINES ?= 500
 
@@ -11,6 +11,8 @@ check-static: file-size
 	node scripts/check-i18n.mjs
 	node scripts/check-tests.mjs
 	node scripts/check-deps.mjs
+	node scripts/check-loop-core.mjs
+	node scripts/check-prompt-budget.mjs
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cd web && ../scripts/web-deps.sh && npm run --silent typecheck && npm run --silent lint && npm run --silent check-ui
@@ -20,6 +22,8 @@ check-full: file-size web-check
 	node scripts/check-i18n.mjs
 	node scripts/check-tests.mjs
 	node scripts/check-deps.mjs
+	node scripts/check-loop-core.mjs
+	node scripts/check-prompt-budget.mjs
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cargo test --workspace --quiet
@@ -60,37 +64,50 @@ file-size:
 	@git ls-files -co --exclude-standard '*.rs' '*.ts' '*.tsx' | xargs -r wc -l | awk -v m=$(MAX_LINES) '$$2 != "total" && $$1 > m { print "over " m " lines: " $$2; bad = 1 } END { exit bad }'
 
 # One executable with the web page inside: the same file is the host and, on another computer, the hand (`anybot join`).
-release:
+# the web page is built again only when its sources changed: a new web/dist makes the biggest crate (server) compile again
+WEB_SOURCES := $(shell find web/src web/public web/sw -type f 2>/dev/null) web/index.html web/package.json web/package-lock.json web/vite.config.ts web/swPlugin.ts web/tsconfig.json web/scripts/compress.mjs
+WEB_BUILT := target/web.built
+$(WEB_BUILT): $(WEB_SOURCES)
 	cd web && ../scripts/web-deps.sh && npm run build
+	@mkdir -p target && touch $@
+
+release: $(WEB_BUILT)
 	cargo build --release -p anybot-app
 	@echo "built: $(CURDIR)/target/release/anybot"
 
 # The desktop shell (desktop/, its own cargo workspace, M6-6): a native window on the host's website.
 # Mac: target/desktop/release/bundle/macos/AnyBot.app; Linux: target/desktop/release/anybot-desktop (+ anybot-host).
-TAURI_CLI_VERSION := 2.13.0
-TAURI ?= $(CURDIR)/target/tools/bin/cargo-tauri
+# tauri-cli comes prebuilt from npm (web/package.json, pinned): no minutes of compiling it the first time
+TAURI ?= $(CURDIR)/web/node_modules/.bin/tauri
 ifeq ($(shell uname),Darwin)
 DESKTOP_BUNDLE := --bundles app
 else
 DESKTOP_BUNDLE := --no-bundle
 endif
 
-$(TAURI):
-	cargo install tauri-cli --version =$(TAURI_CLI_VERSION) --locked --root $(CURDIR)/target/tools
+# Linux: the shell links the system's WebKit/GTK (cannot be built in): say what to install before building
+desktop-deps:
+ifneq ($(shell uname),Darwin)
+	@pkg-config --exists webkit2gtk-4.1 javascriptcoregtk-4.1 libsoup-3.0 2>/dev/null || { \
+	  echo "make desktop needs the system's WebKit/GTK development files. Install them once:"; \
+	  echo "  Ubuntu/Debian: sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev"; \
+	  echo "  Fedora:        sudo dnf install webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel libxdo-devel"; \
+	  echo "(make install works without them: AnyBot then opens in the browser)"; exit 1; }
+endif
 
 # Linux: build and install for this user; the app menu gets AnyBot, the host runs as a user service.
 install:
-	./scripts/install.sh
+	sh ./install.sh app
 
 uninstall:
-	./scripts/install.sh --uninstall
+	sh ./install.sh --uninstall
 
 # The host program goes beside the shell as anybot-host: with no AnyBot answering on this
 # computer, the shell starts it, so the app works on its own (no other machine needed).
 DESKTOP_OUT := $(CURDIR)/target/desktop/release
 # where a Mac's build is put (make desktop MAC_APPS=<dir> to try it elsewhere)
 MAC_APPS ?= /Applications
-desktop: $(TAURI) release
+desktop: desktop-deps release
 	cd desktop && $(TAURI) build $(DESKTOP_BUNDLE)
 	install -m 755 target/release/anybot $(DESKTOP_OUT)/anybot-host
 ifeq ($(shell uname),Darwin)
@@ -99,12 +116,12 @@ ifeq ($(shell uname),Darwin)
 	# hash), so the switches the user turned on in System Settings still count after a rebuild
 	codesign --force -s - --identifier com.anybot.desktop.host -r='designated => identifier "com.anybot.desktop.host"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app/Contents/MacOS/anybot-host
 	codesign --force -s - --identifier com.anybot.desktop -r='designated => identifier "com.anybot.desktop"' $(DESKTOP_OUT)/bundle/macos/AnyBot.app
-	# put it in 應用程式 as "AnyBot 2" (the old AnyBot.app, if there is one, is left alone); without
+	# put it in 應用程式 as "AnyBot" (an older AnyBot.app there is replaced; a leftover "AnyBot 2.app" removed); without
 	# the rights to /Applications, in the user's own ~/Applications
 	@apps="$(MAC_APPS)"; [ -w "$$apps" ] || { apps="$$HOME/Applications"; mkdir -p "$$apps"; }; \
-	  rm -rf "$$apps/AnyBot 2.app.new" && ditto $(DESKTOP_OUT)/bundle/macos/AnyBot.app "$$apps/AnyBot 2.app.new" && \
-	  rm -rf "$$apps/AnyBot 2.app" && mv "$$apps/AnyBot 2.app.new" "$$apps/AnyBot 2.app" && \
-	  echo "== \"AnyBot 2\" is in $$apps: open it from Launchpad, Spotlight or Finder"
+	  rm -rf "$$apps/AnyBot.app.new" && ditto $(DESKTOP_OUT)/bundle/macos/AnyBot.app "$$apps/AnyBot.app.new" && \
+	  rm -rf "$$apps/AnyBot.app" "$$apps/AnyBot 2.app" && mv "$$apps/AnyBot.app.new" "$$apps/AnyBot.app" && \
+	  echo "== \"AnyBot\" is in $$apps: open it from Launchpad, Spotlight or Finder"
 endif
 
 # The repo's Rust gates on the shell (check-fast runs this when desktop/ changed).

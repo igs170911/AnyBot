@@ -375,3 +375,10 @@ button.me:hover {
   color: var(--ink);
   font-weight: 600;
 }
+
+@media (hover: none) {
+  .more-btn {
+    min-width: var(--field-h);
+    min-height: var(--field-h);
+  }
+}

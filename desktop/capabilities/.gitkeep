@@ -1,0 +1,1 @@
+tauri-build watches this folder: without it the shell is rebuilt on every make desktop. The permission it needs is made in build.rs.

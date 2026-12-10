@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anybot_core::needs::{
-    FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, need, needs_for,
+    BWRAP, DESK_WM, FIREFOX, Find, MANAGERS, NeedDef, PYTHON_DIR, SAFARI_DRIVER, need, needs_for,
 };
 use serde::{Deserialize, Serialize};
 
@@ -106,6 +106,11 @@ pub fn find_firefox(probe: &Probe) -> Option<PathBuf> {
     find_by(&FIREFOX, probe)
 }
 
+/// The window manager a Bot's own desktop runs, when this computer has one.
+pub fn find_desk_wm(probe: &Probe) -> Option<PathBuf> {
+    find_by(&DESK_WM, probe)
+}
+
 /// Safari's WebDriver (a Mac has it built in).
 pub fn find_safaridriver(probe: &Probe) -> Option<PathBuf> {
     find_by(&SAFARI_DRIVER, probe)
@@ -154,6 +159,22 @@ fn python_version(exe: &Path) -> Option<String> {
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
         .filter(|v| !v.is_empty())
+}
+
+/// Whether bubblewrap is here and can make its sandbox as this person (a new
+/// network and user namespace), the way the external agents start their
+/// commands: Ubuntu's AppArmor refuses it until a rule allows `bwrap`.
+pub fn sandbox_works(probe: &Probe) -> bool {
+    let Some(bwrap) = find_by(&BWRAP, probe) else {
+        return false;
+    };
+    Command::new(bwrap)
+        .args(["--unshare-net", "--ro-bind", "/", "/", "true"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 fn at_least(version: &str, (major, minor): (u32, u32)) -> bool {
@@ -212,6 +233,10 @@ fn check_one(n: &NeedDef, probe: &Probe) -> Found {
         }
         // the server puts in what the screen tool says about its driver
         Find::Bundled => found(n.id, State::Ok, None),
+        Find::Sandbox => {
+            let at = find_by(&BWRAP, probe);
+            found(n.id, ok(sandbox_works(probe)), at.as_deref())
+        }
     }
 }
 

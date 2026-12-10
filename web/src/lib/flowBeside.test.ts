@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { emit } from "../features/shell/events.testutil";
+import { emit } from "./events.testutil";
 import {
   canvasBeside,
   flowChatHref,
@@ -11,8 +11,7 @@ import {
 
 vi.mock(
   "./eventStream",
-  async () =>
-    (await import("../features/shell/events.testutil")).eventStreamMock,
+  async () => (await import("./events.testutil")).eventStreamMock,
 );
 
 afterEach(() => {

@@ -39,6 +39,11 @@ fn respond(path: &str, found: Found) -> Response {
         found.data.into_owned(),
     )
         .into_response();
+    // only AnyBot itself may show its pages inside a frame
+    res.headers_mut().insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("frame-ancestors 'self'"),
+    );
     if found.varies {
         res.headers_mut()
             .insert(header::VARY, HeaderValue::from_static("accept-encoding"));
@@ -52,13 +57,13 @@ fn respond(path: &str, found: Found) -> Response {
 
 /// Which encodings the client takes (`q=0` means no).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Accept {
+pub(crate) struct Accept {
     br: bool,
-    gzip: bool,
+    pub(crate) gzip: bool,
 }
 
 impl Accept {
-    fn parse(value: Option<&HeaderValue>) -> Self {
+    pub(crate) fn parse(value: Option<&HeaderValue>) -> Self {
         let mut out = Self::default();
         let Some(text) = value.and_then(|v| v.to_str().ok()) else {
             return out;

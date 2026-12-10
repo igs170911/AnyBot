@@ -23,7 +23,7 @@ export function LiveWindow({
     : 0;
   if (source === "browser") return <BrowserPane threadId={thread} standalone />;
   if (Number.isInteger(machine) && machine > 0)
-    return <ScreenPane machine={machine} name="" standalone />;
+    return <ScreenPane machine={machine} thread={thread} name="" standalone />;
   return (
     <Page kind="full" title={t("threads.live.panel")}>
       <EmptyState icon={Globe} text={t("threads.live.standaloneNone")} />

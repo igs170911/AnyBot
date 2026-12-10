@@ -1,0 +1,13 @@
+/* the iframe of an MCP App's screen; the card around it is the diagram frame */
+/* the kind is "mcp-app", not "app": the global .app is the page frame (position: fixed) */
+.md .mcp-app-frame {
+  display: block;
+  width: 100%;
+  height: 160px;
+  border: 0;
+  background: transparent;
+}
+
+.md .md-diagram.full .mcp-app-frame {
+  height: 100%;
+}

@@ -9,6 +9,8 @@ export const gateEn: Shape<typeof gateZh> = {
     aria: "Permission approval",
     phishing:
       "Possibly a fake site: this address is not in the sites saved with this login",
+    unknownSite:
+      "No address to check: AnyBot cannot tell which site is on the screen. Look for yourself before you allow it",
     title: "{bot} wants to do something and is waiting for you",
     doing: "What it wants to do",
     where: "On which machine",
@@ -30,6 +32,8 @@ export const gateEn: Shape<typeof gateZh> = {
     no_rule: "No rule matches",
     rule: "Matches the rule: {rule}",
     ask_all: "This Bot is set to “Ask me about everything”",
+    loosen:
+      "This widens what a Bot may do, so it is always asked, whatever the mode",
     no_sandbox: "This machine has no sandbox, so every command is asked",
     unreadable: "This command cannot be analysed: {reason}",
     error: "Something went wrong while judging, so it asks",
@@ -100,7 +104,7 @@ export const gateEn: Shape<typeof gateZh> = {
     readonly: "Look only, change nothing",
     public_web: "Public web pages",
     traditional: "Answers are always turned into Traditional Chinese",
-    unverified: "Mark what was changed but never checked",
+    unverified: "Send back changes that were never checked",
     harmless: "Harmless built-in tools",
     bots: "Asking other Bots for help",
   },
@@ -194,6 +198,8 @@ export const gateEn: Shape<typeof gateZh> = {
     add: "Add a rule",
     edit: "Edit",
     remove: "Delete",
+    removed: 'Deleted the rule "{name}"',
+    restoreFailed: "Could not undo",
     on: "On",
     off: "Off",
     hits: "Matched {n} times",

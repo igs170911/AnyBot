@@ -1,3 +1,4 @@
+//! Unit tests for `plan`.
 use super::*;
 use crate::engine::tests::{bot, card, diamond, graph};
 use crate::graph::Judge;

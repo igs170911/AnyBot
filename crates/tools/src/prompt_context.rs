@@ -15,12 +15,27 @@ pub struct Carried {
     pub items: Vec<Value>,
 }
 
+/// In [`PromptContext::skills_index`], the line that starts the skills only a
+/// person's `/name` calls: the lines after it are not shown to the model, but
+/// the agent still knows those names when a message starts with `/name`.
+pub const MANUAL_MARK: &str = "\u{1f}manual";
+
+/// The skill list split into what the model is shown and the names of the
+/// manual skills (the lines after [`MANUAL_MARK`]).
+pub fn split_manual(index: &str) -> (&str, &str) {
+    match index.split_once(MANUAL_MARK) {
+        Some((auto, manual)) => (auto.trim_end(), manual.trim_start()),
+        None => (index, ""),
+    }
+}
+
 /// Text for the sections of the prompt that other crates fill. The agent asks
 /// for them when a turn starts; an implementation must give the same text for
 /// the same data so the prompt stays the same and can be cached.
 pub trait PromptContext: Send + Sync {
     /// Section ③: one line `name: description` per skill this Bot knows and
-    /// has on. Empty when it has none.
+    /// has on. Empty when it has none. Skills only a person calls come last,
+    /// after [`MANUAL_MARK`].
     fn skills_index(&self, bot: i64) -> BoxFuture<'_, String>;
 
     /// Section ④, the part that is always there (pinned memory). Empty by default.

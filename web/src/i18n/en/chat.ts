@@ -25,6 +25,7 @@ export const chat: Messages["chat"] = {
     send: "Send",
     moreWays: "More ways to send",
     interject: "Interject now",
+    afterTurn: "Send after this turn",
     stop: "Stop",
     more: "More",
     members: "Members",
@@ -46,9 +47,8 @@ export const chat: Messages["chat"] = {
     forkedFrom: 'New chat started from "{title}"',
     newChat: "New chat",
     summary: "Earlier messages were summarized",
-    ctxLength: "Chat length",
-    summarizing: "Summarizing…",
     original: "Show the original",
+    toBottom: "Go to the newest",
     summarize: "Summarize chat",
   },
   status: {
@@ -106,6 +106,14 @@ export const chat: Messages["chat"] = {
     edit: "Edit",
     remove: "Delete",
     gone: "This schedule was deleted",
+  },
+  verdict: {
+    passed: "Check passed",
+    passedRound: "Check passed (round {n})",
+    failed: "Check not passed",
+    person: "Check: needs you",
+    unclear: "Check gave no result",
+    gaps: "What is missing",
   },
   steps: {
     label: "Steps",
@@ -234,7 +242,9 @@ export const chat: Messages["chat"] = {
   },
   stepsLine: {
     count: "{n} steps",
+    process: "How it got there ({n} steps)",
     running: "{n} running",
     hide: "Hide steps",
+    view: "See how",
   },
 };

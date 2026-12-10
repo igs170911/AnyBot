@@ -65,7 +65,7 @@ async fn the_api_names_the_folder_and_lists_the_parts() {
     assert_eq!(
         ids,
         [
-            "database", "files", "outputs", "backups", "temp", "logs", "other"
+            "database", "files", "outputs", "backups", "browser", "temp", "logs", "other"
         ]
     );
     assert!(r.json["total"].as_u64().unwrap() > 0);

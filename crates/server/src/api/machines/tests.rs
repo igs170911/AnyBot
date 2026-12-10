@@ -313,3 +313,54 @@ async fn the_host_says_how_its_screen_tool_stands_and_retry_tries_again() {
         .await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
 }
+
+// FR-mach-12
+#[tokio::test]
+async fn the_person_moves_a_conversation_to_a_machine_that_is_on_and_the_chat_says_so() {
+    let mut c = login("machines_switch").await;
+    let nas = hand(&c, "nas").await;
+    let bot = c.post("/api/bots", json!({"name": "Mover"})).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let thread = c.get(&format!("/api/bots/{bot}/thread")).await.json["id"]
+        .as_i64()
+        .unwrap();
+    let path = format!("/api/threads/{thread}/machine");
+    let now = c.get(&path).await;
+    assert_eq!(now.status, StatusCode::OK, "{}", now.text);
+    let host = now.json["current"].as_i64().unwrap();
+    assert_eq!(now.json["machines"].as_array().unwrap().len(), 2);
+    // a hand that is not connected cannot be picked, nor one that does not exist
+    let off = send(&mut c, Method::PUT, &path, Some(json!({"machine": nas}))).await;
+    assert_eq!(off.status, StatusCode::CONFLICT);
+    assert_eq!(off.json["code"], "machine_offline");
+    let none = send(&mut c, Method::PUT, &path, Some(json!({"machine": 999}))).await;
+    assert_eq!(none.status, StatusCode::NOT_FOUND);
+    let lost = send(
+        &mut c,
+        Method::PUT,
+        "/api/threads/999/machine",
+        Some(json!({"machine": host})),
+    )
+    .await;
+    assert_eq!(lost.status, StatusCode::NOT_FOUND);
+    // back from the hand to this computer: one line in the chat
+    c.db.set_thread_machine(thread, Some(nas)).await.unwrap();
+    let back = send(&mut c, Method::PUT, &path, Some(json!({"machine": host}))).await;
+    assert_eq!(back.status, StatusCode::OK, "{}", back.text);
+    assert_eq!(back.json["current"], host);
+    let notices = |c: &Client| {
+        let db = c.db.clone();
+        async move {
+            db.thread_events_of_kind(thread, "chat.notice", 0, u64::MAX)
+                .await
+                .unwrap()
+        }
+    };
+    let said = notices(&c).await;
+    assert_eq!(said.len(), 1);
+    assert!(said[0].data.body.contains("machine_switched"));
+    // picking the one it is already on says nothing more
+    send(&mut c, Method::PUT, &path, Some(json!({"machine": host}))).await;
+    assert_eq!(notices(&c).await.len(), 1);
+}

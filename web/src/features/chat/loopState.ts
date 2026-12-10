@@ -9,6 +9,7 @@ import type {
   StepLine,
   ToolState,
 } from "../../lib/chatTypes";
+import type { GoalVerdict } from "../../lib/generated/api";
 import type { ChatState } from "./chatState";
 
 type Body = Record<string, unknown>;
@@ -80,6 +81,18 @@ export function cardOf(b: Body): LoopCard | null {
   };
 }
 
+/** The check of the goal a `goal.verdict` event says. */
+export function verdictOf(b: Body): GoalVerdict {
+  return {
+    scope: b.scope === "check" ? "check" : "goal",
+    passed: b.passed === true,
+    gaps: Array.isArray(b.gaps) ? b.gaps.map(str) : [],
+    round: num(b.round) || 1,
+    needs_person: b.needs_person === true,
+    unclear: b.unclear === true,
+  };
+}
+
 /** The unfinished tools a `turn.ended` event lists. */
 export function resumeOf(b: Body): ResumeTool[] {
   if (!Array.isArray(b.resume)) return [];
@@ -111,7 +124,8 @@ export function applyLoopEvent(
   const next = { ...state, lastSeq: ev.seq };
   switch (ev.kind) {
     case "tool.call": {
-      const step: StepLine = {
+      // `at`: how much of the text was written when the call was made (what the projection says)
+      const step = (at: number): StepLine => ({
         id,
         name: str(b.name),
         args: b.args ?? null,
@@ -119,12 +133,13 @@ export function applyLoopEvent(
         result: null,
         duration_ms: null,
         seq: ev.seq,
-      };
+        at,
+      });
       return {
         ...next,
         items: mapBot(state.items, ev.turn_id, (i) => ({
           ...i,
-          steps: [...(i.steps ?? []), step],
+          steps: [...(i.steps ?? []), step(i.text.length)],
         })),
       };
     }
@@ -161,6 +176,14 @@ export function applyLoopEvent(
             detail: (b.detail as StepDetail | undefined) ?? null,
             duration_ms: num(b.duration_ms),
           })),
+        })),
+      };
+    case "goal.verdict":
+      return {
+        ...next,
+        items: mapBot(state.items, ev.turn_id, (i) => ({
+          ...i,
+          verdict: verdictOf(b),
         })),
       };
     case "loop.paused":

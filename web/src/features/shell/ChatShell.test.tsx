@@ -10,14 +10,14 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
 import type { Bot } from "../../lib/api";
+import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { ChatShell } from "./ChatShell";
-import { emit } from "./events.testutil";
-import { bot } from "./fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("./events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 let phone = false;
@@ -129,10 +129,14 @@ describe("ChatShell", () => {
     expect(document.querySelector("header .title")?.textContent).toBe("AnyBot");
   });
 
-  it("a failed bot list leaves an empty shell instead of loading forever", async () => {
+  it("a failed bot list says it could not be read and offers a retry, not 'no Bots'", async () => {
     routes(BOTS, { "GET /bots": () => reply(500, { error: "x" }) });
     shell({ view: "x" });
-    expect(await screen.findByText(t("shell.noBotsManage"))).toBeTruthy();
+    expect(await screen.findByText(t("bots.loadFailed"))).toBeTruthy();
+    expect(screen.queryByText(t("shell.noBotsManage"))).toBeNull();
+    expect(
+      screen.getByRole("button", { name: t("common.retry") }),
+    ).toBeTruthy();
   });
 
   it("Ctrl+digit jumps to that Bot in rail order; other combos do nothing", async () => {

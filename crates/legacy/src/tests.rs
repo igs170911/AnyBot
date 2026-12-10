@@ -1,3 +1,4 @@
+//! Unit tests for `legacy`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;

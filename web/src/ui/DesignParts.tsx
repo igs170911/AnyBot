@@ -130,11 +130,19 @@ export function DesignParts() {
           />
         }
         tools={
-          <IconButton
-            icon={Copy}
-            label={t("ui.design.rowCopy")}
-            onClick={() => undefined}
-          />
+          <>
+            <IconButton
+              icon={Copy}
+              label={t("ui.design.rowCopy")}
+              onClick={() => undefined}
+            />
+            <IconButton
+              icon={Copy}
+              className="float"
+              label={t("ui.design.rowCopy")}
+              onClick={() => undefined}
+            />
+          </>
         }
       />
       <div className="ds-narrow">

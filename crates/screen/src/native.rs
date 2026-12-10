@@ -15,18 +15,11 @@ use crate::frame::Frame;
 use crate::input::Input;
 use crate::shoot::Shoot;
 
-/// The most elements one read of a window's tree gives, and the most milliseconds it may take: every action reads it once,
-/// and a page's whole tree takes over a second (#533).
+/// The most elements one read of a window's tree gives, and the most milliseconds it may take: every action reads it
+/// once, and a page's whole tree takes over a second (#533). One read with the whole budget: a first read with a short
+/// budget was thrown away whenever it ran out (a browser's page, every time) and only added its half second.
 const WALK_ELEMENTS: u32 = 120;
-const WALK_MS: u32 = 500;
-/// The budget of the one read again when the first ran out of time: a busy program (a page retitling itself after
-/// long typing) can take longer, and a cut tree would drop the elements it did not reach.
-const WALK_MS_SLOW: u32 = 3000;
-
-/// The driver stopped walking the tree because its time ran out: what it gave is only the first part of the window.
-pub(crate) fn cut_by_time(state: &Value) -> bool {
-    state.get("truncation_reason").and_then(Value::as_str) == Some("timeout")
-}
+const WALK_MS: u32 = 3000;
 
 /// What sees and drives this computer's screen.
 pub struct Native {
@@ -58,9 +51,10 @@ fn failed(why: impl std::fmt::Display) -> Error {
 
 /// A screenshot file of the driver as pixels.
 pub(crate) fn decode_png(bytes: &[u8]) -> Result<Frame> {
-    let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
-        .read_info()
-        .map_err(failed)?;
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    // a picture with few colours (an empty virtual desktop) comes with a palette: its pixels are spelled out
+    decoder.set_transformations(png::Transformations::EXPAND);
+    let mut reader = decoder.read_info().map_err(failed)?;
     let mut buf = vec![
         0;
         reader
@@ -141,7 +135,16 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
             app: app.to_owned(),
         });
     }
-    out
+    if unplaced(&out) { Vec::new() } else { out }
+}
+
+/// Whether a program reports where its elements are: GTK 4 on X11 gives every element the right size but the
+/// same place (its window's corner), and a click by number would land there. Such a list is dropped, and the
+/// Bot clicks by the picture's coordinates instead.
+fn unplaced(list: &[Element]) -> bool {
+    let places: std::collections::HashSet<(i32, i32)> =
+        list.iter().map(|e| (e.rect.x, e.rect.y)).collect();
+    list.len() >= 5 && places.len() <= 2
 }
 
 /// Which window of the driver's list is the one in front.
@@ -154,10 +157,17 @@ pub(crate) fn pick_window(windows: &Value, front: &App) -> Option<(i64, i64)> {
             && w.get("is_on_screen").and_then(Value::as_bool) != Some(false)
             && (name == front.program || (!front.title.is_empty() && title.contains(&front.title)))
     };
-    let best = list
-        .iter()
-        .filter(named)
-        .max_by_key(|w| w.get("z_index").and_then(Value::as_i64).unwrap_or(-1))?;
+    // the window whose title the front app reports is the one in focus; z order only breaks a tie
+    let rank = |w: &&Value| {
+        let title = w.get("title").and_then(Value::as_str).unwrap_or("");
+        let wanted = !front.title.is_empty();
+        (
+            wanted && title == front.title,
+            wanted && title.contains(&front.title),
+            w.get("z_index").and_then(Value::as_i64).unwrap_or(-1),
+        )
+    };
+    let best = list.iter().filter(named).max_by_key(rank)?;
     Some((best.get("pid")?.as_i64()?, best.get("window_id")?.as_i64()?))
 }
 
@@ -175,6 +185,16 @@ impl Native {
             left_at: Mutex::new(None),
             own: crate::own::ours(),
         }
+    }
+
+    /// The screen is known to be `w`×`h` (an own desktop's), so the quick look is used from the first one on.
+    #[must_use]
+    pub fn sized(self, w: i32, h: i32) -> Self {
+        *lock(&self.screen) = (w, h);
+        if let Some(i) = &self.input {
+            i.set_screen(w, h);
+        }
+        self
     }
 
     /// Look at the screen for the live view with `shooter` instead of the driver's screenshot, which takes much longer.
@@ -317,17 +337,9 @@ impl Native {
             return Vec::new();
         };
         // the tree only: the window's own screenshot is a second picture nobody uses (#533)
-        let read = |ms: u32| {
-            let args = json!({"pid": pid, "window_id": id, "tree_format": "elements",
-                "include_screenshot": false, "max_elements": WALK_ELEMENTS, "timeout_ms": ms});
-            self.cua.call("get_window_state", args)
-        };
-        let mut state = read(WALK_MS).await;
-        // a tree cut short by the time limit is not believed: what it did not reach would count as gone (and its
-        // numbers and names could not be used), so it is read once more with more time
-        if state.as_ref().is_ok_and(|s| cut_by_time(&s.data)) {
-            state = read(WALK_MS_SLOW).await;
-        }
+        let args = json!({"pid": pid, "window_id": id, "tree_format": "elements",
+            "include_screenshot": false, "max_elements": WALK_ELEMENTS, "timeout_ms": WALK_MS});
+        let state = self.cua.call("get_window_state", args).await;
         state.map_or_else(
             |_| Vec::new(),
             |s| elements_of(&s.data, &front.program, screen),
@@ -395,6 +407,10 @@ impl Backend for Native {
         Box::pin(self.front_app())
     }
 
+    fn cursor(&self) -> Option<(i32, i32)> {
+        self.input.as_ref().and_then(|i| i.cursor())
+    }
+
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>> {
         Box::pin(self.do_act(act))
     }
@@ -429,72 +445,4 @@ impl Backend for Native {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn png_of(color: png::ColorType, data: &[u8]) -> Vec<u8> {
-        let mut out = Vec::new();
-        let mut enc = png::Encoder::new(&mut out, 1, 1);
-        enc.set_color(color);
-        enc.set_depth(png::BitDepth::Eight);
-        let mut w = enc.write_header().expect("header");
-        w.write_image_data(data).expect("data");
-        w.finish().expect("finish");
-        out
-    }
-
-    #[test]
-    fn every_png_color_type_becomes_rgba_pixels() {
-        let rgb = decode_png(&png_of(png::ColorType::Rgb, &[1, 2, 3])).expect("rgb");
-        assert_eq!(rgb.rgba, vec![1, 2, 3, 255]);
-        let rgba = decode_png(&png_of(png::ColorType::Rgba, &[1, 2, 3, 4])).expect("rgba");
-        assert_eq!(rgba.rgba, vec![1, 2, 3, 4]);
-        let gray = decode_png(&png_of(png::ColorType::Grayscale, &[9])).expect("gray");
-        assert_eq!(gray.rgba, vec![9, 9, 9, 255]);
-        let ga = decode_png(&png_of(png::ColorType::GrayscaleAlpha, &[9, 7])).expect("ga");
-        assert_eq!(ga.rgba, vec![9, 9, 9, 7]);
-        assert_eq!((gray.w, gray.h), (1, 1));
-        assert!(decode_png(b"not a png").is_err());
-    }
-
-    #[test]
-    fn an_indexed_picture_is_refused() {
-        let mut out = Vec::new();
-        let mut enc = png::Encoder::new(&mut out, 1, 1);
-        enc.set_color(png::ColorType::Indexed);
-        enc.set_depth(png::BitDepth::Eight);
-        enc.set_palette(vec![1, 2, 3]);
-        let mut w = enc.write_header().expect("header");
-        w.write_image_data(&[0]).expect("data");
-        w.finish().expect("finish");
-        assert!(decode_png(&out).is_err());
-    }
-
-    #[test]
-    fn only_enabled_elements_on_the_screen_with_a_frame_are_listed_and_a_description_names_one() {
-        let state = json!({"elements": [
-            {"role": "push_button", "description": "Save", "frame": {"x": 1, "y": 2, "w": 3, "h": 4}},
-            {"role": "x", "label": "no frame"},
-            {"role": "x", "label": "off", "frame": {"x": 5000, "y": 0, "w": 3, "h": 4}},
-            {"role": "x", "label": "disabled", "enabled": false, "frame": {"x": 1, "y": 2, "w": 3, "h": 4}},
-        ]});
-        let list = elements_of(&state, "app", (100, 100));
-        assert_eq!(list.len(), 1);
-        assert_eq!(
-            (list[0].name.as_str(), list[0].role.as_str()),
-            ("Save", "push button")
-        );
-        assert!(elements_of(&json!({}), "app", (1, 1)).is_empty());
-    }
-
-    #[test]
-    fn only_a_walk_stopped_by_its_time_limit_is_read_again() {
-        assert!(cut_by_time(
-            &json!({"truncated": true, "truncation_reason": "timeout"})
-        ));
-        assert!(!cut_by_time(
-            &json!({"truncated": true, "truncation_reason": "max_elements"})
-        ));
-        assert!(!cut_by_time(&json!({"truncated": false})));
-    }
-}
+mod tests;

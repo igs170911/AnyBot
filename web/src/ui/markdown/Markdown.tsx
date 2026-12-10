@@ -22,6 +22,8 @@ import { GalleryContext, Image, Lightbox } from "./Image";
 import { SafeLink } from "./Linkify";
 import { MENTION_HREF, remarkMention } from "./remarkMention";
 import { Table, Th } from "./Table";
+import { Widget } from "./widget/Widget";
+import { WidgetDrawing } from "./widget/WidgetDrawing";
 import "./markdown.css";
 import "./rich.css";
 
@@ -84,11 +86,11 @@ function textOf(node: unknown): string {
   return (n.children ?? []).map(textOf).join("");
 }
 
-function makeComponents(
-  live: boolean,
-  total: number,
-  bots: MentionBot[],
-): Components {
+/** Where the arriving text ends; read while rendering, so the parts below stay the same functions. */
+type Arriving = { current: { live: boolean; total: number } };
+
+/** Made once per Bot list: new functions each render would unmount every block on every token. */
+function makeComponents(at: Arriving, bots: MentionBot[]): Components {
   return {
     a: ({ href, children }) => {
       if (href?.startsWith(MENTION_HREF)) {
@@ -119,6 +121,13 @@ function makeComponents(
         ?.slice(9);
       const text = textOf(code).replace(/\n$/, "");
       const end = node?.position?.end.offset ?? 0;
+      const { live, total } = at.current;
+      if (lang === "widget")
+        return live && end >= total ? (
+          <WidgetDrawing />
+        ) : (
+          <Widget code={text} />
+        );
       const kind = diagramKind(lang, text);
       if (kind && !(live && end >= total))
         return <Diagram kind={kind} code={text} lang={lang ?? ""} />;
@@ -172,6 +181,9 @@ export const Markdown = memo(function Markdown(props: {
   const math = useMath(text);
   const bots = useMentionBots();
   const mention = useMemo(() => remarkMention(bots), [bots]);
+  const at = useRef({ live, total: 0 });
+  at.current = { live, total: text.trimEnd().length };
+  const parts = useMemo(() => makeComponents(at, bots), [bots]);
   const root = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ srcs: string[]; index: number }>();
   const open = useCallback((src: string) => {
@@ -191,7 +203,7 @@ export const Markdown = memo(function Markdown(props: {
             ...(math?.remark ?? []),
           ]}
           rehypePlugins={math?.rehype}
-          components={makeComponents(live, text.trimEnd().length, bots)}
+          components={parts}
         >
           {text}
         </ReactMarkdown>

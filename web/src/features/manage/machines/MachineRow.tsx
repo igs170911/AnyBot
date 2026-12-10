@@ -16,6 +16,7 @@ import { ListRow } from "../../../ui/ListRow";
 import { RowActions } from "../../../ui/RowActions";
 import { StatusPill } from "../../../ui/StatusPill";
 import { NeedsCommand } from "../system/NeedsCommand";
+import { NeedsPassword } from "../system/NeedsPassword";
 import { useInstallNeeds } from "../system/useInstallNeeds";
 import {
   facts,
@@ -135,9 +136,21 @@ export function MachineRow({
           />
         </div>
       ) : null}
+      {installer.needsPassword ? (
+        <div className="machine-screen-note">
+          <NeedsPassword
+            busy={installer.busy}
+            wrong={installer.wrong}
+            onInstall={(p) => void installer.install(p)}
+          />
+        </div>
+      ) : null}
       {installer.command ? (
         <div className="machine-screen-note">
-          <NeedsCommand command={installer.command} />
+          <NeedsCommand
+            command={installer.command}
+            orTerminal={installer.needsPassword}
+          />
         </div>
       ) : null}
     </>

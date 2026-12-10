@@ -16,9 +16,12 @@
 mod browser;
 mod desk;
 mod files;
+mod fill;
 mod harness;
+mod hold;
 mod model;
 mod office;
+mod own_desk;
 mod scoreboard;
 mod shop;
 mod signup;
@@ -30,6 +33,22 @@ async fn everyday_jobs_on_the_real_desktop() {
     browser::browse_and_copy(&mut eval).await;
     browser::close_tab(&mut eval).await;
     browser::own_page_is_refused(&mut eval).await;
+    eval.finish();
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
+async fn a_saved_login_is_typed_into_a_real_browser() {
+    let mut eval = harness::Eval::start("fill-login").await;
+    fill::fill_login(&mut eval).await;
+    eval.finish();
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by hand from a desktop terminal"]
+async fn a_button_is_hovered_and_held_down() {
+    let mut eval = harness::Eval::start("hover-hold").await;
+    hold::hover_and_hold(&mut eval).await;
     eval.finish();
 }
 
@@ -106,6 +125,18 @@ async fn the_persons_own_browser_is_used_signed_in_and_the_payment_is_handed_ove
     let mut eval = harness::Eval::start("shop").await;
     shop::buy_signed_in(&mut eval).await;
     eval.finish();
+}
+
+#[tokio::test]
+#[ignore = "starts a desktop of its own (Xvfb) next to the real one; run by hand"]
+async fn real_desktop_a_bot_works_on_a_desktop_of_its_own() {
+    let mut eval = harness::Eval::start("own-desktop").await;
+    own_desk::on_its_own_desktop(&mut eval).await;
+    eval.finish();
+    assert!(
+        eval.rows.iter().all(|r| r.ok),
+        "a step failed: see the report"
+    );
 }
 
 /// The brains of the model-driven runs: husky takes no pictures (words only), Grok does (the cheapest vision model).

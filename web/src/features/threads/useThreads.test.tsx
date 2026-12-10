@@ -1,12 +1,12 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { emit } from "../../lib/events.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
-import { emit } from "../shell/events.testutil";
-import { thread } from "../shell/fixtures.testutil";
+import { thread } from "../../lib/fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("../shell/events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 import { useThreads } from "./useThreads";

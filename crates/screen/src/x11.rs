@@ -6,6 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use x11rb::connection::Connection;
+use x11rb::protocol::screensaver::ConnectionExt as _;
 use x11rb::protocol::xproto::{
     AtomEnum, ConnectionExt as _, GetKeyboardMappingReply, ImageFormat, Keycode, Window,
 };
@@ -38,6 +39,30 @@ fn failed(why: impl std::fmt::Display) -> Error {
     Error::Failed(format!("x11: {why}"))
 }
 
+/// The keys of the modifiers in `mods` on the keyboard map `map` (its first key `first`).
+fn modifier_keys_in(
+    map: &GetKeyboardMappingReply,
+    first: Keycode,
+    mods: u32,
+) -> Result<Vec<Keycode>> {
+    let mut out = Vec::new();
+    for (bit, sym) in [
+        (SHIFT, 0xffe1),
+        (CTRL, 0xffe3),
+        (ALT, 0xffe9),
+        (SUPER, 0xffeb),
+    ] {
+        if mods & bit != 0 {
+            out.push(
+                find(map, first, sym)
+                    .ok_or_else(|| failed("no modifier key"))?
+                    .0,
+            );
+        }
+    }
+    Ok(out)
+}
+
 /// Connect to the X11 desktop of this session when it has XTest.
 pub fn probe() -> Option<X11> {
     probe_display(None)
@@ -46,6 +71,11 @@ pub fn probe() -> Option<X11> {
 /// The same for the display `name` (`:0`).
 pub fn probe_display(name: Option<&str>) -> Option<X11> {
     let (conn, num) = RustConnection::connect(name).ok()?;
+    from_connection(conn, num)
+}
+
+/// The same on a connection already made (to screen `num`).
+pub fn from_connection(conn: RustConnection, num: usize) -> Option<X11> {
     let screen = conn.setup().roots.get(num)?;
     let (root, size) = (
         screen.root,
@@ -58,6 +88,53 @@ pub fn probe_display(name: Option<&str>) -> Option<X11> {
         size,
         lock: Mutex::new(()),
     })
+}
+
+impl X11 {
+    /// Whether this X server is a Wayland desktop's Xwayland: XTest there presses only X windows, never the
+    /// Wayland ones, so it cannot drive that desktop.
+    pub fn is_xwayland(&self) -> bool {
+        self.conn
+            .query_extension(b"XWAYLAND")
+            .ok()
+            .and_then(|c| c.reply().ok())
+            .is_some_and(|r| r.present)
+    }
+
+    /// How long ago someone used this desktop's mouse or keyboard, in milliseconds; `None` when the server
+    /// cannot say (no MIT-SCREEN-SAVER extension).
+    pub fn idle_ms(&self) -> Option<u32> {
+        self.conn
+            .screensaver_query_info(self.root)
+            .ok()?
+            .reply()
+            .ok()
+            .map(|r| r.ms_since_user_input)
+    }
+
+    /// The accessibility bus this desktop's programs publish their elements on (the root window's `AT_SPI_BUS`):
+    /// the driver must read that one, not the bus of the session it was started from.
+    pub fn accessibility_bus(&self) -> Option<String> {
+        let atom = self
+            .conn
+            .intern_atom(true, b"AT_SPI_BUS")
+            .ok()?
+            .reply()
+            .ok()?
+            .atom;
+        if atom == 0 {
+            return None;
+        }
+        let reply = self
+            .conn
+            .get_property(false, self.root, atom, AtomEnum::STRING, 0, 1024)
+            .ok()?
+            .reply()
+            .ok()?;
+        String::from_utf8(reply.value)
+            .ok()
+            .filter(|s| !s.is_empty())
+    }
 }
 
 /// Where a keysym is on the keyboard: the key, and whether Shift is held.
@@ -113,28 +190,25 @@ impl X11 {
 
     fn modifier_keys(&self, mods: u32) -> Result<Vec<Keycode>> {
         let (map, first) = self.map()?;
-        let mut out = Vec::new();
-        for (bit, sym) in [
-            (SHIFT, 0xffe1),
-            (CTRL, 0xffe3),
-            (ALT, 0xffe9),
-            (SUPER, 0xffeb),
-        ] {
-            if mods & bit != 0 {
-                out.push(
-                    find(&map, first, sym)
-                        .ok_or_else(|| failed("no modifier key"))?
-                        .0,
-                );
-            }
-        }
-        Ok(out)
+        modifier_keys_in(&map, first, mods)
     }
 
     /// Press and release one keysym, binding a spare key to it when no key makes it.
     fn press_sym(&self, sym: u32, held: &[Keycode]) -> Result<()> {
-        let (map, first) = self.map()?;
-        let (code, shift, borrowed) = if let Some((c, s)) = find(&map, first, sym) {
+        let keyboard = self.map()?;
+        self.press_sym_on(&keyboard, sym, held)
+    }
+
+    /// The same with the keyboard's map already read (typing reads it once for all its characters: a key borrowed
+    /// for a character is given back before the next, so the map stays true).
+    fn press_sym_on(
+        &self,
+        (map, first): &(GetKeyboardMappingReply, Keycode),
+        sym: u32,
+        held: &[Keycode],
+    ) -> Result<()> {
+        let (map, first) = (map, *first);
+        let (code, shift, borrowed) = if let Some((c, s)) = find(map, first, sym) {
             (c, s, None)
         } else {
             let per = usize::from(map.keysyms_per_keycode).max(1);
@@ -153,7 +227,7 @@ impl X11 {
             (spare, false, Some((spare, per)))
         };
         let shift_key = if shift && held.is_empty() {
-            self.modifier_keys(SHIFT)?
+            modifier_keys_in(map, first, SHIFT)?
         } else {
             Vec::new()
         };
@@ -256,8 +330,9 @@ impl Input for X11 {
 
     fn type_text(&self, text: &str) -> Result<()> {
         let _g = guard(&self.lock);
+        let keyboard = self.map()?;
         for c in text.chars() {
-            self.press_sym(keysym_of_char(c), &[])?;
+            self.press_sym_on(&keyboard, keysym_of_char(c), &[])?;
         }
         Ok(())
     }

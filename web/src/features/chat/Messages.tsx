@@ -1,7 +1,8 @@
 import { Fragment } from "react";
 import { t, useT } from "../../i18n";
 import type { Bot, ChatItem, QueuedMessage } from "../../lib/api";
-import { codedText } from "../../lib/codedText";
+import type { MarginNote } from "../../lib/chatTypes";
+import { codedText, codeOf } from "../../lib/codedText";
 import { RowButton } from "../../ui/RowButton";
 import { BotRow } from "./BotRow";
 import {
@@ -35,6 +36,47 @@ function stampBefore(items: ChatItem[], at: number): number | null {
 function lastReal(items: ChatItem[]): number {
   for (let n = items.length - 1; n >= 0; n--) if (!aside(items[n])) return n;
   return -1;
+}
+
+/** Notices the person has to act on: they stay in the chat, not in 「看過程」. */
+const ACT = new Set(["agent_sandbox_blocked"]);
+
+/** A notice, what the tidying wrote or a summary of earlier talk: it folds into the answer it follows. */
+const foldable = (i: ChatItem | undefined) =>
+  i?.kind === "margin" ||
+  i?.kind === "summary" ||
+  (i?.kind === "notice" && !ACT.has(codeOf(i.text) ?? ""));
+
+/** Whether the line at `at` follows an answer and so sits in its 「看過程」. */
+function folded(items: ChatItem[], at: number): boolean {
+  let n = at - 1;
+  while (n >= 0 && foldable(items[n])) n--;
+  return items[n]?.kind === "bot";
+}
+
+/** Whether the next message or answer after `at` is an answer. */
+function answered(items: ChatItem[], at: number): boolean {
+  let n = at + 1;
+  while (n < items.length && aside(items[n])) n++;
+  return items[n]?.kind === "bot";
+}
+
+/** The notices and notes right after the answer at `at`, and the memory its message used. */
+function around(items: ChatItem[], at: number) {
+  const notices: string[] = [];
+  const margin: MarginNote[] = [];
+  const summaries: { text: string; seq: number }[] = [];
+  for (let n = at + 1; foldable(items[n]); n++) {
+    const i = items[n];
+    if (i?.kind === "notice") notices.push(i.text);
+    if (i?.kind === "margin") margin.push(...i.items);
+    if (i?.kind === "summary") summaries.push({ text: i.text, seq: i.seq });
+  }
+  let u = at - 1;
+  while (u >= 0 && aside(items[u])) u--;
+  const asked = items[u];
+  const memory = asked?.kind === "user" ? asked.memory : undefined;
+  return { notices, margin, memory, summaries };
 }
 
 export function Messages(props: {
@@ -72,7 +114,7 @@ export function Messages(props: {
                 {t("chat.msg.unread")}
               </p>
             ) : null}
-            {i.kind === "notice" ? (
+            {foldable(i) && folded(items, at) ? null : i.kind === "notice" ? (
               <p className="notice" data-seq={i.seq}>
                 {codedText(i.text)}
               </p>
@@ -84,7 +126,8 @@ export function Messages(props: {
               <UserRow
                 text={i.text}
                 files={i.attachments}
-                memory={i.memory}
+                // the answer shows it in its 「看過程」; a message nobody answered keeps it
+                memory={answered(items, at) ? undefined : i.memory}
                 askedBy={i.asked_by}
                 seq={i.seq}
                 ops={ops}
@@ -96,6 +139,7 @@ export function Messages(props: {
                 ops={ops}
                 last={at === last}
                 botName={props.botName}
+                {...around(items, at)}
                 who={
                   tags[at] ? members.find((m) => m.id === i.speaker) : undefined
                 }

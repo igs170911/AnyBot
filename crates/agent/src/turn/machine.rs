@@ -66,6 +66,7 @@ impl Turn<'_> {
             self.reload().await?;
         }
         self.forced = self.mentions().await?;
+        self.start_approved().await?;
         let mut phase = Phase::Prepare;
         loop {
             phase = match phase {
@@ -177,22 +178,13 @@ impl Turn<'_> {
             self.record_step().await?;
             return Ok(Phase::Review(Vec::new()));
         }
-        // work left by its own account: it goes on (#561)
-        if self.go_on < super::go_on::MAX_GO_ON
-            && self
-                .active
-                .in_loop
-                .load(std::sync::atomic::Ordering::Relaxed)
-        {
-            let notes = self.agent.work_notes(self.thread.id).await?;
-            if let Some(said) = super::go_on::unfinished(notes.as_deref(), &self.step_text) {
-                self.go_on += 1;
-                self.cut.0 = false;
-                self.record_step().await?;
-                self.emit("loop.hint", json!({ "text": said })).await?;
-                self.messages.push(Message::text(Role::User, said));
-                return Ok(Phase::Prepare);
-            }
+        // work left by its own account: it goes on (#561); /check ends with its check even without tools
+        let in_loop = self
+            .active
+            .in_loop
+            .load(std::sync::atomic::Ordering::Relaxed);
+        if in_loop || self.mode == crate::goal::mode::Mode::Check {
+            return self.go_on_or_end().await;
         }
         Ok(Phase::End(End::Done))
     }

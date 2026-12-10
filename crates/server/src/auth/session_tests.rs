@@ -46,7 +46,9 @@ fn a_missing_empty_or_look_alike_cookie_is_no_token() {
 // NFR-sys-13
 #[test]
 fn the_cookie_is_http_only_strict_and_lasts_ten_years_and_clearing_ends_it_now() {
-    let set = set_cookie("abc");
+    let set = set_cookie("abc", false);
+    assert!(!set.contains("Secure"), "{set}");
+    assert!(set_cookie("abc", true).ends_with("; Secure"));
     assert!(set.starts_with("anybot_session=abc;"), "{set}");
     for part in ["HttpOnly", "SameSite=Strict", "Path=/", "Max-Age=315360000"] {
         assert!(set.contains(part), "{set}");

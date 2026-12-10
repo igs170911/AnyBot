@@ -25,6 +25,7 @@ mod exec;
 #[cfg(test)]
 mod exec_tests;
 mod go_on;
+mod goal_end;
 mod host;
 #[cfg(test)]
 mod host_tests;
@@ -40,6 +41,7 @@ mod machine_call_tests;
 #[cfg(test)]
 mod machine_tests;
 mod mention;
+mod model_use;
 #[cfg(test)]
 mod own_tools_tests;
 #[cfg(test)]
@@ -48,6 +50,9 @@ mod pause;
 #[cfg(test)]
 mod pause_tests;
 mod place;
+mod plan;
+#[cfg(test)]
+mod plan_tests;
 mod rebuild;
 mod record;
 #[cfg(test)]
@@ -64,22 +69,25 @@ mod shots_tests;
 mod start;
 #[cfg(test)]
 mod tests;
+mod verify;
+mod verify_look;
+#[cfg(test)]
+mod verify_tests;
 #[cfg(test)]
 mod vision_tests;
 
 use std::sync::Arc;
 use std::time::Instant;
 
-use anybot_core::coded;
-use anybot_provider::{ErrorKind, Message, Thinking, Usage};
+use anybot_provider::{Message, Usage};
 use anybot_store::{BotModel, Thread};
-use serde_json::{Value, json};
 use tokio::sync::{oneshot, watch};
 
 use crate::agent::{Active, Agent};
 use crate::looping::{Estimator, LoopSettings, Tracker};
 use anybot_tools::Tool;
 
+use model_use::{model_ref, ms, switch_reason, thinking_of};
 pub(crate) use pause::WAIT as PAUSE_WAIT;
 pub(crate) use start::run;
 
@@ -198,38 +206,13 @@ struct Turn<'a> {
     cut: (bool, u32),
     /// How many times the model was told to go on after stopping with work left.
     go_on: u32,
+    /// What the turn keeps about its goal (/goal, /check).
+    goal: goal_end::GoalRun,
     /// Calls the first step makes instead of asking the model: the Bots the
     /// user @-named (#449 9.2).
     forced: Vec<Call>,
-}
-
-fn thinking_of(s: &str) -> Thinking {
-    match s {
-        "fast" => Thinking::Fast,
-        "balanced" => Thinking::Balanced,
-        "deep" => Thinking::Deep,
-        _ => Thinking::Auto,
-    }
-}
-
-/// Short reason shown when a model is given up on, if its failure allows a
-/// switch.
-fn switch_reason(kind: ErrorKind) -> Option<String> {
-    match kind {
-        ErrorKind::AuthInvalid => Some(coded("reason_auth_invalid", &[])),
-        ErrorKind::QuotaExceeded => Some(coded("reason_quota_exceeded", &[])),
-        ErrorKind::Unreachable => Some(coded("reason_unreachable", &[])),
-        ErrorKind::Temporary => Some(coded("reason_temporary", &[])),
-        _ => None,
-    }
-}
-
-fn ms(since: Instant) -> u64 {
-    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
-
-fn model_ref(m: &BotModel) -> Value {
-    json!({ "provider_id": m.provider_id, "model": m.model })
+    /// The kind of turn the person's message started (/plan, its approval, /check).
+    mode: crate::goal::mode::Mode,
 }
 
 impl Turn<'_> {

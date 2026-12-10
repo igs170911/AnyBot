@@ -64,6 +64,21 @@ button {
   height: 100%;
 }
 
+/* With a mouse (desktop, the Mac shell's WebKit) the frame is pinned to the window: a page that
+   scrolled or bounced past its end (scrollIntoView, the trackpad's rubber band) left the rail and
+   the page pushed up with a blank band under them. Phones keep the page flow, so the keyboard can
+   push the composer up. */
+@media (hover: hover) and (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+
+  .app {
+    position: fixed;
+    inset: 0;
+  }
+}
+
 .rail {
   width: 236px;
   flex: none;
@@ -275,7 +290,7 @@ button {
   font-weight: 600;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .manage {
     flex-direction: column;
   }
@@ -286,6 +301,11 @@ button {
     transform: none;
     padding: var(--s2) var(--s3);
     gap: var(--s1);
+  }
+
+  /* stacked under the sections, the page must shrink to what is left and scroll inside */
+  .manage .main {
+    min-height: 0;
   }
 
   .manage .entries {

@@ -5,7 +5,7 @@
 
 ## 一、crate 和依賴方向
 
-箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴；`update`（更新）不依賴任何 crate，`server` 用它，`screen`、`stream`、`browser` 用它的 `Stage`／`fetch_pinned` 下載核對釘好的螢幕底層、Cisco 編碼器和 Chromium（同一套，不各寫一份）；`legacy`（舊資料匯入）只依賴 `store`，只有 `server` 用它。`embed`（內建嵌入模型）用 `tools` 和 `update` 的 `fetch_pinned`，只有 `server` 用它。
+箭頭是「依賴」，只能往下。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴；`update`（更新）不依賴任何 crate，`server` 用它，`screen`、`stream`、`browser` 用它的 `Stage`／`fetch_pinned` 下載核對釘好的螢幕底層、Cisco 編碼器和 Chromium（同一套，不各寫一份）；`legacy`（舊資料匯入）只依賴 `store`，只有 `server` 用它。`embed`（內建嵌入模型）用 `tools` 和 `update` 的 `fetch_pinned`，只有 `server` 用它。
 這張圖由 `scripts/deps-allowed.json` 擋住（`make check-fast` 裡的 `scripts/check-deps.mjs`）。
 
 ```mermaid
@@ -22,6 +22,7 @@ flowchart TD
   server --> stream
   server --> machine
   server --> flows
+  server --> mcp
   server --> update
   screen --> update
   stream --> update
@@ -44,13 +45,14 @@ flowchart TD
   stream --> tools
   machine --> tools
   flows --> tools
+  mcp --> tools
   tools --> store
   store --> core
   provider --> core
   tools --> core
 ```
 
-（`server`、`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 也直接用 `store` 和 `core`，圖裡省略。）
+（`server`、`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` 也直接用 `store` 和 `core`，圖裡省略。）
 
 ## 二、每個 crate 管什麼
 
@@ -66,6 +68,7 @@ flowchart TD
 | `stream` | 螢幕即時畫面（#518）：`yuv.rs`（RGBA 縮到 ≤1600 寬、轉 I420，用區塊平均不用最近點）、`encoder.rs`（Cisco openh264 用 `openh264` crate 的 libloading 載入，載入時 crate 會核對 Cisco 公佈的 sha256，我們自己沒有 unsafe；`Fixed` 是測試用的固定畫面）、`provision.rs`（釘 2.7.0，從 Cisco 的 `ciscobinary.openh264.org` 下載 `.bz2` 一次放 `<資料夾>/tools/openh264-2.7.0/`，壓縮檔和解開後各核對 sha256）、`feed.rs`（抓畫面→編碼→`Out`，沒變不送、每秒補一張、有人要 key 就重送）、`streams.rs`（一個畫面一個 `Producer`，最後一個觀看者走了就停）、`session.rs`（str0m：瀏覽器的 offer→answer，UDP 埠 7810～7899，一個觀看者一個，PLI 變成要 key 的旗標）。不知道螢幕、機器、HTTP：畫面和位址由 server／手腳交給它 | `crates/stream/src/lib.rs` |
 | `screen` | 螢幕操作（#126）：`computer` 工具（`tool.rs`、`act.rs`、`batch.rs`）、每個 Bot 一份的元件編號和「哪裡變了」（`table.rs`）、遮蔽卡號和驗證碼（`redact.rs`）、畫面像素和 PNG（`frame.rs`）；底層藏在 `Backend`（`backend.rs`）後面，`test_support.rs` 是 CI 用的假螢幕。每個動作先問權限閘（帶程式名稱、視窗標題、按鈕上的字）再送給底層；底層由 `provision.rs` 找（安裝檔旁的或下載到 `<資料夾>/tools/`，釘版本、核對 sha256，不用 sudo），`prepared.rs` 沒準備好就說原因。底層是 cua-driver 0.53.0（Linux／Mac 是 tar.gz、Windows 是 zip，解開放在 `tools/0.53.0/<檔名>.d/`，核對的是壓縮檔的 sha256）。**cua-driver 自己固定把設定和快取放在 `~/.cua-driver`（0.53.0 的環境變數改不掉）**：AnyBot 啟動它時先執行 `telemetry disable`；移除 AnyBot 時使用者可以刪掉那個資料夾，裡面沒有 AnyBot 的資料。對外連線只有下載底層一次。即時畫面用的 `live.rs`（把網頁的點擊和按鍵換成動作）和 `Backend::live()` 也在這裡；`live()` 在 Linux／Mac 用快速的看（`shoot.rs` 的 `Shoot`：wlroots 用 `wlr_shot.rs` 的 screencopy、X11 用 GetImage、Mac 用 `mac_shot.rs` 的 ScreenCaptureKit），沒有才退回 cua 的截圖。**按的人是我們自己**（`input.rs` 的 `Input`）：Linux 用 wlroots 虛擬裝置或 XTest，GNOME／KDE 用系統的 RemoteDesktop portal（`portal.rs`，ashpd 走 D-Bus，自己一條執行緒；第一次桌面會跳出「允許遠端控制」，記住的 token 放在底層旁邊的 `portal-restore-token`），Mac 用 Quartz 事件（`mac_input.rs`、按鍵表 `mac_keys.rs`），等於真的滑鼠和鍵盤，Dock、選單列、桌面、拖曳都按得到；只有 Windows 由 cua 自己按。cua 在 Mac 和 Linux 只負責看（截圖、元件、視窗） | `crates/screen/src/lib.rs` |
 | `machine` | 多機（#124）：機器和能力（`caps.rs`）、手腳和主機之間的訊息（`proto.rs`）、配對與 TLS 指紋、心跳、重連、遠端執行器、`use_machine`；`anybot join` 用同一個執行檔當手腳。手腳上的工具可以問主機的權限閘（`Ask`／`Answer`，螢幕工具用它帶程式名稱和按鈕字），主機可以叫手腳重新檢查能力（`Recheck`，螢幕底層下載重試）。主機在手腳每次連上和刪 Bot 時告訴它現在有哪些 Bot（`Bots{alive}`），手腳刪掉其他 Bot 的瀏覽器設定檔（離線的手腳下次連上就刪，不用另外記）。對外連線只有手腳連主機（WebSocket over TLS，只認配對時記下的憑證）；SQL 在 `store/src/machines.rs` | `crates/machine/src/lib.rs` |
+| `mcp` | 外接 MCP 伺服器（MCP 用戶端，#pmcp）：用官方 SDK `rmcp` 3.12.1（只開 client、子行程 stdio、streamable HTTP；釘死版本是因為協定還在動，不自己寫是因為 SSE、重連、版本協商都已經有現成的）。`Mcp`（`manager.rs`）每個伺服器一個 `Slot`（`slot.rs`）：第一次有 Bot 要用才連、斷了或失敗後隔 2 秒起、每次加倍到 60 秒再試、`notifications/tools/list_changed` 之後下次用到重讀 `tools/list`；設定一變就換新的 Slot。stdio 伺服器用設定的指令、參數、環境變數直接啟動（不經 shell；環境變數在主機的之外再加設定的）。設定裡的值可以是 `{"secret": 編號}`，連線時才經 `Secrets`（server 用金鑰庫實作）打開。每個工具變成 `mcp__<伺服器>__<工具>`（`name.rs`：只留 `[a-zA-Z0-9_-]`、最長 64、改過名的加雜湊尾巴、伺服器那段不含連續兩個底線），`readOnlyHint` 為真的 `kind()` 是 `read`、其他是 `run`，包在權限閘的 `guarded` 後面；結果 `output.rs`：文字照留、第一張圖像截圖一樣存成對話的檔案、resource 變短文字、structuredContent 在沒有文字時變 JSON、isError 變錯誤。是 tools 的 `ToolSource`，`Toolbox::offered` 把有連到這隻 Bot 的、啟用中的伺服器的工具加進去（外接 Agent 的 AnyBot 橋本來就列 offered 的工具，自動拿得到）。權限閘：agent 對 `readOnlyHint` 的 MCP 工具把類別換成 `mcp_read`（`tools/source.rs` 的 `gate_category`），閘對沒有規則的這種呼叫放行（擋和問的規則仍然算）；其他 MCP 工具照一般「沒有規則就問」，核准卡的「一律允許」草擬 `mcp call <伺服器>/<工具>`。SQL 在 `store/src/mcp.rs`（遷移 0070）；HTTP 在 `server/src/api/mcp.rs`（`mcp/check.rs` 檢查請求）；匯入舊資料時舊的 MCP 連線也變成這裡的列（`server/src/import/mcp_rows.rs`，不連到任何 Bot，撤銷時一起刪）；金鑰庫經 `server/src/mcp_vault.rs` 交給 `Secrets`。`bin/fake_mcp_server.rs` 是測試用的假伺服器（`fake_mcp_app.html` 是它的計數器畫面）。**MCP Apps**（`io.modelcontextprotocol/ui`，見下面「MCP 畫面」）：`initialize` 宣告 `extensions`；`app.rs` 讀工具的 `_meta.ui`、組 `mcp_app` 明細，`slot/screen.rs` 讀畫面、給畫面叫工具。對外連線：本機子行程、使用者填的網址 | `crates/mcp/src/lib.rs` |
 | `flows` | 工作流（wiki 18，#128）：圖的型別和規則（`graph.rs`：卡片、連線、註解；連線不連自己、不重複、不連回觸發、不繞圈；`graph/order.rs`：觸發到得了的卡、只看連線的拓撲順序＝第 k 步）、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、停止、中斷後接著跑）。Bot 做事和問模型透過 `Hands` 介面，由 server 用 `Agent` 實作（一般的 `send_with`＋等這一輪結束，沒有第二個迴圈）。執行只寫事件（`flow.run`／`flow.step`），`store/src/flows/runs.rs` 在寫入時算出 `flow_runs`／`flow_steps`。`server/src/flow_hands.rs` 是 `Hands` 的實作（Bot 卡＝那個 Bot 新開一段對話的一輪、等 `Agent::turn_end`；模型卡＝`GatewayAsk::ask_model`），HTTP 在 `server/src/api/flows.rs`（工作流、版本）和 `flow_runs.rs`（執行、執行紀錄、停止、繼續、接著跑、試跑）；伺服器啟動時 `Flows::boot` 把被中斷的執行標「中斷」。定時（wiki 17，#130）：`schedule.rs` 時間規則（純計算，照舊版 `routines.rs`），`timer.rs` 定時器（時鐘從外面給；背景工作表 `jobs` 記下一次、連續失敗、暫停；到點用同一個引擎 `Flows::run(By::Schedule)`；電腦睡著或 AnyBot 沒開而過了的時間，醒來只跑一次一般的排程，不分遲到或錯過；暫停寫 `flow.schedule`；不是工作流的背景工作用 `timer/other.rs` 的 `OtherJob` 掛在同一個定時器和 `jobs` 表，例如每天的備份），server 開機時在 `Flows::boot` 之後起定時器；`server/src/api/flow_schedule.rs` 是暫停／繼續和「下一次」（`GET /api/flows/{id}` 的 `schedule`），排程開的對話標題「〔排程〕名稱 日期」在 `flow_hands.rs`。Bot 用的 `workflow` 工具（#132）在 `tool.rs`（`tool/edit.rs` 加步驟、改、刪、連線、便利貼；`tool/layout.rs` Bot 的卡排成一列、手擺過的不重排；給模型的字在 `tool_words.rs`）：存檔走同一張 `flows` 表，改之前留一版（reason＝bot），寫的 `flow.changed` 帶 Bot、對話和改到的卡片（`touched`），畫布旁邊的聊天靠它跳過去、亮卡片；引擎在 Agent 之後才做好，server 用 `WorkflowTool::bind` 交給它。SQL 在 `store/src/flows.rs`、`store/src/jobs.rs` | `crates/flows/src/lib.rs` |
 | `update` | 更新（wiki 16 FR-set-26、27，#138）：發行清單 `latest.json`＋`latest.json.sig`（Ed25519，公鑰編進程式 `keys.rs`；debug 建置另外信任公開的測試金鑰）、版本比較、從「更新來源」下載並邊下載邊核對 sha256（`Stage`：手腳從主機收檔也用它）、驗過才跑一次 `anybot __anybot_version`、換掉執行檔（舊的留 `updates/before/`）、`updates/pending.json`／`failed.json` 標記；`sign-release` 做清單和金鑰。主機那一側在 `server/src/update.rs`（檢查、每天的 `OtherJob`、安裝：#135 的備份→換檔→#134 的重新啟動；新版起不來 app 呼叫 `back_out` 換回舊的）。手腳跟著更新（FR-set-27）：`POST /api/machines/update` → `Hub::want_update` 斷開那台 → 它重新打招呼時 hub 回 `Msg::Update`（清單＋簽章）並用二進位幀（`UPDATE_BYTES`）傳那台系統的程式（`server/src/update/hands.rs` 的 `HandSource` 從自己版本的清單取檔）→ 手腳的 `HandUpdate` 自己驗簽章、sha256、試跑再換（Mac 重放 `AnyBot Hand.app` 並簽名）→ `anybot join --data` 同一個 PID 重新執行。在版本比對之前做，所以協定不相容的手腳也更新得了。安裝器（#467）用同一份清單格式。只連使用者設定的更新來源 | `crates/update/src/lib.rs` |
 | `legacy` | 舊資料匯入（wiki 22，#136）：只讀舊版的資料夾、不寫任何東西（FR-mig-9）。`read()` 讀 `state.json`（`state.rs`，欄位全部可有可無）、用舊金鑰（`seal.rs`：資料夾的 `vault.key`，再來是系統鑰匙圈 `secret-tool`／`security`，照舊版）解開 `enc:v1:`（AES-256-GCM，AAD `anybot-state-v1`；`vault.bin` 是 `anybot-vault-v1`）、把聊天三處（`chats/bot-N.json`、`chats/threads/`、`chats/archive/`，`state.json` 內嵌的優先）合成一段段對話（`chats.rs`，工具呼叫只留一行）、Bot 和模型服務換成新版的說法（`convert.rs`）、技能／頁面／MCP／保險庫／只匯出的東西／不搬的東西（`extras.rs`）；舊的 `memory.db` 由 `store/src/legacy.rs` 複製到新版資料夾再讀。結果是純資料 `Old`（打開的金鑰包在 `Secret`，印不出來）和預覽 `Preview`（只有數量）；寫進新版在 `server/src/import/`：`POST /api/import`（`api/import.rs`）→ #135 的 `back_up` → 背景的 `make::Job`（模型服務＋金鑰用新主金鑰重新加密、Bot 走 `import_bot` 的 pack 路徑且一律「照規則」、對話用 `append_all` 一段一次寫進 `chat.imported` 事件、記憶用 memory 的 `notes::save`、技能用 skills 的 `pending::stage` 等確認卡、頁面／MCP／匯出／報告寫成產出檔）；每建一筆記進 `import_items`（`store/src/imports.rs`，遷移 0066），失敗或開機時發現沒做完的批次照對照表全部撤銷（`import/undo.rs`），同一個資料夾再匯一次照對照表略過。`test_support.rs` 照使用者實際用量做一個舊格式資料夾 | `crates/legacy/src/lib.rs` |
@@ -139,27 +142,58 @@ flowchart TD
 
 | 檔案 | 行數（含註解） | 程式行（不含空行、註解） | 管什麼 |
 |---|---|---|---|
-| `turn/machine.rs` | 225 | 173 | 狀態機本身 |
-| `turn.rs` | 210 | 155 | 一輪的狀態 |
-| **核心合計** | **435** | **328** | ≤ 500 ✓ |
+| `turn/machine.rs` | 260 | 203 | 狀態機本身 |
+| `turn.rs` | 232 | 174 | 一輪的狀態 |
+| **核心合計** | **492** | **377** | ≤ 500 ✓ |
 | `turn/start.rs` | 132 | 117 | 開始一輪（含單元測試） |
 | `turn/record.rs` | 161 | 144 | 寫這一輪的事件、記一步 |
 | `turn/rebuild.rs` | 61 | 50 | 從事件表重組訊息 |
 | `turn/batch.rs` | 181 | 154 | 一步的呼叫：依序過閘、並行跑、同路徑排隊 |
 | `turn/args.rs` | 78 | 64 | 讀參數（含好幾段 JSON 黏在一起） |
-| `turn/call.rs` | 377 | 331 | 呼叫模型、後備模型 |
-| `turn/exec.rs` | 246 | 208 | 一個呼叫：過閘、執行、插話 |
+| `turn/call.rs` | 384 | 337 | 呼叫模型、後備模型 |
+| `turn/model_use.rs` | 40 | 29 | 模型的小零件：思考等級、換模型的原因、事件裡的模型、花多久 |
+| `turn/exec.rs` | 308 | 262 | 一個呼叫：過閘、執行、插話 |
+| `turn/goal_end.rs` | 275 | 224 | 停下來時：接著做、目標的提醒、驗收的結果 |
+| `turn/verify.rs`、`verify_look.rs` | 300 | 262 | 目標的驗收（另一次只看不改的模型呼叫） |
+| `turn/plan.rs` | 37 | 27 | /plan 規劃中只准看 |
 | `turn/pause.rs` | 176 | 145 | 步數上限卡、卡住卡 |
 | `turn/context.rs` | 249 | 210 | 太長時的摘要、收合 |
 | `turn/host.rs` | 208 | 175 | 外接 Agent 的一輪 |
 
-（2026-12-03 量；`wc -l` 和 `grep -vcE '^\s*(//|$)'`。改了迴圈就重量一次，核心超過 500 行就照職責拆。）
+（machine、turn、call、model_use、exec 和目標的幾列 2026-12-09 量，其他 2026-12-03；`wc -l` 和 `grep -vcE '^\s*(//|$)'`。改了迴圈就重量一次。核心的上限由 `scripts/check-loop-core.mjs` 擋（檔案清單和上限只寫在那裡，`make check-fast` 每次跑），超過就照職責拆成 `turn/<零件>.rs`，不准改算法。）
+
+## /plan、/goal、/check（引擎做到的，不只是提示詞）
+
+- **哪一種回合**：`crates/agent/src/goal/mode.rs` 看這一輪開始時使用者最新的一則訊息：`/plan …` 或「計畫要改」開頭＝規劃；「照這個計畫做」開頭＝核准；`/check` ＝檢查；其他是一般回合。不另外存狀態。
+- **規劃只准看**：`turn/plan.rs` 在 `turn/exec.rs` 的 `admit`（和外接 Agent 的權限詢問 `turn/host.rs`）擋下 `anybot_core::plan_allows` 不允許的呼叫；允許清單在 `crates/core/src/looks.rs`（讀檔、搜尋、讀網頁、截圖等只看的動作，加上 use_skill、ask_user、work_notes、use_machine；沒列的工具一律當作會改東西）。規劃的回答不會被「接著做」叫回去。計畫寫進工作筆記的「計畫目標：」，核准那一輪開始時引擎把它換成「目標：」並提醒照筆記做完。
+- **目標**：工作筆記裡打勾框的「目標：」「驗收：」「不做：」（`goal/notes.rs`）。目標還開著時停下來：交回給使用者的說法（`goal/bail.rs`）→ 要它自己做；還有沒勾的步驟 → 提醒下一步、還沒過的驗收、做了多久；說做完了（沒有沒勾的步驟，或這一輪把目標打勾）→ 驗收（`turn/goal_end.rs`）。
+- **驗收**：`turn/verify.rs` 另外呼叫一次 Bot 的模型（看不到圖時換一個看得到的），只給 `can_look` 的工具、每個呼叫再用 `only_looks` 檢查，經過權限閘和秘密過濾但不寫進對話（`turn/verify_look.rs`）；它讀的是目標、驗收條件、工作筆記、上一輪沒過的地方和這一輪的工具紀錄摘要（`goal/digest.rs`，最新兩張圖），不是整段對話；回 `{passed, gaps, blocking}`（`goal/verdict.rs`）。寫 `goal.verdict` 事件，聊天在回答下面顯示一行（`web/src/features/chat/GoalVerdictLine.tsx`）。沒過：目標改回沒勾、缺的地方交回去；連兩輪沒過而且缺的不一樣 → 先要它想原因換方法；`needs_person` → 卡住卡；一輪最多 5 次驗收，再沒過也是卡住卡。`/check` 的回合結束時跑同一個驗收，對照的是它之前的那個要求。
 
 ## 即時畫面和取得控制權（#127）
 
-- 鎖在主機：`server/src/screen_hold.rs` 每台機器記一份「哪個 Bot、哪段對話」（只在記憶體，120 秒或一輪結束放掉，`Curators` 把 turn_ended 同時通知記憶和鎖）；本機的 `computer` 工具包 `HeldComputer`，手腳的由包住 Hub 的 `HeldMachines` 擋（`screenshot`、`zoom` 不擋）。使用者按「我來操作」（`PUT /api/machines/{id}/screen/taken`；瀏覽器是 `PUT /api/threads/{id}/browser/taken`，兩邊都寫 `live.taken`／`live.given_back` 事件，`GET /api/threads/{id}/live` 說這段對話的「Bot 的畫面」是瀏覽器還是哪台機器的螢幕）後 Bot 的動作等，交還後那一步不做、請 Bot 先截圖。
+- 鎖在主機：`server/src/screen_hold.rs` 每台機器記一份「哪個 Bot、哪段對話」（只在記憶體，120 秒或一輪結束放掉，`Curators` 把 turn_ended 同時通知記憶和鎖）；本機的 `computer` 工具包 `HeldComputer`，手腳的由包住 Hub 的 `HeldMachines` 擋（`screenshot`、`zoom` 不擋）。別的對話在用時**排隊**（`ScreenHold::queue`：一輪結束、交還或 120 秒到就醒，按停止就不等，最多 10 分鐘；等的時候步驟顯示 `@i18n:screen_queue`）。**Bot 自己的桌面**（Linux 有 Xvfb，需要清單的 `own_desktop`）：本來要排隊的 Bot 改拿一個自己的桌面（`screen/src/xvfb_desk.rs`：同一個使用者起 `Xvfb :90～189`、自己的 `dbus-daemon`（單一實例的程式開在這裡、AT-SPI 也分開）、有 openbox 就起 openbox（管焦點和 `_NET_ACTIVE_WINDOW`），驅動和它開的程式拿 `DISPLAY=:N`、去掉 `WAYLAND_DISPLAY`、`GDK_BACKEND=x11` 等；同一個 process group，看門狗在 AnyBot 死掉時收掉）。`screen/src/desks.rs` 的 `Desks` 照 Bot 記（跨回合沿用，閒置 10 分鐘或 AnyBot 停止時關掉，關掉時連 `DISPLAY=:N` 的程式一起結束），之後這個 Bot 的螢幕動作都去那裡、不再拿主機的鎖。手腳：主機看手腳回報的能力（Linux＋`own_desktop`）決定，轉送時在參數加 `desk`（正在用螢幕的 Bot 名字），手腳的 `computer`（`Screen::desk_tools`）就跑在它自己的桌面；手腳桌面的即時畫面還看不到。即時畫面：`/screen/live` 和 `/screen/stream` 帶 `?thread=` 時，主機上那段對話最後用的自己的桌面優先（影片用負數的 key），抽屜和獨立視窗都帶。Mac 只有一個指標和鍵盤焦點，只排隊。使用者按「我來操作」（`PUT /api/machines/{id}/screen/taken`；瀏覽器是 `PUT /api/threads/{id}/browser/taken`，兩邊都寫 `live.taken`／`live.given_back` 事件，`GET /api/threads/{id}/live` 說這段對話的「Bot 的畫面」是瀏覽器還是哪台機器的螢幕）後 Bot 的動作等，交還後那一步不做、請 Bot 先截圖。
 - 看：狀態和輸入走 `GET /api/machines/{id}/screen/live`（WebSocket：下行文字是 `state`，上行是使用者的輸入，`api/live_ws.rs`；瀏覽器分頁的 JPEG 幀還走這條）；畫面是 WebRTC 的 H.264 影片：網頁 `POST /api/machines/{id}/screen/stream`（`api/screen/stream.rs`）送 offer、拿 answer，影片從伺服器的 UDP 埠（7810～7899，位址用網頁連進來的 Host）直送。本機的畫面由 `server/src/video.rs` 的 `LocalProducer` 抓＋`anybot-stream` 編碼；手腳在自己那邊抓和編碼（`HandVideo`），H.264 存取單元包成二進位訊息（第一個位元組 1、第二個是不是 key、後面是 Annex B）走手腳連線，主機的 `HandProducer` 收了丟進同一個 `Streams`；沒人看就停，多人共用一個編碼器，新觀看者或掉幀就要手腳從 key 重來（`Watch{on}`，PROTOCOL 4）。
 - 手腳上的瀏覽器分頁同一個模式：`Watch{on, thread}`、`Input{input, thread}`，手腳用 `Stream{id:"live:<對話>", kind:"browser"}` 回 `{event: state|frame, body}`（`LiveBrowser`、`browser/src/follow.rs`）；`GET /api/threads/{id}/browser/live`（同樣一條 WebSocket）依這段對話最後一次 `browser` 呼叫（`tool.call` 事件，`api/live.rs` 的 `pictures`，回合結束後仍成立）決定轉送手腳還是看主機自己的分頁；主機用 `HeldMachines` 在使用者接手時擋住送往手腳的 browser 呼叫。
 - 瀏覽器的彈窗和工具列（#526）：`Instance::start` 對整個瀏覽器開 `Target.setAutoAttach`（先擋住、只收 page）和 `setDiscoverTargets`；新分頁（含 `window.open`、`target=_blank`、登入彈窗）由 `browser/src/pool/popups.rs` 認出開它的分頁（`openerId`），加進同一輪的分頁，`Page::attach_from` 在第一個請求前就帶著開啟者的對話，所以守門照常問、即時畫面自動切到最新用的分頁、關掉回原分頁、`tabs` 動作也列得出來。工具列（上一頁、下一頁、重新整理、網址、分頁清單）走「人的輸入」同一條線：`{type:"nav"|"tab"}` 進 `Browser::input`（`pool/toolbar.rs`，主機和手腳共用），網址要先過 `Page::check_typed`（和 Bot 開網址同一個問法）；`state` 事件的 `tabs` 給清單。
 - 操作：走同一條 WebSocket 的上行，只有 taken 時收；本機直接給 `Backend::act`，手腳用 `Input` 訊息；不過權限閘，記一筆 `screen.input` 事件（不記打的字）。
 - 假螢幕：cargo 功能 `fake-screen`（app、server），資料夾裡有 `fake-screen` 檔才啟用，e2e 和 `make run-fake-screen` 用，正式建置沒有。
+
+## MCP 畫面（MCP Apps，`io.modelcontextprotocol/ui` 2026-01-26）
+
+MCP 伺服器的工具可以用 `_meta.ui.resourceUri` 指一個 `ui://` 的 HTML 畫面（`text/html;profile=mcp-app`）；Bot 叫了這個工具，畫面就畫在那一輪的回答下面，人可以直接在聊天裡用。
+
+- **宣告**：`mcp/src/slot.rs` 的 `Watcher::get_info` 在 MCP `initialize` 的 `capabilities.extensions` 放 `{"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}`（rmcp 3.12.1 的 `ClientCapabilities.extensions`，SEP-1724）。
+- **誰能叫**：`app.rs` 的 `ui_meta` 讀 `_meta.ui.resourceUri`（也收舊的 `_meta["ui/resourceUri"]`）和 `visibility`（沒寫＝`["model","app"]`）。沒有 `model` 的工具不變成 `McpTool`，Bot 和經 AnyBot 橋的外接 Agent 都看不到；每個 Slot 留全部工具（`remotes`），畫面只能叫**同一個伺服器**、`visibility` 有 `app` 的工具（`slot/screen.rs` 的 `app_call`），不是 `readOnlyHint` 的要先經過人同意（`confirmed`，沒有就回 `mcp_app_confirm`）。
+- **模型看到的和畫面看到的**：有畫面的工具，模型只拿到一般的文字結果（`structuredContent` 不給模型、也不在沒有文字時轉成 JSON）；`tool.finished` 的 `detail` 是 `{kind:"mcp_app", server_id, server, tool, resource_uri, args, result:{content, structuredContent?, isError?, _meta?}}`（文字每段 16,000 字、內容 512 KiB、structuredContent 256 KiB 為限；第一張圖照樣存成檔案，放在 `detail.picture`，`agent/prompt/shots.rs` 照樣給看得到圖的模型）。連線失敗時 `result` 是 `null`，畫面收到 `tool-cancelled`。
+- **API**（`server/src/api/mcp/app.rs`，要登入）：`GET /api/mcp/{id}/ui?uri=ui://…&tool=…` → `{html, csp, permissions, prefers_border, tool}`（`resources/read`，text 或 base64 blob；每個 Slot 快取，設定一改就換 Slot）；`POST /api/mcp/{id}/app/call {tool, arguments, confirmed?, thread_id?}` → `tools/call` 的結果，每次真的叫了就在對話寫一筆 `mcp.app_call`；`POST /api/mcp/{id}/app/read {uri}`；`POST /api/threads/{tid}/app-context {server_id, tool, content, structuredContent}` 寫 `mcp.app_context`。錯誤碼 `mcp_app_tool_refused`／`mcp_app_confirm`／`mcp_app_bad_uri`／`mcp_app_no_page`／`mcp_app_server_off`。
+- **留給模型的畫面內容**（`ui/update-model-context`）：`agent/src/prompt/screens.rs` 收上一則人的訊息之後的 `mcp.app_context`，每個畫面（伺服器＋工具）只留最新一份，接在下一則人的訊息後面（`words::app_context`）；之前的訊息不變，提示詞快取不受影響。
+- **網頁**：`web/src/ui/mcpApp/`：`protocol.ts`（主機端的 JSON-RPC：`ui/initialize`→等 `ui/notifications/initialized` 才送 `tool-input`、`tool-result`／`tool-cancelled`；`tools/call`、`resources/read`、`ui/message`、`ui/open-link`、`ui/request-display-mode`、`ui/update-model-context`、`size-changed`、`ping`、`host-context-changed`、卸下時 `ui/resource-teardown`；只收那個 iframe 的 `contentWindow` 來的、格式不對就丟掉）、`csp.ts`（CSP 和 `allow`）、`styles.ts`（主題變數換成規格的 `--color-*`／`--font-*`／`--border-radius-*`）、`McpAppFrame.tsx`（畫面、確認對話框、全螢幕）；`features/chat/McpAppCards.tsx` 照 `detail.kind == "mcp_app"` 在回答下面畫（像 `FileCards`），重新載入也從存下的 args／result 再畫一次。
+
+**安全和跟規格不一樣的地方**（AnyBot 是區網裡自己架的伺服器，沒有第二個網域可以放沙盒代理頁）：
+- **沙盒**：規格要網頁型主機用「不同源的代理 iframe ＋內層 iframe」兩層。我們只用一層：`srcdoc` 的 iframe，`sandbox="allow-scripts"`、**不給 `allow-same-origin`**，所以畫面是不透明來源（opaque origin），碰不到 AnyBot 的 cookie、localStorage、DOM，也打不到 AnyBot 的 API（沒有同源憑證）；它只能用 postMessage 跟主機說話，主機只認那個 iframe 的 `contentWindow`。沒有 `sandbox-proxy-ready`／`sandbox-resource-ready` 這兩個保留訊息。`_meta.ui.domain`（專屬網域）不支援。
+- **CSP**：在頁面最前面（doctype 後）插 `<meta http-equiv="Content-Security-Policy">`，所以在第一個 script 之前就生效。沒宣告時用規格的預設（`default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; connect-src 'none'`，另加 `base-uri 'self'`）；有宣告時照規格的組法，`connect-src` 沒宣告就是 `'none'`（規格的範例寫 `'self'`，但不透明來源的 `'self'` 沒有意義），`frame-src` 預設 `'none'`、`object-src 'none'`、`base-uri` 預設 `'self'`。只加宣告的網域，而且只收 `http(s)://`、`ws(s)://` 加主機名（可 `*.` 萬用子網域）的寫法，含引號、分號、空白、`*` 的整個丟掉。srcdoc 也會繼承 AnyBot 自己頁面的 CSP（如果有）。
+- **權限**：`allow` 只給 `clipboard-write`（有宣告 `clipboardWrite` 時）；相機、麥克風、位置一律不給（`hostCapabilities.sandbox.permissions` 照實說）。在 http 打開時瀏覽器本來就不給剪貼簿。
+- **顯示方式**：只有 `inline` 和 `fullscreen`（跟答案裡的互動內容同一個全螢幕外框）；要 `pip` 回目前的方式；畫面宣告了 `availableDisplayModes` 而沒有要的那個也回目前的。`prefersBorder` 不理：一律在 AnyBot 的卡片外框裡（規格允許主機決定）。
+- **代替人說話**：`ui/message` 只收 `role: "user"` 的文字，跟答案裡的互動內容一樣，只在人剛點過畫面（焦點在那個 iframe）時送、1.5 秒最多一則；`ui/open-link` 只開 http(s)，用新分頁 `noopener`。
+- 沒做：`ui/download-file`、`tool-input-partial`（工具參數串流）、`sampling`、`tools/list_changed` 對畫面的通知、App 自己提供的工具（`appCapabilities.tools`）。
+

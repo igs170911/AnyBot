@@ -155,3 +155,14 @@ async fn trusting_makes_rules_for_that_bot_only() {
         .await;
     assert_eq!(bad.status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn the_ticks_of_a_bot_read_back_and_an_unknown_bot_is_not_found() {
+    let mut c = login("skills_ticks_read").await;
+    let b = bot(&mut c).await;
+    let none = c.get(&format!("/api/bots/{b}/skill-ticks")).await;
+    assert_eq!(none.status, StatusCode::OK, "{}", none.text);
+    assert_eq!(none.json["ids"], json!([]));
+    let lost = c.get("/api/bots/9999/skill-ticks").await;
+    assert_eq!(lost.status, StatusCode::NOT_FOUND);
+}

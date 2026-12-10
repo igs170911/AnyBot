@@ -77,4 +77,102 @@ mod in_a_loop {
         l.wait("turn.ended", 1).await;
         assert_eq!(l.gw.steps().len(), 2 + super::super::MAX_GO_ON as usize);
     }
+
+    fn notes_tool() -> std::sync::Arc<dyn anybot_tools::Tool> {
+        anybot_tools::builtin_tools()
+            .into_iter()
+            .find(|t| t.name() == "work_notes")
+            .unwrap()
+    }
+
+    fn goal_hints(r: &Request) -> usize {
+        all_text(r, Role::User).matches("目標還沒達成").count()
+    }
+
+    // /goal: a turn whose goal is still open goes on past the usual few times, until the goal is ticked
+    #[tokio::test]
+    async fn a_goal_goes_on_until_it_is_ticked() {
+        let rule = |r: &Request| {
+            let n = goal_hints(r);
+            if results_in(r) == 0 {
+                return Reply::calls(&[(
+                    "n1",
+                    "work_notes",
+                    json!({ "notes": "- [ ] 目標：兩邊簡介都改好" }),
+                )]);
+            }
+            let (done, last) = (results_in(r) - 1, super::super::MAX_GO_ON as usize + 2);
+            match (done <= n, n >= last) {
+                // the last step ticks the goal, then it reports
+                (true, true) => Reply::calls(&[(
+                    "n2",
+                    "work_notes",
+                    json!({ "notes": "- [x] 目標：兩邊簡介都改好" }),
+                )]),
+                (false, true) => Reply::text("兩邊都改好了，截圖在上面。"),
+                // a step of work, then it stops talking as if it were done
+                (true, false) => Reply::calls(&[(&format!("a{n}"), "act", json!({ "page": n }))]),
+                (false, false) => Reply::text("IG 那邊還沒好。"),
+            }
+        };
+        let l = lp(
+            "go-on-goal",
+            vec![notes_tool(), Probe::ok("act")],
+            None,
+            rule,
+        )
+        .await;
+        l.say("c1", "/goal 兩邊簡介都改好").await;
+        l.wait("turn.ended", 1).await;
+        let ends = l.bodies("turn.ended").await;
+        assert_eq!(ends[0]["reason"], "done", "{ends:?}");
+        let hints = l.bodies("loop.hint").await;
+        let goal = hints
+            .iter()
+            .filter(|h| h["text"].as_str().unwrap_or("").contains("目標還沒達成"))
+            .count();
+        assert!(goal > super::super::MAX_GO_ON as usize, "{goal}");
+    }
+
+    // /goal: a model that keeps stopping without doing anything is taken to the person, not let end
+    #[tokio::test]
+    async fn a_goal_that_keeps_stopping_idle_asks_the_person() {
+        let rule = |r: &Request| {
+            if results_in(r) == 0 {
+                return Reply::calls(&[(
+                    "n1",
+                    "work_notes",
+                    json!({ "notes": "- [ ] 目標：做完" }),
+                )]);
+            }
+            Reply::text("還沒好。")
+        };
+        let l = lp("go-on-goal-idle", vec![notes_tool()], None, rule).await;
+        l.say("c1", "/goal 做完").await;
+        l.wait("loop.paused", 1).await;
+        let paused = l.bodies("loop.paused").await;
+        assert_eq!(paused[0]["kind"], "stuck", "{paused:?}");
+        assert!(
+            paused[0]["reason"]
+                .as_str()
+                .unwrap()
+                .contains("stuck_goal_idle")
+        );
+    }
+}
+
+mod goal {
+    use super::super::*;
+
+    #[test]
+    fn only_an_open_item_that_starts_with_the_goal_word_is_the_goal() {
+        assert_eq!(
+            open_goal(Some("- [ ] 先看\n- [ ] 目標：IG 改好")).as_deref(),
+            Some("IG 改好")
+        );
+        assert_eq!(open_goal(Some("* [ ] 目標: 做完")).as_deref(), Some("做完"));
+        assert!(open_goal(Some("- [x] 目標：IG 改好")).is_none());
+        assert!(open_goal(Some("- [ ] 找目標：x")).is_none());
+        assert!(open_goal(None).is_none());
+    }
 }

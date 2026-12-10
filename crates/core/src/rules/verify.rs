@@ -18,14 +18,19 @@ fn is_command(r: &Run) -> bool {
     matches!(r.name.as_str(), "shell" | "terminal")
 }
 
-/// Calls that change something: writing a file, running a command, a click, typing or sending on
-/// a page.
+/// Calls that change something: writing a file, a click, typing or sending on a page or on the screen.
+/// A command is not one: most only look, and one that ends well is its own check (with the answer sent back
+/// to look again, counting every command made nearly every turn go round once more).
 fn changes(r: &Run) -> bool {
     match r.name.as_str() {
-        "edit_file" | "shell" | "terminal" => true,
+        "edit_file" => true,
         "browser" => matches!(
             r.action.as_deref(),
-            Some("click" | "type" | "submit" | "upload")
+            Some("click" | "type" | "press" | "submit" | "upload")
+        ),
+        "computer" => matches!(
+            r.action.as_deref(),
+            Some("click" | "type" | "key" | "drag" | "long_press" | "batch")
         ),
         _ => false,
     }
@@ -35,8 +40,9 @@ fn changes(r: &Run) -> bool {
 /// photographing a page again.
 fn looks(r: &Run) -> bool {
     match r.name.as_str() {
-        "read_file" | "list_dir" | "search" => true,
-        "browser" => matches!(r.action.as_deref(), Some("read" | "screenshot")),
+        "read_file" | "list_dir" | "search" | "web_fetch" => true,
+        "browser" => matches!(r.action.as_deref(), Some("read" | "screenshot" | "wait")),
+        "computer" => matches!(r.action.as_deref(), Some("screenshot" | "zoom" | "wait")),
         _ => false,
     }
 }
@@ -99,8 +105,8 @@ mod tests {
             unverified(&[edit.clone(), run("shell", None, false)], "ok"),
             "a failed check checks nothing"
         );
-        // one command alone is a change; two are a change and its check
-        assert!(unverified(&[run("shell", None, true)], "ok"));
+        // a command alone is not a change: it ends well or it says why
+        assert!(!unverified(&[run("shell", None, true)], "ok"));
         assert!(!unverified(
             &[run("shell", None, true), run("shell", None, true)],
             "ok"
@@ -125,5 +131,35 @@ mod tests {
             !unverified(&[run("browser", Some("open"), true)], "ok"),
             "opening a page changes nothing"
         );
+    }
+
+    // FR-rule-18
+    #[test]
+    fn the_screen_is_checked_by_looking_at_it_again() {
+        for act in ["click", "type", "key", "drag", "batch"] {
+            let c = run("computer", Some(act), true);
+            assert!(unverified(std::slice::from_ref(&c), "ok"), "{act}");
+            for look in ["screenshot", "zoom", "wait"] {
+                assert!(
+                    !unverified(&[c.clone(), run("computer", Some(look), true)], "ok"),
+                    "{act} then {look}"
+                );
+            }
+        }
+        assert!(!unverified(&[run("computer", Some("scroll"), true)], "ok"));
+        assert!(!unverified(&[run("computer", Some("hover"), true)], "ok"));
+        // opening an app changes nothing of the person's
+        assert!(!unverified(
+            &[run("computer", Some("open_app"), true)],
+            "ok"
+        ));
+        let press = run("browser", Some("press"), true);
+        assert!(unverified(std::slice::from_ref(&press), "ok"));
+        assert!(!unverified(
+            &[press, run("browser", Some("wait"), true)],
+            "ok"
+        ));
+        let shell = run("edit_file", None, true);
+        assert!(!unverified(&[shell, run("web_fetch", None, true)], "ok"));
     }
 }

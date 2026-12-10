@@ -298,4 +298,10 @@ mod tests {
         assert_eq!(app_up(table, 99), None);
         assert_eq!(app_up("not a table", 1), None);
     }
+
+    #[test]
+    fn a_table_whose_parents_go_in_a_circle_is_given_up_on() {
+        let table = "10 11 /usr/bin/a\n11 10 /usr/bin/b\n";
+        assert_eq!(app_up(table, 10), None);
+    }
 }

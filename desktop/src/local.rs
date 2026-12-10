@@ -11,7 +11,11 @@ use crate::host::DEFAULT_PORT;
 use crate::probe::{Probe, probe};
 
 /// The host program's file name beside the shell's own.
+#[cfg(not(windows))]
 pub const HOST_EXE: &str = "anybot-host";
+/// The host program's file name (Windows: with its extension).
+#[cfg(windows)]
+pub const HOST_EXE: &str = "anybot-host.exe";
 /// How long a fresh host gets to start answering.
 const START_WAIT: Duration = Duration::from_secs(30);
 const STEP: Duration = Duration::from_millis(300);
@@ -34,12 +38,18 @@ pub fn ensure(at: &Url, exe: Option<&Path>) -> Option<Url> {
         return Some(u);
     }
     let exe = exe?;
-    if let Err(e) = Command::new(exe)
-        .stdin(Stdio::null())
+    let mut cmd = Command::new(exe);
+    cmd.stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
+        .stderr(Stdio::null());
+    // Windows: the host is a console program; without this a black window would stay open beside the app
+    #[cfg(windows)]
     {
+        use std::os::windows::process::CommandExt as _;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    if let Err(e) = cmd.spawn() {
         eprintln!("anybot-desktop: cannot start {}: {e}", exe.display());
         return None;
     }

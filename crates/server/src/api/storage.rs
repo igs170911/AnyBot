@@ -24,12 +24,14 @@ pub fn routes() -> Router<AppState> {
 }
 
 /// The parts of the data folder, each with the files and folders that belong to it.
-const PARTS: [(&str, &[&str]); 6] = [
+const PARTS: [(&str, &[&str]); 7] = [
     ("database", &["anybot.db", "anybot.db-wal", "anybot.db-shm"]),
     ("files", &["files"]),
     // large content: whole tool outputs and prompts, removed after 30 days (FR-act-6)
     ("outputs", &["tool-output", "blobs"]),
     ("backups", &["backups"]),
+    // the Bots' browser: logins and a page cache (capped when the browser starts)
+    ("browser", &["browser"]),
     // edits keep the old text here for a while, then sweep it away
     ("temp", &["file-backups"]),
     ("logs", &["logs"]),

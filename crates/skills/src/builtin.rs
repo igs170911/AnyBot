@@ -1,4 +1,4 @@
-//! The eight skills that come with AnyBot (FR-skill-7): compiled into the
+//! The twelve skills that come with AnyBot (FR-skill-7): compiled into the
 //! binary and put in the library once, the first time AnyBot starts. One that
 //! was deleted does not come back.
 
@@ -15,7 +15,7 @@ use crate::pack::{Incoming, pack};
 struct Assets;
 
 /// The keys of the built-in skills, in the order they are put in the library.
-pub const KEYS: [&str; 8] = [
+pub const KEYS: [&str; 12] = [
     "pdf",
     "xlsx",
     "docx",
@@ -24,7 +24,15 @@ pub const KEYS: [&str; 8] = [
     "deep-research",
     "browser-automation",
     "skill-creator",
+    "bot-designer",
+    "plan",
+    "goal",
+    "check",
 ];
+
+/// Built-in skills a Bot is offered only with a setting on: designing Bots needs the
+/// `anybot` tool, so a Bot that cannot make Bots is not shown how.
+pub const NEEDS_SETTING: [(&str, &str); 1] = [("bot-designer", "bot.tools.manage")];
 
 /// Built-in skills that are in the market but are not put in the library on the first start.
 pub const OPTIONAL_KEYS: [&str; 3] = ["news-digest", "daily-checkin", "report-capture"];
@@ -57,8 +65,11 @@ async fn add_optional_to_market(db: &Db) -> Result<()> {
             latest_hash: String::new(),
             checked_ms: None,
         };
-        db.market_put(row, 9 + i64::try_from(i).unwrap_or(0))
-            .await?;
+        db.market_put(
+            row,
+            i64::try_from(KEYS.len()).unwrap_or(0) + i64::try_from(i).unwrap_or(0),
+        )
+        .await?;
     }
     Ok(())
 }
@@ -166,19 +177,50 @@ mod tests {
         }
     }
 
+    #[test]
+    fn plan_goal_and_check_are_manual_built_ins() {
+        for name in ["plan", "goal", "check"] {
+            let p = pack(files_of(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(p.meta.name, name);
+            assert!(p.meta.manual, "{name}");
+            assert!(KEYS.contains(&name));
+        }
+        let read = |name: &str| {
+            std::fs::read_to_string(format!(
+                "{}/builtin/{name}/SKILL.md",
+                env!("CARGO_MANIFEST_DIR")
+            ))
+            .unwrap()
+        };
+        // the marks and messages the engine reads (crates/agent/src/goal_words.rs) are written as it reads them
+        let goal = read("goal");
+        assert!(
+            goal.contains("- [ ] 目標：")
+                && goal.contains("- [ ] 驗收：")
+                && goal.contains("不做：")
+        );
+        assert!(goal.contains("work_notes"));
+        let plan = read("plan");
+        assert!(plan.contains("- [ ] 計畫目標：") && plan.contains("- [ ] 驗收："));
+        assert!(plan.contains("send=\"照這個計畫做\"") && plan.contains("'計畫要改：'"));
+        assert!(read("check").contains("驗收"));
+        let designer = read("bot-designer");
+        assert!(designer.contains("- [ ] 目標：") && designer.contains("- [ ] 驗收："));
+    }
+
     // FR-skill-7
     #[tokio::test]
-    async fn the_first_start_adds_eight_and_a_deleted_one_stays_deleted() {
+    async fn the_first_start_adds_twelve_and_a_deleted_one_stays_deleted() {
         let db = anybot_tools::test_support::temp_db("skills-seed");
-        assert_eq!(seed(&db).await.unwrap(), 8);
+        assert_eq!(seed(&db).await.unwrap(), 12);
         let all = db.skills_list(false).await.unwrap();
-        assert_eq!(all.len(), 8);
+        assert_eq!(all.len(), 12);
         assert!(all.iter().all(|s| s.source == "builtin" && s.enabled));
         let pdf = db.skill_by_name("pdf").await.unwrap().unwrap();
         db.skill_delete(pdf.id).await.unwrap();
         assert_eq!(seed(&db).await.unwrap(), 0);
         assert!(db.skill_by_name("pdf").await.unwrap().is_none());
-        assert_eq!(db.skills_list(false).await.unwrap().len(), 7);
+        assert_eq!(db.skills_list(false).await.unwrap().len(), 11);
     }
 
     // FR-skill-7, FR-skill-8
@@ -221,7 +263,7 @@ mod tests {
         })
         .await
         .unwrap();
-        assert_eq!(seed(&db).await.unwrap(), 7);
+        assert_eq!(seed(&db).await.unwrap(), 11);
         assert_eq!(
             db.skill_by_name("pdf").await.unwrap().unwrap().description,
             "mine"

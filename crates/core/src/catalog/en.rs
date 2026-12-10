@@ -436,6 +436,11 @@ pub(super) static TABLE: &[(&str, &str)] = &[
         "settings.bot.tools.screen.help",
         "Let the Bot see the screen and use the mouse and keyboard.",
     ),
+    ("settings.bot.tools.manage.label", "Manage AnyBot"),
+    (
+        "settings.bot.tools.manage.help",
+        "Let the Bot change AnyBot's settings, Bots and rules. Anything that widens permissions still asks you first.",
+    ),
     ("settings.bot.permission_mode.label", "Permissions"),
     (
         "settings.bot.permission_mode.help",

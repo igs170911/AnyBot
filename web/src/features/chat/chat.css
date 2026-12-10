@@ -209,6 +209,15 @@
   cursor: default;
 }
 
+.q-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .queued {
   display: flex;
   flex-wrap: wrap;
@@ -529,4 +538,30 @@
 
 .sched-gone {
   margin-top: var(--s1);
+}
+
+/* scrolled a while up: a round button at the bottom of the chat takes you back to the newest */
+.to-bottom {
+  position: sticky;
+  bottom: var(--s2);
+  height: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.to-bottom .icon-btn {
+  pointer-events: auto;
+  transform: translateY(-100%);
+}
+
+@media (hover: none) {
+  .versions button,
+  .file-x,
+  .send-more {
+    min-width: var(--field-h);
+    min-height: var(--field-h);
+    align-items: center;
+    justify-content: center;
+  }
 }

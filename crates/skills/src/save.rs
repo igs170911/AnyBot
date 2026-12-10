@@ -20,8 +20,14 @@ fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
 
 /// A SKILL.md from the three fields (the description on one line).
 pub fn skill_md(name: &str, description: &str, instructions: &str) -> String {
+    skill_md_with(name, description, instructions, false)
+}
+
+/// Like [`skill_md`]; `manual` adds `invoke: manual`.
+fn skill_md_with(name: &str, description: &str, instructions: &str, manual: bool) -> String {
     let one_line = description.split_whitespace().collect::<Vec<_>>().join(" ");
-    format!("---\nname: {name}\ndescription: {one_line}\n---\n{instructions}\n")
+    let invoke = if manual { "invoke: manual\n" } else { "" };
+    format!("---\nname: {name}\ndescription: {one_line}\n{invoke}---\n{instructions}\n")
 }
 
 fn extra_files(args: &Value) -> Vec<Incoming> {
@@ -56,6 +62,7 @@ impl Tool for SaveSkill {
                 "name": { "type": "string", "description": words::SAVE_NAME },
                 "description": { "type": "string", "description": words::SAVE_DESCRIPTION },
                 "instructions": { "type": "string", "description": words::SAVE_INSTRUCTIONS },
+                "invoke": { "type": "string", "enum": ["auto", "manual"], "description": words::SAVE_INVOKE },
                 "files": {
                     "type": "array",
                     "description": words::SAVE_FILES,
@@ -82,7 +89,9 @@ impl Tool for SaveSkill {
             ) else {
                 return ToolOutput::error(words::SAVE_NEEDS);
             };
-            let mut files = vec![Incoming::new("SKILL.md", skill_md(name, desc, how))];
+            let manual = text(&args, "invoke") == Some("manual");
+            let md = skill_md_with(name, desc, how, manual);
+            let mut files = vec![Incoming::new("SKILL.md", md)];
             files.extend(extra_files(&args));
             let bot = ctx.bot_id.to_string();
             match pending::stage(&ctx.db, "bot", &bot, None, files).await {
@@ -123,6 +132,17 @@ mod tests {
         assert_eq!(card.pending.description, "每週 報表");
         assert_eq!(card.files.len(), 2);
         assert_eq!(card.pending.source, "bot");
+    }
+
+    #[test]
+    fn a_manual_skill_is_written_with_invoke_manual() {
+        let md = skill_md_with("a", "d", "x", true);
+        assert!(crate::format::parse(&md).unwrap().manual);
+        assert!(
+            !crate::format::parse(&skill_md("a", "d", "x"))
+                .unwrap()
+                .manual
+        );
     }
 
     // FR-skill-18

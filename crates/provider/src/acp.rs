@@ -15,6 +15,7 @@ mod plan;
 mod plan_parse;
 mod pool;
 mod prompt;
+mod sandbox;
 mod serve;
 mod turn;
 mod wire;
@@ -37,6 +38,16 @@ use wire::Peer;
 
 /// Whether a request offers AnyBot's tools, and whether the agent may be
 /// told that `fs` and `terminal` are done by AnyBot too.
+/// Sorted names of the tools `req` lends over MCP (none without a host).
+fn lent_names(req: &Request) -> Vec<String> {
+    if req.host.is_none() {
+        return Vec::new();
+    }
+    let mut names: Vec<String> = req.tools.iter().map(|t| t.name.clone()).collect();
+    names.sort();
+    names
+}
+
 fn tools_of(req: &Request) -> (bool, bool) {
     let names: Vec<String> = req.tools.iter().map(|t| t.name.clone()).collect();
     (
@@ -112,6 +123,8 @@ pub(crate) struct Live {
     primed: bool,
     /// Whether the agent can take this session back after a stop.
     caps: handshake::Caps,
+    /// The agent's working folder for this conversation (made empty for it).
+    cwd: PathBuf,
     /// When it last finished something; for the idle reaper.
     last: tokio::time::Instant,
     /// The agent's tool calls of this session (what the loop was told of).
@@ -121,10 +134,17 @@ pub(crate) struct Live {
     /// Names of the tools the Bot may use this turn (what `fs/*` and
     /// `terminal/*` are done with).
     offered: Vec<String>,
+    /// Names (sorted) of AnyBot's tools listed over MCP when the session
+    /// started: agents read the list once, so a change needs a new session.
+    listed: Vec<String>,
+    /// Names (sorted) the agent was last told of in the prompt.
+    told: Vec<String>,
     /// Commands run for the agent's `terminal/*` requests.
     terminals: client::Terminals,
     /// The agent used `fs/*` or `terminal/*`: it takes what we offered.
     client_used: bool,
+    /// The person was told this agent's sandbox does not start here.
+    sandbox_told: bool,
 }
 
 impl Live {
@@ -190,13 +210,17 @@ impl Acp {
             model: started.probe.current_model.clone(),
             model_option: started.probe.model_option.clone(),
             primed: false,
+            cwd: cwd.clone(),
             caps: started.caps,
             last: tokio::time::Instant::now(),
             calls: permission::Calls::new(),
             mcp: None,
             offered: Vec::new(),
+            listed: Vec::new(),
+            told: Vec::new(),
             terminals: client::Terminals::new(),
             client_used: false,
+            sandbox_told: false,
         };
         let (tx, mut rx) = mpsc::channel(32);
         let run = async {
@@ -281,9 +305,7 @@ impl Acp {
             Some(slot) => slot,
             None => {
                 let parked = key.as_deref().and_then(|k| self.pool.take_parked(k));
-                let live = self
-                    .start_live(&cwd, parked.as_ref(), tools_of(req))
-                    .await?;
+                let live = self.start_live(&cwd, parked.as_ref(), req).await?;
                 match &key {
                     Some(k) => self.pool.put(k, live),
                     None => std::sync::Arc::new(tokio::sync::Mutex::new(live)),
@@ -293,11 +315,27 @@ impl Acp {
         let mut live = slot.lock().await;
         if !live.peer.alive() && live.primed {
             // The program died between turns: start over in this slot.
-            *live = self.start_live(&cwd, None, tools_of(req)).await?;
+            *live = self.start_live(&cwd, None, req).await?;
+        }
+        let names = lent_names(req);
+        if live.mcp.is_some() && live.primed && names != live.listed {
+            // a tool was added or taken away: the agent only reads the list
+            // when a session starts, so start one, taking the talk back if it can
+            let parked = live.caps.any().then(|| live.parked());
+            live.peer.kill().await;
+            *live = self.start_live(&cwd, parked.as_ref(), req).await?;
         }
         self.choose_model(&mut live, &req.model, tx).await;
-        let text =
+        let mut text =
             prompt::text(req, live.primed).ok_or_else(|| ProviderError::new(ErrorKind::Other))?;
+        self.tell_sandbox(&mut live, tx).await;
+        if live.mcp.is_some() && !names.is_empty() && names != live.told {
+            text = format!(
+                "{}\n\n{text}",
+                crate::words::anybot_tools(&names.join(", "))
+            );
+            live.told.clone_from(&names);
+        }
         live.primed = true;
         live.offered = req.tools.iter().map(|t| t.name.clone()).collect();
         if let (Some(host), Some(mcp)) = (&req.host, &live.mcp) {
@@ -329,16 +367,17 @@ impl Acp {
     }
 
     /// Start a program with a session: the `parked` one taken back when the
-    /// agent allows, else a new one. With `tools`, AnyBot's tools are
+    /// agent allows, else a new one. When `req` lends a host, its tools are
     /// offered to the agent over MCP.
     async fn start_live(
         &self,
         cwd: &std::path::Path,
         parked: Option<&handshake::Parked>,
-        (tools, client): (bool, bool),
+        req: &Request,
     ) -> Result<Live, ProviderError> {
+        let (tools, client) = tools_of(req);
         let mcp = if tools {
-            mcp::McpServer::start().await.ok()
+            mcp::McpServer::start(req.tools.clone()).await.ok()
         } else {
             None
         };
@@ -359,18 +398,34 @@ impl Acp {
             model: started.probe.current_model,
             model_option: started.probe.model_option,
             primed: started.resumed,
+            cwd: cwd.to_path_buf(),
             caps: started.caps,
             last: tokio::time::Instant::now(),
             calls: permission::Calls::new(),
             mcp,
             offered: Vec::new(),
+            listed: lent_names(req),
+            told: Vec::new(),
             terminals: client::Terminals::new(),
             client_used: false,
+            sandbox_told: false,
         })
     }
 
     /// Switch the session to `model` if it differs and the agent offers it;
     /// on failure keep the current one and say so.
+    /// Tells the person once per session that this agent's sandbox does not
+    /// start here, and where to allow it.
+    async fn tell_sandbox(&self, live: &mut Live, tx: &mpsc::Sender<Event>) {
+        if live.sandbox_told {
+            return;
+        }
+        live.sandbox_told = true;
+        if let Some(text) = sandbox::blocked_notice(&self.spec.kind, &self.spec.name) {
+            let _ = tx.send(Event::Notice { text }).await;
+        }
+    }
+
     async fn choose_model(&self, live: &mut Live, model: &str, tx: &mpsc::Sender<Event>) {
         if model == DEFAULT_MODEL || live.model.as_deref() == Some(model) || live.models.is_empty()
         {

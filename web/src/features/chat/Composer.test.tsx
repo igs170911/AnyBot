@@ -9,9 +9,9 @@ import {
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { mkBot, stubBrowser } from "../../lib/chatKit.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { Composer } from "./Composer";
-import { mkBot, stubBrowser } from "./chatKit.testutil";
 
 let restore = () => {};
 beforeEach(() => {
@@ -92,11 +92,15 @@ describe("Composer keys", () => {
     expect(onSend).toHaveBeenCalledWith("你好", "queue", []);
   });
 
-  it("ctrl_enter_interjects", () => {
-    const { onSend } = setup();
+  // while the Bot works Enter cuts in at once; Ctrl+Enter waits for the turn
+  it("enter_interjects_while_running_and_ctrl_enter_waits", () => {
+    const { onSend } = setup({ running: true });
     type("now");
+    fireEvent.keyDown(box(), { key: "Enter" });
+    expect(onSend).toHaveBeenLastCalledWith("now", "now", []);
+    type("later");
     fireEvent.keyDown(box(), { key: "Enter", ctrlKey: true });
-    expect(onSend).toHaveBeenCalledWith("now", "now", []);
+    expect(onSend).toHaveBeenLastCalledWith("later", "queue", []);
   });
 
   it("up_arrow_in_an_empty_box_brings_back_the_last_message", () => {
@@ -123,9 +127,9 @@ describe("Composer keys", () => {
     type("more");
     fireEvent.click(screen.getByLabelText(t("chat.composer.moreWays")));
     fireEvent.click(
-      screen.getByRole("menuitem", { name: t("chat.composer.interject") }),
+      screen.getByRole("menuitem", { name: t("chat.composer.afterTurn") }),
     );
-    expect(onSend).toHaveBeenCalledWith("more", "now", []);
+    expect(onSend).toHaveBeenCalledWith("more", "queue", []);
     fireEvent.click(screen.getByLabelText(t("chat.composer.stop")));
     expect(onStop).toHaveBeenCalled();
   });
@@ -265,10 +269,16 @@ describe("Composer files", () => {
     });
     setup();
     const pic = file("image.png", "image/png");
-    fireEvent.paste(box(), { clipboardData: { files: [pic] } });
+    const clip = (files: File[], text = "") => ({
+      clipboardData: { files, getData: () => text },
+    });
+    // cells copied from a sheet carry text and a picture: the text is pasted, nothing uploads
+    fireEvent.paste(box(), clip([pic], "a\tb"));
+    expect(api.called("POST /attachments")).toHaveLength(0);
+    fireEvent.paste(box(), clip([pic]));
     await screen.findByAltText("pasted.png");
     expect(api.called("POST /attachments")[0].url.search).toContain("name=");
-    fireEvent.paste(box(), { clipboardData: { files: [file("a.txt")] } });
+    fireEvent.paste(box(), clip([file("a.txt")]));
     expect(api.called("POST /attachments")).toHaveLength(1);
   });
 

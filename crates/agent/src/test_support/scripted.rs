@@ -35,6 +35,8 @@ pub enum Ask {
     Permission(&'static str, Value),
     /// An action taken without asking.
     Acted(&'static str),
+    /// Like `Acted`, on a file in the agent's own working folder.
+    ActedOwn(&'static str),
 }
 
 impl Reply {
@@ -157,9 +159,16 @@ pub fn is_check(r: &Request) -> bool {
         .is_some_and(|m| m.text_joined().contains("YES"))
 }
 
-/// A title, a summary request or the stuck analysis, not a step of the loop.
+/// The independent check of a goal or of /check (its system prompt starts with 【驗收】).
+pub fn is_verify(r: &Request) -> bool {
+    r.messages
+        .first()
+        .is_some_and(|m| m.role == Role::System && m.text_joined().starts_with("【驗收】"))
+}
+
+/// A title, a summary request, the stuck analysis or the check of a goal, not a step of the loop.
 pub fn is_aside(r: &Request) -> bool {
-    if r.max_tokens.is_some() {
+    if r.max_tokens.is_some() || is_verify(r) {
         return true;
     }
     let first = r
@@ -349,6 +358,7 @@ async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
         title: format!("title of {tool}"),
         tool: tool.into(),
         args,
+        own: false,
     };
     match ask {
         Ask::Tool(name, args) => match link.tool(name.into(), args).await {
@@ -359,5 +369,10 @@ async fn ask_host(link: &anybot_provider::HostLink, ask: Ask) -> String {
             format!("permission:{}", link.permission(question(tool, args)).await)
         }
         Ask::Acted(tool) => format!("acted:{:?}", link.acted(question(tool, json!({}))).await),
+        Ask::ActedOwn(tool) => {
+            let mut q = question(tool, json!({ "path": "draft.md" }));
+            q.own = true;
+            format!("acted:{:?}", link.acted(q).await)
+        }
     }
 }

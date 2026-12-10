@@ -20,7 +20,8 @@ pub async fn run(
     let page = page_of(browser, args, ctx).await?;
     if action == "screenshot" {
         let boxes = args.get("boxes").and_then(Value::as_bool) != Some(false);
-        return shot::screenshot(&page, ctx, boxes).await;
+        let shown = args.get("show").and_then(Value::as_bool) == Some(true);
+        return shot::screenshot(&page, ctx, boxes, shown).await;
     }
     let mode = Mode::parse(arg(args, "mode"));
     Ok(ToolOutput::ok(read(&page, mode, arg(args, "query")).await?))

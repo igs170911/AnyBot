@@ -16,11 +16,6 @@ runCases("activity_gate_loop_push_secret_requests", [
     route: "GET /tasks",
     search: "?bot=1&q=x",
   },
-  {
-    name: "taskCounts",
-    call: () => activityApi.taskCounts(),
-    route: "GET /tasks/counts",
-  },
   { name: "task", call: () => activityApi.task(4), route: "GET /tasks/:id" },
   {
     name: "usage_activity",

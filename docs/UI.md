@@ -97,6 +97,13 @@
 - 每個元件只用變數，深色自動跟著換；新元件在 `#/design` 要深淺兩種都看過。
 - 手機（≤ 640px）：中欄撐滿、左右 `--s3`；設定列的標籤疊到控制項上面；頁首動作縮成圖示按鈕；篩選列的 `Select` 收進一個「篩選」按鈕。
 
+## 八之一、Bot 回答裡的互動內容（```widget）
+
+- Bot 在回答裡放的小畫面跑在隔開、不能連網的 iframe 裡（`web/src/ui/markdown/widget/`）。畫面裡一般的標籤（h1～h3、p、table、button、input）已經套上跟 AnyBot 一樣的樣式，主題變數會跟著淺色／深色。
+- 保底的共用元件是 `ab-` 標籤（`widget/kit/`）：`ab-card`、`ab-grid`、`ab-stat`、`ab-badge`、`ab-progress`、`ab-steps`、`ab-tabs`、`ab-choice`、`ab-chart`（bar／line／pie／donut）。樣張在 `#/design`。
+- 元件的程式是用原始碼文字（`fn.toString()`）放進 iframe 的：每個函式只能用自己裡面的東西（不 import、不用模組層的值、不用 class 欄位）；`kit.test.ts` 會在一個獨立的頁面裡跑一次確認。
+- 新增或改名元件時，同一次改 `crates/agent/src/prompt.rs` 的 `RENDER_NOTE`（測試會檢查兩邊的元件清單一樣）。
+
 ## 九、寫字
 
 - 短、白話、像同事說話；按鈕最多 4 個字，標題最多 8 個字。

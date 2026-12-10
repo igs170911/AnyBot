@@ -236,7 +236,7 @@
   border: 1px solid var(--line);
   border-radius: var(--r2);
   background: var(--card);
-  box-shadow: var(--shadow);
+  box-shadow: var(--pop-shadow);
   display: flex;
   flex-direction: column;
   gap: var(--s1);
@@ -344,4 +344,56 @@
   margin: 0 0 var(--s1);
   color: var(--sub);
   font-size: var(--fs-caption);
+}
+
+/* the folds above an answer (the steps, what was noted) share one row */
+.turn-folds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s1);
+}
+
+/* the opened trail above an answer: a quiet column with a rule on its left, set off from the answer */
+.reply > .steps {
+  margin: 0 0 var(--s2);
+  padding-left: var(--s2);
+  border-left: 2px solid var(--line);
+}
+
+/* what the Bot said on the way, between its tool lines: quieter than the answer */
+.step-say {
+  list-style: none;
+  color: var(--sub);
+  padding: calc(var(--s1) / 2) var(--s1);
+}
+
+.step-say .md,
+.step-say .md > * {
+  font-size: var(--fs-caption);
+  line-height: 1.6;
+}
+
+.step-say .md > :is(p, ul, ol) {
+  margin: 0;
+}
+
+/* 「看過程」 opened: what led to the answer, one under another */
+.process {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+/* the check of the goal under an answer: the pill, then what is missing */
+.goal-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  margin: var(--s1) 0 0;
+}
+
+.goal-verdict-gaps {
+  margin: 0;
+  padding: 0 0 0 var(--s4);
 }

@@ -227,7 +227,9 @@ function On({
           </Button>
         </FieldRow>
       )}
-      {!status.custom && <TrustPanel address={address} trusted={trusted} />}
+      {!status.custom && (
+        <TrustPanel address={address} trusted={trusted} fingerprint={print} />
+      )}
     </>
   );
 }

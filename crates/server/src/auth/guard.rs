@@ -5,8 +5,11 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::Response;
 
+use anybot_store::Device;
+
 use super::session::current_device;
 use crate::error::ApiError;
+use crate::manage::BotCaller;
 use crate::state::AppState;
 
 /// Paths that work without being logged in.
@@ -43,7 +46,9 @@ pub async fn guard(
     next: Next,
 ) -> Result<Response, ApiError> {
     let safe = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
-    if !safe && !same_origin(req.headers()) {
+    // a socket is opened with a GET, and the cookie goes along from any page on this host
+    let socket = req.headers().contains_key(header::UPGRADE);
+    if (!safe || socket) && !same_origin(req.headers()) {
         return Err(ApiError::coded(StatusCode::FORBIDDEN, "origin_forbidden"));
     }
     let path = req
@@ -51,6 +56,19 @@ pub async fn guard(
         .get::<OriginalUri>()
         .map_or_else(|| req.uri().path(), |u| u.0.path())
         .to_owned();
+    // a request the `anybot` tool made for a Bot: the Bot is the device
+    if let Some(bot) = req.extensions().get::<BotCaller>() {
+        let device = Device {
+            id: format!("bot-{}", bot.bot_id),
+            name: bot.name.clone(),
+            user_agent: "anybot-tool".to_owned(),
+            created_ms: 0,
+            last_seen_ms: 0,
+            revoked_ms: None,
+        };
+        req.extensions_mut().insert(device);
+        return Ok(next.run(req).await);
+    }
     if PUBLIC.contains(&path.as_str()) {
         return Ok(next.run(req).await);
     }

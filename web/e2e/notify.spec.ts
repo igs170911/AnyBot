@@ -68,7 +68,10 @@ async function openDialog(page: Page) {
 }
 
 const closeDialog = (page: Page) =>
-  page.getByRole("dialog", { name: "通知" }).getByLabel("關閉").click();
+  page
+    .getByRole("dialog", { name: "通知" })
+    .getByRole("button", { name: "關閉" })
+    .click();
 
 /** The one sound switch, 管理 › 系統 › 通知 › 提示音, flipped without reloading, then back to the chat. */
 async function flipSound(page: Page) {

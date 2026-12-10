@@ -8,14 +8,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Calendar } from "../../lib/api/schedule";
+import { emit } from "../../lib/events.testutil";
 import { fakeApi } from "../../lib/fakeApi.testutil";
+import { bot } from "../../lib/fixtures.testutil";
 import { stubBrowser } from "../../ui/browser.testutil";
-import { emit } from "../shell/events.testutil";
-import { bot } from "../shell/fixtures.testutil";
 
 vi.mock(
   "../../lib/eventStream",
-  async () => (await import("../shell/events.testutil")).eventStreamMock,
+  async () => (await import("../../lib/events.testutil")).eventStreamMock,
 );
 
 import { NOW, sched } from "./fixtures.testutil";

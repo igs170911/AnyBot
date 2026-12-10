@@ -182,3 +182,26 @@ fn imported_messages_are_part_of_the_history() {
     );
     assert_eq!(texts(&m[2]), ["old answer"]);
 }
+
+// the model is told every part of the widget kit the chat page has, and no part it does not have
+#[test]
+fn the_render_note_names_every_part_of_the_widget_kit() {
+    let kit = [
+        include_str!("../../../../web/src/ui/markdown/widget/kit/parts.ts"),
+        include_str!("../../../../web/src/ui/markdown/widget/kit/chart.ts"),
+    ]
+    .concat();
+    let defined: Vec<&str> = kit
+        .split("define(\"")
+        .skip(1)
+        .filter_map(|s| s.split('"').next())
+        .collect();
+    assert!(defined.len() >= 9, "{defined:?}");
+    for tag in &defined {
+        assert!(super::RENDER_NOTE.contains(&format!("<{tag}")), "{tag}");
+    }
+    for told in super::RENDER_NOTE.split("<ab-").skip(1) {
+        let tag = format!("ab-{}", told.split([' ', '>']).next().unwrap_or(""));
+        assert!(defined.contains(&tag.as_str()), "{tag} is not in the kit");
+    }
+}

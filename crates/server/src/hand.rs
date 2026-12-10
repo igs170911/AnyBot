@@ -85,13 +85,24 @@ fn hand_tools(
         tools.extend(more);
         tabs = Some(browser);
     }
-    // the screen tool of this computer asks the host's gate for each action (program, window, button)
+    // the screen tool of this computer asks the host's gate for each action (program, window, button),
+    // and a password it types comes from the host, once per yes (FR-sec-18)
     let screen_tool = anybot_screen::Screen::new(
         screen.clone(),
         Arc::new(anybot_machine::RemoteGate::new(asker.clone())),
-    );
-    tools.extend(screen_tool.tools(&permit));
+    )
+    .with_fills(Arc::new(RemoteFills::new(asker.clone())));
+    // the host sends a call with `desk` when another conversation has this screen: it runs on the Bot's own desktop
+    let screen_tool = crate::screen_here::with_desks(screen_tool, &db_dir(db));
+    tools.extend(screen_tool.desk_tools(&permit));
     (tools, tabs)
+}
+
+/// The data folder of the database `db`.
+fn db_dir(db: &Db) -> std::path::PathBuf {
+    db.path()
+        .parent()
+        .map_or_else(|| ".".into(), Path::to_path_buf)
 }
 
 /// Write what keeps this hand running after a reboot (systemd on Linux, an app and a

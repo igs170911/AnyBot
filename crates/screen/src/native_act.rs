@@ -57,6 +57,39 @@ fn mac_app_name(name: &str) -> &str {
     }
 }
 
+/// The browsers tried, in order, when the one asked for is not installed (the names launchers know them by).
+const BROWSERS: &[&str] = &[
+    "google-chrome",
+    "chromium",
+    "chromium-browser",
+    "microsoft-edge",
+    "brave-browser",
+    "firefox",
+];
+
+/// The driver's answer for a program this computer does not have.
+fn not_installed(why: &str) -> bool {
+    why.contains("not an executable") || why.contains("no installed") || why.contains("not found")
+}
+
+/// Whether the program `name` (asked for, or a window's program) is a web browser.
+pub(crate) fn is_browser(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    BROWSERS.contains(&lower.as_str())
+        || ["chrome", "chromium", "browser", "edge", "brave", "firefox"]
+            .iter()
+            .any(|b| lower.contains(b))
+}
+
+/// When `name` is a browser: the other browsers to try; otherwise none.
+fn other_browsers(name: &str) -> Vec<&'static str> {
+    let lower = name.to_ascii_lowercase();
+    if !is_browser(&lower) {
+        return Vec::new();
+    }
+    BROWSERS.iter().copied().filter(|b| *b != lower).collect()
+}
+
 impl Native {
     /// FR-scr-17: someone else is moving the mouse, so the Bot waits. Only where the desktop
     /// can say where the pointer is (Hyprland, X11); elsewhere nothing is seen and it goes on.
@@ -146,25 +179,7 @@ impl Native {
                 text,
                 into,
                 replace,
-            } => {
-                if let Some(el) = into {
-                    let at = el.rect.center();
-                    on_input(input, move |i| i.click(at, Button::Left, 1, 0)).await?;
-                    tokio::time::sleep(Duration::from_millis(120)).await;
-                }
-                if replace {
-                    // select all: cmd on a Mac, ctrl elsewhere
-                    let all = if cfg!(target_os = "macos") {
-                        "cmd+a"
-                    } else {
-                        "ctrl+a"
-                    };
-                    let all = parse_combo(all)
-                        .ok_or_else(|| Error::Failed(format!("unknown key: {all}")))?;
-                    on_input(input, move |i| i.key(all.mods, all.keysym)).await?;
-                }
-                on_input(input, move |i| i.type_text(&text)).await
-            }
+            } => self.type_own(input, text, into, replace).await,
             Act::Key { combo } => {
                 let c = parse_combo(&combo)
                     .ok_or_else(|| Error::Failed(format!("unknown key: {combo}")))?;
@@ -187,20 +202,88 @@ impl Native {
         }
     }
 
+    async fn type_own(
+        &self,
+        input: &Arc<dyn Input>,
+        text: String,
+        into: Option<crate::backend::Element>,
+        replace: bool,
+    ) -> Result<()> {
+        // into a named field the text may be pasted: the clipboard is filled before the field is clicked and
+        // selected (filling it can drop a selection made before); typed into whatever has the focus, it is not,
+        // as that may be a selection made by the step before (the address after ctrl+l)
+        let restore = match &into {
+            Some(_) => self.fill_clipboard(&text).await,
+            None => None,
+        };
+        if let Err(e) = Self::focus_field(input, into, replace).await {
+            // the person's clipboard comes back even when the field could not be reached
+            if let Some(Some(old)) = restore {
+                let _ = self.cua.call("clipboard_write", json!({"text": old})).await;
+            }
+            return Err(e);
+        }
+        if let Some(old) = restore {
+            return self.paste_and_restore(input, old).await;
+        }
+        on_input(input, move |i| i.type_text(&text)).await
+    }
+
+    /// Click the field `into` (when named) and select its text when it is to be `replace`d.
+    async fn focus_field(
+        input: &Arc<dyn Input>,
+        into: Option<crate::backend::Element>,
+        replace: bool,
+    ) -> Result<()> {
+        if let Some(el) = into {
+            let at = el.rect.center();
+            on_input(input, move |i| i.click(at, Button::Left, 1, 0)).await?;
+            tokio::time::sleep(Duration::from_millis(120)).await;
+        }
+        if replace {
+            // select all: cmd on a Mac, ctrl elsewhere
+            let all = if cfg!(target_os = "macos") {
+                "cmd+a"
+            } else {
+                "ctrl+a"
+            };
+            let all =
+                parse_combo(all).ok_or_else(|| Error::Failed(format!("unknown key: {all}")))?;
+            on_input(input, move |i| i.key(all.mods, all.keysym)).await?;
+        }
+        Ok(())
+    }
+
     async fn open_app(&self, name: &str, file: Option<&str>) -> Result<()> {
         let name = if cfg!(target_os = "macos") {
             mac_app_name(name)
         } else {
             name
         };
+        let first = self.launch(name, file).await;
+        // a browser asked for by a name this computer does not have ("chromium" where Chrome is installed): the
+        // browser that is there, rather than failing the whole job
+        let Err(Error::Failed(why)) = &first else {
+            return first;
+        };
+        if !not_installed(why) {
+            return first;
+        }
+        for other in other_browsers(name) {
+            if self.launch(other, file).await.is_ok() {
+                return Ok(());
+            }
+        }
+        first
+    }
+
+    async fn launch(&self, name: &str, file: Option<&str>) -> Result<()> {
         let args = match file {
             Some(f) => json!({"name": name, "additional_arguments": [f]}),
             None => json!({"name": name}),
         };
         match self.cua.call("launch_app", args).await {
             Ok(_) => Ok(()),
-            // a slow program (LibreOffice's first start) is handed off but its window is not there within the driver's
-            // own 8 seconds: it did start, and the tool waits for the window itself (#514)
             Err(Error::Failed(why)) if why.contains("could not be confirmed") => Ok(()),
             Err(e) => Err(e),
         }
@@ -297,6 +380,21 @@ impl Native {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_browser_that_is_not_here_is_replaced_by_the_others_and_nothing_else_is() {
+        let others = super::other_browsers("chromium");
+        assert_eq!(others.first(), Some(&"google-chrome"));
+        assert!(!others.contains(&"chromium"));
+        assert!(super::other_browsers("Google Chrome").contains(&"firefox"));
+        assert!(super::other_browsers("libreoffice").is_empty());
+        assert!(super::not_installed(
+            "cua-driver: Failed to launch: 'chromium' is not an executable on PATH and matches no installed .desktop application."
+        ));
+        assert!(!super::not_installed("cua-driver: timed out"));
+        assert!(super::is_browser("Google-chrome") && super::is_browser("firefox"));
+        assert!(!super::is_browser("Gnome-terminal"));
+    }
+
     #[test]
     fn linux_command_names_become_the_mac_apps() {
         assert_eq!(super::mac_app_name("google-chrome"), "Google Chrome");

@@ -120,6 +120,7 @@ export const err: Messages["err"] = {
   bad_browser_profile: "A profile name must be 1 to 60 characters",
   post_check_failed:
     "The check before posting could not run ({why}). Send it anyway?",
+  screen_queue: "Waiting in line for the screen: {bot} is using it",
   post_check_send: "Send it",
   post_check_stop: "Do not send",
   browser_get_ask:
@@ -276,6 +277,8 @@ export const err: Messages["err"] = {
   agent_exited: "The agent process ended suddenly",
   agent_exited_tail: "The agent process ended suddenly: {tail}",
   agent_acted_unasked: "{name} started acting without asking and was stopped",
+  agent_sandbox_blocked:
+    "{name} cannot run commands or write files on this computer yet: the system does not allow its sandbox. Go to Manage › System › This computer, press Install and type this computer's password",
   agent_login: "{name} is not signed in. Run {login} on this computer",
   agent_workdir: "Cannot create the working folder: {why}",
   agent_spawn: "Cannot start it: {why}",
@@ -294,6 +297,7 @@ export const err: Messages["err"] = {
   plan_reset_at: "Resets {clock}",
   plan_reset_on: "Resets {day} {clock}",
   plan_month_day: "{month}/{day}",
+  turn_broke: "Something went wrong inside AnyBot, so this reply was cut off",
   restart_interrupted: "The server restarted, so this reply was cut off",
   note_model_switched: "Answered with {to} (the previous one was {from})",
   rule_flag: 'Rule "{rule}": check this answer',
@@ -304,12 +308,13 @@ export const err: Messages["err"] = {
   rule_send: "Send it anyway",
   rule_rewrite: "Rewrite it",
   rule_note_traditional: "Answers are always turned into Traditional Chinese",
-  rule_note_unverified: "Mark what was not verified",
+  rule_note_unverified: "Send back changes that were not checked",
   note_switch_continue: "Continuing with {to} ({from}: {reason})",
   reason_auth_invalid: "key not usable",
   reason_quota_exceeded: "quota used up",
   reason_unreachable: "service unreachable",
   reason_temporary: "service busy",
+  reason_unsupported: "model not available",
   note_no_vision:
     "This model cannot see pictures, so it was asked again without them",
   note_no_vision_add:
@@ -325,6 +330,11 @@ export const err: Messages["err"] = {
     "The conversation is too long for this model. Switch to a model that reads more, or start a new conversation.",
   note_nobody_answered: "Nobody answered, so this turn was ended",
   stuck_stopped: "Stuck ({why}); stopped",
+  stuck_goal_idle:
+    "The goal is not reached, and it stopped several times in a row without doing anything",
+  stuck_goal_verify: "The check failed several times in a row",
+  stuck_goal_person:
+    "The check says you need to do the next step (sign in, a code, a payment, or a decision)",
   stuck_same_call:
     "the same tool was called again and again with the same arguments",
   stuck_same_error: "the same kind of error came back again and again",
@@ -419,7 +429,24 @@ export const err: Messages["err"] = {
   push_flow_waiting: "Waiting for you: {prompt}",
   push_flow_failed: "Failed at step {k}: {why}",
   push_flow_refused: "Too many runs waiting; this one did not run",
+  wrong_computer_password:
+    "Wrong password; type this computer's login password again",
   needs_busy: "Already installing; wait for it to finish",
   chromium_unavailable: "There is no Chromium to download for this platform",
   chromium_download_failed: "Download failed: {why}",
+  mcp_name_taken: "An MCP server named {name} already exists",
+  mcp_bad_name:
+    "An MCP server name is 1 to 40 characters: letters, digits, underscore (not two in a row) and hyphen",
+  mcp_bad_config:
+    "The MCP server setup is incomplete: a local program needs a command, a remote one an http or https address",
+  not_found_mcp: "No such MCP server",
+  mcp_connect_failed: "Could not connect to this MCP server: {why}",
+  mcp_timeout: "The MCP server took too long to answer",
+  mcp_app_tool_refused: "This screen may not call the tool {tool}",
+  mcp_app_confirm: "This screen wants to run {tool}; it needs your yes first",
+  mcp_app_bad_uri: "A screen's address must start with ui://: {uri}",
+  mcp_app_no_page: "The MCP server gave no screen at {uri}",
+  mcp_app_server_off: "This MCP server is switched off",
+  mcp_secret_unreadable:
+    "Secret {id} in the MCP server setup is missing or cannot be opened",
 };

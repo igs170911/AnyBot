@@ -3,7 +3,7 @@ import { dismiss, expand, filesDrawerCases, menu } from "./expandHelpers";
 import { securityCases } from "./expandSecurity";
 import { skillsCases } from "./expandSkills";
 import { designPopoverCases, liveCases, wideDrawerCases } from "./expandUi";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { fakeService, login, makeBot, SCREENS, seeHowUntil } from "./helpers";
 import { loopBot, loopService } from "./loopHelpers";
 
 /** 全部展開: every popover, menu, picker and dialog stays in the window and leaves its opener uncovered. */
@@ -35,9 +35,9 @@ async function seed(context: Parameters<typeof login>[0], tag: string) {
 }
 
 async function chatCases(page: Page, tag: string) {
-  const say = async (t: string) => {
+  const say = async (t: string, key = "Enter") => {
     await page.getByLabel("訊息").fill(t);
-    await page.getByLabel("訊息").press("Enter");
+    await page.getByLabel("訊息").press(key);
   };
   await say("請排版");
   await expect(page.locator(".reply .text")).toContainText("粗");
@@ -108,7 +108,7 @@ async function chatCases(page: Page, tag: string) {
   // the send arrow's menu, with a queued line above the box
   await say("慢慢說");
   await expect(page.locator(".reply .text").last()).toHaveText("第一段");
-  await say("排隊的話");
+  await say("排隊的話", "Control+Enter"); // waits; plain Enter cuts in
   await expect(page.locator("p.queued")).toBeVisible();
   await page.getByLabel("訊息").fill("馬上改");
   const arrow = page.getByRole("button", { name: "更多送法" });
@@ -310,9 +310,9 @@ for (const [tag, size] of [
     test.setTimeout(120_000);
     await page.setViewportSize(size);
     await login(context);
-    const send = async (t: string) => {
+    const send = async (t: string, key = "Enter") => {
       await page.getByLabel("訊息").fill(t);
-      await page.getByLabel("訊息").press("Enter");
+      await page.getByLabel("訊息").press(key);
     };
     const analysis = JSON.stringify({
       summary: "一直重複同一個動作",
@@ -360,9 +360,9 @@ for (const [tag, size] of [
       const plain = await loopBot(context, `長${tag}`, svc);
       await page.goto(`/#/chat/${plain}`);
       // one at a time: a message sent while the last answer runs is queued
-      // and answered together with the next one
+      // (Ctrl+Enter; plain Enter would cut in) and answered with the next one
       for (const [i, t] of ["第一", "第二", "第三"].entries()) {
-        await send(`${t}次`);
+        await send(`${t}次`, "Control+Enter");
         await expect(page.locator(".reply .text")).toHaveCount(i + 1);
         await expect(page.getByLabel("訊息")).toBeEnabled();
       }
@@ -372,12 +372,12 @@ for (const [tag, size] of [
         .locator(".ctx-pop")
         .getByRole("button", { name: "整理對話" })
         .click();
+      await page.keyboard.press("Escape");
       const box = page.locator(".sum-box");
+      // the summary folds into the answer before it: 「看過程」 shows it (and the steps)
+      await seeHowUntil(page, box);
       await box.getByRole("button").click();
       await expand(page, `${tag}-summary-box`, box);
-      await page.locator(".reply .text").first().hover();
-      await page.locator(".msg-row:not(.user) .msg-more").first().click();
-      await page.getByRole("menuitem", { name: /顯示步驟/ }).click();
       await expand(page, `${tag}-steps-open`, page.locator(".steps").first());
     } finally {
       await svc.stop();

@@ -4,10 +4,19 @@ import { errorText, offlineText } from "./apiError";
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** The server's error code, when it gave one. */
+  readonly code: string | undefined;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
+}
+
+/** The `code` of an error answer, if any. */
+function codeOf(data: unknown): string | undefined {
+  const c = (data as { code?: unknown } | null)?.code;
+  return typeof c === "string" ? c : undefined;
 }
 
 export async function request<T>(
@@ -37,7 +46,7 @@ export async function request<T>(
   }
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new ApiError(res.status, errorText(res.status, data));
+    throw new ApiError(res.status, errorText(res.status, data), codeOf(data));
   }
   return data as T;
 }

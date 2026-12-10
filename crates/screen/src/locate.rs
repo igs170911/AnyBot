@@ -43,6 +43,49 @@ pub fn x_displays(x11: &Path) -> Vec<String> {
     .collect()
 }
 
+/// Of several desktops, the one someone used last: the smallest idle time; a desktop that cannot tell
+/// comes after every one that can, and among those the first is kept.
+pub fn most_recently_used(idle: &[Option<u32>]) -> Option<usize> {
+    (0..idle.len()).min_by_key(|&i| (idle[i].is_none(), idle[i].unwrap_or(u32::MAX)))
+}
+
+/// The session bus of the desktop on X display `display` (`:3`): the one most of this user's programs on that display
+/// were started with, read from `/proc`. Programs the driver starts there need it (one that runs once per session
+/// would otherwise hand its window to the copy in another desktop), and so does finding its accessibility bus.
+pub fn session_bus_of(display: &str) -> Option<String> {
+    let uid = std::fs::metadata("/proc/self").ok()?.uid();
+    let envs = std::fs::read_dir("/proc")
+        .ok()?
+        .flatten()
+        .filter(|e| e.metadata().is_ok_and(|m| m.uid() == uid))
+        .filter_map(|e| std::fs::read(e.path().join("environ")).ok());
+    bus_among(envs, display)
+}
+
+/// Of process environments `envs` (`NAME=value` separated by NUL), the session bus most of those on `display` have.
+fn bus_among(envs: impl Iterator<Item = Vec<u8>>, display: &str) -> Option<String> {
+    let mut count: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for env in envs {
+        let mut on = false;
+        let mut bus = None;
+        for var in env.split(|b| *b == 0) {
+            let var = String::from_utf8_lossy(var);
+            if let Some(d) = var.strip_prefix("DISPLAY=") {
+                on = d == display;
+            } else if let Some(b) = var.strip_prefix("DBUS_SESSION_BUS_ADDRESS=") {
+                bus = Some(b.to_owned());
+            }
+        }
+        if on && let Some(b) = bus {
+            *count.entry(b).or_default() += 1;
+        }
+    }
+    count
+        .into_iter()
+        .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))
+        .map(|(b, _)| b)
+}
+
 /// The one running Hyprland of a runtime folder (the name `hyprctl` needs to find it), when there is exactly one.
 pub fn hyprland_signature(runtime: &Path) -> Option<String> {
     let mut found = names_in(&runtime.join("hypr"), |n| !n.starts_with('.'));
@@ -80,7 +123,37 @@ pub fn wayland_env(runtime: &Path, socket: &str) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_session_bus_of_a_display_is_the_one_most_of_its_programs_have() {
+        let env = |d: &str, b: &str| {
+            format!("HOME=/h\0DISPLAY={d}\0DBUS_SESSION_BUS_ADDRESS={b}\0").into_bytes()
+        };
+        let envs = vec![
+            env(":3", "unix:path=/tmp/dbus-vnc"),
+            env(":3", "unix:path=/tmp/dbus-vnc"),
+            env(":3", "unix:path=/run/user/1000/bus"),
+            env(":0", "unix:path=/run/user/1000/bus"),
+            env(":0", "unix:path=/run/user/1000/bus"),
+            b"DISPLAY=:3\0".to_vec(),
+        ];
+        assert_eq!(
+            bus_among(envs.clone().into_iter(), ":3"),
+            Some("unix:path=/tmp/dbus-vnc".to_owned())
+        );
+        assert_eq!(bus_among(envs.into_iter(), ":9"), None);
+    }
     use super::*;
+
+    #[test]
+    fn the_desktop_used_last_is_picked() {
+        // the VNC desktop the person types in, beside an Xvfb nobody touches
+        assert_eq!(most_recently_used(&[Some(3_600_000), Some(1_200)]), Some(1));
+        assert_eq!(most_recently_used(&[None, Some(90_000)]), Some(1));
+        assert_eq!(most_recently_used(&[None, None]), Some(0));
+        assert_eq!(most_recently_used(&[Some(5), Some(5)]), Some(0));
+        assert_eq!(most_recently_used(&[]), None);
+    }
 
     fn folder(name: &str, files: &[&str]) -> PathBuf {
         let dir = anybot_store::scratch::path("screen-tests", name);
@@ -142,5 +215,32 @@ mod tests {
             .unwrap_or(0);
         let expected = PathBuf::from(format!("/run/user/{uid}"));
         assert_eq!(runtime_dir(), expected.is_dir().then_some(expected));
+    }
+
+    #[test]
+    fn the_session_bus_is_read_from_the_programs_running_on_the_display() {
+        // a display number no desktop has, so only the program started here is on it
+        let display = format!(":{}", 40_000 + std::process::id() % 20_000);
+        assert_eq!(session_bus_of(&display), None);
+        let child = std::process::Command::new("sleep")
+            .arg("30")
+            .env("DISPLAY", &display)
+            .env(
+                "DBUS_SESSION_BUS_ADDRESS",
+                "unix:path=/nonexistent/locate-bus",
+            )
+            .spawn();
+        let mut child = child.unwrap();
+        let found = session_bus_of(&display);
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(found.as_deref(), Some("unix:path=/nonexistent/locate-bus"));
+    }
+
+    #[test]
+    fn the_driver_is_told_which_hyprland_runs_the_desktop() {
+        let d = folder("locate-env-hypr", &["hypr/sig_7"]);
+        let env = wayland_env(&d, "wayland-1");
+        assert!(env.contains(&("HYPRLAND_INSTANCE_SIGNATURE".to_owned(), "sig_7".to_owned())));
     }
 }

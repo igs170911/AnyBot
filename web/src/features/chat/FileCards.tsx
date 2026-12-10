@@ -20,14 +20,14 @@ type Sent = {
   sha256: string;
 };
 
-/** The files a turn handed over with send_file. */
+/** The files a turn handed over with send_file, or a screenshot it put in the chat (`show`). */
 export function sentFiles(steps: StepLine[] | undefined): Sent[] {
   const out: Sent[] = [];
   for (const s of steps ?? []) {
     if (
-      s.name === "send_file" &&
       s.state === "done" &&
-      s.detail?.kind === "file"
+      s.detail?.kind === "file" &&
+      (s.name === "send_file" || s.detail.shown === true)
     ) {
       out.push(s.detail.file);
     }

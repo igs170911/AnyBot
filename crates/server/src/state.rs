@@ -70,6 +70,8 @@ pub struct AppState {
     hub: Hub,
     run: crate::runtime::Run,
     imports: crate::import::Imports,
+    manage: crate::manage::ManageTool,
+    mcp: anybot_mcp::Mcp,
 }
 
 impl AppState {
@@ -105,10 +107,14 @@ impl AppState {
         let screen = Screen::new(
             crate::screen_here::backend_in(&data_dir),
             Arc::new(gate.clone()),
-        );
+        )
+        .with_fills(Arc::new(anybot_tools::VaultFills(vault.clone())));
+        let screen = crate::screen_here::with_desks(screen, &data_dir);
         let hold = ScreenHold::default();
         let video = crate::video::Video::new(&data_dir);
         let meaning = Semantic::new(db.clone(), embedder(&data_dir));
+        let manage = crate::manage::ManageTool::default();
+        let mcp = agent::mcp_of(&vault, &gate);
         let (agent, files, curation, flows) = make_agent(
             &db,
             &vault,
@@ -116,7 +122,7 @@ impl AppState {
             &acp,
             &gate,
             &engine,
-            (&browser, &hub, &screen, &hold, &meaning),
+            (&browser, &hub, &screen, &hold, &meaning, &manage, &mcp),
         );
         Self {
             agent,
@@ -147,6 +153,8 @@ impl AppState {
             hub,
             run: crate::runtime::Run::default(),
             imports: crate::import::Imports::default(),
+            manage,
+            mcp,
         }
     }
 
@@ -167,6 +175,8 @@ impl AppState {
                 &self.screen,
                 &self.hold,
                 &self.meaning,
+                &self.manage,
+                &self.mcp,
             ),
         );
         self
@@ -190,6 +200,8 @@ impl AppState {
                 &self.screen,
                 &self.hold,
                 &self.meaning,
+                &self.manage,
+                &self.mcp,
             ),
         );
         self
@@ -199,7 +211,8 @@ impl AppState {
     #[cfg(any(test, feature = "fake-screen"))]
     #[must_use]
     pub fn with_screen_backend(mut self, backend: Arc<dyn anybot_screen::Backend>) -> Self {
-        self.screen = Screen::new(backend, Arc::new(self.gate.clone()));
+        self.screen = Screen::new(backend, Arc::new(self.gate.clone()))
+            .with_fills(Arc::new(anybot_tools::VaultFills(self.vault.clone())));
         (self.agent, self.files, self.curation, self.flows) = make_agent(
             &self.db,
             &self.vault,
@@ -213,6 +226,8 @@ impl AppState {
                 &self.screen,
                 &self.hold,
                 &self.meaning,
+                &self.manage,
+                &self.mcp,
             ),
         );
         self
@@ -352,6 +367,16 @@ impl AppState {
     /// Sealed secrets (service keys).
     pub fn vault(&self) -> &Vault {
         &self.vault
+    }
+
+    /// The MCP servers the person connected.
+    pub(crate) fn mcp(&self) -> &anybot_mcp::Mcp {
+        &self.mcp
+    }
+
+    /// The tool a Bot changes AnyBot with.
+    pub(crate) fn manage(&self) -> &crate::manage::ManageTool {
+        &self.manage
     }
 
     /// The importer of old data (wiki 22).

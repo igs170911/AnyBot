@@ -68,6 +68,9 @@ pub(crate) struct Inner {
     pub(crate) born_ms: i64,
     /// Whether the task that watches background commands runs.
     pub(crate) watching: std::sync::atomic::AtomicBool,
+    /// Set at start until the cut-off work went on (#561): opening a conversation then leaves its cut-off turn for
+    /// the resume, which would find nothing to go on with if the page closed it first.
+    pub(crate) holding: std::sync::atomic::AtomicBool,
     /// Fills the sections of the prompt other crates own (skills, memory).
     pub(crate) context: Arc<dyn anybot_tools::PromptContext>,
     /// The memory's background tidying of conversations.
@@ -131,6 +134,7 @@ impl Agent {
                 locks: Mutex::new(HashMap::new()),
                 born_ms: now_ms(),
                 watching: std::sync::atomic::AtomicBool::new(false),
+                holding: std::sync::atomic::AtomicBool::new(false),
                 context: Arc::new(anybot_tools::NoContext),
                 curator: Arc::new(anybot_tools::NoCurator),
                 described: Mutex::new(HashMap::new()),
@@ -256,7 +260,11 @@ impl Agent {
         };
         let l = self.lock_of(t.id);
         let _g = l.lock().await;
-        if self.active(t.id).is_none() {
+        let holding = self
+            .inner
+            .holding
+            .load(std::sync::atomic::Ordering::Acquire);
+        if self.active(t.id).is_none() && !holding {
             self.recover(&t).await?;
         }
         Ok(Some(t))

@@ -5,6 +5,8 @@ export const machines: Messages["machines"] = {
   add: "Add one",
   host: "Host",
   hand: "Hand",
+  handHint:
+    "A hand is another computer that joins to help; Bots can ask it to act.",
   online: "Online",
   offline: "Offline",
   lastSeen: "Last online {time}",
@@ -64,7 +66,6 @@ export const machines: Messages["machines"] = {
   save: "Save",
   name: "Name",
   alias: "Alias",
-  aliasHint: "Say “use {alias}” in the chat to switch to it, any case",
   remove: "Remove",
   removeTitle: "Remove {name}?",
   removeBody:
@@ -82,7 +83,6 @@ export const machines: Messages["machines"] = {
   empty: "No other machines yet",
   loadFailed: "Could not read the machines",
   codeFailed: "Could not make a pairing code",
-  hostHere: "This one",
   devices: {
     title: "Signed-in devices",
     current: "This one",
@@ -102,7 +102,6 @@ export const machines: Messages["machines"] = {
     on: "On {name}",
     pick: "Change machine",
     offline: "{name} (offline)",
-    switchFailed: "Could not switch",
   },
   bot: {
     title: "Machines",

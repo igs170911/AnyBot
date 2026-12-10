@@ -1,3 +1,4 @@
+//! Unit tests for `extras`.
 use super::*;
 use crate::test_support::{Shape, write_old_folder};
 

@@ -63,6 +63,18 @@
   grid-template-columns: 120px 1fr minmax(120px, auto);
 }
 
+/* a phone has no room for four columns: the bar gets its own line */
+@media (max-width: 640px) {
+  .plan-row,
+  .plan-row.state-only {
+    grid-template-columns: 1fr auto;
+  }
+
+  .plan-row > .plan-bar {
+    grid-column: 1 / -1;
+  }
+}
+
 .plan-text {
   white-space: pre-wrap;
   background: var(--raise);
@@ -125,9 +137,4 @@
 .test-why {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.dialog {
-  max-height: 92vh;
-  overflow-y: auto;
 }

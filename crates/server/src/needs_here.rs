@@ -123,6 +123,65 @@ pub(crate) async fn install(t: &Target<'_>) -> Outcome {
     }
 }
 
+/// What the installer prints for the system packages it could not install itself (`need: sudo sh -c '…'`):
+/// the command line inside.
+pub(crate) fn root_line(command: &str) -> Option<&str> {
+    command.strip_prefix("sudo sh -c '")?.strip_suffix('\'')
+}
+
+/// How installing the system packages with the person's password went.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Root {
+    Done,
+    WrongPassword,
+    Failed(String),
+}
+
+/// Run `line` as the administrator with `sudo`, the password given on its input (never on a command line, in a
+/// file or in the log); `-k` so an earlier sudo of this program is never reused.
+pub(crate) async fn as_root(line: &str, password: &str) -> Root {
+    let child = tokio::process::Command::new("sudo")
+        .args(["-S", "-k", "-p", "", "--", "/bin/sh", "-c", line])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn();
+    let mut child = match child {
+        Ok(c) => c,
+        Err(e) => return Root::Failed(e.to_string()),
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(format!("{password}\n").as_bytes()).await;
+    }
+    match tokio::time::timeout(INSTALL_TIMEOUT, child.wait_with_output()).await {
+        Ok(Ok(o)) => root_outcome(o.status.success(), &String::from_utf8_lossy(&o.stderr)),
+        Ok(Err(e)) => Root::Failed(e.to_string()),
+        Err(_) => Root::Failed("timed out".to_owned()),
+    }
+}
+
+/// What sudo's exit and its last words say.
+fn root_outcome(ok: bool, stderr: &str) -> Root {
+    if ok {
+        return Root::Done;
+    }
+    let wrong = [
+        "incorrect password",
+        "Sorry, try again",
+        "no password was provided",
+    ];
+    if wrong.iter().any(|w| stderr.contains(w)) {
+        return Root::WrongPassword;
+    }
+    let last = stderr
+        .lines()
+        .rev()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("");
+    Root::Failed(last.to_owned())
+}
+
 /// The data folder of this AnyBot, for the install log.
 pub(crate) fn data_dir(db: &anybot_store::Db) -> PathBuf {
     anybot_tools::paths::data_dir(db)

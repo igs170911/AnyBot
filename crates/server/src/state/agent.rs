@@ -18,6 +18,7 @@ use anybot_store::{Db, Vault};
 use anybot_tools::Toolbox;
 
 use crate::gateway::SavedServices;
+use crate::manage::ManageTool;
 use crate::screen_hold::{HeldComputer, HeldMachines, ScreenHold};
 
 /// The model the memory searches by meaning with (FR-mem-10): the built-in
@@ -27,6 +28,14 @@ pub(super) fn embedder(data_dir: &std::path::Path) -> Arc<dyn anybot_tools::Embe
         return Arc::new(anybot_tools::NoEmbedder);
     }
     Arc::new(anybot_embed::LocalEmbedder::new(data_dir))
+}
+
+/// The MCP servers the person connected: their secrets come from the vault and every tool runs behind the gate's permit check.
+pub(super) fn mcp_of(vault: &Vault, gate: &PermissionGate) -> anybot_mcp::Mcp {
+    anybot_mcp::Mcp::new(
+        Arc::new(crate::mcp_vault::VaultSecrets::new(vault.clone())),
+        gate.permit_check(),
+    )
 }
 
 /// The screen tools, each holding the screen while it works, and the step only the person can do: on
@@ -43,7 +52,7 @@ fn screen_tools(
     let mut tools: Vec<_> = screen
         .tools(&check)
         .into_iter()
-        .map(|t| HeldComputer::wrap(t, hold))
+        .map(|t| HeldComputer::wrap(t, hold, screen, &check))
         .collect();
     tools.extend(screen.hand_over_tools(questions.clone(), Arc::new(browser.clone()), &check));
     tools
@@ -56,7 +65,15 @@ pub(super) fn make_agent(
     acp: &AcpPool,
     gate: &PermissionGate,
     engine: &Engine,
-    (browser, hub, screen, hold, meaning): (&Browser, &Hub, &Screen, &ScreenHold, &Arc<Semantic>),
+    (browser, hub, screen, hold, meaning, manage, mcp): (
+        &Browser,
+        &Hub,
+        &Screen,
+        &ScreenHold,
+        &Arc<Semantic>,
+        &ManageTool,
+        &anybot_mcp::Mcp,
+    ),
 ) -> (Agent, Files, Curation, Flows) {
     let gateway = Arc::new(SavedServices::new(
         db.clone(),
@@ -93,6 +110,7 @@ pub(super) fn make_agent(
         .with_tools(browser.tools(&gate.permit_check()))
         .with_tools(screen_tools(screen, browser, hold, &questions, gate))
         .with_machines(Arc::new(HeldMachines::new(hub.clone(), hold, browser)))
+        .with_source(Arc::new(mcp.clone()))
         .with_tools([
             Arc::new(anybot_skills::UseSkill) as Arc<dyn anybot_tools::Tool>,
             Arc::new(anybot_skills::SaveSkill) as Arc<dyn anybot_tools::Tool>,
@@ -102,6 +120,7 @@ pub(super) fn make_agent(
             )),
             Arc::new(anybot_gate::ProposeRule) as Arc<dyn anybot_tools::Tool>,
             Arc::new(workflow.clone()) as Arc<dyn anybot_tools::Tool>,
+            Arc::new(manage.clone()) as Arc<dyn anybot_tools::Tool>,
         ]);
     // the memory tidies conversations in the background with the Bot's own model (FR-mem-26)
     let ask = Arc::new(anybot_agent::GatewayAsk::new(db.clone(), gateway.clone()));

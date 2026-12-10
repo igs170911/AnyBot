@@ -30,16 +30,19 @@ export function ScheduleForm({
   const t = useT();
   const [f, setF] = useState(start);
   const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
   const set = (p: Partial<Form>) => setF((old) => ({ ...old, ...p }));
   const { next, wrong } = useNextTime(useMemo(() => ruleOf(f), [f]));
   const needBot = f.bot === "" ? t("schedule.form.needBot") : "";
   const needTask = f.task.trim() === "" ? t("schedule.form.needTask") : "";
   const create = async () => {
     setTried(true);
-    if (needBot || needTask || wrong) return;
+    if (needBot || needTask || wrong || busy) return;
+    setBusy(true);
     const made = await saving(() =>
       flowsApi.createFlow(nameOf(f.task), graphOf(f)),
     );
+    setBusy(false);
     if (made) onClose();
   };
   return (
@@ -53,7 +56,11 @@ export function ScheduleForm({
             {t("schedule.form.canvas")}
           </span>
           <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button variant="primary" onClick={() => void create()}>
+          <Button
+            variant="primary"
+            disabled={busy}
+            onClick={() => void create()}
+          >
             {t("schedule.form.create")}
           </Button>
         </>

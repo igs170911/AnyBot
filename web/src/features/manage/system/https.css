@@ -121,3 +121,19 @@
 .files-max {
   width: 90px;
 }
+
+.net-command {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s1);
+  margin-top: var(--s1);
+}
+
+.net-command code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: var(--s1);
+  border-radius: var(--r1);
+  background: var(--raise);
+}

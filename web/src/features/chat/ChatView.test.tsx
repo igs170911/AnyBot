@@ -8,8 +8,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
-import { fakeApi } from "../../lib/fakeApi.testutil";
-import { ChatView } from "./ChatView";
 import {
   botItem,
   mkBot,
@@ -17,10 +15,12 @@ import {
   push,
   stubBrowser,
   userItem,
-} from "./chatKit.testutil";
+} from "../../lib/chatKit.testutil";
+import { fakeApi } from "../../lib/fakeApi.testutil";
+import { ChatView } from "./ChatView";
 
 vi.mock("../../lib/eventStream", async (orig) =>
-  (await import("./chatKit.testutil")).streamMock(await orig()),
+  (await import("../../lib/chatKit.testutil")).streamMock(await orig()),
 );
 
 let restore = () => {};
@@ -190,6 +190,8 @@ describe("ChatView", () => {
     );
     act(() => push("turn.ended", { reason: "done" }, { turn_id: 9 }));
     act(() => push("chat.notice", { text: "limit reached" }));
+    // a notice after an answer waits in its 「看過程」
+    fireEvent.click(await screen.findByText(t("chat.stepsLine.view")));
     await screen.findByText("limit reached");
   });
 

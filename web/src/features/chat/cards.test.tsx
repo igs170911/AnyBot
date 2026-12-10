@@ -8,15 +8,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { push, stubBrowser } from "../../lib/chatKit.testutil";
 import type { StepLine } from "../../lib/chatTypes";
 import { fakeApi } from "../../lib/fakeApi.testutil";
 import { ChatTitle } from "./ChatTitle";
-import { push, stubBrowser } from "./chatKit.testutil";
 import { FileCards, sentFiles } from "./FileCards";
 import { StuckCard } from "./LoopCards";
 
 vi.mock("../../lib/eventStream", async (orig) =>
-  (await import("./chatKit.testutil")).streamMock(await orig()),
+  (await import("../../lib/chatKit.testutil")).streamMock(await orig()),
 );
 
 let restore = () => {};
@@ -123,6 +123,16 @@ describe("FileCards", () => {
     expect(sentFiles([running, { ...sent(), name: "shell" }])).toEqual([]);
     expect(sentFiles(undefined)).toEqual([]);
     expect(sentFiles([sent()])).toHaveLength(1);
+  });
+
+  it("a_screenshot_put_in_the_chat_counts_but_a_plain_one_does_not", () => {
+    const shot = (shown: boolean): StepLine => ({
+      ...sent(),
+      name: "computer",
+      detail: { kind: "file", file: file(), ...(shown ? { shown: true } : {}) },
+    });
+    expect(sentFiles([shot(true)])).toHaveLength(1);
+    expect(sentFiles([shot(false)])).toEqual([]);
   });
 
   it("a_card_shows_name_size_and_a_download_link_and_follows_viewed_events", async () => {

@@ -11,6 +11,7 @@ import { api, type Bot, type Group } from "../../lib/api";
 import { onServerEvent } from "../../lib/eventStream";
 import { setMentionBots } from "../../lib/mentions";
 import { go } from "../../lib/router";
+import { ErrorNote } from "../../ui/ErrorNote";
 import { RowButton } from "../../ui/RowButton";
 import { PHONE, useMedia } from "../../ui/useMedia";
 import { useLastBot } from "./lastBot";
@@ -18,6 +19,8 @@ import { PhoneHome } from "./PhoneHome";
 import { Rail, VIEWS } from "./Rail";
 import { railOrder } from "./railState";
 import { useAnswering } from "./useAnswering";
+
+const SETTLE_MS = 250;
 
 export type RailSlots = {
   search: (ctx: { bots: Bot[]; close: () => void }) => ReactNode;
@@ -57,6 +60,7 @@ export function ChatShell(props: {
   const answering = useAnswering();
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [failed, setFailed] = useState(false);
   // Answers can arrive out of order: only the newest request may set state.
   const latest = useRef(0);
   const reload = useCallback(() => {
@@ -64,8 +68,16 @@ export function ChatShell(props: {
     const fresh = () => mine === latest.current;
     api
       .bots()
-      .then((b) => fresh() && setBots(b))
-      .catch(() => setBots((old) => old ?? []));
+      .then((b) => {
+        if (!fresh()) return;
+        setBots(b);
+        setFailed(false);
+      })
+      .catch(() => {
+        // not "you have no Bots": the list could not be read
+        setBots((old) => old ?? []);
+        setFailed(true);
+      });
     api
       .groups()
       .then((g) => fresh() && setGroups(g))
@@ -97,22 +109,32 @@ export function ChatShell(props: {
     if (thread !== undefined) reload();
   }, [thread, reload]);
   // Look again when a message lands (activity order) or a Bot or section changes.
-  useEffect(
-    () =>
-      onServerEvent((ev) => {
-        const k = ev.kind;
-        if (k === "text.done" || k === "chat.user") reload();
-        // the yellow dot: a card opened or was answered, or the turn ended
-        if (
-          k.startsWith("gate.") ||
-          k.startsWith("loop.") ||
-          k === "turn.ended"
-        )
-          reload();
-        if (k.startsWith("bot.") || k.startsWith("group.")) reload();
-      }),
-    [reload],
-  );
+  // A Bot at work sends many of these in a row: ask once after they settle.
+  useEffect(() => {
+    let timer: number | undefined;
+    const soon = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(reload, SETTLE_MS);
+    };
+    const off = onServerEvent((ev) => {
+      const k = ev.kind;
+      // activity order; the yellow dot (a card opened or was answered, the turn ended)
+      if (
+        k === "text.done" ||
+        k === "chat.user" ||
+        k === "turn.ended" ||
+        k.startsWith("gate.") ||
+        k.startsWith("loop.") ||
+        k.startsWith("bot.") ||
+        k.startsWith("group.")
+      )
+        soon();
+    });
+    return () => {
+      window.clearTimeout(timer);
+      off();
+    };
+  }, [reload]);
   // Cmd/Ctrl+1..9 jump to the first nine Bots, in the order the rail shows.
   useEffect(() => {
     const order = railOrder(bots ?? [], groups);
@@ -148,7 +170,13 @@ export function ChatShell(props: {
   else if (bots)
     center = (
       <div className="empty">
-        {bots.length === 0 ? t("shell.noBotsManage") : t("shell.pickBot")}
+        {failed && bots.length === 0 ? (
+          <ErrorNote text={t("bots.loadFailed")} retry={reload} />
+        ) : bots.length === 0 ? (
+          t("shell.noBotsManage")
+        ) : (
+          t("shell.pickBot")
+        )}
       </div>
     );
   // a phone with no chat open shows the Bot list instead of an empty page

@@ -115,7 +115,7 @@ pub(crate) fn insert_in(tx: &Transaction<'_>, e: &NewEvent) -> Result<(u64, bool
             e.step,
             e.kind,
             e.actor,
-            e.body,
+            crate::pack::stored(&e.kind, &e.body),
             e.v,
             e.client_id
         ],
@@ -158,7 +158,7 @@ pub(crate) fn from_row(r: &Row<'_>) -> rusqlite::Result<Event> {
             step: r.get(5)?,
             kind: r.get(6)?,
             actor: r.get(7)?,
-            body: r.get(8)?,
+            body: crate::pack::column(r, 8)?,
             v: r.get(9)?,
             client_id: r.get(10)?,
         },

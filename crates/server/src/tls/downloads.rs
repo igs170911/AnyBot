@@ -124,7 +124,8 @@ fn uuid_of(der: &[u8], label: &str) -> String {
     )
 }
 
-/// The iOS configuration profile that installs `der` as a root certificate.
+/// The configuration profile that installs `der` as a root certificate: iPhone, iPad and
+/// Mac (system-wide on a Mac, so it is trusted for every browser that uses the system).
 fn profile(pem: &str, der: &[u8], lang: Lang) -> String {
     use std::fmt::Write;
     let mut data = String::new();
@@ -154,6 +155,7 @@ fn profile(pem: &str, der: &[u8], lang: Lang) -> String {
 \t<key>PayloadDisplayName</key>\n\t<string>AnyBot</string>\n\
 \t<key>PayloadIdentifier</key>\n\t<string>app.anybot.root.{outer}</string>\n\
 \t<key>PayloadRemovalDisallowed</key>\n\t<false/>\n\
+\t<key>PayloadScope</key>\n\t<string>System</string>\n\
 \t<key>PayloadType</key>\n\t<string>Configuration</string>\n\
 \t<key>PayloadUUID</key>\n\t<string>{outer}</string>\n\
 \t<key>PayloadVersion</key>\n\t<integer>1</integer>\n\

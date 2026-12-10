@@ -7,10 +7,12 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 | 位置 | 是什麼 | 能做什麼 |
 |---|---|---|
-| 這個 repo（`~/Documents/AnyBot2`） | 新版 | 你工作的地方 |
+| 這個 repo | 新版 | 你工作的地方 |
 | `~/Documents/AnyBotNext/old/AnyBot/` | 舊版，**行為和操作流程的參考答案** | 只能讀、grep；不准改 |
 | `~/Documents/AnyBotNext/old/AnyBot/docs/feature-map/<區>.md` | 舊版每一區的行為，「使用者怎麼到」一節是操作流程 | 要碰哪一區就先讀那一份 |
 | `~/Documents/AnyBotNext/old/AN/` | 寫到一半的重寫版 | 用得到就撿過來；不准改 |
+
+上面三個舊版位置只在原本那台電腦上；這台找不到就跳過，不要到處找。
 | Leantime（http://10.0.0.25:8090）wiki「📘 產品規格（新版）」 | **新版規格**：01～18 功能、19 畫面（含設計圖）、20～24 系統、23 里程碑 | 票上會寫要讀哪一頁的哪幾條 |
 | Leantime 看板，專案 id＝**2** | 工作單位 | 見第二節 |
 
@@ -19,6 +21,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 - 里程碑 M0～M7 是 type=milestone 的票（M1＝68）；M2 和 M3 之間插了 M2.5 整理程式（#257）。
 - 狀態：3 新增、4 進行中、2 等待批准、1 正受阻礙、0 完成。**狀態要即時改**：開始做就設 4，不要做完才一起改。
 - 每張切片票有子任務；**一個子任務＝一次 commit**。
+- **Leantime 連不上時**（`curl -m 5 http://10.0.0.25:8090` 不通）：照樣做，紀錄改寫進 `docs/LEANTIME-PENDING.md`（一件事一段，格式跟第八節一樣，標「待搬」）。連得上之後監督者把它們搬成票和子任務，搬完的段落從檔案刪掉。
 
 做一個子任務：
 1. 讀票和子任務的描述。只讀它點名的規格條目和舊版檔案，不要四處逛。
@@ -34,7 +37,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 |---|---|
 | Rust | 版本釘在 `rust-toolchain.toml`（1.98.1），edition 2024；tokio、axum；JSON API 加 SSE |
 | 資料 | SQLite（rusqlite，編進執行檔），WAL；只有一條寫入的執行緒；所有事情都寫進一張事件表 |
-| 網頁 | `web/`：TypeScript（strict）、React、Vite、Biome、Vitest、Playwright（用系統的 `/usr/bin/chromium`，不下載瀏覽器）；建置後包進執行檔 |
+| 網頁 | `web/`：TypeScript（strict）、React、Vite、Biome、Vitest、Playwright（用系統的 Chromium／Chrome，`web/playwright.config.ts` 依序找 `/usr/bin/chromium`、`chromium-browser`、`google-chrome`、`google-chrome-stable` 和 Mac 的 App，找不到就報錯列出找過哪裡；不下載瀏覽器）；建置後包進執行檔 |
 | 套件 | npm，`package.json` 寫**確定版本**（不要 `^`、`~`）；裝新套件要在紀錄的「決定」寫為什麼 |
 | 執行檔 | 一個 `anybot`，只收 `--data`；子指令只有 `join`、`reset-password` |
 | 設定 | **不准讀環境變數**（clippy 會擋 `std::env::var*`）；所有設定都在資料庫，從 `core` 的設定清單讀 |
@@ -64,7 +67,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 ## 五、關卡（全部列在這裡，機器會擋的）
 
-`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：**只有靜態檢查，不跑任何測試**（2026-12-04 使用者：開發要快，測試集中到最後一次）：動到的 crate 和依賴它們的 crate 跑 fmt、clippy；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**整個專案跑靜態檢查**（例外：檢查自己讀的資料檔 `scripts/fr-scope.json`、`test-allow.json`、`deps-allowed.json`、`coverage-floor.json`、`web/scripts/ui-allow.json` 只跑讀它們的那道檢查，那幾道本來就整個跑）（`make check-static`），不會默默跳過。
+`make hooks` 裝好後，**每次 commit 前自動跑 `make check-fast`**（`scripts/pre-commit`），沒過就 commit 不進去。**只跑這次動到的部分**（`scripts/changed.mjs`：commit 時看暫存的檔案，手動跑時看和 main 的差異加未追蹤檔）：**只有靜態檢查，不跑任何測試**（2026-12-04 使用者：開發要快，測試集中到最後一次）：動到的 crate 和依賴它們的 crate 跑 fmt、clippy；沒動到 Rust 就完全不跑 Rust；網頁只對動到的檔跑 biome，tsc 和設計值整個跑；檔案長度、i18n、測試、依賴方向幾毫秒，永遠整個跑。**看不出動到什麼**（沒有 git、找不到 main）、動到 `Cargo.toml`／`Cargo.lock`／`package-lock.json`／各種設定檔／`scripts/`／`Makefile`、或有檔案不在已知的 crate 裡，就**整個專案跑靜態檢查**（例外：檢查自己讀的資料檔 `scripts/fr-scope.json`、`test-allow.json`、`deps-allowed.json`、`coverage-floor.json`、`prompt-budget.json`、`web/scripts/ui-allow.json` 只跑讀它們的那道檢查，那幾道本來就整個跑）（`make check-static`），不會默默跳過。
 
 | 關卡 | 規則 | 設定在哪 |
 |---|---|---|
@@ -79,6 +82,8 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 禁止 | `std::env::var`、`var_os`、`vars` | `clippy.toml` `disallowed-methods` |
 | Rust 測試 | `cargo test --workspace` 全過 | `Makefile` |
 | 依賴方向 | crate 之間只能照第九節「依賴方向」依賴（只看一般依賴，不看 dev-dependencies）；多一條邊就擋。改依賴方向要同一次改 `scripts/deps-allowed.json` 和第九節那行字 | `scripts/check-deps.mjs`、`scripts/deps-allowed.json` |
+| 迴圈核心大小 | `turn/machine.rs`＋`turn.rs` 合計最多 **500 行**（`wc -l`，含註解；NFR-loop-7）；超過就照職責拆成 `turn/<零件>.rs`，不准改算法。檔案清單和上限只寫在腳本裡 | `scripts/check-loop-core.mjs` |
+| 固定提示詞預算 | 每個 Bot 每輪都讀的固定字（系統提示詞＋工具清單，用專案自己的 token 估算）不超過預算檔的數字；預算只能降，比 main 高就擋：要把提示詞寫短，不准調高 | `scripts/prompt-budget.json`（測試 `the_fixed_prompt_of_a_new_bot_stays_under_its_budget`、`the_length_bar_reports_percent_and_limits` 量）、`scripts/check-prompt-budget.mjs` |
 | 模組要有測試 | `crates/*/src` 裡超過 80 行、有函式的檔案，要有自己的 `#[cfg(test)]`、`名稱/tests.rs`／`名稱_tests.rs`，或 `crates/<c>/tests/` 裡有檔案提到它；舊的例外逐檔列在允許清單，只能減少（有了測試就要從清單刪掉） | `scripts/check-tests.mjs`、`scripts/test-allow.json` |
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check --error-on-warnings .`：Biome 建議規則全開、2 格空白縮排，警告也當錯誤 | `web/biome.json` |
@@ -88,7 +93,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | doctest | `cargo test --doc --workspace` 全過（只在 `make check`） | `Makefile` 的 `check` |
 | 沒用到的依賴 | 每個 crate 的 `[dependencies]` 每一項，要在自己的 `src`、`tests` 找得到 `名稱::`、`use 名稱`、`extern crate 名稱` 或 `#[名稱`（`-` 當 `_`）；多的要刪（只在 `make check`） | `scripts/check-unused-deps.mjs` |
 | 每條 FR 對到測試 | 規格頁 01～05、09～12、15、16、20、21 上排在 M0～M2.5 的每條 FR／NFR，至少一個測試用註解點名它（例如 `// FR-gate-16`，標在真的證明它的測試旁邊）；還沒有測試的逐條寫原因放 `untested`，只能減少；排到後面里程碑的放 `later`。規格頁的編號用 `python3 -I scripts/fr-scope.py` 更新（只在 `make check`） | `scripts/check-fr.mjs`、`scripts/fr-scope.json` |
-| 覆蓋率 | 每個 crate 的 `src`（不算 `bin/fake_*`、開發工具 `bin/gen_types.rs`、`test_support`、`tests.rs`／`*_tests.rs`，以及只能連真桌面的 `screen/src/wlr.rs`（含 `wlr/`）、`portal.rs`（含 `portal/`）、`wlr_shot.rs`、`mac_shot.rs`、`x11.rs`、`desktop.rs`：靠 `real_screen.rs`、`real_look.rs`、`computer_eval` 手動跑，使用者 12-04；和只能載 Cisco 現成程式的 `stream/src/encoder.rs`：靠 `real_encoder` 手動跑）和 `web/src`（不算 `i18n/`、`main.tsx`）**各自**行覆蓋率 ≥ 85%，而且不低於棘輪檔的值；棘輪只能升（跑一次自動升到量到的值少 1 點，比 main 低就擋）（只在 `make check-all`） | `scripts/coverage.sh`、`scripts/check-coverage.mjs`、`scripts/coverage-floor.json` |
+| 覆蓋率 | 每個 crate 的 `src`（不算 `bin/fake_*`、開發工具 `bin/gen_types.rs`、`test_support`、`tests.rs`／`*_tests.rs`，以及只能連真桌面的 `screen/src/wlr.rs`（含 `wlr/`）、`portal.rs`（含 `portal/`）、`wlr_shot.rs`、`mac_shot.rs`、`x11.rs`、`desktop.rs`、`xvfb_desk.rs`（起真的 Xvfb；它的設定檔邏輯在 `xvfb_desk/bus.rs` 照算）：靠 `real_screen.rs`、`real_look.rs`、`computer_eval` 手動跑，使用者 12-04；和只能載 Cisco 現成程式的 `stream/src/encoder.rs`：靠 `real_encoder` 手動跑）和 `web/src`（不算 `i18n/`、`main.tsx`）**各自**行覆蓋率 ≥ 85%，而且不低於棘輪檔的值；棘輪只能升（跑一次自動升到量到的值少 1 點，比 main 低就擋）（只在 `make check-all`） | `scripts/coverage.sh`、`scripts/check-coverage.mjs`、`scripts/coverage-floor.json` |
 
 **全部頁面截圖**（`web/e2e/pages.spec.ts`，使用者 12-03 授權新增）：每個路由在 1440×900 和 390×844 各拍一張到 `target/screens/pages/`（外加 `overview.png` 總覽），並檢查沒有橫向捲動；改了頁面骨架、`ui/`、管理／檔案／任務就會跑它；審核時拿來並排比欄寬、頁首、卡片。
 
@@ -100,14 +105,19 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 **完成**的定義：check-fast 綠；自己改到的測試和自己的 e2e 規格綠（整批交驗收前 main 上 `make check-all` 綠一次）；票上每條驗收都有對應的測試而且通過；「親手試」自己跑過；有畫面的票附上截圖而且跟設計圖對過（第十節）。
 
+**親手試用真資料的複本**：有畫面或碰真資料的票，用 `scripts/try-real.sh start` 在使用者資料的複本上（排程關掉、對外的通道拿掉、不碰使用者正在用的那一份）親手試一次並截圖，試完 `scripts/try-real.sh stop`。
+
+**效能的結論**（票上說「變快」「省記憶體」這類）：改之前先量一次、改之後用同一個方法再量，兩個數字都寫進紀錄的「驗證」。結論只能是「變快／變慢／量不出差別／不確定」四種之一，並寫量法的限制（量了幾次、資料多大、在哪台）。只有改之後的數字不算。
+
+**過夜或長時間自己做的工作**：開工前把這三樣寫進票（或 `docs/LEANTIME-PENDING.md`）：①怎樣算完成，要能檢查（指令、測試、截圖），不能是「做好一點」；②決定紀錄，邊做邊寫在同一個地方；③卡住的出口：同一件事試了兩種修法都不行，先寫下兩次共同的假設並直接驗證它；真的卡住超過一小時就停下來寫原因，做別的，不要硬做。
+
 ## 六、常用指令
 
 | 指令 | 做什麼 |
 |---|---|
 | `make hooks` | clone 後跑一次，裝 commit 前的檢查 |
 | `make check-fast` | 第五節的靜態關卡（不跑測試），**只跑動到的部分**（看不出來就整個專案跑 `make check-static`） |
-| `make check-full` | 靜態關卡加全部單元測試（Rust、vitest） |
-| `make check-full` | 上面那些關卡整個專案全跑（不看動到什麼） |
+| `make check-full` | 靜態關卡加全部單元測試（Rust、vitest），整個專案全跑（不看動到什麼） |
 | `make check` | check-full，再加文件連結、doctest、沒用到的依賴、每條 FR 對到測試（單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
 | `cargo test -p <套件> <名稱>` | 只跑相關的測試（平常用這個） |
 | `./scripts/e2e.sh <規格>` | 只跑一個 e2e 規格（做票時用這個；`make e2e-changed` 不再用） |
@@ -115,7 +125,9 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | `make e2e` 或 `./scripts/e2e.sh <spec>` | 端對端；截圖在 `target/screens/`，失敗的紀錄在 `target/e2e-results/` |
 | `make run` | 建網頁 + 用 `target/dev-data` 起伺服器 |
 | `scripts/worktree.sh <名稱>`／`--remove <名稱>` | 開／收平行開發用的 worktree（`target/wt/<名稱>`，共用 `web/node_modules`，不共用 Rust `target/`） |
+| `scripts/build-jobs.sh --json` | 依這台電腦的 nproc／cgroup CPU quota／RAM 算 cargo 最快 jobs（`min(..., 32)`，`--eval` 給 `export CARGO_BUILD_JOBS`） |
 | `scripts/clean-scratch.sh` | 清掉 `target/` 裡超過一天的測試殘留（`*-tests/*`、`tmp/*`、`test-tmp`、`e2e-*/`），`target/debug/incremental` 超過 20GB 時提示；`make check-all` 和 `e2e.sh` 結束時自動跑。測試自己的暫存資料夾用 `anybot_store::scratch`（store 的 test-support 功能）：測試結束就刪，失敗的保留最新 5 個 |
+| `scripts/try-real.sh start [--port 7790] [--bin <anybot>]`／`status`／`stop` | 在真資料的複本上試：把正式主機的資料夾（`~/.local/share/anybot`，只讀）複製到 `target/try-real/data`，關掉定時、接著跑的對話、webhook、推播、指令金鑰和網站登入、外接 MCP、自動備份，只聽 127.0.0.1，密碼在 `target/try-real/password`；用 `target/release/anybot`（沒有就 `make release`）。登入：`node scripts/try-real-login.mjs`（Playwright 用它匯出的 `tryRealLogin(context)`） |
 | `make stop`（`-n` 只列出不停） | 停掉這個 repo 的 `target/` 底下跑起來的所有程式 |
 | `make perf` | store 的效能測試（release，`--ignored`） |
 
@@ -133,7 +145,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 <p><b>改了</b>：檔案清單</p>
 <p><b>決定</b>：這一步做的設計決定和原因；跟設計不一樣的地方要標出來</p>
 <p><b>舊版對照</b>：參考了舊版哪些檔案、函式；哪裡刻意不照舊版</p>
-<p><b>驗證</b>：跑了什麼，結果的最後 5 行以內</p>
+<p><b>驗證</b>：跑了什麼，結果的最後 5 行以內；要附證據（截圖、真的輸出、存進去再讀出來的值），「編譯過了」不算</p>
 <p><b>commit</b>：hash</p>
 ```
 
@@ -151,12 +163,13 @@ crates/
   tools/     工具介面：Tool、Gate、ToolContext、Toolbox、paths（gate 和檔案工具共用的路徑解析、工作資料夾、AnyBot 資料夾）、Permit（PermitCheck：會動手的工具執行前驗 gate 簽的憑證）、Sandbox／Hide／Closed、needs（照 core 的清單檢查這台）、now／wait；test-support 功能開關給後面的 crate 的測試用
   sandbox/   指令沙盒：Landlock、sandbox-exec、launcher（`anybot __anybot_sandbox`）
   gate/      權限閘：規則判斷、核准卡、permit 簽章
-  skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 8 個、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集、做完一件事回頭看提議存成技能（learn）
+  skills/    技能：技能庫（資料庫是正本，資料夾只當 cache）、內建 9 個（設計 Bot 只給有「管理 AnyBot」的 Bot）、use_skill、提示詞裡的技能清單（PromptContext）、檔案格式與上限檢查、待安裝和確認卡、上傳 zip／資料夾、GitHub／網址安裝、市集、做完一件事回頭看提議存成技能（learn）
   files/     檔案和指令工具：read/edit/list/search/shell/terminal/send_file、read_result、activity_search
   browser/   瀏覽器工具：browser（最小 CDP 用戶端、Chromium 啟動、設定檔、17 種動作、每次換網址過權限閘）、web_fetch
   stream/    螢幕即時畫面：縮圖轉 I420、Cisco openh264 編碼（執行時下載、釘 sha256）、一個畫面一個編碼器大家共用、str0m WebRTC 傳給瀏覽器；只依賴 tools，畫面和 socket 由 server／手腳交給它
   screen/    螢幕操作：computer 工具（截圖、元件編號每個 Bot 一份、點擊打字按鍵）、遮蔽卡號驗證碼、底層介面 Backend 和假螢幕；只依賴 tools／store，底層由 server／手腳交給它
   machine/   多機：機器（主機和手腳）、配對、TLS 指紋、心跳、連線協定、遠端執行器（`anybot join` 的手腳那一端）、use_machine；只依賴 tools／store／core，手腳用的工具由 server 交給它
+  mcp/       外接 MCP 伺服器（MCP 用戶端）：用官方 Rust SDK `rmcp` 連使用者接上的伺服器（子行程 stdio 或 streamable HTTP），每個伺服器一條連線（第一次要用才連、斷了重連、工具清單跟著 `tools/list_changed` 更新）、`mcp__<伺服器>__<工具>` 工具、秘密連線時才經 `Secrets` 打開（金鑰庫在 server）；是 tools 的 `ToolSource`；MCP Apps（`io.modelcontextprotocol/ui`）：讀工具的 `_meta.ui`、只給畫面叫的工具不給 Bot、畫面要的頁面和工具呼叫（網頁在 `web/src/ui/mcpApp/`）；只依賴 tools／store／core，由 server 接起來
   flows/     工作流：圖（卡片、連線、註解）和規則、執行引擎（分支同時跑、匯合、條件、等你確認、排隊、中斷後接著跑）、定時（時間規則、背景工作表 jobs、錯過、暫停、連續失敗自動暫停）；workflow 工具（Bot 做、看、改、跑、刪工作流，改到的卡片寫進 flow.changed）；Bot 和模型由 server 透過 `Hands` 交給它；只依賴 tools／store／core
   legacy/    舊資料匯入（wiki 22）：只讀舊版資料夾（state.json、聊天三處、skills/、vault.bin、頁面、MCP），用舊金鑰解開 `enc:v1:`，產生純資料和預覽；舊的 memory.db 由 store 從複本讀；只依賴 store，套用在 server/src/import/
   update/    更新：發行清單（latest.json＋Ed25519 簽章，公鑰編進程式）、版本比較、從更新來源下載並核對 sha256、驗過才試跑、換掉執行檔、更新中／失敗的標記、sign-release 工具；不依賴其他 crate，server 用它（主機和手腳），screen、stream 用它的下載核對（`fetch_pinned`）
@@ -183,7 +196,7 @@ scripts/     建置、測試、停止用的腳本；leantime.py 改看板和 wik
 docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）和架構說明（ARCHITECTURE.md）
 ```
 
-**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）；`server` 另外用 `update`（不依賴任何 crate）、`legacy`（→ `store`）和 `embed`（→ `tools`、`update`）；`screen`、`stream`、`browser` 也用 `update` 的 `Stage`／`fetch_pinned`（釘好的螢幕底層、編碼器和 Chromium 的下載核對，同一套）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
+**依賴方向**（只能往下）：`app` → `server` → `agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` → `tools` → `store` → `core`；`agent` 另外用 `provider`（→ `core`）；`server` 另外用 `update`（不依賴任何 crate）、`legacy`（→ `store`）和 `embed`（→ `tools`、`update`）；`screen`、`stream`、`browser` 也用 `update` 的 `Stage`／`fetch_pinned`（釘好的螢幕底層、編碼器和 Chromium 的下載核對，同一套）。`agent`、`gate`、`files`、`browser`、`screen`、`stream`、`memory`、`sandbox`、`skills`、`machine`、`flows`、`mcp` 彼此不依賴，由 `server` 接起來；`store` 和 `provider` 互不依賴。新 crate 不准回頭依賴 `agent`、`server`。這行由 `scripts/deps-allowed.json` 照抄、`scripts/check-deps.mjs` 擋（改了要兩邊一起改）。網頁只透過 `lib/api` 打伺服器。
 
 **結構規範（2026-12-02 使用者定的，之後每張票都照做；M2.5 把現在的程式整理到這個樣子）**
 1. **一塊邊界清楚的功能自己一個 crate**：有自己的一組工具或介面、會被兩個以上的 crate 用到，或一個 crate 超過約 12,000 行，就拆出去。共用的介面（Tool、Gate、ToolContext…）放 `anybot-tools`，不做 IO 的純型別放 `core`。新 crate 只能往下依賴，**不准回頭依賴 `agent`、`server`**；不能有循環。
@@ -198,7 +211,7 @@ docs/        給 agent 看的規範（SUPERVISOR.md）、畫面規則（UI.md）
 - 每個檔案第一行寫 `//!`，用一句話說這個檔案負責什麼。
 - 單元測試：短的放在同一個檔案的 `#[cfg(test)] mod tests`；長的放 `名稱/tests.rs`。跨模組或要起程序的測試放 `crates/<c>/tests/`。
 - 測試用的假伺服器和共用輔助函式放 `src/test_support.rs`（加 `#[cfg(test)]`）；錄好的資料放 `tests/fixtures/`。
-- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch、下載釘好的 Chromium，經 `update` 的 `fetch_pinned`）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）、`screen`（第一次要用時下載螢幕操作的底層，經 `update` 的 `Stage`）、`stream`（下載 Cisco 的編碼器一次，經 `update` 的 `Stage`；WebRTC 的 UDP）和 `update`（只連使用者設定的更新來源）；桌面殼 `desktop/` 只連使用者輸入的主機（試連、抓根憑證）。
+- SQL 只能出現在 `store`。HTTP 伺服器只在 `server`；對外連線（HTTP 用戶端、WebSocket）只在 `provider`、`browser`（CDP、web_fetch、下載釘好的 Chromium，經 `update` 的 `fetch_pinned`）、`skills`（從 GitHub、網址安裝）、`machine`（手腳連主機）、`mcp`（連使用者接上的 MCP 伺服器：本機子行程或使用者填的網址）、`screen`（第一次要用時下載螢幕操作的底層，經 `update` 的 `Stage`）、`stream`（下載 Cisco 的編碼器一次，經 `update` 的 `Stage`；WebRTC 的 UDP）和 `update`（只連使用者設定的更新來源）；桌面殼 `desktop/` 只連使用者輸入的主機（試連、抓根憑證）。
 - `desktop/` 守同樣的 Rust 規則（`Cargo.toml` 的 `[lints]` 照抄 `[workspace.lints]`，`clippy.toml`、`rustfmt.toml` 用根目錄的）：改到它時 check-fast 跑 `make desktop-check`（fmt、clippy），`make check` 另跑 `make desktop-test`；它不依賴 `crates/` 的任何 crate，介面一律是主機網頁，殼只有「輸入主機位址／改用這台電腦」一頁。
 - 錯誤用每個 crate 自己的 `Error` 列舉（thiserror）；給人看的訊息用中文，寫在最靠近使用者的那一層。
 - 檔案快到 500 行、函式快到 80 行：照職責拆成子模組，不要硬擠。

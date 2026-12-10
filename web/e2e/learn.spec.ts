@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { login, SCREENS } from "./helpers";
+import { login, SCREENS, seeHow } from "./helpers";
 import { loopBot, loopService, type Move } from "./loopHelpers";
 
 /** A job of five steps that finished is looked back at and learned as a skill, which the margin note can take back (M4-29). */
@@ -52,9 +52,13 @@ test("a finished job of five steps is learned as a skill at once and can be take
     });
     // after the quiet time the job is looked back at; the skill is in the library at once (M4-29.5)
     const margin = page.locator("[data-margin-note]");
-    await expect(margin).toContainText(`學會了「${NAME}」`, {
-      timeout: 60_000,
-    });
+    // it folds into the answer's 「看過程」, so the chat stays clean
+    await expect(async () => {
+      await seeHow(page);
+      await expect(margin).toContainText(`學會了「${NAME}」`, {
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 60_000 });
     await page.screenshot({ path: `${SCREENS}/learn-offer-1440.png` });
     const mine = async () =>
       (

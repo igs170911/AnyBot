@@ -177,6 +177,11 @@ pub trait Backend: Send + Sync {
     fn front(&self) -> BoxFuture<'_, Result<App>>;
     /// Do one thing.
     fn act(&self, act: Act) -> BoxFuture<'_, Result<()>>;
+    /// Where the pointer is now, in screen pixels, when this desktop can tell (the
+    /// report names it); `None` when it cannot.
+    fn cursor(&self) -> Option<(i32, i32)> {
+        None
+    }
     /// Do one thing the person did in the live view. The person's own hand is not "someone else moving the
     /// mouse", so a backend that waits for a moving pointer (FR-scr-17) does not wait for this.
     fn act_by_person(&self, act: Act) -> BoxFuture<'_, Result<()>> {
@@ -218,5 +223,50 @@ mod tests {
         assert_eq!(r.center(), (25, 40));
         assert_eq!(r.area(), 1200);
         assert_eq!(Rect::default().area(), 0);
+    }
+
+    /// A backend that only does what it must.
+    struct Bare(std::sync::Mutex<Vec<Act>>);
+
+    impl Backend for Bare {
+        fn status(&self) -> BoxFuture<'_, Status> {
+            Box::pin(async { Status::NotReady(NotReady::new("no_driver")) })
+        }
+        fn shot(&self) -> BoxFuture<'_, Result<Shot>> {
+            Box::pin(async {
+                Ok(Shot {
+                    frame: Frame::new(4, 2, [1, 2, 3, 255]),
+                    elements: Vec::new(),
+                    front: App::default(),
+                })
+            })
+        }
+        fn front(&self) -> BoxFuture<'_, Result<App>> {
+            Box::pin(async { Ok(App::default()) })
+        }
+        fn act(&self, act: Act) -> BoxFuture<'_, Result<()>> {
+            self.0.lock().unwrap().push(act);
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_backend_that_adds_nothing_answers_with_what_it_has() {
+        let b = Bare(std::sync::Mutex::new(Vec::new()));
+        // the live picture is the look's, and a picture handed in is not used
+        let live = b.live().await.unwrap();
+        assert_eq!((live.w, live.h), (4, 2));
+        let shot = b.shot_of(Frame::new(9, 9, [0; 4])).await.unwrap();
+        assert_eq!((shot.frame.w, shot.frame.h), (4, 2));
+        assert_eq!(b.live_size().await, None);
+        assert_eq!(b.cursor(), None);
+        assert_eq!(b.front().await, Ok(App::default()));
+        // what the person does is done like anything else
+        assert!(b.act_by_person(Act::Move { at: (3, 4) }).await.is_ok());
+        assert_eq!(*b.0.lock().unwrap(), [Act::Move { at: (3, 4) }]);
+        // peeking and checking again are the plain status
+        let status = b.status().await;
+        assert_eq!(b.peek().await, status);
+        assert_eq!(b.recheck().await, status);
     }
 }

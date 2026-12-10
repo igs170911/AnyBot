@@ -19,6 +19,16 @@ fn open_items(notes: &str, n: usize) -> Vec<&str> {
         .collect()
 }
 
+/// How many times in a row a turn with an open goal may stop again without a tool call before the person is asked.
+pub(super) const GOAL_IDLE: u32 = 4;
+
+/// The goal set with /goal, while it is an open item of the notes (#goal: done to the end, it does not stop).
+pub(super) fn open_goal(notes: Option<&str>) -> Option<String> {
+    crate::goal::notes::goal(notes?)
+        .filter(|g| !g.ticked)
+        .map(|g| g.text)
+}
+
 /// The hint that sends the model on, when its answer `said` is not the end of the work.
 pub(super) fn unfinished(notes: Option<&str>, said: &str) -> Option<String> {
     let open = notes.map(|n| open_items(n, 5)).unwrap_or_default();

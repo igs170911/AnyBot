@@ -29,8 +29,10 @@ export const chat = {
   },
   stepsLine: {
     count: "{n} 個步驟",
+    process: "過程（{n} 個步驟）",
     running: "{n} 個執行中",
     hide: "收起步驟",
+    view: "看過程",
   },
   files: {
     tooBig: "「{name}」超過 50 MB",
@@ -47,6 +49,7 @@ export const chat = {
     send: "送出",
     moreWays: "更多送法",
     interject: "立刻插話",
+    afterTurn: "做完這輪再說",
     stop: "停止",
     more: "更多",
     members: "成員",
@@ -68,9 +71,8 @@ export const chat = {
     forkedFrom: "從「{title}」開的新對話",
     newChat: "新對話",
     summary: "較早的對話已整理成摘要",
-    ctxLength: "對話長度",
-    summarizing: "整理中…",
     original: "顯示原文",
+    toBottom: "到最新",
     summarize: "整理對話",
   },
   status: {
@@ -128,6 +130,14 @@ export const chat = {
     edit: "改",
     remove: "刪除",
     gone: "這個排程已經刪掉了",
+  },
+  verdict: {
+    passed: "驗收通過",
+    passedRound: "驗收通過（第 {n} 輪）",
+    failed: "驗收沒過",
+    person: "驗收：要你處理",
+    unclear: "驗收沒有結果",
+    gaps: "沒過的地方",
   },
   steps: {
     label: "步驟",

@@ -70,8 +70,23 @@ describe("HttpsCard", () => {
     render(<HttpsCard />);
     const qr = async () =>
       (await screen.findByAltText("下載根憑證的 QR code")).getAttribute("src");
-    expect(await qr()).toBe("/api/system/https/qr?kind=cer");
-    expect(screen.getByRole("link", { name: /下載根憑證/ })).toBeTruthy();
+    expect(await qr()).toBe("/api/system/https/qr?kind=mobileconfig");
+    // a Mac installs the same profile as an iPhone, by clicking
+    expect(screen.getByRole("link", { name: /下載描述檔/ })).toBeTruthy();
+    expect(screen.getByText(/搜尋「描述檔」/)).toBeTruthy();
+    // for people who use Terminal, one line checked against the fingerprint
+    expect(screen.queryByText(/add-trusted-cert/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /會用終端機/ }));
+    expect(screen.getByText(/add-trusted-cert/).textContent).toContain(PRINT);
+    expect(screen.getByRole("button", { name: "複製指令" })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Android"));
+    expect(
+      await screen.findByRole("link", { name: /下載根憑證/ }),
+    ).toBeTruthy();
+    await waitFor(async () =>
+      expect(await qr()).toBe("/api/system/https/qr?kind=cer"),
+    );
+    expect(screen.queryByRole("button", { name: /會用終端機/ })).toBeNull();
     fireEvent.click(screen.getByLabelText("iPhone／iPad"));
     await waitFor(async () =>
       expect(await qr()).toBe("/api/system/https/qr?kind=mobileconfig"),
@@ -104,10 +119,10 @@ describe("HttpsCard", () => {
 describe("TrustPanel", () => {
   it("says_this_device_is_trusted_only_when_told_so", () => {
     const { rerender } = render(
-      <TrustPanel address="https://a:1" trusted={false} />,
+      <TrustPanel address="https://a:1" trusted={false} fingerprint={null} />,
     );
     expect(screen.queryByText("這台已信任")).toBeNull();
-    rerender(<TrustPanel address="https://a:1" trusted />);
+    rerender(<TrustPanel address="https://a:1" trusted fingerprint={null} />);
     expect(screen.getByText("這台已信任")).toBeTruthy();
   });
 });

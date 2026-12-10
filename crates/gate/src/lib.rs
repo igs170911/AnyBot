@@ -6,6 +6,7 @@
 //! waits for the user at an approval card. A tool the rules block for good
 //! is hidden from the model (`hides`, FR-loop-2).
 
+mod anybot;
 mod ask;
 mod draft;
 mod dry;
@@ -34,6 +35,7 @@ use anybot_store::{Db, GateRule, NewEvent, ViewCtx};
 use serde_json::Value;
 use tokio::sync::oneshot;
 
+pub use anybot::clean_path;
 pub use anybot_core::SandboxRules;
 pub use ask::{Answer, Choice};
 pub use extract::{Where, attachment};
@@ -393,6 +395,9 @@ impl Gate for PermissionGate {
 mod tests;
 
 #[cfg(test)]
+mod anybot_tests;
+
+#[cfg(test)]
 mod bot_rules_tests;
 
 #[cfg(test)]
@@ -415,3 +420,6 @@ mod screen_tests;
 
 #[cfg(test)]
 mod secret_tests;
+
+#[cfg(test)]
+mod mcp_tests;

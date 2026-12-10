@@ -89,7 +89,14 @@ fn empty() -> http::Response<Vec<u8>> {
         .unwrap_or_default()
 }
 
-fn open_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error::Error>> {
+/// The argument the login start gives: the shell starts with its window hidden (the start page still
+/// runs, so this computer's AnyBot is started), the tray brings it up.
+pub const BACKGROUND: &str = "--background";
+
+fn open_window<R: Runtime>(
+    app: &AppHandle<R>,
+    visible: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     WebviewWindowBuilder::new(
         app,
         MAIN,
@@ -99,6 +106,7 @@ fn open_window<R: Runtime>(app: &AppHandle<R>) -> Result<(), Box<dyn std::error:
     .initialization_script(notify::BRIDGE)
     .inner_size(1280.0, 840.0)
     .min_inner_size(420.0, 560.0)
+    .visible(visible)
     .build()?;
     Ok(())
 }
@@ -115,7 +123,7 @@ fn shortcut<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// Build and run the shell until it is quit.
-pub fn run() -> tauri::Result<()> {
+pub fn run(background: bool) -> tauri::Result<()> {
     let app = tauri::Builder::default()
         // a second start only brings the running one up (first, before any other plugin)
         .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
@@ -142,11 +150,11 @@ pub fn run() -> tauri::Result<()> {
                 let _ = w.hide();
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
             // a Mac shows notifications under the app's own name and icon
             #[cfg(target_os = "macos")]
             let _ = notify_rust::set_application("com.anybot.desktop");
-            open_window(app.handle())?;
+            open_window(app.handle(), !background)?;
             tray::install(app.handle(), Lang::saved(&config_dir(app.handle())))?;
             shortcut(app.handle());
             Ok(())

@@ -8,9 +8,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { stubBrowser } from "../../lib/chatKit.testutil";
 import { fakeApi, reply } from "../../lib/fakeApi.testutil";
 import { CONTEXT_SLOT, ContextChip, levelOf } from "./ContextChip";
-import { stubBrowser } from "./chatKit.testutil";
 import { LONG_PRESS_MS, SendButtons } from "./SendButtons";
 
 let restore = () => {};
@@ -158,32 +158,32 @@ describe("ContextChip", () => {
 describe("SendButtons touch", () => {
   const touch = (type: string) => ({ pointerType: "touch", type });
 
-  it("a_long_touch_interjects_and_the_following_click_does_not_also_queue", () => {
+  it("a_long_touch_waits_for_the_turn_and_the_following_click_does_not_also_interject", () => {
     vi.useFakeTimers();
     const onSend = vi.fn();
     render(<SendButtons running has onSend={onSend} onStop={() => {}} />);
-    const send = screen.getByLabelText(t("chat.composer.send"));
+    const send = screen.getByLabelText(t("chat.composer.interject"));
     fireEvent.pointerDown(send, touch("pointerdown"));
     act(() => {
       vi.advanceTimersByTime(LONG_PRESS_MS + 1);
     });
     fireEvent.pointerUp(send);
-    fireEvent.click(send);
-    expect(onSend.mock.calls).toEqual([["now"]]);
-  });
-
-  it("a_short_touch_queues", () => {
-    vi.useFakeTimers();
-    const onSend = vi.fn();
-    render(<SendButtons running has onSend={onSend} onStop={() => {}} />);
-    const send = screen.getByLabelText(t("chat.composer.send"));
-    fireEvent.pointerDown(send, touch("pointerdown"));
-    fireEvent.pointerUp(send);
-    act(() => {
-      vi.advanceTimersByTime(LONG_PRESS_MS + 1);
-    });
     fireEvent.click(send);
     expect(onSend.mock.calls).toEqual([["queue"]]);
+  });
+
+  it("a_short_touch_interjects", () => {
+    vi.useFakeTimers();
+    const onSend = vi.fn();
+    render(<SendButtons running has onSend={onSend} onStop={() => {}} />);
+    const send = screen.getByLabelText(t("chat.composer.interject"));
+    fireEvent.pointerDown(send, touch("pointerdown"));
+    fireEvent.pointerUp(send);
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS + 1);
+    });
+    fireEvent.click(send);
+    expect(onSend.mock.calls).toEqual([["now"]]);
   });
 
   it("escape_and_outside_clicks_close_the_more_ways_menu", () => {

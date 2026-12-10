@@ -42,6 +42,8 @@ function whyText(card: ApprovalCardData): string {
       return t("gate.why.ask_all");
     case "no_sandbox":
       return t("gate.why.no_sandbox");
+    case "loosen":
+      return t("gate.why.loosen");
     case "error":
       return t("gate.why.error");
     default:
@@ -114,7 +116,8 @@ export function ApprovalCard(props: {
   }
 
   const keys = card.drafts.map((d) => `${d.category}|${d.action}|${d.target}`);
-  const phishing = card.warning === "phishing";
+  const phishing =
+    card.warning === "phishing" || card.warning === "unknown_site";
   const canSave = rules.length > 0 && rules.every((r) => r.target.trim());
   return (
     <section className="gate-card" aria-label={t("gate.card.aria")}>
@@ -122,7 +125,11 @@ export function ApprovalCard(props: {
       <div className="gate-body">
         {phishing ? (
           <p className="gate-phishing" role="alert">
-            {t("gate.card.phishing")}
+            {t(
+              card.warning === "unknown_site"
+                ? "gate.card.unknownSite"
+                : "gate.card.phishing",
+            )}
           </p>
         ) : null}
         <b>{t("gate.card.title", { bot: botName })}</b>

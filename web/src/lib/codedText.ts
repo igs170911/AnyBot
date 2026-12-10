@@ -25,3 +25,14 @@ export function codedText(text: string | null | undefined): string {
     return text;
   }
 }
+
+/** The code of a coded text, or `null` for ordinary text. */
+export function codeOf(text: string): string | null {
+  if (!text.startsWith(PREFIX)) return null;
+  try {
+    const v = JSON.parse(text.slice(PREFIX.length)) as { code?: unknown };
+    return typeof v.code === "string" ? v.code : null;
+  } catch {
+    return null;
+  }
+}

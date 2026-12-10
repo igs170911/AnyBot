@@ -8,7 +8,9 @@ use serde_json::{Value, json};
 
 use crate::error::ApiError;
 use crate::hand::has_screen;
-use crate::needs_here::{Target, can_ask_password, data_dir, install as run_installer};
+use crate::needs_here::{
+    Root, Target, as_root, can_ask_password, data_dir, install as run_installer, root_line,
+};
 use crate::state::AppState;
 
 /// One install at a time.
@@ -61,9 +63,24 @@ async fn chromium(State(state): State<AppState>) -> Result<Json<Value>, ApiError
     Ok(Json(json!({ "needs": report(&state).await })))
 }
 
-/// Install what is missing: the screen tool's driver the way its retry does,
-/// the rest with `install.sh` (one password window, or a command to copy).
-async fn install(State(state): State<AppState>) -> Result<Json<Value>, ApiError> {
+/// What 「安裝」 sends: this computer's password, for the system packages (used once, never kept).
+#[derive(Default, serde::Deserialize)]
+struct InstallBody {
+    #[serde(default)]
+    password: Option<String>,
+}
+
+/// Install what is missing: the screen tool's driver the way its retry does, the rest with `install.sh`; the
+/// system packages it cannot install itself with `sudo` and the password typed on the page (a window on the
+/// host's own screen may be one nobody sees: the seat's login while the person works remotely), or else
+/// `needs_password` and the command to copy.
+async fn install(
+    State(state): State<AppState>,
+    body: Option<Json<InstallBody>>,
+) -> Result<Json<Value>, ApiError> {
+    let password = body
+        .and_then(|Json(b)| b.password)
+        .filter(|p| !p.is_empty());
     let _one = BUSY.try_lock().map_err(|_| ApiError::clash("needs_busy"))?;
     let before = report(&state).await;
     let lacking = before.lacking();
@@ -78,13 +95,26 @@ async fn install(State(state): State<AppState>) -> Result<Json<Value>, ApiError>
         let target = Target {
             probe: &probe,
             data: &data,
-            ask_password: can_ask_password(&probe),
+            ask_password: false,
         };
         outcome = run_installer(&target).await;
+    }
+    let line = outcome
+        .command
+        .as_deref()
+        .and_then(root_line)
+        .map(str::to_owned);
+    if let (Some(line), Some(password)) = (line.as_deref(), password.as_deref()) {
+        match as_root(line, password).await {
+            Root::Done => outcome.command = None,
+            Root::WrongPassword => return Err(ApiError::bad("wrong_computer_password")),
+            Root::Failed(why) => outcome.failed = Some(why),
+        }
     }
     let after = report(&state).await;
     Ok(Json(json!({
         "ok": outcome.failed.is_none() && after.lacking().is_empty(),
+        "needs_password": outcome.command.is_some() && line.is_some(),
         "command": outcome.command,
         "failed": outcome.failed,
         "needs": after,

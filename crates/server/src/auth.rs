@@ -21,7 +21,9 @@ use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
-use axum::{Json, Router};
+
+use crate::tls::Plain;
+use axum::{Extension, Json, Router};
 use serde::Deserialize;
 use serde_json::json;
 use std::net::{IpAddr, SocketAddr};
@@ -85,6 +87,7 @@ async fn setup(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
+    plain: Option<Extension<Plain>>,
     Json(body): Json<SetupBody>,
 ) -> Result<Response, ApiError> {
     if state.db().password_hash().await?.is_some() {
@@ -104,13 +107,17 @@ async fn setup(
         json!({ "device_id": id, "ip": peer.ip().to_string() }),
     )
     .await?;
-    with_cookie(&session::set_cookie(&token), json!({ "device_id": id }))
+    with_cookie(
+        &session::set_cookie(&token, plain.is_none()),
+        json!({ "device_id": id }),
+    )
 }
 
 async fn login(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
+    plain: Option<Extension<Plain>>,
     Json(body): Json<LoginBody>,
 ) -> Result<Response, ApiError> {
     let ip = peer.ip();
@@ -139,7 +146,10 @@ async fn login(
         json!({ "device_id": id, "name": body.device_name.trim(), "ip": ip.to_string() }),
     )
     .await?;
-    with_cookie(&session::set_cookie(&token), json!({ "device_id": id }))
+    with_cookie(
+        &session::set_cookie(&token, plain.is_none()),
+        json!({ "device_id": id }),
+    )
 }
 
 fn locked_for(state: &AppState, ip: IpAddr) -> Option<u64> {

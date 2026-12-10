@@ -23,6 +23,8 @@ AnyBot 的技能採用相容 **Agent Skills（`SKILL.md`）** 的三層漸進式
 `description` 是觸發關鍵，不要只寫「處理週報」，要寫成**「做什麼＋什麼時候觸發」**：
 - 佳：`整理團隊本週進度、Git 紀錄與待辦事項並產出固定格式週報。當使用者要求寫週報、彙整本週工作或準備週會摘要時，先載入本技能。`
 
+- 若這是使用者要自己決定何時開始的做事方式（例如先規劃再動手），用 `save_skill` 的 `invoke: "manual"`（或 SKILL.md frontmatter 寫 `invoke: manual`）：Bot 不會自己挑它，只有使用者打 `/名稱` 才用。
+
 ### 第三步：決定是否需要隨附 `files`（腳本或參考檔）
 - 若流程包含**重複且容易出錯的資料轉換、格式檢查或固定模板**，把程式碼抽成 `scripts/<name>.py` 或 `assets/<template>`，一併透過 `save_skill` 的 `files` 參數存入技能資料夾，並在 `SKILL.md` 說明如何執行或用 `use_skill(name, file)` 讀取。
 - 若只是純操作步驟與寫作規範，單獨寫好 `instructions` 即可。

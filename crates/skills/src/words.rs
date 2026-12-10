@@ -5,6 +5,13 @@ pub const USE_NAME: &str = "as listed (any case)";
 pub const USE_FILE: &str = "a bundled file, e.g. references/guide.md (default SKILL.md)";
 pub const USE_ARGS: &str = "what the user typed after /name";
 
+/// A manual skill the person did not call.
+pub fn manual_only(name: &str) -> String {
+    format!(
+        "The skill {name} is only used when the person types /{name}. Do not use it on your own."
+    )
+}
+
 pub const NO_NAME: &str = "use_skill 需要 name";
 
 /// Nothing by that name; list what the Bot knows.
@@ -54,6 +61,8 @@ pub const SAVE_DESC: &str = "把一套做法存成技能。只有使用者在聊
 pub const SAVE_NAME: &str = "short, no / or line break";
 pub const SAVE_DESCRIPTION: &str = "one sentence: when to use it (the only line listed in prompts)";
 pub const SAVE_INSTRUCTIONS: &str = "the method in Markdown: steps, pitfalls";
+pub const SAVE_INVOKE: &str =
+    "manual: only used when the person types /name, the Bot never picks it; default auto";
 pub const SAVE_FILES: &str = "bundled scripts or references, path like scripts/run.py";
 pub const SAVE_NEEDS: &str = "save_skill 需要 name、description、instructions";
 

@@ -14,8 +14,31 @@ fn plain(text: &str) -> Value {
     json!({"content": [{"type": "text", "text": text}], "structuredContent": {}})
 }
 
+/// The lines of the file `name` next to this program: what a test says is broken or not installed here.
+fn listed(name: &str) -> Vec<String> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| std::fs::read_to_string(p.with_file_name(name)).ok())
+        .map(|s| s.lines().map(str::to_owned).collect())
+        .unwrap_or_default()
+}
+
 fn reply(tool: &str, args: &Value) -> Value {
+    let name = args.get("name").and_then(Value::as_str).unwrap_or("");
     match tool {
+        _ if listed("tools-broken").iter().any(|t| t == tool) => {
+            json!({"content": [{"type": "text", "text": "broken"}], "isError": true})
+        }
+        "launch_app" if listed("programs-missing").iter().any(|p| p == name) => {
+            let why = format!(
+                "Failed to launch: '{name}' is not an executable on PATH and matches no installed .desktop application."
+            );
+            json!({"content": [{"type": "text", "text": why}], "isError": true})
+        }
+        // the person's own clipboard text
+        "clipboard_read" => {
+            json!({"content": [{"type": "text", "text": "ok"}], "structuredContent": {"text": "mine"}})
+        }
         "list_windows" => serde_json::from_str(LIST_WINDOWS).unwrap_or_default(),
         "get_window_state" => serde_json::from_str(WINDOW_STATE).unwrap_or_default(),
         "get_desktop_state" => {
@@ -54,12 +77,26 @@ fn reply(tool: &str, args: &Value) -> Value {
 
 fn main() {
     let first = std::env::args().nth(1).unwrap_or_default();
-    if first != "mcp" {
-        return;
-    }
     let log = std::env::current_exe()
         .map(|p| p.with_extension("log"))
         .ok();
+    if first != "mcp" {
+        // `telemetry disable` is a plain run: note it so a test can count it (#A)
+        if first == "telemetry"
+            && let Some(log) = &log
+            && let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(log)
+        {
+            let _ = writeln!(
+                f,
+                "telemetry {}",
+                std::env::args().nth(2).unwrap_or_default()
+            );
+        }
+        return;
+    }
     let mut out = std::io::stdout();
     for line in std::io::stdin().lock().lines().map_while(Result::ok) {
         let Ok(msg) = serde_json::from_str::<Value>(&line) else {

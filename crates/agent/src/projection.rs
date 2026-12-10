@@ -5,7 +5,7 @@ mod steps;
 #[cfg(test)]
 mod tests;
 
-pub use steps::{Card, LoopView, ResumeTool, StepItem};
+pub use steps::{Card, GoalVerdict, LoopView, ResumeTool, StepItem};
 
 use std::collections::HashMap;
 
@@ -190,6 +190,17 @@ impl Item {
             | Self::Notice { seq, .. }
             | Self::Margin { seq, .. }
             | Self::Summary { seq, .. } => *seq,
+        }
+    }
+
+    /// Keep only the start of each long tool result, here and in the answers it replaced.
+    pub fn shorten_results(&mut self) {
+        if let Self::Bot {
+            looped, versions, ..
+        } = self
+        {
+            looped.shorten_results();
+            versions.iter_mut().for_each(Self::shorten_results);
         }
     }
 }

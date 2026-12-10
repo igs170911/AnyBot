@@ -17,7 +17,7 @@ use crate::native::Native;
 use crate::prepared::Opener;
 use crate::shoot::Shoot;
 #[cfg(target_os = "linux")]
-use crate::{locate, portal, wlr, wlr_shot, x11};
+use crate::{locate, portal, wlr, wlr_shot, x11, xauth};
 #[cfg(target_os = "linux")]
 use serde_json::json;
 
@@ -29,12 +29,21 @@ type Found = (
     Vec<(String, String)>,
 );
 
+/// An X display found by looking: its name, its connection, the variable that gives the driver its cookie.
+#[cfg(target_os = "linux")]
+type Display = (String, x11::X11, Option<(String, String)>);
+
 /// The input of this Linux desktop, or why there is none. The environment is tried first; when the program
 /// did not start from the desktop (a service, ssh, an agent's shell) the sockets are looked for (#514).
 /// Wayland comes before X11: a Wayland desktop has an X server too, and XTest cannot press a Wayland window.
+/// An X11 desktop is also given our cookie for the driver, written in `dir`.
 #[cfg(target_os = "linux")]
-fn platform_input(exe: &Path) -> Result<Found, NotReady> {
+fn platform_input(dir: &Path) -> Result<Found, NotReady> {
     let quick = |s: Option<wlr_shot::WlrShot>| s.map(|s| Arc::new(s) as Arc<dyn Shoot>);
+    // a GNOME/KDE desktop (in the environment or found by looking) may not be the one the person uses: a
+    // service started by the seat's Wayland login gets its variables while the person works in a VNC or
+    // xrdp X11 desktop; remember it and still try the X displays
+    let mut other_portal: Option<Vec<(String, String)>> = None;
     match wlr::probe() {
         wlr::Probe::Ready(w) => {
             // the driver places a window's elements on the screen only when it can ask Hyprland where the window is, and
@@ -45,8 +54,8 @@ fn platform_input(exe: &Path) -> Result<Found, NotReady> {
                 .unwrap_or_default();
             return Ok((Some(Arc::new(*w)), quick(wlr_shot::probe()), env));
         }
-        // GNOME and KDE: the RemoteDesktop portal is the way in
-        wlr::Probe::Unsupported => return portal_input(exe, Vec::new()),
+        // GNOME and KDE: the RemoteDesktop portal is the way in, after the X desktops below
+        wlr::Probe::Unsupported => other_portal = Some(Vec::new()),
         wlr::Probe::NoWayland => {}
     }
     let runtime = locate::runtime_dir();
@@ -61,24 +70,49 @@ fn platform_input(exe: &Path) -> Result<Found, NotReady> {
                         env,
                     ));
                 }
-                wlr::Probe::Unsupported => return portal_input(exe, env),
+                wlr::Probe::Unsupported => other_portal = Some(env),
                 wlr::Probe::NoWayland => {}
             }
         }
     }
-    if let Some(x) = x11::probe() {
+    // our own session's display; a portal desktop's Xwayland would press only X windows, not that desktop
+    if let Some(x) = x11::probe().filter(|x| !(other_portal.is_some() && x.is_xwayland())) {
         let x = Arc::new(x);
-        return Ok((Some(x.clone()), Some(x), Vec::new()));
+        let env = xauth::for_driver(None, dir).into_iter().collect();
+        return Ok((Some(x.clone()), Some(x), env));
     }
-    for display in locate::x_displays(std::path::Path::new(locate::X11_DIR)) {
-        if let Some(x) = x11::probe_display(Some(&display)) {
-            let x = Arc::new(x);
-            return Ok((
-                Some(x.clone()),
-                Some(x),
-                vec![("DISPLAY".to_owned(), display)],
-            ));
+    // started without a display (a background service, ssh): of the real X servers we may drive (a VNC or
+    // xrdp desktop, a seat's X11 login), the one someone used last, so the desktop the Bot works on and the
+    // app shows is the one the person is using; the Xwaylands of Wayland desktops are passed over
+    let x_dir = Path::new(locate::X11_DIR);
+    let found: Vec<Display> = locate::x_displays(x_dir)
+        .into_iter()
+        .filter_map(|d| {
+            let f = xauth::connect(x_dir, &d, dir)?;
+            x11::from_connection(f.conn, f.screen).map(|x| (d, x, f.driver_env))
+        })
+        .filter(|(_, x, _)| !x.is_xwayland())
+        .collect();
+    let idle: Vec<Option<u32>> = found.iter().map(|(_, x, _)| x.idle_ms()).collect();
+    if let Some(i) = locate::most_recently_used(&idle)
+        && let Some((display, x, cookie)) = found.into_iter().nth(i)
+    {
+        // the driver reads that desktop's elements on its accessibility bus, and what it starts joins its session
+        let mut env: Vec<_> = cookie.into_iter().collect();
+        if let Some(bus) = x.accessibility_bus() {
+            env.push(("AT_SPI_BUS_ADDRESS".to_owned(), bus));
         }
+        if let Some(bus) = locate::session_bus_of(&display) {
+            env.push(("DBUS_SESSION_BUS_ADDRESS".to_owned(), bus));
+        }
+        let x = Arc::new(x);
+        env.push(("DISPLAY".to_owned(), display));
+        // the seat's Wayland the service was started with is not this desktop: the driver must not look there
+        env.push(("WAYLAND_DISPLAY".to_owned(), String::new()));
+        return Ok((Some(x.clone()), Some(x), env));
+    }
+    if let Some(env) = other_portal {
+        return portal_input(dir, env);
     }
     let wayland = runtime.map_or_else(
         || "no runtime folder".to_owned(),
@@ -94,16 +128,15 @@ fn platform_input(exe: &Path) -> Result<Found, NotReady> {
 /// The input of a GNOME or KDE desktop: a RemoteDesktop portal session; its "remember" token is kept next to
 /// the driver, so the user allows once (a new driver version asks once more). No quick look for the live view.
 #[cfg(target_os = "linux")]
-fn portal_input(exe: &Path, env: Vec<(String, String)>) -> Result<Found, NotReady> {
-    let token = exe.parent().map(|d| d.join(portal::TOKEN_FILE));
-    let input = portal::probe(token)?;
+fn portal_input(dir: &Path, env: Vec<(String, String)>) -> Result<Found, NotReady> {
+    let input = portal::probe(Some(dir.join(portal::TOKEN_FILE)))?;
     Ok((Some(Arc::new(input)), None, env))
 }
 
 /// A Mac presses with its own events (the driver's presses go to one app's window and miss the Dock, the menu
 /// bar, the desktop, a drag) and looks with ScreenCaptureKit; Windows: the driver does it all.
 #[cfg(not(target_os = "linux"))]
-fn platform_input(_exe: &Path) -> Result<Found, NotReady> {
+fn platform_input(_dir: &Path) -> Result<Found, NotReady> {
     #[cfg(target_os = "macos")]
     let found: Found = (
         Some(Arc::new(crate::mac_input::MacInput::new())),
@@ -122,11 +155,10 @@ pub fn native_here(exe: PathBuf) -> Result<Native, NotReady> {
 
 /// The same, with more variables for the programs the driver starts (the evaluation gives them a settings folder of their own).
 pub fn native_with(exe: PathBuf, more: Vec<(String, String)>) -> Result<Native, NotReady> {
-    let (input, shooter, mut env) = platform_input(&exe)?;
+    let home = exe.parent().map_or_else(PathBuf::new, Path::to_path_buf);
+    let (input, shooter, mut env) = platform_input(&home)?;
     env.extend(more);
-    let scratch = exe
-        .parent()
-        .map_or_else(|| PathBuf::from("shots"), |p| p.join("shots"));
+    let scratch = home.join("shots");
     Ok(Native::new(Cua::new(exe).with_env(env), input, scratch)
         .with_shooter(shooter)
         .checking_permissions(cfg!(target_os = "macos")))

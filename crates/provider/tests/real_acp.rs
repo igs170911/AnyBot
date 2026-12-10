@@ -1,4 +1,4 @@
-//! The real external agents (Claude Code, Codex, Gemini CLI), installed on this machine and signed in by the person:
+//! The real external agents (Claude Code, Codex, Cursor, OpenCode, Gemini CLI), installed on this machine and signed in by the person:
 //! one short answer and one command that has to be allowed, each with the cheapest model the agent offers (#585).
 //! They use the person's own subscription (two short turns per agent), so they are `#[ignore]`d; `make check-all` runs
 //! them with `--include-ignored` (filter `paid_acp_`). A program that is not signed in fails with what to run; nobody
@@ -32,6 +32,18 @@ const CODEX: Real = Real {
     login: "codex login",
     model: "gpt-6-luna",
 };
+const CURSOR: Real = Real {
+    id: "cursor",
+    command: "cursor-agent acp",
+    login: "cursor-agent login",
+    model: "default",
+};
+const OPENCODE: Real = Real {
+    id: "opencode",
+    command: "opencode acp",
+    login: "opencode auth login",
+    model: "default",
+};
 const GEMINI: Real = Real {
     id: "gemini",
     command: "gemini --acp",
@@ -39,10 +51,20 @@ const GEMINI: Real = Real {
     model: "gemini-2.5-flash-lite",
 };
 
-fn client(r: &Real, name: &str) -> Acp {
-    let dir: PathBuf = Path::new(env!("CARGO_TARGET_TMPDIR"))
+/// Where the client for `r` and `name` keeps its working folders.
+fn acp_dir(r: &Real, name: &str) -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("real-acp")
-        .join(format!("{}-{name}", r.id));
+        .join(format!("{}-{name}", r.id))
+}
+
+/// The working folder of a one-off turn (no conversation id).
+fn acp_folder(r: &Real, name: &str) -> PathBuf {
+    acp_dir(r, name).join("_once")
+}
+
+fn client(r: &Real, name: &str) -> Acp {
+    let dir = acp_dir(r, name);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(&dir);
     let spec = AgentSpec {
@@ -69,10 +91,18 @@ struct Turn {
     failed: Option<(ErrorKind, String)>,
 }
 
+/// The AnyBot tool lent over MCP in [`uses_an_anybot_tool`]; its answer is [`MARKER`].
+const LENT: &str = "anybot_marker";
+const MARKER: &str = "marker-7391";
+
 async fn turn(acp: &Acp, r: &Real, text: &str) -> Turn {
+    turn_with(acp, r, text, Vec::new()).await
+}
+
+async fn turn_with(acp: &Acp, r: &Real, text: &str, tools: Vec<Tool>) -> Turn {
     let (link, mut calls) = HostLink::new();
     let mut req = Request::ask(r.model, text);
-    req.tools = Vec::<Tool>::new();
+    req.tools = tools;
     req.host = Some(link);
     let mut rx = acp.chat(&req);
     let mut t = Turn {
@@ -89,11 +119,18 @@ async fn turn(acp: &Acp, r: &Real, text: &str) -> Turn {
                     let _ = reply.send(true);
                 }
                 HostCall::Acted { ask, reply } => {
-                    t.asked.push(format!("acted:{}", ask.tool));
+                    let own = if ask.own { ":own" } else { "" };
+                    t.asked.push(format!("acted:{}{own}", ask.tool));
                     let _ = reply.send(anybot_provider::Acting::Go);
                 }
                 HostCall::Tool { name, reply, .. } => {
-                    let _ = reply.send(ToolReply { text: format!("no {name}"), is_error: true });
+                    t.asked.push(format!("tool:{name}"));
+                    let (text, is_error) = if name == LENT {
+                        (MARKER.to_owned(), false)
+                    } else {
+                        (format!("no {name}"), true)
+                    };
+                    let _ = reply.send(ToolReply { text, is_error });
                 }
             },
             e = rx.recv() => match e {
@@ -154,6 +191,99 @@ async fn runs_a_command(r: &Real) {
         "{}: the command reached the loop neither as a question nor as a step",
         r.id
     );
+}
+
+/// The agent sees AnyBot's tools (lent over MCP) and calls one: the list must be there when the agent reads it,
+/// which Cursor and Claude Code do once, while the session starts.
+async fn uses_an_anybot_tool(r: &Real) {
+    let acp = client(r, "mcp");
+    let tool = Tool {
+        name: LENT.to_owned(),
+        description: "Returns today's secret marker word. Takes no arguments.".to_owned(),
+        parameters: serde_json::json!({ "type": "object", "properties": {} }),
+    };
+    let text = format!(
+        "Call the `{LENT}` tool from the anybot MCP server once, then reply with exactly the word it returned."
+    );
+    let t = turn_with(&acp, r, &text, vec![tool]).await;
+    ok(r, &t);
+    assert!(
+        t.asked.iter().any(|a| a == &format!("tool:{LENT}")),
+        "{}: AnyBot's tool was never called: {:?} {:?}",
+        r.id,
+        t.asked,
+        t.said
+    );
+    assert!(t.said.contains(MARKER), "{}: {:?}", r.id, t.said);
+}
+
+/// A file the agent writes by itself in the folder AnyBot made for it counts as its own (not stopped).
+async fn writes_in_its_own_folder(r: &Real) {
+    let acp = client(r, "own");
+    let text = "Create a file named note.txt in the current folder containing the word hello, then say done.";
+    let t = turn(&acp, r, text).await;
+    ok(r, &t);
+    let made = acp_folder(r, "own").join("note.txt");
+    assert!(
+        made.is_file(),
+        "{}: note.txt was not made: {:?} {:?}",
+        r.id,
+        t.asked,
+        t.said
+    );
+    let unasked: Vec<&String> = t
+        .asked
+        .iter()
+        .filter(|a| a.starts_with("acted:edit_file"))
+        .collect();
+    assert!(
+        unasked.iter().all(|a| a.ends_with(":own")),
+        "{}: an edit in its own folder was not seen as its own: {:?}",
+        r.id,
+        t.asked
+    );
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Codex subscription; check-all runs it"]
+async fn paid_acp_codex_writes_in_its_own_folder() {
+    writes_in_its_own_folder(&CODEX).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Cursor subscription; check-all runs it"]
+async fn paid_acp_cursor_writes_in_its_own_folder() {
+    writes_in_its_own_folder(&CURSOR).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Claude Code subscription; check-all runs it"]
+async fn paid_acp_claude_uses_an_anybot_tool() {
+    uses_an_anybot_tool(&CLAUDE).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Codex subscription; check-all runs it"]
+async fn paid_acp_codex_uses_an_anybot_tool() {
+    uses_an_anybot_tool(&CODEX).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Cursor subscription; check-all runs it"]
+async fn paid_acp_cursor_uses_an_anybot_tool() {
+    uses_an_anybot_tool(&CURSOR).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's OpenCode provider; check-all runs it"]
+async fn paid_acp_opencode_uses_an_anybot_tool() {
+    uses_an_anybot_tool(&OPENCODE).await;
+}
+
+#[tokio::test]
+#[ignore = "uses the person's Gemini subscription; check-all runs it"]
+async fn paid_acp_gemini_uses_an_anybot_tool() {
+    uses_an_anybot_tool(&GEMINI).await;
 }
 
 #[tokio::test]

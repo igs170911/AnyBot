@@ -33,6 +33,22 @@ const SCHEDULED_THREADS: &str = "SELECT s.thread_id FROM flow_steps s
      JOIN jobs j ON j.kind = 'flow' AND j.ref_id = r.flow_id
      WHERE s.thread_id IS NOT NULL";
 
+/// What a message or reply shows as its line: of a reply, the answer after its last step
+/// (`final`), not what the Bot said on the way; all of the text when the rules changed it.
+fn shown_text(v: &serde_json::Value) -> String {
+    let get = |k: &str| {
+        v.get(k)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+    };
+    let last = get("final");
+    if !last.trim().is_empty() && v.get("original").is_none() {
+        last.to_owned()
+    } else {
+        get("text").to_owned()
+    }
+}
+
 impl Db {
     /// The latest message (yours or the reply) of every Bot that has one.
     pub async fn bot_activity(&self) -> Result<Vec<BotActivity>> {
@@ -47,8 +63,7 @@ impl Db {
             let rows = stmt.query_map([], |r| {
                 let body: String = r.get(2)?;
                 let text = serde_json::from_str::<serde_json::Value>(&body)
-                    .ok()
-                    .and_then(|v| v.get("text").and_then(|t| t.as_str()).map(str::to_owned))
+                    .map(|v| shown_text(&v))
                     .unwrap_or_default();
                 Ok(BotActivity {
                     bot_id: r.get(0)?,

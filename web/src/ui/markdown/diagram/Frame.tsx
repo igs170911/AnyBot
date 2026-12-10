@@ -1,7 +1,9 @@
 import {
+  AppWindow,
   ChartColumn,
   Code,
   ImageDown,
+  LayoutDashboard,
   type LucideIcon,
   Maximize2,
   Minimize2,
@@ -12,7 +14,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { type Key, useT } from "../../../i18n";
 import { CodeBlock } from "../CodeBlock";
 import { CopyButton } from "../CopyButton";
@@ -27,11 +29,16 @@ export type FrameTools = {
   save?: () => void;
 };
 
-const LOOK: Record<DiagramKind, [LucideIcon, Key]> = {
+/** What a frame can hold: the drawn blocks, the interactive widget and the screen of an MCP App. */
+export type FrameKind = DiagramKind | "widget" | "mcp-app";
+
+const LOOK: Record<FrameKind, [LucideIcon, Key]> = {
   mindmap: [Network, "ui.md.mindmap"],
   flow: [Workflow, "ui.md.flowchart"],
   chart: [ChartColumn, "ui.md.chart"],
   mermaid: [Shapes, "ui.md.diagram"],
+  widget: [LayoutDashboard, "ui.md.widget"],
+  "mcp-app": [AppWindow, "ui.md.app"],
 };
 
 function ToolButton(props: {
@@ -58,36 +65,49 @@ function ToolButton(props: {
  * 原始碼 and copy, and a full-screen view (Esc leaves it).
  */
 export function DiagramFrame(props: {
-  kind: DiagramKind;
+  kind: FrameKind;
   code: string;
   lang: string;
   /** The canvas height when not full screen; the content's own when left out. */
   height?: number;
   loading?: boolean;
   tools?: FrameTools;
+  /** The bar's title instead of the kind's name. */
+  label?: string;
+  /** No 原始碼 and copy buttons (a page that is not the Bot's writing). */
+  noSource?: boolean;
+  /** Full screen, when the owner decides it (else the frame keeps it itself). */
+  full?: boolean;
+  onFull?: (full: boolean) => void;
   children: (full: boolean) => ReactNode;
 }) {
   const t = useT();
   const { kind, code, lang, tools = {} } = props;
   const [source, setSource] = useState(false);
-  const [full, setFull] = useState(false);
+  const [ownFull, setOwnFull] = useState(false);
+  const full = props.full ?? ownFull;
+  const { onFull } = props;
+  const setFull = useCallback(
+    (f: boolean) => (onFull ? onFull(f) : setOwnFull(f)),
+    [onFull],
+  );
   useEffect(() => {
     if (!full) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [full]);
+  }, [full, setFull]);
   const [Icon, title] = LOOK[kind];
   const show = !source;
   return (
     <figure
       className={`md-diagram ${kind}${full ? " full" : ""}`}
-      aria-label={t(title)}
+      aria-label={props.label ?? t(title)}
     >
       <div className="md-diagram-bar">
         <span className="md-diagram-title">
           <Icon size={14} />
-          {t(title)}
+          {props.label ?? t(title)}
         </span>
         <span className="md-diagram-tools">
           {show && tools.zoomOut ? (
@@ -123,16 +143,22 @@ export function DiagramFrame(props: {
             label={full ? t("ui.md.exitFullscreen") : t("ui.md.fullscreen")}
             onClick={() => setFull(!full)}
           />
-          <button
-            type="button"
-            className="md-copy md-diagram-source"
-            aria-label={source ? t("ui.md.viewDiagram") : t("ui.md.viewSource")}
-            onClick={() => setSource(!source)}
-          >
-            {source ? <Icon size={13} /> : <Code size={13} />}
-            <span>{source ? t("ui.md.diagram") : t("ui.md.source")}</span>
-          </button>
-          <CopyButton getText={() => code} />
+          {props.noSource ? null : (
+            <>
+              <button
+                type="button"
+                className="md-copy md-diagram-source"
+                aria-label={
+                  source ? t("ui.md.viewDiagram") : t("ui.md.viewSource")
+                }
+                onClick={() => setSource(!source)}
+              >
+                {source ? <Icon size={13} /> : <Code size={13} />}
+                <span>{source ? t("ui.md.diagram") : t("ui.md.source")}</span>
+              </button>
+              <CopyButton getText={() => code} />
+            </>
+          )}
         </span>
       </div>
       {source ? <CodeBlock code={code} lang={lang} /> : null}

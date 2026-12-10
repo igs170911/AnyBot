@@ -60,6 +60,12 @@ export type WorkNotesBody = { text: string };
 export type ContextCollapsedBody = { before_seq: number };
 /** `context.summary` (v1): everything before a point was summarised */
 export type ContextSummaryBody = { text: string; keep_from_seq: number; recent_user: string[]; state: string | null; manual?: boolean | null };
+/** `goal.verdict` (v1): the independent check of a goal or of /check: passed or not, and what is missing */
+export type GoalVerdictBody = { scope: "goal" | "check"; passed: boolean; gaps: string[]; round: number; needs_person?: boolean | null; unclear?: boolean | null };
+/** `mcp.app_call` (v1): the screen of an MCP App in the chat called a tool of its server (the person said yes when it changes things) */
+export type McpAppCallBody = { server_id: number; server: string; tool: string; ok: boolean; confirmed: boolean; code?: string | null };
+/** `mcp.app_context` (v1): the screen of an MCP App in the chat left context for the model; the newest per app goes with the next message */
+export type McpAppContextBody = { server_id: number; server: string; tool: string; text: string };
 /** `gate.decided` (v1): the permission gate let a call run or blocked it */
 export type GateDecidedBody = { id: string; tool: string; mode: string; why: string; machine: string; results: unknown[]; result: string; by: string };
 /** `gate.asked` (v1): the permission gate asks the person (approval card) */
@@ -134,6 +140,8 @@ export type AuthPasswordChangedBody = { device_id: string; devices_logged_out: n
 export type SystemRestartBody = Record<string, never>;
 /** `machine.changed` (v1): a machine paired, went online or offline, was renamed or removed (id 0: a new one) */
 export type MachineChangedBody = { id: number };
+/** `mcp.changed` (v1): an MCP server was added, changed, switched on or off, given to other Bots or removed */
+export type McpChangedBody = { id: number };
 /** `backup.done` (v1): a backup was made (FR-set-22, 23); `failed_dir` when the chosen folder could not be written and the data folder's backups/ was used instead */
 export type BackupDoneBody = { name: string; bytes: number; files: number; ms: number; auto: boolean; dir: string; failed_dir?: string | null; why?: string | null };
 /** `backup.failed` (v1): a backup could not be made anywhere */
@@ -211,6 +219,9 @@ export type EventBodies = {
   "work.notes": WorkNotesBody;
   "context.collapsed": ContextCollapsedBody;
   "context.summary": ContextSummaryBody;
+  "goal.verdict": GoalVerdictBody;
+  "mcp.app_call": McpAppCallBody;
+  "mcp.app_context": McpAppContextBody;
   "gate.decided": GateDecidedBody;
   "gate.asked": GateAskedBody;
   "gate.answered": GateAnsweredBody;
@@ -248,6 +259,7 @@ export type EventBodies = {
   "auth.password_changed": AuthPasswordChangedBody;
   "system.restart": SystemRestartBody;
   "machine.changed": MachineChangedBody;
+  "mcp.changed": McpChangedBody;
   "backup.done": BackupDoneBody;
   "backup.failed": BackupFailedBody;
   "backup.restore": BackupRestoreBody;
@@ -306,6 +318,9 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "work.notes": 1,
   "context.collapsed": 1,
   "context.summary": 1,
+  "goal.verdict": 1,
+  "mcp.app_call": 1,
+  "mcp.app_context": 1,
   "gate.decided": 1,
   "gate.asked": 1,
   "gate.answered": 1,
@@ -343,6 +358,7 @@ export const EVENT_VERSIONS: Record<EventKind, number> = {
   "auth.password_changed": 1,
   "system.restart": 1,
   "machine.changed": 1,
+  "mcp.changed": 1,
   "backup.done": 1,
   "backup.failed": 1,
   "backup.restore": 1,

@@ -139,6 +139,29 @@ async fn import_brings_everything_and_leaves_the_old_folder_alone() {
         .unwrap();
     assert_eq!(key.as_deref(), Some(CANARY));
     imported_content(&mut c, &state, master.id).await;
+    mcp_servers_came_in(&state).await;
+}
+
+/// The old connectors are MCP servers now, linked to no Bot, their secrets kept as references.
+async fn mcp_servers_came_in(state: &AppState) {
+    let servers = state.db().list_mcp_servers().await.unwrap();
+    let names: Vec<&str> = servers.iter().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["fetch", "thinking", "playwright", "time"]);
+    let fetch = &servers[0];
+    assert_eq!(
+        (fetch.transport.as_str(), fetch.command.as_str()),
+        ("stdio", "uvx")
+    );
+    assert_eq!(fetch.args, ["mcp-server-fetch"]);
+    let id = fetch.env["API_KEY"]["secret"].as_i64().unwrap();
+    let value = state
+        .vault()
+        .reveal_for_request(state.db(), id)
+        .await
+        .unwrap();
+    assert_eq!(value.as_deref(), Some("mcp-secret-1"));
+    assert!(servers.iter().all(|s| s.enabled));
+    assert!(state.db().mcp_links().await.unwrap().is_empty());
 }
 
 /// The conversation, notes and files of the import above.
@@ -211,6 +234,7 @@ async fn again_skips_and_undo_takes_it_all_back() {
     assert!(r.json["removed"].as_i64().unwrap() > 10);
     assert!(state.db().list_bots(false).await.unwrap().is_empty());
     assert!(state.db().list_providers().await.unwrap().is_empty());
+    assert!(state.db().list_mcp_servers().await.unwrap().is_empty());
     let pages = state
         .db()
         .list_files(FileFilter::default(), 50)

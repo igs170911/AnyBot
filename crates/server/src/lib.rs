@@ -6,6 +6,7 @@ mod backup;
 mod error;
 mod flow_hands;
 mod gateway;
+mod gzip;
 mod hand;
 mod hand_service;
 mod hand_tab;
@@ -13,6 +14,8 @@ mod import;
 mod lang;
 mod listen;
 mod logs;
+mod manage;
+mod mcp_vault;
 mod needs_here;
 mod push;
 mod reach;
@@ -60,6 +63,8 @@ pub fn generated_ts() -> [(&'static str, String); 2] {
 
 /// Build the router (usable in-process, without a real port).
 pub fn router(state: AppState) -> Router {
+    // the `anybot` tool calls the API of this very state
+    state.manage().bind(state.clone());
     Router::new()
         .nest("/api", api::router(state.clone()))
         .merge(tls::download_routes())
@@ -128,8 +133,10 @@ pub async fn serve(
     tokio::spawn(logs::trace_turns(state.clone()));
     tokio::spawn(hourly_file_cleanup(state.clone()));
     tokio::spawn(nightly_journal(state.clone()));
+    state.agent().hold_cut_off_work();
     tokio::spawn(resume_cut_off_work(state.clone()));
     tokio::spawn(screen_here::restart_when_switched_on(state.clone()));
+    tokio::spawn(close_desks_at_stop(state.clone()));
     axum::serve(
         listener,
         router(state)
@@ -146,6 +153,14 @@ pub async fn serve(
         notify.begin_shutdown();
     })
     .await
+}
+
+/// The Bots' desktops of their own end with AnyBot (a watchdog ends them too when it is killed).
+async fn close_desks_at_stop(state: AppState) {
+    state.shutting_down().await;
+    if let Some(desks) = state.screen().desks() {
+        desks.close_all().await;
+    }
 }
 
 /// The work a restart cut off goes on by itself (#561), a moment after start so the hands can come back first.
@@ -179,7 +194,7 @@ async fn peer_info(
 /// Every hour: remove what was attached but never sent with a message
 /// and is more than a day old (FR-out-13), and large content (whole tool
 /// outputs and prompts) not used for 30 days (FR-act-6), and screenshots
-/// older than 7 days (M4-13).
+/// older than 7 days (M4-13), and the event table's upkeep.
 async fn hourly_file_cleanup(state: AppState) {
     const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
     loop {
@@ -187,6 +202,24 @@ async fn hourly_file_cleanup(state: AppState) {
             eprintln!("cleaning unused attachments failed: {e}");
         }
         state.db().sweep_blobs().await;
+        // what the event table only needed while it happened (pieces of streamed text, old
+        // prompts, long results a summary covers): the table must not grow without end
+        match state
+            .db()
+            .tidy_events(anybot_memory::now_ms(), anybot_store::DETAIL_CAP)
+            .await
+        {
+            Ok(t) if t != anybot_store::Tidied::default() => eprintln!(
+                "tidied the events: {} text pieces, {} prompts, {} results shortened, {} prompts compressed{}",
+                t.chunks,
+                t.prompts,
+                t.results,
+                t.squeezed,
+                if t.packed { ", file packed" } else { "" }
+            ),
+            Ok(_) => {}
+            Err(e) => eprintln!("tidying the events failed: {e}"),
+        }
         if let Err(e) = state.db().sweep_temp_files(anybot_store::TEMP_KEEP).await {
             eprintln!("cleaning old screenshots failed: {e}");
         }

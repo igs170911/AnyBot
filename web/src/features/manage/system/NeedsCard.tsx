@@ -16,6 +16,7 @@ import { Skeleton } from "../../../ui/Skeleton";
 import { StatusPill } from "../../../ui/StatusPill";
 import "./needs.css";
 import { NeedsCommand } from "./NeedsCommand";
+import { NeedsPassword } from "./NeedsPassword";
 import { TimezoneRow } from "./TimezoneRow";
 import { useInstallNeeds } from "./useInstallNeeds";
 
@@ -142,7 +143,19 @@ export function NeedsCard() {
             retry={() => void install()}
           />
         ) : null}
-        {command ? <NeedsCommand command={command} /> : null}
+        {installer.needsPassword ? (
+          <NeedsPassword
+            busy={busy}
+            wrong={installer.wrong}
+            onInstall={(p) => void install(p)}
+          />
+        ) : null}
+        {command ? (
+          <NeedsCommand
+            command={command}
+            orTerminal={installer.needsPassword}
+          />
+        ) : null}
       </Section>
     </div>
   );

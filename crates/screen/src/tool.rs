@@ -22,6 +22,8 @@ pub const ACTIONS: &[&str] = &[
     "key",
     "scroll",
     "drag",
+    "hover",
+    "long_press",
     "open_app",
     "wait",
     "batch",
@@ -41,6 +43,7 @@ fn properties() -> Map<String, Value> {
         "mods": { "type": "array", "items": { "type": "string" }, "description": "click: keys held (ctrl, shift, alt)" },
         "text": { "type": "string", "description": "type: what to type (with id or name the field is clicked and replaced); wait: text to wait for" },
         "key": { "type": "string", "description": "e.g. ctrl+s, Enter" },
+        "ms": { "type": "integer", "description": "long_press: how long the button is held, 200-5000 ms (default 600)" },
         "direction": { "type": "string", "enum": ["down", "up"] },
         "amount": { "type": "integer", "description": "scroll notches 1-20 (default 3)" },
         "to_id": { "type": "integer", "description": "drag: drop on this element (or to_name, to_x/to_y)" },
@@ -53,7 +56,10 @@ fn properties() -> Map<String, Value> {
         "h": { "type": "integer" },
         "scale": { "type": "number", "description": "zoom: times larger, at most 4 (default 2)" },
         "expect": { "type": "string", "description": "batch step: text on the screen after it" },
+        "show": { "type": "boolean", "description": "screenshot: also put this picture into the chat for the user. Use it as proof when you report a screen change done, or when the user asks to see the screen" },
         "append": { "type": "boolean", "description": "type: add instead of replacing" },
+        "secret": { "type": "integer", "description": "type: a saved login, card or contact number (vault_list) typed into the field id/name points at instead of text, unseen by you; never write {{secret:…}} in text" },
+        "field": { "type": "string", "description": "type with secret: username, password (default), otp; number, expiry, cvv, holder; name, phone, email, address" },
         "gone": { "type": "string", "description": "wait: text to wait to disappear" },
         "timeout": { "type": "integer", "description": "wait: seconds 1-60 (default 10)" }
     });
@@ -71,7 +77,7 @@ fn batch_step(props: &Map<String, Value>) -> Value {
     const NOT_IN_BATCH: &[&str] = &["screenshot", "zoom", "open_app", "wait", "batch"];
     const FIELDS_NOT: &[&str] = &[
         "app", "file", "w", "h", "scale", "gone", "timeout", "mods", "button", "double", "to_name",
-        "to_x", "to_y",
+        "to_x", "to_y", "secret", "field",
     ];
     let mut step: Map<String, Value> = props
         .iter()
@@ -121,7 +127,7 @@ const NOTES: &[Note] = &[
 ];
 
 /// Only look: the picture and the numbered elements.
-async fn screenshot(s: &Screen, ctx: &ToolContext) -> Result<ToolOutput, String> {
+async fn screenshot(s: &Screen, ctx: &ToolContext, shown: bool) -> Result<ToolOutput, String> {
     let front = s.front().await?;
     let f = Facts {
         app: front.program,
@@ -130,7 +136,7 @@ async fn screenshot(s: &Screen, ctx: &ToolContext) -> Result<ToolOutput, String>
     };
     s.ask(ctx, "look", &f).await?;
     let seen = s.look(ctx).await?;
-    Ok(report(ctx, &seen, &[], false).await)
+    Ok(report(ctx, &seen, &[], false, s.backend.cursor(), shown).await)
 }
 
 /// A region of the screen, enlarged to read small text.
@@ -165,7 +171,7 @@ async fn zoom(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput,
         (f64::from(crop.h) * times) as u32,
     );
     let (bytes, ext) = smaller(&big, big.to_png());
-    let detail = save_png(ctx, &bytes, ext, "zoom").await?;
+    let detail = save_png(ctx, &bytes, ext, "zoom", false).await?;
     // a model that cannot see the enlarged picture still gets what is in that region, as words
     let said = format!(
         "{}\n{}",
@@ -193,13 +199,16 @@ async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOut
         && names_a_number(args)
         && s.last_front(ctx.bot_id).is_none()
     {
-        let mut out = screenshot(s, ctx).await?;
+        let mut out = screenshot(s, ctx, false).await?;
         out.text = format!("{}\n{}", words::NO_LOOK_SHOWN, out.text);
         out.is_error = true;
         return Ok(out);
     }
     match action {
-        "screenshot" => screenshot(s, ctx).await,
+        "screenshot" => {
+            let show = args.get("show").and_then(Value::as_bool) == Some(true);
+            screenshot(s, ctx, show).await
+        }
         "zoom" => zoom(s, ctx, args).await,
         "batch" => batch::run(s, ctx, args).await,
         "wait" => wait::run(s, ctx, args).await,

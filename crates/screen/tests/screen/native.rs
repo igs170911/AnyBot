@@ -8,40 +8,42 @@ use anybot_screen::{
     Act, App, Backend, Button, Cua, Element, Error, Input, Native, Rect, Result, Status,
 };
 
-fn dir(name: &str) -> PathBuf {
+pub(crate) fn dir(name: &str) -> PathBuf {
     let d = anybot_store::scratch::path("screen-tests", &format!("native-{name}"));
     assert!(std::fs::create_dir_all(&d).is_ok());
     d
 }
 
 /// A link to the fake driver in its own folder, so its log is this test's alone.
-fn driver(d: &Path) -> PathBuf {
+pub(crate) fn driver(d: &Path) -> PathBuf {
     let exe = d.join("cua-driver");
     assert!(std::fs::hard_link(env!("CARGO_BIN_EXE_fake_cua_driver"), &exe).is_ok());
     exe
 }
 
-fn log(d: &Path) -> String {
+pub(crate) fn log(d: &Path) -> String {
     std::fs::read_to_string(d.join("cua-driver.log")).unwrap_or_default()
 }
 
 #[derive(Default)]
-struct FakeInput {
-    calls: Mutex<Vec<String>>,
-    cursor: Mutex<Vec<(i32, i32)>>,
-    front: Option<App>,
-    front_pid: Option<u32>,
+pub(crate) struct FakeInput {
+    pub(crate) calls: Mutex<Vec<String>>,
+    pub(crate) cursor: Mutex<Vec<(i32, i32)>>,
+    pub(crate) front: Option<App>,
+    pub(crate) front_pid: Option<u32>,
+    /// Clicks fail: the field cannot be reached.
+    pub(crate) no_click: bool,
 }
 
 impl FakeInput {
-    fn note(&self, s: String) -> Result<()> {
+    pub(crate) fn note(&self, s: String) -> Result<()> {
         self.calls
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(s);
         Ok(())
     }
-    fn calls(&self) -> Vec<String> {
+    pub(crate) fn calls(&self) -> Vec<String> {
         self.calls
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -57,6 +59,9 @@ impl Input for FakeInput {
         let _ = self.note(format!("screen {w}x{h}"));
     }
     fn click(&self, at: (i32, i32), b: Button, count: u8, mods: u32) -> Result<()> {
+        if self.no_click {
+            return Err(Error::Failed("no click".into()));
+        }
         self.note(format!("click {at:?} {b:?} x{count} mods={mods}"))
     }
     fn type_text(&self, text: &str) -> Result<()> {
@@ -90,19 +95,19 @@ impl Input for FakeInput {
     }
 }
 
-fn writer() -> App {
+pub(crate) fn writer() -> App {
     App {
         program: "libreoffice-writer".into(),
         title: "Untitled 1 — LibreOffice Writer".into(),
     }
 }
 
-fn native(d: &Path, input: Option<Arc<FakeInput>>) -> Native {
+pub(crate) fn native(d: &Path, input: Option<Arc<FakeInput>>) -> Native {
     let input = input.map(|i| i as Arc<dyn Input>);
     Native::new(Cua::new(driver(d)), input, d.join("shots"))
 }
 
-fn field() -> Element {
+pub(crate) fn field() -> Element {
     Element {
         rect: Rect {
             x: 100,

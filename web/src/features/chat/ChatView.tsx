@@ -1,3 +1,4 @@
+import { ArrowDown } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { t, useT } from "../../i18n";
@@ -6,6 +7,8 @@ import { useFollowFlows } from "../../lib/flowBeside";
 import type { Decision } from "../../lib/loopApi";
 import { useMentionBots } from "../../lib/mentions";
 import { go } from "../../lib/router";
+import { IconButton } from "../../ui/IconButton";
+import { WidgetActions } from "../../ui/markdown/widget/WidgetActions";
 import { activityText, runningStep } from "./activity";
 import { Composer } from "./Composer";
 import { ContextChip } from "./ContextChip";
@@ -33,6 +36,10 @@ import { PHONE, useMedia } from "../../ui/useMedia";
 
 /** How close to the bottom counts as "following" the newest text. */
 const FOLLOW_PX = 160;
+/** After the person scrolled up: how close to the bottom takes following back. */
+const NEAR_PX = 8;
+/** Screens above the bottom before 「到最新」 shows up. */
+const FAR_SCREENS = 1;
 
 /** Seconds the jumped-to message stays marked. */
 const MARK_MS = 2500;
@@ -70,6 +77,9 @@ export function ChatView({
     ) ??
     members[0];
   const following = useRef(true);
+  const lastTop = useRef(0);
+  // scrolled a while up: a button takes the person back to the newest
+  const [far, setFar] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const jumped = useRef<number | null>(null);
   const marked = useRef(0);
@@ -212,8 +222,14 @@ export function ChatView({
         className="chat-scroll"
         onScroll={(e) => {
           const el = e.currentTarget;
-          following.current =
-            el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX;
+          const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+          // scrolling up, however slowly, lets go of the newest text; only the bottom takes it back
+          const up = el.scrollTop < lastTop.current - 1;
+          lastTop.current = el.scrollTop;
+          if (up) following.current = false;
+          else if (gap < (following.current ? FOLLOW_PX : NEAR_PX))
+            following.current = true;
+          setFar(gap > el.clientHeight * FAR_SCREENS);
         }}
       >
         <div className="chat-col">
@@ -248,22 +264,42 @@ export function ChatView({
           !state.forkedFrom ? (
             <EmptyState bot={bot} send={(text) => chat.send(text, "queue")} />
           ) : null}
-          <Messages
-            items={state.items}
-            members={members}
-            pending={state.pending}
-            queue={state.queue}
-            onRetry={(id) => chat.retry(id)}
-            ops={ops}
-            unreadSeq={state.unreadSeq}
-            botName={bot.name}
-          />
+          <WidgetActions.Provider
+            value={{ send: (text) => void chat.send(text, "queue") }}
+          >
+            <Messages
+              items={state.items}
+              members={members}
+              pending={state.pending}
+              queue={state.queue}
+              onRetry={(id) => chat.retry(id)}
+              ops={ops}
+              unreadSeq={state.unreadSeq}
+              botName={bot.name}
+            />
+          </WidgetActions.Provider>
           <div
             ref={(el) => {
               if (el && following.current) el.scrollIntoView({ block: "end" });
             }}
           />
         </div>
+        {far ? (
+          <div className="to-bottom">
+            <IconButton
+              icon={ArrowDown}
+              className="float"
+              label={t("chat.msg.toBottom")}
+              onClick={() => {
+                const box = scroller.current;
+                if (box)
+                  box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+                following.current = true;
+                setFar(false);
+              }}
+            />
+          </div>
+        ) : null}
       </div>
       <div className="chat-foot">
         <div className="chat-col">

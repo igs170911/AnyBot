@@ -75,6 +75,9 @@ struct ElementDef {
     rect: [i32; 4],
     #[serde(default)]
     goto: Option<String>,
+    /// What the field shows before anything is typed (an address bar).
+    #[serde(default)]
+    value: String,
 }
 
 struct State {
@@ -90,6 +93,8 @@ struct State {
     looks: u32,
     /// Typed text never reaches a field (a field the keys do not get into).
     deaf: bool,
+    /// Where the pointer is, when this screen can tell.
+    cursor: Option<(i32, i32)>,
 }
 
 /// The fake screen. Cloning shares the same screen.
@@ -118,6 +123,7 @@ impl FakeScreen {
                 broken: None,
                 looks: 0,
                 deaf: false,
+                cursor: None,
             })),
         }
     }
@@ -157,6 +163,10 @@ impl FakeScreen {
     }
 
     /// Let typed text reach its field, or not.
+    pub fn set_cursor(&self, at: Option<(i32, i32)>) {
+        self.with(|s| s.cursor = at);
+    }
+
     pub fn set_deaf(&self, deaf: bool) {
         self.with(|s| s.deaf = deaf);
     }
@@ -228,7 +238,11 @@ impl State {
                 key: e.key.clone(),
                 role: e.role.clone(),
                 name: e.name.clone(),
-                value: self.typed.get(&e.key).cloned().unwrap_or_default(),
+                value: self
+                    .typed
+                    .get(&e.key)
+                    .cloned()
+                    .unwrap_or_else(|| e.value.clone()),
                 rect: rect(e.rect),
                 app: screen.program.clone(),
             })
@@ -313,6 +327,10 @@ impl State {
 }
 
 impl Backend for FakeScreen {
+    fn cursor(&self) -> Option<(i32, i32)> {
+        self.with(|s| s.cursor)
+    }
+
     fn status(&self) -> BoxFuture<'_, Status> {
         Box::pin(async move { self.with(|s| s.status.clone()) })
     }

@@ -26,9 +26,11 @@ pub fn token_from_headers(headers: &HeaderMap) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// `Set-Cookie` value that stores the token.
-pub fn set_cookie(token: &str) -> String {
-    format!("{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={MAX_AGE}")
+/// `Set-Cookie` value that stores the token. Over https it is marked `Secure`, so an
+/// old `http://` link never carries it in the clear.
+pub fn set_cookie(token: &str, secure: bool) -> String {
+    let secure = if secure { "; Secure" } else { "" };
+    format!("{COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age={MAX_AGE}{secure}")
 }
 
 /// `Set-Cookie` value that removes the cookie.

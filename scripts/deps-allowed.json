@@ -13,6 +13,7 @@
   "anybot-memory": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-skills": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-flows": ["anybot-core", "anybot-store", "anybot-tools"],
+  "anybot-mcp": ["anybot-core", "anybot-store", "anybot-tools"],
   "anybot-agent": ["anybot-core", "anybot-store", "anybot-tools", "anybot-provider"],
   "anybot-update": [],
   "anybot-legacy": ["anybot-store"],
@@ -33,6 +34,7 @@
     "anybot-stream",
     "anybot-skills",
     "anybot-flows",
+    "anybot-mcp",
     "anybot-update",
     "anybot-legacy",
     "anybot-embed"

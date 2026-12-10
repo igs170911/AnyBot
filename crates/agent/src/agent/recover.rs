@@ -10,6 +10,12 @@ impl Agent {
     /// Close a turn that has no end because the server stopped. The caller
     /// holds the thread's lock and no runner is active.
     pub(crate) async fn recover(&self, thread: &Thread) -> Result<()> {
+        self.close_open(thread, "restart_interrupted").await
+    }
+
+    /// Close the newest turn if it has no end, saying why with the message `code`: after a
+    /// restart, or when the turn itself broke (a write that failed) and so never stored its end.
+    pub(crate) async fn close_open(&self, thread: &Thread, code: &str) -> Result<()> {
         let starts = self
             .db()
             .thread_events_of_kind(thread.id, "turn.started", 0, u64::MAX)
@@ -56,7 +62,7 @@ impl Agent {
         let body = json!({
             "reason": if had_steps { "interrupted" } else { "failed" },
             "error_kind": "interrupted",
-            "message": anybot_core::coded("restart_interrupted", &[]),
+            "message": anybot_core::coded(code, &[]),
             "resume": resume,
             "usage": {},
         });
@@ -132,5 +138,23 @@ mod tests {
                 json!({ "name": "read_file", "state": "not_run" }),
             ]
         );
+    }
+
+    fn plain(_: &anybot_provider::Request) -> crate::test_support::scripted::Reply {
+        crate::test_support::scripted::Reply::text("好")
+    }
+
+    #[tokio::test]
+    async fn a_turn_that_broke_is_closed_with_its_own_message_and_only_once() {
+        let l = crate::test_support::lp::lp("turn-broke", vec![], None, plain).await;
+        let started = ev(l.thread, Some(1), "turn.started", &json!({}));
+        l.db.append(started).await.unwrap();
+        let thread = l.agent.thread(l.thread).await.unwrap();
+        l.agent.close_open(&thread, "turn_broke").await.unwrap();
+        l.agent.close_open(&thread, "turn_broke").await.unwrap();
+        let ends = l.bodies("turn.ended").await;
+        assert_eq!(ends.len(), 1);
+        assert_eq!(ends[0]["reason"], "failed");
+        assert!(ends[0]["message"].as_str().unwrap().contains("turn_broke"));
     }
 }

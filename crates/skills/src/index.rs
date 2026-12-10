@@ -52,10 +52,30 @@ pub async fn offered(db: &Db, bot: i64) -> Vec<SkillRow> {
         device: None,
     };
     let only_ticked = db
-        .get_setting("bot.skills.mode", ctx)
+        .get_setting("bot.skills.mode", ctx.clone())
         .await
         .is_ok_and(|(v, _)| v.as_str() == Some("selected"));
-    db.skills_of_bot(bot, only_ticked).await.unwrap_or_default()
+    let mut skills = db.skills_of_bot(bot, only_ticked).await.unwrap_or_default();
+    for (key, setting) in crate::builtin::NEEDS_SETTING {
+        let on = db
+            .get_setting(setting, ctx.clone())
+            .await
+            .is_ok_and(|(v, _)| v.as_bool() == Some(true));
+        if !on {
+            skills.retain(|s| s.builtin_key.as_deref() != Some(key));
+        }
+    }
+    skills
+}
+
+/// Whether the skill says `invoke: manual` in its SKILL.md.
+pub async fn is_manual(db: &Db, id: i64) -> bool {
+    let md = db.skill_file(id, "SKILL.md").await.ok().flatten();
+    md.is_some_and(|f| {
+        crate::format::split(&String::from_utf8_lossy(&f.content))
+            .0
+            .manual
+    })
 }
 
 /// What the 「/」 menu shows for one skill.
@@ -69,6 +89,8 @@ pub struct SlashEntry {
     pub description: String,
     /// What to type after the name (`argument-hint`).
     pub hint: String,
+    /// `invoke: manual`: the Bot never uses it unless the person types `/name`.
+    pub manual: bool,
 }
 
 /// The skills `bot` is offered, as the 「/」 menu lists them (FR-chat-6, FR-skill-15).
@@ -76,18 +98,14 @@ pub async fn slash_entries(db: &Db, bot: i64) -> Vec<SlashEntry> {
     let mut out = Vec::new();
     for s in offered(db, bot).await {
         let md = db.skill_file(s.id, "SKILL.md").await.ok().flatten();
-        let hint = md
-            .map(|f| {
-                crate::format::split(&String::from_utf8_lossy(&f.content))
-                    .0
-                    .argument_hint
-            })
-            .unwrap_or_default();
+        let meta = md.map(|f| crate::format::split(&String::from_utf8_lossy(&f.content)).0);
+        let (hint, manual) = meta.map_or_else(Default::default, |m| (m.argument_hint, m.manual));
         out.push(SlashEntry {
             id: s.id,
             name: s.name,
             description: s.description,
             hint,
+            manual,
         });
     }
     out
@@ -108,7 +126,25 @@ impl SkillsContext {
 
 impl PromptContext for SkillsContext {
     fn skills_index(&self, bot: i64) -> BoxFuture<'_, String> {
-        Box::pin(async move { index_of(&offered(&self.db, bot).await) })
+        Box::pin(async move {
+            let (mut manual, mut auto) = (Vec::new(), Vec::new());
+            for s in offered(&self.db, bot).await {
+                if is_manual(&self.db, s.id).await {
+                    manual.push(s);
+                } else {
+                    auto.push(s);
+                }
+            }
+            let mut out = index_of(&auto);
+            if !manual.is_empty() {
+                out.push_str(&format!(
+                    "\n{}\n{}",
+                    anybot_tools::MANUAL_MARK,
+                    index_of(&manual)
+                ));
+            }
+            out
+        })
     }
 }
 
@@ -188,6 +224,57 @@ mod tests {
         assert_eq!(ctx.skills_index(s.bot).await, "a: a 做法");
         assert_eq!(ctx.skills_index(s.bot).await, ctx.skills_index(s.bot).await);
         let _ = a;
+    }
+
+    // a manual skill is not in what the model reads, but the menu and the agent know it
+    #[tokio::test]
+    async fn a_manual_skill_is_kept_out_of_the_list_but_in_the_menu() {
+        let s = anybot_tools::test_support::setup("skills-manual", 0).await;
+        let save = |name: &str, md: &str| NewSkill {
+            id: None,
+            name: name.into(),
+            description: format!("{name} 做法"),
+            source: "manual".into(),
+            builtin_key: None,
+            note: String::new(),
+            files: vec![SkillFile::new("SKILL.md", md.as_bytes().to_vec())],
+        };
+        s.db.skill_save(save("a", "---\nname: a\ndescription: d\n---\nx"))
+            .await
+            .unwrap();
+        s.db.skill_save(save(
+            "m",
+            "---\nname: m\ndescription: d\ninvoke: manual\n---\nx",
+        ))
+        .await
+        .unwrap();
+        let ctx = SkillsContext::new(s.db.clone());
+        let index = ctx.skills_index(s.bot).await;
+        let (shown, manual) = anybot_tools::split_manual(&index);
+        assert_eq!(shown, "a: a 做法");
+        assert_eq!(manual, "m: m 做法");
+        let menu = slash_entries(&s.db, s.bot).await;
+        assert_eq!(
+            menu.iter().map(|e| e.manual).collect::<Vec<_>>(),
+            [false, true]
+        );
+    }
+
+    #[tokio::test]
+    async fn designing_bots_is_offered_only_to_a_bot_that_may_make_them() {
+        let s = anybot_tools::test_support::setup("skills-needs", 0).await;
+        crate::builtin::seed(&s.db).await.unwrap();
+        let ctx = SkillsContext::new(s.db.clone());
+        assert!(!ctx.skills_index(s.bot).await.contains("bot-designer"));
+        s.db.set_setting(
+            "bot.tools.manage",
+            anybot_store::Target::Bot(s.bot),
+            serde_json::json!(true),
+            "user",
+        )
+        .await
+        .unwrap();
+        assert!(ctx.skills_index(s.bot).await.contains("bot-designer"));
     }
 
     // FR-chat-6

@@ -9,6 +9,8 @@ mod cooldown;
 mod delegate;
 mod error;
 mod gateway;
+mod goal;
+mod goal_words;
 mod group;
 mod interject;
 mod jobs;
@@ -23,6 +25,7 @@ mod slots;
 mod title;
 mod turn;
 mod types_ts;
+mod verify_words;
 mod words;
 
 #[cfg(test)]

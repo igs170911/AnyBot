@@ -67,6 +67,10 @@ pub(super) const TABLE: &[(&str, &str)] = &[
         "trust.failed",
         "Not trusted: {why}. You can also add it yourself:",
     ),
+    (
+        "trust.still",
+        "the root is trusted, but this computer still does not accept the host's https certificate (an http:// address works too)",
+    ),
     ("trust.retry", "Try again"),
     ("trust.other", "Use another address"),
     ("tray.open", "Open AnyBot"),

@@ -5,6 +5,7 @@ import {
   guessPlatform,
   httpsAddress,
   httpsVersionOf,
+  macCommand,
   orderAddresses,
   shortFingerprint,
 } from "./https";
@@ -32,12 +33,25 @@ describe("https helpers", () => {
     expect(shortFingerprint(full)).toBe("SHA-256 00:01:02:…:1D:1E:1F");
   });
 
-  it("iphone_downloads_the_profile_others_the_certificate", () => {
-    expect(downloadFor("ios").href).toBe("/anybot-root.mobileconfig");
-    expect(downloadFor("ios").kind).toBe("mobileconfig");
-    for (const p of ["mac", "android", "windows"] as const) {
+  it("iphone_and_mac_download_the_profile_others_the_certificate", () => {
+    for (const p of ["ios", "mac"] as const) {
+      expect(downloadFor(p).href).toBe("/anybot-root.mobileconfig");
+      expect(downloadFor(p).kind).toBe("mobileconfig");
+    }
+    for (const p of ["android", "windows"] as const) {
       expect(downloadFor(p).href).toBe("/anybot-root.cer");
     }
+  });
+
+  it("the_mac_line_checks_the_fingerprint_before_trusting", () => {
+    const line = macCommand("http://10.0.0.25:7700", "ab:cd");
+    expect(line).toContain("curl -fsSLk http://10.0.0.25:7700/anybot-root.pem");
+    expect(line).toContain('= "AB:CD" ]');
+    // the trust step comes only after the check
+    expect(line.indexOf('"AB:CD"')).toBeLessThan(
+      line.indexOf("add-trusted-cert"),
+    );
+    expect(line).toContain("login.keychain-db");
   });
 
   it("builds_the_https_version_of_this_page", () => {

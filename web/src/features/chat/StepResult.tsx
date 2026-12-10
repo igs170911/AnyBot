@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { t } from "../../i18n";
 import { api } from "../../lib/api";
 import type { DiffDetail, StepLine } from "../../lib/chatTypes";
+import { codedText } from "../../lib/codedText";
 import { promptText } from "./stepPrompt";
 import "./stepResult.css";
 
@@ -75,16 +76,49 @@ function Prompt({ threadId, seq }: { threadId: number; seq: number }) {
   );
 }
 
-function Outcome({ step }: { step: StepLine }) {
+/** A result of which the page sent only the start: the rest is read when it is opened. */
+function useWholeResult(
+  step: StepLine,
+  threadId?: number | null,
+): string | null {
+  const [whole, setWhole] = useState<string | null>(null);
+  const { cut, seq } = step;
+  useEffect(() => {
+    if (!cut || !threadId) return;
+    let live = true;
+    api
+      .stepResult(threadId, seq)
+      .then((r) => live && setWhole(r.result))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [cut, threadId, seq]);
+  return whole ?? step.result;
+}
+
+function Outcome({
+  step,
+  threadId,
+}: {
+  step: StepLine;
+  threadId?: number | null;
+}) {
+  const result = useWholeResult(step, threadId);
   if (step.detail?.kind === "diff") return <Diff d={step.detail} />;
   if (step.state === "running") {
     return (
       <pre className="step-result" data-live>
-        {step.live || t("stepResult.waiting")}
+        {codedText(step.live) || t("stepResult.waiting")}
       </pre>
     );
   }
-  return step.result ? <pre className="step-result">{step.result}</pre> : null;
+  if (!result) return null;
+  return (
+    <pre className="step-result" data-cut={step.cut && result === step.result}>
+      {step.cut && result === step.result ? `${result}…` : result}
+    </pre>
+  );
 }
 
 /** What an opened step shows: a diff, the output so far, or the result, then its prompt. */
@@ -97,7 +131,7 @@ export function StepResult({
 }) {
   return (
     <>
-      <Outcome step={step} />
+      <Outcome step={step} threadId={threadId} />
       {threadId ? <Prompt threadId={threadId} seq={step.seq} /> : null}
     </>
   );

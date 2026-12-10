@@ -50,7 +50,7 @@ async fn kinds(s: &anybot_tools::test_support::Setup, kind: &str) -> Vec<serde_j
 
 /// The `gate.asked` events, waiting until at least one is stored: the card
 /// opens in memory a moment before its event is written.
-async fn asked(s: &anybot_tools::test_support::Setup) -> Vec<serde_json::Value> {
+pub(crate) async fn asked(s: &anybot_tools::test_support::Setup) -> Vec<serde_json::Value> {
     for _ in 0..200 {
         let found = kinds(s, "gate.asked").await;
         if !found.is_empty() {

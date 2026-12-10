@@ -2,7 +2,10 @@
 
 mod attach;
 #[cfg(test)]
+mod budget_tests;
+#[cfg(test)]
 mod cache_tests;
+mod screens;
 pub(crate) mod shots;
 mod steps;
 #[cfg(test)]
@@ -77,7 +80,16 @@ pub const RENDER_NOTE: &str = "【顯示方式】回答在聊天畫面用 Markdo
 標題、清單、表格、程式碼框（標上語言）、$行內數學$、$$區塊數學$$ 都會顯示。\
 畫圖用 ```mermaid（flowchart TD、sequenceDiagram、mindmap、gantt、stateDiagram-v2、classDiagram、pie），\
 心智圖也可以用 ```markmap 寫 Markdown 大綱，統計圖用 ```chart 寫 ECharts option 的 JSON；\
-不要用 ASCII 字元或方框符號畫圖。";
+不要用 ASCII 字元或方框符號畫圖。\
+回答要簡短：先用一到三句講結論，細節放後面。\
+要使用者選擇、比較、看數字或進度時，用 ```widget 放一段可以點的 HTML（可含 CSS、JS、SVG；不能連網），平常講話用文字。\
+一般標籤（h1～h3、p、table、button、input）已有 AnyBot 的樣式；button class=\"primary\" 是主要按鈕；顏色用 var(--ink)、--sub、--card、--line、--acc、--ok、--bad 這類主題變數。\
+現成元件：<ab-card title tone>、<ab-grid cols=\"3\">、<ab-stat label value delta>、<ab-badge tone>、<ab-progress value max label>、\
+<ab-steps><li done>…<li now>…</ab-steps>、<ab-tabs><section title>…</ab-tabs>、\
+<ab-choice title send=\"要送的字\">（點了就以使用者的訊息送給你）、\
+<ab-chart type=\"bar|line|pie|donut\" title>{\"labels\":[…],\"series\":[{\"name\":…,\"values\":[…]}]}</ab-chart>（圓餅用 \"values\"）。\
+自己寫的按鈕用 anybot.send(\"字\") 回話。\
+";
 
 fn push(out: &mut Vec<Message>, role: Role, text: String) {
     push_parts(out, role, vec![Part::Text(text)]);
@@ -220,6 +232,7 @@ fn build(
     }
     let mut calls = steps::Calls::default();
     let mut date = String::new();
+    let mut screens = screens::Screens::default();
     let this_turn = summary.is_some().then(|| steps::this_turn_tools(events));
     for e in events {
         if summary.as_ref().is_some_and(|s| e.seq < s.keep_from) {
@@ -240,6 +253,7 @@ fn build(
             }
         }
         match kind {
+            "mcp.app_context" => screens.note(e),
             "chat.user" => {
                 calls.flush(&mut out);
                 let mut parts = user_parts(e, files, replay.skills);
@@ -250,6 +264,7 @@ fn build(
                         _ => parts.insert(0, Part::Text("【使用者】".to_owned())),
                     }
                 }
+                parts.extend(screens.take());
                 if let Some(found) = carried.get(&e.seq).filter(|t| !t.trim().is_empty()) {
                     parts.push(Part::Text(crate::words::memory_found(found)));
                 }

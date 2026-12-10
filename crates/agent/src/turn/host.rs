@@ -142,10 +142,15 @@ impl Turn<'_> {
         let gate_call = self.gate_call_of(&call, ask);
         let gate = self.agent.toolbox().gate().clone();
         let mut stop = self.stop.clone();
-        let verdict = tokio::select! {
-            biased;
-            _ = stop.wait_for(|v| *v) => None,
-            v = gate.check(&gate_call) => Some(v),
+        // while a plan is written nothing that acts is allowed (/plan)
+        let refused = self.plan_refusal(&call.name, &ask.args);
+        let verdict = match refused {
+            Some(why) => Some(Verdict::Deny(why)),
+            None => tokio::select! {
+                biased;
+                _ = stop.wait_for(|v| *v) => None,
+                v = gate.check(&gate_call) => Some(v),
+            },
         };
         let (outcome, text, allowed) = match verdict {
             None => ("stopped", "stopped".to_owned(), false),
@@ -186,14 +191,15 @@ impl Turn<'_> {
     }
 
     /// The agent did something without asking. When the rules would have let
-    /// it run at once it is shown as a finished step (`true`); otherwise it
-    /// is shown as refused and the agent is stopped (`false`).
+    /// it run at once, or it only touched the agent's own working folder, it
+    /// is shown as a finished step (`true`); otherwise it is shown as refused
+    /// and the agent is stopped (`false`).
     async fn acted_allowed(&mut self, ask: &PermissionAsk) -> Result<bool> {
         let began = Instant::now();
         let call = self.host_call(ask);
         self.show_call(&call, ask).await?;
         let gate = self.agent.toolbox().gate().clone();
-        let allowed = gate.would_allow(&self.gate_call_of(&call, ask)).await;
+        let allowed = ask.own || gate.would_allow(&self.gate_call_of(&call, ask)).await;
         self.tracker
             .record(&call.name, &call.args_json, None, false);
         if allowed {
@@ -202,6 +208,7 @@ impl Turn<'_> {
             self.finished(&call, "done", "", began).await?;
         } else {
             let why = "the agent did this without asking, and the rules would not allow it unasked";
+            self.replies.guarded = true;
             self.finished(&call, "denied", why, began).await?;
         }
         Ok(allowed)

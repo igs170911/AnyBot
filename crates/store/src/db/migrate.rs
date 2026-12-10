@@ -260,6 +260,18 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0067_memory_vectors",
         sql: include_str!("../../migrations/0067_memory_vectors.sql"),
     },
+    Migration {
+        name: "0068_event_kind_indexes",
+        sql: include_str!("../../migrations/0068_event_kind_indexes.sql"),
+    },
+    Migration {
+        name: "0069_unverified_retry",
+        sql: include_str!("../../migrations/0069_unverified_retry.sql"),
+    },
+    Migration {
+        name: "0070_mcp",
+        sql: include_str!("../../migrations/0070_mcp.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.

@@ -29,7 +29,8 @@ export const system = {
     copied: "已複製路徑",
     total: "全部 {size}",
     loadFailed: "讀不到資料夾的大小",
-    database: "資料庫",
+    database: "資料庫（對話一直留；提示詞留 7 天、長的工具輸出 30 天後截短）",
+    browser: "Bot 的瀏覽器（登入狀態、網頁快取）",
     files: "檔案",
     outputs: "工具輸出、完整提示詞（留 30 天）",
     backups: "備份",
@@ -74,10 +75,8 @@ export const system = {
   },
   sandbox: {
     title: "指令沙盒",
-    landlock:
-      "指令在 Linux 的 Landlock 沙盒裡執行，讀不到也改不了「擋」規則列的檔案。",
-    sandbox_exec:
-      "指令在 macOS 的 sandbox-exec 沙盒裡執行，讀不到也改不了「擋」規則列的檔案。",
+    landlock: "指令在沙盒裡執行，讀不到也改不了「擋」規則列的檔案。",
+    sandbox_exec: "指令在 Mac 的沙盒裡執行，讀不到也改不了「擋」規則列的檔案。",
     missing: "這台沒有沙盒",
     missingHint:
       "這台電腦沒辦法把指令關在沙盒裡（例如舊的 Linux 核心）。「照規則」的 Bot 每個指令都會先問你；「全部放行」不受影響。",
@@ -94,6 +93,10 @@ export const system = {
     old: "太舊（{version}）",
     allHere: "需要的東西都有了",
     needRoot: "這些要管理員權限，請在終端機執行：",
+    password: "這台電腦的登入密碼",
+    passwordHint:
+      "LibreOffice 這類系統套件要管理員權限：輸入這台電腦的登入密碼，按「安裝」就幫你裝（密碼只用這一次，不會存下來）。",
+    orTerminal: "或自己在這台的終端機執行：",
     copy: "複製",
     copied: "已複製",
     failed: "沒裝成：{why}",
@@ -108,6 +111,8 @@ export const system = {
       atspi: "無障礙服務（AT-SPI）",
       python: "Python 3",
       python_libs: "技能的 Python 套件",
+      own_desktop: "Bot 自己的桌面（Xvfb）",
+      agent_sandbox: "外接 Agent 的沙盒",
       screen_driver: "螢幕操作底層",
     },
     why: {
@@ -117,6 +122,9 @@ export const system = {
       atspi: "沒有的話螢幕操作讀不到按鈕",
       python: "沒有的話技能的腳本不能跑",
       python_libs: "沒有的話 PDF、Excel、Word、PowerPoint 技能的腳本不能跑",
+      own_desktop: "沒有的話別的 Bot 在用螢幕時只能排隊等",
+      agent_sandbox:
+        "沒有的話 Codex 等外接 Agent 不能跑指令、也不能寫檔；按「安裝」輸入這台電腦的密碼就會打開",
       screen_driver: "沒有的話不能操作螢幕；按「安裝」會下載",
     },
   },
@@ -156,8 +164,13 @@ export const system = {
     rootFile: "AnyBot-根憑證.cer",
     fileNote: "（{file}）",
     ios: "iPhone／iPad",
-    mac1: "打開下載的檔案，加入「鑰匙圈存取」的「系統」",
-    mac2: "在鑰匙圈雙擊「AnyBot 根憑證」› 信任 › 選「永遠信任」",
+    mac1: "打開下載的 AnyBot.mobileconfig（會說「已下載描述檔」）",
+    mac2: "打開「系統設定」，搜尋「描述檔」，按兩下 AnyBot › 安裝，輸入這台 Mac 的密碼",
+    terminal: "會用終端機的話，也可以貼一行指令",
+    macCommand:
+      "打開「終端機」，貼上這一行按 Enter，再輸入這台 Mac 的登入密碼（看到 AnyBot: OK 就好了）",
+    copyCommand: "複製指令",
+    copiedCommand: "已複製",
     ios1: "設定 › 已下載描述檔 › 安裝",
     ios2: "設定 › 一般 › 關於本機 › 憑證信任設定 › 打開 AnyBot 根憑證的完整信任",
     android1: "設定 › 安全性 › 安裝憑證 › CA 憑證，選剛下載的檔案",

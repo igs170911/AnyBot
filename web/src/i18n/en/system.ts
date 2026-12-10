@@ -34,7 +34,9 @@ export const system: Messages["system"] = {
     copied: "Path copied",
     total: "{size} in all",
     loadFailed: "Can't read the folder sizes",
-    database: "Database",
+    database:
+      "Database (chats are kept; prompts 7 days, long tool output shortened after 30)",
+    browser: "The Bots' browser (logins, page cache)",
     files: "Files",
     outputs: "Tool output and full prompts (kept 30 days)",
     backups: "Backups",
@@ -99,6 +101,10 @@ export const system: Messages["system"] = {
     old: "Too old ({version})",
     allHere: "Everything AnyBot needs is here",
     needRoot: "These need administrator rights; run this in a terminal:",
+    password: "This computer's login password",
+    passwordHint:
+      "System packages such as LibreOffice need administrator rights: type this computer's login password and press Install (the password is used once and never kept).",
+    orTerminal: "Or run this in a terminal on this computer:",
     copy: "Copy",
     copied: "Copied",
     failed: "Not installed: {why}",
@@ -113,6 +119,8 @@ export const system: Messages["system"] = {
       atspi: "Accessibility service (AT-SPI)",
       python: "Python 3",
       python_libs: "Python packages for skills",
+      own_desktop: "A desktop of the Bot's own (Xvfb)",
+      agent_sandbox: "Sandbox for external agents",
       screen_driver: "Screen driver",
     },
     why: {
@@ -124,6 +132,10 @@ export const system: Messages["system"] = {
       python: "Without it skill scripts cannot run",
       python_libs:
         "Without them the PDF, Excel, Word and PowerPoint skill scripts cannot run",
+      own_desktop:
+        "Without it a Bot waits in line while another uses the screen",
+      agent_sandbox:
+        "Without it Codex and other external agents cannot run commands or write files; Install turns it on with this computer's password",
       screen_driver:
         "Without it the screen cannot be used; Install downloads it",
     },
@@ -164,8 +176,13 @@ export const system: Messages["system"] = {
     rootFile: "AnyBot-root-certificate.cer",
     fileNote: "({file})",
     ios: "iPhone / iPad",
-    mac1: "Open the downloaded file and add it to “System” in Keychain Access",
-    mac2: "In Keychain Access, double-click “AnyBot Root Certificate” › Trust › choose “Always Trust”",
+    mac1: "Open the downloaded AnyBot.mobileconfig (it says “Profile downloaded”)",
+    mac2: "Open System Settings, search for “Profiles”, double-click AnyBot › Install, and type this Mac’s password",
+    terminal: "If you use Terminal, one line does it too",
+    macCommand:
+      "Open Terminal, paste this line, press Enter, then type this Mac’s login password (done when it says AnyBot: OK)",
+    copyCommand: "Copy command",
+    copiedCommand: "Copied",
     ios1: "Settings › Profile Downloaded › Install",
     ios2: "Settings › General › About › Certificate Trust Settings › turn on full trust for the AnyBot root certificate",
     android1:

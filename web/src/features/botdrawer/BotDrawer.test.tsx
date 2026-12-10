@@ -8,13 +8,13 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../i18n";
+import { mkBot, stubBrowser } from "../../lib/chatKit.testutil";
 import { fakeApi } from "../../lib/fakeApi.testutil";
-import { mkBot, stubBrowser } from "../chat/chatKit.testutil";
 import { BotDrawer, BotDrawerButton } from "./BotDrawer";
 import { closeBotDrawer, openBotDrawer } from "./drawerStore";
 
 vi.mock("../../lib/eventStream", async (orig) =>
-  (await import("../chat/chatKit.testutil")).streamMock(await orig()),
+  (await import("../../lib/chatKit.testutil")).streamMock(await orig()),
 );
 
 let restore = () => {};
