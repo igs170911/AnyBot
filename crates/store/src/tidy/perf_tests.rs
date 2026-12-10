@@ -13,7 +13,9 @@ use crate::perf_fixture_tests::{copy_tree, db_bytes, grown};
 async fn perf_tidy_write_stall() {
     let dir = crate::test_support::temp_dir("perf-tidy");
     copy_tree(&grown(), &dir);
+    let opened = Instant::now();
     let db = Db::open(&dir).unwrap();
+    let open_took = opened.elapsed();
     let before = db_bytes(&dir);
     // a day of deletions: about two rows in five are gone, so the file has holes to give back
     let gone = db
@@ -29,15 +31,19 @@ async fn perf_tidy_write_stall() {
             let mut all = Vec::new();
             while rx.try_recv().is_err() {
                 let t = Instant::now();
-                let _ = db
-                    .append(NewEvent::new("note.perf", "system", "{}".to_owned()))
-                    .await;
+                db.append(NewEvent::new("memory.changed", "system", "{}".to_owned()))
+                    .await
+                    .unwrap();
                 let took = t.elapsed();
                 worst = worst.max(took);
                 all.push(took);
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
-            (worst, all.len())
+            let slow = all
+                .iter()
+                .filter(|d| **d >= Duration::from_millis(100))
+                .count();
+            (worst, all.len(), slow)
         })
     };
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -49,12 +55,14 @@ async fn perf_tidy_write_stall() {
     let tidy_took = t.elapsed();
     tokio::time::sleep(Duration::from_millis(200)).await;
     let _ = tx.send(());
-    let (worst, writes) = probe.await.unwrap();
+    let (worst, writes, slow) = probe.await.unwrap();
     println!(
-        "PERF tidy: start {} MB, after delete of {gone} rows {} MB, after tidy {} MB; \
-         tidy {tidy_took:?}; {writes} probe writes, worst {worst:?}; {out:?}",
+        "PERF tidy: open {open_took:?}; start {} MB, after delete of {gone} rows {} MB, after tidy {} MB (file {}, log {}); \
+         tidy {tidy_took:?}; {writes} probe writes, {slow} of them 100 ms or more, worst {worst:?}; {out:?}",
         before >> 20,
         churned >> 20,
-        db_bytes(&dir) >> 20
+        db_bytes(&dir) >> 20,
+        std::fs::metadata(dir.join("anybot.db")).map_or(0, |m| m.len()) >> 20,
+        std::fs::metadata(dir.join("anybot.db-wal")).map_or(0, |m| m.len()) >> 20
     );
 }

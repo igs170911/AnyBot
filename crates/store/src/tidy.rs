@@ -11,6 +11,7 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 
 use crate::Db;
+use crate::db::space;
 use crate::error::Result;
 
 const DAY_MS: i64 = 24 * 3600 * 1000;
@@ -32,6 +33,10 @@ const ROUNDS: usize = 40;
 const PACK_BYTES: i64 = 4 * 1024 * 1024;
 /// …and that is at least one part in this many.
 const PACK_PART: i64 = 4;
+/// Writes of the space going back per run (a megabyte each at most): the rest waits for the next hour.
+const RECLAIM_ROUNDS: usize = 1600;
+/// The log is copied into the file after this many of them, so it never grows big.
+const CHECKPOINT_EVERY: usize = 16;
 
 /// What one run removed.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +51,7 @@ pub struct Tidied {
     pub squeezed: usize,
     /// Bots deleted more than 30 days ago, removed for good.
     pub bots: usize,
-    /// Whether the file was packed.
+    /// Whether empty pages of the file were given back.
     pub packed: bool,
 }
 
@@ -141,6 +146,38 @@ fn pack_due(c: &Connection) -> Result<bool> {
 }
 
 impl Db {
+    /// Give the empty pages of the file back, a few megabytes per write: the writes of
+    /// everything else go between them, and the log is emptied as far as it can be
+    /// without waiting for a reader. Whether the file is in incremental mode is `db::space`'s
+    /// business: in another mode nothing goes back. How many pages went.
+    async fn reclaim(&self) -> Result<i64> {
+        let mut freed = 0;
+        for round in 1..=RECLAIM_ROUNDS {
+            let n = self.write(|c| space::reclaim_batch(c)).await?;
+            freed += n;
+            if n <= 0 {
+                break;
+            }
+            if round % CHECKPOINT_EVERY == 0 {
+                self.checkpoint("PASSIVE").await?;
+            }
+        }
+        if freed > 0 {
+            // the log is copied into the file bit by bit above, so little is left for this
+            self.checkpoint("TRUNCATE").await?;
+        }
+        Ok(freed)
+    }
+
+    /// Copy the log into the file (`mode` is the checkpoint's: `PASSIVE` never waits for a reader).
+    async fn checkpoint(&self, mode: &'static str) -> Result<()> {
+        self.write(move |c| {
+            c.query_row(&format!("PRAGMA wal_checkpoint({mode})"), [], |_| Ok(()))?;
+            Ok(())
+        })
+        .await
+    }
+
     /// Repeat one short write until it finds nothing more, at most [`ROUNDS`] times.
     async fn rounds<F>(&self, f: F) -> Result<usize>
     where
@@ -200,15 +237,7 @@ impl Db {
         out.bots = self.purge_deleted_bots(now_ms).await?;
         out.squeezed = self.rounds(|c| crate::pack::pack_old(c, BATCH)).await?;
         if self.read(pack_due).await? {
-            // packing writes the whole file through the log: empty the log too, or it
-            // stays as big as the file it just made smaller
-            self.write(|c| {
-                c.execute_batch("VACUUM")?;
-                c.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
-                Ok(())
-            })
-            .await?;
-            out.packed = true;
+            out.packed = self.reclaim().await? > 0;
         }
         Ok(out)
     }

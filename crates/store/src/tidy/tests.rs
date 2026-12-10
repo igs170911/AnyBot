@@ -258,3 +258,54 @@ async fn prompts_are_compressed_and_read_back_unchanged() {
         Tidied::default()
     );
 }
+
+// #688: the space of what was dropped goes back to the disk in small writes, other writes go between them
+#[tokio::test]
+async fn the_file_shrinks_in_small_steps_while_other_writes_go_on() {
+    let db = db("shrink");
+    for _ in 0..30 {
+        db.write(|c| {
+            let tx = c.transaction()?;
+            for turn in 0..100 {
+                tx.execute(
+                    "INSERT INTO events (at_ms, thread_id, turn_id, kind, actor, body, v)
+                     VALUES (?1, 1, ?2, 'step.prompt', 'bot', ?3, 1)",
+                    params![NOW - 9 * DAY_MS, turn, "p".repeat(6000)],
+                )?;
+            }
+            tx.commit()?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    }
+    let size = |db: &Db| std::fs::metadata(db.path()).map_or(0, |m| m.len());
+    db.write(|c| {
+        c.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
+        Ok(())
+    })
+    .await
+    .unwrap();
+    let full = size(&db);
+    assert!(full > 16 << 20, "{full}");
+    let other = {
+        let db = db.clone();
+        tokio::spawn(async move {
+            for _ in 0..20 {
+                db.append(crate::NewEvent::new(
+                    "memory.changed",
+                    "system",
+                    "{}".to_owned(),
+                ))
+                .await
+                .unwrap();
+            }
+        })
+    };
+    let out = db.tidy_events(NOW, DETAIL_CAP).await.unwrap();
+    other.await.unwrap();
+    assert!(out.packed);
+    assert_eq!(count(&db, "step.prompt").await, 0);
+    assert_eq!(count(&db, "memory.changed").await, 20);
+    assert!(size(&db) < full / 4, "{} of {full}", size(&db));
+}

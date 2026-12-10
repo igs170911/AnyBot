@@ -2,6 +2,7 @@
 
 mod disk;
 mod migrate;
+pub(crate) mod space;
 mod writer;
 
 #[cfg(test)]
@@ -47,6 +48,10 @@ impl Db {
         // a restore waiting for this start goes in before anything reads the file (FR-set-24)
         crate::backup::finish_restore(data_dir)?;
         let version = migrate::migrate(data_dir, &path, migrations)?;
+        // once, before anything else has the file: later upkeep gives space back in small steps
+        if let Err(e) = space::make_incremental(&path) {
+            eprintln!("could not switch the database to incremental space reclaim: {e}");
+        }
         let mut write_conn = Connection::open(&path)?;
         migrate::set_pragmas(&write_conn)?;
         crate::tasks::backfill(&mut write_conn)?;
