@@ -79,6 +79,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | 禁止 | `std::env::var`、`var_os`、`vars` | `clippy.toml` `disallowed-methods` |
 | Rust 測試 | `cargo test --workspace` 全過 | `Makefile` |
 | 依賴方向 | crate 之間只能照第九節「依賴方向」依賴（只看一般依賴，不看 dev-dependencies）；多一條邊就擋。改依賴方向要同一次改 `scripts/deps-allowed.json` 和第九節那行字 | `scripts/check-deps.mjs`、`scripts/deps-allowed.json` |
+| 迴圈核心大小 | `turn/machine.rs`＋`turn.rs` 合計最多 **500 行**（`wc -l`，含註解；NFR-loop-7）；超過就照職責拆成 `turn/<零件>.rs`，不准改算法。檔案清單和上限只寫在腳本裡 | `scripts/check-loop-core.mjs` |
 | 模組要有測試 | `crates/*/src` 裡超過 80 行、有函式的檔案，要有自己的 `#[cfg(test)]`、`名稱/tests.rs`／`名稱_tests.rs`，或 `crates/<c>/tests/` 裡有檔案提到它；舊的例外逐檔列在允許清單，只能減少（有了測試就要從清單刪掉） | `scripts/check-tests.mjs`、`scripts/test-allow.json` |
 | 網頁型別 | `tsc --noEmit`：strict、不准有沒用到的變數和參數 | `web/tsconfig.json` |
 | 網頁 lint | `biome check --error-on-warnings .`：Biome 建議規則全開、2 格空白縮排，警告也當錯誤 | `web/biome.json` |

@@ -26,6 +26,7 @@ make --no-print-directory file-size
 node scripts/check-i18n.mjs
 node scripts/check-tests.mjs
 node scripts/check-deps.mjs
+node scripts/check-loop-core.mjs
 
 if [ "$RUST" = 1 ]; then
   cargo fmt --all --check

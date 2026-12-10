@@ -739,7 +739,7 @@
     "FR-loop-14": "丟圖片、長對話首字慢這兩條路有程式沒測試",
     "FR-loop-15": "換模型後收起舊工具結果沒有測試；中途換備援不會收起",
     "NFR-loop-2": "整頁的驗法（每條 FR 有測試、全用假模型）；FR-loop-14、15 補齊後拿掉",
-    "NFR-loop-7": "靠審查：迴圈核心 machine.rs＋turn.rs 442 行、Phase 狀態機；沒有測試可證明",
+    "NFR-loop-7": "行數由 scripts/check-loop-core.mjs 在 check-fast 擋（machine.rs＋turn.rs ≤ 500）；「一個明確的狀態機」靠審查",
     "NFR-prov-7": "6 家 CLI 都沒有錄好的 ACP 往返和重播測試；要在裝了 CLI 的機器跑 acp-real-check.py --record",
     "NFR-sec-2": "主鑰匙和遮蔽用的明文一直在記憶體、沒有 zeroize；建議規格加例外（複查清單）",
     "FR-set-3": "管理頁不是照設定清單畫（botSettings.ts 手寫範圍）；等 wiki 103 砍設定後再做",
