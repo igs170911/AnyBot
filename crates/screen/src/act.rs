@@ -143,7 +143,9 @@ pub(crate) async fn aim(
             return Ok((seen, hit, to));
         }
     }
+    let before = s.numbers(ctx.bot_id);
     let seen = s.look_again(ctx).await?;
+    crate::stale::check(&before, &seen, args)?;
     let (hit, to) = both(&seen)?;
     Ok((seen, hit, to))
 }

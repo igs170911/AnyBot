@@ -43,6 +43,7 @@ mod redact;
 mod report;
 mod screen;
 mod shoot;
+mod stale;
 mod table;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;

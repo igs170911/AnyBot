@@ -36,3 +36,11 @@ pub fn sent_ok(url: &str) -> String {
 pub fn log_failed(why: &str) -> String {
     format!("已確認送出，但發文紀錄寫不進去（{why}）：同一篇不要再回，並告訴使用者。")
 }
+
+/// An element number whose element is gone or is now another one: nothing is clicked.
+pub fn stale_number(n: u32, was: &str, now: Option<&str>) -> String {
+    let now = now.map_or_else(|| "已經不見了".to_owned(), |w| format!("現在是「{w}」"));
+    format!(
+        "畫面變了，[{n}]（原本是「{was}」）{now}，所以什麼都沒有做（沒有點、沒有打字）。下面是現在的畫面和編號，照它再做一次。"
+    )
+}

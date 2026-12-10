@@ -15,5 +15,6 @@ mod post;
 mod provision;
 mod secure;
 mod see;
+mod stale;
 mod support;
 mod wait;

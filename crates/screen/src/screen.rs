@@ -376,6 +376,14 @@ impl Screen {
         (self.settle * chars / 20).min(self.settle * 6)
     }
 
+    /// The numbered elements this Bot was last given.
+    pub(crate) fn numbers(&self, bot: i64) -> View {
+        lock(&self.shared.tables)
+            .get(&bot)
+            .map(|t| t.view().clone())
+            .unwrap_or_default()
+    }
+
     /// The program that was in front when this Bot last looked.
     pub(crate) fn last_front(&self, bot: i64) -> Option<App> {
         lock(&self.shared.tables)
