@@ -119,7 +119,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 
 | 指令 | 做什麼 |
 |---|---|
-| `make hooks` | clone 後跑一次，裝 commit 前的檢查 |
+| `make hooks` | clone 後跑一次，裝 commit 前的檢查（pre-commit）和修 bug 附測試的檢查（commit-msg） |
 | `make check-fast` | 第五節的靜態關卡（不跑測試），**只跑動到的部分**（看不出來就整個專案跑 `make check-static`） |
 | `make check-full` | 靜態關卡加全部單元測試（Rust、vitest），整個專案全跑（不看動到什麼） |
 | `make check` | check-full，再加文件連結、doctest、沒用到的依賴、每條 FR 對到測試（單獨跑文件：`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`） |
