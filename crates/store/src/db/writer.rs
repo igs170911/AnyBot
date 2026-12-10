@@ -10,16 +10,31 @@ use crate::error::{Error, Result};
 
 type Job = Box<dyn FnOnce(&mut Connection) + Send>;
 
-/// Owner of the only write connection. The thread ends when this is dropped.
+/// Owner of the only write connection. Dropping it waits until the thread has finished the work
+/// already sent and closed the connection: a database file is never still open by an old writer
+/// once its `Db` is gone (a restore swaps the file and its log right after).
 #[derive(Debug)]
 pub(crate) struct Writer {
-    tx: mpsc::Sender<Job>,
+    tx: Option<mpsc::Sender<Job>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for Writer {
+    fn drop(&mut self) {
+        self.tx = None;
+        if let Some(t) = self.thread.take()
+            // the last `Db` can go away inside a job, on the writer thread itself
+            && t.thread().id() != std::thread::current().id()
+        {
+            let _ = t.join();
+        }
+    }
 }
 
 impl Writer {
     pub(crate) fn start(mut conn: Connection) -> Result<Self> {
         let (tx, rx) = mpsc::channel::<Job>();
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("anybot-db-writer".into())
             .spawn(move || {
                 while let Ok(job) = rx.recv() {
@@ -27,7 +42,10 @@ impl Writer {
                 }
             })
             .map_err(|e| Error::io("writer thread", e))?;
-        Ok(Self { tx })
+        Ok(Self {
+            tx: Some(tx),
+            thread: Some(thread),
+        })
     }
 
     pub(crate) async fn run<T, F>(&self, f: F) -> Result<T>
@@ -40,7 +58,8 @@ impl Writer {
             // The caller may have gone away; the write is still committed.
             let _ = done.send(f(conn));
         });
-        self.tx.send(job).map_err(|_| Error::WriterGone)?;
+        let tx = self.tx.as_ref().ok_or(Error::WriterGone)?;
+        tx.send(job).map_err(|_| Error::WriterGone)?;
         wait.await.map_err(|_| Error::WriterGone)?
     }
 }

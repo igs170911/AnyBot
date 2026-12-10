@@ -120,3 +120,40 @@ fn only_a_few_idle_connections_are_kept() {
     nested(&readers, MAX_IDLE + 3);
     assert_eq!(readers.idle.lock().unwrap().len(), MAX_IDLE);
 }
+
+// A restore swaps the database file and its log right after the old `Db` is dropped: an old
+// writer still closing then broke the new file ("disk I/O error" in a restore property test).
+#[test]
+fn dropping_the_writer_waits_until_the_work_sent_is_done() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let w = writer();
+    let done = Arc::new(AtomicBool::new(false));
+    let d = done.clone();
+    let job: super::Job = Box::new(move |_| {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        d.store(true, Ordering::SeqCst);
+    });
+    w.tx.as_ref().unwrap().send(job).unwrap();
+    drop(w);
+    assert!(done.load(Ordering::SeqCst));
+}
+
+#[test]
+fn the_writer_dropped_on_its_own_thread_does_not_wait_for_itself() {
+    use std::sync::{Arc, Mutex};
+    let slot = Arc::new(Mutex::new(Some(writer())));
+    let tx = slot.lock().unwrap().as_ref().unwrap().tx.clone().unwrap();
+    let (said, heard) = std::sync::mpsc::channel();
+    let s = slot.clone();
+    let job: super::Job = Box::new(move |_| {
+        drop(s.lock().unwrap().take());
+        said.send(()).unwrap();
+    });
+    tx.send(job).unwrap();
+    drop(tx);
+    heard
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .unwrap();
+    assert!(slot.lock().unwrap().is_none());
+}
