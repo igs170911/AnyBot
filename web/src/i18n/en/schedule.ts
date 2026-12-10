@@ -29,6 +29,7 @@ export const schedule: Messages["schedule"] = {
   dayNone: "Nothing planned for this day",
   more: "{n} more",
   tag: {
+    count: "{n} times",
     manual: "By hand",
     unchanged: "No change",
     unverified: "Not checked",

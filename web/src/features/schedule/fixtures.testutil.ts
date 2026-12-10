@@ -17,7 +17,7 @@ export function sched(over: Partial<Schedule> = {}): Schedule {
     paused_why: "",
     last_ms: null,
     planned: [],
-    planned_more: 0,
+    planned_days: [],
     ...over,
   };
 }

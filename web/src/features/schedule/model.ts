@@ -73,6 +73,15 @@ export function entries(cal: Calendar, t: T): Entry[] {
         kind: s.paused ? "paused" : "planned",
         tags: [],
       });
+  for (const s of cal.schedules)
+    for (const d of s.planned_days)
+      out.push({
+        key: `d${s.id}-${d.at_ms}`,
+        at: d.at_ms,
+        ...base(s.id),
+        kind: s.paused ? "paused" : "planned",
+        tags: [t("schedule.tag.count", { n: d.count })],
+      });
   return out.sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
 }
 

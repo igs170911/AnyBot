@@ -43,8 +43,8 @@ export type Schedule = {
   paused_why: string;
   last_ms: number | null;
   planned: number[];
-  /** Times past the ones listed in `planned`. */
-  planned_more: number;
+  /** A schedule that comes round too often to list: one line per day, with the first time of it and how many. */
+  planned_days: { at_ms: number; count: number }[];
 };
 
 /** A run on the calendar; `by` is schedule, manual, bot:<id>… */

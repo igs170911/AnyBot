@@ -19,6 +19,7 @@ export const schedule = {
   dayNone: "這一天沒有排定的事",
   more: "還有 {n} 個",
   tag: {
+    count: "共 {n} 次",
     manual: "手動",
     unchanged: "沒有變化",
     unverified: "沒驗證",
