@@ -377,6 +377,13 @@
   margin: 0;
 }
 
+/* a short line the Bot is writing while it works: faint, with the process, until it is clearly the answer */
+.reply-live {
+  margin: 0 0 var(--s1);
+  color: var(--sub);
+  font-size: var(--fs-caption);
+}
+
 /* 「看過程」 opened: what led to the answer, one under another */
 .process {
   display: flex;

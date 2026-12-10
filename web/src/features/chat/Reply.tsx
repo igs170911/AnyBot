@@ -117,6 +117,11 @@ export function Reply(props: {
           ) : null}
         </div>
       ) : null}
+      {parts.live ? (
+        <div className="reply-live" data-live>
+          <Markdown text={parts.live} streaming />
+        </div>
+      ) : null}
       {parts.answer ? (
         <div className="text">
           <Markdown
