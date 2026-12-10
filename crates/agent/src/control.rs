@@ -12,7 +12,7 @@ use crate::error::{Error, Result};
 use crate::looping::{
     Estimator, LoopSettings, boundary_seq, percent, recent_user, render, summarize,
 };
-use crate::projection::{Item, Status, project};
+use crate::projection::{Item, Status};
 use crate::prompt::{Files, Replay, build_messages_with};
 
 mod auto_resume;
@@ -49,10 +49,11 @@ impl Agent {
             return Err(Error::Busy);
         }
         self.recover(&thread).await?;
-        let events = self.db().thread_history(thread_id).await?;
-        match project(&events)
-            .into_iter()
-            .rfind(|i| !matches!(i, Item::Notice { .. } | Item::Margin { .. }))
+        match self
+            .newest_item(thread_id, |i| {
+                !matches!(i, Item::Notice { .. } | Item::Margin { .. })
+            })
+            .await?
         {
             Some(Item::Bot {
                 status: Status::Interrupted,

@@ -12,6 +12,8 @@ mod manage;
 mod open;
 mod search;
 #[cfg(test)]
+mod starts_tests;
+#[cfg(test)]
 mod tests;
 
 pub use calls::LastCall;
@@ -168,13 +170,21 @@ impl Db {
         limit: u32,
     ) -> Result<Vec<u64>> {
         self.read(move |conn| {
+            // one walk of the (thread, kind, seq) index per kind, newest first, not one of every event
             let mut stmt = conn.prepare_cached(
-                "SELECT seq FROM events
-                 WHERE thread_id = ?1 AND seq < ?2
-                   AND (kind IN ('chat.user', 'chat.imported')
-                        OR (kind = 'turn.started'
-                            AND (NOT json_valid(body)
-                                 OR json_extract(body, '$.regenerates') IS NULL)))
+                "SELECT seq FROM (
+                   SELECT seq FROM (SELECT seq FROM events
+                     WHERE thread_id = ?1 AND kind = 'chat.user' AND seq < ?2
+                     ORDER BY seq DESC LIMIT ?3)
+                   UNION ALL
+                   SELECT seq FROM (SELECT seq FROM events
+                     WHERE thread_id = ?1 AND kind = 'chat.imported' AND seq < ?2
+                     ORDER BY seq DESC LIMIT ?3)
+                   UNION ALL
+                   SELECT seq FROM (SELECT seq FROM events
+                     WHERE thread_id = ?1 AND kind = 'turn.started' AND seq < ?2
+                       AND (NOT json_valid(body) OR json_extract(body, '$.regenerates') IS NULL)
+                     ORDER BY seq DESC LIMIT ?3))
                  ORDER BY seq DESC LIMIT ?3",
             )?;
             let rows = stmt.query_map(params![thread_id, from_seq(before), limit], |r| {

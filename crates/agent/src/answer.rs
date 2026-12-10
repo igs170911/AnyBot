@@ -3,7 +3,7 @@
 
 use crate::agent::Agent;
 use crate::error::{Error, Result};
-use crate::projection::{Item, Status, project};
+use crate::projection::{Item, Status};
 
 /// How the last turn of a thread ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,8 +25,10 @@ impl Agent {
                 let _ = a.ended.subscribe().wait_for(|over| *over).await;
                 continue;
             }
-            let items = project(&self.db().thread_history(thread_id).await?);
-            let last = items.iter().rev().find_map(|i| match i {
+            let found = self
+                .newest_item(thread_id, |i| matches!(i, Item::Bot { .. }))
+                .await?;
+            let last = found.as_ref().and_then(|i| match i {
                 Item::Bot {
                     text,
                     status,
