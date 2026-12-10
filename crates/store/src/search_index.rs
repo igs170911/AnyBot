@@ -8,6 +8,8 @@ use crate::Result;
 
 /// The migration that makes the table, its triggers and fills it from the bodies kept as text.
 const MAKE: &str = "0075_event_search";
+/// The migration that puts the two triggers of a changed body into one (run after `MAKE`).
+const FIX: &str = "0079_search_one_update";
 
 /// Take the index out of the backup copy `conn` (its triggers too, or writing an event would
 /// fail), and give the space back.
@@ -20,6 +22,7 @@ pub(crate) fn drop_from(conn: &Connection) -> Result<()> {
          DROP TRIGGER IF EXISTS event_search_change;
          DROP TRIGGER IF EXISTS event_search_changed;
          DROP TRIGGER IF EXISTS event_search_gone;
+         DROP TRIGGER IF EXISTS event_search_update;
          DROP TABLE event_search;
          VACUUM;",
     )?;
@@ -30,11 +33,7 @@ pub(crate) fn drop_from(conn: &Connection) -> Result<()> {
 /// backup); whether it was built. Compressed bodies go in through `unpack_body`, as
 /// `pack::index_packed` puts them in when they are written.
 pub(crate) fn rebuild_if_missing(conn: &mut Connection, version: u32) -> Result<bool> {
-    let found = crate::db::MIGRATIONS
-        .iter()
-        .enumerate()
-        .find(|(_, m)| m.name == MAKE);
-    let Some((at, make)) = found else {
+    let Some((at, make)) = migration(MAKE) else {
         return Ok(false);
     };
     if (version as usize) <= at || has_index(conn)? {
@@ -49,8 +48,19 @@ pub(crate) fn rebuild_if_missing(conn: &mut Connection, version: u32) -> Result<
            AND typeof(body) = 'blob' AND unpack_body(body) IS NOT NULL",
         [],
     )?;
+    if let Some((_, fix)) = migration(FIX).filter(|(at, _)| (version as usize) > *at) {
+        tx.execute_batch(fix.sql)?;
+    }
     tx.commit()?;
     Ok(true)
+}
+
+/// Where the migration `name` is in the list, and the migration.
+fn migration(name: &str) -> Option<(usize, &'static crate::db::Migration)> {
+    crate::db::MIGRATIONS
+        .iter()
+        .enumerate()
+        .find(|(_, m)| m.name == name)
 }
 
 fn has_index(conn: &Connection) -> Result<bool> {

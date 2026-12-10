@@ -300,6 +300,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0078_unpacked_index",
         sql: include_str!("../../migrations/0078_unpacked_index.sql"),
     },
+    Migration {
+        name: "0079_search_one_update",
+        sql: include_str!("../../migrations/0079_search_one_update.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.
@@ -325,6 +329,8 @@ pub(crate) fn migrate(data_dir: &Path, db_path: &Path, migrations: &[Migration])
     let existed = db_path.exists();
     let conn = Connection::open(db_path)?;
     set_pragmas(&conn)?;
+    // a migration may read a body kept compressed (0079)
+    crate::pack::register(&conn)?;
     let old = user_version(&conn)?;
     let target = latest(migrations);
     if old > target {

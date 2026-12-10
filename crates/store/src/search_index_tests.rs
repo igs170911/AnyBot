@@ -84,4 +84,53 @@ async fn a_backup_leaves_the_index_out_and_a_restore_builds_it_again() {
         json!({ "id": "b", "name": "shell", "kind": "run", "args": { "command": "laterword" } });
     ev(&db, "tool.call", call).await;
     assert_eq!(found(&db, "laterword").await, before.0);
+    change_first_call(&db, "changedword").await;
+    assert_eq!(found(&db, "changedword").await, before.0);
+}
+
+async fn change_first_call(db: &Db, word: &str) {
+    let body = json!({ "id": "a", "name": "shell", "kind": "run", "args": { "command": word } });
+    let body = body.to_string();
+    db.write(move |c| {
+        Ok(c.execute(
+            "UPDATE events SET body = ?1 WHERE seq = (SELECT MIN(seq) FROM events WHERE kind = 'tool.call')",
+            [body],
+        )?)
+    })
+    .await
+    .unwrap();
+}
+
+// INV-event-8: a body changed after it was written is found by its new text. Before 0079 the
+// two triggers of a change ran newest first and the event fell out of the index; 0079 joins them
+// and puts back the events of the threads already changed.
+#[tokio::test]
+async fn a_changed_body_is_found_and_0079_repairs_what_was_lost() {
+    let dir = temp_dir("search-index-0079");
+    let before_fix = &crate::MIGRATIONS[..crate::MIGRATIONS.len() - 1];
+    assert_eq!(
+        before_fix.last().map(|m| m.name),
+        Some("0078_unpacked_index")
+    );
+    let db = Db::open_with(&dir, before_fix).unwrap();
+    ev(&db, "chat.user", json!({ "text": "start" })).await;
+    ev(&db, "turn.started", json!({})).await;
+    let call =
+        json!({ "id": "a", "name": "shell", "kind": "run", "args": { "command": "oldword" } });
+    ev(&db, "tool.call", call).await;
+    let task = found(&db, "oldword").await;
+    assert_eq!(task.len(), 1);
+    change_first_call(&db, "newword").await;
+    assert!(
+        found(&db, "newword").await.is_empty(),
+        "lost with the triggers of 0075"
+    );
+    drop(db);
+
+    let db = Db::open(&dir).unwrap();
+    assert_eq!(found(&db, "newword").await, task, "0079 puts it back");
+    assert!(found(&db, "oldword").await.is_empty());
+    change_first_call(&db, "thirdword").await;
+    assert_eq!(found(&db, "thirdword").await, task);
+    assert!(found(&db, "newword").await.is_empty());
 }
