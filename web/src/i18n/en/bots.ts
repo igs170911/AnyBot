@@ -21,6 +21,7 @@ export const bots: Messages["bots"] = {
   restoreFailed: "Could not restore it",
   newBot: "New Bot",
   deleted: "Deleted {name}",
+  daysLeft: "{n} days until it is removed for good",
   restore: "Restore",
   templatesFailed: "Could not load the templates",
   createFailed: "Could not create it",

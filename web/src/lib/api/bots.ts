@@ -13,6 +13,8 @@ export type Bot = {
   /** The rail section it sits in; null for none. */
   group_id: number | null;
   deleted: boolean;
+  /** Only for a deleted Bot: when it is removed for good. */
+  purge_at_ms?: number | null;
   /** `group` is a group chat: it has members and no model of its own. */
   kind: "bot" | "group";
   /** Group chat members in speaking order; empty for a Bot. */

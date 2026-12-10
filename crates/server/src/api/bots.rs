@@ -58,6 +58,7 @@ fn view(b: &Bot) -> Value {
         "kind": b.kind,
         "members": [],
         "deleted": b.deleted_ms.is_some(),
+        "purge_at_ms": b.deleted_ms.map(|d| d + anybot_store::BOT_KEEP_DELETED_DAYS * 86_400_000),
     })
 }
 

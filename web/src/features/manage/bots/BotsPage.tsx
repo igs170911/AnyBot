@@ -7,6 +7,7 @@ import { go } from "../../../lib/router";
 import { BotFilter } from "../../shell/BotFilter";
 import { FILTER_FROM, matchBots } from "../../shell/railState";
 import { BotPage } from "./BotPage";
+import { daysLeft } from "./daysLeft";
 import { NewBotDialog } from "./NewBotDialog";
 import "./bots.css";
 import { Button } from "../../../ui/Button";
@@ -80,6 +81,13 @@ function Grid({ openNew }: { openNew: boolean }) {
             <ListRow
               key={b.id}
               title={t("bots.deleted", { name: b.name })}
+              meta={[
+                b.purge_at_ms
+                  ? t("bots.daysLeft", {
+                      n: daysLeft(b.purge_at_ms, Date.now()),
+                    })
+                  : undefined,
+              ]}
               actions={
                 <RowActions
                   primary={{

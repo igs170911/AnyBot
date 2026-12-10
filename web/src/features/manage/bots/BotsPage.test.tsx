@@ -181,3 +181,18 @@ describe("BotsPage search", () => {
     expect(screen.queryByText("Bot3")).toBeNull();
   });
 });
+
+describe("BotsPage recently deleted", () => {
+  // FR-bot-11
+  it("shows_how_many_days_are_left", async () => {
+    fakeApi({
+      "GET /bots": (_b: unknown, _p: unknown, url: URL) => ({
+        bots: url.searchParams.get("deleted")
+          ? [{ ...BEN, purge_at_ms: Date.now() + 5 * 86_400_000 - 1000 }]
+          : [ANN],
+      }),
+    });
+    render(<BotsPage />);
+    expect(await screen.findByText(t("bots.daysLeft", { n: 5 }))).toBeTruthy();
+  });
+});

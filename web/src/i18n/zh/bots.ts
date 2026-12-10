@@ -20,6 +20,7 @@ export const bots = {
   restoreFailed: "復原不了",
   newBot: "新 Bot",
   deleted: "已刪除 {name}",
+  daysLeft: "還剩 {n} 天會永久刪除",
   restore: "復原",
   templatesFailed: "讀不到範本",
   createFailed: "建不起來",

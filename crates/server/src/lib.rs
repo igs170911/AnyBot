@@ -210,11 +210,12 @@ async fn hourly_file_cleanup(state: AppState) {
             .await
         {
             Ok(t) if t != anybot_store::Tidied::default() => eprintln!(
-                "tidied the events: {} text pieces, {} prompts, {} results shortened, {} prompts compressed{}",
+                "tidied the events: {} text pieces, {} prompts, {} results shortened, {} prompts compressed, {} deleted Bots removed{}",
                 t.chunks,
                 t.prompts,
                 t.results,
                 t.squeezed,
+                t.bots,
                 if t.packed { ", file packed" } else { "" }
             ),
             Ok(_) => {}
