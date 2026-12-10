@@ -63,7 +63,6 @@ export const oldImport = {
   step_secrets: "秘密",
   step_files: "產出檔案",
   progress: "{step}（{done}／{total}）",
-  done: "匯入完成",
   failed: "匯入失敗，已經全部撤銷：{why}",
   state_done: "完成",
   state_failed: "失敗",

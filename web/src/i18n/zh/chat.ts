@@ -31,7 +31,6 @@ export const chat = {
     count: "{n} 個步驟",
     process: "過程（{n} 個步驟）",
     running: "{n} 個執行中",
-    hide: "收起步驟",
     view: "看過程",
   },
   files: {
@@ -73,7 +72,6 @@ export const chat = {
     summary: "較早的對話已整理成摘要",
     original: "顯示原文",
     toBottom: "到最新",
-    summarize: "整理對話",
   },
   status: {
     failed: "沒送出去",
@@ -87,7 +85,6 @@ export const chat = {
     answering: "{name} 正在回答",
     answeringNth: "（{nth}/{total}）",
     decide: "等你決定",
-    running: "正在執行：{tool}",
     waitTurn: "排隊中，前面的對話結束就輪到這個",
     queuedText: "已排入「{text}」，{bot} 會在這一輪結束後看到",
     cancel: "取消",

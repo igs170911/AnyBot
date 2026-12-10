@@ -49,7 +49,6 @@ export const chat: Messages["chat"] = {
     summary: "Earlier messages were summarized",
     original: "Show the original",
     toBottom: "Go to the newest",
-    summarize: "Summarize chat",
   },
   status: {
     failed: "Not sent",
@@ -63,7 +62,6 @@ export const chat: Messages["chat"] = {
     answering: "{name} is answering",
     answeringNth: " ({nth}/{total})",
     decide: "Waiting for you",
-    running: "Running: {tool}",
     waitTurn: "Queued; this one goes next when the other chat finishes",
     queuedText: '"{text}" is queued; {bot} will see it after this round',
     cancel: "Cancel",
@@ -246,7 +244,6 @@ export const chat: Messages["chat"] = {
     count: "{n} steps",
     process: "How it got there ({n} steps)",
     running: "{n} running",
-    hide: "Hide steps",
     view: "See how",
   },
 };

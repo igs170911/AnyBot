@@ -100,7 +100,6 @@ export const flows = {
   port: "Drag a line from here",
   portYes: "Drag a line from Yes",
   portNo: "Drag a line from No",
-  line: "Line",
   duplicate: "Duplicate",
   remove: "Delete",
   settings: "Card settings",
@@ -167,7 +166,6 @@ export const flows = {
   go: "Continue",
   stoppedAt: "Interrupted at “{card}”",
   resume: "Resume",
-  started: "Started",
   noRuns: "No runs yet",
   by: {
     manual: "You",
