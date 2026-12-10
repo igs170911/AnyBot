@@ -49,9 +49,9 @@ pub struct OutputAsk {
     pub notify: bool,
     /// Keep it as a file of this Bot.
     pub save_as: Option<i64>,
-    /// The words (the card's text with 「{結果}」 filled in).
+    /// For the notification: the text with 「{結果}」 as the first line.
     pub text: String,
-    /// The whole result.
+    /// For the chat and the file: the text with 「{結果}」 as the whole result.
     pub result: String,
     /// Files handed on.
     pub files: Vec<String>,

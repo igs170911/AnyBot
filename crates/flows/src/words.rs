@@ -113,6 +113,18 @@ pub fn output_text(text: &str, result: &str) -> String {
         .replace(RESULT_MARK_EN, &first)
 }
 
+/// What an output card puts into a chat or a file: the card's words with the
+/// mark filled in with the whole result (no words: the result as it is).
+pub fn output_body(text: &str, result: &str) -> String {
+    if text.trim().is_empty() {
+        return result.to_owned();
+    }
+    let whole = result.trim_end();
+    text.trim()
+        .replace(RESULT_MARK, whole)
+        .replace(RESULT_MARK_EN, whole)
+}
+
 /// What goes on after a condition: the result, then the judge's reason.
 pub fn after_check(last: &str, why: &str) -> String {
     if why.trim().is_empty() {
@@ -219,6 +231,13 @@ mod tests {
             "好了：# 三則新聞"
         );
         assert_eq!(output_text("", "一行"), "一行");
+        // FR-wf-9: chat and file get the words with the whole result
+        assert_eq!(
+            output_body("好了：{結果}", "# 三則\n細節\n"),
+            "好了：# 三則\n細節"
+        );
+        assert_eq!(output_body("  ", "一行\n二行"), "一行\n二行");
+        assert_eq!(output_body("Done: {result}", "a\nb"), "Done: a\nb");
         assert_eq!(output_text("Done: {result}", "news"), "Done: news");
         assert_eq!(after_check("結果", "都有"), "結果\n\n判斷的理由：都有");
         assert_eq!(after_check("結果", ""), "結果");

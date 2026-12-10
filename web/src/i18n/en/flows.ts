@@ -120,7 +120,8 @@ export const flows = {
     outBotNone: "Not into a chat",
     notify: "Tell you",
     save: "Save as an output file",
-    outText: "Text (“{mark}” becomes the first line of the last result)",
+    outText:
+      "Text (“{mark}” becomes the first line of the last result in the notification, the whole result in the chat and the file)",
     resultWord: "result",
     files: "Files",
     addFiles: "Pick files",

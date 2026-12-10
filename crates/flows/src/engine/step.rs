@@ -157,7 +157,7 @@ impl Card {
             notify,
             save_as,
             text: words::output_text(text, &self.input),
-            result: self.input.clone(),
+            result: words::output_body(text, &self.input),
             files: self.files.clone(),
         };
         self.hands.output(out).await?;
