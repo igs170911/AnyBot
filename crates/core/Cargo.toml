@@ -16,4 +16,5 @@ serde_json = "1.0.145"
 thiserror = "2.0.21"
 
 [dev-dependencies]
-proptest = "=1.7.0"
+# property tests of the invariants (docs/INVARIANTS.md)
+proptest = "=1.11.0"

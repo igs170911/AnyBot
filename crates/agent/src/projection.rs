@@ -1,6 +1,8 @@
 //! The chat view as a projection of thread events.
 
 mod bot;
+#[cfg(test)]
+mod invariants_tests;
 mod steps;
 #[cfg(test)]
 mod tests;

@@ -4,6 +4,8 @@
 
 mod days;
 #[cfg(test)]
+mod invariants_tests;
+#[cfg(test)]
 mod tests;
 
 use anybot_core::Zone;

@@ -172,4 +172,37 @@ mod tests {
         assert_eq!(folder_name(".."), "bot");
         assert_eq!(folder_name(" 小幫手 "), "小幫手");
     }
+
+    use proptest::prelude::*;
+
+    proptest! {
+        // INV-path-1: a Bot's work folder is `~/AnyBot/<name>` with a name made of anything:
+        // the name is one plain folder, never empty, hidden or climbing out of `AnyBot`.
+        #[test]
+        fn a_folder_name_made_of_any_name_is_one_plain_folder(name in ".{0,30}") {
+            let n = folder_name(&name);
+            prop_assert!(!n.is_empty() && !n.starts_with('.'));
+            prop_assert!(!n.contains(['/', '\\']) && !n.chars().any(char::is_control));
+            let dir = Path::new("/h/u/AnyBot").join(&n);
+            prop_assert_eq!(dir.parent(), Some(Path::new("/h/u/AnyBot")));
+            prop_assert!(matches!(Path::new(&n).components().next_back(), Some(Component::Normal(_))));
+        }
+
+        // INV-path-2: whatever the model writes as a path, the real path is absolute and
+        // has no `.` or `..` left (so the gate and the tool judge the same plain path).
+        #[test]
+        fn a_resolved_path_is_absolute_and_plain(raw in "[a-z./~ -]{0,24}") {
+            let got = real_path(&raw, Path::new("/nonexistent-home/u"), Path::new("/nonexistent-home/u/AnyBot/B"));
+            prop_assert!(got.is_absolute());
+            prop_assert!(got.components().all(|c| matches!(c, Component::RootDir | Component::Normal(_))));
+        }
+
+        // INV-path-3: a relative path that never climbs (`..`) stays inside the work folder.
+        #[test]
+        fn a_path_that_does_not_climb_stays_in_the_work_folder(parts in prop::collection::vec("[a-z]{1,5}", 0..6)) {
+            let work = Path::new("/nonexistent-home/u/AnyBot/B");
+            let got = real_path(&parts.join("/"), Path::new("/nonexistent-home/u"), work);
+            prop_assert!(inside(&got, work, false), "{got:?}");
+        }
+    }
 }

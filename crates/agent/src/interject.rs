@@ -1,6 +1,8 @@
 //! Sending messages: straight in, queued behind the running turn, or at once.
 
 #[cfg(test)]
+mod invariants_tests;
+#[cfg(test)]
 mod tests;
 
 use anybot_store::{NewEvent, Thread};

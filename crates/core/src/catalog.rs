@@ -140,4 +140,39 @@ mod tests {
         assert_eq!(Lang::parse("en"), Lang::En);
         assert_eq!(Lang::parse("x"), Lang::ZhTw);
     }
+
+    // INV-lang-2
+    #[test]
+    fn no_key_is_written_twice_in_a_language_and_both_languages_fill_the_same_blanks() {
+        let pairs = [
+            (zh_tw::TABLE, en::TABLE),
+            (zh_tw_more::TABLE, en_more::TABLE),
+            (zh_tw_system::TABLE, en_system::TABLE),
+            (zh_tw_import::TABLE, en_import::TABLE),
+            (zh_tw_mcp::TABLE, en_mcp::TABLE),
+        ];
+        let holes = |v: &str| {
+            let mut found: Vec<String> = v
+                .split('{')
+                .skip(1)
+                .filter_map(|r| r.split_once('}').map(|(n, _)| n.to_owned()))
+                .filter(|n| {
+                    !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                })
+                .collect();
+            found.sort();
+            found
+        };
+        let (mut zh_keys, mut en_keys) = (
+            std::collections::HashSet::new(),
+            std::collections::HashSet::new(),
+        );
+        for (zh, en) in pairs {
+            for ((zk, zv), (ek, ev)) in zh.iter().zip(en.iter()) {
+                assert!(zh_keys.insert(*zk), "zh key twice: {zk}");
+                assert!(en_keys.insert(*ek), "en key twice: {ek}");
+                assert_eq!(holes(zv), holes(ev), "placeholders differ: {zk}");
+            }
+        }
+    }
 }

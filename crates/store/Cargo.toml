@@ -37,7 +37,8 @@ flate2 = "1.1.10"
 zstd = { version = "0.13.4", default-features = false }
 
 [dev-dependencies]
-proptest = "=1.7.0"
+# property and state-machine tests of the invariants (docs/INVARIANTS.md)
+proptest = "=1.11.0"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 
 [[bin]]

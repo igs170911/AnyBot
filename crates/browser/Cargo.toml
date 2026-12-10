@@ -32,4 +32,4 @@ anybot-core = { version = "0.1.0", path = "../core" }
 anybot-tools = { version = "0.1.0", path = "../tools", features = ["test-support"] }
 sha2 = "=0.10.9"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "fs"] }
-proptest = "=1.7.0"
+proptest = "=1.11.0"

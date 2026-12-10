@@ -129,4 +129,21 @@ mod tests {
         assert!(text(ValueRef::Blob(&[9, 1, 2])).is_err());
         assert!(text(ValueRef::Blob(&[DEFLATE, 0xff, 0xff])).is_err());
     }
+
+    use proptest::prelude::*;
+
+    proptest! {
+        // INV-event-6: a body read back is the body written, whichever way it was stored
+        // (text, or compressed), for any text.
+        #[test]
+        fn a_stored_body_reads_back_unchanged(
+            body in prop_oneof![".{0,200}", "(.{1,30}){40,120}"], kind in prop::sample::select(vec!["step.prompt", "chat.user", "tool.finished"]),
+        ) {
+            let back = match stored(kind, &body) {
+                Stored::Text(t) => t.to_owned(),
+                Stored::Packed(z) => text(ValueRef::Blob(&z)).map_err(|e| TestCaseError::fail(e.to_string()))?,
+            };
+            prop_assert_eq!(back, body);
+        }
+    }
 }

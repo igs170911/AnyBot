@@ -95,4 +95,68 @@ mod tests {
         assert_eq!(keep.len(), 3);
         assert!(keep.iter().all(|(_, w)| !w));
     }
+
+    use proptest::prelude::*;
+
+    fn newest_first(mut times: Vec<i64>) -> Vec<BackupInfo> {
+        times.sort_unstable_by(|a, b| b.cmp(a));
+        times
+            .into_iter()
+            .enumerate()
+            .map(|(n, at_ms)| BackupInfo {
+                path: PathBuf::from(format!("{n}.db")),
+                name: format!("{n}"),
+                at_ms,
+                bytes: 1,
+            })
+            .collect()
+    }
+
+    proptest! {
+        // INV-purge-1: whatever the backups are, the newest one is kept, what is kept is some
+        // of them in the same order, and each of the last 7 days that has one keeps its newest.
+        #[test]
+        fn the_newest_backups_are_never_pruned(times in prop::collection::vec(0i64..300 * DAY, 1..80)) {
+            let all = newest_first(times);
+            let keep = kept(&all, &|ms| ms.div_euclid(DAY));
+            prop_assert_eq!(&keep[0].0, &all[0]);
+            let names: Vec<usize> = keep.iter().filter_map(|(k, _)| all.iter().position(|a| a == k)).collect();
+            prop_assert_eq!(names.len(), keep.len());
+            prop_assert!(names.windows(2).all(|w| w[0] < w[1]));
+            let mut days: Vec<i64> = all.iter().map(|b| b.at_ms.div_euclid(DAY)).collect();
+            days.dedup();
+            for day in days.iter().take(DAYS_KEPT) {
+                let newest = all.iter().find(|b| b.at_ms.div_euclid(DAY) == *day);
+                prop_assert!(keep.iter().any(|(k, _)| Some(k) == newest), "day {day} lost its newest");
+            }
+        }
+
+        // INV-purge-2: the pruned set stays small: at most one backup per older day and per week,
+        // 7 days and 4 weeks (every backup of the newest day aside).
+        #[test]
+        fn pruning_keeps_one_per_day_and_week_and_no_more(times in prop::collection::vec(0i64..300 * DAY, 1..120)) {
+            let all = newest_first(times);
+            let keep = kept(&all, &|ms| ms.div_euclid(DAY));
+            let newest_day = all[0].at_ms.div_euclid(DAY);
+            let on_newest = keep.iter().filter(|(k, w)| !w && k.at_ms.div_euclid(DAY) == newest_day).count();
+            let mut day_list: Vec<i64> = keep.iter().filter(|(_, w)| !w).map(|(k, _)| k.at_ms.div_euclid(DAY)).filter(|d| *d != newest_day).collect();
+            let before = day_list.len();
+            day_list.dedup();
+            prop_assert_eq!(before, day_list.len(), "two backups of one older day");
+            let weeks: Vec<i64> = keep.iter().filter(|(_, w)| *w).map(|(k, _)| week_of(k.at_ms.div_euclid(DAY))).collect();
+            let uniq: std::collections::HashSet<_> = weeks.iter().collect();
+            prop_assert_eq!(uniq.len(), weeks.len());
+            prop_assert!(weeks.len() <= WEEKS_KEPT);
+            prop_assert!(keep.len() <= on_newest + DAYS_KEPT - 1 + WEEKS_KEPT);
+        }
+
+        // INV-purge-3: pruning what was already pruned removes nothing more.
+        #[test]
+        fn pruning_twice_is_the_same_as_once(times in prop::collection::vec(0i64..300 * DAY, 1..80)) {
+            let all = newest_first(times);
+            let once: Vec<BackupInfo> = kept(&all, &|ms| ms.div_euclid(DAY)).into_iter().map(|(k, _)| k).collect();
+            let twice: Vec<BackupInfo> = kept(&once, &|ms| ms.div_euclid(DAY)).into_iter().map(|(k, _)| k).collect();
+            prop_assert_eq!(once, twice);
+        }
+    }
 }

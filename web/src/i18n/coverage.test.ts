@@ -55,6 +55,7 @@ describe("t() coverage", () => {
     expect(bad).toEqual([]);
   });
 
+  // INV-lang-1
   it("both_languages_have_the_same_keys_and_the_same_placeholders", () => {
     const leaves = (o: object, p = ""): [string, string][] =>
       Object.entries(o).flatMap(([k, v]) =>

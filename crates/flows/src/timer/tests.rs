@@ -10,7 +10,7 @@ use super::fake::FakeClock;
 use super::{KIND, Timer};
 use crate::engine::{By, Flows};
 use crate::graph::Graph;
-use crate::test_support::{Fake, settled};
+use crate::test_support::{Fake, WAIT_STEPS, settled};
 
 const MIN: i64 = 60_000;
 const HOUR: i64 = 60 * MIN;
@@ -107,7 +107,7 @@ impl Rig {
     }
 
     async fn ended(&self, run: i64) {
-        for _ in 0..500 {
+        for _ in 0..WAIT_STEPS {
             if !self.flows.driving(run) {
                 return;
             }
@@ -147,7 +147,7 @@ async fn a_time_that_comes_starts_a_run_within_five_seconds() {
     // the timer running on its own wakes when the clock gets there
     r.timer.clone().spawn();
     r.clock.set(MON_8 + HOUR + DAY);
-    for _ in 0..500 {
+    for _ in 0..WAIT_STEPS {
         if r.runs().await.len() == 2 {
             return;
         }
@@ -348,4 +348,35 @@ async fn a_new_time_zone_moves_the_next_time() {
     // 09:00 in Tokyo is 08:00 in Taipei
     assert_eq!(job.next_ms, Some(MON_8 + DAY));
     assert_eq!(job.anchor_ms, MON_8);
+}
+
+use proptest::prelude::*;
+
+proptest! {
+    // INV-sched-7: with the clock moved to any moments (a restart, a night asleep, the same
+    // moment twice) and the timer asked each time, a due time starts exactly one run and a
+    // time that is not due starts none, and what the job says is next is always after now.
+    #[test]
+    fn each_due_time_starts_one_run_and_the_next_is_in_the_future(
+        steps in prop::collection::vec(0i64..3 * DAY, 1..8),
+    ) {
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()
+            .map_err(|e| TestCaseError::fail(e.to_string()))?;
+        rt.block_on(async {
+            let r = rig("inv-timer").await;
+            let (mut now, mut started) = (MON_8, 0usize);
+            for d in steps {
+                let before = r.db.job(KIND, r.flow).await.unwrap().and_then(|j| j.next_ms);
+                now += d;
+                r.clock.set(now);
+                r.timer.tick().await.unwrap();
+                let due = before.is_some_and(|t| t <= now);
+                started += usize::from(due);
+                prop_assert_eq!(r.runs().await.len(), started, "now {} next was {:?}", now, before);
+                let after = r.db.job(KIND, r.flow).await.unwrap().and_then(|j| j.next_ms);
+                prop_assert!(after.is_some_and(|t| t > now), "next {:?} not after {}", after, now);
+            }
+            Ok(())
+        })?;
+    }
 }

@@ -57,6 +57,7 @@ fn the_shipped_list_has_unique_numbers_and_every_step_has_sql() {
 }
 
 // What main shipped before each later merge stays a prefix of the list.
+// INV-migr-2
 #[test]
 fn shipped_steps_keep_their_place() {
     let names: Vec<&str> = MIGRATIONS.iter().map(|m| m.name).collect();
@@ -214,4 +215,60 @@ fn the_repair_step_brings_back_skipped_machine_tables() {
     let (dir2, db2) = paths("migrate-repair-whole");
     migrate(&dir2, &db2, MIGRATIONS).unwrap();
     assert_eq!(count(&db2, "machines"), 1);
+}
+
+/// The tables, indexes, triggers and views a database holds, as the SQL that made them.
+fn schema(db: &Path) -> Vec<String> {
+    let c = Connection::open(db).unwrap();
+    let mut st = c
+        .prepare(
+            "SELECT type || ' ' || name || ' ' || COALESCE(sql, '') FROM sqlite_master ORDER BY 1",
+        )
+        .unwrap();
+    st.query_map([], |r| r.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+// INV-migr-1: version N means the first N steps ran: stopping after any step and going on
+// later ends in the very same database as running them all at once.
+#[test]
+fn upgrading_from_any_version_ends_in_the_same_schema_as_a_new_database() {
+    let (dir, fresh) = paths("migr-fresh");
+    let last = migrate(&dir, &fresh, MIGRATIONS).unwrap();
+    assert_eq!(last as usize, MIGRATIONS.len());
+    let want = schema(&fresh);
+    for k in (0..MIGRATIONS.len())
+        .step_by(3)
+        .chain([MIGRATIONS.len() - 1])
+    {
+        let (dir, db) = paths("migr-prefix");
+        assert_eq!(migrate(&dir, &db, &MIGRATIONS[..k]).unwrap() as usize, k);
+        assert_eq!(
+            migrate(&dir, &db, MIGRATIONS).unwrap() as usize,
+            MIGRATIONS.len()
+        );
+        assert_eq!(schema(&db), want, "upgrade from version {k}");
+    }
+}
+
+// INV-migr-3: every migration file is in the list exactly once (a file left out would never run).
+#[test]
+fn every_migration_file_is_in_the_list_once() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    let mut files: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| {
+            e.unwrap()
+                .file_name()
+                .to_string_lossy()
+                .trim_end_matches(".sql")
+                .to_owned()
+        })
+        .collect();
+    files.sort();
+    let mut listed: Vec<String> = MIGRATIONS.iter().map(|m| m.name.to_owned()).collect();
+    listed.sort();
+    assert_eq!(files, listed);
 }

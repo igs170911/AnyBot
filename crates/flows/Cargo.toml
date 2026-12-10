@@ -18,6 +18,8 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros"] }
 
 [dev-dependencies]
+# property and state-machine tests of the invariants (docs/INVARIANTS.md)
+proptest = "=1.11.0"
 anybot-tools = { path = "../tools", features = ["test-support"] }
 chrono-tz = "=0.10.4"
 anybot-store = { path = "../store", features = ["test-support"] }

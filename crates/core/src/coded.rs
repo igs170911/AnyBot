@@ -70,4 +70,26 @@ mod tests {
         assert_eq!(flat(&nested), "a(x=b(n=1))");
         assert_eq!(flat("plain"), "plain");
     }
+
+    use proptest::prelude::*;
+
+    proptest! {
+        // INV-code-1: a coded string gives back exactly the code and the parameters it was
+        // made of, for any text (quotes, braces, `@i18n:` itself, non-ASCII), and ordinary text
+        // is never mistaken for a coded one.
+        #[test]
+        fn a_coded_string_always_decodes_to_what_it_was_made_of(
+            code in ".{0,12}", params in prop::collection::btree_map(".{0,8}", ".{0,16}", 0..4),
+            plain in ".{0,30}",
+        ) {
+            let pairs: Vec<(&str, &str)> = params.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+            let (got_code, got) = decode(&coded(&code, &pairs)).ok_or_else(|| TestCaseError::fail("not decoded"))?;
+            prop_assert_eq!(got_code, code);
+            let mut got = got;
+            got.sort();
+            let want: Vec<(String, String)> = params.into_iter().collect();
+            prop_assert_eq!(got, want);
+            prop_assert!(plain.starts_with(CODED_PREFIX) || decode(&plain).is_none());
+        }
+    }
 }
