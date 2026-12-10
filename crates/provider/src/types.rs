@@ -135,6 +135,22 @@ pub enum Thinking {
     Deep,
 }
 
+/// How many output tokens one model call may produce when the caller sets no
+/// limit (#686). An internal safety cap, not a user setting: the old AnyBot once
+/// wrote 131,072 tokens in one call. 32,000 is far above any normal answer
+/// and within what current models allow; an answer cut here is continued by
+/// the turn (see the agent's `MAX_CONTINUE`).
+pub const OUTPUT_CAP: u32 = 32_000;
+
+/// The cap for `model`: Claude 3 models allow only 4,096 output tokens.
+pub fn output_cap(model: &str) -> u32 {
+    if model.contains("claude-3") {
+        4096
+    } else {
+        OUTPUT_CAP
+    }
+}
+
 /// A request to a model.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {

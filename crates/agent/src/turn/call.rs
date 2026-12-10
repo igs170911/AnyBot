@@ -159,6 +159,10 @@ impl Turn<'_> {
             messages,
             tools: self.tool_defs(),
             thinking: thinking_of(&m.thinking),
+            // No limit here on purpose (#686): the OpenAI-compatible and Claude
+            // adapters cap every call themselves (`OUTPUT_CAP`) and the turn
+            // continues an answer cut by it. ACP (external) agents manage
+            // their own limits; nothing is sent to them.
             max_tokens: None,
             session: Some(self.session_key()),
             host: Some(link),

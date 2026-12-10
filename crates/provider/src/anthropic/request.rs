@@ -2,10 +2,7 @@
 
 use serde_json::{Value, json};
 
-use crate::types::{Message, Part, Request, Role, Thinking};
-
-/// Answer length when the caller gives none, not counting thinking.
-const DEFAULT_MAX_TOKENS: u32 = 4096;
+use crate::types::{Message, Part, Request, Role, Thinking, output_cap};
 
 fn budget(t: Thinking) -> Option<u32> {
     match t {
@@ -33,7 +30,8 @@ fn legacy(model: &str) -> bool {
 /// Thinking and effort for the level. New models: Fast lowers the effort,
 /// Balanced and Deep turn on adaptive thinking (with a readable summary) at
 /// medium and high effort. Old models: a fixed budget. `max_tokens` counts
-/// thinking too, so the budget is added on top of the answer length.
+/// thinking too and must stay above the budget: a cap (`OUTPUT_CAP`) larger
+/// than the budget already covers it, else the budget is added on top.
 fn apply_thinking(map: &mut serde_json::Map<String, Value>, req: &Request, wanted: u32) {
     let b = budget(req.thinking);
     if legacy(&req.model) {
@@ -177,7 +175,7 @@ pub fn body(req: &Request) -> Value {
         })
         .collect();
     let messages = mark_cache_tail(messages);
-    let wanted = req.max_tokens.unwrap_or(DEFAULT_MAX_TOKENS);
+    let wanted = req.max_tokens.unwrap_or_else(|| output_cap(&req.model));
     let mut body = json!({
         "model": req.model,
         "messages": messages,

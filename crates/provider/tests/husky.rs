@@ -48,6 +48,27 @@ fn weather() -> Tool {
     }
 }
 
+// #686: with no limit of its own the call is capped, and a normal answer still works
+#[tokio::test]
+#[ignore = "real husky; run by make check-all"]
+async fn real_husky_answers_normally_with_the_output_cap() {
+    let req = Request::ask(Husky::MODEL, "Reply with exactly one word: pong");
+    assert!(req.max_tokens.is_none(), "the cap is added by the adapter");
+    let events = run(&client(), &req).await;
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Error { .. })),
+        "{events:?}"
+    );
+    assert!(
+        text_of(&events).to_lowercase().contains("pong"),
+        "{events:?}"
+    );
+    assert!(
+        matches!(events.last(), Some(Event::Done { .. })),
+        "{events:?}"
+    );
+}
+
 // FR-prov-1
 #[tokio::test]
 #[ignore = "real husky; run by make check-all"]

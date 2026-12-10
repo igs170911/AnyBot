@@ -1,5 +1,6 @@
 //! The adapter for services that speak the OpenAI chat protocol.
 
+pub(crate) mod cap;
 mod credit;
 mod sse;
 
@@ -18,7 +19,8 @@ use crate::http::{Failure, http_failure, transport};
 use crate::lines::Lines;
 use crate::retry::{Backoff, MAX_RETRIES};
 use crate::timeouts::Timeouts;
-use crate::types::{Event, Message, Part, Request, Role, Thinking};
+use crate::types::{Event, Message, Part, Request, Role, Thinking, output_cap};
+use cap::Cap;
 pub use credit::Credit;
 use sse::{Parser, Step};
 
@@ -175,9 +177,6 @@ fn chat_body(req: &Request) -> Value {
         if let Some(e) = effort(req.thinking) {
             map.insert("reasoning_effort".into(), json!(e));
         }
-        if let Some(n) = req.max_tokens {
-            map.insert("max_tokens".into(), json!(n));
-        }
     }
     body
 }
@@ -230,6 +229,10 @@ impl OpenAi {
         {
             map.remove("reasoning_effort");
         }
+        // Every call is capped (#686); what this service takes is remembered.
+        let n = req.max_tokens.unwrap_or_else(|| output_cap(&req.model));
+        let known = cap::recall(&self.base, &req.model);
+        cap::apply(&mut body, known.map_or(Cap::Max(n), |c| c.with_limit(n)));
         let model = req.model.clone();
         tokio::spawn(async move { this.run(body, model, tx).await });
         rx
@@ -251,6 +254,16 @@ impl OpenAi {
             {
                 remember_refusal(&self.base, &model);
                 continue;
+            }
+            // The service refuses the cap: try the other name, then none (no retry used).
+            if f.names_cap && !sent {
+                let was = cap::current(&body);
+                if was != Cap::Off {
+                    let now = cap::next(was, &f.said);
+                    cap::apply(&mut body, now);
+                    cap::remember(&self.base, &model, now);
+                    continue;
+                }
             }
             let again = f.err.kind.retried_in_chat() && !sent && retry < MAX_RETRIES;
             if !again || tx.is_closed() {
