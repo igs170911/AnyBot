@@ -231,10 +231,37 @@ pub fn list_backups(dir: &Path) -> Vec<BackupInfo> {
 /// Remove the backups in `dir` that [`kept`] does not keep; how many went.
 /// `day_of` turns a time into this computer's day number.
 pub fn prune_backups(dir: &Path, day_of: &dyn Fn(i64) -> i64) -> usize {
+    remove_stale_parts(dir);
     let all = list_backups(dir);
     let keep = kept(&all, day_of);
     all.iter()
         .filter(|b| !keep.iter().any(|(k, _)| k.path == b.path))
         .filter(|b| std::fs::remove_file(&b.path).is_ok())
         .count()
+}
+
+/// A `.part` older than this is no backup being written any more.
+const PART_STALE: Duration = Duration::from_secs(6 * 3600);
+
+/// Remove what backups cut off half way left (the app was killed while one
+/// was written): a `.<name>.part` as big as the whole database, which the
+/// next backup never meets again because every backup has its own name.
+fn remove_stale_parts(dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for path in entries.flatten().map(|e| e.path()) {
+        let part = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with('.') && n.ends_with(".part"));
+        let stale = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|age| age > PART_STALE);
+        if part && stale {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
 }

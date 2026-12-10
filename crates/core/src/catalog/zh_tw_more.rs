@@ -253,6 +253,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.flow_engine_error", "執行出錯：{why}"),
     ("err.flow_bot_gone", "這個 Bot 已經不在了"),
     ("err.flow_bot_no_answer", "Bot 這一步沒有回答"),
+    (
+        "err.flow_bot_stopped",
+        "Bot 這一步停下來了：有人按了停止，或它在等人回答（核准、要不要繼續）太久沒人回",
+    ),
     ("err.flow_bot_failed", "Bot 這一步失敗：{why}"),
     ("err.flow_model_failed", "模型沒有回答：{why}"),
     ("flow.thread_title", "〔工作流〕{name} 第 {k} 步"),

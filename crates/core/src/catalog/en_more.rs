@@ -423,6 +423,10 @@ pub(super) static TABLE: &[(&str, &str)] = &[
     ("err.flow_engine_error", "The run went wrong: {why}"),
     ("err.flow_bot_gone", "This Bot is gone"),
     ("err.flow_bot_no_answer", "The Bot gave no answer"),
+    (
+        "err.flow_bot_stopped",
+        "The Bot stopped in this step: someone stopped it, or it waited too long for an answer (an approval, whether to go on)",
+    ),
     ("err.flow_bot_failed", "The Bot failed this step: {why}"),
     ("err.flow_model_failed", "The model gave no answer: {why}"),
     ("flow.thread_title", "[Workflow] {name} step {k}"),

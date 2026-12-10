@@ -49,3 +49,32 @@ async fn a_tab_does_not_say_headless() {
     assert_eq!(c.browser().display(), anybot_browser::Display::Own);
     c.end().await;
 }
+
+// open with another profile named goes to a tab of that profile: going on in
+// the current tab would open the page logged in as the other account
+#[tokio::test]
+async fn open_with_another_profile_named_uses_a_tab_of_that_profile() {
+    let Some(exe) = browser_or_skip("open_profile") else {
+        return;
+    };
+    let c = Call::new("open-profile", exe).await;
+    let site = Site::start().await;
+    let first = c
+        .run(json!({"action": "open", "url": site.url("index.html")}))
+        .await;
+    assert!(!first.is_error, "{}", first.text);
+    // given after the Bot's own profile exists, so it is not taken as the default
+    let db = &c.setup.db;
+    let shop = db.create_browser_profile("shop").await.unwrap();
+    db.set_browser_profile_bots(shop.id, vec![c.setup.bot])
+        .await
+        .unwrap();
+    let own = c.page().await.state().profile_id();
+    assert_ne!(own, shop.id);
+    let second = c
+        .run(json!({"action": "open", "url": site.url("index.html"), "profile": "shop"}))
+        .await;
+    assert!(!second.is_error, "{}", second.text);
+    assert_eq!(c.page().await.state().profile_id(), shop.id);
+    c.end().await;
+}

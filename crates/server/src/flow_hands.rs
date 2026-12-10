@@ -124,7 +124,7 @@ impl AgentHands {
         let text = match end {
             TurnEnd::Done(t) if !t.trim().is_empty() => t,
             TurnEnd::Done(_) => return Err(coded("flow_bot_no_answer", &json!({}))),
-            TurnEnd::Stopped => return Err(coded("flow_stopped", &json!({}))),
+            TurnEnd::Stopped => return Err(coded("flow_bot_stopped", &json!({}))),
             TurnEnd::Failed(why) => return Err(coded("flow_bot_failed", &json!({ "why": why }))),
         };
         let filter = FileFilter {

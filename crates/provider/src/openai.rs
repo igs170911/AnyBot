@@ -252,7 +252,7 @@ impl OpenAi {
                 remember_refusal(&self.base, &model);
                 continue;
             }
-            let again = f.err.kind == ErrorKind::Temporary && !sent && retry < MAX_RETRIES;
+            let again = f.err.kind.retried_in_chat() && !sent && retry < MAX_RETRIES;
             if !again || tx.is_closed() {
                 let _ = tx.send(Event::error(f.err)).await;
                 return;

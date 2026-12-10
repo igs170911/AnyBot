@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use anybot_store::BrowserProfile;
 use anybot_tools::{ToolContext, ToolOutput};
 use serde_json::{Value, json};
 
@@ -61,8 +62,10 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
     let url = normalize(raw).ok_or_else(|| Error::Other(words::BAD_URL.to_owned()))?;
     let profile = browser.profile_for(ctx, arg(args, "profile")).await?;
     let reuse = args.get("new_tab").and_then(Value::as_bool) != Some(true);
+    let named = arg(args, "profile").is_some_and(|n| !n.trim().is_empty());
     let page = match browser.page(ctx, int(args, "tab")).await {
-        Ok(p) if reuse || int(args, "tab").is_some() => p,
+        Ok(p) if int(args, "tab").is_some() => p,
+        Ok(p) if reuse && !other_profile(&p, &profile, named) => p,
         _ => browser.new_page(ctx, &profile).await?,
     };
     let wait = open_wait(browser).await;
@@ -83,6 +86,12 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
         text.push_str(&why);
     }
     Ok(ToolOutput::ok(text))
+}
+
+/// Whether `page` is in another profile than the one `open` was asked for by
+/// name: going on in it would open the page logged in as the wrong account.
+fn other_profile(page: &Page, wanted: &BrowserProfile, named: bool) -> bool {
+    named && page.state().profile_id() != wanted.id
 }
 
 async fn back(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<ToolOutput> {

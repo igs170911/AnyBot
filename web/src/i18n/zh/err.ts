@@ -344,6 +344,8 @@ export const err = {
   flow_engine_error: "執行出錯：{why}",
   flow_bot_gone: "這個 Bot 已經不在了",
   flow_bot_no_answer: "Bot 這一步沒有回答",
+  flow_bot_stopped:
+    "Bot 這一步停下來了：有人按了停止，或它在等人回答（核准、要不要繼續）太久沒人回",
   flow_bot_failed: "Bot 這一步失敗：{why}",
   flow_model_failed: "模型沒有回答：{why}",
   schedule_bad_span: "日曆一次最多看 62 天",
