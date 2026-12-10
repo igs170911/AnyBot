@@ -17,9 +17,8 @@ describe("needs", () => {
       "cjk_font",
       "screen_driver",
     ]);
-    expect(lacksNote(report, true)).toBe(
-      "缺：LibreOffice、中文字型（到 系統 › 這台電腦 安裝）",
-    );
+    // this computer's row has its own 「安裝」 button beside it (11911adc): no pointer to the system page
+    expect(lacksNote(report, true)).toBe("缺：LibreOffice、中文字型");
     expect(lacksNote(report, false)).toContain("在那台重跑一鍵安裝");
     expect(lacksNote({ items: [report.items[3]] }, false)).toBeNull();
     expect(lacksNote(undefined, true)).toBeNull();
