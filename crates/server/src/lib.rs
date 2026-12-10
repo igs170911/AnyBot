@@ -191,6 +191,23 @@ async fn peer_info(
     next.run(req).await
 }
 
+/// Skills deleted more than 30 days ago go for good, with their cache folders (FR-skill-22): the
+/// store kept a purge for this, but nothing called it, so deleted skills stayed forever.
+async fn purge_skills(state: &AppState) {
+    match state.db().skills_purge(anybot_memory::now_ms()).await {
+        Ok(ids) => {
+            let data = anybot_tools::paths::data_dir(state.db());
+            for id in &ids {
+                anybot_skills::cache::remove(&data, *id);
+            }
+            if !ids.is_empty() {
+                eprintln!("removed {} skills deleted more than 30 days ago", ids.len());
+            }
+        }
+        Err(e) => eprintln!("removing old deleted skills failed: {e}"),
+    }
+}
+
 /// Every hour: remove what was attached but never sent with a message
 /// and is more than a day old (FR-out-13), and large content (whole tool
 /// outputs and prompts) not used for 30 days (FR-act-6), and screenshots
@@ -224,6 +241,7 @@ async fn hourly_file_cleanup(state: AppState) {
         if let Err(e) = state.db().sweep_temp_files(anybot_store::TEMP_KEEP).await {
             eprintln!("cleaning old screenshots failed: {e}");
         }
+        purge_skills(&state).await;
         let db = state.db().clone();
         let _ = tokio::task::spawn_blocking(move || anybot_files::sweep_legacy_outputs(&db)).await;
         tokio::select! {
