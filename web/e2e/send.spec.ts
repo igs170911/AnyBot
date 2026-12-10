@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { answerNow, fakeService, login, makeBot, SCREENS } from "./helpers";
 
 const rail = (page: Page) => page.getByRole("navigation", { name: "側邊欄" });
 const box = (page: Page) => page.getByLabel("訊息");
@@ -43,7 +43,7 @@ test("bubble_shows_sending_then_queued_then_interjected", async ({
     await page.screenshot({ path: `${SCREENS}/bubble-sending.png` });
     hold = false;
     release();
-    await expect(page.locator(".reply .text")).toHaveText("第一段");
+    await expect(answerNow(page)).toHaveText("第一段");
 
     // a message sent the "after this turn" way while the Bot works is queued:
     // faint bubble and a row above the input
@@ -89,7 +89,7 @@ test("stop_puts_queued_text_back", async ({ page, context }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openChat(page, "停甲");
     await say(page, "慢慢說");
-    await expect(page.locator(".reply .text")).toHaveText("第一段");
+    await expect(answerNow(page)).toHaveText("第一段");
     for (const t of ["排隊甲", "排隊乙"]) {
       await box(page).fill(t);
       await box(page).press("Control+Enter");
@@ -127,7 +127,7 @@ test("tap_interjects_and_long_press_waits_for_the_turn", async ({
     await expect(page).toHaveURL(/#\/chat\/\d+\/\d+$/);
     await box(page).fill("慢慢說");
     await page.getByRole("button", { name: "送出" }).tap();
-    await expect(page.locator(".reply .text")).toHaveText("第一段");
+    await expect(answerNow(page)).toHaveText("第一段");
     // a tap while the Bot works cuts in
     await box(page).fill("慢一點");
     await page.getByRole("button", { name: "立刻插話" }).tap();
@@ -135,7 +135,7 @@ test("tap_interjects_and_long_press_waits_for_the_turn", async ({
     await expect(
       page.locator(".msg-row.user .bubble", { hasText: "慢一點" }),
     ).toBeVisible();
-    await expect(page.locator(".reply .text").last()).toHaveText("第一段");
+    await expect(answerNow(page)).toHaveText("第一段");
     await box(page).fill("長按送出");
     const b = await page
       .getByRole("button", { name: "立刻插話" })

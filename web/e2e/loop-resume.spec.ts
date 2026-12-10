@@ -7,7 +7,7 @@ import { loopBot, loopService, startCrashable } from "./loopHelpers";
 const DIR = path.resolve(import.meta.dirname, "../../target/e2e-loop-resume");
 
 // FR-chat-21, FR-loop-18
-test("a restart in the middle of a tool leaves the 繼續 card, and it goes on", async ({
+test("a restart in the middle of a tool goes on by itself, without running the tool again", async ({
   browser,
 }) => {
   rmSync(DIR, { recursive: true, force: true });
@@ -42,17 +42,16 @@ test("a restart in the middle of a tool leaves the 繼續 card, and it goes on",
     });
     const back = await ctx.newPage();
     await back.goto(`/#/chat/${bot}`);
-    const card = back.getByRole("region", { name: "被中斷" });
-    await expect(card).toContainText("這一輪被中斷了");
-    await expect(card).toContainText("這一步可能已經執行過：wait");
-    await back.waitForTimeout(500);
+    // a restart goes on with the work it cut off by itself (M4-25.1, FR-loop-17); the 繼續 card
+    // is only left after three cuts in a row (crates/agent/src/control/auto_resume.rs)
+    await expect(back.locator(".reply .text").last()).toContainText("做完了", {
+      timeout: 60_000,
+    });
     await back.screenshot({ path: `${SCREENS}/loop-resume-card.png` });
-    await card.getByRole("button", { name: "繼續" }).click();
-    await expect(back.locator(".reply .text").last()).toContainText("做完了");
     // the model was told the step may have run, and the tool was not run again
     expect(svc.seen.at(-1)?.results).toBe(1);
     expect(svc.seen.at(-1)?.toolOut).toContain("可能已經執行過");
-    await expect(card).toHaveCount(0);
+    await expect(back.getByRole("region", { name: "被中斷" })).toHaveCount(0);
   } finally {
     await ctx.close().catch(() => {});
     await server.kill();

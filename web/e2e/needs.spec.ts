@@ -88,7 +88,7 @@ test("the machines page says what each machine lacks", async ({
   });
   await page.goto("/#/manage/machines");
   await expect(page.getByTestId("lacks").first()).toHaveText(
-    "缺：LibreOffice、中文字型（到 系統 › 這台電腦 安裝）",
+    "缺：LibreOffice、中文字型",
   );
   await page.screenshot({ path: `${SCREENS}/needs-machines-1440.png` });
 });

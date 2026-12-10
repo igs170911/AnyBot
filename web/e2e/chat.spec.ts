@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  answers,
   fakeService,
   login,
   makeBot,
@@ -25,7 +26,7 @@ async function say(page: Page, text: string) {
   await box.press("Enter");
 }
 
-const reply = (page: Page) => page.locator(".reply .text");
+const reply = (page: Page) => answers(page);
 
 // FR-chat-12
 test("send_and_stream", async ({ page, context }) => {

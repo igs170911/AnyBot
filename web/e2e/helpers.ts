@@ -11,6 +11,26 @@ import {
   type Page,
 } from "@playwright/test";
 
+/** Whether a request to a fake model is a side one (title, summary, quick question, memory
+ * tidying), told by its output cap: those set a small one (≤ 3,000), while since #686 the turn
+ * itself carries the model's whole cap (32,000), so the cap merely being there says nothing.
+ * Both fake models use this, so neither can go back to "a cap means a title". */
+export function isAside(maxTokens: number | undefined): boolean {
+  return maxTokens !== undefined && maxTokens <= 8000;
+}
+
+/** The newest answer as it reads now: while it is still coming, a short one is in `.reply-live`
+ * (58ecf6a8: what a Bot says on the way is not shown as the answer yet); once done, in
+ * `.reply .text`. */
+export function answerNow(page: Page) {
+  return answers(page).last();
+}
+
+/** Every answer in the chat, each as it reads now (see [`answerNow`]). */
+export function answers(page: Page) {
+  return page.locator(".reply .reply-live, .reply .text");
+}
+
 export const PASSWORD = "e2e-password-123";
 export const SCREENS = path.resolve(
   import.meta.dirname,
@@ -152,7 +172,8 @@ export async function fakeService(
         max_tokens?: number;
         messages: { role: string; content: unknown }[];
       };
-      const answer = body.max_tokens === undefined;
+      const aside = isAside(body.max_tokens);
+      const answer = !aside;
       if (
         opts.fail ||
         (opts.failFirst ?? 0) > failed++ ||
@@ -167,7 +188,7 @@ export async function fakeService(
         return;
       }
       if (
-        body.max_tokens !== undefined &&
+        aside &&
         opts.tidy !== undefined &&
         JSON.stringify(body.messages).includes("整理一個 Bot 的長期記憶")
       ) {
@@ -177,7 +198,7 @@ export async function fakeService(
         res.end("data: [DONE]\n\n");
         return;
       }
-      if (body.max_tokens !== undefined) {
+      if (aside) {
         // a request for a thread title: answer at once, do not count it
         res.setHeader("Content-Type", "text/event-stream");
         res.write(chunk("測試標題"));

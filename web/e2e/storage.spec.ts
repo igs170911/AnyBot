@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
@@ -17,9 +18,10 @@ for (const [name, width, height] of [
     writeFileSync(`${DIR}/files/big.bin`, Buffer.alloc(3 * 1024 * 1024));
     // large content kept by hash (FR-act-3), counted with the tool output
     mkdirSync(`${DIR}/blobs/ab`, { recursive: true });
+    // random, so compressing the blobs (#687.2) cannot make it smaller
     writeFileSync(
       `${DIR}/blobs/ab/${"ab".repeat(32)}`,
-      Buffer.alloc(2 * 1024 * 1024),
+      randomBytes(2 * 1024 * 1024),
     );
     const server = await startServer(DIR);
     const ctx = await browser.newContext({

@@ -107,7 +107,7 @@ async function chatCases(page: Page, tag: string) {
   await input.fill("");
   // the send arrow's menu, with a queued line above the box
   await say("慢慢說");
-  await expect(page.locator(".reply .text").last()).toHaveText("第一段");
+  await expect(page.locator(".reply .reply-live")).toHaveText("第一段");
   await say("排隊的話", "Control+Enter"); // waits; plain Enter cuts in
   await expect(page.locator("p.queued")).toBeVisible();
   await page.getByLabel("訊息").fill("馬上改");

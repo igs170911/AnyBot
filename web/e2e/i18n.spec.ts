@@ -34,16 +34,16 @@ test("language_switch_shows_english_then_back_to_chinese", async ({
 
   await page.goto("/#/");
   await expect(page.getByRole("navigation", { name: "Sidebar" })).toBeVisible();
-  // the last line under each Bot is what earlier tests said in their chats,
-  // so it is left out; only the interface words must be English
+  // the last line under each Bot is what earlier tests said in their chats, and Bot and group
+  // names are what they named them (goal.spec makes 「要你處理Bot」), so both are left out; only
+  // the interface words must be English
   const rail = await page
     .getByRole("navigation", { name: "Sidebar" })
     .evaluate((nav) => {
       const copy = nav.cloneNode(true) as HTMLElement;
-      for (const el of copy.querySelectorAll(".last-line")) el.remove();
+      for (const el of copy.querySelectorAll(".last-line, .name")) el.remove();
       return copy.textContent;
     });
-  // Bot and group names are the user's own data; the interface words are not
   expect(rail).toContain("Manage");
   expect(rail).not.toMatch(/管理|你|沒有/);
   await page.screenshot({ path: `${SCREENS}/i18n-en-chat-home.png` });

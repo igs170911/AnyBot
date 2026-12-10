@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { fakeService, login, makeBot, SCREENS } from "./helpers";
+import { answerNow, fakeService, login, makeBot, SCREENS } from "./helpers";
 
 /** The five cut-off cases the user named, after the fix, and the option-A rail on a phone. */
 
@@ -106,7 +106,7 @@ test("send_menu_leaves_the_queued_line_alone", async ({ page, context }) => {
       await page.getByLabel("訊息").press("Enter");
     };
     await say("慢慢說");
-    await expect(page.locator(".reply .text")).toHaveText("第一段");
+    await expect(answerNow(page)).toHaveText("第一段");
     await page.getByLabel("訊息").fill("排隊的話");
     await page.getByLabel("訊息").press("Control+Enter");
     await expect(page.locator("p.queued")).toBeVisible();

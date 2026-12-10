@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  answers,
   fakeService,
   login,
   makeBot,
@@ -22,7 +23,7 @@ const answered = async (page: Page) => {
   });
 };
 
-const reply = (page: Page) => page.locator(".reply .text");
+const reply = (page: Page) => answers(page);
 
 async function openChat(page: Page, name: string) {
   await page.goto("/#/");

@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { BrowserContext } from "@playwright/test";
 import { expect } from "@playwright/test";
+import { isAside } from "./helpers";
 
 /** What the fake model sees of one request. */
 export type Seen = {
@@ -51,9 +52,7 @@ function look(b: Body): Seen {
     results: b.messages.filter((m) => m.role === "tool").length,
     toolOut: text("tool"),
     tools: (b.tools ?? []).map((t) => t.function.name),
-    // a title, summary or quick question sets a small cap (≤ 3,000); since #686 the main turn carries the
-    // model's whole output cap (32,000) too, so the cap being there says nothing
-    aside: b.max_tokens !== undefined && b.max_tokens <= 8000,
+    aside: isAside(b.max_tokens),
     stuck: last.includes("你卡住了"),
   };
 }
