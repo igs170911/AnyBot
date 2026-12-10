@@ -67,11 +67,12 @@ async fn a_backup_is_made_while_writing_goes_on() {
     let c = inspect(&made.info.path).unwrap();
     assert_eq!(c.version, db.schema_version());
     // nothing half-written is left behind
-    let names: Vec<String> = std::fs::read_dir(dir.join("backups"))
+    let mut names: Vec<String> = std::fs::read_dir(dir.join("backups"))
         .unwrap()
         .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
-    assert_eq!(names, ["anybot-a.db"]);
+    names.sort();
+    assert_eq!(names, ["anybot-a.db", "files"]);
 }
 
 // NFR-sys-14: the secret's value is not in the backup, only its sealed form
@@ -171,4 +172,72 @@ async fn the_last_backup_event_is_found() {
     db.append(note("other")).await.unwrap();
     let got = db.last_backup_event().await.unwrap().unwrap();
     assert_eq!(got.data.kind, "backup.failed");
+}
+
+// #687: a stored file is kept once however many backups need it, and goes when no backup needs it
+#[tokio::test]
+async fn backups_share_their_files_and_pruning_frees_what_no_backup_needs() {
+    let dir = temp_dir("backup-pool");
+    let db = Db::open(&dir).unwrap();
+    let (a, b) = (crate::files::sha_hex(b"one"), crate::files::sha_hex(b"two"));
+    put_file(&dir, &a, b"one");
+    let to = dir.join("backups");
+    let first = db.backup_into(&to, "1.db.zst").await.unwrap();
+    put_file(&dir, &b, b"two");
+    db.backup_into(&to, "2.db.zst").await.unwrap();
+    db.backup_into(&to, "3.db.zst").await.unwrap();
+    let pool = to.join("files");
+    assert_eq!(
+        std::fs::read_dir(&pool).unwrap().count(),
+        2,
+        "two files, three backups"
+    );
+    // the first one needed only `a`: it is cheaper than a copy with everything in it
+    assert_eq!(first.files, 1);
+    // the files of a pruned backup stay while another needs them; a file nobody lists
+    // goes once it has not been used for a while
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+    let age = |n: &str| {
+        std::fs::File::options()
+            .append(true)
+            .open(pool.join(n))
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+    };
+    std::fs::write(pool.join("beef"), b"orphan").unwrap();
+    age("beef");
+    age(&a);
+    age(&b);
+    // every backup is a day of its own here: all of them are kept, the orphan goes
+    assert_eq!(prune_backups(&to, &|ms| ms), 0);
+    assert!(!pool.join("beef").exists(), "nobody lists it");
+    assert!(pool.join(&a).exists() && pool.join(&b).exists());
+    // no backup left: nothing needs the files
+    std::fs::remove_file(to.join("1.db.zst")).unwrap();
+    std::fs::remove_file(to.join("2.db.zst")).unwrap();
+    std::fs::remove_file(to.join("3.db.zst")).unwrap();
+    prune_backups(&to, &|ms| ms);
+    assert_eq!(std::fs::read_dir(&pool).unwrap().count(), 0);
+}
+
+// the stale `.part` of a cut off backup includes the snapshot that was being compressed
+#[tokio::test]
+async fn a_cut_off_snapshot_is_removed_like_any_part() {
+    let dir = temp_dir("backup-snapshot-part");
+    let to = dir.join("backups");
+    std::fs::create_dir_all(&to).unwrap();
+    let snap = to.join(".anybot-1.db.zst.snapshot.part");
+    std::fs::write(&snap, b"half").unwrap();
+    let day_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+    std::fs::File::options()
+        .write(true)
+        .open(&snap)
+        .unwrap()
+        .set_modified(day_ago)
+        .unwrap();
+    assert_eq!(prune_backups(&to, &|_| 0), 0);
+    assert!(!snap.exists());
+    // and a snapshot or plain copy beside a backup is never listed as one
+    assert!(list_backups(&to).is_empty());
 }

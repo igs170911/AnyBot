@@ -43,7 +43,7 @@ pub(crate) async fn chosen_dir(db: &Db) -> PathBuf {
 /// use (FR-set-14), to the millisecond (a backup made just before a restore
 /// never takes the name of the one being restored).
 pub(crate) fn file_name(zone: &Zone, ms: i64) -> String {
-    format!("anybot-{}.db", zone.format(ms, "%Y-%m-%d-%H%M%S%3f"))
+    format!("anybot-{}.db.zst", zone.format(ms, "%Y-%m-%d-%H%M%S%3f"))
 }
 
 fn now_ms() -> i64 {

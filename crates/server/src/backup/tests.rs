@@ -54,9 +54,9 @@ fn names_sort_by_time_and_days_follow_the_calendar() {
     let a = file_name(&tp, 1_796_601_600_000);
     let b = file_name(&tp, 1_796_601_600_000 + 1);
     assert!(a < b, "{a} {b}");
-    assert_eq!(a, "anybot-2026-12-07-080000000.db");
+    assert_eq!(a, "anybot-2026-12-07-080000000.db.zst");
     assert_eq!(
         file_name(&Zone::UTC, 1_796_601_600_000),
-        "anybot-2026-12-07-000000000.db"
+        "anybot-2026-12-07-000000000.db.zst"
     );
 }

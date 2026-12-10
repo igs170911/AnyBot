@@ -163,16 +163,35 @@ async fn files_that_are_not_backups_are_refused() {
     write(&other, "PRAGMA user_version = 3; CREATE TABLE t (x);");
     assert_eq!(code(&other), "backup_not_anybot");
     let newer = dir.join("newer.db");
-    std::fs::copy(&made.info.path, &newer).unwrap();
+    export_portable(&made.info.path, &newer).unwrap();
     write(&newer, "PRAGMA user_version = 99999;");
     assert_eq!(code(&newer), "backup_too_new");
     let climbing = dir.join("climb.db");
-    std::fs::copy(&made.info.path, &climbing).unwrap();
+    export_portable(&made.info.path, &climbing).unwrap();
     write(
         &climbing,
         "INSERT INTO backup_files (name, data) VALUES ('../../x', x'00');",
     );
     assert_eq!(code(&climbing), "backup_broken");
+    // a compressed one that lists a name pointing elsewhere is refused the same way
+    let evil = dir.join("evil.db.zst");
+    packed::write(
+        &climbing,
+        &packed::Header {
+            at_ms: 1,
+            files: vec!["../../x".to_owned()],
+        },
+        &evil,
+    )
+    .unwrap();
+    assert!(inspect(&evil).is_err());
+    assert!(stage_restore(&dir, &evil, None).is_err());
+    // one cut off in the middle is refused, and nothing is staged
+    let bytes = std::fs::read(&made.info.path).unwrap();
+    let cut = dir.join("cut.db.zst");
+    std::fs::write(&cut, &bytes[..bytes.len() / 2]).unwrap();
+    assert_eq!(code(&cut), "backup_broken");
+    assert!(stage_restore(&dir, &cut, None).is_err());
     assert!(stage_restore(&dir, &climbing, None).is_err());
     assert!(!dir.join(RESTORE_DIR).join("ready").exists());
 }
@@ -218,4 +237,45 @@ async fn a_restore_keeps_this_computers_connection_settings() {
     assert_eq!(get("server.https").await, false);
     // everything else is the backup's
     assert_eq!(get("backup.time").await, "01:00");
+}
+
+// #687: a backup made before the compressed form (one plain file with its files in a table)
+// is still listed, checked and restored, and one made now goes back with its files from the pool
+#[tokio::test]
+async fn old_plain_backups_and_new_compressed_ones_both_restore() {
+    let dir = temp_dir("backup-both");
+    let db = Db::open(&dir).unwrap();
+    db.append(note("kept")).await.unwrap();
+    std::fs::create_dir_all(dir.join("files")).unwrap();
+    let name = crate::files::sha_hex(b"attached");
+    std::fs::write(dir.join("files").join(&name), b"attached").unwrap();
+    let to = dir.join("backups");
+    let made = db.backup_into(&to, "new.db.zst").await.unwrap();
+    assert!(is_compressed(&made.info.path));
+    let old = to.join("old.db");
+    export_portable(&made.info.path, &old).unwrap();
+    assert!(!is_compressed(&old));
+    let names: Vec<String> = list_backups(&to).into_iter().map(|b| b.name).collect();
+    assert_eq!(names.len(), 2);
+    assert!(names.contains(&"old.db".to_owned()) && names.contains(&"new.db.zst".to_owned()));
+    assert_eq!(
+        inspect(&old).unwrap().at_ms,
+        inspect(&made.info.path).unwrap().at_ms
+    );
+    db.append(note("later")).await.unwrap();
+    drop(db);
+    for backup in [&old, &made.info.path] {
+        std::fs::remove_file(dir.join("files").join(&name)).ok();
+        stage_restore(&dir, backup, None).unwrap();
+        assert!(finish_restore(&dir).unwrap());
+        assert!(dir.join("files").join(&name).exists());
+        let db = Db::open(&dir).unwrap();
+        assert_eq!(notices(&db).await.len(), 1);
+        drop(db);
+    }
+    // the pool is a copy: damaged there, the restore is refused and the data stays
+    std::fs::write(to.join("files").join(&name), b"attacheD").unwrap();
+    std::fs::remove_file(dir.join("files").join(&name)).unwrap();
+    assert!(stage_restore(&dir, &made.info.path, None).is_err());
+    assert!(!dir.join(RESTORE_DIR).join("ready").exists());
 }

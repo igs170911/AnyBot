@@ -10,7 +10,10 @@ use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
-use super::{FILES_DIR, FILES_TABLE, META_TABLE, file_name_ok, read_info, sync_dir, sync_file};
+use super::{
+    FILES_DIR, FILES_TABLE, META_TABLE, add_files, file_name_ok, packed, pool, read_info, sync_dir,
+    sync_file,
+};
 use crate::MIGRATIONS;
 use crate::error::{Error, Result};
 use crate::secrets::{FileSource, Key, KeySource};
@@ -63,10 +66,37 @@ fn has_table(conn: &Connection, name: &str) -> Result<bool> {
     Ok(got.is_some())
 }
 
+/// Whether `path` is a compressed backup (and not a plain SQLite file).
+pub fn is_compressed(path: &Path) -> bool {
+    packed::is_packed(path)
+}
+
+/// A scratch name beside `path`, for the plain copy of a compressed backup.
+fn plain_beside(path: &Path) -> PathBuf {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    path.with_file_name(format!(".{}.plain.part", name.unwrap_or_default()))
+}
+
 /// Check that `path` is an AnyBot backup this version can use: an intact
-/// SQLite file, with the AnyBot tables, not from a newer version, and with
-/// stored files whose names cannot point anywhere else.
+/// SQLite file (a compressed backup is decompressed to a scratch file beside
+/// it for that, and the scratch file removed), with the AnyBot tables, not
+/// from a newer version, and with stored files whose names cannot point
+/// anywhere else.
 pub fn inspect(path: &Path) -> Result<Candidate> {
+    if !packed::is_packed(path) {
+        return inspect_plain(path);
+    }
+    let header = packed::read_header(path)?.ok_or(Error::BadBackup("backup_not_db"))?;
+    let plain = plain_beside(path);
+    let checked = packed::unpack(path, &plain).and_then(|()| inspect_plain(&plain));
+    let _ = std::fs::remove_file(&plain);
+    checked.map(|c| Candidate {
+        at_ms: header.at_ms,
+        ..c
+    })
+}
+
+fn inspect_plain(path: &Path) -> Result<Candidate> {
     let conn =
         Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(not_db)?;
     let check: String = conn
@@ -124,15 +154,27 @@ fn modified_ms(path: &Path) -> i64 {
 /// under `files/`, and with `key` the master key that opens its secrets.
 /// The `ready` mark is written last, after everything is on the disk.
 pub fn stage_restore(data_dir: &Path, src: &Path, key: Option<&Key>) -> Result<()> {
-    inspect(src)?;
+    let compressed = packed::is_packed(src);
+    if !compressed {
+        inspect(src)?;
+    }
     let dir = data_dir.join(RESTORE_DIR);
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
     }
     std::fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
     let part = dir.join(format!("{DB_NAME}.part"));
-    std::fs::copy(src, &part).map_err(|e| Error::io(&part, e))?;
-    unpack_files(&part, &data_dir.join(FILES_DIR))?;
+    if compressed {
+        // decompressed beside the database first, and checked there, before anything is changed
+        packed::unpack(src, &part)?;
+        inspect_plain(&part)?;
+        let header = packed::read_header(src)?.ok_or(Error::BadBackup("backup_broken"))?;
+        let pool = pool::of(src.parent().unwrap_or(Path::new(".")));
+        pool::restore(&pool, &header.files, &data_dir.join(FILES_DIR))?;
+    } else {
+        std::fs::copy(src, &part).map_err(|e| Error::io(&part, e))?;
+        unpack_files(&part, &data_dir.join(FILES_DIR))?;
+    }
     keep_connection_settings(&data_dir.join(DB_NAME), &part)?;
     sync_file(&part)?;
     let db = dir.join(DB_NAME);
@@ -144,6 +186,23 @@ pub fn stage_restore(data_dir: &Path, src: &Path, key: Option<&Key>) -> Result<(
     std::fs::write(&ready, b"1").map_err(|e| Error::io(&ready, e))?;
     sync_file(&ready)?;
     sync_dir(&dir)
+}
+
+/// Write the backup `src` as one plain file at `to` that has its stored files in it (the form
+/// backups had before the pool): what a download is, so it can be restored on another computer.
+/// A backup that is already plain is copied.
+pub fn export_portable(src: &Path, to: &Path) -> Result<()> {
+    let Some(header) = packed::read_header(src)? else {
+        std::fs::copy(src, to).map_err(|e| Error::io(to, e))?;
+        return Ok(());
+    };
+    let pool = pool::of(src.parent().unwrap_or(Path::new(".")));
+    let made =
+        packed::unpack(src, to).and_then(|()| add_files(to, &pool, &header.files, header.at_ms));
+    if made.is_err() {
+        let _ = std::fs::remove_file(to);
+    }
+    made
 }
 
 /// Put this computer's values of [`KEEP_SETTINGS`] into the copy at `part`
