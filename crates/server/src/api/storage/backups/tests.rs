@@ -34,7 +34,7 @@ async fn back_up_now_list_and_download() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.text);
     let name = r.json["name"].as_str().unwrap().to_owned();
     assert!(
-        name.starts_with("anybot-") && name.ends_with(".db"),
+        name.starts_with("anybot-") && name.ends_with(".db.zst"),
         "{name}"
     );
     let r = c.get("/api/backups").await;
@@ -45,7 +45,15 @@ async fn back_up_now_list_and_download() {
     let res = c.open(&format!("/api/backups/file/{name}"), &[]).await;
     assert_eq!(res.status(), StatusCode::OK);
     let got = res.into_body().collect().await.unwrap().to_bytes();
-    assert_eq!(got.as_ref(), std::fs::read(&file).unwrap().as_slice());
+    // the download is one plain file that has its stored files in it, and no scratch file stays
+    assert!(got.starts_with(b"SQLite format 3\0"));
+    assert!(anybot_store::is_compressed(&file));
+    assert!(std::fs::read_dir(c.db.data_dir()).unwrap().all(|e| {
+        !e.unwrap()
+            .file_name()
+            .to_string_lossy()
+            .contains("download")
+    }));
     // only listed names: never a path
     let r = c.get("/api/backups/file/..%2F..%2Fanybot.db").await;
     assert_eq!(r.status, StatusCode::NOT_FOUND);

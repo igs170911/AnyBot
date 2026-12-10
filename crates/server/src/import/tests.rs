@@ -139,3 +139,23 @@ async fn an_old_bots_skill_selection_is_carried_over_by_name() {
     );
     assert!(db.skill_ticks_of_bot(other).await.unwrap().is_empty());
 }
+
+/// Builds the data folder the performance numbers are measured on: imports the old folder
+/// named in `target/perf-fixture/source.txt` into `target/perf-fixture/data` (a new folder).
+/// Run by hand: `cargo test -p anybot-server --release perf_fixture_build -- --ignored`.
+#[tokio::test]
+#[ignore = "builds the measurement fixture from a real old folder; run by hand"]
+async fn perf_fixture_build() {
+    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/perf-fixture");
+    let source = std::fs::read_to_string(base.join("source.txt")).unwrap();
+    let old = std::path::PathBuf::from(source.trim());
+    let data_dir = base.join("data");
+    assert!(!data_dir.exists(), "remove {data_dir:?} first");
+    let db = anybot_store::Db::open(&data_dir).unwrap();
+    let state = AppState::new(db.clone(), vault_of(&db));
+    let data = state.imports().read(state.db(), &old).await.unwrap();
+    let batch = state.db().import_start(&source_of(&old)).await.unwrap();
+    let mut job = Job::new(&state, batch, &source_of(&old), Lang::ZhTw);
+    job.all(&data).await.unwrap();
+    println!("imported: {:?}", job.report.counts);
+}

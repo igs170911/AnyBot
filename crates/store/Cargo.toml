@@ -32,6 +32,9 @@ sha1 = "=0.10.7"
 zeroize = "=1.9.2"
 # stored prompts are kept compressed; already in the build through server and screen
 flate2 = "1.1.10"
+# backups are written as one zstd file: about ten times faster than deflate at a better ratio, and
+# a frame of its own at the start (skipped by every reader) carries what pruning needs to know
+zstd = { version = "0.13.4", default-features = false }
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "time"] }

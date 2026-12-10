@@ -27,9 +27,13 @@ mod machines;
 mod mcp;
 mod memory;
 mod pack;
+#[cfg(test)]
+mod perf_fixture_tests;
 mod plan_usage;
 mod providers;
 mod push;
+#[cfg(test)]
+mod read_perf_tests;
 mod secrets;
 mod send_words;
 mod settings;
@@ -46,8 +50,8 @@ mod test_support;
 pub use attachments::{Attachment, image_mime};
 pub use auth::Device;
 pub use backup::{
-    BackupInfo, Candidate, DAYS_KEPT, Made, RESTORE_DIR, WEEKS_KEPT, finish_restore, inspect, kept,
-    list_backups, prune_backups, stage_restore,
+    BackupInfo, Candidate, DAYS_KEPT, Made, RESTORE_DIR, WEEKS_KEPT, export_portable,
+    finish_restore, inspect, is_compressed, kept, list_backups, prune_backups, stage_restore,
 };
 pub use blobs::{
     BLOB_DIR, BLOB_KEEP, BLOB_MIN, find_blob_in, get_blob_in, is_blob_hash, put_blob_in,

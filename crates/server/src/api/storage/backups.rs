@@ -80,14 +80,49 @@ async fn find(state: &AppState, name: &str) -> Result<PathBuf, ApiError> {
         .ok_or_else(|| ApiError::missing("backup_not_found"))
 }
 
+/// Removes the scratch file of a download when the download is over, however it ends.
+struct Scratch(Option<PathBuf>);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        if let Some(p) = &self.0 {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+/// What a download sends: a compressed backup needs the files kept beside it, which a
+/// person who takes it to another computer does not have, so it is sent as one plain
+/// file with its files in it (the form `restore` and `upload` always took).
+async fn portable(
+    state: &AppState,
+    path: PathBuf,
+    name: &str,
+) -> Result<(PathBuf, Scratch, String), ApiError> {
+    if !anybot_store::is_compressed(&path) {
+        return Ok((path, Scratch(None), name.to_owned()));
+    }
+    let tmp = state.db().data_dir().join(format!(".download-{name}.part"));
+    let (from, to) = (path, tmp.clone());
+    let made = tokio::task::spawn_blocking(move || anybot_store::export_portable(&from, &to))
+        .await
+        .map_err(|_| ApiError::internal())?;
+    let guard = Scratch(Some(tmp.clone()));
+    made.map_err(|_| ApiError::internal())?;
+    let shown = name.strip_suffix(".zst").unwrap_or(name).to_owned();
+    Ok((tmp, guard, shown))
+}
+
 async fn download(
     State(state): State<AppState>,
     Path(name): Path<String>,
 ) -> Result<Response, ApiError> {
     let path = find(&state, &name).await?;
+    let (path, scratch, name) = portable(&state, path, &name).await?;
     let (tx, rx) = tokio::sync::mpsc::channel::<std::io::Result<Bytes>>(4);
     std::thread::spawn(move || {
         use std::io::Read;
+        let _scratch = scratch;
         let mut f = match std::fs::File::open(&path) {
             Ok(f) => f,
             Err(e) => {
