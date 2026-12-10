@@ -1,5 +1,5 @@
 import { useT } from "../i18n";
-import { DAYS } from "../lib/api/schedule";
+import { DAYS, type Day } from "../lib/api/schedule";
 import {
   type Adv,
   type Basic,
@@ -157,6 +157,7 @@ function Advanced({
   ];
   return (
     <div className="rule-adv">
+      <MonthBy f={f} set={set} />
       <Select<Adv>
         label={t("schedule.form.advFreqLabel")}
         value={f.adv}
@@ -168,6 +169,55 @@ function Advanced({
           set({ adv, every: adv === "minutes" ? 30 : f.every })
         }
       />
+    </div>
+  );
+}
+
+const WEEKS = ["1", "2", "3", "4", "-1"] as const;
+
+/** 「進階」 of a monthly rule: a day number, or the nth (or last) weekday. */
+function MonthBy({
+  f,
+  set,
+}: {
+  f: RuleForm;
+  set: (p: Partial<RuleForm>) => void;
+}) {
+  const t = useT();
+  if ((f.adv === "none" ? f.basic : f.adv) !== "months") return null;
+  return (
+    <div className="rule-when-row">
+      <Select<"day" | "nth">
+        label={t("schedule.form.monthByLabel")}
+        value={f.monthBy}
+        options={(["day", "nth"] as const).map((v) => ({
+          value: v,
+          label: t(`schedule.form.monthBy.${v}`),
+        }))}
+        onChange={(monthBy) => set({ monthBy })}
+      />
+      {f.monthBy === "nth" ? (
+        <>
+          <Select<(typeof WEEKS)[number]>
+            label={t("schedule.form.nthWeek")}
+            value={String(f.nthWeek) as (typeof WEEKS)[number]}
+            options={WEEKS.map((v) => ({
+              value: v,
+              label: t(`schedule.form.nthWeeks.${v}`),
+            }))}
+            onChange={(v) => set({ nthWeek: Number(v) })}
+          />
+          <Select<Day>
+            label={t("schedule.form.days")}
+            value={f.nthDay}
+            options={DAYS.map((d) => ({
+              value: d,
+              label: t(`schedule.wd.${d}`),
+            }))}
+            onChange={(nthDay) => set({ nthDay })}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

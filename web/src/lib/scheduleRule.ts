@@ -56,6 +56,11 @@ export type RuleForm = {
   days: Day[];
   monthDay: number;
   month: number;
+  /** Monthly on a day number or on the nth weekday (「進階」). */
+  monthBy: "day" | "nth";
+  /** 1 to 4, or -1 for the last. */
+  nthWeek: number;
+  nthDay: Day;
 };
 
 const WORKDAYS: Day[] = ["mo", "tu", "we", "th", "fr"];
@@ -72,6 +77,9 @@ export function newRuleForm(now: number): RuleForm {
     days: [dayOf(now)],
     monthDay: d.getDate(),
     month: d.getMonth() + 1,
+    monthBy: "day",
+    nthWeek: 1,
+    nthDay: dayOf(now),
   };
 }
 
@@ -80,6 +88,7 @@ export function fieldsOf(f: RuleForm): {
   date: boolean;
   days: boolean;
   monthDay: boolean;
+  monthNth: boolean;
   month: boolean;
   every: boolean;
   time: boolean;
@@ -88,7 +97,8 @@ export function fieldsOf(f: RuleForm): {
   return {
     date: k === "once",
     days: k === "weeks",
-    monthDay: k === "months" || k === "years",
+    monthDay: k === "years" || (k === "months" && f.monthBy === "day"),
+    monthNth: k === "months" && f.monthBy === "nth",
     month: k === "years",
     every: f.adv !== "none" && f.adv !== "workdays" && f.adv !== "years",
     time: k !== "minutes",
@@ -121,8 +131,17 @@ export function ruleOf(f: RuleForm): Rule {
       return { freq: "days", time };
     case "weeks":
       return { freq: "weeks", days: f.days, time };
-    case "months":
-      return { freq: "months", day: f.monthDay, time };
+    case "months": {
+      const every = f.every > 1 ? { every: f.every } : {};
+      if (f.monthBy === "nth")
+        return {
+          freq: "months",
+          ...every,
+          nth: { week: f.nthWeek, day: f.nthDay },
+          time,
+        };
+      return { freq: "months", ...every, day: f.monthDay, time };
+    }
   }
 }
 
@@ -153,7 +172,14 @@ export function formOf(r: Rule, now: number): RuleForm {
       };
     }
     case "months":
-      return { ...f, basic: "months", monthDay: r.day ?? f.monthDay };
+      return {
+        ...f,
+        basic: "months",
+        monthDay: r.day ?? f.monthDay,
+        ...(r.nth
+          ? { monthBy: "nth" as const, nthWeek: r.nth.week, nthDay: r.nth.day }
+          : {}),
+      };
     case "years":
       return {
         ...f,
