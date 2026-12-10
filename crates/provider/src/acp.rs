@@ -2,6 +2,8 @@
 //! Protocol, used here for chatting only (level C).
 
 mod auth;
+#[cfg(test)]
+mod bug_props_tests;
 mod client;
 mod command;
 mod handshake;

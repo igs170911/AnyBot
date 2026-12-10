@@ -291,6 +291,7 @@ dependencies = [
  "anybot-tools",
  "base64 0.22.1",
  "futures-util",
+ "proptest",
  "rand_core 0.6.4",
  "rcgen",
  "rustls",

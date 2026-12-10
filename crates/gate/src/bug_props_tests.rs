@@ -80,3 +80,45 @@ proptest! {
         prop_assert_eq!(j.outcome, Outcome::Ask);
     }
 }
+
+mod classify {
+    use super::super::anybot::{Kind, classify};
+    use proptest::prelude::*;
+    use serde_json::json;
+
+    const SAFE: [&str; 10] = [
+        "bots",
+        "groups",
+        "memory",
+        "tasks",
+        "threads",
+        "face-presets",
+        "files",
+        "schedule",
+        "search",
+        "usage",
+    ];
+
+    proptest! {
+        // bug: 3e24df1f
+        #[test]
+        fn a_request_that_is_not_on_the_safe_list_is_a_loosening_so_a_new_route_is_asked_about_by_default(
+            first in "[a-z]{3,10}", rest in proptest::collection::vec("[a-z0-9]{1,5}", 0..3),
+            method in prop_oneof![Just("POST"), Just("PUT"), Just("PATCH"), Just("DELETE")],
+        ) {
+            prop_assume!(!SAFE.contains(&first.as_str()) && !["settings", "skills", "push", "gate", "manage"].contains(&first.as_str()));
+            let path = format!("/{first}/{}", rest.join("/"));
+            prop_assert_eq!(classify(method, &path, &json!({})), Kind::Loosen, "{} {}", method, path);
+        }
+
+        // bug: 3e24df1f
+        #[test]
+        fn a_read_is_always_a_read_and_a_plain_change_to_a_safe_family_is_not_a_loosening(
+            family in prop_oneof![Just("memory"), Just("tasks"), Just("schedule"), Just("usage"), Just("search")],
+            id in 0u32..1000,
+        ) {
+            prop_assert_eq!(classify("GET", &format!("/{family}/{id}"), &json!({})), Kind::Read);
+            prop_assert_eq!(classify("PUT", &format!("/api/{family}/{id}/"), &json!({})), Kind::Change);
+        }
+    }
+}

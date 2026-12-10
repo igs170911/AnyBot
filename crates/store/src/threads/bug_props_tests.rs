@@ -56,3 +56,43 @@ fn the_preview_line_is_the_first_line_with_words_whatever_blank_lines_come_first
         prop_assert_eq!(mine.map(|a| a.line.as_str()), Some(want.as_str()));
     });
 }
+
+// bug: a7c283f9
+#[test]
+fn the_tool_a_bot_used_last_is_read_from_the_newest_call_of_the_conversation_whatever_else_happened()
+ {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let n = std::cell::Cell::new(0u32);
+    proptest!(ProptestConfig::with_cases(24), |(
+        calls in proptest::collection::vec((1i64..3, prop_oneof![Just("browser"), Just("computer"), Just("shell")], "[a-z]{0,4}"), 0..12),
+    )| {
+        n.set(n.get() + 1);
+        let db = Db::open(&temp_dir(&format!("last-calls-prop{}", n.get()))).unwrap();
+        let got = rt.block_on(async {
+            let mut seqs = Vec::new();
+            for (thread, name, arg) in &calls {
+                let body = serde_json::json!({ "id": "c", "name": name, "args": { "action": arg } }).to_string();
+                let mut e = NewEvent::new("tool.call", "bot", body);
+                e.thread_id = Some(*thread);
+                seqs.push(db.append(e).await.unwrap());
+            }
+            let mut out = Vec::new();
+            for thread in 1..3 {
+                out.push(db.last_calls(thread, &["browser", "computer"]).await.unwrap());
+            }
+            (out, seqs)
+        });
+        let (out, seqs) = got;
+        for (i, thread) in (1i64..3).enumerate() {
+            for name in ["browser", "computer"] {
+                let want = calls.iter().enumerate().rev().find(|(_, c)| c.0 == thread && c.1 == name).map(|(k, _)| seqs[k]);
+                let found = out[i].iter().find(|c| c.name == name).map(|c| c.seq);
+                prop_assert_eq!(found, want, "thread {} tool {}", thread, name);
+            }
+            prop_assert!(out[i].iter().all(|c| c.name != "shell"));
+        }
+    });
+}
