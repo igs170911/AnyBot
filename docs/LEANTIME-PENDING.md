@@ -37,11 +37,3 @@ Leantime 連不上時，紀錄先寫在這裡（規則在 AGENTS.md 第二節）
 ## 待搬：照 poteto.fyi 的工程方法改開發流程（2026-12-10）
 - **改了**：`docs/SUPERVISOR.md`（進度日記搬到 `docs/HISTORY.md`、教訓收成一段）、`AGENTS.md`（過時路徑、效能結論、過夜工作、離線紀錄、真資料複本親手試）、`goal` 內建技能；e2e 自己找瀏覽器、迴圈核心大小檢查、每輪固定提示詞預算只降不升、`scripts/try-real.sh`
 - **決定**：同一種錯第二次就做成機器檢查；寫給 agent 的文字能刪就刪
-
-## 待搬：舊版 Bot 一個月資料看到的問題，新版補的五個修正（2026-12-10）
-- **來源**：jenny-Host 舊版 AnyBot 12-09 的備份（一個 Bot 替 7 個 Threads 帳號留言，821 輪、6.1 萬次工具呼叫）。帳號 A 用了帳號 B 的人設（11-19 Sunny 寫成懷孕過、11-26 Ghost 帳號發了拾日的文、12-06 寫本蘊放髮之鑰的連結）；存活的 226 條記憶有 39 條一條寫好幾個帳號；人設也被抄進技能和例行任務，更正一份其他份還是舊的。
-- **改了**：`agent/src/words.rs`（帶入的記憶：〔筆記〕是誰的就只用在誰身上，新的事記在自己那篇）、`skills/src/words.rs`（自動學技能不抄人設、週數、產品、連結，寫「照記憶〔筆記〕」）、`provider/src/{error,openai,anthropic}.rs`（連不上也重試，只在還沒輸出前）、`server/src/flow_hands.rs`＋`err.flow_bot_stopped`（工作流 Bot 停下照實說，不再說「你停止了」）、`store/src/backup.rs`（清掉 6 小時以上的 `.part`）、`browser/src/act/nav.rs`（open 指名別的設定檔開在那個設定檔的分頁）
-- **決定**：建議使用者一個帳號一個 Bot（記憶本來就分 Bot；螢幕被占用時第二個 Bot 有自己的桌面），共用規則記成「全部 Bot」的筆記。沒加「釘選＝不能改」：使用者更正帳號卡時本來就要改它。沒設主回合的 max_tokens：OpenAI 新推理模型不收這個參數，舊版失控只一次。工作流和 remember 的工具說明沒加字：每輪固定提示詞預算只降不升，改放在帶入記憶那段（有記憶才出現）。
-- **驗證**：`cargo test -p anybot-provider -p anybot-store -p anybot-skills -p anybot-agent` 全過；`open_with_another_profile_named_uses_a_tab_of_that_profile`（真 Chromium）拿掉修正會失敗、有修正會過；`the_fixed_prompt_of_a_new_bot_stays_under_its_budget` 過
-- **commit**：c254a9c0（訊息只寫了記憶那條，其實五個修正都在裡面：前一次 commit 失敗時檔案留在暫存區，被一起 commit 了；規則不准 amend，所以寫在這裡）
-- **還沒做**：`computer` 走真桌面多帳號發文的情境評測；無人值守的排程遇到核准卡仍要等 30 分鐘
