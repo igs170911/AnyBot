@@ -119,6 +119,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 | `scripts/worktree.sh <名稱>`／`--remove <名稱>` | 開／收平行開發用的 worktree（`target/wt/<名稱>`，共用 `web/node_modules`，不共用 Rust `target/`） |
 | `scripts/build-jobs.sh --json` | 依這台電腦的 nproc／cgroup CPU quota／RAM 算 cargo 最快 jobs（`min(..., 32)`，`--eval` 給 `export CARGO_BUILD_JOBS`） |
 | `scripts/clean-scratch.sh` | 清掉 `target/` 裡超過一天的測試殘留（`*-tests/*`、`tmp/*`、`test-tmp`、`e2e-*/`），`target/debug/incremental` 超過 20GB 時提示；`make check-all` 和 `e2e.sh` 結束時自動跑。測試自己的暫存資料夾用 `anybot_store::scratch`（store 的 test-support 功能）：測試結束就刪，失敗的保留最新 5 個 |
+| `scripts/try-real.sh start [--port 7790] [--bin <anybot>]`／`status`／`stop` | 在真資料的複本上試：把正式主機的資料夾（`~/.local/share/anybot`，只讀）複製到 `target/try-real/data`，關掉定時、接著跑的對話、webhook、推播、指令金鑰和網站登入、外接 MCP、自動備份，只聽 127.0.0.1，密碼在 `target/try-real/password`；用 `target/release/anybot`（沒有就 `make release`）。登入：`node scripts/try-real-login.mjs`（Playwright 用它匯出的 `tryRealLogin(context)`） |
 | `make stop`（`-n` 只列出不停） | 停掉這個 repo 的 `target/` 底下跑起來的所有程式 |
 | `make perf` | store 的效能測試（release，`--ignored`） |
 
