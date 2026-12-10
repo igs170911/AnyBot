@@ -123,11 +123,20 @@ async fn a_desktop_post_is_found_for_its_bot_and_article_only() {
     db.record_browser_post(p, 60).await.unwrap();
     let find = |bot, url: &'static str| {
         let db = db.clone();
-        async move { db.recent_desktop_post(bot, url, 60).await.unwrap() }
+        async move { db.recent_desktop_post(bot, url, None, 60).await.unwrap() }
     };
     assert!(find(7, "a.test/p/1").await.is_some());
     assert!(find(8, "a.test/p/1").await.is_none());
     assert!(find(7, "a.test/p/2").await.is_none());
+    // a page known by its title only counts for the same words
+    let same = db
+        .recent_desktop_post(7, "a.test/p/1", Some("hello"), 60)
+        .await;
+    assert!(same.unwrap().is_some());
+    let other = db
+        .recent_desktop_post(7, "a.test/p/1", Some("bye"), 60)
+        .await;
+    assert!(other.unwrap().is_none());
     // a browser profile's post is not a desktop post
     db.record_browser_post(post(3, "b.test/x"), 60)
         .await

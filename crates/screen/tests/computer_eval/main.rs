@@ -22,6 +22,7 @@ mod hold;
 mod model;
 mod office;
 mod own_desk;
+mod reply;
 mod scoreboard;
 mod shop;
 mod signup;
@@ -132,6 +133,18 @@ async fn the_persons_own_browser_is_used_signed_in_and_the_payment_is_handed_ove
 async fn real_desktop_a_bot_works_on_a_desktop_of_its_own() {
     let mut eval = harness::Eval::start("own-desktop").await;
     own_desk::on_its_own_desktop(&mut eval).await;
+    eval.finish();
+    assert!(
+        eval.rows.iter().all(|r| r.ok),
+        "a step failed: see the report"
+    );
+}
+
+#[tokio::test]
+#[ignore = "moves the real mouse and keyboard; run by scripts/real-desktop.sh"]
+async fn real_desktop_a_second_reply_at_the_same_address_is_refused() {
+    let mut eval = harness::Eval::start("reply-twice").await;
+    reply::reply_once(&mut eval).await;
     eval.finish();
     assert!(
         eval.rows.iter().all(|r| r.ok),

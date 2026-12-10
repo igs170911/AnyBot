@@ -137,23 +137,28 @@ impl Db {
         .await
     }
 
-    /// The newest post `bot_id` sent from the desktop to `post_url` within `keep_days`.
+    /// The newest post `bot_id` sent from the desktop to `post_url` within `keep_days`; with `same_text`, only one
+    /// that sent those words (for a page known by its title, which many pages share).
     pub async fn recent_desktop_post(
         &self,
         bot_id: i64,
         post_url: &str,
+        same_text: Option<&str>,
         keep_days: i64,
     ) -> Result<Option<BrowserPost>> {
         let since = now_ms() - keep_days.max(1) * DAY_MS;
         let url = post_url.to_owned();
+        let text = same_text.map(str::to_owned);
         self.read(move |c| {
             let sql = format!(
                 "SELECT {COLUMNS} FROM browser_posts
                  WHERE profile_id = ?1 AND bot_id = ?2 AND post_url = ?3 AND created_ms >= ?4
+                   AND (?5 IS NULL OR text = ?5)
                  ORDER BY created_ms DESC LIMIT 1"
             );
             let mut st = c.prepare(&sql)?;
-            let mut rows = st.query_map(params![DESKTOP_PROFILE, bot_id, url, since], post_of)?;
+            let mut rows =
+                st.query_map(params![DESKTOP_PROFILE, bot_id, url, since, text], post_of)?;
             Ok(rows.next().transpose()?)
         })
         .await

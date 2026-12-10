@@ -16,11 +16,11 @@ const URL: &str = "https://www.threads.net/@a/post/X1/?utm_source=x";
 const KEY: &str = "threads.net/@a/post/X1";
 const WORDS: &str = "Nice post, thanks for sharing";
 
-fn scene() -> String {
+fn scene(url: &str) -> String {
     format!(
         r#"{{"width": 800, "height": 600, "start": "compose", "screens": {{
   "compose": {{ "program": "Google-chrome", "title": "Threads", "elements": [
-    {{"key":"bar","role":"entry","name":"Address and search bar","rect":[100,40,500,30],"value":"{URL}"}},
+    {{"key":"bar","role":"entry","name":"Address and search bar","rect":[100,40,500,30],"value":"{url}"}},
     {{"key":"box","role":"text field","name":"Write a reply","rect":[100,100,500,80]}},
     {{"key":"send","role":"button","name":"發佈","rect":[100,200,100,40],"goto":"posted"}},
     {{"key":"quiet","role":"button","name":"回覆","rect":[220,200,100,40],"goto":"blank"}},
@@ -28,11 +28,11 @@ fn scene() -> String {
     {{"key":"cancel","role":"button","name":"Cancel","rect":[460,200,100,40]}}
   ]}},
   "posted": {{ "program": "Google-chrome", "title": "Threads", "elements": [
-    {{"key":"bar","role":"entry","name":"Address and search bar","rect":[100,40,500,30],"value":"{URL}"}},
+    {{"key":"bar","role":"entry","name":"Address and search bar","rect":[100,40,500,30],"value":"{url}"}},
     {{"key":"mine","role":"label","name":"{WORDS}","rect":[100,100,500,40]}}
   ]}},
   "blank": {{ "program": "Google-chrome", "title": "Threads", "elements": [
-    {{"key":"bar","role":"entry","name":"Address and search bar","rect":[100,40,500,30],"value":"{URL}"}},
+    {{"key":"bar","role":"entry","name":"Address and search bar","rect":[100,40,500,30],"value":"{url}"}},
     {{"key":"gap","role":"label","name":"Loading","rect":[100,100,500,40]}}
   ]}},
   "notes": {{ "program": "Gedit", "title": "Notes", "elements": [
@@ -50,7 +50,11 @@ struct Rig {
 }
 
 async fn rig(name: &str, start: &str) -> Rig {
-    let fake = FakeScreen::new(&scene());
+    rig_at(name, start, URL).await
+}
+
+async fn rig_at(name: &str, start: &str, address: &str) -> Rig {
+    let fake = FakeScreen::new(&scene(address));
     fake.show(start);
     let screen =
         Screen::new(Arc::new(fake.clone()), Arc::new(AllowAll)).with_settle(Duration::ZERO);
@@ -125,7 +129,7 @@ async fn a_second_reply_at_the_same_address_is_refused_and_nothing_is_clicked() 
     r.call(json!({"action": "screenshot"})).await;
     let again = r.call(json!({"action": "click", "name": "發佈"})).await;
     assert!(
-        again.is_error && again.text.contains("已經在這個網址回過"),
+        again.is_error && again.text.contains("已經在這個頁面回過"),
         "{}",
         again.text
     );
@@ -137,7 +141,7 @@ async fn a_second_reply_at_the_same_address_is_refused_and_nothing_is_clicked() 
         bot: r.setup.bot + 1,
         thread: r.setup.thread,
     };
-    let found = other.db.recent_desktop_post(other.bot, KEY, 60).await;
+    let found = other.db.recent_desktop_post(other.bot, KEY, None, 60).await;
     assert!(found.is_ok_and(|f| f.is_none()));
 }
 
@@ -162,7 +166,7 @@ async fn ctrl_enter_in_a_box_with_words_is_a_send_and_is_refused_after_a_post() 
     let keys = r.fake.acts().len();
     let again = r.call(json!({"action": "key", "key": "ctrl+Enter"})).await;
     assert!(
-        again.is_error && again.text.contains("已經在這個網址回過"),
+        again.is_error && again.text.contains("已經在這個頁面回過"),
         "{}",
         again.text
     );
@@ -208,4 +212,35 @@ async fn a_program_with_no_address_is_never_blocked_and_says_nothing_was_checked
         assert!(!out.is_error && out.text.contains("沒有查"), "{}", out.text);
     }
     assert!(r.posts().await.is_empty());
+}
+
+// FR-br-17
+#[tokio::test]
+async fn a_browser_whose_address_cannot_be_read_is_told_by_its_title_and_the_words() {
+    let r = rig_at("post-by-title", "compose", "").await;
+    let out = r.reply(json!({"action": "click", "name": "發佈"})).await;
+    assert!(
+        out.text.contains("已確認送出") && out.text.contains("視窗標題"),
+        "{}",
+        out.text
+    );
+    assert_eq!(r.posts().await.len(), 1);
+    // the same words at the same title: a repeat
+    r.fake.show("compose");
+    r.call(json!({"action": "screenshot"})).await;
+    let again = r.call(json!({"action": "click", "name": "發佈"})).await;
+    assert!(
+        again.is_error && again.text.contains("已經在這個頁面回過"),
+        "{}",
+        again.text
+    );
+    // other words at a page with the same title (a feed) are not
+    r.call(json!({"action": "type", "name": "Write a reply", "text": "Another thought entirely"}))
+        .await;
+    let other = r.call(json!({"action": "click", "name": "回覆"})).await;
+    assert!(
+        !other.is_error && other.text.contains("還沒確認送出"),
+        "{}",
+        other.text
+    );
 }

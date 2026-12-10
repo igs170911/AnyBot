@@ -34,6 +34,10 @@ pub(crate) struct Pending {
     site: String,
     text: String,
     field: Option<String>,
+    /// The page is told by its window title (the address cannot be read): only the same words count as a repeat.
+    by_title: bool,
+    /// How many things that are not boxes already showed the words before the send (a box drawn as paragraphs).
+    already_shown: usize,
 }
 
 /// Per Bot: the send in flight, and the last text typed (some browsers do not tell a field's text).
@@ -181,29 +185,68 @@ pub(crate) async fn before(
         return Ok(());
     };
     let shown = address(&seen.shot);
-    let key = post_key(&shown);
-    let site = host_of(&shown);
+    let front = &seen.shot.front;
+    let (key, site, by_title) = match post_key(&shown) {
+        k if !k.is_empty() => (k, host_of(&shown), false),
+        // the address cannot be read (a driver that tells no field text): the page is known by its title
+        _ if crate::native_act::is_browser(&front.program) && !front.title.trim().is_empty() => (
+            format!("title:{}", front.title.trim()),
+            front.program.clone(),
+            true,
+        ),
+        _ => (String::new(), String::new(), false),
+    };
     if !key.is_empty() {
         let days = keep_days(ctx).await;
-        match ctx.db.recent_desktop_post(ctx.bot_id, &key, days).await {
+        let same = by_title.then(|| kept_text(&text));
+        match ctx
+            .db
+            .recent_desktop_post(ctx.bot_id, &key, same.as_deref(), days)
+            .await
+        {
             Err(e) => return Err(pw::log_unreadable(&e.to_string())),
             Ok(Some(old)) => {
+                let at = if by_title {
+                    pw::by_title(front.title.trim())
+                } else {
+                    shown
+                };
                 return Err(pw::already_replied(
                     (now_ms() - old.created_ms) / DAY_MS,
-                    &shown,
+                    &at,
                 ));
             }
             Ok(None) => {}
         }
     }
+    let already_shown = shown_count(seen, &excerpt(&text));
     let p = Pending {
         key,
         site,
         text,
         field,
+        by_title,
+        already_shown,
     };
     lock(&s.posting().sending).insert(ctx.bot_id, p);
     Ok(())
+}
+
+fn kept_text(text: &str) -> String {
+    text.chars().take(KEPT_CHARS).collect()
+}
+
+/// How many things that are not boxes show `want`.
+fn shown_count(seen: &Seen, want: &str) -> usize {
+    if want.is_empty() {
+        return 0;
+    }
+    let has = |e: &Element| e.name.contains(want) || e.value.contains(want);
+    seen.shot
+        .elements
+        .iter()
+        .filter(|e| !editable(e) && has(e))
+        .count()
 }
 
 /// What the screen shows of the words after the send.
@@ -233,11 +276,10 @@ fn judge(seen: &Seen, p: &Pending) -> Verdict {
         return Verdict::Nothing;
     }
     let els = &seen.shot.elements;
-    let has = |e: &Element| e.name.contains(&want) || e.value.contains(&want);
     if els.iter().any(|e| editable(e) && e.value.contains(&want)) {
         return Verdict::Left;
     }
-    let shown = els.iter().any(|e| !editable(e) && has(e));
+    let shown = shown_count(seen, &want) > p.already_shown;
     let cleared = p
         .field
         .as_ref()
@@ -257,7 +299,7 @@ async fn record(ctx: &ToolContext, p: &Pending) -> Result<(), String> {
         site: p.site.clone(),
         post_url: p.key.clone(),
         sent_url: String::new(),
-        text: p.text.chars().take(KEPT_CHARS).collect(),
+        text: kept_text(&p.text),
     };
     let days = keep_days(ctx).await;
     ctx.db
@@ -294,7 +336,7 @@ pub(crate) async fn after(s: &Screen, ctx: &ToolContext, mut seen: Seen) -> (See
         Verdict::Sent => {
             lock(&s.posting().drafts).remove(&ctx.bot_id);
             match record(ctx, &p).await {
-                Ok(()) => pw::sent_ok(&p.key),
+                Ok(()) => pw::sent_ok(&p.key, if p.by_title { pw::TITLE_ONLY } else { "" }),
                 Err(e) => pw::log_failed(&e),
             }
         }
