@@ -27,9 +27,13 @@ mod machines;
 mod mcp;
 mod memory;
 mod pack;
+#[cfg(test)]
+mod perf_fixture_tests;
 mod plan_usage;
 mod providers;
 mod push;
+#[cfg(test)]
+mod read_perf_tests;
 mod secrets;
 mod settings;
 mod skills;

@@ -3,6 +3,8 @@
 //! shortened. Messages, answers, summaries and settings are never touched.
 
 #[cfg(test)]
+mod perf_tests;
+#[cfg(test)]
 mod tests;
 
 use rusqlite::{Connection, params};
