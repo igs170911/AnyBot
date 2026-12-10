@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod perf_tests;
 #[cfg(test)]
+mod size_tests;
+#[cfg(test)]
 mod tests;
 
 use rusqlite::{Connection, params};
@@ -101,18 +103,17 @@ fn shorten_results(c: &mut Connection, before_ms: i64, summarized: bool) -> Resu
     } else {
         ""
     };
+    // `length(e.body) > {LONG}` as written in the index of the long results (migration 0076),
+    // so only those are looked through; the body is read last
     let sql = format!(
-        "SELECT e.seq, e.body FROM events e
-         WHERE e.kind = 'tool.finished' AND e.at_ms < ?1 AND length(e.body) > ?2
-           AND json_extract(e.body, '$.trimmed') IS NULL {covered}
-         ORDER BY e.seq LIMIT ?3"
+        "SELECT e.seq, e.body FROM events e INDEXED BY events_long_results
+         WHERE e.kind = 'tool.finished' AND length(e.body) > {LONG} AND e.at_ms < ?1 {covered}
+           AND json_extract(e.body, '$.trimmed') IS NULL
+         ORDER BY e.seq LIMIT ?2"
     );
-    let long = i64::try_from(LONG).unwrap_or(i64::MAX);
     let rows: Vec<(i64, String)> = {
         let mut st = c.prepare_cached(&sql)?;
-        let found = st.query_map(params![before_ms, long, BATCH], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })?;
+        let found = st.query_map(params![before_ms, BATCH], |r| Ok((r.get(0)?, r.get(1)?)))?;
         found.collect::<rusqlite::Result<_>>()?
     };
     let tx = c.transaction()?;
@@ -129,13 +130,13 @@ fn shorten_results(c: &mut Connection, before_ms: i64, summarized: bool) -> Resu
     Ok(n)
 }
 
+/// Size of the prompts and results together, kept up to date by triggers (migration 0076).
 fn detail_bytes(c: &Connection) -> Result<i64> {
-    Ok(c.query_row(
-        "SELECT COALESCE(SUM(length(body)), 0) FROM events
-         WHERE kind IN ('step.prompt', 'tool.finished')",
-        [],
-        |r| r.get(0),
-    )?)
+    Ok(
+        c.query_row("SELECT bytes FROM detail_size WHERE id = 1", [], |r| {
+            r.get(0)
+        })?,
+    )
 }
 
 fn pack_due(c: &Connection) -> Result<bool> {

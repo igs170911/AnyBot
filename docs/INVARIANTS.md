@@ -39,6 +39,8 @@
 - **INV-purge-3**：已經清理過的備份再清理一次不會再少。在哪裡成立：`crates/store/src/backup/keep.rs` 的 `kept`。
 - **INV-event-6**：事件內容存進檔案（純文字或壓縮）再讀回來，跟寫進去的一字不差。在哪裡成立：`crates/store/src/pack.rs` 的 `stored`、`text`。
 - **INV-event-7**：讀一個討論串的事件（`thread_history`、`thread_range`…）時，記在記憶體裡的那份跟直接從檔案讀的一字不差：中間不管加了、改了、刪了、搬了哪些事件都一樣。在哪裡成立：`crates/store/src/threads/log.rs` 的 `Logs::read`（`thread_rewrites` 的觸發器記下改過幾次）。
+- **INV-event-8**：活動搜尋先用三字一組的索引（`event_search`）找可能的事件再逐筆比對，找到的任務跟逐筆讀每個事件內容找到的一樣（中間加了、改了、刪了事件也一樣）。在哪裡成立：`crates/store/src/tasks/list.rs` 的 `pieces`、`MATCH_FOUND`，`migrations/0075_event_search.sql` 的觸發器。
+- **INV-event-9**：每小時整理拿來比上限的「提示詞和工具結果總大小」，永遠等於把它們的長度加起來（寫入、改內容、改種類、刪除之後都是）。在哪裡成立：`migrations/0076_detail_size.sql` 的觸發器、`crates/store/src/tidy.rs` 的 `detail_bytes`。
 - **INV-secret-1**：不管周圍是什麼字，秘密的值和它的 base64／網址編碼／JSON 跳脫寫法，過了過濾器都不會留下（文字和 JSON 都一樣）。在哪裡成立：`crates/store/src/secrets/redact.rs` 的 `Redactor`。
 - **INV-path-1**：Bot 的工作資料夾名字不管用什麼字，都只是 `AnyBot` 底下一層普通資料夾，不會空、不會以點開頭、不會往上爬。在哪裡成立：`crates/tools/src/paths.rs` 的 `folder_name`。
 - **INV-path-2**：模型寫的任何路徑，解出來的真實路徑一定是絕對路徑，沒有 `.` 或 `..`（閘和工具看到的是同一條）。在哪裡成立：`crates/tools/src/paths.rs` 的 `real_path`。

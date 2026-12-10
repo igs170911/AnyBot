@@ -98,6 +98,8 @@ async fn scanned(db: &Db, q: &str) -> Vec<i64> {
     .unwrap()
 }
 
+// INV-event-8: the tasks the index finds are the tasks reading every body finds, whatever was
+// appended, changed or removed, for any text (wildcards, escapes, case, letters beyond ASCII).
 #[test]
 fn the_index_finds_the_same_tasks_as_reading_every_body() {
     let rt = tokio::runtime::Builder::new_current_thread()
