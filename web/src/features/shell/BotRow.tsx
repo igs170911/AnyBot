@@ -1,4 +1,5 @@
 import { MoreHorizontal } from "lucide-react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { ChatFace } from "../../avatar/ChatFace";
 import { useT } from "../../i18n";
 import type { Bot, Group } from "../../lib/api";
@@ -54,8 +55,8 @@ function useRailDelete(changed: () => void) {
   });
 }
 
-/** One Bot in a section: face, name, last line; the "..." menu or a right click opens its menu. */
-export function BotRow({
+/** One Bot's cell: the link (face + `text`), its "..." menu, a right click, and the delete dialog. */
+function BotCell({
   bot,
   bots,
   answering,
@@ -63,16 +64,24 @@ export function BotRow({
   changed,
   newGroup,
   current,
-}: Shared & { bot: Bot }) {
+  scale,
+  text,
+  title,
+  li,
+}: Shared & {
+  bot: Bot;
+  scale: number;
+  text: ReactNode;
+  title?: string;
+  li?: HTMLAttributes<HTMLLIElement>;
+}) {
   const t = useT();
   const pop = usePopover<HTMLLIElement>();
   const del = useRailDelete(changed);
   return (
     <li
       ref={pop.ref}
-      className="bot-row"
-      draggable
-      onDragStart={(e) => e.dataTransfer.setData("text/bot-id", String(bot.id))}
+      {...li}
       onContextMenu={(e) => {
         e.preventDefault();
         pop.setOpen(true);
@@ -80,22 +89,18 @@ export function BotRow({
     >
       <a
         href={`#/chat/${bot.id}`}
+        title={title}
         aria-label={bot.name}
         aria-current={bot.id === current ? "page" : undefined}
       >
         <ChatFace
           bot={bot}
           bots={bots}
-          scale={1.5}
+          scale={scale}
           speaker={answering[bot.id]?.speaker}
           mood={answering[bot.id]?.mood}
         />
-        <span className="bot-row-text">
-          <span className="name">{bot.name}</span>
-          {bot.last_line ? (
-            <span className="sub last-line">{plainText(bot.last_line)}</span>
-          ) : null}
-        </span>
+        {text}
         <BotDot bot={bot} current={current} />
       </a>
       <RowButton
@@ -122,63 +127,40 @@ export function BotRow({
   );
 }
 
-/** A cell of the pinned grid. */
-export function PinnedCell({
-  bot,
-  bots,
-  answering,
-  groups,
-  changed,
-  newGroup,
-  current,
-}: Shared & { bot: Bot }) {
-  const t = useT();
-  const pop = usePopover<HTMLLIElement>();
-  const del = useRailDelete(changed);
+/** One Bot in a section: face, name, last line; the "..." menu or a right click opens its menu. */
+export function BotRow({ bot, ...rest }: Shared & { bot: Bot }) {
   return (
-    <li
-      ref={pop.ref}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        pop.setOpen(true);
+    <BotCell
+      bot={bot}
+      {...rest}
+      scale={1.5}
+      li={{
+        className: "bot-row",
+        draggable: true,
+        onDragStart: (e) =>
+          e.dataTransfer.setData("text/bot-id", String(bot.id)),
       }}
-    >
-      <a
-        href={`#/chat/${bot.id}`}
-        title={bot.name}
-        aria-label={bot.name}
-        aria-current={bot.id === current ? "page" : undefined}
-      >
-        <ChatFace
-          bot={bot}
-          bots={bots}
-          scale={3}
-          speaker={answering[bot.id]?.speaker}
-          mood={answering[bot.id]?.mood}
-        />
-        <span className="name">{bot.name}</span>
-        <BotDot bot={bot} current={current} />
-      </a>
-      <RowButton
-        className="more-btn"
-        aria-label={t("shell.menu.options", { name: bot.name })}
-        aria-expanded={pop.open}
-        onClick={() => pop.setOpen(!pop.open)}
-      >
-        <MoreHorizontal size={15} />
-      </RowButton>
-      {pop.open ? (
-        <BotMenu
-          bot={bot}
-          groups={groups}
-          changed={changed}
-          newGroup={newGroup}
-          close={() => pop.setOpen(false)}
-          remove={() => del.ask(bot)}
-          popRef={pop.popRef}
-        />
-      ) : null}
-      {del.dialog}
-    </li>
+      text={
+        <span className="bot-row-text">
+          <span className="name">{bot.name}</span>
+          {bot.last_line ? (
+            <span className="sub last-line">{plainText(bot.last_line)}</span>
+          ) : null}
+        </span>
+      }
+    />
+  );
+}
+
+/** A cell of the pinned grid. */
+export function PinnedCell({ bot, ...rest }: Shared & { bot: Bot }) {
+  return (
+    <BotCell
+      bot={bot}
+      {...rest}
+      scale={3}
+      title={bot.name}
+      text={<span className="name">{bot.name}</span>}
+    />
   );
 }
