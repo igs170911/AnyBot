@@ -451,4 +451,12 @@ export const err: Messages["err"] = {
   mcp_app_server_off: "This MCP server is switched off",
   mcp_secret_unreadable:
     "Secret {id} in the MCP server setup is missing or cannot be opened",
+  embed_model_bad:
+    "The model name must be short and have no control characters",
+  embed_need_provider: "Pick a model service and type a model name",
+  embed_provider_gone: "The chosen model service no longer exists",
+  embed_provider_kind:
+    "This service is not an API service; it cannot make embeddings",
+  embed_builtin_no_test: "The built-in model needs no test",
+  embed_bad_answer: "The service sent embeddings that do not fit ({what})",
 };

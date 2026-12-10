@@ -404,4 +404,10 @@ export const err = {
   mcp_app_no_page: "MCP 伺服器沒有給出畫面：{uri}",
   mcp_app_server_off: "這個 MCP 伺服器已經關掉了",
   mcp_secret_unreadable: "MCP 伺服器設定裡的秘密 {id} 找不到或解不開",
+  embed_model_bad: "模型名稱不能太長，也不能有控制字元",
+  embed_need_provider: "請選一個模型服務和填模型名稱",
+  embed_provider_gone: "選的模型服務已經不在了",
+  embed_provider_kind: "這個服務不是 API 服務，不能做嵌入",
+  embed_builtin_no_test: "內建模型不用測試",
+  embed_bad_answer: "服務回的嵌入資料不對（{what}）",
 };
