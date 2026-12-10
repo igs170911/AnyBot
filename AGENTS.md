@@ -34,7 +34,7 @@ AnyBot 的新版。一次做一個「直的切片」：使用者看得到、能�
 |---|---|
 | Rust | 版本釘在 `rust-toolchain.toml`（1.98.1），edition 2024；tokio、axum；JSON API 加 SSE |
 | 資料 | SQLite（rusqlite，編進執行檔），WAL；只有一條寫入的執行緒；所有事情都寫進一張事件表 |
-| 網頁 | `web/`：TypeScript（strict）、React、Vite、Biome、Vitest、Playwright（用系統的 `/usr/bin/chromium`，不下載瀏覽器）；建置後包進執行檔 |
+| 網頁 | `web/`：TypeScript（strict）、React、Vite、Biome、Vitest、Playwright（用系統的 Chromium／Chrome，`web/playwright.config.ts` 依序找 `/usr/bin/chromium`、`chromium-browser`、`google-chrome`、`google-chrome-stable` 和 Mac 的 App，找不到就報錯列出找過哪裡；不下載瀏覽器）；建置後包進執行檔 |
 | 套件 | npm，`package.json` 寫**確定版本**（不要 `^`、`~`）；裝新套件要在紀錄的「決定」寫為什麼 |
 | 執行檔 | 一個 `anybot`，只收 `--data`；子指令只有 `join`、`reset-password` |
 | 設定 | **不准讀環境變數**（clippy 會擋 `std::env::var*`）；所有設定都在資料庫，從 `core` 的設定清單讀 |
