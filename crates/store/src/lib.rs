@@ -31,6 +31,7 @@ mod plan_usage;
 mod providers;
 mod push;
 mod secrets;
+mod send_words;
 mod settings;
 mod skills;
 mod tasks;
@@ -56,7 +57,7 @@ pub use bot_pack::PackUse;
 pub use bots::purge::KEEP_DELETED_DAYS as BOT_KEEP_DELETED_DAYS;
 pub use bots::{Bot, BotModel, NewBot};
 pub use browser::{BrowserProfile, ProfileUse};
-pub use browser_posts::{BrowserPost, NewBrowserPost, PostFilter};
+pub use browser_posts::{BrowserPost, DESKTOP_PROFILE, NewBrowserPost, PostFilter};
 pub use db::{Db, MIGRATIONS, Migration};
 pub use error::{Error, Result};
 pub use events::{Event, NewEvent};
@@ -91,6 +92,7 @@ pub use secrets::{
     CommandKeyHint, FileSource, Fill, KeySource, KeyState, Kind, LastUse, MAX_SITES, NewSecret,
     Redactor, Resolved, Revealed, SecretInfo, SecretPatch, Use, Vault, backup_key, check_fields,
 };
+pub use send_words::SEND_WORDS;
 pub use settings::{Source, Target, ViewCtx};
 pub use skills::{
     KEEP_DELETED_MS, MarketRow, NewPending, NewSkill, Pending, SkillFile, SkillOrigin, SkillRow,

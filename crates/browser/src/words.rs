@@ -280,9 +280,7 @@ pub fn secret_filled(name: &str, field: &str, label: &str) -> String {
 }
 
 /// Button texts that send what is in the box; the whole text must be one of these (FR-br-16).
-pub const SEND_WORDS: &[&str] = &[
-    "送出", "發佈", "發文", "傳送", "貼文", "回覆", "post", "send", "publish", "submit", "reply",
-];
+pub const SEND_WORDS: &[&str] = anybot_store::SEND_WORDS;
 
 pub fn already_replied(days: i64, url: &str) -> String {
     let when = if days <= 0 {

@@ -6,6 +6,10 @@ use crate::Db;
 use crate::error::Result;
 use crate::settings::now_ms;
 
+/// The `profile_id` of a post sent on the desktop through the `computer` tool: no browser profile has this id, so the
+/// Bot (one Bot per account) stands for the account (#685).
+pub const DESKTOP_PROFILE: i64 = 0;
+
 const DAY_MS: i64 = 24 * 3600 * 1000;
 
 /// One thing a profile sent.
@@ -128,6 +132,28 @@ impl Db {
             );
             let mut st = c.prepare(&sql)?;
             let mut rows = st.query_map(params![profile_id, url, since], post_of)?;
+            Ok(rows.next().transpose()?)
+        })
+        .await
+    }
+
+    /// The newest post `bot_id` sent from the desktop to `post_url` within `keep_days`.
+    pub async fn recent_desktop_post(
+        &self,
+        bot_id: i64,
+        post_url: &str,
+        keep_days: i64,
+    ) -> Result<Option<BrowserPost>> {
+        let since = now_ms() - keep_days.max(1) * DAY_MS;
+        let url = post_url.to_owned();
+        self.read(move |c| {
+            let sql = format!(
+                "SELECT {COLUMNS} FROM browser_posts
+                 WHERE profile_id = ?1 AND bot_id = ?2 AND post_url = ?3 AND created_ms >= ?4
+                 ORDER BY created_ms DESC LIMIT 1"
+            );
+            let mut st = c.prepare(&sql)?;
+            let mut rows = st.query_map(params![DESKTOP_PROFILE, bot_id, url, since], post_of)?;
             Ok(rows.next().transpose()?)
         })
         .await

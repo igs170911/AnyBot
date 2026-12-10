@@ -113,3 +113,24 @@ async fn the_log_can_be_filtered_by_bot_site_and_date() {
         0
     );
 }
+
+// #685
+#[tokio::test]
+async fn a_desktop_post_is_found_for_its_bot_and_article_only() {
+    let db = Db::open(&temp_dir("posts-desktop")).unwrap();
+    let mut p = post(super::DESKTOP_PROFILE, "a.test/p/1");
+    p.bot_id = 7;
+    db.record_browser_post(p, 60).await.unwrap();
+    let find = |bot, url: &'static str| {
+        let db = db.clone();
+        async move { db.recent_desktop_post(bot, url, 60).await.unwrap() }
+    };
+    assert!(find(7, "a.test/p/1").await.is_some());
+    assert!(find(8, "a.test/p/1").await.is_none());
+    assert!(find(7, "a.test/p/2").await.is_none());
+    // a browser profile's post is not a desktop post
+    db.record_browser_post(post(3, "b.test/x"), 60)
+        .await
+        .unwrap();
+    assert!(find(1, "b.test/x").await.is_none());
+}
