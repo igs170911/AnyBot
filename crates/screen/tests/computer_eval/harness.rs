@@ -42,6 +42,8 @@ pub struct Eval {
     version: String,
     /// The processes that had windows when the evaluation began: anything else it opened is closed at the end.
     pub(crate) before: std::collections::HashSet<i64>,
+    /// Keys and clicks go to the Bot's own desktop (Xvfb), so the person's front window cannot get them.
+    pub(crate) own_desk: bool,
 }
 
 impl Drop for Eval {
@@ -108,7 +110,7 @@ impl Eval {
             args["action"].as_str(),
             Some("screenshot" | "zoom" | "open_app")
         );
-        if !presses || !front_pid().is_some_and(|p| self.before.contains(&p)) {
+        if self.own_desk || !presses || !front_pid().is_some_and(|p| self.before.contains(&p)) {
             return None;
         }
         eprintln!("{n:02} {label}: skipped, a window of the person is in front");
@@ -124,9 +126,7 @@ impl Eval {
             note: "not pressed: a window of the person was in front".to_owned(),
             shot: String::new(),
         });
-        Some(ToolOutput::error(
-            "a window of the person is in front".to_owned(),
-        ))
+        Some(ToolOutput::error("a window of the person is in front"))
     }
 
     pub async fn start(name: &str) -> Self {
@@ -201,6 +201,7 @@ impl Eval {
             last: String::new(),
             version,
             before: window_pids(),
+            own_desk: false,
         }
     }
 

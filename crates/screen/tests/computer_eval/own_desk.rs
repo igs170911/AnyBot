@@ -60,9 +60,10 @@ fn windows_on(display: &str, auth: Option<&Path>, name: &str) -> usize {
     if let Some(a) = auth {
         c.env("XAUTHORITY", a);
     }
-    c.output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).lines().count())
-        .unwrap_or(0)
+    let out = c.output().unwrap_or_else(|e| {
+        unreachable!("xdotool is needed to count windows (pacman -S xdotool): {e}")
+    });
+    String::from_utf8_lossy(&out.stdout).lines().count()
 }
 
 /// The display `:N` the first answer named.
@@ -84,6 +85,7 @@ pub async fn on_its_own_desktop(e: &mut Eval) {
     let screen = Screen::new(e.native.clone(), Arc::new(AllowAll)).with_desks(desks.clone());
     let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
     e.tool = Arc::new(OnDesk { screen, check });
+    e.own_desk = true;
     let file = e.dir.join("desk-note.txt");
     let _ = std::fs::write(&file, "");
     let args =
