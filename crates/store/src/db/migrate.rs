@@ -296,6 +296,10 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "0077_search_packed",
         sql: include_str!("../../migrations/0077_search_packed.sql"),
     },
+    Migration {
+        name: "0078_unpacked_index",
+        sql: include_str!("../../migrations/0078_unpacked_index.sql"),
+    },
 ];
 
 /// Apply the connection pragmas shared by all connections.
