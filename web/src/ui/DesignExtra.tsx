@@ -7,10 +7,37 @@ import { CopyButton } from "./markdown/CopyButton";
 import { NotifyDialog } from "./NotifyDialog";
 import { PickList } from "./PickList";
 import { RecoveryWords } from "./RecoveryWords";
+import { Splitter } from "./Splitter";
 import { Swatches } from "./Swatches";
 import { Toggle } from "./Toggle";
 
 const DOTS = ["clay", "indigo", "moss", "teal"] as const;
+const SAMPLE = { min: 64, max: 360, def: 200 };
+
+/** A side pane and its splitter, the way the Bot list and the drawers resize (not kept). */
+function SplitterSample() {
+  const t = useT();
+  const [w, setW] = useState(SAMPLE.def);
+  return (
+    <>
+      <h2>{t("ui.design.splitter")}</h2>
+      <p className="sub">{t("ui.design.splitterHint")}</p>
+      <div className="ui-splitter-demo">
+        <div className="ui-splitter-pane" style={{ width: w }}>
+          <Splitter
+            value={w}
+            min={SAMPLE.min}
+            max={SAMPLE.max}
+            edge="end"
+            label={t("ui.design.splitter")}
+            onChange={setW}
+            onReset={() => setW(SAMPLE.def)}
+          />
+        </div>
+      </div>
+    </>
+  );
+}
 
 /** The `#/design` samples of the small controls: switch, brand mark, copy button, colour dots, the 通知 dialog. */
 export function DesignExtra() {
@@ -56,6 +83,7 @@ export function DesignExtra() {
       {notifying ? (
         <NotifyDialog notify={notify} close={() => setNotifying(false)} />
       ) : null}
+      <SplitterSample />
       <RecoveryWords
         words={Array.from({ length: 24 }, (_, i) => `word${i + 1}`)}
       />

@@ -9,6 +9,7 @@ import { useCallback, useSyncExternalStore } from "react";
 export function useMedia(query: string): boolean {
   const subscribe = useCallback(
     (changed: () => void) => {
+      if (typeof window.matchMedia !== "function") return () => {};
       const m = window.matchMedia(query);
       m.addEventListener("change", changed);
       return () => m.removeEventListener("change", changed);
@@ -17,9 +18,15 @@ export function useMedia(query: string): boolean {
   );
   return useSyncExternalStore(
     subscribe,
-    () => window.matchMedia(query).matches,
+    () =>
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(query).matches,
   );
 }
 
 /** The phone layout: the title switcher becomes a bottom sheet. */
 export const PHONE = "(max-width: 720px)";
+
+/** Side panels can be dragged wider or narrower: a mouse, and a window wider than the phone layout. */
+export const RESIZABLE =
+  "(hover: hover) and (pointer: fine) and (min-width: 721px)";
