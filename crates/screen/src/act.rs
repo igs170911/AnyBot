@@ -261,7 +261,27 @@ async fn click(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, St
     Ok(words::done(&words::clicked(&what, right, double)))
 }
 
+/// `type`'s field named the way `drag` names where it ends (`to_id`, `to_name`, `to_x`/`to_y`: Grok wrote `to_id`
+/// for the rename box and the words went in after the selected name, `b.txt.txt`): the field it means.
+fn field_named_as_drop(args: &Value) -> Option<Value> {
+    if has_target(args) {
+        return None;
+    }
+    let mut out = args.clone();
+    let map = out.as_object_mut()?;
+    let mut moved = false;
+    for k in ["id", "name", "x", "y"] {
+        if let Some(v) = map.remove(&format!("to_{k}")) {
+            map.insert(k.to_owned(), v);
+            moved = true;
+        }
+    }
+    moved.then_some(out)
+}
+
 async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
+    let fixed = field_named_as_drop(args);
+    let args = fixed.as_ref().unwrap_or(args);
     if args.get("secret").is_some() {
         return crate::fill::fill(s, ctx, args).await;
     }

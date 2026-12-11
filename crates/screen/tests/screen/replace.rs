@@ -68,6 +68,7 @@ proptest! {
 
     // INV-screen-2
     // bug: the rename box (`text box`) kept what was not selected and typing added to it (b.txt.txt, #699)
+    // bug: Grok named the field `to_id` (as `drag` names where it ends) and got b.txt.txt again (12-11)
     #[test]
     fn typing_into_a_field_leaves_exactly_the_text_whatever_it_held_and_had_selected(
         field in prop_oneof![Just(("box", "New Filename")), Just(("entry", "Subject")), Just(("text", "Search")), Just(("edit", "To"))],
@@ -75,7 +76,7 @@ proptest! {
         from in 0usize..12,
         len in 0usize..12,
         typed in "[a-z]{1,6}\\.txt",
-        by_number in any::<bool>(),
+        how in 0usize..4,
     ) {
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
         let k = N.fetch_add(1, Ordering::Relaxed);
@@ -83,10 +84,12 @@ proptest! {
             let r = rig(&format!("screen-replace-prop{k}")).await;
             let look = r.call(json!({"action": "screenshot"})).await;
             r.fake.holding(field.0, &held, from, from + len);
-            let target = if by_number {
-                json!({"action": "type", "id": crate::support::num(&look.text, field.1), "text": typed})
-            } else {
-                json!({"action": "type", "name": field.1, "text": typed})
+            let number = crate::support::num(&look.text, field.1);
+            let target = match how {
+                0 => json!({"action": "type", "id": number, "text": typed}),
+                1 => json!({"action": "type", "name": field.1, "text": typed}),
+                2 => json!({"action": "type", "to_id": number, "text": typed}),
+                _ => json!({"action": "type", "to_name": field.1, "text": typed}),
             };
             let out = r.call(target).await;
             prop_assert!(!out.is_error, "{}", out.text);
