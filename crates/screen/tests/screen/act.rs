@@ -54,7 +54,7 @@ async fn a_click_that_cannot_be_made_says_what_is_wrong() {
         (json!({"action": "click", "id": 999}), "沒有編號 999"),
         (
             json!({"action": "click", "name": "nothing here"}),
-            "找不到字是",
+            "先在那個視窗 scroll 再找",
         ),
         (json!({"action": "click", "name": "e"}), "有好幾個"),
         (json!({"action": "click"}), "id、name 或 x 和 y"),

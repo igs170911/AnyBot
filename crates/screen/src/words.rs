@@ -235,7 +235,11 @@ pub fn no_such_number(n: u32) -> String {
 }
 
 pub fn no_such_name(name: &str) -> String {
-    format!("畫面上找不到字是「{name}」的元件")
+    // the button may be below the bottom of a small window (the webmail's 寄出 under a tall text box): Grok then
+    // clicked guessed points for 40 steps instead of scrolling (12-11)
+    format!(
+        "畫面上找不到字是「{name}」的元件；可能在視窗外面，先在那個視窗 scroll 再找（清單用的是畫面上的字，英文介面和中文介面不同），不要猜座標點"
+    )
 }
 
 pub fn many_names(name: &str, found: &[String]) -> String {
