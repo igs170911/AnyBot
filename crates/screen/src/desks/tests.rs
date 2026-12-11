@@ -187,6 +187,13 @@ async fn a_hands_computer_tool_goes_to_the_own_desktop_when_the_host_says_so() {
     let s = parent(&real, Desks::new(open));
     let tool = s.desk_tools(&check()).remove(0);
     assert_eq!(tool.name(), "computer");
+    // wrapped for the desks and the permits, its calls still go one at a time (a wrapper that dropped it let three
+    // `type` calls of one step type into each other's fields, 12-11)
+    assert!(tool.one_at_a_time());
+    assert!(
+        s.tools(&check()).iter().all(|t| t.one_at_a_time()),
+        "computer and hand_over_computer"
+    );
     let a = setup("desks-hand", 0).await;
     let (ctx, _stop) = a.ctx("h1");
     assert!(!tool.run(click(), ctx).await.is_error);

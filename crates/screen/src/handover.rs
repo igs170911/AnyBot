@@ -147,6 +147,9 @@ impl Tool for HandOver {
     }
 
     /// The screen's category: the gate leaves it to the tool, which presses nothing.
+    fn one_at_a_time(&self) -> bool {
+        true
+    }
     fn category(&self) -> Option<&str> {
         Some("screen")
     }

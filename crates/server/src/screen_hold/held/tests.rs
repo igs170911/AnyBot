@@ -302,3 +302,16 @@ async fn the_stop_button_ends_the_wait_for_the_person() {
     assert!(out.is_ok_and(|o| o.is_error));
     assert!(w.hold.is_taken(anybot_store::HOST_ID));
 }
+
+#[test]
+fn the_held_computer_tool_still_runs_its_calls_one_at_a_time() {
+    let screen = Screen::new(Arc::new(FakeScreen::demo()), Arc::new(AllowAll));
+    let check: Arc<dyn PermitCheck> = Arc::new(AcceptAll);
+    let tool = HeldComputer::wrap(
+        screen.tools(&check).remove(0),
+        &ScreenHold::default(),
+        &screen,
+        &check,
+    );
+    assert!(tool.one_at_a_time());
+}

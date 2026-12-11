@@ -238,6 +238,9 @@ impl Tool for DeskRouted {
     fn category(&self) -> Option<&str> {
         self.inner.category()
     }
+    fn one_at_a_time(&self) -> bool {
+        self.inner.one_at_a_time()
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             let holder = args.get("desk").and_then(Value::as_str).map(str::to_owned);

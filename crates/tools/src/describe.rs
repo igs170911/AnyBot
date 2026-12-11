@@ -69,6 +69,9 @@ impl Tool for Shown {
     fn ready(&self) -> bool {
         self.tool.ready()
     }
+    fn one_at_a_time(&self) -> bool {
+        self.tool.one_at_a_time()
+    }
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         self.tool.run(args, ctx)
     }
