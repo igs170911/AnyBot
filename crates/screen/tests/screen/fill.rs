@@ -231,3 +231,19 @@ mod bug_props_look {
         }
     }
 }
+
+#[tokio::test]
+async fn a_field_the_secret_has_not_is_refused_and_no_address_still_types_after_asking() {
+    let r = rig("screen-fill-badfield", "instagram.com", true).await;
+    (r.run)(json!({"action": "screenshot"})).await;
+    let out =
+        (r.run)(json!({"action": "type", "name": "Password", "secret": 7, "field": "cvv"})).await;
+    assert!(out.is_error && out.text.contains("cvv"), "{}", out.text);
+    assert_eq!(r.fake.typed("pass"), "");
+    // the browser shows no address: the gate is told it is not listed, and the person decides
+    let r = rig("screen-fill-noaddress", "", true).await;
+    (r.run)(json!({"action": "screenshot"})).await;
+    (r.run)(json!({"action": "type", "name": "Password", "secret": 7})).await;
+    let asked = fill_asked(&r.judge).unwrap_or_default();
+    assert_eq!(asked["listed"], json!(false));
+}

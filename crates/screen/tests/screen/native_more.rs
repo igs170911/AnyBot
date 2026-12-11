@@ -341,3 +341,54 @@ async fn a_missing_system_permission_is_the_reason_until_it_is_given_and_checked
     assert_eq!(native(&d, None).status().await, Status::Ready);
     assert!(!log(&d).contains("check_permissions"));
 }
+
+// #698: a window behind that gave no elements is not asked again on the next look (each read of one costs time)
+#[tokio::test]
+async fn a_window_behind_that_gave_nothing_is_not_read_again_on_the_next_look() {
+    let d = dir("behind-kept");
+    let input = Arc::new(FakeInput {
+        front: Some(writer()),
+        ..FakeInput::default()
+    });
+    let n = native(&d, Some(input));
+    assert!(n.shot().await.is_ok());
+    assert!(n.shot().await.is_ok());
+    let reads = |id: &str| {
+        log(&d)
+            .lines()
+            .filter(|l| l.starts_with("get_window_state") && l.contains(id))
+            .count()
+    };
+    assert_eq!(reads("107907950088672"), 2, "the one in front, each time");
+    assert_eq!(
+        reads("107907976138976"),
+        1,
+        "the one behind gave nothing: once"
+    );
+}
+
+// #698: a field whose text the driver did not give is looked up in the desktop's tree; with no desktop to ask it stays
+// empty (never a guess)
+#[tokio::test]
+async fn a_field_the_driver_gave_no_text_for_stays_empty_without_a_desktop_tree() {
+    let d = dir("field-no-tree");
+    let mut state: serde_json::Value =
+        serde_json::from_str(include_str!("../fixtures/cua/window_state.json")).unwrap_or_default();
+    if let Some(list) = state["structuredContent"]["elements"].as_array_mut() {
+        list.push(serde_json::json!({"actions": ["click"], "depth": 3, "element_index": 999,
+            "element_token": "s00000001:999", "enabled": true, "frame": {"h": 20, "w": 120, "x": 10, "y": 10},
+            "label": "Name", "role": "entry"}));
+    }
+    assert!(std::fs::write(d.join("window_state.json"), state.to_string()).is_ok());
+    let input = Arc::new(FakeInput {
+        front: Some(writer()),
+        ..FakeInput::default()
+    });
+    let shot = native(&d, Some(input)).shot().await.ok();
+    let name = shot.map(|s| {
+        s.elements
+            .iter()
+            .any(|e| e.name == "Name" && e.value.is_empty())
+    });
+    assert_eq!(name, Some(true));
+}

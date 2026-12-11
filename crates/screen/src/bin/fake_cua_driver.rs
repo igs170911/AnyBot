@@ -40,7 +40,13 @@ fn reply(tool: &str, args: &Value) -> Value {
             json!({"content": [{"type": "text", "text": "ok"}], "structuredContent": {"text": "mine"}})
         }
         "list_windows" => serde_json::from_str(LIST_WINDOWS).unwrap_or_default(),
-        "get_window_state" => serde_json::from_str(WINDOW_STATE).unwrap_or_default(),
+        // a test's own window (a file next to the program), or the recorded one
+        "get_window_state" => {
+            let own = std::env::current_exe()
+                .ok()
+                .and_then(|p| std::fs::read_to_string(p.with_file_name("window_state.json")).ok());
+            serde_json::from_str(own.as_deref().unwrap_or(WINDOW_STATE)).unwrap_or_default()
+        }
         "get_desktop_state" => {
             if let Some(file) = args.get("screenshot_out_file").and_then(Value::as_str) {
                 let _ = std::fs::write(file, Frame::new(1280, 800, [10, 20, 30, 255]).to_png());

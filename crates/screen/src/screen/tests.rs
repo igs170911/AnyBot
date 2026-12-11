@@ -228,3 +228,9 @@ async fn a_look_asked_again_on_the_same_picture_reads_the_elements_again() {
     s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
     assert_eq!(b.reads(), 2);
 }
+
+#[test]
+fn a_screen_prints_as_its_name_only() {
+    let s = Screen::new(Arc::new(FakeScreen::demo()), Arc::new(AllowAll));
+    assert_eq!(format!("{s:?}"), "Screen");
+}

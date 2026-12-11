@@ -138,3 +138,17 @@ proptest! {
         prop_assert!(matches!(&found, Found::One(a) if a.name == name), "{:?}", found);
     }
 }
+
+#[test]
+fn a_folder_of_desktop_files_and_mac_apps_lists_each_program_once() {
+    let d = anybot_store::scratch::path("screen-tests", "apps-in-place");
+    let _ = std::fs::remove_dir_all(&d);
+    assert!(std::fs::create_dir_all(d.join("Calculator.app")).is_ok());
+    let desktop = "[Desktop Entry]\nType=Application\nName=Files\nExec=nautilus %U\n";
+    assert!(std::fs::write(d.join("org.gnome.Nautilus.desktop"), desktop).is_ok());
+    assert!(std::fs::write(d.join("notes.txt"), "not a program").is_ok());
+    let mut names: Vec<String> = in_place(&d).into_iter().map(|p| p.name).collect();
+    names.sort();
+    assert_eq!(names, ["Calculator", "Files"]);
+    assert!(in_place(&d.join("missing")).is_empty());
+}
