@@ -58,6 +58,7 @@ fn ctx(db: &anybot_store::Db, bot: i64) -> anybot_tools::ToolContext {
         call_id: "c".into(),
         stop: tokio::sync::watch::channel(false).1,
         permit: anybot_tools::Permit::unchecked(),
+        sees: false,
     }
 }
 

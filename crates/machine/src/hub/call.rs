@@ -90,6 +90,7 @@ impl Hub {
             call_id: ctx.call_id.clone(),
             deny_read: shut.deny_read,
             deny_write: shut.deny_write,
+            sees: ctx.sees,
         };
         if live.out.send(msg).await.is_err() {
             live.calls.close(&call);

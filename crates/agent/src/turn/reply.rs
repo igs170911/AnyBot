@@ -80,8 +80,8 @@ impl Replies {
         apply(&self.rules, phase, text, &self.ctx())
     }
 
-    /// Write down how a tool call ended.
-    pub(super) fn note_run(&self, name: &str, args_json: &str, ok: bool) {
+    /// Write down how a tool call ended, and whether it came back with a picture of the result.
+    pub(super) fn note_run(&self, name: &str, args_json: &str, ok: bool, pictured: bool) {
         let action = serde_json::from_str::<serde_json::Value>(args_json)
             .ok()
             .and_then(|v| v.get("action").and_then(|a| a.as_str().map(str::to_owned)));
@@ -93,6 +93,7 @@ impl Replies {
             name: name.to_owned(),
             action,
             ok,
+            pictured,
         });
     }
 

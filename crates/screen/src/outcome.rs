@@ -1,6 +1,7 @@
 //! What an action tells the model (#538, #585): what was done, whether the program in front or its window changed, and
 //! what came, went and changed on the screen, with the numbers to use next; the whole list when the window or the page
-//! changed. No picture: that comes with `screenshot`. Every action, alone or a step of a batch, says it in this one way.
+//! changed. Every action, alone or a step of a batch, says it in this one way; a model that sees gets the picture after
+//! it too (`observe`, #697).
 
 use crate::backend::App;
 use crate::frame::Frame;

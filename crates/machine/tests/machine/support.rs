@@ -403,6 +403,7 @@ impl Connected {
             call_id: call_id.into(),
             stop,
             permit: anybot_tools::Permit::unchecked(),
+            sees: false,
         };
         (ctx, tx)
     }

@@ -212,13 +212,11 @@ async fn dispatch(s: &Screen, args: &Value, ctx: &ToolContext) -> Result<ToolOut
         "zoom" => zoom(s, ctx, args).await,
         "batch" => batch::run(s, ctx, args).await,
         "wait" => wait::run(s, ctx, args).await,
-        // an action answers in words, with what changed and its numbers; a picture only with `screenshot` (#538, #585)
+        // an action answers with what changed and its numbers, and the picture after it for a model that sees (#697)
         _ => {
             let what = step(s, ctx, action, args).await?;
-            let (o, _) = s.after(ctx, what, args).await?;
-            let mut out = ToolOutput::ok(o.text());
-            out.is_error = o.failed();
-            Ok(out)
+            let (o, seen) = s.after(ctx, what, args).await?;
+            Ok(crate::observe::answer(ctx, o, &seen).await)
         }
     }
 }

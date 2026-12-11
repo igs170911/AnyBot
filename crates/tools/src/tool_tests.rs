@@ -20,6 +20,7 @@ async fn context(name: &str) -> (ToolContext, tokio::sync::watch::Sender<bool>) 
         call_id: "call-9".into(),
         stop,
         permit: Permit::unchecked(),
+        sees: false,
     };
     (ctx, tx)
 }

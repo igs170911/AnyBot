@@ -31,6 +31,7 @@ mod marks;
 mod native;
 mod native_act;
 mod native_paste;
+mod observe;
 mod outcome;
 mod own;
 #[cfg(target_os = "linux")]

@@ -48,7 +48,7 @@ pub(crate) fn shows(shot: &Shot, want: &str) -> bool {
 }
 
 /// Do the steps of `args.steps`. Each step is told the way a single action is, with what changed and its numbers; at
-/// the end the program in front and the whole list of numbers (no picture: `screenshot` gives it, #585).
+/// the end the program in front and the whole list of numbers, with the picture for a model that sees (#697).
 pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<ToolOutput, String> {
     let steps = args
         .get("steps")
@@ -107,7 +107,11 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
     lines.push(element_lines(&seen));
     let mut out = ToolOutput::ok(lines.join("\n"));
     out.is_error = stopped;
-    Ok(out)
+    // the picture after the last step done, for a model that sees (#697)
+    Ok(match crate::observe::picture(ctx, &seen).await {
+        Some(d) => out.with_detail(d),
+        None => out,
+    })
 }
 
 #[cfg(test)]

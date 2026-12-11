@@ -47,12 +47,15 @@ fn numbered_lines(text: &str) -> usize {
         .count()
 }
 
-/// Whether the words of a result (`text`) say too little of its picture: a zoom, or a list with few elements.
+/// Whether the words of a result (`text`) say too little of its picture: a zoom, or a list with few elements. The
+/// picture after a step on the screen never is (#697): its words are the step's result, as a model that cannot see
+/// has always been told, and describing it would ask another model on every step.
 pub(crate) fn words_fall_short(text: &str, detail: &Value) -> bool {
-    let zoom = detail["file"]["name"]
-        .as_str()
-        .is_some_and(|n| n.contains("-zoom."));
-    zoom || numbered_lines(text) < ENOUGH_ELEMENTS
+    let name = detail["file"]["name"].as_str().unwrap_or("");
+    if name.contains("-act.") {
+        return false;
+    }
+    name.contains("-zoom.") || numbered_lines(text) < ENOUGH_ELEMENTS
 }
 
 /// The line that stands in for a picture that is no longer given.
@@ -222,6 +225,9 @@ mod tests {
         assert!(words_fall_short("", &shot("a")));
         let zoom = json!({"kind": "file", "file": {"id": "z", "mime": "image/png", "name": "screen-c1-zoom.jpg"}});
         assert!(words_fall_short(full, &zoom));
+        // the picture after a step is never described for a model that cannot see it (#697)
+        let act = json!({"kind": "file", "file": {"id": "a", "mime": "image/jpeg", "name": "screen-c1-act.jpg"}});
+        assert!(!words_fall_short("", &act));
         assert!(needs_reading(&format!("shot:a{READ}")));
         assert!(!needs_reading("shot:a"));
     }
