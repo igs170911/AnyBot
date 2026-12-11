@@ -4,6 +4,7 @@ import { api, type BotSettings, type SkillInfo } from "../lib/api";
 import { Segmented } from "./Segmented";
 import { Toggle } from "./Toggle";
 import { saving } from "./toastStore";
+import "./line.css";
 
 /**
  * 會的技能 in the 「what it can do」 card: all of them (the default) or only

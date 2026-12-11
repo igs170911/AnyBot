@@ -372,6 +372,11 @@ button.me:hover {
   display: none;
 }
 
+.rail.compact > .rail-scroll {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 .rail.compact .rail-tools {
   flex-direction: column;
   align-items: center;
@@ -387,6 +392,11 @@ button.me:hover {
 
 .rail.compact .pinned-grid a {
   padding: calc(var(--s1) / 2) 0;
+}
+
+/* no name to make bold: the Bot you are in gets the light ground of a current row */
+.rail.compact .pinned-grid a[aria-current="page"] {
+  background: var(--paper);
 }
 
 .rail.compact .group-head {

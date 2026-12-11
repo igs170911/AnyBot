@@ -10,7 +10,11 @@ import { RowButton } from "../../ui/RowButton";
 import { usePopover } from "../../ui/usePopover";
 import { BotMenu, type NewGroup } from "./BotMenu";
 import { useCompactRail } from "./railCompact";
+
 import type { Answering } from "./useAnswering";
+
+/** Faces in the faces-only list: the picture (with its margin) fits the 40px column of a 64px list. */
+const COMPACT_SCALE = 1.4;
 
 /** The yellow dot (waiting for you) or the blue one (unread) at the right of a Bot. */
 function BotDot({ bot, current }: { bot: Bot; current?: number }) {
@@ -99,7 +103,7 @@ function BotCell({
         <ChatFace
           bot={bot}
           bots={bots}
-          scale={compact ? 2 : scale}
+          scale={compact ? COMPACT_SCALE : scale}
           speaker={answering[bot.id]?.speaker}
           mood={answering[bot.id]?.mood}
         />

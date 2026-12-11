@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { t, useT } from "../i18n";
 import type { BotSettings } from "../lib/api";
+import "./line.css";
 
 /**
  * The permission mode of a Bot, read only (FR-gate-1): it is changed only in

@@ -9,7 +9,6 @@ import { startShellNotices } from "../../lib/shell";
 import { startTabAlert } from "../../lib/tabAlert";
 import { applyLook, LOOKS, type LookName } from "../../theme/looks";
 import { applyTheme, isThemeChoice } from "../../theme/theme";
-import { useSideWidths } from "../../ui/sideWidth";
 import { ChatShell, type RailSlots } from "./ChatShell";
 import { DiskBanner } from "./DiskBanner";
 import { ReconnectBar } from "./ReconnectBar";
@@ -24,8 +23,6 @@ export function Shell(props: {
   page: (view: string, bots: Bot[]) => ReactNode;
 }) {
   const route = useRoute();
-  // the side panels this device dragged wider or narrower (ui/Splitter)
-  useSideWidths();
   useEffect(() => {
     startEvents();
     const stopAlert = startTabAlert();
