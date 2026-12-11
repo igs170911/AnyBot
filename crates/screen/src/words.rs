@@ -12,7 +12,7 @@ pub const AUTH_CODE_ZH: &str = "認證碼";
 pub const AUTH_CODE_CN: &str = "认证码";
 
 pub const DESC: &str = "看一台機器的螢幕、用滑鼠鍵盤操作桌面程式。它最慢也最容易點錯：網頁上的事一律用 browser，不要用它看截圖點網頁；能用指令或程式自己的介面做的事也不要用它。";
-pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號。每個動作做完會回報做了什麼、多了／不見了／變了哪些元件（附編號和欄位內容），看得到圖的模型另附新截圖和編號清單：照它接著做，不用再 screenshot 確認。優先用 id 或 name，最後才用座標。type 會整格換掉欄位的字（append 才接在後面）。選單用 menu 照名字一次點完。等字出現或消失用 wait。";
+pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號。每個動作做完會回報做了什麼和多了／不見了／變了哪些元件，看得到圖的模型另附新截圖和編號清單：照它接著做，不用再 screenshot 確認。有字的按鈕用 name，沒字的用 id，最後才用座標。type 會整格換掉欄位的字（append 才接在後面）。選單用 menu 照名字一次點完。等字出現或消失用 wait。";
 pub const NOTE_KEYS: &str = "key 和沒指定欄位的 type 只送到截圖時最前面的程式；中途換了程式就不送。按快捷鍵（ctrl+w、ctrl+q、ctrl+s）前先確定最前面的是要操作的程式（關掉視窗後可能換了）。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完：填表單把每一格的 type 放進同一個 batch，打不進去的那格會停下；送出可以放最後一步。不要重新整理填到一半的表單，哪一格錯了只重打那一格。expect 寫做完畫面上應該出現的字，沒看到、失敗或換了程式就停下。batch 裡不能切換程式。";
 pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、說、猜、打圖上的字，也不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。不要替他打密碼，系統的權限、密碼詢問框也不要替他按。";

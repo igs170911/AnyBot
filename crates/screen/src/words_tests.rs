@@ -116,4 +116,6 @@ fn a_menu_or_a_program_not_found_names_what_there_is_to_choose() {
     assert!(apps_to_choose("terminal", &names).contains("Alacritty、foot"));
     assert!(no_such_app("photoshop", &names).contains("photoshop"));
     assert!(NOTE_OPEN.contains("計算機") && NOTE_ORDER.contains("menu"));
+    // a button with words on it is named, not numbered: husky pressed [17]「0」 for「4」 (#699)
+    assert!(NOTE_ORDER.contains("有字的按鈕用 name"));
 }
