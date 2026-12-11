@@ -77,7 +77,8 @@ async fn run(
                         let _ = reply.send(yes);
                     }
                     HostCall::Acted { ask, reply } => {
-                        seen.push((format!("acted:{}", ask.tool), ask.title));
+                        let own = if ask.own { ":own" } else { "" };
+                        seen.push((format!("acted:{}{own}", ask.tool), ask.title));
                         let _ = reply.send(if yes { Acting::Go } else { Acting::Guard });
                     }
                 }
@@ -272,11 +273,17 @@ async fn the_level_follows_what_the_agent_advertises() {
 
 #[tokio::test]
 async fn a_codex_like_agent_is_put_in_workspace_mode_and_its_own_command_is_counted() {
+    // in workspace-write Codex runs `ls`, `printf hi > hi.txt` unasked inside
+    // its sandbox (real codex-acp 2.12.1, 12-11): they are its own, not
+    // something the rules must have allowed, or every turn is stopped
     let acp = client_of("codexlike", "codexlike", "codex");
     let (req, calls) = request("check the disk", Vec::new());
     let (said, seen, all) = run(&acp, req, calls, |_| true).await;
     assert!(said.contains("mode=workspace-write;disk ok;"), "{said}");
-    assert_eq!(seen, vec![("acted:shell".to_owned(), "df -h".to_owned())]);
+    assert_eq!(
+        seen,
+        vec![("acted:shell:own".to_owned(), "df -h".to_owned())]
+    );
     assert!(matches!(all.last(), Some(Event::Done { .. })), "{all:?}");
 }
 
@@ -284,8 +291,10 @@ async fn a_codex_like_agent_is_put_in_workspace_mode_and_its_own_command_is_coun
 async fn a_mode_is_only_set_for_the_kinds_that_have_one() {
     let acp = client_of("codexlike-other", "codexlike", "grok");
     let (req, calls) = request("check", Vec::new());
-    let (said, _, _) = run(&acp, req, calls, |_| true).await;
+    let (said, seen, _) = run(&acp, req, calls, |_| true).await;
     assert!(said.contains("mode=agent;"), "{said}");
+    // no sandbox of its own keeps it in: its command is for the rules
+    assert_eq!(seen, vec![("acted:shell".to_owned(), "df -h".to_owned())]);
 }
 
 #[tokio::test]

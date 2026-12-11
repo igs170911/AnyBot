@@ -147,6 +147,9 @@ pub(crate) struct Live {
     client_used: bool,
     /// The person was told this agent's sandbox does not start here.
     sandbox_told: bool,
+    /// The agent's own sandbox keeps what it does unasked inside its working
+    /// folder (`modes::confines`, and the sandbox starts here).
+    confined: bool,
 }
 
 impl Live {
@@ -223,6 +226,7 @@ impl Acp {
             terminals: client::Terminals::new(),
             client_used: false,
             sandbox_told: false,
+            confined: false,
         };
         let (tx, mut rx) = mpsc::channel(32);
         let run = async {
@@ -393,6 +397,8 @@ impl Acp {
         )
         .await
         .map_err(|f| self.spec.error(f))?;
+        let kind = self.spec.kind.as_str();
+        let confined = modes::confines(kind, started.mode.as_deref()) && sandbox::starts(kind);
         Ok(Live {
             peer: started.peer,
             session_id: started.session_id,
@@ -411,6 +417,7 @@ impl Acp {
             terminals: client::Terminals::new(),
             client_used: false,
             sandbox_told: false,
+            confined,
         })
     }
 

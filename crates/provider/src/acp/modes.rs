@@ -28,6 +28,15 @@ pub(super) fn preferred(kind: &str) -> Option<&'static str> {
     }
 }
 
+/// Whether `mode` (what [`apply`] left the session in) keeps an agent of
+/// `kind` inside its own sandbox: Codex in `workspace-write` or `read-only`
+/// runs what it does unasked in a sandbox that writes only its working
+/// folder and has no network, and asks (`session/request_permission`) for
+/// anything more. Those unasked steps are its own, like edits in its folder.
+pub(super) fn confines(kind: &str, mode: Option<&str>) -> bool {
+    kind == "codex" && matches!(mode, Some("workspace-write" | "read-only"))
+}
+
 /// What `session/new` says about modes: the ids offered and the current one.
 fn offered(made: &Value) -> (Vec<&str>, Option<&str>) {
     let modes = made.get("modes");
@@ -72,13 +81,26 @@ pub(super) async fn apply(
 mod tests {
     use serde_json::json;
 
-    use super::{offered, preferred};
+    use super::{confines, offered, preferred};
 
     #[test]
     fn each_kind_has_its_mode() {
         assert_eq!(preferred("codex"), Some("workspace-write"));
         assert_eq!(preferred("claude"), Some("default"));
         assert_eq!(preferred("grok"), None);
+    }
+
+    #[test]
+    fn only_codex_in_a_sandboxed_mode_is_confined() {
+        assert!(confines("codex", Some("workspace-write")));
+        assert!(confines("codex", Some("read-only")));
+        assert!(
+            !confines("codex", Some("agent")),
+            "auto review may act widely"
+        );
+        assert!(!confines("codex", Some("agent-full-access")));
+        assert!(!confines("codex", None), "set_mode failed or no modes");
+        assert!(!confines("cursor", Some("workspace-write")));
     }
 
     #[test]

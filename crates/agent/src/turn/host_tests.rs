@@ -190,6 +190,51 @@ async fn a_file_the_agent_wrote_in_its_own_folder_does_not_stop_it() {
     );
 }
 
+struct BlocksSecrets;
+
+impl Gate for BlocksSecrets {
+    fn check<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, Verdict> {
+        Box::pin(async { Verdict::Allow(Permit::unchecked()) })
+    }
+    fn would_allow<'a>(&'a self, _c: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(async { false })
+    }
+    fn would_block<'a>(&'a self, c: &'a GateCall) -> BoxFuture<'a, bool> {
+        Box::pin(async move { c.tool == "read_file" })
+    }
+}
+
+#[tokio::test]
+async fn a_read_the_agent_did_unasked_goes_on_unless_a_rule_blocks_it() {
+    // Cursor reads and searches without asking; it already happened, so only
+    // a rule that blocks it outright stops the agent
+    let asks = vec![
+        Ask::Acted("acp_search"),
+        Ask::Acted("acp_read"),
+        Ask::Acted("read_file"),
+    ];
+    let l = lp(
+        "host-reads",
+        vec![],
+        Some(Arc::new(Never)),
+        agent_does(asks.clone()),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(log(&l), ["acted:Go", "acted:Go", "acted:Go"]);
+    let l = lp(
+        "host-reads-blocked",
+        vec![],
+        Some(Arc::new(BlocksSecrets)),
+        agent_does(asks),
+    )
+    .await;
+    l.say("c1", "go").await;
+    l.wait("turn.ended", 1).await;
+    assert_eq!(log(&l), ["acted:Go", "acted:Go", "acted:Guard"]);
+}
+
 struct Wait(tokio::sync::Notify);
 
 impl Gate for Wait {

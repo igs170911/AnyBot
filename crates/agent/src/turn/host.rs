@@ -191,15 +191,21 @@ impl Turn<'_> {
     }
 
     /// The agent did something without asking. When the rules would have let
-    /// it run at once, or it only touched the agent's own working folder, it
-    /// is shown as a finished step (`true`); otherwise it is shown as refused
-    /// and the agent is stopped (`false`).
+    /// it run at once, it only touched the agent's own working folder (or its
+    /// own sandbox kept it there), or it only read and no rule blocks that
+    /// outright, it is shown as a finished step (`true`); otherwise it is
+    /// shown as refused and the agent is stopped (`false`). A read cannot be
+    /// taken back, and agents (Cursor) read without asking, so stopping them
+    /// after it protects nothing and only cuts their work.
     async fn acted_allowed(&mut self, ask: &PermissionAsk) -> Result<bool> {
         let began = Instant::now();
         let call = self.host_call(ask);
         self.show_call(&call, ask).await?;
         let gate = self.agent.toolbox().gate().clone();
-        let allowed = ask.own || gate.would_allow(&self.gate_call_of(&call, ask)).await;
+        let gc = self.gate_call_of(&call, ask);
+        let allowed = ask.own
+            || gate.would_allow(&gc).await
+            || (only_reads(&ask.tool) && !gate.would_block(&gc).await);
         self.tracker
             .record(&call.name, &call.args_json, None, false);
         if allowed {
@@ -213,4 +219,10 @@ impl Turn<'_> {
         }
         Ok(allowed)
     }
+}
+
+/// Tools an agent's unasked step is mapped to that only read: a file read, or
+/// a read or search the rules cannot name (`acp_read`, `acp_search`).
+fn only_reads(tool: &str) -> bool {
+    matches!(tool, "read_file" | "acp_read" | "acp_search")
 }

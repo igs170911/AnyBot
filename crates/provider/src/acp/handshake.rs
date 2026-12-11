@@ -75,6 +75,8 @@ pub(super) struct Started {
     pub caps: Caps,
     /// The session is an earlier one taken back: the agent remembers it.
     pub resumed: bool,
+    /// The mode the session is in, if the agent said one (see `modes`).
+    pub mode: Option<String>,
 }
 
 /// Why a call during the start did not give a result.
@@ -206,6 +208,7 @@ pub(super) async fn start_as(
             probe: opened.probe,
             caps: opened.caps,
             resumed: opened.resumed,
+            mode: opened.mode,
         }),
         Err(f) => {
             peer.kill().await;
@@ -219,6 +222,7 @@ struct Opened {
     probe: Probe,
     caps: Caps,
     resumed: bool,
+    mode: Option<String>,
 }
 
 /// Take a parked session back with `session/resume` (when the agent offers
@@ -269,6 +273,7 @@ async fn open(
     if let Some(parked) = parked
         && let Some(back) = take_back(peer, cwd, wait, caps, parked, servers.clone()).await
     {
+        let mode = super::modes::apply(peer, &parked.session_id, &back, kind, wait).await;
         let (models, current_model, model_option) = read_models(&back);
         let keep =
             |new: Vec<String>, old: &[String]| if new.is_empty() { old.to_vec() } else { new };
@@ -284,6 +289,7 @@ async fn open(
             probe,
             caps,
             resumed: true,
+            mode,
         });
     }
     let mut new = json!({ "cwd": cwd.to_string_lossy(), "mcpServers": servers });
@@ -294,7 +300,7 @@ async fn open(
     let Some(session_id) = made.get("sessionId").and_then(Value::as_str) else {
         return Err(Failure::Failed(coded("agent_no_session", &[])));
     };
-    super::modes::apply(peer, session_id, &made, kind, wait).await;
+    let mode = super::modes::apply(peer, session_id, &made, kind, wait).await;
     let (models, current_model, model_option) = read_models(&made);
     let probe = Probe {
         agent: agent_label(&info),
@@ -308,6 +314,7 @@ async fn open(
         probe,
         caps,
         resumed: false,
+        mode,
     })
 }
 

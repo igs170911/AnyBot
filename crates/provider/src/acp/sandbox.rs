@@ -25,8 +25,19 @@ fn bwrap_works(program: &str) -> bool {
 /// The notice for an agent of `kind` called `name` that cannot run its
 /// commands here, with `program` as the sandbox; `None` when all is well.
 pub(super) fn blocked_notice_with(kind: &str, name: &str, program: &str) -> Option<String> {
-    (cfg!(target_os = "linux") && uses_bwrap(kind) && !bwrap_works(program))
+    (!starts_with(kind, program))
         .then(|| anybot_core::coded("agent_sandbox_blocked", &[("name", name)]))
+}
+
+/// Whether an agent of `kind` can start its own sandbox here (`program` as
+/// the sandbox); agents that use none always can.
+pub(super) fn starts_with(kind: &str, program: &str) -> bool {
+    !(cfg!(target_os = "linux") && uses_bwrap(kind) && !bwrap_works(program))
+}
+
+/// [`starts_with`] for this computer's `bwrap`.
+pub(super) fn starts(kind: &str) -> bool {
+    starts_with(kind, "bwrap")
 }
 
 /// [`blocked_notice_with`] for this computer's `bwrap`.
@@ -36,7 +47,15 @@ pub(super) fn blocked_notice(kind: &str, name: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::blocked_notice_with;
+    use super::{blocked_notice_with, starts_with};
+
+    #[test]
+    fn a_confining_mode_only_counts_where_the_sandbox_starts() {
+        // a refused bwrap leaves Codex's commands unconfined: they go to the rules
+        assert!(starts_with("codex", "true"));
+        assert_eq!(starts_with("codex", "false"), !cfg!(target_os = "linux"));
+        assert!(starts_with("cursor", "false"), "it uses no bwrap");
+    }
 
     #[test]
     fn only_a_bubblewrap_agent_whose_sandbox_fails_is_told() {
