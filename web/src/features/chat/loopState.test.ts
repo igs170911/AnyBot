@@ -93,6 +93,16 @@ describe("loop events", () => {
     expect(bot(done).card).toBeNull();
   });
 
+  // 12-11 水哥: 「等你回答」 showed under the user's own last message with no card to answer
+  it("a message the person writes closes the card the turn waited at", () => {
+    const s = run([
+      start(),
+      ev("loop.paused", { kind: "ask", id: "q1", question: "？" }),
+      ev("chat.user", { text: "我就是要你寄信", interjected: true }, null),
+    ]);
+    expect(bot(s).card).toBeNull();
+  });
+
   it("reads the stuck card's methods", () => {
     const s = run([
       start(),
