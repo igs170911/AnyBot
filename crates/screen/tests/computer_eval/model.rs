@@ -148,6 +148,14 @@ impl Tool for Watched {
         self.inner.kind()
     }
 
+    fn ready(&self) -> bool {
+        self.inner.ready()
+    }
+
+    fn one_at_a_time(&self) -> bool {
+        self.inner.one_at_a_time()
+    }
+
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput> {
         Box::pin(async move {
             let t = Instant::now();

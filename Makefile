@@ -14,6 +14,7 @@ check-static: file-size
 	node scripts/check-loop-core.mjs
 	node scripts/check-prompt-budget.mjs
 	node scripts/check-invariants.mjs
+	node scripts/check-tool-wrappers.mjs
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cd web && ../scripts/web-deps.sh && npm run --silent typecheck && npm run --silent lint && npm run --silent check-ui
@@ -26,6 +27,7 @@ check-full: file-size web-check
 	node scripts/check-loop-core.mjs
 	node scripts/check-prompt-budget.mjs
 	node scripts/check-invariants.mjs
+	node scripts/check-tool-wrappers.mjs
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets --quiet -- -D warnings
 	cargo test --workspace --quiet

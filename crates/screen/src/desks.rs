@@ -238,6 +238,12 @@ impl Tool for DeskRouted {
     fn category(&self) -> Option<&str> {
         self.inner.category()
     }
+    fn kind(&self) -> Option<&'static str> {
+        self.inner.kind()
+    }
+    fn ready(&self) -> bool {
+        self.inner.ready()
+    }
     fn one_at_a_time(&self) -> bool {
         self.inner.one_at_a_time()
     }
