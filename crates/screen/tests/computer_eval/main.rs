@@ -13,12 +13,14 @@
 //!
 //! It opens a page of its own in Chromium and a document of its own in LibreOffice Writer, and closes them again.
 
+mod baseline;
 mod browser;
 mod desk;
 mod files;
 mod fill;
 mod harness;
 mod hold;
+mod mail;
 mod model;
 mod office;
 mod own_desk;
@@ -260,7 +262,7 @@ async fn shop_by(brain: model::Brain) {
 }
 
 macro_rules! by_brain {
-    ($name:ident, $run:ident, $brain:ident) => {
+    ($name:ident, $run:path, $brain:ident) => {
         #[tokio::test]
         #[ignore = "real model and real desktop; check-all runs husky, scripts/paid-tests.sh runs grok"]
         async fn $name() {
@@ -276,3 +278,6 @@ by_brain!(
     GROK
 );
 by_brain!(paid_desktop_shop_by_grok_with_screenshots, shop_by, GROK);
+by_brain!(real_desktop_webmail_by_husky, baseline::webmail_by, HUSKY);
+by_brain!(real_desktop_calc_by_husky, baseline::calc_by, HUSKY);
+by_brain!(real_desktop_files_by_husky, baseline::files_by, HUSKY);
