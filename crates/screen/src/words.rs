@@ -13,10 +13,9 @@ pub const AUTH_CODE_CN: &str = "认证码";
 
 pub const DESC: &str = "看一台機器的螢幕、用滑鼠鍵盤操作桌面程式。它最慢也最容易點錯：網頁上的事一律用 browser，不要用它看截圖點網頁；能用指令或程式自己的介面做的事也不要用它。";
 pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（打開程式或網頁後回來的結果已附編號清單，可直接用）。點、打字、按鍵、捲動做完會回文字：做了什麼、最前面的程式和視窗換了沒、多了／不見了／變了哪些元件（附編號和欄位內容），換視窗或換頁附整份清單；照這些文字接著做，要看版面、顏色、圖片才 screenshot。優先用 id 或 name，最後才用座標。type 會先清掉欄位原本的字。等東西出現或消失（載入、轉圈）用 wait，不要一直 screenshot。";
-pub const NOTE_KEYS: &str =
-    "key 和沒指定欄位的 type 只送到截圖時最前面的程式；中途換了程式就不送。";
+pub const NOTE_KEYS: &str = "key 和沒指定欄位的 type 只送到截圖時最前面的程式；中途換了程式就不送。按快捷鍵（ctrl+w、ctrl+q、ctrl+s）前先確定最前面的是要操作的程式（關掉視窗後可能換了）。";
 pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完，最快：填表單時把每一格的 type、勾選放進同一個 batch（不要一格一個呼叫），看回來的「變了」確認每一格的內容都對，再送出（送出也可以放在同一個 batch 的最後一步）。不要重新整理（reload）填到一半的表單，會全部清掉；哪一格錯了就只重打那一格。每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
-pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、不要說出或重複圖上的字、不要猜、不要自己打、不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。不要替他打密碼。";
+pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、說、猜、打圖上的字，也不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。不要替他打密碼，系統的權限、密碼詢問框也不要替他按。";
 pub const NOTE_OPEN: &str = "開程式（LibreOffice…）、或用程式打開檔案給使用者看：一律用 open_app，不要用 shell 開有視窗的程式，會被沙盒擋掉。";
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域。";
 
@@ -306,7 +305,7 @@ pub fn zoomed(x: i64, y: i64, w: i64, h: i64, times: f64) -> String {
 }
 
 /// `hand_over_computer` (#562): the tool, its arguments and what it says when the person is done.
-pub const HAND_DESC: &str = "請使用者親手做一步：只用在登入、驗證碼（含拼圖、簡訊、email；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、送出後收不回的事。先把那一頁帶到那一步再呼叫。問題卡會替他打開那個畫面：卡在你自己的瀏覽器（browser）裡的頁面（登入、驗證），where 寫 browser；在桌面的程式，where 寫 screen；不寫就用你最後操作的那一個。他做完你會自動收到新的頁面或畫面，接著做。其他事情自己決定，不要找使用者。";
+pub const HAND_DESC: &str = "請使用者親手做一步：只用在登入、驗證碼（含拼圖、簡訊、email；驗證碼你絕對不要自己讀或打，看到就交給他）、確認付款、送出後收不回的事。先把那一頁帶到那一步再呼叫。問題卡會替他打開那個畫面：卡在你自己的瀏覽器（browser）裡的頁面，where 寫 browser；在桌面的程式，where 寫 screen；不寫就用你最後操作的那一個。他做完你會自動收到新的頁面或畫面，接著做。其他事情自己決定，不要找使用者。";
 pub const HAND_INSTRUCTION: &str =
     "要使用者做什麼，一句白話，不提工具名稱（例如：搜尋網站跳出驗證，請在右邊打開的頁面完成驗證）";
 pub const HAND_WHERE: &str =
@@ -364,6 +363,10 @@ mod tests {
     fn the_notes_teach_the_bot_to_ask_the_person_to_take_over_with_a_question_card() {
         assert!(NOTE_HANDOFF.contains("hand_over_computer") && NOTE_HANDOFF.contains("done_when"));
         assert!(given_back().contains("screenshot"));
+        // #700: system permission and password dialogs are the person's to answer
+        assert!(NOTE_HANDOFF.contains("權限") && NOTE_HANDOFF.contains("不要替他按"));
+        // #700: a shortcut goes to the program in front, which may have changed
+        assert!(NOTE_KEYS.contains("ctrl+w") && NOTE_KEYS.contains("最前面"));
     }
 
     // #696: web pages go through the browser tool, never the desktop browser by screenshots

@@ -79,11 +79,22 @@ fn prompt_has_instructions_and_history() {
         "不要看截圖猜座標",
         "where 寫 browser",
         "只用在桌面程式",
+        // the way of working, after ab2 (#700): plan and the success check first, one route,
+        // read errors, change after two failures, check once, environment failures go to the screen
+        "先想好步驟和怎樣算做成",
+        "選一條路做到底",
+        "先讀錯誤訊息",
+        "失敗兩次就換方法",
+        "確認一次就回答",
+        "改走畫面",
+        "不要用指令截圖",
     ] {
         assert!(system.contains(rule), "{rule}");
     }
     // the person's own desktop browser driven by screenshots is gone (#563 undone by #696)
     assert!(!system.contains("使用者平常的瀏覽器"));
+    // said once: the proof line carries the final screenshot (#700)
+    assert_eq!(system.matches("screenshot 加 show").count(), 1);
     assert_eq!(texts(&m[1]), ["你好"]);
     assert_eq!(texts(&m[2]), ["嗨"]);
     assert_eq!(texts(&m[3]), ["再一句"]);
