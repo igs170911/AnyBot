@@ -115,10 +115,13 @@ pub async fn calc_by(brain: Brain) {
     };
     let r = model::drive(&mut eval, &job, brain).await;
     let (_, said) = from_events(&eval);
-    let shown = eval
-        .native
-        .shot()
-        .await
+    let last = eval.native.shot().await;
+    // omacalc's display is not an element: the last screen is kept to look at (Grok answered 69104 and was failed
+    // only because the check could not read it, 12-11)
+    if let Ok(s) = &last {
+        let _ = std::fs::write(eval.dir.join("last-screen.png"), s.frame.to_png());
+    }
+    let shown = last
         .map(|s| s.elements.iter().any(|el| el.name.contains("69104")))
         .unwrap_or(false);
     let why = if !said.contains("69104") {
