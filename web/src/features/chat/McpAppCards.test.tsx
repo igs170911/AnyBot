@@ -213,8 +213,13 @@ describe("McpAppCards", () => {
       method: "ui/request-display-mode",
       params: { mode: "fullscreen" },
     });
-    await waitFor(() =>
-      expect(s.view.container.querySelector(".md-diagram.full")).not.toBeNull(),
+    // the screen's message goes through a frame: slower under coverage than the 1 s default
+    await waitFor(
+      () =>
+        expect(
+          s.view.container.querySelector(".md-diagram.full"),
+        ).not.toBeNull(),
+      { timeout: 5000 },
     );
     cleanup();
     api.page.mockRejectedValueOnce(new Error("gone"));
