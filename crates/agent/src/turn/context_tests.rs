@@ -270,7 +270,7 @@ async fn a_tool_result_that_overfills_is_put_away_before_sending() {
             Reply::text("用 read_result 分段讀")
         }
     };
-    let l = lp("ctx-overfill", vec![big(14_000)], None, rule).await;
+    let l = lp("ctx-overfill", vec![big(20_000)], None, rule).await;
     small_window(&l);
     l.say("c1", "做").await;
     l.wait("turn.ended", 1).await;
