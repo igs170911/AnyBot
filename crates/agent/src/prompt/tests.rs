@@ -73,11 +73,17 @@ fn prompt_has_instructions_and_history() {
         "打開那一頁或那個畫面",
         "不要默默停下來",
         "不提工具、函式、參數的名字",
-        // sites with the person's login are used like a person, in the person's own browser (#563)
-        "使用者平常的瀏覽器",
+        // every web task, logins included, is done in the Bot's own browser by numbers;
+        // the first login is handed to the person in that tab (#696)
+        "網頁上的事（查資料、登入、註冊、下單、發文、填表）一律用 browser",
+        "不要看截圖猜座標",
+        "where 寫 browser",
+        "只用在桌面程式",
     ] {
         assert!(system.contains(rule), "{rule}");
     }
+    // the person's own desktop browser driven by screenshots is gone (#563 undone by #696)
+    assert!(!system.contains("使用者平常的瀏覽器"));
     assert_eq!(texts(&m[1]), ["你好"]);
     assert_eq!(texts(&m[2]), ["嗨"]);
     assert_eq!(texts(&m[3]), ["再一句"]);

@@ -10,10 +10,13 @@ use super::{Snapshot, arg, int, num, report};
 use crate::error::{Error, Result};
 use crate::page::Page;
 use crate::pool::{Browser, TabView};
+use crate::read::{Mode, read};
 use crate::words;
 
 /// The longest a `wait` may be, in seconds.
 const WAIT_MAX: f64 = 60.0;
+/// How long a `wait` for words waits when no seconds are given.
+const WAIT_TEXT: f64 = 20.0;
 
 /// `url` as an address a browser may open: a missing scheme means https.
 pub fn normalize(url: &str) -> Option<String> {
@@ -75,8 +78,14 @@ async fn open(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
         Err(e) => return Err(e),
     };
     page.settle(super::SETTLE_MAX).await;
-    let (now, title) = page.url_title().await;
-    let mut text = words::opened(&now, &title);
+    // the page comes back as a read does (text and numbered elements): no extra read call (#696, after ab2)
+    let mut text = match read(&page, Mode::Text, None).await {
+        Ok(seen) => seen,
+        Err(_) => {
+            let (now, title) = page.url_title().await;
+            words::opened(&now, &title)
+        }
+    };
     if !loaded {
         text.push('\n');
         text.push_str(&words::still_loading(wait.as_secs()));
@@ -129,6 +138,9 @@ async fn tabs(browser: &Browser, ctx: &ToolContext) -> ToolOutput {
 
 async fn wait(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<ToolOutput> {
     let page = page_of(browser, args, ctx).await?;
+    if let Some(want) = arg(args, "text") {
+        return wait_for(&page, want, args, ctx).await;
+    }
     let before = Snapshot::of(&page).await;
     let secs = num(args, "seconds").unwrap_or(1.0).clamp(0.0, WAIT_MAX);
     let mut stop = ctx.stop.clone();
@@ -140,6 +152,35 @@ async fn wait(browser: &Browser, args: &Value, ctx: &ToolContext) -> Result<Tool
     let waited = words::waited_secs(secs);
     let after = super::changes(&page, &before).await;
     Ok(ToolOutput::ok(format!("{waited}\n{after}")))
+}
+
+/// Wait until the page's text shows `want` (at most `seconds`, default 20), looking twice a second.
+async fn wait_for(page: &Page, want: &str, args: &Value, ctx: &ToolContext) -> Result<ToolOutput> {
+    let secs = num(args, "seconds")
+        .unwrap_or(WAIT_TEXT)
+        .clamp(1.0, WAIT_MAX);
+    let start = std::time::Instant::now();
+    let mut stop = ctx.stop.clone();
+    loop {
+        let shows = page
+            .evaluate(super::LOOK)
+            .await
+            .ok()
+            .and_then(|v| v.get(2).and_then(Value::as_str).map(|t| t.contains(want)));
+        if shows == Some(true) {
+            return Ok(ToolOutput::ok(words::text_appeared(
+                want,
+                start.elapsed().as_secs_f64(),
+            )));
+        }
+        if start.elapsed().as_secs_f64() >= secs {
+            return Ok(ToolOutput::error(words::text_not_appeared(want, secs)));
+        }
+        tokio::select! {
+            () = tokio::time::sleep(Duration::from_millis(500)) => {}
+            _ = stop.wait_for(|v| *v) => return Ok(ToolOutput::error(words::WAIT_STOPPED)),
+        }
+    }
 }
 
 /// Run one of open, back, tabs, wait.

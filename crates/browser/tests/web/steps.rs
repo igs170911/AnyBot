@@ -149,3 +149,49 @@ async fn a_dialog_blocks_other_steps_until_it_is_answered() {
     assert!(out.is_error, "{}", out.text);
     c.end().await;
 }
+
+// #696 (after ab2): open answers like read, wait waits for words, keys take modifiers
+#[tokio::test]
+async fn open_shows_the_page_wait_finds_words_and_ctrl_a_selects_all() {
+    let Some(exe) = browser_or_skip("open_like_read") else {
+        return;
+    };
+    let c = Call::new("open_like_read", exe).await;
+    let site = Site::start().await;
+    let out = c
+        .run(json!({"action": "open", "url": site.url("form.html")}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    assert!(
+        out.text.contains("Contact form") && out.text.contains("「Save」"),
+        "{}",
+        out.text
+    );
+    c.run(json!({"action": "click", "text": "Save"})).await;
+    let out = c.run(json!({"action": "wait", "text": "Thanks"})).await;
+    assert!(!out.is_error && out.text.contains("Thanks"), "{}", out.text);
+    let out = c
+        .run(json!({"action": "wait", "text": "Never shown", "seconds": 1}))
+        .await;
+    assert!(
+        out.is_error && out.text.contains("Never shown"),
+        "{}",
+        out.text
+    );
+    let out = c
+        .run(json!({"action": "press", "text": "Name", "key": "ctrl+a"}))
+        .await;
+    assert!(!out.is_error, "{}", out.text);
+    c.run(json!({"action": "press", "key": "Backspace"})).await;
+    let value = c
+        .page()
+        .await
+        .evaluate("document.getElementById('name').value")
+        .await
+        .expect("read the field");
+    assert_eq!(
+        value, "",
+        "ctrl+a selected the whole field, it typed no 'a'"
+    );
+    c.end().await;
+}

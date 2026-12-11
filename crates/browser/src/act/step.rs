@@ -149,9 +149,37 @@ fn key_of(name: &str) -> Option<(String, String, u32, String)> {
     }
 }
 
+/// A key with modifiers ("ctrl+a", "shift+Tab"): the CDP modifier bits and the key; a key held with
+/// alt, ctrl or meta types no character.
+fn combo_of(name: &str) -> Option<(u32, (String, String, u32, String))> {
+    let parts: Vec<&str> = name.split('+').map(str::trim).collect();
+    let (last, mods) = match parts.split_last() {
+        // "+" itself, or a combo ending in "+" ("ctrl++")
+        Some((l, m)) if l.is_empty() && name.ends_with('+') => {
+            ("+", &m[..m.len().saturating_sub(1)])
+        }
+        Some((l, m)) => (*l, m),
+        None => return None,
+    };
+    let mut bits = 0;
+    for m in mods {
+        bits |= match m.to_lowercase().as_str() {
+            "alt" | "option" => 1,
+            "ctrl" | "control" => 2,
+            "cmd" | "meta" | "command" => 4,
+            "shift" => 8,
+            _ => return None,
+        };
+    }
+    let (k, code, vk, text) = key_of(last)?;
+    let text = if bits & 7 == 0 { text } else { String::new() };
+    Some((bits, (k, code, vk, text)))
+}
+
 async fn key(page: &Page, name: &str) -> Result<()> {
-    let (k, code, vk, text) = key_of(name).ok_or_else(|| Error::Other(words::bad_key(name)))?;
-    let base = json!({ "key": k, "code": code, "windowsVirtualKeyCode": vk });
+    let (bits, (k, code, vk, text)) =
+        combo_of(name).ok_or_else(|| Error::Other(words::bad_key(name)))?;
+    let base = json!({ "key": k, "code": code, "windowsVirtualKeyCode": vk, "modifiers": bits });
     let mut down = base.clone();
     down["type"] = json!(if text.is_empty() {
         "rawKeyDown"
@@ -174,7 +202,7 @@ pub(super) async fn press_enter(page: &Page) -> Result<()> {
 
 async fn press(browser: &Browser, page: &Page, args: &Value, ctx: &ToolContext) -> Result<String> {
     let name = arg(args, "key").ok_or_else(|| Error::Other(words::need("key")))?;
-    if key_of(name).is_none() {
+    if combo_of(name).is_none() {
         return Err(Error::Other(words::bad_key(name)));
     }
     if args.get("id").is_some() || arg(args, "text").is_some() {
@@ -182,7 +210,7 @@ async fn press(browser: &Browser, page: &Page, args: &Value, ctx: &ToolContext) 
         page.script(FILL, &json!({ "id": t.id, "clear": false }))
             .await?;
     }
-    let sending = if key_of(name).is_some_and(|k| k.0 == "Enter") {
+    let sending = if combo_of(name).is_some_and(|(_, k)| k.0 == "Enter") {
         send::before(browser, page, ctx, How::Enter, name).await?
     } else {
         None
@@ -327,7 +355,7 @@ pub async fn run(
 
 #[cfg(test)]
 mod tests {
-    use super::key_of;
+    use super::{combo_of, key_of};
 
     #[test]
     fn keys_are_known_by_name_or_as_one_character() {
@@ -335,5 +363,24 @@ mod tests {
         assert_eq!(key_of("down").map(|k| k.0), Some("ArrowDown".to_owned()));
         assert_eq!(key_of("a").map(|k| k.1), Some("KeyA".to_owned()));
         assert!(key_of("NoSuchKey").is_none());
+    }
+
+    // #696 (after ab2): ctrl+a and the like are pressed as one key with modifiers, typing nothing
+    #[test]
+    fn a_key_with_modifiers_is_one_press_that_types_no_character() {
+        let (bits, k) = combo_of("ctrl+a").unwrap();
+        assert_eq!((bits, k.1.as_str(), k.3.as_str()), (2, "KeyA", ""));
+        let (bits, k) = combo_of("Shift+Tab").unwrap();
+        assert_eq!((bits, k.0.as_str()), (8, "Tab"));
+        let (bits, k) = combo_of("shift+a").unwrap();
+        assert_eq!((bits, k.3.as_str()), (8, "a"), "shift alone still types");
+        assert_eq!(combo_of("Enter").map(|c| c.0), Some(0));
+        assert_eq!(combo_of("+").map(|c| c.1.0), Some("+".to_owned()));
+        assert_eq!(
+            combo_of("ctrl++").map(|c| (c.0, c.1.0)),
+            Some((2, "+".to_owned()))
+        );
+        assert!(combo_of("hyper+a").is_none());
+        assert!(combo_of("ctrl+NoSuchKey").is_none());
     }
 }
