@@ -64,6 +64,20 @@ impl Behind {
     }
 }
 
+/// An element that runs past the edge of its window (a button half under the bottom of a small window) is pressed in
+/// the part that shows: its middle would be on the window's border or on the next window. One wholly outside (a
+/// menu that opens past the window) is left as the driver gave it.
+pub(crate) fn clip(list: &mut [Element], window: Rect) {
+    if window.w <= 0 || window.h <= 0 {
+        return;
+    }
+    for e in list {
+        if let Some(seen) = e.rect.within(&window) {
+            e.rect = seen;
+        }
+    }
+}
+
 /// What to do with one window behind the one in front.
 enum Plan {
     Read,
@@ -156,6 +170,7 @@ impl Native {
         for e in &mut list {
             e.key = format!("{}#{}", w.id, e.key);
         }
+        clip(&mut list, w.rect);
         // a program whose fields the driver reads already (LibreOffice) is not walked a second time
         let fields = || list.iter().filter(|e| crate::values::readable(&e.role));
         if fields().next().is_some() && fields().all(|e| e.value.is_empty()) {

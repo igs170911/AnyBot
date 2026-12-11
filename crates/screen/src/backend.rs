@@ -30,6 +30,19 @@ impl Rect {
     pub fn center(&self) -> (i32, i32) {
         (self.x + self.w / 2, self.y + self.h / 2)
     }
+
+    /// The part of this inside `outer`, if any.
+    pub fn within(&self, outer: &Rect) -> Option<Rect> {
+        let (x, y) = (self.x.max(outer.x), self.y.max(outer.y));
+        let right = (self.x + self.w).min(outer.x + outer.w);
+        let bottom = (self.y + self.h).min(outer.y + outer.h);
+        (right > x && bottom > y).then_some(Rect {
+            x,
+            y,
+            w: right - x,
+            h: bottom - y,
+        })
+    }
 }
 
 /// The program in front and the title of its window.

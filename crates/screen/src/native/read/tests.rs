@@ -122,3 +122,52 @@ fn a_window_that_gave_nothing_is_left_alone_for_a_while() {
     assert!(cache.barren(&term));
     assert!(!cache.barren(&window_at(8, 0, 100)));
 }
+
+#[test]
+fn an_element_running_past_its_window_is_pressed_in_the_part_that_shows() {
+    let window = Rect {
+        x: 640,
+        y: 400,
+        w: 640,
+        h: 390,
+    };
+    let el = |x, y, w, h| Element {
+        rect: Rect { x, y, w, h },
+        ..Element::default()
+    };
+    // the sign-up button half under the bottom of a small window, one inside, one in a menu opened past the window
+    let mut list = vec![
+        el(700, 775, 80, 30),
+        el(700, 500, 80, 30),
+        el(100, 100, 50, 20),
+    ];
+    clip(&mut list, window);
+    assert_eq!(
+        list[0].rect,
+        Rect {
+            x: 700,
+            y: 775,
+            w: 80,
+            h: 15
+        }
+    );
+    assert!(window.contains(list[0].rect.center().0, list[0].rect.center().1));
+    assert_eq!(
+        list[1].rect,
+        Rect {
+            x: 700,
+            y: 500,
+            w: 80,
+            h: 30
+        }
+    );
+    assert_eq!(
+        list[2].rect,
+        Rect {
+            x: 100,
+            y: 100,
+            w: 50,
+            h: 20
+        }
+    );
+}
