@@ -390,6 +390,7 @@ dependencies = [
  "wayland-protocols-wlr",
  "x11rb",
  "x11rb-protocol",
+ "zbus 5.19.0",
  "zip",
  "zune-jpeg",
 ]

@@ -10,7 +10,8 @@ use anybot_tools::{PermitCheck, Tool, ToolOutput};
 use serde_json::Value;
 
 pub use crate::desk::{
-    front_pid, hyprctl, id_of, in_the_way, on_desktop, stamp, started_here, title_of, window_pids,
+    end, fresh_start, front_pid, hyprctl, id_of, in_the_way, on_desktop, ours, stamp, started_here,
+    title_of, window_pids,
 };
 
 pub struct Row {
@@ -51,25 +52,18 @@ impl Drop for Eval {
     /// only the processes this evaluation started, never a window that only appeared meanwhile.
     fn drop(&mut self) {
         let config = root().join("config");
-        let mine = |before: &std::collections::HashSet<i64>| -> Vec<i64> {
-            window_pids()
-                .difference(before)
-                .copied()
-                .filter(|pid| started_here(*pid, &config))
-                .collect()
-        };
-        for pid in mine(&self.before) {
-            let _ = std::process::Command::new("kill")
-                .arg(pid.to_string())
-                .status();
-        }
-        // a program with a "save changes?" question ignores a polite end: its windows must not stay for the next run
-        std::thread::sleep(std::time::Duration::from_millis(1500));
-        for pid in mine(&self.before) {
-            let _ = std::process::Command::new("kill")
-                .args(["-9", &pid.to_string()])
-                .status();
-        }
+        let mut mine: Vec<i64> = window_pids()
+            .difference(&self.before)
+            .copied()
+            .filter(|pid| started_here(*pid, &config))
+            .collect();
+        // and what it started that has no window left (a file manager stays running in the background)
+        let windowless: Vec<i64> = ours(&config)
+            .into_iter()
+            .filter(|p| !mine.contains(p))
+            .collect();
+        mine.extend(windowless);
+        end(&mine);
     }
 }
 
@@ -200,7 +194,7 @@ impl Eval {
             rows: Vec::new(),
             last: String::new(),
             version,
-            before: window_pids(),
+            before: fresh_start(&root().join("config")),
             own_desk: false,
         }
     }

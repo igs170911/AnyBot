@@ -102,3 +102,45 @@ pub fn started_here(pid: i64, config: &Path) -> bool {
         .is_some_and(|(cwd, crate_dir)| cwd == crate_dir);
     env || here
 }
+
+/// The processes started with the evaluation's settings folder in `XDG_CONFIG_HOME`, windows or not: a file manager
+/// whose windows are all closed keeps running and takes the next window anyone opens (#698: a later run found it in
+/// front and could press nothing).
+pub fn ours(config: &Path) -> Vec<i64> {
+    let want = format!("XDG_CONFIG_HOME={}", config.display());
+    let me = i64::from(std::process::id());
+    let all = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    all.filter_map(|e| e.file_name().to_str()?.parse::<i64>().ok())
+        .filter(|pid| *pid != me)
+        .filter(|pid| {
+            std::fs::read(format!("/proc/{pid}/environ"))
+                .is_ok_and(|env| env.split(|b| *b == 0).any(|v| v == want.as_bytes()))
+        })
+        .collect()
+}
+
+/// End `pids` by number, politely and then for good: a program with a "save changes?" question ignores a polite end.
+pub fn end(pids: &[i64]) {
+    let kill = |args: &[&str]| {
+        let _ = std::process::Command::new("kill").args(args).status();
+    };
+    for pid in pids {
+        kill(&[&pid.to_string()]);
+    }
+    if pids.is_empty() {
+        return;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    for pid in pids
+        .iter()
+        .filter(|p| Path::new(&format!("/proc/{p}")).exists())
+    {
+        kill(&["-9", &pid.to_string()]);
+    }
+}
+
+/// Before a run: what an earlier run left is ended, then the processes with windows now are the person's.
+pub fn fresh_start(config: &Path) -> std::collections::HashSet<i64> {
+    end(&ours(config));
+    window_pids()
+}
