@@ -73,11 +73,28 @@ fn prompt_has_instructions_and_history() {
         "打開那一頁或那個畫面",
         "不要默默停下來",
         "不提工具、函式、參數的名字",
-        // sites with the person's login are used like a person, in the person's own browser (#563)
-        "使用者平常的瀏覽器",
+        // every web task, logins included, is done in the Bot's own browser by numbers;
+        // the first login is handed to the person in that tab (#696)
+        "網頁上的事（查資料、登入、註冊、下單、發文、填表）一律用 browser",
+        "不要看截圖猜座標",
+        "where 寫 browser",
+        "只用在桌面程式",
+        // the way of working, after ab2 (#700): plan and the success check first, one route,
+        // read errors, change after two failures, check once, environment failures go to the screen
+        "先想好步驟和怎樣算做成",
+        "選一條路做到底",
+        "先讀錯誤訊息",
+        "失敗兩次就換方法",
+        "確認一次就回答",
+        "改走畫面",
+        "不要用指令截圖",
     ] {
         assert!(system.contains(rule), "{rule}");
     }
+    // the person's own desktop browser driven by screenshots is gone (#563 undone by #696)
+    assert!(!system.contains("使用者平常的瀏覽器"));
+    // said once: the proof line carries the final screenshot (#700)
+    assert_eq!(system.matches("screenshot 加 show").count(), 1);
     assert_eq!(texts(&m[1]), ["你好"]);
     assert_eq!(texts(&m[2]), ["嗨"]);
     assert_eq!(texts(&m[3]), ["再一句"]);
