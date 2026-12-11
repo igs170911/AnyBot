@@ -158,9 +158,9 @@ async fn a_click_that_changes_nothing_is_told_so() {
     assert!(!again.text.contains("畫面跟上一步一樣"));
 }
 
-// FR-scr-8, FR-scr-9 (使用者 12-08: hover and long_press added, so twelve)
+// FR-scr-8, FR-scr-9 (使用者 12-08: hover and long_press added; #699: menu, so thirteen)
 #[test]
-fn the_tool_has_twelve_actions_and_none_of_the_removed_ones() {
+fn the_tool_has_thirteen_actions_and_none_of_the_removed_ones() {
     assert_eq!(
         ACTIONS,
         [
@@ -175,6 +175,7 @@ fn the_tool_has_twelve_actions_and_none_of_the_removed_ones() {
             "long_press",
             "open_app",
             "wait",
+            "menu",
             "batch"
         ]
     );

@@ -84,6 +84,8 @@ struct State {
     scene: Scene,
     now: String,
     typed: HashMap<String, String>,
+    /// The part of a field's text that is selected (in characters): typing without `replace` takes its place.
+    selected: HashMap<String, (usize, usize)>,
     focus: Option<String>,
     scroll: i32,
     acts: Vec<Act>,
@@ -116,6 +118,7 @@ impl FakeScreen {
                 scene,
                 now,
                 typed: HashMap::new(),
+                selected: HashMap::new(),
                 focus: None,
                 scroll: 0,
                 acts: Vec::new(),
@@ -150,6 +153,15 @@ impl FakeScreen {
     /// What is typed into the element `key`.
     pub fn typed(&self, key: &str) -> String {
         self.with(|s| s.typed.get(key).cloned().unwrap_or_default())
+    }
+
+    /// Put `text` in the field `key` with the characters `from..to` of it selected (the file manager selects a name
+    /// without its extension).
+    pub fn holding(&self, key: &str, text: &str, from: usize, to: usize) {
+        self.with(|s| {
+            s.typed.insert(key.to_owned(), text.to_owned());
+            s.selected.insert(key.to_owned(), (from, to));
+        });
     }
 
     /// Show the scene `name`, as if the user switched windows.
@@ -295,11 +307,18 @@ impl State {
                     self.focus = Some(e.key.clone());
                 }
                 let key = self.focus.clone().unwrap_or_else(|| "_".to_owned());
+                let sel = self.selected.remove(&key);
                 let field = self.typed.entry(key).or_default();
                 if *replace {
                     field.clear();
                 }
-                field.push_str(text);
+                let chars: Vec<char> = field.chars().collect();
+                let (from, to) = sel.map_or((chars.len(), chars.len()), |(a, b)| {
+                    (a.min(chars.len()), b.clamp(a.min(chars.len()), chars.len()))
+                });
+                let (head, tail): (String, String) =
+                    (chars[..from].iter().collect(), chars[to..].iter().collect());
+                *field = format!("{head}{text}{tail}");
                 Ok(())
             }
             Act::Scroll { lines, .. } => {

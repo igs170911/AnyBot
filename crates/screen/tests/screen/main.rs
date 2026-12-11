@@ -14,6 +14,7 @@ mod native_more;
 mod observe;
 mod post;
 mod provision;
+mod replace;
 mod secure;
 mod see;
 mod stale;

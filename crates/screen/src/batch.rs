@@ -30,7 +30,7 @@ pub fn switches_programs(combo: &str) -> bool {
 fn banned(step: &Value) -> Option<&'static str> {
     match text(step, "action") {
         Some("open_app") => Some(words::BATCH_NO_APP),
-        Some("batch" | "screenshot" | "zoom" | "wait") => Some(words::BATCH_NESTED),
+        Some("batch" | "screenshot" | "zoom" | "wait" | "menu") => Some(words::BATCH_NESTED),
         Some("key") if text(step, "key").is_some_and(switches_programs) => {
             Some(words::BATCH_NO_APP)
         }

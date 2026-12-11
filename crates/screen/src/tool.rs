@@ -26,6 +26,7 @@ pub const ACTIONS: &[&str] = &[
     "long_press",
     "open_app",
     "wait",
+    "menu",
     "batch",
 ];
 
@@ -41,7 +42,7 @@ fn properties() -> Map<String, Value> {
         "button": { "type": "string", "enum": ["left", "right"] },
         "double": { "type": "boolean" },
         "mods": { "type": "array", "items": { "type": "string" }, "description": "click: keys held (ctrl, shift, alt)" },
-        "text": { "type": "string", "description": "type: what to type (with id or name the field is clicked and replaced); wait: text to wait for" },
+        "text": { "type": "string", "description": "type: replaces the field's text (with id or name); wait: text to wait for" },
         "key": { "type": "string", "description": "e.g. ctrl+s, Enter" },
         "ms": { "type": "integer", "description": "long_press: how long the button is held, 200-5000 ms (default 600)" },
         "direction": { "type": "string", "enum": ["down", "up"] },
@@ -61,7 +62,8 @@ fn properties() -> Map<String, Value> {
         "secret": { "type": "integer", "description": "type: a saved login, card or contact number (vault_list) typed into the field id/name points at instead of text, unseen by you; never write {{secret:…}} in text" },
         "field": { "type": "string", "description": "type with secret: username, password (default), otp; number, expiry, cvv, holder; name, phone, email, address" },
         "gone": { "type": "string", "description": "wait: text to wait to disappear" },
-        "timeout": { "type": "integer", "description": "wait: seconds 1-60 (default 10)" }
+        "timeout": { "type": "integer", "description": "wait: seconds 1-60 (default 10)" },
+        "path": { "type": "array", "items": { "type": "string" }, "description": "menu: item names in order" }
     });
     let mut map = fields.as_object().cloned().unwrap_or_default();
     map.insert(
@@ -74,10 +76,10 @@ fn properties() -> Map<String, Value> {
 /// What a `batch` step may do: the actions and fields of a call of its own,
 /// less those a batch refuses, with no help (it is said once, above them).
 fn batch_step(props: &Map<String, Value>) -> Value {
-    const NOT_IN_BATCH: &[&str] = &["screenshot", "zoom", "open_app", "wait", "batch"];
+    const NOT_IN_BATCH: &[&str] = &["screenshot", "zoom", "open_app", "wait", "menu", "batch"];
     const FIELDS_NOT: &[&str] = &[
         "app", "file", "w", "h", "scale", "gone", "timeout", "mods", "button", "double", "to_name",
-        "to_x", "to_y", "secret", "field",
+        "to_x", "to_y", "secret", "field", "path",
     ];
     let mut step: Map<String, Value> = props
         .iter()

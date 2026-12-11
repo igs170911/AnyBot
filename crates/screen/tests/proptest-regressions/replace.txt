@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6501114164fa9aa6a51a24e2c8a1e5a245dea4447bb5c309753cc5f60dcd40c8 # shrinks to field = ("box", "New Filename"), held = "", from = 0, len = 0, typed = "a.txt", by_number = false
