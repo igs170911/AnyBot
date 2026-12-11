@@ -17,6 +17,7 @@ import { MENU, MenuItem, MenuSep } from "../../ui/Menu";
 import { RowButton } from "../../ui/RowButton";
 import { TextField } from "../../ui/TextField";
 import { usePopover } from "../../ui/usePopover";
+import { useCompactRail } from "./railCompact";
 
 /** The small title of a section: click folds it; the "..." menu manages it. */
 export function GroupHead({
@@ -36,6 +37,7 @@ export function GroupHead({
 }) {
   const t = useT();
   const pop = usePopover();
+  const compact = useCompactRail();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(group.name);
   const [confirm, setConfirm] = useState(false);
@@ -92,7 +94,7 @@ export function GroupHead({
         <RowButton
           className="group-toggle"
           aria-expanded={!collapsed}
-          title={t("shell.group.renameHint")}
+          title={compact ? group.name : t("shell.group.renameHint")}
           onContextMenu={(e) => {
             e.preventDefault();
             pop.setOpen(true);
@@ -107,7 +109,7 @@ export function GroupHead({
           }}
         >
           {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-          {group.name}
+          <span className="rail-label">{group.name}</span>
         </RowButton>
       )}
       <RowButton

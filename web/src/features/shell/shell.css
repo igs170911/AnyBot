@@ -351,3 +351,85 @@ button.me:hover {
     min-height: var(--field-h);
   }
 }
+
+/* the Bot list's width: what this computer dragged it to (ui/sideWidth sets --rail-w), else 236 */
+.rail.rail-bots {
+  width: var(--rail-w, 236px);
+}
+
+/* the splitter hangs half outside the list's right edge */
+@media (hover: hover) and (pointer: fine) and (min-width: 721px) {
+  .rail.rail-bots {
+    position: relative;
+    overflow: visible;
+  }
+}
+
+/* under 140px only faces and icons: names are the tooltips, every action stays (menus, right click) */
+.rail.compact .rail-label,
+.rail.compact .bot-row-text,
+.rail.compact .pinned-grid .name {
+  display: none;
+}
+
+.rail.compact .rail-tools {
+  flex-direction: column;
+  align-items: center;
+}
+
+.rail.compact .pinned-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rail.compact .pinned-grid li:last-child:nth-child(odd) {
+  width: 100%;
+}
+
+.rail.compact .pinned-grid a {
+  padding: calc(var(--s1) / 2) 0;
+}
+
+.rail.compact .group-head {
+  justify-content: center;
+}
+
+.rail.compact .group-toggle {
+  flex: none;
+}
+
+.rail.compact .bot-row {
+  padding-right: 0;
+}
+
+.rail.compact .bot-row a {
+  justify-content: center;
+  padding: calc(var(--s1) / 2) 0;
+}
+
+.rail.compact .bot-row .more-btn,
+.rail.compact .group-head .more-btn {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.rail.compact .bot-row .bot-dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+.rail.compact .entries a {
+  justify-content: center;
+  padding: var(--s1) 0;
+}
+
+.rail.compact .rail-foot {
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s1) 0 var(--s2);
+}
+
+.rail.compact button.me {
+  padding: 2px;
+}

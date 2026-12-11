@@ -9,6 +9,7 @@ import { useBotDelete } from "../../ui/BotDelete";
 import { RowButton } from "../../ui/RowButton";
 import { usePopover } from "../../ui/usePopover";
 import { BotMenu, type NewGroup } from "./BotMenu";
+import { useCompactRail } from "./railCompact";
 import type { Answering } from "./useAnswering";
 
 /** The yellow dot (waiting for you) or the blue one (unread) at the right of a Bot. */
@@ -78,6 +79,8 @@ function BotCell({
   const t = useT();
   const pop = usePopover<HTMLLIElement>();
   const del = useRailDelete(changed);
+  // only faces: the name is the tooltip, and every face is the same size
+  const compact = useCompactRail();
   return (
     <li
       ref={pop.ref}
@@ -89,14 +92,14 @@ function BotCell({
     >
       <a
         href={`#/chat/${bot.id}`}
-        title={title}
+        title={compact ? bot.name : title}
         aria-label={bot.name}
         aria-current={bot.id === current ? "page" : undefined}
       >
         <ChatFace
           bot={bot}
           bots={bots}
-          scale={scale}
+          scale={compact ? 2 : scale}
           speaker={answering[bot.id]?.speaker}
           mood={answering[bot.id]?.mood}
         />
