@@ -281,3 +281,18 @@ by_brain!(paid_desktop_shop_by_grok_with_screenshots, shop_by, GROK);
 by_brain!(real_desktop_webmail_by_husky, baseline::webmail_by, HUSKY);
 by_brain!(real_desktop_calc_by_husky, baseline::calc_by, HUSKY);
 by_brain!(real_desktop_files_by_husky, baseline::files_by, HUSKY);
+by_brain!(
+    paid_desktop_webmail_by_grok_with_screenshots,
+    baseline::webmail_by,
+    GROK
+);
+by_brain!(
+    paid_desktop_calc_by_grok_with_screenshots,
+    baseline::calc_by,
+    GROK
+);
+by_brain!(
+    paid_desktop_files_by_grok_with_screenshots,
+    baseline::files_by,
+    GROK
+);
