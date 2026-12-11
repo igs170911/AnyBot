@@ -27,6 +27,7 @@ import { Tips } from "./features/tips/Tips";
 import { t } from "./i18n";
 import { type AuthState, api } from "./lib/api";
 import { go, useRoute } from "./lib/router";
+import { useSideWidths } from "./ui/sideWidth";
 import { ToastHost } from "./ui/Toast";
 import { saving } from "./ui/toastStore";
 
@@ -218,6 +219,8 @@ function AppBody() {
 }
 
 export function App() {
+  // the side panels this device dragged wider or narrower (ui/Splitter), on every page
+  useSideWidths();
   return (
     <>
       <AppBody />

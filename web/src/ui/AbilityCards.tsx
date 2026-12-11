@@ -5,6 +5,7 @@ import type { BotSettings } from "../lib/api";
 import { Segmented } from "./Segmented";
 import { SkillsLine } from "./SkillsLine";
 import { Toggle } from "./Toggle";
+import "./line.css";
 
 const TOOLS: {
   key: string;

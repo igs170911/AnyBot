@@ -2,6 +2,7 @@ import { Maximize2, Minimize2, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useT } from "../i18n";
 import { IconButton } from "./IconButton";
+import { Splitter, useSideSplit } from "./Splitter";
 import "./drawer.css";
 
 /**
@@ -9,7 +10,9 @@ import "./drawer.css";
  * button, the body, and an optional foot for the one or two actions. Esc closes it unless a
  * dialog or list is open above it. On a phone it takes the whole width. `size="wide"` is for
  * pictures (a screen, a page): about 60% of the window, and a button in the title bar makes it
- * cover the whole window and back. `tools` sit in the title bar before the buttons.
+ * cover the whole window and back. `tools` sit in the title bar before the buttons. On a computer
+ * a line at its left edge drags it wider or narrower (kept per device: one width for every drawer,
+ * one for the wide ones).
  */
 export function Drawer({
   title,
@@ -29,6 +32,7 @@ export function Drawer({
   const t = useT();
   const [full, setFull] = useState(false);
   const id = useId();
+  const split = useSideSplit(size === "wide" ? "wide" : "drawer");
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -72,6 +76,7 @@ export function Drawer({
       </header>
       <div className="ui-drawer-body">{children}</div>
       {foot ? <footer className="ui-drawer-foot">{foot}</footer> : null}
+      {split && !full ? <Splitter {...split} /> : null}
     </aside>
   );
 }

@@ -156,6 +156,10 @@ export const ui: Messages["ui"] = {
     manual: "Type it in…",
     foot: "Not here? Add a service under Manage › Models",
   },
+  splitter: {
+    rail: "Drag to resize the Bot list",
+    drawer: "Drag to resize the panel",
+  },
   drawer: {
     bigger: "Make bigger",
     smaller: "Make smaller",
@@ -171,6 +175,9 @@ export const ui: Messages["ui"] = {
     paused: "Paused",
   },
   design: {
+    splitter: "Splitter",
+    splitterHint:
+      "Drag or use the arrow keys; double-click for the default width",
     pickList: "Pick a row, then confirm",
     noteText: "Goes back to yesterday 04:00; later changes are lost.",
     calendar: "Calendar",

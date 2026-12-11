@@ -12,6 +12,7 @@ import { Button } from "./Button";
 import { ModelPicker } from "./ModelPicker";
 import { Segmented } from "./Segmented";
 import { saving } from "./toastStore";
+import "./line.css";
 
 const THINKING = (): { value: string; label: string }[] => [
   { value: "auto", label: tr("ui.model.thinkAuto") },

@@ -10,6 +10,7 @@ import { NotifyDialog } from "../../ui/NotifyDialog";
 import { RowButton } from "../../ui/RowButton";
 import { usePopover } from "../../ui/usePopover";
 import type { Install } from "./InstallCard";
+import { useCompactRail } from "./railCompact";
 
 /** The "你" menu at the bottom of the rail: 「通知」, 「安裝成 App」, log out. */
 export function YouMenu({
@@ -21,6 +22,7 @@ export function YouMenu({
 }) {
   const t = useT();
   const pop = usePopover({ align: "start" });
+  const compact = useCompactRail();
   const notify = useNotify();
   const [notifying, setNotifying] = useState(false);
   return (
@@ -28,13 +30,14 @@ export function YouMenu({
       <RowButton
         className="me"
         aria-haspopup="menu"
+        title={compact ? t("shell.you.name") : undefined}
         aria-expanded={pop.open}
         onClick={() => pop.setOpen(!pop.open)}
       >
         <i className="me-dot" aria-hidden="true">
           {t("shell.you.name")}
         </i>
-        {t("shell.you.name")}
+        <span className="rail-label">{t("shell.you.name")}</span>
       </RowButton>
       {pop.open ? (
         <div className={`${MENU} you-pop`} ref={pop.popRef} role="menu">
