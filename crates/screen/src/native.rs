@@ -36,8 +36,10 @@ pub struct Native {
     /// Whether fields' text is read from the desktop's accessibility tree (a real desktop; not a test's fake driver).
     fields: bool,
     a11y: tokio::sync::Mutex<read::A11y>,
-    /// Windows behind the one in front that gave no elements (a terminal, a game), and when: not asked again for a while.
-    barren: Mutex<std::collections::HashMap<i64, std::time::Instant>>,
+    /// What was read of the windows behind the one in front, used again while their part of the screen is unchanged.
+    behind: Mutex<read::Behind>,
+    /// A second driver conversation: the windows behind are read on it while the one in front is read on `cua`.
+    side: Cua,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -165,6 +167,7 @@ impl Native {
     /// `input` is how to press things when the driver cannot; `scratch` holds the driver's screenshot files.
     pub fn new(cua: Cua, input: Option<Arc<dyn Input>>, scratch: PathBuf) -> Self {
         Self {
+            side: cua.twin(),
             cua,
             input,
             screen: Mutex::new((0, 0)),
@@ -176,7 +179,7 @@ impl Native {
             own: crate::own::ours(),
             fields: false,
             a11y: tokio::sync::Mutex::default(),
-            barren: Mutex::default(),
+            behind: Mutex::default(),
         }
     }
 
@@ -336,8 +339,7 @@ impl Native {
             None => self.live_frame().await?,
         };
         let mut front = self.front_app().await?;
-        let screen = (frame.w as i32, frame.h as i32);
-        let elements = self.elements(&front, screen).await;
+        let elements = self.elements(&front, &frame).await;
         // a window's title follows a moment after what changed it (a page copying a field into its title): the one
         // after the elements were read is the one they go with (#538)
         if let Ok(after) = self.front_app().await

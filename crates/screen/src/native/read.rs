@@ -4,8 +4,13 @@
 
 use serde_json::{Value, json};
 
-use super::{Native, elements_of, pick_window};
+use std::collections::HashMap;
+use std::time::Instant;
+
+use super::{Native, elements_of, lock, pick_window};
 use crate::backend::{App, Element, Rect};
+use crate::cua::Cua;
+use crate::frame::Frame;
 use crate::gather::{Read, Window, gather, unpiled};
 
 /// The most elements one read of the window in front walks, and the most milliseconds it may take: every action reads
@@ -18,6 +23,53 @@ const OTHER_ELEMENTS: u32 = 120;
 const OTHER_MS: u32 = 800;
 /// A window behind that gave no elements is not read again for this long (each read of one costs half a second).
 const BARREN: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// What was read of the windows on the screen, to use a window behind the one in front again while its part of the
+/// screen shows the same pixels (the same check, `Frame::nearly_in`, that keeps a whole look, and for as long).
+#[derive(Default)]
+pub(crate) struct Behind {
+    /// The picture the windows were read with, and when.
+    seen: Option<(Frame, Instant)>,
+    windows: HashMap<i64, (Rect, Vec<Element>)>,
+    /// Windows that gave no elements (a terminal), and when.
+    barren: HashMap<i64, Instant>,
+}
+
+impl Behind {
+    /// The elements read last of `w`, while it is where it was and its pixels in `now` are (nearly) those of then.
+    pub(crate) fn kept(&self, w: &Window, now: &Frame) -> Option<Vec<Element>> {
+        let (then, at) = self.seen.as_ref()?;
+        let (rect, list) = self.windows.get(&w.id)?;
+        let fresh = at.elapsed() < crate::screen::SEEN_FOR;
+        (fresh && *rect == w.rect && then.nearly_in(now, Some(w.rect))).then(|| list.clone())
+    }
+
+    /// Whether `w` gave nothing a short while ago.
+    pub(crate) fn barren(&self, w: &Window) -> bool {
+        self.barren.get(&w.id).is_some_and(|t| t.elapsed() < BARREN)
+    }
+
+    /// Remember the windows of the look made with `now` (what was read and what was used again).
+    pub(crate) fn remember(&mut self, now: Frame, reads: &[Read]) {
+        self.seen = Some((now, Instant::now()));
+        self.windows = reads
+            .iter()
+            .map(|r| (r.window.id, (r.window.rect, r.elements.clone())))
+            .collect();
+    }
+
+    /// `w` was read and gave nothing.
+    pub(crate) fn found_barren(&mut self, w: &Window) {
+        self.barren.insert(w.id, Instant::now());
+    }
+}
+
+/// What to do with one window behind the one in front.
+enum Plan {
+    Read,
+    Kept(Vec<Element>),
+    Skip,
+}
 
 fn int(v: &Value, key: &str) -> i32 {
     v.get(key)
@@ -83,6 +135,7 @@ fn frame_name(state: &Value, title: &str) -> String {
 impl Native {
     async fn read_window(
         &self,
+        cua: &Cua,
         w: &Window,
         app: &str,
         front: bool,
@@ -96,7 +149,7 @@ impl Native {
         // the tree only: the window's own screenshot is a second picture nobody uses (#533)
         let args = json!({"pid": w.pid, "window_id": w.id, "tree_format": "elements",
             "include_screenshot": false, "max_elements": most, "timeout_ms": ms});
-        let Ok(state) = self.cua.call("get_window_state", args).await else {
+        let Ok(state) = cua.call("get_window_state", args).await else {
             return Vec::new();
         };
         let mut list = unpiled(elements_of(&state.data, app, screen));
@@ -114,43 +167,74 @@ impl Native {
         list
     }
 
-    /// The elements of the windows on the screen: the one in front first (named by the program `front` says), then
-    /// the others; what another window covers gets no number.
-    pub(crate) async fn elements(&self, front: &App, screen: (i32, i32)) -> Vec<Element> {
+    /// What to do with each window behind the one in front: a few are read (not this program's own, not one that gave
+    /// nothing a moment ago), one whose part of the screen is unchanged is used again, the rest only cover.
+    fn plan(&self, behind: &[Window], now: &Frame) -> Vec<Plan> {
+        let cache = lock(&self.behind);
+        let mut read = 0;
+        behind
+            .iter()
+            .map(|w| {
+                let own = self.own.iter().any(|p| i64::from(*p) == w.pid);
+                if own || cache.barren(w) || read >= OTHERS {
+                    return Plan::Skip;
+                }
+                read += 1;
+                cache.kept(w, now).map_or(Plan::Read, Plan::Kept)
+            })
+            .collect()
+    }
+
+    /// The windows behind, read on the second driver conversation one after another.
+    async fn read_behind(
+        &self,
+        behind: &[Window],
+        plans: Vec<Plan>,
+        screen: (i32, i32),
+    ) -> Vec<Vec<Element>> {
+        let mut out = Vec::new();
+        for (w, plan) in behind.iter().zip(plans) {
+            out.push(match plan {
+                Plan::Read => {
+                    let got = self.read_window(&self.side, w, &w.app, false, screen).await;
+                    if got.is_empty() {
+                        lock(&self.behind).found_barren(w);
+                    }
+                    got
+                }
+                Plan::Kept(list) => list,
+                Plan::Skip => Vec::new(),
+            });
+        }
+        out
+    }
+
+    /// The elements of the windows on the screen in `now`: the one in front first (named by the program `front` says),
+    /// then the others, read at the same time; what another window covers gets no number.
+    pub(crate) async fn elements(&self, front: &App, now: &Frame) -> Vec<Element> {
+        let screen = (now.w as i32, now.h as i32);
         let Ok(listed) = self.cua.call("list_windows", json!({})).await else {
             return Vec::new();
         };
         let Some(picked) = pick_window(&listed.data, front) else {
             return Vec::new();
         };
-        let order = stacking(windows_of(&listed.data), picked);
-        let mut reads = Vec::new();
-        let mut others = 0;
-        for (i, w) in order.into_iter().enumerate() {
-            // this program's own windows are never pressed into, but they still cover what is under them
-            let own = self.own.iter().any(|p| i64::from(*p) == w.pid);
-            let barren = super::lock(&self.barren)
-                .get(&w.id)
-                .is_some_and(|t| t.elapsed() < BARREN);
-            let read = i == 0 || (!own && !barren && others < OTHERS);
-            others += usize::from(i > 0 && read);
-            let elements = match (i, read) {
-                (0, _) => self.read_window(&w, &front.program, true, screen).await,
-                (_, true) => {
-                    let app = w.app.clone();
-                    let got = self.read_window(&w, &app, false, screen).await;
-                    if got.is_empty() {
-                        super::lock(&self.barren).insert(w.id, std::time::Instant::now());
-                    }
-                    got
-                }
-                _ => Vec::new(),
-            };
-            reads.push(Read {
-                window: w,
-                elements,
-            });
+        let mut order = stacking(windows_of(&listed.data), picked);
+        if order.is_empty() {
+            return Vec::new();
         }
+        let behind = order.split_off(1);
+        let top = order.remove(0);
+        let plans = self.plan(&behind, now);
+        let (first, rest) = tokio::join!(
+            self.read_window(&self.cua, &top, &front.program, true, screen),
+            self.read_behind(&behind, plans, screen)
+        );
+        let reads: Vec<Read> = std::iter::once((top, first))
+            .chain(behind.into_iter().zip(rest))
+            .map(|(window, elements)| Read { window, elements })
+            .collect();
+        lock(&self.behind).remember(now.clone(), &reads);
         gather(&reads).0
     }
 

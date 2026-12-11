@@ -23,7 +23,7 @@ pub const SETTLE_MAX: Duration = Duration::from_secs(1);
 /// How long "the backend works" is believed without asking again (#533: asking costs a driver call per action).
 const READY_FOR: Duration = Duration::from_secs(5);
 /// How long the screen may look the same before its numbered elements are read again.
-const SEEN_FOR: Duration = Duration::from_secs(30);
+pub(crate) const SEEN_FOR: Duration = Duration::from_secs(30);
 
 /// The last full look: while the quick picture is still (nearly) the one it was made of, so is everything it found (#533).
 struct Looked {
