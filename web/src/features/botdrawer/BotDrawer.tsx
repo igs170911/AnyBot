@@ -13,6 +13,7 @@ import { closeBotDrawer, openBotDrawer, useBotDrawerOpen } from "./drawerStore";
 import "./botdrawer.css";
 import { IconButton } from "../../ui/IconButton";
 import { RowButton } from "../../ui/RowButton";
+import { Splitter, useSideSplit } from "../../ui/Splitter";
 import { TextArea } from "../../ui/TextArea";
 
 const SAVE_AFTER_MS = 800;
@@ -82,6 +83,7 @@ function Panel({
   faceEditor: (bot: Bot, close: () => void) => ReactNode;
 }) {
   useT();
+  const split = useSideSplit("drawer");
   const box = useRef<HTMLDivElement>(null);
   const [detail, setDetail] = useState<BotDetail | null>(null);
   const [face, setFace] = useState(false);
@@ -168,6 +170,8 @@ function Panel({
             <ArrowUpRight size={14} />
           </a>
         </footer>
+        {/* last, so the focus that moves in lands on the drawer's own first control */}
+        {split ? <Splitter {...split} /> : null}
       </aside>
       {face ? faceEditor(bot, () => setFace(false)) : null}
     </>

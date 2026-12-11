@@ -194,4 +194,29 @@ describe("BotDrawer", () => {
       value: expect.any(Boolean),
     });
   });
+
+  it("drags_wider_on_a_computer_and_the_focus_still_starts_inside_the_panel", async () => {
+    fakeApi(routes());
+    vi.stubGlobal("matchMedia", (q: string) => ({
+      matches: true,
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    Object.defineProperty(window, "innerWidth", {
+      value: 1440,
+      configurable: true,
+    });
+    render(<BotDrawer bot={mkBot()} faceEditor={faceEditor} />);
+    open();
+    const line = await screen.findByRole("separator", {
+      name: t("ui.splitter.drawer"),
+    });
+    expect(line.getAttribute("aria-valuenow")).toBe("440");
+    expect(document.activeElement).not.toBe(line);
+    fireEvent.keyDown(line, { key: "ArrowLeft" });
+    expect(localStorage.getItem("anybot.width.drawer")).toBe("456");
+    fireEvent.doubleClick(line);
+    expect(localStorage.getItem("anybot.width.drawer")).toBeNull();
+  });
 });

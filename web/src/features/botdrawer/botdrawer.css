@@ -11,7 +11,8 @@
   z-index: 36;
   display: flex;
   flex-direction: column;
-  width: 440px;
+  /* --drawer-w: the width this computer dragged the drawers to (ui/sideWidth) */
+  width: var(--drawer-w, 440px);
   max-width: 100%;
   background: var(--card);
   border-left: 1px solid var(--line);

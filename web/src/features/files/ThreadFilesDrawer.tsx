@@ -18,9 +18,11 @@ import "./files.css";
 import { EmptyState } from "../../ui/EmptyState";
 import { IconButton } from "../../ui/IconButton";
 import { RowButton } from "../../ui/RowButton";
+import { Splitter, useSideSplit } from "../../ui/Splitter";
 
 function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
   const t = useT();
+  const split = useSideSplit("drawer");
   const box = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<FileInfo | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -114,6 +116,8 @@ function Panel({ bot, threadId }: { bot: Bot; threadId: number }) {
             {t("outputs.thread.all")}
           </Button>
         </footer>
+        {/* last, so the focus that moves in lands on the drawer's own first control */}
+        {split ? <Splitter {...split} /> : null}
       </aside>
       {shown ? (
         <FilePreview
