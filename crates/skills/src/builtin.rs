@@ -168,13 +168,27 @@ mod tests {
     // the research skills tell the Bot to search first, never guess an address, and ask a person only when it must
     #[test]
     fn the_research_skills_say_search_first_and_do_not_guess_addresses() {
-        for name in ["deep-research", "browser-automation"] {
+        // a login or a captcha in the browser is handed over with its tab, not asked about (#696)
+        for (name, person) in [
+            ("deep-research", "ask_user"),
+            ("browser-automation", "hand_over_computer"),
+        ] {
             let path = format!("{}/builtin/{name}/SKILL.md", env!("CARGO_MANIFEST_DIR"));
             let text = std::fs::read_to_string(path).unwrap();
-            for word in ["web_search", "web.archive.org", "ask_user"] {
+            for word in ["web_search", "web.archive.org", person] {
                 assert!(text.contains(word), "{name}: {word}");
             }
         }
+        let path = format!(
+            "{}/builtin/browser-automation/SKILL.md",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let text = std::fs::read_to_string(path).unwrap();
+        assert!(
+            !text.contains("ask_user"),
+            "captcha goes to hand_over_computer"
+        );
+        assert!(text.contains("where: \"browser\"") && text.contains("profile"));
     }
 
     #[test]

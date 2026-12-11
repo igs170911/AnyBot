@@ -36,3 +36,16 @@ fn how_long_ago_is_said_in_the_biggest_unit_that_fits() {
     assert_eq!(ago(3 * 60 * min), "3 小時前");
     assert_eq!(ago(49 * 60 * min), "2 天前");
 }
+
+// #696: every web task, logins included, is done in the Bot's own browser by numbers
+#[test]
+fn the_browser_is_where_logins_and_forms_are_done() {
+    for word in ["登入", "填表", "編號", "設定檔"] {
+        assert!(BROWSER_DESC.contains(word), "{word}");
+    }
+    for text in [BROWSER_DESC, FETCH_DESC] {
+        assert!(!text.contains("computer"), "{text}");
+        assert!(!text.contains("使用者平常的瀏覽器"), "{text}");
+    }
+    assert!(FETCH_DESC.contains("browser"));
+}

@@ -80,6 +80,14 @@ pub fn waited_secs(s: f64) -> String {
     format!("等了 {s} 秒")
 }
 
+pub fn text_appeared(want: &str, secs: f64) -> String {
+    format!("「{want}」出現了（{secs:.1} 秒）")
+}
+
+pub fn text_not_appeared(want: &str, secs: f64) -> String {
+    format!("等了 {secs} 秒，「{want}」沒有出現")
+}
+
 pub fn now_at(url: &str) -> String {
     format!("網址變成：{url}")
 }
@@ -138,7 +146,7 @@ pub fn shot_done(name: &str, w: u64, h: u64, boxes: bool) -> String {
     format!("已截圖 {name}（{w}×{h}{b}）")
 }
 
-pub const BROWSER_DESC: &str = "Bot 自己的瀏覽器（沒有使用者的登入）：查資料、讀網頁、下載公開的東西時用。要用使用者的登入、或在網站上註冊、下單、發文、填表、付款，不要用這個：用 computer 在桌面打開使用者平常的瀏覽器（open_app），像人一樣操作。";
+pub const BROWSER_DESC: &str = "AnyBot 自己的瀏覽器：網頁上的事（查資料、登入、註冊、下單、發文、填表、下載）都用它，照編號操作，不要看截圖猜座標。每個 Bot 有自己的設定檔，登入一次就會留著。";
 
 pub fn no_element(what: &str, by_id: bool) -> String {
     if by_id {
@@ -149,7 +157,7 @@ pub fn no_element(what: &str, by_id: bool) -> String {
 }
 
 pub const NOTE_READ: &str =
-    "先 open 網址，再 read 看頁面：每個可操作的元素有編號 [n]，之後用 id 指定。";
+    "open 會回頁面的文字和每個可操作元素的編號 [n]，之後用 id 指定；每一步回來只說頁面變了什麼。";
 
 pub const NOTE_REREAD: &str = "頁面變了就重新 read；不要猜編號。";
 
@@ -157,7 +165,7 @@ pub const NOTE_FETCH: &str = "只是要讀公開網頁的文字，用 web_fetch 
 
 pub const NOTE_LOGIN: &str = "需要登入時先用 vault_list 看有沒有存過；有就用 type 帶 secret 和 field 填（你看不到值，不要自己問密碼）。";
 /// The browser's tab has no window of its own (headless on a Mac): only the card opens it for the person (#670).
-pub const NOTE_HANDOFF: &str = "沒存過、碰到驗證碼（圖片、拼圖、「確認你是真人」）或兩步驟驗證時不要硬試、也不要停下來不說話：用 hand_over_computer，where 寫 browser，instruction 用白話寫要他做什麼，done_when 寫做完後頁面上會出現的字。這個分頁使用者自己看不到，問題卡會在他眼前打開它；他做完你會自動收到新的頁面，接著做。";
+pub const NOTE_HANDOFF: &str = "還沒登入又沒存過、碰到驗證碼（圖片、拼圖、「確認你是真人」）或兩步驟驗證時不要硬試、也不要停下來不說話：用 hand_over_computer，where 寫 browser，instruction 用白話寫要他做什麼，done_when 寫做完後頁面上會出現的字。這個分頁使用者自己看不到，問題卡會在他眼前打開它；他做完你會自動收到新的頁面，接著做；登入會留在設定檔。";
 
 #[cfg(test)]
 mod tests;
@@ -191,7 +199,7 @@ pub fn scrolled(y: i64, max: i64) -> String {
 
 pub fn bad_key(k: &str) -> String {
     format!(
-        "不認得按鍵「{k}」；可以用 Enter、Tab、Escape、Backspace、Delete、方向鍵、Home、End、PageUp、PageDown、空白鍵，或單一字元"
+        "不認得按鍵「{k}」；可以用 Enter、Tab、Escape、Backspace、Delete、方向鍵、Home、End、PageUp、PageDown、空白鍵、單一字元，或 ctrl+a 這類組合"
     )
 }
 
@@ -231,7 +239,7 @@ pub fn eval_result(v: &str) -> String {
     format!("結果：{v}")
 }
 
-pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。";
+pub const FETCH_DESC: &str = "讀一個公開網頁的文字（不能登入、不能點）。對方擋程式或要跑 JS 才有內容時，會自動改用 Bot 的瀏覽器讀。內部和本機的網址不會讀。要登入或在網頁上操作改用 browser。";
 pub const FETCH_ARG_URL: &str = "要讀的網址（沒寫 https:// 就當作 https）";
 pub const FETCH_INTERNAL: &str = "這是本機或內部網路的位址，web_fetch 不讀";
 pub const FETCH_TOO_MANY_REDIRECTS: &str = "轉址超過 10 次，停下來了";
