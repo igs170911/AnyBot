@@ -95,6 +95,16 @@ impl Cua {
         self
     }
 
+    /// A variable the driver is started with (where its desktop's buses are), when one is given and not emptied.
+    pub(crate) fn env_value(&self, key: &str) -> Option<String> {
+        self.env
+            .iter()
+            .rev()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .filter(|v| !v.is_empty())
+    }
+
     /// The names of the tools called, and how many milliseconds each took, since the last time this was asked.
     pub fn take_calls(&self) -> Vec<(String, u64)> {
         std::mem::take(

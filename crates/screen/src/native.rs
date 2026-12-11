@@ -15,12 +15,6 @@ use crate::frame::Frame;
 use crate::input::Input;
 use crate::shoot::Shoot;
 
-/// The most elements one read of a window's tree gives, and the most milliseconds it may take: every action reads it
-/// once, and a page's whole tree takes over a second (#533). One read with the whole budget: a first read with a short
-/// budget was thrown away whenever it ran out (a browser's page, every time) and only added its half second.
-const WALK_ELEMENTS: u32 = 120;
-const WALK_MS: u32 = 3000;
-
 /// What sees and drives this computer's screen.
 pub struct Native {
     pub(crate) cua: Cua,
@@ -39,6 +33,11 @@ pub struct Native {
     pub(crate) left_at: Mutex<Option<(i32, i32)>>,
     /// This program and what runs it (its terminal, tmux…): their windows are never pressed into.
     pub(crate) own: Vec<u32>,
+    /// Whether fields' text is read from the desktop's accessibility tree (a real desktop; not a test's fake driver).
+    fields: bool,
+    a11y: tokio::sync::Mutex<read::A11y>,
+    /// Windows behind the one in front that gave no elements (a terminal, a game), and when: not asked again for a while.
+    barren: Mutex<std::collections::HashMap<i64, std::time::Instant>>,
 }
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -135,16 +134,7 @@ pub(crate) fn elements_of(state: &Value, app: &str, screen: (i32, i32)) -> Vec<E
             app: app.to_owned(),
         });
     }
-    if unplaced(&out) { Vec::new() } else { out }
-}
-
-/// Whether a program reports where its elements are: GTK 4 on X11 gives every element the right size but the
-/// same place (its window's corner), and a click by number would land there. Such a list is dropped, and the
-/// Bot clicks by the picture's coordinates instead.
-fn unplaced(list: &[Element]) -> bool {
-    let places: std::collections::HashSet<(i32, i32)> =
-        list.iter().map(|e| (e.rect.x, e.rect.y)).collect();
-    list.len() >= 5 && places.len() <= 2
+    out
 }
 
 /// Which window of the driver's list is the one in front.
@@ -184,7 +174,17 @@ impl Native {
             pressed: Mutex::new(Vec::new()),
             left_at: Mutex::new(None),
             own: crate::own::ours(),
+            fields: false,
+            a11y: tokio::sync::Mutex::default(),
+            barren: Mutex::default(),
         }
+    }
+
+    /// Read what fields hold from the desktop's accessibility tree, and switch the tree on when the desktop has it off.
+    #[must_use]
+    pub fn reading_fields(mut self) -> Self {
+        self.fields = true;
+        self
     }
 
     /// The screen is known to be `w`×`h` (an own desktop's), so the quick look is used from the first one on.
@@ -329,23 +329,6 @@ impl Native {
         Ok(frame)
     }
 
-    async fn elements(&self, front: &App, screen: (i32, i32)) -> Vec<Element> {
-        let Ok(windows) = self.windows().await else {
-            return Vec::new();
-        };
-        let Some((pid, id)) = pick_window(&windows, front) else {
-            return Vec::new();
-        };
-        // the tree only: the window's own screenshot is a second picture nobody uses (#533)
-        let args = json!({"pid": pid, "window_id": id, "tree_format": "elements",
-            "include_screenshot": false, "max_elements": WALK_ELEMENTS, "timeout_ms": WALK_MS});
-        let state = self.cua.call("get_window_state", args).await;
-        state.map_or_else(
-            |_| Vec::new(),
-            |s| elements_of(&s.data, &front.program, screen),
-        )
-    }
-
     async fn look(&self, frame: Option<Frame>) -> Result<Shot> {
         // the picture is the quick one when there is one: the driver's screenshot is a file written and read back
         let frame = match frame {
@@ -443,6 +426,8 @@ impl Backend for Native {
         })
     }
 }
+
+mod read;
 
 #[cfg(test)]
 mod bug_props_tests;

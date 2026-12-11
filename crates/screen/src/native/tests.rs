@@ -59,12 +59,13 @@ fn only_enabled_elements_on_the_screen_with_a_frame_are_listed_and_a_description
 }
 
 #[test]
-fn a_program_that_puts_every_element_in_one_place_lists_none() {
+fn a_program_that_puts_every_element_in_one_place_lists_none_of_those() {
     let at = |x: i32, w: i32| json!({"role": "push_button", "label": format!("b{w}"), "frame": {"x": x, "y": 0, "w": w, "h": 9}});
     let same = json!({"elements": [at(0, 10), at(0, 20), at(0, 30), at(0, 40), at(0, 50)]});
-    assert!(elements_of(&same, "gtk4", (100, 100)).is_empty());
+    let unpiled = |s: &Value, app| crate::gather::unpiled(elements_of(s, app, (100, 100)));
+    assert!(unpiled(&same, "gtk4").is_empty());
     let spread = json!({"elements": [at(0, 10), at(10, 20), at(30, 30), at(50, 40), at(70, 5)]});
-    assert_eq!(elements_of(&spread, "gtk3", (100, 100)).len(), 5);
+    assert_eq!(unpiled(&spread, "gtk3").len(), 5);
 }
 
 fn chromium_windows() -> Value {

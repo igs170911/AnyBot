@@ -102,6 +102,10 @@ pub(crate) fn elements_in(seen: &Seen, (x, y, w, h): (i64, i64, i64, i64)) -> St
 
 fn lines_of(seen: &Seen, keep: impl Fn((i32, i32)) -> bool) -> String {
     let mut out = String::from(words::ELEMENTS_HEAD);
+    // the elements of several programs' windows (#698): each program's under its name
+    let apps: std::collections::HashSet<&str> =
+        seen.view.0.iter().map(|e| e.el.app.as_str()).collect();
+    let mut app = None;
     for e in seen
         .view
         .0
@@ -113,6 +117,10 @@ fn lines_of(seen: &Seen, keep: impl Fn((i32, i32)) -> bool) -> String {
         let (cx, cy) = r.center();
         if !keep((cx, cy)) {
             continue;
+        }
+        if apps.len() > 1 && app != Some(e.el.app.as_str()) {
+            app = Some(e.el.app.as_str());
+            let _ = write!(out, "\n— {}", e.el.app);
         }
         let name = if e.el.name.is_empty() {
             String::new()
