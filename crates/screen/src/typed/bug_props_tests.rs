@@ -56,3 +56,21 @@ proptest! {
         }
     }
 }
+
+proptest! {
+    // bug: the click on 主旨 did not take the focus and Ctrl+A replaced 收件人 with the words; the target field tells no
+    // value (a browser's), so the miss went unsaid (Grok's webmail, 12-11)
+    #[test]
+    fn words_that_went_into_another_field_are_told_missing(text in "[a-zA-Z0-9 :]{1,20}") {
+        prop_assume!(!text.trim().is_empty());
+        let mut s = shot("entry", "");
+        s.elements.push(Element {
+            key: "before".into(),
+            role: "entry".into(),
+            value: text.clone(),
+            ..Element::default()
+        });
+        let t = Typed { field: "f".into(), text: text.clone() };
+        prop_assert_eq!(missing(&t, &s), Some(text));
+    }
+}

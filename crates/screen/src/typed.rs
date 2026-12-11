@@ -28,7 +28,13 @@ pub(crate) fn missing(t: &Typed, shot: &Shot) -> Option<String> {
     let field = shot.elements.iter().find(|e| e.key == t.field)?;
     let want = t.text.trim();
     // an empty value says nothing: cua-driver does not tell the text of a browser's or GTK's field at all (#538, measured)
-    let told = !field.value.is_empty();
+    // unless the text is in another field: the click did not move the focus and the words replaced what the field
+    // before held (Grok's 「Re: 週會」 for 主旨 went over 收件人, 12-11)
+    let elsewhere = shot
+        .elements
+        .iter()
+        .any(|e| e.key != t.field && holds_text(e) && e.value.trim() == want);
+    let told = !field.value.is_empty() || elsewhere;
     (told && holds_text(field) && !want.is_empty() && !field.value.contains(want))
         .then(|| t.text.clone())
 }
