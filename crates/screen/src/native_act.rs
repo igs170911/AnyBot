@@ -15,6 +15,8 @@ use crate::native::Native;
 const MOVED: i32 = 2;
 /// The pause between the two looks at the pointer.
 const LOOK_AGAIN: Duration = Duration::from_millis(120);
+/// How long a pointer seen moving is given to come to rest before the Bot says a person is at it.
+const SETTLE_AGAIN: Duration = Duration::from_millis(400);
 
 fn far(a: (i32, i32), b: (i32, i32)) -> bool {
     (a.0 - b.0).abs() > MOVED || (a.1 - b.1).abs() > MOVED
@@ -134,7 +136,13 @@ impl Native {
             return Err(Error::NotReady(NotReady::new("own_window")));
         }
         let started = std::time::Instant::now();
-        let moving = self.user_is_moving().await;
+        // a pointer seen moving once is looked at again a moment later: only one still moving is a person's hand (in
+        // the real desktop evaluation the first `type` after a page changed was stopped as "you are moving the mouse"
+        // with nobody at it, 12-11)
+        let moving = self.user_is_moving().await && {
+            tokio::time::sleep(SETTLE_AGAIN).await;
+            self.user_is_moving().await
+        };
         let guard = started.elapsed();
         if moving {
             return Err(Error::NotReady(NotReady::new("user_active")));

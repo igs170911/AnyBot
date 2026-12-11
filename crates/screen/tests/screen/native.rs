@@ -273,10 +273,21 @@ async fn the_bot_waits_while_the_user_moves_the_mouse() {
     let d = dir("user");
     let input = Arc::new(FakeInput::default());
     let n = native(&d, Some(input.clone()));
-    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) = vec![(10, 10), (80, 40)];
+    // a hand on the mouse keeps it moving
+    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) =
+        vec![(10, 10), (80, 40), (150, 70), (220, 100)];
     let r = n.act(Act::Key { combo: "a".into() }).await;
     assert!(matches!(r, Err(Error::NotReady(n)) if n.code == "user_active"));
     assert!(input.calls().is_empty());
+    // a pointer that moved once and came to rest (the desktop moving it after a page changed) is not a hand
+    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) =
+        vec![(10, 10), (80, 40), (80, 40)];
+    assert!(n.act(Act::Key { combo: "a".into() }).await.is_ok());
+    input
+        .calls
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clear();
     // a pointer that stays where it is (wherever that is) does not stop anything
     *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) = vec![(300, 300)];
     assert!(n.act(Act::Key { combo: "a".into() }).await.is_ok());
@@ -290,7 +301,8 @@ async fn the_persons_own_hand_is_not_waited_for_and_presses_and_moves_reach_the_
     let input = Arc::new(FakeInput::default());
     let n = native(&d, Some(input.clone()));
     // the pointer is moving (it is the person's), and still the person's actions go through
-    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) = vec![(10, 10), (80, 40)];
+    *input.cursor.lock().unwrap_or_else(PoisonError::into_inner) =
+        vec![(10, 10), (80, 40), (150, 70), (220, 100)];
     let press = |down| Act::Press {
         at: (5, 6),
         right: true,
