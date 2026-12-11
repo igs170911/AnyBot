@@ -82,6 +82,13 @@ impl World {
         self.tool.run(args, ctx).await
     }
 
+    /// The same, for a model that sees pictures (#697).
+    pub async fn call_seeing(&self, args: Value) -> ToolOutput {
+        let (mut ctx, _stop) = self.setup.ctx("c1");
+        ctx.sees = true;
+        self.tool.run(args, ctx).await
+    }
+
     /// The same, as thread `thread` of Bot `bot`.
     pub async fn call_as(&self, bot: i64, thread: i64, args: Value) -> ToolOutput {
         let other = Setup {

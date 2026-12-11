@@ -329,6 +329,7 @@ impl Hand {
             call_id,
             deny_read,
             deny_write,
+            sees,
         } = msg
         else {
             return;
@@ -344,6 +345,7 @@ impl Hand {
             call_id,
             stop,
             permit: Permit::signed(permit),
+            sees,
         };
         self.asker.track(&ctx.call_id, &id);
         let tool = self.tools.get(&name).cloned();

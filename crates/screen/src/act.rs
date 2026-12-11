@@ -150,20 +150,29 @@ pub(crate) async fn aim(
     Ok((seen, hit, to))
 }
 
-/// Whether `e` is a field of one line (an entry, a password, a search box), whose text a person replaces by selecting
-/// it all first; not a document or a cell of text, where select-all takes the whole thing.
+/// Whether `e` is a field whose whole text `type` replaces, as a person selects it all first (#699: the file manager's
+/// rename box is a `text box`, and typing into it added to the part it had selected, `b.txt.txt`); not a document, a
+/// paragraph or a terminal, where select-all takes the whole thing.
 pub(crate) fn one_line(e: &crate::backend::Element) -> bool {
     let role = e.role.to_lowercase();
-    [
+    let field = [
         "entry",
         "text field",
+        "text box",
+        "textbox",
         "password",
         "search",
         "combo box",
         "spin button",
+        "edit",
     ]
     .iter()
     .any(|r| role.contains(r))
+        || role == "text";
+    let whole = ["document", "paragraph", "terminal"]
+        .iter()
+        .any(|r| role.contains(r));
+    field && !whole
 }
 
 pub(crate) fn has_target(args: &Value) -> bool {
@@ -422,6 +431,7 @@ pub(crate) async fn step(
         "hover" => crate::hold::hover(s, ctx, args).await,
         "long_press" => crate::hold::long_press(s, ctx, args).await,
         "open_app" => open::open_app(s, ctx, args).await,
+        "menu" => crate::menu::run(s, ctx, args).await,
         _ => Err(words::NO_ACTION.to_owned()),
     }
 }

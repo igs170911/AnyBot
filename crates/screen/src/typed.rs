@@ -17,6 +17,7 @@ fn holds_text(e: &Element) -> bool {
     !role.contains("password")
         && (role.contains("entry")
             || role.contains("text field")
+            || role.contains("text box")
             || role == "text"
             || role.contains("search"))
 }

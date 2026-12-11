@@ -12,6 +12,8 @@ pub struct Run {
     pub action: Option<String>,
     /// Whether it ended well (a command that exited with 0).
     pub ok: bool,
+    /// It came back with a picture of the screen after it: a change that is its own look (#697).
+    pub pictured: bool,
 }
 
 fn is_command(r: &Run) -> bool {
@@ -48,11 +50,12 @@ fn looks(r: &Run) -> bool {
 }
 
 /// Whether the last change of the turn has no check after it and the answer does not say so.
-/// A command that ends well after a change is the check of it (an exit code 0).
+/// A command that ends well after a change is the check of it (an exit code 0); a change on the screen that came back
+/// with the picture after it was looked at already.
 pub fn unverified(runs: &[Run], answer: &str) -> bool {
     let mut open = false;
     for r in runs.iter().filter(|r| r.ok) {
-        if looks(r) || (is_command(r) && open) {
+        if looks(r) || (is_command(r) && open) || (r.pictured && r.name == "computer") {
             open = false;
         } else if changes(r) {
             open = true;
@@ -73,6 +76,7 @@ mod tests {
             name: name.into(),
             action: action.map(str::to_owned),
             ok,
+            pictured: false,
         }
     }
 
@@ -164,5 +168,20 @@ mod tests {
         ));
         let shell = run("edit_file", None, true);
         assert!(!unverified(&[shell, run("web_fetch", None, true)], "ok"));
+    }
+
+    // FR-rule-18
+    #[test]
+    fn a_step_on_the_screen_that_came_back_with_its_picture_was_looked_at() {
+        for act in ["click", "type", "key", "drag", "batch"] {
+            let seen = Run {
+                pictured: true,
+                ..run("computer", Some(act), true)
+            };
+            assert!(!unverified(std::slice::from_ref(&seen), "ok"), "{act}");
+            // a change after it opens the check again
+            let edit = run("edit_file", None, true);
+            assert!(unverified(&[seen, edit], "ok"), "{act}");
+        }
     }
 }

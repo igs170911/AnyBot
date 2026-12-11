@@ -158,6 +158,7 @@ impl Turn<'_> {
             call_id: format!("rule-{}-{}-{}", self.id, self.replies.retries, r.id),
             stop: self.stop.clone(),
             permit: Permit::signed(String::new()),
+            sees: false,
         };
         let asked = self
             .agent

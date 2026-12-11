@@ -213,8 +213,8 @@ impl Screen {
 
     /// What an action did (OLD AnyBot's step result, #585): once the screen settles its elements are read, so the model
     /// is told in the same call what came, went and changed, with their numbers, and the whole list when the window or
-    /// the page changed; no picture (#538: a picture only with `screenshot`). `args` are the action's, for how long typed
-    /// text is given to catch up.
+    /// the page changed; the picture of this look goes to a model that sees (`observe`, #697). `args` are the action's,
+    /// for how long typed text is given to catch up.
     pub(crate) async fn after(
         &self,
         ctx: &ToolContext,

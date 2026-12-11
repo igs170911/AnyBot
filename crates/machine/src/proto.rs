@@ -140,6 +140,9 @@ pub enum Msg {
         /// Paths the command may not write.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         deny_write: Vec<String>,
+        /// The model the result goes to takes pictures (#697); a host that does not say counts as no.
+        #[serde(default)]
+        sees: bool,
     },
     /// Host to hand: check again whether the screen tool can be used (getting it ready first), and answer with [`Msg::Rechecked`].
     Recheck { id: String },
@@ -250,6 +253,7 @@ mod tests {
             call_id: "c".into(),
             deny_read: vec!["a".into()],
             deny_write: Vec::new(),
+            sees: true,
         };
         assert_eq!(Msg::parse(&m.to_text()), Some(m));
         assert_eq!(Msg::parse("not json"), None);

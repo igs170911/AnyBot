@@ -52,6 +52,7 @@ async fn a_guarded_tool_runs_only_with_a_permit_that_checks() {
         call_id: "c".into(),
         stop: stop.clone(),
         permit: Permit::signed(token.into()),
+        sees: false,
     };
     let check: Arc<dyn PermitCheck> = Arc::new(OnlyToken("good"));
     let tools = guarded(vec![Arc::new(Fixed("act", None))], &check);

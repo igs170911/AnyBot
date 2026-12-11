@@ -5,6 +5,7 @@
 //! change with it; the fake screen of the tests is one backend (NFR-scr-6).
 
 mod act;
+mod apps;
 #[cfg(target_os = "linux")]
 mod atspi;
 mod backend;
@@ -31,9 +32,11 @@ mod mac_keys;
 #[cfg(target_os = "macos")]
 mod mac_shot;
 mod marks;
+mod menu;
 mod native;
 mod native_act;
 mod native_paste;
+mod observe;
 mod outcome;
 mod own;
 #[cfg(target_os = "linux")]

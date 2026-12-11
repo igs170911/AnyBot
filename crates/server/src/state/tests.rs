@@ -54,6 +54,7 @@ impl Wired {
             call_id: call_id.into(),
             stop: tokio::sync::watch::channel(false).1,
             permit,
+            sees: false,
         }
     }
 

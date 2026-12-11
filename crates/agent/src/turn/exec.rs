@@ -63,8 +63,11 @@ impl Turn<'_> {
         // every result passes the secret filter here, whatever tool made it (FR-sec-11)
         let db = self.agent.db();
         let (text, detail) = self.agent.toolbox().redact(db, text, detail).await;
+        let pictured = detail
+            .as_ref()
+            .is_some_and(|d| crate::prompt::shots::picture_id(d).is_some());
         self.replies
-            .note_run(&call.name, &call.args_json, outcome == "done");
+            .note_run(&call.name, &call.args_json, outcome == "done", pictured);
         let text = clip(&self.read_result_rules(text).await?);
         let mut body = json!({
             "id": call.id,
@@ -201,6 +204,7 @@ impl Turn<'_> {
         args: Value,
         permit: Permit,
     ) -> Option<anybot_tools::ToolOutput> {
+        let sees = self.sees().await;
         let ctx = ToolContext {
             db: self.agent.db().clone(),
             bot_id: self.who,
@@ -210,6 +214,7 @@ impl Turn<'_> {
             call_id: call.id.clone(),
             stop: self.stop.clone(),
             permit,
+            sees,
         };
         let mut stop = self.stop.clone();
         let machines = self.agent.toolbox().machines();
@@ -224,6 +229,20 @@ impl Turn<'_> {
                 }
             } => Some(o),
         }
+    }
+
+    /// Whether the model in use takes pictures: not known to refuse them, and pictures not taken out of this turn (#697).
+    async fn sees(&self) -> bool {
+        let Some(m) = self.model() else {
+            return false;
+        };
+        !self.strip
+            && !self
+                .agent
+                .db()
+                .is_no_vision(m.provider_id, &m.model)
+                .await
+                .unwrap_or(true)
     }
 
     /// The picture a result carries (`detail`), as the model is given it (#555).

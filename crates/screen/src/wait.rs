@@ -47,8 +47,8 @@ pub(crate) async fn run(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<T
         words::wait_timeout(&want, gone, secs)
     };
     // told like an action, from the look after it, against what the Bot knew before the wait
-    let (o, _) = s.after(ctx, what, &Value::Null).await?;
-    let mut out = ToolOutput::ok(o.text());
+    let (o, seen) = s.after(ctx, what, &Value::Null).await?;
+    let mut out = crate::observe::answer(ctx, o, &seen).await;
     out.is_error = !found;
     Ok(out)
 }

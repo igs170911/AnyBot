@@ -77,6 +77,8 @@ pub struct ToolContext {
     /// What the gate handed over with its 「allow」 (NFR-gate-1): signed for
     /// this call, so a tool that runs on another machine can show it there.
     pub permit: Permit,
+    /// The model the result goes to takes pictures (not known to refuse them): a tool may answer with one (#697).
+    pub sees: bool,
 }
 
 impl ToolContext {

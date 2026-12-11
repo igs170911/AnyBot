@@ -172,6 +172,7 @@ mod tests {
             call_id: "c1".into(),
             stop,
             permit: Permit::signed(permit.to_owned()),
+            sees: false,
         }
     }
 

@@ -72,6 +72,7 @@ impl Rig {
             call_id: "c1".into(),
             stop: self.stop_rx.clone(),
             permit: anybot_tools::Permit::unchecked(),
+            sees: false,
         }
     }
 

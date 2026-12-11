@@ -171,9 +171,9 @@ async fn with_no_browser_at_all_the_failure_names_the_one_asked_for() {
     let r = n.act(open("chromium")).await;
     assert!(matches!(r, Err(Error::Failed(why)) if why.contains("'chromium'")));
     assert_eq!(calls_of(&d, "launch_app").len(), 6);
-    // a program that is not a browser has no stand-in
+    // a program that is not a browser has no stand-in; nothing installed fits it either (#699)
     let r = n.act(open("gimp")).await;
-    assert!(matches!(r, Err(Error::Failed(why)) if why.contains("'gimp'")));
+    assert!(matches!(r, Err(Error::Failed(why)) if why.contains("gimp")));
     assert_eq!(calls_of(&d, "launch_app").len(), 7);
 }
 

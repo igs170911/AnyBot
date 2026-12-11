@@ -142,6 +142,7 @@ proptest! {
             call_id: if other_call { "c2" } else { "c1" }.into(),
             stop: tokio::sync::watch::channel(false).1,
             permit,
+            sees: false,
         };
         let args = if other_args { json!({ "n": n + 1 }) } else { signed_args };
         let out = rt.block_on(tools[0].run(args, ctx));

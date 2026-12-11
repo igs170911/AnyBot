@@ -274,7 +274,40 @@ impl Native {
                 return Ok(());
             }
         }
-        first
+        if !other_browsers(name).is_empty() {
+            return first;
+        }
+        // a guessed name ("gnome-calculator", "計算機"): the program this computer has for it, or the ones to choose from
+        let apps = tokio::task::spawn_blocking(crate::apps::installed)
+            .await
+            .unwrap_or_default();
+        match crate::apps::find(name, &apps) {
+            crate::apps::Found::One(app) => self.launch_path(&app.launch, file).await,
+            crate::apps::Found::Many(names) => {
+                Err(Error::Failed(crate::words::apps_to_choose(name, &names)))
+            }
+            crate::apps::Found::Nothing(names) if !names.is_empty() => {
+                Err(Error::Failed(crate::words::no_such_app(name, &names)))
+            }
+            crate::apps::Found::Nothing(_) => first,
+        }
+    }
+
+    /// Start the program by the command its description gives (`nautilus --new-window`).
+    async fn launch_path(&self, launch: &str, file: Option<&str>) -> Result<()> {
+        // a Mac's app is started by its name
+        if cfg!(target_os = "macos") {
+            return self.launch(launch, file).await;
+        }
+        let mut args = json!({"launch_path": launch});
+        if let Some(f) = file {
+            args["additional_arguments"] = json!([f]);
+        }
+        match self.cua.call("launch_app", args).await {
+            Ok(_) => Ok(()),
+            Err(Error::Failed(why)) if why.contains("could not be confirmed") => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     async fn launch(&self, name: &str, file: Option<&str>) -> Result<()> {

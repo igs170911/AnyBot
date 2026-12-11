@@ -105,6 +105,7 @@ impl Setup {
             call_id: call_id.into(),
             stop,
             permit: crate::Permit::unchecked(),
+            sees: false,
         };
         (ctx, tx)
     }

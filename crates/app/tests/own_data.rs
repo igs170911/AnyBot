@@ -84,6 +84,7 @@ mod real {
                 call_id: id.into(),
                 stop: tokio::sync::watch::channel(false).1,
                 permit,
+                sees: false,
             };
             Some(self.shell.run(args, ctx).await.text)
         }

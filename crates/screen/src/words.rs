@@ -12,11 +12,11 @@ pub const AUTH_CODE_ZH: &str = "認證碼";
 pub const AUTH_CODE_CN: &str = "认证码";
 
 pub const DESC: &str = "看一台機器的螢幕、用滑鼠鍵盤操作桌面程式。它最慢也最容易點錯：網頁上的事一律用 browser，不要用它看截圖點網頁；能用指令或程式自己的介面做的事也不要用它。";
-pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號（打開程式或網頁後回來的結果已附編號清單，可直接用）。點、打字、按鍵、捲動做完會回文字：做了什麼、最前面的程式和視窗換了沒、多了／不見了／變了哪些元件（附編號和欄位內容），換視窗或換頁附整份清單；照這些文字接著做，要看版面、顏色、圖片才 screenshot。優先用 id 或 name，最後才用座標。type 會先清掉欄位原本的字。等東西出現或消失（載入、轉圈）用 wait，不要一直 screenshot。";
+pub const NOTE_ORDER: &str = "先 screenshot 看畫面和編號。每個動作做完會回報做了什麼和多了／不見了／變了哪些元件，看得到圖的模型另附新截圖和編號清單：照它接著做，不用再 screenshot 確認。有字的按鈕用 name，沒字的用 id，最後才用座標。type 會整格換掉欄位的字（append 才接在後面）。選單用 menu 照名字一次點完。等字出現或消失用 wait。";
 pub const NOTE_KEYS: &str = "key 和沒指定欄位的 type 只送到截圖時最前面的程式；中途換了程式就不送。按快捷鍵（ctrl+w、ctrl+q、ctrl+s）前先確定最前面的是要操作的程式（關掉視窗後可能換了）。";
-pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完，最快：填表單時把每一格的 type、勾選放進同一個 batch（不要一格一個呼叫），看回來的「變了」確認每一格的內容都對，再送出（送出也可以放在同一個 batch 的最後一步）。不要重新整理（reload）填到一半的表單，會全部清掉；哪一格錯了就只重打那一格。每一步可以寫 expect（做完畫面上應該看到的字）；失敗、沒看到、最前面的程式換了就會停下。batch 裡不能切換程式。";
+pub const NOTE_BATCH: &str = "看懂了的 2 到 16 個步驟用 batch 一次做完：填表單把每一格的 type 放進同一個 batch，打不進去的那格會停下；送出可以放最後一步。不要重新整理填到一半的表單，哪一格錯了只重打那一格。expect 寫做完畫面上應該出現的字，沒看到、失敗或換了程式就停下。batch 裡不能切換程式。";
 pub const NOTE_HANDOFF: &str = "只有登入、驗證碼、確認付款、送出後收不回的事才請使用者：先把畫面帶到那一步，用 hand_over_computer（instruction 寫要他做什麼，done_when 寫做完後畫面上會出現的字），他做完你會自動收到新畫面，接著做。驗證碼（圖片、拼圖、簡訊、email）一律交給使用者：不要讀、說、猜、打圖上的字，也不要先按送出試試看，一看到就馬上 hand_over_computer；他交回來如果還是驗證碼頁（打錯了），就再交一次。其他事情自己決定，不要問。不要替他打密碼，系統的權限、密碼詢問框也不要替他按。";
-pub const NOTE_OPEN: &str = "開程式（LibreOffice…）、或用程式打開檔案給使用者看：一律用 open_app，不要用 shell 開有視窗的程式，會被沙盒擋掉。";
+pub const NOTE_OPEN: &str = "開程式或用程式打開檔案一律用 open_app，不要用 shell 開有視窗的程式（會被沙盒擋）。不確定程式名就寫一般名稱（計算機、檔案管理員），會開這台裝的那個。";
 pub const NOTE_ZOOM: &str = "字太小就用 zoom 放大一塊區域。";
 
 pub const FIRST_SHOT: &str = "第一張截圖。";
@@ -43,7 +43,65 @@ pub fn captcha_seen(field: Option<u32>) -> String {
     )
 }
 pub const NO_ACTION: &str =
-    "action 要寫 screenshot、zoom、click、type、key、scroll、drag、open_app、wait 或 batch";
+    "action 要寫 screenshot、zoom、click、type、key、scroll、drag、open_app、wait、menu 或 batch";
+pub const NEED_PATH: &str =
+    "menu 要給 path：選單項目的名字，照點的順序，例如 [\"檔案\",\"另存新檔\"]";
+
+/// `menu` clicked these items, in order (#699).
+pub fn menu_done(path: &[String]) -> String {
+    format!("依序點了選單 {}", path.join(" → "))
+}
+
+/// `menu` found no item named `label` after clicking `done`; `names` are the items on the screen.
+pub fn menu_missing(label: &str, done: &[String], names: &[String]) -> String {
+    let after = if done.is_empty() {
+        String::new()
+    } else {
+        format!("（已點：{}）", done.join(" → "))
+    };
+    format!(
+        "畫面上找不到選單項目「{label}」{after}。現在看得到的：{}；用其中一個名字再試",
+        names.join("、")
+    )
+}
+
+/// Generic words for a kind of program, and the category or English word installed programs give for it (#699).
+pub const GENERIC_APPS: &[(&str, &str)] = &[
+    ("計算機", "calculator"),
+    ("計算器", "calculator"),
+    ("计算器", "calculator"),
+    ("计算机", "calculator"),
+    ("檔案管理", "filemanager"),
+    ("文件管理", "filemanager"),
+    ("檔案總管", "filemanager"),
+    ("終端機", "terminalemulator"),
+    ("终端", "terminalemulator"),
+    ("瀏覽器", "webbrowser"),
+    ("浏览器", "webbrowser"),
+    ("文字編輯", "texteditor"),
+    ("文本编辑", "texteditor"),
+    ("記事本", "texteditor"),
+    ("試算表", "spreadsheet"),
+    ("电子表格", "spreadsheet"),
+    ("文書處理", "wordprocessor"),
+    ("文字处理", "wordprocessor"),
+];
+
+/// Several installed programs fit `asked` as well (#699).
+pub fn apps_to_choose(asked: &str, names: &[String]) -> String {
+    format!(
+        "這台沒有叫「{asked}」的程式；裝了的這幾個都可能是：{}。用 open_app 寫其中一個的名字",
+        names.join("、")
+    )
+}
+
+/// No installed program fits `asked`; `names` are what is installed (#699).
+pub fn no_such_app(asked: &str, names: &[String]) -> String {
+    format!(
+        "這台沒有「{asked}」這個程式，也找不到同類的。裝了的程式：{}",
+        names.join("、")
+    )
+}
 pub const NEED_WAIT: &str = "wait 要給 text（等它出現）或 gone（等它消失）";
 
 /// `wait` saw what it waited for, after `ms`.
@@ -66,7 +124,7 @@ pub const REGION_EMPTY: &str = "這一塊不在畫面上";
 pub const NEED_STEPS: &str = "batch 要給 2 到 16 個步驟 steps";
 pub const BATCH_NO_APP: &str =
     "batch 裡不能切換程式（open_app、alt+tab、super 這類鍵）；先用 open_app 切過去再 screenshot";
-pub const BATCH_NESTED: &str = "batch 裡不能再放 batch，也不能放 screenshot、zoom 或 wait";
+pub const BATCH_NESTED: &str = "batch 裡不能再放 batch，也不能放 screenshot、zoom、wait 或 menu";
 
 /// What the user does on a Mac where `app` (empty: not known) may not use the screen yet.
 fn mac_permission(app: &str) -> String {
@@ -354,108 +412,5 @@ pub fn secret_filled(name: &str, field: &str, what: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    // FR-scr-16
-    #[test]
-    fn the_notes_teach_the_bot_to_ask_the_person_to_take_over_with_a_question_card() {
-        assert!(NOTE_HANDOFF.contains("hand_over_computer") && NOTE_HANDOFF.contains("done_when"));
-        assert!(given_back().contains("screenshot"));
-        // #700: system permission and password dialogs are the person's to answer
-        assert!(NOTE_HANDOFF.contains("權限") && NOTE_HANDOFF.contains("不要替他按"));
-        // #700: a shortcut goes to the program in front, which may have changed
-        assert!(NOTE_KEYS.contains("ctrl+w") && NOTE_KEYS.contains("最前面"));
-    }
-
-    // #696: web pages go through the browser tool, never the desktop browser by screenshots
-    #[test]
-    fn the_screen_is_for_desktop_programs_and_web_pages_go_to_the_browser() {
-        assert!(DESC.contains("網頁上的事一律用 browser"));
-        for text in [DESC, NOTE_OPEN, HAND_DESC] {
-            assert!(!text.contains("使用者平常的瀏覽器"), "{text}");
-            assert!(!text.contains("使用者自己的瀏覽器"), "{text}");
-        }
-    }
-
-    #[test]
-    fn every_reason_the_screen_is_not_ready_has_a_sentence_with_its_details() {
-        let say = |code: &str, params: Value| not_ready(&NotReady::with(code, params));
-        assert!(say("download_failed", json!({"why": "連不上"})).contains("連不上"));
-        let mac = say(
-            "mac_permission",
-            json!({"missing": ["screen_recording"], "app": "AnyBot"}),
-        );
-        assert!(
-            mac.contains("「AnyBot」") && mac.contains("打開權限設定"),
-            "{mac}"
-        );
-        let unknown = say("mac_permission", json!({"missing": ["accessibility"]}));
-        assert!(unknown.contains("啟動 AnyBot 的程式"), "{unknown}");
-        assert!(say("permission", json!({"which": "輔助使用"})).contains("輔助使用"));
-        for code in [
-            "no_driver",
-            "no_adapter",
-            "no_desktop",
-            "bad_checksum",
-            "no_background",
-            "portal_declined",
-            "portal_no_answer",
-            "portal_missing",
-        ] {
-            assert!(
-                say(code, Value::Null).starts_with("螢幕操作還沒準備好："),
-                "{code}"
-            );
-        }
-        assert!(say("something_new", Value::Null).contains("something_new"));
-    }
-
-    #[test]
-    fn the_short_sentences_carry_their_arguments() {
-        assert!(header("Writer", "", 10, 20).contains("10×20"));
-        assert!(header("Writer", "doc", 10, 20).contains("（doc）"));
-        assert!(front_changed("A", "B").contains('A') && front_changed("A", "B").contains('B'));
-        assert!(bad_steps(40).contains("40"));
-        assert!(
-            queue_gave_up("小幫手", 10).contains("小幫手") && queue_gave_up("a", 10).contains("10")
-        );
-        assert!(own_desk("小幫手", ":91").contains(":91") && queue_stopped().contains("排隊"));
-        assert!(stopped().contains("停止"));
-        assert!(opened("Writer").contains("Writer"));
-        assert!(opened_not_front("Writer", "Term").contains("Term"));
-    }
-
-    #[test]
-    fn a_screen_that_is_not_ready_says_which_way_it_is_not() {
-        let own = not_ready(&NotReady::new("own_window"));
-        assert_eq!(own, OWN_WINDOW);
-        let adapter = not_ready(&NotReady::new("no_adapter"));
-        let driver = not_ready(&NotReady::new("no_driver"));
-        assert!(!adapter.is_empty() && adapter != driver);
-        let bare = not_ready(&NotReady::new("no_desktop"));
-        let tried = not_ready(&NotReady::with(
-            "no_desktop",
-            serde_json::json!({"tried": "wayland-0, :0"}),
-        ));
-        assert!(tried.contains("wayland-0, :0") && !bare.contains("wayland-0"));
-        assert!(tried.len() > bare.len());
-    }
-
-    #[test]
-    fn what_was_done_names_how_and_to_what() {
-        assert!(front_now("gedit", "notes.txt").contains("notes.txt"));
-        assert_eq!(front_now("gedit", ""), app_is("gedit"));
-        let (plain, right, twice) = (
-            clicked("OK", false, false),
-            clicked("OK", true, true),
-            clicked("OK", false, true),
-        );
-        assert!(plain != right && plain != twice && right != twice);
-        assert!([&plain, &right, &twice].iter().all(|s| s.contains("OK")));
-        assert!(not_fillable("wifi").contains("wifi"));
-        assert!(bad_fill_field("cvv").contains("cvv"));
-        assert!(fill_refused("not this site").contains("not this site"));
-    }
-}
+#[path = "words_tests.rs"]
+mod tests;
