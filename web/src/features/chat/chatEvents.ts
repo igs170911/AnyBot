@@ -33,8 +33,12 @@ export function applyEvent(state: ChatState, input: ServerEvent): ChatState {
         ...next,
         // a message always starts a turn; its `turn.started` follows
         running: true,
+        // a message the person writes answers the card the turn waited at, or starts a new turn:
+        // either way no card of an earlier turn stays open
         items: [
-          ...state.items,
+          ...state.items.map((i) =>
+            i.kind === "bot" && i.card ? { ...i, card: null } : i,
+          ),
           {
             kind: "user",
             seq: ev.seq,

@@ -61,7 +61,12 @@ export function waitingForYou(items: ChatItem[]): boolean {
 
 /** What the running turn waits at, for the words by the face. */
 export function waitingCard(items: ChatItem[]): "ask" | "decide" | null {
-  const last = [...items].reverse().find((i) => i.kind === "bot");
+  let at = items.length - 1;
+  while (at >= 0 && items[at]?.kind !== "bot") at--;
+  const last = items[at];
+  // the card is drawn only under the last message: with the person's own message
+  // below it nothing can be answered, and the face must not say it waits
+  if (items.slice(at + 1).some((i) => i.kind === "user")) return null;
   if (last?.kind !== "bot" || last.status !== "running" || !last.card)
     return null;
   return last.card.kind === "ask" ? "ask" : "decide";
