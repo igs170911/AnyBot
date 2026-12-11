@@ -40,6 +40,47 @@ async fn two_waits_of_one_step_take_as_long_as_one() {
     );
 }
 
+// FR-loop-4: Grok asked for three `type` calls in one step; run side by side, their clicks and keys went into each
+// other's fields (the real desktop evaluation, 12-11)
+#[tokio::test]
+async fn the_calls_of_a_one_at_a_time_tool_run_in_the_order_asked() {
+    let screen = Probe::one_at_a_time("computer", Duration::from_millis(60));
+    let other = Probe::slow("edit", Duration::from_millis(60));
+    let rule = step_of(vec![
+        ("a", "computer", json!({ "action": "type", "id": 1 })),
+        ("b", "computer", json!({ "action": "type", "id": 2 })),
+        ("c", "computer", json!({ "action": "type", "id": 3 })),
+        ("d", "edit", json!({ "path": "g.txt" })),
+    ]);
+    let l = lp("par-one", vec![screen.clone(), other.clone()], None, rule).await;
+    l.say("c1", "填").await;
+    l.wait("turn.ended", 1).await;
+    let order: Vec<(String, String)> = l
+        .events()
+        .await
+        .into_iter()
+        .filter(|e| e.data.kind == "tool.started" || e.data.kind == "tool.finished")
+        .map(|e| {
+            let b: serde_json::Value = serde_json::from_str(&e.data.body).unwrap();
+            (e.data.kind, b["id"].as_str().unwrap().to_owned())
+        })
+        .collect();
+    let at = |k: &str, id: &str| order.iter().position(|(a, b)| a == k && b == id).unwrap();
+    assert!(
+        at("tool.finished", "a") < at("tool.started", "b"),
+        "{order:?}"
+    );
+    assert!(
+        at("tool.finished", "b") < at("tool.started", "c"),
+        "{order:?}"
+    );
+    // another tool does not wait for the screen
+    assert!(
+        at("tool.started", "d") < at("tool.finished", "a"),
+        "{order:?}"
+    );
+}
+
 // FR-loop-4
 #[tokio::test]
 async fn calls_on_the_same_path_run_one_after_the_other() {

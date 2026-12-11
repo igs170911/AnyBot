@@ -254,6 +254,8 @@ pub struct Probe {
     pub takes: Duration,
     /// Set when a run was cut short by its future being dropped.
     pub dropped: Arc<std::sync::atomic::AtomicBool>,
+    /// Its calls work one shared thing (the screen): one at a time.
+    one: bool,
 }
 
 impl Probe {
@@ -269,6 +271,7 @@ impl Probe {
             answer: Box::new(answer),
             takes: Duration::ZERO,
             dropped: Arc::default(),
+            one: false,
         })
     }
 
@@ -285,6 +288,7 @@ impl Probe {
             answer: Box::new(|_| ToolOutput::ok("慢慢做完了")),
             takes,
             dropped: Arc::default(),
+            one: false,
         })
     }
 
@@ -297,7 +301,17 @@ impl Probe {
             answer: Box::new(|_| ToolOutput::ok("結果")),
             takes: Duration::ZERO,
             dropped: Arc::default(),
+            one: false,
         })
+    }
+
+    /// A slow tool whose calls run one at a time, like the screen's.
+    pub fn one_at_a_time(name: &'static str, takes: Duration) -> Arc<Self> {
+        let mut p = Self::slow(name, takes);
+        if let Some(p) = Arc::get_mut(&mut p) {
+            p.one = true;
+        }
+        p
     }
 
     pub fn count(&self) -> usize {
@@ -331,6 +345,9 @@ impl Tool for Probe {
     }
     fn schema(&self) -> Value {
         json!({ "type": "object" })
+    }
+    fn one_at_a_time(&self) -> bool {
+        self.one
     }
     fn category(&self) -> Option<&str> {
         self.category

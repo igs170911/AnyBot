@@ -240,6 +240,9 @@ impl Tool for ComputerTool {
     fn schema(&self) -> Value {
         schema()
     }
+    fn one_at_a_time(&self) -> bool {
+        true
+    }
     fn category(&self) -> Option<&str> {
         Some("screen")
     }

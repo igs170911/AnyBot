@@ -138,6 +138,11 @@ pub trait Tool: Send + Sync {
     fn ready(&self) -> bool {
         true
     }
+    /// Whether its calls work one thing every call shares (the screen and its one mouse, the one browser page): the
+    /// calls of one step then run one after another in the order asked, never side by side.
+    fn one_at_a_time(&self) -> bool {
+        false
+    }
     /// Run it. Dropping the future cancels it.
     fn run(&self, args: Value, ctx: ToolContext) -> BoxFuture<'_, ToolOutput>;
 }

@@ -1,6 +1,7 @@
 //! Running the calls of one step: the gate decides one call at a time, in
 //! order; each call it lets through starts at once and runs beside the others,
-//! except that calls naming the same path wait for each other. After a refusal
+//! except that calls naming the same path wait for each other, and so do the
+//! calls of a tool that works one shared thing (the screen, the browser page). After a refusal
 //! the step's later calls are cancelled, each with a result of its own.
 
 use std::collections::HashMap;
@@ -120,9 +121,15 @@ impl Turn<'_> {
         self.collect(calls, by_index)
     }
 
-    /// Run one call after the earlier calls naming the same path.
+    /// Run one call after the earlier calls naming the same path, or of the same one-at-a-time tool (three `type`
+    /// calls of one step clicking and typing at once put the words in each other's fields).
     async fn run_locked(&self, i: usize, ready: Ready, locks: &PathLocks) -> (usize, Result<Ran>) {
-        let lock = path_of(&ready.args).map(|p| locks.of(&p));
+        let key = if ready.tool.one_at_a_time() {
+            Some(format!("\0tool:{}", ready.tool.name()))
+        } else {
+            path_of(&ready.args)
+        };
+        let lock = key.map(|p| locks.of(&p));
         let _held = match &lock {
             Some(l) => Some(l.lock().await),
             None => None,
