@@ -294,6 +294,7 @@ pub fn opener(provision: Provision, dir: PathBuf, watchdog: Option<PathBuf>) -> 
             let x = Arc::new(x);
             let scratch = procs.dir.join(format!("shots{name}"));
             let native = Native::new(Cua::new(exe).with_env(env), Some(x.clone()), scratch)
+                .reading_fields()
                 .with_shooter(Some(x as Arc<dyn Shoot>))
                 .sized(WIDE, HIGH);
             Ok(Desk {

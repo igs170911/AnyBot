@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::frame::Frame;
 
 /// A rectangle on the screen, in the screen's own pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Rect {
     pub x: i32,
     pub y: i32,

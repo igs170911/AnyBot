@@ -58,4 +58,5 @@
 - **INV-sched-7**：時鐘怎麼跳、計時器被問幾次，到期的時間剛好開始一輪（一次，不管錯過幾次），沒到期的不開始；工作表裡的「下一次」一定在現在之後。在哪裡成立：`crates/flows/src/timer/due.rs` 的 `tick`、`came`。
 - **INV-gate-4**：會動手的工具只有在拿到閘為「這個 Bot、這個呼叫、這個工具、這組參數」簽的憑證時才會真的執行；其中任何一樣不同、或沒有憑證，工具一次都不跑，回覆拒絕。在哪裡成立：`crates/tools/src/permit.rs` 的 `guarded`。
 - **INV-secret-2**：秘密的值（新增或改過）不會出現在資料庫檔案和新增、修改時寫的任何事件裡（檔案裡只有加密過的），過濾器一定遮得掉它。在哪裡成立：`crates/store/src/secrets/records.rs`、`crates/store/src/secrets/redact.rs`。
-- **INV-scr-1**：`computer` 的 `type` 指定了欄位（id 或 name）時，做完欄位裡剛好是打的字，不管欄位原本有什麼、選了哪一段（檔案管理員改名只選檔名不含副檔名）；只有 `append` 接在原本的後面。在哪裡成立：`crates/screen/src/act.rs` 的 `one_line`、`type_text`。
+- **INV-screen-1**：螢幕元件的編號一定是「點下去會落在它身上」的：前景視窗以外，任何可能疊在上面的視窗（沒給上下順序的都算可能）蓋住中心的元件不給編號；前景視窗的元件只有桌面明說在它上面的視窗才算蓋住；編號最多 150 個。在哪裡成立：`crates/screen/src/gather.rs` 的 `gather`。
+- **INV-screen-2**：`computer` 的 `type` 指定了欄位（id 或 name）時，做完欄位裡剛好是打的字，不管欄位原本有什麼、選了哪一段（檔案管理員改名只選檔名不含副檔名）；只有 `append` 接在原本的後面。在哪裡成立：`crates/screen/src/act.rs` 的 `one_line`、`type_text`。

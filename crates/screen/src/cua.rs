@@ -57,7 +57,8 @@ pub struct Cua {
     /// Whether the driver's own usage reports were turned off (once, #A).
     telemetry: Mutex<bool>,
     /// The tools called since the log was last taken (#514: shows what the driver was used for).
-    log: std::sync::Mutex<Vec<(String, u64)>>,
+    /// Shared with a [`Cua::twin`], so the log shows both.
+    log: std::sync::Arc<std::sync::Mutex<Vec<(String, u64)>>>,
 }
 
 fn failed(why: impl std::fmt::Display) -> Error {
@@ -72,7 +73,19 @@ impl Cua {
             env: Vec::new(),
             conn: Mutex::new(None),
             telemetry: Mutex::new(false),
-            log: std::sync::Mutex::default(),
+            log: std::sync::Arc::default(),
+        }
+    }
+
+    /// A second conversation with its own driver process, for reads made at the same time as this one's (#698: the
+    /// windows behind the one in front are read while it is); calls are logged with this one's.
+    pub(crate) fn twin(&self) -> Self {
+        Self {
+            exe: self.exe.clone(),
+            env: self.env.clone(),
+            conn: Mutex::new(None),
+            telemetry: Mutex::new(false),
+            log: self.log.clone(),
         }
     }
 
@@ -93,6 +106,16 @@ impl Cua {
     pub fn with_env(mut self, env: Vec<(String, String)>) -> Self {
         self.env = env;
         self
+    }
+
+    /// A variable the driver is started with (where its desktop's buses are), when one is given and not emptied.
+    pub(crate) fn env_value(&self, key: &str) -> Option<String> {
+        self.env
+            .iter()
+            .rev()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .filter(|v| !v.is_empty())
     }
 
     /// The names of the tools called, and how many milliseconds each took, since the last time this was asked.

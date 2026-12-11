@@ -34,6 +34,9 @@ import "./shell.css";
 import { Dot } from "../../ui/Dot";
 import { IconButton } from "../../ui/IconButton";
 import { RowButton } from "../../ui/RowButton";
+import { Splitter, useSideSplit } from "../../ui/Splitter";
+import { RAIL } from "../../ui/sideWidth";
+import { CompactRail } from "./railCompact";
 
 export const VIEWS: {
   id: string;
@@ -163,7 +166,11 @@ export function Rail(props: {
   const newGroup: NewGroup = (then) => setNaming(() => then);
   const pinned = bots.filter((b) => b.pinned);
   const [q, setQ] = useState("");
-  const filtering = bots.length > FILTER_FROM && q.trim() !== "";
+  const split = useSideSplit("rail");
+  const compact = split !== null && split.value < RAIL.compact;
+  // only faces: the filter box has no room (the search above finds a Bot by name)
+  const filterable = bots.length > FILTER_FROM && !compact;
+  const filtering = filterable && q.trim() !== "";
   const found = filtering ? byActivity(matchBots(bots, q)) : [];
   return (
     <>
@@ -175,44 +182,23 @@ export function Rail(props: {
         />
       )}
       <nav
-        className={`rail${open ? " open" : ""}${props.snap ? " snap" : ""}`}
+        className={`rail rail-bots${open ? " open" : ""}${props.snap ? " snap" : ""}${compact ? " compact" : ""}`}
         aria-label={t("shell.sidebar")}
       >
-        <div className="rail-scroll">
-          <div className="rail-tools">
-            {props.search}
-            <AddMenu newGroup={newGroup} bots={bots} changed={changed} />
-          </div>
-          {bots.length > FILTER_FROM ? (
-            <BotFilter value={q} onChange={setQ} />
-          ) : null}
-          {filtering ? (
-            found.length === 0 ? (
-              <p className="sub rail-empty">{t("shell.filterNone")}</p>
-            ) : (
-              <ul className="bot-filter-list">
-                {found.map((b) => (
-                  <BotRow
-                    key={b.id}
-                    bot={b}
-                    bots={bots}
-                    answering={answering}
-                    groups={groups}
-                    changed={changed}
-                    newGroup={newGroup}
-                    current={current}
-                  />
-                ))}
-              </ul>
-            )
-          ) : (
-            <>
-              {bots.length === 0 ? (
-                <p className="sub rail-empty">{t("shell.railEmpty")}</p>
+        <CompactRail.Provider value={compact}>
+          <div className="rail-scroll">
+            <div className="rail-tools">
+              {props.search}
+              <AddMenu newGroup={newGroup} bots={bots} changed={changed} />
+            </div>
+            {filterable ? <BotFilter value={q} onChange={setQ} /> : null}
+            {filtering ? (
+              found.length === 0 ? (
+                <p className="sub rail-empty">{t("shell.filterNone")}</p>
               ) : (
-                <ul className="pinned-grid">
-                  {pinned.map((b) => (
-                    <PinnedCell
+                <ul className="bot-filter-list">
+                  {found.map((b) => (
+                    <BotRow
                       key={b.id}
                       bot={b}
                       bots={bots}
@@ -224,54 +210,81 @@ export function Rail(props: {
                     />
                   ))}
                 </ul>
-              )}
-              <BotGroups
-                bots={bots}
-                answering={answering}
-                groups={groups}
-                current={current}
-                changed={changed}
-                newGroup={newGroup}
-              />
-            </>
-          )}
-          <ul className="entries">
-            {VIEWS.filter((v) => v.ready).map(
-              ({ id, label, Icon, href, also }) => (
-                <li key={id}>
-                  <a
-                    href={href ?? `#/${id}`}
-                    className={
-                      props.view === id || also?.includes(props.view)
-                        ? "on"
-                        : ""
-                    }
-                    onClick={close}
-                  >
-                    <Icon size={18} />
-                    {t(label)}
-                  </a>
-                </li>
-              ),
+              )
+            ) : (
+              <>
+                {bots.length === 0 ? (
+                  <p className="sub rail-empty">{t("shell.railEmpty")}</p>
+                ) : (
+                  <ul className="pinned-grid">
+                    {pinned.map((b) => (
+                      <PinnedCell
+                        key={b.id}
+                        bot={b}
+                        bots={bots}
+                        answering={answering}
+                        groups={groups}
+                        changed={changed}
+                        newGroup={newGroup}
+                        current={current}
+                      />
+                    ))}
+                  </ul>
+                )}
+                <BotGroups
+                  bots={bots}
+                  answering={answering}
+                  groups={groups}
+                  current={current}
+                  changed={changed}
+                  newGroup={newGroup}
+                />
+              </>
             )}
-          </ul>
-        </div>
-        <div className="rail-fade" aria-hidden="true" />
-        <InstallCard install={install} />
-        <div className="rail-foot">
-          <YouMenu install={install} loggedOut={props.onLoggedOut} />
-          <RowButton
-            className="manage-link"
-            onClick={() => {
-              close();
-              go("#/manage/bot");
-            }}
-          >
-            <Settings size={18} />
-            {t("shell.manage")}
-            {update ? <Dot label={t("update.dot")} /> : null}
-          </RowButton>
-        </div>
+            <ul className="entries">
+              {VIEWS.filter((v) => v.ready).map(
+                ({ id, label, Icon, href, also }) => (
+                  <li key={id}>
+                    <a
+                      href={href ?? `#/${id}`}
+                      className={
+                        props.view === id || also?.includes(props.view)
+                          ? "on"
+                          : ""
+                      }
+                      onClick={close}
+                      title={compact ? t(label) : undefined}
+                      aria-label={compact ? t(label) : undefined}
+                    >
+                      <Icon size={18} />
+                      <span className="rail-label">{t(label)}</span>
+                    </a>
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+          <div className="rail-fade" aria-hidden="true" />
+          {/* only faces: no room for the card; 「你」 › 安裝成 App still installs */}
+          {compact ? null : <InstallCard install={install} />}
+          <div className="rail-foot">
+            <YouMenu install={install} loggedOut={props.onLoggedOut} />
+            <RowButton
+              className="manage-link"
+              title={compact ? t("shell.manage") : undefined}
+              aria-label={compact ? t("shell.manage") : undefined}
+              onClick={() => {
+                close();
+                go("#/manage/bot");
+              }}
+            >
+              <Settings size={18} />
+              <span className="rail-label">{t("shell.manage")}</span>
+              {update ? <Dot label={t("update.dot")} /> : null}
+            </RowButton>
+          </div>
+          {split ? <Splitter {...split} /> : null}
+        </CompactRail.Provider>
       </nav>
       <InstallDialog install={install} />
       {naming ? (

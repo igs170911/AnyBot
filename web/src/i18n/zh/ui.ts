@@ -152,6 +152,10 @@ export const ui = {
     manual: "手動輸入…",
     foot: "沒有想要的？到「管理 › 模型」加服務",
   },
+  splitter: {
+    rail: "拖動調整 Bot 清單寬度",
+    drawer: "拖動調整側欄寬度",
+  },
   drawer: {
     bigger: "放大",
     smaller: "縮小",
@@ -167,6 +171,8 @@ export const ui = {
     paused: "已暫停",
   },
   design: {
+    splitter: "分隔線",
+    splitterHint: "左右拖或按方向鍵，雙擊回到預設寬度",
     pickList: "選一列再確定",
     noteText: "會回到昨天 04:00 的狀態，之後的變更會不見。",
     calendar: "日曆",

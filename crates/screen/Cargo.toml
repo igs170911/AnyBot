@@ -38,6 +38,9 @@ wayland-client = "0.31.15"
 wayland-protocols-misc = { version = "0.3.12", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3.12", features = ["client"] }
 x11rb = { version = "0.14.0", features = ["screensaver", "xtest"] }
+# the accessibility tree over D-Bus (#698): switching it on, and the text of fields the driver does not read; already
+# built for ashpd above, so nothing new is downloaded
+zbus = { version = "=5.19.0", default-features = false, features = ["tokio"] }
 # the cookie our own connection uses, written once more for the driver (xauth.rs)
 x11rb-protocol = "0.14.0"
 

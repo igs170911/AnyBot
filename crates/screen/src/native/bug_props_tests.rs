@@ -39,7 +39,7 @@ proptest! {
 proptest! {
     // bug: 8bdc5853
     #[test]
-    fn a_program_that_piles_its_elements_in_one_corner_lists_none_and_a_spread_one_lists_all(
+    fn a_program_that_piles_its_elements_in_one_corner_lists_none_of_those_and_keeps_the_rest(
         places in prop_oneof![
             proptest::collection::vec((0i32..2, 0i32..1), 0..12),
             proptest::collection::vec((0i32..6, 0i32..6), 0..12),
@@ -50,14 +50,12 @@ proptest! {
             "role": "push_button", "label": label,
             "frame": { "x": x * 10, "y": y * 10, "w": 5 + i as i32, "h": 5 },
         })).collect();
-        let got = elements_of(&json!({ "elements": els }), "gtk", (1000, 1000));
-        let distinct: std::collections::HashSet<_> = places.iter().collect();
-        if places.len() >= 5 && distinct.len() <= 2 {
-            prop_assert!(got.is_empty(), "{} elements in {} places were listed", places.len(), distinct.len());
-        } else {
-            prop_assert_eq!(got.len(), places.len());
-            let keys: std::collections::HashSet<_> = got.iter().map(|e| e.key.clone()).collect();
-            prop_assert_eq!(keys.len(), got.len(), "keys must be unique even for same-named elements");
-        }
+        let read = elements_of(&json!({ "elements": els }), "gtk", (1000, 1000));
+        let keys: std::collections::HashSet<_> = read.iter().map(|e| e.key.clone()).collect();
+        prop_assert_eq!(keys.len(), read.len(), "keys must be unique even for same-named elements");
+        // #698: only the elements of a place holding five or more (each its own size) are dropped, not the whole list
+        let here = |p: &(i32, i32)| places.iter().filter(|q| *q == p).count();
+        let kept = places.iter().filter(|p| here(p) < 5).count();
+        prop_assert_eq!(crate::gather::unpiled(read).len(), kept);
     }
 }

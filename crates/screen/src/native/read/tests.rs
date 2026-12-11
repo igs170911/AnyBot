@@ -1,0 +1,124 @@
+use serde_json::json;
+
+use super::*;
+
+#[test]
+fn only_windows_on_the_screen_with_a_size_and_a_program_are_taken() {
+    let list = json!({"windows": [
+        {"pid": 1, "window_id": 10, "app_name": "chromium", "title": "A", "is_on_screen": true,
+         "bounds": {"x": 0, "y": 0, "width": 800, "height": 600}, "z_index": 3},
+        {"pid": 2, "window_id": 20, "app_name": "anybot", "title": "other workspace", "is_on_screen": true,
+         "bounds": {"x": 0, "y": 0, "width": 0, "height": 0}},
+        {"pid": 3, "window_id": 30, "app_name": "code", "is_on_screen": false,
+         "bounds": {"x": 0, "y": 0, "width": 100, "height": 100}},
+        {"pid": null, "window_id": 40, "x": 0, "y": 0, "width": 100, "height": 100},
+        {"pid": 5, "window_id": 50, "x": 5, "y": 6, "width": 70, "height": 80},
+    ]});
+    let got = windows_of(&list);
+    assert_eq!(got.iter().map(|w| w.id).collect::<Vec<_>>(), [10, 50]);
+    assert_eq!(got[0].z, Some(3));
+    assert_eq!(
+        got[1].rect,
+        Rect {
+            x: 5,
+            y: 6,
+            w: 70,
+            h: 80
+        }
+    );
+    assert!(windows_of(&json!({})).is_empty());
+}
+
+#[test]
+fn the_window_in_front_comes_first_then_the_known_z_order() {
+    let w = |id, z| Window {
+        pid: 1,
+        id,
+        z,
+        ..Window::default()
+    };
+    let order = stacking(
+        vec![w(1, None), w(2, Some(1)), w(3, Some(7)), w(4, None)],
+        (1, 2),
+    );
+    assert_eq!(order.iter().map(|w| w.id).collect::<Vec<_>>(), [2, 3, 1, 4]);
+    assert!(stacking(vec![w(1, None)], (9, 9)).is_empty());
+}
+
+#[test]
+fn the_tree_names_a_window_by_its_frame() {
+    let state = json!({"elements": [
+        {"role": "push button", "label": "x"},
+        {"role": "frame", "label": "probe page - Chromium"},
+    ]});
+    assert_eq!(
+        frame_name(&state, "probe page - Chromium [chromium]"),
+        "probe page - Chromium"
+    );
+    assert_eq!(frame_name(&json!({}), "Title"), "Title");
+}
+
+fn window_at(id: i64, x: i32, w: i32) -> Window {
+    Window {
+        pid: id,
+        id,
+        rect: Rect { x, y: 0, w, h: 100 },
+        ..Window::default()
+    }
+}
+
+#[test]
+fn a_window_behind_is_used_again_only_while_its_part_of_the_screen_is_unchanged() {
+    let then = Frame::new(400, 100, [10, 10, 10, 255]);
+    let back = window_at(2, 200, 200);
+    let el = Element {
+        key: "2#app|push button|OK|1".into(),
+        role: "push button".into(),
+        name: "OK".into(),
+        ..Element::default()
+    };
+    let mut cache = Behind::default();
+    assert_eq!(cache.kept(&back, &then), None, "nothing was read yet");
+    let reads = [Read {
+        window: back.clone(),
+        elements: vec![el.clone()],
+    }];
+    cache.remember(then.clone(), &reads);
+    assert_eq!(cache.kept(&back, &then), Some(vec![el.clone()]));
+    // the window in front (left half) changed: the one behind is still what was read
+    let mut front_moved = then.clone();
+    front_moved.fill(
+        Rect {
+            x: 0,
+            y: 0,
+            w: 150,
+            h: 100,
+        },
+        [200, 0, 0, 255],
+    );
+    assert_eq!(cache.kept(&back, &front_moved), Some(vec![el]));
+    // its own part changed, or it moved: read again
+    let mut changed = then.clone();
+    changed.fill(
+        Rect {
+            x: 250,
+            y: 20,
+            w: 60,
+            h: 40,
+        },
+        [0, 200, 0, 255],
+    );
+    assert_eq!(cache.kept(&back, &changed), None);
+    assert_eq!(cache.kept(&window_at(2, 190, 200), &then), None);
+    assert_eq!(cache.kept(&window_at(3, 200, 200), &then), None);
+}
+
+#[test]
+fn a_window_that_gave_nothing_is_left_alone_for_a_while() {
+    let mut cache = Behind::default();
+    let term = window_at(7, 0, 100);
+    assert!(!cache.barren(&term));
+    cache.found_barren(&term);
+    assert!(cache.barren(&term));
+    assert!(!cache.barren(&window_at(8, 0, 100)));
+}

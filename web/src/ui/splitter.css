@@ -1,0 +1,71 @@
+/* The grip is 12px wide and sits half over the panel, half outside it; the line is the middle 2px. */
+.ui-splitter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 12px;
+  height: auto;
+  margin: 0;
+  border: 0;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.ui-splitter[data-edge="end"] {
+  right: -6px;
+}
+
+.ui-splitter[data-edge="start"] {
+  left: -6px;
+}
+
+.ui-splitter::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.12s;
+}
+
+.ui-splitter:hover::after,
+.ui-splitter:focus-visible::after,
+html[data-resizing] .ui-splitter::after {
+  background: var(--acc);
+}
+
+.ui-splitter:focus-visible {
+  outline: none;
+}
+
+/* while dragging: the cursor stays, no text gets selected, pictures and frames do not take the pointer */
+html[data-resizing],
+html[data-resizing] * {
+  cursor: col-resize;
+  user-select: none;
+}
+
+html[data-resizing] iframe,
+html[data-resizing] video {
+  pointer-events: none;
+}
+
+/* a sample of the splitter on #/design */
+.ui-splitter-demo {
+  position: relative;
+  display: flex;
+  height: 96px;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  overflow: hidden;
+}
+
+.ui-splitter-demo > .ui-splitter-pane {
+  position: relative;
+  flex: none;
+  background: var(--raise);
+}

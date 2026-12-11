@@ -6,6 +6,8 @@
 
 mod act;
 mod apps;
+#[cfg(target_os = "linux")]
+mod atspi;
 mod backend;
 mod batch;
 mod captcha;
@@ -14,6 +16,7 @@ mod desks;
 mod desktop;
 mod fill;
 mod frame;
+mod gather;
 mod handover;
 mod hold;
 mod input;
@@ -52,6 +55,7 @@ mod table;
 pub mod test_support;
 mod tool;
 mod typed;
+mod values;
 mod wait;
 #[cfg(target_os = "linux")]
 mod wlr;

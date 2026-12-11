@@ -5,6 +5,7 @@ import { RowButton } from "../../ui/RowButton";
 import type { NewGroup } from "./BotMenu";
 import { BotRow } from "./BotRow";
 import { GroupHead } from "./GroupHead";
+import { useCompactRail } from "./railCompact";
 import {
   groupKey,
   LOOSE,
@@ -64,6 +65,7 @@ export function BotGroups(props: {
 }) {
   const { bots, answering, groups, current, changed, newGroup } = props;
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const compact = useCompactRail();
   const sections = sectionsOf(bots, groups);
   const flip = (key: string) => {
     const next = new Set(collapsed);
@@ -95,6 +97,7 @@ export function BotGroups(props: {
             <RowButton
               className="group-toggle"
               aria-expanded={!collapsed.has(LOOSE)}
+              title={compact ? "Bot" : undefined}
               onClick={() => flip(LOOSE)}
             >
               {collapsed.has(LOOSE) ? (
@@ -102,7 +105,7 @@ export function BotGroups(props: {
               ) : (
                 <ChevronDown size={14} />
               )}
-              Bot
+              <span className="rail-label">Bot</span>
             </RowButton>
           </div>
           {!collapsed.has(LOOSE) && rows(sections.loose)}

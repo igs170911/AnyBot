@@ -66,7 +66,7 @@ static N: AtomicU32 = AtomicU32::new(0);
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(16))]
 
-    // INV-scr-1
+    // INV-screen-2
     // bug: the rename box (`text box`) kept what was not selected and typing added to it (b.txt.txt, #699)
     #[test]
     fn typing_into_a_field_leaves_exactly_the_text_whatever_it_held_and_had_selected(

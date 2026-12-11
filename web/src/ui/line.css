@@ -1,0 +1,36 @@
+/* A label at the left and its value or control at the right, rows split by a thin line (Bot settings, the Bot drawer). Here, not in a page's css, so the drawer over the chat has it too. */
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 46px;
+  border-top: 1px solid var(--line);
+}
+
+.line > :first-child {
+  flex: none;
+  min-width: 96px;
+}
+
+.line .val {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+.line > .seg {
+  margin-left: auto;
+}
+
+.line:has(> .toggle) > .toggle {
+  margin-left: auto;
+}
+
+.with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
