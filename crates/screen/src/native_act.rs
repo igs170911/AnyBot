@@ -234,7 +234,20 @@ impl Native {
         if let Some(old) = restore {
             return self.paste_and_restore(input, old).await;
         }
-        on_input(input, move |i| i.type_text(&text)).await
+        on_input(input, move |i| {
+            // keys typed one by one go past the person's input method (注音 would turn the letters into other words)
+            let restore = if cfg!(target_os = "linux") {
+                crate::ime::off(&crate::ime::desktop)
+            } else {
+                None
+            };
+            let typed = i.type_text(&text);
+            if let Some(r) = restore {
+                crate::ime::back(&crate::ime::desktop, r);
+            }
+            typed
+        })
+        .await
     }
 
     /// Click the field `into` (when named) and select its text when it is to be `replace`d.

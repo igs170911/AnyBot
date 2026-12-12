@@ -195,3 +195,47 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn on_a_full_page_the_buttons_of_its_composer_are_kept_before_its_headings_and_blank_holders() {
+    // 12-12 Proton: a mailbox's headings, sections and blank list items took the 150, the composer's 「Send」 came after
+    let mut elements: Vec<Element> = (0..160)
+        .map(|i| el("section", &format!("mail {i}"), 0, i * 10, 100, 9))
+        .collect();
+    elements.extend((0..60).map(|i| el("list item", "\u{fffc}", 200, i * 10, 100, 9)));
+    elements.push(el("entry", "To", 400, 1300, 100, 20));
+    elements.push(el("push button", "Send", 400, 1400, 60, 20));
+    let (list, _) = gather(&[Read {
+        window: win(1, 0, 0, 1000, 2000, None),
+        elements,
+    }]);
+    assert_eq!(list.len(), MAX_ELEMENTS);
+    assert!(names(&list).contains(&"Send"), "{:?}", names(&list));
+    assert!(names(&list).contains(&"To"));
+    // the rest is filled with what has text, in reading order; the blank list items get no place
+    assert_eq!(list.iter().filter(|e| e.role == "section").count(), 148);
+}
+
+prop_compose! {
+    fn a_page_element()(x in 0..400i32, y in 0..400i32, kind in 0..3u8) -> Element {
+        match kind {
+            0 => el("push button", "b", x, y, 10, 10),
+            1 => el("heading", "h", x, y, 10, 10),
+            _ => el("list item", "\u{fffc}", x, y, 10, 10),
+        }
+    }
+}
+
+proptest! {
+    // INV-screen-1 (what is kept when there are too many)
+    #[test]
+    fn when_too_many_every_button_that_fits_is_kept_before_text_and_holders(
+        elements in proptest::collection::vec(a_page_element(), 0..400)
+    ) {
+        let one = Read { window: win(1, 0, 0, 1000, 1000, None), elements };
+        let (uncovered, _) = uncovered(std::slice::from_ref(&one), 0);
+        let buttons = uncovered.iter().filter(|e| e.role == "push button").count();
+        let (out, _) = gather(&[one]);
+        prop_assert_eq!(out.iter().filter(|e| e.role == "push button").count(), buttons.min(MAX_ELEMENTS));
+    }
+}

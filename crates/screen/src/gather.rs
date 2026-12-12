@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::backend::{Element, Rect};
-use crate::table::{MAX_ELEMENTS, listed};
+use crate::table::{MAX_ELEMENTS, listed, operable};
 
 /// A window the driver lists, as far as putting the elements together needs it.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -114,10 +114,17 @@ pub(crate) fn gather(list: &[Read]) -> (Vec<Element>, usize) {
         .enumerate()
         .flat_map(|(w, l)| l.iter().map(move |e| (w, e)))
         .collect();
+    // what a person can press or type into first, then the rest of what the model is told of, then the others: on a
+    // full page (a mailbox, its composer over it) the composer's 「Send」 must not be left out for the page's headings
+    let tier = |e: &Element| match (listed(e), operable(e)) {
+        (true, true) => 0,
+        (true, false) => 1,
+        _ => 2,
+    };
     let mut chosen: HashSet<usize> = HashSet::new();
-    for pass in [true, false] {
+    for pass in 0..3 {
         for (k, (_, e)) in all.iter().enumerate() {
-            if chosen.len() < MAX_ELEMENTS && listed(e) == pass {
+            if chosen.len() < MAX_ELEMENTS && tier(e) == pass {
                 chosen.insert(k);
             }
         }
