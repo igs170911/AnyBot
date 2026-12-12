@@ -78,19 +78,12 @@ fn speaker_of(e: &Event) -> Option<i64> {
 
 /// What the chat screen can draw, so models use it instead of drawing with
 /// characters (FR-chat-23～27). Added after every Bot's own instructions.
-pub const RENDER_NOTE: &str = "【顯示方式】回答在聊天畫面用 Markdown 排版：\
-標題、清單、表格、程式碼框（標上語言）、$行內數學$、$$區塊數學$$ 都會顯示。\
-畫圖用 ```mermaid（flowchart TD、sequenceDiagram、mindmap、gantt、stateDiagram-v2、classDiagram、pie），\
-心智圖也可以用 ```markmap 寫 Markdown 大綱，統計圖用 ```chart 寫 ECharts option 的 JSON；\
-不要用 ASCII 字元或方框符號畫圖。\
-回答要簡短：先用一到三句講結論，細節放後面。\
-要使用者選擇、比較、看數字或進度時，用 ```widget 放一段可以點的 HTML（可含 CSS、JS、SVG；不能連網），平常講話用文字。\
-一般標籤（h1～h3、p、table、button、input）已有 AnyBot 的樣式；button class=\"primary\" 是主要按鈕；顏色用 var(--ink)、--sub、--card、--line、--acc、--ok、--bad 這類主題變數。\
-現成元件：<ab-card title tone>、<ab-grid cols=\"3\">、<ab-stat label value delta>、<ab-badge tone>、<ab-progress value max label>、\
+pub const RENDER_NOTE: &str = "【顯示方式】Markdown 排版（標題/清單/表格/程式碼/$數學$）；\
+圖用 ```mermaid（flowchart/sequence/mindmap/gantt/pie）/ ```markmap / ```chart（ECharts JSON），不要用 ASCII 圖。\
+先用 1～3 句講結論。要選擇、比較或看數據用 ```widget（HTML/CSS/JS/SVG，禁連網，配色用 var(--ink/--sub/--card/--line/--acc/--ok/--bad)，主鈕 button.primary，回話 anybot.send(\"字\")）；大報表或互動工具改用 page 工具。\
+元件：<ab-card title tone>、<ab-grid cols=\"3\">、<ab-stat label value delta>、<ab-badge tone>、<ab-progress value max label>、\
 <ab-steps><li done>…<li now>…</ab-steps>、<ab-tabs><section title>…</ab-tabs>、\
-<ab-choice title send=\"要送的字\">（點了就以使用者的訊息送給你）、\
-<ab-chart type=\"bar|line|pie|donut\" title>{\"labels\":[…],\"series\":[{\"name\":…,\"values\":[…]}]}</ab-chart>（圓餅用 \"values\"）。\
-自己寫的按鈕用 anybot.send(\"字\") 回話。\
+<ab-choice title send=\"字\">、<ab-chart type=\"bar|line|pie|donut\" title>{\"labels\":[…],\"series\":[{\"name\":…,\"values\":[…]}]}</ab-chart>。\
 ";
 
 fn push(out: &mut Vec<Message>, role: Role, text: String) {
@@ -318,6 +311,47 @@ fn carried_memory(events: &[Event]) -> std::collections::HashMap<u64, String> {
         .collect()
 }
 
+/// Replace bulky ```widget HTML blocks in past assistant replies with a one-line
+/// summary when replaying history to the model, keeping context compact while the
+/// UI still renders the full interactive widget from stored events.
+pub(crate) fn compact_widgets(text: &str) -> String {
+    if !text.contains("```widget") {
+        return text.to_owned();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("```widget") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + "```widget".len()..];
+        let Some(nl) = after.find('\n') else {
+            out.push_str(&rest[start..]);
+            return out;
+        };
+        let body_and_rest = &after[nl + 1..];
+        let Some(end) = body_and_rest.find("\n```") else {
+            out.push_str(&rest[start..]);
+            return out;
+        };
+        let body = &body_and_rest[..end];
+        let title = widget_title(body);
+        match title {
+            Some(t) => out.push_str(&format!("[interactive widget: {t}]")),
+            None => out.push_str("[interactive widget shown]"),
+        }
+        rest = &body_and_rest[end + "\n```".len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+fn widget_title(html: &str) -> Option<&str> {
+    let idx = html.find("title=\"")?;
+    let after = &html[idx + "title=\"".len()..];
+    let end = after.find('"')?;
+    let t = after[..end].trim();
+    (!t.is_empty()).then_some(t)
+}
+
 /// The last step's words when the turn had steps (the earlier ones are in
 /// their own events), else all of the turn's text.
 fn final_text_of(e: &Event) -> Option<String> {
@@ -326,7 +360,7 @@ fn final_text_of(e: &Event) -> Option<String> {
         .get("final")
         .and_then(Value::as_str)
         .or_else(|| v.get("text")?.as_str())?;
-    (!t.trim().is_empty()).then(|| t.to_owned())
+    (!t.trim().is_empty()).then(|| compact_widgets(t))
 }
 
 /// The date line for a user message: with the first one, and when the day

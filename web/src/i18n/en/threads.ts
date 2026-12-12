@@ -17,6 +17,12 @@ export const threads: Messages["threads"] = {
     week: "Past 7 days",
     older: "Older",
   },
+  filter: {
+    label: "Filter conversation type",
+    all: "All",
+    chats: "Chats",
+    flows: "Flows",
+  },
   search: {
     button: "Search",
     label: "Search chats",

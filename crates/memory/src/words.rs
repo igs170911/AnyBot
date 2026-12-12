@@ -5,19 +5,21 @@ use anybot_tools::Note;
 /// The mark a section starts with (after its heading) once it is no longer true (FR-mem-5).
 pub const STALE_MARK: &str = "（以前）";
 
-pub const RECALL: &str = "在記憶裡找：筆記和每日日誌，最多回 12 段。";
+pub const RECALL: &str = "搜尋記憶（筆記與日誌，最多 12 段）。";
 pub const RECALL_NOTES: &[Note] = &[
-    Note::plain("標「（以前）」的已經過時；標著多久以前的，用之前先確認還對不對。"),
+    Note::plain("標「（以前）」的已過時；引用舊紀錄前先確認。"),
     Note::with(
         &["activity_search"],
-        "要找原話或做過的事，設 conversation: true 一起查原始對話，或直接用 activity_search。",
+        "查原話設 conversation: true，或用 activity_search。",
     ),
 ];
-pub const REMEMBER: &str = "記一件事：寫進一篇筆記（標題相同就加在那一篇後面，沒有就新建）。";
-pub const REMEMBER_NOTES: &[Note] = &[Note::plain("一個人、一個專案、一個主題一篇筆記。")];
-pub const UPDATE_NOTE: &str = "改寫一段記憶，或把它標成過時（用段落編號）。";
+pub const REMEMBER: &str = "存一筆記憶（同標題附加，無則新建）。";
+pub const REMEMBER_NOTES: &[Note] = &[Note::plain(
+    "一人／專案／主題一篇；只存長期簡短事實（偏好、決定、現況），更新舊資訊用 mode: replace。",
+)];
+pub const UPDATE_NOTE: &str = "以段落編號改寫記憶或標為過時。";
 pub const UPDATE_NOTE_NOTES: &[Note] = &[Note::plain(
-    "只給 text：換新內容（舊的進版本歷史）；只給 stale: true：標成「（以前）」；兩個都給：舊的留著標「（以前）」，新內容接在後面（例如電話換了）。",
+    "只給 text 覆寫；只給 stale: true 標「（以前）」；兩者都給則舊段標過時並接上新段。",
 )];
 pub const FORGET: &str = "忘掉一篇筆記或一段記憶（只能用編號）。";
 pub const FORGET_NOTES: &[Note] = &[];

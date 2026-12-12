@@ -1,4 +1,4 @@
-import type { PointerEvent, WheelEvent } from "react";
+import type { PointerEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 
 /** A point of the map, already laid out. */
@@ -149,7 +149,8 @@ export function pointAt(p: Props, view: View, x: number, y: number): number {
   p.points.forEach((pt, i) => {
     if (!pt.shown) return;
     const d = Math.hypot((p.xy[i * 2] ?? 0) - wx, (p.xy[i * 2 + 1] ?? 0) - wy);
-    if (d <= pt.r + 4 / view.k && d < bestD) {
+    const hit = Math.max(pt.r + 6 / view.k, 14 / view.k);
+    if (d <= hit && d < bestD) {
       best = i;
       bestD = d;
     }
@@ -166,9 +167,12 @@ export function MapCanvas(props: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState<View>({ k: 1, tx: 0, ty: 0 });
   const [hover, setHover] = useState(-1);
+  const [grabbing, setGrabbing] = useState(false);
   // a new size clears the canvas: the size in state draws it again
   const [, setSize] = useState("");
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
   // the view follows the layout until the person moves or zooms it
   const touched = useRef(false);
   const [size, setSizeNow] = useState<[number, number]>([0, 0]);
@@ -207,31 +211,45 @@ export function MapCanvas(props: Props) {
     const id = requestAnimationFrame(() => draw(c, props, view, hover));
     return () => cancelAnimationFrame(id);
   });
-  const local = (e: PointerEvent | WheelEvent) => {
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const onWheel = (e: globalThis.WheelEvent) => {
+      e.preventDefault();
+      touched.current = true;
+      const b = c.getBoundingClientRect();
+      const x = e.clientX - b.left;
+      const y = e.clientY - b.top;
+      const cur = viewRef.current;
+      const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      const k = Math.min(8, Math.max(0.1, cur.k * f));
+      setView({
+        k,
+        tx: x - ((x - cur.tx) * k) / cur.k,
+        ty: y - ((y - cur.ty) * k) / cur.k,
+      });
+    };
+    c.addEventListener("wheel", onWheel, { passive: false });
+    return () => c.removeEventListener("wheel", onWheel);
+  }, []);
+  const local = (e: PointerEvent) => {
     const b = e.currentTarget.getBoundingClientRect();
     return { x: e.clientX - b.left, y: e.clientY - b.top };
   };
+  const cursor = grabbing ? "grabbing" : hover >= 0 ? "pointer" : "grab";
   return (
     <canvas
       ref={ref}
       className="mem-map-canvas"
+      style={{ cursor }}
       role="img"
       aria-label={props.label}
       data-points={props.points.filter((p) => p.shown).length}
       data-lit={props.lit.size}
-      onWheel={(e) => {
-        touched.current = true;
-        const { x, y } = local(e);
-        const f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
-        const k = Math.min(8, Math.max(0.1, view.k * f));
-        setView({
-          k,
-          tx: x - ((x - view.tx) * k) / view.k,
-          ty: y - ((y - view.ty) * k) / view.k,
-        });
-      }}
       onPointerDown={(e) => {
         touched.current = true;
+        setGrabbing(true);
+        e.currentTarget.setPointerCapture?.(e.pointerId);
         drag.current = { ...local(e), moved: false };
       }}
       onPointerMove={(e) => {
@@ -239,11 +257,11 @@ export function MapCanvas(props: Props) {
         const d = drag.current;
         if (d) {
           if (Math.abs(at.x - d.x) + Math.abs(at.y - d.y) > 2) d.moved = true;
-          setView({
-            ...view,
-            tx: view.tx + at.x - d.x,
-            ty: view.ty + at.y - d.y,
-          });
+          setView((cur) => ({
+            ...cur,
+            tx: cur.tx + at.x - d.x,
+            ty: cur.ty + at.y - d.y,
+          }));
           drag.current = { ...at, moved: d.moved };
           return;
         }
@@ -252,15 +270,20 @@ export function MapCanvas(props: Props) {
       onPointerUp={(e) => {
         const d = drag.current;
         drag.current = null;
+        setGrabbing(false);
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
         if (d?.moved) return;
         const { x, y } = local(e);
         const i = pointAt(props, view, x, y);
         const pt = props.points[i];
         if (pt) props.onOpen(pt.id);
       }}
-      onPointerLeave={() => {
+      onPointerCancel={() => {
         drag.current = null;
-        setHover(-1);
+        setGrabbing(false);
+      }}
+      onPointerLeave={() => {
+        if (!drag.current) setHover(-1);
       }}
     />
   );

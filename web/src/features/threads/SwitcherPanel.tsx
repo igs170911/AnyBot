@@ -19,6 +19,10 @@ import { composing, isEnter } from "../../lib/ime";
 import { Dialog } from "../../ui/Dialog";
 import { RowButton } from "../../ui/RowButton";
 import { SearchField } from "../../ui/SearchField";
+import { Segmented } from "../../ui/Segmented";
+
+const isFlowThread = (title: string) =>
+  title.startsWith("\u3014") || title.startsWith("[");
 
 /** The shortcut shown beside 「新對話」: ⌘N on a Mac, Ctrl N elsewhere. */
 export const NEW_HINT = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -49,15 +53,29 @@ export function SwitcherPanel({
   const view =
     aside === "archived" ? gone : aside === "scheduled" ? timed : live;
   const [q, setQ] = useState("");
+  const [kind, setKind] = useState<"all" | "chats" | "flows">("all");
   const [active, setActive] = useState(-1);
   const list = useRef<HTMLUListElement>(null);
   const acts = useThreadActions(bot.id, current, async () => {
     await Promise.all([live.refresh(), gone.refresh(), timed.refresh()]);
   });
   const needle = q.trim().toLowerCase();
+  const hasFlows = useMemo(
+    () => aside === null && view.threads.some((x) => isFlowThread(titleOf(x))),
+    [aside, view.threads],
+  );
   const shown = useMemo(
-    () => view.threads.filter((x) => titleOf(x).toLowerCase().includes(needle)),
-    [view.threads, needle],
+    () =>
+      view.threads.filter((x) => {
+        const title = titleOf(x);
+        if (!title.toLowerCase().includes(needle)) return false;
+        if (aside === null && kind === "chats" && isFlowThread(title))
+          return false;
+        if (aside === null && kind === "flows" && !isFlowThread(title))
+          return false;
+        return true;
+      }),
+    [view.threads, needle, aside, kind],
   );
   const grouped = useMemo(() => groupThreads(shown), [shown]);
   // a search looks through every page, not only the loaded ones
@@ -117,6 +135,21 @@ export function SwitcherPanel({
           {t("threads.panel.new")}
           <kbd>{NEW_HINT}</kbd>
         </RowButton>
+      ) : null}
+      {hasFlows ? (
+        <Segmented
+          label={t("threads.filter.label")}
+          value={kind}
+          onChange={(v) => {
+            setKind(v);
+            setActive(-1);
+          }}
+          options={[
+            { value: "all", label: t("threads.filter.all") },
+            { value: "chats", label: t("threads.filter.chats") },
+            { value: "flows", label: t("threads.filter.flows") },
+          ]}
+        />
       ) : null}
       <section
         className="threads"
