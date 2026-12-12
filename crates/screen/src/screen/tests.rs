@@ -236,6 +236,18 @@ fn a_screen_prints_as_its_name_only() {
     assert_eq!(format!("{s:?}"), "Screen");
 }
 
+// FR-scr-5
+#[tokio::test]
+async fn an_action_that_moves_nothing_keeps_the_last_look_without_reading_again() {
+    let b = Script::new(vec![plain()], vec![plain()]);
+    let s = screen_of(&b);
+    s.shot().await.unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(b.reads(), 1);
+    let shot = s.settled().await.unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(b.reads(), 1);
+    assert_eq!(shot.frame, plain());
+}
+
 #[tokio::test]
 async fn settled_stops_early_once_a_fast_paint_stabilizes() {
     let b = Script::new(vec![dialog()], vec![dialog(), dialog(), dialog()]);
