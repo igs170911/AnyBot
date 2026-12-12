@@ -9,6 +9,12 @@ export const threads = {
     yesterday: "昨天",
     day: "{n} 天前",
   },
+  groups: {
+    today: "今天",
+    yesterday: "昨天",
+    week: "近 7 天",
+    older: "更早",
+  },
   search: {
     button: "搜尋",
     label: "搜尋對話",

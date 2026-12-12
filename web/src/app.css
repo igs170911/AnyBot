@@ -112,6 +112,7 @@ button {
   color: var(--ink);
   text-decoration: none;
   font-size: var(--fs-body);
+  transition: background 120ms ease;
 }
 
 .manage-link {
@@ -263,6 +264,9 @@ button {
   padding: calc(var(--s1) / 2) var(--s2);
   border-radius: var(--r1);
   color: var(--sub);
+  transition:
+    background 140ms ease,
+    color 140ms ease;
 }
 
 .seg label.on {

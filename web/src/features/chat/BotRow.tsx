@@ -3,6 +3,7 @@ import { useState } from "react";
 import { t, useT } from "../../i18n";
 import type { Bot, BotItem } from "../../lib/api";
 import type { MarginNote, MemoryUse } from "../../lib/chatTypes";
+import { copyText } from "../../lib/clipboard";
 import { metaLine } from "./chatState";
 import { type MenuItem, useLongPress } from "./MessageMenu";
 import {
@@ -133,6 +134,7 @@ export function BotRow(props: {
           setMenu={setMenu}
           picker={picker === "hov"}
           setPicker={(o) => setPicker(o ? "hov" : null)}
+          onCopy={answer ? () => void copyText(answer) : undefined}
           onQuote={
             answer ? () => ops.onQuote(answer, props.who?.name) : undefined
           }

@@ -204,6 +204,29 @@ export function ChatView({
   useMachines();
   const liveLine = useLiveLine(chat.threadId, step);
   const summaries = state.items.filter((i) => i.kind === "summary").length;
+  const statusOverride = liveLine.driving
+    ? liveLine.text
+    : speaker
+      ? `${t("chat.status.answering", { name: speaker.name })}${
+          answering?.nth != null && answering.total != null
+            ? t("chat.status.answeringNth", {
+                nth: answering.nth,
+                total: answering.total,
+              })
+            : ""
+        }`
+      : waitingCard(state.items) === "ask"
+        ? t("shell.dot.waiting")
+        : waitingCard(state.items)
+          ? t("chat.status.decide")
+          : step
+            ? activityText(step)
+            : undefined;
+  const moodIdle =
+    mood === "idle" &&
+    !liveLine.driving &&
+    !statusOverride &&
+    !liveLine.giveBack;
 
   return (
     <div
@@ -306,7 +329,7 @@ export function ChatView({
           {selecting !== null ? (
             <SelectPanel text={selecting} done={() => setSelecting(null)} />
           ) : null}
-          <div className="mood" aria-live="polite">
+          <div className={`mood${moodIdle ? " idle" : ""}`} aria-live="polite">
             <BotFace
               face={(isGroup ? shown : undefined)?.face ?? bot.face}
               scale={2}
@@ -315,26 +338,7 @@ export function ChatView({
             />
             <StatusText
               mood={liveLine.driving ? "screen" : mood}
-              override={
-                liveLine.driving
-                  ? liveLine.text
-                  : speaker
-                    ? `${t("chat.status.answering", { name: speaker.name })}${
-                        answering?.nth != null && answering.total != null
-                          ? t("chat.status.answeringNth", {
-                              nth: answering.nth,
-                              total: answering.total,
-                            })
-                          : ""
-                      }`
-                    : waitingCard(state.items) === "ask"
-                      ? t("shell.dot.waiting")
-                      : waitingCard(state.items)
-                        ? t("chat.status.decide")
-                        : step
-                          ? activityText(step)
-                          : undefined
-              }
+              override={statusOverride}
             />
             {liveLine.giveBack ? (
               <Button size="sm" variant="primary" onClick={liveLine.giveBack}>

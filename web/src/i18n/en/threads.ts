@@ -11,6 +11,12 @@ export const threads: Messages["threads"] = {
     yesterday: "Yesterday",
     day: "{n} d ago",
   },
+  groups: {
+    today: "Today",
+    yesterday: "Yesterday",
+    week: "Past 7 days",
+    older: "Older",
+  },
   search: {
     button: "Search",
     label: "Search chats",

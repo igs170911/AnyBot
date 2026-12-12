@@ -5,11 +5,12 @@ import {
   Plus,
   Settings,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import type { Bot } from "../../lib/api";
 import { go } from "../../lib/router";
 import { ThreadItem } from "./ThreadItem";
+import { groupThreads } from "./threadGroups";
 import { titleOf } from "./threadState";
 import { startThread, useThreadActions } from "./useThreadActions";
 import { useThreads } from "./useThreads";
@@ -58,6 +59,7 @@ export function SwitcherPanel({
     () => view.threads.filter((x) => titleOf(x).toLowerCase().includes(needle)),
     [view.threads, needle],
   );
+  const grouped = useMemo(() => groupThreads(shown), [shown]);
   // a search looks through every page, not only the loaded ones
   const { hasMore, more } = view;
   useEffect(() => {
@@ -109,6 +111,13 @@ export function SwitcherPanel({
         }}
         onKeyDown={key}
       />
+      {aside === null ? (
+        <RowButton className="ts-item ts-new" onClick={create}>
+          <Plus size={16} />
+          {t("threads.panel.new")}
+          <kbd>{NEW_HINT}</kbd>
+        </RowButton>
+      ) : null}
       <section
         className="threads"
         aria-label={
@@ -128,17 +137,26 @@ export function SwitcherPanel({
               void view.more();
           }}
         >
-          {shown.map((x, i) => (
-            <ThreadItem
-              key={x.id}
-              t={x}
-              current={x.id === current}
-              kb={i === active}
-              archived={archived}
-              actions={acts.actions}
-              href={`#/chat/${bot.id}/${x.id}`}
-              go={close}
-            />
+          {grouped.map((g) => (
+            <Fragment key={g.key}>
+              {grouped.length > 1 || g.key !== "today" ? (
+                <li className="ts-group" aria-hidden="true">
+                  {g.label}
+                </li>
+              ) : null}
+              {g.items.map(({ thread: x, index: i }) => (
+                <ThreadItem
+                  key={x.id}
+                  t={x}
+                  current={x.id === current}
+                  kb={i === active}
+                  archived={archived}
+                  actions={acts.actions}
+                  href={`#/chat/${bot.id}/${x.id}`}
+                  go={close}
+                />
+              ))}
+            </Fragment>
           ))}
           {shown.length === 0 && view.threads.length > 0 ? (
             <li className="sub ts-none">{t("threads.panel.noMatch")}</li>
@@ -159,11 +177,6 @@ export function SwitcherPanel({
         </RowButton>
       ) : (
         <>
-          <RowButton className="ts-item" onClick={create}>
-            <Plus size={16} />
-            {t("threads.panel.new")}
-            <kbd>{NEW_HINT}</kbd>
-          </RowButton>
           {timed.threads.length > 0 ? (
             <RowButton className="ts-item" onClick={() => show("scheduled")}>
               <CalendarClock size={16} />

@@ -1,9 +1,11 @@
+import { MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t, useT } from "../../../i18n";
 import { api, type Bot, type BotDetail, type BotPatch } from "../../../lib/api";
 import { go } from "../../../lib/router";
 import { AbilityCards } from "../../../ui/AbilityCards";
 import { useBotDelete } from "../../../ui/BotDelete";
+import { Button } from "../../../ui/Button";
 import { useBotSettings } from "../../../ui/botSettings";
 import { ChangeHistory } from "../../../ui/ChangeHistory";
 import { ModelCard } from "../../../ui/ModelCard";
@@ -116,7 +118,18 @@ export function BotPage({ who }: { who: string }) {
   }
 
   return (
-    <Page kind="settings" back={{ label: "Bot", href: "#/manage/bot" }}>
+    <Page
+      kind="settings"
+      back={{ label: "Bot", href: "#/manage/bot" }}
+      actions={
+        !isDefault && bot ? (
+          <Button size="sm" onClick={() => go(`#/chat/${bot.id}`)}>
+            <MessageSquare size={16} />
+            {t("bots.chatWith")}
+          </Button>
+        ) : undefined
+      }
+    >
       <div className="bot-page">
         {isDefault && <DefaultHeader />}
         {bot && (

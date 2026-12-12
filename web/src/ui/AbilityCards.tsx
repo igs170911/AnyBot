@@ -81,23 +81,21 @@ export function AbilityCards({
   const t = useT();
   const mode = String(settings["bot.permission_mode"]?.value ?? "rules");
   return (
-    <>
-      <section className="card">
-        <h3>{t("ui.ability.title")}</h3>
-        <ToolToggles settings={settings} set={set} />
-        {botId ? (
-          <SkillsLine botId={botId} settings={settings} set={set} />
-        ) : null}
-      </section>
-      <section className="card">
-        <h3>{t("ui.ability.permission")}</h3>
+    <section className="card">
+      <h3>{t("ui.ability.title")}</h3>
+      <ToolToggles settings={settings} set={set} />
+      {botId ? (
+        <SkillsLine botId={botId} settings={settings} set={set} />
+      ) : null}
+      <div className="line">
+        <span>{t("ui.ability.permission")}</span>
         <Segmented
           label={t("ui.ability.permission")}
           value={mode}
           options={MODES()}
           onChange={(v) => set("bot.permission_mode", v)}
         />
-      </section>
-    </>
+      </div>
+    </section>
   );
 }

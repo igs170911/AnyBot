@@ -19,6 +19,7 @@ export const bots = {
   loadFailed: "讀不到 Bot 清單",
   restoreFailed: "復原不了",
   newBot: "新 Bot",
+  chatWith: "去聊天",
   deleted: "已刪除 {name}",
   daysLeft: "還剩 {n} 天會永久刪除",
   restore: "復原",

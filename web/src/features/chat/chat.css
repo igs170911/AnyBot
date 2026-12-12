@@ -133,8 +133,16 @@
   display: flex;
   align-items: center;
   gap: var(--s1);
-  min-height: 40px;
+  min-height: 36px;
   padding-left: calc(var(--s1) / 2);
+  transition:
+    min-height 140ms ease,
+    opacity 140ms ease;
+}
+
+.mood.idle {
+  min-height: 28px;
+  opacity: 0.78;
 }
 
 .composer {
@@ -146,6 +154,15 @@
   border: 1px solid var(--line);
   border-radius: var(--r3);
   background: var(--card);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 4%, transparent);
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.composer:focus-within {
+  border-color: var(--sub);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--ink) 7%, transparent);
 }
 
 .composer .ui-field {
@@ -176,6 +193,15 @@
   justify-content: center;
   background: var(--raise);
   color: var(--ink);
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    transform 120ms ease,
+    opacity 140ms ease;
+}
+
+.round:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .round.dark {

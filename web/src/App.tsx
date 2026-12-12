@@ -1,3 +1,4 @@
+import { FolderOpen, MonitorPlay, SquarePen } from "lucide-react";
 import {
   type ComponentType,
   lazy,
@@ -23,10 +24,14 @@ import { Shell } from "./features/shell/Shell";
 import { Search } from "./features/threads/Search";
 import { ThreadMenu } from "./features/threads/ThreadMenu";
 import { ThreadSwitcher } from "./features/threads/ThreadSwitcher";
+import { startThread } from "./features/threads/useThreadActions";
 import { Tips } from "./features/tips/Tips";
 import { t } from "./i18n";
 import { type AuthState, api } from "./lib/api";
+import { openLive } from "./lib/liveStore";
 import { go, useRoute } from "./lib/router";
+import { openThreadFiles } from "./lib/threadFilesStore";
+import { IconButton } from "./ui/IconButton";
 import { useSideWidths } from "./ui/sideWidth";
 import { ToastHost } from "./ui/Toast";
 import { saving } from "./ui/toastStore";
@@ -162,6 +167,25 @@ function AppBody() {
               menu={
                 <>
                   <span id={CONTEXT_SLOT} className="head-extra" />
+                  <IconButton
+                    icon={SquarePen}
+                    label={t("threads.panel.new")}
+                    onClick={() => void startThread(bot.id).catch(() => {})}
+                  />
+                  {thread === undefined ? null : (
+                    <>
+                      <IconButton
+                        icon={FolderOpen}
+                        label={t("threads.item.files")}
+                        onClick={openThreadFiles}
+                      />
+                      <IconButton
+                        icon={MonitorPlay}
+                        label={t("threads.live.open")}
+                        onClick={openLive}
+                      />
+                    </>
+                  )}
                   <BotDrawerButton />
                   {thread === undefined ? null : (
                     <ThreadMenu threadId={thread} />

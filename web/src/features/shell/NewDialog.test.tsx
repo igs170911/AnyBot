@@ -114,6 +114,21 @@ describe("NewDialog bot tab", () => {
     expect((start() as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("pressing Enter in the name field creates the Bot and opens its chat", async () => {
+    const { api, close, changed } = setup("bot");
+    await screen.findByRole("button", { name: /Coder/ });
+    const box = screen.getByLabelText(t("shell.new.name"));
+    fireEvent.change(box, { target: { value: "QuickBot" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(window.location.hash).toBe("#/chat/20"));
+    expect(api.called("POST /bots")[0].body).toEqual({
+      name: "QuickBot",
+      template: "blank",
+    });
+    expect(changed).toHaveBeenCalled();
+    expect(close).toHaveBeenCalled();
+  });
+
   it("a server error is shown and nothing opens", async () => {
     const { close } = setup("bot", {
       "POST /bots": () => reply(500, { error: "disk full" }),

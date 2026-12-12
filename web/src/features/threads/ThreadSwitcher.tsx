@@ -78,6 +78,10 @@ export function ThreadSwitcher({
   }, [open]);
 
   const panel = <SwitcherPanel bot={bot} current={threadId} close={close} />;
+  const subtitle =
+    threadId !== undefined && title && title !== t("chat.msg.newChat")
+      ? title
+      : undefined;
   return (
     <>
       <BotPill
@@ -85,6 +89,7 @@ export function ThreadSwitcher({
         ref={button}
         face={<BotFace face={bot.face} scale={1.5} />}
         name={bot.name}
+        subtitle={subtitle}
         open={open}
         aria-haspopup="dialog"
         aria-label={t("threads.sw.button", { name: bot.name, title })}
