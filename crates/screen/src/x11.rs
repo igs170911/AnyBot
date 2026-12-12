@@ -347,22 +347,30 @@ impl Input for X11 {
         let _g = guard(&self.lock);
         self.move_to(at)?;
         let b = if lines < 0 { 4 } else { 5 };
-        for _ in 0..lines.unsigned_abs() {
+        for i in 0..lines.unsigned_abs() {
+            if i > 0 {
+                std::thread::sleep(STEP);
+            }
             self.fake(BUTTON_PRESS, b, 0, 0)?;
             self.fake(BUTTON_RELEASE, b, 0, 0)?;
+            self.sync()?;
         }
-        self.sync()
+        Ok(())
     }
 
     fn scroll_horizontal(&self, at: (i32, i32), lines: i32) -> Result<()> {
         let _g = guard(&self.lock);
         self.move_to(at)?;
         let b = if lines < 0 { 6 } else { 7 };
-        for _ in 0..lines.unsigned_abs() {
+        for i in 0..lines.unsigned_abs() {
+            if i > 0 {
+                std::thread::sleep(STEP);
+            }
             self.fake(BUTTON_PRESS, b, 0, 0)?;
             self.fake(BUTTON_RELEASE, b, 0, 0)?;
+            self.sync()?;
         }
-        self.sync()
+        Ok(())
     }
 
     fn pointer(&self, at: (i32, i32), press: Option<(Button, bool)>, mods: u32) -> Result<()> {
