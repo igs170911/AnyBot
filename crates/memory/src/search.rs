@@ -25,17 +25,17 @@ const RECENT_BONUS: f64 = 0.1;
 const RECENT_DAYS: i64 = 30;
 const STALE_FACTOR: f64 = 0.5;
 /// Below this score a chunk is not worth bringing.
-pub const MIN_SCORE: f64 = 0.2;
+pub const MIN_SCORE: f64 = 0.25;
 /// Share of the query terms a text hit must contain, and the fewest terms.
-const MIN_COVERAGE: f64 = 0.2;
+const MIN_COVERAGE: f64 = 0.34;
 const MIN_TERMS: usize = 2;
 const DAY_MS: i64 = 86_400_000;
 /// Chunks the meaning path looks at before keeping what the asker sees.
 const VEC_LOOK: usize = 120;
 /// Cosine at which a chunk found by meaning starts to count, and where it counts fully
-/// (#66, bge-small-zh: unrelated questions reach about 0.45, right answers 0.45–0.7).
-const VEC_FLOOR: f32 = 0.42;
-const VEC_FULL: f32 = 0.60;
+/// (#66, bge-small-zh: unrelated questions reach about 0.45, right answers 0.50–0.75).
+const VEC_FLOOR: f32 = 0.50;
+const VEC_FULL: f32 = 0.70;
 
 /// Why a chunk was found (FR-mem-29).
 #[derive(Debug, Clone, PartialEq)]

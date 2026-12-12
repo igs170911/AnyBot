@@ -119,7 +119,7 @@ impl Tool for PageTool {
     }
 
     fn description(&self) -> &str {
-        "Create, update, read or list standalone interactive Pages (HTML/CSS/JS + <ab-*> components) opened beside the chat. Use for dashboards, reports, docs or tools bigger than a short reply."
+        "Create, update, read or list standalone interactive Pages (HTML/CSS/JS + <ab-*>) opened beside the chat."
     }
 
     fn schema(&self) -> Value {
@@ -127,10 +127,10 @@ impl Tool for PageTool {
             "type": "object",
             "properties": {
                 "action": { "type": "string", "enum": ["write", "read", "list"] },
-                "id": { "type": "string", "description": "Existing page id to update or read" },
+                "id": { "type": "string" },
                 "title": { "type": "string" },
                 "summary": { "type": "string" },
-                "code": { "type": "string", "description": "HTML/CSS/JS/<ab-*> source for write" }
+                "code": { "type": "string" }
             },
             "required": ["action"]
         })

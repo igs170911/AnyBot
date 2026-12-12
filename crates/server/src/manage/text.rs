@@ -3,23 +3,19 @@
 use anybot_tools::Note;
 use serde_json::{Value, json};
 
-pub(super) const DESC: &str = "Read and change AnyBot itself: Bots, groups, settings, model services, skills, permission rules, workflows, machines. It calls AnyBot's own HTTP API (the one the settings pages use) and returns the status line and the JSON. Use it when the user asks to change how AnyBot or a Bot behaves.";
+pub(super) const DESC: &str = "Read and change AnyBot via its internal /api (Bots, groups, settings, providers, skills, rules, flows, machines).";
 
 pub(super) const NOTES: &[Note] = &[
     Note::plain(
-        "Paths are relative to /api. Main ones: GET /bots, PUT /bots/{id} with {name, description, instructions} (instructions is the persona), GET /groups, GET /providers, GET /skills, GET /gate/rules, GET /flows, GET /machines.",
+        "Paths are under /api: /bots, /groups, /providers, /skills, /gate/rules, /flows, /machines.",
     ),
     Note::plain(
-        "Settings: GET /settings?bot={id} lists every setting of a Bot with its value; GET or PUT /settings/{key}?bot={id} with {\"value\": ...} reads or sets one (omit bot for system settings). Examples: bot.permission_mode (rules, allow_all, ask_all), bot.tools.files.",
+        "Settings: GET /settings?bot={id}, GET/PUT /settings/{key}?bot={id} with {\"value\":...} (omit bot for system default).",
     ),
+    Note::plain("Read before changing; change only what was asked."),
+    Note::plain("Permission-widening changes show an approval card; do not retry if refused."),
     Note::plain(
-        "Read before you change: get the current value, change only what was asked, then tell the user what changed. Without ?bot= a setting is the system default.",
-    ),
-    Note::plain(
-        "Anything that widens permissions (allow_all, turning a tool on, sandbox, secrets, permission rules, trusting a skill, pairing a machine) shows the user an approval card first; wait for the answer and do not retry if it is refused.",
-    ),
-    Note::plain(
-        "Logging in, devices, answering approval cards and revealing secrets are not available to you. To talk to another Bot use ask_bot, not a message through this tool.",
+        "Auth, devices, approvals and secret reveals are blocked. Use ask_bot to message another Bot.",
     ),
 ];
 
