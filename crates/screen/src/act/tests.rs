@@ -90,6 +90,65 @@ fn where_an_action_lands_is_told_by_name_and_number_or_by_the_point() {
 }
 
 #[test]
+fn pick_falls_back_to_point_when_name_is_missing_or_ambiguous() {
+    let mut s = shot();
+    let f1 = Element {
+        key: "f1".into(),
+        role: "menu".into(),
+        name: "File".into(),
+        rect: Rect {
+            x: 10,
+            y: 10,
+            w: 40,
+            h: 20,
+        },
+        ..Element::default()
+    };
+    let f2 = Element {
+        key: "f2".into(),
+        role: "menu".into(),
+        name: "File".into(),
+        rect: Rect {
+            x: 100,
+            y: 10,
+            w: 40,
+            h: 20,
+        },
+        ..Element::default()
+    };
+    s.elements = vec![f1, f2];
+    let mut table = crate::table::Table::default();
+    let delta = table.update(&s);
+    let seen = crate::screen::Seen {
+        shot: s,
+        delta,
+        view: table.view().clone(),
+        scale: 1.0,
+        captcha: None,
+    };
+    // missing name with (x, y) falls back to the coordinates
+    let h1 = target::pick(
+        &seen,
+        1.0,
+        &serde_json::json!({ "name": "a.txt", "x": 150, "y": 60 }),
+        "",
+    )
+    .unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(h1.shown, (150, 60));
+    // ambiguous name with (x, y) disambiguates via the coordinates
+    let h2 = target::pick(
+        &seen,
+        1.0,
+        &serde_json::json!({ "name": "File", "x": 20, "y": 15 }),
+        "",
+    )
+    .unwrap_or_else(|e| unreachable!("{e}"));
+    assert_eq!(h2.el.as_ref().map(|e| e.el.key.as_str()), Some("f1"));
+    // missing name without (x, y) still fails
+    assert!(target::pick(&seen, 1.0, &serde_json::json!({ "name": "a.txt" }), "").is_err());
+}
+
+#[test]
 fn popup_covering_detects_autofill_dropdown_over_target_field() {
     let mut s = shot();
     let field = Element {

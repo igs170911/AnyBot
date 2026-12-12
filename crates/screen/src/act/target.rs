@@ -51,26 +51,29 @@ pub(crate) fn pick(seen: &Seen, scale: f64, args: &Value, prefix: &str) -> Resul
             el: Some(e.clone()),
         });
     }
+    let has_point = int(args, &key("x")).is_some() && int(args, &key("y")).is_some();
     if let Some(name) = text(args, &key("name")) {
         let found = seen.view.by_name(name);
-        return match found.as_slice() {
-            [] => Err(words::no_such_name(name)),
+        match found.as_slice() {
             [one] => {
                 let at = one.el.rect.center();
-                Ok(Hit {
+                return Ok(Hit {
                     at,
                     shown: from_native(scale, at),
                     el: Some((*one).clone()),
-                })
+                });
             }
-            many => {
+            [] if !has_point => return Err(words::no_such_name(name)),
+            many if !has_point => {
                 let names: Vec<String> = many
                     .iter()
                     .map(|e| format!("[{}]{}", e.n, e.el.name))
                     .collect();
-                Err(words::many_names(name, &names))
+                return Err(words::many_names(name, &names));
             }
-        };
+            // caller also gave (x, y): use the coordinates when the name is missing or ambiguous
+            _ => {}
+        }
     }
     match (int(args, &key("x")), int(args, &key("y"))) {
         (Some(x), Some(y)) => {
