@@ -78,6 +78,7 @@ fn ok(text: &str) -> ToolReply {
     ToolReply {
         text: text.into(),
         is_error: false,
+        image: None,
     }
 }
 
@@ -118,6 +119,7 @@ async fn a_terminal_is_a_shell_call_whose_output_and_code_come_back() {
         |_, _| ToolReply {
             text: "refused".into(),
             is_error: true,
+            image: None,
         },
     )
     .await;
@@ -131,6 +133,7 @@ async fn a_refused_file_call_is_an_error_for_the_agent() {
         ToolReply {
             text: "not allowed".into(),
             is_error: true,
+            image: None,
         }
     })
     .await;

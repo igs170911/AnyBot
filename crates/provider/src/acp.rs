@@ -32,7 +32,7 @@ use crate::error::{ErrorKind, ProviderError};
 use crate::timeouts::Timeouts;
 use crate::types::{Event, Request};
 pub use handshake::Probe;
-pub use host::{Acting, HostCall, HostLink, PermissionAsk, ToolReply};
+pub use host::{Acting, HostCall, HostLink, PermissionAsk, ToolImage, ToolReply};
 pub use level::Level;
 pub use plan::{Plan, PlanRow};
 pub use pool::AcpPool;

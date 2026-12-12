@@ -5,7 +5,7 @@
 
 use std::time::Instant;
 
-use anybot_provider::{Acting, HostCall, PermissionAsk, ToolReply};
+use anybot_provider::{Acting, HostCall, Part, PermissionAsk, ToolImage, ToolReply};
 use serde_json::{Value, json};
 
 use super::exec::Ran;
@@ -26,6 +26,7 @@ fn failed(text: &str) -> ToolReply {
     ToolReply {
         text: text.to_owned(),
         is_error: true,
+        image: None,
     }
 }
 
@@ -47,11 +48,22 @@ impl Turn<'_> {
                     args_json: args.to_string(),
                 };
                 let (hosted, answer) = match self.run_one(&call).await? {
-                    Ran::Result(text, is_error, _) => {
+                    Ran::Result(text, is_error, picture) => {
                         let error = is_error.then_some(text.as_str());
                         self.tracker
                             .record(&call.name, &call.args_json, error, false);
-                        (Hosted::Go, ToolReply { text, is_error })
+                        let image = match picture {
+                            Some(Part::Image { mime, data, .. }) => Some(ToolImage { mime, data }),
+                            _ => None,
+                        };
+                        (
+                            Hosted::Go,
+                            ToolReply {
+                                text,
+                                is_error,
+                                image,
+                            },
+                        )
                     }
                     Ran::Stopped => (Hosted::Over, failed("The user stopped the turn.")),
                 };

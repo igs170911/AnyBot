@@ -6,6 +6,15 @@
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 
+/// A picture a tool result carries back to the agent (such as a screenshot).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolImage {
+    /// Image MIME type (e.g. `image/png`, `image/jpeg`).
+    pub mime: String,
+    /// Raw encoded image bytes.
+    pub data: Vec<u8>,
+}
+
 /// What a tool call of the agent came to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolReply {
@@ -13,6 +22,8 @@ pub struct ToolReply {
     pub text: String,
     /// Whether the call failed, was refused or was stopped.
     pub is_error: bool,
+    /// Optional picture attached to the tool result.
+    pub image: Option<ToolImage>,
 }
 
 /// The agent asks whether it may do something (`session/request_permission`),

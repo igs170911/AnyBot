@@ -16,7 +16,7 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
 
-use super::host::HostLink;
+use super::host::{HostLink, ToolImage};
 use crate::types::Tool;
 
 /// The protocol version answered when the client names none.
@@ -224,8 +224,16 @@ async fn handle(body: &[u8], turn: Turn) -> Option<Value> {
     Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
 }
 
-fn tool_result(text: &str, is_error: bool) -> Value {
-    json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
+fn tool_result(text: &str, is_error: bool, image: Option<&ToolImage>) -> Value {
+    let mut content = vec![json!({ "type": "text", "text": text })];
+    if let Some(img) = image {
+        content.push(json!({
+            "type": "image",
+            "data": crate::base64::encode(&img.data),
+            "mimeType": img.mime,
+        }));
+    }
+    json!({ "content": content, "isError": is_error })
 }
 
 async fn call(params: Value, turn: Turn) -> Value {
@@ -239,13 +247,36 @@ async fn call(params: Value, turn: Turn) -> Value {
         .cloned()
         .unwrap_or_else(|| json!({}));
     if !turn.tools.iter().any(|t| t.name == name) {
-        return tool_result(&format!("No such tool: {name}"), true);
+        return tool_result(&format!("No such tool: {name}"), true, None);
     }
     let Some(host) = turn.host else {
-        return tool_result("No turn is running, so no tool can be run now.", true);
+        return tool_result("No turn is running, so no tool can be run now.", true, None);
     };
     match host.tool(name, args).await {
-        Some(r) => tool_result(&r.text, r.is_error),
-        None => tool_result("The turn was stopped.", true),
+        Some(r) => tool_result(&r.text, r.is_error, r.image.as_ref()),
+        None => tool_result("The turn was stopped.", true, None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tool_result_attaches_mcp_image_block_when_present() {
+        let plain = tool_result("ok", false, None);
+        assert_eq!(plain["content"].as_array().map(Vec::len), Some(1));
+        assert_eq!(plain["content"][0]["type"], "text");
+        assert_eq!(plain["isError"], false);
+
+        let img = ToolImage {
+            mime: "image/jpeg".to_owned(),
+            data: b"foo".to_vec(),
+        };
+        let with_img = tool_result("shot", false, Some(&img));
+        assert_eq!(with_img["content"].as_array().map(Vec::len), Some(2));
+        assert_eq!(with_img["content"][1]["type"], "image");
+        assert_eq!(with_img["content"][1]["mimeType"], "image/jpeg");
+        assert_eq!(with_img["content"][1]["data"], "Zm9v");
     }
 }

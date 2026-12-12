@@ -73,7 +73,11 @@ async fn run(acp: &Acp, text: &str, listening: bool) -> Seen {
             Some(call) = calls.recv() => match call {
                 HostCall::Tool { name, reply, .. } => {
                     seen.reached.push(format!("tool:{name}"));
-                    let _ = reply.send(ToolReply { text: "ok".into(), is_error: false });
+                    let _ = reply.send(ToolReply {
+                        text: "ok".into(),
+                        is_error: false,
+                        image: None,
+                    });
                 }
                 HostCall::Permission { reply, .. } => {
                     seen.reached.push("permission".into());
