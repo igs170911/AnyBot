@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BotFace } from "../../avatar/BotFace";
 import { useT } from "../../i18n";
 import {
@@ -9,6 +9,7 @@ import {
   type BotTemplate,
   type Provider,
 } from "../../lib/api";
+import { isEnter } from "../../lib/ime";
 import { Button } from "../../ui/Button";
 import { RowButton } from "../../ui/RowButton";
 import { Select } from "../../ui/Select";
@@ -33,6 +34,11 @@ export function NewBotTab({
   const [choice, setChoice] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    nameRef.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     api
@@ -84,7 +90,10 @@ export function NewBotTab({
             <RowButton
               className={`new-tile${chosen === tpl.id ? " on" : ""}`}
               aria-pressed={chosen === tpl.id}
-              onClick={() => setChosen(tpl.id)}
+              onClick={() => {
+                setChosen(tpl.id);
+                nameRef.current?.focus({ preventScroll: true });
+              }}
             >
               <BotFace face={tpl.face} scale={2.5} />
               <span>
@@ -98,12 +107,19 @@ export function NewBotTab({
       <div className="new-field">
         <span>{t("shell.new.name")}</span>
         <TextField
+          ref={nameRef}
           aria-label={t("shell.new.name")}
           value={typed}
           placeholder={t("shell.new.namePlaceholder")}
           maxLength={60}
           aria-invalid={taken}
           onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => {
+            if (isEnter(e) && !busy && name !== "" && !taken) {
+              e.preventDefault();
+              void start();
+            }
+          }}
         />
       </div>
       {taken ? (

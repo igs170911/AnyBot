@@ -385,4 +385,14 @@ describe("BotPage description", () => {
       }),
     );
   });
+
+  it("offers a one-click chat button that opens this Bot's conversation", async () => {
+    setup();
+    render(<BotsPage sub="1" />);
+    const chatBtn = await screen.findByRole("button", {
+      name: t("bots.chatWith"),
+    });
+    fireEvent.click(chatBtn);
+    expect(window.location.hash).toBe("#/chat/1");
+  });
 });

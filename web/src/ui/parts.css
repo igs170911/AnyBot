@@ -161,6 +161,20 @@
 
 .ui-disclosure-body {
   padding-top: var(--s2);
+  animation: ui-reveal 160ms ease-out;
+}
+
+@keyframes ui-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-disclosure-body {
+    animation: none;
+  }
 }
 
 .ui-empty {

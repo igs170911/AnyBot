@@ -17,7 +17,7 @@
   background: var(--card);
   border-left: 1px solid var(--line);
   box-shadow: var(--pop-shadow);
-  animation: drawer-in 0.18s ease-out;
+  animation: drawer-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes drawer-in {

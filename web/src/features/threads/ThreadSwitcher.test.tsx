@@ -103,14 +103,26 @@ describe("ThreadSwitcher", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/chat/1/77"));
   });
 
-  it("the capsule shows the Bot, not the title, and sets the tab title", async () => {
+  it("the capsule shows the Bot with a subtle thread subtitle and sets the tab title", async () => {
     routes();
     render(<ThreadSwitcher bot={B} threadId={10} title="Plan" />);
     const pill = screen.getByRole("button", {
       name: t("threads.sw.button", { name: "Alpha", title: "Plan" }),
     });
-    expect(pill.textContent).toBe("Alpha");
+    expect(pill.textContent).toContain("Alpha");
+    expect(pill.textContent).toContain("Plan");
     expect(document.title).toBe("Plan · Alpha");
+    await act(async () => {});
+  });
+
+  it("omits the subtitle when on an unnamed new chat", async () => {
+    routes();
+    const label = t("chat.msg.newChat");
+    render(<ThreadSwitcher bot={B} threadId={10} title={label} />);
+    const pill = screen.getByRole("button", {
+      name: t("threads.sw.button", { name: "Alpha", title: label }),
+    });
+    expect(pill.textContent).toBe("Alpha");
     await act(async () => {});
   });
 

@@ -20,6 +20,7 @@ export const bots: Messages["bots"] = {
   loadFailed: "Could not load the Bot list",
   restoreFailed: "Could not restore it",
   newBot: "New Bot",
+  chatWith: "Chat",
   deleted: "Deleted {name}",
   daysLeft: "{n} days until it is removed for good",
   restore: "Restore",

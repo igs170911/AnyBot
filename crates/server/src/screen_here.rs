@@ -104,6 +104,16 @@ fn watch_step(was_off: bool, status: &Status) -> Watch {
     }
 }
 
+/// Warm up the screen driver in the background at startup so the machine is ready without
+/// making the user open 管理 › 機器 and click Retry first.
+pub(crate) async fn warm_up(state: crate::AppState) {
+    if !has_screen() {
+        return;
+    }
+    let _ = state.screen().backend().status().await;
+    let _ = state.hub().changed(anybot_store::HOST_ID);
+}
+
 /// A Mac keeps a running program's answer about Screen Recording until it starts again: when the screen's
 /// switches are turned on while AnyBot runs, it starts itself again, so the live view and the Bot's presses work
 /// without anyone quitting anything.

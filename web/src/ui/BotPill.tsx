@@ -9,12 +9,14 @@ import "./botPill.css";
 export function BotPill({
   face,
   name,
+  subtitle,
   open = false,
   className,
   ...rest
 }: Omit<ComponentProps<"button">, "children"> & {
   face: ReactNode;
   name: string;
+  subtitle?: string;
   open?: boolean;
 }) {
   return (
@@ -25,6 +27,11 @@ export function BotPill({
     >
       {face}
       <b className="bot-pill-name">{name}</b>
+      {subtitle ? (
+        <span className="bot-pill-sub" aria-hidden="true">
+          · {subtitle}
+        </span>
+      ) : null}
     </RowButton>
   );
 }

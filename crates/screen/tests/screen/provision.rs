@@ -223,6 +223,27 @@ async fn a_screen_that_could_not_get_ready_says_so_until_retried_and_then_works(
     assert_eq!(b.front().await.unwrap().program, "calc");
 }
 
+#[tokio::test]
+async fn a_screen_that_failed_retries_automatically_after_cooldown() {
+    let w = web().await;
+    w.status.store(500, Ordering::SeqCst);
+    let d = dir("auto-retry");
+    let b = Prepared::new(
+        prov(&d, None, manifest(&w.url, "1")),
+        Some(opener(FakeScreen::demo())),
+        true,
+    )
+    .with_retry_cooldown(std::time::Duration::from_millis(20));
+    assert!(matches!(
+        b.status().await,
+        Status::NotReady(n) if n.code == "download_failed"
+    ));
+    w.status.store(200, Ordering::SeqCst);
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    assert_eq!(b.status().await, Status::Ready);
+    assert!(b.shot().await.is_ok());
+}
+
 // FR-scr-24
 #[tokio::test]
 async fn without_a_desktop_or_an_adapter_it_says_so_and_does_nothing() {

@@ -102,9 +102,11 @@ export function AdvancedCard({
           </FieldRow>
         );
       })}
-      <p className="legend sub">
-        {isDefault ? t("bots.legendDefault") : t("bots.legendBot")}
-      </p>
+      {own > 0 ? (
+        <p className="legend sub">
+          {isDefault ? t("bots.legendDefault") : t("bots.legendBot")}
+        </p>
+      ) : null}
     </Disclosure>
   );
 }
