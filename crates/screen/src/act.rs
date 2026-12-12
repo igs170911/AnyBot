@@ -109,6 +109,25 @@ fn field_named_as_drop(args: &Value) -> Option<Value> {
     moved.then_some(out)
 }
 
+/// Whether a transient popup (such as a browser Autofill dropdown or popup menu) covers `hit.at`,
+/// so clicking `hit.at` would dismiss the popup instead of focusing the target field.
+pub(crate) fn popup_covering(seen: &Seen, hit: &Hit) -> bool {
+    let target_key = hit.el.as_ref().map(|e| e.el.key.as_str());
+    seen.shot.elements.iter().any(|e| {
+        if target_key == Some(e.key.as_str()) || !e.rect.contains(hit.at.0, hit.at.1) {
+            return false;
+        }
+        let role = e.role.to_ascii_lowercase();
+        let name = e.name.to_ascii_lowercase();
+        name == "autofill"
+            || name.contains("autocomplete")
+            || role.contains("popup")
+            || role == "menu"
+            || role == "menu item"
+            || role == "list box"
+    })
+}
+
 async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String, String> {
     let fixed = field_named_as_drop(args);
     let args = fixed.as_ref().unwrap_or(args);
@@ -132,6 +151,16 @@ async fn type_text(s: &Screen, ctx: &ToolContext, args: &Value) -> Result<String
             return Err(words::CAPTCHA_NO_TYPE.to_owned());
         }
         s.ask(ctx, "operate", &facts(&seen, &hit)).await?;
+        if popup_covering(&seen, &hit) {
+            let _ = send(
+                s,
+                Act::Key {
+                    combo: "Escape".to_owned(),
+                },
+            )
+            .await;
+            tokio::time::sleep(std::time::Duration::from_millis(60)).await;
+        }
         s.note_click(ctx.bot_id, hit.at);
         let what = hit.describe();
         s.posting().draft(ctx.bot_id, &typed);

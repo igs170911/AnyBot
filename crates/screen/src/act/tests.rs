@@ -84,3 +84,53 @@ fn where_an_action_lands_is_told_by_name_and_number_or_by_the_point() {
     assert_eq!(hit(Some(button())).describe(), "[1]");
     assert_eq!(hit(None).describe(), "(30, 20)");
 }
+
+#[test]
+fn popup_covering_detects_autofill_dropdown_over_target_field() {
+    let mut s = shot();
+    let field = Element {
+        key: "field".into(),
+        role: "entry".into(),
+        name: "主旨".into(),
+        rect: Rect {
+            x: 100,
+            y: 100,
+            w: 200,
+            h: 30,
+        },
+        app: "chrome".into(),
+        ..Element::default()
+    };
+    let autofill = Element {
+        key: "popup".into(),
+        role: "panel".into(),
+        name: "Autofill".into(),
+        rect: Rect {
+            x: 100,
+            y: 90,
+            w: 220,
+            h: 80,
+        },
+        app: "chrome".into(),
+        ..Element::default()
+    };
+    s.elements = vec![field.clone(), autofill];
+    let seen = Seen {
+        shot: s,
+        delta: crate::table::Delta::default(),
+        view: crate::table::View::default(),
+        scale: 1.0,
+        captcha: None,
+    };
+    let hit = Hit {
+        at: field.rect.center(),
+        shown: field.rect.center(),
+        el: Some(Numbered { n: 2, el: field }),
+    };
+    assert!(popup_covering(&seen, &hit));
+
+    // when popup is elsewhere, it does not cover the target
+    let mut far = seen;
+    far.shot.elements[1].rect.y = 400;
+    assert!(!popup_covering(&far, &hit));
+}

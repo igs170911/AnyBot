@@ -274,6 +274,7 @@ impl Native {
             let all =
                 parse_combo(all).ok_or_else(|| Error::Failed(format!("unknown key: {all}")))?;
             on_input(input, move |i| i.key(all.mods, all.keysym)).await?;
+            tokio::time::sleep(Duration::from_millis(40)).await;
         }
         Ok(())
     }
